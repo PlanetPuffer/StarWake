@@ -7,9 +7,13 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
+import { UNIT } from '../src/gen/capitals/loft.js';
+import { OVER, opening } from '../src/gen/capitals/talonhull.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { createMount, hullGap, hullOf, pin } from '../src/sim/boss.js';
 import { bossParts, mountOn } from '../src/sim/bossparts.js';
+
+const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 
 const HIT_SCALE = 0.9; // bolts hit inside 90% of a ship's bounding radius (world HIT_SCALE)
 const LOOKS = Array.from({ length: 40 }, (_, i) => i + 1);
@@ -81,11 +85,11 @@ test("a capital's bay fits its slot: inside its mouth all round, and behind its 
   }
 });
 
-test("a capital's engine fits its nozzle, its emitter its ring, and its guns' mounts are the size of its guns", () => {
+test("a capital's engine fits its nozzle, and its guns' mounts are the size of its guns", () => {
   for (const plan of Object.values(CAPITAL_PLANS)) {
     const nozzle = plan.solids.find((s) => s.part === 'nozzle')?.radius; // the Hive-ark's bladders have none
     if (nozzle) assert.ok(ROLE_RADIUS.engine[1] < nozzle);
-    for (const r of plan.rings) assert.ok(ROLE_RADIUS.emitter[1] < r.half, 'an emitter wider than its ring');
+    if (plan === CAPITAL_PLANS.meridian) for (const s of OVER) { const { q } = opening(s); assert.ok(ROLE_RADIUS.emitter[1] < UNIT * Math.min(dist(q[0], q[1]), dist(q[1], q[2])) / 2, 'an emitter wider than its well'); }
     for (const [kind, role] of [['pd', 'pdturret'], ['terrace', 'terracegun']]) {
       for (const m of plan.mounts.filter((x) => x.kind === kind)) assert.equal(m.size, ROLE_RADIUS[role][1], `${kind} mount`);
     }

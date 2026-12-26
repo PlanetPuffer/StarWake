@@ -79,13 +79,13 @@ test('a section\'s fire control down silences its guns and no others: dark, hold
 
 test('a small gun cannot fire low along the hull: its blind side is the 15 degrees over it', () => {
   const { sim, cap } = withParts();
-  const gun = partsOf(cap, 'pdturret').find((p) => p.mount.up.y > 0.99 && p.mount.section === 0);
+  const gun = partsOf(cap, 'pdturret').find((p) => p.mount.section === 0);
   assert.ok(Math.abs(gun.mount.cone - Math.sin(DEAD_CONE)) < 1e-12);
   const shots = (lift) => {
     let n = 0;
-    const along = new Vector3(1, 0, 0).applyQuaternion(cap.flight.quaternion);
+    const along = new Vector3(0, 0, -1).applyQuaternion(cap.flight.quaternion); // ahead, along the prow it stands on
     for (let i = 0; i < 6 / DT; i++) {
-      sim.player.flight.position.copy(gun.flight.position).addScaledVector(along, 200 * Math.cos(lift)).addScaledVector(gun.mount.up, 200 * Math.sin(lift));
+      sim.player.flight.position.copy(gun.flight.position).addScaledVector(along, 200 * Math.cos(lift)).addScaledVector(gun.mount.up.clone().applyQuaternion(cap.flight.quaternion), 200 * Math.sin(lift));
       sim.step(DT, controls(sim));
       sim.projectiles.forEachActive((x) => { if (x.source === gun.id) n++; });
       sim.drainEvents();

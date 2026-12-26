@@ -1,14 +1,9 @@
-// A capital's ring shield, seen (the capital raid design, §2 and §5): a pale sleeve round each section whose ring's
+// A capital's shield, seen (the capital raid design, §2 and §5): a pale sleeve round each section whose
 // emitters still stand, a grid on it and a hoop at each end, so a shut section reads from far off; where a shot is turned
 // away a ripple runs out over it; a shield falling flashes once and goes. All its sections are one mesh, one draw, and
-// only a plan with rings has one. Show only: it reads the capital's `shields` and never writes.
+// only a plan with a `shield` has one, each section's as wide as it says. Show only: it reads the capital's `shields` and never writes.
 import * as THREE from 'three';
 
-/** The sleeve's radius, clear of the rings and their batteries, and how far along the ship each section's reaches. */
-export const SLEEVE_RADIUS = 218;
-export const SLEEVE_SPANS = Object.freeze([[-395, -141], [-138, 138], [141, 395]].map(Object.freeze));
-/** A ringed capital's sleeve; a living one's is its plan's `veil`. */
-const RINGS_SLEEVE = Object.freeze({ radius: SLEEVE_RADIUS, spans: SLEEVE_SPANS });
 /** Ripples at once, how long one lasts, and how long a shield takes to go. */
 export const MAX_RIPPLES = 4;
 export const RIPPLE_TIME = 0.7;
@@ -95,9 +90,9 @@ export function shieldMaterial() {
   });
 }
 
-function sleeveGeometry(radius, spans) {
+function sleeveGeometry({ radii, spans }) {
   const parts = spans.map(([from, to], k) => {
-    const g = new THREE.CylinderGeometry(radius, radius, to - from, SEGMENTS, 16, true).rotateX(Math.PI / 2).translate(0, 0, (from + to) / 2);
+    const radius = radii[k], g = new THREE.CylinderGeometry(radius, radius, to - from, SEGMENTS, 16, true).rotateX(Math.PI / 2).translate(0, 0, (from + to) / 2);
     const n = g.attributes.position.count, section = new Float32Array(n).fill(k), end = new Float32Array(n);
     for (let i = 0; i < n; i++) end[i] = Math.min(g.attributes.position.getZ(i) - from, to - g.attributes.position.getZ(i));
     g.setAttribute('aSection', new THREE.BufferAttribute(section, 1));
@@ -123,12 +118,12 @@ function sleeveGeometry(radius, spans) {
 }
 
 /**
- * Where on section `s`'s sleeve a shot turned away at `hit` is seen to be stopped, coming from `eye` (both in the ship's
+ * Where on section `s`'s sleeve (`shield`: a plan's, its `radii` and `spans`) a shot turned away at `hit` is seen to be stopped, coming from `eye` (both in the ship's
  * frame), into `out`: where the line from the hit to the shooter leaves the sleeve; from inside it, or with no such
  * point, straight out from the ship's length at the hit.
  */
-export function ripplePoint(hit, eye, s, out, { radius, spans } = RINGS_SLEEVE) {
-  const [from, to] = spans[s];
+export function ripplePoint(hit, eye, s, out, { radii, spans }) {
+  const [from, to] = spans[s], radius = radii[s];
   const dx = eye.x - hit.x, dy = eye.y - hit.y, dz = eye.z - hit.z;
   const a = dx * dx + dy * dy, b = 2 * (hit.x * dx + hit.y * dy), c = hit.x * hit.x + hit.y * hit.y - radius ** 2;
   const under = b * b - 4 * a * c;
@@ -144,12 +139,12 @@ export function ripplePoint(hit, eye, s, out, { radius, spans } = RINGS_SLEEVE) 
 }
 
 /**
- * The sleeve of `cap` (one with rings), a child of its mesh: `step(dt, time, share)` each frame follows its `shields`,
+ * The sleeve of `cap` (one whose plan names a `shield`), a child of its mesh: `step(dt, time, share)` each frame follows its `shields`,
  * `hit(point)` ripples from a point in the ship's frame.
  */
 export function createShield(cap) {
-  const { radius, spans } = cap.plan.veil ?? RINGS_SLEEVE, material = shieldMaterial(), mesh = new THREE.Mesh(sleeveGeometry(radius, spans), material);
-  if (cap.plan.veil) { // a membrane's murk, not a field's blue
+  const { shield } = cap.plan, material = shieldMaterial(), mesh = new THREE.Mesh(sleeveGeometry(shield), material);
+  if (shield.skin) { // a membrane's murk, not a field's blue
     material.uniforms.uTone.value.set(0.35, 0.8, 0.6);
     material.uniforms.uSkin.value = 1;
   }

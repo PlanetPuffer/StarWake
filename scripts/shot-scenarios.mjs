@@ -347,7 +347,7 @@ const MISSILES_IN = `(() => {
   for (const g of flares.slice(0, 2)) fx.explosion(g.flight.position, 1.2);
   sw.advance(0.4);
   for (let i = 0; i < 60; i++) { // each one's trail, along its arc out of its rack
-    for (const g of flares) fx.flame(local([90, 30, -330]).lerp(g.flight.position, i / 60).add(new V(0, 14 * Math.sin((Math.PI * i) / 60), 0)), pale, 0.5 + i / 60, 0.6);
+    for (const g of flares) fx.flame(local([82, 0, -137]).lerp(g.flight.position, i / 60).add(new V(0, 14 * Math.sin((Math.PI * i) / 60), 0)), pale, 0.5 + i / 60, 0.6);
   }
   for (const [x, y, z] of [[330, 80, -330], [350, 50, -270], [390, 95, -300], [420, 60, -340]]) {
     const pos = local([x, y, z]), vel = local([120, 40, -300]).sub(pos).setLength(90);
@@ -659,16 +659,16 @@ const BREAK_FINISHER = (i) => `const p = sim.finisher.parts[${i}]; const up = p.
   sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
   if (p.mount.kind === 'forge') sim.finisher.turnsAway = () => false;`;
 
-/** The finisher: the ring run along its lane, or the forge from over the canyon and inside it; then its end. */
+/** The finisher: the shell run along its lane, or the forge from over the canyon and inside it; then its end. */
 const FINISHER_SHOTS = (design) => (design === 'meridian' ? [
-  { call: ABOARD_AT([190, 300, -720], [0, 80, -180], 0.8) }, { shot: '1-open' },
-  { call: ABOARD_AT([0, 112, -440], [20, 135, -270], 2) }, { shot: '2-fore' },
-  { call: ABOARD_AT([30, 120, -340], [0, 165, -270], 0.4) }, { shot: '2b-coupling' },
-  { call: ABOARD_AT([64, 100, -180], [130, 0, 0], 1, BREAK_FINISHER(0)) }, { shot: '3-middle' },
-  { call: ABOARD_AT([70, -100, 100], [0, -135, 270], 1.6, BREAK_FINISHER(1)) }, { shot: '4-aft' },
-  { call: ABOARD_AT([0, -112, 520], [0, -40, 100], 2.2, BREAK_FINISHER(2)) }, { shot: '5-breakup' },
-  { call: ABOARD_AT([620, 260, 200], [0, 0, 0], 3.2) }, { shot: '6-broken' },
-  { call: ABOARD_AT([300, 140, 100], [0, 0, 0], 5) }, { shot: '7-wreck' },
+  { call: ABOARD_AT([520, 300, -720], [0, 30, 0], 0.8) }, { shot: '1-open' },
+  { call: ABOARD_AT([230, 90, -340], [102, 35, -175], 2) }, { shot: '2-fore' },
+  { call: ABOARD_AT([160, 70, -245], [102, 35, -175], 0.4) }, { shot: '2b-coupling' },
+  { call: ABOARD_AT([290, 120, -80], [136, 35, 55], 1, BREAK_FINISHER(0)) }, { shot: '3-middle' },
+  { call: ABOARD_AT([330, 120, 130], [173, 35, 270], 1.6, BREAK_FINISHER(1)) }, { shot: '4-aft' },
+  { call: ABOARD_AT([560, 240, -420], [0, 20, 0], 2.2, BREAK_FINISHER(2)) }, { shot: '5-breakup' },
+  { call: ABOARD_AT([720, 300, 200], [0, 0, 0], 3.2) }, { shot: '6-broken' },
+  { call: ABOARD_AT([620, 240, 150], [0, 0, 0], 5) }, { shot: '7-wreck' },
 ] : [
   { call: ABOARD_AT([260, 280, -300], [0, 40, 0], 0.8) }, { shot: '1-open' },
   { call: ABOARD_AT([190, 95, -22], [0, 45, 0], 2.2) }, { shot: '2-dive' },
@@ -687,6 +687,15 @@ const BASTION_DEATH = [
   { call: ABOARD_AT([720, 260, -480], [0, 20, 0], 3.6) }, { shot: '4-apart' },
   { call: ABOARD_AT([780, 200, 60], [0, 20, 20], 0.2) }, { shot: '5-abeam' },
   { call: ABOARD_AT([780, 280, -480], [0, 20, 0], 10.8) }, { shot: '6-later' },
+];
+
+/** The Talon's death from its bright side, you off to its starboard: the seconds on, and which coupling breaks first (null: none). */
+const TALON_DEATH = () => [
+  { call: `(() => { window.__of = { talon: starwake.sim.finisher.cap }; return 'ok'; })()` },
+  ...[['0-open', 3, null, 640], ['1-shell', 5, 0, 640], ['2-shells', 5, 1, 640], ['3-blasts', 3, 2, 640], ['4-split', 4, null, 700], ['5-apart', 9, null, 800], ['6-later', 12, null, 800]].flatMap(([name, seconds, coupling, d]) => [
+    { call: ABOARD_AT([700, 300, 0], [0, 0, 0], seconds, coupling === null ? '' : BREAK_FINISHER(coupling)) }, HUD_OFF,
+    CRUISER_EYE('talon', [-0.8 * d, 0.38 * d, -0.62 * d], [0, 30, 0]), { shot: name },
+  ]),
 ];
 
 /** Sector `n` entered through a jump trap, held by `slot`'s owner (null: open space, the rogues'), the fighters cleared. */
@@ -2805,7 +2814,7 @@ const CRAFT_LOOK = (i, off, hold = '', way = null) => `(() => {
 
 /** Your capital's traffic: one of each thing that moves, its place in craftItems and how near to look. */
 const TRAFFIC_NEAR = {
-  compact: [['tug', 0, 45], ['shuttle', 4, 45], ['shuttle-bay', 6, 70], ['ring-tram', 8, 40, [0.35, 0.25, 1]], ['spine-tram', 20, 45], ['crew', 24, 30, [0.4, 1, 0.9]], ['flank-crew', 26, 42]],
+  compact: [['tug', 0, 45], ['shuttle', 4, 45], ['shuttle-bay', 6, 70], ['gallery-tram', 8, 40, [0.35, 0.25, 1]], ['low-tram', 10, 45], ['crew', 16, 30, [0.4, 1, 0.9]], ['flank-crew', 20, 42]],
   hegemony: [['tug', 0, 55], ['shuttle-bay', 16, 70], ['barge', 4, 60], ['crane', 6, 80], ['crane-2', 7, 90], ['crew', 12, 45], ['belly-crew', 14, 30, [0.5, -1, 0.7]]],
 };
 const TRAFFIC_SHOTS = ({ side }) => {
@@ -3319,7 +3328,7 @@ const PAIR = (design, { foe = true } = {}) => ({ call: `(() => {
 })()` });
 /** Where each design is looked at from (its own frame, its foe on +x for the Meridian, −x for the Bastion). */
 const BATTERY_VIEWS = {
-  meridian: { near: [[62, 130, -385], [8, 56, -325]], far: [[330, 270, -560], [0, 30, -150]], across: [[-340, 300, -620], [300, 0, -100]] },
+  meridian: { near: [[62, 130, -385], [8, 56, -325]], far: [[330, 270, -560], [0, 30, -150]], across: [[-340, 300, -620], [300, 0, -100]], raise: [[-190, 190, -400], [0, 110, -60]], above: [[520, 60, -760], [60, 260, -100]] },
   bastion: { near: [[-75, 195, -285], [-8, 112, -205]], far: [[-390, 330, -560], [0, 40, -130]], across: [[340, 340, -620], [-300, 0, -100]], raise: [[60, 190, -480], [-20, 130, -200]], above: [[-520, 60, -760], [-60, 260, -100]] },
 };
 /** `frames` frames of a sixtieth (none but the last drawn: only where things then stand is looked at), your ship pinned at `view` of the first capital and looking along it. */
@@ -3373,17 +3382,17 @@ const BATTERY_SHOTS = (design, sky, quality = 'high') => {
 };
 
 /** The Bastion's guns after a rival `up` degrees over its deck: laid between shots, then its lanes lit. */
-const RAISED = (up) => [
-  PAIR('bastion'),
+const RAISED = (up, design = 'bastion') => [
+  PAIR(design),
   { call: `(() => {
     const [b, foe] = starwake.sim.capitals, a = ${up} * Math.PI / 180;
-    foe.flight.position.copy(b.flight.position).add({ x: -900 * Math.cos(a), y: 900 * Math.sin(a), z: 0 });
+    foe.flight.position.copy(b.flight.position).add({ x: ${design === 'bastion' ? -900 : 900} * Math.cos(a), y: 900 * Math.sin(a), z: 0 });
     return 'ok';
   })()` },
-  WATCH('bastion', 'raise', 780), { shot: `${up}-1-laid` },
+  WATCH(design, 'raise', 780), { shot: `${up}-1-laid` },
   { call: `(() => { starwake.sim.capitals[0].guns.reload = 2; return 'ok'; })()` },
-  WATCH('bastion', 'raise', 66), { shot: `${up}-2-lanes` },
-  WATCH('bastion', 'above', 2), { shot: `${up}-3-lanes-far` },
+  WATCH(design, 'raise', 66), { shot: `${up}-2-lanes` },
+  WATCH(design, 'above', 2), { shot: `${up}-3-lanes-far` },
 ];
 
 /**
@@ -5555,11 +5564,11 @@ export const SCENARIOS = {
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...LOOK_SHOTS],
   },
   'battle-finisher': {
-    describe: "a fleet battle's finisher taken, from its core exposed to the break-up (--sector 8, or later; --side compact: the Bastion's forge, hegemony: the Meridian's ring run), the HUD on",
+    describe: "a fleet battle's finisher taken, from its core exposed to the break-up (--sector 8, or later; --side compact: the Bastion's forge, hegemony: the Talon's shell run), the HUD on",
     steps: BATTLE_FINISHER,
   },
   'raid-finisher': {
-    describe: "a capital raid's finisher from opening to the break-up (--side compact: the Bastion's forge, hegemony: the Meridian's ring run), the HUD on",
+    describe: "a capital raid's finisher from opening to the break-up (--side compact: the Bastion's forge, hegemony: the Talon's shell run), the HUD on",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), { call: FINISHER_OPEN }, ...FINISHER_SHOTS(side === 'compact' ? 'bastion' : 'meridian')],
   },
   'raid-jump': {
@@ -5668,7 +5677,16 @@ export const SCENARIOS = {
   'bastion-guns': {
     describe: "the Bastion's main batteries after a rival level with it, half way up and overhead: laid, and their lanes lit",
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible,
-      { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark }), `!starwake.sim.home`) }, ...[0, 42, 80].flatMap(RAISED)],
+      { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark }), `!starwake.sim.home`) }, ...[0, 42, 80].flatMap((up) => RAISED(up))],
+  },
+  'talon-guns': {
+    describe: "the Meridian's main batteries after a rival level with it, half way up and overhead: laid, and their lanes lit",
+    steps: (o) => [...launchRun(o.side ?? 'hegemony', 1), ...invincible,
+      { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark }), `!starwake.sim.home`) }, ...[0, 42, 80].flatMap((up) => RAISED(up, 'meridian'))],
+  },
+  'talon-death': {
+    describe: "a raid's Meridian from its first coupling broken to its pieces drifting off: each shell tearing loose, the blasts, its hull breaking in three (--side hegemony)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), { call: FINISHER_OPEN }, ...TALON_DEATH()],
   },
   'bastion-death': {
     describe: "a raid's Bastion from its forge broken to its pieces drifting off, from abeam and from its bow quarter, 0.6, 3, 5.4, 9 and 20 seconds on (--side compact)",

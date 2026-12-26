@@ -14,7 +14,8 @@ import { coreOf } from '../sim/capitalfight.js';
 import { inOneGo } from '../core/steps.js';
 import { piecesOf } from '../sim/capitalbreak.js';
 import { capitalSwatches, sectionMeshSteps } from './capital.js';
-import { fromTear } from '../gen/bastionplan.js';
+import { fromTear as bastionTear } from '../gen/bastionplan.js';
+import { fromTear as meridianTear } from '../gen/talonplan.js';
 import { burntMaterial } from './burnt.js';
 import { createWreckFire } from './wreckfire.js';
 import { scatter } from './capitallife.js';
@@ -42,7 +43,8 @@ const GREAT = 2.2;              // a cruiser's great shot, its smoke and its bla
 const GREAT_FLASH = 1.3;        // …and its flash
 const JOIN = 0.15;              // a shell leaves the muzzle as drawn and is on its lane this share of the way along it…
 const STRAY = 25;               // …if the muzzle is no further than this from the lane: one still swinging on fires from the lane's own end
-export const CORE_GLOW = 100;   // an exposed core's glow, round its core and past the hub it sits in (96 to its corners)…
+export const CORE_GLOW = 100;   // an exposed core's glow, round its core and past the hull it sits in, unless its plan names a taller one (`coreGlow`)…
+const ROUND_GLOW = Object.freeze([CORE_GLOW, CORE_GLOW, CORE_GLOW]);
 const CORE_PULSE = 5;           // …pulsing this fast (rad/s)
 const CORE_COLOR = 0xff7a30;
 const BLAST_SCALE = 0.45;       // a break-up blast's size (the sim's, in units) to the effects' scale
@@ -107,17 +109,25 @@ export function fireSpots(solids, count = FIRE_SPOTS) {
   });
 }
 
-/** Where the section of `solids`, its middle `mid` on the ship, burns: a Bastion's piece at its torn ends, anything else all over. */
+/** A beaten ship's batteries have sagged and lie still by this long (seconds) after its finisher opens, from as high as they go (see batteries.js RAISE): what is made ahead of it takes them so. */
+const GUNS_STILL = 6.5;
+/** The steps of a section made ahead that do not wait for them: where it burns, and its hull. */
+const HULL_STEPS = 2;
+
+/** How far a point of a navy's piece is from where it tore, by design; a living ship's burns all over. */
+const TEARS = { meridian: meridianTear, bastion: bastionTear };
+/** Where the section of `solids`, its middle `mid` on the ship, burns: a navy's piece at its torn ends, a living ship's all over. */
 function burns(solids, [x, y, z]) {
   const { design, piece } = solids[0];
-  if (design !== 'bastion') return fireSpots(solids);
+  const fromTear = TEARS[design];
+  if (!fromTear) return fireSpots(solids);
   const far = new Map(fireSpots(solids, SOUGHT * FIRE_SPOTS).map((p) => [p, fromTear(piece, [p.x + x, p.y + y, p.z + z])]));
   return [...far.keys()].sort((a, b) => far.get(a) - far.get(b)).slice(0, FIRE_SPOTS);
 }
 
-/** The tongues of flame and the smoke of a Bastion's piece burning at `spots` (see wreckfire.js), from `mesh`; null on any other section. */
+/** The tongues of flame and the smoke of a navy's piece burning at `spots` (see wreckfire.js), from `mesh`; null on any other section. */
 function blaze(solids, spots, mesh) {
-  if (solids[0].design !== 'bastion') return null;
+  if (!TEARS[solids[0].design]) return null;
   const n = solids[0].piece === 'furnace' ? FURNACE_TONGUES : TONGUES, long = (i) => TONGUE[0] + (TONGUE[1] - TONGUE[0]) * scatter(i * 5 + 2);
   const tongues = Array.from({ length: n }, (_, i) => ({ at: spots[(i * 2) % spots.length], out: spots[(i * 2) % spots.length].clone().normalize(), long: long(i) * (n > TONGUES ? 1.4 : 1), seed: scatter(i + 11) }));
   return { mesh, wind: WIND, age: 0, tongues, trails: [{ at: tongues[0].at, long: TRAIL, seed: scatter(n) }] };
@@ -139,7 +149,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
   shells.frustumCulled = false;
   root.add(shells);
   const coreMaterial = new THREE.MeshBasicMaterial({ color: CORE_COLOR, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const coreGeometry = new THREE.SphereGeometry(CORE_GLOW, 16, 12);
+  const coreGeometry = new THREE.SphereGeometry(1, 16, 12);
   const sectionMaterial = burntMaterial(RENT);
   // Shown to the view's compile from the start (hidden), so the first capital's hull, core or section compiles nothing mid-fight.
   const swatch = new THREE.Group();
@@ -157,7 +167,9 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
   const pool = Array.from({ length: MAX_LANES }, () => ({ shell: null, volley: null, off: new THREE.Vector3() }));
   const cores = new Map(); // a capital's id → its glow
   const sections = new Map(); // a section's id → { mesh, section (the sim's), carry }
-  const ahead = new Map(); // the id of one breaking up that is made of pieces → `{ meshes (its sections', as far as they are made), steps }`: made a step a frame, so the break itself holds no frame up
+  // The id of one coming apart → `{ jobs (by piece: its section being made, see sectionAhead), whole (whether what is left of it is among them), wait }`:
+  // made a step a frame, so that no break holds a frame up: its shells from the moment its finisher opens, what is left of it as it breaks up.
+  const ahead = new Map();
   let quality = 'high', time = 0;
 
   function dropSection(id) {
@@ -167,12 +179,57 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     d.mesh.geometry.dispose();
     sections.delete(id);
   }
-  /** The meshes of what `cap` will break into, one after another into `meshes`, in steps (see core/steps.js). */
-  function* sectionsAhead(cap, meshes) {
-    for (const { solids, mid } of piecesOf(cap)) {
-      meshes.push(yield* sectionMeshSteps(solids, cap.colors, sectionMaterial, quality, capitals?.layOf(cap.id), mid));
-      yield;
+  /**
+   * The section `cap` will break into as `solids` about `mid`, made into `job` in steps (see core/steps.js): where it burns, its hull, then
+   * (from its step HULL_STEPS on) its guns as they lie by then, and its `mesh`.
+   */
+  function* sectionAhead(cap, { solids, mid }, job) {
+    job.spots = burns(solids, mid);
+    yield;
+    const mesh = yield* sectionMeshSteps(solids, cap.colors, sectionMaterial, quality, capitals?.layOf(cap.id), mid);
+    mesh.userData.spots = job.spots;
+    job.mesh = mesh;
+  }
+  /** Take up in `jobs` the pieces of `cap` it has not, of those that `wanted(piece)`. */
+  function begin(cap, jobs, wanted) {
+    for (const section of piecesOf(cap)) {
+      const { piece } = section.solids[0];
+      if (jobs.has(piece) || !wanted(piece)) continue;
+      const job = { steps: null, done: 0, spots: null, mesh: null };
+      job.steps = sectionAhead(cap, section, job);
+      jobs.set(piece, job);
     }
+  }
+  /** One more step of what `cap` will break into, if it is about to: a shell's hull at once, its guns once they lie still. */
+  function makeAhead(cap, dt) {
+    const { shells } = cap.plan, open = shells !== undefined && sim.finisher?.cap === cap;
+    if (!cap.breakup && !open) return;
+    let a = ahead.get(cap.id);
+    if (!a) {
+      ahead.set(cap.id, a = { jobs: new Map(), whole: false, wait: GUNS_STILL });
+      if (open) begin(cap, a.jobs, (piece) => shells.some((x) => x.piece === piece));
+    }
+    if (cap.breakup && !a.whole) {
+      begin(cap, a.jobs, () => true);
+      a.whole = true;
+    }
+    a.wait -= dt;
+    for (const job of a.jobs.values()) {
+      if (job.mesh || (job.done >= HULL_STEPS && a.wait > 0 && !cap.breakup)) continue;
+      job.steps.next();
+      job.done++;
+      return;
+    }
+  }
+  /** The mesh of `job`, what was not made in time of it made now. */
+  function finished(job) {
+    if (!job.mesh) inOneGo(job.steps);
+    return job.mesh;
+  }
+  /** What was made ahead of ship `id` and never came away, let go. */
+  function dropAhead(id) {
+    for (const { mesh } of ahead.get(id)?.jobs.values() ?? []) mesh?.geometry.dispose();
+    ahead.delete(id);
   }
   function dropCore(id) {
     const glow = cores.get(id);
@@ -215,7 +272,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     get lanesLit() { return lanes.shown; },
     get podsOut() { return pods.out; },
     get coresGlowing() { return cores.size; },
-    get sectionsAhead() { return [...ahead.values()].reduce((n, { meshes }) => n + meshes.length, 0); },
+    get sectionsAhead() { return [...ahead.values()].reduce((n, { jobs }) => n + [...jobs.values()].filter((j) => j.mesh).length, 0); },
     handle(ev) {
       switch (ev.type) {
         case 'shellAway': launch(ev); break;
@@ -231,25 +288,26 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         }
         case 'capitalDown': effects.explosion(ev.pos, 14); break;
         case 'capitalBlast': effects.explosion(ev.pos, ev.size * BLAST_SCALE); break;
-        case 'capitalBreak': case 'ringTorn': {
+        case 'capitalBreak': case 'shellTorn': {
           if (ev.type === 'capitalBreak') dropCore(ev.id);
-          const made = ev.type === 'capitalBreak' ? ahead.get(ev.id) : null;
-          if (made) inOneGo(made.steps); // what was not made in time
-          ahead.delete(ev.id);
-          for (const [i, s] of ev.sections.entries()) {
+          const jobs = ahead.get(ev.id)?.jobs;
+          for (const s of ev.sections) {
             const section = sim.capitalWrecks.find((w) => w.id === s.id);
             if (!section) continue;
-            const mesh = made?.meshes[i] ?? inOneGo(sectionMeshSteps(s.solids, s.colors, sectionMaterial, quality, capitals?.layOf(ev.id), s.mid));
+            const { piece } = s.solids[0], job = jobs?.get(piece), mesh = job ? finished(job) : inOneGo(sectionMeshSteps(s.solids, s.colors, sectionMaterial, quality, capitals?.layOf(ev.id), s.mid));
+            jobs?.delete(piece);
             mesh.userData.id = s.id;
             mesh.position.copy(s.position);
             mesh.quaternion.copy(s.quaternion);
             root.add(mesh);
-            const spots = burns(s.solids, s.mid);
+            const spots = mesh.userData.spots ?? burns(s.solids, s.mid);
             sections.set(s.id, { mesh, section, carry: 0, spots, blaze: blaze(s.solids, spots, mesh), flames: 0, flare: FLARE_EVERY * scatter(s.id), flared: 0 });
           }
+          if (ev.type === 'capitalBreak') dropAhead(ev.id);
           break;
         }
         case 'sectionGone': dropSection(ev.id); break;
+        case 'capitalJumpOut': dropAhead(ev.id); break;
         default: break;
       }
     },
@@ -282,17 +340,11 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         const cap = sim.capitals.find((c) => c.id === id);
         if (!cap) continue;
         coreOf(cap, glow.position);
-        glow.scale.setScalar(1 + 0.25 * Math.sin(time * CORE_PULSE));
+        glow.quaternion.copy(cap.flight.quaternion);
+        glow.scale.fromArray(cap.plan.coreGlow ?? ROUND_GLOW).multiplyScalar(1 + 0.25 * Math.sin(time * CORE_PULSE));
       }
       pods.step(quality);
-      for (const cap of sim.capitals) {
-        if (!cap.breakup || cap.plan.solids[0].piece === undefined) continue;
-        if (!ahead.has(cap.id)) {
-          const meshes = [];
-          ahead.set(cap.id, { meshes, steps: sectionsAhead(cap, meshes) });
-        }
-        ahead.get(cap.id).steps.next();
-      }
+      for (const cap of sim.capitals) makeAhead(cap, dt);
       sectionMaterial.userData.time.value = time;
       alight.length = 0;
       for (const d of sections.values()) {
@@ -325,7 +377,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     },
     dispose() {
       for (const id of [...sections.keys()]) dropSection(id);
-      for (const { meshes } of ahead.values()) for (const m of meshes) m.geometry.dispose();
+      for (const id of [...ahead.keys()]) dropAhead(id);
       for (const id of [...cores.keys()]) dropCore(id);
       root.remove(shells, swatch, hulls.object);
       hulls.dispose();

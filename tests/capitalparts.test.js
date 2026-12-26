@@ -3,7 +3,10 @@
 // carrier's rings carry shield emitters; each breaks on its own, on the system bosses use for theirs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { MERIDIAN } from '../src/gen/capitalplan.js';
+import { hullOf } from '../src/sim/boss.js';
+import { makeSolid, solidGap } from '../src/sim/solids.js';
 import { bossParts, hostsParts } from '../src/sim/bossparts.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { POINTS } from '../src/sim/world.js';
@@ -37,11 +40,11 @@ test('every hangar slot has its bay at its back, facing out of its mouth, naming
     assert.equal(b.pos[2], slot.center[2]);
     assert.ok([0, 1, 2].includes(b.section));
   });
-  // The fore bays under ring 1, the middle four between, the aft two under ring 3.
+  // The fore bays of the bow, the middle four between, the aft two of the stern.
   assert.deepEqual(bays.map((b) => b.section), MERIDIAN.bays.map((s) => (s.center[2] < -135 ? 0 : s.center[2] > 135 ? 2 : 1)));
 });
 
-test('its engines sit in its nozzles\' mouths, facing aft; two shield emitters stand on each ring, abeam', () => {
+test('its engines sit in its nozzles\' mouths, facing aft; two shield emitters stand in each shell\'s shoulders, open to the sky', () => {
   const engines = of('engine');
   assert.equal(engines.length, MERIDIAN.engines.length);
   engines.forEach((e, i) => {
@@ -50,13 +53,14 @@ test('its engines sit in its nozzles\' mouths, facing aft; two shield emitters s
   });
   const emitters = of('emitter');
   assert.equal(emitters.length, 6);
-  MERIDIAN.rings.forEach((r, k) => {
-    const mine = emitters.filter((e) => e.shields === k);
-    assert.equal(mine.length, 2, `ring ${k}`);
+  MERIDIAN.shells.forEach(({ piece }, k) => {
+    const mine = emitters.filter((e) => e.shields === k), own = MERIDIAN.solids.filter((s) => s.piece === piece).map(makeSolid);
+    assert.equal(mine.length, 2, `shell ${k}`);
     for (const e of mine) {
-      assert.equal(Math.abs(e.pos[0]), r.outer);
-      assert.equal(e.pos[2], r.z);
-      assert.deepEqual(e.normal, [Math.sign(e.pos[0]), 0, 0]);
+      const at = new Vector3(...e.pos), up = new Vector3(...e.normal), free = new Vector3(Math.sign(e.pos[0]) * 0.94, 0.34, 0);
+      assert.ok(Math.sign(e.normal[0]) === Math.sign(e.pos[0]) && e.normal[1] > 0.5, 'up and out of its shoulder');
+      assert.ok(Math.min(...own.map((s) => solidGap(s, at))) < 3, 'on its shell');
+      for (let d = 0; d < 300; d += 4) assert.ok(hullOf(MERIDIAN).solids.every((s) => solidGap(s, at.clone().addScaledVector(up, 6).addScaledVector(free, d)) > 0), `open under its shutter, ${d} off`);
     }
   });
 });

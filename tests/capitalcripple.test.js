@@ -43,8 +43,8 @@ test('nothing hurts its parts while it is jumping in', () => {
 
 test('its turrets fire at you on their side of the hull, dealing its side\'s damage kind (the Compact\'s energy)', () => {
   const { sim, cap } = withParts();
-  const t = partsOf(cap, 'pdturret').find((p) => p.mount.up.y > 0.9);
-  sim.player.flight.position.copy(t.flight.position).add(new Vector3(0, 200, 0));
+  const t = partsOf(cap, 'pdturret')[0], over = t.mount.up.clone().applyQuaternion(cap.flight.quaternion).multiplyScalar(200);
+  sim.player.flight.position.copy(t.flight.position).add(over);
   const shots = [];
   for (let i = 0; i < 5 / DT; i++) {
     sim.step(DT, controls(sim));
@@ -109,8 +109,8 @@ test('crippled once its three sections have fallen: silent, launching nothing, d
   assert.deepEqual(typed(events, 'capitalCrippled').map((e) => e.id), [cap.id]);
   assert.ok(sim.capitals.includes(cap) && cap.alive, 'not destroyed');
   // Its last turrets hold their fire.
-  const left = turrets.find((t) => t.alive && t.mount.up.y > 0.9);
-  sim.player.flight.position.copy(left.flight.position).add(new Vector3(0, 200, 0));
+  const left = turrets.find((t) => t.alive);
+  sim.player.flight.position.copy(left.flight.position).addScaledVector(left.mount.up.clone().applyQuaternion(cap.flight.quaternion), 200);
   let fired = 0;
   for (let i = 0; i < 4 / DT; i++) {
     sim.step(DT, controls(sim));

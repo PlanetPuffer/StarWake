@@ -37,7 +37,7 @@ function meridian({ shields = false } = {}) {
     for (const p of cap.parts) if (p.role === 'emitter') p.alive = false;
     settle(cap);
   }
-  const part = cap.parts.find((p) => p.role === 'pdturret' && p.mount.up.y < -0.9);
+  const part = cap.parts.find((p) => p.role === 'pdturret' && p.mount.up.y < -0.8);
   assert.ok(part, 'a turret underneath');
   const below = part.flight.position.clone().add(new Vector3(0, -200, 0));
   const above = part.flight.position.clone().add(new Vector3(0, 200, 0));
@@ -147,7 +147,7 @@ test('a boss whose hull is sealed stays picked, and says it is sealed', () => {
 test('a bomber goes for a part that faces it before one its hull hides', () => {
   const { cap } = meridian();
   const bays = cap.parts.filter((p) => p.role === 'bay' && p.alive);
-  const under = cap.parts.filter((p) => p.role === 'pdturret' && p.mount.up.y < -0.9);
+  const under = cap.parts.filter((p) => p.role === 'pdturret' && p.mount.up.y < -0.8);
   assert.ok(bays.length && under.length);
   const from = under[0].flight.position.clone().add(new Vector3(0, -100, 0));
   const mark = partFor('bomb', cap, from, open);

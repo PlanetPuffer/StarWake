@@ -20,8 +20,7 @@ export const TRAVERSE = 10 * DEG;  // a battery turns this fast (rad/s): 90° in
 export const IDLE_TRAVERSE = 8 * DEG; // …and this fast with no rival capital, to the nearest enemy…
 export const IDLE_RANGE = 1500;    // …within this of the ship's middle, never you
 const IDLE_SWAP = 0.8;             // it keeps to the one it has until another is nearer than this share of its distance
-export const ELEVATE = 5 * DEG;    // …and lays its barrels this fast…
-export const RAISE = 12.5 * DEG;   // …or this, if they rise to 75°: all of it between two broadsides (a rival climbs a degree a second at most)
+export const RAISE = 12.5 * DEG;   // …and raises them this fast: all of their lift between two broadsides (a rival climbs a degree a second at most)
 export const DROOP = -4 * DEG;     // in a fallen section, its barrels sagged to the deck…
 export const SLACK = 8;            // …slid back, never run home…
 export const DEAD_GUN = 0.55;      // …and its paint darker than the dead hull's by this share…
@@ -189,7 +188,7 @@ export function createBatteries(cap, uniforms) {
           if (foe && !posed && cap.arrival > 0) g.yaw = yaw - Math.sign(yaw) * Math.min(Math.abs(yaw), LEAD);
         }
         g.yaw = toward(g.yaw, yaw, (foe ? TRAVERSE : IDLE_TRAVERSE) * dt);
-        g.elev = toward(g.elev, elev, (mains[i].rises ? RAISE : ELEVATE) * dt);
+        g.elev = toward(g.elev, elev, RAISE * dt);
         uniforms.uGunPose.value[i].set(g.yaw, g.elev, g.back, g.dead);
       }
       posed ||= foe !== null;

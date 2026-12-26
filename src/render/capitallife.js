@@ -17,6 +17,7 @@ import { BEACON_OVER, pointMounts } from './pointguns.js';
 import { FILL_FACING, addFill } from './fill.js';
 import { BREACH, CREW_FROM, CREW_VERTEX, FIRE, FIRE_LIGHT, FIRE_VERTEX, breachUniforms, createBreaches, layCrews } from './breach.js';
 import { CRAFT_LAMP_DECLARE, CRAFT_LAMP_MAIN, CRAFT_VERTEX, craftUniforms, createTraffic } from './capitaltraffic.js';
+import { browAt } from '../gen/capitals/talonhull.js';
 
 /**
  * What is laid flat on the hull stands in layers, each this far over the one under it: more than a 24-bit depth buffer
@@ -263,24 +264,13 @@ function clearOfSolids(solids, gap) {
 /**
  * Where each design's windows are: a few groups where people would be (its bridge or citadel, over its bays' mouths, a
  * crew deck here and there), the rest of its plate bare. `flat(x, y, z, nx, nz, length, rows)` is a group on an upright
- * face at (x, y, z) facing (nx, 0, nz); `arc(z, facing, radius, angle, length, rows)` one bent round a ring's side.
- *  The bridge's and the bays' groups carry the alarm (`alarm`).
+ * face at (x, y, z) facing (nx, 0, nz); the bridge's and the bays' groups carry the alarm (`alarm`).
  */
 const WINDOWS = Object.freeze({
-  meridian(plan, flat, arc) {
-    const bridge = plan.solids.find((s) => s.part === 'bridge'), [, by, bz] = bridge.center, [bx, bh, bd] = bridge.half;
-    for (const side of [1, -1]) flat(side * bx, by + bh - 13, bz, side, 0, 2 * bd - 8, 5, true);
-    for (const end of [1, -1]) flat(0, by + bh - 13, bz + end * bd, 0, end, 2 * bx - 8, 5, true);
-    for (const b of plan.bays) flat(b.center[0] + b.open[0] * b.half[0], b.center[1] + b.half[1] + 12, b.center[2], b.open[0], 0, 2 * b.half[2], 3, true);
-    for (const side of [1, -1]) {
-      // Low on the fore block (its hull code is above); on the upper deck plates between the bays' groups, clear of the
-      // guns abeam (at 135); along the lower plates; and either side of the aft block's band.
-      for (const [z, y, length, rows] of [[-326, -24, 60, 5], [-274, -32, 36, 3], [-226, -34, 48, 4], [-228, 36, 40, 4], [228, 36, 40, 4], [-44, 34, 40, 4], [-46, -34, 40, 4], [44, 34, 40, 3], [46, -34, 44, 4], [226, -34, 48, 3], [312, 22, 60, 5], [350, -24, 40, 4]]) {
-        flat(side * 80, y, z, side, 0, length, rows);
-      }
-    }
-    for (const [k, r] of plan.rings.entries()) for (const end of [1, -1]) {
-      for (const [angle, length] of [[0.55, 76], [3.5, 46]]) arc(r.z + end * r.half, end, r.inner + 18, angle + k * 1.9, length, 3);
+  meridian(plan, flat) { // few, and its ports are its plates' own (gen/capitals/talon.js)
+    for (const { open: [s], center: [, , z] } of plan.bays) { // on the upright edge of the shell over each bay
+      const at = z > 170 ? 163 : z < -170 ? -174 : z - 7, [x, turn] = browAt(at); // clear of the corners its edge turns over the first and the last
+      flat(s * x, 46, at, s * Math.cos(turn), -Math.sin(turn), 19, 1, true);
     }
   },
 
@@ -358,16 +348,7 @@ function layWindows(plan, ship) {
       lay(long, 0.8, Infinity, (s, out) => out.set(x, y + over, z).addScaledVector(across, s - long / 2).addScaledVector(n, proud), () => n, () => UP, alarm && j === 0);
     }
   };
-  const radial = (angle, out) => out.set(Math.cos(angle), Math.sin(angle), 0);
-  const upV = new THREE.Vector3();
-  const arc = (z, facing, radius, angle, length, rows) => {
-    const normal = new THREE.Vector3(0, 0, facing);
-    for (let j = 0; j < rows; j++) {
-      const [over, long] = shape(j, rows, length), r = radius + over, at = (s) => angle - (facing * (s - long / 2)) / r;
-      lay(long, 1.2, 4, (s, out) => radial(at(s), out).multiplyScalar(r).setZ(z + facing * proud), () => normal, (s) => radial(at(s), upV), false);
-    }
-  };
-  WINDOWS[plan.design](plan, flat, arc);
+  WINDOWS[plan.design](plan, flat);
   return { geometry: batch.geometry(), windows: batch.windows };
 }
 
@@ -735,6 +716,15 @@ export function capitalState(cap, sim, memory) {
   return time - memory.near < REST_AFTER ? 'watch' : 'rest';
 }
 
+/**
+ * Whether `cap` is in a fight, its shutters drawn back off its emitters: from when a foe first comes to it, or it is raided, until it
+ * is at rest and no rival capital is left (`was`: whether it was a moment ago). One without its parts too: its hull is solid as they lie drawn back.
+ */
+export function fights(cap, sim, state, was) {
+  if (cap.arrival > 0) return false;
+  return state !== 'rest' || (was && sim.capitals.some((c) => c !== cap && c.alive && c.side !== cap.side));
+}
+
 /** Whether `cap` is damaged (over its state): its bar under DAMAGED_BAR, or DAMAGED_PARTS of its parts down. */
 export function damaged(cap) {
   if (cap.hullBar && cap.hullBar.hp < DAMAGED_BAR * cap.hullBar.max) return true;
@@ -769,7 +759,7 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
   const deadAt = [null, null, null]; // when each of its sections fell
   const life = {
     state: 'rest',
-    /** A ring has torn loose (see capital.js stripRing): the breaches on it go with it. */
+    /** A shell has torn loose (see capital.js stripPiece): the breaches on it go with it. */
     tear: breaches.tear,
     hear(ev, time) {
       if (ev.type === 'broadside' && (ev.id === cap.id || ev.target === cap.id)) {

@@ -635,7 +635,7 @@ export function messageFor(ev, sim) {
     case 'rootBurned': return { news: news('good', 'ROOT BURNED · GONE FOR GOOD') };
     case 'sacRegrown': return { news: news('bad', 'THE SACS GREW BACK', { key: 'sacRegrown' }) };
     case 'finisherOpen': // what to do now, as the ship counts down to its jump
-      return { turn: ev.kind === 'rings' ? turn(NOW, 'plain', 'RINGS OVERLOAD', 'break the coupling in each ring as you pass')
+      return { turn: ev.kind === 'shells' ? turn(NOW, 'plain', 'SHELLS OVERLOAD', 'break the coupling under each shell as you pass')
         : ev.kind === 'maw' ? turn(NOW, 'bad', 'THE MAW GAPES', 'hit its heart between its breaths')
           : turn(NOW, 'bad', 'FORGE OPEN', 'fly between the fires') };
     case 'relight': return { news: news('bad', 'THE COUPLINGS RELIGHT · GO AGAIN', { key: 'relight' }) };

@@ -104,7 +104,7 @@ test('hurt, a rival goes home and is out again 20 s on, whole; a sworn one never
     sim.wing.length = 0;
     sim.capitals.forEach((c) => { c.volley = null; });
     sworn.dmg.hull = 0.2 * sworn.dmg.hullMax;
-    if (back === null) other.dmg.hull = Math.min(other.dmg.hull, 0.2 * other.dmg.hullMax);
+    if (docked === null) other.dmg.hull = Math.min(other.dmg.hull, 0.2 * other.dmg.hullMax);
   };
   alone();
   fly(sim, 120, (e) => {

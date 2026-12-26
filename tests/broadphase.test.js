@@ -141,7 +141,8 @@ function everySolid(ship, cap, lookahead, margin, strength, out) {
   const end = vel.clone().multiplyScalar(lookahead).add(pos);
   if (shipHit(cap, pos, end, reach, 1) === null) return out;
   const dir = vel.clone().divideScalar(speed), gaps = Math.min(12 - 1, Math.ceil((speed * lookahead) / reach));
-  const at = new Vector3(), local = new Vector3(), n = new Vector3();
+  const at = new Vector3(), local = new Vector3(), n = new Vector3(), sum = new Vector3();
+  let pushed = 0, least = reach;
   for (let k = 0; k <= gaps; k++) {
     const t = k / gaps;
     at.copy(vel).multiplyScalar(t * lookahead).add(pos);
@@ -154,9 +155,18 @@ function everySolid(ship, cap, lookahead, margin, strength, out) {
       n.applyQuaternion(cap.flight.quaternion);
       n.addScaledVector(dir, -n.dot(dir));
       if (n.lengthSq() < 1e-6) n.set(0, 1, 0).applyQuaternion(ship.flight.quaternion);
-      out.addScaledVector(n.normalize(), (1.2 - t) * (1 - Math.max(gap, 0) / reach) * strength);
+      const push = (1.2 - t) * (1 - Math.max(gap, 0) / reach) * strength;
+      sum.addScaledVector(n.normalize(), push);
+      pushed += push;
+      least = Math.min(least, gap);
     }
   }
-  return out;
+  const lost = pushed - sum.length(); // against each other, on a path into the hull: along it instead
+  if (least < 0 && lost > 0.3 * pushed) {
+    n.set(0, 0, -1).applyQuaternion(cap.flight.quaternion);
+    const way = n.dot(dir) < 0 ? -1 : 1;
+    if (n.addScaledVector(dir, -n.dot(dir)).lengthSq() > 1e-6) sum.addScaledVector(n.normalize(), way * 3 * lost);
+  }
+  return out.add(sum);
 }
 

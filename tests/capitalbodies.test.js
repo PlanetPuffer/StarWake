@@ -119,17 +119,22 @@ test('flown on 900 s, no capital under way is ever held still by a body: it craw
 /** A planet `distance` ahead of a capital at the origin crawling along -Z: the bodies list holds it alone. */
 const planetAhead = (distance, radius = 450) => [{ kind: 'planet', pos: new Vector3(0, 0, -distance), radius, harm: radius }];
 
+/** A capital's crawl never falls under this once it has got to it: one held off a body would. */
+const UNDER_WAY = 5;
+
 test('crawling straight at a planet, it turns off it and crawls on past, never within CAPITAL_KEEP', () => {
   for (const design of ['meridian', 'bastion']) {
     const plan = CAPITAL_PLANS[design];
     const bodies = planetAhead(450 + 450 + 400); // its nose 400 off the planet's surface
     const cap = createCapital(1, plan, new Vector3(), new Quaternion(), plan.side);
     cap.arrival = 0;
-    let least = Infinity;
-    for (let t = 0; t < 400; t += 0.25) {
+    let least = Infinity, slowest = Infinity;
+    for (let t = 0; t < 450; t += 0.25) {
       stepCapital(cap, 0.25, 1e6, null, 1, bodies);
       least = Math.min(least, clearance(cap, bodies));
+      if (slowest < Infinity || cap.flight.velocity.length() >= UNDER_WAY) slowest = Math.min(slowest, cap.flight.velocity.length());
     }
+    assert.ok(slowest >= UNDER_WAY, `${design}: under way, it slowed to ${slowest.toFixed(1)}`);
     assert.ok(least >= CAPITAL_KEEP - 1e-6, `${design}: ${least.toFixed(0)}`);
     assert.ok(Math.abs(forwardOf(cap.flight.quaternion, new Vector3()).x) > 0.3, `${design}: turned off it`);
     assert.ok(cap.flight.position.z < bodies[0].pos.z, `${design}: and crawled on past it, not stuck`);

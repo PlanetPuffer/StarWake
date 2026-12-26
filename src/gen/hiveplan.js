@@ -103,7 +103,7 @@ const freeze = (o) => {
 
 /**
  * The Hive-ark, in the fields of the other capitals' plans; besides them: `living` (no crew, craft, traffic, pods or
- * running lamps), `maw` (the slot its hurt skimmers mend in) and `veil` (its sections' membrane: its radius and how far
+ * running lamps), `maw` (the slot its hurt skimmers mend in) and `shield` (its sections' membrane, a living `skin`: its radii and how far
  * along the ship each section's reaches, see render/shield.js).
  */
 export const HIVE = freeze({
@@ -112,12 +112,11 @@ export const HIVE = freeze({
   bays: SACS.map(({ pos: [x, y, z], side }) => ({ center: [x + side * SLOT, y, z], half: [SLOT, SLOT, SLOT], open: [side, 0, 0] })),
   maw: { center: [...MAW.center], half: [...MAW.half], open: [...MAW.open] },
   doors: [],
-  rings: [],
   engines: NOZZLES.map(([x, y, z]) => ({ pos: [x, y, z - 3], radius: NOZZLE_RADIUS })),
   mounts: MOUNTS,
   partMounts: partMounts(),
   sections: [['FORE BROOD', SECTION_Z[0]], ['MIDSHIP', SECTION_Z[1]], ['AFT BROOD', SECTION_Z[2]]].map(([name, z]) => ({ name, z })),
-  veil: { radius: 208, spans: [[-395, -141], [-138, 138], [141, 415]] },
+  shield: { radii: [208, 208, 208], spans: [[-395, -141], [-138, 138], [141, 415]], skin: true },
   fireEvery: { pdturret: 1.15 },
   guns: [[45, 120, -200], [48, 104, -60], [46, 100, 180], [42, 108, 320]], // on the upper hull's flanks
   core: [0, MOUTH_Y, 0],

@@ -82,3 +82,52 @@ export function loftSolids(keys, section, { proud = 0, both = false, cuts = [], 
   }
   return out;
 }
+
+/**
+ * The convex block round `points` (the kit's units), with `more` of its spec; `proud(way)`: how much further out, in the world's
+ * units, a face whose way out that is lies, for the armour on it.
+ */
+export function blockRound(points, more, proud = () => 0) {
+  const all = points.map((p) => p.map((v) => v * UNIT)), planes = [], n = all.length;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
+    const way = cross(sub(all[j], all[i]), sub(all[k], all[i])), l = Math.hypot(...way);
+    if (l < 1e-3) continue;
+    const u = way.map((v) => v / l), d = dot(u, all[i]), off = all.map((p) => dot(u, p) - d), [low, high] = [Math.min(...off), Math.max(...off)];
+    if (low < -1e-3 && high > 1e-3) continue; // it cuts through them
+    const [face, at] = high > 1e-3 ? [u.map((v) => -v), -d] : [u, d];
+    if (!planes.some((q) => dot(q, face) > 1 - 1e-7 && Math.abs(q[3] - at) < 1e-2)) planes.push([...face, at]);
+  }
+  return blockOf(planes.map((q) => [q[0], q[1], q[2], q[3] + proud(q)]), more);
+}
+
+/** The blocks `list` of a ship, any that lies across one of `zs` (the world's units along it) parted there; `piece(middle)`: what of the ship each comes away with. */
+export function parted(list, zs, piece) {
+  let out = list;
+  for (const z of zs) {
+    out = out.flatMap((s) => {
+      if (s.type === 'cylinder') return [s]; // …but an engine's, which no cut crosses
+      const ends = s.type === 'box' ? [s.half[2], -s.half[2]] : s.corners.map((p) => p[2]), [low, high] = [Math.min, Math.max].map((f) => s.center[2] + f(...ends));
+      if (low > z - 1 || high < z + 1) return [s];
+      if (s.type === 'box') return [[low, z], [z, high]].map(([a, b]) => ({ ...s, center: [s.center[0], s.center[1], (a + b) / 2], half: [s.half[0], s.half[1], (b - a) / 2] }));
+      const { planes, corners, center, type, turn, ...more } = s, own = planes.map(([a, b, c, d]) => [a, b, c, d + a * center[0] + b * center[1] + c * center[2]]);
+      return [[0, 0, 1, z], [0, 0, -1, -z]].map((cut) => blockOf([...own, cut], more));
+    });
+  }
+  return out.map((s) => ({ ...s, piece: piece(s.center) }));
+}
+
+/** How far out to starboard the blocks of `list` reach at `y`, `z` (the world's units). */
+export function flankAt(list, y, z) {
+  let out = 0;
+  for (const s of list) {
+    if (s.type !== 'hull' || !s.planes) continue;
+    const p = [0, y - s.center[1], z - s.center[2]];
+    let [from, to] = [-Infinity, Infinity];
+    for (const [a, b, c, d] of s.planes) {
+      const left = d - b * p[1] - c * p[2];
+      if (Math.abs(a) < 1e-9) { if (left < 0) to = -Infinity; } else if (a > 0) to = Math.min(to, left / a); else from = Math.max(from, left / a);
+    }
+    if (to > from) out = Math.max(out, s.center[0] + to);
+  }
+  return out;
+}

@@ -75,7 +75,6 @@ function grown(plan, code) {
 export const HIVE_DETAIL = {
   prepare,
   grown,
-  markings: () => [], // its old paint is its plates' own
   structure: (plan, quality) => copies(shapeOf(quality).old),
   /** What grew on it: a mesh of its own, for its grain (see growthMaterial). */
   growth: (plan, quality) => copies(shapeOf(quality).grown),

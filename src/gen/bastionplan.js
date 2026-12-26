@@ -5,18 +5,15 @@
 // seen is what is hit, and every gap seen can be flown. Each names the `piece` of the ship it comes away with. On each flank
 // four hangar bays (the Meridian's size), each behind a door (a solid of its own, see sim/capitaldoors.js), each pair under
 // a terrace battery. It is drawn by render/bastionship.js.
-import { Vector3 } from 'three';
-import { BAY, PD_CONE, PD_SIZE, basis, box, freeze } from './capitalkit.js';
+import { BAY, PD_CONE, basis, box, freeze } from './capitalkit.js';
 import { BAYS, CLAWS, COOLANT, ENGINES, FORGE, GUNS, HULL, NODES, POINTS, SECTION, STACKS, TERRACES, casemateKeys } from './capitals/bastionhull.js';
-import { UNIT, blockOf, loftSolids } from './capitals/loft.js';
-import { batteryFit } from './capitals/works.js';
+import { baysOf, cyl, gunSolids, mainMount, mount, pointMount, unit, world } from './capitals/fit.js';
+import { UNIT, blockOf, flankAt, loftSolids } from './capitals/loft.js';
 import { ROLE_RADIUS } from './shipplan.js';
 
 const LENGTH = 900;
 const DOOR = 4;          // a door's thickness, flush with its mouth
 const WORKS = 80;        // past this from amidships is a works' section, short of it the canyon's
-const world = (p) => p.map((v) => Math.round(v * UNIT * 1e6) / 1e6);
-const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 
 /** What it breaks into, at its joints: its stepped bow, its fore works, its furnace, its after works, and the castle on them. */
 export const PIECES = Object.freeze(['bow', 'fore', 'furnace', 'after', 'castle']);
@@ -35,16 +32,8 @@ export function fromTear(piece, [, y, z]) {
 /** The section (0 fore works, 1 the canyon, 2 aft works) a part at `z` along it is in. */
 const sectionOf = (z) => (z < -WORKS ? 0 : z > WORKS ? 2 : 1);
 
-/** The way a gun with its top along `up` rests, `round` from the bow. */
-const restOf = (up, round) => {
-  const y = new Vector3(...up);
-  return new Vector3(0, 0, -1).addScaledVector(y, y.z).normalize().applyAxisAngle(y, round).toArray().map((v) => (Math.abs(v) < 1e-12 ? 0 : v));
-};
-const mount = (name, kind, { at, up, rest = 0 }, size, more = {}) => { const u = unit(up); return { name, kind, pos: world(at), up: u, aim: restOf(u, rest), size, ...more }; };
-
-const bays = BAYS.zs.flatMap((z) => [1, -1].map((s) => ({ center: [s * (UNIT * BAYS.mouth - BAY.deep / 2), UNIT * BAYS.y, UNIT * z], half: [BAY.deep / 2, BAY.tall / 2, BAY.long / 2], open: [s, 0, 0] })));
-const mains = GUNS.map((g) => mount(g.name, 'main', g, UNIT * batteryFit(g.unit).house, { unit: UNIT * g.unit, foot: g.foot }));
-const points = POINTS.map((p, i) => mount(`pd-${i + 1}`, 'pd', p, PD_SIZE));
+const bays = baysOf(BAYS);
+const mains = GUNS.map(mainMount), points = POINTS.map(pointMount);
 /** Its terrace batteries, each naming the two bays whose doors it guards. */
 const terraces = TERRACES.map((t, i) => mount(`terrace-${i + 1}`, 'terrace', t, ROLE_RADIUS.terracegun[1], { doors: bays.flatMap((b, door) => (b.open[0] === Math.sign(t.at[0]) && Math.sign(b.center[2]) === Math.sign(t.at[2]) ? [door] : [])) }));
 const mounts = [...mains, ...points, ...terraces];
@@ -76,17 +65,6 @@ function roundBays(z0, z1) {
   return [
     [[1, 0, 0, back], [-1, 0, 0, back]],
     ...[1, -1].flatMap((s) => [[[-s, 0, 0, -back], [0, -1, 0, -(y + half)]], [[-s, 0, 0, -back], [0, 1, 0, y - half]]]),
-  ];
-}
-
-const cyl = (part, center, radius, half, turn, more) => ({ type: 'cylinder', part, center, radius, half, turn, ...more });
-/** A main battery's solids: its barbette, its house over it and its barrels along the way it rests. */
-function gunSolids(m) {
-  const { rise, long, ring, house, top, aside } = batteryFit(m.unit), along = basis(m.up, m.aim), at = (h, out = 0) => m.pos.map((p, i) => p + m.up[i] * h + m.aim[i] * out), own = { mount: m.name };
-  return [
-    cyl('barbette', at((-m.foot * m.unit) / 2), ring, (m.foot * m.unit) / 2, basis(m.aim, m.up), {}),
-    cyl('turret', at(top / 2), house, top / 2, basis(m.aim, m.up), own),
-    { ...box('barrels', at(rise, long / 2), [aside + 0.3 * m.unit, 0.3 * m.unit, long / 2], along), ...own, aside },
   ];
 }
 
@@ -128,24 +106,8 @@ function solids() {
     box('keel', [0, -162, 64], [7.5, 6, 150]), box('top', [0, 202, 305], [26, 13, 9]), box('castle', [-26, 145, 340], [9, 9, 9]), // its shoe; its vents and dishes
     box('bridge', [0, 211, 242], [49, 15, 20]), box('director', [0, 232, 254], [38, 12, 9]), box('mast', [0, 266, 284], [4, 42, 8]),
   );
-  for (const m of mains) out.push(...gunSolids(m));
+  out.push(...mains.flatMap(gunSolids));
   return out.map((s) => ({ design: 'bastion', piece: pieceAt(s.center), ...s }));
-}
-
-/** How far out its flank is at `y`, `z`, to starboard. */
-function flankAt(list, y, z) {
-  let out = 0;
-  for (const s of list) {
-    if (s.type !== 'hull' || !s.planes) continue;
-    const p = [0, y - s.center[1], z - s.center[2]];
-    let [from, to] = [-Infinity, Infinity];
-    for (const [a, b, c, d] of s.planes) {
-      const left = d - b * p[1] - c * p[2];
-      if (Math.abs(a) < 1e-9) { if (left < 0) to = -Infinity; } else if (a > 0) to = Math.min(to, left / a); else from = Math.max(from, left / a);
-    }
-    if (to > from) out = Math.max(out, s.center[0] + to);
-  }
-  return out;
 }
 
 const SOLIDS = solids();
@@ -153,8 +115,7 @@ const SOLIDS = solids();
 const flank = (y, z, off = 1) => [flankAt(SOLIDS, y, z) + off, y, z];
 
 /**
- * The Bastion: the Meridian's fields, with its bays' `doors` (each a solid naming its bay, see sim/capitaldoors.js) and no
- * `rings`; gun `mounts` of a third kind, `terrace` (a terrace battery, naming the `doors` it guards), its main batteries' with
+ * The Bastion: the Meridian's fields, with its bays' `doors` (each a solid naming its bay, see sim/capitaldoors.js); gun `mounts` of a third kind, `terrace` (a terrace battery, naming the `doors` it guards), its main batteries' with
  * the `unit` they are drawn to and how deep their `foot` is; `drawn` (its hull is its own to draw, not its solids');
  * `strobes` (where its white lights flash); the Hegemony's colours, and its forge's.
  */
@@ -163,13 +124,13 @@ export const BASTION = freeze({
   solids: SOLIDS,
   bays,
   doors: bays.map((b, door) => ({ ...box('door', [b.center[0] + b.open[0] * (b.half[0] - DOOR / 2), b.center[1], b.center[2]], [DOOR / 2, b.half[1], b.half[2]]), door })),
-  rings: [],
   engines,
   mounts,
   partMounts,
   sections: [['FORE WORKS', -170], ['THE CANYON', 0], ['AFT WORKS', 170]].map(([name, z]) => ({ name, z })),
   fireEvery: { pdturret: 2.3, terracegun: 0.55 },
   lift: 75, // how high its main batteries raise their barrels, and they follow a rival up (degrees; see sim/mainguns.js)
+  leaves: 30, // one further than this under a battery's deck (degrees) it leaves to those on the other face
   // Its flank's spots (see sim/broadside.js), on its starboard flank (mirrored to port): two on its bow, two on its engine quarters.
   guns: [flank(-20, -330), flank(-20, -262), flank(-20, 296), flank(-20, 342)],
   core: [0, 30, 0], // its forge core, exposed when its hull bar is down (see sim/capitalfight.js): struck from above, down the cleft
