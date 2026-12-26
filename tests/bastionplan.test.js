@@ -26,7 +26,7 @@ test('the Bastion is the Hegemony\'s, 900 long, bulkier than the Meridian and ne
   const wide = hull.max.x - hull.min.x, tall = hull.max.y - hull.min.y;
   assert.ok(wide >= 380 && wide <= 420, `${wide} across`);
   assert.ok(tall >= 250, `${tall} tall`);
-  assert.ok(hull.solids.length <= 175, `${hull.solids.length} solids`); // sloped blocks, their bays cut out of them: twice its boxes before
+  assert.ok(hull.solids.length <= 180, `${hull.solids.length} solids`); // sloped blocks, their bays cut out of them: twice its boxes before
   for (const k of ['solids', 'bays', 'engines', 'mounts', 'partMounts', 'guns', 'core', 'colors', 'sections', 'fireEvery']) assert.ok(k in BASTION && k in MERIDIAN, `both plans have ${k}`);
 });
 

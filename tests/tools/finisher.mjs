@@ -12,7 +12,7 @@
 // `stock` is the ship and its starting gun unupgraded at sector 8, `stock15` the same at sector 15, `maxed` every track
 // at 5 at sector 8. `--boost` flies the run boosting. The pilot starts off the flank where the last section fell. On
 // the ring run it flies to the lane's nearer end and along it, turning on each coupling ahead of it to fire; on the
-// forge it dives from the canyon's side, fires from within reach with a clear line, breaks off near and dives again;
+// forge it dives from over the cleft's side, fires from within reach with a clear line, breaks off near and dives again;
 // it never dodges anything. Its aim wanders 1.2 degrees. A person differs: compare the lines with each other. A
 // cell is the middle of the seeds; "no" means the ship jumped (or your guns finished it) first.
 import { Quaternion, Vector3 } from 'three';
@@ -143,7 +143,7 @@ function fly(design, ship, load, seed, boosting) {
       const sideX = local.x >= 0 ? 1 : -1;
       if (phase === 'out') {
         if (fin.kind === 'maw') world(0, 30, -640, spot); // out ahead of the maw
-        else world(sideX * 210, 120, -20, spot);
+        else world(sideX * 150, 205, 0, spot); // over the claws round it, which hide it from abeam
         toward(spot, goal);
         boost = f.position.distanceTo(spot) > 250;
         if (f.position.distanceTo(spot) < 60) { phase = 'dive'; out.passes++; }

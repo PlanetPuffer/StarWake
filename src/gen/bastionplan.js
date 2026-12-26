@@ -111,6 +111,7 @@ function solids() {
   for (const { at: [x, y, z] } of COOLANT) out.push(cyl('coolant', world([x, y - 1.6, z]), 9.4, 16, basis([0, 0, 1], [0, 1, 0]), {}));
   out.push(
     box('engine', [0, -20, 401], [113, 37, 29]), ...ENGINES.xs.map((x) => cyl('nozzle', world([x, ENGINES.y, 44]), 21, 10, null, {})), box('engine', [0, 41, 412], [74, 24, 9]), // …and the furnace's draught over them
+    ...bays.map((b) => box('sill', [b.open[0] * 142.5, -52.5, b.center[2]], [7.5, 10, 22])), // what each door's lower half slides into
     box('step', [0, 92, -134], [40, 9, 40]),                                     // what the second battery stands on
     box('keel', [0, -162, 64], [7.5, 6, 150]), box('top', [0, 202, 305], [26, 13, 9]), box('castle', [-26, 145, 340], [9, 9, 9]), // its shoe; its vents and dishes
     box('bridge', [0, 211, 242], [49, 15, 20]), box('director', [0, 232, 254], [38, 12, 9]), box('mast', [0, 266, 284], [4, 42, 8]),

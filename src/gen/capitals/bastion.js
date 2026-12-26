@@ -12,7 +12,7 @@ const inBay = (z, w = 2.01) => BAYS.zs.some((b) => Math.abs(z - b) < w);
 /** A few lit ports in a row on both sides of hull `h`, from `z0` to `z1` at `s` round it, standing `off` it. */
 function ports(k, h, [z0, z1], s, off, twin = false) {
   const n = Math.round((z1 - z0) / 0.55);
-  for (const side of SIDES) for (let i = 0; i < n; i++) if (hash(i, 7 * z0 + s) < 0.62) brick(k, [0.14, 0.14, 0.3], spot(h, side, mix(z0, z1, (i + 0.5) / n), s, off, twin), 'vein');
+  for (const side of SIDES) for (let i = 0; i < n; i++) if (hash(i, 7 * z0 + s) < 0.55) brick(k, [0.14, 0.14, 0.3], spot(h, side, mix(z0, z1, (i + 0.5) / n), s, off, twin), 'vein');
 }
 
 /** The hull either side of the cleft: dark frame, and what hangs on it. */
@@ -32,14 +32,15 @@ function* hull(k) {
   for (const [h, z0, z1, salt] of [[F, -21.6, -6.8, 5], [A, 6.8, 40, 8]]) { trench(k, h, [z0, z1], 2.5, { salt, big: 0.5 }); pipes(k, h, z0, z1, [2.78], { r: 0.17, off: 0.12, every: 3.1 }); }
   // The upright flank between the bays, and the bilge armour hung below them.
   for (const [h, a, b, n, salt] of [[F, -17.4, -14.6, 1, 2], [F, -10.2, -6.6, 1, 3], [A, 6.6, 10.6, 1, 4], [A, 15.0, 17.8, 1, 5], [A, 22.4, 26.6, 1, 6]]) slabs(k, h, [a, b], n, [3.08, 3.94], { rise: 0.34, gap: 0.24, salt, dress: n > 1 });
-  slabs(k, F, [-21.8, -6.8], 3, [4.06, 4.9], { rise: 0.46, salt: 12, paint: 'patch' }); slabs(k, A, [6.8, 40], 6, [4.06, 4.9], { rise: 0.46, salt: 15, paint: 'patch' });
+  slabs(k, F, [-21.8, -6.8], 3, [4.06, 4.9], { rise: 0.46, salt: 12, paint: 'patch', lugs: false, dress: false }); slabs(k, A, [6.8, 40], 6, [4.06, 4.9], { rise: 0.46, salt: 15, paint: 'patch', lugs: false, dress: false });
   for (const [h, zs] of [[F, [-16.8, -11.8]], [A, [12.4, 17.9, 23.4, 29, 34.5]]]) frames(k, h, zs, [3.98, 5.9], { wide: 0.6, rise: 0.3 });
   for (const [h, a, b] of [[F, -21, -7], [A, 7, 38]]) { trench(k, h, [a, b], 5.5, { salt: 31, big: 0.7, lights: 0, every: 1.5 }); pipes(k, h, a, b, [5.3], { r: 0.26, off: 0.2 }); }
   yield;
   // The great ribs at the cleft's two lips, and one abaft the bays; the only bands of orange on the hull.
-  for (const [h, z, w] of [[F, -7.1, 1.0], [A, 7.1, 1.0], [A, 24.2, 0.8]]) { k.plate(h, [z - w / 2, z + w / 2], [0.92, 4.0], { rise: 0.95, both: true, paint: 'body' }); bolts(k, h, [z, 1.1], [z, 1.95], 7, 0.98, { size: 0.3 }); }
+  for (const [h, z, w] of [[F, -7.1, 1.0], [A, 7.1, 1.0], [A, 24.2, 0.8]]) { k.plate(h, [z - w / 2, z + w / 2], [0.92, 4.0], { rise: 0.95, both: true, paint: 'body' }); bolts(k, h, [z, 1.1], [z, 1.95], 4, 0.98, { size: 0.3 }); }
   k.plate(A, [24.0, 24.4], [1.04, 1.96], { rise: 1.03, both: true, paint: 'accent' });
   for (const s of SIDES) for (const z of BAYS.zs) bay(k, s, { x: BAYS.mouth + 0.05, y: BAYS.y, z, h: BAYS.tall, l: BAYS.long, deep: BAYS.deep }, { frame: 'accent' });
+  for (const s of SIDES) for (const z of BAYS.zs) k.box([1.2, 1.8, 4.3], [s * 14.35, -5.3, z], { paint: 'patch', both: false, cut: 0.2 }); // what its door's lower half slides into
   yield;
   return { F, A };
 }
@@ -58,7 +59,7 @@ function shelves(k) {
     }
   }
   const Q = k.hull(HULL.quarter, { section: SECTION.quarter, both: true, ends: ['body', 'patch'], paint: (z, s) => (Math.abs(s) > 4 ? 'patch' : 'dark') });
-  slabs(k, Q, [27.8, 42.6], 4, [2.07, 2.94], { rise: 0.36, salt: 4, twin: true }); slabs(k, Q, [27.8, 42.6], 4, [1.08, 1.92], { rise: 0.32, salt: 6, twin: true, lugs: false }); slabs(k, Q, [27.8, 42.6], 3, [3.08, 3.92], { rise: 0.28, salt: 7, twin: true, dress: false, lugs: false }); slabs(k, Q, [25.2, 27.4], 1, [1.08, 3.9], { rise: 0.3, salt: 9, twin: true, dress: false, lugs: false });
+  slabs(k, Q, [27.8, 42.6], 4, [2.07, 2.94], { rise: 0.36, salt: 4, twin: true, lugs: false, dress: false }); slabs(k, Q, [27.8, 42.6], 4, [1.08, 1.92], { rise: 0.32, salt: 6, twin: true, lugs: false, dress: false }); slabs(k, Q, [27.8, 42.6], 3, [3.08, 3.92], { rise: 0.28, salt: 7, twin: true, dress: false, lugs: false }); slabs(k, Q, [25.2, 27.4], 1, [1.08, 3.9], { rise: 0.3, salt: 9, twin: true, dress: false, lugs: false });
   slabs(k, Q, [27.8, 42.6], 6, [0.1, 0.9], { rise: 0.12, salt: 8, twin: true, dress: false, lugs: false });
   ports(k, Q, [29.2, 31.4], 3.4, 0.3, true); ports(k, Q, [35, 37], 3.4, 0.3, true);
   for (const s of SIDES) { // the quarters' after faces: a plate, a barred vent, a lamp
@@ -95,7 +96,7 @@ function cleft(k) {
 }
 /** The socket a coolant stack stands in, its pipes coming up to it. */
 function coolant(k, [x, y, z]) {
-  k.drum([x, 0], [[-3.0, 0.94, 0.94, 'dark'], [-1.1, 0.94, 0.94, 'patch'], [-0.95, 0.7, 0.7, 'metal'], [-0.3, 0.7, 0.7, 'dark'], [-0.3, 0.02, 0.02, 'dark']].map(([h, ...r]) => [y + h, ...r]), { stand: [0, z], seg: 12, both: false });
+  k.drum([x, 0], [[-3.0, 0.94, 0.94, 'dark'], [-1.1, 0.94, 0.94, 'patch'], [-0.95, 0.7, 0.7, 'metal'], [-0.3, 0.7, 0.7, 'dark'], [-0.3, 0.02, 0.02, 'dark']].map(([h, ...r]) => [y + h, ...r]), { stand: [0, z], seg: 8, both: false });
 }
 
 /** The castle: three raked tiers buttressed at their corners, a bridge under a brow, its director and mast. */
@@ -105,7 +106,7 @@ function castle(k) {
   const B = k.hull(HULL.tower, own);
   const C = k.hull(HULL.top, own);
   slabs(k, A, [19.6, 31.4], 3, [2.12, 2.94], { rise: 0.36, salt: 3 }); slabs(k, A, [19.6, 31.4], 3, [1.1, 1.9], { rise: 0.3, salt: 7, dress: false }); slabs(k, A, [16.2, 19.2], 1, [1.1, 2.94], { rise: 0.32, salt: 5, dress: false }); slabs(k, A, [31.8, 34.8], 1, [1.1, 2.94], { rise: 0.32, salt: 6, dress: false });
-  slabs(k, B, [21.9, 29.9], 2, [2.12, 2.94], { rise: 0.3, salt: 4 }); slabs(k, B, [21.9, 29.9], 2, [1.1, 1.9], { rise: 0.26, salt: 8, dress: false }); slabs(k, B, [19.7, 21.7], 1, [1.1, 2.94], { rise: 0.26, salt: 5, dress: false, lugs: false });
+  slabs(k, B, [21.9, 29.9], 2, [2.12, 2.94], { rise: 0.3, salt: 4, lugs: false }); slabs(k, B, [21.9, 29.9], 2, [1.1, 1.9], { rise: 0.26, salt: 8, dress: false }); slabs(k, B, [19.7, 21.7], 1, [1.1, 2.94], { rise: 0.26, salt: 5, dress: false, lugs: false });
   slabs(k, C, [23.1, 28.3], 2, [2.12, 2.94], { rise: 0.22, salt: 14, dress: false, lugs: false });
   for (const z of [23.4, 27.5]) { k.plate(A, [z - 0.4, z + 0.4], [1.0, 2.98], { rise: 0.8, both: true, paint: 'body' }); } // buttresses
   k.plate(B, [25.6, 26.3], [1.0, 2.98], { rise: 0.6, both: true, paint: 'body' });
@@ -137,7 +138,7 @@ function stack(k, [x, y, z], h, r, back = 0.4) {
 /** The keel: a deep blade of a hull hung under it, ribbed, its flanks slabs on a frame. */
 function keel(k) {
   const z0 = HULL.keel[0][0], K = k.hull(HULL.keel, { section: SECTION.keel, ends: ['body', 'dark'], paint: (z, s) => (Math.abs(s) > 3 ? 'patch' : 'dark') });
-  slabs(k, K, [z0 + 9, 33], 6, [2.08, 2.88], { rise: 0.36, salt: 3, lap: 0.13, lugs: false }); slabs(k, K, [z0 + 8, 34], 7, [1.42, 1.94], { rise: 0.24, salt: 5, dress: false, lugs: false });
+  slabs(k, K, [z0 + 9, 33], 6, [2.08, 2.88], { rise: 0.36, salt: 3, lap: 0.13, lugs: false, dress: false }); slabs(k, K, [z0 + 8, 34], 7, [1.42, 1.94], { rise: 0.24, salt: 5, dress: false, lugs: false });
   frames(k, K, [-14, -2.4, 7, 16, 26].filter((z) => z > z0 + 6), [1.2, 3.9], { wide: 0.7, rise: 0.62, paint: 'body' });
   pipes(k, K, z0 + 10, 30, [1.24], { r: 0.26 });
   k.box([1.5, 1.2, 30], [0, -16.2, 6.4], { paint: 'dark', both: false, nose: [0.6, 0.6], tail: [0.6, 0.6], cut: 0.25 }); // its shoe

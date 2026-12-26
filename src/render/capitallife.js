@@ -288,7 +288,7 @@ const WINDOWS = Object.freeze({
 
   bastion(plan, flat) { // few, and its ports are its plates' own (gen/capitals/bastion.js)
     flat(0, 213.5, 227, 0, -1, 48, 1, true); // its bridge
-    for (const { open: [s], center: [, , z] } of plan.bays) flat(s * 189.4, 11, z - 6, s, 0, 30, 1, true); // on the edge of the shelf over each bay
+    for (const { open: [s], center: [, , z] } of plan.bays) flat(s * 189.4, 11, z - (z < 0 ? 11 : 5), s, 0, 18, 1, true); // on the edge of the shelf over each bay
   },
 });
 
@@ -437,7 +437,7 @@ export function buildBays(plan, craft = true, high = true, crews = false) {
     const flat = (d, y, z, hd, hh, hw, color, glow, move) => batch.add(k, at(d), y, z, hd, hh, hw, color, glow, move);
     // The back wall (clear of the glow the hull's lights lay on it, see capital.js) and its ribs, the hatch into the
     // ship, and the deck office high over it.
-    flat(2.3, cy, cz, 0.1, hy - 1.2, hz - 1.2, c.wall);
+    flat(2.3, cy, cz, 0.1, hy - 1.2, hz - 1.4, c.wall);
     for (const z of [-hz + 3, -9, 9, hz - 3]) flat(2.8, cy, cz + z, 0.4, hy - 1.2, 0.35, c.floor);
     flat(2.6, floor + 9.4, cz, 0.2, 0.3, 4.3, c.hatch, 0.9);
     for (const z of [-4, 4]) flat(2.6, floor + 5.2, cz + z, 0.2, 4, 0.3, c.hatch, 0.9);

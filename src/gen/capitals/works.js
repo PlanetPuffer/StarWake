@@ -110,10 +110,10 @@ export function bay(k, side, { x, y, z, h, l, deep }, { frame = 'patch' } = {}) 
   q.facing([side, 0, 0], [b, y0, z0], [b, y0, z1], [b, y1, z1], [b, y1, z0], 'dark');
   for (const [e, w] of [[z0, 1], [z1, -1]]) for (const [f, g, paint] of [[y0, y0 + h * 0.34, 'patch'], [y0 + h * 0.34, y0 + h * 0.42, 'accent'], [y0 + h * 0.42, y1, 'metal']]) q.facing([0, 0, w], [m, f, e], [m, g, e], [b, g, e], [b, f, e], paint);
   q.into(k);
-  const F = 0.62, out = 0.33, set = 0.05; // its frame's inner faces a little behind the walls', which end at it
+  const F = 0.62, out = 0.28, set = 0.05; // its frame's inner faces a little behind the walls', which end at it
   for (const e of [-1, 1]) k.box([out + 0.7, h + 2 * F, F], [X(0.35 - out / 2), y, z + e * (l / 2 + F / 2 + set)], { paint: frame, both: false, cut: 0.1 });
   k.box([out + 0.9, F, l + 2 * F], [X(0.3 - out / 2), y1 + F / 2 + set, z], { paint: frame, both: false, cut: 0.1 });
-  k.box([out + 0.6, F * 0.8, l + 2 * F + 0.3], [X(0.3 - out / 2), y0 - F * 0.4 - set, z], { paint: 'patch', both: false, cut: 0.18 });
+  k.box([out + 0.6, F * 0.8, l + 2 * F + 0.3], [X(0.3 - out / 2), y0 - F * 0.4 - set, z], { paint: 'patch', both: false, cut: 0.22 });
   brick(k, [0.1, 0.14, l - 0.2], [X(-out - 0.12), y1 + F * 0.5, z], 'accent');
   for (const e of [-1, 1]) brick(k, [0.12, 0.2, 0.2], [X(-out - 0.12), y0 - F * 0.3, z + e * (l / 2)], 'lamp');
 }

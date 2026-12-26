@@ -254,7 +254,7 @@ function strips(group) {
 }
 
 test('within its budget: windows, bays and lamps a draw each, few enough to leave the hull mostly plain', () => {
-  for (const [plan, windows] of [[MERIDIAN, 2700], [BASTION, 90]]) {
+  for (const [plan, windows] of [[MERIDIAN, 2700], [BASTION, 70]]) {
     for (const [quality, lamps] of [['high', 340], ['low', 160]]) {
       const group = buildCapitalMesh(plan, quality);
       assert.ok(drawables(group) <= 7, `${plan.name} at ${quality}: ${drawables(group)} draws`);
