@@ -1,7 +1,7 @@
 // The planets' life: each flown low over its herd, or its flocks, as a pilot would; a herd run to a cliff and to a lava edge; one in a real fight.
 //
 //   npm run film -- planet-life <out> [--stills] [--only rocky,lava] [--seed 4242]
-import { engage, f, planet, ride, sim, sw, tail, ahead, v } from '../kit.js';
+import { engage, f, planet, ride, sim, sw, tail, tough, ahead, v } from '../kit.js';
 
 const N = 160, SPEED = 95;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -79,19 +79,20 @@ const flock = (o) => (seconds) => {
 };
 /** The planet's own fight, over a herd: your ship by itself at whoever is nearest, from the pilot's seat. */
 function battle(words, biome, { seconds = 9, seed, n = 9 }) {
-  let foe = null;
-  const nearest = () => sim.enemies.filter((e) => e.alive && !e.grounded).sort((p, q) => p.flight.position.distanceTo(f.position) - q.flight.position.distanceTo(f.position))[0];
+  let foe = null, m;
+  const off = (e) => e.flight.position.distanceTo(f.position), nearest = () => sim.enemies.filter((e) => e.alive && !e.grounded && Math.hypot(e.flight.position.x - m.x, e.flight.position.z - m.z) < 600).sort((p, q) => off(p) - off(q))[0];
   return {
     words, seconds, seat: true,
     set() {
       planet(biome, { sectorSeed: seed, n });
       f.position.set(0, 850, 0);
       for (let t = 0; t < 4; t += 0.05) { f.position.set(0, 850, 0); f.velocity.set(0, 0, 0); sw.advance(0.05); }
-      const m = middle(herds()[0]);
+      m = middle(herds()[0]);
       const foes = sim.enemies.filter((e) => e.alive && !e.grounded).slice(0, 5); // (the fight comes to the herd)
-      foes.forEach((e, k) => e.flight.position.set(m.x + 60 * (k - 2), sim.terrain.heightAt(m.x, m.z) + 60 + 18 * k, m.z + 40 * (k % 3)));
-      line(m, 0.6, { seconds: 6, up: 60, share: 0.75 });
+      line(m, 0.6, { seconds: 4, up: 42, share: 0.8, speed: 80 });
+      foes.forEach((e, k) => { tough(e, 3); e.flight.position.copy(way(3.2)).add(v(45 * (k - 2), 14 * (k % 3), 30 * (k % 2))); });
       ride(way, 0);
+      foe = null;
       sw.advance(1 / 60);
     },
     fly() { if (!foe?.alive) foe = nearest(); if (foe) engage(foe); f.position.y = Math.max(f.position.y, top(f.position.x, f.position.z) + 18); },
@@ -125,7 +126,7 @@ export const SCENES = (options) => {
     alien: over('Alien', 'alien', herd({ up: 40, off: 70, share: 0.75 }), { seed }),
     ocean: over('Ocean', 'ocean', flock({ share: 0.7 }), { seed }),
     city: over('City', 'city', flock({ share: 0.7 }), { seed }),
-    fight: battle('In a fight', 'rocky', { seed }),
-    dunes: battle('In a fight', 'desert', { seed }),
+    fight: battle('', 'rocky', { seed }),
+    dunes: battle('', 'desert', { seed }),
   };
 };

@@ -205,4 +205,19 @@ test('every body is sound: only wings and sails are skins with no thickness', ()
   }
 });
 
+test('where foes fly there are no birds, and they are back when it is over', () => {
+  const sim = landed('rocky', 7919), { flocks, fly, root } = alive(sim), at = root.getObjectByName('flocks').geometry.attributes.aAt.array, sizes = () => Array.from({ length: at.length / 4 }, (_, k) => at[k * 4 + 3]), foe = sim.enemies.find((e) => e.alive && !e.grounded) ?? sim.enemies[0], { mid } = flocks()[0];
+  for (const e of sim.enemies) if (e !== foe) e.alive = false;
+  foe.alive = true; foe.grounded = false;
+  foe.flight.position.set(mid.x + 9000, 0, 0);
+  fly(0, 5000, 0, 0, 0, 12);
+  assert.ok(sizes()[0] > 3 && flocks()[0].mid === mid);
+  foe.flight.position.set(mid.x + 200, mid.y + 60, mid.z);
+  fly(0, 5000, 0, 0, 0, 2);
+  assert.ok(sizes().slice(0, FLOCKS.rocky.of).every((s) => s === 0));
+  foe.alive = false;
+  fly(0, 5000, 0, 0, 0, 10);
+  assert.ok(sizes()[0] > 3);
+});
+
 test('a flock\'s reach is what it is surveyed for', () => { for (const k of Object.values(FLOCKS)) assert.ok(flockReach(k) < 140); });

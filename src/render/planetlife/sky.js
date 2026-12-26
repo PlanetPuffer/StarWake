@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { slowNoise } from './living.js';
 
-const SOLID = { rocky: 0.6, ocean: 0.75, desert: 0.55, ice: 0.7, lava: 0.3, alien: 0.35, city: 0.6 };
+const SOLID = { rocky: 0.4, ocean: 0.5, desert: 0.36, ice: 0.5, lava: 0.2, alien: 0.24, city: 0.4 }; // faint: a bright line over a fight is somebody's shot
 const SHIPS = 3, STEPS = 40;
 const VERTEX = /* glsl */ `
 attribute vec3 row; uniform float uLifeTime, uHigh; varying vec2 vRow; varying float vFar;

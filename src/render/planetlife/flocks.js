@@ -1,5 +1,5 @@
 // Flocks: wings in the air round a slow ring, or down on open ground until you come low, then up all at once and away. The alien world's drift instead:
-// bells that open and close. A flock keeps above the highest thing under its ring, and parts round your ship; each bird's wingbeat is its shader's.
+// bells that open and close. A flock keeps above the highest thing under its ring, and parts round your ship, and is not there at all where foes fly; each bird's wingbeat is its shader's.
 import * as THREE from 'three';
 import { FLIERS } from './beasts.js';
 import { createHomes, createSlots, surveyLand } from './land.js';
@@ -20,6 +20,7 @@ const DRIFT = 14, LOOSE = 10;      // how far a ring's middle wanders, and a bir
 const SIT = 15, BURST = 16;        // how wide a flock sits, and how far apart it bursts as it rises
 const GIVE = 20, WITHIN = 70;      // how far a bird gives way to your ship, and from how near
 const AFRAID = { near: 210, over: 160, for: 22 }; // when a flock goes up, and how long it stays there
+const FOES = 330, BACK = 8;        // a foe flying this near a flock and it is gone, until so many seconds after
 const RISE = 0.42, SETTLE = 0.1;   // how much of the way up, or down again, in a second
 const smooth = (t) => { const v = Math.min(1, Math.max(0, t)); return v * v * (3 - 2 * v); };
 /** How far out from where it sat towards its ring a bird is, by how far up: up first, then out. */
@@ -70,7 +71,7 @@ const WINGS = /* glsl */ `mat3 turn = standing(); float up = aHow.x, busy = aHow
 const BELLS = /* glsl */ `float luck = aHow.w, pulse = sin(uLifeTime * (1.1 + 0.5 * luck) + luck * 40.0); vec3 local = position; local.xz *= 1.0 - 0.2 * limb.y * pulse; local.y += 0.05 * pulse;
   local.xz += limb.z * 0.16 * vec2(sin(uLifeTime * 0.9 + limb.z * 3.0 + luck * 20.0), cos(uLifeTime * 0.7 + limb.z * 2.5 + luck * 9.0)); vec3 objectNormal = normal; vec3 transformed = aAt.xyz + local * aAt.w;`;
 
-export function createFlocks({ terrain, seed, shared, fill, barsNear, topsNear }) {
+export function createFlocks({ terrain, seed, shared, fill, barsNear, topsNear, foesFly }) {
   const { biome } = terrain.plan, kind = FLOCKS[biome], geometry = FLIERS[biome](), told = crowd(geometry, kind.flocks * kind.of), half = Math.ceil((flockReach(kind) + 20) / 10) * 10, level = terrain.plan.liquid?.level ?? -Infinity;
   const material = living(shared, { name: kind.bells ? 'bells' : 'birds', fill, place: kind.bells ? BELLS : WINGS, glow: kind.bells ? 'totalEmissiveRadiance += vColor.rgb * 0.2;' : '' });
   const mesh = new THREE.Mesh(geometry, material);
@@ -85,17 +86,18 @@ export function createFlocks({ terrain, seed, shared, fill, barsNear, topsNear }
       return { x: land.mid.x, z: land.mid.z, flock };
     },
   });
-  const slots = createSlots(kind.flocks), flocks = new Array(kind.flocks).fill(null), size = flocks.map(() => 0), now = [0, 0, 0], next = [0, 0, 0];
+  const slots = createSlots(kind.flocks), flocks = new Array(kind.flocks).fill(null), size = flocks.map(() => 0), away = flocks.map(() => 0), now = [0, 0, 0], next = [0, 0, 0];
   return {
     object: mesh, flocks,
     update(dt, ship, steps) {
       const time = shared.uLifeTime.value;
-      slots.turn(homes.near(ship.x, ship.z, kind.flocks, REACH, steps), (i, home) => { flocks[i] = home.flock; size[i] = 0; }, (i) => { flocks[i] = null; for (let k = 0; k < kind.of; k++) told.hide(i * kind.of + k); });
+      slots.turn(homes.near(ship.x, ship.z, kind.flocks, REACH, steps), (i, home) => { flocks[i] = home.flock; size[i] = 0; away[i] = 0; }, (i) => { flocks[i] = null; for (let k = 0; k < kind.of; k++) told.hide(i * kind.of + k); });
       mesh.visible = flocks.some(Boolean);
       if (!mesh.visible) return;
       flocks.forEach((flock, i) => {
         if (!flock) return;
-        size[i] = Math.min(1, size[i] + dt * 1.5);
+        away[i] = foesFly(flock.mid, FOES) ? BACK : Math.max(0, away[i] - dt); // where foes fly there is nothing else to take for one
+        size[i] = Math.min(1, Math.max(0, size[i] + (away[i] > 0 ? -dt : dt) * 1.5));
         flock.step(dt, ship);
         for (let k = 0; k < kind.of; k++) {
           const b = flock.birds[k], up = flock.up(k);

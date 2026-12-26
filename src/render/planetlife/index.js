@@ -46,11 +46,13 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, cut }
     }
     return out;
   }
+  /** Whether a foe flies within `far` of `p`. */
+  const foesFly = (p, far) => sim.enemies.some((e) => e.alive && !e.grounded && Math.hypot(e.flight.position.x - p.x, e.flight.position.z - p.z) < far);
   let parts = null, puffs = null, last = null;
   function make() {
     const herds = HERDS[biome], dusty = herds?.dust !== undefined;
     puffs = dusty ? createPuffs(shared, herds.herds, { colour: herds.dust }) : null;
-    const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, barsNear, topsNear, looseStones };
+    const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, barsNear, topsNear, looseStones, foesFly };
     parts = PARTS.map((part) => part(given)).filter(Boolean);
     root.add(...parts.map((p) => p.object), ...(puffs ? [puffs.mesh] : []));
   }
