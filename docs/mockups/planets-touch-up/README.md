@@ -104,3 +104,6 @@ What was ruled:
 - **Tests changed because the look did:** the wild grounds no longer have the old even stripes on their cliffs, and lava's cracks are
   0.042 wide, not 0.06.
 
+Milliseconds a frame on High, before and after, other builds at work: rocky 6.4 and 6.4, ice 6.0 and 6.4, desert 7.1 and 7.2, lava 6.1
+and 6.2, ocean 7.5 and 7.7, alien 6.5 and 6.6, city 7.4 and 7.9, a full site 7.0 and 7.3. Low is within 0.2. A planet takes 2 to 21 ms
+more to load.
