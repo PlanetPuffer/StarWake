@@ -102,7 +102,7 @@ const deckGantry = (design, z, x0, x1, foot, top) => pair((s) => ({
 /** Each design's pieces, by part and level: lists of `{ hull, lit }`. */
 const LOOKS = Object.freeze({
   meridian: {
-    bays: [landingDeck('meridian'), craneWall('meridian', 18, 21), rails('meridian')].map((make) => atBays(make, 81, -1.4, [-184, -91, 91, 179])),
+    bays: [landingDeck('meridian'), craneWall('meridian', 18, 24), rails('meridian')].map((make) => atBays(make, 81, -1.4, [-184, -91, 91, 179])),
     defences: [[], [], racks('meridian')],
     engines: [[...[-184, -91, 91, 179].flatMap((z) => pair((s) => browPlate(s, browAt(z)[0], 44.5, z))), ...[312, 356].flatMap((z) => pair((s) => sternPlate(s, 146, -4, z)))], launchers('meridian')],
     decks: [

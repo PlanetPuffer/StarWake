@@ -10,6 +10,7 @@ import { hullPoint, shipGap } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
 import { open } from '../src/sim/capitalraid.js';
 import { CRUISER_BLAST, CRUISER_PACE, GREAT_GUN, LAMP, createCruisers, isSmallGun, stationOf, vitalPart } from '../src/sim/cruiser.js';
+import { MERIDIAN } from '../src/gen/capitalplan.js';
 import { LANE_END, lanePoint as runPoint } from '../src/sim/finisher.js';
 import { broadsideWarning } from '../src/ui/hud.js';
 import { battleSector, capitalsOf, fleetOf, fly, launched } from './battlekit.js';
@@ -277,7 +278,7 @@ test('as either bar empties both fall silent, clear of the finisher\'s run; the 
   step(sim);
   assert.ok(theirs.core && vigil.crippled && bombard.crippled);
   const at = new Vector3();
-  for (const c of sim.cruisers) for (let z = -LANE_END; z <= LANE_END; z += 20) for (const cap of [ours, theirs]) assert.ok(shipGap(c, hullPoint(cap, runPoint(z, at), at), 1) > 40);
+  for (const c of sim.cruisers) for (let z = -LANE_END; z <= LANE_END; z += 20) for (const cap of [ours, theirs]) assert.ok(shipGap(c, hullPoint(cap, runPoint(MERIDIAN, z, at), at), 1) > 40);
   missile(sim, vigil, new Vector3(0, 90, 0));
   const score = sim.score;
   let burned = 0, shots = 0, out = null;

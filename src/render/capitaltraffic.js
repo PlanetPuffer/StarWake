@@ -125,7 +125,7 @@ function meridianItems(plan) {
   const items = [];
   // Tugs, two a flank, going round a lane under the bays and over their lower lips.
   for (const s of [1, -1]) {
-    const lane = route([[s * 112, -34, -230], [s * 112, -34, 230], [s * 130, -34, 230], [s * 130, -34, -230]], 9, { closed: true });
+    const lane = route([[s * 136, -26, -230], [s * 136, -26, 230], [s * 158, -26, 230], [s * 158, -26, -230]], 9, { closed: true });
     for (const share of [0, 0.5]) items.push(on('tug', s, lane, share + (s < 0 ? 0.25 : 0), share === 0));
   }
   // Shuttles into four of its bays.
@@ -135,7 +135,7 @@ function meridianItems(plan) {
     const rail = route([[s * 84.4, y, -51 - 5 * car], [s * 84.4, y, 56 - 5 * car]], 6, { dwell: 4, away: 4 });
     items.push(on('tram', s, rail, share + (s < 0 ? 0.25 : 0), false, { lamp: car ? -1 : 1 }));
   }
-  items.push(...[[45, -118], [-48, 72], [60, 178], [-62, 262]].map(([x, z]) => crew([x, backAt(x, z) + 2.4, z], [0, 1, 0])), crew([146.6, -4, 334], [1, 0, 0]), crew([-146.6, -4, 318], [-1, 0, 0]));
+  items.push(...[[40, -95], [-48, 72], [60, 178], [-62, 262]].map(([x, z]) => crew([x, backAt(x, z) + 2.4, z], [0, 1, 0])), crew([146.6, -4, 334], [1, 0, 0]), crew([-146.6, -4, 318], [-1, 0, 0]));
   return items;
 }
 

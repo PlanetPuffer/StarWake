@@ -182,8 +182,8 @@ test('an ordinary crash into your own capital\'s hull still hurts, away from its
   const sim = quiet();
   const cap = withCarrier(sim);
   const f = sim.player.flight;
-  const block = cap.plan.solids.find((s) => s.type === 'box' && s.part === 'spine' && !s.turn); // the fore block, no bay in it
-  assert.ok(block, 'the plan has a spine block');
+  const block = cap.plan.solids.find((s) => s.part === 'bulkhead' && s.center[0] > 0); // forward of the first bay
+  assert.ok(block, 'the plan has a bulkhead');
   const [x, y, z] = block.center;
   f.position.copy(hullPoint(cap, new Vector3(x + block.half[0] + 20, y, z), new Vector3())); // off its flank
   f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(-1, 0, 0));

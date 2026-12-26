@@ -12,10 +12,11 @@ export const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) =
 export const lerp = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 export const mirror = ([x, y, z]) => [-x, y, z];
 
-/** Triangles by paint, put into kit `k` a paint at a time: `face(points, paint)` a flat face wound to be seen from outside. */
-export function faces() {
+/** Triangles by paint for kit `k` (its `fine`: how closely they are to be plated), put into it a paint at a time: `face(points, paint)` a flat face wound to be seen from outside. */
+export function faces({ fine = true } = {}) {
   const by = {};
   return {
+    fine,
     face(p, paint) { const t = (by[paint] ??= []); for (let i = 1; i < p.length - 1; i++) t.push(...p[0], ...p[i], ...p[i + 1]); },
     into(k) {
       for (const [paint, p] of Object.entries(by)) {
@@ -45,10 +46,11 @@ const area = (p) => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.len
  * plate `size` [long, wide] running along `along`, broken joints, each a little off the one beside it. `edge`: how far in from the
  * face's edge they stop. `paint`: theirs. `dress`: how many wear a hatch, a vent or a second plate. `skip(p)`: none where it says.
  */
-export function lay(f, corners, { along = [0, 0, 1], size = [5, 2.35], gap = 0.09, rise = 0.2, edge = 0.12, paint = 'body', ground = 'dark', salt = 0, dress = 0.34, other = 0.17, skip = null, plates = true } = {}) {
+export function lay(f, corners, { along = [0, 0, 1], size: wanted = [5, 2.35], gap = 0.09, rise = 0.2, edge = 0.12, paint = 'body', ground = 'dark', salt = 0, dress = 0.34, other = 0.17, skip = null, plates = true } = {}) {
   const n = unit(corners.reduce((s, p, i) => add(s, cross(p, corners[(i + 1) % corners.length])), [0, 0, 0]));
   if (ground) f.face(corners, ground);
   if (!plates) return n;
+  const size = f.fine ? wanted : wanted.map((v) => v * 1.6); // from far, fewer and larger, with nothing on them
   const way = add(along, n, -dot(along, n)), u = unit(Math.hypot(...way) > 0.15 ? way : add([1, 0, 0], n, -n[0])), v = cross(n, u), o = corners[0], flat = corners.map((p) => [dot(sub(p, o), u), dot(sub(p, o), v)]), to = ([x, y], h) => add(add(add(o, u, x), v, y), n, h);
   const xs = flat.map((p) => p[0]), ys = flat.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const rows = Math.max(1, Math.round((y1 - y0) / size[1])), w = (y1 - y0) / rows;
@@ -62,7 +64,7 @@ export function lay(f, corners, { along = [0, 0, 1], size = [5, 2.35], gap = 0.0
     if (skip?.(to(mid, 0), q.map((p) => to(p, 0)))) continue;
     const h = rise * (0.72 + 0.56 * hash(id, salt + 2)), own = hash(id, salt + 3) < other && paint === 'body' ? 'patch' : paint;
     plate(q, 0, h, own);
-    if (hash(id, salt + 4) > dress || area(q) < size[0] * size[1] * 0.45) continue;
+    if (!f.fine || hash(id, salt + 4) > dress || area(q) < size[0] * size[1] * 0.45) continue;
     const pick = Math.floor(hash(id, salt + 5) * 4), box = (s0, s1, t0, t1, up, name) => { const r = clip([[mix(a[0], b[0], s0), mix(a[1], b[1], t0)], [mix(a[0], b[0], s1), mix(a[1], b[1], t0)], [mix(a[0], b[0], s1), mix(a[1], b[1], t1)], [mix(a[0], b[0], s0), mix(a[1], b[1], t1)]], flat, edge + 0.15); if (r.length > 2 && area(r) > 0.03) plate(r, h, h + up, name); };
     if (pick === 0) box(0.12, 0.66, 0.18, 0.82, 0.12, own);
     if (pick === 1) { box(0.5, 0.86, 0.16, 0.56, 0.1, own === 'body' ? 'patch' : 'body'); box(0.12, 0.4, 0.62, 0.72, 0.05, 'dark'); }
@@ -80,7 +82,7 @@ export function lay(f, corners, { along = [0, 0, 1], size = [5, 2.35], gap = 0.0
 export function body(k, rows, { on = () => ({}), ends = [{}, {}], both = false, salt = 0, ...own } = {}) {
   const all = both ? [rows, rows.map((r) => r.map(mirror))] : [rows];
   for (const [side, R] of all.entries()) {
-    const f = faces(), m = R[0].length, mid = R.map((r) => r.reduce((s, p) => add(s, p, 1 / m), [0, 0, 0]));
+    const f = faces(k), m = R[0].length, mid = R.map((r) => r.reduce((s, p) => add(s, p, 1 / m), [0, 0, 0]));
     const put = (q, out, o, id) => {
       if (o === null) return;
       const c = q.filter((p, i) => Math.hypot(...sub(p, q[(i + 1) % q.length])) > 1e-4);
@@ -104,7 +106,7 @@ export function body(k, rows, { on = () => ({}), ends = [{}, {}], both = false, 
 export function beam(k, a, b, up, w, h, paint, { w1 = w, h1 = h, both = false } = {}) {
   const d = unit(sub(b, a)), x = unit(cross(up, d)), y = cross(d, x), ring = (c, p, q) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => add(add(c, x, (s * p) / 2), y, (t * q) / 2)), R = [ring(a, w, h), ring(b, w1, h1)];
   for (const m of both ? [(p) => p, mirror] : [(p) => p]) {
-    const f = faces(), put = (q) => { const c = lerp(a, b, 0.5), n = cross(sub(q[1], q[0]), sub(q[2], q[0])), out = sub(q.reduce((s, p) => add(s, p, 0.25), [0, 0, 0]), c), way = dot(n, out) > 0 === (m === mirror) ? [...q].reverse() : q; f.face(way.map(m), paint); };
+    const f = faces(k), put = (q) => { const c = lerp(a, b, 0.5), n = cross(sub(q[1], q[0]), sub(q[2], q[0])), out = sub(q.reduce((s, p) => add(s, p, 0.25), [0, 0, 0]), c), way = dot(n, out) > 0 === (m === mirror) ? [...q].reverse() : q; f.face(way.map(m), paint); };
     for (let j = 0; j < 4; j++) put([R[0][j], R[0][(j + 1) % 4], R[1][(j + 1) % 4], R[1][j]]);
     put(R[0]); put(R[1]);
     f.into(k);
@@ -112,7 +114,7 @@ export function beam(k, a, b, up, w, h, paint, { w1 = w, h1 = h, both = false } 
 }
 /** Lit ports in a line from `a` to `b` on a face looking `out`: runs of them, dark between, on both flanks. */
 export function ports(k, a, b, out, { every = 0.42, on = 0.5, run = 6, salt = 0, tall = 0.24, wide = 0.22, off = 0.27, both = true } = {}) {
-  const d = unit(sub(b, a)), l = Math.hypot(...sub(b, a)), n = unit(out), v = unit(cross(n, d)), f = faces();
+  const d = unit(sub(b, a)), l = Math.hypot(...sub(b, a)), n = unit(out), v = unit(cross(n, d)), f = faces(k);
   for (const m of both ? [1, -1] : [1]) for (let i = 0; i * every < l; i++) {
     if (hash(Math.floor(i / run), salt + m) > on || hash(i, salt + m * 0.3) > 0.82) continue;
     const c = add(add(a, d, i * every), n, off), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => add(add(c, d, (s * wide) / 2), v, (t * tall) / 2));
@@ -122,7 +124,7 @@ export function ports(k, a, b, out, { every = 0.42, on = 0.5, run = 6, salt = 0,
 }
 /** A solid panel whose outer face is the flat quad `q` (wound anticlockwise from outside), `thick`: plated outside (`outer`), ribbed within. */
 export function panel(k, q, thick, { salt = 0, ribs = 4, ...outer } = {}) {
-  const n = unit(cross(sub(q[1], q[0]), sub(q[3], q[0]))), low = q.map((p) => add(p, n, -thick)), f = faces();
+  const n = unit(cross(sub(q[1], q[0]), sub(q[3], q[0]))), low = q.map((p) => add(p, n, -thick)), f = faces(k);
   lay(f, q, { salt, ...outer });
   f.face([...low].reverse(), 'dark');
   q.forEach((p, i) => { const j = (i + 1) % 4; f.face([low[i], low[j], q[j], p], 'patch'); });

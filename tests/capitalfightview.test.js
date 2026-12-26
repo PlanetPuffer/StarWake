@@ -42,13 +42,14 @@ const hexOf = (h) => new THREE.Color(h).getHex();
 
 test('each capital is drawn in its own colours: the Meridian ivory and azure, the Bastion iron grey and orange', () => {
   const meridian = colorsOf(buildCapitalMesh(MERIDIAN, 'low')), bastion = colorsOf(buildCapitalMesh(BASTION, 'low'));
-  assert.ok(meridian.has(hexOf(MERIDIAN.colors.hull)) && meridian.has(hexOf(MERIDIAN.colors.stripe)));
+  const azure = (set) => [...set].some((hex) => { const { h, s } = new THREE.Color(hex).getHSL({}), want = new THREE.Color(MERIDIAN.colors.stripe).getHSL({}); return s > 0.4 && Math.abs(h - want.h) < 0.02; }); // its bands, shaded
+  assert.ok(meridian.has(hexOf(MERIDIAN.colors.hull)) && azure(meridian));
   assert.ok(bastion.has(hexOf(BASTION.colors.hull)) && bastion.has(hexOf(BASTION.colors.stripe)));
   assert.ok(!bastion.has(hexOf(MERIDIAN.colors.hull)) && !bastion.has(hexOf(MERIDIAN.colors.stripe)), "none of the Compact's ivory or azure");
 });
 
 test('a section is drawn from its own solids, as big as it collides, scorched', () => {
-  const solids = MERIDIAN.solids.filter((s) => s.center[2] > 150);
+  const solids = MERIDIAN.solids.filter((s) => s.piece === 'shell3');
   const material = new THREE.MeshStandardMaterial({ vertexColors: true });
   const mesh = buildSectionMesh(solids, MERIDIAN.colors, material, 'low');
   assert.equal(mesh.material, material);
@@ -82,10 +83,10 @@ test("an exposed core's glow is bigger than the hub it sits in, so it shows past
   const host = { hull: hullOf(MERIDIAN), flight: { position: new Vector3(), quaternion: new Quaternion() } };
   const core = new Vector3(...MERIDIAN.core);
   for (const dir of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]) {
-    const out = core.clone().addScaledVector(new Vector3(...dir), 150); // from inside the middle ring's hole
+    const way = new Vector3(...dir), out = core.clone().addScaledVector(way, 220), glow = Math.abs(way.dot(new Vector3(...MERIDIAN.coreGlow)));
     const t = shipHit(host, out, core, 0, 1);
     const surface = out.distanceTo(core) * (1 - t);
-    assert.ok(CORE_GLOW > surface + 5, `the glow (${CORE_GLOW}) reaches past the hull ${surface.toFixed(0)} out along ${dir}`);
+    assert.ok(glow > surface + 5, `the glow (${glow}) reaches past the hull ${surface.toFixed(0)} out along ${dir}`);
   }
   const bastion = { hull: hullOf(BASTION), flight: host.flight }, forge = new Vector3(...BASTION.core);
   const above = forge.clone().add(new Vector3(0, 200, 0)), surface = above.distanceTo(forge) * (1 - shipHit(bastion, above, forge, 0, 1));

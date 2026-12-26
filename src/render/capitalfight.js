@@ -43,7 +43,7 @@ const GREAT = 2.2;              // a cruiser's great shot, its smoke and its bla
 const GREAT_FLASH = 1.3;        // …and its flash
 const JOIN = 0.15;              // a shell leaves the muzzle as drawn and is on its lane this share of the way along it…
 const STRAY = 25;               // …if the muzzle is no further than this from the lane: one still swinging on fires from the lane's own end
-export const CORE_GLOW = 100;   // an exposed core's glow, round its core and past the hub it sits in (96 to its corners)…
+export const CORE_GLOW = 100;   // an exposed core's glow, round its core and past the hull it sits in, unless its plan names a taller one (`coreGlow`)…
 const CORE_PULSE = 5;           // …pulsing this fast (rad/s)
 const CORE_COLOR = 0xff7a30;
 const BLAST_SCALE = 0.45;       // a break-up blast's size (the sim's, in units) to the effects' scale
@@ -143,7 +143,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
   shells.frustumCulled = false;
   root.add(shells);
   const coreMaterial = new THREE.MeshBasicMaterial({ color: CORE_COLOR, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const coreGeometry = new THREE.SphereGeometry(CORE_GLOW, 16, 12);
+  const coreGeometry = new THREE.SphereGeometry(1, 16, 12);
   const sectionMaterial = burntMaterial(RENT);
   // Shown to the view's compile from the start (hidden), so the first capital's hull, core or section compiles nothing mid-fight.
   const swatch = new THREE.Group();
@@ -286,7 +286,8 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         const cap = sim.capitals.find((c) => c.id === id);
         if (!cap) continue;
         coreOf(cap, glow.position);
-        glow.scale.setScalar(1 + 0.25 * Math.sin(time * CORE_PULSE));
+        glow.quaternion.copy(cap.flight.quaternion);
+        glow.scale.set(...(cap.plan.coreGlow ?? [CORE_GLOW, CORE_GLOW, CORE_GLOW])).multiplyScalar(1 + 0.25 * Math.sin(time * CORE_PULSE));
       }
       pods.step(quality);
       for (const cap of sim.capitals) {

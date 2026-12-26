@@ -264,9 +264,9 @@ test("finished by its foe's guns, it breaks up behind them: blasts from bow to s
   assert.ok(sim.capitals.includes(caps[1]));
   const sections = sim.capitalWrecks;
   assert.ok(split[0].sections.length >= 3 && split[0].sections.length <= WRECK_CHUNKS.capital, `…into ${split[0].sections.length} sections`);
-  const rings = typed(events, 'ringTorn').flatMap((e) => e.sections);
-  assert.equal(rings.length, 3, 'its three rings, torn loose first');
-  assert.deepEqual([...rings, ...split[0].sections].map((s) => s.id), sections.map((s) => s.id));
+  const shells = typed(events, 'shellTorn').flatMap((e) => e.sections);
+  assert.equal(shells.length, 3, 'its three shells, torn loose first');
+  assert.deepEqual([...shells, ...split[0].sections].map((s) => s.id), sections.map((s) => s.id));
   assert.equal(sections.reduce((n, s) => n + s.solids.length, 0), MERIDIAN.solids.length, 'every solid of its hull in one section');
   const ends = sections.map((s) => s.flight.position.clone().sub(down.flight.position).dot(new Vector3(0, 0, 1).applyQuaternion(down.flight.quaternion)));
   assert.ok(Math.max(...ends) - Math.min(...ends) > MERIDIAN.length * 0.5, 'laid along its length');

@@ -254,7 +254,7 @@ function strips(group) {
 }
 
 test('within its budget: windows, bays and lamps a draw each, few enough to leave the hull mostly plain', () => {
-  for (const [plan, windows] of [[MERIDIAN, 2700], [BASTION, 55]]) {
+  for (const [plan, windows] of [[MERIDIAN, 55], [BASTION, 55]]) {
     for (const [quality, lamps] of [['high', 340], ['low', 160]]) {
       const group = buildCapitalMesh(plan, quality);
       assert.ok(drawables(group) <= 7, `${plan.name} at ${quality}: ${drawables(group)} draws`);
@@ -267,16 +267,15 @@ test('within its budget: windows, bays and lamps a draw each, few enough to leav
   }
 });
 
-test('its windows are in groups with bare hull between, never a row down its length or round a ring', () => {
+test('its windows are in groups with bare hull between, never a row down its length', () => {
   for (const plan of [MERIDIAN]) { // (the Bastion has none but its bridge's and its alarms)
     const rows = strips(buildCapitalMesh(plan, 'high'));
     for (const r of rows) assert.ok(r.length <= 72, `${plan.name}: a row ${r.length.toFixed(0)} long`);
     for (const side of [1, -1]) { // along each flank, level by level, more bare than glazed
-      const faces = [80], level = new Map();
+      const level = new Map();
       for (const r of rows) {
-        const x = faces.find((f) => Math.abs(r.middle.x - side * (f + 2 * LAYER)) < 0.1);
-        if (!x) continue;
-        const k = `${x} ${Math.round(r.middle.y / 4)}`;
+        if (r.middle.x * side < 0) continue;
+        const k = Math.round(r.middle.y / 4);
         level.set(k, (level.get(k) ?? 0) + r.length);
       }
       assert.ok(level.size > 0);
@@ -317,17 +316,6 @@ test('every pane can be seen: hull behind it, nothing laid over it, no other row
   }
 });
 
-test('no ring is glazed most of the way round', () => {
-  const rows = strips(buildCapitalMesh(MERIDIAN, 'high'));
-  for (const ring of MERIDIAN.rings) {
-    for (const end of [1, -1]) {
-      const round = rows.filter((r) => Math.abs(r.middle.z - (ring.z + end * (ring.half + 2 * LAYER))) < 0.1);
-      assert.ok(round.length > 0);
-      assert.ok(round.reduce((n, r) => n + r.length, 0) < 3 * 0.4 * 2 * Math.PI * (ring.inner + 18), `ring at ${ring.z}`);
-    }
-  }
-});
-
 test('its windows are drawn after all that is solid and before any smoke or glow', () => {
   const windows = buildCapitalMesh(MERIDIAN, 'high').getObjectByName('windows');
   assert.ok(windows.material.transparent && !windows.material.depthWrite);
@@ -337,7 +325,7 @@ test('its windows are drawn after all that is solid and before any smoke or glow
 test('the alarm shows only round its bays and its bridge, and clear of the bronze over a bay', () => {
   for (const plan of PLANS) {
     const rows = strips(buildCapitalMesh(plan, 'high')), alarm = rows.filter((r) => r.alarm);
-    const bridge = plan.solids.find((s) => s.part === 'bridge');
+    const over = hullOf({ solids: plan.solids.filter((s) => s.part === 'bridge') }), bridge = { center: over.min.clone().add(over.max).multiplyScalar(0.5).toArray(), half: over.max.clone().sub(over.min).multiplyScalar(0.5).toArray() };
     const near = (r, c, half) => [0, 1, 2].every((k) => Math.abs(r.middle.getComponent(k) - c[k]) <= half[k] + (k || plan === MERIDIAN ? 22 : 46));
     assert.ok(alarm.length >= plan.bays.length, `${plan.name}: ${alarm.length} alarm rows`);
     if (plan === MERIDIAN) assert.ok(alarm.length < rows.length / 2, `${plan.name}: most rows carry none`);

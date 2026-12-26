@@ -45,10 +45,8 @@ test('nothing drawn stands more than 6 off its solids: every gap drawn is one to
   }
 });
 
-test('at both qualities it has its groups of windows; at high plating and panel lines, at low none of them and fewer sides', () => {
+test('at both qualities it has its groups of windows; at low plainer', () => {
   assert.equal(LOW.userData.windows, HIGH.userData.windows, 'the same windows');
-  assert.ok(HIGH.userData.plates >= 300, `${HIGH.userData.plates} plates`);
-  assert.equal(LOW.userData.plates, 0);
   const high = triangles(HIGH), low = triangles(LOW), hull = (g) => g.getObjectByName('hull').geometry.index.count;
   assert.ok(low < high * 0.7 && hull(LOW) < hull(HIGH) * 0.6, `${low} triangles at low, ${high} at high`);
   assert.ok(high < 120000, `${high} triangles at high`);

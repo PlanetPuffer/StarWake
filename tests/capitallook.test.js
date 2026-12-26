@@ -44,12 +44,11 @@ test('the way in and out of every bay is clear, 80 out from its mouth and as wid
   }
 });
 
-test('they are no part of a ring, stand clear of every gun, and make the ship no longer', () => {
+test('they stand clear of every gun, and make the ship no longer', () => {
   for (const design of NAVY) {
     const plan = CAPITAL_PLANS[design], { hull, lit } = lookOf(design, ALL), { min, max } = hullOf(plan);
     for (const p of [...hull, ...lit]) {
       const [x, y, z] = spans(p);
-      for (const r of plan.rings) assert.ok(z[0] > r.z + 20 || z[1] < r.z - 20, `${design}: ${p.of} at ${p.at} goes with the ring at ${r.z}`);
       assert.ok(z[0] > min.z && z[1] < max.z);
       for (const m of plan.mounts) {
         const reach = m.pos.map((v, i) => { const e = m.size * (1 - Math.abs(m.up[i])); const o = 1.5 * m.size * m.up[i]; return [v - e + Math.min(0, o), v + e + Math.max(0, o)]; });

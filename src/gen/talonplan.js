@@ -4,7 +4,7 @@
 // three engines sunk in it. Its solids are the very shells and hulls it is drawn through (capitals/talonhull.js): what is seen is
 // what is hit, and every gap seen can be flown. Each names the `piece` of the ship it comes away with; a shell is a layer of its
 // own on the hull it lies on, for its finisher tears it loose (see sim/finisher.js). It is drawn by render/talonship.js.
-import { PD_CONE, box, freeze } from './capitalkit.js';
+import { PD_CONE, basis, box, freeze } from './capitalkit.js';
 import { add, mirror } from './capitals/armour.js';
 import { baysOf, cyl, gunSolids, mainMount, mount, pointMount, unit, world } from './capitals/fit.js';
 import { UNIT, blockRound, flankAt, loftSolids, parted } from './capitals/loft.js';
@@ -80,8 +80,13 @@ function shellSolids(s, i) {
       const top = face.map(([a, b]) => (floor ? add(s.rows[a].O[b], n, -WELL) : s.rows[a].O[b]));
       out.push(blockRound([...top, ...face.map(([a, b]) => under[a][b])].map(flank), more, floor ? undefined : proud));
     }
+    const { whole, q } = opening(s);
+    for (let e = 0; e < 4; e++) { // the frame of plate round the well
+      const f = (e + 1) % 4;
+      out.push(blockRound([whole[e], whole[f], q[e], q[f]].flatMap((p) => [e === 0 ? 0.9 : 0.6, -WELL].map((h) => flank(add(p, n, h)))), more));
+    }
     const { face, out: way } = shutterOf(s);
-    out.push(blockRound(face.flatMap((p) => [0.1, -0.5].map((h) => flank(add(p, way, h)))), { part: 'shutter', piece: SHELLS[i] }));
+    out.push(blockRound(face.flatMap((p) => [0.4, -0.7].map((h) => flank(add(p, way, h)))), { part: 'shutter', piece: SHELLS[i] }));
     return out;
   });
 }
@@ -116,6 +121,8 @@ function sternSolids() {
     if (s.dir > 0) out.push(blockRound([on(-2.4, 0.4, 0), on(2.4, 0.4, 0), on(-2.4, 0.54, 0), on(2.4, 0.54, 0), on(-2.4, 0.4, 1.05), on(2.4, 0.4, 1.05), on(-2.4, 0.54, 1.05), on(2.4, 0.54, 1.05)], { part: 'engine' }));
   }
   for (const { pos: [x, y, z], radius } of engines) out.push(cyl('nozzle', [x, y, z - 24], 1.27 * radius + 1, 24, null, {}));
+  for (const x of [31, -31]) out.push(box('engine', [x, -3, 415], [5, 31, 6])); // between their collars
+  for (const x of [24, -24]) out.push(box('engine', [x, 90, 340], [4, 7, 5])); // the lamps' brackets on the wall over them
   return out;
 }
 
@@ -126,13 +133,15 @@ function bridgeSolids() {
   return [
     ...[[0, 1], [1, 2], [2, 3, 4]].map((r) => blockRound(all(r.flatMap((i) => rings[i])), own('bridge'), proud)),
     ...halves((flank) => blockRound([...roof.flatMap(({ O }) => O), ...ends].map(flank), own('bridge'))),
+    ...halves((flank) => blockRound([[2.2, 18, 20], [2.6, 18, 20], [2.2, 18, 20.6], [2.6, 18, 20.6], [2.45, 20.7, 21.4], [2.75, 20.7, 21.4], [2.45, 20.7, 21.8], [2.75, 20.7, 21.8]].map(flank), own('bridge'))), // its two whips
+    { ...box('bridge', [0, 187, 171], [26, 9, 11]), piece: SHELLS[2] }, // its dish
     blockRound([[1.5, 17.5, G0], [1.5, 15.8, 13.2], [2.9, 17.5, 13.7], [3, 15.8, 14.7], [2.9, 17.5, G1], [3, 15.8, G1]].flatMap((p) => [p, mirror(p)]), own('bridge')),
     { ...box('mast', [0, 204, 208], [5, 22, 13]), ...own('mast') },
   ];
 }
 
 const PROW_SECTION = [[0, 1], [0.42, 1], [1, 0.42], [1, -0.4], [0.42, -1], [0, -1]];
-const STEM = [[-45.2, 0.8, 2.8, 3.5], [-44.3, 1.5, 3.3, 3.9], [-42.6, 1.75, 3.4, 4.0]];
+const STEM = [[-45, 0.8, 2.8, 3.5], [-44.3, 1.5, 3.3, 3.9], [-42.6, 1.75, 3.4, 4.0]];
 
 function solids() {
   const hull = [
@@ -140,8 +149,9 @@ function solids() {
     ...gallerySolids(), ...OVER.flatMap(coreSolids), ...UNDER.flatMap(underSolids), ...sternSolids(),
     ...bays.map((b) => box('sill', [b.open[0] * 92, -22.2, b.center[2]], [9.5, 1.5, 18.5])), // the tongue of deck out of each bay
   ];
+  const collars = points.map((m) => cyl('collar', m.pos.map((v, i) => v - 3 * m.up[i]), 7, 3, basis(m.aim, m.up), { piece: pieceAt(m.pos) })); // what each small gun stands on, off its plate
   const guns = mains.flatMap((m) => gunSolids(m).map((s) => ({ ...s, piece: pieceAt(m.pos) })));
-  return [...parted(hull, CUTS, ([, , z]) => PIECES[sectionOf(z)]), ...OVER.flatMap(shellSolids), ...bridgeSolids(), ...guns].map((s) => ({ design: 'meridian', ...s }));
+  return [...parted(hull, CUTS, ([, , z]) => PIECES[sectionOf(z)]), ...OVER.flatMap(shellSolids), ...bridgeSolids(), ...collars, ...guns].map((s) => ({ design: 'meridian', ...s }));
 }
 
 const SOLIDS = solids();
@@ -177,10 +187,11 @@ export const MERIDIAN = freeze({
   slot: { x: [81, 235], y: [-60, 55] },
   // Its flank's spots (see sim/broadside.js), on its starboard flank (mirrored to port): two on the prow, two on the stern's block, clear of the bays.
   guns: [flank(0, -345), flank(0, -290), flank(0, 305), flank(0, 345)],
-  core: [0, 0, 0], // its core, exposed when its hull bar is down (see sim/capitalfight.js)
+  core: [0, 0, 0],
+  coreGlow: [110, 155, 110], // how far its glow reaches: past its back, and out through its open gallery // its core, exposed when its hull bar is down (see sim/capitalfight.js)
   strobes: [[0, 0, -453], [0, 228, 222], [0, -50, 418]],
   colors: {
-    hull: 0xebe5d3, stripe: 0x2d8ae6, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad,
+    hull: 0xebe5d3, stripe: 0x2a6fc8, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad,
     gun: 0x9a968c, panel: 0x5d5a52, window: 0xfff4d8, port: 0xff4636, starboard: 0x3cff78, marker: 0xffe2a0,
   },
   paints: { body: 0xf0e9d8, accent: 0x2a6fc8, patch: 0xb3b4b4, dark: 0x3d4654, metal: 0x9aa2aa, mark: 0x2a6fc8, glass: 0x0a1118, soot: 0x07080a, vein: 0xffd9a0, lamp: 0x58c8ff, heat: 0x3aa0ff, fire: 0x9fd8ff },

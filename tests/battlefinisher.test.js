@@ -9,8 +9,10 @@ import { breakPart, shootFinisher, standAt, typed } from './capitalkit.js';
 import { CORE_WINDOW } from '../src/sim/capitalfight.js';
 import { BREAKUP_TIME } from '../src/sim/capitalbreak.js';
 import { open, raidMarks, shielded } from '../src/sim/capitalraid.js';
+import { hullOf } from '../src/sim/boss.js';
+import { solidGap } from '../src/sim/solids.js';
 import { LANE_TIME } from '../src/sim/broadside.js';
-import { LAST_SHELLS, STRIKE_GAP } from '../src/sim/finisher.js';
+import { LAST_SHELLS, STRIKE_GAP, lanePoint } from '../src/sim/finisher.js';
 import { createFinisherView } from '../src/render/finisher.js';
 import { createShield, FALL_TIME } from '../src/render/shield.js';
 import { battleBars, phaseLabel, raidSteps } from '../src/ui/hud.js';
@@ -43,7 +45,7 @@ function fallen(design, { mine = false, seed = 3 } = {}) {
 
 test("the rival's bar at zero opens its finisher whatever its sections, for CORE_WINDOW; it holds still, and pays nothing yet", () => {
   assert.equal(CORE_WINDOW, 30);
-  for (const [design, kind, n] of [['meridian', 'rings', 3], ['bastion', 'forge', 1]]) {
+  for (const [design, kind, n] of [['meridian', 'shells', 3], ['bastion', 'forge', 1]]) {
     const { sim, cap, events, fin } = fallen(design);
     assert.equal(cap.fallen.size, 0, 'no section down');
     assert.equal(cap.fall, fin);
@@ -66,7 +68,7 @@ test('taken: yours, with the bonus paid once, by the clear; the fleet warps out,
     const events = hold(sim, cap, null, BREAKUP_TIME + 1);
     assert.equal(cap.finishedBy, 'player');
     assert.deepEqual(typed(events, 'capitalDown').map((e) => [e.by, e.finisher]), [['player', sim.player.id]]);
-    assert.equal(typed(events, 'ringTorn').length, design === 'meridian' ? 3 : 0);
+    assert.equal(typed(events, 'shellTorn').length, design === 'meridian' ? 3 : 0);
     assert.equal(typed(events, 'capitalFinished').length, 0, 'a raid says and pays its own; here the clear does');
     assert.equal(typed(events, 'battleOver')[0].by, 'player');
     const [clear] = typed(events, 'sectorClear');
@@ -96,7 +98,7 @@ test("missed or left alone, your capital's guns end it as the window closes: a s
     const torn = [];
     for (let i = 0; i < 4 / DT; i++) {
       sim.step(DT, controls(sim));
-      for (const e of sim.drainEvents()) if (e.type === 'ringTorn') torn.push([e.ring, i * DT]);
+      for (const e of sim.drainEvents()) if (e.type === 'shellTorn') torn.push([e.shell, i * DT]);
     }
     assert.deepEqual(torn.map(([r]) => r), [0, 1, 2]);
     assert.ok(Math.abs(torn[1][1] - torn[0][1] - STRIKE_GAP) < 2 * DT);
@@ -133,7 +135,7 @@ test('a run left half done: the guns take only the couplings still standing', ()
   hold(sim, cap, [700, 300, 0], 0.2);
   assert.deepEqual(fin.broken, [false, true, false]);
   const events = hold(sim, cap, [700, 300, 0], cap.core.left + STRIKE_GAP + 0.1);
-  assert.deepEqual(typed(events, 'ringTorn').map((e) => e.ring), [0, 2]);
+  assert.deepEqual(typed(events, 'shellTorn').map((e) => e.shell), [0, 2]);
   assert.equal(cap.finishedBy, 'capital');
 });
 
@@ -143,11 +145,11 @@ test('yours ends the same way, with nothing on it to shoot and nothing of it hur
     assert.equal(sim.battleOver, 'lost');
     assert.equal(typed(events, 'finisherOpen').length, 0);
     assert.ok(!cap.fall.flown && cap.fall.parts.length === 0);
-    const near = hold(sim, cap, design === 'meridian' ? [0, 100, cap.plan.rings[0].z] : [0, 100, 42], 5);
-    assert.equal(typed(near, 'ringFlash').length + cap.fall.time, 0, 'no ring flashes and no flame rises');
+    const near = hold(sim, cap, design === 'meridian' ? lanePoint(cap.plan, cap.plan.shells[0].coupling.pos[2], new Vector3()).toArray() : [0, 100, 42], 5);
+    assert.equal(typed(near, 'shellFlash').length + cap.fall.time, 0, 'no shell flashes and no flame rises');
     const seen = hold(sim, cap, [900, 300, 0], cap.core.left + 3 + BREAKUP_TIME);
     assert.ok(typed(seen, 'broadside').some((e) => e.last && e.id === theirs.id));
-    assert.equal(typed(seen, 'ringTorn').length, design === 'meridian' ? 3 : 0);
+    assert.equal(typed(seen, 'shellTorn').length, design === 'meridian' ? 3 : 0);
     assert.equal(cap.finishedBy, 'capital');
     assert.ok(!cap.alive);
     assert.equal(sim.phase, 'battle', 'the fight goes on, by the warp hole');
@@ -196,9 +198,10 @@ test("its couplings and forge take all of your fire, as in a raid, and none of a
   }
 });
 
-test('a ring torn off takes what stood on it, its emitters too', () => {
+test('a shell torn off takes what stood on it, its emitters too', () => {
   const { sim, cap } = fallen('meridian');
-  const { z, half } = cap.plan.rings[0], on = cap.parts.filter((p) => p.alive && Math.abs(p.mount.offset.z - z) <= half + 1 && Math.hypot(p.mount.offset.x, p.mount.offset.y) > 180);
+  const own = hullOf({ solids: cap.plan.solids.filter((s) => s.piece === cap.plan.shells[0].piece) }).solids;
+  const on = cap.parts.filter((p) => p.alive && own.some((s) => solidGap(s, p.mount.offset) < 1));
   assert.ok(on.some((p) => p.role === 'emitter') && on.some((p) => p.role === 'pdturret'));
   shootFinisher(sim, cap);
   hold(sim, cap, [700, 300, 0], 0.2);
@@ -209,14 +212,14 @@ test('a ring torn off takes what stood on it, its emitters too', () => {
 test('the goal line, the line under it, the bars and the cards say it, one card at its opening', () => {
   const { sim, cap, events } = fallen('meridian');
   const goal = () => phaseLabel(sim, sim.battleStatus(), null);
-  assert.equal(goal(), 'THE RING RUN · FOLLOW THE LIGHT · 0 OF 3');
+  assert.equal(goal(), 'THE SHELL RUN · FOLLOW THE LIGHT · 0 OF 3');
   assert.match(raidSteps(null, sim.finisher)[0].text, /^YOUR GUNS FINISH IT IN 0:(29|30)$/);
   sim.finisher.run = 30; // a run begun: its clock is as long as the whole window, so the one below is the only one that counts
-  assert.equal(goal(), 'THE RING RUN · 0 OF 3');
+  assert.equal(goal(), 'THE SHELL RUN · 0 OF 3');
   sim.finisher.run = null;
   assert.match(battleBars(sim).theirs.state, /^CORE (29|30)s$/);
   const heads = events.map((e) => messageFor(e, sim)?.turn?.head).filter(Boolean);
-  assert.deepEqual(heads.filter((h) => ['CORE EXPOSED', 'RINGS OVERLOAD'].includes(h)), ['RINGS OVERLOAD']);
+  assert.deepEqual(heads.filter((h) => ['CORE EXPOSED', 'SHELLS OVERLOAD'].includes(h)), ['SHELLS OVERLOAD']);
   hold(sim, cap, [700, 300, 0], cap.core.left + 0.5);
   assert.equal(goal(), 'YOUR GUNS FINISH IT');
   assert.equal(battleBars(sim).theirs.state, 'BREAKING UP');

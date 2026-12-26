@@ -116,11 +116,11 @@ const prowGun = (z, j, d) => { const q = prowRing(z, d); return lerp(q[j], q[j +
  * A small gun on a shell's lip or its fellow's belly, `t` of the way along: leaning down, so that one going for the emitters
  * above does not have every lip's guns on it, and standing so far off the plate that its shots start clear of it.
  */
-const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return { at: add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.5), [1, 0, 0], 0.45), up: unit([1, -2, 0]) }; };
+const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return { at: add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.72), [1, 0, 0], 0.56), up: unit([1, -2, 0]) }; };
 const belly = (s, t) => { const [a, b] = [s.rows[1].O, s.rows[2].O], up = unit([0.6, -1, 0]); return { at: add(lerp(lerp(a[1], b[1], t), lerp(a[2], b[2], t), 0.62), up, 0.3), up }; };
 /** Its small guns, six a section: on the prow, the shells' lips and their fellows' bellies. */
 export const POINTS = both([
-  { at: add(prowGun(-27.9, 1, 0.2), [0.7, 0.8, 0], 0.3), up: unit([0.75, 1, 0]) }, { at: add(prowGun(-27.9, 3, 0.2), [0.4, -0.8, 0], 0.3), up: unit([0.75, -1, 0]) }, lipGun(OVER[0], 0.3),
+  { at: add(prowGun(-30.5, 1, 0.2), [0.7, 0.8, 0], 0.3), up: unit([0.75, 1, 0]) }, { at: add(prowGun(-27.9, 3, 0.2), [0.4, -0.8, 0], 0.3), up: unit([0.75, -1, 0]) }, lipGun(OVER[0], 0.3),
   lipGun(OVER[1], 0.12), lipGun(OVER[1], 0.9), belly(UNDER[1], 0.45), lipGun(OVER[2], 0.12), lipGun(OVER[2], 0.9), belly(UNDER[2], 0.72),
 ]);
 /** Its shield emitters, a pair a section, each at the bottom of its well, under its shutter. */
@@ -143,10 +143,11 @@ export const RUNS = OVER.map((s, i) => {
 /** The lane past the three, down the starboard flank between the shells' lips and their fellows': its points, bow to stern. */
 export const LANE = [[14.4, -0.4, -42], [14.6, -0.4, -28], [15.2, -0.4, -17.5], [16.4, -0.4, 5.5], [17, -0.4, 27], [17, -0.4, 42]];
 
-/** How far out the upright edge of the shell over `z` (the world's units along it) stands there, and how far that face is turned from abeam (radians, toward the bow). */
+/** How far out the upright edge of the shell over `z` (the world's units along it) stands there, its plates' faces, and how far that is turned from abeam (radians, toward the bow). */
 export function browAt(z) {
-  const s = OVER.findLast(({ rows }) => z >= UNIT * rows[0].O[3][2]) ?? OVER[0], [a, b] = [-1, 1].map((d) => s.wide(z / UNIT + d));
-  return [UNIT * s.wide(z / UNIT) + 2.6, Math.atan2(b - a, 2)];
+  const { rows } = OVER.findLast((s) => z >= UNIT * s.rows[0].O[3][2]) ?? OVER[0], edge = rows.map((r) => r.O[3]);
+  const k = Math.min(edge.length - 2, Math.max(0, edge.findIndex((p) => UNIT * p[2] > z) - 1)), [a, b] = [edge[k], edge[k + 1]], slope = (b[0] - a[0]) / (b[2] - a[2]);
+  return [UNIT * a[0] + slope * (z - UNIT * a[2]) + 2.6, Math.atan(slope)];
 }
 /** The height of the back of its shells at `x` out and `z` along (the world's units). */
 export const backAt = (x, z) => UNIT * Math.max(...OVER.map((s) => s.at(z / UNIT, x / UNIT) ?? -Infinity));

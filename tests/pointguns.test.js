@@ -108,14 +108,14 @@ test('each shot of your capital\'s cover turns its own mount to the shot in 0.2 
 });
 
 test('it holds a shot 1.5 s, then follows the nearest enemy in its reach and cone, and with none goes back to rest', () => {
-  const { sim, cap } = yours(), mounts = pointMounts(MERIDIAN), i = mounts.findIndex((m) => m.up.y > 0.9), m = mounts[i];
+  const { sim, cap } = yours(), mounts = pointMounts(MERIDIAN), i = mounts.findIndex((m) => m.up.y > 0.7), m = mounts[i], over = (d, out = 0) => m.pos.clone().addScaledVector(m.up, d).add(new Vector3(0, 0, -out));
   const guns = createPointGuns(cap, mountUniforms(MERIDIAN), mainGuns(MERIDIAN).length), g = guns.guns[i];
-  const abeam = new Vector3(1, 0.4, 0).normalize();
+  const abeam = m.up.clone().add(new Vector3(0, 0, -1)).normalize();
   guns.hear(shotFrom(cap, m, abeam));
-  const near = foeAt(sim, cap, m.pos.clone().add(new Vector3(-80, 60, 0)));
-  foeAt(sim, cap, m.pos.clone().add(new Vector3(0, 30, 200)));                 // farther
-  foeAt(sim, cap, m.pos.clone().add(new Vector3(0, -40, 0)));                  // under its deck: outside its cone
-  foeAt(sim, cap, m.pos.clone().add(new Vector3(0, COVER_REACH + 40, 0)));     // out of reach
+  const near = foeAt(sim, cap, over(60, 80));
+  foeAt(sim, cap, over(60, 200));                 // farther
+  foeAt(sim, cap, over(-40));                  // under its deck: outside its cone
+  foeAt(sim, cap, over(COVER_REACH + 40));     // out of reach
   step(guns, sim, TURN_IN + HOLD - 0.05);
   assert.ok(way(m, g).angleTo(abeam) < 1 * DEG, 'held');
   step(guns, sim, 2);
@@ -128,7 +128,7 @@ test('it holds a shot 1.5 s, then follows the nearest enemy in its reach and con
 
 test('it follows no faster than it turns, and never its own side, a ship still arriving, a mounted part or an ace its cover lets be', () => {
   const { sim, cap } = yours(), guns = createPointGuns(cap, mountUniforms(MERIDIAN), 6), mounts = pointMounts(MERIDIAN);
-  const i = mounts.findIndex((m) => m.up.y > 0.9), m = mounts[i], at = m.pos.clone().add(new Vector3(100, 40, 0));
+  const i = mounts.findIndex((m) => m.up.y > 0.7), m = mounts[i], at = m.pos.clone().addScaledVector(m.up, 80).addScaledVector(m.right, 60);
   for (const extra of [{ side: cap.side }, { arrival: 1 }, { mount: {} }, { alive: false }, { ace: 'Voss' }]) Object.assign(foeAt(sim, cap, at), extra);
   step(guns, sim, 1);
   assert.equal(guns.guns[i].yaw, 0);
@@ -171,7 +171,7 @@ test('they never lie on a ship that is hidden', () => {
 test('the sector\'s capitals turn a small gun to its shot: the view hands them its events', () => {
   const { sim, cap } = yours(), root = new THREE.Group(), view = createCapitals(sim, root, effects);
   view.sync(1, 'high', 0);
-  const mounts = pointMounts(MERIDIAN), i = mounts.findIndex((m) => m.up.y > 0.9), pose = view.layOf(cap.id).pose[mainGuns(MERIDIAN).length + i];
+  const mounts = pointMounts(MERIDIAN), i = mounts.findIndex((m) => m.up.y > 0.7), pose = view.layOf(cap.id).pose[mainGuns(MERIDIAN).length + i];
   view.handle(shotFrom(cap, mounts[i], new Vector3(1, 0.4, 0).normalize()));
   view.sync(1, 'high', TURN_IN + DT);
   assert.ok(Math.abs(pose.x) > 0.5, `turned ${pose.x}`);
@@ -278,14 +278,16 @@ test('a beaten ship\'s guns keep the pose they broke up in: its sections are dra
   sim.warpCapital(new Vector3(450, 0, -900), new Quaternion(), 'bastion', { hull: 1, arrived: true });
   const root = new THREE.Group(), capitals = createCapitals(sim, root, effects), fight = createCapitalFight(sim, root, { room: () => false, explosion() {} }, capitals);
   for (let t = 0; t <= 20; t += 0.25) capitals.sync(1, 'low', t);
-  const spec = MERIDIAN.solids.find((s) => s.part === 'barrels' && s.mount === 'main-fore-dorsal');
+  const spec = MERIDIAN.solids.find((s) => s.part === 'barrels' && s.mount === 'main-fore');
   const middle = new Vector3(...spec.center);
   a.alive = false;
   capitals.sync(1, 'low', 21);
   sim.capitalWrecks.push({ id: 900, life: 40, flight: { position: new Vector3(), quaternion: new Quaternion() } });
   fight.handle({ type: 'capitalBreak', id: a.id, sections: [{ id: 900, colors: MERIDIAN.colors, solids: [{ ...spec, center: [0, 0, 0] }], mid: spec.center, position: middle, quaternion: new Quaternion() }] });
   const mesh = root.getObjectByName('section');
-  const size = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position).getSize(new Vector3());
+  const box = new THREE.Box3(), { index, attributes: { position } } = mesh.geometry; // its barrels alone: all of its piece of the hull is drawn with them
+  for (const [from, to] of mesh.userData.gunCorners) for (let i = from; i < to; i++) box.expandByPoint(new Vector3().fromBufferAttribute(position, index ? index.getX(i) : i));
+  const size = box.getSize(new Vector3());
   assert.ok(size.x > 2 * size.z, `swung abeam as it lay: ${size.x.toFixed(0)} across, ${size.z.toFixed(0)} along`);
 });
 

@@ -14,7 +14,7 @@ const facing = (q, out) => (dot(cross(sub(q[1], q[0]), sub(q[2], q[0])), out) < 
 
 /** Shell `s`, the `i`th from the bow: plate outside, frames and stringers within, a thick edge fore and aft, and over the hull its shutters. */
 function mantle(k, s, i) {
-  const { rows, dir } = s, last = rows.length - 2, over = dir > 0, f = faces(), W = over ? opening(s) : null;
+  const { rows, dir } = s, last = rows.length - 2, over = dir > 0, f = faces(k), W = over ? opening(s) : null;
   const low = W?.q.map((p) => add(p, W.n, -WELL)), axis = (q) => { const c = lerp(lerp(q[0], q[1], 0.5), lerp(q[2], q[3], 0.5), 0.5); return sub(c, [0, dir * 3, c[2]]); };
   rows.slice(0, -1).forEach((a, r) => {
     const b = rows[r + 1];
@@ -114,7 +114,7 @@ function prow(k) {
   body(k, [R(-30, 0.12, 6), R(-21.9, 0.5, 2)], { both: true, salt: 105, ends: [plain, plain], on: (a, j) => (j === 5 ? null : { dress: j === 2 ? 0 : 0.34 }) });
   // the stem: one forged edge from deck to keel, its top ahead of its foot, held in a clasp
   const edge = (w, up, down, z) => [[0, up], [w * 0.5, up], [w, up * 0.42], [w, -down * 0.4], [w * 0.5, -down], [0, -down]].map(([x, y]) => [x, y, z + 0.2 * (up - y)]);
-  body(k, [edge(0.8, 2.8, 3.5, -45.1), edge(1.5, 3.2, 3.9, -44.3), edge(1.75, 3.3, 4.0, -42.6)], { both: true, salt: 90, ends: [{ along: [0, 1, 0], size: [2.7, 1.1], rise: 0.12, dress: 0, other: 0, edge: 0.04, paint: 'patch' }, plain], on: (a, j) => (j === 5 ? null : { plates: false, ground: a ? 'body' : 'patch' }) });
+  body(k, [edge(0.8, 2.8, 3.5, -45), edge(1.5, 3.2, 3.9, -44.3), edge(1.75, 3.3, 4.0, -42.6)], { both: true, salt: 90, ends: [{ along: [0, 1, 0], size: [2.7, 1.1], rise: 0.12, dress: 0, other: 0, edge: 0.04, paint: 'patch' }, plain], on: (a, j) => (j === 5 ? null : { plates: false, ground: a ? 'body' : 'patch' }) });
   for (const y of [1.0, -0.2, -1.4]) k.rod([1.3, y, -43.7 + 0.2 * (3.4 - y)], [1.82, y, -43.7 + 0.2 * (3.4 - y)], 0.16, { seg: 6, paint: 'dark', both: true });
   const [a, b] = [-36.0, -32.4].map((z) => [prowAt(z)[1] + 0.42, -1.0, z]);
   beam(k, a, b, [0, 1, 0], 0.5, 0.62, 'soot', { both: true }); ports(k, a, b, [1, 0, -0.2], { every: 0.4, on: 0.8, run: 4, off: 0.27, tall: 0.26 });
@@ -178,7 +178,7 @@ function bridge(k) {
   const G = [[12.9, 1.5], [14.4, 2.9], [22.8, 3.0]], g = G.map(([z, w]) => [[0, 17.5, z - 0.7], [w - 0.1, 17.5, z - 0.7], [w, 15.8, z + 0.3], [0, 15.8, z + 0.3]]);
   body(k, g, { both: true, ends: [{ plates: false, ground: 'soot' }, { plates: false, ground: 'dark' }], on: (a, j) => (j === 1 ? { plates: false, ground: 'soot' } : null) });
   ports(k, [0.15, 16.35, 12.86], [1.4, 16.35, 12.86], [0, 0.5, -1], { every: 0.42, on: 1, off: 0.03, tall: 0.3 }); ports(k, [1.62, 16.35, 12.95], [2.9, 16.35, 14.4], [1.1, 0.3, -1], { every: 0.42, on: 1, off: 0.06, tall: 0.3 }); ports(k, [2.96, 16.35, 14.8], [3.06, 16.35, 22.4], [1, 0.05, 0], { every: 0.44, on: 0.6, off: 0.03, tall: 0.3, run: 4 });
-  const f = faces(), { rows } = HOOD; // the hood
+  const f = faces(k), { rows } = HOOD; // the hood
   rows.slice(0, -1).forEach((a, r) => { const b = rows[r + 1], c = lerp(a.O[0], b.O[0], 0.5); for (let j = 0; j < 3; j++) { const q = [a.O[j], b.O[j], b.O[j + 1], a.O[j + 1]], p = [a.I[j], b.I[j], b.I[j + 1], a.I[j + 1]], out = sub(lerp(q[0], q[2], 0.5), [0, 15, c[2]]); lay(f, facing(q, out), { salt: 160 + r * 5 + j, dress: 0, size: [3.6, 1.9], rise: 0.12, paint: j === 2 ? 'patch' : r === 2 ? 'accent' : 'body', other: 0.1 }); f.face(facing(p, out.map((v) => -v)), 'dark'); } f.face(facing([a.O[3], b.O[3], b.I[3], a.I[3]], [0, -1, 0]), 'patch'); });
   for (const [r, w] of [[rows[0], -1], [rows.at(-1), 1]]) for (let j = 0; j < 3; j++) f.face(facing([r.O[j], r.O[j + 1], r.I[j + 1], r.I[j]], [0, 0, w]), 'patch');
   const own = createSides(); f.into(own); own.into(k);
@@ -199,7 +199,7 @@ function engine(k, x, r) {
 function stern(k) {
   body(k, STERN.map(sternRing), { both: true, salt: 260, ends: [{ plates: false }, { along: [1, 0, 0], dress: 0, rise: 0.16, other: 0.3 }], on: (a, j) => (j === 5 ? null : { paint: j === 2 && a < 2 ? 'body' : 'patch', dress: j === 2 ? 0.4 : 0, other: 0.1 }) });
   for (const s of [OVER[2], UNDER[2]]) {
-    const { dir } = s, { top, low, on } = sternWall(s), f = faces();
+    const { dir } = s, { top, low, on } = sternWall(s), f = faces(k);
     const out = [0, dir * 0.6, 1], wall = { along: [1, 0, 0], dress: 0.12, other: 0.25 };
     lay(f, facing([top[0], top[1], low[1], low[0]], out), { ...wall, salt: 270 }); for (const t of [[top[1], top[2], low[1]], [top[2], low[2], low[1]]]) lay(f, facing(t, out), { ...wall, salt: 274 });
     const own = createSides(); f.into(own); own.into(k);
@@ -219,8 +219,8 @@ function stern(k) {
 function small(k) {
   for (const s of SIDES) {
     for (const [i, a, b] of [[0, -23, -12.4], [1, -4.6, 6.6], [2, 11.6, 26]]) rail(k, Array.from({ length: 4 }, (_, j) => { const z = mix(a, b, j / 3), x = [4.1, 5.1, 6.3][i]; return add(crown(OVER[i], z, s * x), [0, 0.2, 0]); }), { every: 2.4 });
-    for (const [i, z, x] of [[0, -12.6, 4.0], [1, 6.9, 4.9], [2, 22.4, 5.4], [2, 13.2, 4.6]]) tinyGun(k, add(crown(OVER[i], z, s * x), [0, 0.3, 0]), [0, 1, 0], -s);
-    for (const [i, z, x, l] of [[0, -21.5, 2.3, 1.4], [1, 4.9, 2.4, 1.0], [1, -6.6, 2.6, 1.1], [2, 9.6, 3.6, 1.2], [2, 24.0, 5.0, 1.5]]) { const p = add(crown(OVER[i], z, s * x), [0, 0.35, 0]); beam(k, add(p, [0, 0, -l / 2]), add(p, [0, 0, l / 2]), [0, 1, 0], 0.9, 0.6, 'patch'); }
+    for (const [i, z, x] of [[0, -12.6, 4.0], [1, 6.9, 4.9], [2, 22.4, 5.4], [2, 13.2, 4.6]]) tinyGun(k, add(crown(OVER[i], z, s * x), [0, 0.3, 0]), [0, 1, 0], -s, 0.32);
+    for (const [i, z, x, l] of [[0, -21.5, 2.3, 1.4], [1, 4.9, 2.4, 1.0], [1, -6.6, 2.6, 1.1], [2, 9.6, 3.6, 1.2], [2, 24.0, 5.0, 1.5]]) { const p = add(crown(OVER[i], z, s * x), [0, 0.25, 0]); beam(k, add(p, [0, 0, -l / 2]), add(p, [0, 0, l / 2]), [0, 1, 0], 0.9, 0.6, 'patch'); }
     for (const sh of [...OVER, ...UNDER]) { const p = sh.rows.at(-1).O; brick(k, [0.2, 0.22, 0.4], [s * (p[3][0] + 0.02), p[3][1] + sh.dir * 0.3, p[3][2] - 0.5], 'lamp'); }
     const mid = -25.6, lean = (prowAt(mid + 1.5)[1] - prowAt(mid - 1.5)[1]) / 3, z0 = mid + s * 1.5; // its number, on the bow's flank, read from outside
     figures(k, [1, 7], [s * (prowAt(z0)[1] + 0.7), 1.35, z0], [-lean, 0, -s], [0, 1, 0], 1.5, 2.1);
@@ -235,7 +235,7 @@ export function* talon(k) {
   yield;
   for (let i = 0; i < 3; i++) { mantle(k, OVER[i], i); yield; mantle(k, UNDER[i], i); yield; }
   bridge(k);
-  small(k);
+  k.detail(() => small(k)); // its rails, tiny guns and boxes, its number too
   yield;
   for (const { at, up } of POINTS) collar(k, at, up, 0.5);
   yield;
