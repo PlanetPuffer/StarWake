@@ -5467,7 +5467,7 @@ export function createSim({
     if (ship.mount?.host.battle && ship.mount.host.hullBar && battle?.ships.get(source)?.extra) {
       const bar = ship.mount.host.hullBar, was = bar.hp;
       bar.hp = Math.min(was, Math.max(1, was - amount * PIERCE));
-      emit({ type: 'pierced', amount: was - bar.hp });
+      emit({ type: 'pierced', id: ship.mount.host.id, amount: was - bar.hp });
     }
     if (ship.mount?.host.battle && by === 'player' && !finisher && !ship.mount.host.flagship) amount *= YOUR_FIRE;
     if (ship.mount?.host.battle && battle.squad?.strikers.has(source)) amount *= STRIKER_FIRE;

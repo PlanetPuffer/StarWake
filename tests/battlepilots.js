@@ -303,7 +303,7 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     each?.(sim, t, events);
     shells += events.filter((e) => e.type === 'shellStrike').length;
     for (const { type } of events) if (type === 'wingDown' || type === 'pilotDown') down[type === 'wingDown' ? 'ours' : 'theirs']++;
-    for (const e of events) if (e.type === 'extraWave') called[e.capital === caps.ours.id ? 'ours' : 'theirs'] = t; else if (e.type === 'pierced') pierced[called.theirs !== null && called.ours === null ? 'theirs' : 'ours'] += e.amount;
+    for (const e of events) if (e.type === 'extraWave') called[e.capital === caps.ours.id ? 'ours' : 'theirs'] = t; else if (e.type === 'pierced') pierced[e.id === caps.ours.id ? 'theirs' : 'ours'] += e.amount;
     if (t >= bars.length * BARS_EVERY) bars.push([caps.ours, caps.theirs].map((c) => Math.max(0, c.hullBar.hp / c.hullBar.max)));
     if (i % 30 === 0) for (const who of ['ours', 'theirs']) {
       const flying = shipsOf(sim, caps[who]);
