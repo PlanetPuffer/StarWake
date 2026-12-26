@@ -16,6 +16,9 @@ const CALM = 0.4; // with less motion asked for, controls move this share of the
 /** A ship nothing flies, its own motion at `act`. */
 export const restState = (act = 0) => ({ pitch: 0, yaw: 0, roll: 0, speed: 0.5, boost: 0, brake: 0, kick: 0, spin: 0, act, hurt: 0, time: 0, turrets: Array.from({ length: 4 }, () => ({ yaw: 0, pitch: 0, kick: 0, load: 0 })) });
 
+/** What moves an attacker's vehicle (vehicles.js) besides: how far it has driven, its coils, its belts, each barrel's kick, and a walker's legs and jets. */
+export const DRIVEN = () => ({ charge: 0, walk: 0, feed: 0, jab: [0, 0, 0, 0, 0], stride: 0, low: 0, tuck: 0, jet: 0 });
+
 /** `state` eased toward `want` over `dt` seconds, the same whatever the frame rate. */
 export function easeState(state, want, dt, calm = false) {
   for (const [k, time] of EASE) state[k] += ((want[k] ?? 0) * (calm && STICK.has(k) ? CALM : 1) - state[k]) * (1 - Math.exp(-dt / time));

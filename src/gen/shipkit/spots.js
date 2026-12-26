@@ -1,6 +1,6 @@
 // Where on a kit ship's painted plates something can be put: the Bloom's growths and the wounds of its damage.
 import * as THREE from 'three';
-import { restState } from './motion.js';
+import { DRIVEN, restState } from './motion.js';
 
 export const WOUNDS = 3; // a ship's, and no more
 const PLACES = 6;        // where a hull may be wounded, at most: each ship of it takes its own three of them
@@ -52,8 +52,8 @@ function open(geometry, at, eye) {
 
 const TURNED = { yaw: 1, pitch: 1, kick: 1, load: 1 };
 /** All a ship can do, one thing at a time. */
-const STATES = [{ boost: 1, speed: 1 }, { speed: 0 }, { brake: 1 }, { act: 1, time: 0.7 }, { act: 1, time: 1.9 }, { hurt: 1 }, { kick: 1 }, { spin: 1 }, { pitch: 1 }, { pitch: -1 }, { yaw: 1 }, { yaw: -1 }, { roll: 1 }, { roll: -1 }, { turrets: [TURNED, TURNED, TURNED, TURNED] }]
-  .map((s) => ({ ...restState(), ...s }));
+const STATES = [{ jab: [1, 1, 1, 1, 1] }, { stride: 1 }, { feed: 0.5 }, { boost: 1, speed: 1 }, { speed: 0 }, { brake: 1 }, { act: 1, time: 0.7 }, { act: 1, time: 1.9 }, { hurt: 1 }, { kick: 1 }, { spin: 1 }, { pitch: 1 }, { pitch: -1 }, { yaw: 1 }, { yaw: -1 }, { roll: 1 }, { roll: -1 }, { turrets: [TURNED, TURNED, TURNED, TURNED] }]
+  .map((s) => ({ ...restState(), ...DRIVEN(), ...s }));
 const HARDLY = 0.3; // radians and units of the kit: a part that never moves more than this carries a wound, whose smoke stays where it is at rest
 const small = (v) => !v || Math.hypot(...v) <= HARDLY;
 /** Whether moving part `k` of `parts` (kit.js), and all it rides on, hardly moves whatever the ship does, and cannot come off (`name`). */
