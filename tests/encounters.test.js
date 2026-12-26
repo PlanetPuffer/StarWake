@@ -18,17 +18,17 @@ import { arena, dartAhead, high, inRun, settle, shoot, topOf, openRun, openStruc
 
 const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
-test('the encounters are 65, in seven sections, each once', () => {
+test('the encounters are 66, in seven sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 65);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 65);
+  assert.equal(ENCOUNTER_IDS.length, 66);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 66);
   assert.deepEqual(ids('Creatures'), ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'], "the Bloom's own first: its fighter, then its rider");
   assert.deepEqual(ids('Capital ships'), ['meridian', 'bastion', 'hiveark']);
   assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether']);
   assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger', 'buzzsaw']);
   assert.deepEqual(ids('Satellites'), ['derelict', 'relay', 'tender']);
-  assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw']);
+  assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw']);
   assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo']);
   assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('leviathan'));
   for (const id of ['turret', 'coil', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
@@ -345,7 +345,7 @@ test("a boss's page says its hull hardens, how that shows, and where it seals; n
     assert.match(staying, /hull hardens/, id);
     assert.match(staying, /Past sector 6 its own attacks hit harder/, id);
     assert.match(staying, cls === 'creature' ? /hide pales/ : /seams glow/, id);
-    assert.match(staying, id === 'droneswarm' ? /At 50% of its hull it seals/ : id === 'prism' ? /^(?!.*it seals)/ : id === 'stormfort' ? /At 67% and again at 33% of its hull it seals/ : BOSS_FORMS[id] ? /At 65% and again at 30% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
+    assert.match(staying, id === 'droneswarm' ? /At 50% of its hull it seals/ : id === 'prism' ? /^(?!.*it seals)/ : id === 'organ' ? /At 80% and again at 50% of its hull it seals/ : id === 'stormfort' ? /At 67% and again at 33% of its hull it seals/ : BOSS_FORMS[id] ? /At 65% and again at 30% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
     assert.equal(staying.includes(`${SEAL_TIME} s`), id !== 'prism', id);
     assert.doesNotMatch(staying, /parts never harden/, `${id}: a part that never breaks passes its hits to the hull`);
   }
@@ -357,6 +357,7 @@ test('a boss lists its parts, each with its own weaknesses', () => {
   assert.deepEqual(parts('dreadnought'), ['broadside', 'slab', 'rack', 'turret', 'core']);
   assert.deepEqual(parts('leviathan'), ['coil', 'node']);
   assert.deepEqual(parts('stormfort'), ['stormcoil', 'speargun']);
+  assert.deepEqual(parts('organ').sort(), ['organbay', 'organgun', 'organsat']);
   assert.deepEqual(parts('ovarch'), ['plate', 'gland']);
   for (const id of ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'ovarch', 'maelstrom']) {
     for (const p of encounterFacts(id).parts) {

@@ -17,6 +17,8 @@ import { FALLS } from '../src/sim/breakup.js';
 import { barrel, gunPoint, turnPivot } from '../src/sim/pivots.js';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
 import { guardsNow } from '../src/sim/stages.js';
+import { isEncounter } from '../src/sim/encounters.js';
+import { encounterName } from '../src/sim/encounterfacts.js';
 import { solidEntry, solidGap } from '../src/sim/solids.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -207,4 +209,9 @@ test('killed by your own shot and drawn on after, it holds together, then breaks
   const at = [];
   scene.traverse((o) => { if (o.name === 'organ piece') at.push(o.position.clone()); });
   assert.ok(at.every((p, i) => p.toArray().every(Number.isFinite) && at.slice(i + 1).every((q) => q.distanceTo(p) > 90)), 'and they part');
+});
+
+test('the guide has its page, so that a defeat counts, and names its parts and its guards', () => {
+  assert.ok(isEncounter('organ'));
+  for (const [role, name] of [['organ', 'Organ'], ['organgun', 'Bolt turret'], ['organsat', 'Horn satellite'], ['organbay', 'Keel bay'], ['fork', 'Fork'], ['anvil', 'Anvil']]) assert.equal(encounterName(role), name);
 });
