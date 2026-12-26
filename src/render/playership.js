@@ -75,11 +75,11 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   let firing = false, whirl = 0; // whether its flak guns are at it, and how fast their barrels go round
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
+  const lost = new Set(); // the names of the moving parts shot off it
   const group = new THREE.Group(), model = new THREE.Group();
   model.scale.set(mirrored && !plan.pivots?.length ? -scale : scale, scale, scale);
   group.add(model);
   const variants = {}; // 'near' and 'far', once built
-  let gone = []; // the names of the moving parts that have been shot off it
   let shown = null, bands = null;
   let worldWounds = null, wounds = null; // where it is wounded, in the kit's units, once a version is built
   let hurt = null, smoulder = 0; // how badly it is drawn hurt (kitship.js uHurt; null before it is first told), and for how long
@@ -102,7 +102,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     v.rim = u.uRim.value.clone();
     for (let slot = 0; slot < stocks.length; slot++) if (stocks[slot] !== undefined) v.moves.stock(slot, stocks[slot]);
     v.moves.hide('drone', !docked);
-    for (const name of gone) v.moves.hide(name);
+    for (const name of lost) v.moves.hide(name);
     model.add(v.object);
     return v;
   }
@@ -275,6 +275,13 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       docked = is;
       for (const v of Object.values(variants)) v.moves.hide('drone', !is);
     },
+    /** Its parts `names` are shot off it (sim/pieces.js, sim/lander.js), with all that rides on them. */
+    lose(names) {
+      for (const name of names) {
+        lost.add(name);
+        for (const v of Object.values(variants)) v.moves.hide(name);
+      }
+    },
     /** The rack of secondary slot `slot` holds `count` rounds. */
     stock(slot, count) {
       stocks[slot] = count;
@@ -324,12 +331,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       }
       return best ? out.fromArray(best).multiplyScalar(scale) : out.copy(local); // none drawn, or a frigate, whose missiles leave the sim's racks
     },
-    /** The moving parts named `names` have been shot off it. */
-    shed(names) {
-      gone = names;
-      for (const v of Object.values(variants)) for (const name of names) v.moves.hide(name);
-    },
-    /** Which triangles of its hull's `geometry` are of the moving parts `names`, or ride on them. */
+    /** Which triangles of its own hull's `geometry` are of the moving parts `names`, or ride on them (wreckage.js cuts them off alone); none of anything it carries. */
     piece: (names) => (geometry, t) => {
       const { parts, geometry: own } = variants[shown].built;
       for (let k = geometry === own ? geometry.attributes.part.getX(t * 3) : -1; k >= 0; k = parts[k].on) if (names.includes(parts[k].name)) return true;

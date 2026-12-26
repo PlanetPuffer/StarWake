@@ -24,6 +24,7 @@ const SMOKE_FOR = 1.2;             // a visual chunk trails smoke this long…
 const SMOKE_RATE = 12;             // …this many puffs a second
 const SMOULDER = 3;                // a hulk chunk smoulders this many puffs a second
 const SCORCH = 0.55;               // a machine's chunk's colours, darkened by fire (a creature's are flesh, unburnt)…
+const PIECE_SCORCH = 0.8, PIECE_KICK = [9, 15]; // a piece shot off a ship that flies on: less burnt than its wreck, and thrown clear of it this fast
 const ICHOR_LIFE = 1.4;            // a creature's chunk bleeds ichor in place of smoke, each puff lasting this long (s)
 const CHARRED = 0.3;               // …more, one that lies burnt out on the ground (a vehicle's)…
 const SCORCH_SPREAD = [0.7, 1.1];  // …and varied per triangle
@@ -123,7 +124,7 @@ export function cutMesh(root, cells, scorch = SCORCH, only = null) {
  * The wrecks under `group`, smoking through `effects`, lit by the star at `sun`; the `warships`' fires burn with theirs (warshipview.js). `break(entry, ev)` cuts drawn ship `entry` (its mesh) by an
  * `explode` event's `wreck`, a machine's throwing embers; `update(dt, ground, capitals, quality)` flies every chunk a frame on
  * (`ground(x, z)`: the surface's height there, on which chunks fall and come to rest; null in space), the burning
- * wrecks clear of `capitals`; `raise(id)` takes a burning wreck away; `visual`, `hulks` and `fallen` count the chunks of
+ * wrecks clear of `capitals`; `shed` takes one part off a ship that flies on; `raise(id)` takes a burning wreck away; `visual`, `hulks` and `fallen` count the chunks of
  * each kind and the wrecks burning; `dispose()` frees them all.
  */
 export function createWreckage(group, effects, sun, warships) {
@@ -145,6 +146,11 @@ export function createWreckage(group, effects, sun, warships) {
 
   /** A puff off chunk `c` at `at`: smoke off a machine, ichor off a creature. */
   const puff = (c, at, size) => (c.flesh ? effects.damageSmoke(at, size, ICHOR_LIFE, 'ichor') : effects.smoke(at, size));
+  /** Chunk `mesh` flies off at `vel`, trailing puffs `size` across, for `life` seconds; past MAX_CHUNKS the oldest goes at once. */
+  function fling(mesh, vel, size, flesh, life = range(CHUNK_LIFE), spin = range(SPIN)) {
+    if (visual.length >= MAX_CHUNKS) drop(visual, 0);
+    visual.push({ mesh, vel, flesh, axis: spinAxis(), spin, life, age: 0, carry: 0, puff: size });
+  }
   const spinAxis = () => new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
   const _turn = new THREE.Quaternion(), _none = new THREE.Vector3();
 
@@ -156,9 +162,8 @@ export function createWreckage(group, effects, sun, warships) {
     drawn.getWorldQuaternion(mesh.quaternion);
     mesh.position.copy(pos);
     group.add(mesh);
-    if (visual.length >= MAX_CHUNKS) drop(visual, 0);
     const vel = from.clone().setY(0).normalize().multiplyScalar(range(KICK)).applyQuaternion(ship.flight.quaternion).add(ship.flight.velocity);
-    visual.push({ mesh, vel, flesh: false, axis: spinAxis(), spin: range(SPIN) * 0.6, life: TORN_LIFE, age: 0, carry: 0, puff: size });
+    fling(mesh, vel, size, false, TORN_LIFE, range(SPIN) * 0.6);
   }
 
   return {
@@ -195,10 +200,19 @@ export function createWreckage(group, effects, sun, warships) {
         const out = _n.copy(mesh.position).sub(ev.pos);
         if (out.lengthSq() < 1e-9) out.copy(spinAxis());
         const vel = out.setLength(range(KICK) + ev.size * KICK_RADII).add(w.velocity).clone();
-        if (visual.length >= MAX_CHUNKS) drop(visual, 0);
-        const life = range(CHUNK_LIFE);
-        visual.push({ mesh, vel, flesh, axis: spinAxis(), spin: range(SPIN), life, age: 0, carry: 0, puff: Math.max(0.8, ev.size * 0.3) });
+        fling(mesh, vel, Math.max(0.8, ev.size * 0.3), flesh);
       });
+    },
+    /** The part named `name` of drawn ship `entry` comes off it, from `at` in the ship's frame: cut before the ship is drawn without it (playership.js lose). */
+    shed({ ship, mesh: from }, name, at) {
+      const [geometry] = cutMesh(from, [{ seed: at, center: at }], PIECE_SCORCH, from.userData.piece([name]));
+      if (!geometry) return;
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = 'chunk';
+      mesh.quaternion.copy(from.quaternion);
+      mesh.position.copy(at).applyQuaternion(from.quaternion).add(from.position);
+      group.add(mesh);
+      fling(mesh, _n.copy(mesh.position).sub(from.position).setLength(range(PIECE_KICK)).add(ship.flight.velocity).clone(), Math.max(0.6, ship.radius * 0.16), false);
     },
     update(dt, ground, capitals = [], quality = 'high') {
       fallen.update(dt, capitals, quality, ground);

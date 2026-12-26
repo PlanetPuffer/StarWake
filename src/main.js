@@ -73,7 +73,7 @@ import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
-import { arrivalMessage, heldMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
+import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
@@ -104,6 +104,7 @@ const SPAWN_AHEAD = 150;
 const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far beyond it
 const BOSS_AHEAD_DEBUG = 350;
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
+const PIECE_BLAST = 2; // the blast an engine or a gun goes with, less than any ship's own (audio.explosion)
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
 const OPEN_GUNS = 0.3; // how much further levelled your guns sound with a Switchblade's wings open
@@ -435,6 +436,7 @@ function arrive(made) {
   announceSector();
   const held = heldToTell(run, sim);
   if (held) hud.show(heldMessage(held));
+  if (run.yardMended && !sim.snare) hud.show(yardMessage(run.yardMended));
   if (run.fight) passage = ENTRY_SWAP; // out of the clouds over your base
   if (pauseOnArrival) {
     setMode('playing'); // …for a moment, and not by play(), which would ask for the mouse the player has just let go of
@@ -506,6 +508,7 @@ function route(ev, cleared, arrivals) {
       passage = null;
       after(SUMMARY_DELAY, finishRun);
       break;
+    case 'pieceOff': audio.explosion(PIECE_BLAST, heard(ev.pos)); audio.hit('armoured', 'strong', heard(ev.pos)); break; // an engine or a gun shot off a ship
     case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break; // a wreck torn apart
     case 'spawn': case 'warpIn': case 'capitalIn': case 'bossFuse': { // ships coming in: all at once are heard as one
       const came = arrivals.get(ev);

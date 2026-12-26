@@ -8,6 +8,7 @@ import { leadTarget } from './ai.js';
 import { inArc, mayFire } from './batteries.js';
 import { riding } from './boss.js';
 import { BATTERY } from './capitalraid.js';
+import { gunStands } from './pieces.js';
 import { ON_AIM, barrel, pivotPoint, turnPivot } from './pivots.js';
 
 /**
@@ -42,12 +43,12 @@ const MUZZLE = 0.3;  // a shot leaves this far out along the barrel, times the s
 
 const NO_GUN = new Set([BATTERY, 'launcher']); // a mouth in their plans that is no gun to take: a bay of missiles, a rail of blades
 /**
- * The kind of gun `ship` has for the tendril, or null: none on a ship already torn, nor on what flies for your side. A big
+ * The kind of gun `ship` has for the tendril, or null: none on a ship already torn or with every gun shot off (pieces.js), nor on what flies for your side. A big
  * ship's part, a boss's or a capital's, has a cannon if its plan has a gun; a Bastion's terrace battery is a raid's step to
  * break (capitalraid.js STEPS), twice the size of any other, and stays.
  */
 export function gunOn(ship) {
-  if (ship.disarmed || ship.friendly) return null;
+  if (ship.disarmed || ship.friendly || !gunStands(ship)) return null;
   if (riding(ship)) return ship.plan.guns.length > 0 && !NO_GUN.has(ship.role) && ship.mount.kind !== 'rail' ? 'cannon' : null; // a guard on its rail gives nothing up, as one in the air does not
   if (ship.ace) return 'cannon';
   return CARRIED.get(ship.role) ?? null;

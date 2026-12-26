@@ -152,7 +152,7 @@ test('on the screen: what is left at the top, and the run-over words', () => {
   assert.deepEqual(mergeSummary(JSON.parse(JSON.stringify(summary))).base, summary.base);
 });
 
-test('a hit on the tower is worth little while you fight whoever fired it, more from one you have not hit, and twelve times as much from one at the tower you have left alone', () => {
+test('a hit on the tower is worth little while you fight whoever fired it, more from one you have not hit, and the most from one at the tower you have left alone', () => {
   const { fought, unfought, after, alone } = ON_TOWER, at = (ship) => towerFire(ship, 100);
   assert.deepEqual([at(undefined), at({}), at({ spottedAt: 101 - after }), at({ atTower: 99 - after }), at({ atTower: 101 - after }), at({ atTower: 10, spottedAt: 101 - after }), at({ atTower: 10, spottedAt: 20 })], [unfought, unfought, fought, alone, fought, fought, alone]);
   const sim = baseSim({ quiet: true }), { tower } = sim.baseFight.stands, [tank] = sim.baseFight.driven.setDown('east', LANDINGS[0]), lost = (since) => {
@@ -295,13 +295,19 @@ test('a frigate sent at your base comes near enough to drop its shells, as the o
 
 test('the raiders of one group drop its load between them, and no shell more', () => {
   for (const sector of [8, 12]) {
-    const sim = baseSim({ sector, base: BASE_STATES.fight }), f = sim.baseFight, job = new Map(), dropped = new Map();
-    const events = fly(sim, 220 /* (each of a group's raiders has come over by then) */, { each: () => {
-      for (const e of f.fliers) if (e.raid) job.set(e.id, e.raid.job);
+    const sim = baseSim({ sector, base: BASE_STATES.fight }), f = sim.baseFight, raiders = new Map(), dropped = new Map();
+    const events = fly(sim, 220, { each: () => {
+      for (const e of f.fliers) if (e.raid) raiders.set(e, e.raid.job);
       for (const e of [...f.fliers, ...f.vehicles.map((v) => v.ship), f.stands.tower]) e.dmg.hull = e.dmg.hullMax;
+      for (const e of raiders.keys()) if (e.alive) { // (one hit of a base's gun takes more than a raider's whole hull)
+        if (e.raid) e.dmg.hull = 1e5; // none is shot down with shells left…
+        else kill(sim, e);            // …and with its last dropped it makes room for the next
+      }
     } });
-    for (const m of typed(events, 'flakMark')) if (job.has(m.id)) dropped.set(job.get(m.id), (dropped.get(job.get(m.id)) ?? 0) + 1);
-    const most = RAIDS.load(sector) / RAIDS.groups(sector), all = [...dropped.values()];
-    assert.ok(Math.max(...all) === most, `sector ${sector}: ${all}, of ${most}`);
+    for (const [e, job] of raiders) dropped.set(job, (dropped.get(job) ?? 0) + typed(events, 'flakMark').filter((m) => m.id === e.id).length);
+    const most = RAIDS.load(sector) / RAIDS.groups(sector), left = (job) => [...raiders].reduce((n, [e, of]) => n + (of === job && e.raid ? Math.max(0, e.raid.left) : 0), 0);
+    for (const [job, n] of dropped) assert.equal(n + left(job), most, `sector ${sector}, group ${job}: ${n} dropped, ${left(job)} left`);
+    const spent = [...dropped.values()].filter((n) => n === most).length;
+    assert.ok(spent >= 3, `sector ${sector}: ${spent} groups dropped all their ${most}`);
   }
 });

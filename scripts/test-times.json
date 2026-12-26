@@ -473,7 +473,7 @@
 "tests/surfacefight.test.js":27,
 "tests/surfaceview.test.js":16.3,
 "tests/swing.test.js":1.8,
-"tests/switchbladebands.test.js":292.1,
+"tests/switchbladebands.test.js":[[0,259.2],[7,263.3]],
 "tests/switchbladelook.test.js":9.5,
 "tests/targeting.test.js":1.9,
 "tests/terrain.test.js":0.7,

@@ -34,7 +34,7 @@ export const landerLook = {
     const { ship, ship: { lander }, mesh, own } = entry, { hold, targets } = DROPSHIPS[lander.side];
     if (own.shed !== lander.off.size) {
       own.shed = lander.off.size;
-      mesh.userData.shed([...lander.off].flatMap((name) => targets[name].takes));
+      mesh.userData.lose([...lander.off].flatMap((name) => targets[name].takes));
     }
     const p = ship.flight.position, low = ground ? ground(p.x, p.z) : -Infinity, over = p.y - ship.plan.foot - low;
     if (over > 0.5 && over < WASH.from && (own.wash = (own.wash ?? 0) - dt) <= 0) {
