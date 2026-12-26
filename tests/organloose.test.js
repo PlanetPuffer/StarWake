@@ -192,7 +192,7 @@ test('one stunned or shot down as it shudders does not sing, before it has aimed
 });
 
 test('one in flight is as fast as it looks, so a shot led by its speed meets it; and at its station as its fort turns', () => {
-  const { boss, sats, on } = met({ phase: 2 }), was = sats.map(() => V());
+  const me = [0, 0, -500], { sats, on } = met({ me, phase: 2 }), was = sats.map(() => V());
   const goes = (seconds, options) => {
     let fastest = 0;
     on(2 * DT, options);
@@ -207,8 +207,9 @@ test('one in flight is as fast as it looks, so a shot led by its speed meets it;
   };
   assert.ok(goes(2.5) > 60);
   on(1);
-  boss.flight.velocity.set(0, 0, 0);
-  assert.ok(goes(3, { free: true }) >= 0);
+  me.splice(0, 3, 500, 0, 0); // off to its side: it turns to you
+  on(0.5, { free: true });
+  assert.ok(goes(2, { free: true }) > 20, 'swung round with it');
 });
 
 test('an EMP drops the shudder under way, a stunned one\'s turn goes to the next and the rest sing slower; unseen, or out of their reach, none does', () => {

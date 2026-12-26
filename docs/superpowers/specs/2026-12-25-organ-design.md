@@ -534,3 +534,25 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   - The satellites' own small cannons are PR 3's.
 - **Left to later PRs:** as PR 1 has it, but for what is above. PR 5's: the floors of §5 (400 and 60 a minute), the stock ship's 150 s, `bosstime`'s band. Held now, in
   `organfight.test.js`: sound at most 40 a minute off the ace, one in five striking; seven in ten the strafer.
+
+## PR 3: its satellites loose
+
+- **Where:** `src/sim/organfight.js` (`flySats`, `startLone`, `stepLone`), `organfront.js` (`reach`, `soundFor`), `ai.js` (`organsat`), `boss.js`
+  (`pin`: a part that moves about its host has its own speed), `breakup.js`; `src/gen/warships/organsats.js`, `src/render/organview.js`
+  (`createOrganSats`), `organsound.js`; `src/audio/organ.js`; tests `organloose`, `organsats`. Pictures: `warshiplook organloose`; the film: `soundrecord --scenes organloose`.
+@@FIGURES@@
+- **Rulings made while building:**
+  - The six are a drawing of their own hung on the fort (18 moving parts, 11,100 triangles), as the fort's had no moving parts left: together 89,192
+    of the 90,000, so PR 4's keel, guards and bay must save before they add.
+  - Their cannon stands on an arm beside the board, clear of the berth's mouth: on the shoulder it could not bear while docked.
+  - Turns go from one side of the fort to the other, so two sounds running never come from the same side with all six out.
+  - One whose sound would be within 0.8 s of another for the same ship waits and keeps its turn, and up to a second lost so is made up after. Asked
+    again as it takes its aim: if you have moved so that the two would crowd, it holds its shudder, its ring half closed and its climbing sound over, till they do
+    not: some 16 times in two minutes against one who weaves, 2.7 s at the longest.
+  - A stunned one hangs where it is, on its way or at its station, and its turn passes. The gap goes by how many are fit to sing, so an EMP
+    on some slows the rest as if they were lost.
+  - The tell is a ring that closes on the one about to sing, full bright once it has its aim, and the others' lamps are dark: with a glow alone nobody could
+    tell in the pictures which of the six it was. It has two sounds: one that climbs while it seeks, one that holds once it has aimed.
+  - One lost loose leaves no wound, fire or blast at its berth, then or as the fort falls; one lost docked does.
+- **Left to PR 5:** the satellites' cannons (six of 4 a bolt each 2.5 s) are most of what is added to the damage of one who does not dodge, in the first
+  stage too, and what beats the Mattock.
