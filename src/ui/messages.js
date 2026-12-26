@@ -337,6 +337,8 @@ export const takeoffMessage = (part) => ({ news: news('plain', {
 }[part]) });
 /** …and to anyone whose base has \`n\` things broken. */
 export const hurtMessage = (n) => ({ news: news('bad', `CAIRN IS HURT · ${n} BROKEN`) });
+/** How an attack on it that you skipped ended (`held`, see run.js), said in the sector after. */
+export const heldMessage = ({ by, broken }) => ({ news: news(broken ? 'bad' : 'good', `CAIRN HELD OFF THE ${shortName(by).toUpperCase()} · ${broken || 'NOTHING'} BROKEN`) });
 
 /** What a Bloom pilot's own ground asks (see landingforce.js). */
 export const LANDING_GOAL = 'DEFEND THE NESTS · DOWN THE LANDING FORCE';

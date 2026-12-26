@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { installDom, FakeElement } from './domkit.js';
 import { mergeProgress } from '../src/sim/progress.js';
 import { baseAct, breakAt } from '../src/sim/base.js';
-import { VIEW, baseMapModel, mendButton, nearest } from '../src/ui/basemodel.js';
+import { GUNS } from '../src/sim/baseguns.js';
+import { DEFENCES } from '../src/sim/base.js';
+import { VIEW, baseMapModel, hitsOf, mendButton, nearest } from '../src/ui/basemodel.js';
 import { createBaseVisit } from '../src/ui/basevisit.js';
 import { createBaseMap } from '../src/ui/basemap.js';
 
@@ -40,9 +42,8 @@ function opened(credits = 5000, { base = null, locked = false } = {}) {
 
 test('a click on a spot lists what may stand there with its price; a row picked says what it does and Buy places it', () => {
   const s = opened(1000);
-  assert.match(s.text(), /Nobody has come for it yet\./);
   s.clickOn(s.at('o1'));
-  assert.deepEqual(baseMapModel(s.progress, { pick: 'o1' }).panel.rows.map((r) => [r.name, r.price, r.why]), [['Field gun', '400', ''], ['Pop-up gun', '500', ''], ['Siege mortar', '600', ''], ['Rocket carrier', '900', '']], 'no rig: it needs a Workshop');
+  assert.deepEqual(baseMapModel(s.progress, { pick: 'o1' }).panel.rows.map((r) => [r.name, r.price, r.why]), [['Field gun', '400', ''], ['Pop-up gun', '500', ''], ['Siege mortar', '600', ''], ['Repair rig', '', 'Needs Workshop I'], ['Rocket carrier', '900', '']]);
   s.clickOn(s.q('.bm-pick[data-row="popup"]'));
   assert.match(s.text(), /Hides between shots/);
   assert.equal(s.acts.length, 0, 'choosing a row spends nothing');
@@ -52,10 +53,44 @@ test('a click on a spot lists what may stand there with its price; a row picked 
   assert.match(s.text(), /Pop-up gun.*Level I.*Improve/);
 });
 
-test('only the Homes, the wall and the defences that need no other building are offered', () => {
+test('each defence that shoots says whether it hits ground, air or both, as the guns have it: in the list and on its panel', () => {
+  for (const id of Object.keys(DEFENCES)) {
+    const gun = GUNS[id], words = hitsOf(id)?.words ?? null;
+    if (id === 'pointdef') assert.equal(words, 'STOPS SHELLS AND MISSILES');
+    else assert.equal(words, gun ? `HITS ${gun.ground && gun.air ? 'GROUND AND AIR' : gun.ground ? 'GROUND' : 'AIR'}` : null, id);
+    assert.equal(hitsOf(id)?.marks.length ?? 0, gun ? Number(gun.ground) + Number(gun.air) : 0, id);
+  }
+  assert.deepEqual(['smokegun', 'repairrig', 'generator', 'homes'].map(hitsOf), [null, null, null, null]);
+  const s = opened(99999);
+  s.clickOn(s.at('o1'));
+  assert.match(s.text(), /Field gun\s*HITS GROUND/);
+  s.clickOn(s.q('.bm-pick[data-row="popup"]'));
+  s.clickOn(s.q('.bm-row.on').querySelector('.bm-do'));
+  assert.match(s.text(), /Pop-up gun\s*HITS GROUND AND AIR/);
+});
+
+test('every defence and the four buildings that do something yet are offered; what needs a building says which', () => {
   const p = { ...mergeProgress(null, 7), credits: 99999 };
   const offered = new Set(['i1', 'w1', 'o1', 's2', 'l1'].flatMap((pick) => baseMapModel({ ...p, base: { ...p.base, walls: { 1: { level: 1 } } } }, { pick }).panel.rows.map((r) => r.id)));
-  assert.deepEqual([...offered].sort(), ['battery', 'fieldgun', 'flak', 'flakbattery', 'homes', 'mortar', 'pointdef', 'popup', 'rocketcarrier', 'smokegun']);
+  assert.deepEqual([...offered].sort(), ['battery', 'beamtower', 'fieldgun', 'flak', 'flakbattery', 'generator', 'homes', 'mortar', 'pointdef', 'popup', 'power', 'radar', 'repairrig', 'rocketcarrier', 'smokegun', 'workshop']);
+  const why = (base, id) => baseMapModel({ ...p, base }, { pick: 'i1' }).panel.rows.find((r) => r.id === id).why;
+  assert.deepEqual([why(p.base, 'generator'), why(p.base, 'repairrig')], ['Needs Power station I', 'Needs Workshop I']);
+  const built = { ...p.base, lots: { l1: { id: 'power', level: 1 }, l2: { id: 'workshop', level: 1, broken: true } } };
+  assert.deepEqual([why(built, 'generator'), why(built, 'repairrig')], ['', 'Workshop broken']);
+});
+
+test('what a building gives is said before it is paid for, level by level; the tower is armoured from its own place on the map', () => {
+  const s = opened(60000), panel = (pick) => baseMapModel(s.progress, { pick }).panel;
+  const line = (id) => panel('l1').rows.find((r) => r.id === id).line;
+  assert.deepEqual([line('power'), line('workshop'), line('radar')].map((l) => l.split('Level I: ')[1]), ['2 beam towers, 1 shield dome.', '1 repair rig, fixing 10% cheaper.', 'how many are coming.']);
+  s.clickOn(s.at('tower'));
+  assert.match(s.text(), /Tower.*No armour.*the run is over.*Armour.*4,000.*Level II: 4,000 hull\./);
+  s.clickOn(s.q('.bm-do.main'));
+  assert.deepEqual(s.progress.base.tower, { level: 2 });
+  assert.match(s.text(), /Tower armour.*Level II.*Improve.*12,000.*Level III: 5,000 hull\./);
+  assert.match(s.at('tower').getAttribute('aria-label'), /^Tower, level 2/);
+  const later = opened(0, { base: { ...s.progress.base, quiet: 3, fell: 'compact' } });
+  assert.match(later.text(), /The Compact will not be back for 3 sectors\./);
 });
 
 test('a short wallet and a full base say why, and nothing is spent', () => {
@@ -174,6 +209,14 @@ test('a broken thing is fixed with F or its button and salvaged only when asked 
   assert.equal(s.progress.base.spots.s3, undefined);
 });
 
+test('a fix that must wait says what for, once', () => {
+  const base = { ...mergeProgress(null, 7).base, walls: { 2: { level: 1, broken: true } } };
+  base.spots = { ...base.spots, w2: { id: 'fieldgun', level: 1, broken: true } };
+  const s = opened(5000, { base });
+  assert.match(s.text(), /Field gun\s*Fix Wall 2 first/);
+  assert.doesNotMatch(s.text(), /Fix\s+Fix Wall/);
+});
+
 test('mid-run the map only shows', () => {
   const s = opened(5000, { locked: true });
   s.clickOn(s.at('o1'));
@@ -245,6 +288,26 @@ test('no spot is drawn over a lot, nor over another spot', () => {
 });
 
 // ---------- on a visit ----------
+
+test('before you defend it the map says who comes, numbers the landing grounds that are known, and Go flies there; Esc goes back', () => {
+  const root = new FakeElement('section');
+  let left = 0, went = 0;
+  root.hidden = true;
+  const screen = createBaseVisit(root, { onAct: () => {}, onRefused: () => {}, onLeave: () => left++, onGo: () => went++ });
+  const progress = { ...mergeProgress(null, 7), credits: 1234 }, quote = { missing: 0, points: 0, price: 0, toFull: 0 }, q = (s) => root.querySelector(s);
+  const words = () => { const walk = (n) => [n.textContent ?? '', ...n.children.map(walk)].join(' '); return walk(root).replace(/\s+/g, ' '); };
+  screen.show(progress, quote, { by: 'compact', drops: 6, from: ['north', 'east', 'west'] });
+  assert.match(words(), /1 2 3 .*The Compact is coming\. 6 dropships\..*Esc goes back to the choices\. ?Go/);
+  assert.doesNotMatch(words(), /Take off/);
+  q('.bm-do.leave').dispatch('click', { detail: 1 });
+  assert.deepEqual([left, went], [0, 1]);
+  document.activeElement.dispatch('keydown', { key: 'Escape', code: 'Escape' });
+  assert.deepEqual([left, went], [1, 1]);
+  screen.hide();
+  screen.show(progress, quote, { by: 'compact' });
+  assert.match(words(), /The Compact is coming\. /);
+  assert.doesNotMatch(words(), /dropships/);
+});
 
 test('on a visit the map is the whole screen: the credits along the top, the hull\'s mending, Take off, and Esc takes off once there is nothing to go back from', () => {
   const root = new FakeElement('section'), acts = [];

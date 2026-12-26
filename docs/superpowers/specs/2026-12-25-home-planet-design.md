@@ -242,8 +242,9 @@ the cards already dealt apart (`visit = { left, cards }`) while the base's sim i
   beside `routeCards`, on its own fork (`hashSeed(run.seed, 'base attack', k)`): no other draw shifts.
 - **The whole card:** `index: 'base'`, `sectorSeed: seedFor('belt', <its fork>)` (the seed alone decides the environment;
   `environment: 'belt'` only says it), `boss`, `twist`, `capital`, `battle`, `biome`, `spaceWaves` null, `planet` true for all
-  three (the legs, and the planet a space fight is over: `planSector` lays one only then), `leg` `surface` for ground alone, else
-  `space`, `battleOffered` copied from the cards dealt, `fight: { by, kind, drops, from }`.
+  three (the legs, and the planet a space fight is over: `planSector` lays one only then), `leg` `surface` for ground alone and for
+  both begun on the ground, else `space`, `battleOffered` copied from the cards dealt, `fight: { by, kind, first, drops, from }`
+  (`first`: `space` or `ground`, for both alone).
 - **What must be taught to read it:** `advanceRun` copies only the fields it names and sets `leg` itself (`trap` or `space`): it
   takes the card's `leg` and `fight` (null on any other card). `sectorOptions` hands `fight` on, and with it the base's fixed plan
   where it would draw the descent planet's biome. In `world.js` it is a sector of its own kind, as a fleet battle is: `basefight`
@@ -252,7 +253,8 @@ the cards already dealt apart (`visit = { left, cards }`) while the base's sim i
 - **What must not count it:** `isOrdinary` and `bosslessAfter` (the boss-less row stays as it was), `lastPlanet` and `routeCards`'
   rule of no planet after a planet, `lastDuel`, `snared`, `deadShipAt`.
 
-**Which kind:** ground 9 in 20, both 6 in 20, space 5 in 20; from sector 7 for both. Until stage 4 always ground.
+**Which kind:** ground 9 in 20, both 6 in 20, space 5 in 20; from sector 7 for both. Until stage 4 always ground. Both is begun in
+space half the time and on the ground the other half *(Owner)*, drawn on the card's own fork and told with the kind (Radar I).
 
 **How strong** goes by the sector's place on the curve and **never by what you have built** *(Ruling: else buying would buy
 nothing, and a poor base would be the clever one)*. Hull and damage scale as every enemy's (`difficulty`).
@@ -263,10 +265,40 @@ nothing, and a poor base would be the clever one)*. Hull and damage scale as eve
 | Vehicles, three each | 9 | 12 | 15 | 18 | 21 | 24 |
 | Won, `battlePay` (credits) | 750 | 950 | 1,350 | 1,750 | 2,150 | 2,550 |
 
-**On the ground.** You come out of the clouds 900 off, over the town, 12 s before the first dropship. They come one, then two at a
-time (`landingWaves`), 50 s apart or 5 s after the last lot is gone. Each glides 20 s to a landing ground, sets down three
-vehicles and lifts off to fight over them. Shot down first, its three go with it. The attacker's fliers come every 16 to 24 s
-(`FLIER_GAP`). At most 12 vehicles drive at once; a dropship with no room waits.
+**Who flies for the attacker** *(Owner: its ships come from the whole roster the game has built, not only fighters)*, on the
+ground, in space and in both. Wherever this section says "fliers" or "raiders" it means **every raider that navy fields at that
+sector**: `roleMix(s, null, 1, { [who]: 1 })` (`run.js`), the mix its waves are drawn from, with the shares they have there.
+
+| From sector | Of the attacker's ships |
+|---|---|
+| 5 (the first attack) | darts, strafers, rammers, minelayers, snipers, missile frigates, shield drones, gunboats, pulse drones |
+| 6 | scavengers and buzzsaws too |
+| 8 | the navy's own frigate too: the Aegis for the Compact, the Tether for the Hegemony |
+
+- **No creatures.** `surfaceMix`, which any other surface draws its fliers from, will not do: it is handed no side, so the Aegis and
+  Tether would never come, and it brings the field's creatures (mimics, barbshells and the rest). `basefight` draws its own.
+- No Reaver, ace or warship boss comes with them; the cruiser comes in the space attack alone.
+- **The most of a kind at once** is `WAVE_CAP` (one gunboat, two frigates, two snipers, one Aegis or Tether). In space `planWave`
+  keeps it. On the ground no code does today (`directSurface` draws group by group), so `basefight` draws each group with
+  `extraGroup` over those still flying: one past its cap comes as a pack of darts.
+- **Big ships low over the town.** Gunboats and frigates fly on every planet today, and nothing in their size is against it here:
+  the largest is 6 across the half, a gunboat turns in about 60 (50 at 0.8 a second) and a Tether in about 70, little wider than a dart
+  (55); the ceiling is 860 over the plateau; no wall is in their way, as they keep 35 over the ground and come lower only after one
+  who flies lower. A gunboat stands 220 to your side, so by the tower it may have to go round it.
+- **One thing must be made for them**: a raider keeps its height over `terrain.surfaceAt`, which under the base is the rock the
+  plateau stands on, 26 under its grass, and knows nothing of wall, houses or tower. Left so, they would fly through the town.
+  `basefight` hands them the height of what stands there (`basesolids.js` has the drawn triangles), and the tower as a thing to go
+  round, broken pieces as they then are. Your wing and the base's ships need the same.
+
+**On the ground.** The planet's air holds enemy ships too, not only dropships *(Owner)*: the attacker's fliers, of the roster above,
+at most **8 at once** (`MAX_ENEMIES`), a group (up to three darts, or one of any other) every **16 to 24 s** (`FLIER_GAP`) for as
+long as a dropship or vehicle is left. The 8 are fliers alone, as §9's `basefight` scene has them beside 3 dropships; today's
+`freeEnemies` counts a dropship in the air among them, so `basefight` keeps its own count.
+
+You come out of the clouds 900 off, over the town, 12 s before the first dropship. They come one, then two at a time
+(`landingWaves`), 50 s apart or 5 s after the last lot is gone. Each glides 20 s to a landing ground, sets down three vehicles
+and lifts off to fight over them. Shot down first, its three go with it. At most 12 vehicles drive at once; a dropship with no
+room waits.
 
 | Vehicle | Hull | Speed | Its weapon | Whom it is for |
 |---|---|---|---|---|
@@ -299,11 +331,39 @@ the planet, gone once in its air, and rises again mended after the same 9 s. The
 (`arrive`, `dockAlly`, `stowAlly`); new is a home that is a place on the planet, not a bay: the rise, the dive, and a planet that
 is no wall to them.
 
-**Both** *(Ruling: no cruiser in it, or it is two whole fights)*: first space, two waves of raiders and all the dropships, one
-more than the table's; then down through the clouds, where only those that got past you land. None got past: it is won there and
-then. At most 7 minutes. Shield, charges and wing cross with you (`foldLeg`, as on any planet), and the base's ships still
-flying follow you down through the clouds; those below are there already. It is one fight for the base: ships lost, waiting or
-being mended and a Medical bay or Beacon already used stay so on the ground.
+**Both** *(Owner: a fight may be in space, on the planet, or both, and both may go either way round: "clear the space then the
+planet, or vice versa too maybe")*. Two legs, at most 7 minutes. *(Ruling)*: no cruiser in it, whichever is first, or it is two
+whole fights. The two orders are as strong as each other: one dropship more than the table's, two waves of raiders in space, fliers
+on the ground at the ground's pace, the same pay (the more dropships it is shared over, the less for each, as ever).
+
+- **Space first.** Two waves of raiders and all the dropships; then down through the clouds, where only those that got past you land.
+  None got past: it is won there and then.
+- **Ground first.** You come out of the clouds as in a ground attack, and half the dropships, the odd one with them, are already on
+  their way down; the others wait in orbit until you come:
+
+| Sector | 7 | 8 | 10 | 12 | 14 |
+|---|---|---|---|---|---|
+| Down on the ground, in all of both | 3 of 5 | 3 of 6 | 4 of 7 | 4 of 8 | 5 of 9 |
+| Left in orbit | 2 | 3 | 3 | 4 | 4 |
+
+  - The ground is fought as any ground attack. When its dropships and vehicles are destroyed no more fliers come, the comms say
+    `The rest are still in orbit. Climb.` and a marker stands over you. **Climbing into the clouds takes you up**, as at a take-off and
+    as out of any planet: past the ceiling the leg ends (`leaveLeg(false)`) and the same passage brings you out over the planet. Till
+    the ground is clear the ceiling holds you, as the way down does till space is clear *(Ruling: neither leg can be left half
+    fought, so nothing goes on unseen in the other)*. Take your time: those in orbit start when you arrive.
+  - Up there it is the space attack without its cruiser: 5 s after you arrive the first two dropships start for the way down behind the
+    first wave of raiders, the rest in twos 35 s apart, the second wave 35 s after the first.
+  - **One that gets past you up there breaks one thing** of the base, as in a space attack: nobody goes down again. The things are
+    drawn as §5 draws them, but never the tower, so once the ground is held no dropship can take it from you. *(Ruling.)*
+  - **Won** when every dropship is shot down or past and the raiders are destroyed.
+- **What crosses with you**, either way: hull, shield, charges, what is recharging, and your wing (`foldLeg`, as on any planet).
+- **The base's ships** still flying go with you, down or up: down, they come after you through the clouds and those below are there
+  already; up, those flying and those at rest rise as in the space attack, 5 s after you, up to eight. From there the planet is their
+  home, not the strip. It is one fight for the base: ships lost, waiting or being mended, and a Medical bay or Beacon already used,
+  stay so in the second leg, whichever it is; so does what is broken.
+- **Shot down or gone in either leg:** the rule below, with every dropship not yet settled counted, those waiting in orbit too.
+- **What must be told the way up:** `main.js` folds a climb to the `orbit` leg, where a planet's boss waits. With a `fight` it folds
+  to `space`, and `foldLeg` carries the base's roster and `fight` with what is left of it.
 
 **Pay** *(Owner: like a fleet battle)*: `battlePay` of the sector, half for the win, half shared over the dropships, vehicles and
 cruiser that you or your wing destroy; the rest as any sector's (score, 100 credits, 2 standing and 1 more). What the base's guns
@@ -488,10 +548,14 @@ sector's draw or number. Two things they cannot see: that mending on the strip l
 not model a hull carried over), and that credits spent here are not spent on the ship, so a base player's ship lags the bought
 ones.
 
-**New:** `tests/tools/basefight.mjs [--kind ground,space,both] [--hands idle,weak,average,good] [--base start,usual,full] [--ships
-…] [--guns …] [--sectors 5,8,12] [--seeds n]`, modelled on `fleetwar.mjs`, prints §4's limits; it runs with `npm run remote`.
-`tests/basebands.test.js` holds them on few seeds. `tests/tools/basepace.mjs` plays runs of real route draws and prints how often
-attacks come, what is earned, what fixing costs, skipped and fought, over 40 runs. What the owner changes in feel comes after.
+**New:** `tests/tools/basefight.mjs [--kind ground,space,both] [--first space,ground] [--hands idle,weak,average,good] [--base
+start,usual,full] [--ships …] [--guns …] [--sectors 5,8,12] [--seeds n]`, modelled on `fleetwar.mjs`, prints §4's limits; it
+runs with `npm run remote`. Both is measured in each order by itself *(Owner: either way round)*: §4's limits hold in each, an
+average pilot's wins in the two within 5 in 100 of each other and what is broken within half a thing, none past 7 minutes. If
+they drift apart the split of the dropships is moved first, then the time between pairs in orbit; never their number.
+`tests/basebands.test.js` holds them on few seeds. `tests/tools/basepace.mjs` plays runs of real route draws and prints how
+often attacks come, what is earned, what fixing costs, skipped and fought, over 40 runs. What the owner changes in feel comes
+after.
 
 ## 10. What could go wrong
 
@@ -515,16 +579,19 @@ raids, siege walkers landing (planet fights' §1), paint and gardens.
 
 ## 11. What must be drawn
 
-The plateau with **level ground (25 degrees at most) at least 180 deep past the wall on three sides** for the landing grounds: in
-the chosen look (`docs/mockups/home-look/`, its pictures `states.jpg`, `buildings.jpg`, `map.jpg`, `strip.jpg`) the wall runs 217 to
-306 out and the land reaches 495 to 526 there. `baseplan.js` takes its numbers from that folder's `places.js`; `land-check.mjs` prints
-them. To change in the build: the Medical bay's sign must be no cross (it is too near the Red Cross's, which the law keeps for them), and
-the start on the strip must show the drop beyond its end. Tower: whole, burning,
-falling, scaffolded, two armours. Wall section: bank, three levels, broken. Nine buildings at three levels, broken; scaffolding
-and small cranes to fit any of them; the market, greenhouses, gardens and small houses the town grows by. Marked spots. Strip and
-its lights. Field gun; the twelve defences in the base's paint and broken. Three vehicles in each navy's own make, **no Maelstrom
-turret**: a hull gun, a long lobbing barrel, a flak rack. The planet from space. Each cruiser's gun on the planet. Signs of all of
-it for the map.
+The plateau with **level ground (25 degrees at most) at least 180 deep past the wall on three sides** for the landing grounds:
+in the chosen look (`docs/mockups/home-look/`, its pictures `states.jpg`, `buildings.jpg`, `map.jpg`, `strip.jpg`) the wall runs
+217 to 306 out and the land reaches 495 to 526 there. `baseplan.js` takes its numbers from that folder's `places.js`;
+`land-check.mjs` prints them. To change in the build: the Medical bay's sign must be no cross (it is too near the Red Cross's,
+which the law keeps for them), and the start on the strip must show the drop beyond its end. Tower: whole, burning, falling,
+scaffolded, two armours. Wall section: bank, three levels, broken. Nine buildings at three levels, broken; scaffolding and small
+cranes to fit any of them; the market, greenhouses, gardens and small houses the town grows by. Marked spots. Strip and its
+lights. Field gun; the twelve defences in the base's paint and broken. Three vehicles in each navy's own make, 14 to
+21 long with their guns, in a dropship 1.7 times today's (65 long) to hold three: a tank with a big turret that turns *(Owner: "Can't
+we strap a turret on it?")*, but **nothing hung in a yoke like the Maelstrom's**; a siege gun that sets itself, its coils lighting
+one by one; a flak track of many barrels (first round, `docs/mockups/vehicle-look/`, turned down as "so plain boring"; second,
+D, E and F, in its `round-2/`: the owner picks before PR 5, and only the pick is finished). The planet from space. Each cruiser's gun on the planet. Signs of all of it for the
+map.
 
 ## 12. The PRs, in order
 
@@ -550,7 +617,7 @@ before it does something but in stage 2, which says so. Names of new files are i
 | PR | What, and files | Tests and tools |
 |---|---|---|
 | 5. Both sides' ground arms | `sim/dropships.js` out of `landingforce.js`; `sim/vehicles.js`, `gen/shipkit/vehicles.js`; `sim/baseguns.js`, field gun, siege shell; domes and rigs for you; a debug fight | `simtrace` clean on a Bloom pilot's ground; `vehicles.test.js` (every way driven); `baseguns.test.js`: each defence hits what the table says and nothing of yours |
-| 6. The fight | `sim/basefight.js` (waves, jobs, tower, win, pay, breaking), the tower's bar in `ui/hud.js`, `messages.js`, the fall, `summarymodel.js`; `basefight.mjs` | `base.test.js`: `'fell'` on what still stood alone, an eighth for it and a quarter for the rest, gone once whole, the armour with it; `basefight.test.js`; `basebands.test.js`; `baseperf.test.js`; `gpuframe` `basefight`; sounds in `soundcatalogue.js` |
+| 6. The fight | `sim/basefight.js` (waves, the attacker's fliers from `roleMix` with its side and never `surfaceMix`, the height of the town they keep over, jobs, tower, win, pay, breaking), the tower's bar in `ui/hud.js`, `messages.js`, the fall, `summarymodel.js`; `basefight.mjs` | `base.test.js`: `'fell'` on what still stood alone, an eighth for it and a quarter for the rest, gone once whole, the armour with it; `basefight.test.js`, with, over many seeds, every role of the attacking navy's mix coming at sectors 5, 8 and 12 (the Aegis or Tether at 8 and 12, its own alone), no creature, Reaver or ace, never past `WAVE_CAP` or 8 at once beside the dropships, and a gunboat, frigate and Tether flown five minutes over the whole town touching nothing; `basebands.test.js`; `baseperf.test.js`; `gpuframe` `basefight`; sounds in `soundcatalogue.js` |
 | 7. When they come | `sim/baseattack.js` (cause, card, `settleAlone`), `advanceRun`, `sectorOptions`, `endRun`, warning and `Defend` on the map; Power, Workshop, Radar, tower armour, dome, beam tower and rig on sale; dying, ending the run and closing the page (`leavingLoses`); `basepace.mjs` | `baseattack.test.js`: each cause, six quiet over runs, the card's `leg` and `fight` kept, no draw of any card moves, `bossless`, `lastPlanet`, `lastBattle` as without it, the same result twice, a skipped tower never falls, a gun counted with its section, and §5's table: fixing on average within the pay; `run.test.js`; how-to-play |
 | 8. Yard, school, Beacon | all three on sale: the yard in `sim/base.js`, stepped by `advanceRun` and `endRun` with `quiet`, its mark on the map, scaffolding and cranes; the school's one factor in `baseguns.js`; the Beacon in `basefight.js`; `sim/baseships.js` (the base's own roster, `baseThink`, `BASE_SHIP_FIRE`) with `world.js`, `wing.js` and `ui/hud.js` | `base.test.js`: cheapest first, the mark, a broken yard, Homes' limit, cleared sectors only, over runs, a visit counts none; the Beacon's ships all come beside a full wing, in the base's paint, for all four pilots; they reach dropships past 320, a third stay within 500 of the tower, your wing stays yours; `basebands` and `baseperf` again with both at III; `basepace` with a yard and without |
 
@@ -562,7 +629,7 @@ PRs 5 and 6 are reached by debug keys alone until 7, so main never holds half an
 |---|---|---|
 | 9. Defending ships | Hangar, Medical bay and ships on sale, eight up at once and the rest in turn, in `sim/baseships.js`; `sim/world.js` `dockAlly` with the strip as home; broken, fixed, salvaged | `baseships.test.js`: never more than eight up, sixteen all get their turn, those waiting are not hit, one shot down comes back once; `basebands` again with sixteen and the bay at III, `baseperf` with eight and the Beacon's four; `squadmix` unmoved |
 | 10. The space attack | `sim/basespace.js`, `cruiser.js` without a flagship and its gun; the base's ships up from the planet and back to it (`sim/baseships.js`, `dockAlly` with the planet as home), their line in the comms, engine sound; `gpuframe` `basespace` | `basespace.test.js`: up to eight rise 5 s after you, the next as one falls or dives, a hurt one comes back mended, none is lost on the planet; `basefight.mjs --kind space`; fleet battle `simtrace` clean |
-| 11. Both | the two legs in one (`foldLeg`, the base's roster and what it has used in it; its ships behind you through the clouds), the odds of §4, tuning over all three | `basefight.test.js`: nothing lost or used in space is back on the ground; bands for `both`; `basepace` over 40 runs; the owner's look |
+| 11. Both, either way round | the two legs in one (`foldLeg`, the base's roster and what it has used in it; its ships behind you through the clouds, down or up), the climb folded to `space` for a `fight` (`main.js`), the ceiling shut till the ground is clear, `first` drawn on the card's fork, the odds of §4, tuning over all three | `basefight.test.js`, for each order: nothing lost, used or broken in the first leg is back in the second; the dropships of the two legs add up to the table's and one; the pay the same. Ground first: the split of §4's table, no way up before the ground is clear and one after, those in orbit wait for you however long you take, one past you breaks one thing and never the tower, shot down up there counts those still waiting. `baseattack.test.js`: over many seeds half each, no other draw moved. A planet's own climb still goes to `orbit` (`simtrace` clean). `basefight.mjs --kind both --first space,ground` for §9's two orders side by side, bands for each; `basepace` over 40 runs; the owner's look |
 
 Each stage makes a minor version. Stage 3 is the longest: plan on it being half the project.
 
@@ -813,3 +880,55 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 - **The ground's grid reaches 840 out**, not 570: ships beyond it asked the noise at every step. The fight's step is the busiest boss
   fight's own; the grid takes 40 ms longer to lay, in steps no longer than before.
 - **Frames**: `gpuframe` on High, everything built and at its fullest, 7.4 ms from over the strip and 7.8 from over the town (2.8 on Low).
+
+### PR 7: when they come
+
+`sim/baseattack.js` holds what brings an attack, its card, and a skipped one; `sim/run.js` `atWarp` is the one place a fight is settled and an
+attack offered, and `advanceRun` and `endRun` go through it, so skipping, ending the run and closing the page settle alike. The run has its own
+copy of the base from launch. In the page: `starwake.anger('hegemony')` brings a navy at the next warp; shots `baseattack` and `baseskip`.
+
+Rulings:
+
+- **What you do to a navy in the quiet brings nothing**, where the attack would come before the six sectors are up. Kept for later instead,
+  attacks came one in 8.5 sectors in long runs; so they come as §4's table has them.
+- **Every attack is on the ground** until PRs 10 and 11. Where it is fought is drawn all the same, on the card's own fork (`drawKind`), so no
+  later draw will move. "Both" drawn before sector 7 is ground.
+- **The card says on which landing grounds they come down, in turn** (`fight.from`), and the fight keeps to it: a Radar station II tells it, and the
+  build map numbers them.
+- **Bought** means anything but the two guns given, as they were given.
+- **A base fight won** counts as a boss downed for the ship's mastery and the side's standing, and a point of standing more.
+- **The base's place on the warp map is the choice `Defend Cairn`** while one is offered, in place of a visit: its build map does what a visit does.
+- **In the tunnel** the run is still in the sector left, as at any warp: closed there, on the way to defend, the attack is skipped.
+- The line in the Cairn tab, `Nobody has come for it yet.`, is gone; after a fall it says how long they stay away.
+
+Measured with `tests/tools/basepace.mjs`, 600 runs a cell:
+
+| One attack every … sectors (runs that see one) | Compact | Hegemony | Bloom | No side |
+|---|---|---|---|---|
+| Runs that clear 2 to 7 | 14.9 (37%) | 14.8 (37%) | 12.1 (46%) | 12.1 (46%) |
+| Runs that reach sector 4 to 10 | 12.3 (57%) | 12.9 (54%) | 10.4 (68%) | 11.0 (62%) |
+| Runs that reach 8 to 14 | 10.2 (89%) | 9.8 (93%) | 8.8 (97%) | 8.9 (98%) |
+
+§5's table with PR 6's dropship more, and no defending ships yet (they are PR 9's): fixing stays under the pay everywhere.
+
+| On average | `F` | `G` | Broken | Fixing it | Pay for defending |
+|---|---|---|---|---|---|
+| Homes I, the free guns and four more, sector 5 | 8 | 6 | 3.8 of 7 | 380 | 750 |
+| Usual, sector 8 | 12 | 20 | 3.4 of 25 | 1,000 | 1,350 |
+| Usual, sector 12 | 16 | 20 | 5.5 | 1,670 | 2,150 |
+| Usual, sector 14 | 16 | 20 | 5.6 | 1,730 | 2,550 |
+| Everything, sector 8 | 12 | 81 | 1.1 of 43 | 1,190 | 1,350 |
+| Everything, sector 12 | 16 | 81 | 1.9 | 2,090 | 2,150 |
+| Everything, sector 14 | 16 | 81 | 1.9 | 1,990 | 2,550 |
+
+Ten runs with every attack skipped and paid for at once: 2,750 of 55,900 earned with a usual base (clearing 2 to 7), 4,350 of 86,400 with
+everything built (reaching 4 to 10): 5% each.
+
+- **Each defence says what it hits** (the owner, 26 December: "it needs to be clear what it shoots (ground or air or both)"): beside its name in
+  the list and on its panel, `HITS GROUND`, `HITS AIR`, `HITS GROUND AND AIR` with a small vehicle or ship, or `STOPS SHELLS AND MISSILES`, read from
+  the guns' own table (`basemodel.js` `hitsOf`), so a gun that changes says so by itself. The dome, the smoke gun and the rig carry none.
+- **Broken tower armour gives nothing** till fixed: the tower stands at its bare 3,000.
+- **A skipped attack is told once**, out of a jump trap where one is on the way.
+- **A button that must wait says only what for** (`Fix Wall 2 first`).
+
+Not built: the tower's two armours are bought and count, but are not drawn.

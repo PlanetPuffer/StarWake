@@ -37,6 +37,7 @@ export const SIGNS = Object.freeze({
   beacon: ['M-5 10L-1.6 -2H1.6L5 10Z', disc(0, -5, 3.4) + bar(-10, -5, -5.6, -5, 1.8) + bar(5.6, -5, 10, -5, 1.8)],
   medical: ['M-10 4A5 5 0 0 1 -5 -1H5A5 5 0 0 1 10 4V9H-10Z', 'M-1.8 -10H1.8V-7.4H4.4V-3.8H1.8V-1.2H-1.8V-3.8H-4.4V-7.4H-1.8Z'],
   wall: ['M-12 7V-3H-8V-7H-3V-3H3V-7H8V-3H12V7Z', ''],
+  tower: ['M0 -12C6 -5 6 5 3 10H-3C-6 5 -6 -5 0 -12Z', disc(0, -1, 2.8)],
 });
 
 const node = (tag, attrs, to) => {
@@ -56,8 +57,8 @@ const n1 = (v) => Math.round(v * 10) / 10;
 const path = (pts, shut = true) => `M${pts.map(([x, z]) => `${n1(x)} ${n1(z)}`).join('L')}${shut ? 'Z' : ''}`;
 const ringOf = (R, n = 90) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI, r = typeof R === 'function' ? R(a) : R; return [Math.cos(a) * r, Math.sin(a) * r]; });
 
-/** The land itself, the same whatever is built on it. */
-function land(to) {
+/** The land itself, the same whatever is built on it; `from`: the landing grounds an attack is known to use, in turn, each with its number. */
+function land(to, from = null) {
   const g = node('svg', { viewBox: VIEW.join(' '), class: 'bm-land', 'aria-hidden': 'true' }, to);
   node('path', { d: path(ringOf(brink)), fill: '#242331' }, g);
   for (const { x, z, r } of LANDINGS) {
@@ -65,6 +66,11 @@ function land(to) {
     const s = node('g', { transform: `translate(${x} ${z}) rotate(${(Math.atan2(-z, -x) * 180) / Math.PI + 90})` }, g);
     for (const y of [12, -4]) node('path', { d: `M-14 ${y}L0 ${y - 13}L14 ${y}`, fill: 'none', stroke: '#6d6577', 'stroke-width': 4 }, s);
   }
+  from?.forEach((id, i) => {
+    const { x, z, r } = LANDINGS.find((l) => l.id === id);
+    node('circle', { cx: x, cy: z, r: r / 2, fill: '#2d2a38', stroke: RED, 'stroke-width': 4 }, g);
+    node('text', { x, y: z + 14, fill: INK, 'font-size': 40, 'font-weight': 700, 'text-anchor': 'middle' }, g).textContent = String(i + 1);
+  });
   node('path', { d: path(WALL), fill: '#2f2c3c' }, g);
   [[122, '#3a3647'], [96, '#443f52'], [69, '#4f495e'], [44, '#5b546b']].forEach(([R, ink]) => node('path', { d: path(ringOf(R, 14)), fill: ink }, g));
   node('path', { d: `M${STRIP.from} ${STRIP.z - 10}H${STRIP_END}V${STRIP.z + 10}H${STRIP.from}Z`, fill: '#4b4557' }, g);
@@ -97,6 +103,13 @@ function sign(svg, id, broken, transform = '') {
   node('path', { d: SIGNS[id][0], fill: broken ? '#5d5664' : ROSE }, g);
   node('path', { d: SIGNS[id][1], fill: broken ? '#8f8794' : INK }, g);
 }
+/** The marks beside what a defence hits: a vehicle and a ship. */
+const MARKS = Object.freeze({ vehicle: 'M-10 2H10L8 8H-8ZM-6 -4H3V2H-6ZM3 -2H11V0H3Z', ship: 'M0 -10L3 -1L10 4V7L2 5L0 9L-2 5L-10 7V4L-3 -1Z' });
+function hitsTag(parent, { words, marks }) {
+  const tag = make('small', 'bm-hits', parent);
+  for (const m of marks) node('path', { d: MARKS[m] }, node('svg', { viewBox: '-12 -12 24 24', 'aria-hidden': 'true' }, tag));
+  make('span', null, tag, words);
+}
 const icon = (parent, id, broken = false) => sign(node('svg', { viewBox: '-13 -13 26 26', class: 'bm-icon', 'aria-hidden': 'true' }, parent), id, broken);
 
 /** One place's button: its sign and level, a ring or a square while empty. */
@@ -110,7 +123,7 @@ function spotButton(parent, p, tabbed) {
   b.style.top = `${p.y * 100}%`;
   if (p.kind === 'wall' || !p.id) return;
   const svg = node('svg', { viewBox: '-16 -16 32 32', 'aria-hidden': 'true' }, b);
-  sign(svg, p.id, p.broken, `translate(0 -3) scale(${p.kind === 'lot' ? 1 : 0.9})`);
+  if (p.kind !== 'tower') sign(svg, p.id, p.broken, `translate(0 -3) scale(${p.kind === 'lot' ? 1 : 0.9})`);
   if (p.broken) node('path', { d: 'M-4 -15L3 -5L-4 2L4 15', fill: 'none', stroke: RED, 'stroke-width': 2.6 }, svg);
   else for (let i = 0; i < p.level; i++) node('circle', { cx: (i - (p.level - 1) / 2) * 5.4, cy: 11, r: 2.1, fill: GOLD }, svg);
 }
@@ -120,7 +133,8 @@ function actButton(parent, b, cls = '') {
   const e = make('button', `bm-do${cls ? ` ${cls}` : ''}${b.short ? ' short' : ''}`, parent);
   e.setAttribute('data-do', JSON.stringify(b.act));
   if (!b.ok) e.setAttribute('aria-disabled', 'true');
-  make('span', null, e, b.label);
+  const blocked = !b.ok && !b.short && b.why; // what stands in the way says it all: "Fix Wall 2 first", not "Fix Fix Wall 2 first"
+  if (!blocked) make('span', null, e, b.label);
   if (b.price || b.why) make('small', null, e, b.ok || b.short ? (b.asked ? `${b.price}?` : b.price) : b.why);
   if (b.short) e.title = b.why;
   return e;
@@ -128,13 +142,13 @@ function actButton(parent, b, cls = '') {
 
 /**
  * The map, made once and drawn into the dock on every redraw: `onAct(act)` does one act on the save (the dock is then
- * drawn again), `onRefused()` sounds for one that cannot be done, `onLeave()` leaves the tab, or takes off.
+ * drawn again), `onRefused()` sounds for one that cannot be done, `onLeave()` leaves the tab, or takes off, and `onGo()` goes to defend it.
  */
-export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} }) {
+export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {}, onGo = () => {} }) {
   const root = document.createElement('div');
   root.className = 'bm';
   root.tabIndex = -1; // a click beside a button leaves the keys here
-  let visit = null; // on a visit, with no dock round it: `{ hull }` (see show)
+  let visit = null; // on a visit, or before you defend it, with no dock round it: `{ hull, foe }` (see show)
   let progress = null, readOnly = false, model = null, drag = null, dragged = false;
   let kept = null, pick = null, row = null, move = null, ask = null, at = 's1'; // `at`: the map's one tab stop
   const ui = () => ({ pick, move, ask });
@@ -151,7 +165,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
   };
 
   function draw() {
-    model = baseMapModel(progress, ui(), { readOnly });
+    model = baseMapModel(progress, ui(), { readOnly, foe: visit?.foe });
     const { top, places, walls: sections, panel } = model;
     if (!places.some((p) => p.at === at) && placeOf(at) !== 'wall') at = places[0].at;
     root.replaceChildren();
@@ -164,12 +178,13 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
     if (visit?.hull) actButton(head, visit.hull, 'mend');
     if (top.fixAll) actButton(head, top.fixAll, 'all');
     const frame = make('div', `bm-map${move ? ' moving' : ''}`, root), sheet = make('div', 'bm-sheet', frame);
-    land(sheet);
+    land(sheet, visit?.foe?.from);
     walls(sheet, sections);
     for (const p of [...places, ...sections]) spotButton(sheet, p, p.at === at);
 
     const side = make('div', 'bm-panel', root);
     make('h3', null, side, panel.title);
+    if (panel.hits) hitsTag(side, panel.hits);
     if (panel.sub) make('p', 'bm-sub', side, panel.sub);
     if (panel.line) make('p', 'bm-line', side, panel.line);
     for (const r of panel.rows) {
@@ -178,13 +193,15 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
       b.setAttribute('data-row', r.id);
       b.setAttribute('aria-expanded', String(r.id === row));
       icon(b, r.id);
-      make('span', null, b, r.name);
+      const name = make('span', null, b, r.name);
+      if (r.hits) hitsTag(name, r.hits);
       make('em', null, b, r.ok ? r.price : r.why);
       if (r.id === row) {
         make('p', null, box, r.line);
         actButton(box, r, 'main');
       }
     }
+    side.querySelector('.bm-row.on')?.scrollIntoView?.({ block: 'nearest' }); // the list is longer than a short window
     for (const t of panel.broken) {
       const box = make('div', 'bm-broken', side);
       const b = make('button', 'bm-go', box);
@@ -199,7 +216,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
     }
     if (panel.then) make('p', 'bm-then', side, panel.then);
     if (panel.note) make('p', 'bm-note', side, panel.note);
-    if (visit) actButton(side, { act: { do: 'leave' }, label: 'Take off', price: '', ok: true }, 'main leave');
+    if (visit) actButton(side, { act: { do: visit.foe ? 'go' : 'leave' }, label: visit.foe ? 'Go' : 'Take off', price: '', ok: true }, 'main leave');
   }
 
   /** Where the focus is, noted while what holds it is still on screen. */
@@ -236,6 +253,10 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
   function perform(act) {
     if (act.do === 'leave') {
       onLeave();
+      return;
+    }
+    if (act.do === 'go') {
+      onGo();
       return;
     }
     if (readOnly) return;

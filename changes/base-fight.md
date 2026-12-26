@@ -9,5 +9,3 @@
 - **What stands at your base is solid** and can be broken: the tower, the wall and the buildings. A broken section of wall is a way in.
 - **Your repair rig mends the tower too**, from most spots in the yard, once it is hurt enough.
 - **Your siege mortar goes for a squad where the most of it stands**, and hurts all of it even if you have not hit it yet.
-
-No attack comes in a run yet: for now such a fight opens only with the debug key Tab+A, against stand-in vehicles.

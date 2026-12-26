@@ -7,5 +7,3 @@
 - **Your shield dome** stops the attackers' shots, shells, beams and blasts and keeps their ships out, and lets you and yours through.
 - **Your repair rig** drives to a hurt gun, in the yard or up on the wall, and mends it, five times in a fight.
 - **Dropships over the base** land outside the wall and set their load down; shot down first, they bring nothing.
-
-No attack comes in a run yet: for now such a fight opens only with the debug key Tab+A, against stand-in vehicles.

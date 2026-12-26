@@ -270,11 +270,13 @@ test('paused over your base, before the run has started, the way back is to the 
   assert.deepEqual([says('#btn-endrun'), root.querySelector('#btn-loadout').hidden], ['End run', false], 'in a run it is as it was');
 });
 
-test('the pause screen says when ending the run would lose the battle', () => {
+test('the pause screen says when ending the run would lose the battle, or your base\'s tower', () => {
   const { root, screens } = chooser();
   const sub = () => root.querySelector('.screen-sub').textContent;
-  screens.showPause(4248, true);
+  screens.showPause(4248, 'battle');
   assert.equal(sub(), 'Ending the run now loses this battle\nSector seed 4248');
+  screens.showPause(4248, 'tower');
+  assert.equal(sub(), 'Leave now and the tower falls\nSector seed 4248');
   screens.showPause(4248);
   assert.match(sub(), /Loadout changes apply/);
 });

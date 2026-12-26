@@ -50,7 +50,7 @@ export function sideCards(progress) {
 }
 
 const PAUSE_SUB = 'Loadout changes apply at the next sector, or when you land';
-const LOSING_SUB = 'Ending the run now loses this battle';
+const LOSING_SUB = Object.freeze({ battle: 'Ending the run now loses this battle', tower: 'Leave now and the tower falls' });
 const GROUND_SUB = 'The run has not started: nothing is lost';
 
 export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onLoadout, onEndRun, onContinue, onCapital, onBase, onChooseSide, onBindings }) {
@@ -149,9 +149,9 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
       face('sides', 'CHOOSE A SIDE', 'Free to switch in the dock between runs · everything you own is shared');
     },
     /** The pause screen, over a sector of seed `of` (null over your base, before the run has started: the way back is to the hangar); `losing` while ending the run would lose a fleet battle (see run.js leavingLoses). */
-    showPause(of, losing = false) {
+    showPause(of, losing = null) {
       seed = of;
-      pauseSub = of === null ? GROUND_SUB : losing ? LOSING_SUB : PAUSE_SUB;
+      pauseSub = of === null ? GROUND_SUB : LOSING_SUB[losing] ?? PAUSE_SUB;
       endRun.textContent = of === null ? 'Back to the hangar' : 'End run';
       loadout.hidden = of === null;
       pauseFace();
