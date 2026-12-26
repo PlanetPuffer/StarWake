@@ -13,7 +13,7 @@ import { CLEAR_BONUS, createSim } from '../src/sim/world.js';
 import { startingProgress, standingOf } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { cardLines } from '../src/ui/routemodel.js';
-import { destinationTag } from '../src/ui/frontmapmodel.js';
+import { symbolOf } from '../src/ui/mapsymbols.js';
 import { Vector3 } from 'three';
 import { hullPoint } from '../src/sim/boss.js';
 import { BREATH } from '../src/sim/finisher.js';
@@ -188,5 +188,5 @@ test("its card says what it is, that it is dangerous and what it pays, to a pilo
   assert.equal(texts(card, false)[1], 'REWARD · +50% CLEAR BONUS');
   assert.equal(texts({ ...card, capital: 'hiveark' }, true)[1], 'REWARD · +50% CLEAR BONUS, SHIP PAY AND STANDING');
   assert.ok(!texts(card, true).some((t) => t.includes('BLOOM SPACE')));
-  assert.equal(destinationTag(card, 'bloom', { aligned: true }), 'INCURSION');
+  assert.equal(symbolOf(card, 'compact').kind, 'Incursion');
 });

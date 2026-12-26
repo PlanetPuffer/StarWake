@@ -901,76 +901,40 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
 
 /* The route screen: inside the warp tunnel, the front map with a destination for each way the route can go, fading in
    once the tunnel is up. */
-#route { position: fixed; inset: 0; display: grid; justify-items: center; align-content: start; padding: max(16px, 14vh) 16px 16px; overflow-y: auto; } /* above the ship, which sits low in the tunnel */
-.route-box { display: grid; justify-items: center; gap: 18px; width: min(1080px, 100%); opacity: 0; animation: route-in var(--route-fade) ease-out var(--route-delay) forwards; }
+#route { position: fixed; inset: 0; display: grid; justify-items: center; align-content: start; padding: 18px 16px 16px; overflow-y: auto; }
+.route-box { display: grid; justify-items: center; gap: 12px; width: 100%; opacity: 0; animation: route-in var(--route-fade) ease-out var(--route-delay) forwards; }
 @keyframes route-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .route-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.3em; text-align: center; color: var(--ink); text-shadow: 0 0 14px rgba(111, 243, 255, 0.5); }
-.route-war { margin: -8px 0 0; font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-align: center; color: var(--hud); overflow-wrap: anywhere; }
-/* The front map (src/ui/frontmap.js): exactly 5:3, so its SVG (drawn unscaled to that box) and the destinations laid
-   over it in percent agree. Each ground in its side's mark, the flanks the rogues' and the Bloom's, all faint. */
+.route-war { margin: -4px 0 0; font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-align: center; color: var(--hud); overflow-wrap: anywhere; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.front-map { position: relative; aspect-ratio: 5 / 3; background: rgba(4, 12, 24, 0.72); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
-.front-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: hidden; }
-.front-ground { opacity: 0.07; }
-.front-home { opacity: 0.16; }
-.front-flank { opacity: 0.06; }
-.front-grid { stroke: rgba(159, 226, 255, 0.1); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.front-edge { stroke: rgba(159, 226, 255, 0.22); stroke-width: 1; stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
-.front-label { font: 600 2.1px var(--font-mono); letter-spacing: 0.12em; fill: var(--hud-soft); }
-.front-flank-label { fill: rgba(159, 226, 255, 0.4); }
-.front-line line { stroke: var(--ink); stroke-width: 2.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px rgba(230, 237, 247, 0.6)); }
-.front-line-label { fill: var(--ink); }
-.front-pending { stroke: var(--gate); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
-.front-pending-label { fill: var(--gate); }
-.front-pilot text { font: 600 1.9px var(--font-mono); letter-spacing: 0.1em; }
-.front-pilot.rival polygon { fill: none; stroke: var(--danger); stroke-width: 1.2; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
-.front-pilot.rival text { fill: var(--danger); }
-.front-pilot.downed { opacity: 0.55; }
-.front-pilot.recovering path { fill: none; stroke: var(--ally); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.front-pilot.recovering text { fill: var(--ally); }
-/* The warp screen's map: as wide as it can be beside the shop, and short enough to leave the hint on a short window.
-   The destinations are buttons laid over it, centred on their points. */
-.route-front { display: grid; gap: 10px; width: min(680px, calc(100vw - 32px), calc(46vh * 5 / 3)); } /* no %: its grid track is sized by it */
-.route-dest { position: absolute; z-index: 1; display: grid; justify-items: center; gap: 2px; min-width: 30px; min-height: 30px; padding: 3px 5px 4px; transform: translate(-50%, -50%); background: var(--panel); border: 1px solid var(--hud-dim); }
-.route-dest:hover, .route-dest:focus-visible { z-index: 2; background: rgba(6, 18, 30, 0.95); border-color: var(--gate); box-shadow: inset 0 0 0 1px var(--gate), 0 0 18px rgba(111, 243, 255, 0.3); }
-.route-dest[data-zone="behind"] { border-color: var(--ally); }
-.route-dest[data-zone="attack"], .route-dest[data-zone="rival"], .route-dest[data-zone="raid"] { border-color: rgba(255, 85, 71, 0.7); }
-.route-dest[data-zone="battle"] { border-color: var(--boost); border-width: 2px; } /* on the line: the war's biggest fight */
-.route-dest[data-incursion] { border-color: var(--bloom); border-width: 2px; } /* a Bloom incursion: a card you choose */
-.route-dest[data-incursion] .route-dest-tag { color: var(--bloom); }
-.route-dest-tag { font: 600 9px var(--font-mono); letter-spacing: 0.12em; color: var(--ink); white-space: nowrap; }
-.route-dest-marks { display: flex; gap: 8px; font-size: 13px; line-height: 1; }
-.route-dest-boss { width: 14px; height: 14px; stroke: var(--danger); } /* a boss sector's mark */
-.route-detail { display: grid; justify-items: start; gap: 10px; min-height: 150px; padding: 12px 16px 14px; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
-.route-detail-hint { margin: 0; align-self: center; font: 500 11px var(--font-mono); letter-spacing: 0.12em; color: var(--hud-dim); }
-.route-key { padding: 3px 8px; font: 500 12px var(--font-mono); letter-spacing: 0; color: var(--void); background: var(--hud); }
-.route-lines { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.route-line { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: var(--ink); }
-.route-icon { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--hud); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* The warp screen's map: as wide as it can be beside the shop, and short enough to leave the strip and the hint on a
+   short window. The destinations are buttons laid over their pictures by warmap.js's drawing, only their names of their own. */
+.route-front { --beside: 266px; display: grid; gap: 10px; width: max(min(560px, calc(100vw - 32px)), min(960px, calc(100vw - 32px - var(--beside)), calc((100vh - 232px) * 16 / 9))); } /* no %: its grid track is sized by it */
+.route-front .war-map { width: 100%; aspect-ratio: 16 / 9; min-height: 360px; overflow: hidden; }
+.route-dest { position: absolute; z-index: 1; display: grid; justify-items: center; align-items: end; padding: 0 0 4px; background: none; border: 0; cursor: pointer; }
+.route-dest:hover, .route-dest:focus-visible { z-index: 2; outline: none; }
+.route-plate { display: flex; align-items: stretch; text-align: left; background: #070d18; }
+.route-plate > span:last-child { display: grid; align-content: center; padding-left: 10px; }
+.route-dest:hover .route-plate, .route-dest:focus-visible .route-plate, .route-dest.read .route-plate { box-shadow: 0 0 0 2px var(--gate); }
+.route-key { display: grid; place-items: center; flex: none; font-family: var(--font-mono); font-weight: 500; line-height: 1; letter-spacing: 0; color: var(--void); background: var(--hud); }
+.route-dest-kind { font-weight: 600; line-height: 1; letter-spacing: 0; color: #fff; white-space: nowrap; }
+.route-dest-what { font-family: var(--font-mono); font-weight: 500; line-height: 1.15; letter-spacing: 0; color: var(--hud); white-space: nowrap; }
+.route-detail { min-height: 82px; padding: 10px 16px; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
+.route-detail-hint { margin: 0; font: 500 11px var(--font-mono); letter-spacing: 0.12em; color: var(--hud-dim); }
+.route-lines { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 20px; margin: 0; padding: 0; list-style: none; }
+.route-line { font-size: 13px; font-weight: 600; letter-spacing: 0.12em; color: var(--ink); }
 .route-line[data-kind="incursion"] { color: var(--bloom); }
-.route-line[data-kind="incursion"] .route-icon { stroke: var(--bloom); }
 .route-line[data-kind="planet"] { color: var(--hull); }
-.route-line[data-kind="planet"] .route-icon { stroke: var(--hull); }
-.route-line[data-kind="boss"] .route-icon { stroke: var(--danger); }
-.route-line[data-kind="finale"] .route-icon { stroke: var(--boost); }
 .route-line[data-kind="capital"] { color: var(--danger); }
-.route-line[data-kind="capital"] .route-icon { stroke: var(--danger); }
 .route-line[data-kind="twist"] { color: var(--boost); }
-.route-line[data-kind="twist"] .route-icon { stroke: var(--boost); }
 .route-line[data-kind="reward"] { color: var(--gate); }
-.route-line[data-kind="reward"] .route-icon { stroke: var(--gate); }
-.route-line[data-kind="squadron"] { color: var(--ally); }
-.route-line[data-kind="squadron"] .route-icon { stroke: var(--ally); }
-.route-line[data-kind="attacker"] .route-icon { stroke: var(--danger); }
-.route-line[data-kind="wing"] .route-icon { stroke: var(--ally); }
+.route-line[data-kind="squadron"], .route-line[data-kind="wing"] { color: var(--ally); }
+.route-line[data-kind="boss"], .route-line[data-kind="attacker"] { color: var(--danger); }
+.route-line[data-kind="finale"] { color: var(--boost); }
 .route-line[data-kind="objective"] { color: var(--ally); }
-.route-line[data-kind="objective"] .route-icon { stroke: var(--ally); }
 .route-line[data-kind="stake"] { color: var(--gate); }
-.route-line[data-kind="stake"] .route-icon { stroke: var(--gate); }
 .route-line[data-kind="battle"] { color: var(--boost); }
-.route-line[data-kind="battle"] .route-icon { stroke: var(--boost); }
 .route-line[data-kind="yourcapital"] { color: var(--ally); }
-.route-line[data-kind="yourcapital"] .route-icon { stroke: var(--ally); }
 .route-hint { margin: 0; padding: 6px 12px; font: 500 11px var(--font-mono); letter-spacing: 0.14em; color: var(--hud); background: var(--panel); }
 /* The warp shop's strip, beside the map (below it on a narrow screen). */
 .route-body { display: grid; grid-auto-flow: column; justify-content: center; align-items: start; gap: 16px; width: 100%; }
@@ -986,11 +950,11 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
 .route-offer-refusal { grid-column: 1 / -1; font: 500 10px var(--font-mono); letter-spacing: 0.1em; color: var(--danger); }
 .route-offer-held:empty, .route-offer-refusal:empty { display: none; }
 .route-shop-hint { margin: 2px 0 0; font: 500 10px var(--font-mono); letter-spacing: 0.1em; color: var(--hud-dim); }
-@media (max-width: 1100px) { .route-body { grid-auto-flow: row; justify-items: center; } }
+@media (max-width: 1100px) { .route-body { grid-auto-flow: row; justify-items: center; } .route-front { --beside: 0px; } }
 /* A narrow window: the map takes the width, its destinations show their keys alone (the tag is in each one's name
    and its card under the map), and the shop goes under the card. A short window: the map shrinks with the height. */
-@media (max-width: 600px) { .route-dest-tag { display: none; } .route-shop { width: 100%; } }
-@media (max-height: 560px) { #route { padding-top: 12px; } .route-box { gap: 10px; } .route-detail { min-height: 0; } }
+@media (max-width: 600px) { .route-front .war-map { aspect-ratio: 3 / 4; min-height: 0; } .route-lines { grid-template-columns: 1fr; } .route-shop { width: 100%; } }
+@media (max-height: 560px) { #route { padding-top: 12px; } .route-box { gap: 10px; } }
 /* Shop cards: name and the button that pays (the price up front), then level, blurb and matchups. */
 .hcard { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
 .hcard:not(.owned) .card-name { color: var(--hud-dim); }
