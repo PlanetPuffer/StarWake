@@ -12,7 +12,7 @@ import { LONE, SOUND } from '../sim/organfight.js';
 import { BULGE, GREAT, SMALL, SPEED, SQUEEZE } from '../sim/organfront.js';
 
 const MOST = 64;              // fronts drawn at once: with a wing of four up to 56 are in the air
-const RIPPLES = 5, GAP = 24;  // so many ripples behind a front, so far apart (a satellite's closer)
+const RIPPLES = 5, GAP = 24, SMALL_GAP = GAP * Math.max(0.55, SMALL.grows / GREAT.grows); // so many ripples behind a front, so far apart; a satellite's closer
 const TRAILS = 420;           // its column reaches so far back, and never lies thick about you as you fly through it
 const FADES = 0.35 * SPEED;   // it fades over the last of its way
 const LEFT = 0.4;             // and, its fort gone, over this long
@@ -164,7 +164,7 @@ function skins() {
 
 /** Laid over what is there, whose alpha is left as it is, for the fronts alone to take from. */
 const LEAVES_ALPHA = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
-const clamp = (x) => Math.min(1, Math.max(0, x));
+const clamp = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 /** How full an Organ's mouths are of sound at `time`, 0 to 1: filling as they shudder, empty soon after they sound. */
 export function swelling({ song, sounded }, time) {
   return song ? clamp(1 + song.t / SOUND.tell) ** 0.7 : clamp(1 - (time - sounded) / 0.3);
@@ -179,7 +179,10 @@ export function charges(ship, time, out) {
   const { song, loud } = ship.ai, full = swelling(ship.ai, time), great = song ? song.great : loud;
   for (let i = 0; i < HORNS.length; i++) out[i] = great ? full * (i ? 0.35 : 1) : 0;
   let n = HORNS.length;
-  for (const p of ship.parts) if (p.role === 'organsat') out[n++] = !p.alive || p.stun > 0 ? 0 : p.ai.out > 0 ? lone(ship.ai, p, time) : full;
+  for (let i = 0; i < ship.parts.length; i++) { // no `of`, here and in sync: its iterator is made anew each frame
+    const p = ship.parts[i];
+    if (p.role === 'organsat') out[n++] = !p.alive || p.stun > 0 ? 0 : p.ai.out > 0 ? lone(ship.ai, p, time) : full;
+  }
   return out;
 }
 
@@ -226,16 +229,16 @@ export function createOrganSound(scene, { calm = askedCalm } = {}) {
       }
       const { aFrom, aDir, aKind } = shared, at = aFrom.array, way = aDir.array, size = aKind.array;
       for (let i = 0, k = 0; i < n; i++, k += 4) { // straight into the arrays: setXYZW would be handed numbers made anew each frame
-        const { from, dir, flown, speed, kind } = order[i], d = Math.max(0, flown + speed * (on - late));
+        const { from, dir, flown, speed, kind } = order[i], ahead = flown + speed * (on - late), d = ahead < 0 ? 0 : ahead;
         at[k] = from.x; at[k + 1] = from.y; at[k + 2] = from.z; at[k + 3] = d;
         way[k] = dir.x; way[k + 1] = dir.y; way[k + 2] = dir.z; way[k + 3] = left * clamp((order[i].reach - d) / FADES);
-        size[k] = kind.mouth; size[k + 1] = kind.size; size[k + 2] = kind.grows; size[k + 3] = kind === GREAT ? GAP : GAP * Math.max(0.55, SMALL.grows / GREAT.grows);
+        size[k] = kind.mouth; size[k + 1] = kind.size; size[k + 2] = kind.grows; size[k + 3] = kind === GREAT ? GAP : SMALL_GAP;
       }
       BEND.uBend.value = n > 0 ? uniforms.uCalm.value : 0;
       BEND.uBendTime.value = uniforms.uTime.value;
-      for (const m of drawn) {
-        m.visible = n > 0;
-        m.geometry.instanceCount = n;
+      for (let i = 0; i < drawn.length; i++) {
+        drawn[i].visible = n > 0;
+        drawn[i].geometry.instanceCount = n;
       }
       if (n > 0) aFrom.needsUpdate = aDir.needsUpdate = aKind.needsUpdate = true;
       const pose = boss?.alive ? poseOf(boss) : null;
@@ -248,7 +251,7 @@ export function createOrganSound(scene, { calm = askedCalm } = {}) {
         fill.position.copy(pose.position);
         fill.quaternion.copy(pose.quaternion);
         back.copy(pose.quaternion).invert();
-        for (let i = 0, k = 1; i < boss.parts.length; i++) { // no `of`: its iterator is made anew each frame
+        for (let i = 0, k = 1; i < boss.parts.length; i++) {
           if (boss.parts[i].role !== 'organsat') continue;
           const at = poseOf(boss.parts[i]);
           uniforms.uAt.value[k].copy(at.position).sub(pose.position).applyQuaternion(back);
