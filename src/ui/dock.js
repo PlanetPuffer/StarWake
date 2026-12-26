@@ -14,7 +14,7 @@
 // under it to step through its variants (and a boss's phases), and its card below them: what it is, how to beat it
 // and where it is found.
 // War (the ally blue) is the one home for the war, its pages on a rail: the Front (the front map at full size, see
-// frontmap.js, the campaign and the last ones, and both sides' rosters, a pilot's tile opening their dossier) and your
+// warmap.js, the campaign and the last ones, and both sides' rosters, a pilot's tile opening their dossier) and your
 // Squadron (your side's pilots as rows to pick, and the chosen one's detail with the upgrades you can buy them).
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
@@ -45,7 +45,7 @@ import { capitalTab } from './capitalmodel.js';
 import { dossier, pilotShown, pilotTiles, rosterTiles, shownPilot } from './pilotsmodel.js';
 import { MATE_STAKES, mateUpgrades, squadPicker, warPages } from './squadmodel.js';
 import { warTabView } from './frontmapmodel.js';
-import { drawFrontMap, mapTitle } from './frontmap.js';
+import { drawWarMap, mapTitle } from './warmap.js';
 import { drawLogTab, logTab } from './log.js';
 import { voyageRank } from '../sim/voyage.js';
 
@@ -230,7 +230,6 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   let cardEntry = null;  // the entry whose card the pane last drew, so a new one's card starts at its top
   let pilotPick = null;  // the Pilots pages' chosen pilot (`pilot:<id>`), or null: the first of the page shown (see pilotOnShow)
   let warPick = null;    // the War tab's chosen pilot (`pilot:<id>`), whose dossier it draws under the rosters, or null
-  let warSlid = false;   // whether the War tab's line has slid from where it stood since the dock opened
   let warPage = 'front'; // the War tab's page shown (see squadmodel.js warPages)
   let chapterPick = null; // the Log tab's chosen chapter (see log.js logTab), or null: the last reached
   let capital = null;    // the Capital tab as this redraw has it (see capitalmodel.js capitalTab)
@@ -688,8 +687,8 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   }
 
   /**
-   * The War tab: a rail of its pages (see squadmodel.js warPages) beside the one shown. The Front: the front map at
-   * full size (see frontmapmodel.js warTabView), the campaign and the last ones, both sides' rosters as tiles and the
+   * The War tab: a rail of its pages (see squadmodel.js warPages) beside the one shown. The Front: the war map
+   * (see warmap.js, frontmapmodel.js warTabView), the campaign and the last ones, both sides' rosters as tiles and the
    * chosen pilot's dossier under them. The Squadron: your squadron (see drawSquadron).
    */
   function drawWar() {
@@ -714,8 +713,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const v = warTabView(progress);
     const front = el('section', 'dock-section', parent);
     el('h3', null, front, mapTitle(v));
-    drawFrontMap(front, v, 'war-map', { slide: !warSlid }); // the line slides from where it stood once an opening
-    warSlid = true;
+    drawWarMap(front, v, flown);
     const campaign = el('section', 'dock-section', parent);
     el('h3', null, campaign, 'Campaign');
     el('p', 'war-standing', campaign, v.standing);
@@ -1621,7 +1619,6 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       switching = false;
       savesOpen = false;
       savesBusy = false;
-      warSlid = false;
       capitalPick = null;
       selected = { group: 'primary', index: 0 };
       preview ??= createPreview({ rate, onChange: () => { if (!root.hidden) render(); } }); // a lost or restored context redraws the notes and labels

@@ -86,7 +86,7 @@ export const LOSS_PAY = Object.freeze({ credits: 800, standing: 5 });
 const NO_PAY = Object.freeze({ credits: 0, standing: 0 });
 
 /** The words a front's name is drawn from: a place and the kind of stretch it is. */
-const PLACES = Object.freeze([
+export const PLACES = Object.freeze([
   'Ostrel', 'Halvard', 'Myrrin', 'Cassen', 'Tolvane', 'Sennet', 'Aurel', 'Voskar',
   'Ilith', 'Dremmon', 'Corrow', 'Ferran', 'Quillon', 'Varga', 'Teshen', 'Lorrick',
 ]);

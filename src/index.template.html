@@ -673,7 +673,9 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
 .dock-box[data-tab="capital"] { --accent: #e8d6a8; --accent-dim: rgba(232, 214, 168, 0.34); --accent-wash: rgba(232, 214, 168, 0.06); }
 .dock-box[data-tab="capital"] .dock-main { grid-template-columns: minmax(0, 1fr); }
 .dock-box[data-tab="capital"] .dock-body { padding: 0; }
-.war-map { width: min(100%, 960px, calc(58vh * 5 / 3)); }
+.war-map { position: relative; width: min(100%, 960px, calc(58vh * 960 / 430)); aspect-ratio: 960 / 430; box-sizing: border-box; border: 1px solid var(--hud-dim); }
+.war-map svg { position: absolute; inset: 0; display: block; }
+@media (max-width: 600px) { .war-map { width: 100%; aspect-ratio: 4 / 3; } }
 .war-standing { margin: 0 0 6px; font: 500 13px var(--font-mono); color: var(--ink); }
 .war-dossier .dossier { max-width: 640px; }
 .dock-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 28px; padding: 14px 20px 0; border-bottom: 1px solid var(--accent-dim); }
@@ -918,9 +920,6 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
 .front-flank-label { fill: rgba(159, 226, 255, 0.4); }
 .front-line line { stroke: var(--ink); stroke-width: 2.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px rgba(230, 237, 247, 0.6)); }
 .front-line-label { fill: var(--ink); }
-.front-line.moved { animation: front-move 1.4s cubic-bezier(0.3, 0.7, 0.3, 1) 0.6s backwards; } /* from where it stood (--from, in map units) */
-@keyframes front-move { from { transform: translateX(var(--from)); } }
-.front-was { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 4; opacity: 0.35; vector-effect: non-scaling-stroke; }
 .front-pending { stroke: var(--gate); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
 .front-pending-label { fill: var(--gate); }
 .front-pilot text { font: 600 1.9px var(--font-mono); letter-spacing: 0.1em; }
@@ -929,7 +928,6 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
 .front-pilot.downed { opacity: 0.55; }
 .front-pilot.recovering path { fill: none; stroke: var(--ally); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .front-pilot.recovering text { fill: var(--ally); }
-@media (prefers-reduced-motion: reduce) { .front-line.moved { animation: none; } }
 /* The warp screen's map: as wide as it can be beside the shop, and short enough to leave the hint on a short window.
    The destinations are buttons laid over it, centred on their points. */
 .route-front { display: grid; gap: 10px; width: min(680px, calc(100vw - 32px), calc(46vh * 5 / 3)); } /* no %: its grid track is sized by it */
