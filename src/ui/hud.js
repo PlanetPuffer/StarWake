@@ -764,6 +764,13 @@ export function descentMark(sim) {
 /** The top-left status line: the sector's number and its place (its seed is the pause screen's). */
 export const runLabel = (sim) => `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
 
+/** An attack on your base's goal line: what of it is left. */
+function attackLeft(fight) {
+  if (fight.over === 'fell') return '';
+  const d = fight.dropsLeft(), v = fight.vehicles.length, n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
+  return `DEFEND CAIRN${n(d, 'DROPSHIP')}${n(v, 'VEHICLE')}`;
+}
+
 /**
  * The line beneath it: where the sector stands. A wave keeps its number through the breather after it (a boss-less
  * sector's last says it is the final wave), and on a planet
@@ -817,6 +824,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
     case 'surface': {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';
+      if (sim.baseFight) return attackLeft(sim.baseFight);
       const alt = `ALT ${Math.round(y - sim.terrain.surfaceAt(x, z))}`;
       if (sim.stage === 'surface' && sim.endsOnSurface) {
         if (sim.terrain.ceiling - y < CEILING_WARN) return 'CEILING · IT TURNS YOU BACK';
@@ -1030,6 +1038,9 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
  */
 export function bossBar(sim) {
   const b = sim.boss, c = sim.courier;
+  if (sim.baseFight && sim.baseFight.over !== 'won') { // your base's tower
+    return { name: 'CAIRN TOWER', ours: true, hull: sim.baseFight.towerShare(), shield: 0, armored: false, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [0.5], fuse: null };
+  }
   if (!b?.alive && c?.alive) { // an intercept's courier (see intercept.js) is marked in the boss's place
     const d = c.dmg;
     return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [], fuse: null };
@@ -1889,6 +1900,7 @@ export function createHud(root) {
         setText(bossTag, tags);
         setHidden(bossTag, tags === '');
         bossEl.classList.toggle('sealed', bar.sealed > 0);
+        bossEl.classList.toggle('ours', bar.ours === true);
         bossName.classList.toggle('veiled', bar.veiled);
         bossHull.style.transform = `scaleX(${bar.hull.toFixed(4)})`;
         bossShield.style.transform = `scaleX(${bar.shield.toFixed(4)})`;

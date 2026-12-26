@@ -22,7 +22,7 @@ import { SNARE_MOUNTS } from '../gen/snareplan.js';
 import { FIELD_ROOM, clearRound, layDeadShip } from './deadship.js';
 import { after, createWreckGuide } from './wreckguide.js';
 import { INSIDE_REGEN, createWreckInside } from './wreckinside.js';
-import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
+import { ATTACK_WIN, BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf, CLIMB_MOST } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, wallAt } from '../gen/baseplan.js';
@@ -210,7 +210,7 @@ export const EVENT_TYPES = [
   'distress', 'freighterSafe', 'freighterLost',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
-  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown',
+  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'towerWarn', 'towerDown', 'baseBlast', 'baseFell',
 ];
 export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a sector adds (see sectormix.js). */
@@ -1971,7 +1971,7 @@ export function createSim({
   /** The player is sheltered by a capital: from a bay's mouth until the launch, and for a launch's protection after it. */
   const sheltered = () => player.landing !== null || player.guard > 0;
   /** Nothing hurts the player: debug, or sheltered. */
-  const untouchable = () => sim.invincible || sheltered();
+  const untouchable = () => sim.invincible || sheltered() || sim.baseFight?.over === 'fell'; // (your tower down, the run is over)
   /** No hit lands on the player: untouchable, or out of phase after a blink (see abilities.js phased). */
   const unhit = () => untouchable() || phased(player.ability);
   armLoadout(sector?.hull ?? null, sector?.slot ?? 0);
@@ -4902,7 +4902,7 @@ export function createSim({
       return;
     }
     if (ship.stand) {
-      emit({ type: 'standDown', id: ship.id, at: ship.stand.at, kind: ship.stand.kind, thing: ship.stand.id });
+      emit({ type: 'standDown', id: ship.id, at: ship.stand.at, kind: ship.stand.kind, thing: ship.stand.id, pos: ship.flight.position.clone() });
       return;
     }
     if (ship.station) {
@@ -4927,6 +4927,7 @@ export function createSim({
       emit({ type: 'despawn', id: ship.id });
       return;
     }
+    if (by && sim.baseFight) payForce(ship);
     const wasPaid = paidFor(ship); // a part in a place already paid pays and drops nothing
     // A boss that is only its bodies (a Swarm) was killed as they were: its fall is that boss defeated, no kill of its own.
     const fall = Boolean(ROLE_STATS[ship.role].bodies);
@@ -10127,7 +10128,7 @@ export function createSim({
   function direct(dt) {
     if (!player.alive) return;
     if (sim.phase === 'surface') {
-      if (attack) return; // its fliers and its end are its own
+      if (attack) return void (sim.baseFight.over === 'won' && clearBase()); // its fliers and its end are its own
       if (stage === 'surface' && endsOnSurface && (!sim.objective || sim.objective.done)) clearSurface();
       else if (stage === 'surface' && !endsOnSurface && player.flight.position.y > terrain.ceiling) leaveLeg(false);
       else directSurface(dt);
@@ -10563,6 +10564,19 @@ export function createSim({
     payClear(0, null, null, { surface: sim.objective?.bonus ?? 0, ...(sim.objective?.deduction ? { surfaceCost: sim.objective.deduction } : {}), ...(sim.landing ? { groundHeld: !sim.objective.lost } : {}) }); // the bonus said again (less what escaped): the clear's line replaces the targets' (see objectiveDone)
     deliver(supplyKind(), 'boss');
     openGate();
+  }
+
+  /** The attack on your base beaten: half a fleet battle's pay for the win, the supply drop and the gate. */
+  function clearBase() {
+    payClear(Math.round(10 * battlePay(sim.sector) * ATTACK_WIN), null, null, { held: sim.baseFight.broken.length });
+    deliver(supplyKind(), 'boss');
+    openGate();
+  }
+
+  /** The other half, shared over the dropships and vehicles you or your wing destroy; what your base's guns do pays nothing. */
+  function payForce(ship) {
+    const share = sim.baseFight.worth(ship);
+    if (share > 0) sim.score += Math.round(10 * battlePay(sim.sector) * (1 - ATTACK_WIN) * share);
   }
 
   /** This leg of a planet sector is over: down into the atmosphere (`entering`) or up out of it. */

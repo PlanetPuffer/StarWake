@@ -425,6 +425,8 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 .boss-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 70%; background: var(--danger); transform-origin: left; transition: transform 0.15s linear, background 0.3s; }
 .boss-name.veiled { opacity: 0.45; } /* a Ghost in the dark */
 .boss.sealed .boss-hull { background: var(--hud); } /* nothing gets through: it stops reading as damage to do */
+.boss.ours .boss-head { color: var(--ally-word); }
+.boss.ours .boss-hull { background: var(--ally); } /* your base's tower */
 .boss-shield { position: absolute; left: 0; right: 0; top: 0; height: 20%; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
 .boss-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--void); opacity: 0.85; }
 .battle { width: min(38em, 44vw); display: grid; grid-template-rows: repeat(3, auto); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1em; }

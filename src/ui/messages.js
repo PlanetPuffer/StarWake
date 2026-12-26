@@ -30,6 +30,7 @@ import { INTERCEPT_TIME } from '../sim/intercept.js';
 import { PLAY_TIME } from '../sim/voyage.js';
 import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { THINGS } from './basemodel.js';
 import { SIDE_MARKS } from './sidemarks.js';
 
 export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', leviathan: 'LEVIATHAN', stormfort: 'STORM FORT', organ: 'ORGAN', droneswarm: 'SWARM', ghost: 'GHOST', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
@@ -77,6 +78,9 @@ const swarmSays = (what, sim, tone = 'plain') => ({ news: news(tone, SWARM_SAYS[
 
 /** A score as the HUD and the screens print it, grouped in thousands. */
 export const scoreText = (n) => n.toLocaleString('en-US');
+/** What of your base has broken, by name, or counted past two. */
+const brokenAt = (all) => (all.length > 2 ? `${all.length} THINGS BROKEN` : `${all.map((b) => (b.thing === 'wall' ? `WALL ${b.at.slice(4)}` : THINGS[b.thing][0].toUpperCase())).join(', ')} BROKEN`);
+
 /** An amount with its sign: +1,140, or −300 with a true minus. */
 export const signedText = (n) => `${n < 0 ? '−' : '+'}${scoreText(Math.abs(n))}`;
 
@@ -388,6 +392,7 @@ function clearedBy(ev) {
   if (Object.hasOwn(CAPITAL_NAMES, ev.role)) return `${CAPITAL_NAMES[ev.role]} CRIPPLED`;
   if (ev.role) return `${BOSS_NAMES[ev.role]} DOWN`;
   if (ev.duel) return 'DUEL WON';
+  if (ev.held !== undefined) return `CAIRN HELD · ${ev.held > 0 ? ev.held : 'NOTHING'} BROKEN`;
   if (ev.groundHeld !== undefined) return ev.groundHeld ? 'LANDING FORCE DOWN' : 'NESTS LOST';
   return ev.surface === undefined ? 'FINAL WAVE DOWN' : ev.surface > 0 ? 'GROUND TARGETS DOWN' : 'SURFACE CLEAR'; // no role: a boss-less sector's final wave or surface
 }
@@ -736,6 +741,9 @@ export function messageFor(ev, sim) {
     case 'convoySafe': return { news: news('good', escortText(ev)) };
     case 'convoyThrough': return { news: news('good', escortText(ev), { ends: true }) };
     case 'convoyLost': return { news: news('bad', escortText(ev), { ends: true }) };
+    case 'baseBroken': return { news: news('bad', brokenAt([ev]), { key: 'base broken', value: ev, join: brokenAt }) };
+    case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
+    case 'towerDown': return { turn: turn(NOW, 'bad', 'CAIRN HAS FALLEN', `The ${shortName(ev.by)} brought the tower down`) };
     case 'stationWarn': return { news: news('bad', defendText(ev), { key: 'station' }) };
     case 'stationHeld': return { news: news('good', defendText(ev), { ends: true }) };
     case 'stationLost': return { news: news('bad', defendText(ev), { ends: true }) };

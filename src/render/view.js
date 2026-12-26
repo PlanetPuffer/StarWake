@@ -305,7 +305,10 @@ export function* buildView(sim, gfx, base = null) {
     decoy.sync(sim.decoy, time);
     actors.draw(dt, camera, gfx.renderer.domElement.height);
     world.bend?.(actors.bends);
-    if (sim.baseFight) drawBroken();
+    if (sim.baseFight) {
+      drawBroken();
+      if (sim.baseFight.over === 'fell') base.topple(sim.baseFight.down);
+    }
     streaks.update(dt, boostT, player.flight.velocity.length());
     return events;
   }

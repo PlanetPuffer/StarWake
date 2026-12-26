@@ -27,7 +27,7 @@ const rich = (parent, runs) => {
   for (const run of runs) el(typeof run === 'string' ? 'span' : 'b', null, parent, typeof run === 'string' ? run : run.b);
 };
 
-export function createRunOver(root, { onContinue, onCapital }) {
+export function createRunOver(root, { onContinue, onCapital, onBase }) {
   const main = root.querySelector('.ro-main');
   const body = root.querySelector('.ro-body');
   const title = root.querySelector('.ro-title');
@@ -115,15 +115,18 @@ export function createRunOver(root, { onContinue, onCapital }) {
     for (const runs of h.under) rich(el('div', 'ro-under', mid), runs);
     num(m.credits < 0 ? 'owed' : 'pay', m.credits, signedText, 'credits');
 
-    if (m.capital) { // what is broken of your capital, and the way to where it is fixed
-      const b = el('button', null, part('div', 'ro-capital'), m.capital);
+    /** A line that is the way to where what it says is seen to. */
+    const way = (text, go) => {
+      const b = el('button', null, part('div', 'ro-capital'), text);
       b.type = 'button';
       b.addEventListener('click', (e) => {
         e.stopPropagation(); // as Continue's
-        if (!skipping) onCapital();
+        if (!skipping) go();
         skipping = false;
       });
-    }
+    };
+    if (m.capital) way(m.capital, onCapital); // what is broken of your capital
+    if (m.base) way(m.base.line ?? 'See Cairn', onBase);
 
     if (m.word) {
       const p = part('p', 'ro-word');
