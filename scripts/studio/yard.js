@@ -12,9 +12,9 @@ function onCairn() {
   starwake.showBase('middle', 'wide');
   gfx.scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) sun = o; });
   was = sun.position.clone().sub(sun.target.position);
-  cairn = { at: (p) => new THREE.Vector3(X + p[0], y + p[1], Z + p[2]), ground: (x, z) => topAt(X + x, Z + z) - y, turn: new THREE.Quaternion(), yaw: Math.PI / 2 };
+  cairn = { at: (p) => new THREE.Vector3(X + p[0], y + p[1], Z + p[2]), turn: new THREE.Quaternion(), yaw: Math.PI / 2 };
 }
-const stage = () => cairn ?? { at: window.studio.at, ground: () => 0, turn: window.studio.turn, yaw: 0 };
+const stage = () => cairn ?? { at: window.studio.at, turn: window.studio.turn, yaw: 0 };
 
 /** A model's size at rest, and whether it has a ground of its own to stand on. */
 const size = (name) => { const m = window.studio.made(name); return { x: m.size.x, y: m.size.y, z: m.size.z, grounded: m.model.ground !== undefined }; };

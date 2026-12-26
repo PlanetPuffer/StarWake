@@ -84,8 +84,10 @@ async function main(argv) {
     }
   }
   try {
-    // Two browsers side by side; when one fails the other is shut with it.
-    await Promise.all(Array.from({ length: Math.min(2, only.length) }, camera));
+    // Two browsers side by side; when one fails the other takes no more scenes, and both are waited for and shut.
+    const cameras = Array.from({ length: Math.min(2, only.length) }, () => camera().catch((error) => { queue.length = 0; throw error; }));
+    const broke = (await Promise.allSettled(cameras)).find((c) => c.status === 'rejected');
+    if (broke) throw broke.reason;
     const took = () => `${Math.round((Date.now() - started) / 1000)} s`;
     if (stills) {
       const sheet = join(dir, `${title}-stills.jpg`), W = 532, H = 299, GAP = 2, HEAD = 40;
@@ -95,7 +97,7 @@ async function main(argv) {
       });
       await writeSheet(browsers[0], sheet, [3 * W + 2 * GAP, only.length * (H + HEAD)], cells);
       for (const line of failed) console.log(`FAILED ${line}`);
-      console.log(`${sheet}  (${only.length} scenes, ${seconds} s of film, took ${took()})`);
+      console.log(`${sheet}  (${only.length} scene${only.length > 1 ? 's' : ''}, ${seconds} s of film, took ${took()})`);
       if (failed.length) process.exitCode = 1;
     } else {
       const film = join(dir, `${title}.mp4`), { megabytes, sheet } = joinFilm(parts, film, seconds);

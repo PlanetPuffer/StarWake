@@ -65,7 +65,7 @@ test('the report is at most forty lines and each section says what it cut', () =
 test('lines added that must not be public are found, whatever the name in them', () => {
   const home = ['', 'Users', 'someone', 'work'].join('/'), mail = ['some.one', 'firm.co.uk'].join('@'), windows = ['C:', 'Users', 'a.b', 'Desktop'].join('\\');
   const lines = [`+see ${home}`, `+mail ${mail}`, `+${windows}`, `+out to ${['', 'private', 'tmp', 'x'].join('/')}`,
-    '+npm i three@0.170.0 and @types/node', '+/Users/<name>/ is a placeholder', `-was ${home}`];
+    '+npm i three@0.170.0 and @types/node icon@2x.png', '+/Users/<name>/ is a placeholder', `-was ${home}`];
   const got = privateLines(parseDiff(diff('docs/a.md', '1', '1,6', ...lines)));
   assert.deepEqual(got.map((l) => l.split(':').slice(0, 2).join(':')), ['docs/a.md:1', 'docs/a.md:2', 'docs/a.md:3', 'docs/a.md:4']);
 });

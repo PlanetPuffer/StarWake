@@ -53,8 +53,9 @@ export function close(models, sizes, name, pose, yaw, aspect, from = QUARTER) {
 }
 /** `names` in a line at one scale, seen from the side through a long lens, `aspect` the picture's. */
 export function row(models, sizes, names, pose, aspect) {
-  const long = names.map((n) => Math.max(sizes[n].x, sizes[n].z)), gap = Math.max(...long) * 0.12, all = long.reduce((a, b) => a + b + gap, -gap);
-  const yaw = 0.5, things = [];
+  // Each as long as it lies along the line, turned as it stands.
+  const yaw = 0.5, long = names.map((n) => sizes[n].x * Math.sin(yaw) + sizes[n].z * Math.cos(yaw)), gap = Math.max(...long) * 0.12, all = long.reduce((a, b) => a + b + gap, -gap);
+  const things = [];
   let z = all / 2;
   for (const [i, name] of names.entries()) { things.push(...standing(models, sizes, name, pose, [0, z - long[i] / 2], yaw, 115, things.length)); z -= long[i] + gap; }
   const fov = 17, tall = Math.max(...names.map((n) => sizes[n].y)), half = halfHeight(fov, aspect);

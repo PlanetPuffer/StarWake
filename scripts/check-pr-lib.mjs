@@ -81,7 +81,7 @@ export function limitChanges(changes, ranges = {}) {
 const PRIVATE = [
   /(?:\/(?:Users|home)\/|\b[A-Za-z]:\\+Users\\+)[A-Za-z0-9._-]+/,
   /\/private\/(?:tmp|var\/folders)\/|\/tmp\/claude|AppData\\+Local\\+Temp/,
-  /[\w.+-]+@(?!(?:[\w-]+\.)*(?:example|users\.noreply\.github)\.)(?:[\w-]+\.)+[a-z]{2,}\b/i,
+  /[\w.+-]+@(?!(?:[\w-]+\.)*(?:example|users\.noreply\.github)\.)(?:[\w-]+\.)+(?!(?:png|jpe?g|svg|gif|webp)\b)[a-z]{2,}\b/i,
 ];
 /** The added lines of `changes` (see parseDiff) that must not be public, as `file:line: text`. */
 export const privateLines = (changes) => changes.filter((c) => c.sign === '+' && PRIVATE.some((p) => p.test(c.text)))

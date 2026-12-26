@@ -40,7 +40,7 @@ export function attackBase({ n = 12, seed = 4242 } = {}) {
   if (!sw.attackBase('fight')) throw new Error('no attack on the base');
   taken();
 }
-/** Boss `role` (maelstrom, storm, ghost, ...) ahead of you in space. */
+/** Boss `role` (maelstrom, stormfort, ghost, ...) ahead of you in space. */
 export function boss(role, { n = 12, ahead = 400, ...changes } = {}) {
   sector(n, { boss: role, ...changes });
   if (!sim.spawnBoss(nose().multiplyScalar(ahead).add(f.position), role)) throw new Error(`no ${role}`);

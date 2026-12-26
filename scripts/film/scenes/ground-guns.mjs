@@ -9,7 +9,7 @@
 import { STAND_INS } from '../../../src/gen/sites.js';
 import { f, planet, run, sim, steer, sw, v } from '../kit.js';
 
-let cast, way, side, start, away, foe, t, walls, aim;
+let cast, way, side, start, away, foe, t, walls, aim, want; // (`want`, the way it would head, is kept from frame to frame)
 const ground = (x, z) => sim.terrain.surfaceAt(x, z);
 /** You hit, but never down, and everybody else gone. */
 const clear = () => { const p = sim.player; p.dmg.hull = p.dmg.hullMax; for (const e of sim.enemies) if (e.alive && !cast.includes(e)) e.alive = false; };
@@ -35,6 +35,7 @@ function stage({ guns, biome, seed, slow, fire }) {
       return sim.spawnGround(guns[k], e.flight.position.x, e.flight.position.z, 5, { objective: false, guard: true });
     });
   }
+  sim.invincible = false; // hits land, so what the guns do to you is seen; `clear` mends the hull
   clear();
   run(2.5);
   const here = cast[0].flight.position;
@@ -42,21 +43,20 @@ function stage({ guns, biome, seed, slow, fire }) {
   f.position.copy(here).addScaledVector(way, slow ? -165 : -520);
   f.position.y = slow ? here.y + 50 : ground(f.position.x, f.position.z) + 150;
   f.velocity.copy(way).multiplyScalar(slow ? 10 : 60);
-  start = f.position.clone(); aim = way.clone(); away = false; foe = null; t = 0; walls = [];
+  start = f.position.clone(); aim = way.clone(); want = v(0, 0, 0); away = false; foe = null; t = 0; walls = [];
   if (fire && cast.some((e) => e.role === 'repairrig')) for (const e of cast) if (!e.ai.drive) e.dmg.hull = e.dmg.hullMax * 0.3;
 }
 
 /** A frame of the run at them: in at one, past it, round and in at the next. */
 function fly({ slow, fire }) {
   clear();
-  const want = v(0, 0, 0), left = cast.filter((e) => e.alive);
+  const left = cast.filter((e) => e.alive);
   if (left.length && (!foe?.alive || (away && !left.includes(foe)))) foe = left[0];
   if (!foe) return;
   const d = foe.flight.position.distanceTo(f.position);
   if (d < (slow ? 0 : 130)) { if (!away) want.copy(f.velocity).setY(0).normalize().applyAxisAngle(v(0, 1, 0), 0.35).setY(0.1).normalize(); away = true; }
   else if (d > 260 && away) { away = false; foe = left[(left.indexOf(foe) + 1) % left.length] ?? foe; }
   if (!away) want.copy(foe.flight.position).addScaledVector(foe.flight.velocity, d / 420).sub(f.position).normalize();
-  else if (!want.lengthSq()) want.copy(aim);
   const wall = left.find((e) => e.ai.laid?.till > sim.time)?.ai.laid; // the first wall it flies into; from the second on, for the gap
   if (wall && !walls.includes(wall)) walls.push(wall);
   const gap = wall && walls.length > 1, lane = left.some((e) => e.ai.sent > 0 && e.ai.mode === 'fire'); // out of a rocket carrier's lanes

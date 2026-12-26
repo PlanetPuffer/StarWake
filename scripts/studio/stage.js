@@ -28,7 +28,9 @@ function drawn(model, draw) {
   draw(k);
   const palette = model.palette ?? wornPalette(createRng(3), 'compact');
   const paints = { ...paintsOf(palette), ...Object.fromEntries(Object.entries(model.paints ?? {}).map(([slot, hex]) => [slot, new THREE.Color(hex)])) };
-  return assembleKitShip({ geometry: k.finish(), flames: k.engines.length ? flamesOf(k.engines) : null, parts: k.parts }, { palette, paints, radius: model.radius ?? 36, flame: model.flame ?? 13 });
+  const ship = assembleKitShip({ geometry: k.finish(), flames: k.engines.length ? flamesOf(k.engines) : null, parts: k.parts }, { palette, paints, radius: model.radius ?? 36, flame: model.flame ?? 13 });
+  for (const flame of ship.object.children.slice(1)) flame.userData.fire = true; // no part of the model's size or counts
+  return ship;
 }
 
 /** `model` (check.js) as `{ object, set(state) }`: built the way the game builds it where it says how (`show`). */
@@ -91,7 +93,7 @@ function made(name, key = name) {
   const box = new THREE.Box3();
   let triangles = 0, draws = 0;
   object.traverse((o) => {
-    if (!o.isMesh || !o.visible) return;
+    if (!o.isMesh || !o.visible || o.userData.fire) return;
     const g = o.geometry;
     g.computeBoundingBox();
     box.union(g.boundingBox.clone().applyMatrix4(o.matrixWorld));
