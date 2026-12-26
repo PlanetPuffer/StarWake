@@ -46,7 +46,7 @@ is over.
 | How many *(Ruling)* | 180 at sector 5, 225 at 8, 270 from 12 on, evenly between | Always 3, each with a third of the drones, its **wing** |
 | Size | About your ship's span | Three times that, with a mast and an aerial ring |
 | Look (B) | A gun through a square block, four arms, an engine pod on each | The same cross, larger, open in the middle, a white lantern in it |
-| Hull at sector 1's scale | 12 | 640, hardening as a boss's does (knee 0.038, free 0.03) |
+| Hull at sector 1's scale | 12 *(built: 4)* | 640, hardening as a boss's does (knee 0.038, free 0.03) *(built: 350, knee 0.033)* |
 | Armour | None | Armoured, as a boss's hull |
 | Speed | To 175; 300 in the spear | 125; 48 once it stands bare |
 
@@ -113,7 +113,7 @@ shot that meets one still hurts it, so a good eye can find a dark one early.
 
 # 5. The attacks
 
-Damage is at sector 1's scale. The sim multiplies it by the sector's, 1.24 at sector 5, 1.3 from 6 on *(all Ruling)*. "Forms in"
+*(The numbers as designed; PR 5 has those built.)* Damage is at sector 1's scale. The sim multiplies it by the sector's, 1.24 at sector 5, 1.3 from 6 on *(all Ruling)*. "Forms in"
 is with three command drones.
 
 | Shape | How it forms and how long | What it does | How you see it coming | Your answer |
@@ -160,7 +160,7 @@ the drones under its command will attempt to come suicide onto the ship?" Each s
 |---|---|---|
 | 3 | One shape at a time, neat | None |
 | 2 | Two shapes at once, one to a wing, never the same and never the cage; fewer shots in each | The fallen one's whole wing |
-| 1 | Short shapes, loose ranks, a slower ring of more guns | The fallen one's wing, then 10 of its own at each change, while it keeps enough to Defend |
+| 1 | Short shapes, loose ranks, a slower ring of more guns | The fallen one's wing, then 6 of its own at each change, while it keeps enough to Defend |
 
 **Coming to ram.** A wing whose command drone falls does not go dark. Its drones come in nine bursts or fewer, 0.7 s apart, from all round. Each
 burst lights its engines and turns on its mark for 0.8 s, then dives fast on the line it took, led to where you were going, so a boost aside or a turn beats it. One
@@ -511,40 +511,65 @@ and one command drones. Three, two and one command drones at sectors 5, 8 and 12
 | Circling | 809, 1276, 1474 | 1006, 1423, 1731 | 1022, 2016, 1984 |
 | Heeding | 64, 116, 122 | 68, 135, 246 | 135, 126, 214 |
 
-Moving without dodging lands more than the 500 to 900 a minute first aimed at: each stage must be worse than the first, which is the fight as it
+*(PR 5 thinned these: its table is what is built.)* Moving without dodging lands more than the 500 to 900 a minute first aimed at: each stage must be worse than the first, which is the fight as it
 was. `tests/swarmstages.test.js` holds the rise and the heeding pilot's bounds.
 
 ## PR 5: into the runs
 
 The Swarm is drawn from sector 5 (`BOSS_DRAW` 2, between the warships' 3 and the odd ones' 1: a ruling).
 
-- **Numbers moved** to hold the bands with no band loosened: a command drone's hull 640 to 480 and knee .038 to .0265, a
-  drone's hull 12 to 8. No count, bolt, damage, warning or timing moved.
+- **Numbers moved** to hold the owner's limits, no limit or band loosened: a command drone's hull 640 to 350 and knee .038 to
+  .033; a drone's hull 12 to 4 (a stock ship then tears a hole at every hit, and its fight is no longer than the limit).
+- **What it lands** is thinner, so that no stage lands more than the deadliest other boss (below): 13 shots a round of the guns
+  with three command drones, 8 with two and 17 with one (22, 6, 12) at 6 a bolt (7); 3, 3 and 6 missiles a stream (4, 2, 3) at 23
+  (20); a cage bolt 3 (4); a ramming drone 4 (10), and one you fly into 4 (5); the last command drone throws 6 of its own at a
+  change (10). No warning, speed or number of drones moved.
+- **Your squad** goes for its command drones only while you fight the Swarm yourself: a tenth or more of its late harm is yours
+  (`led`). Until then they clear its drones *(Ruling: with softer hulls a squad alone brought it down in 2 fights of 24)*.
+- **Rocks and planets stop the drones that ram** (they slid round them). A wingman is warned of a burst for as long as it comes,
+  whomever the next is for. No wing flies again what it flew last, while it has drones for another shape.
 - **Model** (`tests/curvekit.js`): three command drones' hulls, each hardening and sealing by itself; the drones are soft
   work at their raw hull, all of them, which is more than a fight shoots down.
-- **Boss times** (`tests/bosstime.test.js`): at sectors 5, 8 and 12, the middle of five fights.
-- **Pay:** 4/8 on the ladder, now in eighths. Half with the clear, a third of the rest with each command drone
+- **Boss times** (`tests/bosstime.test.js`): at sectors 5, 8 and 12, the stock ship too, the middle of fifteen fights: the middle of
+  five still moved by up to eight seconds.
+- **Pay:** 4/8 on the ladder, now in eighths: 450, 800 and 1,267 credits at sectors 5, 8 and 12, as before. Half with the clear, a third of the rest with each command drone
   (`POINTS.droneswarm` 0). The last one's fall is the Swarm defeated, and no kill, points or combo of its own.
-- **Comms** (`ui/messages.js` `SWARM_SAYS`): §8's lines and two other ways of saying each; a fight keeps to one way. The
-  second fall has its own line, and SWARM DOWN says the last. They are in the comms' capitals.
+- **Comms** (`ui/messages.js` `SWARM_SAYS`): §8's lines and two other ways of saying each; a fight keeps to one way. As the first two
+  command drones fall they say that their drones come to ram; SWARM DOWN says the last. Nothing of it is in the middle of the screen.
+- **Sounds:** heard in a run's boss stage at every stage of it (`tests/swarmheard.test.js`).
 
-Seconds it lasts (`tests/tools/bossfights.mjs`, middle of five), before and after:
+Seconds it lasts (`tests/tools/bossfights.mjs`, middle of 25), before this PR and after:
 
 | Sector | | Pulse | Rail | Needle | Arc | Ricochet | Scatter | Beam | Acid | Rail + Lance | Driver + Lance | Half | Stock |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 5 | before | 50 | 36 | 39 | 34 | 28 | 41 | 50 | 46 | 39 | 44 | 50 | 128 |
-| 5 | after | 49 | 42 | 48 | 34 | 30 | 37 | 47 | 48 | 47 | 50 | 53 | 125 |
-| 8 | before | 58 | 41 | 49 | 40 | 36 | 44 | 60 | 55 | 37 | 56 | 56 | 192 |
-| 8 | after | 56 | 45 | 51 | 39 | 34 | 45 | 52 | 50 | 49 | 59 | 57 | 135 |
-| 12 | before | 68 | 43 | 51 | 52 | 42 | 50 | 60 | 62 | 44 | 53 | 64 | 212 |
-| 12 | after | 59 | 46 | 48 | 41 | 36 | 46 | 57 | 55 | 47 | 57 | 64 | 175 |
+| 5 | before | 57 | 46 | 52 | 44 | 42 | 49 | 54 | 56 | 43 | 52 | 61 | 143 |
+| 5 | after | 48 | 42 | 43 | 36 | 37 | 40 | 47 | 48 | 43 | 46 | 54 | 92 |
+| 8 | before | 67 | 49 | 58 | 51 | 47 | 53 | 65 | 64 | 49 | 62 | 66 | 195 |
+| 8 | after | 51 | 42 | 46 | 38 | 39 | 42 | 49 | 49 | 47 | 50 | 57 | 112 |
+| 12 | before | 75 | 51 | 65 | 57 | 54 | 62 | 69 | 69 | 55 | 69 | 79 | 238 |
+| 12 | after | 56 | 45 | 48 | 42 | 40 | 47 | 55 | 54 | 48 | 54 | 59 | 131 |
 
-The floor and ceiling are close: Ricochet at sector 5 has 0.1 s to spare, and Driver + Lance and Pulse under 1 s. Its
-shapes are chosen as it goes, so a small change to it can move one fight by several seconds.
+Hull and shield the scripted pilot, who never dodges, loses in such a fight at sectors 5 / 8 / 12, with the stock ship: 2,500 / 4,003 /
+4,971 before, 854 / 1,067 / 1,384 after.
 
-Hull and shield the scripted pilot, who never dodges, loses in a fight at sectors 5 / 8 / 12: stock 1,494 / 2,441 / 3,559
-before and 1,448 / 1,605 / 2,888 after (a minute: 700 / 763 / 1,007 and 695 / 713 / 990). What it lands a minute on a
-pilot who does not fire is unchanged: at sector 8 sitting still 1,197, straight 803, circling 675, heeding 166.
+Hull and shield a minute on a pilot who never fires (`tests/tools/swarmfight.mjs minute --seeds 32`), with three, two and one command
+drones, and the worst phase of the deadliest other boss in the pool, by the same pilots (`--boss`):
 
-In a squadron sector (`tests/tools/bossquarry.mjs`, sectors 5, 8 and 12): a pilot who sits it out never downs it, as
-before. Fighting, with a wing of three against alone: 98 s against 133 (average hands), 81 against 107 (good).
+| Pilot | Sector 5 | Sector 8 | Sector 12 | The deadliest other, at 5 / 8 / 12 |
+|---|---|---|---|---|
+| Sitting still | 1027, 1268, 1661 | 1178, 1684, 1906 | 1424, 1833, 2047 | 1747 / 1942 / 2164, the leviathan |
+| Holding its course | 801, 791, 1067 | 863, 1063, 1232 | 902, 1295, 1255 | 1441 / 1603 / 1788, the leviathan |
+| Circling | 568, 736, 850 | 698, 851, 973 | 749, 1114, 1131 | 1836 / 2043 / 2280, the Arsenal |
+| Heeding | 27, 167, 101 | 48, 187, 156 | 85, 155, 197 | |
+
+Each stage lands more than the one before on every pilot who does not dodge at sector 8, but for a hundredth to three hundredths on
+one who holds his course at 5 (the second) and 12 (the third).
+
+In a squadron sector with a wing of three (`tests/tools/bossquarry.mjs`, 8 seeds at each of the three sectors):
+
+| Pilot | Before | After |
+|---|---|---|
+| Far off / just behind / idle, 4 minutes: fights won | 0, 0, 0 of 24 | 0, 0, 0 of 24 |
+| The same: its hull left | 80, 71, 71% | 100, 98, 99% |
+| Average hands, with the wing / alone | 116 s / 146 s | 87 s / 118 s |
+| Good hands, with the wing / alone | 94 s / 102 s | 77 s / 91 s |

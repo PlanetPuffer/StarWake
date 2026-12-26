@@ -45,9 +45,11 @@ for (const [role, from] of Object.entries(SURVEY_FROM)) {
       const first = fights.filter(([, f]) => f.way === 'guards').length;
       if (GROWS[role]) assert.ok(first >= GUARDS_FIRST, `sector ${sector}: its guards first is the quicker way for ${first} of ${fights.length}`);
     }
-    const stock = lasts(role, 'stock', from), most = STOCK_OWN[role] ?? (from === 1 ? STOCK_FIRST : STOCK_LATER);
-    t.diagnostic(`stock at sector ${from}: ${stock.toFixed(1)}`);
-    assert.ok(stock <= most, `a stock ship at sector ${from}: ${stock.toFixed(1)} s, over ${most}`);
+    for (const sector of AT[role] ?? [from]) {
+      const stock = lasts(role, 'stock', sector), most = STOCK_OWN[role] ?? (sector === 1 ? STOCK_FIRST : STOCK_LATER);
+      t.diagnostic(`stock at sector ${sector}: ${stock.toFixed(1)}`);
+      assert.ok(stock <= most, `a stock ship at sector ${sector}: ${stock.toFixed(1)} s, over ${most}`);
+    }
   });
 }
 
