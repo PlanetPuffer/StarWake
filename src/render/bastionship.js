@@ -1,7 +1,7 @@
 // The Bastion drawn (see gen/bastionplan.js): what capital.js draws of a design's own. Its hull is the ship kit's
 // (gen/capitals/bastion.js), made once at each quality, and painted into pieces for the capital's meshes: its plate, and what of it is lit. Show only.
 import * as THREE from 'three';
-import { BASTION, pieceAt } from '../gen/bastionplan.js';
+import { BASTION, PIECES, pieceAt } from '../gen/bastionplan.js';
 import { bastion } from '../gen/capitals/bastion.js';
 import { UNIT } from '../gen/capitals/loft.js';
 import { createKit } from '../gen/shipkit/kit.js';
@@ -18,7 +18,16 @@ const SOOT = [
 const LIT = Object.freeze({ vein: 0.36, lamp: 0.5, fire: 0.5, heat: 0.42 });
 const WHITE = new THREE.Color(1, 1, 1), _color = new THREE.Color();
 
-const drawn = new Map(); // by whether it is fine
+/** Which of its PIECES each triangle of `geometry` comes away with, by where its middle is. */
+function piecesIn({ attributes: { position: { array } } }) {
+  const mid = [0, 0, 0];
+  return Uint8Array.from({ length: array.length / 9 }, (_, t) => {
+    for (let c = 0; c < 3; c++) mid[c] = (UNIT * (array[9 * t + c] + array[9 * t + 3 + c] + array[9 * t + 6 + c])) / 3;
+    return PIECES.indexOf(pieceAt(mid));
+  });
+}
+
+const drawn = new Map(); // by whether it is fine: its geometry, its soot and its triangles' pieces
 /** Draw it at `quality`, if it is not drawn yet, in steps (see core/steps.js): its geometry, and at High its soot. */
 function* prepare(quality) {
   const fine = quality !== 'low';
@@ -28,7 +37,8 @@ function* prepare(quality) {
   yield;
   const geometry = yield* k.finishSteps();
   const soot = fine ? yield* wearSteps(geometry, { sources: SOOT, engines: k.engines, unit: UNIT }) : null;
-  drawn.set(fine, { geometry, soot });
+  yield;
+  drawn.set(fine, { geometry, soot, pieces: piecesIn(geometry) });
 }
 function shapeOf(quality) {
   inOneGo(prepare(quality));
@@ -42,9 +52,8 @@ const shaded = (slot, lit) => _color.copy(PAINTS[slot]).multiplyScalar(0.45 + 0.
 
 /** What of it comes away as `piece`, its lights gone. */
 export function bastionHulk(piece, quality) {
-  const { geometry } = shapeOf(quality), { position } = geometry.attributes, mid = [0, 0, 0];
-  const of = (v) => { for (let c = 0; c < 3; c++) mid[c] = (UNIT * (position.array[3 * v + c] + position.array[3 * v + 3 + c] + position.array[3 * v + 6 + c])) / 3; return pieceAt(mid) === piece; };
-  return [pieceOf(geometry, UNIT, (slot, v) => of(v), (slot, lit) => (ofPlate(slot) ? shaded(slot, lit) : _color.copy(PAINTS.soot)), false)];
+  const { geometry, pieces } = shapeOf(quality), own = PIECES.indexOf(piece);
+  return [pieceOf(geometry, UNIT, (slot, v) => pieces[v / 3] === own, (slot, lit) => (ofPlate(slot) ? shaded(slot, lit) : _color.copy(PAINTS.soot)), false)];
 }
 
 export const BASTION_DETAIL = {

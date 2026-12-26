@@ -647,9 +647,10 @@ function scorchedHulk({ piece, design }, quality, mid) {
  * solids drawn as on the whole ship, in `colors` darkened by fire, its fittings and lights gone, in `material` (a
  * vertex-coloured one). Its batteries stay as they lay when it broke (`lay`: see createCapitals' layOf). A section
  * that is a whole hull of the Hive-ark (its solids name it) is drawn as that hull was, `mid` where it sat on the ship.
- * One mesh.
+ * One mesh, made in one go, or by sectionMeshSteps in steps (see core/steps.js).
  */
-export function buildSectionMesh(solids, colors, material, quality = 'high', lay = null, mid = [0, 0, 0]) {
+export const buildSectionMesh = (...of) => inOneGo(sectionMeshSteps(...of));
+export function* sectionMeshSteps(solids, colors, material, quality = 'high', lay = null, mid = [0, 0, 0]) {
   const sides = SIDES[quality] ?? SIDES.high;
   const burnt = Object.fromEntries(Object.entries(colors).map(([k, c]) => [k, new THREE.Color(c).multiplyScalar(SECTION_SCORCH).getHex()]));
   const gunCorners = [], ofGuns = new Set();
@@ -661,8 +662,13 @@ export function buildSectionMesh(solids, colors, material, quality = 'high', lay
       return lay ? poseSolid(geometry, s, lay.plan, lay.pose, name) : geometry;
     });
   });
-  const pieces = solids[0].piece ? [...scorchedHulk(solids[0], quality, mid), ...gunsOf(solids.filter((s) => s.mount))]
-    : solids.flatMap((s) => (s.mount ? gunsOf([s]) : solidPieces(s, sides, burnt)));
+  const pieces = [];
+  if (solids[0].piece) {
+    pieces.push(...scorchedHulk(solids[0], quality, mid));
+    yield;
+    pieces.push(...gunsOf(solids.filter((s) => s.mount)));
+    yield;
+  } else pieces.push(...solids.flatMap((s) => (s.mount ? gunsOf([s]) : solidPieces(s, sides, burnt))));
   const mesh = new THREE.Mesh(mergeGeometries(pieces), material);
   mesh.name = 'section';
   pieces.reduce((at, g) => {

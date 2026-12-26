@@ -24,6 +24,8 @@ const _was = new Vector3();
 const _wasTurn = new Quaternion();
 const _near = [];
 const NO_BODIES = Object.freeze([]);
+/** The pieces at the middle of a ship (see splitCapital). */
+const HEART = new Set(['core', 'furnace']);
 
 /** A way at random, evenly over the sphere, from `rng`, into `out` (as world.js's and ai.js's). */
 function randomUnit(rng, out) {
@@ -60,6 +62,12 @@ export function chaseBlasts(cap, rng, from, to) {
   });
 }
 
+/** The solids `cell` (specs, in the ship's frame) about their own middle, `mid` (a Vector3, in the ship's frame). */
+function aboutMiddle(cell) {
+  const mid = cell.reduce((m, s) => m.add(_p.fromArray(s.center)), new Vector3()).divideScalar(cell.length);
+  return { mid, solids: cell.map((s) => ({ ...s, center: [s.center[0] - mid.x, s.center[1] - mid.y, s.center[2] - mid.z] })) };
+}
+
 /**
  * A section of `cap` cut from it: the solids `cell` (specs, in the ship's frame) about their own middle where they are
  * on it now, with id `id`, moving at `velocity` and tumbling by `spin` (`{ axis, rate }`), or, unless `velocity` is
@@ -67,9 +75,7 @@ export function chaseBlasts(cap, rng, from, to) {
  * ship), hull, radius, flight, spin, life, solid, arrival }`.
  */
 export function cutSection(cap, cell, id, velocity, spin) {
-  const f = cap.flight;
-  const mid = cell.reduce((m, s) => m.add(_p.fromArray(s.center)), new Vector3()).divideScalar(cell.length);
-  const specs = cell.map((s) => ({ ...s, center: [s.center[0] - mid.x, s.center[1] - mid.y, s.center[2] - mid.z] }));
+  const f = cap.flight, { mid, solids: specs } = aboutMiddle(cell);
   const hull = hullOf({ solids: specs });
   const position = hullPoint(cap, mid, new Vector3());
   if (!velocity) {
@@ -91,17 +97,25 @@ function slices(cap, solids, rng) {
   return cells.filter((c) => c.length);
 }
 
+/** The solids of the pieces `cap` is made of, a list each, if its solids name them (the Hive-ark's, the Bastion's), or null. */
+function cellsOf(cap) {
+  const solids = cap.solids ?? cap.plan.solids;
+  return solids[0].piece ? [...new Set(solids.map((s) => s.piece))].map((piece) => solids.filter((s) => s.piece === piece)) : null;
+}
+
+/** What `cap` will come apart into, if that is known before it does (it is made of pieces), as its sections' `{ solids, mid }`: the view draws them ahead. */
+export const piecesOf = (cap) => (cellsOf(cap) ?? []).map((cell) => { const { mid, solids } = aboutMiddle(cell); return { solids, mid: mid.toArray() }; });
+
 /**
  * `cap`'s hull (what is left of it) split into sections, from `rng` (see the header), each with id from `newId()` (see
  * cutSection), flying off from the ship's middle. A ship whose solids name the pieces it is made of (the Hive-ark, the Bastion) comes
- * apart into those instead; the Hive-ark's `core`, what grew between them, is left drifting where it was.
+ * apart into those instead; what is at its heart (the Hive-ark's `core`, what grew between its hulls; the Bastion's `furnace`) is left
+ * drifting where it was, and the others leave it.
  */
 export function splitCapital(cap, rng, newId) {
-  const solids = cap.solids ?? cap.plan.solids;
-  const cells = solids[0].piece ? [...new Set(solids.map((s) => s.piece))].map((piece) => solids.filter((s) => s.piece === piece)) : slices(cap, solids, rng);
-  return cells.map((cell) => {
+  return (cellsOf(cap) ?? slices(cap, cap.solids ?? cap.plan.solids, rng)).map((cell) => {
     const id = newId();
-    const drift = cell[0].piece === 'core' ? cap.flight.velocity.clone().multiplyScalar(HULK_MOMENTUM) : null;
+    const drift = HEART.has(cell[0].piece) ? cap.flight.velocity.clone().multiplyScalar(HULK_MOMENTUM) : null;
     return cutSection(cap, cell, id, drift, { axis: randomUnit(rng, new Vector3()), rate: rng.range(SECTION_SPIN[0], SECTION_SPIN[1]) });
   });
 }

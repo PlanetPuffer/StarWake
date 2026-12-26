@@ -18,7 +18,9 @@ const WORKS = 80;        // past this from amidships is a works' section, short 
 const world = (p) => p.map((v) => Math.round(v * UNIT * 1e6) / 1e6);
 const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 
-/** What of the ship a point of it comes away with: its stepped bow, its fore works, its furnace, its after works, or the castle on them. */
+/** What it breaks into, at its joints: its stepped bow, its fore works, its furnace, its after works, and the castle on them. */
+export const PIECES = Object.freeze(['bow', 'fore', 'furnace', 'after', 'castle']);
+/** Which of them a point of the ship comes away with. */
 export const pieceAt = ([, y, z]) => (z > 85 && z < 352 && y > (z < 150 ? 124 : 116) ? 'castle' : z < -220 ? 'bow' : z < -63 ? 'fore' : z < 63 ? 'furnace' : 'after');
 /** The section (0 fore works, 1 the canyon, 2 aft works) a part at `z` along it is in. */
 const sectionOf = (z) => (z < -WORKS ? 0 : z > WORKS ? 2 : 1);

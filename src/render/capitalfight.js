@@ -11,7 +11,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HULK_FADE } from '../sim/wreck.js';
 import { lanePoint, shellAt } from '../sim/broadside.js';
 import { coreOf } from '../sim/capitalfight.js';
-import { buildSectionMesh, capitalSwatches } from './capital.js';
+import { inOneGo } from '../core/steps.js';
+import { piecesOf } from '../sim/capitalbreak.js';
+import { capitalSwatches, sectionMeshSteps } from './capital.js';
 import { burntMaterial } from './burnt.js';
 import { scatter } from './capitallife.js';
 import { MAX_LANES, createLanes } from './lanes.js';
@@ -102,7 +104,8 @@ export function fireSpots(solids) {
 
 /**
  * The fight under `root`, its flashes and blasts through `effects`. `handle(ev)` for the sim's events; `sync(dt,
- * quality, eye, alpha)` each frame; `shellsInFlight`, `lanesLit`, `podsOut` and `coresGlowing` count what is drawn; `dispose()`.
+ * quality, eye, alpha)` each frame; `shellsInFlight`, `lanesLit`, `podsOut` and `coresGlowing` count what is drawn,
+ * `sectionsAhead` the pieces of one breaking up made so far; `dispose()`.
  */
 export function createCapitalFight(sim, root, effects, capitals = null) {
   const shellMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -132,6 +135,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
   const pool = Array.from({ length: MAX_LANES }, () => ({ shell: null, volley: null, off: new THREE.Vector3() }));
   const cores = new Map(); // a capital's id → its glow
   const sections = new Map(); // a section's id → { mesh, section (the sim's), carry }
+  const ahead = new Map(); // the id of one breaking up that is made of pieces → `{ meshes (its sections', as far as they are made), steps }`: made a step a frame, so the break itself holds no frame up
   let quality = 'high', time = 0;
 
   function dropSection(id) {
@@ -140,6 +144,13 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     root.remove(d.mesh);
     d.mesh.geometry.dispose();
     sections.delete(id);
+  }
+  /** The meshes of what `cap` will break into, one after another into `meshes`, in steps (see core/steps.js). */
+  function* sectionsAhead(cap, meshes) {
+    for (const { solids, mid } of piecesOf(cap)) {
+      meshes.push(yield* sectionMeshSteps(solids, cap.colors, sectionMaterial, quality, capitals?.layOf(cap.id), mid));
+      yield;
+    }
   }
   function dropCore(id) {
     const glow = cores.get(id);
@@ -182,6 +193,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     get lanesLit() { return lanes.shown; },
     get podsOut() { return pods.out; },
     get coresGlowing() { return cores.size; },
+    get sectionsAhead() { return [...ahead.values()].reduce((n, { meshes }) => n + meshes.length, 0); },
     handle(ev) {
       switch (ev.type) {
         case 'shellAway': launch(ev); break;
@@ -197,12 +209,15 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         }
         case 'capitalDown': effects.explosion(ev.pos, 14); break;
         case 'capitalBlast': effects.explosion(ev.pos, ev.size * BLAST_SCALE); break;
-        case 'capitalBreak': case 'ringTorn':
+        case 'capitalBreak': case 'ringTorn': {
           if (ev.type === 'capitalBreak') dropCore(ev.id);
-          for (const s of ev.sections) {
+          const made = ev.type === 'capitalBreak' ? ahead.get(ev.id) : null;
+          if (made) inOneGo(made.steps); // what was not made in time
+          ahead.delete(ev.id);
+          for (const [i, s] of ev.sections.entries()) {
             const section = sim.capitalWrecks.find((w) => w.id === s.id);
             if (!section) continue;
-            const mesh = buildSectionMesh(s.solids, s.colors, sectionMaterial, quality, capitals?.layOf(ev.id), s.mid);
+            const mesh = made?.meshes[i] ?? inOneGo(sectionMeshSteps(s.solids, s.colors, sectionMaterial, quality, capitals?.layOf(ev.id), s.mid));
             mesh.userData.id = s.id;
             mesh.position.copy(s.position);
             mesh.quaternion.copy(s.quaternion);
@@ -210,6 +225,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
             sections.set(s.id, { mesh, section, carry: 0, spots: fireSpots(s.solids), flames: 0, flare: FLARE_EVERY * scatter(s.id), flared: 0 });
           }
           break;
+        }
         case 'sectionGone': dropSection(ev.id); break;
         default: break;
       }
@@ -246,6 +262,14 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         glow.scale.setScalar(1 + 0.25 * Math.sin(time * CORE_PULSE));
       }
       pods.step(quality);
+      for (const cap of sim.capitals) {
+        if (!cap.breakup || cap.plan.solids[0].piece === undefined) continue;
+        if (!ahead.has(cap.id)) {
+          const meshes = [];
+          ahead.set(cap.id, { meshes, steps: sectionsAhead(cap, meshes) });
+        }
+        ahead.get(cap.id).steps.next();
+      }
       sectionMaterial.userData.time.value = time;
       for (const d of sections.values()) {
         const { mesh, section, spots } = d;
@@ -272,6 +296,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     },
     dispose() {
       for (const id of [...sections.keys()]) dropSection(id);
+      for (const { meshes } of ahead.values()) for (const m of meshes) m.geometry.dispose();
       for (const id of [...cores.keys()]) dropCore(id);
       root.remove(shells, swatch, hulls.object);
       hulls.dispose();

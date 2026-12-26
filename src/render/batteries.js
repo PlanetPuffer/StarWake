@@ -162,7 +162,7 @@ export function createBatteries(cap, uniforms) {
   return {
     guns,
     step(sim, dt) {
-      if (!guns.length) return;
+      if (!guns.length || cap.breakup) return; // breaking up: they stay as they lie, as its pieces are drawn with them
       const fallen = cap.hullBar ? cap.hullBar.hp <= 0 : false; // beaten: its guns stay as they lie
       const foe = fallen ? null : cap.hullBar ? rival(cap, sim.capitals) : null;
       idle = fallen || foe || cap.crippled || cap.core || cap.breakup ? null : quarry(cap, sim, idle);
