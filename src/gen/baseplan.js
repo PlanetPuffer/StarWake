@@ -73,10 +73,14 @@ export function inWall(x, z, by = 0) {
   return WALL.every((_, i) => { const [[ax, az], [bx, bz]] = sideOf(i); return ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / Math.hypot(bx - ax, bz - az) < -by; });
 }
 /** How far (x, z) is from the wall's line. */
-export const offWall = (x, z) => Math.min(...WALL.map((_, i) => {
-  const [[ax, az], [bx, bz]] = sideOf(i), ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
-  return Math.hypot(x - ax - t * ex, z - az - t * ez);
-}));
+export function offWall(x, z) {
+  let least = Infinity;
+  for (let i = 0; i < WALL.length; i++) {
+    const a = WALL[i], b = WALL[(i + 1) % WALL.length], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez))), dx = x - a[0] - t * ex, dz = z - a[1] - t * ez;
+    least = Math.min(least, dx * dx + dz * dz);
+  }
+  return Math.sqrt(least);
+}
 
 /** A place in the yard, `deg` degrees round and `k` of the way out to the wall. */
 const inYard = (deg, k) => { const a = deg * DEG, r = k * wallAt(a); return [Math.cos(a) * r, Math.sin(a) * r]; };
@@ -106,7 +110,12 @@ export const LANDINGS = Object.freeze([['east', 412, -8, [2, 3, 4]], ['north', 6
 export const TOWN_FOOT = 142;
 const TAKEN = Object.freeze([...LANDINGS.map(({ x, z, r }) => [x, z, r + 14]), ...SPOTS.map(({ x, z, r }) => [x, z, r + 5]), ...WALL.map(([x, z]) => [x, z, 22]), ...GATES.map((i) => [...gateAt(i), 36]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 19]), ...PADS.map(([x, z]) => [x, z, 14])]);
 /** Whether a thing `w` across the half may grow or lie at (x, z) on the plateau's top: nothing stands there, bought or yet to be. */
-export const bare = (x, z, w) => (x > STRIP_END || offStrip(x, z) > STRIP.half + 25 + w) && Math.hypot(x, z) > TOWN_FOOT + 4 + w && TAKEN.every(([p, q, r]) => Math.hypot(x - p, z - q) > r + w) && offWall(x, z) > 13 + w;
+export function bare(x, z, w) {
+  if (x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) return false;
+  if (x * x + z * z < (TOWN_FOOT + 4 + w) ** 2) return false;
+  for (const [p, q, r] of TAKEN) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
+  return offWall(x, z) > 13 + w;
+}
 
 /**
  * The ways an enemy's vehicles drive, laid by hand over open ground: from a landing ground to a section of the wall, through

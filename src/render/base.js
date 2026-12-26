@@ -31,8 +31,8 @@ import { createSurfaceWorld, sunDirection } from './surface.js';
 /** The base as every pilot starts with it: the tower, the strip, a few houses and two flak guns by the strip. */
 export const FREE_START = Object.freeze({ lots: {}, walls: {}, spots: { s1: { id: 'flak', level: 1 }, s3: { id: 'flak', level: 1 } }, tower: {}, pads: 0 });
 /** Your ship on the strip, nose to the drop; and the still view of it, over its shoulder: the strip's end, the drop past it and the cloud below. */
-export const ON_STRIP = Object.freeze({ position: Object.freeze([268, STRIP_DECK + 1.7, STRIP.z]), yaw: -Math.PI / 2 });
-export const STRIP_VIEW = Object.freeze({ eye: [243, STRIP_DECK + 13.5, STRIP.z + 5], look: [330, STRIP_DECK - 9, STRIP.z - 2], fov: 62 });
+export const ON_STRIP = Object.freeze({ position: Object.freeze([285, STRIP_DECK + 1.7, STRIP.z]), yaw: -Math.PI / 2 });
+export const STRIP_VIEW = Object.freeze({ eye: [262, STRIP_DECK + 14, STRIP.z + 6], look: [318, STRIP_DECK - 4, STRIP.z - 1], fov: 66 });
 
 const PAINT = DEFENCE_PAINTS.base, SHIP_PAINT = { body: 0xefe6da, accent: PAINT.accent, patch: PAINT.patch, dark: PAINT.dark, glow: PAINT.glow, finish: 'worn' };
 const DOME_REACH = 96, WHOLE = 200; // units: a dome's radius; how near a standing ship is drawn whole
@@ -107,7 +107,7 @@ export function createBase(gfx) {
   sun.shadow.radius = SHADOW.radius;
   Object.assign(sun.shadow.camera, { left: -SHADOW.half, right: SHADOW.half, top: SHADOW.half, bottom: -SHADOW.half, near: SHADOW.near, far: SHADOW.far });
 
-  const pieces = new Map(); // by name: { key, site, meshes }
+  const pieces = new Map(); // by name: { key, site, points, meshes }: what it was drawn from, what else it asks for (build.js), its triangles, and them drawn
   const works = new THREE.Group(), top = new THREE.Mesh(earth), farShape = plainShip(), farPaint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   top.receiveShadow = true;
   object.add(works);
@@ -125,22 +125,22 @@ export function createBase(gfx) {
       const site = drawPiece(name, part, bare);
       site.s.join(site.vines);
       site.s.join(site.glow);
-      pieces.set(name, { key, site, meshes: [] });
-      changed.push(name);
+      changed.push([name, site.s]);
+      pieces.set(name, { key, site: { ...site, s: null, glow: null, vines: null }, points: Float32Array.from(site.s.pos), meshes: [] });
     }
     // What stands there now, seen from above: the shade it throws on its own walls, and on the ground.
     shade.clear();
-    for (const { site } of pieces.values()) shade.add(site.s.pos);
+    for (const { points } of pieces.values()) shade.add(points);
     const sites = [...pieces.values()].map((p) => p.site), all = (what) => sites.flatMap((s) => s[what]);
     const burns = all('burns').slice(0, BURNS);
     const old = [skin, top.material];
     skin = skinMaterial(noise.map.texture, burns);
     top.material = skinMaterial(noise.map.texture, burns, picture.map.texture);
-    for (const name of changed) {
-      const p = pieces.get(name), soups = name === 'town' || name === 'yard' ? p.site.s.quarters() : [p.site.s]; // round the tower, only the side you face is drawn
-      for (const soup of soups) {
-        if (soup.pos.length === 0) continue;
-        const m = new THREE.Mesh(soup.finish(0.5, shade.open), skin);
+    for (const [name, soup] of changed) {
+      const p = pieces.get(name), soups = name === 'town' || name === 'yard' ? soup.quarters() : [soup]; // round the tower, only the side you face is drawn
+      for (const part of soups) {
+        if (part.pos.length === 0) continue;
+        const m = new THREE.Mesh(part.finish(0.5, shade.open), skin);
         m.castShadow = m.receiveShadow = true;
         p.meshes.push(m);
         object.add(m);
