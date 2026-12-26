@@ -39,6 +39,7 @@ import { HUSK_OVER } from '../sim/wake.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
+import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
 import { createWreckage } from './wreckage.js';
@@ -475,7 +476,8 @@ export function createActors(sim, root) {
       return;
     }
     shipMotion(entry.prevQuat, f.quaternion, jets.prevVel, f.velocity, stepDt, _omega, _push);
-    jetLevels(ship.plan.thrusters, ship.plan.radius, _omega, _push, jets.targets);
+    if (ship.role === 'organ') bankLevels(_omega.y, time, jets.targets); // its banks steady it, look only
+    else jetLevels(ship.plan.thrusters, ship.plan.radius, _omega, _push, jets.targets);
     easeLevels(jets.levels, jets.targets, dt);
     thrusters.add(mesh, ship.plan.thrusters, jets.levels, ship.id, time);
   }

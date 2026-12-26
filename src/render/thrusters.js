@@ -117,10 +117,10 @@ export function createThrusters(parent, max = MAX_JETS) {
         const level = levels[k];
         if (level < LIT) continue;
         if (n >= max) return;
-        const { at, dir, size } = thrusters[k];
+        const { at, dir, size, slim = 1 } = thrusters[k], wide = size * slim * (0.6 + 0.4 * level); // a `slim` jet is a thin stream
         const shimmer = 0.85 + 0.15 * Math.sin(time * 47 + seed * 1.7 + k * 2.3);
         _q.setFromUnitVectors(Z, _d.set(dir[0], dir[1], dir[2]));
-        _jet.compose(_p.set(at[0], at[1], at[2]), _q, _s.set(1, 1, 1).multiplyScalar(size * (0.6 + 0.4 * level)).setZ(size * FLAME * level * shimmer));
+        _jet.compose(_p.set(at[0], at[1], at[2]), _q, _s.set(wide, wide, size * FLAME * level * shimmer));
         mesh.setMatrixAt(n, _jet.premultiply(_ship));
         mesh.setColorAt(n, _c.copy(COLOR).multiplyScalar(0.4 + 0.6 * level));
         n++;
