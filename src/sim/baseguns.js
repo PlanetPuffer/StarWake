@@ -46,7 +46,7 @@ const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.mo
 
 /**
  * A flak gun's shell at what is on the ground: one `every` so often (s), that bursts beside them. It leaves up over the straight line to them by `over`
- * of the way there at least, and by as much as it takes to pass `clear` over your wall, to `most`.
+ * of the way there at least, and by as much as it takes to pass `clear` over your wall, to `most`. `damage` is before GUNS.flak.fire and baseFire.
  */
 export const FLAK_GROUND = Object.freeze({ reach: 380, every: 1.2, damage: 8, blast: 14, fuse: 5, speed: 200, over: 0.12, clear: 5, most: 1.4 });
 

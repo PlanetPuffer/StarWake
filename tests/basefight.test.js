@@ -282,7 +282,7 @@ test('once it is won nothing of your base breaks any more, and no raider goes fo
 test('the raiders of one group drop its load between them, and no shell more', () => {
   for (const sector of [8, 12]) {
     const sim = baseSim({ sector, base: BASE_STATES.fight }), f = sim.baseFight, job = new Map(), dropped = new Map();
-    const events = fly(sim, 220, { each: () => {
+    const events = fly(sim, 220 /* (each of a group's raiders has come over by then) */, { each: () => {
       for (const e of f.fliers) if (e.raid) job.set(e.id, e.raid.job);
       for (const e of [...f.fliers, ...f.vehicles.map((v) => v.ship), f.stands.tower]) e.dmg.hull = e.dmg.hullMax;
     } });

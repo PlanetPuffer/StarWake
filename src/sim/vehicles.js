@@ -309,25 +309,29 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
     arms.lob(ship, _from, at, Math.max(st.flies, _from.distanceTo(at) / st.shot), st);
   }
 
+  /** Does a vehicle at `at` still see ship `e`, within `reach`? */
+  const sees = (e, at, reach) => e.alive && !e.unseen && e.flight.position.distanceTo(at) <= reach;
+
   /** Whom a tank's light gun goes for: the nearest ship of yours, you before another as near: of them only you can hurt it (your wing's fire is for what flies). */
   function nearest(v, g) {
     pivotPoint(v.ship, 1, _from);
     const p = sim.player;
     let best = null, least = g.reach;
     for (const e of [p, ...sim.wing]) {
-      if (!e.alive || e.unseen || e.arrival > 0 || e.side !== p.side) continue;
-      const far = e.flight.position.distanceTo(_from);
-      if (far > g.reach || far * (e === p ? 0.6 : 1) >= least) continue;
-      if (clear(_from, e.flight.position, e)) [best, least] = [e, far * (e === p ? 0.6 : 1)];
+      if (!sees(e, _from, g.reach) || e.arrival > 0 || e.side !== p.side) continue;
+      const far = e.flight.position.distanceTo(_from) * (e === p ? 0.6 : 1);
+      if (far < least && clear(_from, e.flight.position, e)) [best, least] = [e, far];
     }
     return best;
   }
   function light(v, dt) {
-    const g = v.st.light, { ship } = v, on = v.near?.alive ? v.near : null;
+    const g = v.st.light, { ship } = v;
+    if (v.near && !sees(v.near, pivotPoint(ship, 1, _from), g.reach)) v.near = null;
+    const on = v.near;
     v.light -= dt;
     const off = lay(v, 1, on && arms.lead(pivotPoint(ship, 1, _from), on, g, _dir), dt);
     if (v.light > 0 || (on && off > ON && v.light > -g.every)) return;
-    if (on && off <= ON) {
+    if (on && off <= ON && clear(pivotPoint(ship, 1, _from), on.flight.position, on)) {
       const [a, b] = ship.plan.pivots[1].guns;
       leaves(v, 1, (v.lights = !v.lights) ? a : b, null);
       arms.light(ship, _from, arms.lead(_from, on, g, _dir), g);
@@ -344,7 +348,7 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
       if (v.mark) v.near = v.mark;
       else [v.shots, v.wait] = [0, LOOK];
     }
-    if (v.near && !(v.near.alive && may(v.near.flight))) v.near = null;
+    if (v.near && !sees(v.near, at, st.reach)) v.near = null;
     const on = v.near ?? (seen && may(sim.player.flight) ? sim.player : null), off = lay(v, 0, on && arms.lead(sight(v, _from), on, st, _dir), dt);
     if (v.wait > 0 || !v.mark) return;
     if (v.mark !== v.near) return void (v.mark = null);

@@ -96,7 +96,7 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
 
 | Defence | Price | Shoots | What it does for you | From |
 |---|---|---|---|---|
-| Flak gun | 300 | air | keeps fliers and dropships busy | `flak` |
+| Flak gun | 300 | both | keeps fliers and dropships busy, and with none about shells what drives in | `flak` |
 | Field gun | 400 | ground | one straight shot at vehicles, the cheap answer to tanks | new; `flak`'s aiming |
 | Pop-up gun | 500 | both | hides between shots: hard to break | `popup` |
 | Point defence | 500 | shells, missiles | shoots down what is fired at its part of the base | `pointdef` |
@@ -949,7 +949,7 @@ Rulings:
   another that stands across; a tank that queues shoots the wall where its lane goes through. Two squads come to one landing ground at least 100 s
   apart while the first lives.
 - **The flak gun** (`baseguns.js` `FLAK_GROUND`, `flakLow`): fliers and dropships first, even while you shoot a vehicle; with none in its reach, a vehicle
-  within 380. A shell every 1.2 s that does 8 to all within 14 of its burst, weaker against one tank than the field gun and worth something against three. It leaves
+  within 380. A shell every 1.2 s that hurts all within 14 of its burst: about 3 each at level I, 42 on what you have hit yourself (`damage` 8, then `GUNS.flak.fire` and `baseFire`). It is weaker against one tank than the field gun and worth something against three. It leaves
   as steeply as it must to pass over the wall, from the yard or the strip. Its barrels come down to 11 degrees under level, on a mount of its own
   (`planBaseFlak`): flak guns elsewhere, and the Bloom's spitters, are as they were. The flak battery and the missile battery stay for the air alone.
 - **An attack's dropship is 45 big** (`basefight.js` `DROPSHIP_RADIUS`; 21 to 23 on a Bloom pilot's ground, where `simtrace` finds nothing changed), and is hit on its hold, its
@@ -959,6 +959,8 @@ Rulings:
 - **Shot down, a vehicle lies where it was hit** (`fallen.js` `LIES`): the three largest pieces of its own hull, black, on the ground, burning and smoking for 26 s, so gone before
   the next squad comes by. Scenery: nothing meets it. Hurt, it smokes and burns as ships do. A tank's gun is heard as a shell, a siege gun's as a mortar, a flak tank's as flak.
 - **All that comes is built in the jump** (`basefight.js` `brings`, `raidersahead.js`), so nothing is built mid-fight.
+- **A vehicle shoots only at whom it sees**: cloaked, in smoke or out of reach, you are dropped at once, by a turret too.
+- Vehicles destroyed are not in the Encounters record (the stand-in trucks were).
 - **Balance**, 16 fights a row beside main on the same seeds; main first, then this. Every limit in `basebands*` holds as it was. Tuned: the flak's shell 11 to 8, the
   dropship's hull 1.75 to 2.1 (without it everything built, alone, destroyed 58% at sector 8, over its 55).
 

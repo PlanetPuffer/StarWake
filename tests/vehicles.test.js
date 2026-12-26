@@ -140,6 +140,20 @@ test('a flak tank fires at you in bursts with rests, and a tank at whoever is ne
   assert.ok(fired.includes('shot'));
 });
 
+test('hidden, or out of reach, you are shot at no more, and a flak tank loses you', () => {
+  for (const away of ['smoke', 'reach']) for (let n = 0; n < 6; n++) {
+    const { sim, squads: [[tank], [, , track]] } = field({ from: ['east', 'east'] }), p = sim.player, at = new Vector3(400, LEVEL + 90, 30);
+    const still = () => { p.flight.position.copy(at); p.flight.velocity.set(0, 0, 0); p.dmg.hull = p.dmg.hullMax; };
+    run(sim, 4 + n * 0.13, { each: still });
+    assert.ok(tank.near && track.near, 'both have you');
+    if (away === 'reach') at.y = 900;
+    else openCloud(sim.smoke, at.clone(), 'base');
+    run(sim, DT, { each: still }); // (you are in it from the step after)
+    const after = run(sim, 3, { each: still }).filter((e) => (e.type === 'flakFire' || e.type === 'shot') && [tank.ship.id, track.ship.id].includes(e.id) && e.kind !== 'explosive');
+    assert.deepEqual([after.length, tank.near, track.near], [0, null, null], `${away} ${n}`);
+  }
+});
+
 test('squads: two tanks, then a siege gun or a flak tank in turn; the three jobs in turn; the hulls and speeds of the table', () => {
   assert.deepEqual([0, 1, 2].map((n) => squadOf(n)[2]), ['siegegun', 'flaktank', 'siegegun']);
   assert.deepEqual(JOBS.map(([first]) => first), ['tower', 'gun', 'building']);

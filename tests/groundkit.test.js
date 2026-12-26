@@ -56,12 +56,14 @@ test('its shots leave the muzzles it is drawn with, at any turn and lift of its 
     const mesh = build(id), scale = plan.foot / GROUND[id].foot, rng = createRng(7);
     const ship = { plan, flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }, pivots: createPivots(plan) };
     for (let n = 0; n < 6; n++) {
-      const v = plan.pivots[0];
-      ship.pivots[0].yaw = rng.range(...(v.yaw ?? [-Math.PI, Math.PI]));
-      ship.pivots[0].pitch = rng.range(...v.pitch);
-      mesh.userData.setPivot(0, ship.pivots[0].yaw, ship.pivots[0].pitch, 0);
+      plan.pivots.forEach((v, i) => {
+        const turned = ship.pivots[i];
+        turned.yaw = rng.range(...(v.yaw ?? [-Math.PI, Math.PI]));
+        turned.pitch = rng.range(...v.pitch);
+        mesh.userData.setPivot(i, turned.yaw, turned.pitch, 0);
+      });
       const points = stood(mesh);
-      for (const g of v.guns) {
+      for (const g of plan.pivots.flatMap((v) => v.guns)) {
         const muzzle = gunPoint(ship, g, new THREE.Vector3());
         const near = Math.min(...points.map((p) => p.distanceTo(muzzle)));
         assert.ok(near < ({ smokegun: 1.35, 'hegemony siegegun': 0.8, 'compact siegegun': 0.95, 'compact tank': 1.05 }[id] ?? 0.7) * scale /* (a mouth is that wide: the mortar's, a smoke gun's, a siege gun's, and between a Compact tank's two rails) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
