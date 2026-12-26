@@ -136,7 +136,7 @@ function hull(k, mass) {
 /** A six-cornered section of a blade at x: from y0 to y1, sharp before and behind. */
 const edged = (x, y0, y1, z0, z1) => { const y = (y0 + y1) / 2, a = (z1 - z0) * 0.3; return [[x, y0, z0 + a], [x, y, z0], [x, y1, z0 + a], [x, y1, z1 - a], [x, y, z1], [x, y0, z1 - a]]; };
 
-/** The long blade raked up and back on the left, the short cheek on the right, each carrying three berths. */
+/** The long blade raked up and back on its right, the short cheek on its left, each carrying three berths. */
 function cheeks(k, mass) {
   mass([edged(15, -12, 11, -7, 15), edged(28, -8, 10, -5.5, 14), edged(40, -1, 15, -1.5, 14), edged(50, 9, 17.5, 4, 14), edged(58, 17, 18.6, 11, 14)], { salt: 40, stripe: (j) => j === 1 });
   mass([edged(-15, -12, 11, -7, 15), edged(-27, -13, 9.5, -5, 13), edged(-37, -9, 4, -1, 12), edged(-45, -10, -5, 4, 11)], { salt: 60, stripe: (j) => j === 0 });

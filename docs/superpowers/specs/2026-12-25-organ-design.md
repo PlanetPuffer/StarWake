@@ -482,8 +482,8 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
     times as fast as another warship's pieces, or it would not be seen on something so big. Its satellites burst through the fall.
   - The rig takes 28 moving parts a ship and the turrets need 26, so the docked satellites' own small cannons are drawn still. PR 3
     draws the loose ones as their own.
-  - One turret moved from under the prow to over it, the one at the blade's tip stands some 47 farther out and three stand 2 or 3
-    higher than in the mockup, so that none's barrels touch the hull and at least one bears on you from every way round.
+  - One turret moved from under the keel's aft end to the top of the stern, the one at the blade's tip stands some 47 farther out
+    and three stand 2 or 3 farther out than in the mockup, so that none's barrels touch the hull and at least one bears on you from every way round.
   - Low down, some turrets have the fort itself in their way on one side. PR 2 must check the line past the hull before one fires.
   - The side jets leave aft, as drawn: they are seen from beside and behind it, hardly from in front.
   - A horn is solid straight across its mouth: a shot into it bursts there.
