@@ -2,7 +2,7 @@
 // buildShipMesh gives any ship, and its own motion, its racks' rounds, its far version and where its guns are seen.
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
-import { createMoves, easeState, restState } from '../gen/shipkit/motion.js';
+import { DRIVEN, createMoves, easeState, restState } from '../gen/shipkit/motion.js';
 import { woundsFrom } from '../gen/shipkit/spots.js';
 import { assembleKitShip, hurtHull, paintsOf, shipMaterial } from './kitship.js';
 import { bandsOf, get, gunOf, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
@@ -23,6 +23,7 @@ const TEARS = 0.2, MENDS = 1.2; // seconds for a new hurt to come most of the wa
 const IDLE_FLAME = 1.2;      // a ship's flame as it is built, before it is read
 const IDLE_LEVEL = 0.15;     // a defence's glow as it is built, before it is told
 const COOLS = 1.6;           // a defence's warning dies away this much of itself a second, once what it warned of is done
+const WHIRL = 13, RUNS_UP = 0.18; // a flak vehicle's barrels go round this fast (radians a second), and take about this long to (s)
 const CORE_SPIN = 0.5;       // a shield generator's core goes round this fast (radians a second)
 
 const share = (v, a, b) => (b > a ? Math.min(1, Math.max(0, (v - a) / (b - a))) : 0);
@@ -69,6 +70,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   const state = restState(); // (its own motion set as its hull rests, once one is built)
   if (ground) Object.assign(state, { charge: 0, turn: 0, walk: 0, act: 0, time: plan.radius * 31 }), // each breathes out of step with its neighbours
     (state.turrets[0].pitch = ground.rest);
+  const vehicle = ground?.vehicle ?? null; // an attacker's (gen/shipkit/vehicles.js)
+  if (vehicle) Object.assign(state, DRIVEN());
+  let firing = false, whirl = 0; // whether its flak guns are at it, and how fast their barrels go round
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
   const group = new THREE.Group(), model = new THREE.Group();
@@ -99,6 +103,16 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     v.moves.hide('drone', !docked);
     model.add(v.object);
     return v;
+  }
+
+  /** What of a vehicle goes on by itself: its flak barrels run up and down, and one that hovers sways, till it digs itself in. */
+  function roll(dt) {
+    whirl += ((firing ? WHIRL : 0) - whirl) * (1 - Math.exp(-dt / RUNS_UP));
+    state.spin = (state.spin + whirl * dt) % (Math.PI * 2);
+    if (!vehicle.hovers) return;
+    const dug = vehicle.kind === 'siegegun' ? state.act : 0, t = state.time;
+    model.position.y = 0.2 * Math.sin(t * 1.9) * (1 - dug) - 0.5 * dug;
+    model.rotation.set(0.012 * Math.sin(t * 1.3) * (1 - dug), 0, 0.018 * Math.sin(t * 1.7) * (1 - dug));
   }
 
   /** Stand the shown version as the ship is now. */
@@ -183,6 +197,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       if (ground) { // a defence flies nowhere: its warning dies away, and a generator's core goes round
         state.charge = Math.max(ground.charge(level), state.charge - COOLS * dt);
         if (!calm()) state.time += dt; // what grows breathes
+        if (vehicle) roll(dt);
         if (ground.spins) state.turn = (state.turn + CORE_SPIN * dt) % (Math.PI * 20);
         return;
       }
@@ -219,6 +234,13 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     /** A ground gun's own motion at `to` of the way (0 to 1; see ground.js GROUND). */
     setAct(to) {
       state.act = to;
+    },
+    /** A vehicle's guns after `shots` in all, the last `kick` (0 to 1) of the way back; `at` it or resting: its belts run on and the barrel that fired jabs. */
+    setFire(shots, kick, at) {
+      state.feed = shots * 0.35;
+      state.jab.fill(0);
+      if (shots > 0) state.jab[Math.floor(((shots - 1) % vehicle.main) / vehicle.abreast)] = kick;
+      firing = at;
     },
     setPivot(k, yaw, pitch, kick) {
       const t = state.turrets[k], full = plan.pivots[k].kick;

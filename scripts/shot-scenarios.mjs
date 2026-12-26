@@ -6275,7 +6275,7 @@ export const SCENARIOS = {
     },
   },
   basefight: {
-    describe: "your base under attack on the ground (Tab+A), its vehicles stand-ins: the way in, the guns at work, a dropship over a landing ground from the wall, and the dome",
+    describe: "your base under attack on the ground (Tab+A): the way in, the guns at work, a dropship over a landing ground from the wall, and the dome",
     steps: ({ side, sector }) => [
       ...launchRun(side, Math.max(sector, 10)), ...invincible,
       { call: `starwake.attackBase() || 'FAIL: no attack'` },

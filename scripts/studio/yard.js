@@ -1,0 +1,66 @@
+// The page side of round.mjs, beside the studio's stage (stage.js builds the models): a place to stand several at once,
+// Cairn's ground under its own sun, open space or a planet, and `window.yard.shot`, one picture of them.
+import * as THREE from 'three';
+import { topAt } from '../../src/gen/baseplan.js';
+
+const X = 420, Z = -10, shown = new Set();
+let cairn = null, sun = null, was = null;
+
+/** Cairn's landing ground, east of the town, in the dock: places are [x, up, z] from it. */
+function onCairn() {
+  const { gfx } = starwake, y = topAt(X, Z);
+  starwake.showBase('middle', 'wide');
+  gfx.scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) sun = o; });
+  was = sun.position.clone().sub(sun.target.position);
+  cairn = { at: (p) => new THREE.Vector3(X + p[0], y + p[1], Z + p[2]), turn: new THREE.Quaternion(), yaw: Math.PI / 2 };
+}
+const stage = () => cairn ?? { at: window.studio.at, turn: window.studio.turn, yaw: 0 };
+
+/** A model's size at rest, and whether it has a ground of its own to stand on. */
+const size = (name) => { const m = window.studio.made(name); return { x: m.size.x, y: m.size.y, z: m.size.z, grounded: m.model.ground !== undefined }; };
+
+/**
+ * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, scale, state, on: the index of the one it rides in, `at` then
+ * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
+ * `words` ([title, line]) at its foot. `near` ([x, z], half): the sun's shadows drawn fine about there.
+ */
+function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null }, [w, h]) {
+  const { gfx } = starwake, place = stage(), stood = [], used = new Map();
+  for (const m of shown) gfx.scene.remove(m.holder);
+  shown.clear();
+  for (const t of things) {
+    const n = used.get(t.name) ?? 0;
+    used.set(t.name, n + 1);
+    const m = window.studio.made(t.name, n ? `${t.name} ${n}` : t.name), own = new THREE.Quaternion().setFromEuler(new THREE.Euler(t.pitch ?? 0, t.yaw ?? 0, 0, 'YXZ'));
+    m.set(t.state);
+    m.holder.scale.setScalar(t.scale ?? 1);
+    if (t.on === undefined) { m.holder.position.copy(place.at(t.at)); m.holder.quaternion.copy(place.turn).multiply(own); }
+    else { const host = stood[t.on], unit = host.model.unit ?? 1; m.holder.position.set(...t.at).multiplyScalar(unit).applyQuaternion(host.holder.quaternion).add(host.holder.position); m.holder.quaternion.copy(host.holder.quaternion).multiply(own); }
+    gfx.scene.add(m.holder);
+    shown.add(m);
+    stood.push(m);
+    m.holder.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (cairn) {
+    const half = near?.[1] ?? 540, mid = near ? cairn.at([near[0][0], 0, near[0][1]]) : sun.target.position.clone();
+    sun.position.copy(mid).add(was); sun.target.position.copy(mid); sun.target.updateMatrixWorld();
+    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half }); sun.shadow.camera.updateProjectionMatrix();
+    gfx.renderer.shadowMap.needsUpdate = true;
+  }
+  const cam = gfx.camera;
+  cam.clearViewOffset(); cam.position.copy(place.at(eye)); cam.up.set(0, 1, 0).applyQuaternion(place.turn); cam.lookAt(place.at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  starwake.view.redraw();
+  gfx.render();
+  const c = (shot.c ??= document.createElement('canvas')); c.width = w; c.height = h;
+  const g = c.getContext('2d'), { width: W, height: H } = gfx.renderer.domElement, k = Math.min(W / w, H / h) / zoom;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(gfx.renderer.domElement, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k, 0, 0, w, h);
+  if (words) {
+    g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 10;
+    words.forEach((line, i) => { g.font = `${i ? 500 : 700} ${Math.round(h * (i ? 0.043 : 0.055))}px system-ui`; g.fillText(line, w * 0.03, h * (0.885 + 0.062 * i)); });
+    g.shadowBlur = 0;
+  }
+  return c.toDataURL('image/jpeg', 0.93);
+}
+
+window.yard = { onCairn, size, shot, yaw: () => stage().yaw };

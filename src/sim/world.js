@@ -5,8 +5,8 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
-import { OVARCH_GROWN, ROLE_RADIUS, planShip, planStation } from '../gen/shipplan.js';
-import { DEFENCE_PAINTS, RAIDER_FINISH, broodPaint, convoyPaint, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
+import { OVARCH_GROWN, ROLE_RADIUS, planAttackDropship, planBaseFlak, planShip, planStation, planVehicle } from '../gen/shipplan.js';
+import { DEFENCE_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { growthPlan, overgrow } from '../gen/fusion.js';
@@ -51,9 +51,8 @@ import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './match
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { createBaseTerrain } from './baseground.js';
 import { DROPS_MOST } from './baseattack.js';
-import { DROPSHIP_FIRE, DROPSHIP_HULL, FIGHT_START, createBaseFight, towerFire } from './basefight.js';
-import { STAND_IN } from './standins.js';
-import { SIEGE, baseFire, fallTo, siegeSpot } from './baseguns.js';
+import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_RADIUS, FIGHT_START, createBaseFight, towerFire } from './basefight.js';
+import { FLAK_GROUND, SIEGE, baseFire, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { INCURSION_PAY, alienWorld, bloomHeld, homeGround, raiderSide } from './territory.js';
 import { GROUND } from '../gen/shipkit/ground.js';
@@ -256,6 +255,7 @@ export const POINTS = Object.freeze({
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, fieldgun: 275, repairrig: 300, smokegun: 275,
+  vehicle: 300, // an attacker's on your base's ground
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 0, anvil: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
@@ -1567,9 +1567,9 @@ export function createSim({
      * (the radar) is a `caller`, hit out to TARGET_HIT as a target is (and marked: a beacon and a HUD marker of its
      * own). On a `floor` (a district's stand's top) it stands upright at that height. `paint`, its palette in place of
      * its look's (a convoy's, see placeConvoy). `yaw`, the way it faces in place of its look's. `side`, whose it is, not
-     * fenced off from the other sides: one of the Bloom's on its own pilot's ground, your base's guns. Ground targets do not count toward MAX_ENEMIES. Null off a surface.
+     * fenced off from the other sides: one of the Bloom's on its own pilot's ground, your base's guns. `body`, its plan in place of its look's. Ground targets do not count toward MAX_ENEMIES. Null off a surface.
      */
-    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, guard = false, floor = null, paint = null, yaw = null, side = null } = {}) {
+    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, guard = false, floor = null, paint = null, yaw = null, side = null, body = null } = {}) {
       if (!terrain) return null;
       const up = floor === null ? terrain.normalAt(x, z, new Vector3()) : UP.clone(); // upright on a stand's flat top
       const heading = new Quaternion().setFromAxisAngle(up, yaw ?? (look / 0x100000000) * Math.PI * 2)
@@ -1579,7 +1579,7 @@ export function createSim({
       const caller = guard && ROLE_STATS[role].calls === true;
       const at = new Vector3(x, floor ?? terrain.surfaceAt(x, z), z);
       const colours = paint ?? (role === 'truck' || role === 'railcar' ? convoyPaint(raiders, terrain.plan.biome) : Object.hasOwn(GROUND, role) ? { ...DEFENCE_PAINTS[raiders] } : null); // a defence and a convoy's vehicle wear their holder's
-      const e = addEnemy(role, at, heading, look, { fenced: side === null, side: side ?? undefined, grow, paint: colours }); // a ground site fights only you, but one of a side whoever is against it
+      const e = addEnemy(role, at, heading, look, { fenced: side === null, side: side ?? undefined, grow, body, paint: colours }); // a ground site fights only you, but one of a side whoever is against it
       if (required || caller) e.radius = (e.plan.radius * TARGET_HIT) / HIT_SCALE; // what every hit test reads: TARGET_HIT of its look
       e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
       e.flight.velocity.set(0, 0, 0);
@@ -2240,21 +2240,21 @@ export function createSim({
   /** How the attackers' vehicles fire (see vehicles.js), each by its numbers `st`; `draws`, their own stream. */
   function vehicleArms(draws) {
     const way = new Vector3();
-    const bolt = (ship, from, dir, { damage, shot, reach }, radius) => {
+    const bolt = (ship, from, dir, { damage, shot, reach }, radius, kind = voiceOf(ship)) => {
       if (!sim.projectiles.spawn({ pos: from, vel: _w.copy(dir).multiplyScalar(shot), damage: damage * damageScale(ship), owner: 'enemy', life: (reach * 1.2) / shot, radius, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship) })) return;
-      emit({ type: 'shot', owner: 'enemy', friendly: false, id: ship.id, kind: voiceOf(ship), pos: from.clone(), dir: dir.clone() });
+      emit({ type: 'shot', owner: 'enemy', friendly: false, id: ship.id, kind, pos: from.clone(), dir: dir.clone() });
     };
-    /** The way from `from` to where `mark` will be, `spread` degrees off at most. */
-    const lead = (from, mark, { shot, spread }) => {
-      if (!leadTarget(from, mark.flight.position, mark.flight.velocity, shot, way)) way.copy(mark.flight.position);
-      return spreadDirection(way.sub(from).normalize(), spread, draws, way);
-    };
+    const spread = (dir, st) => spreadDirection(dir, st.spread, draws, way); // `st.spread` degrees off at most
     return {
-      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, 1.2),
-      light: (ship, from, mark, st) => bolt(ship, from, lead(from, mark, st), st, BOLT_RADIUS),
-      flak(ship, from, mark, st) {
-        lead(from, mark, st);
-        sendFlak(ship, from, way, { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot }, (st.reach * 1.1) / st.shot, fireOf(ship));
+      /** The way from `from` to where `mark` will be, into `out`. */
+      lead(from, mark, { shot }, out) {
+        if (!leadTarget(from, mark.flight.position, mark.flight.velocity, shot, out)) out.copy(mark.flight.position);
+        return out.sub(from).normalize();
+      },
+      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, 1.2, 'explosive'), // (heard as a shell)
+      light: (ship, from, dir, st) => bolt(ship, from, spread(dir, st), st, BOLT_RADIUS),
+      flak(ship, from, dir, st) {
+        sendFlak(ship, from, spread(dir, st), { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot }, (st.reach * 1.1) / st.shot, fireOf(ship));
       },
       /** A siege gun's shell, over everything, down at `at` in `flies` seconds; the ring it bursts in is drawn as it comes. A shot brings it down. */
       lob(ship, from, at, flies, st) {
@@ -2274,18 +2274,18 @@ export function createSim({
     const looks = createRng(seed).fork('base looks'), side = ship.side ?? UNALIGNED, { by } = attack;
     const grown = (e, hull, shield) => { e.dmg = createDamageable({ hull, shield }); };
     return createBaseFight({
-      sim, emit, thing: standThing, down: (e) => destroy(e, null), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + 20 && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
-      stand: (role, x, y, z, yaw) => sim.spawnGround(role, x, z, BASE_LOOK, { objective: false, side, floor: y + GROUND_SINK, yaw, paint: { ...DEFENCE_PAINTS.base } }),
+      sim, emit, thing: standThing, down: (e) => destroy(e, null), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + DROPSHIP_RADIUS && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
+      stand: (role, x, y, z, yaw) => sim.spawnGround(role, x, z, BASE_LOOK, { objective: false, side, floor: y + GROUND_SINK, yaw, paint: { ...DEFENCE_PAINTS.base }, body: role === 'flak' ? planBaseFlak(createRng(BASE_LOOK)) : null }),
       hull: (e, times) => grown(e, ROLE_STATS[e.role].hull * times, ROLE_STATS[e.role].shield * times), // the same whoever you fly for
       dome: (e, times) => sim.domes.push({ ...createDome(new Vector3(e.flight.position.x, LEVEL, e.flight.position.z), DOME_REACH, [{ id: e.id, from: e.flight.position.clone() }], times), yours: true }),
       dropship(at, facing) {
-        const e = addEnemy('dropship', at, facing, looks.int(0, 0xffffffff), { side: by, paint: pickSidePalette(looks, by, 'dropship') });
+        const look = looks.int(0, 0xffffffff), e = addEnemy('dropship', at, facing, look, { side: by, body: planAttackDropship(createRng(look), DROPSHIP_RADIUS), paint: pickSidePalette(looks, by, 'dropship') });
         grown(e, e.dmg.hullMax * DROPSHIP_HULL, e.dmg.shieldMax * DROPSHIP_HULL);
         e.ai.power = DROPSHIP_FIRE * sim.difficulty.damage;
         return theirs(Object.assign(e, { ofLanding: true }));
       },
-      vehicle(hull, x, z, yaw) {
-        const e = sim.spawnGround(STAND_IN, x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, paint: { ...DEFENCE_PAINTS[by] } });
+      vehicle(kind, hull, x, z, yaw) {
+        const e = sim.spawnGround('vehicle', x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, body: planVehicle(looks, by, kind), paint: { ...VEHICLE_PAINTS[by] } });
         grown(e, hull * sim.difficulty.hull, 0);
         return theirs(Object.assign(e, { ofLanding: true }));
       },
@@ -5063,12 +5063,13 @@ export function createSim({
    * hulks, each a sphere of HULK_FILL of its reach, drifting with HULK_MOMENTUM of the ship's velocity plus HULK_KICK
    * outward; one that would be born on a living ship (which it would crash into) stays a chunk, though a boss's own
    * parts, which go down with it (see bossDown), never stop it. Past MAX_WRECK_HULKS the oldest start their fade. In a
-   * fleet battle it keeps none: a big ship's wreck `stays`, scenery nothing meets, burning where it fell (see render/wreckage.js).
+   * fleet battle it keeps none: a big ship's wreck `stays`, scenery nothing meets, burning where it fell (see render/wreckage.js); so
+   * does an attacker's vehicle's, which `lies` on the ground, that far under its middle.
    */
   function breakUp(ship) {
     const f = ship.flight, velocity = (ship.mount?.host ?? ship).flight.velocity.clone();
     if (ship.plan.breaks) return { ...fallApart(ship), quaternion: f.quaternion.clone(), velocity };
-    const kind = wreckClass(ship, !terrain), stays = battle !== null && kind === 'big';
+    const kind = wreckClass(ship, !terrain), lies = ship.role === 'vehicle' ? ship.plan.foot : null, stays = lies !== null || (battle !== null && kind === 'big');
     const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
     const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, stays ? 0 : WRECK_HULKS[kind]);
     const ships = keep.length ? shipsHere().filter((s) => s.alive && s.mount?.host !== ship) : [];
@@ -5084,7 +5085,7 @@ export function createSim({
     }
     crowdWrecks();
     if (keep.length) rebuildObstacleGrid();
-    return { quaternion: f.quaternion.clone(), velocity, cells, stays };
+    return { quaternion: f.quaternion.clone(), velocity, cells, stays, lies };
   }
 
   /** Past MAX_WRECK_HULKS hulks the oldest go. */
@@ -8524,6 +8525,7 @@ export function createSim({
     lob: lobMine,
     siege: lobSiege,
     popShot: firePopup,
+    flakLow: fireFlakLow,
     wallWarn: (ship) => emit({ type: 'flakWall', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone(), radius: FLAK_WALL.blast, life: FLAK_WALL.light + FLAK_WALL.fly, ...forMate(ship, 'wall') }),
     wall: fireWall,
     smokeMark: (ship) => emit({ type: 'smokeMark', id: ship.id, friendly: ship.friendly, from: gunPoint(ship, 1, new Vector3()), pos: ship.ai.place.at.clone(), life: SMOKE_TELL + ship.ai.place.flies, ...forMate(ship, 'smoke') }),
@@ -11032,6 +11034,13 @@ export function createSim({
     const from = gunPoint(ship, 0, new Vector3()), way = barrel(ship, 0, new Vector3());
     const st = { damage: POPUP.damage * damageScale(ship), blast: POPUP.blast, fuse: POPUP.fuse, speed: POPUP.speed, size: 2, fall: overWall(ship, from, way, POPUP.speed) };
     if (sendFlak(ship, from, way, st, (POPUP.reach * 1.2) / POPUP.speed, fireOf(ship))) ship.pivots[0].fired = sim.time;
+  }
+
+  /** A flak gun of your base's sends a shell from the next of its barrels at its mark on the ground (see baseguns.js flakLow). */
+  function fireFlakLow(ship) {
+    const gun = ship.gunIndex++ % ship.plan.guns.length, from = gunPoint(ship, gun, new Vector3()), way = barrel(ship, 0, new Vector3()), { damage, blast, fuse, speed } = FLAK_GROUND;
+    const st = { damage: damage * damageScale(ship), blast, fuse, speed, fall: overWall(ship, from, way, speed) }, flat = Math.max(0.1, Math.hypot(way.x, way.z));
+    if (sendFlak(ship, from, way, st, FLAK_GROUND.reach / (speed * flat) + 0.5, fireOf(ship))) ship.pivots[0].fired = sim.time;
   }
 
   /** A smoke gun lobs its bomb at the place it has marked (see smoke.js): it flies over every ship, and bursts there. */

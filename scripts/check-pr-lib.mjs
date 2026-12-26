@@ -77,6 +77,32 @@ export function limitChanges(changes, ranges = {}) {
     ...[...found.filter(banded), ...found.filter((c) => !banded(c))].map((c) => `${banded(c) ? 'BANDS ' : ''}${c.file} ${c.sign}${c.text}`)];
 }
 
+// What a public repository must not hold, by its shape alone: a home folder, a scratch or temporary folder, an email address.
+const PRIVATE = [
+  /(?:\/(?:Users|home)\/|\b[A-Za-z]:\\+Users\\+)[A-Za-z0-9._-]+/,
+  /\/private\/(?:tmp|var\/folders)\/|\/tmp\/claude|AppData\\+Local\\+Temp/,
+  /[\w.+-]+@(?!(?:[\w-]+\.)*(?:example|users\.noreply\.github)\.)(?:[\w-]+\.)+(?!(?:png|jpe?g|svg|gif|webp)\b)[a-z]{2,}\b/i,
+];
+/** The added lines of `changes` (see parseDiff) that must not be public, as `file:line: text`. */
+export const privateLines = (changes) => changes.filter((c) => c.sign === '+' && PRIVATE.some((p) => p.test(c.text)))
+  .map((c) => `${c.file}:${c.line}: ${c.text.trim()}`);
+
+const NUMBER = /(?<![\w.])\d+(?:\.\d+)?(?:e\d+)?/g;
+/**
+ * The test lines of `changes` whose numbers against a limit moved: an assertion, a comparison or a constant in capitals
+ * that reads the same before and after but for its numbers, as `file: was -> is`.
+ */
+export function movedLimits(changes) {
+  const limit = (c) => /^tests\//.test(c.file) && /\bassert\b|[^=<>-][<>]=?\s*-?\d|\bconst\s+[A-Z][A-Z0-9_]+\s*=/.test(c.text) && !/^\s*\/\//.test(c.text);
+  const shape = (c) => `${c.file}|${c.text.trim().replace(NUMBER, '#')}`;
+  const added = new Map();
+  for (const c of changes) if (c.sign === '+' && limit(c)) added.set(shape(c), [...(added.get(shape(c)) ?? []), c.text.trim()]);
+  return changes.filter((c) => c.sign === '-' && limit(c)).flatMap((c) => {
+    const is = added.get(shape(c))?.shift();
+    return is === undefined || is === c.text.trim() ? [] : [`${c.file}: ${c.text.trim()} -> ${is}`];
+  });
+}
+
 const imports = (source, dir) => [...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g)]
   .map((m) => posix.normalize(posix.join(dir, m[1])));
 const isSlow = (file) => isPerf(file) || /^tests\/curve[^/]*\.test\.js$/.test(file);

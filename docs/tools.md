@@ -106,6 +106,15 @@ whole. Each tool's own header says more.
 - `node tests/tools/mapfit.mjs [WxH ...] [--five] [--runs n]`: how a warp's choices and the last three sectors flown fit on the war map, for the
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
+- `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]`: **every film of the game**, from a
+  file that holds only its scenes (`scripts/film/scenes/`: `basefight`, `cairn-tour`, `ground-guns`; what a scene may use is
+  `scripts/film/kit.js`). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
+  under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`.
+- `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
+  model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
+  poses; on Cairn, in space or on a planet. The design file is described in `scripts/studio/round.mjs`.
+- `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
+  picture or film into the designs folder beside the repository, with its row in that folder's README (see that file).
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
   new or changed model here** instead of writing a stage in a mockup folder: a sheet a model (the standard views, its
   poses, beside your ship) and films, by the game's own renderer, sky, light and ground, with the drawing check, lightness,
@@ -206,17 +215,16 @@ whole. Each tool's own header says more.
 - `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed] [--flit] [--leave <role>]`: what a
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
-- `node tests/tools/groundfilm.mjs <out folder> --guns <role,role>`: ground defences as a player meets them, filmed in
-  the built game (needs ffmpeg), `--slow` to see what they do, or with `--near` each close by at given seconds of its fight.
+- `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
+  `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
 - `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--plus none,flak:3]`: the attack on your base flown to its
   end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, the base's share and what more of a
   defence is worth (see that file); for any number of that fight. Many fights: `npm run remote -- basefight`.
 - `node tests/tools/basepace.mjs [--runs 600]`: how often your base is attacked, by pilot and length of run, what a skipped attack breaks and
   what fixing it costs against the pay of defending, and what ten runs of skipping cost; for a change to what brings one or to any price of
   the base. The model is `tests/basepacekit.js`.
-- `node tests/tools/basefilm.mjs <out folder> [--stills] [--only wall,fall] [--html x.html] [--rate 60]`: the attack on your base on the
-  ground, a film of 55 s from the built game with captions (needs ffmpeg): the way in, dropships on two sides, your guns, a raid, the wall,
-  a tank at the tower, the win, the fall; for a change to how that fight looks.
+- `npm run film -- basefight <out folder>` (was `basefilm`): the attack on your base on the ground, a film of 56 s with
+  captions: the way in, dropships on two sides, your guns, a raid, the wall, a tank at the tower, the win, the fall.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.

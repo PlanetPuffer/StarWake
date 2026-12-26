@@ -2,7 +2,7 @@
 // which tests relate to a changed file, the PR's own "Not checked" and the report's length.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, notChecked, parseDiff, relatedTests, report } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -60,4 +60,19 @@ test('the report is at most forty lines and each section says what it cut', () =
   assert.ok(out.includes('authors: me'));
   const kept = report({ head: ['h'], sections: [['bands', many(20, 'band'), true], ['files', many(30, 'area')], ['r', many(30, 'r')]] });
   assert.ok(kept.includes('  band 19'), 'a kept section is cut after the others');
+});
+
+test('lines added that must not be public are found, whatever the name in them', () => {
+  const home = ['', 'Users', 'someone', 'work'].join('/'), mail = ['some.one', 'firm.co.uk'].join('@'), windows = ['C:', 'Users', 'a.b', 'Desktop'].join('\\');
+  const lines = [`+see ${home}`, `+mail ${mail}`, `+${windows}`, `+out to ${['', 'private', 'tmp', 'x'].join('/')}`,
+    '+npm i three@0.170.0 and @types/node icon@2x.png', '+/Users/<name>/ is a placeholder', `-was ${home}`];
+  const got = privateLines(parseDiff(diff('docs/a.md', '1', '1,6', ...lines)));
+  assert.deepEqual(got.map((l) => l.split(':').slice(0, 2).join(':')), ['docs/a.md:1', 'docs/a.md:2', 'docs/a.md:3', 'docs/a.md:4']);
+});
+
+test('a changed test whose numbers against a limit moved is named', () => {
+  const moved = diff('tests/a.test.js', '3,2', '3,2', '-  assert.ok(ms < 4, `took ${ms}`);', '-const MOST = 12;', '+  assert.ok(ms < 9, `took ${ms}`);', '+const MOST = 12;');
+  const other = diff('tests/b.test.js', '3', '3', '-  const at = place(4);', '+  const at = place(5);');
+  const reworded = diff('tests/c.test.js', '3', '3', '-  assert.equal(n, 2);', '+  assert.equal(count, 2);');
+  assert.deepEqual(movedLimits(parseDiff([moved, other, reworded].join('\n'))), ['tests/a.test.js: assert.ok(ms < 4, `took ${ms}`); -> assert.ok(ms < 9, `took ${ms}`);']);
 });

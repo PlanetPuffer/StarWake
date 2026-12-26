@@ -24,6 +24,7 @@ const SMOKE_RATE = 12;             // …this many puffs a second
 const SMOULDER = 3;                // a hulk chunk smoulders this many puffs a second
 const SCORCH = 0.55;               // a machine's chunk's colours, darkened by fire (a creature's are flesh, unburnt)…
 const ICHOR_LIFE = 1.4;            // a creature's chunk bleeds ichor in place of smoke, each puff lasting this long (s)
+const CHARRED = 0.3;               // …more, one that lies burnt out on the ground (a vehicle's)…
 const SCORCH_SPREAD = [0.7, 1.1];  // …and varied per triangle
 
 const range = ([lo, hi]) => lo + Math.random() * (hi - lo);
@@ -151,7 +152,7 @@ export function createWreckage(group, effects, sun, warships) {
     raise: fallen.raise,
     break(entry, ev) {
       const w = ev.wreck, flesh = entry.ship.palette.finish === 'flesh';
-      let pieces = cutMesh(entry.mesh, w.cells, flesh ? 1 : SCORCH).map((geometry, k) => ({ geometry, ...w.cells[k] })).filter((p) => p.geometry);
+      let pieces = cutMesh(entry.mesh, w.cells, flesh ? 1 : w.lies != null ? CHARRED : SCORCH).map((geometry, k) => ({ geometry, ...w.cells[k] })).filter((p) => p.geometry);
       if (w.stays && !flesh) pieces = fallen.add(ev.id, pieces, w, ev.pos, ev.size);
       pieces.forEach(({ geometry, ...cell }) => {
         const mesh = new THREE.Mesh(geometry, material);

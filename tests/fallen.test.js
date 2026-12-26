@@ -2,7 +2,7 @@
 // scenery, the last twelve of them, nothing solid; everywhere else a wreck is as it was.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Vector3 } from 'three';
+import { Box3, Group, Vector3 } from 'three';
 
 // Enough of a 2D canvas for the engine glow texture (see preview.test.js); there is no WebGL in node.
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -15,6 +15,7 @@ const { MAX_FALLEN } = await import('../src/render/fallen.js');
 const { forwardOf } = await import('../src/sim/flight.js');
 const { HULK_FADE } = await import('../src/sim/wreck.js');
 const { DT, arena, controls } = await import('./simkit.js');
+const { baseSim } = await import('./basefightkit.js');
 const { battleSector, capitalsOf, fly, launched } = await import('./battlekit.js');
 
 const named = (root, name) => { const out = []; root.traverse((o) => { if (o.name === name && o.visible) out.push(o); }); return out; };
@@ -126,6 +127,32 @@ test('one a capital flies into goes; one your Wake raises goes with it', () => {
   draw(1 / 30);
   assert.equal(named(root, 'fallen').length, 0);
   actors.dispose();
+});
+
+test("an attacker's vehicle is left burning where it was shot, down on the ground, and is gone before the next squad comes by; its models were built ahead", () => {
+  for (const [side, by] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
+    const sim = baseSim({ side, by, quiet: true }), root = new Group(), actors = createActors(sim, root);
+    let time = 0;
+    const draw = (s) => { for (let t = 0; t < s; t += 1 / 30) actors.sync(1 / 30, 1, (time += 1 / 30)); };
+    draw(1 / 30);
+    while (pending() > 0) buildSlices(100);
+    sim.baseFight.driven.setDown('east', { x: 412, z: -8 });
+    draw(1 / 30);
+    assert.equal(pending(), 0, 'nothing is built as they come');
+    for (const { ship } of [...sim.baseFight.vehicles]) {
+      const were = named(root, 'fallen').length;
+      sim.projectiles.spawn({ pos: ship.flight.position.clone(), vel: new Vector3(0, 0, 1), damage: 1e7, owner: 'player', life: 1, radius: 3 });
+      for (let i = 0; i < 6 && ship.alive; i++) sim.step(DT, controls(sim));
+      draw(1);
+      const all = named(root, 'fallen'), wreck = all.at(-1), low = new Box3().setFromObject(wreck).min.y, p = ship.flight.position;
+      assert.equal(all.length, were + 1, ship.plan.design);
+      assert.ok(Math.hypot(wreck.position.x - p.x, wreck.position.z - p.z) < 1, 'where it stood');
+      assert.ok(Math.abs(low - sim.terrain.surfaceAt(p.x, p.z)) < 1, `${ship.plan.design}: ${low - sim.terrain.surfaceAt(p.x, p.z)} off the ground`);
+    }
+    draw(60);
+    assert.equal(named(root, 'fallen').length, 0);
+    actors.dispose?.();
+  }
 });
 
 test('out of a fleet battle a wreck is as it was: hulks in the sim, nothing left burning', () => {

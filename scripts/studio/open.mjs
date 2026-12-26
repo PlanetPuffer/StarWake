@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../shot-lib.mjs';
-import { SKIES, STAGE, openGame, root, setScene } from '../../tests/tools/gamepage.mjs';
+import { SKIES, STAGE, openGame, openPage, root, setScene, toDock } from '../../tests/tools/gamepage.mjs';
 
 export { SKIES };
 
@@ -22,9 +22,10 @@ const LAND = (biome) => `
 
 /**
  * The studio with the design `module` (`MODELS`, and `FILMS` if it has them), and `before`'s models beside them under
- * their names with " (before)": `{ tab, sky(name, bearing), ground(biome), close() }`.
+ * their names with " (before)": `{ tab, sky(name, bearing), ground(biome), close() }`. `extra`: a page module bundled
+ * beside them; `dock`: the game left in the dock, not flown into a run.
  */
-export async function openStudio(module, { before = null, size = [640, 400], ratio = 1 } = {}) {
+export async function openStudio(module, { before = null, size = [640, 400], ratio = 1, extra = null, dock = false } = {}) {
   const from = (m) => JSON.stringify(resolve(m));
   // Your ship is always to hand, to set a design beside.
   const entry = `
@@ -32,16 +33,19 @@ export async function openStudio(module, { before = null, size = [640, 400], rat
     ${before ? `import { MODELS as BEFORE } from ${from(before)};` : 'const BEFORE = [];'}
     window.DESIGN = { FILMS: design.FILMS ?? [], MODELS: [...design.MODELS, ...BEFORE.map((m) => ({ ...m, name: m.name + ' (before)' })),
       { name: 'your ship', show: { kind: 'ship', role: 'wayfarer', fitted: null } }] };
-    import './stage.js';`;
+    import './stage.js';
+    ${extra ? `import ${from(extra)};` : ''}`;
   const { outputFiles: [{ text }] } = await build({ stdin: { contents: entry, resolveDir: join(root, 'scripts', 'studio') }, bundle: true, format: 'esm', minify: true, write: false, target: 'es2022', external: ['three', 'three/addons/*'], logLevel: 'error' });
   const file = join(root, 'dist', 'studio.html');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, readFileSync(join(root, 'src', 'index.template.html'), 'utf8').replace('/*BUNDLE*/', () => text.replace(/<\/script/gi, '<\\/script')));
   const browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
   try {
-    const tab = await openGame(browser, file, { size, ratio });
+    const tab = await (dock ? openPage : openGame)(browser, file, { size, ratio });
+    if (dock) await toDock(tab);
     return {
       tab,
+      browser,
       // STAGE stands the warships' stage; the studio stands its own after it.
       sky: (name, bearing) => setScene(tab, `window.warships = { stand: studio.stand }; ${STAGE(SKIES[name], bearing)}`),
       ground: (biome) => setScene(tab, LAND(biome)),
