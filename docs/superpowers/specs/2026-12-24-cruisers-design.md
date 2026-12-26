@@ -115,7 +115,7 @@ stand (a ship wakes once; it pays a quarter).
 # 4. Where it stands, and how it moves
 
 - **Over its capital's shoulder** *(Ruling)*: the Vigil 220 toward the enemy, 200 ahead and 280 above; the Bombard 150 toward, 260
-  astern and 300 above. The broadside lanes run below both, and neither blocks a bay.
+  astern and 340 above (it was 300, raised for the new Bastion's mast). The broadside lanes run below both, and neither blocks a bay.
 - **Stately** *(Owner)*: at most 2.2 times its capital's own crawl, turning 3° a second. It keeps its place as the capitals drift
   and never circles, dodges or runs.
 - **The Vigil lies as its capital lies; the Bombard points at its target**, since it is the gun. So the two navies look different

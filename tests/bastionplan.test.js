@@ -174,3 +174,23 @@ test('its broadside spots are on its flank and its core inside the hull, as the 
     for (const dz of [-30, 0, 30]) assert.ok(gapAt(new Vector3(0, y, z + dz)) < 0, 'its centreline point is inside');
   }
 });
+test('the hull still hides some of its small guns from a ship close in: the shot meets it on the way', () => {
+  // Less than the old ship gave, accepted until it is tuned (see the capital look spec's open list): a floor only.
+  const still = { hull, radius: hull.reach, flight: { position: new Vector3(), quaternion: new Quaternion() } }, n = 600;
+  let all = 0, hidden = 0, most = 0;
+  for (const m of BASTION.mounts.filter((p) => p.kind === 'pd')) {
+    const up = new Vector3(...m.up), muzzle = new Vector3(...m.pos).addScaledVector(up, m.size + 1);
+    let ways = 0, blocked = 0;
+    for (let i = 0; i < n; i++) { // every way above its deck, 150 off
+      const y = 1 - (2 * (i + 0.5)) / n, a = i * 2.399963, r = Math.sqrt(1 - y * y), d = new Vector3(r * Math.cos(a), y, r * Math.sin(a));
+      if (d.dot(up) <= 0) continue;
+      ways++;
+      blocked += shipHit(still, muzzle, new Vector3(...m.pos).addScaledVector(d, 150), 0.7, 1) !== null;
+    }
+    all += ways;
+    hidden += blocked;
+    most = Math.max(most, blocked / ways);
+  }
+  assert.ok(hidden / all > 0.1, `${(hidden / all).toFixed(2)} of the ways to them are shielded`);
+  assert.ok(most > 0.2, `the best hidden from ${most.toFixed(2)}`);
+});
