@@ -556,7 +556,7 @@ as §8's save, plus how it is seen (`pads`, `dark`, `shields`, a lot's `mending`
 pieces that changed, `rest()` frees the GPU in a run. The approved look's code is in `render/base/`. Behind the title and the
 hangar your ship stands on the strip over the free start. Shift+B in the dock steps through the free start, a middle base, the
 full one and a broken one; `npm run shot -- base --gpu` takes them all (drawn by
-software it works too, slowly);`gpuframe` has `base` and `basewall`.
+software it works too, slowly); `gpuframe` has `base` and `basewall`.
 
 Rulings:
 
