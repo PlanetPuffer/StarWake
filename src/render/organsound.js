@@ -177,8 +177,7 @@ export function createOrganSound(scene, { calm = () => lessMotion?.matches === t
   const fill = mesh('organ mouths', skins(), FILL_VERT, FILL, THREE.DoubleSide, 49);
 
   let fronts = [], fort = null, gone = 0; // those last seen, and when their fort fell: they fly on a moment as they fade
-  const order = [], _at = new THREE.Vector3();
-  const farther = (a, b) => b.off - a.off;
+  const order = Array(MOST).fill(null), offs = new Float64Array(MOST), _at = new THREE.Vector3();
   return {
     drawn, fill,
     sync(sim, time, late, poseOf, eye) {
@@ -191,19 +190,17 @@ export function createOrganSound(scene, { calm = () => lessMotion?.matches === t
       uniforms.uTime.value = now % 1000;
       uniforms.uCalm.value = calm() ? 0 : 1;
       // The farthest first, so that where two overlap the nearer lies over it.
-      while (order.length < Math.min(MOST, fronts.length)) order.push({ f: null, off: 0 });
-      let n = 0;
-      for (const f of fronts) {
-        if (n >= MOST) break;
-        order[n].f = f;
-        order[n].off = _at.copy(f.from).addScaledVector(f.dir, f.flown).distanceToSquared(eye);
-        n++;
+      const n = Math.min(MOST, fronts.length);
+      for (let i = 0; i < n; i++) {
+        const f = fronts[i], off = _at.copy(f.from).addScaledVector(f.dir, f.flown).distanceToSquared(eye);
+        let at = i;
+        for (; at > 0 && offs[at - 1] < off; at--) { offs[at] = offs[at - 1]; order[at] = order[at - 1]; }
+        offs[at] = off;
+        order[at] = f;
       }
-      for (let i = n; i < order.length; i++) order[i].off = -1;
-      order.sort(farther);
       const { aFrom, aDir, aKind } = shared;
       for (let i = 0; i < n; i++) {
-        const { f } = order[i], flown = Math.max(0, f.flown + f.speed * (on - late)), { kind } = f;
+        const f = order[i], flown = Math.max(0, f.flown + f.speed * (on - late)), { kind } = f;
         aFrom.setXYZW(i, f.from.x, f.from.y, f.from.z, flown);
         aDir.setXYZW(i, f.dir.x, f.dir.y, f.dir.z, left * clamp((REACH - flown) / FADES));
         aKind.setXYZW(i, kind.mouth, kind.size, kind.grows, kind === GREAT ? GAP : GAP * Math.max(0.55, SMALL.grows / GREAT.grows));
@@ -214,10 +211,10 @@ export function createOrganSound(scene, { calm = () => lessMotion?.matches === t
         m.visible = n > 0;
         m.geometry.instanceCount = n;
       }
-      if (n > 0) for (const a of [aFrom, aDir, aKind]) a.needsUpdate = true;
-      const pose = boss?.alive ? poseOf(boss) : null, { value } = uniforms.uCharge;
-      if (pose) charges(boss, now, value);
-      fill.visible = pose !== null && value.some((c) => c > 0.01);
+      if (n > 0) aFrom.needsUpdate = aDir.needsUpdate = aKind.needsUpdate = true;
+      const pose = boss?.alive ? poseOf(boss) : null;
+      if (pose) charges(boss, now, uniforms.uCharge.value);
+      fill.visible = pose !== null && swelling(boss.ai, now) > 0.01;
       if (fill.visible) {
         fill.position.copy(pose.position);
         fill.quaternion.copy(pose.quaternion);

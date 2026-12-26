@@ -17,9 +17,9 @@ import { frameOpen } from '../src/sim/launchdoors.js';
 import { BEAM, ballOf } from '../src/sim/maelstromfight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { guardsNow } from '../src/sim/stages.js';
-import { wayOutOf } from '../src/sim/organfront.js';
 import { TAIL_GUN } from '../src/sim/ghostfight.js';
 import { createEye } from './eyekit.js';
+import { offTheSound } from './organkit.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
@@ -398,12 +398,10 @@ export function dodgeStorm(sim, boss, mind) {
 }
 
 const HEARS = 0.35; // the ace hears an Organ's sound coming for this long before it turns
-/** The ace against an Organ (see PILOTS): out of a sound's way (organfront.js wayOutOf) once it has heard it, till it has gone by; else at its hull, turning back to the ring NEAR it. */
+/** The ace against an Organ (see PILOTS): out of a sound's way (organkit.js) once it has heard it; else at its hull, turning back to the ring NEAR it. */
 function aceOnOrgan(sim, boss, mind) {
-  const p = sim.player.flight, way = new Vector3(), left = wayOutOf(boss, sim.player, way);
-  mind.heard = left > 0 ? (mind.heard ?? 0) + DT : sim.time < mind.until ? mind.heard : 0;
-  if (left > 0 && mind.heard >= HEARS) Object.assign(mind, { jink: way, until: sim.time + left });
-  if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1 });
+  const p = sim.player.flight, out = offTheSound(sim, boss, mind, DT, { hears: HEARS });
+  if (out) return controls(sim, { aimDir: out, throttle: 1 });
   const toward = boss.flight.position.clone().sub(p.position), near = toward.length() < NEAR + 100;
   if (near) return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
   toward.normalize();

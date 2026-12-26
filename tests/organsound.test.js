@@ -3,6 +3,7 @@
 // and nothing that rocks or ripples for one who asked for less motion.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Session } from 'node:inspector/promises';
 import * as THREE from 'three';
 import { HORNS } from '../src/gen/warships/organlayout.js';
 import { bankLevels, rockOrgan, shoved } from '../src/render/organview.js';
@@ -110,12 +111,16 @@ test('killed by your own shot with sound in the air and in its mouths, it is dra
   assert.equal(scene.getObjectByName('organ fronts'), undefined, 'and taken away with the sector');
 });
 
-test('drawing it makes nothing: a chord in the air, ten thousand frames', () => {
-  const { boss, draw, on } = met();
+test('drawing it makes nothing but loose numbers: a chord in the air, ten thousand frames, what is swept up counted too', async () => {
+  const { boss, draw, on } = met(), session = new Session();
   while (boss.ai.fronts.length < 7) on(DT);
   for (let i = 0; i < 5000; i++) draw();
-  const before = process.memoryUsage().heapUsed;
+  session.connect();
+  await session.post('HeapProfiler.startSampling', { samplingInterval: 1024, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
   for (let i = 0; i < 10000; i++) draw();
-  const each = (process.memoryUsage().heapUsed - before) / 10000;
-  assert.ok(each < 200, `${each.toFixed(0)} bytes a frame`);
+  const { profile } = await session.post('HeapProfiler.stopSampling');
+  session.disconnect();
+  const made = ({ selfSize, children }) => children.reduce((n, c) => n + made(c), selfSize), under = (node) => (node.callFrame.functionName === 'sync' ? made(node) : node.children.reduce((n, c) => n + under(c), 0));
+  const each = under(profile.head) / 10000;
+  assert.ok(each < 400, `${each.toFixed(1)} bytes a frame`);
 });
