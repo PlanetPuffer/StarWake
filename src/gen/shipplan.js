@@ -1510,6 +1510,14 @@ function dropshipDesign(r) {
   return { design: 'dropship', parts, engines, guns, pivots, foot: 2.35 };
 }
 
+/** Where the drawn dropship's hull is (shipkit/raiders.js dropship), of its radius: its hold, a lift engine at each corner with the wing it hangs on, its tail; and how far its legs reach down. A new model brings its own. */
+const DROPSHIP_BOXES = [[0, 0, 0.09, 0.21, 0.16, 0.73], ...[[1, -0.29], [-1, -0.29], [1, 0.36], [-1, 0.36]].map(([s, z]) => [s * 0.33, 0.1, z, 0.13, 0.1, 0.15]), [0, 0.02, 0.91, 0.07, 0.07, 0.11]];
+const DROPSHIP_LEGS = 0.225;
+/** The dropship of an attack on your base, `radius` big: it is hit where it is drawn, not in a ball round it. */
+export function planAttackDropship(rng, radius) {
+  return { ...planShip(rng, 'dropship', radius), foot: DROPSHIP_LEGS * radius, boxes: DROPSHIP_BOXES.map((b) => b.map((v) => v * radius)) };
+}
+
 /**
  * A burner: a tracked rig with two fuel drums on its back and a stubby stack, a ring of nozzles low round its hull
  * that its fire leaves by (`sears`, each its place and the way it points), a pilot light glowing in each.

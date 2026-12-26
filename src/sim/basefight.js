@@ -23,6 +23,8 @@ const SQUAD = 3;
 export const DROPSHIP_FIRE = 0.6;
 /** They are armoured for an attack: this many times the hull and shield of one of those. */
 export const DROPSHIP_HULL = 1.75;
+/** …and are this big: each has three vehicles in its hold. */
+export const DROPSHIP_RADIUS = 45;
 /** You come out of the clouds here: past the drop, the town before you. */
 export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
