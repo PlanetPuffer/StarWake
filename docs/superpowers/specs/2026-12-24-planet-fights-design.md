@@ -350,6 +350,50 @@ Tab+W brings one to the ground you are on, each press the next shape; `npm run s
 - Its solids are moved each step in place (`refitHull` in `boss.js`): 14 for the body, 12 leg bones, the barrel.
 - **Garbage:** the gait makes about 35 bytes a step (it was 2,700) and the drawing about 600 a frame (4,000).
 
+## Built: step 2, the siege gun fights
+
+`src/sim/walkerfight.js` is its fight (its work, what wakes it, its knees and core, its pay, its fall), `src/sim/walkerattacks.js` its six
+attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds. Tab+W, then shoot it; `npm run shot -- walkerfight`,
+`npm run film -- siegefight`. The keep and the gantry are drawn but do not fight yet, and no planet has one.
+
+- **What wakes it:** any hit of yours (a knee, the shut core, its hull), or coming within 250 of its middle. Your wing's fire does
+  nothing to it until then. With you 900 off for ten seconds it goes back to its work, hurt as it is.
+- **Knees and core:** a knee is 160 and the core 720, both grown with the sector as every hull is. Any three knees, in any order, open the
+  core; the fourth and on are neither needed nor paid for. It pays half of what the planet's middle boss would: two fifths with the first
+  three knees, the rest with the core. One hull patch lies where it fell.
+- **While it fights you no new group of fliers comes.**
+
+**Departures from section 1:**
+
+- **The great shell** hits for 44 and bursts 30 wide (32 and 24 there): the real shell flies through real air, and at the spec's size a
+  ship that never turned was missed too often.
+- **It fires its great gun only at what it can bring it to,** in height as well as round. Above that its missiles begin (the spec had them
+  only for a ship higher over its back than out to its side). Between the two there was a height, 200 up and 150 out, that only its
+  turrets reached: a ship circling there lost 0.29 of a shield and hull a minute, and now loses 0.85 or more.
+- **On its knees it drags itself round** at 9 degrees a second, so the core cannot be shot from behind for free.
+- **Its damage no longer grows as a boss's does.** Its attacks hit for 1.3 times what the table says at every sector to 8, and 0.02 more
+  for each sector after, to 25 (it was 1.24 at sector 5, 1.38 at 8, 1.54 at 12). Its hull still grows. A bare damage curve made it too soft
+  at 5 and too hard at 12 for the same pilots.
+- **No live walker on a planet where a dead one lies,** as the landmarks' note asks: about a third of the deserts that would have one have the
+  dead one instead.
+
+**How hard it is.** Scripted pilots (`tests/walkerkit.js`) in the starting ship with a pulse gun and seekers, TABLE_FIGHTS:
+
+TABLE
+
+In other ships and with other guns, an average pilot at sector 8, 48 fights each:
+
+SHIPS
+
+With a wing called the average pilot won 77, 73 and 85% at 5, 8 and 12. `tests/walkerbalance.test.js` holds the limits, and that
+a ship circling anywhere round it, near, far, high or low, standing or on its knees, loses at least half its shield and hull a minute.
+Two faults of the hands themselves were mended first: they dived into the ground to leave its missiles, and did not see cliffs
+coming. The figures before are not to be compared with these.
+
+**Left alone it changes nothing:** `siteclear` gives the same tours, times and escapes as main on every planet at 5 and 9.
+
+**Costs:** COSTS
+
 ## Built: steps 8 and 9, new clouds and signs of war
 
 Drawing only: nothing in the sim changed. `src/render/skybake.js` draws the clouds' pictures on the GPU as a surface loads, `skyclouds.js` hangs them, `farwar.js` is the war, `surface.js` puts both over the ground. `npm run shot -- skies --gpu` shows every planet's from low down, among them and above them, and its war, on High and Low.
