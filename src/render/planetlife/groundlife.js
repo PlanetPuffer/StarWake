@@ -5,7 +5,7 @@ import { slowNoise } from './living.js';
 
 /** Per planet: how dark a cloud's shadow is and how much of the sky is cloud, and what the wind does. */
 const KINDS = {
-  rocky: { dark: 0.62, cover: 0.46, gust: 0.75 }, ocean: { dark: 0.55, cover: 0.4, gust: 0.7 }, desert: { dark: 0.3, cover: 0.36, blow: [0.95, 0.72, 0.44, 0.6] }, ice: { dark: 0.5, cover: 0.46, blow: [0.86, 0.93, 1.0, 0.75] },
+  rocky: { dark: 0.62, cover: 0.46, gust: 0.75 }, ocean: { dark: 0.55, cover: 0.4, gust: 0.7 }, desert: { dark: 0.3, cover: 0.36, blow: [0.86, 0.64, 0.38, 0.5] }, ice: { dark: 0.5, cover: 0.46, blow: [0.6, 0.68, 0.78, 0.6] },
   lava: { dark: 0.3, cover: 0.5, pulse: 1.5 }, alien: { dark: 0.5, cover: 0.46, pulse: 1.8 }, city: { dark: 0.5, cover: 0.46 },
 };
 export function groundLife(material, shared, { biome, wind }) {

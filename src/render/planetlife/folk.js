@@ -16,7 +16,7 @@ function build(b, terrain, home, look, deck) {
   const house = (x, z, turn, w, l, tall, roof) => {
     const y = spot(x, z), c = Math.cos(turn), s = Math.sin(turn), at = (a, h, q) => [x + a * c + q * s, y + h, z - a * s + q * c], low = deck === null ? -5 : 0;
     const box = (hw, hl, y0, y1, tint, top = tint) => { for (const [A, B] of [[[-hw, -hl], [hw, -hl]], [[hw, -hl], [hw, hl]], [[hw, hl], [-hw, hl]], [[-hw, hl], [-hw, -hl]]]) b.sheet([at(A[0], y1, A[1]), at(B[0], y1, B[1])], [at(A[0], y0, A[1]), at(B[0], y0, B[1])], { back: top, edge: tint }); };
-    if (deck !== null) { b.sheet([at(-w - 3, 0, -l - 3), at(-w - 3, 0, l + 3)], [at(w + 3, 0, -l - 3), at(w + 3, 0, l + 3)], { back: look.trim, under: look.wall, edge: look.trim }); for (const [p, q] of [[-w, -l], [w, -l], [-w, l], [w, l], [-w, 0], [w, 0]]) b.tube([at(p * 1.15, 0.6, q * 1.15), at(p * 1.3, -16, q * 1.3)], [0.55, 0.6], { sides: 5, back: look.wall }); }
+    if (deck !== null) { b.sheet([at(-w - 3, 0, -l - 3), at(-w - 3, 0, l + 3)], [at(w + 3, 0, -l - 3), at(w + 3, 0, l + 3)], { back: look.trim, under: look.wall, edge: look.trim }); for (const [p, q] of [[-w, -l], [w, -l], [-w, l], [w, l], [-w, 0], [w, 0]]) b.tube([at(p * 1.15, 0.6, q * 1.15), [at(p * 1.3, 0, q * 1.3)[0], Math.min(deck - 8, terrain.heightAt(at(p, 0, q)[0], at(p, 0, q)[2]) - 1), at(p * 1.3, 0, q * 1.3)[2]]], [0.55, 0.6], { sides: 5, back: look.wall }); }
     box(w, l, low, tall * 0.42, look.wall, look.trim);
     // A roof steep at the ridge and flaring at the eaves, its ridge rising to both ends.
     for (const e of [-1, 1]) { const q = [-1, -0.5, 0, 0.5, 1], ridge = q.map((v) => at(0, tall * (1 + 0.16 * v * v), v * l * 1.22)), mid = q.map((v) => at(e * w * 0.52, tall * 0.64, v * l * 1.2)), eave = q.map((v) => at(e * w * 1.42, tall * 0.36, v * l * 1.2)); const o = e > 0 ? [ridge, mid, eave] : [mid, ridge, mid]; if (e > 0) { b.sheet(mid, ridge, { back: roof, edge: roof, under: look.wall }); b.sheet(eave, mid, { back: look.trim, edge: roof, under: look.wall }); } else { b.sheet(ridge, mid, { back: roof, edge: roof, under: look.wall }); b.sheet(mid, eave, { back: roof, edge: look.trim, under: look.wall }); } void o; }
@@ -34,7 +34,7 @@ function build(b, terrain, home, look, deck) {
   for (let i = 1; i < put.length; i++) { // each to the nearest before it, by a walk or a path
     const [x, y, z] = put[i]; let to = put[0]; for (let k = 0; k < i; k++) if (Math.hypot(put[k][0] - x, put[k][2] - z) < Math.hypot(to[0] - x, to[2] - z)) to = put[k];
     const l = Math.hypot(to[0] - x, to[2] - z), nx = (-(to[2] - z) / l) * 1.5, nz = ((to[0] - x) / l) * 1.5, q = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => { const px = x + (to[0] - x) * t, pz = z + (to[2] - z) * t; return [px, deck === null ? terrain.heightAt(px, pz) + 0.8 : deck - 0.2, pz]; });
-    b.sheet(q.map(([a, h, c]) => [a - nx, h, c - nz]), q.map(([a, h, c]) => [a + nx, h, c + nz]), { back: look.trim, under: look.wall });
+    b.sheet(q.map(([a, h, c]) => [a - nx, h, c - nz]), q.map(([a, h, c]) => [a + nx, h, c + nz]), { back: look.wall, under: look.wall });
     if (i % 3 === 0) { const [a, h, c] = q[2]; b.tube([[a + nx, h - 1, c + nz], [a + nx, h + 6, c + nz]], [0.22, 0.16], { sides: 4, back: look.wall }); b.tube([[a + nx, h + 5.6, c + nz], [a + nx, h + 7, c + nz]], [0.8, 0.8], { sides: 6, back: 0xfff6dc, move: () => LAMP }); }
   }
   const [mx, my, mz] = [home.x + 14, spot(home.x + 14, home.z + 10), home.z + 10], fly = (p) => [0, 0, Math.max(0, (p.x - mx) / 16), 0];
@@ -56,7 +56,7 @@ const liner = () => {
   b.sheet([[0, 0.06, -0.28], [0, 0.18, -0.46]], [[0, 0.06, -0.46], [0, 0.17, -0.52]], { back: 0x3a7ac8 });
   return b.finish();
 };
-const LIT = 'varying float vLamp;', LIT_GLOW = 'totalEmissiveRadiance += vec3(0.92, 0.9, 0.74) * vLamp;';
+const LIT = 'varying float vLamp;', LIT_GLOW = 'totalEmissiveRadiance += vec3(0.62, 0.6, 0.48) * vLamp;';
 const GOING = `attribute vec4 aRound; attribute vec4 aGo; void goAt(float lag, out vec3 at, out vec3 way) { float a = aGo.x + aGo.y * uTime - lag * sign(aGo.y) / aRound.w; vec2 o = vec2(cos(a), sin(a)); at = vec3(aRound.x + o.x * aRound.w, aRound.y, aRound.z + o.y * aRound.w); way = vec3(-o.y, 0.0, o.x) * sign(aGo.y); }`;
 export function createFolk({ terrain, seed, shared }) {
   const { biome, liquid } = terrain.plan, look = LOOKS[biome], group = new THREE.Group(), gone = [], city = biome === 'city';
@@ -64,9 +64,9 @@ export function createFolk({ terrain, seed, shared }) {
   const r = createRng(seed).fork('folk'), places = [];
   if (look) {
     const level = liquid?.level ?? 0;
-    const spots = homes(terrain, seed, 'folk', { cell: 900, off: 260, tries: 40, round: 56, fits: (x, z, y, rough) => (biome === 'ocean' ? y < level - 3 && y > level - 13 && rough < 14 : rough < 20) }).near(0, 0, look.places, 2300);
+    const spots = homes(terrain, seed, 'folk', { cell: 900, off: 170, tries: 60, round: 56, fits: (x, z, y, rough) => (biome === 'ocean' ? y < level - 1.5 && y > level - 24 && rough < 26 : rough < 20) }).near(0, 0, look.places, 2300);
     const b = body();
-    for (const h of spots) { build(b, terrain, h, look, biome === 'ocean' ? level + 5 : null); places.push(h); }
+    for (const h of spots) { build(b, terrain, h, look, biome === 'ocean' ? level + 5 : null); places.push({ ...h, radius: 95 }); }
     if (spots.length) {
       const geometry = b.finish(); geometry.instanceCount = 1;
       const material = living(shared, { name: 'folk', options: { side: THREE.DoubleSide }, pars: LIT, place: 'vLamp = limb.w; vec3 objectNormal = normal; vec3 transformed = position; transformed.z += limb.z * 1.6 * sin(uTime * 3.0 - limb.z * 6.0);', glowPars: LIT, glow: LIT_GLOW });
@@ -79,7 +79,7 @@ export function createFolk({ terrain, seed, shared }) {
     if (![...Array(12).keys()].every((k) => terrain.heightAt(x + Math.cos(k * 0.524) * R, z + Math.sin(k * 0.524) * R) < liquid.level - 2)) continue;
     rounds.push([x, liquid.level, z, R, r.range(0, 6.28), (r.range(0, 1) > 0.5 ? 1 : -1) * (r.range(8, 12) / R), r.range(1, 1.5), i]); i++;
   }
-  if (city) for (let i = 0; i < 7; i++) { const R = r.range(420, 1100); rounds.push([r.range(-500, 500), terrain.mean + 300 + i * 34, r.range(-500, 500), R, r.range(0, 6.28), (i % 2 ? 1 : -1) * (30 / R), r.range(90, 170), i]); }
+  if (city) for (let i = 0; i < 12; i++) { const R = r.range(420, 1200); rounds.push([r.range(-600, 600), terrain.mean + 250 + i * 22, r.range(-500, 500), R, r.range(0, 6.28), (i % 2 ? 1 : -1) * (30 / R), r.range(90, 170), i]); }
   if (rounds.length) {
     const going = (g) => { each(g, 'aRound', rounds.length, 4, (i) => rounds[i]); each(g, 'aGo', rounds.length, 4, (i) => rounds[i].slice(4)); return g; };
     const geometry = going(city ? liner() : boat());
@@ -90,7 +90,7 @@ export function createFolk({ terrain, seed, shared }) {
       const w = body(), n = 14, zs = Array.from({ length: n }, (_, i) => i / (n - 1)); w.sheet(zs.map((t) => [-1, 0, t]), zs.map((t) => [1, 0, t]), { back: 0xffffff }); const wake = going(w.finish());
       const foam = living(shared, { name: 'wakes', options: { transparent: true, depthWrite: false }, uniforms: { uSlow: { value: slowNoise() } }, pars: `varying vec2 vFoam; ${GOING}`, glowPars: 'varying vec2 vFoam; uniform sampler2D uSlow;',
         place: 'vec3 at, way; goAt(position.z * 95.0 * aGo.z - 5.0 * aGo.z, at, way); vec3 s = normalize(cross(vec3(0.0, 1.0, 0.0), way)); vec3 objectNormal = vec3(0.0, 1.0, 0.0); vec3 transformed = at + s * position.x * (2.0 + 15.0 * position.z) * aGo.z + vec3(0.0, 0.4, 0.0); vFoam = vec2(position.x, position.z);',
-        glow: 'float f = texture2D(uSlow, vec2(vFoam.x * 0.2, vFoam.y * 0.9 + uTime * 0.05)).g, arm = smoothstep(0.55, 0.85, abs(vFoam.x)) * (1.0 - smoothstep(0.88, 1.0, abs(vFoam.x))), mid = 1.0 - smoothstep(0.0, 0.35, abs(vFoam.x)); diffuseColor.a = (arm * 0.85 + mid * 0.5 * (1.0 - vFoam.y)) * pow(1.0 - vFoam.y, 0.8) * smoothstep(0.2, 0.6, f + 0.3); totalEmissiveRadiance = vec3(0.3);' });
+        glow: 'float f = texture2D(uSlow, vec2(vFoam.x * 0.2, vFoam.y * 0.9 + uTime * 0.05)).g, arm = smoothstep(0.55, 0.85, abs(vFoam.x)) * (1.0 - smoothstep(0.88, 1.0, abs(vFoam.x))), mid = 1.0 - smoothstep(0.0, 0.35, abs(vFoam.x)); diffuseColor.a = (arm * 0.85 + mid * 0.5 * (1.0 - vFoam.y)) * pow(max(1.0 - vFoam.y, 0.0), 0.8) * smoothstep(0.2, 0.6, f + 0.3); totalEmissiveRadiance = vec3(0.3);' });
       const m = new THREE.Mesh(wake, foam); m.frustumCulled = false; m.renderOrder = -3.4; group.add(m); gone.push(wake, foam);
     }
   }

@@ -14,8 +14,8 @@ import { createAurora, createTrails, createWake } from './sky.js';
 
 /** What goes off now and then out of the ground: steam, fire, a dust devil that walks. */
 const VENTS = {
-  ice: { n: 3, cell: 480, every: 9, lasts: 5, off: 150, sources: [{ spread: 5, go: [3, 74, 2], fall: 24, life: 4.4, solid: 0.9, size: [9, 58], colour: 0xf4faff }, { spread: 3, go: [2, 100, 1], fall: 27, life: 3.6, solid: 0.9, size: [6, 30], colour: 0xffffff }] },
-  lava: { n: 3, cell: 460, every: 8, lasts: 5, off: 150, wet: true, sources: [{ spread: 6, go: [2, 66, 0], fall: 30, life: 3.6, solid: 1, size: [15, 7], glow: 1.5, colour: 0xff8a2a }, { spread: 5, go: [0, 84, 3], fall: 31, life: 4.2, solid: 1, size: [9, 4], glow: 2.1, colour: 0xffb450 }] },
+  ice: { n: 3, cell: 480, every: 9, lasts: 5, off: 150, sources: [{ spread: 5, go: [3, 74, 2], fall: 24, fan: 5, life: 4.4, solid: 0.9, size: [9, 58], colour: 0xf4faff }, { spread: 3, go: [2, 100, 1], fall: 27, fan: 2, life: 3.6, solid: 0.9, size: [6, 30], colour: 0xffffff }] },
+  lava: { n: 3, cell: 460, every: 8, lasts: 5, off: 150, wet: true, sources: [{ spread: 5, go: [0, 50, 0], fall: 32, fan: 5, life: 2.8, solid: 0.95, size: [24, 34], tall: 1.5, glow: 1.0, colour: 0xff5a14 }, { spread: 4, go: [0, 74, 0], fall: 34, fan: 20, life: 3.6, solid: 1, size: [15, 6], tall: 1.3, glow: 1.7, colour: 0xff8c2c }, { spread: 8, go: [5, 34, 0], fall: 0, fan: 5, life: 5, solid: 0.5, size: [18, 74], colour: 0x6a4038 }] },
   desert: { n: 4, cell: 560, every: 0, off: 140, walks: true, sources: [{ spread: 13, go: [0, 34, 0], fall: 0, life: 5.5, solid: 0.55, swirl: 3.2, size: [12, 34], tall: 1.5, colour: 0xe0b47c }] },
 };
 function createVents({ terrain, seed, puffs }) {
@@ -42,9 +42,9 @@ export function createPlanetLife(sim, root, { materials, sunDir, fill, tones }) 
   const { terrain, seed } = sim, { biome, wind } = terrain.plan;
   const shared = { uTime: { value: 0 }, uShip: { value: new THREE.Vector4(0, 1e4, 0, 0) }, uFill: { value: fill }, uLit: { value: tones.lit }, uDim: { value: tones.shade } };
   if (!without('ground')) for (const m of materials) groundLife(m, shared, { biome, wind });
-  const puffs = createPuffs(shared), all = { puffs }, given = { terrain, seed, shared, puffs, sunDir, wind };
-  const makes = { herds: createHerds, flocks: createFlocks, breach: createBreach, falls: createFalls, plants: createPlants, streams: createStreams, folk: createFolk, trails: createTrails, aurora: createAurora, wake: createWake, vents: createVents };
-  for (const [name, make] of Object.entries(makes)) { const made = without(name) ? null : make(given); if (made) all[name] = made; }
+  const puffs = createPuffs(shared), all = { puffs }, given = { terrain, seed, shared, puffs, sunDir, wind, places: [] };
+  const makes = { folk: createFolk, herds: createHerds, flocks: createFlocks, breach: createBreach, falls: createFalls, plants: createPlants, streams: createStreams, trails: createTrails, aurora: createAurora, wake: createWake, vents: createVents };
+  for (const [name, make] of Object.entries(makes)) { const made = without(name) ? null : make(given); if (made) all[name] = made; if (name === 'folk') given.places = made?.places ?? []; }
   const drawn = Object.values(all).map((a) => a.group ?? a.mesh).filter(Boolean), ship = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
   if (!without('all')) root.add(...drawn);
   let last = null;

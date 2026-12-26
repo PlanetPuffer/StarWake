@@ -20,7 +20,7 @@ function swimmer({ L, girth, back, belly, fin, ridge = 1, plates = 0 }) {
 }
 /** Per planet: the beast; its size; how high and how far it leaps; how fast; how many go together; seconds between; how far off; what it throws up. */
 const KINDS = {
-  ocean: { draw: () => swimmer({ L: 62, girth: 7.5, back: 0x22384a, belly: 0xe4ecec, fin: 0x16242f }), leaps: [[34, 42, 1.0], [7, 46, 0.8], [8, 48, 0.85], [30, 40, 0.7]], pods: 3, speed: 25, every: 4.2, far: [220, 620], throws: 0xf6fbff, spray: 1, deep: 14 },
+  ocean: { draw: () => swimmer({ L: 62, girth: 7.5, back: 0x22384a, belly: 0xe4ecec, fin: 0x16242f }), leaps: [[36, 42, 1.0], [2.6, 40, 0.8], [30, 38, 0.8], [3.2, 42, 0.9]], pods: 3, speed: 25, every: 4.2, far: [220, 620], throws: 0xf6fbff, spray: 1, deep: 14 },
   desert: { draw: () => swimmer({ L: 190, girth: 19, back: 0xa06a3e, belly: 0xe2c090, fin: 0x6a3c22, ridge: 1.7, plates: 11 }), leaps: [[34, 110, 1], [22, 120, 0.8]], pods: 1, speed: 38, every: 9, far: [480, 900], throws: 0xe2ba84, spray: 2.6 },
   lava: { draw: () => swimmer({ L: 84, girth: 11, back: 0x3a302e, belly: 0xffa040, fin: 0x1c1616, ridge: 1.3, plates: 8 }), leaps: [[17, 46, 1], [13, 50, 0.8]], pods: 1, speed: 17, every: 6, far: [240, 700], throws: 0xffb060, spray: 1, deep: 4, glow: true },
 };
@@ -44,7 +44,7 @@ export function createBreach({ terrain, seed, shared, puffs }) {
   const good = (x, z) => terrain.pads.every((p) => Math.hypot(p.x - x, p.z - z) > p.radius + 90) && (liquid ? terrain.heightAt(x, z) < level - kind.deep : true);
   /** The next to come up: before you, to one side or the other, going across your way. */
   function call(k, ship) {
-    const r = createRng(seed).fork(`breach ${n++}`), [high, half, size] = kind.leaps[n % kind.leaps.length];
+    const r = createRng(seed).fork(`breach ${n++}`), [high, half, size] = kind.leaps[(n - 1) % kind.leaps.length];
     for (let t = 0; t < 14; t++) {
       const a = Math.atan2(ship.vz, ship.vx) + (n % 2 ? 1 : -1) * r.range(0.04, 0.75), d = r.range(...kind.far), x = ship.x + ship.vx * 1.5 + Math.cos(a) * d, z = ship.z + ship.vz * 1.5 + Math.sin(a) * d, way = a + (r.range(0, 1) > 0.5 ? 1 : -1) * r.range(1.1, 1.9), c = Math.cos(way) * half, s = Math.sin(way) * half;
       if (![-1.2, 0, 1.2].every((q) => good(x + c * q, z + s * q))) continue;
@@ -68,8 +68,8 @@ export function createBreach({ terrain, seed, shared, puffs }) {
         uniforms.uGo.value[k].set(w.x, w.z, w.way, w.s);
         const c = Math.cos(w.way), s = Math.sin(w.way), big = kind.spray * w.size, far = (L / 2) * w.size, leap = w.high > w.half * 0.5;
         const at = (q) => { const x = w.x + c * q, z = w.z + s * q; return [x, liquid ? w.y : terrain.heightAt(x, z), z]; };
-        if (!w.up && w.s + far > -w.half) { w.up = true; rise[k].set({ at: at(-w.half), spread: 9 * big, go: [c * 5, leap ? 26 : 13, s * 5], fall: 20, born: time, life: liquid ? 2.6 : 4.2, solid: 0.85, size: [6 * big, 24 * big], glow: kind.glow ? 0.9 : 0, colour: kind.throws }); }
-        if (!w.down && w.s + far > w.half * 0.98) { w.down = true; fall[k].set({ at: at(w.half + 4), spread: 14 * big, go: [0, leap ? 34 : 15, 0], fall: 23, born: time + 0.1, life: liquid ? 3.2 : 4.6, solid: 0.95, size: [8 * big, 34 * big], glow: kind.glow ? 0.9 : 0, colour: kind.throws }); }
+        if (!w.up && w.s + far > -w.half) { w.up = true; rise[k].set({ at: at(-w.half), spread: 9 * big, go: [c * 5, leap ? 26 : 13, s * 5], fall: 20, fan: 9 * big, born: time, life: liquid ? 2.6 : 4.2, solid: 0.85, size: [6 * big, 24 * big], glow: kind.glow ? 0.9 : 0, colour: kind.throws }); }
+        if (!w.down && w.s + far > w.half * 0.98) { w.down = true; fall[k].set({ at: at(w.half + 4), spread: 14 * big, go: [0, leap ? 34 : 15, 0], fall: 23, fan: 13 * big, born: time + 0.1, life: liquid ? 3.2 : 4.6, solid: 0.95, size: [8 * big, 34 * big], glow: kind.glow ? 0.9 : 0, colour: kind.throws }); }
       });
     },
     dispose() { geometry.dispose(); material.dispose(); },

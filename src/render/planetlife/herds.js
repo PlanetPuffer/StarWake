@@ -3,16 +3,16 @@
 // ground's own heights round its home. Their long shadows are the same beasts laid flat along the sun: one more draw.
 import * as THREE from 'three';
 import { radialFog } from '../fog.js';
-import { body, each, homes, living, slots } from './living.js';
+import { body, each, homes, living, slots, slowNoise } from './living.js';
 
 const SIDE = 65, CELL = 10; // a home's heights: this many a side, as far apart as the drawn ground's own corners
 const HALF = ((SIDE - 1) * CELL) / 2;
 
 /** A grazing beast, head to +z, `H` high at the shoulder: `leg` how long its legs, `neck` how long and `rise` how high it holds it. */
-function beast({ L, H, leg, girth, hump = 0, neck, rise, coat, belly, face, horns, sail = 0, shag = 0 }) {
+function beast({ L, H, leg, girth, hump = 0, neck, rise, coat, belly, face, horns, sail = 0, shag = 0, rump = coat }) {
   const b = body(), hip = H * leg, mid = hip + girth * 0.8, still = () => [0, 0, 0, 0], nod = (p) => [0, 0, Math.max(0, p.z - L * 0.3) / L, 0];
   b.tube([[0, mid - girth * 0.1, -L * 0.5], [0, mid + girth * 0.1, -L * 0.42], [0, mid, -L * 0.2], [0, mid + hump * 0.3, L * 0.08], [0, mid + hump * 0.5, L * 0.28], [0, mid + hump * 0.2, L * 0.42]],
-    [[girth * 0.2, girth * 0.25], [girth * 0.62, girth * 0.75], [girth * 0.8, girth * 0.88], [girth * 0.88, girth + hump * 0.4], [girth * 0.78, girth + hump * 0.55], [girth * 0.45, girth * 0.6]], { sides: 10, back: coat, belly, move: still });
+    [[girth * 0.2, girth * 0.25], [girth * 0.62, girth * 0.75], [girth * 0.8, girth * 0.88], [girth * 0.88, girth + hump * 0.4], [girth * 0.78, girth + hump * 0.55], [girth * 0.45, girth * 0.6]], { sides: 10, back: [rump, rump, coat, coat, coat, coat], belly, move: still });
   if (shag) for (const s of [-1, 1]) b.sheet([-0.42, -0.2, 0.1, 0.36].map((z) => [s * girth * 0.84, mid, z * L]), [-0.42, -0.2, 0.1, 0.36].map((z, i) => [s * girth * 0.95, mid - girth - shag * (i % 2 ? 1 : 0.75), z * L]), { back: coat, edge: belly });
   const n0 = [0, mid + hump * 0.35, L * 0.36], n1 = [0, mid + rise * 0.55, L * 0.36 + neck * 0.55], n2 = [0, mid + rise, L * 0.36 + neck], k = girth;
   b.tube([n0, n1, n2], [[k * 0.5, k * 0.66], [k * 0.34, k * 0.46], [k * 0.27, k * 0.36]], { back: coat, belly, move: nod });
@@ -44,10 +44,10 @@ function giant() {
 const SWEPT = [[0.16, 0.3, 0], [0.75, 0.75, -0.3], [1.15, 1.45, -0.1], [1.05, 2.2, 0.35]], CURLED = [[0.2, 0.25, 0], [0.95, 0.2, -0.1], [1.35, 0.55, 0.4], [1.2, 1.05, 0.8]];
 /** Per planet: the beast; how many herds near you and of how many; how far apart they stand; how fast they walk and run (`line`: round a wide ring, one behind another). */
 const HERDS = {
-  rocky: { draw: () => beast({ L: 11, H: 9, leg: 0.52, girth: 2.3, hump: 1.7, neck: 3.4, rise: 1.6, coat: 0xa8673a, belly: 0xe2cda4, face: 0x4a3022, horns: SWEPT }), herds: 6, of: 38, wide: 46, walk: 1.4, run: 36, step: 9, size: [1.0, 1.5], rough: 70, dust: 0xb0a488 },
+  rocky: { draw: () => beast({ L: 11, H: 9, leg: 0.52, girth: 2.3, hump: 1.7, neck: 3.4, rise: 1.6, coat: 0x7d5c3e, belly: 0xd8c49c, face: 0x3a281e, rump: 0xf4ecd8, horns: SWEPT }), herds: 6, of: 38, wide: 46, walk: 1.4, run: 36, step: 9, size: [1.0, 1.5], rough: 44, dust: 0xb0a488 },
   ocean: null,
   ice: { draw: () => beast({ L: 12, H: 9, leg: 0.42, girth: 3.0, hump: 2.2, neck: 2.4, rise: -0.2, coat: 0x4a3226, belly: 0x241a18, face: 0x1c1614, horns: CURLED, shag: 1.6 }), herds: 5, of: 44, line: 200, gap: 21, walk: 7, run: 30, step: 9, size: [1.0, 1.45], rough: 60, dust: 0xf4f8ff },
-  desert: { draw: () => beast({ L: 13, H: 17, leg: 0.66, girth: 2.5, hump: 0.6, neck: 5.5, rise: 9, coat: 0x8a4e30, belly: 0xe8cfa4, face: 0x5a3020, sail: 4.6 }), herds: 5, of: 22, line: 190, gap: 34, walk: 8, run: 26, step: 15, size: [1.1, 1.7], rough: 40, dust: 0xe4c08c },
+  desert: { draw: () => beast({ L: 13, H: 17, leg: 0.66, girth: 2.5, hump: 0.6, neck: 5.5, rise: 9, coat: 0x8a4e30, belly: 0xe8cfa4, face: 0x5a3020, sail: 4.6 }), herds: 3, of: 24, line: 190, gap: 32, walk: 8, run: 26, step: 15, size: [1.1, 1.7], rough: 40, dust: 0xe4c08c },
   alien: { draw: giant, herds: 4, of: 2, line: 150, gap: 190, walk: 7, run: 9, step: 42, size: [5.0, 6.4], rough: 90, dust: 0x9a7ab0, big: true },
   lava: { draw: () => beast({ L: 12, H: 6, leg: 0.4, girth: 2.4, hump: 0.4, neck: 2.6, rise: -0.4, coat: 0x8f8078, belly: 0x5c4a44, face: 0x3a2e2c, sail: 3.2 }), herds: 5, of: 26, wide: 50, walk: 1.2, run: 24, step: 8, size: [1.2, 1.8], rough: 50, dust: 0x6a5c58 },
 };
@@ -67,6 +67,7 @@ void beastAt(out vec3 at, out mat3 turn, out float size, out float beat, out flo
     float a = (aSeat.z - 0.5) * mix(5.0, 0.35, smoothstep(0.05, 0.4, haste)) + 0.4 * sin(uTime * 0.13 + aSeat.z * 20.0) * (1.0 - haste); way = mat2(cos(a), sin(a), -sin(a), cos(a)) * way; }
   vec2 off = p - uShip.xz; float d = length(off), low = 1.0 - smoothstep(60.0, 150.0, uShip.y - landAt(p, k)); // they part before you
   p += off / max(d, 1.0) * uStep.y * low * (1.0 - smoothstep(20.0, 130.0, d));
+  for (int n = 0; n < 2; n++) { vec2 g2 = vec2(landAt(p + vec2(8.0, 0.0), k) - landAt(p - vec2(8.0, 0.0), k), landAt(p + vec2(0.0, 8.0), k) - landAt(p - vec2(0.0, 8.0), k)) / 16.0; float s2 = length(g2); p -= g2 / max(s2, 0.01) * clamp(s2 - 0.45, 0.0, 0.8) * 34.0; } // off the steep
   size = aSeat.w * uHome[k].z; float r = uStep.z * aSeat.w, y = landAt(p, k), rise = (landAt(p + way * r, k) - landAt(p - way * r, k)) / (2.0 * r);
   vec3 f = normalize(vec3(way.x, clamp(rise, -0.8, 0.8), way.y)), s = normalize(cross(vec3(0.0, 1.0, 0.0), f)); turn = mat3(s, cross(f, s), f);
   at = vec3(p.x, y, p.y); beat = g.x / (uStep.x * aSeat.w) * 6.2832 + aSeat.z * 40.0;
@@ -77,7 +78,7 @@ vec3 stepped(vec3 p, float beat, float haste, float walks) {
   p.y -= limb.z * (1.0 - walks) * uStep.w * (0.9 + 0.5 * sin(uTime * 0.8 + aSeat.z * 30.0)); // it grazes
   return p;
 }`;
-export function createHerds({ terrain, seed, shared, puffs, sunDir }) {
+export function createHerds({ terrain, seed, shared, puffs, sunDir, places: folk }) {
   const kind = HERDS[terrain.plan.biome];
   if (!kind) return null;
   const N = kind.herds, count = N * kind.of, geometry = kind.draw(), { liquid } = terrain.plan, group = new THREE.Group();
@@ -93,8 +94,10 @@ export function createHerds({ terrain, seed, shared, puffs, sunDir }) {
   });
   each(geometry, 'aWho', count, 2, (i) => [Math.floor(i / kind.of), h(i, 6)]);
   const pars = PLACE(N), place = 'vec3 at; mat3 turn; float size, beat, haste; beastAt(at, turn, size, beat, haste); vec3 local = stepped(position, beat, haste, uLine > 0.0 ? 1.0 : smoothstep(0.03, 0.2, haste));';
-  const material = living(shared, { name: `herd ${N}`, pars, uniforms, place: `${place} vec3 objectNormal = turn * normal; vec3 transformed = at + turn * local * size;`, options: { side: THREE.DoubleSide },
-    glow: kind.big ? 'totalEmissiveRadiance += vColor.rgb * vColor.g * smoothstep(0.35, 0.6, vColor.g) * (0.8 + 0.5 * sin(uTime * 1.3));' : '' });
+  const material = living(shared, { name: `herd ${N}`, pars: kind.big ? `${pars} varying vec3 vSkin;` : pars, uniforms: { ...uniforms, uSlow: { value: slowNoise() } }, place: `${place} ${kind.big ? 'vSkin = position;' : ''} vec3 objectNormal = turn * normal; vec3 transformed = at + turn * local * size;`, options: { side: THREE.DoubleSide },
+    glowPars: kind.big ? 'varying vec3 vSkin; uniform sampler2D uSlow;' : '',
+    glow: kind.big ? `vec2 q = vSkin.xz + vSkin.y * 0.4; float plate = texture2D(uSlow, q / 34.0).g, spot = smoothstep(0.62, 0.7, texture2D(uSlow, q / 52.0 + 0.4).g) * smoothstep(9.0, 12.0, vSkin.y);
+      diffuseColor.rgb *= 0.55 + 0.9 * plate; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.12, 0.34), 0.55 * smoothstep(0.5, 0.75, texture2D(uSlow, q / 90.0).r)); totalEmissiveRadiance += vec3(0.16, 0.62, 0.5) * spot * (0.65 + 0.35 * sin(uTime * 0.9 + vSkin.z * 0.4)) + vColor.rgb * vColor.g * smoothstep(0.35, 0.6, vColor.g) * 0.8;` : '' });
   const beasts = new THREE.Mesh(geometry, material); beasts.frustumCulled = false;
   // The same laid flat, away from the sun (never longer than four times its height).
   const lean = Math.min(3.2, Math.hypot(sunDir.x, sunDir.z) / Math.max(0.05, sunDir.y)), flat = Math.hypot(sunDir.x, sunDir.z) || 1;
@@ -105,14 +108,14 @@ export function createHerds({ terrain, seed, shared, puffs, sunDir }) {
   const shades = new THREE.Mesh(geometry, dark); shades.frustumCulled = false; shades.renderOrder = -3.5;
   group.add(beasts, shades);
   const wet = (x, z) => liquid && terrain.heightAt(x, z) < liquid.level + 2;
-  const places = homes(terrain, seed, 'herd', { cell: 620, off: 200, tries: 14, round: kind.line ?? 100, fits: (x, z, y, rough) => rough < kind.rough && !wet(x, z) && !(kind.line && [0, 1, 2, 3, 4, 5].some((a) => wet(x + Math.cos(a) * kind.line, z + Math.sin(a) * kind.line))) });
+  const places = homes(terrain, seed, 'herd', { avoid: folk, cell: 620, off: 200, tries: 14, round: kind.line ?? 100, fits: (x, z, y, rough) => rough < kind.rough && !wet(x, z) && !(kind.line && Array.from({ length: 24 }, (_, a) => terrain.heightAt(x + Math.cos(a * 0.262) * (kind.line + (a % 3 - 1) * 34), z + Math.sin(a * 0.262) * (kind.line + (a % 3 - 1) * 34)) - y).some((h) => Math.abs(h) > kind.rough)) && !(kind.line && [0, 1, 2, 3, 4, 5].some((a) => wet(x + Math.cos(a) * kind.line, z + Math.sin(a) * kind.line))) });
   const held = slots(N), herds = Array.from({ length: N }, () => ({ x: 0, z: 0, dir: 0, speed: 0, gone: 0, fear: 0, size: 0 })), dust = kind.big ? [] : herds.map(() => puffs.slot());
-  function settle(i, home) {
+  function settle(i, home, first) {
     const x0 = Math.round(home.x / CELL) * CELL - HALF, z0 = Math.round(home.z / CELL) * CELL - HALF;
     for (let b = 0; b < SIDE; b++) for (let a = 0; a < SIDE; a++) heights[(i * SIDE + b) * SIDE + a] = terrain.heightAt(x0 + a * CELL, z0 + b * CELL);
     land.needsUpdate = true;
     uniforms.uHome.value[i].set(x0, z0, 0, 0);
-    Object.assign(herds[i], { x: home.x, z: home.z, dir: home.luck * 6.28, speed: 0, gone: home.luck * 900, fear: 0, size: 0 });
+    Object.assign(herds[i], { x: home.x, z: home.z, dir: home.luck * 6.28, speed: 0, gone: home.luck * 900, fear: 0, size: first ? 1 : 0 });
   }
   return {
     group, herds, held,
@@ -141,7 +144,7 @@ export function createHerds({ terrain, seed, shared, puffs, sunDir }) {
         uniforms.uHerd.value[i].set(o.x, o.z, Math.cos(o.dir), Math.sin(o.dir));
         g.set(o.gone, haste, 0, home.luck * 6.28);
         if (kind.big) return;
-        if (haste > 0.12) { const a = (o.gone - 180) / (kind.line || 1) , r = kind.line; dust[i].set({ at: r ? [o.x + Math.cos(a) * r, terrain.heightAt(o.x + Math.cos(a) * r, o.z + Math.sin(a) * r) + 3, o.z + Math.sin(a) * r] : [o.x - Math.cos(o.dir) * 26, terrain.heightAt(o.x, o.z) + 4, o.z - Math.sin(o.dir) * 26], spread: r ? 60 : 44, go: [-Math.cos(o.dir) * 5, 4, -Math.sin(o.dir) * 5], life: 2.6, solid: 0.42 * haste, size: [9, 34], colour: kind.dust }); }
+        if (haste > 0.12) { const a = (o.gone - 180) / (kind.line || 1) , r = kind.line; dust[i].set({ at: r ? [o.x + Math.cos(a) * r, terrain.heightAt(o.x + Math.cos(a) * r, o.z + Math.sin(a) * r) + 3, o.z + Math.sin(a) * r] : [o.x - Math.cos(o.dir) * 26, terrain.heightAt(o.x, o.z) + 4, o.z - Math.sin(o.dir) * 26], spread: r ? 60 : 44, go: [-Math.cos(o.dir) * 5, 4, -Math.sin(o.dir) * 5], life: 2.6, solid: 0.3 * haste, size: [9, 30], colour: kind.dust }); }
         else dust[i].off();
       });
     },

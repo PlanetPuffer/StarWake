@@ -25,7 +25,7 @@ const FLOCKS = {
   desert: { draw: () => bird({ W: 13, back: 0x3a241a, belly: 0xe8d0a8, tip: 0x1a1210, long: 0.36, broad: 0.24 }), flocks: 6, of: 18, ring: 110, high: [120, 260], speed: 22, down: 0.35 },
   ice: { draw: () => bird({ W: 9, back: 0x1c2430, belly: 0xffffff, tip: 0x0c1018, long: 0.5 }), flocks: 7, of: 48, ring: 85, high: [40, 150], speed: 27, down: 0.6 },
   lava: { draw: () => bird({ W: 15, back: 0x8a7468, belly: 0x2a1e1c, tip: 0xd8c0a8, long: 0.5, broad: 0.27, tail: 0.24 }), flocks: 6, of: 16, ring: 120, high: [80, 210], speed: 24, down: 0.3 },
-  city: { draw: () => bird({ W: 7, back: 0xe8ecf0, belly: 0xffffff, tip: 0x5a6470 }), flocks: 6, of: 60, ring: 75, high: [150, 300], speed: 24, down: 0 },
+  city: { draw: () => bird({ W: 9, back: 0xe8ecf0, belly: 0xffffff, tip: 0x5a6470 }), flocks: 8, of: 60, ring: 75, high: [110, 230], speed: 24, down: 0 },
   alien: { draw: bell, flocks: 7, of: 14, ring: 150, high: [60, 200], speed: 3.5, down: 0, bells: true, size: [16, 46] },
 };
 const PLACE = (N) => /* glsl */ `
@@ -53,16 +53,16 @@ export function createFlocks({ terrain, seed, shared }) {
     vec3 objectNormal = turn * normalize(normal + vec3(-sign(position.x) * 0.5 * beat * busy, 0.0, 0.0) * step(0.02, limb.x)); vec3 transformed = at + turn * local * aSeat.w * here;`;
   const bells = `float up; vec3 at = birdAt(0.0, up); float here = uFlock[int(aFoot.y + 0.5)].y, pulse = sin(uTime * (1.1 + 0.5 * aSeat.z) + aSeat.z * 40.0); vec3 local = position; local.xz *= 1.0 - 0.2 * limb.y * pulse; local.y += 0.05 * pulse;
     local.xz += limb.z * 0.16 * vec2(sin(uTime * 0.9 + limb.z * 3.0 + aSeat.z * 20.0), cos(uTime * 0.7 + limb.z * 2.5 + aSeat.z * 9.0)); vec3 objectNormal = normal; vec3 transformed = at + local * aSeat.w * here;`;
-  const material = living(shared, { name: `flock ${N}${kind.bells ? ' bells' : ''}`, pars: PLACE(N), uniforms, place: kind.bells ? bells : wings, options: { side: THREE.DoubleSide }, glow: kind.bells ? 'totalEmissiveRadiance += vColor.rgb * 0.42;' : 'totalEmissiveRadiance += diffuseColor.rgb * 0.12;' });
+  const material = living(shared, { name: `flock ${N}${kind.bells ? ' bells' : ''}`, pars: PLACE(N), uniforms, place: kind.bells ? bells : wings, options: { side: THREE.DoubleSide }, glow: kind.bells ? 'totalEmissiveRadiance += vColor.rgb * 0.26;' : 'totalEmissiveRadiance += diffuseColor.rgb * 0.12;' });
   const mesh = new THREE.Mesh(geometry, material); mesh.frustumCulled = false;
   const places = homes(terrain, seed, 'flock', { cell: 520, off: 130, tries: 8, round: 34, fits: (x, z, y, rough) => (kind.down === 0 || rough < 26) && (kind.sea || !liquid || y > liquid.level + 1) });
   const held = slots(N), flocks = Array.from({ length: N }, () => ({ lift: 0, fear: 0, size: 0, high: 0 }));
   return {
     mesh, flocks, held,
     update(time, dt, ship) {
-      held.turn(places.near(ship.x, ship.z, N, 1250), (i, home) => {
+      held.turn(places.near(ship.x, ship.z, N, 1250), (i, home, first) => {
         const sits = home.luck < kind.down && !(liquid && home.y < liquid.level + 1);
-        Object.assign(flocks[i], { sits, lift: sits ? 0 : 1, fear: 0, size: 0, high: Math.max(home.y, liquid?.level ?? -1e9) + kind.high[0] + (kind.high[1] - kind.high[0]) * ((home.luck * 7.3) % 1) });
+        Object.assign(flocks[i], { sits, lift: sits ? 0 : 1, fear: 0, size: first ? 1 : 0, high: Math.max(home.y, liquid?.level ?? -1e9) + kind.high[0] + (kind.high[1] - kind.high[0]) * ((home.luck * 7.3) % 1) });
         for (let k = i * kind.of; k < (i + 1) * kind.of; k++) foot.array[k * 2] = sits ? terrain.surfaceAt(home.x + seat.array[k * 4], home.z + seat.array[k * 4 + 1]) : home.y;
         foot.needsUpdate = true;
       });

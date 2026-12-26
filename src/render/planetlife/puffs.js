@@ -12,11 +12,12 @@ varying vec2 vUv; varying vec4 vTint; varying float vGlow, vUp;
 vec4 src(int k) { return texelFetch(uSources, ivec2(k, int(aPuff.x + 0.5)), 0); }
 float h1(float n) { return fract(sin(n * 91.17) * 43758.5453); }
 void main() {
-  vec4 at = src(0), go = src(1), how = src(2), look = src(3), tint = src(4); // place, spread; way, fall; born, life, solid, swirl; size from, to, stretch, glow; colour, share
+  vec4 at = src(0), go = src(1), how = src(2), look = src(3), tint = src(4); // place, spread; way, fall; born, life, solid, swirl (or, under 0, how fast it fans out); size from, to, stretch, glow; colour, share
   float life = how.y * (0.7 + 0.6 * aPuff.w), age, turn = 0.0;
   if (how.x < 0.0) { float t = uTime / life + aPuff.y; age = fract(t); turn = floor(t); } else age = (uTime - how.x - aPuff.y * 0.35 * how.y) / life;
   float a = h1(aPuff.z * 7.0 + turn) * 6.2832, d = sqrt(h1(aPuff.w * 5.0 + turn + 0.3)), s = age * life, own = h1(aPuff.z * 3.0 + turn * 1.7);
   vec3 p = at.xyz + vec3(cos(a) * d, 0.0, sin(a) * d) * at.w * (how.x < 0.0 ? 1.0 : 1.0 + age) + go.xyz * s * (0.55 + 0.9 * own) - vec3(0.0, 0.5 * go.w * s * s, 0.0);
+  if (how.w < 0.0) p.xz -= vec2(cos(a), sin(a)) * d * how.w * s; // a cone of it
   if (how.w > 0.0) { float r = at.w * (0.25 + 0.9 * age * age) + 2.0, w = a + uTime * how.w / (0.5 + age); p.xz = at.xz + go.xz * s * 0.3 + vec2(cos(w), sin(w)) * r * (0.6 + 0.4 * own); }
   float size = mix(look.x, look.y, sqrt(clamp(age, 0.0, 1.0))) * (0.7 + 0.6 * own), seen = step(0.0, age) * step(age, 1.0) * step(aPuff.y, tint.a) * step(own, uShare);
   vec4 mv = viewMatrix * vec4(p, 1.0); float far = length(mv.xyz);
@@ -33,7 +34,7 @@ uniform sampler2D uMap; uniform vec3 uLight, uDim; varying vec2 vUv; varying vec
 #include <fog_pars_fragment>
 void main() {
   float a = texture2D(uMap, vUv).a; vec3 c = vTint.rgb * mix(uDim, uLight, clamp(0.5 + vUp * 1.1 + (a - 0.5) * 0.3, 0.0, 1.0));
-  if (vGlow > 0.0) { float r = length(vUv - 0.5) * 2.0; a = 1.0 - smoothstep(0.2, 1.0, r); c = vTint.rgb * vGlow; }
+  if (vGlow > 0.0) { float r = length(vUv - 0.5) * 2.0; a = 1.0 - smoothstep(0.0, 1.0, r); c = vTint.rgb * vGlow; }
   gl_FragColor = vec4(c, a * vTint.a); if (gl_FragColor.a < 0.004) discard;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -59,9 +60,9 @@ export function createPuffs(shared) {
       if (used >= MOST) throw new Error('too many sources of puffs');
       const row = used++ * ROW * 4; g.instanceCount = used * EACH;
       return {
-        set({ at, spread = 5, go = [0, 0, 0], fall = 0, born = -1, life = 3, solid = 0.5, swirl = 0, size = [5, 20], tall = 1, glow = 0, colour = 0xffffff, share = 1 }) {
+        set({ at, spread = 5, go = [0, 0, 0], fall = 0, born = -1, life = 3, solid = 0.5, swirl = 0, fan = 0, size = [5, 20], tall = 1, glow = 0, colour = 0xffffff, share = 1 }) {
           tint.set(colour); map.needsUpdate = true;
-          data.set([at[0], at[1], at[2], spread, go[0], go[1], go[2], fall, born, life, solid, swirl, size[0], size[1], tall, glow, tint.r, tint.g, tint.b, share], row);
+          data.set([at[0], at[1], at[2], spread, go[0], go[1], go[2], fall, born, life, solid, fan ? -fan : swirl, size[0], size[1], tall, glow, tint.r, tint.g, tint.b, share], row);
         },
         off() { if (data[row + 19] > 0) { data[row + 19] = -1; map.needsUpdate = true; } },
       };

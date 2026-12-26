@@ -2,6 +2,7 @@
 // grazing angle, a glint of the sun on it, and the radial fog, measured per pixel as the ground's is (see fog.js).
 import * as THREE from 'three';
 import { radialFog } from './fog.js';
+import { slowNoise } from './planetlife/living.js';
 
 const DEEP = 0x0e3a63; // the colour looking straight down…
 const CLEAR = 0.72;    // …through water this opaque, so the shallows show; at a grazing angle it is opaque
@@ -30,7 +31,7 @@ const VERTEX = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   uniform float uTime, uFine;
   uniform vec3 uSunDir, uSunColor, uHorizon, uDeep;
-  uniform sampler2D uBed; uniform float uShore;
+  uniform sampler2D uBed, uSlow; uniform float uShore;
   varying vec3 vWorld;
   #include <fog_pars_fragment>
 
@@ -71,18 +72,19 @@ const FRAGMENT = /* glsl */ `
     if (uShore > 0.0) {
       vec2 at = p / ${BED.wide.toFixed(1)} + 0.5;
       float deep = max(abs(at.x - 0.5), abs(at.y - 0.5)) < 0.5 ? ${BED.deep.toFixed(1)} - texture2D(uBed, at).r * ${BED.span.toFixed(1)} : 60.0;
-      float shoal = exp(-max(deep, 0.0) / 11.0), broken = wnoise(p / 9.0 + uTime * 0.12) * 0.6 + wnoise(p / 3.1 - uTime * 0.2) * 0.4;
+      vec4 wide = texture2D(uSlow, p / 1150.0 + uTime * 0.004), fine = texture2D(uSlow, p.yx / 116.0 + vec2(uTime * 0.012, -uTime * 0.009));
+      float shoal = exp(-max(deep, 0.0) / 11.0), near = 1.0 - smoothstep(3.0, 21.0, deep), grain = 0.4 + 0.8 * texture2D(uSlow, p / 27.0).g;
       col = mix(col, vec3(0.05, 0.42, 0.42) * (0.55 + 0.6 * uSunDir.y), shoal * 0.85 * (1.0 - fresnel)); clear = mix(clear, 0.42, shoal);
       // Surf: lines of it come in over the shallows, one after another, and break up as they run out on the sand.
-      float run = deep / 6.5 + uTime * 0.26 + 0.9 * wnoise(p / 90.0), f = fract(run), near = 1.0 - smoothstep(3.0, 21.0, deep);
-      foam = near * smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.1, 0.5, f)) * smoothstep(0.25, 0.6, broken + 0.35 * near) + (1.0 - smoothstep(0.4, 2.6, deep)) * smoothstep(0.2, 0.6, broken + 0.2);
+      float f = fract(deep / 6.5 + uTime * 0.26 + 2.5 * wide.r);
+      foam = near * smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.1, 0.5, f)) * smoothstep(0.25, 0.6, fine.g + 0.35 * near) + (1.0 - smoothstep(0.4, 2.6, deep)) * smoothstep(0.2, 0.6, fine.g + 0.2);
       // White horses, out where it is deep: they run down the wind in gusts.
-      vec2 w = p + vec2(uTime * 7.0, uTime * 4.0); float gust = smoothstep(0.45, 0.85, wnoise(p / 330.0 + uTime * 0.05));
-      foam += (1.0 - near) * gust * smoothstep(0.74, 0.9, wnoise(vec2(w.x * 0.8 + w.y * 0.6, (w.y * 0.8 - w.x * 0.6) * 0.32) / 9.0)) * smoothstep(0.45, 0.8, wnoise(p / 24.0 + uTime * 0.15)) * 0.9 * (1.0 - smoothstep(2.0, 5.0, footprint));
-      foam = min(foam, 1.0);
-      col = mix(col, (uSunColor * 0.62 + uHorizon * 0.35), foam);
+      vec2 w = p + vec2(uTime * 7.0, uTime * 4.0);
+      foam += (1.0 - near) * smoothstep(0.45, 0.75, wide.g) * smoothstep(0.7, 0.86, texture2D(uSlow, vec2((w.x * 0.8 + w.y * 0.6) / 62.0, (w.y * 0.8 - w.x * 0.6) / 230.0)).g) * smoothstep(0.35, 0.6, fine.g) * 0.8;
+      foam = min(foam, 1.0) * grain;
+      col = mix(col, uSunColor * 0.66 + uHorizon * 0.35, min(foam, 1.0));
     }
-    gl_FragColor = vec4(col, max(foam, mix(clear, 1.0, fresnel)));
+    gl_FragColor = vec4(col, max(min(foam, 1.0), mix(clear, 1.0, fresnel)));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
@@ -90,22 +92,22 @@ const FRAGMENT = /* glsl */ `
 
 /**
  * The sea's material under a sky of `horizon` colour and a sun along `sunDir` of `sunColor`: `setTime(seconds)`
- * moves the ripples, `setQuality(quality)` drops the finest at 'low', by uniform.
+ * moves the ripples, `setQuality(quality)` drops the finest, and the shore's surf, at 'low', by uniform.
  */
 export function createWater({ horizon, sunDir, sunColor, terrain = null }) {
-  const bed = terrain ? bedOf(terrain) : null;
+  const bed = terrain && !(globalThis.__lifeOff ?? '').match(/all|shore/) ? bedOf(terrain) : null;
   const material = radialFog(new THREE.ShaderMaterial({
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uTime: { value: 0 }, uFine: { value: 1 },
       uSunDir: { value: sunDir }, uSunColor: { value: sunColor }, uHorizon: { value: horizon }, uDeep: { value: new THREE.Color(DEEP) },
-      uBed: { value: bed }, uShore: { value: bed ? 1 : 0 },
+      uBed: { value: bed }, uSlow: { value: bed && slowNoise() }, uShore: { value: bed ? 1 : 0 },
     },
     vertexShader: VERTEX, fragmentShader: FRAGMENT, fog: true, transparent: true,
   }));
   return {
     material,
     setTime(seconds) { material.uniforms.uTime.value = seconds; },
-    setQuality(quality) { material.uniforms.uFine.value = quality === 'low' ? 0 : 1; },
+    setQuality(quality) { material.uniforms.uFine.value = quality === 'low' ? 0 : 1; material.uniforms.uShore.value = bed && quality !== 'low' ? 1 : 0; },
   };
 }

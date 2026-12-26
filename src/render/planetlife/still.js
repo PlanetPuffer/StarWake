@@ -11,20 +11,20 @@ const clearOf = (terrain, x, z, off) => terrain.pads.every((p) => Math.hypot(x -
 export function createFalls({ terrain, seed, shared, puffs }) {
   if (terrain.plan.biome !== 'rocky') return null;
   const r = createRng(seed).fork('falls'), found = [], n = new THREE.Vector3();
-  for (let i = 0; i < 2600; i++) {
+  for (let i = 0; i < 5200; i++) {
     const x = r.range(-1900, 1900), z = r.range(-1900, 1900), y = terrain.heightAt(x, z);
     if (y < terrain.mean + 60) continue;
     terrain.normalAt(x, z, n);
     const f = Math.hypot(n.x, n.z); if (f < 0.12 || f > 0.75) continue;
     const drop = y - terrain.heightAt(x + (n.x / f) * 60, z + (n.z / f) * 60);
-    if (drop > 72 && clearOf(terrain, x, z, 120)) found.push({ x, z, drop: drop + r.range(0, 20), dx: n.x / f, dz: n.z / f });
+    if (drop > 64 && clearOf(terrain, x, z, 90)) found.push({ x, z, drop: drop + r.range(0, 20), dx: n.x / f, dz: n.z / f });
   }
   found.sort((a, b) => b.drop - a.drop);
   const kept = [];
-  for (const f of found) if (kept.length < 14 && kept.every((k) => Math.hypot(k.x - f.x, k.z - f.z) > 330)) kept.push(f);
+  for (const f of found) if (kept.length < 20 && kept.every((k) => Math.hypot(k.x - f.x, k.z - f.z) > 230)) kept.push(f);
   const pos = [], col = [], limb = [], index = [], feet = [];
   for (const f of kept) {
-    let x = f.x - f.dx * 14, z = f.z - f.dz * 14, y = terrain.heightAt(x, z) + 1, vx = f.dx * 9, vz = f.dz * 9, vy = 0, gone = 0, foot = null; const dt = 0.13, way = [], wide = r.range(11, 17);
+    let x = f.x - f.dx * 14, z = f.z - f.dz * 14, y = terrain.heightAt(x, z) + 1, vx = f.dx * 9, vz = f.dz * 9, vy = 0, gone = 0, foot = null; const dt = 0.13, way = [], wide = r.range(15, 24);
     for (let k = 0; k < 230; k++) {
       way.push([x, y, z, vx, vz, gone, foot ? 1 : 0]);
       const h = terrain.heightAt(x, z), airy = y > h + 3;
@@ -38,7 +38,7 @@ export function createFalls({ terrain, seed, shared, puffs }) {
     feet.push({ at: foot, drop: way[0][1] - foot[1] });
     const base = pos.length / 3;
     way.forEach(([px, py, pz, ax, az, g, run], k) => {
-      const l = Math.hypot(ax, az) || 1, w = (wide * (0.55 + 0.25 * Math.min(1, k / 12)) + run * 2) * (1 - Math.max(0, k / way.length - 0.9) * 9);
+      const l = Math.hypot(ax, az) || 1, w = (wide * (run ? 0.8 : 0.45 + 0.55 * Math.min(1, g / 90))) * (1 - Math.max(0, k / way.length - 0.9) * 9);
       for (const s of [-1, 0, 1]) { const qx = px - (az / l) * s * w * 0.5, qz = pz + (ax / l) * s * w * 0.5; pos.push(qx, Math.max(py, terrain.heightAt(qx, qz) + 1.1) + (s ? 0 : 1.2), qz); col.push(1, 1, 1); limb.push(s, g, run, wide); }
       if (k) for (const s of [0, 1]) { const a = base + (k - 1) * 3 + s; index.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); }
     });
@@ -49,14 +49,14 @@ export function createFalls({ terrain, seed, shared, puffs }) {
     pars: 'varying vec4 vLimb;', place: 'vLimb = limb; vec3 objectNormal = normal; vec3 transformed = position;', glowPars: 'varying vec4 vLimb; uniform sampler2D uSlow;',
     glow: `float fast = mix(46.0, 16.0, vLimb.z), a = texture2D(uSlow, vec2(vLimb.x * 0.09 + vLimb.w, (vLimb.y - uTime * fast) / 170.0)).g, b = texture2D(uSlow, vec2(vLimb.x * 0.24 + vLimb.w * 3.0, (vLimb.y - uTime * fast * 1.3) / 70.0)).g;
       float white = mix(1.0, smoothstep(0.45, 0.75, b), vLimb.z * 0.75); diffuseColor.rgb = mix(vec3(0.16, 0.3, 0.38), vec3(0.95, 0.98, 1.0), white * (0.55 + 0.6 * a)); totalEmissiveRadiance = diffuseColor.rgb * 0.42;
-      diffuseColor.a = (1.0 - smoothstep(0.55, 1.0, abs(vLimb.x) + 0.7 * (b - 0.5))) * mix(0.55 + 0.6 * a, 0.85, vLimb.z);` });
+      diffuseColor.a = (1.0 - smoothstep(0.45, 1.0, abs(vLimb.x) + 0.9 * (b - 0.5))) * mix(0.55 + 0.6 * a, 0.85, vLimb.z);` });
   const mesh = new THREE.Mesh(geometry, material); mesh.renderOrder = -3.2; mesh.receiveShadow = true;
   const mist = [0, 1, 2, 3].map(() => puffs.slot());
   return {
     mesh, falls: feet.map((f, i) => ({ ...f, x: kept[i].x, z: kept[i].z, dx: kept[i].dx, dz: kept[i].dz })),
     update(time, dt, ship) {
       feet.sort((a, b) => Math.hypot(a.at[0] - ship.x, a.at[2] - ship.z) - Math.hypot(b.at[0] - ship.x, b.at[2] - ship.z));
-      mist.forEach((m, i) => (feet[i] ? m.set({ at: feet[i].at, spread: 13, go: [0, 6, 0], fall: -0.5, life: 5, solid: 0.42, size: [12, 46], colour: 0xf0f6fa }) : m.off()));
+      mist.forEach((m, i) => (feet[i] ? m.set({ at: feet[i].at, spread: 20, fan: 6, go: [0, 5, 0], life: 5, solid: 0.3, size: [10, 52], colour: 0xf0f6fa }) : m.off()));
     },
     dispose() { geometry.dispose(); material.dispose(); },
   };
@@ -76,7 +76,7 @@ function palm() {
 function cup() {
   const b = body(), high = (p) => [p.y * p.y, 0, 0, 0], open = (p) => [p.y * p.y, Math.min(1, Math.hypot(p.x, p.z) / 0.3), 1, 0];
   b.tube([[0, -0.08, 0], [0.02, 0.3, 0.02], [0, 0.6, 0], [0, 0.78, 0]], [0.055, 0.03, 0.024, 0.045], { sides: 6, back: 0x4a7a6c, belly: 0x3a2a50, move: high });
-  for (let i = 0; i < 7; i++) { const a = i * 0.8976, c = Math.cos(a), s = Math.sin(a), q = [[0.02, 0.76, 0.05], [0.16, 0.86, 0.11], [0.27, 1.0, 0.08], [0.34, 1.06, 0.004]], side = (e) => q.map(([d, y, w]) => [c * d - s * e * w, y, s * d + c * e * w]); b.sheet(side(-1), side(1), { back: 0x7af0d0, under: 0x8a4ab0, edge: 0xa8ffe4, move: open }); }
+  for (let i = 0; i < 7; i++) { const a = i * 0.8976, c = Math.cos(a), s = Math.sin(a), q = [[0.02, 0.76, 0.05], [0.16, 0.86, 0.11], [0.27, 1.0, 0.08], [0.34, 1.06, 0.004]], side = (e) => q.map(([d, y, w]) => [c * d - s * e * w, y, s * d + c * e * w]); b.sheet(side(-1), side(1), { back: 0x2fb896, under: 0x7a34a8, edge: 0x8af0d0, move: open }); }
   b.tube([[0, 0.76, 0], [0, 0.9, 0], [0, 0.98, 0]], [0.03, 0.05, 0.02], { sides: 6, back: 0xf0ffe0, belly: 0xc0ffe8, move: (p) => [p.y * p.y, 0, 1, 0] });
   return b.finish();
 }
@@ -97,7 +97,7 @@ export function createPlants({ terrain, seed, shared, wind }) {
       float gust = sin(uTime * 1.1 - dot(aAt.xz, uAir) * 0.018 + aLook.y * 2.0); vec2 lean = uAir * (uLean.x + uLean.y * (0.5 + 0.5 * gust) + 0.02 * sin(uTime * 4.0 + aLook.y * 30.0)) * 2.0 + off / max(far, 1.0) * near * uLean.z;
       vec3 local = position; if (limb.z > 0.5) { local.xz *= 1.0 - 0.86 * shut * limb.y; local.y += 0.1 * shut * limb.y; } vLit = vec2(limb.z * (1.0 - shut), aLook.y);
       vec3 objectNormal = normalize(turn * normal + vec3(0.0, 0.35, 0.0)); vec3 transformed = turn * local; transformed.xz += lean * limb.x; transformed.y -= dot(lean, lean) * limb.x * 0.5; transformed = aAt.xyz + transformed * size;`,
-    glowPars: 'varying vec2 vLit;', glow: kind.shuts ? 'totalEmissiveRadiance += vColor.rgb * vLit.x * (0.5 + 0.2 * sin(uTime * 1.4 + vLit.y * 20.0));' : '' });
+    glowPars: 'varying vec2 vLit;', glow: kind.shuts ? 'totalEmissiveRadiance += vColor.rgb * vLit.x * (0.42 + 0.2 * sin(uTime * 1.4 + vLit.y * 20.0));' : '' });
   const mesh = new THREE.Mesh(geometry, material); mesh.frustumCulled = false; mesh.receiveShadow = true;
   function strew(i, j, slot) {
     const r = createRng(seed ^ (i * 73856093) ^ (j * 19349663)).fork('plant');
@@ -135,7 +135,7 @@ export function createStreams({ terrain, seed, shared, wind }) {
     pars: 'attribute vec4 aAt; uniform vec3 uWay; varying vec3 vRun;', glowPars: 'varying vec3 vRun; uniform sampler2D uSlow; uniform vec4 uTint; uniform vec3 uLit;',
     place: `float along = position.x + 0.5, l = 90.0 + 70.0 * aAt.w; vec3 on = aAt.xyz + uWay * (along * l - 6.0) + vec3(0.0, 2.0 + 7.0 * along - 20.0 * along * along + 3.0 * sin(uTime * 1.7 + along * 5.0 + aAt.w * 40.0) * along, 0.0);
       vec3 side = normalize(cross(uWay, on - cameraPosition)); vec3 objectNormal = vec3(0.0, 1.0, 0.0); vec3 transformed = on + side * position.y * (8.0 + 30.0 * along); vRun = vec3(along, position.y * 2.0, aAt.w);`,
-    glow: `float g = texture2D(uSlow, vec2(vRun.x * 0.32 - uTime * 0.42 + vRun.z * 7.0, vRun.y * 0.11 + vRun.z * 3.0)).g, h = 0.55 + 0.45 * sin(uTime * 0.5 + vRun.z * 30.0); diffuseColor = vec4(uTint.rgb, uTint.a * h * smoothstep(0.0, 0.06, vRun.x) * pow(1.0 - vRun.x, 0.8) * (1.0 - vRun.y * vRun.y) * smoothstep(0.25, 0.65, g)); totalEmissiveRadiance = uTint.rgb * uLit * 0.75; diffuseColor.rgb *= 0.2;` });
+    glow: `float g = texture2D(uSlow, vec2(vRun.x * 0.32 - uTime * 0.42 + vRun.z * 7.0, vRun.y * 0.11 + vRun.z * 3.0)).g, h = 0.55 + 0.45 * sin(uTime * 0.5 + vRun.z * 30.0); diffuseColor = vec4(uTint.rgb, uTint.a * h * smoothstep(0.0, 0.06, vRun.x) * pow(max(1.0 - vRun.x, 0.0), 0.8) * (1.0 - vRun.y * vRun.y) * smoothstep(0.25, 0.65, g)); totalEmissiveRadiance = uTint.rgb * uLit * 0.75; diffuseColor.rgb *= 0.2;` });
   const mesh = new THREE.Mesh(geometry, material); mesh.frustumCulled = false; mesh.renderOrder = -1.5;
   return { mesh, spots, update() {}, dispose() { geometry.dispose(); material.dispose(); plane.dispose(); } };
 }

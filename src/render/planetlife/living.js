@@ -11,12 +11,12 @@ const V = (a) => new THREE.Vector3(...a);
 export function body() {
   const pos = [], col = [], limb = [], index = [];
   const put = (p, c, l) => { pos.push(p.x, p.y, p.z); col.push(...c); limb.push(...l); return pos.length / 3 - 1; };
-  const at = (list, i) => (Array.isArray(list) && (typeof list[0] !== 'number' || list.length > 4) ? list[Math.min(i, list.length - 1)] : list);
   return {
-    /** Through `points`, as wide and high as `radii` ([w, h] each), its `back` over its `belly`; `move(p, i)` gives a corner's limb. */
+    /** Through `points`, as wide and high as `radii` ([w, h] each), its `back` over its `belly` (one colour, or one for each point); `move(p, i)` gives a corner's limb. */
     tube(points, radii, { sides = 8, back = 0x888888, belly = back, move = () => [0, 0, 0, 0] } = {}) {
-      const ps = points.map(V), from = [], b = rgb(back), u = rgb(belly);
+      const ps = points.map(V), from = [], hue = (c, i) => rgb(Array.isArray(c) ? c[i] : c);
       ps.forEach((p, i) => {
+        const b = hue(back, i), u = hue(belly, i);
         const along = ps[Math.min(ps.length - 1, i + 1)].clone().sub(ps[Math.max(0, i - 1)]).normalize();
         const side = Math.abs(along.y) > 0.92 ? V([1, 0, 0]) : V([0, 1, 0]).cross(along).normalize(), up = along.clone().cross(side).normalize();
         const [w, h] = Array.isArray(radii[i]) ? radii[i] : [radii[i], radii[i]];
@@ -27,7 +27,7 @@ export function body() {
         }
       });
       for (let i = 0; i + 1 < ps.length; i++) for (let k = 0; k < sides; k++) { const a = from[i] + k, c = from[i] + ((k + 1) % sides), d = from[i + 1] + k, e = from[i + 1] + ((k + 1) % sides); index.push(a, c, d, c, e, d); }
-      for (const [i, turn] of [[0, 1], [ps.length - 1, 0]]) { const m = put(ps[i], b, move(ps[i], i)); for (let k = 0; k < sides; k++) { const a = from[i] + k, c = from[i] + ((k + 1) % sides); index.push(...(turn ? [m, c, a] : [m, a, c])); } }
+      for (const [i, turn] of [[0, 1], [ps.length - 1, 0]]) { const m = put(ps[i], hue(back, i), move(ps[i], i)); for (let k = 0; k < sides; k++) { const a = from[i] + k, c = from[i] + ((k + 1) % sides); index.push(...(turn ? [m, c, a] : [m, a, c])); } }
     },
     /** A thin skin between two lines of as many points, the same from both sides; `back` and `under` its colours. */
     sheet(one, two, { back = 0x888888, under = back, edge = back, move = () => [0, 0, 0, 0] } = {}) {
@@ -87,9 +87,9 @@ export function slowNoise() {
 
 /**
  * The places of a kind of life, the same for a seed: the land in squares of `cell`, at most one place in each, the levelest of a few tries
- * that `fits(x, z, y, rough)` lets by, clear of every site by `off`. `near(x, z, n, reach)`: the closest to you.
+ * that `fits(x, z, y, rough)` lets by, clear of every site by `off` and of the places in `avoid`. `near(x, z, n, reach)`: the closest to you.
  */
-export function homes(terrain, seed, name, { cell = 800, off = 240, tries = 10, round = 90, share = 1, fits = () => true } = {}) {
+export function homes(terrain, seed, name, { cell = 800, off = 240, tries = 10, round = 90, share = 1, avoid = [], fits = () => true } = {}) {
   const known = new Map();
   const home = (i, j) => {
     const key = `${i},${j}`;
@@ -97,7 +97,7 @@ export function homes(terrain, seed, name, { cell = 800, off = 240, tries = 10, 
     const r = createRng(seed ^ (i * 73856093) ^ (j * 19349663)).fork(name); let best = null;
     if (r.range(0, 1) < share) for (let t = 0; t < tries; t++) {
       const x = (i + r.range(0.1, 0.9)) * cell, z = (j + r.range(0.1, 0.9)) * cell, y = terrain.heightAt(x, z), lucky = r.range(0, 1);
-      if (terrain.pads.some((p) => Math.hypot(p.x - x, p.z - z) < p.radius + off)) continue;
+      if (terrain.pads.some((p) => Math.hypot(p.x - x, p.z - z) < p.radius + off) || avoid.some((p) => Math.hypot(p.x - x, p.z - z) < p.radius + round)) continue;
       let rough = 0; for (let a = 0; a < 6; a++) rough = Math.max(rough, Math.abs(terrain.heightAt(x + Math.cos(a) * round, z + Math.sin(a) * round) - y));
       if (fits(x, z, y, rough) && (!best || rough < best.rough)) best = { key, x, y, z, rough, luck: lucky };
     }
@@ -112,11 +112,12 @@ export function homes(terrain, seed, name, { cell = 800, off = 240, tries = 10, 
     },
   };
 }
-/** `n` slots held by the nearest homes: `turn(near, take)` keeps what is still near where it is and calls `take(slot, home)` for each newcomer. */
+/** `n` slots held by the nearest homes: `turn(near, take)` keeps what is still near where it is and calls `take(slot, home, first)` for each newcomer. */
 export function slots(n) {
-  const held = new Array(n).fill(null);
+  const held = new Array(n).fill(null); let first = true;
   return { held, turn(near, take) {
     for (let i = 0; i < n; i++) if (held[i] && !near.includes(held[i])) held[i] = null;
-    for (const h of near) if (!held.includes(h)) { const i = held.indexOf(null); if (i < 0) return; held[i] = h; take(i, h); return; } // (one a frame)
+    for (const h of near) if (!held.includes(h)) { const i = held.indexOf(null); if (i < 0) return; held[i] = h; take(i, h, first); if (!first) return; } // (one a frame, but for the first)
+    first = false;
   } };
 }
