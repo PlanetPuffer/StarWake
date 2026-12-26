@@ -1004,9 +1004,16 @@ Rulings:
 - **Nothing that stands moved**: the town, the wall, the lots and all 26 spots. No gun spot was added outside.
 - **The hills near by stand back** from the wider lower table (none within 140 of its foot). Past 1,160 the land is as it was.
 - **Nothing grows within 32 of a way** outside the wall (a lane's 24 and half a vehicle): trees used to stand on them.
-- **No more is drawn**: as many trees as before (620), so thinner outside, and grass about as thick as it was, drawn only near you. The ground's picture is larger and as
-  fine; the shadow's frame is cut to the land as the sun sees it (5,120 by 3,072, not 4,096 square): as sharp, with fewer texels.
+- **Hardly more is drawn**: as many trees as before (620, 84 of them in the yard), so thinner outside. Grass is about as thick as it was: 17,000 tufts stand, not
+  11,000, but only those near you are drawn (2,300 at the most, 1,900 before). The ground's picture and the shade reach further, as fine as before; the shadow's frame is cut to
+  the land as the sun sees it (5,120 by 3,072, not 4,096 square): as sharp, with fewer texels.
+- **What a ship keeps clear of** (`basesolids.js`) reaches 720 out, not 570: the new cliffs are as solid as the old. It takes no longer to lay.
+- **The siege mortar reaches 830**, not 700: every landing ground from anywhere in the yard, as before. The other guns reach what they did, so each of them covers
+  fewer landing grounds: a squad is met on its way, not as it sets down.
 - **The build map shows all of the land.** Its marks keep their size against the land, so they are a sixth smaller across the sheet and about a quarter on the screen.
 - **Tanks** (`vehicles.js`): the second of a squad stops before a whole wall 24 behind the first, one waits a little sooner beside another (`BESIDE` 13, not 11), and one
   that turns to a gap joins that lane past whoever has dug in beside it, and no longer turns back first. With longer lanes two came abreast more often and
   touched; they did on main too, on seeds its tests do not fly. Now none touch in 36 fights of four squads, looked at every step.
+- **No speed or timing was changed**: the fight is as long as it was.
+
+BALANCE
