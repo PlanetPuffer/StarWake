@@ -1064,7 +1064,7 @@ The wall, the streets and the fight were read before the review's fixes; after t
 
 - **What a step costs**: with the Beacon's ships and a school the fullest attack took 2.8 to 3.1 times the prism's fight, its limit twice. Half of a step went on two things that are not these
   works', and both are put right for all: past 840 from the tower every height was worked out from the land's noise, and since the wider top the raiders turn out there, so the ground is
-  now kept to 1,440 out, on a grid of 12 (`baseground.js`); and every ship over ground flew its way out ahead, 28 steps of it, at every step (`ai.js` `pullUp`). One found now stands for three
+  now kept to 1,440 out, as fine as before, what is past 840 as it is asked for (`baseground.js`); and every ship over ground flew its way out ahead, 28 steps of it, at every step (`ai.js` `pullUp`). One found now stands for three
   steps while the ship is further over the ground than it flies in 1.4 s, on every planet. At 0.6 s one wing in 200 flights touched the ground; at 1.4 none does. Now 1.8 times, and 1.3 to 2.0 over five such attacks: PR 9's eight ships have little room.
 
 An attack defended leaves 910 to 1,050 credits more than one skipped with a yard at any level (420 to 1,280 without): `basepace.mjs`.

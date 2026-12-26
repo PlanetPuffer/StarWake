@@ -4,29 +4,26 @@
 import { BASE_PLAN, SPOTS, brink, drivable, topAt } from '../gen/baseplan.js';
 import { createTerrain } from '../gen/terrain.js';
 
-const NEAR = Object.freeze({ half: 840, cell: 6 }), FAR = Object.freeze({ half: 1440, cell: 12 }); // the grids' half sides round the tower and the units between the heights kept: over the plateau and what lies round its foot, and coarser out to where the raiders gather and turn
-const EPS = 4;
+const LAID = 840, TURNED = 1440, CELL = 6, EPS = 4; // the grid's half side round the tower and the units between the heights kept: laid ahead over the plateau and round its foot, and in a fight kept as they are asked for out to where the raiders gather and turn
 
-/** `high(x, z)` kept on a grid, made in steps: what gives it anywhere, and past the grid `past(x, z)`. */
-function* laid({ half, cell }, high, past) {
-  const m = (2 * half) / cell + 1, heights = new Float32Array(m * m);
-  for (let j = 0; j < m; j++) {
-    for (let i = 0; i < m; i++) heights[j * m + i] = high(i * cell - half, j * cell - half);
-    if (j % 12 === 11) yield;
-  }
-  return (x, z) => {
-    const u = (x + half) / cell, v = (z + half) / cell, i = Math.floor(u), j = Math.floor(v);
-    if (i < 0 || j < 0 || i >= m - 1 || j >= m - 1) return past(x, z);
-    const s = u - i, t = v - j, k = j * m + i;
-    return (heights[k] * (1 - s) + heights[k + 1] * s) * (1 - t) + (heights[k + m] * (1 - s) + heights[k + m + 1] * s) * t;
+/** The height of the ground over `terrain` (BASE_PLAN's), `floor(x, z)`, made in steps (a generator that yields between them); past `half` it is the land's own, worked out each time. */
+export function* layFloor(terrain, half = LAID) {
+  const m = (2 * half) / CELL + 1, heights = new Float32Array(m * m).fill(NaN), onTop = (x, z) => Math.hypot(x, z) < brink(Math.atan2(z, x));
+  const height = (k) => {
+    if (Number.isNaN(heights[k])) { const x = (k % m) * CELL - half, z = Math.floor(k / m) * CELL - half; heights[k] = onTop(x, z) ? topAt(x, z) : terrain.surfaceAt(x, z); }
+    return heights[k];
   };
-}
-
-/** The height of the ground over `terrain` (BASE_PLAN's), `floor(x, z)`, made in steps (a generator that yields between them). */
-export function* layFloor(terrain) {
-  const bare = (x, z) => terrain.surfaceAt(x, z), onTop = (x, z) => Math.hypot(x, z) < brink(Math.atan2(z, x));
-  const far = yield* laid(FAR, (x, z) => (Math.max(Math.abs(x), Math.abs(z)) < NEAR.half - FAR.cell ? 0 : bare(x, z)), bare); // (under the near one: never asked for)
-  return yield* laid(NEAR, (x, z) => (onTop(x, z) ? topAt(x, z) : bare(x, z)), far);
+  const from = (half - LAID) / CELL, to = (half + LAID) / CELL;
+  for (let j = from; j <= to; j++) {
+    for (let i = from; i <= to; i++) height(j * m + i);
+    if ((j - from) % 12 === 11) yield;
+  }
+  return function floor(x, z) {
+    const u = (x + half) / CELL, v = (z + half) / CELL, i = Math.floor(u), j = Math.floor(v);
+    if (i < 0 || j < 0 || i >= m - 1 || j >= m - 1) return terrain.surfaceAt(x, z);
+    const s = u - i, t = v - j, k = j * m + i;
+    return (height(k) * (1 - s) + height(k + 1) * s) * (1 - t) + (height(k + m) * (1 - s) + height(k + m + 1) * s) * t;
+  };
 }
 
 const LANE_HALF = 640, LANE_CELL = 5, LANES = (2 * LANE_HALF) / LANE_CELL + 1; // the grid ways are found on: out past the landing grounds
@@ -111,12 +108,12 @@ function layLanes() {
 
 /** The base's surface for a sim: createTerrain's, with its grass for its ground, and `open(x, z, w)`, whether something `w` across the half may drive there, and `wayTo` (see layLanes). */
 export function createBaseTerrain() {
-  const land = createTerrain(BASE_PLAN), laying = layFloor(land);
+  const land = createTerrain(BASE_PLAN), laying = layFloor(land, TURNED);
   let laid = laying.next();
   while (!laid.done) laid = laying.next();
   const floor = laid.value;
   return {
-    ...land, open: drivable, wayTo: layLanes(), heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < NEAR.half && Math.abs(z) < NEAR.half ? null : land.liquidAt(x, z)),
+    ...land, open: drivable, wayTo: layLanes(), heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < LAID && Math.abs(z) < LAID ? null : land.liquidAt(x, z)),
     normalAt: (x, z, out) => out.set(floor(x - EPS, z) - floor(x + EPS, z), 2 * EPS, floor(x, z - EPS) - floor(x, z + EPS)).normalize(),
   };
 }
