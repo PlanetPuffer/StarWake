@@ -146,7 +146,7 @@ capital and about 19,000 to max a ship. The first things cost what one early sec
 - **After a tenth** (ten runs clearing 2 to 7 bank about 48,000; half of it, 24,000): Homes II, the wall all round, eight more
   defences, Radar, Workshop, Power and Builders' yard I, a dome and two ships.
 
-**Broken things: one number, a quarter** *(Ruling)*. Pay a quarter of all a broken thing costs (less the Workshop's share) and it
+**Broken things: one number, a quarter** *(Ruling; half of it for what broke as the tower fell, §6)*. Pay a quarter of all a broken thing costs (less the Workshop's share) and it
 is whole; or salvage it for a quarter of what you paid for it, and it is gone. A whole thing can be moved, not sold. What was only
 hurt is mended free once the fight is over. The two free guns are fixed as 300 each and salvaged for nothing.
 
@@ -340,7 +340,7 @@ more. The pause screen says `Leave now and the tower falls` as it does for a bat
 (`summarymodel.js` `hero`, one more ending):
 
 > **Cairn has fallen**
-> The Compact ransacked it and brought the tower down. Everything is broken, and still yours. Rebuild it for a quarter of the price.
+> The Compact ransacked it and brought the tower down. Everything is broken, and still yours. Rebuild it for an eighth of the price.
 > They will not be back for 6 sectors.
 
 For the Hegemony, the same with its name; a Bloom pilot and one of no side read the same words. The button beside Continue is
@@ -348,11 +348,13 @@ For the Hegemony, the same with its name; a Bloom pilot and one of no side read 
 
 - **Everything** bought is broken, two free guns too, and still owned at its level. The tower and the strip are raised again free:
   scaffolding while the six quiet sectors last.
-- **Rebuilding is the same quarter** *(Ruling: one price for everything broken; a second for the worst day would be a second
-  rule)*. A tenth run's base costs about 6,000 to put back, one run; a finished one about 97,000, thirteen or fourteen. Of what
-  you pay for, Homes come early: they say how many defences may be fixed.
-- **The yard helps from the start:** it is broken too, so pay for it before anything (375; at III 4,625). In six sectors cleared
-  it then mends 2, 3 or 6 things for nothing: of a finished base's 97,000 about 2,000 if left to itself, 25,000 if you mark the
+- **Rebuilding costs half of what fixing does: an eighth** *(Ruling: at a quarter a finished base took thirteen or fourteen runs to
+  put back, weeks for one lost fight)*. What stands broken as the tower falls is marked so (`broken: 'fell'`), what was broken before
+  too, and keeps that price until it is whole; salvage pays the same quarter as ever. A tenth run's base costs about 3,000 to put
+  back, less than a run; a finished one about 48,500, seven. Of what you pay for, Homes come early: they say how many defences may be
+  fixed.
+- **The yard helps from the start:** it is broken too, so pay for it before anything (188; at III 2,313). In six sectors cleared
+  it then mends 2, 3 or 6 things for nothing: of a finished base's 48,500 about 1,000 if left to itself, 12,500 if you mark the
   dearest.
 - **No attack in the next 6 sectors flown**, counted over runs, saved; a visit is none, a sector you die in is one. With nothing
   rebuilt none comes after either.
@@ -386,7 +388,7 @@ For the Hegemony, the same with its name; a Bloom pilot and one of no side read 
 progress.base = {
   spots: { w3: { id: 'fieldgun', level: 2, broken: true }, … },   // 26 fixed spot ids
   lots:  { l1: { id: 'homes', level: 1 }, … },                    // l1 to l9
-  walls: { 3: { level: 1, broken: true }, … },
+  walls: { 3: { level: 1, broken: 'fell' }, … },                  // true, or 'fell': broken as the tower fell, half the price (§6)
   ships: [ { ship: 'interceptor', level: 1, broken: true }, … ],  // 16 at most, in the order bought
   tower: 1,       // its armour
   quiet: 0,       // sectors to fly before an attack may come: 6 after one, fought or skipped, or the tower's fall
@@ -437,7 +439,7 @@ attacks come, what is earned, what fixing costs, skipped and fought, over 40 run
 
 | Risk | What is done about it |
 |---|---|
-| Losing the tower feels like losing weeks | you chose to go, 6 quiet sectors, a quarter; drop it to a fifth for the town before touching the rule |
+| Losing the tower feels like losing weeks | you chose to go, 6 quiet sectors, half the price of any other fixing |
 | The base plays the game, or is no help | the two shares in §4; one number for all base fire, as `YOUR_FIRE` is for a battle's |
 | Skipping always pays best | pay, half the damage; `basepace.mjs` prints both, with a yard and without. If the yard makes it so, it leaves what a skipped attack broke to be paid for (slowing it is not enough: attacks are far apart) |
 | Six wall guns shooting past you, sounds, smoke: a mess to read | base shots in one pale colour, fewer sparks, one voice in the comms, the tower's bar and nothing in the middle |
