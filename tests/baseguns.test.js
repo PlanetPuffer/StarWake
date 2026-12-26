@@ -290,11 +290,25 @@ test('what is under your dome is still yours to aim at, and an arc of theirs doe
 
 // ---------- the repair rig ----------
 
-const NO_WAY = ['i2 i3', 'i2 w1', 'i3 i2', 'i3 w1', 'i3 w8']; // houses stand from the town to the wall there (the last it still drives straight to)
-test('a rig can drive from any spot in the yard to the foot of any gun there or on the wall within its reach, but between the two small yards by the strip', () => {
-  const { terrain } = baseSim({ quiet: true, base: baseWith() }), never = [];
-  for (const a of SPOTS.filter((s) => s.zone === 'inside')) {
-    for (const b of SPOTS.filter((s) => s !== a && (s.zone === 'inside' || s.zone === 'wall') && Math.hypot(s.x - a.x, s.z - a.z) < REPAIR.reach)) if (!terrain.wayTo(a.x, a.z, b.x, b.z)) never.push(`${a.id} ${b.id}`);
+const NO_WAY = ['i2 i3', 'i2 w1', 'i3 i2']; // houses stand from the town to the wall between the two small yards by the strip
+test('a rig drives from any spot in the yard to any gun there or on the wall within its reach, and mends it, but between the two small yards', () => {
+  const near = (a, b) => a !== b && Math.hypot(b.x - a.x, b.z - a.z) < REPAIR.reach - 5, yard = SPOTS.filter((s) => s.zone === 'inside' || s.zone === 'wall'), never = [];
+  const guns = Object.fromEntries(yard.map((s) => [s.id, s.zone === 'wall' ? 'fieldgun' : 'battery'])); // a full yard, so that they stand in its way too
+  for (const a of yard.filter((s) => s.zone === 'inside')) {
+    const sim = baseSim({ quiet: true, base: baseWith({ ...guns, [a.id]: 'repairrig' }, { free: false }) }), rig = gunAt(sim, a.id);
+    const home = { at: rig.flight.position.clone(), turn: rig.flight.quaternion.clone() };
+    for (const b of yard.filter((s) => near(a, s))) {
+      const gun = gunAt(sim, b.id);
+      gun.dmg.hull = gun.dmg.hullMax * 0.6;
+      Object.assign(rig.ai, { mode: 'wait', timer: 0, left: 5, open: 0, looked: 0, patient: null });
+      Object.assign(rig.ai.drive, { face: null, speed: 0, yaw: null });
+      rig.ai.drive.way.length = 0;
+      rig.flight.position.copy(home.at);
+      rig.flight.quaternion.copy(home.turn);
+      for (let t = 0; t < 40 && gun.dmg.hull < gun.dmg.hullMax * 0.85; t += 0.5) run(sim, [], 0.5);
+      if (gun.dmg.hull < gun.dmg.hullMax * 0.85) never.push(`${a.id} ${b.id}`);
+      gun.dmg.hull = gun.dmg.hullMax;
+    }
   }
   assert.deepEqual(never, NO_WAY);
 });

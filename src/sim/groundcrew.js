@@ -272,7 +272,7 @@ function seekPatient(ship, sim) {
   const look = ai.looked++ % (all.length * count), patient = all[Math.floor(look / count)], byLane = look % count - WAYS.length, [round, aside] = byLane < 0 ? WAYS[look % count] : [LANE_ROUND[byLane], 0];
   const { x, z } = patient.flight.position, by = byLane < 0 ? [] : wayTo(p.x, p.z, x, z) ?? [], near = by.at(-1) ?? p, from = Math.atan2(near.x - x, near.z - z), a = from + round;
   const off = onGround(patient, sim.terrain) ? (RIG_TOOLS * ship.plan.foot) / REPAIR_RIG.foot + patient.plan.radius * ROOM : FOOT + ship.plan.radius * ROOM;
-  const spot = { x: x + Math.sin(a) * off, z: z + Math.cos(a) * off }, way = [spot];
+  const spot = by.length && !onGround(patient, sim.terrain) ? by.pop() : { x: x + Math.sin(a) * off, z: z + Math.cos(a) * off }, way = [spot]; // (one on the wall from where the lane comes nearest it)
   if (flat(ship, spot.x, spot.z) < 3) way.length = 0;
   else if (byLane >= 0) way.unshift(...by);
   else if (aside) way.unshift({ x: (p.x + spot.x) / 2 + Math.cos(from) * aside, z: (p.z + spot.z) / 2 - Math.sin(from) * aside });

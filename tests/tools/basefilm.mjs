@@ -21,7 +21,7 @@ const RATE = 30;
 const SCENES = [
   { words: 'Your base under attack. The guns you bought are firing.', seconds: 8, from: [330, 300, 380], to: [250, 285, 400], at: `({ x: 60, y: 235, z: 10 })` },
   { words: 'Flak and missiles go for the ships in the air.', seconds: 9, from: [-150, 236, 262], to: [-190, 240, 232], at: `near([-215, 285, 120])`, set: `lure(6, [-215, 300, 110])` },
-  { words: 'Dropships land outside the wall. Shot down first, they bring nothing.', seconds: 11, from: 'ship', to: 'ship', at: `drop()`, set: `until(() => fight.landings.some((k) => k.ship.alive && k.phase === 'glide' && k.t > 2), 90)` },
+  { words: 'Shot down before it lands, a dropship brings nothing. The vehicles here are stand-ins.', seconds: 11, from: 'ship', to: 'ship', at: `drop()`, set: `until(() => fight.landings.some((k) => k.ship.alive && k.phase === 'glide' && k.t > 2), 90)` },
   { words: 'A shield dome stops their fire. Yours goes through.', seconds: 10, from: [390, 285, 210], to: [400, 290, 150], at: `({ x: 233, y: 232, z: 71 })`, set: `lure(6, [260, 330, 60])` },
   { words: 'The repair rig drives to a hurt gun and mends it, five times in a fight.', seconds: 14, from: 'rig', to: 'rig', at: `rig()`, set: `hurt('i5'); until(() => gun('i6').ai.mode === 'go', 20)` },
 ];

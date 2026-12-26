@@ -24,13 +24,12 @@ export function* layFloor(terrain) {
 
 const LANE_HALF = 400, LANE_CELL = 5, LANES = (2 * LANE_HALF) / LANE_CELL + 1; // the grid ways are found on
 const LANE_ROOM = 5, BY_GUN = 16; // units a way keeps clear on either side of walls and houses (a rig's own room, see groundcrew.js), and of a spot's middle
-const POCKET = 60;   // squares: a smaller part, shut in between a gun, a house and the wall, is no way to anywhere
-const WAY_ENDS = 45; // and a way ends no further than this from where it was to go
+const BESIDE = 24, WAY_ENDS = 45; // a way starts within the one of who asks (a gun's spot is shut to a way), and ends within the other of where it was to go
 const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 /**
  * The ways round the base's walls and houses for what drives there: `wayTo(ax, az, bx, bz)`, the corners of the shortest
- * from the open ground nearest the one to that nearest the other of what can be driven to from there; null when that is
- * further than WAY_ENDS from it. The last asked for is kept.
+ * from the open ground by the one to that nearest the other of all that can be driven to from there (see endsOf). The
+ * last asked for is kept.
  */
 function layLanes() {
   const part = new Int32Array(LANES * LANES), from = new Int32Array(LANES * LANES), queue = new Int32Array(LANES * LANES);
@@ -48,28 +47,25 @@ function layLanes() {
       }
     }
   };
-  // Each open square's `part`: 1 up, one number for all that can be driven to from it; 0 where nothing may drive, or only round in a pocket.
+  // Each open square's `part`: 1 up, one number for all that can be driven to from it; 0 where nothing may drive.
   for (let i = 0; i < part.length; i++) {
     const [x, z] = at(i);
     part[i] = drivable(x, z, LANE_ROOM) && SPOTS.every((s) => Math.hypot(s.x - x, s.z - z) > BY_GUN) ? -1 : 0;
   }
   for (let i = 0, parts = 0; i < part.length; i++) {
     if (part[i] !== -1) continue;
-    const all = [i];
     part[i] = ++parts;
-    spread(i, (k) => part[k] === -1, (k) => { part[k] = parts; all.push(k); });
-    if (all.length < POCKET) for (const k of all) part[k] = 0;
+    spread(i, (k) => part[k] === -1, (k) => { part[k] = parts; });
   }
-  /** The open square nearest (x, z), of `among` alone when given. */
-  const nearest = (x, z, among = 0) => {
-    let best = -1, gap = Infinity;
-    for (let i = 0; i < part.length; i++) {
-      if (part[i] === 0 || (among && part[i] !== among)) continue;
-      const d = ((i % LANES) * LANE_CELL - LANE_HALF - x) ** 2 + (Math.floor(i / LANES) * LANE_CELL - LANE_HALF - z) ** 2;
-      if (d < gap) { gap = d; best = i; }
-    }
-    return gap < WAY_ENDS ** 2 ? best : -1;
-  };
+  const gap = (i, x, z) => Math.hypot((i % LANES) * LANE_CELL - LANE_HALF - x, Math.floor(i / LANES) * LANE_CELL - LANE_HALF - z);
+  /** The two ends of a way: of the parts open beside (ax, az), the one that comes nearest (bx, bz), at its square nearest each; null when none comes within WAY_ENDS. */
+  function endsOf(ax, az, bx, bz) {
+    const here = new Map(); // by part: its square nearest (ax, az)
+    for (let i = 0; i < part.length; i++) if (part[i] && gap(i, ax, az) < BESIDE && !(gap(here.get(part[i]), ax, az) <= gap(i, ax, az))) here.set(part[i], i);
+    let end = -1;
+    for (let i = 0; i < part.length; i++) if (here.has(part[i]) && gap(i, bx, bz) < (end < 0 ? WAY_ENDS : gap(end, bx, bz))) end = i;
+    return end < 0 ? null : [here.get(part[end]), end];
+  }
   const straight = ([ax, az], [bx, bz]) => {
     const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 3);
     for (let i = 1; i < n; i++) {
@@ -80,8 +76,9 @@ function layLanes() {
   };
   let asked = [-1, -1], told = null;
   return function wayTo(ax, az, bx, bz) {
-    const start = nearest(ax, az), end = start < 0 ? -1 : nearest(bx, bz, part[start]);
-    if (end < 0) return null;
+    const ends = endsOf(ax, az, bx, bz);
+    if (!ends) return null;
+    const [start, end] = ends;
     if (start === asked[0] && end === asked[1]) return told;
     from.fill(-1);
     from[start] = start;
@@ -95,7 +92,7 @@ function layLanes() {
       while (k > i + 1 && !straight(all[i], all[k])) k--;
       corners.push(all[i = k]);
     }
-    asked = [start, end];
+    asked = ends;
     return told = corners.map(([x, z]) => Object.freeze({ x, z }));
   };
 }

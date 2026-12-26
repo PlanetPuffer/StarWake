@@ -720,8 +720,9 @@ Rulings:
 - **A base's smoke gun lays one cloud at a time over what is being hit**; raiders lose what is in it, your guns see out of it.
 - **Your dome** stops what is fired from outside it, theirs alone. What is fired under it goes on, both ways. It comes back though a raider was
   under it only once that one has left.
-- **A rig works on a wall gun from the foot of its bastion**, and reaches every gun of the yard and the wall within its 200 but between the two
-  small yards beside the strip (`i2` and `i3`), which houses part. One outside the wall mends only what is outside, and the wall from there.
+- **A rig works on a wall gun from the ground below it**, where its way comes nearest, and reaches every gun of the yard and the wall
+  within its 200 but these: from `i2` those at `i3` and `w1`, from `i3` that at `i2`, since houses part the two small yards beside the
+  strip. One outside the wall mends only what is outside, and the wall from there.
 - **Your bolts pass your base's own missiles and shells**, where a side's bolts elsewhere shoot down any.
 
 Left to PR 6, with the wall, houses and tower as things that are solid and break: raiders keeping their height over the town and going
