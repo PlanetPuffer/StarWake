@@ -12,8 +12,8 @@ import { homesOn, land, lineOn, placesOf } from '../src/ui/mapplaces.js';
 import { SHAPES } from '../src/ui/mapshapes.js';
 
 installDom();
-let resized = null, stopped = false; // the last observer's callback, and whether it was let go
-globalThis.ResizeObserver = class { constructor(fn) { resized = fn; stopped = false; } observe() {} disconnect() { stopped = true; } };
+let resized = null, stopped = 0; // the last observer's callback, and how many were let go
+globalThis.ResizeObserver = class { constructor(fn) { resized = fn; } observe() {} disconnect() { stopped += 1; } };
 const { drawWarMap } = await import('../src/ui/warmap.js');
 
 const PILOTS = ['compact', 'hegemony', 'bloom', null];
@@ -25,7 +25,7 @@ const at = (side, { seed = 1, line = 0, was = null } = {}) => {
 /** The War tab's map for `progress` on a page that gives it `w` by `h`: the parts of its drawing by what they are. */
 function drawn(progress, { w = 960, h = 430, ship = 'wayfarer' } = {}) {
   const parent = new FakeElement('div'), append = parent.appendChild.bind(parent);
-  parent.appendChild = (c) => { c.clientWidth = w; c.clientHeight = h; c.isConnected = true; return append(c); };
+  parent.appendChild = (c) => { c.clientWidth = w; c.clientHeight = h; return append(c); };
   const box = drawWarMap(parent, warTabView(progress), ship);
   const texts = () => box.querySelectorAll('text').map((t) => ({ text: t.textContent, x: Number(t.getAttribute('x')), y: Number(t.getAttribute('y')), size: Number(/(\d+(\.\d+)?)px/.exec(t.getAttribute('style'))[1]), fill: t.getAttribute('fill') }));
   return { box, texts, word: (name) => texts().find((t) => t.text === name) };
@@ -90,10 +90,10 @@ test("most of a front's places show, its own above all, and open space and the B
   for (const [w, h, least] of [[960, 430, 4], [343, 257, 3]]) for (const side of PILOTS) {
     let own = 0;
     for (let seed = 1; seed <= 40; seed++) {
-      const p = at(side, { seed, line: 18, was: 6 }), { texts, word } = drawn(p, { w, h });
+      const p = at(side, { seed, line: 18, was: 6 }), { box, texts, word } = drawn(p, { w, h });
       const shown = texts().filter((t) => PLACES.includes(t.text));
       assert.ok(shown.length >= least, `${w} by ${h}, ${side}, seed ${seed}: ${shown.length} places`);
-      assert.ok(word('OPEN SPACE') && word('THE BLOOM'));
+      assert.ok(word('OPEN SPACE') && word('THE BLOOM') && box.querySelectorAll('.war-map-strip').length === 2);
       own += Boolean(word(p.war.campaign.front.name.split(' ')[0]));
     }
     assert.ok(own >= 38, `${w} by ${h}, ${side}: the front's own in ${own} of 40`);
@@ -163,13 +163,12 @@ test('it is drawn again when its size changes, and left alone while it is not sh
   assert.ok(texts().every((t) => t.x < 343));
 });
 
-test('once its box is gone from the page it stops watching its size', () => {
-  const { box } = drawn(at('compact'));
-  resized();
-  assert.equal(stopped, false);
-  box.isConnected = false;
-  resized();
-  assert.equal(stopped, true);
+test('a map drawn anew lets go of the one before: one size is watched at a time', () => {
+  drawn(at('compact'));
+  stopped = 0;
+  drawn(at('compact'));
+  drawn(at('hegemony'));
+  assert.equal(stopped, 2);
 });
 
 test('its sentence says which ground is where, and who is recovering, the drawing hidden from a screen reader', () => {

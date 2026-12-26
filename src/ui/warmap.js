@@ -73,7 +73,7 @@ function draw(parent, w, h, view, ship) {
   line(front, { class: 'war-map-line', 'stroke-width': 2.5 * k });
   const strip = (shore, edge, fill, stroke) => {
     const d = pathOf(across.map((x) => [x, shore(x)]));
-    node('path', { d: `${d}L${w} ${edge}L0 ${edge}Z`, fill }, svg);
+    node('path', { class: 'war-map-strip', d: `${d}L${w} ${edge}L0 ${edge}Z`, fill }, svg);
     node('path', { d, fill: 'none', stroke, 'stroke-width': 1.5 }, svg);
   };
   strip(top, 0, '#070b14', '#3a475e');
@@ -109,6 +109,7 @@ function draw(parent, w, h, view, ship) {
   say(you.x, you.y + 38 * k, 'You', Math.max(12, 16 * k), '#ffffff', svg);
 }
 
+let watch = null; // what watches the size of the map on the page: one map at a time
 /**
  * The War tab's map for `view` (frontmapmodel.js warTabView) into `parent`, with `ship`, the one you fly, beside your home:
  * `<div class="war-map">` holding its drawing, made to the box's size and again when that changes, and its sentence for a
@@ -130,7 +131,8 @@ export function drawWarMap(parent, view, ship) {
     draw(box, w, h, view, ship);
   };
   fit();
-  const watch = new ResizeObserver(() => (box.isConnected ? fit() : watch.disconnect())); // let go once the tab is drawn anew
+  watch?.disconnect();
+  watch = new ResizeObserver(fit);
   watch.observe(box);
   return box;
 }
