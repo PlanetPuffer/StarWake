@@ -157,7 +157,7 @@ export function baseMapModel(progress, ui = {}, { readOnly = false } = {}) {
   const every = fixAll(base), some = tryAct(base, { do: 'fixAll' }, progress.credits);
   return {
     top: {
-      credits: scoreText(progress.credits), defences: `${countOf(base, 'defences')} of ${allowed(base, 'defences')}`,
+      defences: `${countOf(base, 'defences')} of ${allowed(base, 'defences')}`,
       fixAll: !readOnly && every.keys.length ? { act: { do: 'fixAll' }, label: 'Fix all', price: scoreText(every.cost), short: !some.ok, why: some.ok ? '' : whyText(some.why), ok: some.ok } : null,
     },
     places: [...spots, ...lots], walls, panel: panelOf(progress, ui, readOnly),

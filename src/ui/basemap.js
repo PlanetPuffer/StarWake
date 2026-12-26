@@ -153,10 +153,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
     if (!places.some((p) => p.at === at) && placeOf(at) !== 'wall') at = places[0].at;
     root.replaceChildren();
     const head = make('div', 'bm-top', root);
-    for (const [k, v, cls] of [['Credits', top.credits, 'money'], ['Defences', top.defences, '']]) {
-      const s = make('span', cls, head, k);
-      make('b', null, s, v);
-    }
+    make('b', null, make('span', null, head, 'Defences'), top.defences); // the credits stand in the dock's foot
     if (top.fixAll) actButton(head, top.fixAll, 'all');
     const frame = make('div', `bm-map${move ? ' moving' : ''}`, root), sheet = make('div', 'bm-sheet', frame);
     land(sheet);

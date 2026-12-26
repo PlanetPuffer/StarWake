@@ -157,7 +157,8 @@ capital and about 19,000 to max a ship. The first things cost what one early sec
 **Broken things: one number, a quarter** *(Ruling; half of it for what broke as the tower fell, §6)*. Pay a quarter of all a
 broken thing costs (less the Workshop's share) and it is whole; or salvage it for a quarter of what you paid for it, and it is
 gone. A whole thing can be moved, not sold. What was only hurt is mended free once the fight is over. The first level of the
-two free guns counts as 300 when they are fixed; they are salvaged for nothing, wherever they were moved.
+two free guns counts as 300 when they are fixed; salvaged, they give a quarter of what improving them cost, and nothing for that
+first level, wherever they were moved.
 
 - A broken building: what stands keeps working, but nothing above what it still allows can be bought or fixed *(Owner)*. Homes
   broken allow the first four.
@@ -438,7 +439,7 @@ leaves. Hands off, the ship climbs by itself. Esc offers the way back to the han
 ```
 progress.base = {
   spots: { w3: { id: 'fieldgun', level: 2, broken: true }, … },   // 26 fixed spot ids; `free: true` on the two guns given,
-                                                                  // moved with them: salvaged for nothing
+                                                                  // moved with them: the first level salvaged for nothing
   lots:  { l1: { id: 'homes', level: 1 }, … },                    // l1 to l9
   walls: { 3: { level: 1, broken: 'fell' }, … },                  // true, or 'fell': stood till the tower fell, half the price (§6)
   ships: [ { ship: 'interceptor', level: 1, broken: true }, … ],  // 16 at most, in the order bought
@@ -653,7 +654,10 @@ Rulings:
 - **The town grows with every level bought**, defences and wall too, the two free guns aside. The greenery and houses that fill
   it are a piece of the scene of their own, so a purchase redraws them and what was bought, nothing else.
 - **The field gun is drawn now** (`fieldgun` in `gen/shipkit/ground.js`), as it is on sale; what it does in a fight is PR 5's.
-- **The two free guns are salvaged for nothing at any level**, as §2 says. Fixed, they cost by their levels, the first as 300.
+- **The two free guns salvage for a quarter of what was paid to improve them**, their first level for nothing. Fixed, they cost by
+  their levels, the first as 300.
+- **The credits stand in the dock's foot alone**, not over the map as well; PR 4's map, which has no dock round it, needs them there.
+- **Spots and lots are drawn as small as the approved picture has them**, so that no two run into each other.
 - **Odd sums:** a price to fix is rounded up and salvage down, so no rounding ever pays.
 - **`Fix all` stops at the first thing the wallet cannot pay**, passing over what may not be mended (a gun on a broken section,
   more defences than broken Homes allow). Its figure is the whole list's.

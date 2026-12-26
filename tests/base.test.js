@@ -121,7 +121,8 @@ test('a broken thing is fixed for a quarter of all it cost, or salvaged for a qu
   assert.equal(price(hurt, fix('o1')), Math.ceil((600 + 900) / 4));
   assert.equal(price(hurt, salvage('o1')), -Math.floor((600 + 900) / 4));
   assert.equal(price(breakAt(b, 's1'), fix('s1')), 75, 'a free gun’s first level counts as 300 when fixed');
-  assert.equal(price(breakAt(run(b, up('s1')).base, 's1'), salvage('s1')), -0, 'and is salvaged for nothing');
+  assert.equal(price(breakAt(b, 's1'), salvage('s1')), -0, 'and is salvaged for nothing');
+  assert.equal(price(breakAt(run(b, up('s1')).base, 's1'), salvage('s1')), -Math.floor(450 / 4), '…but for a quarter of what its improving cost');
   const off = run(built({ lots: { workshop: 2 } }), buy('o1', 'mortar')).base;
   assert.equal(price(breakAt(off, 'o1'), fix('o1')), 600 / 4 * 0.8);
   assert.equal(price(breakAt(breakAt(off, 'o1'), 'l1'), fix('o1')), 150, 'a broken Workshop takes nothing off');

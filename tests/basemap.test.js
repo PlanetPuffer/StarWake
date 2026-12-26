@@ -1,10 +1,11 @@
 // The build map of your base: what it says (ui/basemodel.js) and what the mouse and the keys do on it (ui/basemap.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { installDom, FakeElement } from './domkit.js';
 import { mergeProgress } from '../src/sim/progress.js';
 import { baseAct, breakAt } from '../src/sim/base.js';
-import { baseMapModel, nearest } from '../src/ui/basemodel.js';
+import { VIEW, baseMapModel, nearest } from '../src/ui/basemodel.js';
 import { createBaseMap } from '../src/ui/basemap.js';
 
 installDom();
@@ -223,4 +224,21 @@ test('F while moving does nothing, and a key after a drag is not swallowed', () 
   s.at('o1').focus();
   s.press();
   assert.match(s.text(), /Empty spot/);
+});
+
+test('no spot is drawn over a lot, nor over another spot', () => {
+  const css = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8'), shareOf = (rule) => Number(css.match(new RegExp(`^${rule} \\{[^}]*?width: ([\\d.]+)cqw`, 'm'))[1]) / 100;
+  const r = (shareOf('\\.bm-at') * VIEW[2]) / 2, half = (shareOf('\\.bm-at\\.lot') * VIEW[2]) / 2, HAIR = 1; // of the land's units, less than a pixel on any screen
+  const start = mergeProgress(null, 7), walls = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { level: 1 }])); // the wall's own spots show once it is built
+  const { places } = baseMapModel({ ...start, base: { ...start.base, walls } }, { pick: null, move: null, ask: null }), at = (p) => [p.x * VIEW[2], p.y * VIEW[3]];
+  const spots = places.filter((p) => p.kind === 'spot'), lots = places.filter((p) => p.kind === 'lot');
+  assert.deepEqual([spots.length, lots.length], [26, 9]);
+  spots.forEach((s, i) => {
+    const [x, y] = at(s);
+    for (const l of lots) {
+      const [u, v] = at(l), gap = Math.hypot(Math.max(0, Math.abs(x - u) - half), Math.max(0, Math.abs(y - v) - half)) - r;
+      assert.ok(gap > -HAIR, `${s.at} and ${l.at}: ${gap.toFixed(1)}`);
+    }
+    for (const o of spots.slice(i + 1)) { const [u, v] = at(o); assert.ok(Math.hypot(x - u, y - v) > 2 * r, `${s.at} and ${o.at}`); }
+  });
 });

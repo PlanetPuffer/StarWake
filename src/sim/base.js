@@ -139,8 +139,10 @@ export function movesFor(base, at) {
 
 /** What mending the broken thing `t` costs, less the Workshop's share. */
 const fixPrice = (base, t) => Math.ceil((worth(t) * (t.broken === 'fell' ? SHARE.fell : SHARE.fix) * (100 - WORKSHOP_OFF[levelOf(base, 'workshop')])) / 100);
-/** What salvaging it gives: nothing for one of the two guns given. */
-const salvageOf = (t) => (t.free ? 0 : Math.floor(worth(t) * SHARE.salvage));
+/** What was paid for it: of the two guns given, all but the first level. */
+const paidFor = (t) => worth(t) - (t.free ? pricesOf(t.id)[0] : 0);
+/** What salvaging it gives. */
+const salvageOf = (t) => Math.floor(paidFor(t) * SHARE.salvage);
 
 // ---------- changing it ----------
 
@@ -307,13 +309,13 @@ const damage = (v) => (v === 'fell' ? 'fell' : v ? true : false);
 
 /**
  * `saved` made whole (an old save gets the free start), and `paidBack`: the credits owed for what could stand nowhere,
- * all it cost if whole and its salvage if broken. A base that play made comes through as it is.
+ * all that was paid for it if whole and its salvage if broken. A base that play made comes through as it is.
  */
 export function mergeBase(saved) {
   const src = isObject(saved) ? saved : {};
   let base = { ...newBase(), starts: count(src.starts, TAUGHT) }, paidBack = 0;
   if (isObject(src.spots)) base.spots = {};
-  const back = (t) => { paidBack += t.broken ? salvageOf(t) : t.free ? 0 : worth(t); };
+  const back = (t) => { paidBack += t.broken ? salvageOf(t) : paidFor(t); };
   let free = 0;
   /** A spot's or a lot's thing as saved, or null for one that is none. */
   const thing = (t) => {
