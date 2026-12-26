@@ -33,7 +33,7 @@ export const HORNS = [
 ];
 export const hornAt = (h) => M(h.at, turned(h.yaw ?? 0, h.roll ?? 0));
 
-/** The six berths: three climbing the long left blade, three clustered on the short right cheek. Mouth at `at`, turned `yaw`. */
+/** The six berths: three climbing the long blade on its right, three clustered on the short cheek on its left. Mouth at `at`, turned `yaw`. */
 export const BERTHS = [
   { at: [25.6, -3.4, -8], yaw: -0.2 }, { at: [35.2, 3.2, -4.6], yaw: -0.3 }, { at: [44.2, 10.2, -0.6], yaw: -0.38 },
   { at: [-24.4, 4.6, -8], yaw: 0.2 }, { at: [-25.4, -7.6, -7], yaw: 0.2 }, { at: [-35.6, -2.4, -2.6], yaw: 0.42 },
