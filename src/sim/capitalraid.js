@@ -195,7 +195,11 @@ export const shielded = (p) => (p.role === TURRET || p.role === BAY || p.role ==
 /** Whether part `p` of a capital is a bay behind its shut door (see capitaldoors.js): it takes no damage. */
 export const behindDoor = (p) => p.role === BAY && doorShut(p.mount.host, p.mount.bay);
 
-/** What keeps closed part `p` of a capital closed, the nearest to it: a standing emitter of the ring over it, or the battery over its shut door; null for one open. */
+/**
+ * What keeps closed part `p` of a capital closed, the nearest to it: a standing emitter of the ring over it, or the battery over its
+ * shut door; null for one open. In a fleet battle it takes the hits that land on `p` (see the world's hurt): cover slows whoever
+ * shoots at the nearest thing, and never stops them. A Meridian hides far more behind its cover than a Bastion does.
+ */
 export function keeperOf(p) {
   const role = shielded(p) ? EMITTER : behindDoor(p) ? BATTERY : null;
   if (role === null) return null;

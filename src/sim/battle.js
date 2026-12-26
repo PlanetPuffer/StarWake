@@ -36,13 +36,6 @@ export const FLEET_FIRE = 3;
 export const YOUR_FIRE = 0.4;
 
 /**
- * Fire on a battle capital's closed part does it no harm, but this share of it goes to what keeps it closed (see capitalraid.js
- * keeperOf): cover slows whoever shoots at the nearest thing, and never stops them. A Meridian hides three parts in five under
- * its rings where a Bastion's stand open, so without it a pilot who does not read the marks loses two shots in three on the one alone.
- */
-export const COVER_WEARS = 0.5;
-
-/**
  * The tug of war. A capital's guns do `1 + DEFENCE_GAIN × d` times their base to it, where `d` is the share of its
  * defences (every part that is neither a bay nor an engine: its turrets and its side's special, by their hull) that
  * are down…

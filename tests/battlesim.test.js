@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, COVER_WEARS, LEADER_HULL, OPENING_BAY, PART_REGEN_DELAY, TIER_HULL, YOUR_FIRE, FLEET_FIRE, gunScale, isDefence } from '../src/sim/battle.js';
+import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, LEADER_HULL, OPENING_BAY, PART_REGEN_DELAY, TIER_HULL, YOUR_FIRE, FLEET_FIRE, gunScale, isDefence } from '../src/sim/battle.js';
 import { PACK_SOURCE } from '../src/sim/pack.js';
 import { DEAF_TIME, FLEET_LAST, FLEET_OUT, FLEET_OUT_MOST, GROUP_EVERY, TURN_TIME } from '../src/sim/fleetjobs.js';
 import { BOMBERS_LEAST, HUNT_PARTS, LAST_BAYS, LOOK_EVERY, SEE_LATE } from '../src/sim/commander.js';
@@ -435,12 +435,12 @@ for (const [side, what, closed, closes] of [
   ['hegemony', "a Meridian's guns under a ring: its emitter", (p) => p.role === 'pdturret' && shielded(p), 'emitter'],
   ['compact', "a Bastion's bay behind its door: its battery", (p) => p.role === 'bay' && behindDoor(p), 'terracegun'],
 ]) {
-  test(`fire on what is closed wears what closes it, by COVER_WEARS, and no more: ${what}`, () => {
+  test(`fire on what is closed lands on what closes it, and on nothing else: ${what}`, () => {
     const sim = quiet({ side, rival: side === 'compact' ? 'hegemony' : 'compact' }), { theirs } = capitalsOf(sim), part = theirs.parts.find(closed), keeper = keeperOf(part);
     assert.equal(keeper.role, closes);
     const left = (p) => p.dmg.hull + p.dmg.shield, before = left(part), others = theirs.parts.filter((p) => p !== keeper).map(left);
     const direct = struck(sim, keeper, null, 8), worn = struck(sim, part, null, 8, undefined, keeper);
-    assert.ok(worn > 0 && Math.abs(worn - COVER_WEARS * direct) < 0.05, `${worn} against ${direct}`);
+    assert.ok(worn > 0 && Math.abs(worn - direct) < 0.05, `${worn} against ${direct}`);
     assert.equal(left(part), before, 'itself unhurt');
     assert.deepEqual(theirs.parts.filter((p) => p !== keeper).map(left), others);
     breakPart(sim, keeper);

@@ -137,7 +137,7 @@ import { stepLines } from './lineshot.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
-  COVER_WEARS, OPENING_BAY, PART_REGEN_DELAY, SCATTER_GAP, YOUR_FIRE, battleDesign, gunScale, perkHull,
+  OPENING_BAY, PART_REGEN_DELAY, SCATTER_GAP, YOUR_FIRE, battleDesign, gunScale, perkHull,
 } from './battle.js';
 import { ARRIVE_OUT, HOME_TIME, SQUADRON_AT, SQUADRON_MOST, STRIKER_FIRE, createStrike, enemySquadron, strikeQuarry } from './enemysquad.js';
 import {
@@ -5335,7 +5335,8 @@ export function createSim({
    * barbshell's shell (see shut) takes SHELL_TAKES of any damage, and the hit reads weaker for it. A covered gland
    * takes none: the hit lands on the plate over it, as one on a boss's shut part (see boss.js isShut) lands on its
    * hull; one on its weak point, a part that passes its hits on, does `weak` times as much to its hull. An Organ's sound goes `pastShield`: past an aegis bubble too. A capital's part under its ring's shield (see capitalraid.js
-   * shielded), and a bay behind its door anything but open (behindDoor), takes none. A jammed gear takes none, and one a
+   * shielded), and a bay behind its door anything but open (behindDoor), takes none: in a fleet battle what keeps it closed takes the
+   * hit in its place (keeperOf). A jammed gear takes none, and one a
    * hit would break jams what it drives instead (see jamGear).
    */
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false) {
@@ -5367,8 +5368,8 @@ export function createSim({
       hurt(ship.mount.host, amount * passes, hitPos, fromDir, by, kind, source);
       if (!ship.alive) return;
     }
-    const keeper = ship.mount?.host.battle ? keeperOf(ship) : null; // closed, its cover wears (see battle.js COVER_WEARS)
-    if (keeper) hurt(keeper, amount * COVER_WEARS, null, fromDir, by, kind, source);
+    const keeper = ship.mount?.host.battle ? keeperOf(ship) : null; // closed, what keeps it so takes the hit
+    if (keeper) hurt(keeper, amount, null, fromDir, by, kind, source);
     if (ship.role === 'clamp') amount *= clampTakes(ship);
     const finisher = isFinisherPart(ship);
     if (ship.mount?.host.battle && by !== 'player' && (finisher || (!battle?.ships.get(source)?.bomber && !pilotShips.has(source) && !mateShips.has(source)))) { // in a battle only the ships that go for a capital's parts, a named pilot of either side, and you, break them; its finisher only you
