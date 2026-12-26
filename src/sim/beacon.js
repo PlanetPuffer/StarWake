@@ -35,7 +35,7 @@ export function offerBeacon(cards, { run, k, voyage }) {
 /** The tender's way, from an edge of the sector to the beacon's foot: shorter than a convoy's, as the lighting takes its time after it. */
 export const BEACON_ROUTE = 2100;
 /** The tender's hull and shield as so many of an escort's freighter's: it is one great target where they are three small ones (tests/tools/escorts.mjs). */
-export const TENDER_TOUGH = 5;
+export const TENDER_TOUGH = 5.5;
 /** Docked, it is eased to its berth over this long… */
 export const DOCK_TIME = 4;
 /** …and the reactor then takes this long, its lights climbing the tower, before the beacon fires. */

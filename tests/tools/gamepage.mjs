@@ -214,6 +214,14 @@ const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: 
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('dart', p.clone().add({ x: 40, y: 60, z: 0 }), undefined, 5, { side: k.ship.side });
       s.spawnEnemy('dropship', p.add({ x: -60, y: 20, z: 0 }), undefined, 5, { side: k.ship.side });
       ${FACE(eye, at)} }`;
+/** Page code: the story's first beacon and its dead gate ahead, `fired` with its column filling the picture and the far ones answering, or dark. */
+const BEACON = (fired) => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'beacon', wing: 0 } })) throw new Error('no sector');
+    { const s = sw.sim, m = s.mission, p = m.place.foot, d = m.route.dir, t = s.freighters[0], quiet = () => { for (const e of s.enemies) if (!e.mount) e.alive = false; t.dmg.hull = t.dmg.hullMax; };
+      s.invincible = true; sw.advance(2);
+      t.flight.position.addScaledVector(d, 0.999 * m.route.length - t.flight.position.clone().sub(m.route.start).dot(d));
+      if (${fired}) { for (let i = 0; i < 400 && (m.fired ?? -1) < 2; i++) { sw.advance(0.1); quiet(); if (m.lit > 1 && m.lit < 29) m.lit = 29; } if (m.fired === null) throw new Error('the beacon never fired'); sw.advance(4); }
+      quiet();
+      ${FACE('{ x: p.x - d.x * 200, y: p.y, z: p.z - d.z * 200 }', '{ x: p.x, y: p.y + 40, z: p.z }')} }`;
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
@@ -230,6 +238,8 @@ export const SCENES = {
   nebula: SPACE('nebula', 8),
   arsenal: ARSENAL(24),
   arsenalquiet: ARSENAL(0), // the same without its missiles
+  beacon: BEACON(true),
+  beacondark: BEACON(false), // the same before it is lit
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
     const brood = () => ({ slots: 4, members: ['mimic', 'jelly', 'skimmer', 'veilwing'].map((kind, i) => ({ id: 'brood' + (i + 1), kind, name: 'Vael', temperament: 'clinging', look: 7 + i, xp: 12, kills: 0, sectors: 0, fallen: 0, regrow: 0, fell: false, picked: true })) });
     sw.run.brood = brood();
