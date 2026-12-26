@@ -8,7 +8,7 @@ import { LEVEL, LOTS, SECTIONS, SPOTS, bare } from '../src/gen/baseplan.js';
 import { BUILDINGS, HIGH } from '../src/render/base/buildings.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
-import { FREE_START, ON_STRIP, createBase } from '../src/render/base.js';
+import { FREE_START, ON_STRIP, STRIP_VIEW, createBase } from '../src/render/base.js';
 import { createView } from '../src/render/view.js';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -98,4 +98,14 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
   base.show(base.state);
   assert.equal(passes.length - before, once + 3, 'and its pictures are painted again after');
   base.dispose();
+});
+
+test('the land round a view can be made at once, where View city left it elsewhere', () => {
+  const { gfx } = stubGfx(), base = createBase(gfx), camera = new THREE.PerspectiveCamera();
+  base.show(FREE_START);
+  camera.position.set(-1500, 500, -1500);
+  base.update(0, camera, 'high');
+  assert.equal(base.whole, false);
+  base.settle(STRIP_VIEW.eye);
+  assert.equal(base.whole, true);
 });

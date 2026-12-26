@@ -554,6 +554,7 @@ export const SCENES = {
     }`,
   base: `sw.showBase('full', 'strip');`, // your base with everything built, from its strip…
   basewall: `sw.showBase('full', 'wall');`, // …and from over its wall
+  basecity: `sw.showBase('full', 'cityfar');`, // …and as far out as View city goes
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 
