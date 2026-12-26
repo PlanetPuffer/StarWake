@@ -270,7 +270,7 @@ vehicles and lifts off to fight over them. Shot down first, its three go with it
 
 | Vehicle | Hull | Speed | Its weapon | Whom it is for |
 |---|---|---|---|---|
-| Tank, two a squad | 150 | 9 | a shell of 14 every 2.5 s, to 200; a light gun at ships within 250 | the wall in its way, then guns, buildings, tower; its light gun whoever is near or hurting it, you first |
+| Tank, two a squad | 150 | 9 | a shell of 14 every 2.5 s, to 200; a light gun at ships within 250 | the wall in its way, then guns, buildings, tower; its light gun whoever is near, you first (only you can hurt it: a wing fires at what flies) |
 | Siege gun, every other squad | 110 | 7 | stops, its barrel lit 2 s, lobs a shell of 40 every 8 s, to 420; the shell can be shot down | buildings and guns behind the wall |
 | Flak track, the other squads | 110 | 9 | flak at ships within 450, in bursts with rests | you, one time in four a defending ship (`markFor`) |
 
@@ -779,7 +779,8 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 
 - **The stock ships**, a good pilot, each first gun, 40 fights a cell: 87 of 100 at sector 5 (the worst 63), 83 at 8 (the worst 60), a Mattock's
   scatter gun both times.
-- **Not held:** at sector 5 the tower ends at 96%: a second group there cost the stock ships 20 wins in 100. The base's share at 5 and 8 is
+- **Not held, by little:** the average pilot's tower at 12 (86%), the weak one's things broken there (3.2), and everything built breaks 0.2 and 0.4 at 5
+  and 8. **Not held:** at sector 5 the tower ends at 96%: a second group there cost the stock ships 20 wins in 100. The base's share at 5 and 8 is
   under 15%, and with everything built under 30% there.
 - **What more of a kind is worth**, three more at sector 8, two at 12 (one of the last two), 40 fights a row: things broken by a weak pilot, 2.6 at 8 and
   3.7 at 12 without, the tower 79 and 68%, won 98 and 90. Chance is about 0.4 of a thing, 4 of the tower's hundred, 5 of the wins.

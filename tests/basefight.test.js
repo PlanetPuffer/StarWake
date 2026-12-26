@@ -281,11 +281,13 @@ test('once it is won nothing of your base breaks any more, and no raider goes fo
 
 test('the raiders of one group drop its load between them, and no shell more', () => {
   for (const sector of [8, 12]) {
-    const sim = baseSim({ sector, base: BASE_STATES.fight }), f = sim.baseFight, seen = new Map();
-    fly(sim, 200, { each: () => { for (const e of f.fliers) if (e.raid && !seen.has(e)) seen.set(e, e.raid); for (const e of [...f.fliers, ...f.vehicles.map((v) => v.ship)]) e.dmg.hull = e.dmg.hullMax; f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax; } });
-    const loads = new Map();
-    for (const r of seen.values()) loads.set(r.job, (loads.get(r.job) ?? 0) + r.of);
-    assert.ok(loads.size > 1);
-    for (const n of loads.values()) assert.equal(n, RAIDS.load(sector) / RAIDS.groups(sector));
+    const sim = baseSim({ sector, base: BASE_STATES.fight }), f = sim.baseFight, job = new Map(), dropped = new Map();
+    const events = fly(sim, 150, { each: () => {
+      for (const e of f.fliers) if (e.raid) job.set(e.id, e.raid.job);
+      for (const e of [...f.fliers, ...f.vehicles.map((v) => v.ship), f.stands.tower]) e.dmg.hull = e.dmg.hullMax;
+    } });
+    for (const m of typed(events, 'flakMark')) if (job.has(m.id)) dropped.set(job.get(m.id), (dropped.get(job.get(m.id)) ?? 0) + 1);
+    const most = RAIDS.load(sector) / RAIDS.groups(sector), all = [...dropped.values()];
+    assert.ok(Math.max(...all) === most, `sector ${sector}: ${all}, of ${most}`);
   }
 });

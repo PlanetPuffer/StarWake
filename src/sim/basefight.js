@@ -109,7 +109,7 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
     if (came.length === 0) return; // no clear spot this step
     fliers.push(...came);
     next = null;
-    if (raids) came.forEach((e, i) => { const of = Math.floor((RAIDS.load(sector) / RAIDS.groups(sector) + i) / came.length); e.raid = { job: sent, wait: 0, of, left: of }; }); // each its part, whole shells
+    if (raids) came.forEach((e, i) => { e.raid = { job: sent, wait: 0, left: Math.floor((RAIDS.load(sector) / RAIDS.groups(sector) + i) / came.length) }; }); // each its part, whole shells
     if (raids) [sent, due] = [sent + 1, due - 1];
     else if (sent < waves.length * RAIDS.groups(sector)) due = RAIDS.groups(sector);
     gap = raids && due > 0 ? 0 : rng.range(...FLIERS_EVERY);
