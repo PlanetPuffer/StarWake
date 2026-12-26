@@ -1,13 +1,14 @@
 // Boot: wires the sim, the view, input, sound, HUD, screens, the dock and the
 // tuning panel to the fixed-step loop, and carries a run from sector to sector.
-// The game is in one of ten modes:
+// The game is in one of these modes:
 //   title   → the start screen over a still of a sector
 //   sides   → a save with no side yet chooses one before the hangar
 //   hangar  → between runs, in the dock: buy, choose the ship and the loadout, launch
 //   playing → the loop runs
 //   aboard  → landed in a bay of your side's capital: the loop runs, the bay panel is open, the cursor free
 //   route   → through a warp gate: the warp tunnel and the route screen's cards (sim frozen, cursor free)
-//   takeoff → flying off your base before the run starts (see sim/takeoff.js)
+//   takeoff → flying at your base: off it before the run starts, or in to it and off it on a visit (see sim/takeoff.js)
+//   docked  → on a visit, down on the strip: the build map over the whole screen (see visitBase)
 //   jump    → on the way to a sector, from the route screen or the dock, while it is made (see render/jump.js)
 //   paused  → Esc, losing pointer lock, or leaving the window/tab
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
@@ -38,11 +39,12 @@ import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { BOSS_DRAW, advanceRun, bossPool, createRun, endRun, foldLeg, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
-import { buyOffer, pay, warpShop } from './sim/warpshop.js';
+import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
 import { voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
-import { SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
+import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
+import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
 import { bayModel, fetchAboard, hurryAboard, mendAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
@@ -87,6 +89,7 @@ import { createSoundToggle } from './ui/soundtoggle.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createDock } from './ui/dock.js';
 import { createRouteScreen } from './ui/route.js';
+import { createBaseVisit } from './ui/basevisit.js';
 import { createBay } from './ui/bay.js';
 import { createFrameStats, probeText } from './ui/perf.js';
 
@@ -165,7 +168,16 @@ let passage = null; // sim seconds into a passage through a planet's atmosphere 
 let pauseOnArrival = false; // a pause asked for during a jump, which has nothing to pause: it holds as the sector is reached
 let domeTaught = false; // the run has shown shieldedText, on your first hit on a shield dome
 
-let takeoff = null; // the take-off under way, or null (see launch)
+let takeoff = null; // the flight at your base under way, or null (see takeOff and comeIn)
+/**
+ * A visit to your base between two sectors (see visitBase), from the first till the next sector: `{ left }`, the sim of the
+ * sector left, or null. Your base's own sim is on screen then, but the run is still in the warp out of that one: all that
+ * reads or ends the run goes by it (`behind`).
+ */
+let visit = null;
+const behind = () => visit?.left ?? sim;
+let dealt = null; // what the warp's screen has up: { cards, map }, kept for after a visit
+let cairnTold = false; // the run has been told of the quick way in
 
 /** The page mirrors the mode so CSS can hide the flight-only HUD on the other screens. */
 function setMode(m) {
@@ -258,7 +270,7 @@ function show(next, made = null, place = null) {
   last?.dispose();
   if (!place) base?.rest();
   wasBoosting = false;
-  if (mode !== 'takeoff') audio.setMusic(sim.seed, sim.plan.environment);
+  if (mode !== 'takeoff' && !visit) audio.setMusic(sim.seed, sim.plan.environment);
 }
 
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
@@ -266,9 +278,15 @@ let base = null; // your base, made once and kept (see render/base.js): at rest,
 const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
 let opening = null; // the steps that make the backdrop behind the title, until it is there
 
+/** The ship you fly, and its loadout as it is armed: the run's, or between runs the hangar's. */
+const yourShip = () => {
+  const id = liveRun() ? run.ship : progress.ship;
+  return { ship: shipStats(progress, id), loadout: armedLoadout(progress, liveRun() ? run.loadouts[id] ?? null : flownLoadout(), id) };
+};
+
 /** Your ship on your base's strip. */
 function shipAtBase() {
-  const at = createSim({ seed: randomSeed(), tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress) });
+  const at = createSim({ seed: randomSeed(), tuning, ...yourShip() });
   at.player.flight.position.set(...ON_STRIP.position);
   at.player.flight.quaternion.setFromAxisAngle({ x: 0, y: 1, z: 0 }, ON_STRIP.yaw);
   return at;
@@ -319,6 +337,7 @@ function sectorSim(r, { biome } = {}) {
 
 /** Build the run's current sector and show it at once. */
 function buildSector(options) {
+  visit = null;
   show(sectorSim(run, options));
   announceSector();
 }
@@ -354,12 +373,16 @@ function* makeSector(r, known = null) {
  */
 function jumpTo(r, from, steps = makeSector(r)) {
   const torn = from === 'leave' && r.leg === 'trap'; // a jump trap takes you out of the tunnel on the way (see snare.js)
-  if (torn) from = 'torn';
+  jumpOff(torn ? 'torn' : from, steps, arrive);
+}
+
+/** Into the tunnel, or on out of it, to what `steps` make, which `onArrive` puts on screen (see createJump). */
+function jumpOff(from, steps, onArrive) {
   setMode('jump');
   pauseOnArrival = false;
   if (!input.locked) input.requestLock(); // now, while the click counts as the player's asking…
   audio.resume(); // …and a browser lets sound start
-  jump.leave(from, steps, arrive);
+  jump.leave(from, steps, onArrive);
   loop.setPaused(false);
   loop.start();
 }
@@ -372,6 +395,7 @@ function arrive(made) {
     saveProgress();
   }
   run = made.run;
+  visit = null;
   show(made.sim, made.view);
   announceSector();
   if (pauseOnArrival) {
@@ -735,7 +759,7 @@ function recordFrame(interval, frameMs, events) {
 }
 
 function step(dt) {
-  if (mode === 'route' || mode === 'jump') return; // the sim waits in the warp while the route is chosen and the next sector made
+  if (mode === 'route' || mode === 'jump' || mode === 'docked') return; // the sim waits in the warp while the route is chosen and the next sector made, and on your strip
   const t0 = probe ? performance.now() : 0;
   view.beforeStep();
   if (mode === 'takeoff') {
@@ -775,8 +799,8 @@ function pause() {
   if (dock.isOpen) dock.close();
   setMode('paused');
   stopPlaying();
-  if (takeoff) screens.showPause(null);
-  else screens.showPause(sim.seed, leavingLoses(run, sim));
+  if (takeoff && !visit) screens.showPause(null);
+  else screens.showPause(behind().seed, leavingLoses(run, behind()));
   if (document.pointerLockElement) document.exitPointerLock(); // Esc lets go of it itself; a rebound pause key does not
 }
 
@@ -897,9 +921,12 @@ function hurryInBay() {
   redrawBay();
 }
 
+/** The save as the dock shows it mid-run: with your base as the run has it. */
+const asRun = () => ({ ...progress, base: baseOf(run, progress) });
+
 /** Aboard, the bay panel's Loadout: the dock's Loadout tab for the run's ship, over the view out of the bay, the fight going on. */
 function openBayLoadout() {
-  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: true, maw: Boolean(sim.player.landing?.cap.plan.maw), tab: 'loadout', carrying: sim.player.consumables, run: runSoFar(run, sim) });
+  dock.open({ progress: asRun(), loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: true, maw: Boolean(sim.player.landing?.cap.plan.maw), tab: 'loadout', carrying: sim.player.consumables, run: runSoFar(run, sim) });
   bay.close(); // after the dock opens, so a failed open leaves the bay panel up, not the ship stranded
 }
 
@@ -922,7 +949,7 @@ function refit(picked) {
 
 /** A pick in the dock aboard (from the bay panel's Loadout, or the pause screen's while landed): a refit, the dock redrawn. */
 function refitInBay(picked) {
-  if (refit(picked)) dock.refresh(progress, run.loadouts, sim.player.consumables);
+  if (refit(picked)) dock.refresh(asRun(), run.loadouts, sim.player.consumables);
 }
 
 /** Change ship aboard: the run pays and flies ship `id` from here (see landing.js swapAboard and world.js changeShip). */
@@ -974,13 +1001,15 @@ function launch() {
   way = [];
   sightings = {};
   domeTaught = false;
+  cairnTold = false;
   takeOff(next);
 }
 
 /**
  * The start of `next`, a run just made: your ship flies off the strip it stands on, over your base for as long as you like, and
  * out into space (sim/takeoff.js). Until its first sector takes the screen (arrive) the run is not begun: `run` is still the
- * last one, banked, so leaving the page or turning back loses nothing.
+ * last one, banked, so leaving the page or turning back loses nothing. With no `next`, off it from a visit: what follows is the
+ * warp's screen again (backToRoute).
  */
 function takeOff(next) {
   if (opening) raiseBackdrop(true);
@@ -988,7 +1017,7 @@ function takeOff(next) {
   takeoff = {
     next, solids: null, over: null, // over: space over the base, ready to be flown in
     shut: false, // whether the frame on screen is nothing but cloud
-    first: sectorSim(next), space: spaceSim(), // the first sector's sim and that space's: each takes a moment, spent while nothing moves yet
+    first: next && sectorSim(next), space: spaceSim(), // the first sector's sim and that space's: each takes a moment, spent while nothing moves yet
     making: 'solids', steps: base.solids(), // what is being made: what stands on the base, then 'space', then the first 'sector'
     flown: createTakeoff({ flight: player.flight, params: playerParams, solids: () => takeoff.solids }),
     aimed: player.flight.quaternion.clone(), nudged: 0, // the aim as it was left; how far a hand has turned it of late
@@ -1003,7 +1032,7 @@ function takeOff(next) {
   if (!input.locked) input.requestLock();
   teach('strip');
   const broken = brokenIn(base.state);
-  if (broken) hud.show(hurtMessage(broken));
+  if (broken && next) hud.show(hurtMessage(broken));
   loop.setPaused(false);
   loop.start();
 }
@@ -1024,23 +1053,23 @@ function makeAhead() {
   else {
     takeoff.solids = step.value;
     view.mind(step.value);
-    if (phase !== 'strip') makeNext('space', makeSpace(takeoff.space)); // not before: from the strip you may yet go straight to the first sector
+    if (takeoff.space && phase !== 'strip') makeNext('space', makeSpace(takeoff.space)); // not before: from the strip you may yet go straight to the first sector
   }
 }
 
 /** Space over your base, with nobody about: its sim, and that made ready to be seen in steps, as a sector is. */
-const spaceSim = () => spaceOver(createSim({ seed: SPACE_OVER, tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress), bare: { rocks: [] } }));
+const spaceSim = () => spaceOver(createSim({ seed: SPACE_OVER, tuning, ...yourShip(), bare: { rocks: [] } }));
 function* makeSpace(over) {
   const made = yield* buildView(over, gfx);
   yield* warmUp(gfx, made);
   return { sim: over, view: made };
 }
 
-/** One step of the take-off under your hand, or by itself. */
+/** One step of the flight at your base under your hand, or by itself. */
 function stepTakeoff(dt) {
   const { flown, aimed } = takeoff;
   let turned = aim.quaternion.angleTo(aimed); // by the mouse, since the last step
-  if (flown.phase === 'air' || flown.phase === 'cloud') aim.level(SKY_UP, AIM_LEVEL_RATE, dt);
+  if (['air', 'cloud', 'coming'].includes(flown.phase)) aim.level(SKY_UP, AIM_LEVEL_RATE, dt);
   aimed.copy(aim.quaternion);
   const controls = controlsFromInput(input, aim, sim.player, sim.playerParams, dt);
   turned += aim.quaternion.angleTo(aimed); // by the cursor and the keys
@@ -1049,23 +1078,26 @@ function stepTakeoff(dt) {
   if (mode !== 'takeoff') return;
   if (flown.overcast && takeoff.over) enterSpace();
   const { lead } = flown;
-  if (lead) aim.leash(lead, Math.max(0, aim.forward(led).angleTo(lead) - LEAD_RATE * dt)); // the view comes round to where the ship is going
+  if (flown.swung) aim.reset(sim.player.flight.quaternion);
+  else if (lead) aim.leash(lead, Math.max(0, aim.forward(led).angleTo(lead) - LEAD_RATE * dt)); // the view comes round to where the ship is going
   aimed.copy(aim.quaternion);
   jump.gather(flown.gathered);
 }
 
+const makeFirst = () => (takeoff.next ? makeNext('sector', makeSector(takeoff.next, takeoff.first)) : makeNext(null, null));
+
 const TAKEOFF_EVENTS = {
-  /** Boost held on the strip: straight to the first sector. */
-  dash() {
-    makeNext('sector', makeSector(takeoff.next, takeoff.first));
-  },
+  dash: makeFirst, // Boost held on the strip: straight to the first sector, or back to the warp
+  rush: () => view.land(),
+  glide: () => view.land(),
+  landed: dockAtBase,
   lift() {
     audio.liftOff();
     teach('air');
     if (!takeoff.steps) makeNext('space', makeSpace(takeoff.space));
   },
   cloud: () => audio.intoCloud(),
-  away: startRun,
+  away: () => (takeoff.next ? startRun() : backToRoute()),
 };
 
 /** The cloud leaves you in space, over the planet. */
@@ -1074,7 +1106,7 @@ function enterSpace() {
   takeoff.over = null;
   show(over, made);
   takeoff.flown.rise(over.player.flight);
-  makeNext('sector', makeSector(takeoff.next, takeoff.first));
+  makeFirst();
   teach('space');
 }
 
@@ -1088,12 +1120,11 @@ function startRun() {
 }
 
 /** Give up what is being made: a view half made is made whole, to be freed. */
-function scrapAhead() {
-  const { steps, making, over } = takeoff;
+function scrapAhead(of = takeoff) {
+  const { steps, making, over } = of;
   if (making === 'space' || making === 'sector') workOn(steps, 0, { hurry: true }).value.view.dispose();
   over?.view.dispose();
-  makeNext(null, null);
-  takeoff.over = null;
+  Object.assign(of, { steps: null, making: null, over: null });
 }
 
 /** Back to the hangar from the pause screen, with the run not begun. */
@@ -1112,16 +1143,19 @@ function turnBack() {
  * Continue, so a run banked by leaving the page shows it on the next visit.
  */
 function finishRun() {
-  const r = liveRun() && !leaving ? endRun(run, sim, progress) : null;
+  const r = liveRun() && !leaving ? endRun(run, behind(), progress) : null;
   if (!r) return;
   run = r.run;
   progress = r.progress;
   saveProgress();
   storage.set('lastRun', r.summary);
   autosave();
-  if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump') stopPlaying(audio.finish);
+  if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump' || mode === 'takeoff' || mode === 'docked') stopPlaying(audio.finish);
   jump.drop((made) => made.view.dispose()); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
+  if (takeoff) setTimeout(scrapAhead, 0, takeoff); // …and over your base on a visit
+  takeoff = visit = null;
+  visitScreen.hide();
   panel.close(); // pagehide can come with the tuning panel or the dock open
   dock.close();
   bay.close();
@@ -1141,8 +1175,111 @@ function enterRoute(more = []) {
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
   jump.enter();
-  sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
-  routeScreen.show([...routeCards(run, sim.ship.perks, sim.pilotLog, homeAfter(run.home, run.battle, sim)), ...more], run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings, way), run.ship);
+  const left = behind();
+  sightings = sightingsAfter(sightings, run.war.met ?? {}, left.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
+  dealt = { cards: [...routeCards(run, left.ship.perks, left.pilotLog, homeAfter(run.home, run.battle, left)), ...more], map: routeMapView(progress, run, left, sightings, way) };
+  showRoute();
+}
+
+/** What was dealt at this warp on screen, `again` after a visit. */
+const showRoute = (again = false) => routeScreen.show(dealt.cards, run.sector + 1, warpShop(run, behind(), progress), dealt.map, run.ship, again);
+
+/**
+ * To your base from the warp's screen (the home-planet design's §3): on through the tunnel, down on its strip, the build map paid
+ * from the run's wallet, and off again to the same cards and shop. It is no sector, and the run knows of it only what was
+ * bought (sim/visit.js).
+ */
+function visitBase() {
+  releaseControls();
+  routeScreen.hide();
+  visit ??= { left: sim };
+  jumpOff('visit', makeVisit(), comeIn);
+}
+
+/** Your base as the run has it, your ship out before its strip, made ready to be seen in steps. */
+function* makeVisit() {
+  yield* base.showing(sceneOf(baseOf(run, progress)));
+  yield* base.settling(COMING.from);
+  const at = shipAtBase(), { flight, radius } = at.player;
+  const flown = createTakeoff({ flight, params: at.playerParams, solids: () => takeoff.solids, coming: radius });
+  const made = yield* buildView(at, gfx, base);
+  made.fly(true);
+  yield* warmUp(gfx, made);
+  return { sim: at, view: made, flown };
+}
+
+/** Your base is ready behind the light: the way in to its strip is flown from here. */
+function comeIn({ sim: at, view: made, flown }) {
+  show(at, made, base);
+  takeoff = { next: null, first: null, space: null, solids: null, over: null, shut: false, making: 'solids', steps: base.solids(), flown, aimed: at.player.flight.quaternion.clone(), nudged: 0, taught: !cairnTold };
+  hud.clear();
+  teach('coming');
+  cairnTold = true;
+  if (pauseOnArrival) {
+    setMode('takeoff');
+    pause();
+    return null;
+  }
+  play();
+  return lessMotion.matches ? 'fade' : 'drop';
+}
+
+/** Down on the strip: the build map, and nothing behind it moves. */
+function dockAtBase() {
+  scrapAhead();
+  takeoff = null;
+  setMode('docked');
+  releaseControls();
+  loop.setPaused(true);
+  audio.setEngine(0, false);
+  audio.setWind(0);
+  hud.clear();
+  if (document.pointerLockElement) document.exitPointerLock();
+  showVisit();
+}
+
+/** The build map as the run has the base and the wallet. */
+const showVisit = () => visitScreen.show({ ...progress, base: baseOf(run, progress), credits: spendable(run, behind(), progress) }, hullQuote(run, behind(), progress));
+
+/** One act at your base on a visit: the run pays (when it banks). */
+function actAtBase(act) {
+  const left = behind(), r = act.do === 'mend' ? mendAtBase(run, left, progress) : visitAct(run, left, progress, act);
+  if (!r.ok) return;
+  run = r.run;
+  if (act.do === 'mend') {
+    left.player.dmg.hull = r.hull;
+    audio.mend();
+  } else {
+    soundAct(act, run.base);
+    base.show(sceneOf(run.base)); // what was built stands there as you take off
+  }
+  showVisit();
+}
+
+/** Off the strip again: flown as at a run's start. */
+function leaveBase() {
+  visitScreen.hide();
+  takeOff(null);
+}
+
+/** Away from your base: the tunnel, and the same cards and shop as before the visit. */
+function backToRoute() {
+  scrapAhead();
+  takeoff = null;
+  setMode('route');
+  releaseControls();
+  if (document.pointerLockElement) document.exitPointerLock();
+  view.setWarp();
+  jump.enter();
+  showRoute(true);
+}
+
+/** What an act on your base sounds like, `base` as it leaves it. */
+function soundAct(act, after) {
+  if (act.do === 'fix' || act.do === 'fixAll') audio.mend();
+  else if (act.do === 'buy') audio.buy();
+  else if (act.do === 'improve') audio.levelUp(thingAt(after, act.at).level + 3); // as a capital's part
+  else audio.fit();
 }
 
 /**
@@ -1150,12 +1287,12 @@ function enterRoute(more = []) {
  * and the sim is frozen in the warp, so the carry goes on the sim's player, where advanceRun and endRun read it.
  */
 function buyInWarp(id) {
-  const r = buyOffer(run, sim, progress, id);
+  const left = behind(), r = buyOffer(run, left, progress, id);
   if (!r.ok) return;
   run = r.run;
-  sim.player.consumables = r.consumables;
+  left.player.consumables = r.consumables;
   audio.buy();
-  routeScreen.setShop(warpShop(run, sim, progress));
+  routeScreen.setShop(warpShop(run, left, progress));
 }
 
 /** Out through the Snare's gate: straight on through the tunnel to the sector picked, with no route to choose and no shop. */
@@ -1169,7 +1306,7 @@ function leaveTrap() {
 function takeRoute(card, flown) {
   way = flown;
   routeScreen.hide();
-  jumpTo(advanceRun(run, sim, card), 'leave');
+  jumpTo(advanceRun(run, behind(), card), 'leave');
 }
 
 function openTuning() {
@@ -1555,7 +1692,9 @@ const bay = createBay(document.getElementById('landing-bay'), {
   onRefused: soundRefused, onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onMend: mendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
 });
 
-const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onRefused: soundRefused });
+const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onVisit: visitBase, onRefused: soundRefused });
+
+const visitScreen = createBaseVisit(document.getElementById('visit'), { onAct: actAtBase, onRefused: soundRefused, onLeave: leaveBase });
 
 const screens = createScreens(document.getElementById('screen'), {
   onStart: () => openHangar(),
@@ -1572,7 +1711,7 @@ const screens = createScreens(document.getElementById('screen'), {
     screens.setFrameRate(frameRate);
   },
   onLoadout: openLoadout,
-  onEndRun: () => (takeoff ? turnBack() : finishRun()),
+  onEndRun: () => (takeoff && !visit ? turnBack() : finishRun()),
   onContinue: () => leaveRunOver('shop'),
   onCapital: () => leaveRunOver('capital'),
   onChooseSide(id) {
@@ -1646,10 +1785,7 @@ const dock = createDock(document.getElementById('dock'), {
     const r = baseAct(progress, act);
     if (!r.ok) return;
     progress = r.progress;
-    if (act.do === 'fix' || act.do === 'fixAll') audio.mend();
-    else if (act.do === 'buy') audio.buy();
-    else if (act.do === 'improve') audio.levelUp(thingAt(progress.base, act.at).level + 3); // as a capital's part
-    else audio.fit();
+    soundAct(act, progress.base);
     saveProgress();
     base.show(sceneOf(progress.base));
     frame(0, 1); // what was built stands behind the dock
@@ -1708,7 +1844,7 @@ const dock = createDock(document.getElementById('dock'), {
  */
 function openLoadout() {
   if (mode !== 'paused') return;
-  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: landed(), tab: 'loadout', carrying: sim.player.consumables, run: runSoFar(run, sim) });
+  dock.open({ progress: asRun(), loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: landed(), tab: 'loadout', carrying: behind().player.consumables, run: runSoFar(run, behind()) });
   screens.hide(); // after the dock opens, so a failed open leaves the pause screen up
 }
 screens.setQuality(gfx.quality);
@@ -1746,6 +1882,11 @@ window.addEventListener('keydown', (e) => {
     else city.keydown(e);
     return;
   }
+  if (mode === 'docked') { // the map has its own keys, wherever the focus went
+    if (action === 'sound') toggleSound();
+    else visitScreen.focus();
+    return;
+  }
   if (mode === 'hangar' && e.code === 'KeyV' && !typing && !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)) return dock.viewCity();
   if (dock.isOpen && (mode === 'paused' || mode === 'aboard')) {
     if (pausing && mode === 'aboard') pause(); // aboard, Esc or the pause key pauses (the landing design's §1)
@@ -1765,7 +1906,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (typing) return;
   if (mode === 'aboard' && !debug && bay.key(e)) return; // the panel's number keys: the flight's are asleep
-  const card = mode === 'route' ? routeKey(e.code) : -1; // the route screen's keys are fixed: 1 to 4
+  const card = mode === 'route' ? routeKey(e.code) : -1; // the route screen's keys are fixed: 1 to 5
   if (card >= 0) {
     routeScreen.choose(card);
   } else if (action === 'tuning') {
@@ -1823,7 +1964,7 @@ window.starwake = {
   jump,
   /** Debug (the tools): a take-off or a jump under way over at once, the sector it was off to on screen. */
   settleJump: () => held(() => {
-    if (takeoff && mode === 'takeoff') startRun();
+    if (takeoff && mode === 'takeoff') TAKEOFF_EVENTS.away();
     jump.finish();
   }),
   get takeoff() { return takeoff?.flown ?? null; },

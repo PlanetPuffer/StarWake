@@ -2,15 +2,16 @@
 // on it for each way the route can go, the card of the one hovered or focused under it, and beside them the warp
 // shop's strip. A destination is picked by a click or its number key, an offer bought by a click (or Tab and Enter;
 // it has no number keys, so picking a destination never buys), once the screen has faded in (see routemodel.js);
-// main.js builds the sector a card names and makes the purchase.
-import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from './routemodel.js';
+// main.js builds the sector a card names and makes the purchase. Your base stands on the map too, on the number after the
+// route's cards: picking it is a visit, which leads back here.
+import { AGAIN_DELAY, BASE_CARD, ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from './routemodel.js';
 import { destinationLabel } from './frontmapmodel.js';
 import { markOf } from './mapplaces.js';
 import { PLATE, drawWarMap } from './warmap.js';
 import { bloomHeld } from '../sim/territory.js';
 import { SIDE_MARKS } from './sidemarks.js';
 
-const FADE = 0.6; // seconds the cards take to fade in, ending at ROUTE_DELAY
+const FADE = 0.6; // seconds the cards take to fade in, as they can be chosen
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -33,15 +34,15 @@ function place(button, c, i, { k }) {
 }
 
 /**
- * The screen in `root`. `show(cards, sector, shop, map, ship)` puts up the war map (`map`, see frontmapmodel.js
+ * The screen in `root`. `show(cards, sector, shop, map, ship, again)` puts up the war map (`map`, see frontmapmodel.js
  * routeMapView, its caption under the title; `ship`, the one you fly) with a destination on it for each of the cards for sector `sector`, and
  * the warp shop's strip (`shop`, see warpshop.js warpShop); `setShop(shop)` shows the strip as it stands after a
  * purchase; `update(dt)` each frame while it shows; `choose(i)` picks card `i` (a number key, see frontmapmodel.js
  * routeKey), which calls `onChoose(card, way)` once the cards can be chosen, `way` the map's with the card's own place on
  * it (mapplaces.js markOf); a click on an offer calls `onBuy(id)` then
- * too, or `onRefused()` where it can't be bought; `hide()` takes it down.
+ * too, or `onRefused()` where it can't be bought; your base picked calls `onVisit()`, and `again` puts the same up after it; `hide()` takes it down.
  */
-export function createRouteScreen(root, { onChoose, onBuy, onRefused }) {
+export function createRouteScreen(root, { onChoose, onBuy, onVisit, onRefused }) {
   let state = null;
   let way = [];      // the sectors flown, as the map has them (frontmapmodel.js routeMapView)
   let marks = [];    // where each card's sector would be on it
@@ -53,7 +54,8 @@ export function createRouteScreen(root, { onChoose, onBuy, onRefused }) {
 
   function choose(i) {
     const card = state?.choose(i) ?? null;
-    if (card) onChoose(card, [...way, ...marks.slice(i, i + 1)]);
+    if (card === BASE_CARD) onVisit();
+    else if (card) onChoose(card, [...way, ...marks.slice(i, i + 1)]);
   }
 
   function setShop(shop) {
@@ -95,14 +97,15 @@ export function createRouteScreen(root, { onChoose, onBuy, onRefused }) {
   }
 
   return {
-    show(cards, sector, shop, map, ship) {
-      state = createRouteState(cards);
+    show(dealt, sector, shop, map, ship, again = false) {
+      const cards = [...dealt, BASE_CARD], delay = again ? AGAIN_DELAY : ROUTE_DELAY;
+      state = createRouteState(cards, delay);
       way = map.way;
       root.replaceChildren();
       root.hidden = false; // before the map is drawn, which takes its size from the page
       root.style.setProperty('--bloom', SIDE_MARKS.bloom.css);
       root.style.setProperty('--route-fade', `${FADE}s`);
-      root.style.setProperty('--route-delay', `${ROUTE_DELAY - FADE}s`);
+      root.style.setProperty('--route-delay', `${delay - FADE}s`);
       const box = el('div', 'route-box', root);
       el('h2', 'route-title', box, `SECTOR ${sector} · CHOOSE YOUR ROUTE`);
       el('p', 'route-war', box, map.caption);
@@ -130,6 +133,7 @@ export function createRouteScreen(root, { onChoose, onBuy, onRefused }) {
         button.className = 'route-dest';
         button.type = 'button';
         if (bloomHeld(card.territory)) button.dataset.incursion = '';
+        if (card.yourBase) button.dataset.base = '';
         button.setAttribute('aria-label', destinationLabel(card, sector, i, map));
         // A touch has no hover, so its first tap reads the card and a second chooses; a mouse or a key chooses at once.
         button.addEventListener('pointerdown', (e) => { readFirst = e.pointerType === 'touch' && shownCard !== i; });

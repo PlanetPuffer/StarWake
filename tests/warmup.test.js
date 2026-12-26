@@ -315,5 +315,14 @@ test('over the base the camera takes no wall for one till it has once been clear
   far();
   wall = open * 0.6;
   assert.ok(far() < open * 0.65, 'a wall it was over for once was no wall after');
+  view.land();
+  for (let i = 0; i < 240; i++) far();
+  assert.ok(Math.abs(far() - open) < open * 0.05, 'the deck it comes down on drew it in');
+  view.fly(true);
+  assert.ok(Math.abs(far() - open) < open * 0.05, 'and as it lifts off it again');
+  wall = Infinity;
+  far();
+  wall = open * 0.6;
+  assert.ok(far() < open * 0.65, 'and no wall was one after that');
   view.dispose();
 });

@@ -13,6 +13,8 @@
 //   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
 //   --why                under each late frame, what the page's code was at: each function that held it for 3 ms or more, its callers first, and
 //                        the garbage collector; from a build with its functions' names in it (or --html's), so not for the figures themselves
+//   --visit              visits to your base between two sectors, --jumps of them, every other with Boost held: from the click to down on the strip,
+//                        then something bought, and from Take off to the choices again; and after each a card picked, an ordinary jump, to set beside it
 //   --trap               jumps a Snare takes (see src/sim/snare.js): the card into the trap, then out through its gate
 //
 // A frame's length is the gap between two animation frames as the browser gave them. Headless Chrome runs at 60 a second,
@@ -25,7 +27,7 @@ import { SEED, builtPage, launch, namedPage, openPage, toDock, wreckedPage } fro
 import { snareAhead, throughGate } from './snarepage.mjs';
 
 function options(argv) {
-  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '', ground: false, trap: false, wreck: false, way: '', why: false };
+  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, visit: false, card: '', ground: false, trap: false, wreck: false, way: '', why: false };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--jumps') o.jumps = Number(value());
@@ -36,6 +38,7 @@ function options(argv) {
     else if (flag === '--ratio') o.ratio = Number(value());
     else if (flag === '--late') o.late = Number(value());
     else if (flag === '--launch') o.launch = true;
+    else if (flag === '--visit') o.visit = true;
     else if (flag === '--ground') o.ground = true;
     else if (flag === '--trap') o.trap = true;
     else if (flag === '--wreck') o.wreck = true;
@@ -156,6 +159,34 @@ try {
         await tab.waitForTimeout(4000);
         const log = await taken(tab), first = log.findIndex((f) => f[3] === 'jump');
         report(`   out through its gate`, lengths(log.slice(first), log[first][0]), o.late);
+      }
+      await tab.context().close();
+      continue;
+    }
+    if (o.visit) {
+      await tab.evaluate(() => { starwake.progress.credits = 90000; });
+      for (let j = 0; j < o.jumps; j++) {
+        const quick = j % 2 === 1, how = quick ? 'Boost held' : 'hands off', n = o.from + j;
+        const go = async (label, act, mode) => {
+          await taken(tab);
+          const zero = await tab.evaluate((act) => { const t = performance.now(); document.querySelector(act).click(); return t; }, act), profiled = o.why ? await profile(tab) : null;
+          if (quick) await tab.keyboard.down('Space');
+          await tab.waitForFunction((m) => starwake.mode === m && !starwake.jump.moving, mode, { timeout: 90000 });
+          await tab.keyboard.up('Space');
+          const frames = lengths(await taken(tab), zero).filter((f) => f.at + f.ms > 0), heldBy = await profiled?.();
+          report(`${j ? '' : 'FIRST '}${label}, ${how}, ${((frames.at(-1).at + frames.at(-1).ms) / 1000).toFixed(1)} s`, frames, o.late);
+          for (const f of heldBy ? frames.filter((f) => f.ms > o.late) : []) console.log(`  ${f.ms.toFixed(0)}@${f.at.toFixed(0)}\n${heldBy(zero + f.at, zero + f.at + f.ms).join('\n')}`);
+        };
+        await tab.evaluate((n) => { const sw = starwake; sw.jumpToSector(n, { planet: false, battle: null, capital: null }); sw.sim.invincible = true; sw.loop.setPaused(false); }, n);
+        await tab.waitForTimeout(1000);
+        await tab.evaluate(() => starwake.warpToRoute());
+        await tab.waitForTimeout(2000);
+        await go('in', '.route-dest[data-base]', 'docked');
+        await tab.evaluate((at) => { for (const b of [`.bm-at[data-at="${at}"]`, '.bm-pick[data-row="mortar"]', '.bm-row.on .bm-do']) document.querySelector(b)?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); }, `i${j + 1}`);
+        await tab.waitForTimeout(500);
+        await go('off', '.bm-do.leave', 'route');
+        await tab.waitForTimeout(1300);
+        await go('a card after it', '.route-dest', 'playing');
       }
       await tab.context().close();
       continue;

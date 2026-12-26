@@ -178,7 +178,7 @@ import {
   toLocal,
 } from './boss.js';
 import {
-  BAY_TIME, FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayOpen, besideBay, deckLocal, deckPose, depthOf, docksOf, glideAlong, glideEase, glideShare, holdsAboard, inBay, localTurn, mouthCrossing, straightIn, takesIn,
+  BAY_TIME, FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayCrossed, bayOpen, besideBay, deckLocal, deckPose, depthOf, docksOf, holdsAboard, inBay, startGlide, stepGlide, takesIn,
 } from './landing.js';
 
 export const EVENT_TYPES = [
@@ -652,7 +652,7 @@ const _pattern = [];
 const _prevPos = new Vector3();
 const _was = new Vector3();
 const SOFT_RIM = 2; // a bay of your side's capital turns you away unhurt within this many collide radii of its box (see softBay)
-const _dock = new Vector3(), _dockTurn = new Quaternion(), _glide = new Quaternion(); // the deck pose and a glide's turn, in a capital's frame
+const _dockTurn = new Quaternion(); // the deck's turn, in a capital's frame
 const _flungFrom = new Vector3(); // the deck a launch flings you from (see flingOut)
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
 const _at = new Vector3(), _bounce = new Vector3(), _face = new Vector3(); // where a reflected shot turns, its way back, and the face of the mirror it met
@@ -9223,15 +9223,13 @@ export function createSim({
       if (!takesIn(cap, sim.ship.side)) continue;
       const rel = _rel.copy(f.velocity).sub(cap.flight.velocity);
       _was.copy(_prevPos).addScaledVector(cap.flight.velocity, dt); // where you were, beside where the capital has got to
-      const bay = docksOf(cap.plan).find((b, i) => mouthCrossing(cap, b, _was, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel) && bayOpen(cap, i)); // its parts looked through last
+      const bay = bayCrossed(cap, docksOf(cap.plan), _was, f, rel, player.radius * COLLIDE_SCALE, (b, i) => bayOpen(cap, i)); // its parts looked through last
       if (!bay) continue;
       if (rel.length() > LAND_SPEED) {
         emit({ type: 'bayRefused', capital: cap.id });
         return;
       }
-      const from = toLocal(cap, f.position, new Vector3());
-      const ease = glideEase(rel.length(), from.distanceTo(deckLocal(bay, player.radius, _dock, _dockTurn)));
-      player.landing = { cap, bay, phase: 'glide', t: 0, aboardT: 0, from, ease, turn: localTurn(cap, f.quaternion, new Quaternion()), swapped: false }; // swapped: the ship changed on this landing
+      player.landing = startGlide(cap, bay, f, player.radius, rel.length());
       sim.landings++;
       cancelHolds();
       for (const e of sim.enemies) if (e.alive && e.latch?.host === player) shed(e); // a leech or a rider on yours only
@@ -9261,12 +9259,7 @@ export function createSim({
   function stepLanding(dt) {
     const l = player.landing, f = player.flight, cap = l.cap;
     _prevPos.copy(f.position);
-    l.t += dt;
-    deckLocal(l.bay, player.radius, _dock, _dockTurn);
-    hullPoint(cap, _dock.lerp(l.from, 1 - glideAlong(l.t, l.ease)), f.position);
-    f.quaternion.copy(cap.flight.quaternion).multiply(_glide.copy(l.turn).slerp(_dockTurn, glideShare(l.t)));
-    if (l.phase === 'aboard') f.velocity.copy(cap.flight.velocity);
-    else f.velocity.copy(f.position).sub(_prevPos).divideScalar(dt);
+    stepGlide(l, f, player.radius, dt);
     if (l.phase === 'aboard' && !sim.opening && (l.aboardT += dt) >= BAY_TIME - 1e-9) { // the bay's clock (a fleet battle's opening has its own, see stepOpening)
       emit({ type: 'bayClear', capital: cap.id });
       flingOut(false); // launched as Launch launches you

@@ -69,16 +69,16 @@ const serviceFactor = (sim) => factorOf(sim) * (1 - sim.ship.perks.aboard) * sim
 
 /**
  * What a hull point mended aboard costs in `sim` now: a warp-shop repair kit's price over the hull it restores on the
- * flown ship, so mending aboard and carrying kits cost about the same, times repair's factor (see serviceFactor).
+ * flown ship, so mending aboard and carrying kits cost about the same, times repair's `factor` (aboard: see serviceFactor).
  */
-export const hullPointPrice = (sim) => (warpPrice('repairkit') / (statsFor('repairkit').heal * sim.player.dmg.hullMax)) * serviceFactor(sim);
+export const hullPointPrice = (sim, factor = serviceFactor(sim)) => (warpPrice('repairkit') / (statsFor('repairkit').heal * sim.player.dmg.hullMax)) * factor;
 
 /**
  * Repair's quote: the hull `missing`, the price `toFull`, and what one press gives within the wallet: `points` mended
  * (all that is missing when the wallet holds its price, else the whole points it can pay for) at `price`.
  */
-export function repairQuote(run, sim, progress) {
-  const d = sim.player.dmg, missing = Math.max(0, d.hullMax - d.hull), pp = hullPointPrice(sim);
+export function repairQuote(run, sim, progress, factor = serviceFactor(sim)) {
+  const d = sim.player.dmg, missing = Math.max(0, d.hullMax - d.hull), pp = hullPointPrice(sim, factor);
   const toFull = Math.ceil(missing * pp - ROUNDING);
   if (affords(run, sim, progress, toFull)) return { missing, toFull, points: missing, price: toFull };
   const points = Math.min(missing, Math.floor(spendable(run, sim, progress) / pp));
@@ -297,7 +297,7 @@ function swapCard(id, { price, reason }) {
   return { id, name: SHIPS[id].name, price: said, disabled: reason !== null };
 }
 
-/** Repair's: its price to full; what the wallet holds mends, when it falls short of that; or why it mends nothing. */
+/** Repair's (a repairQuote): its price to full; what the wallet holds mends, when it falls short of that; or why it mends nothing. */
 function repairJob(q) {
   if (q.missing === 0) return { price: 'Hull full', note: '', disabled: true };
   if (q.points === 0) return { price: `${priceText(q.toFull)}, short`, note: '', disabled: true };
@@ -578,10 +578,38 @@ export function glideAlong(t, ease) {
 }
 
 /** The glide's share of the turn from the ship's at the mouth to the deck's, at `t` of GLIDE_TIME: eased in and out. */
-export function glideShare(t) {
+function glideShare(t) {
   const s = Math.min(1, Math.max(0, t / GLIDE_TIME));
   return s * s * (3 - 2 * s);
 }
 
 /** A ship's turn in capital `cap`'s frame (into `out`). */
-export const localTurn = (cap, q, out) => out.copy(cap.flight.quaternion).invert().multiply(q);
+const localTurn = (cap, q, out) => out.copy(cap.flight.quaternion).invert().multiply(q);
+
+/**
+ * The bay of `bays`, those of `cap` (anything with a `flight`: a capital, or your base's strip, takeoff.js), whose mouth
+ * `flight`'s ship crossed on its way from `was` (against the capital, as it now stands), moving at `rel` against it: in its opening, a ship of collide
+ * radius `pad`, and within CAPTURE_CONE of straight in; `open(bay, i)` last, whether it takes anyone.
+ */
+export const bayCrossed = (cap, bays, was, flight, rel, pad, open = () => true) =>
+  bays.find((b, i) => mouthCrossing(cap, b, was, flight.position, pad) !== null && straightIn(cap, b, rel) && open(b, i));
+
+/** The landing (the world's player.landing) of a ship of `radius` that comes into bay `bay` of `cap` as `flight` has it, at `speed` against it: its glide eases out from there (see glideEase). */
+export function startGlide(cap, bay, flight, radius, speed) {
+  const from = toLocal(cap, flight.position, new Vector3());
+  const ease = glideEase(speed, from.distanceTo(deckLocal(bay, radius, _dock, _dockTurn)));
+  return { cap, bay, phase: 'glide', t: 0, aboardT: 0, from, ease, turn: localTurn(cap, flight.quaternion, new Quaternion()), swapped: false }; // swapped: the ship changed on this landing
+}
+
+/** One step of landing `l` in place of the ship's flight `f`: eased from the mouth to the deck (see glideAlong) and turned to face out (see deckLocal); aboard, on the deck, carried with its host. */
+export function stepGlide(l, f, radius, dt) {
+  const { cap } = l;
+  _gone.copy(f.position);
+  l.t += dt;
+  deckLocal(l.bay, radius, _dock, _dockTurn);
+  hullPoint(cap, _dock.lerp(l.from, 1 - glideAlong(l.t, l.ease)), f.position);
+  f.quaternion.copy(cap.flight.quaternion).multiply(_glide.copy(l.turn).slerp(_dockTurn, glideShare(l.t)));
+  if (l.phase === 'aboard') f.velocity.copy(cap.flight.velocity);
+  else f.velocity.copy(f.position).sub(_gone).divideScalar(dt);
+}
+const _dock = new Vector3(), _gone = new Vector3(), _dockTurn = new Quaternion(), _glide = new Quaternion();

@@ -7,6 +7,7 @@ import { markKey } from './sidemarks.js';
 import { scoreText, signedText } from './hud.js';
 import { lineText } from './warmodel.js';
 import { capitalLine } from './capitalmodel.js';
+import { BASE_NAME } from '../sim/base.js';
 
 /** The wake has a mark for each sector passed: smaller past WAKE_MANY sectors, at most WAKE_MAX (the last ringed). */
 export const WAKE_MANY = 18;
@@ -178,7 +179,7 @@ function wordOf(s) {
 function detailsOf(s, news) {
   const sources = [
     ['Score', s.fromScore], ['Sectors cleared', s.fromSectors], ['Chips', s.fromChips], ['Twists and bounties', s.fromTwists],
-    ['Rescues', s.fromRescues], ['The war', s.fromWar], ['Warp shop', -s.spent],
+    ['Rescues', s.fromRescues], ['The war', s.fromWar], ['Warp shop', -s.spent], [BASE_NAME, -s.baseSpent],
   ].filter(([, n]) => n !== 0).map(([label, n]) => [label, signedText(n)]);
   const sections = [
     { title: 'The run', rows: [['Sectors cleared', String(s.sectorsCleared)], ['Best score', scoreText(s.best)]], note: null },

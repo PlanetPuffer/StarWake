@@ -311,6 +311,14 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       want(x, z);
       build(Infinity);
     },
+    /** The same a chunk at a time: a generator. */
+    *settling(x, z) {
+      want(x, z);
+      while (!this.whole) {
+        build(1);
+        yield;
+      }
+    },
     /** Whether every chunk in reach of the camera is built (`update` builds a few a frame). */
     get whole() { return wanted.every(([i, j]) => chunks.has(chunkKey(i, j))); },
     nextLook() {
