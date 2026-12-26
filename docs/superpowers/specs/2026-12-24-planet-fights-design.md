@@ -372,28 +372,49 @@ attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds
   turrets hardly reach, three pairs at once and fast enough to get there. Without that a ship could circle 150 out and 200 up for 0.29 of a
   shield and hull a minute, and from 500 to 850 off and steeply over it could shoot it down unhurt.
 - **On its knees it drags itself round** at 9 degrees a second, so the core cannot be shot from behind for free.
-- **Its damage no longer grows as a boss's does.** Its attacks hit for 1.25 times what the table says at every sector to 8, and 0.02 more
-  for each sector after, to 25 (it was 1.24 at sector 5, 1.38 at 8, 1.54 at 12). Its hull still grows. A bare damage curve made it too soft
-  at 5 and too hard at 12 for the same pilots.
+- **Its damage no longer grows as a boss's does.** Its attacks hit for 1.2 times what the table says at sector 5, and 0.02 more for
+  each sector after, to 25: 1.26 at 8, 1.34 at 12 (as a boss's they were 1.24, 1.38 and 1.54). Its hull still grows. As a boss's, with both
+  growing, it was too soft at 5 and too hard at 12 for the same pilots.
 - **No live walker on a planet where a dead one lies,** as the landmarks' note asks: about a third of the deserts that would have one have the
   dead one instead.
 
-**How hard it is.** Scripted pilots (`tests/walkerkit.js`) in the starting ship with a pulse gun and seekers, TABLE_FIGHTS:
+**How hard it is.** Scripted pilots (`tests/walkerkit.js`) in the starting ship with a pulse gun and seekers, 96 fights each:
 
-TABLE
+| Sector | Never dodges: dies | Average: wins | Average, when it wins: lowest shield and hull (the middle fight) | Good: wins |
+|---|---|---|---|---|
+| 5 | 78% | 71% | 47% | 88% |
+| 8 | 90% | 72% | 40% | 86% |
+| 12 | 83% | 76% | 36% | 89% |
+| Limits | at least 75, 75, 67 | at least 60 | under 55 | at least 80 |
+
+The limits are looser than the first proposal's own figures (lowest 30 to 36%, good pilots 97 to 100%): the real fight costs the average pilot
+a little less and the good one more, much of it in the ground and the walker's own legs, which that script left out.
 
 In other ships and with other guns, an average pilot at sector 8, 48 fights each:
 
-SHIPS
+| Ship | Wins | Gun (starting ship) | Wins |
+|---|---|---|---|
+| Gunship, Switchblade | 85% | Needle gun | 94% |
+| Nightjar | 83% | Acid sprayer | 88% |
+| Interceptor | 79% | Rail, beam carbine | 81% |
+| Tendership, Grafter | 77% | Mass driver | 79% |
+| Shepherd | 56% | Ricochet | 77% |
+| Ironclad | 38% | Scatter | 73% |
+| Mattock | 31% | Arc caster | 71% |
 
-With a wing called the average pilot won 77, 73 and 85% at 5, 8 and 12. `tests/walkerbalance.test.js` holds the limits, and that
+**Heavy ships find it hardest:** the hands fly every ship alike, in and away, and the slow ones cannot get off its line or away from its turrets
+in time. A good pilot wins 71% in the Mattock, 77% in the Ironclad and 94% in the Shepherd. No ship and no gun is shut out.
+
+With a wing called the average pilot won 81, 75 and 83% at 5, 8 and 12 (48 fights each). `tests/walkerbalance.test.js` holds the limits, and that
 a ship circling anywhere round it, near, far, high or low, standing or on its knees, loses at least half its shield and hull a minute.
 Two faults of the hands themselves were mended first: they dived into the ground to leave its missiles, and did not see cliffs
 coming. The figures before are not to be compared with these.
 
 **Left alone it changes nothing:** `siteclear` gives the same tours, times and escapes as main on every planet at 5 and 9.
 
-**Costs:** COSTS
+**Costs:** on High at double density 7.0 ms of GPU a frame with it standing and fighting before you, 7.6 on its knees and burning, against 7.0
+for the desert without it (the limit is 12); on Low 1.8 and 1.9, against 1.6. A step of its fight makes 3 to 6 KB of small garbage
+(`docs/backlog.md`). `simtrace` without a walker: 105 scenarios of 105 the same as main.
 
 ## Built: steps 8 and 9, new clouds and signs of war
 
