@@ -40,7 +40,7 @@ const LANCE_LONGER = 174;
  * beam, to that near (see dreadnought.js). The Arsenal's are what its doors go by (see launchdoors.js). The leviathan's: seconds
  * between charges and between its spits (each a tenth shorter for each node it has lost), the spores its tail sheds as a charge starts, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The
- * Storm Fort's: its range is how far off it lets the player be before it drifts after them (stormfortfight.js). The ovarch's: seconds between the
+ * Storm Fort's and the Organ's: its range is how far off it lets the player be before it comes after them (stormfortfight.js, organfight.js). The ovarch's: seconds between the
  * shoals it births, between its clutches of eggs, between its acid
  * arrangements and between its bursts, and the part it
  * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: seconds
@@ -94,6 +94,7 @@ export const BOSS_PHASES = Object.freeze({
   // The Swarm's stages are its command drones': `fallen` of them down, `at` its hull at the most then.
   droneswarm: Object.freeze([1, 2 / 3, 1 / 3].map((at, fallen) => Object.freeze({ at, fallen, fire: 1 }))),
   stormfort: Object.freeze([1, 2 / 3, 1 / 3].map((at) => Object.freeze({ at, fire: 1, range: 480 }))),
+  organ: Object.freeze([1, 0.8, 0.5].map((at) => Object.freeze({ at, fire: 1, range: 600 }))),
   maelstrom: Object.freeze([
     Object.freeze({ at: 1, closed: 5, orbs: 2, fire: 1, range: 600 }),
     Object.freeze({ at: 0.6, closed: 5, orbs: 3, fire: 0.7, range: 600 }),
@@ -129,8 +130,9 @@ export const BOSS_FORMS = {
     dreadnoughtForm({ from: 4, fit: 2, knee: 0.008, free: 0.0075, guard: 110, shell: 6, every: 7, small: 0.8 }),
     dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1 }),
   ],
+  organ: [{ from: 1, fit: 1, hull: 2000, knee: 0.035, parts: {} }, { from: 8, fit: 1, hull: 2600, knee: 0.025, parts: {} }], // one hull; no part of it is a guard
 };
-export const SEAT = { pdturret: 0.35, deckgun: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, bridge: 0, frame: 0, stormcoil: 0, speargun: 0, hatch: 0, rockets: 0, node: 0.2, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, launcher: 0, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const SEAT = { pdturret: 0.35, deckgun: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, bridge: 0, frame: 0, stormcoil: 0, speargun: 0, organgun: 0, hatch: 0, rockets: 0, node: 0.2, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, launcher: 0, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -321,7 +323,7 @@ export function solidContact(ship, solid, p, normal, within = Infinity) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'deckgun', 'veilmast', 'rack', 'frame', 'hatch', 'rockets', 'stormcoil', 'speargun', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'buzzblade', 'gear', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'deckgun', 'veilmast', 'rack', 'frame', 'hatch', 'rockets', 'stormcoil', 'speargun', 'organgun', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'buzzblade', 'gear', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's
