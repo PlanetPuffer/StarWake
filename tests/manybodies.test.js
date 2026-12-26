@@ -142,7 +142,7 @@ test('killing one leaves the others; the last one falling ends the fight, once',
   assert.equal(sim.boss, null);
   assert.equal(boss.alive, false);
   assert.equal(ofType(ev, 'explode').filter((e) => e.id === boss.id).length, 1);
-  assert.equal(sim.kills, 4, 'three bodies and the boss');
+  assert.equal(sim.kills, 3, 'the three bodies: a boss that is only its bodies is no kill of its own');
 });
 
 test('a squadron goes for a living body, and turns to another as one falls', () => {

@@ -60,7 +60,7 @@ const BOSS_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arse
  * How often each boss comes up beside the others in its sector's pool (the Arsenal design, §10): the warships most, the
  * odd ones a third as often. 0: known but never drawn (a boss still being built). Every boss has one.
  */
-export const BOSS_DRAW = Object.freeze({ carrier: 3, dreadnought: 3, leviathan: 1, arsenal: 3, stormfort: 2, maelstrom: 1, ghost: 3, droneswarm: 0, ovarch: 1, prism: 1, ironmaw: 2 });
+export const BOSS_DRAW = Object.freeze({ carrier: 3, dreadnought: 3, leviathan: 1, arsenal: 3, stormfort: 2, maelstrom: 1, ghost: 3, droneswarm: 2, ovarch: 1, prism: 1, ironmaw: 2 });
 const THIRD_CARD_FROM = 3; // from this sector a route has 3 cards…
 const THIRD_CARD_ODDS = 1 / 3; // …with these odds
 const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least

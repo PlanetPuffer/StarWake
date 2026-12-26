@@ -206,7 +206,7 @@ What each spec has on main, and what it still has to build. Spec names are witho
 | `arsenal-boss` | hull #417, #435; fight #442, #443, #446; new course #471; as common as the warships #492 | |
 | `ghost-boss` | hull #477, dogfight #479, the rest and into runs #487 (it unlocks the Nightjar) | |
 | `storm-fort` | all five PRs #457 to #472, in the Ringfort's place | |
-| `swarm` | many bodies #498; formation and guns #499; the attacks #503; look, launch ship and end #505; sounds #504 (debug key only: Tab+=) | the stages, then into runs (see Next) |
+| `swarm` | many bodies #498; formation and guns #499; the attacks #503; look, launch ship and end #505; sounds #504; its stages #507; into runs from sector 5, built in PR #510 | |
 | `organ` | the design | all five PRs |
 | `ground-defences` | the ground guns #455, buildings #458, five new defences #473, #483, #493; the convoys redrawn #463; the Bloom's creatures #470 | |
 | `capital-tab` | #391, #410; leaving a losing battle is a loss #413; two paid orders #429, #437; defences and engines #441; rails, flares, drones and tug #480 | your old ship met in battle, the rival's scars, the Hive-ark's page |
@@ -290,7 +290,7 @@ private in a commit, a PR or a doc.
 | Turrets are not for every new enemy | "we don't need to abuse and have every new enemy have the turret lol. I do like the design" | |
 | The middle of the screen is for deadly warnings only | "It should fall in the comms if it's not super deadly" | #454 |
 | The capital's upgrades stay as strong as built | "Leave the upgrades as strong as they are." | #480 |
-| The Swarm has stages, and rams you | "upon each command drone that breaks, the drones under its command will attempt to come suicide onto the ship?" | being built |
+| The Swarm has stages, and rams you | "upon each command drone that breaks, the drones under its command will attempt to come suicide onto the ship?" | built (#507) |
 | The Organ, and it is a harder boss | "don't worry too much about lost health, this is supposed to be a harder boss" | `organ-design` |
 | The Hegemony's new capital: no twin blades; the stepped bow | "Yeah let's do A" | `capital-look-design` |
 | The Compact's new capital: three armour mantles lapping down the hull, in place of the blades and the pointed nose | "Yeah let's do B" | `capital-look-design` |

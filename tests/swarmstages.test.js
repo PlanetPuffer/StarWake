@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import { warned } from '../src/sim/bossquarry.js';
 import { SWARM } from '../src/sim/droneswarm.js';
 import { DT, arena, controls } from './simkit.js';
 import { byStage } from './swarmkit.js';
@@ -73,18 +74,92 @@ test('a diving drone bursts once on a ship it meets; one that misses burns out; 
   assert.ok(p.dmg.hull < hull, 'on you');
   assert.ok(hull - p.dmg.hull < 2 * SWARM.ram.damage * sim.difficulty.damage, 'once: as one drone hurts');
 
-  for (const list of ['asteroids', 'hulks']) {
+  for (const list of ['asteroids', 'hulks', 'bodies']) { // a rock, a hulk, a planet
     const t = stage({ safe: false });
     t.fell(0);
     const j = one(t.swarm);
     others(t.swarm, j);
-    const mid = t.sim.player.flight.position.clone().add(new Vector3(0, 0, -60));
-    t.sim[list].push({ alive: true, pos: mid.clone(), vel: new Vector3(), spin: new Vector3(), quaternion: t.sim.player.flight.quaternion.clone(), radius: 20, hp: 1e9, id: 999 });
-    place(t.swarm, j, mid.clone().add(new Vector3(0, 0, -30)), new Vector3(0, 0, 210));
+    const mid = t.sim.player.flight.position.clone().add(new Vector3(0, 0, -160));
+    t.sim[list].push({ alive: true, pos: mid.clone(), vel: new Vector3(), spin: new Vector3(), quaternion: t.sim.player.flight.quaternion.clone(), radius: 20, hp: 1e9, id: 999, type: 'rocky' });
+    place(t.swarm, j, mid.clone().add(new Vector3(0, 0, -300)), new Vector3());
+    t.run(0.5); // it has stood there a while: the drones know it, and slide round it
+    place(t.swarm, j, mid.clone().add(new Vector3(0, 0, -60)), new Vector3(0, 0, 210), 3);
     const before = t.sim.player.dmg.hull;
-    for (let k = 0; k < 40; k++) t.step();
+    for (let k = 0; k < 60; k++) t.step();
     assert.equal(t.swarm.state[j], 0, `${list} stops it`);
     assert.equal(t.sim.player.dmg.hull, before);
+  }
+});
+
+test('a diving drone holds the line it took, whatever its mark does', () => {
+  const { sim, swarm: s, fell, step } = stage();
+  fell(0);
+  while (![...s.dive].some((v) => v > 0)) step();
+  const i = s.dive.findIndex((v) => v > 0), line = [s.vx[i], s.vy[i], s.vz[i]];
+  sim.player.flight.position.x += 200;
+  for (let k = 0; k < 20; k++) step();
+  assert.deepEqual([s.vx[i], s.vy[i], s.vz[i]], line);
+});
+
+test('no gun lights that has no time to fire before its shape is over', () => {
+  for (const shape of ['wall', 'guns', 'cage']) {
+    const { swarm: s, events, step } = stage();
+    s.begin(shape);
+    let t = 0;
+    for (; s.shape === shape && t < 20; t += DT) step();
+    const tells = { light: 0.5, lights: SWARM.wall.tell }, lit = events.filter((e) => e.what in tells), over = events.filter((e) => e.what === 'change').at(-1).at;
+    assert.ok(lit.length > 0, shape);
+    for (const e of lit) assert.ok(over - e.at > tells[e.what] - 3 * DT, `${shape}: lit ${(over - e.at).toFixed(2)} s before its end`);
+  }
+});
+
+test('a second bombing run dives as the first did', () => {
+  const { swarm: s, events, step } = stage();
+  for (let k = 0; k < 2; k++) {
+    events.length = 0;
+    s.begin('run');
+    for (let t = 0; s.shape === 'run' && t < 20; t += DT) step();
+    assert.equal(of(events, 'dive').length, 3, `run ${k + 1}`);
+    assert.ok(of(events, 'drop').length > 0);
+  }
+});
+
+test('its own drones thrown at a change light at once, no old wait still running', () => {
+  const { swarm: s, events, fell, run, step } = stage();
+  fell(0);
+  run(12);
+  fell(1);
+  run(12);
+  for (let t = 0; ramming(s) > 0 && t < 20; t += DT) step(); // none left to come
+  events.length = 0;
+  s.begin();
+  step();
+  assert.equal(of(events, 'burst').length, 1);
+});
+
+test('its command drones fall in any order, and with its drones all shot first', () => {
+  const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  for (const order of [...orders, null]) {
+    const { sim, boss, swarm: s, step, run } = stage();
+    if (!order) {
+      for (let k = 0; k < 400 && s.alive > 0; k++) {
+        const i = s.nearestDrone(sim.player.flight.position);
+        s.blast(new Vector3(s.px[i], s.py[i], s.pz[i]), 30, 1000, sim.player.id);
+      }
+      assert.equal(s.alive, 0);
+      run(3);
+      assert.ok(s.commands.every((c) => c.bare && c.lit > 0), 'nothing left to hide them');
+    }
+    for (const k of order ?? [0, 1, 2]) {
+      const { ship } = s.commands[k];
+      for (let n = 0; n < 60 / DT && ship.alive; n++) {
+        const from = ship.flight.position.clone().add(new Vector3(0, ship.radius + 4, 0));
+        sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -500, 0), damage: 40, owner: 'player', life: 1, radius: 3, source: sim.player.id });
+        step();
+      }
+      assert.ok(!ship.alive, `${order}: ${k}`);
+    }
+    assert.ok(s.done && !boss.alive, `${order}`);
   }
 });
 
@@ -101,6 +176,32 @@ test('one burst in four is a squadmate\'s, and says so', () => {
   run(9);
   const mine = of(events, 'burst').filter((e) => e.mate === undefined).length, theirs = of(events, 'burst').length - mine;
   assert.ok(theirs >= 1 && theirs <= 3, `${theirs} of ${mine + theirs}`);
+});
+
+test('a wingman warned of a burst stays warned while it comes, whomever the next bursts are for', () => {
+  const sim = squadronSim({ wing: 3, seed: 1 });
+  sim.invincible = true;
+  sim.sector = 8;
+  sim.spawnBoss(new Vector3(0, 0, -450), 'droneswarm');
+  const step = () => { sim.step(DT, controls(sim)); return sim.drainEvents().filter((e) => e.type === 'swarm'); };
+  while (sim.boss.arrival > 0 || sim.wing.length === 0 || sim.swarm.launch) step();
+  sim.swarm.commands[0].ship.alive = false;
+  const on = new Map(), met = new Set(); // whose burst is coming, till when
+  let mine = 0;
+  for (let t = 0; t < 9; t += DT) {
+    for (const [name, m] of Object.entries(sim.boss.ai.marks ?? {})) if (name === 'ram') m.wing = met.size < 2 ? true : null; // two running for the wing, of two wingmen
+    for (const w of sim.wing) if (on.has(w.id) && met.size < 2) w.hidden = true; // the second is another's
+    for (const e of step()) {
+      if (e.what !== 'burst') continue;
+      if (e.mate === undefined) mine++;
+      else { on.set(e.mate, sim.time + SWARM.ram.tell + SWARM.ram.life - 2 * DT); met.add(e.mate); }
+    }
+    for (const [id, until] of on) {
+      const w = sim.wing.find((x) => x.id === id);
+      if (w?.alive && sim.time < until) assert.ok(warned(sim.swarm.commands[1].ship, w, sim.time) || warned(sim.boss, w, sim.time), 'still warned');
+    }
+  }
+  assert.ok(met.size >= 2 && mine >= 1, `${met.size} wingmen, ${mine} yours`);
 });
 
 test('with two command drones left two shapes fly at once, never the same, never the cage, each of its own wing', () => {
@@ -160,13 +261,17 @@ test('a fall with rammers flies the same from one seed, bit for bit', () => {
   assert.deepEqual(fly(), fly());
 });
 
-test('it is more dangerous at each stage to one who never dodges, and within bounds for one who heeds it', () => {
+/** The most a minute any phase of the pool's other bosses lands on each pilot at sector 8 (`swarmfight.mjs minute --boss …`, 32 seeds): the leviathan's, the leviathan's and the Arsenal's. */
+const DEADLIEST = { still: 1942, straight: 1603, round: 2043 };
+
+test('it is more dangerous at each stage to one who never dodges, never more than the deadliest other boss, and within bounds for one who heeds it', () => {
   const SEEDS = 16, mean = (hands) => {
     const sum = [0, 0, 0];
     for (let k = 0; k < SEEDS; k++) byStage(hands, 101 + k, 8).forEach((v, i) => { sum[i] += v / SEEDS; });
     return sum;
   };
-  const straight = mean('straight'), round = mean('round'), heeds = mean('heeds');
+  const still = mean('still'), straight = mean('straight'), round = mean('round'), heeds = mean('heeds');
+  for (const [name, by] of Object.entries({ still, straight, round })) for (const v of by) assert.ok(v <= DEADLIEST[name], `${name}: ${by.map(Math.round)}`);
   const moving = straight.map((v, i) => (v + round[i]) / 2);
   assert.ok(moving[1] > moving[0] && moving[2] > moving[1], `moving without dodging rises: ${moving.map(Math.round)}`);
   const whole = (heeds[0] + heeds[1] + heeds[2]) / 3;
@@ -207,6 +312,39 @@ test('rammers wait while nobody can be seen, and come when you are', () => {
   events.length = 0;
   run(8);
   assert.equal(ramming(s), 0, 'none left hanging');
+});
+
+test('a wing never flies again what it flew last, while it has drones for another: past a Defend, and past another wing\'s fall', () => {
+  let picks = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { swarm: s, fell, step, run } = stage({ seed }), was = [null, null, null], called = [-1, -1, -1];
+    const watch = (seconds) => {
+      for (let t = 0; t < seconds; t += DT) {
+        step();
+        for (const { w, ship } of s.commands) {
+          const F = s.formOf[w];
+          if (!ship.alive || F.shape === 'loose' || F.shape === 'defend' || F.called === called[w]) continue;
+          called[w] = F.called;
+          if (s.flying(w) >= SWARM.wallNeeds) {
+            assert.notEqual(F.shape, was[w], `seed ${seed}, wing ${w}`);
+            picks++;
+          }
+          was[w] = F.shape;
+        }
+      }
+    };
+    watch(30);
+    fell(2);
+    for (let k = 0; k < 4; k++) {
+      watch(15);
+      s.begin('defend', s.commands[k % 2]);
+    }
+    watch(15);
+    fell(seed % 2);
+    watch(20);
+    run(1);
+  }
+  assert.ok(picks > 60, `${picks}`);
 });
 
 test('a thinned Swarm still never flies the same shape twice at once', () => {

@@ -21,7 +21,9 @@ const GUARDS_FIRST = 8;
 /** The most a stock ship may take: at sector 1, and at a boss first met later; the leviathan's own. */
 const STOCK_FIRST = 90, STOCK_LATER = 150, STOCK_OWN = { leviathan: 210 };
 /** Fights that turn on when a coil's pass comes round are the median of this many seeds; the rest, one. */
-const SEEDS = { leviathan: 3, arsenal: 3, ghost: 3, prism: 3 }; // (the Arsenal's design asks three tries, the Ghost draws its own times, and a Prism's three fly about)
+const SEEDS = { leviathan: 3, arsenal: 3, ghost: 3, prism: 3, droneswarm: 15 }; // (the Arsenal's design asks three tries, the Ghost draws its own times, a Prism's three fly about, and the Swarm chooses its shapes as it goes: the middle of five still moves by up to eight seconds)
+/** The sectors a boss is measured at, where not its first and 12: the Swarm's design (§10) holds it at all three. */
+const AT = { droneswarm: [5, 8, 12] };
 
 const { fight, quickest } = await loadFights((path) => import(`../src/${path}`));
 /** The middle one of its fights, by time, each flown by `fly` (fight or quickest). */
@@ -33,7 +35,7 @@ const lasts = (role, name, sector) => fought(role, name, sector).time;
 
 for (const [role, from] of Object.entries(SURVEY_FROM)) {
   test(`the ${role} lasts every fully upgraded loadout its band, the poorest longer than the best, and a stock ship its limit`, (t) => {
-    for (const sector of GROWS[role] ? [1, 4, 8, 12] : [from, 12]) {
+    for (const sector of GROWS[role] ? [1, 4, 8, 12] : AT[role] ?? [from, 12]) {
       const [floor, ceiling] = bandOf(role, sector), fights = Object.keys(LOADOUTS).map((name) => [name, fought(role, name, sector)]);
       const times = fights.map(([name, { time }]) => [name, time]);
       t.diagnostic(`sector ${sector}: ${times.map(([name, s]) => `${name} ${s.toFixed(1)}`).join(', ')}`);
@@ -43,9 +45,11 @@ for (const [role, from] of Object.entries(SURVEY_FROM)) {
       const first = fights.filter(([, f]) => f.way === 'guards').length;
       if (GROWS[role]) assert.ok(first >= GUARDS_FIRST, `sector ${sector}: its guards first is the quicker way for ${first} of ${fights.length}`);
     }
-    const stock = lasts(role, 'stock', from), most = STOCK_OWN[role] ?? (from === 1 ? STOCK_FIRST : STOCK_LATER);
-    t.diagnostic(`stock at sector ${from}: ${stock.toFixed(1)}`);
-    assert.ok(stock <= most, `a stock ship at sector ${from}: ${stock.toFixed(1)} s, over ${most}`);
+    for (const sector of AT[role] ?? [from]) {
+      const stock = lasts(role, 'stock', sector), most = STOCK_OWN[role] ?? (sector === 1 ? STOCK_FIRST : STOCK_LATER);
+      t.diagnostic(`stock at sector ${sector}: ${stock.toFixed(1)}`);
+      assert.ok(stock <= most, `a stock ship at sector ${sector}: ${stock.toFixed(1)} s, over ${most}`);
+    }
   });
 }
 

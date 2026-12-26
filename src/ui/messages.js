@@ -55,6 +55,24 @@ function stageNote(role, phase) {
   return text ? { boss: { text, seconds: 3 } } : null;
 }
 
+/**
+ * What the comms say of a Swarm (its design, §8): as it arrives, at its first change of shape, at its first Defend, and
+ * as each command drone falls but the last (SWARM DOWN says that): its drones come to ram, or (`twoLeft`, `oneLeft`) its own are all gone; the last command drone may still throw some, so `oneLeft` never says that none will. Each has its own few ways of being said; one fight
+ * says the same of its way throughout (its boss's `look`), the next may not.
+ */
+export const SWARM_SAYS = Object.freeze({
+  arrive: ["LAUNCH SHIP ON SCOPE · DROPPING DRONES · HUNDREDS", 'A SHIP IS SHEDDING DRONES · HUNDREDS OF THEM', 'DRONES OFF A LAUNCH SHIP · HUNDREDS'],
+  orders: ['THREE OF THEM GIVE THE ORDERS · WATCH THE LIGHTS', 'THREE BIG ONES CALL IT · THEY LIGHT AS THEY DO', "THREE DRONES FLY THE REST · HIT THEM WHEN LIT"],
+  cover: ["THEY'RE COVERING IT · BREAK THROUGH, OR BREATHE", "IT'S CALLED THEM IN · PUNCH THROUGH, OR BREATHE", "THEY'RE CLOSING ROUND IT · CUT IN, OR WAIT"],
+  two: ["THAT'S ONE · ITS DRONES ARE COMING TO RAM", 'ONE DOWN · ITS WHOLE WING IS DIVING IN', 'FIRST ONE GONE · DODGE, ITS DRONES WILL RAM'],
+  twoLeft: ["THAT'S ONE · ITS DRONES ARE ALL GONE", 'ONE DOWN, AND NONE LEFT TO RAM · TWO TO GO', 'FIRST ONE GONE · TWO STILL GIVE THE ORDERS'],
+  one: ["THAT'S TWO · MORE COMING TO RAM · ONE LEFT", 'TWO DOWN · DODGE THEM, THEN FINISH THE LAST', 'ONE LEFT · NOW IT THROWS ITS OWN DRONES'],
+  oneLeft: ["THAT'S TWO · ONE STILL GIVES THE ORDERS", 'TWO DOWN · ONE BIG ONE TO GO', 'ONE LEFT · FINISH IT'],
+});
+
+/** The Swarm's line `what` (see SWARM_SAYS), as this fight says it. */
+const swarmSays = (what, sim, tone = 'plain') => ({ news: news(tone, SWARM_SAYS[what][(sim.boss?.look ?? 0) % SWARM_SAYS[what].length], { key: `swarm ${what}` }) });
+
 /** A score as the HUD and the screens print it, grouped in thousands. */
 export const scoreText = (n) => n.toLocaleString('en-US');
 /** An amount with its sign: +1,140, or −300 with a true minus. */
@@ -637,8 +655,11 @@ export function messageFor(ev, sim) {
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
     case 'ghost': return ghostSays(ev, sim);
     case 'bossWarning': return { turn: turn(BIG, 'bad', BOSS_NAMES[ev.role], 'Inbound') };
-    case 'bossArrive': return stageNote(ev.role, 1);
-    case 'swarm': return ev.what === 'burst' && ev.mate ? onMate(ev, sim, 'DRONES') : null;
+    case 'bossArrive': return ev.role === 'droneswarm' ? swarmSays('arrive', sim) : stageNote(ev.role, 1);
+    case 'swarm':
+      if (ev.what === 'burst') return ev.mate ? onMate(ev, sim, 'DRONES') : null;
+      if (ev.what === 'fell') return swarmSays(`${ev.left === 2 ? 'two' : 'one'}${ev.rams ? '' : 'Left'}`, sim, 'good');
+      return ev.what === 'change' && ev.first ? swarmSays(ev.shape === 'defend' ? 'cover' : 'orders', sim) : null;
     case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'gunsLaid': return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle (see hud.js broadsideWarning)
     case 'beamCharge': return ev.mate ? onMate(ev, sim, 'BEAM') : { centre: windUp(sim, ev.id, 'BEAM CHARGING', { over: ev.role.toUpperCase() }) };

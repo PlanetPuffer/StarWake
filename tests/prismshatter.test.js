@@ -175,7 +175,7 @@ test('once one of them is down the others never fuse again: they fight on, and t
   for (const s of rest) bolt(sim, s, 1e6);
   const last = fly(sim, hold, 0.3, () => boss.alive === false);
   assert.deepEqual(ofType(last, 'kill').map((k) => k.role).sort(), ['guard', 'prism', 'splinter']);
-  assert.equal(sim.score - start, 891 + 3 * 67);
+  assert.equal(sim.score - start, 898 + 3 * 67);
 });
 
 test('one lost as they come together: the others break off and fight on', () => {
@@ -244,10 +244,10 @@ test('its last ship destroyed destroys it, by whoever destroyed it: its score an
   assert.equal(boss.alive, false);
   assert.equal(sim.boss, null);
   assert.equal(sim.defeated.prism, 1);
-  // outside a run a boss pays as in sector 1: the prism 236, half in its kills, 1,180 points split by 4000 : 2 × 200
-  // (its mirrors) : 3 × 300 (its ships), so 891 its own and 67 a ship
-  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]).sort(), [['guard', 67], ['prism', 891], ['splinter', 67]]);
-  assert.equal(sim.score - score, 891 + 2 * 67);
+  // outside a run a boss pays as in sector 1: the prism 238, half in its kills, 1,190 points split by 4000 : 2 × 200
+  // (its mirrors) : 3 × 300 (its ships), so 898 its own and 67 a ship
+  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]).sort(), [['guard', 67], ['prism', 898], ['splinter', 67]]);
+  assert.equal(sim.score - score, 898 + 2 * 67);
   const down = ofType(ev, 'explode').filter((e) => e.id === boss.id);
   assert.equal(down.length, 1);
   assert.equal(down[0].wreck, null);

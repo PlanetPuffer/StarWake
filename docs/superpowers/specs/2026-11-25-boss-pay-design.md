@@ -74,6 +74,8 @@ the band's width.
 
 ### The weights *(builder's ruling)*
 
+*(As first built. The ladder is in eighths since the Swarm joined it: `BOSS_WEIGHT` in `src/sim/bosspay.js` has today's.)*
+
 `BOSS_WEIGHT` places each boss in its band, 0 at the bottom and 1 at the top:
 
 | Boss | Joins at | Hull + shield | Parts' hull + shield | Weight |
