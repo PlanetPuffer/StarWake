@@ -298,7 +298,7 @@ try {
       warships.hold(behind.eye.map((v, i) => look[i] + 2.4 * (v - look[i])), look, 1); // behind the camera
       return view();
     }, [role, off, fov]));
-    const keel = { eye: [120, -330, -230], look: [0, -110, 10], fov: 48 }, racks = { eye: [30, -230, -120], look: [0, -80, 20], fov: 55 };
+    const keel = { eye: [120, -330, -230], look: [0, -110, 10], fov: 48 }, racks = { eye: [6, -178, 16], look: [0, -96, 38], fov: 46 };
     await meet(0.9);
     await hold(60);
     await save('organ-guards-shut', keel);
@@ -311,11 +311,10 @@ try {
     await hold(120);
     await save('organ-guards-wave', { eye: [200, -240, -480], look: [0, -110, -60], fov: 55 });
     await close('organ-guards-fork', 'fork', [14, 5, -20], 40);
-    await close('organ-guards-anvil', 'anvil', [18, -4, -24], 40);
+    await close('organ-guards-anvil', 'anvil', [20, 10, -18], 34);
     await tab.evaluate(() => { for (const g of starwake.sim.boss.ai.bay.guards) g.ai.rings = 3.5; });
     await hold(12);
     await close('organ-guards-ringing', 'fork', [14, 5, -20], 40);
-    await close('organ-guards-ringing-anvil', 'anvil', [18, 5, -24], 40);
   }
   if (want('organfilm')) {
     await meet(0.9);
