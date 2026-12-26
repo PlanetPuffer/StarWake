@@ -963,10 +963,10 @@ export function atWarp(run, sim) {
 /** The attack offered beside `cards`, the route's, for `run` at its warp, or null: choosing it leaves the count of battles offered as they do. */
 export const attackBeside = (run, cards) => run.attack && { ...run.attack, battleOffered: cards[0].battleOffered };
 
-/** The run with the fight over your base settled as it stands in `sim`, or, never begun (you left on the way there), as it goes with nobody there. */
+/** The run with the fight over your base settled as it stands in `sim`. */
 function baseSettled(run, sim) {
   if (!run.fight) return run;
-  const { base, ...held } = sim.baseFight ? sim.baseFight.settle() : settleAlone(run.base, run.fight);
+  const { base, ...held } = sim.baseFight.settle();
   return { ...run, fight: null, base, held };
 }
 
@@ -1363,7 +1363,7 @@ function sectorOutcome(run, sim) {
  * Whether leaving now would lose the run's fleet battle, not yet decided (see battleEnd), or your base's tower, under half its hull
  * with the attack on it not beaten (see basefight.js settle): the pause screen says so.
  */
-export const leavingLoses = (run, sim) => (run.battle ? !sim.battleOver && battleEnd(sim) === 'lost' : Boolean(run.fight && sim.baseFight) && !sim.baseFight.over && sim.baseFight.towerShare() < 0.5);
+export const leavingLoses = (run, sim) => (run.battle ? !sim.battleOver && battleEnd(sim) === 'lost' : Boolean(run.fight) && !sim.baseFight.over && sim.baseFight.towerShare() < 0.5);
 
 /**
  * What the run would do to the war if it ended now in `sim`'s sector: the summary's war line (see campaign.js

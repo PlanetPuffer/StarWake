@@ -92,11 +92,12 @@ function offers(progress, at) {
 }
 
 /** The panel for what is picked: `{ title, sub, line, then, rows, broken, buttons, note }`. */
-function panelOf(progress, { pick = null, move = null, ask = null }, readOnly) {
+function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, foe) {
   const { base } = progress;
   const panel = { title: '', sub: '', line: '', then: '', rows: [], broken: [], buttons: [], note: '' };
   if (move) return { ...panel, title: `Move the ${nameOf(base, move)}`, sub: 'Pick a lit spot. Esc keeps it where it is.' };
   if (!pick) {
+    const coming = foe && { line: `The ${SIDES[foe.by].short} is coming. ${foe.drops ? `${foe.drops} dropships.` : ''}`.trim(), note: 'Esc goes back to the choices.' };
     const broken = keysOf(base).filter((at) => thingAt(base, at).broken);
     return {
       ...panel,
@@ -104,6 +105,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly) {
       sub: broken.length || readOnly ? '' : 'Pick a place to build.',
       broken: broken.map((at) => ({ at, id: thingAt(base, at).id, name: nameOf(base, at), ...(readOnly ? {} : button(progress, { do: 'fix', at }, 'Fix')) })),
       note: base.fell ? `The ${SIDES[base.fell].short} will not be back for ${counted(base.quiet, 'sector', 'sectors')}.` : '',
+      ...coming,
     };
   }
   const t = thingAt(base, pick), kind = placeOf(pick);
@@ -163,9 +165,9 @@ const long = ([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /**
  * The whole screen: `top` (the figures along the top), `places` (the tower among them) and `walls` (the map) and `panel`. `ui`: what is picked,
- * moving or asked about; `readOnly`: mid-run, when it only shows.
+ * moving or asked about; `readOnly`: mid-run, when it only shows. `foe`: what is known of an attack on it you are about to meet (baseattack.js knownOf), or null.
  */
-export function baseMapModel(progress, ui = {}, { readOnly = false } = {}) {
+export function baseMapModel(progress, ui = {}, { readOnly = false, foe = null } = {}) {
   const { base } = progress, lit = ui.move ? movesFor(base, ui.move) : [];
   // A wall's gun spot shows once its section is built, or a gun is there.
   const spots = SPOTS.filter((s) => s.zone !== 'wall' || base.walls[s.id.slice(1)] || base.spots[s.id]).map((s) => place(s.id, s.x, s.z, 'spot', base, ui, lit));
@@ -180,7 +182,7 @@ export function baseMapModel(progress, ui = {}, { readOnly = false } = {}) {
       defences: `${countOf(base, 'defences')} of ${allowed(base, 'defences')}`,
       fixAll: !readOnly && every.keys.length ? { act: { do: 'fixAll' }, label: 'Fix all', price: scoreText(every.cost), short: !some.ok, why: some.ok ? '' : whyText(some.why), ok: some.ok } : null,
     },
-    places: [...spots, ...lots, place('tower', 0, 0, 'tower', base, ui, lit)], walls, panel: panelOf(progress, ui, readOnly),
+    places: [...spots, ...lots, place('tower', 0, 0, 'tower', base, ui, lit)], walls, panel: panelOf(progress, ui, readOnly, foe),
   };
 }
 

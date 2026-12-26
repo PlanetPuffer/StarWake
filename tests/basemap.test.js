@@ -41,7 +41,7 @@ function opened(credits = 5000, { base = null, locked = false } = {}) {
 test('a click on a spot lists what may stand there with its price; a row picked says what it does and Buy places it', () => {
   const s = opened(1000);
   s.clickOn(s.at('o1'));
-  assert.deepEqual(baseMapModel(s.progress, { pick: 'o1' }).panel.rows.map((r) => [r.name, r.price, r.why]), [['Field gun', '400', ''], ['Pop-up gun', '500', ''], ['Siege mortar', '600', ''], ['Repair rig', '800', 'Needs Workshop I'], ['Rocket carrier', '900', '']]);
+  assert.deepEqual(baseMapModel(s.progress, { pick: 'o1' }).panel.rows.map((r) => [r.name, r.price, r.why]), [['Field gun', '400', ''], ['Pop-up gun', '500', ''], ['Siege mortar', '600', ''], ['Repair rig', '', 'Needs Workshop I'], ['Rocket carrier', '900', '']]);
   s.clickOn(s.q('.bm-pick[data-row="popup"]'));
   assert.match(s.text(), /Hides between shots/);
   assert.equal(s.acts.length, 0, 'choosing a row spends nothing');
@@ -262,6 +262,26 @@ test('no spot is drawn over a lot, nor over another spot', () => {
 });
 
 // ---------- on a visit ----------
+
+test('before you defend it the map says who comes, numbers the landing grounds that are known, and Go flies there; Esc goes back', () => {
+  const root = new FakeElement('section');
+  let left = 0, went = 0;
+  root.hidden = true;
+  const screen = createBaseVisit(root, { onAct: () => {}, onRefused: () => {}, onLeave: () => left++, onGo: () => went++ });
+  const progress = { ...mergeProgress(null, 7), credits: 1234 }, quote = { missing: 0, points: 0, price: 0, toFull: 0 }, q = (s) => root.querySelector(s);
+  const words = () => { const walk = (n) => [n.textContent ?? '', ...n.children.map(walk)].join(' '); return walk(root).replace(/\s+/g, ' '); };
+  screen.show(progress, quote, { by: 'compact', drops: 6, from: ['north', 'east', 'west'] });
+  assert.match(words(), /1 2 3 .*The Compact is coming\. 6 dropships\..*Esc goes back to the choices\. ?Go/);
+  assert.doesNotMatch(words(), /Take off/);
+  q('.bm-do.leave').dispatch('click', { detail: 1 });
+  assert.deepEqual([left, went], [0, 1]);
+  document.activeElement.dispatch('keydown', { key: 'Escape', code: 'Escape' });
+  assert.deepEqual([left, went], [1, 1]);
+  screen.hide();
+  screen.show(progress, quote, { by: 'compact' });
+  assert.match(words(), /The Compact is coming\. /);
+  assert.doesNotMatch(words(), /dropships/);
+});
 
 test('on a visit the map is the whole screen: the credits along the top, the hull\'s mending, Take off, and Esc takes off once there is nothing to go back from', () => {
   const root = new FakeElement('section'), acts = [];

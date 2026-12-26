@@ -79,8 +79,8 @@ export function knownOf(base, { by, drops: n, from }) {
   const radar = levelOf(base, 'radar');
   return { by, ...(radar >= 1 && { drops: n }), ...(radar >= 2 && { from }) };
 }
-/** A Radar station of this level tells who is coming a sector sooner. */
-export const RADAR_SOONER = 3;
+/** The navy `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`wrath`: the run's), or null. */
+export const seenSooner = (base, wrath, k) => (wrath?.at === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);
 
 /** What a dropship and a vehicle weigh in an attack's force. */
 export const FORCE = Object.freeze({ dropship: 2, vehicle: 2 / 3 });

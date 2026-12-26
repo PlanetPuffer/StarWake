@@ -57,8 +57,8 @@ const n1 = (v) => Math.round(v * 10) / 10;
 const path = (pts, shut = true) => `M${pts.map(([x, z]) => `${n1(x)} ${n1(z)}`).join('L')}${shut ? 'Z' : ''}`;
 const ringOf = (R, n = 90) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI, r = typeof R === 'function' ? R(a) : R; return [Math.cos(a) * r, Math.sin(a) * r]; });
 
-/** The land itself, the same whatever is built on it. */
-function land(to) {
+/** The land itself, the same whatever is built on it; `from`: the landing grounds an attack is known to use, in turn, each with its number. */
+function land(to, from = null) {
   const g = node('svg', { viewBox: VIEW.join(' '), class: 'bm-land', 'aria-hidden': 'true' }, to);
   node('path', { d: path(ringOf(brink)), fill: '#242331' }, g);
   for (const { x, z, r } of LANDINGS) {
@@ -66,6 +66,11 @@ function land(to) {
     const s = node('g', { transform: `translate(${x} ${z}) rotate(${(Math.atan2(-z, -x) * 180) / Math.PI + 90})` }, g);
     for (const y of [12, -4]) node('path', { d: `M-14 ${y}L0 ${y - 13}L14 ${y}`, fill: 'none', stroke: '#6d6577', 'stroke-width': 4 }, s);
   }
+  from?.forEach((id, i) => {
+    const { x, z, r } = LANDINGS.find((l) => l.id === id);
+    node('circle', { cx: x, cy: z, r: r / 2, fill: '#2d2a38', stroke: RED, 'stroke-width': 4 }, g);
+    node('text', { x, y: z + 14, fill: INK, 'font-size': 40, 'font-weight': 700, 'text-anchor': 'middle' }, g).textContent = String(i + 1);
+  });
   node('path', { d: path(WALL), fill: '#2f2c3c' }, g);
   [[122, '#3a3647'], [96, '#443f52'], [69, '#4f495e'], [44, '#5b546b']].forEach(([R, ink]) => node('path', { d: path(ringOf(R, 14)), fill: ink }, g));
   node('path', { d: `M${STRIP.from} ${STRIP.z - 10}H${STRIP_END}V${STRIP.z + 10}H${STRIP.from}Z`, fill: '#4b4557' }, g);
@@ -129,13 +134,13 @@ function actButton(parent, b, cls = '') {
 
 /**
  * The map, made once and drawn into the dock on every redraw: `onAct(act)` does one act on the save (the dock is then
- * drawn again), `onRefused()` sounds for one that cannot be done, `onLeave()` leaves the tab, or takes off.
+ * drawn again), `onRefused()` sounds for one that cannot be done, `onLeave()` leaves the tab, or takes off, and `onGo()` goes to defend it.
  */
-export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} }) {
+export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {}, onGo = () => {} }) {
   const root = document.createElement('div');
   root.className = 'bm';
   root.tabIndex = -1; // a click beside a button leaves the keys here
-  let visit = null; // on a visit, with no dock round it: `{ hull }` (see show)
+  let visit = null; // on a visit, or before you defend it, with no dock round it: `{ hull, foe }` (see show)
   let progress = null, readOnly = false, model = null, drag = null, dragged = false;
   let kept = null, pick = null, row = null, move = null, ask = null, at = 's1'; // `at`: the map's one tab stop
   const ui = () => ({ pick, move, ask });
@@ -152,7 +157,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
   };
 
   function draw() {
-    model = baseMapModel(progress, ui(), { readOnly });
+    model = baseMapModel(progress, ui(), { readOnly, foe: visit?.foe });
     const { top, places, walls: sections, panel } = model;
     if (!places.some((p) => p.at === at) && placeOf(at) !== 'wall') at = places[0].at;
     root.replaceChildren();
@@ -165,7 +170,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
     if (visit?.hull) actButton(head, visit.hull, 'mend');
     if (top.fixAll) actButton(head, top.fixAll, 'all');
     const frame = make('div', `bm-map${move ? ' moving' : ''}`, root), sheet = make('div', 'bm-sheet', frame);
-    land(sheet);
+    land(sheet, visit?.foe?.from);
     walls(sheet, sections);
     for (const p of [...places, ...sections]) spotButton(sheet, p, p.at === at);
 
@@ -200,7 +205,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
     }
     if (panel.then) make('p', 'bm-then', side, panel.then);
     if (panel.note) make('p', 'bm-note', side, panel.note);
-    if (visit) actButton(side, { act: { do: 'leave' }, label: 'Take off', price: '', ok: true }, 'main leave');
+    if (visit) actButton(side, { act: { do: visit.foe ? 'go' : 'leave' }, label: visit.foe ? 'Go' : 'Take off', price: '', ok: true }, 'main leave');
   }
 
   /** Where the focus is, noted while what holds it is still on screen. */
@@ -237,6 +242,10 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
   function perform(act) {
     if (act.do === 'leave') {
       onLeave();
+      return;
+    }
+    if (act.do === 'go') {
+      onGo();
       return;
     }
     if (readOnly) return;

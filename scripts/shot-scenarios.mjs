@@ -3524,6 +3524,15 @@ const FAR_VOLLEY = (sky, quality = 'high') => [
 ];
 
 /** `n` frames of the game, each its step and its drawing. */
+/** A run in sector `sector` (7 where none is asked) with a usual base, its Radar station II, at the warp with an attack on it offered. */
+const ATTACKED = (side, sector) => [
+  { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+  { call: `(() => { const p = starwake.progress; p.credits = 6200; Object.assign(p.base, {
+    lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'power', level: 1 }, l3: { id: 'workshop', level: 1 }, l4: { id: 'radar', level: 2 } }, walls: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: n % 2 + 1 }])),
+    spots: { ...p.base.spots, i1: { id: 'generator', level: 1 }, i2: { id: 'mortar', level: 1 }, i5: { id: 'battery', level: 2 }, w2: { id: 'fieldgun', level: 1 }, w4: { id: 'beamtower', level: 1 }, w7: { id: 'fieldgun', level: 1 }, o1: { id: 'popup', level: 1 } } }); return 'ok'; })()` },
+  ...launchFromDock(sector > 1 ? sector : 7), ...invincible,
+  { call: `(() => starwake.anger(starwake.run.side === 'compact' ? 'hegemony' : 'compact') && starwake.warpToRoute() ? 'ok' : 'FAIL')()` }, { wait: 200 }, FRAMES(130), { wait: 1700 },
+];
 const FRAMES = (n) => ({ call: `(() => { for (let i = 0; i < ${n}; i++) starwake.advance(1 / 60); return 'ok'; })()` });
 /** A shot at each of the frames `at`, named by `name` and the frame. */
 const JUMP_STRIP = (name, at) => at.flatMap((frame, i) => [FRAMES(frame - (at[i - 1] ?? 0)), { shot: `${name}-${String(frame).padStart(2, '0')}` }]);
@@ -5093,6 +5102,37 @@ export const SCENARIOS = {
         until(`sw.takeoff?.phase === 'space'`), until(`sw.mode === 'route'`), FRAMES(100),
         { call: `(() => ${cards} === window.__dealt && starwake.run.sector === ${sector ?? 5} ? 'ok' : 'FAIL: other cards')()` }, { wait: 800 }, { shot: '11-same-again' },
         { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.mode; })()` }, { wait: 300 }, { click: '#btn-details' }, { wait: 200 }, { shot: '12-run-over' },
+      ];
+    },
+  },
+  baseattack: {
+    describe: 'an attack on your base met in a run (--gpu): the warning at the warp, its card, the build map before you go, the way in, the pause screen with its tower low, and the run-over screen after leaving it',
+    steps: ({ side, sector }) => {
+      const tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      return [
+        ...ATTACKED(side, sector), { shot: '1-warning' },
+        { call: `(() => { document.querySelector('.route-dest[data-base]').focus(); return 'ok'; })()` }, { wait: 100 }, { shot: '2-card' },
+        tap('.route-dest[data-base]'), { wait: 200 }, { shot: '3-build-map' },
+        tap('.bm-at[data-at="o3"]'), tap('.bm-pick[data-row="popup"]'), tap('.bm-row.on .bm-do'), { wait: 100 },
+        { call: `(() => { for (let i = 0; i < 2; i++) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); return starwake.mode === 'route' && starwake.run.base.spots.o3?.id === 'popup' ? 'ok' : 'FAIL: ' + starwake.mode; })()` },
+        FRAMES(60), { shot: '4-back' }, tap('.route-dest[data-base]'), tap('.bm-do.leave'), { wait: 100 },
+        { call: `(() => { starwake.settleJump(); starwake.loop.setPaused(true); starwake.sim.invincible = true; return starwake.sim.baseFight ? 'ok' : 'FAIL: ' + starwake.mode; })()` },
+        FRAMES(45), { shot: '5-out-of-the-clouds' }, FRAMES(150), { shot: '6-over-it' },
+        { call: `(() => { starwake.sim.baseFight.stands.tower.dmg.hull *= 0.4; for (let i = 0; i < 40; i++) starwake.advance(1 / 60); window.dispatchEvent(new Event('blur')); return starwake.mode; })()` }, { wait: 200 }, { shot: '7-pause' },
+        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.progress.base.fell ? 'ok' : 'FAIL: it stands'; })()` }, { wait: 500 }, { shot: '8-run-over' },
+      ];
+    },
+  },
+  baseskip: {
+    describe: 'an attack on your base skipped in a run (--gpu): what the comms say in the sector after, and the warp map and the build map with what broke',
+    steps: ({ side, sector }) => {
+      const tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      return [
+        ...ATTACKED(side, sector), tap('.route-dest'), { wait: 100 },
+        { call: `(() => { starwake.settleJump(); starwake.loop.setPaused(true); starwake.sim.invincible = true; return starwake.run.held ? 'ok, ' + starwake.run.held.broken + ' broken' : 'FAIL: ' + starwake.mode; })()` },
+        FRAMES(100), { shot: '1-told' },
+        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.mode; })()` }, { wait: 500 }, { shot: '2-run-over' },
+        tap('.ro-capital button'), { wait: 600 }, { shot: '3-cairn' },
       ];
     },
   },

@@ -13,6 +13,8 @@ import { capitalOf } from '../sim/yourcapital.js';
 import { battleDesign } from '../sim/battle.js';
 import { battlePay, bossPay } from '../sim/bosspay.js';
 import { INCURSION_PAY, bloomHeld } from '../sim/territory.js';
+import { BASE_NAME } from '../sim/base.js';
+import { knownOf, seenSooner } from '../sim/baseattack.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen… */
 export const ROUTE_DELAY = 1.5;
@@ -20,6 +22,21 @@ export const ROUTE_DELAY = 1.5;
 export const AGAIN_DELAY = 0.6;
 /** Your base on the map, beside a route's cards: no sector, so no card of the route's. No one's ground holds it. */
 export const BASE_CARD = Object.freeze({ yourBase: true, territory: Object.freeze({ kind: 'none', sides: Object.freeze([]) }) });
+
+/** …and while an attack on it is offered (`attack`, baseattack.js attackCard): choosing it is to defend it. `base` is yours as the run has it. */
+export const defendCard = (attack, base) => ({ ...BASE_CARD, attack, known: knownOf(base, attack.fight) });
+
+/** `known` of an attack (baseattack.js knownOf), after who: how many come and which side of the base they land on, in turn; '' for neither. */
+export function attackText({ drops, from }) {
+  return [drops && `${drops} dropships`, from && `landing ${from[0]}, then ${from[1]}, then ${from[2]}`].filter(Boolean).join(', ');
+}
+
+/** What the warp to sector `sector` says of an attack on your base: one offered now (`card`, a defendCard), one your Radar station sees coming after it, or null. */
+export function warningOf({ card, base, wrath, sector }) {
+  if (card.known) return { by: card.known.by, text: [`The ${SIDES[card.known.by].short} is coming for ${BASE_NAME}`, attackText(card.known)].filter(Boolean).join(' · ') };
+  const by = base && seenSooner(base, wrath, sector);
+  return by ? { by, text: `The ${SIDES[by].short} is coming for ${BASE_NAME} after the next sector` } : null;
+}
 
 /** What a card's twist pays, as its reward line; null for no such line. */
 function rewardLine(twist, sector) {
@@ -126,9 +143,17 @@ function openingText(n) {
  * in the boss's place; on a fleet battle's, the rival's capital and what winning pays; on an objective's, what is at
  * stake, its objective bonus: see objectives.js), and its twist and what the twist pays (a
  * twisted card only; a salvage field pays nothing more). A Bloom incursion's opens with its own two lines in place of who
- * holds it (see incursionLines), for a pilot with a side (`aligned`) or none. Your base's say what a visit is.
+ * holds it (see incursionLines), for a pilot with a side (`aligned`) or none. Your base's say what a visit is, or under attack what defending it is.
  */
 export function cardLines(card, sector, aligned = true) {
+  if (card.known) {
+    const { known } = card;
+    return [
+      { kind: 'attacker', text: `${sideName(known.by)} ATTACKS YOUR BASE` }, ...(known.drops ? [{ kind: 'environment', text: attackText(known).toUpperCase() }] : []),
+      { kind: 'reward', text: `${scoreText(battlePay(sector))} CREDITS TO HOLD IT` }, { kind: 'attacker', text: 'ITS TOWER FALLS, THE RUN IS OVER' },
+      { kind: 'environment', text: 'GO ELSEWHERE AND IT FIGHTS ALONE' },
+    ];
+  }
   if (card.yourBase) return [{ kind: 'holder', text: 'YOUR BASE' }, { kind: 'environment', text: 'BUILD, FIX, MEND THE HULL' }, { kind: 'environment', text: 'THEN BACK TO THESE CHOICES' }];
   const reward = card.twist ? rewardLine(card.twist, sector) : null;
   return [

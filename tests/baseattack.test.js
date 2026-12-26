@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { ATTACK_FROM, drops, drawKind, knownOf, settleAlone } from '../src/sim/baseattack.js';
+import { ATTACK_FROM, drops, drawKind, knownOf, seenSooner, settleAlone } from '../src/sim/baseattack.js';
 import { QUIET, breakAt, fall, keysOf, mergeBase, newBase, thingAt, tryAct } from '../src/sim/base.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, createRun, endRun, isOrdinary, leavingLoses, mergeSummary, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
@@ -161,6 +161,9 @@ test('what the radar station knows', () => {
   assert.deepEqual(knownOf(radar(1), fight), { by: 'compact', drops: 5 });
   assert.deepEqual(knownOf(radar(2), fight), { by: 'compact', drops: 5, from: fight.from });
   assert.deepEqual(knownOf(radar(3, true), fight), { by: 'compact' }, 'broken, nothing');
+  const wrath = { by: 'compact', at: 8 };
+  assert.deepEqual([6, 7, 8].map((k) => seenSooner(radar(3), wrath, k)), [null, 'compact', null], 'the warp before the one it is offered at');
+  assert.deepEqual([seenSooner(radar(2), wrath, 7), seenSooner(radar(3), null, 7), seenSooner(radar(3, true), wrath, 7)], [null, null, null]);
 });
 
 // ---------- skipped ----------
@@ -193,7 +196,7 @@ test('the run ended with an attack offered has skipped it; one still on its way 
   assert.deepEqual(endRun(skipped, over(), progress).summary.base, skipped.held, 'the run ended in the next sector says it too');
 });
 
-test('what a fight over it broke is kept, and its fall; closed on the way there, the base has fought alone', () => {
+test('what a fight over it broke is kept, and its fall', () => {
   const progress = { ...startingProgress(1), base: USUAL }, run = on(on(at(5)), over(), { pick: defend }), { by } = run.fight;
   const hurt = breakAt(breakAt(run.base, 'i2'), 'wall1');
   const left = (settled, sim = {}) => over({ cleared: false, baseFight: { over: null, towerShare: () => 1, settle: () => ({ by, ...settled }), ...sim } });
@@ -208,16 +211,11 @@ test('what a fight over it broke is kept, and its fall; closed on the way there,
   assert.deepEqual([down.progress.base.quiet, down.progress.base.fell, down.summary.base], [QUIET, by, { by, fell: true, broken: 3 }], 'six whole sectors more');
   assert.equal(thingAt(down.progress.base, 'i1').broken, 'fell');
   assert.equal(thingAt(down.progress.base, 'i2').broken, true);
-
-  const closed = endRun(run, over(), progress).progress.base;
-  assert.deepEqual(closed, { ...settleAlone(run.base, run.fight).base, quiet: QUIET - 1 });
-  assert.equal(closed.fell, null);
 });
 
 test('leaving a fight over your base loses the tower only while it is under half', () => {
   const run = on(on(at(5)), over(), { pick: defend }), sim = (share, ended = null) => ({ ...over({ cleared: false }), baseFight: { over: ended, towerShare: () => share } });
   assert.deepEqual([leavingLoses(run, sim(0.49)), leavingLoses(run, sim(0.5)), leavingLoses(run, sim(0.3, 'won'))], [true, false, false]);
-  assert.equal(leavingLoses(run, over()), false);
 });
 
 test('held, it pays as any sector does with 2 of standing and 1 more', () => {
