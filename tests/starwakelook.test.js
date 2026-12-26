@@ -87,9 +87,9 @@ test('its flaps, tails and nozzles go as far as the spec says', () => {
     assert.ok(Math.abs(turnOf(tail, { yaw: 1 }) - 17) < 0.1);
     assert.ok(lipOf(tail, { yaw: 1 }).x > lipOf(tail, {}).x, 'its back edge swings out to the right to turn right');
     const nozzle = partAt([s * 2.55, 0.02, 5.06]), wide = (state) => { moves.set({ ...restState(), ...state }); return Math.max(...own.get(nozzle).filter((p) => p.z > 5.7).map((p) => Math.abs(moves.carry(p.clone(), nozzle).x - s * 2.55))); };
-    const lean = (state) => Math.atan((wide(state) - 0.94 * 0.88) / 0.72) / DEG; // from the hinge to the lip
-    assert.ok(Math.abs(lean({}) + 9) < 2.5, `closed ${lean({})}`);
-    assert.ok(Math.abs(lean({ boost: 1 }) - 26) < 2.5, `open ${lean({ boost: 1 })}`);
+    const lean = (state) => Math.atan((wide(state) - 0.96 * 0.88) / 0.78) / DEG; // an outer plate's face, from its hinge to its lip
+    assert.ok(Math.abs(lean({}) + 9) < 1, `closed ${lean({})}`);
+    assert.ok(Math.abs(lean({ boost: 1 }) - 26) < 1, `open ${lean({ boost: 1 })}`);
   }
 });
 
