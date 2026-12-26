@@ -586,9 +586,11 @@ in the chosen look (`docs/mockups/home-look/`, its pictures `states.jpg`, `build
 which the law keeps for them), and the start on the strip must show the drop beyond its end. Tower: whole, burning, falling,
 scaffolded, two armours. Wall section: bank, three levels, broken. Nine buildings at three levels, broken; scaffolding and small
 cranes to fit any of them; the market, greenhouses, gardens and small houses the town grows by. Marked spots. Strip and its
-lights. Field gun; the twelve defences in the base's paint and broken. Three vehicles in each navy's own make, **no Maelstrom
-turret**: a hull gun, a long lobbing barrel, a flak rack (three rough directions, `docs/mockups/vehicle-look/`: the owner picks
-one before PR 5, and it alone is finished). The planet from space. Each cruiser's gun on the planet. Signs of all of it for the
+lights. Field gun; the twelve defences in the base's paint and broken. Three vehicles in each navy's own make, 14 to
+21 long with their guns, in a dropship 1.7 times today's (65 long) to hold three: a tank with a big turret that turns *(Owner: "Can't
+we strap a turret on it?")*, but **nothing hung in a yoke like the Maelstrom's**; a siege gun that sets itself, its coils lighting
+one by one; a flak track of many barrels (first round, `docs/mockups/vehicle-look/`, turned down as "so plain boring"; second,
+D, E and F, in its `round-2/`: the owner picks before PR 5, and only the pick is finished). The planet from space. Each cruiser's gun on the planet. Signs of all of it for the
 map.
 
 ## 12. The PRs, in order
