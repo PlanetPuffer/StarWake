@@ -7,11 +7,12 @@ import { BIOMES } from '../src/gen/terrain.js';
 import { createSim } from '../src/sim/world.js';
 import { checkModel } from '../scripts/studio/check.js';
 import { CONVOYS, convoyKind } from '../src/gen/convoys.js';
+import { createProps } from '../src/gen/props.js';
 import { roadCutting } from '../src/render/convoy.js';
 import { radialFog } from '../src/render/fog.js';
 import { FLIERS, GRAZERS } from '../src/render/planetlife/beasts.js';
 import { FLOCKS, flockReach } from '../src/render/planetlife/flocks.js';
-import { GROUND_LIFE } from '../src/render/planetlife/groundlife.js';
+import { GROUND_LIFE, groundLife } from '../src/render/planetlife/groundlife.js';
 import { HERDS } from '../src/render/planetlife/herds.js';
 import { createPlanetLife } from '../src/render/planetlife/index.js';
 import { surveyLand } from '../src/render/planetlife/land.js';
@@ -22,13 +23,14 @@ const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), GRAZED = Object.keys(HERDS);
 const landed = (biome, seed) => createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
 
 /** The life over `sim`, flown round by `fly(x, y, z, vx, vz, seconds)`. */
-function alive(sim, { cut = null, stones = null, ground = [], quality = 'high' } = {}) {
-  const root = new THREE.Group(), sun = { way: new THREE.Vector3(0.6, 0.6, 0.2).normalize(), color: new THREE.Color(1, 1, 1) };
-  const life = createPlanetLife(sim, root, { ground, sun, clouds: { lit: new THREE.Color(1, 1, 1), shade: new THREE.Color(0.5, 0.5, 0.5) }, stones, cut });
+function alive(sim, { cut = null, stones = null, props = null, ground = [], quality = 'high', at = [0, 0] } = {}) {
+  const root = new THREE.Group(), sun = new THREE.DirectionalLight(0xffffff, 1.7);
+  sun.position.set(600, 600, 200);
+  const life = createPlanetLife(sim, root, { ground, sun, clouds: { lit: new THREE.Color(1, 1, 1), shade: new THREE.Color(0.5, 0.5, 0.5) }, stones, props, cut });
   const ship = { position: new THREE.Vector3(), velocity: new THREE.Vector3() };
   let time = 0;
   const fly = (x, y, z, vx = 0, vz = 0, seconds = 1 / 60, dt = 1 / 60) => { ship.velocity.set(vx, 0, vz); for (let t = 0; t < seconds; t += dt) { ship.position.set(x + vx * t, y, z + vz * t); time += dt; life.update(time, ship, quality); } };
-  fly(0, 5000, 0, 0, 0, 12);
+  fly(at[0], 5000, at[1], 0, 0, 15);
   return { life, root, sun, fly, herds: () => life.parts.find((p) => p.herds)?.herds.filter(Boolean) ?? [], flocks: () => life.parts.find((p) => p.flocks).flocks.filter(Boolean) };
 }
 /** What stands within `far` of (x, z) in the sim. */
@@ -86,20 +88,22 @@ for (const biome of BIOMES) {
   test(`${biome}: flocks clear the land and all that stands on it, and those that sit do so where a beast could`, () => {
     let sat = 0;
     for (const seed of SEEDS) {
-      const sim = landed(biome, seed), { terrain } = sim, { flocks, fly } = alive(sim), level = terrain.plan.liquid?.level ?? -Infinity, out = [0, 0, 0], hang = FLOCKS[biome].bells ? 1.5 : 0;
-      assert.ok(flocks().length > 0, `${seed}: none`);
-      for (const flock of flocks()) {
-        const { mid } = flock, near = solids(sim, mid.x, mid.z, 260), far = { x: mid.x, y: 5000, z: mid.z };
+      const sim = landed(biome, seed), { terrain } = sim, level = terrain.plan.liquid?.level ?? -Infinity, out = [0, 0, 0], hang = FLOCKS[biome].bells ? 1.5 : 0;
+      let met = 0;
+      for (const at of [[0, 0], [-1200, 900], [1100, -1100]]) for (const { fly, flock } of (({ flocks, fly }) => flocks().map((flock) => ({ fly, flock })))(alive(sim, { at }))) {
+        met++;
+        const { mid } = flock, near = sim.obstacleGrid.queryBox(new THREE.Vector3(mid.x - 200, -500, mid.z - 200), new THREE.Vector3(mid.x + 200, 2000, mid.z + 200), []), far = { x: mid.x, y: 5000, z: mid.z };
         if (flock.down) sat++;
-        for (const ship of [far, { x: mid.x - 60, y: mid.y + 40, z: mid.z }, { x: mid.x, y: flock.alt + 5, z: mid.z + 20 }]) for (let k = 0; k < 40; k++) {
-          fly(ship.x, ship.y, ship.z, 0, 0, 0.25, 1 / 20);
+        for (const ship of [far, { x: mid.x - 60, y: mid.y + 40, z: mid.z }, { x: mid.x, y: flock.alt + 5, z: mid.z + 20 }]) for (let k = 0; k < 24; k++) {
+          fly(ship.x, ship.y, ship.z, 0, 0, 0.4, 1 / 20);
           for (let n = 0; n < flock.birds.length; n++) {
-            const [x, y, z] = flock.at(n, k * 0.7, ship, out), low = y - hang * flock.birds[n].wide;
+            const [x, y, z] = flock.at(n, k * 1.9, ship, out), low = y - hang * flock.birds[n].wide;
             assert.ok(low > Math.max(level, terrain.heightAt(x, z)) - 0.5, `${seed}: in the ground (${(low - terrain.heightAt(x, z)).toFixed(1)}, up ${flock.up(n)})`);
             for (const { pos, radius } of near) assert.ok(Math.hypot(pos.x - x, pos.y - y, pos.z - z) > radius, `${seed}: through what is solid`);
           }
         }
       }
+      assert.ok(met > 0, `${seed}: none`);
     }
     assert.ok(FLOCKS[biome].down < 0.3 || sat > 0, 'some sit');
   });
@@ -124,7 +128,10 @@ test('the same places from the same seed, and none near a target or on what is k
       for (const p of one.sim.terrain.pads) assert.ok(Math.hypot(p.x - m.x, p.z - m.z) >= p.radius + 200, `${biome}: a herd by a target`);
       for (const c of one.sim.clearings) assert.ok(Math.hypot(c.x - m.x, c.z - m.z) >= c.r + 100, `${biome}: a herd by a lone target`);
     }
-    for (const m of one.flocks) for (const p of one.sim.terrain.pads) assert.ok(Math.hypot(p.x - m.x, p.z - m.z) >= p.radius + 100, `${biome}: a flock by a target`);
+    for (const m of one.flocks) {
+      for (const p of one.sim.terrain.pads) assert.ok(Math.hypot(p.x - m.x, p.z - m.z) >= p.radius + 160, `${biome}: a flock by a target`);
+      for (const c of one.sim.clearings) assert.ok(Math.hypot(c.x - m.x, c.z - m.z) >= c.r + 80, `${biome}: a flock by a lone target`);
+    }
   }
 });
 
@@ -157,7 +164,7 @@ test('nothing of it on Low: nothing made, no height read, the ground told to do 
   const sim = landed('rocky', 7919), root = new THREE.Group(), ground = radialFog(new THREE.MeshLambertMaterial()), { heightAt } = sim.terrain;
   let reads = 0;
   sim.terrain.heightAt = (x, z) => { reads++; return heightAt(x, z); };
-  const life = createPlanetLife(sim, root, { ground: [ground], sun: { way: new THREE.Vector3(0, 1, 0), color: new THREE.Color(1, 1, 1) }, clouds: { lit: new THREE.Color(), shade: new THREE.Color() }, stones: null, cut: null });
+  const life = createPlanetLife(sim, root, { ground: [ground], sun: new THREE.DirectionalLight(), clouds: { lit: new THREE.Color(), shade: new THREE.Color() }, stones: null, props: null, cut: null });
   const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader }, ship = { position: new THREE.Vector3(), velocity: new THREE.Vector3() };
   ground.onBeforeCompile(shader);
   for (let t = 0; t < 2; t += 0.1) life.update(t, ship, 'low');
@@ -184,7 +191,7 @@ test('all it made is freed on leaving', () => {
 test('it is lit by the scene and nothing else: no light of its own but an alien\'s, and no shadow without a sun', () => {
   const { sun, fly, root } = alive(landed('ice', 7919)), shade = root.getObjectByName('herds').children[1].material;
   assert.ok(shade.opacity > 0.3);
-  sun.color.multiplyScalar(0);
+  sun.intensity = 0;
   fly(0, 5000, 0);
   assert.equal(shade.opacity, 0);
   assert.deepEqual(Object.keys(GROUND_LIFE).sort(), [...BIOMES].sort());
@@ -206,18 +213,55 @@ test('every body is sound: only wings and sails are skins with no thickness', ()
 });
 
 test('where foes fly there are no birds, and they are back when it is over', () => {
-  const sim = landed('rocky', 7919), { flocks, fly, root } = alive(sim), at = root.getObjectByName('flocks').geometry.attributes.aAt.array, sizes = () => Array.from({ length: at.length / 4 }, (_, k) => at[k * 4 + 3]), foe = sim.enemies.find((e) => e.alive && !e.grounded) ?? sim.enemies[0], { mid } = flocks()[0];
+  const sim = landed('rocky', 7919), { life, flocks, fly, root } = alive(sim), at = root.getObjectByName('flocks').geometry.attributes.aAt.array, foe = sim.enemies.find((e) => e.alive && !e.grounded) ?? sim.enemies[0], { mid } = flocks()[0], slot = life.parts.find((p) => p.flocks).flocks.findIndex((f) => f?.mid === mid) * FLOCKS.rocky.of;
+  const sizes = () => Array.from({ length: FLOCKS.rocky.of }, (_, k) => at[(slot + k) * 4 + 3]);
   for (const e of sim.enemies) if (e !== foe) e.alive = false;
-  foe.alive = true; foe.grounded = false;
+  foe.alive = true; foe.grounded = foe.hidden = false;
   foe.flight.position.set(mid.x + 9000, 0, 0);
-  fly(0, 5000, 0, 0, 0, 12);
-  assert.ok(sizes()[0] > 3 && flocks()[0].mid === mid);
+  fly(mid.x, 5000, mid.z, 0, 0, 12);
+  const full = () => sizes().every((s) => s > 0.5);
+  assert.ok(full());
   foe.flight.position.set(mid.x + 200, mid.y + 60, mid.z);
-  fly(0, 5000, 0, 0, 0, 2);
-  assert.ok(sizes().slice(0, FLOCKS.rocky.of).every((s) => s === 0));
+  fly(mid.x, 5000, mid.z, 0, 0, 2);
+  assert.ok(sizes().every((s) => s === 0));
   foe.alive = false;
-  fly(0, 5000, 0, 0, 0, 10);
-  assert.ok(sizes()[0] > 3);
+  fly(mid.x, 5000, mid.z, 0, 0, 10);
+  assert.ok(full());
+});
+
+test('none is seen to appear or to vanish: each comes and goes at no size', () => {
+  for (const biome of ['desert', 'alien', 'rocky']) {
+    const { fly, root } = alive(landed(biome, 7919), { at: [-1500, -1500] });
+    for (const name of ['herds', 'flocks']) {
+      const o = root.getObjectByName(name), at = (o.isMesh ? o : o.children[0]).geometry.attributes.aAt.array;
+      let was = null;
+      for (let d = 0; d < 3000; d += 1.7) {
+        fly(-1500 + d, 400, -1500 + d * 0.9);
+        const now = Array.from({ length: at.length / 4 }, (_, k) => at[k * 4 + 3]);
+        if (was) now.forEach((s, k) => assert.ok(Math.abs(s - was[k]) < 0.08 * (biome === 'alien' ? 64 : 10), `${biome} ${name}: ${was[k]} to ${s} in a frame`));
+        was = now;
+      }
+    }
+  }
+});
+
+test('a beast goes round the stones and spikes that stand on its land', () => {
+  let met = 0;
+  for (const biome of ['rocky', 'lava']) for (const seed of SEEDS) {
+    const sim = landed(biome, seed), props = createProps(sim.terrain, seed, sim.clearings), { herds, fly } = alive(sim, { props });
+    for (const herd of herds()) {
+      const { mid } = herd.land, things = [];
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) things.push(...props.chunk(Math.floor(mid.x / 320) + i, Math.floor(mid.z / 320) + j).filter((p) => !p.big && p.shape !== 'shrub' && p.size > 1.3));
+      for (let k = 0; k < 60; k++) { fly(mid.x - 80 + k * 3, mid.y + (k < 30 ? 900 : 40), mid.z, 60, 0, 0.5); for (const b of herd.beasts) for (const t of things) { met++; assert.ok(Math.hypot(b.x - t.x, b.z - t.z) > t.size, `${biome} ${seed}: in a ${t.kind}`); } }
+    }
+  }
+  assert.ok(met > 1000);
+});
+
+test('the light runs along the cracks alone', () => {
+  const patched = (cracks) => { const material = radialFog(new THREE.MeshLambertMaterial()), was = material.onBeforeCompile; if (cracks) material.onBeforeCompile = (s) => { was(s); s.fragmentShader = `vec3 crackGlow = vec3(0.0);\n${s.fragmentShader}`; }; groundLife(material, { uLifeTime: {}, uLifeOn: {} }, { biome: 'lava', wind: 0 }); const s = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader }; material.onBeforeCompile(s); return s.fragmentShader; };
+  assert.ok(patched(true).includes('#define HAS_CRACKS') && !patched(false).includes('#define HAS_CRACKS'));
+  assert.ok(!/totalEmissiveRadiance \*=/.test(patched(true)));
 });
 
 test('a flock\'s reach is what it is surveyed for', () => { for (const k of Object.values(FLOCKS)) assert.ok(flockReach(k) < 140); });

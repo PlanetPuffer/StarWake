@@ -11,9 +11,9 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), wrap = (a) => Math.a
 
 /**
  * A herd of `kind` ({ of, long: [least, most], walk, run, spread } or, in a line, { gap }) on `land` by `rng`. `beasts`: each its place, heading
- * (`dir`: x its cosine, z its sine), length, speed, how far it has gone and its luck. `step(dt, ship, rocks)`: `ship` { x, y, z, vx, vz }, `rocks` loose stones to go round, [{ x, z, r }].
+ * (`dir`: x its cosine, z its sine), length, speed, how far it has gone and its luck. `step(dt, ship, rocks)`: `ship` { x, y, z, vx, vz }, `rocks` the stones to go round, [{ x, z, r }]; `things`: those there when it is made.
  */
-export function createHerd(land, kind, rng) {
+export function createHerd(land, kind, rng, things = []) {
   const lead = { x: land.mid.x, z: land.mid.z, dir: rng.range(-Math.PI, Math.PI), turn: 0 }, trail = [];
   /** The way out of an edge from (x, z). */
   const inward = (x, z) => Math.atan2(land.roomAt(x, z + 6) - land.roomAt(x, z - 6), land.roomAt(x + 6, z) - land.roomAt(x - 6, z));
@@ -38,7 +38,7 @@ export function createHerd(land, kind, rng) {
     one.dir += clamp(wrap(along(one.x, one.z, one.dir + one.turn * far) - one.dir), -0.06 * far, 0.06 * far);
     if (!go(one, far, rocks, long)) one.dir += 0.12 * far;
   }
-  if (kind.gap) for (let k = 0; k < Math.ceil((kind.of * kind.gap * 1.2) / TRAIL); k++) { trail.unshift({ x: lead.x, z: lead.z }); for (let s = 0; s < 5; s++) stroll(lead, TRAIL / 5); }
+  if (kind.gap) for (let k = 0; k < Math.ceil((kind.of * kind.gap * 1.2) / TRAIL); k++) { trail.unshift({ x: lead.x, z: lead.z }); for (let s = 0; s < 5; s++) stroll(lead, TRAIL / 5, things, kind.long[1]); }
   const back = (far) => trail[Math.min(trail.length - 1, Math.round(far / TRAIL))];
   const beasts = Array.from({ length: kind.of }, (_, i) => {
     const long = rng.range(...kind.long) * (kind.young && i > 0 && rng.next() < kind.young ? 0.62 : 1), luck = rng.next();
@@ -49,7 +49,8 @@ export function createHerd(land, kind, rng) {
     // Round the middle, as wide as there is room for.
     const a = i * 2.39996, d = kind.spread * Math.sqrt(i / kind.of) * rng.range(0.8, 1.2);
     let sx = Math.cos(a) * d * 1.3, sz = Math.sin(a) * d * 0.9;
-    while (!land.openAt(lead.x + sx, lead.z + sz) && Math.hypot(sx, sz) > 1) { sx *= 0.8; sz *= 0.8; }
+    for (let t = 0; t < 12 && !stands(lead.x + sx, lead.z + sz, things, long); t++) { sx *= 0.85; sz *= 0.85; }
+    if (!land.openAt(lead.x + sx, lead.z + sz)) sx = sz = 0;
     return { x: lead.x + sx, z: lead.z + sz, sx, sz, dir: rng.range(-Math.PI, Math.PI), long, luck, going: false, speed: 0, gone: luck * 50, fear: 0, turn: 0 };
   });
 

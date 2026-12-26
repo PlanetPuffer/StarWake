@@ -35,16 +35,20 @@ What is at home on land asks `createHomes` and `surveyLand` (`land.js`) for a pl
 at most for the herds and as many for the flocks. On it is marked where nothing may stand: slopes over about 27 degrees (cliffs, walls, the sides of a hole),
 water, lava and, on that planet, all the ground low enough to glow with cracks (38 over the lava), everything solid in the sim, a convoy's road, the targets' ground
 and whatever else is kept clear. What is left counts only if it is joined to the roomiest place there; a home without enough of it is no home. **Every beast is then
-walked by the processor,** three dozen at most: a step is taken only onto open ground, so none can stand anywhere else, and near an edge it turns along it. Loose stones are gone round.
+walked by the processor,** three dozen at most: a step is taken only onto open ground, so none can stand anywhere else, and near an edge it turns along it. Stones and spikes over 1.2 in size are gone round, those
+of the props and the loose ones alike; what grows is walked through.
 
 **This differs from what was asked for,** which was to turn the beasts back in the shader. With so few of them the processor does it for less than the shader's four
 texture reads a corner, the rule cannot be broken instead of being leant on, and the tests walk the very herds the game shows.
+
+**None is seen to come or go.** The land has at most one herd's home a square of 620 to 1,000 (the giants 1,400), and of the homes in reach the nearest are shown. A herd has no size
+where it comes into reach, 800 off (giants 1,300), and grows to its own over the next 140 as you near it.
 
 **Flocks** keep above the highest thing under their ring. One sits only where there is open ground, and nothing in its way up.
 
 | | Trial, near you at once | Built | Trial's size | Built |
 |---|---|---|---|---|
-| Rocky | 6 herds of 38 | 3 of 12 | 17 to 25 nose to tail | 7 to 9.5 |
+| Rocky | 6 herds of 38 | up to 3 of 12 | 17 to 25 nose to tail | 7 to 9.5 |
 | Ice | 5 lines of 44 | 2 of 13 | 18 to 25 | 7.5 to 9.8 |
 | Desert | 3 of 24 | 2 of 8 | 23 to 36 | 8.5 to 10 |
 | Lava | 5 of 26 | 2 of 11 | 20 to 30 | 6.5 to 9 |
@@ -54,4 +58,4 @@ texture reads a corner, the rule cannot be broken instead of being leant on, and
 
 **Rulings.** The giants and bells are in this build though the trial's plan named them in its last: they are that world's herd and flock, and it has no others. The ocean has no
 herd: its islands are too small, and its birds do not sit, for the same reason. A caravan is a line that follows its first beast's own path, so that it needs no ring of open ground.
-The high trails are a third fainter than the trial's and their heads do not shine: in a fight a bright line in the sky is somebody's shot. Where a foe flies within 330 of a flock it is gone until 8 seconds after.
+The high trails are a third fainter than the trial's and their heads do not shine: in a fight a bright line in the sky is somebody's shot. Where a foe flies within 220 of a flock it is gone until 5 seconds after.

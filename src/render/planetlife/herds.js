@@ -8,21 +8,21 @@ import { CROWD_GLSL, crowd, living } from './living.js';
 import { createHerd } from './roam.js';
 
 /**
- * Per planet: how many herds near you and of how many; how long a beast is, nose to tail (`young`: the share that is smaller); how fast it walks and
+ * Per planet: `apart`, the side of the squares with one home each at most (less where fewer have the ground for it); how many herds near you and of how many; how long a beast is, nose to tail (`young`: the share that is smaller); how fast it walks and
  * runs; `stride`, a step's length by its own; how wide they stand apart, or `gap`, one behind another in a line; the steepest it walks; how far over the
  * liquid it keeps (lava's ground glows with cracks for some way up); how much open ground a herd must have, in points of the land; its dust.
  */
 export const HERDS = Object.freeze({
-  rocky: { herds: 3, of: 12, long: [7, 9.5], young: 0.2, walk: 2.2, run: 30, stride: 1.1, spread: 30, steep: 0.5, dry: 2, needs: 260, dust: 0xb0a488 },
-  ice: { herds: 2, of: 13, long: [7.5, 9.8], young: 0.15, walk: 5, run: 25, stride: 1.0, gap: 13, steep: 0.5, dry: 2, needs: 300, dust: 0xf4f8ff },
-  desert: { herds: 2, of: 8, long: [8.5, 10], walk: 5.5, run: 23, stride: 1.3, gap: 17, steep: 0.45, dry: 2, needs: 260, dust: 0xe4c08c },
-  lava: { herds: 2, of: 11, long: [6.5, 9], young: 0.2, walk: 2, run: 21, stride: 1.0, spread: 28, steep: 0.5, dry: 38, needs: 200, dust: 0x6a5c58 },
-  alien: { herds: 3, of: 1, long: [54, 64], walk: 5, run: 5, stride: 0.62, spread: 0, steep: 0.75, dry: 6, needs: 90, shy: false },
+  rocky: { apart: 750, herds: 3, of: 12, long: [7, 9.5], young: 0.2, walk: 2.2, run: 30, stride: 1.1, spread: 30, steep: 0.5, dry: 2, needs: 260, dust: 0xb0a488 },
+  ice: { apart: 1000, herds: 2, of: 13, long: [7.5, 9.8], young: 0.15, walk: 5, run: 25, stride: 1.0, gap: 13, steep: 0.5, dry: 2, needs: 300, dust: 0xf4f8ff },
+  desert: { apart: 1000, herds: 2, of: 8, long: [8.5, 10], walk: 5.5, run: 23, stride: 1.3, gap: 17, steep: 0.45, dry: 2, needs: 260, dust: 0xe4c08c },
+  lava: { apart: 620, herds: 2, of: 11, long: [6.5, 9], young: 0.2, walk: 2, run: 21, stride: 1.0, spread: 28, steep: 0.5, dry: 38, needs: 200, dust: 0x6a5c58 },
+  alien: { apart: 1400, herds: 3, of: 1, long: [54, 64], walk: 5, run: 5, stride: 0.62, spread: 0, steep: 0.75, dry: 6, needs: 90, shy: false },
 });
-const REACH = 1150;  // a herd is there when you are this near its home…
-const OFF = 200;     // …which is at least this far from every target's ground (index.js)
+const SEEN = { reach: 800, fade: 140 }, SEEN_GIANT = { reach: 1300, fade: 260 }; // how near you are to a herd's home when it is there (land.js createSlots)…
+const OFF = 200;     // …and a home is at least this far from every target's ground (index.js)
 const HALF = 240;    // and has this much land each way
-const ROCKS = 0.33;  // the loose stones near a herd are looked for anew this often, in seconds
+const ROCKS = 0.33;  // the stones near a herd are looked for anew this often, in seconds
 const SHADE = 0.5, LEAN = 2.4; // how dark its shadow is at noon, and how long at most, by its height
 
 /** A beast's own walk: how far a leg swings and lifts, how far it nods to graze, by its length. */
@@ -35,7 +35,7 @@ vec3 stepped(vec3 p, float big) {
   return p;
 }`;
 
-export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, fought, barsNear, looseStones }) {
+export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, fought, barsNear, thingsNear, looseStones }) {
   const { biome } = terrain.plan, kind = HERDS[biome];
   if (!kind) return null;
   const giant = biome === 'alien', geometry = GRAZERS[biome](), count = kind.herds * kind.of, told = crowd(geometry, count), group = new THREE.Group(), keep = kind.long[1] * 0.5 + 7;
@@ -62,22 +62,28 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
   group.add(beasts, shades);
 
   const homes = createHomes(terrain, seed, 'herd', {
-    cell: 640, fought: (x, z) => fought(x, z, OFF), round: 60,
+    cell: kind.apart, fought: (x, z) => fought(x, z, OFF), round: 60,
     likely: (x, z, y, rough) => (rough < 60 * kind.steep * 2 && y > (terrain.plan.liquid?.level ?? -Infinity) + kind.dry ? rough : null),
     *settle({ x, z, rng }) {
       const land = yield* surveyLand(terrain, x, z, { half: HALF, bars: barsNear(x, z, HALF * Math.SQRT2, 14 + (giant ? 50 : 0)), cut, steep: kind.steep, dry: kind.dry, keep });
       if (land.area < kind.needs || fought(land.mid.x, land.mid.z, OFF)) return null;
-      return { x: land.mid.x, z: land.mid.z, land, rng };
+      return { x: land.mid.x, z: land.mid.z, things: giant ? [] : thingsNear(x, z, HALF), land, rng };
     },
   });
-  const slots = createSlots(kind.herds), herds = new Array(kind.herds).fill(null), stones = herds.map(() => []), up = herds.map(() => 0);
+  const herds = new Array(kind.herds).fill(null), stones = herds.map(() => []);
+  const slots = createSlots(homes, kind.herds, giant ? SEEN_GIANT : SEEN, (i, home) => {
+    herds[i] = home.herd ??= createHerd(home.land, kind, home.rng, home.things); // (one you come back to is as you left it)
+    stones[i] = giant ? [] : looseStones(herds[i].beasts, home.things);
+  }, (i) => { herds[i] = null; for (let k = 0; k < kind.of; k++) told.hide(i * kind.of + k); if (puffs) puffs.off(i); });
   const runs = (b) => b.speed > kind.run * 0.45;
   let stoneTurn = 0, since = 0;
-  /** How strongly the sun shines, and which way what stands under it throws its shadow. */
+  const way = new THREE.Vector3(), shine = () => Math.max(sun.color.r, sun.color.g, sun.color.b) * sun.intensity, full = shine();
+  /** Which way what stands under the sun throws its shadow now, and how dark beside the light it began in. */
   function shadows() {
-    const flat = Math.hypot(sun.way.x, sun.way.z) || 1, lean = Math.min(LEAN, flat / Math.max(0.05, sun.way.y));
-    lay.value.set((-sun.way.x / flat) * lean, (-sun.way.z / flat) * lean);
-    dark.opacity = SHADE * Math.min(1, Math.max(sun.color.r, sun.color.g, sun.color.b));
+    way.subVectors(sun.position, sun.target.position).normalize();
+    const flat = Math.hypot(way.x, way.z) || 1, lean = Math.min(LEAN, flat / Math.max(0.05, way.y));
+    lay.value.set((-way.x / flat) * lean, (-way.z / flat) * lean);
+    dark.opacity = SHADE * Math.min(1, shine() / full);
   }
   function draw(herd, i) {
     const { land } = herd;
@@ -85,29 +91,24 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
       const fx = Math.cos(b.dir), fz = Math.sin(b.dir), r = b.long * 0.3, y = land.heightAt(b.x, b.z), fore = land.heightAt(b.x + fx * r, b.z + fz * r), aft = land.heightAt(b.x - fx * r, b.z - fz * r);
       const side = (land.heightAt(b.x - fz * r, b.z + fx * r) - land.heightAt(b.x + fz * r, b.z - fx * r)) / (2 * r), rise = (fore - aft) / (2 * r);
       const haste = Math.min(1, Math.max(0, (b.speed - kind.walk * 1.5) / Math.max(1, kind.run - kind.walk * 1.5)));
-      told.set(i * kind.of + k, b.x, (y * 2 + fore + aft) / 4, b.z, b.long * up[i], fx, rise, fz, (b.gone / (kind.stride * b.long)) * 2 * Math.PI, haste, Math.min(1, b.speed / kind.walk), rise * fx - side * fz, rise * fz + side * fx);
+      told.set(i * kind.of + k, b.x, (y * 2 + fore + aft) / 4, b.z, b.long * slots.size[i], fx, rise, fz, (b.gone / (kind.stride * b.long)) * 2 * Math.PI, haste, Math.min(1, b.speed / kind.walk), rise * fx - side * fz, rise * fz + side * fx);
     });
   }
   return {
     object: group, herds,
     update(dt, ship, steps) {
-      slots.turn(homes.near(ship.x, ship.z, kind.herds, REACH, steps), (i, home) => {
-        herds[i] = home.herd ??= createHerd(home.land, kind, home.rng); // (one you come back to is as you left it)
-        up[i] = 0;
-        stones[i] = [];
-      }, (i) => { herds[i] = null; for (let k = 0; k < kind.of; k++) told.hide(i * kind.of + k); if (puffs) puffs.off(i); });
+      slots.follow(dt, ship, steps);
       group.visible = herds.some(Boolean);
       if (!group.visible) return;
       if ((since += dt) > ROCKS / kind.herds) {
         since = 0;
         stoneTurn = (stoneTurn + 1) % kind.herds;
         const herd = herds[stoneTurn];
-        if (herd) stones[stoneTurn] = looseStones(herd.beasts);
+        if (herd && !giant) stones[stoneTurn] = looseStones(herd.beasts, slots.held[stoneTurn].things);
       }
       shadows();
       herds.forEach((herd, i) => {
         if (!herd) return;
-        up[i] = Math.min(1, up[i] + dt * 1.5);
         herd.step(dt, ship, stones[i]);
         draw(herd, i);
         if (!puffs) return;

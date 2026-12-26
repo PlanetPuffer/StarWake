@@ -28,7 +28,9 @@ const LAID = /* glsl */ `#include <lights_fragment_end>
 			reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, uBlow.rgb * (0.44 * directionalLights[0].color * (1.0 - cloud) + 0.33 * hemisphereLights[0].skyColor), b);
 		}
 		#endif
-		if (uGust.y > 0.0) { float r = fract(texture2D(uSlow, w / 1400.0).r * 5.0 - uLifeTime * 0.16); totalEmissiveRadiance *= 0.75 + uGust.y * smoothstep(0.0, 0.12, r) * (1.0 - smoothstep(0.12, 0.5, r)); }
+		#ifdef HAS_CRACKS
+		if (uGust.y > 0.0) { float r = fract(texture2D(uSlow, w / 1400.0).r * 5.0 - uLifeTime * 0.16); totalEmissiveRadiance += crackGlow * (uGust.y * smoothstep(0.0, 0.12, r) * (1.0 - smoothstep(0.12, 0.5, r)) - 0.25); }
+		#endif
 	}`;
 
 /** `material` (fogged by distance, see fog.js), before its first use, with what moves over a planet's ground; `shared`: the uniforms all life reads. */
@@ -42,7 +44,7 @@ export function groundLife(material, shared, { biome, wind }) {
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
-    const laid = shader.fragmentShader.replace('void main() {', `${PARS}void main() {`).replace('#include <lights_fragment_end>', LAID);
+    const laid = shader.fragmentShader.replace('void main() {', `${/vec3 crackGlow/.test(shader.fragmentShader) ? '#define HAS_CRACKS\n' : ''}${PARS}void main() {`).replace('#include <lights_fragment_end>', LAID);
     if (!laid.includes('lifeAt') || !laid.includes(PARS)) throw new Error('ground life has nowhere to go in this shader');
     shader.fragmentShader = laid;
   };

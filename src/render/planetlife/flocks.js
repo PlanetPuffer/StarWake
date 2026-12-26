@@ -8,19 +8,19 @@ import { crowd, living } from './living.js';
 /** Per planet: flocks near you, of how many; how wide a bird is; its ring; how high over all that stands under it, least and most; its speed; `down`: the share of flocks that sit until you come, where there is open ground. */
 export const FLOCKS = Object.freeze({
   rocky: { flocks: 3, of: 16, wide: [3, 4.6], ring: 45, high: [25, 90], speed: 20, down: 0.6 },
-  ocean: { flocks: 3, of: 18, wide: [3, 4.6], ring: 45, high: [18, 70], speed: 20, down: 0 },
+  ocean: { flocks: 3, of: 18, wide: [3, 4.6], ring: 45, high: [8, 40], speed: 20, down: 0 },
   desert: { flocks: 3, of: 7, wide: [4, 5], ring: 60, high: [50, 120], speed: 16, down: 0.35 },
   ice: { flocks: 3, of: 16, wide: [3, 4.8], ring: 45, high: [25, 90], speed: 21, down: 0.6 },
   lava: { flocks: 3, of: 7, wide: [4, 5], ring: 60, high: [35, 90], speed: 17, down: 0.15 },
   city: { flocks: 3, of: 18, wide: [3, 4.6], ring: 40, high: [15, 60], speed: 19, down: 0 },
   alien: { flocks: 3, of: 5, wide: [9, 24], ring: 70, high: [45, 110], speed: 2.5, down: 0, bells: true },
 });
-const REACH = 950, OFF = 160;      // as the herds' (herds.js)
+const SEEN = { reach: 650, fade: 120 }, SEEN_BELLS = { reach: 1000, fade: 200 }, APART = 900, APART_BELLS = 1300, OFF = 160, SHIFT = 40;      // as the herds' (herds.js); and how far a flock may move to sit better
 const DRIFT = 14, LOOSE = 10;      // how far a ring's middle wanders, and a bird from the ring
 const SIT = 15, BURST = 16;        // how wide a flock sits, and how far apart it bursts as it rises
 const GIVE = 20, WITHIN = 70;      // how far a bird gives way to your ship, and from how near
 const AFRAID = { near: 210, over: 160, for: 22 }; // when a flock goes up, and how long it stays there
-const FOES = 330, BACK = 8;        // a foe flying this near a flock and it is gone, until so many seconds after
+const FOES = 220, BACK = 5;        // a foe flying this near a flock and it is gone, until so many seconds after
 const RISE = 0.42, SETTLE = 0.1;   // how much of the way up, or down again, in a second
 const smooth = (t) => { const v = Math.min(1, Math.max(0, t)); return v * v * (3 - 2 * v); };
 /** How far out from where it sat towards its ring a bird is, by how far up: up first, then out. */
@@ -72,26 +72,28 @@ const BELLS = /* glsl */ `float luck = aHow.w, pulse = sin(uLifeTime * (1.1 + 0.
   local.xz += limb.z * 0.16 * vec2(sin(uLifeTime * 0.9 + limb.z * 3.0 + luck * 20.0), cos(uLifeTime * 0.7 + limb.z * 2.5 + luck * 9.0)); vec3 objectNormal = normal; vec3 transformed = aAt.xyz + local * aAt.w;`;
 
 export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, topsNear, foesFly }) {
-  const { biome } = terrain.plan, kind = FLOCKS[biome], geometry = FLIERS[biome](), told = crowd(geometry, kind.flocks * kind.of), half = Math.ceil((flockReach(kind) + 20) / 10) * 10, level = terrain.plan.liquid?.level ?? -Infinity;
+  const { biome } = terrain.plan, kind = FLOCKS[biome], geometry = FLIERS[biome](), told = crowd(geometry, kind.flocks * kind.of), half = Math.ceil((flockReach(kind) + SHIFT + 12) / 10) * 10, level = terrain.plan.liquid?.level ?? -Infinity;
   const material = living(shared, { name: kind.bells ? 'bells' : 'birds', fill, place: kind.bells ? BELLS : WINGS, glow: kind.bells ? 'totalEmissiveRadiance += vColor.rgb * 0.2;' : '' });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'flocks';
   mesh.frustumCulled = false; // they are all round you
   const homes = createHomes(terrain, seed, 'flock', {
-    cell: 560, fought: (x, z) => fought(x, z, OFF), round: 30, tries: 8, likely: (x, z, y, rough) => rough,
+    cell: kind.bells ? APART_BELLS : APART, fought: (x, z) => fought(x, z, OFF), round: 70, tries: 8, likely: (x, z, y, rough) => rough,
     *settle({ x, z, rng }) {
-      const land = yield* surveyLand(terrain, x, z, { half, bars: barsNear(x, z, half * Math.SQRT2, 12), steep: 0.45, dry: 1.5, keep: 10 }), tops = topsNear(x, z, half * Math.SQRT2);
+      const land = yield* surveyLand(terrain, x, z, { half, bars: barsNear(x, z, half * Math.SQRT2, 12), steep: 0.45, dry: 1.5, keep: 10, shift: SHIFT }), tops = topsNear(x, z, half * Math.SQRT2);
+      if (fought(land.mid.x, land.mid.z, OFF)) return null;
       for (let k = 0; k < land.heights.length; k++) tops.push([land.x0 + (k % land.n) * 10, land.z0 + Math.floor(k / land.n) * 10, Math.max(level, land.heights[k])]);
       const flock = createFlock(land, tops, kind, rng);
       return { x: land.mid.x, z: land.mid.z, flock };
     },
   });
-  const slots = createSlots(kind.flocks), flocks = new Array(kind.flocks).fill(null), size = flocks.map(() => 0), away = flocks.map(() => 0), now = [0, 0, 0], next = [0, 0, 0];
+  const flocks = new Array(kind.flocks).fill(null), size = flocks.map(() => 1), away = flocks.map(() => 0), now = [0, 0, 0], next = [0, 0, 0];
+  const slots = createSlots(homes, kind.flocks, kind.bells ? SEEN_BELLS : SEEN, (i, home) => { flocks[i] = home.flock; size[i] = 1; away[i] = 0; }, (i) => { flocks[i] = null; for (let k = 0; k < kind.of; k++) told.hide(i * kind.of + k); });
   return {
     object: mesh, flocks,
     update(dt, ship, steps) {
       const time = shared.uLifeTime.value;
-      slots.turn(homes.near(ship.x, ship.z, kind.flocks, REACH, steps), (i, home) => { flocks[i] = home.flock; size[i] = 0; away[i] = 0; }, (i) => { flocks[i] = null; for (let k = 0; k < kind.of; k++) told.hide(i * kind.of + k); });
+      slots.follow(dt, ship, steps);
       mesh.visible = flocks.some(Boolean);
       if (!mesh.visible) return;
       flocks.forEach((flock, i) => {
@@ -106,7 +108,7 @@ export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, to
           let x = next[0] - now[0], y = next[1] - now[1], z = next[2] - now[2];
           const flat = Math.hypot(x, z);
           if (flat < 1e-4) { x = Math.cos(b.luck * 40); z = Math.sin(b.luck * 40); y = 0; } else y = Math.min(0.9 * flat, Math.max(-0.7 * flat, y)); // (sitting, each looks its own way)
-          told.set(i * kind.of + k, now[0], now[1], now[2], b.wide * size[i], x, y, z, 0, up, Math.max(0.55 + 0.45 * Math.sin(time * 0.7 + b.luck * 30), smooth(y * 5)), 0, b.luck); // (busy while it climbs)
+          told.set(i * kind.of + k, now[0], now[1], now[2], b.wide * size[i] * slots.size[i], x, y, z, 0, up, Math.max(0.55 + 0.45 * Math.sin(time * 0.7 + b.luck * 30), smooth(y * 5)), 0, b.luck); // (busy while it climbs)
         }
       });
       told.send();

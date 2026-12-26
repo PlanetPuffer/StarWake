@@ -307,7 +307,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   paintClouds();
 
   // What lives and moves here (see planetlife/), on every planet but one laid out by hand.
-  const wild = plan.land ? null : createPlanetLife(sim, root, { ground: [ground, buildingMaterial, ...(litter?.group.children.map((m) => m.material) ?? [])], sun: { way: sunDir, color: sunColor }, clouds: { lit: air.uHighTone.value, shade: mist }, stones: litter?.group.children[0] ?? null, cut });
+  const wild = plan.land ? null : createPlanetLife(sim, root, { ground: [ground, buildingMaterial, ...(litter?.group.children.map((m) => m.material) ?? [])], sun, clouds: { lit: air.uHighTone.value, shade: mist }, stones: litter?.group.children[0] ?? null, props, cut });
 
   const start = sim.player.flight.position;
   want(start.x, start.z);

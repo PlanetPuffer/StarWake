@@ -5,7 +5,8 @@ import { engage, f, planet, ride, sim, sw, tail, tough, ahead, v } from '../kit.
 
 const N = 160, SPEED = 95;
 const mix = (a, b, t) => a + (b - a) * t;
-const quiet = () => { for (const e of sim.enemies) if (e.grounded) e.stun = 400; else e.alive = false; };
+/** Whoever flies held far off (killed, the next would come, and where a foe flies there are no birds), the guns still. */
+const quiet = () => { for (const e of sim.enemies) { e.stun = 400; if (!e.grounded) { e.flight.position.set(9000, 3000, 9000); e.flight.velocity.set(0, 0, 0); } } };
 const drawn = (name) => sw.gfx.scene.getObjectByName(name);
 /** Where each herd's beasts are: [[{ x, y, z }, …], …]. */
 function herds() {
@@ -32,7 +33,8 @@ function line(p, a, { seconds, share = 0.5, off = 0, up = 45, speed = SPEED }) {
   const soft = y.map((_, i) => { let sum = 0, n = 0; for (let k = -10; k <= 10; k++) { sum += y[Math.min(N, Math.max(0, i + k))]; n++; } return sum / n; });
   way = (t) => { const u = t / seconds, i = Math.min(N - 1, Math.max(0, Math.floor(u * N))), [x, z] = at(u); return v(x, mix(soft[i], soft[i + 1], Math.min(1, Math.max(0, u * N - i))), z); };
   const near = soft[Math.round(share * N)] - under[Math.round(share * N)];
-  return near * 3 + soft.reduce((sum, h, i) => sum + Math.abs(h - soft[Math.max(0, i - 1)]), 0) + (Math.max(...at(0).map(Math.abs), ...at(1).map(Math.abs)) > 1900 ? 1e4 : 0);
+  const climb = Math.max(...soft) - soft[Math.round(share * N)];
+  return near * 3 + climb * 4 + soft.reduce((sum, h, i) => sum + Math.abs(h - soft[Math.max(0, i - 1)]), 0) + (Math.max(...at(0).map(Math.abs), ...at(1).map(Math.abs)) > 1900 ? 1e4 : 0);
 }
 /** The lowest and levelest way past `p`. */
 function past(p, options) {
@@ -54,14 +56,14 @@ function toEdge(edge) {
   return best;
 }
 const settle = (seconds) => { for (let t = 0; t < seconds; t += 0.05) { quiet(); f.position.set(f.position.x, 850, f.position.z); f.velocity.set(0, 0, 0); sw.advance(0.05); } };
-function over(words, biome, plan, { seconds = 5, up = 5, seed = 4242, back = 15 } = {}) {
+function over(words, biome, plan, { seconds = 5, up = 5, seed = 4242, back = 15, settled = 4 } = {}) {
   return {
     words, seconds, rigid: true, fov: 68,
     set() {
       for (let k = 0; ; k++) { // the first planet from `seed` on that has what is asked for
         planet(biome, { sectorSeed: seed + k });
         f.position.set(0, 850, 0);
-        settle(4);
+        settle(settled);
         try { plan(seconds); break; } catch (e) { if (k > 20) throw e; }
       }
       for (let k = 0; k < 20; k++) { quiet(); ride(way, 0); sw.advance(0.05); }
@@ -75,7 +77,7 @@ const herd = (o) => (seconds) => past(middle(herds()[0]), { seconds, ...o });
 const flock = (o) => (seconds) => {
   const a = drawn('flocks').geometry.attributes.aAt.array, n = a.length / 12, all = [0, 1, 2].filter((i) => a[i * n * 4 + 3] > 0).map((i) => { const m = [0, 0, 0]; for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) m[c] += a[(i * n + k) * 4 + c] / n; return { x: m[0], y: m[1], z: m[2] }; }).map((m) => ({ ...m, over: m.y - top(m.x, m.z) }));
   const m = all.sort((p, q) => p.over - q.over)[0];
-  past(m, { seconds, up: Math.max(16, m.over - 5), ...o });
+  past(m, { seconds, up: Math.max(14, m.over - 9), ...o });
 };
 /** The planet's own fight, over a herd: your ship by itself at whoever is nearest, from the pilot's seat. */
 function battle(words, biome, { seconds = 9, seed, n = 9 }) {
@@ -124,8 +126,8 @@ export const SCENES = (options) => {
     ice: over('Ice', 'ice', herd({ up: 36, off: 30, share: 0.6 }), { seed }),
     desert: over('Desert', 'desert', herd({ up: 34, off: 30, share: 0.6 }), { seed }),
     alien: over('Alien', 'alien', herd({ up: 40, off: 70, share: 0.75 }), { seed }),
-    ocean: over('Ocean', 'ocean', flock({ share: 0.7 }), { seed }),
-    city: over('City', 'city', flock({ share: 0.7 }), { seed }),
+    ocean: over('Ocean', 'ocean', flock({ share: 0.7 }), { seed, settled: 14, seconds: 4 }),
+    city: over('City', 'city', flock({ share: 0.7 }), { seed, settled: 14, seconds: 4 }),
     fight: battle('', 'rocky', { seed }),
     dunes: battle('', 'desert', { seed }),
   };

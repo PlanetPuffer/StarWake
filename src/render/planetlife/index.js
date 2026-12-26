@@ -3,6 +3,7 @@
 //
 // A part is `{ object, update(dt, ship, steps), dispose() }`, made by a function of what `PARTS` is given: a new one goes on that list and touches no other.
 import * as THREE from 'three';
+import { PROP_CHUNK } from '../../gen/props.js';
 import { RELIEF } from '../relief.js';
 import { groundLife } from './groundlife.js';
 import { createFlocks } from './flocks.js';
@@ -12,20 +13,21 @@ import { createTrails } from './sky.js';
 
 const STEPS = 130;      // heights of the land read a frame at most, for all of it: about 0.15 ms
 const FILL = 0.25;      // the sky's share in the shade where the ground has none of its own (a city's)
-const STONE = 2;        // a loose stone bigger than this is gone round…
+const STONE = 1.2;       // a stone or a spike bigger than this is gone round…
 const STONES_NEAR = 45; // …by a herd it lies this near
+const LOW = 300, HIGH = 1200; // what stands on the land is looked for from this far under it to this far over
 const PARTS = [createHerds, createFlocks, createTrails];
 
 /**
  * The life of `sim`'s planet under `root`. `ground`: the materials its ground, what grows on it and its buildings wear, before their first use;
- * `sun`: { way, color }, the sunlight as it stands (read each frame: the hour may move it), `clouds`: { lit, shade }, the clouds' colours likewise; `stones`:
- * the loose stones drawn (litter.js), an InstancedMesh, or null; `cut`: the road's cutting (convoy.js), or null.
+ * `sun`: its sunlight, read each frame as it stands (the hour may move it), `clouds`: { lit, shade }, the clouds' colours likewise; `stones`:
+ * the loose stones drawn (litter.js), an InstancedMesh, or null; `props`: what is strewn on it (gen/props.js), or null; `cut`: the road's cutting (convoy.js), or null.
  */
-export function createPlanetLife(sim, root, { ground, sun, clouds, stones, cut }) {
+export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props, cut }) {
   const { terrain, seed } = sim, { biome } = terrain.plan, found = [];
   const shared = { uLifeTime: { value: 0 }, uLifeOn: { value: 0 }, uLit: { value: clouds.lit }, uDim: { value: clouds.shade } };
   for (const material of ground) groundLife(material, shared, terrain.plan);
-  const at = new THREE.Vector3(), solidsNear = (x, z, far) => { found.length = 0; sim.obstacleGrid.query(at.set(x, terrain.heightAt(x, z), z), far, found); return found; };
+  const lo = new THREE.Vector3(), hi = new THREE.Vector3(), solidsNear = (x, z, far) => { found.length = 0; const y = terrain.mean; sim.obstacleGrid.queryBox(lo.set(x - far, y - LOW, z - far), hi.set(x + far, y + HIGH, z + far), found); return found; };
   /** Whether (x, z) is within `off` of a target's ground, or half of that of anything kept clear: a lone target's spot, a vent, a great walker's beat. */
   const fought = (x, z, off) => terrain.pads.some((p) => Math.hypot(p.x - x, p.z - z) < p.radius + off) || sim.clearings.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + off / 2);
   /** Where nothing may stand within `far` of (x, z), for what stands `tall`: the targets' ground, what is kept clear for something, and all that is solid down there. */
@@ -36,11 +38,18 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, cut }
   }
   /** The tops of all that is solid there, [x, z, y] each, over all it covers. */
   const topsNear = (x, z, far) => solidsNear(x, z, far + 60).flatMap(({ pos, radius }) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [pos.x + a * radius, pos.z + b * radius, pos.y + radius]));
-  /** The loose stones worth going round among `beasts`. */
-  function looseStones(beasts) {
-    const out = [];
+  /** The small hard things standing on the land `far` each way round (x, z), nothing the sim meets (gen/props.js): not what grows. */
+  function thingsNear(x, z, far) {
+    const out = [], lowest = (v) => Math.floor((v - far) / PROP_CHUNK), last = (v) => Math.floor((v + far) / PROP_CHUNK);
+    for (let i = lowest(x); i <= last(x); i++) for (let j = lowest(z); j <= last(z); j++) for (const p of props?.chunk(i, j) ?? []) if (!p.big && p.shape !== 'shrub' && p.size > STONE) out.push({ x: p.x, z: p.z, r: p.size });
+    return out;
+  }
+  /** The stones worth going round among `beasts`: the loose ones lying there now, and those of `things`. */
+  function looseStones(beasts, things) {
+    const x = beasts.reduce((s, b) => s + b.x, 0) / beasts.length, z = beasts.reduce((s, b) => s + b.z, 0) / beasts.length, far = STONES_NEAR + beasts.reduce((s, b) => Math.max(s, Math.abs(b.x - x), Math.abs(b.z - z)), 0);
+    const out = things.filter((t) => Math.abs(t.x - x) < far && Math.abs(t.z - z) < far);
     if (!stones) return out;
-    const m = stones.instanceMatrix.array, x = beasts.reduce((s, b) => s + b.x, 0) / beasts.length, z = beasts.reduce((s, b) => s + b.z, 0) / beasts.length, far = STONES_NEAR + beasts.reduce((s, b) => Math.max(s, Math.abs(b.x - x), Math.abs(b.z - z)), 0);
+    const m = stones.instanceMatrix.array;
     for (let i = 0; i < stones.count * 16; i += 16) {
       if (Math.abs(m[i + 12] - x) > far || Math.abs(m[i + 14] - z) > far) continue;
       const r = Math.hypot(m[i], m[i + 1], m[i + 2]);
@@ -49,12 +58,12 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, cut }
     return out;
   }
   /** Whether a foe flies within `far` of `p`. */
-  const foesFly = (p, far) => sim.enemies.some((e) => e.alive && !e.grounded && Math.hypot(e.flight.position.x - p.x, e.flight.position.z - p.z) < far);
+  const foesFly = (p, far) => sim.enemies.some((e) => e.alive && !e.grounded && !e.hidden && Math.hypot(e.flight.position.x - p.x, e.flight.position.z - p.z) < far);
   let parts = null, puffs = null, last = null;
   function make() {
     const herds = HERDS[biome], dusty = herds?.dust !== undefined;
     puffs = dusty ? createPuffs(shared, herds.herds, { colour: herds.dust }) : null;
-    const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, fought, barsNear, topsNear, looseStones, foesFly };
+    const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, fought, barsNear, topsNear, thingsNear, looseStones, foesFly };
     parts = PARTS.map((part) => part(given)).filter(Boolean);
     root.add(...parts.map((p) => p.object), ...(puffs ? [puffs.mesh] : []));
   }
