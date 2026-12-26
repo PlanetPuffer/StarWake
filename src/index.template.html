@@ -72,6 +72,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* A running scan: a ring on every enemy in view, and an arrow to every one out of it; a hidden one's dashed. */
 .hud-svg .scan-mark { fill: none; color: var(--hud); stroke: currentColor; stroke-width: 1.5; opacity: 0.9; } /* in its side mark */
 .hud-svg .scan-mark.hidden { stroke-dasharray: 4 3; }
+.hud-svg .scan-mark.spotted { r: 24px; stroke-width: 2; stroke-dasharray: 18.85; stroke-dashoffset: 9.42; } /* four arcs: your base's guns lay on it */
 .hud-svg .arrow-hidden { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 3 2; }
 .hud-svg .target-mark polygon { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .target-mark text { fill: var(--hull); }

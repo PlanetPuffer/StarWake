@@ -538,6 +538,7 @@ const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed:
 export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'ghost' ? ghostFlight(ship, ROLE_STATS.ghost.flight) : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
   : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ROLE_STATS[ship.role].flight);
 const TURRET_RANGE = 500;
+const RAID_TURNS = 4; // s: one sent at your base that you hit turns on you for this long
 const TOWER_REACH = 130; // how far out the foot of your base's tower is met, for a dropship that has come for it
 const DROPSHIP_CIRCLE = 170, DROPSHIP_LEAD = 0.6; // a dropship circles its beachhead this far off, flying for a point this much further round (radians)…
 const DROPSHIP_RANGE = 480;    // …and fires at what is this close
@@ -1039,6 +1040,7 @@ export function pickQuarry(ship, sim, spare = null) {
   const watched = (w) => !guard || w.flight.position.distanceTo(guard) <= ESCORT_REACH;
   const oath = swornFoe(ship, sim);
   if (oath && oath !== spare) return oath;
+  if (ship.raids?.alive && !(sim.time - ship.spottedAt <= RAID_TURNS)) return ship.raids; // sent at your base itself (see basefight.js), till you hit it
   const habit = ship.flying?.habit, seen = p !== spare && p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
   if (habit === 'grudge' || habit === 'guardian') {
     const g = habit === 'grudge' ? grudgeOf(ship, sim) : guardOf(ship, sim);

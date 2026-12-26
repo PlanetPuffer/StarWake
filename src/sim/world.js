@@ -210,7 +210,7 @@ export const EVENT_TYPES = [
   'distress', 'freighterSafe', 'freighterLost',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
-  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'towerWarn', 'towerDown', 'baseBlast', 'baseFell',
+  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'towerWarn', 'towerLeft', 'gunsLay', 'towerDown', 'baseBlast', 'baseFell',
 ];
 export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a sector adds (see sectormix.js). */
@@ -5417,10 +5417,8 @@ export function createSim({
     if (ship === player && unhit()) return;
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
     if (ship.stand?.kind === 'tower') amount *= towerFire(sim.enemies.find((e) => e.id === source), sim.time);
-    if (ship.ofLanding) { // a dropship or a vehicle that attacks your base: a gun of the base's hits what you have shot harder
-      if (by === 'player') ship.spottedAt = sim.time;
-      else if (by === null && source >= 0) amount *= baseFire(ship, sim.time);
-    }
+    if (sim.baseFight && by === 'player') ship.spottedAt = sim.time;
+    else if (ship.ofLanding && by === null && source >= 0) amount *= baseFire(ship, sim.time); // a dropship or a vehicle that attacks your base: a gun of the base's hits what you have shot harder
     if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
     if (covered(ship)) {

@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, brink, offWall } from '../gen/baseplan.js';
 import { awayFrom, shipGap } from './boss.js';
 import { markFor, restAfter, spend } from './bossquarry.js';
+import { inSmoke } from './smoke.js';
 import { SIZES } from './standins.js';
 
 /**
@@ -14,8 +15,8 @@ import { SIZES } from './standins.js';
  * `flies` at least and rises `lob` a second of it. A flak track fires `burst` shells, `apart`, then rests.
  */
 export const VEHICLES = Object.freeze({
-  tank: { hull: 150, speed: 9, reach: 200, every: 2.5, damage: 30, shot: 220, light: { reach: 250, every: 0.8, damage: 3.5, shot: 260, spread: 1.6 } },
-  siegegun: { hull: 110, speed: 7, reach: 420, every: 5, damage: 80, blast: 20, lit: 2, shot: 95, flies: 2.6, lob: 26 },
+  tank: { hull: 150, speed: 9, reach: 200, every: 2.5, damage: 20, shot: 220, light: { reach: 250, every: 0.8, damage: 3.5, shot: 260, spread: 1.6 } },
+  siegegun: { hull: 110, speed: 7, reach: 420, every: 5, damage: 50, blast: 20, lit: 2, shot: 95, flies: 2.6, lob: 26 },
   flaktrack: { hull: 110, speed: 9, reach: 450, burst: 6, apart: 0.3, rest: [2.6, 4], damage: 6, blast: 16, fuse: 14, shot: 260, spread: 2.2 },
 });
 /** Squad `n`'s three: two tanks, and a siege gun or a flak track in turn. */
@@ -27,7 +28,7 @@ const SHELLS = ['building', 'gun', 'tower']; // a siege gun's, whatever its squa
 export const TURN_ON = 8;
 const LOOK = 0.5;          // s: how often one looks for something to shoot
 const AHEAD = 20, BEHIND = 8, BESIDE = 11; // units: where another that goes before it stands in its way: this far along its own heading, and to either side
-const LANES = [[-8, 8], { siegegun: -24, flaktrack: 24 }]; // units off the way's middle: a squad's two tanks, and the third
+const LANES = { tank: [-8, 8], siegegun: -24, flaktrack: 24 }; // units off the way's middle, by whose place in its squad it is
 const KEEP_OUT = 50, CLEAR_OF = 22; // those two go no nearer the wall than this along their way, and stop where their lane is this far off the middle
 const SHORT = 24;          // a tank stops this far short of a section that stands
 const SLOW = 0.5;          // of its speed, while a tank past the wall has what it came for in its sights
@@ -84,7 +85,7 @@ function leftOf(points) {
 const lanes = new Map();
 /** The lane a `kind` drives of way number `w`, `i` of its squad. */
 export function laneFor(w, kind, i) {
-  const aside = LANES[1][kind] ?? LANES[0][i], key = `${w} ${aside}`;
+  const aside = kind === 'tank' ? LANES.tank[i] : LANES[kind], key = `${w} ${aside}`;
   if (!lanes.has(key)) lanes.set(key, laneOf(WAYS[w], aside));
   return lanes.get(key);
 }
@@ -197,7 +198,7 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
   const kindOf = (e) => e.stand?.kind ?? 'gun';
   /** Whether `v` may shoot at `e`: standing, in its reach, and, but for a siege gun's lob, with nothing in between. */
   function may(v, e) {
-    if (!e.alive) return false;
+    if (!e.alive || (e.stand?.kind !== 'tower' && inSmoke(sim.smoke, e.flight.position))) return false; // (smoke hides all but the tower)
     muzzle(v, _from);
     if (shipGap(e, _from, 1) > v.st.reach) return false;
     return v.kind === 'siegegun' || clear(_from, spotOn(e, _from, _at), e);

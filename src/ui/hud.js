@@ -16,6 +16,7 @@
 // legend of the sides in the sector. An enemy's edge arrow, the target's bracket and a scan's ring wear its side's
 // mark (see sidemarks.js): whose it is, while its lights say what it does.
 import * as THREE from 'three';
+import { spotted } from '../sim/baseguns.js';
 import { fallingBack } from '../sim/squad.js';
 import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
@@ -49,7 +50,7 @@ import { MAX_WING } from '../sim/wing.js';
 import { createBlips, createLinks, createPlace, radarBlips, radarLinks, radarPlace } from './radarmodel.js';
 import { createRadar } from './radar.js';
 import { setAttr, setHidden, setText } from './write.js';
-import { markOf, sidesPresent } from './sidemarks.js';
+import { SIDE_MARKS, markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
 import { repairName } from '../sim/battlerepairs.js';
 import { ENGINE, TRAIL_TIME, jobOf, raidMarks, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
@@ -1303,11 +1304,12 @@ export function createHud(root) {
   const arrows = Array.from({ length: ARROWS }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
   // A running scan: a ring on every enemy in view (dashed on a hidden one), as many as there are arrows.
   const scanMarks = Array.from({ length: ARROWS }, () => svg('circle', { class: 'scan-mark', r: 12 }, overlay));
-  /** Scan ring `i` round screen point `s`, in `mark`'s colour: dashed on what is `hidden`. */
-  function ringed(i, s, hidden, mark) {
+  /** Scan ring `i` round screen point `s`, in `mark`'s colour: dashed on what is `hidden`; wider, its sides open, on what your base's guns lay on (`spotted`). */
+  function ringed(i, s, hidden, mark, spotted = false) {
     const ring = scanMarks[i];
     setAttr(ring, 'cx', s.x); setAttr(ring, 'cy', s.y);
     ring.classList.toggle('hidden', hidden);
+    ring.classList.toggle('spotted', spotted);
     tint(ring, mark);
     ring.style.display = '';
   }
@@ -2003,6 +2005,11 @@ export function createHud(root) {
       if (found && scanned < scanMarks.length) {
         const s = projectToScreen(found, camera, width, height);
         if (onScreen(s, width, height)) ringed(scanned++, s, true, markOf(sim.boss, sim));
+      }
+      if (sim.baseFight && p.alive) for (const e of enemies) { // what your base's guns lay on, for as long as they do
+        if (scanned >= scanMarks.length || !spotted(e, sim.time)) continue;
+        const s = projectToScreen(view.poseOf(e).position, camera, width, height);
+        if (onScreen(s, width, height)) ringed(scanned++, s, false, SIDE_MARKS.ally, true);
       }
       for (let i = shown; i < arrows.length; i++) arrows[i].style.display = 'none';
       for (let i = scanned; i < scanMarks.length; i++) scanMarks[i].style.display = 'none';

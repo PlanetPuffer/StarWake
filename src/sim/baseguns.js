@@ -23,7 +23,12 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
 export const BASE_FIRE = 0.05;
 export const SPOTTED_FIRE = 0.65;
 export const SPOTTED_FOR = 8;
-export const baseFire = (e, now) => (now - e.spottedAt <= SPOTTED_FOR ? SPOTTED_FIRE : BASE_FIRE); // (never hit by you: `spottedAt` undefined, and no time is near it)
+export const baseFire = (e, now) => (isSpotted(e, now) ? SPOTTED_FIRE : BASE_FIRE);
+const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by you: `spottedAt` undefined, and no time is near it)
+/** Whether your base's guns lay on `e` now, a dropship or a vehicle of the attack that you hit a moment ago: what the HUD marks. */
+export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(e, now);
+/** One you have hit counts as this much of its distance to a gun that picks a foe: they turn to it. */
+const SPOTTED_NEAR = 0.25;
 /** A gun looks for a foe this often (s). */
 export const LOOK = 0.5;
 /** A gun stays on a foe you are shooting while it was hurt this lately (s). */
@@ -63,7 +68,7 @@ function mayTake(ship, e) {
 }
 
 /**
- * Whom gun `ship` is on: the nearest foe it may take, but the one it is on while it is about to fire at them or while you
+ * Whom gun `ship` is on: the nearest foe it may take, one you have hit first, but the one it is on while it is about to fire at them or while you
  * are shooting them. Null with none.
  */
 export function foeOf(ship, sim) {
@@ -73,7 +78,7 @@ export function foeOf(ship, sim) {
   const { straight, fliers } = GUNS[ship.role], tower = straight ? sim.standing[0] : null;
   for (const e of sim.enemies) {
     if (!mayTake(ship, e)) continue;
-    const d = _rel.length() * (e.ofLanding || !fliers ? 1 : fliers);
+    const d = _rel.length() * (spotted(e, sim.time) ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers);
     if (d < bestD && !(tower && shipHit(tower, ship.flight.position, e.flight.position, 0, 1) !== null)) [best, bestD] = [e, d];
   }
   return best;
@@ -162,7 +167,7 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broke
   function shelled(ship) {
     let best = null, bestD = SMOKE_FAR;
     for (const list of [sim.enemies, sim.standing]) for (const e of list) {
-      if (!e.friendly || !e.grounded || !e.alive || sim.time - e.hurtAt > SHELLED || inSmoke(sim.smoke, e.flight.position)) continue;
+      if (!e.friendly || !e.grounded || !e.alive || e.stand?.kind === 'tower' || sim.time - e.hurtAt > SHELLED || inSmoke(sim.smoke, e.flight.position)) continue;
       const d = e.flight.position.distanceTo(ship.flight.position);
       if (d < bestD) [best, bestD] = [e, d];
     }
