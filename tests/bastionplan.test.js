@@ -7,8 +7,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BASTION, CAPITAL_PLANS, MERIDIAN } from '../src/gen/capitalplan.js';
-import { hullOf } from '../src/sim/boss.js';
+import { hullOf, hullPoint } from '../src/sim/boss.js';
+import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
+import { partFor } from '../src/sim/fleetjobs.js';
 import { solidGap } from '../src/sim/solids.js';
+import { battleSector, capitalsOf, fly } from './battlekit.js';
 import { arena } from './simkit.js';
 
 const hull = hullOf(BASTION);
@@ -131,8 +134,19 @@ test('a terrace battery stands on the shelf over each two bays, naming the two b
     assert.ok(t.pos[1] > bay.center[1] + bay.half[1], 'above it');
     assert.ok(Math.abs(t.pos[2] - bay.center[2]) < 50 && Math.sign(t.pos[0]) === Math.sign(bay.open[0]), 'over it');
     assert.ok(Math.abs(gapAt(new Vector3(...t.pos))) < 1, 'on the roof');
-    assert.deepEqual(t.up, [0, 1, 0]);
+    assert.ok(t.up[1] > 0.95 && Math.sign(t.up[0]) === Math.sign(bay.open[0]), 'upright, leaning out');
   });
+});
+
+// A repair in a battle mends no small gun, and with nothing else broken none is sold, a patch neither (see sim/battlerepairs.js): so what a
+// bombing run goes for first must be a gun one mends. It goes for the nearest gun that faces it, or fire-control node (sim/fleetjobs.js partFor).
+test('a bombing run on its way in from the other capital, on either flank, goes for a terrace battery first, not a small gun', () => {
+  const sim = battleSector({ side: 'hegemony', rival: 'compact' });
+  fly(sim, CAPITAL_ARRIVAL + 0.5);
+  const { ours } = capitalsOf(sim), first = (...from) => partFor('bomb', ours, hullPoint(ours, new Vector3(...from), new Vector3()), () => true).role;
+  for (const side of [1, -1]) for (const x of [900, 1300, 1700]) for (const y of [-40, 0, 40, 150]) for (const z of [-400, -300, -200, -100]) {
+    assert.equal(first(side * x, y, z), 'terracegun', `from ${side * x}, ${y}, ${z}`);
+  }
 });
 
 test('its broadside spots are on its flank and its core inside the hull, as the fleet fight reads them', () => {

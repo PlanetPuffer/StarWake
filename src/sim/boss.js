@@ -222,7 +222,7 @@ export const CLUSTER_SLACK = 1e-6;
 /**
  * A hull's solids in clusters of near ones, each held in a box, so a test far from a cluster's box passes its
  * solids over without measuring them (a capital's hull is 47 to 173 solids): `{ leaves, nodes }`, each leaf `{ min,
- * max, spread, solids, at }` (no more than CLUSTER_MOST), `at` its solids' places in the hull's list, lowest first. Split in
+ * max, spread, solids, at }` (no more than CLUSTER_MOST), `at` its solids' places in the hull's list. Split in
  * halves along the way their centres spread most, until each half is small enough. `nodes`: every part of that splitting
  * in its own box, a whole (its `solids` null) before its halves, the leaves among them: a test that does not reach one
  * goes on at `nodes[past]`, over all it holds. Made when first asked for, and again once the hull's solids change (a door,
@@ -230,7 +230,7 @@ export const CLUSTER_SLACK = 1e-6;
  */
 export function clustersOf(hull) {
   if (hull.clusters) return hull.clusters;
-  const leaves = [], nodes = [], leafAt = new Map();
+  const leaves = [], nodes = [];
   const split = (list) => {
     const node = { min: null, max: null, spread: 1, solids: null, at: null, past: 0 };
     nodes.push(node);
@@ -238,8 +238,7 @@ export function clustersOf(hull) {
       const [a, b] = halve(list);
       Object.assign(node, { min: a.min.clone().min(b.min), max: a.max.clone().max(b.max), spread: Math.max(a.spread, b.spread) });
     } else {
-      Object.assign(node, leafOf(list), { at: [] });
-      for (const s of list) leafAt.set(s, node);
+      Object.assign(node, leafOf(list));
       leaves.push(node);
     }
     node.past = nodes.length;
@@ -256,7 +255,8 @@ export function clustersOf(hull) {
     return [split(sorted.slice(0, half)), split(sorted.slice(half))];
   };
   split(hull.solids);
-  hull.solids.forEach((s, i) => leafAt.get(s).at.push(i));
+  const place = new Map(hull.solids.map((s, i) => [s, i]));
+  for (const leaf of leaves) leaf.at = leaf.solids.map((s) => place.get(s));
   return (hull.clusters = { leaves, nodes });
 }
 
@@ -268,23 +268,27 @@ function leafOf(solids) {
 }
 
 /**
- * The solids of `hull` in the clusters the segment a -> b (in its own frame; a point, where they are one) comes within `pad` of, by
- * their places in its list, lowest first (into `out`): every solid a point of it is within `pad` of is among them.
+ * The solids of `hull` the segment a -> b (in its own frame; a point, where they are one) comes within `pad` of, each grown by it
+ * along its own axes as shipHit grows it, by their places in the hull's list, lowest first (into `out`): every solid a
+ * point of it is within `pad` of is among them.
  */
 export function solidsAlong(hull, a, b, pad, out) {
-  const { nodes } = clustersOf(hull);
+  const { nodes } = clustersOf(hull), grown = pad + CLUSTER_SLACK, grow = grown * SQRT3;
   out.length = 0;
   for (let k = 0; k < nodes.length;) {
-    const node = nodes[k], reached = boundsEntry(node.min, node.max, a, b, pad * node.spread + CLUSTER_SLACK);
+    const node = nodes[k], { solids } = node, reached = boundsEntry(node.min, node.max, a, b, pad * node.spread + CLUSTER_SLACK);
     work.solids++;
-    if (reached && node.solids) for (let n = 0; n < node.at.length; n++) {
-      let j = out.push(node.at[n]) - 1;
-      for (; j > 0 && out[j - 1] > node.at[n]; j--) out[j] = out[j - 1];
-      out[j] = node.at[n];
-    }
     k = reached ? k + 1 : node.past; // nowhere near these: past all it holds
+    if (!reached || !solids) continue;
+    work.solids += solids.length;
+    for (let n = 0; n < solids.length; n++) {
+      const s = solids[n], at = node.at[n];
+      if (!reachesSphere(a, b, s.center, s.extent + grow) || solidEntry(s, a, b, grown) === null) continue;
+      let j = out.push(at) - 1;
+      for (; j > 0 && out[j - 1] > at; j--) out[j] = out[j - 1];
+      out[j] = at;
+    }
   }
-  work.solids += out.length;
   return out;
 }
 

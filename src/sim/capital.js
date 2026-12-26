@@ -8,8 +8,8 @@
 // Pure but for the ship it is handed: the world steps it and collides with it.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
-import { CLUSTER_SLACK, SQRT3, solidsAlong, toLocal } from './boss.js';
-import { solidEntry, solidOut } from './solids.js';
+import { SQRT3, solidsAlong, toLocal } from './boss.js';
+import { solidOut } from './solids.js';
 import { reachesSphere } from './collision.js';
 import { arriving } from './hyperspace.js';
 import { doorsHull } from './capitaldoors.js';
@@ -257,19 +257,12 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
   if (speed < 1e-6) return out;
   const reach = ship.radius + margin;
   _end.copy(vel).multiplyScalar(lookahead).add(pos);
-  const hull = cap.hull, { solids } = hull, grow = reach * SQRT3 + CLUSTER_SLACK;
-  if (!reachesSphere(pos, _end, cap.flight.position, hull.reach + grow)) return out;
+  const hull = cap.hull, { solids } = hull;
+  if (!reachesSphere(pos, _end, cap.flight.position, hull.reach + reach * SQRT3)) return out;
   toLocal(cap, pos, _local);
   toLocal(cap, _end, _to);
-  // The solids its path comes within a reach of, in the hull's order, as the pushes add up. None: nothing to feel.
-  let near = 0, met = false;
-  for (const i of solidsAlong(hull, _local, _to, reach, _nearby)) {
-    const s = solids[i];
-    if (!reachesSphere(_local, _to, s.center, s.extent + grow) || solidEntry(s, _local, _to, reach + CLUSTER_SLACK) === null) continue;
-    met ||= solidEntry(s, _local, _to, reach) !== null;
-    _nearby[near++] = i;
-  }
-  if (!met) return out;
+  const near = solidsAlong(hull, _local, _to, reach, _nearby).length; // in the hull's order, as the pushes add up
+  if (near === 0) return out; // nowhere near a solid: nothing to feel
   _dir.copy(vel).divideScalar(speed);
   const gaps = Math.min(AVOID_MOST - 1, Math.ceil((speed * lookahead) / reach));
   for (let k = 0; k <= gaps; k++) {

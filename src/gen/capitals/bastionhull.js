@@ -57,10 +57,13 @@ export const GUNS = Object.freeze([
   ...pair('main-keel', [8.6, -8.7, -8.2], [0.2, -1, 0], 1.6, 0, 0.9),
 ]);
 const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c] })));
-/** Its small guns, four a section. */
+/**
+ * Its small guns, four a section. They lean out less than the plates they stand on, and none faces abeam: square to it they
+ * landed twice on a raider what the old ship's did (see the spec's "Built").
+ */
 export const POINTS = Object.freeze(both([
-  [[10.1, 6.01, -23.6], [0.5, 1, 0]], [[9.1, 6.72, 26.6], [0.7, 1, 0]], [[12.6, -1.2, -0.6], [1, 0, 0]], // …the third pair on the middle claws
-  [[10.03, -6.77, -20], [0.5, -1, 0]], [[10.53, -6.66, 20], [0.5, -1, 0]], [[8.5, -7.53, 0], [0, -1, 0]],
+  [[10.1, 6.01, -23.6], [0.25, 1, 0]], [[9.1, 6.72, 26.6], [0.6, 1, 0]], [[11.3, -5.3, -0.6], [0, -1, 0]], // …the third pair hangs under the middle claws' roots
+  [[10.03, -6.77, -20], [0.25, -1, 0]], [[10.53, -6.66, 20], [0.25, -1, 0]], [[8.5, -7.53, 0], [0, -1, 0]],
 ]));
 /**
  * Its terrace batteries, each over a pair of its bays, leaning out: of its guns they are what a bombing run from abeam goes for first (see
