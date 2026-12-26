@@ -74,6 +74,7 @@ import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
+import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
 import { BLADES } from './ironmawfight.js';
@@ -201,7 +202,7 @@ export const EVENT_TYPES = [
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeSpin', 'bladeThrow', 'bladeHit', 'bowOpen', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
-  'closeCall', 'wreckGunWakes',
+  'closeCall', 'wreckGunWakes', 'pieceOff',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
@@ -4501,6 +4502,7 @@ export function createSim({
     const enemy = makeShip(role, shipPlan, palette, stats.flight, dmg, pos, heading, { side, class: stats.class, fenced, draws });
     enemy.fusion = host; // its host side, a fusion's; null for any other ship
     enemy.erratic = host ? createErratic(createRng(look).fork(`erratic ${enemy.id}`)) : null; // each ship its own, a pack's mates too
+    enemy.pieces = createPieces(enemy); // what can be shot off it; null: nothing
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
     enemy.look = look;
     enemy.draws = draws === rng ? null : draws; // its own stream for its flight's and its shots' draws (see ai.js drawsOf), or the sim's
@@ -5509,6 +5511,7 @@ export function createSim({
     const hullWas = ship.dmg.hull;
     const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield);
     ship.hurtAt = sim.time;
+    if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, shooterPos(by, source), hitPos, by);
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
@@ -5569,6 +5572,11 @@ export function createSim({
       fleetKill = false;
       if (mate) mateKill(mateShips.get(source), ship);
     }
+  }
+  /** A shot by whoever flies at `from` took `amount` off `ship`'s hull at `at`: a piece it goes through may come off with it (see pieces.js). */
+  function losePiece(ship, amount, from, at, by) {
+    const off = from && hurtPiece(ship, amount, from, at);
+    if (off) emit({ type: 'pieceOff', id: ship.id, piece: off.name, does: off.does, pos: hullPoint(ship, off.at, new Vector3()), by });
   }
   let fleetKill = false; // the kill being scored is your fleet's (see hurt and scoreWingKill)
 
@@ -6375,6 +6383,7 @@ export function createSim({
    * ace's skill (pilots.js ACE_FLYING) and its sector's dodge (aceDodgeAt). No roster pilot: it has no `pilot`. */
   function makeAce(e) {
     toughen(e, aceHull(e.role, sim.curve ?? 1));
+    e.pieces = null; // its duel is measured whole
     e.ace = aceRng.pick(ACE_NAMES);
     e.flying = createFlying(ACE_FLYING, rivalFlying, aceDodgeAt(sim.curve ?? 1));
   }
@@ -7856,6 +7865,7 @@ export function createSim({
 
   function fireEnemy(ship, shot = null) {
     const f = ship.flight, g = ship.gunIndex++ % ship.plan.guns.length, k = pivotOf(ship.plan, g);
+    if (gunGone(ship, g)) return;
     muzzle(ship, g, _v);
     const stats = ROLE_STATS[ship.role];
     const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1) * (ship.flying?.fly.spread ?? 1);
@@ -8167,6 +8177,7 @@ export function createSim({
     const item = actItem(ship);
     const prey = mateOf(ship, 'racks') ?? sideQuarry(ship, sim) ?? player;
     spend(ship, 'racks');
+    if (launchPasses(ship, item !== null)) return;
     if (item && prey.alive) { // a frigate's kit: one roster seeker at its prey, or a swarm's pair at the player while seen
       if (item.id === 'swarm' && player.unseen) return; // nothing fires at an unseen player, whatever the frigate flies at
       const shot = item.id === 'swarm' ? { fire: 'swarm', targets: kitTarget } : { fire: item.id, target: prey };
@@ -8176,7 +8187,7 @@ export function createSim({
       }
       return;
     }
-    const tubes = ship.role === 'dreadnought' ? openTubes(ship) : ship.plan.guns.map((_, g) => g);
+    const tubes = ship.role === 'dreadnought' ? openTubes(ship) : ship.plan.guns.map((_, g) => g).filter((g) => !gunGone(ship, g));
     if (!prey.alive || sim.ordnance.max - sim.ordnance.activeCount < tubes.length) return;
     const m = ENEMY_MISSILE, mouths = [];
     for (const g of tubes) {
@@ -11677,7 +11688,7 @@ export function createSim({
       if (kit?.glint > 0 && (e.stun > 0 || !visible(sim, e))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible)
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, gun); // a rail slug, its glint over
       if (trigger(e, fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt)) { // a rail's next glint waits for its slug
-        if (kit?.primary?.id === 'rail') {
+        if (kit?.primary?.id === 'rail' && !gunGone(e, e.gunIndex % e.plan.guns.length)) {
           kit.glint = RAIL_GLINT;
           emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
         } else {
