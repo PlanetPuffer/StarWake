@@ -53,7 +53,8 @@ whole. Each tool's own header says more.
   seconds each boss lasts against a scripted pilot with eight fully upgraded loadouts, a half-upgraded one and the stock
   ship, for tuning its `knee`, `free` share or hull (see that file); name a boss to run only it (`--taken`: what the
   pilot took; `--mortal`: flown with its own hull, and how often it won; `--share 0.5`: only that part of every hit
-  lands, for a pilot who dodges the rest). The limits: `tests/bosstime.test.js`.
+  lands, for a pilot who dodges the rest; `--ships all`: every ship you can fly, stock, with its own hull; `--misses 0.25`: the pilot gets out of
+  an Organ's sound, but for that share it never notices). The limits: `tests/bosstime.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
@@ -115,7 +116,7 @@ whole. Each tool's own header says more.
   the raiders, common and odd, by every side that builds them, the wild animals and the boss drawn a part at a time (`ironmaw`), close by and at fighting distance, against dark space and a bright sky,
   another checkout's beside them, on the GPU, for a change to their drawings, paint or light; `--seen` measures instead how far each
   stands out at 300 and 600 off and how light its hull is (see that file).
-- `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism] [organ] [organfilm] [--of a,b]`: a boss drawn as a warship (`src/gen/warships`,
+- `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism] [organ] [organsound] [organfilm] [--of a,b]`: a boss drawn as a warship (`src/gen/warships`,
   `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
   hurt, a film of its parts moving, and how light it reads (`tones`, of the ships `--of` names), for a change to a warship's hull or its shader (see that file);
   `npm run gpuframe -- --stage` says what it costs beside the Dreadnought a run meets.
@@ -179,7 +180,7 @@ whole. Each tool's own header says more.
   battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file). After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
-- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion,swarm] [--seconds 25] [--html before=x.html,after=y.html]
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion,swarm,organ] [--seconds 25] [--html before=x.html,after=y.html]
   [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
   the other six are shows that take a boss, a battle, a raid, a duel, an incursion and a Swarm through every stage, with `--film` as a video that says
   what the music does (see that file).

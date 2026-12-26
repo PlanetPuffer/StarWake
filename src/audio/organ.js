@@ -1,0 +1,35 @@
+// The Organ's sounds (docs/superpowers/specs/2026-12-25-organ-design.md §4): entries of sounds.js. When each is heard is
+// organear.js's.
+const CHORD = [73.4, 110, 146.8, 174.6], THIN = [587, 698, 880]; // its horns' notes, and its satellites'
+const RANKS = [[2, 0.05], [4, 0.03], [6, 0.014]]; // the horns' higher pipes, by times the note and how loud: what small speakers have of them
+
+export const ORGAN_SOUNDS = Object.freeze({
+  /** Its mouths filling, a second of it: a low organ chord swelling till it leaves, its satellites' thin high voices over it, or (`voice` 'satellites') those alone. */
+  hornsSwell: { bus: 'warn', takes: 1, dur: 1.06, duck: 'warn', hold: 0.6, play(k, t, out, voice) {
+    if (voice !== 'satellites') {
+      for (const [i, f] of CHORD.entries()) for (const off of [0.997, 1.004]) k.tone(i ? 'triangle' : 'thump', f * off, f * off, t, 1, 0.07 - 0.01 * i, out, { a: 0.9, rel: 0.05 });
+      for (const [i, f] of CHORD.entries()) for (const [up, peak] of RANKS) k.tone('triangle', f * up * (i % 2 ? 1.002 : 0.998), f * up, t, 1, peak, out, { a: 0.9, rel: 0.05 });
+      k.burst(t, 1, 0.12, 'lowpass', 160, 700, out, { deep: true, a: 0.9 });
+    }
+    if (voice !== 'horns') for (const f of THIN) k.buzz('sine', f * 0.985, f, 2, 0.5, t, 1.04, voice === 'chord' ? 0.022 : 0.045, out, { a: 0.85 });
+  } },
+  /** Sound leaving it: a deep thump out of the great horns and the air it shoves; a satellite's alone is small and high. */
+  soundLeaves: { bus: 'blasts', takes: 1, dur: (great) => (great ? 1.3 : 0.5), play(k, t, out, great) {
+    k.tone('thump', great ? 76 : 190, great ? 27 : 84, t, great ? 0.8 : 0.3, great ? 0.46 : 0.2, out, { slide: great ? 0.3 : 0.12 });
+    k.burst(t, great ? 1.3 : 0.5, great ? 0.3 : 0.14, 'lowpass', great ? 1100 : 2400, great ? 90 : 400, out, { deep: great });
+    if (great) for (const f of CHORD) k.tone('triangle', f, f * 0.94, t, 0.7, 0.05, out); } },
+  /** Its side jets catching the shove, a moment after it: a bank's hiss, opening hard and dying away. */
+  jetsCatch: { bus: 'ships', takes: 0, dur: 1.05, play(k, t, out) {
+    k.burst(t + 0.3, 0.75, 0.17, 'bandpass', 3400, 1500, out, { q: 0.8, a: 0.05 });
+    k.burst(t + 0.3, 0.6, 0.12, 'lowpass', 700, 200, out, { deep: true, a: 0.04 }); } },
+  /** A front coming at you, a moment of its hum: run into the next, each higher as it nears, from step 0 to 5. */
+  soundNears: { bus: 'warn', takes: 1, dur: 0.3, play(k, t, out, step) {
+    const f = 98 * 1.19 ** step;
+    k.tone('triangle', f, f * 1.03, t, 0.2, 0.09, out, { a: 0.07, rel: 0.09 });
+    for (const [up, peak] of [[2.01, 0.05], [4.02, 0.035]]) k.tone('sine', f * up, f * up * 1.03, t, 0.2, peak, out, { a: 0.07, rel: 0.09 }); } },
+  /** It goes through your hull, which rings like a struck bell: the knock, and its notes dying away one by one. */
+  hullRings: { bus: 'hits', takes: 0, dur: 2.4, gap: 0.12, duck: 'warn', hold: 0.5, play(k, t, out) {
+    k.tone('thump', 130, 60, t, 0.2, 0.3, out, { slide: 0.1 });
+    const f = 233 * k.about(0.015);
+    [[0.5, 2.4, 0.08], [1, 2.2, 0.14], [1.19, 1.8, 0.1], [2, 1.3, 0.08], [2.74, 0.8, 0.06], [4.07, 0.35, 0.04]].forEach(([r, dur, peak]) => k.tone('sine', f * r, f * r * 0.998, t, dur, peak, out)); } },
+});

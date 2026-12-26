@@ -21,7 +21,7 @@ import { WARSHIP_PARTS } from './warships/parts.js';
 import { ghostPlan } from './warships/ghost.js';
 import { ironmawPlan, launcherPlan } from './warships/ironmaw.js';
 import { stormfortPlan } from './warships/stormfort.js';
-import { GUN as ORGAN_GUN, REACHES as ORGAN_REACHES, organPlan } from './warships/organ.js';
+import { GUN as ORGAN_GUN, REACHES as ORGAN_REACHES, SAT_RADIUS, organPlan } from './warships/organ.js';
 import { GLAND_R, PLATE_R, REACH, ovarchPlan } from './warships/ovarch.js';
 import { CLAMP, RADIUS, maelstromPlan } from './warships/maelstrom.js';
 import { MIRROR_R, PRISM_REACH, SHIP_REACH, prismPlan, prismShipPlan } from './warships/prism.js';
@@ -45,7 +45,7 @@ export const ROLE_RADIUS = {
   arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12], // …the Arsenal's…
   droneswarm: [8, 8], commanddrone: [9, 9], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js)
   stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53], // …the Storm Fort's…
-  organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], // …the Organ's…
+  organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], organsat: [SAT_RADIUS, SAT_RADIUS], // …the Organ's…
   ghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1], // …and the Ghost's, a fighter
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
   // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick,
@@ -1928,7 +1928,7 @@ const DESIGNS = {
   arsenal: [() => arsenalPlan()], frame: [WARSHIP_PARTS.frame], hatch: [WARSHIP_PARTS.hatch], rockets: [WARSHIP_PARTS.rockets], // the Arsenal's
   ghost: [() => ghostPlan()], nose: [WARSHIP_PARTS.nose], drive: [WARSHIP_PARTS.drive], veilmast: [WARSHIP_PARTS.veilmast], tailgun: [WARSHIP_PARTS.tailgun], // the Ghost's
   stormfort: [() => stormfortPlan()], stormcoil: [WARSHIP_PARTS.stormcoil], speargun: [WARSHIP_PARTS.speargun], stormrod: [WARSHIP_PARTS.stormrod], // the Storm Fort's
-  organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], // the Organ's
+  organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], // the Organ's
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],

@@ -26,6 +26,7 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { createActors } = await import('../src/render/actors.js');
 const plan = planShip(createRng(1), 'organ');
+const guns = (boss) => boss.parts.filter((p) => p.role === 'organgun');
 const hits = (share) => share !== null && share <= 1;
 /** An Organ `at` with you at `me`, everything arrived. */
 function fight({ at = [0, 0, 0], me = [0, 0, -500], scene = null } = {}) {
@@ -42,11 +43,11 @@ function wait(sim, me, seconds, each = () => {}, before = () => {}) {
   for (let t = 0; t < seconds; t += DT) { sim.player.flight.position.set(...me); sim.player.flight.velocity.set(0, 0, 0); before(); sim.step(DT, controls(sim)); sim.drainEvents(); each(); }
 }
 
-test('it has nine horns, six berths, thirteen turrets and nine banks of side jets, and no part of it is a guard', () => {
+test('it has nine horns, six berths, thirteen turrets and nine banks of side jets, its turrets and satellites its parts, none of them a guard', () => {
   assert.deepEqual([HORNS.length, BERTHS.length, MOUNTS.length, JETS.length, plan.thrusters.length], [9, 6, 13, 9, 24]);
   const { boss } = fight();
-  assert.deepEqual(boss.parts.map((p) => p.role), Array(13).fill('organgun'));
-  boss.parts.forEach((p, i) => assert.ok(p.flight.position.distanceTo(V(...MOUNTS[i].p).multiplyScalar(UNIT)) < 1e-6, `turret ${i + 1} stands at its place`));
+  assert.deepEqual(boss.parts.map((p) => p.role), [...Array(13).fill('organgun'), ...Array(6).fill('organsat')]);
+  boss.parts.slice(0, 13).forEach((p, i) => assert.ok(p.flight.position.distanceTo(V(...MOUNTS[i].p).multiplyScalar(UNIT)) < 1e-6, `turret ${i + 1} stands at its place`));
   assert.equal(guardsNow(boss).length, 0);
 });
 
@@ -76,7 +77,7 @@ test('what a shot hits of it is what is drawn: its hull lies on its solids, but 
 
 test('no turret\'s barrels ever go into the fort, however it is turned and lifted', () => {
   const { boss } = fight(), at = V();
-  for (const [i, t] of boss.parts.entries()) for (let yaw = -3.1; yaw < 3.2; yaw += 0.2) for (const pitch of [0, 0.1, 0.3, 0.8]) {
+  for (const [i, t] of guns(boss).entries()) for (let yaw = -3.1; yaw < 3.2; yaw += 0.2) for (const pitch of [0, 0.1, 0.3, 0.8]) {
     Object.assign(t.pivots[0], { yaw, pitch });
     for (const g of [0, 1]) for (const s of boss.hull.solids) assert.ok(!hits(solidEntry(s, t.flight.position, gunPoint(t, g, at), 1.5)), `turret ${i + 1} at ${yaw.toFixed(2)}, ${pitch}`);
   }
@@ -87,7 +88,7 @@ test('whichever way you come at it, over it and under it too, a turret bears on 
   for (let i = 0; i < 600; i++) {
     const y = 1 - (2 * i + 1) / 600, a = i * 2.39996, r = Math.sqrt(1 - y * y);
     at.set(Math.cos(a) * r, y, Math.sin(a) * r).multiplyScalar(500);
-    const bears = boss.parts.some((t) => {
+    const bears = guns(boss).some((t) => {
       way.copy(at).sub(t.flight.position).normalize();
       return way.dot(t.mount.up) > 0 && turnPivot(t, 0, way, 99) < 0.01 && shipHit(boss, gunPoint(t, 0, from), at, 0.5, 1) === null;
     });
@@ -95,14 +96,13 @@ test('whichever way you come at it, over it and under it too, a turret bears on 
   }
 });
 
-test('a turret turns and lifts until its barrels are on you, over it as well as beside it, and none fires yet', () => {
+test('a turret turns and lifts until its barrels are on you, over it as well as beside it', () => {
   for (const me of [[60, 430, 60], [-420, -60, 60], [40, -400, 80]]) {
     const { sim, boss } = fight({ me });
     boss.flight.quaternion.identity();
     wait(sim, me, 6);
-    const on = boss.parts.filter((t) => barrel(t, 0, V()).angleTo(V(...me).sub(t.flight.position)) < 0.06);
+    const on = guns(boss).filter((t) => barrel(t, 0, V()).angleTo(V(...me).sub(t.flight.position)) < 0.06);
     assert.ok(on.length >= 1, `${on.length} on you at ${me}`);
-    sim.projectiles.forEachActive((b) => assert.equal(b.owner, 'player'));
   }
 });
 
@@ -132,6 +132,23 @@ test('its jets: those that turn it fire as it turns, those that catch it after, 
   assert.ok(cheek.every((i) => caught[i] > 0.4) && blade.every((i) => caught[i] === 0), `${caught}`);
   assert.ok(cheek.every((i) => right[i] === 1) && blade.every((i) => right[i] === 0), `${right}`);
   assert.ok(Math.max(...rest) > 0.2 && Math.max(...rest) < 0.6);
+});
+
+test('its jets stream clear of its hull and its turrets, against a blast, most of them plainly seen from in front', () => {
+  const ray = new THREE.Ray(), at = V(), hull = [], LONG = 90;
+  for (let v = 0; v < position.count; v += 3) if (act.getX(v) < 0) hull.push([0, 1, 2].map((i) => V().fromBufferAttribute(position, v + i).multiplyScalar(UNIT)));
+  const clear = (from, way, far) => { ray.set(from, way); return hull.every((t) => !ray.intersectTriangle(...t, false, at) || at.distanceTo(from) > far); };
+  let seen = 0, first = 0;
+  for (const j of JETS) {
+    const bank = plan.thrusters.slice(first, first += j.count).map((t) => [V(...t.at), V(...t.dir)]);
+    for (const [from, way] of bank) {
+      assert.ok(way.z > 0.25 && clear(from.clone().addScaledVector(way, 2), way, LONG), `${j.at} streams into the hull`);
+      for (const m of MOUNTS) assert.ok(ray.set(from, way).distanceToPoint(at.set(...m.p).multiplyScalar(UNIT)) > 17, `${j.at} streams over a turret`);
+    }
+    const [from, way] = bank[1];
+    if ([40, 60, 80].some((s) => { const to = from.clone().addScaledVector(way, s), eye = V(0, 60, -600).sub(to); return clear(to, eye.clone().normalize(), eye.length()); })) seen += 1;
+  }
+  assert.ok(seen >= 6, `${seen} of 9 banks seen from in front`);
 });
 
 test('its jets are drawn as it turns after you, in bursts, a thin stream from each nozzle', () => {

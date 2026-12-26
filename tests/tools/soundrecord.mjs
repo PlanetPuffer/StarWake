@@ -8,7 +8,7 @@
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence
 // and the sounds asked for. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
 //
-// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `prism` and `swarm` (their fights, damage
+// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `prism` and `swarm` (their fights, damage
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
@@ -21,6 +21,7 @@ import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { castFor, newWar } from '../../src/sim/campaign.js';
 import { matesAt } from '../handskit.js';
 import { seedFor } from '../../src/gen/scene.js';
+import { pageScript } from './soundpage.mjs';
 import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
 
 const args = process.argv.slice(2), opt = { scenes: 'dogfight,battle', seconds: 25, out: join(root, 'shots'), gain: 0 };
@@ -102,6 +103,13 @@ const FIGHTS = {
     cues: [...Array.from({ length: 168 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.6 * d.hullMax) d.hull = d.hullMax;']), [15, 'boss.dmg.hull = 0.6 * boss.dmg.hullMax + 1; strike(boss, 20); // it parts'], [27, "sw.on = 'lancer';"], [29, 'sw.round = true;'], [34, 'sw.round = false;'],
       [56, "sw.on = 'splinter';"], [61, FALLS('splinter')], [62, "sw.on = 'lancer';"], [70, FALLS('lancer')], [71, "sw.on = 'guard';"], [79, FALLS('guard')]].sort((a, b) => a[0] - b[0]),
   },
+  organ: { // its sound and its guns, from the seat of one who turns out of its way as they hear it, misses some and is struck, with a wing of three; a stretch of it seen from the side
+    seconds: 41, organ: true, captions: true, side: [23, 31],
+    set: `${SECTOR(8, "boss: 'organ'").replace("wing: 0", "wing: 3")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (!sw.sim.boss) throw new Error('no organ'); sw.advance(2.5); sw.sim.invincible = false;`,
+    cues: [[0.5, "caption('THE ORGAN', 'its horns fill for a second, then the sound comes');"], [5, "caption('', '');"], [23, "caption('FROM THE SIDE', 'the same fight, a moment of it');"], [27, "caption('', '');"],
+      ...Array.from({ length: 80 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.5 * d.hullMax) d.hull = d.hullMax;'])].sort((a, b) => a[0] - b[0]),
+  },
   raid: {
     seconds: 58, opens: ['CAPITAL RAID', 'her side’s tune over one held note'],
     set: `${SECTOR(8, "capital: 'bastion', territory: { kind: 'rival', sides: ['hegemony'] }")} sw.advance(8);`,
@@ -146,7 +154,7 @@ const OFFLINE = (seconds) => `(() => {
 })()`;
 
 /** In the page: `seconds` of the fight flown and heard, as 16-bit samples in base64, and how often each sound was asked for. A show has its `cues`; `film` frames a second of it are taken, or none. */
-async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, prism, film, gain }) {
+async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, prism, organ, side, film, gain }) {
   const sw = starwake, asked = {};
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyM' }));
@@ -158,7 +166,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
   const f = () => sw.sim.player.flight, V = f().position.constructor, M = sw.gfx.camera.matrix.constructor;
   let away = 0, safe = null, flown = 0, mark = null, marked = 0;
   const held = path && { at: new V(), turn: sw.sim.player.flight.quaternion.clone() }; // where its frame last was, to watch its end from
-  const going = new V();
+  const going = new V(), mind = {};
   const { step } = sw.sim;
   sw.sim.step = function (dt, controls) {
     const me = f(), at = me.position;
@@ -191,6 +199,17 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, on.flight.position, up)), 2.2 * dt);
       controls.throttle = 0;
       controls.fire = sw.sim.time % 3 < 2;
+    } else if (organ && boss?.alive) { // in toward it from 620 off, the nose on it, then round and out again; out of its sound's way as a pilot turns, but for one sound in four
+      const out = organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 }), toward = boss.flight.position.clone().sub(at), off = toward.length(), up = new V(0, 1, 0);
+      toward.divideScalar(off);
+      if (off < 330) away = 1;
+      else if (off > 620) away = 0;
+      const way = away ? new V(toward.z, 0.15, -toward.x).addScaledVector(toward, -1.2).normalize() : toward.clone();
+      if (out) way.multiplyScalar(0.75).add(out).normalize(); // across its line, with the fort still in sight as it comes in
+      sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, at.clone().add(way), up)), (out ? 3.2 : 2.2) * dt);
+      controls.throttle = out || away ? 1 : -0.3;
+      controls.boost = away > 0;
+      controls.fire = !away && !out && new V(0, 0, -1).applyQuaternion(me.quaternion).angleTo(way) < 0.2 && sw.sim.time % 3 < 2.2;
     } else if (path) {
       if (boss?.alive) { held.at.copy(boss.flight.position); held.turn.copy(boss.flight.quaternion); }
       const t = flown += dt, next = path.findIndex((k) => k[0] > t), b = path[next < 0 ? path.length - 1 : next], a = path[next < 0 ? path.length - 1 : Math.max(0, next - 1)];
@@ -277,6 +296,17 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
     const up = new V(0, 1, 0).applyQuaternion(ship.flight.quaternion);
     sw.sim.projectiles.spawn({ pos: ship.flight.position.clone().addScaledVector(up, ship.radius + 4), vel: up.multiplyScalar(-400), damage, owner: 'player', life: 1, radius: 0.6 });
   };
+  /** The same moment seen from beside the line between you and its boss, and a little above it. */
+  const seenFromTheSide = () => {
+    const { camera } = sw.gfx, at = f().position, it = sw.sim.boss.flight.position, line = it.clone().sub(at), across = line.clone().cross(new V(0, 1, 0)).normalize();
+    camera.position.copy(at).addScaledVector(line, 0.3).addScaledVector(across, Math.max(520, 1.2 * line.length())).add(new V(0, 0.35 * line.length(), 0));
+    camera.up.set(0, 1, 0);
+    camera.lookAt(at.clone().addScaledVector(line, 0.55));
+    camera.fov = 58;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    sw.view.redraw();
+  };
   const due = cues.map(([at, code]) => [at * 60, new Function('sw', 'strike', 'boss', 'ours', 'theirs', code)]);
   const frame = async (n) => {
     while (due.length && due[0][0] <= n) {
@@ -286,6 +316,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
     __sound.tick?.();
     sw.advance(1 / 60);
     if (opens || captions) wordsDue(n / 60);
+    if (side && sw.sim.boss && n >= 60 * side[0] && n < 60 * side[1]) seenFromTheSide();
     if (film && n % (60 / film) === 0) await filmFrame();
   };
   await frame(0);
@@ -343,7 +374,7 @@ let bad = 0;
 for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
   const show = FIGHTS[scene], seconds = show.seconds ?? Number(opt.seconds), browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
   try {
-    const tab = await openPage(browser, resolve(file), { size: [960, 540], ratio: 1, scripts: [OFFLINE(seconds)] }), to = join(opt.out, `sound-${scene}-${name}.${opt.film ? 'mp4' : 'm4a'}`), picture = `${to}.h264`;
+    const tab = await openPage(browser, resolve(file), { size: [960, 540], ratio: 1, scripts: [OFFLINE(seconds), ...(show.organ ? [await pageScript("import { offTheSound } from '../organkit.js'; globalThis.organHand = { offTheSound };")] : [])] }), to = join(opt.out, `sound-${scene}-${name}.${opt.film ? 'mp4' : 'm4a'}`), picture = `${to}.h264`;
     await toDock(tab);
     await launch(tab);
     await setScene(tab, show.set);

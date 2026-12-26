@@ -26,7 +26,7 @@ const put = (m, p) => new Vector3(...p).applyMatrix4(m).toArray();
  */
 const FITTINGS = [
   ...MOUNTS.map((m, i) => ({ name: `gun-${i + 1}`, kind: 'organgun', at: world(m.p), normal: m.n, frame: axes(mountAt(m)), size: [26, 26], wound: burns(sub(m.p, mul(m.n, 1.6 * m.s)), m.n, 12, 18, i % 3 ? 0 : 140) })),
-  ...BERTHS.map((b, i) => { const m = berthAt(b), out = mul(axes(m)[2], -1); return { name: `sat-${i + 1}`, kind: 'satellite', at: world(put(m, SEAT)), normal: out, size: [60, 60], wound: burns(put(m, [0, 0, 2.5]), out, 18, 24) }; }),
+  ...BERTHS.map((b, i) => { const m = berthAt(b), out = mul(axes(m)[2], -1); return { name: `sat-${i + 1}`, kind: 'organsat', at: world(put(m, SEAT)), normal: out, size: [60, 60], wound: burns(put(m, [0, 0, 2.5]), out, 18, 24) }; }),
   { name: 'horns', kind: 'horns', at: world(HORNS[0].at), normal: [0, 0, -1], size: [200, 180], wound: null },
   { name: 'bay', kind: 'keel', at: world([0, BAY.sill, (BAY.fore + BAY.aft) / 2]), normal: [0, -1, 0], size: [76, 88], wound: null },
   ...[['blade', [21, 2, 4], [1, 0.3, 0]], ['cheek', [-20, 0, 4], [-1, 0.2, 0]], ['keel', [0, -13.4, 6], [0, -1, 0.3]]].map(([name, at, out]) => ({ name: `break-${name}`, kind: 'break', at: world(at), normal: out, size: [90, 90], wound: burns(at, unit(out), 30, 40, 240) })),
@@ -87,11 +87,11 @@ export const SAT_ENDS = BERTHS.map((_, i) => 0.25 + 0.32 * i);
 const RUNS = [...HORNS.toReversed().map((h, i) => [0.12 + 0.25 * i, world(put(hornAt(h), [0, 0, 2])), i === HORNS.length - 1 ? 16 : 8 + (i % 3)]), ...BERTHS.map((b, i) => [SAT_ENDS[i], world(put(berthAt(b), SEAT)), 6])].sort((a, b) => a[0] - b[0]);
 export const REACHES = 357; // the ball that holds its hull, about its middle; the turret at the blade's tip stands a little out of it
 
-/** What it is planned from, for shipplan.js to finish: a mount for each turret, in their order, and its side jets, each bank's nozzles in turn. */
+/** What it is planned from, for shipplan.js to finish: a mount for each turret and then each satellite, in their order, and its side jets, each bank's nozzles in turn. */
 export function organPlan() {
   return {
     design: 'organ', reach: REACHES, warship: 1, solids: SOLIDS, breaks: PIECES.map(({ at, out, spheres }) => ({ center: world(at), out, spheres: spheres.map(world) })), falls: { runs: RUNS, at: [...PIECES.slice(1).map((_, i) => FITTINGS.at(i - 3).at), world([0, 2, 0])], large: 14 },
-    mounts: FITTINGS.filter((f) => f.kind === 'organgun').map((f) => ({ kind: f.kind, variant: 'warship', pos: [...f.at], normal: [...f.normal], size: GUN.radius / REACHES })),
+    mounts: FITTINGS.filter((f) => f.kind in RADII).map((f) => ({ kind: f.kind, variant: 'warship', pos: [...f.at], normal: [...f.normal], size: RADII[f.kind] / REACHES })),
     parts: SOLIDS.map(({ center, half, turn }) => part('hull', 'box', half.map((v) => 2 * v), center, turn ? { rot: new Euler().setFromQuaternion(turn).toArray().slice(0, 3) } : {})),
     thrusters: JETS.flatMap((j) => mouths(j).map((at) => ({ at: world(at), dir: [...j.n], size: 33, slim: 0.34 }))),
     guns: [], engines: [],
@@ -99,6 +99,10 @@ export function organPlan() {
 }
 /** One of its turrets as the sim has it: what a shot hits, a ball about its trunnions; its two muzzles, one over the other, `unit` the world's to one of its own drawing's; how low and high it lifts and how fast it turns and lifts (radians a second). */
 export const GUN = Object.freeze({ radius: 11, unit: MOUNTS[0].s * UNIT, pitch: Object.freeze([0, (86 * Math.PI) / 180]), rate: Object.freeze([1.3, 0.9]) });
+/** A satellite as the sim has it: a ball about its body, that stands out of its berth's mouth. */
+export const SAT_RADIUS = 14;
+export const organSat = () => ({ design: 'organsat', reach: SAT_RADIUS, engines: [], guns: [], parts: [part('case', 'box', [22, 22, 22], [0, 0, 0])] });
+const RADII = { organgun: GUN.radius, organsat: SAT_RADIUS };
 export const organGun = () => ({
   design: 'organgun', reach: GUN.radius, engines: [],
   parts: [part('turret', 'chamfer', [18, 18, 18], [0, 0, 0]), part('barrel', 'box', [4, 12, 26], [0, 0, -22])],

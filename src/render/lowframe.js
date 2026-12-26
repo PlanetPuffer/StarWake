@@ -12,7 +12,7 @@ export function createLowFrame() {
   const copy = new FullScreenQuad(new THREE.ShaderMaterial({
     uniforms: { tFrame: { value: target.texture } },
     vertexShader: 'varying vec2 vUv;\nvoid main() {\n  vUv = uv;\n  gl_Position = vec4( position.xy, 1.0, 1.0 );\n}',
-    fragmentShader: 'uniform sampler2D tFrame;\nvarying vec2 vUv;\nvoid main() {\n  gl_FragColor = texture2D( tFrame, vUv );\n}',
+    fragmentShader: 'uniform sampler2D tFrame;\nvarying vec2 vUv;\nvoid main() {\n  gl_FragColor = vec4( texture2D( tFrame, vUv ).rgb, 1.0 );\n}',
     blending: THREE.NoBlending,
     depthTest: false,
     depthWrite: false,
