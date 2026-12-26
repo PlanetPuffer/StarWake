@@ -7,7 +7,7 @@ import { works } from './capitalraid.js';
 /** A part waits this many seconds after a hit before it heals… */
 export const HEAL_WAIT = 20;
 /** …this share of its full hull a second. */
-export const HEAL_RATE = 1 / 240;
+export const HEAL_RATE = 1 / 480;
 
 /** Battle capital `cap`'s parts as they stand now are `sound`: what each heals back to, and no further. */
 export function soundAsIs(cap) {
