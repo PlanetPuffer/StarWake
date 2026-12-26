@@ -98,7 +98,7 @@ function stackBlock(x, from, to, w, l) {
 
 function solids() {
   const out = HULLS.flatMap(([name, section, how]) => loftSolids(HULL[name], SECTION[section], { ...how, part: name, piece: pieceAt }));
-  for (const t of TERRACES.filter(({ at }) => at[0] > 0)) out.push(...loftSolids(casemateKeys(t.at), [[0, 1], [0.8, 1], [1, -0.02], [1.06, -1], [0, -1]], { proud: [0, 3, 3, 3], both: true, part: 'casemate', piece: pieceAt }));
+  for (const t of TERRACES.filter(({ at }) => at[0] > 0)) out.push(...loftSolids(casemateKeys(t.at), [[0, 1], [0.8, 1], [1, -0.02], [1.06, -1], [0, -1]], { proud: [0.5, 3, 3, 3], both: true, part: 'casemate', piece: pieceAt }));
   // The claws, a box to each plate of one.
   for (const { z, way: pts } of CLAWS) for (const s of [1, -1]) for (let i = 0; i < pts.length - 1; i++) {
     const [a, b] = [pts[i], pts[i + 1]].map(([x, y]) => [s * x * UNIT, y * UNIT]), l = Math.hypot(b[0] - a[0], b[1] - a[1]), way = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, 0];
