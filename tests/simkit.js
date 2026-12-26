@@ -155,5 +155,6 @@ export function inPhase(boss, phase) {
 export function openDoors(boss) {
   for (const f of boss.ai.doors?.frames ?? []) f.age = 0;
   if (boss.role === 'ghost') boss.ai.up = 1e9;
+  if (boss.role === 'organ') boss.ai.bay.open = 1;
   return boss;
 }
