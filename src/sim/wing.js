@@ -572,9 +572,8 @@ function strikeFoe(w, sim) {
   if (t && huntable(w, t, sim)) return t;
   let best = null, bestD = Infinity;
   for (const e of sim.enemies) {
-    if (!fairFor(w, e) || yoursToTake(e)) continue;
     const d = e.flight.position.distanceTo(p.flight.position);
-    if (d < bestD) [best, bestD] = [e, d];
+    if (d < bestD && fairFor(w, e) && !yoursToTake(e)) [best, bestD] = [e, d]; // the cheap test first
   }
   return best;
 }
