@@ -137,7 +137,7 @@ function standIn(base, root, scene) {
   root.add(base.object);
   base.object.visible = true; // a view that left through the tunnel hid what was in it (warpFrame)
   scene.fog = base.fog;
-  return { update: base.update, dispose() { root.remove(base.object); } };
+  return { update: base.update, get edge() { return base.edge; }, dispose() { root.remove(base.object); } };
 }
 
 /**
@@ -303,7 +303,7 @@ export function* buildView(sim, gfx, base = null) {
     pickups.sync(sim.pickups, time);
     lostPods.sync(sim.pods, time);
     decoy.sync(sim.decoy, time);
-    actors.draw(dt, camera, gfx.renderer.domElement.height);
+    actors.draw(dt, camera, gfx.renderer.domElement.height, world.edge);
     world.bend?.(actors.bends);
     if (sim.baseFight) {
       drawBroken();
@@ -357,8 +357,6 @@ export function* buildView(sim, gfx, base = null) {
       early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST, true);
     },
     /** A city surface redrawn in the next palette (a debug key); nothing elsewhere. */
-    /** The ground's or the space's own part of it (surface.js, base.js), for a picture at an hour. */
-    get world() { return world; },
     nextLook() {
       const look = world.nextLook?.();
       if (look) landmark?.paint(look);

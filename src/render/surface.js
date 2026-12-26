@@ -286,9 +286,10 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   if (war) root.add(war.mesh);
   if (water) liquid.renderOrder = -4; // see-through too, and under the war (-3), the clouds (-2) and all smoke (-1)
   const mist = new THREE.Color(), mistSeen = new THREE.Color(); // the air in a cloud, and as Low lays it on (see filmed)
+  let hourly = null; // the clouds' tones where the day passes (see `paint`)
   /** The clouds in the colours of the sky as it is now. */
   function paintClouds() {
-    const tones = hour ?? cloudTones(plan.biome, { zenith, horizon }, look?.dusk);
+    const tones = hourly ?? cloudTones(plan.biome, { zenith, horizon }, look?.dusk);
     clouds.paint(tones);
     air.uHighTone.value.copy(tones.lit);
     // Never darker than the air outside: a cloud of smoke may hide the ground's targets, not blacken them.
@@ -297,7 +298,6 @@ export function createSurfaceWorld(sim, root, scene, bake) {
     mistSeen.copy(filmed(mist));
     for (const c of ['r', 'g', 'b']) mistSeen[c] = Math.max(mistSeen[c], horizon[c]);
   }
-  let hour = null; // the clouds' tones at the hour (see paint), or its own
   paintClouds();
 
   const start = sim.player.flight.position;
@@ -306,14 +306,18 @@ export function createSurfaceWorld(sim, root, scene, bake) {
 
   return {
     sky, sun,
-    /** The colours of its air, sky and sun now, for the hours to start from: { horizon, zenith, sky, key }. */
-    get day() { return { horizon: horizon.clone(), zenith: zenith.clone(), sky: open.color.clone(), key: sunColor.clone()}; },
-    /** In the light `l` of an hour ({ horizon, top, sun, key, sky, hemi, ambient, up }, see base/hours.js), its clouds in `tones`. Its sun's own light is the caller's. */
-    paint(l, tones) {
-      hour = tones;
-      horizon.copy(l.horizon); zenith.copy(l.top);
-      sunDir.copy(l.sun); sunColor.copy(l.key).multiplyScalar(l.up);
-      open.color.copy(l.sky); open.intensity = l.hemi; all.intensity = l.ambient;
+    /** The colours of its air, open sky, sun and clouds as built, for the hours to start from (base/hours.js). */
+    get day() { return { horizon: horizon.clone(), zenith: zenith.clone(), sky: open.color.clone(), key: sunColor.clone(), clouds: cloudTones(plan.biome, { zenith, horizon }) }; },
+    /** In the light `l` of an hour ({ horizon, zenith, clouds, sun, key, up, sky, hemi, ambient }, see base/hours.js); how its sun shines on what stands there is the caller's (base/daylight.js). */
+    paint(l) {
+      hourly = l.clouds;
+      horizon.copy(l.horizon);
+      zenith.copy(l.zenith);
+      sunDir.copy(l.sun);
+      sunColor.copy(l.key).multiplyScalar(l.up);
+      open.color.copy(l.sky);
+      open.intensity = l.hemi;
+      all.intensity = l.ambient;
       paintClouds();
     },
     get look() { return look; },

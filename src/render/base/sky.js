@@ -1,7 +1,7 @@
 // The sky over the base and the cloud that lies in its valley. What is dear of the sky, where its clouds lie and how they turn to the light
 // from either side, is drawn once and looked up after; its colours are put on as it is seen, so it goes with the hour for nothing.
 import * as THREE from 'three';
-import { HOME } from '../../gen/homesystem.js';
+import { AXIS, HOME } from '../../gen/homesystem.js';
 import { BAKED } from './skin.js';
 
 const HASH = /* glsl */ `
@@ -42,7 +42,7 @@ export function createSky(most) {
       const vec3 GIANT = vec3(${giant.way.map(num)}); const float R = ${num(giant.size)};
       float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
       vec3 stars(vec3 d) { // they go round with the sun; one to a cell at most
-        float s = sin(uTurn), c = cos(uTurn); vec3 axis = vec3(${num(Math.sin(HOME.star.noon.azimuth) * -Math.cos(HOME.star.pole))}, ${num(Math.sin(HOME.star.pole))}, ${num(-Math.cos(HOME.star.noon.azimuth) * Math.cos(HOME.star.pole))}); d = d * c + cross(axis, d) * s + axis * dot(axis, d) * (1.0 - c);
+        float s = sin(uTurn), c = cos(uTurn); vec3 axis = vec3(${AXIS.map(num)}); d = d * c + cross(axis, d) * s + axis * dot(axis, d) * (1.0 - c);
         vec3 p = d * 130.0, id = floor(p); float h = hash(id); if (h < 0.94) return vec3(0.0);
         vec3 at = id + 0.3 + 0.4 * vec3(hash(id + 7.0), hash(id + 13.0), hash(id + 29.0)); float w = max(length(fwidth(d)) * 130.0, 0.05), size = fract(h * 977.0);
         return mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.85, 0.7), hash(id + 41.0)) * exp(-dot(p - at, p - at) / (w * w)) * (0.3 + 1.2 * pow(size, 5.0));

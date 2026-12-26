@@ -11,6 +11,7 @@ import { BASE_STATES } from '../src/render/base/showing.js';
 import { inOneGo } from '../src/core/steps.js';
 import { FREE_START, ON_STRIP, STRIP_VIEW, buildBase } from '../src/render/base.js';
 import { createView } from '../src/render/view.js';
+import { createDayClock } from '../src/core/dayclock.js';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
@@ -71,7 +72,7 @@ test('each thing changes only the piece it is drawn in', () => {
 });
 
 test('a purchase or another ship in the hangar makes no terrain and keeps the land; a run frees it', () => {
-  const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx)), once = passes.length; // the clouds' own pictures (skybake.js)
+  const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx, createDayClock())), once = passes.length; // the clouds' own pictures (skybake.js)
   const hangar = (ship) => { const sim = createSim({ seed: 3, tuning: { ...TUNING_DEFAULTS }, ship }); sim.player.flight.position.set(...ON_STRIP.position); const view = createView(sim, gfx, base); view.frame(0, 1, sim.player.flight.quaternion); return view; };
   base.show(FREE_START);
   const own = new Set(passes.slice(once));
@@ -103,7 +104,7 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
 });
 
 test('the land round a view can be made at once, where View city left it elsewhere', () => {
-  const { gfx } = stubGfx(), base = inOneGo(buildBase(gfx)), camera = new THREE.PerspectiveCamera();
+  const { gfx } = stubGfx(), base = inOneGo(buildBase(gfx, createDayClock())), camera = new THREE.PerspectiveCamera();
   base.show(FREE_START);
   camera.position.set(-1500, 500, -1500);
   base.update(0, camera, 'high');
@@ -113,7 +114,7 @@ test('the land round a view can be made at once, where View city left it elsewhe
 });
 
 test("the picture lost while the base's own are being painted, or the painting left halfway: they are whole after", () => {
-  const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx)), once = passes.length;
+  const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx, createDayClock())), once = passes.length;
   const painted = []; // each strip as it was drawn: its picture, how wide, and whether the smaller copies were made
   const { render } = gfx.renderer;
   gfx.renderer.render = function (...a) { render.apply(this, a); const t = this.target; if (t) painted.push({ t, wide: t.scissorTest ? t.scissor.z : t.width, mips: t.texture.generateMipmaps }); };
@@ -133,9 +134,9 @@ test("the picture lost while the base's own are being painted, or the painting l
 test('a purchase stood in steps and overtaken by the next, or by a run, is whole all the same', () => {
   const walled = { ...FREE_START, walls: { 2: { level: 1 } } }, more = { ...walled, walls: { 2: { level: 1 }, 5: { level: 2 } } };
   const meshes = (base) => { let n = 0; base.object.traverse((o) => { if (o.isMesh) n++; }); return n; };
-  const fresh = (state) => { const base = inOneGo(buildBase(stubGfx().gfx)); base.show(state); return meshes(base); };
+  const fresh = (state) => { const base = inOneGo(buildBase(stubGfx().gfx, createDayClock())); base.show(state); return meshes(base); };
   for (const finish of [(base) => base.show(more), (base) => { base.finish(); base.show(more); }]) {
-    const base = inOneGo(buildBase(stubGfx().gfx));
+    const base = inOneGo(buildBase(stubGfx().gfx, createDayClock()));
     base.show(FREE_START);
     const steps = base.showing(walled);
     steps.next(); // its old section of wall is gone and the new not yet there
@@ -144,7 +145,7 @@ test('a purchase stood in steps and overtaken by the next, or by a run, is whole
     assert.ok(steps.next().done, 'the steps overtaken have nothing left to do');
   }
   for (const overtake of [(base) => base.rest(), (base) => base.solids()]) {
-    const base = inOneGo(buildBase(stubGfx().gfx));
+    const base = inOneGo(buildBase(stubGfx().gfx, createDayClock()));
     base.show(FREE_START);
     base.showing(walled).next();
     overtake(base);

@@ -3,13 +3,17 @@
 // it and dropped: drawn again every 4, 1, a quarter and a tenth of a second (each jump shows), and two suns fading over into each other,
 // each with a picture (nothing shows at all, but the second look-up costs every pixel of every frame twice to three times as much).
 import * as THREE from 'three';
+import { LEVEL } from '../../gen/baseplan.js';
 
-const SHADOW = Object.freeze({ size: [5120, 3072], half: [716, 368], bias: -0.0016, radius: 1.6, near: 300, far: 1700, off: 1000 });
+/** The picture its shadows are drawn from: `half` of what it takes in, all of the top at any hour, as wide as it is long under a low sun. */
+export const SHADOW = Object.freeze({ size: [5376, 3072], half: [756, 376], bias: -0.0016, radius: 1.6, near: 285, far: 1715, off: 1000 });
+/** The middle of what it takes in. */
+export const SHADOW_MID = Object.freeze([14, LEVEL - 20, -140]);
 const MOVED = 1e-5; // rad: less, and nothing is drawn again. By night the light stands still
 
-/** `sun` lighting what stands about `mid`. */
-export function createDaylight(sun, mid) {
-  const drawn = new THREE.Vector3();
+/** `sun` lighting the base. */
+export function createDaylight(sun) {
+  const mid = new THREE.Vector3(...SHADOW_MID), drawn = new THREE.Vector3();
   sun.castShadow = true;
   sun.target.position.copy(mid);
   sun.shadow.mapSize.set(...SHADOW.size);

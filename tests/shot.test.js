@@ -9,9 +9,11 @@ test('parseArgs: defaults and every option', () => {
   const d = parseArgs(['title']);
   assert.deepEqual([d.scenario, d.side, d.seed, d.sector, d.out, d.port], ['title', 'compact', null, 1, 'shots', null]);
   assert.deepEqual(d.size, { width: 1280, height: 720 });
-  const o = parseArgs(['route', '--side', 'bloom', '--seed=42', '--sector', '9', '--size', '800x600', '--out', 'x', '--port', '5300', '--gpu', '--fonts']);
+  const o = parseArgs(['route', '--side', 'bloom', '--seed=42', '--sector', '9', '--size', '800x600', '--out', 'x', '--port', '5300', '--hour', '17.5', '--gpu', '--fonts']);
   assert.deepEqual([o.scenario, o.side, o.seed, o.sector, o.out, o.port, o.gpu, o.fonts], ['route', 'bloom', 42, 9, 'x', 5300, true, true]);
   assert.deepEqual(o.size, { width: 800, height: 600 });
+  assert.deepEqual([d.hour, o.hour], [12, 17.5]);
+  assert.throws(() => parseArgs(['x', '--hour', '25']), /0 to 24/);
   assert.equal(parseArgs(['--list']).list, true);
 });
 

@@ -2,15 +2,15 @@
 // at each hour (render/base/hours.js) and by the space over it (sim/takeoff.js). Plain numbers and no Three.js, so the sim may read it too.
 //
 // Cairn goes round a ringed giant and always turns the same face to it: from the base the giant stands still, low in the north, while
-// the sun and the stars go by. The hour is a plain function of time, for drawing alone: nothing the sim steps reads it.
+// the sun and the stars go by. The hour (core/dayclock.js) is for drawing alone: nothing the sim steps reads it.
 const DEG = Math.PI / 180;
 const freeze = (o) => { for (const v of Object.values(o)) if (v && typeof v === 'object') freeze(v); return Object.freeze(o); };
 const unit = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
 
 export const HOME = freeze({
-  /** Its star: `noon`, where it stands highest from the base (+x is where the strip leads, +y up); `pole` and `lean`: how high the pole its round goes about stands, and how far off that round's middle it keeps. */
-  star: { color: 0xffdcb0, noon: { azimuth: -8 * DEG, elevation: 36 * DEG }, pole: 40 * DEG, lean: -14 * DEG },
-  day: 720, // seconds from noon to noon
+  /** Its star: `noon`, where it stands highest from the base (+x is where the strip leads, +y up); `pole`, how high the pole its round goes about stands: the higher, the longer the day. */
+  star: { color: 0xffdcb0, noon: { azimuth: -8 * DEG, elevation: 36 * DEG }, pole: 62 * DEG },
+  day: 720, // seconds from noon to noon, the sun up for seven minutes of the twelve
   /** The giant from the base, `far` units off in the space over it: the way to it, half its width in radians, how its rings lie (`turn` round the way to it, `flat`, from and to in its own half widths), its colours. */
   giant: { way: unit([-0.16, 0.098, -0.98]), size: 0.075, far: 4500, rings: { turn: 0.347, flat: 4.6, from: 1.36, to: 2.08 }, colors: [0xb8957c, 0x86696c, 0xd6bb9c], ring: 0xcbb3ac },
   /** Cairn itself from space. */
@@ -27,8 +27,11 @@ export const RINGS = freeze((() => {
 /** The hour, 0 to 24 with noon at 12, `seconds` after some midnight. */
 export const hourAt = (seconds) => ((((seconds / HOME.day) * 24) % 24) + 24) % 24;
 
-const { noon, pole, lean } = HOME.star, SOUTH = [Math.sin(noon.azimuth), 0, Math.cos(noon.azimuth)], EAST = [SOUTH[2], 0, -SOUTH[0]];
-const AXIS = [-SOUTH[0] * Math.cos(pole), Math.sin(pole), -SOUTH[2] * Math.cos(pole)], HIGH = [SOUTH[0] * Math.sin(pole), Math.cos(pole), SOUTH[2] * Math.sin(pole)];
+const { noon, pole } = HOME.star, lean = noon.elevation + pole - Math.PI / 2; // how far from the middle of its round to the pole it keeps
+const SOUTH = [Math.sin(noon.azimuth), 0, Math.cos(noon.azimuth)], EAST = [SOUTH[2], 0, -SOUTH[0]];
+/** The way to the pole the sun and the stars go round, a unit [x, y, z]. */
+export const AXIS = Object.freeze([-SOUTH[0] * Math.cos(pole), Math.sin(pole), -SOUTH[2] * Math.cos(pole)]);
+const HIGH = [SOUTH[0] * Math.sin(pole), Math.cos(pole), SOUTH[2] * Math.sin(pole)];
 /** The way to the sun from the base at `hour`, a unit [x, y, z]: up over where the strip leads, highest over the port, down behind the tower. */
 export function sunAt(hour) {
   const a = ((hour - 12) / 24) * Math.PI * 2, c = Math.cos(lean) * Math.cos(a), s = -Math.cos(lean) * Math.sin(a), k = Math.sin(lean);

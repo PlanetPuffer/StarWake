@@ -1012,7 +1012,8 @@ export function* buildActors(sim, root) {
       domes?.update(dt, time);
       return events;
     },
-    draw(dt, camera, heightPx) {
+    /** `edge` (0 to 1): how much light the edges of an enemy need to be seen in the dark (base.js); your side's have their lamps. */
+    draw(dt, camera, heightPx, edge = 0) {
       marks.sync(marked, markTime, camera);
       ordnance.update(dt, camera, muzzle);
       stormlight.draw(camera, heightPx);
@@ -1028,6 +1029,7 @@ export function* buildActors(sim, root) {
       bursts.draw(camera, heightPx);
       for (const entry of ships.values()) {
         entry.mesh.userData.lod?.(camera, heightPx);
+        entry.mesh.userData.setEdge?.(entry.ship === p || entry.ship.friendly || entry.ship.wing ? 0 : edge);
         if (!entry.coming) continue;
         entry.coming.userData.lod(camera, heightPx);
         if (!entry.coming.userData.version) continue;

@@ -1,5 +1,5 @@
 // `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir]
-//                  [--port N] [--gpu] [--fonts] [--sheet] [--before dir]`   (`npm run shot -- --list` names the scenarios)
+//                  [--port N] [--hour H] [--gpu] [--fonts] [--sheet] [--before dir]`   (`npm run shot -- --list` names the scenarios)
 //
 // A look at the game without a browser of your own: builds dist/ if it is stale, serves it on a free port (from 5290;
 // never 5173, 5182 or 5183, which are the owner's), drives the installed Chrome headless with a fresh profile (no saved
@@ -13,6 +13,8 @@
 // `--sheet` also writes `<out>/<scenario>-sheet.jpg`: all the shots, labelled, on one picture at most 1600 wide and
 // under 300 KB, to look at instead of the PNGs. `--before <dir>` (another run's `--out`, say from main) puts each shot
 // beside the same one from there, before on the left.
+//
+// `--hour H`: the hour at your base, 0 to 24, which stands still (noon unless given).
 //
 // Determinism: `--seed N` seeds Math.random, restarted at the moment the run launches, and the loop is paused and driven
 // in fixed steps, so the sector, its waves and its look repeat: two runs of boss and route gave byte-identical PNGs.
@@ -210,6 +212,7 @@ async function main() {
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
     await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.starwake?.sim, null, { timeout: BOOT_TIMEOUT });
+    await page.evaluate((hour) => starwake.day.set(hour), opts.hour);
     const gl = await page.evaluate(() => {
       const g = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
       if (!g) return null;

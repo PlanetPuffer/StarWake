@@ -28,7 +28,8 @@ const CORE_SPIN = 0.5;       // a shield generator's core goes round this fast (
 
 const share = (v, a, b) => (b > a ? Math.min(1, Math.max(0, (v - a) / (b - a))) : 0);
 const unit = (v) => Math.min(1, Math.max(-1, v));
-const _q = new THREE.Quaternion(), _at = new THREE.Vector3(), _from = new THREE.Vector3();
+const NIGHT_EDGE = new THREE.Color(0.3, 0.4, 0.6); // the light along an enemy's edges at midnight at your base: moonlight, no lamp
+const _edge = new THREE.Color(), _q = new THREE.Quaternion(), _at = new THREE.Vector3(), _from = new THREE.Vector3();
 let lessMotion; // the player's own setting, asked for once
 export const calm = () => (lessMotion ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false }).matches;
 
@@ -73,7 +74,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   const vehicle = ground?.vehicle ?? null; // an attacker's (gen/shipkit/vehicles.js)
   if (vehicle) Object.assign(state, DRIVEN());
   let firing = false, whirl = 0; // whether its flak guns are at it, and how fast their barrels go round
-  let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
+  let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1, edge = 0;
   const stocks = []; // by slot, the rounds its rack holds
   const group = new THREE.Group(), model = new THREE.Group();
   model.scale.set(mirrored && !plan.pivots?.length ? -scale : scale, scale, scale);
@@ -131,6 +132,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     u.uGlow.value = 1 + 0.6 * share(hurt, 3, 4) + (calm() ? 0 : 0.18 * Math.sin(smoulder * 6.1) + 0.12 * Math.sin(smoulder * 15.7));
     u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : 1 - 0.85 * state.hurt + (raider?.furnace ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
+    if (edge > 0) u.uRim.value.add(_edge.copy(NIGHT_EDGE).multiplyScalar(edge));
     u.uBrace.value = brace;
     v.pose(state, length, steady);
   }
@@ -292,6 +294,8 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     setBrace(level, sealed = false, flash = 1) {
       brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash);
     },
+    /** Its edges lit `to` (0 to 1) of what an enemy's need at night. */
+    setEdge(to) { edge = to; },
     setBeacon() {}, // (ships.js gives one that wears a beacon its own)
     /** Its drawn top over its origin, in the world's units (a defence's: its beacon stands over it). */
     get top() { return (variants[shown]?.built.top ?? 0) * scale; },

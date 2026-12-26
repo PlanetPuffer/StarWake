@@ -12,7 +12,7 @@
 //   shields  whether its domes are up
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
-import { HOME, hourAt } from '../gen/homesystem.js';
+import { HOME } from '../gen/homesystem.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, SPOTS, STANDS, STAND_X, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
 import { DEFENCE_PAINTS } from '../gen/palettes.js';
 import { GROUND } from '../gen/shipkit/ground.js';
@@ -34,7 +34,6 @@ import { newBase, sceneOf } from '../sim/base.js';
 import { sinkRim } from './base/parts.js';
 import { buildSolids } from '../sim/basesolids.js';
 import { createSurfaceWorld } from './surface.js';
-import { cloudTones } from './skyclouds.js';
 
 /** The base as every pilot starts with it: the tower, the strip, a few houses and two flak guns by the strip. */
 export const FREE_START = Object.freeze(sceneOf(newBase()));
@@ -54,7 +53,7 @@ function plainShip() {
   return s.coloured(0.5);
 }
 
-const BAND = 1.6e6, WHITE = new THREE.Color(1, 1, 1);
+const BAND = 1.6e6;
 const SINK = 120, LEAN = 0.3; // units and radians: how far the tower goes down and over as it falls
 const HIDES = -1; // drawn before the land under it, which it hides
 /** When a piece at the base is drawn: the nearest first, so what it hides costs nothing. */
@@ -78,10 +77,10 @@ function glowTexture() {
  * The base, made for good, in steps (a generator, for the page to go on between them): `object` and `fog` for the view's scene,
  * `view` its still camera ({ eye, look, fov }). `show(state)` draws it as `state` has it, `showing(state)` the same in steps (the next
  * one, `finish()` or `rest()` runs to its end what is left of them);
- * `update(time, camera, quality)` each frame; `solids()` makes, in steps, what a ship must keep clear of as it stands; `rest()`
+ * `update(time, camera, quality)` each frame, in the light of `clock`'s `hour`; `solids()` makes, in steps, what a ship must keep clear of as it stands; `rest()`
  * frees all it holds on the GPU, to be drawn there again by the next `show`.
  */
-export function* buildBase(gfx) {
+export function* buildBase(gfx, clock) {
   const object = new THREE.Group(), air = { fog: null }, terrain = createTerrain(BASE_PLAN), shade = createShade();
   const passes = []; // what is drawn once on the GPU and looked up after: { map, material }
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -117,7 +116,7 @@ export function* buildBase(gfx) {
   const world = createSurfaceWorld(sim, object, air, (d) => { bakes.add(d); const forget = gfx.bake(d); return () => { bakes.delete(d); forget(); }; });
   yield;
   object.remove(world.sky); // (its colours still light its clouds)
-  const day = world.day, noonTones = cloudTones('base', day), noise = createNoise(), sky = createSky(gfx.renderer.capabilities.maxTextureSize), picture = createGroundPicture(shade.map), light = glowTexture();
+  const noise = createNoise(), sky = createSky(gfx.renderer.capabilities.maxTextureSize), picture = createGroundPicture(shade.map), light = glowTexture();
   yield;
   const earth = groundShape();
   yield;
@@ -130,23 +129,23 @@ export function* buildBase(gfx) {
   object.add(sky.mesh, mist.group, plants.group);
   yield;
 
-  // The hour: the light goes with it (base/hours.js), and the shadows (base/daylight.js).
-  const hours = createHours({ horizon: day.horizon, sky: day.sky, key: day.key }), daylight = createDaylight(world.sun, new THREE.Vector3(14, LEVEL - 20, -140)), smokeLight = { way: new THREE.Vector3(), tone: new THREE.Color() };
-  const noon = hours.at(12), from = { lit: noon.lit.clone(), dark: noon.dark.clone(), top: noon.top.clone() }, by = (c, now, then) => c.clone().multiply(new THREE.Color(now.r / then.r, now.g / then.g, now.b / then.b)); // as much of c as is left of `then`
-  let clock = () => Date.now() / 1000, cast = false, lit = null; // seconds; whether what casts has changed; the hour as last painted
+  // The light goes with the hour (base/hours.js), and the shadows (base/daylight.js).
+  const hours = createHours(world.day), daylight = createDaylight(world.sun), smokeLight = { way: new THREE.Vector3(), tone: new THREE.Color() };
+  let cast = false, lit = null, edge = 0; // whether what casts a shadow has changed; the hour as last painted; what light an enemy's edge needs in it
   /** All of it in the light of now, for the frame about to be drawn. */
   function relight() {
-    const hour = hourAt(clock()), l = hours.at(hour);
+    const { hour } = clock, l = hours.at(hour);
     daylight.update(gfx.renderer, l, cast);
     cast = false;
-    if (lit !== null && Math.abs(hour - lit) < 0.004) return; // a fourteenth of a degree: nothing to see
+    if (lit !== null && Math.abs(hour - lit) < 0.004) return; // a sixteenth of a degree: nothing to see
     lit = hour;
-    world.paint({ ...l, top: by(day.zenith, l.top, from.top) }, { lit: by(noonTones.lit, l.lit, from.lit), shade: by(noonTones.shade, l.dark, from.dark), under: by(noonTones.under, l.dark, from.dark), glow: 0 });
+    edge = l.edge;
+    world.paint(l);
     sky.paint(l, hour);
     mist.paint(l);
     LAMPS.value = l.lamps;
     smokeLight.way.copy(l.way);
-    smokeLight.tone.copy(by(WHITE, l.lit, from.lit)).lerp(WHITE, 0.12);
+    smokeLight.tone.copy(l.smoke);
   }
 
   const pieces = new Map(); // by name: { key, site, points, meshes }: what it was drawn from, what else it asks for (build.js), its triangles, and them drawn
@@ -271,6 +270,7 @@ export function* buildBase(gfx) {
         m.rotation.set(LEAN * at, 0, LEAN * 0.7 * at);
       }
       heartLight.visible = down < 0.15;
+      cast = true;
     },
     show(state) { inOneGo(this.showing(state)); },
     showing(state) {
@@ -292,11 +292,8 @@ export function* buildBase(gfx) {
       relight();
       world.update(time, camera, quality);
     },
-    /** What casts a shadow has changed: they are drawn again. */
-    recast() { cast = true; },
-    get hour() { return hourAt(clock()); },
-    /** The clock its hour goes by, in seconds (see hourAt); it goes by the day's own until given another. */
-    set clock(fn) { clock = fn; lit = null; },
+    /** How much light an enemy's edge needs to be seen as well as at noon, 0 to 1 (see playership.js). */
+    get edge() { return edge; },
     rest() {
       finish();
       if (!awake) return;

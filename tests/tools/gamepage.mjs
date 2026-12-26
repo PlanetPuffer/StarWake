@@ -708,7 +708,7 @@ export const IDS_APART = `(() => {
   Math.random = () => (new Error().stack.includes('generateUUID') ? (++id * 0.6180339887) % 1 : random());
 })()`;
 
-/** A page of the build in `file` at its title: `o` its `size` and `ratio`, and `scripts` run before the page's own. */
+/** A page of the build in `file` at its title: `o` its `size` and `ratio`, `scripts` run before the page's own, and the `hour` at your base (noon), which stands still unless the day `passes`. */
 export async function openPage(browser, file, o) {
   const context = await browser.newContext({ viewport: { width: o.size[0], height: o.size[1] }, deviceScaleFactor: o.ratio, serviceWorkers: 'block' });
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>${readFileSync(file, 'utf8')}</body></html>`;
@@ -725,6 +725,7 @@ export async function openPage(browser, file, o) {
   tab.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) console.log(`console: ${m.text()}`); });
   await tab.goto('http://localhost/');
   await tab.waitForFunction(() => window.starwake?.sim);
+  await tab.evaluate(([hour, passes]) => starwake.day?.set(hour, passes), [o.hour ?? 12, o.passes ?? false]); // (none in a build from before it had a day)
   return tab;
 }
 
