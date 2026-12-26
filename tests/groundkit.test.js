@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { planShip, planVehicle } from '../src/gen/shipplan.js';
 import { DEFENCE_PAINTS } from '../src/gen/palettes.js';
 import { createPivots, gunPoint } from '../src/sim/pivots.js';
 import { SLOTS } from '../src/gen/shipkit/kit.js';
 import { GROUND, groundOf } from '../src/gen/shipkit/ground.js';
+import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
@@ -21,11 +22,13 @@ const PLANS = (() => {
       found[groundOf(plan)] ??= plan;
     }
   }
+  for (const id of Object.keys(ATTACKERS)) { const [side, kind] = id.split(' '); found[id] = planVehicle(createRng(1), side, kind); }
   return found;
 })();
 const build = (id) => {
   const mesh = buildShipMesh(PLANS[id], { ...DEFENCE_PAINTS.compact }, { ground: true });
-  if (id === 'popup' || id === 'rocketcarrier') mesh.userData.setAct(1); // out of the ground, or set and fanned, as it fires
+  if (id === 'popup' || id === 'rocketcarrier' || GROUND[id].kind === 'siegegun') mesh.userData.setAct(1); // out of the ground, or set and fanned, or dug in, as it fires
+  if (GROUND[id].kind === 'siegegun') mesh.userData.fly(2, {});
   return mesh;
 };
 const hull = (mesh) => { let found = null; mesh.traverse((o) => { if (o.isMesh) found = o; }); return found; };
@@ -53,15 +56,17 @@ test('its shots leave the muzzles it is drawn with, at any turn and lift of its 
     const mesh = build(id), scale = plan.foot / GROUND[id].foot, rng = createRng(7);
     const ship = { plan, flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }, pivots: createPivots(plan) };
     for (let n = 0; n < 6; n++) {
-      const v = plan.pivots[0];
-      ship.pivots[0].yaw = rng.range(-Math.PI, Math.PI);
-      ship.pivots[0].pitch = rng.range(...v.pitch);
-      mesh.userData.setPivot(0, ship.pivots[0].yaw, ship.pivots[0].pitch, 0);
+      plan.pivots.forEach((v, i) => {
+        const turned = ship.pivots[i];
+        turned.yaw = rng.range(...(v.yaw ?? [-Math.PI, Math.PI]));
+        turned.pitch = rng.range(...v.pitch);
+        mesh.userData.setPivot(i, turned.yaw, turned.pitch, 0);
+      });
       const points = stood(mesh);
-      for (const g of v.guns) {
+      for (const g of plan.pivots.flatMap((v) => v.guns)) {
         const muzzle = gunPoint(ship, g, new THREE.Vector3());
         const near = Math.min(...points.map((p) => p.distanceTo(muzzle)));
-        assert.ok(near < (id === 'smokegun' ? 1.35 : 0.7) * scale /* (a mouth is that wide: the mortar's, and a smoke gun's) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
+        assert.ok(near < ({ smokegun: 1.35, 'hegemony siegegun': 0.8, 'compact siegegun': 0.95, 'compact tank': 1.05 }[id] ?? 0.7) * scale /* (a mouth is that wide: the mortar's, a smoke gun's, a siege gun's, and between a Compact tank's two rails) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
       }
     }
   }
@@ -69,7 +74,7 @@ test('its shots leave the muzzles it is drawn with, at any turn and lift of its 
 
 test('a gun turns and lifts with its mount, its footing still', () => {
   for (const [id, plan] of Object.entries(PLANS)) {
-    if (!plan.pivots) continue;
+    if (!plan.pivots || GROUND[id].kind === 'siegegun') continue; // (its hull turns it, and digging in lifts it)
     const mesh = build(id), rest = createPivots(plan)[0].pitch, pose = (yaw, pitch) => { mesh.userData.setPivot(0, yaw, pitch, 0); return stood(mesh); };
     const at = pose(0, rest), turned = pose(1, rest), lifted = pose(0, rest + 0.3);
     assert.ok(moved(at, turned) > 0 && moved(at, turned) < at.length, `${id}: nothing turns, or everything does`);

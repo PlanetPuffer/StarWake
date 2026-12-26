@@ -4,13 +4,15 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { LANDINGS, LEVEL, TOWN_FOOT, WAYS, offWall, wallAt } from '../src/gen/baseplan.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
+import { shipHit } from '../src/sim/boss.js';
+import { gunPoint } from '../src/sim/pivots.js';
 import { openCloud } from '../src/sim/smoke.js';
-import { SIZES } from '../src/sim/standins.js';
 import { JOBS, VEHICLES, laneFor, openAt, squadOf } from '../src/sim/vehicles.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
+import { overlap, plotOf } from './vehiclekit.js';
 
-const KINDS = [['tank', 0], ['tank', 1], ['siegegun', 2], ['flaktrack', 2]];
+const KINDS = [['tank', 0], ['tank', 1], ['siegegun', 2], ['flaktank', 2]];
 /** Everything of `sim`'s attack flown by `seconds`, or till `until()`. */
 function run(sim, seconds, { until = () => false, each = () => {} } = {}) {
   const events = [];
@@ -47,21 +49,31 @@ test('every lane of every way runs over open ground, clear of spots, lots, house
 const nearMiddle = (way, p) => way.points.some(([ax, az], i) => { const b = way.points[i + 1]; if (!b) return false; const [bx, bz] = b, l = (bx - ax) ** 2 + (bz - az) ** 2, t = Math.min(1, Math.max(0, ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / l)); return Math.hypot(ax + (bx - ax) * t - p.x, az + (bz - az) * t - p.z) < 0.6; });
 
 for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall', () => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 1 }]))], ['with every other section broken', () => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, n % 2 ? { level: 2, broken: true } : { level: 2 }]))]]) {
-  test(`every way in is driven to its end ${name}: four squads at once, none stuck and none through another`, () => {
+  test(`every way in is driven to its end ${name}: four squads of either navy at once, none stuck, and none touching another, a wall, a house or the tower`, () => {
     for (const seed of [1, 2, 3]) {
-      const base = { ...baseWith({}, { free: false }), walls: wall() }, { sim, vehicles } = field({ base, seed, from: ['east', 'north', 'west', ['east', 'north', 'west'][seed % 3]] });
-      let close = Infinity, who = "";
+      const base = { ...BASE_STATES.full, spots: {}, walls: wall() }, [by, side] = seed % 2 ? ['hegemony', 'compact'] : ['compact', 'hegemony'], { sim, vehicles } = field({ base, seed, by, side, from: ['east', 'north', 'west'] }), again = LANDINGS.find((l) => l.id === ['east', 'north', 'west'][seed % 3]);
+      let k = 0;
+      run(sim, 48); // two squads on one landing ground are at least 100 s apart while the first lives (basefight.js WAVE_GAP): the least there is, REST, is on the safe side
+      sim.baseFight.driven.setDown(again.id, again);
       const waited = new Map();
       run(sim, 420, { until: () => sim.baseFight.over, each: () => {
         for (const s of sim.standing) if (s.stand.kind === 'tower') s.dmg.hull = s.dmg.hullMax;
         for (const v of vehicles) {
-          waited.set(v, v.waits && !v.aim && v.kind !== 'flaktrack' ? (waited.get(v) ?? 0) + DT : 0);
+          waited.set(v, v.waits && !v.aim && v.kind !== 'flaktank' ? (waited.get(v) ?? 0) + DT : 0);
           assert.ok(waited.get(v) < 45, `${seed}: ${v.kind} waits with nothing to do at ${v.ship.flight.position.toArray().map(Math.round)}`);
-          for (const o of vehicles) { const d = o === v ? Infinity : v.ship.flight.position.distanceTo(o.ship.flight.position); if (d < close) [close, who] = [d, `${v.kind} ${o.kind} at ${v.ship.flight.position.toArray().map(Math.round)} of ${v.lane.way.section} and ${o.lane.way.section}, ${v.next} ${o.next}`]; }
         }
+        if (k++ % 15) return;
+        const plots = vehicles.map(plotOf);
+        vehicles.forEach((v, a) => {
+          const at = `${seed} ${v.kind} way ${v.lane.way.section} at ${v.ship.flight.position.toArray().map(Math.round)}`;
+          for (let b = 0; b < a; b++) assert.equal(overlap(plots[a], plots[b]), 0, `${at}: into a ${vehicles[b].kind}`);
+          plots[a].forEach(([x, z], i) => {
+            const [u, w] = plots[a][(i + 1) % plots[a].length], y = v.ship.flight.position.y - v.high + 1.5;
+            for (const s of sim.standing) if (s.alive) assert.equal(shipHit(s, new Vector3(x, y, z), new Vector3(u, y, w), 0, 1), null, `${at}: into the ${s.stand.at ?? 'houses'}`);
+          });
+        });
       } });
       assert.equal(vehicles.length, 12);
-      assert.ok(close > SIZES.tank.wide * 0.85, `${seed}: ${close.toFixed(1)} apart, ${who}`);
       for (const v of vehicles) {
         const p = v.ship.flight.position, d = Math.hypot(p.x, p.z);
         if (v.kind === 'tank') assert.ok(d < TOWN_FOOT + 75, `${seed} ${v.lane.way.from} ${v.lane.way.section}: a tank ended ${d.toFixed(0)} out`);
@@ -118,9 +130,9 @@ test("a siege gun's shell can be shot down", () => {
   assert.equal(shells().length, 0);
 });
 
-test('a flak track fires at you in bursts with rests, and a tank at whoever is near', () => {
+test('a flak tank fires at you in bursts with rests, and a tank at whoever is near', () => {
   const { sim, squads: [[tank], [, , track]] } = field({ from: ['east', 'east'] }), p = sim.player;
-  assert.equal(track.kind, 'flaktrack');
+  assert.equal(track.kind, 'flaktank');
   const fired = [];
   run(sim, 30, { each: () => { p.flight.position.set(400, LEVEL + 90, 30); p.flight.velocity.set(0, 0, 0); } }).forEach((e) => { if (e.type === 'flakFire' || (e.type === 'shot' && e.id === tank.ship.id)) fired.push(e.type); });
   const flak = fired.filter((t) => t === 'flakFire').length;
@@ -128,8 +140,22 @@ test('a flak track fires at you in bursts with rests, and a tank at whoever is n
   assert.ok(fired.includes('shot'));
 });
 
-test('squads: two tanks, then a siege gun or a flak track in turn; the three jobs in turn; the hulls and speeds of the table', () => {
-  assert.deepEqual([0, 1, 2].map((n) => squadOf(n)[2]), ['siegegun', 'flaktrack', 'siegegun']);
+test('hidden, or out of reach, you are shot at no more, and a flak tank loses you', () => {
+  for (const away of ['smoke', 'reach']) for (let n = 0; n < 6; n++) {
+    const { sim, squads: [[tank], [, , track]] } = field({ from: ['east', 'east'] }), p = sim.player, at = new Vector3(400, LEVEL + 90, 30);
+    const still = () => { p.flight.position.copy(at); p.flight.velocity.set(0, 0, 0); p.dmg.hull = p.dmg.hullMax; };
+    run(sim, 4 + n * 0.13, { each: still });
+    assert.ok(tank.near && track.near, 'both have you');
+    if (away === 'reach') at.y = 900;
+    else openCloud(sim.smoke, at.clone(), 'base');
+    run(sim, DT, { each: still }); // (you are in it from the step after)
+    const after = run(sim, 3, { each: still }).filter((e) => e.type === 'flakFire' || (e.type === 'shot' && e.id === tank.ship.id && e.kind !== 'explosive'));
+    assert.deepEqual([after.length, tank.near, track.near], [0, null, null], `${away} ${n}`);
+  }
+});
+
+test('squads: two tanks, then a siege gun or a flak tank in turn; the three jobs in turn; the hulls and speeds of the table', () => {
+  assert.deepEqual([0, 1, 2].map((n) => squadOf(n)[2]), ['siegegun', 'flaktank', 'siegegun']);
   assert.deepEqual(JOBS.map(([first]) => first), ['tower', 'gun', 'building']);
   assert.deepEqual(Object.values(VEHICLES).map((v) => [v.hull, v.speed, v.reach]), [[150, 9, 200], [110, 7, 420], [110, 9, 450]]);
 });
@@ -153,4 +179,36 @@ test('a gun in smoke is not shot at, and the tower is too big for smoke to hide'
   openCloud(sim.smoke, was.flight.position.clone(), 'base');
   run(sim, 2);
   assert.notEqual(aims(), was);
+});
+
+test("each kind's guns turn to what it shoots at, and its shots leave its barrels as they are drawn", () => {
+  for (const [by, side] of [['hegemony', 'compact'], ['compact', 'hegemony']]) {
+    const { sim, squads } = field({ by, side, from: ['east', 'east'], base: { ...BASE_STATES.fight, spots: {} } }), left = new Map(), p = sim.player;
+    const ships = new Map(squads.flat().map((v) => [v.ship.id, v.ship]));
+    for (let i = 0; i < 60 / DT; i++) {
+      p.flight.position.set(400, LEVEL + 90, 30);
+      p.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim));
+      for (const e of sim.drainEvents()) {
+        if (!['shot', 'flakFire', 'mortarFire'].includes(e.type)) continue;
+        // One of them fired this step: from where one of its guns stands.
+        const [near, v] = [...ships.values()].flatMap((s) => s.plan.guns.map((_, g) => [gunPoint(s, g, new Vector3()).distanceTo(e.pos), squads.flat().find((q) => q.ship === s)])).sort((a, b) => a[0] - b[0])[0];
+        assert.ok(near < 1.2, `${by} ${e.type}: ${near.toFixed(1)} from any gun`);
+        left.set(v.kind, (left.get(v.kind) ?? 0) + 1);
+      }
+    }
+    assert.deepEqual([...left.keys()].sort(), ['flaktank', 'siegegun', 'tank'], by);
+  }
+});
+
+test('a siege gun stands to fire: faced to what it shells, dug in with its coils lit one by one, and folded before it drives on', () => {
+  const { sim, squads: [[, , gun]] } = field({ from: ['east'] }), p = gun.ship.flight.position, was = new Vector3().copy(p);
+  let shells = 0, drove = 0;
+  run(sim, 60, { each: () => {
+    const moved = p.distanceTo(was) > 1e-6, { out, shots } = gun.ship.ai;
+    if (moved) { assert.equal(out, 0, 'it drives folded'); drove++; }
+    if (shots > shells) { assert.equal(out, 1, 'it fires dug in'); assert.ok(gun.aim && Math.abs(Math.sin(gun.yaw - Math.atan2(p.x - gun.at.x, p.z - gun.at.z))) < 0.15, 'and faced'); shells = shots; }
+    was.copy(p);
+  } });
+  assert.ok(shells >= 3 && drove > 60, `${shells} shells, ${drove} steps driven`);
 });

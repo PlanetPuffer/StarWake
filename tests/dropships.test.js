@@ -3,11 +3,13 @@
 // ground, where they first came, is held by tests/bloomground.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { shipGap, shipHit } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 import { LANDINGS, wallAt } from '../src/gen/baseplan.js';
 import { drops } from '../src/sim/baseattack.js';
-import { FLIERS_MOST, VEHICLES_MOST } from '../src/sim/basefight.js';
+import { DROPSHIP_RADIUS, FLIERS_MOST, VEHICLES_MOST } from '../src/sim/basefight.js';
 import { landingWaves } from '../src/sim/dropships.js';
 
 /** The attack flown for `seconds`, or till `until(sim)`; `each(sim)` after every step. No defence of yours fires. */
@@ -41,6 +43,46 @@ test("a dropship comes down on a landing ground, sets its three down and flies o
     assert.ok(LANDINGS.some(({ x, z }) => Math.hypot(p.x - x, p.z - z) < 60), 'over one of the landing grounds');
     assert.deepEqual(k.squad.map((v) => [v.ship.alive, v.ship.side, v.ship.friendly, v.ship.fenced]), Array(3).fill([true, by, false, false]));
   }
+});
+
+/** The corners of what `ship` is hit on, in the world. */
+const corners = ({ plan, flight }) => plan.boxes.flatMap(([x, y, z, a, b, c]) => [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [-1, 1].map((k) => new Vector3(x + i * a, y + j * b, z + k * c).applyQuaternion(flight.quaternion).add(flight.position)))));
+
+test('it comes down on each landing ground clear of the wall, on its legs, and flies clear of the town and the ground', () => {
+  const met = new Set();
+  for (let seed = 1; met.size < 3; seed++) {
+    const sim = bare({ seed }), { landings } = sim.baseFight;
+    fly(sim, 25, { until: () => landings.length > 0 });
+    const [k] = landings, { ship, on } = k;
+    if (met.has(on.id)) continue;
+    met.add(on.id);
+    assert.equal(ship.plan.radius, DROPSHIP_RADIUS);
+    let least = Infinity, low = Infinity, i = 0;
+    fly(sim, 150, { each: () => { // (its squad gone, it is over the town for the last of it)
+      sim.baseFight.stands.tower.dmg.hull = sim.baseFight.stands.tower.dmg.hullMax;
+      if (k.phase === 'landed') for (const v of k.squad) v.ship.alive = false;
+      if (i++ % 6) return;
+      for (const at of corners(ship)) {
+        for (const s of sim.standing) least = Math.min(least, shipGap(s, at, 1));
+        low = Math.min(low, at.y - sim.terrain.surfaceAt(at.x, at.z));
+      }
+      if (k.phase !== 'unload') return;
+      assert.ok(corners(ship).every((at) => Math.hypot(at.x - on.x, at.z - on.z) < on.r), `${on.id}: off its ground`);
+      const legs = ship.flight.position.y - ship.plan.foot - sim.terrain.surfaceAt(on.x, on.z);
+      assert.ok(Math.abs(legs) < 0.5, `${on.id}: its legs ${legs} over the ground`);
+    } });
+    assert.ok(ship.presses, 'it came for the tower');
+    assert.ok(least > 4, `${on.id}: ${least} from what stands`);
+    assert.ok(low > 1.5, `${on.id}: ${low} over the ground`);
+  }
+});
+
+test('it is hit where it is drawn: on its hold and its engines, not beside them', () => {
+  const sim = bare(), { landings } = sim.baseFight;
+  fly(sim, 40, { until: () => landings[0]?.phase === 'glide' });
+  const { ship } = landings[0], shot = (x, z) => shipHit(ship, ...[60, -60].map((y) => new Vector3(x, y, z).applyQuaternion(ship.flight.quaternion).add(ship.flight.position)), 0.3, 1) !== null;
+  assert.deepEqual([shot(0, 0), shot(0, -25), shot(0, 40), shot(16, 16), shot(-16, -13)], [true, true, true, true, true]);
+  assert.deepEqual([shot(16, 2), shot(28, 0), shot(20, -30)], [false, false, false]);
 });
 
 test('shot down with its load aboard, it sets nothing down; after that, its load drives on', () => {

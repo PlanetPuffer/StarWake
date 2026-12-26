@@ -84,6 +84,7 @@ function walkOn(mesh) {
 }
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
+const HOT = 0.8, COOLING = 1.8, WHIRLS = 0.5; // a vehicle's muzzle, and s it takes to cool; a flak tank's barrels go round till this long after a shot
 const JELLY_SWELL = 0.4;  // a jelly's bell swells this much wider before it bursts
 const MAW_OPEN = 0.31;    // a leviathan's jaws part this far each way as it lunges (radians)
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
@@ -264,6 +265,14 @@ const LOOKS = {
   engine: heave,
   burner(ship, mesh, t) {
     mesh.userData.setGlow(0.7 + 0.3 * Math.sin(t * 17 + ship.id)); // its pilot lights gutter
+  },
+  vehicle(ship, mesh, t, now) {
+    const { out, charge, shots } = ship.ai, since = now - ship.pivots[0].fired;
+    walkOn(mesh);
+    mesh.userData.setAct(out);
+    mesh.userData.setGlow(charge); // its coils light as its gun charges
+    mesh.userData.setHeat(HOT * Math.max(0, 1 - since / COOLING)); // its muzzle glows after a shot
+    mesh.userData.setFire(shots, recoil(since), since < WHIRLS);
   },
   spitter(ship, mesh, t, now) {
     const since = now - ship.pivots[0].fired; // its jaws gape and its sac fills after each gob, for the next

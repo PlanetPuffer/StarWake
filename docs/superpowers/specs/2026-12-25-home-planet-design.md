@@ -96,7 +96,7 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
 
 | Defence | Price | Shoots | What it does for you | From |
 |---|---|---|---|---|
-| Flak gun | 300 | air | keeps fliers and dropships busy | `flak` |
+| Flak gun | 300 | both | keeps fliers and dropships busy, and with none about shells what drives in | `flak` |
 | Field gun | 400 | ground | one straight shot at vehicles, the cheap answer to tanks | new; `flak`'s aiming |
 | Pop-up gun | 500 | both | hides between shots: hard to break | `popup` |
 | Point defence | 500 | shells, missiles | shoots down what is fired at its part of the base | `pointdef` |
@@ -304,7 +304,7 @@ room waits.
 |---|---|---|---|---|
 | Tank, two a squad | 150 | 9 | a shell of 14 every 2.5 s, to 200; a light gun at ships within 250 | the wall in its way, then guns, buildings, tower; its light gun whoever is near, you first (only you can hurt it: a wing fires at what flies) |
 | Siege gun, every other squad | 110 | 7 | stops, its barrel lit 2 s, lobs a shell of 40 every 8 s, to 420; the shell can be shot down | buildings and guns behind the wall |
-| Flak track, the other squads | 110 | 9 | flak at ships within 450, in bursts with rests | you, one time in four a defending ship (`markFor`) |
+| Flak tank, the other squads | 110 | 9 | flak at ships within 450, in bursts with rests | you, one time in four a defending ship (`markFor`) |
 
 - A third of the squads make straight for the tower once through; a third for the nearest guns; a third for buildings. One that is
   shot at by a gun in reach turns on it for 8 s, then goes on (`fleetjobs.js` `TURN_TIME`). They drive round broken things, and
@@ -774,8 +774,8 @@ more than 3 frames, and the ordinary jump after each no more than 1.
 `sim/baseguns.js` stands every whole defence on its spot (`standHigh`, on the wall as high as its section), says whom it shoots
 (`GUNS`, `foeOf`: nearest first, but whoever you are shooting stays the mark; twice a second, one gun a step) and what its level is
 worth. `sim/baseground.js` is the grass as the fight's ground, with the ways a rig may drive. `sim/dropships.js` is `landingforce.js`'s
-glide, landing and lift, what is set down handed in. `sim/basefight.js` is the attack so far, on Tab+A alone; `sim/standins.js` holds
-the stand-in vehicles in one place, for the real ones to replace.
+glide, landing and lift, what is set down handed in. `sim/basefight.js` is the attack so far, on Tab+A alone; its
+vehicles were stand-ins till the attackers' own came (below).
 
 Rulings:
 
@@ -932,3 +932,55 @@ everything built (reaching 4 to 10): 5% each.
 - **A button that must wait says only what for** (`Fix Wall 2 first`).
 
 Not built: the tower's two armours are bought and count, but are not drawn.
+
+### The attackers' vehicles, the flak gun on the ground, larger dropships
+
+The owner, 26 December: "Can we have D for hegemony and E for Compact? And have the stalker as a fourth vehicle"; "Can we have the flak gun
+also shoot ground as well?"; "The drop ships look kinda bad too. Can we enhance it?" The stalker and the dropships' own new models are builds of
+their own: the stalker is drawn (`shipkit/stalkers.js`) and does not come yet; the dropship has its new size and still its old model.
+
+**Built.** Six models in the ship kit: the Hegemony's `shipkit/breakers.js` (tracks, a ram, big turrets), the Compact's `shipkit/lances.js` (they
+hover), their common parts in `vehicleparts.js`, all named in `vehicles.js`. Each is planned as big as it is drawn (`shipplan.js` `planVehicle`), its shots leave
+the mouths it is drawn with, and its guns turn: a tank's light gun rides its turret (`pivots.js` `on`).
+
+Rulings:
+
+- **They drive at their own size**: a lane ends short of the tower's foot; a siege gun holds where it has room to turn round; one waits longer beside
+  another that stands across; a tank that queues shoots the wall where its lane goes through. Two squads come to one landing ground at least 100 s
+  apart while the first lives.
+- **The flak gun** (`baseguns.js` `FLAK_GROUND`, `flakLow`): fliers and dropships first, even while you shoot a vehicle; with none in its reach, a vehicle
+  within 380. A shell every 1.2 s that hurts all within 14 of its burst: about 3 each at level I, 42 on what you have hit yourself (`damage` 8, then `GUNS.flak.fire` and `baseFire`). It is weaker against one tank than the field gun and worth something against three. It leaves
+  as steeply as it must to pass over the wall, from the yard or the strip. Its barrels come down to 11 degrees under level, on a mount of its own
+  (`planBaseFlak`): flak guns elsewhere, and the Bloom's spitters, are as they were. The flak battery and the missile battery stay for the air alone.
+- **An attack's dropship is 45 big** (`basefight.js` `DROPSHIP_RADIUS`; 21 to 23 on a Bloom pilot's ground, where `simtrace` finds nothing changed), and is hit on its hold, its
+  engines and its tail, not in a ball round it (`planAttackDropship`: a new model brings its own boxes and the length of its legs). Its hull is 2.1 times
+  one of those, not 1.75: twice as big, it is hit more. The three landing grounds are level for its length (`baseplan.js` `topAt`); its three
+  vehicles stand under it as it sets them down.
+- **Shot down, a vehicle lies where it was hit** (`fallen.js` `LIES`): the three largest pieces of its own hull, black, on the ground, burning and smoking for 26 s, so gone before
+  the next squad comes by. Scenery: nothing meets it. Hurt, it smokes and burns as ships do. A tank's gun is heard as a shell, a siege gun's as a mortar, a flak tank's as flak.
+- **All that comes is built in the jump** (`basefight.js` `brings`, `raidersahead.js`), so nothing is built mid-fight.
+- **A vehicle shoots only at whom it sees**: cloaked, in smoke or out of reach, you are dropped at once, by a turret too.
+- Vehicles destroyed are not in the Encounters record (the stand-in trucks were).
+- **Balance**, 16 fights a row beside main on the same seeds; main first, then this. Every limit in `basebands*` holds as it was. Tuned: the flak's shell 11 to 8, the
+  dropship's hull 1.75 to 2.1 (without it everything built, alone, destroyed 58% at sector 8, over its 55).
+
+| Hands, base, sector | Won of 16 | Length (s) | Destroyed by the base | Tower left | Broken |
+|---|---|---|---|---|---|
+| Average, the two free guns, 5 | 16, 16 | 144, 149 | 5, 6% | 98, 96% | 0.9, 0.4 |
+| Weak, usual, 5 | 15, 16 | 157, 174 | 18, 18% | 93, 95% | 1.6, 1.3 |
+| Weak, usual, 8 | 16, 14 | 237, 266 | 29, 36% | 78, 68% | 1.9, 2.7 |
+| Weak, usual, 12 | 16, 16 | 321, 337 | 36, 50% | 85, 83% | 2.4, 2.9 |
+| Average, usual, 5 | 16, 16 | 144, 150 | 5, 4% | 100, 100% | 0.8, 0.8 |
+| Average, usual, 8 | 16, 16 | 213, 225 | 10, 19% | 83, 83% | 1.4, 1.4 |
+| Average, usual, 12 | 16, 16 | 290, 299 | 27, 23% | 86, 86% | 2.4, 2.3 |
+| Good, usual, 5 | 16, 16 | 141, 140 | 5, 3% | 100, 100% | 0.4, 0.1 |
+| Good, usual, 8 | 16, 16 | 199, 202 | 2, 1% | 88, 89% | 0.8, 1.2 |
+| Good, usual, 12 | 16, 16 | 263, 266 | 3, 11% | 89, 88% | 1.6, 1.7 |
+| Average, everything, 8 | 16, 16 | 207, 214 | 31, 34% | 93, 93% | 0.4, 0.4 |
+| Average, everything, 12 | 16, 16 | 278, 286 | 29, 36% | 92, 93% | 1.1, 0.9 |
+| Nobody firing, everything, 8 | 0, 0 | | 47, 50% | 0, 0% | 4.6, 4.6 |
+| Nobody firing, everything, 12 | 0, 0 | | 35, 34% | 0, 0% | 4.4, 4.5 |
+
+- **Cost**: 4,840 to 6,718 triangles near, 2,128 to 2,902 far. `gpuframe` on High at the fight's fullest: 7.3 ms from over the strip, 8.5 from over the town (main 7.4, 8.6). Seen from
+  the side away from the sun on the pale landing ground: 4 to 14% near black, L* 44 to 60, 14 to 21 off the ground's own tone (a convoy's floor is 15: the Compact's tank and
+  siege gun are at it).

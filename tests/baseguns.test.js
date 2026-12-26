@@ -6,10 +6,10 @@ import { Vector3 } from 'three';
 import { DT, controls } from './simkit.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 import { DEFENCES, ZONES } from '../src/sim/base.js';
-import { DOME_REACH, SPOTS } from '../src/gen/baseplan.js';
+import { BASTION, DOME_REACH, LEVEL, SPOTS, offWall } from '../src/gen/baseplan.js';
 import { BASE_REPAIR, REPAIR } from '../src/sim/groundcrew.js';
 import { closedBy } from '../src/sim/targeting.js';
-import { BASE_FIRE, GUNS, LEVEL_FIRE, LEVEL_HULL, SIEGE, SPOTTED_FIRE, SPOTTED_FOR, foeOf } from '../src/sim/baseguns.js';
+import { BASE_FIRE, FLAK_GROUND, GUNS, LEVEL_FIRE, LEVEL_HULL, SIEGE, SPOTTED_FIRE, SPOTTED_FOR, foeOf } from '../src/sim/baseguns.js';
 
 /** The first spot a defence of `id` may stand on, clear of where the tests put the rest. */
 const spotFor = (id) => ({ wall: 'w4', inside: 'i4', outside: 'o2', strip: 's2' })[Object.keys(ZONES).find((z) => ZONES[z].includes(id))];
@@ -166,6 +166,53 @@ test('a gun turns to the dropship or vehicle you have hit before one nearer', ()
   assert.equal(foeOf(gun, sim), far.ship);
   far.ship.spottedAt = sim.time - SPOTTED_FOR - 0.1;
   assert.equal(foeOf(gun, sim), near.ship);
+});
+
+test('a flak gun is for what flies and the dropships first, and for a vehicle when there is none', () => {
+  const sim = baseSim({ quiet: true, base: baseWith({ i4: 'flak' }, { free: false }) }), gun = gunAt(sim, 'i4'), p = gun.flight.position;
+  const truck = foeAt(sim, 'hegemony', false, p.x, p.z - 130);
+  truck.ship.ofLanding = true;
+  truck.ship.spottedAt = sim.time;
+  gun.ai.quarry = null;
+  assert.equal(foeOf(gun, sim), truck.ship);
+  const flier = foeAt(sim, 'hegemony', true, p.x, p.z - 300, 300);
+  gun.ai.quarry = truck.ship; // though it is on one you are shooting
+  sim.player.target = truck.ship;
+  truck.ship.hurtAt = sim.time;
+  assert.equal(foeOf(gun, sim), flier.ship);
+  flier.ship.alive = false;
+  truck.ship.flight.position.z = p.z - FLAK_GROUND.reach - 5;
+  assert.equal(foeOf(gun, sim), null, 'its shells reach less far along the ground');
+});
+
+test('a flak gun shells the ground from the wall, the yard and the strip: over the wall, its barrel no lower than it is drawn', () => {
+  for (const [at, out] of [['w4', 60], ['w4', 150], ['i4', 130], ['i8', 160], ['s2', -130]]) { // (the strip's looks back over the wall)
+    const sim = baseSim({ quiet: true, base: baseWith({ [at]: 'flak' }, { free: false, wall: 3 }) }), gun = gunAt(sim, at), p = gun.flight.position, k = 1 + out / Math.hypot(p.x, p.z);
+    const foe = foeAt(sim, 'hegemony', false, p.x * k, p.z * k), [low] = gun.plan.pivots[0].pitch;
+    let shells = 0, least = Infinity, lowest = Infinity;
+    run(sim, [foe], 8, () => {
+      lowest = Math.min(lowest, gun.pivots[0].pitch);
+      sim.ordnance.forEachActive((o) => {
+        if (o.kind !== 'flak' || o.source !== gun.id) return;
+        shells++;
+        if (offWall(o.pos.x, o.pos.z) < 4 && o.pos.distanceTo(p) > 25) least = Math.min(least, o.pos.y - LEVEL - BASTION);
+      });
+    });
+    assert.ok(shells > 0 && foe.ship.dmg.hull < 1e6, `${at} hits at ${out}`);
+    assert.ok(least > 0, `${at} at ${out}: ${least} over the wall`);
+    assert.ok(lowest >= low, `${at}: ${lowest}`);
+  }
+});
+
+test('a flak gun is worth less against a tank than a field gun, and hurts all of a squad that stands close', () => {
+  const [field, flak] = ['fieldgun', 'flak'].map((id) => {
+    const sim = baseSim({ quiet: true, base: baseWith({ w4: id }, { free: false }) }), p = gunAt(sim, 'w4').flight.position, k = 1 + 120 / Math.hypot(p.x, p.z);
+    const three = [[0, 0], [9, 0], [4, 8]].map(([x, z]) => foeAt(sim, 'hegemony', false, p.x * k + x, p.z * k + z));
+    run(sim, three, 20);
+    return three.map(({ ship }) => 1e6 - ship.dmg.hull).sort((a, b) => b - a);
+  });
+  assert.ok(flak[0] < field[0] * 0.6 && flak[0] > field[0] * 0.2, `${flak} beside ${field}`);
+  assert.ok(flak.every((d) => d > 0), `${flak}`);
 });
 
 test('the guns look in turn, never all in one step', () => {

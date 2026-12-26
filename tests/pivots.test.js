@@ -134,3 +134,17 @@ test("gunLocal is the muzzle in its ship's frame: gunPoint placed by the flight"
     assert.ok(local.applyQuaternion(ship.flight.quaternion).add(ship.flight.position).distanceTo(gunPoint(ship, g, new Vector3())) < 1e-9);
   }
 });
+
+test('a mount that rides another goes round with its yaw: its place, its muzzles, its barrel and its aim', () => {
+  const ship = shipWith({}, [[0, 1, -3], [2, 2, -2]]);
+  ship.plan.pivots[0].guns = [0];
+  ship.plan.pivots.push({ on: 0, at: [2, 2, 1], guns: [1], yaw: null, pitch: [-0.2, 1.4], rate: [3, 3], kick: 0 });
+  ship.pivots = createPivots(ship.plan);
+  ship.pivots[0].yaw = Math.PI / 2; // to its left, so what is ahead goes left and what is right goes ahead
+  assert.ok(pivotPoint(ship, 1, new Vector3()).distanceTo(world(ship, [1, 2, -2])) < 1e-9);
+  assert.ok(gunPoint(ship, 1, new Vector3()).distanceTo(world(ship, [-2, 2, -2])) < 1e-9);
+  assert.ok(barrel(ship, 1, new Vector3()).distanceTo(dirOf(ship, [-1, 0, 0])) < 1e-9);
+  const want = dirOf(ship, [1, 0.5, -1]);
+  for (let i = 0; i < 120; i++) turnPivot(ship, 1, want, 1 / 60);
+  assert.ok(barrel(ship, 1, new Vector3()).angleTo(want) < 1e-6);
+});

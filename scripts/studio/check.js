@@ -54,13 +54,14 @@ export const KIT_DIALS = {
   pitch: [-1, 1], yaw: [-1, 1], roll: [-1, 1], speed: [0, 1], boost: [0, 1], brake: [0, 1], act: [0, 1], hurt: [0, 1], kick: [0, 1],
   spin: [0, 2 * Math.PI], time: [0, 6], charge: [0, 1], recoil: [0, 1], turretYaw: [-1.6, 1.6], turretPitch: [-0.2, 1.3], turretKick: [0, 1],
   walk: [0, 3], // a crawler's two steps (shipkit/bloomground.js)
+  feed: [0, 0.9], jab: [0, 0], stride: [0, 0], low: [0, 0], tuck: [0, 0], jet: [0, 0], // an attacker's vehicle (shipkit/vehicleparts.js)
 };
 const FLOWN = ['pitch', 'yaw', 'roll', 'boost', 'brake']; // those that move a warship that flies as a fighter does
 export const KIT_BASE = { ...Object.fromEntries(Object.keys(KIT_DIALS).map((d) => [d, 0])), speed: 0.5 };
 export function kitState(v) {
   const { turretYaw, turretPitch, turretKick, ...own } = v, one = { yaw: turretYaw, pitch: turretPitch, kick: turretKick, load: 0 };
   const guns = Array.from({ length: 8 }, () => one); // yours and a raider's are `turrets`, a cruiser's and a guard's `guns` and `lamps`
-  return { ...restState(), ...own, turrets: guns, guns, lamps: guns };
+  return { ...restState(), ...own, jab: Array(5).fill(own.jab ?? 0), turrets: guns, guns, lamps: guns };
 }
 
 /**

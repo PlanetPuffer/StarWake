@@ -33,9 +33,16 @@ export const STAND_X = 285;
 /** How far (x, z) is from the strip's middle line. */
 export const offStrip = (x, z) => Math.hypot(Math.max(0, STRIP.from - x), z - STRIP.z);
 
+/** The three landing grounds outside, kept bare, `r` across the half, and the sections of wall each one faces. */
+export const LANDINGS = Object.freeze([['east', 412, -8, [2, 3, 4]], ['north', 62, -372, [4, 5, 6]], ['west', -424, 8, [7, 8]]].map(([id, x, z, faces]) => Object.freeze({ id, x, z, r: 70, faces })));
+/** The plateau's top as it grew, and how high each landing ground, made level for a dropship's length, lies on it. */
+const grownTop = (x, z) => LEVEL + 5 * baseNoise(x, z, 90, 3) * smooth(285, 340, Math.hypot(x, z)) + 0.5 * baseNoise(x, z, 30, 2);
+const LEVELLED = LANDINGS.map(({ x, z, r }) => ({ x, z, r, y: grownTop(x, z) }));
+
 /** The ground on top of the plateau, the strip's cutting in it. */
 export function topAt(x, z) {
-  const y = LEVEL + 5 * baseNoise(x, z, 90, 3) * smooth(285, 340, Math.hypot(x, z)) + 0.5 * baseNoise(x, z, 30, 2);
+  let y = grownTop(x, z);
+  for (const l of LEVELLED) y = mix(y, l.y, smooth(l.r, 48, Math.hypot(x - l.x, z - l.z)));
   if (x <= STRIP.from - 46) return y;
   const off = z - STRIP.z, floor = STRIP_DECK - 1.5, { half } = STRIP;
   return off < 0 ? mix(y, floor, smooth(-half - 35, -half - 25, off)) : mix(floor, y - 7 * smooth(120, 50, off), smooth(half + 9, half + 19, off));
@@ -119,8 +126,6 @@ export const FILL = Object.freeze([[174, 0.72, 'houses', 0], [274.5, 0.7, 'green
 export const grownBy = ({ lots, walls, spots }) => [lots, walls, spots].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0);
 /** The middle of the gate in side `i`. */
 export const gateAt = (i) => { const [a, b] = sideOf(i); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
-/** The three landing grounds outside, kept bare, `r` across the half, and the sections of wall each one faces. */
-export const LANDINGS = Object.freeze([['east', 412, -8, [2, 3, 4]], ['north', 62, -372, [4, 5, 6]], ['west', -424, 8, [7, 8]]].map(([id, x, z, faces]) => Object.freeze({ id, x, z, r: 70, faces })));
 /** How far out the town's lowest terrace reaches: a vehicle that comes this near is at the tower's foot. */
 export const TOWN_FOOT = 142;
 const TAKEN = Object.freeze([...LANDINGS.map(({ x, z, r }) => [x, z, r + 14]), ...SPOTS.map(({ x, z, r }) => [x, z, r + 5]), ...WALL.map(([x, z]) => [x, z, 22]), ...GATES.map((i) => [...gateAt(i), 36]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 19]), ...PADS.map(([x, z]) => [x, z, 14])]);
