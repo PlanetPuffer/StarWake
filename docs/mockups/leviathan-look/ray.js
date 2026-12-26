@@ -59,8 +59,8 @@ const panel = (n, keys, plates) => from(HINGES[n], (k) => {
   const up = (x, c, off) => w(x, c, 1, off), low = (x, c, off) => w(x, c, -1, off);
   for (const [corners, o] of plates) lay(k, up, corners, { nu: 4, nv: 2, rise: 0.16, ...o });
   const [a] = keys, b = keys.at(-1);
-  lay(k, low, [[a[0] + 0.25, 0.03], [b[0] - 0.15, 0.04], [b[0] - 0.15, 0.3], [a[0] + 0.25, 0.28]], { nu: 4, nv: 2, rise: 0.12, paint: 'patch' });
-  lay(k, low, [[a[0] + 0.25, 0.68], [b[0] - 0.15, 0.68], [b[0] - 0.15, 0.8], [a[0] + 0.25, 0.8]], { nu: 4, nv: 1, rise: 0.1, paint: 'patch' });
+  lay(k, low, [[a[0] + 0.25, 0.03], [b[0] - 0.15, 0.04], [b[0] - 0.15, 0.3], [a[0] + 0.25, 0.28]], { nu: 4, nv: 2, rise: 0.12, sink: 0.04, paint: 'patch' });
+  lay(k, low, [[a[0] + 0.25, 0.68], [b[0] - 0.15, 0.68], [b[0] - 0.15, 0.8], [a[0] + 0.25, 0.8]], { nu: 4, nv: 1, rise: 0.1, sink: 0.04, paint: 'patch' });
   // Ribs of armour over the flesh, past its trailing edge, and the skin hung between them.
   const span = b[0] - a[0], ribs = Math.max(2, Math.round(span / 1.45)), spots = [];
   for (let i = 0; i <= ribs; i++) {
@@ -104,7 +104,7 @@ const mid = panel(1, SPAN.slice(2, 5), [
   [[[10.3, 0.02], [15, 0.02], [15, 0.34], [10.3, 0.3]], { rise: 0.18 }],
   [[[10.3, 0.35], [15, 0.4], [14.4, 0.7], [10.3, 0.68]], { rise: 0.13, paint: 'accent' }],
 ]);
-const tip = panel(2, SPAN.slice(4), [[[[15.5, 0.02], [20, 0.05], [19.6, 0.6], [15.5, 0.68]], { rise: 0.12 }]]);
+const tip = panel(2, SPAN.slice(4), [[[[15.5, 0.02], [20, 0.05], [19.6, 0.6], [15.5, 0.68]], { rise: 0.12, sink: 0.03 }]]);
 
 /** One length of the tail from its hinge back: a girder, lapped armour over it, its cables under it. */
 const boom = (long, [w0, h0], [w1, h1], plates) => (k) => {
@@ -163,7 +163,7 @@ function pose({ beat = 0, flap = 0, lift = 0, liftR = 0, liftL = 0, fold = 0, sw
 }
 
 export const RAY = {
-  name: 'A, the Ray', pieces, pose, unit: 10, origin: true, radius: 60, flame: 9, wound: 2.4, base: { flap: 0.35, beat: 0.6, burn: 1.6, heat: 0.12 },
+  name: 'A, the Ray', pieces, pose, unit: 10, origin: true, moving: true, radius: 60, flame: 9, wound: 2.4, base: { flap: 0.35, beat: 0.6, burn: 1.6, heat: 0.12 },
   palette: EMBER,
   travel: { lift: [-0.8, 1], fold: [0, 1], cock: [0, 1], thrust: [0, 1] },
   paints: { body: 0xb4aa95, accent: 0x7d3b38, patch: 0x8c8473, dark: 0x2c292b, metal: 0x74746f, glass: 0x140d08, soot: 0x08080a, fire: 0xffb050, lamp: 0xffb050, flesh: 0x74323c, vein: 0xffa040, mark: 0x7d3b38, heat: 0xffa040 },

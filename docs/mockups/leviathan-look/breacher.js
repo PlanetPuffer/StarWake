@@ -25,14 +25,14 @@ function fore(k) {
   // The keel over its back with its watch slit, and three mortars sunk in it.
   k.hull([[-8.8, 0.3, 0.2, 0.5, 0, 4.2], [-6.4, 0.85, 0.6, 0.6, 0, 4.7], [0, 0.95, 0.65, 0.6, 0, 4.6], [5.2, 0.5, 0.4, 0.6, 0, 3.7]], { section: 'belt', smooth: true, steps: 2, paint: 'accent' });
   k.box([1.3, 0.22, 0.8], [0, 5.08, -7.0], { paint: 'glass', nose: [0.7, 1] });
-  for (const z of [-4.6, -2.7, -0.8]) k.drum([0, z], [[4.9, 0.62, 0.62, 'dark'], [5.7, 0.6, 0.6, 'metal'], [5.7, 0.42, 0.42, 'soot'], [5.2, 0.4, 0.4, 'heat'], [5.2, 0.01, 0.01, 'heat']].map(([y, ...r]) => [y, ...r]), { seg: 14, stand: [0, z * 2], both: false });
+  for (const z of [-5.2, -3.1, -1.0]) k.drum([0, z], [[4.9, 0.62, 0.62, 'dark'], [5.7, 0.6, 0.6, 'metal'], [5.7, 0.42, 0.42, 'soot'], [5.2, 0.4, 0.4, 'heat'], [5.2, 0.01, 0.01, 'heat']], { seg: 14, stand: [0, z], both: false });
   // What its hunters left in it: harpoons, one with its line still on it.
-  for (const [a, b] of [[[1.9, 3.6, 1.6], [3.9, 7.0, 3.4]], [[-1.4, 3.8, 3.2], [-2.6, 7.4, 4.0]], [[2.9, 2.6, -8.4], [5.6, 4.6, -7.2]]]) {
+  for (const [a, b] of [[[1.9, 3.6, 1.6], [3.9, 7.0, 3.4]], [[-1.4, 3.8, 3.2], [-2.6, 7.4, 4.0]], [[2.6, 2.2, -8.4], [5.6, 4.6, -7.2]]]) {
     k.rod(a, b, 0.11, { seg: 6, paint: 'metal' });
     k.rod(b.map((v, i) => v + (a[i] - v) * 0.12), b, 0.2, { seg: 6, paint: 'patch' });
   }
   // Its throat: rings of frame down to the furnace.
-  k.drum([0, 0], [[-9.5, 3.6, 3.4, 'metal'], [-9.0, 3.2, 3.0, 'flesh'], [-6.6, 2.5, 2.3, 'metal'], [-6.3, 2.2, 2.0, 'flesh'], [-4.4, 1.7, 1.6, 'heat'], [-4.4, 0.01, 0.01, 'heat']].map(([z, w, y, p]) => [-z, w, y, p]).map(([z, w, y, p]) => [-z, w, y, p]).reverse().reverse(), { seg: 18, both: false });
+  k.drum([0, 0], [[-9.5, 3.6, 3.4, 'metal'], [-9.0, 3.2, 3.0, 'flesh'], [-6.6, 2.5, 2.3, 'metal'], [-6.3, 2.2, 2.0, 'flesh'], [-4.4, 1.7, 1.6, 'heat'], [-4.4, 0.01, 0.01, 'heat']], { seg: 18, both: false });
   for (let i = 0; i < 8; i++) { const a = (i + 0.5) * (Math.PI / 4); beam(k, [[Math.sin(a) * 3.5, Math.cos(a) * 3.3, -9.3], [Math.sin(a) * 2.9, Math.cos(a) * 2.7, -7.6], [Math.sin(a) * 2.1, Math.cos(a) * 1.9, -5.4]], [[0.4, 0.4], [0.3, 0.3]], { paint: 'metal' }); }
 }
 
@@ -104,8 +104,8 @@ function flukes(k) {
   const w = k.wing([[0, 0, -1.0, 3.4, 1.4], [3.2, 0.15, 0.2, 4.4, 1.05], [7.2, 0.25, 2.8, 6.4, 0.6], [11.4, 0.1, 7.6, 9.6, 0.16]], { paint: (_, c) => (c > 0.7 ? 'flesh' : 'dark') });
   for (const u of [1, -1]) for (const m of [1, -1]) {
     const on = (x, c, off) => { const p = w(x, c, u, off); return [p[0] * m, p[1], p[2]]; };
-    lay(k, on, [[0.2, 0.02], [11, 0.05], [10.6, 0.36], [0.2, 0.3]], { nu: 5, nv: 2, rise: 0.2 });
-    lay(k, on, [[0.2, 0.36], [8.8, 0.42], [8.2, 0.7], [0.2, 0.68]], { nu: 4, nv: 2, rise: 0.14, paint: 'patch' });
+    lay(k, on, [[0.2, 0.02], [11, 0.05], [10.6, 0.36], [0.2, 0.3]], { nu: 5, nv: 2, rise: 0.2, sink: 0.03 });
+    lay(k, on, [[0.2, 0.36], [8.8, 0.42], [8.2, 0.7], [0.2, 0.68]], { nu: 4, nv: 2, rise: 0.14, sink: 0.03, paint: 'patch' });
   }
   for (const m of [1, -1]) {
     let was = null;
@@ -150,7 +150,7 @@ function pose({ split = 0, drive = 0, beat = 0, flap = 0, bend = 0, turn = 0, ro
   for (const name of lost) p[name].visible = false;
 }
 export const BREACHER = {
-  name: 'C, the Breacher', pieces, pose, unit: 10, origin: true, radius: 60, flame: 9, wound: 2.8, base: { flap: 0.5, beat: 0.8, burn: 1.6, heat: 0.12 },
+  name: 'C, the Breacher', pieces, pose, unit: 10, origin: true, moving: true, radius: 60, flame: 9, wound: 2.8, base: { flap: 0.5, beat: 0.8, burn: 1.6, heat: 0.12 },
   palette: EMBER,
   paints: { body: 0x93a1ae, accent: 0xc4b89c, patch: 0x6b7884, dark: 0x25282e, metal: 0x757d86, glass: 0x140d08, soot: 0x08080a, fire: 0xffb050, lamp: 0xffb050, flesh: 0x5e2830, vein: 0xffa040, mark: 0xb8ac93, heat: 0xffa040 },
 };

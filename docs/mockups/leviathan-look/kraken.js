@@ -108,8 +108,8 @@ function finDraw(k) {
   const w = k.wing([[0.9, 0, -14.2, -5.0, 0.8], [3.6, 0.05, -12.0, -4.2, 0.6], [7.0, 0.05, -8.2, -3.6, 0.36], [9.4, 0, -4.4, -2.6, 0.12]], { both: false, paint: (_, c) => (c > 0.72 ? 'flesh' : 'dark') });
   for (const u of [1, -1]) {
     const on = (x, c, off) => w(x, c, u, off);
-    lay(k, on, [[1.4, 0.03], [9.0, 0.06], [8.8, 0.3], [1.6, 0.3]], { nu: 5, nv: 2, rise: 0.13 });
-    lay(k, on, [[1.7, 0.36], [6.6, 0.36], [6.2, 0.68], [1.9, 0.66]], { nu: 4, nv: 2, rise: 0.1, paint: 'patch' });
+    lay(k, on, [[1.4, 0.03], [9.0, 0.06], [8.8, 0.3], [1.6, 0.3]], { nu: 5, nv: 2, rise: 0.13, sink: 0.03 });
+    lay(k, on, [[1.7, 0.36], [6.6, 0.36], [6.2, 0.68], [1.9, 0.66]], { nu: 4, nv: 2, rise: 0.1, sink: 0.03, paint: 'patch' });
   }
   let was = null;
   for (let i = 0; i <= 6; i++) {
@@ -155,7 +155,7 @@ function pose({ arms = null, open = 0, ripple = 0, beat = 0, out = {}, lost = []
 }
 
 export const KRAKEN = {
-  name: 'B, the Kraken', pieces, pose, unit: 10, origin: true, radius: 60, flame: 9, wound: 2.4, base: { ripple: 0.6, beat: 0, burn: 1.6, heat: 0.12, act: 0.15 },
+  name: 'B, the Kraken', pieces, pose, unit: 10, origin: true, moving: true, radius: 60, flame: 9, wound: 2.4, base: { ripple: 0.6, beat: 0, burn: 1.6, heat: 0.12, act: 0.15 },
   palette: EMBER,
   paints: { body: 0x93a9a4, accent: 0xc6bca2, patch: 0x6c807d, dark: 0x25292c, metal: 0x747c7c, glass: 0x140d08, soot: 0x08080a, fire: 0xffb050, lamp: 0xffb050, flesh: 0x50233a, vein: 0xffa040, mark: 0xb9b098, heat: 0xffa040 },
 };

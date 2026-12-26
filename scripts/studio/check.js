@@ -11,8 +11,8 @@
 // or jointed, pieces hung on each other and posed by the drawing (the way the mockups draw machines):
 //   { name, pieces: { key: { draw, at?, on?, stood? } }, pose(state, parts), travel: { dial: [from, to] }, base?: state, allow? }
 // The first piece with no `on` is the body everything else hangs from. `flip` a piece drawn mirrored, `object()` one that is no
-// drawing of the kit's but a THREE.Object3D (a shot, a glow: not checked, not counted). In the studio a piece's own
-// `k.move` parts are posed too (not checked), `burn`, `heat` and `hurt` (0 to 1, at a piece's
+// drawing of the kit's but a THREE.Object3D (a shot, a glow: not checked, not counted). With `moving`, a piece
+// may have `k.move` parts of its own, posed by the same state (checked at rest only); `burn`, `heat` and `hurt` (0 to 1, at a piece's
 // `wounds`, `model.wound` a unit of them) are the state's, a hinge may be hidden
 // (`visible`), and `userData.ship` is the piece as kitship.js puts it together.
 //
@@ -142,7 +142,7 @@ function readJointed(model) {
     const { k, empty: none } = watched();
     piece.draw(k);
     empty.push(...none.map((shape) => `${shape} of ${key}`));
-    if (k.parts.length) throw new Error(`${model.name}: piece ${key} of a jointed model has moving parts of its own`);
+    if (k.parts.length && !model.moving) throw new Error(`${model.name}: piece ${key} of a jointed model has moving parts of its own`);
     const stood = new THREE.Group(), hinge = new THREE.Group();
     if (piece.at) stood.position.fromArray(piece.at);
     if (piece.stood) stood.rotation.set(...piece.stood, 'YXZ');
