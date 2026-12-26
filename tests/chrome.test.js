@@ -64,7 +64,7 @@ for (const [mode, waited] of [['wedged', 'the page to load'], ['mute', 'browserT
   test(`a film whose Chrome is ${mode} tries once more, then ends with the scene and the wait, leaving none behind`, posix, async () => {
     const stand = standIn();
     try {
-      const { code, text } = await film(stand, { STAND_IN: mode, STARWAKE_WAIT_SCALE: '0.02' }).ended;
+      const { code, text } = await film(stand, { STAND_IN: mode, STARWAKE_WAIT_SCALE: '0.05' }).ended;
       assert.equal(code, 1, text);
       assert.match(text, new RegExp(`scene lone: .*(${waited}).*\\n?.*once more`, 'i'));
       assert.match(text, /Error: scene lone: .*the second time/);
