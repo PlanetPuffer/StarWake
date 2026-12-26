@@ -183,6 +183,8 @@ export const MERIDIAN = freeze({
   partMounts,
   sections: [['FORE SECTION', -270], ['MIDSHIP', 0], ['AFT SECTION', 270]].map(([name, z]) => ({ name, z })),
   fireEvery: { pdturret: 1.8 },
+  lift: 75, // how high its main batteries raise their barrels, and they follow a rival up (degrees; see sim/mainguns.js)
+  lay: 13, // …and the least they are laid up to fire: over the crown, and over each other's houses where two stand abreast
   shield: { radii: [158, 192, 226], spans: [[-395, -141], [-138, 138], [141, 395]] },
   shells: RUNS.map(({ coupling, edge }, i) => { const m = mount(SHELLS[i], 'coupling', coupling, 0); return { piece: SHELLS[i], coupling: { pos: m.pos, normal: m.up }, edge: edge.map(world) }; }),
   lane: LANE.map(world),

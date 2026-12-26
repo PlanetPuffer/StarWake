@@ -10,7 +10,6 @@ const LOFT = 9 * DEG;              // laid to fire: this over the line to the ri
 const MOST_UP = 14 * DEG;          // …and no higher than this, unless its plan's lift says so
 const HOLD_PAST = 20 * DEG;        // a mark past a battery's arc by no more than this is followed to the arc's end…
 const FIRE_PAST = 8 * DEG;         // …and by no more than this, fired at from there
-const UNDER = -30 * DEG;           // a battery that rises leaves a mark further under its deck than this to those on the ship's other face
 const MARK_HALF = 300;             // each lays on the rival's length no further than this from its middle
 const MASKED = 30 * DEG;           // see trains
 
@@ -42,6 +41,7 @@ const plans = new WeakMap();
  * The main batteries of `plan`, read off its solids once: each its `name`, `pivot` (where its barrels turn), `up`, `fwd`
  * (its rest aim), `right`, barrel `length`, its outer barrels `aside`, the `unit` it is drawn to and how deep its `foot` is (none: the common one), the arc its barrels can swing through from rest without fouling the ship
  * (`min` to `max`, yaw), how far up they go (`most`), whether they follow a rival up between shots (`rises`: its plan has a `lift`),
+ * `lay`, the least they are laid up to fire (its plan's `lay`), `least`, the lowest under its deck that a mark may lie (its plan's `leaves`: one lower is left to the batteries on the ship's other face),
  * `lifts`, the lays its line of fire was read at, `clear`, at each of those and each STEP of yaw whether that line misses its own ship, and the
  * `section` of the ship it stands in.
  */
@@ -57,7 +57,7 @@ export function mainGuns(plan) {
     const gun = {
       name: m.name, up, fwd, right: new Vector3().crossVectors(fwd, up),
       pivot: new Vector3(...barrels.center).addScaledVector(fwd, -barrels.half[2]), length: 2 * barrels.half[2], aside: barrels.aside ?? ASIDE, unit: m.unit, foot: m.foot,
-      min: -Math.PI, max: Math.PI, most, rises: Boolean(plan.lift), lifts, clear: null,
+      min: -Math.PI, max: Math.PI, most, rises: Boolean(plan.lift), lay: plan.lay ? plan.lay * DEG : READY, least: plan.leaves ? -plan.leaves * DEG : -Infinity, lifts, clear: null,
     };
     // Its own housing is no obstacle: the barrels turn in it. Nor are any barrels, which turn too, nor what lies wholly under their level, which they never point below.
     const under = (s) => (s.type === 'hull' ? Math.max(...s.corners.map((p) => _a.fromArray(p).dot(up))) : solidExtent(s.type === 'box' ? { type: 'box', half: _a.fromArray(s.half) } : { outer: s.outer ?? s.radius, half: s.half })) + _b.fromArray(s.center).sub(gun.pivot).dot(up) < -2 * BARREL;
@@ -100,7 +100,7 @@ const _lay = { yaw: 0, elev: READY, hold: READY, follows: false, clear: false };
 /**
  * How `gun` lies on a rival capital, its middle at `at` and its length along `axis` (both in the gun's ship's frame): on
  * the point of the rival's length nearest abeam of it. `yaw` its barrels' turn, held to its arc; `elev` their lay to
- * fire, LOFT over the line; `hold` their lay between shots, up the line itself if it rises (READY if not); `follows` whether it trains on it at all; `clear` whether it can fire there. With no `axis`
+ * fire, LOFT over the line and no less than its `lay`; `hold` their lay between shots, up the line itself if it rises (READY if not); `follows` whether it trains on it at all; `clear` whether it can fire there. With no `axis`
  * it only looks at the point `at`, along the line. In a holder reused by every call.
  */
 export function layOn(gun, at, axis = null) {
@@ -110,10 +110,10 @@ export function layOn(gun, at, axis = null) {
   const aim = Math.atan2(_v.dot(gun.right), _v.dot(gun.fwd));
   _lay.yaw = Math.min(gun.max, Math.max(gun.min, aim));
   const line = Math.asin(_v.normalize().dot(gun.up));
-  _lay.elev = Math.min(gun.most, Math.max(READY, line + (axis ? LOFT : 0)));
+  _lay.elev = Math.min(gun.most, Math.max(axis ? gun.lay : READY, line + (axis ? LOFT : 0)));
   _lay.hold = gun.rises ? Math.min(gun.most, Math.max(READY, line)) : READY;
   _lay.clear = Math.abs(aim - _lay.yaw) <= FIRE_PAST && bears(gun, _lay.yaw, _lay.elev);
   _lay.follows = Math.abs(aim - _lay.yaw) <= HOLD_PAST && trains(gun, _lay.yaw, _lay.elev);
-  if (gun.rises && line < UNDER) _lay.clear = _lay.follows = false;
+  if (line < gun.least) _lay.clear = _lay.follows = false;
   return _lay;
 }

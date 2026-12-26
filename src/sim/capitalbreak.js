@@ -25,7 +25,7 @@ const _wasTurn = new Quaternion();
 const _near = [];
 const NO_BODIES = Object.freeze([]);
 /** The pieces at the middle of a ship (see splitCapital). */
-const HEART = new Set(['core', 'furnace']);
+const HEART = new Set(['core', 'furnace', 'middle']);
 
 /** A way at random, evenly over the sphere, from `rng`, into `out` (as world.js's and ai.js's). */
 function randomUnit(rng, out) {
