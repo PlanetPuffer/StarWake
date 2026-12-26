@@ -51,6 +51,7 @@ function beamGun(k, rig) {
   for (const z of [-0.62, 0.62]) { slab(k, [[z - 0.12, -1.42], [z + 0.12, -1.42], [z + 0.12, -1.0], [z - 0.12, -1.0]], -4.3, 4.3, { paint: 'metal', ends: ['dark', 'dark'] }); block(k, [8.4, 0.1, 0.44], [0, -1.5, z], { paint: 'dark' }); }
   rig.act('beam', {}, () => joint(k, [0, y, 0], ({ fittings }) => { SLIDE.slide[0] = (clamp(fittings.beam.run ?? 0, -1, 1) * g.rail) / UNIT; return SLIDE; }, () => {
     block(k, [1.9, 0.34, 1.9], [0, -1.8, 0], { paint: 'dark', top: [1.1, 1] });
+    stack(k, [[-1.94, ngon(10, 0.98)], [-1.7, ngon(10, 0.98)]], { paint: 'dark', ends: ['dark', 'dark'] }); // the race it turns in
     for (const x of SIDES) block(k, [0.2, 0.5, 1.5], [x * 0.98, -1.86, 0], { paint: 'accent' });
     joint(k, [0, y, 0], ({ fittings }) => { SPUN.turn[1] = fittings.beam.yaw; return SPUN; }, () => {
       stack(k, [[-2.02, ngon(10, 0.86)], [-1.76, ngon(10, 0.8)]], { paint: 'metal', ends: ['dark', null] });
