@@ -25,7 +25,7 @@ rebuilt.
 | Ground | `sim/world.js` surface leg, `render/surface.js`, passage through the clouds (`leaveLeg`, `main.js` `passage`) | `gen/terrain.js` `planSurface`, `createTerrain`: a fixed plan beside the drawn biomes (never in `BIOMES`, which is drawn from) | `gen/baseplan.js` |
 | Ground guns | roles, looks and warnings: `ai.js`, `groundguns.js`, `groundcrew.js`, `gen/shipkit/ground.js` | whose they are: `spawnGround` stands a gun for the sector's `raiders`, `friendly` or not (a spitter is yours only as the Bloom's), so the side is handed in, for all four kinds of pilot, a pilot of no side too. Whom they shoot: `preyOf`/`markFor` look for you and your wing, and only `flak` takes a `quarry` on your side | field gun; siege gun shells |
 | Domes | `domes.js` strain, break, return | today `domeStop` stops your fire alone and every ship is pushed out: a dome of yours lets you and yours through | stopping enemy bolts, shells, beams and blasts |
-| Repair rig | its drive, its five repairs | `mendable` takes only a structure standing on open ground: yours mends guns on the wall from its foot, carriers at rest, wall and buildings; never the tower | |
+| Repair rig | its drive, its five repairs | `mendable` takes only a structure standing on open ground: yours mends guns on the wall from its foot, carriers at rest, wall and buildings, and from the yard the tower (§13, PR 6) | |
 | Dropships | the ship (`dropshipDesign`), `landingWaves`, the dropship's own guns | `landingforce.js` `send`, `glideAt`, `land` move to `sim/dropships.js`; what is set down is handed in | squads of vehicles |
 | Vehicles | `groundcrew.js` `stepDrive` (drives, leans, turns), hulls as targets (`grounded`) | its speed, now one constant (`DRIVE`) | three vehicles and what they go for |
 | What must stand | `defend.js` station: hull, shield, growth, `QUARRY_STATION`, its bar on the HUD | more than one of them, beside `sim.station`, which stays empty: `homeOf` would tie your wing to it | tower, buildings, wall |
@@ -715,7 +715,7 @@ Rulings:
 - **A gun of yours fires as its pilot's side does** (energy, kinetic or acid); with no side, kinetic. Its hull is the same whoever you fly for.
 - **The sector makes a base gun stronger as it does a wingman**, at half the raiders' rate (`wingGrowth`), hull and damage both.
 - **The field gun's first numbers**: reach 380, a shot every 3 s for 32, at 420. **The siege mortar's**: reach 700, no nearer than 60,
-  every 6 s for 45 in a blast of 24. For the second half and PR 6 to tune.
+  every 6 s for 45. Its blast and what it does are PR 6's, below.
 - **A pop-up gun's shell and a carrier's rockets fall when their mark is on the ground**, so that they clear the wall.
 - **A base's smoke gun lays one cloud at a time over what is being hit**; raiders lose what is in it, your guns see out of it.
 - **Your dome** stops what is fired from outside it, theirs alone. What is fired under it goes on, both ways. It comes back though a raider was
@@ -738,8 +738,9 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 
 - **Bigger**: a dropship more at every sector, `min(8, 4 + ⌊(s − 4) / 2⌋)`: 4, 6, 8 at 5, 8, 12 (§4's split of "both" is one more too).
   The first comes 20 s after you, a lot every 100 s, or 48 s after the last is gone. **Two that come together land on different grounds.**
-- **Raids on the base itself** (`RAIDS`): with each lot, a group of fliers (two groups from sector 7) comes for the tower, a gun and a building in
-  turn, not for you. Each raid drops 12 shells between them (16 at 12) of 60, as a siege gun's: a shot, yours or point defence's, brings one down,
+- **Raids on the base itself** (`RAIDS`): as many raids as there are lots of dropships, a group of fliers each (two from sector 7), one after another
+  from the start and ahead of the groups that come for you, go for the tower, a gun and a building in turn. So at 12 the last lots come with none.
+  Each raid drops 12 shells between them (16 at 12) of 60, as a siege gun's: a shot, yours or point defence's, brings one down,
   a dome stops it, smoke spoils its aim. Then they fight as the others do. One you hit turns on you for 4 s. They are what a fight costs whoever
   flies it: an average pilot shoots nearly every dropship down before it lands, so nothing a squad does ever reached him.
 - **Numbers**: a dropship 1.75 times an ordinary one's hull; vehicles 150, 110, 110, all growing at the raiders' own rate. A tank's shell 20, a siege
@@ -751,6 +752,12 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 - **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, three
   times from a tank at its foot or a dropship over it left alone for 25 s. **Shown**: 15 s before that the comms say `TANK AT THE TOWER · DRIVE IT OFF`
   (or `DROPSHIP`), and it pulses in a ring on the radar till you hit it. The radar over your base wears each side's mark, your guns in your colour.
+- **Your repair rig mends the tower too** *(Ruling of the coordinating session: §2 said never)*: a repair gives it 8% of its hull over 5 s, hit or not,
+  once it is under four fifths (`BASE_REPAIR`), and never past whole. The rig goes to the worst hurt thing, but to the tower first when that is under
+  half. It works from the foot of the terraces, so only from the yard, and not from spot `i3`, whose way out between the houses is too narrow.
+- **Your siege mortar** aims where the most of a squad would be in its blast of 36, and does 0.3 of its damage to those you have not hit
+  (`SIEGE.share`; any other gun 0.05). With the tower between it lobs high over it: its shells used to burst on the spire.
+- **A hit on the tower keeps its worth when whoever fired it has been shot down meanwhile.** Once the fight is won nothing of the base breaks.
 - **Defences changed**: your repair rig reaches 320, waits 1 s and mends twice as fast; your point defence fires every 1.2 s, not 0.35 (it stopped every
   shell); rocket carriers hit 1.4 times as hard.
 - **Limits changed.** An average pilot in level III gear has twice a stock ship's fire, and wins whatever a stock ship can win 8 times in 10. So the
@@ -761,18 +768,19 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 
 | Measured, 40 fights a cell, seeds 5001 on (`tests/tools/basefight.mjs`) | 5 | 8 | 12 | Wanted |
 |---|---|---|---|---|
-| Won, usual base: weak / average, of 100 | 100 / 100 | 98 / 100 | 90 / 100 | 70, 70, 60 / 90 |
-| Broken in a won fight, usual base: weak / average (skipped: 3.2, 4.4, 4.3) | 1.8 / 1.3 | 2.6 / 1.6 | 3.2 / 1.9 | 1.5 to 3 / 1 to 2 |
-| The tower's hull at the end: weak / average | 95 / 95% | 79 / 81% | 68 / 81% | 50 to 85% |
-| Everything built, average: broken; the tower | 0.2; 100% | 0.5; 93% | 0.7; 89% | 0.5 to 1.5 |
-| The base's share of an average pilot's won fight: usual / everything | 7 / 14% | 10 / 24% | 27 / 30% | 15 to 30 / 30 to 50% |
-| A won fight's middle length, average, usual base | 145 s | 213 s | 281 s | 150 / 180 to 300 s |
-| Nobody fighting, everything built: destroyed in five minutes; the tower falls at | | 38%; 245 s | 28%; 251 s | 55%; 360 s |
+| Won, usual base: weak / average, of 100 | 100 / 100 | 98 / 100 | 93 / 100 | 70, 70, 60 / 90 |
+| Broken in a won fight, usual base: weak / average (skipped: 3.2, 4.4, 4.3) | 1.8 / 1.2 | 2.6 / 1.4 | 3.2 / 1.8 | 1.5 to 3 / 1 to 2 |
+| The tower's hull at the end: weak / average | 96 / 96% | 77 / 84% | 80 / 86% | 50 to 85% |
+| Everything built, average: broken; the tower | 0.2; 100% | 0.4; 94% | 0.8; 90% | 0.5 to 1.5 |
+| The base's share of an average pilot's won fight: usual / everything | 7 / 14% | 14 / 21% | 30 / 31% | 15 to 30 / 30 to 50% |
+| A won fight's middle length, average, usual base | 145 s | 213 s | 282 s | 150 / 180 to 300 s |
+| Nobody fighting, everything built: destroyed in five minutes; the tower falls at | | 51%; 263 s | 33%; 259 s | 55%; 360 s |
+| Sitting out, everything built with its two rigs: lost, of 100 | | 100 | 100 | 90 |
 
 - **The stock ships**, a good pilot, each first gun, 40 fights a cell: 87 of 100 at sector 5 (the worst 63), 83 at 8 (the worst 60), a Mattock's
   scatter gun both times.
-- **Not held:** at sector 5 the tower ends at 95%: a second group there cost the stock ships 20 wins in 100. The base's share at 5 and 8 is
-  under 15%, and with everything built under 30%.
+- **Not held:** at sector 5 the tower ends at 96%: a second group there cost the stock ships 20 wins in 100. The base's share at 5 and 8 is
+  under 15%, and with everything built under 30% there.
 - **What more of a kind is worth**, three more at sector 8, two at 12 (one of the last two), 40 fights a row: things broken by a weak pilot, 2.6 at 8 and
   3.7 at 12 without, the tower 79 and 68%, won 98 and 90. Chance is about 0.4 of a thing, 4 of the tower's hundred, 5 of the wins.
 
@@ -786,14 +794,21 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 | Pop-up gun | 2.4, 3.2 | 76, 71% | 98 |
 | Field gun | 2.4, 3.9 | 74, 73% | 98 |
 | Rocket carrier | 2.7, 3.5 | 75, 74% | 98 |
-| Siege mortar | 2.3, 3.9 | 74, 71% | 93 |
-| Repair rig | 2.7, 3.4 | 76, 73% | 95 |
 | Point defence (one at 12) | 0.7, 2.4 | 86, 77% | 95 |
 | Beam tower (one at 12) | 2.0, 2.9 | 79, 71% | 93 |
 
-  **Not held: the repair rig and the siege mortar** do nothing these numbers show. A gun hit twice by a raid is broken before a rig comes, and what a rig may
-  never mend, the tower, is what every raid hurts; the mortar only adds to the base's share (45% at 12, 39 without).
+  The rig and the mortar were changed after that table (above) and measured again, three more, 40 fights a row, against the same fights without:
+
+| Weak pilot at 8, 12 | Broken | Tower | Won |
+|---|---|---|---|
+| Without | 2.7, 3.3 | 77, 80% | 98, 93 |
+| Repair rig | 2.6, 3.0 | 85, 79% | 98, 93 |
+| Siege mortar | 1.9, 3.0 | 75, 80% | 95, 93 |
+
+  Each helps past chance at 8, the rig the tower and the mortar what breaks; neither does at 12, where the usual base has a rig and a mortar, nor for an
+  average pilot. Both do less than a missile battery or point defence.
 - **The scripted pilots** come round level, run down a tank at the tower first, shoot a flier that keeps by them, brake onto a
   target and, their shield down, turn off the line of whoever hits them, as this repository's other hands do. They do not know a raid from other fliers.
 - **The ground's grid reaches 840 out**, not 570: ships beyond it asked the noise at every step. The fight's step is the busiest boss
   fight's own; the grid takes 40 ms longer to lay, in steps no longer than before.
+- **Frames**: `gpuframe` on High, everything built and at its fullest, 7.4 ms from over the strip and 7.8 from over the town (2.8 on Low).

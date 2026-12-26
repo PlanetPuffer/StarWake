@@ -1,7 +1,7 @@
 ### Added
 
 - **The attack on Cairn is a whole fight.** Dropships come two at a time to two sides of the town and set squads down: tanks that break
-  through the wall and make for the tower, siege guns that shell over it, flak tracks that shoot at you. Raiders come with each lot to drop
+  through the wall and make for the tower, siege guns that shell over it, flak tracks that shoot at you. Raiders come between them to drop
   shells on your tower, guns and buildings. Destroy them all and you win; lose the tower and the run is over.
 - **Your guns lay on what you hit.** They turn to a dropship or vehicle you have shot and hit it hard for eight seconds, with a ring round it.
 - **The tower takes little while you fight.** A tank or dropship left alone at it brings it down fast: the comms tell you, and it pulses on

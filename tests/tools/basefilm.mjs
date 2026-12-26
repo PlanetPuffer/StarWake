@@ -33,8 +33,8 @@ const SCENES = {
     fly: `attack(tank.ship);`, eye: BEHIND(20, 8), at: `f.position.clone().lerp(tank.ship.flight.position, 0.42)`,
   },
   raid: {
-    words: 'Raiders go for your guns: shoot them down', seconds: 7, set: `begin(); until(() => raider(), 260); foe = raider(); tough(foe, 3); chase(foe, 85); eye.copy(f.position).add(new V(0, 10, 0)).addScaledVector(nose(), -26);`,
-    fly: `if (u > 0.5 && foe.alive) { foe.dmg.hull = 1; foe.dmg.shield = 0; } if (foe.alive) attack(foe); else { sw.input.fire = false; steer(new V(0, 330, 0), 0.04); }`,
+    words: 'Raiders go for your guns: shoot them down', seconds: 6, set: `begin(); until(() => raider(), 260); foe = raider(); tough(foe, 3); chase(foe, 70); eye.copy(f.position).add(new V(0, 10, 0)).addScaledVector(nose(), -26);`,
+    fly: `if (u > 0.36 && foe.alive) { foe.dmg.hull = 1; foe.dmg.shield = 0; } if (foe.alive) attack(foe); else { sw.input.fire = false; f.throttle = 0.5; steer(new V(-60, 400, -40), 0.12); } f.position.y = Math.max(f.position.y, 285);`,
     eye: BEHIND(15, 6), at: `foe.alive ? f.position.clone().lerp(foe.flight.position, 0.7) : f.position.clone().addScaledVector(nose(), 60)`,
   },
   wall: {
@@ -90,7 +90,7 @@ const STAGE = `
   const pair = () => { const all = gliding(); return all.length >= 2 && all[0].ship.flight.position.y < 420 ? all.slice(-2) : null; };
   /** A place \`far\` behind \`p\` as seen from \`q\`, \`up\` over it and \`off\` to its side. */
   const past = (p, q, far, up, off) => { const o = new V(p.x - q.x, 0, p.z - q.z).normalize(); return new V(p.x + o.x * far - o.z * off, p.y + up, p.z + o.z * far + o.x * off); };
-  const raider = () => fight.fliers.find((e) => e.alive && e.raids?.alive && e.raids.stand?.kind !== 'tower' && e.flight.position.distanceTo(e.raids.flight.position) < 330) ?? null;
+  const raider = () => fight.fliers.find((e) => e.alive && e.raids?.alive && e.raids.stand?.kind !== 'tower' && e.flight.position.distanceTo(e.raids.flight.position) < 230) ?? null;
   const squadOf = (v) => fight.landings.find((k) => k.squad?.includes(v))?.squad ?? [v];
   const section = (v) => sim.standing.find((s) => s.stand.at === 'wall' + v.lane.way.section);
   const wallBy = (v) => { const p = v.lane.points[v.lane.breach]; return new V(p.x, 215, p.z); };
