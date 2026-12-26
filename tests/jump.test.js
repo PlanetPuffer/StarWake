@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
 import { createJump, jumpLook } from '../src/render/jump.js';
 import { JUMP, TORN } from '../src/render/jumpbeats.js';
-import { WAIT } from '../src/render/warmup.js';
+import { READY, WAIT } from '../src/render/warmup.js';
 
 const near = (a, b, keys, what) => { for (const k of keys) assert.ok(Math.abs(a[k] - b[k]) < 0.02 * Math.max(1, Math.abs(a[k])), `${what}: ${k} jumps from ${a[k]} to ${b[k]}`); };
 const FRAME = 1 / 60;
@@ -13,12 +13,11 @@ test('each part of the jump takes up where the last left off, and the sectors ch
   near(still, jumpLook('enter', 0, false), ['light', 'cover', 'tunnel', 'stars', 'stretch', 'rush', 'pull', 'back'], 'into it');
   near(jumpLook('enter', JUMP.enter, false), jumpLook('tunnel', 0, false), ['light', 'cover', 'tunnel', 'pace', 'mouth', 'stars', 'rush', 'pull'], 'into the tunnel');
   near(jumpLook('tunnel', 5, false), jumpLook('leave', 0, false), ['light', 'cover', 'tunnel', 'pace', 'mouth', 'stars', 'rush', 'pull'], 'as it opens');
-  near(still, jumpLook('launch', 0, false), ['light', 'cover', 'stars', 'stretch', 'rush', 'pull'], 'from the dock');
-  for (const phase of ['leave', 'launch']) {
-    for (const calm of [false, true]) {
-      assert.equal(jumpLook(phase, JUMP[phase], calm).light, 1, `${phase}: the sector is swapped in sight`);
-      assert.equal(jumpLook(phase, JUMP[phase] - 2 * FRAME, calm).light, 1, `${phase}: the last frame shown before the swap is not all light`);
-    }
+  near(jumpLook(null, 0, false, {}, 1), jumpLook('enter', 0, false, {}, 1), ['light', 'cover', 'stars', 'stretch', 'speed', 'rush', 'pull'], 'gathered by hand');
+  near(still, jumpLook(null, 0, false, {}, 0.02), ['stretch', 'rush'], 'as you begin to');
+  for (const calm of [false, true]) {
+    assert.equal(jumpLook('leave', JUMP.leave, calm).light, 1, 'the sector is swapped in sight');
+    assert.equal(jumpLook('leave', JUMP.leave - 2 * FRAME, calm).light, 1, 'the last frame shown before the swap is not all light');
   }
   for (const phase of ['drop', 'fade']) {
     assert.equal(jumpLook(phase, 0, false).light, 1);
@@ -27,7 +26,7 @@ test('each part of the jump takes up where the last left off, and the sectors ch
 });
 
 test('nothing in it goes back on itself, and it is short', () => {
-  const up = { enter: ['cover', 'stretch', 'pull', 'rush'], leave: ['light', 'mouth', 'pace'], launch: ['light', 'stretch', 'pull'] };
+  const up = { enter: ['cover', 'stretch', 'pull', 'rush'], leave: ['light', 'mouth', 'pace'] };
   const down = { drop: ['light', 'back', 'stretch', 'stars', 'rush'] };
   for (const [phases, way] of [[up, 1], [down, -1]]) {
     for (const [phase, keys] of Object.entries(phases)) {
@@ -43,9 +42,9 @@ test('nothing in it goes back on itself, and it is short', () => {
 });
 
 test('asked for less motion, it only fades', () => {
-  for (const phase of ['enter', 'tunnel', 'leave', 'launch', 'drop', 'fade']) {
+  for (const phase of ['enter', 'tunnel', 'leave', 'drop', 'fade', null]) {
     for (const t of [0, 0.1, 0.25, 0.4]) {
-      const look = jumpLook(phase, t, true);
+      const look = jumpLook(phase, t, true, {}, 1);
       for (const k of ['stars', 'stretch', 'speed', 'rush', 'pull', 'back', 'mouth']) assert.equal(look[k], 0, `${phase}: ${k}`);
       assert.ok(look.pace < 0.2 && look.tunnel < 0.5);
     }
@@ -60,8 +59,8 @@ function rig({ calm = false } = {}) {
   const log = [];
   const work = function* (costs) {
     for (const cost of costs) {
-      if (cost === WAIT) {
-        while (!(yield WAIT)) log.push('waits');
+      if (cost === WAIT || cost === READY) {
+        while (!(yield cost)) log.push('waits');
         log.push('hurried');
         continue;
       }
@@ -109,12 +108,46 @@ test('the next sector is made a few milliseconds a frame, and takes the screen o
 test('what has to wait waits a frame at a time, and no longer than the light', () => {
   const { jump, log, work, frames } = rig();
   let made = null;
-  jump.leave('launch', work([1, WAIT, 70, 70]), (m) => { made = m; return 'fade'; });
-  frames(JUMP.launch - 2 * FRAME);
+  jump.leave('leave', work([1, WAIT, 70, 70]), (m) => { made = m; return 'fade'; });
+  frames(JUMP.leave - 2 * FRAME);
   assert.ok(!log.includes(70) && log.filter((l) => l === 'waits').length > 10);
   assert.equal(made, null);
   frames(3 * FRAME);
   assert.deepEqual([log.slice(-3), made, jump.phase], [['hurried', 70, 70], 'the sector', 'fade']);
+});
+
+test('gathered by hand, the stars stretch with you, and the jump goes on from there', () => {
+  const { jump, frames, work } = rig();
+  jump.gather(0.5);
+  frames(FRAME);
+  const half = { ...jump.look };
+  assert.ok(half.stars > 0 && half.stretch > 0 && half.cover === 0 && half.light === 0 && jump.phase === null);
+  jump.gather(0);
+  frames(FRAME);
+  assert.deepEqual([jump.look.stars, jump.look.stretch], [0, 0], 'let go, they are as they were');
+  jump.gather(1);
+  frames(FRAME);
+  const full = { ...jump.look };
+  jump.leave('through', work([1]), () => 'drop');
+  frames(FRAME);
+  assert.ok(jump.look.stars >= full.stars * 0.99 && jump.look.stretch >= full.stretch, 'nothing lets go as the jump takes over');
+  frames(JUMP.enter + JUMP.through + JUMP.leave + JUMP.drop + 1);
+  assert.deepEqual([jump.phase, jump.look.stars], [null, 0]);
+});
+
+test('the tunnel runs on for a sector that is not ready, but not for ever', () => {
+  const slow = rig(), waits = Array(60).fill(8);
+  slow.jump.leave('through', slow.work([...waits, READY]), () => 'drop');
+  slow.frames(JUMP.enter + JUMP.through - 0.1);
+  assert.equal(slow.jump.phase, 'through');
+  slow.frames(0.3);
+  assert.equal(slow.jump.phase, 'leave', 'ready: out at the usual time');
+  const late = rig();
+  late.jump.leave('through', late.work([1, WAIT]), () => 'drop');
+  late.frames(JUMP.enter + JUMP.through + 2);
+  assert.equal(late.jump.phase, 'through', 'the GPU is still at it');
+  late.frames(4);
+  assert.notEqual(late.jump.phase, 'through');
 });
 
 test('a jump can be over at once, or given up, and leaves nothing on screen', () => {

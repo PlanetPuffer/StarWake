@@ -35,6 +35,6 @@ test("the weather, the wind and a dead ship's hull are asked for as they are to 
   const said = (what) => assert.ok(main.includes(what), what);
   said('audio.gustTell(tellSeconds(ev))');
   said('audio.groundTell(tellSeconds(ev), heard(ev.pos))'); // far off it is not heard
-  said('audio.setWind(windOn(sim) * (1 - cover))'); // the tunnel shuts it out
+  said('audio.setWind(Math.max(windOn(sim), takeoff ? takeoff.flown.wind : 0) * (1 - cover))'); // over your base too; the tunnel shuts it out
   said('if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL))');
 });

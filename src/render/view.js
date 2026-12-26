@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { inOneGo } from '../core/steps.js';
 import { createBackdrop } from './backdrop.js';
 import { createPlanet, createStar } from './bodies.js';
-import { createAsteroids } from './asteroids.js';
+import { buildAsteroids } from './asteroids.js';
 import { createSatellites } from './satellites.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
@@ -14,7 +14,8 @@ import { rimSwatches } from './ships.js';
 import { kitSwatch } from './playership.js';
 import { turretSwatch } from './turrets.js';
 import { FLAME } from './flames.js';
-import { createActors } from './actors.js';
+import { buildActors } from './actors.js';
+import { WAIT } from './warmup.js';
 import { passOver } from './outofsight.js';
 import { createCapitals } from './capital.js';
 import { createCapitalGuards, readyCrew } from './capitalguards.js';
@@ -30,7 +31,7 @@ import { createCruiserFight } from './cruiserfight.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
-import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
+import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, drawIn, openBehind, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
 import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
@@ -45,7 +46,7 @@ import { createSmokeView } from './smoke.js';
 import { bakeStormNoise } from './storm.js';
 
 const BOOST_SMOOTH = 6;
-const LEAVE_TIME = 0.4; // seconds the camera takes from the base's still view to behind the ship as it leaves, within the launch's own (jumpbeats.js); not at all with less motion
+const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
 const smoothstep = (t) => t * t * (3 - 2 * t);
 const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no jump under way (see jump.js jumpLook)
 
@@ -72,8 +73,8 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   }
   const kept = [backdrop, ...planets], forget = [];
   for (const body of kept) {
-    forget.push(gfx.bake(body.bake)); // its noise, drawn once
-    yield;
+    forget.push(gfx.bake(body.bake)); // its noise, drawn once: enough for a frame's drawing
+    yield WAIT;
   }
   const star = createStar(sim.plan.star);
   root.add(star.object);
@@ -84,11 +85,13 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   root.add(new THREE.AmbientLight(0x2a3550, 0.9));
   root.add(new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6));
 
-  const asteroids = createAsteroids(sim);
+  yield;
+  const asteroids = yield* buildAsteroids(sim);
   root.add(asteroids.object);
   yield;
   const satellites = createSatellites(sim);
   root.add(satellites.object);
+  yield;
   const wrecks = createWrecks(sim.plan.wrecks, sim.derelictHulks);
   root.add(wrecks.object);
   const dust = createSpaceDust();
@@ -116,6 +119,16 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
       dust.dispose();
     },
   };
+}
+
+/** The noise of every sky and planet drawn once, for nobody, in steps: its programs are kept (cubebake.js), and the first space of a page does not wait for them. */
+export function* warmSpace(gfx) {
+  const sky = createBackdrop({ colors: [0, 0], density: 0.5 }, 1), planet = createPlanet({ type: 'rocky', pos: [0, 0, 0], radius: 1, colors: [0, 0, 0], axis: [0, 1, 0], rings: null }, [1, 0, 0]);
+  for (const body of [sky, planet]) {
+    gfx.bake(body.bake)();
+    body.dispose();
+    yield;
+  }
 }
 
 /** Your `base` (see base.js) as a view's world: lent to its scene, and only taken out of it when the view goes. */
@@ -146,7 +159,8 @@ export function* buildView(sim, gfx, base = null) {
   const weather = sim.terrain ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust
   if (weather) root.add(weather.object);
   yield;
-  const actors = createActors(sim, root);
+  const actors = yield* buildActors(sim, root);
+  yield;
   const { effects, poseOf } = actors;
   if (sim.space) yield* bakeStormNoise();
   const spaceEvents = createSpaceEvents(sim, root, poseOf);
@@ -185,7 +199,9 @@ export function* buildView(sim, gfx, base = null) {
   let boostT = 0;
   let time = 0;
 
-  let gone = 0; // seconds since you left the base
+  let solids = null; // what the camera keeps out of over the base (basesolids.js), once it is known…
+  let aloft = false; // …and whether the ship has been clear of it all, the camera too
+  let gone = null; // seconds since the ship was set flying from the base, or null while it stands
   /** The base's still camera, or `t` (0 to 1) of the way from it to where the camera is. */
   function stillCamera(t) {
     const { eye, look, fov } = base.view, k = smoothstep(Math.min(1, t));
@@ -248,8 +264,10 @@ export function* buildView(sim, gfx, base = null) {
         p.position.addScaledVector(heading, -jump.back);
         for (const mate of sim.wing) actors.meshOf(mate)?.position.addScaledVector(heading, -jump.back);
       }
-      if (base) stillCamera(0);
-      else updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+      updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+      if (solids && !aloft) aloft = openBehind(camera, p.position, solids.clear) === 1; // till it is well off the strip the deck is no wall behind it
+      if (aloft) drawIn(camera, rig, p.position, solids.clear, dt);
+      if (base && (gone === null || gone < LEAVE_TIME)) stillCamera(gone === null ? 0 : (gone += dt) / LEAVE_TIME);
       if (sim.deadShip && !keepOutOfWalls(camera, rig, p.position, sim.deadShip, dt)) p.visible = false;
       shakeCamera(camera, shake, time);
       const range = player.target?.alive && player.hasLead ? player.lead.distanceTo(player.flight.position) : CONVERGE_RANGE; // as the crosshair is placed (hud.js)
@@ -289,7 +307,7 @@ export function* buildView(sim, gfx, base = null) {
     mesh.userData.setEngines(FLAME.boost);
     if (!jump.calm) boostT += (1 - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
     updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
-    if (base) stillCamera(jump.calm ? 0 : (gone += Math.min(dt, 1 / 30)) / LEAVE_TIME);
+    if (base && gone < LEAVE_TIME) stillCamera((gone += dt) / LEAVE_TIME);
     streaks.update(dt, boostT, playerParams.boostSpeed);
     if (jump.cover < 1) {
       world.update(time, camera, gfx.quality, hazards?.dust);
@@ -328,6 +346,10 @@ export function* buildView(sim, gfx, base = null) {
       const look = world.nextLook?.();
       if (look) landmark?.paint(look);
     },
+    /** The ship standing at the base is flown from here on, and seen from behind: the camera comes round to it, or with `calm` is there at once. */
+    fly(calm) { gone = calm ? LEAVE_TIME : 0; },
+    /** What stands there is `known` (basesolids.js): the camera keeps out of it. */
+    mind(known) { solids = known; },
     beforeStep() {
       actors.beforeStep();
       capitals.beforeStep();

@@ -26,6 +26,8 @@ export const lowerBrink = (a) => brink(a) + 74 + 34 * baseNoise(Math.cos(a) * 50
 export const edgeX = (z) => { let x = 0; while (Math.hypot(x, z) < brink(Math.atan2(z, x))) x += 2; return x; };
 /** The strip's far end, out in the air, and the height of its deck. */
 export const STRIP_END = edgeX(STRIP.z) + STRIP.past, STRIP_DECK = LEVEL - STRIP.deep;
+/** How high your ship's middle stands on it. */
+export const STANDS = STRIP_DECK + 1.7;
 /** How far (x, z) is from the strip's middle line. */
 export const offStrip = (x, z) => Math.hypot(Math.max(0, STRIP.from - x), z - STRIP.z);
 

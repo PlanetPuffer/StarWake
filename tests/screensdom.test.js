@@ -260,6 +260,16 @@ test('the pause screen has the frame rate beside the quality, named as it is set
   assert.equal(button.textContent, 'Frame rate: 60');
 });
 
+test('paused over your base, before the run has started, the way back is to the hangar', () => {
+  const root = screenMarkup(), nothing = () => {}, screens = createScreens(root, { onStart: nothing, onResume: nothing, onQuality: nothing, onFrameRate: nothing, onLoadout: nothing, onEndRun: nothing, onContinue: nothing, onCapital: nothing, onChooseSide: nothing, onBindings: nothing });
+  const says = (id) => root.querySelector(id).textContent;
+  screens.showPause(null);
+  assert.deepEqual([says('#btn-endrun'), root.querySelector('#btn-loadout').hidden], ['Back to the hangar', true]);
+  assert.ok(/nothing is lost/.test(root.querySelector('.screen-sub').textContent) && !/seed/.test(root.querySelector('.screen-sub').textContent));
+  screens.showPause(7);
+  assert.deepEqual([says('#btn-endrun'), root.querySelector('#btn-loadout').hidden], ['End run', false], 'in a run it is as it was');
+});
+
 test('the pause screen says when ending the run would lose the battle', () => {
   const { root, screens } = chooser();
   const sub = () => root.querySelector('.screen-sub').textContent;

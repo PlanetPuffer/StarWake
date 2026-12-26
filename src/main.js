@@ -7,6 +7,7 @@
 //   playing → the loop runs
 //   aboard  → landed in a bay of your side's capital: the loop runs, the bay panel is open, the cursor free
 //   route   → through a warp gate: the warp tunnel and the route screen's cards (sim frozen, cursor free)
+//   takeoff → flying off your base before the run starts (see sim/takeoff.js)
 //   jump    → on the way to a sector, from the route screen or the dock, while it is made (see render/jump.js)
 //   paused  → Esc, losing pointer lock, or leaving the window/tab
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
@@ -15,12 +16,12 @@
 import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
-import { buildView, createView } from './render/view.js';
-import { FREE_START, ON_STRIP, STRIP_VIEW, createBase } from './render/base.js';
+import { buildView, createView, warmSpace } from './render/view.js';
+import { FREE_START, ON_STRIP, STRIP_VIEW, buildBase } from './render/base.js';
 import { BASE_STATES, BASE_VIEWS } from './render/base/showing.js';
 import { createCityView } from './ui/cityview.js';
 import { createJump } from './render/jump.js';
-import { warmUp } from './render/warmup.js';
+import { warmUp, workOn } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
 import { burnsAt } from './sim/spaceevents.js';
 import { BREATH } from './sim/maelstromfight.js';
@@ -40,6 +41,8 @@ import { BOSS_DRAW, advanceRun, bossPool, createRun, endRun, foldLeg, leavingLos
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
+import { TAUGHT, brokenIn, tookOff } from './sim/base.js';
+import { SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
 import { bayModel, fetchAboard, hurryAboard, mendAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
@@ -66,7 +69,7 @@ import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, scoreText, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
-import { arrivalMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
+import { arrivalMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
@@ -100,10 +103,14 @@ const OPEN_GUNS = 0.3; // how much further levelled your guns sound with a Switc
 const LOCK_SHAKE = { time: 0.16, amount: 0.5 }; // s, and of a full shake: the view as those wings lock
 const CREAK_EVERY = 0.13; // seconds between the creaks of a Grafter's tendril while it pulls
 const SKY_UP = new Vector3(0, 1, 0);
+const LEAD_RATE = 1.3; // rad/s: the view comes round this fast to the way a ship taking off flies by itself, or round something
+const NUDGE = Object.freeze({ kept: 0.95, hand: 0.012 }); // how much of a turn of the aim still counts a step on, and the radians that are a hand on it, not a knock of the table
+const CLOUD_SHAKE = 0.12; // of a full shake, in the thick of a cloud
 const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
 /** The tuning panel's key list: the debug keys, then the two bound keys it is handy to see there. */
 const panelKeys = () => [...DEBUG_KEYS, [keyText('sound'), 'Sound on / off'], [keyText('tuning'), 'Open / close this panel']];
 
+const led = new Vector3();
 const canvas = document.getElementById('game');
 // The save slots (the dock's Saves panel) exist only when serve.mjs served this page; the published build has none.
 let changedSinceStart = false; // storage changed after startup: the page has progress worth an autosave when it closes
@@ -158,11 +165,14 @@ let passage = null; // sim seconds into a passage through a planet's atmosphere 
 let pauseOnArrival = false; // a pause asked for during a jump, which has nothing to pause: it holds as the sector is reached
 let domeTaught = false; // the run has shown shieldedText, on your first hit on a shield dome
 
+let takeoff = null; // the take-off under way, or null (see launch)
+
 /** The page mirrors the mode so CSS can hide the flight-only HUD on the other screens. */
 function setMode(m) {
   mode = m;
   document.body.dataset.mode = m;
-  input.active = m === 'playing'; // the mouse only turns the aim while flying
+  document.body.toggleAttribute('data-ashore', takeoff !== null); // the run has not begun: none of its figures show
+  input.active = m === 'playing' || m === 'takeoff'; // the mouse only turns the aim while flying
 }
 
 const liveRun = () => run !== null && !run.over;
@@ -248,20 +258,53 @@ function show(next, made = null, place = null) {
   last?.dispose();
   if (!place) base?.rest();
   wasBoosting = false;
-  audio.setMusic(sim.seed, sim.plan.environment);
+  if (mode !== 'takeoff') audio.setMusic(sim.seed, sim.plan.environment);
 }
 
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
 
-/** Your ship on your base's strip, behind the title and the hangar. */
-function showBackdrop(state = base?.state ?? FREE_START) {
-  base ??= createBase(gfx);
-  base.show(state);
+const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
+let opening = null; // the steps that make the backdrop behind the title, until it is there
+
+/** Your ship on your base's strip. */
+function shipAtBase() {
   const at = createSim({ seed: randomSeed(), tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress) });
   at.player.flight.position.set(...ON_STRIP.position);
   at.player.flight.quaternion.setFromAxisAngle({ x: 0, y: 1, z: 0 }, ON_STRIP.yaw);
-  show(at, null, base);
+  return at;
+}
+
+/** Your ship there, behind the title and the hangar. */
+function showBackdrop(state = base?.state ?? FREE_START) {
+  if (opening) raiseBackdrop(true);
+  base.show(state);
+  base.settle(STRIP_VIEW.eye); // drawn once and left: the land you flew away from is made again now
+  show(shipAtBase(), null, base);
   frame(0, 1); // places the camera so the screen sits over the base
+}
+
+/** The first backdrop of the page, made in steps with the title up. */
+function* makeBackdrop() {
+  base = yield* buildBase(gfx);
+  yield* base.showing(FREE_START);
+  const at = shipAtBase(), made = yield* buildView(at, gfx, base);
+  yield* warmSpace(gfx);
+  yield* warmUp(gfx, made);
+  return { sim: at, view: made };
+}
+
+/** Go on making it for a part of a frame, or (`hurry`) to the end; it comes into sight whole. */
+function raiseBackdrop(hurry = false) {
+  if (!opening) return;
+  const step = workOn(opening, 10, { hurry });
+  if (!step.done) {
+    requestAnimationFrame((now) => raiseBackdrop(now > BACKDROP_BY));
+    return;
+  }
+  opening = null;
+  show(step.value.sim, step.value.view, base);
+  frame(0, 1);
+  canvas.classList.add('shown');
 }
 
 /**
@@ -289,11 +332,12 @@ function announceSector() {
 
 /**
  * The current sector of `r`, a run, made ready to be seen in steps while a jump is drawn (see jump.js). Its first step is
- * taken here: what opens with it (a raid's capital ship, a battle's fleets) is made ready with the rest.
+ * taken here: what opens with it (a raid's capital ship, a battle's fleets) is made ready with the rest. `known`: its
+ * sim, made already, its music to come later.
  */
-function* makeSector(r) {
-  const next = sectorSim(r);
-  audio.setMusic(next.seed, next.plan.environment); // from here, for from the dock the sound starts with the click
+function* makeSector(r, known = null) {
+  const next = known ?? sectorSim(r);
+  if (!known) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
   const made = yield* buildView(next, gfx);
   made.beforeStep();
@@ -304,23 +348,29 @@ function* makeSector(r) {
 }
 
 /**
- * Off to the current sector of `r` by a jump, from the tunnel ('leave') or the dock ('launch'). Until it is reached the
- * run and the sim are still those of the sector left, so leaving the page banks that one, whole.
+ * Off to the current sector of `r` by a jump, out of the tunnel ('leave') or in and through it ('through'). Until it is
+ * reached the run and the sim are still those of the sector left, so leaving the page banks that one, whole. `steps`: the
+ * sector already being made.
  */
-function jumpTo(r, from) {
+function jumpTo(r, from, steps = makeSector(r)) {
   const torn = from === 'leave' && r.leg === 'trap'; // a jump trap takes you out of the tunnel on the way (see snare.js)
   if (torn) from = 'torn';
   setMode('jump');
   pauseOnArrival = false;
-  input.requestLock(); // now, while the click counts as the player's asking…
+  if (!input.locked) input.requestLock(); // now, while the click counts as the player's asking…
   audio.resume(); // …and a browser lets sound start
-  jump.leave(from, makeSector(r), arrive);
+  jump.leave(from, steps, arrive);
   loop.setPaused(false);
   loop.start();
 }
 
 /** The next sector is ready behind the light: it takes the screen, and is flown from here. How it comes into sight: see createJump. */
 function arrive(made) {
+  if (takeoff) {
+    takeoff = null;
+    progress = { ...progress, base: tookOff(progress.base) }; // the run has started
+    saveProgress();
+  }
   run = made.run;
   show(made.sim, made.view);
   announceSector();
@@ -608,9 +658,11 @@ function frame(dt, alpha, interval = null) {
   if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
   jump.update(dt);
   hearJump(jump.phase, sim.opening !== null);
-  const wash = passage === null ? 0 : entryLevel(passage);
+  if (mode === 'takeoff') makeAhead();
+  const wash = takeoff ? takeoff.flown.wash : passage === null ? 0 : entryLevel(passage), rough = takeoff ? wash * CLOUD_SHAKE : wash;
+  if (takeoff) takeoff.shut = wash === 1;
   shook = Math.max(0, shook - dt);
-  const events = view.frame(dt, alpha, aim.quaternion, Math.max(wash, LOCK_SHAKE.amount * (shook / LOCK_SHAKE.time)), jump.look, input.fire || input.secondary || lessMotion.matches);
+  const events = view.frame(dt, alpha, aim.quaternion, Math.max(rough, LOCK_SHAKE.amount * (shook / LOCK_SHAKE.time)), jump.look, input.fire || input.secondary || lessMotion.matches);
   if (mode === 'route') routeScreen.update(dt);
   const cleared = events.some((e) => e.type === 'waveClear'), arrivals = hearArrivals(events, sim);
   for (const ev of events) route(ev, cleared, arrivals);
@@ -621,7 +673,7 @@ function frame(dt, alpha, interval = null) {
   wasBoosting = boosting;
   const { cover } = jump.look; // the tunnel shuts your engines and the wind out with the sector
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
-  audio.setWind(windOn(sim) * (1 - cover));
+  audio.setWind(Math.max(windOn(sim), takeoff ? takeoff.flown.wind : 0) * (1 - cover));
   hearStorm.listen(sim);
   hearOrgan.listen(sim);
   hearGhost.listen(sim);
@@ -686,6 +738,10 @@ function step(dt) {
   if (mode === 'route' || mode === 'jump') return; // the sim waits in the warp while the route is chosen and the next sector made
   const t0 = probe ? performance.now() : 0;
   view.beforeStep();
+  if (mode === 'takeoff') {
+    stepTakeoff(dt);
+    return;
+  }
   if (sim.terrain) aim.level(SKY_UP, AIM_LEVEL_RATE, dt);
   if (sim.player.landing) aim.reset(sim.player.flight.quaternion); // the stick is the game's: the view looks where the ship does
   const controls = controlsFromInput(input, aim, sim.player, sim.playerParams, dt);
@@ -714,12 +770,13 @@ function stopPlaying(hush = audio.suspend) {
 /** Pause, in flight or aboard (the bay panel, or the dock over it, closes under the pause screen; Resume opens the bay panel again). */
 function pause() {
   if (mode === 'jump') pauseOnArrival = true;
-  if (mode !== 'playing' && mode !== 'aboard') return;
+  if (mode !== 'playing' && mode !== 'aboard' && mode !== 'takeoff') return;
   bay.close();
   if (dock.isOpen) dock.close();
   setMode('paused');
   stopPlaying();
-  screens.showPause(sim.seed, leavingLoses(run, sim));
+  if (takeoff) screens.showPause(null);
+  else screens.showPause(sim.seed, leavingLoses(run, sim));
   if (document.pointerLockElement) document.exitPointerLock(); // Esc lets go of it itself; a rebound pause key does not
 }
 
@@ -729,7 +786,7 @@ const landed = () => sim.player.landing?.phase === 'aboard' && !sim.opening;
 /** Fly on: in flight with the mouse locked, or, landed, aboard with the bay panel open. */
 function play() {
   const aboard = landed();
-  setMode(aboard ? 'aboard' : 'playing');
+  setMode(aboard ? 'aboard' : takeoff ? 'takeoff' : 'playing');
   panel.close();
   screens.hide();
   audio.resume();
@@ -917,8 +974,137 @@ function launch() {
   way = [];
   sightings = {};
   domeTaught = false;
-  view.setWarp(); // out of the still sector behind the dock
-  jumpTo(next, 'launch');
+  takeOff(next);
+}
+
+/**
+ * The start of `next`, a run just made: your ship flies off the strip it stands on, over your base for as long as you like, and
+ * out into space (sim/takeoff.js). Until its first sector takes the screen (arrive) the run is not begun: `run` is still the
+ * last one, banked, so leaving the page or turning back loses nothing.
+ */
+function takeOff(next) {
+  if (opening) raiseBackdrop(true);
+  const { player, playerParams } = sim;
+  takeoff = {
+    next, solids: null, over: null, // over: space over the base, ready to be flown in
+    shut: false, // whether the frame on screen is nothing but cloud
+    first: sectorSim(next), space: spaceSim(), // the first sector's sim and that space's: each takes a moment, spent while nothing moves yet
+    making: 'solids', steps: base.solids(), // what is being made: what stands on the base, then 'space', then the first 'sector'
+    flown: createTakeoff({ flight: player.flight, params: playerParams, solids: () => takeoff.solids }),
+    aimed: player.flight.quaternion.clone(), nudged: 0, // the aim as it was left; how far a hand has turned it of late
+    taught: progress.base.starts < TAUGHT,
+  };
+  view.fly(lessMotion.matches);
+  aim.reset(player.flight.quaternion);
+  hud.clear();
+  setMode('takeoff');
+  audio.resume();
+  audio.engineStart();
+  if (!input.locked) input.requestLock();
+  teach('strip');
+  const broken = brokenIn(base.state);
+  if (broken) hud.show(hurtMessage(broken));
+  loop.setPaused(false);
+  loop.start();
+}
+
+/** What the comms say of this part of the take-off, in a pilot's first ones. */
+const teach = (part) => { if (takeoff.taught) hud.show(takeoffMessage(part)); };
+
+const makeNext = (making, steps) => Object.assign(takeoff, { making, steps });
+
+/** A few ms of a frame of the take-off on what comes next, never more than one view beside the one on screen. */
+function makeAhead() {
+  const { flown: { phase, late }, making, steps } = takeoff;
+  if (!steps) return;
+  const step = workOn(steps, phase === 'dash' || phase === 'cloud' ? 8 : 3, { hurry: late, last: takeoff.shut }); // in the cloud nothing is seen to stop
+  if (!step.done) return;
+  makeNext(null, null);
+  if (making === 'space') takeoff.over = step.value;
+  else {
+    takeoff.solids = step.value;
+    view.mind(step.value);
+    if (phase !== 'strip') makeNext('space', makeSpace(takeoff.space)); // not before: from the strip you may yet go straight to the first sector
+  }
+}
+
+/** Space over your base, with nobody about: its sim, and that made ready to be seen in steps, as a sector is. */
+const spaceSim = () => spaceOver(createSim({ seed: SPACE_OVER, tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress), bare: { rocks: [] } }));
+function* makeSpace(over) {
+  const made = yield* buildView(over, gfx);
+  yield* warmUp(gfx, made);
+  return { sim: over, view: made };
+}
+
+/** One step of the take-off under your hand, or by itself. */
+function stepTakeoff(dt) {
+  const { flown, aimed } = takeoff;
+  let turned = aim.quaternion.angleTo(aimed); // by the mouse, since the last step
+  if (flown.phase === 'air' || flown.phase === 'cloud') aim.level(SKY_UP, AIM_LEVEL_RATE, dt);
+  aimed.copy(aim.quaternion);
+  const controls = controlsFromInput(input, aim, sim.player, sim.playerParams, dt);
+  turned += aim.quaternion.angleTo(aimed); // by the cursor and the keys
+  takeoff.nudged = takeoff.nudged * NUDGE.kept + turned;
+  for (const { type } of flown.step(dt, controls, controls.brake || takeoff.nudged > NUDGE.hand)) TAKEOFF_EVENTS[type]();
+  if (mode !== 'takeoff') return;
+  if (flown.overcast && takeoff.over) enterSpace();
+  const { lead } = flown;
+  if (lead) aim.leash(lead, Math.max(0, aim.forward(led).angleTo(lead) - LEAD_RATE * dt)); // the view comes round to where the ship is going
+  aimed.copy(aim.quaternion);
+  jump.gather(flown.gathered);
+}
+
+const TAKEOFF_EVENTS = {
+  /** Boost held on the strip: straight to the first sector. */
+  dash() {
+    makeNext('sector', makeSector(takeoff.next, takeoff.first));
+  },
+  lift() {
+    audio.liftOff();
+    teach('air');
+    if (!takeoff.steps) makeNext('space', makeSpace(takeoff.space));
+  },
+  cloud: () => audio.intoCloud(),
+  away: startRun,
+};
+
+/** The cloud leaves you in space, over the planet. */
+function enterSpace() {
+  const { sim: over, view: made } = takeoff.over;
+  takeoff.over = null;
+  show(over, made);
+  takeoff.flown.rise(over.player.flight);
+  makeNext('sector', makeSector(takeoff.next, takeoff.first));
+  teach('space');
+}
+
+/** Away to the first sector: what is made of it goes on being made in the tunnel. */
+function startRun() {
+  if (takeoff.making !== 'sector') scrapAhead();
+  const { next, first, steps } = takeoff;
+  audio.setMusic(first.seed, first.plan.environment);
+  view.setWarp();
+  jumpTo(next, 'through', steps ?? makeSector(next, first));
+}
+
+/** Give up what is being made: a view half made is made whole, to be freed. */
+function scrapAhead() {
+  const { steps, making, over } = takeoff;
+  if (making === 'space' || making === 'sector') workOn(steps, 0, { hurry: true }).value.view.dispose();
+  over?.view.dispose();
+  makeNext(null, null);
+  takeoff.over = null;
+}
+
+/** Back to the hangar from the pause screen, with the run not begun. */
+function turnBack() {
+  scrapAhead();
+  takeoff = null;
+  jump.stop();
+  setMode('hangar');
+  audio.finish();
+  showBackdrop();
+  openHangar();
 }
 
 /**
@@ -987,7 +1173,7 @@ function takeRoute(card, flown) {
 }
 
 function openTuning() {
-  if (mode !== 'playing' && mode !== 'paused') return;
+  if ((mode !== 'playing' && mode !== 'paused') || takeoff) return; // it tunes a run
   setMode('tuning');
   stopPlaying();
   screens.hide();
@@ -1005,7 +1191,7 @@ function setWatched(on) {
 
 /** Show the frozen frame again after something cleared the canvas or changed what it shows (resize, quality change). */
 function redrawIfStill() {
-  if (mode !== 'playing') view.redraw();
+  if (mode !== 'playing' && mode !== 'takeoff') view?.redraw();
 }
 
 /** The player's volume as the sliders, M or the corner button now have it (see volume.js), kept. */
@@ -1307,6 +1493,7 @@ const city = createCityView(document.getElementById('cityview'), {
   },
 });
 function viewCity() {
+  if (opening) raiseBackdrop(true);
   setMode('cityview');
   dock.setWatched(false); // its ship stands still while unseen
   city.open(STRIP_VIEW);
@@ -1385,7 +1572,7 @@ const screens = createScreens(document.getElementById('screen'), {
     screens.setFrameRate(frameRate);
   },
   onLoadout: openLoadout,
-  onEndRun: finishRun,
+  onEndRun: () => (takeoff ? turnBack() : finishRun()),
   onContinue: () => leaveRunOver('shop'),
   onCapital: () => leaveRunOver('capital'),
   onChooseSide(id) {
@@ -1579,7 +1766,7 @@ window.addEventListener('keydown', (e) => {
 });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
-  if (hadLock && !locked && (mode === 'playing' || mode === 'jump')) pause(); // aboard, the mouse is let go on purpose
+  if (hadLock && !locked && (mode === 'playing' || mode === 'jump' || mode === 'takeoff')) pause(); // aboard, the mouse is let go on purpose
   hadLock = locked;
 });
 window.addEventListener('blur', () => {
@@ -1596,12 +1783,13 @@ window.addEventListener('pagehide', finishRun);
 window.addEventListener('pagehide', () => { if (changedSinceStart) autosave(true); });
 window.addEventListener('resize', redrawIfStill);
 
-showBackdrop();
 const lastRun = mergeSummary(storage.get('lastRun', null));
 if (lastRun) {
   setMode('summary');
   screens.showSummary(lastRun, { still: true });
 } else screens.showTitle(progress.best);
+opening = makeBackdrop();
+requestAnimationFrame(() => raiseBackdrop()); // with the title up first
 
 /** Run `fn` (a hook's) and leave the loop as it was: reaching a sector starts it, and a tool may be holding it. */
 function held(fn) {
@@ -1619,8 +1807,14 @@ window.starwake = {
   get mode() { return mode; },
   /** The jump between sectors (see render/jump.js). */
   jump,
-  /** Debug (the tools): a jump under way over at once, the sector it was off to on screen. */
-  settleJump: () => held(() => jump.finish()),
+  /** Debug (the tools): a take-off or a jump under way over at once, the sector it was off to on screen. */
+  settleJump: () => held(() => {
+    if (takeoff && mode === 'takeoff') startRun();
+    jump.finish();
+  }),
+  get takeoff() { return takeoff?.flown ?? null; },
+  /** Debug (the tools): whether all the land behind the hangar is there. */
+  get landWhole() { return base.whole; },
   /** Debug (the screenshot tool, gpuframe): your base in one of BASE_STATES, from the strip or one of BASE_VIEWS. */
   showBase(state, from = null) {
     showBackdrop(BASE_STATES[state]);

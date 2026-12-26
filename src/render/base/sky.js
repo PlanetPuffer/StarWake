@@ -20,6 +20,18 @@ export function createSky(horizon, sunDir, most) {
         float puff = fbm(vec2(p.x * 15.0, p.y * 24.0)) + 0.45 * fbm(vec2(p.x * 46.0, p.y * 70.0) + 4.0);
         return smoothstep(-0.03, 0.06, top * (0.35 + 1.05 * puff) - p.y) * smoothstep(-0.01, 0.035, p.y);
       }
+      vec3 clouded(vec3 c, vec2 p, float up) { // c with the clouds over it at p
+        float high = smoothstep(0.42, 0.75, fbm(vec2(p.x * 2.2 + p.y * 5.0, p.y * 17.0))) * smoothstep(0.05, 0.3, up);
+        c = mix(c, vec3(0.6, 0.55, 0.64), high * 0.5);
+        float thick = p.y < 0.63 ? tower(p) : 0.0; // none stands higher
+        if (thick > 0.0) {
+          float shade = clamp(0.5 + 1.5 * (thick - tower(p + vec2(-0.022, 0.02))) + 1.3 * p.y, 0.0, 1.0);
+          float lump = fbm(vec2(p.x * 24.0, p.y * 36.0));
+          vec3 cloud = mix(vec3(0.3, 0.29, 0.47), vec3(0.8, 0.69, 0.61), smoothstep(0.2, 0.95, shade * 0.6 + lump * 0.75) * smoothstep(-0.03, 0.075, p.y));
+          c = mix(c, mix(uHorizon, cloud, smoothstep(-0.012, 0.03, p.y)), thick * 0.95);
+        }
+        return c;
+      }
       void main() {
         float turn = (vAt.x - 0.5) * 6.2831853, rise = ${LOW} + ${SPAN} * pow(max(vAt.y, 0.0), ${BEND}); vec3 d = vec3(sin(turn) * cos(rise), sin(rise), -cos(turn) * cos(rise)); float up = max(d.y, 0.0);
         vec3 c = mix(uHorizon, vec3(0.15, 0.24, 0.54), 1.0 - exp(-up * 9.0));
@@ -33,15 +45,7 @@ export function createSky(horizon, sunDir, most) {
           c = mix(c, c + vec3(0.42, 0.34, 0.36), band * (1.0 - face * step(0.0, e.y)) * clear);
         }
         vec2 p = vec2(atan(d.x, -d.z), asin(clamp(d.y, -1.0, 1.0)));
-        float high = smoothstep(0.42, 0.75, fbm(vec2(p.x * 2.2 + p.y * 5.0, p.y * 17.0))) * smoothstep(0.05, 0.3, up);
-        c = mix(c, vec3(0.6, 0.55, 0.64), high * 0.5);
-        float thick = p.y < 0.63 ? tower(p) : 0.0; // none stands higher
-        if (thick > 0.0) {
-          float shade = clamp(0.5 + 1.5 * (thick - tower(p + vec2(-0.022, 0.02))) + 1.3 * p.y, 0.0, 1.0);
-          float lump = fbm(vec2(p.x * 24.0, p.y * 36.0));
-          vec3 cloud = mix(vec3(0.3, 0.29, 0.47), vec3(0.8, 0.69, 0.61), smoothstep(0.2, 0.95, shade * 0.6 + lump * 0.75) * smoothstep(-0.03, 0.075, p.y));
-          c = mix(c, mix(uHorizon, cloud, smoothstep(-0.012, 0.03, p.y)), thick * 0.95);
-        }
+        c = mix(clouded(c, p, up), clouded(c, p - vec2(6.2831853, 0.0), up), smoothstep(2.5, 3.1415, p.x)); // behind, where the round closes, one end passes into the other
         gl_FragColor = vec4(sqrt(c), 1.0);
       }`;
   const uniforms = { uHorizon: { value: horizon.clone() }, uMoon: { value: new THREE.Vector3(-0.16, 0.098, -0.98).normalize() } };

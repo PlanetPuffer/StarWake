@@ -33,6 +33,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
 
   const bakes = createBakes(canvas, renderer); // after the renderer, whose own listener readies it for them
 
+  const met = new WeakSet(); // the programs asked what is asked of each once (see meet)
   const tried = new WeakSet(); // the programs a warming draw has drawn with
   /** The programs that what shows in `part` was last compiled to. */
   const programsOf = (part) => {
@@ -66,17 +67,26 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     /**
      * Compile every material in `part` of `scene` (all of it, unless told), hidden ones included, for the target
      * `render` draws into (the quality's own buffer): a shader compiled for another target is a different program, and
-     * would compile again on first use.
+     * would compile again on first use. Returns how many new programs the GPU was sent for it.
      */
     compile(scene = gfx.scene, part = scene) {
-      const target = renderer.getRenderTarget();
+      const target = renderer.getRenderTarget(), { programs } = renderer.info, had = programs.length;
       renderer.setRenderTarget(frames[gfx.quality].target);
       renderer.compile(part, camera, scene);
       renderer.setRenderTarget(target);
       readiness.sent();
+      return programs.length - had;
     },
     /** Whether the GPU has every program asked for so far, asked once a frame; one not ready yet would hold up the frame that draws with it. */
     compiled: readiness.now,
+    /** Ask one program not yet met what three asks at its first draw, its errors and its uniforms: a question each, and each waits for the GPU's process. False with none left. */
+    meet() {
+      const program = renderer.info.programs.find((p) => !met.has(p));
+      if (!program || renderer.getContext().isContextLost()) return false; // lost, it has no answers
+      met.add(program);
+      program.getUniforms();
+      return true;
+    },
     /** Whether every program `part` draws with, compiled, has been drawn with before (by `warm`). */
     tried: (part) => programsOf(part).every((p) => tried.has(p)),
     /**

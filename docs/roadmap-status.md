@@ -298,6 +298,8 @@ private in a commit, a PR or a doc.
 | The Talon's nose: the raked prow | "I like B for the nose" | `capital-look-design` |
 | The war map is a place: the Compact always left and blue, the Hegemony always right and orange | "It should still be the color of the side" | `war-map-design` |
 | A home planet, Cairn, on no side, that you build up and defend: nine buildings, a town that grows by itself and mends itself, 2 to 16 defending ships | "I want a home planet, now this planet is not on a side"; "I like look 2"; "Cairn is good" | `home-planet-design`; approved to build ("Cairn looks good", 25 December), PR 1 of 11, the place, being built |
+| Starwake is a computer game: no phone or touch design, work or checks | "Uhh don't worry about the game on a phone" | `build-rules.md` |
+| The take-off lets you fly the city for as long as you like; climbing into the clouds leaves | "Or just let us fly the city?", then "Perfect" | `2026-12-25-home-planet-design.md` §7 |
 
 **Bosses and capital ships** (the owner, 2026-12-24)
 
