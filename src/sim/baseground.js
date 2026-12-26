@@ -1,7 +1,7 @@
 // The ground your base stands on, as a fight there has it: the grass on the plateau's top, where the land's own shape
 // (gen/baseplan.js BASE_PLAN) has the rock 26 under it. Looked up from a grid, as the ground's noise is too dear to ask for
 // at every step of every ship.
-import { BASE_PLAN, brink, topAt } from '../gen/baseplan.js';
+import { BASE_PLAN, SPOTS, brink, drivable, topAt } from '../gen/baseplan.js';
 import { createTerrain } from '../gen/terrain.js';
 
 const HALF = 570, CELL = 6; // the grid's half side round the tower, and the units between the heights kept
@@ -22,14 +22,89 @@ export function* layFloor(terrain) {
   };
 }
 
-/** The base's surface for a sim: createTerrain's, with its grass for its ground. */
+const LANE_HALF = 400, LANE_CELL = 5, LANES = (2 * LANE_HALF) / LANE_CELL + 1; // the grid ways are found on
+const LANE_ROOM = 7.2, BY_GUN = 16; // units a way keeps clear on either side of walls and houses (a rig's own room, see groundcrew.js), and of a spot's middle
+const WAY_ENDS = 45; // and a way ends no further than this from where it was to go
+const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+/**
+ * The ways round the base's walls and houses for what drives there: `wayTo(ax, az, bx, bz)`, the corners of the shortest
+ * from the open ground nearest the one to that nearest the other of what can be driven to from there; null when that is
+ * further than WAY_ENDS from it. The last asked for is kept.
+ */
+function layLanes() {
+  const part = new Int32Array(LANES * LANES), from = new Int32Array(LANES * LANES), queue = new Int32Array(LANES * LANES);
+  const at = (i) => [(i % LANES) * LANE_CELL - LANE_HALF, Math.floor(i / LANES) * LANE_CELL - LANE_HALF];
+  /** Goes out from `start` over what is open, each square met told `seen(square, the one before)`, till that is true. */
+  const spread = (start, fresh, seen) => {
+    queue[0] = start;
+    for (let head = 0, tail = 1; head < tail; head++) {
+      const i = queue[head], x = i % LANES, z = Math.floor(i / LANES);
+      for (const [dx, dz] of NEXT) {
+        const u = x + dx, v = z + dz, k = v * LANES + u;
+        if (u < 0 || v < 0 || u >= LANES || v >= LANES || !fresh(k)) continue;
+        if (seen(k, i)) return;
+        queue[tail++] = k;
+      }
+    }
+  };
+  // Each open square's `part`: 1 up, one number for all that can be driven to from it; 0 where nothing may drive.
+  for (let i = 0; i < part.length; i++) {
+    const [x, z] = at(i);
+    part[i] = drivable(x, z, LANE_ROOM) && SPOTS.every((s) => Math.hypot(s.x - x, s.z - z) > BY_GUN) ? -1 : 0;
+  }
+  for (let i = 0, parts = 0; i < part.length; i++) {
+    if (part[i] !== -1) continue;
+    part[i] = ++parts;
+    spread(i, (k) => part[k] === -1, (k) => { part[k] = parts; });
+  }
+  /** The open square nearest (x, z), of `among` alone when given. */
+  const nearest = (x, z, among = 0) => {
+    let best = -1, gap = Infinity;
+    for (let i = 0; i < part.length; i++) {
+      if (part[i] === 0 || (among && part[i] !== among)) continue;
+      const d = ((i % LANES) * LANE_CELL - LANE_HALF - x) ** 2 + (Math.floor(i / LANES) * LANE_CELL - LANE_HALF - z) ** 2;
+      if (d < gap) { gap = d; best = i; }
+    }
+    return gap < WAY_ENDS ** 2 ? best : -1;
+  };
+  const straight = ([ax, az], [bx, bz]) => {
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 3);
+    for (let i = 1; i < n; i++) {
+      const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
+      if (!drivable(x, z, LANE_ROOM) || SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < BY_GUN)) return false;
+    }
+    return true;
+  };
+  let asked = [-1, -1], told = null;
+  return function wayTo(ax, az, bx, bz) {
+    const start = nearest(ax, az), end = start < 0 ? -1 : nearest(bx, bz, part[start]);
+    if (end < 0) return null;
+    if (start === asked[0] && end === asked[1]) return told;
+    from.fill(-1);
+    from[start] = start;
+    if (start !== end) spread(start, (k) => part[k] > 0 && from[k] < 0, (k, i) => { from[k] = i; return k === end; });
+    const all = [at(end)];
+    for (let i = end; i !== start;) all.push(at(i = from[i]));
+    all.reverse();
+    const corners = [all[0]];
+    for (let i = 0; i < all.length - 1;) { // on to the furthest it can see
+      let k = all.length - 1;
+      while (k > i + 1 && !straight(all[i], all[k])) k--;
+      corners.push(all[i = k]);
+    }
+    asked = [start, end];
+    return told = corners.map(([x, z]) => Object.freeze({ x, z }));
+  };
+}
+
+/** The base's surface for a sim: createTerrain's, with its grass for its ground, and `open(x, z, w)`, whether something `w` across the half may drive there, and `wayTo` (see layLanes). */
 export function createBaseTerrain() {
   const land = createTerrain(BASE_PLAN), laying = layFloor(land);
   let laid = laying.next();
   while (!laid.done) laid = laying.next();
   const floor = laid.value;
   return {
-    ...land, heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < HALF && Math.abs(z) < HALF ? null : land.liquidAt(x, z)),
+    ...land, open: drivable, wayTo: layLanes(), heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < HALF && Math.abs(z) < HALF ? null : land.liquidAt(x, z)),
     normalAt: (x, z, out) => out.set(floor(x - EPS, z) - floor(x + EPS, z), 2 * EPS, floor(x, z - EPS) - floor(x, z + EPS)).normalize(),
   };
 }

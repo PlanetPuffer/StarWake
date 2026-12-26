@@ -190,7 +190,7 @@ export function* buildBase(gfx) {
     for (const [x, y, z, R] of all('fires')) works.add(halo([x, y, z], R));
     const smoke = all('smoke');
     if (smoke.length) works.add(createSmoke(smoke, sunDir, noise.map.texture));
-    for (const { id, x, y, z, yaw } of all('guns')) {
+    if (!state.fight) for (const { id, x, y, z, yaw } of all('guns')) { // (in a fight they are ships of the sim's)
       const plan = planShip(createRng(3), id), gun = buildShipMesh(plan, { ...PAINT }, { ground: true });
       gun.position.set(x, y + (GROUND[id].foot * plan.radius) / GROUND[id].reach, z);
       gun.rotation.y = yaw + Math.PI;

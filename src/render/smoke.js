@@ -12,7 +12,7 @@ import { bakeStormNoise, stormNoise } from './storm.js';
 import { sunDirection } from './surface.js';
 import { glowTexture } from './textures.js';
 
-const CLOUDS = 2;       // drawn at once: one sent for you and one for your wing (see sim/smoke.js send)
+const CLOUDS = 2, OVER_BASE = 1; // drawn at once: one sent for you and one for your wing (see sim/smoke.js send), over your base one of its own
 const BOMBS = 4;
 const SPARKS = 4;       // …and the places marked for them
 const CLEAR = 45;
@@ -149,7 +149,7 @@ export function createSmokeView(sim, root, scene, effects) {
       uNoise: { value: stormNoise() }, uSun: { value: sunDirection(sim.terrain.plan) }, uHaze: { value: new THREE.Color() },
       uFog: { value: new THREE.Vector2(1e6, 2e6) }, uFine: { value: 1 },
     };
-    for (let i = 0; i < CLOUDS; i++) {
+    for (let i = 0; i < (sim.baseFight ? OVER_BASE : CLOUDS); i++) {
       const own = { uAt: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() }, uHalf: { value: new THREE.Vector3() }, uWay: { value: new THREE.Vector3(1, 0, 0) } };
       for (const k of ['uOpen', 'uTear', 'uGone', 'uAge', 'uInside', 'uSteps']) own[k] = { value: 0 };
       const mesh = new THREE.Mesh(box, new THREE.ShaderMaterial({ uniforms: { ...shared, ...own }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }));
