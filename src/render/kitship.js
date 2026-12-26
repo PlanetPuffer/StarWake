@@ -23,11 +23,11 @@ function nightPaint(palette, c) {
   return { body, accent: c(palette.accent).multiplyScalar(0.7), patch: body.clone().multiplyScalar(1.45) };
 }
 
-/** The colours of `palette` (gen/palettes.js wornPalette) by paint; `night`: a ship painted mostly in the side's dark. */
-export function paintsOf(palette, { night = false } = {}) {
+/** The colours of `palette` (gen/palettes.js wornPalette) by paint; `night`: a ship painted mostly in the side's dark; `grown`: one with a skin of its own grown over it, in the side's colour, its fibres lit as its lamps are. */
+export function paintsOf(palette, { night = false, grown = false } = {}) {
   const c = (hex) => new THREE.Color(hex), dark = c(palette.dark).lerp(c(0x59616c), 0.3), engine = c(palette.engine ?? palette.glow);
   const { body, accent, patch } = night ? nightPaint(palette, c) : { body: c(palette.body), accent: c(palette.accent), patch: c(palette.patch) };
-  return { body, accent, patch, dark, metal: dark.clone().lerp(c(0x9aa3ae), 0.45), glass: c(0x0a1118), soot: c(0x07080a), fire: engine.clone().lerp(c(0xffffff), 0.12), lamp: engine, flesh: c(0x4a2a5e), vein: c(0x46b8a4), mark: c(palette.mark ?? palette.accent), bar: c(BAR_PAINT), heat: dark.clone().multiplyScalar(0.8) };
+  return { body, accent, patch, dark, metal: dark.clone().lerp(c(0x9aa3ae), 0.45), glass: c(0x0a1118), soot: c(0x07080a), fire: engine.clone().lerp(c(0xffffff), 0.12), lamp: engine, flesh: grown ? accent : c(0x4a2a5e), vein: grown ? engine : c(0x46b8a4), mark: c(palette.mark ?? palette.accent), bar: c(BAR_PAINT), heat: dark.clone().multiplyScalar(0.8) };
 }
 
 let panels = null;

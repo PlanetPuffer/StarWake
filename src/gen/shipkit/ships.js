@@ -4,10 +4,11 @@
 // engines' drawn size, `band` where a marking's bands go round its hull ({ z, len }: their middle and the stretch they
 // keep to) and `bar(n)` which draws its n-th kill bar. Turrets stand where the sim has them. `night`: painted dark. `act`:
 // where its own motion stands with nothing flying it (0 if not given); `mouthAt(act)`: where its right gun's mouth is, if
-// that motion moves it; `clear`: further places no flesh is to grow ({ at, u } each, as a seat).
+// that motion moves it; `grown`: a skin grown over it (kitship.js paintsOf); `clear`: further places no flesh is to grow ({ at, u } each, as a seat).
 
 import { foldingArm } from './shelf.js';
 import { grafter } from './grafter.js';
+import { starwake } from './starwake.js';
 import { switchblade } from './switchblade.js';
 
 /** A kill bar's width, height and depth, and the most there are (as gen/playerlook.js puts in the plan). */
@@ -474,4 +475,4 @@ function shepherd(k) {
   };
 }
 
-export const DRAW = { wayfarer, ironclad, interceptor, gunship, tendership, nightjar, mattock, shepherd, grafter, switchblade };
+export const DRAW = { wayfarer, ironclad, interceptor, gunship, tendership, nightjar, mattock, shepherd, grafter, switchblade, starwake };

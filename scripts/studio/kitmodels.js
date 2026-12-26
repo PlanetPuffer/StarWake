@@ -53,7 +53,17 @@ function raiderShow(role, side, alt) {
   return { kind: 'raider', role, side, alt };
 }
 
-const DESIGNS = Object.keys(DRAW);
+/** The Starwake, its breath and its wounds' plates taken through their travel as well: bare, then with every primary and every secondary there is, four at a time. */
+const PLATES = { travel: { breath: [0, 2], tornR: [0, 6], tornL: [0, 6] }, base: { breath: 0, tornR: 0, tornL: 0 } };
+const STARWAKES = [
+  { ...yours('starwake'), ...PLATES },
+  ...Object.keys(PRIMARIES).map((id, i) => {
+    const all = Object.keys(SECONDARIES), four = [0, 1, 2, 3].map((n) => all[(i + n * 2) % all.length]);
+    return { ...yours('starwake', { ...loadout(id, four), secondarySlots: 4, shield: { id: 'bulwark' }, moduleSlots: 3, modules: [{ id: 'drone' }, { id: 'coolant' }, { id: 'repair' }] }), ...PLATES, name: `starwake with ${id}, ${four.join(', ')}` };
+  }),
+];
+
+const DESIGNS = Object.keys(DRAW).filter((id) => id !== 'starwake');
 const FITTED = { ...loadout('rail', ['seeker', 'mines']), shield: { id: 'bulwark' }, moduleSlots: 2, modules: [{ id: 'drone' }, { id: 'coolant' }] };
 
 /** A turret's barrels run back into its house as they fire and lift, and its house turns down in its ring: as the check names them, by the height of each hinge. */
@@ -105,6 +115,7 @@ const LAID = { rocketcarrier: { turretPitch: [0.1, 1.31] }, smokegun: { turretPi
 
 const ALL = [
   ...DESIGNS.map((id) => yours(id)),
+  ...STARWAKES,
   { ...yours('wayfarer', FITTED), name: 'wayfarer with a shield and modules' },
   ...Object.keys(PRIMARIES).map((id) => weapon(`gun ${id}`, id, [])),
   ...Object.keys(SECONDARIES).map((id) => weapon(`secondary ${id}`, 'pulse', [id])),

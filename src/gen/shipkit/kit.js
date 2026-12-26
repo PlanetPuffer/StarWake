@@ -259,6 +259,17 @@ export function createKit({ fine = true } = {}) {
     put(list, both, undefined, ends ? [...cap(rows[0], paint), ...cap(rows[1], paint)] : []);
   }
 
+  /**
+   * A skin over `rows` of points, each as long as the next, in paint `paint(row, column)` (or one name): a shape of a
+   * drawing's own. Closed on itself, it faces out; an open one faces `way` ([x, y, z]). `ends`: the paint of its first
+   * and last rows' flat ends, if they have any.
+   */
+  function drape(rows, { paint = 'body', both = false, way = null, ends = [null, null] } = {}) {
+    const name = typeof paint === 'function' ? paint : () => paint, list = skin(rows, rows.map((r, i) => r.map((p, j) => (way ? [p[0], p[2]] : [j * 0.3, i * 0.3]))), name);
+    const faces = way ? list.reduce((s, [a, b, c]) => { const n = cross(sub(b, a), sub(c, a)); return s + n[0] * way[0] + n[1] * way[1] + n[2] * way[2]; }, 0) : 0;
+    put(list, both, undefined, [...(ends[0] ? cap(rows[0], ends[0]) : []), ...(ends[1] ? cap(rows.at(-1), ends[1]) : [])], Math.sign(faces));
+  }
+
   /** Any other geometry in one paint: the game's own parts (a shield's and a module's, gen/hardware.js). */
   function other(geometry, paint) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry, p = g.attributes.position.array, uv = g.attributes.uv?.array;
@@ -384,7 +395,7 @@ export function createKit({ fine = true } = {}) {
   /** `draw()` only on the fine ship: what is too small to see from far off. */
   const detail = (draw) => { if (fine) draw(); };
   const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
-  const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, other }).map(([name, draw]) => [name, piece(draw)]));
+  const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, drape, other }).map(([name, draw]) => [name, piece(draw)]));
   return { fine, ...pieces, place, turned, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
 }
 

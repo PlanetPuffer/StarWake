@@ -12,6 +12,7 @@ import { hardwareParts } from './hardware.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
 import { GROUND } from './shipkit/ground.js';
 import { SMOKE_PITCH } from './shipkit/smokegun.js';
+import { GUN as STARWAKE_GUN } from './shipkit/starwake.js';
 import { mouthAt } from './shipkit/switchblade.js';
 import { planThrusters } from './thrusters.js';
 import { arsenalPlan } from './warships/arsenal.js';
@@ -34,7 +35,8 @@ import { MIRROR_R, PRISM_REACH, SHIP_REACH, prismPlan, prismShipPlan } from './w
 export const OVARCH_GROWN = 33;
 
 export const ROLE_RADIUS = {
-  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], starwake: [9.8, 9.8], // there is one
+  dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
@@ -749,6 +751,34 @@ function grafterDesign(r, loadout) {
         collar: collarAt(hull, -len * 0.3),
       },
       module: [-1, 1].map((side) => ({ at: [side * w * 0.2, topAt(hull, w * 0.2, len * 0.36) - SINK, len * 0.36], dir: 1 })),
+    },
+  };
+}
+
+/**
+ * The Starwake (its kit drawing: shipkit/starwake.js): a broad heavy fighter, two engines through its wing. There is one,
+ * clean on both sides, so the seed gives it nothing; its size is its drawing's, unit for unit, and its guns stand where the drawing's do.
+ */
+function starwakeDesign() {
+  const hull = part('hull', 'chamfer', [2.2, 1.35, 12.6], [0, 0.05, -0.4], { taper: [0.12, 0.6] });
+  const parts = [
+    hull,
+    part('cockpit', 'chamfer', [0.8, 0.5, 3.6], [0, 0.75, -2.8], { material: 'glass', taper: [0.4, 0.7] }),
+    plate('wing', [[0.6, -4.2], [1.7, -1.9], [4.3, 0], [7.3, 3], [7.3, 5], [0.6, 4.6]], 0.45, -0.1, { mirror: true }),
+    part('rail', 'chamfer', [0.64, 0.5, 4.4], [7.4, -0.1, 3.8], { mirror: true, taper: [0.3, 0.7] }),
+    fin('fin', [[0, 0], [2.25, 1.8], [2.25, 2.9], [0, 2.3]], 0.17, [2.75, 0.5, 2.7], 0.37, { mirror: true, material: 'accent' }),
+  ];
+  const engine = nacelle(parts, [2.55, 0.02, 1.9], 0.84, 7.6, { material: 'dark' }), [x, y, z] = STARWAKE_GUN;
+  return {
+    design: 'starwake', parts, engines: pair(...engine), reach: ROLE_RADIUS.starwake[0],
+    hardpoints: {
+      guns: [{ at: [x, y, z + 1.1], len: 1.1, r: 0.09, rings: 2 }], unit: 2,
+      secondary: [
+        { at: [5.78, 0.17, 2], mirror: true, dir: 1 }, { at: [7.4, 0.14, 3.55], mirror: true, dir: 1 },
+        { at: [0, 0.44, 4.72], dir: 1 }, { at: [2.55, 0.78, 0.85], mirror: true, dir: 1 },
+      ],
+      shield: { tip: [6.7, 0.1, 3], edge: [[3.4, 0.12, -0.3], [3.4, 0.12, 0.6]], flank: { at: [7.72, -0.1, 3.7], h: 0.5, d: 1.5, yaw: 0 }, collar: collarAt(hull, 5) },
+      module: [-1.6, 0.4, 2.4].map((d) => ({ at: [0, -0.52, d], dir: -1 })),
     },
   };
 }
@@ -1925,7 +1955,7 @@ function gearDesign(r) {
 const DESIGNS = {
   droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign],
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
-  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign], switchblade: [switchbladeDesign],
+  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign], switchblade: [switchbladeDesign], starwake: [starwakeDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [(r, loadout, form = 3) => carrierPlan(form)], turret: [turretDesign], hangar: [hangarDesign],

@@ -82,7 +82,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   function assemble(built) {
     use(built);
     if (!paints) {
-      paints = paintsOf(palette, { night: built.night });
+      paints = paintsOf(palette, { night: built.night, grown: built.grown });
       state.act = built.act;
     }
     wounds ??= woundsFrom(built.wounds, createRng(seed).fork('wounds'), built.woundUnit);

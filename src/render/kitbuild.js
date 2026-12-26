@@ -136,11 +136,11 @@ const seatsOf = (made) => [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x,
 
 /**
  * Builds `spec`'s ship, the fine one or the far one, a slice at a time; returns `{ geometry, flames, parts, ranges,
- * anchors, muzzles, act, mounts, flame, halo, band, night, wounds, woundUnit }`: `ranges` the triangles [from, to) of the hull and of each slot
+ * anchors, muzzles, act, mounts, flame, halo, band, night, grown, wounds, woundUnit }`: `ranges` the triangles [from, to) of the hull and of each slot
  * (`primary`, `secondary-1`, `shield`, `module-1`…, `bars`), `anchors` where each slot's labels point, `muzzles(act)` where
  * its shots leave with its own motion at `act`, `act` where that rests, `mounts` where a raider's turrets stand, `halo` the
  * widest its glow stands far off, `wounds` where its hull may be wounded and `woundUnit` how big they are to the
- * Wayfarer's. A raider has no `ranges`, `anchors`, `act`, `band` or `night`.
+ * Wayfarer's. A raider has no `ranges`, `anchors`, `act`, `band`, `night` or `grown`.
  */
 function build(spec, fine) {
   if (spec.warship) return shapeSteps(spec.warship); // a boss drawn whole (warship.js), by its design (gen/warships): it has no far one
@@ -225,7 +225,7 @@ function* buildFitted(spec, fine) {
     if (made.mouthAt && act !== stood) [mouths, stood] = [mouthsOf([made.mouthAt(act)]), act];
     return mouths;
   };
-  return { users: 0, geometry, flames, parts: k.parts, ranges, anchors, muzzles, act: made.act ?? 0, mounts: null, flame: made.flame, halo: WIDEST_HALO, band: made.band, night: made.night, wounds, woundUnit: woundUnit(spec) };
+  return { users: 0, geometry, flames, parts: k.parts, ranges, anchors, muzzles, act: made.act ?? 0, mounts: null, flame: made.flame, halo: WIDEST_HALO, band: made.band, night: made.night, grown: made.grown, wounds, woundUnit: woundUnit(spec) };
 }
 
 const RAIDER_FLAME = 0.35;  // a raider's engines' drawn size, a share of its radius

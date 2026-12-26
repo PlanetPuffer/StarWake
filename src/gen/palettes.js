@@ -42,6 +42,8 @@ const WORN = {
     { body: 0x8a8c6e, accent: 0xc9b27a, patch: 0x6e7880, glow: 0x9ffff0, dark: 0x26271f },  // olive, sand
   ],
 };
+/** The Starwake's own paint flown for no side: pale plates, a deep teal skin grown over them, its lights warm. */
+export const STARWAKE_BARE = Object.freeze({ body: 0xd3d2cb, accent: 0x3d5a66, patch: 0x747b86, glow: 0xffe0a8, dark: 0x2a2d33, finish: 'worn', glare: 0.3 });
 const WORN_FINISH = { finish: 'worn', glare: 0.3 };
 
 /**
