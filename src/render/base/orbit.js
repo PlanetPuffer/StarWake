@@ -6,12 +6,15 @@ const DEG = Math.PI / 180;
 /**
  * What it goes round and where it may go: bearings from +x towards +z (the strip lies at about 45 degrees), `rise` the
  * angle above the middle, `range` the distance from it. Within `rise` and `range` it is over everything built and short
- * of the plateau's brink looking wrong, and no more than `high` above the middle: higher is in the cloud, all washed out. `way`: seconds to get there; `turn`: seconds of the slow turn, at `rate` rad/s.
+ * of the plateau's brink looking wrong, and no more than `high` above the middle: higher is in the cloud, all washed out. Nearer than `near.from`, it goes round the tower no longer: what it looks at slides out to the ring the defences
+ * stand on, on your side of the tower (`near.out` from the middle, `near.down` lower), so turning goes along them; it looks
+ * down more steeply there (`near.rise` at least), over the walls and roofs. `way`: seconds to get there; `turn`: seconds of the slow turn, at `rate` rad/s.
  */
 export const CITY = Object.freeze({
   middle: Object.freeze([0, LEVEL + 45, 20]), fov: 48,
   start: Object.freeze({ bearing: 55 * DEG, rise: 22 * DEG, range: 440 }),
-  rise: Object.freeze([20 * DEG, 56 * DEG]), range: Object.freeze([240, 500]), high: 230,
+  rise: Object.freeze([20 * DEG, 56 * DEG]), range: Object.freeze([120, 500]), high: 230,
+  near: Object.freeze({ from: 260, out: 225, down: 37, rise: 36 * DEG }),
   way: 2.6, turn: 60, rate: 3.5 * DEG,
 });
 
@@ -25,12 +28,19 @@ export function createOrbit(from, { calm = false } = {}) {
   let gone = calm ? CITY.way : 0;    // seconds of the way there
   let turned = calm ? CITY.turn : 0; // seconds of the slow turn
 
+  /** How far it has left the middle for the ring, 0 to 1, as near as `range_`. */
+  const nearness = (range_) => smoothstep(clamp((CITY.near.from - range_) / (CITY.near.from - CITY.range[0]), [0, 1]));
   /** `up`, kept within the limits as far off as the camera is. */
-  const risen = (up) => clamp(up, [CITY.rise[0], Math.min(CITY.rise[1], Math.asin(Math.min(1, CITY.high / range)))]);
-  /** Where a camera `range_` from the middle, at that bearing and rise, stands. */
+  const risen = (up) => clamp(up, [CITY.rise[0] + (CITY.near.rise - CITY.rise[0]) * nearness(range), Math.min(CITY.rise[1], Math.asin(Math.min(1, CITY.high / range)))]);
+  /** What a camera `range_` off at that bearing looks at. */
+  function centre(bearing_, range_) {
+    const k = nearness(range_), [x, y, z] = CITY.middle;
+    return [x + Math.cos(bearing_) * CITY.near.out * k, y - CITY.near.down * k, z + Math.sin(bearing_) * CITY.near.out * k];
+  }
+  /** Where a camera `range_` from what it looks at, at that bearing and rise, stands. */
   function stands(bearing_, rise_, range_) {
-    const flat = Math.cos(rise_) * range_;
-    return [CITY.middle[0] + Math.cos(bearing_) * flat, CITY.middle[1] + Math.sin(rise_) * range_, CITY.middle[2] + Math.sin(bearing_) * flat];
+    const flat = Math.cos(rise_) * range_, [x, y, z] = centre(bearing_, range_);
+    return [x + Math.cos(bearing_) * flat, y + Math.sin(rise_) * range_, z + Math.sin(bearing_) * flat];
   }
   // Where it starts, seen from the middle: the way there goes round the city, never through it, wherever you pull it.
   const off = from.eye.map((v, i) => v - CITY.middle[i]);
@@ -46,8 +56,9 @@ export function createOrbit(from, { calm = false } = {}) {
       const to = (a, b, by) => a + (b - a) * by;
       // Up first and round after: low down and far round at once would be in among the walls.
       // (at the very start the strip view's own numbers, not their way through the trigonometry)
-      const eye = k === 0 ? [...from.eye] : stands(to(begin.bearing, bearing, k * k), to(begin.rise, rise, k * (2 - k)), to(begin.range, range, k));
-      return { eye, look: mix(from.look, CITY.middle, k), fov: from.fov + (CITY.fov - from.fov) * k };
+      const round = to(begin.bearing, bearing, k * k), far = to(begin.range, range, k);
+      const eye = k === 0 ? [...from.eye] : stands(round, to(begin.rise, rise, k * (2 - k)), far);
+      return { eye, look: mix(from.look, centre(round, far), k), fov: from.fov + (CITY.fov - from.fov) * k };
     },
     update(dt) {
       if (gone < CITY.way) gone += dt;

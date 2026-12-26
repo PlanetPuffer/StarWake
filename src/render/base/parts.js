@@ -19,7 +19,7 @@ export const L = { heart: lamp(2.0, 1.12, 0.62), gold: lamp(1.9, 1.2, 0.62), rai
 
 /** What a piece of the base is drawn into: its shapes, its lights and its hanging green, and what else it asks for: defences, ships, soot, smoke and fires. */
 export function createSite() {
-  return { s: createSoup(), glow: createSoup(), vines: createSoup(), guns: [], burns: [], smoke: [], fires: [], ships: [], heart: null };
+  return { s: createSoup(), glow: createSoup(), vines: createSoup(), guns: [], burns: [], smoke: [], fires: [], ships: [], rim: [], heart: null };
 }
 /** `draw()` with everything it puts down, lights and greenery too, stood at `at` and turned by `yaw`. */
 export const within = (c, at, yaw, draw) => c.s.stand(at, yaw, () => c.glow.stand(at, yaw, () => c.vines.stand(at, yaw, draw)));
@@ -28,8 +28,15 @@ export function berth(c, id, at) { const [a, b] = [c.s.at(at), c.s.at([at[0], at
 export const hash = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
 
 // ---------- the land's own ----------
-/** Cliffs in broken steps from `edge(a)` down: `rows` of [out, down]; where the strip leaves the rock its top is cut away. */
-function cliff(c, edge, top, rows, { seg = 420, salt = 0 } = {}) {
+/** How far under its place the top's lip is drawn (see sinkRim). */
+const RIM_SINK = 1.2;
+/**
+ * The lip of the top drawn under the grass, whose triangles sag below `topAt`: left at its height it showed through them in
+ * white flakes. For the drawing only, once what is solid has been taken from the points as they were.
+ */
+export function sinkRim(c) { for (const y of c.rim) c.s.pos[y] -= RIM_SINK; }
+/** Cliffs in broken steps from `edge(a)` down: `rows` of [out, down]; where the strip leaves the rock its top is cut away. `lip`: its first row lies on the drawn ground. */
+function cliff(c, edge, top, rows, { seg = 420, salt = 0, lip = false } = {}) {
   const at = (i, j) => {
     const a = (i / seg) * TAU, [out, down] = rows[j], face = Math.round((a * edge(a)) / 17), rib = hash(face, salt) - 0.5, small = hash(Math.round((a * edge(a)) / 6), salt + j) - 0.5;
     const deep = Math.min(1, down / 12), r = edge(a) + out * (0.75 + 0.6 * hash(Math.round(face / 2), salt + 7 + Math.floor(j / 2))) + deep * (rib * 15 + small * 5 + 16 * f(Math.cos(a) * 400, Math.sin(a) * 400, 70, 2));
@@ -40,7 +47,8 @@ function cliff(c, edge, top, rows, { seg = 420, salt = 0 } = {}) {
   };
   const grid = Array.from({ length: seg + 1 }, (_, i) => rows.map((_, j) => at(i % seg, j)));
   for (let i = 0; i < seg; i++) for (let j = 0; j < rows.length - 1; j++) {
-    const ledge = rows[j + 1][1] - rows[j][1] < 4 && j > 0;
+    const ledge = rows[j + 1][1] - rows[j][1] < 4 && j > 0, from = c.s.pos.length;
+    if (lip && j === 0) c.rim.push(from + 1, from + 10, from + 16); // the y of the quad's corners on the lip: its first, and its last twice
     c.s.quad(grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j], ledge && hash(Math.round(i / 5), j + salt) > 0.25 ? P.moss : P.rock);
     if (ledge && hash(i, j + salt + 3) > 0.62) hang(c, grid[i][j + 1], grid[i + 1][j + 1], 5 + 13 * hash(i, j), 0.6);
   }
@@ -59,7 +67,7 @@ export function hang(c, a, b, long, out = 0.35) {
 }
 /** The mountain's cliffs, and boulders broken from them, on the top where `free(x, z, w)` and at their foot. */
 export function cliffs(c, r, free) {
-  cliff(c, brink, topAt, [[-3, 0], [0, 1.5], [2, 15], [3, 30], [15, 31.5], [18, 46], [19, 58], [33, 60], [37, 78], [44, 116]], { salt: 1 });
+  cliff(c, brink, topAt, [[-3, 0], [0, 1.5], [2, 15], [3, 30], [15, 31.5], [18, 46], [19, 58], [33, 60], [37, 78], [44, 116]], { salt: 1, lip: true });
   cliff(c, lowerBrink, () => LOWER + 1, [[-26, -1], [0, 1], [3, 14], [5, 27], [16, 29], [19, 44], [31, 46], [36, 62], [52, 92]], { salt: 20, seg: 440 });
   // Boulders broken from it, on the top and at its foot.
   for (let i = 0; i < 330; i++) {

@@ -693,3 +693,11 @@ Rulings:
 Measured on High, the machine busy with other builds: `gpuframe`'s `base` 6.8 ms, `basewall` 7.6, `basecity` 8.3, `basedrop` 8.0.
 `jumpframes --visit`, four visits: 13.8 s in with hands off, 3.6 s from the click with Boost held (2.3 s of it held); no part lost
 more than 3 frames, and the ordinary jump after each no more than 1.
+
+### Three touches after
+
+- The cliffs' lip is drawn 1.2 under its place (`sinkRim`): the ground's triangles sag below `topAt`, and the rock showed
+  through them in white flakes. What a ship keeps clear of is taken before, and is unchanged.
+- View city comes to 120 (was 240); nearer than 260 it looks at the ring the defences stand on, on your side of the tower.
+- What the hangar buys for the base is stood a part of a frame at a time (`base.showing`; the next one, `finish` or
+  `rest` runs what is left).
