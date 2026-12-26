@@ -15,8 +15,17 @@ Solids, parts, main batteries' models, doors, bays, windows, traffic, dock views
 
 ## Step 1: left
 
-- The small guns see more sky than before, so your own Bastion's cover lands twice what it did (`coverlanded.mjs`): 1.57 a second, 0.80 before. To be brought back to 0.8, by their places first.
-- The fleet battle's win rates, `gpuframe` with a battle in view, `jumpframes`, `stepcost` (165 solids became some 175; they were 60), `simtrace`, `modelcheck`, `mapshapes.mjs`.
+- Three gates have moved, all to be brought back by the places of guns and parts, not by a band:
+
+  | | Before | Now |
+  |---|---|---|
+  | Your Bastion's cover landed a second (`coverlanded --seeds 6`) | 0.80 | 1.57 |
+  | Fleet battles won by the Hegemony, average hands, of 60 (unaided) | 32 (21) | 17 (17) |
+  | The same by the Compact | 38 (36) | 38 (45) |
+  | Raid, stock / half / fully upgraded / missiles / scatter, seconds | 138 / 92 / 94 / 88 / 116 | 120 / 83 / 77 / 74 / 102 |
+
+  The raid's bands in the difficulty model have not moved (`raidband.mjs`). Lifted 4 off the plate, its small guns see 75 to 100 in 100 of their sky; the old ones saw about 70. Its other parts were not measured that way.
+- Not run: `gpuframe` with a battle in view, `jumpframes`, `stepcost` (57 solids became 173), `simtrace`, `modelcheck`, `mapshapes.mjs`, `curve.test.js`.
 - The spec's "Built" section, and a fresh review of the whole difference.
 
 ## Step 2
