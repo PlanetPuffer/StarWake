@@ -79,7 +79,7 @@ const spanAt = (x) => { const i = Math.max(0, Math.min(SPAN.length - 2, SPAN.fin
 /** A panel's ports along the leading edge, and its wells under it, by how far out they are. */
 export const PORTS = [[6.4, 7.9, 9.4], [12.4, 13.7, 15.0], [17.7]], WELLS = [[6.5, 8.0, 9.5], [12.5, 13.8, 15.1], []];
 export const portAt = (n, x) => { const [, y, lead] = spanAt(x); return [x - HINGES[n][0], y - HINGES[n][1], lead - 1.7 - HINGES[n][2]]; };
-export const wellAt = (n, x) => { const [, y, lead, trail, thick] = spanAt(x); return [x - HINGES[n][0], y - HINGES[n][1] - thick * 0.4 - 0.12, lead + (trail - lead) * 0.5 - HINGES[n][2]]; };
+const wellAt = (n, x) => { const [, y, lead, trail, thick] = spanAt(x); return [x - HINGES[n][0], y - HINGES[n][1] - thick * 0.4 - 0.12, lead + (trail - lead) * 0.5 - HINGES[n][2]]; };
 
 const panel = (n, keys, plates) => from(HINGES[n], (k) => {
   const w = k.wing(keys, { both: false, paint: (_, c) => (c > 0.74 ? 'flesh' : 'dark') });
@@ -216,14 +216,14 @@ const SHIELD = [-1.25, -1.45, -0.45], TURNED = [0.3, 0.7, 0.45], SHUT = { R: [-1
  * strike (under it: minus), `thrust` its spear run out; `act` its wells open; `crushR`... `gunL` where its arms are to be
  * (CLAW, BARREL); `lost` what is gone, by name: a panel, or an arm (crushR), which leaves its stump.
  */
-function pose({ beat = 0, flap = 0, lift = 0, liftR = 0, liftL = 0, shieldR = 0, shieldL = 0, shut = 0, sway = 0, cock = 0, thrust = 0, droop = 0, lost = [], ...st }, p) {
+function pose({ beat = 0, flap = 0, lift = 0, liftR = 0, liftL = 0, shieldR = 0, shieldL = 0, shut = 0, sway = 0, cock = 0, thrust = 0, lost = [], ...st }, p) {
   for (const [s, more, shield] of [['R', liftR, shieldR], ['L', liftL, shieldL]]) {
     const wave = (late) => Math.sin(beat - late) * flap, held = lift + more, still = (1 - shield) * (1 - shut);
     const yaw = TURNED.map((v) => v * shield); // (drawn forward in its own plane first, then folded)
     [[`in${s}`, 0.05 + 0.3 * wave(0) + 0.42 * held], [`mid${s}`, 0.02 + 0.38 * wave(0.7) + 0.36 * held], [`tip${s}`, 0.04 + 0.5 * wave(1.4) + 0.36 * held]].forEach(([key, turn], i) => p[key].rotation.set(0, yaw[i], Math.max(i ? -9 : -0.22, turn) * still + SHIELD[i] * shield + SHUT[s][i] * shut, 'ZYX'));
   }
-  p.tail1.rotation.set(-0.95 * cock + 0.06 * Math.sin(beat - 1.2) * flap + droop, 0.35 * sway, 0);
-  p.tail2.rotation.set(-1.05 * cock + 0.1 * Math.sin(beat - 2) * flap + droop * 0.7, 0.45 * sway, 0);
+  p.tail1.rotation.set(-0.95 * cock + 0.06 * Math.sin(beat - 1.2) * flap, 0.35 * sway, 0);
+  p.tail2.rotation.set(-1.05 * cock + 0.1 * Math.sin(beat - 2) * flap, 0.45 * sway, 0);
   p.sheath.rotation.set(-0.95 * cock + 0.1 * Math.sin(beat - 2.8) * flap, 0.5 * sway, 0);
   p.spear.position.z = 13.4 * thrust;
   for (const key of ['crushR', 'crushL', 'gunR', 'gunL']) {
@@ -240,5 +240,5 @@ export const arms = (claws_, guns) => { const [a, b] = [claws_, guns].map((s) =>
 export const RAY2 = {
   name: 'D, the Ray with arms', pieces, pose, unit: 10, origin: true, moving: true, radius: 60, flame: 9, wound: 2.4, base: { flap: 0.35, beat: 0.6, burn: 1.6, heat: 0.12, ...arms(CLAW.folded, BARREL.folded) },
   palette: EMBER,
-  paints: { body: 0xb4aa95, accent: 0x7d3b38, patch: 0x8c8473, dark: 0x2c292b, metal: 0x74746f, glass: 0x140d08, soot: 0x08080a, fire: 0xffb050, lamp: 0xffb050, flesh: 0x74323c, vein: 0xffa040, mark: 0x7d3b38, heat: 0xffa040 },
+  paints: { body: 0xd2c9b2, accent: 0xa04c44, patch: 0xb8af99, dark: 0x5a5458, metal: 0x9c9c95, glass: 0x140d08, soot: 0x08080a, fire: 0xffb050, lamp: 0xffb050, flesh: 0x94404a, vein: 0xffa040, mark: 0x7d3b38, heat: 0xffa040 },
 };

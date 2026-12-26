@@ -40,7 +40,7 @@ function build() {
     for (const [p, r, hex, k = 1, turn = 0] of smoke) { const o = pools.smoke.next(); o.position.fromArray(p); o.scale.setScalar(2 * r); o.material.color.set(hex); o.material.opacity = k; o.material.rotation = turn; }
     for (const [a, b, r, hex, k = 1] of beam) { for (const [w, c] of [[1, hex], [0.42, 0xfff0d8]]) { const o = pools.beam.next(); lay(o, a, b, r * w); o.material.color.set(c).multiplyScalar(k); } }
     for (const [a, b, r] of line) lay(pools.line.next(), a, b, r);
-    for (const [p, r, x, y, hot = 0] of rock) { const o = pools.rock.next(); o.position.fromArray(p); o.scale.setScalar(r); o.rotation.set(x, y, x * 0.6); o.material.emissive.setRGB(0.05 + hot * 0.5, 0.04 + hot * 0.19, 0.035 + hot * 0.03); }
+    for (const [p, r, x, y, hot = 0] of rock) { const o = pools.rock.next(); o.position.fromArray(p); o.scale.setScalar(r); o.rotation.set(x, y, x * 0.6); o.material.emissive.setRGB(0.05 + hot * 0.26, 0.04 + hot * 0.09, 0.035 + hot * 0.015); }
     for (const [p, r, x, y, lit] of charge) { const o = pools.charge.next(); o.position.fromArray(p); o.scale.setScalar(r); o.rotation.set(x, y, 0.4); o.children[1].material.color.set(0xff8a30).multiplyScalar(0.5 + 2.2 * lit); }
     for (const { rows, hex, k } of sheet) { // rows: [[low], [high]] along it
       const o = pools.sheet.next(), at = [], uv = [], index = [];

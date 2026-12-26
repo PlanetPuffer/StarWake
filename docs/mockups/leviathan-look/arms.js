@@ -1,5 +1,5 @@
 // The arms of the second round's two (D and E): how one is drawn, thick at its root, in lapped plates over sinew, with rams that
-// follow its elbow; and how one is stood: by where its wrist is to be (`stand`), never by angles, so that it can take hold of a
+// follow its elbow; and how one is stood: by where its wrist is to be (`solve`), never by angles, so that it can take hold of a
 // thing that moves. An arm is drawn from its shoulder along +z, its armoured side +y; it bends toward -y.
 import * as THREE from 'three';
 import { beam, clamp, curve, ease, knuckle, lay, lerp } from './shapes.js';
@@ -113,7 +113,8 @@ export function crusher(k, s, grip) {
     for (const [a, b] of [[-0.4, 0.4], [0.46, 1.0], [-1.0, -0.46]]) lay(k, face, [[0.4, a], [2.7, a], [2.7, b], [0.4, b]], { nu: 4, nv: 3, rise: 0.16, paint: Math.abs(a) < 0.45 && a < 0.1 ? 'body' : 'patch' });
     lay(k, face, [[1.0, -0.14], [2.1, -0.14], [2.1, 0.14], [1.0, 0.14]], { nu: 1, nv: 1, rise: 0.24, sink: -0.1, paint: 'dark', edge: 'metal' });
     k.rod([-1.45, 0, 2.5], [1.45, 0, 2.5], 0.62, { seg: 12, paint: 'metal' });
-    k.box([0.8, 0.5, 0.2], [0, 0, 3.05], { paint: 'heat', both: false });
+    k.box([1.5, 0.5, 0.2], [0, 0, 3.05], { paint: 'soot', both: false });
+    k.box([1.1, 0.1, 0.12], [0, 0, 3.14], { paint: 'heat', both: false });
     for (const u of [1, -1]) k.move([0, 0.35 * u, 2.5], (st) => ({ turn: [-0.72 * u * grip(st) , 0, 0] }), () => {
       const big = u > 0 ? 1 : 0.86, way = curve([[0, 0.7 * u, 2.3], [0, 1.75 * u * big, 3.9], [0, 1.75 * u * big, 5.8], [0, 0.95 * u, 7.4 * big + 0.5], [0, 0.12 * u, 8.3 * big + 0.55]], 3);
       beam(k, way, [[1.75, 1.3], [1.7, 1.45], [1.3, 1.15], [0.8, 0.8], [0.12, 0.2]], { n: 8, side: [1, 0, 0], paint: 'accent', ends: ['dark', 'accent'] });
@@ -147,7 +148,7 @@ export function battery(k, s, barrels, long, { r = 0.34, shield = false } = {}) 
 }
 /** What is left of an arm at its shoulder: torn plates, bent rods, a burning end. */
 export function stump(k, r) {
-  shoulder(k, r, { n: 2, wide: 0.9, front: 0.7 });
+  shoulder(k, r, { n: 2, wide: 0.85, back: -0.6, front: 0.7 });
   k.hull([[0, r * 0.75, r * 0.7, r * 0.7], [r * 1.1, r * 0.85, r * 0.8, r * 0.8], [r * 1.7, r * 0.6, r * 0.5, r * 0.55]], { section: 'fold', paint: 'dark', ends: ['dark', 'heat'] });
   for (const [x, y, l] of [[0.5, 0.4, 1.0], [-0.55, 0.25, 0.6], [0.1, -0.45, 1.3], [-0.3, 0.55, 0.9]]) k.rod([x * r, y * r, r * 1.3], [x * r * 1.4, y * r * 1.4, r * (1.7 + l)], 0.13 * r, { r1: 0.04, seg: 6, paint: 'soot' });
 }

@@ -1,11 +1,11 @@
-// The film of the second round's two, 69 s, four attacks each:
+// The film of the second round's two, 68 s, four attacks each:
 //   npm run round -- docs/mockups/leviathan-look/second-film.mjs <out> --film   (--stills first)
 // The sheets take their pictures of the attacks from the same scenes.
 import { hash } from '../../../src/gen/shipkit/growparts.js';
 import { flow } from './arms.js';
 import { AMBER, FX, HOT, add, burst, ray, shatter } from './fx.js';
 import { BARREL, CLAW, GRIP, MUZZLE, PORTS, RAY2, arms, portAt } from './d-ray.js';
-import { GRIP as GRIP_E, KRAKEN2, MUZZLE as MUZZLE_E, stances } from './e-kraken.js';
+import { KRAKEN2, MUZZLE as MUZZLE_E, stances } from './e-kraken.js';
 import { clamp, ease, lerp, rig } from './shapes.js';
 import { SKY, heading, mix3, pilot, sub, unit, view as lit, way } from './shots.js';
 
@@ -64,7 +64,7 @@ export function stay(t) {
   else if (t < OFF - 0.12) fx.rock.push([hand(t), r, 0.7, 1, 0]);
   else {
     const p = hand(OFF - 0.12), v = unit(sub(add(standing(OFF + 1.2), [26, 2, 0]), p)).map((x) => x * 230), age = t - OFF + 0.12, q = add(p, v, age);
-    if (q[2] < 160) { fx.rock.push([q, r, 0.7 + age * 3, 1 + age * 2, 0]); for (let i = 1; i < 6; i++) fx.smoke.push([add(q, v, -0.03 * i), r * (0.8 - 0.08 * i), 0x4a4038, 0.2, i]); }
+    if (q[2] < 10) { fx.rock.push([q, r, 0.7 + age * 3, 1 + age * 2, 0]); for (let i = 1; i < 6; i++) fx.smoke.push([add(q, v, -0.03 * i), r * (0.8 - 0.08 * i), 0x4a4038, 0.2, i]); }
   }
   const eye = add(mix3([0, 0, 0], me, 0.6), [10, 13, 56]);
   shots(fx, SIDES, t, eye, { speed: 360, long: 22, r: 1.7, flash: 34 });
@@ -79,15 +79,15 @@ const near_ = way([[0, [26, 4, -76]], [1.1, [30, 6, -100]], [1.9, [6, -46, -96]]
 const CELLS = [['inR', 1.8], ['inR', 3.4], ['inR', 5.0], ['midR', 1.4], ['midR', 2.8], ['midR', 4.2], ['tipR', 1.4]], BLAST = 6.7;
 export function shield(t) {
   const fx = { glow: [], beam: [] }, me = near_(t), it = closeAt(t), tip = dAt('crushL3', [0, 1.5, 7], it), full = ease(t, 3.8, 6.5) * (1 - ease(t, BLAST, BLAST + 0.25));
-  for (let i = 1; i < 9; i++) { const a = dAt('crushL3', [0, 1.5, 7], closeAt(t - 0.03 * i)), b = dAt('crushL3', [0, 1.5, 7], closeAt(t - 0.03 * (i - 1))); fx.beam.push([a, b, 5 - 0.5 * i, AMBER, 0.55 * turned(t, 1.4, 1.6, 2.0, 2.4) * (1 - i / 9)]); }
-  if (t > 1.45 && t < 2.2) fx.glow.push([tip, 20, AMBER, 0.6]);
-  if (full > 0.02) CELLS.forEach(([key, x], i) => { const w = clamp(full * 1.7 - i * 0.1), a = dAt(key, [x - 0.7, 0.9, -1.2], it), b = dAt(key, [x + 0.7, 0.8, 1.6], it); fx.beam.push([a, b, 3.4 * w, AMBER, 0.8 * w]); fx.glow.push([mix3(a, b, 0.5), 16 + 18 * w, i % 2 ? AMBER : HOT, 0.42 * w]); });
+  for (let i = 1; i < 9; i++) { const a = dAt('crushL3', [0, 1.5, 7], closeAt(t - 0.03 * i)), b = dAt('crushL3', [0, 1.5, 7], closeAt(t - 0.03 * (i - 1))); fx.beam.push([a, b, 3 - 0.3 * i, AMBER, 0.16 * turned(t, 1.4, 1.6, 2.0, 2.4) * (1 - i / 9)]); }
+  if (t > 1.45 && t < 2.2) fx.glow.push([tip, 16, AMBER, 0.3]);
+  if (full > 0.02) CELLS.forEach(([key, x], i) => { const w = clamp(full * 1.7 - i * 0.1), z = key === 'inR' ? -1.4 : key === 'midR' ? 2.9 : 2.4, y = 1.35 - 0.12 * i, a = dAt(key, [x - 0.8, y, z], it), b = dAt(key, [x + 0.8, y, z], it), c = dAt(key, [x, y, z + 3.4], it); fx.beam.push([a, b, 1.6 * w, AMBER, 0.6 * w], [mix3(a, b, 0.5), c, 1.0 * w, AMBER, 0.4 * w]); fx.glow.push([mix3(a, b, 0.5), 14 + 20 * w, AMBER, 0.24 * w]); });
   yours(fx, near_, (u) => { const k = Math.floor(u * 9) % 6; return dAt(CELLS[k][0], [CELLS[k][1], 1.1, 0.4 * Math.sin(k * 5)], closeAt(u)); }, 3.7, 6.3, t, 0.1);
   const age = t - BLAST;
-  if (age > 0 && age < 1.6) { // what it soaked up, thrown back in a fan as wide as the wing
-    const c = dAt('body', [0, -6, 0], closeAt(BLAST)), to = unit(sub([10, 6, -20], c)), k = 1 - age / 1.6;
-    fx.glow.push([c, 60 + 80 * age, HOT, 1.6 * Math.max(0, 1 - age * 2.5)]);
-    for (let i = 0; i < 44; i++) { const a = -0.62 + (1.24 * (i % 22)) / 21, up = (i < 22 ? 0.05 : -0.07) + 0.05 * (hash(i) - 0.5), d = unit([to[0] * Math.cos(a) - to[2] * Math.sin(a), to[1] + up, to[2] * Math.cos(a) + to[0] * Math.sin(a)]), q = add(c, d, 40 + 300 * age); fx.beam.push([q, add(q, d, 30 + 20 * age), 2.6 * k + 0.6, i % 3 ? AMBER : HOT, 1.5 * k]); }
+  if (age > 0 && age < 1.8) { // what it soaked up, thrown back in a fan as wide as the wing
+    const c = dAt('body', [0, -6, 0], closeAt(BLAST)), to = unit(sub([10, 6, -20], c)), k = 1 - age / 1.8;
+    fx.glow.push([c, 50 + 60 * age, AMBER, 0.7 * Math.max(0, 1 - age * 2.5)]);
+    for (let i = 0; i < 44; i++) { const a = -0.62 + (1.24 * (i % 22)) / 21, up = (i < 22 ? 0.05 : -0.07) + 0.05 * (hash(i) - 0.5), d = unit([to[0] * Math.cos(a) - to[2] * Math.sin(a), to[1] + up, to[2] * Math.cos(a) + to[0] * Math.sin(a)]), q = add(c, d, 46 + 165 * age); fx.beam.push([q, add(q, d, 20 + 20 * age), 0.9 * k + 0.5, AMBER, 0.55 * k * Math.min(1, 0.25 + age * 2)]); }
   }
   const words = t < 2.9 ? 'Close in, it swats: go under the arm' : t < BLAST ? 'A wing folds across and soaks up your fire: shoot round it, or break it' : 'Then it throws all of it back at you';
   return view([dThing(it), pilot(near_, t, fx, t > 6.3 ? SCARED : 1)], add(mix3([0, 0, -70], me, 0.72), [24, 20, 76]), mix3(add(me, [0, 4, -90]), it.at, 0.62), 66, fx, { words: [D, words] });
@@ -98,7 +98,7 @@ const prey = way([[0, [0, 0, 60]], [2, [-6, 0, 20]], [4, [-12, 0, -12]], [5.2, [
 const FALL = [[0, FLY], [1.6, { ...FLY, lift: 0.5 }], [2.5, { ...FLY, shut: 1, flap: 0, heat: 0.3 }], [4.1, { ...FLY, shut: 1, flap: 0, heat: 0.55 }], [4.6, { ...FIGHT, ...arms(CLAW.wide, BARREL.level), lift: 1.05, heat: 0.7 }], [5.3, { ...FIGHT, ...arms(CLAW.wide, BARREL.level), lift: 0.9, heat: 0.6 }], [SNAP, { ...FIGHT, ...arms(CLAW.hug, BARREL.hug), lift: 0.55 }], [6.5, { ...FIGHT, ...arms({ ...CLAW.hug, grip: 0 }, BARREL.hug), lift: 0.5 }], [7.6, { ...FIGHT, ...arms({ ...CLAW.hug, grip: 0 }, BARREL.hug), lift: 0.5 }], [9, FIGHT], [10, FIGHT]];
 const fallAt = (t) => {
   const turn = { yaw: Math.PI - 0.5, pitch: lerp(lerp(0.75 * (1 - ease(t, 0.2, 1.6)), -1.25, ease(t, 1.5, 2.6)), 0.62, ease(t, 3.9, 4.8)), roll: 0.9 * turned(t, 0.8, 1.6, 2.2, 3.0), state: { ...flow(FALL, t, RAY2.base), beat: t * 3, burn: 1.6 + 1.4 * turned(t, 2.4, 3, 4, 4.4) } };
-  const c = [-10, -2, -20], over = sub(c, dAt('body', HUG, { at: [0, 0, 0], ...turn })), high = t < 2 ? 330 + 150 * ease(t, 0, 2) : lerp(480, 0, ease(t, 1.7, 5.6)) * (1 - 0.12 * turned(t, 4.2, 4.6, 5, 5.6));
+  const c = [-10, -2, -20], over = sub(c, dAt('body', HUG, { at: [0, 0, 0], ...turn })), high = t < 2 ? 250 + 50 * ease(t, 0, 2) : lerp(300, 0, ease(t, 1.7, 5.6)) * (1 - 0.12 * turned(t, 4.2, 4.6, 5, 5.6));
   return { ...turn, at: add(over, [-150 * (1 - ease(t, 0, 2.4)), high, -160 * (1 - ease(t, 0, 2.6))]) };
 };
 export function fall(t) {
@@ -108,8 +108,10 @@ export function fall(t) {
   if (age > 0 && age < 0.8) { const k = 1 - age / 0.8, c = add(it.at, [0, -30, 0]); fx.glow.push([c, 80 + 120 * age, HOT, 0.8 * k]); for (let i = 0; i < 30; i++) { const a = (i / 30) * Math.PI * 2, d = [Math.cos(a), -0.12, Math.sin(a)]; fx.beam.push([add(c, d, 90 + 260 * age), add(c, d, 130 + 330 * age), 1.6 * k, AMBER, 1.1 * k]); } }
   const hit = t - SNAP;
   if (hit > 0) for (const key of ['crushR3', 'crushL3']) burst(fx, dAt(key, GRIP, fallAt(SNAP)), hit, 26, key.length, 0.9);
-  const u = ease(t, 3.4, 4.8), v = ease(t, 6.3, 7.6), eye = mix3(add(prey(Math.min(t, 5.4)), [40, 2, 84]), [lerp(66, 150, v), lerp(-22, 10, v), lerp(196, 300, v)], u), look = mix3(mix3(add(me, [0, 26, -20]), it.at, 0.55), [lerp(0, 60, v), lerp(48, 40, v), -20], u);
-  return view([dThing(it), pilot(prey, t, fx, t > 5.3 ? 2.6 : 0.9)], eye, look, 64, fx, { words: [D, t < 2.4 ? 'Its great move: it climbs over you and shuts its wings' : t < 4.5 ? 'It falls on you' : t < 7.2 ? 'It opens over you, and its arms close: get out before they meet' : 'For three seconds after, it hangs there open: hurt it'] });
+  // From behind and under you till it opens, so that you and it over you are both seen; then from beside you.
+  const u = ease(t, 3.5, 4.7), v = ease(t, 6.3, 7.6), low = add(prey(Math.min(t, 5.4)), [30, -44, 112]), eye = mix3(low, [lerp(34, 150, v), lerp(-20, 10, v), lerp(150, 300, v)], u);
+  const both = add(eye, add(unit(sub(me, eye)).map((x) => x * 0.84), unit(sub(it.at, eye))), 90), look = mix3(both, [lerp(-6, 60, v), 40, -20], u);
+  return view([dThing(it), pilot(prey, t, fx, t > 5.3 ? 2.6 : 0.9)], eye, look, lerp(74, 64, u), fx, { words: [D, t < 2.4 ? 'Its great move: it climbs over you and shuts its wings' : t < 4.5 ? 'It falls on you' : t < 7.2 ? 'It opens over you, and its arms close: get out before they meet' : 'For three seconds after, it hangs there open: hurt it'] });
 }
 
 // ---------- E ----------
@@ -136,11 +138,13 @@ const PALM = [0, 0.3, 23.5], slip = way([[0, [0, 0, 10]], [3.4, [6, 2, -14]], [4
 export function crush(t) {
   const fx = { rock: [], glow: [], beam: [], smoke: [] }, me = slip(t), it = takeAt(t), palm = eAt('hull', PALM, it), r = 32;
   if (t < SEIZE) fx.rock.push([mix3(add(eAt('hull', PALM, takeAt(SEIZE)), [60, 46, 60]), palm, ease(t, 0, SEIZE)), r, 0.3 * t, 0.2 * t, 0]);
-  else if (t < BREAK) { const k = ease(t, 2.7, BREAK), shake = [1.6 * k * Math.sin(t * 71), 1.6 * k * Math.sin(t * 57), 0]; fx.rock.push([add(palm, shake), r * (1 - 0.1 * k), 0.57, 0.38, 0.9 * k]); fx.glow.push([palm, 40 + 26 * k, AMBER, 0.6 * k]); }
+  else if (t < BREAK) { const k = ease(t, 2.7, BREAK), shake = [1.6 * k * Math.sin(t * 71), 1.6 * k * Math.sin(t * 57), 0]; fx.rock.push([add(palm, shake), r * (1 - 0.1 * k), 0.57, 0.38, 0.4 * k]); fx.glow.push([palm, 44 + 26 * k, AMBER, 0.4 * k]); }
   else { const to = unit(sub([10, 4, -10], eAt('hull', PALM, takeAt(BREAK)))), p = eAt('hull', PALM, takeAt(BREAK)); shatter(fx, p, r, to.map((v) => v * 250), t - BREAK, 5, 34); }
   for (let i = 0; i < 26; i++) fx.rock.push([[(hash(i, 3) - 0.5) * 900, (hash(i, 4) - 0.5) * 420, -330 - 500 * hash(i, 5)], 4 + 13 * hash(i, 6) ** 2, i + t * 0.1, i, 0]);
+  const eye = add(mix3([0, 0, 10], me, 0.7), [10, 13, 56]);
+  fx.rock = fx.rock.filter(([p, size]) => p[2] < eye[2] - 45 - 2 * size); // (none so near that it hides you)
   yours(fx, slip, (u) => eAt('hull', [2, 0, 12], takeAt(u)), 6.2, 8.4, t);
-  return view([eThing(it), pilot(slip, t, fx, t > 3.6 && t < 6 ? 2.2 : 1)], add(mix3([0, 0, 10], me, 0.7), [10, 13, 56]), mix3(add(me, [0, 10, -200]), it.at, 0.72), 62, fx, { words: [E, t < BREAK ? 'It stays, and takes a rock in both claws' : t < 6 ? 'It crushes it and throws the pieces: get out of their cone' : 'With its claws spread and its throat bare, it is your turn'] });
+  return view([eThing(it), pilot(slip, t, fx, t > 3.6 && t < 6 ? 2.2 : 1)], eye, mix3(add(me, [0, 10, -200]), it.at, 0.72), 62, fx, { words: [E, t < BREAK ? 'It stays, and takes a rock in both claws' : t < 6 ? 'It crushes it and throws the pieces: get out of their cone' : 'With its claws spread and its throat bare, it is your turn'] });
 }
 // The long lines: past you on both sides, then back from behind.
 const CAST = 1.5, HAUL = 4.0, HOME = 6.6, run = (t) => ease(t, CAST, 2.9) * 25 * (1 - ease(t, HAUL, HOME));
@@ -166,7 +170,7 @@ const WIDE = { ...GUARD, ...stances('wide', 'wide', 'wide'), act: 0.5 }, HUGE = 
 const CLOSED = { ...HUGE, ...stances({ at: [7.4, -0.8, 19.6], pole: [1, 0.5, -0.2], aim: [-0.86, 0.05, 0.5], back: [0.7, 0.6, 0.4], grip: 0.1 }, { at: [4.6, 7.6, 12.4], pole: [0.8, 0.9, -0.5], aim: [-0.18, -0.6, 0.8], back: [0.2, 1, 0.4] }, { at: [4.6, -7.4, 21.4], pole: [1, -0.9, -0.3], aim: [-0.6, 0.72, 0.4], back: [0.4, -0.8, 0.6] }), heat: 1 };
 const COMES = [[0, SWIM], [0.5, SWIM], [2.4, WIDE], [3.6, WIDE], [5.4, HUGE], [SHUTS, CLOSED], [8.2, CLOSED], [9.6, WIDE], [10.4, GUARD]];
 const comeAt = (t) => ({ at: [lerp(-860, -290, ease(t, -0.8, 3.6)) + 3 * Math.sin(t * 2), 0, -40], yaw: Math.PI / 2, pitch: 0, roll: 0.16 * Math.sin(t * 0.6), state: { ...flow(COMES, t, KRAKEN2.base), beat: t * 5, burn: 0.4 } });
-const caught = way([[0, [-52, 0, -36]], [3, [-58, 0, -40]], [4.2, [-54, 10, -46]], [5.1, [-62, -6, -32]], [5.7, [-54, 14, 0]], [6.2, [-40, 46, 70]], [6.9, [-20, 74, 150]], [8, [40, 90, 230]], [10.4, [170, 120, 350]]]);
+const caught = way([[0, [-52, 0, -36]], [3, [-58, 0, -40]], [4.1, [-50, 8, -40]], [4.7, [-22, 12, -40]], [5.2, [14, 28, -34]], [5.8, [36, 52, -14]], [6.4, [42, 78, 20]], [7.2, [36, 104, 100]], [8.2, [50, 104, 215]], [10.4, [170, 120, 350]]]);
 export function closing(t) {
   const fx = { glow: [], beam: [], smoke: [] }, me = caught(t), it = comeAt(t), mouth = eAt('hull', [0, 0, 12], it), lit = ease(t, 4.0, 6.6) * (1 - ease(t, 8.0, 8.6));
   fx.glow.push([mouth, 16 + 44 * lit, AMBER, 0.3 + 1.2 * lit], [mouth, 9 + 20 * lit, HOT, 1.4 * lit]);
@@ -177,12 +181,12 @@ export function closing(t) {
     for (let i = 0; i < 30; i++) { const u = (t * 1.9 + i / 30) % 1, q = add(mouth, [u * 560, 0, 0]); fx.glow.push([add(q, ray(i), 10 + 18 * u), 28 + 36 * u, i % 2 ? AMBER : 0xff6a24, 0.5 * fire * (1 - u * 0.7)]); fx.smoke.push([add(q, ray(i + 40), 22 + 28 * u), 24 + 32 * u, 0x2a2320, 0.3 * fire, i]); }
   }
   const words = [E, t < 3.7 ? 'Its great move: it comes at you with every arm wide' : t < 6.7 ? 'They close: out between any two, or hurt one and it flinches' : 'They shut, and its throat fires'];
-  const u = ease(t, 0, 3.8), v = ease(t, 6.2, 7.4);
-  return view([eThing(it), pilot(caught, t, fx, t > 5.3 ? 2.6 : 0.7)], [lerp(lerp(190, 138, u), 60, v), lerp(lerp(70, 60, u), 110, v), lerp(lerp(260, 176, u), 430, v)], [lerp(lerp(-190, -104, u), -60, v), lerp(0, 24, v), lerp(-40, -10, v)], 58, fx, { words });
+  const u = ease(t, 0, 3.8), v = ease(t, 6.2, 7.4); // (over the arms as they close, so that you are seen between them)
+  return view([eThing(it), pilot(caught, t, fx, t > 4.5 ? 2.8 : 1.6)], [lerp(lerp(150, 84, u), 60, v), lerp(lerp(70, 46, u) + 120 * ease(t, 4, 5), 110, v), lerp(lerp(300, 128, u), 430, v)], [lerp(lerp(-160, -84, u), -60, v), lerp(4, 24, v), lerp(lerp(-10, -34, u), -10, v)], 62, fx, { words });
 }
 
 /** A scene at `t` as a picture of its own, without its words. */
-export const still = (scene, t, more = {}) => ({ ...scene(t), words: null, ...more });
+export const still = (scene, t) => ({ ...scene(t), words: null });
 export const MODELS = [RAY2, KRAKEN2, FX];
 export const ROUND = {
   place: 'space', sky: SKY,

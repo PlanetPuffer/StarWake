@@ -44,17 +44,17 @@ function hull(k) {
   // The hood over its shoulders: lobes no two neighbours alike, long between the arms and short over them, a second row under them.
   const lobe = (a0, a1, z0, z1, wide, o = {}) => {
     const face = (z, a, off) => { const t = (z - z0) / (z1 - z0), r = 1 + wide * t ** 1.5, w = 6.5 * r + off, y = 5.15 * r + off; return [Math.sin(a * deg) * w, Math.cos(a * deg) * y - 0.1, z]; }, mid = (a0 + a1) / 2;
-    const tail = (a) => z1 - (z1 - z0) * 0.26 * Math.abs((a - mid) / (a1 - mid)) ** 2.2, at = (u, a, off) => face(z0 + (tail(a) - z0) * u, a, off);
-    shell(k, Array.from({ length: 6 }, (_, i) => Array.from({ length: 7 }, (_, j) => at(i / 5, a0 + ((a1 - a0) * j) / 6, 0.36))), [0, 0, (z0 + z1) / 2 - 3], 0.55, { inner: 'dark', edge: 'patch', ...o });
-    for (const s of [0.2, 0.5, 0.8]) beam(k, [0.1, 0.5, 0.93].map((u) => at(u, a0 + (a1 - a0) * s, -0.3)), [[0.4, 0.4], [0.3, 0.3], [0.1, 0.1]], { n: 6, paint: 'metal' });
+    const tail = (a) => z1 - (z1 - z0) * 0.2 * Math.max(0, Math.abs((a - mid) / (a1 - mid)) - 0.45), at = (u, a, off) => face(z0 + (tail(a) - z0) * u, a, off);
+    shell(k, Array.from({ length: 6 }, (_, i) => Array.from({ length: 7 }, (_, j) => at(i / 5, a0 + ((a1 - a0) * j) / 6, 0.36))), [0, 0, (z0 + z1) / 2 - 3], 0.55, { inner: 'dark', edge: 'body', ...o });
+    for (const s of [0.25, 0.75]) beam(k, [0.1, 0.5, 0.93].map((u) => at(u, a0 + (a1 - a0) * s, -0.3)), [[0.4, 0.4], [0.3, 0.3], [0.1, 0.1]], { n: 6, paint: 'metal' });
     beam(k, [0.05, 0.4, 0.75, 1.04].map((u) => at(u, mid, 0.42)), [[0.7, 0.4], [0.6, 0.44], [0.36, 0.36], [0.06, 0.1]], { n: 6, paint: 'accent' });
     for (const s of [0.3, 0.7]) lay(k, at, [[0.24, a0 + (a1 - a0) * (s - 0.07)], [0.52, a0 + (a1 - a0) * (s - 0.07)], [0.52, a0 + (a1 - a0) * (s + 0.07)], [0.24, a0 + (a1 - a0) * (s + 0.07)]], { nu: 2, nv: 1, rise: 0.44, sink: -0.1, paint: 'dark', edge: 'metal' });
   };
-  for (const [a0, a1, z1, w, paint] of [[-15, 15, 11.0, 0.6, 'body'], [43, 66, 10.4, 0.66, 'body'], [105, 132, 11.6, 0.72, 'body'], [163, 197, 10.2, 0.5, 'body'], [16, 42, 5.8, 0.14, 'patch'], [67, 104, 5.0, 0.1, 'patch'], [133, 162, 5.6, 0.12, 'patch']]) {
+  for (const [a0, a1, z1, w, paint] of [[-15, 15, 11.0, 0.6, 'body'], [43, 66, 10.4, 0.66, 'body'], [105, 132, 11.6, 0.72, 'body'], [163, 197, 10.2, 0.5, 'body'], [16, 42, 6.6, 0.26, 'patch'], [67, 104, 5.8, 0.2, 'patch'], [133, 162, 6.6, 0.26, 'patch']]) {
     lobe(a0, a1, 1.6, z1, w, { paint });
     if (a0 > 0 && a1 < 180) lobe(-a1, -a0, 1.6, z1, w, { paint });
   }
-  // The collar its arms are hung in, and its small bells, one behind each long lobe.
+  // The collar its arms are hung in, and its four small bells.
   k.drum([0, 0], [[5.4, 5.3, 4.4, 'dark'], [6.2, 5.6, 4.7, 'patch'], [7.4, 5.3, 4.5, 'dark'], [7.9, 4.2, 3.6, 'soot'], [7.6, 0.01, 0.01, 'soot']], { seg: 28 });
   const rim = (r, a, off) => [Math.sin(a * deg) * (5.0 - 2.4 * r), Math.cos(a * deg) * (4.2 - 1.9 * r), 7.75 + 0.35 * r + off];
   for (let i = 0; i < 12; i++) if (i % 3 !== 1) lay(k, rim, [[0, i * 30 + 2], [1, i * 30 + 5], [1, i * 30 + 25], [0, i * 30 + 28]], { nu: 2, nv: 2, rise: 0.2, sink: 0.3, paint: i % 2 ? 'patch' : 'body' });
@@ -176,9 +176,9 @@ const DRAW = {
     ];
   },
 };
-const ROOT = { crush: 2.0, gun: 1.3, line: 1.65 };
+const ROOT = { crush: 2.0, gun: 1.1, line: 1.65 };
 /** The mouth of a gun arm and the middle of a claw's grip, in their hands' places. */
-export const MUZZLE = [0, 0, 11], GRIP = [0, 0, 8];
+export const MUZZLE = [0, 0, 11];
 
 const pieces = {
   hull: { draw: hull, wounds: [[2.4, 4.2, -7], [-4.2, 3.0, -1], [4.8, 1.5, 1]] },
@@ -212,5 +212,5 @@ export const stances = (crush, gun, line) => Object.fromEntries(Object.entries({
 export const KRAKEN2 = {
   name: 'E, the heavy Kraken', pieces, pose, unit: 10, origin: true, moving: true, radius: 60, flame: 9, wound: 2.8, base: { ripple: 0.6, beat: 0, burn: 1.6, heat: 0.12, act: 0, ...stances('shut', 'shut', 'shut') },
   palette: EMBER,
-  paints: { body: 0x93a9a4, accent: 0xc6bca2, patch: 0x6c807d, dark: 0x25292c, metal: 0x747c7c, glass: 0x140d08, soot: 0x08080a, fire: 0xffb050, lamp: 0xffb050, flesh: 0x50233a, vein: 0xffa040, mark: 0xb9b098, heat: 0xffa040 },
+  paints: { body: 0x9bb1ac, accent: 0xcec4aa, patch: 0x778c88, dark: 0x30353a, metal: 0x7f8787, glass: 0x140d08, soot: 0x08080a, fire: 0xffb050, lamp: 0xffb050, flesh: 0x50233a, vein: 0xffa040, mark: 0xb9b098, heat: 0xffa040 },
 };
