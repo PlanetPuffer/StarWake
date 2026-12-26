@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { createKit, SLOTS } from '../../src/gen/shipkit/kit.js';
 import { createMoves, restState } from '../../src/gen/shipkit/motion.js';
+import { WALKER_DESIGNS } from '../../src/gen/walkers/index.js';
 import { HOW, WHEN, createRig } from '../../src/gen/warships/fittings.js';
 import { SWIFT } from '../../src/render/warship.js';
 
@@ -169,7 +170,8 @@ function readJointed(model) {
 /**
  * A warship (gen/warships): its turrets are the kit's moving parts, and every other fitting is a piece that turns or
  * slides as its dial opens it and is there only while it stands, or only once it is gone. One whose hull `flies` is
- * moved by how it is flown too.
+ * moved by how it is flown too; one with dials of its own (a walker's leg) gives their `travel`, and `stateOf(values)`,
+ * what its parts are posed by with them there.
  */
 function readWarship(model) {
   const design = model.warship, { k, empty } = watched(), rig = createRig(k, design.fittings.map((f) => f.name));
@@ -197,11 +199,11 @@ function readWarship(model) {
     b.carrier = i === 0 || b.act ? null : Math.max(0, bodies.findIndex((o) => o.kit === ride && !o.act));
   });
   const moves = createMoves(k.parts), q = new THREE.Quaternion(), v = new THREE.Vector3(), axis = new THREE.Vector3();
-  const flown = design.flies ? FLOWN : [], travel = { open: [0, 1], turretYaw: [-1.6, 1.6], turretPitch: [-0.2, 1.3], ...Object.fromEntries(flown.map((d) => [d, KIT_DIALS[d]])) };
+  const flown = design.flies ? FLOWN : [], travel = { open: [0, 1], turretYaw: [-1.6, 1.6], turretPitch: [-0.2, 1.3], ...Object.fromEntries(flown.map((d) => [d, KIT_DIALS[d]])), ...design.travel };
   const whole = sweep(travel, Object.fromEntries(Object.keys(travel).map((d) => [d, 0])));
   const steps = [...whole, ...whole.filter((s) => s.values.open === 0).map(({ label, values }) => ({ label: `${label === 'at rest' ? '' : `${label}, `}its fittings shot off`, values: { ...values, gone: true } }))];
   const fittings = (values) => new Proxy({}, { get: () => ({ open: values.open, yaw: values.turretYaw, pitch: values.turretPitch, kick: 0 }) });
-  const set = (values) => moves.set({ ...restState(), ...Object.fromEntries(flown.map((d) => [d, values[d]])), fittings: fittings(values) });
+  const set = (values) => moves.set({ ...restState(), ...Object.fromEntries(flown.map((d) => [d, values[d]])), ...design.stateOf?.(values), fittings: fittings(values) });
   const poses = steps.map(({ label, values }) => ({
     label,
     has: (body) => !body.act || body.act.when === WHEN.always || (body.act.when === WHEN.gone) === Boolean(values.gone),
@@ -452,6 +454,10 @@ const KINDS = {
  * says, by, when, at }`, `by` in the drawing's own units.
  */
 export function checkModel(model) {
+  if (model.walker) { // a great walker is its body and one leg, each looked at alone
+    const { body, leg } = WALKER_DESIGNS[model.walker], [a, b] = [body, leg].map((warship) => checkModel({ name: model.name, warship, allow: model.allow }));
+    return { ...a, findings: [...a.findings, ...b.findings], declared: [...a.declared, ...b.declared], unused: a.unused.filter((u) => b.unused.includes(u)), poses: a.poses + b.poses, ms: a.ms + b.ms };
+  }
   const started = performance.now();
   const { bodies, poses, empty } = read(model), findings = new Map();
   const rest = poses[0], all = new THREE.Box3();

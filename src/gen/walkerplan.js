@@ -38,7 +38,7 @@ export const WALKERS = deepFreeze({
       ...pairs([41, 118], 46, 10.5).map((at, i) => ({ name: `turret-${i + 1}`, kind: 'turret', at, mouths: [[-2.7, 4.6, -26], [2.7, 4.6, -26]], rest: (i % 2 ? 1 : -1) * (i < 2 ? 0.55 : 1.75), arc: 1.7, dip: 0.3, lift: 1.25 })),
     ],
     hatches: [[24, 9.5, 36], [-24, 9.5, 36]],
-    core: { at: [0, 15, 41], radius: 15 },
+    core: { at: [0, 19, 41], radius: 15 },
     body: [
       ...Array.from({ length: 10 }, (_, i) => { const a = (38 + (i + 0.5) * 28.4) * DEG; return box([Math.sin(a) * 43, 0, -Math.cos(a) * 43], [9.5, 7, 12], -a); }),
       box([0, 9, 42], [17, 13, 24]), box([15, 0, -2], [6, 9, 27]), box([-15, 0, -2], [6, 9, 27]),
@@ -48,10 +48,10 @@ export const WALKERS = deepFreeze({
   keep: {
     id: 'keep', name: 'Keep', side: 'rogue',
     stand: 64, low: 31, wreck: 17, belly: 20, girth: 36, slope: 25, fall: { pitch: 0.1, roll: 0.3 },
-    legs: { hips: ringOf(5, 33, 0, 0.3), feet: ringOf(5, 76, 0, 0.3).map(([x, , z]) => [x, z]), thigh: 60, shin: 82, strut: 14, sole: 10.5, reach: 24, bulk: 1.55, knee: 14 },
+    legs: { hips: ringOf(5, 33, 0, 0.3), feet: ringOf(5, 76, 0, 0.3).map(([x, , z]) => [x, z]), thigh: 68, shin: 88, strut: 14, sole: 10.5, reach: 24, bulk: 1.55, knee: 14 },
     gait: { stride: 36, swing: 0.2, order: [0, 0.4, 0.8, 0.2, 0.6], lift: 13 },
     guns: [
-      ...ringOf(5, 34, 20, 0.3 + Math.PI / 5).map((at, i) => { const rest = -(0.3 + ((i + 0.5) / 5) * 2 * Math.PI); return { name: `turret-${i + 1}`, kind: 'turret', at, mouths: [[-3.6, 6.2, -35], [3.6, 6.2, -35]], rest: Math.atan2(Math.sin(rest), Math.cos(rest)), arc: 1.75, dip: 0.3, lift: 1.3 }; }),
+      ...ringOf(5, 34, 18, 0.3 + Math.PI / 5).map((at, i) => { const rest = -(0.3 + ((i + 0.5) / 5) * 2 * Math.PI); return { name: `turret-${i + 1}`, kind: 'turret', at, mouths: [[-3.6, 6.2, -35], [3.6, 6.2, -35]], rest: Math.atan2(Math.sin(rest), Math.cos(rest)), arc: 1.75, dip: 0.3, lift: 1.3 }; }),
       { name: 'flak', kind: 'flak', at: [0, 63, 0], mouths: [[-23, 0, -9], [-23, 0, 3], [23, 0, -9], [23, 0, 3]], rest: 0, arc: Math.PI, dip: 0.1, lift: 1.3 },
     ],
     missiles: Array.from({ length: 5 }, (_, i) => { const a = 0.3 + (i / 5) * 2 * Math.PI; return [Math.sin(a) * 14, 101, -Math.cos(a) * 14]; }),

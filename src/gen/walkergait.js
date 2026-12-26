@@ -19,7 +19,7 @@ export const GROAN = 1.5; // dying, it leans and groans this long
 export const FALL = 1.3;  // then falls for this long
 const SAG = [0, 0.16, 0.36, 1]; // how far down each knee gone lets it
 const SPLAY = 0.5;    // on its knees its feet stand this much wider
-const LEAN = 0.35;    // how much of the ground's slope the body takes, standing; down, most of it
+const LEAN = 0.5;     // how much of the ground's slope the body takes, standing; down, most of it
 const REST = 0.42;    // steps a second at the least while its feet are not where they should be
 const NEAR = 2;       // a foot this near its place stays
 const STRAIGHT = 0.985; // a leg is never straighter than this
@@ -38,7 +38,7 @@ export function createGait(plan) {
     m: new Float64Array(9), // the body's turn, by rows
     legs: plan.legs.hips.map(() => ({
       foot: [0, 0, 0], from: [0, 0, 0], to: [0, 0, 0], meant: [0, 0], t: 1, // `meant`: where its place was as it was put down, near as the ground let it; `t`: 1 down, else how far through its step
-      hip: [0, 0, 0], knee: [0, 0, 0], ankle: [0, 0, 0], sole: [0, 1, 0], strut: 0,
+      hip: [0, 0, 0], knee: [0, 0, 0], ankle: [0, 0, 0], sole: [0, 1, 0], strut: 0, face: 0, facedFrom: 0, facedTo: 0, // `face`: the way its toes look, which only a step changes
       broken: false, fold: 0,
     })),
   };
@@ -56,7 +56,7 @@ const wide = (g) => 1 + SPLAY * ease((g.sunk - SAG[2]) / (1 - SAG[2]));
 function rough(ground, x, z, r) {
   const y = ground(x, z);
   let lo = 0, hi = 0;
-  for (const [a, b] of RIM) { const d = ground(x + a * r, z + b * r) - y; lo = Math.min(lo, d); hi = Math.max(hi, d); }
+  for (let i = 0; i < 4; i++) { const d = ground(x + RIM[i][0] * r, z + RIM[i][1] * r) - y; lo = Math.min(lo, d); hi = Math.max(hi, d); }
   return hi - lo;
 }
 /** The best place for a foot meant for (`x`, `z`), into `out`: there, or within two of its reaches where a crack or a rock lies there. */
@@ -78,7 +78,7 @@ export function placeGait(g, ground, x, z, yaw = 0) {
     onMap(x, z, yaw, fx, fz);
     leg.meant[0] = _p[0]; leg.meant[1] = _p[1];
     footing(g, ground, _p[0], _p[1], leg.foot);
-    leg.t = 1; leg.broken = false; leg.fold = 0;
+    leg.t = 1; leg.broken = false; leg.fold = 0; leg.face = yaw;
   });
   stand(g, ground);
   return g;
@@ -130,11 +130,13 @@ export function stepGait(g, dt, ground, speed = 0, turn = 0) {
       leg.meant[0] = _p[0]; leg.meant[1] = _p[1];
       footing(g, ground, _p[0], _p[1], leg.to);
       for (let k = 0; k < 3; k++) leg.from[k] = leg.foot[k];
+      leg.facedFrom = leg.face; leg.facedTo = yaw;
       leg.t = 0;
     }
     leg.t = Math.min(1, leg.t + (rate * dt) / gait.swing);
     const go = ease(leg.t);
-    for (const k of [0, 2]) leg.foot[k] = leg.from[k] + (leg.to[k] - leg.from[k]) * go;
+    leg.foot[0] = leg.from[0] + (leg.to[0] - leg.from[0]) * go; leg.foot[2] = leg.from[2] + (leg.to[2] - leg.from[2]) * go;
+    leg.face = leg.facedFrom + (leg.facedTo - leg.facedFrom) * go;
     leg.foot[1] = leg.t >= 1 ? leg.to[1] : Math.max(leg.from[1] + (leg.to[1] - leg.from[1]) * go, ground(leg.foot[0], leg.foot[2])) + gait.lift * Math.sin(Math.PI * leg.t);
   }
   for (const leg of g.legs) if (leg.broken || (g.dead && g.dying > GROAN * 0.6)) leg.fold = Math.min(1, leg.fold + dt / FOLD);
@@ -147,7 +149,7 @@ function stand(g, ground) {
   // The ground under it: the mean of its feet's places, and how it slopes.
   let mean = 0, xx = 0, zz = 0, gx = 0, gz = 0, sway = 0, surge = 0, limpX = 0, limpZ = 0;
   for (let i = 0; i < n; i++) {
-    const leg = g.legs[i], [fx, fz] = L.feet[i];
+    const leg = g.legs[i], fx = L.feet[i][0], fz = L.feet[i][1];
     if (leg.fold > 0) { onMap(g.pos[0], g.pos[2], g.yaw, fx, fz); leg.foot[0] = _p[0]; leg.foot[2] = _p[1]; leg.foot[1] = ground(_p[0], _p[1]); limpX += (fx * leg.fold) / Math.hypot(fx, fz); limpZ += (fz * leg.fold) / Math.hypot(fx, fz); }
     const y = leg.t < 1 ? leg.from[1] + (leg.to[1] - leg.from[1]) * ease(leg.t) : leg.foot[1];
     mean += y / n; gx += y * fx; gz += y * fz; xx += fx * fx; zz += fz * fz;
@@ -175,9 +177,9 @@ function turnOf({ m, pitch, yaw, roll }) {
   m[3] = a * f; m[4] = a * e; m[5] = -b;
   m[6] = c * b * f - d * e; m[7] = d * f + c * b * e; m[8] = a * c;
 }
-/** Point (x, y, z) of the body's frame in the world, into `out`. */
-export function onBody(g, [x, y, z], out) {
-  const { m, pos } = g;
+/** Point `p` of the body's frame in the world, into `out`. */
+export function onBody(g, p, out) {
+  const { m, pos } = g, x = p[0], y = p[1], z = p[2];
   out[0] = pos[0] + m[0] * x + m[1] * y + m[2] * z; out[1] = pos[1] + m[3] * x + m[4] * y + m[5] * z; out[2] = pos[2] + m[6] * x + m[7] * y + m[8] * z;
   return out;
 }
@@ -189,7 +191,7 @@ function slope(ground, x, z, r) {
 }
 
 function leg(g, i, ground) {
-  const L = g.plan.legs, me = g.legs[i], { hip, knee, ankle, sole } = me, [fx, fz] = L.feet[i], fold = ease(me.fold);
+  const L = g.plan.legs, me = g.legs[i], { hip, knee, ankle, sole } = me, fx = L.feet[i][0], fz = L.feet[i][1], fold = ease(me.fold);
   onBody(g, L.hips[i], hip);
   // Its foot: flat on the ground, or hanging level.
   const air = me.t < 1 ? Math.sin(Math.PI * me.t) : 0, raise = i === g.stamp ? ease(g.raised) : 0;

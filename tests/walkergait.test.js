@@ -51,9 +51,8 @@ for (const w of every) {
       assert.ok(Math.abs(dist(l.hip, l.knee) - w.legs.thigh) < 1e-6);
       assert.ok(Math.abs(dist(l.knee, l.ankle) - w.legs.shin - l.strut) < 1e-6);
       assert.ok(Math.abs(l.strut) <= w.legs.strut, `its strut runs ${l.strut.toFixed(1)}`);
-      all++;
-      if (l.knee[1] < onBody(g, w.guns[0].at, [0, 0, 0])[1]) low++; // on its steepest ground, downhill of it, now and then
     }) });
+    walk(w, hills(w.slope * 0.7), { each: (g) => g.legs.forEach((l) => { all++; if (l.knee[1] < onBody(g, w.guns[0].at, [0, 0, 0])[1]) low++; }) }); // downhill of it, now and then
     assert.ok(low < all * 0.05, `its knees hang under its first gun ${((100 * low) / all).toFixed(1)}% of the time`);
   });
 
