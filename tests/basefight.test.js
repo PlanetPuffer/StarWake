@@ -46,10 +46,11 @@ test('never past eight fliers or twelve vehicles, all of them of the attacking n
   for (const [by, sector, seed] of [['hegemony', 5, 1], ['compact', 8, 2], ['hegemony', 12, 3], ['compact', 14, 4]]) {
     const sim = baseSim({ by, side: by === 'compact' ? 'hegemony' : 'compact', sector, seed, base: BASE_STATES.full }), f = sim.baseFight;
     fly(sim, 420, { until: () => f.over, each: () => {
+      f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax; // (it goes on till they have all come)
       assert.ok(f.fliers.length <= FLIERS_MOST && f.vehicles.length <= VEHICLES_MOST);
       for (const e of f.fliers) { seen.add(e.role); assert.ok(e.side === by && !e.ace, `${e.role} of ${e.side}`); }
     } });
-    if (f.over === 'won') assert.equal(f.landings.length, drops(sector));
+    assert.equal(f.landings.length, drops(sector));
   }
   assert.ok(seen.size >= 8, [...seen].join());
 });
