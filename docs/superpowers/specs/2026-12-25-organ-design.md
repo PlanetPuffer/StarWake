@@ -489,3 +489,25 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   - A horn is solid straight across its mouth: a shot into it bursts there.
 - **Left to later PRs:** every attack and the satellites as targets (2), loose satellites (3), guards and the bay (4), the draw, the
   guide and the numbers (5). The stages' names go on its bar (`BOSS_PHASE_NOTES`) as each does what it says. The mockup's `organ-waves.js`, `guards.js` and `satellite.js` are in for them.
+
+## PR 2: its sound and its guns
+
+- **Where:** `src/sim/organfront.js` (a front), `organfight.js` (when, at whom, the turrets' turns), `damage.js` and `world.js` (`pastShield`,
+  the one damage that goes past shields), `wing.js` (`leaveSound`); `src/render/organsound.js`, `organview.js`, `highframe.js` (`BEND`);
+  `src/audio/organ.js`, `organear.js`; tests `organfight`, `organsound`, `organsaid`. `tests/tools/fightsectors.mjs organ` prints the sound's share.
+- **What it lands** (hull lost, damage taken, a minute; sector 8, by stage): one who never dodges 183 (367), 259 (407), 335 (443), struck by 18 of
+  19 sounds; from far off 164 (313) to 204 (379); a good pilot 29 (43) to 29 (48), struck by 3 of 19. Sound alone: 174 and 29 (limit 40). The
+  floor of 400 is met on the mean (406), not in stage 1 (367): the guards and the loose satellites are still to come, and PR 5 tunes.
+- **How long it lasts:** 38 to 43 s at sector 8 fully upgraded, 55 half upgraded, all won though never dodging. The stock ship never dodging dies;
+  landed on by a quarter of it, it wins in 63 s at sector 6 and 78 at sector 8.
+- **Cost:** two chords in the air, one filling the view: 6.6 ms a frame on High and 1.8 on Low (the Dreadnought 6.7 and 1.5; limit 12).
+- **Rulings made while building:**
+  - A front bends what is behind it as the frame goes out to the screen: it takes from the scene's alpha, and the output pass bends by that. Copying the
+    half-drawn frame, as the mockup does, cost 7 ms.
+  - While its satellites are docked it has one rhythm, a sound each 3 s, in all three stages. PR 3 gives the great horns their own (6 and 3.5 s) as they leave.
+  - A chord strikes once: hit first by a satellite's front and then by the great one, you are topped up to the great one's bite.
+  - Past 600 a second great front goes to where you are now, on its own. Under 250 the great horns hold and the nearest satellites sound alone.
+  - Its turrets lead your turn and spread 0.6 of a degree, or they hit nothing at these distances; no other turret's aim is changed.
+  - Side jets: seven banks of nine lean outward now; the inner blade's and the stern quarters' stay aft.
+  - The satellites' own small cannons are PR 3's.
+- **Left to later PRs:** as PR 1 has it, but for what is above.
