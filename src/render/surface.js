@@ -19,12 +19,8 @@ import { createFarWar } from './farwar.js';
 import { roadCutting } from './convoy.js';
 import { NOISE_GLSL } from './glsl.js';
 import { bakeRelief } from './relief.js';
-<<<<<<< HEAD
-import { createLitter } from './litter.js';
-import { createPlanetLife } from './planetlife/index.js';
-=======
 import { AT_FIRST, createLitter } from './litter.js';
->>>>>>> origin/planets-ground
+import { createPlanetLife } from './planetlife/index.js';
 import { SPOT_CLEAR } from '../sim/world.js';
 
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
