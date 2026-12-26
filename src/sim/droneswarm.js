@@ -7,7 +7,7 @@
 // shared rule's (bossquarry.js), but the cage, which is only ever for you.
 import { Quaternion, Vector3 } from 'three';
 import { leadTarget } from './ai.js';
-import { holdMark, markFor, pickGunMark, showsTill, spend } from './bossquarry.js';
+import { markFor, pickGunMark, showsTill, spend } from './bossquarry.js';
 import { HYPERSPACE_TIME } from './hyperspace.js';
 import { LAUNCH, createLaunchShip } from './launchship.js';
 
@@ -258,7 +258,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     for (let i = 0; i < SHAPES.length; i++) sum += weights[i] = SHAPES[i] === last || SHAPES[i] === beside ? 0 : weights[i] / (1 + 1.5 * s.used[SHAPES[i]]);
     let x = rng.next() * sum;
     for (let i = 0; i < SHAPES.length; i++) if (weights[i] > 0 && (x -= weights[i]) <= 0) return SHAPES[i];
-    return 'guns';
+    return beside === 'guns' ? 'run' : 'guns'; // too few for the others: still never what flies beside it
   }
 
   /** The bombing run's loops: one to each of `F`'s command drones, out where the swarm is, round its mark. */
@@ -420,7 +420,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
         return out.copy(at).addScaledVector(_a, Math.cos(a) * (r + two)).addScaledVector(_b, Math.sin(a) * (r + two)).addScaledVector(axis, j < 0 ? 9 : (j % 4 < 2 ? 5 : -5));
       }
       case 'run': {
-        const p = s.paths[w], held = s.act === 'hold' && s.t >= p.starts, back = (j < 0 ? Math.ceil(m / 3) + 1 : Math.floor(j / 3)) * 10.5;
+        const p = s.paths[w], held = F.act === 'hold' && F.t >= p.starts, back = (j < 0 ? Math.ceil(m / 3) + 1 : Math.floor(j / 3)) * 10.5;
         const u = held && p.dived ? (F.t - p.starts) * S.run.speed - back : -back - ((s.time * 60) % (S.run.loop * Math.PI * 2));
         along(F, p, u, out);
         if (j < 0) return out;
@@ -727,11 +727,11 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     }
     burstAsked.seen = player.alive && !player.unseen;
     const who = markFor(boss, sim, 'ram', burstAsked);
-    holdMark(boss, 'ram', sim.time);
-    showsTill(boss, 'ram', sim.time + R.tell + R.life);
+    const m = boss.ai.marks?.ram, warning = who === player && m?.flies && sim.time < m.until; // a wingman's, still coming: yours does not end it
+    if (!warning) showsTill(boss, 'ram', sim.time + R.tell + R.life);
     spend(boss, 'ram');
-    queued = waiting.length - n;
     if (!who) return; // nobody to be seen: these keep waiting their turn
+    queued = waiting.length - n;
     const mate = who === player ? undefined : who.id;
     bursts.push({ t: R.tell, drones, who, mate });
     io.emit({ type: 'swarm', what: 'burst', pos: mid.divideScalar(n), mate });
@@ -749,14 +749,16 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
 
   /** `own` of command drone `w`'s drones are to ram, while it keeps enough to Defend. */
   function throwOwn(w) {
-    if (queued === 0) burstOf = S.ram.size;
+    if (queued === 0) {
+      burstOf = S.ram.size;
+      ramIn = 0;
+    }
     let spare = Math.min(S.ram.own, s.flying(w) - S.defend.needs);
     for (let i = 0; i < N && spare > 0; i++) {
       if (state[i] !== 1 || wing[i] !== w) continue;
       enlist(i);
       spare--;
     }
-    ramIn = 0;
   }
 
   function stepBursts(dt) {
@@ -827,11 +829,20 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     return (ox[i] + dx * t - p.x) ** 2 + (oy[i] + dy * t - p.y) ** 2 + (oz[i] + dz * t - p.z) ** 2 < r * r;
   }
 
+  /** Whether drone `i`'s last step met one of `solids`: rocks, planets, hulks. */
+  function stopped(i, solids) {
+    for (const solid of solids) {
+      if (solid.alive === false) continue;
+      if (!solid.spheres) { if (passed(i, solid.pos, solid.radius)) return true; } else for (const r of solid.spheres) if (passed(i, r.pos, r.radius)) return true;
+    }
+    return false;
+  }
+
   /** What a diving drone meets: a rock or a hulk stops it; a ship of your side it bursts on, once. */
   function collide() {
     for (let i = 0; i < N; i++) {
       if (state[i] !== 4 || dive[i] <= 0) continue;
-      if (io.rocks.some((r) => r.alive && passed(i, r.pos, r.radius)) || io.hulks.some((r) => passed(i, r.pos, r.radius))) { gone(i); continue; }
+      if (stopped(i, io.rocks) || stopped(i, sim.bodies) || stopped(i, io.hulks) || stopped(i, io.wrecks)) { gone(i); continue; }
       let met = player.alive && passed(i, player.flight.position, player.radius + 3) ? player : null;
       if (!met) for (const w of sim.wing) if (w.alive && passed(i, w.flight.position, w.radius + 3)) { met = w; break; }
       if (!met) continue;
@@ -845,7 +856,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   const deaf = () => boss.arrival > 0; // nothing hurts it while it is still jumping in
   const _spent = new Vector3();
   /** Whether drone `i` is out in the open, for your side's fire to meet: not dead, and not in its cell. */
-  const out = (i) => state[i] === 1 || state[i] === 2;
+  const out = (i) => state[i] === 1 || state[i] === 2 || state[i] === 4;
   function index() {
     head.fill(-1);
     for (let i = 0; i < N; i++) {

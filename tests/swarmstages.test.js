@@ -173,3 +173,49 @@ test('it is more dangerous at each stage to one who never dodges, and within bou
   assert.ok(whole >= 123 && whole <= 189, `heeding, the whole fight: ${Math.round(whole)}`);
   for (const v of heeds) assert.ok(v <= 250, `heeding, a stage: ${heeds.map(Math.round)}`);
 });
+
+test('a ramming drone can be shot, by a blast or a bolt', () => {
+  const { sim, swarm: s, fell, step } = stage();
+  fell(0);
+  const i = one(s);
+  others(s, i);
+  const at = sim.player.flight.position.clone().add(new Vector3(0, 0, -200));
+  place(s, i, at, new Vector3(0, 0, 1));
+  step();
+  s.blast(new Vector3(s.px[i], s.py[i], s.pz[i]), 30, 1000, sim.player.id);
+  assert.equal(s.state[i], 0);
+
+  const t = stage();
+  t.fell(0);
+  const j = one(t.swarm);
+  others(t.swarm, j);
+  const from = t.sim.player.flight.position.clone().add(new Vector3(0, 0, -10));
+  place(t.swarm, j, from.clone().add(new Vector3(0, 0, -100)), new Vector3(0, 0, 1));
+  t.sim.projectiles.spawn({ pos: from, vel: new Vector3(0, 0, -600), damage: 1000, owner: 'player', life: 1, radius: 1, source: t.sim.player.id });
+  for (let k = 0; k < 30; k++) t.step();
+  assert.equal(t.swarm.state[j], 0);
+});
+
+test('rammers wait while nobody can be seen, and come when you are', () => {
+  const { sim, swarm: s, events, fell, run } = stage();
+  fell(0);
+  run(5.5); // most of the wing
+  const was = Object.getOwnPropertyDescriptor(sim.player, 'unseen');
+  Object.defineProperty(sim.player, 'unseen', { get: () => true, configurable: true });
+  run(8);
+  Object.defineProperty(sim.player, 'unseen', was ?? { value: false, writable: true, configurable: true });
+  events.length = 0;
+  run(8);
+  assert.equal(ramming(s), 0, 'none left hanging');
+});
+
+test('a thinned Swarm still never flies the same shape twice at once', () => {
+  const { swarm: s, fell, run, step } = stage();
+  fell(2);
+  run(14);
+  for (let i = 0, kept = [0, 0, 0]; i < s.N; i++) if (s.state[i] === 1 && ++kept[s.wing[i]] > 30) { s.state[i] = 0; s.alive--; }
+  for (let k = 0; k < 90 / DT; k++) {
+    step();
+    if (s.pair && s.shape !== 'loose' && s.second.shape !== 'loose' && s.shape !== 'defend') assert.notEqual(s.shape, s.second.shape);
+  }
+});

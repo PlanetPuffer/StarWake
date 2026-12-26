@@ -31,7 +31,7 @@ Everything below is written for my picks.
 
 A long flat ship jumps in, drops 180 drones from racks along its sides and jumps out. The drones fly as one. They build a wall, ring
 you, dive on you, charge you or close in round you. Each time they change shape, three bigger drones among them light up. Those give
-the orders. Hit one hard and all the rest rush back to cover it. Kill one and a third of the drones go dark. Kill all three and it
+the orders. Hit one hard and all the rest rush back to cover it. Kill one and its third of the drones come to ram you. Kill all three and it
 is over.
 
 - **You always have two things to shoot**: the mass, which tears wherever you hit it, and the command drones, which end the fight.
@@ -106,8 +106,8 @@ shot that meets one still hurts it, so a good eye can find a dark one early.
 - **Tear the cover off**: with three drones or fewer within 34 of it, it is lit while that lasts.
 - **At half its hull** it calls the rest: **Defend**, once for each of them. It seals for 5 s, as every boss does at a mark. The
   bracket says so as it does for a boss *(Ruling: that rule looks only at the boss itself today, and must learn these three)*.
-- **When it falls**, its drones lose their orders: their lights go out in a wave from where it was, they drift and break up over
-  about 2 s. The others are loose for 3 s.
+- **When it falls**, its drones come to ram you (see "As command drones fall"). Only with the last one do the lights go out, in a wave from where
+  it was, and the drones drift and break up. After any other fall the rest are loose for 3 s.
 
 **The boss bar** is in three parts, one each: 70% its hull, 30% its drones. So shooting the mass moves the bar too.
 
@@ -470,6 +470,8 @@ one command drones, never firing:
 | Holding its course | 1242, 702, 276 | 1367, 1592, 2000 |
 | Circling | 870, 504, 266 | 1006, 1161, 1195 |
 | Heeding | 173, 57, 20 | 68, 191, 260 |
+
+Over 16 seeds the last stage is 237; over 32 it is 260, a little over the "about 250" aimed at.
 
 (Before: on the earlier fight, without its launch ship's arrival.) Moving without dodging now lands more than the 500 to 900 first aimed at, as
 each stage must be worse than the first, which is the fight as it was. A heeding pilot takes 173 a minute over the whole fight.
