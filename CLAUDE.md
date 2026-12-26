@@ -49,10 +49,13 @@ when the way of working changes (edit it in a PR like any other file).
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
   alone (a cheaper step, a refactor); `--ignore` for event fields a change adds; see that file.
 - `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
-  band and perf limit changes, tests and the related ones run, what it did not check (see that file).
+  private lines, band, perf and test limit changes, tests and the related ones run, what it did not check (see that file).
 - `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its
   refusals (see that file). Only on the owner's say to merge. It tests nothing: `scripts/land.sh` does, and calls it.
 - `node scripts/fold-changes.mjs`: folds `changes/*.md` fragments into `CHANGELOG.md` (see `changes/README.md`).
+
+- **Films** by `npm run film -- <name> <out>` (`--stills` first), **design rounds** by `npm run round -- <design> <out>`, the
+  owner's pictures filed by `node scripts/file-design.mjs`: never a script of your own for these.
 
 **The other tools** (some seventy, for one subject each) are in `docs/tools.md`. Before writing a script or measuring something, look
 there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" docs/tools.md`. By subject:
@@ -60,7 +63,7 @@ there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" doc
 - *how hard, how long*: `clears`, `closecalls`, `squadmix`, `incursion`, `killtime`, `pieces`, `partkill`, `aceduel`, `duelfight`, `flightfight`, `wingshare`, `wingfire`, `aid`, `callhome`
 - *bosses*: `bossfights`, `fightsectors`, `bossflight`, `bossquarry`, `swarmfight`, `stormfight`, `organfight`, `organways`, `picks`
 - *capitals and fleet battles*: `raid`, `raidband`, `finisher`, `fleetwar`, `improvedwins`, `readfight`, `coverlanded`, `battleparts`, `wreckcount`, `capitalclear`
-- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `groundfilm`, `basefight`, `basepace`, `basefilm`, `planetload`
+- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `basepace`, `planetload`
 - *guns, gear and ships*: `primaries`, `scatter`, `ricochet`, `missiles`, `mines`, `bloomgear`, `sideships`, `nightjar`, `switchblade`, `broodfeed`, `regrowth`, `broodmargins`
 - *events and flying*: `spaceevents`, `snarefight`, `wreckflight`, `starheat`
 - *story, radio, words*: `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`
