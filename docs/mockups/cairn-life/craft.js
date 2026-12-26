@@ -53,8 +53,8 @@ export function hauler(c) {
 }
 /** A town shuttle, 8 long: a glazed capsule between two arms with a lifting fan at each corner. */
 export function shuttle(c, k) {
-  const { s } = c, t = k % 3 === 2 ? { flat: P.rose, pale: P.edge } : TRADES[k % 3];
-  s.hull([[-3.6, 0.8, 0.7, 0, 1.7], [-2.6, 1.35, 1.15, 0, 1.7], [1.6, 1.4, 1.2, 0, 1.7], [3.4, 0.9, 0.7, 0, 1.4], [4.1, 0.3, 0.25, 0, 1.2]], (z, j) => (z < -2.6 ? t.flat : (j === 1 || j === 5 || (z > 1.6 && j > 1 && j < 5)) ? GLASS : j === 3 ? t.flat : P.edge), { ends: [P.dark, P.edge] });
+  const { s } = c, t = k % 3 === 2 ? { flat: P.rose, pale: P.shell } : TRADES[k % 3];
+  s.hull([[-3.6, 0.8, 0.7, 0, 1.7], [-2.6, 1.35, 1.15, 0, 1.7], [1.6, 1.4, 1.2, 0, 1.7], [3.4, 0.9, 0.7, 0, 1.4], [4.1, 0.3, 0.25, 0, 1.2]], (z, j) => (z < -2.6 ? t.flat : (j === 1 || j === 5 || (z > 1.6 && j > 1 && j < 5)) ? GLASS : j === 3 ? t.flat : P.shell), { ends: [P.dark, P.shell] });
   for (const e of [-1, 1]) for (const z of [-2.5, 2.1]) { s.lathe([e * 2.7, 1.5, z], [[0.75, -0.25], [1.05, -0.3], [1.05, 0.3], [0.75, 0.3], [0.7, 0]], [t.flat, t.flat, P.edge, P.dark], { seg: 8 }); s.rod([e * 1, 1.7, z], [e * 2.1, 1.5, z], 0.2, P.steel, 0.2, 4); }
   s.box([0.7, 0.3, 0.2], [0, 1, 4], LIT.white); s.box([0.5, 0.3, 0.3], [0, 2.9, -2], LIT.warm);
 }

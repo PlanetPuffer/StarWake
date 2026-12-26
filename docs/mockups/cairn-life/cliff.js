@@ -16,7 +16,7 @@ export function lift(c, m) {
   const { yaw, at, put } = LIFT_AT;
   within(c, at, yaw, () => {
     const { s } = c;
-    s.box([26, 2.4, FACE + 16], [0, -1.6, FACE / 2 - 14], P.white, { cap: P.floor, cut: 2 }); for (const e of [-1, 1]) { s.box([1, 1.4, FACE + 10], [e * 12.6, 0.8, FACE / 2 - 14], P.rose); s.rod([e * 9, -2, FACE * 0.55], [e * 8, -44, 14], 1.5, P.white, 2.2, 6); }
+    s.box([26, 2.4, FACE + 16], [0, -1.6, FACE / 2 - 14], P.shell, { cap: P.floor, cut: 2 }); for (const e of [-1, 1]) { s.box([1, 1.4, FACE + 10], [e * 12.6, 0.8, FACE / 2 - 14], P.rose); s.rod([e * 9, -2, FACE * 0.55], [e * 8, -44, 14], 1.5, P.shell, 2.2, 6); }
     for (const e of [-1, 1]) { // a mast: four legs, its braces, its head
       for (const x of [-5.4, 5.4]) for (const z of [-1.4, 1.4]) s.rod([e * 8 + x, -DOWN - 6, FACE - 2 + z], [e * 8 + x, 12, FACE - 2 + z], 0.42, P.rose, 0.42, 4);
       for (let k = 0; k < 14; k++) { const y = -DOWN + k * 7.6; for (const x of [-5.4, 5.4]) s.rod([e * 8 + x, y, FACE - 3.4], [e * 8 + x, y + 7.6, FACE - 0.6], 0.2, P.rose, 0.2, 3); s.rod([e * 8 - 5.4, y, FACE - 3.4], [e * 8 + 5.4, y + (k % 2 ? 7.6 : 0), FACE - 3.4], 0.2, P.rose, 0.2, 3); }
@@ -36,8 +36,8 @@ export function lift(c, m) {
 export function spout(c) {
   within(c, FALLS_AT.at, FALLS_AT.yaw, () => {
     const { s } = c;
-    s.sweep((t) => ({ x: 0, y: -8 - t * 1.5, z: -8 + 52 * t, nx: 1, nz: 0 }), [[8, -3], [8.6, 3.4], [6.6, 3.4], [6.4, 0], [-6.4, 0], [-6.6, 3.4], [-8.6, 3.4], [-8, -3], [0, -7], [8, -3]], [P.white, P.edge, P.rose, P.cool, P.rose, P.edge, P.white, P.shell, P.shell], { steps: 6, ends: P.rose });
-    for (const e of [-1, 1]) { s.rod([e * 5, -14, 30], [e * 7, -52, 16], 1.6, P.white, 2.6, 6); lampAt(c, [e * 7.6, -5.4, 42], LIT.warm, 9); }
+    s.sweep((t) => ({ x: 0, y: -8 - t * 1.5, z: -8 + 52 * t, nx: 1, nz: 0 }), [[8, -3], [8.6, 3.4], [6.6, 3.4], [6.4, 0], [-6.4, 0], [-6.6, 3.4], [-8.6, 3.4], [-8, -3], [0, -7], [8, -3]], [P.shell, P.edge, P.rose, P.cool, P.rose, P.edge, P.shell, P.shell, P.shell], { steps: 6, ends: P.rose });
+    for (const e of [-1, 1]) { s.rod([e * 5, -14, 30], [e * 7, -52, 16], 1.6, P.shell, 2.6, 6); lampAt(c, [e * 7.6, -5.4, 42], LIT.warm, 9); }
     s.box([26, 22, 10], [0, -19, 2], P.rock, { cut: 3, top: [0.8, 0.7], cap: P.green }); s.box([19, 5, 8], [0, -5, 5], P.rose, { cut: 2, cap: P.edge });
     s.lathe([0, -DOWN - 6, 54], [[21, 0], [19, 5.4], [17, 6.2], [16, 5], [0.01, 5]], [P.rock, P.moss, P.edge, P.rock], { seg: 11, sx: 1.1 });
   });

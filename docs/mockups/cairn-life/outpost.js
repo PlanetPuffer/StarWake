@@ -35,7 +35,7 @@ const PARTS = [
   },
   (c) => { // IV: a wall round it with a battery on it, a dish, a hall, a second ship
     const at = [[-66, 36], [-74, 0], [-62, -38], [-26, -54], [26, -58], [62, -42], [70, -14]];
-    for (let i = 0; i < at.length - 1; i++) { const [[a, b], [p, q]] = [at[i], at[i + 1]], l = Math.hypot(p - a, q - b), yaw = Math.atan2(q - b, -(p - a)) ; within(c, [(a + p) / 2, 0, (b + q) / 2], Math.PI - yaw, () => { c.s.box([l + 2, 26, 6], [0, -17, 0], P.rock, { top: [1, 0.7], cap: P.floor }); c.s.box([l + 1, 1.6, 5], [0, 9, 0], P.white, { cap: P.edge }); c.s.box([l * 0.7, 1, 0.5], [0, 5, -2.8], P.rose); c.s.box([l * 0.6, 1.8, 0.5], [0, 2, -3], P.windows); }); }
+    for (let i = 0; i < at.length - 1; i++) { const [[a, b], [p, q]] = [at[i], at[i + 1]], l = Math.hypot(p - a, q - b), yaw = Math.atan2(q - b, -(p - a)) ; within(c, [(a + p) / 2, 0, (b + q) / 2], Math.PI - yaw, () => { c.s.box([l + 2, 26, 6], [0, -17, 0], P.rock, { top: [1, 0.7], cap: P.floor }); c.s.box([l + 1, 1.6, 5], [0, 9, 0], P.shell, { cap: P.edge }); c.s.box([l * 0.7, 1, 0.5], [0, 5, -2.8], P.rose); c.s.box([l * 0.6, 1.8, 0.5], [0, 2, -3], P.windows); }); }
     for (const [i, [x, z]] of at.entries()) c.s.lathe([x, 0, z], [[7, -17], [5, 9], [6.2, 10], [6.2, 12], [0.01, 12]], [P.rock, P.edge, P.rose, P.floor], { seg: 8, turn: i });
     gun(c, 'rocketcarrier', [-34, -58], 11, 12); gun(c, 'flakbattery', [-76, 18], 9, 12); gun(c, 'pointdef', [66, -30], 7, 12); hall(c, [44, 0, -30], [22, 14, 20], -0.4, { salt: 1 }); within(c, [-8, 13, -44], 2.6, () => dish(c, [0, 6, 0], 8)); c.s.box([12, 20, 10], [-8, -4, -44], P.rock, { cut: 2, cap: P.floor }); parked(c, 'gunship', [-84, -20]);
   },
