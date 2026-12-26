@@ -30,11 +30,12 @@ const SCENES = {
   },
   lay: {
     words: 'Your guns turn to what you hit (vehicles are placeholders)', seconds: 8, set: `begin(); until(() => fight.vehicles.length >= 3 && fight.vehicles.some((v) => v.lane.left[v.next] > 330), 120); tank = fight.vehicles.find((v) => v.lane.left[v.next] > 330); tough(tank.ship, 6); from(tank.ship.flight.position, 270, 80, 50); eye.copy(f.position).add(new V(0, 20, 60));`,
-    fly: `attack(tank.ship);`, eye: BEHIND(20, 8), at: `f.position.clone().lerp(tank.ship.flight.position, 0.55)`,
+    fly: `attack(tank.ship);`, eye: BEHIND(20, 8), at: `f.position.clone().lerp(tank.ship.flight.position, 0.42)`,
   },
   raid: {
-    words: 'Raiders go for your guns: shoot them down', seconds: 7, set: `begin(); until(() => raider(), 260); foe = raider(); tough(foe, 0.8); chase(foe, 170); eye.copy(f.position).add(new V(0, 14, 45));`,
-    fly: `foe = foe.alive ? foe : raider() ?? foe; attack(foe);`, eye: BEHIND(18, 7), at: `f.position.clone().lerp(foe.flight.position, 0.6)`,
+    words: 'Raiders go for your guns: shoot them down', seconds: 7, set: `begin(); until(() => raider(), 260); foe = raider(); tough(foe, 3); chase(foe, 85); eye.copy(f.position).add(new V(0, 10, 0)).addScaledVector(nose(), -26);`,
+    fly: `if (u > 0.5 && foe.alive) { foe.dmg.hull = 1; foe.dmg.shield = 0; } if (foe.alive) attack(foe); else { sw.input.fire = false; steer(new V(0, 330, 0), 0.04); }`,
+    eye: BEHIND(15, 6), at: `foe.alive ? f.position.clone().lerp(foe.flight.position, 0.7) : f.position.clone().addScaledVector(nose(), 60)`,
   },
   wall: {
     words: 'What lands goes for the wall', seconds: 8, set: `begin(); keep(); until(() => atWall(), 400); tank = atWall(); for (const v of squadOf(tank)) tough(v.ship, 8);`,
@@ -120,7 +121,7 @@ const STAGE = `
     const c = scenes[id], e = c.eye(u);
     if (e !== eye) eye.copy(e);
     const at = c.at(u);
-    if (first || at.distanceTo(aim) > 150) aim.copy(at); else aim.lerp(at, EASE); // (a cut within a scene)
+    if (first || at.distanceTo(aim) > (id === 'drops' ? 150 : Infinity)) aim.copy(at); else aim.lerp(at, EASE); // (a cut within a scene)
     cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(aim); cam.fov = 60; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     sw.view.redraw();
     sw.gfx.render();
