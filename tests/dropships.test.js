@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { DT, controls } from './simkit.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 import { LANDINGS, wallAt } from '../src/gen/baseplan.js';
-import { FLIERS_MOST, VEHICLES_MOST, drops } from '../src/sim/basefight.js';
+import { drops } from '../src/sim/baseattack.js';
+import { FLIERS_MOST, VEHICLES_MOST } from '../src/sim/basefight.js';
 import { landingWaves } from '../src/sim/dropships.js';
 
 /** The attack flown for `seconds`, or till `until(sim)`; `each(sim)` after every step. No defence of yours fires. */

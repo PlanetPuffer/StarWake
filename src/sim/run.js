@@ -984,7 +984,8 @@ function wrathAfter(run, sim, now) {
   if (run.wrath) return run.wrath.at > run.sector + 1 ? run.wrath : null;
   if (!run.base || !sim.cleared) return null;
   const by = angered({ sector: run.sector, side: run.side, boss: bossSector(run) ? run.boss : null, territory: run.territory, capital: run.capital, beaten: run.battle && battleEnd(sim) === 'won' ? run.battle.rival : null });
-  return by && { by, at: comesAt(run.sector, now.base.quiet) };
+  const at = by && comesAt(run.sector, now.base.quiet);
+  return at ? { by, at } : null;
 }
 
 /**

@@ -32,8 +32,14 @@ export function angered({ sector, side, boss, territory, capital, beaten }) {
   return NAVIES.includes(by) && by !== side ? by : null;
 }
 
-/** The sector its attack comes at, for what was done in sector `n`, with `quiet` more to fly before one may come: it has to gather first. */
-export const comesAt = (n, quiet) => Math.max(ATTACK_FROM, n + 2, n + 1 + quiet);
+/**
+ * The sector the attack comes at for what was done in sector `n`: it has to gather first. Null where one may not come so soon, `quiet`
+ * more sectors to be flown before the next: what you do in the quiet brings nothing.
+ */
+export function comesAt(n, quiet) {
+  const at = Math.max(ATTACK_FROM, n + 2);
+  return at - n > quiet ? at : null;
+}
 
 /** Whether anything you bought stands at `base`. */
 export const worthTaking = (base) => keysOf(base).some((at) => { const t = thingAt(base, at); return !t.broken && !(t.free && t.level === 1); });

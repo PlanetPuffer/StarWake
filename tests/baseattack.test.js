@@ -5,17 +5,17 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ATTACK_FROM, drops, drawKind, knownOf, settleAlone } from '../src/sim/baseattack.js';
 import { QUIET, breakAt, fall, keysOf, mergeBase, newBase, thingAt, tryAct } from '../src/sim/base.js';
-import { battlePay } from '../src/sim/bosspay.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, createRun, endRun, isOrdinary, leavingLoses, mergeSummary, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
 import { baseWith } from './basefightkit.js';
+import { BASES, LENGTHS, PILOTS, pace, skippedAt } from './basepacekit.js';
 
 const NAVY = { compact: 'hegemony', hegemony: 'compact', bloom: 'compact', null: 'hegemony' };
 const SIDES = ['compact', 'hegemony', 'bloom', null];
-const USUAL = { ...baseWith({ i1: ['generator', 2], i2: ['mortar', 2], i5: ['battery', 2], w1: ['flak', 2], w2: ['fieldgun', 2], w4: ['fieldgun', 2], w8: ['flak', 2], o1: ['popup', 2] }, { wall: 2 }), lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'power', level: 2 }, l3: { id: 'workshop', level: 2 }, l4: { id: 'radar', level: 1 } } };
+const USUAL = BASES.usual;
 
 /** `run`'s sector, over: `sim` as the run reads one. */
 const over = (extra = {}) => ({
@@ -62,15 +62,14 @@ test('it comes a sector later, never before sector 5, one at a time, and never w
   assert.equal(run.sector, 6);
   assert.equal(run.wrath, null, 'what is done meanwhile brings no second');
   assert.equal(run.base.quiet, QUIET);
-  const again = on({ ...run, boss: 'carrier', territory: { kind: 'rival', sides: ['hegemony'] } });
-  assert.deepEqual(again.wrath, { by: 'hegemony', at: 12 }, 'six sectors on from the one before');
-  let quiet = again;
-  for (let s = 7; s < 11; s++) {
-    assert.equal(atWarp(quiet, over()).attack, null, `nothing as sector ${s + 1} is chosen`);
-    quiet = on(quiet);
+  for (let s = 6; s < 10; s++) {
+    run = on({ ...run, boss: 'carrier', territory: { kind: 'rival', sides: ['hegemony'] } });
+    assert.equal(run.wrath, null, `nor what is done in the quiet, in sector ${s}`);
   }
-  assert.deepEqual([quiet.sector, quiet.base.quiet], [11, 1], 'the last of the six being flown');
-  assert.ok(atWarp(quiet, over()).attack);
+  assert.deepEqual([run.sector, run.base.quiet], [10, 2]);
+  run = on({ ...run, boss: 'carrier', territory: { kind: 'rival', sides: ['hegemony'] } });
+  assert.deepEqual([run.wrath, run.base.quiet], [{ by: 'hegemony', at: 12 }, 1], 'six sectors on from the one before');
+  assert.ok(atWarp(run, over()).attack);
   // …counted over runs: a sector you die in is one, the one the tower fell in is none.
   const died = endRun({ ...at(2), base: { ...USUAL, quiet: 4, fell: 'hegemony' } }, over({ cleared: false }), startingProgress(1)).progress.base;
   assert.deepEqual([died.quiet, died.fell], [3, 'hegemony']);
@@ -258,15 +257,23 @@ test('no order of being attacked, skipping, falling, fixing, salvaging and reloa
   }
 });
 
-test('skipping breaks what the design\'s table says, and fixing it costs no more on average than the fight would have paid', () => {
-  for (const s of [5, 8, 12, 14]) {
-    let cost = 0, broken = 0;
-    const N = 400;
-    for (let i = 0; i < N; i++) {
-      const { base, broken: n } = settleAlone(USUAL, { by: 'compact', drops: drops(s), seed: i });
-      broken += n;
-      cost += tryAct(base, { do: 'fixAll' }).cost ?? 0;
-    }
-    assert.ok(cost / N <= battlePay(s), `sector ${s}: ${Math.round(cost / N)} against ${battlePay(s)}, ${(broken / N).toFixed(1)} broken`);
+test('skipping breaks what the design\'s table says, and fixing it costs no more on average than defending would have paid, with any base', () => {
+  for (const [name, base] of Object.entries(BASES)) for (const s of [5, 8, 12, 14]) {
+    const r = skippedAt(base, s, 400);
+    assert.ok(r.fixing <= r.pay, `${name}, sector ${s}: ${Math.round(r.fixing)} against ${r.pay}`);
+    assert.ok(Math.abs(r.broken - Math.min(r.rule, Math.ceil(r.stands / 2))) < 0.35, `${name}, sector ${s}: ${r.broken} broken, ${r.rule} by the rule`);
+  }
+});
+
+test('how often it comes: about one sector in 10, half the ordinary runs, never oftener than one in six; and all skipped and paid for takes a small part of what is earned', () => {
+  const sum = (length, base, fix) => PILOTS.map((side) => pace({ side, base, length, runs: 60, fix })).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
+  for (const [length, from, to, seen] of [[LENGTHS.newer, 11, 17, 0.41], [LENGTHS.ordinary, 9.5, 13.5, 0.6], [LENGTHS.long, 8, 11, 0.94]]) {
+    const t = sum(length, BASES.usual), every = t.sectors / t.attacks;
+    assert.ok(every > from && every < to, `runs of ${length}: one in ${every.toFixed(1)}`);
+    assert.ok(Math.abs(t.seen / PILOTS.length - seen) < 0.1, `seen in ${t.seen / PILOTS.length}`);
+  }
+  for (const [name, length] of [['usual', LENGTHS.newer], ['full', LENGTHS.ordinary]]) {
+    const t = sum(length, BASES[name], true);
+    assert.ok(t.fixing < 0.1 * t.earned, `${name}: ${t.fixing} of ${t.earned}`);
   }
 });
