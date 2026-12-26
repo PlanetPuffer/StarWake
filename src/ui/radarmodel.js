@@ -82,7 +82,7 @@ export function radarBlips(sim, me, incoming, out) {
   if (courier && !add(courier.flight.position, 'diamond', courier.palette.glow, true)) return n;
   for (const { missile } of incoming) if (!add(missile.pos, 'homing', null, true)) return n;
   for (const e of sim.enemies) {
-    if (!e.alive || riding(e) || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
+    if (!e.alive || riding(e) || e.role === 'walkerknee' || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
     const mark = markOf(e, sim);
     const left = leftAtTower(e, sim.time);
     const own = mark === null; // the boss's part or ship, or a ground target: in its flame (a dome's generator in the dome's colour)

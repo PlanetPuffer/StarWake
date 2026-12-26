@@ -115,14 +115,14 @@ for (const [id, { body, leg }] of Object.entries(WALKER_DESIGNS)) {
     assert.ok(!walker.fires.length && !walker.body.fittings.core.gone && walker.legs.every((l) => !l.fittings.knee.gone));
   });
 
-  test(`${id}: stood on its gait each frame, it makes no garbage but the numbers it passes about`, () => {
+  test(`${id}: stood on its gait each frame, it makes next to no garbage`, () => {
     const walker = createWalker(id), g = placeGait(createGait(w), () => 0, 0, 0, 0);
     const step = (n) => { for (let i = 0; i < n; i++) { stepGait(g, 1 / 60, () => 0, 9, 0.05); walker.follow(g); } };
     step(3000); gc();
     const was = process.memoryUsage().heapUsed;
     step(200);
     const each = (process.memoryUsage().heapUsed - was) / 200;
-    assert.ok(each < 8192, `${Math.round(each)} bytes a frame`);
+    assert.ok(each < 2048, `${Math.round(each)} bytes a frame`);
     walker.dispose();
   });
 }

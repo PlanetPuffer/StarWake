@@ -30,6 +30,8 @@ import { createProps, fieldChunks } from '../gen/props.js';
 import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, planSites, structureSpheres } from '../gen/sites.js';
 import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '../gen/convoys.js';
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
+import { createWalker } from './walkerfight.js';
+import { DRAWN, hasWalker, planBeat } from '../gen/walkerpath.js';
 import { spheresOf } from '../gen/formations.js';
 import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
@@ -592,6 +594,7 @@ const _pose = { x: 0, z: 0, y: 0, dx: 0, dz: 1, nx: 0, ny: 1, nz: 0 }, _poseFwd 
 /** A surface's required ground target is hit out to this share of its drawn radius, a little past its look (see spawnGround). */
 export const TARGET_HIT = 1.15;
 const STAND_SINK = 1;          // a district's stand's foot sits this far under the levelled ground, as a building's does
+const WALKER_CLEAR = 125;       // the props too big to step on keep this far off a great walker's beat
 const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre…
 const TARGET_CLEAR = 500;      // …at least this far from the start…
 const TARGET_SPREAD = 350;     // …and from each other…
@@ -1227,6 +1230,7 @@ export function createSim({
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
     baseFight: null,    // over your own base, the attack on it (see basefight.js)
     landing: null,      // on a Bloom pilot's own ground, the landing force come down on it (see landingforce.js)
+    walker: null,       // on a surface, its great walker if it has one (see walkerfight.js)
     convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
@@ -1985,6 +1989,7 @@ export function createSim({
   if (home) placeHomeGround(groundRng);
   else if (ground) placeGround(groundRng);
   if (terrain && !bare && !attack) placeHazards();
+  if (terrain && !bare && !attack) placeWalker();
   if (terrain && !bare && !attack) placeProps();
   if (attack) sim.baseFight = placeBaseFight();
   const wreckInside = deadShip && createWreckInside(sim, deadShip, {
@@ -2501,6 +2506,25 @@ export function createSim({
   function placeHazards() {
     sim.hazards = planHazards(terrain, seed, surface.biome, { start: { x: 0, z: 0 }, clear: sim.clearings });
     for (const v of sim.hazards?.vents ?? []) sim.clearings.push({ x: v.x, z: v.z, r: VENT_CLEAR });
+  }
+
+  /**
+   * A surface's great walker (see gen/walkerpath.js): on a planet in a run that has no convoy, is nobody's home and not held by the
+   * Bloom, or the shape `surface.walker` asks for anywhere. Placed after all else but the props, which keep off its beat; nothing is drawn for it but its own.
+   */
+  function placeWalker() {
+    const asked = surface.walker ?? null;
+    if (!asked && (!ground || home || convoyPlan || bloomHeld(territory) || !hasWalker(seed, curve, surface.biome))) return;
+    const targets = sim.enemies.filter((e) => e.required).map((e) => e.flight.position);
+    const beat = planBeat(terrain, seed, asked ? [asked] : DRAWN, { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
+    if (!beat) return;
+    for (const p of beat.places) sim.clearings.push({ x: p.x, z: p.z, r: WALKER_CLEAR, tall: true });
+    const still = new Vector3(), side = raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue';
+    sim.walker = createWalker({ sim, emit, terrain, id: nextId++, part(role, radius) {
+      const e = addEnemy(role, still, new Quaternion(), 0, { fenced: true, body: { radius, foot: 0, parts: [], guns: [], engines: [], thrusters: [], mounts: [] }, paint: { ...DEFENCE_PAINTS[side] } });
+      e.flight.velocity.set(0, 0, 0);
+      return Object.assign(e, { grounded: true, up: UP.clone() });
+    } }, beat, side);
   }
 
   /**
@@ -4102,6 +4126,7 @@ export function createSim({
     for (const c of sim.cruisers) if (!arriving(c) && !c.apart) sim.solidHulls.push(c);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
     if (sim.snare) sim.solidHulls.push(sim.snare);
+    if (sim.walker) sim.solidHulls.push(sim.walker.body);
     if (deadShip) sim.solidHulls.push(deadShip);
     if (sim.baseFight) for (const s of sim.baseFight.stands.solid) sim.solidHulls.push(s);
     if (sim.swarm?.launch?.solid && !arriving(sim.swarm.boss)) { // what brought the Swarm, while it is there (see launchship.js): it breaks the rocks it touches, as a boss does
@@ -4559,6 +4584,7 @@ export function createSim({
     if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + size + 20)) return false; // nor under a dome
     if (sim.snare && hullGap(sim.snare, p) < size + 20) return false; // nor inside the Snare
     if (deadShip && hullGap(deadShip, p) < size + FIELD_ROOM) return false; // nor in the dead ship
+    if (sim.walker && hullGap(sim.walker.body, p) < size + 40) return false; // nor in the great walker's legs
     if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT + size;
     if (p.length() > plan.arena - 100 - size) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50 + size);
@@ -10627,7 +10653,7 @@ export function createSim({
 
   /**
    * How much room a gate at `p` has: the smallest margin by which it stays inside the boundary with room to spare,
-   * clear of rocks, hulks (a wreck's too: they barely drift, see wreck.js HULK_DRAG), a standing moored enemy (a
+   * clear of a great walker's beat, of rocks, hulks (a wreck's too: they barely drift, see wreck.js HULK_DRAG), a standing moored enemy (a
    * hostile satellite), every capital's hull, the dead ship's and the sections of one broken up by GATE_CLEAR, and away from the
    * bodies' heat. A capital or a section is measured with as far as it may yet drift, so none drifts into the gate
    * after it opens: a capital downed spreads as it breaks up or drifts crippled (see capital.js capitalDrift), and a
@@ -10644,6 +10670,7 @@ export function createSim({
     for (const a of _near) if (a.alive) room = Math.min(room, a.pos.distanceTo(p) - a.radius - reach);
     for (const cap of sim.capitals) room = Math.min(room, hullGap(cap, p) - capitalDrift(cap) - reach);
     for (const c of sim.cruisers) if (!c.apart) room = Math.min(room, hullGap(c, p) - reach); // it lies where it is once the fight is done
+    if (sim.walker) for (const b of sim.walker.beat.places) room = Math.min(room, Math.hypot(p.x - b.x, p.z - b.z) - sim.walker.body.radius - reach); // it walks on after the gate opens
     if (deadShip) room = Math.min(room, hullGap(deadShip, p) - reach); // which puts it outside: no hall is that wide
     for (const s of sim.capitalWrecks) room = Math.min(room, s.flight.position.distanceTo(p) - s.radius - sectionDrift(s) - reach);
     for (const e of sim.enemies) {
@@ -11651,6 +11678,7 @@ export function createSim({
       keepInside(w, dt);
     });
     stepFreighters(dt);
+    sim.walker?.step(dt);
     if (sim.convoy) driveConvoy(dt); // before the shots, so they meet the vehicles where they are now
     for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, terrain, GROUND_SINK, dt);
     stepDecoy(dt);

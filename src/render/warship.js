@@ -235,7 +235,7 @@ export function createWarship(design, { paints = {} } = {}) {
   const fittings = Object.fromEntries(design.fittings.map((f) => [f.name, { open: 0, heat: 0, spent: 0, gone: false, yaw: f.yaw ?? 0, pitch: 0, kick: 0 }]));
   const state = { ...restState(), ...design.rest, fittings }, dials = design.fittings.map((f) => fittings[f.name]);
   const pose = () => {
-    dials.forEach((f, i) => u.uDial.value[i].set(f.open, f.heat, f.spent, f.gone ? 1 : 0));
+    for (let i = 0; i < dials.length; i++) { const f = dials[i]; u.uDial.value[i].set(f.open, f.heat, f.spent, f.gone ? 1 : 0); }
     moves.set(state);
   };
   pose();

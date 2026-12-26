@@ -1,6 +1,7 @@
 // What the three great walkers share, drawn into the ship kit (shipkit/kit.js): the leg, its foot, the turret, the core in
 // its cage and the small things that say how big it is. Lengths are the drawing's, UNIT of the world's to one; forward is
 // -z, up +y. What works or can be shot is a fitting (warships/fittings.js), by its name.
+import { hypot2 } from '../../sim/hypot.js';
 import { ONE, TAU, beam, block, hatch, into, loft, ngon, oct, pipe, plate as raised, solid, stack, stand } from '../shipkit/groundparts.js';
 
 export const UNIT = 10;
@@ -156,7 +157,7 @@ export function drawLeg(k, rig, { thigh, shin, strut, sole, reach, bulk: w }, cu
   // Its great ram: a cylinder on the thigh, its rod to a lug on the shin.
   const P = [0, -1.0 * w, -a * 0.22], lug = [0, -0.86 * w, -b * 0.2], from = 1.7 * w;
   k.box([0.5 * w, 0.62 * w, 0.5 * w], [0, -0.72 * w, -a * 0.22], { paint: 'dark', both: false });
-  const reachOf = (s) => { const c = Math.cos(s.leg.bend), d = Math.sin(s.leg.bend), y = lug[1] * c - lug[2] * d - P[1], z = -a + lug[1] * d + lug[2] * c - P[2]; RAM.turn[0] = Math.atan2(y, -z); RAM.long = Math.hypot(y, z); return RAM; };
+  const reachOf = (s) => { const c = Math.cos(s.leg.bend), d = Math.sin(s.leg.bend), y = lug[1] * c - lug[2] * d - P[1], z = -a + lug[1] * d + lug[2] * c - P[2]; RAM.turn[0] = Math.atan2(y, -z); RAM.long = hypot2(y, z); return RAM; };
   const [, lz] = [0, -a * 0.8]; // drawn as if it reached straight ahead, this far
   joint(k, P, (s) => reachOf(s), () => {
     k.rod(P, [0, P[1], P[2] - from], 0.25 * w, { seg: 10, paint: 'dark' });

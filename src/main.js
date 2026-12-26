@@ -31,6 +31,7 @@ import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
 import { LUNGE } from './sim/lunge.js';
 import { createSim } from './sim/world.js';
+import { WALKERS } from './gen/walkerplan.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
@@ -359,10 +360,10 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
 /**
  * The current sector of `r`, a run (its leg, in a planet sector), in the run's ship with the run's own loadout of it,
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
- * (debug).
+ * and `walker` puts that great walker on it (debug).
  */
-function sectorSim(r, { biome } = {}) {
-  return createSim({ tuning, ...runShip(r), ...sectorOptions(r, { biome }) });
+function sectorSim(r, { biome, walker } = {}) {
+  return createSim({ tuning, ...runShip(r), ...sectorOptions(r, { biome, walker }) });
 }
 
 /** Build the run's current sector and show it at once. */
@@ -1522,6 +1523,17 @@ function debugSurface() {
   buildSector({ biome });
 }
 
+/** Debug: this sector's surface with a great walker on it, whatever its lot; with one there already, the next shape. A ground that has no beat for it gives way to a desert, then to ice. */
+function debugWalker() {
+  if (!sim.player.alive) return;
+  const ids = Object.keys(WALKERS), walker = ids[(ids.indexOf(sim.walker?.id) + 1) % ids.length], here = sim.terrain?.plan.biome ?? 'rocky';
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
+  for (const biome of [here, 'desert', 'ice']) {
+    buildSector({ biome, walker });
+    if (sim.walker) return;
+  }
+}
+
 /**
  * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
  * yours; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
@@ -1768,7 +1780,7 @@ const DEBUG_COMMANDS = {
   twist: debugTwist,
   territory: debugTerritory,
   arena: debugArena,
-  surface: debugSurface,
+  surface: debugSurface, walker: debugWalker,
   baseFight: debugBaseFight,
   look: () => view.nextLook(),
   credits: debugCredits,

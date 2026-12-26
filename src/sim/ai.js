@@ -456,6 +456,8 @@ export const ROLE_STATS = {
   flak: FLAK_STATS,
   spitter: { ...FLAK_STATS, class: 'creature', creature: true },
   burner: { class: 'structure', big: true, hull: 190, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // its fire is landingforce.js's
+  walkerknee: { class: 'structure', big: true, hull: 160, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // a great walker's, and its core (see walkerfight.js, which stands them and fires for them)
+  walkercore: { class: 'structure', big: true, hull: 720, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The ground defenses: each acts through `act` (see the world), so none fires bolts.
   fieldgun: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: FIELD_GUN.every, boltDamage: FIELD_GUN.damage, boltSpeed: FIELD_GUN.speed, boltRadius: 1.1, spread: 0.004, flight: FLIGHT_DEFAULTS }, // your base's alone (see baseguns.js)
   battery: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -2977,7 +2979,7 @@ const BEHAVIOURS = {
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
-  generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD,
+  generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkercore: () => HOLD,
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
   rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => (ship.friendly ? screen : smokegun)(ship, sim, dt, HELM), fieldgun: (ship, sim, dt) => fieldgun(ship, sim, dt, HELM),

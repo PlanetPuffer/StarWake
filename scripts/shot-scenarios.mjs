@@ -2064,6 +2064,23 @@ const FIND_LANDMARK = (biome, kind) => ({ call: `(() => {
   }
   return 'FAIL: no ${kind} in 40 seeds';
 })()` });
+/** Your ship held `far` from the great walker's middle and `up` over its feet, `turn` degrees round from its front, looking at a point `high` up it. */
+const BY_WALKER = (turn, far, up, high) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
+  if (!sim.walker) return 'FAIL: no walker';
+  for (let k = 0; k < 40; k++) {
+    const { pos, yaw } = sim.walker.gait, foot = sim.terrain.surfaceAt(pos[0], pos[2]), a = yaw + (${turn} * Math.PI) / 180, x = pos[0] - Math.sin(a) * ${far}, z = pos[2] - Math.cos(a) * ${far};
+    for (const e of sim.enemies) if (e.alive && !e.grounded) e.alive = false;
+    f.position.set(x, Math.max(foot + ${up}, sim.terrain.surfaceAt(x, z) + 25), z);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, new V(pos[0], foot + ${high}, pos[2]), new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+  gfx.render();
+  return sim.walker.id + ' on ' + sim.terrain.plan.biome;
+})()` });
 /** Your ship held `far` from the landmark and `up` over the ground, `turn` degrees round it from the sun (`front`: from its own front), facing `high` up it. */
 const BY_LANDMARK = (turn, far, up, high, front = false) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, l = sim.landmark, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
@@ -6016,6 +6033,16 @@ export const SCENARIOS = {
       const shots = (as) => views.filter(([name]) => !only || only.includes(name)).flatMap(([name, put, look]) => [{ call: put }, { call: look }, { shot: `${name}${as}` }]);
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
     },
+  },
+  walker: {
+    describe: 'a great walker on its beat: from afar, near by, close in and from its flank (BIOMES=desert,ice,rocky, WALKERS=siege,keep,gantry; add --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...(process.env.WALKERS?.split(',') ?? ['siege']).flatMap((id) => (process.env.BIOMES?.split(',') ?? ['desert']).flatMap((biome) => [
+        ...SURFACE(biome), { key: 'Tab+KeyW', until: `starwake.sim.walker?.id === '${id}'`, max: 4 }, CALM, { settle: 1 },
+        ...[['afar', 40, 760, 130, 110], ['near', -35, 330, 120, 80], ['close', 25, 190, 60, 70], ['flank', 95, 240, 90, 70]].flatMap(([name, ...v]) => [BY_WALKER(...v), { shot: `${id}-${biome}-${name}` }]),
+      ])),
+    ],
   },
   landmarks: {
     describe: "the landmarks drawn with the ship kit, each from afar, near by and from its other side, your ship beside it for size (KINDS=ring,needles for some of them, or wreck,ribcage,rig, the three older ones; add --gpu)",

@@ -35,7 +35,7 @@ export function createMoves(parts) {
   const fill = (make) => Array.from({ length: PARTS }, (_, k) => make(parts[k]));
   const uAt = fill((p) => new Vector4(...(p?.at ?? [0, 0, 0]), p?.on ?? -1)), uTurn = fill(() => new Quaternion()), uSlide = fill(() => new Vector4()), uSize = fill(() => new Vector3(1, 1, 1));
   const uStock = Array.from({ length: MAX_SECONDARY_SLOTS }, () => 99); // the rounds each slot's rack holds
-  const other = {}; // the state as a mirrored part sees it: left for right
+  const other = {}, mirrored = parts.some((p) => p.mirror); // the state as a mirrored part sees it: left for right
   return {
     uniforms: { uAt: { value: uAt }, uTurn: { value: uTurn }, uSlide: { value: uSlide }, uSize: { value: uSize }, uStock: { value: uStock } },
     /** The rack of slot `slot` holds `count` rounds. */
@@ -61,9 +61,11 @@ export function createMoves(parts) {
       return p;
     },
     set(state) {
-      Object.assign(other, state);
-      other.yaw = -state.yaw;
-      other.roll = -state.roll;
+      if (mirrored) {
+        Object.assign(other, state);
+        other.yaw = -state.yaw;
+        other.roll = -state.roll;
+      }
       for (let k = 0; k < parts.length; k++) {
         const p = parts[k];
         const { turn, slide, size, flare = 0 } = p.pose(p.mirror ? other : state), m = p.mirror ? -1 : 1;

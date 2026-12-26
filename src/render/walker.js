@@ -7,34 +7,31 @@ import { WALKER_DESIGNS } from '../gen/walkers/index.js';
 import { WALKER_PAINTS, UNIT } from '../gen/walkers/shared.js';
 import { createWarship } from './warship.js';
 
-const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Matrix4();
+const _d = new THREE.Vector3(), _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion(), _f = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), UP = new THREE.Vector3(0, 1, 0);
 const DRAWN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); // a foot is drawn with its up along the shin (gen/walkers/shared.js)
 
-/** `q` as a turn vector, into `out`. */
-function turnVector(q, out) {
-  const s = Math.hypot(q.x, q.y, q.z), k = s < 1e-6 ? 2 : (2 * Math.atan2(s, q.w)) / s;
-  out[0] = q.x * k; out[1] = q.y * k; out[2] = q.z * k;
-}
-
-/** Leg `ship` stood as `leg` of a gait is: its hip, knee and ankle where they are, its foot flat on its sole. */
-function poseLeg(ship, { hip, knee, ankle, sole, strut, face }) {
-  const s = ship.flying.leg;
-  _z.set(hip[0] - knee[0], hip[1] - knee[1], hip[2] - knee[2]).normalize();
-  _d.set(ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]).normalize();
-  _x.crossVectors(_z, _d).normalize(); // the way the knee's pin lies: the shin folds under, away from the thigh's outer face
-  _y.crossVectors(_z, _x);
-  _m.makeBasis(_x, _y, _z);
-  ship.object.quaternion.setFromRotationMatrix(_m);
-  ship.object.position.fromArray(hip);
-  s.bend = Math.atan2(_d.dot(_y), -_d.dot(_z));
-  s.strut = strut;
-  // The foot in the world, then as the shin sees it.
-  _f.setFromUnitVectors(UP, _d.fromArray(sole)).multiply(_q.setFromAxisAngle(UP, face)).multiply(DRAWN);
-  _q.setFromAxisAngle(_x.set(1, 0, 0), s.bend).premultiply(ship.object.quaternion).invert();
-  _q.multiply(_f);
-  if (_q.w < 0) _q.set(-_q.x, -_q.y, -_q.z, -_q.w);
-  turnVector(_q, s.foot);
+/** Leg `ship` stood as `leg` of a gait is: its hip, knee and ankle where they are, its foot flat on its sole. In plain numbers: six of these a frame, and a vector's `dot` or `length` makes a number each time it is not built in. */
+function poseLeg(ship, leg) {
+  const { hip, knee, ankle, sole } = leg, s = ship.flying.leg, { object } = ship;
+  let zx = hip[0] - knee[0], zy = hip[1] - knee[1], zz = hip[2] - knee[2], dx = ankle[0] - knee[0], dy = ankle[1] - knee[1], dz = ankle[2] - knee[2];
+  const zl = 1 / Math.sqrt(zx * zx + zy * zy + zz * zz), dl = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+  zx *= zl; zy *= zl; zz *= zl; dx *= dl; dy *= dl; dz *= dl;
+  let xx = zy * dz - zz * dy, xy = zz * dx - zx * dz, xz = zx * dy - zy * dx; // the way the knee's pin lies: the shin folds under, away from the thigh's outer face
+  const xl = 1 / Math.sqrt(xx * xx + xy * xy + xz * xz);
+  xx *= xl; xy *= xl; xz *= xl;
+  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+  _m.set(xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0, 0, 0, 0, 1);
+  object.quaternion.setFromRotationMatrix(_m);
+  object.position.set(hip[0], hip[1], hip[2]);
+  const bend = Math.atan2(dx * yx + dy * yy + dz * yz, -(dx * zx + dy * zy + dz * zz)), half = bend / 2;
+  s.bend = bend;
+  s.strut = leg.strut;
+  // The foot in the world, then as the shin sees it, as a turn vector.
+  _f.setFromUnitVectors(UP, _d.set(sole[0], sole[1], sole[2])).multiply(_q.set(0, Math.sin(leg.face / 2), 0, Math.cos(leg.face / 2))).multiply(DRAWN);
+  _q.set(Math.sin(half), 0, 0, Math.cos(half)).premultiply(object.quaternion).invert().multiply(_f);
+  const way = _q.w < 0 ? -1 : 1, { x, y, z } = _q, sin = Math.sqrt(x * x + y * y + z * z), k = way * (sin < 1e-6 ? 2 : (2 * Math.atan2(sin, _q.w * way)) / sin);
+  s.foot[0] = x * k; s.foot[1] = y * k; s.foot[2] = z * k;
   ship.pose();
 }
 

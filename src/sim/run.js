@@ -1141,13 +1141,14 @@ export function foldLeg(run, sim, leg) {
  * run (see squadron.js; the world flies them in a squadron sector), its `hires` those who may still be hired (see
  * createRun). Its `radio`: see airOf. Its `voyage`, where the story has something in it: see voyage.js voyageHere.
  */
-export function sectorOptions(run, { biome = null } = {}) {
+export function sectorOptions(run, { biome = null, walker = null } = {}) {
   const seed = run.sectorSeed, voyage = voyageHere(run);
   let surface = run.fight ? { biome: 'base' } : null;
   if (!run.fight && run.planet && run.leg === 'surface') {
     const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
+    if (walker) surface.walker = walker;
   }
   return {
     seed,

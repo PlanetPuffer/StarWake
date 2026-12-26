@@ -261,6 +261,33 @@ export function clustersOf(hull) {
   return (hull.clusters = { leaves, nodes });
 }
 
+/** A hull whose solids have moved (a great walker's legs, each step): its bounds, its reach and its clusters' boxes about them again, in place; which solids go together stays as it was. */
+export function refitHull(hull) {
+  const { nodes } = clustersOf(hull);
+  for (let k = nodes.length - 1; k >= 0; k--) { // a whole's halves come after it
+    const n = nodes[k];
+    n.min.setScalar(Infinity);
+    n.max.setScalar(-Infinity);
+    n.spread = 1;
+    if (n.solids) {
+      for (const s of n.solids) {
+        solidBounds(s, n.min, n.max);
+        n.spread = Math.max(n.spread, solidSpread(s));
+      }
+      continue;
+    }
+    const a = nodes[k + 1], b = nodes[a.past];
+    n.min.copy(a.min).min(b.min);
+    n.max.copy(a.max).max(b.max);
+    n.spread = Math.max(a.spread, b.spread);
+  }
+  hull.min.copy(nodes[0].min);
+  hull.max.copy(nodes[0].max);
+  hull.spread = nodes[0].spread;
+  hull.reach = 0;
+  for (const s of hull.solids) hull.reach = Math.max(hull.reach, s.center.length() + s.extent);
+}
+
 /** A cluster of `solids`: the box, in the hull's frame, that holds every one, and the most a pad grows one past it (see solids.js solidSpread). */
 function leafOf(solids) {
   const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
