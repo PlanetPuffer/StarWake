@@ -189,7 +189,7 @@ export const fair = (e) => sound(e) && !e.grounded && !e.friendly && !e.terms;
  */
 export const spares = (w, e) => e.fenced && (w.carrier ?? null) !== null;
 /** Fair game for wingman `w`: fair, not a ship it spares, nor one it `leaves` (the Shepherd's pack: see pack.js), nor a Swarm's command drone while you do not fight the Swarm (`unled`, see droneswarm.js). */
-const fairFor = (w, e) => fair(e) && !spares(w, e) && !e.unled && !w.leaves?.(e) && !(w.bought && e.mount?.host.capital); // a bought ship can break no part of a capital's
+const fairFor = (w, e) => !(w.bought && e.mount?.host.capital) && fair(e) && !spares(w, e) && !e.unled && !w.leaves?.(e); // a bought ship can break no part of a capital's
 
 /**
  * Whether `e` is yours to take: a bounty's ace or an intercept's courier (see intercept.js). A wingman goes for one only

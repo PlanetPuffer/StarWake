@@ -17,7 +17,7 @@ The gates, before and now, and the rulings: the spec's "Built: the Axe's hull (s
 
 Two seeded battle tests fail by the luck of their seeds, not by a rate that moved, and are left as they are for a ruling:
 
-- `battlemodel.test.js`, the sample of eight: weak hands won 0, at least 1 asked. Over 120 battles they win 24% (31% with the old ship).
+- `battlemodel.test.js`, the sample of eight: weak hands won 0, at least 1 asked. Over 240 battles they win 28% (31% of 120 with the old ship).
 - `battlesim.test.js`, the turning point: one elite leader out by 154 s in seed 1, 2 asked. Over seeds 2 to 13 the old ship fails it 3 times in 12, the new one 5.
 
 ## Step 2

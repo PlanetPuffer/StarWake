@@ -27,7 +27,7 @@ test('shots meet the foes a chunked list holds exactly as testing every one does
     const loose = () => ({ alive: rng.chance(0.9), radius: rng.range(4, 10), hull: null, flight: { position: point(rng, 450).add(host) } });
     const takes = ships.map(() => rng.chance(0.8)), before = [loose(), loose()], after = [loose(), loose()]; // round the host, as a turned wingman fights
     const foes = { before, ships, chunks: shotChunks(ships), takes, after };
-    assert.ok(foes.chunks.every((c) => c.end - c.start <= CHUNK_MOST && ships.slice(c.start, c.end).every((s) => !s.hull)), 'chunks of spheres, no more than CHUNK_MOST');
+    assert.ok(foes.chunks.every((c) => c.end - c.start <= CHUNK_MOST && ships.slice(c.start, c.end).every((s) => !s.hull)), 'chunks, no more than CHUNK_MOST');
     for (let k = 0; k < 60; k++) {
       const p0 = rng.chance(0.5) ? point(rng, 500).add(host) : point(rng, 1500), p1 = p0.clone().add(point(rng, rng.chance(0.2) ? 400 : 20));
       const pad = rng.range(0.3, 3), scale = rng.pick([0.9, 1]), stopAfter = rng.int(1, 3);
@@ -67,9 +67,10 @@ test(`a hull's clusters (no more than ${CLUSTER_MOST} solids each) hold every so
   const rng = createRng(12).fork('clusters');
   for (const plan of [MERIDIAN, BASTION]) {
     const ship = hulled(plan, point(rng, 300), new Quaternion().setFromAxisAngle(point(rng, 1).normalize(), rng.range(0, 6)));
-    const { leaves, of } = clustersOf(ship.hull);
+    const { leaves } = clustersOf(ship.hull);
     assert.ok(leaves.every((l) => l.solids.length <= CLUSTER_MOST && l.solids.every((s) => { const lo = l.min.clone(), hi = l.max.clone(); solidBounds(s, lo, hi); return lo.equals(l.min) && hi.equals(l.max); })), 'each held in its box');
-    assert.deepEqual(ship.hull.solids.map((s, i) => leaves[of[i]].solids.includes(s)), ship.hull.solids.map(() => true));
+    assert.ok(leaves.every((l) => l.at.length === l.solids.length && l.at.every((i) => l.solids.includes(ship.hull.solids[i]))), 'by their places in the hull');
+    assert.deepEqual(leaves.flatMap((l) => l.at).sort((p, q) => p - q), ship.hull.solids.map((_, i) => i));
     assert.equal(leaves.reduce((n, l) => n + l.solids.length, 0), ship.hull.solids.length);
     const a = new Vector3(), b = new Vector3();
     for (let k = 0; k < 3000; k++) {

@@ -289,11 +289,9 @@ The Bastion's plan, drawing and solids are one set of stations (`src/gen/capital
 | Gate | Old ship | Now |
 |---|---|---|
 | Raid, stock / half / maxed / missiles / scatter, seconds (18 seeds) | 140 / 92 / 93 / 88 / 114 | 131 / 97 / 92 / 91 / 116 |
-| Fleet battles won by the Hegemony, average hands (240 seeds) | 107, margin -0.021 | 101, margin -0.035 (each within 0.012) |
-| Nobody flying, the Hegemony (120 seeds) | 37, margin -0.012 | 43, margin -0.015 |
-| Average hands, the Compact (120 seeds) | 80 | 86 |
-| Nobody flying, the Compact (120 seeds) | 76, margin +0.009 | 92, margin +0.022 (its rival's small guns fall a little sooner) |
-| Weak hands, both sides (120 seeds) | 37, margin -0.144 | 29, margin -0.167 (each within 0.016) |
+| Fleet battles won by the Hegemony, average hands | 107 of 240, margin -0.021 | 145 of 360, margin -0.039 (each within 0.011) |
+| The same, the Compact | 80 of 120 | 41 of 60 |
+| Nobody flying, the Hegemony | 37 of 120, margin -0.012 | 22 of 60, margin -0.011 |
+| Nobody flying, the Compact | 76 of 120, margin +0.009 | 42 of 60, margin +0.013 |
+| Weak hands, both sides | 37 of 120, margin -0.144 | 66 of 240, margin -0.147 |
 | Cover landed a second, pilot braked (24 seeds) | 1.36 | 1.32 |
-
-The rows for nobody flying and for the Compact were flown with the coolant tilted 0.6 up, not the 0.45 it has.

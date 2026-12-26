@@ -221,28 +221,27 @@ export const CLUSTER_SLACK = 1e-6;
 
 /**
  * A hull's solids in clusters of near ones, each held in a box, so a test far from a cluster's box passes its
- * solids over without measuring them (a capital's hull is 47 to 173 solids): `{ leaves, of, nodes }`, each leaf `{ min,
- * max, spread, solids }` (no more than CLUSTER_MOST), `of[i]` the leaf of the hull's solid `i`. Split in halves along the way
- * their centres spread most, until each half is small enough. `nodes`: every part of that splitting in its own box, a
- * whole before its halves, the leaves among them: a test that does not reach one goes on at `nodes[past]`, over all it
- * holds; `leaf` a leaf's place in `leaves`, of any other the first it holds, `end` one past the last. Made when first asked for, and again once the hull's
- * solids change (a door, see capitaldoors.js, clears `hull.clusters`).
+ * solids over without measuring them (a capital's hull is 47 to 173 solids): `{ leaves, nodes }`, each leaf `{ min,
+ * max, spread, solids, at }` (no more than CLUSTER_MOST), `at` its solids' places in the hull's list, lowest first. Split in
+ * halves along the way their centres spread most, until each half is small enough. `nodes`: every part of that splitting
+ * in its own box, a whole (its `solids` null) before its halves, the leaves among them: a test that does not reach one
+ * goes on at `nodes[past]`, over all it holds. Made when first asked for, and again once the hull's solids change (a door,
+ * see capitaldoors.js, clears `hull.clusters`).
  */
 export function clustersOf(hull) {
   if (hull.clusters) return hull.clusters;
   const leaves = [], nodes = [], leafAt = new Map();
   const split = (list) => {
-    const node = { min: null, max: null, spread: 1, solids: null, leaf: leaves.length, end: 0, past: 0 };
+    const node = { min: null, max: null, spread: 1, solids: null, at: null, past: 0 };
     nodes.push(node);
     if (list.length > CLUSTER_MOST) {
       const [a, b] = halve(list);
       Object.assign(node, { min: a.min.clone().min(b.min), max: a.max.clone().max(b.max), spread: Math.max(a.spread, b.spread) });
     } else {
-      Object.assign(node, leafOf(list));
-      for (const s of list) leafAt.set(s, leaves.length);
+      Object.assign(node, leafOf(list), { at: [] });
+      for (const s of list) leafAt.set(s, node);
       leaves.push(node);
     }
-    node.end = leaves.length;
     node.past = nodes.length;
     return node;
   };
@@ -257,8 +256,8 @@ export function clustersOf(hull) {
     return [split(sorted.slice(0, half)), split(sorted.slice(half))];
   };
   split(hull.solids);
-  const of = hull.solids.map((s) => leafAt.get(s));
-  return (hull.clusters = { leaves, of, nodes });
+  hull.solids.forEach((s, i) => leafAt.get(s).at.push(i));
+  return (hull.clusters = { leaves, nodes });
 }
 
 /** A cluster of `solids`: the box, in the hull's frame, that holds every one, and the most a pad grows one past it (see solids.js solidSpread). */

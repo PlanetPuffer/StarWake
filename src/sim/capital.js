@@ -51,7 +51,7 @@ const _mat = new Matrix4();
 const _n = new Vector3();
 const _at = new Vector3();
 const _end = new Vector3();
-const _nearLeaf = []; // hullAvoidance's: whether each of the hull's clusters is within a reach of the point
+const _nearby = []; // hullAvoidance's: the hull's solids in the clusters within a reach of the point, by their places in it
 const _dir = new Vector3();
 const _local = new Vector3();
 const _home = new Quaternion();
@@ -258,7 +258,7 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
   if (shipHit(cap, pos, _end, reach, 1) === null) return out; // nowhere near a solid: nothing to feel
   _dir.copy(vel).divideScalar(speed);
   const gaps = Math.min(AVOID_MOST - 1, Math.ceil((speed * lookahead) / reach));
-  const hull = cap.hull, { of, nodes } = clustersOf(hull), { solids, min, max } = hull;
+  const hull = cap.hull, { nodes } = clustersOf(hull), { solids, min, max } = hull;
   for (let k = 0; k <= gaps; k++) {
     const t = k / gaps;
     _at.copy(vel).multiplyScalar(t * lookahead).add(pos);
@@ -269,16 +269,18 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
     for (let k = 0; k < nodes.length;) {
       const node = nodes[k], felt = _n.copy(_local).clamp(node.min, node.max).distanceTo(_local) < reach + CLUSTER_SLACK; // within a reach of its box
       work.solids++;
-      if (node.solids || !felt) for (let c = node.leaf; c < node.end; c++) _nearLeaf[c] = felt;
-      if (felt && node.solids) near += node.solids.length;
+      if (felt && node.solids) for (const i of node.at) { // in the hull's order, as the pushes add up
+        let j = near++;
+        for (; j > 0 && _nearby[j - 1] > i; j--) _nearby[j] = _nearby[j - 1];
+        _nearby[j] = i;
+      }
       k = felt ? k + 1 : node.past;
     }
     work.solids += near;
-    if (near === 0) continue;
-    for (let i = 0; i < solids.length; i++) { // in the hull's order, as the pushes add up
-      const s = solids[i];
-      if (!_nearLeaf[of[i]] || _local.distanceTo(s.center) >= reach + s.extent) continue; // beyond its bounding sphere by a reach
-      const gap = solidOut(s, _local, _n);
+    for (let j = 0; j < near; j++) {
+      const s = solids[_nearby[j]];
+      if (_local.distanceTo(s.center) >= reach + s.extent) continue; // beyond its bounding sphere by a reach
+      const gap = solidOut(s, _local, _n, reach);
       if (gap >= reach) continue;
       _n.applyQuaternion(cap.flight.quaternion);
       _n.addScaledVector(_dir, -_n.dot(_dir)); // across the path: head-on, a wall turns it aside rather than back
