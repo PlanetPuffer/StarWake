@@ -131,11 +131,11 @@ export function soundFor({ boss }, ship, out, unseen = () => true) {
   let near = Infinity;
   for (const f of fronts) {
     const along = _way.copy(at).sub(f.from).dot(f.dir), left = along - f.flown;
-    if (f.who !== ship || left < 0 || left >= near) continue;
+    if (f.who !== ship || left < 0 || left >= near || !unseen(_at.copy(f.from).addScaledVector(f.dir, f.flown))) continue;
     near = left;
-    out.copy(f.from).addScaledVector(f.dir, f.flown);
+    out.copy(_at);
   }
-  if (near < Infinity && unseen(out)) return out;
+  if (near < Infinity) return out;
   if (solo?.who === ship && unseen(out.copy(solo.sat.flight.position))) return out;
   return song?.who === ship && unseen(out.copy(song.from)) ? out : null;
 }

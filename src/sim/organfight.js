@@ -1,7 +1,8 @@
 // The Organ's fight (docs/superpowers/specs/2026-12-25-organ-design.md): how it holds its ground with its bank of horns on
 // you, and comes after you when you leave it; when its horns and its docked satellites sound, and at whom (bossquarry.js); how its
-// satellites leave and what each sings by itself; and whose turn it is of its turrets. What it sounds is organfront.js's. What any ship flies and aims by is ai.js's, which hands
-// it in (its HELM): that file imports this one. The world calls `stepSound` for what is in the air already, which a stun does not stop.
+// satellites leave and what each sings by itself; and whose turn it is of its turrets. What it sounds is organfront.js's. What
+// any ship flies and aims by is ai.js's, which hands it in (its HELM): that file imports this one. The world calls `stepSound`
+// for what is in the air already, which a stun does not stop.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { BERTHS, HORNS, STATIONS, UNIT } from '../gen/warships/organlayout.js';
 import { phaseOf, stageOf } from './boss.js';
@@ -58,7 +59,7 @@ export const createOrgan = () => ({
 });
 
 /** What a satellite does: how far `out` it is, 0 in its berth to 1 at its station; when it last `sounded` by itself; where it was a step ago, and how fast it goes. */
-export const createSat = () => ({ out: 0, sounded: -Infinity, was: new Vector3(), vel: new Vector3() });
+export const createSat = () => ({ out: 0, sounded: -Infinity, was: null });
 
 const _way = new Vector3(), _go = new Vector3(), _mouth = new Vector3(), _nose = new Vector3();
 
@@ -68,8 +69,8 @@ const satsOf = (ship) => (ship.ai.sats ??= ship.parts.filter((p) => p.role === '
 const fit = (s) => s.alive && !(s.stun > 0);
 /** Its satellites in their berths that stand and are not stunned. */
 const singers = (ship) => satsOf(ship).filter((s) => fit(s) && s.ai.out === 0);
-/** Whether a sound for `who` that is there at `due` would be within SOUND.apart of another of its for them. */
-const crowds = ({ fronts, song, solo }, who, due) => [...fronts, song, solo].some((s) => s?.who === who && Math.abs(s.due - due) < SOUND.apart);
+/** Whether a sound for `who` that is there at `due` would be within SOUND.apart of another of its for them, but for `own`, that sound itself. */
+const crowds = ({ fronts, song, solo }, who, due, own = null) => [...fronts, song, solo].some((s) => s !== own && s?.who === who && Math.abs(s.due - due) < SOUND.apart);
 
 /**
  * When sound at SPEED leaving `from` in `tell` seconds meets whoever is at `ahead(t, out)` then: seconds from now, `out` where, or null
@@ -171,7 +172,8 @@ function flySats(ship, sim, dt, flightOf) {
     if (sats.some((s) => s.alive)) ai.did.push({ what: 'leave', pos: ship.flight.position.clone(), who: sim.player });
   }
   sats.forEach((s, i) => {
-    s.ai.vel.copy(s.flight.position).sub(s.ai.was).divideScalar(dt);
+    s.ai.was ??= s.flight.position.clone();
+    (s.mount.vel ??= new Vector3()).copy(s.flight.position).sub(s.ai.was).divideScalar(dt);
     s.ai.was.copy(s.flight.position);
     if (!ai.left || !fit(s)) return;
     if (s.ai.out < 1) {
@@ -193,7 +195,7 @@ function startLone(ship, sim, dt, seen, aheadOf) {
     const from = s.flight.position, may = (f) => { const d = f.position.distanceTo(from); return d >= LONE.near && d <= LONE.reach; };
     const who = markFor(ship, sim, 'lone', { seen, may });
     if (!who) continue;
-    const t = meets(_go.copy(from).addScaledVector(s.ai.vel, SOUND.tell), aheadOf(who), _way);
+    const t = meets(_go.copy(from).addScaledVector(s.flight.velocity, SOUND.tell), aheadOf(who), _way);
     if (t === null) continue;
     if (crowds(ai, who, sim.time + t)) { // it waits, and keeps its turn
       ai.behind += dt;
@@ -217,9 +219,13 @@ function stepLone(ship, sim, dt, aheadOf) {
   }
   solo.t += dt;
   if (!solo.spot && solo.t >= (from.distanceTo(who.flight.position) < LONE.close ? LONE.soon : LONE.aims) - SOUND.tell) {
-    const spot = new Vector3(), t = meets(_go.copy(from).addScaledVector(sat.ai.vel, -solo.t), aheadOf(who), spot, -solo.t);
+    const spot = new Vector3(), t = meets(_go.copy(from).addScaledVector(sat.flight.velocity, -solo.t), aheadOf(who), spot, -solo.t);
     if (t === null) { // they outrun it by now
       ai.solo = null;
+      return;
+    }
+    if (crowds(ai, who, sim.time + t, solo)) { // you have moved since: it holds its shudder till its sound is clear of the other
+      solo.t -= dt;
       return;
     }
     Object.assign(solo, { spot, due: sim.time + t });

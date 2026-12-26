@@ -161,13 +161,63 @@ test('no two sounds for you are due within 0.8 s, the great horns\' and the sate
   times.forEach((t, i) => assert.ok(i === 0 || t - times[i - 1] >= SOUND.apart - 0.02, `${(t - times[i - 1]).toFixed(2)}`));
 });
 
+test('nor are they when you weave, circle or come and go: a satellite whose aim would crowd another sound holds its shudder till it does not', () => {
+  const flown = { weaving: (t) => [150 * Math.sin(t * 0.4), 60, -380 + 100 * Math.sin(t * 0.6)], 'in and out': (t) => [40, 60, -390 + 90 * Math.sin(t * 0.7)], circling: (t) => [300 * Math.sin(t * 0.25), 40, -300 * Math.cos(t * 0.25)] };
+  for (const [name, at] of Object.entries(flown)) for (const phase of [2, 3]) {
+    const me = at(0), vel = [0, 0, 0], { boss, on } = met({ me, vel, out: true, phase }), due = new Map();
+    let t = 0;
+    on(60, { each: () => {
+      for (const f of boss.ai.fronts) due.set(f.serial, f.due);
+      t += DT;
+      const next = at(t);
+      next.forEach((x, i) => { vel[i] = (x - me[i]) / DT; me[i] = x; });
+    } });
+    const times = [...due.values()].sort((a, b) => a - b);
+    assert.ok(times.length >= 20, `${name}: ${times.length}`);
+    times.forEach((d, i) => assert.ok(i === 0 || d - times[i - 1] >= SOUND.apart - 0.02, `${name}, stage ${phase}: ${(d - times[i - 1]).toFixed(2)}`));
+  }
+});
+
+test('one stunned or shot down as it shudders does not sing, before it has aimed or after', () => {
+  for (const when of ['fill', 'aim']) for (const lose of [(s) => { s.stun = 40; }, (s, sim) => { s.dmg.shield = 0; s.dmg.hull = 0.1; sim.projectiles.spawn({ pos: V(0, 0, -30).add(s.flight.position), vel: V(0, 0, 400), damage: 999, owner: 'player', life: 1, radius: 0.6 }); }]) {
+    const { sim, boss, until, on } = met({ me: [0, 0, -520], out: true, phase: 2 });
+    boss.ai.wait = Infinity;
+    until(when);
+    const { sat } = boss.ai.solo;
+    lose(sat, sim);
+    const after = on(SOUND.tell + 0.3);
+    assert.ok(!sat.alive || sat.stun > 0, 'lost');
+    assert.ok(!after.some((e) => is('sing')(e) && e.sat === sat.id), `${when}: dropped`);
+  }
+});
+
+test('one in flight is as fast as it looks, so a shot led by its speed meets it; and at its station as its fort turns', () => {
+  const { boss, sats, on } = met({ phase: 2 }), was = sats.map(() => V());
+  const goes = (seconds, options) => {
+    let fastest = 0;
+    on(2 * DT, options);
+    sats.forEach((s, i) => was[i].copy(s.flight.position));
+    on(seconds, { ...options, each: () => sats.forEach((s, i) => {
+      const moved = V().copy(s.flight.position).sub(was[i]).divideScalar(DT);
+      was[i].copy(s.flight.position);
+      fastest = Math.max(fastest, moved.length());
+      assert.ok(moved.distanceTo(s.flight.velocity) < 4, `${moved.toArray().map(Math.round)} but ${s.flight.velocity.toArray().map(Math.round)}`);
+    }) });
+    return fastest;
+  };
+  assert.ok(goes(2.5) > 60);
+  on(1);
+  boss.flight.velocity.set(0, 0, 0);
+  assert.ok(goes(3, { free: true }) >= 0);
+});
+
 test('an EMP drops the shudder under way, a stunned one\'s turn goes to the next and the rest sing slower; unseen, or out of their reach, none does', () => {
   const { boss, sats, until, on } = met({ out: true, phase: 2 });
   boss.ai.wait = Infinity;
   until('fill');
   const { sat } = boss.ai.solo;
   sat.stun = 40;
-  assert.ok(!on(SOUND.tell + 0.2).some((e) => is('sing')(e) && e.id === sat.id), 'dropped');
+  assert.ok(!on(SOUND.tell + 0.2).some((e) => is('sing')(e) && e.sat === sat.id), 'dropped');
   const heard = on(24, { each: () => assert.notEqual(boss.ai.solo?.sat, sat) }).filter(is('sing'));
   near((heard.at(-1).time - heard[0].time) / (heard.length - 1), 2.4, 0.3, 'five sing');
   for (const s of sats) s.stun = 9;
@@ -189,17 +239,21 @@ test('behind it, where its horns cannot reach, the satellites still sing at you'
 });
 
 test('its board is on whom it sings at, and a stunned one turns no more', () => {
-  const { boss, sats, until, on } = met({ me: [120, 80, -560], out: true, phase: 2 });
+  const me = [120, 80, -560], { boss, sats, until, on } = met({ me, out: true, phase: 2 });
   on(3);
   until('aim');
   const { sat } = boss.ai.solo, off = () => V(0, 0, -1).applyQuaternion(sat.flight.quaternion).angleTo(V(120, 80, -560).sub(sat.flight.position));
   assert.ok(off() < 0.1, `${off().toFixed(2)}`);
   assert.ok(V(0, 1, 0).applyQuaternion(sat.flight.quaternion).y > 0.7, 'and it stands upright');
   for (const s of sats) s.stun = 5;
-  const was = sats.map((s) => s.flight.quaternion.clone());
+  const was = sats.map((s) => s.mount.rest.clone());
   boss.ai.solo = null;
+  me.splice(0, 3, -300, 60, -420); // you go elsewhere
   on(1);
-  sats.forEach((s, i) => assert.ok(s.flight.quaternion.angleTo(was[i]) < 1e-3));
+  sats.forEach((s, i) => assert.ok(s.mount.rest.angleTo(was[i]) < 1e-3));
+  for (const s of sats) s.stun = 0;
+  on(1);
+  assert.ok(sats.every((s, i) => s.mount.rest.angleTo(was[i]) > 0.1), 'and does once it is itself again');
 });
 
 test('their own cannons fire from the berths and out there, 4 a bolt, each at most every 2.5 s, within 500, never through the fort', () => {
@@ -213,7 +267,7 @@ test('their own cannons fire from the berths and out there, 4 a bolt, each at mo
       near(b.damage, 4 * sim.difficulty.damage, 0.01, 'a bolt');
       const way = V().copy(b.vel).normalize();
       assert.equal(shipHit(boss, V().copy(b.pos).addScaledVector(way, 20), V().copy(b.pos).addScaledVector(way, 400), 0, 1), null, `${name}: through the fort`);
-const to = V().copy(me).sub(b.pos), off = to.addScaledVector(way, -to.dot(way)).length();
+      const to = V().copy(me).sub(b.pos), off = to.addScaledVector(way, -to.dot(way)).length();
       assert.ok(off < 25, `${name}: at you, ${off.toFixed(0)} off`);
     }) });
     assert.ok([...by.values()].filter((n) => n >= 4).length >= 3, `${name}: ${by.size} of them fire`);
@@ -230,6 +284,9 @@ test('one that has chosen you is pointed to where it stands, when what else is f
   const { sat } = boss.ai.solo;
   assert.ok(soundFor(sim, me, at, (p) => p.distanceTo(sat.flight.position) < 1) && at.distanceTo(sat.flight.position) < 1);
   assert.equal(soundFor(sim, me, at, () => false), null);
+  const front = (x) => ({ who: me, from: V(x, 0, -300), dir: V(-Math.sign(x), 0, 0), flown: 0 });
+  boss.ai.fronts.splice(0, Infinity, front(200), front(-400));
+  assert.ok(soundFor(sim, me, at, (p) => p.x < 0) && at.x === -400, 'the nearer is in sight: the arrow is for the other');
   boss.ai.fronts.length = 0;
   assert.equal(wayOutOf(boss, me, out), 0, 'nobody can tell yet');
   until('aim');

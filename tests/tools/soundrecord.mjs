@@ -214,7 +214,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       // The fort, or (a cue's `sw.on`) a satellite of it, kept to till it is down.
       if (sw.on !== 'sat') mark = null;
       else if (!mark?.alive) [mark, away] = [boss.parts.filter((p) => p.role === 'organsat' && p.alive).sort((p, q) => p.flight.position.distanceTo(at) - q.flight.position.distanceTo(at))[0] ?? null, 0];
-      const to = (mark ?? boss).flight.position.clone(), toward = to.addScaledVector(mark ? mark.ai.vel : new V(), to.distanceTo(at) / 420).sub(at), off = toward.length(), up = new V(0, 1, 0);
+      const to = (mark ?? boss).flight.position.clone(), toward = to.addScaledVector(mark ? mark.flight.velocity : new V(), to.distanceTo(at) / 420).sub(at), off = toward.length(), up = new V(0, 1, 0);
       toward.divideScalar(off);
       if (off < (mark ? 170 : 330)) away = 1;
       else if (off > 620) away = 0;
