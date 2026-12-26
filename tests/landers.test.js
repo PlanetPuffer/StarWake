@@ -176,13 +176,16 @@ test('the deck shot off in mid-glide, a fan gone before it: it flies on as it wa
   tough(ship);
   assert.deepEqual(hit(sim, ship, fan, 500), [fan]);
   fly(sim, 4);
-  const was = ship.flight.velocity.length();
+  const was = Math.hypot(ship.flight.velocity.x, ship.flight.velocity.z);
+  ship.stun = 0.3; // (stunned as it goes, too)
+  fly(sim, DT);
   ship.dmg.hull = ship.dmg.hullMax;
   assert.deepEqual(hit(sim, ship, 'deck', 900), ['deck']);
   let slowest = Infinity, tilt = 0;
+  fly(sim, 0.4); // (till it is stunned no more)
   fly(sim, 6, { until: () => k.phase === 'landed', each: () => { slowest = Math.min(slowest, ship.flight.velocity.length()); tilt = Math.max(tilt, up.set(0, 1, 0).applyQuaternion(ship.flight.quaternion).angleTo(new Vector3(0, 1, 0))); } });
   assert.equal(k.phase, 'landed');
-  assert.ok(slowest > 0.7 * was, `${slowest.toFixed(0)} from ${was.toFixed(0)}`);
+  assert.ok(slowest > 0.9 * was, `${slowest.toFixed(0)} from ${was.toFixed(0)}`);
   assert.ok(tilt < 0.2, `${tilt.toFixed(2)} radians`);
 });
 

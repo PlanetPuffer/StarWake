@@ -134,7 +134,11 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown, s
       point(k, _hang);
       k.facing.copy(_hang);
       k.rises = k.ship.flight.position.clone();
-      k.drift = k.ship.flight.velocity.clone().setY(0);
+      k.drift = new Vector3();
+      if (k.phase === 'glide') { // (along its glide, not as fast as it goes: stunned or slowed, it goes on so)
+        glideAt(k.spot, k.from, Math.min(1, (k.t + 0.1) / GLIDE_TIME), k.drift);
+        k.drift.sub(glideAt(k.spot, k.from, k.t / GLIDE_TIME, _at)).setY(0).divideScalar(0.1);
+      }
       next(k, 'lift');
     },
     /** Landing `k` over `dt`: its dropship on its way, or how it ended with it shot down. */
