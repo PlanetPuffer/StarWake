@@ -95,6 +95,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/samedrawing.mjs <other checkout>`: whether every kit model is drawn exactly as there (every triangle,
   paint, part and pose), for a change that moves drawing code and must change nothing seen; mechanisms to share are in
   `src/gen/shipkit/shelf.js` (`docs/drawing.md` "The parts shelf").
+- `node tests/tools/hiddenfaces.mjs <src/gen/warships/x.js> <EXPORT> [--top 25] [--ways 160] [--clear 8]`: what of a warship's drawing nobody
+  can ever see, by the function that draws it, to take triangles out with the look unchanged (`kit.js` `without`, a rod's `ends: false`). One to three minutes.
 - `node scripts/mapshapes.mjs [name ...] [--views <out.html> [name ...]]`: traces the game's ships into the war map's flat shapes
   (`src/ui/mapshapes.js`). **Run it after adding or redrawing a boss, a capital, a player ship or a raider** (see that file); `npm run shot -- warmap` shows the map.
 - `node tests/tools/mapfit.mjs [WxH ...] [--five] [--runs n]`: how a warp's choices and the last three sectors flown fit on the war map, for the
@@ -184,7 +186,7 @@ whole. Each tool's own header says more.
   battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file). After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
-- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose] [--seconds 25] [--html before=x.html,after=y.html]
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards] [--seconds 25] [--html before=x.html,after=y.html]
   [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
   the other six are shows that take a boss, a battle, a raid, a duel, an incursion and a Swarm through every stage, with `--film` as a video that says
   what the music does (see that file).

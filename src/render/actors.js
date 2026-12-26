@@ -51,6 +51,7 @@ import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createDebrisView } from './debris.js';
 import { abilityLines, createLines, lineShotLines, raiderLines } from './lines.js';
 import { createOrganSound } from './organsound.js';
+import { createOrganRing } from './organring.js';
 import { createDarkBeams } from './darkbeams.js';
 import { MAX_LINES as MAX_SHOTS } from '../sim/lineshot.js';
 import { createSites } from './sites.js';
@@ -218,6 +219,7 @@ const LOOKS = {
   },
   pulser: (ship, mesh, t) => mesh.userData.setGlow(emitterGlow(ship, t)),
   pulsedrone: (ship, mesh, t) => mesh.userData.setGlow(emitterGlow(ship, t)),
+  anvil: (ship, mesh) => mesh.userData.setGlow(ship.ai.glint > 0 ? 1 : 0), // its turret's diamond burns as its shell is due
   scavenger(ship, mesh, t) { // its maw burns hotter for what it has chewed, and it fattens with its hoard
     mesh.scale.setScalar(hoardSwell(ship));
     mesh.userData.setHeat(mawHeat(ship, t));
@@ -865,7 +867,7 @@ export function* buildActors(sim, root) {
   }
 
   const lines = createLines(group, MAX_LINES + 2 * MAX_SHOTS); // a shot burning is two
-  const beams = createDarkBeams(group, MAX_SHOTS), organSound = createOrganSound(group);
+  const beams = createDarkBeams(group, MAX_SHOTS), organSound = createOrganSound(group), organRing = createOrganRing(group);
   /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
   const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
 
@@ -1004,6 +1006,7 @@ export function* buildActors(sim, root) {
       ordnance.update(dt, camera, muzzle);
       stormlight.draw(camera, heightPx);
       organSound.sync(sim, sim.time, late, poseOf, camera.position);
+      organRing.sync(sim, sim.time, poseOf);
       trails.draw(dt, camera.position, sim.projectiles);
       lash.draw(camera, heightPx);
       turrets.lod(camera, heightPx);
@@ -1057,6 +1060,7 @@ export function* buildActors(sim, root) {
       warships.dispose();
       stormlight.dispose();
       organSound.dispose();
+      organRing.dispose();
       effects.dispose();
       root.remove(group);
       group.traverse((o) => {

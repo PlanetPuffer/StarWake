@@ -37,7 +37,7 @@ test("a wingman's is said as theirs each time, and leaves yours still to be told
   assert.match(of('shudder', { first: true }).news.text, /SHAKING/);
 });
 
-test('its bar names only what it does as yet', () => assert.deepEqual(BOSS_PHASE_NOTES.organ, { 1: 'HORNS', 2: 'SATELLITES OUT' }));
+test('its bar names its three stages', () => assert.deepEqual(BOSS_PHASE_NOTES.organ, { 1: 'HORNS', 2: 'SATELLITES OUT', 3: 'KEEL OPEN' }));
 
 test('its satellites leaving is said once, in the comms; one singing at a wingman as theirs, at you not at all: that is heard and seen', () => {
   const { sim, boss, hold } = met();

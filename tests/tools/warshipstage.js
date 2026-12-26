@@ -81,11 +81,11 @@ function ghost(mind, path, seconds, me, look) {
 /** Fittings `names` of the ship set to `to` ({ open, heat, spent, yaw, pitch, kick }). */
 function set(names, to) { for (const n of [names].flat()) Object.assign(S.ship.fittings[n], to); S.ship.pose(); }
 
-/** Your ship held at `me` looking at `look`, nobody else about, for `n` steps of `dt` seconds; the warship's fire with it. */
+/** Your ship held at `me` looking at `look`, nobody else about but its own, for `n` steps of `dt` seconds; the warship's fire with it. */
 function hold(me, look, n = 3, dt = 1 / 60) {
   const { sim, aim } = starwake, f = sim.player.flight, p = at(me);
   for (let i = 0; i < n; i++) {
-    for (const e of sim.enemies) if (e !== sim.boss && e.mount?.host !== sim.boss) e.alive = false;
+    for (const e of sim.enemies) if (e !== sim.boss && e.mount?.host !== sim.boss && !(e.ai.fort && e.ai.fort === sim.boss)) e.alive = false;
     f.position.copy(p);
     f.velocity.set(0, 0, 0);
     f.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(p, at(look), new THREE.Vector3(0, 1, 0)));

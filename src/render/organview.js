@@ -3,7 +3,9 @@
 import { Quaternion, Vector3 } from 'three';
 import { SAT_ENDS } from '../gen/warships/organ.js';
 import { HORNS, JETS, UNIT } from '../gen/warships/organlayout.js';
+import { ORGAN_RACKS, ROWS } from '../gen/warships/organracks.js';
 import { ORGAN_SATS, SEATS } from '../gen/warships/organsats.js';
+import { MOVES_UP, RIDE } from '../sim/organwave.js';
 import { charges, swelling } from './organsound.js';
 import { calm } from './playership.js';
 import { createWarship } from './warship.js';
@@ -11,9 +13,10 @@ import { createWarship } from './warship.js';
 const REST = 0.4; // the lamps of its horns and its satellites glow so much at rest
 
 const levels = new Float32Array(HORNS.length + SEATS.length); // how full each mouth is, its horns' and then its satellites'
-/** The Organ's `fittings` (warship.js, by name) this frame: the lamps of its horns come up and the drivers in them pump as they shudder. */
+/** The Organ's `fittings` (warship.js, by name) this frame: the lamps of its horns come up and the drivers in them pump as they shudder; the doors of its bay swing. */
 export function poseOrgan(fittings, _, host, time) {
   charges(host, time, levels);
+  fittings.bay.open = ease(host.ai.bay.open);
   fittings.horns.heat = REST + (1 - REST) * levels[0];
   fittings.horns.open = levels[0] * Math.abs(Math.sin(time * 19));
 }
@@ -29,17 +32,42 @@ function turnVector(q, out) {
   out[0] = q.x * by; out[1] = q.y * by; out[2] = q.z * by;
 }
 
-/** An Organ's six satellites, on its drawn hull `fort` and in its `paints`, as warshipview.js keeps what a warship has `more` of. Its berths' doors, which are the fort's own, are worked here too. */
-export function createOrganSats(_, fort, paints) {
+/** What hangs in its bay, on its drawn hull `fort` and in its `paints`: seen once the doors part. `update(bay)` (sim/organwave.js) each frame. */
+function createRacks(fort, paints) {
+  const ship = createWarship(ORGAN_RACKS, { paints }), rows = ROWS.map((name) => ship.fittings[name]), { ladders } = ship.fittings;
+  ship.object.scale.setScalar(1);
+  ship.object.visible = false;
+  fort.object.add(ship.object);
+  return {
+    ship,
+    update(bay) {
+      ship.object.visible = bay.open > 0;
+      if (!ship.object.visible) return;
+      const left = rows.length - bay.rows, up = ease(bay.since / MOVES_UP);
+      for (let r = 0; r < rows.length; r++) {
+        rows[r].gone = r < left;
+        rows[r].open = r > 0 && left > 0 ? (left - 1 + up) / r : 0; // the row before it gone, each moves up a place
+        rows[r].heat = REST;
+      }
+      const down = bay.rows > 0 ? ease(bay.open * 3 - 2) : 1 - ease((bay.since - RIDE.secs) / MOVES_UP); // they run down as the doors are nearly back, and up again after the last row
+      ladders.open = down;
+      ship.pose();
+    },
+  };
+}
+
+/** What of an Organ is drawn beside its hull, on that hull `fort` and in its `paints`, as warshipview.js keeps what a warship has `more` of: its six satellites, and the guards in its bay. Its berths' doors, which are the fort's own, are worked here too. */
+export function createOrganMore(_, fort, paints) {
   const ship = createWarship(ORGAN_SATS, { paints }), stands = SEATS.map(() => ({ turn: [0, 0, 0], slide: [0, 0, 0] })), names = SEATS.map((_, i) => `sat-${i + 1}`);
   names.forEach((name, i) => { ship.fittings[name].stands = stands[i]; });
   for (const m of ship.object.children) m.frustumCulled = false; // they may be far out of where they were drawn
   ship.object.scale.setScalar(1); // the fort's own is on it
   fort.object.add(ship.object);
+  const racks = createRacks(fort, paints);
   let last = null;
   return {
     falls: true, // it goes down with the fort (organDies)
-    ship,
+    ship, racks,
     /** A frame on, the fort's `view` standing where it is drawn: `time` the sim's; `poseOf(part)` where a part is drawn. */
     update(view, time, you, poseOf) {
       const { host, mesh, rows } = view, dt = last === null ? 0 : Math.max(0, time - last), rock = fort.object, still = calm();
@@ -77,8 +105,12 @@ export function createOrganSats(_, fort, paints) {
       ship.flame.userData.set(flying ? FLIES : HOLDS);
       ship.pose();
       ship.update(dt);
+      racks.update(host.ai.bay);
     },
-    dispose: () => ship.dispose(),
+    dispose() {
+      ship.dispose();
+      racks.ship.dispose();
+    },
   };
 }
 
@@ -93,7 +125,7 @@ export function rockOrgan(object, { ai }, time, calm) {
   object.rotation.set(GIVES.pitch * give, 0, GIVES.roll * give);
 }
 
-/** Its end, `t` seconds in (breakup.js): its horns go dark, and its `sats` burst one after another, those in their berths leaving them burning. */
+/** Its end, `t` seconds in (breakup.js): its horns go dark, and its `sats` burst one after another, those in their berths leaving them burning; what still hangs in its bay is gone in the blasts there. */
 export function organDies(ship, t, sats) {
   ship.fittings.horns.heat = REST * Math.max(0, 1 - t);
   sats.ship.flame.visible = false;
@@ -103,6 +135,7 @@ export function organDies(ship, t, sats) {
     if (!sats.ship.fittings[`sat-${i + 1}`].open) ship.hurt(`sat-${i + 1}`);
   });
   sats.ship.pose();
+  if (t >= SAT_ENDS.at(-1)) sats.racks.ship.object.visible = false;
   ship.pose();
 }
 

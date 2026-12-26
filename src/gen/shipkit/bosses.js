@@ -3,6 +3,7 @@
 // `pin`), so each is drawn apart from its host, in its own frame: its top (+Y) faces out along the mount, or its front
 // (-Z) for a pulser and a vent. All in the world's units, at the sizes of DRAWN; how big each stands is `unitOf`'s, from
 // what the sim hits and turns (gen/warships/ironmaw.js). `state.act` is its tell (render/raidertells.js).
+import { GUARD, GUARD_RADIUS, anvil, fork } from '../warships/organguards.js';
 import { LAUNCHER_REACH, REACH, drawIronmaw, drawLauncher, gunMount, ironmawSoot } from '../warships/ironmaw.js';
 import { capacitorBank } from './shelf.js';
 
@@ -51,13 +52,13 @@ function mawvent(k) {
 }
 
 /** What draws each (raiders.js drawRaider). */
-export const BOSS_DRAW = { ironmaw, launcher, capacitor, pulser, gear, mawvent };
+export const BOSS_DRAW = { ironmaw, launcher, capacitor, pulser, gear, mawvent, fork, anvil }; // …and an Organ's two guards
 /** Each one's radius, as it is drawn. */
-export const DRAWN = Object.freeze({ ironmaw: 120, launcher: LAUNCHER_REACH * U, capacitor: 6.5, pulser: 3.9, gear: 5.5, mawvent: 6.9 });
+export const DRAWN = Object.freeze({ ironmaw: 120, launcher: LAUNCHER_REACH * U, capacitor: 6.5, pulser: 3.9, gear: 5.5, mawvent: 6.9, fork: GUARD_RADIUS.fork / GUARD.fork, anvil: GUARD_RADIUS.anvil / GUARD.anvil });
 /** The parts of each host that are drawn here under another name than their role's: other bosses carry them too, drawn as they were. */
 export const HOSTED = Object.freeze({ ironmaw: { vent: 'mawvent' } });
 /** Where each one's gun mounts stand, in its plan's order. */
-export const BOSS_MOUNTS = { ironmaw: [gunMount(U)], launcher: [[0, 0, 0]] };
+export const BOSS_MOUNTS = { ironmaw: [gunMount(U)], launcher: [[0, 0, 0]], anvil: [[0, -2.17, -0.5]] };
 /** How many of the world's units one drawn unit of `plan` is: a host's by where its gun turns, whatever its look reaches to besides. */
 const UNIT = {
   ironmaw: (plan) => plan.pivots[0].at[1] / gunMount(U)[1],
@@ -66,4 +67,4 @@ export const unitOf = (role, plan) => UNIT[role]?.(plan) ?? plan.radius / DRAWN[
 /** A boss worn hard (render/worn.js): how hard, and where it is blackened, in its drawn lengths. */
 export const BOSS_WEAR = Object.freeze({ ironmaw: { worn: 1, soot: ironmawSoot(U) } });
 /** What each boss is drawn from, itself first, so it is all built before it comes (render/kitbuild.js wantBoss). */
-export const BOSS_PARTS = Object.freeze({ ironmaw: ['ironmaw', 'launcher', 'capacitor', 'pulser', 'gear', 'mawvent'] });
+export const BOSS_PARTS = Object.freeze({ ironmaw: ['ironmaw', 'launcher', 'capacitor', 'pulser', 'gear', 'mawvent'], organ: ['fork', 'anvil'] });

@@ -23,7 +23,7 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: 'Tab+=', keys: { Equal: ['boss', 'droneswarm'] }, text: 'Bring in a Swarm, the drones and their three command drones (no gate when it dies)' },
   { tab: true, label: 'Tab+M', keys: { KeyM: ['boss', 'arsenal'] }, text: 'Bring in an Arsenal, the missile ship (no gate when it dies)' },
   { tab: true, label: 'Tab+T', keys: { KeyT: ['boss', 'stormfort'] }, text: 'Bring in a Storm Fort (no gate when it dies)' },
-  { tab: true, label: 'Tab+Q', keys: { KeyQ: ['boss', 'organ'] }, text: 'Bring in an Organ, the fort of horns: its sound, its guns and its satellites so far (no gate when it dies)' },
+  { tab: true, label: 'Tab+Q', keys: { KeyQ: ['boss', 'organ'] }, text: 'Bring in an Organ, the fort of horns: its sound, its guns, its satellites and the guards in its keel (no gate when it dies)' },
   { tab: true, label: 'Tab+S', keys: { KeyS: ['boss', 'ghost'] }, text: 'Bring in a Ghost, the ship that dogfights you and hides (no gate when it dies)' },
   { tab: true, label: 'Tab+H', keys: { KeyH: ['capital'] }, text: "Warp in your side's capital ship ahead (the Compact's Meridian carrier, the Hegemony's Bastion; unaligned, a Meridian), broadside, crawling across your view: fly into one of its bays at anything short of boost to land (a Bastion opens its door for you)" },
   { tab: true, label: 'Tab+Z', keys: { KeyZ: ['raid'] }, text: "Rebuild this sector as a capital raid in your rival's space: its capital (a Compact pilot meets the Bastion, the others the Meridian) and its fighters, no waves and no boss; again for a plain sector" },

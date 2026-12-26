@@ -1,6 +1,6 @@
 // The Organ's fight (docs/superpowers/specs/2026-12-25-organ-design.md): how it holds its ground with its bank of horns on
 // you, and comes after you when you leave it; when its horns and its docked satellites sound, and at whom (bossquarry.js); how its
-// satellites leave and what each sings by itself; and whose turn it is of its turrets. What it sounds is organfront.js's. What
+// satellites leave and what each sings by itself; and whose turn it is of its turrets. What it sounds is organfront.js's; the bay in its keel and its guards are organwave.js's. What
 // any ship flies and aims by is ai.js's, which hands it in (its HELM): that file imports this one. The world calls `stepSound`
 // for what is in the air already, which a stun does not stop.
 import { Matrix4, Quaternion, Vector3 } from 'three';
@@ -9,6 +9,7 @@ import { phaseOf, stageOf } from './boss.js';
 import { beatAfter, markFor, spend } from './bossquarry.js';
 import { forwardOf } from './flight.js';
 import { GREAT, LONE_REACH, SMALL, SPEED, createFront, stepFront, wideAt } from './organfront.js';
+import { createBay, ringOut, stepBay } from './organwave.js';
 
 /** Farther off than its phase's range it comes after you at `near`; farther than `far`, at `faster` times your ship's own cruising top speed, so no ship that is not boosting leaves it behind. */
 export const COMES = Object.freeze({ near: 12, far: 900, faster: 1.1 });
@@ -54,6 +55,7 @@ export const createOrgan = () => ({
   serial: 0,          // …and which of them it is, for how it looks
   sounded: -Infinity, loud: false, // when it last did, and whether with its great horns: then the fort gives, and its jets catch it
   since: 0, turn: 0,  // seconds since a turret last fired; which is next
+  bay: createBay(),   // the bay in its keel, and its guards (organwave.js)
   told: new Set(),    // what it has done to you once already (the comms say what each is for, once)
   did: [],            // what it did since the world last asked: { what, pos, who, great }; a loose satellite's `fill`, `aim` and `sing`, by the `sat` that did; `leave`
 });
@@ -290,14 +292,17 @@ export function organ(ship, sim, dt, { HOLD, ROLE_STATS, clearOf, curveAhead, re
 
 /**
  * What it has in the air, a step on, in the world, for as long as it lives. `io`: `each(fn)`, you and every wingman it may
- * hit; `radius(ship)`, how near is a hit; `bite(ship, amount, front, by, first)`, off its hull past its shield; `emit(what, pos, who, more)`.
+ * hit; `radius(ship)`, how near is a hit; `bite(ship, amount, front, by, first)`, off its hull past its shield; `emit(what, pos, who, more)`; and what organwave.js stepBay asks.
  */
 export function stepSound(ship, dt, io) {
   const { ai } = ship;
   for (const { what, pos, who, ...more } of ai.did) io.emit(what, pos, who, more);
   ai.did.length = 0;
   for (let i = ai.fronts.length - 1; i >= 0; i--) {
-    stepFront(ai.fronts[i], ship, dt, io);
-    if (ai.fronts[i].flown >= ai.fronts[i].reach) ai.fronts.splice(i, 1);
+    const f = ai.fronts[i], { flown } = f;
+    stepFront(f, ship, dt, io);
+    ringOut(ship, f, flown, dt, io);
+    if (f.flown >= f.reach) ai.fronts.splice(i, 1);
   }
+  stepBay(ship, dt, io);
 }

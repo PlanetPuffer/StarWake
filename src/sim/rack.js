@@ -48,7 +48,7 @@ const NO_GUN = new Set([BATTERY, 'launcher']); // a mouth in their plans that is
  */
 export function gunOn(ship) {
   if (ship.disarmed || ship.friendly) return null;
-  if (riding(ship)) return ship.plan.guns.length > 0 && !NO_GUN.has(ship.role) ? 'cannon' : null;
+  if (riding(ship)) return ship.plan.guns.length > 0 && !NO_GUN.has(ship.role) && ship.mount.kind !== 'rail' ? 'cannon' : null; // a guard on its rail gives nothing up, as one in the air does not
   if (ship.ace) return 'cannon';
   return CARRIED.get(ship.role) ?? null;
 }
