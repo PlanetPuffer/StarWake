@@ -3,12 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, LEADER_HULL, OPENING_BAY, PART_REGEN_DELAY, TIER_HULL, YOUR_FIRE, FLEET_FIRE, gunScale, isDefence } from '../src/sim/battle.js';
+import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, COVER_WEARS, LEADER_HULL, OPENING_BAY, PART_REGEN_DELAY, TIER_HULL, YOUR_FIRE, FLEET_FIRE, gunScale, isDefence } from '../src/sim/battle.js';
 import { PACK_SOURCE } from '../src/sim/pack.js';
 import { DEAF_TIME, FLEET_LAST, FLEET_OUT, FLEET_OUT_MOST, GROUP_EVERY, TURN_TIME } from '../src/sim/fleetjobs.js';
 import { BOMBERS_LEAST, HUNT_PARTS, LAST_BAYS, LOOK_EVERY, SEE_LATE } from '../src/sim/commander.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { behindDoor } from '../src/sim/capitalraid.js';
+import { behindDoor, keeperOf, open, shielded } from '../src/sim/capitalraid.js';
 import { doorShut } from '../src/sim/capitaldoors.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
@@ -354,19 +354,19 @@ test(`a side with its field full spends its last twelve as its bays go too, and 
   assert.deepEqual(told, [theirs.id]);
 });
 
-/** One shot of `source`'s (a fleet ship, or null for yours) of `damage` that meets `ship` this step; what it took of its hull and shield. */
-function struck(sim, ship, source, damage, from = sim.player.id) {
+/** One shot of `source`'s (a fleet ship, or null for yours) of `damage` that meets `ship` this step; what `on` (it, unless named) lost of its hull and shield. */
+function struck(sim, ship, source, damage, from = sim.player.id, on = ship) {
   const up = ship.mount?.up ?? new Vector3(0, 1, 0), pos = ship.flight.position.clone().addScaledVector(up, ship.radius + 4);
-  const was = ship.dmg.hull + ship.dmg.shield;
+  const was = on.dmg.hull + on.dmg.shield;
   sim.projectiles.spawn({ pos, vel: up.clone().multiplyScalar(-400).add(ship.flight.velocity), damage, owner: source ? 'enemy' : 'player', life: 1, radius: 0.6, source: source?.id ?? from, side: source?.side ?? sim.ship.side });
   sim.step(DT, controls(sim));
   sim.drainEvents();
-  return was - ship.dmg.hull - ship.dmg.shield;
+  return was - on.dmg.hull - on.dmg.shield;
 }
 
 /** A battle with nobody's fleet about but what a test puts there: both capitals' guns hold their fire. */
-function quiet() {
-  const sim = opened();
+function quiet(options) {
+  const sim = opened(options);
   for (const e of sim.enemies) if (e.carrier || (e.mount && e.role !== 'bay')) e.stun = Infinity;
   return sim;
 }
@@ -429,6 +429,24 @@ function bombed(sim, part, source) {
   sim.projectiles.spawn({ pos: from, vel: up.clone().multiplyScalar(-400), damage: 1e6, owner: 'enemy', life: 1, radius: 0.6, source: source.id, side: source.side });
   sim.step(DT, controls(sim));
   sim.drainEvents();
+}
+
+for (const [side, what, closed, closes] of [
+  ['hegemony', "a Meridian's guns under a ring: its emitter", (p) => p.role === 'pdturret' && shielded(p), 'emitter'],
+  ['compact', "a Bastion's bay behind its door: its battery", (p) => p.role === 'bay' && behindDoor(p), 'terracegun'],
+]) {
+  test(`fire on what is closed wears what closes it, by COVER_WEARS, and no more: ${what}`, () => {
+    const sim = quiet({ side, rival: side === 'compact' ? 'hegemony' : 'compact' }), { theirs } = capitalsOf(sim), part = theirs.parts.find(closed), keeper = keeperOf(part);
+    assert.equal(keeper.role, closes);
+    const left = (p) => p.dmg.hull + p.dmg.shield, before = left(part), others = theirs.parts.filter((p) => p !== keeper).map(left);
+    const direct = struck(sim, keeper, null, 8), worn = struck(sim, part, null, 8, undefined, keeper);
+    assert.ok(worn > 0 && Math.abs(worn - COVER_WEARS * direct) < 0.05, `${worn} against ${direct}`);
+    assert.equal(left(part), before, 'itself unhurt');
+    assert.deepEqual(theirs.parts.filter((p) => p !== keeper).map(left), others);
+    breakPart(sim, keeper);
+    assert.notEqual(keeperOf(part), keeper, 'gone, the next takes it');
+    assert.equal(keeperOf(theirs.parts.find(open)), null, 'nothing keeps an open one');
+  });
 }
 
 test("a capital's parts in a battle are broken by bombers and by you, by nothing else", () => {
