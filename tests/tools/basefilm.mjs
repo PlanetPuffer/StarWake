@@ -19,11 +19,11 @@ mkdirSync(out, { recursive: true });
 const RATE = 30;
 
 const SCENES = [
-  { words: 'Your base under attack. The guns you bought are firing.', seconds: 9, from: [330, 300, 380], to: [250, 285, 400], at: `({ x: 60, y: 235, z: 10 })` },
-  { words: 'Flak and missiles go for the ships in the air.', seconds: 9, from: [-330, 262, 60], to: [-310, 268, -20], at: `near('flier', [-200, 330, -80])`, set: `lure(6, [-120, 380, -160])` },
+  { words: 'Your base under attack. The guns you bought are firing.', seconds: 8, from: [330, 300, 380], to: [250, 285, 400], at: `({ x: 60, y: 235, z: 10 })` },
+  { words: 'Flak and missiles go for the ships in the air.', seconds: 9, from: [-150, 236, 262], to: [-190, 240, 232], at: `near([-215, 285, 120])`, set: `lure(6, [-215, 300, 110])` },
   { words: 'Dropships land outside the wall. Shot down first, they bring nothing.', seconds: 11, from: 'ship', to: 'ship', at: `drop()`, set: `until(() => fight.landings.some((k) => k.ship.alive && k.phase === 'glide' && k.t > 2), 90)` },
   { words: 'A shield dome stops their fire. Yours goes through.', seconds: 10, from: [390, 285, 210], to: [400, 290, 150], at: `({ x: 233, y: 232, z: 71 })`, set: `lure(6, [260, 330, 60])` },
-  { words: 'The repair rig drives out and mends broken guns, five in a fight.', seconds: 14, from: 'rig', to: 'rig', at: `rig()`, set: `hurt('i5'); until(() => gun('i6').ai.mode === 'go', 20)` },
+  { words: 'The repair rig drives to a hurt gun and mends it, five times in a fight.', seconds: 14, from: 'rig', to: 'rig', at: `rig()`, set: `hurt('i5'); until(() => gun('i6').ai.mode === 'go', 20)` },
 ];
 
 /** Page code: the attack two waves in, and what the scenes ask of it. */
@@ -37,11 +37,11 @@ const STAGE = `
   const hurt = (at) => { const g = gun(at); g.dmg.hull = g.dmg.hullMax * 0.25; };
   const lure = (n, [x, y, z]) => { fight.fliers.forEach((e, i) => { if (i < n) e.flight.position.set(x + (i % 3) * 40 - 40, y + 14 * i, z + Math.floor(i / 3) * 50); }); };
   const aim = new V();
-  const near = (what, [x, y, z]) => { const p = fight.fliers.filter((e) => e.alive).map((e) => e.flight.position).sort((a, b) => a.distanceTo(new V(x, y, z)) - b.distanceTo(new V(x, y, z)))[0]; return p ? { x: (p.x + x) / 2, y: (p.y + y) / 2, z: (p.z + z) / 2 } : { x, y, z }; };
+  const near = ([x, y, z]) => { const p = fight.fliers.filter((e) => e.alive).map((e) => e.flight.position).sort((a, b) => a.distanceTo(new V(x, y, z)) - b.distanceTo(new V(x, y, z)))[0]; return p ? { x: (p.x + x) / 2, y: (p.y + y) / 2, z: (p.z + z) / 2 } : { x, y, z }; };
   let watched = null;
   const drop = () => { if (!watched) watched = fight.landings.filter((k) => k.ship.alive && k.phase === 'glide').at(-1); return watched.ship.flight.position; };
   const rig = () => gun('i6').flight.position;
-  const spots = { ship: () => { const { x, z } = watched.spot, r = Math.hypot(x, z); return [x * (1 - 95 / r) - (z / r) * 70, s.terrain.surfaceAt(x, z) + 40, z * (1 - 95 / r) + (x / r) * 70]; }, rig: () => { const p = rig(); return [p.x + 26, p.y + 17, p.z + 34]; } };
+  const spots = { ship: () => { const { x, z } = watched.spot, r = Math.hypot(x, z); return [x * (1 - 95 / r) - (z / r) * 70, s.terrain.surfaceAt(x, z) + 40, z * (1 - 95 / r) + (x / r) * 70]; }, rig: () => { const p = rig(); const r = Math.hypot(p.x, p.z), k = 1 - 46 / r; return [p.x * k + 14, p.y + 24, p.z * k]; } };
   const place = (w) => new V(...(typeof w === 'string' ? spots[w]() : w));
   const scenes = { ${SCENES.map(({ at, set, from, to }, i) => `${i}: { at: () => (${at}), set() { ${set ?? ''} }, from: ${JSON.stringify(from)}, to: ${JSON.stringify(to)} }`).join(', ')} };
   const words = document.createElement('div');
@@ -56,6 +56,7 @@ const STAGE = `
       sw.advance(1 / ${RATE});
       cam.position.copy(place(c.from).lerp(place(c.to), share));
       aim.lerp(c.at(), 0.12);
+      cam.up.set(0, 1, 0);
       cam.lookAt(aim);
       cam.fov = 60;
       cam.updateProjectionMatrix();
