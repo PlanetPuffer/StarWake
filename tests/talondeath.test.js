@@ -180,7 +180,7 @@ test('its shells are drawn once its finisher lies open, a little each frame, so 
   sim.skipWave();
   view.step(2 * DT, AWAY);
   let slowest = 0;
-  for (let t = 0; t < 4; t += DT) slowest = Math.max(slowest, timed(AWAY));
+  for (let t = 0; t < 9; t += DT) slowest = Math.max(slowest, timed(AWAY));
   for (const i of [0, 1, 2]) {
     view.step(0.5, beside(i));
     shoot(sim, i);

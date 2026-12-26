@@ -108,8 +108,8 @@ export function fireSpots(solids, count = FIRE_SPOTS) {
   });
 }
 
-/** A beaten ship's batteries have sagged and lie still by this long (seconds) after its finisher opens (see batteries.js): what is made ahead of it has them so. */
-const GUNS_STILL = 2;
+/** A beaten ship's batteries have sagged and lie still by this long (seconds) after its finisher opens, from as high as they go (see batteries.js RAISE): what is made ahead of it has them so. */
+const GUNS_STILL = 6.5;
 
 /** How far a point of a navy's piece is from where it tore, by design; a living ship's burns all over. */
 const TEARS = { meridian: meridianTear, bastion: bastionTear };
@@ -164,7 +164,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
   const pool = Array.from({ length: MAX_LANES }, () => ({ shell: null, volley: null, off: new THREE.Vector3() }));
   const cores = new Map(); // a capital's id → its glow
   const sections = new Map(); // a section's id → { mesh, section (the sim's), carry }
-  // The id of one coming apart that is made of pieces → `{ made (its sections' meshes so far, by piece), steps, whole (whether it is all of them they make), wait }`: made
+  // The id of one coming apart → `{ made (its sections' meshes so far, by piece), steps, whole (whether it is all of them they make), wait }`: made
   // a step a frame, so that no break holds a frame up: its shells once its finisher lies open, what is left of it as it breaks up.
   const ahead = new Map();
   let quality = 'high', time = 0;
@@ -181,16 +181,17 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     for (const { solids, mid } of piecesOf(cap)) {
       const { piece } = solids[0];
       if (made.has(piece) || !wanted(piece)) continue;
-      made.set(piece, yield* sectionMeshSteps(solids, cap.colors, sectionMaterial, quality, capitals?.layOf(cap.id), mid));
+      const mesh = yield* sectionMeshSteps(solids, cap.colors, sectionMaterial, quality, capitals?.layOf(cap.id), mid);
+      made.set(piece, mesh); // from here on it may be taken, before its fires are found
       yield;
-      made.get(piece).userData.spots = burns(solids, mid);
+      mesh.userData.spots = burns(solids, mid);
       yield;
     }
   }
   /** One more step of what `cap` will break into, if it is about to. */
   function makeAhead(cap, dt) {
     const shells = cap.plan.shells?.map((x) => x.piece), open = shells && sim.finisher?.cap === cap;
-    if (cap.plan.solids[0].piece === undefined || (!cap.breakup && !open)) return;
+    if (!cap.breakup && !open) return;
     if (!ahead.has(cap.id)) ahead.set(cap.id, { made: new Map(), steps: null, whole: false, wait: cap.breakup ? 0 : GUNS_STILL });
     const a = ahead.get(cap.id);
     if ((a.wait -= dt) > 0 && !cap.breakup) return;

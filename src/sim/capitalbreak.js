@@ -1,15 +1,14 @@
 // A capital ship breaking up (see capitalfight.js and the fleet battles design, PR 2): a set piece at its scale, on
 // the wreck system. Over BREAKUP_TIME a chain of blasts runs from its core out toward both ends, or down
-// its length after its finisher (chaseBlasts); then its hull splits
-// into the wreck system's cut for a capital (WRECK_CHUNKS.capital cells along its length, see wreck.js cutSeeds), each
-// solid of its plan going to the cell whose seed is nearest its centre; the Hive-ark goes into the hulls it was bound of, the Bastion and the Meridian into their pieces. Each section keeps its solids, so it is solid
+// its length after its finisher (chaseBlasts); then its hull splits into the pieces its plan's solids name: the hulls the
+// Hive-ark was bound of, a navy's ship at its joints. Each section keeps its solids, so it is solid
 // as it is drawn: ships are pushed out of it, shots stop on it and NPCs steer round it, as a capital's hull. Sections
 // drift apart and tumble slowly, and are gone after a capital hulk's life (HULK_LIFE.capital), no longer solid over
 // its last HULK_FADE while the view shrinks them away. Every draw is from the stream it is handed, so it is the same
 // every run of a seed and shifts no other draw.
 import { Quaternion, Vector3 } from 'three';
 import { hullOf, hullPoint } from './boss.js';
-import { HULK_FADE, HULK_LIFE, HULK_MOMENTUM, WRECK_CHUNKS, cutSeeds, driftLeft, nearestSeed } from './wreck.js';
+import { HULK_FADE, HULK_LIFE, HULK_MOMENTUM, driftLeft } from './wreck.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, holdClear } from './bodyclear.js';
 
 export const BREAKUP_TIME = 5;      // seconds of blasts before it splits
@@ -89,31 +88,22 @@ export function cutSection(cap, cell, id, velocity, spin) {
   };
 }
 
-/** `solids` in the wreck system's cut for a capital (see the header), from `rng`. */
-function slices(cap, solids, rng) {
-  const seeds = cutSeeds(cap.hull.min, cap.hull.max, rng, WRECK_CHUNKS.capital);
-  const cells = seeds.map(() => []);
-  for (const s of solids) cells[nearestSeed(seeds, _p.fromArray(s.center))].push(s);
-  return cells.filter((c) => c.length);
-}
-
-/** The solids of the pieces `cap` is made of, a list each, if its solids name them (a navy's, the Hive-ark's), or null. */
+/** The solids of the pieces `cap` is made of (what is left of it), a list each: its solids name them. */
 function cellsOf(cap) {
   const solids = cap.solids ?? cap.plan.solids;
-  return solids[0].piece ? [...new Set(solids.map((s) => s.piece))].map((piece) => solids.filter((s) => s.piece === piece)) : null;
+  return [...new Set(solids.map((s) => s.piece))].map((piece) => solids.filter((s) => s.piece === piece));
 }
 
-/** What `cap` will come apart into, if that is known before it does (it is made of pieces), as its sections' `{ solids, mid }`: the view draws them ahead. */
-export const piecesOf = (cap) => (cellsOf(cap) ?? []).map((cell) => { const { mid, solids } = aboutMiddle(cell); return { solids, mid: mid.toArray() }; });
+/** What `cap` will come apart into, as its sections' `{ solids, mid }`: the view draws them ahead. */
+export const piecesOf = (cap) => cellsOf(cap).map((cell) => { const { mid, solids } = aboutMiddle(cell); return { solids, mid: mid.toArray() }; });
 
 /**
  * `cap`'s hull (what is left of it) split into sections, from `rng` (see the header), each with id from `newId()` (see
- * cutSection), flying off from the ship's middle. A ship whose solids name the pieces it is made of (the Hive-ark, either navy's) comes
- * apart into those instead; what is at its heart (the Hive-ark's `core`, what grew between its hulls; the Bastion's `furnace`, the Meridian's `middle`) is left
+ * cutSection), flying off from the ship's middle; what is at its heart (the Hive-ark's `core`, what grew between its hulls; the Bastion's `furnace`, the Meridian's `middle`) is left
  * drifting where it was, and the others leave it.
  */
 export function splitCapital(cap, rng, newId) {
-  return (cellsOf(cap) ?? slices(cap, cap.solids ?? cap.plan.solids, rng)).map((cell) => {
+  return cellsOf(cap).map((cell) => {
     const id = newId();
     const drift = HEART.has(cell[0].piece) ? cap.flight.velocity.clone().multiplyScalar(HULK_MOMENTUM) : null;
     return cutSection(cap, cell, id, drift, { axis: randomUnit(rng, new Vector3()), rate: rng.range(SECTION_SPIN[0], SECTION_SPIN[1]) });
