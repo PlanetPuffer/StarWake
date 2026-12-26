@@ -27,7 +27,7 @@ const put = (m, p) => new Vector3(...p).applyMatrix4(m).toArray();
 const FITTINGS = [
   ...MOUNTS.map((m, i) => ({ name: `gun-${i + 1}`, kind: 'organgun', at: world(m.p), normal: m.n, frame: axes(mountAt(m)), size: [26, 26], wound: burns(sub(m.p, mul(m.n, 1.6 * m.s)), m.n, 12, 18, i % 3 ? 0 : 140) })),
   ...BERTHS.map((b, i) => { const m = berthAt(b), out = mul(axes(m)[2], -1); return { name: `sat-${i + 1}`, kind: 'organsat', at: world(put(m, SEAT)), normal: out, size: [60, 60], wound: burns(put(m, [0, 0, 2.5]), out, 18, 24) }; }),
-  { name: 'bay', kind: 'organbay', at: world([0, (BAY.sill + BAY.roof) / 2, (BAY.fore + BAY.aft) / 2]), normal: [0, 1, 0], size: [76, 88], wound: null },
+  { name: 'bay', kind: 'organbay', at: world([0, (BAY.sill + BAY.roof) / 2, (BAY.fore + BAY.aft) / 2]), normal: [0, -1, 0], size: [76, 88], wound: null },
   { name: 'horns', kind: 'horns', at: world(HORNS[0].at), normal: [0, 0, -1], size: [200, 180], wound: null },
   ...[['blade', [21, 2, 4], [1, 0.3, 0]], ['cheek', [-20, 0, 4], [-1, 0.2, 0]], ['keel', [0, -13.4, 6], [0, -1, 0.3]]].map(([name, at, out]) => ({ name: `break-${name}`, kind: 'break', at: world(at), normal: out, size: [90, 90], wound: burns(at, unit(out), 30, 40, 240) })),
 ];

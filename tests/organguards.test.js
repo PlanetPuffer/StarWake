@@ -11,6 +11,8 @@ import { isShut } from '../src/sim/boss.js';
 import { SMALL, SPEED, createFront } from '../src/sim/organfront.js';
 import { FAR, KEEL, RIDE, RINGS, WAVES } from '../src/sim/organwave.js';
 import { gunPoint } from '../src/sim/pivots.js';
+import { gunOn } from '../src/sim/rack.js';
+import { facing } from '../src/sim/targeting.js';
 import { bossSim } from './bossquarrykit.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
@@ -94,8 +96,9 @@ test('a guard goes down its rail from its own place, out of reach till it is und
   on(KEEL.opens + 2 * DT);
   const [g] = bay.guards;
   assert.ok(g.flight.position.distanceTo(V(...rack(0, 0)).multiplyScalar(UNIT)) < 1);
+  assert.equal(gunOn(g), null, 'no cannon to take off a guard on its rail');
   assert.ok(isShut(g));
-  on(1.5);
+  assert.ok(!on(1.5).some((e) => e.type === 'shot' && bay.guards.some((r) => r.id === e.id)), 'it holds its fire on the rail');
   assert.ok(!isShut(g) && g.mount && g.flight.position.y < BAY.sill * UNIT);
   const all = [...bay.guards];
   on(8);
@@ -159,6 +162,24 @@ test('an Anvil glints half a second before each shell, and its muzzles are drawn
   assert.ok(gunPoint(g, 0, V()).distanceTo(g.flight.position) < 7);
 });
 
+test('shot down by the dozen, guards drop nothing and count for no combo', () => {
+  const { sim, bay, on } = wave({ me: [0, 0, -420] }), seen = [];
+  for (let n = 0; n < 60; n++) {
+    for (let t = 0; t < 20 && !bay.guards.some((e) => e.alive && !e.mount); t += 1) on(1);
+    const g = bay.guards.find((e) => e.alive && !e.mount);
+    if (!g) break;
+    Object.assign(g.dmg, { hull: 0.01, shield: 0 });
+    g.stun = Infinity;
+    g.flight.velocity.set(0, 0, 0);
+    shoot(sim, g.flight.position.clone().add(V(0, 0, -12)), V(0, 0, 1));
+    seen.push(...on(0.2));
+    bay.rows = Math.max(bay.rows, 1);
+  }
+  assert.ok(seen.filter((e) => e.type === 'kill').length >= 40, `${seen.filter((e) => e.type === 'kill').length} shot down`);
+  assert.equal(seen.filter((e) => e.type === 'drop').length, 0);
+  assert.equal(sim.combo, 1);
+});
+
 test('a guard pays nothing and drops nothing; and it goes down with its fort, dark at once and all gone in 2 s', () => {
   const { sim, boss, bay, on } = wave({ me: [0, 0, -420] }), before = sim.score;
   const [g] = bay.guards;
@@ -195,9 +216,13 @@ test('the bay is no mark till its doors are open; then a shot in it does half as
   const { sim, part, boss, on, to } = met();
   on(0.5);
   assert.ok(isShut(part));
+  shoot(sim, V(0, -250, BAY.fore * UNIT + 40), V(0, 1, 0), 1); // at its shut doors
+  on(1);
   to(3);
   on(KEEL.opens + 0.1);
   assert.ok(!isShut(part) && part.alive);
+  const below = part.flight.position.clone().add(V(0, -200, 0)), above = part.flight.position.clone().add(V(0, 200, 0));
+  assert.ok(facing(part, below) && !facing(part, above), 'it faces down, where the wing and your own guns can take it from');
   boss.ai.bay.rows = 0;
   boss.ai.bay.guards.forEach((g) => { g.alive = false; });
   boss.dmg.shield = boss.dmg.shieldMax = 0;
