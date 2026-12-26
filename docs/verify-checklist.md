@@ -140,8 +140,8 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       Does 75 s feel tight but fair in the slowest ship (the mattock)? Do the mines bite without making the chase
       pointless? With a wing of two (a drawn card), do the wingmen fight the escort and leave the courier to you?
 - [ ] An intercept's route card: `HEGEMONY SPACE · INTERCEPT` (or `BORDER · …`, `OPEN SPACE · ROGUES · INTERCEPT`),
-      `2 WINGMEN FLY WITH YOU` when it brings one, `THE COURIER · N CREDITS AT STAKE`; its front-map point tagged
-      `INTERCEPT`.
+      `2 WINGMEN FLY WITH YOU` when it brings one, `THE COURIER · N CREDITS AT STAKE`; its place on the war map
+      named Intercept, Courier.
 
 ## The war
 
@@ -334,9 +334,8 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] Break three parts of the rival's capital within thirty seconds: `INTERCEPTORS AFTER YOU`, then three strafers that stay on
       you. Fair, and can you shake them or shoot them down?
 - [ ] A fleet battle on the route (flying for a side, from sector 7; Tab+X for one at once): the card's FLEET BATTLE ·
-      AGAINST line and two-hull icon, YOUR CAPITAL AND FLEET WITH YOU, RIVAL CAPITAL · its design · credits TO WIN;
-      on the front map, the destination on the line in the middle, tagged FLEET BATTLE, in the boost colour with its
-      heavier border. Does one in about ten sectors from 7 feel "not rare, not frequent"?
+      AGAINST line, YOUR CAPITAL AND FLEET WITH YOU, RIVAL CAPITAL · its design · credits TO WIN;
+      on the war map, both capitals bow to bow on the line, named Fleet battle. Does one in about ten sectors from 7 feel "not rare, not frequent"?
 - [ ] The opening: your capital dropping out of warp seen from outside (your ship hidden), the cut to you in its bay
       with the rival capital framed in the bay mouth far off, FIRE TO LAUNCH on the message, then the launch (a
       Bastion's door opening for it); about 4 s in all. Fire, boost or secondary skips it at once, mid-warp too. Does

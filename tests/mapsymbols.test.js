@@ -47,6 +47,24 @@ test('each kind of choice says what it is, a boss and a world both named', () =>
   assert.equal(new Set(Object.values(ENVIRONMENT_NAMES)).size, 5);
 });
 
+test('as many ships are drawn as fly, and all of every picture is inside its box', () => {
+  const box = (c) => { // within 4, the room there is between a picture and its name
+    const s = symbolOf(c, 'compact');
+    for (const p of s.pieces.filter((q) => q.ship)) assert.ok(Math.abs(p.x) + p.w / 2 <= s.w / 2 + 4 && Math.abs(p.y) + p.h / 2 <= s.h / 2 + 4, `${s.kind}, ${s.what}: ${p.ship} at ${p.x} ${p.y}, ${p.w} by ${p.h}, in ${s.w} by ${s.h}`);
+    return s;
+  };
+  for (const wing of [1, 2, 3, 4]) {
+    for (const theirs of [1, 2, 3, 4, 5]) {
+      const { pieces } = box(card({ mix: { kind: 'squadron', role: 'attack', wing, duel: { theirs } } }));
+      assert.deepEqual([pieces.filter((p) => p.tone === 'compact').length, pieces.filter((p) => p.tone === 'hegemony').length], [wing, theirs]);
+    }
+    for (const role of ['attack', 'defence']) for (const land of [{}, { planet: true, biome: 'ice' }]) for (const boss of [null, 'carrier', 'droneswarm', 'maelstrom']) {
+      assert.equal(box(card({ mix: { kind: 'squadron', role, wing }, territory: role === 'attack' ? undefined : YOURS, ...land, boss, ...(role === 'attack' && { territory: { kind: 'rival', sides: ['hegemony'] } }) })).pieces.filter((p) => p.tone === 'compact').length, wing);
+    }
+  }
+  for (const boss of Object.keys(BOSS_DRAW)) box(card({ boss }));
+});
+
 test("a ship wears its own side's colour whoever looks at it, the Compact's flying to the right and the Hegemony's to the left", () => {
   const battle = (rival) => card({ mix: { kind: 'battle', wing: 0 }, battle: { rival }, territory: { kind: 'rival', sides: [rival] } });
   for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {

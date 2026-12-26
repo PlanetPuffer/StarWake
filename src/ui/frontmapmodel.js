@@ -14,7 +14,7 @@ import { frontFlavour, lineText, routeWarText, standsText, warReadout } from './
 const short = (side) => SIDES[side]?.short ?? side;
 
 /**
- * The map's two sides for a pilot of `side` in `campaign`: `near` (the left edge) yours, `far` the rival's; flying for
+ * The map's two sides for a pilot of `side` in `campaign`: `near` yours, `far` the rival's; flying for
  * neither, the campaign's first side near, and `aligned` false.
  */
 export function mapSides(campaign, side) {
@@ -121,10 +121,10 @@ export function mapSummary(v) {
   const head = `Front map of ${v.name}${v.campaign ? `, campaign ${v.campaign}` : ''}${v.run ? `, run ${v.run}` : ''}.`;
   const parts = [head];
   const stands = `The line stands ${standsText(v.line)}`;
-  if (!v.aligned) parts.push(`You fly for neither side at war, so the campaign is paused. ${stands} for the ${short(v.near)}.`);
+  const [mine, theirs] = v.near === LEFT ? ['left', 'right'] : ['right', 'left'], grounds = `ground is on the ${mine}, the ${short(v.far)}'s on the ${theirs}.`;
+  if (!v.aligned) parts.push(`You fly for neither side at war, so the campaign is paused. The ${short(v.near)}'s ${grounds} ${stands} for the ${short(v.near)}.`);
   else {
-    const [mine, theirs] = v.near === LEFT ? ['left', 'right'] : ['right', 'left'];
-    parts.push(`Your ${short(v.near)} ground is on the ${mine}, the ${short(v.far)}'s on the ${theirs}.`);
+    parts.push(`Your ${short(v.near)} ${grounds}`);
     if (v.pending === null || v.pending === undefined) parts.push(`${stands}.`);
     else if (v.pending === 0) parts.push(`${stands}; this run has not moved it yet.`);
     else parts.push(`${stands}; this run has earned ${signedText(v.pending)}, which moves it when the run is banked.`);

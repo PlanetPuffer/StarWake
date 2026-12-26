@@ -84,7 +84,7 @@ export const homeAt = ({ x, y }, { k }) => ({ x, y: y + 12 * k, w: 118 * k, h: 9
 const STEP = 0.2, BEAR = 0.8;
 /** The least room between two choices, times `k`, where it can be had; half of it between a choice and you. */
 export const APART = 26;
-/** How many times a search may try a spot against the others before it makes do with what it has. */
+/** How many times each pass of a search (spotsFor has two, and choose searches up to seven times) may try a spot against the others before it makes do with what it has: this is what holds a warp under 15 ms. */
 const TRIES = 5000;
 /**
  * A spot for each of `choices` (`[{ zone, left, w, h, up }]`: where it is, whether that is the Compact's ground, on the left, and its size with its name; `up`, how far its
@@ -109,7 +109,7 @@ export function spotsFor(choices, L, { way, seed, ahead, homes = [], over = 0, a
     for (let y = tall + 5; y <= h - tall - 5; y += grid) {
       const deep = zone === 'open' ? y - tall : shore ? h - tall - y : 0;
       if (shore && deep > (over ? 0.35 * h : 5 + grid * 2)) continue;
-      const ys = [y - tall, y, y + tall].map(front), lo = Math.min(...ys), hi = Math.max(...ys);
+      const row = quiet.filter((q) => Math.abs(q.y - y) < (q.h + c.h) / 2 + 2), ys = [y - tall, y, y + tall].map(front), lo = Math.min(...ys), hi = Math.max(...ys);
       for (let x = half + 5; x <= w - half - 5; x += grid) {
         let px = x;
         if (!shore) {
@@ -127,7 +127,7 @@ export function spotsFor(choices, L, { way, seed, ahead, homes = [], over = 0, a
         if (zone === 'raid') cost += 1.5 * Math.abs(p.x - (c.left ? 0.16 : 0.84) * w); // deep in its holder's ground
         if (over && zone !== 'line' && !shore) cost += 3 * Math.max(0, c.left ? x + half - lo : hi - x + half);
         cost += 1.5 * deep + (over === 1 && meets(spot, me, 4) ? 2000 : 0) + (past ? 200 : 0);
-        for (const q of quiet) if (meets(spot, q, 2)) cost += q.cost;
+        for (const q of row) if (Math.abs(q.x - px) < (q.w + c.w) / 2 + 2) cost += q.cost;
         spot.cost = cost;
         out.push(spot);
       }

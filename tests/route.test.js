@@ -91,6 +91,25 @@ test("a choice hands over the way with its own place on it, by click or key: ope
   assert.equal(first.ways[0].length, 2, "as a run's first sector is left, its place comes too");
 });
 
+test('the map drawn again at another size takes its buttons along: the same ones, where the choices now are, and what a choice hands over', () => {
+  let resized = null;
+  const Observer = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class { constructor(fn) { resized = fn; } observe() {} disconnect() {} };
+  const s = shown([card(0, { territory: { kind: 'rival', sides: ['hegemony'] } }), card(1)], {}), map = all(s.root, 'war-map')[0];
+  globalThis.ResizeObserver = Observer;
+  const places = () => s.dests.map((b) => `${b.style.left} ${b.style.top}`), before = places();
+  s.dests[0].focus();
+  Object.assign(map, { clientWidth: 900, clientHeight: 506 });
+  resized();
+  assert.deepEqual(all(s.root, 'route-dest'), s.dests, 'the same buttons');
+  assert.equal(document.activeElement, s.dests[0], 'the focus kept');
+  assert.equal(map.querySelectorAll('svg').length, 1);
+  for (const [i, at] of places().entries()) assert.notEqual(at, before[i]);
+  s.dests[0].dispatch('click');
+  const [, mark] = s.ways[0], b = s.dests[0].style, middle = Number.parseFloat(b.left) + Number.parseFloat(b.width) / 2;
+  assert.ok(Math.abs(mark[0] - middle / 900) < 1e-6, 'its place on the map as it now is');
+});
+
 test('a destination is chosen in one input, as a card was: one click, or one key (choose)', () => {
   const { dests, chosen, screen } = shown([card(0), card(1), card(2)], {});
   dests[1].dispatch('click');

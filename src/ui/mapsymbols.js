@@ -25,8 +25,8 @@ const ship = (name, tone, x, y, w, h = w, back = false) => {
   return { ship: name, tone, x, y, w: s.w * k, h: s.h * k, back };
 };
 /** `n` fighters flying as a wing about (x, y). */
-const VEE = [[14, 0], [-10, -20], [-10, 20], [-34, 0]];
-const wing = (name, tone, n, x, y, size, back = false) => VEE.slice(0, n).map(([dx, dy]) => ship(name, tone, x + (back ? -dx : dx) * (size / 30), y + dy * (size / 30), size, size, back));
+const VEE = [[14, 0], [-10, -20], [-10, 20], [-34, 0]], FIVE = [...VEE.slice(0, 3), [-34, -20], [-34, 20]];
+const wing = (name, tone, n, x, y, size, back = false) => (n > 4 ? FIVE : VEE).slice(0, n).map(([dx, dy]) => ship(name, tone, x + (back ? -dx : dx) * (size / 30), y + dy * (size / 30), size, size, back));
 /** The Swarm: its drones in a ball, thinner to its edge. */
 const SWARM = Array.from({ length: 22 }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 22); return [Math.cos(a) * r * 60, Math.sin(a) * r * 32]; });
 /** The Carrier's ships on its deck, drawn larger than they are so that they show: shares of its length and its beam. */
@@ -55,7 +55,10 @@ export function symbolOf(card, side) {
   const say = (kind, w, h, pieces, words = what.length > 1 ? `${WORLD_NAMES[biome].replace(' world', '')} · ${plain(BOSS_NAMES[has])}` : what[0] ?? ENVIRONMENT_NAMES[environment]) => ({ kind, what: words, w, h, pieces: turned ? pieces.map((p) => ({ ...p, x: -p.x, back: !p.back })) : pieces });
   if (battle) return say('Fleet battle', 246, 58, [ship(CAPITALS[side], own, -65, 0, 116, 58), ship(CAPITALS[battle.rival], foe, 65, 0, 116, 58, true)], plain(CAPITAL_NAMES[CAPITALS[battle.rival]]));
   if (capital) return say(incursion ? 'Incursion' : 'Raid', 160, 66, [ship(capital, foe, 0, 0, 160, 66, true)], plain(CAPITAL_NAMES[capital]));
-  if (mix.duel) return say('Duel', 150, 74, [...wing(`raider-${own}`, own, mix.wing, -40, 0, 30), ...wing(raiders(foe), foe, mix.duel.theirs, 40, 0, 30, true)], `${mix.wing} against ${mix.duel.theirs}`);
+  if (mix.duel) {
+    const pieces = [...wing(`raider-${own}`, own, mix.wing, -40, 0, 30), ...wing(raiders(foe), foe, mix.duel.theirs, 40, 0, 30, true)];
+    return say('Duel', Math.max(...pieces.map((p) => 2 * Math.abs(p.x) + p.w)), 74, pieces, `${mix.wing} against ${mix.duel.theirs}`);
+  }
   if (mix.kind === 'escort') return say('Escort', 124, 66, [ship('freighter', own, 10, -22, 96), ship('freighter', own, -12, 0, 96), ship('freighter', own, 10, 22, 96)], 'Three freighters');
   if (mix.kind === 'defend') return say('Defend', 96, 78, [ship(`station-${own}`, own, 0, 0, 96, 78)], 'Your station');
   if (mix.kind === 'intercept') return say('Intercept', 104, 48, [ship(`courier-${foe}`, foe, 0, 0, 104, 48, true)], 'Courier');

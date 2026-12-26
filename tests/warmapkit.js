@@ -1,5 +1,5 @@
 // Runs to try the war map with (warmap.js), apart from the page: the game's own route cards, dealt from a seed and one picked at
-// each warp, no fight flown. Used by tests/warroute.test.js and docs/mockups/war-map/page.js.
+// each warp, no fight flown. Used by the war map's tests (tests/warroute.test.js and others) and tests/tools/mapfit.mjs.
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { createRun, routeCards } from '../src/sim/run.js';
 import { land, lineOn, markOf } from '../src/ui/mapplaces.js';
