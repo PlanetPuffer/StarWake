@@ -11,7 +11,7 @@ function ffmpeg(args) {
   if (done.status !== 0) throw new Error(`ffmpeg failed (${done.status ?? done.error?.message})`);
 }
 
-/** A film written frame by frame: `await frame(jpeg)`, then `await end()`. */
+/** A film written frame by frame: `await frame(jpeg)`, then `await end()`; or `abort()` to give it up. */
 export function reel(file, kbps) {
   const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '23', '-maxrate', `${kbps}k`, '-bufsize', `${kbps * 2}k`, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((ok, no) => { ff.on('error', no); ff.on('close', (code) => (code ? no(new Error(`ffmpeg ${code}`)) : ok())); });
@@ -19,6 +19,7 @@ export function reel(file, kbps) {
   return {
     async frame(jpeg) { if (!ff.stdin.write(jpeg)) await Promise.race([new Promise((ok) => ff.stdin.once('drain', ok)), done]); },
     end() { ff.stdin.end(); return done; },
+    abort() { ff.kill('SIGKILL'); },
   };
 }
 

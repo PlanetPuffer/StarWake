@@ -2231,3 +2231,9 @@ it), and add new deferred findings here in the PR that defers them.
 - A Bloom's `spew` (`src/sim/world.js`, its `leadCurve`) hands in its target's velocity less its own, so the lead bends its own speed round the target's turn
   and misses a turning pilot by more the faster it flies. `leadCurve` takes the shooter's velocity by itself now (`carried`); using it there makes the spew hit
   more, so it wants its band measured.
+
+## Cairn's top wider (`cairn-wider`)
+
+- **The take-off can weave in a hollow at the edge of the land.** Held nose down and outward for a minute, some 1,190 from the tower at a bearing of -40 degrees, the ship turns back and
+  forth between two hills (13 to 20 times) instead of settling on a way round. `takeoff.test.js` ("past the land no aim is turned home") allows 12 and starts from one place; started
+  10 to 30 further along it failed on main as well. It needs `homeward` to keep its side when a hill turns it, not another start.
