@@ -478,4 +478,8 @@ its chord `setChord` (`audio.js`), its lines `src/sim/voices/starwake.js`. The f
 - **The radio** speaks of it once in a sector and twice in a run at most: a rival's line and a mate's take the place of a hail or an
   arrival line, and the calls of a mended mate and of a capital ship wait for the air. An unnamed pilot says nothing.
 - **The Bloom grows nothing on it**, and its jets are sized as a ship of its hit size, not of its bounds.
+- **What it costs to draw** (`npm run gpuframe -- --scenes starwake,starwakefight,raiders`): 6.6 ms on High with the wake at its longest
+  across the view and 7.4 in a full fight, where the same fight in the Wayfarer is 5.8 to 7.7; 1.5 to 1.8 on Low. The budget is 12.
+- **A missile is lost only where it meets the light.** One that crosses it right behind you flies on straight and may still hit; turn,
+  so that it crosses further back.
 - **What its moving parts allocate** (2.3 KB a frame) is the code all kit ships share, every part's `move`: in `docs/backlog.md`.
