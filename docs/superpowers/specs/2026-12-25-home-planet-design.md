@@ -20,8 +20,9 @@ fight alone. If its command tower falls while you fight there, the run is over a
 | Piece | Reused as it is | Made general | New |
 |---|---|---|---|
 | Ground | `sim/world.js` surface leg, `render/surface.js`, passage through the clouds (`leaveLeg`, `main.js` `passage`) | `gen/terrain.js` `planSurface`, `createTerrain`: a fixed plan beside the drawn biomes (never in `BIOMES`, which is drawn from) | `gen/baseplan.js` |
-| Ground guns | roles, looks and warnings: `ai.js`, `groundguns.js`, `groundcrew.js`, `gen/shipkit/ground.js`; `spawnGround`'s `friendly` | whom they shoot: today `preyOf`/`markFor` look for you and your wing, and only `flak` takes a `quarry` on your side | field gun; siege gun shells |
-| Domes, repair rig | `domes.js`, `repairrig` | a dome of yours lets you and your shots through | |
+| Ground guns | roles, looks and warnings: `ai.js`, `groundguns.js`, `groundcrew.js`, `gen/shipkit/ground.js` | whose they are: `spawnGround` stands a gun for the sector's `raiders`, `friendly` or not (a spitter is yours only as the Bloom's), so the side is handed in, for all four kinds of pilot, a pilot of no side too. Whom they shoot: `preyOf`/`markFor` look for you and your wing, and only `flak` takes a `quarry` on your side | field gun; siege gun shells |
+| Domes | `domes.js` strain, break, return | today `domeStop` stops your fire alone and every ship is pushed out: a dome of yours lets you and yours through | stopping enemy bolts, shells, beams and blasts |
+| Repair rig | its drive, its five repairs | `mendable` takes only a structure standing on open ground: yours mends guns on the wall from its foot, carriers at rest, wall and buildings; never the tower | |
 | Dropships | the ship (`dropshipDesign`), `landingWaves`, the dropship's own guns | `landingforce.js` `send`, `glideAt`, `land` move to `sim/dropships.js`; what is set down is handed in | squads of vehicles |
 | Vehicles | `groundcrew.js` `stepDrive` (drives, leans, turns), hulls as targets (`grounded`) | its speed, now one constant (`DRIVE`) | three vehicles and what they go for |
 | What must stand | `defend.js` station: hull, shield, growth, `QUARRY_STATION`, its bar on the HUD | more than one of them; `sim.station` is one | tower, buildings, wall |
@@ -36,19 +37,21 @@ fight alone. If its command tower falls while you fight there, the run is over a
 
 - **One home** *(Owner)*, one state in the save, for the Compact, the Hegemony, the Bloom and a pilot of no side. All it owns
   wears its own paint (`DEFENCE_PAINTS` gains `base`), never your side's. Its land is fixed, the same for everyone.
-- **Free at the start** *(Ruling)*: the tower, the strip, a few houses, two flak guns by the strip, room for four defences.
+- **Free at the start** *(Ruling)*: the tower, the strip, a few houses, two flak guns by the strip, room for four defences (the
+  two take two of the four places).
 - **26 marked defence spots and 5 building lots** *(Ruling: enough to choose, few enough to read on one map).*
 
-| Zone | Spots | About how far out | What may stand there |
+| Zone | Spots | Where | What may stand there |
 |---|---|---|---|
-| Inside | 8 | 60 to 170 | shield dome, flak gun, flak battery, missile battery, siege mortar, smoke gun, pop-up gun, repair rig |
-| On the wall | 8, one a section | 196 | field gun, flak gun, point defence, beam tower; needs its section built |
-| Outside | 6 | 230 to 290 | field gun, pop-up gun, rocket carrier, siege mortar, repair rig |
+| Inside | 8 | in the yard, inside the wall | shield dome, flak gun, flak battery, missile battery, siege mortar, smoke gun, pop-up gun, repair rig |
+| On the wall | 8, one a section | 220 to 300 out, as the wall runs | field gun, flak gun, point defence, beam tower; needs its section built |
+| Outside | 6 | 30 to 80 past the wall | field gun, pop-up gun, rocket carrier, siege mortar, repair rig |
 | By the strip | 4 | round it | flak gun, point defence, pop-up gun, smoke gun |
-| Building lots | 5 | 70 to 150 | any of the five buildings, one of each; you choose which stands where |
+| Building lots | 5 | round the tower | any of the five buildings, one of each; you choose which stands where |
 
 - **The wall is eight sections**, each bought, improved, broken and fixed by itself. Before one is bought its line shows as a low
-  bank that stops nothing. A wall stops vehicles and their flat shots; it never stops a ship or your fire.
+  bank that stops nothing. The look's twelve sides are shared out among the eight; its three gates are part of their section, shut in a
+  fight: a way in is a section broken or not built. A wall stops vehicles and their flat shots; it never stops a ship or your fire.
 - **Three landing grounds** outside, each facing two or three sections, are kept bare. An enemy squad always comes from one of
   these, so where you build matters.
 - Moving anything to another free spot that takes it is free, at any time but in a fight.
@@ -56,8 +59,8 @@ fight alone. If its command tower falls while you fight there, the run is over a
 ## 2. What is bought
 
 One rule for all but the five buildings and the wall, which have prices of their own: **level II costs 1.5 times the first price,
-level III 3 times.** II gives a quarter more hull and 15% more fire, III half more and 30%. Base hulls grow with the sector as a
-wingman's do (`wingGrowth`), so a gun is worth the same at sector 5 and 14.
+level III 3 times.** II gives a quarter more hull and 15% more fire, III half more and 30%. Their hull and their
+fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keeps most of its worth from sector 5 to 14.
 
 **The five buildings** *(Owner)*
 
@@ -67,7 +70,7 @@ wingman's do (`wingGrowth`), so a gun is worth the same at sector 5 and 14.
 | Hangar | 2,000, 6,000, 15,000 | defending ships: 0, 2, 4, 6 |
 | Power station | 1,500, 5,000, 13,000 | beam towers 0, 2, 4, 6; shield domes 0, 1, 2, 3 |
 | Workshop | 1,200, 4,000, 10,000 | repair rigs 0, 1, 2, 3; fixing 0, 10, 20, 30% cheaper |
-| Radar station | 800, 3,000, 8,000 | I: space, ground or both. II: how many, and which landing grounds. III: told a sector sooner. Without: only who |
+| Radar station | 800, 3,000, 8,000 | none: who. I: how many (from stage 4 also space, ground or both). II: which landing grounds. III: told a sector sooner |
 
 **Defences** (first price; all three levels cost 5.5 times it)
 
@@ -96,11 +99,12 @@ wingman's do (`wingGrowth`), so a gun is worth the same at sector 5 and 14.
 
 A ship is offered as the hangar lists it (`listedShips`); you need not own one yourself. None of it earns credits *(Owner)*.
 
-**What a run earns** (`tests/economykit.js`, every sector cleared, combo 1.5, no twists: a floor):
+**What a run earns** (`tests/economykit.js`, every sector cleared, combo 1.5, a boss in every other sector after the first, as
+`BOSS_ODDS` has it; twists, battles and rescues left out):
 
 | Sectors cleared | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 10 |
 |---|---|---|---|---|---|---|---|---|
-| Banked | 1,400 | 2,500 | 4,200 | 6,100 | 8,300 | 10,700 | 13,300 | 19,100 |
+| Banked | 1,300 | 2,200 | 3,700 | 5,300 | 7,200 | 9,300 | 11,500 | 16,300 |
 
 Everything, with a full set of 26 defences and the six shared ships:
 
@@ -108,16 +112,16 @@ Everything, with a full set of 26 defences and the six shared ships:
 |---|---|---|---|---|---|
 | 86,300 | 16,000 | 28,800 | 133,100 | 66,000 | **330,200** |
 
-That is 40 runs that clear six sectors with every credit put in, 80 with half: months, beside 100,000 for each navy's capital and
+That is 46 runs that clear six sectors with every credit put in, about 90 with half: months, beside 100,000 for each navy's capital and
 about 19,000 to max a ship. The first things cost what one early sector pays.
 
-- **After a first run** (clears two or three, 1,400 to 2,500): Homes I, a field gun and two sections of wall.
-- **After a tenth** (ten runs clearing 2 to 7 bank about 54,000; half of it, 27,000): Homes II, the wall all round, eight more
-  defences, Radar, Workshop, Power and Hangar I, a dome, two ships, a few at level II.
+- **After a first run** (clears two, 1,300, or three, 2,200): Homes I and a field gun, or those and two sections of wall.
+- **After a tenth** (ten runs clearing 2 to 7 bank about 48,000; half of it, 24,000): Homes II, the wall all round, eight more
+  defences, Radar, Workshop, Power and Hangar I, a dome and two ships.
 
-**Broken things: one number, a quarter** *(Ruling)*. Pay a quarter of all a broken thing has cost (less the Workshop's share) and
-it is whole; or salvage it for a quarter, and it is gone. A whole thing can be moved, not sold. What was only hurt is mended free
-once the fight is over. The two free guns count as 300 each.
+**Broken things: one number, a quarter** *(Ruling)*. Pay a quarter of all a broken thing costs (less the Workshop's share) and it
+is whole; or salvage it for a quarter of what you paid for it, and it is gone. A whole thing can be moved, not sold. What was only
+hurt is mended free once the fight is over. The two free guns are fixed as 300 each and salvaged for nothing.
 
 - A broken building: what stands keeps working, but nothing above what it still allows can be bought or fixed *(Owner)*. Homes
   broken allow the first four.
@@ -129,8 +133,8 @@ once the fight is over. The two free guns count as 300 each.
 **From the hangar:** the hangar is at the base: the still scene behind it (`showBackdrop`) becomes your ship on the strip. A new
 tab, **Base**, opens the build map with the bank's credits. Mid-run, under pause, the tab only shows.
 
-**Between two sectors:** on the warp screen the base stands in the open-space strip the war map keeps for it, the last number
-after the route's cards. Picking it is a **visit**:
+**Between two sectors:** on the warp screen the base stands in the open-space strip the war map keeps for it, on the number
+after the route's cards (3, 4 or 5; `routeKey` takes 1 to 4 today). Picking it is a **visit**:
 
 1. The tunnel opens 700 from the strip, in line with it, slow. Fly in as into a bay, any way within the capture cone and under
    boost speed, or touch nothing and the glide takes you after 3 s. Holding Boost skips to docked. 10 to 15 s, 3 s skipped.
@@ -139,12 +143,13 @@ after the route's cards. Picking it is a **visit**:
 3. Take off, hold Boost: back in the tunnel before the same cards, the same shop.
 
 **A visit is not a sector** *(Ruling)*: no wave, no pay, no mastery, no step of the curve or of the six quiet sectors, and no draw
-moves, as `routeCards(run)` reads only the run. Defending is a sector. Why: spending must be free to do, and a safe sector that
+moves. Defending is a sector. Why: spending must be free to do, and a safe sector that
 counted would be a way to pass a hard one.
 
-**Trap for the builder:** the warp still needs the sector left (`runCredits`, `advanceRun`, `endRun` read its `sim`). `main.js`
-must hold it apart (`visit = { left }`) while the base's sim is shown, mend and pay into `left` and `run`, and give `left` to
-`finishRun` if the page is closed on the strip.
+**Trap for the builder:** the warp still needs the sector left: `advanceRun`, `endRun`, `warpShop`, `routeMapView` and
+`sightingsAfter` read its `sim`, and `enterRoute` hands `routeCards` its perks, pilot log and capital. `main.js` must hold it and the
+cards already dealt apart (`visit = { left, cards }`) while the base's sim is shown, mend and pay into `left` and `run`, give `left`
+to `finishRun` if the page is closed on the strip, and come back to those cards without running `enterRoute` again.
 
 **The build map** (`ui/basemap.js`; the war map's flat manner and the dock's buttons)
 
@@ -164,32 +169,35 @@ must hold it apart (`visit = { left }`) while the base's sim is shown, mend and 
 
 | Cause, in the sector just cleared | Odds |
 |---|---|
-| a boss of a navy's downed | 1 in 2 |
+| a warship boss downed where a navy not yours holds or attacks (`territory.sides[0]`; not the Leviathan, Ovarch or Swarm) | 1 in 2 |
 | a navy's capital crippled in a raid | 3 in 4 |
 | a fleet battle won | always |
 
 - It comes **a sector later** (it has to gather), offered at one warp, from sector 5 of a run, never within **6 sectors flown** of
   the last one or of the tower's fall (`quiet`, §8), never while nothing you bought is standing. At most one waits. A run that ends
   first ends it.
-- **Measured** over 400 runs a side of real route draws: an attack every 19 to 20 sectors for the navies' pilots in runs that reach
-  sector 4 to 10 (about 3 runs in 8 have one), every 13 to 14 in runs to 8 to 14; for the Bloom's pilots and those of no side,
-  who have two navies to hurt, every 15 and every 11 to 12. No figure for wins was left out but that half the battles are won
-  and every boss falls, so a weaker pilot sees fewer.
+- **Measured** over 600 runs a kind of pilot, real route draws, half the battles won and every boss downed (a weaker pilot sees
+  fewer): for the navies' pilots an attack every 20 sectors in runs that reach sector 4 to 10 (one run in three has one), every 14 in
+  runs to 8 to 14; for the Bloom's and those of no side, who have two navies to hurt, every 15 to 16, and every 12.
 - **Who** *(Ruling)*: for a navy's pilot the other navy; for the Bloom's or one of no side, the navy they hurt. **The Bloom itself
   does not come**: it has no dropships or vehicles and would need a whole second fight. Its raids can be a later project.
 - **Warning**, on the warp screen: `The Compact is coming for your base`, and what the Radar station adds. The base wears the
   attacker's colour and its pick reads `Defend`. Choose it and the build map opens first, with what is known of them: spend, place,
-  then `Go`. Choose any other card and it is skipped (§5).
+  mend, then `Go`; Esc goes back to the cards, what you bought kept. Choose any other card and it is skipped (§5).
 - **Going counts as your next sector**: `advanceRun` with a card of its own (`mix: { kind: 'base' }`, `territory: { kind: 'open',
-  sides: [who] }`, so `raiderSide` builds the attacker's ships and the war's line does not move), the curve a step on. No boss, no
-  twist, no trap. It is drawn beside `routeCards`, on its own fork (`hashSeed(run.seed, 'base attack', k)`): no other draw shifts.
+  sides: [who] }`, so `raiderSide` builds the attacker's ships and the war's line does not move), the curve a step on. It is drawn beside `routeCards`, on its own fork (`hashSeed(run.seed, 'base attack', k)`): no other draw shifts.
+- **The whole card:** `index: 'base'`, a `sectorSeed` of its fork, `environment: 'belt'`, `boss`, `twist`, `capital`, `battle` null,
+  `planet` true for ground and both (the legs and `clearSurface` need it), `leg` `surface` for ground alone, else `space`,
+  `battleOffered` copied from the cards dealt, `fight: { by, kind, drops, from }`. **What must not count it:** `isOrdinary` and
+  `bosslessAfter` (the boss-less row stays as it was), `lastPlanet` and `routeCards`' rule of no planet after a planet, `lastDuel`,
+  `snared`, `deadShipAt`.
 
 **Which kind:** ground 9 in 20, both 6 in 20, space 5 in 20; from sector 7 for both. Until stage 4 always ground.
 
 **How strong** goes by the sector's place on the curve and **never by what you have built** *(Ruling: else buying would buy
 nothing, and a poor base would be the clever one)*. Hull and damage scale as every enemy's (`difficulty`).
 
-| Sector | 5 | 6 | 8 | 10 | 12 | 14 and on |
+| Sector (past 14 the pay goes on, the dropships stay 8) | 5 | 6 | 8 | 10 | 12 | 14 |
 |---|---|---|---|---|---|---|
 | Dropships, `min(8, 3 + ⌊(s − 4) / 2⌋)` | 3 | 4 | 5 | 6 | 7 | 8 |
 | Vehicles, three each | 9 | 12 | 15 | 18 | 21 | 24 |
@@ -218,8 +226,10 @@ At most 12 vehicles drive at once; a dropship with no room waits.
 
 **In space.** Over the planet, facing where they come from. Dropships in twos, 35 s apart, behind raiders, cross 1,800 to the way
 down (43 s at their speed). A cruiser of theirs comes at 60 s, holds 900 from the way down and from 90 s fires on the base
-every 20 s: its lane is lit for 6 s first, and a quarter of its breech's hull lost in that time spoils the shot. Every shot that
-lands breaks one thing, and so does each dropship that gets down; the cruiser's **eighth** to land breaks the tower. Won when the dropships are
+every 20 s: 6 s of warning, and a quarter of that gun's hull lost in them spoils the shot. The Hegemony's Bombard has the gun for it
+(`GREAT_GUN`, its lane lit); the Compact's Vigil has only lamps against missiles and gets one: a long lens under its keel that
+gathers light, then burns down. Every shot that lands breaks one thing and takes an eighth of the tower's whole hull, so the
+**eighth** fells it; each dropship that gets down breaks one thing. Won when the dropships are
 settled and the cruiser and raiders are destroyed. 3 to 4 minutes. Your defending ships are with you.
 
 **Both** *(Ruling: no cruiser in it, or it is two whole fights)*: first space, two waves of raiders and all the dropships, one more
@@ -230,15 +240,18 @@ At most 7 minutes. Shield, charges and wing cross with you (`foldLeg`, as on any
 cruiser that you or your wing destroy; the rest as any sector's (score, 100 credits, 2 standing and 1 more). What the base's guns
 destroy counts for the win and pays nothing, as your capital's do.
 
-**If you are shot down** defending, the run ends as ever; the base fights on alone (§5) and its tower stands.
+**If you are shot down, end the run or close the page while defending** *(Ruling, or dying would be a way to save the tower)*: with
+the tower under half its hull, it falls (§6). At half or more it stands, and what is left of the enemy fights on without you: §5 with
+`F` 2 for each dropship still loaded or to come and ⅔ for each vehicle alive, added to what is broken already. The pause screen says
+`Leave now and the tower falls` as it does for a battle (`leavingLoses`).
 
 **What holds it fair**, measured by a new tool before anything ships (§9):
 
 | Limit | |
 |---|---|
 | Idle pilot in the air, everything built, sectors 8 and 12 | loses the tower or their ship at least 9 times in 10 |
-| Everything built, pilot not firing | destroys at most 55% of the force; the free start with 6 bought, at most 30% |
-| Free start only, sector 5, average pilot | wins at least 65 in 100 |
+| Everything built, pilot not firing | destroys at most 55% of the force; Homes I, the free guns and four more, at most 30% |
+| The two free guns only, sector 5, average pilot | wins at least 65 in 100 |
 | A base usual for the sector: weak, average, good | 50, 80, 95 in 100 at least |
 | Everything built, average | at most 95 in 100, and at least 40% of the force is the pilot's own |
 | Each stock ship with each first gun, good pilot, usual base | wins at least 80 in 100 |
@@ -252,12 +265,13 @@ destroy counts for the win and pays nothing, as your capital's do.
 - **Force** `F` is twice the dropships. **Guard** `G` is the sum of what stands: a small defence 1, a big one (missile and flak
   batteries, rocket carrier, beam tower, dome) 2, each 1.25 and 1.5 times at levels II and III; a wall section 0.25 a level; a
   ship 1.5, by level too; tower armour 1 a level.
-- **Broken** = `F² ÷ (F + G)`, up or down by a fifth, rounded; at least 1, at most half of what stands. Which: drawn, those outside
-  and on the wall three times as likely as those inside.
+- **Broken** = `F² ÷ (F + G)`, up or down by a fifth, rounded; at least 1, at most half of what stands, rounded up. What stands is
+  every whole defence, wall section, ship and building (45 at most); not the tower or its armour. Which: drawn, those outside, on
+  the wall and ships three times as likely as what is inside, buildings among it.
 
 | | `F` | `G` | Broken |
 |---|---|---|---|
-| Free start and four bought, sector 5 | 6 | 6 | 3 of 6 |
+| Homes I, the free guns and four more, sector 5 | 6 | 6 | 3 of 7 |
 | Half built, sector 8 | 10 | 25 | 2 to 3 |
 | Everything, sector 12 | 14 | 75 | 2 to 3 |
 
@@ -280,7 +294,7 @@ For the Hegemony, the same with its name; a Bloom pilot and one of no side read 
 - **Everything** bought is broken, two free guns too, and still owned at its level. The tower and the strip are raised again free:
   scaffolding while the six quiet sectors last.
 - **Rebuilding is the same quarter** *(Ruling: one price for everything broken; a second for the worst day would be a second rule)*.
-  A tenth run's base costs about 6,000 to put back, one run; a finished one 60,000 to 80,000. Homes first, since they say how many
+  A tenth run's base costs about 6,000 to put back, one run; a finished one about 60,000, eight or nine. Homes first, since they say how many
   may be fixed.
 - **No attack in the next 6 sectors flown**, counted over runs, saved; a visit is none, a sector you die in is one. With nothing
   rebuilt none comes after either.
@@ -298,6 +312,7 @@ For the Hegemony, the same with its name; a Bloom pilot and one of no side read 
 
 - **Later:** from the fourth run nothing is said. **Holding Boost on the strip goes at once**, from the very first run: up, stars,
   tunnel, 3 s in all. The same key as everywhere, no option, no button.
+- Once you have lifted, Boost only boosts till space: the quick way is chosen on the strip.
 - Nothing can hurt you, and you cannot hit the ground: too low and you are lifted. The run begins as sector 1 takes the screen, as
   now (`jumpTo(next, 'launch')`): leaving the page before that banks nothing and loses nothing.
 - **Loading:** on the strip the small space scene is made, a few ms a frame; in space, sector 1 (`makeSector`, 3 ms a frame where the
@@ -379,8 +394,9 @@ siege walkers landing (planet fights' §1), paint and gardens.
 
 ## 11. What must be drawn
 
-The plateau with **level ground (25 degrees at most) to 470 out on three sides** for the landing grounds, each at least 160 deep past
-the wall; the sketch's edge is at about 395. Tower: whole, burning, falling, scaffolded, two armours. Wall section: bank, three
+The plateau with **level ground (25 degrees at most) at least 180 deep past the wall on three sides** for the landing grounds: the
+second sketches' wall runs 218 to 306 out and their edge at about 400, so the land must reach some 500 there. The look settles the
+wall's line before PR 1, and `baseplan.js` takes its numbers. Tower: whole, burning, falling, scaffolded, two armours. Wall section: bank, three
 levels, broken. Five buildings at three levels, broken. Marked spots. Strip and its lights. Field gun; the twelve defences in the
 base's paint and broken. Three vehicles in each navy's own make, **no Maelstrom turret**: a hull gun, a long lobbing barrel, a flak
 rack. The planet from space. Each cruiser's gun on the planet. Signs of all of it for the map.
@@ -394,7 +410,7 @@ does something but in stage 2, which says so. Names of new files are in `src/` u
 
 | PR | What, and files | Tests and tools |
 |---|---|---|
-| 1. The place | `gen/baseplan.js` (spots, lots, wall, strip, landing grounds, ways), the fixed plan in `gen/terrain.js`, `render/base.js`; `DEFENCE_PAINTS.base`; a debug key; the hangar's backdrop (`main.js` `showBackdrop`) | `baseplan.test.js`: all on level ground, spots apart, zones as §1, `BIOMES` and every other surface unchanged; `gpuframe` scene `base`; shot `base` |
+| 1. The place | `gen/baseplan.js` (spots, lots, wall, strip, landing grounds, ways), the fixed plan in `gen/terrain.js`, `render/base.js`; `DEFENCE_PAINTS.base`; a debug key; the hangar's backdrop (`main.js` `showBackdrop`, called on every purchase and change of ship: the land is kept and only the ship set anew) | `baseplan.test.js`: all on level ground, spots apart, zones as §1, `BIOMES` and every other surface unchanged; a purchase in the hangar makes no terrain; `gpuframe` scene `base`; shot `base` |
 | 2. The take-off | `sim/takeoff.js`, `main.js` `launch`, `render/jump.js` made to start from flight, comms lines, `audio/`; `sim/base.js` with `starts` alone, `progress.js` | `takeoff.test.js`: hands off, dived and boosted all reach sector 1, with the same seed as before; `base.test.js`: old saves; `jumpframes`, `jumpbreaks` extended to the strip |
 
 **Stage 2: buying and placing**
@@ -410,7 +426,7 @@ does something but in stage 2, which says so. Names of new files are in `src/` u
 |---|---|---|
 | 5. Both sides' ground arms | `sim/dropships.js` out of `landingforce.js`; `sim/vehicles.js`, `gen/shipkit/vehicles.js`; `sim/baseguns.js`, field gun, siege shell; domes and rigs for you; a debug fight | `simtrace` clean on a Bloom pilot's ground; `vehicles.test.js` (every way driven); `baseguns.test.js`: each defence hits what the table says and nothing of yours |
 | 6. The fight | `sim/basefight.js` (waves, jobs, tower, win, pay, breaking), the tower's bar in `ui/hud.js`, `messages.js`, the fall, `summarymodel.js`; `basefight.mjs` | `basefight.test.js`; `basebands.test.js`; `baseperf.test.js`; `gpuframe` `basefight`; sounds in `soundcatalogue.js` |
-| 7. When they come | `sim/baseattack.js` (cause, card, `settleAlone`), `advanceRun`, `endRun`, warning and `Defend` on the map; Power, Workshop, Radar, dome, beam tower and rig on sale; `basepace.mjs` | `baseattack.test.js`: odds, six quiet over runs, no draw of any card moves, the same result twice, tower never falls; `run.test.js`; how-to-play |
+| 7. When they come | `sim/baseattack.js` (cause, card, `settleAlone`), `advanceRun`, `endRun`, warning and `Defend` on the map; Power, Workshop, Radar, tower armour, dome, beam tower and rig on sale; dying, ending the run and closing the page (`leavingLoses`); `basepace.mjs` | `baseattack.test.js`: odds, six quiet over runs, no draw of any card moves, `bossless`, `lastPlanet`, `lastBattle` as without it, the same result twice, a skipped tower never falls; `run.test.js`; how-to-play |
 
 PRs 5 and 6 are reached by debug keys alone until 7, so main never holds half an attack.
 
