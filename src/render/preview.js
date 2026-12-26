@@ -2,6 +2,7 @@
 // above as a blueprint (the hull in cyan lines over a faint fill, the hardware solid and never hidden by the hull); or
 // the Encounters tab's show, a scene of its own (see show.js).
 // Without WebGL, or while its context is lost, it draws nothing and the dock says so (it is told of each change).
+import { addLightOnly } from './addedlight.js';
 import * as THREE from 'three';
 import { buildShipMesh } from './ships.js';
 import { PREVIEW_FLAME } from './flames.js';
@@ -184,17 +185,6 @@ export function watchContext(canvas, onChange) {
     onChange(false);
   });
   return context;
-}
-
-/**
- * Keeps added light from covering anything on `renderer`'s see-through canvas. Three adds the source's alpha to the
- * canvas's along with its light, and a flame or a glow is alpha 1 where it adds none, which would show the pane black
- * there. Set on the context, as every additive layer of any ship or show goes through it; the game's own canvas is
- * opaque and is left alone.
- */
-function addLightOnly(renderer) {
-  const gl = renderer.getContext(), blendFunc = gl.blendFunc.bind(gl);
-  gl.blendFunc = (from, to) => (to === gl.ONE ? gl.blendFuncSeparate(from, to, gl.ZERO, gl.ONE) : blendFunc(from, to));
 }
 
 /** A preview with no WebGL: it keeps its canvas so the dock can lay it out, and draws nothing. */

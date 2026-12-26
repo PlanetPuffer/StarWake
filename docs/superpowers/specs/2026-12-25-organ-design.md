@@ -498,8 +498,25 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
 - **What it lands** (hull lost, damage taken, a minute; sector 8, by stage): one who never dodges 183 (367), 259 (407), 335 (443), struck by 18 of
   19 sounds; from far off 164 (313) to 204 (379); a good pilot 29 (43) to 29 (48), struck by 3 of 19. Sound alone: 174 and 29 (limit 40). The
   floor of 400 is met on the mean (406), not in stage 1 (367): the guards and the loose satellites are still to come, and PR 5 tunes.
-- **How long it lasts:** 38 to 43 s at sector 8 fully upgraded, 55 half upgraded, all won though never dodging. The stock ship never dodging dies;
-  landed on by a quarter of it, it wins in 63 s at sector 6 and 78 at sector 8.
+- **How long it lasts:** 38 to 43 s at sector 8 fully upgraded, 55 half upgraded, all won though never dodging. The stock ship never dodging dies.
+- **Every stock ship, flown by a hand that gets out of the way** (0.35 s to hear it, one sound in four never noticed; nine fights each, own hull, no
+  repair; `bossfights.mjs organ --ships all --misses 0.25`; won, the middle fight's seconds and the hull left):
+
+  | | Sector 6 | Sector 8 |
+  |---|---|---|
+  | Wayfarer | 9 of 9, 114 s, 31% | 8 of 9, 154 s, 42% |
+  | Interceptor | 9, 97 s, 38% | 6, 133 s, 21% |
+  | Gunship | 9, 104 s, 68% | 9, 134 s, 48% |
+  | Tender | 9, 127 s, 53% | 9, 173 s, 28% |
+  | Nightjar | 9, 97 s, 44% | 9, 120 s, 28% |
+  | Mattock | 9, 137 s, 63% | 9, 176 s, 66% |
+  | Shepherd | 8, 120 s, 21% | 3, beaten in the middle fight |
+  | Ironclad | 9, 93 s, 83% | 9, 118 s, 51% |
+  | Grafter (its flesh takes it first) | 9, 127 s, 100% | 9, 162 s, 100% |
+  | Switchblade | 9, 109 s, 72% | 9, 142 s, 55% |
+
+  Noticing every sound, every one of them wins at both (`organships.test.js`), but in up to 201 s at sector 6 and 269 at 8 (the Mattock): dodging costs
+  shooting time. For PR 5: the 150 s limit, and the Shepherd at sector 8.
 - **Cost:** two chords in the air, one filling the view: 6.6 ms a frame on High and 1.8 on Low (the Dreadnought 6.7 and 1.5; limit 12).
 - **Rulings made while building:**
   - A front bends what is behind it as the frame goes out to the screen: it takes from the scene's alpha, and the output pass bends by that. Copying the
@@ -507,7 +524,13 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   - While its satellites are docked it has one rhythm, a sound each 3 s, in all three stages. PR 3 gives the great horns their own (6 and 3.5 s) as they leave.
   - A chord strikes once: hit first by a satellite's front and then by the great one, you are topped up to the great one's bite.
   - Past 600 a second great front goes to where you are now, on its own. Under 250 the great horns hold and the nearest satellites sound alone.
+  - A Bloom pilot's flesh, which the sound eats before the hull, waits out its own quiet after it, though the shield goes on recharging: sharing the
+    shield's wait, the flesh healed straight through a whole fight.
+  - Light added by a glow or a flame leaves the frame's alpha alone in the game too (`addedlight.js`), as in the dock's preview: it hid the bend. And only what
+    is itself seen through a front is bent into it, so a hull before or beside one keeps its edge.
+  - The horns sound an octave and more up as well, or a laptop's speakers had little of them.
   - Its turrets lead your turn and spread 0.6 of a degree, or they hit nothing at these distances; no other turret's aim is changed.
   - Side jets: seven banks of nine lean outward now; the inner blade's and the stern quarters' stay aft.
   - The satellites' own small cannons are PR 3's.
-- **Left to later PRs:** as PR 1 has it, but for what is above.
+- **Left to later PRs:** as PR 1 has it, but for what is above. PR 5's: the floors of §5 (400 and 60 a minute), the stock ship's 150 s, `bosstime`'s band. Held now, in
+  `organfight.test.js`: sound at most 40 a minute off the ace, one in five striking; seven in ten the strafer.

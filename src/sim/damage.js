@@ -9,7 +9,7 @@ import { harden, markBelow } from './staying.js';
 const NO_MATCHUP = Object.freeze({ shield: 1, flesh: 1, hull: 1 });
 
 export function createDamageable({ hull, shield = 0, flesh = 0, regenDelay = 3, regenRate = 25, fleshRate = 0, floor = 0, hitCap = 1 }) {
-  return { hull, hullMax: hull, shield, shieldMax: shield, flesh, fleshMax: flesh, regenDelay, regenRate, fleshRate, regenTimer: 0, floor, hitCap, staying: null, dead: false };
+  return { hull, hullMax: hull, shield, shieldMax: shield, flesh, fleshMax: flesh, regenDelay, regenRate, fleshRate, regenTimer: 0, fleshWait: 0, floor, hitCap, staying: null, dead: false };
 }
 
 /**
@@ -37,7 +37,7 @@ function soakLayer(left, amount, m) {
  * `mult.hull` (see matchups.js), up to `d`'s hit cap, a boss's hardened first (see staying.js). `armour`: the share of
  * it the hull then takes, for a boss whose guards armour its hull alone (see stages.js): counted after the hardening,
  * so shooting straight at the armour wears the hull's hardness up as fast as it would bare. `pastShield`: none of it meets the shield, whose
- * wait to recharge it leaves as it is.
+ * wait to recharge it leaves as it is; the flesh then waits by itself (`fleshWait`).
  */
 export function applyDamage(d, amount, mult = NO_MATCHUP, armour = 1, pastShield = false) {
   if (d.dead || amount <= 0) return { shieldDamage: 0, fleshDamage: 0, hullDamage: 0, destroyed: false, shieldBroken: false };
@@ -49,17 +49,19 @@ export function applyDamage(d, amount, mult = NO_MATCHUP, armour = 1, pastShield
   const shieldDamage = shield.taken, rest = flesh.rest;
   const hit = (d.staying && rest > 0 ? harden(d.staying, rest) : rest) * mult.hull * armour;
   const hullDamage = loseHull(d, hit === Infinity ? hit : Math.min(hit, d.hitCap * d.hullMax));
-  if (!pastShield) d.regenTimer = Math.max(d.regenTimer, d.regenDelay); // a hit restarts the wait, but never cuts short a longer hold (an EMP)
+  const wait = pastShield ? 'fleshWait' : 'regenTimer';
+  d[wait] = Math.max(d[wait], d.regenDelay); // a hit restarts the wait, but never cuts short a longer hold (an EMP)
   return { shieldDamage, fleshDamage: flesh.taken, hullDamage, destroyed: d.dead, shieldBroken: hadShield && d.shield <= 0 };
 }
 
 /** The shield recharges and the flesh heals, each at its rate, once `d` has gone its regen delay unhit. */
 export function stepDamageable(d, dt) {
   if (d.dead || (d.shield >= d.shieldMax && d.flesh >= d.fleshMax)) return;
+  if (d.fleshWait > 0) d.fleshWait -= dt;
   if (d.regenTimer > 0) {
     d.regenTimer -= dt;
     return;
   }
   d.shield = Math.min(d.shieldMax, d.shield + d.regenRate * dt);
-  d.flesh = Math.min(d.fleshMax, d.flesh + d.fleshRate * dt);
+  if (d.fleshWait <= 0) d.flesh = Math.min(d.fleshMax, d.flesh + d.fleshRate * dt);
 }

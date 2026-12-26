@@ -6,9 +6,11 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { applyDamage, createDamageable, stepDamageable } from '../src/sim/damage.js';
 import { shipHit } from '../src/sim/boss.js';
-import { GREAT, SMALL, SPEED, createFront, passes, wayOutOf, wideAt } from '../src/sim/organfront.js';
+import { GREAT, SMALL, SPEED, createFront, passes, stepFront, wayOutOf, wideAt } from '../src/sim/organfront.js';
 import { PLACES, SOUND, TURNS, mouthOf } from '../src/sim/organfight.js';
+import { difficulty } from '../src/sim/run.js';
 import { bossSim } from './bossquarrykit.js';
+import { averaged } from './fightkit.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const V = (...p) => new Vector3(...p);
@@ -58,17 +60,26 @@ test('it strikes what its cap passes over, bulging ahead in its middle, and noth
   assert.ok(struck(r + 3, -300, 290, 330) && !struck(r + 6, -300, 290, 330), 'its rim, and the ship\'s own size');
   assert.ok(struck(0, -303, 290, 292, -289), 'a ship that flies into it');
   assert.ok(!struck(0, 40, 0, 3), 'nothing behind the mouth');
+  // In the fight the ship's own travel in the step counts: one coming head on so fast that it is past the front when the step ends.
+  const g = createFront({ kind: GREAT, from: V(), spot: V(0, 0, -300), time: 0, serial: 1 }), me = { id: 1, flight: { position: V(0, 0, -300), velocity: V(0, 0, 6000) } }, bitten = [];
+  g.flown = 330;
+  stepFront(g, null, DT, { each: (fn) => fn(me), radius: () => 1, bite: (o, n) => bitten.push(n) });
+  assert.deepEqual(bitten, [GREAT.bite]);
 });
 
 test('past the shield: none of it, nor its wait to recharge, is touched; flesh goes before hull', () => {
   const d = createDamageable({ hull: 100, shield: 50, flesh: 5 });
   d.shield = 30;
+  d.fleshRate = 2;
   d.regenTimer = 0.5;
   const r = applyDamage(d, 7, undefined, 1, true);
   assert.deepEqual([d.shield, d.flesh, d.hull, d.regenTimer, r.shieldDamage, r.shieldBroken], [30, 0, 98, 0.5, 0, false]);
   stepDamageable(d, 0.5);
   stepDamageable(d, 0.1);
   assert.ok(d.shield > 30, 'it goes on recharging');
+  assert.equal(d.flesh, 0, 'while the flesh has its own quiet to wait for');
+  for (let t = 0; t < d.regenDelay; t += 0.1) stepDamageable(d, 0.1);
+  assert.ok(d.flesh > 0 && d.flesh < 2, `${d.flesh}`);
 });
 
 test('in the fight a blast takes its bite off your hull alone, past your shield and an aegis bubble, and a phase blink lets it by', () => {
@@ -216,21 +227,22 @@ test('no turret fires with the fort itself in its way, wherever you are: low dow
   let blocked = 0, shots = 0;
   for (let i = 0; i < 40; i++) {
     const y = 1 - (2 * i + 1) / 40, a = i * 2.39996, r = Math.sqrt(1 - y * y), me = [Math.cos(a) * r * 440, y * 440, Math.sin(a) * r * 440];
-    const { sim, boss, on } = met({ guns: true, me }), way = V();
+    const { sim, boss, on } = met({ guns: true, me }), way = V(), seen = new Set();
     boss.ai.wait = Infinity;
     on(5, { each: () => {
       boss.flight.quaternion.identity();
-      blocked += boss.parts.some((g) => g.role === 'organgun' && g.ai.on && shipHit(boss, g.flight.position.clone().addScaledVector(way.set(...me).sub(g.flight.position).normalize(), 20), V(...me), 0.5, 1) !== null) ? 1 : 0;
+      const shut = boss.parts.findIndex((g) => g.role === 'organgun' && g.ai.on && shipHit(boss, g.flight.position.clone().addScaledVector(way.set(...me).sub(g.flight.position).normalize(), 20), V(...me), 0.5, 1) !== null);
+      if (shut >= 0) { blocked++; boss.ai.turn = shut; } // and its turn is next
       sim.projectiles.forEachActive((b) => {
-        if (b.seen || b.owner !== 'enemy') return;
-        b.seen = true;
+        const bolt = `${b.index} ${b.serial}`;
+        if (b.owner !== 'enemy' || seen.has(bolt)) return;
+        seen.add(bolt);
         shots++;
         assert.equal(shipHit(boss, b.pos, b.pos.clone().addScaledVector(b.vel, 3), 0, 1), null, `through the fort at ${me.map(Math.round)}`);
       });
     } });
-    sim.projectiles.forEachActive((b) => { b.seen = false; });
   }
-  assert.ok(shots >= 36, `${shots} shots`);
+  assert.ok(shots >= 70, `${shots} shots`);
   assert.ok(blocked > 0, 'some were on you through the fort, and held');
 });
 
@@ -272,4 +284,10 @@ test('the way out: up or down out of a chord, whichever is nearer; straight off 
   boss.ai.song = null;
   me.flight.position.set(0, 300, -500);
   assert.ok(!wayOutOf(boss, me, out), 'well out of its way');
+});
+
+test('a pilot who heeds it loses at most 40 of hull a minute to sound at sector 8, one sound in five striking; one who never dodges is struck by seven in ten', () => {
+  const flown = (pilot) => averaged('organ', 1, pilot, (sim) => { sim.difficulty = difficulty(8); sim.curve = 8; }, 8), ace = flown('ace'), strafer = flown('strafer');
+  assert.ok(ace.bitten <= 40 && ace.sounded <= 0.2 * ace.sounds, `the ace: ${ace.bitten.toFixed(0)}, by ${ace.sounded.toFixed(1)} of ${ace.sounds.toFixed(1)}`);
+  assert.ok(strafer.sounded >= 0.7 * strafer.sounds, `the strafer: by ${strafer.sounded.toFixed(1)} of ${strafer.sounds.toFixed(1)}`);
 });

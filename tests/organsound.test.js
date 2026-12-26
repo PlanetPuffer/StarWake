@@ -111,6 +111,17 @@ test('killed by your own shot with sound in the air and in its mouths, it is dra
   assert.equal(scene.getObjectByName('organ fronts'), undefined, 'and taken away with the sector');
 });
 
+test('with more in the air than it can draw, those that have flown farthest are left out, never one just leaving', () => {
+  const { boss, view, draw, on } = met();
+  while (boss.ai.fronts.length < 7) on(DT);
+  const { aFrom } = view.drawn[2].geometry.attributes, room = aFrom.count, [f] = boss.ai.fronts;
+  assert.ok(room >= 60, `${room}`); // 52 are the most seen, with a wing of four
+  boss.ai.fronts = Array.from({ length: room + 5 }, (_, i) => ({ ...f, flown: 1000 - i }));
+  draw();
+  const drawn = Array.from({ length: room }, (_, i) => aFrom.getW(i));
+  assert.deepEqual([view.drawn[2].geometry.instanceCount, Math.max(...drawn), Math.min(...drawn)], [room, 995, 1000 - room - 4]);
+});
+
 // Loose numbers handed about are some 550 bytes a frame; sorting them by a list of its own, as it once did, made twice that and more.
 test('drawing it makes nothing but loose numbers: a chord in the air, ten thousand frames, what is swept up counted too', async () => {
   const { boss, draw, on } = met(), session = new Session();

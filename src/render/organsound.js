@@ -7,10 +7,11 @@
 import * as THREE from 'three';
 import { BERTHS, HORNS, SAT, SEAT, SHAPES, UNIT, berthAt, hornAt } from '../gen/warships/organlayout.js';
 import { BEND } from './highframe.js';
+import { calm as askedCalm } from './playership.js';
 import { SOUND } from '../sim/organfight.js';
 import { BULGE, GREAT, REACH, SMALL, SPEED, SQUEEZE } from '../sim/organfront.js';
 
-const MOST = 32;              // fronts drawn at once: four chords
+const MOST = 64;              // fronts drawn at once: with a wing of four up to 52 are in the air
 const RIPPLES = 5, GAP = 24;  // so many ripples behind a front, so far apart (a satellite's closer)
 const TRAILS = 420;           // its column reaches so far back, and never lies thick about you as you fly through it
 const FADES = 0.35 * SPEED;   // it fades over the last of its way
@@ -156,10 +157,8 @@ export function charges(ship, time, out) {
   return out;
 }
 
-const lessMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-
 /** An Organ's sound under `scene`: `sync(sim, time, late, poseOf, eye)` each frame, `eye` the camera, `late` the seconds it is drawn behind the sim. */
-export function createOrganSound(scene, { calm = () => lessMotion?.matches === true } = {}) {
+export function createOrganSound(scene, { calm = askedCalm } = {}) {
   const attribute = () => new THREE.InstancedBufferAttribute(new Float32Array(4 * MOST), 4).setUsage(THREE.DynamicDrawUsage);
   const shared = { aFrom: attribute(), aDir: attribute(), aKind: attribute() };
   const uniforms = { uTime: { value: 0 }, uCalm: { value: 1 }, uCharge: { value: new Float32Array(HORNS.length + BERTHS.length) } };
@@ -186,13 +185,13 @@ export function createOrganSound(scene, { calm = () => lessMotion?.matches === t
       else if (fort) gone = now;
       fort = boss;
       const left = boss ? 1 : clamp(1 - (now - gone) / LEFT), on = boss ? 0 : now - gone;
-      if (left === 0) fronts = [];
+      if (left === 0 && fronts.length > 0) fronts = [];
       uniforms.uTime.value = now % 1000;
       uniforms.uCalm.value = calm() ? 0 : 1;
       // The farthest first, so that where two overlap the nearer lies over it.
-      const n = Math.min(MOST, fronts.length);
+      const n = Math.min(MOST, fronts.length), first = fronts.length - n; // were there more, those that have flown farthest go
       for (let i = 0; i < n; i++) {
-        const f = fronts[i], { from, dir, flown } = f, x = from.x + dir.x * flown - eye.x, y = from.y + dir.y * flown - eye.y, z = from.z + dir.z * flown - eye.z, off = x * x + y * y + z * z;
+        const f = fronts[first + i], { from, dir, flown } = f, x = from.x + dir.x * flown - eye.x, y = from.y + dir.y * flown - eye.y, z = from.z + dir.z * flown - eye.z, off = x * x + y * y + z * z;
         let j = i;
         for (; j > 0 && offs[j - 1] < off; j--) { offs[j] = offs[j - 1]; order[j] = order[j - 1]; }
         offs[j] = off;

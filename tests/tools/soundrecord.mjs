@@ -107,7 +107,7 @@ const FIGHTS = {
     seconds: 41, organ: true, captions: true, side: [23, 31],
     set: `${SECTOR(8, "boss: 'organ'").replace("wing: 0", "wing: 3")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
       if (!sw.sim.boss) throw new Error('no organ'); sw.advance(2.5); sw.sim.invincible = false;`,
-    cues: [[0.5, "caption('THE ORGAN', 'its horns fill for a second, then the sound comes');"], [5, "caption('', '');"], [23, "caption('FROM THE SIDE', 'you and your wing below it');"], [27, "caption('', '');"],
+    cues: [[0.5, "caption('THE ORGAN', 'its horns fill for a second, then the sound comes');"], [5, "caption('', '');"], [23, "caption('FROM THE SIDE', 'the same fight, a moment of it');"], [27, "caption('', '');"],
       ...Array.from({ length: 80 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.5 * d.hullMax) d.hull = d.hullMax;'])].sort((a, b) => a[0] - b[0]),
   },
   raid: {
@@ -199,15 +199,17 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, on.flight.position, up)), 2.2 * dt);
       controls.throttle = 0;
       controls.fire = sw.sim.time % 3 < 2;
-    } else if (organ && boss?.alive) { // some 420 before it, the nose on it; out of its sound's way as a pilot turns, but for one sound in four
+    } else if (organ && boss?.alive) { // in toward it from 620 off, the nose on it, then round and out again; out of its sound's way as a pilot turns, but for one sound in four
       const out = organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 }), toward = boss.flight.position.clone().sub(at), off = toward.length(), up = new V(0, 1, 0);
-      if (off > 520 || off < 330) away = off < 330 ? 1 : -1;
-      else if (Math.abs(off - 420) < 30) away = 0;
-      const way = out ?? toward.normalize().multiplyScalar(away > 0 ? -1 : 1);
-      if (!out && away > 0) way.add(new V(way.z, 0.2, -way.x)).normalize(); // round and out, not straight back
+      toward.divideScalar(off);
+      if (off < 330) away = 1;
+      else if (off > 620) away = 0;
+      const way = away ? new V(toward.z, 0.15, -toward.x).addScaledVector(toward, -1.2).normalize() : toward.clone();
+      if (out) way.multiplyScalar(0.75).add(out).normalize(); // across its line, with the fort still in sight as it comes in
       sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, at.clone().add(way), up)), (out ? 3.2 : 2.2) * dt);
-      controls.throttle = out || away ? 1 : -0.4;
-      controls.fire = !out && away <= 0 && new V(0, 0, -1).applyQuaternion(me.quaternion).angleTo(way) < 0.2 && sw.sim.time % 3 < 2.2;
+      controls.throttle = out || away ? 1 : -0.3;
+      controls.boost = away > 0;
+      controls.fire = !away && !out && new V(0, 0, -1).applyQuaternion(me.quaternion).angleTo(way) < 0.2 && sw.sim.time % 3 < 2.2;
     } else if (path) {
       if (boss?.alive) { held.at.copy(boss.flight.position); held.turn.copy(boss.flight.quaternion); }
       const t = flown += dt, next = path.findIndex((k) => k[0] > t), b = path[next < 0 ? path.length - 1 : next], a = path[next < 0 ? path.length - 1 : Math.max(0, next - 1)];
@@ -297,9 +299,9 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
   /** The same moment seen from beside the line between you and its boss, and a little above it. */
   const seenFromTheSide = () => {
     const { camera } = sw.gfx, at = f().position, it = sw.sim.boss.flight.position, line = it.clone().sub(at), across = line.clone().cross(new V(0, 1, 0)).normalize();
-    camera.position.copy(at).addScaledVector(line, 0.42).addScaledVector(across, 0.95 * line.length()).add(new V(0, 0.28 * line.length(), 0));
+    camera.position.copy(at).addScaledVector(line, 0.3).addScaledVector(across, Math.max(520, 1.2 * line.length())).add(new V(0, 0.35 * line.length(), 0));
     camera.up.set(0, 1, 0);
-    camera.lookAt(at.clone().addScaledVector(line, 0.5));
+    camera.lookAt(at.clone().addScaledVector(line, 0.55));
     camera.fov = 58;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
