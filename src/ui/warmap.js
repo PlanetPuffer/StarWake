@@ -114,11 +114,11 @@ export function trailOf(v, L, long) {
 }
 
 /** The way you came (mapplaces.js dotsOf) on the map: its line, which stops short of a choice, and a dot a sector. */
-function drawWay({ start, dots, you }, chosen, L, to) {
+function drawWay({ start, dots, you }, chosen, L, homes, to) {
   const { w, h, k } = L, id = `war-map-way-${discs++}`, gap = 10 * k, mask = node('mask', { id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: w, height: h }, to), g = node('g', { class: 'war-map-way', mask: `url(#${id})` }, to);
   node('rect', { width: w, height: h, fill: '#fff' }, mask);
   for (const c of chosen) node('rect', { x: n1(c.x - c.w / 2 - gap), y: n1(c.y - c.h / 2 - gap), width: n1(c.w + 2 * gap), height: n1(c.h + 2 * gap), fill: '#000' }, mask);
-  const legs = legsOf([...(start ? [start] : []), ...dots, you], chosen, L);
+  const legs = legsOf([...(start ? [start] : []), ...dots, you], chosen, L, homes);
   for (const [a, b, c, d] of legs) node('path', { d: `M${a.map(n1).join(' ')}C${[b, c, d].map((p) => p.map(n1).join(' ')).join(' ')}`, fill: 'none', stroke: INK, 'stroke-width': 1.5, opacity: 0.4 }, g);
   for (const { x, y } of dots) node('circle', { class: 'war-map-dot', cx: n1(x), cy: n1(y), r: n1(4 * k), fill: '#a9b9cf' }, to);
   return legs;
@@ -155,9 +155,9 @@ function draw(parent, w, h, view, ship) {
   strip(foot, h, '#0a3a36', '#1c8f80');
 
   // Where you are, and the way you came. On the War tab, beside your home.
-  const homes = homesOn(L, side), ahead = aheadOf(view.near), way = trail && dotsOf(wayOver(trail, L, ahead), chosen, L, Object.values(homes));
+  const homes = homesOn(L, side), ahead = aheadOf(view.near), at = Object.values(homes), way = trail && dotsOf(wayOver(trail, L, ahead), chosen, L, at);
   const you = way?.you ?? (homes[side] && { x: homes[side].x + 76 * k * ahead, y: homes[side].y - 4 });
-  const legs = way ? drawWay(way, chosen, L, svg) : [];
+  const legs = way ? drawWay(way, chosen, L, at, svg) : [];
 
   // Words and small things, each only where it has room: it gives way to a choice, a home, you and those before it.
   const small = Math.max(10.5, 14 * k), taken = [...chosen, ...(way?.dots ?? []).map(({ x, y }) => ({ x, y, w: 12 * k, h: 12 * k }))];
@@ -214,7 +214,10 @@ function metAt(view, { dots, you }, taken, { w, k }, small, to) {
     const x = Math.max(wide / 2 + 6, Math.min(w - wide / 2 - 6, dot.x));
     const y = [dot.y - 11 * k, ...(here ? [] : [dot.y + 20 * k])].find((y) => y > small && !taken.some((t) => meets(t, { x, y: y - small * 0.35, w: wide, h: small * 0.8 })));
     if (y === undefined) continue; // no room: the sentence for a screen reader has them
-    say(x, y, names, small, '#ff8074', to, { mono: true });
+    const word = say(x, y, names, small, '#ff8074', to, { mono: true });
+    word.setAttribute('stroke', '#101a2c'); // read over the way that ends at you
+    word.setAttribute('stroke-width', 4);
+    word.setAttribute('paint-order', 'stroke');
     taken.push({ x, y: y - small * 0.35, w: wide, h: small });
   }
 }

@@ -71,7 +71,7 @@ test('the last three sectors you flew all show, whenever there are three, clear 
       assert.ok(!v.placed.some((c) => meets(c, p)) && !meets(youAt(you, v.L), { ...d, w: 0, h: 0 }), `under a choice or you: ${at}`);
       for (const e of dots.slice(0, i)) assert.ok(Math.hypot(d.x - e.x, d.y - e.y) > 20 * k, `on each other: ${at}`);
     }
-    const legs = legsOf([...(start ? [start] : []), ...dots, you], v.placed, v.L);
+    const legs = legsOf([...(start ? [start] : []), ...dots, you], v.placed, v.L, Object.values(homesOn(v.L, v.side)));
     for (const leg of legs.slice(start ? 1 : 0)) for (const [x, y] of leg) assert.ok(x >= 0 && x <= w && y >= 0 && y <= h, `the way leaves the map: ${at}`);
     assert.ok(!start || way.length <= SHOWN + 2, 'from home only at first');
   });
@@ -80,10 +80,12 @@ test('the last three sectors you flew all show, whenever there are three, clear 
 
 test('a leg bows out from under a choice where it can', () => {
   const L = { w: 960, h: 540, k: 1 }, c = [{ x: 480, y: 270, w: 160, h: 60 }];
-  const straight = [[200, 270], [396, 270], [564, 270], [760, 270]], [leg] = legsOf([{ x: 200, y: 270 }, { x: 760, y: 270 }], c, L);
+  const straight = [[200, 270], [396, 270], [564, 270], [760, 270]], [leg] = legsOf([{ x: 200, y: 270 }, { x: 760, y: 270 }], c, L, []);
   assert.ok(hidden(straight, c, 10) > 0.3);
   assert.equal(hidden(leg, c, 10), 0);
-  assert.deepEqual(legsOf([{ x: 200, y: 270 }, { x: 760, y: 270 }], [], L)[0].map((p) => p[1]), [270, 270, 270, 270], 'and is straight where nothing is in the way');
+  const [round] = legsOf([{ x: 200, y: 270 }, { x: 760, y: 270 }], [], L, [{ x: 480, y: 262 }]);
+  assert.notEqual(round[1][1], 270, 'and from a home and its name');
+  assert.deepEqual(legsOf([{ x: 200, y: 270 }, { x: 760, y: 270 }], [], L, [])[0].map((p) => p[1]), [270, 270, 270, 270], 'and is straight where nothing is in the way');
 });
 
 test('the same warp always draws the same map', () => {

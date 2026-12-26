@@ -130,8 +130,9 @@ when the way of working changes (edit it in a PR like any other file).
   `src/gen/shipkit/shelf.js` (`docs/drawing.md` "The parts shelf").
 - `node scripts/mapshapes.mjs [name ...] [--views <out.html> [name ...]]`: traces the game's ships into the war map's flat shapes
   (`src/ui/mapshapes.js`). **Run it after adding or redrawing a boss, a capital, a player ship or a raider** (see that file); `npm run shot -- warmap` shows the map.
-- `node docs/mockups/war-map/shoot.mjs measure [WxH ...] [--five]`: how the war map's choices fit, for the four kinds of pilot, for a change to
-  how they are placed (see that file).
+- `node tests/tools/mapfit.mjs [WxH ...] [--five] [--runs n]`: how a warp's choices and the last three sectors flown fit on the war map, for the
+  four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
+  shows them, `tests/mapplaceperf.test.js` holds the time.
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
   new or changed model here** instead of writing a stage in a mockup folder: a sheet a model (the standard views, its
   poses, beside your ship) and films, by the game's own renderer, sky, light and ground, with the drawing check, lightness,

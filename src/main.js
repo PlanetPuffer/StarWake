@@ -932,16 +932,16 @@ function finishRun() {
 
 /**
  * Through the gate: the warp tunnel round the ship and the next sector's cards over it. The mode changes before the
- * mouse is let go, so losing the lock pauses nothing.
+ * mouse is let go, so losing the lock pauses nothing. `more`: cards beside those dealt (warpToRoute).
  */
-function enterRoute() {
+function enterRoute(more = []) {
   setMode('route');
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
   jump.enter();
   sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
-  routeScreen.show(routeCards(run, sim.ship.perks, sim.pilotLog, homeAfter(run.home, run.battle, sim)), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings, way), run.ship);
+  routeScreen.show([...routeCards(run, sim.ship.perks, sim.pilotLog, homeAfter(run.home, run.battle, sim)), ...more], run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings, way), run.ship);
 }
 
 /**
@@ -1572,10 +1572,10 @@ window.starwake = {
     setMode('summary');
     screens.showSummary(mergeSummary(s), how);
   },
-  /** Debug (the screenshot tool): the warp tunnel and this sector's route cards at once, as through an open gate. */
-  warpToRoute() {
+  /** Debug (the screenshot tool): the warp tunnel and this sector's route cards (and `more` of them) at once, as through an open gate. */
+  warpToRoute(more = []) {
     if (!liveRun() || (mode !== 'playing' && mode !== 'route')) return false;
-    enterRoute();
+    enterRoute(more);
     return true;
   },
   /**

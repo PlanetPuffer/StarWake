@@ -1,7 +1,7 @@
 # The war map: flat, calm, read in two seconds
 
 Designed 2026-12-25. It redraws the front map of `2026-11-26-war-campaign-design.md` §4 on the warp screen and in the hangar's War tab.
-Pictures and a working drawing to copy from: `docs/mockups/war-map/` (`sheet.jpg` everything, `sizes.jpg` the screens, both line
+Pictures: `docs/mockups/war-map/` (`sheet.jpg` everything, `sizes.jpg` the screens, both line
 ends and the other sides, `hegemony.jpg` a Hegemony pilot's map, `sketches.jpg` the earlier sketches). *(Owner)* said by the owner; *(Ruling)* settled here.
 
 *(Owner)* Of the first drawing: "way too detailed", "Too realistic maybe". Of this one: "I like A1". Of its first ruling, that
@@ -111,7 +111,7 @@ again, and a line in `BEST` only if its side does not tell it.
 - `main.js` keeps the way in memory beside `sightings`, as shares of the map (`markOf`: 0 or 1 down for the two strips), so it
   holds at any size.
 
-Measured on 60 runs of 12 real route draws (`node docs/mockups/war-map/shoot.mjs measure`), for the four kinds of pilot, the
+Measured on 60 runs of 12 real route draws (by the mockup, before PR 2; `tests/tools/mapfit.mjs` now), for the four kinds of pilot, the
 line at 0 and at 95 either way, no two choices over each other in any:
 
 | Map | Full-size pictures, of 100 warps | A Compact pilot (line 0, +95, −95) | A Hegemony pilot | Smallest | Worst warp |
@@ -203,3 +203,22 @@ Rulings made while building:
 - `mapSummary` takes the side on the left as a word of its own (`left`), since the warp screen's old map still has yours there. PR 2 drops it.
 - `mapTitle` moved to `warmap.js` now, not in PR 2: only the War tab has it. `lights` and `cracks`, marks of landings alone, wait for PR 2.
 - The map no longer writes `LINE +18` beside the line: the words under it have the figure.
+
+**PR 2, the warp screen (branch `war-map-warp`).** `mapsymbols.js` says what a choice looks like, `mapplaces.js` where it stands
+and how your way runs (`spotsFor`, `dotsOf`, `legsOf`), `warmap.js` draws both, `route.js` lays its buttons over them. The old map
+(`frontmap.js`, half of `frontmapmodel.js`, the icons) is gone, and so is the mockup's own code: its pictures stay, its measure is
+`tests/tools/mapfit.mjs`. Look: `npm run shot -- route-map` (`route-map-none`), with 3, 4 and 5 choices. Rulings made while building:
+
+- **The last three sectors always show.** A choice still keeps off them where it can; where it cannot, the dot steps aside to the
+  nearest clear spot, on its own ground or strip if one is within a quarter of the width. A leg of the way bows out from under a choice.
+  So no leg is ever left out (§4), and the way never starts from nowhere. Measured on 25,920 warps: all three in every one that has three (before: 1.9 to 2.8 of
+  them on average); a dot is moved in one warp in ten at 960 wide with the line at the middle, in up to seven in ten on a phone. With a fifth choice: the same, every one.
+- **The search is capped by a count of tries** (`TRIES`), never by the clock, and looks at a coarser grid once names go over the line. The same warp gives the
+  same map on any machine. The worst warp takes MS_FOUR ms (15 to 17 before, 118 once), with a fifth choice MS_FIVE; the pictures stay as large as they were, within two warps in 100.
+- The strip along the top holds choices in open space alone, as §2 has it, and a fifth place there fits beside them all.
+- A home's name goes over it where a choice stands under it; a home a choice covers is left out for that warp.
+- The Swarm's picture has its true height, so its name no longer touches it.
+- `onChoose` hands over the whole way, the choice's own place at its end, so that `main.js` keeps one list. As the first sector is left, the map places that one itself.
+- A sector flown again by a jump trap or by a debug key is one dot, as the way holds one place a choice.
+- `warpToRoute(more)` takes cards to add, for the five-choice shots alone.
+- The map in the strip's place has no key number: the name whose card is read keeps its cyan edge, on a touch too.

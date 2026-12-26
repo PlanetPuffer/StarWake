@@ -158,6 +158,8 @@ export function spotsFor(choices, L, { way, seed, ahead, homes = [], over = 0, a
   return best && best.got.map(({ x, y }) => ({ x, y }));
 }
 
+/** How far a dot of the way may move to stay on its own ground, of the map's width. */
+const FAR = 0.25;
 /**
  * Your way as it is drawn, round the `chosen`: the last SHOWN sectors before you as `dots` (`[{ x, y, n }]`, `n` the
  * sector's number on the way), `you`, and `start`, your home, while the way still shows from there and it is not covered.
@@ -171,11 +173,10 @@ export function dotsOf(way, chosen, L, homes) {
   for (let n = way.length - 2; n >= n0; n--) {
     const at = way[n], strip = at.y < top(at.x) ? 0 : at.y > foot(at.x) ? 1 : null, off = at.x - front(at.y);
     const own = (p) => (strip !== null || ((Math.abs(off) < 14 * k || (p.x - front(p.y)) * off > 0) && p.y > top(p.x) + 8 * k && p.y < foot(p.x) - 8 * k)) && !quiet.some((q) => meets(q, { ...p, w: 0, h: 0 }));
-    const near = [at];
-    if (strip !== null) for (let d = 8 * k; d < w; d += 8 * k) near.push(inStrip(at.x + d, strip, L), inStrip(at.x - d, strip, L));
-    const about = [at];
+    const slid = [at], about = [at];
+    for (let d = 8 * k; d < FAR * w; d += 8 * k) slid.push(inStrip(at.x + d, strip, L), inStrip(at.x - d, strip, L));
     for (let r = 10 * k; r < 0.5 * w; r += 10 * k) for (let i = 0; i < 16; i++) about.push({ x: at.x + r * Math.cos((i * Math.PI) / 8), y: at.y + r * Math.sin((i * Math.PI) / 8) });
-    const spot = (strip === null ? about : near).find((p) => free(p) && own(p)) ?? about.find(free);
+    const spot = (strip === null ? about : slid).find((p) => Math.hypot(p.x - at.x, p.y - at.y) < FAR * w && free(p) && own(p)) ?? about.find(free);
     if (spot) dots.unshift({ x: spot.x, y: spot.y, n });
   }
   const start = n0 === 1 && way.length > 1 && !chosen.some((c) => meets(c, { ...way[0], w: 0, h: 0 }, 26 * k)) ? way[0] : null;
@@ -186,21 +187,22 @@ export function dotsOf(way, chosen, L, homes) {
 const BOWS = [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55];
 /**
  * The legs of a smooth line through `points` on land `L`, `[[from, bend, bend, to]]` (a cubic each), each bowed the way
- * that keeps most of it out from under the `chosen`, and never off the map.
+ * that keeps most of it out from under the `chosen` and off the `homes` with their names, and never off the map.
  */
-export function legsOf(points, chosen, { w, h, k }) {
+export function legsOf(points, chosen, L, homes) {
+  const { w, h, k } = L, quiet = homes.map((p) => homeAt(p, L));
   const on = ([x, y]) => [clamp(x, 6, w - 6), clamp(y, 6, h - 6)], T = 0.17;
   return points.slice(1).map((q, i) => {
     const p = points[i], a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 2)], dx = q.x - p.x, dy = q.y - p.y;
     const legs = BOWS.map((bow) => {
       const ox = (-dy * bow * 4) / 3, oy = (dx * bow * 4) / 3;
       const leg = [[p.x, p.y], on([p.x + (q.x - a.x) * T + ox, p.y + (q.y - a.y) * T + oy]), on([q.x - (b.x - p.x) * T + ox, q.y - (b.y - p.y) * T + oy]), [q.x, q.y]];
-      return { leg, cost: hidden(leg, chosen, 10 * k) + 0.12 * Math.abs(bow) };
+      return { leg, cost: hidden(leg, chosen, 10 * k) + 0.6 * hidden(leg, quiet, 0) + 0.12 * Math.abs(bow) };
     });
     return legs.reduce((best, l) => (l.cost < best.cost - 1e-9 ? l : best)).leg;
   });
 }
 /** The point `t` (0 to 1) along cubic `leg`. */
 export const along = ([a, b, c, d], t) => [0, 1].map((i) => (1 - t) ** 3 * a[i] + 3 * (1 - t) ** 2 * t * b[i] + 3 * (1 - t) * t * t * c[i] + t ** 3 * d[i]);
-/** The share of `leg` within `gap` of a choice, where it is not drawn. */
+/** The share of `leg` within `gap` of the boxes `chosen`: of a choice, it is not drawn there. */
 export const hidden = (leg, chosen, gap) => { let n = 0; for (let i = 0; i < 12; i++) { const [x, y] = along(leg, (i + 0.5) / 12); if (chosen.some((c) => meets(c, { x, y, w: 0, h: 0 }, gap))) n += 1; } return n / 12; };

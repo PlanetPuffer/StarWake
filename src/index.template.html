@@ -911,7 +911,7 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
    short window. The destinations are buttons laid over their pictures by warmap.js's drawing, only their names of their own. */
 .route-front { --beside: 266px; display: grid; gap: 10px; width: max(min(560px, calc(100vw - 32px)), min(960px, calc(100vw - 32px - var(--beside)), calc((100vh - 232px) * 16 / 9))); } /* no %: its grid track is sized by it */
 .route-front .war-map { width: 100%; aspect-ratio: 16 / 9; min-height: 360px; overflow: hidden; }
-.route-dest { position: absolute; z-index: 1; display: grid; justify-items: center; align-items: end; padding: 0 0 4px; background: none; border: 0; cursor: pointer; }
+.route-dest { position: absolute; z-index: 1; text-transform: none; display: grid; justify-items: center; align-items: end; padding: 0 0 4px; background: none; border: 0; cursor: pointer; }
 .route-dest:hover, .route-dest:focus-visible { z-index: 2; outline: none; }
 .route-plate { display: flex; align-items: stretch; text-align: left; background: #070d18; }
 .route-plate > span:last-child { display: grid; align-content: center; padding-left: 10px; }

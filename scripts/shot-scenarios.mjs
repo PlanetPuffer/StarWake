@@ -129,6 +129,41 @@ const ROUTE_WITH_BOTH = (from) => `(() => {
   return 'FAIL: no sector with both a boss and a boss-less card';
 })()`;
 
+/**
+ * The warp screen's map as it is met: a run launched for `side` (null: of no side) with the line at +18, four sectors of it flown (the way picks its
+ * destinations in turn), then the route from later sectors with three, four and five destinations, the fifth a world in open space, one of them read.
+ */
+const WARP_MAP = (side, sector) => [
+  { click: '#screen' }, { click: SIDE_CHOICE(side ?? 'compact') }, { wait: 400 },
+  { call: `(() => { const p = starwake.progress; p.side = ${JSON.stringify(side)}; p.war.campaign.line = ${side === 'hegemony' ? -18 : 18}; return 'ok'; })()` },
+  ...launchFromDock(1), ...invincible,
+  ...[0, 1, 2, 3].flatMap((i) => [
+    { call: `starwake.warpToRoute() ? 'ok' : 'FAIL: no route in mode ' + starwake.mode` },
+    { wait: 200 }, // the mouse is let go
+    { call: `(() => {
+      for (let f = 0; f < 95; f++) starwake.advance(1 / 60); // until the cards can be chosen
+      const all = document.querySelectorAll('.route-dest');
+      all[${i} % all.length].click();
+      starwake.settleJump();
+      return starwake.run.sector === ${i + 2} ? 'ok' : 'FAIL: in sector ' + starwake.run.sector;
+    })()` },
+    { wait: 200 },
+  ]),
+  ...[3, 4, 5].flatMap((count) => [
+    { call: `(() => {
+      const world = { index: 9, sectorSeed: 1, environment: 'belt', planet: true, biome: 'ocean', boss: null, twist: null, mix: { kind: 'solo' }, territory: { kind: 'open', sides: ['rogue'] }, capital: null, battle: null, spaceWaves: 1 };
+      for (let n = ${sector > 1 ? sector : 8}; n < ${sector + 80}; n++) {
+        starwake.jumpToSector(n, { territory: { kind: 'yours', sides: ['${side === 'compact' ? 'hegemony' : 'compact'}'] } });
+        starwake.sim.ship = { ...starwake.sim.ship, perks: { ...starwake.sim.ship.perks, routeExtra: ${count === 3 ? 0 : 2} } }; // a rank's extra cards
+        starwake.warpToRoute(${count === 5 ? '[world]' : '[]'});
+        if (document.querySelectorAll('.route-dest').length === ${count} && document.querySelectorAll('.war-map-dot').length === 3) { document.querySelector('.route-dest').focus(); return 'from sector ' + n; }
+      }
+      return 'FAIL: no such route';
+    })()` },
+    { settle: 4 }, { wait: 1500 }, { shot: `${side ?? 'none'}-${count}` },
+  ]),
+];
+
 /** Focus the route destination whose card has a line of `kind`, so its card shows. */
 const FOCUS_CARD = (kind) => `(() => {
   for (const b of document.querySelectorAll('.route-dest')) {
@@ -5667,6 +5702,14 @@ export const SCENARIOS = {
       { call: FOCUS_CARD('finale') },
       { shot: 'finale-card' },
     ],
+  },
+  'route-map': {
+    describe: "the warp screen's map after four sectors of a run, with three, four and five destinations (--side compact|hegemony|bloom, --size 390x844 for a phone)",
+    steps: ({ side, sector }) => WARP_MAP(side, sector),
+  },
+  'route-map-none': {
+    describe: 'the same for a pilot of no side',
+    steps: ({ sector }) => WARP_MAP(null, sector),
   },
   planet: {
     describe: 'L: a planet surface (the first biome)',
