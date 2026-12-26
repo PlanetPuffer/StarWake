@@ -301,6 +301,19 @@ private in a commit, a PR or a doc.
 | Starwake is a computer game: no phone or touch design, work or checks | "Uhh don't worry about the game on a phone" | `build-rules.md` |
 | The take-off lets you fly the city for as long as you like; climbing into the clouds leaves | "Or just let us fly the city?", then "Perfect" | `2026-12-25-home-planet-design.md` §7 |
 
+**Decided by the owner on 2026-12-26**
+
+| What | The owner's word | Where |
+|---|---|---|
+| The attackers' vehicles: D, breakers, for the Hegemony, E, lances, for the Compact, and stalkers for both as a fourth, which pass the wall by a leap on jets; base flak guns fire at the ground too | "jet leap"; "Let's do H for the stalker" | `home-planet-design` |
+| New dropships: jaws for the Hegemony, two hulls with ringed fans for the Compact | "Jaws for hegemony"; "A for the compact ship." | `home-planet-design` |
+| Every ship bought for the base is seen standing there, and flies from its strip | "Can we have it so it shows the ships that are bought and staying there?" | `home-planet-design` |
+| Cairn's flat top about a quarter wider | "A little small on the ground battle area" | `home-planet-design` |
+| Cairn comes to life: a trade port of five levels paying 10, 25, 50, 75 and 100 credits a sector cleared; a cliff lift, shuttles, birds, crews at the strip; a city that reacts to attacks. Carts and people only if a test of them looks good from a ship | "the city feels very.. dead?"; "5 levels, where it gets better visually and sees more traffic" | to be specced from drawings |
+| Outposts on four hills round Cairn, bought, in four levels, with air guns and at the higher levels their own ships; they can be damaged. No ground guns | "Yeah the outposts are great" | the same |
+| Damaged parts of a capital slowly heal in a fleet battle, a destroyed one never; the repairs you buy for your own stay | "If it's fully broken then no repairs during a fight"; "Yeah keep that." | `fleet-war-design` |
+| What follows Cairn, in this order | "do starwake the ship first then the story. Add the planet mini bosses and more on planets. New planets. Finishing touches on cruisers and breaking pieces off." | "After Cairn", below |
+
 **Bosses and capital ships** (the owner, 2026-12-24)
 
 - **Bosses are warships and war machines.** "I like the carrier and dreadnoughts, only that they were too weak and simple. But they work
@@ -334,15 +347,21 @@ mines. Much better. Ensure the bosses or anything that uses the mines get the sa
 2. The two new capital ships (`2026-12-24-capital-look-design.md`), after the Organ. Both are decided: the
    Hegemony's with the stepped bow, the Compact's Talon with armour mantles and a raked prow. Everything today's capitals do carries over, the enemy capital's death too.
 
+**After Cairn, on the owner's yes of 26 December**, in this order (one that touches none of Cairn's files may start sooner)
+
+1. The Starwake, the ship (`2026-12-23-starwake-story-design.md`).
+2. The story's chapters (the same).
+3. The planets' mini-bosses, the three walkers (`2026-12-24-planet-fights-design.md`, steps 1 to 4).
+4. More on planets: the grazer, the warden, the airfield, the diving warship, the sky fortress (steps 5 to 7, 11 and 12).
+5. New planets: the gas giant and the forest (steps 13 to 15).
+6. The rest of the cruisers (`2026-12-24-cruisers-design.md`); the Bloom's cruiser is drawn for the owner first.
+7. Pieces shot off gunboats and frigates (`2026-12-23-enemy-looks-design.md`, step 3), and the drawing flaws the model check lists.
+
 **Not approved to build.** Each needs a new yes.
 
 - Each side's own capital upgrades. Designed: Compact Shelter and Pull-back, Hegemony Bolt-on armour and Foundry,
   Bloom Veil and Old codes.
 - The old capital met in battle, and the Hive-ark's page (capital tab).
-- The rest of the cruisers, and the Bloom's cruiser.
-- The walkers; the planet ships and the airfield; the diving warship and sky fortress; the gas giant and forest.
-- The story's chapters and the Starwake.
-- Pieces shot off enemies, and the drawing flaws the model check lists.
 
 **Waiting for the owner**
 

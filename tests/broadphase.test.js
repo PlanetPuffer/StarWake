@@ -121,6 +121,7 @@ test("a hull's distance, and the solids by a path or a point, by its clusters, a
       const p = point(rng, 450).add(ship.flight.position), at = toLocal(ship, p, new Vector3()), gaps = solids.map((s) => solidGap(s, at));
       const gap = hullGap(ship, p), reach = rng.range(2, 40);
       assert.equal(gap, Math.min(...gaps));
+      for (const most of [reach, gap, gap + 1e-6]) assert.equal(hullGap(ship, p, most), gap < most ? gap : Infinity, 'asked with a most: the same where it is nearer than that');
       if (gap < 0) inside++;
       const to = toLocal(ship, p.clone().add(point(rng, 60)), new Vector3()), along = (end) => { const list = []; list.length = solidsAlong(ship.hull, at, end, reach, list); return list; }, by = along(to), here = along(at);
       for (const list of [by, here]) assert.ok(list.every((i, j) => j === 0 || i > list[j - 1]), "in the hull's order, each once");
