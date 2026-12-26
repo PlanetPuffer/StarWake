@@ -13,7 +13,8 @@ import { ACTIONS, DEBUG_CODES, keyLabel } from '../src/input/bindings.js';
 
 const press = (code, more = {}) => ({ code, shiftKey: false, ...more });
 const chords = DEBUG_ROWS.filter((r) => r.tab).flatMap((r) => Object.entries(r.keys));
-const plain = DEBUG_ROWS.filter((r) => !r.tab).flatMap((r) => Object.entries(r.keys));
+const dock = DEBUG_ROWS.filter((r) => r.dock).flatMap((r) => Object.entries(r.keys));
+const plain = DEBUG_ROWS.filter((r) => !r.tab && !r.dock).flatMap((r) => Object.entries(r.keys));
 
 test('every chord is its command with Tab in flight, and only there', () => {
   assert.equal(chords.length, 43);
@@ -38,10 +39,12 @@ test("the plain debug keys are the ones no action may be bound to, and answer in
   assert.deepEqual(debugCommand(press('KeyI'), 'playing', true), ['invincible']);
 });
 
-test('in the dock between runs the credits key stays Shift+C', () => {
+test('in the dock between runs the credits key stays Shift+C, and Shift+B shows the base', () => {
+  assert.deepEqual(debugCommand(press('KeyB', { shiftKey: true }), 'hangar', false), ['base']);
+  assert.equal(debugCommand(press('KeyB'), 'hangar', false), null);
   assert.deepEqual(debugCommand(press('KeyC', { shiftKey: true }), 'hangar', false), ['credits']);
   assert.equal(debugCommand(press('KeyC'), 'hangar', false), null);
-  for (const a of ACTIONS) if (a.key !== 'KeyC') assert.equal(debugCommand(press(a.key, { shiftKey: true }), 'hangar', false), null, a.id);
+  for (const a of ACTIONS) if (a.key !== 'KeyC' && a.key !== 'KeyB') assert.equal(debugCommand(press(a.key, { shiftKey: true }), 'hangar', false), null, a.id);
 });
 
 test('the list names each chord by Tab and its keys', () => {
@@ -52,14 +55,14 @@ test('the list names each chord by Tab and its keys', () => {
     assert.equal(label.startsWith('Tab+'), tab === true, label);
     for (const code of [codes[0], codes.at(-1)]) assert.ok(label.includes(keyLabel(code)), `${label}: ${code}`);
   });
-  assert.deepEqual(DEBUG_KEYS.filter((row) => row.join().includes('Shift')).map(([label]) => label), ['Tab+C'], 'only the dock keeps a Shift key');
+  assert.deepEqual(DEBUG_KEYS.filter((row) => row.join().includes('Shift')).map(([label]) => label), ['Tab+C', 'Shift+B'], 'only the dock keeps a Shift key');
 });
 
 test('main.js does every command the table names', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   const table = main.slice(main.indexOf('const DEBUG_COMMANDS = {'), main.indexOf('};', main.indexOf('const DEBUG_COMMANDS = {')));
   const does = [...table.matchAll(/^  (\w+):/gm)].map(([, name]) => name).sort();
-  assert.deepEqual(does, [...new Set([...chords, ...plain].map(([, [name]]) => name))].sort());
+  assert.deepEqual(does, [...new Set([...chords, ...plain, ...dock].map(([, [name]]) => name))].sort());
 });
 
 test('no chord is an action too, whatever its key is bound to', () => {

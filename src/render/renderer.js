@@ -1,5 +1,6 @@
 // WebGL renderer, scene and camera. Quality 'high' draws through highframe.js (bloom, at up to 2x); 'low' drops bloom
 // and renders at 1x (lowframe.js).
+import { addLightOnly } from './addedlight.js';
 import * as THREE from 'three';
 import { createBakes } from './cubebake.js';
 import { createReadiness, unculled } from './warmup.js';
@@ -19,10 +20,12 @@ export function computePixelRatio(dpr, quality) {
 export function createRenderer(canvas, { quality = 'high' } = {}) {
   // Each quality draws the scene into a buffer of its own and only whole screens to the canvas: nothing there to smooth or hide.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
+  addLightOnly(renderer);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.debug.checkShaderErrors = true;
+  Object.assign(renderer.shadowMap, { enabled: true, type: THREE.PCFSoftShadowMap, autoUpdate: false }); // cast by your base's sun alone, and drawn when that asks for it (base.js)
 
   const camera = new THREE.PerspectiveCamera(70, 1, VIEW_NEAR, 20000);
 

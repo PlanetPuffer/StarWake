@@ -26,15 +26,16 @@ import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
 import { poseCarrier } from './carrierview.js';
 import { createMaelstromView, maelstromDies, poseMaelstrom } from './maelstromview.js';
-import { organDies, poseOrgan } from './organview.js';
+import { organDies, poseOrgan, rockOrgan } from './organview.js';
 import { poseOvarch } from './ovarchview.js';
 import { posePrism } from './prismview.js';
 import { poseStormfort } from './stormfortview.js';
+import { calm } from './playership.js';
 import { createWarship } from './warship.js';
 
 /** Where the Prism's hull opens as it is worn down, whole or apart: each of its three has only its own of these. */
 const PRISM_WORN = [['shoulder', 0.8], ['wing-left', 0.65], ['flank', 0.5], ['spine', 0.42], ['wing', 0.36], ['shoulder-left', 0.32], ['flank-left', 0.22], ['root', 0.12], ['spine-left', 0.06]];
-/** Each warship boss's designs by form (1 where it has none), its holder's paints, `worn`: its hull opens at these scars as it falls to these shares, `apart`: the roles it comes apart into, whose hulls stand ready with its own, what else stands its fittings each frame (`pose`), and what makes the rest of its picture, one for each (`more`). */
+/** Each warship boss's designs by form (1 where it has none), its holder's paints, `worn`: its hull opens at these scars as it falls to these shares, `apart`: the roles it comes apart into, whose hulls stand ready with its own, what else stands its fittings each frame (`pose`), what moves its hull off its place (`rock`), and what makes the rest of its picture, one for each (`more`). */
 const WARSHIPS = {
   carrier: { designs: CARRIERS, paints: CARRIER_PAINTS, worn: [['belt', 0.6], ['belt-left', 0.6], ['stern', 0.45], ['stern-left', 0.45], ['island', 0.15], ['island-left', 0.15]], pose: poseCarrier },
   dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS, worn: [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]] },
@@ -42,7 +43,7 @@ const WARSHIPS = {
   ovarch: { designs: { 1: OVARCH }, paints: {}, worn: [['flank', 0.7], ['flank-left', 0.55], ['bow', 0.4], ['bow-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseOvarch }, // the Bloom's: one paint
   maelstrom: { designs: { 1: MAELSTROM }, paints: {}, worn: [['belt', 0.75], ['belt-left', 0.6], ['shoulder', 0.45], ['shoulder-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseMaelstrom, more: createMaelstromView, dies: maelstromDies }, // nobody's
   stormfort: { designs: { 1: STORMFORT }, paints: {}, worn: [['wall-1', 0.8], ['bastion-2', 0.66], ['wall-3', 0.52], ['keep', 0.4], ['bastion-1', 0.3], ['wall-2', 0.2], ['bastion-3', 0.1]], pose: poseStormfort },
-  organ: { designs: { 1: ORGAN }, paints: ORGAN_PAINTS, worn: [['blade', 0.88], ['stern', 0.7], ['cheek', 0.56], ['flank', 0.42], ['tower', 0.26], ['fang', 0.12]], pose: poseOrgan, dies: organDies },
+  organ: { designs: { 1: ORGAN }, paints: ORGAN_PAINTS, worn: [['blade', 0.88], ['stern', 0.7], ['cheek', 0.56], ['flank', 0.42], ['tower', 0.26], ['fang', 0.12]], pose: poseOrgan, rock: rockOrgan, dies: organDies },
   prism: { designs: { 1: PRISM }, paints: {}, worn: PRISM_WORN, pose: posePrism, apart: Object.keys(PRISM_SHIPS) }, // nobody's
   ...Object.fromEntries(Object.entries(PRISM_SHIPS).map(([role, design]) => [role, { designs: { 1: design }, paints: {}, worn: PRISM_WORN, pose: posePrism }])),
   ghost: { designs: { 1: GHOST }, paints: {}, worn: [['claw', 0.75], ['back', 0.5], ['flank', 0.25]], pose: poseGhost, more: createGhostView, dies: ghostDies }, // nobody's
@@ -259,6 +260,7 @@ export function createWarshipViews(group) {
         if (v.reload) doorPose(host.ai.doors, null, v.reload);
         for (; v.worn < v.scars.length && share <= v.scars[v.worn][1]; v.worn++) ship.hurt(v.scars[v.worn][0]);
         WARSHIPS[host.role].pose?.(ship.fittings, v.rows, host, time);
+        WARSHIPS[host.role].rock?.(ship.object, host, time, calm());
         v.more?.update(v, time, you);
         ship.pose();
         ship.update(dt);

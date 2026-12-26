@@ -3,6 +3,7 @@
 // tests/tools/bossfights.mjs.
 import { Vector3 } from 'three';
 import { createEye, landedOn } from './eyekit.js';
+import { offTheSound } from './organkit.js';
 
 /** The gap the pilot closes to, off the hull it shoots (less for a gun that reaches less, see STAND)… */
 const HOLD = 380;
@@ -26,6 +27,9 @@ const BODY = 0.7;     // …or inside this share of its mark's radius
 const MISSILES = 700; // it holds a secondary's trigger inside this
 const HOLD_MOST = 4;  // it lets a secondary go after holding it this long, ready or not
 const DEEP = 1e7;     // its hull, so it never falls
+const HEARS = 0.35;   // one who gets out of an Organ's sound turns this long after it is heard…
+const STAYS = 0.3;    // …for this long at a time, and off its hull with them, whose turns out of the way would else carry them into it…
+const ROOM = 0.6;     // …breaking away from it at this share of the gap they hold
 const FLAT_OUT = 5;   // every track's and item's level, fully upgraded
 
 const item = (id, level) => ({ id, level });
@@ -77,7 +81,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
 
   /** The Wayfarer at `level` on every track, flying for `side`. */
   const shipAt = (level, side, ship = 'wayfarer') => {
-    const tracks = Object.fromEntries(['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'].map((t) => [t, level]));
+    const tracks = Object.fromEntries(progress.trackIds(ship).map((t) => [t, level]));
     return progress.shipStats({ ship, shipSeed: 0, fleet: { [ship]: { tracks, secondarySlots: 3, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
   };
 
@@ -172,7 +176,8 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
    * the damage the pilot took and whether the boss came with guards; `time` is Infinity at `limit`. `guards`: its guards before its hull.
    * `first`: a role of its parts, shot off it before all else.
    * `mortal`: the ship keeps its own hull, and `died` says it fell first (`time` Infinity). `share`: what part of every
-   * hit lands, for a pilot who dodges the rest (the scripted one never does), shots off a boss's mirrors too. `order`: the roles of a split boss's ships, in the order they are shot down. `watch(sim, boss, t)` each step.
+   * hit lands, for a pilot who dodges the rest (the scripted one never does), shots off a boss's mirrors too. `misses`: it does get out of an
+   * Organ's sound, but for this share of them it never notices (organkit.js); a `mortal` ship's `left` is the share of its hull it ends with. `order`: the roles of a split boss's ships, in the order they are shot down. `watch(sim, boss, t)` each step.
    */
   function fight(role, name, opts) {
     // A mirrored shot carries your own damage, not the sector's, so its part of `share` is taken off the mirror.
@@ -185,7 +190,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     }
   }
 
-  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, order = null, watch = null }) {
+  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, order = null, watch = null, misses = null }) {
     const { level, side, loadout, ship } = typeof name === 'object' ? name : LOADOUTS[name] ?? LIGHTER[name];
     const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side, ship), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
     const scale = run.difficulty(sector);
@@ -198,7 +203,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     const me = sim.player, d = me.dmg, f = me.flight;
     if (!mortal) d.hull = d.hullMax = DEEP;
     const shot = guns.primaryShot(me.primary, TUNING_DEFAULTS, null, sim.ship), reach = shot.speed * shot.life;
-    const hold = Math.min(HOLD, STAND * reach), near = Math.min(NEAR, 0.6 * hold), clear = Math.min(CLEAR, 0.9 * hold);
+    const hold = Math.min(HOLD, STAND * reach), near = misses === null ? Math.min(NEAR, 0.6 * hold) : ROOM * hold, clear = Math.min(CLEAR, 0.9 * hold);
     const guarded = guardsNow(boss).length > 0;
     const mind = { slot: 0, held: false, heldFor: 0, away: 0, press: 0, stale: 0, left: Infinity, on: null, side: 1, come: false };
     const eye = createEye('average'); // into the dark after one that hides, by what a person can make out of it
@@ -232,17 +237,19 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       const come = !away && turnedAway(boss, target, f, mind.come);
       mind.come = come;
       if (come) comeRound(boss, target, f, gap, _aim);
-      if (first < 0 && fire && !come) first = t;
+      const out = misses !== null && boss.role === 'organ' ? offTheSound(sim, boss, mind, dt, { hears: HEARS, stays: STAYS, misses, seed }) : null;
+      if (out && gap < clear) out.add(offHull(boss, f.position, _to)).normalize();
+      if (first < 0 && fire && !come && !out) first = t;
       const before = d.hull + d.shield;
       sim.step(dt, {
-        aimDir: away ? round(f, _aim, mind.side) : _aim, aimUp: flight.upOf(f.quaternion, _to), throttle: away || come || gap > hold ? 1 : -1, boost: come,
-        fire: fire && !come, modules: [first >= 0], ...second,
+        aimDir: out ?? (away ? round(f, _aim, mind.side) : _aim), aimUp: flight.upOf(f.quaternion, _to), throttle: out || away || come || gap > hold ? 1 : -1, boost: come,
+        fire: fire && !come && !out, modules: [first >= 0], ...second,
       });
       taken += Math.max(0, before - d.hull - d.shield);
       hitAt = landedOn(boss, sim.drainEvents());
       watch?.(sim, boss, t);
       if (!me.alive) return { time: Infinity, taken, guarded, died: true };
-      if (!boss.alive) return { time: t - Math.max(first, 0) + dt, taken, guarded };
+      if (!boss.alive) return { time: t - Math.max(first, 0) + dt, taken, guarded, left: d.hull / d.hullMax };
     }
   }
 

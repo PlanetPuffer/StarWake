@@ -552,6 +552,9 @@ export const SCENES = {
       const p = b.flight.position;
       ${FACE('{ x: p.x + 190, y: s.terrain.surfaceAt(p.x + 190, p.z + 190) + 130, z: p.z + 190 }', '{ x: p.x, y: p.y, z: p.z }')}
     }`,
+  base: `sw.showBase('full', 'strip');`, // your base with everything built, from its strip…
+  basewall: `sw.showBase('full', 'wall');`, // …and from over its wall
+  basecity: `sw.showBase('full', 'cityfar');`, // …and as far out as View city goes
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 
@@ -613,7 +616,9 @@ export const STAGED = {
   stormfortnear: `${FORT('')} warships.view({ eye: [-96, 26, -84], look: [0, 6, 30], fov: 62 });`, // …and from the lane inside it
   organ: ORGAN(''), // the Organ as a run would meet it, about as wide on the screen as the Storm Fort above, a jet of its banks firing…
   organhurt: ORGAN('b.dmg.hull = 0.1 * b.dmg.hullMax;'), // …near its end…
-  organnear: `${ORGAN('')} warships.view({ eye: [-60, 130, -330], look: [10, 20, 0], fov: 62 });`, // …and filling the view
+  organnear: `${ORGAN('')} warships.view({ eye: [-60, 130, -330], look: [10, 20, 0], fov: 62 });`, // …filling the view…
+  organsound: `${ORGAN('')} for (let n = 0; n < 900 && starwake.sim.boss.ai.fronts.length < 14; n++) warships.hold([0, 0, -620], [0, 0, 0], 1); warships.hold([0, 0, -620], [0, 0, 0], 24); warships.view({ eye: [0, 6, -640], look: [0, 0, 0], fov: 70 });`, // …and two chords on their way to you, seen from your seat
+  organloud: `${ORGAN('')} for (let n = 0; n < 2400 && starwake.sim.boss.ai.fronts.length < 45; n++) { starwake.sim.boss.ai.wait = Math.min(starwake.sim.boss.ai.wait, 0.1); warships.hold([0, 0, -620], [0, 0, 0], 1); } if (starwake.sim.boss.ai.fronts.length < 45) throw new Error('too few fronts'); warships.view({ eye: [0, 6, -640], look: [0, 0, 0], fov: 70 });`, // …and as many of its fronts in the air as with a wing of four
   ghost: GHOST("{ mode: 'hunt', t: 3 }", '[34, 16, 26]'), // the Ghost close enough to fill the view, its lines behind it…
   ghostfading: GHOST("{ mode: 'fade', t: 0.55 }", '[34, 16, 26]'), // …its veil halfway down it…
   ghostdark: GHOST("{ mode: 'dark', t: 2, kick: 0.2 }", '[34, 16, 26]'), // …and seen through in the dark

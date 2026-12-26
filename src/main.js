@@ -10,11 +10,15 @@
 //   jump    → on the way to a sector, from the route screen or the dock, while it is made (see render/jump.js)
 //   paused  → Esc, losing pointer lock, or leaving the window/tab
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
+//   cityview→ the hangar's View city: the dock away, the camera round your base
 //   summary → the run is over and banked; Continue goes to the hangar
 import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { buildView, createView } from './render/view.js';
+import { FREE_START, ON_STRIP, STRIP_VIEW, createBase } from './render/base.js';
+import { BASE_STATES, BASE_VIEWS } from './render/base/showing.js';
+import { createCityView } from './ui/cityview.js';
 import { createJump } from './render/jump.js';
 import { warmUp } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
@@ -55,6 +59,7 @@ import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
 import { createGroaning, windOn } from './audio/ambient.js';
 import { createGhostEar } from './audio/ghostear.js';
+import { createOrganEar } from './audio/organear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
 import { tellSeconds } from './audio/tells.js';
@@ -72,7 +77,7 @@ import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
 import { pastFor } from './sim/warpast.js';
 import { buyMate, hiresFor, mateQuote, squadronFor } from './sim/squadron.js';
-import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
+import { routeKey, routeMapView, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundSliders } from './ui/soundsliders.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
@@ -120,7 +125,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -138,7 +143,8 @@ const jump = createJump(gfx, { calm: () => lessMotion.matches });
 let sim = null;
 let view = null;
 let run = null; // the run being flown (or the last one, banked: `run.over`)
-let sightings = {}; // where on the front map the run last met each rival pilot (see frontmapmodel.js sightingsAfter)
+let way = []; // where on the war map each sector the run has flown was (see frontmapmodel.js routeMapView)
+let sightings = {}; // in which of them the run last met each rival pilot (see frontmapmodel.js sightingsAfter)
 let mode;
 setMode('title');
 let hadLock = false;
@@ -228,9 +234,9 @@ function saveLoadouts() {
 /**
  * Put `next` on screen in place of the current sim, in the view made for it (`made`), or one made now. The tuning object
  * is shared, so panel changes carry over. The last view goes only once the next is there: what both draw with is then
- * compiled once.
+ * compiled once. `place`: where it stands, if not in its own sector (see showBackdrop).
  */
-function show(next, made = null) {
+function show(next, made = null, place = null) {
   const last = view;
   sim = next;
   timers = [];
@@ -238,16 +244,24 @@ function show(next, made = null) {
   aim.reset(sim.player.flight.quaternion);
   if (made) made.enter();
   else jump.stop(); // shown at once, whatever was under way
-  view = made ?? createView(sim, gfx);
+  view = made ?? createView(sim, gfx, place);
   last?.dispose();
+  if (!place) base?.rest();
   wasBoosting = false;
   audio.setMusic(sim.seed, sim.plan.environment);
 }
 
-/** A still sector behind the title and the hangar, with your ship in it: a new one, or sector `seed` again. */
-function showBackdrop(seed = randomSeed()) {
-  show(createSim({ seed, tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress) }));
-  frame(0, 1); // places the chase camera so the screen sits over the sector
+let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
+
+/** Your ship on your base's strip, behind the title and the hangar. */
+function showBackdrop(state = base?.state ?? FREE_START) {
+  base ??= createBase(gfx);
+  base.show(state);
+  const at = createSim({ seed: randomSeed(), tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress) });
+  at.player.flight.position.set(...ON_STRIP.position);
+  at.player.flight.quaternion.setFromAxisAngle({ x: 0, y: 1, z: 0 }, ON_STRIP.yaw);
+  show(at, null, base);
+  frame(0, 1); // places the camera so the screen sits over the base
 }
 
 /**
@@ -513,6 +527,7 @@ function route(ev, cleared, arrivals) {
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
+    case 'organ': hearOrgan.told(ev, sim); break; // an Organ's: audio/organear.js
     case 'ghost': hearGhost.told(ev); break; // a Ghost's: audio/ghostear.js
     case 'swarm': hearSwarm.told(ev); break; // the Swarm's: audio/swarmear.js
     case 'klaxon': audio.doorsOpen(heard(ev.pos)); break; // from the side that opens
@@ -608,6 +623,7 @@ function frame(dt, alpha, interval = null) {
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
   audio.setWind(windOn(sim) * (1 - cover));
   hearStorm.listen(sim);
+  hearOrgan.listen(sim);
   hearGhost.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
@@ -885,7 +901,7 @@ function leaveRunOver(tab) {
 function takeSide(id) {
   progress = chooseSide(progress, id);
   saveProgress();
-  showBackdrop(sim.seed);
+  showBackdrop();
 }
 
 /**
@@ -898,6 +914,7 @@ function launch() {
   const { campaign } = progress.war, { perks } = shipStats(progress);
   const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
     progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress));
+  way = [];
   sightings = {};
   domeTaught = false;
   view.setWarp(); // out of the still sector behind the dock
@@ -930,16 +947,16 @@ function finishRun() {
 
 /**
  * Through the gate: the warp tunnel round the ship and the next sector's cards over it. The mode changes before the
- * mouse is let go, so losing the lock pauses nothing.
+ * mouse is let go, so losing the lock pauses nothing. `more`: cards beside those dealt (warpToRoute).
  */
-function enterRoute() {
+function enterRoute(more = []) {
   setMode('route');
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
   jump.enter();
-  sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, sectorSpot(progress, run)); // met in the sector just flown
-  routeScreen.show(routeCards(run, sim.ship.perks, sim.pilotLog, homeAfter(run.home, run.battle, sim)), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings));
+  sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
+  routeScreen.show([...routeCards(run, sim.ship.perks, sim.pilotLog, homeAfter(run.home, run.battle, sim)), ...more], run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings, way), run.ship);
 }
 
 /**
@@ -962,8 +979,9 @@ function leaveTrap() {
   jumpTo(foldLeg(run, sim, 'space'), 'through');
 }
 
-/** A card is chosen: the run goes the way it names. */
-function takeRoute(card) {
+/** A card is chosen: the run goes the way it names, `flown` the way with its sector on it. */
+function takeRoute(card, flown) {
+  way = flown;
   routeScreen.hide();
   jumpTo(advanceRun(run, sim, card), 'leave');
 }
@@ -981,7 +999,8 @@ function openTuning() {
 function setWatched(on) {
   if (mode === 'route' || mode === 'jump') loop.setPaused(!on);
   if (mode === 'jump') audio[on ? 'resume' : 'suspend'](); // the pause that would stop it comes as the sector is reached, once you are back
-  dock.setWatched(on);
+  dock.setWatched(on && mode !== 'cityview');
+  city.setWatched(on);
 }
 
 /** Show the frozen frame again after something cleared the canvas or changed what it shows (resize, quality change). */
@@ -1269,6 +1288,38 @@ function debugSpaceEvent() {
   if (sim.player.alive && !sim.callSpaceEvent()) hud.debug('NO SPACE EVENT HERE');
 }
 
+// The hangar's View city: the dock hidden (by the mode, so it keeps its tab and place) and the camera over your base.
+const city = createCityView(document.getElementById('cityview'), {
+  calm: () => lessMotion.matches,
+  rate: () => rate(true), // the dock's cap
+  draw(seen, dt) {
+    base.view = seen;
+    frame(dt, 1);
+  },
+  whole: () => base.whole,
+  onClose() {
+    base.view = STRIP_VIEW;
+    base.settle(STRIP_VIEW.eye); // the dock draws it once and leaves it
+    setMode('hangar');
+    frame(0, 1);
+    dock.setWatched(true);
+    dock.focusViewCity();
+  },
+});
+function viewCity() {
+  setMode('cityview');
+  dock.setWatched(false); // its ship stands still while unseen
+  city.open(STRIP_VIEW);
+}
+window.addEventListener('keyup', (e) => city.keyup(e));
+window.addEventListener('resize', () => city.redraw());
+
+/** Debug: the base behind the dock at the next point of its life. */
+function debugBase() {
+  const names = ['start', 'middle', 'full', 'broken'], at = names.findIndex((n) => BASE_STATES[n] === base.state);
+  showBackdrop(BASE_STATES[names[(at + 1) % names.length]]);
+}
+
 function debugInvincible() {
   sim.invincible = !sim.invincible;
   hud.debug(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF');
@@ -1301,6 +1352,7 @@ const DEBUG_COMMANDS = {
   surface: debugSurface,
   look: () => view.nextLook(),
   credits: debugCredits,
+  base: debugBase,
   fill: debugFill,
   beacon: debugBeacon,
   distress: debugDistress,
@@ -1352,6 +1404,7 @@ const screens = createScreens(document.getElementById('screen'), {
  * so a trip to the pause screen never swaps or refills weapons; landed, it is a refit at once.
  */
 const dock = createDock(document.getElementById('dock'), {
+  onViewCity: viewCity,
   tuning,
   saves,
   rate,
@@ -1364,7 +1417,7 @@ const dock = createDock(document.getElementById('dock'), {
     saveProgress();
     saveLoadouts();
     dock.refresh(progress, loadouts);
-    showBackdrop(sim.seed); // a bought slot or level can change the hardware: the same sector, re-armed
+    showBackdrop(); // a bought slot or level can change the hardware
   },
   onChooseShip(id) {
     progress = chooseShip(progress, id);
@@ -1426,7 +1479,7 @@ const dock = createDock(document.getElementById('dock'), {
     else {
       loadouts = { ...loadouts, [progress.ship]: next };
       storage.set('loadouts', loadouts);
-      showBackdrop(sim.seed);
+      showBackdrop();
     }
   },
   onReset() {
@@ -1487,6 +1540,12 @@ window.addEventListener('keydown', (e) => {
   const debug = typing ? null : debugCommand(e, mode, tab);
   const action = debug || tab ? null : pressAction(e); // a debug key is no action, whatever is bound to it
   const pausing = e.code === 'Escape' || (action === 'pause' && !typing); // Esc always pauses, so no binding can lock a player out
+  if (mode === 'cityview') {
+    if (action === 'sound') toggleSound();
+    else city.keydown(e);
+    return;
+  }
+  if (mode === 'hangar' && e.code === 'KeyV' && !typing && !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)) return dock.viewCity();
   if (dock.isOpen && (mode === 'paused' || mode === 'aboard')) {
     if (pausing && mode === 'aboard') pause(); // aboard, Esc or the pause key pauses (the landing design's §1)
     else if (e.code === 'Escape') {
@@ -1562,6 +1621,13 @@ window.starwake = {
   jump,
   /** Debug (the tools): a jump under way over at once, the sector it was off to on screen. */
   settleJump: () => held(() => jump.finish()),
+  /** Debug (the screenshot tool, gpuframe): your base in one of BASE_STATES, from the strip or one of BASE_VIEWS. */
+  showBase(state, from = null) {
+    showBackdrop(BASE_STATES[state]);
+    base.view = BASE_VIEWS[from] ?? STRIP_VIEW;
+    frame(0, 1);
+    return true;
+  },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
   get probe() { return probe?.stats ?? null; },
   /** Debug (the screenshot tool): the run-over screen for summary `s`, as a saved one would be read, over this sector. */
@@ -1569,10 +1635,10 @@ window.starwake = {
     setMode('summary');
     screens.showSummary(mergeSummary(s), how);
   },
-  /** Debug (the screenshot tool): the warp tunnel and this sector's route cards at once, as through an open gate. */
-  warpToRoute() {
+  /** Debug (the screenshot tool): the warp tunnel and this sector's route cards (and `more` of them) at once, as through an open gate. */
+  warpToRoute(more = []) {
     if (!liveRun() || (mode !== 'playing' && mode !== 'route')) return false;
-    enterRoute();
+    enterRoute(more);
     return true;
   },
   /**

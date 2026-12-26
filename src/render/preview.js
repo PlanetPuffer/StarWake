@@ -2,6 +2,7 @@
 // above as a blueprint (the hull in cyan lines over a faint fill, the hardware solid and never hidden by the hull); or
 // the Encounters tab's show, a scene of its own (see show.js).
 // Without WebGL, or while its context is lost, it draws nothing and the dock says so (it is told of each change).
+import { addLightOnly } from './addedlight.js';
 import * as THREE from 'three';
 import { buildShipMesh } from './ships.js';
 import { PREVIEW_FLAME } from './flames.js';
@@ -218,6 +219,7 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(0x000000, 0); // the pane's own background shows through
+  addLightOnly(renderer);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 1000);

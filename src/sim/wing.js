@@ -15,6 +15,7 @@ import { FACING_AWAY, facing, sound } from './targeting.js';
 import { forwardOf, throttleFor } from './flight.js';
 import { bodily, hullGap, hullPoint } from './boss.js';
 import { warned } from './bossquarry.js';
+import { wayOutOf } from './organfront.js';
 import { massFoe } from './droneswarm.js';
 import { planKit } from './kits.js';
 import { inSquad, leading } from './pairs.js';
@@ -709,7 +710,24 @@ export function wingControls(w, sim, dt) {
   }
   if (w.brood || (w.pilot && (w.side === sim.player.side || w.role === 'rival'))) c = mateControls(w, sim, c);
   if (w.flying?.dodge) dodgeControls(w, sim, c, dt); // a rival's, or a mate's in a squadron sector (see the world's seatMate)
+  if (sim.boss?.role === 'organ' && w.side === sim.player.side) leaveSound(w, sim, c, dt);
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
+}
+
+const HEARS = 0.6; // seconds till a wingman breaks from sound meant for them or on its way to them
+/** The controls `c` of wingman `w` (changed in place) as an Organ's sound is for them or about to cross them: once they have heard it, flat out square off its line until it has gone by (organfront.js wayOutOf), with no boost and holding their fire. */
+function leaveSound(w, sim, c, dt) {
+  const s = (w.mind.sound ??= { heard: 0, until: 0, way: new Vector3() }), left = wayOutOf(sim.boss, w, _seek);
+  if (left > 0) {
+    s.heard += dt;
+    if (s.heard >= HEARS) {
+      s.until = sim.time + left;
+      s.way.copy(_seek);
+    }
+  } else if (sim.time >= s.until) s.heard = 0;
+  if (sim.time >= s.until) return;
+  const { pitch, yaw, roll } = steerFor(w, sim, s.way);
+  Object.assign(c, { pitch, yaw, roll, throttle: 1, boost: false, fire: false, aim: null });
 }
 
 /** A run at a capital's part comes in from this far off along its face, and breaks away this far off it. */

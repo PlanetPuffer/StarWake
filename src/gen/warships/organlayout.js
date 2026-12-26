@@ -71,18 +71,19 @@ export const mountAt = (m) => M(m.p.map((v, i) => v - m.n[i] * PIVOT * m.s), new
 export const NOZZLE = { out: 3.1, half: 0.95, apart: 2.3 };
 /**
  * The banks of thrusters that hold the fort still: the face `p` each is set in, the way its jets leave `n`, how many
- * nozzles stand in a row along it. Those canted aft answer a blast's shove.
+ * nozzles stand in a row along it. All lean aft, against a blast's shove; most lean out as well, so that their streams
+ * stand past its outline to one who faces its horns.
  */
 export const JETS = [
   { at: 'blade', p: [33, 3.6, 13.2], n: [0.5, 0, 0.87], count: 3 },
-  { at: 'blade', p: [45, 10, 13.2], n: [0.5, 0, 0.87], count: 3 },
-  { at: 'cheek', p: [-33, -2.3, 11.8], n: [-0.5, 0, 0.87], count: 4 },
-  { at: 'shoulder', p: [14.5, 10.6, 14], n: [0.5, 0.6, 0.62], count: 2 },
-  { at: 'shoulder', p: [-12, 11, 14], n: [-0.5, 0.6, 0.62], count: 2 },
+  { at: 'blade', p: [45, 10, 13.2], n: [0.15, 0.9, 0.42], count: 3 },
+  { at: 'cheek', p: [-33, -2.3, 11.8], n: [-0.3, 0.72, 0.62], count: 4 },
+  { at: 'shoulder', p: [14.5, 10.6, 14], n: [0.3, 0.88, 0.36], count: 2 },
+  { at: 'shoulder', p: [-12, 11, 14], n: [-0.2, 0.9, 0.38], count: 2 },
   { at: 'quarter', p: [9.6, -3.4, 21], n: [0.68, -0.38, 0.63], count: 2 },
   { at: 'quarter', p: [-8.4, -3, 21], n: [-0.68, -0.38, 0.63], count: 2 },
-  { at: 'keel', p: [10, -16, 6], n: [0.9, -0.1, 0.42], count: 3 },
-  { at: 'keel', p: [-10, -16, 6], n: [-0.9, -0.1, 0.42], count: 3 },
+  { at: 'keel', p: [10, -16, 6], n: [0.9, -0.1, 0.36], count: 3 },
+  { at: 'keel', p: [-10, -16, 6], n: [-0.93, -0.23, 0.29], count: 3 },
 ].map((j) => ({ ...j, n: new Vector3(...j.n).normalize().toArray() }));
 /** A bank's frame: +z the way its jets leave, x along its row (level). */
 export const bankAt = (j) => {

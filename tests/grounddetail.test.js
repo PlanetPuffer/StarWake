@@ -7,7 +7,7 @@ import { GROUND_DETAIL, PLOTS, detailUniforms, groundDetail } from '../src/rende
 import { radialFog } from '../src/render/fog.js';
 
 test('every biome has a detail entry, and only the parts its ground has', () => {
-  assert.deepEqual(Object.keys(GROUND_DETAIL).sort(), [...BIOMES].sort());
+  assert.deepEqual(Object.keys(GROUND_DETAIL).sort(), [...BIOMES, 'base'].sort()); // and your own base's fixed land (gen/baseplan.js)
   const has = (b, part) => GROUND_DETAIL[b][part] !== null;
   assert.ok(has('rocky', 'strata') && has('desert', 'strata'));
   assert.ok(has('desert', 'ripples') && !has('rocky', 'ripples'));

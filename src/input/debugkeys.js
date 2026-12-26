@@ -1,11 +1,11 @@
 // The debug keys: which key is which command in which mode, and the list the tuning panel shows. main.js holds what
 // each command does. The plain keys are never bound to an action (bindings.js DEBUG_CODES); the rest are chords with
 // Tab held, in flight only, on their physical keys whatever is bound there (input.js keeps those presses from the
-// game's actions). In the dock between runs Tab moves the focus, so the credits key there is Shift+C.
+// game's actions). In the dock between runs Tab moves the focus, so the keys there are Shift+C (credits) and Shift+B (the base).
 
 export const CHEAT_CREDITS = 1000;
 
-/** Each row its label, what it does, and its keys, code to command (`[name, argument]`); `tab`: a chord with Tab. */
+/** Each row its label, what it does, and its keys, code to command (`[name, argument]`); `tab`: a chord with Tab; `dock`: one with Shift, in the dock between runs. */
 export const DEBUG_ROWS = Object.freeze([
   { label: 'I', keys: { KeyI: ['invincible'] }, text: 'Invincible on / off' },
   { tab: true, label: 'Tab+1', keys: { Digit1: ['spawn', 'dart'] }, text: 'Spawn a dart pack ahead' },
@@ -23,7 +23,7 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: 'Tab+=', keys: { Equal: ['boss', 'droneswarm'] }, text: 'Bring in a Swarm, the drones and their three command drones (no gate when it dies)' },
   { tab: true, label: 'Tab+M', keys: { KeyM: ['boss', 'arsenal'] }, text: 'Bring in an Arsenal, the missile ship (no gate when it dies)' },
   { tab: true, label: 'Tab+T', keys: { KeyT: ['boss', 'stormfort'] }, text: 'Bring in a Storm Fort (no gate when it dies)' },
-  { tab: true, label: 'Tab+Q', keys: { KeyQ: ['boss', 'organ'] }, text: 'Bring in an Organ, the fort of horns: its hull and turrets only so far (no gate when it dies)' },
+  { tab: true, label: 'Tab+Q', keys: { KeyQ: ['boss', 'organ'] }, text: 'Bring in an Organ, the fort of horns: its sound and its guns so far, its satellites never leaving (no gate when it dies)' },
   { tab: true, label: 'Tab+S', keys: { KeyS: ['boss', 'ghost'] }, text: 'Bring in a Ghost, the ship that dogfights you and hides (no gate when it dies)' },
   { tab: true, label: 'Tab+H', keys: { KeyH: ['capital'] }, text: "Warp in your side's capital ship ahead (the Compact's Meridian carrier, the Hegemony's Bastion; unaligned, a Meridian), broadside, crawling across your view: fly into one of its bays at anything short of boost to land (a Bastion opens its door for you)" },
   { tab: true, label: 'Tab+Z', keys: { KeyZ: ['raid'] }, text: "Rebuild this sector as a capital raid in your rival's space: its capital (a Compact pilot meets the Bastion, the others the Meridian) and its fighters, no waves and no boss; again for a plain sector" },
@@ -40,6 +40,7 @@ export const DEBUG_ROWS = Object.freeze([
   { label: 'O', keys: { KeyO: ['arena'] }, text: "Rebuild this sector in a fleet battle's larger arena; again: back to the normal one" },
   { label: 'L', keys: { KeyL: ['surface'] }, text: "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss (a sector with none, a raid's, a battle's or an objective's included, ends on the surface, its gate over the ground once the targets are down), or N or Tab+N for space" },
   { tab: true, label: 'Tab+C', keys: { KeyC: ['credits'] }, text: `+${CHEAT_CREDITS.toLocaleString('en')} credits (between runs, in the dock: Shift+C)` },
+  { dock: true, label: 'Shift+B', keys: { KeyB: ['base'] }, text: 'In the dock between runs: your base behind it as it starts, then in the middle, full and broken, then as it starts again' },
   { tab: true, label: 'Tab+R', keys: { KeyR: ['fill'] }, text: 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)' },
   { tab: true, label: 'Tab+B', keys: { KeyB: ['beacon', {}] }, text: 'Call a beacon wing, spending no beacon (an elite one at its odds)' },
   { tab: true, label: 'Tab+V', keys: { KeyV: ['beacon', { elite: true }] }, text: 'Call an elite beacon wing, spending no beacon' },
@@ -52,15 +53,16 @@ export const DEBUG_ROWS = Object.freeze([
 /** The list as the tuning panel shows it: [keys, what they do]. */
 export const DEBUG_KEYS = DEBUG_ROWS.map(({ label, text }) => [label, text]);
 
-const keysOf = (tab) => Object.assign({}, ...DEBUG_ROWS.filter((r) => (r.tab === true) === tab).map((r) => r.keys));
+const keysOf = (tab) => Object.assign({}, ...DEBUG_ROWS.filter((r) => !r.dock && (r.tab === true) === tab).map((r) => r.keys));
 const PLAIN = keysOf(false), CHORDS = keysOf(true);
+const DOCK = { KeyC: CHORDS.KeyC, ...Object.assign({}, ...DEBUG_ROWS.filter((r) => r.dock).map((r) => r.keys)) };
 
 /**
  * The debug command key press `e` is in `mode` (main.js), with Tab held or not (`tab`): `[name, argument]`, or null.
  * With Tab, a key with no chord is its plain command.
  */
 export function debugCommand(e, mode, tab) {
-  if (mode === 'hangar') return e.shiftKey && e.code === 'KeyC' ? CHORDS.KeyC : null;
+  if (mode === 'hangar') return (e.shiftKey && DOCK[e.code]) || null;
   if (mode !== 'playing') return null;
   return (tab ? CHORDS[e.code] : null) ?? PLAIN[e.code] ?? null;
 }
