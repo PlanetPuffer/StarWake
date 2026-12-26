@@ -52,7 +52,7 @@ import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, clas
 import { createBaseTerrain } from './baseground.js';
 import { DROPSHIP_HULL, DROPS_MOST, FIGHT_START, createBaseFight } from './basefight.js';
 import { STAND_IN } from './standins.js';
-import { fallTo, siegeSpot, SIEGE } from './baseguns.js';
+import { BASE_FIRE, SIEGE, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { INCURSION_PAY, alienWorld, bloomHeld, homeGround, raiderSide } from './territory.js';
 import { GROUND } from '../gen/shipkit/ground.js';
@@ -2276,12 +2276,12 @@ export function createSim({
       dropship(at, facing) {
         const e = addEnemy('dropship', at, facing, looks.int(0, 0xffffffff), { side: by, paint: pickSidePalette(looks, by, 'dropship') });
         grown(e, e.dmg.hullMax * DROPSHIP_HULL, e.dmg.shieldMax * DROPSHIP_HULL);
-        return e;
+        return Object.assign(e, { ofLanding: true });
       },
       vehicle(hull, x, z, yaw) {
         const e = sim.spawnGround(STAND_IN, x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, paint: { ...DEFENCE_PAINTS[by] } });
         grown(e, hull * sim.difficulty.hull, 0);
-        return e;
+        return Object.assign(e, { ofLanding: true });
       },
       arms: vehicleArms(createRng(seed).fork('base arms')),
       open: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
@@ -5415,6 +5415,7 @@ export function createSim({
     }
     if (ship === player && unhit()) return;
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
+    if (ship.ofLanding && by === null && source >= 0) amount *= BASE_FIRE; // a gun of your base's at a dropship or a vehicle that attacks it
     if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
     if (covered(ship)) {

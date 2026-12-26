@@ -15,12 +15,14 @@ import { DUEL_HANDS } from './duelkit.js';
 import { DT, controls } from './simkit.js';
 
 const DEG = Math.PI / 180, UP = new Vector3(0, 1, 0);
-const GROUND = { from: 420, off: 130 }, AIR = { from: 150, off: 70 }; // units: they dive at what is on the ground from this far and break off this near; and past what flies
-/** What they go for first: a foe counts as this many times as far off. The gun of a flier close by is dealt with; else what the attack stands on. */
-const WANT = Object.freeze({ loaded: 0.5, vehicle: 0.7, dropship: 1, flier: 1.4 });
-const KEEP = 0.5;          // they change to another only when it is this much nearer
-const SPIRE = 80, OVER = LEVEL + 250; // they go round the tower's spire this far out, below its top
+const GROUND = { from: 420, off: 130, most: 6 }, AIR = { from: 150, off: 70, most: 1.4 }; // units: they dive at what is on the ground from this far and break off this near; and past what flies; never off it longer than `most` (s)
+/** What they go for first: a foe counts as this many times as far off. What the attack stands on, as they are told; a flier only while it is NEAR. */
+const WANT = Object.freeze({ loaded: 0.5, vehicle: 0.7, dropship: 1, near: 1.4, flier: 5 });
+const NEAR = 250;          // units
+const KEEP = 0.6;          // they change to another only when it is this much nearer
+const SPIRE = 60, OVER = LEVEL + 250; // they go round the tower's spire this far out, below its top
 const LOW = 35, LOWEST = 15; // units over what is below them
+const HIGH = LEVEL + 300;  // over this they pass what flies downward: the fight is below
 const ROUND = 330; // with nobody to fight they circle the town this far out
 
 /** The two who do not fight: one hangs where they came in and is shot at; `away`, out of all reach and hurt by nothing: what the base does alone. */
@@ -35,10 +37,10 @@ export const HANDS = DUEL_HANDS;
 export function defender({ wander, lag, cone, reach }, seed) {
   const rng = createRng(seed).fork('base hands'), phase = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
   const want = new Vector3(), aim = new Vector3(), rel = new Vector3(), side = new Vector3(), nose = new Vector3(), out = new Vector3(), clean = new Vector3();
-  let foe = null, away = false, started = false;
+  let foe = null, away = 0, started = false;
   return (sim) => {
     const p = sim.player, f = p.flight, t = sim.time, { fliers, landings } = sim.baseFight, dist = (e) => e.flight.position.distanceTo(f.position);
-    const worth = (e) => dist(e) * (landings.some((k) => k.ship === e) ? (landings.some((k) => k.ship === e && !k.out) ? WANT.loaded : WANT.dropship) : fliers.includes(e) ? WANT.flier : WANT.vehicle);
+    const worth = (e) => dist(e) * (landings.some((k) => k.ship === e) ? (landings.some((k) => k.ship === e && !k.out) ? WANT.loaded : WANT.dropship) : !fliers.includes(e) ? WANT.vehicle : dist(e) < NEAR ? WANT.near : WANT.flier);
     if (foe && (!foe.alive || !targetable(foe))) foe = null;
     if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
     const ridden = sim.enemies.some((e) => e.alive && e.latch?.host === p);
@@ -47,9 +49,10 @@ export function defender({ wander, lag, cone, reach }, seed) {
       const pass = foe.grounded || f.position.y - sim.terrain.surfaceAt(f.position.x, f.position.z) < 90 ? GROUND : AIR;
       d = dist(foe);
       if (d < pass.off) {
-        if (!away) out.copy(f.velocity).setY(0).normalize().applyAxisAngle(UP, rng.range(-0.8, 0.8)).setY(foe.grounded ? 0.45 : 0.15).normalize();
-        away = true;
-      } else if (d > pass.from) away = false;
+        if (!away) out.copy(f.velocity).setY(0).normalize().applyAxisAngle(UP, rng.range(-0.8, 0.8)).setY(foe.grounded ? 0.45 : f.position.y > HIGH ? -0.3 : 0.1).normalize();
+        away ||= pass.most;
+      }
+      away = d > pass.from ? 0 : Math.max(0, away - DT);
       if (p.hasLead && p.target === foe) want.copy(p.lead);
       else if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
       want.sub(f.position).normalize();
@@ -66,7 +69,7 @@ export function defender({ wander, lag, cone, reach }, seed) {
     for (const s of [0, 0.4, 0.8, 1.3, 1.9, 2.5]) {
       const x = f.position.x + f.velocity.x * s, y = f.position.y + f.velocity.y * s, z = f.position.z + f.velocity.z * s;
       least = Math.min(least, y - sim.terrain.air.surfaceAt(x, z));
-      if (Math.hypot(x, z) < SPIRE && y < OVER) low = true;
+      if (s < 1.5 && Math.hypot(x, z) < SPIRE && y < OVER) low = true;
     }
     if (low) { // round it, on the side they are already going by
       rel.set(-f.position.x, 0, -f.position.z).normalize();
