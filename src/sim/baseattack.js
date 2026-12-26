@@ -1,6 +1,80 @@
-// What an attack breaks at your base when you are not there to fight it, or no longer (the home-planet design's §5): the
-// attack's force against what guards it. Pure, from the attack's own fork. Your defending ships are not in it yet.
+// When your base is attacked (the home-planet design's §4 and §5): what you do to a navy that brings it, the sector it comes
+// at, its card beside the route's, and what it breaks when you are not there to fight it, or no longer: its force against
+// what guards the base. Pure, all from forks of its own. The run holds and settles it (run.js atWarp); basefight.js is the
+// fight. Your defending ships are not in it yet.
+import { createRng, hashSeed } from '../core/rng.js';
+import { LANDINGS } from '../gen/baseplan.js';
+import { seedFor } from '../gen/scene.js';
 import { DEFENCES, breakAt, keysOf, levelOf, placeOf, thingAt } from './base.js';
+import { CAPITALS } from './capitalraid.js';
+
+/** An attack comes from this sector of a run on, for what was done from sector HURT_FROM on. */
+export const ATTACK_FROM = 5, HURT_FROM = 3;
+/** The attack's sector's mix: none of the route's kinds. */
+const BASE_MIX = Object.freeze({ kind: 'base' });
+export const isBaseFight = (mix) => mix?.kind === BASE_MIX.kind;
+/** Bosses that are no navy's warship: downing one angers nobody. */
+const NO_WARSHIP = new Set(['leviathan', 'ovarch', 'droneswarm']);
+const NAVIES = Object.keys(CAPITALS);
+
+/** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */
+export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 4 + Math.floor((s - 4) / 2)));
+export const DROPS_MOST = 8;
+
+/**
+ * The navy the sector just cleared, `done`, hurt so badly that it comes for your base, or null: the one whose warship `boss` was
+ * downed where it holds or attacks, whose `capital` was crippled, or that lost a fleet battle (`beaten`). Never your own (`side`);
+ * the Bloom does not come: it has nothing to land.
+ */
+export function angered({ sector, side, boss, territory, capital, beaten }) {
+  if (sector < HURT_FROM) return null;
+  const by = beaten ?? (capital ? NAVIES.find((n) => CAPITALS[n] === capital) : boss && !NO_WARSHIP.has(boss) ? territory?.sides[0] : null);
+  return NAVIES.includes(by) && by !== side ? by : null;
+}
+
+/** The sector its attack comes at, for what was done in sector `n`, with `quiet` more to fly before one may come: it has to gather first. */
+export const comesAt = (n, quiet) => Math.max(ATTACK_FROM, n + 2, n + 1 + quiet);
+
+/** Whether anything you bought stands at `base`. */
+export const worthTaking = (base) => keysOf(base).some((at) => { const t = thingAt(base, at); return !t.broken && !(t.free && t.level === 1); });
+
+const KINDS = Object.freeze([['ground', 9], ['both', 6], ['space', 5]]), BOTH_FROM = 7; // of 20
+/** Where an attack at sector `k` is fought, `{ kind, first }`: on the ground, in space or both, `first` (both alone) where it begins. */
+export function drawKind(rng, k) {
+  let left = rng.range(0, 20);
+  const first = rng.chance(0.5) ? 'space' : 'ground', [kind] = KINDS.find(([, share]) => (left -= share) < 0) ?? KINDS[0];
+  return kind !== 'both' ? { kind, first: null } : k < BOTH_FROM ? { kind: 'ground', first: null } : { kind, first };
+}
+const GROUND = Object.freeze({ kind: 'ground', first: null });
+/** Till the fights in space and in both are built (the design's PRs 10 and 11) every attack is flown and settled as one on the ground. */
+const asBuilt = (_drawn) => GROUND;
+
+/**
+ * The attack's card beside a route's, whole, for the run from `seed` at sector `k`, its place on the curve `curve`: going there is that
+ * sector. Its `fight`: who comes, where it is fought, how many dropships, on
+ * which landing grounds in turn, and the seed it is settled by if nobody flies it.
+ */
+export function attackCard({ seed, k, curve, by }) {
+  const own = hashSeed(seed, 'base attack', k), rng = createRng(own), { kind, first } = asBuilt(drawKind(rng.fork('kind'), k));
+  const from = LANDINGS.map(({ id }) => id), order = rng.fork('landings');
+  for (let i = from.length - 1; i > 0; i--) {
+    const j = order.int(0, i);
+    [from[i], from[j]] = [from[j], from[i]];
+  }
+  return {
+    index: 'base', sectorSeed: seedFor('belt', own), environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null,
+    leg: kind === 'ground' || first === 'ground' ? 'surface' : 'space', mix: BASE_MIX, territory: Object.freeze({ kind: 'open', sides: Object.freeze([by]) }),
+    fight: { by, kind, first, drops: drops(curve), from, seed: own },
+  };
+}
+
+/** What `base`'s Radar station tells of `fight` as it is offered: who; from level I how many dropships; from II the landing grounds, in turn. */
+export function knownOf(base, { by, drops: n, from }) {
+  const radar = levelOf(base, 'radar');
+  return { by, ...(radar >= 1 && { drops: n }), ...(radar >= 2 && { from }) };
+}
+/** A Radar station of this level tells who is coming a sector sooner. */
+export const RADAR_SOONER = 3;
 
 /** What a dropship and a vehicle weigh in an attack's force. */
 export const FORCE = Object.freeze({ dropship: 2, vehicle: 2 / 3 });
@@ -43,4 +117,10 @@ export function drawBroken(base, n, rng) {
     now = breakAt(now, at);
   }
   return keys;
+}
+
+/** `fight` skipped: `base` holds it off alone, its tower never falling: `{ by, fell, broken (how many things), base }`, the same every time. */
+export function settleAlone(base, { by, drops: n, seed }) {
+  const keys = drawBroken(base, breaks(n * FORCE.dropship, guardOf(base)), createRng(seed).fork('alone'));
+  return { by, fell: false, broken: keys.length, base: keys.reduce(breakAt, base) };
 }

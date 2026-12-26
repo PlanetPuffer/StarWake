@@ -1,12 +1,12 @@
 // A ground attack on your base (the home-planet design's §4 "On the ground"), as far as it is built: your defences stand
-// and fire, the attacking navy's ships come at its pace, and its dropships set squads down that drive for the wall. Reached
-// by a debug key alone: what it breaks is not kept yet. Won when no dropship or vehicle is left, lost as the tower falls. The
-// world stands and flies the ships, and pays (see its clearBase and payForce).
+// and fire, the attacking navy's ships come at its pace, and its dropships set squads down that drive for the wall. What
+// brings it and what is kept of it: baseattack.js, run.js. Won when no dropship or vehicle is left, lost as the tower falls.
+// The world stands and flies the ships, and pays (see its clearBase and payForce).
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL } from '../gen/baseplan.js';
 import { breakAt, fall, thingAt } from './base.js';
-import { FORCE, breaks, drawBroken, guardOf } from './baseattack.js';
+import { FORCE, breaks, drawBroken, drops, guardOf } from './baseattack.js';
 import { createBaseGuns, spotted } from './baseguns.js';
 import { createBaseStands } from './basestands.js';
 import { createDropships, createLanding, landingWaves } from './dropships.js';
@@ -57,16 +57,12 @@ const TOLD_BEFORE = 15;
 export const leftAtTower = (ship, now) => ship.alive && ship.atTower !== undefined && now - Math.max(ship.atTower, ship.spottedAt ?? -Infinity) > ON_TOWER.after - TOLD_BEFORE;
 const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
 
-/** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */
-export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 4 + Math.floor((s - 4) / 2)));
-export const DROPS_MOST = 8;
-
 /**
  * The attack on `base` by navy `by` at `sector`. `world`: `{ sim, emit, clear, dropship, fly(role, count) (a group of theirs, the ships that came),
  * down(ship) (one destroyed) }` and what createBaseGuns, createBaseStands and createVehicles ask for (`open` is the last's `clear`). `quiet`: nobody
  * comes. `step(dt)` each step.
  */
-export function createBaseFight(world, { seed, sector, by, base, quiet = false }) {
+export function createBaseFight(world, { seed, sector, by, base, from = null, quiet = false }) {
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
   const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), guns = createBaseGuns(world, { base, broken });
   const mix = roleMix(sector, null, 1, { [by]: 1 }), fliers = [], landings = [], waves = landingWaves(drops(sector));
@@ -95,7 +91,7 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
   function sendWave() {
     const on = [...LANDINGS];
     for (let n = waves[wave++]; n > 0; n--) {
-      const [at] = on.splice(rng.int(0, on.length - 1), 1), k = { ...createLanding({ x: at.x, z: at.z }), on: at, squad: null };
+      const [at] = on.splice(from ? on.findIndex(({ id }) => id === from[landings.length % from.length]) : rng.int(0, on.length - 1), 1), k = { ...createLanding({ x: at.x, z: at.z }), on: at, squad: null };
       landings.push(k);
       ships.send(k);
     }

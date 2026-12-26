@@ -28,6 +28,8 @@ import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
+import { QUIET, quieter } from './base.js';
+import { angered, attackCard, comesAt, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -91,9 +93,9 @@ export const WAVE_TWISTS = Object.freeze(['elite', 'bounty', 'ambush', 'salvage'
 
 /**
  * Whether a card or a run's sector (`{ mix, capital, battle }`) is an ordinary sector, a solo or a squadron one: not an
- * objective, a capital raid, a fleet battle or a squadron duel (none of which has a boss come, whatever its card drew).
+ * objective, a capital raid, a fleet battle, a squadron duel or an attack on your base (none of which has a boss come, whatever its card drew).
  */
-export const isOrdinary = (x) => !x.capital && !x.battle && !isObjective(x.mix) && !x.mix?.duel;
+export const isOrdinary = (x) => !x.capital && !x.battle && !isObjective(x.mix) && !x.mix?.duel && !isBaseFight(x.mix);
 /** Whether a card or a run's sector is an ordinary one with a boss to end it (see isOrdinary). */
 export const bossSector = (x) => isOrdinary(x) && Boolean(x.boss);
 
@@ -119,6 +121,9 @@ const joining = (home) => (home?.lost ? null : capitalPerks(home ?? AS_BUILT).od
 
 /** A drawn card's territory as a solo sector from the same draw (see territoryFor), kept off the card the route returns. */
 const SOLO_AT = Symbol('solo territory');
+
+/** Whether the run's sector is a planet of the route's: your own base's is none. */
+const routePlanet = (run) => run.planet && !isBaseFight(run.mix);
 
 /**
  * The next sector's cards, one for each way the route can go: 2, or from THIRD_CARD_FROM 3 with THIRD_CARD_ODDS, each
@@ -155,7 +160,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home) 
     const j = rng.int(0, i);
     [envs[i], envs[j]] = [envs[j], envs[i]];
   }
-  const allowed = k >= PLANET_FROM && !run.planet;
+  const allowed = k >= PLANET_FROM && !routePlanet(run);
   const planets = Array.from({ length: count }, () => allowed && rng.chance(PLANET_ODDS));
   const due = allowed && k - 1 - Math.max(run.lastPlanet, PLANET_FROM - 1) >= PLANET_DUE;
   if (due && !planets.includes(true)) planets[rng.int(0, count - 1)] = true;
@@ -810,9 +815,9 @@ export function planWaves(rng, s, environment = null, {
  * `hires` is who else of your side's roster may be hired for a sector from your capital's bay (squadron.js hiresFor).
  * `capital` is your side's capital as it was left (capitalstate.js shipIn), a navy's: the run holds its state from here (`home`).
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
- * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). `voyage` is the story as you have it (voyage.js voyageFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
+ * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). `voyage` is the story as you have it (voyage.js voyageFor). `base` is your base as saved (base.js), the run's own from launch as `home` is; with none nobody comes for it. What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT, voyage = null) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT, voyage = null, base = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -858,7 +863,13 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     took: Object.fromEntries(consumables.map(({ id, count }) => [id, count])), // what the run took from the stock at launch
     stowed: {},    // consumables collected with no room in the carry, `{ [id]: count }`, for the stock when the run banks
     spent: 0,      // credits paid in the warp shop, taken from what the run earns when it banks (see runCredits)
-    base: null,    // your base as this run has changed it (see visit.js baseOf), or null while it stands as saved
+    base,          // your base as this run has it (see visit.js baseOf), or null for as it is saved
+    wrath: null,   // the navy on its way to your base, `{ by, at }`, the sector it comes at (see baseattack.js), or null
+    warped: false, // this sector is left through its gate, and what it leads to is known (see atWarp)
+    attack: null,  // the attack on your base offered at this warp: its card (see baseattack.js attackCard), or null
+    fight: null,   // the attack on your base this sector is (its card's `fight`), till it is settled
+    held: null,    // how the last attack on it ended, `{ by, fell, broken }`, told in this sector, or null
+    attacksHeld: 0, // attacks on your base beaten, each a point of mastery and two of standing more than the clear
     baseSpent: 0,  // credits paid there, less what was salvaged there: below 0 when that came to more
     ship,          // the ship flown now (a change of ship aboard changes it), which each sector's mastery goes to
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
@@ -893,7 +904,7 @@ const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) =>
  * The run back at the start of its sector, on its space leg, with `changes` (a twist, a seed: debug): what its legs
  * since banked (see foldLeg) is dropped, so a sector flown again counts once.
  */
-export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: 'space', carry: null, snared: false, deadShip: false, ...changes });
+export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: run.fight ? 'surface' : 'space', carry: null, snared: false, deadShip: false, ...changes });
 
 /** A jump trap (the jump trap design) comes only from this sector… */
 export const TRAP_FROM = 4;
@@ -938,16 +949,63 @@ const twistPaid = (run, sim) => {
 };
 
 /**
- * The run after warping out of `sim`'s sector by `card` (one of routeCards(run)): the card's sector (a planet sector
+ * The run as `sim`'s sector is left through its gate, before the next is chosen (the home-planet design's §4): the fight over your
+ * base settled, if this was one, and the attack offered now, if one comes for the next sector (`attack`, a card beside routeCards').
+ * The same however often it is asked: once `warped`, nothing you do at your base on a visit changes what comes.
+ */
+export function atWarp(run, sim) {
+  if (run.warped) return run;
+  const now = baseSettled(run, sim), k = run.sector + 1;
+  const comes = run.wrath?.at === k && worthTaking(now.base);
+  return { ...now, warped: true, attack: comes ? attackCard({ seed: run.seed, k, curve: curveAfter(run), by: run.wrath.by }) : null };
+}
+
+/** The attack offered beside `cards`, the route's, for `run` at its warp, or null: choosing it leaves the count of battles offered as they do. */
+export const attackBeside = (run, cards) => run.attack && { ...run.attack, battleOffered: cards[0].battleOffered };
+
+/** The run with the fight over your base settled as it stands in `sim`, or, never begun (you left on the way there), as it goes with nobody there. */
+function baseSettled(run, sim) {
+  if (!run.fight) return run;
+  const { base, ...held } = sim.baseFight ? sim.baseFight.settle() : settleAlone(run.base, run.fight);
+  return { ...run, fight: null, base, held };
+}
+
+/** The run with the attack offered at its warp skipped: your base has held it off by itself (§5). */
+function skipped(run) {
+  const { base, ...held } = settleAlone(run.base, run.attack.fight);
+  return { ...run, attack: null, base: { ...base, quiet: QUIET }, held };
+}
+
+/** `run` with its base a sector nearer to the next attack; its tower fallen in this one, the quiet begins with the next. */
+const sectorOn = (run) => (run.base && !run.held?.fell ? { ...run, base: quieter(run.base) } : run);
+
+/** Who comes for your base after `sim`'s sector, the run already gone from it (`now`, its attack settled): whoever still does, or one you hurt in it. */
+function wrathAfter(run, sim, now) {
+  if (run.wrath) return run.wrath.at > run.sector + 1 ? run.wrath : null;
+  if (!run.base || !sim.cleared) return null;
+  const by = angered({ sector: run.sector, side: run.side, boss: bossSector(run) ? run.boss : null, territory: run.territory, capital: run.capital, beaten: run.battle && battleEnd(sim) === 'won' ? run.battle.rival : null });
+  return by && { by, at: comesAt(run.sector, now.base.quiet) };
+}
+
+/**
+ * The run after warping out of `sim`'s sector by `card` (one of routeCards(run), or the attack offered beside them): the card's sector (a planet sector
  * or not, from its space leg) with its boss and twist, and the score, kills, defeats, hull and consumables carried on
  * (and those stowed, see endRun); what the sector's twist paid is banked, and its mastery credited to the ship flying
  * (see creditMastery). A running overcharge or scan ends at the warp.
  */
-export function advanceRun(run, sim, card) {
+export function advanceRun(flown, sim, card) {
   const { hull, hullMax } = sim.player.dmg;
-  const trap = snared(run, card);
+  const run = atWarp(flown, sim), trap = snared(run, card), here = sectorOn(run);
+  const { base, held } = card.fight ? { base: { ...here.base, quiet: QUIET }, held: null } : here.attack ? skipped(here) : { base: here.base, held: null };
   return entering({
     ...run,
+    base,
+    held,
+    warped: false,
+    attack: null,
+    fight: card.fight ?? null,
+    wrath: wrathAfter(run, sim, here),
+    attacksHeld: attacksHeld(run, sim),
     brood: settled(run.brood, sim, true),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],
     rack: sim.rack?.guns ?? run.rack ?? null,
@@ -969,8 +1027,8 @@ export function advanceRun(run, sim, card) {
     twistCredits: run.twistCredits + twistPaid(run, sim),
     rescueCredits: run.rescueCredits + sim.rescue,
     route: [...run.route, card.index],
-    lastPlanet: run.planet ? run.sector : run.lastPlanet,
-    leg: trap ? 'trap' : 'space',
+    lastPlanet: routePlanet(run) ? run.sector : run.lastPlanet,
+    leg: trap ? 'trap' : card.leg ?? 'space',
     carry: null,
     snared: trap,
     deadShip: deadShipAt(run, card),
@@ -1006,11 +1064,11 @@ export function advanceRun(run, sim, card) {
 /**
  * The boss-less ordinary sectors in a row once the run flies `card` (see BOSSLESS_MAX): one more for a boss-less
  * ordinary sector, none after a boss sector, a capital raid or a fleet battle (each ends on a boss or a capital), and
- * as many as before for an objective sector or a squadron duel. A run made before the count was kept has none.
+ * as many as before for an objective sector, a squadron duel or an attack on your base. A run made before the count was kept has none.
  */
 function bosslessAfter(run, card) {
   if (isOrdinary(card)) return card.boss ? 0 : (run.bossless ?? 0) + 1;
-  return isObjective(card.mix) || card.mix.duel ? (run.bossless ?? 0) : 0;
+  return isObjective(card.mix) || card.mix.duel || isBaseFight(card.mix) ? (run.bossless ?? 0) : 0;
 }
 
 /**
@@ -1082,8 +1140,8 @@ export function foldLeg(run, sim, leg) {
  */
 export function sectorOptions(run, { biome = null } = {}) {
   const seed = run.sectorSeed, voyage = voyageHere(run);
-  let surface = null;
-  if (run.planet && run.leg === 'surface') {
+  let surface = run.fight ? { biome: 'base' } : null;
+  if (!run.fight && run.planet && run.leg === 'surface') {
     const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
@@ -1104,6 +1162,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       radio: airOf(run),
       // A capital raid is flown solo: the brood stays out of it, as a squadron does.
       brood: run.brood && !run.capital ? sectorBrood(run.brood.members, run.brood.slots) : null,
+      ...(run.fight && { fight: { ...run.fight, base: run.base } }),
       seeded: run.seeds.length > 0, // a run with a pod in hand finds no more
       rack: run.rack,
       ...(voyage && { voyage }),
@@ -1202,8 +1261,11 @@ export const runCredits = (run, sim) => net(earnings(run, sim));
 export function masteryGained(run, sim) {
   const defeated = addCounts(run.defeated, sim.defeated);
   const bosses = [...Object.keys(BOSS_FROM), ...Object.values(RAIDED)].reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0); // a capital crippled counts as a boss downed
-  return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses;
+  return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses + attacksHeld(run, sim);
 }
+
+/** The attacks on your base the run has beaten if it ends now in `sim`'s sector: each worth a boss downed, and a point of standing more. */
+const attacksHeld = (run, sim) => run.attacksHeld + (sim.cleared && isBaseFight(run.mix) ? 1 : 0);
 
 /** The squadron sectors the run has cleared if it ends now in `sim`'s sector: those behind, and this one once cleared. */
 const squadronsCleared = (run, sim) => run.squadronsCleared + (sim.cleared && isSquadron(run.mix) ? 1 : 0);
@@ -1277,7 +1339,7 @@ const SECTOR_STANDING = 2;
  * sectors design), its Bloom incursions' over again at INCURSION_PAY (the incursion design, §3), and for each fleet battle won what makes it BATTLE_STANDING times a cleared sector's (the fleet
  * battles design, §6: its clear and its rival capital are in masteryGained).
  */
-const standingGained = (run, sim) => masteryGained(run, sim) + squadronsCleared(run, sim) + objectivesWon(run, sim)
+const standingGained = (run, sim) => masteryGained(run, sim) + squadronsCleared(run, sim) + objectivesWon(run, sim) + attacksHeld(run, sim)
   + Math.ceil((INCURSION_PAY - 1) * incursionStanding(run, sim)) // over the whole run, so two halves make one point
   + (BATTLE_STANDING - 1) * SECTOR_STANDING * Object.values(battlesWon(run, sim)).reduce((n, k) => n + k, 0);
 
@@ -1296,8 +1358,11 @@ function sectorOutcome(run, sim) {
   return end ? { kind: 'battle', won: end === 'won' } : null;
 }
 
-/** Whether leaving now would lose the run's fleet battle, not yet decided (see battleEnd): the pause screen says so. */
-export const leavingLoses = (run, sim) => Boolean(run.battle) && !sim.battleOver && battleEnd(sim) === 'lost';
+/**
+ * Whether leaving now would lose the run's fleet battle, not yet decided (see battleEnd), or your base's tower, under half its hull
+ * with the attack on it not beaten (see basefight.js settle): the pause screen says so.
+ */
+export const leavingLoses = (run, sim) => (run.battle ? !sim.battleOver && battleEnd(sim) === 'lost' : Boolean(run.fight && sim.baseFight) && !sim.baseFight.over && sim.baseFight.towerShare() < 0.5);
 
 /**
  * What the run would do to the war if it ended now in `sim`'s sector: the summary's war line (see campaign.js
@@ -1366,7 +1431,8 @@ function masteryLine(mastery, ship, gained) {
  */
 export function endRun(flown, sim, progress) {
   if (flown.over) return null;
-  const run = { ...flown, spent: flown.spent - (sim.ordersOwed?.() ?? 0) };
+  const left = baseSettled({ ...flown, spent: flown.spent - (sim.ordersOwed?.() ?? 0) }, sim), here = sectorOn(left);
+  const run = here.attack ? skipped(here) : here; // an attack offered and not flown is skipped
   const score = sim.score;
   const e = earnings(run, sim);
   const war = bankWar(progress.war, run, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side), sim.player.alive === false);
@@ -1385,7 +1451,7 @@ export function endRun(flown, sim, progress) {
       ...progress, credits: progress.credits + credits + pods.paid, best, war: war.war,
       // The brood as the run leaves it: only a cleared sector feeds it and counts toward a regrowth.
       brood: pods.brood,
-      base: run.base ?? progress.base,
+      base: run.base ? { ...run.base, starts: progress.base.starts } : progress.base, // the take-offs flown are the save's alone
       stock: bankStock(progress.stock, run.took, sim.player.consumables, addCounts(run.stowed, sim.stowed)),
       defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
@@ -1407,7 +1473,7 @@ export function endRun(flown, sim, progress) {
       word: wordOf(run, sim),
       pods: pods.lines,
       capital: broken.length > 0 ? { design: CAPITALS[run.side], broken } : null,
-      ...baseLine(sim.baseFight),
+      ...((run.held ?? sim.baseFight) && { base: run.held ?? toldOf(sim.baseFight) }),
     },
   };
 }
@@ -1468,11 +1534,10 @@ function mergeWord(saved) {
     : null;
 }
 
-/** What a summary says of a run that ended in an attack on your base: `{ base: { by, fell, broken } }`, or nothing. */
-function baseLine(fight) {
-  if (!fight) return null;
+/** What a summary says of an attack on your base, `{ by, fell, broken }`: how it stands, as you leave it. (Debug's, which the run knows nothing of.) */
+function toldOf(fight) {
   const { by, fell, broken } = fight.settle();
-  return { base: { by, fell, broken } };
+  return { by, fell, broken };
 }
 const mergeBaseLine = (b) => (isRecord(b) && SIM_SIDES.includes(b.by) ? { base: { by: b.by, fell: b.fell === true, broken: cleanAmount(b.broken) } } : null);
 

@@ -300,6 +300,9 @@ export function fall(base, by) {
   return { ...now, fell: by, quiet: QUIET };
 }
 
+/** `base` with one more sector flown: one nearer to when an attack may come, and what brought its tower down forgotten by then. */
+export const quieter = (base) => (base.quiet > 0 ? { ...base, quiet: base.quiet - 1, fell: base.quiet > 1 ? base.fell : null } : base);
+
 // ---------- the save ----------
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

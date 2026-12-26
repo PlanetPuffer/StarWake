@@ -50,7 +50,8 @@ import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { createBaseTerrain } from './baseground.js';
-import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPS_MOST, FIGHT_START, createBaseFight, towerFire } from './basefight.js';
+import { DROPS_MOST } from './baseattack.js';
+import { DROPSHIP_FIRE, DROPSHIP_HULL, FIGHT_START, createBaseFight, towerFire } from './basefight.js';
 import { STAND_IN } from './standins.js';
 import { SIEGE, baseFire, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
@@ -2288,7 +2289,7 @@ export function createSim({
       arms: vehicleArms(createRng(seed).fork('base arms')),
       open: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
       fly: (role, count) => sim.spawnGroup(role, undefined, count, undefined, undefined, { side: by }),
-    }, { seed, sector: curve, by, base: attack.base, quiet: attack.quiet });
+    }, { seed, sector: curve, by, base: attack.base, from: attack.from, quiet: attack.quiet });
   }
 
   /**
