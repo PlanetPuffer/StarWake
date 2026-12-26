@@ -230,16 +230,21 @@ export const CLUSTER_SLACK = 1e-6;
  */
 export function clustersOf(hull) {
   if (hull.clusters) return hull.clusters;
-  const leaves = [], nodes = [];
+  const leaves = [], nodes = [], leafAt = new Map();
   const split = (list) => {
-    const node = leafOf(list), whole = list.length > CLUSTER_MOST;
+    const node = { min: null, max: null, spread: 1, solids: null, leaf: leaves.length, end: 0, past: 0 };
     nodes.push(node);
-    node.leaf = leaves.length;
-    if (whole) halve(list);
-    else leaves.push(node);
+    if (list.length > CLUSTER_MOST) {
+      const [a, b] = halve(list);
+      Object.assign(node, { min: a.min.clone().min(b.min), max: a.max.clone().max(b.max), spread: Math.max(a.spread, b.spread) });
+    } else {
+      Object.assign(node, leafOf(list));
+      for (const s of list) leafAt.set(s, leaves.length);
+      leaves.push(node);
+    }
     node.end = leaves.length;
     node.past = nodes.length;
-    if (whole) node.solids = null; // its halves' own
+    return node;
   };
   const halve = (list) => {
     const lo = new Vector3(Infinity, Infinity, Infinity), hi = new Vector3(-Infinity, -Infinity, -Infinity);
@@ -249,11 +254,10 @@ export function clustersOf(hull) {
     }
     const size = hi.sub(lo), axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
     const sorted = [...list].sort((p, q) => p.center[axis] - q.center[axis]), half = sorted.length >> 1;
-    split(sorted.slice(0, half));
-    split(sorted.slice(half));
+    return [split(sorted.slice(0, half)), split(sorted.slice(half))];
   };
   split(hull.solids);
-  const of = hull.solids.map((s) => leaves.findIndex((l) => l.solids.includes(s)));
+  const of = hull.solids.map((s) => leafAt.get(s));
   return (hull.clusters = { leaves, of, nodes });
 }
 

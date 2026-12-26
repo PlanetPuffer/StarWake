@@ -160,3 +160,20 @@ test('a sloped block a point is known to be too far from is told so, and is othe
   }
   assert.ok(skipped > 100, `${skipped} left unmeasured`);
 });
+
+test('the way out of a sloped block at a point outside it is straight away from the nearest of it, off its edges and corners too', () => {
+  const rng = createRng(6).fork('ways'), p = new Vector3(), n = new Vector3();
+  let off = 0;
+  for (const spec of BASTION.solids.filter((s) => s.type === 'hull')) {
+    const s = makeSolid(spec);
+    for (let i = 0; i < 60; i++) {
+      p.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).multiplyScalar(1.2 * s.extent).add(s.center);
+      const gap = solidOut(s, p, n);
+      if (gap <= 0) continue;
+      off++;
+      const on = solidGap(s, p.addScaledVector(n, -gap));
+      assert.ok(Math.abs(on) < 1e-4, `${gap.toFixed(2)} back along the way out it is ${on.toFixed(3)} off`);
+    }
+  }
+  assert.ok(off > 1000, `${off} outside`);
+});

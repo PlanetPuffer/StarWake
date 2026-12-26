@@ -274,3 +274,26 @@ For whoever cuts the release: a **minor** version. Both ships and one finisher c
 - The Talon: raid times and damage taken with its moved guns and emitters, which are further off than the Hive-ark's (34 to 122).
 - The Talon's couplings have no places yet, and when its shutters open in a fight is not settled.
 - The Talon's upgrades have not been tried against its plates, beyond the room round the gun platforms.
+
+## Built: the Axe's hull (step 1)
+
+The Bastion's plan, drawing and solids are one set of stations (`src/gen/capitals/bastionhull.js`): 173 convex blocks, 119,000-odd triangles on High. Every place below is there. What was decided on the way:
+
+- **The middle claws are short.** The great claws over the furnace stand at both ends of the cleft; those between are cut down, so that a dive at the forge from over either flank clears them by more than a ship's own size.
+- **The fore fire control hangs under the bow** (0, -70, -431), on the raked face of the chin, not on the bow's plate (0, 31, -394), where a raid reached it ten seconds too soon. **The coolant stacks face across the cleft and half up**, so they are hit from in it or over it.
+- **The cover did not change.** `coverlanded` read 1.57 a second landed where the old ship read 0.80, with the same guns seeing as much. Its pilot has no hand on the throttle and drifts into the ship: the old box threw it 900 clear, the new cleft holds it by the guns, and the fight with it. Braked (`--still`) the two land the same. The difficulty model's `COVER_LANDED` (0.78) was measured with the drifting pilot and is left as it was.
+- **Lightness.** Middle L* of the half over the backdrop: 47 to 53 on its lit sides, 32 on its shaded side (it was 26; the Arsenal reads 32 and the Dreadnought 19). It gives off 0.49 of its own paint for that, so its shaded side is now the lighter of the two capitals': a test that held it darker than the Meridian went, as the approved picture is a light ship.
+- **Barrels are 45 to 68 long** (they were 60 and up): longer ones would cross the claws.
+- **The step.** 173 solids are tested in boxes in halves of halves, and a shot's foes in boxes, so a battle tests fewer of both than before the new ship.
+
+| Gate | Old ship | Now |
+|---|---|---|
+| Raid, stock / half / maxed / missiles / scatter, seconds (18 seeds) | 140 / 92 / 93 / 88 / 114 | 131 / 97 / 92 / 91 / 116 |
+| Fleet battles won by the Hegemony, average hands (240 seeds) | 107, margin -0.021 | 101, margin -0.035 (each within 0.012) |
+| Nobody flying, the Hegemony (120 seeds) | 37, margin -0.012 | 43, margin -0.015 |
+| Average hands, the Compact (120 seeds) | 80 | 86 |
+| Nobody flying, the Compact (120 seeds) | 76, margin +0.009 | 92, margin +0.022 (its rival's small guns fall a little sooner) |
+| Weak hands, both sides (120 seeds) | 37, margin -0.144 | 29, margin -0.167 (each within 0.016) |
+| Cover landed a second, pilot braked (24 seeds) | 1.36 | 1.32 |
+
+The rows for nobody flying and for the Compact were flown with the coolant tilted 0.6 up, not the 0.45 it has.

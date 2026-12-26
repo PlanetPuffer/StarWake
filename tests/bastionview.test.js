@@ -1,6 +1,6 @@
 // How the Bastion is drawn (see src/render/capital.js and the capital ships design's "Built: PR 3"): from its own
 // solids and the fittings on them (none standing far off the hull), at the Meridian's standard of detail, in its own
-// graphite, bronze and amber, its forge glowing; its bay doors a draw of their own, each two halves that slide apart
+// iron grey and orange, its forge glowing; its bay doors a draw of their own, each two halves that slide apart
 // into the decks over and under its bay as the sim opens it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

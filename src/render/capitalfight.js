@@ -75,7 +75,7 @@ function shellGeometry() {
 
 const _corner = new THREE.Vector3();
 /** Places on the faces of `solids` (in their section's frame) its fires burn at, the same every time. */
-function fireSpots(solids) {
+export function fireSpots(solids) {
   return Array.from({ length: FIRE_SPOTS }, (_, i) => {
     const s = solids[Math.floor(scatter(i + 3) * solids.length)], r = (k) => scatter(i * 7 + k) * 2 - 1;
     const p = new THREE.Vector3();
@@ -86,9 +86,10 @@ function fireSpots(solids) {
       const a = scatter(i * 7 + 1) * Math.PI * 2;
       p.set(Math.cos(a) * s.radius, Math.sin(a) * s.radius, r(3) * s.half);
     }
-    else if (s.type === 'hull') { // on one of its corners' faces, between three of them
-      const at = (k) => s.corners[Math.floor(scatter(i * 7 + k) * s.corners.length)];
-      for (const k of [1, 2, 3]) p.addScaledVector(_corner.fromArray(at(k)), 1 / 3);
+    else if (s.type === 'hull') { // on one of its faces, somewhere between that face's corners
+      const faces = s.planes.map(([x, y, z, d]) => s.corners.filter((c) => Math.abs(c[0] * x + c[1] * y + c[2] * z - d) < 1e-3)).filter((f) => f.length > 2);
+      const on = faces[Math.floor(scatter(i * 7 + 1) * faces.length)], share = on.map((_, k) => scatter(i * 7 + 2 + k) + 0.1), all = share.reduce((sum, x) => sum + x, 0);
+      on.forEach((c, k) => p.addScaledVector(_corner.fromArray(c), share[k] / all));
     } else {
       const face = i % 3;
       p.set(r(1) * s.half[0], r(2) * s.half[1], r(3) * s.half[2]);

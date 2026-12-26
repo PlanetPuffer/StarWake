@@ -1,5 +1,5 @@
 // The Bastion's plan (see src/gen/capitalplan.js and docs/superpowers/specs/2026-11-26-capital-ships-design.md §1 and
-// "Built: PR 3"): the Hegemony's capital, about 900 long and bulky, a terraced fortress with armoured hangar bays on
+// "Built: PR 3"): the Hegemony's capital, about 900 long and bulky, an ironclad with armoured hangar bays on
 // both flanks behind doors, a forge core glowing in a cleft across its back and a bow in three steps
 // (docs/superpowers/specs/2026-12-24-capital-look-design.md); the same field names as
 // the Meridian's, so whatever reads a capital's plan reads either.
@@ -79,7 +79,7 @@ test('every gap seen in it can be flown: between its stacks, either side of its 
   }
 });
 
-test('its eight hangar bays, the Meridian\'s size, sit in armoured sponsons on both flanks, each a real opening behind its door', () => {
+test('its eight hangar bays, the Meridian\'s size, sit in both flanks under their shelves, each a real opening behind its door', () => {
   assert.equal(BASTION.bays.length, 8);
   assert.equal(BASTION.doors.length, BASTION.bays.length, 'a door at every bay');
   assert.ok(BASTION.bays.some((b) => b.open[0] > 0) && BASTION.bays.some((b) => b.open[0] < 0), 'on both flanks');
@@ -121,7 +121,7 @@ test('its main batteries are named mounts, each a solid turret with solid barrel
   assert.equal(new Set(names).size, names.length, 'every mount name unique');
 });
 
-test('a terrace battery stands on each sponson roof, naming the two bays whose doors it guards', () => {
+test('a terrace battery stands on the shelf over each two bays, naming the two bays whose doors it guards', () => {
   const terraces = BASTION.mounts.filter((m) => m.kind === 'terrace');
   assert.equal(terraces.length, BASTION.bays.length / 2);
   assert.ok(terraces.every((m) => m.doors.length === 2));

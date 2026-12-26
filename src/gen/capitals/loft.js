@@ -9,7 +9,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** `keys` ([z, half width, top, bottom, x, y], z rising) at `z`, straight between them. */
-export function keyAt(keys, z) {
+function keyAt(keys, z) {
   let i = 0;
   while (i < keys.length - 2 && z > keys[i + 1][0]) i++;
   const [a, b] = [keys[i], keys[i + 1]], t = Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0])));

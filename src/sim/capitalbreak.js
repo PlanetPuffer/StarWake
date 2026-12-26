@@ -2,7 +2,7 @@
 // the wreck system. Over BREAKUP_TIME a chain of blasts runs from its core out toward both ends, or down
 // its length after its finisher (chaseBlasts); then its hull splits
 // into the wreck system's cut for a capital (WRECK_CHUNKS.capital cells along its length, see wreck.js cutSeeds), each
-// solid of its plan going to the cell whose seed is nearest its centre; the Hive-ark into the hulls it was bound of. Each section keeps its solids, so it is solid
+// solid of its plan going to the cell whose seed is nearest its centre; the Hive-ark goes into the hulls it was bound of and the Bastion into its pieces. Each section keeps its solids, so it is solid
 // as it is drawn: ships are pushed out of it, shots stop on it and NPCs steer round it, as a capital's hull. Sections
 // drift apart and tumble slowly, and are gone after a capital hulk's life (HULK_LIFE.capital), no longer solid over
 // its last HULK_FADE while the view shrinks them away. Every draw is from the stream it is handed, so it is the same
@@ -93,8 +93,8 @@ function slices(cap, solids, rng) {
 
 /**
  * `cap`'s hull (what is left of it) split into sections, from `rng` (see the header), each with id from `newId()` (see
- * cutSection), flying off from the ship's middle. A ship whose solids name the hulls it is made of (the Hive-ark) comes
- * apart into those hulls instead; its `core`, what grew between them, is left drifting where it was.
+ * cutSection), flying off from the ship's middle. A ship whose solids name the pieces it is made of (the Hive-ark, the Bastion) comes
+ * apart into those instead; the Hive-ark's `core`, what grew between them, is left drifting where it was.
  */
 export function splitCapital(cap, rng, newId) {
   const solids = cap.solids ?? cap.plan.solids;

@@ -338,7 +338,7 @@ test('the alarm shows only round its bays and its bridge, and clear of the bronz
   for (const plan of PLANS) {
     const rows = strips(buildCapitalMesh(plan, 'high')), alarm = rows.filter((r) => r.alarm);
     const bridge = plan.solids.find((s) => s.part === 'bridge');
-    const near = (r, c, half) => [0, 1, 2].every((k) => Math.abs(r.middle.getComponent(k) - c[k]) <= half[k] + (k ? 22 : 46));
+    const near = (r, c, half) => [0, 1, 2].every((k) => Math.abs(r.middle.getComponent(k) - c[k]) <= half[k] + (k || plan === MERIDIAN ? 22 : 46));
     assert.ok(alarm.length >= plan.bays.length, `${plan.name}: ${alarm.length} alarm rows`);
     if (plan === MERIDIAN) assert.ok(alarm.length < rows.length / 2, `${plan.name}: most rows carry none`);
     for (const r of alarm) assert.ok(near(r, bridge.center, bridge.half) || plan.bays.some((b) => near(r, b.center, b.half)), `${plan.name}: an alarm at ${r.middle.toArray().map(Math.round)}`);

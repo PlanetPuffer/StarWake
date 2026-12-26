@@ -8,6 +8,7 @@ import { hypot2, hypot3 } from './hypot.js';
 
 const AXES = ['x', 'y', 'z'];
 const _p = new Vector3();
+const _away = new Vector3(); // hullGapAt's: the way out
 const _a = new Vector3();
 const _b = new Vector3();
 const _m = new Matrix4();
@@ -69,10 +70,11 @@ function faceOut({ planes }, o) {
 /**
  * How far `o`, in its frame, is out of hull `s` (in it, how far from its nearest face, negative): off a face, or off an
  * edge. The face it is furthest out of is the only one it can be straight over, and it is no nearer than that: Infinity,
- * its edges unmeasured, where that is `most` or farther.
+ * its edges unmeasured, where that is `most` or farther. The way there from the nearest of it goes into `_away`.
  */
 function hullGapAt(s, o, most) {
   const { planes, edges } = s, face = faceOut(s, o), d = planes[face] * o.x + planes[face + 1] * o.y + planes[face + 2] * o.z - planes[face + 3];
+  _away.fromArray(planes, face);
   if (d <= 0) return d;
   if (d >= most) return Infinity;
   if (within(planes, o.x - planes[face] * d, o.y - planes[face + 1] * d, o.z - planes[face + 2] * d)) return d;
@@ -80,7 +82,11 @@ function hullGapAt(s, o, most) {
   for (let i = 0; i < edges.length; i += 6) {
     const x = o.x - edges[i], y = o.y - edges[i + 1], z = o.z - edges[i + 2], u = edges[i + 3], v = edges[i + 4], w = edges[i + 5];
     const t = Math.min(1, Math.max(0, (x * u + y * v + z * w) / (u * u + v * v + w * w)));
-    least = Math.min(least, (x - t * u) ** 2 + (y - t * v) ** 2 + (z - t * w) ** 2);
+    const dx = x - t * u, dy = y - t * v, dz = z - t * w, far = dx * dx + dy * dy + dz * dz;
+    if (far < least) {
+      least = far;
+      _away.set(dx, dy, dz);
+    }
   }
   return Math.sqrt(least);
 }
@@ -130,7 +136,7 @@ export function solidOut(s, p, normal, most = Infinity) {
       for (const k of AXES) if (Math.abs(o[k]) - h[k] > Math.abs(o[axis]) - h[axis]) axis = k;
       normal.set(0, 0, 0)[axis] = o[axis] < 0 ? -1 : 1;
     }
-  } else if (s.type === 'hull') normal.fromArray(s.planes, faceOut(s, o));
+  } else if (s.type === 'hull') normal.copy(_away); // as ownGap left it
   else {
     const rho = hypot2(o.x, o.y);
     const radial = rho > 1e-9 ? _b.set(o.x / rho, o.y / rho, 0) : _b.set(1, 0, 0);

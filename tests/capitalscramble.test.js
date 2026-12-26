@@ -81,6 +81,7 @@ test('the second section calls seven and the third eight, whichever they are', (
   const rang = [];
   for (const s of [2, 0, 1]) rang.push(...typed(graze(sim, opener(cap, s)), 'alarm').map((e) => e.count));
   assert.deepEqual(rang, [6, 7, 8]);
+  for (const e of fightersOf(sim, cap)) e.alive = false; // the patrol: one of it hurt, repaired and sent out again would count as called
   const { out } = launches(sim, cap, 60);
   assert.equal(out.length, 21);
   assert.equal(out.filter((o) => o.role === 'tether').length, 1);

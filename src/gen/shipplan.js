@@ -49,7 +49,7 @@ export const ROLE_RADIUS = {
   ghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1], // …and the Ghost's, a fighter
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
   // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick,
-  // the Bastion's terrace battery on a sponson roof 64 across, a fire-control node and a coolant line. Its guns are few
+  // the Bastion's terrace battery on a shelf over its bays, a fire-control node and a coolant line. Its guns are few
   // and big (the capital raid design, §2). Its guns, and a leviathan's, a maelstrom's and
   // a dreadnought's small parts, are sized to be seen and hit from attack range (tests/tools/partkill.mjs) and to fit
   // (tests/partsfit.test.js).

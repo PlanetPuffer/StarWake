@@ -13,20 +13,12 @@ Spec: `docs/superpowers/specs/2026-12-24-capital-look-design.md`, steps 1 (hull,
 
 Solids, parts, main batteries' models, doors, bays, windows, traffic, dock views, all twelve improvements (the gantries stand on the shelves at z -222 and 228), the finisher.
 
-## Step 1: left
+The gates, before and now, and the rulings: the spec's "Built: the Axe's hull (step 1)".
 
-- Three gates have moved, all to be brought back by the places of guns and parts, not by a band:
+Two seeded battle tests fail by the luck of their seeds, not by a rate that moved, and are left as they are for a ruling:
 
-  | | Before | Now |
-  |---|---|---|
-  | Your Bastion's cover landed a second (`coverlanded --seeds 6`) | 0.80 | 1.57 |
-  | Fleet battles won by the Hegemony, average hands, of 60 (unaided) | 32 (21) | 17 (17) |
-  | The same by the Compact | 38 (36) | 38 (45) |
-  | Raid, stock / half / fully upgraded / missiles / scatter, seconds | 138 / 92 / 94 / 88 / 116 | 120 / 83 / 77 / 74 / 102 |
-
-  The raid's bands in the difficulty model have not moved (`raidband.mjs`). Lifted 4 off the plate, its small guns see 75 to 100 in 100 of their sky; the old ones saw about 70. Its other parts were not measured that way.
-- Not run: `gpuframe` with a battle in view, `jumpframes`, `stepcost` (57 solids became 173), `simtrace`, `modelcheck`, `mapshapes.mjs`, `curve.test.js`.
-- The spec's "Built" section, and a fresh review of the whole difference.
+- `battlemodel.test.js`, the sample of eight: weak hands won 0, at least 1 asked. Over 120 battles they win 24% (31% with the old ship).
+- `battlesim.test.js`, the turning point: one elite leader out by 154 s in seed 1, 2 asked. Over seeds 2 to 13 the old ship fails it 3 times in 12, the new one 5.
 
 ## Step 2
 
