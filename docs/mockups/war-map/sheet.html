@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>The sheet: today's map, then A to C</title>
+<style>body{margin:0;width:1400px;background:#0b0f18;color:#fff;font:700 34px "Chakra Petch",Arial,sans-serif}p{margin:0;height:50px;line-height:50px;padding-left:16px}div{width:1400px;background-repeat:no-repeat}.t{display:flex;align-items:center;gap:28px;height:432px}.t div{width:720px;height:432px;flex:none}</style>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&display=swap" rel="stylesheet"><body></body>
+<script>
+const dir = new URLSearchParams(location.search).get('dir'), crop = (n, x, y, w, k) => `background-image:url("${dir}/${n}.png");background-size:${1600 * k}px;background-position:${-x * k}px ${-y * k}px;`;
+const k = 1400 / 960;
+document.body.innerHTML = `<div class="t"><div style='${crop('today', 312, 189, 680, 720 / 680)}'></div>Today</div>` +
+  [['A', 'A · Star chart: who holds what, your trail', 110], ['B', 'B · Table of light: the same, in depth', 146], ['C', 'C · View ahead: the choices, large', 112]].map(([n, t, y]) => `<p>${t}</p><div style='height:${n === 'B' ? 712 : 750}px;${crop(n, 177, y, 960, k)}'></div>`).join('');
+window.ready = true;
+</script>
