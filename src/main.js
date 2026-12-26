@@ -292,12 +292,26 @@ function shipAtBase() {
   return at;
 }
 
-/** What the hangar just bought for your base, stood there a part of a frame at a time, and drawn once it is whole. */
+let standing = false; // whether a purchase is being stood on your base
+/**
+ * What the hangar just bought for your base, stood there a part of a frame at a time, and drawn once it is whole. Bought
+ * while one is under way, it waits its turn: starting at once would finish the other in one go.
+ */
 function standBought() {
-  const steps = base.showing(sceneOf(progress.base));
+  if (standing) return;
+  standing = true;
+  let of = progress.base, steps = base.showing(sceneOf(of));
   const more = () => {
-    if (!workOn(steps, 4).done) requestAnimationFrame(more);
-    else if (mode === 'hangar') frame(0, 1);
+    if (workOn(steps, 4).done) {
+      if (of === progress.base) {
+        standing = false;
+        if (mode === 'hangar') frame(0, 1);
+        return;
+      }
+      of = progress.base;
+      steps = base.showing(sceneOf(of));
+    }
+    requestAnimationFrame(more);
   };
   requestAnimationFrame(more);
 }

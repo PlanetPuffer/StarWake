@@ -254,7 +254,10 @@ export function* buildBase(gfx) {
       return under;
     },
     finish,
-    solids: () => buildSolids(terrain, [...pieces.values()].map((p) => p.points), [...pieces.values()].flatMap(({ site }) => [...site.guns.map(({ x, y, z }) => [x, y, z, 5]), ...site.ships.map(({ at: [x, y, z] }) => [x, y, z, 4])])),
+    solids() {
+      finish(); // what is solid is what was bought, though it was still being stood
+      return buildSolids(terrain, [...pieces.values()].map((p) => p.points), [...pieces.values()].flatMap(({ site }) => [...site.guns.map(({ x, y, z }) => [x, y, z, 5]), ...site.ships.map(({ at: [x, y, z] }) => [x, y, z, 4])]));
+    },
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
       for (const { meshes } of pieces.values()) for (const m of meshes) m.renderOrder = order(m, camera);

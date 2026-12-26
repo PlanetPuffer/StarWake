@@ -143,9 +143,11 @@ test('a purchase stood in steps and overtaken by the next, or by a run, is whole
     assert.equal(meshes(base), fresh(more));
     assert.ok(steps.next().done, 'the steps overtaken have nothing left to do');
   }
-  const base = inOneGo(buildBase(stubGfx().gfx));
-  base.show(FREE_START);
-  base.showing(walled).next();
-  base.rest();
-  assert.equal(base.state, walled);
+  for (const overtake of [(base) => base.rest(), (base) => base.solids()]) {
+    const base = inOneGo(buildBase(stubGfx().gfx));
+    base.show(FREE_START);
+    base.showing(walled).next();
+    overtake(base);
+    assert.equal(base.state, walled);
+  }
 });
