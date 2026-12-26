@@ -985,6 +985,18 @@ Rulings:
   the side away from the sun on the pale landing ground: 4 to 14% near black, L* 44 to 60, 14 to 21 off the ground's own tone (a convoy's floor is 15: the Compact's tank and
   siege gun are at it).
 
+### The dropships in the fight
+
+**Built.** An attack's dropships are `planLander` (`gen/shipplan.js`: radius 45, foot 17), worn and lit as big ships are, solid by their own hull, flying or landed; the older dropship is the Bloom
+pilot's landing force's alone. `sim/lander.js` is what one is in the fight: `ship.lander` holds how far it is open (`act`), its `cargo` and the parts shot `off` it.
+
+- **Landing** (`sim/dropships.js`, given a `stand`): `glide`, `settle`, `unload`, `shut`, `lift`. It comes in along the way its load will drive, opens over 1.5 s standing, and shuts when the last of them
+  is clear, not after a set time: about 15 s on the ground for the Hegemony's (one behind another), 9.5 for the Compact's (abreast). The Bloom pilot's is as it was.
+- **The load** (`sim/vehicles.js`) drives out of it down its ramp, in turn, and does not fire till it is out.
+- **Parts** come off when the hits near one add up to its share of the hull (`HOLDS`: a gun 0.12, a fan 0.18, an engine 0.22, the jaw 0.3, the deck 0.4). A gun off is silent; the Hegemony's roof gun
+  does not fire low ahead over its open jaw. The Compact's deck shot off before its load is out takes the load with it, paid as if destroyed (`spill`), and the dropship lifts and fights on.
+- **Shot down** it breaks in its own three pieces (`cuts`), falls, and lies burning on the ground (`render/fallen.js`).
+
 ### The stalkers, the fourth vehicle: models only
 
 The owner, 26 December: "have the stalker as a fourth vehicle (use the current one for hegemony and make one for compact)"; of three drawings for the Compact's, "Let's do H
