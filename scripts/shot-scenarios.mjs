@@ -2541,7 +2541,7 @@ const PARTS_HEAL = ({ side, sector }) => {
   return [
     ...launchRun(side, sector), ...invincible,
     { call: JUMP(sector, changes, `true`) }, { call: FLY_UNTIL('sim.time > 0.4 && !sim.opening') }, near,
-    { call: `(() => { const { sim } = starwake, { parts } = sim.capitals.find((c) => c.side !== sim.ship.side), p = ${hurt}; p.dmg.hull = 0.33 * p.dmg.hullMax; p.hurtAt = sim.time - 6; return 'hurt'; })()` },
+    { call: `(() => { const { sim } = starwake, { parts } = sim.capitals.find((c) => c.side !== sim.ship.side), p = ${hurt}; p.dmg.hull = 0.33 * p.dmg.hullMax; p.hurtAt = sim.time - 16; return 'hurt'; })()` },
     near, { shot: '1-hurt' }, QUIET(3), near, { shot: '2-healing' }, PASS(20), near, { shot: '3-later' },
   ];
 };

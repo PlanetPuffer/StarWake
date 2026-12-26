@@ -6,7 +6,7 @@ import { createCrewLook } from '../src/render/capitalcrew.js';
 import { messageFor } from '../src/ui/messages.js';
 import { HEAL_RATE, HEAL_WAIT } from '../src/sim/partsheal.js';
 import { battleDesign } from '../src/sim/battle.js';
-import { MENDING } from '../src/sim/battlerepairs.js';
+import { MENDING, raise } from '../src/sim/battlerepairs.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
 import { DT, controls } from './simkit.js';
@@ -103,6 +103,32 @@ test('bought repairs stay as they were: a part back at half its hull heals back 
   q.hurtAt = sim.time;
   rest(sim, HEAL_WAIT + 3);
   near(share(q), 0.5, 'back to half', 1e-9);
+});
+
+test('a part the drones raised at half its hull heals back to half', () => {
+  const { sim, ours } = quiet(), p = engine(ours);
+  bombed(sim, p);
+  assert.equal(p.alive, false);
+  raise(sim, p, 0.5, false, () => {});
+  rest(sim, HEAL_WAIT + 5);
+  assert.equal(share(p), 0.5, 'no further');
+  p.dmg.hull = p.dmg.hullMax * (0.5 - HEAL_RATE);
+  rest(sim, 3);
+  near(share(p), 0.5, 'back to half', 1e-9);
+});
+
+test("once either capital's bar is down nothing heals", () => {
+  for (const who of ['ours', 'theirs']) {
+    const caps = quiet(), { sim } = caps, both = [caps.ours, caps.theirs].map(engine);
+    for (const p of both) p.dmg.hull = 0.5 * p.dmg.hullMax;
+    rest(sim, 0.5);
+    assert.ok(both.every((p) => p.healing));
+    caps[who].hullBar.hp = 0;
+    const was = both.map(share);
+    rest(sim, 0.5);
+    assert.ok(both.every((p) => !p.healing), who);
+    assert.deepEqual(both.map(share), was);
+  }
 });
 
 test("a raid's parts do not heal, and no battle has the Hive-ark in it, which grows back by its own rule", () => {

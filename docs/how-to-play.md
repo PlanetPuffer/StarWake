@@ -333,9 +333,9 @@ launch, and comes back at half its hull; a patch gives 2% of the hull bar at onc
 weak and does nothing, and if the enemy breaks it again the repair is lost and half its price comes back. Three a battle,
 one at a time, the second at half as much again and the third at twice the price. The rival buys none.
 
-In a fleet battle the damaged parts of both capitals heal, slowly: one that nothing has hit for 10 seconds gets its hull
-back bit by bit, up to what it came into the battle with (a repaired part, up to what the repair gave it), and any hit stops
-it. So finish what you start. A part that is destroyed stays destroyed, unless you pay for its repair.
+In a fleet battle the damaged parts of both capitals heal, slowly: one that nothing has hit for 20 seconds gets its hull
+back bit by bit, up to what it came into the battle with (a repaired part, up to what the repair gave it), and any hit that
+hurts it stops it. So finish what you start. A part that is destroyed stays destroyed, unless you pay for its repair.
 
 What is broken of your capital when a battle is decided stays broken after it. So does one part of it if your run ends in a
 sector where it stands, before you clear it. The dock's **Capital** tab shows it: bays (one order fewer a sector), defences, engines (it joins
