@@ -406,6 +406,27 @@ test("the lance's readout: the charge ring to its charge time, then the overchar
   assert.deepEqual(chargeState(kit), { charge: 1, over: 0, charged: true, full: false }, 'no band to fill without an overcharge');
 });
 
+test('an edge arrow points at the middle of a Swarm behind you, though its command drones are dark', async () => {
+  const { installDom } = await import('./domkit.js');
+  const { arena } = await import('./simkit.js');
+  const { PerspectiveCamera, Vector3 } = await import('three');
+  installDom();
+  document.body.toggleAttribute = () => {};
+  Object.assign(globalThis.window, { innerWidth: 1280, innerHeight: 720 });
+  const { createHud } = await import('../src/ui/hud.js');
+  const root = document.createElement('div'), hud = createHud(root), sim = arena();
+  const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
+  const pointing = () => {
+    hud.update(sim, view, new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6), 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [] });
+    return root.querySelectorAll('.arrow').filter((e) => e.getAttribute('class').split(' ').includes('arrow-boss') && e.style.display !== 'none').length;
+  };
+  assert.equal(pointing(), 0);
+  sim.spawnBoss(new Vector3(0, 0, 450), 'droneswarm');
+  sim.boss.arrival = 0;
+  assert.ok(sim.boss.split.bodies.every((b) => b.hidden));
+  assert.equal(pointing(), 1);
+});
+
 test('the hull\'s word reads ACID while a boss\'s acid is on you', async () => {
   const { installDom } = await import('./domkit.js');
   const { arena } = await import('./simkit.js');

@@ -1,160 +1,360 @@
-// The Swarm as drawn (see sim/droneswarm.js): its drones all in one instanced mesh, their guns' lights in another, and a
-// command drone's own mesh. A first, plain drawing, kept in this one file for the look to replace
-// (docs/superpowers/specs/2026-12-24-swarm-design.md §9, §11).
+// The Swarm as drawn (docs/superpowers/specs/2026-12-24-swarm-design.md; its sim: sim/droneswarm.js). Its drones are one
+// instanced mesh, the pieces of those just shot among them, and all their lights another (swarmlook.js); a command drone is
+// a mesh of its own, and the ship that brings them a warship (warship.js) while it is there.
+// What is told by light, and nothing else is lit: a gun that is about to fire; an order running out from each command drone
+// through its own; the cage's way out, by the drones along its lip and a light that runs over the ball toward it; and the
+// news of a command drone's fall, putting its drones' lights out as it reaches them.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { COMMAND_UNIT, DRONE_UNIT, LAUNCH_SHIP } from '../gen/warships/swarm.js';
+import { SWARM } from '../sim/droneswarm.js';
+import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
+import { LAUNCH } from '../sim/launchship.js';
+import { slideOffset } from './arrival.js';
+import { get, peek, use, want } from './kitbuild.js';
+import { WRECK_LIFE, commandLights, droneLights, hullMaterial, lightsMaterial, pixelAt, swarmPaints, wreckPaint } from './swarmlook.js';
+import { HARD_GLOW, SEAL_GLOW } from './tells.js';
+import { createWarship } from './warship.js';
 
-const PAINT = { body: 0x93abd6, accent: 0xb8802a, dark: 0x3e4e6a, metal: 0xa8bde4 };
-const GUN_GLOW = 0xff8a30, LANTERN = 0xffffff, LANTERN_DARK = 0x2a3550, SEAL = 0x9fd8ff, HARD = 0xffb060;
-const DRONE_SCALE = 1.5, COMMAND_SCALE = 1.35, FAST = 70; // a drone faster than this faces the way it flies
-const NOSE = new THREE.Vector3(0, 0, -1), AXIS = new THREE.Vector3(0.4, 1, 0.3).normalize();
+const DRONE = Object.freeze({ swarm: 'drone' }), COMMAND = Object.freeze({ swarm: 'command' }), LAUNCHER = Object.freeze({ warship: LAUNCH_SHIP });
+const WRECKS = 60;       // the most drones breaking up at once; past that the oldest goes at once
+const BLASTS = 6;        // of those that die in a frame, so many go up in a flash and smoke; the rest only spark
+const FAST = 60;         // a drone faster than this faces the way it flies
+const TURN = 9;          // how fast it comes round to where it should look (a share of the way a second)
+const TUMBLE = 5, DRIFTS = 0.7; // how fast one knocked loose turns over, and one adrift (radians a second)
+const ORDER = 190, BAND = 26; // an order runs out through its drones this fast (u/s), a band of light so deep
+const LIP = [0.02, 0.2]; // the cage's lip: its drones this far past the edge of the opening (radians)
+const CHASE = 0.55, CHASED = 0.3; // the light that runs over the cage to its way out: times a second, and how wide a band (radians)
+const DIES = 0.35;       // a drone's lights flicker for so long before they go out
+const UNLIT = 0.3;      // a command drone's lantern while it is dark
+const LAMP_LEAD = 0.45;  // a column of the launch ship's cells lights this long before it empties
+const WARM = 4;          // frames all of it is seen to, too small to see, before it is met: it is on the graphics card then
+const TINY = 1e-6;
+const NOSE = new THREE.Vector3(0, 0, -1), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0);
+const clamp = (x) => Math.min(1, Math.max(0, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 
-/** A box of `size` at `pos`, painted `color`. */
-function box(size, pos, color) {
-  const g = new THREE.BoxGeometry(...size).translate(...pos), c = new THREE.Color(color), n = g.attributes.position.count;
-  g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
-  return g;
-}
+/** Ask for its hulls to be built (kitbuild.js) ahead of its arrival. */
+const wantAll = () => { for (const spec of [DRONE, COMMAND, LAUNCHER]) want(spec, true); };
 
-function merged(boxes) {
-  const g = mergeGeometries(boxes);
-  for (const b of boxes) b.dispose();
-  return g;
-}
-
-const paintMaterial = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 });
-
-/** A drone: a block with a gun out ahead and a pod on a rod at each corner. */
-const droneGeometry = () => merged([
-  box([1.15, 1.15, 1.9], [0, 0, 0.1], PAINT.body),
-  box([1.3, 1.3, 0.3], [0, 0, 0.35], PAINT.accent),
-  box([0.4, 0.4, 2.2], [0, 0, -1.7], PAINT.dark),
-  box([0.62, 0.62, 0.34], [0, 0, -2.85], PAINT.metal),
-  ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].flatMap(([x, y]) => [
-    box([1, 0.14, 0.14], [x * 0.95, y * 0.75, 0.2], PAINT.metal),
-    box([0.74, 0.74, 1.7], [x * 1.55, y * 1.2, 0.25], PAINT.body),
-    box([0.46, 0.46, 1.1], [x * 1.55, y * 1.2, 1.55], PAINT.dark),
-  ]),
-]);
-
-/** A command drone's mesh: a lantern between two plates, a big pod at each corner, an aerial frame and masts. */
-export function commandDroneMesh() {
-  const mesh = new THREE.Group(), paint = paintMaterial(), lantern = new THREE.MeshBasicMaterial({ color: LANTERN_DARK });
-  const hull = new THREE.Mesh(merged([
-    ...[-2.1, 2.1].map((z) => box([3.7, 3.7, 1], [0, 0, z], PAINT.body)),
-    ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].flatMap(([x, y]) => [
-      box([2.1, 2.1, 5.2], [x * 4.5, y * 3.5, 0.4], PAINT.body),
-      box([2.3, 2.3, 0.8], [x * 4.5, y * 3.5, -0.6], PAINT.accent),
-      box([1.3, 1.3, 1.6], [x * 4.5, y * 3.5, 3.8], PAINT.dark),
-      box([3, 0.35, 0.35], [x * 2.6, y * 2.6, 0], PAINT.metal),
-    ]),
-    ...[-1, 1].flatMap((s) => [box([14.8, 0.2, 0.2], [0, s * 6.4, 0], PAINT.metal), box([0.2, 12.8, 0.2], [s * 7.4, 0, 0], PAINT.metal), box([0.3, 7, 0.3], [0, s * 6.5, 0], PAINT.dark)]),
-  ]), paint);
-  const geo = new THREE.OctahedronGeometry(2.2, 1);
-  const lamp = new THREE.Mesh(geo, lantern);
-  mesh.add(hull, lamp);
-  mesh.scale.setScalar(COMMAND_SCALE);
-  let lit = false;
+/** A command drone of `side`'s, drawn: as a ship is, for actors.js to place, light (`setLit`), brace and break up. */
+export function commandDroneMesh(side = null) {
+  const mesh = new THREE.Group(), built = get(COMMAND, true), paints = swarmPaints(side), paint = hullMaterial(paints), glow = lightsMaterial(paints.fire);
+  const hull = new THREE.Mesh(built.geometry, paint), lights = new THREE.Mesh(commandLights(), glow), u = paint.userData.u;
+  use(built);
+  hull.userData.paintOf = wreckPaint(built.geometry, paints);
+  lights.userData.paintOf = () => false; // no part of its wreck
+  lights.frustumCulled = false; // never smaller than a pixel or two
+  mesh.add(hull, lights);
+  mesh.scale.setScalar(COMMAND_UNIT);
+  let lit = UNLIT, to = UNLIT;
   mesh.userData = {
-    setLit(on) {
-      if (on === lit) return;
-      lit = on;
-      lantern.color.setHex(on ? LANTERN : LANTERN_DARK);
-    },
-    /** Its hull hardening (`glow` 0 to 1) or sealed, as a boss's seams. */
-    setBrace(glow, sealed, flare) {
-      paint.emissive.setHex(sealed ? SEAL : HARD);
-      paint.emissiveIntensity = glow * 0.5 * flare;
+    /** Its lantern: burning while it can be marked. */
+    setLit(on) { to = on ? 1 : UNLIT; },
+    setBrace: (level, sealed = false, flash = 1) => u.uBrace.value.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(0.6 * level * flash),
+    /** This frame: how hard it flies, `flare` an order just given, `pixel` as uPixel. */
+    look(dt, fly, flare, pixel) {
+      lit += (to - lit) * (1 - Math.exp(-dt * (to > lit ? 9 : 4)));
+      u.uLantern.value = lit * (1.5 + 1.6 * flare);
+      glow.uniforms.uLantern.value = lit * (0.75 + 0.6 * flare);
+      glow.uniforms.uPixel.value = pixel;
+      for (const l of [u.light.value, glow.uniforms.light.value]) l.set(0, 0, fly, 1);
     },
     setEngines() {},
     setGlow() {},
     setCloak() {},
     dispose() {
-      hull.geometry.dispose();
-      geo.dispose();
+      use(built, -1);
+      lights.geometry.dispose();
       paint.dispose();
-      lantern.dispose();
+      glow.dispose();
     },
   };
   return mesh;
 }
 
-/** The drones of `sim.swarm`, drawn into `group`; a puff from `effects` where each dies. `update(alpha)` a frame. */
-export function createDroneSwarmView(sim, group, effects) {
-  let shown = null, body = null, lamp = null, seen = 0;
-  const geos = { body: droneGeometry(), lamp: new THREE.BoxGeometry(0.75, 0.75, 0.75) };
-  const mats = { body: paintMaterial(), lamp: new THREE.MeshBasicMaterial({ color: GUN_GLOW }) };
-  const m = new THREE.Matrix4(), at = new THREE.Vector3(), dir = new THREE.Vector3(), q = new THREE.Quaternion(), size = new THREE.Vector3();
+/** A launch ship of `side`'s in `group`: `{ ship, from, sliding, carry, pose(t) }`, `pose` as it stands `t` seconds into its stay; the rest is its streak's. */
+function launchView(side, group) {
+  const ship = createWarship(LAUNCH_SHIP, { paints: swarmPaints(side).accent === swarmPaints(null).accent ? {} : { accent: swarmPaints(side).accent, fire: swarmPaints(side).fire } });
+  const columns = LAUNCH_SHIP.fittings.map((f) => ship.fittings[f.name]);
+  group.add(ship.object);
+  return {
+    ship, from: new THREE.Vector3(), sliding: false, carry: 0,
+    pose(t) {
+      columns.forEach((c, i) => {
+        const goes = LAUNCH.first + (i / (columns.length - 1)) * (LAUNCH.last - LAUNCH.first);
+        c.heat = 0.06 + 0.26 * smooth((t - goes + LAMP_LEAD) / LAMP_LEAD) * (1 - smooth((t - goes - 0.2) / 0.5));
+      });
+      ship.pose();
+      ship.flame.userData.set(t < LAUNCH.leaves - 0.5 ? 0.5 : 0.5 + 1.1 * smooth((t - LAUNCH.leaves + 0.5) / 0.7));
+    },
+  };
+}
 
-  function meshes(N) {
-    remove();
-    body = new THREE.InstancedMesh(geos.body, mats.body, N);
-    lamp = new THREE.InstancedMesh(geos.lamp, mats.lamp, N);
-    body.name = 'swarm drones';
-    lamp.name = 'swarm guns';
-    for (const x of [body, lamp]) {
-      x.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      x.frustumCulled = false;
+/**
+ * The drones of `sim.swarm` and what brings them, drawn into `group`, what comes of them through `effects`; `meshOf(ship)`
+ * a command drone's mesh. `want(side)` as it is said to be on its way; `update(alpha, dt, behind)` a frame, `behind` how
+ * far what is drawn is behind the sim (s); `draw(camera, height)` as it is seen.
+ */
+export function createDroneSwarmView(sim, group, effects, { meshOf = () => null, ripple = () => {} } = {}) {
+  let shown = null, set = null, launch = null, warming = null, pixel = 0.002;
+  const wrecks = Array.from({ length: WRECKS }, (_, i) => ({ age: Infinity, seed: (i * 0.6180339887) % 1, at: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion() }));
+  let nextWreck = 0;
+  const m = new THREE.Matrix4(), at = new THREE.Vector3(), dir = new THREE.Vector3(), up = new THREE.Vector3(), q = new THREE.Quaternion(), to = new THREE.Quaternion(), size = new THREE.Vector3(DRONE_UNIT, DRONE_UNIT, DRONE_UNIT);
+  const none = new THREE.Vector3(), slide = new THREE.Vector3(), nose = new THREE.Vector3(), from = new THREE.Vector3();
+
+  /** The meshes of `N` drones flown by `side`: `{ hulls, lights, light, broken, … }`. */
+  function meshes(N, side) {
+    const built = get(DRONE, true), paints = swarmPaints(side), most = N + WRECKS;
+    const light = new THREE.InstancedBufferAttribute(new Float32Array(4 * most), 4), broken = new THREE.InstancedBufferAttribute(new Float32Array(2 * most), 2);
+    const share = (geometry) => { // the shape that is kept, with what is each drone's own
+      const g = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(geometry.attributes)) g.setAttribute(name, a);
+      g.setIndex(geometry.index);
+      return g;
+    };
+    use(built);
+    const shape = share(built.geometry).setAttribute('light', light).setAttribute('broken', broken), points = droneLights().setAttribute('light', light);
+    const hulls = new THREE.InstancedMesh(shape, hullMaterial(paints), most), lights = new THREE.InstancedMesh(points, lightsMaterial(paints.fire), most);
+    lights.instanceMatrix = hulls.instanceMatrix;
+    hulls.name = 'swarm drones';
+    lights.name = 'swarm lights';
+    for (const a of [hulls.instanceMatrix, light, broken]) a.setUsage(THREE.DynamicDrawUsage);
+    for (const x of [hulls, lights]) {
+      x.count = 0;
+      x.boundingSphere = new THREE.Sphere();
       group.add(x);
     }
+    return {
+      N, hulls, lights, light, broken, built, side,
+      turn: new Float32Array(4 * N), was: new Uint8Array(N), // how each looks, and what it was a frame ago
+      dispose() {
+        use(built, -1);
+        for (const x of [hulls, lights]) {
+          group.remove(x);
+          x.material.dispose();
+          x.dispose();
+        }
+        // Only what is its own: the rest is the kept shape's.
+        points.dispose();
+        for (const name of Object.keys(shape.attributes)) if (name !== 'light' && name !== 'broken') shape.deleteAttribute(name);
+        shape.dispose();
+      },
+    };
   }
 
-  function remove() {
-    for (const x of [body, lamp]) {
-      if (!x) continue;
-      group.remove(x);
-      x.dispose();
-    }
-    body = lamp = null;
+  function clear() {
+    set?.dispose();
+    set = null;
+    dropLaunch();
+    for (const w of wrecks) w.age = Infinity;
   }
+  function dropLaunch() {
+    launch?.ship.dispose();
+    launch = null;
+  }
+
+  /** All of it drawn too small to see for a few frames, so nothing is made ready on the card as it is met. */
+  function warm() {
+    if (!warming) return;
+    if (!warming.set) {
+      if (![DRONE, COMMAND, LAUNCHER].every((spec) => peek(spec, true))) return;
+      warming.set = meshes(1, warming.side);
+      warming.launch = launchView(warming.side, group);
+      warming.command = commandDroneMesh(warming.side);
+      warming.set.hulls.count = warming.set.lights.count = 1;
+      warming.set.hulls.setMatrixAt(0, m.makeScale(TINY, TINY, TINY));
+      warming.set.light.setXYZW(0, 1, 0, 1, 1);
+      for (const o of [warming.launch.ship.object, warming.command]) o.scale.setScalar(TINY);
+      group.add(warming.command);
+      for (const o of [warming.set.hulls, warming.set.lights, warming.launch.ship.object, warming.command]) o.traverse((x) => { x.frustumCulled = false; });
+      warming.left = WARM;
+      return;
+    }
+    if (--warming.left > 0) return;
+    cool();
+  }
+  function cool() {
+    if (warming?.set) {
+      warming.set.dispose();
+      warming.launch.ship.dispose();
+      group.remove(warming.command);
+      warming.command.userData.dispose();
+    }
+    warming = null;
+  }
+
+  /** Where drone `i` of `s` should look, into `to`: down its flight if it flies fast, else where its shape has its gun. */
+  function facing(s, i, speed) {
+    const F = s.formOf[s.wing[i]], shape = s.state[i] === 4 ? 'ram' : F.shape; // one come to ram turns its nose on you
+    up.copy(UP);
+    if (speed > FAST) dir.set(s.vx[i], s.vy[i], s.vz[i]);
+    else if (shape === 'wall' || shape === 'spear') { dir.copy(F.way); up.copy(F.up); }
+    else if (shape === 'cage') dir.copy(F.at).sub(at);
+    else if (shape === 'defend') dir.copy(at).sub(F.at);
+    else if (shape === 'loose' || shape === 'gone') return false; // as it is
+    else dir.copy(sim.player.flight.position).sub(at);
+    if (dir.lengthSq() < 1e-6) return false;
+    dir.normalize();
+    if (Math.abs(dir.dot(up)) > 0.98) up.copy(SIDE);
+    to.setFromRotationMatrix(m.lookAt(none, dir, up)); // its nose along `dir`
+    return true;
+  }
+
+  /** How long since wing `w` was told to change, Infinity once that is done. */
+  function ordered(s, w, behind) {
+    const F = s.formOf[w];
+    return F.act === 'form' && F.shape !== 'loose' ? s.time - behind - F.called : Infinity;
+  }
+
+  /** The white light over drone `i` at `at`: an order on its way out, the cage's way out. */
+  function signal(s, i, behind) {
+    if (s.state[i] === 4 || !s.commands[s.wing[i]].ship.alive) return 0; // no order reaches a fallen command drone's: its engines' light stands
+    const F = s.formOf[s.wing[i]], since = ordered(s, s.wing[i], behind);
+    let level = 0;
+    if (since < 3) {
+      const c = s.commands[s.wing[i]], d = Math.abs(at.distanceTo(c.pos) - since * ORDER);
+      if (d < BAND) level = (1 - d / BAND) * (1 - since / 3);
+    }
+    if (F.shape === 'cage') {
+      dir.copy(at).sub(F.at).normalize();
+      const off = Math.acos(clamp((dir.dot(F.gap) + 1) / 2) * 2 - 1), past = off - SWARM.cage.gap;
+      if (past > -0.1 && past < LIP[1]) level = Math.max(level, 0.85);
+      else {
+        const run = Math.PI - ((s.time * CHASE) % 1) * (Math.PI - SWARM.cage.gap);
+        level = Math.max(level, 0.45 * (1 - Math.abs(off - run) / CHASED));
+      }
+    }
+    return level;
+  }
+
+  /** Drone `i` has just died at `at`: its pieces, and what goes with them. */
+  function breakUp(s, i, blast) {
+    const w = wrecks[nextWreck++ % WRECKS], k = 4 * i;
+    w.age = 0;
+    w.at.set(s.px[i], s.py[i], s.pz[i]);
+    w.vel.set(s.vx[i], s.vy[i], s.vz[i]).multiplyScalar(0.6);
+    w.q.set(set.turn[k], set.turn[k + 1], set.turn[k + 2], set.turn[k + 3]);
+    if (blast) effects.pop(w.at, 1.7);
+    else effects.sparks(w.at, false);
+  }
+
+  /** Whether the swarm shown is over, but pieces of it are still in the sky. */
+  const breaking = () => Boolean(shown?.spent) && (wrecks.some((w) => w.age < WRECK_LIFE) || set.was.some((state) => state === 1 || state === 2 || state === 4));
 
   return {
-    update(alpha) {
-      const s = sim.swarm;
+    want(role, side) {
+      if (role !== 'droneswarm') return;
+      wantAll();
+      cool();
+      warming = { side, set: null };
+    },
+    update(alpha, dt, behind) {
+      const s = sim.swarm ?? (breaking() ? shown : null); // its last pieces outlive the fight
+      warm();
       if (s !== shown) {
         shown = s;
-        seen = 0;
-        if (s) meshes(s.N);
-        else remove();
+        clear();
+        if (s) {
+          cool();
+          set = meshes(s.N, s.boss.side);
+          for (let i = 0; i < s.N; i++) set.turn[4 * i + 3] = 1;
+        }
       }
+      // The ship that brings them slides in with all it carries, and out alone.
+      const l = s?.launch ?? null, left = s && s.boss.arrival > 0 ? s.boss.arrival + behind : 0, t = l ? Math.max(0, l.t - behind) : 0;
+      slide.set(0, 0, 0);
+      if (l) {
+        nose.copy(NOSE).applyQuaternion(l.flight.quaternion);
+        launch ??= launchView(s.boss.side, group);
+        const back = slideOffset(left, l.radius), ahead = slideOffset(HYPERSPACE_TIME * smooth((t - LAUNCH.leaves) / (LAUNCH.gone - LAUNCH.leaves)), l.radius);
+        slide.copy(nose).multiplyScalar(-back);
+        const { object } = launch.ship;
+        object.quaternion.copy(l.flight.quaternion);
+        object.position.copy(l.flight.position).addScaledVector(l.flight.velocity, left > 0 ? 0 : -behind).addScaledVector(nose, ahead - back);
+        launch.pose(t);
+        launch.ship.update(dt);
+        if (back > 1 || ahead > 1) {
+          if (launch.sliding) launch.carry = effects.arrivalStreak(launch.from, object.position, 40, launch.carry, back > 1 ? left / HYPERSPACE_TIME : 0.4);
+          launch.sliding = true;
+          launch.from.copy(object.position);
+        } else if (launch.sliding) {
+          launch.sliding = false;
+          effects.arrivalFlash(object.position, 45);
+          ripple(object.position, l.radius * 1.6);
+        }
+      } else if (launch) {
+        effects.arrivalFlash(from.copy(launch.ship.object.position), 45);
+        dropLaunch();
+      }
+      for (const w of wrecks) if (w.age < WRECK_LIFE) w.age += dt;
       if (!s) return;
-      body.visible = lamp.visible = !(s.boss.arrival > 0);
-      for (; seen < s.fallen; seen++) {
-        if (s.fallen - seen > 40) continue; // only the latest, after a long frame
-        const k = (seen % s.N) * 6;
-        at.set(s.downs[k], s.downs[k + 1], s.downs[k + 2]);
-        effects.pop(at, 2.5);
-        effects.sparks(at, false);
-      }
-      const player = sim.player.flight.position;
-      let n = 0, lit = 0;
+
+      let n = 0, blasts = 0;
+      const e = 1 - Math.exp(-TURN * dt), { array: light } = set.light, { array: broken } = set.broken;
       for (let i = 0; i < s.N; i++) {
-        const state = s.state[i];
-        if (state === 0) continue;
+        const state = s.state[i], was = set.was[i], k = 4 * i;
+        set.was[i] = state;
+        if (state === 0) {
+          if (was === 1 || was === 2 || was === 4) breakUp(s, i, blasts++ < BLASTS);
+          continue;
+        }
         at.set(s.ox[i] + (s.px[i] - s.ox[i]) * alpha, s.oy[i] + (s.py[i] - s.oy[i]) * alpha, s.oz[i] + (s.pz[i] - s.oz[i]) * alpha);
-        if (state === 2 || s.thrown[i] > 0) q.setFromAxisAngle(AXIS, sim.time * 4 + i);
-        else {
-          dir.set(s.vx[i], s.vy[i], s.vz[i]);
-          if (dir.lengthSq() < FAST * FAST) {
-            if (s.shape === 'wall') dir.copy(s.way);
-            else dir.copy(player).sub(at);
+        q.set(set.turn[k], set.turn[k + 1], set.turn[k + 2], set.turn[k + 3]);
+        const speed = Math.hypot(s.vx[i], s.vy[i], s.vz[i]);
+        let fly = clamp(speed / SWARM.top), power = 1, white = 0;
+        if (state === 3) { // in its cell, looking out of it
+          l.cell(i, dir, nose);
+          at.add(slide);
+          q.setFromUnitVectors(NOSE, nose);
+          fly = 0.1;
+        } else if (state === 2 || s.thrown[i] > 0) {
+          dir.set(((i * 7) % 5) - 2, ((i * 3) % 5) - 1.5, ((i * 11) % 7) - 3).normalize();
+          q.multiply(to.setFromAxisAngle(dir, (state === 2 ? DRIFTS : TUMBLE) * dt));
+          fly = 0.15;
+          if (state === 2) { // its orders are gone: its lights gutter as the news reaches it, and go out
+            const news = s.news[i] + behind;
+            power = news > DIES ? 1 : news > 0 ? (Math.sin(news * 70 + i) > 0 ? 1 : 0.15) : 0;
+            white = news > 0 && news < DIES ? 0.6 : 0;
           }
-          q.setFromUnitVectors(NOSE, dir.normalize());
+        } else {
+          if (facing(s, i, speed)) q.slerp(to, e);
+          white = signal(s, i, behind);
+          const F = s.formOf[s.wing[i]];
+          if (s.state[i] === 4 ? s.dive[i] > 0 : F.shape === 'spear' && F.act === 'hold' && speed > SWARM.top) fly = 1.5;
         }
-        body.setMatrixAt(n++, m.compose(at, q, size.setScalar(DRONE_SCALE)));
-        const tell = s.tell[i];
-        if (tell > 0) {
-          dir.set(0, 0, -3.1 * DRONE_SCALE).applyQuaternion(q);
-          lamp.setMatrixAt(lit++, m.compose(at.add(dir), q, size.setScalar(0.5 + 1.5 * tell)));
-        }
+        set.turn[k] = q.x; set.turn[k + 1] = q.y; set.turn[k + 2] = q.z; set.turn[k + 3] = q.w;
+        set.hulls.setMatrixAt(n, m.compose(at, q, size));
+        light[4 * n] = s.tell[i]; light[4 * n + 1] = white; light[4 * n + 2] = fly; light[4 * n + 3] = power;
+        broken[2 * n] = 0;
+        n++;
       }
-      body.count = n;
-      lamp.count = lit;
-      body.instanceMatrix.needsUpdate = lamp.instanceMatrix.needsUpdate = true;
+      let far = s.reach + 20;
+      for (const w of wrecks) {
+        if (w.age >= WRECK_LIFE) continue;
+        w.at.addScaledVector(w.vel, dt);
+        far = Math.max(far, w.at.distanceTo(s.bound) + 20);
+        set.hulls.setMatrixAt(n, m.compose(w.at, w.q, size));
+        light.fill(0, 4 * n, 4 * n + 4);
+        broken[2 * n] = Math.max(w.age, 1e-3); broken[2 * n + 1] = w.seed;
+        n++;
+      }
+      for (const x of [set.hulls, set.lights]) {
+        x.count = n;
+        x.boundingSphere.center.copy(s.bound).add(left > 0 ? slide : none);
+        x.boundingSphere.radius = far;
+      }
+      for (const a of [set.hulls.instanceMatrix, set.light, set.broken]) a.needsUpdate = true;
+      for (const c of s.commands) {
+        const since = ordered(s, c.w, behind);
+        meshOf(c.ship)?.userData.look(dt, c.rides ? 0.1 : clamp(c.vel.length() / SWARM.speed), since < 1 ? 1 - since : 0, pixel);
+      }
+    },
+    draw(camera, height) {
+      pixel = pixelAt(camera, height);
+      if (set) set.lights.material.uniforms.uPixel.value = pixel;
     },
     dispose() {
-      remove();
-      for (const x of [...Object.values(geos), ...Object.values(mats)]) x.dispose();
+      cool();
+      clear();
     },
   };
 }

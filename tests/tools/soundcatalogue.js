@@ -16,6 +16,7 @@ import { FLANK } from '../../src/sim/batteries.js';
 import { CAPITAL_ARRIVAL } from '../../src/sim/capital.js';
 import { GEYSER_TELL, GUST_TELL } from '../../src/sim/hazards.js';
 import { LUNGE } from '../../src/sim/lunge.js';
+import { SWARM } from '../../src/sim/droneswarm.js';
 import { BURST } from '../../src/sim/ovarch.js';
 import { STOLEN } from '../../src/sim/rack.js';
 import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
@@ -231,6 +232,33 @@ const music = () => [
   piece('Your hull nearly gone', 'Your hull is at a quarter or less in a fight: the music goes under water and your heart beats', 12, { scene: 'sector', stage: SECTOR.middle }, [[4, 'setHurt', true]]),
 ];
 
+/** The Swarm's, as they come in its fight (audio/swarmear.js): the held ones in their pieces. */
+function swarm() {
+  const hum = (at, seconds, share, from = 1, to = from) => [at, 'swarmHum', { seconds, share, from, to }], hums = (at, n, share) => Array.from({ length: n }, (_, i) => hum(at + i, 1, share));
+  const place = (side, near = 0.7) => ({ near, side, level: 1, theirs: true }), round = (i, n) => place(Math.sin((i / n) * 2 * Math.PI)); // one of `n` places round you
+  const { cage, spear, wall, guns, run: dive } = SWARM, shut = cage.hold - 0.8, shots = 22;
+  return [
+    entry('The Swarm', 'The drones, all of them', 'They are near you: one hum for all of them, louder the nearer', 6.4, hums(0, 6, 1)),
+    entry('The Swarm', 'The drones, few left', 'The same hum with one in five left: its weight is gone', 6.4, hums(0, 6, 0.2)),
+    entry('The Swarm', 'Changing shape', 'A command drone gives the order: three radio ticks, and the hum bends up and settles as they lock in', 6.6, [...hums(0, 2, 1), [2, 'swarmOrders'], hum(2, 1.21, 1, 1, 1.5), hum(3.21, 0.99, 1, 1.5, 1), ...hums(4.2, 2, 1)]),
+    entry('The Swarm', 'The wall lighting, and firing', 'The guns of the wall in front of you light, then all fire at once', 2 * wall.every, [0, wall.every].flatMap((at) => [[at, 'wallLights', wall.tell], [at + wall.tell, 'wallCracks']])),
+    entry('The Swarm', 'The ring’s guns', 'Drones ring you: a tap as each gun lights, from where it is, and its bolt half a second after', 2 * guns.sweep + 1, Array.from({ length: 2 * shots }, (_, i) => [[i * guns.sweep / shots, 'droneTap', round(i, shots)], [i * guns.sweep / shots + guns.tell, 'droneShot', round(i, shots)]]).flat()),
+    entry('The Swarm', 'A stream diving on you', 'One of its streams straightens at you, then lets its missiles go', 3, [[0, 'streamDives'], ...Array.from({ length: dive.missiles }, (_, i) => [dive.lead + i * 0.45, 'rackDrops'])]),
+    entry('The Swarm', 'The spear', 'The hum falls away, half a second of nothing, and it charges', spear.tell + 5, [...hums(0, 2, 1), [2, 'spearDraws', spear.tell], ...Array.from({ length: 5 }, (_, i) => [2 + spear.tell + i * 0.5, 'spearRoars', i === 0])]),
+    entry('The Swarm', 'The cage closing, and shut', 'They close round you from every side; in the last two seconds every gun is lit', cage.hold + 1, [...Array.from({ length: Math.floor((cage.hold - 0.3) / 0.5) }, (_, i) => i * 0.5).flatMap((t) => [-1, 1].map((side) => [t, 'cageCloses', Math.min(1, t / shut), t > cage.hold - cage.all, place(side * (1 - 0.6 * Math.min(1, t / shut)), 0.9)])), [cage.hold - 0.3, 'cageShuts']]),
+    twice('The Swarm', 'Called back to defend', 'You hurt a command drone to half its hull, and the rest rush back to cover it', 'swarmRallies'),
+    run('The Swarm', 'A drone hit', 'You hit a drone', 6, 0.2, 'droneSnap'),
+    entry('The Swarm', 'A hole torn', 'One blow of yours takes three drones or more', 2.6, [0, 1.2].flatMap((at) => [[at, 'droneSnap'], [at, 'droneRip']])),
+    twice('The Swarm', 'Loose drones lighting up to ram', 'A command drone has fallen, and a burst of its drones lights up to ram you', 'burstLights'),
+    entry('The Swarm', 'Loose drones diving, and striking', 'A burst lights up and goes by you; the next one strikes', 5.4, [[0, 'burstLights'], [1.5, 'burstDives', false], [2.8, 'burstLights'], [4.3, 'burstDives', true]]),
+    entry('The Swarm', 'Its end', 'You destroy the last command drone: the hum winds down and stops', 5.4, [...hums(0, 2, 0.4), [2, 'swarmStops', true]]),
+    twice('The Swarm', 'A command drone falling', 'One of the three goes down, and its drones’ lights go out: the hum sags', 'swarmStops', false),
+    twice('The Swarm', 'The launch ship arriving', 'The ship that brings the drones jumps in', 'launchShipIn'),
+    entry('The Swarm', 'The launch ship’s racks emptying', 'It throws its drones out, rack after rack down its side', 3.8, [0, 1, 2].map((i) => [i * 1.18, 'rackEmpties', 0.91, place(0.6 * (i - 1))])),
+    twice('The Swarm', 'The launch ship leaving', 'Empty, it jumps away', 'launchShipOut'),
+  ];
+}
+
 /** The held sounds of flight. */
 const flying = () => [
   entry('Flying', 'Your engine', 'All the time you fly', 4, frames(0, 4, 'setEngine', () => [0.6, false]), { fade: 0.4 }),
@@ -328,6 +356,7 @@ export function catalogue() {
     twice('Warnings', 'A Ghost overshooting you', 'You shook it off, and it goes by you', 'ghostPasses'),
     twice('Blasts and kills', 'A Ghost forced out of the dark', 'You hit it hard enough while it cannot be seen', 'ghostForced'),
     twice('Blasts and kills', 'A Ghost’s end', 'You shoot it down', 'ghostEnds'),
+    ...swarm(),
     twice('Capital ships', 'A broadside', 'A capital ship fires its broadside', 'broadside'),
     twice('Capital ships', 'Broadside shells landing', 'Its shells strike a hull', 'broadsideHit'),
     twice('Capital ships', 'A section breaking off', 'A capital ship loses a section or its core is exposed', 'section'),

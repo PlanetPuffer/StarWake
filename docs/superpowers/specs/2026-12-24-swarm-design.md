@@ -31,7 +31,7 @@ Everything below is written for my picks.
 
 A long flat ship jumps in, drops 180 drones from racks along its sides and jumps out. The drones fly as one. They build a wall, ring
 you, dive on you, charge you or close in round you. Each time they change shape, three bigger drones among them light up. Those give
-the orders. Hit one hard and all the rest rush back to cover it. Kill one and a third of the drones go dark. Kill all three and it
+the orders. Hit one hard and all the rest rush back to cover it. Kill one and its third of the drones come to ram you. Kill all three and it
 is over.
 
 - **You always have two things to shoot**: the mass, which tears wherever you hit it, and the command drones, which end the fight.
@@ -106,8 +106,8 @@ shot that meets one still hurts it, so a good eye can find a dark one early.
 - **Tear the cover off**: with three drones or fewer within 34 of it, it is lit while that lasts.
 - **At half its hull** it calls the rest: **Defend**, once for each of them. It seals for 5 s, as every boss does at a mark. The
   bracket says so as it does for a boss *(Ruling: that rule looks only at the boss itself today, and must learn these three)*.
-- **When it falls**, its drones lose their orders: their lights go out in a wave from where it was, they drift and break up over
-  about 2 s. The others are loose for 3 s.
+- **When it falls**, its drones come to ram you (see "As command drones fall"). Only with the last one do the lights go out, in a wave from where
+  it was, and the drones drift and break up. After any other fall the rest are loose for 3 s.
 
 **The boss bar** is in three parts, one each: 70% its hull, 30% its drones. So shooting the mass moves the bar too.
 
@@ -153,13 +153,20 @@ A spear never follows a cage, nor a cage a spear. The wall needs 50 drones left,
 
 ## As command drones fall
 
-| Left | Change takes | Drones stray by | Rings, loops | Cage |
-|---|---|---|---|---|
-| 3 | 2.2 s | 1.2 | 3 | Yes |
-| 2 | 2.6 s | 4 | 2 | Yes, with 110 drones left |
-| 1 | 3.1 s | 7 | 1 | No |
+*(The owner, over the earlier design, in which the fight got easier as you won:)* "We can have it where upon each command drone that breaks,
+the drones under its command will attempt to come suicide onto the ship?" Each stage is now more dangerous than the last.
 
-So it does get easier as you win, by design. What keeps the end sharp: with one left its spear and wall still hit for the same.
+| Left | What it flies | Its wings coming to ram |
+|---|---|---|
+| 3 | One shape at a time, neat | None |
+| 2 | Two shapes at once, one to a wing, never the same and never the cage; fewer shots in each | The fallen one's whole wing |
+| 1 | Short shapes, loose ranks, a slower ring of more guns | The fallen one's wing, then 14 of its own at each change, while it keeps enough to Defend |
+
+**Coming to ram.** A wing whose command drone falls does not go dark. Its drones come in nine bursts or fewer, 0.7 s apart, from all round. Each
+burst lights its engines and turns on its mark for 0.8 s, then dives fast on the line it took, led to where you were going, so a boost aside or a turn beats it. One
+that meets a ship bursts on it, once; one that misses burns out. They can be shot on the way, and flak, EMP and your shield work on them. A
+squadmate gets one burst in four, with its warning. Rocks and hulks stop them. The wing is spent in about 7 s; the command drone's hull still
+has to be shot, so waiting wins nothing. **With the last one down the fight is won: nothing rams, and the lights go out** *(Ruling)*.
 
 # 6. The launch ship
 
@@ -173,7 +180,7 @@ to drop more, as a hole you tore should stay torn.*
 # 7. The end
 
 The last command drone goes up as a boss does, in the middle of what is left *(Ruling)*. Then nothing flies the rest: the lights go out in a wave
-outward from the blast, and the drones coast on in the dark, turning slowly, and break up one by one over about 5 s. They cannot hurt you, not even if
+outward from the blast, and the drones coast on in the dark, turning slowly, and break up one by one over about 5 s. Those coming to ram go dark with the rest. They cannot hurt you, not even if
 you fly into one, and the sector counts as won at that last command drone's fall.
 
 # 8. Words and sound
@@ -404,6 +411,108 @@ A shape flown, holding straight / heeding:
 How long it lasts, the middle of five fights: with the stock ship 128, 192 and 212 s at sectors 5, 8 and 12 (139, 210 and 281
 before this PR); half upgraded 50, 56 and 64 s.
 
+## PR 4: its look, its launch ship and its end
+
+Still from its debug key and Encounters page only. `npm run shot -- swarm-red|swarm-dark|swarm-bright --sheet` shows it.
+
+- **The machines** (`src/gen/warships/swarm.js`), drawn with the ship kit: the drone (about 1,000 triangles), the command
+  drone (3 times its size, a mast, an aerial ring and a white lantern) and the launch ship. Steel, one band of the
+  holder's paint, blue or orange.
+- **Their light** (`src/render/swarmlook.js`, `droneswarmview.js`): pale engines, brighter as they push; a drone about to
+  fire is the brightest thing on it, its engines burning as orange as its gun, so it reads from behind too; the drones
+  round the cage's way out burn white. One mesh for every hull and one for
+  every light.
+- **An order** runs outward through a command drone's drones as a white pulse. When it falls their lights go out in a
+  wave, they coast dark and break in pieces.
+- **The launch ship** (`src/sim/launchship.js`): jumps in side-on 350 to 400 ahead, empties its racks bow to stern, lifts
+  its three command drones off its back, and is gone 5.15 s after it arrives (6 s with its jump). Nothing hurts or marks
+  it, and nothing attacks until it has gone. Your shots stop on it, rocks it touches break, and drones already out can be
+  shot.
+- **The end:** the last command drone goes up as a boss does. The blast of one that falls while others live is
+  smaller, as it is amid drones and near you.
+- **A stream's missiles land in sparks**, as an Arsenal's do: a blast each washed the screen white.
+- **Radar and edge arrow:** a diamond, and an arrow when it is off screen, at the middle of the drones, though every
+  command drone is dark.
+
+*Rulings:* 1,000 triangles a drone, not 840: they cost under 0.6 ms in all and buy shapes that read close by.
+The launch ship comes a little further off than the 330 of §6, so that all of it is in view.
+
+**What is to be heard** (for PR 6) is one event, `swarm`, by its `what`, each with its `pos` and how long it `lasts`:
+
+| `what` | When | Also |
+|---|---|---|
+| `jumpIn` | The launch ship begins to jump in | |
+| `rack` | A rack begins to empty, three in all | `rack`: 0 the bow's, 1, 2 |
+| `jumpOut` | It begins to jump out | |
+| `lightsOut` | A command drone falls and the lights go out from it | `last`: true for the end of it |
+| `change` | The drones are ordered into another shape (from PR 2) | `shape`, `id`; no `lasts` |
+
+GPU milliseconds a frame, 270 drones, before and after this PR (`npm run gpuframe`, budget 12 on High):
+
+| Scene | High | Low |
+|---|---|---|
+| Its racks half empty | 5.2 → 5.8 | 1.0 → 1.6 |
+| The wall, firing | 5.2 → 5.6 | 1.0 → 1.3 |
+| The cage, 20 drones breaking up | 5.2 → 5.4 | 1.6 → 1.2 |
+| A Maelstrom, for comparison | 5.3 → 5.3 | 1.3 → 1.3 |
+
+A step costs 0.17 ms by `tests/droneswarmperf.test.js`, its limit 0.224.
+
+Left for later: the pool, pay, bands and comms lines (5).
+
+## PR 6: its sounds
+
+Every row of §8's table, in `src/audio/swarm.js`, heard by `src/audio/swarmear.js` from the sim's `swarm` events and from how the
+drones stand each frame. Heard from its debug key only until it is in runs; the
+Encounters page is silent, as for every boss.
+
+- **One hum**, whatever the number: pieces of a second or so, each begun where the last one is in its wave (a
+  bend ends in step too), so that they never cancel as they cross. As
+  loud as the nearest drone is near; its low note goes with the drones left, its upper line more slowly, so it thins.
+- **It settles on a note for each shape** *(Ruling)*: the wall, the spear and the cage on its own, the guns 1.19 times that, the run 0.89, Defend 1.33.
+- **Each warning is as long as what it warns of, and none is given of what the shape will not last to do:** the wall's whine ends on the crack; a gun's tap is half a second before
+  its bolt; the dive is heard 0.4 s before its first missile; after the spear's fall there is half a second of nothing.
+- **A warning meant for you is never fainter than 0.3 near**, wherever it is; one meant for a squadmate is only as loud as it is near.
+- **Held sounds stop with what makes them:** the hum, the roar and the cage run on at most one piece (1.3 s), and after the last command
+  drone only the wind-down begins (and the launch ship's jump out, if it is still there).
+
+Different from the table *(Rulings)*:
+
+- The guns' dry tap is the gun **lighting**, not firing, so it is a warning; the bolt itself is a small soft shot after it.
+- Added: a clang when the cage shuts on you, and a hit when the spear or a drone you fly into strikes you.
+- The hum gives way to the spear's roar and to the cage's own closing hum, and takes over as they let go.
+- Drones that break up by themselves after the end are silent.
+
+Left as it was *(not this PR's)*: the wall, the guns and Defend still light a last few guns that the end of the shape cuts off
+before they fire. They are no longer heard; the light itself is for the sim to stop.
+
+**The launch ship and the falls**, from PR 4's events: its jump in, a run of clacks as long as each rack takes to empty, and two locks
+shot home before it jumps out. The ordinary boss arrival is not heard over it. The hum comes up as the drones leave their cells. A command
+drone's fall (`lightsOut`) is a short sag of the hum; the last one's is the long wind-down.
+
+**For the drones that will ram you** (built elsewhere, not in the game yet) the ear already answers `burst` (`pos`, `mate`): engines
+coughing alight over 0.8 s, low and rough where the missile warning is high and clean; and `ram` (`pos`, `struck`, `mate`): a burst going
+by, or striking. At most one tell in 0.4 s and one pass in 0.35 s, however many come.
+
+Measured with `soundcheck.mjs`: the Swarm's fight at its busiest, over the boss's music and a squadron's guns, costs the
+audio thread 2.5 of its yardsticks (at most 3.5).
+
+
+
+## Stages: the command drones' fall
+
+`node tests/tools/swarmfight.mjs minute --sectors 8 --seeds 32`: hull and shield a minute by scripted hands never firing, 25 s with three, two
+and one command drones. Three, two and one command drones at sectors 5, 8 and 12:
+
+| Pilot | Sector 5 | Sector 8 | Sector 12 |
+|---|---|---|---|
+| Sitting still | 1631, 2106, 3183 | 1811, 2896, 3929 | 2269, 3205, 4569 |
+| Holding its course | 1266, 1457, 2050 | 1367, 2009, 2745 | 1404, 2613, 3186 |
+| Circling | 809, 1276, 1474 | 1006, 1423, 1731 | 1022, 2016, 1984 |
+| Heeding | 64, 116, 122 | 68, 135, 246 | 135, 126, 214 |
+
+Moving without dodging lands more than the 500 to 900 a minute first aimed at: each stage must be worse than the first, which is the fight as it
+was. `tests/swarmstages.test.js` holds the rise and the heeding pilot's bounds.
 
 ## PR 5: into the runs
 

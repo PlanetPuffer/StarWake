@@ -5,6 +5,7 @@
 import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
+import { drawCommand, drawDrone } from '../gen/warships/swarm.js';
 import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, raiderSteps, layoutsOf } from '../gen/shipkit/raiders.js';
 import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
@@ -143,8 +144,20 @@ const seatsOf = (made) => [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x,
  */
 function build(spec, fine) {
   if (spec.warship) return shapeSteps(spec.warship); // a boss drawn whole (warship.js), by its design (gen/warships): it has no far one
+  if (spec.swarm) return buildSwarm(spec);
   if (spec.ground) return buildGround(spec, fine);
   return spec.raider ? buildRaider(spec, fine) : buildFitted(spec, fine);
+}
+
+const SWARM = { drone: drawDrone, command: drawCommand };
+/** One of the Swarm's machines (`{ swarm: 'drone' }`, or 'command'), which render/swarmlook.js paints and lights: its geometry alone. */
+function* buildSwarm({ swarm }) {
+  const k = createKit();
+  SWARM[swarm](k);
+  yield;
+  const geometry = yield* k.finishSteps();
+  geometry.computeBoundingSphere();
+  return { users: 0, geometry, flames: null, parts: [] };
 }
 
 const SWEEP = 1.5;  // its guns, lids and jaws reach past where they are drawn as they turn and lift: its sphere allows that much

@@ -655,8 +655,9 @@ export function messageFor(ev, sim) {
     case 'bossWarning': return { turn: turn(BIG, 'bad', BOSS_NAMES[ev.role], 'Inbound') };
     case 'bossArrive': return ev.role === 'droneswarm' ? swarmSays('arrive', sim) : stageNote(ev.role, 1);
     case 'swarm':
-      if (ev.what === 'down') return ev.left > 0 ? swarmSays(ev.left === 2 ? 'two' : 'one', sim, 'good') : null;
-      return ev.first ? swarmSays(ev.shape === 'defend' ? 'cover' : 'orders', sim) : null;
+      if (ev.what === 'burst') return ev.mate ? onMate(ev, sim, 'DRONES') : null;
+      if (ev.what === 'fell') return swarmSays(ev.left === 2 ? 'two' : 'one', sim, 'good');
+      return ev.what === 'change' && ev.first ? swarmSays(ev.shape === 'defend' ? 'cover' : 'orders', sim) : null;
     case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'gunsLaid': return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle (see hud.js broadsideWarning)
     case 'beamCharge': return ev.mate ? onMate(ev, sim, 'BEAM') : { centre: windUp(sim, ev.id, 'BEAM CHARGING', { over: ev.role.toUpperCase() }) };

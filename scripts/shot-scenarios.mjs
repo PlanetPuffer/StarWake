@@ -2869,6 +2869,39 @@ const PRISM_SHOTS = (seed) => (ctx) => [
   { call: FACING({ first: 'ai.next = 99', fire: true, more: 1.1, off: 260, aside: 0.45 }) }, { shot: 'mirrors' },
 ];
 
+/** A sector under sky `seed`, and in it a Swarm come 340 ahead of you (no run meets one yet), half its racks empty. */
+const SWARM_MET = (ctx, seed) => [
+  { call: JUMP(Math.max(8, ctx.sector), JSON.stringify({ planet: false, twist: null, capital: null, battle: null, boss: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seed }), 'true') },
+  { call: `(() => {
+    const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+    sw.loop.setPaused(true); sim.invincible = true; sw.advance(1);
+    for (const e of sim.enemies) e.alive = false;
+    Object.assign(sim, { phase: 'breather', phaseTimer: 1e9, space: null });
+    const home = f.position.clone();
+    const hold = (seconds, way, at = home) => { // you held at 'at', looking along way()
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        f.position.copy(at); f.velocity.set(0, 0, 0);
+        f.quaternion.setFromRotationMatrix(new M().lookAt(new V(), way(), new V(0, 1, 0))); sw.aim.reset(f.quaternion);
+        sw.advance(1 / 60);
+      }
+    };
+    if (!sim.spawnBoss(home.clone().add(new V(0, 0, -340)), 'droneswarm')) return 'FAIL: no Swarm';
+    const s = sim.swarm, to = (p) => () => p.clone().sub(home), beside = (turn) => () => s.gap.clone().applyAxisAngle(new V(0, 1, 0), turn);
+    window.swarm = { s, V, hold, to, beside, shape(name, seconds, way) { s.begin(name); while (s.act === 'form') hold(0.05, way); hold(seconds, way); } };
+    hold(2.6 + sim.boss.arrival, to(s.launch.flight.position));
+    return 'met';
+  })()` },
+];
+const SWARM_SHOTS = (seed) => (ctx) => [
+  ...launchRun(ctx.side, ctx.sector), ...invincible, ...SWARM_MET(ctx, seed), { shot: 'launch-ship' },
+  ...Object.entries({
+    wall: "shape('wall', 2, to(s.at))", guns: "shape('guns', 2, () => new V(0.2, 0.12, -1))", run: "shape('run', 1.6, to(s.paths[0].head))",
+    spear: "shape('spear', 1, to(s.at))", cage: "shape('cage', 3.2, beside(0.45))", 'cage-shutting': 'hold(2, beside(0.6))',
+    defend: "s.begin('defend', s.commands[0]); for (let i = 0; i < 90 || s.act === 'form'; i++) hold(1 / 60, () => new V(0, -10, -150), s.at.clone().add(new V(0, 10, 150)))",
+    'lights-out': "shape('wall', 1, to(s.at)); s.commands[1].ship.alive = false; hold(0.55, to(s.at))",
+  }).flatMap(([name, code]) => [{ call: `(() => { const { s, V, hold, to, beside, shape } = swarm; while (s.launch) hold(0.1, to(s.bound)); ${code}; return '${name}'; })()` }, { shot: name }]),
+];
+
 /** A capital raid on the Hive-ark as sector 8, in a `environment` sector, arrived and alone (see sim/hiveark.js). */
 const HIVE_RAID = (environment) => [
   { call: JUMP(8, JSON.stringify({ planet: false, twist: null, battle: null, boss: null, capital: 'hiveark', territory: { kind: 'rival', sides: ['bloom'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor(environment, 4242) }), `starwake.sim.phase !== 'free'`) },
@@ -4309,6 +4342,10 @@ export const SCENARIOS = {
     [`prism-${sky}`, {
       describe: `the Prism, its three warships locked in one, under a ${sky} sky: whole, its lance warned and fired, its crystals, gliding round to a new side, and your own shots coming back off its mirrors`,
       steps: PRISM_SHOTS(seed),
+    }],
+    [`swarm-${sky}`, {
+      describe: `the Swarm from the seat under a ${sky} sky: its launch ship, each of its six shapes, its cage about to shut, and a command drone's drones going dark`,
+      steps: SWARM_SHOTS(seed),
     }],
   ])),
   batteries: {

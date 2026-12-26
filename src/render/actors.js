@@ -86,6 +86,7 @@ const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws
 const SPIT_CONE = 0.35; // …within this of its line (radians)
 const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's cone (see abilities.js SPIT_CONE)
 const FRAME_BLAST = 3;   // a frame of launch doors has its own blow besides (ribbons.js)
+const COMMAND_BLAST = 5; // a command drone's while another lives: small enough to see its drones' lights go out round it
 const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
@@ -443,12 +444,12 @@ export function createActors(sim, root) {
 
   /**
    * Ship `entry` while it arrives from hyperspace: drawn back along its heading by slideOffset (a boss's part by its
-   * boss's, along the boss's heading, so the boss arrives whole; a capital ship's part by its capital's slide, see
+   * boss's, along the boss's heading, so the boss arrives whole; a command drone by its launch ship's; a capital ship's part by its capital's slide, see
    * capital.js), the streak laid along the way it came (a part lays none: its host's covers it). Whether it is still
    * drawn sliding in.
    */
   function arrive(entry, alpha) {
-    const { ship, mesh } = entry, lead = ship.mount?.host ?? ship;
+    const { ship, mesh } = entry, lead = ship.brought ?? ship.mount?.host ?? ship; // what brings it (a command drone's launch ship) slides in with it
     const left = entry.prevArrival + (ship.arrival - entry.prevArrival) * alpha;
     const back = lead.capital ? capitalSlide(left, lead.plan.length) : slideOffset(left, lead.radius);
     if (back <= 0) {
@@ -456,7 +457,7 @@ export function createActors(sim, root) {
       return false;
     }
     mesh.position.addScaledVector(forwardOf(lead.flight.quaternion, _ahead), -back);
-    if (ship.mount) return true;
+    if (lead !== ship) return true;
     if (entry.streak) entry.carry = effects.arrivalStreak(entry.streak, mesh.position, ship.radius, entry.carry, left / HYPERSPACE_TIME);
     else entry.streak = new THREE.Vector3();
     entry.streak.copy(mesh.position);
@@ -604,7 +605,7 @@ export function createActors(sim, root) {
   const trails = createSlugTrails(group);
   const carbine = createCarbineBeam(group);
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
-  const droneSwarm = createDroneSwarmView(sim, group, effects);
+  const droneSwarm = createDroneSwarmView(sim, group, effects, { meshOf: (ship) => ships.get(ship.id)?.mesh ?? null, ripple: (pos, radius) => ordnance.ripple(pos, radius) });
   group.add(fins.object);
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
   group.add(turrets.object);
@@ -626,7 +627,7 @@ export function createActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    const mesh = isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : ship.role === 'commanddrone' ? commandDroneMesh() : meshFor(ship);
+    const mesh = isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : ship.role === 'commanddrone' ? commandDroneMesh(ship.side) : meshFor(ship);
     group.add(mesh);
     ships.set(ship.id, {
       ship, mesh, whole: isWarship(ship) || onWarship(ship), // drawn as a warship (warshipview.js), which shows its own hurt and has no jets
@@ -678,7 +679,7 @@ export function createActors(sim, root) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
-      case 'bossWarning': wantBoss(ev.role); warships.want(ev.role, sim.curve ?? 1, ev.side); break; // its hull is built while it is on its way
+      case 'bossWarning': wantBoss(ev.role); warships.want(ev.role, sim.curve ?? 1, ev.side); droneSwarm.want(ev.role, ev.side); break; // its hull is built while it is on its way
       case 'refit': refitShip(ev.id); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace
@@ -728,7 +729,7 @@ export function createActors(sim, root) {
           effects.debris(ev.pos, ev.size * 0.4);
           break;
         }
-        const size = entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : ev.size;
+        const size = entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         if (ev.role === 'launcher') effects.debris(ev.pos, 14); // its rack cooks off
@@ -921,7 +922,7 @@ export function createActors(sim, root) {
       }
       thrusters.end();
       fins.update(ships.values());
-      droneSwarm.update(alpha);
+      droneSwarm.update(alpha, dt, (1 - alpha) * stepDt);
       turrets.update(ships.values(), dt);
       warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position);
       stormlight.sync(sim, time, (1 - alpha) * stepDt, poseOf);
@@ -993,6 +994,7 @@ export function createActors(sim, root) {
       trails.draw(dt, camera.position, sim.projectiles);
       lash.draw(camera, heightPx);
       turrets.lod(camera, heightPx);
+      droneSwarm.draw(camera, heightPx);
       const p = sim.player, you = ships.get(p.id);
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);

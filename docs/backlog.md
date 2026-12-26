@@ -2208,3 +2208,20 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A beam's fan (`src/sim/beam.js` `split`, `fan`) has no user but the Dreadnought, whose split is 1: it could be cut to one beam.
 - With a planet or a star between them the Guard may not reach the place it would cover from (it keeps off them), so there it covers less.
+
+## The Swarm's look (swarm-look)
+
+- The `bright` sky of `scripts/shot-scenarios.mjs` (`SKIES`) is no longer bright: the skies have changed since its seed was picked.
+- Seen end-on from 280 off, the spear is a small cross; its light, not its size, is what warns you.
+
+## Noted on 25 December
+
+- No check draws every sector kind once through `src/render/actors.js`; a jump trap stopped the drawing until #468.
+- The salvage tug is solid to nothing (`src/sim/salvagetug.js`): it can fly through you as you land.
+- About one repair rig in four finds no way to any of its patients (from its build; not measured again).
+- The Storm Fort may be easy for a fully upgraded ship: a careful scripted pilot lost no hull, and won in 56 to 100 s.
+- The Swarm's launch ship is dim against a red sky.
+- The Swarm's dark command drones are hard to pick out.
+- A ship that a milestone boss puts on sale ("THEIR ship unlocked") is never announced; only the hangar shows it.
+- `npm run shot -- radar` fails (no surface with a standing radar in 21 drops), and `npm run shot -- batteries` fails
+  (a picture times out).

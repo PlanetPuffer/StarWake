@@ -9,7 +9,7 @@ goal, its tier, its branch and its browser port; everything else is here. See `C
 The brief names one. When unsure, the coordinating session picks *full*.
 
 - **Small**: a bug fix, a tuning change, a UI tweak, a doc or a spec. No plan file (a few lines in the PR body
-  instead). Test-first still. Targeted tests while working; the full suite runs as the PR lands. The review is a fresh `general-purpose` subagent on model **sonnet**, or none for a
+  instead). Test-first still. Targeted tests while working; the full suite runs as the PR lands. The review is a fresh `starwake-reviewer` on model **sonnet**, or none for a
   doc-only or spec-only PR. No spec "Built" section unless the PR builds part of a spec.
 - **Full**: a new system, a spec's PR, or anything that moves the difficulty harness. Everything below, with the
   review on model **opus**.
@@ -49,7 +49,7 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
   baseline without saying why. Reuse geometry and materials, pool short-lived objects, no allocations in the frame
   loop.
 - Working agreements: fix from the root, keep scope tight, state assumptions, delete dead code.
-- Before opening the PR: spawn a fresh `general-purpose` subagent on the tier's model to review the whole branch diff, giving it the code and the spec, not your conclusions. Treat findings as claims: verify each, fix confirmed ones with a test that failed first, say which you dismissed and why. Deferred minors go in `docs/backlog.md` under a new section for this PR.
+- Before opening the PR: spawn a fresh `starwake-reviewer` (where the computer has no such type, a `general-purpose` subagent) on the tier's model to review the whole branch diff, giving it the code and the spec, not your conclusions, with the diff set out by area. One fresh review a PR; a second look checks only the fixes. Treat findings as claims: verify each, fix confirmed ones with a test that failed first, say which you dismissed and why. Deferred minors go in `docs/backlog.md` under a new section for this PR.
 - Changelog: for anything a player would notice, write `changes/<branch>.md` (see `changes/README.md`); do not edit
   `CHANGELOG.md` itself. Recommend the semver bump in the PR body; never edit version files.
 - Add a "Built" section for this PR to its spec: what was built and every ruling. Update the PR's line in
