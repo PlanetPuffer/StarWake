@@ -60,8 +60,8 @@ export const LIGHTER = Object.freeze({
   stock: { level: 1, side: null, loadout: {} },
 });
 
-/** The first of sectors 1, 4, 8 and 12 each boss can come at (see run.js BOSS_FROM): where it is measured, and at 12. */
-export const SURVEY_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 4, arsenal: 4, stormfort: 4, maelstrom: 8, ghost: 8, ovarch: 8, prism: 8, ironmaw: 8, droneswarm: 8 });
+/** The first of sectors 1, 4, 8 and 12 each boss can come at (see run.js BOSS_FROM), but the Organ's own first: where it is measured, and at 12. */
+export const SURVEY_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 4, arsenal: 4, stormfort: 4, maelstrom: 8, ghost: 8, ovarch: 8, prism: 8, ironmaw: 8, droneswarm: 8, organ: 6 });
 
 /** Every order of shooting down the ships of `roles`. */
 export const killOrders = (roles) => (roles.length < 2 ? [[...roles]] : roles.flatMap((r) => killOrders(roles.filter((x) => x !== r)).map((rest) => [r, ...rest])));

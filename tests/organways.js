@@ -80,16 +80,16 @@ function chord(spot, sats, time) {
 
 /**
  * Whether the ship of `start` has a way past every one of `blows` with no boost. A blow is `{ what, at, from, sats }`: `what` a `chord` (the great
- * horns', `sats`: where docked satellites sing with it), a `lone` satellite's sound or an Anvil's `shell`; `at`, the second its sound leaves its mouth `from`, or the shell its gun.
+ * horns', `sats`: where docked satellites sing with it), a `lone` satellite's sound or an Anvil's `shell`; `at`, the second its sound leaves its mouth `from`, or the shell its gun. `ways`: what it may do about it (none: it flies on).
  */
-export function wayPast(start, params, radius, blows) {
+export function wayPast(start, params, radius, blows, ways = WAYS) {
   const aims = (b, s) => (b.what === 'chord' ? b.at - SOUND.tell : b.what === 'shell' ? b.at : b.at - SOUND.tell + (b.from.distanceTo(s.f.position) < LONE.close ? LONE.soon : LONE.aims));
   /** On from `state`, second `t0`, `way` held, the blows in `air` aimed already: tries each way as the next is heard. */
   const on = (s, t0, way, air, left, turns) => {
     let t = t0;
     for (;;) {
       const next = turns.length ? turns[0] : Infinity;
-      if (t >= next - 1e-9) return WAYS.some((w) => on(again(s), t, { dir: aimOf(s.f.quaternion, w), throttle: w.throttle }, air.map((a) => ({ ...a })), [...left], turns.slice(1)));
+      if (t >= next - 1e-9) return (ways.length ? ways.some((w) => on(again(s), t, { dir: aimOf(s.f.quaternion, w), throttle: w.throttle }, air.map((a) => ({ ...a })), [...left], turns.slice(1))) : on(s, t + 1e-6, null, air, left, turns.slice(1)));
       for (let i = left.length - 1; i >= 0; i--) {
         if (t < aims(left[i], s) - 1e-9) continue;
         const [b] = left.splice(i, 1), tell = b.at - t;

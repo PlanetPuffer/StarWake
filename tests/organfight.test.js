@@ -188,9 +188,9 @@ test('nothing for one behind it, or out of reach, or unseen; past 600 two great 
   assert.ok(me.alive);
 });
 
-test('it sounds every 3 seconds, no two of its sounds due at one ship within 0.8 s of each other', () => {
+test('it sounds every 5 seconds, no two of its sounds due at one ship within 0.8 s of each other', () => {
   const { sim, boss, on } = met({ me: [0, 0, -560] }), at = [], due = new Map();
-  on(21, { each: () => { for (const f of boss.ai.fronts) due.set(f.serial, f.due); if (boss.ai.song && boss.ai.song.t < -SOUND.tell + DT / 2 && at.at(-1) !== sim.time) at.push(sim.time); } });
+  on(35, { each: () => { for (const f of boss.ai.fronts) due.set(f.serial, f.due); if (boss.ai.song && boss.ai.song.t < -SOUND.tell + DT / 2 && at.at(-1) !== sim.time) at.push(sim.time); } });
   assert.ok(due.size >= 6 && due.size <= 7, `${due.size}`);
   const times = [...due.values()];
   assert.ok(times.every((t, i) => i === 0 || t - times[i - 1] >= SOUND.apart));

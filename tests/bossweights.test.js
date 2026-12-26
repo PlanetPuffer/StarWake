@@ -20,7 +20,7 @@ function sharesOf(pool, weights) {
 }
 
 test("each boss has its weight: the warships and the Ghost 3, the Storm Fort, the Swarm and the Ironmaw 2, the odd ones 1, the Organ none while it is built", () => {
-  assert.deepEqual(BOSS_DRAW, { carrier: 3, dreadnought: 3, leviathan: 1, arsenal: 3, stormfort: 2, maelstrom: 1, ghost: 3, droneswarm: 2, ovarch: 1, organ: 0, prism: 1, ironmaw: 2 });
+  assert.deepEqual(BOSS_DRAW, { carrier: 3, dreadnought: 3, leviathan: 1, arsenal: 3, stormfort: 2, maelstrom: 1, ghost: 3, droneswarm: 2, ovarch: 1, organ: 2, prism: 1, ironmaw: 2 });
   assert.deepEqual(Object.keys(BOSS_DRAW).sort(), [...ALL_BOSSES].sort());
 });
 

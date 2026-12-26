@@ -18,7 +18,7 @@ const great = (sats = []) => ({ what: 'chord', at: SOUND.tell, from: mouth(), sa
 /** A satellite's sound from `from` due at a ship `far` before the mouth `gap` seconds after the great one's. */
 const loose = (from, far, gap) => ({ what: 'lone', from, at: SOUND.tell + far / SPEED + gap - from.distanceTo(new Vector3(0, 0, -far)) / LONE.speed });
 if (only.includes('chord')) for (const far of [250, 300, 450, 600]) { row('a chord', far, () => [great(DOCKED)]); row('the great horns alone', far, () => [great()]); }
-if (only.includes('lone')) for (const far of [100, 150, 199, 201, 250, 300, 450]) row('a loose satellite', far, () => [{ what: 'lone', at: SOUND.tell, from: mouth() }]);
+if (only.includes('lone')) for (const far of [LONE.near, 150, 199, 201, 250, 300, 450]) row('a loose satellite', far, () => [{ what: 'lone', at: SOUND.tell, from: mouth() }]);
 if (only.includes('both')) for (const far of [250, 350, 500]) for (const gap of [-SOUND.apart, SOUND.apart, 1.2]) LOOSE.forEach((from, i) => {
   const b = loose(from, far, gap);
   if (b.at >= 0.5) row(`the great horns, and satellite ${i + 1} ${gap} s after`, far, () => [great(), b]);

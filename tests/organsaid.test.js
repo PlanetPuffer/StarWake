@@ -22,7 +22,7 @@ function met(off = new Vector3(0, 0, -420)) {
 const count = (asked, name) => asked.filter(([n]) => n === name).length;
 
 test('its horns shaking at you is said once a fight, in the comms, and nothing else of it is said', () => {
-  const { sim, hold } = met(), events = organs(hold(20));
+  const { sim, hold } = met(), events = organs(hold(30));
   assert.ok(organs(events, 'shudder').length > 4 && organs(events, 'bite').length > 2);
   const lines = events.map((e) => messageFor(e, sim)).filter(Boolean);
   assert.equal(lines.length, 1);
@@ -64,7 +64,7 @@ test('each thing it does is heard, yours louder than a wingman\'s; the chord, it
   const { sim, hold } = met(), asked = [], loud = [];
   const audio = new Proxy({}, { get: (_, name) => (...args) => { assert.ok(SOUNDS[name], `no sound ${name}`); asked.push([name, args]); } });
   const ear = createOrganEar(audio, (pos, how) => { assert.ok(pos.isVector3); loud.push(how?.least ?? 0); return { near: 1 }; });
-  for (const e of organs(hold(12))) ear.told(e, sim);
+  for (const e of organs(hold(20))) ear.told(e, sim);
   assert.ok(count(asked, 'hornsSwell') > 2 && count(asked, 'soundLeaves') > 2 && count(asked, 'jetsCatch') > 2 && count(asked, 'hullRings') > 0);
   assert.ok(asked.filter(([n]) => n === 'hornsSwell').every(([, [voice]]) => voice === 'chord'));
   assert.ok(loud[0] > 0.3);

@@ -26,7 +26,7 @@ export const LEAVES = Object.freeze({ stage: 2, after: 50, flight: 3, out: 90, c
  * What they sing out there, one at a time in turn: one every `every` seconds with all six fit to, the slower the fewer are; at a ship from `near` to `reach`
  * off that satellite, on any side of it. It takes its spot `aims` into its shudder of SOUND.tell, or `soon` into it at one nearer than `close`, for whom there is less time to get clear.
  */
-export const LONE = Object.freeze({ every: 4.5, speed: 225, near: 100, reach: 800, aims: 0.5, soon: 0, close: 200 });
+export const LONE = Object.freeze({ every: 4.5, speed: 225, near: 120, reach: 800, aims: 0.5, soon: 0.1, close: 200 });
 /** Whose turn follows whose: from one side of it, then the other. */
 const ROUND = [0, 3, 1, 4, 2, 5];
 /** Its turrets fire a bolt in turn, one every so often by phase, or every `near` at a ship nearer the great horn's mouth than SOUND.near. */

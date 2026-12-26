@@ -162,11 +162,11 @@ test('its jets are drawn as it turns after you, in bursts, a thin stream from ea
   assert.ok(lit.includes(0), 'and quiet between');
 });
 
-test('it is known but never drawn, has a place on the ladder and a form for the deep sectors', () => {
-  assert.equal(BOSS_DRAW.organ, 0);
+test('runs draw it from sector 6, as often as the Storm Fort; it has a place on the ladder and a form for the deep sectors', () => {
+  assert.equal(BOSS_DRAW.organ, BOSS_DRAW.stormfort);
   assert.ok(!bossPool(5).includes('organ') && bossPool(6).includes('organ'));
   assert.ok(bossPay('organ', 6) > bossPay('ovarch', 6) && bossPay('organ', 6) < bossPay('prism', 6), `${bossPay('organ', 6)}`);
-  assert.deepEqual(BOSS_FORMS.organ.map((f) => [f.from, f.hull, f.knee]), [[1, 2000, 0.035], [8, 2600, 0.025]]);
+  assert.deepEqual(BOSS_FORMS.organ.map((f) => [f.from, f.hull, f.knee]), [[1, 2000, 0.02], [8, 3900, 0.018]]);
   for (const paints of Object.values(ORGAN_PAINTS)) assert.ok(!('body' in paints), 'its hull is its own in any paint');
 });
 
