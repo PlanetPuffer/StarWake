@@ -1,5 +1,6 @@
-// What each design moves: node docs/mockups/capital-look/moves.mjs
+// What each design moves, the four sketches and the final drawings: node docs/mockups/capital-look/moves.mjs
 import { MERIDIAN, BASTION } from '../../../src/gen/capitalplan.js';
+import { DESIGNS } from './final/designs.js';
 import { PLACES } from './ships.js';
 
 /** How far each part of `parts` is from the plan's part it stands for: each kind paired nearest first within its section. */
@@ -15,4 +16,5 @@ function moves(plan, parts) {
   }
   return out;
 }
-for (const [name, { plan, parts }] of Object.entries(PLACES)) { console.log(name); console.table(moves(plan === 'meridian' ? MERIDIAN : BASTION, parts)); }
+const FINAL = Object.fromEntries(Object.values(DESIGNS).map(({ id, side, parts }) => [`final ${id}`, { plan: side === 'compact' ? 'meridian' : 'bastion', parts }]));
+for (const [name, { plan, parts }] of Object.entries({ ...PLACES, ...FINAL })) { console.log(name); console.table(moves(plan === 'meridian' ? MERIDIAN : BASTION, parts)); }
