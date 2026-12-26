@@ -390,7 +390,7 @@ progress.base = {
   ships: [ { ship: 'interceptor', level: 1, broken: true }, … ],  // 16 at most, in the order bought
   tower: 1,       // its armour
   quiet: 0,       // sectors to fly before an attack may come: 6 after one, fought or skipped, or the tower's fall
-  yard: { flown: 0, next: null },   // sectors since it last mended, and the spot, lot, wall or ship marked to be next
+  yard: { cleared: 0, next: null }, // sectors cleared since it last mended, and the spot, lot, wall or ship marked to be next
   fell: null,     // who brought the tower down, until quiet is 0
   starts: 0,      // starts flown, to 3
 }
