@@ -11,6 +11,8 @@ Room is measured by `clear.mjs` in world units; at least 16 is asked.
 | **C. High gun deck** | A gun deck on three raked gates over the hull, a tall bridge aft | Straight under the deck, through the three gates: 17 | The deck, the gates and the hull | Under the gun deck |
 | **D. Outriggers** | Two booms on raked arms, each in three lengths | Between hull and boom, over three arms: 37 | The booms | The booms' inner rails |
 
-Not done: the finish; the drawing check's remaining small faults (ports a little off the plate, some struts not touching);
-guns lifted to 75 degrees looked at or checked for what they meet at rest; cost in milliseconds; the way out of each bay;
-room round the gun platforms; anything in the sim. Triangles: 73,000 to 80,000.
+The drawing check swung every battery 90 degrees either way and up to 75, and opened the shutters: nothing cuts into anything.
+It still finds small faults to mend in the finish: ports a little off the plate, struts not touching, a little of the shells' inner skin inside out.
+
+Not done: the finish; pictures with the guns raised; cost in milliseconds; the way out of each bay; room round the gun
+platforms; anything in the sim. Triangles: 73,000 to 80,000.
