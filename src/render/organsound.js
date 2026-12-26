@@ -248,11 +248,11 @@ export function createOrganSound(scene, { calm = askedCalm } = {}) {
         fill.position.copy(pose.position);
         fill.quaternion.copy(pose.quaternion);
         back.copy(pose.quaternion).invert();
-        let i = 1;
-        for (const p of boss.parts) if (p.role === 'organsat') {
-          const at = poseOf(p);
-          uniforms.uAt.value[i].copy(at.position).sub(pose.position).applyQuaternion(back);
-          uniforms.uTurn.value[i++].copy(back).multiply(at.quaternion);
+        for (let i = 0, k = 1; i < boss.parts.length; i++) { // no `of`: its iterator is made anew each frame
+          if (boss.parts[i].role !== 'organsat') continue;
+          const at = poseOf(boss.parts[i]);
+          uniforms.uAt.value[k].copy(at.position).sub(pose.position).applyQuaternion(back);
+          uniforms.uTurn.value[k++].copy(back).multiply(at.quaternion);
         }
       }
     },
