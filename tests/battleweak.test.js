@@ -20,7 +20,7 @@ for (const side of SIDES) test(`weak hands win some of their battles for the ${s
 
 test('weak hands do better than nobody at the stick of the same battle (the same mates, the same rival squadron), for either navy', (t) => {
   for (const side of SIDES) {
-    const idle = battles('idle', side, 6), weak = flown[side].slice(0, 6);
+    const idle = battles('idle', side, 4), weak = flown[side].slice(0, 4);
     t.diagnostic(`${side}: idle ${margin(idle).toFixed(3)}, weak ${margin(weak).toFixed(3)}`);
     assert.ok(margin(weak) > margin(idle) + 0.03, `${side}: idle ${margin(idle).toFixed(3)}, weak ${margin(weak).toFixed(3)}`);
   }

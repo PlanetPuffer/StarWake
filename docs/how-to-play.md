@@ -323,6 +323,9 @@ broken. The enemy's gunboats go for your cruiser before your capital. A new one 
 In a fleet battle you can place two paid orders from the bay (Fighters, Elite, a named pilot or Bombers, each once); one
 with your capital's bays broken, three with them improved twice.
 
+In a fleet battle a hit on something the enemy capital keeps closed (guns, fire control and bays under a shield, a bay behind
+its armoured door) lands on what keeps it closed instead: the nearest emitter of that shield, or the battery over that door.
+
 In a fleet battle you can also pay for repairs to your capital. Land on it once something of it is broken, and the bay
 panel puts forward the repair worth most: `0` buys it, `-` shows the next. What shields a section (its emitters, its
 batteries or its coolant), fire control, a pair of bays or an engine takes its crews 25 to 40 seconds, goes on after you

@@ -467,4 +467,91 @@ Average hands are in the aim for either navy, and weak hands for the Compact. **
 
 ### Open (step 4)
 
-- The shut shutters and the solids differ at rest (above). Either the shutters draw back as you come near (view only), or the sim is told of them.
+- The shut shutters and the solids differ at rest (above): mended below, "Built: both ships balanced".
+
+## Built: both ships balanced
+
+The two ships were tuned one at a time; this is the one balance of both. Plan: `docs/superpowers/plans/2026-12-26-navy-balance.md`.
+
+### Why a weak pilot did worse than nobody
+
+**They were two different battles.** `fleetwar`'s `unaided` has no named pilots on either side; every pilot's battle has two mates and
+the rival's squadron, whose strikers do seven times their guns' damage to parts and land about 4,400 to 5,400 on your capital's a battle. The
+tool now has an `idle` pilot, who does nothing in the battle the others fly. Over the same 120 battles (seeds 1001 to 1120), before any change:
+
+| At the stick | Compact | Hegemony |
+|---|---|---|
+| `unaided`, no squadrons (60 battles) | 75% | 20% |
+| `idle`: the pilot's battle, nobody flying | 2%, margin -0.284 | 0%, margin -0.271 |
+| weak | 30%, -0.151 | 12%, -0.178 |
+| average | 51%, +0.003 | 54%, +0.019 |
+| strong | 92%, +0.407 | 100%, +0.611 |
+| weak, the rival squadron left out (60) | 100%, +0.236 | 93%, +0.111 |
+
+So any pilot is worth a great deal beside nobody, for either navy, and `unaided` is never to be put beside a pilot. (The harness never lets a
+pilot die, so no death decides anything.)
+
+### Why weak hands did half as well for the Hegemony
+
+**The Talon swallowed their fire.** The weak pilot shoots at the nearest thing, shut or not. Over 20 battles a side (damage after the two
+fifths a battle takes of yours):
+
+| A weak pilot's fire a battle | For the Compact, at the Bastion | For the Hegemony, at the Talon |
+|---|---|---|
+| Did a part harm | 2,691 | 667 |
+| Lost in a ring's shield | 0 | 2,014 |
+
+The average pilot, who picks what is open, lost 3. The Bastion's guns stand open (only its bays shut); the Talon's guns, fire control and
+bays lie under its rings.
+
+### The rule
+
+**A hit on a battle capital's closed part lands on what keeps it closed** (`capitalraid.js` `keeperOf`, the world's `hurt`): the nearest
+standing emitter of the ring over it, or the battery over its shut door. It holds for you, your mates, both fleets' heavy ships and the
+rival's strikers, on either ship. The owner's rule is that cover slows and never stops. Half of the hit was tried first (weak hands for the
+Hegemony 21%), then all of it (30%, the same battles).
+
+| Won of 240, fresh seeds 3001 to 3240 | Compact | Hegemony | Asked |
+|---|---|---|---|
+| weak | @WC@ | @WH@ | about 30% |
+| average | @AC@ | @AH@ | 50 to 55% |
+| strong | @SC@ | @SH@ | about 70% |
+| nobody at the stick (`idle`) | @IC@ | @IH@ | less than any pilot |
+
+`improvedwins`, 384 battles, as built then fully improved: @IMP@.
+
+**The strong pilot still wins nearly every battle**, as before this and with the old ships. With the least a hurt capital's guns fall to
+raised from 0.5 to 0.75 and 0.9 (`GUN_FLOOR`), 16 battles a side, it won 15 and 16 in both, by less (+0.31 / +0.52, then +0.25 / +0.45). The
+fleet war's build tried thirty mixes with the same end. It does parts about twice the harm a weak one does, and a number that brings it to 70%
+takes the average one's battles too. It wants something new that answers a lead, such as the rival's crews mending what you break as yours can:
+the owner's to decide.
+
+### The raids: hard in their own ways
+
+Twelve seeds at sector 8, seconds to cripple, then what the pilot took from all of it (small guns alone):
+
+| Ship | Talon | Bastion |
+|---|---|---|
+| stock | 98 s, 356 (195) | 152 s, 359 (125) |
+| half | 68 s, 195 (101) | 104 s, 203 (78) |
+| maxed | 61 s, 164 (86) | 98 s, 218 (70) |
+| missiles | 57 s, 141 (86) | 96 s, 199 (62) |
+| scatter | 91 s, 577 (94) | 130 s, 631 (148) |
+
+The Talon is 30 to 41% shorter and a stock pilot takes half as much again a second there; the Bastion is a longer grind, more of it from its
+fighters. A stock pilot pays the same for either; a maxed one pays a quarter less at the Talon. `raidband` is inside every band for both, and no
+fleet battle's share asks for more, so **no small gun changed**.
+
+### The shutters
+
+At rest the Talon's shutters also draw back whenever you are within 900 of its hull (`WATCH_RANGE`, the range at which a foe opens them;
+`capitallife.js` `drawnBack`), which the fastest boost takes four seconds to cover and they take 2.5. As the ship is first drawn they lie
+where they should already. Shut beyond that, and always in the dock's picture. The sim knows nothing of it.
+
+### Open
+
+- **The strong pilot's share** (above).
+- **The late frame as a shell tears early in a fleet battle** (24 to 35 ms): read, not measured again (the machine was busy with other
+  work) and not mended. The torn shell is made ahead a step a frame, but nothing sends its buffers to the GPU before the frame it tears in.
+  The next thing to try is to draw it once, hidden, as it is made.
+- **A raid keeps its old rule**: a hit on a closed part there does nothing. The same rule in both would be easier to learn, but would move the raids' bands.
