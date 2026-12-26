@@ -111,12 +111,13 @@ const FIGHTS = {
       ...Array.from({ length: 80 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.5 * d.hullMax) d.hull = d.hullMax;'])].sort((a, b) => a[0] - b[0]),
   },
   organloose: { // its satellites leaving, singing at you from their own sides, one shot down; the same hand and wing
-    seconds: 50, organ: true, captions: true, side: [12, 18],
+    seconds: 50, organ: true, captions: true, side: [11, 17, 'front'],
     set: `${SECTOR(8, "boss: 'organ'").replace("wing: 0", "wing: 3")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
       if (!sw.sim.boss) throw new Error('no organ'); sw.advance(2.5); sw.sim.invincible = false;`,
     cues: [[0.5, "caption('THE CHORD', 'its horns and its six satellites, all at once');"], [5, "caption('', '');"],
       [11, `${HULL(0.79)} caption('AT 80% THE SATELLITES LEAVE', 'the doors shut behind them');`], [18, "caption('EACH NOW SINGS BY ITSELF', 'a ring closes on it, it lights up as it takes aim: move then');"], [24, "caption('', '');"],
-      [31, "sw.on = 'sat'; caption('SHOOT ONE DOWN', 'one fewer to sing');"], [41, "sw.on = null; caption('', '');"],
+      [31, "sw.on = 'sat'; caption('SHOOT ONE DOWN', 'one fewer to sing');"],
+      ...Array.from({ length: 10 }, (_, i) => [32 + 0.5 * i, "for (const p of boss.parts) if (p.role === 'organsat') p.dmg.hull = Math.min(p.dmg.hull, 20);"]), [41, "sw.on = null; caption('', '');"],
       ...Array.from({ length: 98 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.5 * d.hullMax) d.hull = d.hullMax; if (boss) boss.dmg.hull = Math.max(boss.dmg.hull, 0.55 * boss.dmg.hullMax);'])].sort((a, b) => a[0] - b[0]),
   },
   raid: {
@@ -212,8 +213,8 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       const out = organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 });
       // The fort, or (a cue's `sw.on`) a satellite of it, kept to till it is down.
       if (sw.on !== 'sat') mark = null;
-      else if (!mark?.alive) mark = boss.parts.filter((p) => p.role === 'organsat' && p.alive).sort((p, q) => p.flight.position.distanceTo(at) - q.flight.position.distanceTo(at))[0] ?? null;
-      const toward = (mark ?? boss).flight.position.clone().sub(at), off = toward.length(), up = new V(0, 1, 0);
+      else if (!mark?.alive) [mark, away] = [boss.parts.filter((p) => p.role === 'organsat' && p.alive).sort((p, q) => p.flight.position.distanceTo(at) - q.flight.position.distanceTo(at))[0] ?? null, 0];
+      const to = (mark ?? boss).flight.position.clone(), toward = to.addScaledVector(mark ? mark.ai.vel : new V(), to.distanceTo(at) / 420).sub(at), off = toward.length(), up = new V(0, 1, 0);
       toward.divideScalar(off);
       if (off < (mark ? 170 : 330)) away = 1;
       else if (off > 620) away = 0;
@@ -222,7 +223,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, at.clone().add(way), up)), (out ? 3.2 : 2.2) * dt);
       controls.throttle = out || away ? 1 : -0.3;
       controls.boost = away > 0;
-      controls.fire = !away && !out && new V(0, 0, -1).applyQuaternion(me.quaternion).angleTo(way) < 0.2 && sw.sim.time % 3 < 2.2;
+      controls.fire = !away && (mark !== null || !out) && new V(0, 0, -1).applyQuaternion(me.quaternion).angleTo(mark ? toward : way) < 0.2 && (mark !== null || sw.sim.time % 3 < 2.2);
     } else if (path) {
       if (boss?.alive) { held.at.copy(boss.flight.position); held.turn.copy(boss.flight.quaternion); }
       const t = flown += dt, next = path.findIndex((k) => k[0] > t), b = path[next < 0 ? path.length - 1 : next], a = path[next < 0 ? path.length - 1 : Math.max(0, next - 1)];
@@ -320,6 +321,17 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
     camera.updateMatrixWorld(true);
     sw.view.redraw();
   };
+  /** The same moment seen from before its boss, its whole face in view. */
+  const seenFromInFront = () => {
+    const { camera } = sw.gfx, { flight } = sw.sim.boss, on = (...p) => new V(...p).applyQuaternion(flight.quaternion).add(flight.position);
+    camera.position.copy(on(210, 130, -640));
+    camera.up.set(0, 1, 0);
+    camera.lookAt(on(0, 0, -60));
+    camera.fov = 58;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    sw.view.redraw();
+  };
   const due = cues.map(([at, code]) => [at * 60, new Function('sw', 'strike', 'boss', 'ours', 'theirs', code)]);
   const frame = async (n) => {
     while (due.length && due[0][0] <= n) {
@@ -329,7 +341,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
     __sound.tick?.();
     sw.advance(1 / 60);
     if (opens || captions) wordsDue(n / 60);
-    if (side && sw.sim.boss && n >= 60 * side[0] && n < 60 * side[1]) seenFromTheSide();
+    if (side && sw.sim.boss && n >= 60 * side[0] && n < 60 * side[1]) (side[2] === 'front' ? seenFromInFront : seenFromTheSide)();
     if (film && n % (60 / film) === 0) await filmFrame();
   };
   await frame(0);
