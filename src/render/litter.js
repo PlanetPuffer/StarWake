@@ -84,6 +84,7 @@ export function createLitter(terrain, seed, cut = null) {
   const { plan, pads } = terrain, group = new THREE.Group(), floor = (plan.liquid?.level ?? -Infinity) + 0.6;
   const n = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Quaternion(), spin = new THREE.Quaternion(), m = new THREE.Matrix4(), c = new THREE.Color();
   const bare = (x, z, y) => pads.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 2) || (cut !== null && cut(x, z, y) < y - 0.02);
+  group.name = 'litter';
   const kinds = (LITTER[plan.biome] ?? []).map((k, id) => {
     const side = 2 * Math.ceil(k.reach / CELL) + 1, cells = side * side, mesh = new THREE.InstancedMesh(k.shape(), litterMaterial(k, RELIEF[plan.biome].fill), cells * k.tries);
     mesh.setColorAt(0, c.setHex(0xffffff)); // gives it its colours' buffer

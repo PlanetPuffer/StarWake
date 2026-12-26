@@ -75,28 +75,34 @@ export function bakeRelief(renderer) {
 /**
  * Per wild ground: `soft` how rough its level ground is; `rock` how rough its faces; `line` the steepness at which the one
  * gives way to the other, crisply; `tint` what its rock's colour is times; `level` its level ground's; `cover` a second
- * ground lying in patches on the level (its colour, how much of the ground, how solid) and the `cracks` across it (their
+ * ground lying in patches on the level (its colour, how much of the ground, how solid, whether it grows there) and the `cracks` across it (their
  * colour, how strong); `fill` what the sky throws back into the shade; `beds` how far apart its rock's beds are and how
  * strong; `drift` the ridges the wind cuts (how deep, how far apart); `shine` how much the level, its cover and the rock
  * throw back of the sun and the sky. Null: a ground with none of this (a city's is streetwear.js's, your base's its own).
  */
 const wild = (over) => Object.freeze({ level: 1, cracks: { color: [0, 0, 0], strength: 0 }, beds: [0, 0], drift: [0, 1], shine: [0, 0, 0], ...over });
 export const RELIEF = Object.freeze({
-  rocky: wild({ soft: 0.9, rock: 1.5, line: 0.26, tint: [2.5, 2.25, 2.0], cover: { color: [0.13, 0.155, 0.05], share: 0.55, strength: 0.85 }, fill: 0.42, beds: [21, 0.34] }),
+  rocky: wild({ soft: 0.9, rock: 1.5, line: 0.26, tint: [2.4, 2.15, 1.9], level: 0.84, cover: { color: [0.115, 0.14, 0.045], share: 0.55, strength: 0.85, grows: true }, fill: 0.36, beds: [21, 0.34] }),
   ice: wild({ soft: 0.85, rock: 1.1, line: 0.13, tint: [0.9, 1.25, 1.45], level: 0.92, cover: { color: [0.13, 0.36, 0.55], share: 0.42, strength: 0.82 }, cracks: { color: [0.62, 0.82, 0.95], strength: 0.55 }, fill: 0.13, beds: [9, 0.3], drift: [2.4, 26], shine: [0.05, 0.6, 0.3] }),
   desert: wild({ soft: 0.5, rock: 1.5, line: 0.3, tint: [1.35, 1.2, 1.1], cover: { color: [0.62, 0.4, 0.22], share: 0.3, strength: 0.5 }, cracks: { color: [0.2, 0.1, 0.05], strength: 0.4 }, fill: 0.28, beds: [15, 0.4], drift: [1.1, 30] }),
-  lava: wild({ soft: 1.1, rock: 1.6, line: 0.2, tint: [2.4, 2.1, 2.0], cover: { color: [0.075, 0.066, 0.068], share: 0.4, strength: 0.8 }, fill: 0.38, shine: [0.05, 0.14, 0.12] }),
+  lava: wild({ soft: 1.1, rock: 1.6, line: 0.2, tint: [1.7, 1.5, 1.45], level: 0.7, cover: { color: [0.042, 0.036, 0.038], share: 0.4, strength: 0.8 }, fill: 0.27, shine: [0.03, 0.09, 0.1] }),
   ocean: wild({ soft: 0.8, rock: 1.5, line: 0.2, tint: [1.7, 1.6, 1.45], cover: { color: [0.09, 0.17, 0.035], share: 0.5, strength: 0.75 }, fill: 0.32, beds: [12, 0.35] }),
-  alien: wild({ soft: 1.1, rock: 1.2, line: 0.3, tint: [2.2, 1.7, 2.3], cover: { color: [0.12, 0.05, 0.13], share: 0.4, strength: 0.7 }, cracks: { color: [0.02, 0.01, 0.03], strength: 0.5 }, fill: 0.55, shine: [0.03, 0.09, 0.04] }),
+  alien: wild({ soft: 1.1, rock: 1.2, line: 0.3, tint: [1.8, 1.45, 1.9], level: 0.7, cover: { color: [0.075, 0.03, 0.09], share: 0.4, strength: 0.7 }, cracks: { color: [0.02, 0.01, 0.03], strength: 0.5 }, fill: 0.38, shine: [0.02, 0.07, 0.035] }),
   city: null, base: null,
 });
 
-export function reliefUniforms({ biome, wind }) {
-  const d = RELIEF[biome];
+/** What grows on a ground takes something of its colour: on red rock it is rust and olive, not green. */
+function growing(color, [low]) {
+  const own = new THREE.Color(low), red = Math.max(0, Math.min(0.65, (1.1 * (own.r - own.g)) / own.r));
+  return new THREE.Color(...color).lerp(own, red);
+}
+
+export function reliefUniforms({ biome, wind, ground }) {
+  const d = RELIEF[biome], { cover } = d, tone = cover.grows ? growing(cover.color, ground) : new THREE.Color(...cover.color);
   return {
     uSoftMap: { value: RELIEF_MAPS.soft }, uRockMap: { value: RELIEF_MAPS.rock },
     uRough: { value: new THREE.Vector4(d.soft, d.rock, d.line, d.level) }, uRockTint: { value: new THREE.Color(...d.tint) },
-    uCover: { value: new THREE.Vector4(...d.cover.color, d.cover.strength) }, uCoverShare: { value: d.cover.share },
+    uCover: { value: new THREE.Vector4(tone.r, tone.g, tone.b, cover.strength) }, uCoverShare: { value: cover.share },
     uCracks: { value: new THREE.Vector4(...d.cracks.color, d.cracks.strength) }, uFill: { value: d.fill }, uBeds: { value: new THREE.Vector2(...d.beds) },
     uDrift: { value: new THREE.Vector4(Math.cos(wind), Math.sin(wind), ...d.drift) }, uShine: { value: new THREE.Vector3(...d.shine) },
   };
@@ -120,6 +126,12 @@ uniform float uFill;
 float gloss = 0.0;     // how much the ground shines here…
 vec3 bump = vec3(0.0); // …and how far its normal leans, in the world
 vec3 alongX, alongY;   // how the ground's place moves from one pixel to the next: taken before any branch
+// The same turned round, so that no two sizes of it run along one another; the slope it gives is turned back.
+vec4 lookTurned(sampler2D map, vec3 p, mat2 way, float scale) {
+  vec4 a = textureGrad(map, way * p.xz / scale, way * alongX.xz / scale, way * alongY.xz / scale);
+  a.rg = (a.rg - 0.5) * way + 0.5;
+  return a;
+}
 #define LOOK(map, at, axes, scale) textureGrad(map, (at).axes / (scale), alongX.axes / (scale), alongY.axes / (scale))
 ${FILL_GLSL}
 // n the leant normal and v the way to the camera, both in view space.
@@ -148,13 +160,13 @@ uniform vec3 uShine;
 vec3 relief(vec3 base, vec3 p, vec3 n) {
   bool close = uFine > 0.5;
   float steep = 1.0 - n.y;
-  vec4 wide = LOOK(uSoftMap, p, xz, 330.0), soft = LOOK(uSoftMap, p, zx, 61.0), fine = vec4(0.5);
-  if (close && footprint < 5.0) fine = LOOK(uSoftMap, p, xz, 8.5);
+  vec4 wide = LOOK(uSoftMap, p, xz, 330.0), soft = lookTurned(uSoftMap, p, mat2(0.8, 0.6, -0.6, 0.8), 61.0), fine = vec4(0.5);
+  if (close && footprint < 5.0) fine = lookTurned(uSoftMap, p, mat2(0.34, -0.94, 0.94, 0.34), 8.5);
   vec3 col = mix(base, base * uPatchShade, uPatch.y * smoothstep(0.35, 0.65, wide.b));
   float edge = 0.5 * (wide.b - 0.5) + 0.5 * (soft.b - 0.5) + 0.18 * (fine.b - 0.5);
   float rocky = smoothstep(uRough.z - 0.035, uRough.z + 0.035, steep + 0.35 * edge);
   if (rocky < 1.0) {
-    vec2 lean = 1.3 * (soft.gr - 0.5) + (fine.rg - 0.5) + (wide.rg - 0.5);
+    vec2 lean = 1.3 * (soft.rg - 0.5) + (fine.rg - 0.5) + (wide.rg - 0.5);
     if (close && uDrift.z > 0.0) { // ridges the wind has cut, long down it and steep across
       mat2 turn = mat2(uDrift.x, -uDrift.y, uDrift.y, uDrift.x);
       vec2 size = vec2(uDrift.w * 7.0, uDrift.w);

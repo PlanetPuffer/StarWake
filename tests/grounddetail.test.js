@@ -9,7 +9,8 @@ import { radialFog } from '../src/render/fog.js';
 test('every biome has a detail entry, and only the parts its ground has', () => {
   assert.deepEqual(Object.keys(GROUND_DETAIL).sort(), [...BIOMES, 'base'].sort()); // and your own base's fixed land (gen/baseplan.js)
   const has = (b, part) => GROUND_DETAIL[b][part] !== null;
-  assert.ok(has('rocky', 'strata') && has('desert', 'strata'));
+  // The wild grounds' beds of rock are relief.js's; the old even stripes are left on your base's land alone.
+  assert.deepEqual(Object.keys(GROUND_DETAIL).filter((b) => has(b, 'strata')), ['base']);
   assert.ok(has('desert', 'ripples') && !has('rocky', 'ripples'));
   assert.ok(has('rocky', 'snow') && has('ice', 'snow') && !has('desert', 'snow'));
   assert.ok(has('ocean', 'shore') && !has('desert', 'shore'));
@@ -222,8 +223,8 @@ function veins(crust) {
   return { cover, light: cover * peak, peak };
 }
 
-test("lava's cracks are as they were: the alien world's look fix leaves the shared crust untouched for lava", () => {
-  assert.deepEqual(GROUND_DETAIL.lava.crust, { scale: 18, width: 0.06, glow: 1.1, color: [1, 0.42, 0.12], reach: 40, pulse: 0 });
+test("lava's cracks net its ground, lit near the liquid and steady: thinner than first built, as the owner chose (26 December)", () => {
+  assert.deepEqual(GROUND_DETAIL.lava.crust, { scale: 18, width: 0.042, glow: 1.1, color: [1, 0.42, 0.12], reach: 40, pulse: 0 });
   const lava = detailUniforms(createTerrain(planSurface(5, 'lava')));
   assert.equal(lava.uCrustGaps.value, 0, "lava's cracks thin out in gaps");
   assert.equal(lava.uCrustPulse.value, 0);

@@ -87,7 +87,7 @@ function pavingGeometry(sites, ground) {
   const parts = sites.flatMap((site) => site.pads.map((pad) => onPad(paint(
     new THREE.CircleGeometry(pad.radius - 2, PAD_SIDES).rotateX(-Math.PI / 2).translate(pad.x, pad.level + PAD_LIFT, pad.z),
     new THREE.Color(PAVING[site.nest ? 'nest' : site.kind]).lerp(ground, PAD_BLEND),
-  ), pad.x, pad.z, pad.radius - 2)));
+  ), pad.x, pad.z, pad.radius - 2, site.nest)));
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   merged.computeBoundingSphere();
@@ -162,7 +162,6 @@ function worksMaterial(paints, rim) {
  */
 export function createSites(sim, root) {
   const ground = new THREE.Color(sim.terrain.plan.ground[0]);
-  const laid = pavingMaterial(sim.terrain.plan.biome, sim.sites[0]?.nest ?? false);
   // A site is built or a nest, so one material draws its structures.
   const paints = worksPaints(sim.raiders), built = worksMaterial(paints, DEFENCE_PAINTS[sim.raiders].rim);
   const flesh = bloomPaints(), grown = worksMaterial(flesh, BLOOM_PAINT.rim), lights = grown.userData.u;
@@ -170,7 +169,7 @@ export function createSites(sim, root) {
   lights.uVein.value = NEST_VEIN / VEIN_UNIT;
   const paintsAt = (i) => (sim.sites[i].nest ? flesh : paints);
   const standing = (i) => sim.structures.filter((s) => s.site === i && s.alive);
-  const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), laid) : null;
+  const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), pavingMaterial(sim.terrain.plan.biome)) : null;
   const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i), paintsAt(i)), site.nest ? grown : built));
   if (paving) {
     paving.name = 'sitePaving';
@@ -206,7 +205,7 @@ export function createSites(sim, root) {
         root.remove(mesh);
         mesh.geometry.dispose();
       }
-      laid.dispose();
+      paving?.material.dispose();
       built.dispose();
       grown.dispose();
       linkMaterial?.dispose();
