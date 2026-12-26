@@ -186,6 +186,17 @@ export function watchContext(canvas, onChange) {
   return context;
 }
 
+/**
+ * Keeps added light from covering anything on `renderer`'s see-through canvas. Three adds the source's alpha to the
+ * canvas's along with its light, and a flame or a glow is alpha 1 where it adds none, which would show the pane black
+ * there. Set on the context, as every additive layer of any ship or show goes through it; the game's own canvas is
+ * opaque and is left alone.
+ */
+function addLightOnly(renderer) {
+  const gl = renderer.getContext(), blendFunc = gl.blendFunc.bind(gl);
+  gl.blendFunc = (from, to) => (to === gl.ONE ? gl.blendFuncSeparate(from, to, gl.ZERO, gl.ONE) : blendFunc(from, to));
+}
+
 /** A preview with no WebGL: it keeps its canvas so the dock can lay it out, and draws nothing. */
 function blankPreview(canvas) {
   return {
@@ -218,6 +229,7 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(0x000000, 0); // the pane's own background shows through
+  addLightOnly(renderer);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 1000);

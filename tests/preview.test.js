@@ -132,7 +132,7 @@ test('a pane collapsed to nothing is not shown: its show waits, then goes on whe
   globalThis.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
   globalThis.cancelAnimationFrame = () => {};
   globalThis.window ??= { devicePixelRatio: 1 };
-  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, render() { renderer.drawn++; }, compile() {}, drawn: 0 };
+  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, getContext: () => ({ blendFunc() {} }), render() { renderer.drawn++; }, compile() {}, drawn: 0 };
   const preview = createPreview({ makeRenderer: () => renderer });
   const stepped = [];
   preview.play(() => ({ scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), frame: (dt) => stepped.push(dt), dispose() {} }));
@@ -159,7 +159,7 @@ test('a ship turns at the idle rate and a show runs at the full one, however fas
   globalThis.requestAnimationFrame = (fn) => { ask = fn; return 1; };
   globalThis.cancelAnimationFrame = () => { ask = null; };
   globalThis.window ??= { devicePixelRatio: 1 };
-  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, render() { renderer.drawn++; }, compile() {}, drawn: 0 };
+  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, getContext: () => ({ blendFunc() {} }), render() { renderer.drawn++; }, compile() {}, drawn: 0 };
   let rate = (idle) => (idle ? 30 : 60);
   const preview = createPreview({ makeRenderer: () => renderer, rate: (i) => rate(i) });
   preview.resize(400, 300);
@@ -182,4 +182,21 @@ test('a ship turns at the idle rate and a show runs at the full one, however fas
   assert.equal(second(), 60);
   rate = () => Infinity;
   assert.equal(second(), 120);
+});
+
+// The preview's canvas is see-through, so light added by a flame or glow must leave its alpha alone: a flame's square
+// writes alpha 1 where it adds no light, and the pane showed it as a black box under the engines.
+test('added light covers nothing of the pane behind the preview', () => {
+  const calls = [];
+  const gl = { ONE: 1, ZERO: 0, SRC_ALPHA: 770, ONE_MINUS_SRC_ALPHA: 771,
+    blendFunc: (...a) => calls.push(['both', ...a]), blendFuncSeparate: (...a) => calls.push(['separate', ...a]) };
+  createPreview({ makeRenderer: () => ({ setClearColor() {}, getContext: () => gl }) });
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE); // three's additive blending, and premultiplied
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.blendFunc(gl.ZERO, gl.SRC_ALPHA); // anything else stays as asked
+  assert.deepEqual(calls, [
+    ['separate', gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE],
+    ['separate', gl.ONE, gl.ONE, gl.ZERO, gl.ONE],
+    ['both', gl.ZERO, gl.SRC_ALPHA],
+  ]);
 });
