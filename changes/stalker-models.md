@@ -5,8 +5,13 @@
   You see what each carries before it is out, and the dust as it comes down.
 - **Shoot them to pieces.** A gun, an engine or fan, the jaw or the deck comes off where you hit it enough. A gun shot off fires no more, and
   the Compact's deck shot off in the air takes the vehicles on it down with it, which counts as destroying them. A dropship shot down
-  falls burning and lies where it came down.
+  falls burning and lies where it came down. One with an engine or a fan gone comes slower and hangs low on that side.
+- **You hear a dropship set down over Cairn**, and a wreck strike the ground.
 
 ### Changed
 
-- A dropship over your base stands on the ground longer (the vehicles drive out of it, where they used to appear beside it), and is bigger.
+- A dropship over your base stands on the ground longer (the vehicles drive out of it, where they used to appear beside it).
+
+### Fixed
+
+- A frigate sent to bomb your base now comes close enough to drop its shells; it used to circle just out of reach.
