@@ -369,7 +369,7 @@ function hulls(b) {
   stand(b, [0, 14.2, -33.2], [0.62, 0, 0], () => { bl([6.2, 1.9, 0.9], [26.4, 0, 0.1]); for (const x of b.fine ? [-1.9, 0, 1.9] : [0]) bl([b.fine ? 1.6 : 5.4, 1, 0.5], [26.4 + x, 0, -0.35], { paint: 'lamp', both: true }); }); // the windows of its brow
   // Intakes in its shoulders before the great fans, a lit grille in each flank, its number.
   for (const z of b.fine ? [-19.6, -16.2] : []) grille(b, [2.7, 3.3], [32.75, 9, z], { rot: [-0.16, -Math.PI / 2, Math.PI], slats: 3 });
-  detail(() => facing(b, h.at(-26.2, 2.62, 0.75), [0.22, -Math.PI / 2 + 0.1], (put) => put(NUMBER_14.map(([w, t, x, y]) => quad(w * 0.8, t * 0.8, -x * 0.8, y * 0.8)), 'mark')));
+  detail(() => facing(b, h.at(27.4, 2.55, 0.64), [0.24, -Math.PI / 2 - 0.09], (put) => put(NUMBER_14.map(([w, t, x, y]) => quad(w * 0.8, t * 0.8, -x * 0.8, y * 0.8)), 'mark')));
   detail(() => { for (const [x, z, w, l] of [[27.6, -18.6, 2, 2.6], [28.4, 1.6, 1.8, 3], [21.6, 28.4, 2, 2.6]]) bl([w, 0.5, l], [x, h.at(z, 0)[1] + 0.5, z], { paint: 'dark' }); });
   // Its tail: a fin, and an engine of its own.
   fin([[0, -4.6], [9.4, 3], [11.4, 7.6], [4.6, 6.6], [0, 6]], 1.2, [21.8, 15.6, 25.4], 0.14, { paint: 'body', edge: 'accent' });
@@ -485,10 +485,11 @@ const freeze = (v) => { Object.values(v).forEach((x) => { if (x && typeof x === 
  * What each navy's is, about its middle, in the world's units, but its `soot` and `flame`, which are in its drawing's:
  * `reach`: how far from its middle it goes. `guns`: in the order of the state's `turrets`, the last two fired as a pair:
  * where each turns, where its barrels hinge, how far it turns (to its left) and lifts (radians), its muzzles.
- * `hold`: `floor` how high its floor is as it lies open (and `lift` how much higher it rides shut, where it is let down), `wide` and `high` the room over it; `places` where what it
+ * `hold`: `floor` how high its floor is as it lies open (and `lift` how much higher it rides shut, where it is let down), `wide` and `high` the room over it, shut or open; `places` where what it
  * carries stands, the first out first: three vehicles, or one stalker, folded up; `way` the line each drives out by, as far off its middle as its place is, from the lip of its floor down its ramp and on along the ground.
- * `solids`: boxes, `[x, y, z, half x, half y, half z]`: the hull's own, and those of its jaws and engines as it flies and as it stands open.
- * `targets`: what can be shot off it: the moving parts that come away (kit.js pieceOf, motion.js hide), and where and how wide the hull is torn there.
+ * `solids`: boxes, `[x, y, z, half x, half y, half z]`: the hull's own, and those of all that moves (jaws, deck, legs, engines, fans) as it flies and as it stands open.
+ * `targets`: what can be shot off it: the moving parts that come away (kit.js pieceOf, motion.js hide), and where and how wide the hull is torn there; the deck's
+ * `at` is its own middle as it rides shut, `hold.lift` over where it lies open, and what is torn is the winches it hung from, `torn`.
  * `breaks`: how far along it its hull comes apart as it dies. `soot`: where it is blackened (render/worn.js).
  */
 export const DROPSHIPS = freeze({
@@ -520,7 +521,7 @@ export const DROPSHIPS = freeze({
     draw: rafts, foot: FOOT, reach: 47.5, flame: 9 / UNIT,
     guns: ROOF_GUNS.map(aimed),
     hold: {
-      floor: RAFT.deck - FOOT, lift: RAFT.lift, wide: 38.2, high: 19,
+      floor: RAFT.deck - FOOT, lift: RAFT.lift, wide: 38.2, high: 14.8,
       places: { three: [-13.2, 0, 13.2].map((x) => over([x, RAFT.deck, 1.6])), stalker: [over([0, RAFT.deck, 0.2])] },
       way: [[0, RAFT.deck, RAFT.front], [0, RAFT.lip, RAFT.tip], [0, 0, RAFT.tip - 2], [0, 0, RAFT.tip - 38]].map(over),
     },
@@ -531,7 +532,7 @@ export const DROPSHIPS = freeze({
     },
     targets: {
       ...Object.fromEntries(FANS.flatMap((f) => ['', '-left'].map((e) => [f.name + e, { takes: [f.name + e], at: over([(e ? -1 : 1) * armEnd(f), f.at[1], f.at[2]]), wide: f.r * 0.6 }]))),
-      deck: { takes: ['deck'], at: over([0, RAFT.deck, 0]), wide: 12 },
+      deck: { takes: ['deck'], at: over([0, RAFT.deck + RAFT.lift, 0]), wide: 12, torn: GIRDERS.flatMap((z) => [1, -1].map((s) => over([s * CABLE, 22.6, z]))) },
       ...gunTargets(ROOF_GUNS),
     },
     breaks: [-14, 13],

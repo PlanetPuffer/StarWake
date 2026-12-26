@@ -69,7 +69,7 @@ for (const [side, ship] of Object.entries(DROPSHIPS)) {
     // A vehicle drives off its end: no step higher than a track.
     let step = 0;
     const [, end] = ship.hold.way;
-    points(side, { act: 1 }, 1, (p) => { if (Math.abs(p.x) < 5 && Math.abs(p.z - end[2]) < 0.4 && p.y + ship.foot < 4) step = Math.max(step, p.y + ship.foot); });
+    points(side, { act: 1 }, 1, (p) => { if (Math.abs(p.x) < 6 && Math.abs(p.z - end[2]) < 0.4 && p.y + ship.foot < 4) step = Math.max(step, p.y + ship.foot); });
     assert.ok(step > 0.2 && step < 0.9, `${step}`);
     for (const act of [0.6, 0.8, 0.95]) assert.ok(low(side, act, RAMP[side]) > -0.02, 'nor does it go into the ground on its way');
     for (const act of [0.1, 0.35, 0.5]) for (const engine of ENGINES[side]) assert.ok(low(side, act, engine) > 1, 'its engines clear it as they stand up');
@@ -201,11 +201,17 @@ test('compact: its fans clear all that stands still through their whole tilt, tu
 });
 
 test('compact: its cables are at the edges of its deck, and its deck hangs on them all the way down', () => {
-  const { half, lift } = { half: 18.95, lift: DROPSHIPS.compact.hold.lift };
+  const { hold: { lift, places }, targets: { deck: { torn } } } = DROPSHIPS.compact, half = Math.max(...places.three.map(([x]) => x)) + 5.75; // past the widest that stands at its side
   for (const act of [0, 0.7, 1]) {
     const seen = new Set();
     points('compact', { act }, 1, (p, part) => { if (named(drawn('compact').k.parts, part) === 'deck' && p.y > 0 && p.y < 4) { assert.ok(Math.abs(p.x) > half, `${p.x}`); seen.add(`${Math.sign(p.x)} ${Math.round(p.z)}`); } });
     assert.ok(seen.size >= 8, `${act}: ${seen.size}`);
   }
   assert.ok(Math.abs(low('compact', 0, 'deck') - low('compact', 1, 'deck') - lift) < 1.2);
+  // What it hung from stays on the ship: the winches, where its loss is seen.
+  for (const [x, y, z] of torn) {
+    let near = Infinity;
+    points('compact', { act: 0 }, 1, (p, part) => { if (part < 0) near = Math.min(near, Math.hypot(p.x - x, p.y - y, p.z - z)); });
+    assert.ok(near < 1.5, `${near}`);
+  }
 });
