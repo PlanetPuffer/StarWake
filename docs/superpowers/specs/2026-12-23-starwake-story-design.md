@@ -143,7 +143,7 @@ it; and finishing the chapter changes it for good.** None adds a word to the scr
 | Chapter | There from the first run | After the chapter | Made of | Where |
 |---|---|---|---|---|
 | 1 | A dead gate beacon beside every warp gate, 90 tall, half as tall again as the gate is wide | It is lit in every sector, and fires its column as the gate opens | One model and one column of light, drawn only, as the gate is; it comes with the gate, on the side clear of rocks | Every gate |
-| 1 | | The old road, a faint line behind the front on the war map | One line in the map's drawing (`ui/frontmap.js`) | The route screen and the War tab |
+| 1 | | The old road, a faint line behind the front on the war map | One line in the map's drawing (`ui/warmap.js`) | The route screen and the War tab |
 | 2 | Repair drones: up to 8 at work on one wreck, with sparks. They scatter when you come within 150 | They stay, and turn their lights to you | One instanced draw; they move by formula, not by a pilot. Shots pass through them | Wreck fields |
 | 3 | The two oldest wrecks of the war, one of each navy, locked nose to nose | A white marker light burns over them | Two of the game's own hulks, placed clear of the rocks and each in its navy's paint (hulks are all one grey today) | One sector in six in a navy's space, so in about half of all runs |
 | 4 | A lone ship with one light, far off. It watches, answers nothing, and is gone if you come within 600 | He came in. He stands at the gate as you leave, and dips his wings | One ship that never fights and cannot be hit | One sector in eight, at most once a run |

@@ -75,7 +75,7 @@ import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
 import { pastFor } from './sim/warpast.js';
 import { buyMate, hiresFor, mateQuote, squadronFor } from './sim/squadron.js';
-import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
+import { routeKey, routeMapView, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundSliders } from './ui/soundsliders.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
@@ -141,7 +141,8 @@ const jump = createJump(gfx, { calm: () => lessMotion.matches });
 let sim = null;
 let view = null;
 let run = null; // the run being flown (or the last one, banked: `run.over`)
-let sightings = {}; // where on the front map the run last met each rival pilot (see frontmapmodel.js sightingsAfter)
+let way = []; // where on the war map each sector the run has flown was (see frontmapmodel.js routeMapView)
+let sightings = {}; // in which of them the run last met each rival pilot (see frontmapmodel.js sightingsAfter)
 let mode;
 setMode('title');
 let hadLock = false;
@@ -911,6 +912,7 @@ function launch() {
   const { campaign } = progress.war, { perks } = shipStats(progress);
   const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
     progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress));
+  way = [];
   sightings = {};
   domeTaught = false;
   view.setWarp(); // out of the still sector behind the dock
@@ -943,16 +945,16 @@ function finishRun() {
 
 /**
  * Through the gate: the warp tunnel round the ship and the next sector's cards over it. The mode changes before the
- * mouse is let go, so losing the lock pauses nothing.
+ * mouse is let go, so losing the lock pauses nothing. `more`: cards beside those dealt (warpToRoute).
  */
-function enterRoute() {
+function enterRoute(more = []) {
   setMode('route');
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
   jump.enter();
-  sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, sectorSpot(progress, run)); // met in the sector just flown
-  routeScreen.show(routeCards(run, sim.ship.perks, sim.pilotLog, homeAfter(run.home, run.battle, sim)), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings));
+  sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
+  routeScreen.show([...routeCards(run, sim.ship.perks, sim.pilotLog, homeAfter(run.home, run.battle, sim)), ...more], run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings, way), run.ship);
 }
 
 /**
@@ -975,8 +977,9 @@ function leaveTrap() {
   jumpTo(foldLeg(run, sim, 'space'), 'through');
 }
 
-/** A card is chosen: the run goes the way it names. */
-function takeRoute(card) {
+/** A card is chosen: the run goes the way it names, `flown` the way with its sector on it. */
+function takeRoute(card, flown) {
+  way = flown;
   routeScreen.hide();
   jumpTo(advanceRun(run, sim, card), 'leave');
 }
@@ -1596,10 +1599,10 @@ window.starwake = {
     setMode('summary');
     screens.showSummary(mergeSummary(s), how);
   },
-  /** Debug (the screenshot tool): the warp tunnel and this sector's route cards at once, as through an open gate. */
-  warpToRoute() {
+  /** Debug (the screenshot tool): the warp tunnel and this sector's route cards (and `more` of them) at once, as through an open gate. */
+  warpToRoute(more = []) {
     if (!liveRun() || (mode !== 'playing' && mode !== 'route')) return false;
-    enterRoute();
+    enterRoute(more);
     return true;
   },
   /**

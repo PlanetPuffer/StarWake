@@ -173,5 +173,5 @@ test('after a switch, your old squadron are starred rivals on the War tab, and t
 test('flying for no side at war, the War tab and the map say the campaign is paused', () => {
   const p = atWar(null, -20);
   assert.equal(warTabView(p).standing, 'Campaign 1 · 3 runs · line −20 of 100 for the Compact · paused');
-  assert.match(mapSummary({ ...warTabView(p), marks: [] }), /You fly for neither side at war, so the campaign is paused\. The line stands at −20 of 100 for the Compact\./);
+  assert.match(mapSummary({ ...warTabView(p), marks: [] }), /You fly for neither side at war, so the campaign is paused\. The Compact's ground is on the left, the Hegemony's on the right\. The line stands at −20 of 100 for the Compact\./);
 });
