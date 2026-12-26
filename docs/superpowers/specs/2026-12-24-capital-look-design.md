@@ -419,6 +419,7 @@ A maxed raid is slower at the bays: 27 to 29 s are spent on them against 16 to 1
 | Fleet battles won of 240, average hands: as the Compact / as the Hegemony (aim 50 to 55%) | 151 (63%) / 110 (46%) | 129 (54%) / 131 (55%) |
 | The same, weak hands (aim about 30%) | 108 (45%) / 28 (12%) | 77 (32%) / 36 (15%) |
 | The same, nobody flying | 184 (77%) / 68 (28%) | 176 (73%) / 65 (27%) |
+| `improvedwins`, 384 battles, as built then fully improved: Compact / Hegemony | not flown here | 55.5 then 56.8% / 55.2 then 65.1%, both within their limits |
 | Raid, stock / half / maxed / missiles / scatter, seconds (12 seeds) | 111 / 74 / 52 / 49 / 128 | 98 / 68 / 61 / 57 / 91 |
 | Taken from its small guns, the same five | 218 / 109 / 94 / 94 / 234 | 195 / 101 / 86 / 86 / 94 |
 | The Bastion's raids, the same five, seconds | 151 / 104 / 98 / 96 / 130 | 152 / 104 / 98 / 96 / 130 |
@@ -430,11 +431,9 @@ A maxed raid is slower at the bays: 27 to 29 s are spent on them against 16 to 1
 
 Average hands are in the aim for either navy, and weak hands for the Compact. **Weak hands for the Hegemony are not** (15%), nor were they with the old ship.
 
-**Not measured yet on the final ship:** `improvedwins`; the run is under way, and step 3's figures are from before the guns rose.
-
 ### What must not be lost, row by row (the Talon)
 
-"Holds" means the row's tests passed on this ship when last run; the whole set of capital tests has not come back yet for the final head.
+"Holds" means the row's tests pass on this ship.
 
 | The design's row | Now |
 |---|---|
