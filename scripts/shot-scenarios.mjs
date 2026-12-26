@@ -5025,6 +5025,17 @@ export const SCENARIOS = {
       ];
     },
   },
+  baseworks: {
+    describe: "Cairn's tower bare and in its armour at II and III, from the strip, close and from out over the drop; then what its Builders' yard mends next in scaffolding: a building, a spot and a section of wall (--gpu)",
+    steps: ({ side }) => {
+      const bare = `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()`;
+      const seen = (state, from) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot: `${from}-${state}` }];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { call: bare },
+        ...['tower', 'strip', 'wide'].flatMap((from) => ['bare', 'armour2', 'full'].flatMap((state) => seen(state, from))), ...['wide', 'workshop', 'wall'].flatMap((from) => seen('mending', from)),
+      ];
+    },
+  },
   takeoff: {
     describe: 'the start of a run, over your whole base: rolling, off the strip, low over the wall, between the buildings, past the tower, from out over the drop, the clouds, space over the planet, and gathering the jump; the pause screen there; then hands off from the strip, with it broken; and four of them on Low',
     steps: ({ side }) => {

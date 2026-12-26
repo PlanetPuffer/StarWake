@@ -8,7 +8,7 @@ import { BEACON_SHIPS, SCHOOL, newBase } from '../src/sim/base.js';
 import { guardOf } from '../src/sim/baseattack.js';
 import { BASE_SHIP_FIRE, KEEPS } from '../src/sim/baseships.js';
 import { MAX_WING, WING_GUN } from '../src/sim/wing.js';
-import { foldLeg } from '../src/sim/run.js';
+import { createRun, foldLeg } from '../src/sim/run.js';
 import { bossBar, rosterRows } from '../src/ui/hud.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 
@@ -62,7 +62,7 @@ test('they come beside a full wing, in the base\'s paint, whoever you fly for, a
     assert.equal(sim.wing.filter((w) => !w.ofBase).length, mine.length);
     if (side !== 'bloom') assert.ok(mine.length >= 2 && mine.length <= MAX_WING, 'your places are all yours');
     assert.equal(rosterRows(sim).filter((r) => r.callsign).length, mine.length);
-    assert.ok(foldLeg({ sector: 8, rack: null }, sim).carry.wing.every((w) => w.callsign), 'they stay with the base');
+    assert.ok(foldLeg({ ...createRun(1, [], 'wayfarer', side), sector: 8 }, sim).carry.wing.every((w) => w.callsign), 'they stay with the base');
   }
 });
 

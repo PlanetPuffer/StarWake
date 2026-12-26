@@ -12,7 +12,7 @@ const spots = (inside, wall, outside, strip) => ({ ...zone('i', inside), ...zone
 
 const FULL = {
   ships: [],
-  lots: lots(Object.fromEntries(ORDER.map((id) => [id, 3]))), walls: walls([3, 3, 3, 3, 3, 3, 3, 3]), tower: {}, pads: 4,
+  lots: lots(Object.fromEntries(ORDER.map((id) => [id, 3]))), walls: walls([3, 3, 3, 3, 3, 3, 3, 3]), tower: { level: 3 }, pads: 4,
   spots: spots(['generator', 'flakbattery', 'mortar', 'battery', 'smokegun', 'mortar', 'repairrig', 'battery'], ['beamtower', 'flak', 'pointdef', 'beamtower', 'flak', 'pointdef', 'flak', 'beamtower'], ['popup', 'rocketcarrier', 'mortar', 'popup', 'rocketcarrier', 'repairrig'], ['flak', 'pointdef', 'flak', 'popup']),
 };
 const hurt = (list, how) => Object.fromEntries(Object.entries(list).map(([key, thing]) => [key, { ...thing, ...(how[key] ?? {}) }]));
@@ -30,6 +30,12 @@ export const BASE_STATES = Object.freeze({
     lots: hurt(FULL.lots, { [lotOf('workshop')]: broken, [lotOf('homes')]: { broken: true, mending: true }, [lotOf('beacon')]: broken }),
   },
   yard3: { ...FULL, spots: {} },
+  // The tower in its armour, and what the Builders' yard mends next.
+  bare: { ...FULL, tower: {} }, armour2: { ...FULL, tower: { level: 2 } },
+  mending: {
+    ...FULL, pads: 2, walls: hurt(FULL.walls, { 2: broken, 8: { ...broken, mending: true } }), spots: hurt(FULL.spots, { o1: broken, i2: { ...broken, mending: true } }),
+    lots: hurt(FULL.lots, { [lotOf('workshop')]: { ...broken, mending: true }, [lotOf('beacon')]: broken }),
+  },
   // Attacked (sim/basefight.js), with what a pilot some ten runs in has bought: `fight`, its defences the fight's own to draw.
   fight: {
     ships: [],
@@ -49,6 +55,7 @@ function cityFar() {
 /** Views of it, as base.js's own is; none is its own. */
 export const BASE_VIEWS = Object.freeze({
   wide: { eye: [436, 366, 606], look: [2, 230, 46], fov: 37 },
+  tower: { eye: [150, LEVEL + 165, 190], look: [0, LEVEL + 112, 0], fov: 50 },
   wall: { eye: [330, LEVEL + 70, 190], look: [40, LEVEL + 30, 0], fov: 62 },
   // …and as it is flown over (sim/takeoff.js): in the yard between the buildings and the wall, and from out over the drop.
   low: { eye: [190, LEVEL + 24, 70], look: [120, LEVEL + 34, -60], fov: 70 },

@@ -24,8 +24,11 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
 export const BASE_FIRE = 0.05;
 export const SPOTTED_FIRE = 0.65;
 export const SPOTTED_FOR = 8;
-/** Of one hit by `gun` on `e`: a siege mortar's shell on what is on the ground does `SIEGE.share` whoever has hit them. */
-export const baseFire = (e, now, gun = null) => (isSpotted(e, now) ? SPOTTED_FIRE : gun?.role === 'mortar' && e.grounded ? SIEGE.share : BASE_FIRE);
+/**
+ * Of one hit by `gun` on `e`: a siege mortar's shell on what is on the ground does `SIEGE.share` whoever has hit them. What you have not hit takes no more a
+ * second from a gun that the Gunnery school makes faster: its shots are worth that much less there, or the base would hold without you.
+ */
+export const baseFire = (e, now, gun = null) => (isSpotted(e, now) ? SPOTTED_FIRE : (gun?.role === 'mortar' && e.grounded ? SIEGE.share : BASE_FIRE) / (gun?.ai.haste ?? 1));
 const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by you: `spottedAt` undefined, and no time is near it)
 /** Whether your base's guns lay on `e` now, a dropship or a vehicle of the attack that you hit a moment ago: what the HUD marks. */
 export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(e, now);

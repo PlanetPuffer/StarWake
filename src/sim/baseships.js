@@ -6,7 +6,10 @@ import { Vector3 } from 'three';
 import { LEVEL } from '../gen/baseplan.js';
 import { CROWD, SWITCH, WING_GUN, fair } from './wing.js';
 
-/** What a shot of theirs does, of a wingman's: the one number for all the base's ships, so that the base alone never holds. */
+/**
+ * What a shot of theirs does, of a wingman's: the one number for all the base's ships. A dropship takes of it what it takes of the base's guns' (baseguns.js
+ * baseFire): most while you are shooting it too, next to nothing while you are not, so that the base alone never holds.
+ */
 export const BASE_SHIP_FIRE = 0.75;
 /** Every third of them never goes further than this from the tower. */
 export const KEEPS = 500;

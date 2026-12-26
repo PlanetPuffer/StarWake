@@ -1,6 +1,6 @@
 // The attack on your base on the ground must step no dearer than a full fleet battle may (tests/fleetperf.test.js): within
-// MARGIN of the busiest boss sector's fight, with every defence a base can hold bought, eight fliers over it, dropships
-// coming down and vehicles on the ground, all of it firing.
+// MARGIN of the busiest boss sector's fight, with every defence a base can hold bought, the Gunnery school and the Beacon at III and its four
+// ships come, eight fliers over it, dropships coming down and vehicles on the ground, all of it firing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUSIEST_BOSS, benchHeld, yardstick } from './benchkit.js';
@@ -20,7 +20,7 @@ const every = {
 
 /** The attack at its fullest: eight fliers, two dropships still on their way down or just down, and vehicles. */
 function fullAttack() {
-  const sim = baseSim({ seed: 3, sector: 16, base: baseWith(every, { wall: 3 }) });
+  const sim = baseSim({ seed: 3, sector: 16, base: { ...baseWith(every, { wall: 3 }), lots: { l1: { id: 'gunnery', level: 3 }, l2: { id: 'beacon', level: 3 } } } });
   const full = ({ fliers, landings, vehicles }) => fliers.length >= 7 && landings.some((k) => k.ship.alive && k.phase === 'glide') && vehicles.length > 0;
   for (let i = 0; !full(sim.baseFight); i++) {
     if (i > 480 / DT) throw new Error('the attack never filled');
@@ -31,6 +31,10 @@ function fullAttack() {
     sim.step(DT, controls(sim));
     sim.drainEvents();
   }
+  sim.baseFight.stands.tower.dmg.hull *= 0.49;
+  for (let i = 0; i < 60; i++) sim.step(DT, controls(sim));
+  sim.drainEvents();
+  assert.equal(sim.baseFight.ships.ships.length, 4);
   assert.equal(sim.baseFight.guns.guns.length, SPOTS.length);
   assert.ok(sim.baseFight.guns.guns.filter((g) => GUNS[g.ship.role] && g.ship.ai.quarry).length > 10, 'the guns are at work');
   return sim;

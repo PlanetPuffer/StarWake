@@ -10,7 +10,7 @@ const { accent: ACCENT } = DEFENCE_PAINTS.base;
 export const P = {
   white: paint(0xfff4e8, 'plate', 1.22), shell: paint(0xf0e1cf, 'plate'), patch: paint(0xcfbcae, 'plate'), fine: paint(0xfbeedd, 'fine'), dim: paint(0xa3968c, 'fine'),
   edge: paint(0xfff6ea, 'plain', 1.1), stone: paint(0xcdbfae, 'deck'), windows: paint(0xf8eadb, 'windows'), dusk: paint(0x8b8088, 'windows'),
-  rose: paint(ACCENT), roseplate: paint(ACCENT, 'plate', 0.94), dark: paint(0x3b363f, 'fine'), black: paint(0x1d1a22), steel: paint(0x8e8790, 'fine'), metal: paint(0xa79d97),
+  rose: paint(ACCENT), roseplate: paint(ACCENT, 'plate', 0.94), dark: paint(0x3b363f, 'fine'), black: paint(0x1d1a22), steel: paint(0x8e8790, 'fine'), armour: paint(0x6d6472, 'plate'), metal: paint(0xa79d97),
   deck: paint(0x77707a, 'deck'), floor: paint(0x9a908e, 'deck'), rock: paint(0xf8e9da, 'rock', 1.04), green: paint(0x6d8140, 'green'), moss: paint(0x67783f, 'green'), vine: paint(0x68833f, 'green'),
   room: paint(0xffb468, 'room'), cool: paint(0xffd9b0, 'room', 0.8), garden: paint(0xb4d08c, 'room', 0.42),
 };
