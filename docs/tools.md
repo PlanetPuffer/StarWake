@@ -208,6 +208,9 @@ whole. Each tool's own header says more.
   them (see that file); for a new ground defence or a change to one.
 - `node tests/tools/groundfilm.mjs <out folder> --guns <role,role>`: ground defences as a player meets them, filmed in
   the built game (needs ffmpeg), `--slow` to see what they do, or with `--near` each close by at given seconds of its fight.
+- `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--plus none,flak:3]`: the attack on your base flown to its
+  end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, the base's share and what more of a
+  defence is worth (see that file); for any number of that fight. Many fights: `npm run remote -- basefight`.
 - `node tests/tools/basefilm.mjs <out folder> [--stills]`: the attack on your base on the ground, filmed in the built game from set
   places with captions (needs ffmpeg): its guns, dropships, dome and rig; for a change to how that fight looks.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun

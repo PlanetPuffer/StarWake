@@ -48,7 +48,7 @@ export const GUNS = Object.freeze({
   fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true, fire: 11 },
   popup: { air: true, ground: true, reach: POPUP.reach, straight: true, fire: 12, fliers: 0.35 },
   mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near, fire: 6 },
-  rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, fire: 14 },
+  rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, fire: 20 },
   battery: { air: true, ground: false, reach: 600, fire: 3 },
   flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach, straight: true, fire: 3 },
   beamtower: { air: true, ground: true, reach: 650, straight: true, fire: 2 },

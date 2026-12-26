@@ -445,6 +445,7 @@ const TOWER_DAMAGE = 34;       // …and its beam burns a ship on it once a shot
 const TOWER_BEAM = 2;          // within its radius plus this of the line
 const PD_RANGE = 250;          // point defense brings down a shot of the player's this close, in clear sight…
 const PD_GAP = 0.35;           // …one this often…
+const BASE_PD_GAP = 1.2;       // …your base's this often: a raid's shells come in handfuls, and some get by it…
 const SOFT_REACH = 3; // a siege gun's shell (see vehicles.js), which no other is
 const BASE_PD = new Set(['missile', 'mine', 'shell']); // what your base's brings down
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
@@ -8379,7 +8380,7 @@ export function createSim({
     ship.pivots[0].fired = sim.time;
     sim.ordnance.shootDown(best);
     ai.target = null;
-    ai.timer = PD_GAP / (ai.quick ?? 1);
+    ai.timer = ship.friendly ? BASE_PD_GAP / ai.quick : PD_GAP;
   }
 
   /** What a warning's event says when it is wingman `w`'s, not yours: `{ mate }`, their id; nothing for yours. */

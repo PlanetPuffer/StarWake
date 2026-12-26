@@ -1,7 +1,7 @@
 // The rest of tests/basebands.test.js, beside it so that no file takes long: the base with nobody to fight for it, and the weak pilot.
 import { test } from 'node:test';
 import { BASES, usualAt } from './basefightkit.js';
-import { atLeast, atMost, flown } from './basepilots.js';
+import { atLeast, atMost, flown, share } from './basepilots.js';
 
 test('sitting out loses it, however much is built: the tower or the ship (9 in 10), at sectors 8 and 12', () => {
   atLeast(flown('idle', BASES.full, [8, 12], 5), (r) => r.fell || r.died, 0.9);
@@ -17,6 +17,10 @@ test('the base alone, nobody firing: in five minutes everything built destroys a
   atMost(flown('away', BASES.small, [5], 2), (r) => r.early, 0.3);
 });
 
-test('a weak pilot with the usual base wins at least half (50 in 100) over sectors 5, 8 and 12', () => {
-  atLeast(flown('weak', usualAt, [5, 8, 12], 4), (r) => r.won, 0.5);
+test('a weak pilot with the usual base wins (70 in 100 at sectors 5 and 8, 60 at 12), and a fight won costs him one and a half to three things, fewer than skipping it', () => {
+  const [five, eight, twelve] = [5, 8, 12].map((sector) => flown('weak', usualAt, [sector], 7)), won = [...eight, ...twelve].filter((r) => r.won);
+  atLeast([...five, ...eight], (r) => r.won, 0.7);
+  atLeast(twelve, (r) => r.won, 0.55);
+  atLeast(won, (r) => r.broken.length, 1);
+  atMost(won, (r) => r.broken.length, share(won, (r) => r.skipped));
 });

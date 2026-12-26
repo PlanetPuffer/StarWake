@@ -22,7 +22,7 @@ const SQUAD = 3;
 /** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: up to eight of them stay to fight here. */
 export const DROPSHIP_FIRE = 0.6;
 /** They are armoured for an attack: this many times the hull and shield of one of those. */
-export const DROPSHIP_HULL = 1.9;
+export const DROPSHIP_HULL = 1.75;
 /** You come out of the clouds here: past the drop, the town before you. */
 export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
@@ -46,7 +46,7 @@ const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling
  * and a lot (`alone`) by a tank at its foot or a dropship over it (`atTower`, since when) that you have not hit for `after` seconds, nor since it
  * came there: the tower nobody comes back for falls fast.
  */
-export const ON_TOWER = Object.freeze({ fought: 0.25, unfought: 1.6, after: 25, alone: 3 });
+export const ON_TOWER = Object.freeze({ fought: 0.25, unfought: 1.3, after: 25, alone: 3 });
 export function towerFire(ship, now) {
   if (now - Math.max(ship?.atTower ?? -Infinity, ship?.spottedAt ?? -Infinity) <= ON_TOWER.after) return ON_TOWER.fought;
   return ship?.atTower === undefined ? ON_TOWER.unfought : ON_TOWER.alone;
