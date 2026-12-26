@@ -37,6 +37,7 @@ export const SIGNS = Object.freeze({
   beacon: ['M-5 10L-1.6 -2H1.6L5 10Z', disc(0, -5, 3.4) + bar(-10, -5, -5.6, -5, 1.8) + bar(5.6, -5, 10, -5, 1.8)],
   medical: ['M-10 4A5 5 0 0 1 -5 -1H5A5 5 0 0 1 10 4V9H-10Z', 'M-1.8 -10H1.8V-7.4H4.4V-3.8H1.8V-1.2H-1.8V-3.8H-4.4V-7.4H-1.8Z'],
   wall: ['M-12 7V-3H-8V-7H-3V-3H3V-7H8V-3H12V7Z', ''],
+  tower: ['M0 -12C6 -5 6 5 3 10H-3C-6 5 -6 -5 0 -12Z', disc(0, -1, 2.8)],
 });
 
 const node = (tag, attrs, to) => {
@@ -110,7 +111,7 @@ function spotButton(parent, p, tabbed) {
   b.style.top = `${p.y * 100}%`;
   if (p.kind === 'wall' || !p.id) return;
   const svg = node('svg', { viewBox: '-16 -16 32 32', 'aria-hidden': 'true' }, b);
-  sign(svg, p.id, p.broken, `translate(0 -3) scale(${p.kind === 'lot' ? 1 : 0.9})`);
+  if (p.kind !== 'tower') sign(svg, p.id, p.broken, `translate(0 -3) scale(${p.kind === 'lot' ? 1 : 0.9})`);
   if (p.broken) node('path', { d: 'M-4 -15L3 -5L-4 2L4 15', fill: 'none', stroke: RED, 'stroke-width': 2.6 }, svg);
   else for (let i = 0; i < p.level; i++) node('circle', { cx: (i - (p.level - 1) / 2) * 5.4, cy: 11, r: 2.1, fill: GOLD }, svg);
 }
