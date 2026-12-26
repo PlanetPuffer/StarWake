@@ -466,8 +466,8 @@ Encounters page is silent, as for every boss.
 - **Each warning is as long as what it warns of, and none is given of what the shape will not last to do:** the wall's whine ends on the crack; a gun's tap is half a second before
   its bolt; the dive is heard 0.4 s before its first missile; after the spear's fall there is half a second of nothing.
 - **A warning meant for you is never fainter than 0.3 near**, wherever it is; one meant for a squadmate is only as loud as it is near.
-- **Held sounds stop with what makes them:** at most one piece (1.3 s) after a change, and at the last command drone the
-  wind-down is all that is left.
+- **Held sounds stop with what makes them:** the hum, the roar and the cage run on at most one piece (1.3 s), and after the last command
+  drone only the wind-down begins (and the launch ship's jump out, if it is still there).
 
 Different from the table *(Rulings)*:
 

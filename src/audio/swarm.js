@@ -125,7 +125,7 @@ export const SWARM_SOUNDS = Object.freeze({
       k.tone('sawtooth', 210, 92, t, 0.5, 0.07, out, { a: 0.14 });
     } } },
   /** A command drone falls, and its drones' lights go out: the hum sags. The `last` of them, and it winds all the way down and stops. */
-  swarmStops: { bus: 'ships', takes: 1, sure: true, dur: (last) => (last ? 2.9 : 1.1), play(k, t, out, last) {
+  swarmStops: { bus: 'ships', takes: 1, sure: true, dur: (last) => (last ? 2.9 : 1.1), gap: (last) => (last ? 0 : 0.3), play(k, t, out, last) {
     if (last) {
       k.tone('thump', LOW, LOW * 0.3, t, 2.9, 0.2, out, { hold: 1.2 });
       k.tone('square', 4 * LOW, LOW, t, 2.4, 0.035, out, { hold: 0.8 });

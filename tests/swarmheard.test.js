@@ -142,6 +142,23 @@ test('a command drone falling is a sag of the hum, once, from where it was; the 
   assert.ok(t.named('swarmHum').at(-1).at > t.named('swarmStops')[0].at + 0.5);
 });
 
+test('all three down at one blow is one end, not three', () => {
+  const t = met();
+  t.begin('wall');
+  for (const { ship } of t.swarm.commands) {
+    ship.dmg.hull = 1;
+    ship.dmg.staying.seal = 0;
+    strike(t.sim, ship, 500);
+  }
+  t.step(0.1);
+  assert.ok(t.swarm.done);
+  assert.deepEqual(of(t.sent, 'lightsOut').map((e) => e.last), [true, false, false]);
+  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: { music: 1, effects: 1, off: false }, every: () => () => {} });
+  audio.resume();
+  for (const e of of(t.sent, 'lightsOut')) audio.swarmStops(e.last);
+  assert.equal(audio.playing('ships'), 1);
+});
+
 test('bursts that will ram: a tell, never faint when it is for you, and their going by or striking', () => {
   const t = met(), pos = new Vector3(0, 0, -640);
   t.heard.length = 0;

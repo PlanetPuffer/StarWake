@@ -124,7 +124,7 @@ function broughtIn(ev, sim) {
   switch (ev.type) {
     case 'spawn': return ofWave(ev.ship) && !arriving(ev.ship) ? { kind: 'small', side: ev.ship.side, pos: ev.ship.flight.position } : null; // one that jumps in says so itself
     case 'warpIn': {
-      if (ev.id === sim.boss?.id) return sim.swarm ? null : { kind: 'boss', side: sim.boss.side, pos: ev.pos }; // a Swarm's launch ship is heard by itself (swarmear.js)
+      if (ev.id === sim.boss?.id) return sim.swarm?.boss === sim.boss ? null : { kind: 'boss', side: sim.boss.side, pos: ev.pos }; // a Swarm's launch ship is heard by itself (swarmear.js)
       const ship = [sim.enemies, sim.wing, sim.freighters].map((all) => all.find((s) => s.id === ev.id)).find(Boolean);
       return ship ? { kind: kindOf(ship), side: ship.side, pos: ev.pos } : null;
     }

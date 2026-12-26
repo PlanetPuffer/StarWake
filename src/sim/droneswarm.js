@@ -965,7 +965,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       fuse[i] = late + rng.range(lo, hi);
       vx[i] += rng.range(-12, 12); vy[i] += rng.range(-12, 12); vz[i] += rng.range(-12, 12);
     }
-    say('lightsOut', c.pos, { lasts: wave, last: !living });
+    say('lightsOut', c.pos, { lasts: wave, last: !living && !s.done });
     due = 0;
     spend(boss, 'shape');
     s.guarded = null;
