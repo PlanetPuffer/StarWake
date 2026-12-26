@@ -74,7 +74,7 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
     }
     rel.copy(f.position).sub(mid).setY(0).normalize();
     if (name === 'stamp') flee.copy(nose).setY(0).normalize().setY(1.1).normalize();
-    else flee.copy(rel).setY(name === 'vents' ? 0.4 : -0.5).normalize(); // (the missiles: down off its back)
+    else flee.copy(rel).setY(name === 'vents' ? 0.4 : 0).normalize(); // (the missiles: straight away from it, faster than they fly)
     return 1.4;
   };
   for (let i = 0; i < seconds / DT; i++) {

@@ -58,7 +58,7 @@ export function createAttacks(w, io) {
     prey: null,    // the ship it turns to
     begin, step, end, still: () => attacks.lines[0]?.stopped === true, // it turns no further
   };
-  let pace = 1, foot = -1;
+  let pace = 1, foot = -1, seen = false; // `seen`: whether it can see you, this step
 
   const flat = (f) => hypot2(f.position.x - body.x, f.position.z - body.z);
   const off = (f) => f.position.distanceTo(body);
@@ -86,14 +86,14 @@ export function createAttacks(w, io) {
   function begins(name, dt, free = true) {
     rests[name] = Math.max(0, rests[name] - dt * pace);
     if (rests[name] > 0 || !free) return null;
-    const who = markFor(core, sim, name, { seen: io.seen(), may: MAY[name], squad: true });
+    const who = markFor(core, sim, name, { seen, may: MAY[name], squad: true });
     if (!who) return null;
     lit[name] = 0;
     io.tell(name, who.flight.position, who);
     return who;
   }
   /** Whom `name`, under way, is for: null once they are gone or cloaked, and it goes off where it was laid. */
-  const meant = (name) => markFor(core, sim, name, { seen: io.seen(), may: ANY, held: true, squad: true });
+  const meant = (name) => markFor(core, sim, name, { seen, may: ANY, held: true, squad: true });
   /** `name` has gone off, and is seen `till` seconds more. */
   function done(name, till = 0) {
     if (till > 0) showsTill(core, name, sim.time + till);
@@ -183,7 +183,7 @@ export function createAttacks(w, io) {
       rests.guns = Math.max(0, rests.guns - dt * pace);
       if (rests.guns > 0) return;
       pickGunMark(eye, core, sim, 0, MAY.guns);
-      const who = eye.ai.quarry ?? (io.seen() && MAY.guns(sim.player.flight) ? sim.player : null);
+      const who = eye.ai.quarry ?? (seen && MAY.guns(sim.player.flight) ? sim.player : null);
       if (!who) return;
       burst.who = who;
       // The two that look nearest its way.
@@ -198,7 +198,7 @@ export function createAttacks(w, io) {
       return;
     }
     lit.guns += dt;
-    const { flight, alive } = burst.who, kept = alive && (burst.who !== sim.player || io.seen());
+    const { flight, alive } = burst.who, kept = alive && (burst.who !== sim.player || seen);
     for (const i of burst.pair) {
       if (kept) {
         mouth(i, 0);
@@ -313,7 +313,8 @@ export function createAttacks(w, io) {
   /** `dt` of its fight, `broken` of its parts gone. */
   function step(dt, broken) {
     pace = 1 + QUICKER * broken;
-    readTurn(read, io.seen() ? sim.player.flight : NOBODY, dt);
+    seen = io.seen();
+    readTurn(read, seen ? sim.player.flight : NOBODY, dt);
     if (great >= 0) {
       cones(dt); // near enough for it, before a shell
       shells(dt);
@@ -323,7 +324,7 @@ export function createAttacks(w, io) {
     runs(dt);
     missiles(dt);
     vents(dt);
-    attacks.prey = (lit.shell >= 0 && meant('shell')) || (lit.cone >= 0 && meant('cone')) || (io.seen() ? sim.player : eye.ai.quarry ?? null);
+    attacks.prey = (lit.shell >= 0 && meant('shell')) || (lit.cone >= 0 && meant('cone')) || (seen ? sim.player : eye.ai.quarry ?? null);
     if (great >= 0 && attacks.prey && attacks.lines.length === 0 && lit.cone < 0) lay(great, attacks.prey.flight.position, AIMS / 2, dt); // it follows you round
   }
 

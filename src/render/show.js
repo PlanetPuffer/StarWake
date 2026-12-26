@@ -34,7 +34,7 @@ const TOWARD = 0.3;               // …and the look point leans this share of t
 const GROUND_FRAME = 45;          // a ground view frames this far round its target: the airspace its passes cross
 // A ground view looks from the side the stand-in comes in from, up 38°.
 const GROUND_FROM = new THREE.Vector3(0.45, 0.62, 0.64).normalize();
-const WALKER_FRAME = 1.15;        // …or this many of a great walker's radii
+const WALKER_FRAME = 0.95;        // …or this many of a great walker's radii
 const PATCH = 1.5;                // the ground patch reaches this many GROUND_FRAMEs from the target…
 const FADE_FROM = 0.7;            // …and fades out from this share of its radius
 const CHASE_CLIP = [0.5, 20000];  // the chase camera's near and far, as the game's…
