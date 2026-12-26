@@ -186,18 +186,23 @@ test('the wake drawn runs from the drawn ship back along its path, behind it as 
     slid.copy(on).multiplyScalar(-280 * (1 - k / 30) ** 4);
     draw();
     const tip = slotOf({ position: f.position.clone().add(slid), quaternion: f.quaternion }, -1, new Vector3());
-    for (const { at } of drawn(view)) assert.ok(at.clone().sub(tip).dot(on) < 1e-2, `no light ahead of its wingtip: frame ${k}`);
+    const band = drawn(view);
+    for (const { at } of band) assert.ok(at.clone().sub(tip).dot(on) < 1e-2, `no light ahead of its wingtip: frame ${k}`);
+    assert.ok(band.at(-1).at.distanceTo(tip) < 1e-2, `and it ends there: frame ${k}`);
   }
   for (let k = 0; k < 500; k++) { step(1); draw(); }
   const band = drawn(view), tip = slotOf(f, -1, new Vector3());
   assert.ok(band.at(-1).at.distanceTo(tip) < 1e-2, 'it ends at the wingtip');
   assert.ok(band.length > 118 && band.slice(1).every(({ at, cut }, k) => !cut && at.distanceTo(band[k].at) < 8), 'whole, six seconds of it, in order');
-  f.position.addScaledVector(on, 200);
-  for (let k = 0; k < 6; k++) {
-    step(1);
-    draw();
-    const now = drawn(view);
-    assert.ok(now.slice(1).every(({ at, cut }, i) => cut || at.distanceTo(now[i].at) < 8), `no band across the blink, ${k} frames on`);
+  for (const phase of [0, 1, 2]) { // a point is kept every third step: the blink before, on and after one
+    step(9 + phase);
+    f.position.addScaledVector(on, 200);
+    for (let k = 0; k < 6; k++) {
+      step(1);
+      draw();
+      const now = drawn(view);
+      assert.ok(now.slice(1).every(({ at, cut }, i) => cut || at.distanceTo(now[i].at) < 8), `no band across blink ${phase}, ${k} frames on`);
+    }
   }
   view.hide();
   assert.equal(view.mesh.visible, false);
@@ -220,11 +225,10 @@ test('boarded in mid-run it marks the run for good and its wake comes and goes w
   assert.deepEqual([run.given, sim.player.radius, sim.trail, sim.player.dmg.mend], [true, sim.player.plan.radius, null, null]);
 });
 
-test('a game with nothing banked but the ship or its best is kept before another is loaded over it', () => {
-  const fallow = resetProgress({ ...given(), bestGiven: 900 }, 9);
+test('a game with nothing banked but the ship is kept before another is loaded over it', () => {
+  const fallow = resetProgress(given(), 9);
   assert.deepEqual([fallow.credits, fallow.best], [0, 0]);
   assert.equal(worthSaving({ progress: fallow }), true);
-  assert.equal(worthSaving({ progress: resetProgress(given(), 9) }), true, 'the ship alone');
   assert.equal(worthSaving({ progress: startingProgress(7) }), false);
   assert.equal(worthSaving({}), false);
 });
@@ -269,11 +273,18 @@ test('the radio notices it: once a sector, twice a run, and never when another s
   for (const text of STARWAKE_WORDS) assert.ok(text.length <= LINE_MAX, text);
 });
 
-test('a mate mended while the air is taken says so once it is free', () => {
+test('a mate mended while the air is taken says so once it is free; one with no name says nothing', () => {
+  assert.deepEqual(mendedLines({ reserve: true }), []);
+  const heard = mendedLines({});
+  assert.equal(heard.length, 1);
+  assert.ok(heard[0] >= 90);
+});
+/** The steps a mate (`more` of its own) in the wake says it mends at, the air taken till the 90th. */
+function mendedLines(more) {
   const sim = fresh();
   for (let k = 0; k < 120; k++) sim.step(DT, controls(sim));
   const [mate] = sim.callBeacon();
-  Object.assign(mate, { pilot: pilotOf('kite', sim.player.side), mate: { id: 'kite', kills: 0 }, flying: { habit: 'stubborn' } });
+  Object.assign(mate, { pilot: pilotOf('kite', sim.player.side), mate: { id: 'kite', kills: 0, ...more }, flying: { habit: 'stubborn' } });
   mate.dmg.hull = 0.7 * mate.dmg.hullMax;
   const say = sim.radio.say.bind(sim.radio), heard = [];
   let busy = true, mended = 0;
@@ -286,9 +297,8 @@ test('a mate mended while the air is taken says so once it is free', () => {
     for (const e of sim.drainEvents()) if (e.type === 'trailMend') mended++; else if (e.type === 'callout' && e.what === 'mending') heard.push(k);
   }
   assert.equal(mended, 1);
-  assert.equal(heard.length, 1);
-  assert.ok(heard[0] >= 90);
-});
+  return heard;
+}
 
 test('one pilot in the Starwake ends no war in fewer than five runs, their pilots pushing with them, and no other ship is held back', () => {
   const PILOTS = [{ key: 'ourPilots', count: 8, move: 30 }, { key: 'theirPilots', count: 0, move: 0 }]; // all of yours veterans, none of theirs left

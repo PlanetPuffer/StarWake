@@ -360,10 +360,10 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     if (foe) later(SWEAR_AFTER, 20, () => !foe.ship.alive || squadSays('swear', voices().filter((x) => x === w), foe.ship.pilot));
   }
 
-  /** Mate `id` has begun to mend in the Starwake's wake: they say so. */
+  /** Mate `id` has begun to mend in the Starwake's wake: they say so, if they have a name. */
   function mended(id) {
     if (mayNotice(sim)) due('mending', () => {
-      const from = voices().filter((w) => w.id === id);
+      const from = voices().filter((w) => w.id === id && !w.mate.reserve);
       if (from.length === 0 || !mayNotice(sim)) return true;
       const line = noticed(sim, sim.radio.say({ what: 'mending', from, is: asking({ sim, air }) }, sim.time));
       if (line) emit({ type: 'callout', ...line });
