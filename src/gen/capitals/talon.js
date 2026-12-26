@@ -60,7 +60,7 @@ function gap(k, a, b) {
 /** Lit ports along the upright brow of shell `s`, and under the ship ribs across it where its frames are. */
 function trim(k, s, i) {
   const n = s.rows.length;
-  for (let r = 1; r < n - 1; r++) { const [p, q] = [s.rows[r], s.rows[r + 1]].map((o) => lerp(o.O[2], o.O[3], 0.36)); ports(k, lerp(p, q, 0.04), lerp(p, q, 0.96), [1, 0, -0.1], { every: 0.46, on: s.dir > 0 ? 0.42 : 0.3, run: 7, off: 0.27, tall: 0.24, salt: 7 * i + r + s.dir }); }
+  for (let r = 1; r < n - 1; r++) { const [p, q] = [s.rows[r], s.rows[r + 1]].map((o) => lerp(o.O[2], o.O[3], 0.36)); ports(k, lerp(p, q, 0.04), lerp(p, q, 0.96), [1, 0, -0.1], { every: 0.46, on: s.dir > 0 ? 0.42 : 0.3, run: 7, off: 0.31, tall: 0.24, salt: 7 * i + r + s.dir }); }
   if (s.dir > 0) return;
   for (const d of [2.6, i === 2 ? 10 : 10.6, ...(i === 2 ? [16.6] : [])]) {
     const [p, q, e] = s.face(d).map((v) => add(v, [0, -0.08, 0]));
@@ -102,13 +102,13 @@ function prow(k) {
   // three courses, each lapping the one ahead, their after edges raked as the shells' are; the second wears the blue band
   body(k, [R(-43.6, 0, 0.8, 1.6), R(-41, 0, 1.6, 0.8), R(-35, 0, 4.4)], { both: true, salt: 93, ends: [plain, null], on: on([{ dress: 0 }, { dress: 0.3 }]) });
   body(k, [R(-36.4, 0.34, 4.4), R(-31, 0.34, 6), R(-28.8, 0.34, 6)], { both: true, salt: 97, ends: [plain, plain], on: (a, j) => (j === 5 ? null : a ? (j < 2 ? band : { paint: 'patch', dress: 0 }) : { dress: j === 2 ? 0 : 0.3 }) });
-  body(k, [R(-30, 0.12, 6), R(-21.9, 0.5, 2)], { both: true, salt: 105, ends: [plain, plain], on: (a, j) => (j === 5 ? null : { dress: j === 2 ? 0 : 0.34 }) });
+  body(k, [R(-28.9, 0.12, 6), R(-21.9, 0.5, 2)], { both: true, salt: 105, ends: [plain, plain], on: (a, j) => (j === 5 ? null : { dress: j === 2 ? 0 : 0.34 }) });
   // the stem: one forged edge from deck to keel, its top ahead of its foot, held in a clasp
   const edge = (w, up, down, z) => [[0, up], [w * 0.5, up], [w, up * 0.42], [w, -down * 0.4], [w * 0.5, -down], [0, -down]].map(([x, y]) => [x, y, z + 0.2 * (up - y)]);
   body(k, [edge(0.8, 2.8, 3.5, -45), edge(1.5, 3.2, 3.9, -44.3), edge(1.75, 3.3, 4.0, -42.6)], { both: true, salt: 90, ends: [{ along: [0, 1, 0], size: [2.7, 1.1], rise: 0.12, dress: 0, other: 0, edge: 0.04, paint: 'patch' }, plain], on: (a, j) => (j === 5 ? null : { plates: false, ground: a ? 'body' : 'patch' }) });
   for (const y of [1.0, -0.2, -1.4]) k.rod([1.3, y, -43.7 + 0.2 * (3.4 - y)], [1.82, y, -43.7 + 0.2 * (3.4 - y)], 0.16, { seg: 6, paint: 'dark', both: true });
   const [a, b] = [-36.0, -32.4].map((z) => [prowAt(z)[1] + 0.42, -1.0, z]);
-  beam(k, a, b, [0, 1, 0], 0.5, 0.62, 'soot', { both: true }); ports(k, a, b, [1, 0, -0.2], { every: 0.4, on: 0.8, run: 4, off: 0.27, tall: 0.26 });
+  beam(k, a, b, [0, 1, 0], 0.5, 0.62, 'soot', { both: true }); ports(k, a, b, [1, 0, -0.2], { every: 0.4, on: 0.8, run: 4, off: 0.32, tall: 0.26 });
 }
 // --- The hull ----------------------------------------------------------------------------------------------------------
 
@@ -152,12 +152,12 @@ function hull(k) {
 /** A bay: its room, the tongue of deck a ship comes in over, lamps leading in along both its edges, a cradle's arms either side, its number. */
 function landing(k, s, z, i) {
   bay(k, s, { x: MOUTH, y: 0, z, h: BAYS.tall, l: BAYS.long, deep: BAYS.deep }, { frame: 'body' });
-  beam(k, [s * 9.2, -2.22, z - 1.85], [s * 9.2, -2.22, z + 1.85], [0, 1, 0], 1.9, 0.3, 'patch');
+  beam(k, [s * 9.2, -2.25, z - 1.85], [s * 9.2, -2.25, z + 1.85], [0, 1, 0], 1.9, 0.36, 'patch');
   for (const e of SIDES) {
     for (let j = 0; j < 4; j++) brick(k, [0.26, 0.08, 0.12], [s * (8.55 + j * 0.42), -2.05, z + e * 1.62], 'lamp');
-    brick(k, [1.7, 0.03, 0.09], [s * 9.2, -2.055, z + e * 0.6], 'accent');
+    brick(k, [1.7, 0.03, 0.09], [s * 9.2, -2.03, z + e * 0.6], 'accent');
   }
-  const [x, w] = [MOUTH + 0.29, 0.56], Z = z + (i % 2 ? 2.85 : -2.85); // beside it, on the plate between two bays
+  const [x, w] = [MOUTH + 0.33, 0.56], Z = z + (i % 2 ? 2.85 : -2.85); // beside it, on the plate between two bays
   if (i === 1 || i === 2) return;
   figures(k, [[1, 2, 3, 4][i]], [s * x, 0.7, Z + s * w * (0.5) + (i % 2 ? 0.25 : -0.05)], [0, 0, -s], [0, 1, 0], w, 1.0);
 }
@@ -183,7 +183,7 @@ function bridge(k) {
 function engine(k, x, r) {
   const R = r * 1.27, z = 40.6, N = k.hull([[z - 0.4, R, R, R, x, 0], [44.0, R * 0.97, R * 0.97, R * 0.97, x, 0]], { section: 'round', ends: [null, null], paint: 'dark' });
   k.drum([x, 0], [[44.0, R * 0.97, R * 0.97, 'patch'], [44.0, r * 1.06, r * 1.06, 'patch'], [41.8, r * 1.04, r * 1.04, 'soot']], { seg: 16, both: false });
-  for (let i = 0; i < 8; i++) for (const e of SIDES) { const S = (a, b) => (e > 0 ? [i + a, i + b] : [-i - b, -i - a]); k.plate(N, [z, 42.9], S(0.07, 0.93), { rise: 0.2, paint: i % 3 === 1 ? 'patch' : 'body' }); k.plate(N, [43.05, 43.5], S(0, 1), { rise: 0.14, paint: 'accent' }); }
+  for (let i = 0, n = k.fine ? 8 : 4; i < n; i++) for (const e of SIDES) { const S = (a, b) => (e > 0 ? [i + a, i + b] : [-i - b, -i - a]); k.plate(N, [z, 42.9], S(0.07, 0.93), { rise: 0.2, paint: i % 3 === 1 ? 'patch' : 'body' }); k.plate(N, [43.05, 43.5], S(0, 1), { rise: 0.14, paint: 'accent' }); }
   k.bell([x, 0, 45], r, r, { both: false, still: true, seg: 16 });
 }
 /** The stern: an armoured block from shell to shell with the engines sunk in it, a raked wall above and below up to the shells' edges, buttresses down over all of it, vents, and one lit gallery. */
@@ -197,8 +197,8 @@ function stern(k) {
     for (const x of [3.1]) { beam(k, on(x, 0.02, 0.3), on(x, 1, 0.3), [0, dir, 1], 1.3, 1.3, 'body', { both: true, w1: 1.7, h1: 1.9 }); beam(k, on(x, 1, 0.3), [x, dir * 3.1, 41.3], [0, dir, 1], 1.7, 1.9, 'body', { both: true, h1: 1.2 }); } // the buttresses, down onto the block
     for (let e = 0; e < 5; e++) { const t = 0.3 + e * 0.1; beam(k, on(4.4, t, 0.3), on(6.3, t, 0.3), [0, dir, 1], 0.42, 0.26, 'dark', { both: true }); if (e < 4) beam(k, on(4.5, t + 0.05, 0.12), on(6.2, t + 0.05, 0.12), [0, dir, 1], 0.16, 0.24, 'lamp', { both: true }); } // vents, the drives' light behind them
     if (dir > 0) { // the gallery: a glazed deck across the middle, under a brow
-      const [a, b] = [on(-2.3, 0.46, 0.5), on(2.3, 0.46, 0.5)].map((p, n) => [n ? 2.4 : -2.4, p[1], p[2]]);
-      beam(k, a, b, [0, 0, 1], 1.5, 1.1, 'soot'); beam(k, add(a, [0, 0.85, 0.1]), add(b, [0, 0.85, 0.1]), [0, 1, 0], 1.5, 0.3, 'body'); beam(k, add(a, [0, -0.85, 0.1]), add(b, [0, -0.85, 0.1]), [0, 1, 0], 1.5, 0.3, 'patch');
+      const [a, b] = [on(-2.3, 0.46, 0.5), on(2.3, 0.46, 0.5)].map((p, n) => [n ? 2.4 : -2.4, p[1], p[2]]), [A, B] = [[-2.46, a[1], a[2]], [2.46, b[1], b[2]]];
+      beam(k, a, b, [0, 0, 1], 1.5, 1.1, 'soot'); beam(k, add(A, [0, 0.85, 0.1]), add(B, [0, 0.85, 0.1]), [0, 1, 0], 1.5, 0.3, 'body'); beam(k, add(A, [0, -0.85, 0.1]), add(B, [0, -0.85, 0.1]), [0, 1, 0], 1.5, 0.3, 'patch');
       ports(k, add(a, [0.2, 0.05, 0.55]), add(b, [-0.2, 0.05, 0.55]), [0, 0, 1], { every: 0.46, on: 0.9, off: 0.04, tall: 0.5, wide: 0.3, both: false });
     }
   }

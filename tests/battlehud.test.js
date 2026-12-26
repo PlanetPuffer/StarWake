@@ -234,7 +234,7 @@ test('the comms turn three times in a whole battle, each once, the last what to 
   for (const [side, rival, breaks] of [['compact', 'hegemony', 0], ['hegemony', 'compact', 0], ['compact', 'hegemony', 6], ['hegemony', 'compact', 6]]) {
     const sim = battleSector({ side, rival });
     const { cards, lines, ours, theirs } = readWhole(sim, { breaks });
-    const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'RESERVES OUT', ours.hullBar.hp <= 0 ? 'CORE EXPOSED' : theirs.design === 'bastion' ? 'FORGE OPEN' : 'RINGS OVERLOAD'];
+    const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'RESERVES OUT', ours.hullBar.hp <= 0 ? 'CORE EXPOSED' : theirs.design === 'bastion' ? 'FORGE OPEN' : 'SHELLS OVERLOAD'];
     assert.ok(ours.hullBar.hp <= 0 || theirs.hullBar.hp <= 0, 'fought to the end');
     assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST', 'WARP GATE OPEN'].includes(c)), told);
     t.diagnostic(`${side}: ${cards.join(', ')}; ${lines.length} news lines in ${minutes.toFixed(1)} min`);
