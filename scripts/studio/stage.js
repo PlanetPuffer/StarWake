@@ -15,7 +15,7 @@ import { assembleKitShip, paintsOf } from '../../src/render/kitship.js';
 import { flamesOf } from '../../src/render/kitflames.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createGuard } from '../../src/render/capitalguards.js';
-import { createWarship } from '../../src/render/warship.js';
+import { createWarship, flatOf } from '../../src/render/warship.js';
 import { posedWalker } from '../../src/render/walker.js';
 import { KIT_BASE, kitState } from './check.js';
 
@@ -222,20 +222,17 @@ const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** CIE L* of a screen colour (0 to 255 each). */
 const lstar = (r, g, b) => { const y = 0.2126 * lin(r / 255) + 0.7152 * lin(g / 255) + 0.0722 * lin(b / 255); return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
 
-const green = new THREE.MeshBasicMaterial({ color: 0x00a000, toneMapped: false, fog: false });
-// A warship's wrecks, not shown while it is whole, are left out of the green too.
-const greenShip = green.clone();
-greenShip.onBeforeCompile = (s) => { s.vertexShader = `attribute vec4 act;\n${s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = act.y > 1.5 ? vec3(0.0) : position;')}`; };
+const GREEN = { color: 0x00a000, toneMapped: false, fog: false }, green = new THREE.MeshBasicMaterial(GREEN);
 
 /** The picture now with what stands drawn flat green, flames and glows out of it: its pixels, and whether pixel `k` is the model's. */
 function cutOut() {
   const meshes = [], flames = [];
   for (const s of standing) s.holder.traverse((o) => { if (o.isMesh && o.visible) (o.material.transparent || o.material.blending === THREE.AdditiveBlending ? flames : meshes).push([o, o.material]); });
   for (const [o] of flames) o.visible = false;
-  for (const [o] of meshes) o.material = o.geometry.attributes.act ? greenShip : green;
+  for (const [o, m] of meshes) o.material = o.geometry.attributes.act ? flatOf(m.userData.u, GREEN) : green; // a warship's, its parts where they stand and its wrecks left out
   starwake.view.redraw();
   const cut = pixels();
-  for (const [o, m] of meshes) o.material = m;
+  for (const [o, m] of meshes) { if (o.material !== green) o.material.dispose(); o.material = m; }
   starwake.view.redraw();
   const full = pixels();
   for (const [o] of flames) o.visible = true;

@@ -182,16 +182,18 @@ function materialOf(u, { steel = false }, veiled = false) {
   m.customProgramCacheKey = () => `warship${steel ? ' steel' : ''}${veiled ? ' veiled' : ''}`;
   return m;
 }
-/** Its depth alone, drawn before it, so a hull you see through shows its outside and not its inside. */
-function depthOf(u) {
-  const m = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
+/** A flat material of `look` (a basic material's) for a hull whose own is of `u`, its parts where they stand. */
+export function flatOf(u, look) {
+  const m = new THREE.MeshBasicMaterial(look);
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader.replace('void main() {', VERTEX).replace('#include <begin_vertex>', 'vec3 transformed = movedAt;');
   };
-  m.customProgramCacheKey = () => 'warship depth';
+  m.customProgramCacheKey = () => 'warship flat';
   return m;
 }
+/** Its depth alone, drawn before it, so a hull you see through shows its outside and not its inside. */
+const depthOf = (u) => flatOf(u, { colorWrite: false, transparent: true });
 
 const color = (hex) => new THREE.Color(hex);
 const TONGUES = [[0, 0, 1], [0.3, -0.3, 0.7], [-0.35, 0.25, 0.5]]; // a wound's flames: each its place along the plate and across it, as a share of the wound, and how long

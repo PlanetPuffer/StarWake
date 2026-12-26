@@ -1,11 +1,12 @@
 // What a step of a fleet battle's sim goes on, and what a change to it saves. For making the step cheaper:
-//   node tests/tools/stepcost.mjs [--fight bought|battle|prism] [--seeds 7,1] [--steps 1200] [--top 25]
+//   node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion] [--seeds 7,1] [--steps 1200] [--top 25]
 //     the dearest functions (their own share, and with what they call), what allocates, and how much there is of each
 //     thing in the fight (ships, parts, bolts, rocks, solids);
 //   node tests/tools/stepcost.mjs --against <checkout, or origin's branch or commit> [--fight bought] [--rounds 8] [--chunks 20]
 //     the fight timed here and there in turn, each chunk of steps the least of its rounds, beside the prism's fight
 //     (the yardstick of tests/fleetperf.test.js): the ratio to it in both. A branch or a commit is fetched and checked out for it.
-// `bought` is fleetperf.test.js's battle with everything bought out. Shares and counts can be read on a loaded machine;
+// `bought` is fleetperf.test.js's battle with everything bought out; `meridian` and `bastion` capitalperf.test.js's
+// boss's fight in a squadron sector with your side's capital. Shares and counts can be read on a loaded machine;
 // times cannot: run those on GitHub (`npm run remote -- stepcost --branch b -- --against <sha>`) or on a quiet one.
 // A comparison means nothing unless the two behave alike: run tests/tools/simtrace.mjs first.
 import { Session } from 'node:inspector/promises';
@@ -32,13 +33,14 @@ async function load(root) {
     ['tests/benchkit.js', 'tests/simkit.js', 'tests/battlekit.js', 'tests/battlepilots.js', 'tests/bosskit.js', 'src/sim/work.js'].map(m));
   const steps = (sim, n) => {
     for (let i = 0; i < n; i++) {
-      sim.step(DT, pilot(sim));
+      sim.step(DT, (sim.benchPilot ?? pilot)(sim));
       sim.drainEvents();
     }
   };
   const make = (fight, seed) => {
     if (fight === 'prism') return bench.yardstick?.() ?? bench.bossFight(bench.BUSIEST_BOSS); // (a checkout from before the yardstick: the fight itself)
     if (fight === 'battle') return bench.fleetBattle({ seed });
+    if (fight === 'meridian' || fight === 'bastion') return bench.yourSquadron({ seed, side: fight === 'meridian' ? 'compact' : 'hegemony', boss: true });
     if (fight !== 'bought') throw new Error(`no fight ${fight}`);
     const sim = bench.fleetBattle({ seed, ship: flying('compact', 3), levels: { bays: 2 } });
     sendOrders(sim, ['elite', 'fighters', 'bombers'], 'attack');
