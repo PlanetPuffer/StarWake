@@ -72,6 +72,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* A running scan: a ring on every enemy in view, and an arrow to every one out of it; a hidden one's dashed. */
 .hud-svg .scan-mark { fill: none; color: var(--hud); stroke: currentColor; stroke-width: 1.5; opacity: 0.9; } /* in its side mark */
 .hud-svg .scan-mark.hidden { stroke-dasharray: 4 3; }
+.hud-svg .scan-mark.spotted { r: 24px; stroke-width: 2; stroke-dasharray: 18.85; stroke-dashoffset: 9.42; } /* four arcs: your base's guns lay on it */
 .hud-svg .arrow-hidden { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 3 2; }
 .hud-svg .target-mark polygon { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .target-mark text { fill: var(--hull); }
@@ -425,6 +426,8 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 .boss-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 70%; background: var(--danger); transform-origin: left; transition: transform 0.15s linear, background 0.3s; }
 .boss-name.veiled { opacity: 0.45; } /* a Ghost in the dark */
 .boss.sealed .boss-hull { background: var(--hud); } /* nothing gets through: it stops reading as damage to do */
+.boss.ours .boss-head { color: var(--ally-word); }
+.boss.ours .boss-hull { background: var(--ally); } /* your base's tower */
 .boss-shield { position: absolute; left: 0; right: 0; top: 0; height: 20%; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
 .boss-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--void); opacity: 0.85; }
 .battle { width: min(38em, 44vw); display: grid; grid-template-rows: repeat(3, auto); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1em; }
@@ -1337,7 +1340,7 @@ body[data-mode="cityview"] #dock, body[data-mode="cityview"] #btn-sound { displa
 .ro-hero::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 38%; width: min(1240px, 98vw); height: 2px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, var(--flare) 8%, transparent 13%, transparent 87%, var(--flare) 92%, transparent); box-shadow: 0 0 60px 26px var(--halo); border-radius: 50%; }
 .ro-mid { display: grid; justify-items: center; gap: clamp(4px, 1vh, 10px); padding: clamp(4px, 1vh, 12px) 0; }
 .ro-score { --fit: 92vw; font-size: min(clamp(56px, min(15.5vh, 16vw), 148px), calc(var(--fit) / var(--chars, 1))); font-weight: 700; text-transform: uppercase; white-space: nowrap; line-height: 0.95; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; text-shadow: 0 0 44px rgba(159, 226, 255, 0.45), 0 2px 20px rgba(4, 6, 12, 0.9); }
-.ro-hero.words .ro-score { font-size: clamp(44px, min(12.5vh, 11vw), 116px); letter-spacing: 0.04em; } /* words, short enough at any size */
+.ro-hero.words .ro-score { font-size: min(clamp(44px, min(12.5vh, 11vw), 116px), calc(80vw / var(--chars))); letter-spacing: 0.04em; } /* words: only a long ending shrinks to its column */
 .ro-hero.gold .ro-score { color: var(--hull); text-shadow: 0 0 54px rgba(255, 178, 74, 0.6), 0 2px 20px rgba(4, 6, 12, 0.9); }
 .ro-hero.danger .ro-score { color: var(--red); text-shadow: 0 0 54px rgba(255, 106, 92, 0.5), 0 2px 20px rgba(4, 6, 12, 0.9); }
 .ro-crown { margin-right: -0.3em; font-size: clamp(16px, 2.6vh, 24px); font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--hull); }

@@ -10,6 +10,7 @@ import { PICKUP_COLORS } from '../render/pickups.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { DOME_COLOR } from '../render/domes.js';
 import { bodily, riding, swarming } from '../sim/boss.js';
+import { leftAtTower } from '../sim/basefight.js';
 import { goneDark } from '../sim/ghostfight.js';
 import { drifting } from '../sim/rescue.js';
 import { halfWidth, shows } from '../sim/spaceevents.js';
@@ -32,7 +33,7 @@ const DROP_COLORS = Object.fromEntries(Object.entries(PICKUP_COLORS).map(([k, c]
  * `shape` (a side's: dot, delta, nabla, lozenge, cross; or square, diamond, homing, missile, plus), `ring` (an elite's
  * or an ace's ring round it, or a decoy's), its `color` (a hex number; null for the danger red), its height `tick` (1
  * above, −1 below, 0 none), `pinned` (beyond the range, faded), `hollow` (a hidden thing a scan shows), and `warned` (the one a mate
- * has just warned you of: sim/aid.js).
+ * has just warned you of: sim/aid.js; or one left alone at your base's tower: sim/basefight.js).
  */
 export function createBlips() {
   return Array.from({ length: RADAR_BLIPS }, () => ({ x: 0, y: 0, shape: 'dot', ring: false, color: null, tick: 0, pinned: false, hollow: false, warned: false }));
@@ -83,9 +84,10 @@ export function radarBlips(sim, me, incoming, out) {
   for (const e of sim.enemies) {
     if (!e.alive || riding(e) || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
     const mark = markOf(e, sim);
+    const left = leftAtTower(e, sim.time);
     const own = mark === null; // the boss's part or ship, or a ground target: in its flame (a dome's generator in the dome's colour)
     const shape = e.grounded ? 'square' : own ? 'dot' : mark.shape;
-    if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : mark.color, false, e.hidden, !own && Boolean(e.kit), e === sim.aid?.warned?.ship)) return n;
+    if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : mark.color, false, e.hidden, (!own && Boolean(e.kit)) || left, left || e === sim.aid?.warned?.ship)) return n;
   }
   for (const w of sim.wing) {
     if (!w.alive) continue;

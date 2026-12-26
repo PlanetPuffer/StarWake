@@ -1,7 +1,8 @@
 // A fight over your base for the tests (see src/sim/basefight.js).
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
-import { newBase } from '../src/sim/base.js';
+import { ZONES, newBase } from '../src/sim/base.js';
+import { LOTS, SPOTS } from '../src/gen/baseplan.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { createSim } from '../src/sim/world.js';
 
@@ -21,10 +22,52 @@ export function baseWith(guns = {}, { wall = 1, free = true } = {}) {
 }
 
 /** The attack of `by` on `base` met by a pilot of `side`, invincible, at `sector`. `quiet`: nothing comes: the test brings it. */
-export function baseSim({ seed = 1, sector = 8, side = 'compact', by = 'hegemony', base = BASE_STATES.fight, invincible = true, quiet = false, ship = {} } = {}) {
+export function baseSim({ seed = 1, sector = 8, side = 'compact', by = 'hegemony', base = BASE_STATES.fight, invincible = true, quiet = false, ship = {}, loadout = null } = {}) {
   const run = { ...createRun(seed, [], Object.keys(SHIPS)[0], side), sector, planet: true, leg: 'surface', twist: null, boss: null, territory: { kind: 'open', sides: [by] }, mix: { kind: 'solo' } };
   const options = sectorOptions(run);
-  const sim = createSim({ ...options, surface: { biome: 'base' }, sector: { ...options.sector, fight: { by, base, quiet } }, ship: { ...shipStats({ ...startingProgress(seed), side }), ...ship } });
+  const sim = createSim({ ...options, surface: { biome: 'base' }, sector: { ...options.sector, fight: { by, base, quiet } }, ...(loadout && { loadout }), ship: { ...shipStats({ ...startingProgress(seed), side }), ...ship } });
   sim.invincible = invincible;
   return sim;
+}
+
+// ---------- the bases the fight is measured with ----------
+
+/** A base of `lots` (`{ building: level }`), walls all round at `wall`, the tower at `tower`, and `guns` as baseWith's, any at `level`, beside the free two. */
+function built({ lots = {}, wall = 1, tower = null, level = 1, guns }) {
+  const base = baseWith(Object.fromEntries(Object.entries(guns).map(([at, g]) => [at, [g].flat().length > 1 ? g : [g, level]])), { wall });
+  Object.keys(lots).forEach((id, i) => { base.lots[LOTS[i].id] = { id, level: lots[id] }; });
+  if (tower) base.tower = { level: tower };
+  return base;
+}
+
+/**
+ * What the home-planet design's §4 table names: `start`, the two free guns alone; `small`, Homes I with the free guns and four more, what a
+ * pilot has by sector 5; `tenth`, §2's after a tenth run (its ships come later); `third`, all that Homes II allow, some of it improved, behind a
+ * wall at II; `full`, everything: twenty-six defences of all twelve kinds, the wall, the tower and the buildings at III.
+ */
+export const BASES = Object.freeze({
+  start: newBase(),
+  small: built({ lots: { homes: 1 }, guns: { w3: 'fieldgun', w5: 'fieldgun', o6: 'popup', i4: 'mortar' } }),
+  tenth: built({ lots: { homes: 2, radar: 1, workshop: 1, power: 1, builders: 1 }, guns: { w3: 'fieldgun', w5: 'fieldgun', w8: 'fieldgun', o4: 'popup', w7: 'pointdef', i4: 'mortar', i7: 'battery', i1: 'generator' } }),
+  third: built({
+    lots: { homes: 2, radar: 2, workshop: 2, power: 1, builders: 1, hangar: 1 }, wall: 2,
+    guns: { w2: ['fieldgun', 2], w4: ['fieldgun', 2], w6: 'fieldgun', w8: ['fieldgun', 2], w3: 'beamtower', w7: 'beamtower', w5: 'pointdef', o4: 'popup', o3: 'rocketcarrier', o6: 'popup', i1: 'generator', i3: 'mortar', i4: 'battery', i6: 'repairrig', i7: 'flakbattery', s2: 'smokegun' },
+  }),
+  full: built({
+    lots: { homes: 3, hangar: 3, power: 3, workshop: 3, radar: 3, builders: 3, gunnery: 3, beacon: 3, medical: 3 }, wall: 3, tower: 3, level: 3,
+    guns: {
+      s1: 'flak', s2: 'pointdef', s3: 'flak', s4: 'smokegun', i1: 'generator', i2: 'generator', i3: 'flakbattery', i4: 'mortar', i5: 'generator', i6: 'repairrig', i7: 'battery', i8: 'battery',
+      w1: 'fieldgun', w2: 'beamtower', w3: 'beamtower', w4: 'beamtower', w5: 'beamtower', w6: 'beamtower', w7: 'beamtower', w8: 'fieldgun', o1: 'fieldgun', o2: 'rocketcarrier', o3: 'popup', o4: 'fieldgun', o5: 'rocketcarrier', o6: 'repairrig',
+    },
+  }),
+});
+/** The base a pilot who has come as far as `sector` usually has. */
+export const usualAt = (sector) => BASES[sector < 7 ? 'small' : sector < 11 ? 'tenth' : 'third'];
+
+/** `base` with `n` more of defence `id` at `level`, each on the next free spot it may stand on, round the town in turn. */
+export function withMore(base, id, n, level = 1) {
+  const free = SPOTS.filter((s) => ZONES[s.zone].includes(id) && !base.spots[s.id]), spots = { ...base.spots };
+  if (free.length < n) throw new Error(`no room for ${n} of ${id}`);
+  for (let i = 0; i < n; i++) spots[free[Math.floor((i * free.length) / n)].id] = { id, level };
+  return { ...base, spots };
 }

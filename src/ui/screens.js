@@ -53,7 +53,7 @@ const PAUSE_SUB = 'Loadout changes apply at the next sector, or when you land';
 const LOSING_SUB = 'Ending the run now loses this battle';
 const GROUND_SUB = 'The run has not started: nothing is lost';
 
-export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onLoadout, onEndRun, onContinue, onCapital, onChooseSide, onBindings }) {
+export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onLoadout, onEndRun, onContinue, onCapital, onBase, onChooseSide, onBindings }) {
   const title = root.querySelector('#screen-title');
   const sub = root.querySelector('.screen-sub');
   const keys = root.querySelector('.keys');
@@ -96,7 +96,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
     const b = e.target.closest('button[data-side]');
     if (b) onChooseSide(b.dataset.side);
   });
-  const runOver = createRunOver(summary, { onContinue, onCapital });
+  const runOver = createRunOver(summary, { onContinue, onCapital, onBase });
   const inner = root.querySelector('.screen-inner');
 
   /** Lay the screen out as one of its five faces. */

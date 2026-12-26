@@ -51,6 +51,8 @@ export const BATTLE_PAY = 1.5;
  * win the clear's (BOSS_CLEAR_SHARE), as a boss's; the finishing bonus (FINISH_SHARE) on top of it.
  */
 export const battlePay = (s) => Math.round(BATTLE_PAY * capitalPay(s));
+/** An attack on your base pays battlePay: this share for beating it, the rest for its force (see basefight.js). */
+export const ATTACK_WIN = 0.5;
 /** Finishing the rival capital's core yourself pays this share of battlePay more (see world.js's battle clear). */
 export const FINISH_SHARE = 0.25;
 

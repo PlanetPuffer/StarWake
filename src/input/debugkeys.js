@@ -39,7 +39,7 @@ export const DEBUG_ROWS = Object.freeze([
   { label: 'Y', keys: { KeyY: ['territory'] }, text: "Rebuild this sector as the next kind (squadron defence and attack with your side's capital launching your wing, the two without it, rival space, Bloom space, border, open space)" },
   { label: 'O', keys: { KeyO: ['arena'] }, text: "Rebuild this sector in a fleet battle's larger arena; again: back to the normal one" },
   { label: 'L', keys: { KeyL: ['surface'] }, text: "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss (a sector with none, a raid's, a battle's or an objective's included, ends on the surface, its gate over the ground once the targets are down), or N or Tab+N for space" },
-  { tab: true, label: 'Tab+A', keys: { KeyA: ['baseFight'] }, text: 'Your base under attack, a usual set of defences on it: the ships and dropships of a navy against you (its vehicles are stand-ins); N leaves it' },
+  { tab: true, label: 'Tab+A', keys: { KeyA: ['baseFight'] }, text: 'Your base under attack, a usual set of defences on it: beat it and the gate opens, lose the tower and the run ends (its vehicles are stand-ins, and your own base is untouched); N leaves it' },
   { tab: true, label: 'Tab+C', keys: { KeyC: ['credits'] }, text: `+${CHEAT_CREDITS.toLocaleString('en')} credits (between runs, in the dock: Shift+C)` },
   { dock: true, label: 'Shift+B', keys: { KeyB: ['base'] }, text: 'In the dock between runs: your base behind it as it starts, then in the middle, full and broken, then as it starts again' },
   { tab: true, label: 'Tab+R', keys: { KeyR: ['fill'] }, text: 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)' },

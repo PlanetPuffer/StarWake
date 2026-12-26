@@ -538,6 +538,8 @@ const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed:
 export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'ghost' ? ghostFlight(ship, ROLE_STATS.ghost.flight) : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
   : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ROLE_STATS[ship.role].flight);
 const TURRET_RANGE = 500;
+const RAID_TURNS = 4; // s: one sent at your base that you hit turns on you for this long
+const TOWER_REACH = 130; // how far out the foot of your base's tower is met, for a dropship that has come for it
 const DROPSHIP_CIRCLE = 170, DROPSHIP_LEAD = 0.6; // a dropship circles its beachhead this far off, flying for a point this much further round (radians)…
 const DROPSHIP_RANGE = 480;    // …and fires at what is this close
 const FLAK_RANGE = 650;        // a flak gun fires at a player this close…
@@ -1038,6 +1040,7 @@ export function pickQuarry(ship, sim, spare = null) {
   const watched = (w) => !guard || w.flight.position.distanceTo(guard) <= ESCORT_REACH;
   const oath = swornFoe(ship, sim);
   if (oath && oath !== spare) return oath;
+  if (ship.raids?.alive && !(sim.time - ship.spottedAt <= RAID_TURNS)) return ship.raids; // sent at your base itself (see basefight.js), till you hit it
   const habit = ship.flying?.habit, seen = p !== spare && p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
   if (habit === 'grudge' || habit === 'guardian') {
     const g = habit === 'grudge' ? grudgeOf(ship, sim) : guardOf(ship, sim);
@@ -1056,6 +1059,7 @@ export function pickQuarry(ship, sim, spare = null) {
   for (const w of sim.wing) if (!w.brood?.shut) nearer(w, w.brood?.shy ?? (guarding ? QUARRY_GUARD : 1)); // a brood is small fry, a shut mimic a rock
   for (const f of sim.freighters) nearer(f);
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
+  if (ship.presses) nearer(ship.presses, 1, TOWER_REACH); // a dropship over your base, its squad gone (see basefight.js)
   // A ship of your side leaves a rival you have terms with (parley.js).
   if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free) && !(e.terms && ship.friendly)) nearer(e, e.grounded ? QUARRY_ROOTED : 1);
   return best;
@@ -3083,7 +3087,7 @@ export function aiControls(ship, sim, dt, dodge = null) {
  * and holds that climb (its `climbOut`) for ESCAPE_HOLD before it looks again.
  */
 export function pullUp(ship, sim, c, { params, goal, floats = false }) {
-  const f = ship.flight, terrain = sim.terrain;
+  const f = ship.flight, terrain = sim.terrain.air ?? sim.terrain; // over your base, its houses and wall too (see basestands.js)
   const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
   const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
   const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
@@ -3143,7 +3147,7 @@ const _escC = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false };
  * the most over the surface.
  */
 function mustEscape(ship, sim, c, params, floats, throttle) {
-  const f = ship.flight, terrain = sim.terrain;
+  const f = ship.flight, terrain = sim.terrain.air ?? sim.terrain;
   const now = f.position.y - terrain.surfaceAt(f.position.x, f.position.z) - ship.radius;
   forwardOf(f.quaternion, _escWay);
   upOf(f.quaternion, _escTry);

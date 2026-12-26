@@ -52,6 +52,7 @@ function plainShip() {
 }
 
 const BAND = 1.6e6;
+const SINK = 120, LEAN = 0.3; // units and radians: how far the tower goes down and over as it falls
 const HIDES = -1; // drawn before the land under it, which it hides
 /** When a piece at the base is drawn: the nearest first, so what it hides costs nothing. */
 const order = ({ geometry: { boundingSphere: { center, radius } } }, { position }) => HIDES - 1 / (1 + Math.max(0, position.distanceTo(center) - radius));
@@ -140,13 +141,14 @@ export function* buildBase(gfx) {
   top.receiveShadow = true;
   object.add(works, top);
   const skin = skinMaterial(noise.map.texture);
-  let ships = [], shown = null, awake = false, rested = false, painting = false, burnt = null; // burnt: where fire has been, as last drawn
+  let ships = [], shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); if (m.geometry !== farShape) m.geometry?.dispose(); if (m.material !== farPaint) m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
 
   function* build(state) {
     const parts = Object.entries(piecesOf(state)), changed = [];
+    for (const m of pieces.get('tower')?.meshes ?? []) { m.position.y = 0; m.rotation.set(0, 0, 0); } // up again after a fall (see topple)
     for (const [name, part] of parts) {
       const key = JSON.stringify(part), had = pieces.get(name);
       if (had?.key === key) continue;
@@ -189,7 +191,8 @@ export function* buildBase(gfx) {
     clear(works);
     works.clear();
     const { heart } = pieces.get('tower').site;
-    works.add(halo(heart.at, heart.R));
+    heartLight = halo(heart.at, heart.R);
+    works.add(heartLight);
     for (const [x, y, z, R] of all('fires')) works.add(halo([x, y, z], R));
     const smoke = all('smoke');
     if (smoke.length) works.add(createSmoke(smoke, sunDir, noise.map.texture));
@@ -247,6 +250,15 @@ export function* buildBase(gfx) {
     settle(eye) { world.settle(eye[0], eye[2]); },
     /** The same in steps. */
     settling: (eye) => world.settling(eye[0], eye[2]),
+    /** The tower `down` of its fall, 0 to 1: it leans, sinks into its own dust and its heart goes out. */
+    topple(down) {
+      const at = down * down;
+      for (const m of pieces.get('tower').meshes) {
+        m.position.y = -SINK * at;
+        m.rotation.set(LEAN * at, 0, LEAN * 0.7 * at);
+      }
+      heartLight.visible = down < 0.15;
+    },
     show(state) { inOneGo(this.showing(state)); },
     showing(state) {
       finish();

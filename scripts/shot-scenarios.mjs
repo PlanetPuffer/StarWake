@@ -111,6 +111,11 @@ const PASS_OVER_BASE = (seconds) => `(() => {
   for (let t = 0; t < ${seconds}; t += 0.5) { f.position.set(-60, 420, 380); f.velocity.set(0, 0, 0); starwake.advance(0.5); }
   return sim.baseFight.fliers.length + ' fliers, ' + sim.baseFight.landings.map((k) => k.phase).join(' ') + ', ' + sim.baseFight.vehicles.length + ' vehicles';
 })()`;
+/** A twentieth of a second with your ship (`f`) hung at `eye` and turned to `at`. */
+const HANG = (eye, at) => `f.position.set(...${eye}); f.velocity.set(0, 0, 0);
+          f.quaternion.setFromRotationMatrix(new starwake.gfx.camera.matrix.constructor().lookAt(f.position, ${at}, f.position.clone().set(0, 1, 0)));
+          starwake.aim.reset(f.quaternion);
+          starwake.advance(0.05);`;
 /** A frame of it from `eye` to `at`, the camera alone moved. */
 const SEE_BASE = (eye, at) => `(() => {
   const { gfx, view } = starwake, cam = gfx.camera;
@@ -6224,6 +6229,51 @@ export const SCENARIOS = {
       { call: PASS_OVER_BASE(34) },
       { call: SEE_BASE([-250, 300, 330], [40, 240, -60]) }, { shot: 'strip' },
       { call: SEE_BASE([420, 330, 160], [230, 230, 60]) }, { shot: 'dome' },
+    ],
+  },
+  basemarks: {
+    describe: "the attack on your base: a dropship and vehicles your guns lay on, ringed, with the comms' line; then a tank left alone at the tower, its place on the radar and what the comms say",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 10)), ...invincible,
+      { call: `starwake.attackBase() || 'FAIL: no attack'` },
+      { call: PASS_OVER_BASE(33) },
+      { call: `(() => {
+        const { sim } = starwake, k = sim.baseFight.landings.find((l) => l.ship.alive), at = k.ship.flight.position, f = sim.player.flight;
+        for (let t = 0; t < 1.5; t += 0.05) {
+          for (const e of [k.ship, ...sim.baseFight.vehicles.map((v) => v.ship)]) e.spottedAt = sim.time;
+          ${HANG('[at.x * 0.6, at.y + 50, at.z * 0.6 + 60]', 'at')}
+        }
+        return k.phase + ', ' + sim.baseFight.vehicles.length + ' vehicles';
+      })()` }, { shot: 'spotted' },
+      { call: `(() => {
+        const { sim } = starwake, { driven } = sim.baseFight, [tank] = driven.setDown('west', { x: -424, z: 8 }), f = sim.player.flight;
+        tank.ship.flight.position.set(-150, tank.ship.flight.position.y, 4);
+        tank.lane.points.length = tank.next = 1;
+        for (const e of sim.enemies) if (e !== tank.ship && !e.friendly) e.alive = false;
+        tank.ship.atTower = sim.time - 9;
+        for (let t = 0; t < 2.5; t += 0.05) {
+          tank.ship.dmg.hull = tank.ship.dmg.hullMax;
+          ${HANG('[-300, 300, 150]', 'tank.ship.flight.position')}
+        }
+        return 'at the tower ' + (sim.time - tank.ship.atTower).toFixed(0) + ' s';
+      })()` }, { shot: 'left' },
+    ],
+  },
+  basefall: {
+    describe: 'your base falling: the wall and guns lost, its tower coming down, and the run-over screen after it',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 10)), ...invincible,
+      { call: `starwake.attackBase() || 'FAIL: no attack'` },
+      { call: PASS_OVER_BASE(55) },
+      { call: `(() => { const f = starwake.sim.baseFight; for (const s of starwake.sim.standing.slice()) if (['wall1', 'wall2', 'wall3'].includes(s.stand.at)) { s.alive = false; s.dmg.hull = 0; } f.stands.tower.dmg.hull *= 0.4; for (let i = 0; i < 90; i++) starwake.advance(1 / 60); return f.broken.join(' '); })()` },
+      { call: SEE_BASE([330, 290, 330], [40, 215, 0]) }, { shot: 'broken' },
+      { call: `(() => { const { tower } = starwake.sim.baseFight.stands; tower.dmg.hull = 0; tower.dmg.dead = true; tower.alive = false; for (let i = 0; i < 32; i++) { starwake.sim.player.flight.position.set(0, 330, 420); starwake.advance(0.06); } return starwake.sim.baseFight.over; })()` },
+      { shot: 'falling' },
+      { call: `(() => { starwake.advance(2); return document.querySelector('.ro-score')?.textContent ?? 'FAIL: no run-over screen'; })()` },
+      { call: `(() => { const ro = document.querySelector('.ro-capital button'); if (ro?.textContent !== 'See Cairn') return 'FAIL: no way to Cairn'; const at = (type) => document.querySelector('.ro-score').dispatchEvent(new PointerEvent(type, { bubbles: true })); at('pointerdown'); at('click'); return 'ok'; })()` },
+      { settle: 1 }, { shot: 'over' },
+      { call: `(() => { document.querySelector('.ro-capital button').click(); return 'ok'; })()` },
+      { settle: 1 }, { shot: 'cairn' },
     ],
   },
   city: {

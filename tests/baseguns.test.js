@@ -9,7 +9,7 @@ import { DEFENCES, ZONES } from '../src/sim/base.js';
 import { DOME_REACH, SPOTS } from '../src/gen/baseplan.js';
 import { REPAIR } from '../src/sim/groundcrew.js';
 import { closedBy } from '../src/sim/targeting.js';
-import { GUNS, LEVEL_FIRE, LEVEL_HULL, foeOf } from '../src/sim/baseguns.js';
+import { BASE_FIRE, GUNS, LEVEL_FIRE, LEVEL_HULL, SPOTTED_FIRE, SPOTTED_FOR, foeOf } from '../src/sim/baseguns.js';
 
 /** The first spot a defence of `id` may stand on, clear of where the tests put the rest. */
 const spotFor = (id) => ({ wall: 'w4', inside: 'i4', outside: 'o2', strip: 's2' })[Object.keys(ZONES).find((z) => ZONES[z].includes(id))];
@@ -157,9 +157,20 @@ test('a gun takes the nearest foe of its kind, but stays on the one you are shoo
   assert.equal(foeOf(gun, sim), near.ship);
 });
 
+test('a gun turns to the dropship or vehicle you have hit before one nearer', () => {
+  const sim = baseSim({ quiet: true, base: baseWith({ i4: 'battery' }, { free: false }) }), gun = gunAt(sim, 'i4'), p = gun.flight.position;
+  const far = foeAt(sim, 'hegemony', true, p.x, p.z - 300), near = foeAt(sim, 'hegemony', true, p.x, p.z - 150);
+  far.ship.ofLanding = near.ship.ofLanding = true;
+  assert.equal(foeOf(gun, sim), near.ship);
+  far.ship.spottedAt = sim.time;
+  assert.equal(foeOf(gun, sim), far.ship);
+  far.ship.spottedAt = sim.time - SPOTTED_FOR - 0.1;
+  assert.equal(foeOf(gun, sim), near.ship);
+});
+
 test('the guns look in turn, never all in one step', () => {
   const guns = Object.fromEntries(SPOTS.map((s) => [s.id, s.zone === 'outside' ? 'popup' : 'flak'])), sim = baseSim({ quiet: true, base: baseWith(guns, { free: false }) });
-  const all = sim.baseFight.guns.guns.map((g) => g.ship), foe = foeAt(sim, 'hegemony', true, 0, -150, 200);
+  const all = sim.baseFight.guns.guns.map((g) => g.ship), foe = foeAt(sim, 'hegemony', true, -50, 0, 300); // where the tower hides it from none
   assert.equal(all.length, SPOTS.length);
   let most = 0, had = 0;
   run(sim, [foe], 0.6, () => {
@@ -181,7 +192,7 @@ test('every defence can be broken, and is then gone from the fight', () => {
       sim.projectiles.spawn({ pos: ship.flight.position.clone().add(new Vector3(0, ship.radius + 6, 0)), vel: new Vector3(0, -420, 0), damage: 1e7, life: 1, radius: 0.6, owner: 'enemy', side: by, source: -1 });
       run(sim, [], 0.2);
       assert.equal(ship.alive, false, at);
-      assert.ok(sim.baseFight.guns.broken.includes(at));
+      assert.ok(sim.baseFight.broken.includes(at));
     }
     assert.equal(sim.baseFight.guns.guns.length, 0);
   }
@@ -329,4 +340,24 @@ test('your repair rig mends the guns of your base, those on the wall from its fo
   run(sim, [], 25);
   assert.equal(gun.alive, false);
   assert.ok(!sim.enemies.includes(gun) && rig.ai.left === 3, 'it never raises what is broken');
+});
+
+test("your guns hit a dropship or a vehicle hardest for a while after you have hit it, and a flier as hard as ever", () => {
+  const sim = baseSim({ quiet: true, base: baseWith({}, { free: false }) }), [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }).map((v) => hold(v.ship)), flier = foeAt(sim, 'hegemony', true, 400, 200).ship;
+  const lost = (e, from) => {
+    const had = layers(e);
+    sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 14, 0)), vel: new Vector3(0, -900, 0), damage: 100, life: 1, radius: 1, ...from });
+    e.stun = Infinity;
+    run(sim, [], 0.1);
+    return had - layers(e);
+  };
+  const guns = { owner: 'enemy', side: sim.player.side, source: 1e6 }, yours = { owner: 'player' };
+  assert.ok(Math.abs(lost(tank, guns) - 100 * BASE_FIRE) < 1e-6);
+  const whole = lost(flier, guns);
+  lost(tank, yours);
+  lost(flier, yours);
+  assert.ok(Math.abs(lost(tank, guns) - 100 * SPOTTED_FIRE) < 1e-6);
+  assert.ok(Math.abs(lost(flier, guns) - whole) < 1e-6);
+  run(sim, [], SPOTTED_FOR + 0.5);
+  assert.ok(Math.abs(lost(tank, guns) - 100 * BASE_FIRE) < 1e-6);
 });

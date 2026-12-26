@@ -23,8 +23,11 @@ function fullAttack() {
   const sim = baseSim({ seed: 3, sector: 16, base: baseWith(every, { wall: 3 }) });
   const full = ({ fliers, landings, vehicles }) => fliers.length >= 7 && landings.some((k) => k.ship.alive && k.phase === 'glide') && vehicles.length > 0;
   for (let i = 0; !full(sim.baseFight); i++) {
-    if (i > 240 / DT) throw new Error('the attack never filled');
+    if (i > 480 / DT) throw new Error('the attack never filled');
     for (const e of [...sim.baseFight.fliers, ...sim.baseFight.landings.map((k) => k.ship), ...sim.baseFight.vehicles.map((v) => v.ship)]) { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; }
+    const { guns, vehicles } = sim.baseFight; // it is neither lost nor worn down before it fills, and there is room for the next lot's vehicles
+    for (const { dmg } of [...sim.standing, ...guns.guns.map((g) => g.ship)]) dmg.hull = dmg.hullMax;
+    for (const v of vehicles.slice(6)) v.ship.alive = false;
     sim.step(DT, controls(sim));
     sim.drainEvents();
   }

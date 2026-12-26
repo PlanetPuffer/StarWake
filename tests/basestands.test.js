@@ -1,0 +1,77 @@
+// What stands at your base in a fight (src/sim/basestands.js): its solids against what is drawn, and how high the town is.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { FILL, LEVEL, LOTS, SPOTS, TOWN_FOOT, WAYS, bare } from '../src/gen/baseplan.js';
+import { drawPiece, piecesOf } from '../src/render/base/build.js';
+import { BASE_STATES } from '../src/render/base/showing.js';
+import { BUILDINGS } from '../src/sim/base.js';
+import { hullOf } from '../src/sim/boss.js';
+import { solidGap } from '../src/sim/solids.js';
+import { createTops, standsOf } from '../src/sim/basestands.js';
+
+const levels = (level) => ({ ...BASE_STATES.full, spots: {}, lots: Object.fromEntries(Object.entries(BASE_STATES.full.lots).map(([k, l]) => [k, { ...l, level }])), walls: Object.fromEntries(Object.entries(BASE_STATES.full.walls).map(([k]) => [k, { level }])) });
+/** Points all over the drawn triangles of piece `name` of `state`. */
+function drawn(state, name) {
+  const p = drawPiece(name, piecesOf(state)[name], bare).s.pos, out = [];
+  for (let t = 0; t < p.length; t += 9) for (let a = 0; a <= 1; a += 0.25) for (let b = 0; a + b <= 1; b += 0.25) out.push(new Vector3(...[0, 1, 2].map((k) => p[t + k] + (p[t + 3 + k] - p[t + k]) * a + (p[t + 6 + k] - p[t + k]) * b)));
+  return out;
+}
+const gapTo = (stand, p) => { const own = new Vector3(p.x - stand.x, p.y - LEVEL, p.z - stand.z); return Math.min(...stand.hull3.solids.map((s) => solidGap(s, own))); };
+const standing = (base) => standsOf(base).map((s) => ({ ...s, hull3: hullOf({ solids: s.solids }) }));
+
+for (const level of [1, 2, 3]) {
+  test(`level ${level}: what is drawn over the ground is solid, and what is solid is drawn`, () => {
+    const state = levels(level), stands = standing(state), yard = drawn(state, 'yard');
+    const near = (x, z, r, from) => from.filter((p) => p.y > LEVEL + 3 && Math.hypot(p.x - x, p.z - z) < r);
+    const pieces = stands.flatMap((s) => (s.kind === 'building' ? [[s, near(s.x, s.z, 30, yard)]]
+      : s.kind === 'wall' ? [[s, drawn(state, s.at).filter((p) => p.y > LEVEL + 3)]]
+        : s.kind === 'tower' ? [[s, [...drawn(state, 'tower'), ...drawn(state, 'town').filter((p) => Math.hypot(p.x, p.z) < TOWN_FOOT)].filter((p) => p.y > LEVEL + 3)]] : []));
+    assert.equal(pieces.length, 1 + LOTS.length + 8);
+    for (const [stand, points] of pieces) {
+      const out = points.filter((p) => gapTo(stand, p) > 4).length / points.length;
+      assert.ok(out < 0.1, `${stand.id} ${stand.at}: ${(out * 100).toFixed(0)} in 100 of it is drawn past its solids`);
+      // Every solid's top has something drawn near it, and near its edge on four sides.
+      for (const s of stand.solids) {
+        const high = LEVEL + s.center[1] + (s.type === 'box' ? s.half[1] : s.half), most = points.reduce((m, p) => (p.y > m && gapTo({ ...stand, hull3: hullOf({ solids: [s] }) }, p) < 3 ? p.y : m), 0);
+        assert.ok(high - most < 8, `${stand.id} ${stand.at}: a solid ${(high - most).toFixed(0)} over what is drawn`);
+      }
+    }
+  });
+}
+
+test('the houses of the town are solid and never break; what is broken or not bought is not there', () => {
+  const full = standsOf(BASE_STATES.full), houses = full.at(-1);
+  assert.deepEqual([houses.kind, houses.hull, houses.solids.length], ['houses', 0, FILL.length]);
+  assert.deepEqual(full.map((s) => s.at).filter((at) => at?.startsWith('l')).length, Object.keys(BUILDINGS).length);
+  const broken = standsOf(BASE_STATES.broken).map((s) => s.at);
+  assert.ok(!broken.includes('wall2') && !broken.includes('wall8') && broken.includes('wall1'));
+  const start = standsOf(BASE_STATES.start);
+  assert.deepEqual(start.map((s) => s.kind), ['tower', 'houses']);
+  assert.ok(start.at(-1).solids.length < FILL.length, 'a small town at first');
+});
+
+test('no gun of yours stands inside a solid, and every way in is open but at its own section of wall', () => {
+  const stands = standing(levels(3));
+  for (const spot of SPOTS) if (spot.zone !== 'wall') for (const s of stands) assert.ok(gapTo(s, new Vector3(spot.x, LEVEL + 5, spot.z)) > 4, `${spot.id} in ${s.id} ${s.at}`);
+  for (const way of WAYS) way.points.forEach(([ax, az], i) => {
+    if (i === way.points.length - 1) return;
+    const [bx, bz] = way.points[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4);
+    for (let k = 0; k <= n; k++) {
+      const p = new Vector3(ax + ((bx - ax) * k) / n, LEVEL + 4, az + ((bz - az) * k) / n);
+      for (const s of stands) if (s.at !== `wall${way.section}`) assert.ok(gapTo(s, p) > 2, `the way to ${way.section} meets ${s.id} ${s.at} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+    }
+  });
+});
+
+test('the tops: the ground outside, the town and the wall as high as they stand, the spire left out, a broken section gone', () => {
+  const ground = { surfaceAt: () => LEVEL }, tops = createTops(ground), stands = standsOf(BASE_STATES.full), wall = stands.find((s) => s.at === 'wall3');
+  tops.lay(stands);
+  assert.equal(tops.surfaceAt(420, 0), LEVEL);
+  assert.equal(tops.surfaceAt(0, 0), LEVEL + 58);
+  assert.ok(tops.surfaceAt(279, 31) > LEVEL + 15, 'over the gate');
+  tops.lay(stands.filter((s) => s !== wall));
+  assert.equal(tops.surfaceAt(279, 31), LEVEL);
+  const up = tops.normalAt(420, 0, new Vector3());
+  assert.ok(up.y > 0.999);
+});

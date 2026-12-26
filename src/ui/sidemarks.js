@@ -33,12 +33,12 @@ export const markKey = (side, yours) => (side === yours ? 'ally' : side);
 /**
  * The side mark `ship` wears in `sim` (see SIDE_MARKS), or null where it keeps its own look: the boss, any part of it
  * (riding, flying free, or one of a split boss's ships) and a ground target or a part of one (but on a Bloom pilot's own
- * ground, where both sides stand: see landingforce.js). A part on any other ship
+ * ground and over your own base, where both sides stand: see landingforce.js, basefight.js). A part on any other ship
  * wears its host's. A fenced ship, which comes for you whatever your side, wears its own side's, even your side's.
  */
 export function markOf(ship, sim) {
   const owner = ship.mount?.host ?? ship;
-  if ((owner.grounded && !sim.landing) || (sim.boss && owner === sim.boss)) return null;
+  if ((owner.grounded && !sim.landing && !sim.baseFight) || (sim.boss && owner === sim.boss)) return null;
   return SIDE_MARKS[markKey(owner.side, owner.fenced ? null : sim.player.side)]; // a fenced ship (a boss's brood, a hive's spores) is on no one's side but its own: never yours
 }
 

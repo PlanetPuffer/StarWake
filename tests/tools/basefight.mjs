@@ -1,0 +1,90 @@
+// The attack on your base (src/sim/basefight.js) flown to its end many times over, by the hands and for the bases the home-planet
+// design's §4 sets limits for; `tests/basebands.test.js` holds them. The hands and the bases: tests/basepilots.js, tests/basefightkit.js.
+//
+//   node tests/tools/basefight.mjs [--hands idle,away,weak,average,good] [--bases start,small,tenth,third,usual,full] [--sectors 5,8,12]
+//     [--seeds 1-16] [--ships all|a,b] [--guns pulse,scatter,rail] [--level 1-5] [--plus none,flak:3,beamtower:2:3] [--jobs n] [--each]
+//     [--set '{"baseguns.js":{"BASE_FIRE":0.7}}']
+//
+// `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
+// pilot has by that sector. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
+// gun, `--level 1` them stock. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth.
+// `--set`: exported constants of `src/sim` by file, in a copy. A row for each: fights won, pilots shot down, towers that fell (by the rule for one
+// shot down too), the middle won fight's length; the shares of the force destroyed by you and by the base; things broken in a fight and what
+// skipping it breaks on average; the fliers that came and who shot them down; hull and shield lost a minute. Then who shot the pilots down, and
+// what broke most. `--each`: a line a fight too. One takes 2 to 15 s, `--jobs` (6) at once, each in a process of its own.
+import { spawn } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { thingAt } from '../../src/sim/base.js';
+import { SHIPS } from '../../src/sim/progress.js';
+import { BASES, usualAt, withMore } from '../basefightkit.js';
+import { flyBaseFight } from '../basepilots.js';
+import { tuned } from './tuned.mjs';
+
+const root = resolve(import.meta.dirname, '../..'), GUNS = ['pulse', 'scatter', 'rail'];
+/** What each argument may be: refused, not guessed at. */
+const KNOWN = {
+  hands: /^((idle|away|weak|average|good)(,|$))+$/, bases: /^((start|small|tenth|third|usual|full)(,|$))+$/, sectors: /^(([5-9]|1\d)(,|$))+$/, seeds: /^\d+-\d+$/, ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/,
+  level: /^[1-5]$/, plus: /^((none|[a-z]+(:[1-9](:[1-3])?)?)(,|$))+$/, jobs: /^([1-9]|1[0-6])$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
+};
+const opts = {}, args = process.argv.slice(2);
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--each') { opts.each = true; continue; }
+  const name = args[i].slice(2), value = args[++i];
+  if (!args[i - 1].startsWith('--') || !Object.hasOwn(KNOWN, name) || !KNOWN[name].test(value ?? '')) throw new Error(`not understood: ${args[i - 1]} ${value ?? ''}`);
+  opts[name] = value;
+}
+const baseOf = ({ base, sector, plus }) => {
+  const [id, n = '1', level = '1'] = plus.split(':'), b = base === 'usual' ? usualAt(sector) : BASES[base];
+  return plus === 'none' ? b : withMore(b, id, Number(n), Number(level));
+};
+
+const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), pc = (x) => `${Math.round(100 * x)}%`.padStart(4);
+const middle = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+/** The three most common of `keys`, with how many a fight. */
+const most = (keys, fights) => Object.entries(keys.reduce((n, k) => ({ ...n, [k]: (n[k] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${(n / fights).toFixed(1)}`).join(', ');
+
+function report(row, all) {
+  const won = all.filter((r) => r.won), base = baseOf(row), things = all.flatMap((r) => r.broken.map((at) => (at === 'tower' ? 'tower' : at.startsWith('wall') ? 'wall' : thingAt(base, at).id)));
+  const name = [row.hands.padEnd(7), `sector ${row.sector}`.padEnd(9), row.base.padEnd(5), ...(row.plus === 'none' ? [] : [`+${row.plus}`]), ...(row.hull === 'wayfarer' && row.gun === 'pulse' && !row.level ? [] : [row.hull, row.gun, row.level ? `L${row.level}` : ''])].join(' ');
+  console.log(`${name}  won ${String(won.length).padStart(2)} of ${all.length} (${pc(won.length / all.length)})  died ${pc(all.filter((r) => r.died).length / all.length)}  tower fell ${pc(all.filter((r) => r.fell).length / all.length)}  lost either ${pc(all.filter((r) => r.fell || r.died).length / all.length)}  won in ${won.length ? `${Math.round(middle(won.map((r) => r.seconds)))} s (most ${Math.round(Math.max(...won.map((r) => r.seconds)))})` : '-'}, others ${won.length < all.length ? `${Math.round(middle(all.filter((r) => !r.won).map((r) => r.seconds)))} s` : '-'}`);
+  console.log(`    force: yours ${pc(mean(all.map((r) => r.yours)))}, base ${pc(mean(all.map((r) => r.base)))}, in 5 min ${pc(mean(all.map((r) => r.early)))} (won: ${pc(mean(won.map((r) => r.yours)))}, ${pc(mean(won.map((r) => r.base)))})  tower left ${pc(mean(all.map((r) => r.tower)))}  broken ${mean(all.map((r) => r.broken.length)).toFixed(1)} (won: ${mean(won.map((r) => r.broken.length)).toFixed(1)}), skipped ${all[0].skipped.toFixed(1)}: ${most(things, all.length)}`);
+  console.log(`    fliers ${mean(all.map((r) => r.fliers.came)).toFixed(0)}: yours ${mean(all.map((r) => r.fliers.yours)).toFixed(1)}, base ${mean(all.map((r) => r.fliers.base)).toFixed(1)}  lost a minute ${Math.round(mean(all.map((r) => r.taken)))}${all.some((r) => r.died) ? `  shot down by: ${most(all.filter((r) => r.died).map((r) => r.killer), all.length)}` : ''}`);
+  if (opts.each) for (const r of all) console.log(`      seed ${r.seed}: ${r.won ? 'won' : r.died ? `shot down by ${r.killer}` : r.fell ? 'fell' : 'undecided'} ${Math.round(r.seconds)} s, yours ${pc(r.yours)}, base ${pc(r.base)}, tower ${pc(r.tower)}, broken ${r.broken.join(' ')}`);
+}
+
+const one = (at, spec) => new Promise((done, fail) => {
+  const child = spawn(process.execPath, [join(at, 'tests/tools/basefight.mjs'), '--one', JSON.stringify(spec)], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, BASEFIGHT_ONE: '1' } });
+  let text = '';
+  child.stdout.on('data', (d) => { text += d; });
+  child.on('close', (code) => (code === 0 ? done(JSON.parse(text)) : fail(new Error(`${JSON.stringify(spec)} failed`))));
+});
+
+if (process.env.BASEFIGHT_ONE && !opts.one) throw new Error('a fight\'s own process starts no others');
+if (opts.one) {
+  const spec = JSON.parse(opts.one);
+  console.log(JSON.stringify(flyBaseFight({ ...spec, base: baseOf(spec), level: spec.level ?? undefined })));
+} else {
+  const list = (name, or) => (opts[name] ?? or).split(',').filter(Boolean), [from, to] = (opts.seeds ?? '1-16').split('-').map(Number);
+  const hulls = opts.ships === 'all' ? Object.keys(SHIPS) : list('ships', 'wayfarer'), level = opts.level ? Number(opts.level) : null;
+  if (hulls.some((id) => !SHIPS[id])) throw new Error(`no ship ${hulls.find((id) => !SHIPS[id])}`);
+  if (to < from) throw new Error(`--seeds ${opts.seeds}`);
+  const rows = list('hands', 'idle,away,weak,average,good').flatMap((hands) => list('bases', 'usual,full').flatMap((base) => list('sectors', '5,8,12').map(Number).flatMap((sector) =>
+    list('plus', 'none').flatMap((plus) => hulls.flatMap((hull) => list('guns', GUNS[0]).map((gun) => ({ hands, base, sector, plus, hull, gun, level })))))));
+  for (const row of rows) baseOf(row); // one with no room for it fails here, before any is flown
+  const at = opts.set ? tuned(JSON.parse(opts.set)) : root, fights = rows.flatMap((row) => Array.from({ length: to - from + 1 }, (_, i) => ({ row, seed: from + i })));
+  let next = 0;
+  try {
+    await Promise.all(Array.from({ length: Math.min(fights.length, Number(opts.jobs ?? 6)) }, async () => {
+      while (next < fights.length) {
+        const f = fights[next++];
+        f.result = await one(at, { ...f.row, seed: f.seed });
+        const mine = fights.filter((o) => o.row === f.row);
+        if (mine.every((o) => o.result)) report(f.row, mine.map((o) => o.result));
+      }
+    }));
+  } finally {
+    if (at !== root) rmSync(at, { recursive: true });
+  }
+}

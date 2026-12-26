@@ -24,6 +24,9 @@ export const ROCKETS = Object.freeze({ reach: 650, rest: Object.freeze([2.5, 4])
  * of its hull a second for at most `most`, one of its `charges` a time. A hit stops it, and the charge is spent.
  */
 export const REPAIR = Object.freeze({ reach: 200, under: 0.9, calm: 3, open: 1, rate: 0.2, most: 5, charges: 5, looks: 0.1 });
+/** One of your base's, as REPAIR: it goes farther and is quicker about it, for a gun it is slow to is broken before it comes. */
+export const BASE_REPAIR = Object.freeze({ ...REPAIR, reach: 320, calm: 1, rate: 0.4 });
+const repairOf = (ship) => (ship.friendly ? BASE_REPAIR : REPAIR);
 
 const POD = 4, TURNS = [1, 0, 2]; // four rockets a pod; the pods take turns, the middle one first
 const SPARKS = 4;       // sprays of sparks a second from a rig's torches
@@ -205,10 +208,10 @@ export const rigState = () => ({ mode: 'wait', timer: 1, open: 0, patient: null,
 
 const hurt = (e) => e.dmg.hull < e.dmg.hullMax * REPAIR.under;
 /** Whether `e` stands where rig `ship` can mend it: still, on its site's ground; one of yours also on your base's wall, and a carrier while it is not driving. */
-const inReach = (ship, e, sim) => (ship.friendly ? e !== ship && (!e.ai.drive || arrived(e.ai.drive)) : !e.ai.drive && onGround(e, sim.terrain));
-/** Whether a rig may mend `e`: a gun or a target of its side, hurt, with no other rig on it. */
-const mendable = (ship, e, sim) => e.alive && e.grounded && e.class === 'structure' && e.friendly === ship.friendly
-  && hurt(e) && flat(e, ship.ai.home.x, ship.ai.home.z) <= REPAIR.reach && inReach(ship, e, sim) && !sim.enemies.some((r) => r.alive && r.ai.patient === e);
+const inReach = (ship, e, sim) => (ship.friendly ? e !== ship && (!e.ai?.drive || arrived(e.ai.drive)) : !e.ai.drive && onGround(e, sim.terrain));
+/** Whether a rig may mend `e`: a gun or a target of its side, on your base its wall and its buildings too but never the tower, hurt, with no other rig on it. */
+const mendable = (ship, e, sim) => e.alive && e.role !== 'tower' && e.grounded && e.class === 'structure' && e.friendly === ship.friendly
+  && hurt(e) && flat(e, ship.ai.home.x, ship.ai.home.z) <= repairOf(ship).reach && inReach(ship, e, sim) && !sim.enemies.some((r) => r.alive && r.ai.patient === e);
 
 export function repairrig(ship, sim, dt, helm) {
   const { ai } = ship, p = ship.flight.position, { patient } = ai;
@@ -230,7 +233,7 @@ export function repairrig(ship, sim, dt, helm) {
     }
     return helm.HOLD;
   }
-  const calm = sim.time - patient.hurtAt >= REPAIR.calm;
+  const calm = sim.time - patient.hurtAt >= repairOf(ship).calm;
   if (!patient.alive || (ai.mode === 'mend' ? !calm : !hurt(patient))) { // gone, hit as it is mended, or whole before it began
     giveUpRepair(ai);
     return helm.HOLD;
@@ -244,7 +247,7 @@ export function repairrig(ship, sim, dt, helm) {
     return helm.HOLD;
   }
   const { dmg } = patient;
-  dmg.hull = Math.min(dmg.hullMax, dmg.hull + dmg.hullMax * REPAIR.rate * dt);
+  dmg.hull = Math.min(dmg.hullMax, dmg.hull + dmg.hullMax * repairOf(ship).rate * dt);
   if (dmg.hull === dmg.hullMax || ai.timer === 0) {
     giveUpRepair(ai);
     return helm.HOLD;
@@ -263,7 +266,7 @@ const LANE_ROUND = [0, 0.6, -0.6, 1.2, -1.2, 2]; // and on your base by its lane
 /** Sends a rig to whom it may mend, the most hurt first, looking at one way to one of them each time it is asked. */
 function seekPatient(ship, sim) {
   const { ai } = ship, p = ship.flight.position;
-  const all = sim.enemies.filter((e) => mendable(ship, e, sim)).sort((a, b) => a.dmg.hull / a.dmg.hullMax - b.dmg.hull / b.dmg.hullMax);
+  const all = (ship.friendly ? sim.enemies.concat(sim.standing) : sim.enemies).filter((e) => mendable(ship, e, sim)).sort((a, b) => a.dmg.hull / a.dmg.hullMax - b.dmg.hull / b.dmg.hullMax);
   if (all.length === 0 || !onGround(ship, sim.terrain)) {
     ai.looked = 0;
     return;

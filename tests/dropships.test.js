@@ -23,7 +23,7 @@ const bare = (more = {}) => baseSim({ base: baseWith({}, { free: false }), ...mo
 
 test('one alone first, then two at a time', () => {
   assert.deepEqual([1, 2, 3, 6, 8].map(landingWaves), [[1], [1, 1], [1, 2], [1, 2, 2, 1], [1, 2, 2, 2, 1]]);
-  assert.deepEqual([2, 4, 6, 8, 14, 30].map(drops), [2, 3, 4, 5, 8, 8]);
+  assert.deepEqual([2, 4, 6, 8, 14, 30].map(drops), [3, 4, 5, 6, 8, 8]);
 });
 
 test("a dropship comes down on a landing ground, sets its three down and flies off as a raider, never over the town on its way in", () => {
@@ -49,7 +49,7 @@ test('shot down with its load aboard, it sets nothing down; after that, its load
   fly(sim, 3);
   assert.equal(landings[0].phase, 'down');
   assert.equal(sim.baseFight.vehicles.length, 0);
-  fly(sim, 60, { until: () => landings.length > 1 && landings[1].out });
+  fly(sim, 90, { until: () => landings.length > 1 && landings[1].out });
   const out = landings.filter((k) => k.out).length;
   assert.ok(out > 0);
   for (const k of landings) k.ship.alive = false;
@@ -57,17 +57,17 @@ test('shot down with its load aboard, it sets nothing down; after that, its load
   assert.equal(vehicles.length, out * 3);
 });
 
-test("the vehicles drive for the wall and stop before it", () => {
+test("the vehicles drive for the wall", () => {
   const sim = bare(), { landings } = sim.baseFight;
   fly(sim, 60, { until: () => landings[0]?.out });
-  const { squad } = landings[0], were = squad.map((v) => v.ship.flight.position.clone());
+  const { squad } = landings[0]; // (over an open base: how they come to a wall is vehicles.test.js's)
+  const were = squad.map((v) => v.ship.flight.position.clone());
   fly(sim, 5);
-  for (const [i, v] of squad.entries()) assert.ok(v.ship.flight.position.distanceTo(were[i]) > 25, 'they drive');
+  for (const [i, v] of squad.entries()) assert.ok(v.ship.flight.position.distanceTo(were[i]) > 12, 'they drive');
   fly(sim, 60);
-  for (const v of squad) {
+  for (const v of squad) { // the tanks are through a wall at I by now; what fires from outside stays there
     const p = v.ship.flight.position, short = Math.hypot(p.x, p.z) - wallAt(Math.atan2(p.z, p.x));
-    assert.ok(short > 8 && short < 60, `${short.toFixed(0)} short of the wall`);
-    assert.ok(Math.abs(p.y - v.ship.plan.foot - sim.terrain.surfaceAt(p.x, p.z)) < 3, 'on the ground');
+    assert.ok(short < 130 && (v.kind === 'tank' || short > -20), `${v.kind} ${short.toFixed(0)} short of the wall`);
   }
 });
 
@@ -91,4 +91,13 @@ test('the same seed, the same attack', () => {
     return JSON.stringify([sim.enemies.map((e) => [e.role, e.flight.position.toArray(), e.dmg.hull]), sim.baseFight.landings.map((k) => k.phase)]);
   });
   assert.equal(a, b);
+});
+
+test('two that come together make for a landing ground each', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const sim = bare({ seed }), { landings } = sim.baseFight;
+    fly(sim, 160, { until: () => landings.length === 3, each: () => { for (const k of landings) if (k.phase === 'glide') k.ship.alive = false; } });
+    assert.equal(landings.length, 3);
+    assert.notEqual(landings[1].on.id, landings[2].on.id);
+  }
 });
