@@ -12,7 +12,7 @@
 // frigate's `launch`, a hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike`, `poise`, `lunge` and `spit`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `sacTell` and `sacBurst`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
-import { Quaternion, Vector3 } from 'three';
+import { MathUtils, Quaternion, Vector3 } from 'three';
 import { hypot2 } from './hypot.js';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf, STEER_GAIN, throttleFor, uprightTo } from './flight.js';
 import { FLARE, offCourse, shows } from './spaceevents.js';
@@ -1594,9 +1594,9 @@ function gunboat(ship, sim) {
  * A gunboat's domes, two on its deck and one under its belly: while it sees its quarry they turn after its lead,
  * wherever its nose points, and inside its range it fires once a dome's barrel is on it (the next in turn that is).
  */
-function gunboatGuns(ship, sim, dt, range = GUNBOAT_RANGE) {
+function gunboatGuns(ship, sim, dt, range = GUNBOAT_RANGE, t = quarry(ship, sim)) {
   if (!visible(sim, ship)) return false;
-  const t = quarry(ship, sim), left = track(ship, sim, dt, t);
+  const left = track(ship, sim, dt, t);
   return t.position.distanceTo(ship.flight.position) <= range && left < ON_AIM;
 }
 
@@ -1708,8 +1708,17 @@ function reaverGuns(ship, sim, dt) {
   return t.position.distanceTo(ship.flight.position) <= REAVER_RANGE && left < ON_AIM;
 }
 
+const _spire = { position: new Vector3(), velocity: new Vector3() };
+/** A dropship's guns. One that has come for the tower of your base flies round it high over its foot, so it fires on the part of the spire level with it: its guns lay down only a little. */
+function dropshipGuns(ship, sim, dt) {
+  const t = quarry(ship, sim), foot = ship.presses?.flight.position;
+  if (!foot || t.position !== foot) return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, t);
+  _spire.position.copy(foot).setY(foot.y + MathUtils.clamp(ship.flight.position.y - foot.y, ...ship.spire));
+  return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, _spire);
+}
+
 /** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's and a dropship's domes, a Reaver's turret. */
-const GUNS = { gunboat: gunboatGuns, anvil: anvilGuns, dropship: (ship, sim, dt) => gunboatGuns(ship, sim, dt, DROPSHIP_RANGE), reaver: reaverGuns };
+const GUNS = { gunboat: gunboatGuns, anvil: anvilGuns, dropship: dropshipGuns, reaver: reaverGuns };
 
 /**
  * Whether `ship` fires its guns this step, for a role in GUNS, else null (its controls' `fire` stands). The world asks

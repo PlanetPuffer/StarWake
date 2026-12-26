@@ -116,3 +116,17 @@ test('the roof gun of the Hegemony\'s does not fire into its own open jaw', () =
   sim.step(DT, controls(sim));
   assert.ok(!ship.pivots[0].out);
 });
+
+for (const [side, by] of NAVIES) {
+  test(`${by}: with none of its load left it comes for the tower, and its guns bear on it as it flies round it`, () => {
+    const { sim, k, ship } = first(by, side, 'landed'), { tower } = sim.baseFight.stands;
+    tough(ship);
+    for (const v of k.squad) v.ship.alive = false;
+    const far = () => Math.hypot(ship.flight.position.x, ship.flight.position.z);
+    fly(sim, 60, { until: () => far() < 190 });
+    fly(sim, 10);
+    const was = tower.dmg.hull;
+    fly(sim, 30, { until: () => { for (const e of [...sim.enemies, ...sim.baseFight.vehicles.map((v) => v.ship)]) if (e !== ship) e.stun = 1; return false; } }); // (it alone fires)
+    assert.ok(far() < 260 && tower.dmg.hull < was - 0.03 * tower.dmg.hullMax, `tower from ${was} to ${tower.dmg.hull} of ${tower.dmg.hullMax} in 30 s`);
+  });
+}

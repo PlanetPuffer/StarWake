@@ -15,6 +15,8 @@ const FOOT = -8; // how far under the plateau's level each reaches, so that none
 const TERRACES = [[138, 17], [112, 31], [86, 39], [76, 47], [47, 58]];
 /** The spire on them, that splits round its heart: how far out, from and to what height. */
 const SPIRE = [[33, 58, 72], [25, 72, 84], [18, 84, 132], [23, 132, 170], [16, 170, 194], [10, 194, 238]];
+/** How far over the tower's foot its spire begins and ends. */
+export const SPIRE_SPAN = Object.freeze([SPIRE[0][1], SPIRE.at(-1)[2]]);
 /** Each building's body at levels I, II and III: boxes, `[half across, half along its front, height, and its middle's way off the lot's across and along]`. */
 const BODIES = Object.freeze({
   gunnery: [[[24, 19, 12]], [[24, 19, 17]], [[24, 19, 18]]],

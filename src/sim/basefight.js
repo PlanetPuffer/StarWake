@@ -8,7 +8,7 @@ import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
 import { breakAt, fall, thingAt } from './base.js';
 import { FORCE, breaks, drawBroken, drops, guardOf } from './baseattack.js';
 import { createBaseGuns, spotted } from './baseguns.js';
-import { createBaseStands } from './basestands.js';
+import { SPIRE_SPAN, createBaseStands } from './basestands.js';
 import { createDropships, createLanding, landingWaves } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct } from './lander.js';
 import { extraGroup, roleMix } from './run.js';
@@ -94,6 +94,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
     const { ship } = k;
     if (k.phase !== 'landed' || ship.presses || !ship.alive || !alone(k)) return;
     ship.presses = stands.tower;
+    ship.spire = SPIRE_SPAN;
     ship.atTower = sim.time;
     ship.bound = new Vector3(...PRESS);
   }
