@@ -132,11 +132,11 @@ export const SCENES = {
   } }), (u) => by(170, 175 - 40 * u, -4), () => middle(44)),
   knees: SCENE('Three knees gone, and its core lies bare', 4.8, () => stage('siege', 'desert', { pace: 0, lead: 20, works: (time) => {
     [[0.3, 1], [1.1, 3], [1.9, 5]].forEach(([when, leg]) => { if (time > when && !g.legs[leg].broken) { breakKnee(g, leg); w.loseKnee(leg); } if (time > when && time < when + 0.4) shots.add(flare(V(g.legs[leg].knee), 90 * (1 - (time - when) / 0.4), 0xffa050, 1.2)); });
-    dial('house').open = ramp(time, 2.6, 4); dial('core').heat = 0.25 + 0.35 * ramp(time, 2.6, 4) + 0.05 * Math.sin(time * 5);
+    dial('house').open = ramp(time, 2.6, 4); dial('core').heat = ramp(time, 2.6, 4);
   } }), (u) => by(-170 + 40 * u, -120 + 40 * u, 80 + 25 * u), () => by(-14, 0, 8), { fov: 52 }),
   fall: SCENE('It groans, and falls', 3.8, () => stage('siege', 'desert', { pace: 0, lead: 20, works: (time) => {
     if (time === 0) { for (const leg of [1, 3, 5]) { breakKnee(g, leg); w.loseKnee(leg); } for (let s = 0; s < 8; s += 1 / 30) stepGait(g, 1 / 30, ground); }
-    dial('house').open = 1; if (!g.dead) dial('core').heat = 0.6 + ramp(time, 0, 0.4) * 0.4;
+    dial('house').open = 1; if (!g.dead) dial('core').heat = 1;
     if (!g.dead) dial('core').spent = ramp(time, 0, 0.4);
     if (time > 0.4 && !g.dead) { fell(g); w.wreck(); }
     const core = V(onBody(g, w.plan.core.at, at));
