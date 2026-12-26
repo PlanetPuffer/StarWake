@@ -20,8 +20,8 @@ const BAYS = [-2.35, 0.05, 2.45, 4.85];
 /** The right bow door's outer skin at height share v (0 its foot, 1 its head): from the hinge round to the stem. */
 function door(k, s) {
   const HEAD = [[-3.7, 1.35, -6.9], [-2.5, 2.3, -9.0], [-0.75, 2.95, -11.3], [1.0, 2.95, -11.7], [2.8, 2.3, -9.7], [4.0, 1.35, -7.3]]; // [y, half width at the hinge, how far ahead the stem is]
-  const skin = HEAD.map(([y, w, stem]) => [[w, y, HINGE[1] - 0.05], [w * 0.98, y, lerp(HINGE[1], stem, 0.36)], [w * 0.62, y, lerp(HINGE[1], stem, 0.7)], [0.17, y, stem]].map(([x, a, z]) => [s * x, a, z]));
-  const inner = HEAD.map(([y, w, stem], i) => [[w - 0.45, 0, HINGE[1] - 0.05], [w * 0.98 - 0.5, 0, lerp(HINGE[1], stem, 0.34)], [w * 0.62 - 0.45, 0, lerp(HINGE[1], stem, 0.64)], [0.17, 0, stem + 0.55]].map(([x, , z]) => [s * Math.max(0.17, x), y * (i === 0 || i === 5 ? 0.97 : 1), z]));
+  const skin = HEAD.map(([y, w, stem]) => [[w, y, HINGE[1] - 0.05], [w * 0.9, y, lerp(HINGE[1], stem, 0.34)], [w * 0.5, y, lerp(HINGE[1], stem, 0.68)], [0.17, y, stem]].map(([x, a, z]) => [s * x, a, z]));
+  const inner = HEAD.map(([y, w, stem], i) => [[w - 0.45, 0, HINGE[1] - 0.05], [w * 0.9 - 0.45, 0, lerp(HINGE[1], stem, 0.32)], [w * 0.5 - 0.36, 0, lerp(HINGE[1], stem, 0.6)], [0.17, 0, stem + 0.55]].map(([x, , z]) => [s * Math.max(0.17, x), y * (i === 0 || i === 5 ? 0.97 : 1), z]));
   solid(k, HEAD.map((_, i) => [...skin[i], ...inner[i].toReversed()]), {
     ends: ['patch', 'body'], paint: (i, j) => (j < 3 ? 'patch' : j === 3 ? 'metal' : 'dark'),
     armour: (i, j) => (j < 3 ? { layer: true, cut: i % 4 ? 2 : 1, skew: 0.3 * (hash(i, j) - 0.5), gap: 0.035, rise: 0.12 + 0.06 * ((i * 2 + j) % 3 === 0), paint: 'body' } : j > 3 && j < 7 && i > 0 && i < 4 ? { rise: 0.06, paint: 'accent' } : null),

@@ -17,12 +17,12 @@ function grown(k) {
   }
 }
 /** Where a line has hold of a wreck: lit bands of growth round it, `rx` by `ry`, at each `z`. */
-const held = (k, spec, [rx, ry], zs, r) => { drawRaider(k, spec); for (const z of zs) for (let i = 0; i < 10; i++) { const p = (n) => { const a = (n / 10) * Math.PI * 2; return [Math.cos(a) * rx, Math.sin(a) * ry, z + Math.sin(a * 2) * r * 3]; }; k.rod(p(i), p(i + 1), r, { seg: 5, paint: 'lamp' }); } };
+const held = (k, spec, [rx, ry], zs, r) => { drawRaider(k, spec); for (const z of zs) for (let i = 0; i < 10; i++) { const p = (n) => { const a = (n / 10) * Math.PI * 2; return [Math.cos(a) * rx, Math.sin(a) * ry, z]; }; k.rod(p(i), p(i + 1), r, { seg: 5, paint: 'lamp' }); } };
 const ASH = { body: 0x7a746a, accent: 0x5e4a3c, patch: 0x5c5750, metal: 0x66625c, dark: 0x171516, glass: 0x08090a, lamp: LOOK.paints.lamp, vein: 0x1a1512, fire: 0x120d0a, mark: 0x3a3632, bar: 0x3a3632 };
 export const RIDERS = [
-  { name: 'wreck', unit: UNIT, draw: (k) => held(k, BIG, [10.5, 5.2], [-8, 1, 10], 0.5), palette: wornPalette(createRng(3), 'hegemony'), paints: ASH },
-  { name: 'woken', unit: UNIT, draw: grown, palette: wornPalette(createRng(3), 'hegemony'), paints: { ...BLOOM_PAINT, accent: LOOK.paints.accent, vein: LOOK.paints.vein } },
-  { name: 'small wreck', unit: UNIT, draw: (k) => held(k, SMALL, [3.4, 2.3], [-2, 2], 0.3), palette: wornPalette(createRng(3), 'hegemony'), paints: ASH },
+  { name: 'wreck', unit: UNIT, draw: (k) => held(k, BIG, [10.5, 5.2], [-6, 7], 0.42), palette: wornPalette(createRng(3), 'hegemony'), paints: ASH },
+  { name: 'woken', unit: UNIT, draw: grown, palette: { ...wornPalette(createRng(3), 'hegemony'), engine: LOOK.flame.color }, paints: { ...BLOOM_PAINT, accent: LOOK.paints.accent, vein: LOOK.paints.vein } },
+  { name: 'small wreck', unit: UNIT, draw: (k) => held(k, SMALL, [3.4, 2.3], [1], 0.3), palette: wornPalette(createRng(3), 'hegemony'), paints: ASH },
   // A line, ten long down its -z, stretched to what it must span.
   { name: 'line', draw: (k) => k.rod([0, 0, 0], [0, 0, -10], 0.85, { seg: 6, paint: 'lamp' }), paints: { lamp: LOOK.paints.lamp } },
 ];

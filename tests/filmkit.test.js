@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { load, parse } from '../scripts/film/film.mjs';
-import { layout } from '../scripts/studio/round.mjs';
+import { lasts, layout, moment } from '../scripts/studio/round.mjs';
 
 const scenes = fileURLToPath(new URL('../scripts/film/scenes', import.meta.url)), OPTS = { guns: 'popup,flakbattery', near: true };
 const BUILTIN = new Set(['if', 'for', 'while', 'switch', 'return', 'function', 'catch', 'Math', 'Array', 'Object', 'Boolean', 'Number', 'Error', 'set', 'fly', 'eye', 'at']);
@@ -42,4 +42,25 @@ test("a round's sheet is no taller than twice its width, with a picture for each
   assert.ok(height <= 2800, `${height}`);
   assert.equal(cells.length, 6 * 2 + 2 + 6);
   assert.ok(cells.every((c) => c.y + c.h <= height && c.x + c.w <= 1400 && c.shot.things.length));
+});
+
+test("a round's design may say its own poses, rows, views and film", () => {
+  const MODELS = [{ name: 'ship' }], sizes = { ship: { x: 30, y: 20, z: 80 } };
+  const poses = [{ label: 'Far', seat: 800, zoom: 1 }, { label: 'Side', from: [1, 0, 0], wide: 2, look: [0, 0, -9] }, { label: 'Above', from: [0, 1, 0.1] }];
+  const ROUND = { seat: null, rows: [1, 2], strip: 300, line: 'All of them', choices: [{ title: 'A', models: [{ model: 'ship', label: '' }] }], poses: { ship: poses } };
+  const { cells } = layout({ ROUND, MODELS }, sizes, 0), [far, side, , all] = cells;
+  assert.deepEqual(cells.map((c) => c.says), ['Far', 'Side', 'Above', '']);
+  assert.equal(all.title, 'All of them');
+  assert.equal(all.h, 300);
+  const away = ({ eye, look }) => Math.hypot(...eye.map((v, i) => v - look[i]));
+  assert.ok(Math.abs(away(far.shot) - 800) < 1e-6 && far.shot.zoom === 1);
+  assert.equal(side.shot.look[2], -9);
+  const film = [{ label: 'In', hold: 1, move: 2, from: [1, 0, 0], state: { haul: 0 } }, { label: 'Out', hold: 0, from: [0, 0, 1], state: { haul: 1 } }];
+  assert.ok(Math.abs(lasts(film) - 3.6) < 1e-9);
+  const at = (t) => moment(MODELS, sizes, 'ship', film, 0, t, 3.6);
+  assert.equal(at(0.5).things[0].state.haul, 0);
+  assert.equal(at(2).things[0].state.haul, 0.5);
+  assert.equal(at(3.5).things[0].state.haul, 1);
+  assert.deepEqual([at(1.5).label, at(3).label], ['In', 'Out']);
+  assert.ok(at(3.5).eye[2] > 50 && Math.abs(at(3.5).eye[0]) < 1e-6);
 });
