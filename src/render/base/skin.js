@@ -77,6 +77,9 @@ const SKIN = /* glsl */ `
     if (k == 10.0) { diffuseColor.rgb = vec3(0.0); totalEmissiveRadiance = vInk; } // a lamp
   }`;
 
+/** Its light, with the shadow looked up only where the sun could reach: what faces away from it is dark whatever stands there. */
+const LIT = THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.visible && receiveShadow(?=[^;]*getShadow\( directionalShadowMap)/, '$& && dot(geometryNormal, directLight.direction) > 0.0');
+
 /**
  * The base's material: `noise` the picture above; `ground` the ground's own picture, for the plateau's top alone. Its geometry
  * carries `metre` and `ink` (see soup.js finish) and `soot` (see burn).
@@ -91,7 +94,7 @@ export function skinMaterial(noise, ground = null) {
     if (ground) shader.uniforms.uGround = { value: ground };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 metre; attribute vec4 ink; attribute float soot; varying vec2 vMetre; varying float vKind, vUp, vSoot; varying vec3 vWorld, vInk;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMetre = metre; vSoot = soot; vInk = ink.rgb * ${INK_MOST.toFixed(1)}; vKind = ink.a * 16.0; vUp = abs(normal.y); vWorld = position;`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMetre; varying float vKind, vUp, vSoot; varying vec3 vWorld, vInk;${defines}${BAKED}`).replace('#include <color_fragment>', SKIN);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMetre; varying float vKind, vUp, vSoot; varying vec3 vWorld, vInk;${defines}${BAKED}`).replace('#include <color_fragment>', SKIN).replace('#include <lights_fragment_begin>', LIT);
   };
   material.customProgramCacheKey = () => `base${Boolean(ground)}`;
   return material;

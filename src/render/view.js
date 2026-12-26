@@ -118,6 +118,16 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   };
 }
 
+/** The noise of every sky and planet drawn once, for nobody, in steps: its programs are kept (cubebake.js), and the first space of a page does not wait for them. */
+export function* warmSpace(gfx) {
+  const sky = createBackdrop({ colors: [0, 0], density: 0.5 }, 1), planet = createPlanet({ type: 'rocky', pos: [0, 0, 0], radius: 1, colors: [0, 0, 0], axis: [0, 1, 0], rings: null }, [1, 0, 0]);
+  for (const body of [sky, planet]) {
+    gfx.bake(body.bake)();
+    body.dispose();
+    yield;
+  }
+}
+
 /** Your `base` (see base.js) as a view's world: lent to its scene, and only taken out of it when the view goes. */
 function standIn(base, root, scene) {
   root.add(base.object);

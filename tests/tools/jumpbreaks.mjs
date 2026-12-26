@@ -1,8 +1,8 @@
 // The jump between sectors broken off, in the built game in a headless Chrome with its own loop running and the mouse
-// really locked: `node tests/tools/jumpbreaks.mjs [dist/starwake.html]`. Esc, the window left, the mouse lost, the page
+// really locked: `node tests/tools/jumpbreaks.mjs [dist/starwake.html]` (`PHASES=strip,air` only those parts of the take-off). Esc, the window left, the mouse lost, the page
 // left, keys pressed, the quality and the window's size changed on the way; and eight jumps in a row for what they leave
-// on the GPU; then the same on the way into a jump trap and out of it (see src/sim/snare.js). A line a case; it exits 1
-// if any fails.
+// on the GPU; then the same on the way into a jump trap and out of it (see src/sim/snare.js), and first of all the take-off (see
+// src/sim/takeoff.js), broken off on the strip, in the air, in the clouds and in space. A line a case; it exits 1 if any fails.
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
@@ -15,8 +15,10 @@ let failed = 0;
 /** One line for `name`: whether the game stands as `want` says, key by key. */
 async function is(tab, name, want) {
   const now = await tab.evaluate(() => ({
-    mode: starwake.mode, sector: starwake.run?.sector ?? null, flown: starwake.sim.sector, over: starwake.run?.over ?? null, locked: !!document.pointerLockElement,
+    mode: starwake.mode, sector: starwake.run?.sector ?? null, over: starwake.run?.over ?? null, locked: !!document.pointerLockElement,
     lit: starwake.jump.look.light > 0, tunnel: starwake.jump.look.cover > 0, phase: starwake.jump.phase,
+    flown: starwake.sim.sector, off: starwake.takeoff?.phase ?? null, starts: starwake.progress.base?.starts, saved: JSON.parse(localStorage.getItem('starwake:progress') ?? 'null')?.base?.starts ?? null,
+    button: [...document.querySelectorAll('#screen button')].map((b) => b.textContent).find((t) => /end run|hangar/i.test(t)),
   }));
   const wrong = Object.keys(want).filter((k) => now[k] !== want[k]);
   if (wrong.length) failed++;
@@ -36,11 +38,73 @@ async function resume(tab) {
 }
 const PAUSED = { mode: 'paused', locked: false, lit: false, tunnel: false };
 
+/** A page launched, `Boost` held till the first sector is flown: the quick way. */
+async function quickly(tab) {
+  await tab.click('.dock-launch');
+  await tab.keyboard.down('Space');
+  await until(tab, 'playing');
+  await tab.keyboard.up('Space');
+}
+/** On to `phase` of a take-off, its flight put where that begins. */
+async function onTo(tab, phase) {
+  if (phase !== 'strip') await tab.waitForFunction(() => starwake.takeoff.phase === 'air', null, { timeout: 20000 });
+  if (phase === 'cloud' || phase === 'space') await tab.evaluate(() => { starwake.sim.player.flight.position.y = 545; });
+  await tab.waitForFunction((p) => starwake.takeoff.phase === p, phase, { timeout: 30000 });
+  await tab.waitForTimeout(phase === 'cloud' ? 100 : 900);
+}
+const memory = (tab) => tab.evaluate(() => { const { memory, programs } = starwake.gfx.renderer.info; return { textures: memory.textures, geometries: memory.geometries, programs: programs.length }; });
+const PHASES = process.env.PHASES?.split(',') ?? ['strip', 'air', 'cloud', 'space'];
+
 try {
+  for (const phase of PHASES) {
+    const tab = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] });
+    await toDock(tab);
+    await tab.click('.dock-launch');
+    await onTo(tab, phase);
+    const there = { sector: null, over: null, starts: 0 };
+    await is(tab, `take-off, ${phase}: no run yet`, { ...there, mode: 'takeoff', off: phase, locked: true });
+    await tab.keyboard.press('Escape');
+    await tab.evaluate(() => document.exitPointerLock());
+    await tab.waitForTimeout(200);
+    await is(tab, `take-off, ${phase}: Esc`, { ...there, mode: 'paused', off: phase, locked: false, button: 'Back to the hangar' });
+    await tab.waitForTimeout(1300); // Chrome gives the mouse back no sooner
+    await tab.click('#btn-resume');
+    await tab.waitForTimeout(300);
+    await is(tab, `take-off, ${phase}: on again`, { ...there, mode: 'takeoff' });
+    await tab.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await tab.waitForTimeout(200);
+    await is(tab, `take-off, ${phase}: the window left`, { ...there, mode: 'paused', locked: false });
+    await tab.evaluate(() => { window.dispatchEvent(new Event('focus')); document.getElementById('btn-quality').click(); });
+    await tab.setViewportSize({ width: 900, height: 600 });
+    await tab.waitForTimeout(300);
+    await tab.click('#btn-resume');
+    await tab.waitForTimeout(300);
+    await is(tab, `take-off, ${phase}: the quality and the window changed`, { ...there, mode: 'takeoff' });
+    await tab.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await is(tab, `take-off, ${phase}: the page left banks nothing`, { ...there, mode: 'takeoff', saved: 0 });
+    if (await tab.evaluate(() => localStorage.getItem('starwake:lastRun') ?? 'null') !== 'null') { failed++; console.log('FAIL a run was banked'); }
+    const left = [];
+    for (let i = 0; i < 3; i++) { // back, and off again to the same place
+      await tab.evaluate(() => { window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus')); document.getElementById('btn-endrun').click(); });
+      await tab.waitForTimeout(400);
+      if (!i) await is(tab, `take-off, ${phase}: back to the hangar`, { ...there, mode: 'hangar', off: null, lit: false, tunnel: false });
+      left.push(await memory(tab));
+      if (i === 2) break;
+      await tab.click('.dock-launch');
+      await onTo(tab, phase);
+    }
+    const grown = left[2].textures - left[1].textures, shapes = left[2].geometries - left[1].geometries;
+    if (grown > 2 || shapes > 12) failed++;
+    console.log(`${grown > 2 || shapes > 12 ? 'FAIL' : 'ok  '} take-off, ${phase}: what turning back leaves: textures ${left.map((l) => l.textures).join(' ')}; geometries ${left.map((l) => l.geometries).join(' ')}; programs ${left.map((l) => l.programs).join(' ')}`);
+    await quickly(tab);
+    await is(tab, `take-off, ${phase}: then Boost held on the strip`, { mode: 'playing', sector: 1, off: null, starts: 1, saved: 1, lit: false });
+    await tab.context().close();
+  }
+  if (process.env.PHASES) process.exit(failed ? 1 : 0);
+
   const tab = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] });
   await toDock(tab);
-  await tab.click('.dock-launch');
-  await until(tab, 'playing');
+  await quickly(tab);
   await is(tab, 'launched', { sector: 1, flown: 1, locked: true, lit: false });
   await away(tab);
   await is(tab, 'on the way out, the run is still the sector left', { mode: 'jump', sector: 1, flown: 1 });
@@ -88,18 +152,18 @@ try {
   const other = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] });
   await toDock(other);
   await other.click('.dock-launch');
-  await other.waitForTimeout(100);
+  await other.keyboard.down('Space');
+  await other.waitForFunction(() => starwake.mode === 'jump');
   await other.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await until(other, 'playing');
-  await is(other, 'the page left on the way out of the dock, and come back to', { sector: 1, over: false });
+  await is(other, 'the page left on the way to the first sector, and come back to', { sector: 1, over: false });
   await other.context().close();
 
   // The jump trap: a sector jumped to whose next jump a Snare takes, flown from a fresh launch each time.
   const trapTab = async () => {
     const t = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] });
     await toDock(t);
-    await t.click('.dock-launch');
-    await until(t, 'playing');
+    await quickly(t);
     return t;
   };
   /** Picks the card the trap lies on, `ms` into the way out. */

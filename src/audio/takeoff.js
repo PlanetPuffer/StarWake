@@ -17,7 +17,7 @@ export const TAKEOFF_SOUNDS = Object.freeze({
     k.burst(t, 2.1, 0.22, 'bandpass', 320, 1300, out, { a: 0.5, q: 0.7 });
     k.tone('sine', 110, 165, t, 1.6, 0.06, out, { a: 0.4 }); } },
   /** Into the clouds: the air goes thick and soft, and all below is gone. */
-  intoCloud: { bus: 'ships', takes: 0, dur: 3, play(k, t, out) {
+  intoCloud: { bus: 'ships', takes: 0, dur: 2.92, play(k, t, out) {
     k.burst(t, 2.9, 0.24, 'lowpass', 1500, 260, out, { a: 0.7 });
     k.tone('sine', 92, 61, t, 2.6, 0.08, out, { a: 0.9 }); } },
 });

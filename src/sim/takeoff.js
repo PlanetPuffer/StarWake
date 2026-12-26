@@ -12,7 +12,7 @@ export const TAKEOFF = Object.freeze({
   hold: 0.3,          // s Boost is held on the strip to go at once…
   dash: 0.9, dashRoll: 150, // …s of that before the jump takes you, u/s² of it
   out: 1.4,           // s straight on off the strip before the ship by itself comes round over the city
-  climb: [13 * DEG, 38 * DEG], low: 7, turn: 0.65, // how steeply it climbs by itself, for the first `low` s of it and then, and rad/s it comes round
+  climb: [15 * DEG, 42 * DEG], low: 9, near: 320, turn: 0.8, // how steeply it climbs by itself: low for the city to be seen, for `low` s or till it is `near` the tower, then up; and rad/s it comes round
   idle: 25,           // s with no hand on the controls, once you have steered, before it climbs by itself: a glide right across the land and back
   haze: 505, cloud: 560, // heights: the cloud closes round you, and has you
   inCloud: 1.4,       // s in it at least
@@ -21,15 +21,15 @@ export const TAKEOFF = Object.freeze({
   alone: 7,           // s in space with no hand on the controls before it boosts by itself
   clearing: 1.6,      // s the cloud takes to leave you in space
 });
-/** The planet in the space over it, below and behind you as you come out: its middle, its radius, and how near it you may fly. */
-export const BELOW = Object.freeze({ pos: Object.freeze([-500, -2350, 500]), radius: 2000, near: 160 });
+/** The planet in the space over it, below and before you as you come out: its middle, its radius, and how near it you may fly. */
+export const BELOW = Object.freeze({ pos: Object.freeze([-700, -2250, -1300]), radius: 2000, near: 160 });
 
 /** The seed of that space, the same every time. */
 export const SPACE_OVER = 11;
 /** `sim` (world.js's, bare) with the planet your base stands on below it and nothing else. */
 export function spaceOver(sim) {
   const planet = { type: 'ocean', pos: [...BELOW.pos], radius: BELOW.radius, colors: [0x2f5f86, 0x75803f, 0xf1e6da], axis: [0.2, 0.97, 0.1], rings: null, moon: false, ground: null };
-  sim.plan = { ...sim.plan, planets: [{ ...sim.plan.planets[0], ...planet }], wrecks: [], clouds: [], fog: null, star: { ...sim.plan.star, pos: [5200, 3600, -900], color: 0xffdcb0 } };
+  sim.plan = { ...sim.plan, planets: [{ ...sim.plan.planets[0], ...planet }], wrecks: [], clouds: [], fog: null, star: { ...sim.plan.star, pos: [6000, 2300, -2600], color: 0xffdcb0 }, nebula: { colors: [0x1b2a6b, 0x9a5cff], density: 0.5 } };
   return sim;
 }
 
@@ -135,7 +135,7 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
   /** The way it flies by itself: straight on off the strip, then round over the tower, climbing. */
   function byItself(dt) {
     const { x, z } = f.position, home = Math.hypot(x, z) > 170 && (steered || t > TAKEOFF.out), level = Math.hypot(course.x, course.z) || 1;
-    const climb = TAKEOFF.climb[!steered && t < TAKEOFF.low ? 0 : 1];
+    const climb = TAKEOFF.climb[!steered && t < TAKEOFF.low && Math.hypot(x, z) > TAKEOFF.near ? 0 : 1];
     _b.set(home ? -x : course.x / level, 0, home ? -z : course.z / level).normalize().multiplyScalar(Math.cos(climb)).setY(Math.sin(climb));
     return turned(course, _b, TAKEOFF.turn * dt);
   }

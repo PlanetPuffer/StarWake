@@ -197,7 +197,7 @@ the cards already dealt apart (`visit = { left, cards }`) while the base's sim i
   with a crack; empty ones a ring. The wall is eight arcs. To the right, one panel for what is picked; along the top the wallet,
   `Defences 7 of 10`, `Ships 1 of 2` and, with anything broken, `Fix all 1,150` and `Yard: Wall 3 in 2 sectors`.
 - **Mouse:** click a spot; an empty one lists what may stand there with prices, a click buys and places it. Drag a thing to a free
-  spot to move it; the spots that take it light. A tap picks and a second tap acts, for touch.
+  spot to move it; the spots that take it light.
 - **Keys:** arrows go to the nearest spot that way, Enter opens it, up and down the list, Enter buys; M then arrows and Enter
   moves; F fixes; N marks what the yard mends next; S salvages, asked once more on the same button. Esc goes back, then leaves.
   Every spot is a real button with its words (`Wall 3, field gun, level 2, broken`).
@@ -393,18 +393,33 @@ For the Hegemony, the same with its name; a Bloom pilot and one of no side read 
 ## 7. The start of a run
 
 *(Owner)* Strip, sky, space, then boost into hyperspace. `Launch` closes the hangar where your ship already stands.
+**Changed by the owner on 25 December** ("Or just let us fly the city?", and to what follows, "Perfect"): once off the strip you fly
+over and round the city for as long as you like, nothing attacks, nothing is crashed into, and climbing into the clouds is what
+leaves. Hands off, the ship climbs by itself. Esc offers the way back to the hangar.
 
 | | Seconds | What happens | Comms, the first three runs |
 |---|---|---|---|
 | Strip | 6 | engines light; throttle rolls you, and at the end you are flying | `Throttle up.` |
-| Sky | 10 to 15 | climb over the base; the clouds take you | `Clear. Straight up.` |
+| Sky | yours; 10 to 15 hands off | fly the city; climb, and the clouds take you | `Clear. Look round as long as you like. Climb to leave.` |
 | Space | 5 and on | the planet below, nobody about | `Hold Space to jump.` (the key as bound) |
 | Boost held 2 s | 2 | stars stretch, the tunnel, sector 1 | |
 
 - **Later:** from the fourth run nothing is said. **Holding Boost on the strip goes at once**, from the very first run: up, stars,
   tunnel, 3 s in all. The same key as everywhere, no option, no button.
 - Once you have lifted, Boost only boosts till space: the quick way is chosen on the strip.
-- Nothing can hurt you, and you cannot hit the ground: too low and you are lifted. The run begins as sector 1 takes the screen, as
+- *(Ruling)* **When it flies itself:** from the end of the strip until a hand moves the mouse, rolls or brakes; the throttle and
+  Boost work without taking it over. Once you have steered it is yours, and only 25 s with no key and no mouse at all sends it up
+  again: a glide right across the land takes 20, so nobody gliding loses the ship. Any touch takes it back at once. In space it
+  boosts by itself after 7 s, or 25 once you have steered there.
+- *(Ruling)* **The way it goes by itself:** low round to the tower, so the city is seen, then steeply up over it.
+- *(Ruling)* **What stands there** is what is drawn: the solids are made of the drawn triangles, grown by a ship's half width, so a
+  gap you see is a gap you fly, under the strip's two bridges too. With a way clear ahead nothing is turned. With something in it
+  the ship takes the nearest way round, over before under, and slows if it is late; a corner it cannot get out of lifts it. No
+  knock, no damage, no sound. Domes let you through. The view comes round with the ship, and stays out of the walls.
+- *(Ruling)* **The edge:** from 900 out from the tower (the land ends at 500) the ship comes round for home by itself, more firmly
+  the farther out, and at 1500 whatever you hold. Nothing is shown or said.
+- *(Ruling)* **The clouds** thicken round you from 505 to 560 (the tower's top is at 447): till they are whole you may dive out again.
+- The run begins as sector 1 takes the screen, as
   now (`jumpTo(next, 'launch')`): leaving the page before that banks nothing and loses nothing.
 - **Loading:** on the strip the small space scene is made, a few ms a frame; in space, sector 1 (`makeSector`, 3 ms a frame where
   the tunnel gives it 8). Boost held on the strip makes sector 1 straight away. Not ready yet, the tunnel runs on, as today. Never
@@ -484,7 +499,6 @@ attacks come, what is earned, what fixing costs, skipped and fought, over 40 run
 | Vehicles stuck on ground or wreckage | ways laid by hand over level ground; a test drives every way with every section standing and broken |
 | The take-off bores by the fifth run | Boost from the strip |
 | `world.js` grows again | the fight, guns, vehicles and dropships are modules handed what they need, as `createLandingForce` is |
-| The map screen on a phone | the panel goes under the map; spots at least 40 px, two taps |
 
 **Cut first, in this order:** the space attack's cruiser (dropships alone settle it), "both", tower armour, the smoke gun and
 rocket carrier on your side, the mending of your hull on the strip. **Never cut:** a skipped attack that cannot take the tower,
@@ -522,7 +536,7 @@ before it does something but in stage 2, which says so. Names of new files are i
 
 | PR | What, and files | Tests and tools |
 |---|---|---|
-| 3. The base in the hangar | `sim/base.js` whole (buy, improve, place, move, break, fall, fix, `Fix all`, salvage, limits, `mergeBase`; all nine lots; `BASE_NAME`), `ui/basemodel.js`, `ui/basemap.js`, the tab in `ui/dock.js`; what is bought stands in the scene, and the town grows. On sale: Homes, wall, the defences that need no other building. One line: `Nobody has come for it yet.` | `base.test.js`: every price, limit and refusal (`Move its gun first`, a gun before its section), `Fix all`'s order, price and stop, no way to gain credits by any order of buying, moving, breaking, falling, fixing, salvaging and reloading through `mergeBase`; `basemap.test.js`: mouse, keys, touch; shot at 1280 by 720 and 375 by 812 |
+| 3. The base in the hangar | `sim/base.js` whole (buy, improve, place, move, break, fall, fix, `Fix all`, salvage, limits, `mergeBase`; all nine lots; `BASE_NAME`), `ui/basemodel.js`, `ui/basemap.js`, the tab in `ui/dock.js`; what is bought stands in the scene, and the town grows. On sale: Homes, wall, the defences that need no other building. One line: `Nobody has come for it yet.` | `base.test.js`: every price, limit and refusal (`Move its gun first`, a gun before its section), `Fix all`'s order, price and stop, no way to gain credits by any order of buying, moving, breaking, falling, fixing, salvaging and reloading through `mergeBase`; `basemap.test.js`: mouse, keys; shot at 1280 by 720 |
 | 4. The visit | **after the war map's PR 2.** The base on it (`ui/mapsymbols.js`, `mapplaces.js`, `route.js`), `landing.js` and `stepLanding` with a host that is no capital, `main.js` `visit`, `run.base`, `run.baseSpent`, `endRun`, `mergeSummary`, the `Cairn` line in `ui/summarymodel.js` | `visit.test.js`: a visit changes no card, offer, seed or count; pays once; page closed on the strip banks right; more salvaged than spent is kept with its sign through a reload; landing tests unchanged; `simtrace` clean on a capital landing |
 
 **Stage 3: ground attacks**

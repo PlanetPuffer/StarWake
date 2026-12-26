@@ -15,7 +15,7 @@
 import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
-import { buildView, createView } from './render/view.js';
+import { buildView, createView, warmSpace } from './render/view.js';
 import { FREE_START, ON_STRIP, STRIP_VIEW, buildBase } from './render/base.js';
 import { BASE_STATES, BASE_VIEWS } from './render/base/showing.js';
 import { createJump } from './render/jump.js';
@@ -167,6 +167,7 @@ let takeoff = null; // the take-off under way, or null (see launch)
 function setMode(m) {
   mode = m;
   document.body.dataset.mode = m;
+  document.body.toggleAttribute('data-ashore', takeoff !== null); // the run has not begun: none of its figures show
   input.active = m === 'playing' || m === 'takeoff'; // the mouse only turns the aim while flying
 }
 
@@ -281,6 +282,7 @@ function* makeBackdrop() {
   base = yield* buildBase(gfx);
   yield* base.showing(FREE_START);
   const at = shipAtBase(), made = yield* buildView(at, gfx, base);
+  yield* warmSpace(gfx);
   yield* warmUp(gfx, made);
   return { sim: at, view: made };
 }
@@ -338,12 +340,12 @@ function announceSector() {
 
 /**
  * The current sector of `r`, a run, made ready to be seen in steps while a jump is drawn (see jump.js). Its first step is
- * taken here: what opens with it (a raid's capital ship, a battle's fleets) is made ready with the rest. `tune` is given it
- * as soon as its music is known.
+ * taken here: what opens with it (a raid's capital ship, a battle's fleets) is made ready with the rest. `known`: its
+ * sim, made already, its music to come later.
  */
-function* makeSector(r, tune = (next) => audio.setMusic(next.seed, next.plan.environment)) {
-  const next = sectorSim(r);
-  tune(next);
+function* makeSector(r, known = null) {
+  const next = known ?? sectorSim(r);
+  if (!known) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
   const made = yield* buildView(next, gfx);
   made.beforeStep();
@@ -988,7 +990,8 @@ function takeOff(next) {
   if (opening) raiseBackdrop(true);
   const { player, playerParams } = sim;
   takeoff = {
-    next, solids: null, over: null, hum: null, // over: space over the base, ready to be flown in; hum: the sector whose music waits for the jump
+    next, solids: null, over: null, // over: space over the base, ready to be flown in
+    first: sectorSim(next), space: spaceSim(), // the first sector's sim and that space's: each takes a moment, spent while nothing moves yet
     making: 'solids', steps: base.solids(), // what is being made: what stands on the base, then 'space', then the first 'sector'
     flown: createTakeoff({ flight: player.flight, params: playerParams, solids: () => takeoff.solids }),
     aimed: player.flight.quaternion.clone(), nudged: 0, // the aim as it was left; how far a hand has turned it of late
@@ -1024,14 +1027,13 @@ function makeAhead() {
   else {
     takeoff.solids = step.value;
     view.mind(step.value);
-    if (phase !== 'strip') makeNext('space', makeSpace()); // not before: from the strip you may yet go straight to the first sector
+    if (phase !== 'strip') makeNext('space', makeSpace(takeoff.space)); // not before: from the strip you may yet go straight to the first sector
   }
 }
 
-/** Space over your base, with nobody about, made ready in steps as a sector is. */
-function* makeSpace() {
-  const over = spaceOver(createSim({ seed: SPACE_OVER, tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress), bare: { rocks: [] } }));
-  yield;
+/** Space over your base, with nobody about: its sim, and that made ready to be seen in steps, as a sector is. */
+const spaceSim = () => spaceOver(createSim({ seed: SPACE_OVER, tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress), bare: { rocks: [] } }));
+function* makeSpace(over) {
   const made = yield* buildView(over, gfx);
   yield* warmUp(gfx, made);
   return { sim: over, view: made };
@@ -1058,12 +1060,12 @@ function stepTakeoff(dt) {
 const TAKEOFF_EVENTS = {
   /** Boost held on the strip: straight to the first sector. */
   dash() {
-    makeNext('sector', makeSector(takeoff.next));
+    makeNext('sector', makeSector(takeoff.next, takeoff.first));
   },
   lift() {
     audio.liftOff();
     teach('air');
-    if (!takeoff.steps) makeNext('space', makeSpace());
+    if (!takeoff.steps) makeNext('space', makeSpace(takeoff.space));
   },
   cloud: () => audio.intoCloud(),
   away: startRun,
@@ -1075,17 +1077,18 @@ function enterSpace() {
   takeoff.over = null;
   show(over, made);
   takeoff.flown.rise(over.player.flight);
-  makeNext('sector', makeSector(takeoff.next, (next) => { takeoff.hum = next; }));
+  makeNext('sector', makeSector(takeoff.next, takeoff.first));
+  workOn(takeoff.steps, 0, { last: false }); // the first of it is long: in the cloud
   teach('space');
 }
 
 /** Away to the first sector: what is made of it goes on being made in the tunnel. */
 function startRun() {
   if (takeoff.making !== 'sector') scrapAhead();
-  const { next, steps, hum } = takeoff;
-  if (hum) audio.setMusic(hum.seed, hum.plan.environment);
+  const { next, first, steps } = takeoff;
+  audio.setMusic(first.seed, first.plan.environment);
   view.setWarp();
-  jumpTo(next, 'through', steps ?? undefined);
+  jumpTo(next, 'through', steps ?? makeSector(next, first));
 }
 
 /** Give up what is being made: a view half made is made whole, to be freed. */

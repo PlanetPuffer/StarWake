@@ -6,7 +6,8 @@
 //   --jumps N            jumps in one page, the first of a session told apart (default 8)     --from N   the first's sector (default 3)
 //   --quality high,low   the qualities (default high)          --html a=x.html,b=y.html   compare builds (each a dist/starwake.html)
 //   --size WxH --ratio N the window (default 1728x1000 at 2)   --late N   list frames over this many ms (default 25)
-//   --launch             the launch from the dock instead, once a page, --jumps times
+//   --launch             the launch from the dock instead, once a page, --jumps times: hands off from the strip to the first sector, then a
+//                        low turn over the city, then with Boost held on the strip
 //   --card raid          only jumps by a card whose words or label hold this (raid, battle, nebula, planet, a boss by name…): the sector flown from goes up until one comes
 //   --ground             from a planet's ground, a biome further each jump, instead of from space
 //   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
@@ -14,7 +15,7 @@
 //
 // A frame's length is the gap between two animation frames as the browser gave them. Headless Chrome runs at 60 a second,
 // so a frame on time reads 16.7 and one that missed reads 33 or more; `busy` is what the page's own code took of it. One
-// marked `lit` had only the jump's whole light on screen, where nothing moves: it is not seen, and not counted as lost.
+// marked `lit` had only the jump's whole light, or the cloud's, on screen, where nothing moves: it is not seen, and not counted as lost.
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
@@ -47,7 +48,7 @@ const RECORD = `(() => {
   const log = window.__frames = [], ask = window.requestAnimationFrame.bind(window);
   let busy = 0;
   window.requestAnimationFrame = (fn) => ask((now) => { const t = performance.now(); fn(now); busy += performance.now() - t; });
-  const tick = (now) => { log.push([now, busy, window.starwake?.jump?.phase ?? null, window.starwake?.mode, window.starwake?.jump?.look.light]); busy = 0; ask(tick); };
+  const tick = (now) => { log.push([now, busy, window.starwake?.jump?.phase ?? window.starwake?.takeoff?.phase ?? null, window.starwake?.mode, window.starwake?.takeoff?.wash === 1 ? 1 : window.starwake?.jump?.look.light]); busy = 0; ask(tick); };
   ask(tick);
 })()`;
 
@@ -77,9 +78,21 @@ try {
         await toDock(tab);
         await tab.waitForTimeout(600);
         await taken(tab);
+        const way = ['hands off', 'low about', 'Boost held'][j % 3], before = await tab.evaluate(() => !('takeoff' in starwake)); // a build from before there was a take-off
         const zero = await tab.evaluate(() => { const t = performance.now(); document.querySelector('.dock-launch').click(); return t; });
-        await tab.waitForTimeout(2500);
-        report(`launch ${j + 1}`, lengths(await taken(tab), zero), o.late);
+        if (way === 'Boost held' && !before) await tab.keyboard.down('Space');
+        if (way === 'low about' && !before) {
+          await tab.waitForFunction(() => starwake.takeoff.phase === 'air');
+          await tab.mouse.move(900, 500);
+          for (let i = 0; i < 90; i++) { // round to the left, over the wall and the town, then up
+            await tab.evaluate(([i]) => starwake.aim.rotate(i < 60 ? -0.045 : 0, i < 12 ? 0.004 : i < 60 ? 0 : 0.03), [i]);
+            await tab.waitForTimeout(100);
+          }
+        }
+        if (before) await tab.waitForTimeout(2500);
+        else await tab.waitForFunction(() => starwake.mode === 'playing' && !starwake.jump.moving, null, { timeout: 90000 });
+        await tab.keyboard.up('Space');
+        report(before ? `launch ${j + 1}` : `launch, ${way}`, lengths(await taken(tab), zero), o.late);
         await tab.context().close();
       }
       continue;

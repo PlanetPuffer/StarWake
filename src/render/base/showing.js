@@ -34,5 +34,8 @@ export const BASE_STATES = Object.freeze({
 export const BASE_VIEWS = Object.freeze({
   wide: { eye: [436, 366, 606], look: [2, 230, 46], fov: 37 },
   wall: { eye: [330, LEVEL + 70, 190], look: [40, LEVEL + 30, 0], fov: 62 },
+  // …and as it is flown over (sim/takeoff.js): in the yard between the buildings and the wall, and from out over the drop.
+  low: { eye: [190, LEVEL + 24, 70], look: [120, LEVEL + 34, -60], fov: 70 },
+  drop: { eye: [560, 300, 430], look: [0, 250, 60], fov: 70 },
   ...Object.fromEntries(LOTS.map(({ x, z, yaw }, i) => [ORDER[i], { eye: [x + Math.sin(yaw + 0.3) * 78, LEVEL + 45, z + Math.cos(yaw + 0.3) * 78], look: [x, LEVEL + 17, z], fov: 48 }])),
 });

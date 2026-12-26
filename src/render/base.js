@@ -49,6 +49,10 @@ function plainShip() {
   return s.coloured(0.5);
 }
 
+const HIDES = -1; // drawn before the land under it, which it hides
+/** When a piece at the base is drawn: the nearest first, so what it hides costs nothing. */
+const order = ({ geometry: { boundingSphere: { center, radius } } }, { position }) => HIDES - 1 / (1 + Math.max(0, position.distanceTo(center) - radius));
+
 /** A soft round light, for the tower's heart and what still burns. */
 function glowTexture() {
   const N = 64, data = new Uint8Array(N * N * 4);
@@ -150,6 +154,7 @@ export function* buildBase(gfx) {
         if (part.pos.length === 0) continue;
         const m = new THREE.Mesh(part.finish(0.5, shade.open), skin);
         m.castShadow = m.receiveShadow = true;
+        m.geometry.computeBoundingSphere();
         p.meshes.push(m);
         object.add(m);
         yield;
@@ -215,6 +220,8 @@ export function* buildBase(gfx) {
     solids: () => buildSolids(terrain, [...pieces.values()].map((p) => p.points), [...pieces.values()].flatMap(({ site }) => [...site.guns.map(({ x, y, z }) => [x, y, z, 5]), ...site.ships.map(({ at: [x, y, z] }) => [x, y, z, 4])])),
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
+      for (const { meshes } of pieces.values()) for (const m of meshes) m.renderOrder = order(m, camera);
+      top.renderOrder = HIDES;
       plants.update(camera.position, quality);
       for (const { near, far } of ships) { near.visible = near.position.distanceTo(camera.position) < WHOLE; far.visible = !near.visible; }
       world.update(time, camera, quality);

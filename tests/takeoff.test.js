@@ -99,6 +99,12 @@ test('steered, it is yours: a glide across the land is not taken from you, a han
   assert.ok(s.time - from > TAKEOFF.idle, 'by itself only after that');
 });
 
+test('the throttle and Boost work without taking the first climb from the ship', () => {
+  const s = start();
+  until(s, (x) => x.take.phase === 'cloud', (x) => ({ throttle: 1, boost: x.take.phase === 'air' && x.time % 5 < 2 }), 25);
+  assert.ok(at(s, 'cloud') < 16);
+});
+
 test('past the land you are brought round, gently, whatever you hold', () => {
   const s = start();
   let far = 0, sharpest = 0;

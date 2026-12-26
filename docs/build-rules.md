@@ -44,6 +44,8 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
 - Tools: if you write a script or check and use it more than once, commit it (`scripts/` or `tests/tools/`, with a
   header comment) and add it to `CLAUDE.md`'s Commands. If you hit a rule that is missing or wrong in `CLAUDE.md` or
   here, fix it in your PR and say so in your report.
+- Computer only (the owner, 25 December 2026): keyboard and mouse, desktop windows; no phone or touch work or checks. What the
+  code already has for phones stays unless it gets in the way.
 - Performance: anything adding per-frame work (meshes, particles, shaders, post-processing, per-ship AI) must keep
   the perf tests green; for a large change run `npm run bench` and put the numbers in the PR. Never raise a perf
   baseline without saying why. Reuse geometry and materials, pool short-lived objects, no allocations in the frame

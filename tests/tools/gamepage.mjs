@@ -553,7 +553,9 @@ export const SCENES = {
       ${FACE('{ x: p.x + 190, y: s.terrain.surfaceAt(p.x + 190, p.z + 190) + 130, z: p.z + 190 }', '{ x: p.x, y: p.y, z: p.z }')}
     }`,
   base: `sw.showBase('full', 'strip');`, // your base with everything built, from its strip…
-  basewall: `sw.showBase('full', 'wall');`, // …and from over its wall
+  basewall: `sw.showBase('full', 'wall');`, // …and from over its wall…
+  basecity: `sw.showBase('full', 'low');`, // …low among its buildings…
+  basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 
