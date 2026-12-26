@@ -1,6 +1,7 @@
 // `node scripts/check-pr.mjs <n>`: what a coordinating session checks in a build's PR, in at most 40 lines: its state,
 // files by area, commit authors, attribution lines, any difficulty band or performance limit changed (as the changed
-// lines), the changelog fragment and checklist line, tests added and changed, the related test files run, what the
+// lines), lines added that must not be public (home and scratch paths, email addresses), changed tests whose numbers
+// against a limit moved, the changelog fragment and checklist line, tests added and changed, the related test files run, what the
 // PR says it did not check, and the GitHub suite's result for the head. It changes nothing on GitHub. The tests run in
 // the PR's own worktree when that is at its head and clean, else in a temporary one (`npm ci`, removed afterwards).
 // `gh` runs as PlanetPuffer.
@@ -11,7 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
-import { areas, attribution, bandsRange, limitChanges, notChecked, parseDiff, relatedTests, report } from './check-pr-lib.mjs';
+import { areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report } from './check-pr-lib.mjs';
 import { HEAP, parseEvents } from './test-queue-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -82,6 +83,8 @@ const show = (rev) => {
 const limits = limitChanges(parseDiff(git('diff', '--no-renames', '-U0', base, head, '--', 'tests', 'bench')),
   { old: bandsRange(show(base)), new: bandsRange(show(head)) });
 
+const changes = parseDiff(git('diff', '--no-renames', '-U0', base, head)), unpublic = privateLines(changes);
+
 const isTest = (p) => /^tests\/[^/]+\.test\.js$/.test(p);
 const tests = (letter) => [...status].filter(([p, s]) => s === letter && isTest(p)).map(([p]) => p);
 const list = (paths) => (paths.length ? `${paths.length}: ${paths.map((p) => p.slice('tests/'.length)).join(', ')}` : 'none');
@@ -131,6 +134,8 @@ console.log(report({
     ['authors', [[...authors].map(([who, k]) => `${who} (${k})`).join(', ')]],
     ['attribution lines', attribution([...commits.map(([h, , body]) => [`commit ${h}`, body]), ['PR body', pr.body]])],
     ['bands and perf limits changed', limits, true],
+    [`private lines added (${unpublic.length})`, unpublic, true],
+    ['test numbers against a limit moved', movedLimits(changes), true],
     ['changelog fragment / checklist line', [`${fragment ? 'yes' : 'no'} / ${checklist ? 'yes' : 'no'}`]],
     ['tests added', [list(tests('A'))]],
     ['tests changed', [list(tests('M'))]],

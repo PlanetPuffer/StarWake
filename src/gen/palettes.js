@@ -143,6 +143,15 @@ export const DEFENCE_PAINTS = Object.freeze(Object.fromEntries(Object.entries({
 /** What your base's own ships wear, whoever you fly for. */
 export const BASE_SHIP_PAINT = Object.freeze({ body: 0xefe6da, ...Object.fromEntries(['accent', 'patch', 'dark', 'glow'].map((k) => [k, DEFENCE_PAINTS.base[k]])), finish: 'worn' });
 /**
+ * What each navy paints the vehicles it lands to attack a base (shipkit/vehicles.js): the Hegemony's a grey light enough for
+ * their shapes to show on grass, with orange heat; the Compact's pale, with blue lights. `charge` runs in their coils, and they
+ * `give` off this share of their paint as light, to be read from the air on their shaded side.
+ */
+export const VEHICLE_PAINTS = Object.freeze({
+  hegemony: Object.freeze({ body: 0x9b9da0, accent: 0xea7426, patch: 0x72777f, dark: 0x40454f, glow: 0xff7a1c, charge: 0xffa030, give: 0.42, rim: null, finish: 'clean', glare: 0.55 }),
+  compact: Object.freeze({ body: 0xd3d9de, accent: 0x2468c4, patch: 0x93a3b5, dark: 0x343d4a, glow: 0x49b4ff, charge: 0x2f9dff, give: 0.2, rim: null, finish: 'clean', glare: 0.55 }),
+});
+/**
  * How much light a convoy's paints give off where that is more than a defence's (render/groundlook.js GROUND_FLOOR): its
  * loads stay pale from their shaded side, on dark ground and light; over a city's streets, which are as grey and as bright
  * as its steel, its hull too. For tests/tools/groundlit.mjs, which measures how each stands out.

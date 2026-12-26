@@ -77,8 +77,26 @@ const LIGHTS = {
   bowl: { vein: (l) => 2.4 + 3 * l },
 };
 
+/** An attacker's vehicle's look: its navy's paint as its ships wear theirs, its coils brighter as its gun charges. */
+function vehicleLook(palette, def) {
+  const paints = { ...paintsOf(palette), vein: new THREE.Color(palette.charge) }, given = SLOTS.map((slot) => (['body', 'accent', 'patch', 'dark', 'metal'].includes(slot) ? palette.give : 0)), hottest = def.side === 'compact' ? 2.9 : 3.6;
+  return {
+    paints,
+    dress(v) {
+      const { uFill, uShare } = v.hull.material.userData.u;
+      uFill.value = 0.05;
+      uShare.value = given;
+      v.moves.stock(0, 0);
+    },
+    charge: (l) => l, fire: () => 1.4, vein: (l, charge) => 0.35 + hottest * charge, lamp: () => 1.5,
+    plates: (charge) => Math.min(def.plates, Math.floor(charge * (def.plates + 0.5))),
+    rest: def.rest, spins: false, vehicle: def,
+  };
+}
+
 /** How defence `id` is seen in `palette`: what playership.js asks of it beside what it asks of any kit ship. */
 export function groundLook(palette, id) {
+  if (GROUND[id].vehicle) return vehicleLook(palette, GROUND[id]);
   const def = GROUND[id], lights = def.bloom ? creatureLights(def) : LIGHTS[id] ?? {}, paints = def.bloom ? bloomPaints() : groundPaints(palette, id);
   return {
     paints,

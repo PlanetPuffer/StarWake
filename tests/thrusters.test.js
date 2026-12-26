@@ -3,15 +3,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS, planShip, planVehicle } from '../src/gen/shipplan.js';
 import { Euler, Quaternion as Q, Vector3 as V } from 'three';
 import { APPENDAGES, BIG_RADIUS } from '../src/gen/thrusters.js';
 import { RAIDER_SIDES, SIDE_ROLES, planRole, planSideShip } from '../src/gen/sidekits.js';
+import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 
 const SEEDS = Array.from({ length: 12 }, (_, i) => i);
 const near = (a, b) => Math.abs(a - b) < 1e-9;
-/** Every plan `role` and `seed` give: for a shared raider role each side's (sidekits.js), else its own (a side-unique role's its side's). */
-const plansOf = (role, seed) => (SIDE_ROLES.has(role) ? RAIDER_SIDES.map((side) => planSideShip(createRng(seed), role, side)) : [planRole(createRng(seed), role)]);
+/** Every plan `role` and `seed` give: for a shared raider role each side's (sidekits.js), for an attacker's vehicle every one there is, else its own (a side-unique role's its side's). */
+const plansOf = (role, seed) => {
+  if (role === 'vehicle') return Object.keys(ATTACKERS).map((id) => planVehicle(createRng(seed), ...id.split(' ')));
+  return SIDE_ROLES.has(role) ? RAIDER_SIDES.map((side) => planSideShip(createRng(seed), role, side)) : [planRole(createRng(seed), role)];
+};
 /** Each side's dart of `seed`. */
 const darts = (seed) => plansOf('dart', seed);
 /** The jets of `plan` exhausting along `dir`, with `where` true of their position. */

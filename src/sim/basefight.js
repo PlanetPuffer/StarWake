@@ -13,7 +13,7 @@ import { createBaseStands } from './basestands.js';
 import { createDropships, createLanding, landingWaves } from './dropships.js';
 import { extraGroup, roleMix } from './run.js';
 import { inSmoke } from './smoke.js';
-import { createVehicles } from './vehicles.js';
+import { VEHICLES, createVehicles } from './vehicles.js';
 
 /** The most fliers over it at once, the dropships in the air beside them. */
 export const FLIERS_MOST = 8;
@@ -22,8 +22,10 @@ export const VEHICLES_MOST = 12;
 const SQUAD = 3;
 /** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: up to eight of them stay to fight here. */
 export const DROPSHIP_FIRE = 0.6;
-/** They are armoured for an attack: this many times the hull and shield of one of those. */
-export const DROPSHIP_HULL = 1.75;
+/** They are armoured for an attack, the more as they are easier to hit: this many times the hull and shield of one of those. */
+export const DROPSHIP_HULL = 2.1;
+/** …and are this big: each has three vehicles in its hold. */
+export const DROPSHIP_RADIUS = 45;
 /** You come out of the clouds here: past the drop, the town before you. */
 export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
@@ -180,6 +182,8 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
     guns, stands, fliers, landings,
     /** The base's own ships (see baseships.js). */
     ships,
+    /** All that comes, `{ role }` or `{ vehicle }`, for it to be drawn ahead. */
+    brings: [...mix.map(([role]) => ({ role })), { role: 'dropship' }, ...Object.keys(VEHICLES).map((vehicle) => ({ vehicle }))],
     /** What has broken in it, by its key in the save (see base.js), in turn. */
     broken,
     /** The vehicles that still drive. */

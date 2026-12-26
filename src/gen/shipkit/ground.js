@@ -5,6 +5,7 @@
 // vehicles stand among them (convoy.js).
 import { CREATURES } from './bloomground.js';
 import { VEHICLES } from './convoy.js';
+import { ATTACKERS } from './vehicles.js';
 import { REPAIR_RIG, ROCKET_CARRIER } from './groundcrew.js';
 import { FLAK_BATTERY, POPUP_GUN } from './groundguns.js';
 import { SMOKE_GUN } from './smokegun.js';
@@ -470,11 +471,12 @@ export const GROUND = Object.freeze({
       });
     } },
   ...VEHICLES,
+  ...ATTACKERS,
 });
 
 /** Which of GROUND `plan` is, or null for any other plan. */
 export function groundOf({ role, design }) {
-  if (role === 'truck' || role === 'railcar') return design;
+  if (role === 'truck' || role === 'railcar' || Object.hasOwn(ATTACKERS, design)) return design;
   if (role === 'flak' && design === 'quad') return 'quad';
   if (role === 'generator' && design === 'dish') return 'bowl';
   if (role === 'hive') return design === 'spire' ? 'tallhive' : 'hive';

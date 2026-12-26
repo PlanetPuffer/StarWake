@@ -11,6 +11,7 @@ import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
 import { GROUND } from './shipkit/ground.js';
+import { ATTACKERS } from './shipkit/vehicles.js';
 import { SMOKE_PITCH } from './shipkit/smokegun.js';
 import { mouthAt } from './shipkit/switchblade.js';
 import { planThrusters } from './thrusters.js';
@@ -74,6 +75,7 @@ export const ROLE_RADIUS = {
   fieldgun: [6, 7],
   popup: [7.5, 8.5], flakbattery: [9, 9.5], rocketcarrier: [9, 9.5], repairrig: [8.5, 9.2], smokegun: [9, 9.5], // a guard's most: under the smallest of the targets it stands among
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, an alien brood's crawling sac.
+  vehicle: [8.6, 8.6], // an attacker's on your base's ground, as big as it is drawn (shipkit/vehicles.js)
   truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
   // The hostile satellites, anchored in space (twice the size they first came at).
   relay: [16, 19], tender: [14, 17],
@@ -848,6 +850,7 @@ const DEG = Math.PI / 180;
 // Gun mounts (see sim/pivots.js): how far each turns and how fast (radians a second), and its kick (plan units).
 const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.25 }); // up to straight overhead: no blind spot above it
 export const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
+const BASE_FLAK_PITCH = Object.freeze([-11 * DEG, 90 * DEG]); // as low as its model is looked at (scripts/studio/check.js turretPitch)
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
 const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0 }); // round in about a second, inside its aim
 const POPUP_MOUNT = Object.freeze({ yaw: null, pitch: [0, 80 * DEG], rate: [2, 1.6], kick: 1 }); // round to anywhere as it rises
@@ -1220,11 +1223,14 @@ const BULK = Object.freeze({
   'tank car': [[[3, 0.8, 10], [0, 0.8, 0], 'dark'], [[3, 1.1, 0.9], [0, 1.7, -4.75], 'body'], [[2.8, 2.8, 8.6], [0, 2.6, 0.15], 'body'], lampAt(1.72, -5.05)],
 });
 
+/** An attacker's vehicle's bulk (shipkit/vehicles.js): its hull and what stands on it. */
+const ATTACKER_BULK = [[[9.6, 2.6, 14], [0, 2.1, -0.6], 'body'], [[5, 2.4, 6.4], [0, 5, 1.4], 'patch', TURNS], beadAt(5, -2, TURNS)];
+
 /** Defence `id` (ground.js GROUND) as `design`, with its one gun mount `mount` if it has guns, turning about its drawn hinge. */
 function defence(id, design, mount = null) {
   const { foot, reach, guns = [], hinge, turnsAt = 0 } = GROUND[id];
   const shape = GROUND[id].bloom ? 'sphere' : 'box'; // a creature's bulk is round, a machine's square
-  const parts = BULK[id].map(([size, [x, y, z], material, on, kind = 'mass']) => part(kind, shape, size, [x, y - foot, z], { material, ...on }));
+  const parts = (BULK[id] ?? ATTACKER_BULK).map(([size, [x, y, z], material, on, kind = 'mass']) => part(kind, shape, size, [x, y - foot, z], { material, ...on }));
   const built = { design, parts, engines: [], guns: guns.map(([x, y, z]) => [x, y - foot, z]), foot, reach };
   if (mount) built.pivots = [{ ...mount, at: [hinge[0], hinge[1] - foot, turnsAt], trunnion: turnsAt - hinge[2], guns: guns.map((_, k) => k) }];
   return built;
@@ -1242,6 +1248,12 @@ function flakDesign(r) {
   const twin = r.chance(0.5);
   r.next();
   return twin ? defence('flak', 'twin', FLAK_MOUNT) : defence('quad', 'quad', FLAK_MOUNT);
+}
+
+/** The flak gun of your own base's: its barrels come down below level too, for what is on the ground. */
+export function planBaseFlak(rng) {
+  const plan = planShip(rng, 'flak');
+  return { ...plan, pivots: [{ ...plan.pivots[0], pitch: BASE_FLAK_PITCH, stow: FLAK_MOUNT.pitch[0] }] };
 }
 
 // The Bloom's creatures are drawn from the kit too (shipkit/bloomground.js). Each design's draws are kept, so the
@@ -1276,6 +1288,19 @@ export const UPRIGHT = [Math.PI / 2, 0, 0]; // a cylinder, cone, ring or disc st
 /** A convoy's vehicle (see gen/convoys.js) as `design`: drawn from the kit as a defence is (shipkit/convoy.js), its plan its bulk; a flak gun rides on its `deck`. */
 function vehicle(design) {
   return { ...defence(design, design), deck: GROUND[design].deck - GROUND[design].foot };
+}
+/** What a vehicle's main gun and its light gun turn at (radians a second); a siege gun's hull does its turning. */
+const LAYS = Object.freeze({ tank: [2.4, 1.6], siegegun: [0, 0], flaktank: [2.8, 2.2], stalker: [2.4, 1.6], light: [5, 4] });
+/**
+ * An attacker's vehicle of `kind` as `side` builds it (shipkit/vehicles.js), as big as it is drawn: its main guns on their
+ * turret, the light one, if it has one, riding that.
+ */
+export function planVehicle(rng, side, kind) {
+  const id = `${side} ${kind}`, { foot, main, light, laid, reach } = ATTACKERS[id], fixed = kind === 'siegegun';
+  const built = defence(id, id, { yaw: fixed ? [0, 0] : null, pitch: laid, rate: LAYS[kind], kick: 1 }), up = ([x, y, z]) => [x, y - foot, z];
+  built.pivots[0].guns = built.pivots[0].guns.slice(0, main);
+  if (light) built.pivots.push({ on: 0, at: up(light.at), trunnion: light.hinge, yaw: null, pitch: [-0.1, 1.4], rate: LAYS.light, kick: 1, guns: light.muzzles.map((_, i) => main + i) });
+  return finishPlan(rng, 'vehicle', built, reach);
 }
 const truckDesign = (r) => vehicle(r.chance(0.5) ? 'tanker' : 'hauler');
 const railcarDesign = (r) => vehicle(r.chance(0.4) ? 'tank car' : 'box car');
@@ -1483,6 +1508,14 @@ function dropshipDesign(r) {
   greebles(r, parts, r.int(5, 8), spine, (q) => [q.range(-W * 0.3, W * 0.3), q.range(-L * 0.02, L * 0.42)]);
   // It stands on its skids: `foot`, how far they are under its middle (it flies, so nothing is sunk).
   return { design: 'dropship', parts, engines, guns, pivots, foot: 2.35 };
+}
+
+/** Where the drawn dropship's hull is (shipkit/raiders.js dropship), of its radius: its hold, a lift engine at each corner with the wing it hangs on, its tail; and how far its legs reach down. A new model brings its own. */
+const DROPSHIP_BOXES = [[0, 0, 0.09, 0.21, 0.16, 0.73], ...[[1, -0.29], [-1, -0.29], [1, 0.36], [-1, 0.36]].map(([s, z]) => [s * 0.33, 0.1, z, 0.13, 0.1, 0.15]), [0, 0.02, 0.91, 0.07, 0.07, 0.11]];
+const DROPSHIP_LEGS = 0.225;
+/** The dropship of an attack on your base, `radius` big: it is hit where it is drawn, not in a ball round it. */
+export function planAttackDropship(rng, radius) {
+  return { ...planShip(rng, 'dropship', radius), foot: DROPSHIP_LEGS * radius, boxes: DROPSHIP_BOXES.map((b) => b.map((v) => v * radius)) };
 }
 
 /**

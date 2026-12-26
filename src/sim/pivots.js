@@ -5,7 +5,8 @@
 // radians, or null all the way round) and `pitch` above and below its rest plane, `rate` how fast each turns
 // (radians a second), `trunnion` how far ahead of its yaw axis its barrels hinge up and down (0 if not given), `kick` how
 // far its barrels slide back as it fires (out, below 0: a hatch), `lit` whether its glow is its own and `stow` the pitch
-// it starts at (level if not given). A ship with pivots carries `pivots`, one `{ yaw, pitch, fired }` each
+// it starts at (level if not given). One may ride another (`on`, that one's place in the list, itself on the ship): it goes
+// round with its yaw. A ship with pivots carries `pivots`, one `{ yaw, pitch, fired }` each
 // (`fired`: the sim time of its last shot). Its frame is the ship's, turned to its rest frame, then by its yaw about its
 // up and its pitch about its right. Pure: nothing here draws random numbers.
 import { Matrix4, Quaternion, Vector3 } from 'three';
@@ -15,7 +16,7 @@ export const ON_AIM = (3 * Math.PI) / 180; // a mounted gun fires only with its 
 
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), NOSE = new Vector3(0, 0, -1);
 const rests = new WeakMap();
-const _q = new Quaternion(), _r = new Quaternion(), _t = new Quaternion(), _f = new Quaternion(), _v = new Vector3(), _w = new Vector3(), _b = new Vector3();
+const _q = new Quaternion(), _r = new Quaternion(), _t = new Quaternion(), _f = new Quaternion(), _o = new Quaternion(), _c = new Quaternion(), _v = new Vector3(), _w = new Vector3(), _b = new Vector3();
 
 /** A pivot's rest frame in its ship's: its face turned to -Z and its up to +Y (cached per pivot). */
 export function restOf(spec) {
@@ -44,8 +45,21 @@ export function pivotOf(plan, g) {
 /** Pivot `k`'s turn from its rest frame (into `out`): its yaw about its up, then its pitch about its right. */
 const turnOf = (ship, k, out) => out.setFromAxisAngle(Y, ship.pivots[k].yaw).multiply(_r.setFromAxisAngle(X, ship.pivots[k].pitch));
 
+/** How far what pivot `k` rides has gone round (into `out`): none, for one on the ship itself. */
+function carriedBy(ship, k, out) {
+  const { on } = ship.plan.pivots[k];
+  return on === undefined ? out.identity() : out.copy(restOf(ship.plan.pivots[on])).multiply(_r.setFromAxisAngle(Y, ship.pivots[on].yaw)).multiply(_c.copy(restOf(ship.plan.pivots[on])).invert());
+}
+/** Point `p` of the ship's frame, on pivot `k`'s mount, gone round with what that rides, in place. */
+function carry(ship, k, p) {
+  const { on } = ship.plan.pivots[k];
+  if (on === undefined) return p;
+  _w.fromArray(ship.plan.pivots[on].at);
+  return p.sub(_w).applyQuaternion(carriedBy(ship, k, _o)).add(_w);
+}
+
 /** Pivot `k`'s frame in the world (into `out`). */
-const frameOf = (ship, k, out) => out.copy(ship.flight.quaternion).multiply(restOf(ship.plan.pivots[k])).multiply(turnOf(ship, k, _t));
+const frameOf = (ship, k, out) => out.copy(ship.flight.quaternion).multiply(carriedBy(ship, k, _o)).multiply(restOf(ship.plan.pivots[k])).multiply(turnOf(ship, k, _t));
 
 /**
  * Gun `g`'s muzzle in its ship's frame (into `out`): its planned point (on a wing that swings, as far from there to its
@@ -65,6 +79,7 @@ export function gunLocal(ship, g, out) {
     out.applyAxisAngle(X, pitch);
     out.z -= ahead;
     out.applyAxisAngle(Y, yaw).applyQuaternion(rest).add(_w);
+    carry(ship, k, out);
   }
   return out;
 }
@@ -82,7 +97,7 @@ export function gunCentre(ship, out) {
 }
 
 /** Pivot `k`'s centre (its `at`) in the world (into `out`): where it aims from. */
-export const pivotPoint = (ship, k, out) => out.fromArray(ship.plan.pivots[k].at).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
+export const pivotPoint = (ship, k, out) => carry(ship, k, out.fromArray(ship.plan.pivots[k].at)).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 
 /** Pivot `k`'s barrel direction in the world (into `out`). */
 export const barrel = (ship, k, out) => out.copy(NOSE).applyQuaternion(frameOf(ship, k, _f));
@@ -95,7 +110,7 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)); // into [-p
  */
 function anglesFor(ship, k, want, out) {
   const spec = ship.plan.pivots[k], p = ship.pivots[k];
-  const l = _v.copy(want).applyQuaternion(_q.copy(ship.flight.quaternion).multiply(restOf(spec)).invert());
+  const l = _v.copy(want).applyQuaternion(_q.copy(ship.flight.quaternion).multiply(carriedBy(ship, k, _o)).multiply(restOf(spec)).invert());
   const flat = hypot2(l.x, l.z);
   const yaw = flat < 1e-6 ? p.yaw : Math.atan2(-l.x, -l.z);
   out[0] = spec.yaw ? clamp(yaw, spec.yaw) : yaw;
