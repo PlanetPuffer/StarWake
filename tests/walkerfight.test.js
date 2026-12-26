@@ -114,6 +114,7 @@ test('its core is sealed until three knees are gone, in any order, then takes yo
     assert.equal(w.mode, 'dead');
     assert.equal(sim.score - score, 10 * walkerPay(8));
     assert.equal(sim.combo, combo);
+    assert.deepEqual(sim.defeated, { walkercore: 1 }, 'the field guide counts it once');
     assert.equal(events.filter((e) => e.type === 'drop').map((e) => e.kind).join(), 'hull');
     assert.ok(!sim.enemies.some((e) => e.alive && w.has(e)), 'nothing of it left to aim at');
     assert.ok(!events.some((e) => e.type === 'explode'), 'no part breaks up as a ship does');

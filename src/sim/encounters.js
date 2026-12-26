@@ -1,7 +1,7 @@
 // The encounters: the enemies and breakable structures the dock's Encounters tab lists, and the record of how many
 // of each you have destroyed. A defeat is a player kill, a structure brought down or a derelict satellite your fire
 // broke open; a boss counts when the boss
-// itself dies (its parts are described in its entry, never counted on their own), and a capital ship when your fire
+// itself dies (its parts are described in its entry, never counted on their own), a great walker when its core does, and a capital ship when your fire
 // breaks the part that cripples it (see capitalraid.js).
 
 import { SIM_SIDES } from './sides.js';
@@ -12,7 +12,7 @@ export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Machines', ids: ['pulsedrone', 'scavenger', 'buzzsaw'] },
   { title: 'Creatures', ids: ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'] },
   { title: 'Satellites', ids: ['derelict', 'relay', 'tender'] },
-  { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo'] },
+  { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo', 'walkercore'] },
   { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw'] },
   { title: 'Capital ships', ids: ['meridian', 'bastion', 'hiveark'] },
 ]);

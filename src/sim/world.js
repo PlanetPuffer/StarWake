@@ -1997,7 +1997,7 @@ export function createSim({
   if (home) placeHomeGround(groundRng);
   else if (ground) placeGround(groundRng);
   if (terrain && !bare && !attack) placeHazards();
-  if (terrain && !bare && !attack) placeWalker();
+  if (terrain && (!bare || surface.walker) && !attack) placeWalker(); // (the encounters show asks for one on a bare ground)
   if (terrain && !bare && !attack) placeProps();
   if (attack) sim.baseFight = placeBaseFight();
   const wreckInside = deadShip && createWreckInside(sim, deadShip, {
