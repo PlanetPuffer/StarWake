@@ -655,3 +655,21 @@ closed part's hit goes to what keeps it closed (`keeperOf`), so it is that one w
 **Seen and heard.** A few welding sparks on a healing part within 700 of you, about one burst in 0.7 s (`render/capitalcrew.js`, in the pool
 every spark shares: no draw more). The comms say `THEIR CREWS MEND DAMAGED PARTS` once a battle, as a part of the rival's first heals. No
 part of a capital has a health bar on the screen, so none rises.
+
+**What it does to who wins: nothing for a strong pilot, a little against the rest.** `fleetwar`, sector 8, two mates; battles won
+(Compact / Hegemony), and the hull points a battle healed on the rival's capital:
+
+| Wait, a full hull in | strong, 48 a side | average | weak | healed on the rival's, average |
+|---|---|---|---|---|
+| no healing, seeds 4001 to 4144 | 96 / 100% | 49 / 55% | 26 / 35% | 0 |
+| 10 s, 4 min | 90 / 100% | 43 / 45% | 22 / 28% | 613 / 349 |
+| 10 s, 2 min | 92 / 100% | 47 / 59% | 24 / 28% | 978 / 487 |
+| 10 s, 1 min | 94 / 100% | 48 / 52% | 23 / 35% | 1,417 / 696 |
+| no healing, seeds 5001 to 5288 | | 49 / 53% | 30 / 32% | 0 |
+| 20 s, 4 min | | 45 / 55% | 28 / 30% | 433 / 281 |
+| 10 s, 8 min | | 44 / 54% | 28 / 30% | 376 / 203 |
+| **20 s, 8 min** (built) | | 47 / 55% | 27 / 28% | 269 / 166 |
+
+A strong pilot finishes what it starts: only 130 to 300 points heal on its rival's parts at any speed, and it still wins by 0.39 and 0.60 of a
+bar. The others spread their fire, the average pilot at the Bastion most of all, whose engines, fire control and coolant stand open. So
+the gentlest was taken. With 144 battles a cell chance alone moves a figure by 4 in 100, with 288 by 3.
