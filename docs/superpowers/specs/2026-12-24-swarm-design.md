@@ -153,13 +153,20 @@ A spear never follows a cage, nor a cage a spear. The wall needs 50 drones left,
 
 ## As command drones fall
 
-| Left | Change takes | Drones stray by | Rings, loops | Cage |
-|---|---|---|---|---|
-| 3 | 2.2 s | 1.2 | 3 | Yes |
-| 2 | 2.6 s | 4 | 2 | Yes, with 110 drones left |
-| 1 | 3.1 s | 7 | 1 | No |
+*(The owner, over the earlier design, in which the fight got easier as you won:)* "We can have it where upon each command drone that breaks,
+the drones under its command will attempt to come suicide onto the ship?" Each stage is now more dangerous than the last.
 
-So it does get easier as you win, by design. What keeps the end sharp: with one left its spear and wall still hit for the same.
+| Left | What it flies | Its wings coming to ram |
+|---|---|---|
+| 3 | One shape at a time, neat | None |
+| 2 | Two shapes at once, one to a wing, never the same and never the cage; fewer shots in each | The fallen one's whole wing |
+| 1 | Short shapes, loose ranks, a slower ring of more guns | The fallen one's wing, then 14 of its own at each change, while it keeps enough to Defend |
+
+**Coming to ram.** A wing whose command drone falls does not go dark. Its drones come in nine bursts or fewer, 0.7 s apart, from all round. Each
+burst lights its engines and turns on its mark for 0.8 s, then dives fast, hardly bending after you, so a boost aside or a turn beats it. One
+that meets a ship bursts on it, once; one that misses burns out. They can be shot on the way, and flak, EMP and your shield work on them. A
+squadmate gets one burst in four, with its warning. Rocks and hulks stop them. The wing is spent in about 7 s; the command drone's hull still
+has to be shot, so waiting wins nothing. **With the last one down the fight is won: nothing rams, and the lights go out** *(Ruling)*.
 
 # 6. The launch ship
 
@@ -173,7 +180,7 @@ to drop more, as a hole you tore should stay torn.*
 # 7. The end
 
 The last command drone goes up as a boss does, in the middle of what is left *(Ruling)*. Then nothing flies the rest: the lights go out in a wave
-outward from the blast, and the drones coast on in the dark, turning slowly, and break up one by one over about 5 s. They cannot hurt you, not even if
+outward from the blast, and the drones coast on in the dark, turning slowly, and break up one by one over about 5 s. Those coming to ram go dark with the rest. They cannot hurt you, not even if
 you fly into one, and the sector counts as won at that last command drone's fall.
 
 # 8. Words and sound
@@ -452,3 +459,19 @@ GPU milliseconds a frame, 270 drones, before and after this PR (`npm run gpufram
 A step costs 0.17 ms by `tests/droneswarmperf.test.js`, its limit 0.224.
 
 Left for later: the pool, pay, bands and comms lines (5); sounds (6).
+
+## Stages: the command drones' fall
+
+Measured by scripted hands at sector 8 (`node tests/tools/swarmfight.mjs minute --seeds 32`), hull and shield a minute, 25 s with three, two and
+one command drones, never firing:
+
+| Pilot | Before (3, 2, 1) | Now (3, 2, 1) |
+|---|---|---|
+| Holding its course | 1242, 702, 276 | 1367, 1592, 2000 |
+| Circling | 870, 504, 266 | 1006, 1161, 1195 |
+| Heeding | 173, 57, 20 | 68, 191, 260 |
+
+(Before: on the earlier fight, without its launch ship's arrival.) Moving without dodging now lands more than the 500 to 900 first aimed at, as
+each stage must be worse than the first, which is the fight as it was. A heeding pilot takes 173 a minute over the whole fight.
+`tests/swarmstages.test.js` holds it.
+
