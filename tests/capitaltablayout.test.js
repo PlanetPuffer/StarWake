@@ -26,7 +26,7 @@ test('the Capital tab: every name and button has its own place, is whole and tak
     const page = await browser.newPage();
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
     const wide = 'Verdana, "DejaVu Sans"'; // for a computer without the game's own
-    for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [2560, 1440], [1024, 600, wide], [844, 390], [820, 1180], [600, 960], [390, 844], [360, 640], [360, 640, wide]]) for (const [side, improved] of [['compact'], ['hegemony'], ['compact', true], ['hegemony', true], ['bloom'], [null]]) {
+    for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [2560, 1440], [1024, 600, wide], [844, 390], [844, 390, wide], [820, 1180], [600, 960], [390, 844], [360, 640], [360, 640, wide]]) for (const [side, improved] of [['compact'], ['hegemony'], ['compact', true], ['hegemony', true], ['bloom'], [null]]) {
       const at = `${side ?? 'no side'}${improved ? ', improved,' : ''} at ${width}x${height}${font ? ' in a wide font' : ''}`;
       await page.setViewportSize({ width, height });
       await page.setContent(template);
@@ -70,7 +70,7 @@ test('the Capital tab: every name and button has its own place, is whole and tak
       parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${at}`)));
       assert.deepEqual(cut, [], `cut off: ${at}`);
       assert.ok(box.x >= 0 && box.x + box.width <= width, `the dock is in the window: ${at}`);
-      if (!font && width < 1180) {
+      if ((!font || width > 640) && width < 1180) {
         for (const t of tabs) assert.ok(t.whole && t.hit && !meets(t, sound), `${t.name} is whole, clear of the sound button and takes a click: ${at}`);
       }
       assert.ok(body.wide <= 0, `it never scrolls sideways: ${at}`);

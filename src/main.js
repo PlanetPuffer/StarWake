@@ -17,7 +17,7 @@ import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { buildView, createView, warmSpace } from './render/view.js';
-import { FREE_START, ON_STRIP, STRIP_VIEW, buildBase } from './render/base.js';
+import { ON_STRIP, STRIP_VIEW, buildBase } from './render/base.js';
 import { BASE_STATES, BASE_VIEWS } from './render/base/showing.js';
 import { createCityView } from './ui/cityview.js';
 import { createJump } from './render/jump.js';
@@ -41,7 +41,7 @@ import { BOSS_DRAW, advanceRun, bossPool, createRun, endRun, foldLeg, leavingLos
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
-import { TAUGHT, brokenIn, tookOff } from './sim/base.js';
+import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
@@ -275,7 +275,7 @@ function shipAtBase() {
 }
 
 /** Your ship there, behind the title and the hangar. */
-function showBackdrop(state = base?.state ?? FREE_START) {
+function showBackdrop(state = sceneOf(progress.base)) {
   if (opening) raiseBackdrop(true);
   base.show(state);
   base.settle(STRIP_VIEW.eye); // drawn once and left: the land you flew away from is made again now
@@ -286,7 +286,7 @@ function showBackdrop(state = base?.state ?? FREE_START) {
 /** The first backdrop of the page, made in steps with the title up. */
 function* makeBackdrop() {
   base = yield* buildBase(gfx);
-  yield* base.showing(FREE_START);
+  yield* base.showing(sceneOf(progress.base));
   const at = shipAtBase(), made = yield* buildView(at, gfx, base);
   yield* warmSpace(gfx);
   yield* warmUp(gfx, made);
@@ -1639,6 +1639,20 @@ const dock = createDock(document.getElementById('dock'), {
     audio.levelUp(next);
     progress = r.progress;
     saveProgress();
+    dock.refresh(progress, loadouts);
+  },
+  onBase(act) { // your base, from the Cairn tab: between runs only, as the Shop
+    if (liveRun()) return;
+    const r = baseAct(progress, act);
+    if (!r.ok) return;
+    progress = r.progress;
+    if (act.do === 'fix' || act.do === 'fixAll') audio.mend();
+    else if (act.do === 'buy') audio.buy();
+    else if (act.do === 'improve') audio.levelUp(thingAt(progress.base, act.at).level + 3); // as a capital's part
+    else audio.fit();
+    saveProgress();
+    base.show(sceneOf(progress.base));
+    frame(0, 1); // what was built stands behind the dock
     dock.refresh(progress, loadouts);
   },
   onFix(part) { // a broken part of your capital, or all of them: between runs only, as the Shop

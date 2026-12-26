@@ -4995,6 +4995,29 @@ export const SCENARIOS = {
       ];
     },
   },
+  cairn: {
+    describe: "the hangar's Cairn tab, the build map (--gpu): the free start, an empty spot with what it sells, a few things bought, one thing's panel and moving it, something broken with Fix and Salvage, and the city after",
+    steps: ({ side }) => {
+      const tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const spot = (at) => tap(`.bm-at[data-at="${at}"]`);
+      const build = (at, id) => [spot(at), tap(`.bm-pick[data-row="${id}"]`), tap('.bm-row.on .bm-do')];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        { call: `(() => { starwake.progress.credits = 60000; return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: 'start' },
+        spot('i2'), tap('.bm-pick[data-row="flakbattery"]'), { shot: 'empty' }, tap('.bm-row.on .bm-do'), { wait: 200 },
+        ...build('l3', 'homes'), tap('.bm-panel .bm-do'),
+        spot('wall1'), tap('.bm-panel .bm-do'), spot('wall2'), tap('.bm-panel .bm-do'), tap('.bm-panel .bm-do'), spot('wall8'), tap('.bm-panel .bm-do'),
+        ...build('w2', 'fieldgun'), ...build('o1', 'rocketcarrier'), ...build('o6', 'popup'), ...build('s2', 'smokegun'), ...build('i4', 'mortar'), ...build('i6', 'battery'),
+        spot('i4'), { shot: 'thing' },
+        { call: `(() => { document.querySelector('.bm-at[data-at="i4"]').focus(); window.dispatchEvent(new Event('noop')); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true })); return 'ok'; })()` },
+        { shot: 'moving' }, spot('i5'), { wait: 200 }, { shot: 'moved' },
+        { call: `(() => { const p = starwake.progress.base; p.spots.i6.broken = true; p.walls[2].broken = true; p.spots.w2.broken = true; return 'ok'; })()` },
+        spot('l1'), spot('i6'), { shot: 'broken' }, tap('.bm-panel .bm-do[data-do*="salvage"]'), { shot: 'salvage' },
+        { click: '.dock-view' }, { wait: 5000 }, { shot: 'city' },
+      ];
+    },
+  },
   cityview: {
     describe: "the hangar's View city (--gpu): the dock with its button, then the full base from over the city, turned by the arrows, close in, far out, and the dock again after Esc",
     steps: ({ side }) => {
