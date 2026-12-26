@@ -51,6 +51,7 @@ export function createOrdnance(max = 160) {
     quiet: false, // one of several shells fired as one, of which only the first is heard (a flak battery's)
     puff: 0, // a leviathan's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
     fall: 0, for: null, // a smoke bomb's: how hard it falls (units a second, each second), and whose it is (see smoke.js send)
+    soft: false, // a shell that a shot brings down (a siege gun's: see vehicles.js)
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
   const free = slots.slice().reverse();
@@ -121,6 +122,7 @@ export function createOrdnance(max = 160) {
       s.through = spec.through ?? null;
       s.out = spec.out ?? 0;
       s.linger = spec.linger ?? 0;
+      s.soft = spec.soft === true;
       s.fall = spec.fall ?? 0;
       s.for = spec.for ?? null;
       s.wall = spec.wall ?? false;

@@ -79,7 +79,7 @@ test('a section that breaks takes its gun with it, is solid no more and is flown
   assert.deepEqual(events.filter((e) => e.type === 'standDown').map((e) => [e.at, e.kind]), [['wall3', 'wall']]);
   assert.equal(gun.alive, false);
   assert.ok(over() < LEVEL + 3);
-  assert.deepEqual(sim.baseFight.broken, ['wall3']);
+  assert.deepEqual(sim.baseFight.broken, ['wall3', 'w3']);
   assert.ok(!sim.solidHulls.includes(wall));
 });
 

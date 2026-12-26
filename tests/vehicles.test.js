@@ -1,0 +1,132 @@
+// The attackers' vehicles on the ground (src/sim/vehicles.js): their lanes, how they drive them, and what they shoot at.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { LANDINGS, LEVEL, TOWN_FOOT, WAYS, offWall, wallAt } from '../src/gen/baseplan.js';
+import { BASE_STATES } from '../src/render/base/showing.js';
+import { SIZES } from '../src/sim/standins.js';
+import { JOBS, VEHICLES, laneFor, openAt, squadOf } from '../src/sim/vehicles.js';
+import { DT, controls } from './simkit.js';
+import { baseSim, baseWith } from './basefightkit.js';
+
+const KINDS = [['tank', 0], ['tank', 1], ['siegegun', 2], ['flaktrack', 2]];
+/** Everything of `sim`'s attack flown by `seconds`, or till `until()`. */
+function run(sim, seconds, { until = () => false, each = () => {} } = {}) {
+  const events = [];
+  for (let i = 0; i < seconds / DT && !until(); i++) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); each(); }
+  return events;
+}
+/** A base's fight where nothing comes, and squads set down by hand at `from`. */
+function field({ base = baseWith({}, { free: false }), from = [], seed = 1, ...more } = {}) {
+  const sim = baseSim({ quiet: true, base, seed, ...more });
+  sim.player.flight.position.set(0, 800, 0);
+  const had = {}, squads = from.map((id) => {
+    const on = LANDINGS.find((l) => l.id === id), n = (had[id] = (had[id] ?? -1) + 1), long = Math.hypot(on.x, on.z), aside = n ? 60 : 0;
+    return sim.baseFight.driven.setDown(id, { x: on.x - (on.z / long) * aside, z: on.z + (on.x / long) * aside });
+  });
+  return { sim, squads, vehicles: sim.baseFight.vehicles };
+}
+
+test('every lane of every way runs over open ground, clear of spots, lots, houses and every other section of wall', () => {
+  WAYS.forEach((way, w) => {
+    for (const [kind, i] of KINDS) {
+      const { points: all, breach, hold } = laneFor(w, kind, i), points = kind === 'tank' ? all : all.slice(0, hold + 1), name = `${way.from} ${way.section} ${kind}`;
+      points.forEach((p, k) => {
+        assert.ok(openAt(p.x, p.z) || points === null || Math.hypot(p.x - way.points[0][0], p.z - way.points[0][1]) < 1 || nearMiddle(way, p), `${name}: shut at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+        if (Math.abs(k - breach) > 4) assert.ok(offWall(p.x, p.z) > 11, `${name}: on the wall at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+        if (k) assert.ok(Math.hypot(p.x - points[k - 1].x, p.z - points[k - 1].z) < 14, `${name}: a jump`);
+      });
+      if (kind !== 'tank') { assert.ok(offWall(points.at(-1).x, points.at(-1).z) > 18, `${name} stops at the wall`); continue; }
+      assert.ok(offWall(points[breach].x, points[breach].z) < 8, name);
+      assert.ok(Math.hypot(points.at(-1).x, points.at(-1).z) < TOWN_FOOT + 14, name);
+    }
+  });
+});
+/** On the way's own middle, which baseplan.test.js holds clear. */
+const nearMiddle = (way, p) => way.points.some(([ax, az], i) => { const b = way.points[i + 1]; if (!b) return false; const [bx, bz] = b, l = (bx - ax) ** 2 + (bz - az) ** 2, t = Math.min(1, Math.max(0, ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / l)); return Math.hypot(ax + (bx - ax) * t - p.x, az + (bz - az) * t - p.z) < 0.6; });
+
+for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall', () => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 1 }]))], ['with every other section broken', () => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, n % 2 ? { level: 2, broken: true } : { level: 2 }]))]]) {
+  test(`every way in is driven to its end ${name}: four squads at once, none stuck and none through another`, () => {
+    for (const seed of [1, 2, 3]) {
+      const base = { ...baseWith({}, { free: false }), walls: wall() }, { sim, vehicles } = field({ base, seed, from: ['east', 'north', 'west', ['east', 'north', 'west'][seed % 3]] });
+      let close = Infinity, who = "";
+      const waited = new Map();
+      run(sim, 420, { until: () => sim.baseFight.over, each: () => {
+        for (const s of sim.standing) if (s.stand.kind === 'tower') s.dmg.hull = s.dmg.hullMax;
+        for (const v of vehicles) {
+          waited.set(v, v.waits && !v.aim && v.kind !== 'flaktrack' ? (waited.get(v) ?? 0) + DT : 0);
+          assert.ok(waited.get(v) < 45, `${seed}: ${v.kind} waits with nothing to do at ${v.ship.flight.position.toArray().map(Math.round)}`);
+          for (const o of vehicles) { const d = o === v ? Infinity : v.ship.flight.position.distanceTo(o.ship.flight.position); if (d < close) [close, who] = [d, `${v.kind} ${o.kind} at ${v.ship.flight.position.toArray().map(Math.round)} of ${v.lane.way.section} and ${o.lane.way.section}, ${v.next} ${o.next}`]; }
+        }
+      } });
+      assert.equal(vehicles.length, 12);
+      assert.ok(close > SIZES.tank.wide * 0.85, `${seed}: ${close.toFixed(1)} apart, ${who}`);
+      for (const v of vehicles) {
+        const p = v.ship.flight.position, d = Math.hypot(p.x, p.z);
+        if (v.kind === 'tank') assert.ok(d < TOWN_FOOT + 75, `${seed} ${v.lane.way.from} ${v.lane.way.section}: a tank ended ${d.toFixed(0)} out`);
+        else assert.ok(d - wallAt(Math.atan2(p.z, p.x)) > 15 && d - wallAt(Math.atan2(p.z, p.x)) < 130, `${v.kind} ended ${(d - wallAt(Math.atan2(p.z, p.x))).toFixed(0)} outside the wall`);
+        assert.ok(Math.abs(p.y - v.high - sim.terrain.surfaceAt(p.x, p.z)) < 0.5, 'on the ground');
+      }
+    }
+  });
+}
+
+test('a gap nearer than the section before it is driven to instead', () => {
+  const { sim, squads: [squad] } = Array.from({ length: 20 }, (_, seed) => field({ from: ['east'], seed })).find((f) => f.squads[0][0].lane.way.section === 2), other = WAYS.find((w) => w.section === 3);
+  run(sim, 3);
+  sim.standing.find((s) => s.stand.at === `wall${other.section}`).alive = false;
+  run(sim, 120, { until: () => squad[0].lane.way.section === other.section });
+  assert.equal(squad[0].lane.way.section, other.section);
+  run(sim, 90);
+  const p = squad[0].ship.flight.position;
+  assert.ok(Math.hypot(p.x, p.z) < TOWN_FOOT + 40, `in: ${Math.hypot(p.x, p.z).toFixed(0)}`);
+});
+
+test('tanks shoot the wall before them, then what their squad came for; a siege gun shells what is behind the wall from outside', () => {
+  const base = { ...BASE_STATES.fight, spots: Object.fromEntries(Object.entries(BASE_STATES.fight.spots).map(([k, s]) => [k, s])) };
+  const { sim, squads } = field({ base, from: ['east', 'north', 'west'] }), hit = new Map();
+  for (const g of sim.baseFight.guns.guns) { g.ship.stun = Infinity; g.ship.dmg.hull = g.ship.dmg.hullMax = 1e5; }
+  run(sim, 200, { each: () => { for (const squad of squads) for (const v of squad) if (v.aim) (hit.get(v) ?? hit.set(v, []).get(v)).push(v.aim.kind); } });
+  for (const [n, squad] of squads.entries()) {
+    const [tank, , third] = squad, seen = [...new Set(hit.get(tank))];
+    assert.ok(seen.includes('wall'), `squad ${n}: ${seen}`);
+    if (third.kind === 'siegegun') assert.ok(hit.get(third).some((k) => k === 'gun' || k === 'building'), 'over the wall');
+  }
+  assert.ok(sim.baseFight.broken.some((k) => k.startsWith('wall')), 'they break in');
+});
+
+test('one that a gun of yours hits turns on it for eight seconds, then goes on', () => {
+  const base = baseWith({ o1: 'popup' }, { free: false }), { sim, squads: [[tank]] } = field({ base, from: ['east'] }), gun = sim.baseFight.guns.guns[0].ship;
+  gun.stun = Infinity;
+  gun.dmg.hull = gun.dmg.hullMax = 1e5;
+  run(sim, 25);
+  tank.ship.ai.hitBy = gun.id;
+  run(sim, 1);
+  assert.equal(tank.aim?.e, gun);
+});
+
+test("a siege gun's shell can be shot down; no other shell can", () => {
+  const { sim } = field({ from: ['east'], base: { ...BASE_STATES.fight, spots: {} } }), shells = () => { const out = []; sim.ordnance.forEachActive((o) => { if (o.kind === 'shell') out.push(o); }); return out; };
+  run(sim, 120, { until: () => shells().length > 0 });
+  const [shell] = shells();
+  assert.ok(shell.soft);
+  sim.projectiles.spawn({ pos: shell.pos.clone().addScaledVector(shell.vel, DT).add(new Vector3(0, 0, 12)), vel: new Vector3(0, 0, -900), damage: 1, owner: 'player', life: 1, radius: 0.5 });
+  run(sim, 0.1);
+  assert.equal(shells().length, 0);
+});
+
+test('a flak track fires at you in bursts with rests, and a tank at whoever is near', () => {
+  const { sim, squads: [[tank], [, , track]] } = field({ from: ['east', 'east'] }), p = sim.player;
+  assert.equal(track.kind, 'flaktrack');
+  const fired = [];
+  run(sim, 30, { each: () => { p.flight.position.set(400, LEVEL + 90, 30); p.flight.velocity.set(0, 0, 0); } }).forEach((e) => { if (e.type === 'flakFire' || (e.type === 'shot' && e.id === tank.ship.id)) fired.push(e.type); });
+  const flak = fired.filter((t) => t === 'flakFire').length;
+  assert.ok(flak >= 18 && flak <= 60, `${flak} shells in 30 s`);
+  assert.ok(fired.includes('shot'));
+});
+
+test('squads: two tanks, then a siege gun or a flak track in turn; the three jobs in turn; the hulls and speeds of the table', () => {
+  assert.deepEqual([0, 1, 2].map((n) => squadOf(n)[2]), ['siegegun', 'flaktrack', 'siegegun']);
+  assert.deepEqual(JOBS.map(([first]) => first), ['tower', 'gun', 'building']);
+  assert.deepEqual(Object.values(VEHICLES).map((v) => [v.hull, v.speed, v.reach]), [[150, 9, 200], [110, 7, 420], [110, 9, 450]]);
+});

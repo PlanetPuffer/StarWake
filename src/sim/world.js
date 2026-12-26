@@ -51,6 +51,7 @@ import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './match
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { createBaseTerrain } from './baseground.js';
 import { DROPS_MOST, FIGHT_START, createBaseFight } from './basefight.js';
+import { STAND_IN } from './standins.js';
 import { fallTo, siegeSpot, SIEGE } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { INCURSION_PAY, alienWorld, bloomHeld, homeGround, raiderSide } from './territory.js';
@@ -444,6 +445,7 @@ const TOWER_DAMAGE = 34;       // …and its beam burns a ship on it once a shot
 const TOWER_BEAM = 2;          // within its radius plus this of the line
 const PD_RANGE = 250;          // point defense brings down a shot of the player's this close, in clear sight…
 const PD_GAP = 0.35;           // …one this often…
+const SOFT_REACH = 3; // a siege gun's shell (see vehicles.js), which no other is
 const BASE_PD = new Set(['missile', 'mine', 'shell']); // what your base's brings down
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
 const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
@@ -2230,6 +2232,38 @@ export function createSim({
     return s;
   }
 
+  const _open = new Vector3(); // where the line between two on the ground ends
+  /** How the attackers' vehicles fire (see vehicles.js), each by its numbers `st`; `draws`, their own stream. */
+  function vehicleArms(draws) {
+    const way = new Vector3();
+    const bolt = (ship, from, dir, { damage, shot, reach }, radius) => {
+      if (!sim.projectiles.spawn({ pos: from, vel: _w.copy(dir).multiplyScalar(shot), damage: damage * damageScale(ship), owner: 'enemy', life: (reach * 1.2) / shot, radius, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship) })) return;
+      emit({ type: 'shot', owner: 'enemy', friendly: false, id: ship.id, kind: voiceOf(ship), pos: from.clone(), dir: dir.clone() });
+    };
+    /** The way from `from` to where `mark` will be, `spread` degrees off at most. */
+    const lead = (from, mark, { shot, spread }) => {
+      if (!leadTarget(from, mark.flight.position, mark.flight.velocity, shot, way)) way.copy(mark.flight.position);
+      return spreadDirection(way.sub(from).normalize(), spread, draws, way);
+    };
+    return {
+      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, 1.2),
+      light: (ship, from, mark, st) => bolt(ship, from, lead(from, mark, st), st, BOLT_RADIUS),
+      flak(ship, from, mark, st) {
+        lead(from, mark, st);
+        sendFlak(ship, from, way, { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot }, (st.reach * 1.1) / st.shot, fireOf(ship));
+      },
+      /** A siege gun's shell, over everything, down at `at` in `flies` seconds; the ring it bursts in is drawn as it comes. A shot brings it down. */
+      lob(ship, from, at, flies, st) {
+        const high = st.lob * flies, vel = at.clone().sub(from).divideScalar(flies);
+        vel.y += (4 * high) / flies;
+        const shell = sim.ordnance.spawn({ kind: 'shell', pos: from, vel, fall: (8 * high) / flies ** 2, life: flies, damage: st.damage * damageScale(ship), blast: st.blast, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship), size: 1.5, soft: true });
+        if (!shell) return;
+        emit({ type: 'mortarFire', pos: from.clone(), owner: 'enemy' });
+        emit({ type: 'flakMark', id: ship.id, pos: at.clone(), radius: st.blast, life: flies });
+      },
+    };
+  }
+
   /** The attack on your base (see basefight.js): its defences stood as they were bought, yours whoever you fly for, and the attacker's ships made. */
   function placeBaseFight() {
     const looks = createRng(seed).fork('base looks'), side = ship.side ?? UNALIGNED, { by } = attack;
@@ -2241,10 +2275,12 @@ export function createSim({
       dome: (e, times) => sim.domes.push({ ...createDome(new Vector3(e.flight.position.x, LEVEL, e.flight.position.z), DOME_REACH, [{ id: e.id, from: e.flight.position.clone() }], times), yours: true }),
       dropship: (at, facing) => addEnemy('dropship', at, facing, looks.int(0, 0xffffffff), { side: by, paint: pickSidePalette(looks, by, 'dropship') }),
       vehicle(hull, x, z, yaw) {
-        const e = sim.spawnGround('truck', x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, paint: { ...DEFENCE_PAINTS[by] } });
+        const e = sim.spawnGround(STAND_IN, x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, paint: { ...DEFENCE_PAINTS[by] } });
         grown(e, hull * sim.difficulty.hull, 0);
         return e;
       },
+      arms: vehicleArms(createRng(seed).fork('base arms')),
+      open: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
       fly: (role, count) => sim.spawnGroup(role, undefined, count, undefined, undefined, { side: by }),
     }, { seed, sector: curve, by, base: attack.base, quiet: attack.quiet });
   }
@@ -5408,6 +5444,7 @@ export function createSim({
       if (shooter?.task) amount *= FLEET_FIRE;
       if (shooter) wasHit(task, shooter);
     }
+    if (ship.ai?.hitBy !== undefined) ship.ai.hitBy = source; // an attacker's vehicle turns on a gun that hits it (see vehicles.js)
     if (ship.strike) ship.strike.hitBy = (by === 'player' ? player : shipOf(source)) ?? ship.strike.hitBy;
     const fleetShot = by === null && battle?.ships.get(source)?.friendly === true;
     if (fleetShot) by = 'wing'; // your fleet's damage is your side's, its kills paid in full (see scoreWingKill)
@@ -9846,7 +9883,7 @@ export function createSim({
       if (b.owner === 'player') {
         for (const o of _hostile) {
           if (!o.active) continue;
-          const t = segmentSphereHit(b.prev, b.pos, o.pos, SHOOT_REACH[o.kind] * o.size + b.radius);
+          const t = segmentSphereHit(b.prev, b.pos, o.pos, (o.soft ? SOFT_REACH : SHOOT_REACH[o.kind]) * o.size + b.radius);
           if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
         }
         for (const p of _flung) {
