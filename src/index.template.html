@@ -1339,7 +1339,7 @@ body[data-mode="cityview"] #dock, body[data-mode="cityview"] #btn-sound { displa
 .ro-hero::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 38%; width: min(1240px, 98vw); height: 2px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, var(--flare) 8%, transparent 13%, transparent 87%, var(--flare) 92%, transparent); box-shadow: 0 0 60px 26px var(--halo); border-radius: 50%; }
 .ro-mid { display: grid; justify-items: center; gap: clamp(4px, 1vh, 10px); padding: clamp(4px, 1vh, 12px) 0; }
 .ro-score { --fit: 92vw; font-size: min(clamp(56px, min(15.5vh, 16vw), 148px), calc(var(--fit) / var(--chars, 1))); font-weight: 700; text-transform: uppercase; white-space: nowrap; line-height: 0.95; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; text-shadow: 0 0 44px rgba(159, 226, 255, 0.45), 0 2px 20px rgba(4, 6, 12, 0.9); }
-.ro-hero.words .ro-score { font-size: clamp(44px, min(12.5vh, 11vw), 116px); letter-spacing: 0.04em; } /* words, short enough at any size */
+.ro-hero.words .ro-score { font-size: min(clamp(44px, min(12.5vh, 11vw), 116px), calc(80vw / var(--chars))); letter-spacing: 0.04em; } /* words: only a long ending shrinks to its column */
 .ro-hero.gold .ro-score { color: var(--hull); text-shadow: 0 0 54px rgba(255, 178, 74, 0.6), 0 2px 20px rgba(4, 6, 12, 0.9); }
 .ro-hero.danger .ro-score { color: var(--red); text-shadow: 0 0 54px rgba(255, 106, 92, 0.5), 0 2px 20px rgba(4, 6, 12, 0.9); }
 .ro-crown { margin-right: -0.3em; font-size: clamp(16px, 2.6vh, 24px); font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--hull); }

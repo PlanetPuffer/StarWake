@@ -6208,6 +6208,23 @@ export const SCENARIOS = {
       { call: SEE_BASE([420, 330, 160], [230, 230, 60]) }, { shot: 'dome' },
     ],
   },
+  basefall: {
+    describe: 'your base falling: the wall and guns lost, its tower coming down, and the run-over screen after it',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 10)), ...invincible,
+      { call: `starwake.attackBase() || 'FAIL: no attack'` },
+      { call: PASS_OVER_BASE(55) },
+      { call: `(() => { const f = starwake.sim.baseFight; for (const s of starwake.sim.standing.slice()) if (['wall1', 'wall2', 'wall3'].includes(s.stand.at)) { s.alive = false; s.dmg.hull = 0; } f.stands.tower.dmg.hull *= 0.4; for (let i = 0; i < 90; i++) starwake.advance(1 / 60); return f.broken.join(' '); })()` },
+      { call: SEE_BASE([330, 290, 330], [40, 215, 0]) }, { shot: 'broken' },
+      { call: `(() => { const { tower } = starwake.sim.baseFight.stands; tower.dmg.hull = 0; tower.dmg.dead = true; tower.alive = false; for (let i = 0; i < 32; i++) { starwake.sim.player.flight.position.set(0, 330, 420); starwake.advance(0.06); } return starwake.sim.baseFight.over; })()` },
+      { shot: 'falling' },
+      { call: `(() => { starwake.advance(2); return document.querySelector('.ro-score')?.textContent ?? 'FAIL: no run-over screen'; })()` },
+      { call: `(() => { const ro = document.querySelector('.ro-capital button'); if (ro?.textContent !== 'See Cairn') return 'FAIL: no way to Cairn'; const at = (type) => document.querySelector('.ro-score').dispatchEvent(new PointerEvent(type, { bubbles: true })); at('pointerdown'); at('click'); return 'ok'; })()` },
+      { settle: 1 }, { shot: 'over' },
+      { call: `(() => { document.querySelector('.ro-capital button').click(); return 'ok'; })()` },
+      { settle: 1 }, { shot: 'cairn' },
+    ],
+  },
   city: {
     describe: 'a city surface (L until the biome is a city; the city biome needs sector 5 or later, so this starts there)',
     steps: ({ side, sector }) => [

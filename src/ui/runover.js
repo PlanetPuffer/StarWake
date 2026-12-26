@@ -110,8 +110,8 @@ export function createRunOver(root, { onContinue, onCapital, onBase }) {
     num('kills', m.kills, scoreText, m.kills === 1 ? 'kill' : 'kills');
     const mid = el('div', 'ro-mid', hero);
     if (h.crown) el('div', 'ro-crown', mid, h.crown);
-    if (h.count === null) el('div', 'ro-score', mid, h.big);
-    else counted(mid, 'div', 'ro-score', h.count, scoreText).style.setProperty('--chars', h.big.length); // a long one shrinks to fit
+    const big = h.count === null ? el('div', 'ro-score', mid, h.big) : counted(mid, 'div', 'ro-score', h.count, scoreText);
+    big.style.setProperty('--chars', h.big.length); // a long one shrinks to fit
     for (const runs of h.under) rich(el('div', 'ro-under', mid), runs);
     num(m.credits < 0 ? 'owed' : 'pay', m.credits, signedText, 'credits');
 

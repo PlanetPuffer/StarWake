@@ -700,7 +700,7 @@ export function* buildActors(sim, root) {
         ordnance.ripple(ev.pos, ev.radius * RIPPLE_RADII);
         break;
       case 'standDown': effects.debris(ev.pos, 9); effects.explosion(ev.pos, 6); break;
-      case 'baseBlast': effects.explosion(ev.pos, ev.size); if (ev.size > 8) effects.debris(ev.pos, ev.size); break;
+      case 'baseBlast': effects.explosion(ev.pos, ev.size); effects.debris(ev.pos, 2 * ev.size); break;
       case 'structureDown': sites.remove(ev.id); break;
       case 'droneDown': effects.explosion(ev.pos, 0.7); break;
       case 'sporeBurst': effects.sporeCall(ev.pos); break;

@@ -87,7 +87,7 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
     if (falling <= 0) return;
     const was = falling;
     falling = Math.max(0, falling - dt);
-    if (Math.floor(was / BLASTS) !== Math.floor(falling / BLASTS)) emit({ type: 'baseBlast', pos: new Vector3(rng.range(-22, 22), LEVEL + rng.range(20, 60 + 90 * (falling / FALLING)), rng.range(-22, 22)), size: rng.range(5, 12) });
+    if (Math.floor(was / BLASTS) !== Math.floor(falling / BLASTS)) emit({ type: 'baseBlast', pos: new Vector3(rng.range(-22, 22), LEVEL + rng.range(20, 60 + 90 * (falling / FALLING)), rng.range(-22, 22)), size: rng.range(2, 4.5) });
     if (falling === 0) emit({ type: 'baseFell', by });
   }
   const drop = (list, gone) => { for (let i = list.length - 1; i >= 0; i--) if (gone(list[i])) list.splice(i, 1); };
