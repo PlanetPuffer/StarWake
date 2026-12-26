@@ -29,7 +29,7 @@ const SCENES = {
     fly: `park();`, eye: `past(...(u < 0.5 ? [one, two] : [two, one]).map((k) => k.ship.flight.position), 62 - 10 * u, 22 + 8 * u, 22)`, at: `(u < 0.5 ? one : two).ship.flight.position.clone().lerp(new V(0, 235, 0), 0.22)`,
   },
   lay: {
-    words: 'Your guns turn to what you hit (vehicles are placeholders)', seconds: 8, set: `begin(); until(() => fight.vehicles.length >= 3 && fight.vehicles.some((v) => v.lane.left[v.next] > 330), 120); tank = fight.vehicles.find((v) => v.lane.left[v.next] > 330); tough(tank.ship, 6); from(tank.ship.flight.position, 270, 80, 50); eye.copy(f.position).add(new V(0, 20, 60));`,
+    words: 'Your guns turn to what you hit', seconds: 8, set: `begin(); until(() => fight.vehicles.length >= 3 && fight.vehicles.some((v) => v.lane.left[v.next] > 330), 120); tank = fight.vehicles.find((v) => v.lane.left[v.next] > 330); tough(tank.ship, 6); from(tank.ship.flight.position, 270, 80, 50); eye.copy(f.position).add(new V(0, 20, 60));`,
     fly: `attack(tank.ship);`, eye: BEHIND(20, 8), at: `f.position.clone().lerp(tank.ship.flight.position, 0.42)`,
   },
   raid: {

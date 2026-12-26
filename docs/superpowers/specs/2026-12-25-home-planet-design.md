@@ -272,7 +272,7 @@ vehicles and lifts off to fight over them. Shot down first, its three go with it
 |---|---|---|---|---|
 | Tank, two a squad | 150 | 9 | a shell of 14 every 2.5 s, to 200; a light gun at ships within 250 | the wall in its way, then guns, buildings, tower; its light gun whoever is near, you first (only you can hurt it: a wing fires at what flies) |
 | Siege gun, every other squad | 110 | 7 | stops, its barrel lit 2 s, lobs a shell of 40 every 8 s, to 420; the shell can be shot down | buildings and guns behind the wall |
-| Flak track, the other squads | 110 | 9 | flak at ships within 450, in bursts with rests | you, one time in four a defending ship (`markFor`) |
+| Flak tank, the other squads | 110 | 9 | flak at ships within 450, in bursts with rests | you, one time in four a defending ship (`markFor`) |
 
 - A third of the squads make straight for the tower once through; a third for the nearest guns; a third for buildings. One that is
   shot at by a gun in reach turns on it for 8 s, then goes on (`fleetjobs.js` `TURN_TIME`). They drive round broken things, and
@@ -707,8 +707,8 @@ more than 3 frames, and the ordinary jump after each no more than 1.
 `sim/baseguns.js` stands every whole defence on its spot (`standHigh`, on the wall as high as its section), says whom it shoots
 (`GUNS`, `foeOf`: nearest first, but whoever you are shooting stays the mark; twice a second, one gun a step) and what its level is
 worth. `sim/baseground.js` is the grass as the fight's ground, with the ways a rig may drive. `sim/dropships.js` is `landingforce.js`'s
-glide, landing and lift, what is set down handed in. `sim/basefight.js` is the attack so far, on Tab+A alone; `sim/standins.js` holds
-the stand-in vehicles in one place, for the real ones to replace.
+glide, landing and lift, what is set down handed in. `sim/basefight.js` is the attack so far, on Tab+A alone; its
+vehicles were stand-ins till the attackers' own came (below).
 
 Rulings:
 
