@@ -1,0 +1,107 @@
+// The base's land and where everything on it stands (src/gen/baseplan.js): level where a thing stands or an enemy lands and
+// drives, nothing on top of another, and no other planet's surface touched by there being a fixed one.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { Vector3 } from 'three';
+import * as B from '../src/gen/baseplan.js';
+import { BIOMES, WILDS, createTerrain, groundPalettes, planSurface } from '../src/gen/terrain.js';
+
+const DEG = Math.PI / 180, MOST = 25; // degrees: what a thing stands on, and a vehicle drives, at most
+const steep = (x, z) => Math.atan(Math.hypot(B.topAt(x + 1, z) - B.topAt(x - 1, z), B.topAt(x, z + 1) - B.topAt(x, z - 1)) / 2) / DEG;
+const along = (a, b, each) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3); for (let i = 0; i <= n; i++) each(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n); };
+const zone = (name) => B.SPOTS.filter((s) => s.zone === name);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Whether two boxes ({ x, z, yaw, w, l }: halves across and along) stand clear of each other: some side of one has all of the other beyond it. */
+function apart(a, b) {
+  const axes = (o) => [[Math.cos(o.yaw), -Math.sin(o.yaw), o.w], [Math.sin(o.yaw), Math.cos(o.yaw), o.l]];
+  return [[a, b], [b, a]].some(([p, q]) => axes(p).some(([u, v, half]) => Math.abs((q.x - p.x) * u + (q.z - p.z) * v) > half + axes(q).reduce((n, [s, t, h]) => n + Math.abs(s * u + t * v) * h, 0)));
+}
+
+test('26 spots by zone and nine lots, each with an id of its own', () => {
+  assert.deepEqual(['inside', 'wall', 'outside', 'strip'].map((z) => zone(z).length), [8, 8, 6, 4]);
+  assert.equal(new Set(B.SPOTS.map((s) => s.id)).size, 26);
+  assert.deepEqual(B.LOTS.map((l) => l.id), ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9']);
+  for (const s of zone('inside')) assert.ok(B.inWall(s.x, s.z, s.r), s.id);
+  for (const l of B.LOTS) assert.ok(B.inWall(l.x, l.z, 31), l.id);
+  for (const s of zone('outside')) { const off = B.offWall(s.x, s.z); assert.ok(!B.inWall(s.x, s.z) && off >= 30 && off <= 80, `${s.id}: ${off} past the wall`); }
+  for (const s of zone('strip')) assert.ok(B.offStrip(s.x, s.z) - s.r > B.STRIP.half + 9, s.id); // clear of the cutting
+  zone('wall').forEach((s, i) => { assert.equal(s.id, `w${i + 1}`); assert.ok(B.SECTIONS[i].sides.some((k) => B.sideOf(k).some(([x, z]) => x === s.x && z === s.z)), s.id); });
+});
+
+test('the wall is eight sections of its twelve sides, each side in one', () => {
+  assert.deepEqual(B.SECTIONS.map((s) => s.id), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(B.SECTIONS.flatMap((s) => s.sides).sort((a, b) => a - b), Array.from({ length: 12 }, (_, i) => i));
+  for (let d = 0; d < 360; d++) { const r = B.wallAt(d * DEG); assert.ok(r > 210 && r < 310, `${r} out at ${d}`); }
+});
+
+test('everything stands on level ground, on the plateau, and nothing on another', () => {
+  const box = (id, { x, z, yaw = 0 }, w, l) => ({ id, x, z, yaw, w, l, r: Math.hypot(w, l) });
+  const at = [...B.SPOTS.filter((s) => s.zone !== 'wall').map((s) => box(s.id, s, s.r * 0.9, s.r * 0.9)), ...B.LOTS.map((l) => box(l.id, l, ...B.LOT_HALF)), ...B.FILL.map((f, i) => box(`${f.what} ${i}`, f, ...B.FILL_HALF[f.what])), ...B.PADS.map(([x, z], i) => box(`pad ${i}`, { x, z }, 10.5, 9.5))];
+  for (const a of at) {
+    assert.ok(Math.hypot(a.x, a.z) + a.r < B.brink(Math.atan2(a.z, a.x)), `${a.id} hangs over the brink`);
+    for (let k = 0; k < 8; k++) { const d = steep(a.x + Math.cos(k) * a.r, a.z + Math.sin(k) * a.r); assert.ok(d < MOST, `${a.id}: ${d} degrees`); }
+    for (const b of at) if (a !== b) assert.ok(apart(a, b), `${a.id} on ${b.id}`);
+    for (const l of B.LANDINGS) assert.ok(dist(a, l) > a.r + l.r, `${a.id} on the ${l.id} landing ground`);
+  }
+});
+
+test('three landing grounds, bare and level, 180 deep past the wall and more', () => {
+  assert.deepEqual(B.LANDINGS.map((l) => l.id), ['east', 'north', 'west']);
+  for (const l of B.LANDINGS) {
+    const mid = Math.atan2(l.z, l.x) / DEG;
+    for (let d = mid - 20; d <= mid + 20; d += 2) {
+      const u = Math.cos(d * DEG), v = Math.sin(d * DEG), out = B.brink(d * DEG) - 4;
+      assert.ok(B.offWall(u * out, v * out) >= 180, `${l.id} at ${d}`);
+      for (let r = B.wallAt(d * DEG) + 14; r < out; r += 6) assert.ok(steep(u * r, v * r) < MOST, `${l.id} at ${d}, ${r} out`);
+    }
+    assert.ok(Math.hypot(l.x, l.z) + l.r < B.brink(mid * DEG), l.id);
+    assert.ok(l.faces.length === 2 || l.faces.length === 3);
+  }
+});
+
+test('a way from every landing ground to each section it faces, and on to the tower, over level ground and round what stands there', () => {
+  assert.deepEqual(B.WAYS.map((w) => `${w.from} ${w.section}`), B.LANDINGS.flatMap((l) => l.faces.map((f) => `${l.id} ${f}`)));
+  for (const w of B.WAYS) {
+    const name = `${w.from} ${w.section}`, from = B.LANDINGS.find((l) => l.id === w.from), last = w.points.at(-1), gap = w.points[w.breach];
+    assert.deepEqual(w.points[0], [from.x, from.z], name);
+    assert.ok(Math.hypot(...last) <= B.TOWN_FOOT + 10, `${name} ends ${Math.hypot(...last)} out`);
+    assert.ok(B.offWall(...gap) < 1.5, `${name} meets the wall ${B.offWall(...gap)} off`);
+    const own = Math.min(...B.SECTIONS[w.section - 1].sides.map((i) => { const [[ax, az], [bx, bz]] = B.sideOf(i); return Math.abs((bx - ax) * (gap[1] - az) - (bz - az) * (gap[0] - ax)) / Math.hypot(bx - ax, bz - az); }));
+    assert.ok(own < 1.5, `${name} goes through another's wall`);
+    for (let i = 1; i < w.points.length; i++) along(w.points[i - 1], w.points[i], (x, z) => {
+      assert.ok(steep(x, z) < MOST, `${name}: ${steep(x, z)} degrees at ${x}, ${z}`);
+      assert.ok(Math.hypot(x, z) > B.TOWN_FOOT - 5, `${name} runs into the town`);
+      assert.ok(B.offStrip(x, z) > 60, `${name} runs into the strip`);
+      if (i <= w.breach) assert.ok(!B.inWall(x, z, 1.5), `${name} is inside before the breach`); else assert.ok(B.inWall(x, z, -1.5), `${name} is outside past the breach`);
+      for (const s of [...B.SPOTS, ...B.LOTS.map((l) => ({ ...l, r: 27 })), ...B.FILL.map((f) => ({ ...f, r: 14 }))]) assert.ok(Math.hypot(x - s.x, z - s.z) > s.r + 5, `${name} runs into ${s.id ?? s.what}`);
+    });
+  }
+});
+
+test('the strip runs from the yard out over the drop', () => {
+  assert.ok(B.STRIP_END - B.STRIP.from > 500);
+  const land = createTerrain(B.BASE_PLAN);
+  for (const past of [30, 60]) assert.ok(land.heightAt(B.STRIP_END - B.STRIP.past + past, B.STRIP.z) < B.STRIP_DECK - 60, `${past} past the brink`);
+  assert.ok(land.heightAt(B.STRIP_END + 120, B.STRIP.z) < 90);
+});
+
+test('the fixed plan is a surface like any other, and is never drawn as one', () => {
+  const t = createTerrain(B.BASE_PLAN);
+  assert.equal(t.heightAt(900, -300), B.BASE_PLAN.land(900, -300));
+  assert.equal(t.mean, B.BASE_PLAN.mean);
+  assert.ok(Math.abs(t.normalAt(0, 0, new Vector3()).length() - 1) < 1e-9);
+  for (let a = 0; a < 6.28; a += 0.05) for (const k of [0.3, 0.6, 0.9]) { const r = k * (B.brink(a) - 14), x = Math.cos(a) * r, z = Math.sin(a) * r; assert.ok(t.heightAt(x, z) < B.topAt(x, z), `the land shows through the base's ground at ${x}, ${z}`); }
+  assert.ok(!BIOMES.includes('base') && !WILDS.includes('base'));
+  assert.throws(() => planSurface(1, 'base'));
+});
+
+test('every other surface is the same to the last bit', () => {
+  const hash = createHash('sha256');
+  for (const biome of BIOMES) for (const seed of [1, 7, 42]) {
+    const plan = planSurface(seed, biome), t = createTerrain(plan, seed === 7 ? [{ x: 90, z: 60, radius: 40, rim: 30, level: 70 }] : []);
+    hash.update(JSON.stringify([biome, plan, t.mean, t.ceiling, groundPalettes(biome)]));
+    for (let i = 0; i < 400; i++) hash.update(new Uint8Array(new Float64Array([t.surfaceAt((i % 20) * 97 - 900, Math.floor(i / 20) * 91 - 900)]).buffer));
+  }
+  assert.equal(hash.digest('hex').slice(0, 24), 'c5772c018ceb35eb1ebb8040');
+});

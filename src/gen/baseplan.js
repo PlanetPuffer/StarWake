@@ -1,0 +1,132 @@
+// The base of your own (the player reads Cairn): its land, fixed and the same for every pilot, and where everything on it
+// stands, as data. A broad flat-topped mountain over a river valley; the tower stands at the origin, the strip runs along +x
+// and out over the drop on the south side (+z), and an enemy lands on the other three. What stands there is drawn by
+// render/base.js. Lengths are the game's units.
+import { createRng } from '../core/rng.js';
+import { createNoise3D, fbm3 } from '../core/noise.js';
+import { smooth } from './terrain.js';
+
+const DEG = Math.PI / 180;
+const noise = createNoise3D(createRng(41)), broad = createNoise3D(createRng(97));
+/** The base's own noise, about -1 to 1, a wave `scale` long. */
+export const baseNoise = (x, z, scale, octaves = 4, n = noise) => fbm3(n, x / scale, 0.37, z / scale, { octaves });
+const mix = (a, b, t) => a + (b - a) * t;
+
+/** The height of the plateau's top, and of the lower table round its foot. */
+export const LEVEL = 200, LOWER = 100;
+/** The strip: along +x at this z, from its inland end; how far past the brink it runs; half its deck's width; how deep its cutting lies. */
+export const STRIP = Object.freeze({ z: 268, from: -205, past: 80, half: 8, deep: 9 });
+
+/** 1 on the strip's side of the mountain (its drop), 0 on the three sides where an enemy lands. */
+const stripSide = (a) => { const d = ((a / DEG + 540) % 360) - 180; return smooth(15, 36, d) * smooth(150, 122, d); };
+/** How far out the plateau's top reaches at angle `a`, and the lower table under it. */
+export const brink = (a) => mix(508 + 44 * Math.max(0, baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 200, 3)), 384 + 44 * baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 220, 3), stripSide(a));
+export const lowerBrink = (a) => brink(a) + 74 + 34 * baseNoise(Math.cos(a) * 500, Math.sin(a) * 500, 210, 3);
+/** How far along x the plateau reaches at this z. */
+export const edgeX = (z) => { let x = 0; while (Math.hypot(x, z) < brink(Math.atan2(z, x))) x += 2; return x; };
+/** The strip's far end, out in the air, and the height of its deck. */
+export const STRIP_END = edgeX(STRIP.z) + STRIP.past, STRIP_DECK = LEVEL - STRIP.deep;
+/** How far (x, z) is from the strip's middle line. */
+export const offStrip = (x, z) => Math.hypot(Math.max(0, STRIP.from - x), z - STRIP.z);
+
+/** The ground on top of the plateau, the strip's cutting in it. */
+export function topAt(x, z) {
+  const y = LEVEL + 5 * baseNoise(x, z, 90, 3) * smooth(285, 340, Math.hypot(x, z)) + 0.5 * baseNoise(x, z, 30, 2);
+  if (x <= STRIP.from - 46) return y;
+  const off = z - STRIP.z, floor = STRIP_DECK - 1.5, { half } = STRIP;
+  return off < 0 ? mix(y, floor, smooth(-half - 35, -half - 25, off)) : mix(floor, y - 7 * smooth(120, 50, off), smooth(half + 9, half + 19, off));
+}
+
+/** The land beyond and under: the valley, the other tables, and what lies under the base's own ground and cliffs. */
+function land(x, z) {
+  const d = Math.hypot(x, z), a = Math.atan2(z, x);
+  const valley = -10 + 60 * smooth(0.02, 0.4, Math.abs(baseNoise(x, z, 900, 3, broad))) + 34 * baseNoise(x, z, 340, 4);
+  const other = baseNoise(x + 2600, z - 700, 620, 3, broad) - 0.75 * smooth(1080, 700, d);
+  const far = Math.max(valley, valley + 125 * smooth(0.16, 0.2, other) + 70 * smooth(0.34, 0.37, other));
+  if (d > 700) return far; // past the lower table, whose brink is within it
+  const lower = smooth(lowerBrink(a) - 8, lowerBrink(a) - 30, d), upper = smooth(brink(a) - 14, brink(a) - 36, d);
+  return mix(mix(far, LOWER + 5 * baseNoise(x, z, 120, 3), lower), LEVEL - 26, upper);
+}
+
+/** The base's surface, for createTerrain (gen/terrain.js): planned by hand, with its own land, where a biome's is drawn from a seed. */
+export const BASE_PLAN = Object.freeze({
+  seed: 5, biome: 'base', land, mean: LEVEL - 34, sky: Object.freeze({ zenith: 0x5a8ce6, horizon: 0xdcd6fb }), ground: Object.freeze([0x75803f, 0x8d9650, 0xf1e6da]),
+  liquid: Object.freeze({ kind: 'water', level: 0 }), sunElevation: 36 * DEG, sunAzimuth: -8 * DEG, wind: 0.6, overlay: null,
+});
+
+/** The wall's corners in turn, [x, z]; the sides (by the corner they start at) with a gate in the middle. */
+export const WALL = Object.freeze([[-60, 218], [95, 216], [205, 184], [266, 112], [292, -50], [240, -150], [110, -232], [-60, -250], [-215, -190], [-300, -60], [-292, 70], [-205, 178]]);
+export const GATES = Object.freeze([0, 3, 9]);
+/** The eight sections, each bought, improved and broken by itself: its sides, and the corner of it whose bastion carries its gun. */
+export const SECTIONS = Object.freeze([[[0], 0], [[1, 2], 1], [[3], 3], [[4, 5], 5], [[6], 6], [[7], 7], [[8, 9], 9], [[10, 11], 11]].map(([sides, gun], i) => Object.freeze({ id: i + 1, sides, gun })));
+/** Side `i` of the wall: its two corners. */
+export const sideOf = (i) => [WALL[i], WALL[(i + 1) % WALL.length]];
+/** How far out the wall runs at angle `a`. */
+export function wallAt(a) {
+  const u = Math.cos(a), v = Math.sin(a);
+  return Math.max(...WALL.map((_, i) => { const [[ax, az], [bx, bz]] = sideOf(i), ex = bx - ax, ez = bz - az, k = u * ez - v * ex, t = (ax * ez - az * ex) / k, w = (ax * v - az * u) / k; return t > 0 && w >= 0 && w <= 1 ? t : 0; }));
+}
+/** Whether (x, z) is inside the wall by `by`. */
+export function inWall(x, z, by = 0) {
+  return WALL.every((_, i) => { const [[ax, az], [bx, bz]] = sideOf(i); return ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / Math.hypot(bx - ax, bz - az) < -by; });
+}
+/** How far (x, z) is from the wall's line. */
+export function offWall(x, z) {
+  let least = Infinity;
+  for (let i = 0; i < WALL.length; i++) {
+    const a = WALL[i], b = WALL[(i + 1) % WALL.length], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez))), dx = x - a[0] - t * ex, dz = z - a[1] - t * ez;
+    least = Math.min(least, dx * dx + dz * dz);
+  }
+  return Math.sqrt(least);
+}
+
+/** A place in the yard, `deg` degrees round and `k` of the way out to the wall. */
+const inYard = (deg, k) => { const a = deg * DEG, r = k * wallAt(a); return [Math.cos(a) * r, Math.sin(a) * r]; };
+const spot = (zone, r) => ([x, z], i) => Object.freeze({ id: `${zone[0]}${i + 1}`, zone, x, z, r });
+/** The 26 marked spots a defence may stand on, by their id in the save: eight inside (i1 to i8), one on each section of the wall (w1 to w8: its bastion), six outside (o1 to o6), four by the strip (s1 to s4). `r`: the half across. */
+export const SPOTS = Object.freeze([
+  ...[[17, 0.86], [70.5, 0.86], [122.5, 0.87], [187, 0.7], [212, 0.72], [237, 0.76], [262, 0.76], [287, 0.76]].map(([d, k]) => inYard(d, k)).map(spot('inside', 11)),
+  ...SECTIONS.map(({ gun }) => WALL[gun]).map(spot('wall', 11.6)),
+  ...[[345, 74], [342, -118], [206, -262], [-62, -312], [-350, -116], [-354, 116]].map(spot('outside', 13)),
+  ...[[-150, 316], [-46, 318], [58, 312], [-268, 226]].map(spot('strip', 12)),
+]);
+/** The nine building lots (l1 to l9), along the yard's near side and round its ends; `yaw`: which way its front looks. */
+export const LOTS = Object.freeze([[-48, 0.73], [-22, 0.71], [4, 0.7], [30, 0.72], [57, 0.77], [84, 0.76], [108, 0.75], [137, 0.72], [161, 0.7]].map(([d, k], i) => { const [x, z] = inYard(d, k); return Object.freeze({ id: `l${i + 1}`, x, z, yaw: Math.atan2(436 - x, 606 - z) }); }));
+/** Half a lot, across and along its front: the largest building's stand (the Hangar's); and half of what fills the town. */
+export const LOT_HALF = Object.freeze([27, 22]);
+export const FILL_HALF = Object.freeze({ houses: [16, 13], greenhouse: [12, 15], market: [17, 12], garden: [16, 16] });
+/** The four pads by the strip where the base's own ships stand: [x, z]. */
+export const PADS = Object.freeze([[-98, 306], [6, 306], [-98, 332], [6, 332]]);
+/** What the town fills itself with between them, and from how many levels of building owned. */
+export const FILL = Object.freeze([[174, 0.72, 'houses', 0], [274.5, 0.7, 'greenhouse', 6], [123, 0.73, 'market', 3], [199.5, 0.72, 'garden', 4], [43.5, 0.86, 'houses', 0], [298.5, 0.78, 'houses', 7], [-9, 0.86, 'garden', 9], [224.5, 0.74, 'greenhouse', 11], [-35, 0.88, 'houses', 14], [249.5, 0.76, 'market', 17], [147.5, 0.88, 'houses', 20]]
+  .map(([d, k, what, from]) => { const [x, z] = inYard(d, k); return Object.freeze({ x, z, yaw: Math.atan2(x, z), what, from }); }));
+/** The middle of the gate in side `i`. */
+export const gateAt = (i) => { const [a, b] = sideOf(i); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+/** The three landing grounds outside, kept bare, `r` across the half, and the sections of wall each one faces. */
+export const LANDINGS = Object.freeze([['east', 412, -8, [2, 3, 4]], ['north', 62, -372, [4, 5, 6]], ['west', -424, 8, [7, 8]]].map(([id, x, z, faces]) => Object.freeze({ id, x, z, r: 70, faces })));
+/** How far out the town's lowest terrace reaches: a vehicle that comes this near is at the tower's foot. */
+export const TOWN_FOOT = 142;
+const TAKEN = Object.freeze([...LANDINGS.map(({ x, z, r }) => [x, z, r + 14]), ...SPOTS.map(({ x, z, r }) => [x, z, r + 5]), ...WALL.map(([x, z]) => [x, z, 22]), ...GATES.map((i) => [...gateAt(i), 36]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 19]), ...PADS.map(([x, z]) => [x, z, 14])]);
+/** Whether a thing `w` across the half may grow or lie at (x, z) on the plateau's top: nothing stands there, bought or yet to be. */
+export function bare(x, z, w) {
+  if (x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) return false;
+  if (x * x + z * z < (TOWN_FOOT + 4 + w) ** 2) return false;
+  for (const [p, q, r] of TAKEN) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
+  return offWall(x, z) > 13 + w;
+}
+
+/**
+ * The ways an enemy's vehicles drive, laid by hand over open ground: from a landing ground to a section of the wall, through
+ * it, and on between the lots to the tower's foot. `breach`: which of the points stands in the wall's line, where a whole
+ * section stops them (a gate's middle, where it has one). None goes to section 1: the strip's cutting lies before it.
+ */
+export const WAYS = Object.freeze([
+  ['east', 2, 3, [[412, -8], [315, 69], [271, 153], [248, 134], [231, 119], [195, 57], [135, 57]]],
+  ['east', 3, 2, [[412, -8], [309, 36], [279, 31], [257, 28], [195, 57], [135, 57]]],
+  ['east', 4, 2, [[412, -8], [303, -94], [276, -80], [257, -70], [189, -33], [141, -33]]],
+  ['north', 4, 2, [[62, -372], [191, -216], [175, -191], [163, -172], [165, -117], [123, -75]]],
+  ['north', 5, 2, [[62, -372], [28, -271], [25, -241], [23, -219], [-15, -171], [-15, -141]]],
+  ['north', 6, 3, [[62, -372], [-63, -285], [-117, -260], [-106, -232], [-99, -211], [-87, -159], [-69, -129]]],
+  ['west', 7, 2, [[-424, 8], [-326, 7], [-296, 5], [-274, 4], [-177, -3], [-141, -3]]],
+  ['west', 8, 2, [[-424, 8], [-289, 121], [-266, 102], [-249, 89], [-231, -3], [-141, -3]]],
+].map(([from, section, breach, points]) => Object.freeze({ from, section, breach, points })));

@@ -23,6 +23,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.debug.checkShaderErrors = true;
+  Object.assign(renderer.shadowMap, { enabled: true, type: THREE.PCFSoftShadowMap, autoUpdate: false }); // cast by your base's sun alone, and drawn when that asks for it (base.js)
 
   const camera = new THREE.PerspectiveCamera(70, 1, VIEW_NEAR, 20000);
 

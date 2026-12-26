@@ -1,0 +1,224 @@
+// Your base in the scene, on its own land (gen/baseplan.js): carved into the rock of a high plateau, as it stands in a state.
+// It is a place, not a sector's view: one is made and kept, view after view (see view.js), and shown another state it redraws
+// only what changed. Its shapes are in render/base/.
+//
+// A state is what the save says of the base, and how it is seen:
+//   spots  { w3: { id: 'flak', level: 2, broken: true }, … }   by spot
+//   lots   { l1: { id: 'homes', level: 1, broken, mending }, … }   by lot; `mending`: in scaffolding
+//   walls  { 3: { level: 1, broken }, … }   by section; a missing one is a low bank
+//   tower  { hurt }   burnt and in scaffolding
+//   pads   how many of the four pads by the strip have a ship on them
+//   dark   the share of the windows gone dark, 0 to 1
+//   shields  whether its domes are up
+import * as THREE from 'three';
+import { createRng } from '../core/rng.js';
+import { BASE_PLAN, LEVEL, SPOTS, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
+import { DEFENCE_PAINTS } from '../gen/palettes.js';
+import { GROUND } from '../gen/shipkit/ground.js';
+import { planShip } from '../gen/shipplan.js';
+import { createTerrain } from '../gen/terrain.js';
+import { drawPiece, piecesOf } from './base/build.js';
+import { createGroundPicture, groundShape } from './base/ground.js';
+import { createPlants } from './base/plants.js';
+import { createShade } from './base/shade.js';
+import { burn, createNoise, skinMaterial } from './base/skin.js';
+import { createDome, createSmoke } from './base/smoke.js';
+import { createMist, createSky } from './base/sky.js';
+import { createSoup, paint } from './base/soup.js';
+import { buildShipMesh } from './ships.js';
+import { createSurfaceWorld, sunDirection } from './surface.js';
+
+/** The base as every pilot starts with it: the tower, the strip, a few houses and two flak guns by the strip. */
+export const FREE_START = Object.freeze({ lots: {}, walls: {}, spots: { s1: { id: 'flak', level: 1 }, s3: { id: 'flak', level: 1 } }, tower: {}, pads: 0 });
+/** Your ship on the strip, nose to the drop; and the still view of it, over its shoulder: the strip's end, the drop past it and the cloud below. */
+export const ON_STRIP = Object.freeze({ position: Object.freeze([285, STRIP_DECK + 1.7, STRIP.z]), yaw: -Math.PI / 2 });
+export const STRIP_VIEW = Object.freeze({ eye: [262, STRIP_DECK + 14, STRIP.z + 6], look: [318, STRIP_DECK - 4, STRIP.z - 1], fov: 66 });
+
+const PAINT = DEFENCE_PAINTS.base, SHIP_PAINT = { body: 0xefe6da, accent: PAINT.accent, patch: PAINT.patch, dark: PAINT.dark, glow: PAINT.glow, finish: 'worn' };
+const DOME_REACH = 96, WHOLE = 200; // units: a dome's radius; how near a standing ship is drawn whole
+const SHADOW = Object.freeze({ size: 4096, bias: -0.0016, radius: 1.6, half: 540, near: 300, far: 1700, off: 1000 });
+
+/** A ship far off: its hull, wings and fin in two dozen triangles. */
+function plainShip() {
+  const s = createSoup(), white = paint(SHIP_PAINT.body), rose = paint(PAINT.accent), dark = paint(0x3a3632);
+  s.hull([[-3, 0.9, 0.7], [0.6, 0.8, 0.7], [3.4, 0.15, 0.15]], (z) => (z > 1.4 ? rose : white), { ends: [dark, null] });
+  for (const k of [-1, 1]) s.fan([[k * 0.6, 0, 1], [k * 3, 0, -1.4], [k * 3, 0, -2.6], [k * 0.6, 0, -2.4]], white);
+  s.fan([[0, 0.5, -0.6], [0, 1.9, -2.6], [0, 0.5, -2.8]], rose);
+  return s.coloured(0.5);
+}
+
+/** A soft round light, for the tower's heart and what still burns. */
+function glowTexture() {
+  const N = 64, data = new Uint8Array(N * N * 4);
+  for (let i = 0; i < N * N; i++) {
+    const d = Math.min(1, Math.hypot((i % N) + 0.5 - N / 2, Math.floor(i / N) + 0.5 - N / 2) / (N / 2));
+    data.set([255, 170, 130, 255 * 0.42 * (1 - d) ** 2.2], i * 4);
+  }
+  const map = new THREE.DataTexture(data, N, N);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.needsUpdate = true;
+  return map;
+}
+
+/**
+ * The base, made for good: `object` and `fog` for the view's scene, `view` its still camera ({ eye, look, fov }).
+ * `show(state)` draws it as `state` has it; `update(time, camera, quality)` each frame; `rest()` frees all it holds on the
+ * GPU, to be drawn there again by the next `show`.
+ */
+export function createBase(gfx) {
+  const object = new THREE.Group(), air = { fog: null }, terrain = createTerrain(BASE_PLAN), shade = createShade();
+  const passes = []; // what is drawn once on the GPU and looked up after: { map, material }
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  quad.frustumCulled = false;
+  function draw(renderer, { map, material }) {
+    quad.material = material;
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(map);
+    renderer.render(quad, gfx.camera);
+    renderer.setRenderTarget(was);
+  }
+  /** `made` ({ map, fragment, uniforms }) drawn now, and again whenever it is lost. */
+  function pass({ map, fragment, uniforms = {} }) {
+    const p = { map, material: new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, fog: false, toneMapped: false, vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 vAt;\n${fragment}` }) };
+    passes.push(p);
+    return p;
+  }
+
+  // The land, its sky, its cloud and its green: the same for every state.
+  const sim = { terrain, seed: BASE_PLAN.seed, plan: { star: { color: 0xffdcb0 } }, stands: [], objective: null, player: { flight: { position: new THREE.Vector3(...STRIP_VIEW.eye) } } }; // the land in view from there is made at once
+  const bakes = new Set(); // the surface's own pictures, drawn again after a rest
+  const world = createSurfaceWorld(sim, object, air, (d) => { bakes.add(d); const forget = gfx.bake(d); return () => { bakes.delete(d); forget(); }; });
+  object.remove(world.sky); // (its colours still light its clouds)
+  const sunDir = sunDirection(BASE_PLAN), horizon = air.fog.color.clone();
+  const noise = createNoise(), sky = createSky(horizon, sunDir, gfx.renderer.capabilities.maxTextureSize), picture = createGroundPicture(shade.map), earth = groundShape(), plants = createPlants(terrain), light = glowTexture();
+  pass(noise);
+  pass(sky);
+  const ground = pass(picture);
+  object.add(sky.mesh, createMist(terrain, horizon, noise.map.texture), plants.group);
+
+  const { sun } = world, mid = new THREE.Vector3(10, LEVEL - 20, 40); // its shadows are drawn once for each state: nothing there moves
+  sun.castShadow = true;
+  sun.position.copy(sunDir).multiplyScalar(SHADOW.off).add(mid);
+  sun.target.position.copy(mid);
+  sun.shadow.mapSize.set(SHADOW.size, SHADOW.size);
+  sun.shadow.bias = SHADOW.bias;
+  sun.shadow.radius = SHADOW.radius;
+  Object.assign(sun.shadow.camera, { left: -SHADOW.half, right: SHADOW.half, top: SHADOW.half, bottom: -SHADOW.half, near: SHADOW.near, far: SHADOW.far });
+
+  const pieces = new Map(); // by name: { key, site, points, meshes }: what it was drawn from, what else it asks for (build.js), its triangles, and them drawn
+  const works = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture)), farShape = plainShip(), farPaint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  top.receiveShadow = true;
+  object.add(works, top);
+  const skin = skinMaterial(noise.map.texture);
+  let ships = [], shown = null, awake = false, rested = false, burnt = null; // burnt: where fire has been, as last drawn
+
+  const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); if (m.geometry !== farShape) m.geometry?.dispose(); if (m.material !== farPaint) m.material?.dispose(); });
+  const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
+
+  function build(state) {
+    const parts = Object.entries(piecesOf(state)), changed = [];
+    for (const [name, part] of parts) {
+      const key = JSON.stringify(part), had = pieces.get(name);
+      if (had?.key === key) continue;
+      for (const m of had?.meshes ?? []) { object.remove(m); m.geometry.dispose(); }
+      const site = drawPiece(name, part, bare);
+      site.s.join(site.vines);
+      site.s.join(site.glow);
+      changed.push([name, site.s]);
+      pieces.set(name, { key, site: { ...site, s: null, glow: null, vines: null }, points: Float32Array.from(site.s.pos), meshes: [] });
+    }
+    // What stands there now, seen from above: the shade it throws on its own walls, and on the ground.
+    shade.clear();
+    for (const { points } of pieces.values()) shade.add(points);
+    const sites = [...pieces.values()].map((p) => p.site), all = (what) => sites.flatMap((s) => s[what]);
+    for (const [name, soup] of changed) {
+      const p = pieces.get(name), soups = name === 'town' || name === 'yard' ? soup.quarters() : [soup]; // round the tower, only the side you face is drawn
+      for (const part of soups) {
+        if (part.pos.length === 0) continue;
+        const m = new THREE.Mesh(part.finish(0.5, shade.open), skin);
+        m.castShadow = m.receiveShadow = true;
+        p.meshes.push(m);
+        object.add(m);
+      }
+    }
+    const burns = all('burns'), sooty = JSON.stringify(burns);
+    for (const [name, p] of pieces) if (sooty !== burnt || changed.some(([n]) => n === name)) for (const m of p.meshes) burn(m.geometry, burns);
+    if (sooty !== burnt) burn(earth, burns);
+    burnt = sooty;
+    plants.terraces(shade.top);
+    picture.heights.needsUpdate = true;
+
+    // What stands on it that is the game's own: defences, ships at rest, smoke, light and domes.
+    clear(works);
+    works.clear();
+    const { heart } = pieces.get('tower').site;
+    works.add(halo(heart.at, heart.R));
+    for (const [x, y, z, R] of all('fires')) works.add(halo([x, y, z], R));
+    const smoke = all('smoke');
+    if (smoke.length) works.add(createSmoke(smoke, sunDir, noise.map.texture));
+    for (const { id, x, y, z, yaw } of all('guns')) {
+      const plan = planShip(createRng(3), id), gun = buildShipMesh(plan, { ...PAINT }, { ground: true });
+      gun.position.set(x, y + (GROUND[id].foot * plan.radius) / GROUND[id].reach, z);
+      gun.rotation.y = yaw + Math.PI;
+      works.add(gun);
+    }
+    ships = all('ships').map(({ id, at, yaw }) => {
+      const near = buildShipMesh(planShip(createRng(3), id), SHIP_PAINT), far = new THREE.Mesh(farShape, farPaint);
+      near.position.set(at[0], at[1] + 1.5, at[2]);
+      near.rotation.y = yaw + Math.PI;
+      far.position.set(at[0], at[1] + 1.1, at[2]);
+      far.rotation.y = yaw;
+      works.add(near, far);
+      return { near, far };
+    });
+    if (state.shields) for (const { id, x, z } of SPOTS) if (state.spots[id]?.id === 'generator' && !state.spots[id].broken) works.add(createDome([x, LEVEL, z], DOME_REACH));
+  }
+
+  const again = gfx.bake((renderer) => { // the canvas's context lost and back
+    if (!awake) return;
+    for (const p of passes) draw(renderer, p);
+    renderer.shadowMap.needsUpdate = true;
+  });
+
+  return {
+    object, view: STRIP_VIEW, // another of its views may be set here (base/showing.js)
+    get fog() { return air.fog; },
+    get state() { return shown; },
+    show(state) {
+      const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
+      if (fresh) build(state);
+      if (rested) for (const d of bakes) d(renderer);
+      if (!awake) for (const p of passes) draw(renderer, p);
+      else if (fresh) draw(renderer, ground);
+      if (fresh || !awake) renderer.shadowMap.needsUpdate = true;
+      awake = true;
+      rested = false;
+      shown = state;
+    },
+    update(time, camera, quality) {
+      sky.mesh.position.copy(camera.position);
+      plants.update(camera.position, quality);
+      for (const { near, far } of ships) { near.visible = near.position.distanceTo(camera.position) < WHOLE; far.visible = !near.visible; }
+      world.update(time, camera, quality);
+    },
+    rest() {
+      if (!awake) return;
+      awake = false;
+      rested = true;
+      world.rest();
+      object.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
+      for (const { map } of passes) map.dispose();
+      for (const t of [picture.heights, picture.edge, light]) t.dispose();
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    },
+    dispose() {
+      this.rest();
+      again();
+      world.dispose();
+      for (const { material } of passes) material.dispose();
+      quad.geometry.dispose();
+    },
+  };
+}

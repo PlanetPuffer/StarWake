@@ -297,7 +297,7 @@ private in a commit, a PR or a doc.
 | The Talon is solid from behind | "I don't like how hollow it looks from the back" | `capital-look-design` |
 | The Talon's nose: the raked prow | "I like B for the nose" | `capital-look-design` |
 | The war map is a place: the Compact always left and blue, the Hegemony always right and orange | "It should still be the color of the side" | `war-map-design` |
-| A home planet, Cairn, on no side, that you build up and defend: nine buildings, a town that grows by itself and mends itself, 2 to 16 defending ships | "I want a home planet, now this planet is not on a side"; "I like look 2"; "Cairn is good" | `home-planet-design`; designed, its yes to build asked for |
+| A home planet, Cairn, on no side, that you build up and defend: nine buildings, a town that grows by itself and mends itself, 2 to 16 defending ships | "I want a home planet, now this planet is not on a side"; "I like look 2"; "Cairn is good" | `home-planet-design`; approved to build ("Cairn looks good", 25 December), PR 1 of 11, the place, being built |
 
 **Bosses and capital ships** (the owner, 2026-12-24)
 
@@ -320,6 +320,9 @@ mines. Much better. Ensure the bosses or anything that uses the mines get the sa
 
 **Building**
 
+- Cairn, the home planet (`2026-12-25-home-planet-design.md`): "Cairn looks good" (owner, 25 December). Eleven PRs in four
+  stages; PR 1, the place, first.
+
 1. The Swarm's stages: three, and a fallen command drone's wing comes to ram in lit bursts.
 2. Then the Swarm into the runs (its pool, pay and bands).
 
@@ -336,7 +339,6 @@ mines. Much better. Ensure the bosses or anything that uses the mines get the sa
 - The old capital met in battle, and the Hive-ark's page (capital tab).
 - The rest of the cruisers, and the Bloom's cruiser.
 - The walkers; the planet ships and the airfield; the diving warship and sky fortress; the gas giant and forest.
-- The home planet, Cairn (`2026-12-25-home-planet-design.md`): eleven PRs in four stages.
 - The story's chapters and the Starwake.
 - Pieces shot off enemies, and the drawing flaws the model check lists.
 

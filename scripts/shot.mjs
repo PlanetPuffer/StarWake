@@ -16,7 +16,7 @@
 //
 // Determinism: `--seed N` seeds Math.random, restarted at the moment the run launches, and the loop is paused and driven
 // in fixed steps, so the sector, its waves and its look repeat: two runs of boss and route gave byte-identical PNGs.
-// Not repeatable: the title screen's backdrop sector (drawn before the seed applies), and anything wall-clock timed that
+// Not repeatable: the ship's paint behind the title (drawn before the seed applies), and anything wall-clock timed that
 // a shot might catch mid-way (CSS fades; a short wait lets them finish).
 // Without --seed a random one is chosen and printed.
 import { spawn } from 'node:child_process';
@@ -31,7 +31,7 @@ import { SHEET, USAGE, chromeArgs, findChrome, imageStats, isStale, parseArgs, p
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist', 'starwake.html');
-const STEP_TIMEOUT = 20000;
+const STEP_TIMEOUT = 20000, BOOT_TIMEOUT = 60000; // the title stands over your whole base: drawn by software on a busy machine, that takes a while
 
 const run = (cmd, args, opts = {}) => new Promise((ok, fail) => {
   const child = spawn(cmd, args, { stdio: 'inherit', ...opts });
@@ -209,7 +209,7 @@ async function main() {
     page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
     await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
-    await page.waitForFunction(() => window.starwake?.sim, null, { timeout: STEP_TIMEOUT });
+    await page.waitForFunction(() => window.starwake?.sim, null, { timeout: BOOT_TIMEOUT });
     const gl = await page.evaluate(() => {
       const g = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
       if (!g) return null;
