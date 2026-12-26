@@ -42,6 +42,7 @@ import {
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
 import { capitalTab } from './capitalmodel.js';
+import { createBaseMap } from './basemap.js';
 import { dossier, pilotShown, pilotTiles, rosterTiles, shownPilot } from './pilotsmodel.js';
 import { MATE_STAKES, mateUpgrades, squadPicker, warPages } from './squadmodel.js';
 import { warTabView } from './frontmapmodel.js';
@@ -193,7 +194,7 @@ function drawMastery(parent, panel, ship, where) {
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
  * back to the bay). `rate(idle)` is the frames a second its preview draws at (see preview.js). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onReset, onLaunch, onResume, onLoadout, onViewCity = () => {}, rate, saves = null }) {
+export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onBase = () => {}, onReset, onLaunch, onResume, onLoadout, onViewCity = () => {}, rate, saves = null }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let inMaw = false;     // …and that capital the Hive-ark, whose maw the way back is named for
@@ -283,6 +284,16 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   savesDialog.setAttribute('aria-label', 'Saves');
   savesDialog.hidden = true;
   const sizes = new ResizeObserver(() => fit());
+  let cameFrom = 'shop'; // the tab left for Cairn, where Esc goes back to
+  const baseMap = createBaseMap({
+    onAct: (act) => onBase(act),
+    onRefused,
+    onLeave() {
+      tab = cameFrom;
+      render();
+      tabBar.querySelector(`[data-tab="${tab}"]`)?.focus();
+    },
+  });
   let watched = true; // the window has the focus (see setWatched)
 
   /** What this tab's preview can't show and why, or null when it can. */
@@ -1271,6 +1282,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     loadout: { draw: drawLoadout, pane: false, view: 'blueprint', update: updateLook, subject: 'Ship view' },
     encounters: { draw: drawEncounters, pane: true, view: 'turn', update: updateShow, subject: 'Encounter view' },
     capital: { draw: drawCapital, pane: false, view: 'turn', update: updateCapital, subject: 'Ship view' },
+    cairn: { draw: () => baseMap.show(body, progress, midRun), pane: false, view: null, update: () => {}, subject: 'Build map' },
     war: { draw: drawWar, pane: false, view: null, update: () => {}, subject: 'Front map' }, // its map is SVG: no preview
     log: { draw: drawLog, pane: false, view: null, update: () => {}, subject: 'Log' }, // words alone
   };
@@ -1340,6 +1352,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     drawTabs();
     if (t.view) preview.setView(t.view);
     t.update();
+    baseMap.note();
     body.replaceChildren();
     t.draw();
     drawDetail();
@@ -1359,6 +1372,15 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     }
   }
 
+  /** Onto tab `id` from the tab bar; the build map opens with nothing picked. */
+  function setTab(id) {
+    if (id === 'cairn') {
+      cameFrom = tab;
+      baseMap.reset();
+    }
+    tab = id;
+  }
+
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
     if (!b || !root.contains(b) || b.disabled) return;
@@ -1370,7 +1392,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     switch (d.act) {
       case 'tab':
         if (d.tab === tab) break;
-        tab = d.tab;
+        setTab(d.tab);
         confirming = false;
         render();
         break;
@@ -1581,7 +1603,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     if (!to) return;
     e.preventDefault();
     if (to !== tab) {
-      tab = to;
+      setTab(to);
       confirming = false;
       render();
     }
@@ -1630,6 +1652,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       savesOpen = false;
       savesBusy = false;
       capitalPick = null;
+      baseMap.reset();
       selected = { group: 'primary', index: 0 };
       preview ??= createPreview({ rate, onChange: () => { if (!root.hidden) render(); } }); // a lost or restored context redraws the notes and labels
       root.hidden = false; // shown before drawing, so the preview has a size

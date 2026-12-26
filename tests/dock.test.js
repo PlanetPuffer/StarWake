@@ -51,11 +51,12 @@ test('the shop and the capital are closed mid-run; the encounters, the war and t
     { id: 'shop', label: 'Shop', disabled: false },
     { id: 'loadout', label: 'Loadout', disabled: false },
     { id: 'capital', label: 'Capital', disabled: false },
+    { id: 'cairn', label: 'Cairn', disabled: false },
     { id: 'encounters', label: 'Encounters', disabled: false },
     { id: 'war', label: 'War', disabled: false },
     { id: 'log', label: 'Log', disabled: false },
   ]);
-  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['capital', true], ['encounters', false], ['war', false], ['log', false]]);
+  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['capital', true], ['cairn', false], ['encounters', false], ['war', false], ['log', false]]);
 });
 
 test('the tab keys step through the open tabs, Home and End to the ends, and skip the closed shop', () => {

@@ -39,6 +39,35 @@ function barrel(k, x, y, long, r, { n = 8, sleeve = 0.42, flare = 1.7 } = {}) {
 
 /** One armoured cheek of a gun house on side `s`, from `x0` out; its faces for plating. */
 function cheek(k, s, rows) { return loft(k, rows.map(([z, inn, out, y, top, lean]) => [z, [[s * inn, y], [s * out, y], [s * (out + 0.05), y + (top - y) * 0.34], [s * (out - lean), top], [s * inn, top]]]), { ends: ['dark', 'body'] }); }
+const FIELD_Y = 1.15; // a field gun's trunnions over the ground
+/** A field gun's platform: a low turntable on the footing, its two trails spread behind on their spades. */
+function fieldBase(k) {
+  footing(k, 8, 1.35, 0.16);
+  stack(k, [[0.14, ngon(10, 0.72)], [0.3, ngon(10, 0.66)]], { paint: 'dark', ends: [null, 'soot'] });
+}
+/** Its carriage, which turns with it: two road wheels, the trails, and a low sloped shield either side of the barrel. */
+function fieldCarriage(k) {
+  for (const s of [1, -1]) {
+    pipe(k, [s * 0.66, 0.62, 0], [s * 0.92, 0.62, 0], 0.5, { n: 12, paint: 'dark', ends: [true, true] });
+    pipe(k, [s * 0.9, 0.62, 0], [s * 0.99, 0.62, 0], 0.18, { n: 8, paint: 'metal', ends: [true, true] });
+    pipe(k, [s * 0.34, 0.6, 0.2], [s * 1.0, 0.34, 1.9], 0.1, { n: 6, paint: 'body' });
+    block(k, [0.4, 0.34, 0.14], [s * 1.0, 0.16, 1.9], { paint: 'patch' });
+    block(k, [0.16, 0.62, 0.56], [s * 0.34, 0.68, 0], { paint: 'body' });
+    stand(k, [s * 0.56, 0.78, -0.42], [-0.3, 0, 0], () => {
+      block(k, [0.66, 0.92, 0.1], [0, 0, 0], { paint: 'body' });
+      block(k, [0.66, 0.16, 0.13], [0, 0.92, 0], { paint: 'accent' });
+    });
+  }
+  pipe(k, [-0.7, 0.62, 0], [0.7, 0.62, 0], 0.14, { n: 8, paint: 'metal' });
+  block(k, [0.6, 0.44, 0.6], [0, 0.28, 0], { paint: 'patch' });
+}
+/** The gun itself: its breech, the recoil cylinder under it and one long barrel. */
+function fieldGun(k) {
+  pipe(k, [-0.24, 0, 0], [0.24, 0, 0], 0.16, { n: 8, paint: 'metal', ends: [true, true] });
+  block(k, [0.36, 0.4, 0.8], [0, -0.2, 0.2], { paint: 'dark' });
+  pipe(k, [0, -0.24, 0], [0, -0.24, -1.5], 0.1, { n: 8, paint: 'patch', ends: [true, true] });
+  barrel(k, 0, 0, 3.6, 0.13);
+}
 const FLAK_Y = 1.62; // its barrels' axis over the ground
 function flakBase(k) {
   footing(k, 10, 1.62, 0.2);
@@ -405,6 +434,7 @@ export const GROUND = Object.freeze({
   ...CREATURES,
   flak: { foot: 0.9, reach: 2.32, rest: 38 * DEG, hinge: [0, FLAK_Y, 0], guns: [[-0.3, FLAK_Y, -2.55], [0.3, FLAK_Y, -2.55]], draw: (k) => turret(k, flakBase, flakHouse, flakTwin, [0, FLAK_Y, 0], lifting(0.3)) },
   quad: { foot: 0.9, reach: 2.32, rest: 38 * DEG, hinge: [0, FLAK_Y, 0], guns: [-0.71, 0.71].flatMap((x) => [-0.165, 0.165].map((y) => [x, FLAK_Y + y, -1.95])), draw: (k) => turret(k, quadBase, quadHouse, flakQuad, [0, FLAK_Y, 0], lifting(0.3)) },
+  fieldgun: { foot: 0.8, reach: 3.4, rest: 8 * DEG, hinge: [0, FIELD_Y, 0], guns: [[0, FIELD_Y, -3.6]], draw: (k) => turret(k, fieldBase, fieldCarriage, fieldGun, [0, FIELD_Y, 0], lifting(0.3)) },
   battery: { foot: 0.9, reach: 2.666, rest: 34 * DEG, hinge: [0, BAT_Y, 0.05], guns: TUBES.map((x) => [x, BAT_Y, -1.65]),
     draw: (k) => turret(k, batteryBase, batteryHouse, (kit) => {
       batteryTubes(kit);
