@@ -105,12 +105,13 @@ const OUTPUT_READ = 'gl_FragColor = texture2D( tDiffuse, vUv );';
 export const BEND = { uBend: { value: 0 }, uBendTime: { value: 0 } };
 // The scene's alpha is 1 but where a front has taken from it, as much as it covers there: the thin of it bends, its firm edge
 // does not. Read as the frame is put on the screen, it costs next to nothing; the frame copied half drawn cost 7 ms.
-const BENT_READ = `vec2 at = vUv;
-			if (uBend > 0.5) {
-				float over = 1.0 - clamp(texture2D(tDiffuse, vUv).a, 0.0, 1.0);
-				at += 0.0095 * over * (1.0 - smoothstep(0.5, 0.75, over)) * vec2(sin(vUv.y * 90.0 - uBendTime * 19.0), cos(vUv.x * 140.0 + uBendTime * 19.0));
+const BENT_READ = `vec4 seen = texture2D( tDiffuse, vUv );
+			float over = 1.0 - clamp(seen.a, 0.0, 1.0);
+			if (uBend * over > 0.0) {
+				vec4 bent = texture2D( tDiffuse, vUv + 0.0095 * over * (1.0 - smoothstep(0.5, 0.75, over)) * vec2(sin(vUv.y * 90.0 - uBendTime * 19.0), cos(vUv.x * 140.0 + uBendTime * 19.0)) );
+				if (bent.a < 0.99) seen = bent; // never what stands before the front, or beside it
 			}
-			gl_FragColor = vec4(texture2D( tDiffuse, at ).rgb, 1.0);`; // the canvas is laid on the page by its alpha
+			gl_FragColor = vec4(seen.rgb, 1.0);`; // the canvas is laid on the page by its alpha
 // Weighted by its alpha, as the additive blend this replaces was: the bloom's alpha is its mips' weights summed, not 1.
 const ADD_LIGHT = 'vec4 light = texture2D( tLight, vUv );\n\t\t\tgl_FragColor.rgb += light.rgb * light.a;';
 

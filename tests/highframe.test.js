@@ -50,8 +50,8 @@ test('a front of sound bends what is seen through it as the frame goes out, by w
   const { uniforms, fragmentShader } = drawn().draws.at(-1).material;
   assert.equal(uniforms.uBend, BEND.uBend, 'told by organsound.js');
   assert.equal(BEND.uBend.value, 0, 'and not at all without one');
-  assert.match(fragmentShader, /if \(uBend > 0\.5\)[^}]*texture2D\(tDiffuse, vUv\)\.a/);
-  assert.match(fragmentShader, /gl_FragColor = vec4\(texture2D\( tDiffuse, at \)\.rgb, 1\.0\)/);
+  assert.match(fragmentShader, /if \(uBend \* over > 0\.0\)[^}]*if \(bent\.a < 0\.99\) seen = bent;/, 'and only by what is itself seen through one: a hull standing before it or beside it keeps its edge');
+  assert.match(fragmentShader, /gl_FragColor = vec4\(seen\.rgb, 1\.0\)/);
 });
 
 test('its wide blurs die away before they end, so a very bright light has no square glow, and spread light as far as three\'s own', () => {
