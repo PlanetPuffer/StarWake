@@ -129,13 +129,13 @@ whole. Each tool's own header says more.
 - `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n]`: how long a planet takes to load in
   two builds, landing on the same planets in turn, by the landmark met, for a change to what a planet is made of (see that file).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
-  [--ground] [--launch] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, or the
-  take-off (hands off, low over the city, Boost held; `--way Boost` that alone; two builds flown in turn), `--why` with what our code was at, how late and in which part of it, for
+  [--ground] [--launch] [--visit] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, or the
+  take-off (hands off, low over the city, Boost held; `--way Boost` that alone; two builds flown in turn), or in a visit to your base (`--visit`, each with an ordinary jump after it), `--why` with what our code was at, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
 - `node tests/tools/pageready.mjs before=x.html after=y.html [--rounds n]`: how long the page takes to answer, and to show the
   base behind the title, for a change to what is made as it loads (see that file).
 - `node tests/tools/jumpbreaks.mjs [dist/starwake.html]`: that jump, and the take-off on the strip, in the air, in the clouds and
-  in space (`PHASES=strip,air` only those), broken off in the built game (Esc, the window or the
+  in space (`PHASES=strip,air` only those), and a visit to your base (`PHASES=visit`), broken off in the built game (Esc, the window or the
   mouse lost, the page left, keys, a change of quality or size) and what jumps leave on the GPU, for a change to the jump
   or to how `src/main.js` pauses, launches or ends a run (see that file).
 - `node tests/tools/snarefight.mjs [--sectors 6,8] [--hands average,good] [--seeds n] [--claw hull] [--side s]`: the jump

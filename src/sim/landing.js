@@ -298,7 +298,7 @@ function swapCard(id, { price, reason }) {
 }
 
 /** Repair's (a repairQuote): its price to full; what the wallet holds mends, when it falls short of that; or why it mends nothing. */
-export function repairJob(q) {
+function repairJob(q) {
   if (q.missing === 0) return { price: 'Hull full', note: '', disabled: true };
   if (q.points === 0) return { price: `${priceText(q.toFull)}, short`, note: '', disabled: true };
   const part = q.points < q.missing;
