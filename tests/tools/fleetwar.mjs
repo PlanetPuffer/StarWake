@@ -77,6 +77,11 @@ function report({ hands, side, name, way }, all) {
     const roles = [...new Set(all.flatMap((r) => Object.keys(r.healed[who])))].map((k) => [k, mean(all.map((r) => r.healed[who][k] ?? 0))]).sort((a, b) => b[1] - a[1]);
     return `${who} ${Math.round(roles.reduce((n, [, hp]) => n + hp, 0))} (${roles.map(([k, hp]) => `${k} ${Math.round(hp)}`).join(', ')})`;
   }).join('; ')}`);
+  console.log(`    extra waves: ${['ours', 'theirs'].map((who) => {
+    const rs = all.filter((r) => r.called[who] !== null);
+    return `${who} in ${Math.round((100 * rs.length) / all.length)}% at ${(mean(rs.map((r) => r.called[who])) / 60).toFixed(1)} min, ${Math.round(mean(rs.map((r) => r.pierced[who])))} off the other's bar, won after ${Math.round((100 * rs.filter((r) => (who === 'ours') === r.margin > 0).length) / Math.max(1, rs.length))}%`;
+  }).join('; ')}; mean length ${mean(minutes).toFixed(2)} min`);
+  if (opts.raw) for (const r of all) console.log(`#${JSON.stringify([hands, side, r.seed, Number(r.margin.toFixed(4)), Math.round(r.length), r.called, r.bars.map((b) => b.map((x) => Math.round(x * 1000)))])}`);
   if (opts.leads) for (const [who, sign] of [['you', 1], ['they', -1]]) for (const mark of LEADS) {
     const firsts = all.map((r) => ({ r, i: r.bars.findIndex(([a, b], k) => k * BARS_EVERY >= 60 && Math.min(a, b) > 0.25 && sign * (b - a) >= mark) })).filter(({ i }) => i >= 0);
     const mid = (xs) => xs.sort((a, b) => a - b)[xs.length >> 1] ?? 0, at = (k) => mean(firsts.map(({ r, i }) => r.bars[i][k])).toFixed(2);

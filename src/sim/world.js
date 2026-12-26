@@ -145,6 +145,7 @@ import { ARRIVE_OUT, HOME_TIME, SQUADRON_AT, SQUADRON_MOST, STRIKER_FIRE, create
 import {
   FLEET_OUT, FLEET_OUT_MOST, HEAVY, createTask, createWar, fleetGroups, groupGap, loseShare, onDuty, postOf, rejoin, stepTasks, wasHit,
 } from './fleetjobs.js';
+import { PIERCE, WAVE_BEHIND, WAVE_HULL, WAVE_SHIPS, calls } from './extrawave.js';
 import { LOOK_EVERY, THINK_EVERY, TURNING_POINT, broke, createCommander, order, viewOf, watch } from './commander.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
@@ -1064,7 +1065,7 @@ export function createSim({
   if (firstWave && sector.carry?.survivors?.length) waves[firstWave] = [...sector.carry.survivors, ...waves[firstWave]];
   // The enemies that fly at once: more in a squadron sector (more again with your squadron's mates flying) or a border,
   // and a place for each rival of a flight (the rival flights design, §6); in a fleet battle both fleets' (see fleetjobs.js FLEET_OUT_MOST).
-  let fieldMax = battleRival ? 2 * FLEET_OUT_MOST + (sector.pilots ? SQUADRON_MOST : 0) : MAX_ENEMIES + fieldRoom(territory, mix, flying.length) + (flown?.flight?.pilots.length ?? 0) + (dueling?.theirs.length ?? 0) + (attack ? DROPS_MOST : 0); // (a base's fliers it counts itself)
+  let fieldMax = battleRival ? 2 * FLEET_OUT_MOST + 8 + (sector.pilots ? SQUADRON_MOST : 0) : MAX_ENEMIES + fieldRoom(territory, mix, flying.length) + (flown?.flight?.pilots.length ?? 0) + (dueling?.theirs.length ?? 0) + (attack ? DROPS_MOST : 0); // (a base's fliers it counts itself)
   const reserveRng = createRng(seed).fork('carrier reserve'); // a carrier's reserve's kits, so they shift no other draw
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
@@ -5463,6 +5464,11 @@ export function createSim({
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
+    if (ship.mount?.host.battle && ship.mount.host.hullBar && battle?.ships.get(source)?.extra) {
+      const bar = ship.mount.host.hullBar, was = bar.hp;
+      bar.hp = Math.min(was, Math.max(1, was - amount * PIERCE));
+      emit({ type: 'pierced', amount: was - bar.hp });
+    }
     if (ship.mount?.host.battle && by === 'player' && !finisher && !ship.mount.host.flagship) amount *= YOUR_FIRE;
     if (ship.mount?.host.battle && battle.squad?.strikers.has(source)) amount *= STRIKER_FIRE;
     const { task } = ship.mount?.host ?? ship; // a fleet ship's own part (an Aegis's ring) is hit as it is
@@ -7051,6 +7057,25 @@ export function createSim({
     });
   }
 
+  function reinforce(fleet, foe) {
+    fleet.called = true;
+    const cap = fleet.cap, pos = cap.flight.position;
+    const away = pos.clone().sub(foe.flight.position).normalize(), along = forwardOf(cap.flight.quaternion, new Vector3());
+    WAVE_SHIPS.forEach(([role, kind], i) => {
+      const at = pos.clone().addScaledVector(away, WAVE_BEHIND).addScaledVector(along, (i - (WAVE_SHIPS.length - 1) / 2) * 70);
+      at.y += 200;
+      const e = sim.spawnEnemy(role, at, lookRotation(at, foe.flight.position, new Quaternion()), battleRng.int(0, 0xffffffff), { side: cap.side });
+      if (!e) return;
+      e.carrier = cap.id;
+      e.elite = false;
+      e.extra = true;
+      fleet.fit(e, { role, kind, job: kind === 'break' ? 'breakers' : kind === 'bomb' ? 'bombing' : 'interceptors', lead: false, elite: false, look: e.look });
+      if (WAVE_HULL !== 1) toughen(e, WAVE_HULL);
+      warpIn(e);
+    });
+    emit({ type: 'extraWave', capital: cap.id });
+  }
+
   /**
    * The battle a step on, once its fleets have: each capital's guns follow the tug of war (see battle.js gunScale); a
    * capital broken up takes its parts with it, unscored; the first bar down to TURNING_POINT is the battle's turning
@@ -7081,6 +7106,7 @@ export function createSim({
       }
     }
     if ([a, b].some((cap) => cap.hullBar.hp <= TURNING_POINT * cap.hullBar.max)) battle.ours.most = battle.theirs.most = FLEET_OUT_MOST;
+    if (fight && !battle.over) for (const [fleet, foe] of [[battle.ours, b], [battle.theirs, a]]) if (!fleet.called && calls(fleet.cap, foe, sim.time)) reinforce(fleet, foe);
     cruisers.step(dt);
     muster();
     stepTasks(battle.war, sim.time, player, openPart);

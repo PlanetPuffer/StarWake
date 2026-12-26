@@ -267,6 +267,8 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
   let caps = null, from = 0, bought = buy.length === 0;
   const away = new Set(); // the orders that got a ship out
   let shells = 0, taken = 0;
+  const called = { ours: null, theirs: null }; // when each capital called its extra wave (s), and what that took off the other's bar
+  const pierced = { ours: 0, theirs: 0 };
   const bars = []; // both bars' shares, yours first, every BARS_EVERY
   const healed = { ours: {}, theirs: {} }, stood = new Map(); // the hull points healed of each capital's parts, by role (a repair's are not); each part's hull a step ago
   const down = { ours: 0, theirs: 0 }; // named pilots shot down: your mates, the rival's squadron
@@ -301,6 +303,7 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     each?.(sim, t, events);
     shells += events.filter((e) => e.type === 'shellStrike').length;
     for (const { type } of events) if (type === 'wingDown' || type === 'pilotDown') down[type === 'wingDown' ? 'ours' : 'theirs']++;
+    for (const e of events) if (e.type === 'extraWave') called[e.capital === caps.ours.id ? 'ours' : 'theirs'] = t; else if (e.type === 'pierced') pierced[called.theirs !== null && called.ours === null ? 'theirs' : 'ours'] += e.amount;
     if (t >= bars.length * BARS_EVERY) bars.push([caps.ours, caps.theirs].map((c) => Math.max(0, c.hullBar.hp / c.hullBar.max)));
     if (i % 30 === 0) for (const who of ['ours', 'theirs']) {
       const flying = shipsOf(sim, caps[who]);
@@ -312,5 +315,5 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
   const mine = caps.ours.hullBar, rival = caps.theirs.hullBar;
-  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, broken: sim.battleLeft ?? [], away: away.size, healed, bars, out, wrecks, sent, bare, down, shells, taken, mended, lost };
+  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, broken: sim.battleLeft ?? [], away: away.size, healed, called, pierced, bars, out, wrecks, sent, bare, down, shells, taken, mended, lost };
 }

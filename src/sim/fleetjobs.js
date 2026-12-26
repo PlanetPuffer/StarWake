@@ -271,7 +271,7 @@ const CRUISER_FIRST = Object.freeze(new Set(['break', 'raid']));
 function part(e, t, you, open) {
   const cap = t.foe;
   if (!cap.alive || cap.hullBar.hp <= 0) return (t.mark = null);
-  if (CRUISER_FIRST.has(t.kind) && cap.cruiser?.alive) return t.mark?.alive && t.mark.mount.host === cap.cruiser ? t.mark : (t.mark = vitalPart(cap.cruiser, e.flight.position));
+  if (CRUISER_FIRST.has(t.kind) && !e.extra && cap.cruiser?.alive) return t.mark?.alive && t.mark.mount.host === cap.cruiser ? t.mark : (t.mark = vitalPart(cap.cruiser, e.flight.position));
   const berth = t.kind === 'raid' && you?.landing?.cap === cap ? cap.parts.find((p) => p.role === BAY && p.alive && cap.plan.bays[p.mount.bay] === you.landing.bay) : null;
   if (berth && open(berth)) return (t.mark = berth);
   if (t.mark?.alive && open(t.mark)) return t.mark;
