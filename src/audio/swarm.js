@@ -124,24 +124,34 @@ export const SWARM_SOUNDS = Object.freeze({
       k.burst(t, 0.5, 0.3, 'bandpass', 1700, 300, out, { q: 1, a: 0.14 });
       k.tone('sawtooth', 210, 92, t, 0.5, 0.07, out, { a: 0.14 });
     } } },
-  /** The end: the hum winds down and stops. */
-  swarmStops: { bus: 'ships', takes: 0, sure: true, dur: 2.9, play(k, t, out) {
-    k.tone('thump', LOW, LOW * 0.3, t, 2.9, 0.2, out, { hold: 1.2 });
-    k.tone('square', 4 * LOW, LOW, t, 2.4, 0.035, out, { hold: 0.8 });
-    k.tone('triangle', 10 * LOW, 2 * LOW, t, 2, 0.08, out, { hold: 0.6 }); } },
+  /** A command drone falls, and its drones' lights go out: the hum sags. The `last` of them, and it winds all the way down and stops. */
+  swarmStops: { bus: 'ships', takes: 1, sure: true, dur: (last) => (last ? 2.9 : 1.1), play(k, t, out, last) {
+    if (last) {
+      k.tone('thump', LOW, LOW * 0.3, t, 2.9, 0.2, out, { hold: 1.2 });
+      k.tone('square', 4 * LOW, LOW, t, 2.4, 0.035, out, { hold: 0.8 });
+      k.tone('triangle', 10 * LOW, 2 * LOW, t, 2, 0.08, out, { hold: 0.6 });
+    } else {
+      k.tone('thump', 1.5 * LOW, 0.75 * LOW, t, 1.1, 0.18, out, { hold: 0.35 });
+      k.tone('triangle', 8 * LOW, 3 * LOW, t, 0.9, 0.08, out, { hold: 0.25 });
+    } } },
   /** The launch ship in from hyperspace: a long flat slab, and its racks unlatching down its side. */
   launchShipIn: { bus: 'ships', takes: 0, sure: true, dur: HYPERSPACE_TIME + 1.62, duck: () => ({ kind: 'big', wait: HYPERSPACE_TIME * 0.6, hold: 1 }), play(k, t, out) {
     const there = drop(k, t, out, { time: HYPERSPACE_TIME, size: 0.85 });
     k.clang(98, there, 1.6, 0.09, out);
     k.clang(147, there + 0.03, 1.1, 0.05, out);
     for (let i = 0; i < 5; i++) k.burst(there + 0.45 + i * 0.09, 0.03, 0.14, 'bandpass', 1500 - 90 * i, 800, out, { q: 2 }); } },
-  /** One of its racks throwing its drones: a hard clack, a bolt thrown. A run of them goes down its side. */
-  rackThrown: { bus: 'blasts', takes: 0, dur: 0.19, gap: 0.03, play(k, t, out) {
-    k.burst(t, 0.022, 0.34, 'bandpass', 1900 * k.about(0.05), 900, out, { q: 1.3 });
-    k.clang(392 * k.about(0.02), t, 0.16, 0.08, out);
-    k.tone('thump', 150, 70, t, 0.09, 0.24, out); } },
-  /** Empty, it jumps away: two locks shot home, and it is gone. */
-  launchShipOut: { bus: 'ships', takes: 0, sure: true, dur: 1.82, play(k, t, out) {
-    for (const d of [0, 0.14]) k.clang(196, t + d, 0.3, 0.09, out);
-    leave(k, t + 0.32, out, 'capital'); } },
+  /** A rack of it emptying, for so many `seconds`: a run of hard clacks, bolts thrown one after another. */
+  rackEmpties: { bus: 'blasts', takes: 1, sure: true, dur: (seconds) => seconds, play(k, t, out, seconds) {
+    const run = Math.round((seconds - 0.16) / 0.105), step = (seconds - 0.16) / run;
+    for (let i = 0; i <= run; i++) {
+      const at = t + i * step, f = 392 * k.about(0.03);
+      k.burst(at, 0.022, 0.34, 'bandpass', 1900 * k.about(0.05), 900, out, { q: 1.3 });
+      k.tone('triangle', f, f, at, 0.1, 0.09, out);
+      k.tone('triangle', 2.31 * f, 2.31 * f, at, 0.06, 0.05, out);
+      k.tone('thump', 150, 70, at, 0.09, 0.24, out);
+    } } },
+  /** Empty, it turns to its engines: two locks shot home, and it is gone. */
+  launchShipOut: { bus: 'ships', takes: 0, sure: true, dur: 2, play(k, t, out) {
+    for (const d of [0, 0.16]) k.clang(196, t + d, 0.3, 0.09, out);
+    leave(k, t + 0.5, out, 'capital'); } },
 });

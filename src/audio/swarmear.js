@@ -14,16 +14,26 @@ const BEND = 1.5, TURN = 0.55;   // as they change shape the hum bends up to so 
 /** Its pitch, times its note, once they have locked into each shape. */
 const SETTLES = Object.freeze({ arrive: 1, wall: 1, guns: 1.19, run: 0.89, spear: 1, cage: 1, defend: 1.33, loose: 0.75 });
 
+/** How many of its drones fly to its orders. */
+function flying({ state, N }) {
+  let n = 0;
+  for (let i = 0; i < N; i++) if (state[i] === 1) n++;
+  return n;
+}
+
 /** `heard` is createHearing's. `told(ev)`: a 'swarm' event heard; `listen(sim)`, every frame: how the Swarm stands. */
 export function createSwarmEar(audio, heard) {
-  let was = null, over = false;             // the swarm of the last frame, and whether its end has been heard
+  let was = null;                           // the swarm of the last frame
   let held = null, next = 0, pitch = 1;     // what is held now, when its next piece begins, and the pitch the last one ends on
   let now = 0;
   const snaps = new Float64Array(SNAPS);    // when each of the last snaps is over
   const nearest = new Vector3();
   const warned = (ev) => heard(ev.pos, ev.mate === undefined ? YOURS : undefined);
-  const ends = (s) => audio.swarmStops(heard(s.bound, YOURS));
   const HEARD = {
+    jumpIn: (ev) => audio.launchShipIn(heard(ev.pos, YOURS)),
+    rack: (ev) => audio.rackEmpties(ev.lasts, heard(ev.pos, YOURS)),
+    jumpOut: (ev) => audio.launchShipOut(heard(ev.pos, YOURS)),
+    lightsOut: (ev) => audio.swarmStops(ev.last, heard(ev.pos, YOURS)),
     change(ev) {
       if (ev.shape === 'defend') audio.swarmRallies(heard(ev.pos, YOURS));
       else audio.swarmOrders(heard(was?.commands.find((c) => c.ship.id === ev.id)?.pos ?? ev.pos, YOURS)); // from the one that gives it
@@ -35,6 +45,8 @@ export function createSwarmEar(audio, heard) {
     dive: (ev) => audio.streamDives(warned(ev)),
     drop: (ev) => audio.rackDrops(heard(ev.pos)),
     gore: (ev) => { if (ev.mate === undefined) audio.hitYou(false); },
+    burst: (ev) => audio.burstLights(warned(ev)), // a fallen command drone's drones, about to ram: built elsewhere, not sent yet
+    ram: (ev) => audio.burstDives(ev.struck, heard(ev.pos)),
     shut: (ev) => audio.cageShuts(heard(ev.pos)),
     bump: () => audio.hitYou(false, { level: 0.5 }),
     hit(ev) {
@@ -51,6 +63,8 @@ export function createSwarmEar(audio, heard) {
   const HOLDS = {
     /** From the middle of the drones, as near as the nearest of them. */
     hum(s, you) {
+      const out = flying(s); // those still in their cells make no sound
+      if (out === 0) return LEAST;
       let seconds = PIECE, to = SETTLES[s.shape];
       if (s.act === 'form' && s.shape !== 'loose' && s.shape !== 'arrive') { // up, then down to where it settles as they lock in, and no longer: what comes then may be silence
         const left = Math.max(LEAST, s.over - s.t), turn = TURN * s.over - s.t;
@@ -60,7 +74,7 @@ export function createSwarmEar(audio, heard) {
       }
       const i = s.nearestDrone(you), near = i < 0 ? 0 : heard(nearest.set(s.px[i], s.py[i], s.pz[i])).near, place = heard(s.bound, FAINT);
       place.near = Math.max(place.near, near);
-      audio.swarmHum({ seconds, share: s.alive / s.N, from: pitch, to }, place);
+      audio.swarmHum({ seconds, share: out / s.N, from: pitch, to }, place);
       pitch = to;
       return seconds;
     },
@@ -89,17 +103,10 @@ export function createSwarmEar(audio, heard) {
       const s = sim.swarm, you = sim.player.flight.position;
       now = sim.time;
       if (s !== was) {
-        if (was?.done && !over) ends(was); // its last drones went with it, so it never stood here done
-        [was, over, held, next, pitch] = [s, false, null, 0, 1];
+        [was, held, next, pitch] = [s, null, 0, 1];
         snaps.fill(0);
       }
-      if (!s || over || s.boss.arrival > 0) return;
-      if (s.done) {
-        over = true;
-        ends(s);
-        return;
-      }
-      if (!sim.player.alive) return;
+      if (!s || s.done || s.boss.arrival > 0 || !sim.player.alive) return;
       const what = holding(s), opens = what !== held;
       if (!opens && now < next) return;
       held = what;

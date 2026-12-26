@@ -182,7 +182,7 @@ export const SHEET = Object.freeze({
   burstDives: 1,
   swarmStops: 0.6,
   launchShipIn: 0.7,
-  rackThrown: 1,
+  rackEmpties: 1,
   launchShipOut: 0.6,
   gustTell: 0.938,
   groundTell: 0.452,

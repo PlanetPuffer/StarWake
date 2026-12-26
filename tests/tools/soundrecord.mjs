@@ -80,19 +80,19 @@ const FIGHTS = {
       if (!sw.sim.boss) throw new Error('no maelstrom'); sw.advance(2);`,
     cues: [...Array.from({ length: 172 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.6 * d.hullMax) d.hull = d.hullMax;']), [26, 'sw.clampDue = true;'], [30, BREAK(0.6)], [54, BREAK(0.3)], [70, 'sw.killDue = true;']].sort((a, b) => a[0] - b[0]),
   },
-  swarm: { // from your seat, in a teal nebula, where its dark drones show: each of its shapes in turn, named on the film, then its command drones one by one, to its end
-    seconds: 80, among: true, captions: true,
-    set: `${SECTOR(12, `boss: 'droneswarm', sectorSeed: 4685`)} sw.sim.invincible = false; for (let i = 0; i < 120 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
-      if (!sw.sim.swarm) throw new Error('no swarm');`,
-    cues: [...Array.from({ length: 800 }, (_, i) => [0.1 * i + 0.1, 'const d = sw.sim.player.dmg; if (d.hull < 0.85 * d.hullMax) d.hull = d.hullMax;']),
-      [0, "caption('THE SWARM ARRIVES', 'one hum for all 270 drones');"],
-      ...[[3, 'wall', 'THE WALL', 'a rising whine, then one flat crack'], [11.4, 'guns', 'THE RING OF GUNS', 'a tap as each gun lights, half a second before its shot'],
-        [21, 'run', 'THE BOMBING RUN', 'engines falling at you, a clunk for each missile'], [32, 'spear', 'THE SPEAR', 'the hum falls away, silence, then the roar'],
-        [38.7, 'cage', 'THE CAGE', 'the hum closes in from both sides and climbs']].map(([at, shape, ...said]) => [at, `sw.sim.swarm.begin('${shape}'); caption(${JSON.stringify(said).slice(1, -1)});`]),
-      [47.1, `${COMMAND(0.5)} caption('A COMMAND DRONE IS HURT', 'an alarm chirp, and the rest rush back to it');`],
-      [53.6, `${COMMAND(0)} caption('ONE DOWN', 'the hum sags and thins');`], [56.7, "sw.sim.swarm.begin('wall');"],
-      [62.8, `${COMMAND(0)} caption('TWO DOWN', 'thinner again');`], [65.9, "sw.sim.swarm.begin('guns');"],
-      [72.5, `${COMMAND(0)} caption('THE LAST ONE', 'the hum winds down and stops');`]].sort((a, b) => a[0] - b[0]),
+  swarm: { // from your seat, in a teal nebula, where its dark drones show: its launch ship, each of its shapes in turn, named on the film, then its command drones one by one, to its end
+    seconds: 84, among: true, captions: true,
+    set: `${SECTOR(12, `boss: 'droneswarm', sectorSeed: 4685`)} sw.sim.invincible = false; for (let i = 0; i < 120 && sw.sim.phase !== 'boss'; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (sw.sim.phase !== 'boss' || sw.sim.boss) throw new Error('it is not on its way');`,
+    cues: [...Array.from({ length: 840 }, (_, i) => [0.1 * i + 0.1, 'const d = sw.sim.player.dmg; if (d.hull < 0.85 * d.hullMax) d.hull = d.hullMax;']),
+      [0.6, "sw.sim.skipWave(); caption('THE LAUNCH SHIP', 'it jumps in, throws its drones out rack by rack, and jumps away');"],
+      ...[[7.5, 'wall', 'THE WALL', 'one hum for all 270 drones; a rising whine, then one flat crack'], [15.6, 'guns', 'THE RING OF GUNS', 'a tap as each gun lights, half a second before its shot'],
+        [25.2, 'run', 'THE BOMBING RUN', 'engines falling at you, a clunk for each missile'], [36.2, 'spear', 'THE SPEAR', 'the hum falls away, silence, then the roar'],
+        [42.9, 'cage', 'THE CAGE', 'the hum closes in from both sides and climbs']].map(([at, shape, ...said]) => [at, `sw.sim.swarm.begin('${shape}'); caption(${JSON.stringify(said).slice(1, -1)});`]),
+      [51.3, `${COMMAND(0.5)} caption('A COMMAND DRONE IS HURT', 'an alarm chirp, and the rest rush back to it');`],
+      [57.8, `${COMMAND(0)} caption('ONE DOWN', 'the hum sags and thins');`], [60.9, "sw.sim.swarm.begin('wall');"],
+      [66.8, `${COMMAND(0)} caption('TWO DOWN', 'thinner again');`], [69.9, "sw.sim.swarm.begin('guns');"],
+      [76.5, `${COMMAND(0)} caption('THE LAST ONE', 'the hum winds down and stops');`]].sort((a, b) => a[0] - b[0]),
   },
   prism: { // its fight from your seat, out of each line as it holds: as one, apart (its Guard's cover and the shot it sends on), round the Guard, locked again, and its ships shot down one by one
     seconds: 84, prism: true,
@@ -241,13 +241,13 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       const { swarm } = sw.sim, { shape, act, t: into, way } = swarm, ahead = new V(0, 0, -1).applyQuaternion(me.quaternion);
       const lit = swarm.commands.filter((c) => c.ship.alive && c.lit > 0).sort((a, b) => a.pos.distanceTo(at) - b.pos.distanceTo(at))[0];
       if (sw.sim.time > marked || !(swarm.state[mark] === 1)) [mark, marked] = [swarm.nearestDrone(at.clone().addScaledVector(ahead, 120)), sw.sim.time + 1.2];
-      const look = lit ? lit.pos : mark >= 0 ? new V(swarm.px[mark], swarm.py[mark], swarm.pz[mark]) : swarm.bound, dodges = shape === 'spear' && act === 'hold' && into > 1.2;
+      const look = swarm.launch ? swarm.launch.flight.position : lit ? lit.pos : mark >= 0 ? new V(swarm.px[mark], swarm.py[mark], swarm.pz[mark]) : swarm.bound, dodges = shape === 'spear' && act === 'hold' && into > 1.2;
       const side = new V().crossVectors(dodges ? way : ahead, new V(0, 1, 0)).normalize();
       at.addScaledVector(side, (dodges ? 90 : 30 * Math.cos(sw.sim.time * 0.5)) * dt);
       me.velocity.set(0, 0, 0);
       sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, look, new V(0, 1, 0))), 1.6 * dt);
       controls.throttle = 0;
-      controls.fire = !swarm.done && ahead.angleTo(look.clone().sub(at)) < 0.12 && sw.sim.time % 4 < 2.2;
+      controls.fire = !swarm.done && !swarm.launch && ahead.angleTo(look.clone().sub(at)) < 0.12 && sw.sim.time % 4 < 2.2;
     } else if (on) {
       if (best < 35) away = on === boss ? 2.5 : 1.2;
       away -= dt;

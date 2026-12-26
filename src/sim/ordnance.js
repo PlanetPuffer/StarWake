@@ -33,6 +33,7 @@ export function createOrdnance(max = 160) {
     index, serial: 0, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
     via: new Vector3(), climb: 0, // a missile's: the point it makes for before its mark, and seconds left to reach it
     ribbon: false, // drawn with a ribbon behind it (an Arsenal's missile)
+    salvo: false,  // one of many that land at once: it lands in sparks, not in a blast that would wash the screen white
     torpedo: false, // an Arsenal's: shot down beside it, it hurts it
     ball: false, // a Storm Fort's ball of lightning: a missile in all but its look (render/stormlight.js)
     damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
@@ -96,6 +97,7 @@ export function createOrdnance(max = 160) {
       s.climb = spec.via ? VIA_MOST : 0;
       if (spec.via) s.via.copy(spec.via);
       s.ribbon = spec.ribbon ?? false;
+      s.salvo = spec.salvo ?? false;
       s.torpedo = spec.torpedo ?? false;
       s.ball = spec.ball ?? false;
       s.damage = spec.damage ?? 0;

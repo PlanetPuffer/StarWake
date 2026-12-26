@@ -236,7 +236,7 @@ const music = () => [
 function swarm() {
   const hum = (at, seconds, share, from = 1, to = from) => [at, 'swarmHum', { seconds, share, from, to }], hums = (at, n, share) => Array.from({ length: n }, (_, i) => hum(at + i, 1, share));
   const place = (side, near = 0.7) => ({ near, side, level: 1, theirs: true }), round = (i, n) => place(Math.sin((i / n) * 2 * Math.PI)); // one of `n` places round you
-  const { cage, spear, wall, guns, run: dive } = SWARM, shut = cage.hold - 0.8, racks = 14, shots = 22;
+  const { cage, spear, wall, guns, run: dive } = SWARM, shut = cage.hold - 0.8, shots = 22;
   return [
     entry('The Swarm', 'The drones, all of them', 'They are near you: one hum for all of them, louder the nearer', 6.4, hums(0, 6, 1)),
     entry('The Swarm', 'The drones, few left', 'The same hum with one in five left: its weight is gone', 6.4, hums(0, 6, 0.2)),
@@ -251,9 +251,10 @@ function swarm() {
     entry('The Swarm', 'A hole torn', 'One blow of yours takes three drones or more', 2.6, [0, 1.2].flatMap((at) => [[at, 'droneSnap'], [at, 'droneRip']])),
     twice('The Swarm', 'Loose drones lighting up to ram', 'A command drone has fallen, and a burst of its drones lights up to ram you', 'burstLights'),
     entry('The Swarm', 'Loose drones diving, and striking', 'A burst lights up and goes by you; the next one strikes', 5.4, [[0, 'burstLights'], [1.5, 'burstDives', false], [2.8, 'burstLights'], [4.3, 'burstDives', true]]),
-    entry('The Swarm', 'Its end', 'You destroy the last command drone: the hum winds down and stops', 5.4, [...hums(0, 2, 0.4), [2, 'swarmStops']]),
+    entry('The Swarm', 'Its end', 'You destroy the last command drone: the hum winds down and stops', 5.4, [...hums(0, 2, 0.4), [2, 'swarmStops', true]]),
+    twice('The Swarm', 'A command drone falling', 'One of the three goes down, and its drones’ lights go out: the hum sags', 'swarmStops', false),
     twice('The Swarm', 'The launch ship arriving', 'The ship that brings the drones jumps in', 'launchShipIn'),
-    entry('The Swarm', 'The launch ship’s racks emptying', 'It throws its drones out, rack after rack down its side', 3.4, Array.from({ length: racks }, (_, i) => [i * 0.2, 'rackThrown', place(-0.8 + 1.6 * i / (racks - 1))])),
+    entry('The Swarm', 'The launch ship’s racks emptying', 'It throws its drones out, rack after rack down its side', 3.8, [0, 1, 2].map((i) => [i * 1.18, 'rackEmpties', 0.91, place(0.6 * (i - 1))])),
     twice('The Swarm', 'The launch ship leaving', 'Empty, it jumps away', 'launchShipOut'),
   ];
 }

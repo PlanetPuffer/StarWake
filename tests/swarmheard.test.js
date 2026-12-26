@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
+import { createArrivalEar } from '../src/audio/arrivals.js';
 import { createHearing } from '../src/audio/hearing.js';
 import { BUSES } from '../src/audio/mix.js';
 import { SOUNDS } from '../src/audio/sounds.js';
@@ -103,6 +104,51 @@ test('each piece of the hum goes on where the last is in its wave, through a ben
       assert.ok(apart < 0.02, `piece ${pieces.length}, voice ${i}: begins ${apart.toFixed(2)} of a wave out`);
     }
   }
+});
+
+test('it arrives by its launch ship alone: the jump in, its racks bow to stern as each empties, the hum coming up with them, the jump out', () => {
+  const sim = arena({}, {}, 1), { heard, named, hears } = listening(sim), arrivals = createArrivalEar(), sent = [];
+  sim.invincible = true;
+  sim.spawnBoss(new Vector3(0, 0, -350), 'droneswarm');
+  for (let i = 0; i < 7 / DT; i++) {
+    sim.step(DT, controls(sim));
+    const events = sim.drainEvents();
+    if (events.some((e) => e.type === 'warpIn')) sent.push('warpIn');
+    assert.deepEqual([...arrivals(events, sim).values()].filter((came) => came.kind === 'boss'), [], 'a boss jumping in, over it');
+    hears(events);
+  }
+  assert.deepEqual(sent, ['warpIn']);
+  assert.deepEqual(heard.map((h) => h.name).filter((n) => /launch|rack/.test(n)), ['launchShipIn', 'rackEmpties', 'rackEmpties', 'rackEmpties', 'launchShipOut']);
+  const racks = named('rackEmpties'), sides = racks.map((h) => h.place.side), hums = named('swarmHum'), shares = hums.map((h) => h.args[0].share);
+  assert.ok((sides[1] - sides[0]) * (sides[2] - sides[1]) > 0, `down its side: ${sides}`);
+  for (const [i, { at, args: [lasts] }] of racks.entries()) assert.ok(lasts > 0.5 && (i === 0 || Math.abs(at - racks[i - 1].at - racks[i - 1].args[0]) < 0.35), 'each as long as its rack takes, and soon the next');
+  assert.ok(hums[0].at >= racks[0].at && shares[0] < 0.1, `none before a drone is out: ${shares}`);
+  for (let i = 1; i < shares.length; i++) assert.ok(shares[i] >= shares[i - 1]);
+  assert.equal(shares.at(-1), 1);
+});
+
+test('a command drone falling is a sag of the hum, once, from where it was; the others hum on', () => {
+  const t = met();
+  t.begin('wall');
+  const { ship } = t.swarm.commands[0];
+  for (let i = 0; i < 40 && ship.alive; i++) {
+    ship.dmg.hull = 1;
+    ship.dmg.staying.seal = 0;
+    strike(t.sim, ship, 500);
+    t.step(0.1);
+  }
+  t.step(2);
+  assert.deepEqual(t.named('swarmStops').map((h) => h.args[0]), [false]);
+  assert.ok(t.named('swarmHum').at(-1).at > t.named('swarmStops')[0].at + 0.5);
+});
+
+test('bursts that will ram: a tell, never faint when it is for you, and their going by or striking', () => {
+  const t = met(), pos = new Vector3(0, 0, -640);
+  t.heard.length = 0;
+  t.hears([{ type: 'swarm', what: 'burst', pos }, { type: 'swarm', what: 'burst', pos, mate: 9 }, { type: 'swarm', what: 'ram', pos, struck: false }, { type: 'swarm', what: 'ram', pos: t.sim.player.flight.position.clone(), struck: true }]);
+  const [yours, his] = t.named('burstLights'), [by, struck] = t.named('burstDives');
+  assert.ok(yours.place.near === 0.3 && his.place.near < 0.01);
+  assert.ok(by.args[0] === false && struck.args[0] === true && struck.place.near > 0.95);
 });
 
 test('a change: the order from the command drone that gives it, and the hum up and settled as they lock in', () => {
@@ -344,13 +390,14 @@ test('drones your spores eat are heard as each goes', () => {
   assert.ok(were > swarm.alive && of(t.sent, 'hit').length === were - swarm.alive, `${were - swarm.alive}`);
 });
 
-test('a second Swarm is heard like the first, to its end', () => {
+test('a second Swarm is heard at once, like the first, and one that is done is not', () => {
   const sim = arena({}, {}, 1), { heard, named, hears } = listening(sim), one = met({ sim }).swarm;
-  for (const swarm of [{ ...one, done: true }, one, { ...one, done: true }]) {
+  one.begin('wall');
+  for (const [swarm, hums] of [[one, 1], [{ ...one, done: true }, 0], [{ ...one }, 1], [{ ...one }, 1]]) { // a run ended, and another begun within the piece it was on
     sim.swarm = swarm;
     heard.length = 0;
     hears([]);
-    assert.equal(named(swarm.done ? 'swarmStops' : 'swarmHum').length, 1);
+    assert.equal(named('swarmHum').length, hums);
   }
 });
 
@@ -374,6 +421,7 @@ test('ten bursts in eight seconds, and all at once, never pile up; each warning 
 
 test('its end is heard though no drone is left as its last command drone falls', () => {
   const t = met(), { swarm, sim } = t;
+  swarm.begin('wall');
   t.step(0.5);
   for (let i = 0; i < swarm.N; i++) while (swarm.state[i] === 1) swarm.blast(new Vector3(swarm.px[i], swarm.py[i], swarm.pz[i]), 6, 1e5, sim.player.id);
   assert.equal(swarm.alive, 0);
@@ -385,11 +433,12 @@ test('its end is heard though no drone is left as its last command drone falls',
   }
   t.step(1);
   assert.equal(sim.swarm, null);
-  assert.equal(t.named('swarmStops').length, 1);
+  assert.deepEqual(t.named('swarmStops').map((h) => h.args[0]), [false, false, true]);
 });
 
 test('its end, by your shot, is one winding down, and then nothing more of it', () => {
   const t = met(), { swarm, sim } = t;
+  t.begin('wall'); // its launch ship long gone
   t.step(1);
   for (const c of swarm.commands) {
     for (let i = 0; i < 40 && c.ship.alive; i++) {
@@ -401,7 +450,7 @@ test('its end, by your shot, is one winding down, and then nothing more of it', 
     assert.ok(!c.ship.alive);
   }
   assert.ok(swarm.done);
-  assert.equal(t.named('swarmStops').length, 1);
+  assert.deepEqual(t.named('swarmStops').map((h) => h.args[0]), [false, false, true]);
   t.heard.length = 0;
   t.step(8);
   assert.equal(sim.swarm, null);
@@ -466,7 +515,7 @@ test('a whole fight at sector 12 in a full squadron keeps every bus within its l
   sim.invincible = true;
   sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
   assert.equal(sim.swarm.N, 270);
-  const HEARD = ['change', 'lights', 'volley', 'light', 'shot', 'dive', 'drop', 'gore', 'shut', 'bump', 'hit'];
+  const HEARD = ['change', 'lights', 'volley', 'light', 'shot', 'dive', 'drop', 'gore', 'shut', 'bump', 'hit', 'jumpIn', 'rack', 'jumpOut', 'lightsOut'];
   for (let i = 0; i < 60 / DT; i++) {
     const c = controls(sim);
     sim.step(DT, { ...c, fire: true });
