@@ -3,7 +3,7 @@
 import { open } from '../draw.mjs';
 import { empty } from '../scenes.mjs';
 
-const [rounds = '5', ...names] = process.argv.slice(2), CASES = names.length ? names : ['empty sector', 'meridian', 'bastion', 'hiveark', 'talon-claw', 'axe', 'dreadnought'], FRAMES = 6;
+const [rounds = '5', ...names] = process.argv.slice(2), CASES = names.length ? names : ['empty sector', 'meridian', 'bastion', 'hiveark', 'talon', 'axe', 'dreadnought'], FRAMES = 6;
 const { p, close } = await open({ stage: 'final/stage.js', width: 1728, height: 1000, scale: 2 });
 const stop = setTimeout(close, 540000), got = {};
 try {
