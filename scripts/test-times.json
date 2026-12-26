@@ -45,6 +45,7 @@
 "tests/battlehud.test.js":96.9,
 "tests/battlemends.test.js":[[0,278.4],[3,227.5]],
 "tests/battlemodel.test.js":445.2,
+"tests/battleweak.test.js":370,
 "tests/battlenext.test.js":2.3,
 "tests/battleorders.test.js":[[0,192.8],[2,267.7]],
 "tests/battlepairs.test.js":[[0,240.6],[2,318.1]],

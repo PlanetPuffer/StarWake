@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, LEADER_HULL, OPENING_BAY, PART_REGEN_DELAY, TIER_HULL, YOUR_FIRE, FLEET_FIRE, gunScale, isDefence } from '../src/sim/battle.js';
 import { PACK_SOURCE } from '../src/sim/pack.js';
-import { DEAF_TIME, FLEET_OUT, FLEET_OUT_MOST, GROUP_EVERY, TURN_TIME } from '../src/sim/fleetjobs.js';
-import { HUNT_PARTS, LAST_BAYS, LOOK_EVERY, SEE_LATE } from '../src/sim/commander.js';
+import { DEAF_TIME, FLEET_LAST, FLEET_OUT, FLEET_OUT_MOST, GROUP_EVERY, TURN_TIME } from '../src/sim/fleetjobs.js';
+import { BOMBERS_LEAST, HUNT_PARTS, LAST_BAYS, LOOK_EVERY, SEE_LATE } from '../src/sim/commander.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { behindDoor } from '../src/sim/capitalraid.js';
 import { doorShut } from '../src/sim/capitaldoors.js';
@@ -269,27 +269,51 @@ test("over four minutes: an Aegis keeps its bombing run's frigate under its ward
   assert.ok(steps > 60 / DT && warded / steps > 0.2, `${((100 * warded) / steps).toFixed(0)}% of ${(steps * DT).toFixed(0)} s`);
 });
 
-test('a hull bar down to half is the turning point: more may be out, the Hegemony spends its last twelve once it has seen it, the Compact once it is behind, an elite at the head of each group', () => {
-  const sim = opened(), { ours, theirs } = capitalsOf(sim), first = {}, elites = { [ours.id]: new Set(), [theirs.id]: new Set() };
-  let most = 0;
-  const watch = (seconds) => fly(sim, seconds, (ev) => {
-    if (ev.type === 'reservesOut') first[ev.id] = sim.time;
-    for (const cap of [ours, theirs]) for (const e of fleetOf(sim, cap)) if (e.elite) elites[cap.id].add(e.id);
-    most = Math.max(most, fleetOf(sim, ours).length);
-  });
-  watch(20);
-  assert.deepEqual(first, {}, 'none before it');
-  assert.equal(elites[ours.id].size + elites[theirs.id].size, 0);
-  const at = sim.time;
-  theirs.hullBar.hp = theirs.hullBar.max * 0.5;
-  watch(60);
-  assert.deepEqual(Object.keys(first), [String(theirs.id)]);
-  assert.ok(first[theirs.id] - at >= SEE_LATE - LOOK_EVERY, `${first[theirs.id] - at} s after`);
-  ours.hullBar.hp = theirs.hullBar.hp - ours.hullBar.max * 0.2;
-  watch(70);
-  assert.ok(first[ours.id], 'behind, the Compact spends its own');
-  assert.ok(elites[ours.id].size >= 2 && elites[theirs.id].size >= 2, 'both sides spend theirs');
-  assert.ok(most > FLEET_OUT && most <= FLEET_OUT_MOST, `${most} out`);
+const TURNS = [1, 2, 3]; // seeds
+const THINNED = 6; // a side's ships left out where there is to be room for more
+test('a hull bar down to half is the turning point: more may be out, the Hegemony spends its last twelve once it has seen it, the Compact once it is behind, before any other group as room comes, an elite at the head of each', () => {
+  for (const seed of TURNS) {
+    const sim = opened({ seed }), { ours, theirs } = capitalsOf(sim), caps = [ours, theirs], bars = [1, 1], first = {}, heads = new Map(caps.map((c) => [c.id, []])), sent = new Map(caps.map((c) => [c.id, []]));
+    let most = 0, room = false;
+    const watch = (seconds) => fly(sim, seconds, (ev) => {
+      caps.forEach((cap, i) => { cap.hullBar.hp = cap.hullBar.max * bars[i]; }); // held: what the guns do is another matter
+      if (ev.type === 'reservesOut') first[ev.id] = sim.time;
+      if (ev.type === 'groupAway') sent.get(ev.capital).push({ job: ev.job, last: ev.last, spent: ev.capital in first, heavy: fleetOf(sim, ev.capital === ours.id ? ours : theirs).filter((e) => e.bomber && !e.bought).length });
+      if (ev.type === 'spawn' && heads.has(ev.ship.carrier) && heads.get(ev.ship.carrier).length < sent.get(ev.ship.carrier).length) heads.get(ev.ship.carrier).push(Boolean(ev.ship.elite));
+      for (const cap of caps) {
+        const out = fleetOf(sim, cap);
+        // How soon ships are lost, and so how soon there is room for a group, is the fight's: here it is made.
+        if (room) for (const e of out.slice(0, Math.max(0, out.length - THINNED))) e.alive = false;
+      }
+      most = Math.max(most, fleetOf(sim, ours).length);
+    });
+    const said = `seed ${seed}`, last = (cap) => sent.get(cap.id).filter((g) => g.last);
+    watch(20);
+    assert.deepEqual(first, {}, `${said}: none before it`);
+    const at = sim.time;
+    bars[1] = 0.5;
+    watch(60);
+    assert.deepEqual(Object.keys(first), [String(theirs.id)], said);
+    assert.ok(first[theirs.id] - at >= SEE_LATE - LOOK_EVERY, `${said}: ${first[theirs.id] - at} s after`);
+    assert.ok(most > FLEET_OUT && most <= FLEET_OUT_MOST, `${said}: ${most} out`);
+    bars[0] = 0.4;
+    room = true;
+    watch(SEE_LATE + FLEET_LAST.length * 1.25 * GROUP_EVERY);
+    assert.ok(first[ours.id], `${said}: behind, the Compact spends its own`);
+    assert.ok(most <= FLEET_OUT_MOST, `${said}: ${most} out`);
+    for (const cap of caps) {
+      assert.deepEqual(last(cap).map((g) => g.job).sort(), [...FLEET_LAST].sort(), `${said}: all of ${cap.side}'s last twelve go`);
+      assert.deepEqual(heads.get(cap.id), sent.get(cap.id).slice(0, heads.get(cap.id).length).map((g) => g.last), `${said}: an elite at the head of each of those, and of no other`);
+    }
+    // …before any other group, save to keep two bombers out (see commander.js order).
+    for (const cap of caps) {
+      let left = FLEET_LAST.length;
+      for (const g of sent.get(cap.id)) {
+        assert.ok(g.last || !g.spent || left === 0 || g.heavy < BOMBERS_LEAST, `${said}: ${cap.side}'s ${g.job} went with ${left} of its last aboard and ${g.heavy} bombers out`);
+        if (g.last) left--;
+      }
+    }
+  }
 });
 
 test(`with ${LAST_BAYS} of its bays left a side spends its last twelve before the turning point, and may have ${FLEET_OUT_MOST} out for it; the other keeps to ${FLEET_OUT}`, () => {
@@ -298,16 +322,17 @@ test(`with ${LAST_BAYS} of its bays left a side spends its last twelve before th
   const bays = theirs.parts.filter((p) => p.role === 'bay');
   for (const p of bays) if (bays.filter((b) => b.alive).length > LAST_BAYS) breakPart(sim, p);
   assert.equal(bays.filter((b) => b.alive).length, LAST_BAYS);
-  fly(sim, 100, (ev) => {
+  fly(sim, 130, (ev) => {
     for (const cap of [ours, theirs]) {
       cap.hullBar.hp = Math.max(cap.hullBar.hp, cap.hullBar.max * 0.9);
+      for (const e of fleetOf(sim, cap)) e.dmg.hull = e.dmg.hullMax = 1e6; // none lost: each side fills the field to what it may
       most[cap.id] = Math.max(most[cap.id], fleetOf(sim, cap).length);
     }
     if (ev.type === 'reservesOut') told.push(ev.id);
   });
   assert.deepEqual(told, [theirs.id]);
   assert.ok(most[theirs.id] > FLEET_OUT && most[theirs.id] <= FLEET_OUT_MOST, `${most[theirs.id]} out`);
-  assert.ok(most[ours.id] <= FLEET_OUT, `${most[ours.id]} out`);
+  assert.equal(most[ours.id], FLEET_OUT, `${most[ours.id]} out`);
 });
 
 test(`a side with its field full spends its last twelve as its bays go too, and has room for them`, () => {

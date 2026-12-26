@@ -55,11 +55,12 @@ test('unaided it lasts about seven minutes: six to nine', () => {
 
 // Win rates by pilot (the fleet war design, §8): strong about 70%, average 50 to 55, weak 30, against the rival's named
 // squadron, over 24 battles a side each (tests/tools/fleetwar.mjs; the figures are in the spec's "Built"). The suite
-// flies a sample, the first SAMPLE seeds a side, and holds what a sample can: no walkover and none over at once, strong
-// play ahead of average and average of weak. Strong play still wins every battle, over the band: the owner's to decide.
+// flies a sample, the first seeds a side, and holds what a sample can: no walkover and none over at once, strong
+// play ahead of average and average of weak; what share weak hands win takes more battles to tell (tests/battleweak.test.js). Strong
+// play still wins every battle, over the band: the owner's to decide.
 const SAMPLE = [1, 2, 3, 4];
 
-test('win rates by pilot, a sample: strong wins, average about half of them, weak fewer, none in under three minutes', (t) => {
+test('win rates by pilot, a sample: strong wins, average about half of them, weak do worse, none in under three minutes', (t) => {
   const run = (hands) => ['compact', 'hegemony'].flatMap((side) => SAMPLE.map((seed) => flyBattle({ hands, side, seed })));
   const [strong, average, weak] = ['strong', 'average', 'weak'].map(run);
   const won = (rs) => rs.filter((r) => r.margin > 0).length;
@@ -69,7 +70,6 @@ test('win rates by pilot, a sample: strong wins, average about half of them, wea
   }
   assert.ok(won(strong) >= 5, `strong won ${won(strong)} of 8`);
   assert.ok(won(average) >= 2 && won(average) <= 6, `average won ${won(average)} of 8`);
-  assert.ok(won(weak) >= 1 && won(weak) <= 4, `weak won ${won(weak)} of 8`);
   assert.ok(mean(strong.map((r) => r.margin)) > mean(average.map((r) => r.margin)) && mean(average.map((r) => r.margin)) > mean(weak.map((r) => r.margin)));
 });
 

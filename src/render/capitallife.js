@@ -221,11 +221,11 @@ function stripBatch(pitch) {
   };
 }
 
-/** A shutter's delay (0 to 1 of its wave) at (y, z) of row `row`: the Meridian's one wave bow to stern, the Bastion's terrace by terrace, unevenly. */
+/** A shutter's delay (0 to 1 of its wave) at (y, z) of row `row`: the Meridian's one wave bow to stern, the Bastion's deck by deck, unevenly. */
 function shutterDelay(design, hull, y, z, row) {
   const along = (z - hull.min.z) / (hull.max.z - hull.min.z);
   if (design !== 'bastion') return 0.96 * along;
-  const down = (hull.max.y - y) / (hull.max.y - hull.min.y); // the top terrace first
+  const down = (hull.max.y - y) / (hull.max.y - hull.min.y); // the top deck first
   return Math.min(0.96, 0.6 * (Math.floor(down * 4) / 4) + 0.2 * scatter(row) + 0.2 * along);
 }
 
@@ -264,7 +264,7 @@ function clearOfSolids(solids, gap) {
  * Where each design's windows are: a few groups where people would be (its bridge or citadel, over its bays' mouths, a
  * crew deck here and there), the rest of its plate bare. `flat(x, y, z, nx, nz, length, rows)` is a group on an upright
  * face at (x, y, z) facing (nx, 0, nz); `arc(z, facing, radius, angle, length, rows)` one bent round a ring's side.
- * The bridge's and the bays' groups carry the alarm (`alarm`).
+ *  The bridge's and the bays' groups carry the alarm (`alarm`).
  */
 const WINDOWS = Object.freeze({
   meridian(plan, flat, arc) {
@@ -286,17 +286,9 @@ const WINDOWS = Object.freeze({
 
   hiveark() {}, // its few windows are drawn in its hull (see hiveship.js)
 
-  bastion(plan, flat) {
-    const bridge = plan.solids.find((s) => s.part === 'bridge'), [, by, bz] = bridge.center, [bx, bh, bd] = bridge.half;
-    for (const side of [1, -1]) flat(side * bx, by + bh - 15, bz, side, 0, 2 * bd - 10, 5, true);
-    for (const end of [1, -1]) flat(0, by + bh - 31, bz + end * bd, 0, end, 2 * bx - 10, 4, true); // under its fore face's band
-    for (const b of plan.bays) flat(b.center[0] + b.open[0] * b.half[0], b.center[1] + b.half[1] + 10, b.center[2], b.open[0], 0, 2 * b.half[2], 2, true); // under the sponson's roof
-    const [upper, lower] = plan.terraces;
-    for (const side of [1, -1]) {
-      for (const [z, length, rows] of [[-212, 56, 5], [-112, 34, 3], [152, 62, 5]]) flat(side * upper.half, upper.top - 21, z, side, 0, length, rows);
-      for (const [z, length, rows] of [[-258, 40, 4], [-150, 52, 4], [118, 36, 3], [262, 56, 4]]) flat(side * lower.half, lower.top - 23, z, side, 0, length, rows);
-      for (const [z, length, rows] of [[-278, 36, 4], [-34, 60, 4], [46, 34, 3], [292, 56, 5]]) flat(side * 130, -20, z, side, 0, length, rows); // the keep, clear of the sponsons
-    }
+  bastion(plan, flat) { // few, and its ports are its plates' own (gen/capitals/bastion.js)
+    flat(0, 213.5, 227, 0, -1, 48, 1, true); // its bridge
+    for (const { open: [s], center: [, , z] } of plan.bays) flat(s * 189.4, 11, z - (z < 0 ? 11 : 5), s, 0, 18, 1, true); // on the edge of the shelf over each bay
   },
 });
 
@@ -445,7 +437,7 @@ export function buildBays(plan, craft = true, high = true, crews = false) {
     const flat = (d, y, z, hd, hh, hw, color, glow, move) => batch.add(k, at(d), y, z, hd, hh, hw, color, glow, move);
     // The back wall (clear of the glow the hull's lights lay on it, see capital.js) and its ribs, the hatch into the
     // ship, and the deck office high over it.
-    flat(2.3, cy, cz, 0.1, hy - 1.2, hz - 1.2, c.wall);
+    flat(2.3, cy, cz, 0.1, hy - 1.2, hz - 1.4, c.wall);
     for (const z of [-hz + 3, -9, 9, hz - 3]) flat(2.8, cy, cz + z, 0.4, hy - 1.2, 0.35, c.floor);
     flat(2.6, floor + 9.4, cz, 0.2, 0.3, 4.3, c.hatch, 0.9);
     for (const z of [-4, 4]) flat(2.6, floor + 5.2, cz + z, 0.2, 4, 0.3, c.hatch, 0.9);
@@ -569,6 +561,12 @@ export function sectionLit(material, uniforms) {
 export const LAMP = Object.freeze({ marker: 0, steady: 1, lead: 2, strobe: 3, beacon: -1 });
 /** A turret's beacon: a small dim red, over its dome, swelling slowly. Only at battle stations. */
 const BEACON = Object.freeze({ color: 0xc02818, size: 2.4, swell: 1.4 });
+/** Where `plan`'s white strobes flash: over its bow, and last over its stern. */
+function strobesOf(plan, hull) {
+  if (plan.strobes) return plan.strobes;
+  const { center, half } = plan.solids.find((s) => s.part === 'engine');
+  return [[0, 0, hull.min.z - 1.5], [0, center[1] + half[1] + 2, center[2] + half[2] - 2]];
+}
 /**
  * Every lamp of `plan` at `quality`: its `markers` (each [x, y, z]), a strobe over its bow and stern, and by each bay's
  * mouth a sill of small lights and two runs of lead-in lights out from it, running inward. `{ pos, kind, color, size,
@@ -579,11 +577,7 @@ export function lampList(plan, hull, markers, quality) {
   const add = (pos, kind, color, size, phase = 0, bay = -1) => out.push({ pos, kind, color, size, phase, bay });
   for (const m of markers) add(m, LAMP.marker, c.marker, 2.4);
   pointMounts(plan).forEach((m, i) => add(m.pos.clone().addScaledVector(m.up, m.top + BEACON_OVER).toArray(), LAMP.beacon, BEACON.color, BEACON.size, scatter(i + 7)));
-  const prow = plan.solids.find((s) => s.part === 'prow');
-  const engine = plan.solids.find((s) => s.part === 'engine');
-  const bow = prow ? [[0, 0, hull.min.z - 1.5]] : plan.solids.filter((s) => s.part === 'prong').map((s) => [s.center[0], s.center[1] + s.half[1] + 1.5, s.center[2] - s.half[2] + 2]);
-  for (const p of bow) add(p, LAMP.strobe, 0xffffff, 4.5);
-  add([0, engine.center[1] + engine.half[1] + 2, engine.center[2] + engine.half[2] - 2], LAMP.strobe, 0xffffff, 4.5, 0.5);
+  strobesOf(plan, hull).forEach((p, i, all) => add(p, LAMP.strobe, 0xffffff, 4.5, i < all.length - 1 ? 0 : 0.5));
   plan.bays.forEach((bay, k) => {
     const [cx, cy, cz] = bay.center, [hx, hy, hz] = bay.half, s = bay.open[0], mouth = cx + s * hx;
     if (high) for (let i = -1.5; i <= 1.5; i++) add([mouth + s * 0.9, cy - hy - 0.4, cz + (i * hz) / 1.8], LAMP.steady, c.marker, 1.1, 0, k);

@@ -20,7 +20,8 @@ export const TRAVERSE = 10 * DEG;  // a battery turns this fast (rad/s): 90° in
 export const IDLE_TRAVERSE = 8 * DEG; // …and this fast with no rival capital, to the nearest enemy…
 export const IDLE_RANGE = 1500;    // …within this of the ship's middle, never you
 const IDLE_SWAP = 0.8;             // it keeps to the one it has until another is nearer than this share of its distance
-export const ELEVATE = 5 * DEG;    // …and lays its barrels this fast
+export const ELEVATE = 5 * DEG;    // …and lays its barrels this fast…
+export const RAISE = 12.5 * DEG;   // …or this, if they rise to 75°: all of it between two broadsides (a rival climbs a degree a second at most)
 export const DROOP = -4 * DEG;     // in a fallen section, its barrels sagged to the deck…
 export const SLACK = 8;            // …slid back, never run home…
 export const DEAD_GUN = 0.55;      // …and its paint darker than the dead hull's by this share…
@@ -44,7 +45,7 @@ const _back = new THREE.Quaternion();
 export function mountUniforms(plan) {
   const guns = plan.mounts ? [...mainGuns(plan), ...pointMounts(plan)] : [];
   const each = (from) => ({ value: Array.from({ length: MAX_SLOTS }, (_, i) => (guns[i] ? from(guns[i]).clone() : new THREE.Vector3())) });
-  return { uGunPivot: each((g) => g.pivot), uGunUp: each((g) => g.up), uGunPose: { value: Array.from({ length: MAX_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0)) } }; // pose: yaw, elevation, run back, dead
+  return { uGunPivot: each((g) => g.pivot), uGunUp: each((g) => g.up), uGunFwd: each((g) => g.fwd), uGunPose: { value: Array.from({ length: MAX_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0)) } }; // pose: yaw, elevation, run back, dead
 }
 
 /** What a vertex's `aGun` says it is: battery `i`'s gunhouse or its barrels (0: the hull). */
@@ -56,12 +57,13 @@ export const MOUNT_HEAD = `
 attribute float aGun;
 uniform vec3 uGunPivot[ ${MAX_SLOTS} ];
 uniform vec3 uGunUp[ ${MAX_SLOTS} ];
+uniform vec3 uGunFwd[ ${MAX_SLOTS} ];
 uniform vec4 uGunPose[ ${MAX_SLOTS} ];
 varying float vGunDead;
 vec3 gunTurn( vec3 v, vec3 axis, float a ) { return v * cos( a ) + cross( axis, v ) * sin( a ) + axis * dot( axis, v ) * ( 1.0 - cos( a ) ); }
 vec3 gunPosed( vec3 v, float back ) {
   int i = int( aGun - 0.5 ) / 2;
-  vec3 up = uGunUp[ i ], fwd = vec3( 0.0, 0.0, -1.0 ), pose = uGunPose[ i ].xyz;
+  vec3 up = uGunUp[ i ], fwd = uGunFwd[ i ], pose = uGunPose[ i ].xyz;
   if ( mod( aGun, 2.0 ) < 0.5 ) { // its barrels: run back, then laid
     v -= fwd * pose.z * back;
     v = gunTurn( v, cross( fwd, up ), pose.y );
@@ -160,7 +162,7 @@ export function createBatteries(cap, uniforms) {
   return {
     guns,
     step(sim, dt) {
-      if (!guns.length) return;
+      if (!guns.length || cap.breakup) return; // breaking up: they stay as they lie, as its pieces are drawn with them
       const fallen = cap.hullBar ? cap.hullBar.hp <= 0 : false; // beaten: its guns stay as they lie
       const foe = fallen ? null : cap.hullBar ? rival(cap, sim.capitals) : null;
       idle = fallen || foe || cap.crippled || cap.core || cap.breakup ? null : quarry(cap, sim, idle);
@@ -182,12 +184,12 @@ export function createBatteries(cap, uniforms) {
           const lay = layOn(mains[i], _mark, foe ? _axis : null);
           if (lay.follows) {
             yaw = lay.yaw;
-            elev = idle || (lay.clear && (loading || g.since < LAID_FOR)) ? lay.elev : READY;
+            elev = idle || (lay.clear && (loading || g.since < LAID_FOR)) ? lay.elev : lay.hold;
           }
           if (foe && !posed && cap.arrival > 0) g.yaw = yaw - Math.sign(yaw) * Math.min(Math.abs(yaw), LEAD);
         }
         g.yaw = toward(g.yaw, yaw, (foe ? TRAVERSE : IDLE_TRAVERSE) * dt);
-        g.elev = toward(g.elev, elev, ELEVATE * dt);
+        g.elev = toward(g.elev, elev, (mains[i].rises ? RAISE : ELEVATE) * dt);
         uniforms.uGunPose.value[i].set(g.yaw, g.elev, g.back, g.dead);
       }
       posed ||= foe !== null;

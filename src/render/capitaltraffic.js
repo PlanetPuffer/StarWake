@@ -1,5 +1,5 @@
 // What moves round a capital ship (the living capitals design, §2 rows 5 to 7, §3 and §4): tugs with containers on their
-// lanes, shuttles in and out (into its bays; a Bastion's onto its sponson roofs while the doors are shut), trams
+// lanes, shuttles in and out (into its bays; a Bastion's onto the shelves over its bays while the doors are shut), trams
 // round the Meridian's still rings and along its spine, the Bastion's gantry cranes and ore barges, its forge's steam, and
 // hull crews with a repair craft beside them. No draw of its own: the boxes are merged into the bays' mesh and the lights
 // are points in the lamps' draw (see capitallife.js), each item posed on the GPU from three uniforms the view writes
@@ -162,23 +162,23 @@ function meridianItems(plan) {
 
 function bastionItems(plan) {
   const items = [];
-  // Slower, and in ones: a tug a flank, low and outboard of its sponsons.
+  // Slower, and in ones: a tug a flank, low and outboard of its shelves.
   for (const s of [1, -1]) items.push(on('tug', s, route([[s * 222, -46, -270], [s * 222, -46, 270], [s * 242, -68, 270], [s * 242, -68, -270]], 5.5, { closed: true }), s < 0 ? 0.55 : 0.05));
-  // A shuttle a side: onto a pad on a sponson's roof while the door of its bay below is shut, into the bay while it is open.
-  for (const [s, z, share, k] of [[1, 232, 0.2, 6], [-1, -110, 0.7, 3]]) {
-    items.push(on('shuttle', s, route([[s * 330, 110, z + 70], [s * 170, 40, z], [s * 170, 14, z]], 8, { dwell: 8, away: 10, leaves: true }), share, true, { roofFor: k }));
+  // A shuttle a side: onto a pad on the shelf over its bay while that bay's door is shut, into the bay while it is open.
+  for (const [s, z, share, k] of [[1, 196, 0.2, 6], [-1, -130, 0.7, 3]]) {
+    items.push(on('shuttle', s, route([[s * 330, 130, z + 70], [s * 168, 60, z], [s * 168, 31.5, z]], 8, { dwell: 8, away: 10, leaves: true }), share, true, { roofFor: k }));
   }
-  // Ore barges, down into the forge's glow full and up again empty.
+  // Ore barges, down into the furnace's glow full and up again empty.
   for (const [s, share] of [[1, 0.15], [-1, 0.65]]) {
-    items.push(on('barge', 0, route([[s * 230, 165, s * 40], [0, 100, 0], [0, 47, 0]], 7, { dwell: 3, away: 6, leaves: true }), share));
+    items.push(on('barge', 0, route([[s * 230, 165, s * 40], [0, 110, 0], [0, 58, 0]], 7, { dwell: 3, away: 6, leaves: true }), share));
   }
-  // Gantry cranes crawling along the lower terrace's shoulders.
-  for (const [s, from, to, share] of [[1, -218, -82, 0], [-1, 82, 286, 0.3], [1, 86, 290, 0.6], [-1, -214, -84, 0.45]]) {
-    items.push(on('crane', s, route([[s * 82, 64, from], [s * 82, 64, to]], 2.5, { dwell: 5, away: 5 }), share, true, { mirror: s })); // its trolley outboard, clear of the turrets
+  // Gantry cranes crawling along the shelves and the engine quarters' roofs.
+  for (const [s, x, y, from, to, share] of [[1, 171, 26.6, -184, -104, 0], [-1, 171, 27.6, 104, 180, 0.3], [1, 151, 21, 290, 372, 0.6], [-1, 151, 21, 290, 372, 0.45]]) {
+    items.push(on('crane', s, route([[s * x, y, from], [s * x, y, to]], 2.5, { dwell: 5, away: 5 }), share, true, { mirror: s })); // its trolley outboard, clear of the turrets
   }
   items.push(
-    crew([115, 20, -32], [0, 1, 0]), crew([-115, 20, 122], [0, 1, 0]), crew([24, 108, -172], [0, 1, 0]),
-    crew([-24, 108, 92], [0, 1, 0]), crew([106, -60, -92], [0, -1, 0]), crew([-106, -60, 112], [0, -1, 0]),
+    crew([148, 26.6, -92], [0, 1, 0]), crew([-148, 27.6, 92], [0, 1, 0]), crew([24, 100.5, -88], [0, 1, 0]),
+    crew([-24, 116.9, 96], [0, 1, 0]), crew([134, -57.3, 330], [0, -1, 0]), crew([-134, -57.3, 330], [0, -1, 0]),
   );
   items.push(shuttle(plan, 6, 8, 0.2, true), shuttle(plan, 3, 8, 0.7, true));
   return items;

@@ -3,7 +3,11 @@
 // it, both playable sides, sectors 4, 8 and 12, defence and attack, five seeds each, 90 s of the wave phase, the pilot
 // holding still at its start. Also the bolts fired a second.
 //
-//   node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n] [--levels '{"defences":2}']
+//   node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n] [--levels '{"defences":2}'] [--still]
+//
+// With no hand on its throttle that pilot drifts at cruise into its own capital, 450 ahead, and where the hull throws or holds
+// it decides how much of the fight comes near the guns; `--still` brakes it, for two shapes of hull to be compared (the
+// model's COVER_LANDED is measured without).
 //
 // `--src` is another checkout's `src`, to compare; `--levels`, your capital's improvements (its gun platforms: PLATFORMS_LANDED). About a minute.
 import { join, resolve } from 'node:path';
@@ -12,7 +16,7 @@ import { pathToFileURL } from 'node:url';
 const args = process.argv.slice(2);
 const opt = (name, otherwise) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : otherwise; };
 const src = resolve(opt('--src', join(import.meta.dirname, '../../src'))), seeds = Number(opt('--seeds', 5));
-const levels = JSON.parse(opt('--levels', '{}'));
+const levels = JSON.parse(opt('--levels', '{}')), hand = args.includes('--still') ? { throttle: -1 } : {};
 const load = (path) => import(pathToFileURL(join(src, path)));
 const { createRun, sectorOptions } = await load('sim/run.js');
 const { capitalPerks } = await load('sim/capitalstate.js');
@@ -34,7 +38,7 @@ for (const [side, design] of [['compact', 'meridian'], ['hegemony', 'bastion']])
         let waved = 0;
         for (let t = 0; t < 180 && waved < 90; t += DT) {
           const wave = sim.phase === 'wave';
-          sim.step(DT, controls(sim));
+          sim.step(DT, controls(sim, hand));
           for (const e of sim.drainEvents()) if (wave && e.type === 'shot' && e.owner === 'cover') fired++;
           sim.projectiles.forEachActive((b) => { if (b.owner === 'cover' && !bolts.has(b)) bolts.set(b, 0); });
           for (const [b, was] of bolts) {

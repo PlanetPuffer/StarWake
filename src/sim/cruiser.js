@@ -19,7 +19,7 @@ import { hostile } from './sides.js';
 import { createRng } from '../core/rng.js';
 
 /** Its place, from its capital: this far toward the enemy, on along the capital's way (behind it below 0), and over it. */
-export const STATION = Object.freeze({ vigil: Object.freeze([220, 200, 280]), bombard: Object.freeze([150, -260, 300]) });
+export const STATION = Object.freeze({ vigil: Object.freeze([220, 200, 280]), bombard: Object.freeze([150, -260, 340]) });
 /** At most this many times its capital's full speed, and turning this fast (rad/s). */
 export const CRUISER_PACE = 2.2, CRUISER_TURN = (3 * Math.PI) / 180;
 /** A lamp lights its missile for `light` s, then burns it; it lights one every `every` s, within `reach` of the ship, which looks for them every `look` s. */

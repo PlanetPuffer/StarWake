@@ -674,6 +674,16 @@ const FINISHER_SHOTS = (design) => (design === 'meridian' ? [
   { call: ABOARD_AT([300, 140, 100], [0, 0, 0], 5) }, { shot: '7-wreck' },
 ]);
 
+/** The Bastion's death from its forge's end (sim/capitalbreak.js), standing off it. */
+const BASTION_DEATH = [
+  { call: ABOARD_AT([620, 260, -420], [0, 0, 0], 0.6, BREAK_FINISHER(0)) }, { shot: '1-blasts' },
+  { call: ABOARD_AT([620, 260, -420], [0, 0, 0], 2.4) }, { shot: '2-blasts' },
+  { call: ABOARD_AT([720, 260, -480], [0, 0, 0], 2.4) }, { shot: '3-split' },
+  { call: ABOARD_AT([720, 260, -480], [0, 20, 0], 3.6) }, { shot: '4-apart' },
+  { call: ABOARD_AT([780, 200, 60], [0, 20, 20], 0.2) }, { shot: '5-abeam' },
+  { call: ABOARD_AT([780, 280, -480], [0, 20, 0], 10.8) }, { shot: '6-later' },
+];
+
 /** Sector `n` entered through a jump trap, held by `slot`'s owner (null: open space, the rogues'), the fighters cleared. */
 const SNARED = (side, n, slot) => ({ call: JUMP(n, JSON.stringify({
   leg: 'trap', snared: true, boss: null, mix: { kind: 'solo', wing: 0 }, planet: false, capital: null, battle: null,
@@ -3305,12 +3315,13 @@ const PAIR = (design, { foe = true } = {}) => ({ call: `(() => {
 /** Where each design is looked at from (its own frame, its foe on +x for the Meridian, −x for the Bastion). */
 const BATTERY_VIEWS = {
   meridian: { near: [[62, 130, -385], [8, 56, -325]], far: [[330, 270, -560], [0, 30, -150]], across: [[-340, 300, -620], [300, 0, -100]] },
-  bastion: { near: [[-75, 195, -285], [-8, 112, -205]], far: [[-390, 330, -560], [0, 40, -130]], across: [[340, 340, -620], [-300, 0, -100]] },
+  bastion: { near: [[-75, 195, -285], [-8, 112, -205]], far: [[-390, 330, -560], [0, 40, -130]], across: [[340, 340, -620], [-300, 0, -100]], raise: [[60, 190, -480], [-20, 130, -200]], above: [[-520, 60, -760], [-60, 260, -100]] },
 };
-/** `frames` frames of a sixtieth, your ship pinned at `view` of the first capital and looking along it. */
+/** `frames` frames of a sixtieth (none but the last drawn: only where things then stand is looked at), your ship pinned at `view` of the first capital and looking along it. */
 const WATCH = (design, view, frames = 1) => ({ call: `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
-  const cap = sim.capitals[0], [eye, at] = ${JSON.stringify(BATTERY_VIEWS[design][view])};
+  const cap = sim.capitals[0], [eye, at] = ${JSON.stringify(BATTERY_VIEWS[design][view])}, { render } = sw.gfx;
+  sw.gfx.render = () => {};
   for (let k = 0; k < ${frames}; k++) {
     for (const e of sim.enemies) e.alive = false; // no fighters, and no aim lines, across the picture
     const local = (p) => new V(...p).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
@@ -3322,6 +3333,7 @@ const WATCH = (design, view, frames = 1) => ({ call: `(() => {
     // Your own ship out of the picture: it flies between the camera and what is looked at.
     sw.gfx.scene.traverse((o) => { if (o.isObject3D && !o.__hid && o.position.distanceToSquared(f.position) < 1e-6 && o !== sw.gfx.camera) { o.__hid = true; Object.defineProperty(o, 'visible', { get: () => false, set() {} }); } });
   }
+  sw.gfx.render = render;
   sw.advance(1 / 60);
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
   return 'ok';
@@ -3354,6 +3366,20 @@ const BATTERY_SHOTS = (design, sky, quality = 'high') => {
     ...(full ? [{ call: `(() => { starwake.sim.capitals[0].fallen.add(0); starwake.sim.capitals[0].guns.reload = 60; return 'ok'; })()` }, WATCH(design, 'near', 240), shot('8-dead-near')] : []),
   ];
 };
+
+/** The Bastion's guns after a rival `up` degrees over its deck: laid between shots, then its lanes lit. */
+const RAISED = (up) => [
+  PAIR('bastion'),
+  { call: `(() => {
+    const [b, foe] = starwake.sim.capitals, a = ${up} * Math.PI / 180;
+    foe.flight.position.copy(b.flight.position).add({ x: -900 * Math.cos(a), y: 900 * Math.sin(a), z: 0 });
+    return 'ok';
+  })()` },
+  WATCH('bastion', 'raise', 780), { shot: `${up}-1-laid` },
+  { call: `(() => { starwake.sim.capitals[0].guns.reload = 2; return 'ok'; })()` },
+  WATCH('bastion', 'raise', 66), { shot: `${up}-2-lanes` },
+  WATCH('bastion', 'above', 2), { shot: `${up}-3-lanes-far` },
+];
 
 /**
  * The small guns that turn (living capitals PR 2): your capital of `design` in a squadron sector, seen near its fore
@@ -5633,6 +5659,22 @@ export const SCENARIOS = {
       ...ENEMY_CAPITAL(side),
       { call: SETTLE_STATE(THEIRS, 12, EXPOSE) }, ...STATE_SHOTS('falling', THEIRS, EXPOSE).slice(0, 4),
     ],
+  },
+  'bastion-guns': {
+    describe: "the Bastion's main batteries after a rival level with it, half way up and overhead: laid, and their lanes lit",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible,
+      { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark }), `!starwake.sim.home`) }, ...[0, 42, 80].flatMap(RAISED)],
+  },
+  'bastion-death': {
+    describe: "a raid's Bastion from its forge broken to its pieces drifting off, from abeam and from its bow quarter, 0.6, 3, 5.4, 9 and 20 seconds on (--side compact)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), { call: FINISHER_OPEN }, ...BASTION_DEATH],
+  },
+  'bastion-works': {
+    describe: "an enemy Bastion's fire control on its stern and its two coolant stacks beside its furnace, as you come at them and close by",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible,
+      { call: JUMP(4, JSON.stringify({ sectorSeed: SKIES.dark, planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 } }), '!starwake.sim.home') },
+      { call: CAPITAL_AT('bastion', 600, 'lit') }, { call: `(() => { window.__of = { bastion: starwake.sim.capitals[0] }; return 'ok'; })()` }, HUD_OFF,
+      ...Object.entries({ stern: [[190, 120, 760], [0, 10, 420]], control: [[30, 60, 520], [0, 30, 420]], cleft: [[-150, 260, -30], [0, 30, 0]], coolant: [[-10, 95, -40], [39, 30, 53]] }).flatMap(([name, [eye, at]]) => [CRUISER_EYE('bastion', eye, at), { shot: name }])],
   },
   'bastion-hull': {
     describe: "an enemy Bastion's lit and shaded flanks, 300, 600 and 900 off, in the open and in a nebula, and 300 off at low quality",

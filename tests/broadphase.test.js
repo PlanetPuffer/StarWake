@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { CHUNK_MOST, eachMet, shotChunks } from '../src/sim/broadphase.js';
-import { CLUSTER_MOST, clustersOf, hullOf, nearHull, shipHit, toLocal } from '../src/sim/boss.js';
-import { solidEntry, solidOut } from '../src/sim/solids.js';
+import { CLUSTER_MOST, clustersOf, hullGap, hullOf, nearHull, shipHit, solidsAlong, toLocal } from '../src/sim/boss.js';
+import { solidBounds, solidEntry, solidGap, solidOut } from '../src/sim/solids.js';
 import { hullAvoidance } from '../src/sim/capital.js';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 
@@ -27,7 +27,7 @@ test('shots meet the foes a chunked list holds exactly as testing every one does
     const loose = () => ({ alive: rng.chance(0.9), radius: rng.range(4, 10), hull: null, flight: { position: point(rng, 450).add(host) } });
     const takes = ships.map(() => rng.chance(0.8)), before = [loose(), loose()], after = [loose(), loose()]; // round the host, as a turned wingman fights
     const foes = { before, ships, chunks: shotChunks(ships), takes, after };
-    assert.ok(foes.chunks.every((c) => c.end - c.start <= CHUNK_MOST && ships.slice(c.start, c.end).every((s) => !s.hull)), 'chunks of spheres, no more than CHUNK_MOST');
+    assert.ok(foes.chunks.every((c) => c.end - c.start <= CHUNK_MOST && ships.slice(c.start, c.end).every((s) => !s.hull)), 'chunks, no more than CHUNK_MOST');
     for (let k = 0; k < 60; k++) {
       const p0 = rng.chance(0.5) ? point(rng, 500).add(host) : point(rng, 1500), p1 = p0.clone().add(point(rng, rng.chance(0.2) ? 400 : 20));
       const pad = rng.range(0.3, 3), scale = rng.pick([0.9, 1]), stopAfter = rng.int(1, 3);
@@ -67,9 +67,10 @@ test(`a hull's clusters (no more than ${CLUSTER_MOST} solids each) hold every so
   const rng = createRng(12).fork('clusters');
   for (const plan of [MERIDIAN, BASTION]) {
     const ship = hulled(plan, point(rng, 300), new Quaternion().setFromAxisAngle(point(rng, 1).normalize(), rng.range(0, 6)));
-    const { leaves, of } = clustersOf(ship.hull);
-    assert.ok(leaves.every((l) => l.solids.length <= CLUSTER_MOST && l.solids.every((s) => l.center.distanceTo(s.center) + s.extent <= l.radius + 1e-9)), 'each held in its sphere');
-    assert.deepEqual(ship.hull.solids.map((s, i) => leaves[of[i]].solids.includes(s)), ship.hull.solids.map(() => true));
+    const { leaves } = clustersOf(ship.hull);
+    assert.ok(leaves.every((l) => l.solids.length <= CLUSTER_MOST && l.solids.every((s) => { const lo = l.min.clone(), hi = l.max.clone(); solidBounds(s, lo, hi); return lo.equals(l.min) && hi.equals(l.max); })), 'each held in its box');
+    assert.ok(leaves.every((l) => l.at.length === l.solids.length && l.at.every((i) => l.solids.includes(ship.hull.solids[i]))), 'by their places in the hull');
+    assert.deepEqual(leaves.flatMap((l) => l.at).sort((p, q) => p - q), ship.hull.solids.map((_, i) => i));
     assert.equal(leaves.reduce((n, l) => n + l.solids.length, 0), ship.hull.solids.length);
     const a = new Vector3(), b = new Vector3();
     for (let k = 0; k < 3000; k++) {
@@ -108,6 +109,29 @@ test("a fighter's push off a capital's hull, by its clusters, is what feeling ev
       if (want.lengthSq() > 0) felt++;
     }
     assert.ok(felt > 100, `some paths felt the hull: ${felt}`);
+  }
+});
+
+test("a hull's distance, and the solids by a path or a point, by its clusters, are what measuring every solid gives", () => {
+  const rng = createRng(14).fork('gap');
+  for (const plan of [MERIDIAN, BASTION]) {
+    const ship = hulled(plan, point(rng, 200), new Quaternion().setFromAxisAngle(point(rng, 1).normalize(), rng.range(0, 6))), { solids } = ship.hull;
+    let inside = 0, passed = 0;
+    for (let k = 0; k < 3000; k++) {
+      const p = point(rng, 450).add(ship.flight.position), at = toLocal(ship, p, new Vector3()), gaps = solids.map((s) => solidGap(s, at));
+      const gap = hullGap(ship, p), reach = rng.range(2, 40);
+      assert.equal(gap, Math.min(...gaps));
+      if (gap < 0) inside++;
+      const to = toLocal(ship, p.clone().add(point(rng, 60)), new Vector3()), along = (end) => { const list = []; list.length = solidsAlong(ship.hull, at, end, reach, list); return list; }, by = along(to), here = along(at);
+      for (const list of [by, here]) assert.ok(list.every((i, j) => j === 0 || i > list[j - 1]), "in the hull's order, each once");
+      solids.forEach((s, i) => {
+        if (gaps[i] <= reach) assert.ok(here.includes(i) && by.includes(i), 'one within reach is among them');
+        if (solidEntry(s, at, to, reach) !== null) assert.ok(by.includes(i), 'and one the path comes within reach of');
+      });
+      passed += solids.length - here.length;
+    }
+    assert.ok(inside > 30, `some points in it: ${inside}`);
+    assert.ok(passed > 3000 * solids.length * 0.5, 'most solids passed over');
   }
 });
 

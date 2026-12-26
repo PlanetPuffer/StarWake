@@ -1,6 +1,6 @@
 // How the Bastion is drawn (see src/render/capital.js and the capital ships design's "Built: PR 3"): from its own
 // solids and the fittings on them (none standing far off the hull), at the Meridian's standard of detail, in its own
-// graphite, bronze and amber, its forge glowing; its bay doors a draw of their own, each two halves that slide apart
+// iron grey and orange, its forge glowing; its bay doors a draw of their own, each two halves that slide apart
 // into the decks over and under its bay as the sim opens it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,12 +83,10 @@ test('a door shut fills its bay\'s mouth; open, its halves are in the decks over
   setDoors(HIGH, BASTION.doors.map(() => 0));
 });
 
-test('at high quality it has the Meridian\'s detail, plating and panel lines and its groups of windows; at low the same windows, no plating, fewer sides', () => {
-  const meridian = buildCapitalMesh(MERIDIAN, 'high');
-  assert.ok(HIGH.userData.windows >= meridian.userData.windows * 0.6, `${HIGH.userData.windows} windows (the Meridian's ${meridian.userData.windows})`);
-  assert.ok(HIGH.userData.plates >= meridian.userData.plates, `${HIGH.userData.plates} plates (the Meridian's ${meridian.userData.plates})`);
+test('at high quality its plate is worn, with panel lines and a few windows; at low the same windows, no wear, fewer sides', () => {
+  assert.ok(HIGH.userData.windows > 0, `${HIGH.userData.windows} windows`); // few, by the owner's word
+  for (const [group, worn] of [[HIGH, true], [LOW, false]]) assert.equal('aFinish' in group.getObjectByName('hull').geometry.attributes, worn, 'its plate worn as the bosses\' at high alone');
   assert.equal(LOW.userData.windows, HIGH.userData.windows);
-  assert.equal(LOW.userData.plates, 0);
   const high = triangles(HIGH), low = triangles(LOW), hull = (g) => g.getObjectByName('hull').geometry.index.count;
   assert.ok(low < high * 0.7 && hull(LOW) < hull(HIGH) * 0.6, `${low} triangles at low, ${high} at high`);
   assert.ok(high < 120000, `${high} triangles at high`);
@@ -103,10 +101,11 @@ test('its guns are drawn at every mount, terrace batteries far bigger than the p
   assert.ok(noTerrace > bare && noTerrace < triangles(LOW), 'its terrace batteries drawn only when it carries no parts');
 });
 
-test('it is drawn in graphite, bronze and amber, none of the Meridian\'s ivory or azure; its forge glows', () => {
+test('it is drawn in iron, orange and amber, none of the Meridian\'s ivory or azure; its forge glows', () => {
   const hull = colorsOf(HIGH.getObjectByName('hull')), lights = colorsOf(HIGH.getObjectByName('lights'));
-  for (const k of ['hull', 'stripe', 'forge']) assert.ok(hull.has(hexOf(BASTION.colors[k])), k);
-  for (const k of ['engine', 'forge']) assert.ok(lights.has(hexOf(BASTION.colors[k])), `${k} lit`);
+  for (const k of ['body', 'accent', 'patch', 'dark']) assert.ok(hull.has(hexOf(BASTION.paints[k])), k);
+  const c = new THREE.Color(), heat = new THREE.Color(BASTION.paints.heat);
+  assert.ok([...lights].some((h) => { c.setHex(h); return c.r > 0.3 && Math.abs(c.g / c.r - heat.g / heat.r) < 0.02 && c.b < 0.05; }), 'its furnace lit');
   for (const k of ['hull', 'stripe']) assert.ok(!hull.has(hexOf(MERIDIAN.colors[k])), `none of the Meridian's ${k}`);
   assert.equal(HIGH.getObjectByName('doors').material.color.getHex(), hexOf(BASTION.colors.door));
 });

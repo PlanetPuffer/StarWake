@@ -8,8 +8,9 @@
 // Pure but for the ship it is handed: the world steps it and collides with it.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
-import { CLUSTER_SLACK, clustersOf, shipHit, toLocal } from './boss.js';
+import { SQRT3, solidsAlong, toLocal } from './boss.js';
 import { solidOut } from './solids.js';
+import { reachesSphere } from './collision.js';
 import { arriving } from './hyperspace.js';
 import { doorsHull } from './capitaldoors.js';
 import { CRIPPLED_ROLL, DRIFT_DRAG, SECTION_ROLL_RATE, SECTION_SLOW } from './capitalraid.js';
@@ -51,7 +52,8 @@ const _mat = new Matrix4();
 const _n = new Vector3();
 const _at = new Vector3();
 const _end = new Vector3();
-const _nearLeaf = []; // hullAvoidance's: whether each of the hull's clusters is within a reach of the point
+const _nearby = []; // hullAvoidance's: the hull's solids its path comes within a reach of, by their places in it
+const _to = new Vector3(); // and that path's end, in the hull's frame
 const _dir = new Vector3();
 const _local = new Vector3();
 const _home = new Quaternion();
@@ -255,27 +257,24 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
   if (speed < 1e-6) return out;
   const reach = ship.radius + margin;
   _end.copy(vel).multiplyScalar(lookahead).add(pos);
-  if (shipHit(cap, pos, _end, reach, 1) === null) return out; // nowhere near a solid: nothing to feel
+  const hull = cap.hull, { solids } = hull;
+  if (!reachesSphere(pos, _end, cap.flight.position, hull.reach + reach * SQRT3)) return out;
+  toLocal(cap, pos, _local);
+  toLocal(cap, _end, _to);
+  const near = solidsAlong(hull, _local, _to, reach, _nearby); // in the hull's order, as the pushes add up
+  if (near === 0) return out; // nowhere near a solid: nothing to feel
   _dir.copy(vel).divideScalar(speed);
   const gaps = Math.min(AVOID_MOST - 1, Math.ceil((speed * lookahead) / reach));
-  const hull = cap.hull, { leaves, of } = clustersOf(hull), { solids, min, max } = hull;
   for (let k = 0; k <= gaps; k++) {
     const t = k / gaps;
     _at.copy(vel).multiplyScalar(t * lookahead).add(pos);
     if (_at.distanceTo(cap.flight.position) >= hull.reach + reach) continue;
     toLocal(cap, _at, _local); // once a point, not once a solid
-    if (_local.x < min.x - reach || _local.x > max.x + reach || _local.y < min.y - reach || _local.y > max.y + reach || _local.z < min.z - reach || _local.z > max.z + reach) continue; // beyond its bounding box by a reach: no solid is within one
-    let near = 0;
-    for (let c = 0; c < leaves.length; c++) {
-      _nearLeaf[c] = _local.distanceTo(leaves[c].center) < reach + leaves[c].radius + CLUSTER_SLACK; // within a reach of its cluster's sphere
-      if (_nearLeaf[c]) near += leaves[c].solids.length;
-    }
-    work.solids += leaves.length + near;
-    if (near === 0) continue;
-    for (let i = 0; i < solids.length; i++) { // in the hull's order, as the pushes add up
-      const s = solids[i];
-      if (!_nearLeaf[of[i]] || _local.distanceTo(s.center) >= reach + s.extent) continue; // beyond its bounding sphere by a reach
-      const gap = solidOut(s, _local, _n);
+    work.solids += near;
+    for (let j = 0; j < near; j++) {
+      const s = solids[_nearby[j]];
+      if (_local.distanceTo(s.center) >= reach + s.extent) continue; // beyond its bounding sphere by a reach
+      const gap = solidOut(s, _local, _n, reach);
       if (gap >= reach) continue;
       _n.applyQuaternion(cap.flight.quaternion);
       _n.addScaledVector(_dir, -_n.dot(_dir)); // across the path: head-on, a wall turns it aside rather than back

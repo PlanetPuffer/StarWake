@@ -126,6 +126,9 @@ whole. Each tool's own header says more.
   `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
   hurt, a film of its parts moving, and how light it reads (`tones`, of the ships `--of` names), for a change to a warship's hull or its shader (see that file);
   `npm run gpuframe -- --stage` says what it costs beside the Dreadnought a run meets.
+- `node tests/tools/capitallook.mjs <out dir> [views] [tones] [--of bastion,meridian] [--shots side,shade] [--levels '{"bays":3}']`: a capital
+  alone in the real game on the GPU, nothing before it: from the front, the side, behind, below, at a bay, over its middle and from its
+  shaded side, and how light it reads (`tones`), for a change to its hull, paint or light (see that file).
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
 - `node tests/tools/drawcost.mjs --against <checkout, or origin's branch or commit> [--scenes a,b] [--rounds n]`: what drawing a frame
@@ -167,7 +170,7 @@ whole. Each tool's own header says more.
   waves they are out, fighting and aboard, mates lost, what you take and how long it lasts (see that file).
 - `node tests/tools/groundlanded.mjs [--seeds n]`: what the spitters and nests of a Bloom pilot's own ground land on the
   landing force, and when an undefended one is lost: `curvekit.js` `GROUND_LANDED` and `GROUND_BESIDE`.
-- `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n] [--levels '<json>']`: what your capital's turrets land in a squadron
+- `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n] [--levels '<json>'] [--still]`: what your capital's turrets land in a squadron
   sector, the model's `COVER_LANDED`, for tuning `COVER_EVERY` (see that file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,
   how long `NEXT` stays on a part and why it leaves, news lines a minute and the comms' turning points (see that file).
@@ -230,6 +233,11 @@ whole. Each tool's own header says more.
   fallen creature back does in a Bloom pilot's home sector, paired flight by flight (time its creatures are out, falls, kills).
 - `node tests/tools/broodmargins.mjs [--held a,b] [--each] [--regrow same|late|never]`: how near each difficulty band every brood comes, in seconds
   (`--regrow`: one fallen and bought back, in minutes, with an 8 GB heap), for tuning its numbers (see that file); `tests/broodbands-*.test.js` (and `broodregrow-*`) stay the authority.
+- `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
+  whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
+- `node tests/tools/battleparts.mjs [--side hegemony,compact] [--hands unaided,average] [--seeds n] [--from n] [--jobs n] [--buy ... --way ... --rank n]`: where a fleet battle's
+  result comes from: for each capital what its parts lose by kind, when each falls, the share of its defences and engines down, what is
+  landed on it, and how often something falls that a repair mends, for a change to where a capital's parts stand (see that file; many seeds on GitHub).
 - `node tests/tools/stepcost.mjs [--fight bought|battle|prism] [--seeds 7,1] [--steps n] [--top n]`, `--against <checkout or
   sha>`: what a fleet battle's step goes on (its dearest functions, what allocates, how much there is of each thing), or
   the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper (see that file).

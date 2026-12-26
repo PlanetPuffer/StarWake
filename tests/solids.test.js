@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
+import { createRng } from '../src/core/rng.js';
+import { BASTION } from '../src/gen/capitalplan.js';
 import { boundsEntry, makeSolid, solidBounds, solidEntry, solidGap, solidOut } from '../src/sim/solids.js';
 
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -122,4 +124,56 @@ test('a solid carries its extent, and no point is nearer to it than its distance
       assert.ok(solidGap(s, p) >= p.distanceTo(s.center) - s.extent - 1e-9);
     }
   }
+});
+
+test('a hull, a block of flat faces: its distance off a face, an edge and a corner and in it, the way out, a segment entering it, its bounds', () => {
+  // A wedge along z: its floor at y 0, 6 wide, its two slopes meeting 4 up.
+  const n = 5, planes = [[0, -1, 0, 0], [4 / n, 3 / n, 0, 12 / n], [-4 / n, 3 / n, 0, 12 / n], [0, 0, 1, 10], [0, 0, -1, 10]];
+  const corners = [10, -10].flatMap((z) => [[3, 0, z], [-3, 0, z], [0, 4, z]]), wedge = makeSolid({ type: 'hull', center: [100, 0, 0], planes, corners });
+  near(wedge.extent, Math.hypot(4, 10));
+  near(solidGap(wedge, v(100, -7, 2)), 7); // under its floor
+  near(solidGap(wedge, v(100, 9, 0)), 5); // over its ridge: from the edge, not the 3 it is out of a slope
+  near(solidGap(wedge, v(106, -4, 13)), Math.hypot(3, 4, 3)); // off a corner
+  near(solidGap(wedge, v(100, 1, 0)), -1); // in it, its floor the nearest
+  const out = new Vector3();
+  near(solidOut(wedge, v(100, 0.5, 0), out), -0.5);
+  nearVec(out, v(0, -1, 0));
+  near(solidEntry(wedge, v(100, -10, 0), v(100, 10, 0), 0), 0.5);
+  near(solidEntry(wedge, v(100, -10, 0), v(100, 10, 0), 1), 0.45);
+  assert.equal(solidEntry(wedge, v(90, 4.5, 0), v(110, 4.5, 0), 0), null, 'over its ridge');
+  const min = v(1, 1, 1).multiplyScalar(Infinity), max = min.clone().negate();
+  solidBounds(wedge, min, max);
+  nearVec(min, v(97, 0, -10));
+  nearVec(max, v(103, 4, 10));
+});
+
+test('a sloped block a point is known to be too far from is told so, and is otherwise measured the same', () => {
+  const rng = createRng(5).fork('blocks'), p = new Vector3(), n = new Vector3(), m = new Vector3();
+  let skipped = 0;
+  for (const spec of BASTION.solids.filter((s) => s.type === 'hull').slice(0, 40)) {
+    const s = makeSolid(spec);
+    for (let i = 0; i < 200; i++) {
+      p.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).multiplyScalar(2 * s.extent).add(s.center);
+      const gap = solidOut(s, p, n), most = rng.range(1, 60), near = solidOut(s, p, m.set(0, 0, 0), most);
+      if (near === Infinity) { skipped++; assert.ok(gap >= most - 1e-9 && m.length() === 0, `${gap} off, ${most} asked`); } else assert.ok(Math.abs(near - gap) < 1e-9 && m.distanceTo(n) < 1e-9);
+    }
+  }
+  assert.ok(skipped > 100, `${skipped} left unmeasured`);
+});
+
+test('the way out of a sloped block at a point outside it is straight away from the nearest of it, off its edges and corners too', () => {
+  const rng = createRng(6).fork('ways'), p = new Vector3(), n = new Vector3();
+  let off = 0;
+  for (const spec of BASTION.solids.filter((s) => s.type === 'hull')) {
+    const s = makeSolid(spec);
+    for (let i = 0; i < 60; i++) {
+      p.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).multiplyScalar(1.2 * s.extent).add(s.center);
+      const gap = solidOut(s, p, n);
+      if (gap <= 0) continue;
+      off++;
+      const on = solidGap(s, p.addScaledVector(n, -gap));
+      assert.ok(Math.abs(on) < 1e-4, `${gap.toFixed(2)} back along the way out it is ${on.toFixed(3)} off`);
+    }
+  }
+  assert.ok(off > 1000, `${off} outside`);
 });

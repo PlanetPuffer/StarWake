@@ -60,7 +60,7 @@ test('a main battery lies on the point of a rival nearest abeam of it, fires wit
   const guns = Object.fromEntries(mainGuns(BASTION).map((g) => [g.name, g])), axis = new Vector3(0, 0, -1);
   const starboard = guns['main-shoulder-starboard'];
   const out = layOn(starboard, new Vector3(1100, 0, 0), axis);
-  assert.ok(out.clear && out.follows && Math.abs(out.yaw - 90 * DEG) < 25 * DEG);
+  assert.ok(out.clear && out.follows && Math.abs(out.yaw + Math.atan2(starboard.fwd.x, -starboard.fwd.z) - 90 * DEG) < 25 * DEG);
   const hidden = layOn(starboard, new Vector3(-1100, 0, 0), axis);
   assert.ok(!hidden.clear && !hidden.follows, 'the citadel is in its way to port');
   for (const g of mainGuns(MERIDIAN)) {

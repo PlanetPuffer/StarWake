@@ -3,7 +3,8 @@
 // to fly through, and the fittings on them, none standing more than a few units off a solid: plating and panel lines,
 // engine bands, antenna and sensor clusters, its guns (main batteries drawn over their own solids, point-defence mounts
 // and terrace batteries at their mount points) and its markings at its scale, with what each design has of its own (the
-// Meridian's ribs inside its rings and round its spokes, the Bastion's buttresses, keel ribs and its forge's rim).
+// Meridian's ribs inside its rings and round its spokes). A Bastion's hull is drawn by the ship kit (bastionship.js), its
+// plate worn as the bosses' (ironhull.js), and a Hive-ark's by its own (hiveark.js), over the solids they collide as.
 // All of it is merged into one geometry painted by vertex colour; its lights (engine mouths, bay lamps and glow,
 // running lights, strip lights, the Bastion's forge) into a second; and a Bastion's bay doors, each two halves that
 // slide apart into the decks over and under its bay as the sim opens it. Its windows, the insides of its bays, its
@@ -19,13 +20,14 @@
 // draws it has.
 import * as THREE from 'three';
 import { inOneGo } from '../core/steps.js';
+import { BASTION_DETAIL, bastionHulk } from './bastionship.js';
+import { asIron, asPlate, ironMaterial } from './ironhull.js';
 import { HIVE_DETAIL, createBreath, createIris, growthMaterial, hulkPieces } from './hiveark.js';
 import { addFill, FILL_FACING } from './fill.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../sim/capital.js';
 import { hullGap, hullOf, hullPoint } from '../sim/boss.js';
 import { APPROACH_RANGE } from '../sim/landing.js';
-import { basis } from '../gen/capitalplan.js';
 import { slideShare } from './arrival.js';
 import { lookOf } from './capitallook.js';
 import { BREACH, EMBER, FIRE_LIGHT, firePoints } from './breach.js';
@@ -67,7 +69,7 @@ const _back = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _c = new THREE.Color();
-const PLATED = new Set(['spine', 'keep', 'keel', 'terrace', 'prong', 'sponson', 'deck', 'bulkhead', 'engine', 'bridge']);
+const PLATED = new Set(['spine', 'deck', 'bulkhead', 'engine', 'bridge']);
 const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
 
 /** How far behind its spot a capital ship of `length` is drawn with `left` seconds of its arrival to go. */
@@ -87,6 +89,13 @@ function paint(g, color) {
   if (g.attributes.uv) g.deleteAttribute('uv');
   return g;
 }
+
+/** `g` with nothing on it that only a worn plate's shader reads (see ironhull.js). */
+function plain(g) {
+  for (const name of Object.keys(g.attributes)) if (!PLAIN.has(name)) g.deleteAttribute(name);
+  return g;
+}
+const PLAIN = new Set(['position', 'normal', 'color', 'aGun', 'aGlow']);
 
 /** Say of every vertex of `g` what `code` says (see batteries.js houseCode and barrelCode; 0: the hull). */
 function aGun(g, code) {
@@ -154,7 +163,7 @@ const spokeEnd = (spec) => spec.half[2] - LAYER;
  * would flicker into each other (on the whole ship, and on a broken one's sections).
  */
 function solidPieces(spec, sides, colors) {
-  const color = { core: colors.bay, spoke: colors.trim, engine: colors.trim, nozzle: colors.trim, bridge: colors.trim, keel: colors.trim, forge: colors.forge }[spec.part] ?? colors.hull;
+  const color = { core: colors.bay, spoke: colors.trim, engine: colors.trim, nozzle: colors.trim, bridge: colors.trim }[spec.part] ?? colors.hull;
   if (spec.part === 'spoke') return [seat(paint(block(spec.half[0], spec.half[1], spokeEnd(spec)), color), spec)];
   if (spec.part === 'core') return [seat(paint(block(spec.half[0], spec.half[1] - LAYER, spec.half[2] - LAYER), color), spec)];
   if (spec.type === 'box') return [seat(paint(block(...spec.half), color), spec)];
@@ -169,9 +178,9 @@ function solidPieces(spec, sides, colors) {
 }
 
 /**
- * The outward box faces that carry plating and panel lines: every side and top of the Meridian's spine blocks
- * and the Bastion's keep, keel, terraces, prongs and sponsons, their decks and bulkheads, the engine block and the
- * bridge (not the Meridian's core, whose faces the decks share), as `{ c, n, u, v, hu, hv, spec }`: its centre, outward
+ * The outward box faces that carry plating and panel lines: every side and top of the Meridian's spine blocks,
+ * its decks and bulkheads, the engine block and the
+ * bridge (not its core, whose faces the decks share), as `{ c, n, u, v, hu, hv, spec }`: its centre, outward
  * normal, the axes along it (u × v = n) and its half-sizes along them.
  */
 function outerFaces(plan) {
@@ -196,7 +205,7 @@ function plating(plan, ship, batch, colors) {
   let plates = 0;
   const panel = new THREE.Color(colors.panel);
   for (const f of outerFaces(plan)) {
-    const base = new THREE.Color(['bridge', 'engine', 'keel'].includes(f.spec.part) ? colors.trim : colors.hull);
+    const base = new THREE.Color(['bridge', 'engine'].includes(f.spec.part) ? colors.trim : colors.hull);
     const long = f.hu >= f.hv;
     const nu = Math.max(1, Math.round((2 * f.hu) / (long ? PLATE.long : PLATE.wide)));
     const nv = Math.max(1, Math.round((2 * f.hv) / (long ? PLATE.wide : PLATE.long)));
@@ -327,121 +336,6 @@ const MERIDIAN_DETAIL = {
   },
 };
 
-/** The ends of a box solid along each axis: [min, max]. */
-const extent = (s, i) => [s.center[i] - s.half[i], s.center[i] + s.half[i]];
-
-/**
- * A pale edge along the top and the foot of each of the Bastion's blocks, down its flanks and across its ends: graphite
- * takes no shape from the fill alone, so its edges draw it on the shaded side. A sponson is drawn as one block: its back
- * wall gives its ends' edges (its flank is inside its bays), its top deck only the top ones and its bottom deck only the
- * foot's, so no line crosses a bay's mouth.
- */
-function deckEdges(plan, batch) {
-  const c = new THREE.Color(plan.colors.edge);
-  for (const s of plan.solids.filter((d) => EDGED.has(d.part))) {
-    const [foot, top] = extent(s, 1), bay = s.part === 'deck' ? Math.sign(s.center[1] - plan.bays[0].center[1]) : 0;
-    for (const [y, end] of [[foot + 0.8, -1], [top - 0.8, 1]]) { // clear of the bronze over and under
-      if (bay && bay !== end) continue;
-      for (const side of [1, -1]) {
-        if (s.part !== 'sponson') flankMark(batch, c, side, s.center[0] + side * (s.half[0] + MARK), y, s.center[2], 0.8, s.half[2]);
-        if (s.part === 'prong' && side < 0) continue; // nothing drawn past its nose
-        batch.add(new THREE.Vector3(s.center[0], y, s.center[2] + side * (s.half[2] + MARK)), side > 0 ? AX : AY, side > 0 ? AY : AX, side > 0 ? s.half[0] : 0.8, side > 0 ? 0.8 : s.half[0], c);
-      }
-    }
-  }
-}
-const EDGED = new Set(['keep', 'keel', 'terrace', 'sponson', 'deck', 'engine', 'prong', 'bridge']);
-
-const BASTION_DETAIL = {
-  /**
-   * Its bronze markings: a band along the top of each terrace's flanks and of the keep's, two stripes down the upper
-   * terrace's top, a lintel over each bay's mouth, a band across each prong's nose and the citadel's face, and a hull
-   * code on each prong's outer flank.
-   */
-  markings(plan, sides, batch, colors) {
-    const c = new THREE.Color(colors.stripe);
-    for (const s of plan.solids.filter((d) => d.part === 'terrace' || d.part === 'keep')) {
-      const top = s.center[1] + s.half[1];
-      for (const side of [1, -1]) flankMark(batch, c, side, side * (s.half[0] + MARK), top - 3.5, s.center[2], 1.5, s.half[2] - 2);
-    }
-    const upper = Math.max(...plan.terraces.map((t) => t.top));
-    for (const s of plan.solids.filter((d) => d.part === 'terrace' && d.center[1] + d.half[1] === upper)) {
-      for (const x of [-40, 40]) batch.add(new THREE.Vector3(x, upper + MARK, s.center[2]), AZ, AX, s.half[2] - 4, 3, c);
-    }
-    for (const b of plan.bays) {
-      const side = b.open[0], edge = b.center[0] + side * b.half[0];
-      flankMark(batch, c, side, edge + side * MARK, b.center[1] + b.half[1] + 3, b.center[2], 1.25, b.half[2]);
-    }
-    deckEdges(plan, batch);
-    for (const s of plan.solids.filter((d) => d.part === 'prong' || d.part === 'bridge')) { // across its fore face, a layer over it (no plates there)
-      const [, top] = extent(s, 1), [front] = extent(s, 2);
-      batch.add(new THREE.Vector3(s.center[0], top - 13, front - LAYER), AY, AX, 2, s.half[0] - 4, c);
-    }
-    for (const s of plan.solids.filter((d) => d.part === 'prong')) {
-      const side = Math.sign(s.center[0]), x = s.center[0] + side * (s.half[0] + MARK), [front] = extent(s, 2);
-      for (let i = 0; i < 3; i++) flankMark(batch, c, side, x, s.center[1] - 5, front + 22 + i * 11, 15, 3.5); // three bars…
-      for (let i = 0; i < 4; i++) flankMark(batch, c, side, x, s.center[1] + 20, front + 58 + i * 9, 3.5, 3.5); // …and four blocks
-    }
-    return [];
-  },
-
-  /** Engine bands; buttresses down each terrace's flanks and ribs down the keel's; its forge's rim and ribs; masts and dishes on the citadel, prongs and engine block. */
-  structure(plan, quality, sides, colors) {
-    const out = [], high = quality === 'high';
-    const engine = engineBands(plan, sides, colors, out), [cx, cy, cz] = engine.center, ey = engine.half[1];
-    if (high) {
-      for (const s of plan.solids.filter((d) => d.part === 'terrace')) {
-        const [from, to] = extent(s, 2);
-        for (let z = from + 20; z <= to - 20; z += 40) for (const side of [1, -1]) out.push(paint(block(2, s.half[1] - 6, 2.5), colors.panel).translate(side * (s.half[0] + 2), s.center[1] - 2, z));
-      }
-      const keel = plan.solids.find((s) => s.part === 'keel'), [from, to] = extent(keel, 2);
-      for (let z = from + 15; z <= to - 15; z += 30) for (const side of [1, -1]) out.push(paint(block(1.5, keel.half[1] - 4, 2), colors.panel).translate(side * (keel.half[0] + 1.5), keel.center[1], z));
-    }
-    const forge = plan.solids.find((s) => s.part === 'forge'), [fx, fy, fz] = forge.center, rim = fy + forge.half;
-    out.push(paint(tube(forge.radius + 2, 1.5, sides, false), colors.trim).rotateX(Math.PI / 2).translate(fx, rim - 1.5, fz));
-    if (high) for (let k = 0; k < 16; k++) {
-      const a = (k * Math.PI) / 8;
-      out.push(paint(block(1.2, forge.half - 2, 1.2), colors.panel).translate(fx + Math.cos(a) * (forge.radius + 1), fy, fz + Math.sin(a) * (forge.radius + 1)));
-    }
-    const bridge = plan.solids.find((s) => s.part === 'bridge'), roof = bridge.center[1] + bridge.half[1];
-    for (const [x, z] of [[-14, -20], [-10, 10], [12, -28], [16, 22]]) mast(out, colors, x, roof, bridge.center[2] + z);
-    dish(out, colors, 0, roof, bridge.center[2] + 4);
-    for (const s of plan.solids.filter((d) => d.part === 'prong')) mast(out, colors, s.center[0], s.center[1] + s.half[1], extent(s, 2)[0] + 15);
-    for (const x of [-70, 70]) dish(out, colors, cx + x, cy + ey, cz);
-    return out;
-  },
-
-  /** Its lights: engine mouths, the bays' lamps and back walls, its forge's glowing crown and the canyon's glow round it, running lights at its sponsons' noses. */
-  lights(plan, sides, c) {
-    const out = [];
-    engineAndBayLights(plan, sides, c, out);
-    const forge = plan.solids.find((s) => s.part === 'forge'), [fx, fy, fz] = forge.center, floor = fy - forge.half;
-    const burning = (g) => { g.userData.keep = true; out.push(g); }; // alight for a finisher, whatever has fallen
-    burning(paint(new THREE.CircleGeometry(forge.radius - 3, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, fy + forge.half + LAYER, fz));
-    burning(paint(new THREE.RingGeometry(forge.radius + 1, forge.radius + 5, sides), c.forge).rotateX(-Math.PI / 2).translate(fx, floor + 2 * LAYER, fz)); // over the floor's plates
-    for (const z of [-40, 40]) for (const side of [1, -1]) burning(paint(block(27.5, LAYER, 1.5), c.forge).translate(fx + side * 72.5, floor + LAYER, fz + z));
-    for (const s of plan.solids.filter((d) => d.part === 'deck' && d.center[1] > plan.bays[0].center[1])) {
-      const side = Math.sign(s.center[0]), [, top] = extent(s, 1), [front] = extent(s, 2);
-      out.push(paint(block(LAYER, 1.5, 3), side > 0 ? c.starboard : c.port).translate(s.center[0] + side * (s.half[0] + 2 * LAYER), top - 4, front + 5)); // standing off its face
-    }
-    return out;
-  },
-
-  /** Where its marker lamps stand: at its prongs' noses, on the engine block's corners, its masts' tips and its sponsons' outer corners. */
-  lamps(plan) {
-    const out = [], lamp = (x, y, z) => out.push([x, y, z]);
-    for (const s of plan.solids.filter((d) => d.part === 'prong')) for (const dx of [-1, 1]) lamp(s.center[0] + dx * (s.half[0] - 6), s.center[1] + s.half[1] - 6, extent(s, 2)[0] - 0.1);
-    engineLamps(plan, lamp);
-    const bridge = plan.solids.find((s) => s.part === 'bridge'), roof = bridge.center[1] + bridge.half[1];
-    for (const [x, z] of [[-14, -20], [16, 22]]) lamp(x, roof + MAST + 0.8, bridge.center[2] + z); // on its masts' tips
-    for (const s of plan.solids.filter((d) => d.part === 'deck' && d.center[1] > plan.bays[0].center[1])) {
-      const side = Math.sign(s.center[0]), [, top] = extent(s, 1);
-      for (const z of extent(s, 2)) lamp(s.center[0] + side * (s.half[0] + 0.8), top - 1, z - Math.sign(z - s.center[2]) * 3);
-    }
-    return out;
-  },
-};
-
 /**
  * `material` with a fill (a plan's `fill`): a share of its own paint given off as light, most from what faces the view.
  * Space lights a shaded flank with next to nothing, so a dark hull's would show as black; this tells its faces, seams
@@ -489,13 +383,13 @@ function fillPatch(shader) { // one function for every fill, so they share one p
 }
 /** How bright a gun's lamps burn over its paint, as a kit ship's gun's do (raiderlook.js gunLook). */
 const LAMP_GLOW = 2;
-/** How much of its paint a fallen section keeps: the Bastion's graphite more, so it still reads as a hull. */
-const DEAD_PAINT = Object.freeze({ meridian: 0.3, bastion: 0.42, hiveark: 0.5 });
+/** How much of its paint a fallen section keeps. */
+const DEAD_PAINT = Object.freeze({ meridian: 0.3, bastion: 0.3, hiveark: 0.5 });
 /** …and how far its colour goes grey: a dead body keeps more of its own than a dead hull. */
 const DEAD_GREY = Object.freeze({ meridian: 0.85, bastion: 0.85, hiveark: 0.45 });
 function painted(material, fill, design, uniforms) {
-  const { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunPose } = uniforms;
-  material.userData.uniforms = { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunPose };
+  const { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunFwd, uGunPose } = uniforms;
+  material.userData.uniforms = { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunFwd, uGunPose };
   material.userData.dead = { value: DEAD_PAINT[design] };
   material.userData.deadGrey = { value: DEAD_GREY[design] };
   return filled(material, fill);
@@ -515,7 +409,9 @@ export function capitalSwatches() {
   const lamps = buildLamps([{ pos: [0, 0, 0], color: 0xffffff, size: 1, kind: 0, phase: 0, bay: -1 }], uniforms, 0);
   const flames = new THREE.InstancedMesh(flameGeometry(), flameMaterial(new THREE.Color(1, 1, 1)), 1);
   const grown = ['high', 'low'].map((quality) => new THREE.Mesh(box, growthMaterial(hullMaterial(0, 'hiveark', uniforms), quality)));
-  object.add(hull, doors, lights, windows, bays, lamps, flames, sleeve, ...grown);
+  const iron = new THREE.Mesh(asIron(box.clone()), ironMaterial(hullMaterial(0, 'bastion', uniforms), []));
+  const ironDoors = new THREE.InstancedMesh(iron.geometry, ironMaterial(doorMaterial(0xffffff, 0, 'bastion', uniforms), []), 1);
+  object.add(iron, ironDoors, hull, doors, lights, windows, bays, lamps, flames, sleeve, ...grown);
   return {
     object,
     dispose() {
@@ -524,6 +420,7 @@ export function capitalSwatches() {
       flames.geometry.dispose();
       lamps.geometry.dispose();
       box.dispose();
+      iron.geometry.dispose();
       for (const mesh of object.children) mesh.material.dispose();
     },
   };
@@ -592,15 +489,17 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high', colors = plan.colors, detail = DETAIL[plan.design];
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // its own frame
   const skin = quadBatch(), uniforms = lifeUniforms(plan, ship.hull), pieces = lookOf(plan.design, improved?.levels ?? {});
+  const worn = Boolean(plan.paints) && high; // its plate worn as the bosses' (see ironhull.js)
   if (detail.prepare) yield* detail.prepare(quality);
   // A living one is not a navy's plating: its whole hull is its own to draw (see hiveship.js), none of it from its solids.
-  const plates = high && !plan.living ? plating(plan, ship, skin, colors) : 0;
+  const own = Boolean(plan.living || plan.drawn); // its hull is its own to draw, not its solids'
+  const plates = high && !own ? plating(plan, ship, skin, colors) : 0;
   const mains = plan.living ? [] : mainGuns(plan);
   // A living one without its parts wears them all the same, its spitters' heads posed as a navy's mounts are.
   const bare = pd && plan.living ? detail.grown(plan, (i) => barrelCode(mains.length + i)) : null;
   yield;
   // A main battery is its gun's to draw, not its solids' (see gunsMesh).
-  const hullPieces = (plan.living ? [] : plan.solids).filter((s) => s.part !== 'turret' && s.part !== 'barrels').flatMap((s) => solidPieces(s, sides, colors));
+  const hullPieces = (own ? [] : plan.solids).filter((s) => s.part !== 'turret' && s.part !== 'barrels').flatMap((s) => solidPieces(s, sides, colors));
   hullPieces.push(...(bare?.hull ?? []));
   yield;
   // Its guns ride in the hull's mesh (see hullMesh): the far ones before the hull, the near ones after it.
@@ -612,15 +511,17 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   hullPieces.push(
     ...detail.markings(plan, sides, skin, colors),
     ...detail.structure(plan, quality, sides, colors),
-    ...pieces.hull.map((p) => lookPiece(p, colors)),
+    ...pieces.hull.map((p) => (worn ? asPlate(lookPiece(p, colors)) : lookPiece(p, colors))),
     skin.geometry(),
   );
   yield;
+  for (const g of [...hullPieces, ...nearGuns, ...farGuns]) if (worn) asIron(g); else plain(g);
   for (const g of hullPieces) if (!g.attributes.aGun) aGun(g, 0); // every piece alike, to merge
   for (const g of hullPieces) g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
   const group = new THREE.Group();
   group.name = 'capital';
-  const hull = hullMesh(farGuns, hullPieces, nearGuns, hullMaterial(plan.fill, plan.design, uniforms));
+  const paintwork = hullMaterial(plan.fill, plan.design, uniforms);
+  const hull = hullMesh(farGuns, hullPieces, nearGuns, worn ? ironMaterial(paintwork, detail.soot()) : paintwork);
   yield;
   const glow = lightsMaterial();
   const glows = [...detail.lights(plan, sides, colors), ...(bare?.lights ?? [])], added = [];
@@ -654,7 +555,7 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
     group.add(growth);
     yield;
   }
-  const doors = plan.doors.length ? doorMesh(plan, uniforms) : null;
+  const doors = plan.doors.length ? doorMesh(plan, uniforms, worn) : null;
   if (doors) group.add(doors);
   const flames = flameMesh(plan);
   flames.userData.specs = plan.engines;
@@ -703,9 +604,10 @@ function bayInsides(plan, pd, high, uniforms, reach) {
  * Its bay doors: each door two halves, upper and lower, one instanced mesh. Each is drawn a layer short of its mouth's
  * plane (see setDoors), so sliding open it passes a layer behind its decks' flanks, not in their plane.
  */
-function doorMesh(plan, uniforms) {
+function doorMesh(plan, uniforms, worn) {
   const [hx, hy, hz] = plan.doors[0].half;
-  const mesh = new THREE.InstancedMesh(block(hx - LAYER / 2, hy / 2, hz), doorMaterial(plan.colors.door, plan.fill, plan.design, uniforms), plan.doors.length * 2);
+  const leaf = block(hx - LAYER / 2, hy / 2, hz), paintwork = doorMaterial(plan.colors.door, plan.fill, plan.design, uniforms);
+  const mesh = new THREE.InstancedMesh(worn ? asPlate(leaf) : leaf, worn ? ironMaterial(paintwork, []) : paintwork, plan.doors.length * 2);
   mesh.name = 'doors';
   mesh.frustumCulled = false;
   mesh.userData.specs = plan.doors;
@@ -731,11 +633,12 @@ export function setDoors(group, shares) {
   mesh.instanceMatrix.needsUpdate = true;
 }
 
-/** A broken Hive-ark's hull `piece`, scorched, its middle `mid` (in the whole ship's frame) at the mesh's own. */
-function scorchedHulk(piece, quality, mid) {
-  return hulkPieces(piece, quality).map((g) => {
+/** The hull a broken ship's section of `spec` (one of its solids) is of, scorched, its middle `mid` (in the whole ship's frame) at the mesh's own. */
+function scorchedHulk({ piece, design }, quality, mid) {
+  const burnt = design === 'bastion'; // its own to char, end by end
+  return (burnt ? bastionHulk : hulkPieces)(piece, quality).map((g) => {
     const color = g.attributes.color;
-    for (let i = 0; i < color.array.length; i++) color.array[i] *= SECTION_SCORCH;
+    if (!burnt) for (let i = 0; i < color.array.length; i++) color.array[i] *= SECTION_SCORCH;
     return g.translate(-mid[0], -mid[1], -mid[2]);
   });
 }
@@ -745,20 +648,28 @@ function scorchedHulk(piece, quality, mid) {
  * solids drawn as on the whole ship, in `colors` darkened by fire, its fittings and lights gone, in `material` (a
  * vertex-coloured one). Its batteries stay as they lay when it broke (`lay`: see createCapitals' layOf). A section
  * that is a whole hull of the Hive-ark (its solids name it) is drawn as that hull was, `mid` where it sat on the ship.
- * One mesh.
+ * One mesh, made in one go, or by sectionMeshSteps in steps (see core/steps.js).
  */
-export function buildSectionMesh(solids, colors, material, quality = 'high', lay = null, mid = [0, 0, 0]) {
+export const buildSectionMesh = (...of) => inOneGo(sectionMeshSteps(...of));
+export function* sectionMeshSteps(solids, colors, material, quality = 'high', lay = null, mid = [0, 0, 0]) {
   const sides = SIDES[quality] ?? SIDES.high;
   const burnt = Object.fromEntries(Object.entries(colors).map(([k, c]) => [k, new THREE.Color(c).multiplyScalar(SECTION_SCORCH).getHex()]));
   const gunCorners = [], ofGuns = new Set();
-  const pieces = solids[0].piece ? scorchedHulk(solids[0].piece, quality, mid) : solids.flatMap((s) => {
-    if (s.part !== 'turret' && s.part !== 'barrels') return solidPieces(s, sides, burnt);
+  /** The batteries of `list` (their drums and their barrels), as they lay. */
+  const gunsOf = (list) => list.flatMap((s) => {
     const plan = CAPITAL_PLANS[s.design], gun = mainGuns(plan).find((m) => m.name === s.mount);
     return sectionGun(s, plan, gun, quality === 'high', SECTION_SCORCH).map(({ name, geometry }) => {
-      ofGuns.add(geometry);
+      ofGuns.add(plain(geometry));
       return lay ? poseSolid(geometry, s, lay.plan, lay.pose, name) : geometry;
     });
   });
+  const pieces = [];
+  if (solids[0].piece) {
+    pieces.push(...scorchedHulk(solids[0], quality, mid));
+    yield;
+    pieces.push(...gunsOf(solids.filter((s) => s.mount)));
+    yield;
+  } else pieces.push(...solids.flatMap((s) => (s.mount ? gunsOf([s]) : solidPieces(s, sides, burnt))));
   const mesh = new THREE.Mesh(mergeGeometries(pieces), material);
   mesh.name = 'section';
   pieces.reduce((at, g) => {

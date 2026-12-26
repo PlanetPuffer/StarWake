@@ -138,7 +138,7 @@ export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head ha
 
 const Y = new Vector3(0, 1, 0);
 const NOSE = new Vector3(0, 0, -1);
-const SQRT3 = Math.sqrt(3); // a solid grown by a pad along each of its axes reaches up to this many pads farther out
+export const SQRT3 = Math.sqrt(3); // a solid grown by a pad along each of its axes reaches up to this many pads farther out
 const _m = new Matrix4();
 const _q = new Quaternion();
 const _v = new Vector3();
@@ -217,24 +217,35 @@ export function hullOf(plan) {
 
 /** The most solids to a cluster (see clustersOf). */
 export const CLUSTER_MOST = 6;
-/** A cluster's sphere is grown by this in a test, so rounding never passes over a solid its own sphere would reach. */
+/** A cluster's box is grown by this in a test, so rounding never passes over a solid that would be met. */
 export const CLUSTER_SLACK = 1e-6;
 
 /**
- * A hull's solids in clusters of near ones, each held in a sphere, so a test far from a cluster's sphere passes its
- * solids over without measuring them (a capital's hull is 47 to 65 solids): `{ leaves, of }`, each leaf `{ center,
- * radius, solids }` (no more than CLUSTER_MOST), `of[i]` the leaf of the hull's solid `i`. Split in halves along the way
- * their centres spread most, until each half is small enough. Made when first asked for, and again once the hull's
- * solids change (a door, see capitaldoors.js, clears `hull.clusters`).
+ * A hull's solids in clusters of near ones, each held in a box, so a test far from a cluster's box passes its
+ * solids over without measuring them (a capital's hull is 47 to 173 solids): `{ leaves, nodes }`, each leaf `{ min,
+ * max, spread, solids, at }` (no more than CLUSTER_MOST), `at` its solids' places in the hull's list. Split in
+ * halves along the way their centres spread most, until each half is small enough. `nodes`: every part of that splitting
+ * in its own box, a whole (its `solids` null) before its halves, the leaves among them: a test that does not reach one
+ * goes on at `nodes[past]`, over all it holds. Made when first asked for, and again once the hull's solids change (a door,
+ * see capitaldoors.js, clears `hull.clusters`).
  */
 export function clustersOf(hull) {
   if (hull.clusters) return hull.clusters;
-  const leaves = [];
+  const leaves = [], nodes = [];
   const split = (list) => {
-    if (list.length <= CLUSTER_MOST) {
-      leaves.push(leafOf(list));
-      return;
+    const node = { min: null, max: null, spread: 1, solids: null, at: null, past: 0 };
+    nodes.push(node);
+    if (list.length > CLUSTER_MOST) {
+      const [a, b] = halve(list);
+      Object.assign(node, { min: a.min.clone().min(b.min), max: a.max.clone().max(b.max), spread: Math.max(a.spread, b.spread) });
+    } else {
+      Object.assign(node, leafOf(list));
+      leaves.push(node);
     }
+    node.past = nodes.length;
+    return node;
+  };
+  const halve = (list) => {
     const lo = new Vector3(Infinity, Infinity, Infinity), hi = new Vector3(-Infinity, -Infinity, -Infinity);
     for (const s of list) {
       lo.min(s.center);
@@ -242,23 +253,44 @@ export function clustersOf(hull) {
     }
     const size = hi.sub(lo), axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
     const sorted = [...list].sort((p, q) => p.center[axis] - q.center[axis]), half = sorted.length >> 1;
-    split(sorted.slice(0, half));
-    split(sorted.slice(half));
+    return [split(sorted.slice(0, half)), split(sorted.slice(half))];
   };
   split(hull.solids);
-  const of = hull.solids.map((s) => leaves.findIndex((l) => l.solids.includes(s)));
-  return (hull.clusters = { leaves, of });
+  const place = new Map(hull.solids.map((s, i) => [s, i]));
+  for (const leaf of leaves) leaf.at = leaf.solids.map((s) => place.get(s));
+  return (hull.clusters = { leaves, nodes });
 }
 
-/** A cluster of `solids`: the sphere round their centres' box's middle that holds every one. */
+/** A cluster of `solids`: the box, in the hull's frame, that holds every one, and the most a pad grows one past it (see solids.js solidSpread). */
 function leafOf(solids) {
-  const lo = new Vector3(Infinity, Infinity, Infinity), hi = new Vector3(-Infinity, -Infinity, -Infinity);
-  for (const s of solids) {
-    lo.min(s.center);
-    hi.max(s.center);
+  const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
+  for (const s of solids) solidBounds(s, min, max);
+  return { min, max, spread: Math.max(...solids.map(solidSpread)), solids };
+}
+
+/**
+ * The solids of `hull` the segment a -> b (in its own frame; a point, where they are one) comes within `pad` of, each grown by it
+ * along its own axes as shipHit grows it, by their places in the hull's list, lowest first (into `out`, a list kept for it, from its start): how
+ * many. Every solid a point of it is within `pad` of is among them.
+ */
+export function solidsAlong(hull, a, b, pad, out) {
+  const { nodes } = clustersOf(hull), grown = pad + CLUSTER_SLACK, grow = grown * SQRT3;
+  let found = 0; // never out.length: a list emptied and pushed to is made again
+  for (let k = 0; k < nodes.length;) {
+    const node = nodes[k], { solids } = node, reached = boundsEntry(node.min, node.max, a, b, pad * node.spread + CLUSTER_SLACK);
+    work.solids++;
+    k = reached ? k + 1 : node.past; // nowhere near these: past all it holds
+    if (!reached || !solids) continue;
+    work.solids += solids.length;
+    for (let n = 0; n < solids.length; n++) {
+      const s = solids[n], at = node.at[n];
+      if (!reachesSphere(a, b, s.center, s.extent + grow) || solidEntry(s, a, b, grown) === null) continue;
+      let j = found++;
+      for (; j > 0 && out[j - 1] > at; j--) out[j] = out[j - 1];
+      out[j] = at;
+    }
   }
-  const center = lo.add(hi).multiplyScalar(0.5);
-  return { center, radius: Math.max(...solids.map((s) => center.distanceTo(s.center) + s.extent)), solids };
+  return found;
 }
 
 /** A point `local` of the ship's own frame, in the world (into `out`). */
@@ -290,13 +322,19 @@ export function toLocal(ship, p, out) {
 }
 
 /**
- * How far `p` is outside a ship with a hull (negative inside): from its nearest solid. A solid whose extent puts it no
- * nearer than one already measured is not measured.
+ * How far `p` is outside a ship with a hull (negative inside): from its nearest solid. A solid whose extent, or whose
+ * cluster's box, puts it no nearer than one already measured is not measured.
  */
 export function hullGap(ship, p) {
   toLocal(ship, p, _v);
+  const { nodes } = clustersOf(ship.hull);
   let gap = Infinity;
-  for (const s of ship.hull.solids) if (_v.distanceTo(s.center) - s.extent < gap) gap = Math.min(gap, solidGap(s, _v));
+  for (let k = 0; k < nodes.length;) {
+    const node = nodes[k], out = _a.copy(_v).clamp(node.min, node.max).distanceTo(_v);
+    const passed = out > Math.max(gap, 0) + CLUSTER_SLACK; // nothing in its box is nearer
+    k = passed ? node.past : k + 1;
+    if (!passed && node.solids) for (const s of node.solids) if (_v.distanceTo(s.center) - s.extent < gap) gap = Math.min(gap, solidGap(s, _v, gap));
+  }
   return gap;
 }
 
@@ -314,12 +352,13 @@ export function nearHull(ship, p, pad) {
 /**
  * How far `p` is outside one of a ship's hull solids (negative inside), with the way out of it at `p`, in the world,
  * into `normal`: straight away from the solid outside it, out through its nearest face inside it (see solids.js).
- * Infinity, unmeasured and `normal` untouched, when its extent puts it `within` or farther from `p`.
+ * Infinity, unmeasured and `normal` untouched, when its extent, or the face `p` is furthest out of, puts it `within` or farther from `p`.
  */
 export function solidContact(ship, solid, p, normal, within = Infinity) {
   toLocal(ship, p, _v);
   if (_v.distanceTo(solid.center) - solid.extent >= within) return Infinity;
-  const gap = solidOut(solid, _v, normal);
+  const gap = solidOut(solid, _v, normal, within);
+  if (gap === Infinity) return gap;
   normal.applyQuaternion(ship.flight.quaternion);
   return gap;
 }
@@ -460,12 +499,13 @@ export function shipHit(ship, p0, p1, pad, scale) {
   if (!boundsEntry(h.min, h.max, _a, _b, pad * h.spread)) return null;
   let best = null;
   const grow = pad * SQRT3;
-  const { leaves } = clustersOf(h);
-  work.solids += leaves.length;
-  for (let k = 0; k < leaves.length; k++) {
-    const leaf = leaves[k];
-    if (!reachesSphere(_a, _b, leaf.center, leaf.radius + grow + CLUSTER_SLACK)) continue; // nowhere near these
-    const { solids } = leaf;
+  const { nodes } = clustersOf(h);
+  for (let k = 0; k < nodes.length;) {
+    const node = nodes[k], { solids } = node;
+    work.solids++;
+    const reached = boundsEntry(node.min, node.max, _a, _b, pad * node.spread + CLUSTER_SLACK);
+    k = reached ? k + 1 : node.past; // nowhere near these: past all it holds
+    if (!reached || !solids) continue;
     work.solids += solids.length;
     for (let i = 0; i < solids.length; i++) {
       const s = solids[i];

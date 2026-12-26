@@ -6,10 +6,12 @@ import * as THREE from 'three';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { heavy, pointDefence } from '../gen/shipkit/guns.js';
 import { gunLook } from './raiderlook.js';
+import { batteryFit, mainBattery } from '../gen/capitals/works.js';
+import { ironAttributes, ironNormalized, ironPaints } from './ironhull.js';
 
 const BEHIND_PIVOT = 9;       // a main battery's barrels hinge this far over its foot (capitalplan.js gunSolids)…
 const MAIN = 15, SQUAT = { compact: 0.8, hegemony: 0.74 }; // …it is drawn at MAIN times the family's measures, its height this share of that (the Compact's low house filling its hit drum)…
-const REACH = 70, APART = 7;  // …its muzzles this far ahead and its outer barrels this far either side (mainguns.js SPREAD)
+const REACH = 70, APART = 7;  // …its muzzles this far ahead and its outer barrels this far either side (mainguns.js ASIDE)
 const DEEP = 0.7;             // …and its house this share of its length, so it stays by its hit drum
 const MUZZLE = 1.185;         // a mount's muzzles are this many times its size ahead of it
 const HIGHEST = 6;            // no mount stands higher over its hull than this, as none did: nothing is drawn far off a ship's solids
@@ -50,25 +52,25 @@ function bake(key, plan, fine, draw, raise = 0) {
   draw(k);
   const g = k.finish(), { position, normal, slot, part, lit } = g.attributes;
   // The Meridian's plates are its hull's pale grey, so its blue is not all there is of a gun on a pale ship.
-  const { paints } = gunLook({ ...plan.partColors, patch: plan.design === 'meridian' ? plan.colors.hull : plan.partColors.body });
+  const { paints } = plan.paints ? { paints: ironPaints(plan) } : gunLook({ ...plan.partColors, patch: plan.design === 'meridian' ? plan.colors.hull : plan.partColors.body });
   const color = new Float32Array(position.count * 3), glow = new Float32Array(position.count);
   const corners = { ring: [], house: [], barrels: [] };
   for (let v = 0; v < position.count; v++) {
-    const name = SLOTS[slot.getX(v)], lamp = name === 'lamp', shade = lamp ? 1 : 0.45 + 0.55 * lit.getX(v);
+    const name = SLOTS[slot.getX(v)], lamp = name === 'lamp', shade = lamp || plan.paints ? 1 : 0.45 + 0.55 * lit.getX(v);
     paints[name].toArray(color, v * 3);
     for (let c = 0; c < 3; c++) color[v * 3 + c] *= shade;
     glow[v] = lamp ? 1 : 0;
     const p = part.getX(v);
     corners[p < 0 ? 'ring' : k.parts[p].on < 0 ? 'house' : 'barrels'].push(v);
   }
-  const of = { position: position.array, normal: normal.array, color, aGlow: glow };
+  const of = { position: position.array, normal: normal.array, color, aGlow: glow, ...(plan.paints && ironAttributes(g)) };
   const out = Object.fromEntries(Object.entries(corners).map(([name, at]) => {
     if (!at.length) return [name, null];
     const piece = new THREE.BufferGeometry();
     for (const [attribute, from] of Object.entries(of)) {
-      const size = attribute === 'aGlow' ? 1 : 3, array = new Float32Array(at.length * size);
+      const size = from.length / position.count, array = new from.constructor(at.length * size);
       at.forEach((v, i) => { for (let c = 0; c < size; c++) array[i * size + c] = from[v * size + c]; });
-      piece.setAttribute(attribute, new THREE.BufferAttribute(array, size));
+      piece.setAttribute(attribute, new THREE.BufferAttribute(array, size, ironNormalized(attribute)));
     }
     const stands = piece.attributes.position;
     for (let v = 0; v < stands.count; v++) if (name !== 'ring' || stands.getY(v) > 0) stands.setY(v, stands.getY(v) + raise);
@@ -80,7 +82,9 @@ function bake(key, plan, fine, draw, raise = 0) {
   return out;
 }
 
-const mainBake = (plan, fine) => bake('main', plan, fine, (k) => {
+/** Battery `gun` (mainguns.js) of `plan`, by the unit its plan stands it to, or the common one: its pieces about its foot. */
+const mainBake = (plan, gun, fine) => (gun.unit ? bake(`main ${gun.unit} ${gun.foot}`, plan, fine, (k) => k.place([0, 0, 0], gun.unit, () => mainBattery(k, sideOf(plan), gun.foot))) : commonBake(plan, fine));
+const commonBake = (plan, fine) => bake('main', plan, fine, (k) => {
   const side = sideOf(plan), up = MAIN * SQUAT[side];
   k.place([0, 0, 0], [MAIN, up, MAIN], () => heavy(k, side, { axis: BEHIND_PIVOT / up, long: REACH / MAIN, xs: [-APART / MAIN, 0, APART / MAIN], back: 0, deep: DEEP, masts: false }));
 });
@@ -108,9 +112,12 @@ function coded(piece, code) {
 export const gunPieces = (mounts) => mounts.flatMap(({ pieces, foot, up, fwd, house, barrels }) => [[pieces.ring, 0], [pieces.house, house], [pieces.barrels, barrels]]
   .filter(([piece]) => piece).map(([piece, code]) => coded(stood(piece, foot, up, fwd), code)));
 
+/** How high battery `gun`'s barrels hinge over its foot. */
+const riseOf = (gun) => (gun.unit ? batteryFit(gun.unit).rise : BEHIND_PIVOT);
+
 /** `plan`'s main batteries (`mains`: mainguns.js mainGuns), `fine` or far, coded by `house(i)` and `barrels(i)`. */
 export const mainPieces = (plan, mains, fine, house, barrels) => gunPieces(mains.map((m, i) => (
-  { pieces: mainBake(plan, fine), foot: m.pivot.clone().addScaledVector(m.up, -BEHIND_PIVOT), up: m.up, fwd: m.fwd, house: house(i), barrels: barrels(i) })));
+  { pieces: mainBake(plan, m, fine), foot: m.pivot.clone().addScaledVector(m.up, -riseOf(m)), up: m.up, fwd: m.fwd, house: house(i), barrels: barrels(i) })));
 
 /** `plan`'s bare mounts (`mounts`: pointguns.js pointMounts), from slot `first`. */
 export const mountPieces = (plan, mounts, first, fine, house, barrels) => gunPieces(mounts.map((m, i) => (
@@ -122,10 +129,10 @@ export const mountPieces = (plan, mounts, first, fine, house, barrels) => gunPie
  * batteries.js poseSolid.
  */
 export function sectionGun(spec, plan, gun, fine, scorch) {
-  const baked = mainBake(plan, fine), drum = spec.part === 'turret';
+  const baked = mainBake(plan, gun, fine), drum = spec.part === 'turret';
   const foot = new THREE.Vector3(...spec.center);
   if (drum) foot.addScaledVector(gun.up, -spec.half);
-  else foot.addScaledVector(gun.fwd, -spec.half[2]).addScaledVector(gun.up, -BEHIND_PIVOT);
+  else foot.addScaledVector(gun.fwd, -spec.half[2]).addScaledVector(gun.up, -riseOf(gun));
   return (drum ? [['ring', baked.ring], ['house', baked.house]] : [['barrels', baked.barrels]]).map(([name, piece]) => {
     const g = stood(piece, foot, gun.up, gun.fwd);
     g.deleteAttribute('aGlow');

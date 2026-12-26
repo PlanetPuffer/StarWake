@@ -55,8 +55,17 @@ test('the phase line says the battle and how it is won', () => {
 test(`a battle's ships are marked by their jobs, both sides', nearest first, at most ${JOB_MARKS}; only the rival's breakers and raiders have an arrow`, () => {
   const sim = battleSector(), KIND = { BOMBER: 'bomb', BREAKER: 'break', RAIDER: 'raid' };
   const sides = new Set(), words = new Set();
-  let most = 0;
-  fly(sim, 330, () => {
+  fly(sim, CAPITAL_ARRIVAL + 0.5);
+  const { fleet } = sim.home;
+  let most = 0, aegis = fleet.hangar.find((g) => g.job === 'navy');
+  assert.ok(aegis, 'your Aegis aboard');
+  fly(sim, 330, (ev) => {
+    // Your Aegis goes with your first group: when its commander finds room for it (often late, or never) is commander.test.js's.
+    if (aegis && ev.type === 'groupAway' && ev.capital === fleet.cap.id) {
+      fleet.hangar = fleet.hangar.filter((g) => g !== aegis);
+      fleet.leaving.ships.push(...aegis.ships);
+      aegis = null;
+    }
     const marked = jobMarks(sim);
     most = Math.max(most, marked.length);
     for (const { ship, ours, word, arrow } of marked) {

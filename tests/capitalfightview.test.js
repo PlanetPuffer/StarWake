@@ -8,12 +8,13 @@ import * as THREE from 'three';
 import { Quaternion, Vector3 } from 'three';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { buildCapitalMesh, buildSectionMesh, createCapitals } from '../src/render/capital.js';
-import { CORE_GLOW, createCapitalFight } from '../src/render/capitalfight.js';
+import { CORE_GLOW, createCapitalFight, fireSpots } from '../src/render/capitalfight.js';
 import { MAX_LANES } from '../src/render/lanes.js';
 import { LANE_TIME } from '../src/sim/broadside.js';
 import { hullOf, shipHit } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { BREAKUP_TIME, BROADSIDE_DAMAGE } from '../src/sim/capitalfight.js';
+import { makeSolid, solidGap } from '../src/sim/solids.js';
 import { DT, arena, controls, run } from './simkit.js';
 
 /** Effects that only count what they are asked for. */
@@ -39,7 +40,7 @@ function colorsOf(object) {
 
 const hexOf = (h) => new THREE.Color(h).getHex();
 
-test('each capital is drawn in its own colours: the Meridian ivory and azure, the Bastion graphite and bronze', () => {
+test('each capital is drawn in its own colours: the Meridian ivory and azure, the Bastion iron grey and orange', () => {
   const meridian = colorsOf(buildCapitalMesh(MERIDIAN, 'low')), bastion = colorsOf(buildCapitalMesh(BASTION, 'low'));
   assert.ok(meridian.has(hexOf(MERIDIAN.colors.hull)) && meridian.has(hexOf(MERIDIAN.colors.stripe)));
   assert.ok(bastion.has(hexOf(BASTION.colors.hull)) && bastion.has(hexOf(BASTION.colors.stripe)));
@@ -133,4 +134,11 @@ test('an exposed core glows; once broken up the capital\'s mesh gives way to its
   assert.equal(fight.podsOut, 0);
   fight.dispose();
   assert.equal(root.children.length, root.children.filter((o) => o.name === 'capital').length, 'nothing of the fight left');
+});
+
+test('a broken capital burns on its faces, not inside it', () => {
+  for (const plan of [MERIDIAN, BASTION]) for (const spec of plan.solids) {
+    const solid = makeSolid(spec);
+    for (const p of fireSpots([spec])) assert.ok(Math.abs(solidGap(solid, p)) < 0.01, `${plan.name}'s ${spec.part}: a fire ${solidGap(solid, p).toFixed(1)} off its face`);
+  }
 });

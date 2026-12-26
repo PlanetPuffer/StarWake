@@ -190,7 +190,7 @@ export const fair = (e) => sound(e) && !e.grounded && !e.friendly && !e.terms;
  */
 export const spares = (w, e) => e.fenced && (w.carrier ?? null) !== null;
 /** Fair game for wingman `w`: fair, not a ship it spares, nor one it `leaves` (the Shepherd's pack: see pack.js), nor a Swarm's command drone while you do not fight the Swarm (`unled`, see droneswarm.js). */
-const fairFor = (w, e) => fair(e) && !spares(w, e) && !e.unled && !w.leaves?.(e) && !(w.bought && e.mount?.host.capital); // a bought ship can break no part of a capital's
+const fairFor = (w, e) => !(w.bought && e.mount?.host.capital) && fair(e) && !spares(w, e) && !e.unled && !w.leaves?.(e); // a bought ship can break no part of a capital's
 
 /**
  * Whether `e` is yours to take: a bounty's ace or an intercept's courier (see intercept.js). A wingman goes for one only
@@ -573,9 +573,8 @@ function strikeFoe(w, sim) {
   if (t && huntable(w, t, sim)) return t;
   let best = null, bestD = Infinity;
   for (const e of sim.enemies) {
-    if (!fairFor(w, e) || yoursToTake(e)) continue;
     const d = e.flight.position.distanceTo(p.flight.position);
-    if (d < bestD) [best, bestD] = [e, d];
+    if (d < bestD && fairFor(w, e) && !yoursToTake(e)) [best, bestD] = [e, d]; // the cheap test first
   }
   return best;
 }
