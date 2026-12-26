@@ -135,7 +135,7 @@ function meridianItems(plan) {
     const rail = route([[s * 84.4, y, -51 - 5 * car], [s * 84.4, y, 56 - 5 * car]], 6, { dwell: 4, away: 4 });
     items.push(on('tram', s, rail, share + (s < 0 ? 0.25 : 0), false, { lamp: car ? -1 : 1 }));
   }
-  items.push(...[[40, -95], [-48, 72], [60, 178], [-62, 262]].map(([x, z]) => crew([x, backAt(x, z) + 2.4, z], [0, 1, 0])), crew([146.6, -4, 334], [1, 0, 0]), crew([-146.6, -4, 318], [-1, 0, 0]));
+  items.push(...[[40, -95], [-48, 72], [60, 178], [-62, 226]].map(([x, z]) => crew([x, backAt(x, z) + 2.4, z], [0, 1, 0])), crew([146.6, -4, 334], [1, 0, 0]), crew([-146.6, -4, 318], [-1, 0, 0]));
   return items;
 }
 

@@ -356,37 +356,49 @@ The four battle tests that were red: the weak hands' share is counted over forty
 - **No big gun bears on a rival straight below** (above).
 - **About 6 guns a volley against 8 before** (above).
 
-## Built: the Talon's hull (step 3, first part; not finished)
+## Built: the Talon's hull (step 3; its death in pieces, its guns' lift and its film are still to come)
 
-The Meridian's plan, solids and drawing are one set of stations (`src/gen/capitals/talonhull.js`): 228 solids. What serves both navies' ships was lifted out of the Bastion's files: `fit.js`, `armour.js`, `loft.js` and `render/platedship.js`. The finisher runs past the three shells by name (`plan.shells`, `lane`, `slot`); each shell tears off as a piece of its own. The shield's radii are the plan's (`shield`).
+The Meridian's plan, solids and drawing are one set of stations (`src/gen/capitals/talonhull.js`): 198 solids (the Bastion has 180). What serves both navies' ships was lifted out of the Bastion's files: `fit.js`, `armour.js`, `loft.js` and `render/platedship.js`. The finisher runs past the three shells by name (`plan.shells`, `lane`, `slot`); each shell tears off as a piece of its own. The shield's radii are the plan's (`shield`).
 
 **Where it left the table**
 
 - The fore keel battery stands at 0, -105, -164: at the table's place no shell is, and it was sunk in the hull.
 - The small guns on the lips hang low on them, lean down (one out to two down) and stand off the plate. Square abeam they did twice the old ship's damage to a raider (445 against 218), and leaning without standing off they were blind: a shot starts 4 off the mount, which was inside the plate.
-- The fore upper pair stands at z -305, not -279: its barrels met the first shell.
-- The shutters stand open always. When they should open is still not settled.
+- The fore upper pair stands at z -305, not -279: its barrels met the first shell. The after pair stands further out and aft (58 to a side, z 292), and the after keel battery lower on its foot, so that all six bear on a ship abeam.
+- **The shutters are shut while it cruises and in the dock,** and draw back over 2.5 s once a fight is on: an enemy near it, a raid on it, a fleet battle until it is at rest with no rival left. Each is three leaves that rise on their rams and run forward to lie stacked flat on the shell. What is solid is the open pose always. Raised lids over a well held ships; now nothing stands over one, a well's walls lean out, and `tests/capitalplan.test.js` looks over the whole hull for a place with too few ways straight out.
+- Its plate is dressed by the plan's `plating`: broader panels, fainter lines and a third of the wear the Bastion's has, for the ivory and calm of the approved picture.
+- Each triangle is marked with the shell it goes with as it is drawn (`k.tag`), so a torn shell leaves nothing and takes nothing of the rest.
 
-**Measured, old ship against new, same seeds** (small guns' damage a raid; the two rows marked * are from a few edits before the last, and have to be taken again)
+**Mended in the code both ships share**
+
+- `boardBay` (`world.js`): a capital turning as it crawls could step a bay's mouth past a ship coming in to land.
+- `hullAvoidance` (`capital.js`): a fighter bound straight at the wall between two shelves was pushed up and down by equal shares and held on into it. What of the pushes is lost so turns it along the hull instead.
+
+**Measured, old ship against new, same seeds** (raids: the middle of 12, sector 8; small guns' damage beside it)
 
 | | Old | New |
 |---|---|---|
-| Raid, stock, seconds and damage | 111, 218 | 101, 172 |
-| Raid, half | 74, 109 | 70, 125 |
-| Raid, maxed | 52, 94 | 62, 94 |
-| Raid, missiles | 49, 94 | 60, 86 |
-| Raid, scatter gun | 128, 234 (hull 331) | **not finished in 900 s in most seeds** (hull 24,353); 142, 94 (hull 557) * |
-| `raidband` | in its bands | the same figures |
-| Cover landed a second, drifting / braked | 1.258 / 1.595 | 1.188 / 1.248 |
-| Main batteries that bear abeam / straight below, of 6 | 6 / 4 | 5 / 4 |
-| Finisher, all ships | 1 pass, 17 to 30 s | 1 or 2 passes, 12 to 39 s, all finished |
-| Raid fighters lost to its own hull, 10 raids * | 4 of 94 | 18 of 114 (the Bastion: 21 of 106) |
+| Raid, stock, seconds and damage | 111, 218 | 98, 195 |
+| Raid, half | 74, 109 | 68, 101 |
+| Raid, maxed | 52, 94 | 61, 86 |
+| Raid, missiles | 49, 94 | 57, 86 |
+| Raid, scatter gun | 128, 234 (hull 331) | 91, 94 (hull 420) |
+| `raidband` | in its bands | in its bands (gunned 1.026, 0.906, 0.906) |
+| Main batteries that bear abeam / ahead / astern / above / below, of 6 | 6 / 6 / 3 / 4 / 4 | 6 / 4 / 3 / 6 / 6 |
+| Raid fighters lost to its hull, 10 raids | 4 of 94 | 4 of 88 |
+| Fleet battles as the Compact, average / weak pilot, of 80 | 52 / 30 | 39 / 26 |
+| Fleet battles as the Hegemony, average / weak pilot, of 80 | 35 / 14 | 42 / 16 |
+| Fleet battles, nobody flying, Compact / Hegemony, of 60 | 49 / 18 | 45 / 10 |
 
-The old ship in fleet battles, for the next step: 72 of 120 average, 47 of 120 weak, 23 of 30 with nobody flying. **Not measured on the new one:** fleet battles, `improvedwins`, `callhome` as a figure, `gpuframe`, and the perf and depth tests.
+`improvedwins`, average pilot, 384 battles a side: Compact 55.2% as built and 57.0% improved, Hegemony 54.4% and 65.1%, both within the limit (the Hegemony's by less than chance allows for). GPU time a frame on High, old and new: battle 5.3 and 5.3 ms, full battle 6.0 and 6.0, raid 5.5 and 5.5, a raid close up 5.7 and 6.1. `capitalperf` and `fleetperf` pass.
 
-**Open, in order**
+A maxed raid is slower at the bays: 27 to 29 s are spent on them against 16 to 19, for the shells' lips hide them from a ship above or below, while the emitters fall sooner (16 s against 22). Moving a fire-control node (seven places tried) did not mend it.
 
-1. **A ship can be wedged under an open shutter,** in the corner between it and the shoulder. The scatter gun's scripted pilot stays there. The shape has to change or be filled, then the raids taken again.
-2. **Tests that fail** and were left asking what they asked: `batteries`, `broadsidelanes` (one after battery, behind the bridge, does not bear), `capitalbodies` (it needs more than 400 s round a planet), `capitalcrew`, `capitalfight`, `capitalfightview`, `capitalfinisher` (the lane is 21 clear, the test asks 40; this design asked 16), `capitallife`, `capitalplan`, `capitalscramble` (a dart is lost on the hull), `capitalview`, `cruiser`, `landing`, `partsfit`.
-3. **Darts fly into the hull as they leave their bays,** on both navies' ships.
-4. The death in pieces, the guns to 75 degrees, the film.
+**Open**
+
+1. Raids by a maxed pilot and with missiles are 16 to 17% slower than on the old ship.
+2. A Compact pilot of average skill wins fewer fleet battles in this ship, 39 of 80 against 52. Why is not looked into.
+3. `capitalbodies` needs more than its 400 s for this ship to pass a planet: 420 s, never held, for its stern is wider than its bow and it turns wider.
+4. Tests that fail: `capitalbodies` (above); `capitaldepth` (3: faces that flicker, among them the blue bands on the bow and the ports under the keel shells); `capitalguard` (its gun platforms do not fire at a ship 90 over one); `callhome` (no wingman is hurt enough to call: 1 run of 52 against 4 of 32 before `hullAvoidance` was mended); `battlehud`, `enemysquad` and `gateclear` (failed before this part too, not looked into).
+5. Not measured: `callhome` as a figure, small guns' cover close in, load time.
+6. The death in pieces, the guns to 75 degrees, the film.
