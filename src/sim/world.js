@@ -2949,7 +2949,7 @@ export function createSim({
       if (segmentSphereHit(fl.prev, fl.flight.position, t.flight.position, t.radius + FLARE_TOUCH) === null) return;
       if (fl.threat && t.latch) shed(t); // a leech or a rider
       const at = fl.flight.position.clone();
-      hurt(t, fl.damage * (fl.owner === 'player' ? 1 : kitDamage(fl.from)), at, _w.copy(fl.prev).sub(t.flight.position).normalize(), credit(fl.owner), null, fl.fromId);
+      hurt(t, fl.damage * (fl.owner === 'player' ? 1 : kitDamage(fl.from)), at, _w.copy(fl.prev).sub(t.flight.position).normalize(), credit(fl.owner), null, fl.fromId, 1, false, fl.flight.velocity);
       flareOut(fl, true);
     });
   }
@@ -5413,7 +5413,7 @@ export function createSim({
    * hull; one on its weak point, a part that passes its hits on, does `weak` times as much to its hull. An Organ's sound goes `pastShield`: past an aegis bubble too. A capital's part under its ring's shield (see capitalraid.js
    * shielded), and a bay behind its door anything but open (behindDoor), takes none: in a fleet battle what keeps it closed takes the
    * hit in its place (keeperOf). A jammed gear takes none, and one a
-   * hit would break jams what it drives instead (see jamGear). `vel`: how a bolt or a missile flew as it met it, for the piece its line goes on through (see losePiece); a blast's or a beam's is from whoever fired it.
+   * hit would break jams what it drives instead (see jamGear). `vel`: the way a bolt, a missile, an arc's leap or a flare flew as it met it, for the piece its line goes on through (see losePiece); a blast's or a beam's is from whoever fired it.
    */
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false, vel = null) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in

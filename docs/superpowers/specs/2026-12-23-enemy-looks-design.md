@@ -411,6 +411,9 @@ What differs from the design, and the rulings:
 - **The hull covers a piece by the whole line of the shot**, not by five points along it as in the trial: those let a shot from above
   take the belly turret through the hull (94 of them in 160 fights, now 17). The engines come off as often as in the trial (81, from 83).
   So fewer pieces come off than the table above says: a gunboat loses 0.16 at average hands and 0.53 at good ones, from 0.34 and 0.86.
+- **A bolt's, a missile's, an arc's or a flare's line is the way it flew**, whoever fired it and wherever they are by then; a blast's or a beam's
+  is from whoever set it off. The trial took every one from where its shooter is, so a missile that came round to the engine did nothing to it.
+- **A ship the Bloom fuses in the fight** keeps what it lost, is drawn grown over without it, and loses no more.
 - **A piece's share is of the hull the ship has now**, so an elite's pieces are tougher by as much as it is.
 - **A boss's own gunboats lose pieces too**; the trial left them out.
 - **A frigate with a kit** launches one kind of missile from the whole ship, not one from each rack: with a rack gone every other

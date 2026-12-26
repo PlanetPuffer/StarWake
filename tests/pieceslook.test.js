@@ -11,6 +11,7 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { createActors } = await import('../src/render/actors.js');
 const { get, specOf } = await import('../src/render/kitbuild.js');
+const { createDamageLook } = await import('../src/render/damagelook.js');
 const { overgrow } = await import('../src/gen/fusion.js');
 const { createRng } = await import('../src/core/rng.js');
 const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 5000);
@@ -97,6 +98,20 @@ test('its stump smokes with its hull whole, and only once it has lost something'
   shed(it, 'pod');
   it.frame(180); // the chunk's own smoke, and the burst's, are gone
   assert.ok(smoke() > 0);
+});
+
+test('a lost gun’s smoke stays thin, however fast the ship flies', () => {
+  const it = seen('gunboat'), fly = (name, wait) => {
+    it.ship.pieces.list.forEach((p) => { p.off = p.name === name; });
+    it.ship.pieces.lost = 1;
+    let puffs = 0;
+    const effects = { room: () => true, sparks() {}, damageSmoke() { puffs++; } }, look = createDamageLook(effects), entry = { ship: it.ship, mesh: it.actors.meshOf(it.ship) };
+    it.ship.flight.velocity.set(0, 0, -90);
+    for (let t = 0; t < wait; t += DT) look.update(entry, DT);
+    return puffs / wait;
+  };
+  assert.ok(Math.abs(fly('engine', 4) - 40) < 3);
+  assert.ok(Math.abs(fly('turret0', 4) - 16) < 2);
 });
 
 test('with one engine gone it leans to that side; with both, neither way', () => {

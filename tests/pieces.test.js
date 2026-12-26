@@ -224,10 +224,22 @@ test('the piece is the one its own line goes on through, whoever fired it and wh
   assert.deepEqual(from((sim, shot) => sim.ordnance.spawn({ ...shot, kind: 'missile', turnRate: 0, speed: 400, owner: 'player' })), [['engine', 'player']], 'a missile');
 });
 
-test('an arc, told at the ship’s middle, takes no turret through the hull', () => {
-  const { ship } = facing('gunboat', [0, 0, 300]);
-  assert.equal(pieceHit(ship, PLACE.clone().add(new Vector3(0, 0, -200)), PLACE), null);
-  assert.notEqual(pieceHit(ship, PLACE.clone().add(new Vector3(0, -200, 0)), PLACE)?.name, 'turret0');
+test('an arc’s leap, told at the ship’s middle, goes in the way it leapt: never a turret through the hull', () => {
+  const { sim, ship } = facing('gunboat', [0, 0, 300]);
+  assert.equal(pieceHit(ship, PLACE.clone().add(new Vector3(0, 200, -200)), PLACE)?.name, 'turret0', 'its line starts where it comes in, on the deck');
+  strip(ship);
+  const [x, , z] = ship.plan.pivots[2].at, below = sim.spawnEnemy('dart', PLACE.clone().add(new Vector3(x, -40, z)), new Quaternion(), 1);
+  const hold = () => {
+    ship.flight.position.copy(PLACE); ship.flight.quaternion.identity(); ship.flight.velocity.set(0, 0, 0);
+    below.flight.position.copy(PLACE).add(new Vector3(x, -40, z)); below.flight.velocity.set(0, 0, 0); below.dmg.hull = below.dmg.hullMax = 1e6;
+    sim.player.flight.position.copy(PLACE).add(new Vector3(0, 200, 300)); // you over it, the leap from under it
+  };
+  hold();
+  const at = below.flight.position.clone();
+  sim.projectiles.spawn({ pos: at.clone().add(new Vector3(0, -20, 0)), vel: new Vector3(0, 400, 0), damage: ship.dmg.hullMax * 0.5, owner: 'player', life: 0.2, radius: 0.6, source: sim.player.id, leaps: 1, leap: 100, falloff: 0.8, hits: [] });
+  const off = [];
+  for (let i = 0; i < 10; i++) { hold(); sim.step(DT, controls(sim)); off.push(...sim.drainEvents().filter((e) => e.type === 'pieceOff').map((e) => e.piece)); }
+  assert.deepEqual(off, ['turret2']);
 });
 
 test('a ship dying of the hit sheds nothing: it is a wreck', () => {
