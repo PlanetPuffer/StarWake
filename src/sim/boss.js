@@ -138,7 +138,7 @@ export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head ha
 
 const Y = new Vector3(0, 1, 0);
 const NOSE = new Vector3(0, 0, -1);
-const SQRT3 = Math.sqrt(3); // a solid grown by a pad along each of its axes reaches up to this many pads farther out
+export const SQRT3 = Math.sqrt(3); // a solid grown by a pad along each of its axes reaches up to this many pads farther out
 const _m = new Matrix4();
 const _q = new Quaternion();
 const _v = new Vector3();
@@ -267,6 +267,27 @@ function leafOf(solids) {
   return { min, max, spread: Math.max(...solids.map(solidSpread)), solids };
 }
 
+/**
+ * The solids of `hull` in the clusters the segment a -> b (in its own frame; a point, where they are one) comes within `pad` of, by
+ * their places in its list, lowest first (into `out`): every solid a point of it is within `pad` of is among them.
+ */
+export function solidsAlong(hull, a, b, pad, out) {
+  const { nodes } = clustersOf(hull);
+  out.length = 0;
+  for (let k = 0; k < nodes.length;) {
+    const node = nodes[k], reached = boundsEntry(node.min, node.max, a, b, pad * node.spread + CLUSTER_SLACK);
+    work.solids++;
+    if (reached && node.solids) for (let n = 0; n < node.at.length; n++) {
+      let j = out.push(node.at[n]) - 1;
+      for (; j > 0 && out[j - 1] > node.at[n]; j--) out[j] = out[j - 1];
+      out[j] = node.at[n];
+    }
+    k = reached ? k + 1 : node.past; // nowhere near these: past all it holds
+  }
+  work.solids += out.length;
+  return out;
+}
+
 /** A point `local` of the ship's own frame, in the world (into `out`). */
 export function hullPoint(ship, local, out) {
   return out.copy(local).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
@@ -296,13 +317,19 @@ export function toLocal(ship, p, out) {
 }
 
 /**
- * How far `p` is outside a ship with a hull (negative inside): from its nearest solid. A solid whose extent puts it no
- * nearer than one already measured is not measured.
+ * How far `p` is outside a ship with a hull (negative inside): from its nearest solid. A solid whose extent, or whose
+ * cluster's box, puts it no nearer than one already measured is not measured.
  */
 export function hullGap(ship, p) {
   toLocal(ship, p, _v);
+  const { nodes } = clustersOf(ship.hull);
   let gap = Infinity;
-  for (const s of ship.hull.solids) if (_v.distanceTo(s.center) - s.extent < gap) gap = Math.min(gap, solidGap(s, _v, gap));
+  for (let k = 0; k < nodes.length;) {
+    const node = nodes[k], out = _a.copy(_v).clamp(node.min, node.max).distanceTo(_v);
+    const passed = out > Math.max(gap, 0) + CLUSTER_SLACK; // nothing in its box is nearer
+    k = passed ? node.past : k + 1;
+    if (!passed && node.solids) for (const s of node.solids) if (_v.distanceTo(s.center) - s.extent < gap) gap = Math.min(gap, solidGap(s, _v, gap));
+  }
   return gap;
 }
 

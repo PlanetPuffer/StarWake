@@ -174,7 +174,7 @@ import { createDome, liveSources, powerLost, stepDome, strainDome } from './dome
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossForm, isShut, phaseReached, shutInto, solidContact, createMount,
-  createTrail, emitterOf, follow, mawOf, hullBounds, hullEntry, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, shotRadius,
+  createTrail, emitterOf, follow, mawOf, hullBounds, hullEntry, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, shotRadius, solidsAlong,
   toLocal,
 } from './boss.js';
 import {
@@ -628,6 +628,7 @@ const _n = new Vector3();
 const _g = new Vector3();
 const _near = [];
 const _own = new Vector3(); // pushOutOfHull's: the ship in its host's frame
+const _touched = []; // and the hull's solids near it, by their places in it
 const _lo = new Vector3();
 const _hi = new Vector3();
 const _home = new Vector3();
@@ -9374,14 +9375,21 @@ export function createSim({
     const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
     if (!nearHull(host, pos, minD)) return;
     toLocal(host, pos, _own); // once, and again once it has been pushed
-    for (const solid of host.hull.solids) {
+    const { solids } = host.hull;
+    solidsAlong(host.hull, _own, _own, minD, _touched);
+    for (let k = 0; k < _touched.length; k++) {
+      const solid = solids[_touched[k]];
       if (_own.distanceTo(solid.center) - solid.extent >= minD) continue;
       const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
       if (ship.parent !== host.id && !softBay(ship, host, minD) && !charging(host)) crash(ship, impact);
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
+      const from = _touched[k];
       toLocal(host, pos, _own);
+      solidsAlong(host.hull, _own, _own, minD, _touched); // where it was pushed to, the solids past this one
+      k = -1;
+      while (k + 1 < _touched.length && _touched[k + 1] <= from) k++;
     }
   }
 

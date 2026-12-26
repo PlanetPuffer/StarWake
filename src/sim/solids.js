@@ -34,13 +34,15 @@ export function makeSolid(spec) {
 }
 
 /**
- * The faces of the hull `spec`, four numbers each, and one square across each axis at its furthest corner where it has none:
+ * The faces of the hull `spec`, four numbers each, and one square across each axis at its furthest corner where it has none there
+ * (one that lies further out touches nothing of it):
  * they cut nothing off it, but keep it, grown by a pad, within its bounds grown by as much, however sharp its corners.
  */
 function squared({ planes, corners }) {
   const all = planes.map((p) => [...p]);
   for (let c = 0; c < 3; c++) for (const way of [1, -1]) {
-    if (!planes.some((p) => p[c] * way > 1 - 1e-9)) all.push([0, 1, 2].map((k) => (k === c ? way : 0)).concat(Math.max(...corners.map((p) => p[c] * way))));
+    const most = Math.max(...corners.map((p) => p[c] * way));
+    if (!planes.some((p) => p[c] * way > 1 - 1e-9 && p[3] <= most + 1e-9)) all.push([0, 1, 2].map((k) => (k === c ? way : 0)).concat(most));
   }
   return Float64Array.from(all.flat());
 }

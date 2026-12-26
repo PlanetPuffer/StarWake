@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { CHUNK_MOST, eachMet, shotChunks } from '../src/sim/broadphase.js';
-import { CLUSTER_MOST, clustersOf, hullOf, nearHull, shipHit, toLocal } from '../src/sim/boss.js';
-import { solidBounds, solidEntry, solidOut } from '../src/sim/solids.js';
+import { CLUSTER_MOST, clustersOf, hullGap, hullOf, nearHull, shipHit, solidsAlong, toLocal } from '../src/sim/boss.js';
+import { solidBounds, solidEntry, solidGap, solidOut } from '../src/sim/solids.js';
 import { hullAvoidance } from '../src/sim/capital.js';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 
@@ -109,6 +109,29 @@ test("a fighter's push off a capital's hull, by its clusters, is what feeling ev
       if (want.lengthSq() > 0) felt++;
     }
     assert.ok(felt > 100, `some paths felt the hull: ${felt}`);
+  }
+});
+
+test("a hull's distance, and the solids by a path or a point, by its clusters, are what measuring every solid gives", () => {
+  const rng = createRng(14).fork('gap');
+  for (const plan of [MERIDIAN, BASTION]) {
+    const ship = hulled(plan, point(rng, 200), new Quaternion().setFromAxisAngle(point(rng, 1).normalize(), rng.range(0, 6))), { solids } = ship.hull;
+    let inside = 0, passed = 0;
+    for (let k = 0; k < 3000; k++) {
+      const p = point(rng, 450).add(ship.flight.position), at = toLocal(ship, p, new Vector3()), gaps = solids.map((s) => solidGap(s, at));
+      const gap = hullGap(ship, p), reach = rng.range(2, 40);
+      assert.equal(gap, Math.min(...gaps));
+      if (gap < 0) inside++;
+      const to = toLocal(ship, p.clone().add(point(rng, 60)), new Vector3()), by = solidsAlong(ship.hull, at, to, reach, []), here = solidsAlong(ship.hull, at, at, reach, []);
+      for (const list of [by, here]) assert.ok(list.every((i, j) => j === 0 || i > list[j - 1]), "in the hull's order, each once");
+      solids.forEach((s, i) => {
+        if (gaps[i] <= reach) assert.ok(here.includes(i) && by.includes(i), 'one within reach is among them');
+        if (solidEntry(s, at, to, reach) !== null) assert.ok(by.includes(i), 'and one the path comes within reach of');
+      });
+      passed += solids.length - here.length;
+    }
+    assert.ok(inside > 30, `some points in it: ${inside}`);
+    assert.ok(passed > 3000 * solids.length * 0.5, 'most solids passed over');
   }
 });
 
