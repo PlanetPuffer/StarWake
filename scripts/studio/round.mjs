@@ -65,7 +65,7 @@ export function row(models, sizes, names, pose, aspect, fov = 17, high = 115) {
   const tall = Math.max(...names.map((n) => sizes[n].y)), half = halfHeight(fov, aspect);
   const away = Math.max((all * 0.52) / (half * aspect), (tall * 0.65) / half);
   const at = [0, high + (pose.up ?? 0) + tall / 2, 0];
-  return { things, look: at, eye: add(at, [away + (fov > 17 ? all * 0.06 : 0), away * 0.04, 0]), fov, near: [[0, 0], all], clear: true };
+  return { things, look: at, eye: add(at, [away + (fov > 17 ? all * 0.06 : 0), away * 0.04, 0]), fov, near: [[0, 0], all], clear: fov > 17 };
 }
 /** As the pilot meets it: `seat` off, above and behind, the middle of the screen. */
 export function seated(models, sizes, name, pose, yaw, seat) {

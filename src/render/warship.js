@@ -265,7 +265,6 @@ export function createWarship(design, { paints = {} } = {}) {
   return {
     design, object, hull, flame, fittings, pose, fires,
     brace: u.uBrace.value, // the light in its seams as its hull braces
-    state, // what its moving parts are posed by: a design with dials of its own (`rest`, those at rest) has them here
     /** How it flies, for its hull to move by, over `dt`; and that as it stands, eased. */
     fly(want, dt) { easeState(state, want, dt, calm()); },
     flying: state,

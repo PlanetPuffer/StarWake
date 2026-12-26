@@ -144,6 +144,19 @@ for (const w of every) {
   });
 }
 
+test('a knee shot out, or a walker killed, with a foot in the air: the step ends, and nothing jumps', () => {
+  for (const w of every) for (let i = 0; i < w.legs.hips.length; i++) for (const kill of [false, true]) {
+    const g = placeGait(createGait(w), hills(8), 30, -20, 1.1);
+    for (let s = 0; s < 2000 && !(g.legs[i].t > 0.3 && g.legs[i].t < 0.7); s++) stepGait(g, 1 / 60, hills(8), 9);
+    assert.ok(g.legs[i].t < 1, `${w.id} never lifts foot ${i}`);
+    if (kill) fell(g); else breakKnee(g, i);
+    let most = 0;
+    for (let s = 0; s < 300; s++) { const was = [...g.legs[i].ankle]; stepGait(g, 1 / 60, hills(8), 0); most = Math.max(most, Math.hypot(...was.map((v, k) => v - g.legs[i].ankle[k]))); }
+    assert.ok(g.legs.every((l) => l.t >= 1), `${w.id} leg ${i} still in the air`);
+    assert.ok(most < 6, `${w.id} leg ${i} jumps ${most.toFixed(1)} in a frame`);
+  }
+});
+
 test('a gun turned at a target looks at it from its mouth, or as near as it can turn', () => {
   for (const w of every) for (const gun of w.guns) {
     const g = placeGait(createGait(w), hills(8), 30, -20, 1.1), aim = { yaw: 0, pitch: 0, run: 0 }, at = [0, 0, 0], way = [0, 0, 0];

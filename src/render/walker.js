@@ -19,7 +19,7 @@ function turnVector(q, out) {
 
 /** Leg `ship` stood as `leg` of a gait is: its hip, knee and ankle where they are, its foot flat on its sole. */
 function poseLeg(ship, { hip, knee, ankle, sole, strut, face }) {
-  const s = ship.state.leg;
+  const s = ship.flying.leg;
   _z.set(hip[0] - knee[0], hip[1] - knee[1], hip[2] - knee[2]).normalize();
   _d.set(ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]).normalize();
   _x.crossVectors(_z, _d).normalize(); // the way the knee's pin lies: the shin folds under, away from the thigh's outer face
@@ -53,7 +53,7 @@ export function createWalker(id, { side = WALKERS[id].side } = {}) {
   let lost = 0;
   const gather = () => { fires.length = 0; for (const s of ships) fires.push(...s.fires); };
   for (const g of plan.guns) if (body.fittings[g.name]) body.fittings[g.name].yaw = g.rest;
-  for (const l of legs) { l.state.leg = { bend: 0, strut: 0, foot: [0, 0, 0] }; l.fittings.knee.heat = 1; }
+  for (const l of legs) { l.flying.leg = { bend: 0, strut: 0, foot: [0, 0, 0] }; l.fittings.knee.heat = 1; }
   body.pose();
   return {
     plan, object, body, legs, fires,
@@ -105,7 +105,7 @@ export function posedWalker(id, { side } = {}) {
     run(sunk, ground);
     if (fallen) { fell(g); w.wreck(); run(fallen, ground); }
     raiseFoot(g, stamp ? stampLeg : -1, stamp); stepGait(g, 0, ground);
-    for (const { name, yaw = 0 } of w.body.design.fittings) Object.assign(w.body.fittings[name], { open: 0, heat: 0, yaw, pitch: 0, kick: 0 }, fit[name.replace(/-\d+$/, '')], fit[name]);
+    for (const { name, yaw = 0 } of w.body.design.fittings) Object.assign(w.body.fittings[name], { open: 0, heat: 0, yaw, pitch: 0, kick: 0, spent: 0, run: 0 }, fit[name.replace(/-\d+$/, '')], fit[name]);
     w.body.pose();
     w.near(near);
     w.follow(g);
@@ -113,4 +113,3 @@ export function posedWalker(id, { side } = {}) {
   set();
   return { object: w.object, set, walker: w };
 }
-export { UNIT };

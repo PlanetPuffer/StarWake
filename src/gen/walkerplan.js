@@ -53,7 +53,7 @@ export const WALKERS = deepFreeze({
     gait: { stride: 36, swing: 0.2, order: [0, 0.4, 0.8, 0.2, 0.6], lift: 13 },
     guns: [
       ...ringOf(5, 34, 18, 0.3 + Math.PI / 5).map((at, i) => { const rest = -(0.3 + ((i + 0.5) / 5) * 2 * Math.PI); return { name: `turret-${i + 1}`, kind: 'turret', at, mouths: [[-3.4, 5.8, -32], [3.4, 5.8, -32]], rest: Math.atan2(Math.sin(rest), Math.cos(rest)), arc: 1.3, dip: 0.3, lift: 1.3 }; }),
-      { name: 'flak', kind: 'flak', at: [0, 63, 0], mouths: [[-23, 0, -9], [-23, 0, 3], [23, 0, -9], [23, 0, 3]], rest: 0, arc: Math.PI, dip: 0.1, lift: 1.3 },
+      { name: 'flak', kind: 'flak', at: [0, 63, 0], mouths: [[-25.4, 0, -26], [-20.6, 0, -26], [20.6, 0, -26], [25.4, 0, -26]], rest: 0, arc: Math.PI, dip: 0.1, lift: 1.3 },
     ],
     missiles: Array.from({ length: 5 }, (_, i) => { const a = 0.3 + (i / 5) * 2 * Math.PI; return [Math.sin(a) * 14, 101, -Math.cos(a) * 14]; }),
     hatches: ringOf(2, 27, 21.5, 0.3 + Math.PI / 2),
@@ -78,7 +78,9 @@ export const WALKERS = deepFreeze({
 });
 function deepFreeze(o) { if (o && typeof o === 'object') { Object.values(o).forEach(deepFreeze); Object.freeze(o); } return o; }
 
-/** How far `gun` lifts, looking `yaw`. */
+/** How far `gun` dips, looking `yaw`: one under its bridge less to the sides, where its legs are. */
+export const dipOf = (gun, yaw) => (gun.under === undefined ? gun.dip : gun.dip * (0.55 + 0.45 * Math.cos(yaw) ** 2));
+/** How far it lifts. */
 export const liftOf = (gun, yaw) => (gun.under === undefined ? gun.lift : gun.under + (gun.lift - gun.under) * Math.cos(yaw) ** 4);
 
 /** Whose is which: each side's own in half its meetings, the other two a quarter each. */
@@ -90,7 +92,7 @@ export const legRadii = ({ bulk }) => ({ thigh: 5.6 * bulk, shin: 6.4 * bulk });
 
 /**
  * What the sim starts walker `id` from: `radius` a ball about its middle that holds all of it standing, the barrel left
- * out; `targets` ({ name, leg, hull, radius, at }), a knee's place its leg's as walkergait.js stands it, the core's in the
+ * out; `targets` ({ name, leg, hull, radius, at }), a knee's `at` null, its place its leg's `knee` as walkergait.js stands it, the core's in the
  * body's frame; `solids` the body's, as sim/solids.js makeSolid reads them; `legs` the radii of a leg's two bones, solid from
  * hip to knee and from knee to ankle; `barrel`, on the siege gun, a cylinder that lies along gun 0 from its pivot.
  */
@@ -99,7 +101,7 @@ export function planWalker(id) {
   return {
     walker: id, name: w.name, radius: Math.hypot(w.stand, Math.max(...w.legs.feet.map((f) => Math.hypot(...f)))) + w.legs.reach,
     targets: [
-      ...w.legs.hips.map((at, leg) => ({ name: `knee-${leg + 1}`, leg, hull: KNEE_HULL, radius: w.legs.knee, at })),
+      ...w.legs.hips.map((_, leg) => ({ name: `knee-${leg + 1}`, leg, hull: KNEE_HULL, radius: w.legs.knee, at: null })),
       { name: 'core', leg: null, hull: CORE_HULL, radius: w.core.radius, at: w.core.at },
     ],
     solids: w.body.map(({ yaw, upright, ...s }) => ({ ...s, turn: upright ? TIPPED.clone() : yaw ? new Quaternion().setFromAxisAngle(UP, yaw) : null })),

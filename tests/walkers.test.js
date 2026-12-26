@@ -4,8 +4,8 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { get } from '../src/render/kitbuild.js';
-import { WALKERS, planWalker } from '../src/gen/walkerplan.js';
-import { breakKnee, createGait, placeGait, stepGait } from '../src/gen/walkergait.js';
+import { WALKERS, liftOf, planWalker } from '../src/gen/walkerplan.js';
+import { breakKnee, createGait, mouthOf, placeGait, stepGait } from '../src/gen/walkergait.js';
 import { WALKER_DESIGNS } from '../src/gen/walkers/index.js';
 import { UNIT, WALKER_PAINTS } from '../src/gen/walkers/shared.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
@@ -48,14 +48,17 @@ for (const [id, { body, leg }] of Object.entries(WALKER_DESIGNS)) {
     for (const n of ['core', 'house', 'hatch-1', 'hatch-2']) assert.ok(names.has(n), n);
     const { geometry, parts, acts } = shapeOf(body), { position, part, act } = geometry.attributes, moves = createMoves(parts), p = new Vector3();
     assert.equal(new Set(acts.slice(1).map((a) => a.dial)).size, names.size, 'a fitting nothing is drawn of');
-    for (const [yaw, pitch] of [[0, 0], [0.2, 0.18]]) for (const g of w.guns) for (const m of g.mouths) {
+    for (const [yaw, pitch] of [[0, 0], [0.2, 0.18], [0, 1.2]]) for (const g of w.guns) for (const m of g.mouths) {
+      if (pitch > liftOf(g, yaw)) continue;
       const fittings = Object.fromEntries(body.fittings.map((f) => [f.name, { open: 0, yaw: (f.yaw ?? 0) + yaw, pitch, kick: 0 }]));
       moves.set({ ...restState(), fittings });
-      const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), g.rest + yaw).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch));
-      const [x, y, z] = m, hinge = g.hinge ?? y, at = new Vector3(x, y - hinge, z).applyQuaternion(turn).add(new Vector3(0, hinge, 0)).add(new Vector3(...g.at));
+      const at = new Vector3(), out = [0, 0, 0];
+      mouthOf({ m: [1, 0, 0, 0, 1, 0, 0, 0, 1], pos: [0, 0, 0] }, g, { yaw: g.rest + yaw, pitch }, g.mouths.indexOf(m), out, [0, 0, 0]);
+      at.fromArray(out);
       let near = Infinity;
       for (let v = 0; v < position.count; v++) if (part.getX(v) >= 0 && (act.getX(v) < 0 || act.getY(v) !== WHEN.gone)) near = Math.min(near, moves.carry(p.fromBufferAttribute(position, v), part.getX(v)).multiplyScalar(UNIT).distanceTo(at));
-      assert.ok(near < 10, `${g.name}'s mouth is ${near.toFixed(1)} from anything drawn, turned ${yaw}`);
+      assert.ok(near < (g.kind === 'great' ? 6 : 4), // (the great gun's is the middle of a wide bore)
+        `${g.name}'s mouth is ${near.toFixed(1)} from anything drawn, turned ${yaw}, ${pitch}`);
     }
   });
 
@@ -87,14 +90,14 @@ for (const [id, { body, leg }] of Object.entries(WALKER_DESIGNS)) {
       walker.object.updateMatrixWorld(true);
       g.legs.forEach((l, i) => {
         const ship = walker.legs[i], moves = createMoves(parts);
-        moves.set(ship.state); m.copy(ship.object.matrixWorld);
+        moves.set(ship.flying); m.copy(ship.object.matrixWorld);
         const drawn = (v, on) => moves.carry(p.set(...v), on).applyMatrix4(m);
         const [a, b] = [w.legs.thigh / UNIT, w.legs.shin / UNIT];
         assert.ok(drawn([0, 0, -a], -1).distanceTo(new Vector3(...l.knee)) < 0.01);
         assert.ok(drawn([0, 0, -a - b], foot).distanceTo(new Vector3(...l.ankle)) < 0.01, 'its ankle');
         const sole = drawn([0, 0, -a - b - w.legs.sole / UNIT], foot).clone(), want = new Vector3(...l.ankle).addScaledVector(new Vector3(...l.sole), -w.legs.sole);
         assert.ok(sole.distanceTo(want) < 0.05, `its sole is ${sole.distanceTo(want).toFixed(2)} off`);
-        assert.ok(ship.state.leg.bend < 0, 'its knee bends the wrong way');
+        assert.ok(ship.flying.leg.bend < 0, 'its knee bends the wrong way');
       });
     }
     walker.dispose();

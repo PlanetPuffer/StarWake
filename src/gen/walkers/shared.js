@@ -14,7 +14,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Each side's walkers: muted war paint over dark steel, one worn colour, its windows; what is lit to be shot burns the same amber on all. */
-const LIT = { lamp: 0xff9a2e, fire: 0xff5a1c };
+const LIT = { lamp: 0xff9a2e, fire: 0xfff0d8 }; // (`fire` is the core white hot: a walker has no engines)
 export const WALKER_PAINTS = Object.freeze({
   hegemony: { body: 0xa39b92, accent: 0xb04a3c, patch: 0x857f78, dark: 0x4a4b52, metal: 0x989693, flesh: 0x9a8f7c, vein: 0xffc88a, soot: 0x0a0a0b, ...LIT }, // iron, oxblood, sand
   compact: { body: 0xaaaca6, accent: 0x3f5f8e, patch: 0x858a8c, dark: 0x353c47, metal: 0x7f868c, flesh: 0xc9c4b4, vein: 0xbfe2ff, soot: 0x0a0b0d, ...LIT },  // pale stone, slate blue
@@ -105,14 +105,17 @@ export function wreckedRing(k, r) {
 
 // ---------- the core ----------
 
-/** The core, `r` round and `h` high on the origin, in a cage: dark till the house falls open, then lit, and as it is about to vent, white. */
+/** The core, `r` round and `h` high on the origin, in a cage: dark till the house falls open, then lit, and as it is about to vent (`spent`, 0 to 1), its amber goes from it band by band and it is white hot. */
 export function core(k, rig, name, r, h) {
   stack(k, [[-0.3, ngon(10, r * 1.2)], [0.06, ngon(10, r * 1.1)]], { paint: 'dark', ends: [null, 'metal'] });
   rig.act(name, {}, () => {
-    stack(k, [[0.06, ngon(12, r * 0.5)], [h * 0.22, ngon(12, r * 0.78)], [h * 0.74, ngon(12, r * 0.78)], [h * 0.94, ngon(12, r * 0.42)]], { paint: 'lamp', ends: [null, 'lamp'] });
+    stack(k, [[0.06, ngon(12, r * 0.46)], [h * 0.22, ngon(12, r * 0.72)], [h * 0.74, ngon(12, r * 0.72)], [h * 0.92, ngon(12, r * 0.38)]], { paint: 'fire', ends: [null, 'fire'] });
     for (const y of [0.24, 0.74]) stack(k, [[h * y - 0.07, ngon(12, r)], [h * y + 0.07, ngon(12, r)]], { paint: 'dark', ends: ['dark', 'dark'] });
     for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; beam(k, [[Math.sin(a) * r * 1.02, 0, Math.cos(a) * r * 1.02], [Math.sin(a) * r * 1.06, h * 0.72, Math.cos(a) * r * 1.06], [Math.sin(a) * r * 0.34, h, Math.cos(a) * r * 0.34]], [[0.2, 0.12]], { paint: 'metal', side: [Math.cos(a), 0, -Math.sin(a)] }); }
     stack(k, [[h * 0.93, ngon(10, r * 0.5)], [h * 1.04, ngon(10, r * 0.36)]], { paint: 'dark' });
+  });
+  [[[0.06, 0.5], [h * 0.22, 0.78]], [[h * 0.22, 0.78], [h * 0.48, 0.79]], [[h * 0.48, 0.79], [h * 0.74, 0.78]], [[h * 0.74, 0.78], [h * 0.94, 0.42]]].forEach((band, i) => {
+    rig.act(name, { how: 'round', way: [0, 0, 0], delay: i / 4 }, () => stack(k, band.map(([y, w]) => [y, ngon(12, r * w)]), { paint: 'lamp', ends: ['lamp', 'lamp'] }));
   });
   rig.act(name, { when: 'gone' }, () => {
     into(k, [0, 0.05, 0], ONE, () => wreckedRing(k, r * 1.05));
@@ -245,4 +248,3 @@ export const legDesign = (plan, cut) => withFar({
   stateOf: ({ bend, strut }) => ({ leg: { bend, strut, foot: [0, 0, 0] } }),
   draw: (k, rig) => drawLeg(k, rig, plan.legs, cut),
 });
-export { DEG };

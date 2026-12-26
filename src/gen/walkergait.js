@@ -12,7 +12,7 @@
 // `g.pos`, `g.pitch`, `g.yaw`, `g.roll` (applied yaw, pitch, roll: Euler order YXZ) stand the body; each of `g.legs` has its
 // `hip`, `knee` and `ankle` in the world, the way its foot's `sole` faces, and `fold`, how far it has given way.
 // Everything is written in place: a step allocates nothing.
-import { KNEES_TO_OPEN, liftOf } from './walkerplan.js';
+import { KNEES_TO_OPEN, dipOf, liftOf } from './walkerplan.js';
 
 const FOLD = 1.3;     // seconds for a leg to give way
 const SINK = 2.0;     // seconds for the body to come down from one height to the next
@@ -86,7 +86,7 @@ export function placeGait(g, ground, x, z, yaw = 0) {
 }
 
 export function breakKnee(g, i) { if (!g.legs[i].broken) { g.legs[i].broken = true; g.broken++; } }
-/** Foot `i` held `raised` (0 to 1) high over its place, to stamp; -1 none. */
+/** Foot `i` held `raised` (0 to 1) high over its place, to stamp; -1 none. A step it is in the middle of it ends first. */
 export function raiseFoot(g, i, raised) { g.stamp = i; g.raised = raised; }
 /** It dies: it leans and groans, then falls. */
 export function fell(g) { g.dead = true; }
@@ -118,12 +118,11 @@ export function stepGait(g, dt, ground, speed = 0, turn = 0) {
   const pace = (Math.abs(speed) + Math.abs(turn) * far) / gait.stride, rate = Math.max(pace, busy ? REST : 0), moving = pace > 0;
   g.phase += rate * dt;
 
-  for (let i = 0; i < g.legs.length && !g.dead; i++) {
+  for (let i = 0; i < g.legs.length; i++) {
     const leg = g.legs[i];
-    if (leg.broken || i === g.stamp) continue;
     const u = (due(g, i) - (1 - gait.swing)) / gait.swing;
     if (leg.t >= 1) {
-      if (u <= 0 || u >= 0.25 || rate === 0) continue;
+      if (g.dead || leg.broken || i === g.stamp || u <= 0 || u >= 0.25 || rate === 0) continue;
       // Where the body will be when this foot has half its time on the ground behind it.
       const ahead = moving ? (gait.swing + (1 - gait.swing) / 2) / rate : 0, yaw = g.yaw + turn * ahead, mid = g.yaw + (turn * ahead) / 2;
       onMap(g.pos[0] - Math.sin(mid) * speed * ahead, g.pos[2] - Math.cos(mid) * speed * ahead, yaw, L.feet[i][0] * share, L.feet[i][1] * share);
@@ -134,7 +133,7 @@ export function stepGait(g, dt, ground, speed = 0, turn = 0) {
       leg.facedFrom = leg.face; leg.facedTo = yaw;
       leg.t = 0;
     }
-    leg.t = Math.min(1, leg.t + (rate * dt) / gait.swing);
+    leg.t = Math.min(1, leg.t + (Math.max(rate, REST) * dt) / gait.swing); // (a step begun is ended, whatever has come to it since)
     const go = ease(leg.t);
     leg.foot[0] = leg.from[0] + (leg.to[0] - leg.from[0]) * go; leg.foot[2] = leg.from[2] + (leg.to[2] - leg.from[2]) * go;
     leg.face = leg.facedFrom + (leg.facedTo - leg.facedFrom) * go;
@@ -151,8 +150,13 @@ function stand(g, ground) {
   let mean = 0, xx = 0, zz = 0, gx = 0, gz = 0, sway = 0, surge = 0, limpX = 0, limpZ = 0;
   for (let i = 0; i < n; i++) {
     const leg = g.legs[i], fx = L.feet[i][0], fz = L.feet[i][1];
-    if (leg.fold > 0) { onMap(g.pos[0], g.pos[2], g.yaw, fx, fz); leg.foot[0] = _p[0]; leg.foot[2] = _p[1]; leg.foot[1] = ground(_p[0], _p[1]); limpX += (fx * leg.fold) / Math.hypot(fx, fz); limpZ += (fz * leg.fold) / Math.hypot(fx, fz); }
-    const y = leg.t < 1 ? leg.from[1] + (leg.to[1] - leg.from[1]) * ease(leg.t) : leg.foot[1];
+    let y = leg.t < 1 ? leg.from[1] + (leg.to[1] - leg.from[1]) * ease(leg.t) : leg.foot[1];
+    if (leg.fold > 0) { // giving way, it bears on where it stood less and less, and then goes along under the body
+      onMap(g.pos[0], g.pos[2], g.yaw, fx, fz);
+      const under = ground(_p[0], _p[1]);
+      y += (under - y) * leg.fold;
+      if (leg.fold === 1) { leg.foot[0] = _p[0]; leg.foot[1] = under; leg.foot[2] = _p[1]; }
+      limpX += (fx * leg.fold) / Math.hypot(fx, fz); limpZ += (fz * leg.fold) / Math.hypot(fx, fz); }
     mean += y / n; gx += y * fx; gz += y * fz; xx += fx * fx; zz += fz * fz;
     if (leg.t < 1) { const w = Math.sin(Math.PI * leg.t) * SHUFFLE; sway -= fx * w; surge -= fz * w; }
   }
@@ -188,7 +192,7 @@ export function onBody(g, p, out) {
 const _a = [0, 0, 0];
 /** Where mouth `i` of `gun` (walkerplan.js) is in the world as it is turned (`aim`: { yaw, pitch, run }), into `at`, and the way it looks, into `way`. */
 export function mouthOf(g, gun, { yaw, pitch, run = 0 }, i, at, way) {
-  const { m } = g, p = gun.mouths[i], cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), y = p[1] * cp - p[2] * sp, z = p[1] * sp + p[2] * cp;
+  const { m } = g, p = gun.mouths[i], cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), y = p[1] - p[2] * sp, z = p[2] * cp; // (its barrels hinge at their own height)
   _a[0] = gun.at[0] + run * (gun.rail ?? 0) + cy * p[0] + sy * z; _a[1] = gun.at[1] + y; _a[2] = gun.at[2] - sy * p[0] + cy * z;
   onBody(g, _a, at);
   const x = -sy * cp, c = -cy * cp;
@@ -201,9 +205,9 @@ export function aimAt(g, gun, target, aim) {
   onBody(g, _a, _a);
   const x = target[0] - _a[0], y = target[1] - _a[1], z = target[2] - _a[2];
   const u = m[0] * x + m[3] * y + m[6] * z, v = m[1] * x + m[4] * y + m[7] * z, w = m[2] * x + m[5] * y + m[8] * z;
-  const off = Math.atan2(-u, -w) - gun.rest, round = Math.atan2(Math.sin(off), Math.cos(off)), high = Math.atan2(v, Math.hypot(u, w));
+  const off = Math.atan2(-u, -w) - gun.rest, round = Math.atan2(Math.sin(off), Math.cos(off)), high = Math.atan2(v - gun.mouths[0][1], Math.hypot(u, w));
   aim.yaw = gun.rest + clamp(round, -gun.arc, gun.arc);
-  aim.pitch = clamp(high, -gun.dip, liftOf(gun, aim.yaw));
+  aim.pitch = clamp(high, -dipOf(gun, aim.yaw), liftOf(gun, aim.yaw));
   return aim.yaw === gun.rest + round && aim.pitch === high;
 }
 

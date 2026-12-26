@@ -2,7 +2,7 @@
 // legs, a beam gun on a rail under it, a belly that drops fire, a rack of rockets on its brow. Drawn into the ship kit in
 // the body's own frame (../walkerplan.js), UNIT of the world's to one of its lengths; its bridge lies along x.
 import { ONE, beam, block, door, hatch, into, loft, ngon, oct, pipe, rect, run, rungs, slab, solid, stack, stand } from '../shipkit/groundparts.js';
-import { WALKERS, liftOf } from '../walkerplan.js';
+import { WALKERS, dipOf, liftOf } from '../walkerplan.js';
 import { LOOK, SIDES, UNIT, WALKER_PAINTS, burns, core, funnel, joint, legDesign, lights, mast, missileHatch, plate, rail, turret, units, withFar, world } from './shared.js';
 
 const W = WALKERS.gantry, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -60,7 +60,7 @@ function beamGun(k, rig) {
         plate(k, h.face(0, 1), [0.1, 0.9], [0.1, 0.9], { paint: 'patch' });
         pipe(k, [s * 0.9, y, 0], [s * 1.14, y, 0], 0.4, { n: 10, paint: 'accent' });
       }
-      joint(k, [0, y, 0], ({ fittings }) => { LAY.turn[0] = clamp(fittings.beam.pitch, -g.dip * (0.55 + 0.45 * Math.cos(fittings.beam.yaw) ** 2), liftOf(g, fittings.beam.yaw)); LAY.slide[2] = 0.3 * fittings.beam.kick; return LAY; }, () => into(k, [0, y, 0], ONE, () => {
+      joint(k, [0, y, 0], ({ fittings }) => { LAY.turn[0] = clamp(fittings.beam.pitch, -dipOf(g, fittings.beam.yaw), liftOf(g, fittings.beam.yaw)); LAY.slide[2] = 0.3 * fittings.beam.kick; return LAY; }, () => into(k, [0, y, 0], ONE, () => {
         // Its body: a wedge, cooling fins down its back.
         const h = loft(k, [[-2.1, oct(0, 0, 0.5, 6)], [-1.2, oct(0, 0, 0.72, 6)], [0.7, oct(0, 0, 0.7, 6)], [1.5, oct(0, 0, 0.36, 6)]], { ends: ['dark', 'dark'], paint: (b) => (b === 1 ? 'body' : 'patch') });
         for (let j = 0; j < 6; j++) plate(k, h.face(1, j), [0.1, 0.9], [0.12, 0.88], { paint: j % 3 === 1 ? 'accent' : 'body', rise: 0.07 });

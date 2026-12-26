@@ -137,6 +137,7 @@ export const SCENES = {
   fall: SCENE('It groans, and falls', 3.8, () => stage('siege', 'desert', { pace: 0, lead: 20, works: (time) => {
     if (time === 0) { for (const leg of [1, 3, 5]) { breakKnee(g, leg); w.loseKnee(leg); } for (let s = 0; s < 8; s += 1 / 30) stepGait(g, 1 / 30, ground); }
     dial('house').open = 1; if (!g.dead) dial('core').heat = 0.6 + ramp(time, 0, 0.4) * 0.4;
+    if (!g.dead) dial('core').spent = ramp(time, 0, 0.4);
     if (time > 0.4 && !g.dead) { fell(g); w.wreck(); }
     const core = V(onBody(g, w.plan.core.at, at));
     if (time > 0.4 && time < 1.1) shots.add(flare(core, 190 * (1 - (time - 0.4) / 0.7), 0xffb060, 1.4));
