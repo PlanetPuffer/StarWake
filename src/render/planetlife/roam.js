@@ -4,6 +4,7 @@
 const TURN = { walk: 1.1, run: 3 };          // how fast it turns, radians a second
 const AFRAID = { near: 210, over: 150 };     // how near you are, across and above, when it runs
 const TRAIL = 5;                             // a line's path is kept in steps of this
+const SHOVE = 5;                             // how fast two too close push apart, in units a second
 const EDGE = 26;                             // this near an edge it begins to turn along it
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -85,7 +86,10 @@ export function createHerd(land, kind, rng) {
           wx /= w; wz /= w;
           for (const o of beasts) if (o !== b) { // never through one another
             const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz) || 1, apart = (b.long + o.long) * 0.55;
-            if (d < apart) { const k = (1.6 * (apart - d)) / apart / d; wx += dx * k; wz += dz * k; want = Math.max(want, kind.walk * 0.8); }
+            if (d >= apart) continue;
+            const k = (1.6 * (apart - d)) / apart / d;
+            wx += dx * k; wz += dz * k; want = Math.max(want, kind.walk * 0.8);
+            if (d < apart * 0.6) { const x = b.x + (dx / d) * SHOVE * dt, z = b.z + (dz / d) * SHOVE * dt; if (stands(x, z, rocks, b.long)) { b.x = x; b.z = z; } } // shouldered aside
           }
           for (const r of rocks) { const dx = b.x - r.x, dz = b.z - r.z, d = Math.hypot(dx, dz) || 1, near = r.r + b.long; if (d < near) { const k = (1.5 * (near - d)) / near / d; wx += dx * k; wz += dz * k; } }
           const rate = b.speed > kind.walk * 3 ? TURN.run : TURN.walk;

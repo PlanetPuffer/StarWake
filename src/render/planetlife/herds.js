@@ -20,7 +20,7 @@ export const HERDS = Object.freeze({
   alien: { herds: 3, of: 1, long: [54, 64], walk: 5, run: 5, stride: 0.62, spread: 0, steep: 0.75, dry: 6, needs: 90, shy: false },
 });
 const REACH = 1150;  // a herd is there when you are this near its home…
-const OFF = 200;     // …which is at least this far from every target's ground
+const OFF = 200;     // …which is at least this far from every target's ground (index.js)
 const HALF = 240;    // and has this much land each way
 const ROCKS = 0.33;  // the loose stones near a herd are looked for anew this often, in seconds
 const SHADE = 0.5, LEAN = 2.4; // how dark its shadow is at noon, and how long at most, by its height
@@ -35,7 +35,7 @@ vec3 stepped(vec3 p, float big) {
   return p;
 }`;
 
-export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, barsNear, looseStones }) {
+export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, fought, barsNear, looseStones }) {
   const { biome } = terrain.plan, kind = HERDS[biome];
   if (!kind) return null;
   const giant = biome === 'alien', geometry = GRAZERS[biome](), count = kind.herds * kind.of, told = crowd(geometry, count), group = new THREE.Group(), keep = kind.long[1] * 0.5 + 7;
@@ -62,11 +62,11 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, bars
   group.add(beasts, shades);
 
   const homes = createHomes(terrain, seed, 'herd', {
-    cell: 640, off: OFF, round: 60,
+    cell: 640, fought: (x, z) => fought(x, z, OFF), round: 60,
     likely: (x, z, y, rough) => (rough < 60 * kind.steep * 2 && y > (terrain.plan.liquid?.level ?? -Infinity) + kind.dry ? rough : null),
     *settle({ x, z, rng }) {
       const land = yield* surveyLand(terrain, x, z, { half: HALF, bars: barsNear(x, z, HALF * Math.SQRT2, 14 + (giant ? 50 : 0)), cut, steep: kind.steep, dry: kind.dry, keep });
-      if (land.area < kind.needs || terrain.pads.some((p) => Math.hypot(p.x - land.mid.x, p.z - land.mid.z) < p.radius + OFF)) return null;
+      if (land.area < kind.needs || fought(land.mid.x, land.mid.z, OFF)) return null;
       return { x: land.mid.x, z: land.mid.z, land, rng };
     },
   });

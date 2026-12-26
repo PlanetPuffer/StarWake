@@ -122,7 +122,7 @@ test('the same places from the same seed, and none near a target or on what is k
     assert.deepEqual([one.herds, one.flocks], [two.herds, two.flocks], biome);
     for (const m of one.herds) {
       for (const p of one.sim.terrain.pads) assert.ok(Math.hypot(p.x - m.x, p.z - m.z) >= p.radius + 200, `${biome}: a herd by a target`);
-      for (const c of one.sim.clearings) assert.ok(Math.hypot(c.x - m.x, c.z - m.z) > c.r, `${biome}: a herd on a clearing`);
+      for (const c of one.sim.clearings) assert.ok(Math.hypot(c.x - m.x, c.z - m.z) >= c.r + 100, `${biome}: a herd by a lone target`);
     }
     for (const m of one.flocks) for (const p of one.sim.terrain.pads) assert.ok(Math.hypot(p.x - m.x, p.z - m.z) >= p.radius + 100, `${biome}: a flock by a target`);
   }

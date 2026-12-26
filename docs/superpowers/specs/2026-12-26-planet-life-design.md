@@ -12,7 +12,8 @@ The trial, its pictures and prices were drawn on the branch `planets-life` (`doc
 ## What holds for all of it
 
 - **Drawing only.** The sim knows nothing of it. Nothing is solid, on the radar, a target, or in a foe's red or amber.
-- **Far from the fight:** a herd's home is at least 200 from the edge of every target's ground, a flock's 160.
+- **Far from the fight:** a herd's home is at least 200 from the edge of every target's ground, a flock's 160; and half of that from a lone target's
+  spot, a vent or a great walker's beat.
 - **Nothing on Low,** neither drawn nor worked out; none of it is made until High is asked for.
 - **Lit by the scene's own lights as they stand,** so it follows the hour once a planet has one.
 - **An animal goes only where it could.** Where that cannot be had cheaply on a planet, that planet has no herd (the owner's word).

@@ -89,10 +89,10 @@ export function* surveyLand(terrain, x, z, { half, bars = [], cut = null, steep 
 /**
  * The homes of one kind of life, the same for a seed: the land in squares of `cell`, at most one home in each, tried at the likeliest of a
  * few places (`likely(x, z, y, rough)`: a cost, or null for not at all; `rough` how much the ground rises or falls within `round`)
- * at least `off` from every target's ground, and made of it by `*settle({ x, z, rng })`, which may refuse (null).
+ * none where there may be a fight (`fought(x, z)`), and made of it by `*settle({ x, z, rng })`, which may refuse (null).
  * `near(x, z, n, reach, steps)`: the `n` nearest known within `reach`, looking on for up to `steps` heights into the squares not yet looked at.
  */
-export function createHomes(terrain, seed, name, { cell, off, round, tries = 8, likely, settle }) {
+export function createHomes(terrain, seed, name, { cell, fought, round, tries = 8, likely, settle }) {
   const known = new Map(), half = 1900; // (homes lie inside the arena)
   let work = null, list = [], squares = [], fresh = true, lx = 0, lz = 0; // `list`: what `near` last gave, for (lx, lz)
   function* find(i, j) {
@@ -100,7 +100,7 @@ export function createHomes(terrain, seed, name, { cell, off, round, tries = 8, 
     let best = null;
     for (let t = 0; t < tries; t++) {
       const x = (i + rng.range(0.15, 0.85)) * cell, z = (j + rng.range(0.15, 0.85)) * cell;
-      if (Math.max(Math.abs(x), Math.abs(z)) > half || terrain.pads.some((p) => Math.hypot(p.x - x, p.z - z) < p.radius + off)) continue;
+      if (Math.max(Math.abs(x), Math.abs(z)) > half || fought(x, z)) continue;
       const y = terrain.heightAt(x, z);
       let rough = 0;
       yield;

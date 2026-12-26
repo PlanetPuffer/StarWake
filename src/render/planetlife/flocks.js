@@ -71,14 +71,14 @@ const WINGS = /* glsl */ `mat3 turn = standing(); float up = aHow.x, busy = aHow
 const BELLS = /* glsl */ `float luck = aHow.w, pulse = sin(uLifeTime * (1.1 + 0.5 * luck) + luck * 40.0); vec3 local = position; local.xz *= 1.0 - 0.2 * limb.y * pulse; local.y += 0.05 * pulse;
   local.xz += limb.z * 0.16 * vec2(sin(uLifeTime * 0.9 + limb.z * 3.0 + luck * 20.0), cos(uLifeTime * 0.7 + limb.z * 2.5 + luck * 9.0)); vec3 objectNormal = normal; vec3 transformed = aAt.xyz + local * aAt.w;`;
 
-export function createFlocks({ terrain, seed, shared, fill, barsNear, topsNear, foesFly }) {
+export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, topsNear, foesFly }) {
   const { biome } = terrain.plan, kind = FLOCKS[biome], geometry = FLIERS[biome](), told = crowd(geometry, kind.flocks * kind.of), half = Math.ceil((flockReach(kind) + 20) / 10) * 10, level = terrain.plan.liquid?.level ?? -Infinity;
   const material = living(shared, { name: kind.bells ? 'bells' : 'birds', fill, place: kind.bells ? BELLS : WINGS, glow: kind.bells ? 'totalEmissiveRadiance += vColor.rgb * 0.2;' : '' });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'flocks';
   mesh.frustumCulled = false; // they are all round you
   const homes = createHomes(terrain, seed, 'flock', {
-    cell: 560, off: OFF, round: 30, tries: 8, likely: (x, z, y, rough) => rough,
+    cell: 560, fought: (x, z) => fought(x, z, OFF), round: 30, tries: 8, likely: (x, z, y, rough) => rough,
     *settle({ x, z, rng }) {
       const land = yield* surveyLand(terrain, x, z, { half, bars: barsNear(x, z, half * Math.SQRT2, 12), steep: 0.45, dry: 1.5, keep: 10 }), tops = topsNear(x, z, half * Math.SQRT2);
       for (let k = 0; k < land.heights.length; k++) tops.push([land.x0 + (k % land.n) * 10, land.z0 + Math.floor(k / land.n) * 10, Math.max(level, land.heights[k])]);

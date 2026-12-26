@@ -26,6 +26,8 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, cut }
   const shared = { uLifeTime: { value: 0 }, uLifeOn: { value: 0 }, uLit: { value: clouds.lit }, uDim: { value: clouds.shade } };
   for (const material of ground) groundLife(material, shared, terrain.plan);
   const at = new THREE.Vector3(), solidsNear = (x, z, far) => { found.length = 0; sim.obstacleGrid.query(at.set(x, terrain.heightAt(x, z), z), far, found); return found; };
+  /** Whether (x, z) is within `off` of a target's ground, or half of that of anything kept clear: a lone target's spot, a vent, a great walker's beat. */
+  const fought = (x, z, off) => terrain.pads.some((p) => Math.hypot(p.x - x, p.z - z) < p.radius + off) || sim.clearings.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + off / 2);
   /** Where nothing may stand within `far` of (x, z), for what stands `tall`: the targets' ground, what is kept clear for something, and all that is solid down there. */
   function barsNear(x, z, far, tall) {
     const bars = [...terrain.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + 20 })), ...sim.clearings];
@@ -52,7 +54,7 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, cut }
   function make() {
     const herds = HERDS[biome], dusty = herds?.dust !== undefined;
     puffs = dusty ? createPuffs(shared, herds.herds, { colour: herds.dust }) : null;
-    const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, barsNear, topsNear, looseStones, foesFly };
+    const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, fought, barsNear, topsNear, looseStones, foesFly };
     parts = PARTS.map((part) => part(given)).filter(Boolean);
     root.add(...parts.map((p) => p.object), ...(puffs ? [puffs.mesh] : []));
   }
