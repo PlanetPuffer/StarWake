@@ -1,6 +1,6 @@
 // The duel's win rates (the squadron duel design, §4.1 and §8), for duelrates.test.js and duelratesgood.test.js, two
 // files so they run side by side: each pilot's share over the four rosters (duelkit.js DUEL_ROSTERS) within ten of the
-// owner's figure. A roster alone runs wider (rookies are easier, veterans harder): tests/tools/duelfight.mjs shows each.
+// owner's figure. A roster alone runs wider (rookies and pairs are easier for a good hand, veterans harder): tests/tools/duelfight.mjs shows each.
 // Scripted hands (handskit.js), so read the comparisons, not the seconds. Not a test file itself.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

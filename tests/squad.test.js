@@ -80,6 +80,32 @@ test('a side of rookies in a duel comes for you one at a time, two still on a ma
   assert.equal(onYou(run(createSide(ids(5), DUEL_NERVE), view(ids(5).map((i) => member(i)), [mate(20)]), 1)).length, SQUAD.onYou, 'any other tier two');
 });
 
+test('with one place on you, the last you hit has it, no more often than SWAP, and keeps it', () => {
+  const side = createSide(ids(4), DUEL_NERVE_GREEN), members = ids(4).map((i) => member(i)), yours = [mate(20)], v = view(members, yours);
+  const comes = (o) => [...o.orders].filter(([, x]) => (!x.quarry && !x.spare) || x.quarry === 1000).map(([id]) => id);
+  const [a, b] = on(run(side, v, 1), 20);
+  const hit = (id) => {
+    for (const m of members) m.hitByYou = m.id === id;
+    stepSide(side, v, DT);
+    for (const m of members) m.hitByYou = false;
+    return comes(run(side, v, 0.5));
+  };
+  assert.deepEqual(hit(a), [a], 'drawn off the mate');
+  assert.deepEqual(hit(b), [b], 'the last you hit');
+  assert.deepEqual(hit(a), [b], 'not again so soon');
+  run(side, v, SQUAD.swap);
+  assert.deepEqual(hit(a), [a]);
+});
+
+test('with one place on you and one sworn to you in it, a cover whose chaser you are does not make it two', () => {
+  const side = createSide(ids(4), DUEL_NERVE_GREEN), members = ids(4).map((i) => member(i, i === 1 ? { sworn: 1000, stubborn: true } : {})), v = view(members, [mate(20)]);
+  run(side, v, 1);
+  Object.assign(members[3], { hull: 0.1, chaser: 1000 });
+  const out = stepSide(side, v, DT);
+  assert.deepEqual(out.fell, [4]);
+  assert.deepEqual([...out.orders].filter(([, o]) => o.quarry === 1000 || (!o.quarry && !o.spare && !o.back)).map(([id]) => id), [1]);
+});
+
 test('one held off that you hit takes the place of the one longest on you, no more often than SWAP', () => {
   const side = createSide(ids(4));
   const members = ids(4).map((i) => member(i));

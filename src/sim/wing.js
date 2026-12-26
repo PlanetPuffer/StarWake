@@ -773,8 +773,8 @@ export const DODGE = Object.freeze({ cone: (4 * Math.PI) / 180, hit: 0.5, react:
 /**
  * How a rookie against you in a squadron duel dodges (the squadron duel design, "Built: tougher rookies"): green and
  * jumpy. They break nearly as soon as you settle on them, an attack run dropped with it, where a pilot with DODGE's
- * delay is still in a good hand's sights when they are shot down; and they run on longer before they turn back in, on
- * one line, their guns silent. Only your nose held on them does it: they notice neither you further off it nor a hit.
+ * delay is still in a good hand's sights when they are shot down; and they run on longer before they turn back in
+ * (DODGE_STYLE: most on one line, their guns silent). Only your nose held on them does it: they notice neither you further off it nor a hit.
  */
 export const DODGE_GREEN = Object.freeze({ ...DODGE, cone: (2.5 * Math.PI) / 180, hit: -1, react: 0.15, hold: 0, time: 1.8 });
 /**

@@ -489,7 +489,7 @@ hands, where hull and fire do not.
   break in about 0.15 s, not 0.5, dropping an attack run with it.
 - **They run on too long**: twice as long as another pilot, holding a line across yours with their guns silent (a jinker
   weaves instead, still shooting; a hunter corkscrews). *That is the opening*: follow the break and take them as it ends,
-  before they may break again, or point at whoever is on your mate to make them let go.
+  before they may break again, or point at whoever is on your mate to make them break off a while (a hit takes them off that mate, as ever).
 - **They only see your nose.** A hit does not make them break, so shots from your squadron, or yours from off their
   lead, land on a rookie who flies on.
 - **One at a time dares come for you** (`DUEL_NERVE_GREEN`, `duel.js`), not two; the others go for your mates.
