@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { heavy, pointDefence } from '../../../../src/gen/shipkit/guns.js';
 import { SIDES, hash, mix } from '../shapes.js';
 import { brick } from '../parts.js';
+import { beam } from './armour.js';
 
 export const HIGH = (75 * Math.PI) / 180; // how far a main battery lifts
 
@@ -27,7 +28,7 @@ export function mainBattery(k, side, { name, at, up, u, rest = 0, foot = 1.6, de
   let depth = 0;
   const own = { ...sober(k), move(hinge, pose, draw, o) {
     const first = depth++ === 0;
-    k.move(hinge, (s) => { const { turn, slide } = pose({ turrets: [s.fittings[name]] }); return { turn: turn && f.turn(turn), slide: slide && f.turn(slide) }; }, (on) => { draw(on); if (first) slots(); else for (const x of XS) k.box([0.28, 0.28, 1.35], [x, MUZZLES.axis, -0.5 * deep], { paint: 'dark', both: false, cut: 0.06 }); }, o); // (each barrel's breech, on its trunnion: what shows under it when it is raised)
+    k.move(hinge, (s) => { const { turn, slide } = pose({ turrets: [s.fittings[name]] }); return { turn: turn && f.turn(turn), slide: slide && f.turn(slide) }; }, (on) => { draw(on); if (first) slots(); else for (const x of XS) beam(k, [x, MUZZLES.axis, -0.5 * deep - 0.675], [x, MUZZLES.axis, -0.5 * deep + 0.675], [0, 1, 0], 0.28, 0.28, 'dark'); }, o); // (each barrel's breech, on its trunnion: what shows under it when it is raised)
     depth--;
   } };
   const slots = () => {
@@ -38,7 +39,7 @@ export function mainBattery(k, side, { name, at, up, u, rest = 0, foot = 1.6, de
     }
   };
   k.turned(f.put, () => {
-    k.drum([0, 0], [[-foot, 1.78, 1.78, 'patch'], [-0.46, 1.62, 1.62, 'body'], [-0.34, 1.5, 1.5, 'dark'], [-0.22, 1.5, 1.5, 'body'], [-0.04, 1.42, 1.42, 'dark'], [-0.04, 0.02, 0.02, 'dark']], { stand: [0, 0], seg: compact ? 24 : 12, both: false });
+    k.drum([0, 0], [[-foot, 1.78, 1.78, 'patch'], [-0.46, 1.62, 1.62, 'body'], [-0.34, 1.5, 1.5, 'dark'], [-0.22, 1.5, 1.5, 'body'], [-0.04, 1.42, 1.42, 'dark'], [-0.04, 0.02, 0.02, 'dark']], { stand: [0, 0], seg: compact ? 16 : 12, both: false });
     if (foot > 0.8) for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; brick(k, [0.24, foot - 0.5, 0.24], [Math.sin(a) * 1.66, -0.46 - (foot - 0.5) / 2, Math.cos(a) * 1.66], 'dark'); }
     heavy(own, side, { axis: MUZZLES.axis, long: LONG, xs: XS, back: 0.45 * u, deep, masts: false });
   });
@@ -54,9 +55,9 @@ const laid = (k, t) => {
 /** A terrace battery: the family's heavy gun with four short barrels. */
 export const terrace = (k, side, at, up, u, yaw, pitch = 0.16) => k.turned(standing(at, up, 0, u).put, () => heavy(sober(laid(k, { yaw, pitch })), side, { axis: 0.3, long: 2.3, xs: [-0.72, -0.24, 0.24, 0.72], masts: false }));
 /** A point-defence turret, the family's light one, in a collar of its own. */
-export function pointGun(k, side, at, up, u, yaw = 0, pitch = 0.35) {
+export function pointGun(k, side, at, up, u, yaw = 0, pitch = 0.35, seg = 12) {
   k.turned(standing(at, up, 0, u).put, () => {
-    k.drum([0, 0], [[-0.9, 1.7, 1.7, 'patch'], [-0.1, 1.45, 1.45, 'body'], [-0.02, 1.35, 1.35, 'dark'], [-0.02, 0.02, 0.02, 'dark']], { stand: [0, 0], seg: 12, both: false });
+    k.drum([0, 0], [[-0.9, 1.7, 1.7, 'patch'], [-0.1, 1.45, 1.45, 'body'], [-0.02, 1.35, 1.35, 'dark'], [-0.02, 0.02, 0.02, 'dark']], { stand: [0, 0], seg, both: false });
     pointDefence(sober(laid(k, { yaw, pitch })), side, { axis: 0.3, quad: false, x: 0.24, back: 0 });
   });
 }
@@ -129,7 +130,7 @@ export function rail(k, way, { h = 0.42, every = 1.1, paint = 'metal' } = {}) {
   }
 }
 
-const STROKES = { 1: ['ru', 'rd'], 4: ['lu', 'm', 'ru', 'rd'], 7: ['t', 'ru', 'rd'], 2: ['t', 'ru', 'm', 'ld', 'b'] }; // each digit's bars: which side of it, which half
+const STROKES = { 1: ['ru', 'rd'], 4: ['lu', 'm', 'ru', 'rd'], 7: ['t', 'ru', 'rd'], 2: ['t', 'ru', 'm', 'ld', 'b'], 3: ['t', 'ru', 'm', 'rd', 'b'] }; // each digit's bars: which side of it, which half
 /** The ship's number `digits` in block figures on both flanks of `h`, read from outside, its middle at `z`, over stations s0 to s1 (s1 the lower), each figure `w` along the ship, `off` proud. */
 export function number(k, h, digits, z, [s0, s1], w, off, { paint = 'mark', twin = false } = {}) {
   const t = w * 0.26, mid = (s0 + s1) / 2, bar = (t * (s1 - s0)) / (1.75 * w), all = digits.length * w * 1.35 - w * 0.35;
@@ -138,5 +139,14 @@ export function number(k, h, digits, z, [s0, s1], w, off, { paint = 'mark', twin
     const x0 = i * w * 1.35 - all / 2, put = (a, b, u, v) => { const [e, f] = [z - side * (x0 + a), z - side * (x0 + b)], q = [[Math.min(e, f), u], [Math.max(e, f), u], [Math.max(e, f), v], [Math.min(e, f), v]].map(([p, q]) => spot(h, side, p, q, off, twin)); k.other(quad(side > 0 ? q : [q[1], q[0], q[3], q[2]]), paint); };
     const make = { t: () => put(0, w, s0, s0 + bar), b: () => put(0, w, s1 - bar, s1), m: () => put(0, w, mid - bar / 2, mid + bar / 2), lu: () => put(0, t, s0, mid), ld: () => put(0, t, mid, s1), ru: () => put(w - t, w, s0, mid), rd: () => put(w - t, w, mid, s1) };
     for (const b of STROKES[d]) make[b]();
+  });
+}
+/** `digits` in the same block figures on a flat plate: from its upper left corner `o`, along unit ways `u` (right) and `v` (up) as read, each `w` wide and `h` high. */
+export function figures(k, digits, o, u, v, w, h, { paint = 'mark' } = {}) {
+  const t = w * 0.26, p = (x, y) => o.map((c, i) => c + u[i] * x - v[i] * y);
+  digits.forEach((d, i) => {
+    const x = i * w * 1.35, put = (a, b, c, e) => k.other(quad([p(x + a, e), p(x + b, e), p(x + b, c), p(x + a, c)]), paint);
+    const make = { t: [0, w, 0, t], b: [0, w, h - t, h], m: [0, w, (h - t) / 2, (h + t) / 2], lu: [0, t, 0, h / 2], ld: [0, t, h / 2, h], ru: [w - t, w, 0, h / 2], rd: [w - t, w, h / 2, h] };
+    for (const b of STROKES[d]) put(...make[b]);
   });
 }

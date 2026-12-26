@@ -44,7 +44,7 @@ const area = (p) => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.len
  * plate `size` [long, wide] running along `along`, broken joints, each a little off the one beside it. `edge`: how far in from the
  * face's edge they stop. `paint`: theirs. `dress`: how many wear a hatch, a vent or a second plate. `skip(p)`: none where it says.
  */
-export function lay(f, corners, { along = [0, 0, 1], size = [4.4, 2.1], gap = 0.09, rise = 0.2, edge = 0.12, paint = 'body', ground = 'dark', salt = 0, dress = 0.34, other = 0.17, skip = null, plates = true } = {}) {
+export function lay(f, corners, { along = [0, 0, 1], size = [5, 2.35], gap = 0.09, rise = 0.2, edge = 0.12, paint = 'body', ground = 'dark', salt = 0, dress = 0.34, other = 0.17, skip = null, plates = true } = {}) {
   const n = unit(corners.reduce((s, p, i) => add(s, cross(p, corners[(i + 1) % corners.length])), [0, 0, 0]));
   if (ground) f.face(corners, ground);
   if (!plates) return n;
@@ -85,7 +85,9 @@ export function body(k, rows, { on = () => ({}), ends = [{}, {}], both = false, 
       const c = q.filter((p, i) => Math.hypot(...sub(p, q[(i + 1) % q.length])) > 1e-4);
       if (c.length < 3) return;
       const n = c.reduce((s, p, i) => add(s, cross(p, c[(i + 1) % c.length])), [0, 0, 0]);
-      lay(f, dot(n, out) < 0 !== Boolean(o.flip) ? [...c].reverse() : c, o === false ? { plates: false } : { ...own, salt: salt + id, ...o });
+      const seen = dot(n, out) < 0 !== Boolean(o.flip) ? [...c].reverse() : c, how = o === false ? { plates: false } : { ...own, salt: salt + id, ...o }, m = unit(cross(sub(seen[1], seen[0]), sub(seen[2], seen[0])));
+      if (seen.length === 4 && how.plates !== false && Math.abs(dot(sub(seen[3], seen[0]), m)) > 0.25) { lay(f, seen.slice(0, 3), how); lay(f, [seen[0], seen[2], seen[3]], how); } // one so far from flat is folded across
+      else lay(f, seen, how);
     };
     for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < m; j++) {
       const q = [R[i][j], R[i][(j + 1) % m], R[i + 1][(j + 1) % m], R[i + 1][j]], c = q.reduce((s, p) => add(s, p, 0.25), [0, 0, 0]);
