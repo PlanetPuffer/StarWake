@@ -70,7 +70,7 @@ function patch(shader) {
       else if (vKind > 0.5) totalEmissiveRadiance += ${glsl(TELL)} * (0.05 * vLight.w + 3.2 * vLight.x);
       else {
         totalEmissiveRadiance += paint * mix(${FILL[0]}, ${FILL[1]}, smoothstep(25.0, 160.0, length(vViewPosition))) * mix(vLit, 1.0, 0.25) * (0.45 + 0.55 * facing) * (0.4 + 0.6 * vLight.w)
-          + ${glsl(RIM)} * 0.32 * pow(1.0 - facing, 2.5) * vLight.w;
+          + ${glsl(RIM)} * 0.32 * pow(saturate(1.0 - facing), 2.5) * vLight.w;
         totalEmissiveRadiance += ${glsl(SIGNAL)} * 0.5 * vLight.y * vLight.w * (0.3 + 0.7 * facing);
         totalEmissiveRadiance += ${glsl(TELL)} * 0.55 * vLight.x * smoothstep(0.4, -2.2, vNose) * vLit; // its gun's light on its own shoulders
         totalEmissiveRadiance += vec3(2.4, 0.6, 0.08) * vBurnt * pow(max(0.0, vNose), 3.0);
@@ -162,7 +162,7 @@ export function lightsMaterial(tone) {
       }`,
     fragmentShader: `varying vec2 vAt; varying vec4 vTone; varying float vStreak;
       void main() {
-        float a = vStreak > 0.5 ? (1.0 - vAt.x * vAt.x) * pow(1.0 - vAt.y, 1.6) : pow(max(0.0, 1.0 - length(vAt)), 2.1) * 1.15;
+        float a = vStreak > 0.5 ? (1.0 - vAt.x * vAt.x) * pow(clamp(1.0 - vAt.y, 0.0, 1.0), 1.6) : pow(max(0.0, 1.0 - length(vAt)), 2.1) * 1.15;
         gl_FragColor = vTone * a;
       }`,
   });
