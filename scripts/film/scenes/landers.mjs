@@ -3,7 +3,7 @@
 import { DROPSHIPS } from '../../../src/gen/shipkit/dropships.js';
 import { attackBase, eye, f, fight, follow, from, keep, engage, point, round, sim, tough, until, v } from '../kit.js';
 
-let k;
+let k, shot;
 /** `by`'s attack, flown till its first dropship is at `phase`. */
 const land = (by, phase, more = {}) => { attackBase({ by, ...more }); keep(); until(() => fight.landings[0]?.phase === phase, 120); k = fight.landings[0]; tough(k.ship, 30); };
 /** A point in the dropship's own frame. */
@@ -19,10 +19,11 @@ export const SCENES = {
     fly: () => { if (k.ship.alive) engage(k.ship); }, eye: () => follow(20, 8), at: () => f.position.clone().lerp(k.ship.flight.position, 0.5),
   })),
   ...both('torn', (by) => ({
-    seconds: 5, cut: true, set: () => { land(by, 'glide'); until(() => k.t > 14, 40); },
+    seconds: 5, cut: true, set: () => { land(by, 'glide'); until(() => k.t > 14, 40); shot = new Set(); },
     fly: (u) => {
       const name = by === 'compact' ? (u > 0.5 ? 'deck' : u > 0.15 ? 'fan' : null) : u > 0.5 ? 'jaw' : u > 0.15 ? 'engine' : null;
-      if (!name || k.ship.lander.off.has(name)) return;
+      if (!name || shot.has(name)) return;
+      shot.add(name);
       const { at } = DROPSHIPS[by].targets[name], p = about(...at), side = about(at[0] * 2.4 || 0, at[1] - (at[0] ? 0 : 40), at[2] - (name === 'jaw' ? 60 : 0)), vel = p.clone().sub(side).setLength(900);
       k.ship.dmg.shield = 0;
       sim.projectiles.spawn({ pos: side, vel, damage: 0.42 * k.ship.dmg.hullMax, life: 0.3, radius: 1, owner: 'player' });

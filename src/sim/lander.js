@@ -64,8 +64,9 @@ export function tear(ship, pos, amount) {
   setAct(ship, lander.act); // its solids and its guns without it
   return name;
 }
-/** For the view, part `name` of `ship` as it is torn off: the moving parts it `takes`, where `from`, in the ship's frame, and at what `pos` in the world, and how big a blow it is. */
+/** For the view, part `name` of `ship` as it is torn off: the moving parts it `takes`, where `from`, in the ship's frame, and at what `pos` in the world; `blows`, where what held it bursts (a deck's winches), and how big each is. */
 export function tornFrom(ship, name) {
-  const { takes, at, wide } = DROPSHIPS[ship.lander.side].targets[name], from = new Vector3().fromArray(at);
-  return { takes, from, pos: from.clone().applyQuaternion(ship.flight.quaternion).add(ship.flight.position), size: wide * 0.35 };
+  const { takes, at, wide, torn = [at] } = DROPSHIPS[ship.lander.side].targets[name], from = new Vector3().fromArray(at);
+  const over = (p) => new Vector3().fromArray(p).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
+  return { takes, from, pos: over(at), blows: torn.map(over), size: wide * 0.35 / Math.sqrt(torn.length) };
 }

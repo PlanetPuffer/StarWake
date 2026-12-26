@@ -181,7 +181,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
   return {
     guns, stands, fliers, landings,
     /** All that comes, `{ role }` or `{ vehicle }`, for it to be drawn ahead. */
-    brings: [...mix.map(([role]) => ({ role })), { role: 'dropship' }, ...Object.keys(VEHICLES).map((vehicle) => ({ vehicle }))],
+    brings: [...mix.map(([role]) => ({ role })), { role: 'lander' }, ...Object.keys(VEHICLES).map((vehicle) => ({ vehicle }))],
     /** What has broken in it, by its key in the save (see base.js), in turn. */
     broken,
     /** The vehicles that still drive. */

@@ -715,8 +715,7 @@ export function* buildActors(sim, root) {
       case 'landerTorn': { // a part shot off a dropship over your base: it falls away before its hull is drawn without it
         const entry = ships.get(ev.id);
         if (entry?.mesh.userData.version) wreckage.tear(entry, ev);
-        effects.explosion(ev.pos, ev.size);
-        effects.debris(ev.pos, 2 * ev.size);
+        for (const p of ev.blows) { effects.explosion(p, ev.size); effects.debris(p, 2 * ev.size); }
         break;
       }
       case 'baseBlast': effects.explosion(ev.pos, ev.size); effects.debris(ev.pos, 2 * ev.size); break;
