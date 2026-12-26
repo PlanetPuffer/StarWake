@@ -157,6 +157,7 @@ export const BASTION = freeze({
   partMounts,
   sections: [['FORE WORKS', -170], ['THE CANYON', 0], ['AFT WORKS', 170]].map(([name, z]) => ({ name, z })),
   fireEvery: { pdturret: 2.3, terracegun: 0.55 },
+  lift: 75, // how high its main batteries raise their barrels, and they follow a rival up (degrees; see sim/mainguns.js)
   // Its flank's spots (see sim/broadside.js), on its starboard flank (mirrored to port): two on its bow, two on its engine quarters.
   guns: [flank(-20, -330), flank(-20, -262), flank(-20, 296), flank(-20, 342)],
   core: [0, 30, 0], // its forge core, exposed when its hull bar is down (see sim/capitalfight.js): struck from above, down the cleft

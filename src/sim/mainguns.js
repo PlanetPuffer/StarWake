@@ -7,12 +7,13 @@ import { solidExtent } from './solids.js';
 const DEG = Math.PI / 180;
 export const READY = 2 * DEG;      // trained on a rival, between broadsides
 const LOFT = 9 * DEG;              // laid to fire: this over the line to the rival…
-const MOST_UP = 14 * DEG;          // …and no higher than this
+const MOST_UP = 14 * DEG;          // …and no higher than this, unless its plan's lift says so
 const HOLD_PAST = 20 * DEG;        // a mark past a battery's arc by no more than this is followed to the arc's end…
 const FIRE_PAST = 8 * DEG;         // …and by no more than this, fired at from there
 const MARK_HALF = 300;             // each lays on the rival's length no further than this from its middle
 const MASKED = 30 * DEG;           // see trains
 
+const LIFTS = 6 * DEG;             // a battery that lifts past MOST_UP has its line of fire read at every so much of lift
 const STEP = 2.5 * DEG;            // the arcs are read off the hull in steps of this
 const STEPS = Math.round((2 * Math.PI) / STEP);
 const BARREL = 3.5;                // a barrel's clearance round its line
@@ -39,20 +40,23 @@ const plans = new WeakMap();
 /**
  * The main batteries of `plan`, read off its solids once: each its `name`, `pivot` (where its barrels turn), `up`, `fwd`
  * (its rest aim), `right`, barrel `length`, its outer barrels `aside`, the `unit` it is drawn to and how deep its `foot` is (none: the common one), the arc its barrels can swing through from rest without fouling the ship
- * (`min` to `max`, yaw), `clear`, at each STEP of yaw whether its line of fire misses its own ship, and the `section` of
- * the ship it stands in.
+ * (`min` to `max`, yaw), how far up they go (`most`), whether they follow a rival up between shots (`rises`: its plan has a `lift`),
+ * `lifts`, the lays its line of fire was read at, `clear`, at each of those and each STEP of yaw whether that line misses its own ship, and the
+ * `section` of the ship it stands in.
  */
 export function mainGuns(plan) {
   if (plans.has(plan)) return plans.get(plan);
   const frame = { position: new Vector3(), quaternion: new Quaternion() }; // the ship's own
   const [fore, mid, aft] = (plan.sections ?? []).map((s) => s.z);
+  const most = plan.lift ? plan.lift * DEG : MOST_UP, reads = plan.lift ? Math.ceil((most - READY) / LIFTS) : 0;
+  const lifts = plan.lift ? Array.from({ length: reads + 1 }, (_, k) => READY + ((most - READY) * k) / reads) : [LOFT];
   const guns = (plan.mounts ?? []).filter((m) => m.kind === 'main').map((m) => {
     const barrels = plan.solids.find((s) => s.part === 'barrels' && s.mount === m.name);
     const up = new Vector3(...m.up), fwd = new Vector3(...m.aim);
     const gun = {
       name: m.name, up, fwd, right: new Vector3().crossVectors(fwd, up),
       pivot: new Vector3(...barrels.center).addScaledVector(fwd, -barrels.half[2]), length: 2 * barrels.half[2], aside: barrels.aside ?? ASIDE, unit: m.unit, foot: m.foot,
-      min: -Math.PI, max: Math.PI, clear: new Array(STEPS),
+      min: -Math.PI, max: Math.PI, most, rises: Boolean(plan.lift), lifts, clear: null,
     };
     // Its own housing is no obstacle: the barrels turn in it. Nor are any barrels, which turn too, nor what lies wholly under their level, which they never point below.
     const under = (s) => (s.type === 'hull' ? Math.max(...s.corners.map((p) => _a.fromArray(p).dot(up))) : solidExtent(s.type === 'box' ? { type: 'box', half: _a.fromArray(s.half) } : { outer: s.outer ?? s.radius, half: s.half })) + _b.fromArray(s.center).sub(gun.pivot).dot(up) < -2 * BARREL;
@@ -65,7 +69,7 @@ export function mainGuns(plan) {
       _b.copy(gun.pivot).addScaledVector(_side, aside).addScaledVector(_v, to);
       return shipHit(others, _a, _b, pad, 1) !== null;
     });
-    for (let i = 0; i < STEPS; i++) gun.clear[i] = !meets(-Math.PI + i * STEP, LOFT, gun.length, LANE, 0);
+    gun.clear = lifts.map((elev) => Array.from({ length: STEPS }, (_, i) => !meets(-Math.PI + i * STEP, elev, gun.length, LANE, 0)));
     for (const way of [1, -1]) {
       let to = 0;
       while (Math.abs(to) < Math.PI - 1e-6 && !meets(to + way * STEP, READY, HOUSING, gun.length + BARREL, BARREL)) to += way * STEP;
@@ -78,21 +82,24 @@ export function mainGuns(plan) {
   return guns;
 }
 
-/** Whether `gun` can fire at yaw `yaw`: inside its arc, its line clear of its own ship. */
-export const bears = (gun, yaw) => yaw >= gun.min && yaw <= gun.max && gun.clear[Math.round((yaw + Math.PI) / STEP) % STEPS];
+/** Which of `gun`'s `lifts` a lay `elev` up is read at: the nearest. */
+const liftOf = ({ lifts }, elev) => (lifts.length === 1 ? 0 : Math.min(lifts.length - 1, Math.max(0, Math.round((elev - lifts[0]) / (lifts[1] - lifts[0])))));
+
+/** Whether `gun` can fire at yaw `yaw`, its barrels `elev` up: inside its arc, its line clear of its own ship. */
+export const bears = (gun, yaw, elev = LOFT) => yaw >= gun.min && yaw <= gun.max && gun.clear[liftOf(gun, elev)][Math.round((yaw + Math.PI) / STEP) % STEPS];
 
 /**
  * Whether `gun` trains on a mark at `yaw`: a clear line there, or one within MASKED of it, so a spoke or a mast
  * across its way holds it on the rival, silent, and does not send it home; a side its own ship hides leaves it at rest.
  */
-const trains = (gun, yaw) => bears(gun, yaw) || bears(gun, yaw - MASKED) || bears(gun, yaw + MASKED);
+const trains = (gun, yaw, elev) => bears(gun, yaw, elev) || bears(gun, yaw - MASKED, elev) || bears(gun, yaw + MASKED, elev);
 
-const _lay = { yaw: 0, elev: READY, follows: false, clear: false };
+const _lay = { yaw: 0, elev: READY, hold: READY, follows: false, clear: false };
 
 /**
  * How `gun` lies on a rival capital, its middle at `at` and its length along `axis` (both in the gun's ship's frame): on
  * the point of the rival's length nearest abeam of it. `yaw` its barrels' turn, held to its arc; `elev` their lay to
- * fire, LOFT over the line; `follows` whether it trains on it at all; `clear` whether it can fire there. With no `axis`
+ * fire, LOFT over the line; `hold` their lay between shots, up the line itself if it rises (READY if not); `follows` whether it trains on it at all; `clear` whether it can fire there. With no `axis`
  * it only looks at the point `at`, along the line. In a holder reused by every call.
  */
 export function layOn(gun, at, axis = null) {
@@ -101,8 +108,10 @@ export function layOn(gun, at, axis = null) {
   if (axis) _v.addScaledVector(axis, along);
   const aim = Math.atan2(_v.dot(gun.right), _v.dot(gun.fwd));
   _lay.yaw = Math.min(gun.max, Math.max(gun.min, aim));
-  _lay.elev = Math.min(MOST_UP, Math.max(READY, Math.asin(_v.normalize().dot(gun.up)) + (axis ? LOFT : 0)));
-  _lay.clear = Math.abs(aim - _lay.yaw) <= FIRE_PAST && bears(gun, _lay.yaw);
-  _lay.follows = Math.abs(aim - _lay.yaw) <= HOLD_PAST && trains(gun, _lay.yaw);
+  const line = Math.asin(_v.normalize().dot(gun.up));
+  _lay.elev = Math.min(gun.most, Math.max(READY, line + (axis ? LOFT : 0)));
+  _lay.hold = gun.rises ? Math.min(gun.most, Math.max(READY, line)) : READY;
+  _lay.clear = Math.abs(aim - _lay.yaw) <= FIRE_PAST && bears(gun, _lay.yaw, _lay.elev);
+  _lay.follows = Math.abs(aim - _lay.yaw) <= HOLD_PAST && trains(gun, _lay.yaw, _lay.elev);
   return _lay;
 }
