@@ -163,6 +163,7 @@ import { createVoyage } from './voyage.js';
 import { NO_AID, createAid } from './aid.js';
 import { answeredRoom, createOrders, extraShips, liftControls } from './bayorders.js';
 import { createRepairs } from './battlerepairs.js';
+import { healParts, soundAsIs } from './partsheal.js';
 import { createRescue } from './rescue.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
@@ -6615,6 +6616,8 @@ export function createSim({
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     readyShip(ours, sim.yours);
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
+    soundAsIs(ours);
+    soundAsIs(theirs);
     guards = guardsOf(ours, theirs);
     const perks = sim.ship.perks ?? null;
     const looked = (groups) => groups.map((g) => {
@@ -7050,6 +7053,8 @@ export function createSim({
     if (a.hullBar.hp > 0 && b.hullBar.hp > 0) {
       a.guns.scale = gunScale(a, b);
       b.guns.scale = gunScale(b, a);
+      healParts(a, sim.time, dt);
+      healParts(b, sim.time, dt);
     }
     for (const cap of [a, b]) {
       if (cap.alive) continue;
