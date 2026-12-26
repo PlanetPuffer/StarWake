@@ -18,7 +18,7 @@ function moved(way, tag, p) {
 
 export const MERIDIAN_DETAIL = platedShip({
   plan: MERIDIAN, draw: talon, pieces: PIECES, pieceAt, fromTear,
-  charred: [0.4, 0.85], // black where it tore, its ivory still ivory further in
+  charred: [0.35, 0.68], // black where it tore, its ivory still ivory further in
   tags: SHELLS, bare: hullAt, lids: { draw: shutters, piece: (tag) => SHELLS[Math.floor((tag - 1) / (2 * LEAVES.count))], raised: (tag, p) => moved('raised', tag, p), open: (tag, p) => moved('open', tag, p) },
   soot: [{ at: [81, 0, -138], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }, { at: [81, 0, 137], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }], // aft of its bays
   lit: { vein: 0.36, lamp: 0.5, heat: 0.42 }, // its ports, the light in the steps of its shells, its engines' throats
