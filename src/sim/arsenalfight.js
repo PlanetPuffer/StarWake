@@ -221,7 +221,7 @@ export function fireArsenal(ship, sim, to) {
     const g = doorGun(ev.frame, ev.cell), mouth = gunPoint(ship, g, new Vector3());
     barrel(ship, pivotOf(ship.plan, g), _way);
     const spawned = sim.ordnance.spawn({
-      kind: 'missile', ribbon: true, pos: mouth, vel: _way.multiplyScalar(MISSILE.speed), damage: MISSILE.damage * scale, blast: MISSILE.blast, life: MISSILE.life,
+      kind: 'missile', ribbon: true, salvo: true, pos: mouth, vel: _way.multiplyScalar(MISSILE.speed), damage: MISSILE.damage * scale, blast: MISSILE.blast, life: MISSILE.life,
       turnRate: ev.turn, speed: MISSILE.speed, target: prey, targetId: prey?.id ?? -1, owner: 'enemy', source: ship.id, damageKind: kind, side,
       ...(prey && ev.frame !== null && sideTo(ship, prey.flight.position) !== sideOf(ev.frame) && { via: overHull(ship, prey) }), // out of the side turned from its mark
     });

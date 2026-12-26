@@ -59,14 +59,14 @@ function rammerNear(sim, s, reach) {
   return near;
 }
 
-/** A Swarm arrived, 450 ahead, in sector `sector`. */
+/** A Swarm arrived, its launch ship gone, 450 ahead, in sector `sector`. */
 export function swarmSim(seed, sector) {
   const sim = arena({}, {}, seed);
   sim.invincible = false;
   sim.difficulty = run.difficulty(sector);
   sim.sector = sim.curve = sector;
   sim.spawnBoss(new Vector3(0, 0, -450), 'droneswarm');
-  while (sim.boss.arrival > 0) sim.step(DT, controls(sim));
+  while (sim.boss.arrival > 0 || sim.swarm.launch) sim.step(DT, controls(sim));
   return sim;
 }
 

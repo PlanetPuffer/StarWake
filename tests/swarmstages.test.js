@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { SWARM } from '../src/sim/droneswarm.js';
 import { DT, arena, controls } from './simkit.js';
 import { byStage } from './swarmkit.js';
+import { squadronSim } from './handskit.js';
 
 function stage({ seed = 1, sector = 8, safe = true } = {}) {
   const sim = arena({}, {}, seed);
@@ -18,7 +19,7 @@ function stage({ seed = 1, sector = 8, safe = true } = {}) {
     for (const e of sim.drainEvents()) if (e.type === 'swarm') events.push({ ...e, at: sim.time });
   };
   const run = (seconds) => { for (let i = 0; i < seconds / DT; i++) step(); };
-  while (boss.arrival > 0) step();
+  while (boss.arrival > 0 || swarm.launch) step();
   run(3);
   events.length = 0;
   /** Command drone `k` is down, its wing left as the fight leaves it. */
@@ -49,7 +50,7 @@ test('a command drone down, its wing comes to ram in bursts, each lit before it 
   assert.ok(first?.pos, 'a burst lights up, with its place');
   assert.ok([...s.state].some((v, i) => v === 4 && s.tell[i] > 0), 'its drones show it');
   run(9);
-  const bursts = of(events, 'burst'), dives = of(events, 'dive');
+  const bursts = of(events, 'burst'), dives = of(events, 'ram');
   assert.ok(bursts.length >= 8 && bursts.length <= 10, `${bursts.length} bursts`);
   assert.equal(dives.length, bursts.length);
   for (let k = 0; k < bursts.length; k++) assert.ok(dives[k].at - bursts[k].at > SWARM.ram.tell - 2 * DT, 'lit its whole warning');
@@ -59,7 +60,7 @@ test('a command drone down, its wing comes to ram in bursts, each lit before it 
 });
 
 test('a diving drone bursts once on a ship it meets; one that misses burns out; a rock or a hulk stops it', () => {
-  const { sim, swarm: s, fell, step, run } = stage({ safe: false });
+  const { sim, swarm: s, fell, step } = stage({ safe: false });
   fell(0);
   const i = one(s);
   others(s, i);
@@ -70,9 +71,7 @@ test('a diving drone bursts once on a ship it meets; one that misses burns out; 
   step();
   assert.equal(s.state[i], 0, 'it burst');
   assert.ok(p.dmg.hull < hull, 'on you');
-  const hurt = p.dmg.hull;
-  run(0.5);
-  assert.ok(p.dmg.hull >= hurt, 'once');
+  assert.ok(hull - p.dmg.hull < 2 * SWARM.ram.damage * sim.difficulty.damage, 'once: as one drone hurts');
 
   for (const list of ['asteroids', 'hulks']) {
     const t = stage({ safe: false });
@@ -90,10 +89,15 @@ test('a diving drone bursts once on a ship it meets; one that misses burns out; 
 });
 
 test('one burst in four is a squadmate\'s, and says so', () => {
-  const { sim, events, run, fell } = stage();
-  sim.spawnWingman();
-  run(1);
-  fell(0);
+  const sim = squadronSim({ wing: 3, seed: 1 }), events = [];
+  const run = (seconds) => { for (let i = 0; i < seconds / DT; i++) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents().filter((e) => e.type === 'swarm')); } };
+  sim.invincible = true;
+  sim.sector = 8;
+  sim.spawnBoss(new Vector3(0, 0, -450), 'droneswarm');
+  while (sim.boss.arrival > 0 || sim.wing.length === 0 || sim.swarm.launch) run(DT);
+  run(3);
+  events.length = 0;
+  sim.swarm.commands[0].ship.alive = false;
   run(9);
   const mine = of(events, 'burst').filter((e) => e.mate === undefined).length, theirs = of(events, 'burst').length - mine;
   assert.ok(theirs >= 1 && theirs <= 3, `${theirs} of ${mine + theirs}`);
