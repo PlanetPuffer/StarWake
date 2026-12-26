@@ -22,6 +22,7 @@ import { MAELSTROM } from '../../src/gen/warships/maelstrom.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
+import { COMMAND_UNIT, DRONE_UNIT, LAUNCH_SHIP, SWARM_PAINT, SWARM_PAINTS, drawCommand, drawDrone } from '../../src/gen/warships/swarm.js';
 import { hardware, specOf } from '../../src/render/kitbuild.js';
 
 const loadout = (primary, secondaries = []) => ({ primary: { id: primary, level: 5 }, secondaries: secondaries.map((id) => ({ id, level: 5 })) });
@@ -128,6 +129,8 @@ const ALL = [
   ] },
   { name: 'prism', warship: PRISM, show: { kind: 'warship', id: 'prism' }, allow: [{ kind: 'cuts', part: 'radiators', why: 'they never open while it is locked: they lie folded in the berth until the Lancer is out of it' }] },
   ...Object.entries(PRISM_SHIPS).map(([id, warship]) => ({ name: `prism ${id}`, warship, show: { kind: 'warship', id } })),
+  ...['compact', 'hegemony'].flatMap((side) => [['drone', drawDrone, DRONE_UNIT], ['command drone', drawCommand, COMMAND_UNIT]].map(([name, draw, unit]) => ({ name: `${name} ${side}`, draw, unit, paints: { ...SWARM_PAINT, ...SWARM_PAINTS[side] } }))),
+  { name: 'launchship', warship: LAUNCH_SHIP, show: { kind: 'warship', id: 'launchship' } },
   { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];

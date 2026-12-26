@@ -42,8 +42,8 @@ if (dir) {
   console.log(`pictures in ${dir}`);
 }
 if (tone) {
-  // Only what says what it is painted: how the game builds it, or a palette of its own.
-  const painted = models.filter((m) => m.show || m.warship || m.palette);
+  // Only what says what it is painted: how the game builds it, or paints of its own.
+  const painted = models.filter((m) => m.show || m.warship || m.palette || m.paints);
   console.log('');
   const got = painted.length ? await tones(from, painted) : [];
   for (const t of got) console.log(toneLine(t));
