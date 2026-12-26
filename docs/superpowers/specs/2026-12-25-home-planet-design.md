@@ -545,3 +545,31 @@ PRs 5 and 6 are reached by debug keys alone until 7, so main never holds half an
 | 11. Both | the two legs in one (`foldLeg`, the base's roster and what it has used in it; its ships behind you through the clouds), the odds of §4, tuning over all three | `basefight.test.js`: nothing lost or used in space is back on the ground; bands for `both`; `basepace` over 40 runs; the owner's look |
 
 Each stage makes a minor version. Stage 3 is the longest: plan on it being half the project.
+
+## 13. Built
+
+### PR 1: the place
+
+`gen/baseplan.js` holds the land, 26 spots (`i1` to `i8`, `w1` to `w8`, `o1` to `o6`, `s1` to `s4`), nine lots (`l1` to `l9`), eight
+sections (1 to 8), the strip, three landing grounds and eight vehicles' ways. `render/base.js` draws the base from a state shaped
+as §8's save, plus how it is seen (`pads`, `dark`, `shields`, a lot's `mending`, `tower.hurt`): `show(state)` redraws only the
+pieces that changed, `rest()` frees the GPU in a run. The approved look's code is in `render/base/`. Behind the title and the
+hangar your ship stands on the strip over the free start. Shift+B in the dock steps through the free start, a middle base, the
+full one and a broken one; `npm run shot -- base --gpu` takes them all (its sky is too large for software drawing);
+`gpuframe` has `base` and `basewall`.
+
+Rulings:
+
+- **The Medical bay's sign is a capsule**, half pink, half grey, on its roof. No cross.
+- **Your ship stands near the strip's end** (70 short of it), seen by a still camera over its shoulder, so the drop and the cloud
+  show. As you launch the camera swings behind the ship. Where the take-off starts is PR 2's to choose.
+- **Section 1 of the wall has no way to it:** the strip's cutting lies before it. The other seven are each reached from the landing
+  ground they face, section 4 from two.
+- **Two things that fill the town moved a little** (the market, one group of houses): they stood in a lot's corner.
+- **The ground, sky and noise are painted by the GPU** when the base is made, from the look's own rules: made by the page's code
+  they took two seconds. The patches of grass and heather lie elsewhere than in the pictures, and look the same.
+- **Trees stand only where nothing ever will**, so a purchase moves none; those on the terraces follow the town.
+- **Every spot, lot and pad shows from the start**, as the approved picture has it.
+- A gun's level shows no difference yet, nor does the tower's armour: neither has been drawn.
+
+Measured (owner's class of laptop, 1728 by 1000, ratio 2, other builds running): see the PR.

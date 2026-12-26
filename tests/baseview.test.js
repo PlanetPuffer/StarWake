@@ -14,6 +14,8 @@ import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
 installDom();
+const ctx = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k === 'createImageData' || k === 'getImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}), set: () => true });
+document.createElement = () => ({ getContext: () => ctx, style: {}, width: 300, height: 150 });
 const height = (site) => { let y = -Infinity; for (let i = 1; i < site.s.pos.length; i += 3) y = Math.max(y, site.s.pos[i]); return y; };
 const drawn = (state, name) => drawPiece(name, piecesOf(state)[name], bare);
 const sound = (site) => site.s.pos.length > 0 && [site.s, site.glow, site.vines].every((s) => s.pos.every(Number.isFinite));
@@ -23,7 +25,9 @@ function stubGfx() {
   const renderer = { shadowMap: {}, target: null, domElement: { height: 800 }, getRenderTarget() { return this.target; }, setRenderTarget(t) { this.target = t; }, render() { passes.push(this.target); } };
   return { gfx: { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), quality: 'high', renderer, bake(draw) { draw(renderer); return () => {}; }, compile() {}, render() {} }, passes };
 }
-const freed = (object) => { const list = []; object.traverse((o) => { if (o.geometry) o.geometry.addEventListener('dispose', () => list.push(o)); }); return list; };
+/** The geometries under `object`, and those of them freed from now on. */
+const shapes = (object) => { const all = new Set(); object.traverse((o) => { if (o.geometry) all.add(o.geometry); }); return all; };
+const freed = (object) => { const list = new Set(); for (const g of shapes(object)) g.addEventListener('dispose', () => list.add(g)); return list; };
 
 test('every building at every level on any lot, whole, broken and mending', () => {
   for (const id of Object.keys(BUILDINGS)) for (const level of [1, 2, 3]) {
@@ -76,15 +80,14 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
   first.dispose();
   assert.deepEqual(base.object.children, land, 'the same things, not others like them');
   assert.equal(base.object.parent?.parent, second.scene, 'and in the view on screen');
-  assert.equal(gone.length, 0, 'none freed with the view that went');
+  assert.equal(gone.size, 0, 'none freed with the view that went');
   assert.equal(passes.length, asked, 'nothing painted again');
   base.show({ ...FREE_START, walls: { 2: { level: 1 } } });
   assert.equal(land.filter((o) => !base.object.children.includes(o)).length, 1, 'one section of wall drawn again');
   second.dispose();
-  const kept = freed(base.object), all = [];
-  base.object.traverse((o) => { if (o.geometry) all.push(o); });
+  const kept = freed(base.object), all = shapes(base.object);
   base.rest();
-  assert.equal(kept.length, all.length, 'in a run, all of it is off the GPU');
+  assert.equal(kept.size, all.size, 'in a run, all of it is off the GPU');
   const before = passes.length;
   base.show(base.state);
   assert.equal(passes.length - before, once + 3, 'and its pictures are painted again after');
