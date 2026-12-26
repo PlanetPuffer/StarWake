@@ -1,11 +1,14 @@
 # The planets touched up, once you are down on one
 
 Asked for by the owner, 26 December 2026: "Can we make it more detailed in anyway? I'm talking about once we go into a planet."
-**Nothing here is approved to build.** This branch holds a working trial in the real game, not finished code.
+Shown the trial, the owner said the same day: "Agreed on the planets. Make it feel somewhat livelier? Right now they all feel like
+dead rocks." **Steps 1, 3 and 4 and the city's streets are built** (branch `planets-ground`; see Built, at the end). The shadows (2)
+wait for the moving sun, the life is branch `planets-life`, and each planet's own (5) is not started. What follows down to Built is
+the plan as it was agreed, with the trial's figures; the trial itself is `origin/planets-look`.
 
 - `1-planets-today.jpg`: every planet as it is, and Cairn to hold them against.
 - `2-before-and-after.jpg`: the same places before and after, six planets.
-- `film.mjs`: rocky and desert flown out of the clouds, low, and up to a target (`npm run film -- docs/mockups/planets-touch-up/film.mjs <out> --html <build> --words "Today"`).
+- `film.mjs`: every ground flown low and up to a target (`npm run film -- docs/mockups/planets-touch-up/film.mjs <out>`; `--html <build> --words Today` for another build).
 - `npm run shot -- grounds --gpu` takes every planet from the same five places (`GROUNDS=rocky,ice`, `VIEWS=low,fight` for some).
 
 ## What is weak today
@@ -75,9 +78,28 @@ stored, not light. The trial was looked at with the sun at 9 degrees on rocky, d
   branch changes the sun or the shadows there, build step 2 after it.
 - **How easily targets are seen:** brighter ground changes the contrast. Run `tests/tools/groundlit.mjs` with step 1.
 
-## Before it is built
+## Built
 
-The two pictures of slopes are worked out by the processor when a planet first loads, and the
-shadows and loose things are set up then: 20 to 60 ms more to load (of 300 to 600; four planets of three kinds). Built, they should be drawn on the GPU
-as the clouds are. The trial has no tests of its own; of the 191 that load
-these files 5 fail on it: one holds lava's cracks as they were, four use a stand-in renderer with no shadows. And `surface.js`'s shadow set-up needs a clean seam with Cairn's.
+Steps 1, 3 and 4, and the city's streets (PR `planets-ground`). Files: `src/render/relief.js` (rough ground), `streetwear.js` (a
+city's), `litter.js` (loose things), `paving.js` (under the targets); small calls in `grounddetail.js`, `surface.js` and `sites.js`.
+What was ruled:
+
+- **The two pictures of slopes are drawn on the GPU**, once a planet, and read in place of the noise the ground worked out for every
+  pixel: that is why it costs about what it did, where the trial cost 0.5 to 1.0 ms more.
+- **No light is kept.** The light in the shade is the scene's sky light, the shine its sun and its fog's colour, as they stand each
+  frame: whatever moves the hour moves them. There are no shadows, nor your ship's.
+- **Low** has the ground's new colours, patches and beds from two looks at a picture, no roughness, no shine, no loose things.
+- **The old thin scatter stays** (`gen/props.js`; the plan said it goes): it is all Low has to read speed by, tests and an
+  overgrown region stand on it, and it goes well among the drifts.
+- **Loose things** keep off pads, roads, vents and buried creatures, stand under 8 units high, and only what lies there is sent to
+  the GPU (the trial drew thousands of nothing). None is drawn from higher than it could be seen.
+- **Moss is not green everywhere.** On a red rocky planet the trial's was bright green on red; it now takes some of the rock's colour.
+- **Alien:** the shine is a sixth of the trial's, the violet deeper. **Ice:** more bare blue ice, white cracks through it, deeper
+  wind-cut ridges. **Desert:** cracked dry pans. **Lava:** its rock browner, so that grey targets stand out.
+- **The paving** of a nest is a stain, not plates; a site with both has each. Ice has darker plates and less snow on them, or a
+  pale gun is lost on its pad.
+- **The city:** patches, cracks, wheel tracks, kerbs, stained lots, standing rain that shines a little. Markings and parked vehicles
+  on the empty lots are left to step 5.
+- **Tests changed because the look did:** the wild grounds no longer have the old even stripes on their cliffs, and lava's cracks are
+  0.042 wide, not 0.06.
+
