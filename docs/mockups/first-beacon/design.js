@@ -7,7 +7,7 @@ import { TENDER_REACH } from '../../../src/gen/beaconplan.js';
 import { drawBeacon, drawBeaconLights, drawTender } from '../../../src/gen/shipkit/beacon.js';
 
 const beaconPaint = (glow) => ({ ...tenderPalette(), rim: null, glow });
-const beacon = (name, glow) => ({ name, palette: beaconPaint(glow), radius: 62, flame: 1, draw(k) { drawBeacon(k); drawBeaconLights(k); } });
+const beacon = (name, glow) => ({ name, palette: beaconPaint(glow), radius: 86, flame: 1, draw(k) { drawBeacon(k); drawBeaconLights(k); } });
 
 export const MODELS = [
   { name: 'beacon tender', palette: tenderPalette(), radius: TENDER_REACH, flame: 1.7, draw: drawTender, poses: { 'Claws open': { act: 1 } }, travel: { act: [0, 1] } },

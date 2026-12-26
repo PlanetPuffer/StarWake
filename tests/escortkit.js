@@ -19,7 +19,7 @@ export function idle(sim) {
  */
 export function flyEscort(sim, defend = null, share = DEFEND_SHARE) {
   let next = DEFEND_TICK;
-  for (let i = 0; i < 60 * 220 && !sim.mission.done; i++) {
+  for (let i = 0; i < 60 * 220 /* the beacon's reactor included */ && !sim.mission.done; i++) {
     next -= DT;
     if (defend && next <= 0) {
       next = DEFEND_TICK;

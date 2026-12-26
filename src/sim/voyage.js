@@ -90,8 +90,8 @@ const SECTORS = ['beacon'];
 
 /** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after. */
 export function voyageAfter({ voyage: had, sector }, sim) {
-  const now = sim.voyage, chapter = sim.mission?.won === true ? SECTORS.indexOf(sim.mission.kind) + 1 : 0;
-  const voyage = had && chapter > had.done ? { ...had, done: chapter } : had;
+  const now = sim.voyage, due = chapterDue(had);
+  const voyage = due !== null && sim.mission?.won === true && sim.mission.kind === SECTORS[due - 1] ? { ...had, done: due } : had;
   if (!voyage || !now) return voyage ?? null;
   const next = { ...voyage, waiting: [...now.waiting] };
   return now.opened ? { ...next, heard: voyage.heard + 1, opened: voyage.opened + 1, openedIn: sector } : next;

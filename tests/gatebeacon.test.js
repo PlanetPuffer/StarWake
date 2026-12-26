@@ -43,6 +43,8 @@ test('dark till the reactor starts, ring by ring while it does, and its column b
   view.update(3);
   assert.equal(columns.visible, true);
   assert.equal(lights.uLit.value, BEACON_RINGS + 1);
+  assert.ok(view.update(3.1) > 1.3, 'the picture brightens');
+  assert.equal(view.update(5), 1, 'for a moment');
   mission.fired = 3;
   view.update(6);
   view.update(20);

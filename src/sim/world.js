@@ -59,7 +59,7 @@ import { INCURSION_PAY, alienWorld, bloomHeld, homeGround, raiderSide } from './
 import { GROUND } from '../gen/shipkit/ground.js';
 import { MAX_FIELD_ROOM, fieldRoom, isSquadron, wingOf } from './sectormix.js';
 import { isObjective, settleObjective } from './objectives.js';
-import { BEACON_ROUTE, TENDER_TOUGH, beaconMission, clearOfBeacon, createBeacon, planBeacon, LIGHT_TIME } from './beacon.js';
+import { BEACON_ROUTE, TENDER_TOUGH, beaconMission, createBeacon, planBeacon, LIGHT_TIME } from './beacon.js';
 import { ATTACK_FLANK, BESIDE, CONVOY_SIZE, FAIR_START, FLANK_AHEAD, FORMATION, laneCourse, laneStart, planEscort, progressOf, routeAt } from './escort.js';
 import {
   BESIDE as BY_STATION, DEFEND_TIME, STATION_HULL, STATION_REGEN, STATION_REGEN_DELAY, STATION_ROOM, STATION_SHIELD, STATION_STEPS, TURRET_DAMAGE, TURRET_EVERY, TURRET_REACH,
@@ -637,11 +637,6 @@ const UP = new Vector3(0, 1, 0);
 const NOSE = new Vector3(0, 0, -1); // a ship's nose, in its own frame
 const _m = new Matrix4();
 const _q = new Quaternion();
-/** Leave of `list` only what `keep` says, each rock's `index` its place again. */
-function clearRoom(list, keep) {
-  list.splice(0, list.length, ...list.filter(keep));
-  list.forEach((o, i) => { if (o.index !== undefined) o.index = i; });
-}
 const _v = new Vector3();
 const _w = new Vector3();
 const _n = new Vector3();
@@ -1035,12 +1030,6 @@ export function createSim({
   const escorted = escort && (lighting ? beaconMission(route, escort.attacks) : {
     kind: 'escort', total: CONVOY_SIZE, saved: 0, lost: 0, done: false, won: null, route, progress: 0, underway: 0, attacks: escort.attacks,
   });
-  if (lighting) { // nothing drifts where the beacon and its gate stand
-    const clear = (o) => clearOfBeacon(escorted.place, o.pos, o.radius);
-    clearRoom(asteroids, clear);
-    clearRoom(derelictHulks, (d) => d.spheres.every(clear));
-    clearRoom(hulks, (h) => derelictHulks.includes(h.whole));
-  }
   // A defend sector (see defend.js): its plan, from its own stream, or null. Its attackers are its waves; it has no boss.
   const defend = defending ? planDefend(createRng(seed).fork('station'), curve, { territory, mix, veterans }) : null;
   const stationAt = defend ? new Vector3() : null; // where the station stands: the arena's middle (see `kept`)
@@ -1726,14 +1715,14 @@ export function createSim({
         else bar.hp = Math.min(bar.hp, BROADSIDE_DAMAGE);
         return;
       }
-      if (beacon) { // the tender in its berth, then the beacon lit
+      if (beacon && !sim.mission.done) { // the tender in its berth, then the beacon lit
         for (const f of sim.freighters) if (isConvoy(f)) f.flight.position.copy(sim.mission.place.dock.pos);
         sim.mission.progress = 1;
         if (sim.mission.docked > 0) sim.mission.lit = LIGHT_TIME;
         return;
       }
-      if (sim.mission?.kind === 'escort') {
-        for (const f of sim.freighters) if (f.alive && isConvoy(f)) convoySafe(f);
+      if (sim.mission?.kind === 'escort' || beacon) {
+        if (!beacon) for (const f of sim.freighters) if (f.alive && isConvoy(f)) convoySafe(f);
         compactWing();
         raze((e) => e.attacker === true);
         compactEnemies();
@@ -5482,6 +5471,7 @@ export function createSim({
     if (ship === player && unhit()) return;
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
     if (ship.friendly && ship.class === 'structure' && sim.baseFight?.over === 'won') return; // your base is held: nothing of it breaks any more
+    if (lighting && ship.freighter && sim.mission.fired !== null) return; // the beacon is lit: nothing takes its tender any more
     if (ship.stand?.kind === 'tower') amount *= towerFire(attackers.get(source), sim.time);
     if (sim.baseFight && by === 'player') ship.spottedAt = sim.time;
     else if (ship.ofLanding && by === null && source >= 0) amount *= baseFire(ship, sim.time, sim.enemies.find((e) => e.id === source)); // a dropship or a vehicle that attacks your base: a gun of the base's hits what you have shot harder

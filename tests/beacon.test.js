@@ -2,6 +2,7 @@
 // docks, and the beacon is lit in LIGHT_TIME; rogues come for it, the last as it docks. Any pilot may fly it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../src/sim/run.js';
 import { bankVoyage, chapterDue, launchVoyage, voyageAfter } from '../src/sim/voyage.js';
@@ -10,13 +11,13 @@ import { arrivalGoal } from '../src/ui/messages.js';
 import { phaseLabel, rosterRows } from '../src/ui/hud.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { fillTerritory } from '../src/sim/territory.js';
-import { BEACON_MIX, BEACON_ROOM, BEACON_ROUTE, DOCK_TIME, LIGHT_TIME, planBeacon } from '../src/sim/beacon.js';
+import { BEACON_MIX, BEACON_ROUTE, DOCK_TIME, LIGHT_TIME, planBeacon } from '../src/sim/beacon.js';
 import { createRng } from '../src/core/rng.js';
 import { OBJECTIVES, isObjective, objectiveCard } from '../src/sim/objectives.js';
 import { SPECIAL_KINDS } from '../src/sim/sectormix.js';
 import { pilot } from './curvekit.js';
-import { flyEscort } from './escortkit.js';
-import { DT, controls } from './simkit.js';
+import { flyEscort, idle } from './escortkit.js';
+import { DT, controls, run as step } from './simkit.js';
 
 const SIDES = [null, 'compact', 'hegemony', 'bloom'];
 const typed = (events, type) => events.filter((e) => e.type === type);
@@ -66,7 +67,7 @@ for (const side of SIDES) test(`flying for ${side ?? 'no one'}: the tender cross
   assert.equal(sim.freighters.length, 1);
   assert.equal(sim.wing.length, 0, 'no wing comes');
   const { place } = sim.mission;
-  for (const o of [...sim.asteroids, ...sim.hulks]) assert.ok(o.pos.distanceTo(place.foot) - o.radius >= BEACON_ROOM && o.pos.distanceTo(place.gate.pos) - o.radius >= BEACON_ROOM, 'nothing drifts in the way');
+  for (const o of [...sim.asteroids, ...sim.hulks]) assert.ok(o.pos.distanceTo(place.foot) - o.radius >= 95 && o.pos.distanceTo(place.gate.pos) - o.radius >= 95, 'nothing drifts in the way');
   fly(sim, (s) => s.mission.progress > 0.98);
   assert.equal(sim.waveIndex, sim.waveTotal - 1, 'one attack still to come');
   const way = fly(sim, (s) => s.mission.docked > 0);
@@ -191,4 +192,28 @@ test('it is won about as an escort is, for every side: lost with you idle, won w
     assert.ok(idle <= 1, `idle, it won ${idle}`);
     assert.ok(defended >= runs.length - 1, `defended, it won ${defended}`);
   }
+});
+
+test('lit, nothing takes the tender; lost, the debug key clears what is left and the gate opens', () => {
+  const doomed = (sim) => { const [t] = sim.freighters; t.dmg.shield = 0; t.dmg.hull = 1; t.dmg.armor = 0; sim.projectiles.spawn({ pos: t.flight.position.clone().add(new Vector3(0, t.radius + 2, 0)), vel: new Vector3(0, -400, 0), damage: 5000, owner: 'enemy', life: 1, radius: 0.6, source: -1, side: null }); };
+  const lit = beaconSim({ side: null });
+  Object.assign(lit.mission, { docked: DOCK_TIME, lit: LIGHT_TIME, progress: 1 });
+  fly(lit, (s) => s.mission.fired !== null);
+  doomed(lit);
+  step(lit, 1, () => idle(lit));
+  assert.equal(lit.mission.lost, 0);
+  assert.ok(lit.freighters[0].alive);
+  const lost = beaconSim({ side: null });
+  fly(lost, (s) => s.enemies.some((e) => e.attacker));
+  doomed(lost);
+  step(lost, 1, () => idle(lost));
+  assert.equal(lost.mission.lost, 1);
+  lost.skipWave();
+  step(lost, 1, () => idle(lost));
+  assert.equal(lost.phase, 'gate');
+});
+
+test('flown before its recordings are heard (a debug key), the chapter is not done', () => {
+  const run = runAt(3, null, 4), won = { mission: { kind: 'beacon', won: true } };
+  assert.equal(voyageAfter({ ...run, voyage: { ...run.voyage, heard: 2 } }, won).done, 0);
 });

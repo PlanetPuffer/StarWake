@@ -449,6 +449,8 @@ and the gate key are its second half.
   every side.
 - **The look**: the tower is three blades wound round an open middle, not a drum with rings. The tender is named on its flank,
   as its logbook says. Three draws while the beacon stands: tower, lights, and all three columns in one.
+- **Not solid**: ships and shots pass through the tower *(Ruling: it stands at the end of the road past the field, and the pilots
+  and rogues would need it in their steering for one minute of one sector)*.
 - **Its sound** as it fires is a capital's departure, until the sound design gives it one.
 
 ### PR 7, step 1: the ship's model

@@ -105,6 +105,8 @@ export function createGateBeacon() {
   };
 }
 
+const BRIGHT = 0.7, BRIGHT_TIME = 1.4; // as it fires the whole picture is this much brighter, gone this long after
+
 /** The first beacon's sector: its beacon in `root`, and its `gate` standing dead beside it until it opens. */
 export function createFirstBeacon(sim, root, gate) {
   const m = sim.mission, beacon = createGateBeacon();
@@ -113,9 +115,12 @@ export function createFirstBeacon(sim, root, gate) {
   root.add(beacon.object);
   let from = null; // when it fired, by the view's clock: the sim's stops as the gate opens, and the others answer after
   return {
+    /** Drawn at `time`; returns how bright the whole picture is for it, 1 but for the moment it fires. */
     update(time) {
       if (m.fired !== null) from ??= time - m.fired;
-      beacon.set(litShare(m), from === null ? null : time - from, time);
+      const since = from === null ? null : time - from;
+      beacon.set(litShare(m), since, time);
+      return since === null || since > BRIGHT_TIME ? 1 : 1 + BRIGHT * (1 - since / BRIGHT_TIME) ** 2;
     },
   };
 }

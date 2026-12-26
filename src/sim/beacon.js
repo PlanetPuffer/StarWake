@@ -40,8 +40,8 @@ export const TENDER_TOUGH = 5.5;
 export const DOCK_TIME = 4;
 /** …and the reactor then takes this long, its lights climbing the tower, before the beacon fires. */
 export const LIGHT_TIME = 30;
-/** The gate stands this far to the right of the tower, and no rock or wreck within `room` of either. */
-export const BESIDE_GATE = 78, BEACON_ROOM = 95;
+/** The gate stands this far to the right of the tower: both past the field's rocks and wrecks. */
+export const BESIDE_GATE = 78;
 /** The beacon lit, those still after the tender jump away one by one, this far apart; the gate opens this long after it fires. */
 export const FLEE_GAP = 0.35, GATE_AFTER = 3;
 
@@ -70,9 +70,6 @@ export const beaconMission = (route, attacks) => ({
   kind: 'beacon', total: 1, saved: 0, lost: 0, done: false, won: null, route, progress: 0, underway: 0, attacks,
   docked: 0, lit: 0, fired: null, place: beaconPlace(route),
 });
-
-/** Whether a rock or wreck at `pos` of `radius` stands clear of the beacon and its gate at `place`. */
-export const clearOfBeacon = ({ foot, gate }, pos, radius) => Math.min(pos.distanceTo(foot), pos.distanceTo(gate.pos)) - radius >= BEACON_ROOM;
 
 /** How far the reactor is, 0 to 1. */
 export const litShare = (m) => Math.min(1, m.lit / LIGHT_TIME);
