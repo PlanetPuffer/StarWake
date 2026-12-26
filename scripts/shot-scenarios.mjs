@@ -5672,7 +5672,7 @@ export const SCENARIOS = {
   'bastion-guns': {
     describe: "the Bastion's main batteries after a rival level with it, half way up and overhead: laid, and their lanes lit",
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible,
-      { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark }), `!starwake.sim.home`) }, ...[0, 42, 80].flatMap(RAISED)],
+      { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark }), `!starwake.sim.home`) }, ...[0, 42, 80].flatMap((up) => RAISED(up))],
   },
   'talon-guns': {
     describe: "the Meridian's main batteries after a rival level with it, half way up and overhead: laid, and their lanes lit",
