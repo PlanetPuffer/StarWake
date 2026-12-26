@@ -62,11 +62,11 @@ function draw(parent, w, h, view, ship) {
   const down = Array.from({ length: 61 }, (_, i) => (i / 60) * h), across = Array.from({ length: 121 }, (_, i) => (i / 120) * w);
 
   // The grounds, each a shade lighter along the line; the line, and where it stood; open space and the Bloom over its two ends.
-  const lane = 0.06 * w, ground = (off, edge, fill) => node('path', { d: `${pathOf(down.map((y) => [front(y) + off, y]))}L${edge} ${h}L${edge} 0Z`, fill }, svg);
+  const lane = 0.06 * w, ground = (off, edge, fill, id) => node('path', { class: `war-map-ground-${id}`, d: `${pathOf(down.map((y) => [front(y) + off, y]))}L${edge} ${h}L${edge} 0Z`, fill }, svg);
   node('rect', { width: w, height: h, fill: GROUNDS.hegemony.near }, svg);
-  ground(0, 0, GROUNDS.compact.near);
-  ground(-lane, 0, GROUNDS.compact.far);
-  ground(lane, w, GROUNDS.hegemony.far);
+  ground(0, 0, GROUNDS.compact.near, 'compact');
+  ground(-lane, 0, GROUNDS.compact.far, 'compact');
+  ground(lane, w, GROUNDS.hegemony.far, 'hegemony');
   // Its ends are under the two strips, short of the map's edges.
   const line = (at, attrs) => node('path', { d: pathOf(down.slice(1, -1).map((y) => [at(y), y])), fill: 'none', stroke: INK, ...attrs }, svg);
   if (was) line(was, { class: 'war-map-was', 'stroke-width': 1.5, 'stroke-dasharray': '3 6', opacity: 0.5 });
@@ -82,12 +82,13 @@ function draw(parent, w, h, view, ship) {
   say(w / 2, 25 * k, 'OPEN SPACE', small, '#7f8ca6', svg, { gap: 0.14 });
   say(w / 2, h - 15 * k, 'THE BLOOM', small, '#4db5a6', svg, { gap: 0.14 });
 
-  // The front's places, each in the colour of the ground it is on: none over a home, you or another, none on a shore, and the line never runs through a name.
+  // The front's places, each in the colour of the ground it is on: none over a home, you or another, and the line never runs through a name.
   const homes = homesOn(L, side), ahead = view.near === LEFT ? 1 : -1, own = homes[side];
   const you = own && { x: own.x + 76 * k * ahead, y: own.y - 4 };
-  const taken = [...Object.values(homes).map((p) => ({ x: p.x, y: p.y + 12 * k, w: 118 * k, h: 90 * k })), ...(you ? [{ x: you.x, y: you.y + 8 * k, w: 68 * k, h: 76 * k }] : [])];
+  const taken = [...Object.values(homes).map((p) => ({ x: p.x, y: p.y + 12 * k, w: 118 * k, h: 90 * k })), ...(you ? [{ x: you.x, y: you.y + 8 * k, w: 52 * k, h: 72 * k }] : [])];
   for (const p of placesOf(view.seed, view.name)) {
-    const y = p.y * h, r = p.r * k, half = p.name.length * small * 0.31 + 4, foot0 = y + r + 20 * k;
+    const r = p.r * k, half = p.name.length * small * 0.31 + 4, low = r + 20 * k;
+    const y = Math.max(top(p.x * w) + r + 12, Math.min(foot(p.x * w) - low - 8, p.y * h)), foot0 = y + low; // clear of the shores
     const lines = [front, was].filter(Boolean).flatMap((at) => [y - r, y + r, foot0].map(at)), left = p.x * w < front(y);
     const x = lines.every((l) => Math.abs(p.x * w - l) > half) ? p.x * w : left ? Math.min(...lines) - half : Math.max(...lines) + half;
     if (taken.some((t) => Math.abs(t.x - x) < half + t.w / 2 && t.y - t.h / 2 < foot0 && t.y + t.h / 2 > y - r) || y - r < top(x) + 8 || foot0 > foot(x) - 4) continue;
@@ -129,7 +130,8 @@ export function drawWarMap(parent, view, ship) {
     draw(box, w, h, view, ship);
   };
   fit();
-  new ResizeObserver(fit).observe(box);
+  const watch = new ResizeObserver(() => (box.isConnected ? fit() : watch.disconnect())); // let go once the tab is drawn anew
+  watch.observe(box);
   return box;
 }
 

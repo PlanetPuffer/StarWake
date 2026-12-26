@@ -5,4 +5,5 @@
   Compact still on the left, in blue.
 - [ ] After a banked run that moved the line: a faint dashed line where it stood before.
 - [ ] As a Bloom pilot: your hive on the green ground at the foot, your ship beside it.
-- [ ] On a phone: the names are readable and none covers another. Turn the phone: the map is drawn again to fit.
+- [ ] On a phone: the names are readable and none covers another. Turn the phone on its side: the map is
+  drawn again to fit, small and with fewer named places.

@@ -37,12 +37,13 @@ export function homesOn({ w, h, k }, side) {
 
 /** A front's six columns, a place in each, high and low in turn: how far across, and which way it starts. */
 const COLUMNS = [[0.2, 1], [0.32, 0], [0.44, 1], [0.56, 0], [0.69, 1], [0.8, 0]];
-/** The named places of the front `name` of a campaign of `seed`: `[{ name, x, y, r, look }]`, x and y shares of the map, the front's own near its middle; the same for the whole campaign. */
+/** The named places of the front `name` of a campaign of `seed`: `[{ name, x, y, r, look }]`, x and y shares of the map, the front's own first and near its middle; the same for the whole campaign. */
 export function placesOf(seed, name) {
   const rng = createRng(seed).fork('places'), own = name.split(' ')[0], rest = PLACES.filter((p) => p !== own), flip = rng.int(0, 1);
   const names = COLUMNS.map((_, i) => (i === 2 ? own : rest.splice(rng.int(0, rest.length - 1), 1)[0]));
-  return COLUMNS.map(([x, up], i) => ({
+  const places = COLUMNS.map(([x, up], i) => ({
     name: names[i], x: x + rng.range(-0.025, 0.025), y: ((up + flip) % 2 ? 0.2 : 0.7) + rng.range(-0.05, 0.05),
     r: rng.range(7.5, 11), look: rng.pick(['band', 'cap', 'plain']),
   }));
+  return [places[2], ...places.filter((_, i) => i !== 2)]; // where they are too close, the later gives way
 }

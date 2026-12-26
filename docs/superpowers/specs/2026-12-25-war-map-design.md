@@ -1,6 +1,6 @@
 # The war map: flat, calm, read in two seconds
 
-Designed 2026-12-25. It redraws the front map of `2026-11-28-war-design.md` §4 on the warp screen and in the hangar's War tab.
+Designed 2026-12-25. It redraws the front map of `2026-11-26-war-campaign-design.md` §4 on the warp screen and in the hangar's War tab.
 Pictures and a working drawing to copy from: `docs/mockups/war-map/` (`sheet.jpg` everything, `sizes.jpg` the screens, both line
 ends and the other sides, `hegemony.jpg` a Hegemony pilot's map, `sketches.jpg` the earlier sketches). *(Owner)* said by the owner; *(Ruling)* settled here.
 
@@ -196,8 +196,9 @@ Rulings made while building:
   `mapplaces.js` and `mapshapes.js`; its copies are gone.
 - "You" is the ship you fly, beside your home on the side of the rival's ground, its bow to it. A pilot of no side has no home,
   so is not on the War tab's map.
-- A front's place whose name would touch the line, or the dashed one, steps aside on its own ground; one that would lie over a
-  home, you or another place is left out, as is one that would meet a shore.
+- A front's place whose name would touch the line, or the dashed one, steps aside on its own ground, and one
+  that would meet a shore steps off it. One that would then lie over a home, you or another place is left out, the front's own
+  last of all: at 960 by 430 four or more of the six show, at 343 by 257 three or more. On a very low map (a phone on its side) fewer do.
 - The hive stands a little higher on a low map, so that its name is on it.
 - `mapSummary` takes the side on the left as a word of its own (`left`), since the warp screen's old map still has yours there. PR 2 drops it.
 - `mapTitle` moved to `warmap.js` now, not in PR 2: only the War tab has it. `lights` and `cracks`, marks of landings alone, wait for PR 2.

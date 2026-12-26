@@ -12,8 +12,8 @@ import { homesOn, land, lineOn, placesOf } from '../src/ui/mapplaces.js';
 import { SHAPES } from '../src/ui/mapshapes.js';
 
 installDom();
-let resized = null; // the last observer's callback
-globalThis.ResizeObserver = class { constructor(fn) { resized = fn; } observe() {} };
+let resized = null, stopped = false; // the last observer's callback, and whether it was let go
+globalThis.ResizeObserver = class { constructor(fn) { resized = fn; stopped = false; } observe() {} disconnect() { stopped = true; } };
 const { drawWarMap } = await import('../src/ui/warmap.js');
 
 const PILOTS = ['compact', 'hegemony', 'bloom', null];
@@ -25,7 +25,7 @@ const at = (side, { seed = 1, line = 0, was = null } = {}) => {
 /** The War tab's map for `progress` on a page that gives it `w` by `h`: the parts of its drawing by what they are. */
 function drawn(progress, { w = 960, h = 430, ship = 'wayfarer' } = {}) {
   const parent = new FakeElement('div'), append = parent.appendChild.bind(parent);
-  parent.appendChild = (c) => { c.clientWidth = w; c.clientHeight = h; return append(c); };
+  parent.appendChild = (c) => { c.clientWidth = w; c.clientHeight = h; c.isConnected = true; return append(c); };
   const box = drawWarMap(parent, warTabView(progress), ship);
   const texts = () => box.querySelectorAll('text').map((t) => ({ text: t.textContent, x: Number(t.getAttribute('x')), y: Number(t.getAttribute('y')), size: Number(/(\d+(\.\d+)?)px/.exec(t.getAttribute('style'))[1]), fill: t.getAttribute('fill') }));
   return { box, texts, word: (name) => texts().find((t) => t.text === name) };
@@ -64,6 +64,40 @@ test('the map is a place: whoever flies, the Compact is on the left in blue, the
     return [c, h];
   });
   for (const s of seen) assert.deepEqual(s, seen[0]);
+});
+
+test('each ground, its home and its places wear the colour of the side that holds them, and a place changes hands with the line', () => {
+  const blue = (hex) => { const [r, , b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return b > r; };
+  let changed = 0;
+  for (const side of PILOTS) for (let seed = 1; seed <= 12; seed++) {
+    const held = [-90, 90].map((line) => {
+      const { box, texts, word } = drawn(at(side, { seed, line })), front = land(960, 430, line, side).front;
+      const [near, far] = ['compact', 'hegemony'].map((id) => box.querySelector(`.war-map-ground-${id}`).getAttribute('fill'));
+      assert.ok(blue(near) && !blue(far), `${side}: the grounds ${near}, ${far}`);
+      assert.match(box.querySelector('.war-map-ground-compact').getAttribute('d'), /L0 430L0 0Z$/, 'the Compact\'s to the left edge');
+      assert.match(box.querySelector('.war-map-ground-hegemony').getAttribute('d'), /L960 430L960 0Z$/, 'the Hegemony\'s to the right');
+      assert.ok(blue(word('COMPACT').fill) && !blue(word('HEGEMONY').fill));
+      const places = texts().filter((t) => PLACES.includes(t.text));
+      for (const p of places) assert.equal(blue(p.fill), p.x < front(p.y), `${side}, seed ${seed}, line ${line}: ${p.text} in the colour of its ground`);
+      return new Map(places.map((p) => [p.text, blue(p.fill)]));
+    });
+    for (const [name, was] of held[0]) if (held[1].get(name) === !was) changed += 1;
+  }
+  assert.ok(changed > 40, `places that changed hands: ${changed}`);
+});
+
+test("most of a front's places show, its own above all, and open space and the Bloom are named", () => {
+  for (const [w, h, least] of [[960, 430, 4], [343, 257, 3]]) for (const side of PILOTS) {
+    let own = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const p = at(side, { seed, line: 18, was: 6 }), { texts, word } = drawn(p, { w, h });
+      const shown = texts().filter((t) => PLACES.includes(t.text));
+      assert.ok(shown.length >= least, `${w} by ${h}, ${side}, seed ${seed}: ${shown.length} places`);
+      assert.ok(word('OPEN SPACE') && word('THE BLOOM'));
+      own += Boolean(word(p.war.campaign.front.name.split(' ')[0]));
+    }
+    assert.ok(own >= 38, `${w} by ${h}, ${side}: the front's own in ${own} of 40`);
+  }
 });
 
 test('the line stands where it stands in the galaxy: a gain for the Hegemony moves it left, whoever looks', () => {
@@ -127,6 +161,15 @@ test('it is drawn again when its size changes, and left alone while it is not sh
   assert.equal(box.querySelectorAll('svg').length, 1);
   assert.equal(box.querySelector('svg').getAttribute('viewBox'), '0 0 343 257');
   assert.ok(texts().every((t) => t.x < 343));
+});
+
+test('once its box is gone from the page it stops watching its size', () => {
+  const { box } = drawn(at('compact'));
+  resized();
+  assert.equal(stopped, false);
+  box.isConnected = false;
+  resized();
+  assert.equal(stopped, true);
 });
 
 test('its sentence says which ground is where, and who is recovering, the drawing hidden from a screen reader', () => {

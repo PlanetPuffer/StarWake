@@ -29,7 +29,9 @@ try {
     writeFileSync(views, html);
   } else {
     const shapes = existsSync(file) && args.length ? { ...(await import(pathToFileURL(file))).SHAPES } : {};
-    for (const name of names) shapes[name] = (await one(name)) ?? shapes[name];
+    const failed = [];
+    for (const name of names) { const s = await one(name); if (s) shapes[name] = s; else failed.push(name); }
+    if (failed.length) throw new Error(`nothing written: no shape for ${failed.join(', ')}`);
     writeFileSync(file, `// Traced by scripts/mapshapes.mjs from the game's own models: never edit by hand. The war map's ships (warmap.js), each 100 wide and \`h\` high, its bow to the right.\nexport const SHAPES = {\n${Object.entries(shapes).map(([n, s]) => `  '${n}': ${JSON.stringify(s)},`).join('\n')}\n};\n`);
     console.log(Object.entries(shapes).map(([n, s]) => `${n} ${((s.body.length + s.lit.length) / 1024).toFixed(1)}k`).join(', '));
   }

@@ -30,7 +30,7 @@ const wing = (name, tone, n, x, y, size, back = false) => VEE.slice(0, n).map(([
 const SWARM = Array.from({ length: 22 }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 22); return [Math.cos(a) * r * 60, Math.sin(a) * r * 32]; });
 /** The Carrier's ships on its deck, drawn larger than they are so that they show: shares of its length and its beam. */
 const DECK = [[-0.3, -0.16], [-0.12, 0.18], [0.06, -0.16], [0.24, 0.18]];
-const boss = (id, tone, x, y, w, h) => (id === 'carrier' ? ((hull) => [hull, ...DECK.map(([a, b]) => ({ ...ship('raider-hegemony', tone, x + a * hull.w, y + b * hull.h, 0.115 * hull.w, 0.115 * hull.w, true), dark: true }))])(ship(id, tone, x, y, w, h, true)) : id === 'droneswarm' ? SWARM.map(([dx, dy]) => ship('drone', tone, x + (dx * w) / 140, y + (dy * h) / 72, w / 9, w / 9, true)) : [ship(id, tone, x, y, w, h, true)]);
+const boss = (id, tone, x, y, w, h) => (id === 'carrier' ? ((hull) => [hull, ...DECK.map(([a, b]) => ({ ...ship(`raider-${tone === 'compact' || tone === 'rogue' ? tone : 'hegemony'}`, tone, x + a * hull.w, y + b * hull.h, 0.115 * hull.w, 0.115 * hull.w, true), dark: true }))])(ship(id, tone, x, y, w, h, true)) : id === 'droneswarm' ? SWARM.map(([dx, dy]) => ship('drone', tone, x + (dx * w) / 140, y + (dy * h) / 72, w / 9, w / 9, true)) : [ship(id, tone, x, y, w, h, true)]);
 
 /**
  * Choice `card` for a pilot of `side` (null: of none): `{ kind, what, w, h, pieces }`, its picture `w` by `h` about its
