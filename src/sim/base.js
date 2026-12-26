@@ -4,6 +4,7 @@
 // section of wall ('wall1' to 'wall8'), a ship by its place in the list ('ship0'; bought at 'ship') or the tower ('tower':
 // its armour). `do`: 'buy', 'improve', 'move' (to `to`), 'fix', 'salvage', 'fixAll'.
 import { LOTS, SECTIONS, SPOTS } from '../gen/baseplan.js';
+import { SIDES } from './sides.js';
 
 /** What the player reads the base as. */
 export const BASE_NAME = 'Cairn';
@@ -31,8 +32,8 @@ export const WALL_PRICES = Object.freeze([300, 900, 2400]);
 export const TOWER_PRICES = Object.freeze([0, 4000, 12000]);
 /** What each defending ship costs at first. */
 export const SHIP_PRICES = Object.freeze({ wayfarer: 1500, interceptor: 1500, gunship: 2000, tendership: 2000, nightjar: 2500, mattock: 2500, switchblade: 3000, shepherd: 3000, ironclad: 3000, grafter: 3000 });
-/** What is sold so far: the Homes, the wall ('wall') and the defences that need no other building. */
-export const ON_SALE = Object.freeze(['homes', 'wall', 'flak', 'fieldgun', 'popup', 'pointdef', 'smokegun', 'mortar', 'rocketcarrier', 'battery', 'flakbattery']);
+/** What is sold so far: every defence, the wall ('wall'), the tower's armour ('tower') and the buildings that do something yet. */
+export const ON_SALE = Object.freeze(['homes', 'power', 'workshop', 'radar', 'wall', 'tower', ...Object.keys(DEFENCES)]);
 
 const LEVELS = [1, 1.5, 3]; // of the first price, what a defence's or a ship's level I, II and III cost
 /** By what limits them: the building, and how many it allows by its level (none, I, II, III). */
@@ -40,7 +41,7 @@ const LIMITS = Object.freeze({
   defences: ['homes', [4, 10, 18, 26]], ships: ['hangar', [2, 4, 8, 16]], beamtower: ['power', [0, 2, 4, 6]], generator: ['power', [0, 1, 2, 3]], repairrig: ['workshop', [0, 1, 2, 3]],
 });
 const SHARE = Object.freeze({ fix: 1 / 4, fell: 1 / 8, salvage: 1 / 4 });
-const WORKSHOP_OFF = Object.freeze([0, 10, 20, 30]); // % off fixing, by its level
+export const WORKSHOP_OFF = Object.freeze([0, 10, 20, 30]); // % off fixing, by its level
 /** The order `Fix all` pays in: these buildings, then the walls, then the rest from the cheapest. */
 const FIRST = Object.freeze(['workshop', 'homes', 'power', 'hangar', 'builders']);
 
@@ -96,6 +97,9 @@ export function levelOf(base, id) {
   const b = Object.values(base.lots).find((t) => t.id === id);
   return b && !b.broken ? b.level : 0;
 }
+
+/** What building `id` at `level` allows, `{ [a key of LIMITS]: how many }`. */
+export const allowsAt = (id, level) => Object.fromEntries(Object.entries(LIMITS).filter(([, [building]]) => building === id).map(([what, [, by]]) => [what, by[level]]));
 
 /** What `what` (a key of LIMITS) allows as the base stands. */
 export const allowed = (base, what) => LIMITS[what][1][levelOf(base, LIMITS[what][0])];
@@ -300,6 +304,9 @@ export function fall(base, by) {
   return { ...now, fell: by, quiet: QUIET };
 }
 
+/** `base` with one more sector flown: one nearer to when an attack may come, and what brought its tower down forgotten by then. */
+export const quieter = (base) => (base.quiet > 0 ? { ...base, quiet: base.quiet - 1, fell: base.quiet > 1 ? base.fell : null } : base);
+
 // ---------- the save ----------
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -359,7 +366,7 @@ export function mergeBase(saved) {
   }
   if (levelIn(src.tower?.level, 2)) base.tower = src.tower.broken ? { level: src.tower.level, broken: 'fell' } : { level: src.tower.level };
   base.quiet = count(src.quiet, QUIET);
-  base.fell = base.quiet > 0 && typeof src.fell === 'string' ? src.fell : null;
+  base.fell = base.quiet > 0 && Object.hasOwn(SIDES, src.fell) ? src.fell : null;
   const next = src.yard?.next;
   base.yard = { cleared: count(src.yard?.cleared), next: typeof next === 'string' && placeOf(next) && thingAt(base, next)?.broken ? next : null };
   return { base, paidBack };
@@ -374,6 +381,5 @@ export function sceneOf(base) {
   return { spots, lots, walls, tower: fell ? { hurt: true } : {}, pads: Math.min(4, ships.filter(whole).length) };
 }
 
-/** How many things of a base in `state` (see render/base.js) are broken. */
-export const brokenIn = ({ lots, walls, spots, tower }) =>
-  [lots, walls, spots].reduce((n, things) => n + Object.values(things).filter((t) => t.broken).length, tower.hurt || tower.broken ? 1 : 0);
+/** How many things of `base` are broken: what the build map offers to fix. */
+export const brokenIn = (base) => keysOf(base).filter((at) => thingAt(base, at).broken).length;

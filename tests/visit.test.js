@@ -117,7 +117,7 @@ test('the cards, the shop and every sector after are the same with visits as wit
       assert.deepEqual(warpOffers(away), offers);
       const plain = cards.filter((c) => !c.battle), card = plain[k % plain.length]; // a battle's sim is more than the run reads here
       [run, other] = [advanceRun(run, a, card), advanceRun(away, b, card)];
-      assert.deepEqual({ ...other, base: null, baseSpent: 0 }, run);
+      assert.deepEqual({ ...other, base: null, baseSpent: 0, wrath: null, held: null }, run); // once built, it may be attacked (baseattack.test.js)
       assert.deepEqual(sectorOptions(other), sectorOptions(run), 'what the next sector is built from');
     }
     assert.ok(other.baseSpent > 0);

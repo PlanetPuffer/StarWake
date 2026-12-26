@@ -9,7 +9,6 @@ import {
 import { createRng } from '../src/core/rng.js';
 import { mergeProgress, resetProgress } from '../src/sim/progress.js';
 import { piecesOf } from '../src/render/base/build.js';
-import { BASE_STATES } from '../src/render/base/showing.js';
 
 /** `acts` done in turn, each of which must be allowed; with `cost`, what they took in all. */
 function run(base, ...acts) {
@@ -140,7 +139,7 @@ test('the tower’s fall marks what stood, at an eighth; what was broken keeps i
   assert.equal(price(after, salvage('tower')), -1000);
   const again = breakAt(run(after, fix('wall1')).base, 'wall1');
   assert.equal(price(again, fix('wall1')), 75);
-  assert.equal(brokenIn(sceneOf(after)), 6);
+  assert.equal(brokenIn(after), keysOf(after).length, 'all that stood');
 });
 
 test('Fix all pays Workshop, Homes, Power, Hangar, yard, walls, then the cheapest, and stops where the wallet does', () => {
@@ -234,9 +233,7 @@ test('no order of buying, improving, moving, breaking, falling, fixing, salvagin
   }
 });
 
-test('what is broken in a base is counted, each thing once; a purchase changes only its own pieces of the scene', () => {
-  assert.equal(brokenIn(BASE_STATES.start), 0);
-  assert.equal(brokenIn(BASE_STATES.broken), 9);
+test('a purchase changes only its own pieces of the scene', () => {
   const changed = (a, b) => Object.entries(piecesOf(sceneOf(b))).filter(([name, part]) => JSON.stringify(part) !== JSON.stringify(piecesOf(sceneOf(a))[name])).map(([name]) => name);
   const b = built();
   assert.deepEqual(changed(b, run(b, buy('wall2')).base), ['fill', 'wall2']);

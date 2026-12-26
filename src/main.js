@@ -38,12 +38,13 @@ import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
-import { BOSS_DRAW, advanceRun, bossPool, createRun, endRun, foldLeg, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
+import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
 import { voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { FIGHT_START } from './sim/basefight.js';
 import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
+import { knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
 import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
@@ -72,7 +73,7 @@ import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
-import { arrivalMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
+import { arrivalMessage, heldMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
@@ -90,6 +91,7 @@ import { createSoundToggle } from './ui/soundtoggle.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createDock } from './ui/dock.js';
 import { createRouteScreen } from './ui/route.js';
+import { BASE_CARD, defendCard, warningOf } from './ui/routemodel.js';
 import { createBaseVisit } from './ui/basevisit.js';
 import { createBay } from './ui/bay.js';
 import { createFrameStats, probeText } from './ui/perf.js';
@@ -366,7 +368,7 @@ function sectorSim(r, { biome } = {}) {
 /** Build the run's current sector and show it at once. */
 function buildSector(options) {
   visit = null;
-  show(sectorSim(run, options));
+  show(sectorSim(run, options), null, run.fight ? base : null); // a fight restarted (debug) is over your base still
   announceSector();
 }
 
@@ -386,7 +388,11 @@ function* makeSector(r, known = null) {
   const next = known ?? sectorSim(r);
   if (!known) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
-  const made = yield* buildView(next, gfx);
+  if (r.fight) {
+    yield* base.showing({ ...sceneOf(r.base), fight: true });
+    yield* base.settling(FIGHT_START);
+  }
+  const made = yield* buildView(next, gfx, r.fight ? base : null);
   made.beforeStep();
   next.step(FIXED_DT, handsOff(next.player.flight));
   yield;
@@ -424,8 +430,11 @@ function arrive(made) {
   }
   run = made.run;
   visit = null;
-  show(made.sim, made.view);
+  show(made.sim, made.view, run.fight ? base : null);
   announceSector();
+  const held = heldToTell(run, sim);
+  if (held) hud.show(heldMessage(held));
+  if (run.fight) passage = ENTRY_SWAP; // out of the clouds over your base
   if (pauseOnArrival) {
     setMode('playing'); // …for a moment, and not by play(), which would ask for the mouse the player has just let go of
     pause();
@@ -434,7 +443,7 @@ function arrive(made) {
   play();
   if (sim.snare) audio.snared(sim.snare.side); // its lines bite, and its builder's klaxon
   if (sim.opening) return 'fade'; // a fleet battle opens on its own drop out of warp, and is heard doing it
-  return lessMotion.matches ? 'fade' : 'drop';
+  return run.fight || lessMotion.matches ? 'fade' : 'drop';
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */
@@ -826,6 +835,9 @@ function stopPlaying(hush = audio.suspend) {
   hush();
 }
 
+/** What ending the run now would lose, for the pause screen: this 'battle', your base's 'tower', or null. */
+const losing = () => (leavingLoses(run, behind()) ? (run.fight ? 'tower' : 'battle') : null);
+
 /** Pause, in flight or aboard (the bay panel, or the dock over it, closes under the pause screen; Resume opens the bay panel again). */
 function pause() {
   if (mode === 'jump') pauseOnArrival = true;
@@ -835,7 +847,7 @@ function pause() {
   setMode('paused');
   stopPlaying();
   if (takeoff && !visit) screens.showPause(null);
-  else screens.showPause(behind().seed, leavingLoses(run, behind()));
+  else screens.showPause(behind().seed, losing());
   if (document.pointerLockElement) document.exitPointerLock(); // Esc lets go of it itself; a rebound pause key does not
 }
 
@@ -1032,7 +1044,7 @@ function launch() {
   dock.close();
   const { campaign } = progress.war, { perks } = shipStats(progress);
   const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
-    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress));
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress), progress.base);
   way = [];
   sightings = {};
   domeTaught = false;
@@ -1066,7 +1078,7 @@ function takeOff(next) {
   audio.engineStart();
   if (!input.locked) input.requestLock();
   teach('strip');
-  const broken = brokenIn(base.state);
+  const broken = brokenIn(progress.base);
   if (broken && next) hud.show(hurtMessage(broken));
   loop.setPaused(false);
   loop.start();
@@ -1189,7 +1201,7 @@ function finishRun() {
   jump.drop((made) => made.view.dispose()); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
   if (takeoff) setTimeout(scrapAhead, 0, takeoff); // …and over your base on a visit
-  takeoff = visit = null;
+  takeoff = visit = defence = null;
   visitScreen.hide();
   panel.close(); // pagehide can come with the tuning panel or the dock open
   dock.close();
@@ -1211,13 +1223,44 @@ function enterRoute(more = []) {
   view.setWarp();
   jump.enter();
   const left = behind();
+  run = atWarp(run, left);
   sightings = sightingsAfter(sightings, run.war.met ?? {}, left.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
-  dealt = { cards: [...routeCards(run, left.ship.perks, left.pilotLog, homeAfter(run.home, run.battle, left)), ...more], map: routeMapView(progress, run, left, sightings, way) };
+  const cards = routeCards(run, left.ship.perks, left.pilotLog, homeAfter(run.home, run.battle, left));
+  dealt = { cards: [...cards, ...more], attack: attackBeside(run, cards), map: routeMapView(progress, run, left, sightings, way) };
   showRoute();
 }
 
 /** What was dealt at this warp on screen, `again` after a visit. */
-const showRoute = (again = false) => routeScreen.show(dealt.cards, run.sector + 1, warpShop(run, behind(), progress), dealt.map, run.ship, again);
+function showRoute(again = false) {
+  const sector = run.sector + 1, yours = baseOf(run, progress), card = dealt.attack ? defendCard(dealt.attack, yours) : BASE_CARD;
+  routeScreen.show(dealt.cards, card, warningOf({ card, base: yours, wrath: run.wrath, sector }), sector, warpShop(run, behind(), progress), dealt.map, run.ship, again);
+}
+
+let defence = null; // the attack you are about to meet, `{ card, flown }` (see takeRoute), while the build map is up before it
+
+/** Your base under attack is chosen: its build map first, over the tunnel, with what is known of who comes. Go flies there; Esc leads back to the choices, what was bought kept. */
+function readyBase(card, flown) {
+  defence = { card, flown };
+  routeScreen.hide();
+  setMode('docked');
+  loop.setPaused(true);
+  showVisit();
+}
+
+/** From that map to the fight, or back to the choices. */
+function goDefend() {
+  const { card, flown } = defence;
+  defence = null;
+  visitScreen.hide();
+  takeRoute(card, flown);
+}
+function backToChoices() {
+  defence = null;
+  visitScreen.hide();
+  setMode('route');
+  loop.setPaused(false);
+  showRoute(true);
+}
 
 /**
  * To your base from the warp's screen (the home-planet design's §3): on through the tunnel, down on its strip, the build map paid
@@ -1274,7 +1317,7 @@ function dockAtBase() {
 }
 
 /** The build map as the run has the base and the wallet. */
-const showVisit = () => visitScreen.show({ ...progress, base: baseOf(run, progress), credits: spendable(run, behind(), progress) }, hullQuote(run, behind(), progress));
+const showVisit = () => visitScreen.show({ ...progress, base: baseOf(run, progress), credits: spendable(run, behind(), progress) }, hullQuote(run, behind(), progress), defence && knownOf(baseOf(run, progress), defence.card.fight));
 
 /** One act at your base on a visit: the run pays (when it banks). */
 function actAtBase(act) {
@@ -1286,7 +1329,7 @@ function actAtBase(act) {
     audio.mend();
   } else {
     soundAct(act, run.base);
-    base.show(sceneOf(run.base)); // what was built stands there as you take off
+    if (visit) base.show(sceneOf(run.base)); // what was built stands there as you take off
   }
   showVisit();
 }
@@ -1745,9 +1788,9 @@ const bay = createBay(document.getElementById('landing-bay'), {
   onRefused: soundRefused, onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onMend: mendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
 });
 
-const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onVisit: visitBase, onRefused: soundRefused });
+const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onVisit: visitBase, onDefend: readyBase, onRefused: soundRefused });
 
-const visitScreen = createBaseVisit(document.getElementById('visit'), { onAct: actAtBase, onRefused: soundRefused, onLeave: leaveBase });
+const visitScreen = createBaseVisit(document.getElementById('visit'), { onAct: actAtBase, onRefused: soundRefused, onLeave: () => (defence ? backToChoices() : leaveBase()), onGo: goDefend });
 
 const screens = createScreens(document.getElementById('screen'), {
   onStart: () => openHangar(),
@@ -1953,7 +1996,7 @@ window.addEventListener('keydown', (e) => {
     if (mode === 'tuning') {
       panel.close();
       setMode('paused');
-      screens.showPause(sim.seed, leavingLoses(run, sim));
+      screens.showPause(sim.seed, losing());
     } else pause();
     return;
   }
@@ -2032,6 +2075,8 @@ window.starwake = {
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES. */
   attackBase(how) { debugBaseFight(how); return Boolean(sim.baseFight); },
+  /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
+  anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 } }; return Boolean(run.base); },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
   get probe() { return probe?.stats ?? null; },
   /** Debug (the screenshot tool): the run-over screen for summary `s`, as a saved one would be read, over this sector. */

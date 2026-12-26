@@ -6,11 +6,14 @@ import { readFileSync } from 'node:fs';
 import { FakeElement, installDom } from './domkit.js';
 import { installPen } from './warmapkit.js';
 
+import { attackCard } from '../src/sim/baseattack.js';
+import { newBase } from '../src/sim/base.js';
+
 installDom();
 installPen();
 
 const { createRouteScreen } = await import('../src/ui/route.js');
-const { AGAIN_DELAY, ROUTE_DELAY } = await import('../src/ui/routemodel.js');
+const { AGAIN_DELAY, BASE_CARD, ROUTE_DELAY, defendCard, warningOf } = await import('../src/ui/routemodel.js');
 
 const OPEN = { kind: 'open', sides: ['rogue'] };
 const card = (index, over = {}) => ({ index, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: null, territory: OPEN, mix: { kind: 'solo' }, ...over });
@@ -25,11 +28,11 @@ const MAP = { name: 'Ostrel Narrows', seed: 3, runSeed: 5, from: null, side: 'co
 /** Every element under `root` with class `cls`. */
 const all = (root, cls) => root.querySelectorAll(`.${cls}`);
 /** The screen shown with `cards` and `reasons` (`{ [id]: reason }`), open for a choice, what it bought and chose, and the ways handed over. */
-function shown(cards, reasons, map = MAP) {
+function shown(cards, reasons, map = MAP, base = BASE_CARD, warning = null) {
   const root = new FakeElement('div');
   const bought = [], chosen = [], ways = [], visits = [];
-  const screen = createRouteScreen(root, { onChoose: (c, way) => { chosen.push(c.index); ways.push(way); }, onBuy: (id) => bought.push(id), onVisit: () => visits.push('base'), onRefused: () => bought.push('refused') });
-  screen.show(cards, 3, shop(reasons), map, 'wayfarer');
+  const screen = createRouteScreen(root, { onChoose: (c, way) => { chosen.push(c.index); ways.push(way); }, onBuy: (id) => bought.push(id), onVisit: () => visits.push('base'), onDefend: (a, way) => visits.push([a.fight.by, way.length]), onRefused: () => bought.push('refused') });
+  screen.show(cards, base, warning, 3, shop(reasons), map, 'wayfarer');
   screen.update(ROUTE_DELAY);
   return { root, screen, bought, chosen, ways, visits, offers: all(root, 'route-offer'), dests: all(root, 'route-dest') };
 }
@@ -86,11 +89,28 @@ test('your base is on the map after the cards: picked, it is a visit and no card
   const at = (list) => list.map((b) => [b.getAttribute('aria-label'), b.style.left, b.style.top]);
   const was = at(dests);
   screen.hide();
-  screen.show(cards, 3, shop({}), MAP, 'wayfarer', true);
+  screen.show(cards, BASE_CARD, null, 3, shop({}), MAP, 'wayfarer', true);
   assert.deepEqual(at(all(root, 'route-dest')), was);
   screen.update(AGAIN_DELAY);
   screen.choose(1);
   assert.deepEqual(chosen, [1], 'open sooner than out of a sector');
+});
+
+test('under attack your base wears the attacker\'s colours and reads Defend: what is coming is said over the map, and picking it hands over the attack', () => {
+  const attack = attackCard({ seed: 4, k: 8, curve: 8, by: 'hegemony' }), radar = (level) => ({ ...newBase(), lots: level ? { l1: { id: 'radar', level } } : {}, walls: { 1: { level: 1 } } });
+  const up = (level) => { const base = defendCard(attack, radar(level)); return shown([card(0), card(1)], {}, MAP, base, warningOf({ card: base, base: radar(level), wrath: null, sector: 8 })); };
+  const { from } = attack.fight, landing = `landing ${from[0]}, then ${from[1]}, then ${from[2]}`;
+  for (const [level, more] of [[0, ''], [1, ' · 6 dropships'], [2, ` · 6 dropships, ${landing}`]]) assert.equal(all(up(level).root, 'route-attack')[0].textContent, `The Hegemony is coming for Cairn${more}`);
+  const { dests, screen, visits, chosen, root } = up(2);
+  assert.match(dests[2].getAttribute('aria-label'), new RegExp(`^3 Defend Cairn, Hegemony attack: HEGEMONY ATTACKS YOUR BASE · 6 DROPSHIPS, ${landing.toUpperCase()} · 563 CREDITS TO HOLD IT · ITS TOWER FALLS, THE RUN IS OVER · GO ELSEWHERE AND IT FIGHTS ALONE`));
+  dests[2].dispatch('focus');
+  assert.equal(all(root, 'route-line').length, 5);
+  screen.choose(2);
+  assert.deepEqual([visits, chosen], [[['hegemony', 2]], []]);
+  const plain = shown([card(0), card(1)], {});
+  assert.deepEqual(all(plain.root, 'route-attack'), []);
+  assert.deepEqual(warningOf({ card: BASE_CARD, base: radar(3), wrath: { by: 'compact', at: 9 }, sector: 8 }), { by: 'compact', text: 'The Compact is coming for Cairn after the next sector' });
+  assert.equal(warningOf({ card: BASE_CARD, base: radar(2), wrath: { by: 'compact', at: 9 }, sector: 8 }), null);
 });
 
 test("a choice hands over the way with its own place on it, by click or key: open space at the top, the Bloom at the foot", () => {

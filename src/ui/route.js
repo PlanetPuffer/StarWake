@@ -3,8 +3,8 @@
 // shop's strip. A destination is picked by a click or its number key, an offer bought by a click (or Tab and Enter;
 // it has no number keys, so picking a destination never buys), once the screen has faded in (see routemodel.js);
 // main.js builds the sector a card names and makes the purchase. Your base stands on the map too, on the number after the
-// route's cards: picking it is a visit, which leads back here.
-import { AGAIN_DELAY, BASE_CARD, ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from './routemodel.js';
+// route's cards: picking it is a visit, which leads back here, or under attack the build map before you go and defend it.
+import { AGAIN_DELAY, ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from './routemodel.js';
 import { destinationLabel } from './frontmapmodel.js';
 import { markOf } from './mapplaces.js';
 import { PLATE, drawWarMap } from './warmap.js';
@@ -34,15 +34,16 @@ function place(button, c, i, { k }) {
 }
 
 /**
- * The screen in `root`. `show(cards, sector, shop, map, ship, again)` puts up the war map (`map`, see frontmapmodel.js
- * routeMapView, its caption under the title; `ship`, the one you fly) with a destination on it for each of the cards for sector `sector`, and
+ * The screen in `root`. `show(cards, base, warning, sector, shop, map, ship, again)` puts up the war map (`map`, see frontmapmodel.js
+ * routeMapView, its caption under the title; `ship`, the one you fly) with a destination on it for each of the cards for sector `sector` and for your base (`base`, routemodel.js BASE_CARD or defendCard),
+ * what is coming for it over the map (`warning`, warningOf), and
  * the warp shop's strip (`shop`, see warpshop.js warpShop); `setShop(shop)` shows the strip as it stands after a
  * purchase; `update(dt)` each frame while it shows; `choose(i)` picks card `i` (a number key, see frontmapmodel.js
  * routeKey), which calls `onChoose(card, way)` once the cards can be chosen, `way` the map's with the card's own place on
  * it (mapplaces.js markOf); a click on an offer calls `onBuy(id)` then
- * too, or `onRefused()` where it can't be bought; your base picked calls `onVisit()`, and `again` puts the same up after it; `hide()` takes it down.
+ * too, or `onRefused()` where it can't be bought; your base picked calls `onVisit()`, or under attack `onDefend(attack, way)`, and `again` puts the same up after it; `hide()` takes it down.
  */
-export function createRouteScreen(root, { onChoose, onBuy, onVisit, onRefused }) {
+export function createRouteScreen(root, { onChoose, onBuy, onVisit, onDefend, onRefused }) {
   let state = null;
   let way = [];      // the sectors flown, as the map has them (frontmapmodel.js routeMapView)
   let marks = [];    // where each card's sector would be on it
@@ -54,8 +55,11 @@ export function createRouteScreen(root, { onChoose, onBuy, onVisit, onRefused })
 
   function choose(i) {
     const card = state?.choose(i) ?? null;
-    if (card === BASE_CARD) onVisit();
-    else if (card) onChoose(card, [...way, ...marks.slice(i, i + 1)]);
+    if (!card) return;
+    const flown = [...way, ...marks.slice(i, i + 1)];
+    if (card.attack) onDefend(card.attack, flown);
+    else if (card.yourBase) onVisit();
+    else onChoose(card, flown);
   }
 
   function setShop(shop) {
@@ -97,8 +101,8 @@ export function createRouteScreen(root, { onChoose, onBuy, onVisit, onRefused })
   }
 
   return {
-    show(dealt, sector, shop, map, ship, again = false) {
-      const cards = [...dealt, BASE_CARD], delay = again ? AGAIN_DELAY : ROUTE_DELAY;
+    show(dealt, base, warning, sector, shop, map, ship, again = false) {
+      const cards = [...dealt, base], delay = again ? AGAIN_DELAY : ROUTE_DELAY;
       state = createRouteState(cards, delay);
       way = map.way;
       root.replaceChildren();
@@ -109,6 +113,7 @@ export function createRouteScreen(root, { onChoose, onBuy, onVisit, onRefused })
       const box = el('div', 'route-box', root);
       el('h2', 'route-title', box, `SECTOR ${sector} · CHOOSE YOUR ROUTE`);
       el('p', 'route-war', box, map.caption);
+      if (warning) el('p', 'route-attack', box, warning.text).style.setProperty('--by', SIDE_MARKS[warning.by].css);
       const body = el('div', 'route-body', box);
       const front = el('div', 'route-front', body);
       const detail = document.createElement('div'); // the card of the destination hovered or focused; its button already says it all
