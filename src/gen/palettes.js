@@ -42,8 +42,6 @@ const WORN = {
     { body: 0x8a8c6e, accent: 0xc9b27a, patch: 0x6e7880, glow: 0x9ffff0, dark: 0x26271f },  // olive, sand
   ],
 };
-/** The Starwake's own paint flown for no side: pale plates, a deep teal skin grown over them, its lights warm. */
-export const STARWAKE_BARE = Object.freeze({ body: 0xd3d2cb, accent: 0x3d5a66, patch: 0x747b86, glow: 0xffe0a8, dark: 0x2a2d33, finish: 'worn', glare: 0.3 });
 const WORN_FINISH = { finish: 'worn', glare: 0.3 };
 
 /**
@@ -58,6 +56,19 @@ const DRESS = {
   bloom: { body: 0x3c2c4e, accent: 0x5aa06a, mark: 0x7fd04a, dark: 0x140e1c },
 };
 const DRESS_FINISH = { finish: 'clean', glare: 0.3 };
+
+/**
+ * The Starwake's paint in each side's colours, and bare: there is one ship, so one paint a side. `body` and `patch` are its
+ * plates, `accent` the skin grown over them (kitship.js paintsOf `grown`), `glow` its seams, fibres and engines.
+ */
+const STARWAKE = {
+  compact: { body: 0xe9e6dc, accent: 0x2a66b4, patch: 0x8f98a6, glow: 0xbfe6ff, dark: 0x22262d },
+  hegemony: { body: 0x7a818c, accent: 0xc8842e, patch: 0x4c525c, glow: 0xffc46a, dark: 0x1a1d22 },
+  bloom: { body: 0x8d7aa6, accent: 0x2f8a56, patch: 0x5c4c74, glow: 0x9dffb0, dark: 0x1e1628 },
+  none: { body: 0xdddcd5, accent: 0x43646f, patch: 0x7f8691, glow: 0xffe0a8, dark: 0x2a2d33 },
+};
+/** What the Starwake wears flown for `side` (null: for none). */
+export const starwakePalette = (side) => ({ ...STARWAKE[side ?? 'none'], ...WORN_FINISH });
 
 /** Side `side`'s marking paint (its dress's): a Colonel's own marking, and each squadron mate's. Null for none. */
 export const markPaint = (side) => DRESS[side]?.mark ?? null;

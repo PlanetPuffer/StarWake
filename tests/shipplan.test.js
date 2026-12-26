@@ -22,7 +22,7 @@ test('planShip is deterministic per seed', () => {
 
 test('radius stays inside the role range', () => {
   assert.deepEqual(ROLE_RADIUS, {
-    wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+    wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], starwake: [9.8, 9.8], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
     sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6], pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], aegis: [4.6, 5.4], aegisring: [1.5, 1.7], tether: [5, 5.8], tetherarm: [1.7, 2.1],
     carrier: [222, 222], deckgun: [12, 12], turret: [3.4, 3.9], hangar: [8, 9.6], vent: [6.4, 7.4], dreadnought: [235, 235], broadside: [16, 16], slab: [24, 24], rack: [13, 13], core: [14, 14], bridge: [12, 12], arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12], stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53], organ: [357, 357], organgun: [11, 11], organsat: [14, 14], organbay: [30, 30], fork: [5, 5], anvil: [6.5, 6.5], droneswarm: [8, 8], commanddrone: [9, 9], ghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1],
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],

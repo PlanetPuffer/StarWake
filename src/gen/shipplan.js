@@ -766,7 +766,7 @@ function starwakeDesign() {
     part('cockpit', 'chamfer', [0.8, 0.5, 3.6], [0, 0.75, -2.8], { material: 'glass', taper: [0.4, 0.7] }),
     plate('wing', [[0.6, -4.2], [1.7, -1.9], [4.3, 0], [7.3, 3], [7.3, 5], [0.6, 4.6]], 0.45, -0.1, { mirror: true }),
     part('rail', 'chamfer', [0.64, 0.5, 4.4], [7.4, -0.1, 3.8], { mirror: true, taper: [0.3, 0.7] }),
-    fin('fin', [[0, 0], [2.25, 1.8], [2.25, 2.9], [0, 2.3]], 0.17, [2.75, 0.5, 2.7], 0.37, { mirror: true, material: 'accent' }),
+    fin('fin', [[0, 0], [2.25, 1.8], [2.25, 2.9], [0, 2.3]], 0.17, [3.01, 0.42, 2.7], 0.62, { mirror: true, material: 'accent' }),
   ];
   const engine = nacelle(parts, [2.55, 0.02, 1.9], 0.84, 7.6, { material: 'dark' }), [x, y, z] = STARWAKE_GUN;
   return {
