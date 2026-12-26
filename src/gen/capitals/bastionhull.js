@@ -59,7 +59,7 @@ export const GUNS = Object.freeze([
 const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c] })));
 /** Its small guns, four a section. */
 export const POINTS = Object.freeze(both([
-  [[10.1, 6.01, -23.6], [0.5, 1, 0]], [[9.1, 6.72, 26.6], [0.7, 1, 0]], [[12.6, -1.2, -0.6], [1, -0.09, 0]], // …the third pair on the middle claws
+  [[10.1, 6.01, -23.6], [0.5, 1, 0]], [[9.1, 6.72, 26.6], [0.7, 1, 0]], [[12.6, -1.2, -0.6], [1, 0, 0]], // …the third pair on the middle claws
   [[10.03, -6.77, -20], [0.5, -1, 0]], [[10.53, -6.66, 20], [0.5, -1, 0]], [[8.5, -7.53, 0], [0, -1, 0]],
 ]));
 /** Its terrace batteries, each over a pair of its bays. */
