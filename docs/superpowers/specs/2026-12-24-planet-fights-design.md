@@ -406,7 +406,8 @@ In other ships and with other guns, an average pilot at sector 8, 48 fights each
 in time. A good pilot wins 71% in the Mattock, 77% in the Ironclad and 94% in the Shepherd. No ship and no gun is shut out.
 
 With a wing called the average pilot won 81, 75 and 83% at 5, 8 and 12 (48 fights each). `tests/walkerbalance.test.js` holds the limits, and that
-a ship circling anywhere round it, near, far, high or low, standing or on its knees, loses at least half its shield and hull a minute.
+a ship circling it, near, far, high or low (to 600 out and 650 up), standing or on its knees, loses at least half its shield and hull a
+minute. At the very end of its reach, 300 out and 800 up behind it as it stands, it is 0.31.
 Two faults of the hands themselves were mended first: they dived into the ground to leave its missiles, and did not see cliffs
 coming. The figures before are not to be compared with these.
 
