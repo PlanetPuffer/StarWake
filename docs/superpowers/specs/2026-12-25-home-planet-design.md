@@ -1,8 +1,9 @@
 # The home planet: a base of your own
 
-Designed 2026-12-25. Docs only: nothing is built. *(Owner)* said or agreed to by the owner; *(Ruling)* settled here, open to
-the owner. The look is the `home-look` branch's; this names what must be drawn (§11). In code it is the **base**: `run.home`,
-`sim.home`, `homeGround` and `homeOf` already mean your capital, a Bloom pilot's ground and what a wing guards.
+Designed 2026-12-25. Docs only: nothing is built. *(Owner)* said or agreed to by the owner; *(Ruling)* settled here, open to the
+owner. The look is chosen *(Owner)*: **carved into the rock**, look 2 of the `home-look` branch; §11 names what must be drawn. In
+code it is the **base**: `run.home`, `sim.home`, `homeGround` and `homeOf` already mean your capital, a Bloom pilot's ground and
+what a wing guards.
 
 *(Owner)* "a home planet ... not on a side ... TONS of upgrades ... defense units (against air and ground), repair units,
 housing, walls around the city, ships that defense for us ... dropper ships from the enemy, dropping off ground attack units ...
@@ -11,9 +12,10 @@ have things we can reuse, or repurpose to reuse."
 
 ## 0. The whole of it
 
-A settlement on a rose and warm-white plateau in open space, yours whoever you fly for. Every run takes off from it. You spend
-credits there between runs and between sectors. Hurt a navy badly and it may come for the base: go and fight for it, or let it
-fight alone. If its command tower falls while you fight there, the run is over and everything must be rebuilt.
+A settlement of white terraces carved into the rock of a high plateau in open space, yours whoever you fly for. Every run
+takes off from it. You spend credits there between runs and between sectors. Hurt a navy badly and it may come for the base: go
+and fight for it, or let it fight alone. If its command tower falls while you fight there, the run is over and everything must be
+rebuilt.
 
 **What it stands on:**
 
@@ -167,30 +169,46 @@ to `finishRun` if the page is closed on the strip, and come back to those cards 
 
 **What brings one.** You have hurt a navy badly: whichever navy it was, it is that one that comes.
 
-| Cause, in the sector just cleared | Odds |
+| Cause, in the sector just cleared (from sector 3) | Odds |
 |---|---|
-| a warship boss downed where a navy not yours holds or attacks (`territory.sides[0]`; not the Leviathan, Ovarch or Swarm) | 1 in 2 |
-| a navy's capital crippled in a raid | 3 in 4 |
+| a warship boss downed where a navy not yours holds or attacks (`territory.sides[0]`; not the Leviathan, Ovarch or Swarm) | always |
+| a navy's capital crippled in a raid | always |
 | a fleet battle won | always |
 
 - It comes **a sector later** (it has to gather), offered at one warp, from sector 5 of a run, never within **6 sectors flown** of
-  the last one or of the tower's fall (`quiet`, §8), never while nothing you bought is standing. At most one waits. A run that ends
-  first ends it.
+  the last one or of the tower's fall (`quiet`, §8), never while nothing you bought is standing. At most one waits; what you do to
+  a navy meanwhile brings no second. A run that ends first ends it.
 - **Measured** over 600 runs a kind of pilot, real route draws, half the battles won and every boss downed (a weaker pilot sees
-  fewer): for the navies' pilots an attack every 20 sectors in runs that reach sector 4 to 10 (one run in three has one), every 14 in
-  runs to 8 to 14; for the Bloom's and those of no side, who have two navies to hurt, every 15 to 16, and every 12.
+  fewer). The six quiet sectors alone hold it to one in seven at the very most.
+
+| One attack every … sectors (runs that see one) | Compact | Hegemony | Bloom | No side |
+|---|---|---|---|---|
+| Runs that clear 2 to 7 (a newer pilot) | 15.2 (36%) | 14.8 (37%) | 11.9 (46%) | 13.3 (42%) |
+| Runs that reach sector 4 to 10 (an ordinary one) | 12.4 (56%) | 11.9 (60%) | 10.5 (65%) | 10.4 (67%) |
+| Runs that reach 8 to 14 | 10.2 (91%) | 9.8 (93%) | 8.7 (97%) | 9.1 (96%) |
+
+- The aim is one in 10 and half the ordinary runs. A navy's pilot has one navy to hurt, the others two, and no run sees one before
+  sector 5, so in ordinary runs theirs stays at one in 12 with every cause sure. From sector 4 it would be 10.5, but two such runs in
+  three would then see one: 5 stays.
 - **Who** *(Ruling)*: for a navy's pilot the other navy; for the Bloom's or one of no side, the navy they hurt. **The Bloom itself
   does not come**: it has no dropships or vehicles and would need a whole second fight. Its raids can be a later project.
 - **Warning**, on the warp screen: `The Compact is coming for your base`, and what the Radar station adds. The base wears the
   attacker's colour and its pick reads `Defend`. Choose it and the build map opens first, with what is known of them: spend, place,
   mend, then `Go`; Esc goes back to the cards, what you bought kept. Choose any other card and it is skipped (§5).
 - **Going counts as your next sector**: `advanceRun` with a card of its own (`mix: { kind: 'base' }`, `territory: { kind: 'open',
-  sides: [who] }`, so `raiderSide` builds the attacker's ships and the war's line does not move), the curve a step on. It is drawn beside `routeCards`, on its own fork (`hashSeed(run.seed, 'base attack', k)`): no other draw shifts.
-- **The whole card:** `index: 'base'`, a `sectorSeed` of its fork, `environment: 'belt'`, `boss`, `twist`, `capital`, `battle` null,
-  `planet` true for ground and both (the legs and `clearSurface` need it), `leg` `surface` for ground alone, else `space`,
-  `battleOffered` copied from the cards dealt, `fight: { by, kind, drops, from }`. **What must not count it:** `isOrdinary` and
-  `bosslessAfter` (the boss-less row stays as it was), `lastPlanet` and `routeCards`' rule of no planet after a planet, `lastDuel`,
-  `snared`, `deadShipAt`.
+  sides: [who] }`, so `raiderSide` builds the attacker's ships and the war's line does not move), the curve a step on. It is drawn
+  beside `routeCards`, on its own fork (`hashSeed(run.seed, 'base attack', k)`): no other draw shifts.
+- **The whole card:** `index: 'base'`, `sectorSeed: seedFor('belt', <its fork>)` (the seed alone decides the environment;
+  `environment: 'belt'` only says it), `boss`, `twist`, `capital`, `battle`, `biome`, `spaceWaves` null, `planet` true for ground
+  and both (the legs need it), `leg` `surface` for ground alone, else `space`, `battleOffered` copied from the cards dealt,
+  `fight: { by, kind, drops, from }`.
+- **What must be taught to read it:** `advanceRun` copies only the fields it names and sets `leg` itself (`trap` or `space`): it
+  takes the card's `leg` and `fight` (null on any other card). `sectorOptions` hands `fight` on, and with it the base's fixed plan
+  where it would draw the descent planet's biome. In `world.js` it is a sector of its own kind, as a fleet battle is: `basefight`
+  makes every wave and says when it is won, so `planWaves`, `spaceWaves`, the drawn sites and `clearSurface` (it would clear a
+  ground with no targets at once) have no part in it.
+- **What must not count it:** `isOrdinary` and `bosslessAfter` (the boss-less row stays as it was), `lastPlanet` and `routeCards`'
+  rule of no planet after a planet, `lastDuel`, `snared`, `deadShipAt`.
 
 **Which kind:** ground 9 in 20, both 6 in 20, space 5 in 20; from sector 7 for both. Until stage 4 always ground.
 
@@ -242,8 +260,9 @@ destroy counts for the win and pays nothing, as your capital's do.
 
 **If you are shot down, end the run or close the page while defending** *(Ruling, or dying would be a way to save the tower)*: with
 the tower under half its hull, it falls (§6). At half or more it stands, and what is left of the enemy fights on without you: §5 with
-`F` 2 for each dropship still loaded or to come and ⅔ for each vehicle alive, added to what is broken already. The pause screen says
-`Leave now and the tower falls` as it does for a battle (`leavingLoses`).
+`F` 2 for each dropship still loaded or to come, ⅔ for each vehicle alive and 2 for a cruiser still standing (its gun fires on), never
+more than the whole attack skipped, added to what is broken already. `F` 0, only fliers left, breaks nothing more. The pause screen
+says `Leave now and the tower falls` as it does for a battle (`leavingLoses`).
 
 **What holds it fair**, measured by a new tool before anything ships (§9):
 
@@ -265,9 +284,9 @@ the tower under half its hull, it falls (§6). At half or more it stands, and wh
 - **Force** `F` is twice the dropships. **Guard** `G` is the sum of what stands: a small defence 1, a big one (missile and flak
   batteries, rocket carrier, beam tower, dome) 2, each 1.25 and 1.5 times at levels II and III; a wall section 0.25 a level; a
   ship 1.5, by level too; tower armour 1 a level.
-- **Broken** = `F² ÷ (F + G)`, up or down by a fifth, rounded; at least 1, at most half of what stands, rounded up. What stands is
-  every whole defence, wall section, ship and building (45 at most); not the tower or its armour. Which: drawn, those outside, on
-  the wall and ships three times as likely as what is inside, buildings among it.
+- **Broken** = `F² ÷ (F + G)`, up or down by a fifth, rounded; at least 1 for a whole attack skipped, at most half of what stands,
+  rounded up. What stands is every whole defence, wall section, ship and building (45 at most); not the tower or its armour.
+  Which: drawn, those outside, on the wall and ships three times as likely as what is inside, buildings among it.
 
 | | `F` | `G` | Broken |
 |---|---|---|---|
@@ -275,6 +294,8 @@ the tower under half its hull, it falls (§6). At half or more it stands, and wh
 | Half built, sector 8 | 10 | 25 | 2 to 3 |
 | Everything, sector 12 | 14 | 75 | 2 to 3 |
 
+- **Over ten runs, every attack skipped,** fixing stays well under what is earned: about 2,000 of 47,600 with a tenth run's base (clearing
+  2 to 7, four attacks), about 9,000 of 76,000 with everything built (reaching 4 to 10, six). A fallen tower (§6) is on top.
 - No pay, nothing lost but what is broken. You are told as you arrive in the next sector, in the comms: `Base held off the Compact.
   3 broken.` The next warp and the Base tab show what. If the run ends first, the run-over screen says it.
 - Quitting on the warp screen with an attack offered is skipping it.
@@ -394,12 +415,13 @@ siege walkers landing (planet fights' §1), paint and gardens.
 
 ## 11. What must be drawn
 
-The plateau with **level ground (25 degrees at most) at least 180 deep past the wall on three sides** for the landing grounds: the
-second sketches' wall runs 218 to 306 out and their edge at about 400, so the land must reach some 500 there. The look settles the
-wall's line before PR 1, and `baseplan.js` takes its numbers. Tower: whole, burning, falling, scaffolded, two armours. Wall section: bank, three
-levels, broken. Five buildings at three levels, broken. Marked spots. Strip and its lights. Field gun; the twelve defences in the
-base's paint and broken. Three vehicles in each navy's own make, **no Maelstrom turret**: a hull gun, a long lobbing barrel, a flak
-rack. The planet from space. Each cruiser's gun on the planet. Signs of all of it for the map.
+The plateau with **level ground (25 degrees at most) at least 180 deep past the wall on three sides** for the landing grounds: in
+the chosen look the wall runs 218 to 306 out and the edge is at about 400, so the land must reach some 500 there. Its wall, gates
+and strip (a cutting in the rock that runs out into the air) are what `baseplan.js` takes its numbers from. Tower: whole, burning,
+falling, scaffolded, two armours. Wall section: bank, three levels, broken. Five buildings at three levels, broken. Marked spots.
+Strip and its lights. Field gun; the twelve defences in the base's paint and broken. Three vehicles in each navy's own make, **no
+Maelstrom turret**: a hull gun, a long lobbing barrel, a flak rack. The planet from space. Each cruiser's gun on the planet. Signs
+of all of it for the map.
 
 ## 12. The PRs, in order
 
@@ -426,7 +448,7 @@ does something but in stage 2, which says so. Names of new files are in `src/` u
 |---|---|---|
 | 5. Both sides' ground arms | `sim/dropships.js` out of `landingforce.js`; `sim/vehicles.js`, `gen/shipkit/vehicles.js`; `sim/baseguns.js`, field gun, siege shell; domes and rigs for you; a debug fight | `simtrace` clean on a Bloom pilot's ground; `vehicles.test.js` (every way driven); `baseguns.test.js`: each defence hits what the table says and nothing of yours |
 | 6. The fight | `sim/basefight.js` (waves, jobs, tower, win, pay, breaking), the tower's bar in `ui/hud.js`, `messages.js`, the fall, `summarymodel.js`; `basefight.mjs` | `basefight.test.js`; `basebands.test.js`; `baseperf.test.js`; `gpuframe` `basefight`; sounds in `soundcatalogue.js` |
-| 7. When they come | `sim/baseattack.js` (cause, card, `settleAlone`), `advanceRun`, `endRun`, warning and `Defend` on the map; Power, Workshop, Radar, tower armour, dome, beam tower and rig on sale; dying, ending the run and closing the page (`leavingLoses`); `basepace.mjs` | `baseattack.test.js`: odds, six quiet over runs, no draw of any card moves, `bossless`, `lastPlanet`, `lastBattle` as without it, the same result twice, a skipped tower never falls; `run.test.js`; how-to-play |
+| 7. When they come | `sim/baseattack.js` (cause, card, `settleAlone`), `advanceRun`, `sectorOptions`, `endRun`, warning and `Defend` on the map; Power, Workshop, Radar, tower armour, dome, beam tower and rig on sale; dying, ending the run and closing the page (`leavingLoses`); `basepace.mjs` | `baseattack.test.js`: each cause, six quiet over runs, the card's `leg` and `fight` kept, no draw of any card moves, `bossless`, `lastPlanet`, `lastBattle` as without it, the same result twice, a skipped tower never falls; `run.test.js`; how-to-play |
 
 PRs 5 and 6 are reached by debug keys alone until 7, so main never holds half an attack.
 
