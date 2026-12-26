@@ -121,6 +121,37 @@ test('past the land you are brought round, gently, whatever you hold', () => {
   assert.ok(sharpest < 1.6, `${sharpest.toFixed(2)} rad/s`);
 });
 
+test('past the land no aim is turned home through straight down or up: it climbs or dives as it is held, no more', () => {
+  const bad = [], DEG = Math.PI / 180, open = { ...solids.full, clear: () => true }; // with nothing to keep clear of, all that turns it is the edge
+  for (const ground of [open, solids.full]) for (const pitch of [-80, -30, -6, -1.7, -0.5, 0.5, 1.7, 6]) for (const beside of [-4, -1, 0, 1, 4]) {
+    const s = start({ ground });
+    until(s, (x) => x.take.phase === 'air');
+    s.flight.position.set(400, 300, 0);
+    s.flight.velocity.set(60, 0, 0);
+    let sharpest = 0, far = 0, was = null, side = 0, turns = 0;
+    const from = s.time;
+    until(s, (x) => x.time > from + 60 || x.take.phase !== 'air', () => {
+      const { x, y, z } = s.flight.position, r = Math.hypot(x, z), v = s.flight.velocity, a = Math.atan2(z, x) + beside * DEG, up = pitch * DEG;
+      far = Math.max(far, r);
+      if (r > TAKEOFF.edge[0]) {
+        const own = Math.min(pitch, 0) - 4, dive = Math.asin(v.y / v.length()) / DEG;
+        if (ground === open && dive < own) bad.push(`held ${pitch} up, ${beside} beside: it dives at ${dive.toFixed(0)}, ${y.toFixed(0)} high`);
+        if (ground !== open && y < terrain.surfaceAt(x, z)) bad.push(`held ${pitch} up, ${beside} beside: ${y.toFixed(0)} high, in the ground`);
+        if (was && ground === open) sharpest = Math.max(sharpest, was.angleTo(v) / DT);
+        const round = Math.sign(x * v.z - z * v.x);
+        if (round !== side) turns++;
+        side = round;
+      }
+      was = v.clone();
+      return { steering: true, aimDir: new Vector3(Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up)) };
+    });
+    if (sharpest > 1.6) bad.push(`held ${pitch} up, ${beside} beside: ${sharpest.toFixed(2)} rad/s`);
+    if (far > TAKEOFF.edge[1] + 60) bad.push(`held ${pitch} up, ${beside} beside: ${far.toFixed(0)} out`);
+    if (turns > 12) bad.push(`held ${pitch} up, ${beside} beside: it cannot settle which way round, ${turns} times`);
+  }
+  assert.deepEqual(bad.slice(0, 8), [], `${bad.length} in all`);
+});
+
 test('wedged against the cliff, it is lifted out, whatever is held', () => {
   for (const hand of [() => ({}), (s) => ({ steering: true, aimDir: toward(s, 0, LEVEL, 0) }), (s) => ({ steering: true, aimDir: toward(s, -387, 0, -325) })]) {
     const s = start({ ground: solids.full });

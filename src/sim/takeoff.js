@@ -45,6 +45,7 @@ const STRIDE = 3; // units between the places looked at on the way
  */
 const SNAG = { room: 4, after: 0.25, lift: 1.2, held: 0.7, back: 18, speed: 20 };
 const TRAIL = 600; // steps the way it came is kept for
+const DIVE = -0.2, OUTWARD = 2.4; // past the edge: the steepest dive left to you, and how far from home (rad) an aim is before its side is kept
 const EASE = 3.2; // rad/s the way round is taken up and let go at
 const UP = new Vector3(0, 1, 0);
 const smooth = (v, from, to) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
@@ -69,6 +70,7 @@ function turned(dir, to, angle) {
 export function createTakeoff({ flight: f, params, solids = () => null }) {
   const deck = f.position.y, course = forwardOf(f.quaternion, new Vector3()), way = new Vector3(), lead = new Vector3();
   let phase = 'strip', t = 0, held = 0, idle = 0, steered = false, speed = 0, gathered = 0, pressed = true, leading = false, bend = 0;
+  let round = 0; // which way round it is being brought home: 1, -1, or 0 for neither yet
   let still = 0, rising = 0, out = 0; // s it has got nowhere; s it still turns up for; units it is still to be taken out of there
   const spot = new Vector3(), trail = new Float32Array(TRAIL * 3); // where it was when it last got anywhere; and at each step, round and round…
   let last = 0, kept = 0; // …the last of them, and how many there are
@@ -109,14 +111,27 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
     return near;
   }
 
+  /**
+   * `dir` brought home `k` of the way, in place: its heading round level, and a dive steeper than DIVE eased, each by itself, so that
+   * no aim is taken through straight down or up. Aimed straight out, it goes on round the side it is on.
+   */
+  function homeward(dir, k) {
+    const { position: { x, z }, velocity: v } = f, steep = Math.hypot(dir.x, dir.z) < 1e-3;
+    const heading = steep ? Math.atan2(v.z, v.x) : Math.atan2(dir.z, dir.x), climb = Math.asin(Math.min(1, Math.max(-1, dir.y)));
+    let off = Math.atan2(-z, -x) - heading;
+    off -= 2 * Math.PI * Math.round(off / (2 * Math.PI));
+    if (Math.abs(off) > OUTWARD && off * round < 0) off += 2 * Math.PI * round;
+    else round = Math.sign(off);
+    const to = heading + k * off, rise = climb < DIVE ? climb + k * (DIVE - climb) : climb;
+    dir.set(Math.cos(to) * Math.cos(rise), Math.sin(rise), Math.sin(to) * Math.cos(rise));
+  }
+
   /** `want`, turned home as far as you are past the edge, and round what stands in the way. Returns how far off that is. */
   function guided(want, dt, out) {
     out.copy(want);
     const { x, z } = f.position, far = Math.hypot(x, z), k = smooth(far, ...TAKEOFF.edge);
-    if (k > 0) {
-      _b.set(-x, 0, -z).normalize();
-      if (out.dot(_b) < 0.9) { _b.setY(Math.max(-0.2, out.y)).normalize(); turned(out, _b, k * out.angleTo(_b)); }
-    }
+    if (k > 0) homeward(out, k);
+    else round = 0;
     const ground = solids();
     if (!ground) return Infinity;
     const near = wayRound(ground, out, f.velocity.length() * 1.1 + 14, _way), off = out.angleTo(_way);

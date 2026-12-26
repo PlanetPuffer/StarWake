@@ -1,13 +1,14 @@
 // What a ship flying over your base must keep clear of: its ground, and everything that stands there as it is drawn. The
 // drawn triangles are marked in a grid of small cells, grown by a ship's half width, so "may a ship be here" is one look-up and
 // a gap you can see through is a gap you can fly through.
-import { LEVEL, LOWER, brink, topAt } from '../gen/baseplan.js';
+import { LEVEL, brink, topAt } from '../gen/baseplan.js';
 
 /** The grid: half its side round the tower and its height over the plateau, in units; a cell. */
 const HALF = 570, FOOT = LEVEL - 40, TOP = LEVEL + 264, CELL = 2.5;
 const N = (2 * HALF) / CELL, H = Math.ceil((TOP - FOOT) / CELL);
 /** How near a ship's middle may come to what is drawn, beside it and over or under it, and to open ground: a ship is wide and flat. */
 export const CLEAR = 5, FLAT = 3, LOW = 4.5;
+const HILLS = 280; // over the highest ground in reach (270, out past the land): from there up none need be looked for
 const GROUND = 6; // units between the heights of the ground kept
 const M = (2 * HALF) / GROUND + 1;
 
@@ -70,7 +71,7 @@ export function* buildSolids(terrain, pieces, posts = []) {
   return {
     floor,
     clear(x, y, z) {
-      if (y < LOWER + 160 && y < floor(x, z) + LOW) return false; // nothing under it is higher
+      if (y < HILLS && y < floor(x, z) + LOW) return false;
       const i = at(x), j = up(y), k = at(z);
       return i < 0 || k < 0 || j < 0 || i >= N || k >= N || j >= H || !has((j * N + k) * N + i);
     },
