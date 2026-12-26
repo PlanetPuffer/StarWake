@@ -686,3 +686,7 @@ others spread their fire, the average pilot at the Bastion most, whose engines, 
 seemed to cost it some 3 in 100. So the gentlest was taken, which moves no figure by more than chance. The average pilot for the Compact
 was a little under what is asked before this, and still is. Typically chance alone moves a figure by 4 in 100 at 144 battles, by 3 at 288
 and by 2 at 480.
+
+**A fully improved capital** (`improvedwins`, 1,152 battles a side): 8.9 more in 100 for the Compact (48.9 then 57.8%), 13.1 for the
+Hegemony (54.9 then 68.0%), give or take 2, within the owner's limits of 12 and 16. The first 384 alone had the Hegemony at 17.2, so the tool's
+whole number was flown.
