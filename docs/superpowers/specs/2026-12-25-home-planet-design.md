@@ -1054,8 +1054,8 @@ The wall, the streets and the fight were read before the review's fixes; after t
 |---|---|---|
 | Nobody firing, everything built, sector 8: destroyed in 5 min; the tower falls at | 50%; 261 s | 44%; 236 s |
 | The same, sector 12 | 33%; 256 s | 31%; 230 s |
-| Hanging in it, everything built, sectors 8 and 12: lost | 24 and 24 of 24 | FULLIDLE |
-| Average, everything built, sectors 5, 8, 12: won; the base's share | all; 22, 23, 29% | FULLAVG |
+| Hanging in it, everything built, sectors 8 and 12: lost | 24 and 24 of 24 | IDLE |
+| Average, everything built, sectors 5, 8, 12: won; the base's share | all; 22, 23, 29% | AVG |
 | Average, usual base, sectors 5, 8, 12: won; the base's share | all; 5, 13, 27% | all; 5, 13, 27% |
 | The same: things broken; the tower left | 1.4, 1.5, 1.9; 94, 83, 88% | 1.4, 1.5, 1.9; 94, 83, 88% |
 | Weak, usual base, sectors 5, 8, 12: won | 24, 24, 23 | 24, 23, 22 |

@@ -657,7 +657,7 @@ const ESCAPE_STEP = 0.1;       // model, it must keep this far over LOW_CLEARANC
 const ESCAPE_MARGIN = 6;       // than it is now, less this), else it climbs out now:
 const ESCAPE_SINK = 0.5;
 const ESCAPE_HOLD = ESCAPE_STEP; // A climb out once begun is held one step of its forecast (longer, its fixed way goes stale).
-const CLEAR_FOR = 1.4, ESCAPE_REST = 0.045; // With this many seconds of clear air on its straight path, a way out found is good for this long: the forecast is the dearest thing a ship over ground does.
+const CLEAR_FOR = 1.4, ESCAPE_REST = 0.045; // Over the ground by more than it flies in this many seconds, all along its straight path (to its goal, if that is nearer), a way out found is good for this long: the forecast is the dearest thing a ship over ground does.
 const ESCAPE_CLIMB = (50 * Math.PI) / 180; // along its heading at this climb, or this one (for a wall), or out from
 const ESCAPE_STEEP = (80 * Math.PI) / 180; // the slope it would meet, whichever keeps the most over the surface
 const SKY_UP = new Vector3(0, 1, 0);
