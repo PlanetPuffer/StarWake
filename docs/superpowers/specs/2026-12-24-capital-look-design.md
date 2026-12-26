@@ -277,7 +277,7 @@ For whoever cuts the release: a **minor** version. Both ships and one finisher c
 
 ## Built: the Axe's hull (step 1)
 
-The Bastion's plan, drawing and solids are one set of stations (`src/gen/capitals/bastionhull.js`): 173 convex blocks, 119,000-odd triangles on High. Every place below is there. What was decided on the way:
+The Bastion's plan, drawing and solids are one set of stations (`src/gen/capitals/bastionhull.js`): 173 solids (102 sloped blocks, 46 boxes, 25 cylinders), 119,000-odd triangles on High. All its places are in that file. What was decided on the way:
 
 - **The middle claws are short.** The great claws over the furnace stand at both ends of the cleft; those between are cut down, so that a dive at the forge from over either flank clears them by more than a ship's own size.
 - **The fore fire control hangs under the bow** (0, -70, -431), on the raked face of the chin, not on the bow's plate (0, 31, -394), where a raid reached it ten seconds too soon. **The coolant stacks face across the cleft and half up**, so they are hit from in it or over it.
@@ -295,3 +295,5 @@ The Bastion's plan, drawing and solids are one set of stations (`src/gen/capital
 | Nobody flying, the Compact | 76 of 120, margin +0.009 | 42 of 60, margin +0.013 |
 | Weak hands, both sides | 37 of 120, margin -0.144 | 66 of 240, margin -0.147 |
 | Cover landed a second, pilot braked (24 seeds) | 1.36 | 1.32 |
+
+Two seeded battle tests are red and wait for a ruling: `battlemodel.test.js` (the sample of eight) and `battlesim.test.js` (the turning point). See the plan, `docs/superpowers/plans/2026-12-25-bastion-hull.md`.
