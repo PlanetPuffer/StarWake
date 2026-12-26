@@ -24,10 +24,11 @@ export const DESIGNS = {
     soot: [{ at: [81, 0, -138], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }, { at: [81, 0, 137], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }],
     draw: talon, look: COMPACT,
   },
-  ...Object.fromEntries(Object.keys(BOWS).map((bow) => [`axe-${bow}`, {
-    id: `axe-${bow}`, name: 'Axe', unit: UNIT, length: 900, fittings: fittingsOf(batteries(bow)), scars: [], parts: partsOf(bow), side: 'hegemony',
+  // The three fronts, and the first with more orange on it: a band round its castle, the frames of its bays.
+  ...Object.fromEntries([...Object.keys(BOWS).map((bow) => [`axe-${bow}`, bow, false]), ['axe-warm', 'glacis', true]].map(([id, bow, warm]) => [id, {
+    id, name: 'Axe', unit: UNIT, length: 900, fittings: fittingsOf(batteries(bow)), scars: [], parts: partsOf(bow), side: 'hegemony',
     soot: [{ at: [49, 184, 143], r: 26, dark: 0.7 }, { at: [49, 178, 150], r: 20, along: [0, -0.5, 1], long: 160, dark: 0.75 }, { at: [150, -24, -196], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 }, { at: [150, -24, 200], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 }],
-    * draw(k) { yield* axe(k, bow); }, look: HEGEMONY,
+    * draw(k) { yield* axe(k, bow, warm); }, look: HEGEMONY,
   }])),
 };
 /** What shines on a design's own plate: its bays, warm; the Axe's furnace. [x, y, z] kit units, `reach` in them. */

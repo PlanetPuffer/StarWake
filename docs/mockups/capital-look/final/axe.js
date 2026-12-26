@@ -32,7 +32,7 @@ export const partsOf = (bow) => [
 ];
 
 /** The hull either side of the cleft: dark frame, and what hangs on it. */
-function* hull(k) {
+function* hull(k, warm) {
   const paint = (z, s) => { const a = Math.abs(s); return a > 3 && a < 4 ? (inBay(z) ? null : 'patch') : a < 1 ? 'patch' : a > 5 ? 'patch' : 'dark'; };
   const cut = (e) => BAYS.filter((b) => b * e > 0).flatMap((b) => [b - 2, b + 2]);
   const F = k.hull(FORE, { section: IRON, cuts: cut(-1), ends: ['dark', 'dark'], paint }), A = k.hull(AFT, { section: IRON, cuts: cut(1), ends: ['dark', 'dark'], paint });
@@ -55,7 +55,7 @@ function* hull(k) {
   // The great ribs at the cleft's two lips, and one abaft the bays; the only bands of orange on the hull.
   for (const [h, z, w] of [[F, -7.1, 1.0], [A, 7.1, 1.0], [A, 24.2, 0.8]]) { k.plate(h, [z - w / 2, z + w / 2], [0.92, 4.0], { rise: 0.95, both: true, paint: 'body' }); bolts(k, h, [z, 1.1], [z, 1.95], 7, 0.98, { size: 0.3 }); }
   k.plate(A, [24.0, 24.4], [1.04, 1.96], { rise: 1.03, both: true, paint: 'accent' });
-  for (const s of SIDES) for (const [i, z] of BAYS.entries()) bay(k, s, { x: MOUTH + 0.05, y: SILL, z, h: 3.6 }, { heavy: true, door: i === 0 || i === 3 ? 0.5 : 0.12, salt: i });
+  for (const s of SIDES) for (const [i, z] of BAYS.entries()) bay(k, s, { x: MOUTH + 0.05, y: SILL, z, h: 3.6 }, { heavy: true, frame: warm ? 'accent' : 'patch', door: i === 0 || i === 3 ? 0.5 : 0.12, salt: i });
   yield;
   return { F, A };
 }
@@ -114,7 +114,7 @@ function coolant(k, [x, y, z]) {
 }
 
 /** The castle: three raked tiers buttressed at their corners, a bridge under a brow, its director and mast. */
-function castle(k) {
+function castle(k, warm) {
   const S = [[0, 1], [0.5, 1], [0.8, 0.3], [1, -1], [0, -1]], own = { section: S, ends: ['dark', 'dark'], paint: (z, s) => (Math.abs(s) < 1 ? 'patch' : 'dark') };
   const A = k.hull([[15.6, 3.4, 0.6, 1.4, 0, 11.4], [19.4, 6.0, 4.6, 1.6, 0, 11.4], [31.6, 6.2, 4.8, 1.6, 0, 11.4], [35.0, 4.6, 2.2, 1.6, 0, 11.0]], own);
   const B = k.hull([[19.2, 2.2, 0.5, 0.6, 0, 16.0], [21.8, 4.1, 3.4, 0.6, 0, 16.0], [30.0, 4.2, 3.6, 0.6, 0, 16.0], [32.4, 3.0, 1.6, 0.6, 0, 15.8]], own);
@@ -124,6 +124,7 @@ function castle(k) {
   slabs(k, C, [23.1, 28.3], 2, [2.12, 2.94], { rise: 0.22, salt: 14, dress: false, lugs: false });
   for (const z of [23.4, 27.5]) { k.plate(A, [z - 0.4, z + 0.4], [1.0, 2.98], { rise: 0.8, both: true, paint: 'body' }); } // buttresses
   k.plate(B, [25.6, 26.3], [1.0, 2.98], { rise: 0.6, both: true, paint: 'body' });
+  if (warm) for (const [a, b] of [[19.8, 21.6], [22.0, 25.5], [26.4, 29.8]]) k.plate(B, [a, b], [2.03, 2.4], { rise: 0.56, both: true, paint: 'accent' }); // a band of orange round its second deck
   windows(k, B, 22.4, 29.6, 2.99, { on: 0.45, salt: 8, tall: 0.05 }); windows(k, A, 20, 31, 2.99, { on: 0.24, salt: 5, tall: 0.035 });
   // The bridge: dark glass in a slit from wing to wing, a heavy brow over it.
   k.box([8.6, 0.5, 3.4], [0, 20.75, 24.0], { paint: 'body', both: false, nose: [0.72, 1], cut: 0.12 });
@@ -172,13 +173,13 @@ function stern(k) {
 }
 
 /** The whole ship with front `bow`, a section at a time. */
-export function* axe(k, bow) {
-  const { F } = yield* hull(k);
+export function* axe(k, bow, warm = false) {
+  const { F } = yield* hull(k, warm);
   shelves(k);
   yield;
   cleft(k);
   yield;
-  castle(k);
+  castle(k, warm);
   for (const x of [-4.9, 4.9]) stack(k, [x, 11.0, 11.0], 7.4, 1.3, 0.42);
   yield;
   keel(k, BOWS[bow].keel);

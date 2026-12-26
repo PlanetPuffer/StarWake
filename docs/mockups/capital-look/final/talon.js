@@ -19,7 +19,7 @@ const onScythe = (z, c, off = 0, s = 1) => { const t = where(over, z); return { 
 
 /** Scythe `b`: a dark spine, plated in long lengths a hand's breadth apart, a blue bevel, then the cutting edge in bare steel; `edge` the side it is on, or 0 for both. */
 function scythe(k, b, n, { edge = 1, salt = 0, t1 = 0.985 } = {}) {
-  b.draw(k, { n: 34, paint: (i) => (i < 4 ? 'metal' : 'dark') });
+  b.draw(k, { n: 34, paint: (i) => (i < 4 ? 'patch' : 'dark') });
   const t0 = 0.13, step = (t1 - t0) / n, back = edge ? -0.84 : -0.52, to = edge ? 0.5 : 0.52, C = (a, c) => (edge < 0 ? [-c, -a] : [a, c]);
   for (let i = 0; i < n; i++) {
     const a = t0 + i * step + 0.003, c = t0 + (i + 1) * step - 0.003, wide = b.at((a + c) / 2).wide, own = hash(i, salt) < 0.2 ? 'patch' : 'body';
@@ -96,14 +96,14 @@ function prow(k) {
   k.turned(RAKE, () => {
     k.hull([[-43.6, 0.7, 2.2, 4.4, 0, -0.6], [-26, 6.4, 4.8, 6.4, 0, -0.6], [-21, 5.6, 4.4, 6.2, 0, -0.5]], { section: PROW, paint: 'dark', ends: ['dark', 'dark'] });
     const courses = [[-44.6, -37.6, 0.75, 3.7, 2.6, 4.1, 4.8, 5.7], [-38.6, -31.4, 4.5, 7.2, 4.7, 5.3, 6.6, 7.5], [-32.4, -24.6, 7.9, 8.8, 5.8, 5.8, 8.2, 8.4]]
-      .map(([z0, z1, w0, w1, t0, t1, b0, b1]) => k.hull([[z0, w0 - 0.35, t0 - 0.3, b0 - 0.35, 0, -0.6], [z0 + 0.5, w0 + 0.2, t0, b0, 0, -0.6], [z1, w1, t1, b1, 0, -0.6]], { section: PROW, paint: (z) => (z < z0 + 0.6 ? 'dark' : 'patch'), ends: ['dark', 'dark'] }));
+      .map(([z0, z1, w0, w1, t0, t1, b0, b1]) => k.hull([[z0, w0 - 0.35, t0 - 0.3, b0 - 0.35, 0, -0.6], [z0 + 0.5, w0 + 0.2, t0, b0, 0, -0.6], [z1, w1, t1, b1, 0, -0.6]], { section: PROW, paint: (z) => (z < z0 + 0.6 ? 'dark' : 'patch'), ends: ['dark', 'patch'] }));
     courses.forEach((h, i) => {
       const z0 = h.z0 + (i === 2 ? 2.3 : 0.7), z1 = h.z1 - 0.3;
       for (const [j, [s0, s1]] of [[0.06, 0.94], [1.05, 1.95], [2.06, 2.94], [3.05, 3.95], [4.05, 4.94]].entries()) slabs(k, h, [z0, z1], 2, [s0, s1], { rise: 0.3, lap: 0.08, gap: 0.2, salt: i * 7 + j, lugs: j === 2, dress: j === 2, paint: 'body' });
       if (i === 2) k.plate(h, [h.z0 + 0.7, h.z0 + 2.1], [-4.94, 4.94], { rise: 0.42, paint: 'accent' }); // the one band of blue on it, from deck to foot
     });
     // The stem: one forging from the deck to the foot.
-    k.hull([[-46.0, 0.3, 2.4, 4.7, 0, -0.6], [-45.0, 0.95, 3.1, 5.3, 0, -0.6], [-42.6, 1.5, 3.8, 6.0, 0, -0.6]], { section: [[0, 1], [0.7, 1], [1, 0.9], [1, -0.9], [0.7, -1], [0, -1]], paint: 'patch', ends: ['patch', 'dark'] });
+    k.hull([[-45.5, 0.3, 2.4, 4.7, 0, -0.6], [-44.6, 0.95, 3.1, 5.3, 0, -0.6], [-42.6, 1.5, 3.8, 6.0, 0, -0.6]], { section: [[0, 1], [0.7, 1], [1, 0.9], [1, -0.9], [0.7, -1], [0, -1]], paint: 'patch', ends: ['patch', 'dark'] });
     for (const s of SIDES) { const p = courses[2].at(-28.4, s * 2.5, 0.42); k.box([0.5, 2.1, 2.6], p, { paint: 'dark', both: false, cut: 0.4 }); k.box([0.6, 1.3, 0.6], [p[0] + s * 0.14, p[1], p[2]], { paint: 'patch', both: false, cut: 0.15 }); } // the hawse
     windows(k, courses[0], -42, -38.6, 1.99, { on: 0.6, salt: 3, tall: 0.05 }); windows(k, courses[2], -31, -25.6, 1.99, { on: 0.5, salt: 6, tall: 0.05 });
     for (const s of SIDES) { rail(k, [[s * 1.9, 5.3, -31.2], [s * 1.9, 5.4, -25.2]], { every: 1.4 }); tinyGun(k, [s * 1.1, 4.95, -33.6], [0, 1, 0], -s * 0.6); }

@@ -84,9 +84,9 @@ export function gallery(k, outer, inner, [z0, z1], [s0, s1], { every = 1.7, salt
 /**
  * A bay: a room let into the flank on `side`, its mouth at `x`, `[y, z]` its middle, `h` tall, `l` long, `deep`. Lit from within along
  * its ceiling and down its far corners, a deck with lines on it, crates, a gantry, a craft parked in the middle of its deck. `door` 0 open to 1
- * shut: its two halves. `heavy`: the Hegemony's frame.
+ * shut: its two halves. `heavy`: the Hegemony's frame; `frame` its paint.
  */
-export function bay(k, side, { x, y, z, h = 3.6, l = 4, deep = 3.2 }, { door = null, heavy = false, craft = true, salt = 0 } = {}) {
+export function bay(k, side, { x, y, z, h = 3.6, l = 4, deep = 3.2 }, { door = null, heavy = false, frame = heavy ? 'patch' : 'body', craft = true, salt = 0 } = {}) {
   const q = soup(), X = (d) => side * (x - d), b = X(deep), [y0, y1, z0, z1] = [y - h / 2, y + h / 2, z - l / 2, z + l / 2], m = X(-0.02);
   q.facing([0, 1, 0], [m, y0, z0], [m, y0, z1], [b, y0, z1], [b, y0, z0], 'patch');
   q.facing([0, -1, 0], [m, y1, z0], [m, y1, z1], [b, y1, z1], [b, y1, z0], 'dark');
@@ -111,8 +111,8 @@ export function bay(k, side, { x, y, z, h = 3.6, l = 4, deep = 3.2 }, { door = n
   });
   // its mouth: a frame that stands proud, thick jambs, a hood over it, its sill
   const F = heavy ? 0.62 : 0.42, out = heavy ? 0.5 : 0.36;
-  for (const e of [-1, 1]) k.box([out + 0.7, h + 2 * F, F], [X(0.35 - out / 2), y, z + e * (l / 2 + F / 2)], { paint: heavy ? 'patch' : 'body', both: false, cut: 0.1 });
-  k.box([out + 0.9, F, l + 2 * F], [X(0.35 - out / 2), y1 + F / 2, z], { paint: heavy ? 'patch' : 'body', both: false, cut: 0.1 });
+  for (const e of [-1, 1]) k.box([out + 0.7, h + 2 * F, F], [X(0.35 - out / 2), y, z + e * (l / 2 + F / 2)], { paint: frame, both: false, cut: 0.1 });
+  k.box([out + 0.9, F, l + 2 * F], [X(0.35 - out / 2), y1 + F / 2, z], { paint: frame, both: false, cut: 0.1 });
   k.box([out + 1.1, F * 0.8, l + 2 * F], [X(0.25 - out / 2), y0 - F * 0.4, z], { paint: 'patch', both: false, cut: 0.1 });
   brick(k, [0.1, 0.14, l - 0.2], [X(-out - 0.05), y1 + F * 0.5, z], 'accent');
   for (const e of [-1, 1]) brick(k, [0.12, 0.2, 0.2], [X(-out - 0.12), y0 - F * 0.3, z + e * (l / 2)], 'lamp');

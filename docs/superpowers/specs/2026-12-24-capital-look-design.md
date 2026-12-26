@@ -57,6 +57,38 @@ broad lower step of A, or the forward deck of B, takes its place.
 Cost, as in **Cost** below, five rounds (`final/cost.mjs`): 6.5 to 6.6 ms at best against 6.6 for the sketch, 6.5 for the Dreadnought
 and 5.9 for today's Bastion, at 88k triangles of its own, where the sketch had 43k and the Dreadnought has 71k.
 
+## More orange on it
+
+*(Owner, of Hegemony ships)* "more orange than brown". The first drawings of the new front had gone nearly all grey. `axe-warm` is front A with two
+more places painted: a band round the castle's second deck, and the frames of its eight bays (`axe-more-orange.jpg`, before and after).
+*(Proposal)* Keep it; the frames also show a pilot from far off where to land. Every picture of both ships and the film use it.
+
+# The Talon's final drawing *(Owner, 2026-12-25)*
+
+**A nose of its own.** *(Owner)* Yes to one change: its bow was almost the Vigil's, a sharp point with a blue tip, so from far off it passed
+for a larger Vigil. The point is gone. In its place is an armoured prow: three courses of flat plate, each standing proud of the one
+ahead with a dark gap between, closed on an upright stem whose foot is ahead of its head, and one raked band of blue from deck to
+foot (`talon-nose.jpg`: old, new, and the Vigil at the same scale). Only one was drawn to the end; a rounder helm was tried first and
+read as a railway engine. The Vigil keeps its point and its blue tip.
+
+The three scythes, the sails, the hangar gallery, the tower and the three engines stay as chosen (`talon.jpg`). What it gained:
+
+- **The bosses' finish:** their renderer, worn metal, plate of one size all over. Ivory with blue only on the scythes' bevels, the prow's band, the
+  engines' rings and small marks. The scythes end in long bare grey points, and their edges are steel.
+- **Size, at the same 900 long:** 430 across (the sketch was 408) and 443 high to the masthead (379); the bow at its blue band is more than twice as deep as the
+  sketch's. Two decks under its forward guns, a tower of four decks, handrails, tiny guns and ports say how big it is.
+- **All six main batteries lift to 75 degrees** (`talon-guns-raised.jpg`), checked as the Axe's are: two forward, one aft, one under the keel,
+  one on each upper scythe. The two forward ones stand 31 and 39 world units higher than in the sketch, to fire over the prow.
+- **Room for its finisher:** a run round the hull at 120 from the axis keeps 21 units clear (the sketch had 16).
+
+What moves: the forward fire control 48 world units, up and aft onto the prow's deck; everything else by 14 or less. The parts are the same in
+number and kind as in the sketch: 18 small guns, 8 bays, 6 emitters, 3 fire controls, 3 engines.
+
+Cost, five rounds as before: 6.4 ms at best (median 6.5) with 74k triangles of its own, where the sketch had 50k; the Axe with the added orange 6.7 (6.9).
+
+**All at one scale:** `line-up.jpg` has both, the Hive-ark, the Storm Fort, the Dreadnought, the Carrier, the Maelstrom and a fighter side-on. The capitals are
+about twice the length of the longest boss, so they stay 900. The film (`final/film.mjs`, 57 s) flies past both and raises their batteries.
+
 # The main batteries aim up *(Owner, 2026-12-25)*
 
 *(Owner)* "They need to be able to aim up in the design. But since we are redesigning the capital ship later, it doesn't
@@ -195,4 +227,5 @@ version, since both ships and one finisher change and no save does.
 
 - Whether the finishers are fair to fly, and whether raid times hold: nothing here was flown in the sim.
 - A battle's frame time, and any machine but one M2 Pro.
-- The Axe's front: three are drawn and the owner has not chosen yet.
+- The Axe's front: three are drawn and the owner has not chosen yet. Nor has the owner seen the Talon's prow or the added orange.
+- A main battery turned right round, on either ship: the drawing check swings it about 90 degrees each way.
