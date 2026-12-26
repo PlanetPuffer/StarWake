@@ -17,7 +17,7 @@ const meets = (a, b) => a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 &
 
 test('the build map on a visit: its credits, its buttons and Take off are whole, apart and take a click', { skip: !chrome && 'no Chrome here' }, async () => {
   const { outputFiles: [{ text }] } = await build({
-    stdin: { contents: "export { createBaseVisit } from './src/ui/basevisit.js'; export { startingProgress } from './src/sim/progress.js'; export { BASE_STATES } from './src/gen/baseplan.js';", resolveDir: fileURLToPath(new URL('..', import.meta.url)) },
+    stdin: { contents: "export { createBaseVisit } from './src/ui/basevisit.js'; export { startingProgress } from './src/sim/progress.js';", resolveDir: fileURLToPath(new URL('..', import.meta.url)) },
     bundle: true, format: 'iife', globalName: 'Visit', write: false,
   });
   const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });

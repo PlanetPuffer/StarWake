@@ -670,3 +670,21 @@ Rulings:
 
 Measured at 1728 by 1000, ratio 2, High: `gpuframe`'s `base` 6.6 ms (main 6.6), `basecity` 10.1 (main 9.1, in turn, the machine
 busy). A purchase holds the page 40 to 80 ms, the Homes about 120, with nothing on screen moving.
+
+### PR 4: the visit
+
+`sim/visit.js` holds the run's own base and what a visit pays; `sim/takeoff.js` the way in beside the way off; `ui/basevisit.js` puts
+the one build map over the whole screen. In `main.js` `visit = { left }` keeps the sim of the sector left, and all that reads or
+ends the run goes by `behind()`; the cards dealt stay as they were. `landing.js` has one crossing, one glide and one price for the
+hull, used by a capital's bay and the strip alike. The dock's Cairn tab, mid-run, shows the base as the run has it.
+
+Rulings:
+
+- **The `Cairn` line counts the hull mended there too**: it is what the visits cost.
+- **No speed is refused at the strip.** §3 has the bay's rule, under boost speed; but Boost in line is the skip, so it brings you down.
+- **The way in is from out over the drop, and the ship is turned round as it is set down**, as in a bay, to take off the way it came.
+- **`run.base` is empty until something is bought**, so an old run and one with no visit bank the base as saved.
+- **The quick way in is told once a run**, in the comms, and nothing else is said.
+- **The same choices can be picked sooner after a visit** (0.6 s) than out of a sector.
+- **The base's pictures are painted a strip at a time**: whole, the sky alone held the GPU over 100 ms in the tunnel.
+- **Leaving the page during a visit ends the run**, as anywhere else in one.
