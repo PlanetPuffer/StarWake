@@ -128,5 +128,5 @@ test('a flak track fires at you in bursts with rests, and a tank at whoever is n
 test('squads: two tanks, then a siege gun or a flak track in turn; the three jobs in turn; the hulls and speeds of the table', () => {
   assert.deepEqual([0, 1, 2].map((n) => squadOf(n)[2]), ['siegegun', 'flaktrack', 'siegegun']);
   assert.deepEqual(JOBS.map(([first]) => first), ['tower', 'gun', 'building']);
-  assert.deepEqual(Object.values(VEHICLES).map((v) => [v.hull, v.speed, v.reach]), [[100, 9, 200], [70, 7, 420], [70, 9, 450]]);
+  assert.deepEqual(Object.values(VEHICLES).map((v) => [v.hull, v.speed, v.reach]), [[90, 9, 200], [65, 7, 420], [65, 9, 450]]);
 });

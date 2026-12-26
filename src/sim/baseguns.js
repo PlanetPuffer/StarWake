@@ -19,7 +19,7 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
  * What a hit by a gun of your base's does to a dropship or a vehicle of the attack: this much of its damage, the one number for all of them
  * (their armour is made for it), so that the base alone never holds (the design's §4 limits: tests/basebands.test.js). A flier takes it whole.
  */
-export const BASE_FIRE = 0.022;
+export const BASE_FIRE = 0.018;
 /** A gun looks for a foe this often (s). */
 export const LOOK = 0.5;
 /** A gun stays on a foe you are shooting while it was hurt this lately (s). */

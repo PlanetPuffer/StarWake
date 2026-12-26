@@ -2267,7 +2267,7 @@ export function createSim({
   /** The attack on your base (see basefight.js): its defences stood as they were bought, yours whoever you fly for, and the attacker's ships made. */
   function placeBaseFight() {
     const looks = createRng(seed).fork('base looks'), side = ship.side ?? UNALIGNED, { by } = attack;
-    const grown = (e, hull, shield) => { e.dmg = createDamageable({ hull, shield }); };
+    const grown = (e, hull, shield) => { e.dmg = createDamageable({ hull, shield }); }, slower = wingGrowth(sim.difficulty.hull) / sim.difficulty.hull; // the dropships and vehicles grow with the sector as the base they come for does, not as raiders do
     return createBaseFight({
       sim, emit, thing: standThing, down: (e) => destroy(e, null), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + 20 && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
       stand: (role, x, y, z, yaw) => sim.spawnGround(role, x, z, BASE_LOOK, { objective: false, side, floor: y + GROUND_SINK, yaw, paint: { ...DEFENCE_PAINTS.base } }),
@@ -2275,12 +2275,13 @@ export function createSim({
       dome: (e, times) => sim.domes.push({ ...createDome(new Vector3(e.flight.position.x, LEVEL, e.flight.position.z), DOME_REACH, [{ id: e.id, from: e.flight.position.clone() }], times), yours: true }),
       dropship(at, facing) {
         const e = addEnemy('dropship', at, facing, looks.int(0, 0xffffffff), { side: by, paint: pickSidePalette(looks, by, 'dropship') });
+        grown(e, e.dmg.hullMax * slower, e.dmg.shieldMax * slower);
         e.ai.power = DROPSHIP_FIRE * sim.difficulty.damage;
         return Object.assign(e, { ofLanding: true });
       },
       vehicle(hull, x, z, yaw) {
         const e = sim.spawnGround(STAND_IN, x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, paint: { ...DEFENCE_PAINTS[by] } });
-        grown(e, hull * sim.difficulty.hull, 0);
+        grown(e, hull * sim.difficulty.hull * slower, 0);
         return Object.assign(e, { ofLanding: true });
       },
       arms: vehicleArms(createRng(seed).fork('base arms')),

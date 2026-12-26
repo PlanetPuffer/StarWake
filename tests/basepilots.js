@@ -1,5 +1,6 @@
 // The attack on your base flown to its end by scripted hands (the home-planet design's §4 table of limits and §9): for
 // tests/basebands.test.js and tests/tools/basefight.mjs. Not a test file itself.
+import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { LEVEL } from '../src/gen/baseplan.js';
@@ -119,3 +120,14 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
   if (died) out.killer = sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash';
   return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), broken: [...fight.broken], skipped: breaks(force, guardOf(base)), taken: (60 * out.taken) / out.seconds };
 }
+
+// ---------- many of them, held to a limit ----------
+
+const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+/** `n` fights of each of `sectors` by `hands` for `base` (one, or by sector). */
+export const flown = (hands, base, sectors, n, more = {}) => sectors.flatMap((sector) => Array.from({ length: n }, (_, i) => flyBaseFight({ hands, sector, seed: 101 + i, base: typeof base === 'function' ? base(sector) : base, ...more })));
+/** The mean of `of` over fights `all`; and that held to a limit, every fight told where it is not. */
+export const share = (all, of) => mean(all.map((r) => Number(of(r))));
+const lines = (all) => all.map((r) => `${r.won ? 'won' : r.died ? `shot down by ${r.killer}` : 'fell'} ${Math.round(r.seconds)} s, yours ${r.yours.toFixed(2)}, base ${r.base.toFixed(2)}, broken ${r.broken.length}`).join('\n');
+export const atLeast = (all, of, least) => assert.ok(share(all, of) >= least, `${share(all, of).toFixed(2)} of ${least}\n${lines(all)}`);
+export const atMost = (all, of, most) => assert.ok(share(all, of) <= most, `${share(all, of).toFixed(2)} of ${most} at most\n${lines(all)}`);
