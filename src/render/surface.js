@@ -17,8 +17,11 @@ import { createCloudSheet, createHighCloud } from './skybake.js';
 import { CLOUDS, SKY_GLSL, cloudTones, createSkyClouds } from './skyclouds.js';
 import { createFarWar } from './farwar.js';
 import { roadCutting } from './convoy.js';
+import { RELIEF, reliefUniforms } from './relief.js';
+import { createLitter } from './litter.js';
 import { NOISE_GLSL } from './glsl.js';
 
+const SHADE = { size: 4096, half: 760, step: 90, lift: 2.2 }; // the shadows' picture, how far it reaches, how far you fly before it is drawn anew
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
 const CELLS = 32;        // …in this many cells a side
 const VIEW = SURFACE.fog[1] + PROP_REACH; // chunks are kept within this of the camera: all it draws short of the fog's end…
@@ -175,7 +178,7 @@ const SKY_FRAGMENT = /* glsl */ `
  * `bake` (gfx.bake, see renderer.js). `sky` and `sun` are its dome and its sunlight, for a world that draws the one itself
  * or has the other cast shadows (see base.js).
  */
-export function createSurfaceWorld(sim, root, scene, bake) {
+export function createSurfaceWorld(sim, root, scene, bake, renderer = null) {
   const { terrain } = sim;
   const { plan } = terrain;
   const colors = groundColors(plan);
@@ -211,6 +214,27 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   root.add(sun, sun.target);
   root.add(new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75));
   root.add(new THREE.AmbientLight(0xffffff, 0.1));
+
+  const shaded = renderer && RELIEF[plan.biome];
+  let cast = null; // where the shadows were last drawn round
+  if (shaded) {
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(SHADE.size, SHADE.size);
+    sun.shadow.normalBias = SHADE.lift;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.radius = 1.5;
+    Object.assign(sun.shadow.camera, { left: -SHADE.half, right: SHADE.half, top: SHADE.half, bottom: -SHADE.half, near: 100, far: 3100 });
+  }
+  /** The shadows round the camera at `p`, drawn again once it has moved on. */
+  function shade(p) {
+    if (!shaded || (cast && Math.hypot(p.x - cast.x, p.z - cast.z) < SHADE.step)) return;
+    cast = { x: Math.round(p.x / 64) * 64, z: Math.round(p.z / 64) * 64 };
+    sun.target.position.set(cast.x, terrain.mean, cast.z);
+    sun.position.copy(sunDir).multiplyScalar(1600).add(sun.target.position);
+    renderer.shadowMap.needsUpdate = true;
+  }
+  const litter = shaded ? createLitter(terrain, sim.seed, reliefUniforms(terrain).uFill.value) : null;
+  if (litter) root.add(litter.group);
 
   const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain, sim.landmark, sim.landing?.fires);
   const ground = detail.material;
@@ -263,6 +287,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       if (drawn) meshes.push(new THREE.Mesh(drawn, ground));
       const city = buildingsGeometry(all.filter((p) => BUILDING_SHAPES.has(p.shape)), look ? { look } : undefined);
       if (city) meshes.push(new THREE.Mesh(city, buildingMaterial));
+      if (shaded) { for (const m of meshes) m.castShadow = m.receiveShadow = true; cast = null; }
       root.add(...meshes);
       chunks.set(key, meshes);
       built++;
@@ -301,6 +326,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
 
   const start = sim.player.flight.position;
   want(start.x, start.z);
+  litter?.update(start, Infinity);
   build(Infinity); // the ground in view is there from the first frame
 
   return {
@@ -355,6 +381,9 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       const p = camera.position;
       want(p.x, p.z);
       build(BUILDS);
+      litter?.update(p, quality === 'low' ? 0 : 14);
+      shade(p);
+      if (shaded) detail.shadow(sim.player.flight, sunDir, terrain);
       sky.position.copy(p);
       const deep = clouds.update(time, camera, quality, dust);
       war?.update(time, (1 - dust) * (1 - deep));
@@ -388,6 +417,8 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       life?.dispose();
       for (const f of forget) f();
       clouds.dispose();
+      litter?.dispose();
+      sun.dispose();
       war?.dispose();
       this.rest();
       ground.dispose();
