@@ -10,14 +10,17 @@ export const SIDES = [1, -1];
 const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+/** `a` as the turn it is, no more than half round. */
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
 /** Each side's walkers: muted war paint over dark steel, one worn colour, its windows; what is lit to be shot burns the same amber on all. */
 const LIT = { lamp: 0xff9a2e, fire: 0xff5a1c };
 export const WALKER_PAINTS = Object.freeze({
-  hegemony: { body: 0x77716b, accent: 0x8e3a30, patch: 0x57534f, dark: 0x2b2c30, metal: 0x7d7c7a, flesh: 0x9a8f7c, vein: 0xffc88a, soot: 0x0a0a0b, ...LIT }, // iron, oxblood, sand
+  hegemony: { body: 0x827b74, accent: 0x963d32, patch: 0x625d58, dark: 0x2b2c30, metal: 0x7d7c7a, flesh: 0x9a8f7c, vein: 0xffc88a, soot: 0x0a0a0b, ...LIT }, // iron, oxblood, sand
   compact: { body: 0xaaaca6, accent: 0x3f5f8e, patch: 0x858a8c, dark: 0x353c47, metal: 0x7f868c, flesh: 0xc9c4b4, vein: 0xbfe2ff, soot: 0x0a0b0d, ...LIT },  // pale stone, slate blue
-  rogue: { body: 0x5b5a50, accent: 0xb98a2c, patch: 0x403f3a, dark: 0x232424, metal: 0x72706a, flesh: 0x7c4a32, vein: 0xffb070, soot: 0x090909, ...LIT }, // soot, hazard yellow, rust
+  rogue: { body: 0x78745f, accent: 0xc0912f, patch: 0x5a574b, dark: 0x2b2c2b, metal: 0x72706a, flesh: 0x7c4a32, vein: 0xffb070, soot: 0x090909, ...LIT }, // soot, hazard yellow, rust
 });
-export const LOOK = Object.freeze({ fill: 0.42, window: 1.1, lamp: 1.9, flame: { color: 0xff8a40, long: 1, radius: 1, burn: 0 }, worn: 1, grain: 1.6 });
+export const LOOK = Object.freeze({ fill: 0.42, window: 1.1, lamp: 1.6, flame: { color: 0xff8a40, long: 1, radius: 1, burn: 0 }, worn: 1, grain: 1.6 });
 
 /** What burns where something of it was, `r` round (world units). */
 export const burns = (at, out, r, long = r * 1.1, smoke = 0) => ({ at: world(at), out, r, long, smoke });
@@ -68,7 +71,7 @@ export function turret(k, rig, gun) {
   const [muzzle] = gun.mouths, w = -muzzle[2] / 26, y = muzzle[1] / UNIT / w, x = -muzzle[0] / UNIT / w, end = -2.6; // drawn for barrels 26 long
   into(k, units(gun.at), [w, w, w], () => {
     stack(k, [[-0.5, ngon(10, 1.02)], [-0.04, ngon(10, 0.94)], [0.05, ngon(10, 0.82)]], { paint: 'dark', ends: [null, 'metal'] });
-    rig.act(gun.name, {}, () => joint(k, [0, 0, 0], ({ fittings }) => { TURN.turn[1] = fittings[gun.name].yaw; return TURN; }, () => {
+    rig.act(gun.name, {}, () => joint(k, [0, 0, 0], ({ fittings }) => { TURN.turn[1] = gun.rest + clamp(wrap(fittings[gun.name].yaw - gun.rest), -gun.arc, gun.arc); return TURN; }, () => {
       const h = solid(k, [ // from its beak back to its bustle
         [[-0.3, 0.06, -1.05], [0.3, 0.06, -1.05], [0.3, 0.2, -1.05], [-0.3, 0.2, -1.05]],
         [[-0.66, 0.06, -0.2], [0.66, 0.06, -0.2], [0.44, 0.62, -0.14], [-0.44, 0.62, -0.14]],
@@ -190,7 +193,7 @@ export function drawLeg(k, rig, { thigh, shin, strut, sole, reach, bulk: w }, cu
     k.box([0.44 * w, 0.4 * w, 0.4 * w], [0, -0.66 * w, -b * 0.2], { paint: 'dark', both: false }); // the ram's lug
     k.detail(() => {
       k.rod([0.56 * w * swell, 0.4 * w, -b * 0.14], [0.36 * w, 0.42 * w, -b * 0.64], 0.05 * w, { seg: 5, paint: 'dark', both: true });
-      for (let i = 0; i < 8; i++) k.box([0.34 * w, 0.05, 0.05], [0, -0.45 * w, -b * (0.3 + i * 0.045)], { paint: 'metal', cut: 0, both: false }); // rungs up its back
+      for (let i = 0; i < 8; i++) k.box([0.34 * w, 0.05, 0.05], [0, -0.41 * w, -b * (0.3 + i * 0.045)], { paint: 'metal', cut: 0, both: false }); // rungs up its back
       for (const z of [0.27, 0.33, 0.39]) k.box([0.06, 0.09, 0.2], [0.68 * w * swell, -0.02, -b * z], { paint: 'vein', cut: 0, both: true });
     });
     k.rod([0, 0, -b * 0.6], [0, 0, -b * 0.7], 0.46 * w, { r1: 0.4 * w, seg: 12, paint: 'dark' });
@@ -238,7 +241,7 @@ export const legDesign = (plan, cut) => withFar({
   fittings: [{ name: 'knee', kind: 'knee', at: [0, 0, -plan.legs.thigh], normal: [0, 1, 0], size: [plan.legs.knee * 2, plan.legs.knee * 2], wound: { at: [0, 0, -plan.legs.thigh], out: [0, 1, 0], r: plan.legs.knee * 1.5, long: 13, smoke: 60 } }],
   engined: false, scars: [], soot: [{ at: [0, 9, -plan.legs.thigh], r: 12, scuff: 1 }], look: { ...LOOK, paints: WALKER_PAINTS[plan.side] },
   rest: { leg: { bend: -1.9, strut: 0, foot: [0, 0, 0] } },
-  travel: { bend: [-2.5, -0.5], strut: [-plan.legs.strut, plan.legs.strut] },
+  travel: { bend: [cut === 'greave' ? -2.3 : -2.5, -0.5], strut: [-plan.legs.strut, plan.legs.strut] },
   stateOf: ({ bend, strut }) => ({ leg: { bend, strut, foot: [0, 0, 0] } }),
   draw: (k, rig) => drawLeg(k, rig, plan.legs, cut),
 });

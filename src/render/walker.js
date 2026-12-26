@@ -72,6 +72,7 @@ export function createWalker(id, { side = WALKERS[id].side } = {}) {
     wreck() {
       for (const f of design.fittings) if (f.wound) body.hurt(f.name);
       for (const f of Object.values(body.fittings)) f.heat = 0;
+      for (const l of legs) l.fittings.knee.heat = 0;
       body.pose();
       gather();
     },

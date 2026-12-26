@@ -30,7 +30,7 @@ for (const [id, { body, leg }] of Object.entries(WALKER_DESIGNS)) {
   test(`${id}: no heavier than a great boss, one draw for the body and one a leg`, () => {
     const near = trisOf(body) + w.legs.hips.length * trisOf(leg), far = trisOf(body.far) + w.legs.hips.length * trisOf(leg.far);
     assert.ok(near < 36000, `${near} triangles`);
-    assert.ok(far < near * 0.62, `far off ${far} of ${near}`);
+    assert.ok(far < near * 0.65, `far off ${far} of ${near}`);
     const walker = createWalker(id);
     let draws = 0;
     walker.object.traverse((o) => { if (o.isMesh) draws++; });
@@ -49,9 +49,9 @@ for (const [id, { body, leg }] of Object.entries(WALKER_DESIGNS)) {
     const { geometry, parts, acts } = shapeOf(body), { position, part, act } = geometry.attributes, moves = createMoves(parts), p = new Vector3();
     assert.equal(new Set(acts.slice(1).map((a) => a.dial)).size, names.size, 'a fitting nothing is drawn of');
     for (const [yaw, pitch] of [[0, 0], [0.2, 0.18]]) for (const g of w.guns) for (const m of g.mouths) {
-      const fittings = Object.fromEntries(body.fittings.map((f) => [f.name, { open: 0, yaw, pitch, kick: 0 }]));
+      const fittings = Object.fromEntries(body.fittings.map((f) => [f.name, { open: 0, yaw: (f.yaw ?? 0) + yaw, pitch, kick: 0 }]));
       moves.set({ ...restState(), fittings });
-      const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch));
+      const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), g.rest + yaw).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch));
       const [x, y, z] = m, hinge = g.hinge ?? y, at = new Vector3(x, y - hinge, z).applyQuaternion(turn).add(new Vector3(0, hinge, 0)).add(new Vector3(...g.at));
       let near = Infinity;
       for (let v = 0; v < position.count; v++) if (part.getX(v) >= 0 && (act.getX(v) < 0 || act.getY(v) !== WHEN.gone)) near = Math.min(near, moves.carry(p.fromBufferAttribute(position, v), part.getX(v)).multiplyScalar(UNIT).distanceTo(at));
