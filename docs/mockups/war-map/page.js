@@ -43,7 +43,7 @@ const LINES = { incursion: '#00d0b0', planet: '#ffb24a', boss: '#ff5a4a', attack
 /** The whole warp screen in a window `W` by `H`, as the page's rules would lay it out. */
 function screen(parent, W, H, view, label) {
   const box = el(`position:relative;width:${W}px;height:${H}px;overflow:hidden;background:url(tunnel.jpg) center / cover;outline:1px solid #2a3850`, parent), wide = W > 1100, slim = W <= 600;
-  const w = slim ? W - 32 : Math.round(Math.max(Math.min(560, W - 32), Math.min(960, W - 32 - (wide ? 266 : 0), (H - 232) * (16 / 9)))), h = Math.round(slim ? w * (4 / 3) : (w * 9) / 16), left = (W - w - (wide ? 266 : 0)) / 2, y = slim ? 78 : 74;
+  const w = slim ? W - 32 : Math.round(Math.max(Math.min(560, W - 32), Math.min(960, W - 32 - (wide ? 266 : 0), (H - 232) * (16 / 9)))), h = Math.round(slim ? w * (4 / 3) : Math.max(360, (w * 9) / 16)), left = (W - w - (wide ? 266 : 0)) / 2, y = slim ? 78 : 74;
   const words = 'position:absolute;left:12px;right:12px;text-align:center;text-shadow:0 0 6px #000,0 0 3px #000;';
   el(`${words}top:${slim ? 14 : 20}px;font-weight:600;font-size:15px;letter-spacing:.3em`, box, slim ? 'SECTOR 7 · CHOOSE' : 'SECTOR 7 · CHOOSE YOUR ROUTE');
   el(`${words}top:${slim ? 38 : 46}px;font:500 12px "IBM Plex Mono";letter-spacing:.12em;color:#9fe2ff`, box, `WAR · LORRICK VERGE · LINE ${view.line < 0 ? '−' : '+'}${Math.abs(view.line)} OF 100 · RUN 5 · +3 PENDING`);

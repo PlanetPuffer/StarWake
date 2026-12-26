@@ -83,36 +83,37 @@ again, and a line in `BEST` only if its side does not tell it.
 - **The zones** are named for the ground: `yours` (today's `behind`), `line` (`battle`), and `attack`, `rival`, `raid`, `open`,
   `bloom`, `border` as now. Three things differ from today's `zoneOf`, which PR 2 replaces with the mockup's (`map.js`): a Bloom
   pilot's own space is `bloom`; a border of the two navies is `line`; a raid on the near navy (a Bloom or unaligned pilot's) is
-  `yours`. `whereWords` follows: such a border is "on the line", a Bloom pilot's own space "in your own ground", ground of the
-  near navy "on the near side of the line".
+  `yours`. It needs the pilot's `side`, which `routeMapView` hands on. `whereWords` follows: such a border is "on the line", a
+  Bloom pilot's own space "in your own ground"; all else says what it says today.
 - **Least distances**, names included: 26 px between two choices, 13 px between a choice and you. Where that cannot be had,
   `choose` relaxes in this order: half of it; pictures at 0.8; closer still, and names a third over the line; pictures at 0.6;
   names further over; pictures at 0.4. If even that fails, two by two over the map: every choice can always be picked.
 - **You stand in the middle half of the height.** From a sector outside it, your ship stands a tenth of the width on, at that
   half's edge.
-- **Your way**: the last three sectors, a dot each and a line to you; in a run's first warps, from your home (of no side: from
-  open space). A dot in open space or the Bloom lies in the middle of its strip. The line stops 10 px short of a choice. A leg
-  mostly under choices is left out, and the way always begins at a dot or a home, never from nowhere.
-- **Rivals met**: a red diamond with their callsigns, over your ship for the sector you have just left, at its dot for the two
-  before it. `sightings` holds the sector's number on the way. Whether one is a rival by oath or downed is said in the
-  screen-reader sentence and the hangar, no longer on the map. Recovering pilots leave the map: the War tab's tiles say it, and
-  the sentence still does. The shift pending is no longer drawn; the caption has it.
+- **Your way**: the last three dots before you, one a sector, and a line on to you; in a run's first warps, from your home (of
+  no side: from open space). A dot in open space or the Bloom lies in the middle of its strip. The line stops 10 px short of a
+  choice. A leg mostly under choices is left out, and the way always begins at a dot or a home, never from nowhere.
+- **Rivals met**: a red diamond with their callsigns, over your ship for the sector you have just left, at its dot for an
+  earlier one while that dot is shown, and not under a choice. `sightings` holds the sector's number on the way. The star of a
+  sworn rival leaves the map (the hangar's tiles have it); one downed is in the screen-reader sentence, as now. Recovering
+  pilots leave the map too: the War tab's tiles say it, and the sentence still does. The shift pending is no longer drawn; the
+  caption has it.
 - `main.js` keeps the way in memory beside `sightings`, as shares of the map (`markOf`: 0 or 1 down for the two strips), so it
   holds at any size.
 
 Measured on 60 runs of 12 real route draws, for the four kinds of pilot, the line at 0 and near both ends: at 960 by 540, 84 to
-100 warps in 100 have full-size pictures; at 560 by 360, 78 to 97; at 343 by 457, 53 to 88. Fewer than 1 in 100 come down to
+100 warps in 100 have full-size pictures; at 560 by 360, 78 to 97; at 343 by 457, 53 to 88. About 1 in 100 at the most come down to
 0.4, and two by two was never needed. Placing takes 3 ms on average. With a fifth thing in open space every case still fits; the
 worst single warp took 118 ms.
 
 ## 5. The screens
 
 - **Warp screen.** The map is 16:9, `min(960px, 100vw − 32px − 266px for the shop, (100vh − 232px) × 16 / 9)` wide, at least
-  `min(560px, 100vw − 32px)`, and over 600 px at least 360 px high (the screen scrolls in a lower window, as now): 868 by 488 at
-  1280×720. The shop goes below at 1100 px and under, as now, and its 266 px come back. At 600 px and under the map is upright,
-  3:4: 343 by 457 at 375 wide, the narrowest window looked at. The strip under it has the same lines in two columns (one at 600
-  and under), without their icons; the four kinds whose icon alone was in colour (`boss`, `attacker`, `wing`, `finale`) have it
-  in their words. The map is opaque, so its `backdrop-filter` goes.
+  `min(560px, 100vw − 32px)`, 868 by 488 at 1280×720. One under 640 wide in a window over 600 px keeps 360 px of height, taller
+  than 16:9 (the screen scrolls, as now). The shop goes below at 1100 px and under, as now, and its 266 px come back. At 600 px
+  and under the map is upright, 3:4: 343 by 457 at 375 wide, the narrowest window looked at. The strip under it has the same
+  lines in two columns (one at 600 and under), without their icons; the four kinds whose icon alone was in colour (`boss`,
+  `attacker`, `wing`, `finale`) have it in their words. The map is opaque, so its `backdrop-filter` goes.
 - **A choice is a real button** over its picture and name, in card order. It shows its key, kind and second line; pointed at or
   focused, its name has a cyan edge. Its accessible name begins with those words and goes on as now: `1 Fleet battle, Bastion:
   `, the card's lines, where it is.
