@@ -242,3 +242,23 @@ test('what is broken in a base is counted, each thing once; a purchase changes o
   assert.deepEqual(changed(b, run(b, buy('o1', 'popup')).base), ['fill', 'outside']);
   assert.deepEqual(piecesOf(sceneOf(newBase())).fill.owned, 0, 'the two given are not what you bought');
 });
+
+test('the yard’s mark stays on what it was on, and goes with it', () => {
+  const two = run(built(), buy('ship', 'wayfarer'), buy('ship', 'gunship')).base;
+  const base = { ...breakAt(breakAt(two, 'ship0'), 'ship1'), yard: { cleared: 0, next: 'ship1' } };
+  assert.equal(run(base, fix('ship0')).base.yard.next, 'ship1', 'a mended ship stays in the list');
+  assert.equal(run(base, salvage('ship0')).base.yard.next, 'ship0', 'a salvaged one leaves it');
+  assert.equal(run(base, fix('ship1')).base.yard.next, null);
+  assert.equal(run(base, salvage('ship1')).base.yard.next, null);
+  const gun = { ...breakAt(newBase(), 's1'), yard: { cleared: 0, next: 's1' } };
+  assert.equal(run(gun, move('s1', 's2')).base.yard.next, 's2');
+});
+
+test('a reset takes what was built with the credits', () => {
+  const p = { ...mergeProgress(null, 7), credits: 0, base: { ...built({ walls: 2, lots: { homes: 1 } }), starts: 2 } };
+  assert.deepEqual(resetProgress(p, 8).base, { ...newBase(), starts: 2 });
+});
+
+test('a gun on a broken section is told to fix it, not to build it', () => {
+  assert.deepEqual(why(breakAt(built({ walls: 1 }), 'wall1'), buy('w1', 'flak')), { wallFirst: 1 });
+});

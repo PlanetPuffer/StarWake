@@ -639,3 +639,25 @@ Rulings:
 Measured at 1728 by 1000, ratio 2: `gpuframe`'s `basecity` (farthest and highest) 7.7 ms on High with the strip at 6.1 and
 the wall at 7.3, and 8.5 with the machine loaded, when the wall itself read 8.2. `heat`: turning 30 frames and about 280 ms of
 GPU a second (the shop: 30 and 60); at rest 0.
+
+### PR 3: the base in the hangar
+
+`sim/base.js` holds every price, limit and act (buy, improve, move, fix, `Fix all`, salvage, break, fall) and `mergeBase`;
+`ui/basemodel.js` and `ui/basemap.js` are the build map, on the dock's Cairn tab. What is bought stands in the scene behind the
+hangar and in View city, and the town grows. On sale: Homes, the wall, and the nine defences that need no other building.
+
+Rulings:
+
+- **A row is picked, then bought** (`Buy` under its line), as the approved picture and the Shop have it; §3's "a click buys" would
+  spend on a slip of the mouse. From the keys, up and down then Enter, as written.
+- **The town grows with every level bought**, defences and wall too, the two free guns aside. The greenery and houses that fill
+  it are a piece of the scene of their own, so a purchase redraws them and what was bought, nothing else.
+- **The field gun is drawn now** (`fieldgun` in `gen/shipkit/ground.js`), as it is on sale; what it does in a fight is PR 5's.
+- **The two free guns are salvaged for nothing at any level**, as §2 says. Fixed, they cost by their levels, the first as 300.
+- **Odd sums:** a price to fix is rounded up and salvage down, so no rounding ever pays.
+- **`Fix all` stops at the first thing the wallet cannot pay**, passing over what may not be mended (a gun on a broken section,
+  more defences than broken Homes allow). Its figure is the whole list's.
+- **The tower's armour breaks only as the tower falls**; `breakAt` leaves it.
+- **Not shown yet:** the count of ships (none are sold till PR 9) and `N` with the yard's mark (PR 8). The save keeps both.
+- **Mid-run the tab shows the base as saved**, with nothing to press.
+- Esc goes back a step at a time and then to the tab you came from.

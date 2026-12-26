@@ -271,13 +271,17 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
   }
 
   root.addEventListener('click', (e) => {
-    if (dragged) { dragged = false; return; }
+    if (dragged) { // a browser may or may not send one after a drag; a key's is never that one
+      dragged = false;
+      if (e.detail) return;
+    }
     const b = holding(e.target, ['data-do', 'data-row', 'data-go', 'data-at']);
     if (!b) return;
     const keyed = !e.detail; // Enter or Space on a button
     const act = b.getAttribute('data-do'), line = b.getAttribute('data-row'), go = b.getAttribute('data-go'), key = b.getAttribute('data-at');
     if (act !== null) {
-      if (!refused(b)) perform(JSON.parse(act));
+      // The second click of a double-click lands on whatever took the button's place: one press does one thing.
+      if (!(e.detail > 1) && !refused(b)) perform(JSON.parse(act));
     } else if (line !== null) {
       if (keyed) { // Enter buys what the arrows chose
         const r = model.panel.rows.find((x) => x.id === line);
@@ -321,6 +325,10 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
 
   root.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { // a held key presses once
+      e.preventDefault();
+      return;
+    }
     const here = document.activeElement, key = here?.getAttribute?.('data-at') ?? null, took = () => { e.preventDefault(); e.stopPropagation(); };
     if (e.key === 'Escape') {
       took();
@@ -367,7 +375,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
       if (!startMove(target)) onRefused();
       return;
     }
-    if (!thingAt(progress.base, target)?.broken) return;
+    if (move || !thingAt(progress.base, target)?.broken) return;
     if (pick !== target) { choose(target); redraw(); focusAt(target); }
     const b = model.panel.buttons.find((x) => x.act.do === letter);
     if (b.ok) perform(b.act);

@@ -150,7 +150,7 @@ export function* buildBase(gfx) {
     yield;
     const sites = [...pieces.values()].map((p) => p.site), all = (what) => sites.flatMap((s) => s[what]);
     for (const [name, soup] of changed) {
-      const p = pieces.get(name), soups = name === 'town' || name === 'yard' ? soup.quarters() : [soup]; // round the tower, only the side you face is drawn
+      const p = pieces.get(name), soups = name === 'town' || name === 'yard' || name === 'fill' ? soup.quarters() : [soup]; // round the tower, only the side you face is drawn
       for (const part of soups) {
         if (part.pos.length === 0) continue;
         const m = new THREE.Mesh(part.finish(0.5, shade.open), skin);

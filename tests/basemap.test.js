@@ -180,3 +180,47 @@ test('mid-run the map only shows', () => {
   s.key('m');
   assert.equal(s.acts.length, 0);
 });
+
+test('a held key or a double-click presses once', () => {
+  const s = opened();
+  s.clickOn(s.q('.bm-hit[data-at="wall2"]'));
+  s.clickOn(s.q('.bm-panel').querySelector('.bm-do'));
+  s.q('.bm-panel').querySelector('.bm-do').dispatch('click', { detail: 2 });
+  assert.equal(s.acts.length, 1, 'the second click lands on Improve, and does nothing');
+  s.q('.bm-panel').querySelector('.bm-do').focus();
+  assert.equal(document.activeElement.dispatch('keydown', { key: 'Enter', code: 'Enter', repeat: true }), false, 'no click follows a repeat');
+});
+
+test('every wall has a handle of its own, reached by the arrows with all of them built', () => {
+  const p = mergeProgress(null, 7);
+  const walls = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 1 }]));
+  const model = baseMapModel({ ...p, base: { ...p.base, walls } });
+  const places = [...model.places, ...model.walls];
+  for (const w of model.walls) assert.ok(places.every((o) => o === w || Math.hypot((o.x - w.x) * 1130, (o.y - w.y) * 806) > 30), w.at);
+  const reached = new Set(['s1']), queue = ['s1'];
+  while (queue.length) {
+    const from = queue.pop();
+    for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+      const to = nearest(places, from, k);
+      if (to && !reached.has(to)) { reached.add(to); queue.push(to); }
+    }
+  }
+  assert.deepEqual(places.map((o) => o.at).filter((at) => !reached.has(at)), []);
+});
+
+test('F while moving does nothing, and a key after a drag is not swallowed', () => {
+  const p = mergeProgress(null, 7);
+  const s = opened(1000, { base: breakAt(p.base, 's1') });
+  s.at('s1').focus();
+  s.key('m');
+  s.key('f');
+  s.key('s');
+  assert.equal(s.acts.length, 0);
+  s.key('Escape');
+  s.at('s1').dispatch('pointerdown', { button: 0, clientX: 0, clientY: 0 });
+  s.at('s1').dispatch('pointermove', { buttons: 1, clientX: 30, clientY: 0 });
+  s.at('s2').dispatch('pointerup', {});
+  s.at('o1').focus();
+  s.press();
+  assert.match(s.text(), /Empty spot/);
+});

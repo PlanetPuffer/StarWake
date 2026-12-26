@@ -84,7 +84,7 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
   assert.equal(gone.size, 0, 'none freed with the view that went');
   assert.equal(passes.length, asked, 'nothing painted again');
   base.show({ ...FREE_START, walls: { 2: { level: 1 } } });
-  assert.equal(land.filter((o) => !base.object.children.includes(o)).length, 2, 'one section of wall drawn again, and the town that grew');
+  assert.equal(land.filter((o) => !base.object.children.includes(o)).length, 3, 'one section of wall drawn again, and the town that grew (in its two quarters)');
   gfx.renderer.shadowMap.needsUpdate = false;
   lose();
   assert.equal(gfx.renderer.shadowMap.needsUpdate, true, 'its shadows too are drawn again after a lost context');

@@ -1,6 +1,6 @@
 // What the build map of your base says (the home-planet design's §3), apart from the page: the places on the map, the one
 // panel for what is picked, the words, and which place an arrow key goes to. Pure; ui/basemap.js draws it.
-import { LOTS, SECTIONS, SPOTS, WALL } from '../gen/baseplan.js';
+import { LOTS, SECTIONS, SPOTS, sideOf } from '../gen/baseplan.js';
 import { BASE_NAME, ON_SALE, allowed, countOf, fixAll, keysOf, movesFor, placeOf, thingAt, tryAct } from '../sim/base.js';
 import { scoreText } from './hud.js';
 
@@ -134,13 +134,12 @@ function place(at, x, z, kind, base, ui, lit) {
   };
 }
 
-/** The middle of section `n` of the wall. */
+/** The middle of section `n`'s longest side, clear of the corner its gun stands on. */
 function middleOf({ sides }) {
-  const pts = [...sides.map((i) => WALL[i]), WALL[(sides.at(-1) + 1) % WALL.length]];
-  const at = pts.length === 2 ? [pts[0], pts[1]] : [pts[0], pts[1], pts[2]];
-  if (at.length === 3) return at[1];
-  return [(at[0][0] + at[1][0]) / 2, (at[0][1] + at[1][1]) / 2];
+  const [a, b] = sides.map(sideOf).sort((p, q) => long(q) - long(p))[0];
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
+const long = ([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /**
  * The whole screen: `top` (the figures along the top), `places` and `walls` (the map) and `panel`. `ui`: what is picked,

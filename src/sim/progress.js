@@ -309,7 +309,7 @@ export function resetProgress(progress, shipSeed) {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
-    battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, heard: progress.heard, voyage: { ...progress.voyage }, base: { ...progress.base },
+    battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, heard: progress.heard, voyage: { ...progress.voyage }, base: { ...newBase(), starts: progress.base.starts }, // what was built there is bought; how to fly is not forgotten
     ...(progress.brood && { brood: unboughtBrood(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }

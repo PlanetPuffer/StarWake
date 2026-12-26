@@ -170,12 +170,12 @@ function record(at, t, changes) {
   return next;
 }
 
-/** The yard's mark, kept on what it was on: gone with what is mended or salvaged, and following what moves. */
-function marked(base, from, to) {
+/** The yard's mark, kept on what it was on: gone with what is mended (`to` null) or salvaged (`gone` too), and following what moves. */
+function marked(base, from, to, gone = false) {
   let next = base.yard.next;
   if (next === null) return base;
   if (next === from) next = to;
-  else if (from && !to && placeOf(from) === 'ship' && placeOf(next) === 'ship' && Number(next.slice(4)) > Number(from.slice(4))) next = `ship${Number(next.slice(4)) - 1}`;
+  else if (gone && placeOf(from) === 'ship' && placeOf(next) === 'ship' && Number(next.slice(4)) > Number(from.slice(4))) next = `ship${Number(next.slice(4)) - 1}`;
   return next === base.yard.next ? base : { ...base, yard: { ...base.yard, next } };
 }
 
@@ -198,7 +198,7 @@ const ACTS = {
     if (!kind || !takes(at, id)) return no({ zone: true });
     if (thingAt(base, at)) return no({ taken: true });
     if (kind === 'lot') return Object.values(base.lots).some((t) => t.id === id) ? no({ built: true }) : done(put(base, at, { id, level: 1 }), BUILDINGS[id][0]);
-    if (!sectionUp(base, at)) return no({ wall: Number(at.slice(1)) });
+    if (!sectionUp(base, at)) return no(base.walls[at.slice(1)] ? { wallFirst: Number(at.slice(1)) } : { wall: Number(at.slice(1)) });
     const full = over(base, id);
     return full ? no(full) : done(put(base, at, { id, level: 1 }), DEFENCES[id]);
   },
@@ -227,7 +227,7 @@ const ACTS = {
     const t = thingAt(base, at);
     if (!t?.broken) return no({ unknown: true });
     if (placeOf(at) === 'wall' && base.spots[`w${at.slice(4)}`]) return no({ gunOn: true });
-    return done(marked(put(base, at, null), at, null), -salvageOf(t));
+    return done(marked(put(base, at, null), at, null, true), -salvageOf(t));
   },
 };
 
