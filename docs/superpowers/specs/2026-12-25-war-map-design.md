@@ -210,14 +210,16 @@ and how your way runs (`spotsFor`, `dotsOf`, `legsOf`), `warmap.js` draws both, 
 `tests/tools/mapfit.mjs`. Look: `npm run shot -- route-map` (`route-map-none`), with 3, 4 and 5 choices. Rulings made while building:
 
 - **The last three sectors always show.** A choice still keeps off them where it can; where it cannot, the dot steps aside to the
-  nearest clear spot, on its own ground or strip if one is within a quarter of the width. A leg of the way bows out from under a choice.
+  nearest clear spot, on its own ground or strip if one is within a quarter of the width. A leg of the way bows gently out from under a choice
+  or a home where that helps, and passes behind it where it does not (4 in 100 of its length is hidden).
   So no leg is ever left out (§4), and the way never starts from nowhere. Measured on 25,920 warps: all three in every one that has three (before: 1.9 to 2.8 of
   them on average); a dot is moved in one warp in ten at 960 wide with the line at the middle, in up to seven in ten on a phone. With a fifth choice: the same, every one.
 - **The search is capped by a count of tries** (`TRIES`), never by the clock, and looks at a coarser grid once names go over the line. The same warp gives the
-  same map on any machine. The worst warp takes MS_FOUR ms (15 to 17 before, 118 once), with a fifth choice MS_FIVE; the pictures stay as large as they were, within two warps in 100.
+  same map on any machine. The worst of 25,920 warps takes 5 ms (17 before, 118 once), with a fifth choice 6.4 (`tests/mapplaceperf.test.js` holds 15); as many warps have their pictures at full size as before: 95, 92 and 77 in 100 on the three sizes.
 - The strip along the top holds choices in open space alone, as §2 has it, and a fifth place there fits beside them all.
 - A home's name goes over it where a choice stands under it; a home a choice covers is left out for that warp.
 - The Swarm's picture has its true height, so its name no longer touches it.
+- A duel of five to a side draws five. The sentence for a screen reader names both hands to a Bloom pilot and one of no side too.
 - `onChoose` hands over the whole way, the choice's own place at its end, so that `main.js` keeps one list. As the first sector is left, the map places that one itself.
 - A sector flown again by a jump trap or by a debug key is one dot, as the way holds one place a choice.
 - `warpToRoute(more)` takes cards to add, for the five-choice shots alone.
