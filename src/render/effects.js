@@ -679,11 +679,11 @@ export function createEffects(scene) {
     },
     /** Fire let out all round `p`, `reach` far in `seconds`: some of it, as one frame's share. */
     ventFire(p, reach, seconds) {
-      const v = reach / seconds;
-      for (let i = 0; i < 9; i++) {
+      const v = (reach * 1.3) / seconds;
+      for (let i = 0; i < 12; i++) {
         const z = Math.random() * 1.3 - 0.3, a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.max(0, 1 - z * z));
-        light.spawn(p, r * Math.cos(a) * v, z * v, r * Math.sin(a) * v, i % 3 ? FIRE[i % FIRE.length] : HOT[0], 5 + Math.random() * 7, seconds, 0.4);
-        if (i % 3 === 0) smoke.spawn(p, r * Math.cos(a) * v * 0.7, z * v * 0.7 + 5, r * Math.sin(a) * v * 0.7, SMOKES[i % SMOKES.length], 9, 1.4, 1.2, 0, 1.8);
+        light.spawn(p, r * Math.cos(a) * v, z * v, r * Math.sin(a) * v, i % 12 ? FIRE[i % FIRE.length] : HOT[0], 9 + Math.random() * 12, seconds * 1.4, 0.5);
+        if (i % 4 === 0) smoke.spawn(p, r * Math.cos(a) * v * 0.6, z * v * 0.6 + 5, r * Math.sin(a) * v * 0.6, SMOKES[i % SMOKES.length], 14, 1.6, 1.2, 0, 1.8);
       }
     },
     /** A smoke bomb bursting: a dull flash and splinters, inside the first of its smoke. */
