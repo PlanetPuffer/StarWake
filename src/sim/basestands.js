@@ -58,7 +58,7 @@ function wallSolids(s, level, mx, mz) {
  * its solids about (x, LEVEL, z).
  */
 export function standsOf(base) {
-  const out = [{ at: 'tower', kind: 'tower', id: 'tower', x: 0, z: 0, hull: STAND_HULL.tower[(base.tower.level ?? 1) - 1], solids: [...TERRACES.map(([r, h]) => drum(0, 0, r, FOOT, h, 0, 0)), ...SPIRE.map(([r, a, b]) => drum(0, 0, r, a, b, 0, 0))] }];
+  const out = [{ at: 'tower', kind: 'tower', id: 'tower', x: 0, z: 0, hull: STAND_HULL.tower[base.tower.broken ? 0 : (base.tower.level ?? 1) - 1], solids: [...TERRACES.map(([r, h]) => drum(0, 0, r, FOOT, h, 0, 0)), ...SPIRE.map(([r, a, b]) => drum(0, 0, r, a, b, 0, 0))] }];
   for (const lot of LOTS) {
     const b = base.lots[lot.id];
     if (b && !b.broken) out.push({ at: lot.id, kind: 'building', id: b.id, x: lot.x, z: lot.z, hull: STAND_HULL.building[b.level - 1], solids: bodyOf(BODIES[b.id][b.level - 1], lot) });

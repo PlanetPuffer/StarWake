@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ATTACK_FROM, drops, drawKind, knownOf, seenSooner, settleAlone } from '../src/sim/baseattack.js';
-import { QUIET, breakAt, fall, keysOf, mergeBase, newBase, thingAt, tryAct } from '../src/sim/base.js';
+import { QUIET, breakAt, brokenIn, fall, keysOf, mergeBase, newBase, thingAt, tryAct } from '../src/sim/base.js';
+import { STAND_HULL, standsOf } from '../src/sim/basestands.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
-import { BOSS_DRAW, advanceRun, atWarp, attackBeside, createRun, endRun, isOrdinary, leavingLoses, mergeSummary, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
+import { BOSS_DRAW, advanceRun, atWarp, attackBeside, createRun, endRun, heldToTell, isOrdinary, leavingLoses, mergeSummary, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
@@ -276,4 +277,28 @@ test('how often it comes: about one sector in 10, half the ordinary runs, never 
     const t = sum(length, BASES[name], true);
     assert.ok(t.fixing < 0.1 * t.earned, `${name}: ${t.fixing} of ${t.earned}`);
   }
+});
+
+test('tower armour that a fall broke gives nothing till it is fixed', () => {
+  const hull = (tower) => standsOf({ ...newBase(), tower })[0].hull;
+  assert.equal(hull({ level: 3 }), STAND_HULL.tower[2]);
+  assert.equal(hull({ level: 3, broken: 'fell' }), STAND_HULL.tower[0]);
+});
+
+test('a save saying something else than a side brought the tower down is read as nobody', () => {
+  const read = (fell) => mergeBase({ quiet: 3, fell }).base.fell;
+  assert.equal(read('hegemony'), 'hegemony');
+  for (const odd of ['xyz', 'toString', 7]) assert.equal(read(odd), null, String(odd));
+});
+
+test('how a skipped attack ended is not told in a jump trap, but once out of it', () => {
+  const held = { by: 'hegemony', fell: false, broken: 2 };
+  assert.equal(heldToTell({ held }, { snare: {} }), null);
+  assert.equal(heldToTell({ held }, { snare: null }), held);
+});
+
+test('what the take-off calls broken is what the build map lists: the armour, not a tower that never had any', () => {
+  assert.equal(brokenIn(fall(newBase(), 'hegemony')), keysOf(newBase()).length);
+  const armoured = { ...newBase(), tower: { level: 2 } };
+  assert.equal(brokenIn(fall(armoured, 'hegemony')), keysOf(armoured).length);
 });

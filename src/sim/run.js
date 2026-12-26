@@ -960,6 +960,9 @@ export function atWarp(run, sim) {
   return { ...now, warped: true, wrath: run.wrath ?? wrathFor(run, sim, sectorOn(now)), attack: comes ? attackCard({ seed: run.seed, k, curve: curveAfter(run), by: run.wrath.by }) : null };
 }
 
+/** How the skipped attack ended, to tell as `run` arrives in `sim`, or null: a jump trap on the way has its own words, and it is told out of it. */
+export const heldToTell = (run, sim) => (sim.snare ? null : run.held);
+
 /** The attack offered beside `cards`, the route's, for `run` at its warp, or null: choosing it leaves the count of battles offered as they do. */
 export const attackBeside = (run, cards) => run.attack && { ...run.attack, battleOffered: cards[0].battleOffered };
 

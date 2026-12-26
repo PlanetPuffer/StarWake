@@ -38,7 +38,7 @@ import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
-import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
+import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
 import { voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -368,7 +368,7 @@ function sectorSim(r, { biome } = {}) {
 /** Build the run's current sector and show it at once. */
 function buildSector(options) {
   visit = null;
-  show(sectorSim(run, options));
+  show(sectorSim(run, options), null, run.fight ? base : null); // a fight restarted (debug) is over your base still
   announceSector();
 }
 
@@ -432,7 +432,8 @@ function arrive(made) {
   visit = null;
   show(made.sim, made.view, run.fight ? base : null);
   announceSector();
-  if (run.held) hud.show(heldMessage(run.held));
+  const held = heldToTell(run, sim);
+  if (held) hud.show(heldMessage(held));
   if (run.fight) passage = ENTRY_SWAP; // out of the clouds over your base
   if (pauseOnArrival) {
     setMode('playing'); // …for a moment, and not by play(), which would ask for the mouse the player has just let go of
@@ -834,10 +835,10 @@ function stopPlaying(hush = audio.suspend) {
   hush();
 }
 
-/** Pause, in flight or aboard (the bay panel, or the dock over it, closes under the pause screen; Resume opens the bay panel again). */
 /** What ending the run now would lose, for the pause screen: this 'battle', your base's 'tower', or null. */
 const losing = () => (leavingLoses(run, behind()) ? (run.fight ? 'tower' : 'battle') : null);
 
+/** Pause, in flight or aboard (the bay panel, or the dock over it, closes under the pause screen; Resume opens the bay panel again). */
 function pause() {
   if (mode === 'jump') pauseOnArrival = true;
   if (mode !== 'playing' && mode !== 'aboard' && mode !== 'takeoff') return;
@@ -1077,7 +1078,7 @@ function takeOff(next) {
   audio.engineStart();
   if (!input.locked) input.requestLock();
   teach('strip');
-  const broken = brokenIn(base.state);
+  const broken = brokenIn(progress.base);
   if (broken && next) hud.show(hurtMessage(broken));
   loop.setPaused(false);
   loop.start();

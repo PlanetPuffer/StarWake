@@ -3523,7 +3523,6 @@ const FAR_VOLLEY = (sky, quality = 'high') => [
   ...[['a', 3], ['b', 14], ['c', 30], ['d', 50], ['e', 70]].flatMap(([k, frames]) => [GUN_WATCH('meridian', sky, 'far', { frames, pick: 'sim.capitals[0]' }), { shot: `volley-${sky}${quality === 'low' ? '-low' : ''}-${k}` }]),
 ];
 
-/** `n` frames of the game, each its step and its drawing. */
 /** A run in sector `sector` (7 where none is asked) with a usual base, its Radar station II, at the warp with an attack on it offered. */
 const ATTACKED = (side, sector) => [
   { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
@@ -3533,6 +3532,7 @@ const ATTACKED = (side, sector) => [
   ...launchFromDock(sector > 1 ? sector : 7), ...invincible,
   { call: `(() => starwake.anger(starwake.run.side === 'compact' ? 'hegemony' : 'compact') && starwake.warpToRoute() ? 'ok' : 'FAIL')()` }, { wait: 200 }, FRAMES(130), { wait: 1700 },
 ];
+/** `n` frames of the game, each its step and its drawing. */
 const FRAMES = (n) => ({ call: `(() => { for (let i = 0; i < ${n}; i++) starwake.advance(1 / 60); return 'ok'; })()` });
 /** A shot at each of the frames `at`, named by `name` and the frame. */
 const JUMP_STRIP = (name, at) => at.flatMap((frame, i) => [FRAMES(frame - (at[i - 1] ?? 0)), { shot: `${name}-${String(frame).padStart(2, '0')}` }]);

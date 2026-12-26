@@ -4,6 +4,7 @@
 // section of wall ('wall1' to 'wall8'), a ship by its place in the list ('ship0'; bought at 'ship') or the tower ('tower':
 // its armour). `do`: 'buy', 'improve', 'move' (to `to`), 'fix', 'salvage', 'fixAll'.
 import { LOTS, SECTIONS, SPOTS } from '../gen/baseplan.js';
+import { SIDES } from './sides.js';
 
 /** What the player reads the base as. */
 export const BASE_NAME = 'Cairn';
@@ -365,7 +366,7 @@ export function mergeBase(saved) {
   }
   if (levelIn(src.tower?.level, 2)) base.tower = src.tower.broken ? { level: src.tower.level, broken: 'fell' } : { level: src.tower.level };
   base.quiet = count(src.quiet, QUIET);
-  base.fell = base.quiet > 0 && typeof src.fell === 'string' ? src.fell : null;
+  base.fell = base.quiet > 0 && Object.hasOwn(SIDES, src.fell) ? src.fell : null;
   const next = src.yard?.next;
   base.yard = { cleared: count(src.yard?.cleared), next: typeof next === 'string' && placeOf(next) && thingAt(base, next)?.broken ? next : null };
   return { base, paidBack };
@@ -380,6 +381,5 @@ export function sceneOf(base) {
   return { spots, lots, walls, tower: fell ? { hurt: true } : {}, pads: Math.min(4, ships.filter(whole).length) };
 }
 
-/** How many things of a base in `state` (see render/base.js) are broken. */
-export const brokenIn = ({ lots, walls, spots, tower }) =>
-  [lots, walls, spots].reduce((n, things) => n + Object.values(things).filter((t) => t.broken).length, tower.hurt || tower.broken ? 1 : 0);
+/** How many things of `base` are broken: what the build map offers to fix. */
+export const brokenIn = (base) => keysOf(base).filter((at) => thingAt(base, at).broken).length;
