@@ -43,15 +43,15 @@ export function createSky(most) {
       const vec3 GIANT = vec3(${giant.way.map(num)}); const float R = ${num(giant.size)};
       float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
       vec3 stars(vec3 d) { // they go round with the sun; one to a cell at most
-        float s = sin(uTurn), c = cos(uTurn); vec3 axis = vec3(${AXIS.map(num)}); d = d * c + cross(axis, d) * s + axis * dot(axis, d) * (1.0 - c);
+        float turned = sin(uTurn), c = cos(uTurn); vec3 axis = vec3(${AXIS.map(num)}); d = d * c + cross(axis, d) * turned + axis * dot(axis, d) * (1.0 - c);
         float w = max(length(fwidth(d)) * 130.0, 0.05); vec3 p = d * 130.0, id = floor(p); float h = hash(id); if (h < 0.94) return vec3(0.0);
         vec3 at = id + 0.3 + 0.4 * vec3(hash(id + 7.0), hash(id + 13.0), hash(id + 29.0)); float size = fract(h * 977.0);
-        return mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.85, 0.7), hash(id + 41.0)) * exp(-dot(p - at, p - at) / (w * w)) * (0.3 + 1.2 * pow(size, 5.0));
+        return mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.85, 0.7), hash(id + 41.0)) * exp(-dot(p - at, p - at) / (w * w)) * (0.3 + 1.2 * pow(max(size, 0.0), 5.0));
       }
       void main() {
-        vec3 d = normalize(vDir); float s = max(dot(d, uSun), 0.0), up = max(d.y, 0.0), rise = asin(clamp(d.y, -1.0, 1.0));
+        vec3 d = normalize(vDir); float s = max(dot(d, uSun), 0.0); float up = max(d.y, 0.0), rise = asin(clamp(d.y, -1.0, 1.0));
         vec3 c = mix(mix(uHorizon, uMid, 1.0 - exp(-up * 9.0)), uTop, smoothstep(0.12, 0.75, up));
-        c += uGlow * exp(-up * 7.0) * pow(0.5 + 0.5 * dot(normalize(d.xz + 1e-5), normalize(uSun.xz)), 4.0);
+        c += uGlow * exp(-up * 7.0) * pow(max(0.5 + 0.5 * dot(normalize(d.xz + 1e-5), normalize(uSun.xz)), 0.0), 4.0);
         float clear = smoothstep(0.0, 0.1, d.y), solid = 0.0;
         if (dot(d, GIANT) > ${num(Math.cos(giant.size * 2.3))}) {
           vec3 r = normalize(cross(GIANT, vec3(0.0, 1.0, 0.0))), t = cross(r, GIANT); vec2 q = vec2(dot(d, r), dot(d, t)), e = mat2(${num(Math.cos(giant.rings.turn))}, ${num(Math.sin(giant.rings.turn))}, ${num(-Math.sin(giant.rings.turn))}, ${num(Math.cos(giant.rings.turn))}) * q;

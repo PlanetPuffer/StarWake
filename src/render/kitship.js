@@ -170,7 +170,7 @@ function patch(shader) {
       float shone = 1.0; // of the light on it, what an enemy's dark paint keeps by night
       if (uNight.x > 0.0) {
         float bright = smoothstep(0.12, 0.4, max(base.r, max(base.g, base.b))), side = min(vEdge.x, min(vEdge.y, vEdge.z)), px = fwidth(side), wide = max(px, ${NIGHT.wide});
-        float line = (1.0 - smoothstep(0.5 * wide, 1.5 * wide, side)) * min(1.0, 2.0 * ${NIGHT.wide} / px) * (0.5 + 0.5 * pow(1.0 - facing, 1.5));
+        float line = (1.0 - smoothstep(0.5 * wide, 1.5 * wide, side)) * min(1.0, 2.0 * ${NIGHT.wide} / px) * (0.5 + 0.5 * pow(max(0.0, 1.0 - facing), 1.5));
         if (abs(vFire) < 0.5) {
           shone = 1.0 - uNight.x * ${NIGHT.dark} * (1.0 - bright);
           totalEmissiveRadiance = totalEmissiveRadiance * shone + uNight.y * paint * bright * ${NIGHT.pale} + uNight.x * vec3(${NIGHT.moon}) * ${NIGHT.line} * line;
