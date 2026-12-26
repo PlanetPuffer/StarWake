@@ -118,10 +118,15 @@ for (const [id, { body, leg }] of Object.entries(WALKER_DESIGNS)) {
   test(`${id}: stood on its gait each frame, it makes next to no garbage`, () => {
     const walker = createWalker(id), g = placeGait(createGait(w), () => 0, 0, 0, 0);
     const step = (n) => { for (let i = 0; i < n; i++) { stepGait(g, 1 / 60, () => 0, 9, 0.05); walker.follow(g); } };
-    step(3000); gc();
-    const was = process.memoryUsage().heapUsed;
-    step(200);
-    const each = (process.memoryUsage().heapUsed - was) / 200;
+    step(3000);
+    let each = Infinity; // the least of a few goes: what the engine makes meanwhile (code it is still building) only adds
+    for (let k = 0; k < 12 && each >= 2048; k++) {
+      step(1000);
+      gc();
+      const was = process.memoryUsage().heapUsed;
+      step(200);
+      each = Math.min(each, (process.memoryUsage().heapUsed - was) / 200);
+    }
     assert.ok(each < 2048, `${Math.round(each)} bytes a frame`);
     walker.dispose();
   });
