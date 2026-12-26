@@ -70,9 +70,9 @@ export const POINTS = Object.freeze(both([
  * sim/fleetjobs.js partFor), and what a repair in a battle mends; a small gun is not.
  */
 export const TERRACES = Object.freeze(both([[[12.6, 4.6, -15.8], [0.12, 1, 0]], [[12.6, 5.0, 16.4], [0.12, 1, 0]]]));
-/** Its fire control, a section's each: the fore works' low on the face of its chin, under the overhang of its bow, so that a pilot must go down round the bow for it (nearer, the ship falls too fast: see the spec's "Built"). */
-export const NODES = Object.freeze([{ at: [0, -7, -43.08], up: [0, -0.42, -0.91] }, { at: [0, -16.8, 2], up: [0, -1, 0] }, { at: [-6.6, 10.4, 21.5], up: [0, 1, 0] }]);
-/** Its two coolant stacks, in the cleft at opposite ends, each facing across it and up: hit from in it or over it, not from beside the ship. */
-export const COOLANT = Object.freeze([{ at: [-6.2, 4.4, -4.6], up: [0, 0.45, 1] }, { at: [6.2, 4.4, 4.6], up: [0, 0.45, -1] }]);
+/** Its fire control, a section's each: the fore works' low on the face of its chin, under the overhang of its bow, so that a pilot must go down round the bow for it (nearer, the ship falls too fast: see the spec's "Built"); the after works' on its stern, between the louvres over its engines, so that one must go round behind for it. */
+export const NODES = Object.freeze([{ at: [0, -7, -43.08], up: [0, -0.42, -0.91] }, { at: [0, -16.8, 2], up: [0, -1, 0] }, { at: [0, 3.2, 42.2], up: [0, 0, 1] }]);
+/** Its two coolant stacks, low in the cleft at opposite ends beside the furnace, each its back to an end wall and facing across: hit from in it or over it, not from beside the ship. */
+export const COOLANT = Object.freeze([{ at: [-3.9, 3.3, -5.3], up: [0, 0, 1] }, { at: [3.9, 3.3, 5.3], up: [0, 0, -1] }]);
 /** The stations of the casemate under a terrace battery at `[x, y, z]`, to starboard. */
 export const casemateKeys = ([x, y, z]) => [[z - 6.15, 0.8, 0.4, 3.2, x - 1.9, y - 1.9], [z - 2.7, 2.7, 0.1, 4.4, x - 0.5, y - 0.1], [z + 2.7, 2.7, 0.1, 4.4, x - 0.5, y - 0.1], [z + 5.4, 1.1, 0.4, 3.2, x - 1.8, y - 1.7]];

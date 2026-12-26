@@ -5574,6 +5574,13 @@ export const SCENARIOS = {
     describe: "a raid's Bastion from its forge broken to its pieces drifting off, from abeam and from its bow quarter, 0.6, 3, 5.4, 9 and 20 seconds on (--side compact)",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), { call: FINISHER_OPEN }, ...BASTION_DEATH],
   },
+  'bastion-works': {
+    describe: "an enemy Bastion's fire control on its stern and its two coolant stacks beside its furnace, as you come at them and close by",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible,
+      { call: JUMP(4, JSON.stringify({ sectorSeed: SKIES.dark, planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 } }), '!starwake.sim.home') },
+      { call: CAPITAL_AT('bastion', 600, 'lit') }, { call: `(() => { window.__of = { bastion: starwake.sim.capitals[0] }; return 'ok'; })()` }, HUD_OFF,
+      ...Object.entries({ stern: [[190, 120, 760], [0, 10, 420]], control: [[30, 60, 520], [0, 30, 420]], cleft: [[-150, 260, -30], [0, 30, 0]], coolant: [[-10, 95, -40], [39, 30, 53]] }).flatMap(([name, [eye, at]]) => [CRUISER_EYE('bastion', eye, at), { shot: name }])],
+  },
   'bastion-hull': {
     describe: "an enemy Bastion's lit and shaded flanks, 300, 600 and 900 off, in the open and in a nebula, and 300 off at low quality",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...BASTION_HULL],

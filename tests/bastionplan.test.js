@@ -5,9 +5,10 @@
 // the Meridian's, so whatever reads a capital's plan reads either.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { BASTION, CAPITAL_PLANS, MERIDIAN } from '../src/gen/capitalplan.js';
-import { hullOf, hullPoint } from '../src/sim/boss.js';
+import { ROLE_RADIUS } from '../src/gen/shipplan.js';
+import { hullOf, hullPoint, shipHit } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { partFor } from '../src/sim/fleetjobs.js';
 import { solidGap } from '../src/sim/solids.js';
@@ -136,6 +137,23 @@ test('a terrace battery stands on the shelf over each two bays, naming the two b
     assert.ok(Math.abs(gapAt(new Vector3(...t.pos))) < 1, 'on the roof');
     assert.ok(t.up[1] > 0.95 && Math.sign(t.up[0]) === Math.sign(bay.open[0]), 'upright, leaning out');
   });
+});
+test('its fire control and its coolant are in plain sight, and in a gun\'s: each from where a pilot comes by it, 300 off', () => {
+  const still = { hull, radius: hull.reach, flight: { position: new Vector3(), quaternion: new Quaternion() } }, n = 1200;
+  const from = { over: (d) => d.y > 0.7, astern: (d) => d.z > 0.7, ahead: (d) => d.z < -0.7, under: (d) => d.y < -0.7 }; // the ways it is hunted from
+  for (const m of BASTION.partMounts.filter((p) => p.kind === 'firenode' || p.kind === 'coolant')) {
+    const at = new Vector3(...m.pos), seen = Object.fromEntries(Object.keys(from).map((k) => [k, { all: 0, clear: 0 }]));
+    let clear = 0;
+    for (let i = 0; i < n; i++) { // evenly all round it
+      const y = 1 - (2 * (i + 0.5)) / n, a = i * 2.399963, r = Math.sqrt(1 - y * y), d = new Vector3(r * Math.cos(a), y, r * Math.sin(a));
+      const hit = shipHit(still, at.clone().addScaledVector(d, 300), at.clone().addScaledVector(d, ROLE_RADIUS[m.kind][0] + 2), 0.7, 1) === null;
+      clear += hit;
+      for (const [k, is] of Object.entries(from)) if (is(d)) { seen[k].all++; seen[k].clear += hit; }
+    }
+    const best = Math.max(...Object.values(seen).map((s) => s.clear / s.all)), name = `${m.kind} at ${m.pos.map(Math.round)}`;
+    assert.ok(clear / n > 1 / 6, `${name}: ${(clear / n).toFixed(2)} of the ways to it are clear`);
+    assert.ok(best > 0.5, `${name}: from its best side ${best.toFixed(2)} are`);
+  }
 });
 
 // A repair in a battle mends no small gun, and with nothing else broken none is sold, a patch neither (see sim/battlerepairs.js): so what a
