@@ -591,18 +591,18 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
 
   | | Sector 6 | before (PR 3) | Sector 8 | before (PR 3) |
   |---|---|---|---|---|
-  | Wayfarer | 60, 124 s, 64% | 60, 124 s, 64% | 60, 163 s, 70% | 60, 161 s, 75% |
-  | Interceptor | 60, 109 s, 69% | 60, 109 s, 69% | 60, 139 s, 54% | 60, 139 s, 54% |
-  | Gunship | 59, 120 s, 94% | 60, 119 s, 87% | 59, 162 s, 86% | 60, 162 s, 71% |
-  | Tender | 60, 136 s, 91% | 60, 134 s, 75% | 60, 179 s, 72% | 60, 177 s, 54% |
+  | Wayfarer | 60, 124 s, 64% | 60, 124 s, 64% | 60, 162 s, 79% | 60, 161 s, 75% |
+  | Interceptor | 60, 110 s, 69% | 60, 109 s, 69% | 60, 140 s, 54% | 60, 139 s, 54% |
+  | Gunship | 59, 121 s, 94% | 60, 119 s, 87% | 59, 163 s, 80% | 60, 162 s, 71% |
+  | Tender | 60, 136 s, 91% | 60, 134 s, 75% | 60, 179 s, 77% | 60, 177 s, 54% |
   | Nightjar | 60, 103 s, 84% | 60, 101 s, 80% | 60, 131 s, 62% | 60, 130 s, 62% |
-  | Mattock | 54, 159 s, 71% | 58, 157 s, 82% | 57, 210 s, 78% | 58, 209 s, 72% |
-  | Shepherd | 60, 135 s, 53% | 60, 135 s, 71% | 60, 182 s, 49% | 60, 179 s, 27% |
-  | Ironclad | 59, 119 s, 54% | 60, 112 s, 92% | 57, 153 s, 15% | 60, 146 s, 78% |
+  | Mattock | 54, 160 s, 71% | 58, 157 s, 82% | 57, 210 s, 78% | 58, 209 s, 72% |
+  | Shepherd | 60, 135 s, 53% | 60, 135 s, 71% | 60, 182 s, 25% | 60, 179 s, 27% |
+  | Ironclad | 59, 119 s, 83% | 60, 112 s, 92% | 57, 153 s, 46% | 60, 146 s, 78% |
   | Grafter | 60, 136 s, 100% | 60, 134 s, 100% | 60, 183 s, 100% | 60, 180 s, 100% |
   | Switchblade | 60, 109 s, 86% | 60, 109 s, 74% | 60, 140 s, 77% | 60, 139 s, 77% |
 
-  Every ship wins. The Ironclad and the Mattock feel the guards most. Some ships end with more hull than before: the guards are not a gain for them
+  Every ship wins. The Mattock loses the most fights to the guards, and the Shepherd and the Ironclad come out of them with the least hull. Some ships end with more hull than before: the guards are not a gain for them
   in the damage figures above, and why the middle fight ends better was not looked into.
 - **Triangles and frame time:** the fort, its docked satellites and what hangs in its bay are 87,984 (limit 90,000; the fort's hull alone went from
   89,192 with satellites to 78,588 by not drawing what nobody sees), the racked guards 7,500 (limit 10,000). A guard in the air is some 3,700
@@ -615,4 +615,6 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   - The fang before the bay stands where the middle rail's guard would fly, so it leaves to one side and then the other, wave about.
   - A Fork holds its attack runs longer than a strafer: its guns are slow.
   - An Anvil glints half a second before each shell, and ticks; the fort says so. Ringing does not cut that half second short.
+  - The bay is taken from below, as it opens: the wing and your own guns too.
+  - A guard on its rail holds its fire, and no cannon can be torn off it.
   - A Fork's bolts land little. Left to PR 5, with the tuning.
