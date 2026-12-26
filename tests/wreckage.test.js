@@ -11,6 +11,7 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { buildShipMesh } = await import('../src/render/ships.js');
 const { MAX_CHUNKS, createWreckage, cutMesh } = await import('../src/render/wreckage.js');
+const { createFallen } = await import('../src/render/fallen.js');
 const { createEffects } = await import('../src/render/effects.js');
 const { createDamageLook } = await import('../src/render/damagelook.js');
 const { createActors } = await import('../src/render/actors.js');
@@ -219,4 +220,27 @@ test('on a surface the chunks fall to the ground and come to rest on it', () => 
   });
   wrecks.dispose();
   mesh.userData.dispose();
+});
+
+test('a dropship shot down in the air strikes the ground once, wherever it comes down and however it flew, and lies level on it; one shot where it stands does not', () => {
+  const ground = (x, z) => 9.75 + 6 * Math.sin(x / 37) + 0.1 * z, group = new THREE.Group(), fallen = createFallen(group, SUN), turn = new THREE.Quaternion();
+  const falls = (pos, vel) => {
+    const geometry = new THREE.BoxGeometry(20, 20, 20).toNonIndexed();
+    geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 3), 3));
+    fallen.add(1, [{ geometry, center: new THREE.Vector3(), reach: 20 }], { velocity: vel, quaternion: turn, lies: 17, stays: true }, pos, 45);
+    const mesh = group.children.filter((o) => o.name === 'fallen').at(-1);
+    let times = 0;
+    for (let i = 0; i < 60 * 12; i++) { fallen.update(1 / 60, [], 'high', ground); times += fallen.struck.length; }
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(mesh.quaternion).y, over = mesh.position.y - 17 - ground(mesh.position.x, mesh.position.z);
+    fallen.raise(1);
+    return { times, up, over };
+  };
+  for (let n = 0; n < 60; n++) {
+    turn.setFromAxisAngle(new THREE.Vector3(Math.cos(n), 0, Math.sin(n)), 0.5);
+    const { times, up, over } = falls(new THREE.Vector3(31 * n, 90 + 3 * n, -17 * n), new THREE.Vector3(60 * Math.cos(2 * n), 0, 60 * Math.sin(2 * n)));
+    assert.equal(times, 1, `wreck ${n} strikes ${times} times`);
+    assert.ok(up > 0.9999 && Math.abs(over) < 1e-6, `wreck ${n}: ${up} ${over}`);
+  }
+  assert.equal(falls(new THREE.Vector3(0, ground(0, 0) + 17, 0), new THREE.Vector3()).times, 0);
+  fallen.dispose();
 });

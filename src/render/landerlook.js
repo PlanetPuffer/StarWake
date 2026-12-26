@@ -47,6 +47,8 @@ export const landerLook = {
     own.load.position.y = (hold.lift ?? 0) * (1 - ease(mesh.userData.state.act, ...STAGES.open));
     for (const m of own.load.userData.meshes) m.userData.fly(dt, null);
   },
+  /** Its deck shot off it: what still rode on that falls with it, each `falls(mesh)`. */
+  spill({ own }, falls) { if (own.load) for (const m of own.load.userData.meshes) falls(m); },
   /** Its load gone from it: out, or lost with it. */
   drop({ mesh, own }) {
     if (!own.load) return;

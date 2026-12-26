@@ -13,6 +13,7 @@ const SETTLE = 5;                  // down half way through) and lifts to HOVER 
 export const UNLOAD = 5;
 const LIFT = 4;
 const READIES = 4;                 // one that stands open till its load is out begins to stand its engines up this long before its glide ends (s)…
+const SAGS = 3;                    // …hangs to a side whose engine is shot off this fast (a second)…
 const TURNS = 6, FACES = 4;        // …and, whichever way it came, turns to stand the way its load drives out from this long before its glide ends till this long after (s)
 const OVER = 45;                   // its glide keeps this over the ground it crosses
 const PATROL = 130;                // free, it circles its spot at this height
@@ -29,7 +30,7 @@ export function landingWaves(n) {
 }
 
 /** A landing on `spot` (`{ x, z }`) still to come: its `ship`, its `phase` ('waiting', 'glide', 'settle', 'unload', 'lift', then 'landed', or 'down' if shot down with its load aboard), and whether its load is `out`. It comes in with its nose as `came`, and stands and leaves with it as `facing`. */
-export const createLanding = (spot) => ({ spot, ship: null, out: false, phase: 'waiting', t: 0, from: null, came: new Quaternion(), facing: new Quaternion() });
+export const createLanding = (spot) => ({ spot, ship: null, out: false, phase: 'waiting', t: 0, from: null, high: 0, came: new Quaternion(), facing: new Quaternion() });
 
 /**
  * The dropships of one fight. `emit`, the sim's; `ground(x, z)`, the height they land on; `clear(at)`, whether the air
@@ -74,27 +75,28 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown, s
       if (k.t >= stand.opens) next(k, 'lift');
     } else {
       const from = k.rises?.y ?? low; // (where it was as it gave up its landing, or the ground)
-      if (k.rises) _at.copy(k.rises);
+      if (k.rises) _at.copy(k.rises).addScaledVector(k.drift, k.t);
       _at.y = from + Math.max(0, high - from) * smooth(Math.min(1, k.t / LIFT));
     }
     stand?.pose(e, (k.act = actOf(k)));
     f.velocity.copy(_at).sub(f.position).divideScalar(dt);
     f.position.copy(_at);
-    f.quaternion.copy(k.came).slerp(k.facing, turned(k));
-    if (e.lander) f.quaternion.multiply(_hang.copy(LEVEL).slerp(e.lander.hang, aloft(k)));
+    point(k, f.quaternion);
+    if (e.lander) f.quaternion.multiply(_hang.copy(LEVEL).slerp(e.lander.hangs.slerp(e.lander.hang, 1 - Math.exp(-SAGS * dt)), aloft(k)));
     f.spin.set(0, 0, 0);
     if (k.phase !== 'lift' || k.t < LIFT) return;
     k.phase = 'landed';
     e.landing = false;
     f.throttle = 1;
-    _v.copy(NOSE).applyQuaternion(k.facing).multiplyScalar(e.plan.radius); // it moves off along its nose
-    f.velocity.copy(_v);
+    if (!k.drift || k.drift.lengthSq() < 1) f.velocity.copy(NOSE).applyQuaternion(k.facing).multiplyScalar(e.plan.radius); // it moves off along its nose
     e.bound = new Vector3(spot.x, ground(spot.x, spot.z) + PATROL, spot.z);
   }
+  /** Its attitude as it flies its landing, but for how it hangs. */
+  const point = (k, out) => out.copy(k.came).slerp(k.facing, turned(k));
   /** How far one has turned from the way it came in to the way it stands. */
   const turned = (k) => (k.phase === 'glide' ? smooth(Math.max(0, k.t - GLIDE_TIME + TURNS) / (TURNS + FACES)) : k.phase === 'settle' ? smooth(Math.min(1, (k.t + TURNS) / (TURNS + FACES))) : 1);
   /** How far one is off the ground, 1 in the air and 0 on its legs: a dropship that hangs to a side stands level. */
-  const aloft = (k) => (k.phase === 'glide' ? 1 : k.phase === 'settle' ? 1 - smooth(Math.min(1, k.t / SETTLE)) : k.phase === 'lift' ? smooth(Math.min(1, k.t / LIFT)) : 0);
+  const aloft = (k) => (k.phase === 'glide' ? 1 : k.phase === 'settle' ? 1 - smooth(Math.min(1, k.t / SETTLE)) : k.phase === 'lift' ? k.high + (1 - k.high) * smooth(Math.min(1, k.t / LIFT)) : 0);
   /** How far one that stands open is on its way from flying to that. */
   function actOf(k) {
     const { shut, opens } = stand, open = (t) => shut + (1 - shut) * Math.min(1, t / opens);
@@ -126,11 +128,14 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown, s
       next(k, 'glide');
       emit({ type: 'dropship', id: k.ship.id, pos: _at.clone() });
     },
-    /** Landing `k` has nothing left to land: its dropship stays up, or lifts off. */
+    /** Landing `k` has nothing left to land: its dropship flies on as it was going, or lifts off. */
     leave(k) {
-      next(k, 'lift');
+      k.high = aloft(k);
+      point(k, _hang);
+      k.facing.copy(_hang);
       k.rises = k.ship.flight.position.clone();
-      k.facing.copy(k.ship.flight.quaternion);
+      k.drift = k.ship.flight.velocity.clone().setY(0);
+      next(k, 'lift');
     },
     /** Landing `k` over `dt`: its dropship on its way, or how it ended with it shot down. */
     step(k, dt) {

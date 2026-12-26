@@ -170,3 +170,38 @@ test('it is told of as it sets down, once', () => {
   assert.equal(told[0].id, ship.id);
   assert.ok(Math.abs(told[0].pos.y - ship.plan.foot - sim.terrain.surfaceAt(k.spot.x, k.spot.z)) < 1);
 });
+
+test('the deck shot off in mid-glide, a fan gone before it: it flies on as it was going, never stopping in the air, and hangs no lower than it did', () => {
+  const { sim, k, ship } = first('compact', 'hegemony', 'glide'), up = new Vector3(), fan = Object.keys(DROPSHIPS.compact.targets).find((n) => n.startsWith('fan'));
+  tough(ship);
+  assert.deepEqual(hit(sim, ship, fan, 500), [fan]);
+  fly(sim, 4);
+  const was = ship.flight.velocity.length();
+  ship.dmg.hull = ship.dmg.hullMax;
+  assert.deepEqual(hit(sim, ship, 'deck', 900), ['deck']);
+  let slowest = Infinity, tilt = 0;
+  fly(sim, 6, { until: () => k.phase === 'landed', each: () => { slowest = Math.min(slowest, ship.flight.velocity.length()); tilt = Math.max(tilt, up.set(0, 1, 0).applyQuaternion(ship.flight.quaternion).angleTo(new Vector3(0, 1, 0))); } });
+  assert.equal(k.phase, 'landed');
+  assert.ok(slowest > 0.7 * was, `${slowest.toFixed(0)} from ${was.toFixed(0)}`);
+  assert.ok(tilt < 0.2, `${tilt.toFixed(2)} radians`);
+});
+
+for (const [side, by] of NAVIES) {
+  test(`${by}: with every gun shot off it, it fires at nothing`, () => {
+    const shots = (bareOf) => {
+      const { sim, ship } = first(by, side, 'glide'), f = sim.player.flight;
+      tough(ship);
+      if (bareOf) DROPSHIPS[by].guns.forEach((_, n) => { ship.dmg.hull = ship.dmg.hullMax; assert.deepEqual(hit(sim, ship, `gun${n}`, 500), [`gun${n}`]); });
+      let n = 0;
+      for (let i = 0; i < 6 / DT; i++) {
+        f.position.set(130, 60, -150).applyQuaternion(ship.flight.quaternion).add(ship.flight.position); // off its bow, where its guns bear
+        for (const e of sim.enemies) if (e !== ship) e.stun = 1;
+        sim.step(DT, controls(sim));
+        n += sim.drainEvents().filter((e) => e.type === 'shot' && e.id === ship.id).length;
+      }
+      return n;
+    };
+    assert.ok(shots(false) > 0, 'whole, it does');
+    assert.equal(shots(true), 0);
+  });
+}

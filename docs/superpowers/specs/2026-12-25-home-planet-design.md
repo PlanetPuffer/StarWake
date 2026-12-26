@@ -952,8 +952,8 @@ Rulings:
   within 380. A shell every 1.2 s that hurts all within 14 of its burst: about 3 each at level I, 42 on what you have hit yourself (`damage` 8, then `GUNS.flak.fire` and `baseFire`). It is weaker against one tank than the field gun and worth something against three. It leaves
   as steeply as it must to pass over the wall, from the yard or the strip. Its barrels come down to 11 degrees under level, on a mount of its own
   (`planBaseFlak`): flak guns elsewhere, and the Bloom's spitters, are as they were. The flak battery and the missile battery stay for the air alone.
-- **An attack's dropship is 45 big** (`basefight.js` `DROPSHIP_RADIUS`; 21 to 23 on a Bloom pilot's ground, where `simtrace` finds nothing changed), and is hit on its hold, its
-  engines and its tail, not in a ball round it (`planAttackDropship`: a new model brings its own boxes and the length of its legs). Its hull is 2.1 times
+- **An attack's dropship is 45 big** (now `shipplan.js` `LANDER_RADIUS`: see "The dropships in the fight"; 21 to 23 on a Bloom pilot's ground, where `simtrace` finds nothing changed), and is hit on its hold, its
+  engines, not in a ball round it. Its hull is 2.1 times
   one of those, not 1.75: twice as big, it is hit more. The three landing grounds are level for its length (`baseplan.js` `topAt`); its three
   vehicles stand under it as it sets them down.
 - **Shot down, a vehicle lies where it was hit** (`fallen.js` `LIES`): the three largest pieces of its own hull, black, on the ground, burning and smoking for 26 s, so gone before
@@ -995,7 +995,7 @@ pilot's landing force's alone. `sim/lander.js` is what one is in the fight: `shi
 - **The load** (`sim/vehicles.js`) drives out of it down its ramp, in turn, and does not fire till it is out.
 - **Parts** come off when the hits near one add up to its share of the hull (`HOLDS`: a gun 0.12, a fan 0.18, an engine 0.22, the jaw 0.3, the deck 0.4). A gun off is silent; the Hegemony's roof gun
   does not fire low ahead over its open jaw. The Compact's deck shot off before its load is out takes the load with it, paid as if destroyed (`spill`), and the dropship lifts and fights on.
-  An engine or fan off slows it by a fifth (each) as it comes down, lifts and fights, and it hangs 0.16 rad low on that side in the air, level on its legs (`limp`).
+  An engine or fan off slows it by a fifth (each) as it comes down, lifts and fights; coming down and lifting it hangs 0.16 rad low on that side, level on its legs (`limp`).
 - **Shot down** it breaks in its own three pieces (`cuts`), falls, and lies burning on the ground (`render/fallen.js`); its landing, and any wreck's fall to the ground, are heard.
 - **Why it turns**: at first each came in straight along its load's way, which is always from beyond the landing ground. There it was out of reach of the base's guns and of whoever stays by the base (mean 505
   to 1,062 off the pilot, against 398 to 698), and half as many were shot down before they landed. A good pilot in a stock ship then won 72 of 100 at sector 5 where the old dropship gave 91; any side again

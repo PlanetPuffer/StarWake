@@ -32,9 +32,10 @@ const HEAT = 0.55;                 // the plate glows this far round a hearth, b
 const LIES = { gap: 0.3, askew: [0.15, 0.4], hearths: 3, trail: 46, tongue: 0.5, for: 26 };
 const LARGE = 30;                  // one bigger than this that lies on your base's ground glows only close about its hearths
 const FALLS = 22;                  // a dropship shot down in the air falls this fast (u/s²), and strikes the ground
+const STOOD = 1, LEVELS = 1.2;     // …one this near it as it was shot stood there already (units); it rights itself this fast as it falls (a second)
 const STILL = 4;                   // slower than this as it fell (u/s), its smoke streams up instead of behind it
 
-const _turn = new THREE.Quaternion(), _p = new THREE.Vector3(), _axis = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0), _turn = new THREE.Quaternion(), _p = new THREE.Vector3(), _axis = new THREE.Vector3();
 
 /** Of some corners of `geometry` drawn by lot, the one `score` rates least. */
 function corner(geometry, score) {
@@ -87,15 +88,20 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
     f.mesh.geometry.dispose();
   }
 
-  /** One that lies `f.drops` under its middle comes down on the ground, and stays. */
+  /** One that lies `f.drops` under its middle comes down on the ground, level, and stays: struck once, and never if it stood there. */
   function fall(f, dt, ground) {
-    const p = f.mesh.position, over = p.y - f.drops - (ground ? ground(p.x, p.z) : -Infinity);
-    if (over <= 0 || !ground) return;
+    if (!ground) return;
+    const p = f.mesh.position;
+    f.down ??= p.y - f.drops - ground(p.x, p.z) < STOOD;
+    if (f.down) return;
     f.vel.y -= FALLS * dt;
     p.addScaledVector(f.vel, dt);
-    if (over + f.vel.y * dt > 0) return;
-    p.y = ground(p.x, p.z) + f.drops;
-    f.vel.set(0, 0, 0);
+    f.mesh.quaternion.slerp(f.level, 1 - Math.exp(-LEVELS * dt));
+    const rests = ground(p.x, p.z) + f.drops;
+    if (p.y > rests) return;
+    p.y = rests;
+    f.mesh.quaternion.copy(f.level);
+    f.down = true;
     struck.push({ pos: p.clone(), size: f.size });
   }
 
@@ -129,7 +135,7 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
       if (speed > STILL) way.copy(wreck.velocity).divideScalar(speed);
       const rests = lies === null ? { vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), spin: range(SPIN), tumble: range(TUMBLE) * SETTLE, left: Infinity } : { vel: wreck.velocity.clone(), spin: 0, tumble: 0, left: LIES.for };
       all.push({
-        id, mesh, ...rests, size, drops: lies === null ? null : lies, way, over: new THREE.Vector3().randomDirection().cross(way).normalize(), age: 0,
+        id, mesh, ...rests, level: lies === null ? null : new THREE.Quaternion().setFromUnitVectors(_p.set(0, 1, 0).applyQuaternion(wreck.quaternion), UP).multiply(wreck.quaternion), down: null, size, drops: lies === null ? null : lies, way, over: new THREE.Vector3().randomDirection().cross(way).normalize(), age: 0,
         wind: speed > STILL && lies === null ? way.clone().negate() : new THREE.Vector3(0.3, 1, 0.2).normalize(),
         tongues: hearths.flatMap((h) => Array.from({ length: TONGUES }, (_, k) => ({
           at: new THREE.Vector3().randomDirection().multiplyScalar(k ? SCATTER * size : 0).add(h),

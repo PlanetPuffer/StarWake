@@ -146,7 +146,20 @@ export function createWreckage(group, effects, sun, warships) {
   /** A puff off chunk `c` at `at`: smoke off a machine, ichor off a creature. */
   const puff = (c, at, size) => (c.flesh ? effects.damageSmoke(at, size, ICHOR_LIFE, 'ichor') : effects.smoke(at, size));
   const spinAxis = () => new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
-  const _turn = new THREE.Quaternion();
+  const _turn = new THREE.Quaternion(), _none = new THREE.Vector3();
+
+  /** `geometry`, cut from `drawn`, flies off `ship` as one chunk from `pos`, outward from where it was, `from` in its frame. */
+  function off(ship, [geometry], drawn, { from, pos, size }) {
+    if (!geometry) return;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'chunk';
+    drawn.getWorldQuaternion(mesh.quaternion);
+    mesh.position.copy(pos);
+    group.add(mesh);
+    if (visual.length >= MAX_CHUNKS) drop(visual, 0);
+    const vel = from.clone().setY(0).normalize().multiplyScalar(range(KICK)).applyQuaternion(ship.flight.quaternion).add(ship.flight.velocity);
+    visual.push({ mesh, vel, flesh: false, axis: spinAxis(), spin: range(SPIN) * 0.6, life: TORN_LIFE, age: 0, carry: 0, puff: size });
+  }
 
   return {
     get visual() { return visual.length; },
@@ -155,17 +168,13 @@ export function createWreckage(group, effects, sun, warships) {
     /** Those that came down on the ground this frame: each `{ pos, size }`. */
     struck: fallen.struck,
     raise: fallen.raise,
-    /** The parts `ev.takes` of ship `entry` fly off it, shot off at `ev.pos`, `ev.from` in its own frame. */
-    tear(entry, { takes, from, pos, size }) {
-      const { mesh: ship } = entry, [geometry] = cutMesh(ship, [{ seed: from, center: from }], SCORCH, ship.userData.piece(takes));
-      if (!geometry) return;
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.name = 'chunk';
-      mesh.quaternion.copy(ship.quaternion);
-      mesh.position.copy(pos);
-      group.add(mesh);
-      if (visual.length >= MAX_CHUNKS) drop(visual, 0);
-      visual.push({ mesh, vel: from.clone().setY(0).normalize().multiplyScalar(range(KICK)).applyQuaternion(ship.quaternion).add(entry.ship.flight.velocity), flesh: false, axis: spinAxis(), spin: range(SPIN) * 0.6, life: TORN_LIFE, age: 0, carry: 0, puff: size });
+    /** The parts `takes` of `ship`'s mesh `drawn` fly off it, shot off at `pos`, `from` in its own frame. */
+    tear(ship, drawn, { takes, from, pos, size }) {
+      off(ship, cutMesh(drawn, [{ seed: from, center: from }], SCORCH, drawn.userData.piece(takes)), drawn, { from, pos, size });
+    },
+    /** What rode on `ship`, drawn as `drawn` in its frame, falls away with what it stood on. */
+    spill(ship, drawn, size) {
+      off(ship, cutMesh(drawn, [{ seed: _none, center: _none }]), drawn, { from: drawn.position, pos: drawn.getWorldPosition(new THREE.Vector3()), size });
     },
     break(entry, ev) {
       const w = ev.wreck, flesh = entry.ship.palette.finish === 'flesh';

@@ -28,7 +28,7 @@ function hullFor(side, pose, off) {
 
 /** `ship`, just made, is `side`'s dropship with `cargo` aboard (vehicles.js `load`): in the air, shut. */
 export function fitOut(ship, side, cargo) {
-  ship.lander = { side, act: 0, pose: null, shed: 0, off: new Set(), took: {}, cargo, pace: 1, hang: new Quaternion() };
+  ship.lander = { side, act: 0, pose: null, shed: 0, off: new Set(), took: {}, cargo, pace: 1, hang: new Quaternion(), hangs: new Quaternion() };
   setAct(ship, 0);
 }
 
@@ -54,7 +54,7 @@ export function partAt(ship, pos) {
   }
   return null;
 }
-/** `ship` without the engines or fans that are off it: its `pace` as it is flown down and up and its own speed after, and how it `hang`s in the air. */
+/** `ship` without the engines or fans that are off it: its `pace` as it is flown down and up and its own speed after, and how it comes to `hang` as it is (`hangs`, now). */
 function limp(ship) {
   const { lander, params } = ship, { targets } = DROPSHIPS[lander.side], gone = [...lander.off].filter((name) => name.startsWith('engine') || name.startsWith('fan'));
   const pace = Math.max(0.4, 1 - LIMPS.slower * gone.length), side = gone.reduce((sum, name) => sum + Math.sign(targets[name].at[0]), 0);
