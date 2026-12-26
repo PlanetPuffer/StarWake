@@ -28,7 +28,11 @@ import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
 import { COMMAND_UNIT, DRONE_UNIT, LAUNCH_SHIP, SWARM_PAINT, SWARM_PAINTS, drawCommand, drawDrone } from '../../src/gen/warships/swarm.js';
+import { PIECES } from '../../src/sim/pieces.js';
 import { hardware, specOf } from '../../src/render/kitbuild.js';
+
+/** Kit `k` with nothing drawn on its moving parts `names`. */
+const less = (k, names) => ({ ...k, get fine() { return k.fine; }, move: (at, pose, draw, o) => (names.includes(o?.name) ? undefined : k.move(at, pose, draw, o)) });
 
 const loadout = (primary, secondaries = []) => ({ primary: { id: primary, level: 5 }, secondaries: secondaries.map((id) => ({ id, level: 5 })) });
 
@@ -126,6 +130,12 @@ const ALL = [
     name: `${role} ${side}${alt ? ' other layout' : ''}`,
     draw: (k) => { drawRaider(k, { role, side, alt }); },
     travel: LAID[role],
+    show: raiderShow(role, side, alt),
+  })))),
+  // The two that pieces are shot off (sim/pieces.js), with all of them gone: what is left must stand by itself.
+  ...Object.entries(PIECES).flatMap(([role, { list }]) => buildersFor(role).flatMap((side) => layoutsOf(role).map((alt) => ({
+    name: `stripped ${side} ${role}${alt ? ' abreast' : ''}`,
+    draw: (k) => drawRaider(less(k, list.map((p) => p.name)), { role, side, alt }),
     show: raiderShow(role, side, alt),
   })))),
   ...GUNS,

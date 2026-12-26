@@ -28,6 +28,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FPS, join as joinFilm, rateFor, reel } from '../film/encode.mjs';
 import { bytes, writeSheet } from '../film/sheet.mjs';
 import { openStudio } from './open.mjs';
+import { LIMIT, keeper, within } from '../chrome.mjs';
 
 // The page's screen, which every picture is cut from the middle of (yard.shot).
 const SCREEN = [1280, 720];
@@ -127,28 +128,41 @@ async function main([file, out, flag]) {
   const title = basename(file).replace(/\.m?js$/, ''), dir = resolve(out), started = Date.now();
   mkdirSync(dir, { recursive: true });
   const cairn = ROUND.place === 'cairn';
-  const studio = await openStudio(file, { size: [1280, 720], ratio: 2, extra: fileURLToPath(new URL('yard.js', import.meta.url)), dock: cairn });
-  try {
+  const names = [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model)])];
+  // A Chrome that stalls or crashes is ended and the picture drawn again in a fresh one (scripts/chrome.mjs).
+  const camera = keeper(async (browser) => {
+    const studio = await openStudio(file, { size: [1280, 720], ratio: 2, extra: fileURLToPath(new URL('yard.js', import.meta.url)), dock: cairn, browser });
     const { tab } = studio;
     await tab.evaluate(() => { if (starwake.gfx.quality !== 'high') starwake.gfx.setQuality('high'); });
     if (cairn) { await tab.waitForFunction(() => starwake.landWhole, null, { timeout: 90000 }); await tab.evaluate(() => yard.onCairn()); }
     else if (ROUND.place === 'space') await studio.sky('blue', 1.0);
-    else await studio.ground(ROUND.place);
-    const yaw = await tab.evaluate(() => yard.yaw());
-    const names = [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model)])];
-    const sizes = await tab.evaluate((names) => Object.fromEntries(names.map((n) => [n, yard.size(n)])), names);
-    const widest = names.reduce((a, b) => (sizes[b].x + sizes[b].z > sizes[a].x + sizes[a].z ? b : a));
-    if (!cairn && ROUND.place !== 'space' && sizes[widest].x > 100) await tab.evaluate((name) => yard.land(name), widest); // ground wide enough for a great one
-    const draw = (shot, size) => tab.evaluate(([shot, size]) => yard.shot(shot, size), [shot, size]);
+    else {
+      await studio.ground(ROUND.place);
+      await tab.evaluate((names) => { // ground wide enough for a great one
+        const wide = (n) => { const { x, z } = yard.size(n); return x + z; }, widest = names.reduce((a, b) => (wide(b) > wide(a) ? b : a));
+        if (yard.size(widest).x > 100) yard.land(widest);
+      }, names);
+    }
+    return tab;
+  });
+  let writer = null, part = null;
+  const clear = () => { writer?.abort(); if (part) rmSync(part, { force: true }); };
+  process.once('exit', clear); // (interrupted: `finally` does not run)
+  try {
+    const [yaw, sizes] = await camera.use('the models', (tab) => within(LIMIT.set, 'the models to be measured',
+      tab.evaluate((names) => [yard.yaw(), Object.fromEntries(names.map((n) => [n, yard.size(n)]))], names)));
+    const draw = (shot, size) => camera.use(shot.things[0].name, (tab) => within(LIMIT.frame, 'a picture', tab.evaluate(([shot, size]) => yard.shot(shot, size), [shot, size])));
 
     const { cells, height } = layout(design, sizes, yaw), sheet = join(dir, `${title}.jpg`);
     for (const cell of cells) if (cell.shot) cell.url = await draw(cell.shot, [cell.w, cell.h]);
-    const size = await writeSheet(studio.browser, sheet, [WIDTH, height], cells.map(({ shot, ...cell }) => cell), MOST);
+    const size = await camera.use('the sheet', (_, browser) => within(LIMIT.sheet, 'the sheet to be drawn', writeSheet(browser, sheet, [WIDTH, height], cells.map(({ shot, ...cell }) => cell), MOST)));
     console.log(`${sheet}  (${WIDTH}x${height}, ${(size / 1e6).toFixed(2)} MB, took ${Math.round((Date.now() - started) / 1000)} s)`);
 
     if (flag) {
       const scenes = ROUND.choices.flatMap((c) => c.models.map((m) => ({ ...m, title: c.title, poses: ROUND.poses ?? Object.entries(MODELS.find((x) => x.name === m.model).poses ?? { '': {} }).map(([label, state]) => ({ label, state })) })));
-      const seconds = scenes.reduce((sum, s) => sum + lasts(s.poses), 0), part = join(dir, `.${title}.mp4`), writer = reel(part, rateFor(seconds));
+      const seconds = scenes.reduce((sum, s) => sum + lasts(s.poses), 0);
+      part = join(dir, `.${title}.mp4`);
+      writer = reel(part, rateFor(seconds));
       for (const s of scenes) {
         const long = lasts(s.poses);
         for (let k = 0; k < Math.round(long * FPS); k++) {
@@ -158,10 +172,13 @@ async function main([file, out, flag]) {
       }
       await writer.end();
       const film = join(dir, `${title}.mp4`), { megabytes, sheet: frames } = joinFilm([part], film, seconds);
-      rmSync(part);
       console.log(`${film}  (${seconds.toFixed(1)} s, ${megabytes.toFixed(1)} MB, took ${Math.round((Date.now() - started) / 1000)} s)\n${frames}`);
     }
-  } finally { await studio.close(); }
+  } finally {
+    await camera.end();
+    process.off('exit', clear);
+    clear();
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));

@@ -27,11 +27,12 @@ const SHELLS = ['building', 'gun', 'tower']; // a siege gun's, whatever its squa
 /** One hit by a gun of yours it can reach turns on it for this long (s; fleetjobs.js TURN_TIME). */
 export const TURN_ON = 8;
 const LOOK = 0.5;          // s: how often one looks for something to shoot
-const AHEAD = 20, BEHIND = 8, BESIDE = 11, ASKEW = 4; // units: where another that goes before it stands in its way: this far along its own heading, and to either side, more where it stands across
+const AHEAD = 20, BEHIND = 8, BESIDE = 13, ASKEW = 4; // units: where another that goes before it stands in its way: this far along its own heading, and to either side, more where it stands across
 const LANES = { tank: [-8, 8], siegegun: -24, flaktank: 24 }; // units off the way's middle, by whose place in its squad it is
 const KEEP_OUT = 50, CLEAR_OF = 22; // those two go no nearer the wall than this along their way, and stop where their lane is this far off the middle
-const SHORT = 24;          // a tank stops this far short of a section that stands
+const SHORT = [24, 48];    // the first tank of a squad stops this far short of a section that stands, the second behind it: the two have no room side by side where they go through
 const SLOW = 0.5;          // of its speed, while a tank past the wall has what it came for in its sights
+const GOES_IN = [5, 15];   // …and where one that turns to another way joins its lane: so many places before the wall, whichever is nearest: on it past whoever has stopped beside it
 const JOINS = 6;           // the place on its lane where one just set down joins it
 const TURN = 1.4;          // radians a second
 /** A siege gun turns its hull to within this of what it shells (radians), then digs in and lifts its barrel, and folds up again before it drives (s). The first of it is out of the 2 s its coils light in. */
@@ -163,7 +164,7 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
 
   /** Before it has come to its wall, a way in that is open and nearer than its own is taken instead, by the open ground between. */
   function reroute(v) {
-    if (v.kind !== 'tank' || v.gone || toWall(v) < SHORT || !whole(v.lane)) return;
+    if (v.kind !== 'tank' || v.gone || toWall(v) < SHORT[v.i] || !whole(v.lane)) return;
     const p = v.ship.flight.position;
     let best = null, least = toWall(v);
     WAYS.forEach((way, w) => {
@@ -172,9 +173,12 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
       if (d < least) [best, least] = [w, d];
     });
     if (best === null) return;
-    const lane = laneFor(best, v.kind, v.i), first = lane.points.findIndex((_, i) => i >= lane.breach - Math.round(30 / STEP)), to = lane.points[first], by = sim.terrain.wayTo(p.x, p.z, to.x, to.z);
+    const lane = laneFor(best, v.kind, v.i), far = (i) => Math.hypot(lane.points[i].x - p.x, lane.points[i].z - p.z);
+    let first = lane.breach - GOES_IN[1];
+    for (let i = first + 1; i <= lane.breach - GOES_IN[0]; i++) if (far(i) < far(first)) first = i;
+    const to = lane.points[first], by = sim.terrain.wayTo(p.x, p.z, to.x, to.z);
     if (!by) return;
-    const points = [{ x: p.x, z: p.z }, ...by, ...lane.points.slice(first)];
+    const points = [{ x: p.x, z: p.z }, ...by.slice(1), ...lane.points.slice(first)]; // (the way's first corner is the square it stands on, and may lie behind it)
     v.lane = { way: lane.way, points, breach: points.length - lane.points.length + lane.breach, left: leftOf(points) };
     v.next = 1;
     v.gone = true; // once is enough
@@ -188,7 +192,7 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
     const to = v.lane.points[v.next];
     if (!to) return;
     const gap = toWall(v);
-    if (v.kind === 'tank' ? gap > -1 && gap <= SHORT && whole(v.lane) : v.next > v.lane.hold) return;
+    if (v.kind === 'tank' ? gap > -1 && gap <= SHORT[v.i] && whole(v.lane) : v.next > v.lane.hold) return;
     if (held(v, to.x, to.z)) return void (v.waits = true);
     const want = Math.atan2(p.x - to.x, p.z - to.z), off = wrap(want - v.yaw), most = TURN * dt, left = Math.hypot(to.x - p.x, to.z - p.z);
     v.yaw += Math.min(most, Math.max(-most, off));
@@ -237,7 +241,7 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
     ai.hitBy = -1;
     if (v.turned && (sim.time > v.until || !v.turned.alive)) v.turned = sim.time > v.until + TURN_ON ? null : v.turned;
     if (v.turned?.alive && sim.time <= v.until && may(v, v.turned)) return { e: v.turned, kind: 'gun' };
-    const wall = v.kind === 'tank' && toWall(v) > 0 && toWall(v) < SHORT + 3 * AHEAD ? whole(v.lane) : null;
+    const wall = v.kind === 'tank' && toWall(v) > 0 && toWall(v) < SHORT[0] + 3 * AHEAD ? whole(v.lane) : null;
     if (wall && (may(v, wall) || through(v, wall))) return { e: wall, kind: 'wall' };
     sight(v, _to);
     for (const kind of atTower(v) ? JOBS[0] : v.job) {

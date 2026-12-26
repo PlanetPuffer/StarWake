@@ -6339,6 +6339,28 @@ export const SCENARIOS = {
       { call: SEE_BASE([420, 330, 160], [230, 230, 60]) }, { shot: 'dome' },
     ],
   },
+  baseground: {
+    describe: 'the ground your base is fought on (--gpu): all of its top from straight above in clear air, the way in from the pilot\'s seat, a squad on its way from a landing ground, and that seen from the wall',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 10)), ...invincible,
+      { call: `starwake.attackBase() || 'FAIL: no attack'` },
+      { settle: 2 }, { shot: 'way-in' },
+      { call: PASS_OVER_BASE(48) },
+      { call: SEE_BASE([-318, 262, 150], [-520, 196, 0]) }, { shot: 'squad' },
+      { call: SEE_BASE([262, 236, 20], [560, 205, -60]) }, { shot: 'from-the-wall' },
+      { call: `(() => { // straight down in clear air: nothing nearer than the tower's top is drawn, nor the haze
+        const { gfx, view } = starwake, cam = gfx.camera, { near, fov } = cam;
+        view.redraw();
+        cam.position.set(0, 2200, -139); cam.lookAt(0, 0, -140); Object.assign(cam, { near: 1680, fov: 34 }); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+        const { fog } = gfx.scene, was = [fog.near, fog.far];
+        [fog.near, fog.far] = [1e6, 2e6];
+        gfx.render();
+        [fog.near, fog.far] = was;
+        Object.assign(cam, { near, fov }); cam.updateProjectionMatrix();
+        return 'ok';
+      })()` }, { shot: 'above' },
+    ],
+  },
   basemarks: {
     describe: "the attack on your base: a dropship and vehicles your guns lay on, ringed, with the comms' line; then a tank left alone at the tower, its place on the radar and what the comms say",
     steps: ({ side, sector }) => [
@@ -6354,7 +6376,7 @@ export const SCENARIOS = {
         return k.phase + ', ' + sim.baseFight.vehicles.length + ' vehicles';
       })()` }, { shot: 'spotted' },
       { call: `(() => {
-        const { sim } = starwake, { driven } = sim.baseFight, [tank] = driven.setDown('west', { x: -424, z: 8 }), f = sim.player.flight;
+        const { sim } = starwake, { driven } = sim.baseFight, [tank] = driven.setDown('west', { x: -556, z: 12 }), f = sim.player.flight;
         tank.ship.flight.position.set(-150, tank.ship.flight.position.y, 4);
         tank.lane.points.length = tank.next = 1;
         for (const e of sim.enemies) if (e !== tank.ship && !e.friendly) e.alive = false;

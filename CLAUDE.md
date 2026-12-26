@@ -60,7 +60,7 @@ when the way of working changes (edit it in a PR like any other file).
 **The other tools** (some seventy, for one subject each) are in `docs/tools.md`. Before writing a script or measuring something, look
 there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" docs/tools.md`. By subject:
 
-- *how hard, how long*: `clears`, `closecalls`, `squadmix`, `incursion`, `killtime`, `partkill`, `aceduel`, `duelfight`, `flightfight`, `wingshare`, `wingfire`, `aid`, `callhome`
+- *how hard, how long*: `clears`, `closecalls`, `squadmix`, `incursion`, `killtime`, `pieces`, `partkill`, `aceduel`, `duelfight`, `flightfight`, `wingshare`, `wingfire`, `aid`, `callhome`
 - *bosses*: `bossfights`, `fightsectors`, `bossflight`, `bossquarry`, `swarmfight`, `stormfight`, `organfight`, `organways`, `picks`
 - *capitals and fleet battles*: `raid`, `raidband`, `finisher`, `fleetwar`, `improvedwins`, `readfight`, `coverlanded`, `battleparts`, `wreckcount`, `capitalclear`
 - *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `basepace`, `planetload`, `walkerfight`

@@ -1,0 +1,153 @@
+// The limits on every wait on a browser (scripts/chrome.mjs), with a stand-in for Chrome that stalls on purpose: it
+// speaks as much of the DevTools pipe as it is told to and then never answers, nor heeds a polite signal. No real Chrome.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Stalled, keeper, within } from '../scripts/chrome.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const posix = { skip: process.platform === 'win32' && 'the stand-in is started by its first line' };
+
+/**
+ * A folder with a film of one short scene and a stand-in Chrome. `STAND_IN=mute` answers nothing; else it answers all but
+ * a new context, which is where the real one was seen to stall. Each one started leaves its process id in a file.
+ */
+function standIn() {
+  const dir = mkdtempSync(join(tmpdir(), 'starwake-stall-')), chrome = join(dir, 'chrome.cjs');
+  writeFileSync(chrome, `#!${process.execPath}
+const fs = require('node:fs'), net = require('node:net');
+fs.writeFileSync(${JSON.stringify(join(dir, 'pid-'))} + process.pid, '');
+process.on('SIGTERM', () => {});
+setTimeout(() => process.exit(), 60000); // (never left for good by a failing test)
+const first = fs.readdirSync(${JSON.stringify(dir)}).filter((f) => f.startsWith('pid-')).length === 1;
+if (process.env.STAND_IN !== 'mute' && !(process.env.STAND_IN === 'mute-first' && first)) {
+  const from = new net.Socket({ fd: 3 }), to = new net.Socket({ fd: 4 });
+  let text = '';
+  from.on('data', (data) => {
+    const messages = (text += data).split('\\0');
+    text = messages.pop();
+    for (const { id, method, sessionId } of messages.map((m) => JSON.parse(m))) {
+      if (method === 'Target.createBrowserContext' || method === 'Browser.close') continue;
+      to.write(JSON.stringify({ id, sessionId, result: { product: 'Chrome/1.0', userAgent: 'stand-in', protocolVersion: '1.3' } }) + '\\0');
+    }
+  });
+}
+`);
+  chmodSync(chrome, 0o755);
+  writeFileSync(join(dir, 'smoke.mjs'), 'export const SCENES = { lone: { seconds: 1, set() {}, seat: true } };\n');
+  writeFileSync(join(dir, 'page.html'), '<p></p>');
+  const started = () => readdirSync(dir).filter((f) => f.startsWith('pid-')).map((f) => Number(f.slice(4)));
+  return { dir, chrome, started, remove: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+async function gone(pids) {
+  for (let i = 0; i < 50 && pids.some(alive); i++) await new Promise((ok) => setTimeout(ok, 100));
+  return !pids.some(alive);
+}
+
+/** `npm run film` of the stand-in's scene, run with it: `{ child, ended: Promise<{ code, text }> }`. */
+function film(stand, env) {
+  const child = spawn(process.execPath, [join(root, 'scripts/film/film.mjs'), join(stand.dir, 'smoke.mjs'), join(stand.dir, 'out'), '--stills', '--html', join(stand.dir, 'page.html')],
+    { env: { ...process.env, CHROME: stand.chrome, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let text = '';
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (d) => { text += d; });
+  const limit = setTimeout(() => child.kill('SIGKILL'), 45000);
+  return { child, ended: new Promise((ok) => child.on('close', (code) => { clearTimeout(limit); ok({ code, text }); })) };
+}
+
+for (const [mode, waited] of [['wedged', 'the page to load'], ['mute', 'browserType.launch']]) {
+  test(`a film whose Chrome is ${mode} tries once more, then ends with the scene and the wait, leaving none behind`, posix, async () => {
+    const stand = standIn();
+    try {
+      const { code, text } = await film(stand, { STAND_IN: mode, STARWAKE_WAIT_SCALE: '0.05' }).ended;
+      assert.equal(code, 1, text);
+      assert.match(text, new RegExp(`scene lone: .*(${waited}).*\\n?.*once more`, 'i'));
+      assert.match(text, /Error: scene lone: .*the second time/);
+      assert.equal(stand.started().length, 2, text);
+      assert.ok(await gone(stand.started()), 'a stand-in Chrome is still running');
+    } finally { stand.remove(); }
+  });
+}
+
+test('an interrupted film ends at once, though its Chrome will not', posix, async () => {
+  const stand = standIn();
+  try {
+    const { child, ended } = film(stand, { STAND_IN: 'wedged' });
+    for (let i = 0; i < 200 && !stand.started().length; i++) await new Promise((ok) => setTimeout(ok, 50));
+    await new Promise((ok) => setTimeout(ok, 500)); // (it is waiting for a context by now)
+    const at = Date.now();
+    child.kill('SIGTERM');
+    const { code, text } = await ended;
+    assert.equal(code, 143, text);
+    assert.ok(Date.now() - at < 10000);
+    assert.ok(await gone(stand.started()), 'a stand-in Chrome is still running');
+  } finally { stand.remove(); }
+});
+
+// What the two above cannot show, since a tool that fails exits and Playwright kills all it started as it does: that a
+// stalled Chrome is ended there and then, and that a run which mends itself comes to its end.
+for (const [mode, where] of [['wedged', 'in its work'], ['mute-first', 'at its start']]) {
+  test(`a Chrome stalled ${where} is ended at once, and the run that mends itself ends by itself`, posix, async () => {
+    const stand = standIn(), script = join(stand.dir, 'mend.mjs');
+    writeFileSync(script, `import { readdirSync } from 'node:fs';
+import { Stalled, keeper } from ${JSON.stringify(new URL('../scripts/chrome.mjs', import.meta.url).href)};
+let tries = 0;
+const camera = keeper(async () => 'page');
+await camera.use('piece', async () => { if (++tries === 1 && process.env.STAND_IN === 'wedged') throw new Stalled('no answer'); });
+const pids = readdirSync(${JSON.stringify(stand.dir)}).filter((f) => f.startsWith('pid-')).map((f) => Number(f.slice(4)));
+await new Promise((ok) => setTimeout(ok, 500));
+const running = pids.filter((pid) => { try { process.kill(pid, 0); return true; } catch { return false; } });
+console.log('started', pids.length, 'running', running.length);
+await camera.end();
+`);
+    try {
+      const child = spawn(process.execPath, [script], { env: { ...process.env, CHROME: stand.chrome, STAND_IN: mode, STARWAKE_WAIT_SCALE: '0.05' }, stdio: ['ignore', 'pipe', 'pipe'] });
+      let text = '';
+      for (const stream of [child.stdout, child.stderr]) stream.on('data', (d) => { text += d; });
+      const limit = setTimeout(() => child.kill('SIGKILL'), 30000);
+      const code = await new Promise((ok) => child.on('close', ok));
+      clearTimeout(limit);
+      assert.equal(code, 0, `it did not end by itself: ${text}`);
+      assert.match(text, /started 2 running 1/);
+      assert.ok(await gone(stand.started()), 'a stand-in Chrome is still running');
+    } finally { stand.remove(); }
+  });
+}
+
+test('a wait that runs out says what it was for', async () => {
+  await assert.rejects(within(0.01, 'a frame', new Promise(() => {})), (e) => e instanceof Stalled && /a frame/.test(e.message));
+  assert.equal(await within(1, 'a frame', Promise.resolve(5)), 5);
+});
+
+/** Stand-in browsers for `keeper`, noting what is done with them. */
+function browsers() {
+  const all = [];
+  const start = async () => {
+    const one = { killed: false, ended: false, browser: { isConnected: () => true } };
+    all.push(one);
+    return { browser: one.browser, kill: () => { one.killed = true; }, end: async () => { one.ended = true; } };
+  };
+  return { all, start };
+}
+
+test('a stalled piece of work is done again in a fresh browser, the stalled one ended', async () => {
+  const { all, start } = browsers(), camera = keeper(async () => all.length, start);
+  assert.equal(await camera.use('scene a', async (n) => { if (n === 1) throw new Stalled('no answer'); return n; }), 2);
+  assert.deepEqual(all.map((b) => [b.killed, b.ended]), [[true, true], [false, false]]);
+  assert.equal(await camera.use('scene b', async (n) => n), 2); // (kept for the next)
+  await camera.end();
+  assert.equal(all[1].ended, true);
+});
+
+test('a fault of the work itself is not tried again', async () => {
+  const { all, start } = browsers(), camera = keeper(async () => 1, start);
+  let times = 0;
+  await assert.rejects(camera.use('scene a', async () => { times++; throw new Error('no such planet'); }), /^Error: no such planet$/);
+  assert.deepEqual([times, all.length], [1, 1]);
+  await camera.end();
+});

@@ -88,7 +88,7 @@ const ENTRIES = {
   },
   frigate: {
     name: 'Missile frigate', description: 'Keeps its distance, circling, and launches homing missiles.',
-    tip: 'Close in on it. Flares fly out and meet its missiles.',
+    tip: 'Close in on it. Flares fly out and meet its missiles. Its two racks can be shot off from the side, and a rack gone launches nothing.',
   },
   shielder: {
     name: 'Shield drone', description: `Shelters the ships around it: while it lives they take ${shareWords(WARD_FACTOR)} of the damage.`,
@@ -104,7 +104,7 @@ const ENTRIES = {
   },
   gunboat: {
     name: 'Gunboat', description: 'A heavy raider that holds station off your side, its turrets firing at you whichever way it faces.',
-    tip: 'Strip the shield with energy, then use explosives on the armour.',
+    tip: 'Strip the shield with energy, then use explosives on the armour. Its engines and turrets can be shot off: with an engine gone it turns at half its rate, and a turret gone is silent.',
   },
   buzzsaw: {
     name: 'Buzzsaw', description: 'A small machine with a spinning saw on its nose. It circles in on you, then dashes: touch the saw and it grinds you for as long as you stay on it.',
