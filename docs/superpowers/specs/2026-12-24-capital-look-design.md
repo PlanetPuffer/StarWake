@@ -365,7 +365,7 @@ The Meridian's plan, solids and drawing are one set of stations (`src/gen/capita
 - The fore keel battery stands at 0, -105, -164: at the table's place no shell is, and it was sunk in the hull.
 - The small guns on the lips hang low on them, lean down (one out to two down) and stand off the plate. Square abeam they did twice the old ship's damage to a raider (445 against 218), and leaning without standing off they were blind: a shot starts 4 off the mount, which was inside the plate.
 - The fore upper pair stands at z -305, not -279: its barrels met the first shell. The after pair stands further out and aft (58 to a side, z 292), and the after keel battery lower on its foot, so that all six bear on a ship abeam.
-- **The shutters are shut while it cruises and in the dock,** and draw back over 2.5 s once a fight is on: an enemy near it, a raid on it, a fleet battle until it is at rest with no rival left. Each is three leaves that rise on their rams and run forward to lie stacked flat on the shell. What is solid is the open pose always. Raised lids over a well held ships; now nothing stands over one, a well's walls lean out, and `tests/capitalplan.test.js` looks over the whole hull for a place with too few ways straight out.
+- **The shutters are shut while it cruises and in the dock,** and draw back over 2.5 s once a fight is on: an enemy near it (your own ship in a squadron sector too), a raid on it, a fleet battle until it is at rest with no rival left. Each is three leaves that rise on their rams and run forward to lie stacked flat on the shell. What is solid is the open pose always. Raised lids over a well held ships; now nothing stands over one, a well's walls lean out, and `tests/capitalplan.test.js` looks over the whole hull for a place with too few ways straight out.
 - Its plate is dressed by the plan's `plating`: broader panels, fainter lines and a third of the wear the Bastion's has, for the ivory and calm of the approved picture.
 - Each triangle is marked with the shell it goes with as it is drawn (`k.tag`), so a torn shell leaves nothing and takes nothing of the rest.
 
@@ -394,18 +394,21 @@ The Meridian's plan, solids and drawing are one set of stations (`src/gen/capita
 
 A maxed raid is slower at the bays: 27 to 29 s are spent on them against 16 to 19, for the shells' lips hide them from a ship above or below, while the emitters fall sooner (16 s against 22). Moving a fire-control node (seven places tried) did not mend it.
 
-## Built: the Talon's guns and death (step 4; its film is still to come)
+## Built: the Talon's guns and death (step 4)
 
 - **The main batteries rise to 75°** after their rival, as the Bastion's do (`lift: 75` in `src/gen/talonplan.js`): the line of fire read at every 6° of lift, the barrels up at 12.5° a second, the lanes from the raised barrels. Number, damage and rate are as they were.
 - **All six still bear on a rival abeam, overhead and under the keel,** and 4 ahead and astern. Two of the plan's own numbers do it. `lay: 13`: laid to fire, its barrels are never lower than that, which takes the after pair over each other's houses. And it has no `leaves`, which the Bastion does (30: a rival further under a battery's deck than that is left to the other face). So with a rival right overhead the two keel batteries fire too, and their lanes bend up round the hull.
 - **No lane passes through its own hull,** at any angle to its rival. Before this step the after pair's did.
 - **The death is six pieces:** each coupling tears its shell loose, with the guns and all that is fitted on it; then the hull breaks into bow, middle and stern, the middle left where it was. In a battle its foe's last shells tear the shells off one a second, bow to stern. `tests/talondeath.test.js` follows it end to end, raid and battle; `npm run shot -- talon-death` and `talon-guns` show both parts.
 - **A torn shell tips up by its leading edge as it lifts and slides** (5 up, 6 along; it was 10 and 12, rolling). At the old speeds a shell drifted further than the room the warp gate is given, and could reach the way out.
-- **Its shells are drawn as soon as the finisher opens,** a step a frame, and where each piece burns is found then too. One torn loose cost a frame of 25 to 49 ms and now costs 5 to 8.
+- **Its shells are drawn as soon as the finisher opens,** a step a frame: where each burns and its hull at once, its guns once they lie still (6.5 s on). One torn loose before that takes its guns as they are then. Measured in the game on an M2 Pro (load 5 to 9 from another build), with a frame of 7 to 10 ms: the worst frame of a tear is 16 ms in a raid whether the shell is torn 1 s or 9 s after the finisher opens (torn at 1 s it was 35 before, the shell made on the spot), and in a battle 35 ms at 1 s and 24 ms at 9 s. Of the battle's, under 10 ms is our own work; the rest is one wait on the GPU as the torn shell's buffers go up (the hull's index upload was ruled out by trying without it).
+- **What is solid over a shut shutter.** The hull is solid as it lies with the shutters drawn back, so at rest there is solid up to 12 along the face over each shut lid, and a lid can be flown through into its well. A fight opens them, so this is met only by you, flying round a ship at rest. Open (below).
 - **The Bastion's guns, plan and death did not change.** Two small things of its drawing did: the hood over each bay stands 0.3 less far out, so that the strip on it no longer flickers, and the parts of a breaking ship find their fires a frame early.
 
 **Mended**
 
+- On your own ship outside a battle or raid the shutters never opened, so its open hull was solid with nothing drawn there.
+- The Meridian's shots and pictures in `scripts/shot-scenarios.mjs` (its finisher, its traffic, its flares) looked at the old hull's places.
 - `capitaldepth`: ports under the shells, the bow's number, the lines on the landing decks, the brow over the stern gallery and the engines' collars at Low lay too near what is behind them, or in its plane.
 - The crane over each bay floated 3 off its wall. A lit pane of a gallery that straddles two shells stayed behind when its gallery was torn off.
 - `capitalguard`: no fault of the ship's. The dart the test holds over a platform was shot dead by the rest of the fleet, by chance of the battle: it passed and failed by turns from commit to commit. `enemysquad` was a fault of the test's too: it could lay its rival low again in the step it came back whole. `gateclear` flew you out through the gate half way. `battlehud` asked for the words of the rings.
@@ -459,5 +462,9 @@ Average hands are in the aim for either navy, and weak hands for the Compact. **
 | Its cost: the frame, its depth, no hitch as it loads or breaks | Holds (`capitalperf`, `fleetperf`, `capitaldepth`, `talondeath`) |
 | Death in a raid, moment by moment; six pieces | Holds (`talondeath`, `capitalfinisher`, `capitalfinisherview`, `capitaldamage`) |
 | Death in a fleet battle: the core, the finisher, the last shells | Holds (`talondeath`, `battlefinisher`, `battlefall`, `capitalcripple`) |
-| A film of the whole death, raid and battle, beside the old one | **Not done yet** |
+| A film of the whole death, raid and battle, beside the old one | A film of the ship (60 s) with its raid death; **no battle death in it, and not beside the old one** |
 | One picture or film of each row | **Not done** |
+
+### Open (step 4)
+
+- The shut shutters and the solids differ at rest (above). Either the shutters draw back as you come near (view only), or the sim is told of them.
