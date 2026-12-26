@@ -48,7 +48,7 @@ for (const side of FLOWN) test(`every wave band holds in the Switchblade for ${n
 });
 
 // Flown in the sim by an average hand (wingskit.js), the same sectors each way: `node tests/tools/switchblade.mjs` measures it at length.
-// 48 seeds: one bad fight can cost thirty good ones, and with six seeds a sound Switchblade failed one time in six.
+// 48 seeds: over 240 diving costs a tenth less than sitting open, and a few bad fights hide that: with six, a change that hardly touched it turned the result over.
 test('a pilot who dives in, opens up and runs folded beats one who never minds the wings, and one who sits slow and open', (t) => {
   const flown = Object.fromEntries(['plain', 'dive', 'camp'].map((way) => {
     const sum = { kills: 0, taken: 0, dealt: 0, time: 0 };
