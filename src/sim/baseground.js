@@ -22,7 +22,7 @@ export function* layFloor(terrain) {
   };
 }
 
-const LANE_HALF = 400, LANE_CELL = 5, LANES = (2 * LANE_HALF) / LANE_CELL + 1; // the grid ways are found on
+const LANE_HALF = 640, LANE_CELL = 5, LANES = (2 * LANE_HALF) / LANE_CELL + 1; // the grid ways are found on: out past the landing grounds
 const LANE_ROOM = 5, BY_GUN = 16; // units a way keeps clear on either side of walls and houses (a rig's own room, see groundcrew.js), and of a spot's middle
 const BESIDE = 24, WAY_ENDS = 45; // a way starts within the one of who asks (a gun's spot is shut to a way), and ends within the other of where it was to go
 const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -58,12 +58,17 @@ function layLanes() {
     spread(i, (k) => part[k] === -1, (k) => { part[k] = parts; });
   }
   const gap = (i, x, z) => Math.hypot((i % LANES) * LANE_CELL - LANE_HALF - x, Math.floor(i / LANES) * LANE_CELL - LANE_HALF - z);
+  /** Tells `each` of every square that may be within `by` of (x, z), and how far off it is. */
+  const round = (x, z, by, each) => {
+    const span = (v) => [Math.max(0, Math.ceil((v - by + LANE_HALF) / LANE_CELL)), Math.min(LANES - 1, Math.floor((v + by + LANE_HALF) / LANE_CELL))], [i0, i1] = span(x), [j0, j1] = span(z);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) each(j * LANES + i, gap(j * LANES + i, x, z));
+  };
   /** The two ends of a way: of the parts open beside (ax, az), the one that comes nearest (bx, bz), at its square nearest each; null when none comes within WAY_ENDS. */
   function endsOf(ax, az, bx, bz) {
     const here = new Map(); // by part: its square nearest (ax, az)
-    for (let i = 0; i < part.length; i++) if (part[i] && gap(i, ax, az) < BESIDE && !(gap(here.get(part[i]), ax, az) <= gap(i, ax, az))) here.set(part[i], i);
-    let end = -1;
-    for (let i = 0; i < part.length; i++) if (here.has(part[i]) && gap(i, bx, bz) < (end < 0 ? WAY_ENDS : gap(end, bx, bz))) end = i;
+    round(ax, az, BESIDE, (i, d) => { if (part[i] && d < BESIDE && !(gap(here.get(part[i]), ax, az) <= d)) here.set(part[i], i); });
+    let end = -1, least = WAY_ENDS;
+    round(bx, bz, WAY_ENDS, (i, d) => { if (d < least && here.has(part[i])) [end, least] = [i, d]; });
     return end < 0 ? null : [here.get(part[end]), end];
   }
   const straight = ([ax, az], [bx, bz]) => {

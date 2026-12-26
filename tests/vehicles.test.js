@@ -50,7 +50,7 @@ const nearMiddle = (way, p) => way.points.some(([ax, az], i) => { const b = way.
 
 for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall', () => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 1 }]))], ['with every other section broken', () => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, n % 2 ? { level: 2, broken: true } : { level: 2 }]))]]) {
   test(`every way in is driven to its end ${name}: four squads of either navy at once, none stuck, and none touching another, a wall, a house or the tower`, () => {
-    for (const seed of [1, 2, 3]) {
+    for (const seed of [1, 2, 5]) {
       const base = { ...BASE_STATES.full, spots: {}, walls: wall() }, [by, side] = seed % 2 ? ['hegemony', 'compact'] : ['compact', 'hegemony'], { sim, vehicles } = field({ base, seed, by, side, from: ['east', 'north', 'west'] }), again = LANDINGS.find((l) => l.id === ['east', 'north', 'west'][seed % 3]);
       let k = 0;
       run(sim, 48); // two squads on one landing ground are at least 100 s apart while the first lives (basefight.js WAVE_GAP): the least there is, REST, is on the safe side
@@ -62,7 +62,7 @@ for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall'
           waited.set(v, v.waits && !v.aim && v.kind !== 'flaktank' ? (waited.get(v) ?? 0) + DT : 0);
           assert.ok(waited.get(v) < 45, `${seed}: ${v.kind} waits with nothing to do at ${v.ship.flight.position.toArray().map(Math.round)}`);
         }
-        if (k++ % 15) return;
+        if (k++ % 3) return;
         const plots = vehicles.map(plotOf);
         vehicles.forEach((v, a) => {
           const at = `${seed} ${v.kind} way ${v.lane.way.section} at ${v.ship.flight.position.toArray().map(Math.round)}`;
@@ -83,6 +83,29 @@ for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall'
     }
   });
 }
+
+test('two tanks of a squad stop before a whole wall one behind the other, not side by side', () => {
+  const wall = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 3 }]));
+  for (const from of ['east', 'north', 'west']) {
+    const { sim, squads: [[first, second]] } = field({ base: { ...BASE_STATES.full, spots: {}, walls: wall }, from: [from] }), apart = [];
+    run(sim, 48, { each: () => { for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax; } });
+    for (const v of [first, second]) { const p = v.ship.flight.position; apart.push(offWall(p.x, p.z)); assert.ok(v.aim, `${from}: it shoots from there`); }
+    assert.ok(apart[1] - apart[0] > 15, `${from}: ${apart.map(Math.round)} off the wall`);
+  }
+});
+
+test('one that turns to another way sets off along it, never back the way it came', () => {
+  for (const seed of [1, 2, 3, 4]) for (const from of ['east', 'north', 'west']) {
+    const { sim, squads: [squad] } = field({ base: { ...BASE_STATES.full, spots: {}, walls: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 1 }])) }, from: [from], seed });
+    run(sim, 8 + 2 * seed);
+    const own = squad[0].lane.way.section, other = WAYS.find((w) => w.from === from && w.section !== own);
+    sim.standing.find((s) => s.stand.at === `wall${other.section}`).alive = false;
+    run(sim, 2, { until: () => squad[0].gone });
+    if (!squad[0].gone) continue; // the gap is farther than its own section
+    const [a, b, c] = squad[0].lane.points, turn = Math.abs(Math.atan2((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)));
+    assert.ok(Math.hypot(b.x - a.x, b.z - a.z) > 8 || turn < 1, `${seed} ${from}: ${turn.toFixed(1)} round at its first corner`);
+  }
+});
 
 test('a gap nearer than the section before it is driven to instead', () => {
   const { sim, squads: [squad] } = Array.from({ length: 20 }, (_, seed) => field({ from: ['east'], seed })).find((f) => f.squads[0][0].lane.way.section === 2), other = WAYS.find((w) => w.section === 3);

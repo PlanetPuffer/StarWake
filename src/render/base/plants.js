@@ -70,9 +70,10 @@ const NEAR = 330, GRASS = 170, STEP = 12; // whole trees and grass are drawn thi
 /** The green over `terrain`, the base's land. `update(eye, quality)` each frame; `terraces(top)` plants the town's, where `top(x, z)`, the highest thing there, is level. */
 export function createPlants(terrain) {
   const r = createRng(12).fork('plants'), near = [], far = [], tufts = [], up = new THREE.Vector3();
-  for (let i = 0; i < 14000 && near.length < 620; i++) { // on the mountain's top, in drifts, thickest near the brink
-    const a = r.range(0, TAU), d = 146 + (brink(a) - 154) * Math.sqrt(r.range(0, 1)), x = Math.cos(a) * d, z = Math.sin(a) * d, yard = inWall(x, z, 14), size = yard ? r.range(5, 8) : r.range(6, 13);
-    if (!bare(x, z, size * 0.6) || (!yard && f(x + 200, z, 70, 3) < 0.02)) continue;
+  const angle = () => { for (;;) { const a = r.range(0, TAU); if (r.range(0, 700) < brink(a)) return a; } }; // a way out over the top, oftener where it reaches further: 700 is past all of it
+  for (const [inside, most] of [[true, 84], [false, 620]]) for (let i = 0; i < 40000 && near.length < most; i++) { // on the mountain's top, some in the yard, then in drifts outside, thickest near the brink
+    const a = angle(), d = 146 + (brink(a) - 154) * Math.sqrt(r.range(0, 1)), x = Math.cos(a) * d, z = Math.sin(a) * d, yard = inWall(x, z, 14), size = yard ? r.range(5, 8) : r.range(6, 13);
+    if (yard !== inside || !bare(x, z, size * 0.6) || (!yard && f(x + 200, z, 70, 3) < 0.02)) continue;
     near.push(one(r, x, topAt(x, z), z, size));
   }
   for (let i = 0; i < 40000 && far.length < 2600; i++) { // the lower table and the valley
@@ -82,8 +83,8 @@ export function createPlants(terrain) {
     if (y < 4 || terrain.normalAt(x, z, up).y < 0.88) continue;
     far.push(one(r, x, low ? Math.max(y, LOWER - 6) : y, z, r.range(8, 16)));
   }
-  for (let i = 0; i < 60000 && tufts.length < 11000; i++) { // tall grass, most of it by the strip and the brink
-    const a = r.range(0, TAU), d = 145 + (brink(a) - 150) * Math.sqrt(r.range(0, 1)), x = Math.cos(a) * d, z = Math.sin(a) * d;
+  for (let i = 0; i < 120000 && tufts.length < 17000; i++) { // tall grass, most of it by the strip and the brink
+    const a = angle(), d = 145 + (brink(a) - 150) * Math.sqrt(r.range(0, 1)), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (!bare(x, z, 0.5) || f(x, z + 700, 26, 3) > 0.25 || f(x, z, 34, 2) < -0.12) continue;
     tufts.push({ ...one(r, x, topAt(x, z), z, r.range(1.1, 2.7)), hue: [0xa7a75c, 0x8b9a4e, 0xc7b878, 0x74883f][i % 4] });
   }
