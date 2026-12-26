@@ -7,7 +7,7 @@
 // shared rule's (bossquarry.js), but the cage, which is only ever for you.
 import { Quaternion, Vector3 } from 'three';
 import { leadTarget } from './ai.js';
-import { markFor, pickGunMark, pointsAt, spend } from './bossquarry.js';
+import { harmShare, markFor, pickGunMark, pointsAt, spend } from './bossquarry.js';
 import { HYPERSPACE_TIME } from './hyperspace.js';
 import { LAUNCH, createLaunchShip } from './launchship.js';
 
@@ -28,6 +28,7 @@ export const SWARM = Object.freeze({
   ragged: [1.2, 4, 7],                     // how far off its place a drone strays, the same
   lit: 1,                                  // a command drone stays lit so long after a change
   bare: 0.25,                              // with this share of its drones left or less, it is lit for good
+  led: 0.1,                                // your squad goes for its command drones while this share of its late harm is yours; else it clears the drones
   regroup: 3,                              // after a command drone falls, the rest are loose so long
   top: 175, accel: 330, pull: 3.2,         // a drone's flight
   wall: { hold: 6.4, off: 175, gap: 12.5, near: 110, close: 9, slide: 34, every: 2.7, first: 0.3, tell: 1, patch: 62, bolt: { speed: 135, damage: 18, radius: 3.8, life: 2.4 } },
@@ -1299,9 +1300,11 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
 
   /** The command drones: lit or dark, where they fly, and whether one calls the rest to it. */
   function stepCommands(dt) {
+    const unled = sim.wing.length > 0 && harmShare(boss, player.id, sim.time) < S.led;
     for (const c of s.commands) {
       const { ship } = c;
       if (!ship.alive) continue;
+      ship.unled = unled;
       if (s.launch) { // on its cradle, then rising off it; dark till it has its first order to give
         if (c.rides && s.launch.t < s.launch.lifts(c.w)) ride(c);
         else rise(c, dt);
