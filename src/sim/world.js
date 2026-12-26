@@ -144,7 +144,7 @@ import {
   freighterControls, planCall, planDistress, rescueFor,
 } from './distress.js';
 import {
-  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createFlying, createMind, dockControls, dodgeControls, foeOf, hasPrey, homeOf, huntable, nerveGone, planWing, rivalThink, think,
+  DODGE, DODGE_GREEN, ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createFlying, createMind, dockControls, dodgeControls, foeOf, hasPrey, homeOf, huntable, nerveGone, planWing, rivalThink, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import { broodWave, createSeedDrops } from './brood.js';
@@ -3835,7 +3835,7 @@ export function createSim({
     Object.assign(e, {
       shipId, look, wave, mind: createMind(), elite: true, fusion: null, erratic: null, draws: null, hidden: false,
       terms: null, holdUntil: -Infinity, // what it has agreed with you, and till when it holds its fire on you (see parley.js)
-      pilot: { ...pilot, broke: false, breakT: 0, sworn }, flying: createFlying(pilot, rivalFlying, 1),
+      pilot: { ...pilot, broke: false, breakT: 0, sworn }, flying: createFlying(pilot, rivalFlying, 1, duel && pilot.tier === 'rookie' ? DODGE_GREEN : DODGE),
     });
     const others = flight.filter((p) => p.id !== pilot.id).map((p) => p.id);
     if (duel) e.pilot.broke = true; // a duel's nerve rules alone pull them out (see squad.js)
