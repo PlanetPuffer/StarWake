@@ -937,7 +937,7 @@ Not built: the tower's two armours are bought and count, but are not drawn.
 
 The owner, 26 December: "Can we have D for hegemony and E for Compact? And have the stalker as a fourth vehicle"; "Can we have the flak gun
 also shoot ground as well?"; "The drop ships look kinda bad too. Can we enhance it?" The stalker and the dropships' own new models are builds of
-their own: the stalker is drawn (`shipkit/stalkers.js`) and does not come yet; the dropship has its new size and still its old model.
+their own: the stalkers are finished models that do not come yet (below); the dropship has its new size and still its old model.
 
 **Built.** Six models in the ship kit: the Hegemony's `shipkit/breakers.js` (tracks, a ram, big turrets), the Compact's `shipkit/lances.js` (they
 hover), their common parts in `vehicleparts.js`, all named in `vehicles.js`. Each is planned as big as it is drawn (`shipplan.js` `planVehicle`), its shots leave
@@ -984,3 +984,20 @@ Rulings:
 - **Cost**: 4,840 to 6,718 triangles near, 2,128 to 2,902 far. `gpuframe` on High at the fight's fullest: 7.3 ms from over the strip, 8.5 from over the town (main 7.4, 8.6). Seen from
   the side away from the sun on the pale landing ground: 4 to 14% near black, L* 44 to 60, 14 to 21 off the ground's own tone (a convoy's floor is 15: the Compact's tank and
   siege gun are at it).
+
+### The stalkers, the fourth vehicle: models only
+
+The owner, 26 December: "have the stalker as a fourth vehicle (use the current one for hegemony and make one for compact)"; of three drawings for the Compact's, "Let's do H
+for the stalker"; on how it passes the wall, "jet leap". It comes alone in a dropship; the guns can hit it in the air.
+
+**Built** (nothing spawns one yet): both in `shipkit/stalkers.js`, so `planVehicle(rng, 'compact', 'stalker')` plans one as it does a tank. Their legs are `shipkit/legs.js`: a foot that is
+down stays on its spot of ground whatever the speed, in a straight line. The leap is numbers, `shipkit/stalkerleap.js` `leapAt(rig, t, out, rise)`: 4.9 s from standing still 27 outside the wall to standing 27
+inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 18-high wall.
+
+- **Dials** beside the other vehicles': `walk` (units), `stride` (0 to 1, how high feet lift), `low` (units sunk; less than 0, risen), `tuck` (folded), `jet` (jets swung down). The body is drawn
+  where it stands: whoever flies it lowers it by `sunk(rig, state)` for its feet to be on the ground, and adds `dips` to `low` for the bob of its walk.
+- **The Hegemony's** is the one there was, its turret raised 0.6 and its hips 0.25 further out, so its guns go round over its knees.
+- **The Compact's** is drawing H, with the light gun every tank has added on a bridge over its breech, and its two jets lying back along its flanks till it leaps.
+- **Folded for the dropship**: the Hegemony's 11.8 wide, 11.4 high, 15.8 long in a hold 17.2 by 12.6 by 54; the Compact's 12.0 by 12.7 by 21.8 on a deck 38.2 by 25 with 14.8 over it.
+- **No leg or gun is shot off**, as no other vehicle's is. Shot down, it lies burnt as they do.
+- **Cost**: 6,546 and 7,822 triangles near, 2,856 and 3,414 far (their tanks 6,444 and 4,840 near, 2,190 and 2,128 far); one comes alone.
