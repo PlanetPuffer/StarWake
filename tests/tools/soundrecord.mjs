@@ -133,7 +133,9 @@ const FIGHTS = {
   organrun: { // the whole fight as a run meets it at sector 6, its three stages and its fall, by the same hand and wing, who for a while (`sw.deaf`) heeds none of it: its hull is taken down to each mark in its time, so that all is seen
     seconds: 57, organ: true, captions: true, side: [48, 57, 'front'],
     set: `${SECTOR(6, "boss: 'organ'").replace("wing: 0", "wing: 3")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
-      if (!sw.sim.boss) throw new Error('no organ'); sw.advance(2.5); sw.sim.invincible = false;`,
+      if (!sw.sim.boss) throw new Error('no organ'); sw.advance(2.5); sw.sim.invincible = false;
+      { const b = sw.sim.boss.flight, me = sw.sim.player.flight, ahead = me.position.clone().set(0, 0.12, -1).applyQuaternion(b.quaternion); // before its horns, and facing them
+        me.position.copy(b.position).addScaledVector(ahead, 600); me.quaternion.copy(b.quaternion).multiply(me.quaternion.clone().set(0, 1, 0, 0)); sw.aim?.quaternion?.copy(me.quaternion); }`,
     cues: [[0.5, "caption('THE ORGAN', 'from sector 6 a run can meet it');"], [5, "caption('STAGE 1: ITS HORNS', 'they shake, then sound goes past your shield: climb or turn away');"], [10, "sw.deaf = true;"], [12, "caption('NOT DODGING NOW', 'caught, your hull rings: caught again while it does, it bites deeper');"],
       [20, "sw.deaf = false;"], [20.25, `${HULL(0.79)} caption('STAGE 2: ITS SATELLITES LEAVE', 'now the sound comes from the sides too');`], [27, "sw.on = 'sat'; caption('SHOOT ONE DOWN', 'one fewer to sing');"], [33, "sw.on = null; caption('', '');"],
       [34.25, `${HULL(0.49)} caption('STAGE 3: ITS KEEL OPENS', 'guards come out, five at a time');`], [40, "sw.on = 'guard'; caption('', '');"], [46, "sw.on = null;"], [48, `${BREAK(0)} caption('IT FALLS', '');`],
