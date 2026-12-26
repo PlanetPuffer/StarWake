@@ -858,6 +858,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     took: Object.fromEntries(consumables.map(({ id, count }) => [id, count])), // what the run took from the stock at launch
     stowed: {},    // consumables collected with no room in the carry, `{ [id]: count }`, for the stock when the run banks
     spent: 0,      // credits paid in the warp shop, taken from what the run earns when it banks (see runCredits)
+    base: null,    // your base as this run has changed it (see visit.js baseOf), or null while it stands as saved
+    baseSpent: 0,  // credits paid there, less what was salvaged there: below 0 when that came to more
     ship,          // the ship flown now (a change of ship aboard changes it), which each sector's mastery goes to
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
@@ -1169,7 +1171,7 @@ function bankStock(stock, took, left, stowed) {
 /**
  * What the run has earned if it ended now in `sim`'s sector, by source: score ÷ 10 (rounded down), 100 per sector
  * cleared (the one in `sim` too, once cleared), the credit chips, what twists paid, and what saved freighters paid;
- * and `spent`, what the warp shop was paid.
+ * `spent`, what the warp shop was paid, and `baseSpent`, what your base was (below 0: what it gave).
  */
 function earnings(run, sim) {
   return {
@@ -1179,14 +1181,15 @@ function earnings(run, sim) {
     fromTwists: run.twistCredits + twistPaid(run, sim),
     fromRescues: run.rescueCredits + sim.rescue,
     spent: run.spent,
+    baseSpent: run.baseSpent ?? 0,
   };
 }
 
-const net = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists + e.fromRescues - e.spent;
+const net = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists + e.fromRescues - e.spent - e.baseSpent;
 
 /**
  * The credits the run would bank if it ended now in `sim`'s sector: what it has earned (see earnings) less what it
- * has spent in the warp shop. Negative when it has spent more than it earned, from the bank (see warpshop.js). The
+ * has spent in the warp shop and at your base. Negative when it has spent more than it earned, from the bank (see warpshop.js). The
  * warp shop's wallet and endRun both count through it, so they never disagree.
  */
 export const runCredits = (run, sim) => net(earnings(run, sim));
@@ -1359,7 +1362,7 @@ function masteryLine(mastery, ship, gained) {
  * war's front line moves (see campaign.js bankWar, and warReport); what was heard on the radio joins what you have
  * heard before (voices/heard.js); and a campaign it ends pays its credits
  * (`fromWar`) and standing, a war won counted for its side; what was sent for from your capital and never left it is paid back; and your capital is kept
- * as the run leaves it, a part mended by its crews (capitalstate.js mended). Null when the run was already banked.
+ * as the run leaves it, a part mended by its crews (capitalstate.js mended), and your base as it changed it. Null when the run was already banked.
  */
 export function endRun(flown, sim, progress) {
   if (flown.over) return null;
@@ -1382,6 +1385,7 @@ export function endRun(flown, sim, progress) {
       ...progress, credits: progress.credits + credits + pods.paid, best, war: war.war,
       // The brood as the run leaves it: only a cleared sector feeds it and counts toward a regrowth.
       brood: pods.brood,
+      base: run.base ?? progress.base,
       stock: bankStock(progress.stock, run.took, sim.player.consumables, addCounts(run.stowed, sim.stowed)),
       defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
@@ -1465,7 +1469,8 @@ function mergeWord(saved) {
 
 /**
  * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net
- * `credits` a whole number of any sign (a run that spent more than it earned banks less than nothing; a summary from
+ * `credits` and `baseSpent` whole numbers of any sign (a run that spent more than it earned banks less than nothing, and one
+ * that salvaged more at its base than it paid spent less than nothing there; a summary from
  * before the Allied patrol went may hold a negative `fromTwists`, its cut, which now reads 0); the sector at least 1;
  * flags only when true; a mastery line for each known ship that gained some, its rank as its points reach (see
  * mergeMasteryLines), the standing line for a playable side that gained some (else none), and the war line as
@@ -1479,7 +1484,7 @@ export function mergeSummary(saved) {
     score: n('score'), best: n('best'), newBest: saved.newBest === true, sector: Math.max(1, n('sector')),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
-    fromRescues: n('fromRescues'), spent: n('spent'), fromWar: n('fromWar'),
+    fromRescues: n('fromRescues'), spent: n('spent'), baseSpent: cleanWhole(saved.baseSpent), fromWar: n('fromWar'),
     mastery: mergeMasteryLines(saved.mastery),
     standing: mergeStandingLine(saved.standing),
     war: mergeWarLine(saved.war),

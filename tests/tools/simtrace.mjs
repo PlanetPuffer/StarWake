@@ -25,12 +25,12 @@ if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkou
 /** The sim, kits and pilot of the checkout at `root`. */
 async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
-  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress] = await Promise.all([
+  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings] = await Promise.all([
     'tests/battlekit.js', 'tests/battlepilots.js', 'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'tests/baykit.js', 'src/sim/run.js',
-    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js'].map(m));
+    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js'].map(m));
   const { newWar, castFor } = await m('src/sim/campaign.js');
   const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
-  return { battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress };
+  return { battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings };
 }
 
 /**
@@ -179,6 +179,24 @@ for (const side of ['compact', 'hegemony']) {
   }
 }
 
+// Landings aboard your side's capital, in the thick of its sector: in at three speeds, one too fast, off the middle and askew; two seconds aboard, out again, and round.
+for (const [side, bay] of [['compact', 0], ['hegemony', 1]]) {
+  add(`landing ${side}`, (k, seed) => {
+    const sim = sector(k, seed, { side, slot: 'yours' }), cap = k.landings.withCarrier(sim, side), ways = [[25, 0], [60, 20], [130, 0], [95, 45]];
+    let tries = 0, wait = 0;
+    sim.benchPilot = (s) => {
+      if (s.player.landing) { if (s.player.landing.phase === 'aboard' && s.player.landing.aboardT > 2) s.launch(); }
+      else if ((wait -= k.simkit.DT) <= 0 && s.player.alive) {
+        const [speed, angle] = ways[tries++ % ways.length];
+        k.landings.approach(s, cap, speed, { bay, angle, up: (tries % 3) - 1, along: (tries % 5) - 2 });
+        wait = 4;
+      }
+      return k.simkit.controls(s);
+    };
+    return sim;
+  });
+}
+
 /** A number to the last bit, -0 and NaN included. */
 const num = (v) => (Object.is(v, -0) ? '-0' : String(v));
 const vec = (v) => (v ? `${num(v.x)},${num(v.y)},${num(v.z)}${v.w === undefined ? '' : `,${num(v.w)}`}` : '');
@@ -217,7 +235,7 @@ let differing = 0, flown = 0;
 const roles = new Set(); // every kind of ship that was in a fight, to read the coverage by
 for (const [name, make] of SCENARIOS) {
   if (!name.includes(filter)) continue;
-  let different = null, steps = 0, events = 0, most = 0;
+  let landed = 0, different = null, steps = 0, events = 0, most = 0;
   for (let seed = 1; seed <= SEEDS && !different; seed++) {
     const kits = [here, there];
     const sims = kits.map((k) => make(k, seed));
@@ -226,8 +244,9 @@ for (const [name, make] of SCENARIOS) {
     for (let i = 0; i < SECONDS / here.simkit.DT; i++) {
       const [a, b] = sims.map((sim, j) => {
         sim.step(kits[j].simkit.DT, (sim.benchPilot ?? kits[j].bosskit.pilot)(sim));
-        const got = sim.drainEvents().map((ev) => `event ${written(ev)}`);
+        const evs = sim.drainEvents(), got = evs.map((ev) => `event ${written(ev)}`);
         events += j === 0 ? got.length : 0;
+        landed += evs.filter((ev) => ev.type === 'landed').length;
         return [...state(sim), ...got];
       });
       steps++;
@@ -242,8 +261,9 @@ for (const [name, make] of SCENARIOS) {
     }
   }
   flown++;
+  if (name.startsWith('landing') && !landed) throw new Error(`${name}: nobody landed`);
   if (different) differing++;
-  console.log(different ? `DIFFERS ${name}: ${different}` : `same    ${name}: ${steps} steps, ${events} events, up to ${most} ships`);
+  console.log(different ? `DIFFERS ${name}: ${different}` : `same    ${name}: ${steps} steps, ${events} events, up to ${most} ships${landed ? `, ${landed / 2} landings` : ''}`);
 }
 console.log(`ships seen: ${[...roles].sort().join(' ')}`);
 console.log(`${flown - differing} of ${flown} scenarios the same`);

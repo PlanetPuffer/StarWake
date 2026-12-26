@@ -322,7 +322,7 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
     seed: 42, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false, squadronsCleared: 0, incursionStanding: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, spaceWaves: null, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, bossless: 0, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, lastBattle: 0, snared: false, deadShip: false, afterEvent: false, lastTrap: 0, lastDuel: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
-    consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
+    consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, base: null, baseSpent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false },
     radio: { heard: '', said: '', turns: {} },
     voyage: null,
@@ -441,7 +441,7 @@ test('endRun pays score ÷ 10 + 100 per cleared sector + chips, and sets the bes
   assert.equal(r.summary.credits, 345 + 200 + 75);
   assert.deepEqual(r.summary, {
     score: 3456, best: 3456, was: 0, newBest: true, sector: 3, sectorsCleared: 2, kills: 12, credits: 620,
-    fromScore: 345, fromSectors: 200, fromChips: 75, fromTwists: 0, fromRescues: 0, spent: 0, fromWar: 0,
+    fromScore: 345, fromSectors: 200, fromChips: 75, fromTwists: 0, fromRescues: 0, spent: 0, baseSpent: 0, fromWar: 0,
     mastery: [{ ship: 'wayfarer', gained: 2, points: 2, rank: 0, reached: false }], standing: null, war: null, word: null, capital: null, pods: [],
   });
   assert.equal(r.progress.credits, 720);
@@ -605,7 +605,7 @@ test('a saved run summary is repaired field by field, or dropped when it is not 
   for (const junk of [null, undefined, 'run', 42, []]) assert.equal(mergeSummary(junk), null);
   assert.deepEqual(mergeSummary({ score: -5, best: 'lots', newBest: 'yes', sector: 0, kills: 3.7, credits: NaN, assisted: true }), {
     score: 0, best: 0, newBest: false, sector: 1, sectorsCleared: 0, kills: 3, credits: 0,
-    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, fromWar: 0, mastery: [], standing: null, war: null, word: null, capital: null, pods: [],
+    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, baseSpent: 0, fromWar: 0, mastery: [], standing: null, war: null, word: null, capital: null, pods: [],
   });
 });
 
