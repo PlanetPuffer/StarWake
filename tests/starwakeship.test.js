@@ -2,7 +2,7 @@
 // a best of its own, and how strong it is, by name and on purpose.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Quaternion, Vector3 } from 'three';
+import { Group, Quaternion, Vector3 } from 'three';
 import {
   FLOWN_IDS, GIVEN_SHIP, PRICES, SHARED_SHIPS, SHIPS, SHIP_IDS, buy, chooseShip, chooseSide, choosePerk, listedShips, mergeLoadouts, mergeProgress, ownsShip, priceOf, resetProgress, shipStats, startingProgress,
 } from '../src/sim/progress.js';
@@ -22,6 +22,10 @@ import { STARWAKE_WORDS } from '../src/sim/voices/starwake.js';
 import { armedCost, flying } from './curvekit.js';
 import { DT, controls, openSpace } from './simkit.js';
 import { STRONG, campaign, mates } from './warkit.js';
+import { aboard } from './landingkit.js';
+import { swapAboard } from '../src/sim/landing.js';
+import { createTrailView } from '../src/render/trail.js';
+import { worthSaving } from '../src/platform/savefmt.js';
 
 const given = (over = {}) => { const p = { ...startingProgress(7), ...over }; return chooseShip({ ...p, voyage: giveShip(p.voyage) }, GIVEN_SHIP); };
 const flight = (z = 0) => ({ position: new Vector3(0, 0, z), quaternion: new Quaternion() });
@@ -168,6 +172,63 @@ test('in the sim only the Starwake leaves one: it mends a mate, never you, and a
   assert.deepEqual(['trailMend', 'trailShake'].map((type) => all.filter((e) => e.type === type).length), [1, 1]);
 });
 
+/** The left band as `view` draws it: its points in the world, oldest first, and whether each joins the one before. */
+const drawn = (view) => {
+  const { array: data } = view.mesh.geometry.attributes.l0.data, n = view.mesh.visible ? view.mesh.geometry.instanceCount : 0;
+  return Array.from({ length: n + 1 }, (_, k) => ({ at: new Vector3(...data.slice((k + 1) * 8, (k + 1) * 8 + 3)).add(view.mesh.position), cut: data[(k + 1) * 8 + 7] === 1 }));
+};
+test('the wake drawn runs from the drawn ship back along its path, behind it as it drops out of a jump, with no band across a blink, and goes with the ship', () => {
+  const sim = fresh(), view = createTrailView(new Group()), { flight: f } = sim.player, on = new Vector3(0, 0, -1).applyQuaternion(f.quaternion), slid = new Vector3();
+  const draw = () => view.update(sim, { position: f.position.clone().add(slid), quaternion: f.quaternion }, 1, 'high', slid);
+  const step = (k) => { for (let i = 0; i < k; i++) sim.step(DT, controls(sim)); };
+  for (let k = 1; k <= 30; k++) { // as the view slides it in
+    step(1);
+    slid.copy(on).multiplyScalar(-280 * (1 - k / 30) ** 4);
+    draw();
+    const tip = slotOf({ position: f.position.clone().add(slid), quaternion: f.quaternion }, -1, new Vector3());
+    for (const { at } of drawn(view)) assert.ok(at.clone().sub(tip).dot(on) < 1e-2, `no light ahead of its wingtip: frame ${k}`);
+  }
+  for (let k = 0; k < 500; k++) { step(1); draw(); }
+  const band = drawn(view), tip = slotOf(f, -1, new Vector3());
+  assert.ok(band.at(-1).at.distanceTo(tip) < 1e-2, 'it ends at the wingtip');
+  assert.ok(band.length > 118 && band.slice(1).every(({ at, cut }, k) => !cut && at.distanceTo(band[k].at) < 8), 'whole, six seconds of it, in order');
+  f.position.addScaledVector(on, 200);
+  for (let k = 0; k < 6; k++) {
+    step(1);
+    draw();
+    const now = drawn(view);
+    assert.ok(now.slice(1).every(({ at, cut }, i) => cut || at.distanceTo(now[i].at) < 8), `no band across the blink, ${k} frames on`);
+  }
+  view.hide();
+  assert.equal(view.mesh.visible, false);
+  view.dispose();
+  assert.equal(view.mesh.parent, null);
+});
+
+test('boarded in mid-run it marks the run for good and its wake comes and goes with it; a refit aboard is no way past the hull\'s wait', () => {
+  const { sim } = aboard(), progress = { ...given(), side: 'compact', credits: 1e5 };
+  let run = createRun(7, [], 'wayfarer', 'compact');
+  const into = (id) => { const r = swapAboard(run, sim, progress, id); assert.equal(r.ok, true); run = r.run; sim.player.landing.swapped = false; assert.ok(sim.changeShip(r.ship, r.loadout, r.consumables)); };
+  assert.ok(!run.given);
+  into(GIVEN_SHIP);
+  assert.deepEqual([run.given, sim.player.radius, sim.trail !== null, sim.player.dmg.mend.rate], [true, 4.5, true, 0.8]);
+  applyDamage(sim.player.dmg, 250);
+  assert.ok(sim.refit(sim.loadout, []));
+  assert.equal(sim.player.dmg.mendWait, 8);
+  sim.player.landing.swapped = false;
+  into('wayfarer');
+  assert.deepEqual([run.given, sim.player.radius, sim.trail, sim.player.dmg.mend], [true, sim.player.plan.radius, null, null]);
+});
+
+test('a game with nothing banked but the ship or its best is kept before another is loaded over it', () => {
+  const fallow = resetProgress({ ...given(), bestGiven: 900 }, 9);
+  assert.deepEqual([fallow.credits, fallow.best], [0, 0]);
+  assert.equal(worthSaving({ progress: fallow }), true);
+  assert.equal(worthSaving({ progress: resetProgress(given(), 9) }), true, 'the ship alone');
+  assert.equal(worthSaving({ progress: startingProgress(7) }), false);
+  assert.equal(worthSaving({}), false);
+});
+
 test('a run it flew in keeps a best of its own, and pays in full', () => {
   const p = { ...given(), best: 5000 };
   const run = createRun(3, [], GIVEN_SHIP, null);
@@ -206,6 +267,27 @@ test('the radio notices it: once a sector, twice a run, and never when another s
   assert.equal(mayNotice(sim), false, 'twice in the run already');
   assert.equal(ask(createSim({ seed: 5 })), 0);
   for (const text of STARWAKE_WORDS) assert.ok(text.length <= LINE_MAX, text);
+});
+
+test('a mate mended while the air is taken says so once it is free', () => {
+  const sim = fresh();
+  for (let k = 0; k < 120; k++) sim.step(DT, controls(sim));
+  const [mate] = sim.callBeacon();
+  Object.assign(mate, { pilot: pilotOf('kite', sim.player.side), mate: { id: 'kite', kills: 0 }, flying: { habit: 'stubborn' } });
+  mate.dmg.hull = 0.7 * mate.dmg.hullMax;
+  const say = sim.radio.say.bind(sim.radio), heard = [];
+  let busy = true, mended = 0;
+  sim.radio.say = (ask, now) => (busy && ask.what === 'mending' ? null : say(ask, now));
+  sim.drainEvents();
+  for (let k = 0; k < 180; k++) {
+    if (k === 90) busy = false;
+    mate.flight.position.copy(slotOf({ position: sim.player.flight.position.clone().addScaledVector(sim.player.flight.velocity, -1), quaternion: sim.player.flight.quaternion }, 1, new Vector3()));
+    sim.step(DT, controls(sim));
+    for (const e of sim.drainEvents()) if (e.type === 'trailMend') mended++; else if (e.type === 'callout' && e.what === 'mending') heard.push(k);
+  }
+  assert.equal(mended, 1);
+  assert.equal(heard.length, 1);
+  assert.ok(heard[0] >= 90);
 });
 
 test('one pilot in the Starwake ends no war in fewer than five runs, their pilots pushing with them, and no other ship is held back', () => {

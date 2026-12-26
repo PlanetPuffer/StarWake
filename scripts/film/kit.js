@@ -37,7 +37,8 @@ export function sector(n = 9, changes = {}) {
 export function planet(biome, { n = 9, ...changes } = {}) {
   sector(n, changes);
   for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== biome; i++) {
-    for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyL' }));
+    key('KeyL');
+    key('KeyL', false);
     sw.advance(1 / 60);
   }
   if (sw.sim.terrain?.plan.biome !== biome) throw new Error(`no ${biome} planet`);
@@ -78,6 +79,8 @@ const mend = () => {
   for (const e of keeps ? [...sim.standing, ...fight.guns.guns.map((g) => g.ship)] : [fight.stands.tower]) if (e.alive) e.dmg.hull = e.dmg.hullMax;
 };
 export const keep = () => { keeps = true; for (const g of fight.guns.guns) g.ship.stun = 400; };
+/** Key `code` pressed, or let go. */
+export const key = (code, down = true) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
 /** On, your ship parked, till `done()`; throws past `most` seconds. */
 export function until(done, most = 200) {
   let t = 0;

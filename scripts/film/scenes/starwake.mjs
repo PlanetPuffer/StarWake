@@ -1,9 +1,8 @@
 // The Starwake flown: from its pilot's seat and from near, its wake behind it, a mate mending in it, missiles that lose it
 // there, a fight, its hull hurt with its plates open, and mending. For a change to how that ship flies or looks.
-import { f, inShip, nose, point, run, say, sector, sim, steer, sw, v } from '../kit.js';
+import { f, inShip, key, nose, point, run, say, sector, sim, steer, sw, v } from '../kit.js';
 
 const KIT = { primary: 'pulse', secondaries: ['seeker', 'swarm', 'penetrator', 'mines'], shield: 'standard', modules: ['repair', 'drone', 'overdrive'] };
-const key = (code, down = true) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
 const calm = () => { for (const e of sim.enemies) if (!e.mount) e.alive = false; };
 /** The way it faced as the scene began: the cameras stand by it, so the ship turns in the picture and not the sky. */
 let set, course;
@@ -27,7 +26,8 @@ function fly({ side = 'compact', n = 9, seed = 77, seconds = 7, by = 0, ...chang
   set = f.quaternion.clone();
 }
 /** Its nose brought to `yaw` and `pitch` radians off its course, level, so the star stays on its back. */
-const veer = (yaw, pitch = 0) => { const q = course.clone(), Q = q.constructor; sw.aim.reset(q.premultiply(new Q().setFromAxisAngle(v(0, 1, 0), yaw)).multiply(new Q().setFromAxisAngle(v(1, 0, 0), pitch))); };
+const about = (x, y, angle) => course.clone().setFromAxisAngle(v(x, y, 0), angle);
+const veer = (yaw, pitch = 0) => sw.aim.reset(course.clone().premultiply(about(0, 1, yaw)).multiply(about(1, 0, pitch)));
 /** Weaving either side of its course, `wide` radians. */
 const bank = (t, wide) => veer(wide * Math.sin(t * 0.9), 0.1 * Math.cos(t * 0.7));
 /** A place by the ship: behind it, over it and to its right, by the way it faced as the scene began. */

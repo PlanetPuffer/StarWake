@@ -38,8 +38,8 @@ const spec = (design, primary, secondaries, more = {}) => ({
   secondaries: secondaries.map((id) => id && { id, charges: chargesOf(design, id) }), ...more,
 });
 const triangles = (built) => built.geometry.attributes.position.count / 3 + built.flames.index.count / 3;
-const slotsOf = (design, group) => SHIPS[design]?.slots[group][1] ?? { secondary: 4, module: 3 }[group]; // (the Starwake comes with every slot open)
-const chargesOf = (design, id) => statsFor(id, 5).charges + (SHIPS[design]?.traits.find((t) => t.charges)?.charges ?? 0);
+const slotsOf = (design, group) => SHIPS[design].slots[group][1];
+const chargesOf = (design, id) => statsFor(id, 5).charges + (SHIPS[design].traits.find((t) => t.charges)?.charges ?? 0);
 /** The heaviest loadout `design` can carry, near or far, as [primary, secondaries]: each weapon's triangles in each seat, and the most the seats add up to (a weapon is in one at a time). */
 function heaviest(design, fine) {
   const most = slotsOf(design, 'secondary'), size = (primary, list, slot) => {

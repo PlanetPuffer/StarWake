@@ -46,6 +46,9 @@ export function buildSave(name, keys, savedAt = Date.now()) {
   return { format: SAVE_FORMAT, version: SAVE_VERSION, name, savedAt, keys };
 }
 
+/** Whether the game in `keys` has anything to lose: one with nothing banked yet is not worth an autosave (a fresh port must not overwrite a good one). */
+export const worthSaving = ({ progress: p }) => (p?.best ?? 0) > 0 || (p?.credits ?? 0) > 0 || (p?.bestGiven ?? 0) > 0 || Boolean(p?.voyage?.ship);
+
 const no = (message) => ({ ok: false, message });
 
 /** Check a parsed save object: `{ ok: true, save }` with a clean copy, or `{ ok: false, message }` in plain words. */

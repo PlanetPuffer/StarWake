@@ -175,7 +175,7 @@ import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batterie
 import { RACK_SOURCE, createRack, createRackState, grownSet } from './rack.js';
 import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
-import { NO_AIR, asking, killsOf, aboutRival, mayNotice, noticed } from './voices/facts.js';
+import { NO_AIR, asking, killsOf, aboutRival, noticed } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
@@ -2651,7 +2651,6 @@ export function createSim({
     const mend = (s) => {
       if (!s.alive || !inTrail(trail, s.flight.position, shotRadius(s), time) || !mendIn(trail, s, time, dt)) return;
       emit({ type: 'trailMend', id: s.id, pos: s.flight.position.clone() });
-      if (s.mate && mayNotice(sim)) callout('mending', [s]);
     };
     for (const w of sim.wing) mend(w);
     for (const f of sim.freighters) mend(f);
@@ -9480,6 +9479,7 @@ export function createSim({
     if (ability?.active > 0 && loadout.abilities?.[ship.side]?.id !== ability.id) endAbility();
     armAboard(ship, loadout, consumables, dmg.hull);
     player.dmg.shield = Math.min(player.dmg.shield, dmg.shield);
+    player.dmg.mendWait = dmg.mendWait;
     player.secondaries = player.secondaries.map((s) => fittedBefore(secondaries, s) ?? Object.assign(s, { charges: 0 }));
     player.modules = player.modules.map((m) => fittedBefore(modules, m) ?? Object.assign(m, { cooldown: m.stats.cooldown }));
     const a = player.ability;

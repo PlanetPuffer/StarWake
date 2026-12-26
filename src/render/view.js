@@ -169,7 +169,7 @@ export function* buildView(sim, gfx, base = null) {
   const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects) : null;
   let wake = sim.trail ? createTrailView(root) : null; // the Starwake's, or made once one is boarded in mid-sector
   const drawWake = (alpha) => {
-    if (sim.trail) (wake ??= createTrailView(root)).update(sim, actors.meshOf(sim.player), alpha, gfx.quality);
+    if (sim.trail) (wake ??= createTrailView(root)).update(sim, actors.meshOf(sim.player), alpha, gfx.quality, slid);
     else wake?.hide();
   };
   if (sim.smoke && sim.enemies.some((e) => e.role === 'smokegun')) yield* smoke.ready();
@@ -199,6 +199,7 @@ export function* buildView(sim, gfx, base = null) {
   let warping = false;
   let alone = false; // in the tunnel, the sector out of sight
   const heading = forwardOf(sim.player.flight.quaternion, new THREE.Vector3()); // the way your ship came in, and then the way it goes out
+  const slid = new THREE.Vector3(); // from where it is to where it is drawn, as it drops out of a jump
 
   const rig = createChaseRig();
   const closeRoll = createCloseRoll(), sight = new THREE.Vector3();
@@ -273,13 +274,14 @@ export function* buildView(sim, gfx, base = null) {
     boostT += ((player.alive && player.flight.boosting ? 1 : 0) - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
     const outside = sim.opening?.phase === 'warp' ? player.landing.cap : null; // a fleet battle's opening: your capital seen dropping out of warp
     if (p) p.visible = player.alive && !outside; // aboard it, out of sight until the cut to its bay
+    slid.copy(heading).multiplyScalar(-jump.back);
     if (outside) {
       const foe = sim.capitals.find((c) => c !== outside) ?? outside;
       openingShot(camera, outside.flight.position, outside.flight.quaternion, outside.plan.length, foe.flight.position);
     } else if (player.alive && p) {
       if (jump.back > 0) { // dropping out of the jump, your wing with you: only the drawing, as any ship's arrival (see arrival.js)
-        p.position.addScaledVector(heading, -jump.back);
-        for (const mate of sim.wing) actors.meshOf(mate)?.position.addScaledVector(heading, -jump.back);
+        p.position.add(slid);
+        for (const mate of sim.wing) actors.meshOf(mate)?.position.add(slid);
       }
       updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov, sim.ship.id);
       if (solids && aloft === false) aloft = openBehind(camera, p.position, solids.clear) === 1; // till it is well off the strip the deck is no wall behind it

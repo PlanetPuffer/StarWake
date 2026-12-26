@@ -12,7 +12,7 @@ import { Vector3 } from 'three';
 export const TRAIL = Object.freeze({ life: 6, every: 0.05, points: 122, from: 0.4, opens: Object.freeze([0.5, 3]), to: 9, mend: 0.03, tip: Object.freeze([7.4, -0.1, 6]) });
 
 /** Two points further apart than this are no path flown (a blink): no band between them. */
-const JUMP = 40;
+export const JUMP = 40;
 /** A friend is told of again (`trailMend`) this long after it last left the wake at the least. */
 const AGAIN = 8;
 

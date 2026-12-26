@@ -34,7 +34,7 @@ const RETRY = 0.25;
 const FRESH = 0.1;
 
 const SEEN = new Set(['oath', 'pilotArrive', 'pilotDown', 'aceArrive', 'reaverArrive', 'explode', 'wingDown', 'playerDestroyed', 'riderFuse',
-  'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff']);
+  'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'trailMend']);
 const UNITS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 /** A count in words; past ninety-nine, "a hundred and more". */
@@ -360,6 +360,17 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     if (foe) later(SWEAR_AFTER, 20, () => !foe.ship.alive || squadSays('swear', voices().filter((x) => x === w), foe.ship.pilot));
   }
 
+  /** Mate `id` has begun to mend in the Starwake's wake: they say so. */
+  function mended(id) {
+    if (mayNotice(sim)) due('mending', () => {
+      const from = voices().filter((w) => w.id === id);
+      if (from.length === 0 || !mayNotice(sim)) return true;
+      const line = noticed(sim, sim.radio.say({ what: 'mending', from, is: asking({ sim, air }) }, sim.time));
+      if (line) emit({ type: 'callout', ...line });
+      return Boolean(line);
+    });
+  }
+
   /** Capital ship `cap` has something to say of the Starwake, under its own name: yours or theirs (none of the Bloom's speaks). */
   function seesYou(cap) {
     sighted.add(cap);
@@ -431,6 +442,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
       }
       case 'oath': return swore(ev);
       case 'wingDown': return mateDown(ev);
+      case 'trailMend': return mended(ev.id);
       case 'playerDestroyed': return youDown(ev.by);
       default: { // riderFuse
         const w = sim.wing.find((x) => x.id === ev.host);

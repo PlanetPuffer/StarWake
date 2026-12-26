@@ -2,7 +2,7 @@
 // Two bright strands in a haze, with a faint dark lip that holds the edge on bright ice and cloud; on Low, one thin line
 // a side. From far away it is what everyone knows the ship by, so it is never drawn thinner than a few pixels.
 import * as THREE from 'three';
-import { TRAIL, slotOf } from '../sim/trail.js';
+import { JUMP, TRAIL, slotOf } from '../sim/trail.js';
 
 const NEAR = 6;     // it is gone this near your eye, so flying back through it never fills the screen
 const DEEP = 1.9; // how much deeper its colour is than the ship's lamps'
@@ -21,6 +21,8 @@ void main() {
   vec3 a = right ? r0.xyz : l0.xyz, b = right ? r1.xyz : l1.xyz, c = right ? r2.xyz : l2.xyz, d = right ? r3.xyz : l3.xyz;
   if (r1.w > 0.5) a = b;
   if (r3.w > 0.5) d = c;
+  vec3 slid = modelMatrix[3].xyz; // see update
+  a += slid; b += slid; c += slid; d += slid;
   float age = max(0.0, uTime - (far ? l2.w : l1.w));
   vec3 at = far ? c : b, way = far ? d - b : c - a, eye = cameraPosition - at;
   float off = length(eye), wide = age < ${OPENS.toFixed(2)} ? mix(${TRAIL.from.toFixed(2)}, ${WIDE.toFixed(2)}, age / ${OPENS.toFixed(2)}) : mix(${WIDE.toFixed(2)}, ${TRAIL.to.toFixed(2)}, min(1.0, (age - ${OPENS.toFixed(2)}) / ${(TRAIL.life - OPENS).toFixed(2)}));
@@ -52,7 +54,10 @@ void main() {
 
 const _tip = new THREE.Vector3();
 
-/** The wake in `group`: `update(sim, mesh, alpha, quality)` each frame, `mesh` the ship as it is drawn; `hide()` while no Starwake flies. */
+/**
+ * The wake in `group`: `update(sim, mesh, alpha, quality, slid)` each frame, `mesh` the ship as it is drawn, `slid` from where
+ * it is (as it drops out of a jump: its wake slides in with it); `hide()` while no Starwake flies.
+ */
 export function createTrailView(group) {
   const data = new Float32Array((MOST + 3) * RECORD), buffer = new THREE.InstancedInterleavedBuffer(data, RECORD).setUsage(THREE.DynamicDrawUsage);
   const geometry = new THREE.InstancedBufferGeometry(), corners = [], index = [];
@@ -92,7 +97,7 @@ export function createTrailView(group) {
   const head = new Float64Array(6);
   return {
     mesh,
-    update({ trail, time, player }, ship, alpha, quality) {
+    update({ trail, time, player }, ship, alpha, quality, slid) {
       const now = time - (1 - alpha) / 60, { at, born, cut, last } = trail, size = TRAIL.points;
       mesh.visible = trail.count > 0;
       if (!mesh.visible) return;
@@ -107,13 +112,15 @@ export function createTrailView(group) {
       } else buffer.addUpdateRange((n + 1) * RECORD, 2 * RECORD);
       let drawn = n;
       if (!trail.broken && ship) {
-        slotOf(ship, -1, _tip).toArray(head, 0);
-        slotOf(ship, 1, _tip).toArray(head, 3);
-        put(n, head, 0, now, n === 0 ? 1 : cut[last]);
+        slotOf(ship, -1, _tip).sub(slid).toArray(head, 0);
+        slotOf(ship, 1, _tip).sub(slid).toArray(head, 3);
+        const l = last * 6, far = Math.hypot(head[0] - at[l], head[1] - at[l + 1], head[2] - at[l + 2]) > JUMP;
+        put(n, head, 0, now, n === 0 || far ? 1 : cut[last]);
         drawn++;
       }
       data.copyWithin((drawn + 1) * RECORD, drawn * RECORD, (drawn + 1) * RECORD); // and the last twice
       buffer.needsUpdate = true;
+      mesh.position.copy(slid);
       geometry.instanceCount = Math.max(0, drawn - 1);
       material.uniforms.uTime.value = now;
       material.uniforms.uThin.value = quality === 'low' ? 1 : 0;

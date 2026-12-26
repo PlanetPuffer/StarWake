@@ -56,7 +56,7 @@ import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
 import { FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
-import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, writeAll } from './platform/savefmt.js';
+import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, worthSaving, writeAll } from './platform/savefmt.js';
 import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { createArrivalEar, createJumpEar } from './audio/arrivals.js';
@@ -198,8 +198,6 @@ let leaving = false; // a loaded save is about to reload the page: nothing may w
 
 /** The game as it stands in storage, as a save named `name`. */
 const currentSave = (name) => buildSave(name, readAll(backing, 'starwake'));
-/** A game with nothing banked yet is not worth an autosave (a fresh port must not overwrite a good one). */
-const worthSaving = (keys) => (keys.progress?.best ?? 0) > 0 || (keys.progress?.credits ?? 0) > 0;
 
 /** Write the Autosave: after each run, and (sendBeacon) when the page closes with progress this page made. */
 function autosave(beacon = false) {

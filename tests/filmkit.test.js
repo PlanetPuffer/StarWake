@@ -8,7 +8,7 @@ import { load, parse } from '../scripts/film/film.mjs';
 import { laidOut, layout, sceneAt } from '../scripts/studio/round.mjs';
 
 const scenes = fileURLToPath(new URL('../scripts/film/scenes', import.meta.url)), OPTS = { guns: 'popup,flakbattery', near: true };
-const BUILTIN = new Set(['if', 'for', 'while', 'switch', 'return', 'function', 'catch', 'Math', 'Array', 'Object', 'Boolean', 'Number', 'Error', 'set', 'fly', 'eye', 'at']);
+const BUILTIN = new Set(['if', 'for', 'while', 'switch', 'return', 'function', 'catch', 'Math', 'Array', 'Object', 'Boolean', 'Number', 'Error', 'Set', 'set', 'fly', 'eye', 'at']);
 
 for (const file of readdirSync(scenes).filter((f) => f.endsWith('.mjs'))) {
   test(`${file} loads, its scenes are whole, and it names only what it has`, async () => {
