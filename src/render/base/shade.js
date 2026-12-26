@@ -3,7 +3,7 @@
 // GPU (ground.js).
 
 /** Half the map's side, in units; its side and its cells. */
-export const HALF = 576, GRID = 1024;
+export const HALF = 720, GRID = 1280;
 const CELL = (2 * HALF) / GRID, NOTHING = -1e6;
 /** The ways looked, and how far along each. */
 export const LOOKS = 8, REACH = Object.freeze([2.2, 4.5, 8, 13, 21]);

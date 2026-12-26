@@ -39,8 +39,8 @@ const YOURS_FOR = 1;
 
 /** A field gun: one straight shot `every` so often (s) at what is on the ground. */
 export const FIELD_GUN = Object.freeze({ reach: 380, every: 3, damage: 32, speed: 420 });
-/** A siege mortar on your side lobs a shell `every` so often (s), which flies at `speed` over the ground, for `least` seconds at least, up over the straight line by `lob` for each second of it, or by `over` where the tower stands between. It is for a squad as it gathers: it takes whom the most of theirs stand within its `blast` of, and does `share` of its damage to those you have not hit. */
-export const SIEGE = Object.freeze({ reach: 700, near: 60, every: 6, damage: 45, share: 0.3, blast: 36, speed: 150, least: 2, lob: 28, over: 300 });
+/** A siege mortar on your side lobs a shell `every` so often (s), which flies at `speed` over the ground, for `least` seconds at least, up over the straight line by `lob` for each second of it, or by `over` where the tower stands between. It is for a squad as it gathers, and reaches every landing ground from anywhere in the yard: it takes whom the most of theirs stand within its `blast` of, and does `share` of its damage to those you have not hit. */
+export const SIEGE = Object.freeze({ reach: 830, near: 60, every: 6, damage: 45, share: 0.3, blast: 36, speed: 150, least: 2, lob: 28, over: 300 });
 /** What is shelled asks for smoke for this long after a hit (s); its cloud's middle hangs this far over it. */
 const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.most;
 

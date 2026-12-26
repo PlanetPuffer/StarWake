@@ -8,7 +8,7 @@ import { baseAct, breakAt } from '../src/sim/base.js';
 import { GUNS } from '../src/sim/baseguns.js';
 import { DEFENCES } from '../src/sim/base.js';
 import { brink } from '../src/gen/baseplan.js';
-import { HALF } from '../src/render/base/ground.js';
+import { HALF } from '../src/render/base/shade.js';
 import { VIEW, baseMapModel, hitsOf, mendButton, nearest } from '../src/ui/basemodel.js';
 import { createBaseVisit } from '../src/ui/basevisit.js';
 import { createBaseMap } from '../src/ui/basemap.js';

@@ -6308,7 +6308,7 @@ export const SCENARIOS = {
         return k.phase + ', ' + sim.baseFight.vehicles.length + ' vehicles';
       })()` }, { shot: 'spotted' },
       { call: `(() => {
-        const { sim } = starwake, { driven } = sim.baseFight, [tank] = driven.setDown('west', { x: -424, z: 8 }), f = sim.player.flight;
+        const { sim } = starwake, { driven } = sim.baseFight, [tank] = driven.setDown('west', { x: -556, z: 12 }), f = sim.player.flight;
         tank.ship.flight.position.set(-150, tank.ship.flight.position.y, 4);
         tank.lane.points.length = tank.next = 1;
         for (const e of sim.enemies) if (e !== tank.ship && !e.friendly) e.alive = false;

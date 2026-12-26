@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { DT, controls } from './simkit.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 import { DEFENCES, ZONES } from '../src/sim/base.js';
-import { BASTION, DOME_REACH, LEVEL, SPOTS, offWall } from '../src/gen/baseplan.js';
+import { BASTION, DOME_REACH, LANDINGS, LEVEL, SPOTS, offWall } from '../src/gen/baseplan.js';
 import { BASE_REPAIR, REPAIR } from '../src/sim/groundcrew.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { BASE_FIRE, FLAK_GROUND, GUNS, LEVEL_FIRE, LEVEL_HULL, SIEGE, SPOTTED_FIRE, SPOTTED_FOR, foeOf } from '../src/sim/baseguns.js';
@@ -390,7 +390,7 @@ test('your repair rig mends the guns of your base, those on the wall from its fo
 });
 
 test("your guns hit a dropship or a vehicle hardest for a while after you have hit it, and a flier as hard as ever", () => {
-  const sim = baseSim({ quiet: true, base: baseWith({}, { free: false }) }), [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }).map((v) => hold(v.ship)), flier = foeAt(sim, 'hegemony', true, 400, 200).ship;
+  const sim = baseSim({ quiet: true, base: baseWith({}, { free: false }) }), [tank] = sim.baseFight.driven.setDown('east', LANDINGS[0]).map((v) => hold(v.ship)), flier = foeAt(sim, 'hegemony', true, 400, 200).ship;
   const lost = (e, from) => {
     const had = layers(e);
     sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 14, 0)), vel: new Vector3(0, -900, 0), damage: 100, life: 1, radius: 1, ...from });
@@ -431,9 +431,13 @@ test('your repair rig mends the tower from its foot, a part of its hull a charge
   assert.ok(left() > 0.86 && left() < 0.88 && rig.ai.left === 4, `${left()}`);
 });
 
+test('a siege mortar anywhere in the yard reaches every landing ground', () => {
+  for (const s of SPOTS.filter(({ zone }) => zone === 'inside')) for (const l of LANDINGS) assert.ok(Math.hypot(s.x - l.x, s.z - l.z) + 30 < SIEGE.reach, `${s.id} to the ${l.id}`);
+});
+
 test('a siege mortar shells a squad where the most of it stands, and hurts all of it though you have hit none', () => {
   const sim = baseSim({ quiet: true, base: baseWith({ i4: 'mortar' }, { free: false }) }), mortar = gunAt(sim, 'i4'); // the tower stands between: it goes over
-  const lone = foeAt(sim, 'hegemony', false, 300, 110), squad = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }).map(({ ship }) => hold(ship));
+  const lone = foeAt(sim, 'hegemony', false, 300, 110), squad = sim.baseFight.driven.setDown('east', LANDINGS[0]).map(({ ship }) => hold(ship));
   lone.ship.ofLanding = true;
   assert.ok(lone.at.distanceTo(mortar.flight.position) < squad[0].flight.position.distanceTo(mortar.flight.position), 'the lone one is nearer');
   const held = [lone, ...squad.map((ship) => ({ ship, at: ship.flight.position.clone() }))];
