@@ -959,4 +959,26 @@ Rulings:
 - **Shot down, a vehicle lies where it was hit** (`fallen.js` `LIES`): the three largest pieces of its own hull, black, on the ground, burning and smoking for 26 s, so gone before
   the next squad comes by. Scenery: nothing meets it. Hurt, it smokes and burns as ships do. A tank's gun is heard as a shell, a siege gun's as a mortar, a flak tank's as flak.
 - **All that comes is built in the jump** (`basefight.js` `brings`, `raidersahead.js`), so nothing is built mid-fight.
+- **Balance**, 16 fights a row beside main on the same seeds; main first, then this. Every limit in `basebands*` holds as it was. Tuned: the flak's shell 11 to 8, the
+  dropship's hull 1.75 to 2.1 (without it everything built, alone, destroyed 58% at sector 8, over its 55).
 
+| Hands, base, sector | Won of 16 | Length (s) | Destroyed by the base | Tower left | Broken |
+|---|---|---|---|---|---|
+| Average, the two free guns, 5 | 16, 16 | 144, 149 | 5, 6% | 98, 96% | 0.9, 0.4 |
+| Weak, usual, 5 | 15, 16 | 157, 174 | 18, 18% | 93, 95% | 1.6, 1.3 |
+| Weak, usual, 8 | 16, 14 | 237, 266 | 29, 36% | 78, 68% | 1.9, 2.7 |
+| Weak, usual, 12 | 16, 16 | 321, 337 | 36, 50% | 85, 83% | 2.4, 2.9 |
+| Average, usual, 5 | 16, 16 | 144, 150 | 5, 4% | 100, 100% | 0.8, 0.8 |
+| Average, usual, 8 | 16, 16 | 213, 225 | 10, 19% | 83, 83% | 1.4, 1.4 |
+| Average, usual, 12 | 16, 16 | 290, 299 | 27, 23% | 86, 86% | 2.4, 2.3 |
+| Good, usual, 5 | 16, 16 | 141, 140 | 5, 3% | 100, 100% | 0.4, 0.1 |
+| Good, usual, 8 | 16, 16 | 199, 202 | 2, 1% | 88, 89% | 0.8, 1.2 |
+| Good, usual, 12 | 16, 16 | 263, 266 | 3, 11% | 89, 88% | 1.6, 1.7 |
+| Average, everything, 8 | 16, 16 | 207, 214 | 31, 34% | 93, 93% | 0.4, 0.4 |
+| Average, everything, 12 | 16, 16 | 278, 286 | 29, 36% | 92, 93% | 1.1, 0.9 |
+| Nobody firing, everything, 8 | 0, 0 | | 47, 50% | 0, 0% | 4.6, 4.6 |
+| Nobody firing, everything, 12 | 0, 0 | | 35, 34% | 0, 0% | 4.4, 4.5 |
+
+- **Cost**: 4,840 to 6,718 triangles near, 2,128 to 2,902 far. `gpuframe` on High at the fight's fullest: 7.3 ms from over the strip, 8.5 from over the town (main 7.4, 8.6). Seen from
+  the side away from the sun on the pale landing ground: 4 to 14% near black, L* 44 to 60, 14 to 21 off the ground's own tone (a convoy's floor is 15: the Compact's tank and
+  siege gun are at it).
