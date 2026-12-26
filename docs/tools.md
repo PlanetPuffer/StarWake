@@ -110,7 +110,8 @@ whole. Each tool's own header says more.
   file that holds only its scenes (`scripts/film/scenes/`: `basefight`, `cairn-tour`, `ground-guns`, `starwake`; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
   way up in the picture). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
-  under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`.
+  under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
+  (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits).
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
   poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
