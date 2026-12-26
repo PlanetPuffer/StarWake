@@ -71,7 +71,7 @@ import { createSwarmEar } from './audio/swarmear.js';
 import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
-import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, scoreText, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
@@ -93,6 +93,7 @@ import { createRouteScreen } from './ui/route.js';
 import { createBaseVisit } from './ui/basevisit.js';
 import { createBay } from './ui/bay.js';
 import { createFrameStats, probeText } from './ui/perf.js';
+import { scoreText } from './ui/figures.js';
 
 const AFAR = { least: 0.3 }; // a jump away, or what a boss or a capital does, is heard at least this loud however far
 const TELL = { least: 0.5 }; // a creature's warning, at least this
@@ -484,6 +485,12 @@ function route(ev, cleared, arrivals) {
     case 'callout': if (ev.hail) audio.hail(ev.side); break;
     case 'recording': audio.recording(); break;
     case 'shieldDown': audio.shieldDown(); break;
+    case 'standDown': audio.explosion(ev.kind === 'wall' ? 4 : 6, heard(ev.pos)); break;
+    case 'baseFell':
+      timers = [];
+      passage = null;
+      finishRun();
+      break;
     case 'playerDestroyed':
       timers = []; // nothing still waiting (the gate's message, a leg's swap) talks over the death
       passage = null;
@@ -518,7 +525,8 @@ function route(ev, cleared, arrivals) {
     case 'decoysOut': case 'flaresOut': audio.swarm(0, heard(ev.pos)); break; // rockets leaving; flares' pops are flares'
     case 'broadsideHit': audio.broadsideHit(heard(ev.pos)); break;
     case 'coreExposed': case 'capitalDown': case 'capitalFinished': audio.section(heard(ev.pos, FULL)); break;
-    case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
+    case 'towerDown': audio.section(heard(ev.pos, FULL)); audio.lost(); break;
+    case 'baseBlast': case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
     case 'capitalBreak': audio.capitalBreaks(heard(ev.sections[0].position, FULL)); break; // she comes apart
     case 'shellStrike': audio.explosion(1.5); break; // a capital's shell, passing you: on you, so in the middle
     case 'bossWarning': audio.inbound(ev.side); break;
@@ -1759,6 +1767,7 @@ const screens = createScreens(document.getElementById('screen'), {
   onEndRun: () => (takeoff && !visit ? turnBack() : finishRun()),
   onContinue: () => leaveRunOver('shop'),
   onCapital: () => leaveRunOver('capital'),
+  onBase: () => leaveRunOver('cairn'),
   onChooseSide(id) {
     takeSide(id);
     openHangar();

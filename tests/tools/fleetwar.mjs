@@ -25,12 +25,12 @@
 // beside it, never beside `unaided`, to see what flying is worth. `--mates 0` and `--no-rivals` leave out either squadron. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
 // takes 5 to 15 seconds.
 import { spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SHELL_DAMAGE } from '../../src/sim/broadside.js';
 import { CAPITAL_PARTS } from '../../src/sim/capitalstate.js';
+import { tuned } from './tuned.mjs';
 
 const args = process.argv.slice(2), opts = {};
 for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[++i];
@@ -54,24 +54,6 @@ async function main() {
   }));
   if (at !== root) rmSync(at, { recursive: true });
   for (const row of rows) report(row, flights.filter((f) => f.row === row).map((f) => f.result));
-}
-
-/** A copy of the source and tests with `sets`' constants (`{ file: { NAME: value } }`) in it. */
-function tuned(sets) {
-  const at = mkdtempSync(join(tmpdir(), 'fleetwar-'));
-  for (const dir of ['src', 'tests', 'package.json']) cpSync(join(root, dir), join(at, dir), { recursive: true });
-  symlinkSync(join(root, 'node_modules'), join(at, 'node_modules'));
-  for (const [file, values] of Object.entries(sets)) {
-    const path = join(at, 'src/sim', file);
-    let text = readFileSync(path, 'utf8');
-    for (const [name, value] of Object.entries(values)) {
-      const line = new RegExp(`^(export )?const ${name} = [^;]*;`, 'm');
-      if (!line.test(text)) throw new Error(`no ${name} in ${file}`);
-      text = text.replace(line, `$1const ${name} = ${JSON.stringify(value)};`);
-    }
-    writeFileSync(path, text);
-  }
-  return at;
 }
 
 const one = (at, spec) => new Promise((done, fail) => {

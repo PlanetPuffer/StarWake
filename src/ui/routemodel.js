@@ -2,7 +2,7 @@
 // no card can be chosen and nothing bought until the cards have faded in (so a click or key held over from the gate
 // does nothing).
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
-import { BOSS_NAMES, CAPITAL_NAMES, scoreText, signedText } from './hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES } from './hud.js';
 import { TWISTS, bountyFor } from '../sim/twists.js';
 import { SIDES } from '../sim/sides.js';
 import { ITEMS, itemFor } from '../sim/arsenal.js';
@@ -13,6 +13,7 @@ import { capitalOf } from '../sim/yourcapital.js';
 import { battleDesign } from '../sim/battle.js';
 import { battlePay, bossPay } from '../sim/bosspay.js';
 import { INCURSION_PAY, bloomHeld } from '../sim/territory.js';
+import { scoreText, signedText } from './figures.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen… */
 export const ROUTE_DELAY = 1.5;

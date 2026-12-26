@@ -9,11 +9,27 @@ import { hostile } from './sides.js';
 import { FLAK_WALL, POPUP, SMOKE_GUN } from './groundguns.js';
 import { ROCKETS } from './groundcrew.js';
 import { gunPoint, pivotPoint, reachLeft, turnPivot } from './pivots.js';
+import { shipHit } from './boss.js';
 import { SMOKE_BOMB, SMOKE_TELL, inSmoke, mayBeSent, sendTo } from './smoke.js';
 
 /** What a defence's level (I, II, III) makes of its hull, and of its fire. */
 export const LEVEL_HULL = Object.freeze([1, 1.25, 1.5]);
 export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
+/**
+ * What a hit by a gun of your base's does to a dropship or a vehicle of the attack: this much of its damage, the one number for all of them
+ * (their armour is made for it), so that the base alone never holds; and this much for SPOTTED_FOR seconds after you hit it: they
+ * lay on what you shoot, so the base does its part beside you and little without you (the design's §4 limits: tests/basebands.test.js). A flier takes it whole.
+ */
+export const BASE_FIRE = 0.05;
+export const SPOTTED_FIRE = 0.65;
+export const SPOTTED_FOR = 8;
+/** Of one hit by `gun` on `e`: a siege mortar's shell on what is on the ground does `SIEGE.share` whoever has hit them. */
+export const baseFire = (e, now, gun = null) => (isSpotted(e, now) ? SPOTTED_FIRE : gun?.role === 'mortar' && e.grounded ? SIEGE.share : BASE_FIRE);
+const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by you: `spottedAt` undefined, and no time is near it)
+/** Whether your base's guns lay on `e` now, a dropship or a vehicle of the attack that you hit a moment ago: what the HUD marks. */
+export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(e, now);
+/** One you have hit counts as this much of its distance to a gun that picks a foe: they turn to it. */
+const SPOTTED_NEAR = 0.25;
 /** A gun looks for a foe this often (s). */
 export const LOOK = 0.5;
 /** A gun stays on a foe you are shooting while it was hurt this lately (s). */
@@ -21,22 +37,22 @@ const YOURS_FOR = 1;
 
 /** A field gun: one straight shot `every` so often (s) at what is on the ground. */
 export const FIELD_GUN = Object.freeze({ reach: 380, every: 3, damage: 32, speed: 420 });
-/** A siege mortar on your side lobs a shell `every` so often (s), which flies at `speed` over the ground, for `least` seconds at least, up over the straight line by `lob` for each second of it. */
-export const SIEGE = Object.freeze({ reach: 700, near: 60, every: 6, damage: 45, blast: 24, speed: 150, least: 2, lob: 28 });
+/** A siege mortar on your side lobs a shell `every` so often (s), which flies at `speed` over the ground, for `least` seconds at least, up over the straight line by `lob` for each second of it, or by `over` where the tower stands between. It is for a squad as it gathers: it takes whom the most of theirs stand within its `blast` of, and does `share` of its damage to those you have not hit. */
+export const SIEGE = Object.freeze({ reach: 700, near: 60, every: 6, damage: 45, share: 0.3, blast: 36, speed: 150, least: 2, lob: 28, over: 300 });
 /** What is shelled asks for smoke for this long after a hit (s); its cloud's middle hangs this far over it. */
 const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.most;
 
 const OVERHEAD = Math.cos((70 * Math.PI) / 180);
-/** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it. The rest have no foe of their own. */
+/** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it; `straight`: its shots would meet the tower if it stood between; `fire`: what its shots are worth, 1 unless given; `fliers`: a flier counts as this many times as far off: it keeps them off you before it helps with a dropship. The rest have no foe of their own. */
 export const GUNS = Object.freeze({
-  flak: { air: true, ground: false, reach: 650, up: OVERHEAD },
-  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach },
-  popup: { air: true, ground: true, reach: POPUP.reach },
-  mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near },
-  rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach },
-  battery: { air: true, ground: false, reach: 600 },
-  flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach },
-  beamtower: { air: true, ground: true, reach: 650 },
+  flak: { air: true, ground: false, reach: 650, fire: 8, fliers: 0.35, up: OVERHEAD, straight: true },
+  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true, fire: 11 },
+  popup: { air: true, ground: true, reach: POPUP.reach, straight: true, fire: 12, fliers: 0.35 },
+  mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near, fire: 6 },
+  rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, fire: 20 },
+  battery: { air: true, ground: false, reach: 600, fire: 3 },
+  flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach, straight: true, fire: 3 },
+  beamtower: { air: true, ground: true, reach: 650, straight: true, fire: 2 },
 });
 /** What a gun is at while it stays on whom it is on. */
 const HOLDS = new Set(['rise', 'aim', 'light', 'set', 'fire']);
@@ -52,18 +68,22 @@ function mayTake(ship, e) {
   return d <= g.reach && !(d < g.near) && (g.up === undefined || _rel.dot(ship.up) > g.up * d);
 }
 
+/** How many of theirs on the ground a siege mortar's shell at `e` would reach. */
+const crowd = (e, sim) => sim.enemies.reduce((n, o) => n + (o.alive && o.ofLanding && o.grounded && o.flight.position.distanceTo(e.flight.position) < SIEGE.blast ? 1 : 0), 0) || 1;
+
 /**
- * Whom gun `ship` is on: the nearest foe it may take, but the one it is on while it is about to fire at them or while you
+ * Whom gun `ship` is on: the nearest foe it may take, one you have hit first (a siege mortar: where the most of them are), but the one it is on while it is about to fire at them or while you
  * are shooting them. Null with none.
  */
 export function foeOf(ship, sim) {
   const now = ship.ai.quarry, p = sim.player;
   if (now && mayTake(ship, now) && (HOLDS.has(ship.ai.mode) || (p.alive && p.target === now && sim.time - now.hurtAt <= YOURS_FOR))) return now;
   let best = null, bestD = Infinity;
+  const { straight, fliers } = GUNS[ship.role], tower = straight ? sim.standing[0] : null;
   for (const e of sim.enemies) {
     if (!mayTake(ship, e)) continue;
-    const d = _rel.lengthSq();
-    if (d < bestD) [best, bestD] = [e, d];
+    const d = (_rel.length() * (spotted(e, sim.time) ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers)) / (ship.role === 'mortar' ? crowd(e, sim) ** 2 : 1);
+    if (d < bestD && !(tower && shipHit(tower, ship.flight.position, e.flight.position, 0, 1) !== null)) [best, bestD] = [e, d];
   }
   return best;
 }
@@ -87,11 +107,11 @@ export function siege(ship, sim, dt, helm) {
   ai.timer = SIEGE.every;
   return { ...helm.HOLD, act: 'siege' };
 }
-/** Where the shell of siege mortar `ship` for its foe comes down, into `out`; how long it flies (s). */
-export function siegeSpot(ship, from, out) {
+/** Where the shell of siege mortar `ship` for its foe comes down, into `out`: `{ flies (s), high (how far it rises over the straight line) }`. */
+export function siegeSpot(ship, from, out, tower) {
   const t = ship.ai.quarry.flight, flies = Math.max(SIEGE.least, t.position.distanceTo(from) / SIEGE.speed);
   out.copy(t.velocity).multiplyScalar(flies).add(t.position);
-  return flies;
+  return { flies, high: shipHit(tower, from, out, 0, 1) === null ? SIEGE.lob * flies : SIEGE.over };
 }
 
 /** A smoke gun lays a cloud over what of yours is being shelled (`ai.over`, see createBaseGuns), one cloud for the whole base at a time. */
@@ -131,17 +151,17 @@ export function fallTo(from, way, speed, to) {
  * The defences of `base` (as the save has it, sim/base.js) that stand whole, each at its spot, for `side`. `world`: `{ sim,
  * stand(role, x, y, z, yaw) (one of them made, its feet at that height), hull(ship, times) (its hull and shield grown so),
  * dome(ship, times) (a shield dome over it), growth (what the sector makes of their `hull` and `damage`: a wingman's half
- * rate, see wing.js wingGrowth) }`. `guns`, `[{ at, ship }]`, by their spot in the save; `broken`, the spots of
- * those lost in this fight.
+ * rate, see wing.js wingGrowth) }`. `guns`, `[{ at, ship }]`, by their spot in the save; the spots of those lost go
+ * onto `broken`.
  */
-export function createBaseGuns({ sim, stand, hull, dome, growth }, { base }) {
-  const guns = [], broken = [];
+export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broken }) {
+  const guns = [];
   for (const spot of SPOTS) {
     const thing = base.spots[spot.id], section = spot.zone === 'wall' ? base.walls[spot.id.slice(1)] : null;
     if (!thing || thing.broken || (spot.zone === 'wall' && (!section || section.broken))) continue;
     const ship = stand(thing.id, spot.x, standHigh(spot, section?.level), spot.z, Math.atan2(spot.x, spot.z) + Math.PI), i = thing.level - 1;
     hull(ship, LEVEL_HULL[i] * growth.hull);
-    Object.assign(ship.ai, { quarry: null, power: LEVEL_FIRE[i] * growth.damage, quick: LEVEL_FIRE[i] });
+    Object.assign(ship.ai, { quarry: null, power: LEVEL_FIRE[i] * (GUNS[thing.id]?.fire ?? 1) * growth.damage, quick: LEVEL_FIRE[i] });
     if (thing.id === 'generator') dome(ship, LEVEL_HULL[i] * growth.hull);
     guns.push({ at: spot.id, ship });
   }
@@ -150,8 +170,8 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base }) {
   /** The thing of yours nearest smoke gun `ship` that is being shelled and has no smoke over it. */
   function shelled(ship) {
     let best = null, bestD = SMOKE_FAR;
-    for (const e of sim.enemies) {
-      if (!e.friendly || !e.grounded || !e.alive || sim.time - e.hurtAt > SHELLED || inSmoke(sim.smoke, e.flight.position)) continue;
+    for (const list of [sim.enemies, sim.standing]) for (const e of list) {
+      if (!e.friendly || !e.grounded || !e.alive || e.stand?.kind === 'tower' || sim.time - e.hurtAt > SHELLED || inSmoke(sim.smoke, e.flight.position)) continue;
       const d = e.flight.position.distanceTo(ship.flight.position);
       if (d < bestD) [best, bestD] = [e, d];
     }
@@ -159,7 +179,7 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base }) {
   }
 
   return {
-    guns, broken,
+    guns,
     step(dt) {
       for (let i = guns.length - 1; i >= 0; i--) if (!guns[i].ship.alive) broken.push(guns.splice(i, 1)[0].at);
       for (due = Math.min(guns.length, due + (guns.length * dt) / LOOK); due >= 1; due--) {

@@ -4,13 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cardLines } from '../src/ui/routemodel.js';
 import { SOLO } from '../src/sim/sectormix.js';
-import { dockingFighters, phaseLabel, scoreText } from '../src/ui/hud.js';
+import { dockingFighters, phaseLabel } from '../src/ui/hud.js';
 import { bossPay } from '../src/sim/bosspay.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { fightersOf, raidSector, watch } from './capitalkit.js';
 import { turnSaid, newsSaid } from './messagekit.js';
 import { messageFor } from '../src/ui/messages.js';
+import { scoreText } from '../src/ui/figures.js';
 
 const card = { index: 0, environment: 'belt', planet: false, biome: null, boss: 'carrier', twist: null, mix: SOLO, territory: { kind: 'rival', sides: ['compact'] }, capital: 'meridian' };
 

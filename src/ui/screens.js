@@ -1,6 +1,5 @@
 // Title, side-choice, pause and run-summary screens. The markup lives in the page template so the title
 // shows while Three.js is still loading; this wires it up.
-import { scoreText } from './hud.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyOf, keyText } from '../input/bindings.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
 import { standingOf } from '../sim/progress.js';
@@ -8,6 +7,7 @@ import { PLAYABLE_SIDES, SIDES, standingText } from '../sim/sides.js';
 import { wornPaints } from '../gen/palettes.js';
 import { createControls } from './controls.js';
 import { createRunOver } from './runover.js';
+import { scoreText } from './figures.js';
 
 const keysOf = (...actions) => actions.map(keyText).join(' / ');
 
@@ -53,7 +53,7 @@ const PAUSE_SUB = 'Loadout changes apply at the next sector, or when you land';
 const LOSING_SUB = 'Ending the run now loses this battle';
 const GROUND_SUB = 'The run has not started: nothing is lost';
 
-export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onLoadout, onEndRun, onContinue, onCapital, onChooseSide, onBindings }) {
+export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onLoadout, onEndRun, onContinue, onCapital, onBase, onChooseSide, onBindings }) {
   const title = root.querySelector('#screen-title');
   const sub = root.querySelector('.screen-sub');
   const keys = root.querySelector('.keys');
@@ -96,7 +96,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
     const b = e.target.closest('button[data-side]');
     if (b) onChooseSide(b.dataset.side);
   });
-  const runOver = createRunOver(summary, { onContinue, onCapital });
+  const runOver = createRunOver(summary, { onContinue, onCapital, onBase });
   const inner = root.querySelector('.screen-inner');
 
   /** Lay the screen out as one of its five faces. */

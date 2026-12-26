@@ -611,7 +611,7 @@ function spotPoint(w, sim, out) {
     hullPoint(host, _b.set(...center).addScaledVector(_a.set(...open), MAW_STANDOFF), _b);
     out.set(s[0], s[1], s[2]).applyQuaternion(host.flight.quaternion).multiplyScalar(range).add(_b).addScaledVector(host.flight.velocity, SPOT_LEAD);
   } else out.set(s[0], s[1], s[2]).applyQuaternion(f.quaternion).multiplyScalar(range).add(f.position).addScaledVector(f.velocity, SPOT_LEAD);
-  if (sim.terrain) out.y = Math.max(out.y, sim.terrain.surfaceAt(out.x, out.z) + w.radius + LOW_CLEARANCE);
+  if (sim.terrain) out.y = Math.max(out.y, (sim.terrain.air ?? sim.terrain).surfaceAt(out.x, out.z) + w.radius + LOW_CLEARANCE);
   return out;
 }
 

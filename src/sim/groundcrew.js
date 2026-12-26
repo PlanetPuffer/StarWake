@@ -3,6 +3,7 @@
 // wing as the other ground guns do (groundguns.js preyOf); a rig fights nobody. What any ship aims by is ai.js's (its
 // HELM), which imports this file.
 import { Matrix4, Vector3 } from 'three';
+import { TOWN_FOOT } from '../gen/baseplan.js';
 import { FAN, REPAIR_RIG, RIG_TOOLS } from '../gen/shipkit/groundcrew.js';
 import { restAfter, spend } from './bossquarry.js';
 import { forwardOf } from './flight.js';
@@ -24,6 +25,13 @@ export const ROCKETS = Object.freeze({ reach: 650, rest: Object.freeze([2.5, 4])
  * of its hull a second for at most `most`, one of its `charges` a time. A hit stops it, and the charge is spent.
  */
 export const REPAIR = Object.freeze({ reach: 200, under: 0.9, calm: 3, open: 1, rate: 0.2, most: 5, charges: 5, looks: 0.1 });
+/**
+ * One of your base's, as REPAIR: it goes farther and is quicker about it, for a gun it is slow to is broken before it comes. It mends
+ * the tower too, from the foot of its terraces: once it is under `towerUnder` of its hull a charge gives it
+ * `tower` of it, over `most`, and no hit on it stops that.
+ */
+export const BASE_REPAIR = Object.freeze({ ...REPAIR, reach: 320, calm: 1, rate: 0.4, tower: 0.08, towerUnder: 0.8 });
+const repairOf = (ship) => (ship.friendly ? BASE_REPAIR : REPAIR);
 
 const POD = 4, TURNS = [1, 0, 2]; // four rockets a pod; the pods take turns, the middle one first
 const SPARKS = 4;       // sprays of sparks a second from a rig's torches
@@ -203,12 +211,13 @@ export function rocketOf(ship, from, way) {
 /** A repair rig's state: `open` how far it is open (0 shut to 1 at work), `patient` whom it mends or goes to, `left` its charges, `spent` how far it has fallen once they are gone, `looked` the ways it has looked at in vain. */
 export const rigState = () => ({ mode: 'wait', timer: 1, open: 0, patient: null, left: REPAIR.charges, spent: 0, looked: 0, home: null, drive: drives() });
 
-const hurt = (e) => e.dmg.hull < e.dmg.hullMax * REPAIR.under;
+const isTower = (e) => e.stand?.kind === 'tower';
+const hurt = (e) => e.dmg.hull < e.dmg.hullMax * (isTower(e) ? BASE_REPAIR.towerUnder : REPAIR.under);
 /** Whether `e` stands where rig `ship` can mend it: still, on its site's ground; one of yours also on your base's wall, and a carrier while it is not driving. */
-const inReach = (ship, e, sim) => (ship.friendly ? e !== ship && (!e.ai.drive || arrived(e.ai.drive)) : !e.ai.drive && onGround(e, sim.terrain));
-/** Whether a rig may mend `e`: a gun or a target of its side, hurt, with no other rig on it. */
+const inReach = (ship, e, sim) => (ship.friendly ? e !== ship && (!e.ai?.drive || arrived(e.ai.drive)) : !e.ai.drive && onGround(e, sim.terrain));
+/** Whether a rig may mend `e`: a gun or a target of its side, on your base what stands there too, hurt, with no other rig on it. */
 const mendable = (ship, e, sim) => e.alive && e.grounded && e.class === 'structure' && e.friendly === ship.friendly
-  && hurt(e) && flat(e, ship.ai.home.x, ship.ai.home.z) <= REPAIR.reach && inReach(ship, e, sim) && !sim.enemies.some((r) => r.alive && r.ai.patient === e);
+  && hurt(e) && flat(e, ship.ai.home.x, ship.ai.home.z) <= repairOf(ship).reach && inReach(ship, e, sim) && !sim.enemies.some((r) => r.alive && r.ai.patient === e);
 
 export function repairrig(ship, sim, dt, helm) {
   const { ai } = ship, p = ship.flight.position, { patient } = ai;
@@ -230,7 +239,7 @@ export function repairrig(ship, sim, dt, helm) {
     }
     return helm.HOLD;
   }
-  const calm = sim.time - patient.hurtAt >= REPAIR.calm;
+  const calm = isTower(patient) || sim.time - patient.hurtAt >= repairOf(ship).calm;
   if (!patient.alive || (ai.mode === 'mend' ? !calm : !hurt(patient))) { // gone, hit as it is mended, or whole before it began
     giveUpRepair(ai);
     return helm.HOLD;
@@ -244,7 +253,7 @@ export function repairrig(ship, sim, dt, helm) {
     return helm.HOLD;
   }
   const { dmg } = patient;
-  dmg.hull = Math.min(dmg.hullMax, dmg.hull + dmg.hullMax * REPAIR.rate * dt);
+  dmg.hull = Math.min(dmg.hullMax, dmg.hull + dmg.hullMax * (isTower(patient) ? BASE_REPAIR.tower / BASE_REPAIR.most : repairOf(ship).rate) * dt);
   if (dmg.hull === dmg.hullMax || ai.timer === 0) {
     giveUpRepair(ai);
     return helm.HOLD;
@@ -260,19 +269,22 @@ export function giveUpRepair(ai) {
 }
 
 const LANE_ROUND = [0, 0.6, -0.6, 1.2, -1.2, 2]; // and on your base by its lanes, from this far round it
-/** Sends a rig to whom it may mend, the most hurt first, looking at one way to one of them each time it is asked. */
+/** How soon a rig goes to `e`: the most hurt first, but the tower before all else once it is under half. */
+const share = (e) => { const left = e.dmg.hull / e.dmg.hullMax; return isTower(e) && left < 0.5 ? -1 : left; };
+/** Sends a rig to whom it may mend, the first of them by `share`, looking at one way to one of them each time it is asked. */
 function seekPatient(ship, sim) {
   const { ai } = ship, p = ship.flight.position;
-  const all = sim.enemies.filter((e) => mendable(ship, e, sim)).sort((a, b) => a.dmg.hull / a.dmg.hullMax - b.dmg.hull / b.dmg.hullMax);
+  const all = (ship.friendly ? sim.enemies.concat(sim.standing) : sim.enemies).filter((e) => mendable(ship, e, sim)).sort((a, b) => share(a) - share(b));
   if (all.length === 0 || !onGround(ship, sim.terrain)) {
     ai.looked = 0;
     return;
   }
   const { wayTo } = sim.terrain, count = WAYS.length + (wayTo ? LANE_ROUND.length : 0);
   const look = ai.looked++ % (all.length * count), patient = all[Math.floor(look / count)], byLane = look % count - WAYS.length, [round, aside] = byLane < 0 ? WAYS[look % count] : [LANE_ROUND[byLane], 0];
-  const { x, z } = patient.flight.position, by = byLane < 0 ? [] : wayTo(p.x, p.z, x, z) ?? [], near = by.at(-1) ?? p, from = Math.atan2(near.x - x, near.z - z), a = from + round;
+  const { x, z } = patient.flight.position, tower = isTower(patient), side = Math.atan2(p.x - x, p.z - z) + round, out = TOWN_FOOT + ship.plan.radius;
+  const foot = tower ? { x: x + Math.sin(side) * out, z: z + Math.cos(side) * out } : { x, z }, by = byLane < 0 ? [] : wayTo(p.x, p.z, foot.x, foot.z) ?? [], near = by.at(-1) ?? p, from = Math.atan2(near.x - x, near.z - z), a = from + round;
   const off = onGround(patient, sim.terrain) ? (RIG_TOOLS * ship.plan.foot) / REPAIR_RIG.foot + patient.plan.radius * ROOM : FOOT + ship.plan.radius * ROOM;
-  const spot = by.length && !onGround(patient, sim.terrain) ? by.pop() : { x: x + Math.sin(a) * off, z: z + Math.cos(a) * off }, way = [spot]; // (one on the wall from where the lane comes nearest it)
+  const spot = tower ? foot : by.length && !onGround(patient, sim.terrain) ? by.pop() : { x: x + Math.sin(a) * off, z: z + Math.cos(a) * off }, way = [spot]; // (one on the wall from where the lane comes nearest it)
   if (flat(ship, spot.x, spot.z) < 3) way.length = 0;
   else if (byLane >= 0) way.unshift(...by);
   else if (aside) way.unshift({ x: (p.x + spot.x) / 2 + Math.cos(from) * aside, z: (p.z + spot.z) / 2 - Math.sin(from) * aside });

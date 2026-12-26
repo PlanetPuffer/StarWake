@@ -1407,6 +1407,7 @@ export function endRun(flown, sim, progress) {
       word: wordOf(run, sim),
       pods: pods.lines,
       capital: broken.length > 0 ? { design: CAPITALS[run.side], broken } : null,
+      ...baseLine(sim.baseFight),
     },
   };
 }
@@ -1467,6 +1468,14 @@ function mergeWord(saved) {
     : null;
 }
 
+/** What a summary says of a run that ended in an attack on your base: `{ base: { by, fell, broken } }`, or nothing. */
+function baseLine(fight) {
+  if (!fight) return null;
+  const { by, fell, broken } = fight.settle();
+  return { base: { by, fell, broken } };
+}
+const mergeBaseLine = (b) => (isRecord(b) && SIM_SIDES.includes(b.by) ? { base: { by: b.by, fell: b.fell === true, broken: cleanAmount(b.broken) } } : null);
+
 /**
  * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net
  * `credits` and `baseSpent` whole numbers of any sign (a run that spent more than it earned banks less than nothing, and one
@@ -1490,6 +1499,7 @@ export function mergeSummary(saved) {
     war: mergeWarLine(saved.war),
     word: mergeWord(saved.word),
     capital: mergeCapitalLine(saved.capital),
+    ...mergeBaseLine(saved.base),
     pods: Array.isArray(saved.pods) ? saved.pods.filter((l) => typeof l === 'string').slice(0, 5) : [],
     ...(typeof saved.was === 'number' ? { was: n('was') } : {}),
   };

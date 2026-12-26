@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, runLabel, phaseLabel, bossBar, bossTags, scoreText, comboText, gateText, targetText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, placeLabel, descentMark, descentShut, twistTag, callsText, lockWarning, kitLine, enemyLock, chargeState, dangerous } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, runLabel, phaseLabel, bossBar, bossTags, comboText, gateText, targetText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, placeLabel, descentMark, descentShut, twistTag, callsText, lockWarning, kitLine, enemyLock, chargeState, dangerous } from '../src/ui/hud.js';
 import { gaugeText } from '../src/ui/deckmodel.js';
 import { slotHint, twistNote } from '../src/ui/messages.js';
 import { arrivalSaid, turnSaid, newsSaid, readOut } from './messagekit.js';
@@ -13,6 +13,7 @@ import { SEAL_TIME, createStaying, seal } from '../src/sim/staying.js';
 import { STEER_DEAD_ZONE } from '../src/input/input.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { createSecondary } from '../src/sim/weapons.js';
+import { scoreText } from '../src/ui/figures.js';
 
 const state = (over = {}) => ({ locked: false, lockPending: false, lockFailed: true, lockWorked: false, steerArmed: true, ...over });
 

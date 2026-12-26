@@ -4,10 +4,10 @@
 import { RANKS, SHIPS } from '../sim/progress.js';
 import { RANK_TITLES, SIDES, SIDE_IDS, STANDING_RANKS } from '../sim/sides.js';
 import { markKey } from './sidemarks.js';
-import { scoreText, signedText } from './hud.js';
 import { lineText } from './warmodel.js';
 import { capitalLine } from './capitalmodel.js';
-import { BASE_NAME } from '../sim/base.js';
+import { BASE_NAME, QUIET } from '../sim/base.js';
+import { scoreText, signedText } from './figures.js';
 
 /** The wake has a mark for each sector passed: smaller past WAKE_MANY sectors, at most WAKE_MAX (the last ringed). */
 export const WAKE_MANY = 18;
@@ -69,6 +69,12 @@ const pathText = ({ runs, path }) => [path.length < runs ? '…' : '0', ...path.
  */
 function hero(s) {
   const war = s.war, ended = war?.resolved;
+  if (s.base?.fell) {
+    return { kind: 'fell', tone: 'danger', crown: null, big: `${BASE_NAME} has fallen`, count: null, under: [
+      [`The ${SIDES[s.base.by].short} ransacked it and brought the tower down. Everything is broken, and still yours. What it brought down is rebuilt at half the usual price.`],
+      [`They will not be back for ${QUIET} sectors.`],
+    ] };
+  }
   if (ended) {
     const under = [[{ b: war.name }, `${ended.won ? ' is yours' : ' has fallen'} after ${count(ended.runs, 'run')}. Next front: `, { b: ended.next }, '.']];
     if (s.score > 0) under.push(['Score ', { b: scoreText(s.score) }, ...(s.newBest ? [', a new best'] : [])]);
@@ -216,6 +222,7 @@ export function summaryModel(s) {
     kills: s.kills,
     credits: s.credits,
     capital: capitalLine(s.capital), // what is broken of your capital ship, or null
+    base: s.base ? { fell: s.base.fell, line: s.base.fell ? null : `${BASE_NAME} held off the ${SIDES[s.base.by].short}. ${s.base.broken > 0 ? `${s.base.broken} broken.` : 'Nothing broken.'}` } : null, // your base, if the run ended in an attack on it
     word: wordOf(s),
     brought: [rankPart(s.standing), masteryPart(s.mastery), frontPart(s.war)].filter(Boolean),
     crew: crewCards(s.war?.squadron ?? []),

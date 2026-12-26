@@ -10,11 +10,12 @@
 // in place every frame from landing.js bayModel, so a button keeps its focus. Its number keys are read only while it is
 // up (see `key`); Launch keeps the focus, so Enter or Space goes at any moment. Esc is main.js's: it pauses, as it does
 // in flight.
-import { clock, scoreText } from './messages.js';
+import { clock } from './messages.js';
 import { SIDES } from '../sim/sides.js';
 import { REPAIR_TIME, RETREAT_AT } from '../sim/capitalraid.js';
 import { HURRIED_REPAIR } from '../sim/yourcapital.js';
 import { RECOVERY } from '../sim/pilots.js';
+import { scoreText } from './figures.js';
 
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);

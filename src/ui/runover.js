@@ -2,8 +2,8 @@
 // `#summary`: it draws summarymodel.js's model, reveals it a part at a time (a click or a key ends that at once; none
 // with reduced motion), keeps Continue focused and opens the Details.
 import { SIDE_MARKS } from './sidemarks.js';
-import { scoreText, signedText } from './hud.js';
 import { summaryModel } from './summarymodel.js';
+import { scoreText, signedText } from './figures.js';
 
 /** The reveal: a part every STEP ms, each rising in RISE; the numbers count up in COUNT. */
 export const STEP = 340;
@@ -27,7 +27,7 @@ const rich = (parent, runs) => {
   for (const run of runs) el(typeof run === 'string' ? 'span' : 'b', null, parent, typeof run === 'string' ? run : run.b);
 };
 
-export function createRunOver(root, { onContinue, onCapital }) {
+export function createRunOver(root, { onContinue, onCapital, onBase }) {
   const main = root.querySelector('.ro-main');
   const body = root.querySelector('.ro-body');
   const title = root.querySelector('.ro-title');
@@ -110,20 +110,23 @@ export function createRunOver(root, { onContinue, onCapital }) {
     num('kills', m.kills, scoreText, m.kills === 1 ? 'kill' : 'kills');
     const mid = el('div', 'ro-mid', hero);
     if (h.crown) el('div', 'ro-crown', mid, h.crown);
-    if (h.count === null) el('div', 'ro-score', mid, h.big);
-    else counted(mid, 'div', 'ro-score', h.count, scoreText).style.setProperty('--chars', h.big.length); // a long one shrinks to fit
+    const big = h.count === null ? el('div', 'ro-score', mid, h.big) : counted(mid, 'div', 'ro-score', h.count, scoreText);
+    big.style.setProperty('--chars', h.big.length); // a long one shrinks to fit
     for (const runs of h.under) rich(el('div', 'ro-under', mid), runs);
     num(m.credits < 0 ? 'owed' : 'pay', m.credits, signedText, 'credits');
 
-    if (m.capital) { // what is broken of your capital, and the way to where it is fixed
-      const b = el('button', null, part('div', 'ro-capital'), m.capital);
+    /** A line that is the way to where what it says is seen to. */
+    const way = (text, go) => {
+      const b = el('button', null, part('div', 'ro-capital'), text);
       b.type = 'button';
       b.addEventListener('click', (e) => {
         e.stopPropagation(); // as Continue's
-        if (!skipping) onCapital();
+        if (!skipping) go();
         skipping = false;
       });
-    }
+    };
+    if (m.capital) way(m.capital, onCapital); // what is broken of your capital
+    if (m.base) way(m.base.line ?? 'See Cairn', onBase);
 
     if (m.word) {
       const p = part('p', 'ro-word');

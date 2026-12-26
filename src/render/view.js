@@ -44,6 +44,7 @@ import { createCloseRoll } from './closeroll.js';
 import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
 import { bakeStormNoise } from './storm.js';
+import { breakAt } from '../sim/base.js';
 
 const BOOST_SMOOTH = 6;
 const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
@@ -241,6 +242,16 @@ export function* buildView(sim, gfx, base = null) {
   root.add(swatches.object, kit, gun);
   yield;
 
+  let drawnBroken = 0, redrawing = null; // over your base in a fight: how much of what has broken is drawn so, and its drawing under way, a step a frame
+  function drawBroken() {
+    const { broken } = sim.baseFight;
+    if (!redrawing && drawnBroken < broken.length) {
+      redrawing = base.showing(broken.reduce(breakAt, base.state));
+      drawnBroken = broken.length;
+    }
+    if (redrawing?.next().done) redrawing = null;
+  }
+
   let early = []; // the events of `settle`, for the first frame to return
 
   /** Everything placed as the sim stands, `alpha` of the way through its step, and the camera; returns the sim's events. */
@@ -294,6 +305,10 @@ export function* buildView(sim, gfx, base = null) {
     decoy.sync(sim.decoy, time);
     actors.draw(dt, camera, gfx.renderer.domElement.height);
     world.bend?.(actors.bends);
+    if (sim.baseFight) {
+      drawBroken();
+      if (sim.baseFight.over === 'fell') base.topple(sim.baseFight.down);
+    }
     streaks.update(dt, boostT, player.flight.velocity.length());
     return events;
   }

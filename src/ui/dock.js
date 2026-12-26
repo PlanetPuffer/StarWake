@@ -40,7 +40,6 @@ import {
   SLOT_GROUPS, blueprintSlots, bossPhases, clockText, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterRail, focusKey, foundLine, paneCaption,
   masteryPanel, pinLayout, shipChoices, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
 } from './dockmodel.js';
-import { scoreText } from './hud.js';
 import { capitalTab } from './capitalmodel.js';
 import { createBaseMap } from './basemap.js';
 import { dossier, pilotShown, pilotTiles, rosterTiles, shownPilot } from './pilotsmodel.js';
@@ -49,6 +48,7 @@ import { warTabView } from './frontmapmodel.js';
 import { drawWarMap, mapTitle } from './warmap.js';
 import { drawLogTab, logTab } from './log.js';
 import { voyageRank } from '../sim/voyage.js';
+import { scoreText } from './figures.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
 const UNAVAILABLE = {  // why the preview draws nothing, for each status that draws nothing

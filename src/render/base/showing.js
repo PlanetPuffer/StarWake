@@ -11,6 +11,7 @@ const zone = (letter, ids) => Object.fromEntries(ids.flatMap((id, i) => (id ? [[
 const spots = (inside, wall, outside, strip) => ({ ...zone('i', inside), ...zone('w', wall), ...zone('o', outside), ...zone('s', strip) });
 
 const FULL = {
+  ships: [],
   lots: lots(Object.fromEntries(ORDER.map((id) => [id, 3]))), walls: walls([3, 3, 3, 3, 3, 3, 3, 3]), tower: {}, pads: 4,
   spots: spots(['generator', 'flakbattery', 'mortar', 'battery', 'smokegun', 'mortar', 'repairrig', 'battery'], ['beamtower', 'flak', 'pointdef', 'beamtower', 'flak', 'pointdef', 'flak', 'beamtower'], ['popup', 'rocketcarrier', 'mortar', 'popup', 'rocketcarrier', 'repairrig'], ['flak', 'pointdef', 'flak', 'popup']),
 };
@@ -31,6 +32,7 @@ export const BASE_STATES = Object.freeze({
   yard3: { ...FULL, spots: {} },
   // Attacked (sim/basefight.js), with what a pilot some ten runs in has bought: `fight`, its defences the fight's own to draw.
   fight: {
+    ships: [],
     lots: lots({ homes: 2, power: 1, hangar: 1, workshop: 2, radar: 1, builders: 1 }), walls: walls([2, 2, 2, 2, 2, 2, 2, 2]), tower: {}, pads: 3, fight: true,
     spots: spots(['generator', 'smokegun', 'mortar', null, 'battery', 'repairrig', 'flakbattery'], ['flak', 'fieldgun', 'pointdef', 'fieldgun', 'beamtower', null, 'fieldgun', 'flak'], ['popup', null, 'rocketcarrier', null, 'fieldgun'], ['flak', 'flak', 'flak', null]),
   },
