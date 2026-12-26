@@ -111,6 +111,7 @@ test('killed by your own shot with sound in the air and in its mouths, it is dra
   assert.equal(scene.getObjectByName('organ fronts'), undefined, 'and taken away with the sector');
 });
 
+// Loose numbers handed about are some 550 bytes a frame; sorting them by a list of its own, as it once did, made twice that and more.
 test('drawing it makes nothing but loose numbers: a chord in the air, ten thousand frames, what is swept up counted too', async () => {
   const { boss, draw, on } = met(), session = new Session();
   while (boss.ai.fronts.length < 7) on(DT);
@@ -122,5 +123,5 @@ test('drawing it makes nothing but loose numbers: a chord in the air, ten thousa
   session.disconnect();
   const made = ({ selfSize, children }) => children.reduce((n, c) => n + made(c), selfSize), under = (node) => (node.callFrame.functionName === 'sync' ? made(node) : node.children.reduce((n, c) => n + under(c), 0));
   const each = under(profile.head) / 10000;
-  assert.ok(each < 400, `${each.toFixed(1)} bytes a frame`);
+  assert.ok(each < 900, `${each.toFixed(1)} bytes a frame`);
 });

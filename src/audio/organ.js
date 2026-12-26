@@ -1,12 +1,14 @@
 // The Organ's sounds (docs/superpowers/specs/2026-12-25-organ-design.md §4): entries of sounds.js. When each is heard is
 // organear.js's.
 const CHORD = [73.4, 110, 146.8, 174.6], THIN = [587, 698, 880]; // its horns' notes, and its satellites'
+const RANKS = [[2, 0.05], [4, 0.03], [6, 0.014]]; // the horns' higher pipes, by times the note and how loud: what small speakers have of them
 
 export const ORGAN_SOUNDS = Object.freeze({
   /** Its mouths filling, a second of it: a low organ chord swelling till it leaves, its satellites' thin high voices over it, or (`voice` 'satellites') those alone. */
   hornsSwell: { bus: 'warn', takes: 1, dur: 1.06, duck: 'warn', hold: 0.6, play(k, t, out, voice) {
     if (voice !== 'satellites') {
-      for (const [i, f] of CHORD.entries()) for (const off of [0.997, 1.004]) k.tone(i ? 'triangle' : 'thump', f * off, f * off, t, 1, 0.085 - 0.012 * i, out, { a: 0.9, rel: 0.05 });
+      for (const [i, f] of CHORD.entries()) for (const off of [0.997, 1.004]) k.tone(i ? 'triangle' : 'thump', f * off, f * off, t, 1, 0.07 - 0.01 * i, out, { a: 0.9, rel: 0.05 });
+      for (const [i, f] of CHORD.entries()) for (const [up, peak] of RANKS) k.tone('triangle', f * up * (i % 2 ? 1.002 : 0.998), f * up, t, 1, peak, out, { a: 0.9, rel: 0.05 });
       k.burst(t, 1, 0.12, 'lowpass', 160, 700, out, { deep: true, a: 0.9 });
     }
     if (voice !== 'horns') for (const f of THIN) k.buzz('sine', f * 0.985, f, 2, 0.5, t, 1.04, voice === 'chord' ? 0.022 : 0.045, out, { a: 0.85 });
@@ -24,7 +26,7 @@ export const ORGAN_SOUNDS = Object.freeze({
   soundNears: { bus: 'warn', takes: 1, dur: 0.3, play(k, t, out, step) {
     const f = 98 * 1.19 ** step;
     k.tone('triangle', f, f * 1.03, t, 0.2, 0.09, out, { a: 0.07, rel: 0.09 });
-    k.tone('sine', f * 2.01, f * 2.07, t, 0.2, 0.05, out, { a: 0.07, rel: 0.09 }); } },
+    for (const [up, peak] of [[2.01, 0.05], [4.02, 0.035]]) k.tone('sine', f * up, f * up * 1.03, t, 0.2, peak, out, { a: 0.07, rel: 0.09 }); } },
   /** It goes through your hull, which rings like a struck bell: the knock, and its notes dying away one by one. */
   hullRings: { bus: 'hits', takes: 0, dur: 2.4, gap: 0.12, duck: 'warn', hold: 0.5, play(k, t, out) {
     k.tone('thump', 130, 60, t, 0.2, 0.3, out, { slide: 0.1 });

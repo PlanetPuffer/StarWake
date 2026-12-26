@@ -177,7 +177,7 @@ export function createOrganSound(scene, { calm = () => lessMotion?.matches === t
   const fill = mesh('organ mouths', skins(), FILL_VERT, FILL, THREE.DoubleSide, 49);
 
   let fronts = [], fort = null, gone = 0; // those last seen, and when their fort fell: they fly on a moment as they fade
-  const order = Array(MOST).fill(null), offs = new Float64Array(MOST), _at = new THREE.Vector3();
+  const order = Array(MOST).fill(null), offs = new Float64Array(MOST);
   return {
     drawn, fill,
     sync(sim, time, late, poseOf, eye) {
@@ -192,18 +192,18 @@ export function createOrganSound(scene, { calm = () => lessMotion?.matches === t
       // The farthest first, so that where two overlap the nearer lies over it.
       const n = Math.min(MOST, fronts.length);
       for (let i = 0; i < n; i++) {
-        const f = fronts[i], off = _at.copy(f.from).addScaledVector(f.dir, f.flown).distanceToSquared(eye);
-        let at = i;
-        for (; at > 0 && offs[at - 1] < off; at--) { offs[at] = offs[at - 1]; order[at] = order[at - 1]; }
-        offs[at] = off;
-        order[at] = f;
+        const f = fronts[i], { from, dir, flown } = f, x = from.x + dir.x * flown - eye.x, y = from.y + dir.y * flown - eye.y, z = from.z + dir.z * flown - eye.z, off = x * x + y * y + z * z;
+        let j = i;
+        for (; j > 0 && offs[j - 1] < off; j--) { offs[j] = offs[j - 1]; order[j] = order[j - 1]; }
+        offs[j] = off;
+        order[j] = f;
       }
-      const { aFrom, aDir, aKind } = shared;
-      for (let i = 0; i < n; i++) {
-        const f = order[i], flown = Math.max(0, f.flown + f.speed * (on - late)), { kind } = f;
-        aFrom.setXYZW(i, f.from.x, f.from.y, f.from.z, flown);
-        aDir.setXYZW(i, f.dir.x, f.dir.y, f.dir.z, left * clamp((REACH - flown) / FADES));
-        aKind.setXYZW(i, kind.mouth, kind.size, kind.grows, kind === GREAT ? GAP : GAP * Math.max(0.55, SMALL.grows / GREAT.grows));
+      const { aFrom, aDir, aKind } = shared, at = aFrom.array, way = aDir.array, size = aKind.array;
+      for (let i = 0, k = 0; i < n; i++, k += 4) { // straight into the arrays: setXYZW would be handed numbers made anew each frame
+        const { from, dir, flown, speed, kind } = order[i], d = Math.max(0, flown + speed * (on - late));
+        at[k] = from.x; at[k + 1] = from.y; at[k + 2] = from.z; at[k + 3] = d;
+        way[k] = dir.x; way[k + 1] = dir.y; way[k + 2] = dir.z; way[k + 3] = left * clamp((REACH - d) / FADES);
+        size[k] = kind.mouth; size[k + 1] = kind.size; size[k + 2] = kind.grows; size[k + 3] = kind === GREAT ? GAP : GAP * Math.max(0.55, SMALL.grows / GREAT.grows);
       }
       BEND.uBend.value = n > 0 ? uniforms.uCalm.value : 0;
       BEND.uBendTime.value = uniforms.uTime.value;
