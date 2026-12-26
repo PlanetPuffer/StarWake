@@ -416,12 +416,16 @@ A maxed raid is slower at the bays: 27 to 29 s are spent on them against 16 to 1
 | `raidband`: a gunned Meridian against its band | within | within (1.026 / 0.906 / 0.906, as before this step) |
 | A finisher flown with stock guns, ten ships, 2 seeds each | 5 of 10 finish both, 37 to 44 s; the rest 1 of 2 | 10 of 10 finish both, 15 to 22 s (the Tendership 56) |
 | The finisher lane's least distance to a solid | 40.3 | 21.4 |
+| Raid, stock / half / maxed / missiles / scatter, seconds (12 seeds) | 111 / 74 / 52 / 49 / 128 | 98 / 68 / 61 / 57 / 91 |
+| Taken from its small guns, the same five | 218 / 109 / 94 / 94 / 234 | 195 / 101 / 86 / 86 / 94 |
+| The Bastion's raids, the same five, seconds | 151 / 104 / 98 / 96 / 130 | 152 / 104 / 98 / 96 / 130 |
+| Small-gun cover close in, landed a second (`coverlanded`, 8 seeds): braked / drifting | 1.65 / 1.55 | 1.53 / 1.23 |
 | GPU, High, ms a frame (limit 12): battle / full battle / raid / raided close by | 6.4 / 7.2 / 6.1 / 6.3 | 6.3 / 6.7 / 6.1 / 6.6 |
 | GPU, High: broken up (`wrecked`) / both ships burning (`falling`) | 5.3 / 5.8 | 5.5 / 5.7 |
 | Its mesh built, ms (in Node, a second time) | 35 | 91 (the Bastion 73) |
 | Its lines of fire read as the game loads, ms | 11 | 31 to 35 |
 
-**Not measured yet on the final ship:** fleet battles at 240 a side, the five raids, `improvedwins`, small-gun cover close in. The runs are under way; the figures in step 3 are from before the guns rose.
+**Not measured yet on the final ship:** fleet battles at 240 a side, `improvedwins`. The runs are under way; the figures in step 3 are from before the guns rose.
 
 ### What must not be lost, row by row (the Talon)
 
