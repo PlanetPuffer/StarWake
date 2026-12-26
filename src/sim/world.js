@@ -2238,9 +2238,9 @@ export function createSim({
   /** How the attackers' vehicles fire (see vehicles.js), each by its numbers `st`; `draws`, their own stream. */
   function vehicleArms(draws) {
     const way = new Vector3();
-    const bolt = (ship, from, dir, { damage, shot, reach }, radius) => {
+    const bolt = (ship, from, dir, { damage, shot, reach }, radius, kind = voiceOf(ship)) => {
       if (!sim.projectiles.spawn({ pos: from, vel: _w.copy(dir).multiplyScalar(shot), damage: damage * damageScale(ship), owner: 'enemy', life: (reach * 1.2) / shot, radius, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship) })) return;
-      emit({ type: 'shot', owner: 'enemy', friendly: false, id: ship.id, kind: voiceOf(ship), pos: from.clone(), dir: dir.clone() });
+      emit({ type: 'shot', owner: 'enemy', friendly: false, id: ship.id, kind, pos: from.clone(), dir: dir.clone() });
     };
     const spread = (dir, st) => spreadDirection(dir, st.spread, draws, way); // `st.spread` degrees off at most
     return {
@@ -2249,7 +2249,7 @@ export function createSim({
         if (!leadTarget(from, mark.flight.position, mark.flight.velocity, shot, out)) out.copy(mark.flight.position);
         return out.sub(from).normalize();
       },
-      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, 1.2),
+      shell: (ship, from, dir, st) => bolt(ship, from, dir, st, 1.2, 'explosive'), // (heard as a shell)
       light: (ship, from, dir, st) => bolt(ship, from, spread(dir, st), st, BOLT_RADIUS),
       flak(ship, from, dir, st) {
         sendFlak(ship, from, spread(dir, st), { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot }, (st.reach * 1.1) / st.shot, fireOf(ship));
@@ -5061,12 +5061,13 @@ export function createSim({
    * hulks, each a sphere of HULK_FILL of its reach, drifting with HULK_MOMENTUM of the ship's velocity plus HULK_KICK
    * outward; one that would be born on a living ship (which it would crash into) stays a chunk, though a boss's own
    * parts, which go down with it (see bossDown), never stop it. Past MAX_WRECK_HULKS the oldest start their fade. In a
-   * fleet battle it keeps none: a big ship's wreck `stays`, scenery nothing meets, burning where it fell (see render/wreckage.js).
+   * fleet battle it keeps none: a big ship's wreck `stays`, scenery nothing meets, burning where it fell (see render/wreckage.js); so
+   * does an attacker's vehicle's, which `lies` on the ground, that far under its middle.
    */
   function breakUp(ship) {
     const f = ship.flight, velocity = (ship.mount?.host ?? ship).flight.velocity.clone();
     if (ship.plan.breaks) return { ...fallApart(ship), quaternion: f.quaternion.clone(), velocity };
-    const kind = wreckClass(ship, !terrain), stays = battle !== null && kind === 'big';
+    const kind = wreckClass(ship, !terrain), lies = ship.role === 'vehicle' ? ship.plan.foot : null, stays = lies !== null || (battle !== null && kind === 'big');
     const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
     const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, stays ? 0 : WRECK_HULKS[kind]);
     const ships = keep.length ? shipsHere().filter((s) => s.alive && s.mount?.host !== ship) : [];
@@ -5082,7 +5083,7 @@ export function createSim({
     }
     crowdWrecks();
     if (keep.length) rebuildObstacleGrid();
-    return { quaternion: f.quaternion.clone(), velocity, cells, stays };
+    return { quaternion: f.quaternion.clone(), velocity, cells, stays, lies };
   }
 
   /** Past MAX_WRECK_HULKS hulks the oldest go. */

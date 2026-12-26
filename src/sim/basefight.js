@@ -12,7 +12,7 @@ import { createBaseStands } from './basestands.js';
 import { createDropships, createLanding, landingWaves } from './dropships.js';
 import { extraGroup, roleMix } from './run.js';
 import { inSmoke } from './smoke.js';
-import { createVehicles } from './vehicles.js';
+import { VEHICLES, createVehicles } from './vehicles.js';
 
 /** The most fliers over it at once, the dropships in the air beside them. */
 export const FLIERS_MOST = 8;
@@ -175,6 +175,8 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
 
   return {
     guns, stands, fliers, landings,
+    /** All that comes, `{ role }` or `{ vehicle }`, for it to be drawn ahead. */
+    brings: [...mix.map(([role]) => ({ role })), { role: 'dropship' }, ...Object.keys(VEHICLES).map((vehicle) => ({ vehicle }))],
     /** What has broken in it, by its key in the save (see base.js), in turn. */
     broken,
     /** The vehicles that still drive. */
