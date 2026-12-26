@@ -88,6 +88,7 @@ export const clock = (seconds) => {
 
 /** Where a sector is: its environment, or on a surface its biome. */
 export function placeLabel(sim) {
+  if (sim.baseFight) return 'CAIRN';
   return (sim.terrain ? `${sim.terrain.plan.biome} surface` : ENVIRONMENT_NAMES[sim.plan.environment]).toUpperCase();
 }
 
@@ -710,14 +711,14 @@ export function messageFor(ev, sim) {
     case 'groundLost': return { turn: turn(BIG, 'bad', 'NESTS LOST', sim.endsOnSurface ? 'Objective lost' : 'Objective lost · climb to orbit') };
     case 'vehicleEscaped': // the last one's cost is said in the objective's line
       return ev.left > 0 ? { news: news('bad', `${!ev.first ? 'ANOTHER' : ev.kind === 'brood' ? 'BROOD' : 'CONVOY'} ESCAPED · −${scoreText(ev.cost)} BONUS`, { key: 'escaped' }) } : null;
-    case 'domeHit': // main.js says this once a run, with its own count of relays and generator
+    case 'domeHit': // (your base's own dome speaks for itself) main.js says this once a run, with its own count of relays and generator
       return {
         kit: kit(shieldedText(ev), { key: 'shielded', seconds: 4 }),
         news: news('plain', 'HEAVY FIRE BREAKS THE DOME TOO'),
       };
-    case 'domeBreak': return { news: news('money', 'SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS') };
-    case 'domeBack': return ev.guarding ? { news: news('bad', 'SHIELD DOME BACK UP') } : null; // over a target already destroyed, nothing worth saying
-    case 'domeDown': return ev.guarding ? { news: news('good', 'SHIELD DOME DOWN · ITS TARGET IS OPEN') } : null;
+    case 'domeBreak': return ev.yours ? { news: news('bad', 'YOUR SHIELD DOME IS BROKEN') } : { news: news('money', 'SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS') };
+    case 'domeBack': return ev.yours ? { news: news('good', 'YOUR SHIELD DOME IS BACK') } : ev.guarding ? { news: news('bad', 'SHIELD DOME BACK UP') } : null; // over a target already destroyed, nothing worth saying
+    case 'domeDown': return ev.guarding && !ev.yours ? { news: news('good', 'SHIELD DOME DOWN · ITS TARGET IS OPEN') } : null;
     case 'objectiveDone':
       return { turn: turn(SMALL, 'good', sim.landing ? 'GROUND HELD' : 'TARGETS DOWN', `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}`) };
     case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : 'Destroy the ground targets') };

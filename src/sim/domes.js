@@ -17,11 +17,11 @@ export const LINE_DRAIN = 0.6;  // seconds a dead generator's line takes to go d
 /**
  * A standing dome over `center` (on the ground) of `radius`, powered by `sources` (`[{ id, from, roof }]`: each a ship's
  * id, where its line starts and, for one on a roof, the roof it runs over: see render/domes.js), breaking at DOME_BREAK
- * times `hull` (the sector's hull scaling, see run.js difficulty). `targets`, the ids of the targets it covers (the world
+ * times `hull` (the sector's hull scaling, see run.js difficulty). `yours`, set by the world: your base's, which stops the attackers' fire and ships and lets yours through. `targets`, the ids of the targets it covers (the world
  * sets them). Each source carries `lost` and `fall`, its line's drain.
  */
 export const createDome = (center, radius, sources, hull = 1) => ({
-  center, radius, sources: sources.map(({ id, from = null, roof = null }) => ({ id, from, roof, lost: false, fall: 0 })), targets: [],
+  center, radius, yours: false, sources: sources.map(({ id, from = null, roof = null }) => ({ id, from, roof, lost: false, fall: 0 })), targets: [],
   up: true, strain: 0, breakAt: DOME_BREAK * hull, leak: DOME_LEAK, down: 0, lost: false, fall: 0,
 });
 

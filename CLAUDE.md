@@ -58,9 +58,9 @@ when the way of working changes (edit it in a PR like any other file).
 there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" docs/tools.md`. By subject:
 
 - *how hard, how long*: `clears`, `closecalls`, `squadmix`, `incursion`, `killtime`, `partkill`, `aceduel`, `duelfight`, `flightfight`, `wingshare`, `wingfire`, `aid`, `callhome`
-- *bosses*: `bossfights`, `fightsectors`, `bossflight`, `bossquarry`, `swarmfight`, `stormfight`, `picks`
-- *capitals and fleet battles*: `raid`, `raidband`, `finisher`, `fleetwar`, `improvedwins`, `readfight`, `coverlanded`, `wreckcount`, `capitalclear`
-- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `groundfilm`, `planetload`
+- *bosses*: `bossfights`, `fightsectors`, `bossflight`, `bossquarry`, `swarmfight`, `stormfight`, `organfight`, `organways`, `picks`
+- *capitals and fleet battles*: `raid`, `raidband`, `finisher`, `fleetwar`, `improvedwins`, `readfight`, `coverlanded`, `battleparts`, `wreckcount`, `capitalclear`
+- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `groundfilm`, `basefilm`, `planetload`
 - *guns, gear and ships*: `primaries`, `scatter`, `ricochet`, `missiles`, `mines`, `bloomgear`, `sideships`, `nightjar`, `switchblade`, `broodfeed`, `regrowth`, `broodmargins`
 - *events and flying*: `spaceevents`, `snarefight`, `wreckflight`, `starheat`
 - *story, radio, words*: `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`
@@ -187,6 +187,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
 when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
-Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ) and = (the Swarm). Tab works
+Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ) and = (the Swarm). Tab works
 in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits and Shift+B shows your base in the middle, full, broken, then as it starts. `src/input/debugkeys.js` is
 the full list; `warpToRoute()`, `jumpToSector(n)` and `settleJump()` (the jump under way over at once) are hooks for `npm run shot`.

@@ -1,4 +1,4 @@
-// The base at four points of its life, and where to look at it from: for the debug key, the screenshots and the frame's cost,
+// The base at points of its life, one as it fights, and where to look at it from: for the debug keys, the screenshots and the frame's cost,
 // until what you own says how it stands. See render/base.js for what a state is.
 import { FREE_START } from '../base.js';
 import { LEVEL, LOTS } from '../../gen/baseplan.js';
@@ -29,6 +29,11 @@ export const BASE_STATES = Object.freeze({
     lots: hurt(FULL.lots, { [lotOf('workshop')]: broken, [lotOf('homes')]: { broken: true, mending: true }, [lotOf('beacon')]: broken }),
   },
   yard3: { ...FULL, spots: {} },
+  // Attacked (sim/basefight.js), with what a pilot some ten runs in has bought: `fight`, its defences the fight's own to draw.
+  fight: {
+    lots: lots({ homes: 2, power: 1, hangar: 1, workshop: 2, radar: 1, builders: 1 }), walls: walls([2, 2, 2, 2, 2, 2, 2, 2]), tower: {}, pads: 3, fight: true,
+    spots: spots(['generator', 'smokegun', 'mortar', null, 'battery', 'repairrig', 'flakbattery'], ['flak', 'fieldgun', 'pointdef', 'fieldgun', 'beamtower', null, 'fieldgun', 'flak'], ['popup', null, 'rocketcarrier', null, 'fieldgun'], ['flak', 'flak', 'flak', null]),
+  },
 });
 
 /** View city's camera as far off and as high as it goes: its dearest to draw. */

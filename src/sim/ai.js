@@ -40,6 +40,7 @@ import { createPrismMind, flyPrism } from './prismfight.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
 import { breakOff, createIronmaw, createLauncher, ironmaw, launcher } from './ironmawfight.js';
 import { veiled } from './smoke.js';
+import { FIELD_GUN, fieldgun, screen, siege } from './baseguns.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, smokeGunState, smokegun, spoilSmoke, spoilWall } from './groundguns.js';
 
 /**
@@ -456,6 +457,7 @@ export const ROLE_STATS = {
   spitter: { ...FLAK_STATS, class: 'creature', creature: true },
   burner: { class: 'structure', big: true, hull: 190, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // its fire is landingforce.js's
   // The ground defenses: each acts through `act` (see the world), so none fires bolts.
+  fieldgun: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: FIELD_GUN.every, boltDamage: FIELD_GUN.damage, boltSpeed: FIELD_GUN.speed, boltRadius: 1.1, spread: 0.004, flight: FLIGHT_DEFAULTS }, // your base's alone (see baseguns.js)
   battery: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   beamtower: { class: 'structure', big: true, hull: 150, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   mortar: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -938,7 +940,9 @@ export function target(sim) {
 }
 
 /** What `attack` of a boss's (`ship`, or a part of one) is aimed at: the wingman it is for (see bossquarry.js), where they were last if they are gone, else the target as ever. */
-export const attackAim = (ship, sim, attack) => mateOf(ship, attack)?.flight ?? target(sim);
+export const attackAim = (ship, sim, attack) => mateOf(ship, attack)?.flight ?? groundMark(ship, sim);
+/** What a ground gun is on: on your side the foe it is given (see baseguns.js), else the target as ever. */
+const groundMark = (ship, sim) => (ship.friendly && ship.grounded ? sideQuarry(ship, sim)?.flight : null) ?? target(sim);
 /** The turn it reads its mark flying (see readTurn): yours; a wingman's it does not read. */
 export const attackTurn = (ship, sim, attack) => (mateOf(ship, attack) ? sim.zero : ship.ai.turn ?? sim.zero);
 
@@ -1162,11 +1166,11 @@ export const comesForYou = (ship, sim) => !ship.friendly && (!hunts(ship) || hos
  */
 export const visible = (sim, ship) => {
   const p = ship.flight.position;
-  if (veiled(sim, p)) return false;
+  if (veiled(sim, p, ship.friendly)) return false;
   const w = sideQuarry(ship, sim);
   if (!w) return !waits(ship, sim) && comesForYou(ship, sim) && sim.player.alive && !sim.player.unseen;
   if (arriving(w)) return false;
-  return !veiled(sim, w.flight.position);
+  return !veiled(sim, w.flight.position, ship.friendly);
 };
 
 function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
@@ -2602,12 +2606,12 @@ function lunge(ship, sim) {
  * coming, and every salvo has its whole tell.
  */
 function battery(ship, sim, dt) {
-  const ai = ship.ai;
-  if (!visible(sim, ship) || target(sim).position.distanceTo(ship.flight.position) > BATTERY_RANGE) {
+  const ai = ship.ai, t = groundMark(ship, sim);
+  if (!visible(sim, ship) || t.position.distanceTo(ship.flight.position) > BATTERY_RANGE) {
     ai.timer = Math.max(ai.timer, SALVO_TELL);
     return HOLD;
   }
-  const want = _aim.copy(target(sim).position).sub(pivotPoint(ship, 0, _c)).normalize();
+  const want = _aim.copy(t.position).sub(pivotPoint(ship, 0, _c)).normalize();
   turnPivot(ship, 0, want, dt);
   ai.timer = Math.max(0, ai.timer - dt);
   if (ai.timer > 0 || reachLeft(ship, 0, want) >= SALVO_AIM) return HOLD;
@@ -2833,7 +2837,7 @@ function beamtower(ship, sim, dt) {
     ai.timer = sim.rng.range(...TOWER_REST);
     return HOLD;
   }
-  _b.copy(target(sim).position).sub(gunPoint(ship, 0, _c)); // from its emitter, where the beam leaves
+  _b.copy(groundMark(ship, sim).position).sub(gunPoint(ship, 0, _c)); // from its emitter, where the beam leaves
   const d = _b.length();
   if (ai.mode === 'aim') {
     if (!visible(sim, ship)) { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; return HOLD; }
@@ -2927,6 +2931,7 @@ function roleState(role, rng) {
   if (role === 'turret' || role === 'deckgun' || role === 'pdturret' || role === 'terracegun' || role === 'flak' || role === 'spitter' || role === 'broadside') return {};
   if (role === 'hive' || role === 'eggsac') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
+  if (role === 'fieldgun') return {};
   if (role === 'mortar') return { timer: rng.range(1, 2), flash: 0 };
   if (role === 'relay') return { flash: 0 };
   if (role === 'needlefin') return { shoal: null, slot: 0, nipped: -1, run: -1, past: false }; // the world joins it to its shoal
@@ -2950,7 +2955,7 @@ function roleState(role, rng) {
 }
 
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
-const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, boltSpeed, clearOf, curveAhead, flyCourse, jawsClock, lance, hangOff, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
+const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, boltSpeed, clearOf, curveAhead, flyCourse, jawsClock, lance, hangOff, ON_AIM, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
 const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
@@ -2967,9 +2972,9 @@ const BEHAVIOURS = {
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
   generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD,
-  battery, beamtower, mortar, pointdef, radar: () => HOLD,
+  battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
-  rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => smokegun(ship, sim, dt, HELM),
+  rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => (ship.friendly ? screen : smokegun)(ship, sim, dt, HELM), fieldgun: (ship, sim, dt) => fieldgun(ship, sim, dt, HELM),
   truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
     ship.ai.flash = Math.max(0, ship.ai.flash - dt);

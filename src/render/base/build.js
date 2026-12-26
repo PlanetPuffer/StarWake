@@ -3,7 +3,7 @@
 // bought. Each piece is drawn from the part of the base's state it shows, and from nothing else, so what is unchanged is kept
 // (see render/base.js).
 import { createRng } from '../../core/rng.js';
-import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, topAt, wallAt } from '../../gen/baseplan.js';
+import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
 import { L, P, berth, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
 import { SECTION, TAU, upright } from './soup.js';
@@ -44,11 +44,11 @@ const DRAW = {
   },
   yard(c, { lots, inside, dark }) {
     LOTS.forEach((lot, i) => building(c, lot, lots[i], i));
-    SPOTS.filter((s) => s.zone === 'inside').forEach((s, i) => stand(c, s, LEVEL, inside[i], i));
+    SPOTS.filter((s) => s.zone === 'inside').forEach((s, i) => stand(c, s, inside[i], i));
     lightsOut(c, dark);
   },
   outside(c, { outside, strip, pads }) {
-    for (const [zone, on] of Object.entries({ outside, strip })) SPOTS.filter((s) => s.zone === zone).forEach((s, i) => stand(c, s, topAt(s.x, s.z), on[i], i + 8));
+    for (const [zone, on] of Object.entries({ outside, strip })) SPOTS.filter((s) => s.zone === zone).forEach((s, i) => stand(c, s, on[i], i + 8));
     PADS.forEach(([x, z], i) => {
       within(c, [x, topAt(x, z) + 0.4, z], Math.PI / 2, () => { c.s.box([19, 6, 21], [0, -5.4, 0], P.rock, { cut: 3, cap: P.deck }); for (const e of [-1, 1]) { c.s.box([1, 0.4, 14], [e * 8, 0.6, 0], P.edge); c.glow.box([0.6, 0.4, 0.6], [e * 8, 0.8, 8.6], L.lamp); } c.s.lathe([0, 0.7, 0], [[5, 0], [5.8, 0]], P.rose, { seg: 20 }); if (i < pads) berth(c, BERTHS[i], [0, 0.6, 0]); });
     });
@@ -75,8 +75,9 @@ function building(c, { x, z, yaw }, thing, i) {
   if (thing.mending) within(c, [x, LEVEL + 3, z], yaw, () => scaffold(c, [40, Math.min(26, h * 0.8), 33]));
   else { c.smoke.push([x, LEVEL + 8, z, 1.7]); c.fires.push([x + 5, LEVEL + 6, z + 4, 5]); }
 }
-/** A marked spot at height `y` with `thing` on it ({ id, level, broken }), or empty. */
-function stand(c, { x, z, r }, y, thing, i) {
+/** Marked spot `at` with `thing` on it ({ id, level, broken }), or empty. */
+function stand(c, at, thing, i) {
+  const { x, z, r } = at, y = spotHigh(at) - 0.6;
   spot(c, [x, y + 0.6, z], r, thing ? (thing.broken ? 'taken' : thing.id) : null, Math.atan2(x, z));
   if (thing?.broken) { rubble(c, [x, y + 1, z], 6, 3.4, i + 40); c.burns.push([x, y, z, 24]); }
 }

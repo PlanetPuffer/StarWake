@@ -42,6 +42,7 @@ import { BOSS_DRAW, advanceRun, bossPool, createRun, endRun, foldLeg, leavingLos
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
 import { voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
+import { FIGHT_START } from './sim/basefight.js';
 import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
 import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
@@ -349,14 +350,16 @@ function raiseBackdrop(hurry = false) {
   canvas.classList.add('shown');
 }
 
+/** The ship of `r`, a run, and its loadout armed from what you own. */
+const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? null, r.ship), ship: shipStats(progress, r.ship) });
+
 /**
  * The current sector of `r`, a run (its leg, in a planet sector), in the run's ship with the run's own loadout of it,
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
  * (debug).
  */
 function sectorSim(r, { biome } = {}) {
-  const loadout = armedLoadout(progress, r.loadouts[r.ship] ?? null, r.ship);
-  return createSim({ tuning, loadout, ship: shipStats(progress, r.ship), ...sectorOptions(r, { biome }) });
+  return createSim({ tuning, ...runShip(r), ...sectorOptions(r, { biome }) });
 }
 
 /** Build the run's current sector and show it at once. */
@@ -1469,6 +1472,22 @@ function debugSurface() {
 }
 
 /**
+ * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
+ * yours; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
+ */
+function debugBaseFight(how = 'fight') {
+  if (!sim.player.alive || !base) return;
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
+  const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = run.side === 'compact' ? 'hegemony' : 'compact';
+  visit = null;
+  base.show(state);
+  base.settle(FIGHT_START);
+  show(createSim({ tuning, ...runShip(run), ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state } } }), null, base);
+  hud.clear();
+  hud.debug('YOUR BASE UNDER ATTACK');
+}
+
+/**
  * A debug jump mid-run: to the next sector (no seed; the sector was not cleared, so it pays no clear credit) or to
  * this one again from `seed`, as the run entered it (see restartSector). Once the ship is
  * destroyed it does nothing, since a new sector would revive the ship and drop the summary. True if it rebuilt.
@@ -1699,6 +1718,7 @@ const DEBUG_COMMANDS = {
   territory: debugTerritory,
   arena: debugArena,
   surface: debugSurface,
+  baseFight: debugBaseFight,
   look: () => view.nextLook(),
   credits: debugCredits,
   base: debugBase,
@@ -2001,6 +2021,8 @@ window.starwake = {
     frame(0, 1);
     return true;
   },
+  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES. */
+  attackBase(how) { debugBaseFight(how); return Boolean(sim.baseFight); },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
   get probe() { return probe?.stats ?? null; },
   /** Debug (the screenshot tool): the run-over screen for summary `s`, as a saved one would be read, over this sector. */

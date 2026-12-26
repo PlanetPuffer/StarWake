@@ -94,6 +94,17 @@ export const SPOTS = Object.freeze([
   ...[[345, 74], [342, -118], [206, -262], [-62, -312], [-350, -116], [-354, 116]].map(spot('outside', 13)),
   ...[[-150, 316], [-46, 318], [58, 312], [-268, 226]].map(spot('strip', 12)),
 ]);
+/** How tall a section of wall stands over its foot at each level, of its drawing; how high `v` of that drawing then is. */
+export const WALL_TALL = Object.freeze([0, 0.74, 0.9, 1]);
+export const wallHigh = (level, v) => (v > 3 ? 3 + (v - 3) * WALL_TALL[level] : v);
+/** A bastion's head, in the wall's drawing. */
+export const BASTION = 21.4;
+const PLATE = 0.95; // a marked spot's plate over its own height
+/** The height a marked spot's plate is drawn at, its section of wall at `level` (a spot on the wall alone), and that of the feet of what stands on it. */
+export const spotHigh = ({ zone, x, z }, level) => (zone === 'wall' ? LEVEL + wallHigh(level, BASTION) - 0.4 : (zone === 'inside' ? LEVEL : topAt(x, z)) + 0.6);
+export const standHigh = (spot, level) => spotHigh(spot, level) + PLATE;
+/** How far round it a shield dome of yours reaches. */
+export const DOME_REACH = 96;
 /** The nine building lots (l1 to l9), along the yard's near side and round its ends; `yaw`: which way its front looks. */
 export const LOTS = Object.freeze([[-48, 0.73], [-22, 0.71], [4, 0.7], [30, 0.72], [57, 0.77], [84, 0.76], [108, 0.75], [137, 0.72], [161, 0.7]].map(([d, k], i) => { const [x, z] = inYard(d, k); return Object.freeze({ id: `l${i + 1}`, x, z, yaw: Math.atan2(436 - x, 606 - z) }); }));
 /** Half a lot, across and along its front: the largest building's stand (the Hangar's); and half of what fills the town. */
@@ -117,6 +128,14 @@ export function bare(x, z, w) {
   if (x * x + z * z < (TOWN_FOOT + 4 + w) ** 2) return false;
   for (const [p, q, r] of TAKEN) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
   return offWall(x, z) > 13 + w;
+}
+
+const SHUT = Object.freeze([...WALL.map(([x, z]) => [x, z, 22]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 20])]);
+/** Whether something `w` across the half that drives may be at (x, z): on the plateau, and not in the strip's cutting, the town, the wall or its banks, a lot or what fills the town. */
+export function drivable(x, z, w) {
+  if ((x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) || x * x + z * z < (TOWN_FOOT + w) ** 2 || Math.hypot(x, z) > brink(Math.atan2(z, x)) - 20 - w) return false;
+  for (const [p, q, r] of SHUT) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
+  return offWall(x, z) > 11 + w;
 }
 
 /**

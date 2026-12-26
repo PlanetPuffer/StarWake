@@ -17,7 +17,7 @@ const dock = DEBUG_ROWS.filter((r) => r.dock).flatMap((r) => Object.entries(r.ke
 const plain = DEBUG_ROWS.filter((r) => !r.tab && !r.dock).flatMap((r) => Object.entries(r.keys));
 
 test('every chord is its command with Tab in flight, and only there', () => {
-  assert.equal(chords.length, 43);
+  assert.equal(chords.length, 44);
   assert.equal(new Set(chords.map(([code]) => code)).size, chords.length, 'a key with two chords');
   for (const [code, command] of chords) {
     assert.deepEqual(debugCommand(press(code), 'playing', true), command, code);

@@ -701,3 +701,33 @@ more than 3 frames, and the ordinary jump after each no more than 1.
 - View city comes to 120 (was 240); nearer than 260 it looks at the ring the defences stand on, on your side of the tower.
 - What the hangar buys for the base is stood a part of a frame at a time (`base.showing`; the next one, `finish` or
   `rest` runs what is left).
+
+### PR 5, first half: the defences fight, and dropships for any fight
+
+`sim/baseguns.js` stands every whole defence on its spot (`standHigh`, on the wall as high as its section), says whom it shoots
+(`GUNS`, `foeOf`: nearest first, but whoever you are shooting stays the mark; twice a second, one gun a step) and what its level is
+worth. `sim/baseground.js` is the grass as the fight's ground, with the ways a rig may drive. `sim/dropships.js` is `landingforce.js`'s
+glide, landing and lift, what is set down handed in. `sim/basefight.js` is the attack so far, on Tab+A alone; `sim/standins.js` holds
+the stand-in vehicles in one place, for the real ones to replace.
+
+Rulings:
+
+- **A gun of yours fires as its pilot's side does** (energy, kinetic or acid); with no side, kinetic. Its hull is the same whoever you fly for.
+- **The sector makes a base gun stronger as it does a wingman**, at half the raiders' rate (`wingGrowth`), hull and damage both.
+- **The field gun's first numbers**: reach 380, a shot every 3 s for 32, at 420. **The siege mortar's**: reach 700, no nearer than 60,
+  every 6 s for 45 in a blast of 24. For the second half and PR 6 to tune.
+- **A pop-up gun's shell and a carrier's rockets fall when their mark is on the ground**, so that they clear the wall.
+- **A base's smoke gun lays one cloud at a time over what is being hit**; raiders lose what is in it, your guns see out of it.
+- **Your dome** stops what is fired from outside it, theirs alone. What is fired under it goes on, both ways. It comes back though a raider was
+  under it only once that one has left.
+- **A rig works on a wall gun from the ground below it**, where its way comes nearest, and reaches every gun of the yard and the wall
+  within its 200 but these: from `i2` those at `i3` and `w1`, from `i3` that at `i2`, since houses part the two small yards beside the
+  strip. One outside the wall mends only what is outside, and the wall from there.
+- **Your bolts pass your base's own missiles and shells**, where a side's bolts elsewhere shoot down any.
+
+Left to PR 6, with the wall, houses and tower as things that are solid and break: raiders keeping their height over the town and going
+round the tower (§4), the rig's mending of wall and buildings (its rule is by what stands in the fight, and they do not yet), the
+raiders' orders, and winning and losing. EMP, flares and acid clouds are not held back by your dome yet.
+
+Measured: `gpuframe` on High, everything built, eight fliers and three dropships, 7.1 ms from over the strip and 7.5 from over the town
+(2.8 on Low). The step at its fullest is 1.3 times the busiest boss fight's, a full fleet battle's 1.6 to 1.8.

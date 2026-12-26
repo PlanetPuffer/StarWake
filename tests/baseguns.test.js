@@ -1,0 +1,332 @@
+// The defences you have bought, in a fight over your base (src/sim/baseguns.js): each hits what the design's table says and
+// nothing of yours, for all four kinds of pilot; what its level is worth; how it breaks; your domes and your repair rig.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { DT, controls } from './simkit.js';
+import { PILOTS, baseSim, baseWith } from './basefightkit.js';
+import { DEFENCES, ZONES } from '../src/sim/base.js';
+import { DOME_REACH, SPOTS } from '../src/gen/baseplan.js';
+import { REPAIR } from '../src/sim/groundcrew.js';
+import { closedBy } from '../src/sim/targeting.js';
+import { GUNS, LEVEL_FIRE, LEVEL_HULL, foeOf } from '../src/sim/baseguns.js';
+
+/** The first spot a defence of `id` may stand on, clear of where the tests put the rest. */
+const spotFor = (id) => ({ wall: 'w4', inside: 'i4', outside: 'o2', strip: 's2' })[Object.keys(ZONES).find((z) => ZONES[z].includes(id))];
+const gunAt = (sim, at) => sim.baseFight.guns.guns.find((g) => g.at === at).ship;
+const layers = (s) => s.dmg.hull + s.dmg.shield + s.dmg.flesh;
+
+/** `ship` held where it is, with hull to spare and nothing it can do. */
+const hold = (ship) => {
+  ship.dmg.hull = ship.dmg.hullMax = 1e6;
+  ship.dmg.shield = ship.dmg.shieldMax = 0;
+  return ship;
+};
+/** The sim stepped `seconds`, everything held kept in place and out of action; its events. */
+function run(sim, held, seconds, each = () => {}) {
+  const events = [];
+  for (let i = 0; i < seconds / DT; i++) {
+    for (const h of held) {
+      h.ship.flight.position.copy(h.at);
+      h.ship.flight.velocity.set(0, 0, 0);
+      if (h.ship !== sim.player && !h.ship.wing) h.ship.stun = 1;
+    }
+    each(i);
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  return events;
+}
+/** A foe of `by`'s, a flier or one on the ground (a stand-in), at (x, z), `up` over the ground. */
+function foeAt(sim, by, air, x, z, up = 110) {
+  const ground = sim.terrain.surfaceAt(x, z);
+  const ship = air ? sim.spawnEnemy('gunboat', new Vector3(x, ground + up, z), undefined, 5, { side: by })
+    : sim.spawnGround('truck', x, z, 5, { objective: false, side: by });
+  const at = ship.flight.position.clone();
+  hold(ship);
+  return { ship, at };
+}
+const beside = ({ at }, dx, dy) => at.clone().add(new Vector3(dx, dy, 0));
+
+/** One wingman of yours at `at`: a beacon's, the rest of whom are not here. */
+function mateAt(sim, at) {
+  sim.callBeacon({ elite: false });
+  sim.wing.length = 1;
+  const [mate] = sim.wing;
+  mate.arrival = 0;
+  mate.flight.position.copy(at);
+  return mate;
+}
+/** Defence `id` of a pilot's of `side`, alone with a foe of `by`'s, you and a wingman of yours close by that foe, and another gun of yours near it: what is hurt in `seconds`. */
+function duel(id, side, by, air, seconds, { level = 1 } = {}) {
+  const at = spotFor(id), sim = baseSim({ side, by, base: baseWith({ [at]: [id, level] }, { free: false }), quiet: true, invincible: false });
+  const gun = gunAt(sim, at), p = gun.flight.position, out = Math.hypot(p.x, p.z), k = (out + (at[0] === 'o' ? -150 : 190)) / out; // (what stands outside is on the plateau's edge)
+  const foe = foeAt(sim, by, air, p.x * k, p.z * k);
+  const mate = mateAt(sim, beside(foe, 14, 14));
+  const you = { ship: sim.player, at: beside(foe, -14, 12) };
+  const near = sim.spawnGround('repairrig', p.x * k, p.z * k + 14, 3, { objective: false, side: gun.side });
+  near.stun = 1e9;
+  const held = [foe, you, { ship: mate, at: beside(foe, 14, 14) }];
+  mate.fireCooldown = 1e9;
+  const yours = [sim.player, mate, near, gun], were = yours.map(layers), events = run(sim, held, seconds, () => { mate.fireCooldown = 1e9; });
+  return { sim, gun, foe: foe.ship, lost: 1e6 - foe.ship.dmg.hull, hurt: yours.map((s, i) => were[i] - layers(s)), events };
+}
+
+for (const [side, by] of PILOTS) {
+  const who = side ?? 'no side';
+  for (const [id, { air, ground }] of Object.entries(GUNS)) {
+    test(`${who}: a ${id} hits ${[air && 'what flies', ground && 'what is on the ground'].filter(Boolean).join(' and ')}, and nothing of yours`, () => {
+      for (const flies of [true, false]) {
+        const { gun, lost, hurt } = duel(id, side, by, flies, 14);
+        assert.equal(gun.friendly, true);
+        if (flies ? air : ground) assert.ok(lost > 0, `it hurts a foe ${flies ? 'in the air' : 'on the ground'}`);
+        else assert.equal(lost, 0, `it leaves a foe ${flies ? 'in the air' : 'on the ground'} alone`);
+        assert.deepEqual(hurt, [0, 0, 0, 0], 'you, your wingman, the gun by the foe and itself');
+      }
+    });
+  }
+}
+
+test('every defence sold is one that fights here, and no other', () => {
+  assert.deepEqual(Object.keys(DEFENCES).filter((id) => !GUNS[id]).sort(), ['generator', 'pointdef', 'repairrig', 'smokegun']);
+  assert.ok(Object.keys(GUNS).every((id) => id in DEFENCES));
+});
+
+test('a level gives more hull and more fire', () => {
+  for (const id of ['fieldgun', 'flakbattery']) {
+    const [one, two, three] = [1, 2, 3].map((level) => duel(id, 'compact', 'hegemony', id !== 'fieldgun', 12, { level }));
+    assert.ok(one.lost > 0);
+    for (const [r, i] of [[two, 1], [three, 2]]) {
+      assert.ok(Math.abs(r.gun.dmg.hullMax / one.gun.dmg.hullMax - LEVEL_HULL[i]) < 1e-6);
+      assert.ok(Math.abs(r.lost / one.lost - LEVEL_FIRE[i]) < 0.02, `${id} ${i + 1}: ${r.lost / one.lost}`);
+    }
+  }
+});
+
+test('a gun is as strong whoever you fly for', () => {
+  const [first, ...rest] = PILOTS.map(([side, by]) => gunAt(baseSim({ side, by, quiet: true, base: baseWith({ i4: 'battery' }) }), 'i4').dmg);
+  for (const d of rest) assert.deepEqual([d.hullMax, d.shieldMax], [first.hullMax, first.shieldMax]);
+});
+
+test('point defence brings down the missiles, mines and shells fired at its part of the base, and leaves your own', () => {
+  for (const [side, by] of PILOTS) {
+    const sim = baseSim({ side, by, quiet: true, base: baseWith({ w4: 'pointdef' }, { free: false }) }), gun = gunAt(sim, 'w4'), p = gun.flight.position;
+    const shot = (kind, from, extra) => sim.ordnance.spawn({ kind, pos: p.clone().add(new Vector3(120, 60, from)), vel: new Vector3(1, 0, 0), damage: 5, blast: 5, fuse: 1, life: 30, speed: 1, turnRate: 0, ...extra });
+    const theirs = ['missile', 'mine', 'shell'].map((kind, i) => shot(kind, i * 20, { owner: 'enemy', side: by }));
+    const yours = [shot('missile', -20, { owner: 'player' }), shot('missile', -40, { owner: 'enemy', side: gun.side })];
+    run(sim, [], 5);
+    assert.deepEqual(theirs.map((s) => s.active), [false, false, false], `${side}: theirs`);
+    assert.deepEqual(yours.map((s) => s.active), [true, true], `${side}: yours`);
+  }
+});
+
+test("your bolts pass your base's own shells and missiles, and shoot theirs down", () => {
+  const sim = baseSim({ quiet: true, base: baseWith({}, { free: false }) }), at = new Vector3(0, 500, 500);
+  const shot = (kind, side, x) => sim.ordnance.spawn({ kind, pos: at.clone().add(new Vector3(x, 0, 0)), vel: new Vector3(0.1, 0, 0), damage: 5, blast: 5, fuse: 1, life: 30, speed: 0.1, turnRate: 0, owner: 'enemy', side });
+  const all = [shot('missile', 'compact', 0), shot('shell', 'compact', 20), shot('missile', 'hegemony', 40)];
+  sim.player.flight.position.set(0, 500, 700);
+  for (const o of all) sim.projectiles.spawn({ pos: o.pos.clone().add(new Vector3(0, 0, 20)), vel: new Vector3(0, 0, -200), damage: 30, life: 1, radius: 0.6, owner: 'player' });
+  run(sim, [], 0.3);
+  assert.deepEqual(all.map((o) => o.active), [true, true, false]);
+});
+
+test('a smoke gun lays its cloud over what is being shelled: theirs lose it, your guns do not', () => {
+  const sim = baseSim({ quiet: true, base: baseWith({ i4: 'smokegun', i5: 'battery' }, { free: false }) }), hurt = gunAt(sim, 'i5'), gun = gunAt(sim, 'i4');
+  run(sim, [], 6);
+  assert.equal(sim.smoke.clouds.length, 0, 'none with nothing hurt');
+  const shoot = () => sim.projectiles.spawn({ pos: hurt.flight.position.clone().add(new Vector3(0, 12, 0)), vel: new Vector3(0, -300, 0), damage: 1, life: 0.5, radius: 0.6, owner: 'enemy', side: 'hegemony', source: -1 });
+  const foe = foeAt(sim, 'hegemony', true, hurt.flight.position.x, hurt.flight.position.z - 150);
+  foe.ship.ai.quarry = hurt;
+  run(sim, [foe], 9, (i) => { if (i % 60 === 0) shoot(); });
+  assert.equal(sim.smoke.clouds.length, 1);
+  assert.ok(sim.smoke.clouds[0].pos.distanceTo(hurt.flight.position) < 40);
+  assert.ok(gun.alive);
+  const fired = run(sim, [foe], 5).filter((e) => e.type === 'missile');
+  assert.ok(fired.length > 0, 'the battery fires on out of it');
+});
+
+test('a gun takes the nearest foe of its kind, but stays on the one you are shooting', () => {
+  const sim = baseSim({ quiet: true, base: baseWith({ i4: 'battery' }, { free: false }) }), gun = gunAt(sim, 'i4'), p = gun.flight.position;
+  const far = foeAt(sim, 'hegemony', true, p.x, p.z - 300), near = foeAt(sim, 'hegemony', true, p.x, p.z - 150);
+  gun.ai.quarry = far.ship;
+  assert.equal(foeOf(gun, sim), near.ship);
+  sim.player.target = far.ship;
+  far.ship.hurtAt = sim.time;
+  assert.equal(foeOf(gun, sim), far.ship);
+  far.ship.hurtAt = sim.time - 5;
+  assert.equal(foeOf(gun, sim), near.ship);
+});
+
+test('the guns look in turn, never all in one step', () => {
+  const guns = Object.fromEntries(SPOTS.map((s) => [s.id, s.zone === 'outside' ? 'popup' : 'flak'])), sim = baseSim({ quiet: true, base: baseWith(guns, { free: false }) });
+  const all = sim.baseFight.guns.guns.map((g) => g.ship), foe = foeAt(sim, 'hegemony', true, 0, -150, 200);
+  assert.equal(all.length, SPOTS.length);
+  let most = 0, had = 0;
+  run(sim, [foe], 0.6, () => {
+    const n = all.filter((g) => g.ai.quarry).length;
+    most = Math.max(most, n - had);
+    had = n;
+  });
+  assert.equal(had, all.length, 'every one has found it in half a second');
+  assert.ok(most <= 1, `${most} in one step`);
+});
+
+/** One of everything sold. */
+const EVERY = { i1: 'generator', i2: 'mortar', i4: 'battery', i5: 'flakbattery', i6: 'repairrig', i7: 'smokegun', w2: 'beamtower', w4: 'fieldgun', w5: 'pointdef', o1: 'popup', o3: 'rocketcarrier' };
+test('every defence can be broken, and is then gone from the fight', () => {
+  for (const [side, by] of PILOTS) {
+    const sim = baseSim({ side, by, quiet: true, base: baseWith(EVERY) });
+    assert.deepEqual([...new Set(sim.baseFight.guns.guns.map((g) => g.ship.role))].sort(), Object.keys(DEFENCES).sort());
+    for (const { at, ship } of [...sim.baseFight.guns.guns]) {
+      sim.projectiles.spawn({ pos: ship.flight.position.clone().add(new Vector3(0, ship.radius + 6, 0)), vel: new Vector3(0, -420, 0), damage: 1e7, life: 1, radius: 0.6, owner: 'enemy', side: by, source: -1 });
+      run(sim, [], 0.2);
+      assert.equal(ship.alive, false, at);
+      assert.ok(sim.baseFight.guns.broken.includes(at));
+    }
+    assert.equal(sim.baseFight.guns.guns.length, 0);
+  }
+});
+
+test('what is broken in the save, or stands on a wall that is not there, is not in the fight', () => {
+  const base = baseWith({ i4: 'battery', w4: 'fieldgun', w5: 'flak', w6: 'flak' });
+  base.spots.i4.broken = true;
+  base.walls[4].broken = true;
+  delete base.walls[5];
+  assert.deepEqual(baseSim({ base, quiet: true }).baseFight.guns.guns.map((g) => g.at), ['w6', 's1', 's3']);
+});
+
+// ---------- the dome ----------
+
+const domed = (side, by) => {
+  const sim = baseSim({ side, by, quiet: true, invincible: false, base: baseWith({ i7: 'generator', i8: 'battery' }, { free: false }) }), [dome] = sim.domes;
+  return { sim, dome, under: gunAt(sim, 'i8'), by };
+};
+test('your dome stops their bolts, missiles, shells and blasts, and lets yours through', () => {
+  for (const [side, by] of PILOTS) {
+    const { sim, dome, under } = domed(side, by);
+    assert.equal(dome.radius, DOME_REACH);
+    assert.ok(under.flight.position.distanceTo(dome.center) < dome.radius - 10, 'the battery is under it');
+    const over = under.flight.position.clone().add(new Vector3(0, 110, 0)), down = new Vector3(0, -200, 0);
+    const spec = { pos: over, vel: down, damage: 20, life: 2, owner: 'enemy', side: by, source: -1 };
+    sim.projectiles.spawn({ ...spec, radius: 0.6 });
+    for (const kind of ['missile', 'flak', 'shell']) sim.ordnance.spawn({ ...spec, kind, blast: 14, fuse: 3, speed: 200, turnRate: 0 });
+    sim.ordnance.spawn({ ...spec, side: null, kind: 'missile', speed: 200, turnRate: 0 }); // a fenced ship's
+    const was = layers(under), hits = run(sim, [], 1.5).filter((e) => e.type === 'domeHit');
+    assert.equal(layers(under), was, `${side}: nothing under it is hurt`);
+    assert.equal(hits.length, 5);
+    assert.ok(hits.every((e) => e.yours));
+    // Yours, and a gun of your base's, from under it and from over it.
+    const foe = foeAt(sim, by, true, dome.center.x, dome.center.z - 60, 140), from = dome.center.clone().add(new Vector3(0, 20, -20)), way = foe.at.clone().sub(from).setLength(300);
+    dome.strain = 0;
+    sim.projectiles.spawn({ pos: from, vel: way, damage: 30, life: 1, radius: 0.6, owner: 'player' });
+    sim.projectiles.spawn({ pos: from, vel: way, damage: 30, life: 1, radius: 0.6, owner: 'enemy', side: under.side, source: under.id });
+    const out = run(sim, [foe], 1);
+    assert.ok(1e6 - foe.ship.dmg.hull >= 30 && out.filter((e) => e.type === 'hit' && e.targetId === foe.ship.id).length >= 2, `${side}: both reach it`);
+    assert.equal(out.filter((e) => e.type === 'domeHit').length, 0);
+  }
+});
+
+test("a sniper's beam stops at your dome", () => {
+  const { sim, dome } = domed('compact', 'hegemony'), sniper = sim.spawnEnemy('sniper', dome.center.clone().add(new Vector3(0, 260, 0)), undefined, 3, { side: 'hegemony' });
+  const you = { ship: sim.player, at: dome.center.clone().add(new Vector3(0, 60, 0)) }, was = layers(sim.player);
+  sniper.ai.aim.set(0, -1, 0);
+  sniper.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(0, -1, 0));
+  sim.player.flight.position.copy(you.at);
+  sim.act(sniper, 'snipe');
+  assert.equal(layers(sim.player), was);
+  assert.ok(dome.strain > 0);
+});
+
+test('your dome lets you and your wing in and keeps their fliers out', () => {
+  const { sim, dome, by } = domed('compact', 'hegemony'), inside = dome.center.clone().add(new Vector3(0, 60, 0));
+  sim.player.flight.position.copy(inside);
+  const mate = mateAt(sim, inside.clone().add(new Vector3(20, 0, 0))), foe = sim.spawnEnemy('dart', inside.clone().add(new Vector3(-20, 0, 0)), undefined, 3, { side: by });
+  run(sim, [], DT);
+  for (const s of [sim.player, mate]) assert.ok(s.flight.position.distanceTo(dome.center) < dome.radius - 10);
+  assert.ok(foe.flight.position.distanceTo(dome.center) >= dome.radius);
+});
+
+test('your dome breaks under heavy fire, comes back, and falls with its generator', () => {
+  const { sim, dome, by } = domed('compact', 'hegemony'), generator = gunAt(sim, 'i7');
+  const hit = (damage) => sim.projectiles.spawn({ pos: dome.center.clone().add(new Vector3(0, 130, 0)), vel: new Vector3(0, -300, 0), damage, life: 0.2, radius: 0.6, owner: 'enemy', side: by, source: -1 });
+  hit(dome.breakAt + 1);
+  assert.ok(run(sim, [], 0.3).some((e) => e.type === 'domeBreak' && e.yours));
+  assert.equal(dome.up, false);
+  const back = run(sim, [], 11);
+  assert.ok(back.some((e) => e.type === 'domeBack' && e.yours) && dome.up, 'with you under it or not');
+  sim.projectiles.spawn({ pos: generator.flight.position.clone().add(new Vector3(0, generator.radius + 6, 0)), vel: new Vector3(0, -420, 0), damage: 1e7, life: 1, radius: 0.6, owner: 'enemy', side: by, source: -1 });
+  run(sim, [], 1.2);
+  assert.equal(generator.alive, false, 'fire from under it does reach it');
+  assert.ok(dome.lost && !dome.up);
+});
+
+test('your dome coming back puts out their fire under it, and none of yours', () => {
+  const { sim, dome, under, by } = domed('compact', 'hegemony');
+  dome.up = false;
+  dome.down = 0.05;
+  const lay = (owner, side) => sim.ordnance.spawn({ kind: 'mine', pos: dome.center.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(), damage: 1, blast: 1, fuse: 0.1, arm: 90, life: 60, owner, side });
+  const all = [lay('player'), lay('enemy', under.side), lay('enemy', by), lay('enemy', null)];
+  assert.ok(run(sim, [], 0.3).some((e) => e.type === 'domeBack'));
+  assert.deepEqual(all.map((o) => o.active), [true, true, false, false]);
+});
+
+test('what is under your dome is still yours to aim at, and an arc of theirs does not leap in', () => {
+  const { sim, dome, under, by } = domed('compact', 'hegemony');
+  const foe = sim.spawnGround('truck', dome.center.x + 60, dome.center.z, 5, { objective: false, side: by });
+  assert.ok(foe.flight.position.distanceTo(dome.center) < dome.radius);
+  assert.equal(closedBy(sim, foe), null);
+  const out = under.flight.position.clone().sub(dome.center).setY(0).setLength(dome.radius + 12).add(dome.center).setY(under.flight.position.y + 10);
+  sim.player.flight.position.copy(out);
+  const was = layers(under), arc = () => sim.projectiles.spawn({ pos: out.clone().add(new Vector3(0, 12, 0)), vel: new Vector3(0, -300, 0), damage: 10, life: 1, radius: 0.6, owner: 'enemy', side: by, source: -1, leaps: 2, leap: 120, falloff: 0.75 });
+  arc();
+  run(sim, [{ ship: sim.player, at: out }], 0.2);
+  assert.equal(layers(under), was);
+  dome.up = false;
+  dome.down = 90;
+  arc();
+  run(sim, [{ ship: sim.player, at: out }], 0.2);
+  assert.ok(layers(under) < was, 'with the dome down it does');
+});
+
+// ---------- the repair rig ----------
+
+const NO_WAY = ['i2 i3', 'i2 w1', 'i3 i2']; // houses stand from the town to the wall between the two small yards by the strip
+test('a rig drives from any spot in the yard to any gun there or on the wall within its reach, and mends it, but between the two small yards', () => {
+  const near = (a, b) => a !== b && Math.hypot(b.x - a.x, b.z - a.z) < REPAIR.reach - 5, yard = SPOTS.filter((s) => s.zone === 'inside' || s.zone === 'wall'), never = [];
+  const guns = Object.fromEntries(yard.map((s) => [s.id, s.zone === 'wall' ? 'fieldgun' : 'battery'])); // a full yard, so that they stand in its way too
+  for (const a of yard.filter((s) => s.zone === 'inside')) {
+    const sim = baseSim({ quiet: true, base: baseWith({ ...guns, [a.id]: 'repairrig' }, { free: false }) }), rig = gunAt(sim, a.id);
+    const home = { at: rig.flight.position.clone(), turn: rig.flight.quaternion.clone() };
+    for (const b of yard.filter((s) => near(a, s))) {
+      const gun = gunAt(sim, b.id);
+      gun.dmg.hull = gun.dmg.hullMax * 0.6;
+      Object.assign(rig.ai, { mode: 'wait', timer: 0, left: 5, open: 0, looked: 0, patient: null });
+      Object.assign(rig.ai.drive, { face: null, speed: 0, yaw: null });
+      rig.ai.drive.way.length = 0;
+      rig.flight.position.copy(home.at);
+      rig.flight.quaternion.copy(home.turn);
+      for (let t = 0; t < 40 && gun.dmg.hull < gun.dmg.hullMax * 0.85; t += 0.5) run(sim, [], 0.5);
+      if (gun.dmg.hull < gun.dmg.hullMax * 0.85) never.push(`${a.id} ${b.id}`);
+      gun.dmg.hull = gun.dmg.hullMax;
+    }
+  }
+  assert.deepEqual(never, NO_WAY);
+});
+
+test('your repair rig mends the guns of your base, those on the wall from its foot, and five a fight', () => {
+  const sim = baseSim({ quiet: true, base: baseWith({ i7: 'repairrig', i6: 'battery', w6: 'fieldgun', o3: 'popup' }, { free: false }) }), rig = gunAt(sim, 'i7');
+  for (const at of ['i6', 'w6']) {
+    const gun = gunAt(sim, at);
+    gun.dmg.hull = gun.dmg.hullMax * 0.4;
+    run(sim, [], 30);
+    assert.ok(gun.dmg.hull > gun.dmg.hullMax * 0.9, `${at}: ${gun.dmg.hull / gun.dmg.hullMax}`);
+    assert.ok(Math.abs(rig.flight.position.y - sim.terrain.surfaceAt(rig.flight.position.x, rig.flight.position.z)) < 6, 'on the ground');
+  }
+  assert.equal(rig.ai.left, 3);
+  const gun = gunAt(sim, 'i6');
+  gun.dmg.hull = 0;
+  sim.projectiles.spawn({ pos: gun.flight.position.clone().add(new Vector3(0, gun.radius + 6, 0)), vel: new Vector3(0, -420, 0), damage: 1e7, life: 1, radius: 0.6, owner: 'enemy', side: 'hegemony', source: -1 });
+  run(sim, [], 25);
+  assert.equal(gun.alive, false);
+  assert.ok(!sim.enemies.includes(gun) && rig.ai.left === 3, 'it never raises what is broken');
+});

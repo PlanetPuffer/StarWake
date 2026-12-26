@@ -858,7 +858,7 @@ const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: 
 export const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0.2 }); // a deck dome, overhead included: round in about a second
 export const BELLY_MOUNT = Object.freeze({ ...GUNBOAT_MOUNT, up: [0, -1, 0], pitch: [0, 90 * DEG] }); // turned over: level with the belly to straight down
 export const POD_MOUNT = Object.freeze({ yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.15 }); // a frigate's pods: they only kick
-const FIELD_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 25 * DEG], rate: [1.6, 0.8], kick: 0.4 }); // flat shots
+const FIELD_MOUNT = Object.freeze({ yaw: null, pitch: [-25 * DEG, 25 * DEG], rate: [1.6, 0.8], kick: 0.4 }); // flat shots, and from a wall down to its foot
 const TUBE_MOUNT = Object.freeze({ yaw: null, pitch: [58 * DEG, 58 * DEG], stow: 58 * DEG, rate: [1.5, 0], kick: 0.4 }); // a mortar's: its tube stands at one angle and lays itself round after you
 export const KICKS = Object.freeze({ pivot: 0, elevates: true }); // a part that slides on its ship's one fixed launch mount as it fires
 

@@ -105,6 +105,21 @@ const invincible = [
   { call: `starwake.sim.invincible ? 'ok' : 'FAIL: not invincible'` },
 ];
 
+/** The fight over your base flown on `seconds`, you out of its way. */
+const PASS_OVER_BASE = (seconds) => `(() => {
+  const { sim } = starwake, f = sim.player.flight;
+  for (let t = 0; t < ${seconds}; t += 0.5) { f.position.set(-60, 420, 380); f.velocity.set(0, 0, 0); starwake.advance(0.5); }
+  return sim.baseFight.fliers.length + ' fliers, ' + sim.baseFight.landings.map((k) => k.phase).join(' ') + ', ' + sim.baseFight.vehicles.length + ' vehicles';
+})()`;
+/** A frame of it from `eye` to `at`, the camera alone moved. */
+const SEE_BASE = (eye, at) => `(() => {
+  const { gfx, view } = starwake, cam = gfx.camera;
+  cam.position.set(${eye}); cam.lookAt(${at}); cam.updateMatrixWorld();
+  view.redraw();
+  gfx.render();
+  return 'ok';
+})()`;
+
 /** Skip waves until the boss is in the sector, then let it fly in. */
 const BOSS_IN = `(() => {
   for (let i = 0; i < 40 && !starwake.sim.boss; i++) { starwake.sim.skipWave(); starwake.advance(2); }
@@ -6136,6 +6151,20 @@ export const SCENARIOS = {
         ...[1, 2, 3, 4, 5, 6].flatMap((n) => view(`move-${n}`, ground(road + 75, D.z + 190, 70), ground(road, D.z + 100, 32))), // over a thoroughfare
       ];
     },
+  },
+  basefight: {
+    describe: "your base under attack on the ground (Tab+A), its vehicles stand-ins: the way in, the guns at work, a dropship over a landing ground from the wall, and the dome",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 10)), ...invincible,
+      { call: `starwake.attackBase() || 'FAIL: no attack'` },
+      { settle: 2 }, { shot: 'arrival' },
+      { call: PASS_OVER_BASE(36) },
+      { call: SEE_BASE([330, 290, 330], [40, 215, 0]) }, { shot: 'over' },
+      { call: SEE_BASE([250, 240, -190], [400, 235, -60]) }, { shot: 'wall' },
+      { call: PASS_OVER_BASE(34) },
+      { call: SEE_BASE([-250, 300, 330], [40, 240, -60]) }, { shot: 'strip' },
+      { call: SEE_BASE([420, 330, 160], [230, 230, 60]) }, { shot: 'dome' },
+    ],
   },
   city: {
     describe: 'a city surface (L until the biome is a city; the city biome needs sector 5 or later, so this starts there)',
