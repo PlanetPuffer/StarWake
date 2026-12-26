@@ -3,10 +3,10 @@
 // right, six sound satellites in berths along the two, a command tower, a deep keel with the bay in it and a fang before it,
 // a ram, and a drawn-out stern. `ORGAN` is its design, as render/warship.js builds it; what the sim flies is planned from the
 // same places (`organPlan`). Where everything stands: organlayout.js. What it is built of: organparts.js.
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { part } from '../parts.js';
 import { hash } from './fittings.js';
-import { BAY, BERTHS, HORNS, JETS, LEAF, MOUNTS, MUZZLE, PIVOT, SAT, SEAT, UNIT, bankAt, berthAt, hornAt, mountAt, mouths, rack } from './organlayout.js';
+import { BAY, BERTHS, HORNS, JETS, LEAF, MOUNTS, MUZZLE, NOZZLE, PIVOT, SAT, SEAT, UNIT, bankAt, berthAt, hornAt, mountAt, mouths, rack } from './organlayout.js';
 import { antenna, armour, bank, bayDoor, berthFrame, berthLeaf, driver, faceted, horn, mid, satellite, skinned, tank, turretHead, turretRing, turretYoke, v3, within } from './organparts.js';
 import { lerp } from './ringwork.js';
 
@@ -62,26 +62,29 @@ const SOLIDS = [
   // The stern, its bells, its tanks; the tower.
   span([-8, 11], [-3.6, 10.4], [22, 40]), span([-6.5, 9.5], [0.4, 6.6], [40, 46]), span([-16, -9], [-8, -1], [9, 22]),
   span([-4, 8], [12, 21], [9, 25]), span([-1.9, 5.9], [21, 27.5], [13, 22.4]), span([-2.6, 6.6], [27.5, 30.2], [14.6, 21]),
-  // What each turret stands on.
+  // The pods its side jets' nozzles stand in; what each turret stands on.
+  ...JETS.map((j) => solid(put(bankAt(j), [0, 0, 0.4]), [(j.count * NOZZLE.apart) / 2 + 0.6, 2, 3], turnOf(bankAt(j)))),
   ...MOUNTS.map((m) => { const foot = sub(m.p, mul(m.n, (PIVOT + 0.4) * m.s)), d = sub(foot, m.from), l = Math.hypot(...d); return solid(mid([foot, m.from]), [2.2, l / 2 + 0.3, 2.2], new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...unit(d)))); }),
   span([-6.8, 6.8], [-22.6, -22], [-1, 14.6]),
 ];
 
-/** What it falls into (sim/breakup.js), by what a point of it is on: its heart with the horns, the tower and the stern; the blade; the cheek; the keel with the ram. */
+/** What it falls into (sim/breakup.js), by what a point of it is on: its heart with the horns, the tower and the stern; the blade; the cheek; the keel with the ram. It is so great that they part (`out`) some four times as fast as another's, or it would not be seen. */
 const HEART = 0, BLADE = 1, CHEEK = 2, KEEL = 3;
 const PIECES = [];
-PIECES[HEART] = { at: [1, 3, 8], out: [0, 0.5, 0.5], spheres: [[1, 1, 2, 12], [2, 3, 20, 9], [2, 20, 14, 7], [2, 1, -10, 8]] };
-PIECES[BLADE] = { at: [36, 6, 5], out: [1.3, 0.35, 0], spheres: [[25, 0, 3, 8], [36, 6, 4, 7], [47, 12, 7, 5]] };
-PIECES[CHEEK] = { at: [-30, -2, 4], out: [-1.3, 0, 0.1], spheres: [[-24, -1, 3, 8], [-36, -4, 4, 6]] };
-PIECES[KEEL] = { at: [0, -18, 4], out: [0, -1.2, -0.2], spheres: [[0, -17, 8, 8], [0, -15, -16, 4], [0, -26, -9, 4]] };
+PIECES[HEART] = { at: [1, 3, 8], out: [0, 1, 1.6], spheres: [[1, 1, 2, 12], [2, 3, 20, 9], [2, 20, 14, 7], [2, 1, -10, 8]] };
+PIECES[BLADE] = { at: [36, 6, 5], out: [4, 1.1, 0], spheres: [[25, 0, 3, 8], [36, 6, 4, 7], [47, 12, 7, 5]] };
+PIECES[CHEEK] = { at: [-30, -2, 4], out: [-4, 0.3, 0.3], spheres: [[-24, -1, 3, 8], [-36, -4, 4, 6]] };
+PIECES[KEEL] = { at: [0, -18, 4], out: [0, -3.6, -0.8], spheres: [[0, -17, 8, 8], [0, -15, -16, 4], [0, -26, -9, 4]] };
 const pieceOf = (p) => {
   const [x, y, z] = p.map((v) => v / UNIT);
   if (x > 19.5 || (x > 16 && z > -4)) return BLADE;
   if (x < -19.5 || (x < -16 && z > -4)) return CHEEK;
   return y < -13.2 || (Math.abs(x) < 5.2 && y < -9 && z < 2) ? KEEL : HEART;
 };
-/** Its end: blasts walk the bank from the small horns to the great one, `[when, where, how big]`, then a great one at each place it breaks. */
-const RUNS = HORNS.toReversed().map((h, i) => [0.12 + 0.25 * i, world(put(hornAt(h), [0, 0, 2])), i === HORNS.length - 1 ? 16 : 8 + (i % 3)]);
+/** Its end: each of its satellites bursts this long into it, in their order… */
+export const SAT_ENDS = BERTHS.map((_, i) => 0.25 + 0.32 * i);
+/** …while blasts walk the bank from the small horns to the great one, `[when, where, how big]`; then a great one at each place it breaks. */
+const RUNS = [...HORNS.toReversed().map((h, i) => [0.12 + 0.25 * i, world(put(hornAt(h), [0, 0, 2])), i === HORNS.length - 1 ? 16 : 8 + (i % 3)]), ...BERTHS.map((b, i) => [SAT_ENDS[i], world(put(berthAt(b), SEAT)), 6])].sort((a, b) => a[0] - b[0]);
 export const REACHES = 357; // the ball that holds it, about its middle
 
 /** What it is planned from, for shipplan.js to finish: a mount for each turret, in their order, and its side jets, each bank's nozzles in turn. */
@@ -89,7 +92,7 @@ export function organPlan() {
   return {
     design: 'organ', reach: REACHES, warship: 1, solids: SOLIDS, breaks: PIECES.map(({ at, out, spheres }) => ({ center: world(at), out, spheres: spheres.map(world) })), falls: { runs: RUNS, at: [...PIECES.slice(1).map((_, i) => FITTINGS.at(i - 3).at), world([0, 2, 0])], large: 14 },
     mounts: FITTINGS.filter((f) => f.kind === 'organgun').map((f) => ({ kind: f.kind, variant: 'warship', pos: [...f.at], normal: [...f.normal], size: GUN.radius / REACHES })),
-    parts: SOLIDS.map(({ center, half }) => part('hull', 'box', half.map((v) => 2 * v), center)),
+    parts: SOLIDS.map(({ center, half, turn }) => part('hull', 'box', half.map((v) => 2 * v), center, turn ? { rot: new Euler().setFromQuaternion(turn).toArray().slice(0, 3) } : {})),
     thrusters: JETS.flatMap((j) => mouths(j).map((at) => ({ at: world(at), dir: [...j.n], size: 33, slim: 0.34 }))),
     guns: [], engines: [],
   };

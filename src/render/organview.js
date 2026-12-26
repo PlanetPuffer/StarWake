@@ -1,5 +1,6 @@
 // How the Organ's fittings stand and its side jets fire (docs/superpowers/specs/2026-12-25-organ-design.md), for
 // warshipview.js and actors.js. Look only: nothing here pushes it or hurts anyone.
+import { SAT_ENDS } from '../gen/warships/organ.js';
 import { JETS } from '../gen/warships/organlayout.js';
 
 const REST = 0.4; // the lamps of its horns and its satellites glow so much at rest
@@ -7,6 +8,13 @@ const REST = 0.4; // the lamps of its horns and its satellites glow so much at r
 /** The Organ's `fittings` (warship.js, by name) this frame. */
 export function poseOrgan(fittings) {
   for (const [name, state] of Object.entries(fittings)) if (name === 'horns' || name.startsWith('sat-')) state.heat = state.gone ? 0 : REST;
+}
+
+/** Its end, `t` seconds in (breakup.js): its horns go dark, and its satellites burst one after another. */
+export function organDies(ship, t) {
+  ship.fittings.horns.heat = REST * Math.max(0, 1 - t);
+  SAT_ENDS.forEach((at, i) => { if (t >= at && !ship.fittings[`sat-${i + 1}`].gone) ship.hurt(`sat-${i + 1}`); });
+  ship.pose();
 }
 
 /** How hard a burst lit `since` seconds ago still fires: at once, held a moment, gone inside a second. */

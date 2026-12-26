@@ -635,7 +635,7 @@ export function createActors(sim, root) {
       ship, mesh, whole: isWarship(ship) || onWarship(ship), // drawn as a warship (warshipview.js), which shows its own hurt and has no jets
       prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(),
       prevArrival: ship.arrival, streak: null, carry: 0, // its hyperspace arrival as last stepped, and its streak's last point
-      jets: isWarship(ship) ? null : jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
+      jets: isWarship(ship) && ship.role !== 'organ' ? null : jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
     });
   }
   /**

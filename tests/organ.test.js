@@ -38,8 +38,8 @@ function fight({ at = [0, 0, 0], me = [0, 0, -500], scene = null } = {}) {
   return { sim, boss, actors };
 }
 /** You held at `me` for `seconds`. */
-function wait(sim, me, seconds, each = () => {}) {
-  for (let t = 0; t < seconds; t += DT) { sim.player.flight.position.set(...me); sim.player.flight.velocity.set(0, 0, 0); sim.step(DT, controls(sim)); sim.drainEvents(); each(); }
+function wait(sim, me, seconds, each = () => {}, before = () => {}) {
+  for (let t = 0; t < seconds; t += DT) { sim.player.flight.position.set(...me); sim.player.flight.velocity.set(0, 0, 0); before(); sim.step(DT, controls(sim)); sim.drainEvents(); each(); }
 }
 
 test('it has nine horns, six berths, thirteen turrets and nine banks of side jets, and no part of it is a guard', () => {
@@ -66,9 +66,11 @@ test('what a shot hits of it is what is drawn: its hull lies on its solids, but 
     const at = V().setComponent(axis, way * s.half.getComponent(axis));
     if (s.turn) at.applyQuaternion(s.turn);
     at.add(s.center);
+    if (solids.some((o) => o !== s && solidGap(o, at) < 0.01)) continue; // its face lies in another
+    if (HORNS.some((h) => at.distanceTo(V(...h.at).multiplyScalar(UNIT)) < 12)) continue; // a horn is solid straight across its mouth
     let near = Infinity;
     for (let v = 0; v < position.count; v += 3) near = Math.min(near, p.fromBufferAttribute(position, v).multiplyScalar(UNIT).distanceTo(at));
-    assert.ok(near < 32, `the face of the solid at ${s.center.toArray().map(Math.round)} is ${near.toFixed(0)} from anything drawn`);
+    assert.ok(near < 24, `the face of the solid at ${s.center.toArray().map(Math.round)} is ${near.toFixed(0)} from anything drawn`);
   }
 });
 
@@ -132,6 +134,14 @@ test('its jets: those that turn it fire as it turns, those that catch it after, 
   assert.ok(Math.max(...rest) > 0.2 && Math.max(...rest) < 0.6);
 });
 
+test('its jets are drawn as it turns after you, in bursts, a thin stream from each nozzle', () => {
+  const scene = new THREE.Group(), { sim, actors } = fight({ me: [500, 0, 0], scene }), lit = [];
+  actors.sync(DT, 1, sim.time); // it is met
+  wait(sim, [500, 0, 0], 4, () => { actors.sync(DT, 1, sim.time); actors.draw(DT, camera, 800); lit.push(scene.getObjectByName('thrusters').count); }, () => actors.beforeStep());
+  assert.ok(Math.max(...lit) >= 6 && Math.max(...lit) <= 24, `${Math.max(...lit)} at most`);
+  assert.ok(lit.includes(0), 'and quiet between');
+});
+
 test('it is known but never drawn, has a place on the ladder and a form for the deep sectors', () => {
   assert.equal(BOSS_DRAW.organ, 0);
   assert.ok(!bossPool(5).includes('organ') && bossPool(6).includes('organ'));
@@ -158,5 +168,5 @@ test('killed by your own shot and drawn on after, it holds together, then breaks
   on(3);
   const at = [];
   scene.traverse((o) => { if (o.name === 'organ piece') at.push(o.position.clone()); });
-  assert.ok(at.every((p, i) => p.toArray().every(Number.isFinite) && at.slice(i + 1).every((q) => q.distanceTo(p) > 20)), 'and they part');
+  assert.ok(at.every((p, i) => p.toArray().every(Number.isFinite) && at.slice(i + 1).every((q) => q.distanceTo(p) > 90)), 'and they part');
 });

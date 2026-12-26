@@ -81,8 +81,8 @@ export const JETS = [
   { at: 'shoulder', p: [-12, 11, 14], n: [-0.5, 0.6, 0.62], count: 2 },
   { at: 'quarter', p: [9.6, -3.4, 21], n: [0.68, -0.38, 0.63], count: 2 },
   { at: 'quarter', p: [-8.4, -3, 21], n: [-0.68, -0.38, 0.63], count: 2 },
-  { at: 'keel', p: [10, -17, 6], n: [0.9, -0.1, 0.42], count: 3 },
-  { at: 'keel', p: [-10, -17, 6], n: [-0.9, -0.1, 0.42], count: 3 },
+  { at: 'keel', p: [10, -16, 6], n: [0.9, -0.1, 0.42], count: 3 },
+  { at: 'keel', p: [-10, -16, 6], n: [-0.9, -0.1, 0.42], count: 3 },
 ].map((j) => ({ ...j, n: new Vector3(...j.n).normalize().toArray() }));
 /** A bank's frame: +z the way its jets leave, x along its row (level). */
 export const bankAt = (j) => {
