@@ -33,7 +33,6 @@ const FIGHTER = Object.freeze({ role: 'strafer', kind: 'avenge', job: 'intercept
 const WAVE = Object.freeze([HEAVY_BREAK, HEAVY_BOMB, HEAVY_BREAK, FIGHTER, HEAVY_BOMB, FIGHTER, HEAVY_BREAK, FIGHTER, HEAVY_BOMB, FIGHTER]);
 /** So many at BATTLE_FROM, one more every this many sectors, up to all of them. */
 const WAVE_FIRST = 8, WAVE_GROWS = 4;
-export const WAVE_MOST = WAVE.length;
 
 /** The ships of the wave called in sector `sector`: each a `{ role, kind, job }` (see fleetjobs.js JOBS). */
 export const waveFor = (sector) => WAVE.slice(0, WAVE_FIRST + Math.max(0, Math.floor((sector - BATTLE_FROM) / WAVE_GROWS)));
@@ -46,5 +45,5 @@ export function calls(mine, theirs, since) {
 
 /** A hit of `amount` by one of `side`'s wave's heavy ships on a part of the capital with hull bar `bar` goes through to it: never its last point, which is its foe's broadsides' to take. */
 export function pierce(bar, amount, side) {
-  bar.hp = Math.min(bar.hp, Math.max(1, bar.hp - amount * PIERCE[side]));
+  bar.hp = Math.min(bar.hp, Math.max(1, bar.hp - amount * (PIERCE[side] ?? PIERCE.compact)));
 }

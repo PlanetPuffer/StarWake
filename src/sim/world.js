@@ -145,7 +145,7 @@ import { ARRIVE_OUT, HOME_TIME, SQUADRON_AT, SQUADRON_MOST, STRIKER_FIRE, create
 import {
   FLEET_OUT, FLEET_OUT_MOST, HEAVY, createTask, createWar, fleetGroups, groupGap, loseShare, onDuty, postOf, rejoin, stepTasks, wasHit,
 } from './fleetjobs.js';
-import { WAVE_BEHIND, WAVE_HULL, WAVE_MOST, WAVE_OVER, WAVE_SPREAD, calls, pierce, waveFor } from './extrawave.js';
+import { WAVE_BEHIND, WAVE_HULL, WAVE_OVER, WAVE_SPREAD, calls, pierce, waveFor } from './extrawave.js';
 import { LOOK_EVERY, THINK_EVERY, TURNING_POINT, broke, createCommander, order, viewOf, watch } from './commander.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
@@ -1065,7 +1065,7 @@ export function createSim({
   if (firstWave && sector.carry?.survivors?.length) waves[firstWave] = [...sector.carry.survivors, ...waves[firstWave]];
   // The enemies that fly at once: more in a squadron sector (more again with your squadron's mates flying) or a border,
   // and a place for each rival of a flight (the rival flights design, §6); in a fleet battle both fleets' (see fleetjobs.js FLEET_OUT_MOST).
-  let fieldMax = battleRival ? 2 * FLEET_OUT_MOST + WAVE_MOST + (sector.pilots ? SQUADRON_MOST : 0) : MAX_ENEMIES + fieldRoom(territory, mix, flying.length) + (flown?.flight?.pilots.length ?? 0) + (dueling?.theirs.length ?? 0) + (attack ? DROPS_MOST : 0); // (a base's fliers it counts itself)
+  let fieldMax = battleRival ? 2 * FLEET_OUT_MOST + (sector.pilots ? SQUADRON_MOST : 0) : MAX_ENEMIES + fieldRoom(territory, mix, flying.length) + (flown?.flight?.pilots.length ?? 0) + (dueling?.theirs.length ?? 0) + (attack ? DROPS_MOST : 0); // (a base's fliers it counts itself)
   const reserveRng = createRng(seed).fork('carrier reserve'); // a carrier's reserve's kits, so they shift no other draw
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
@@ -7056,14 +7056,16 @@ export function createSim({
 
   /**
    * The capital of `fleet`, far enough behind `foe` (see extrawave.js calls), calls in its extra wave, once a battle: more
-   * of its side's ships, each fitted as its fleet's are and counted among those out (its bays send no more till there is
-   * room again), jump in behind it. One that docks hurt comes out again as any of the fleet's. The comms say it.
+   * of its side's ships, once the field has room for them all, each fitted as its fleet's are and counted among those out
+   * (its bays send no more till there is room again), jump in behind it. One that docks hurt comes out again as any of the fleet's. The comms say it.
    */
   function callWave(fleet, foe) {
     const cap = fleet.cap;
     if (fleet.called || !calls(cap.hullBar, foe.hullBar, sim.time)) return;
+    const wave = waveFor(sim.sector ?? 1);
+    if (fieldRoomLeft() < wave.length) return;
     fleet.called = true;
-    const wave = waveFor(sim.sector ?? 1), pos = cap.flight.position, along = forwardOf(cap.flight.quaternion, new Vector3());
+    const pos = cap.flight.position, along = forwardOf(cap.flight.quaternion, new Vector3());
     const from = pos.clone().sub(foe.flight.position).setLength(WAVE_BEHIND).add(pos);
     from.y += WAVE_OVER;
     wave.forEach((s, i) => {
@@ -7444,7 +7446,7 @@ export function createSim({
     }
     if ((fleet.gap -= dt) > 1e-9) return;
     fleet.gap = 0;
-    const standing = fleet.bays.filter((b) => works(b.part)), room = Math.min(fleet.most - fleet.out, fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f), 0));
+    const standing = fleet.bays.filter((b) => works(b.part)), room = Math.min(fleet.most - fleet.out, fieldRoomLeft());
     if (standing.length === 0) return;
     const out = outFor(fleet), { commander, cap } = fleet;
     const sent = order(commander, sim.time, fleet.hangar, out, room, standing.length);
@@ -7486,6 +7488,8 @@ export function createSim({
 
   /** The ships of `fleet`'s group leaving now that are still in its bay: the field keeps room for them. */
   const leaving = (fleet) => fleet.leaving?.ships.length ?? 0;
+  /** How many more ships a battle's field holds. */
+  const fieldRoomLeft = () => fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f), 0);
 
   /**
    * Fighter `ship` of `fleet`'s (its `role` and `look`, and in a battle its job's: see fleetjobs.js JOBS) leaves bay part
