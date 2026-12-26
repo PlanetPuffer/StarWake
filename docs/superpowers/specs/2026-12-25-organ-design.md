@@ -540,7 +540,28 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
 - **Where:** `src/sim/organfight.js` (`flySats`, `startLone`, `stepLone`), `organfront.js` (`reach`, `soundFor`), `ai.js` (`organsat`), `boss.js`
   (`pin`: a part that moves about its host has its own speed), `breakup.js`; `src/gen/warships/organsats.js`, `src/render/organview.js`
   (`createOrganSats`), `organsound.js`; `src/audio/organ.js`; tests `organloose`, `organsats`. Pictures: `warshiplook organloose`; the film: `soundrecord --scenes organloose`.
-@@FIGURES@@
+- **What it lands** (hull lost, damage taken, a minute, by stage): one who never dodges 700 (804), 845 (945), 928 (1028) at sector 8 and 654 (757), 790 (891),
+  868 (968) at 6, struck by 32 of 35 sounds in the second stage; before, at 8, 183 (367), 259 (407), 335 (443). From far off 430 (545) to 674 (774). A good
+  pilot 29 (59), 0 (19), 0 (11) at 8, by sound alone 29, 0 and 0 (limit 40): struck by none of 37 and 42 sounds once they are loose.
+- **Every stock ship** (one sound in four never noticed, 60 fights each, own hull, no repair; won of 60, the middle fight's seconds, the hull left; before is main):
+
+  | | Sector 6 | before | Sector 8 | before |
+  |---|---|---|---|---|
+  | Wayfarer | 60, 124 s, 64% | 60, 115 s, 55% | 60, 161 s, 75% | 56, 154 s, 35% |
+  | Interceptor | 60, 109 s, 69% | 60, 100 s, 32% | 60, 139 s, 54% | 46, 132 s, 28% |
+  | Gunship | 60, 119 s, 87% | 60, 104 s, 68% | 60, 162 s, 71% | 60, 136 s, 45% |
+  | Tender | 60, 134 s, 75% | 60, 125 s, 54% | 60, 177 s, 54% | 59, 162 s, 34% |
+  | Nightjar | 60, 101 s, 80% | 60, 97 s, 26% | 60, 130 s, 62% | 60, 121 s, 34% |
+  | Mattock | 58, 157 s, 82% | 60, 137 s, 55% | 58, 209 s, 72% | 60, 179 s, 42% |
+  | Shepherd | 60, 135 s, 71% | 57, 124 s, 37% | 60, 179 s, 27% | 20, beaten in the middle fight |
+  | Ironclad | 60, 112 s, 92% | 60, 93 s, 57% | 60, 146 s, 78% | 60, 119 s, 54% |
+  | Grafter | 60, 134 s, 100% | 60, 129 s, 100% | 60, 180 s, 100% | 60, 173 s, 100% |
+  | Switchblade | 60, 109 s, 74% | 60, 106 s, 50% | 60, 139 s, 77% | 60, 135 s, 56% |
+
+  They help every ship but the Mattock: a chord of seven fronts becomes one small front at a time, so the Shepherd wins 60 of 60 at sector 8 (20 before). They
+  make every fight 5 to 45 s longer. The Mattock, the slowest at it, loses 2 of 60 at both (0 before), none at 8 with their cannons silenced.
+- **Cost:** six loose, one aiming and three chords in the air: 6.8 ms a frame on High, 2.0 on Low (limit 12). Drawing the sound makes 200 to 490 bytes of
+  garbage a frame (limit 900).
 - **Rulings made while building:**
   - The six are a drawing of their own hung on the fort (18 moving parts, 11,100 triangles), as the fort's had no moving parts left: together 89,192
     of the 90,000, so PR 4's keel, guards and bay must save before they add.
