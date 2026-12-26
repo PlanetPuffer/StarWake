@@ -115,7 +115,7 @@ test('with more in the air than it can draw, those that have flown farthest are 
   const { boss, view, draw, on } = met();
   while (boss.ai.fronts.length < 7) on(DT);
   const { aFrom } = view.drawn[2].geometry.attributes, room = aFrom.count, [f] = boss.ai.fronts;
-  assert.ok(room >= 60, `${room}`); // 52 are the most seen, with a wing of four
+  assert.ok(room >= 60, `${room}`); // 56 are the most seen, with a wing of four
   boss.ai.fronts = Array.from({ length: room + 5 }, (_, i) => ({ ...f, flown: 1000 - i }));
   draw();
   const drawn = Array.from({ length: room }, (_, i) => aFrom.getW(i));

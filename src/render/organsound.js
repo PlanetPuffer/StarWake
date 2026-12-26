@@ -11,7 +11,7 @@ import { calm as askedCalm } from './playership.js';
 import { SOUND } from '../sim/organfight.js';
 import { BULGE, GREAT, REACH, SMALL, SPEED, SQUEEZE } from '../sim/organfront.js';
 
-const MOST = 64;              // fronts drawn at once: with a wing of four up to 52 are in the air
+const MOST = 64;              // fronts drawn at once: with a wing of four up to 56 are in the air
 const RIPPLES = 5, GAP = 24;  // so many ripples behind a front, so far apart (a satellite's closer)
 const TRAILS = 420;           // its column reaches so far back, and never lies thick about you as you fly through it
 const FADES = 0.35 * SPEED;   // it fades over the last of its way

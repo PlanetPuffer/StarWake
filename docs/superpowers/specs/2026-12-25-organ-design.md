@@ -517,7 +517,7 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
 
   Noticing every sound, every one of them wins at both (`organships.test.js`), but in up to 201 s at sector 6 and 269 at 8 (the Mattock): dodging costs
   shooting time. For PR 5: the 150 s limit, and the Shepherd at sector 8.
-- **Cost:** two chords in the air, one filling the view: 6.6 ms a frame on High and 1.8 on Low; 45 fronts, about what a wing of four brings (52 at the most), 6.8 and 2.1 (the Dreadnought 6.4 and 1.5; limit 12).
+- **Cost:** two chords in the air, one filling the view: 6.6 ms a frame on High and 1.8 on Low; 45 fronts, about what a wing of four brings (56 at the most), 6.8 and 2.1 (the Dreadnought 6.4 and 1.5; limit 12).
 - **Rulings made while building:**
   - A front bends what is behind it as the frame goes out to the screen: it takes from the scene's alpha, and the output pass bends by that. Copying the
     half-drawn frame, as the mockup does, cost 7 ms.
