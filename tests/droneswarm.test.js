@@ -396,7 +396,7 @@ test('it says what is to be heard, where and for how long: its launch ship in, e
   assert.ok(Math.abs(racks[2].at + racks[2].lasts - LAUNCH.last) < 0.1);
   heard.length = 0;
   for (const b of bodies) shoot(t, b, listen);
-  assert.deepEqual(heard.filter((e) => e.what !== 'burst' && e.what !== 'ram').map((e) => [e.what, e.last]), [['lightsOut', true]], 'only the last fall puts lights out: the others set their wings on you');
+  assert.deepEqual(heard.filter((e) => !['burst', 'ram', 'fell', 'bump'].includes(e.what)).map((e) => [e.what, e.last]), [['lightsOut', true]], 'only the last fall puts lights out: the others set their wings on you');
   assert.ok(heard.find((e) => e.what === 'lightsOut').lasts > 0.1 && heard.every((e) => e.pos.distanceTo(sim.player.flight.position) < 1500));
 });
 

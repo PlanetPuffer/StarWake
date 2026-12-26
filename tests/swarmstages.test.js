@@ -200,10 +200,10 @@ test('rammers wait while nobody can be seen, and come when you are', () => {
   const { sim, swarm: s, events, fell, run } = stage();
   fell(0);
   run(5.5); // most of the wing
-  const was = Object.getOwnPropertyDescriptor(sim.player, 'unseen');
-  Object.defineProperty(sim.player, 'unseen', { get: () => true, configurable: true });
+  sim.player.modules = [{ id: 'cloak', active: 1e9, cooldown: 0, level: 1 }];
   run(8);
-  Object.defineProperty(sim.player, 'unseen', was ?? { value: false, writable: true, configurable: true });
+  assert.ok(sim.player.unseen);
+  sim.player.modules = [];
   events.length = 0;
   run(8);
   assert.equal(ramming(s), 0, 'none left hanging');

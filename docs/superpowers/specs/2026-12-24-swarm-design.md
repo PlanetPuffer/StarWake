@@ -163,7 +163,7 @@ the drones under its command will attempt to come suicide onto the ship?" Each s
 | 1 | Short shapes, loose ranks, a slower ring of more guns | The fallen one's wing, then 14 of its own at each change, while it keeps enough to Defend |
 
 **Coming to ram.** A wing whose command drone falls does not go dark. Its drones come in nine bursts or fewer, 0.7 s apart, from all round. Each
-burst lights its engines and turns on its mark for 0.8 s, then dives fast, hardly bending after you, so a boost aside or a turn beats it. One
+burst lights its engines and turns on its mark for 0.8 s, then dives fast on the line it took, led to where you were going, so a boost aside or a turn beats it. One
 that meets a ship bursts on it, once; one that misses burns out. They can be shot on the way, and flak, EMP and your shield work on them. A
 squadmate gets one burst in four, with its warning. Rocks and hulks stop them. The wing is spent in about 7 s; the command drone's hull still
 has to be shot, so waiting wins nothing. **With the last one down the fight is won: nothing rams, and the lights go out** *(Ruling)*.
@@ -458,22 +458,58 @@ GPU milliseconds a frame, 270 drones, before and after this PR (`npm run gpufram
 
 A step costs 0.17 ms by `tests/droneswarmperf.test.js`, its limit 0.224.
 
-Left for later: the pool, pay, bands and comms lines (5); sounds (6).
+Left for later: the pool, pay, bands and comms lines (5).
+
+## PR 6: its sounds
+
+Every row of §8's table, in `src/audio/swarm.js`, heard by `src/audio/swarmear.js` from the sim's `swarm` events and from how the
+drones stand each frame. Heard from its debug key only until it is in runs; the
+Encounters page is silent, as for every boss.
+
+- **One hum**, whatever the number: pieces of a second or so, each begun where the last one is in its wave (a
+  bend ends in step too), so that they never cancel as they cross. As
+  loud as the nearest drone is near; its low note goes with the drones left, its upper line more slowly, so it thins.
+- **It settles on a note for each shape** *(Ruling)*: the wall, the spear and the cage on its own, the guns 1.19 times that, the run 0.89, Defend 1.33.
+- **Each warning is as long as what it warns of, and none is given of what the shape will not last to do:** the wall's whine ends on the crack; a gun's tap is half a second before
+  its bolt; the dive is heard 0.4 s before its first missile; after the spear's fall there is half a second of nothing.
+- **A warning meant for you is never fainter than 0.3 near**, wherever it is; one meant for a squadmate is only as loud as it is near.
+- **Held sounds stop with what makes them:** the hum, the roar and the cage run on at most one piece (1.3 s), and after the last command
+  drone only the wind-down begins (and the launch ship's jump out, if it is still there).
+
+Different from the table *(Rulings)*:
+
+- The guns' dry tap is the gun **lighting**, not firing, so it is a warning; the bolt itself is a small soft shot after it.
+- Added: a clang when the cage shuts on you, and a hit when the spear or a drone you fly into strikes you.
+- The hum gives way to the spear's roar and to the cage's own closing hum, and takes over as they let go.
+- Drones that break up by themselves after the end are silent.
+
+Left as it was *(not this PR's)*: the wall, the guns and Defend still light a last few guns that the end of the shape cuts off
+before they fire. They are no longer heard; the light itself is for the sim to stop.
+
+**The launch ship and the falls**, from PR 4's events: its jump in, a run of clacks as long as each rack takes to empty, and two locks
+shot home before it jumps out. The ordinary boss arrival is not heard over it. The hum comes up as the drones leave their cells. A command
+drone's fall (`lightsOut`) is a short sag of the hum; the last one's is the long wind-down.
+
+**For the drones that will ram you** (built elsewhere, not in the game yet) the ear already answers `burst` (`pos`, `mate`): engines
+coughing alight over 0.8 s, low and rough where the missile warning is high and clean; and `ram` (`pos`, `struck`, `mate`): a burst going
+by, or striking. At most one tell in 0.4 s and one pass in 0.35 s, however many come.
+
+Measured with `soundcheck.mjs`: the Swarm's fight at its busiest, over the boss's music and a squadron's guns, costs the
+audio thread 2.5 of its yardsticks (at most 3.5).
+
+
 
 ## Stages: the command drones' fall
 
-Measured by scripted hands at sector 8 (`node tests/tools/swarmfight.mjs minute --seeds 32`), hull and shield a minute, 25 s with three, two and
-one command drones, never firing:
+`node tests/tools/swarmfight.mjs minute --sectors 8 --seeds 32`: hull and shield a minute by scripted hands never firing, 25 s with three, two
+and one command drones. Three, two and one command drones at sectors 5, 8 and 12:
 
-| Pilot | Before (3, 2, 1) | Now (3, 2, 1) |
-|---|---|---|
-| Holding its course | 1242, 702, 276 | 1367, 1592, 2000 |
-| Circling | 870, 504, 266 | 1006, 1161, 1195 |
-| Heeding | 173, 57, 20 | 68, 191, 260 |
+| Pilot | Sector 5 | Sector 8 | Sector 12 |
+|---|---|---|---|
+| Sitting still | 1631, 2106, 3183 | 1811, 2896, 3929 | 2269, 3205, 4569 |
+| Holding its course | 1266, 1457, 2050 | 1367, 2009, 2745 | 1404, 2613, 3186 |
+| Circling | 809, 1276, 1474 | 1006, 1423, 1731 | 1022, 2016, 1984 |
+| Heeding | 64, 116, 122 | 68, 135, 246 | 135, 126, 214 |
 
-Over 16 seeds the last stage is 237; over 32 it is 260, a little over the "about 250" aimed at.
-
-(Before: on the earlier fight, without its launch ship's arrival.) Moving without dodging now lands more than the 500 to 900 first aimed at, as
-each stage must be worse than the first, which is the fight as it was. A heeding pilot takes 173 a minute over the whole fight.
-`tests/swarmstages.test.js` holds it.
-
+Moving without dodging lands more than the 500 to 900 a minute first aimed at: each stage must be worse than the first, which is the fight as it
+was. `tests/swarmstages.test.js` holds the rise and the heeding pilot's bounds.
