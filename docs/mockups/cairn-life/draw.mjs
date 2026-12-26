@@ -22,8 +22,8 @@ try {
     for (const [i, title] of [[0, 'The trade port, level by level'], [2, null]]) await s.row(title, 330, [0, 1].map((k) => [WHAT[i + k], { ...small, fov: 21, look: [94, 164, 450], what: port(i + k + 1) }]));
     await s.row(null, 560, [['5: the great arch, four piers, and ships on their pads', { ...small, what: port(5) }]]);
     await s.row('Level 5, close', 640, [['By day', { what: port(5), time: 41, eye: [-52, 226, 768], look: [104, 168, 450], fov: 54 }]]);
-    await s.row(null, 560, [['In the evening', { what: port(5), time: 41, hour: 17.4, eye: [205, 236, 800], look: [92, 164, 440], fov: 50 }]]);
-    await s.row(null, 250, [['Attack coming: the sirens turn', { what: { level: 5, posts: FAR, react: 'coming' }, time: 40.2, hour: 17.4, eye: [370, 316, 470], look: [10, 222, 60], fov: 36 }]]);
+    await s.row(null, 560, [['In the evening', { what: port(5), time: 41, hour: 18.4, eye: [205, 236, 800], look: [92, 164, 440], fov: 50 }]]);
+    await s.row(null, 250, [['Attack coming: the sirens turn', { what: { level: 5, posts: FAR, react: 'coming' }, time: 40.2, hour: 18.6, eye: [370, 316, 470], look: [10, 222, 60], fov: 36 }]]);
     await s.end('port.jpg');
   }
   if (want('places')) {
@@ -41,7 +41,7 @@ try {
   }
   if (want('reacts')) {
     const s = sheet(), what = { level: 5, posts: FAR };
-    await s.row('The city reacts', 430, [['Attack coming: turning amber lights, searchlights, shutters', { what: { ...what, react: 'coming' }, time: 40.2, hour: 17.4, eye: [370, 316, 470], look: [10, 232, 60], fov: 46 }]]);
+    await s.row('The city reacts', 430, [['Attack coming: turning amber lights, searchlights, shutters', { what: { ...what, react: 'coming' }, time: 40.2, hour: 18.6, eye: [370, 316, 470], look: [10, 232, 60], fov: 46 }]]);
     await s.row(null, 430, [['After it: fire crews, cranes, scaffolding', { what: { ...what, react: 'after', state: 'broken' }, time: 20, hour: 16, eye: [231, 224, -106], look: [206, 202, -34], fov: 62 }]]);
     await s.row(null, 430, [['Won: fireworks, and the city out on the strip', { what: { ...what, react: 'won' }, time: 22.4, hour: 17.4, eye: [70, 206, 271], look: [-100, 210, 262], fov: 74 }]]);
     await s.end('reacts.jpg');
