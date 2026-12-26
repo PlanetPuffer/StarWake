@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { LEVEL } from '../src/gen/baseplan.js';
 import { leadTarget, targetable } from '../src/sim/ai.js';
+import { ITEMS } from '../src/sim/arsenal.js';
 import { FORCE, breaks, guardOf } from '../src/sim/baseattack.js';
 import { drops } from '../src/sim/basefight.js';
 import { forwardOf } from '../src/sim/flight.js';
@@ -21,6 +22,7 @@ const WANT = Object.freeze({ loaded: 0.5, vehicle: 0.7, dropship: 1, near: 1.4, 
 const NEAR = 250;          // units
 const KEEP = 0.6;          // they change to another only when it is this much nearer
 const SPIRE = 60, OVER = LEVEL + 250; // they go round the tower's spire this far out, below its top
+const SHORT = 0.6;         // with a gun that reaches less than theirs does they come this much nearer
 const LOW = 35, LOWEST = 15; // units over what is below them
 const HIGH = LEVEL + 300;  // over this they pass what flies downward: the fight is below
 const ROUND = 330; // with nobody to fight they circle the town this far out
@@ -48,7 +50,7 @@ export function defender({ wander, lag, cone, reach }, seed) {
     if (foe) {
       const pass = foe.grounded || f.position.y - sim.terrain.surfaceAt(f.position.x, f.position.z) < 90 ? GROUND : AIR;
       d = dist(foe);
-      if (d < pass.off) {
+      if (d < pass.off * (reach < 450 ? SHORT : 1)) {
         if (!away) out.copy(f.velocity).setY(0).normalize().applyAxisAngle(UP, rng.range(-0.8, 0.8)).setY(foe.grounded ? 0.45 : f.position.y > HIGH ? -0.3 : 0.1).normalize();
         away ||= pass.most;
       }
@@ -95,7 +97,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
   const [side, by] = PILOTS[seed % PILOTS.length], item = (id) => ({ id, level }), start = startingProgress(seed), h = HANDS[hands];
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((t) => [t, level])) } } }, hull);
   const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] });
-  const sim = baseSim({ seed, sector, side, by, base, ship, loadout, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim, fly = h ? defender(h, seed) : (s) => controls(s);
+  const sim = baseSim({ seed, sector, side, by, base, ship, loadout, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim, fly = h ? defender({ ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, seed) : (s) => controls(s);
   const out = { seed, won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0 }, alive = new Set();
   for (; out.seconds < seconds && p.alive && !fight.over; out.seconds += DT) {
     if (hands === 'away') p.flight.position.set(0, LEVEL + 640, 0);

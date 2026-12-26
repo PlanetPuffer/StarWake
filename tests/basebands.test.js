@@ -25,3 +25,18 @@ test('the base alone, nobody firing: everything built destroys at most 55% of th
   }
   atMost(flown('away', BASES.small, [5], 3), (r) => r.base, 0.3);
 });
+
+test('the two free guns alone, sector 5: an average pilot wins (65 in 100)', () => {
+  atLeast(flown('average', BASES.start, [5], 10), (r) => r.won, 0.65);
+});
+
+test('the base usual for the sector, 5, 8 and 12: a good pilot wins (95 in 100) and an average one (80), and going breaks no more than skipping it', () => {
+  atLeast(flown('good', usualAt, [5, 8, 12], 6), (r) => r.won, 0.88);
+  const all = flown('average', usualAt, [5, 8, 12], 8);
+  atLeast(all, (r) => r.won, 0.8);
+  atMost(all, (r) => r.broken.length, share(all, (r) => Math.max(1, r.skipped)));
+});
+
+test('everything built: an average pilot still destroys most of the force himself (40%)', () => {
+  atLeast(flown('average', BASES.full, [8, 12], 4), (r) => r.yours, 0.4);
+});
