@@ -4,7 +4,7 @@
 //   node tests/tools/fleetwar.mjs [--hands unaided,idle,strong,average,weak] [--side compact,hegemony] [--seeds n] [--from n]
 //                                 [--sector n] [--rank n] [--set '{"battle.js":{"DEFENCE_GAIN":0.8}}'] [--jobs n] [--short] [--launches] [--dodge]
 //                                 [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers] [--way with,attack,cover]
-//                                 [--ours '{"hull":0.5,"only":["bay"]}'] [--theirs '{...}'] [--hurt] [--healed] [--levels '{"bays":2}'] [--mates n] [--no-rivals]
+//                                 [--leads] [--ours '{"hull":0.5,"only":["bay"]}'] [--theirs '{...}'] [--hurt] [--healed] [--levels '{"bays":2}'] [--mates n] [--no-rivals]
 //
 // Each pilot and side: battles won, the mean margin (your bar less the rival's as the first falls, a share of a full
 // one), the largest either way, how many end past 0.15 (the unaided limit), the length, the score (yours and your fleet's), and the named pilots shot down a battle (your mates / theirs; you are never lost here), and how many broadside shells struck you a battle and their share of all
@@ -20,7 +20,9 @@
 // `fix-best`; the line then says how many were done and stopped a battle. `--ours` and
 // `--theirs` are what each capital comes to the battle as (tests/battlepilots.js comesAs), `--hurt` what of
 // yours was gone at the end and which of its four parts that breaks (capitalstate.js), battles won and lost apart; `--healed` the
-// hull points a battle that each capital's parts healed (partsheal.js), by role; `--levels` what yours is improved to. `--set` tries numbers: exported constants of `src/sim`
+// hull points a battle that each capital's parts healed (partsheal.js), by role; `--leads` how the lead runs: for each
+// of LEADS, how many battles have either side that far behind (a share of a bar) after the first minute with its own bar
+// still over a quarter, when it first is (the median), what both bars are then, and how often that side won after all; `--levels` what yours is improved to. `--set` tries numbers: exported constants of `src/sim`
 // by file, in a copy.
 // `idle` does nothing in the battle a pilot flies (two mates, the rival squadron), which `unaided` is not: put a pilot
 // beside it, never beside `unaided`, to see what flying is worth. `--mates 0` and `--no-rivals` leave out either squadron. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
@@ -31,10 +33,12 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SHELL_DAMAGE } from '../../src/sim/broadside.js';
 import { CAPITAL_PARTS } from '../../src/sim/capitalstate.js';
+import { BARS_EVERY } from '../battlepilots.js';
 import { tuned } from './tuned.mjs';
 
 const args = process.argv.slice(2), opts = {};
 for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[++i];
+const LEADS = [0.1, 0.15, 0.2, 0.25, 0.3, 0.35];
 const root = resolve(import.meta.dirname, '../..');
 
 async function main() {
@@ -73,6 +77,11 @@ function report({ hands, side, name, way }, all) {
     const roles = [...new Set(all.flatMap((r) => Object.keys(r.healed[who])))].map((k) => [k, mean(all.map((r) => r.healed[who][k] ?? 0))]).sort((a, b) => b[1] - a[1]);
     return `${who} ${Math.round(roles.reduce((n, [, hp]) => n + hp, 0))} (${roles.map(([k, hp]) => `${k} ${Math.round(hp)}`).join(', ')})`;
   }).join('; ')}`);
+  if (opts.leads) for (const [who, sign] of [['you', 1], ['they', -1]]) for (const mark of LEADS) {
+    const firsts = all.map((r) => ({ r, i: r.bars.findIndex(([a, b], k) => k * BARS_EVERY >= 60 && Math.min(a, b) > 0.25 && sign * (b - a) >= mark) })).filter(({ i }) => i >= 0);
+    const mid = (xs) => xs.sort((a, b) => a - b)[xs.length >> 1] ?? 0, at = (k) => mean(firsts.map(({ r, i }) => r.bars[i][k])).toFixed(2);
+    console.log(`    ${who} behind by ${mark.toFixed(2)}: in ${String(Math.round((100 * firsts.length) / all.length)).padStart(3)}% of battles, first at ${(mid(firsts.map(({ i }) => i * BARS_EVERY)) / 60).toFixed(1)} min, bars ${at(0)}/${at(1)}, won after all ${Math.round((100 * firsts.filter(({ r }) => sign * r.margin > 0).length) / Math.max(1, firsts.length))}%`);
+  }
   if (opts.launches) for (const r of all) for (const who of ['ours', 'theirs']) console.log(`    seed ${r.seed} ${who.padEnd(6)} ${r.sent[who].map((g) => `${Math.round(g.t)} ${g.job}${g.last ? '*' : ''}${g.navy ? '+' : ''}${g.hunts ? '>you' : ''}`).join(', ')}  (${signed(r.margin)}, ${(r.length / 60).toFixed(1)} min)`);
   if (opts.short) return;
   const by = (key, who, i) => mean(all.filter((r) => r[key][who][i] !== undefined).map((r) => r[key][who][i]));

@@ -37,6 +37,8 @@ export const BATTLE_PILOTS = Object.freeze({
   average: Object.freeze({ level: 3, trigger: 0.7, wander: 1.2 }),
   weak: Object.freeze({ level: 2, trigger: 0.4, wander: 1.8 }),
 });
+/** Both hull bars are written down this often (s; see flyBattle's `bars`). */
+export const BARS_EVERY = 5;
 /** The most a battle is flown (s): past it, it dragged. */
 export const LONGEST = 12 * 60;
 const TURN_ABOUT = 20; // the average pilot swaps between parts and fighters this often
@@ -252,6 +254,7 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
  * count, last, navy, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
  * `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders); its repairs (see FIXES) are bought from
  * then on, each as soon as it can be had and the crews are free; `mended` and `lost`, how many were done and stopped.
+ * `bars` is both hull bars, yours first, a share of a full one, every BARS_EVERY.
  * `shells` is how many of the capitals' broadsides struck you and `taken` all you took, shield and hull; `dodge`: you fly
  * out of their lanes (see dodging). `ours` and `theirs`: what each capital comes to the battle as (see comesAs).
  */
@@ -264,6 +267,7 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
   let caps = null, from = 0, bought = buy.length === 0;
   const away = new Set(); // the orders that got a ship out
   let shells = 0, taken = 0;
+  const bars = []; // both bars' shares, yours first, every BARS_EVERY
   const healed = { ours: {}, theirs: {} }, stood = new Map(); // the hull points healed of each capital's parts, by role (a repair's are not); each part's hull a step ago
   const down = { ours: 0, theirs: 0 }; // named pilots shot down: your mates, the rival's squadron
   for (let i = 0; i < LONGEST / DT; i++) {
@@ -297,6 +301,7 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     each?.(sim, t, events);
     shells += events.filter((e) => e.type === 'shellStrike').length;
     for (const { type } of events) if (type === 'wingDown' || type === 'pilotDown') down[type === 'wingDown' ? 'ours' : 'theirs']++;
+    if (t >= bars.length * BARS_EVERY) bars.push([caps.ours, caps.theirs].map((c) => Math.max(0, c.hullBar.hp / c.hullBar.max)));
     if (i % 30 === 0) for (const who of ['ours', 'theirs']) {
       const flying = shipsOf(sim, caps[who]);
       for (const e of flying) launched[who].add(e.id);
@@ -307,5 +312,5 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
   const mine = caps.ours.hullBar, rival = caps.theirs.hullBar;
-  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, broken: sim.battleLeft ?? [], away: away.size, healed, out, wrecks, sent, bare, down, shells, taken, mended, lost };
+  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, broken: sim.battleLeft ?? [], away: away.size, healed, bars, out, wrecks, sent, bare, down, shells, taken, mended, lost };
 }
