@@ -75,6 +75,8 @@ export function until(done, most = 200) {
   for (; t < most && !done(); t += 0.1) { park(); mend(); sw.advance(0.1); }
   if (t >= most) throw new Error(`never came in ${most} s: ${done}`);
 }
+/** The hour at your base (0 to 24), held: noon in every film till a scene says. For a day that goes by, say it each frame, in `fly`. */
+export const hour = (h) => sw.day.set(((h % 24) + 24) % 24);
 /** Slow motion from here: 0.5 is half speed (the sim steps 60 times a second, so under half it shows). */
 export const slow = (k) => { scale = k; };
 export const tough = (e, n) => { e.dmg.hull = e.dmg.hullMax *= n; };

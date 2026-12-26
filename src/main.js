@@ -54,6 +54,7 @@ import { createInput, controlsFromInput, handsOff } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
+import { createDayClock } from './core/dayclock.js';
 import { FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, writeAll } from './platform/savefmt.js';
@@ -278,6 +279,7 @@ function show(next, made = null, place = null) {
   if (mode !== 'takeoff' && !visit) audio.setMusic(sim.seed, sim.plan.environment);
 }
 
+const day = createDayClock(); // the hour at your base
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
 
 const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
@@ -332,7 +334,7 @@ function showBackdrop(state = sceneOf(progress.base)) {
 
 /** The first backdrop of the page, made in steps with the title up. */
 function* makeBackdrop() {
-  base = yield* buildBase(gfx);
+  base = yield* buildBase(gfx, day);
   yield* base.showing(sceneOf(progress.base));
   const at = shipAtBase(), made = yield* buildView(at, gfx, base);
   yield* warmSpace(gfx);
@@ -727,6 +729,7 @@ function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
   jump.update(dt);
+  day.pass(dt);
   hearJump(jump.phase, sim.opening !== null);
   if (mode === 'takeoff') makeAhead();
   const wash = takeoff ? takeoff.flown.wash : passage === null ? 0 : entryLevel(passage), rough = takeoff ? wash * CLOUD_SHAKE : wash;
@@ -773,7 +776,7 @@ function frame(dt, alpha, interval = null) {
     bay.update(model);
     if (dock.isOpen) dock.setClock(model.timeLeft);
   }
-  hud.setEntry(wash);
+  hud.setEntry(wash, base?.cloud);
   hud.setJumpLight(jump.look.light, jump.look.calm);
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }
@@ -1107,9 +1110,9 @@ function makeAhead() {
 }
 
 /** Space over your base, with nobody about: its sim, and that made ready to be seen in steps, as a sector is. */
-const spaceSim = () => spaceOver(createSim({ seed: SPACE_OVER, tuning, ...yourShip(), bare: { rocks: [] } }));
+const spaceSim = () => createSim({ seed: SPACE_OVER, tuning, ...yourShip(), bare: { rocks: [] } });
 function* makeSpace(over) {
-  const made = yield* buildView(over, gfx);
+  const made = yield* buildView(spaceOver(over, day.hour), gfx);
   yield* warmUp(gfx, made);
   return { sim: over, view: made };
 }
@@ -2066,6 +2069,8 @@ window.starwake = {
     jump.finish();
   }),
   get takeoff() { return takeoff?.flown ?? null; },
+  /** The hour at your base (core/dayclock.js): `set(hour)` holds it, for the tools' pictures and timings. */
+  day,
   /** Debug (the tools): whether all the land behind the hangar is there. */
   get landWhole() { return base.whole; },
   /** Debug (the screenshot tool, gpuframe): your base in one of BASE_STATES, from the strip or one of BASE_VIEWS. */
@@ -2109,7 +2114,7 @@ window.starwake = {
   advance(seconds) {
     const dt = 1 / 60, steps = Math.round(seconds / dt);
     held(() => {
-      for (let i = 1; i < steps; i++) jump.update(dt); // the last with the frame
+      for (let i = 1; i < steps; i++) { jump.update(dt); day.pass(dt); } // the last with the frame
       for (let i = 0; i < steps; i++) step(dt);
       frame(dt, 1);
     });

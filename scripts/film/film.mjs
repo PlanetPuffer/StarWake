@@ -3,7 +3,7 @@
 //
 //   npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]
 //
-// <name>: one of scripts/film/scenes (basefight, cairn-tour, ground-guns). Writes `<name>.mp4` (1280x720, 60 fps, under
+// <name>: one of scripts/film/scenes (basefight, cairn-day, cairn-tour, ground-guns). Writes `<name>.mp4` (1280x720, 60 fps, under
 // 20 MB) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
 // look at that before filming. `--only`: those scenes. `--html`: another build. Any other `--key value` goes to the
 // scene file, which says what it takes.
