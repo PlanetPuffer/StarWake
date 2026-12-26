@@ -44,6 +44,7 @@ export const createOrgan = () => ({
   read: new Map(),    // how you and each wingman turn, by id: as ai.js readTurn keeps it
   wait: SOUND.first,  // seconds till its next shudder
   song: null,         // the horns' shudder: { t: 0 as it sounds, who, from: the mouth, spot, second: where they are, of two at once, great, many: a chord, due: when it is there }
+  sats: null,         // its six satellites, in the berths' order, once asked for
   age: 0, left: false, // seconds since it arrived; whether its satellites have left their berths
   rest: 0, next: 0,   // seconds till the next of them shudders by itself; whose turn it is
   late: 0, behind: 0, // seconds the horns', and a satellite's, next has been held for another sound (SOUND.apart): made up in the wait after it
@@ -63,7 +64,7 @@ const _way = new Vector3(), _go = new Vector3(), _mouth = new Vector3(), _nose =
 
 /** The great horn's mouth in the world, into `out`. */
 export const mouthOf = (ship, out) => out.copy(MOUTH).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
-const satsOf = (ship) => ship.parts.filter((p) => p.role === 'organsat');
+const satsOf = (ship) => (ship.ai.sats ??= ship.parts.filter((p) => p.role === 'organsat'));
 const fit = (s) => s.alive && !(s.stun > 0);
 /** Its satellites in their berths that stand and are not stunned. */
 const singers = (ship) => satsOf(ship).filter((s) => fit(s) && s.ai.out === 0);

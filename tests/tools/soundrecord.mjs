@@ -8,7 +8,7 @@
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence
 // and the sounds asked for. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
 //
-// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `prism` and `swarm` (their fights, damage
+// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `organloose`, `prism` and `swarm` (their fights, damage
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
@@ -110,6 +110,15 @@ const FIGHTS = {
     cues: [[0.5, "caption('THE ORGAN', 'its horns fill for a second, then the sound comes');"], [5, "caption('', '');"], [23, "caption('FROM THE SIDE', 'the same fight, a moment of it');"], [27, "caption('', '');"],
       ...Array.from({ length: 80 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.5 * d.hullMax) d.hull = d.hullMax;'])].sort((a, b) => a[0] - b[0]),
   },
+  organloose: { // its satellites leaving, singing at you from their own sides, one shot down; the same hand and wing
+    seconds: 50, organ: true, captions: true, side: [12, 18],
+    set: `${SECTOR(8, "boss: 'organ'").replace("wing: 0", "wing: 3")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (!sw.sim.boss) throw new Error('no organ'); sw.advance(2.5); sw.sim.invincible = false;`,
+    cues: [[0.5, "caption('THE CHORD', 'its horns and its six satellites, all at once');"], [5, "caption('', '');"],
+      [11, `${HULL(0.79)} caption('AT 80% THE SATELLITES LEAVE', 'the doors shut behind them');`], [18, "caption('EACH NOW SINGS BY ITSELF', 'a ring closes on it, it lights up as it takes aim: move then');"], [24, "caption('', '');"],
+      [31, "sw.on = 'sat'; caption('SHOOT ONE DOWN', 'one fewer to sing');"], [41, "sw.on = null; caption('', '');"],
+      ...Array.from({ length: 98 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.5 * d.hullMax) d.hull = d.hullMax; if (boss) boss.dmg.hull = Math.max(boss.dmg.hull, 0.55 * boss.dmg.hullMax);'])].sort((a, b) => a[0] - b[0]),
+  },
   raid: {
     seconds: 58, opens: ['CAPITAL RAID', 'her side’s tune over one held note'],
     set: `${SECTOR(8, "capital: 'bastion', territory: { kind: 'rival', sides: ['hegemony'] }")} sw.advance(8);`,
@@ -200,9 +209,13 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       controls.throttle = 0;
       controls.fire = sw.sim.time % 3 < 2;
     } else if (organ && boss?.alive) { // in toward it from 620 off, the nose on it, then round and out again; out of its sound's way as a pilot turns, but for one sound in four
-      const out = organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 }), toward = boss.flight.position.clone().sub(at), off = toward.length(), up = new V(0, 1, 0);
+      const out = organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 });
+      // The fort, or (a cue's `sw.on`) a satellite of it, kept to till it is down.
+      if (sw.on !== 'sat') mark = null;
+      else if (!mark?.alive) mark = boss.parts.filter((p) => p.role === 'organsat' && p.alive).sort((p, q) => p.flight.position.distanceTo(at) - q.flight.position.distanceTo(at))[0] ?? null;
+      const toward = (mark ?? boss).flight.position.clone().sub(at), off = toward.length(), up = new V(0, 1, 0);
       toward.divideScalar(off);
-      if (off < 330) away = 1;
+      if (off < (mark ? 170 : 330)) away = 1;
       else if (off > 620) away = 0;
       const way = away ? new V(toward.z, 0.15, -toward.x).addScaledVector(toward, -1.2).normalize() : toward.clone();
       if (out) way.multiplyScalar(0.75).add(out).normalize(); // across its line, with the fort still in sight as it comes in
