@@ -688,3 +688,8 @@ Rulings:
 - **The same choices can be picked sooner after a visit** (0.6 s) than out of a sector.
 - **The base's pictures are painted a strip at a time**: whole, the sky alone held the GPU over 100 ms in the tunnel.
 - **Leaving the page during a visit ends the run**, as anywhere else in one.
+- **The sound button stands at the end of the build map's top row** on a visit: the map keeps M for moving a thing.
+
+Measured on High, the machine busy with other builds: `gpuframe`'s `base` 6.8 ms, `basewall` 7.6, `basecity` 8.3, `basedrop` 8.0.
+`jumpframes --visit`, four visits: 13.8 s in with hands off, 3.6 s from the click with Boost held (2.3 s of it held); no part lost
+more than 3 frames, and the ordinary jump after each no more than 1.
