@@ -149,7 +149,7 @@ test('hidden, or out of reach, you are shot at no more, and a flak tank loses yo
     if (away === 'reach') at.y = 900;
     else openCloud(sim.smoke, at.clone(), 'base');
     run(sim, DT, { each: still }); // (you are in it from the step after)
-    const after = run(sim, 3, { each: still }).filter((e) => (e.type === 'flakFire' || e.type === 'shot') && [tank.ship.id, track.ship.id].includes(e.id) && e.kind !== 'explosive');
+    const after = run(sim, 3, { each: still }).filter((e) => e.type === 'flakFire' || (e.type === 'shot' && e.id === tank.ship.id && e.kind !== 'explosive'));
     assert.deepEqual([after.length, tank.near, track.near], [0, null, null], `${away} ${n}`);
   }
 });
