@@ -23,6 +23,7 @@ import { CAPITALS, RAIDED, raidAt, raidCard } from './capitalraid.js';
 import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
+import { offerBeacon } from './beacon.js';
 import { bankVoyage, launchVoyage, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
@@ -147,9 +148,9 @@ const routePlanet = (run) => run.planet && !isBaseFight(run.mix);
  * rest from its own stream (see extraCard), so no other card's draw shifts. A squadron card may be a squadron duel's
  * (see offerDuels), which `log`, the pilot log of the sector just flown (the sim's `pilotLog`), is asked about: a mate
  * downed in it is fit no longer. `homeNow` is your capital after that sector (homeAfter): how often it comes, and lost, never,
- * nor a battle to fly it in.
+ * nor a battle to fly it in. `voyage` is the story after that sector (voyageAfter): its chapter's sector may stand in for a card (beacon.js offerBeacon).
  */
-export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home) {
+export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, voyage = run.voyage) {
   const k = run.sector + 1;
   const route = run.route.join('.');
   const rng = createRng(hashSeed(run.seed, 'route', k, route));
@@ -193,7 +194,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home) 
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses, odds));
   const placed = keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log));
-  return withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count));
+  return offerBeacon(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage });
 }
 
 /**

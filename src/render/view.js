@@ -24,6 +24,7 @@ import { createCapitalFight } from './capitalfight.js';
 import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
 import { createGate } from './gate.js';
+import { createFirstBeacon } from './gatebeacon.js';
 import { createSnareView } from './snare.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
@@ -184,6 +185,7 @@ export function* buildView(sim, gfx, base = null) {
   yield;
   const gate = createGate();
   root.add(gate.object);
+  const beacon = sim.mission?.kind === 'beacon' ? createFirstBeacon(sim, root, gate) : null;
   const snare = sim.snare ? createSnareView(sim, root) : null;
   if (snare) yield* snare.build();
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
@@ -308,6 +310,7 @@ export function* buildView(sim, gfx, base = null) {
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
+    beacon?.update(time);
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
     pickups.sync(sim.pickups, time);
     lostPods.sync(sim.pods, time);

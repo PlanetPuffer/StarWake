@@ -71,7 +71,7 @@ const STARWAKE = {
 export const starwakePalette = (side) => ({ ...STARWAKE[side ?? 'none'], ...WORN_FINISH });
 
 /** The beacon tender's (shipkit/beacon.js): the core's old cream worn thin over grey, its lamps amber, and the ally's rim. It is nobody's. */
-export const tenderPalette = () => ({ body: 0xcfc8b4, accent: 0xb8863a, patch: 0x8d9197, glow: 0xffc980, dark: 0x2b2e33, rim: ALLY_COLOR, ...WORN_FINISH });
+export const tenderPalette = () => ({ body: 0xdcd5c2, accent: 0xb8863a, patch: 0xa2a6ad, glow: 0xffc980, dark: 0x2b2e33, rim: ALLY_COLOR, ...WORN_FINISH });
 
 /** Side `side`'s marking paint (its dress's): a Colonel's own marking, and each squadron mate's. Null for none. */
 export const markPaint = (side) => DRESS[side]?.mark ?? null;

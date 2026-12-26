@@ -40,7 +40,7 @@ import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
-import { giveShip, voyageFor } from './sim/voyage.js';
+import { giveShip, voyageAfter, voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { FIGHT_START } from './sim/basefight.js';
 import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
@@ -79,6 +79,7 @@ import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
+import { BEACON_MIX } from './sim/beacon.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -511,6 +512,7 @@ function route(ev, cleared, arrivals) {
     }
     case 'wingOut': case 'freighterSafe': case 'convoySafe': case 'courierJump': case 'pilotOut': audio.departure('ship', heard(ev.pos, AFAR)); break;
     case 'fleetOut': audio.departure('ship', heard(ev.pos)); break; // a beaten fleet goes ship by ship: those near you are enough
+    case 'beaconLit': audio.departure('capital', heard(ev.pos, FULL)); break; // as deep as a capital's leaving, until it has a sound of its own
     case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
@@ -1224,7 +1226,7 @@ function enterRoute(more = []) {
   const left = behind();
   run = atWarp(run, left);
   sightings = sightingsAfter(sightings, run.war.met ?? {}, left.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
-  const cards = routeCards(run, left.ship.perks, left.pilotLog, homeAfter(run.home, run.battle, left));
+  const cards = routeCards(run, left.ship.perks, left.pilotLog, homeAfter(run.home, run.battle, left), voyageAfter(run, left));
   dealt = { cards: [...cards, ...more], attack: attackBeside(run, cards), map: routeMapView(progress, run, left, sightings, way) };
   showRoute();
 }
@@ -1601,17 +1603,14 @@ function debugCapitalRaid() {
  * Debug: this sector again from its space leg, as the run entered it, as an objective sector (no twist, no planet, no
  * capital raid, no fleet battle: an objective card never has them, see objectives.js), in turn: an escort in your
  * first rival's space, then one with its wing, then a defend in your space attacked by that rival (with its wing, as
- * its card always brings one), then an intercept in that rival's space (solo), then as it was drawn but solo; says
- * which. Only for a pilot flying for a side (whose convoy or station it is, and who intercepts). Once the ship is destroyed it does nothing (see debugRebuild).
+ * its card always brings one), then an intercept in that rival's space (solo), then the story's first beacon, then as it was drawn but solo; says
+ * which. A pilot of the Bloom or of no side has the beacon alone. Once the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugObjective() {
   if (!sim.player.alive) return;
-  if (!SIDE_IDS.includes(run.side)) {
-    hud.debug(run.side ? `NO OBJECTIVES FOR THE ${SIDES[run.side].short.toUpperCase()}` : 'NO SIDE · NO OBJECTIVE');
-    return;
-  }
-  const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side);
-  const next = kind === 'intercept' ? null
+  const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side), all = SIDE_IDS.includes(run.side);
+  const next = kind === 'beacon' ? null
+    : kind === 'intercept' || !all ? { mix: BEACON_MIX, territory: fillTerritory('open', run.side), says: 'THE FIRST BEACON' }
     : kind === 'defend' ? { mix: { kind: 'intercept', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'INTERCEPT' }
       : kind !== 'escort' ? { mix: { kind: 'escort', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'ESCORT' }
         : run.mix.wing === 0 ? { mix: { kind: 'escort', wing: OBJECTIVES.escort.wing }, territory: fillTerritory('rival1', run.side), says: 'ESCORT · WITH A WING' }

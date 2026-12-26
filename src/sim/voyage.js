@@ -61,6 +61,9 @@ export const voyageFor = (progress) => ({ ...progress.voyage, rank: voyageRank(p
 /** Whether chapter `n` is open at `rank` with `done` chapters done: out, your rank enough and the one before it done. */
 export const chapterOpen = (n, { rank, done }, out = CHAPTERS_OUT) => n <= out && rank >= rankFor(n) && done >= n - 1;
 
+/** The chapter whose sector waits to be flown (1 the first): the one open and heard to its last recording, or null. */
+export const chapterDue = (voyage, out = CHAPTERS_OUT) => (voyage && voyage.heard >= EACH * (voyage.done + 1) && chapterOpen(voyage.done + 1, voyage, out) ? voyage.done + 1 : null);
+
 /** The recording that comes next (its place in RECORDINGS), or null while its chapter is not open. */
 export function nextRecording({ heard, done, rank }, out = CHAPTERS_OUT) {
   return heard < RECORDINGS.length && chapterOpen(Math.floor(heard / EACH) + 1, { rank, done }, out) ? heard : null;
@@ -82,9 +85,13 @@ export function voyageHere(run) {
   return holds !== null || waiting.length > 0 ? { holds, waiting } : null;
 }
 
-/** The run's story after what `sim` did with it. */
-export function voyageAfter({ voyage, sector }, sim) {
-  const now = sim.voyage;
+/** The kind of mission that is each chapter's sector, the first at index 0. */
+const SECTORS = ['beacon'];
+
+/** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after. */
+export function voyageAfter({ voyage: had, sector }, sim) {
+  const now = sim.voyage, chapter = sim.mission?.won === true ? SECTORS.indexOf(sim.mission.kind) + 1 : 0;
+  const voyage = had && chapter > had.done ? { ...had, done: chapter } : had;
   if (!voyage || !now) return voyage ?? null;
   const next = { ...voyage, waiting: [...now.waiting] };
   return now.opened ? { ...next, heard: voyage.heard + 1, opened: voyage.opened + 1, openedIn: sector } : next;

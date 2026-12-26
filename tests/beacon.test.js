@@ -3,7 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/world.js';
-import { createRun, sectorOptions } from '../src/sim/run.js';
+import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../src/sim/run.js';
+import { bankVoyage, chapterDue, launchVoyage, voyageAfter } from '../src/sim/voyage.js';
+import { cardLines } from '../src/ui/routemodel.js';
+import { arrivalGoal } from '../src/ui/messages.js';
+import { phaseLabel, rosterRows } from '../src/ui/hud.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { BEACON_MIX, BEACON_ROOM, BEACON_ROUTE, DOCK_TIME, LIGHT_TIME, planBeacon } from '../src/sim/beacon.js';
@@ -61,11 +65,12 @@ for (const side of SIDES) test(`flying for ${side ?? 'no one'}: the tender cross
   assert.equal(sim.wing.length, 0, 'no wing comes');
   const { place } = sim.mission;
   for (const o of [...sim.asteroids, ...sim.hulks]) assert.ok(o.pos.distanceTo(place.foot) - o.radius >= BEACON_ROOM && o.pos.distanceTo(place.gate.pos) - o.radius >= BEACON_ROOM, 'nothing drifts in the way');
+  fly(sim, (s) => s.mission.progress > 0.98);
+  assert.equal(sim.waveIndex, sim.waveTotal - 1, 'one attack still to come');
   const way = fly(sim, (s) => s.mission.docked > 0);
   assert.equal(typed(way, 'tenderDocked').length, 1);
   assert.ok(sim.time > 60 && sim.time < BEACON_ROUTE / 25 + 30, `docked after ${sim.time.toFixed(0)} s`);
-  const last = way.findLastIndex((e) => e.type === 'waveStart');
-  assert.ok(last > way.findIndex((e) => e.type === 'tenderDocked') && way[last].index === sim.waveTotal - 1, 'the last attack comes as it docks');
+  assert.equal(sim.waveIndex, sim.waveTotal, 'the last comes as it docks');
   const began = sim.time, lit = fly(sim, (s) => s.mission.fired !== null);
   assert.ok(Math.abs(sim.time - began - DOCK_TIME - LIGHT_TIME) < 0.5, `lit after ${(sim.time - began).toFixed(1)} s`);
   assert.equal(typed(lit, 'beaconLit').length, 1);
@@ -104,4 +109,74 @@ test('the tender lost, the sector is lost, costs nothing of what you earned and 
   assert.equal(clear.objective.won, false);
   assert.equal(clear.objective.deduction, 0);
   assert.ok(sim.score >= before);
+});
+
+const HEARD = { heard: 4, done: 0, rank: 2 };
+const runAt = (seed, side, sector, voyage = HEARD) => ({ ...createRun(seed, [], 'wayfarer', side), sector, voyage: launchVoyage(voyage) });
+
+test('the chapter waits for its sector once its four recordings are heard, and no longer once it is won', () => {
+  assert.equal(chapterDue({ ...HEARD, heard: 3 }), null);
+  assert.equal(chapterDue({ ...HEARD, rank: 1 }), null);
+  assert.equal(chapterDue(HEARD), 1);
+  assert.equal(chapterDue({ ...HEARD, done: 1 }), null);
+  assert.equal(chapterDue(null), null);
+});
+
+test('its card comes on every second draw from sector 3, one of them and never the only one, and shifts nothing else', () => {
+  const taken = {};
+  for (const side of SIDES) for (let seed = 1; seed <= 60; seed++) for (let sector = 1; sector <= 8; sector++) {
+    const with_ = routeCards(runAt(seed, side, sector)), without = routeCards(runAt(seed, side, sector, { ...HEARD, heard: 3 }));
+    const ours = with_.filter((c) => c.mix.kind === 'beacon'), k = sector + 1;
+    assert.equal(ours.length, k >= 3 && k % 2 === 1 ? 1 : 0, `sector ${k}`);
+    assert.ok(with_.length >= 2);
+    with_.forEach((c, i) => { if (c !== ours[0]) assert.deepEqual(c, without[i]); });
+    if (!ours.length) continue;
+    const [c] = ours, was = without[c.index];
+    assert.equal(c.sectorSeed, was.sectorSeed);
+    assert.deepEqual([c.planet, c.boss, c.twist, c.capital, c.battle, c.territory.kind], [false, null, null, null, null, 'open']);
+    assert.ok(with_.some((o) => o !== c && !isObjective(o.mix)), 'another way on that is no objective');
+    const what = was.capital || was.battle ? 'great' : was.planet ? 'planet' : was.mix.kind;
+    taken[what] = (taken[what] ?? 0) + 1;
+  }
+  assert.ok(taken.solo > 300 && !(taken.great > 40), JSON.stringify(taken));
+});
+
+test('the sector just flown counts: its last recording offers the card, and winning takes it away', () => {
+  const run = runAt(3, null, 4), kinds = (voyage) => routeCards(run, undefined, {}, run.home, voyage).map((c) => c.mix.kind);
+  assert.ok(kinds({ ...run.voyage }).includes('beacon'));
+  assert.ok(!kinds({ ...run.voyage, done: 1 }).includes('beacon'));
+});
+
+test('won, the chapter is done at once and kept, dying after or not; lost, it waits', () => {
+  const run = runAt(3, 'compact', 5), won = { mission: { kind: 'beacon', won: true } };
+  assert.equal(voyageAfter(run, won).done, 1);
+  assert.equal(voyageAfter(run, { mission: { kind: 'beacon', won: false } }).done, 0);
+  assert.equal(voyageAfter(run, { mission: { kind: 'escort', won: true } }).done, 0);
+  assert.equal(voyageAfter({ ...run, voyage: null }, won), null);
+  assert.equal(bankVoyage({ heard: 2, done: 0 }, voyageAfter(run, won)).done, 1);
+});
+
+test('flown by its card, won, and the run goes on with the chapter done', () => {
+  const at = runAt(12, null, 4), card = routeCards(at).find((c) => c.mix.kind === 'beacon');
+  const quietSim = beaconSim({ side: null });
+  const run = advanceRun(at, quietSim, card), sim = createSim({ ...sectorOptions(run), ship: shipStats(startingProgress(12)) });
+  sim.invincible = true;
+  assert.equal(sim.mission.kind, 'beacon');
+  fly(sim, (s) => s.gate !== null, { seconds: 260 });
+  const progress = { ...startingProgress(12), voyage: { heard: 4, done: 0 } }, { progress: kept } = endRun(run, sim, progress);
+  assert.equal(kept.voyage.done, 1);
+  assert.equal(advanceRun(run, sim, routeCards(run)[0]).voyage.done, 1);
+});
+
+test('what its card, its goal, its status line and its row in the roster say', () => {
+  const run = runAt(12, null, 4), card = routeCards(run).find((c) => c.mix.kind === 'beacon'), lines = cardLines(card, 5).map((l) => l.text);
+  assert.ok(lines.some((t) => t.endsWith('BEACON')), lines.join('; '));
+  assert.ok(lines.some((t) => t.startsWith('THE TENDER · ')), lines.join('; '));
+  const sim = beaconSim({ side: null });
+  assert.equal(arrivalGoal(sim), 'GUARD THE TENDER UNTIL THE BEACON FIRES');
+  fly(sim, (s) => s.phase === 'escort');
+  assert.match(phaseLabel(sim), /^GUARD THE TENDER · \d+% OF THE WAY$/);
+  assert.deepEqual(rosterRows(sim).map((r) => r.callsign), ['TENDER']);
+  fly(sim, (s) => s.mission.lit > 1);
+  assert.match(phaseLabel(sim), /^GUARD THE TENDER · REACTOR \d+%$/);
 });

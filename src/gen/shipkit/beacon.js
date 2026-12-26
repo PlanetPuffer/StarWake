@@ -110,8 +110,8 @@ export function drawTender(k) {
   k.box([2.1, 1.7, 1.5], [0, 4.9, 7.4], { paint: 'dark', both: false, cut: 0.2 });
   k.rod([0, 5.5, 7.4], [0, 6.2, 7.4], 0.75, { paint: 'metal', seg: 10 });
   foldingArm(k, [
-    { at: [0, 6.5, 7.4], pose: (s) => ({ turn: [0.16 * s.act, 0, 0] }), knuckle: [[1.1, 0.95, 1.1], [0, 6.5, 7.4]], draw: () => { k.box([0.62, 0.72, 6.6], [0, 6.75, 3.9], { paint: 'body', both: false, cut: 0.14 }); k.detail(() => k.box([0.72, 0.3, 1.2], [0, 6.75, 5.4], { paint: 'accent', both: false, cut: 0.05 })); } },
-    { at: [0, 6.95, 0.8], pose: (s) => ({ turn: [-0.3 * s.act, 0, 0] }), knuckle: [[0.95, 0.9, 0.95], [0, 6.95, 0.8]], draw: () => k.box([0.5, 0.52, 4.4], [0, 7.45, 2.9], { paint: 'patch', both: false, cut: 0.1 }) },
+    { at: [0, 6.5, 7.4], pose: () => ({}), knuckle: [[1.1, 0.95, 1.1], [0, 6.5, 7.4]], draw: () => { k.box([0.62, 0.72, 6.6], [0, 6.75, 3.9], { paint: 'body', both: false, cut: 0.14 }); k.detail(() => k.box([0.72, 0.3, 1.2], [0, 6.75, 5.4], { paint: 'accent', both: false, cut: 0.05 })); } },
+    { at: [0, 6.95, 0.8], pose: () => ({}), knuckle: [[0.95, 0.9, 0.95], [0, 6.95, 0.8]], draw: () => k.box([0.5, 0.52, 4.4], [0, 7.45, 2.9], { paint: 'patch', both: false, cut: 0.1 }) },
     { at: [0, 7.5, 5], pose: () => ({}), knuckle: [[0.7, 0.7, 0.7], [0, 7.5, 5]], draw: () => { for (const x of [-0.32, 0.32]) k.box([0.16, 0.36, 1.3], [x, 7.5, 5.85], { paint: 'metal', both: false, cut: 0.03 }); } },
   ]);
   k.box([1, 2.2, 0.6], [0, 5.4, 1.7], { paint: 'dark', both: false, cut: 0.1 }); // what its elbow rests on
@@ -119,7 +119,7 @@ export function drawTender(k) {
   for (const s of [1, -1]) { k.box([0.5, 0.5, 9.5], [s * 2.5, -6.1, 2.6], { paint: 'metal', both: false, cut: 0.12 }); for (const z of [-1.6, 3, 7.4]) k.rod([s * 2.5, -4.1, z], [s * 2.5, -6.1, z], 0.26, { paint: 'dark', seg: 6 }); }
   k.box([3.6, 1.9, 5.4], [0, -5.2, 5.2], { paint: 'accent', both: false, cut: 0.2 });
   k.detail(() => { for (const z of [3.6, 6.4]) k.box([3.8, 2.06, 0.3], [0, -5.2, z], { paint: 'dark', both: false, cut: 0.05 }); });
-  return { flame: 1.7, light: 1 };
+  return { flame: 1.7, light: 0.12 };
 }
 
 // ---------- the gate beacon ----------
