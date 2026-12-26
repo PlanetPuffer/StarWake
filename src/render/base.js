@@ -12,6 +12,7 @@
 //   shields  whether its domes are up
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
+import { HOME, hourAt } from '../gen/homesystem.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, SPOTS, STANDS, STAND_X, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
 import { DEFENCE_PAINTS } from '../gen/palettes.js';
 import { GROUND } from '../gen/shipkit/ground.js';
@@ -21,7 +22,9 @@ import { drawPiece, piecesOf } from './base/build.js';
 import { createGroundPicture, groundShape } from './base/ground.js';
 import { createPlants } from './base/plants.js';
 import { createShade } from './base/shade.js';
-import { burn, createNoise, skinMaterial } from './base/skin.js';
+import { createDaylight } from './base/daylight.js';
+import { createHours } from './base/hours.js';
+import { LAMPS, burn, createNoise, skinMaterial } from './base/skin.js';
 import { createDome, createSmoke } from './base/smoke.js';
 import { createMist, createSky } from './base/sky.js';
 import { createSoup, paint } from './base/soup.js';
@@ -30,7 +33,8 @@ import { inOneGo } from '../core/steps.js';
 import { newBase, sceneOf } from '../sim/base.js';
 import { sinkRim } from './base/parts.js';
 import { buildSolids } from '../sim/basesolids.js';
-import { createSurfaceWorld, sunDirection } from './surface.js';
+import { createSurfaceWorld } from './surface.js';
+import { cloudTones } from './skyclouds.js';
 
 /** The base as every pilot starts with it: the tower, the strip, a few houses and two flak guns by the strip. */
 export const FREE_START = Object.freeze(sceneOf(newBase()));
@@ -40,7 +44,6 @@ export const STRIP_VIEW = Object.freeze({ eye: [262, STRIP_DECK + 14, STRIP.z + 
 
 const PAINT = DEFENCE_PAINTS.base, SHIP_PAINT = { body: 0xefe6da, accent: PAINT.accent, patch: PAINT.patch, dark: PAINT.dark, glow: PAINT.glow, finish: 'worn' };
 const WHOLE = 200; // units: how near a standing ship is drawn whole
-const SHADOW = Object.freeze({ size: 4096, bias: -0.0016, radius: 1.6, half: 540, near: 300, far: 1700, off: 1000 });
 
 /** A ship far off: its hull, wings and fin in two dozen triangles. */
 function plainShip() {
@@ -51,7 +54,7 @@ function plainShip() {
   return s.coloured(0.5);
 }
 
-const BAND = 1.6e6;
+const BAND = 1.6e6, WHITE = new THREE.Color(1, 1, 1);
 const SINK = 120, LEAN = 0.3; // units and radians: how far the tower goes down and over as it falls
 const HIDES = -1; // drawn before the land under it, which it hides
 /** When a piece at the base is drawn: the nearest first, so what it hides costs nothing. */
@@ -109,13 +112,12 @@ export function* buildBase(gfx) {
   }
 
   // The land, its sky, its cloud and its green: the same for every state.
-  const sim = { terrain, seed: BASE_PLAN.seed, plan: { star: { color: 0xffdcb0 } }, stands: [], objective: null, player: { flight: { position: new THREE.Vector3(...STRIP_VIEW.eye) } } }; // the land in view from there is made at once
+  const sim = { terrain, seed: BASE_PLAN.seed, plan: { star: { color: HOME.star.color } }, stands: [], objective: null, player: { flight: { position: new THREE.Vector3(...STRIP_VIEW.eye) } } }; // the land in view from there is made at once
   const bakes = new Set(); // the surface's own pictures, drawn again after a rest
   const world = createSurfaceWorld(sim, object, air, (d) => { bakes.add(d); const forget = gfx.bake(d); return () => { bakes.delete(d); forget(); }; });
   yield;
   object.remove(world.sky); // (its colours still light its clouds)
-  const sunDir = sunDirection(BASE_PLAN), horizon = air.fog.color.clone();
-  const noise = createNoise(), sky = createSky(horizon, sunDir, gfx.renderer.capabilities.maxTextureSize), picture = createGroundPicture(shade.map), light = glowTexture();
+  const day = world.day, noonTones = cloudTones('base', day), noise = createNoise(), sky = createSky(gfx.renderer.capabilities.maxTextureSize), picture = createGroundPicture(shade.map), light = glowTexture();
   yield;
   const earth = groundShape();
   yield;
@@ -124,17 +126,28 @@ export function* buildBase(gfx) {
   pass(noise);
   pass(sky);
   const ground = pass(picture);
-  object.add(sky.mesh, createMist(terrain, horizon, noise.map.texture), plants.group);
+  const mist = createMist(terrain, noise.map.texture);
+  object.add(sky.mesh, mist.group, plants.group);
   yield;
 
-  const { sun } = world, mid = new THREE.Vector3(10, LEVEL - 20, 40); // its shadows are drawn once for each state: nothing there moves
-  sun.castShadow = true;
-  sun.position.copy(sunDir).multiplyScalar(SHADOW.off).add(mid);
-  sun.target.position.copy(mid);
-  sun.shadow.mapSize.set(SHADOW.size, SHADOW.size);
-  sun.shadow.bias = SHADOW.bias;
-  sun.shadow.radius = SHADOW.radius;
-  Object.assign(sun.shadow.camera, { left: -SHADOW.half, right: SHADOW.half, top: SHADOW.half, bottom: -SHADOW.half, near: SHADOW.near, far: SHADOW.far });
+  // The hour: the light goes with it (base/hours.js), and the shadows (base/daylight.js).
+  const hours = createHours({ horizon: day.horizon, sky: day.sky, key: day.key }), daylight = createDaylight(world.sun, new THREE.Vector3(10, LEVEL - 20, 40)), smokeLight = { way: new THREE.Vector3(), tone: new THREE.Color() };
+  const noon = hours.at(12), from = { lit: noon.lit.clone(), dark: noon.dark.clone(), top: noon.top.clone() }, by = (c, now, then) => c.clone().multiply(new THREE.Color(now.r / then.r, now.g / then.g, now.b / then.b)); // as much of c as is left of `then`
+  let clock = () => Date.now() / 1000, cast = false, lit = null; // seconds; whether what casts has changed; the hour as last painted
+  /** All of it in the light of now, for the frame about to be drawn. */
+  function relight() {
+    const hour = hourAt(clock()), l = hours.at(hour);
+    daylight.update(gfx.renderer, l, cast);
+    cast = false;
+    if (lit !== null && Math.abs(hour - lit) < 0.004) return; // a fourteenth of a degree: nothing to see
+    lit = hour;
+    world.paint({ ...l, top: by(day.zenith, l.top, from.top) }, { lit: by(noonTones.lit, l.lit, from.lit), shade: by(noonTones.shade, l.dark, from.dark), under: by(noonTones.under, l.dark, from.dark), glow: 0 });
+    sky.paint(l, hour);
+    mist.paint(l);
+    LAMPS.value = l.lamps;
+    smokeLight.way.copy(l.way);
+    smokeLight.tone.copy(by(WHITE, l.lit, from.lit)).lerp(WHITE, 0.12);
+  }
 
   const pieces = new Map(); // by name: { key, site, points, meshes }: what it was drawn from, what else it asks for (build.js), its triangles, and them drawn
   const works = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture)), farShape = plainShip(), farPaint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -195,7 +208,7 @@ export function* buildBase(gfx) {
     works.add(heartLight);
     for (const [x, y, z, R] of all('fires')) works.add(halo([x, y, z], R));
     const smoke = all('smoke');
-    if (smoke.length) works.add(createSmoke(smoke, sunDir, noise.map.texture));
+    if (smoke.length) works.add(createSmoke(smoke, smokeLight, noise.map.texture));
     if (!state.fight) for (const { id, x, y, z, yaw } of all('guns')) { // (in a fight they are ships of the sim's)
       const plan = planShip(createRng(3), id), gun = buildShipMesh(plan, { ...PAINT }, { ground: true });
       gun.position.set(x, y + (GROUND[id].foot * plan.radius) / GROUND[id].reach, z);
@@ -234,7 +247,7 @@ export function* buildBase(gfx) {
       painting = false;
     }
     else if (fresh) draw(renderer, ground);
-    if (fresh || !awake) renderer.shadowMap.needsUpdate = true;
+    if (fresh || !awake) cast = true;
     awake = true;
     rested = false;
     shown = state;
@@ -276,8 +289,14 @@ export function* buildBase(gfx) {
       top.renderOrder = HIDES;
       plants.update(camera.position, quality);
       for (const { near, far } of ships) { near.visible = near.position.distanceTo(camera.position) < WHOLE; far.visible = !near.visible; }
+      relight();
       world.update(time, camera, quality);
     },
+    /** What casts a shadow has changed: they are drawn again. */
+    recast() { cast = true; },
+    get hour() { return hourAt(clock()); },
+    /** The clock its hour goes by, in seconds (see hourAt); it goes by the day's own until given another. */
+    set clock(fn) { clock = fn; lit = null; },
     rest() {
       finish();
       if (!awake) return;
@@ -287,8 +306,7 @@ export function* buildBase(gfx) {
       object.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
       for (const { map } of passes) map.dispose();
       for (const t of [picture.heights, picture.edge, light]) t.dispose();
-      sun.shadow.map?.dispose();
-      sun.shadow.map = null;
+      daylight.rest();
     },
     dispose() {
       this.rest();

@@ -357,6 +357,8 @@ export function* buildView(sim, gfx, base = null) {
       early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST, true);
     },
     /** A city surface redrawn in the next palette (a debug key); nothing elsewhere. */
+    /** The ground's or the space's own part of it (surface.js, base.js), for a picture at an hour. */
+    get world() { return world; },
     nextLook() {
       const look = world.nextLook?.();
       if (look) landmark?.paint(look);

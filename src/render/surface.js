@@ -209,8 +209,8 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const sun = new THREE.DirectionalLight(sunColor, 1.7);
   sun.position.copy(sunDir).multiplyScalar(1000);
   root.add(sun, sun.target);
-  root.add(new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75));
-  root.add(new THREE.AmbientLight(0xffffff, 0.1));
+  const open = new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75), all = new THREE.AmbientLight(0xffffff, 0.1);
+  root.add(open, all);
 
   const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain, sim.landmark, sim.landing?.fires);
   const ground = detail.material;
@@ -288,7 +288,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const mist = new THREE.Color(), mistSeen = new THREE.Color(); // the air in a cloud, and as Low lays it on (see filmed)
   /** The clouds in the colours of the sky as it is now. */
   function paintClouds() {
-    const tones = cloudTones(plan.biome, { zenith, horizon }, look?.dusk);
+    const tones = hour ?? cloudTones(plan.biome, { zenith, horizon }, look?.dusk);
     clouds.paint(tones);
     air.uHighTone.value.copy(tones.lit);
     // Never darker than the air outside: a cloud of smoke may hide the ground's targets, not blacken them.
@@ -297,6 +297,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
     mistSeen.copy(filmed(mist));
     for (const c of ['r', 'g', 'b']) mistSeen[c] = Math.max(mistSeen[c], horizon[c]);
   }
+  let hour = null; // the clouds' tones at the hour (see paint), or its own
   paintClouds();
 
   const start = sim.player.flight.position;
@@ -305,6 +306,16 @@ export function createSurfaceWorld(sim, root, scene, bake) {
 
   return {
     sky, sun,
+    /** The colours of its air, sky and sun now, for the hours to start from: { horizon, zenith, sky, key }. */
+    get day() { return { horizon: horizon.clone(), zenith: zenith.clone(), sky: open.color.clone(), key: sunColor.clone()}; },
+    /** In the light `l` of an hour ({ horizon, top, sun, key, sky, hemi, ambient, up }, see base/hours.js), its clouds in `tones`. Its sun's own light is the caller's. */
+    paint(l, tones) {
+      hour = tones;
+      horizon.copy(l.horizon); zenith.copy(l.top);
+      sunDir.copy(l.sun); sunColor.copy(l.key).multiplyScalar(l.up);
+      open.color.copy(l.sky); open.intensity = l.hemi; all.intensity = l.ambient;
+      paintClouds();
+    },
     get look() { return look; },
     /** Every chunk in reach of (x, z) made at once: for a still view from there, after the camera was elsewhere. */
     settle(x, z) {

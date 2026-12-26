@@ -1105,7 +1105,7 @@ function makeAhead() {
 }
 
 /** Space over your base, with nobody about: its sim, and that made ready to be seen in steps, as a sector is. */
-const spaceSim = () => spaceOver(createSim({ seed: SPACE_OVER, tuning, ...yourShip(), bare: { rocks: [] } }));
+const spaceSim = () => spaceOver(createSim({ seed: SPACE_OVER, tuning, ...yourShip(), bare: { rocks: [] } }), base.hour);
 function* makeSpace(over) {
   const made = yield* buildView(over, gfx);
   yield* warmUp(gfx, made);
@@ -2064,6 +2064,8 @@ window.starwake = {
     jump.finish();
   }),
   get takeoff() { return takeoff?.flown ?? null; },
+  /** Your base in the scene (render/base.js): its `clock` may be set, for a picture at an hour. */
+  get homeBase() { return base; },
   /** Debug (the tools): whether all the land behind the hangar is there. */
   get landWhole() { return base.whole; },
   /** Debug (the screenshot tool, gpuframe): your base in one of BASE_STATES, from the strip or one of BASE_VIEWS. */

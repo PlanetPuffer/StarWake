@@ -1,0 +1,41 @@
+// The system your home, Cairn, lies in: the one place it is written down. Read by the sky over the base (render/base/sky.js), by its light
+// at each hour (render/base/hours.js) and by the space over it (sim/takeoff.js). Plain numbers and no Three.js, so the sim may read it too.
+//
+// Cairn goes round a ringed giant and always turns the same face to it: from the base the giant stands still, low in the north, while
+// the sun and the stars go by. The hour is a plain function of time, for drawing alone: nothing the sim steps reads it.
+const DEG = Math.PI / 180;
+const freeze = (o) => { for (const v of Object.values(o)) if (v && typeof v === 'object') freeze(v); return Object.freeze(o); };
+const unit = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
+
+export const HOME = freeze({
+  /** Its star: `noon`, where it stands highest from the base (+x is where the strip leads, +y up); `pole` and `lean`: how high the pole its round goes about stands, and how far off that round's middle it keeps. */
+  star: { color: 0xffdcb0, noon: { azimuth: -8 * DEG, elevation: 36 * DEG }, pole: 40 * DEG, lean: -14 * DEG },
+  day: 720, // seconds from noon to noon
+  /** The giant from the base, `far` units off in the space over it: the way to it, half its width in radians, how its rings lie (`turn` round the way to it, `flat`, from and to in its own half widths), its colours. */
+  giant: { way: unit([-0.16, 0.098, -0.98]), size: 0.075, far: 4500, rings: { turn: 0.347, flat: 4.6, from: 1.36, to: 2.08 }, colors: [0xb8957c, 0x86696c, 0xd6bb9c], ring: 0xcbb3ac },
+  /** Cairn itself from space. */
+  cairn: { type: 'ocean', colors: [0x2f5f86, 0x75803f, 0xf1e6da], axis: [0.2, 0.97, 0.1] },
+});
+
+/** Which way the giant's rings face from the base, a unit way: their nearer side passes below its middle. */
+export const RINGS = freeze((() => {
+  const { way: [x, , z], way, rings: { turn, flat } } = HOME.giant, l = Math.hypot(x, z), right = [-z / l, 0, x / l];
+  const over = [right[1] * way[2] - right[2] * way[1], right[2] * way[0] - right[0] * way[2], right[0] * way[1] - right[1] * way[0]], s = Math.sqrt(1 - 1 / flat ** 2);
+  return right.map((v, i) => (v * Math.sin(turn) + over[i] * Math.cos(turn)) * s - way[i] / flat);
+})());
+
+/** The hour, 0 to 24 with noon at 12, `seconds` after some midnight. */
+export const hourAt = (seconds) => ((((seconds / HOME.day) * 24) % 24) + 24) % 24;
+
+const { noon, pole, lean } = HOME.star, SOUTH = [Math.sin(noon.azimuth), 0, Math.cos(noon.azimuth)], EAST = [SOUTH[2], 0, -SOUTH[0]];
+const AXIS = [-SOUTH[0] * Math.cos(pole), Math.sin(pole), -SOUTH[2] * Math.cos(pole)], HIGH = [SOUTH[0] * Math.sin(pole), Math.cos(pole), SOUTH[2] * Math.sin(pole)];
+/** The way to the sun from the base at `hour`, a unit [x, y, z]: up over where the strip leads, highest over the port, down behind the tower. */
+export function sunAt(hour) {
+  const a = ((hour - 12) / 24) * Math.PI * 2, c = Math.cos(lean) * Math.cos(a), s = -Math.cos(lean) * Math.sin(a), k = Math.sin(lean);
+  return [0, 1, 2].map((i) => AXIS[i] * k + HIGH[i] * c + EAST[i] * s);
+}
+/** Where a way seen from the base ([x, y, z], +y up) points in the space over Cairn, whose middle lies at `below` from there. */
+export function fromBase([x, y, z], below) {
+  const [a, b, c] = unit(below.map((v) => -v)), k = 1 / (1 + b); // up there, and the shortest turn that brings +y to it
+  return [x * (1 - a * a * k) + y * a - z * a * c * k, y * b - x * a - z * c, z * (1 - c * c * k) + y * c - x * a * c * k];
+}

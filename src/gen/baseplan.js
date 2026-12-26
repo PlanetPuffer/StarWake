@@ -2,6 +2,7 @@
 // stands, as data. A broad flat-topped mountain over a river valley; the tower stands at the origin, the strip runs along +x
 // and out over the drop on the south side (+z), and an enemy lands on the other three. What stands there is drawn by
 // render/base.js. Lengths are the game's units.
+import { HOME } from './homesystem.js';
 import { createRng } from '../core/rng.js';
 import { createNoise3D, fbm3 } from '../core/noise.js';
 import { smooth } from './terrain.js';
@@ -55,7 +56,7 @@ function land(x, z) {
 /** The base's surface, for createTerrain (gen/terrain.js): planned by hand, with its own land, where a biome's is drawn from a seed. */
 export const BASE_PLAN = Object.freeze({
   seed: 5, biome: 'base', land, mean: LEVEL - 34, sky: Object.freeze({ zenith: 0x5a8ce6, horizon: 0xdcd6fb }), ground: Object.freeze([0x75803f, 0x8d9650, 0xf1e6da]),
-  liquid: Object.freeze({ kind: 'water', level: 0 }), sunElevation: 36 * DEG, sunAzimuth: -8 * DEG, wind: 0.6, overlay: null,
+  liquid: Object.freeze({ kind: 'water', level: 0 }), sunElevation: HOME.star.noon.elevation, sunAzimuth: HOME.star.noon.azimuth, wind: 0.6, overlay: null,
 });
 
 /** The wall's corners in turn, [x, z]; the sides (by the corner they start at) with a gate in the middle. */

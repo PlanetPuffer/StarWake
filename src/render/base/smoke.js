@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { hash } from './parts.js';
 
 const PUFFS = 15;
-/** `columns`: [x, y, z, size], a column of smoke rising from each. */
-export function createSmoke(columns, sun, noise) {
+/** `columns`: [x, y, z, size], a column of smoke rising from each. `light`: { way, tone }, as it is lit; kept, and followed. */
+export function createSmoke(columns, light, noise) {
   const quad = new THREE.PlaneGeometry(2, 2), n = columns.length * PUFFS, geo = new THREE.InstancedBufferGeometry(), at = [], look = [];
   geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
   const far = [...columns].sort((a, b) => a[0] + a[2] - b[0] - b[2]); // seen from +x, +z: the farther first
@@ -15,12 +15,12 @@ export function createSmoke(columns, sun, noise) {
   }
   geo.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); geo.setAttribute('look', new THREE.InstancedBufferAttribute(new Float32Array(look), 3)); geo.instanceCount = n;
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uNoise: { value: noise }, uSun: { value: sun } },
+    transparent: true, depthWrite: false, uniforms: { uNoise: { value: noise }, uSun: { value: light.way }, uTone: { value: light.tone } },
     vertexShader: 'attribute vec4 at; attribute vec3 look; varying vec2 vP; varying vec3 vLook, vSun; uniform vec3 uSun; void main() { vP = position.xy; vLook = look; vSun = (viewMatrix * vec4(uSun, 0.0)).xyz; vec4 v = viewMatrix * vec4(at.xyz, 1.0); v.xy += position.xy * at.w; gl_Position = projectionMatrix * v; }',
-    fragmentShader: `uniform sampler2D uNoise; varying vec2 vP; varying vec3 vLook, vSun;
+    fragmentShader: `uniform sampler2D uNoise; uniform vec3 uTone; varying vec2 vP; varying vec3 vLook, vSun;
       void main() { float r = length(vP), n = texture2D(uNoise, (vP * 1.5 + vLook.z) / 64.0 * 1.6).r, a = smoothstep(0.02, 0.42, (1.0 - r) * (0.55 + 1.9 * n) - 0.08) * vLook.x; if (a < 0.004) discard;
         float lit = 0.5 + 0.5 * dot(normalize(vec3(vP + (n - 0.45) * 1.4, sqrt(max(0.05, 1.0 - r * r)))), vSun);
-        gl_FragColor = vec4(mix(mix(vec3(0.035, 0.03, 0.04), vec3(0.17, 0.15, 0.18), lit), mix(vec3(0.2, 0.18, 0.23), vec3(0.5, 0.45, 0.45), lit), vLook.y), a);
+        gl_FragColor = vec4(mix(mix(vec3(0.035, 0.03, 0.04), vec3(0.17, 0.15, 0.18), lit), mix(vec3(0.2, 0.18, 0.23), vec3(0.5, 0.45, 0.45), lit), vLook.y) * uTone, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
