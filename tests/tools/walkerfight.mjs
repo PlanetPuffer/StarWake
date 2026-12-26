@@ -7,7 +7,7 @@
 //
 // The first flies scripted pilots at it (tests/walkerkit.js) and prints, a line for each kind of pilot, ship, gun and sector: the
 // share they won, died in, and neither within `--seconds`; the middle win's lowest shield and hull; the middle fight's seconds.
-// `--hits`: its damage's scale tried in place of its own (walkerfight.js HITS). `--wing`: with a wing called. `--by`: what a fight cost them by the walker and by crashes. `--spots`: what a ship circling at each of 20 places loses in a
+// `--hits`: its damage's scale tried in place of its own (walkerfight.js walkerHits). `--wing`: with a wing called. `--by`: what a fight cost them by the walker and by crashes. `--spots`: what a ship circling at each of 20 places loses in a
 // minute, in whole shields and hulls, standing or (`--down`) on its knees. Long sets go on GitHub: `npm run remote -- walkerfight`.
 import { GROUNDS, fightWalker, heldAt } from '../walkerkit.js';
 

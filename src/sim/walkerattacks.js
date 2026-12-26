@@ -11,7 +11,7 @@ const DEG = Math.PI / 180;
 /** Its rests go by this share faster for each of its parts broken, up to KNEES_TO_OPEN of them. */
 export const QUICKER = 0.2;
 /**
- * Seconds of `rest` and of `warn`, damage before its scale (walkerfight.js HITS), and how far off each is begun (`from`, `to`):
+ * Seconds of `rest` and of `warn`, damage before its scale (walkerfight.js walkerHits), and how far off each is begun (`from`, `to`):
  * - `shell`: a line follows its mark and stops for the last `hold` of the warning, then one shell down it, to burst `blast` wide where
  *   its mark will be. Once `twice` knees are gone a second comes `again` later, its own line stopping for the last `stops`.
  * - `cone`: `to` off its mouth, `rounds` of the same barrel's, spread `spread` degrees each way, thickest in the middle.

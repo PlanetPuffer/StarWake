@@ -9,7 +9,7 @@ import { createTerrain, planSurface } from '../src/gen/terrain.js';
 
 const STILL = { aimDir: new Vector3(0, 0, -1), aimUp: new Vector3(0, 1, 0), throttle: 0, boost: false, brake: false, fire: false, secondary: false, select: null, modules: [] };
 const surface = (seed, biome, over = {}, number = 8) => createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, ...over }, surface: { biome } });
-const SEEDS = { rocky: [8, 11, 16, 24], desert: [1, 2, 3, 4, 6, 7], ice: [1, 2, 3, 4, 6, 7] }; // whose surfaces at sector 8 have one
+const SEEDS = { rocky: [8, 11, 16, 24], desert: [1, 3, 7, 9, 16, 25], ice: [1, 2, 3, 4, 6, 7] }; // whose surfaces at sector 8 have one
 /** The first `n` of `biome`'s surfaces with a walker. */
 function* walked(biome, n) {
   for (const seed of SEEDS[biome].slice(0, n)) {
@@ -46,6 +46,16 @@ test('never with a convoy, nor on ground the Bloom holds; and all else on the pl
     assert.ok(own.every((e) => e.id < sim.walker.body.id || e.role === 'mimic'));
   }
   assert.ok(convoys > 0 && walkers > 4, `${convoys} with convoys, ${walkers} with walkers`);
+});
+
+test('never on a planet where a dead one lies', () => {
+  let live = 0, dead = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    if (!hasWalker(seed, 8, 'desert')) continue;
+    const sim = surface(seed, 'desert');
+    if (sim.landmark?.kind === 'walker') { dead++; assert.equal(sim.walker, null, `seed ${seed}`); } else if (sim.walker) live++;
+  }
+  assert.ok(live > 4 && dead > 2, `${live} live, ${dead} dead`);
 });
 
 test('its beat keeps its distances: from where you arrive, from every target, from all that stands there', () => {

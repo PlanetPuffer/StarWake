@@ -2518,12 +2518,12 @@ export function createSim({
   }
 
   /**
-   * A surface's great walker (see gen/walkerpath.js): on a planet in a run that has no convoy, is nobody's home and not held by the
+   * A surface's great walker (see gen/walkerpath.js): on a planet in a run that has no convoy, is nobody's home, has no dead one lying on it and is not held by the
    * Bloom, or the shape `surface.walker` asks for anywhere. Placed after all else but the props, which keep off its beat; nothing is drawn for it but its own.
    */
   function placeWalker() {
     const asked = surface.walker ?? null;
-    if (!asked && (!ground || home || convoyPlan || bloomHeld(territory) || !hasWalker(seed, curve, surface.biome))) return;
+    if (!asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
     const targets = sim.enemies.filter((e) => e.required).map((e) => e.flight.position);
     const beat = planBeat(terrain, seed, asked ? [asked] : DRAWN, { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
     if (!beat) return;
