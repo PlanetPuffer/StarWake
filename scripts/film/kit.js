@@ -1,7 +1,7 @@
 // What a film's scenes are made of: the game put into a state, your ship flown, the camera placed, words and lines drawn
 // over the picture. A scene file (scenes/<name>.mjs) imports from here and nowhere else in the kit; film.mjs films it.
 //
-// A scene: { words, seconds, set(), fly(u), eye(u), at(u), hud: 'comms', seat: true, rigid: true, cut: true, fov }. `set`
+// A scene: { words, seconds, set(), fly(u), eye(u), at(u), up(), hud: 'comms', seat: true, rigid: true, cut: true, fov }. `set`
 // runs once; then each frame `fly` (your ship), `eye` and `at` (the camera's place and what it looks at), with `u` the
 // scene's share gone, 0 to 1. `fly` may be left out (your ship parked far off). `seat`: the pilot's own camera and HUD,
 // no `eye` or `at`. `hud: 'comms'` shows the comms. `rigid`: the camera looks straight where `at` says (else it eases
@@ -180,7 +180,7 @@ function look(c, u, first) {
     if (e !== eye) eye.copy(e);
     const at = c.at(u);
     if (first || c.rigid || (c.cut && at.distanceTo(aim) > 150)) aim.copy(at); else aim.lerp(at, 1 - Math.exp(-4.5 / RATE));
-    cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(aim); cam.fov = c.fov ?? 60; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.position.copy(eye); if (c.up) cam.up.copy(c.up()); else cam.up.set(0, 1, 0); cam.lookAt(aim); cam.fov = c.fov ?? 60; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, canvas.width, canvas.height);
@@ -212,6 +212,7 @@ export function roll(scenes, rate) {
       if (airless) clearAir(false);
       sw.input.fire = false;
       say(c.words ?? '');
+      Object.assign(words.style, c.seat ? { top: '40px', bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD)
       document.body.dataset.film = c.seat ? 'on' : c.hud ?? '';
       c.set();
       sw.loop.setPaused(true);
