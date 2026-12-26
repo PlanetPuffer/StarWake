@@ -27,9 +27,10 @@ export const ROCKETS = Object.freeze({ reach: 650, rest: Object.freeze([2.5, 4])
 export const REPAIR = Object.freeze({ reach: 200, under: 0.9, calm: 3, open: 1, rate: 0.2, most: 5, charges: 5, looks: 0.1 });
 /**
  * One of your base's, as REPAIR: it goes farther and is quicker about it, for a gun it is slow to is broken before it comes. It mends
- * the tower too, from the foot of its terraces: a charge gives it `tower` of its hull, over `most`, and no hit on it stops that.
+ * the tower too, from the foot of its terraces: once it is under `towerUnder` of its hull a charge gives it
+ * `tower` of it, over `most`, and no hit on it stops that.
  */
-export const BASE_REPAIR = Object.freeze({ ...REPAIR, reach: 320, calm: 1, rate: 0.4, tower: 0.08 });
+export const BASE_REPAIR = Object.freeze({ ...REPAIR, reach: 320, calm: 1, rate: 0.4, tower: 0.08, towerUnder: 0.8 });
 const repairOf = (ship) => (ship.friendly ? BASE_REPAIR : REPAIR);
 
 const POD = 4, TURNS = [1, 0, 2]; // four rockets a pod; the pods take turns, the middle one first
@@ -210,9 +211,9 @@ export function rocketOf(ship, from, way) {
 /** A repair rig's state: `open` how far it is open (0 shut to 1 at work), `patient` whom it mends or goes to, `left` its charges, `spent` how far it has fallen once they are gone, `looked` the ways it has looked at in vain. */
 export const rigState = () => ({ mode: 'wait', timer: 1, open: 0, patient: null, left: REPAIR.charges, spent: 0, looked: 0, home: null, drive: drives() });
 
-const hurt = (e) => e.dmg.hull < e.dmg.hullMax * REPAIR.under;
-/** Whether `e` stands where rig `ship` can mend it: still, on its site's ground; one of yours also on your base's wall, and a carrier while it is not driving. */
 const isTower = (e) => e.stand?.kind === 'tower';
+const hurt = (e) => e.dmg.hull < e.dmg.hullMax * (isTower(e) ? BASE_REPAIR.towerUnder : REPAIR.under);
+/** Whether `e` stands where rig `ship` can mend it: still, on its site's ground; one of yours also on your base's wall, and a carrier while it is not driving. */
 const inReach = (ship, e, sim) => (ship.friendly ? e !== ship && (!e.ai?.drive || arrived(e.ai.drive)) : !e.ai.drive && onGround(e, sim.terrain));
 /** Whether a rig may mend `e`: a gun or a target of its side, on your base what stands there too, hurt, with no other rig on it. */
 const mendable = (ship, e, sim) => e.alive && e.grounded && e.class === 'structure' && e.friendly === ship.friendly

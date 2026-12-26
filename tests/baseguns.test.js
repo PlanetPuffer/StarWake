@@ -376,9 +376,12 @@ test('your repair rig mends the tower from its foot, a part of its hull a charge
   Object.assign(rig.ai, { left: 5, mode: 'wait', timer: 0, looked: 0, patient: null });
   rig.ai.drive.way.length = 0;
   gun.dmg.hull = gun.dmg.hullMax;
-  hurt(tower, 0.89);
+  hurt(tower, 0.81);
+  run(sim, [], 5);
+  assert.equal(rig.ai.patient, null, 'a tower that has lost little waits');
+  hurt(tower, 0.79);
   run(sim, [], 40);
-  assert.ok(left() > 0.96 && left() <= 1 && rig.ai.left === 4, `${left()}`);
+  assert.ok(left() > 0.86 && left() < 0.88 && rig.ai.left === 4, `${left()}`);
 });
 
 test('a siege mortar shells a squad where the most of it stands, and hurts all of it though you have hit none', () => {
