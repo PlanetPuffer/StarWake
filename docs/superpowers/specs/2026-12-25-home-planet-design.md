@@ -1052,13 +1052,13 @@ The wall, the streets and the fight were read before the review's fixes; after t
 
 | 24 fights each (seeds 5001 to 5024) | The wider top | With the four works |
 |---|---|---|
-| Nobody firing, everything built, sector 8: destroyed in 5 min; the tower falls at | 50%; 261 s | 44%; 236 s |
+| Nobody firing, everything built, sector 8: destroyed in 5 min; the tower falls at | 50%; 261 s | 44%; 235 s |
 | The same, sector 12 | 33%; 256 s | 31%; 230 s |
 | Hanging in it, everything built, sectors 8 and 12: lost | 24 and 24 of 24 | 24 and 24 of 24 |
-| Average, everything built, sectors 5, 8, 12: won; the base's share | all; 22, 23, 29% | all; 32, 31, 45% |
-| Average, usual base, sectors 5, 8, 12: won; the base's share | all; 5, 13, 27% | all; 5, 13, 27% |
-| The same: things broken; the tower left | 1.4, 1.5, 1.9; 94, 83, 88% | 1.4, 1.4, 1.8; 94, 83, 88% |
-| Weak, usual base, sectors 5, 8, 12: won | 24, 24, 23 | 24, 21, 22 |
+| Average, everything built, sectors 5, 8, 12: won; the base's share | all; 22, 23, 29% | all; 33, 33, 44% |
+| Average, usual base, sectors 5, 8, 12: won; the base's share | all; 5, 13, 27% | all; 5, 15, 27% |
+| The same: things broken; the tower left | 1.4, 1.5, 1.9; 94, 83, 88% | 1.4, 1.5, 1.7; 94, 84, 88% |
+| Weak, usual base, sectors 5, 8, 12: won | 24, 24, 23 | 24, 22, 24 |
 
 (The usual bases have neither school nor Beacon: only what an enemy left at the tower does, and the way out below, can change them.)
 
