@@ -538,6 +538,7 @@ const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed:
 export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'ghost' ? ghostFlight(ship, ROLE_STATS.ghost.flight) : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
   : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ROLE_STATS[ship.role].flight);
 const TURRET_RANGE = 500;
+const TOWER_REACH = 130; // how far out the foot of your base's tower is met, for a dropship that has come for it
 const DROPSHIP_CIRCLE = 170, DROPSHIP_LEAD = 0.6; // a dropship circles its beachhead this far off, flying for a point this much further round (radians)…
 const DROPSHIP_RANGE = 480;    // …and fires at what is this close
 const FLAK_RANGE = 650;        // a flak gun fires at a player this close…
@@ -1056,6 +1057,7 @@ export function pickQuarry(ship, sim, spare = null) {
   for (const w of sim.wing) if (!w.brood?.shut) nearer(w, w.brood?.shy ?? (guarding ? QUARRY_GUARD : 1)); // a brood is small fry, a shut mimic a rock
   for (const f of sim.freighters) nearer(f);
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
+  if (ship.presses) nearer(ship.presses, 1, TOWER_REACH); // a dropship over your base, its squad gone (see basefight.js)
   // A ship of your side leaves a rival you have terms with (parley.js).
   if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free) && !(e.terms && ship.friendly)) nearer(e, e.grounded ? QUARRY_ROOTED : 1);
   return best;

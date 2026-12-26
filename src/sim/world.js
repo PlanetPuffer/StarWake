@@ -50,7 +50,7 @@ import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { createBaseTerrain } from './baseground.js';
-import { DROPS_MOST, FIGHT_START, createBaseFight } from './basefight.js';
+import { DROPSHIP_HULL, DROPS_MOST, FIGHT_START, createBaseFight } from './basefight.js';
 import { STAND_IN } from './standins.js';
 import { fallTo, siegeSpot, SIEGE } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
@@ -2273,7 +2273,11 @@ export function createSim({
       stand: (role, x, y, z, yaw) => sim.spawnGround(role, x, z, BASE_LOOK, { objective: false, side, floor: y + GROUND_SINK, yaw, paint: { ...DEFENCE_PAINTS.base } }),
       hull: (e, times) => grown(e, ROLE_STATS[e.role].hull * times, ROLE_STATS[e.role].shield * times), // the same whoever you fly for
       dome: (e, times) => sim.domes.push({ ...createDome(new Vector3(e.flight.position.x, LEVEL, e.flight.position.z), DOME_REACH, [{ id: e.id, from: e.flight.position.clone() }], times), yours: true }),
-      dropship: (at, facing) => addEnemy('dropship', at, facing, looks.int(0, 0xffffffff), { side: by, paint: pickSidePalette(looks, by, 'dropship') }),
+      dropship(at, facing) {
+        const e = addEnemy('dropship', at, facing, looks.int(0, 0xffffffff), { side: by, paint: pickSidePalette(looks, by, 'dropship') });
+        grown(e, e.dmg.hullMax * DROPSHIP_HULL, e.dmg.shieldMax * DROPSHIP_HULL);
+        return e;
+      },
       vehicle(hull, x, z, yaw) {
         const e = sim.spawnGround(STAND_IN, x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, paint: { ...DEFENCE_PAINTS[by] } });
         grown(e, hull * sim.difficulty.hull, 0);

@@ -10,7 +10,7 @@ import { FORCE, breaks, drawBroken, guardOf } from './baseattack.js';
 import { createBaseGuns } from './baseguns.js';
 import { createBaseStands } from './basestands.js';
 import { createDropships, createLanding, landingWaves } from './dropships.js';
-import { FLIER_GAP, WAVE_GAP } from './landingforce.js';
+import { FLIER_GAP } from './landingforce.js';
 import { extraGroup, roleMix } from './run.js';
 import { createVehicles } from './vehicles.js';
 
@@ -19,12 +19,17 @@ export const FLIERS_MOST = 8;
 /** The most vehicles that drive at once: a dropship with no room for its three waits. */
 export const VEHICLES_MOST = 12;
 const SQUAD = 3;
+/** Its dropships are armoured for an attack: this many times the hull and shield of one that lands on a Bloom pilot's ground. */
+export const DROPSHIP_HULL = 2.5;
 /** You come out of the clouds here: past the drop, the town before you. */
 export const FIGHT_START = Object.freeze([0, 460, 900]);
-const FIRST = 12, REST = 5, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the next lot after the last is gone; the first fliers
+const FIRST = 12, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
+const WAVE_GAP = 60;                   // s between two lots of dropships…
+const REST = 20;                       // …or this long after the last of the lot before is gone, if that is sooner
 const FALLING = 3;                     // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
 const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling to is said at
+const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
 const SPREAD = 34; // units: two landings on one ground stand this far either side of its middle
 
 /** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */
@@ -46,8 +51,17 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
 
   const ships = createDropships({ emit, ground, clear, dropship, rng, setDown });
   function setDown(k) { k.squad = driven.setDown(k.on.id, k.spot); }
+  /** Whether none of `k`'s squad is left. */
+  const alone = (k) => k.squad.every((v) => !v.ship.alive);
   /** Whether landing `k` has nothing left standing or to come. */
-  const spent = (k) => k.phase === 'down' || (k.phase === 'landed' && !k.ship.alive && k.squad.every((v) => !v.ship.alive));
+  const spent = (k) => k.phase === 'down' || (k.phase === 'landed' && !k.ship.alive && alone(k));
+  /** A dropship with none of its squad left comes in over the town and fires on the tower (see ai.js pickQuarry): what is left of them never just waits. */
+  function press(k) {
+    const { ship } = k;
+    if (k.phase !== 'landed' || ship.presses || !ship.alive || !alone(k)) return;
+    ship.presses = stands.tower;
+    ship.bound = new Vector3(...PRESS);
+  }
 
   function sendWave() {
     const n = waves[wave++], on = rng.pick(LANDINGS), long = Math.hypot(on.x, on.z);
@@ -137,7 +151,7 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
       report();
       if (quiet) return;
       drop(fliers, (e) => !e.alive);
-      for (const k of landings) ships.step(k, dt);
+      for (const k of landings) { ships.step(k, dt); press(k); }
       if (over) return;
       if (wave > 0 && wave < waves.length && landings.every(spent)) wait = Math.min(wait, REST);
       wait -= dt;

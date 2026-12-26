@@ -15,6 +15,8 @@ import { SMOKE_BOMB, SMOKE_TELL, inSmoke, mayBeSent, sendTo } from './smoke.js';
 /** What a defence's level (I, II, III) makes of its hull, and of its fire. */
 export const LEVEL_HULL = Object.freeze([1, 1.25, 1.5]);
 export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
+/** The one number for how hard all of the base's guns hit, before any gun's own (the design's §4 limits: the base alone does not hold it; see tests/basebands.test.js). */
+export const BASE_FIRE = 0.45;
 /** A gun looks for a foe this often (s). */
 export const LOOK = 0.5;
 /** A gun stays on a foe you are shooting while it was hurt this lately (s). */
@@ -143,7 +145,7 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broke
     if (!thing || thing.broken || (spot.zone === 'wall' && (!section || section.broken))) continue;
     const ship = stand(thing.id, spot.x, standHigh(spot, section?.level), spot.z, Math.atan2(spot.x, spot.z) + Math.PI), i = thing.level - 1;
     hull(ship, LEVEL_HULL[i] * growth.hull);
-    Object.assign(ship.ai, { quarry: null, power: LEVEL_FIRE[i] * growth.damage, quick: LEVEL_FIRE[i] });
+    Object.assign(ship.ai, { quarry: null, power: LEVEL_FIRE[i] * BASE_FIRE * growth.damage, quick: LEVEL_FIRE[i] });
     if (thing.id === 'generator') dome(ship, LEVEL_HULL[i] * growth.hull);
     guns.push({ at: spot.id, ship });
   }
