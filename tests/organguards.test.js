@@ -143,7 +143,7 @@ test('a front that passes over a guard sets it off once: it fires twice as fast 
   for (const e of bay.guards) if (e !== g) e.alive = false;
   bay.rows = 0;
   g.ai.rings = 0;
-  const strike = () => { const dir = g.flight.position.clone().normalize(); boss.ai.fronts.push(createFront({ kind: SMALL, from: g.flight.position.clone().addScaledVector(dir, -SPEED * 0.05), spot: g.flight.position, who: sim.player, time: sim.time, serial: 900, reach: 600 })); };
+  const strike = (serial = 900) => { const dir = g.flight.position.clone().normalize(); boss.ai.fronts.push(createFront({ kind: SMALL, from: g.flight.position.clone().addScaledVector(dir, -SPEED * 0.05), spot: g.flight.position, who: sim.player, time: sim.time, serial, reach: 600 })); };
   const calm = shots();
   strike();
   const rang = on(1).filter(is('ring'));
@@ -153,7 +153,12 @@ test('a front that passes over a guard sets it off once: it fires twice as fast 
   const quick = shots();
   assert.ok(quick >= 2 * calm - 1 && quick > calm, `${calm} shots, then ${quick}`);
   assert.ok(g.dmg.hull + g.dmg.shield >= was);
-  on(1.5);
+  strike(901);
+  on(0.5);
+  g.fireCooldown = 5;
+  on(1);
+  near(5 - g.fireCooldown, 1 * RINGS.faster, 0.05, 'its guns ready twice as soon');
+  on(RINGS.secs);
   assert.ok(!(g.ai.rings > 0) && sim.boss.alive);
 });
 
@@ -284,7 +289,7 @@ test('your own ship\'s edges shimmer while your hull rings, and stop as it dies 
   const sim = { player: you, boss: { role: 'organ', ai: { bay: { guards: [] }, ringing } } }, draw = () => ring.sync(sim, 1.3, (s) => s.flight);
   draw();
   assert.ok(!ring.mesh.visible);
-  ringing.set('you', { times: 1, left: 4 });
+  ringing.set('you', { deep: 1, left: 4 });
   draw();
   assert.ok(ring.mesh.visible && ring.mesh.count === 12, `${ring.mesh.count}`);
   for (let i = 0; i < ring.mesh.count; i++) {
@@ -304,7 +309,7 @@ test('your own ship\'s edges shimmer while your hull rings, and stop as it dies 
 test('ringing makes nothing but a few loose numbers a frame: six guards, ten thousand frames, what is swept up counted too', async () => {
   const ring = createOrganRing(new THREE.Group(), { calm: () => false }), poseOf = (g) => g.flight;
   const guards = Array.from({ length: 6 }, (_, i) => ({ alive: true, role: i % 2 ? 'fork' : 'anvil', ai: { rings: 3.3 }, flight: { position: V(i * 10.3, -5.1, 2.2), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 0.3, 0.2, 0.1)) } }));
-  const sim = { player: { id: 'you', alive: true, radius: 4, flight: guards[0].flight }, boss: { role: 'organ', ai: { bay: { guards }, ringing: new Map([['you', { times: 3, left: 4 }]]) } } }, session = new Session();
+  const sim = { player: { id: 'you', alive: true, radius: 4, flight: guards[0].flight }, boss: { role: 'organ', ai: { bay: { guards }, ringing: new Map([['you', { deep: 3, left: 4 }]]) } } }, session = new Session();
   let time = 0.5;
   const draw = () => ring.sync(sim, (time += DT), poseOf);
   for (let i = 0; i < 5000; i++) draw();

@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { applyDamage, createDamageable, stepDamageable } from '../src/sim/damage.js';
 import { shipHit } from '../src/sim/boss.js';
 import { GREAT, RINGING, SMALL, SPEED, createFront, passes, stepFront, wayOutOf, wideAt } from '../src/sim/organfront.js';
-import { PLACES, SOUND, TURNS, mouthOf } from '../src/sim/organfight.js';
+import { LONE, PLACES, SOUND, TURNS, mouthOf } from '../src/sim/organfight.js';
 import { difficulty } from '../src/sim/run.js';
 import { bossSim } from './bossquarrykit.js';
 import { averaged } from './fightkit.js';
@@ -171,6 +171,18 @@ test('a hull that still rings from one sound is bitten one bite deeper by the ne
   }
 });
 
+test('a sound that takes nothing, as you blink out of phase, leaves no ringing: the next to catch you is the first', () => {
+  const { sim, boss, me, on, until } = met({ me: [0, 0, -500] }), was = me.dmg.hull;
+  until('sound');
+  sim.invincible = true;
+  for (let t = 0; t < 3; t += DT) { on(DT); boss.ai.wait = 9; }
+  assert.ok(boss.ai.fronts.every((f) => f.bites.has(me.id) || !f.great || f.kind !== GREAT) && me.dmg.hull === was, 'it passed');
+  assert.ok(!(boss.ai.ringing.get(me.id)?.left > 0));
+  sim.invincible = false;
+  boss.ai.wait = 0;
+  assert.deepEqual(on(4).filter((e) => e.type === 'organ' && e.what === 'bite').map((e) => e.deep), [1]);
+});
+
 test('a satellite broken in its berth leaves its place empty, and one stunned; with all of them gone the great horn sounds alone', () => {
   const { boss, until, sats, sim } = met();
   sats[1].alive = false;
@@ -307,6 +319,15 @@ test('the way out: up or down out of a chord, whichever is nearer; straight off 
   me.flight.velocity.set(20, 0, 0);
   assert.ok(wayOutOf(boss, me, out) && Math.abs(out.x) > 0.9, `${out.toArray()}`);
   boss.ai.song = null;
+  // A loose satellite's that has aimed, at one who crosses: it meets them where its own, quicker sound does, so the way out is square to its line there and not on along their way.
+  const sat = boss.parts.find((p) => p.role === 'organsat'), from = sat.flight.position, at = from.clone().add(V(0, 0, -350)), going = V(60, 0, 0);
+  me.flight.position.copy(at);
+  me.flight.velocity.copy(going);
+  let t = 0.2;
+  while (at.clone().addScaledVector(going, t).distanceTo(from) > LONE.speed * (t - 0.2)) t += 0.001;
+  boss.ai.solo = { t: -0.2, who: me, sat, spot: at.clone().addScaledVector(going, t).add(V(0, -3, 0)), serial: 1 };
+  assert.ok(wayOutOf(boss, me, out) && out.y > 0.9, `${out.toArray()}`);
+  boss.ai.solo = null;
   me.flight.position.set(0, 300, -500);
   assert.ok(!wayOutOf(boss, me, out), 'well out of its way');
 });

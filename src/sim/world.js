@@ -8311,6 +8311,7 @@ export function createSim({
       hurt(who, amount * damageScale(by), at, front.dir.clone().negate(), null, null, by.id, 1, true);
       const took = was - d.hull - d.flesh;
       if (took > 0) soundIo.emit('bite', at, who, { id: who.id, took, again: !first, deep });
+      return took > 0;
     },
     emit: (what, pos, who, more) => emit({ type: 'organ', what, pos, ...more, ...(who === player ? sim.boss && firstTime(sim.boss, what) && { first: true } : meantFor(who)) }),
   };

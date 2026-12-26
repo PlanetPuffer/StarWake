@@ -8,7 +8,7 @@ import { BERTHS, HORNS, STATIONS, UNIT } from '../gen/warships/organlayout.js';
 import { phaseOf, stageOf } from './boss.js';
 import { beatAfter, markFor, spend } from './bossquarry.js';
 import { forwardOf } from './flight.js';
-import { GREAT, LONE_REACH, SMALL, SPEED, createFront, stepFront, wideAt } from './organfront.js';
+import { GREAT, LONE_REACH, LONE_SPEED, SMALL, SPEED, createFront, stepFront, wideAt } from './organfront.js';
 import { createBay, ringOut, stepBay } from './organwave.js';
 
 /** Farther off than its phase's range it comes after you at `near`; farther than `far`, at `faster` times your ship's own cruising top speed, so no ship that is not boosting leaves it behind. */
@@ -26,7 +26,7 @@ export const LEAVES = Object.freeze({ stage: 2, after: 50, flight: 3, out: 90, c
  * What they sing out there, one at a time in turn: one every `every` seconds with all six fit to, the slower the fewer are; at a ship from `near` to `reach`
  * off that satellite, on any side of it. It takes its spot `aims` into its shudder of SOUND.tell, or `soon` into it at one nearer than `close`, for whom there is less time to get clear.
  */
-export const LONE = Object.freeze({ every: 5, speed: 225, near: 120, reach: 800, aims: 0.5, soon: 0.1, close: 200 });
+export const LONE = Object.freeze({ every: 5, speed: LONE_SPEED, near: 120, reach: 800, aims: 0.5, soon: 0.1, close: 200 });
 /** Whose turn follows whose: from one side of it, then the other. */
 const ROUND = [0, 3, 1, 4, 2, 5];
 /** Its turrets fire a bolt in turn, one every so often, or every `near` at a ship nearer the great horn's mouth than SOUND.near. */
@@ -52,7 +52,7 @@ export const createOrgan = () => ({
   late: 0, behind: 0, // seconds the horns', and a satellite's, next has been held for another sound (SOUND.apart): made up in the wait after it
   solo: null,         // that shudder: { t, who, sat, spot: null till it has aimed, due }
   fronts: [],         // see organfront.js
-  ringing: new Map(), // whose hull still rings from one of them, by id: { times: how deep it bit, serial: which, left: seconds more } (organfront.js RINGING)
+  ringing: new Map(), // whose hull still rings from one of them, by id: { deep: how many bites it took, serial: which, left: seconds more } (organfront.js RINGING)
   serial: 0,          // …and which of them it is, for how it looks
   sounded: -Infinity, loud: false, // when it last did, and whether with its great horns: then the fort gives, and its jets catch it
   since: 0, turn: 0,  // seconds since a turret last fired; which is next
@@ -293,7 +293,7 @@ export function organ(ship, sim, dt, { HOLD, ROLE_STATS, clearOf, curveAhead, re
 
 /**
  * What it has in the air, a step on, in the world, for as long as it lives. `io`: `each(fn)`, you and every wingman it may
- * hit; `radius(ship)`, how near is a hit; `bite(ship, amount, front, by, first, deep)`, off its hull past its shield, so many bites `deep`; `emit(what, pos, who, more)`; and what organwave.js stepBay asks.
+ * hit; `radius(ship)`, how near is a hit; `bite(ship, amount, front, by, first, deep)`, off its hull past its shield, so many bites `deep`, and whether it took anything; `emit(what, pos, who, more)`; and what organwave.js stepBay asks.
  */
 export function stepSound(ship, dt, io) {
   const { ai } = ship;

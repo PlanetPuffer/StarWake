@@ -4,7 +4,8 @@
 import { Vector3 } from 'three';
 import { stageOf } from './boss.js';
 
-export const SPEED = 200; // units a second: a great one's, and the least of any
+export const SPEED = 200; // units a second: a great one's, and the least of any…
+export const LONE_SPEED = 225; // …and a loose satellite's
 /**
  * The two kinds: `mouth`, its radius as it leaves; `size` and `grows`, its radius once it has flown `d`, size + grows·d; `bite`,
  * what it takes. It is squeezed from the mouth's width to its own within SQUEEZE.
@@ -56,12 +57,11 @@ export function passes(f, flown, was, at, r) {
  */
 export const RINGING = Object.freeze({ holds: 6, most: Object.freeze([2, 6, 6]) });
 
-/** How many bites sound `serial` of `ship`'s takes of whoever it has just caught, by their id. The fronts of one sound bite alike. */
+/** How many bites sound `serial` of `ship`'s takes of whoever it is catching, by their id. The fronts of one sound bite alike. */
 function deeper(ship, id, serial) {
-  const { ringing } = ship.ai, r = ringing.get(id), most = RINGING.most[stageOf(ship) - 1];
-  const times = !(r?.left > 0) ? 1 : r.serial === serial ? r.times : Math.min(most, r.times + 1);
-  ringing.set(id, { times, serial, left: RINGING.holds });
-  return times;
+  const r = ship.ai.ringing.get(id);
+  if (!(r?.left > 0)) return 1;
+  return r.serial === serial ? r.deep : Math.min(RINGING.most[stageOf(ship) - 1], r.deep + 1);
 }
 
 const _was = new Vector3();
@@ -75,8 +75,8 @@ export function stepFront(f, ship, dt, io) {
     const at = o.flight.position;
     if (!passes(f, flown, _was.copy(at).addScaledVector(o.flight.velocity, -dt), at, io.radius(o))) return;
     f.bites.set(o.id, f.kind.bite);
-    const times = deeper(ship, o.id, f.serial);
-    io.bite(o, times * (f.kind.bite - had), f, ship, had === 0, times);
+    const deep = deeper(ship, o.id, f.serial);
+    if (io.bite(o, deep * (f.kind.bite - had), f, ship, had === 0, deep)) ship.ai.ringing.set(o.id, { deep, serial: f.serial, left: RINGING.holds });
   });
 }
 
@@ -125,7 +125,7 @@ export function wayOutOf(boss, ship, out) {
     _line.copy(dir);
   };
   if (song) weigh(song.from, _way.copy(song.spot).sub(song.from).normalize(), SPEED, 0, -song.t, song.great ? GREAT : SMALL, song.who === ship, song.many);
-  if (solo?.spot) weigh(solo.sat.flight.position, _way.copy(solo.spot).sub(solo.sat.flight.position).normalize(), SPEED, 0, -solo.t, SMALL, solo.who === ship, false);
+  if (solo?.spot) weigh(solo.sat.flight.position, _way.copy(solo.spot).sub(solo.sat.flight.position).normalize(), LONE_SPEED, 0, -solo.t, SMALL, solo.who === ship, false);
   for (const f of fronts) if (f.flown < f.reach && !(f.many && f.great && f.kind === SMALL)) weigh(f.from, f.dir, f.speed, f.flown, 0, f.kind, false, f.many);
   if (near === Infinity) return 0;
   const up = vel.y; // on the line, it goes on the way it is going

@@ -89,7 +89,7 @@ export function wayPast(start, params, radius, blows, ways = WAYS) {
     let t = t0;
     for (;;) {
       const next = turns.length ? turns[0] : Infinity;
-      if (t >= next - 1e-9) return (ways.length ? ways.some((w) => on(again(s), t, { dir: aimOf(s.f.quaternion, w), throttle: w.throttle }, air.map((a) => ({ ...a })), [...left], turns.slice(1))) : on(s, t + 1e-6, null, air, left, turns.slice(1)));
+      if (t >= next - 1e-9) return (ways.length ? ways.some((w) => on(again(s), t, { dir: aimOf(s.f.quaternion, w), throttle: w.throttle }, air.map((a) => (a.shell ? { ...a, shell: a.shell.clone() } : { ...a })), [...left], turns.slice(1))) : on(s, t + 1e-6, null, air, left, turns.slice(1)));
       for (let i = left.length - 1; i >= 0; i--) {
         if (t < aims(left[i], s) - 1e-9) continue;
         const [b] = left.splice(i, 1), tell = b.at - t;
