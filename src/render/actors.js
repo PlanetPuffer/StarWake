@@ -60,6 +60,8 @@ import { createDomes } from './domes.js';
 import { easeFlame, flameLength } from './flames.js';
 
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
+const LEAN = 0.2, LEANS = 0.5; // a ship with an engine shot off lists this far to that side (radians), easing there in about this long (s)
+const ASTERN = new THREE.Vector3(0, 0, 1);
 const SEAL_FLASH = 0.6; // s a boss's seams flare for as its hull seals…
 const SEAL_FLARE = 2;   // …this many times over their sealed glow at first
 const SEAL_REACH = 0.5; // …under a flash of light sized for a ship this share of its radius
@@ -463,6 +465,14 @@ export function* buildActors(sim, root) {
     entry.mesh.userData.setBrace(s.seal > 0 ? 1 : hardness(s) ** 2, s.seal > 0, 1 + SEAL_FLARE * (entry.sealFlash / SEAL_FLASH));
   }
 
+  /** Ship `entry` with an engine shot off (sim/pieces.js) lists to that side, eased; with both gone, neither way. */
+  function limp(entry, dt) {
+    let to = 0;
+    for (const p of entry.ship.pieces.list) if (p.off && p.does === 'engine') to -= Math.sign(p.at.x) * LEAN;
+    entry.lean = to + ((entry.lean ?? 0) - to) * Math.exp(-dt / LEANS);
+    entry.mesh.quaternion.multiply(_turn.setFromAxisAngle(ASTERN, entry.lean));
+  }
+
   /**
    * Ship `entry` while it arrives from hyperspace: drawn back along its heading by slideOffset (a boss's part by its
    * boss's, along the boss's heading, so the boss arrives whole; a command drone by its launch ship's; a capital ship's part by its capital's slide, see
@@ -759,6 +769,16 @@ export function* buildActors(sim, root) {
         if (ev.role === 'launcher') effects.debris(ev.pos, 14); // its rack cooks off
         break;
       }
+      case 'pieceOff': {
+        const entry = ships.get(ev.id);
+        if (!entry) break;
+        wreckage.shed(entry, ev.piece, entry.ship.pieces.list.find((p) => p.name === ev.piece).at);
+        entry.mesh.userData.lose(ev.piece);
+        effects.pop(ev.pos, Math.max(1, entry.ship.radius * 0.3));
+        effects.sparks(ev.pos, false, 'strong');
+        effects.debris(ev.pos, entry.ship.radius * 0.35);
+        break;
+      }
       case 'hit': {
         const entry = ev.targetId === null ? null : ships.get(ev.targetId);
         if (entry) entry.own.struck = sim.time;
@@ -927,6 +947,7 @@ export function* buildActors(sim, root) {
         if (!ship.alive) continue;
         mesh.position.lerpVectors(entry.prevPos, ship.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
+        if (ship.pieces?.flight) limp(entry, dt);
         const sliding = arrive(entry, alpha);
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
