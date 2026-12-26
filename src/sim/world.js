@@ -977,7 +977,7 @@ export function createSim({
       // A host's:
       parts: undefined, phase: undefined, debris: undefined,
       // A fleet's and a bay's:
-      carrier: undefined, escort: undefined, onStrip: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined,
+      carrier: undefined, escort: undefined, onStrip: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined, extra: undefined,
       bought: undefined, lift: undefined, order: undefined, stayOut: undefined,
       // A capital's part's:
       burnt: undefined, growing: undefined, mending: undefined, sound: undefined, healing: undefined, of: undefined,
