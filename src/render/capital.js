@@ -1,22 +1,19 @@
-// How a capital ship is drawn (see sim/capital.js and gen/capitalplan.js), in its own colours: its hull built from the
-// very solids it collides as (a box as a box, a cylinder as a cylinder, a ring as a ring), so every gap drawn is a gap
-// to fly through, and the fittings on them, none standing more than a few units off a solid: plating and panel lines,
-// engine bands, antenna and sensor clusters, its guns (main batteries drawn over their own solids, point-defence mounts
-// and terrace batteries at their mount points) and its markings at its scale, with what each design has of its own (the
-// Meridian's ribs inside its rings and round its spokes). A Bastion's hull is drawn by the ship kit (bastionship.js), its
-// plate worn as the bosses' (ironhull.js), and a Hive-ark's by its own (hiveark.js), over the solids they collide as.
-// All of it is merged into one geometry painted by vertex colour; its lights (engine mouths, bay lamps and glow,
+// How a capital ship is drawn (see sim/capital.js and gen/capitalplan.js), in its own colours, over the very solids it collides
+// as, so every gap drawn is a gap to fly through. What a design draws of its own is its DETAIL: a navy's hull by the ship kit
+// (platedship.js, for talonship.js and bastionship.js), its plate worn as the bosses' (ironhull.js), a Hive-ark's by hiveark.js.
+// Its guns stand on it (main batteries drawn over their own solids, point-defence mounts and terrace batteries at their mount
+// points). All of it is merged into one geometry painted by vertex colour; its lights (engine mouths, bay lamps and glow,
 // running lights, strip lights, the Bastion's forge) into a second; and a Bastion's bay doors, each two halves that
 // slide apart into the decks over and under its bay as the sim opens it. Its windows, the insides of its bays, its
 // lamps and what it does as a fight comes to it are capitallife.js's: a draw each (what moves round it, capitaltraffic.js's,
-// rides in the bays' and the lamps'). At low quality its round parts get
-// fewer sides and it has no plating, panel lines or ribs, its windows nobody behind them. It arrives from hyperspace as
+// rides in the bays' and the lamps'). At low quality it is drawn plainer,
+// its windows nobody behind them. It arrives from hyperspace as
 // other ships do, at its size: drawn sliding in along its heading from three lengths behind its spot, braking hard into
 // it, streaks of light laid along the way its stern and widest flanks came, and flashes along its length as it arrives.
 // One carrying its parts (see sim/capitalraid.js) has its point-defence and terrace mounts bare, its live turrets drawn
 // apart (see turrets.js and actors.js), and no parked craft in its bays; crippled, its marker lamps go dark. A section
-// fallen goes dead: its paint dull and dark, its lights and windows out (see capitallife.js). A section its ring still
-// shields wears a sleeve (see shield.js), a draw of its own. Where its last parts broke it burns (see breach.js), in the
+// fallen goes dead: its paint dull and dark, its lights and windows out (see capitallife.js). A section still
+// shielded wears a sleeve (see shield.js), a draw of its own. Where its last parts broke it burns (see breach.js), in the
 // draws it has.
 import * as THREE from 'three';
 import { inOneGo } from '../core/steps.js';
@@ -27,7 +24,7 @@ import { HIVE_DETAIL, createBreath, createIris, growthMaterial, hulkPieces } fro
 import { addFill, FILL_FACING } from './fill.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../sim/capital.js';
-import { hullGap, hullOf, hullPoint } from '../sim/boss.js';
+import { hullOf, hullPoint } from '../sim/boss.js';
 import { APPROACH_RANGE } from '../sim/landing.js';
 import { slideShare } from './arrival.js';
 import { lookOf } from './capitallook.js';
@@ -61,7 +58,6 @@ const _size = new THREE.Vector3();
 const _unturned = new THREE.Quaternion();
 const _back = new THREE.Vector3();
 const _p = new THREE.Vector3();
-const _n = new THREE.Vector3();
 /** How far behind its spot a capital ship of `length` is drawn with `left` seconds of its arrival to go. */
 export const capitalSlide = (left, length) => 3 * length * slideShare(left, CAPITAL_ARRIVAL);
 

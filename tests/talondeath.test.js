@@ -171,7 +171,7 @@ test('done for in one go, all six of its pieces are drawn before it splits, a li
   assert.ok(at > 0 && at < 2 * slowest + 5, `the frame it splits in took ${at.toFixed(1)} ms, the slowest before it ${slowest.toFixed(1)}`);
 });
 
-test('its shells are drawn once its finisher lies open, a little each frame, so one torn loose holds no frame up either', () => {
+for (const [open, when] of [[9, 'once its finisher lies open'], [0.5, 'at once as it opens, its guns still sagging']]) test(`its shells are drawn ${when}, a little each frame, so one torn loose holds no frame up either`, () => {
   const sim = raidSector(3, 8, 'compact');
   watch(sim, 6);
   const cap = sim.capitals[0], view = shown(sim, cap), took = [];
@@ -180,7 +180,7 @@ test('its shells are drawn once its finisher lies open, a little each frame, so 
   sim.skipWave();
   view.step(2 * DT, AWAY);
   let slowest = 0;
-  for (let t = 0; t < 9; t += DT) slowest = Math.max(slowest, timed(AWAY));
+  for (let t = 0; t < open; t += DT) slowest = Math.max(slowest, timed(AWAY));
   for (const i of [0, 1, 2]) {
     view.step(0.5, beside(i));
     shoot(sim, i);

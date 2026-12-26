@@ -203,7 +203,7 @@ function fly(design, name, seed, sector) {
           _a.normalize();
           const round = _a.angleTo(want) > 0.6;
           if (round) _a.lerp(want, 0.45).normalize();
-if (!round && stale > LOST) goal.copy(spot).addScaledVector(out, IN); // hung over something that overhangs the spot: in along the clear line itself
+          if (!round && stale > LOST) goal.copy(spot).addScaledVector(out, IN); // hung over something that overhangs the spot: in along the clear line itself
           else goal.copy(cap.flight.position).addScaledVector(_b, round ? along : along + (wantAlong - along) * 0.6).addScaledVector(_a, 290);
         }
         goal.sub(f.position).normalize();

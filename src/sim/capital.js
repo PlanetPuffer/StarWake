@@ -254,7 +254,7 @@ const AT_ODDS = 0.3, ALONG_HULL = 3;
 /**
  * Push `out` away from capital ship `cap`'s hull along `ship`'s path over the next `lookahead` seconds, as the AI's
  * avoidance pushes off a rock: once the path comes within the ship's radius and `margin` (its reach) of a solid (the
- * gaps between its rings, and its hangar slots, are no solid), points along the path no more than a reach apart (at
+ * gaps in its hull, its hangar slots among them, are no solid), points along the path no more than a reach apart (at
  * most AVOID_MOST) each push across the path, away from a solid they are within a reach of, harder the nearer and the
  * sooner. Where its path goes into the hull and they push against each other (a wall between two shelves, over it and under it)
  * they would hold it straight on: what of them is lost so turns it along the hull instead, bow or stern as it is already bound. Nothing while it is still

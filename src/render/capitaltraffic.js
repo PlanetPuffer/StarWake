@@ -1,6 +1,6 @@
 // What moves round a capital ship (the living capitals design, §2 rows 5 to 7, §3 and §4): tugs with containers on their
 // lanes, shuttles in and out (into its bays; a Bastion's onto the shelves over its bays while the doors are shut), trams
-// round the Meridian's still rings and along its spine, the Bastion's gantry cranes and ore barges, its forge's steam, and
+// along the Talon's open gallery, the Bastion's gantry cranes and ore barges, its forge's steam, and
 // hull crews with a repair craft beside them. No draw of its own: the boxes are merged into the bays' mesh and the lights
 // are points in the lamps' draw (see capitallife.js), each item posed on the GPU from three uniforms the view writes
 // each frame. Show only (§5.1): in no list the HUD, the radar or a gun reads, so a shot passes through; only a ship

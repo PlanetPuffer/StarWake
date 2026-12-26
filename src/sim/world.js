@@ -9267,7 +9267,7 @@ export function createSim({
    * game's from here, a lock or charge is let go unfired, a latched leech or rider is scraped off, and the sector counts the
    * landing. The glide eases out from the speed you came in at (see glideEase).
    */
-  function boardBay(dt) {
+  function boardBay() {
     const f = player.flight;
     for (const cap of sim.capitals) {
       if (!takesIn(cap, sim.ship.side)) continue;
@@ -11514,7 +11514,7 @@ export function createSim({
       pull(player, dt);
       keepInside(player, dt);
       if (held) pinAnchor();
-      boardBay(dt);
+      boardBay();
     }
     if (player.alive && player.wings) swingWings(controls.brake === true, dt);
     crew.forEach((e, i) => {

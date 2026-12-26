@@ -3,8 +3,8 @@
 // stern; and apart from it the shutters over the wells, which move. Its main batteries, its small guns, its emitters and what is in its bays are the capital's to draw (render/capitalguns.js,
 // render/capitallife.js); here are what they stand on. In the ship kit's units.
 import { hash } from '../warships/fittings.js';
-import { add, beam, body, cross, dot, faces, lay, lerp, mirror, ports, sub, unit } from './armour.js';
-import { BAYS, ENGINES, HOOD, LEAVES, OVER, PLINTH, POINTS, STERN, UNDER, WELL, coreRing, coreStations, crown, leavesOf, opening, plinthRing, prowAt, prowRing, sternRing, sternWall } from './talonhull.js';
+import { add, beam, body, cross, dot, faces, lay, lerp, mirror, ports, sub } from './armour.js';
+import { BAYS, ENGINES, HOOD, LEAVES, OVER, PLINTH, POINTS, STERN, UNDER, coreRing, coreStations, crown, leavesOf, opening, plinthRing, prowAt, prowRing, sternRing, sternWall } from './talonhull.js';
 import { SIDES, bay, brick, collar, dish, figures, lattice, mix, rail, slabs, soup, spot, tinyGun } from './works.js';
 
 const MOUTH = BAYS.mouth, inBay = (z, w = 2.01) => BAYS.zs.some((b) => Math.abs(z - b) < w);

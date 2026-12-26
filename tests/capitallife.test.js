@@ -7,7 +7,7 @@ import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { createCapital } from '../src/sim/capital.js';
 import { buildCapitalMesh, createCapitals } from '../src/render/capital.js';
 import {
-  BAY_FAR, FALL_DARK, LAMP, LAYER, POWER_DOWN, SECTIONS, BROADSIDE_HOLD, STATION_HOLD, LOOKS, buildBays, capitalState, createLife, damaged, lampList, lifeMemory, lifeUniforms,
+  BAY_FAR, FALL_DARK, LAMP, POWER_DOWN, SECTIONS, BROADSIDE_HOLD, STATION_HOLD, LOOKS, buildBays, capitalState, createLife, damaged, fights, lampList, lifeMemory, lifeUniforms,
 } from '../src/render/capitallife.js';
 import { BROADSIDE_EVERY } from '../src/sim/capitalfight.js';
 import { hullOf } from '../src/sim/boss.js';
@@ -112,6 +112,14 @@ test('damaged is its bar under 70%, or a fifth of its parts down', () => {
   assert.equal(damaged({ hullBar: null, parts }), false);
   parts[1].alive = false;
   assert.equal(damaged({ hullBar: null, parts }), true);
+});
+
+test('your own ship, its parts not carried, draws its shutters back too when a foe comes to it: its hull is solid with them open', () => {
+  const { sim, cap } = scene(MERIDIAN);
+  assert.ok(!cap.parts, 'your ship in a squadron sector');
+  assert.equal(fights(cap, sim, 'rest', false), false);
+  assert.equal(fights(cap, sim, 'watch', false), true);
+  assert.equal(fights(cap, sim, 'stations', false), true);
 });
 
 /** A capital's life stepped with its uniforms: `at(seconds)` steps to that sim time, a tenth at a time. */

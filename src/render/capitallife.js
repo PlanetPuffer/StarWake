@@ -264,7 +264,7 @@ function clearOfSolids(solids, gap) {
 /**
  * Where each design's windows are: a few groups where people would be (its bridge or citadel, over its bays' mouths, a
  * crew deck here and there), the rest of its plate bare. `flat(x, y, z, nx, nz, length, rows)` is a group on an upright
- * face at (x, y, z) facing (nx, 0, nz);  *  The bridge's and the bays' groups carry the alarm (`alarm`).
+ * face at (x, y, z) facing (nx, 0, nz); the bridge's and the bays' groups carry the alarm (`alarm`).
  */
 const WINDOWS = Object.freeze({
   meridian(plan, flat) { // few, and its ports are its plates' own (gen/capitals/talon.js)
@@ -718,10 +718,10 @@ export function capitalState(cap, sim, memory) {
 
 /**
  * Whether `cap` is in a fight, its shutters drawn back off its emitters: from when a foe first comes to it, or it is raided, until it
- * is at rest and no rival capital is left (`was`: whether it was a moment ago). One without its parts has nothing under them to hit.
+ * is at rest and no rival capital is left (`was`: whether it was a moment ago). One without its parts too: its hull is solid as they lie drawn back.
  */
 export function fights(cap, sim, state, was) {
-  if (!cap.parts || cap.arrival > 0) return false;
+  if (cap.arrival > 0) return false;
   return state !== 'rest' || (was && sim.capitals.some((c) => c !== cap && c.alive && c.side !== cap.side));
 }
 

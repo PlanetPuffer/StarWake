@@ -5,7 +5,6 @@
 // seen is what is hit, and every gap seen can be flown. Each names the `piece` of the ship it comes away with. On each flank
 // four hangar bays (the Meridian's size), each behind a door (a solid of its own, see sim/capitaldoors.js), each pair under
 // a terrace battery. It is drawn by render/bastionship.js.
-import { Vector3 } from 'three';
 import { BAY, PD_CONE, basis, box, freeze } from './capitalkit.js';
 import { BAYS, CLAWS, COOLANT, ENGINES, FORGE, GUNS, HULL, NODES, POINTS, SECTION, STACKS, TERRACES, casemateKeys } from './capitals/bastionhull.js';
 import { baysOf, cyl, gunSolids, mainMount, mount, pointMount, unit, world } from './capitals/fit.js';

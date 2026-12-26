@@ -192,7 +192,7 @@ export const MERIDIAN = freeze({
   // Its flank's spots (see sim/broadside.js), on its starboard flank (mirrored to port): two on the prow, two on the stern's block, clear of the bays.
   guns: [flank(0, -345), flank(0, -290), flank(0, 305), flank(0, 345)],
   core: [0, 0, 0],
-  coreGlow: [110, 155, 110], // how far its glow reaches: past its back, and out through its open gallery // its core, exposed when its hull bar is down (see sim/capitalfight.js)
+  coreGlow: [110, 155, 110], // how far the glow of its core reaches, exposed when its hull bar is down (see sim/capitalfight.js): past its back, and out through its open gallery
   strobes: [[0, 0, -453], [0, 228, 222], [0, -50, 418]],
   colors: {
     hull: 0xf0e9d8, stripe: 0x2a6fc8, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad,
