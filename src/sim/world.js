@@ -9880,7 +9880,8 @@ export function createSim({
         if (b.burst > 0) emit({ type: 'burst', kind: 'flak', pos: _v.clone(), radius: b.burst, by: b.source });
         const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
         const burnt = shutInto(ship), was = yours ? layersOf(burnt) : 0, met = oneBody(ship), leapt = b.leaps ? layersOf(met) : 0;
-        b.hits.push(ship.id, met.id);
+        b.hits.push(met.id);
+        if (met !== ship) b.hits.push(ship.id);
         const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
         if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part
