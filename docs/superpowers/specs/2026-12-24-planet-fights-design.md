@@ -628,10 +628,10 @@ A debug planet: `Tab` + `Enter`. No run has one, and a test holds every other pl
 - **Its programs compile as it is first drawn**, and are made again each time: from a jump that is a late frame, which step 14 must warm (see `gfx.compile`).
 - **Bolts that harm** want a new place in `createStorms` (`src/render/gasgiant/world.js`): today's are the view's own and the sim knows nothing of them.
 
-**Cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 7 with other builds running: High 8.5 to 9.2 ms in its four views (high over it, low
-with your guns firing, skimming it, inside it) against 7.2 over the ocean, of the 12 allowed; Low 2.1 to 3.0 against 1.5. It misses the
-aim of costing no more than the ocean by 1.3 to 2.0. On a calmer machine, before the last work on its grain, it read 0.3 to 0.8 more. Loading takes about half
-the ocean's time (170 ms against 350, busy machine). Not measured: heat, a real fight over it.
+**Cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 7 with other builds running: High 7.6 to 7.9 ms in its four views (high over it,
+low with your guns firing, skimming it, inside it) against 6.3 over the ocean, of the 12 allowed; Low 2.0 to 3.0 against 1.4. It misses the
+aim of costing no more than the ocean by 1.3 to 1.6. Loading takes about half the ocean's time (170 ms against 350, busy machine). Not measured:
+heat, a real fight over it.
 
 **Given up for the cost:** the cloud is drawn at 0.29 of the screen's width on High (0.36 on Low, with fewer steps), so its finest edges are
 soft, and softer still for a moment in a quick turn; the works take no shade from the cloud, and the lighters cast none on it.
