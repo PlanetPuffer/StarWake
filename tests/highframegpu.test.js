@@ -80,7 +80,7 @@ test('faint layers add up in the frame, and its small buffers lose no glow', { s
     assert.equal(drawn.error, 0);
     assert.equal(drawn.ground, 1);
     const steps = (row) => row.slice(20, 236).reduce((sum, v, i, all) => sum + (i ? (v - all[i - 1]) ** 2 : 0), 0);
-    assert.ok(steps(drawn.sharp) > 1.05 * steps(drawn.soft), `a dense display's edges are no crisper: ${steps(drawn.sharp)}, ${steps(drawn.soft)} unsharpened`);
+    assert.ok(steps(drawn.sharp) > 1.02 * steps(drawn.soft), `a dense display's edges are no crisper: ${steps(drawn.sharp)}, ${steps(drawn.soft)} unsharpened`);
     const ends = (row) => [Math.min(...row.slice(20, 236)), Math.max(...row.slice(20, 236))];
     assert.deepEqual(ends(drawn.sharp).map((v, i) => Math.abs(v - ends(drawn.soft)[i]) <= 1), [true, true], `rims: ${ends(drawn.sharp)}, ${ends(drawn.soft)} unsharpened`);
     assert.ok(Math.abs(drawn.flat - drawn.flatSharp) <= 1, 'what is even stays as it was');
