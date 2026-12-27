@@ -132,6 +132,9 @@ for (const [title, subject] of [
   ['[WIP] Draft: do not merge - the walker', 'the walker'],
   ['Drafting shields (DO NOT MERGE)', 'Drafting shields (DO NOT MERGE)'],
   ['Wipe-out rounds', 'Wipe-out rounds'],
+  ['DO NOT MERGE YET: the walker', 'the walker'],
+  ['WIP the walker', 'the walker'],
+  ['Do not merge wings while docked', 'Do not merge wings while docked'],
 ]) {
   test(`merge-pr squashes "${title}" as "${subject}"`, { skip }, (t) => {
     const s = setup(t);

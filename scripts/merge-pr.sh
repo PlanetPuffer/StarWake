@@ -17,10 +17,17 @@ pr_fields() { ghp pr view "$n" --json state,mergeable,headRefName,headRefOid,bas
 
 # $1 without what says a PR is not to be merged yet, which would stay in main's history.
 clean_title() {
-  local title="$1" mark='^[[:space:]]*(\[(do not merge|wip|draft)\]|\((do not merge|wip|draft)\)|(do not merge|wip|draft)[[:space:]]*(:|—|–|-[[:space:]])|(do not merge|wip)([[:space:]]|$))[[:space:]]*((:|—|–|-)[[:space:]]+)?(.*)$'
-  shopt -s nocasematch
-  while [[ "$title" =~ $mark ]]; do title="${BASH_REMATCH[10]}"; done
-  shopt -u nocasematch
+  local title="$1" before='' tail='[[:space:]]*((:|—|–|-)[[:space:]]+)?(.*)$'
+  local marked='^[[:space:]]*(\[(do not merge( yet)?|wip|draft)\]|\((do not merge( yet)?|wip|draft)\)|(do not merge( yet)?|wip|draft)[[:space:]]*(:|—|–|-[[:space:]]))'
+  # Without brackets or a mark after them the words may be the title's own, so only in capitals are they cut.
+  local shouted='^[[:space:]]*(DO NOT MERGE( YET)?|WIP)([[:space:]]+|$)'
+  while [ "$title" != "$before" ]; do
+    before="$title"
+    shopt -s nocasematch
+    [[ ! "$title" =~ $marked$tail ]] || title="${BASH_REMATCH[${#BASH_REMATCH[@]} - 1]}"
+    shopt -u nocasematch
+    [[ ! "$title" =~ $shouted$tail ]] || title="${BASH_REMATCH[${#BASH_REMATCH[@]} - 1]}"
+  done
   printf '%s' "$title"
 }
 

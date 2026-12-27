@@ -238,7 +238,9 @@ async function main() {
         try {
           await within(LIMIT.set, 'the step', doStep(page, step, ctx));
         } catch (e) { // the same error, so that a browser that failed is still known for one
-          e.message = `at step ${JSON.stringify(step).slice(0, 200)}: ${e.message}${problems.length ? `\n  page said: ${problems.slice(-3).join(' | ')}` : ''}`;
+          const [first, ...rest] = e.message.split('\n'); // (of a browser's failing only the first line is told)
+          const said = problems.length ? `; page said: ${problems.slice(-3).join(' | ').replaceAll('\n', ' ')}` : '';
+          e.message = [`at step ${JSON.stringify(step).slice(0, 200)}: ${first}${said}`, ...rest].join('\n');
           throw e;
         }
       }

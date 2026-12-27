@@ -194,6 +194,7 @@ async function run(title, files, n) {
   rmSync(events, { force: true });
   const stopped = existsSync(note) ? readFileSync(note, 'utf8').split('\n').filter(Boolean) : [];
   rmSync(note, { force: true });
+  const summed = result.counts.tests > 0; // the runner got to its end
   // Such a file is counted by node --test as one failed test of its name: neither is so.
   const kept = result.failures.filter((f) => !(stopped.includes(f.file) && f.name.startsWith(`${basename(f.file)} `)));
   result.counts.tests -= result.failures.length - kept.length;
@@ -201,7 +202,7 @@ async function run(title, files, n) {
   result.failures = kept;
   slow.push(...stopped.map((f) => relative(root, f)));
   result.failures = result.failures.map((f) => ({ ...f, file: f.file && relative(root, f.file) }));
-  if (code !== 0 && !result.failures.length && !stopped.length) result.failures.push({ name: `the ${title} run exited ${code} with no failing test reported` });
+  if (code !== 0 && !result.failures.length && !(stopped.length && summed)) result.failures.push({ name: `the ${title} run exited ${code} with no failing test reported` });
   return result;
 }
 

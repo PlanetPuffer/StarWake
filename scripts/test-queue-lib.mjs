@@ -148,7 +148,7 @@ const where = (f) => (f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : '')
 export function summaryLines({ commit, counts, failures, flaky = [], slow = [], note, log, code }) {
   const head = [`commit ${commit}`, `${counts.tests} tests: ${counts.pass} pass, ${counts.fail} fail, ${counts.cancelled} cancelled, ${counts.skipped} skipped${note ? `; ${note}` : ''}`];
   if (flaky.length) head.push(clip(`flaky perf, failed in the run and passed alone: ${flaky.map((f) => `${f.name}${where(f)}`).join('; ')}`, 300));
-  if (slow.length) head.push(clip(`slow, left to the full suite: add its time to scripts/test-times.json: ${slow.join(', ')}`, 300));
+  if (slow.length) head.push(clip(`slow, nothing of it checked here, left to the full suite: add its time to scripts/test-times.json: ${slow.join(', ')}`, 300));
   const tail = [`log ${log}`, `exit ${code}`];
   const room = MAX_LINES - head.length - tail.length;
   let listed = failures.map((f) => clip(`FAIL ${f.name}${where(f)}`));

@@ -44,9 +44,11 @@ fit() {
     out="$(git merge-tree --write-tree --name-only --no-messages "$combined" "$oid")" || code=$?
     if [ "$code" = 1 ]; then
       files="$(tail -n +2 <<<"$out")" pair=''
-      for ((m = 0; m < ${#heads[@]}; m++)); do
-        ! git diff --name-only "$from...${heads[$m]}" | grep -qxF "$files" || pair="$pair PR #${@:m+1:1}"
-      done
+      if git merge-tree --write-tree "$from" "$oid" >/dev/null; then # else it is main it does not fit
+        for ((m = 0; m < ${#heads[@]}; m++)); do
+          ! git diff --name-only "$from...${heads[$m]}" | grep -qxF "$files" || pair="$pair PR #${@:m+1:1}"
+        done
+      fi
       refuse "PR #$n does not fit with${pair:- main}: $(tr '\n' ' ' <<<"$files")"
     fi
     [ "$code" = 0 ] || refuse "cannot try PR #$n on main (git merge-tree, exit $code): was it just pushed to?"
