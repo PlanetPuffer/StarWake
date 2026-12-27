@@ -32,8 +32,8 @@ const PARTS = Object.freeze({
 const OWN = Object.freeze({
   shelter: { name: 'Shelter', line: 'Near the ship your shield comes back twice as fast.' },
   pullback: { name: 'Pull-back', line: 'Once a sector, as you would be shot down, it pulls you into a working bay with little hull left.' },
-  foundry: { name: 'Foundry', line: 'Each time you land it makes you one free item you have room for, 90 seconds apart, three a sector at most.' },
-  armour: { name: 'Bolt-on armour', line: 'You leave its bay in new armour plates. They take the hits that get past your shield, then break off.' },
+  foundry: { name: 'Foundry', line: 'Each landing gives you one free item you have room for, 90 seconds apart, three a sector.' },
+  armour: { name: 'Bolt-on armour', line: 'You leave its bay in plates that take the first hits.' },
   veil: { name: 'Veil', line: 'Near the ark, enemy missiles cannot lock on you or your brood.' },
   oldcodes: { name: 'Old codes', line: 'Once a sector, badly hurt or late in the last wave, a false order holds their next group back 20 seconds.' },
 });
