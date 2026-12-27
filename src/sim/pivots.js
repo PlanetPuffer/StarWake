@@ -10,11 +10,12 @@
 // (`fired`: the sim time of its last shot). Its frame is the ship's, turned to its rest frame, then by its yaw about its
 // up and its pitch about its right. Pure: nothing here draws random numbers.
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { forwardOf } from './flight.js';
 import { hypot2 } from './hypot.js';
 
 export const ON_AIM = (3 * Math.PI) / 180; // a mounted gun fires only with its barrel this near its aim
 
-const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), NOSE = new Vector3(0, 0, -1);
+const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
 const rests = new WeakMap();
 const _q = new Quaternion(), _r = new Quaternion(), _t = new Quaternion(), _f = new Quaternion(), _o = new Quaternion(), _c = new Quaternion(), _v = new Vector3(), _w = new Vector3(), _b = new Vector3();
 
@@ -29,7 +30,7 @@ export function restOf(spec) {
   return q;
 }
 
-const clamp = (v, [lo, hi]) => (v < lo ? lo : v > hi ? hi : v);
+const within = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v), clamp = (v, limits) => within(v, limits[0], limits[1]);
 
 /** A ship's pivots as they start: facing ahead at their stow pitch inside their limits, never fired. */
 export const createPivots = (plan) => (plan.pivots ?? []).map((spec) => ({ yaw: 0, pitch: clamp(spec.stow ?? 0, spec.pitch), fired: -Infinity }));
@@ -58,8 +59,12 @@ function carry(ship, k, p) {
   return p.sub(_w).applyQuaternion(carriedBy(ship, k, _o)).add(_w);
 }
 
-/** Pivot `k`'s frame in the world (into `out`). */
-const frameOf = (ship, k, out) => out.copy(ship.flight.quaternion).multiply(carriedBy(ship, k, _o)).multiply(restOf(ship.plan.pivots[k])).multiply(turnOf(ship, k, _t));
+/** Pivot `k`'s frame at rest in the world (into `out`), gone round with what it rides. */
+function seatOf(ship, k, out) {
+  const spec = ship.plan.pivots[k];
+  out.copy(ship.flight.quaternion);
+  return (spec.on === undefined ? out : out.multiply(carriedBy(ship, k, _o))).multiply(restOf(spec));
+}
 
 /**
  * Gun `g`'s muzzle in its ship's frame (into `out`): its planned point (on a wing that swings, as far from there to its
@@ -100,17 +105,19 @@ export function gunCentre(ship, out) {
 export const pivotPoint = (ship, k, out) => carry(ship, k, out.fromArray(ship.plan.pivots[k].at)).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 
 /** Pivot `k`'s barrel direction in the world (into `out`). */
-export const barrel = (ship, k, out) => out.copy(NOSE).applyQuaternion(frameOf(ship, k, _f));
+export const barrel = (ship, k, out) => barrelFrom(seatOf(ship, k, _f), ship, k, out);
+/** The same, from its frame at rest, `seat` (turned in place). */
+const barrelFrom = (seat, ship, k, out) => forwardOf(seat.multiply(turnOf(ship, k, _t)), out);
 
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)); // into [-pi, pi]
 
 /**
  * Pivot `k`'s yaw and pitch for world direction `want`, inside its limits (into `out` as [yaw, pitch]): along its up
- * there is no heading to turn to, so its yaw holds.
+ * there is no heading to turn to, so its yaw holds. `seat`: its frame at rest (see seatOf).
  */
-function anglesFor(ship, k, want, out) {
+function anglesFor(ship, k, want, out, seat = seatOf(ship, k, _f)) {
   const spec = ship.plan.pivots[k], p = ship.pivots[k];
-  const l = _v.copy(want).applyQuaternion(_q.copy(ship.flight.quaternion).multiply(carriedBy(ship, k, _o)).multiply(restOf(spec)).invert());
+  const l = _v.copy(want).applyQuaternion(_q.copy(seat).invert());
   const flat = hypot2(l.x, l.z);
   const yaw = flat < 1e-6 ? p.yaw : Math.atan2(-l.x, -l.z);
   out[0] = spec.yaw ? clamp(yaw, spec.yaw) : yaw;
@@ -133,12 +140,12 @@ function between(yaw, pitch, yaw2, pitch2) {
  */
 export function turnPivot(ship, k, want, dt) {
   const spec = ship.plan.pivots[k], p = ship.pivots[k];
-  const [yaw, pitch] = anglesFor(ship, k, want, _angles);
+  const seat = seatOf(ship, k, _f), aim = anglesFor(ship, k, want, _angles, seat), yaw = aim[0], pitch = aim[1];
   const dy = spec.yaw ? yaw - p.yaw : wrap(yaw - p.yaw), most = spec.rate[0] * dt;
-  p.yaw = spec.yaw ? p.yaw + clamp(dy, [-most, most]) : wrap(p.yaw + clamp(dy, [-most, most]));
+  p.yaw = spec.yaw ? p.yaw + within(dy, -most, most) : wrap(p.yaw + within(dy, -most, most));
   const dp = pitch - p.pitch, up = spec.rate[1] * dt;
-  p.pitch += clamp(dp, [-up, up]);
-  return barrel(ship, k, _b).angleTo(want);
+  p.pitch += within(dp, -up, up);
+  return barrelFrom(seat, ship, k, _b).angleTo(want);
 }
 
 /**
@@ -147,8 +154,8 @@ export function turnPivot(ship, k, want, dt) {
  */
 export function reachLeft(ship, k, want) {
   const p = ship.pivots[k];
-  const [yaw, pitch] = anglesFor(ship, k, want, _angles);
-  return between(p.yaw, p.pitch, yaw, pitch);
+  const aim = anglesFor(ship, k, want, _angles);
+  return between(p.yaw, p.pitch, aim[0], aim[1]);
 }
 
 /** Whether pivot `k`'s limits let its barrel bear on world direction `want` closely enough to fire along it. */

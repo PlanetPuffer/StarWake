@@ -1022,7 +1022,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## Fleet battles, PR 3 (the battle: both fleets, bombers, the tug of war, the hull bars)
 
 - The rank tilt is measured over six seeds; one seed's margin swings by up to a tenth of a bar, so the bound holds on
-  the mean only. `tests/battlemodel.test.js` flies 22 whole battles, the suite's slowest file.
+  the mean only. `tests/battlehands.test.js` flies 48 whole battles, `tests/battlemodel.test.js` 18: among the suite's slowest files.
 - Two capitals still drift about 1,200 over a battle (`HOLD_PACE`); the far one ends about 1,800 from the centre of a
   2,600 arena. A longer battle can reach the edge's turn-back, which turns the capital off its beam and silences its
   guns for a while. A battle-specific station-keeping rule would end it.

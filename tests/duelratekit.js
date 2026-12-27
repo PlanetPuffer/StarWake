@@ -5,17 +5,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DUEL_ROSTERS, fightDuel } from './duelkit.js';
+import { sample } from './sample.js';
 
 /**
  * Test that `hands` win `least` to `most` of the duels they fight, both sides, `seeds` of each roster, and at most
  * `rookies` of those against rookies (none: not held).
  */
 export function testDuelRate(hands, least, most, seeds, rookies = 1) {
+  const duels = Object.entries(DUEL_ROSTERS).map(([name, roster]) => [name, sample(`${hands}, ${name}`, Array.from({ length: seeds }, (_, i) => i + 1).flatMap((seed) => ['compact', 'hegemony'].map((side) => ({ seed, side }))), ({ seed, side }) => {
+    const { result, seconds, died, yours, theirs, sim } = fightDuel({ ...roster, hands, side, seed });
+    return { result, seconds, died, yours, theirs, sim: { phase: sim.phase } };
+  })]);
   test(`${hands} hands win between ${100 * least} and ${100 * most}% of duels`, (t) => {
     const rates = {}, fought = [];
-    for (const [name, roster] of Object.entries(DUEL_ROSTERS)) {
-      const of = [];
-      for (let seed = 1; seed <= seeds; seed++) for (const side of ['compact', 'hegemony']) of.push(fightDuel({ ...roster, hands, side, seed }));
+    for (const [name, flown] of duels) {
+      const of = flown();
       rates[name] = of.filter((o) => o.result === 'won').length / of.length;
       fought.push(...of);
     }

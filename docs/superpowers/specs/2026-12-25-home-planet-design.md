@@ -261,7 +261,7 @@ nothing, and a poor base would be the clever one)*. Hull and damage scale as eve
 
 | Sector (past 14 the pay goes on, the dropships stay 8) | 5 | 6 | 8 | 10 | 12 | 14 |
 |---|---|---|---|---|---|---|
-| Dropships, `min(8, 3 + ⌊(s − 4) / 2⌋)` | 3 | 4 | 5 | 6 | 7 | 8 |
+| Dropships, `min(8, 3 + ⌊(s − 4) / 2⌋)`; as built, `min(5, 3 + ⌊(s − 4) / 2⌋)` (§13) | 3 | 4 | 5 | 6 | 7 | 8 |
 | Vehicles, three each | 9 | 12 | 15 | 18 | 21 | 24 |
 | Won, `battlePay` (credits) | 750 | 950 | 1,350 | 1,750 | 2,150 | 2,550 |
 
@@ -371,7 +371,7 @@ and ships destroy, the Beacon's among them, counts for the win and pays nothing,
 
 **If you are shot down, end the run or close the page while defending** *(Ruling, or dying would be a way to save the tower)*:
 with the tower under half its hull, it falls (§6). At half or more it stands, and what is left of the enemy fights on without you:
-§5 with `F` 2 for each dropship still loaded or to come, ⅔ for each vehicle alive and 2 for a cruiser still standing (its gun
+§5 with `F` shared evenly over its dropships, for each still loaded or to come, a third of that for each vehicle alive and 2 for a cruiser still standing (its gun
 fires on), never more than the whole attack skipped, added to what is broken already. `F` 0, only fliers left, breaks nothing
 more. The pause screen says `Leave now and the tower falls` as it does for a battle (`leavingLoses`).
 
@@ -379,13 +379,18 @@ more. The pause screen says `Leave now and the tower falls` as it does for a bat
 
 | Limit | |
 |---|---|
-| Idle pilot in the air, everything built, sectors 8 and 12 | loses the tower or their ship at least 9 times in 10 |
-| Everything built, pilot not firing | destroys at most 55% of the force; Homes I, the free guns and four more, at most 30% |
+| Everything built, its ships too, pilot not firing, sectors 8 and 12 | wins 18 to 20 of 24 *(Owner, 26 December 2026; it was: destroys at most 55% of the force, and the tower falls)*: to be measured and held by the build that brings the ships; without them about half |
+| Idle pilot in the air, a base usual for the sector, 8 and 12 | loses the tower or their ship at least 9 times in 10 *(it was: with everything built)* |
+| Homes I, the free guns and four more, pilot not firing | destroys at most 30% of the force |
 | The two free guns only, sector 5, average pilot | wins at least 65 in 100 |
 | A base usual for the sector: weak, average, good | 50, 80, 95 in 100 at least |
-| Everything built, average | at most 95 in 100, and at least 40% of the force is the pilot's own |
+| Everything built, average | wins at least 90 in 100 *(it was: at most 95)*, and at least 40% of the force is the pilot's own |
 | Each stock ship with each first gun, good pilot, usual base | wins at least 80 in 100 |
 | An average pilot's fight breaks, on average | no more than skipping it breaks, or one thing where that is less: going has its pay on top |
+
+The owner, 26 December 2026, told that the base won 22 of 24 fights with nobody firing and that the limit was 55% of the force: "Just FYI, if all is
+bought, then we need to make it win 18-20 fights without me. There is a reason for the upgrades we are spending so much on, right?" So everything
+built may hold alone; every smaller base still needs its pilot, and only what the pilot or their wing destroys is paid.
 
 *Everything built* has sixteen ships, the Gunnery school, the Beacon and the Medical bay at III (the ships and the bay from stage
 4), and what the base destroys is by guns and ships alike. A limit missed is put right there first: the ships' fire
@@ -396,7 +401,7 @@ more. The pause screen says `Leave now and the tower falls` as it does for a bat
 *(Owner)* The base fights by itself; its tower cannot fall. Settled the moment another card is taken (`baseattack.js`
 `settleAlone`), from the attack's own fork, so the same run always gives the same result.
 
-- **Force** `F` is twice the dropships. **Guard** `G` is the sum of what stands: a small defence 1, a big one (missile and flak
+- **Force** `F` (`forceAt`) is 8, 12, 16 at sectors 5, 8, 12, 16 at most: twice the dropships there were before they came shielded and fewer (the table below was reckoned with one dropship less a sector). **Guard** `G` is the sum of what stands: a small defence 1, a big one (missile and flak
   batteries, rocket carrier, beam tower, dome) 2, each 1.25 and 1.5 times at levels II and III; a wall section 0.25 a level; a
   ship 1.5, by level too, but only the eight best; Beacon and Medical bay 1 a level, tower armour 2 and 3 at II and III. The
   Gunnery school makes the defences' sum 1.08, 1.16, 1.25 times as much.
@@ -803,17 +808,17 @@ Measured: `gpuframe` on High, everything built, eight fliers and three dropships
 
 Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicles.js`, `baseguns.js` and `groundcrew.js`.
 
-- **Bigger**: a dropship more at every sector, `min(8, 4 + ⌊(s − 4) / 2⌋)`: 4, 6, 8 at 5, 8, 12 (§4's split of "both" is one more too).
-  The first comes 20 s after you, a lot every 100 s, or 48 s after the last is gone. **Two that come together land on different grounds.**
+- **Bigger**: a dropship more at every sector, `min(8, 4 + ⌊(s − 4) / 2⌋)`: 4, 6, 8 at 5, 8, 12 (§4's split of "both" is one more too);
+  3, 5, 5 since `dropship-shields`. The first comes 20 s after you, a lot every 95 s (100 before), or 60 s (48 before) after the last is gone. **Two that come together land on different grounds.**
 - **Raids on the base itself** (`RAIDS`): as many raids as there are lots of dropships, a group of fliers each (two from sector 7), one after another
   from the start and ahead of the groups that come for you, go for the tower, a gun and a building in turn. So at 12 the last lots come with none.
-  Each raid drops 12 shells between them (16 at 12) of 60, as a siege gun's: a shot, yours or point defence's, brings one down,
+  Each raid drops 12 shells between them of 60, as a siege gun's: a shot, yours or point defence's, brings one down,
   a dome stops it, smoke spoils its aim. Then they fight as the others do. One you hit turns on you for 4 s. They are what a fight costs whoever
   flies it: an average pilot shoots nearly every dropship down before it lands, so nothing a squad does ever reached him.
 - **Numbers**: a dropship 1.75 times an ordinary one's hull; vehicles 150, 110, 110, all growing at the raiders' own rate. A tank's shell 20, a siege
-  gun's 50 every 5 s. Fliers every 20 to 30 s, not 16 to 24. Smoke hides guns and buildings from vehicles too, never the tower.
+  gun's 50 every 5 s (0.6 of that since `dropship-shields`). Fliers every 20 to 30 s, not 16 to 24. Smoke hides guns and buildings from vehicles too, never the tower.
 - **Your guns lay on what you shoot.** They turn to a dropship or vehicle you have hit before one nearer, and for 8 s do 0.65 of their damage to it, 0.05
-  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
+  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`; 0.45 and 0.045 since `dropship-shields`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
   yet fall when nobody does. **Shown**: a broken ring in your side's colour round what they lay on, for as long as they do; the first time, the comms say
   `YOUR GUNS FIRE AT WHAT YOU HIT`.
 - **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, six
@@ -822,8 +827,8 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 - **Your repair rig mends the tower too** *(Ruling of the coordinating session: §2 said never)*: a repair gives it 8% of its hull over 5 s, hit or not,
   once it is under four fifths (`BASE_REPAIR`), and never past whole. The rig goes to the worst hurt thing, but to the tower first when that is under
   half. It works from the foot of the terraces, so only from the yard, and not from spot `i3`, whose way out between the houses is too narrow.
-- **Your siege mortar** aims where the most of a squad would be in its blast of 36, and does 0.3 of its damage to those you have not hit
-  (`SIEGE.share`; any other gun 0.05). With the tower between it lobs high over it: its shells used to burst on the spire.
+- **Your siege mortar** aims where the most of a squad would be in its blast of 36, and did 0.3 of its damage to those you have not hit (any other gun
+  0.05; since `dropship-shields` it is as any other gun). With the tower between it lobs high over it: its shells used to burst on the spire.
 - **A hit on the tower keeps its worth when whoever fired it has been shot down meanwhile.** Once the fight is won nothing of the base breaks.
 - **Defences changed**: your repair rig reaches 320, waits 1 s and mends twice as fast; your point defence fires every 1.2 s, not 0.35 (it stopped every
   shell); rocket carriers hit 1.4 times as hard.
@@ -937,7 +942,7 @@ Not built: the tower's two armours are bought and count, but are not drawn.
 
 The owner, 26 December: "Can we have D for hegemony and E for Compact? And have the stalker as a fourth vehicle"; "Can we have the flak gun
 also shoot ground as well?"; "The drop ships look kinda bad too. Can we enhance it?" The stalker and the dropships' own new models are builds of
-their own: the stalkers are finished models that do not come yet (below); the dropship has its new size and still its old model.
+their own (below).
 
 **Built.** Six models in the ship kit: the Hegemony's `shipkit/breakers.js` (tracks, a ram, big turrets), the Compact's `shipkit/lances.js` (they
 hover), their common parts in `vehicleparts.js`, all named in `vehicles.js`. Each is planned as big as it is drawn (`shipplan.js` `planVehicle`), its shots leave
@@ -946,10 +951,10 @@ the mouths it is drawn with, and its guns turn: a tank's light gun rides its tur
 Rulings:
 
 - **They drive at their own size**: a lane ends short of the tower's foot; a siege gun holds where it has room to turn round; one waits longer beside
-  another that stands across; a tank that queues shoots the wall where its lane goes through. Two squads come to one landing ground at least 100 s
+  another that stands across; a tank that queues shoots the wall where its lane goes through. Two squads come to one landing ground at least 95 s
   apart while the first lives.
 - **The flak gun** (`baseguns.js` `FLAK_GROUND`, `flakLow`): fliers and dropships first, even while you shoot a vehicle; with none in its reach, a vehicle
-  within 380. A shell every 1.2 s that hurts all within 14 of its burst: about 3 each at level I, 42 on what you have hit yourself (`damage` 8, then `GUNS.flak.fire` and `baseFire`). It is weaker against one tank than the field gun and worth something against three. It leaves
+  within 380. A shell every 1.2 s that hurts all within 14 of its burst: about 3 each at level I, 42 on what you have hit yourself (`damage` 8, 5 since `dropship-shields`: about 2 and 18; then `GUNS.flak.fire` and `baseFire`). It is weaker against one tank than the field gun and worth something against three. It leaves
   as steeply as it must to pass over the wall, from the yard or the strip. Its barrels come down to 11 degrees under level, on a mount of its own
   (`planBaseFlak`): flak guns elsewhere, and the Bloom's spitters, are as they were. The flak battery and the missile battery stay for the air alone.
 - **An attack's dropship is 45 big** (now `shipplan.js` `LANDER_RADIUS`: see "The dropships in the fight"; 21 to 23 on a Bloom pilot's ground, where `simtrace` finds nothing changed), and is hit on its hold, its
@@ -1017,12 +1022,12 @@ pilot's landing force's alone. `sim/lander.js` is what one is in the fight: `shi
 - **What a dropship's end costs**: a loaded one shot down took one frame of 50 to 57 ms in the browser, its deck shot off 26 to 30. A cut hull now costs a quarter of what it did (`cutMesh`: the corners by one matrix a
   part), for every ship; the load is cut one vehicle a frame, and falls away by itself. Now 16 to 25 and 6 to 16.
 
-### The stalkers, the fourth vehicle: models only
+### The stalkers, the fourth vehicle: the models
 
 The owner, 26 December: "have the stalker as a fourth vehicle (use the current one for hegemony and make one for compact)"; of three drawings for the Compact's, "Let's do H
 for the stalker"; on how it passes the wall, "jet leap". It comes alone in a dropship; the guns can hit it in the air.
 
-**Built** (nothing spawns one yet): both in `shipkit/stalkers.js`, so `planVehicle(rng, 'compact', 'stalker')` plans one as it does a tank. Their legs are `shipkit/legs.js`: a foot that is
+**Built** (in the fight: the next section): both in `shipkit/stalkers.js`, so `planVehicle(rng, 'compact', 'stalker')` plans one as it does a tank. Their legs are `shipkit/legs.js`: a foot that is
 down stays on its spot of ground whatever the speed, in a straight line. The leap is numbers, `shipkit/stalkerleap.js` `leapAt(rig, t, out, rise)`: 4.9 s from standing still 27 outside the wall to standing 27
 inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 18-high wall.
 
@@ -1032,8 +1037,64 @@ inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 
 - **The Hegemony's** is the one there was, its turret raised 0.6 and its hips 0.25 further out, so its guns go round over its knees.
 - **The Compact's** is drawing H, with the light gun every tank has added on a bridge over its breech, and its two jets lying back along its flanks till it leaps.
 - **Folded for the dropship**: the Hegemony's 11.8 wide, 11.4 high, 15.8 long in a hold 17.2 by 12.6 by 54; the Compact's 12.1 by 12.6 by 21.8 on a deck 38.2 by 25 with 14.8 over it.
-- **No leg or gun is shot off**, as no other vehicle's is. Shot down, it lies burnt as they do.
 - **Cost**: 6,546 and 7,822 triangles near, 2,856 and 3,414 far (their tanks 6,444 and 4,840 near, 2,190 and 2,128 far); one comes alone.
+
+### The stalkers in the fight
+
+**Built** (`sim/stalkers.js`; `vehicles.js` drives it as the others; `render/stalkerlook.js` draws its legs, jets and dust):
+
+- **When**: one in an attack from sector 7, two from 10 (`STALKERS_FROM`), drawn on a stream of its own, never among the first two loads nor two running. It comes alone,
+  folded, in a dropship that would bring three vehicles, and counts as three: in the pay, in what is left of an attack you leave, and among the twelve that drive at once.
+- **Its numbers**: hull 720, 1,000 since `dropship-shields` (a tank has 150, and it comes in place of three vehicles), speed 10 (a tank 9). At 340 and 8.5, as first built, a usual base with nobody helping it broke all of twelve set down before they leapt; now 7 of 12 leap.
+- **Out**: it unfolds in 1.6 s where it stands in the hold, then walks out as the others drive. It takes a way that nobody of theirs is on, when there is one, and the middle of
+  it, or as near as its legs have room. Its pace comes and goes over 0.7 s.
+- **At a whole section** it stands 27 out. If nobody of theirs is where it would land it crouches, and holds that, jets lit, for 2.2 s inside the leap's own 4.9: 3.2 s from the first sign of it to
+  its leaving the ground *(Ruling: the leap's own crouch, 1 s, is no warning)*. The wall falling meanwhile, or a second leg lost, it does not leap. Once off, it always lands inside.
+- **In the air** (2.9 s) it is no ground target (`grounded`): your batteries, your wing and the base's ships may take it, field guns, mortars and rocket carriers not. What the shop says of each defence holds.
+  Its light gun fires on; its great guns wait. Domes and shields stop its shots and yours as they do for any vehicle; no vehicle is stopped by a dome.
+- **Shot down there** it falls the way it was going and lies burning. It harms nothing where it lands, as no wreck over the base does *(Ruling: the best answer to it must not cost you)*.
+- **Inside** it goes for the guns in its reach, then the tower, walking its way at half pace while it fires on a gun. At the tower's foot it does as a tank.
+- **Legs** *(the models' section said none; the brief asked for it)*: a leg takes the hits whose line passes through it, and comes off at 28% of the hull. One off: 0.55 of its pace, and it still leaps. Two: it
+  lies where it is, fires on, at the wall too, and burns out: a whole hull lasts 30 s, paid to whoever took the second leg. Without that it held up all who came behind it.
+- **Feet**: drawn, a foot that is down stays on its spot of ground however the body turns over it (`stepGait`); the leap and the bob are no part of its walk.
+- **Said and heard**: `THEY'RE COMING OVER THE WALL` in the comms for the first of an attack only; its jets whine up through the crouch, roar as it goes, and it lands with a thud. Shot down in its crouch,
+  the whine stops (`audio.cut`).
+- **Its dropship shot down, it gets out** *(coordinator's ruling: nearly all were shot down in their dropships, so none was seen)*. The ship breaks up, or the Compact's deck is shot off; the stalker unfolds as it
+  falls clear, lights its jets, brakes, and comes down with dust, with 0.4 of its hull, a leg off if the last blow was 15% of the ship's hull or more. It fires nothing on the way, and is hit there by you and by
+  the guns that hit ships. Vehicles go with their ship as before. Numbers: `BAIL` (`sim/stalkers.js`) and `FALL` (`stalkerleap.js`).
+- **Where**: never inside the wall. Below about 70 up it cannot brake and is lost with the ship. Its ship would have flown on for 2.5 s: if that is within 260 of a wall that stands, it lands 27 out from it and
+  springs over 0.75 s after it touches down; else it lands on a way in, 150 or more from the wall, and walks *(Ruling: those that landed far out were all shot before the wall, 0 leaps in 48 fights)*.
+- **The spring's warning** runs from the moment it gets out: the comms line and the whine, never less than the 3.2 s a crouch gives; with less, it does not spring.
+- **What is paid**: a dropship that held one pays 2.5 of its 4, and the stalker the other 1.5 when it is shot. What gets out counts as half a stalker. Said once an attack: `A STALKER GOT OUT · COMING DOWN`.
+
+**Balance** (`basefight`, the same 32 seeds a row; 16 with nobody fighting): with no stalkers, with stalkers lost in their dropships, and now that they get out. At sector 5, where none comes, every row is the same.
+
+| Pilot, base | Sector 8: won | Broken | Sector 12: won | Broken |
+|---|---|---|---|---|
+| weak, usual | 30, 30, 30 of 32 | 2.4, 2.7, 2.7 | 31, 30, 30 of 32 | 2.9, 3.0, 3.3 |
+| average, usual | 32, 32, 32 | 1.4, 1.4, 1.4 | 32, 32, 32 | 1.7, 1.7, 1.9 |
+| good, usual | 32, 32, 32 | 1.0, 1.0, 0.9 | 32, 32, 32 | 1.3, 1.3, 1.4 |
+| weak, full | 32, 32, 32 | 0.4, 0.4, 0.4 | 31, 31, 31 | 0.9, 0.9, 1.0 |
+| average, full | 31, 31, 32 | 0.4, 0.4, 0.4 | 32, 32, 32 | 0.7, 0.8, 0.5 |
+| good, full | 32, 32, 32 | 0.2, 0.2, 0.2 | 32, 32, 32 | 0.8, 0.8, 0.7 |
+| weak, as it starts | 3, 3, 4 | 2.8, 2.8, 2.8 | 0, 0, 0 | 2.9, 2.9, 2.9 |
+| average, as it starts | 29, 28, 28 | 1.4, 1.4, 1.4 | 13, 14, 13 | 2.5, 2.5, 2.5 |
+| good, as it starts | 32, 32, 32 | 1.1, 1.1, 1.1 | 31, 31, 31 | 1.7, 1.7, 1.7 |
+| nobody, full: the base's share of them | 55%, 53%, 54% | 2.4, 2.9, 2.9 | 35%, 34%, 34% | 2.6, 2.4, 2.4 |
+| nobody, usual: the same | 14%, 14%, 14% | 2.6, 2.6, 2.6 | 22%, 21%, 21% | 4.2, 4.1, 4.1 |
+
+With half its hull left, not 0.4, the average pilot on a starting base at 12 won 10.
+
+- **One load alone, nobody answering** (six fights each): a stalker breaks 0.8 things on a usual base at 8 (three vehicles 0.2), 0.7 at 12 (0.7), 0.7 on a full one at 12 (0).
+- **How many are met** (`stalkerseen`, 32 fights a row, usual base; fights in which one got out of its dropship as it was shot down, and in which one leapt or sprang over):
+
+| Pilot | Sector 8: got out | Over the wall | Sector 12: got out | Over the wall |
+|---|---|---|---|---|
+| weak | 14 | 11 | 27 | 14 |
+| average | 24 | 10 | 29 | 14 |
+| good | 23 | 4 | 31 | 5 |
+
+  Before, none leapt in 32 fights of an average or good pilot; now one does in 33 of 128.
 
 ### The top wider: more room for the ground battle
 
@@ -1091,10 +1152,10 @@ The wall, the streets and the fight were read before the review's fixes; after t
 
 - **The yard steps at the gate**, so a visit shows what it mended; the sector you hold the base in counts as one. What a skipped attack
   breaks waits for the next. The cheapest goes first unless one is marked; a mark that cannot be mended yet waits. It mends armour too.
-- **The school** hurries a gun's mind and barrel; not the repair rig or the dome generator. It adds nothing against what you have not hit yourself
-  (`baseFire` over `haste`), so it makes your own fighting worth more, never the base's alone.
+- **The school** hurries a gun's mind and barrel; not the repair rig or the dome generator. It added nothing against what you had not hit yourself;
+  since `dropship-shields`, and the owner's word that everything built should hold by itself, it does.
 - **The Beacon's ships** are the base's own (`sim/baseships.js`), in no place of the wing, and pay nothing: 1, 2, 3 by level, not 2, 3, 4. A dropship
-  takes of their fire what it takes of the base's guns': most once you have hit it, next to nothing till then.
+  takes of their fire what it takes of the base's guns': most once you have hit it, less till then.
 - **An enemy left alone at the tower** does it twice the harm it did (`ON_TOWER.alone` 3 to 6). At 3, with all the above, everything built destroyed 64% of
   the force alone at sector 8; the limit is 55%. Their ships' fire at 0.3 of a wingman's gave 63%; no Beacon at all 55%, no school at all 61%: what they buy the base is time,
   more than kills. At 4, 4.5 and 5 it was 60, 57 and 52%. So the works' own figures stayed.
@@ -1121,6 +1182,56 @@ An attack defended leaves 910 to 1,050 credits more than one skipped with a yard
 
 **Frames** (`gpuframe`, High, ms, the best of 8, the wider top and now): over the wall 7.4, 7.4; View city 7.9, 7.9; in the streets 6.6, 6.6; over the drop 7.6, 7.7. The yard's
 scaffolding 7.4. The fight at its fullest with the Beacon's three ships 8.2 and 7.9 (8.3 and 8.3 on the wider top without them).
+
+### The dropships' shields, and a base that holds by itself (dropship-shields)
+
+The owner, 26 December 2026: "Can we have the drop ships have more shield? So it can at least have a chance at dropping lol." And, told the base won 22 of 24
+fights with nobody firing: "if all is bought, then we need to make it win 18-20 fights without me. There is a reason for the upgrades we are spending so much
+on, right?"
+
+**Built.** `sim/lander.js` `shieldFails`, `basefight.js`, `render/landershield.js` over `render/shieldshell.js` (the Storm Fort's bubble, its shell now shared).
+
+- **The shield** is 12 times an ordinary dropship's (`DROPSHIP_SHIELD`; it was 2.1). It never recharges, and fails for good when it is shot through or as the
+  hold begins to open: on the ground, tanks rolling out, its hull takes your shots at once. An EMP or a penetration missile strips it whole. **Shown**: a pale shell that ripples
+  where it is hit, thins, gutters where it was last hit under 45%, and tears away with a sound of its own (`shieldTears`). It costs 0.2 ms a frame on High.
+- **Fewer of them**: 3, 5, 5 at sectors 5, 8, 12 (`drops`, five at most), for most now land with three to fight each. A lot every 95 s, or 60 (48 before) after the last
+  of the lot before is gone.
+- **Their vehicles hit 0.6 as hard**; their hulls are as they were. Raid shells 12 a raid at every sector to 12.
+- **The force stays** (`forceAt`: 8, 12, 16), so what a skipped attack breaks is as it was. *(Ruling: by the dropship it would have cost a third less at 12.)*
+- **The base's guns**: 0.045 of their damage on what you have not hit (0.05 before), 0.45 on what you have (0.65), one number for every gun: the siege mortar's
+  own 0.3 is gone. The Gunnery school now counts in full on what you have not hit.
+- **Flak is not the answer to everything**: on the ground its shell does 5, not 8. A flak gun at III on every one of the 26 spots, all else built and nobody firing, had won
+  13 and 5 of 24 at 8 and 12 beside the mixed base's 14 and 11; now 4 and 0 of 32 beside 16 and 14.
+- **A stalker's hull** is 1,000, not 720: it now comes out of a dropship on the ground, a whole walk from the wall, where it used to fall near it.
+- **Which of two vehicles is ahead** is told along the way they share (`rank`), not by whose lane is shorter, and one that still
+  drives is given a unit more room: with walls that last longer two tanks touched where their
+  lanes close up, in 2 of 12 fights.
+- **A siege gun stops no nearer a wall than 29**, not 24: on the way to section 8 its hull swung into it.
+- **Limits changed on the owner's word**: §4's table, for everything built and no other base: alone it may now hold; with an average pilot its share of the force has no
+  ceiling (it was 52%); his own floor of 40% still holds, at 42%. *(Ruling of the coordinating session: the second follows from the first.)*
+
+**Balance** (`basefight`, 32 fights a cell, before and now; sectors 5, 8, 12):
+
+| Pilot, base | Won, of 32: before | Now | Things broken, all fights: before | Now | Dropships landed: before | Now |
+|---|---|---|---|---|---|---|
+| weak, usual | 31, 30, 29 | 31, 28, 28 | 1.8, 2.7, 3.6 | 3.3, 3.2, 2.6 | 17, 36, 31% | 74, 93, 90% |
+| average, usual | 32, 32, 32 | 32, 32, 32 | 0.6, 1.4, 1.8 | 0.9, 1.9, 1.5 | 5, 6, 13% | 44, 61, 67% |
+| good, usual | 32, 32, 32 | 32, 32, 32 | 0.3, 0.9, 1.3 | 0.6, 1.6, 0.9 | 0, 0, 2% | 15, 24, 33% |
+| weak, the two free guns | 28, 1, 0 | 29, 0, 0 | 0.5, 2.9, 2.9 | 1.3, 2.9, 2.8 | 22, 49, 62% | 76, 98, 100% |
+| average, the two free guns | 31, 28, 10 | 31, 28, 8 | 0.4, 1.4, 2.7 | 0.4, 1.8, 2.2 | 4, 14, 28% | 40, 72, 93% |
+| average, everything | 32, 32, 32 | 32, 32, 32 | 0.1, 0.4, 0.7 | 0.2, 0.5, 0.4 | 2, 4, 6% | 29, 41, 48% |
+| nobody, usual | 0, 0, 0 | 0, 0, 0 | | | | |
+| nobody, everything but the ships | 13, 0, 0 | 32, 16, 14 | | | | |
+| nobody, flak at III on all 26 spots | | 31, 4, 0 | | | | |
+| good, every stock ship and first gun, of 132 | 120, 119 | 112, 117 | | | 33, 47% | 97, 98% |
+
+- **Past §13's wish, and not held by a limit**: a weak pilot's fight breaks 3.3 things at sector 5 and 3.2 at 8 (1.5 to 3 wanted), at 5 a little more than skipping it (3.2).
+- **What a gun is worth**, added to the two free ones, an average pilot at 12, won of 32, before and now: none 13, 8; two missile batteries 24, 24; two rocket carriers 16, 28; two
+  mortars 20, 22; two flak 13, 19; three pop-ups 15, 19; three field guns 14, 12; three beam towers 12, 8 (they reach little on their own). At 8 the free guns win 28 already, and field guns,
+  mortars or flak alone beside them made it 20 to 24 (not explained). The whole usual base takes the pilot from 8 to 32 at 12.
+- **What his ship takes a minute**, average, at 12: 147 with the free guns, 42 with the usual base, 30 with everything (71, 22, 18 before).
+- **Stalkers over the wall** (`stalkerseen`, fights of 24 in which one leapt; sectors 8, 12): weak 8, 10 before and 15, 15 now; average 9, 11 and 6, 7; good 4, 4 and 3, 4. Leaps a fight,
+  all three pilots together: 0.70 before, 0.85 now.
 
 ### Day and night
 

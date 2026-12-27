@@ -11,10 +11,11 @@ import { MEDICAL, levelLeft } from './base.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
 import { SHIPS } from './progress.js';
 import { CROWD, SWITCH, WING_GUN, fair } from './wing.js';
+import { hypot2 } from './hypot.js';
 
 /**
  * What a shot of theirs does, of a wingman's: the one number for all the base's ships. A dropship takes of it what it takes of the base's guns' (baseguns.js
- * baseFire): most while you are shooting it too, next to nothing while you are not, so that the base alone never holds.
+ * baseFire): most while you are shooting it too, less while you are not.
  */
 export const BASE_SHIP_FIRE = 0.75;
 /** Every third of them never goes further than this from the tower. */
@@ -49,7 +50,7 @@ const CLEARS = 4;               // s after one is down on the strip for its run 
 /** What it makes for home by, as an ally does for a capital's bay (wing.js dockControls): a home that stands still. */
 const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) });
 
-const outOf = (p) => Math.hypot(p.x, p.z);
+const outOf = (p) => hypot2(p.x, p.z);
 
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it. */
 function far(w, e, sim) {

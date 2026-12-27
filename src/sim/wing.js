@@ -15,6 +15,7 @@ import { FACING_AWAY, facing, sound } from './targeting.js';
 import { forwardOf, throttleFor } from './flight.js';
 import { bodily, hullGap, hullPoint } from './boss.js';
 import { warned } from './bossquarry.js';
+import { inTheWay } from './crescentcharge.js';
 import { wayOutOf } from './organfront.js';
 import { massFoe } from './droneswarm.js';
 import { planKit } from './kits.js';
@@ -809,11 +810,12 @@ export const createDodge = (pace = 1, ways = DODGE) => ({ lined: 0, left: 0, res
 /**
  * Who has `w` in their sights: for a rival, an ace or a mate turned against you, you, with them as your target and your
  * lead on them within their dodge's `cone`; for a mate of yours, the first enemy hunting them (ai.js sideQuarry) within JINK_RANGE
- * with its nose within DODGE.cone of them, or a boss whose attack under way is for them (see bossquarry.js warned). Else null.
+ * with its nose within DODGE.cone of them, or a boss whose attack under way is for them (see bossquarry.js warned), or a Crescent whose charge they are in the way of. Else null.
  */
 function linedUpBy(w, sim) {
   const p = sim.player;
   if (!(w.wing && w.side === p.side)) return p.alive && p.target === w && p.leadAngle <= w.flying.dodge.ways.cone ? p : null;
+  if (sim.crescent?.alive && (warned(sim.crescent, w, sim.time) || inTheWay(sim.crescent, w.flight.position))) return sim.crescent;
   for (const e of sim.enemies) {
     if (!fair(e)) continue;
     if (warned(e, w, sim.time)) return e;
@@ -828,7 +830,7 @@ function linedUpBy(w, sim) {
 function fireFrom(w, sim) {
   const p = sim.player;
   if (!(w.wing && w.side === p.side)) return p.alive ? p.flight.position : sim.lastSeen;
-  const e = sim.enemies.find((x) => x.id === w.flying.dodge.by && x.alive);
+  const { by } = w.flying.dodge, e = sim.crescent?.alive && sim.crescent.id === by ? sim.crescent : sim.enemies.find((x) => x.id === by && x.alive);
   return e ? e.flight.position : _b.copy(w.flight.position).addScaledVector(forwardOf(w.flight.quaternion, _fwd), 1);
 }
 

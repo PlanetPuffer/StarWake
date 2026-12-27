@@ -23,7 +23,7 @@ import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
 import { WING_GUN } from '../../src/sim/wing.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing', 'cut'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -351,6 +351,9 @@ export function catalogue() {
     twice('Blasts and kills', 'A Storm Fort’s coil lost', 'You destroy one of its great coils', 'coilFalls'),
     twice('Blasts and kills', 'A Storm Fort’s bubble bursting', 'The last of its great coils is gone', 'bubbleBursts'),
     twice('Warnings', 'The Crescent coming', 'The Bloom’s cruiser jumps in', 'crescentCalls'),
+    entry('Warnings', 'The Crescent’s thorns', 'A horn lights from its root to its tip, holds, and throws its thorns at you', 2.4, [[0, 'thornsLit'], [1.25, 'thornsThrown']]),
+    entry('Warnings', 'The Crescent’s charge', 'It swings its bow on you, winds up, and comes behind two beams; then it lies spent', 11, [[0, 'crescentTurns'], [3, 'crescentWinds'], [4.8, 'crescentCharges'], [8.4, 'crescentSpent']]),
+    entry('Warnings', 'The Crescent’s own brood', 'With no wreck to haul, three skimmers come out of its stern', 3.6, [[0, 'broodStirs'], [1.6, 'broodOut'], [2.15, 'broodOut'], [2.7, 'broodOut']]),
     twice('Enemy fire', 'The Crescent throwing a line', 'A winch throws its line at a wreck', 'lineThrown'),
     twice('Enemy fire', 'A line taking hold', 'The line has a wreck, and a cage closes round it', 'lineHeld'),
     twice('Hits', 'A line lost', 'You shoot a winch off, and its line parts', 'lineLost'),
@@ -407,6 +410,9 @@ export function catalogue() {
     twice('Capital ships', 'The Hive-ark arriving', 'The Hive-ark groans as it comes', 'lungeTell', CAPITAL_ARRIVAL),
     ...arrivals(),
     twice('Ships coming and going', 'A dropship coming down', 'A dropship glides in to land its troops', 'dropship'),
+    twice('Warnings', 'A stalker about to leap', 'It crouches before your wall and its jets light', 'jetsTell', 3.2),
+    twice('Ships coming and going', 'A stalker leaping your wall', 'Its jets kick it over', 'jetLeap'),
+    twice('Ships coming and going', 'A dropship\'s shield failing', 'It is shot through, or let go as the hold opens', 'shieldTears'),
     twice('Ships coming and going', 'A ship jumping away', 'One of your wing, a freighter you guarded, a rescued pilot, a courier or a beaten fleet’s ship leaves', 'departure', 'ship'),
     twice('Capital ships', 'A capital ship jumping away', 'It leaves for hyperspace', 'departure', 'capital'),
     ...yourJump(),

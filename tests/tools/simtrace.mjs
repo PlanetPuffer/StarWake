@@ -8,6 +8,7 @@
 // once. Three seeds of every scenario, 40 s each, take some ten minutes in one process.
 import { resolve, join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { fullAttack } from '../baseattackkit.js';
 
 const args = process.argv.slice(2);
 const flag = (name, otherwise) => {
@@ -25,12 +26,12 @@ if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkou
 /** The sim, kits and pilot of the checkout at `root`. */
 async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
-  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground] = await Promise.all([
+  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground, basekit, { SPOTS }] = await Promise.all([
     'tests/battlekit.js', 'tests/battlepilots.js', 'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'tests/baykit.js', 'src/sim/run.js',
-    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js'].map(m));
+    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js', 'tests/basefightkit.js', 'src/gen/baseplan.js'].map(m));
   const { newWar, castFor } = await m('src/sim/campaign.js');
   const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
-  return { battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground };
+  return { battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...simkit, SPOTS } };
 }
 
 /**
@@ -64,6 +65,8 @@ function named(k, seed, { side = 'compact', n = 2, ace = false }) {
   return sim;
 }
 const HABITS = ['hunter', 'jinker', 'guardian', 'grudge', 'wingmate', 'stubborn'];
+
+const FULL = [4, 1, 5, 6, 7, 9, 12, 13]; // attacks that fill
 
 /** The scenarios: a name, and `(k, seed) => sim` in the checkout `k`. */
 const SCENARIOS = [];
@@ -122,6 +125,9 @@ for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien']
 }
 // A Bloom pilot's own ground: the first dropship is down 36 s in, the last not before 90 (give it --seconds 120).
 for (const holder of ['compact', 'hegemony']) for (const number of [5, 8]) add(`home ground ${holder} ${number}`, (k, seed) => k.ground.groundSim({ seed, sector: number, territory: { kind: 'yours', sides: [holder] } }));
+// Your base attacked, from its start (give it --seconds 200 for both dropships' and vehicles' part of it) and at its fullest.
+for (const [side, by] of [['compact', 'hegemony'], ['hegemony', 'compact'], ['bloom', 'compact']]) add(`your base ${side}`, (k, seed) => k.attack.baseSim({ seed, sector: 12, side, by, base: k.attack.BASES.full }));
+add('your base at its fullest', (k, seed) => fullAttack(k.attack, FULL[seed - 1]));
 add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky', mix: { kind: 'squadron', role: 'attack', wing: 3 }, mates: 3, more: { planet: true, leg: 'surface' } }));
 for (const environment of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
   add(`sector ${environment}`, (k, seed) => k.world.createSim({ seed, environment, sector: { number: 12, boss: null, hull: null, score: 0, slot: 0 } }));
