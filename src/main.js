@@ -56,7 +56,7 @@ import { keyText, mergeBindings, pressAction, setBindings } from './input/bindin
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createDayClock } from './core/dayclock.js';
-import { COOL_RATE, FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
+import { FIXED_DT, createLoop, drawRate, frameRateOf, graphicsOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, worthSaving, writeAll } from './platform/savefmt.js';
 import { sanitizeSave } from './platform/savemerge.js';
@@ -142,14 +142,15 @@ storage.set('loadouts', loadouts);
 started = true;
 const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') === 'low' ? 'low' : 'high' });
 let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display'
-/** The frames a second to draw at: every refresh of the display when asked for, else 60, at Low 40 where the display divides so, a screen that waits for you (`idle`) at 30. */
-const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : gfx.quality === 'low' ? COOL_RATE : FRAME_RATE);
-let spare = false; // whether this display draws fewer frames at COOL_RATE (platform/loop.js)
+const rate = (idle) => drawRate(frameRate, gfx.quality === 'low', idle); // see platform/loop.js
+let spare = false; // whether this display draws fewer frames at Low than at High
+/** Low is sharper where it draws fewer frames than High would: not the route screen, which waits at the same rate at either. */
+const sizeLow = () => gfx.setSpare(graphicsOf(frameRate, true, spare).sharper && mode !== 'route');
 /** The quality and the frame rate as they are set, and what they come to on this display: told to the picture and the pause screen. */
 function showGraphics() {
-  gfx.setSpare(spare && frameRate !== 'display');
+  sizeLow();
   screens.setQuality(gfx.quality);
-  screens.setFrameRate(frameRate === '60' && spare && gfx.quality === 'low' ? String(COOL_RATE) : frameRate);
+  screens.setFrameRate(graphicsOf(frameRate, gfx.quality === 'low', spare).shown);
 }
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
@@ -758,6 +759,7 @@ function frame(dt, alpha, interval = null) {
   const wash = takeoff ? takeoff.flown.wash : passage === null ? 0 : entryLevel(passage), rough = takeoff ? wash * CLOUD_SHAKE : wash;
   if (takeoff) takeoff.shut = wash === 1;
   shook = Math.max(0, shook - dt);
+  sizeLow(); // before view.frame draws: a resize clears the canvas
   const events = view.frame(dt, alpha, aim.quaternion, Math.max(rough, LOCK_SHAKE.amount * (shook / LOCK_SHAKE.time)), jump.look, input.fire || input.secondary || lessMotion.matches);
   if (mode === 'route') routeScreen.update(dt);
   const cleared = events.some((e) => e.type === 'waveClear'), arrivals = hearArrivals(events, sim);

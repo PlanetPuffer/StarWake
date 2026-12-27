@@ -154,7 +154,8 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
   };
   window.addEventListener('resize', gfx.resize);
   // A window moved to a screen of another density may keep its size and hear no resize: asked of the density itself.
-  const watchDensity = () => window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`).addEventListener('change', () => { gfx.resize(); watchDensity(); }, { once: true });
+  // Told on as a resize: resizing clears the canvas, and a picture standing still is redrawn on that (main.js redrawIfStill).
+  const watchDensity = () => window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`).addEventListener('change', () => { window.dispatchEvent(new Event('resize')); watchDensity(); }, { once: true });
   watchDensity();
   gfx.resize();
   return gfx;

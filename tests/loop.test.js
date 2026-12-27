@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COOL_RATE, FRAME_RATE, IDLE_RATE, advanceAccumulator, createLoop, createPacer, frameRateOf, refreshesPerFrame } from '../src/platform/loop.js';
+import { COOL_RATE, FRAME_RATE, IDLE_RATE, advanceAccumulator, createLoop, createPacer, drawRate, frameRateOf, graphicsOf, refreshesPerFrame } from '../src/platform/loop.js';
 
 const DT = 1 / 60;
 
@@ -234,4 +234,17 @@ test('a display with frames to spare at Low is known after a second and more, wh
   } finally {
     screen.done();
   }
+});
+
+test('what is drawn a second: Low 40 where High draws 60, a waiting screen 30 at either, and every refresh when asked', () => {
+  assert.deepEqual([false, true].map((low) => drawRate('60', low)), [FRAME_RATE, COOL_RATE]);
+  assert.deepEqual([false, true].map((low) => drawRate('60', low, true)), [IDLE_RATE, IDLE_RATE]);
+  assert.deepEqual([false, true].map((low) => drawRate('display', low, true)), [Infinity, Infinity]);
+});
+
+test('the pause screen names the rate it comes to, and only Low at that rate is drawn sharper', () => {
+  assert.deepEqual(graphicsOf('60', true, true), { sharper: true, shown: '40' });
+  assert.deepEqual(graphicsOf('60', true, false), { sharper: false, shown: '60' }, 'a 60 Hz display');
+  assert.deepEqual(graphicsOf('60', false, true), { sharper: true, shown: '60' }, 'High: ready for when Low is asked for');
+  assert.deepEqual(graphicsOf('display', true, true), { sharper: false, shown: 'display' });
 });

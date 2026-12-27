@@ -18,6 +18,15 @@ const LEAST = { [FRAME_RATE]: 49, [IDLE_RATE]: 24.5, [COOL_RATE]: 39 };
 /** A saved frame rate setting as the game reads it: 'display' (every refresh) or '60', the default. */
 export const frameRateOf = (saved) => (saved === 'display' ? 'display' : '60');
 
+/** The frames a second to draw at with `setting`: every refresh, else a screen that waits for you (`idle`) at IDLE_RATE, at Low COOL_RATE. */
+export const drawRate = (setting, low, idle = false) => (setting === 'display' ? Infinity : idle ? IDLE_RATE : low ? COOL_RATE : FRAME_RATE);
+
+/**
+ * What the setting comes to on this display (`spare`: see createPacer): `shown`, the rate the pause screen names, and
+ * `sharper`, whether Low has frames to spare for a sharper picture.
+ */
+export const graphicsOf = (setting, low, spare) => ({ shown: setting === '60' && low && spare ? String(COOL_RATE) : setting, sharper: spare && setting === '60' });
+
 /** How many fixed steps to run for `elapsed` seconds. Long stalls are capped and the backlog dropped. */
 export function advanceAccumulator(acc, elapsed, fixedDt = 1 / 60, maxSteps = 5) {
   let next = acc + Math.min(Math.max(elapsed, 0), MAX_ELAPSED);
