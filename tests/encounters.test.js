@@ -18,21 +18,21 @@ import { arena, dartAhead, high, inRun, settle, shoot, topOf, openRun, openStruc
 
 const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
-test('the encounters are 68, in eight sections, each once', () => {
+test('the encounters are 72, in eight sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses', 'Capital ships', 'Cruisers']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 68);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 68);
+  assert.equal(ENCOUNTER_IDS.length, 72);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 72);
   assert.deepEqual(ids('Creatures'), ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'], "the Bloom's own first: its fighter, then its rider");
   assert.deepEqual(ids('Capital ships'), ['meridian', 'bastion', 'hiveark']);
-  assert.deepEqual(ids('Cruisers'), ['crescent']);
-  assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether']);
+  assert.deepEqual(ids('Cruisers'), ['crescent', 'vigil', 'bombard']);
+  assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'grazer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'warden', 'aegis', 'reaver', 'tether']);
   assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger', 'buzzsaw']);
   assert.deepEqual(ids('Satellites'), ['derelict', 'relay', 'tender']);
-  assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw']);
+  assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw']);
   assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo', 'walkercore']);
-  assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('leviathan'));
-  for (const id of ['turret', 'coil', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
+  assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('devilfish'));
+  for (const id of ['turret', 'leviathan', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
 });
 
 test('addCounts sums two count records and changes neither', () => {
@@ -250,7 +250,7 @@ test('where they are found', () => {
   assert.ok(found('mimic').places.includes('Asteroid belt'));
   assert.deepEqual(found('carrier'), { from: 1, places: ['The boss of some of the sectors from 1; the route card says which'] });
   assert.deepEqual(found('dreadnought'), { from: 1, places: ['The boss of some of the sectors from 1; the route card says which'] });
-  assert.deepEqual(found('leviathan'), { from: 3, places: ['The boss of a few of the sectors from 3; the route card says which'] });
+  assert.deepEqual(found('devilfish'), { from: 3, places: ['The boss of a few of the sectors from 3; the route card says which'] });
   assert.deepEqual(found('stormfort'), { from: 4, places: ['The boss of some of the sectors from 4; the route card says which'] });
   assert.deepEqual(found('ovarch'), { from: 6, places: ['The boss of a few of the sectors from 6; the route card says which'] });
   assert.equal(found('flak').from, 3);
@@ -300,16 +300,13 @@ test("the prose's numbers are the game's", () => {
   assert.match(encounterFacts('dart').description, new RegExp(`packs of ${countWords(DART_PACK)}`));
   assert.match(encounterFacts('needlefin').description, new RegExp(`one shoal of ${countWords(SHOAL_SIZE)}`));
   assert.match(encounterFacts('shielder').description, new RegExp(`take ${shareWords(WARD_FACTOR)} of the damage`));
-  const coil = encounterFacts('leviathan').parts.find((p) => p.role === 'coil');
-  assert.match(coil.description, new RegExp(`${shareWords(ROLE_STATS.coil.relay)} of every hit`));
-  assert.match(encounterFacts('leviathan').tip, new RegExp(`passes ${shareWords(ROLE_STATS.coil.relay)} to the head`));
 });
 
 test("an entry names its type's colour; ground targets have none", async () => {
   const { TYPE_COLORS } = await import('../src/gen/palettes.js');
   assert.equal(encounterFacts('dart').color, TYPE_COLORS.red);
   assert.equal(encounterFacts('shielder').color, TYPE_COLORS.green);
-  assert.equal(encounterFacts('leviathan').color, TYPE_COLORS.gold);
+  assert.equal(encounterFacts('devilfish').color, TYPE_COLORS.gold);
   for (const id of ['flak', 'generator', 'hive', 'silo', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun']) assert.equal(encounterFacts(id).color, null, id);
 });
 
@@ -356,18 +353,18 @@ test('a boss lists its parts, each with its own weaknesses', () => {
   const parts = (id) => encounterFacts(id).parts.map((p) => p.role);
   assert.deepEqual(parts('carrier'), ['deckgun', 'hangar', 'bridge']);
   assert.deepEqual(parts('dreadnought'), ['broadside', 'slab', 'rack', 'turret', 'core']);
-  assert.deepEqual(parts('leviathan'), ['coil', 'node']);
+  assert.deepEqual(parts('devilfish'), ['rayhorn', 'raywing', 'raytail']);
   assert.deepEqual(parts('stormfort'), ['stormcoil', 'speargun']);
   assert.deepEqual(parts('organ').sort(), ['organbay', 'organgun', 'organsat']);
   assert.deepEqual(parts('ovarch'), ['plate', 'gland']);
-  for (const id of ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'ovarch', 'maelstrom']) {
+  for (const id of ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'ovarch', 'maelstrom']) {
     for (const p of encounterFacts(id).parts) {
       assert.ok(p.name && p.description, `${id} ${p.role}`);
       assert.ok(p.weaknesses.length > 0, `${id} ${p.role}`);
     }
   }
-  assert.equal(encounterFacts('stormfort').color, encounterFacts('leviathan').color, 'gold, as the other bosses');
-  assert.equal(encounterFacts('ovarch').color, encounterFacts('leviathan').color);
+  assert.equal(encounterFacts('stormfort').color, encounterFacts('devilfish').color, 'gold, as the other bosses');
+  assert.equal(encounterFacts('ovarch').color, encounterFacts('devilfish').color);
   assert.deepEqual(encounterFacts('dart').parts, []);
 });
 

@@ -200,3 +200,18 @@ test('added light covers nothing of the pane behind the preview', () => {
     ['both', gl.ZERO, gl.SRC_ALPHA],
   ]);
 });
+
+test('with the two guns fitted, they stand joined at the tail, in the picture on every hull, and go with the model', async () => {
+  const { joinedGuns } = await import('../src/render/twoguns.js');
+  for (const id of ['mattock', 'wayfarer', 'switchblade', 'starwake']) {
+    const { plan } = playerLook({ id, seed: 2, perks: NO_PERKS }, { ...fullKit(), secondarySlots: 1, secondaries: [item('seeker')] }), pair = joinedGuns(plan), cam = cameraFor(plan.radius, 1.6, 'turn');
+    assert.equal(pair.children.length, 2);
+    const box = new THREE.Box3().setFromObject(pair), v = new THREE.Vector3();
+    assert.ok(Math.abs(box.min.x + box.max.x) < 0.6, `${id}: in the middle`);
+    for (let turn = 0; turn < 8; turn++) for (let c = 0; c < 8; c++) {
+      v.set(c & 1 ? box.min.x : box.max.x, c & 2 ? box.min.y : box.max.y, c & 4 ? box.min.z : box.max.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn * Math.PI / 4).project(cam);
+      assert.ok(Math.abs(v.x) < 1 && Math.abs(v.y) < 1, `${id}: ${v.x.toFixed(2)}, ${v.y.toFixed(2)} turned ${turn}`);
+    }
+    disposeTree(pair);
+  }
+});

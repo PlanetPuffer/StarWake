@@ -277,7 +277,7 @@ test('hardware is deterministic', () => {
 });
 
 test('enemies ignore a loadout', () => {
-  for (const role of ['carrier', 'dreadnought', 'leviathan', 'jelly', 'mimic', 'generator']) { // (a side's raiders are planned with no loadout at all)
+  for (const role of ['carrier', 'dreadnought', 'devilfish', 'jelly', 'mimic', 'generator']) { // (a side's raiders are planned with no loadout at all)
     assert.deepEqual(planShip(createRng(5), role, null, fullKit()), planShip(createRng(5), role), role);
   }
 });

@@ -1,8 +1,8 @@
-// The Starwake's relics (src/sim/storyrelics.js) and the first of them, the gate key: what is saved of them, what a run takes,
-// and the route's cards redrawn once a run.
+// The Starwake's relics (src/sim/storyrelics.js) and the first, the gate key: what is saved of it, what a run takes, and
+// the route's cards redrawn once a run. The wreck drones have a file of their own (wreckcrews.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BEACON_MIX } from '../src/sim/beaconcard.js';
+import { BEACON_MIX } from '../src/sim/storycard.js';
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { canRedraw, fitRelic, redraw, relicsOf } from '../src/sim/storyrelics.js';
 import { advanceRun, createRun, routeCards } from '../src/sim/run.js';
@@ -25,7 +25,7 @@ test('the gate key is yours once the first chapter is done, goes in and out, and
   assert.equal('relic' in fitRelic(fitted, 'gatekey'), false, 'a second click takes it out');
   assert.equal(mergeProgress(JSON.parse(JSON.stringify(fitted)), 1).relic, 'gatekey');
   assert.equal(resetProgress(fitted, 9).relic, 'gatekey');
-  for (const bad of [{ ...fitted, relic: 'graft' }, { ...fitted, voyage: { heard: 4, done: 0 } }, startingProgress(1)]) assert.equal('relic' in mergeProgress(JSON.parse(JSON.stringify(bad)), 1), false);
+  for (const bad of [{ ...fitted, relic: 'wreckdrones' }, { ...fitted, voyage: { heard: 4, done: 0 } }, startingProgress(1)]) assert.equal('relic' in mergeProgress(JSON.parse(JSON.stringify(bad)), 1), false);
 });
 
 test('a run flies with what was fitted at its launch, and banks nothing of it with the story', () => {

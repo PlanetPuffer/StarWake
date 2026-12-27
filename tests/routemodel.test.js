@@ -18,10 +18,10 @@ test('a card reads who holds it, then its environment, planet and boss and what 
     { kind: 'planet', text: 'PLANET · OCEAN' },
     { kind: 'boss', text: `BOSS · DREADNOUGHT · ${scoreText(bossPay('dreadnought', 3))} CREDITS` },
   ]);
-  assert.deepEqual(cardLines(card(1, { environment: 'wrecks', boss: 'leviathan' }), 12), [
+  assert.deepEqual(cardLines(card(1, { environment: 'wrecks', boss: 'devilfish' }), 12), [
     { kind: 'territory', text: 'HEGEMONY SPACE · SOLO' },
     { kind: 'environment', text: 'WRECK FIELD' },
-    { kind: 'boss', text: `BOSS · LEVIATHAN · ${scoreText(bossPay('leviathan', 12))} CREDITS` },
+    { kind: 'boss', text: `BOSS · DEVILFISH · ${scoreText(bossPay('devilfish', 12))} CREDITS` },
   ]);
 });
 

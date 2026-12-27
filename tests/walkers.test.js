@@ -78,6 +78,13 @@ for (const [id, { body, leg }] of Object.entries(WALKER_DESIGNS)) {
     }
   });
 
+  if (w.crest) test(`${id}: its crest is as high as its crown is drawn`, () => {
+    const { position } = shapeOf(body).geometry.attributes;
+    let top = 0;
+    for (let v = 0; v < position.count; v++) top = Math.max(top, position.getY(v) * UNIT);
+    assert.ok(Math.abs(top - w.crest) < 3, `drawn to ${top.toFixed(1)}, its crest ${w.crest}`);
+  });
+
   test(`${id}: drawn, its hips, knees and soles are where its gait has them, standing, turning and broken`, () => {
     const walker = createWalker(id), g = placeGait(createGait(w), (x, z) => 8 * Math.sin(x * 0.02 + z * 0.01), 5, 9, 0.7), p = new Vector3(), m = new Matrix4();
     const ground = (x, z) => 8 * Math.sin(x * 0.02 + z * 0.01), { parts } = shapeOf(leg);

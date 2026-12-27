@@ -50,15 +50,15 @@ test('a run opens in a belt, a ringed field or the wrecks, against the carrier o
   assert.deepEqual([...seen].sort(), [...OPENING].sort());
 });
 
-test('bosses: the carrier and the dreadnought in sectors 1 and 2, the leviathan and the arsenal from sector 3, the Storm Fort from 4, the maelstrom from 5, the ovarch and the Organ from 6, the prism from 7, the Ironmaw from 8', () => {
+test('bosses: the carrier and the dreadnought in sectors 1 and 2, the Devilfish and the arsenal from sector 3, the Storm Fort from 4, the maelstrom from 5, the ovarch and the Organ from 6, the prism from 7, the Ironmaw from 8', () => {
   assert.deepEqual(bossPool(1), ['carrier', 'dreadnought']);
   assert.deepEqual(bossPool(2), ['carrier', 'dreadnought']);
-  assert.deepEqual(bossPool(3), ['carrier', 'dreadnought', 'leviathan', 'arsenal']);
-  assert.deepEqual(bossPool(4), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort']);
-  assert.deepEqual(bossPool(5), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm']);
-  assert.deepEqual(bossPool(6), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ']);
-  assert.deepEqual(bossPool(7), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ', 'prism']);
-  for (const s of [8, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ', 'prism', 'ironmaw']);
+  assert.deepEqual(bossPool(3), ['carrier', 'dreadnought', 'devilfish', 'arsenal']);
+  assert.deepEqual(bossPool(4), ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort']);
+  assert.deepEqual(bossPool(5), ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm']);
+  assert.deepEqual(bossPool(6), ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ']);
+  assert.deepEqual(bossPool(7), ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ', 'prism']);
+  for (const s of [8, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ', 'prism', 'ironmaw']);
 });
 
 test("the cards: 2, or 3 from sector 3, each its own environment, never the sector just flown's, nor its boss", () => {
@@ -478,7 +478,7 @@ test('a run records the ship it was launched in', () => {
 test('a banked run gives its ship 1 mastery per sector cleared and 1 per boss downed', () => {
   const run = { ...createRun(1, [], 'gunship'), sectorsCleared: 2, defeated: { carrier: 1, dreadnought: 1, dart: 9 } };
   const progress = { ...startingProgress(1), mastery: { gunship: { points: 4 }, wayfarer: { points: 2 } } };
-  const sim = sectorSim({ cleared: true, defeated: { leviathan: 1, rammer: 3 } });
+  const sim = sectorSim({ cleared: true, defeated: { devilfish: 1, rammer: 3 } });
   assert.equal(masteryGained(run, sim), 6, 'three sectors cleared, three bosses downed');
   const r = endRun(run, sim, progress);
   assert.deepEqual(r.progress.mastery, { gunship: { points: 10, perks: ['a'] }, wayfarer: { points: 2 } }, 'rank 1 reached: its first perk fitted');
@@ -506,7 +506,7 @@ test("each sector's mastery goes to the ship flying when it ended; the summary h
   assert.deepEqual(second.mastery, { gunship: 2 });
   // A swap aboard in sector 2: the interceptor flies from here, clears it with its boss (2), then dies in sector 3 after a boss (1).
   const swapped = { ...second, ship: 'interceptor' };
-  const third = advanceRun(swapped, leaving(swapped, { cleared: true, defeated: { leviathan: 1, dart: 4 } }), first(swapped));
+  const third = advanceRun(swapped, leaving(swapped, { cleared: true, defeated: { devilfish: 1, dart: 4 } }), first(swapped));
   assert.deepEqual(third.mastery, { gunship: 2, interceptor: 2 });
   const progress = { ...startingProgress(1), mastery: { gunship: { points: 9, perks: [] } } };
   const r = endRun(third, sectorSim({ cleared: false, defeated: { carrier: 1 } }), progress);

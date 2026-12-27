@@ -12,7 +12,7 @@ import { CHAPTERS, NOTES, RECORDINGS } from './voyagewords.js';
  * How many chapters are in the game, from the first: the one switch. One not out has no recordings, and the log says
  * nothing of it. A build that adds a chapter's sector turns it (the design's build plan).
  */
-export const CHAPTERS_OUT = 1;
+export const CHAPTERS_OUT = 3;
 /** Recordings a chapter. */
 export const EACH = 4;
 /** The rank that opens chapter `n` (1 the first): 2, 4, 6, 8, 10. */
@@ -68,8 +68,12 @@ export const chapterOpen = (n, { rank, done }, out = CHAPTERS_OUT) => n <= out &
 /** The chapter whose sector waits to be flown (1 the first): the one open and heard to its last recording, or null. */
 export const chapterDue = (voyage, out = CHAPTERS_OUT) => (voyage && voyage.heard >= EACH * (voyage.done + 1) && chapterOpen(voyage.done + 1, voyage, out) ? voyage.done + 1 : null);
 
-/** Whether the road is lit again in `voyage`: the first chapter done. */
+/** Whether the first beacon is lit in `voyage`: the first chapter done. */
 export const roadLit = (voyage) => (voyage?.done ?? 0) >= 1;
+/** Whether the repair drones know you for a friend in `voyage`: the second done, the living hull's wound shut. */
+export const dronesTame = (voyage) => (voyage?.done ?? 0) >= 2;
+/** Whether the two warships of the standoff parted in peace in `voyage`: the third done. */
+export const peaceKept = (voyage) => (voyage?.done ?? 0) >= 3;
 
 /** What Encounters says besides of `id`, as far as the story is known in `voyage`: a line each, in order. */
 export const storyNotes = (id, voyage) => (NOTES[id] ?? []).filter((n) => (voyage?.heard ?? 0) >= n.heard && (voyage?.done ?? 0) >= n.done).map((n) => n.text);
@@ -96,14 +100,16 @@ export function voyageHere(run) {
 }
 
 /** The kind of mission that is each chapter's sector, the first at index 0. */
-const SECTORS = ['beacon'];
+const SECTORS = ['beacon', 'wound', 'standoff'];
 
 /** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after. */
 export function voyageAfter({ voyage: had, sector }, sim) {
   const now = sim.voyage, due = chapterDue(had);
   const voyage = due !== null && sim.mission?.won === true && sim.mission.kind === SECTORS[due - 1] ? { ...had, done: due } : had;
-  if (!voyage || !now) return voyage ?? null;
-  const next = { ...voyage, waiting: [...now.waiting] };
+  if (!voyage) return null;
+  const on = sim.said?.length > 0 ? { ...voyage, said: [...sim.said] } : voyage;
+  if (!now) return on;
+  const next = { ...on, waiting: [...now.waiting] };
   return now.opened ? { ...next, heard: voyage.heard + 1, opened: voyage.opened + 1, openedIn: sector } : next;
 }
 

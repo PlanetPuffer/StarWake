@@ -63,8 +63,11 @@ export function harmer(boss, sim) {
   return best;
 }
 
+/** What ship `s`'s distance counts as to `ship` for the harm `s` lately did it: HARM of itself with all of it theirs, all of it with none noted. */
+export const stung = (ship, s, time) => (ship.harm ? 1 - (1 - HARM) * harmShare(ship, s.id, time) : 1);
+
 /** How far off ship `s` counts as from `from` for `boss`: nearer for you, and for whoever hurts it. */
-const weigh = (boss, s, from, sim) => s.flight.position.distanceTo(from) * (s === sim.player ? YOU : 1) * (1 - (1 - HARM) * harmShare(boss, s.id, sim.time));
+const weigh = (boss, s, from, sim) => s.flight.position.distanceTo(from) * (s === sim.player ? YOU : 1) * stung(boss, s, sim.time);
 
 /** The wingman that weighs nearest of those that `may` (a test of a ship's flight), or null. */
 function mateFor(boss, from, sim, may) {

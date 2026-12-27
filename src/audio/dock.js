@@ -85,6 +85,7 @@ export function soundPurchase(audio, { kind, id, ship }, after) {
   else if (kind === 'level') audio.levelUp(after.items[id]);
   else if (kind === 'ship') audio.shipBought();
   else if (kind === 'part') audio.levelUp(after.capitals[after.side].levels[id] + 3); // a part of your capital's two are as a ship's last two: the second rings on
+  else if (kind === 'own') audio.levelUp(6); // one only that ship has, at a third one's price: as that
   else audio.buy();
 }
 

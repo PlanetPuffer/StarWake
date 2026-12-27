@@ -2,7 +2,7 @@
 // every sector but the last cleared, half the fleet battles won, a card at random at each warp: for tests/baseattack.test.js and
 // tests/tools/basepace.mjs. Not a test file itself.
 import { createRng, hashSeed } from '../src/core/rng.js';
-import { attackCard, breaks, drawBroken, drops, guardOf, FORCE, settleAlone } from '../src/sim/baseattack.js';
+import { attackCard, breaks, drawBroken, forceAt, guardOf, settleAlone } from '../src/sim/baseattack.js';
 import { breakAt, brokenIn, fixAll, keysOf, newBase, thingAt } from '../src/sim/base.js';
 import { battlePay } from '../src/sim/bosspay.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
@@ -119,5 +119,5 @@ export function skippedAt(base, s, n = 400) {
     most = Math.max(most, cost);
   }
   const guard = guardOf(base), stands = keysOf(base).filter((k) => k !== 'tower' && !thingAt(base, k).broken).length;
-  return { force: drops(s) * FORCE.dropship, guard, rule: breaks(drops(s) * FORCE.dropship, guard), stands, broken, fixing, most, pay: battlePay(s) };
+  return { force: forceAt(s), guard, rule: breaks(forceAt(s), guard), stands, broken, fixing, most, pay: battlePay(s) };
 }

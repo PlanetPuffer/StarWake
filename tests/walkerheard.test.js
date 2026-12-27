@@ -53,3 +53,14 @@ test('the Keep is heard as itself: its bell, its flak finding you, its crown, it
   assert.ok(count('woken') === 1 && count('fired', 'salvo') > 3 && count('fired', 'wheel') >= 30, 'all of it came');
   for (const [name, k] of [['walkerFinds', 'flak'], ['walkerCrown', 'salvo'], ['walkerWinds', 'wheel']]) assert.equal(fight.named(name)[0][1], K[k].warn, name);
 });
+
+test('the gantry is heard as itself: its beam gun thrown along its rail, its beam charging and crossing, its rack, its belly and what pours from it', () => {
+  const sim = walkerGround({ seed: 8, sector: 8, biome: 'rocky', walker: 'gantry' }), { walker: w } = sim, G = ATTACKS.gantry;
+  sim.invincible = true;
+  w.takes(w.core, 'player');
+  const before = heard(sim, 14, { out: 300, up: 100 }), under = heard(sim, 12, { out: 10, up: 60 }), events = [...before.events, ...under.events];
+  const named = (name) => [...before.named(name), ...under.named(name)], count = (what, gun) => events.filter((e) => e.what === what && (!gun || e.gun === gun)).length;
+  for (const [name, n] of [['walkerRails', count('woken')], ['walkerWakes', 0], ['walkerCharges', count('sweep')], ['walkerSweeps', count('fired', 'sweep')], ['walkerRacks', count('rockets')], ['walkerRocket', count('fired', 'rockets')], ['walkerBelly', count('curtain')], ['walkerPours', count('poured')]]) assert.equal(named(name).length, n, name);
+  assert.ok(count('woken') === 1 && count('fired', 'sweep') > 1 && count('fired', 'rockets') >= 10 && count('poured') > 0, 'all of it came');
+  for (const [name, k] of [['walkerCharges', 'sweep'], ['walkerRacks', 'rockets'], ['walkerBelly', 'curtain']]) assert.equal(named(name)[0][1], G[k].warn, name);
+});

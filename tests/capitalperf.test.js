@@ -10,7 +10,7 @@
 // STACKED_MARGIN. `npm run bench` prints every boss sector's time and these.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, RAID_BENCH_OFF, benchHeld, bossFight, capitalRaid, capitalSector, crescentSector, yardstick, yourSquadron } from './benchkit.js';
+import { BUSIEST_BOSS, RAID_BENCH_OFF, benchHeld, bossFight, capitalRaid, capitalSector, cruiserSector, yardstick, yourSquadron } from './benchkit.js';
 
 const CAPITAL_MARGIN = 0.15; // a capital sector: at most 15% over the busiest boss sector
 const ADDED_SHARE = 0.5;     // the capital's own cost in it: under half the busiest boss sector's whole step (it adds 2 to 30%)
@@ -26,11 +26,14 @@ test(`a sector with the Meridian carrier, or the Bastion, steps within ${CAPITAL
   });
 });
 
-test(`a sector with the Crescent at work in it steps within ${CAPITAL_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight, its own share under ${ADDED_SHARE * 100}% of it`, (t) => {
-  benchHeld([yardstick, () => crescentSector(), () => crescentSector({ crescent: false })], ({ ms: [base, crescent, without] }) => {
-    t.diagnostic(`${crescent.toFixed(3)} ms a step, ${without.toFixed(3)} without it, against ${base.toFixed(3)}`);
-    assert.ok(crescent <= base * (1 + CAPITAL_MARGIN), `${crescent.toFixed(3)} ms a step against ${base.toFixed(3)}`);
-    assert.ok(crescent - without <= base * ADDED_SHARE, `it adds ${(crescent - without).toFixed(3)} (${without.toFixed(3)} without it) against ${base.toFixed(3)}`);
+test(`a sector with a cruiser at work in it, any side's, steps within ${CAPITAL_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight, its own share under ${ADDED_SHARE * 100}% of it`, (t) => {
+  const designs = ['crescent', 'vigil', 'bombard'];
+  benchHeld([yardstick, () => cruiserSector(null), ...designs.map((d) => () => cruiserSector(d))], ({ ms: [base, without, ...its] }) => {
+    designs.forEach((name, i) => {
+      t.diagnostic(`${name}: ${its[i].toFixed(3)} ms a step, ${without.toFixed(3)} without it, against ${base.toFixed(3)}`);
+      assert.ok(its[i] <= base * (1 + CAPITAL_MARGIN), `${name}: ${its[i].toFixed(3)} ms a step against ${base.toFixed(3)}`);
+      assert.ok(its[i] - without <= base * ADDED_SHARE, `the ${name} adds ${(its[i] - without).toFixed(3)} (${without.toFixed(3)} without it) against ${base.toFixed(3)}`);
+    });
   });
 });
 

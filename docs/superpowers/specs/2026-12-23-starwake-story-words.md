@@ -103,11 +103,10 @@ It carried every one of us. You do not do that to it."
 "The first shot was fired today. Nobody will say who fired it.
 My sister is on the other side."
 
-*Somebody has found the memory core with the Starwake's crew list, and cut it in two. Two couriers are running with the halves, one
-to each navy. Both navies call you.*
+*Two great ships have met to make peace. Neither has lowered its guns, and somebody would rather they never did.*
 
-A Compact officer: "Those names are ours by law. Bring them home."
-A Hegemony officer: "Those names are ours by right. Bring them home."
+Each officer, in the same words: "We came to talk. Our guns go down when theirs do."
+(What is said as it is fought, won and lost: `2026-12-27-standoff-design.md`, "Words".)
 
 **A page: two messages, sent on the same day**
 

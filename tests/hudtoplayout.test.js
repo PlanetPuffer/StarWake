@@ -50,7 +50,7 @@ function stage() {
   camera.updateMatrixWorld(true);
   const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
   hud.show({
-    centre: { head: 'LEVIATHAN CHARGING', over: 'SECTOR 12 · ASTEROID BELT', under: '“Two ships I have lost to you, and I have never once heard your voice.”', seconds: 99 },
+    centre: { head: 'DREADNOUGHT BEAM CHARGING', over: 'SECTOR 12 · ASTEROID BELT', under: '“Two ships I have lost to you, and I have never once heard your voice.”', seconds: 99 },
     news: [{ key: 'n1', text: 'HAWSER ARRIVES · VETERAN · SQUADRON OF 4', tone: 'bad' }, { key: 'n2', text: 'BREAKERS INBOUND', tone: 'bad' }],
   });
   hud.show({ voice: { name: 'HAWSER', text: 'Keep your heading, Wayfarer, and count your missiles: the next pass takes your shield off.', foe: true, css: '#d99', shape: 'nabla', talk: null, weight: 1 } });
@@ -79,7 +79,7 @@ function stage() {
     show('.battle', bars);
     $('.battle').classList.toggle('duel', top === 'duel');
     show('.boss', top === 'boss');
-    if (top === 'boss') { text('.boss-name', 'DREADNOUGHT'); text('.boss-note', 'LAUNCH BAYS SURGING'); show('.boss-tag', true); text('.boss-tag', 'ARMORED · FRENZIED · SEALED 12'); }
+    if (top === 'boss') { text('.boss-name', 'DREADNOUGHT'); text('.boss-note', 'LAUNCH BAYS SURGING'); show('.boss-tag', true); text('.boss-tag', 'ARMORED · SEALED 12'); }
     for (const [side, name, squad] of [['ours', 'COMPACT MERIDIAN CARRIER', ['WREN', 'KITE', 'SABLE', 'TALLOW', 'NIGHTHERON']], ['theirs', 'HEGEMONY MERIDIAN CARRIER', ['KITE', 'NAIL', 'TEAL']]]) {
       const q = `.battle-side.${side}`;
       text(`${q} .battle-name`, top === 'duel' ? 'YOUR SQUADRON' : name);

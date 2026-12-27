@@ -49,6 +49,7 @@ function world(x, y, r, look, [base, shade, mark], to) {
   const disc = node('g', { 'clip-path': `url(#${id})` }, g);
   node('circle', { r, fill: base }, disc);
   if (look === 'band') node('rect', { x: -r, y: -0.12 * r, width: 2 * r, height: 0.42 * r, fill: mark }, disc);
+  if (look === 'belts') for (const [y, h] of [[-0.62, 0.16], [-0.24, 0.3], [0.3, 0.2], [0.68, 0.12]]) node('rect', { x: -r, y: y * r, width: 2 * r, height: h * r, fill: mark }, disc);
   if (look === 'sea') node('path', { d: `M${-r} ${-0.1 * r}Q${-0.4 * r} ${-0.55 * r} ${0.1 * r} ${-0.1 * r}T${r} ${-0.2 * r}V${0.25 * r}Q${0.3 * r} ${0.6 * r} ${-0.2 * r} ${0.25 * r}T${-r} ${0.3 * r}Z`, fill: mark }, disc);
   if (look === 'cap') node('path', { d: `M${-r} ${-0.5 * r}Q0 ${-0.2 * r} ${r} ${-0.5 * r}V${-r}H${-r}Z`, fill: mark }, disc);
   if (look === 'spots') for (const [cx, cy, rx, ry] of [[-0.35, -0.3, 0.26, 0.2], [0.2, 0.35, 0.2, 0.15], [-0.5, 0.35, 0.12, 0.12]]) node('ellipse', { cx: cx * r, cy: cy * r, rx: rx * r, ry: ry * r, fill: mark }, disc);

@@ -1,11 +1,10 @@
-// The bosses' numbers and phases, and ship shapes. A boss (the carrier mothership, the dreadnought or the
-// leviathan) is a hull with parts: separate ships mounted on it. A ship is hit as one sphere (its bounding radius,
+// The bosses' numbers and phases, and ship shapes. A boss (the carrier mothership, the dreadnought or any
+// other) is a hull with parts: separate ships mounted on it. A ship is hit as one sphere (its bounding radius,
 // scaled) unless it has a hull: simple solids in its own frame (see solids.js), the boxes of its plan's `boxes` (each
 // perhaps turned about its upright axis) and the solids of its `solids` (a capital ship's), held in a bounding box that
-// is checked before any solid is. A mounted ship (a turret, a hangar bay, a vent, a body segment or a node) does not fly:
-// each step it is pinned to its mount. A leviathan's segments are laid along its trail (the path its head flew),
-// and its nodes ride on them; an ovarch's glands lie under its plates.
-import { drawnUp } from './lunge.js';
+// is checked before any solid is. A mounted ship (a turret, a hangar bay, a vent) does not fly:
+// each step it is pinned to its mount. An ovarch's glands lie under its plates; a Devilfish's horns, wings and tail stand where its body
+// has them (see devilfishfight.js standRay).
 import { OVARCH_GROWN } from '../gen/shipplan.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { reachesSphere, segmentSphereHit } from './collision.js';
@@ -37,9 +36,7 @@ const LANCE_LONGER = 174;
  * between sweeps, `cooldown`, Infinity while it is not out, passes per sweep, the arc's width in radians and the beams
  * in its fan, `split`), seconds between its racks' missiles (Infinity: none) and what a phase adds to the seconds
  * between its broadsides (`reload`; in its last, its form's `last`); it flies a course too, and in a phase that `closes` it bears down on you for its
- * beam, to that near (see dreadnought.js). The Arsenal's are what its doors go by (see launchdoors.js). The leviathan's: seconds
- * between charges and between its spits (each a tenth shorter for each node it has lost), the spores its tail sheds as a charge starts, and whether it `coil`s round
- * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The
+ * beam, to that near (see dreadnought.js). The Arsenal's are what its doors go by (see launchdoors.js). The
  * Storm Fort's and the Organ's: its range is how far off it lets the player be before it comes after them (stormfortfight.js, organfight.js). The ovarch's: seconds between the
  * shoals it births, between its clutches of eggs, between its acid
  * arrangements and between its bursts, and the part it
@@ -70,11 +67,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.65, cooldown: Infinity, salvo: 9, reload: -1, fire: 2 / 3 }),
     Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 0.5, closes: 420 }),
   ]),
-  leviathan: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),
-    Object.freeze({ at: 0.6, cooldown: 5.5, spores: 0, spit: 5, coil: false, fire: 1, range: 200 }),
-    Object.freeze({ at: 0.3, cooldown: 11, spores: 3, spit: 6, coil: true, fire: 1, range: 75 }),
-  ]),
+  devilfish: Object.freeze([1, 0.6, 0.3].map((at) => Object.freeze({ at, fire: 1 }))), // (devilfishfight.js)
   prism: Object.freeze([
     Object.freeze({ at: 1, lance: 4.5, second: 1.4, fire: 1, range: 420 + LANCE_LONGER }),
     Object.freeze({ at: 0.6, lance: 4, second: 1.3, crystals: 0.8, thin: 3, boost: 7, fire: 1, range: 400 + LANCE_LONGER, shatters: true }),
@@ -132,14 +125,12 @@ export const BOSS_FORMS = {
   ],
   organ: [{ from: 1, fit: 1, hull: 2000, knee: 0.02, free: 0.006, parts: {} }, { from: 8, fit: 1, hull: 4000, knee: 0.019, free: 0.003, parts: {} }, { from: 12, fit: 1, hull: 3600, knee: 0.018, free: 0.0035, parts: {} }], // one hull; no part of it is a guard
 };
-export const SEAT = { pdturret: 0.35, deckgun: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, linewinch: 0.3, sterngate: 0, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, bridge: 0, frame: 0, stormcoil: 0, speargun: 0, organgun: 0, organbay: 0, rail: 0, organsat: 0, hatch: 0, rockets: 0, node: 0.2, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, launcher: 0, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
-export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
-export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
+export const SEAT = { pdturret: 0.35, deckgun: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, linewinch: 0.3, sterngate: 0, hornpeak: 0, sterndrive: 0, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, bridge: 0, frame: 0, stormcoil: 0, speargun: 0, organgun: 0, organbay: 0, rail: 0, organsat: 0, hatch: 0, rockets: 0, rayhorn: 0, raywing: 0, raytail: 0, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, launcher: 0, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+
 
 const Y = new Vector3(0, 1, 0);
 const NOSE = new Vector3(0, 0, -1);
 export const SQRT3 = Math.sqrt(3); // a solid grown by a pad along each of its axes reaches up to this many pads farther out
-const _m = new Matrix4();
 const _q = new Quaternion();
 const _v = new Vector3();
 const _a = new Vector3();
@@ -411,13 +402,12 @@ export function solidContact(ship, solid, p, normal, within = Infinity) {
   return gap;
 }
 
-const UPRIGHT = new Set(['organbay', 'turret', 'deckgun', 'veilmast', 'rack', 'frame', 'hatch', 'rockets', 'stormcoil', 'speargun', 'organgun', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'linewinch', 'node', 'buzzblade', 'gear', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['organbay', 'rayhorn', 'raywing', 'raytail', 'turret', 'deckgun', 'veilmast', 'rack', 'frame', 'hatch', 'rockets', 'stormcoil', 'speargun', 'organgun', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'linewinch', 'node', 'buzzblade', 'gear', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's
  * or a gear's (its axis), a plate's, a gland's, a clamp's, a reflector's or a Reaver's scrap plate's top (+Y), or a hangar bay's, a vent's or a battery's face
- * (-Z), to face along the normal, then `roll`ed about it (radians). A node rides `on` a body segment (its mount is in that part's frame); a body segment
- * (`coil`) lies `dist` back along the host's trail. A saw ring is turned `spin` about its axis past its rest, and
+ * (-Z), to face along the normal, then `roll`ed about it (radians). `on`: a part it rides on, in that part's frame. `joint`: which of a Devilfish's it is, that bends with its body. A saw ring is turned `spin` about its axis past its rest, and
  * the world turns it on in the way of `turn` (1 or -1; 0 holds it). A turret fires at a player
  * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull; below 0, a
  * little under its deck too, and it fires past its hull, never through it: see ai.js turret). An ovarch's
@@ -453,10 +443,10 @@ export const MOST_FREE_PARTS = 3;
 /** Whether `host`'s act `act` is held: a gear of its that drives it is jammed (see the world's jamGear). */
 export const jammed = (host, act) => host.parts.some((p) => p.alive && p.jam > 0 && p.mount.drives === act);
 
-export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, drives = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, roll = 0, detach = false, section = null, shields = null, bay = null, doors = null, door = null, twin = null }) {
+export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, drives = null, joint = null, spin = 0, turn = 0, cone = 0, order = 0, roll = 0, detach = false, section = null, shields = null, bay = null, doors = null, door = null, twin = null }) {
   const n = new Vector3(...normal);
   return {
-    host, kind, on, under, drives, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false, section, shields, bay, doors, door, twin, stage: null,
+    host, kind, on, under, drives, joint, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false, section, shields, bay, doors, door, twin, stage: null,
     rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n).multiply(_t.setFromAxisAngle(NOSE, roll)),
     up: new Vector3(), // the normal in the world, set by pin
   };
@@ -465,61 +455,15 @@ export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], 
 /**
  * Pin a mounted ship to its host: seated on its mount at its rest turn, moving with the host. A part that aims (a
  * turret, a dreadnought's battery) turns its guns on their own mount (see pivots.js), its base staying put.
- * A body segment lies on its host's trail, facing up it, nearer its head as it draws up to lunge (see lunge.js); a node is seated on its segment
- * (pinned after it).
  */
 export function pin(part) {
   const m = part.mount, f = part.flight;
-  if (m.kind === 'coil') {
-    const h = m.host.flight;
-    along(m.host.trail, h.position, m.dist * drawnUp(m.host.ai), f.position, _a);
-    f.quaternion.setFromRotationMatrix(_m.lookAt(f.position, _b.copy(f.position).add(_a), m.up.copy(Y).applyQuaternion(h.quaternion)));
-    f.velocity.copy(h.velocity);
-    return;
-  }
   const h = (m.on ?? m.host).flight;
   m.up.copy(m.normal).applyQuaternion(h.quaternion);
   f.position.copy(m.offset).applyQuaternion(h.quaternion).add(h.position).addScaledVector(m.up, part.radius * SEAT[m.kind]);
   f.velocity.copy(m.vel ?? h.velocity); // its own, of one that moves about its host (organfight.js)
   f.quaternion.copy(h.quaternion).multiply(m.rest);
   if (m.spin) f.quaternion.multiply(_t.setFromAxisAngle(Y, m.spin));
-}
-
-/**
- * A leviathan's trail: the points its head has passed, newest first, each TRAIL_STEP or more from the one before,
- * enough of them to reach `length` back. It starts straight behind the head (along its +Z).
- */
-export function createTrail(flight, length) {
-  const back = _v.set(0, 0, 1).applyQuaternion(flight.quaternion);
-  const points = [];
-  for (let i = 1; i <= Math.ceil(length / TRAIL_STEP) + 1; i++) points.push(flight.position.clone().addScaledVector(back, i * TRAIL_STEP));
-  return { points };
-}
-
-/** The head is at `head`: once it is TRAIL_STEP from the newest point it becomes one, and the oldest goes. */
-export function follow(trail, head) {
-  const pts = trail.points;
-  if (head.distanceTo(pts[0]) < TRAIL_STEP) return;
-  pts.unshift(pts.pop().copy(head));
-}
-
-/**
- * The point `dist` back along the trail from the head at `head` (into `out`), and the way along it toward the
- * head there (into `dir`). Past the trail's end, its last point.
- */
-export function along(trail, head, dist, out, dir) {
-  const pts = trail.points;
-  let from = head, left = dist;
-  for (const to of pts) {
-    const len = from.distanceTo(to);
-    if (len > 1e-9) {
-      dir.copy(from).sub(to).divideScalar(len);
-      if (left <= len) return out.copy(from).addScaledVector(dir, -left);
-      left -= len;
-    }
-    from = to;
-  }
-  return out.copy(from);
 }
 
 /** The radius of a ship with no hull as shots and blasts meet it: its own, or its `hitRadius` (the Switchblade's, by its wings). What it bumps into reads `radius`. */

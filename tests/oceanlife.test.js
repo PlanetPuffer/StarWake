@@ -6,12 +6,14 @@ import * as THREE from 'three';
 import { createSim } from '../src/sim/world.js';
 import { checkModel } from '../scripts/studio/check.js';
 import { createPlanetLife } from '../src/render/planetlife/index.js';
+import { drawnGround } from '../src/render/planetlife/land.js';
 import { PALMS } from '../src/render/planetlife/palms.js';
 import { HOUSE, boat, house, palm, walk, whale } from '../src/render/planetlife/seabodies.js';
 import { BOATS, VILLAGES, along, sailing } from '../src/render/planetlife/seafolk.js';
 import { LOW } from '../src/render/planetlife/shore.js';
 import { LEAP, REST, WHALES } from '../src/render/planetlife/whales.js';
 import { createWater } from '../src/render/water.js';
+import { kept } from './lifekit.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6].map((n) => n * 7919), BODIES = { whale, boat, house, walk, palm };
 const landed = (seed, biome = 'ocean') => createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
@@ -197,7 +199,7 @@ test('palms stand on dry, gentle ground by the sea, clear of targets and rocks, 
       for (let i = 0; i < n; i++) {
         const [px, py, pz, high] = at.slice(i * 4, i * 4 + 4);
         met++;
-        assert.ok(py > PALMS.over[0] - 0.01 && Math.abs(py - terrain.heightAt(px, pz)) < 0.01 && terrain.normalAt(px, pz, up).y > 0.8, `${seed}: a palm in the water or on a steep`);
+        assert.ok(py > PALMS.over[0] - 0.01 && Math.abs(py - drawnGround(terrain).at(px, pz)) < 0.01 && terrain.normalAt(px, pz, up).y > 0.8, `${seed}: a palm in the water or on a steep`);
         assert.ok(high >= PALMS.high[0] && high <= PALMS.high[1]);
         free(sim, px, pz, 0.4, py, py + high, `${seed} a palm`);
         for (const c of sim.clearings) assert.ok(Math.hypot(c.x - px, c.z - pz) > c.r, `${seed}: a palm on what is kept clear`);
@@ -269,7 +271,7 @@ test('lamps shine more as the sun goes, and all it made is freed on leaving', ()
   a.root.traverse((o) => { for (const thing of [o.geometry, o.material]) if (thing) { left.add(thing); thing.addEventListener('dispose', () => left.delete(thing)); } });
   assert.ok(left.size > 12);
   a.life.dispose();
-  assert.deepEqual([left.size, a.root.children.length], [0, 0]);
+  assert.deepEqual([[...left].filter((x) => !kept(x)).length, a.root.children.length], [0, 0]);
 });
 
 test('every body is sound, small, and in nobody\'s red or amber', () => {

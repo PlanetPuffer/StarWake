@@ -48,6 +48,7 @@ test('half a wave, then twenty seconds, then their squadron ahead of you and the
   run(sim, 2, () => sim.phase === 'formup');
   assert.equal(sim.phase, 'formup');
   assert.equal(rivals(sim).length, 0);
+  sim.lit = true;
   run(sim, DUEL.formUp - 0.5);
   assert.equal(sim.phase, 'formup');
   const events = run(sim, 1, () => sim.phase === 'duel');
@@ -55,6 +56,7 @@ test('half a wave, then twenty seconds, then their squadron ahead of you and the
   const p = sim.player.flight.position;
   for (const e of rivals(sim)) assert.ok(e.flight.position.distanceTo(p) > DUEL.range - 150);
   assert.ok(sim.gate.breakOff && sim.gate.hole);
+  assert.ok(!sim.gate.lit, 'the way out is no gate of the road (litgate.js)');
   assert.ok(sim.gate.pos.distanceTo(p) > 700);
   assert.equal(sim.duel.ours.size, 4);
   assert.equal(sim.duel.theirs.size, 5);

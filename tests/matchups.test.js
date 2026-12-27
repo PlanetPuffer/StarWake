@@ -26,10 +26,10 @@ test('every weapon names its kind, and nothing else does', () => {
 
 test('every role has a class, and every breakable structure', () => {
   const want = {
-    light: ['rival', 'dart', 'strafer', 'fork', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'rammer', 'pulser', 'pulsedrone', 'aegis', 'aegisring'],
-    armoured: ['vehicle', 'gunboat', 'anvil', 'carrier', 'dreadnought', 'turret', 'deckgun', 'hangar', 'vent', 'broadside', 'slab', 'rack', 'core', 'bridge', 'arsenal', 'frame', 'hatch', 'rockets', 'ghost', 'nose', 'drive', 'veilmast', 'tailgun', 'plate', 'linewinch', 'sterngate', 'ironmaw', 'capacitor', 'launcher', 'gear', 'maelstrom', 'clamp', 'reflector', 'scavenger', 'buzzsaw', 'buzzblade', 'reaver', 'scrap', 'pdturret', 'terracegun', 'bay', 'engine', 'tether', 'tetherarm', 'truck', 'railcar', 'dropship', 'lampgun', 'commanddrone'],
-    creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'spitter', 'eggsac', 'leviathan', 'coil', 'node', 'needlefin', 'veilwing', 'barbshell', 'ovarch', 'gland', 'skimmer', 'rider', 'husk', 'crawler', 'root'],
-    structure: ['generator', 'walkerknee', 'walkergun', 'walkercore', 'flak', 'fieldgun', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'relay', 'tender', 'stormfort', 'stormcoil', 'speargun', 'stormrod', 'organ', 'organgun', 'organsat', 'organbay', 'prism', 'lancer', 'guard', 'splinter', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'burner', 'breech', 'crescent', 'recoilram', 'droneswarm'],
+    light: ['rival', 'dart', 'strafer', 'grazer', 'fork', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'rammer', 'pulser', 'pulsedrone', 'aegis', 'aegisring'],
+    armoured: ['vehicle', 'gunboat', 'warden', 'anvil', 'carrier', 'dreadnought', 'turret', 'deckgun', 'hangar', 'vent', 'broadside', 'slab', 'rack', 'core', 'bridge', 'arsenal', 'frame', 'hatch', 'rockets', 'ghost', 'nose', 'drive', 'veilmast', 'tailgun', 'plate', 'linewinch', 'sterngate', 'hornpeak', 'sterndrive', 'ironmaw', 'capacitor', 'launcher', 'gear', 'maelstrom', 'clamp', 'reflector', 'scavenger', 'buzzsaw', 'buzzblade', 'reaver', 'scrap', 'pdturret', 'terracegun', 'bay', 'engine', 'tether', 'tetherarm', 'truck', 'railcar', 'dropship', 'lampgun', 'commanddrone'],
+    creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'spitter', 'eggsac', 'devilfish', 'rayhorn', 'raywing', 'raytail', 'needlefin', 'veilwing', 'barbshell', 'ovarch', 'gland', 'skimmer', 'rider', 'husk', 'crawler', 'root'],
+    structure: ['generator', 'walkerknee', 'walkergun', 'walkercore', 'flak', 'fieldgun', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'relay', 'tender', 'stormfort', 'stormcoil', 'speargun', 'stormrod', 'organ', 'organgun', 'organsat', 'organbay', 'prism', 'lancer', 'guard', 'splinter', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'burner', 'breech', 'crescent', 'recoilram', 'droneswarm', 'vigil', 'bombard'],
   };
   const named = Object.values(want).flat();
   assert.deepEqual([...named].sort(), Object.keys(ROLE_STATS).sort(), 'the table covers every role');
@@ -62,7 +62,7 @@ test("each kind's line says what it is strong and weak against", () => {
 });
 
 test('the starting loadout meets nothing below ×1 on a required target, a boss or its parts', () => {
-  const required = ['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'slab', 'rack', 'node'];
+  const required = ['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'devilfish', 'turret', 'hangar', 'vent', 'slab', 'rack', 'raywing'];
   for (const kind of [kindOf('pulse'), kindOf('seeker')]) {
     assert.ok(multiplier(kind, 'shield') >= 1, `${kind} vs shield`);
     for (const role of required) assert.ok(multiplier(kind, ROLE_STATS[role].class) >= 1, `${kind} vs ${role}`);
@@ -73,7 +73,7 @@ test('the starting loadout meets nothing below ×1 on a required target, a boss 
 const guardHull = (role) => Object.values(BOSS_FORMS).flat().find((f) => f.parts[role])?.parts[role].hull;
 
 test('the report: raw damage to kill each role, today and by kind, and the starter never needs more', (t) => {
-  const required = new Set(['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'slab', 'rack', 'node']);
+  const required = new Set(['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'devilfish', 'turret', 'hangar', 'vent', 'slab', 'rack', 'raywing']);
   const toKill = (role, kind) => {
     const { shield, hull = guardHull(role) } = bossStats(role, 1);
     return shield / multiplier(kind, 'shield') + hull / multiplier(kind, ROLE_STATS[role].class);
@@ -275,18 +275,6 @@ test('a warded light ship takes the light entry times the ward, and reads strong
   assert.equal(r.wardedBy, rd.id, 'not warded');
   const slugs = hitsOn(run(rail, 1.5, () => (rhold(), controls(rail, { fire: true }))), r);
   assert.ok(slugs.length > 0 && slugs.every((h) => h.effect === null), 'a warded dart read by the shield entry');
-});
-
-test("a kinetic bolt on a leviathan's segment hurts the head as a creature", () => {
-  const sim = arena();
-  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -300), 'leviathan'));
-  boss.ai.timer = Infinity;
-  const coils = boss.parts.filter((p) => p.role === 'coil');
-  const tail = coils[11].flight.position, dir = tail.clone().sub(coils[10].flight.position).normalize();
-  const before = boss.dmg.hull + boss.dmg.shield;
-  sim.projectiles.spawn({ pos: tail.clone().addScaledVector(dir, 40), vel: dir.clone().multiplyScalar(-800), damage: 60, owner: 'player', life: 1, radius: 0.6, kind: 'slug', pierce: 4, damageKind: 'kinetic' });
-  for (let i = 0; i < 12; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); } // light enough to land in full (see staying.js)
-  close(before - boss.dmg.hull - boss.dmg.shield, 60 * 0.5 * BOSS_ARMOR * 1.5, 1e-6);
 });
 
 test('a structure takes its class entry from a missile, a bolt and a blast', () => {

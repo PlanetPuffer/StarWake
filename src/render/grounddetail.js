@@ -199,6 +199,8 @@ float dnoise(vec3 x) {
     f.z);
 }
 
+float inShade = 0.0;         // how deep in a shadow this is: groundshade.js's to say; and how much more of the sky's light
+float shadeLean = 0.0;       // falls here than on level ground, as a share, for it to read
 vec3 crackGlow = vec3(0.0); // set by groundDetail, added to the emissive light
 float footprint;           // the ground one pixel covers here, in units, set by groundDetail
 
@@ -261,20 +263,24 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
   alongX = dFdx(p); alongY = dFdy(p);
 #endif
 #ifdef WILD
+  if (uSea.z > 0.0 && p.y < uSea.x - uSea.y) return uSeaDeep; // the bed of the deep is one colour, whatever lies there
   vec3 col = relief(base, p, n);
 #else
   vec3 col = mix(base, base * uPatchShade, uPatch.y * smoothstep(0.35, 0.65, dnoise(p / uPatch.x)));
 #endif
+#ifndef WILD
   float steep = smoothstep(0.3, 0.5, 1.0 - n.y);
   if (uStrata.y > 0.0 && steep > 0.0) {
     float band = sin(p.y * 6.2832 / uStrata.x + dnoise(p * 0.02) * 6.0);
     col *= 1.0 + uStrata.y * band * steep * fade(uStrata.x);
   }
-  if (uRipple.w > 0.0 && uFine > 0.5) {
+#endif
+  // (Below, what is worked out from noise is asked for only where it can show.)
+  if (uRipple.w > 0.0 && uFine > 0.5 && n.y > 0.88 && footprint < 0.5 * uRipple.z) {
     float ripple = sin(fract(dot(p.xz, uRipple.xy) / uRipple.z) * 6.2832 + dnoise(p * 0.15) * 3.0);
     col *= 1.0 + uRipple.w * ripple * smoothstep(0.88, 0.96, n.y) * smoothstep(0.3, 0.7, dnoise(p * 0.04)) * fade(uRipple.z);
   }
-  if (uSnow.y > 0.0) {
+  if (uSnow.y > 0.0 && p.y > uSnow.x - 15.0 && n.y > 0.7) {
     float line = uSnow.x + (dnoise(p * 0.03) - 0.5) * 30.0;
     col = mix(col, vec3(0.94, 0.96, 1.0), uSnow.y * smoothstep(line, line + 8.0, p.y) * smoothstep(0.7, 0.85, n.y));
   }
@@ -285,6 +291,9 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     float under = uSea.x - p.y;
     col = mix(col, uSeaShallow, 0.75 * smoothstep(0.0, 1.5, under));
     col = mix(col, uSeaDeep, smoothstep(1.5, uSea.y, under));
+#ifdef WILD
+    bump *= 1.0 - smoothstep(0.4 * uSea.y, uSea.y, under); // smooth by where its colour is one, and no more of it is worked out
+#endif
     float swell = sin(uTime * 1.3 + dnoise(p * 0.15) * 6.2832);
     float band = 1.0 - smoothstep(0.0, 0.8, abs(p.y - uSea.x - 0.25 * swell));
     col = mix(col, vec3(0.92, 0.96, 0.98), uSea.z * band * (0.55 + 0.45 * swell) * smoothstep(0.3, 0.7, dnoise(p * 0.3)) * fade(4.0));
@@ -294,20 +303,23 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     // pixel and dims to match, so far cracks blur into a soft glow instead of flickering dots.
     float width = max(uCrust.y, footprint / uCrust.x);
     float crack = (1.0 - smoothstep(0.0, width, abs(dnoise(p / uCrust.x) - 0.5))) * uCrust.y / width;
-    // Where the ground has gaps, the cracks thin out to nothing over the low stretches of a broad noise (five cracks'
-    // scales across), so they run as lines through the ground (only there is that noise worked out: lava's do not).
-    if (uCrustGaps > 0.0) crack *= smoothstep(uCrustGaps - 0.1, uCrustGaps + 0.1, dnoise(p / (uCrust.x * 5.0) + 7.3));
-    col = mix(col, col * 0.4, crack);
-    // Lit near the liquid out to its reach, and breathing in slow waves through the ground where it pulses (only
-    // there is the breath's noise worked out: lava's cracks do not pulse).
+    if (crack > 0.0) {
+      // Where the ground has gaps, the cracks thin out to nothing over the low stretches of a broad noise (five cracks'
+      // scales across), so they run as lines through the ground (only there is that noise worked out: lava's do not).
+      if (uCrustGaps > 0.0) crack *= smoothstep(uCrustGaps - 0.1, uCrustGaps + 0.1, dnoise(p / (uCrust.x * 5.0) + 7.3));
+      col = mix(col, col * 0.4, crack);
+      // Lit near the liquid out to its reach, and breathing in slow waves through the ground where it pulses (only
+      // there is the breath's noise worked out: lava's cracks do not pulse).
 #ifdef WILD
-    // Where the cracks net the ground a crust breaks up on them, close by.
-    if (uCrustGaps == 0.0 && uFine > 0.5 && footprint < 1.5) crack *= mix(0.25 + 1.5 * smoothstep(0.35, 0.62, LOOK(uRockMap, p, xz, 7.0).b), 1.0, smoothstep(0.3, 1.5, footprint));
+      // Where the cracks net the ground a crust breaks up on them, close by.
+      if (uCrustGaps == 0.0 && uFine > 0.5 && footprint < 1.5) crack *= mix(0.25 + 1.5 * smoothstep(0.35, 0.62, LOOK(uRockMap, p, xz, 7.0).b), 1.0, smoothstep(0.3, 1.5, footprint));
 #endif
-    float breath = 1.0;
-    if (uCrustPulse > 0.0) breath += uCrustPulse * sin(uTime * 1.7 + dnoise(p * 0.02) * 6.2832);
-    crackGlow = uCrustLight.rgb * uCrust.z * crack * breath * (1.0 - smoothstep(uCrust.w, uCrust.w + uCrustLight.w, p.y));
+      float breath = 1.0;
+      if (uCrustPulse > 0.0) breath += uCrustPulse * sin(uTime * 1.7 + dnoise(p * 0.02) * 6.2832);
+      crackGlow = uCrustLight.rgb * uCrust.z * crack * breath * (1.0 - smoothstep(uCrust.w, uCrust.w + uCrustLight.w, p.y));
+    }
   }
+#ifndef WILD
   if (uStreet.z > 0.0) {
     // Asphalt within half an avenue of every block line, its edges softened to the pixel, and a dashed centre line.
     vec2 off = abs(p.xz - uStreet.x * floor(p.xz / uStreet.x + 0.5));
@@ -340,6 +352,7 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
 #endif
     }
   }
+#endif
   if (uGrowth.w > 0.0) {
     // Over the region the ground greens in patches of moss on the level, and in vines streaking down the steep faces
     // (a formation's among them, drawn with the ground's material), never under the liquid.
@@ -379,7 +392,7 @@ export function groundDetail(material, terrain, landmark, fires = null) {
   const { plan } = terrain, uniforms = detailUniforms(terrain, landmark), worn = RELIEF[plan.biome] ? 'WILD' : GROUND_DETAIL[plan.biome].streets ? 'STREETS' : null;
   if (worn) {
     Object.assign(uniforms, worn === 'WILD' ? reliefUniforms(plan) : streetUniforms());
-    material.defines = { ...material.defines, WORN: '', [worn]: '' };
+    material.defines = { ...material.defines, WORN: '', [worn]: '', ...(RELIEF[plan.biome]?.shade && { SHADED: '' }) };
   }
   if (fires) uniforms.uScorch = { value: Array.from({ length: SCORCHES }, () => new THREE.Vector4()) };
   const before = material.onBeforeCompile;
@@ -398,11 +411,18 @@ groundDetail${fires ? ' that burns' : ''}`;
     f = patch(f, '#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = groundDetail(diffuseColor.rgb, vDetailPos, normalize(vDetailNormal));'
       + (fires ? '\n\tdiffuseColor.rgb = scorched(diffuseColor.rgb, vDetailPos);' : ''));
     f = patch(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += crackGlow;');
-    if (worn) f = patch(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-	if (uFine > 0.5) normal = normalize(normal - mat3(viewMatrix) * bump);
-	// Most on the faces, which are what stands in the shade: the level always has the sun, and targets stand out from it.
-	totalEmissiveRadiance += skyFill(diffuseColor.rgb, uFill * (1.1 - 0.35 * vDetailNormal.y));
-	if (uFine > 0.5 && gloss > 0.0) totalEmissiveRadiance += shine(normal, normalize(vViewPosition));`);
+    if (worn) {
+      f = patch(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tif (uFine > 0.5) normal = normalize(normal - mat3(viewMatrix) * bump);\n#ifdef SHADED\n\tif (uFine > 0.5) leanInShade();\n#endif');
+      // Most on the faces, which are what stands in the shade: the level nearly always has the sun, and targets stand out from it.
+      f = patch(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>
+	float fill = uFill * (1.1 - 0.35 * vDetailNormal.y);
+#ifdef SHADED
+	if (uFine > 0.5) totalEmissiveRadiance += thrownBack(diffuseColor.rgb, normal, fill, inShade);
+	else
+#endif
+	totalEmissiveRadiance += skyFill(diffuseColor.rgb, fill);
+	if (uFine > 0.5 && gloss > 0.0) totalEmissiveRadiance += shine(normal, normalize(vViewPosition), inShade);`);
+    }
     shader.fragmentShader = f;
   };
   return {

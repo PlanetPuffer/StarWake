@@ -80,14 +80,16 @@ function place(piece, on) {
  * camera's sight are passed over. The choice is made as the drawing starts, with the camera and the size of window it is
  * drawn with, and undone as it ends: a ship's `visible` is as its owner set it at any other time. Its pieces' places in
  * the world (`matrixWorld`) are those of the last frame it was seen in, so work a point out from the ship's own pose.
+ * `before(renderer, camera)`, if given, is run first: what a world draws into a picture of its own for this one.
  */
-export function passOver(scene, ships) {
+export function passOver(scene, ships, before = null) {
   const passed = [];
   const undo = () => {
     for (const mesh of passed) mesh.visible = true;
     passed.length = 0;
   };
   scene.onBeforeRender = (renderer, _, camera) => {
+    before?.(renderer, camera);
     undo(); // of a drawing that failed part way
     _sight.setFromProjectionMatrix(_view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); // as three takes it
     for (const { mesh } of ships.values()) {

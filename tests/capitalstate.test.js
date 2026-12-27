@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AS_BUILT, CAPITAL_PARTS, FIX_PRICE, IMPROVE_PRICES, LEVELS_MOST, MEND_SECTORS, PART_FLOOR, TOUGHER, WHOLE_PERKS, YOUR_CAPITAL_ODDS, battleEnd, brokenBy, capitalPerks, fixCapital, homeAfter,
-  improveCapital, launchHome, leftBeside, mended, mergeCapitals, nextLevel, partOf, shipIn, withBroken,
+  OWN_PRICE, OWN_UPGRADES, buyOwn, improveCapital, launchHome, leftBeside, mended, mergeCapitals, nextLevel, partOf, shipIn, withBroken,
 } from '../src/sim/capitalstate.js';
 import { createRng } from '../src/core/rng.js';
 import { BATTERY, BAY, COOLANT, EMITTER, ENGINE, NODE, TURRET } from '../src/sim/capitalraid.js';
@@ -62,16 +62,16 @@ test('an undecided battle left is lost with your bar further down than theirs, a
 });
 
 test('a battle lost, or left while losing, breaks all; left even or ahead the defences and the decks, and whatever is down', () => {
-  const home = launched(['engines'], { bays: 1 }), battle = { rival: 'hegemony' };
+  const home = launchHome({ broken: ['engines'], levels: { bays: 1 }, own: ['shelter'] }), battle = { rival: 'hegemony' };
   assert.deepEqual(homeAfter(home, null, { home: { cap: capital(WHOLE) } }), home, 'no battle, no harm');
-  assert.deepEqual(homeAfter(home, battle, mid(99, 50)), { broken: ALL, hit: ALL, lost: true, levels: { bays: 1 } });
-  assert.deepEqual(homeAfter(home, battle, { battleOver: 'won', battleLeft: ['bays'] }), { broken: ['bays', 'engines'], hit: ['bays'], lost: false, levels: { bays: 1 } }, 'what was bought is kept');
-  assert.deepEqual(homeAfter(home, battle, { battleOver: 'lost', battleLeft: ALL }), { broken: ALL, hit: ALL, lost: true, levels: { bays: 1 } });
+  assert.deepEqual(homeAfter(home, battle, mid(99, 50)), { broken: ALL, hit: ALL, lost: true, levels: { bays: 1 }, own: ['shelter'] });
+  assert.deepEqual(homeAfter(home, battle, { battleOver: 'won', battleLeft: ['bays'] }), { broken: ['bays', 'engines'], hit: ['bays'], lost: false, levels: { bays: 1 }, own: ['shelter'] }, 'what was bought is kept');
+  assert.deepEqual(homeAfter(home, battle, { battleOver: 'lost', battleLeft: ALL }), { broken: ALL, hit: ALL, lost: true, levels: { bays: 1 }, own: ['shelter'] });
   const left = mid(200, 100, { home: { cap: capital({ ...WHOLE, [BAY]: [0, 4] }) } });
-  assert.deepEqual(homeAfter(home, battle, left), { broken: ALL, hit: ['bays', 'defences', 'decks'], lost: false, levels: { bays: 1 } });
+  assert.deepEqual(homeAfter(home, battle, left), { broken: ALL, hit: ['bays', 'defences', 'decks'], lost: false, levels: { bays: 1 }, own: ['shelter'] });
   assert.deepEqual(homeAfter(home, battle, mid(200, 100, { home: null })).hit, ['defences', 'decks'], 'left before it had arrived');
   assert.equal(homeAfter(null, battle, left), null, 'no ship of yours');
-  assert.deepEqual(home, launched(['engines'], { bays: 1 }), 'the run before is not touched');
+  assert.deepEqual(home, launchHome({ broken: ['engines'], levels: { bays: 1 }, own: ['shelter'] }), 'the run before is not touched');
 });
 
 test('a run that ends beside it breaks one part still whole, drawn from the run', () => {
@@ -96,10 +96,14 @@ test('its crews mend one part a run, the first in order that was broken before i
   assert.deepEqual(mended(launched([]), 9), []);
 });
 
+/** None of the upgrades only one side's ship has. */
+const NOTHING = { shelter: false, pullback: false, foundry: false, veil: false, oldcodes: false };
+
 test('a broken part changes the numbers it should and no other', () => {
   assert.deepEqual(WHOLE_PERKS, {
     odds: YOUR_CAPITAL_ODDS, orders: { battle: 2, sector: 3 }, flatOrders: false, quick: false, ward: false, service: 1,
     tough: 1, hulls: { bays: 1, defences: 1, engines: 1 }, guards: { plates: false, platforms: false, decoys: false }, crew: { flares: false, drones: false, tug: false }, rails: false, improved: { levels: {}, dark: [] },
+    own: NOTHING,
   });
   const but = (id, over) => assert.deepEqual(capitalPerks({ broken: [id], levels: {} }), { ...WHOLE_PERKS, ...over }, id);
   but('bays', { orders: { battle: 1, sector: 1 }, hulls: { ...WHOLE_PERKS.hulls, bays: PART_FLOOR } });
@@ -211,4 +215,32 @@ test("the save: an old one's ship is whole, a bad one is repaired, a side's wait
   assert.deepEqual(mergeProgress(JSON.parse(JSON.stringify(hurt)), 1).capitals, hurt.capitals);
   assert.deepEqual(chooseSide(hurt, 'hegemony').capitals, hurt.capitals);
   assert.deepEqual(resetProgress(hurt, 2).capitals, {});
+});
+
+test("the upgrades only one side's ship has: bought once each for their price, in either order, for good, with whatever is broken", () => {
+  const p = { ...startingProgress(1), side: 'compact', credits: 2 * OWN_PRICE + 5, capitals: { compact: { broken: ['bays'], levels: { decks: 2 } }, hegemony: { broken: ['decks'] } } };
+  const one = buyOwn(p, 'pullback').progress, both = buyOwn(one, 'shelter').progress;
+  assert.deepEqual([one.credits, one.capitals.compact], [OWN_PRICE + 5, { broken: ['bays'], levels: { decks: 2 }, own: ['pullback'] }]);
+  assert.deepEqual([both.credits, both.capitals.compact.own], [5, ['shelter', 'pullback']], 'in the order they are listed');
+  assert.deepEqual(both.capitals.hegemony, p.capitals.hegemony);
+  for (const [why, from, id] of [['bought', one, 'pullback'], ['short', { ...p, credits: OWN_PRICE - 1 }, 'shelter'], ['no such', p, 'bays'], ['another side', { ...p, side: 'hegemony' }, 'shelter'], ['the Bloom', { ...p, side: 'bloom' }, 'shelter'], ['no side', { ...p, side: null }, 'shelter']]) {
+    assert.deepEqual(buyOwn(from, id), { ok: false }, why);
+  }
+  const later = fixCapital({ ...both, credits: 1e6, warsWon: { compact: 1 } }, 'all').progress;
+  assert.deepEqual(improveCapital(later, 'decks').progress.capitals.compact, { broken: [], levels: { decks: 3 }, own: ['shelter', 'pullback'] }, 'a fix and an improvement keep them');
+  assert.deepEqual(buyOwn({ ...startingProgress(1), side: 'compact', credits: OWN_PRICE }, 'shelter').progress.capitals, { compact: { broken: [], own: ['shelter'] } }, 'a ship with no record');
+});
+
+test('what is saved of them: only what that side is sold, once each; an older save has none, and flies as ever', () => {
+  assert.deepEqual(OWN_UPGRADES, { compact: ['shelter', 'pullback'], hegemony: ['foundry'], bloom: ['veil', 'oldcodes'] });
+  assert.deepEqual(mergeCapitals({ compact: { own: ['pullback', 'shelter', 'pullback', 'x'] }, hegemony: { own: ['shelter'] } }), { compact: { broken: [], own: ['shelter', 'pullback'] } });
+  assert.deepEqual(mergeCapitals({ hegemony: { own: ['foundry'] }, bloom: { broken: ['bays'], levels: { bays: 2 }, own: ['oldcodes', 'foundry'] } }), { hegemony: { broken: [], own: ['foundry'] }, bloom: { broken: [], own: ['oldcodes'] } }, 'the ark has no parts to keep');
+  const ark = buyOwn({ ...startingProgress(1), side: 'bloom', credits: OWN_PRICE }, 'veil').progress;
+  assert.deepEqual(mergeProgress(JSON.parse(JSON.stringify(ark)), 1).capitals, { bloom: { broken: [], own: ['veil'] } }, 'and what it was sold is saved');
+  for (const own of [null, 'shelter', {}, [], [7]]) assert.deepEqual(mergeCapitals({ compact: { own } }), {}, JSON.stringify(own));
+  const old = { compact: { broken: ['decks'], levels: { bays: 2 } } };
+  assert.deepEqual(mergeCapitals(old), old);
+  assert.deepEqual(shipIn(old, 'compact').own, []);
+  assert.deepEqual(capitalPerks(launchHome(shipIn(old, 'compact'))).own, NOTHING);
+  assert.deepEqual(capitalPerks(launchHome({ broken: ['bays', 'decks'], levels: {}, own: ['pullback'] })).own, { ...NOTHING, pullback: true }, 'nothing broken puts them to sleep');
 });

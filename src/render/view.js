@@ -24,9 +24,12 @@ import { createCapitalFight } from './capitalfight.js';
 import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
 import { createGate } from './gate.js';
-import { beaconShapes, createFirstBeacon, createRoadBeacon } from './gatebeacon.js';
+import { beaconShapes, createFirstBeacon } from './firstbeacon.js';
+import { createDrones, droneShapes } from './drones.js';
+import { createHullLight, hullShapes } from './livinghull.js';
 import { createSnareView } from './snare.js';
 import { createWalkerView } from './walkerview.js';
+import { createShadowCasters } from './shadowcasters.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
 import { createCruiserFight } from './cruiserfight.js';
@@ -36,6 +39,8 @@ import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, drawIn, openBehind, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
 import { createSurfaceWorld, sunDirection } from './surface.js';
+import { createGasWorld } from './gasgiant/world.js';
+import { GAS } from '../gen/terrain.js';
 import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
 import { createHazards } from './hazards.js';
@@ -48,7 +53,7 @@ import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
-import { breakAt } from '../sim/base.js';
+import { breakAt, placeOf } from '../sim/base.js';
 
 const BOOST_SMOOTH = 6;
 const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
@@ -156,15 +161,15 @@ export function* buildView(sim, gfx, base = null) {
   const root = new THREE.Group();
   scene.add(root);
 
-  const world = base ? standIn(base, root, scene) : sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
+  const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
-  const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
+  const hazards = sim.hazards && !sim.hazards.bolt ? createHazards(sim, root, scene) : null;
   const burners = sim.landing ? createBurnerFlames(sim, root, sim.landing.most) : null;
   const weather = sim.terrain && !base ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust, your base neither
   if (weather) root.add(weather.object);
   yield;
-  const actors = yield* buildActors(sim, root);
+  const actors = yield* buildActors(sim, root, world.shade ?? null);
   yield;
   const { effects, poseOf } = actors;
   if (sim.space) yield* bakeStormNoise();
@@ -176,7 +181,7 @@ export function* buildView(sim, gfx, base = null) {
     else wake?.hide();
   };
   if (sim.smoke && sim.enemies.some((e) => e.role === 'smokegun')) yield* smoke.ready();
-  passOver(scene, actors.ships);
+  passOver(scene, actors.ships, world.before);
   yield;
   const capitals = createCapitals(sim, root, effects), guards = createCapitalGuards(root), crewLook = createCrewLook(root, effects);
   if (sim.yours.crew.drones) readyCrew(sim.ship.side, ['drone']);
@@ -188,8 +193,15 @@ export function* buildView(sim, gfx, base = null) {
   const gate = createGate();
   root.add(gate.object);
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
-  yield* beaconShapes();
-  const beacon = base && !sim.baseFight ? null : sim.mission?.kind === 'beacon' ? createFirstBeacon(sim, root, gate) : createRoadBeacon(sim, root);
+  const casters = world.shade ? createShadowCasters(sim, world.shade, actors.meshOf, actors.standing) : null;
+  if (landmark) world.shade?.cast(landmark.object);
+  const lighting = sim.mission?.kind === 'beacon';
+  if (lighting) yield* beaconShapes();
+  const beacon = lighting ? createFirstBeacon(sim, root, gate) : null;
+  yield* droneShapes();
+  yield* hullShapes(sim);
+  const drones = base ? null : createDrones(sim, root, (ship) => actors.meshOf(ship)), hullLight = createHullLight(sim, root);
+  yield;
   const snare = sim.snare ? createSnareView(sim, root) : null;
   if (snare) yield* snare.build();
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
@@ -239,8 +251,7 @@ export function* buildView(sim, gfx, base = null) {
     smoke?.handle(ev);
     switch (ev.type) {
       case 'gateOpen':
-        gate.show(sim.gate);
-        beacon?.open(ev, time);
+        gate.show(sim.gate, time);
         break;
       case 'closeCall': closeRoll.kick(ev.side); break;
       case 'pickup': {
@@ -259,14 +270,21 @@ export function* buildView(sim, gfx, base = null) {
   root.add(swatches.object, kit, gun);
   yield;
 
-  let drawnBroken = 0, redrawing = null; // over your base in a fight: how much of what has broken is drawn so, and its drawing under way, a step a frame
+  let drawnBroken = 0, redrawing = null, parked = -1; // over your base in a fight: how much of what has broken is drawn so, and its drawing under way, a step a frame
   function drawBroken() {
     const { broken } = sim.baseFight;
     if (!redrawing && drawnBroken < broken.length) {
-      redrawing = base.showing(broken.reduce(breakAt, base.state));
+      redrawing = base.showing(broken.filter((at) => placeOf(at) !== 'ship').reduce(breakAt, base.state)); // (a ship shot down is not at its berth)
       drawnBroken = broken.length;
     }
-    if (redrawing?.next().done) redrawing = null;
+    if (redrawing?.next().done) {
+      redrawing = null;
+      parked = -1;
+    }
+    const { ships } = sim.baseFight;
+    if (parked === ships.changed) return;
+    parked = ships.changed;
+    base.standing(ships.stands);
   }
 
   let early = []; // the events of `settle`, for the first frame to return
@@ -316,10 +334,14 @@ export function* buildView(sim, gfx, base = null) {
     drawWake(alpha);
     burners?.update(time);
     walker?.sync(dt, time, gfx.quality, camera.position);
-    world.update(time, camera, gfx.quality, hazards?.dust);
+    casters?.sync(gfx.quality);
+    world.update(time, camera, gfx.quality, hazards?.dust, alpha);
+    casters?.lay(gfx.quality);
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
+    hullLight?.update(time);
+    drones?.sync(time, dt, camera);
     gfx.renderer.toneMappingExposure = beacon?.update(time) ?? 1; // the picture brightens a moment as the beacon fires
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
     pickups.sync(sim.pickups, time);
@@ -342,6 +364,7 @@ export function* buildView(sim, gfx, base = null) {
     mesh.position.copy(player.flight.position).addScaledVector(heading, jump.pull);
     mesh.quaternion.copy(player.flight.quaternion);
     mesh.userData.setEngines(FLAME.boost);
+    actors.tow(dt);
     if (!jump.calm) boostT += (1 - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
     updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov, sim.ship.id);
     if (base && gone < LEAVE_TIME) stillCamera((gone += dt) / LEAVE_TIME);
@@ -351,6 +374,8 @@ export function* buildView(sim, gfx, base = null) {
       spaceEvents.update(time, gfx.quality);
       gate.update(time);
       beacon?.update(time);
+      hullLight?.update(time);
+      drones?.sync(time, dt, camera);
       actors.draw(dt, camera, gfx.renderer.domElement.height);
     } else if (!alone) {
       alone = true;
@@ -379,9 +404,11 @@ export function* buildView(sim, gfx, base = null) {
     *settle() {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
-      if (sim.crescentDue) crescent.ready();
+      if (sim.cruiserDue === 'crescent') crescent.ready();
+      else if (sim.cruiserDue) yield* cruisers.prepare(sim.cruiserDue);
       yield* actors.read(gfx.quality);
       beacon?.ready();
+      gate.ready();
       early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST, true);
     },
     /** A city surface redrawn in the next palette (a debug key); nothing elsewhere. */
@@ -414,7 +441,7 @@ export function* buildView(sim, gfx, base = null) {
     setWarp() {
       warping = true;
       forwardOf(sim.player.flight.quaternion, heading);
-      overTunnel(actors.meshOf(sim.player));
+      for (const o of actors.yours()) overTunnel(o);
     },
     /**
      * `aimQuaternion` is the player's aim frame: the camera looks along it, shaken by `shake` (0 to 1). `jump` is how a
@@ -439,7 +466,9 @@ export function* buildView(sim, gfx, base = null) {
         hazards?.update(0, time, camera, gfx.quality);
         smoke?.update(0, time, camera, gfx.quality);
         burners?.update(time);
+        casters?.sync(gfx.quality);
         world.update(time, camera, gfx.quality, hazards?.dust);
+        casters?.lay(gfx.quality);
         world.bend?.(actors.bends);
         deadShip?.sync(camera, gfx.quality, time);
         spaceEvents.update(time, gfx.quality);
@@ -466,6 +495,8 @@ export function* buildView(sim, gfx, base = null) {
       burners?.dispose();
       walker?.dispose();
       beacon?.dispose();
+      drones?.dispose();
+      hullLight?.dispose();
       weather?.dispose();
       swatches.dispose();
       kit.userData.dispose();

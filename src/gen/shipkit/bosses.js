@@ -7,6 +7,8 @@ import { GUARD, GUARD_RADIUS, anvil, fork } from '../warships/organguards.js';
 import { LAUNCHER_REACH, REACH, drawIronmaw, drawLauncher, gunMount, ironmawSoot } from '../warships/ironmaw.js';
 import { TENDER_REACH } from '../beaconplan.js';
 import { drawTender } from './beacon.js';
+import { drawLivingHull } from './livinghull.js';
+import { HULL_REACH } from '../hullplan.js';
 import { capacitorBank } from './shelf.js';
 
 const TAU = 2 * Math.PI;
@@ -54,9 +56,9 @@ function mawvent(k) {
 }
 
 /** What draws each (raiders.js drawRaider). */
-export const BOSS_DRAW = { ironmaw, launcher, capacitor, pulser, gear, mawvent, fork, anvil, beacontender: drawTender }; // …and an Organ's two guards, and the story's beacon tender
+export const BOSS_DRAW = { ironmaw, launcher, capacitor, pulser, gear, mawvent, fork, anvil, beacontender: drawTender, livinghull: drawLivingHull }; // …and an Organ's two guards, and the story's beacon tender and living hull
 /** Each one's radius, as it is drawn. */
-export const DRAWN = Object.freeze({ ironmaw: 120, launcher: LAUNCHER_REACH * U, capacitor: 6.5, pulser: 3.9, gear: 5.5, mawvent: 6.9, fork: GUARD_RADIUS.fork / GUARD.fork, anvil: GUARD_RADIUS.anvil / GUARD.anvil, beacontender: TENDER_REACH });
+export const DRAWN = Object.freeze({ ironmaw: 120, launcher: LAUNCHER_REACH * U, capacitor: 6.5, pulser: 3.9, gear: 5.5, mawvent: 6.9, fork: GUARD_RADIUS.fork / GUARD.fork, anvil: GUARD_RADIUS.anvil / GUARD.anvil, beacontender: TENDER_REACH, livinghull: HULL_REACH });
 /** The parts of each host that are drawn here under another name than their role's: other bosses carry them too, drawn as they were. */
 export const HOSTED = Object.freeze({ ironmaw: { vent: 'mawvent' } });
 /** Where each one's gun mounts stand, in its plan's order. */

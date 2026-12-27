@@ -4,7 +4,7 @@
 // A scene: { words, seconds, set(), fly(u), eye(u), at(u), up(), hud: 'comms', seat: true, rigid: true, cut: true, fov }. `set`
 // runs once; then each frame `fly` (your ship), `eye` and `at` (the camera's place and what it looks at), with `u` the
 // scene's share gone, 0 to 1. `fly` may be left out (your ship parked far off). `seat`: the pilot's own camera and HUD,
-// no `eye` or `at`. `hud: 'comms'` shows the comms. `rigid`: the camera looks straight where `at` says (else it eases
+// no `eye` or `at` (`hud: false`: its camera alone). `hud: 'comms'` shows the comms. `rigid`: the camera looks straight where `at` says (else it eases
 // there); `cut`: it eases, but jumps to a target over 150 away.
 import { fillTerritory } from '../../src/sim/territory.js';
 
@@ -19,11 +19,12 @@ const turned = (to, up = v(0, 1, 0)) => f.quaternion.clone().setFromRotationMatr
 
 // ---------- getting the game to a state ----------
 const taken = () => { sim = sw.sim; f = sim.player.flight; fight = sim.baseFight; sim.invincible = true; };
+const OWN_TRACKS = ['tractor', 'afterburner', 'plating', 'workshop', 'baffles', 'hangar', 'mounts', 'loaders']; // each ship reads its own: without it a figure of its flight is no number
 /** From the next sector on you fly `ship` with these at level 5 (secondaries and modules in their slots), for `side` (null: none). */
 export function inShip(ship, { primary = 'pulse', secondaries = ['seeker'], shield = 'standard', modules = [], side = null } = {}) {
   const { progress, run } = sw, at = (id) => (id ? { id, level: 5 } : null);
   for (const id of [primary, shield, ...secondaries, ...modules]) progress.items[id] = 5;
-  if (ship === 'starwake') { progress.voyage.ship = true; run.given = true; } else progress.fleet[ship] ??= progress.fleet.wayfarer;
+  if (ship === 'starwake') { progress.voyage.ship = true; run.given = true; } else progress.fleet[ship] ??= { ...progress.fleet.wayfarer, tracks: { ...Object.fromEntries(OWN_TRACKS.map((t) => [t, 0])), ...progress.fleet.wayfarer.tracks } };
   Object.assign(run, { ship, side, hull: null });
   progress.side = side;
   run.loadouts = { ...run.loadouts, [ship]: { primary: at(primary), secondarySlots: 4, secondaries: secondaries.map(at), shield: at(shield), moduleSlots: 3, modules: modules.map(at), consumables: [null, null, null], abilities: {} } };
@@ -44,6 +45,14 @@ export function planet(biome, { n = 9, ...changes } = {}) {
   if (sw.sim.terrain?.plan.biome !== biome) throw new Error(`no ${biome} planet`);
   taken();
 }
+/** Down over the gas giant (Tab+Enter): a sector's surface, its works manned. */
+export function gasGiant(changes = {}) {
+  sector(9, changes);
+  for (const [code, down] of [['Tab', true], ['Enter', true], ['Enter', false], ['Tab', false]]) key(code, down);
+  if (sw.sim.terrain?.plan.biome !== 'gas') throw new Error('no gas giant');
+  taken();
+  sw.advance(1 / 60);
+}
 /** Great walker `id` on a planet of `biome`, or where that has no beat for it, on a desert; the rest as planet's. */
 export function walker(biome, { id = 'siege', ...changes } = {}) {
   planet(biome, changes);
@@ -54,11 +63,32 @@ export function walker(biome, { id = 'siege', ...changes } = {}) {
   }
   if (sim.walker?.id !== id) throw new Error(`no ${id}`);
 }
-/** The attack on your base, on the ground at Cairn, by the other navy or `by`. */
-export function attackBase({ n = 12, seed = 4242, by = null } = {}) {
+/** The attack on your base, on the ground at Cairn, by the other navy or `by`; `how` it stands, one of render/base/showing.js BASE_STATES. */
+export function attackBase({ n = 12, seed = 4242, by = null, how = 'fight' } = {}) {
   sector(n, { sectorSeed: seed });
-  if (!sw.attackBase('fight', by)) throw new Error('no attack on the base');
+  if (!sw.attackBase(how, by)) throw new Error('no attack on the base');
   taken();
+}
+/** Cairn at peace as you take off: your base in `state` (render/base/showing.js), your ship in the air over it. Keep it under 500 high, or it is in the cloud. */
+export function overCairn(state = 'full') {
+  sw.showBase(state, 'strip');
+  document.querySelector('.dock-launch').click();
+  for (let t = 0; sw.takeoff?.phase !== 'air'; t++) { if (t > 60) throw new Error('never took off'); sw.advance(0.5); }
+  taken();
+}
+/** `seconds` later for what only the view moves: Cairn's traffic, birds and water. */
+export const later = (seconds) => sw.view.frame(seconds, 1, f.quaternion);
+/** Cairn's movers as its glows have them: the time, and the picture of their ways (src/render/base/movers.js). */
+const movers = () => { let light = null; sw.gfx.scene.traverse((o) => { if (o.name === 'glows') light = o.material.uniforms; }); return { time: light.uTime.value, data: light.uWays.value.image.data, wide: light.uWays.value.image.width, deep: light.uWays.value.image.height }; };
+/** On to second `s` of the round of Cairn's traffic (`tests/tools/cairntraffic.mjs --when`), `round` seconds long. */
+export const roundAt = (s, round = 768) => later((((s - movers().time) % round) + round) % round);
+/** The mover that is nearest to `at` ([x, y, z]) at second `s` of its round, and where it is as it goes: a function giving a Vector3. */
+export function moverBy(at, s) {
+  const KEYS = 256, { data, wide, deep } = movers(), how = (row) => data.subarray((row * wide + KEYS * 2) * 4, (row * wide + KEYS * 2) * 4 + 4);
+  const place = (row, time = movers().time) => { const [period, phase, , all] = how(row), u = (((time / period + phase) % 1) + 1) % 1 * all, i = Math.floor(u), key = (k) => { const j = k % all, p = ((row + Math.floor(j / KEYS)) * wide + (j % KEYS) * 2) * 4; return v(data[p], data[p + 1], data[p + 2]); }; return key(i).lerp(key(i + 1), u - i); };
+  let best = 0, least = Infinity;
+  for (let row = 0; row < deep; row += how(row)[3] / KEYS) { const far = how(row)[3] > KEYS ? place(row, s).distanceTo(v(...at)) : Infinity; if (far < least) { least = far; best = row; } }
+  return () => place(best);
 }
 /** Boss `role` (maelstrom, stormfort, ghost, ...) ahead of you in space. */
 export function boss(role, { n = 12, ahead = 400, ...changes } = {}) {
@@ -227,9 +257,10 @@ export function roll(scenes, rate) {
       if (airless) clearAir(false);
       sw.input.fire = false;
       say(c.words ?? '');
-      document.body.dataset.film = c.seat ? 'on' : c.hud ?? '';
+      const hud = c.seat && c.hud !== false;
+      document.body.dataset.film = hud ? 'on' : c.hud || '';
       c.set();
-      Object.assign(words.style, c.seat ? { top: `${c.top ?? (sw.sim.boss ? 92 : 84)}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD, a boss's bar on it; a battle's bars are taller: its scene says `top`)
+      Object.assign(words.style, hud ? { top: `${c.top ?? (sw.sim.boss ? 92 : 84)}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD, a boss's bar on it; a battle's bars are taller: its scene says `top`)
       sw.loop.setPaused(true);
       look(c, 0, true);
     },

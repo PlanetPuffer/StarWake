@@ -25,15 +25,15 @@ export const TENDRIL = { slack: 20, hurt: 0.5, light: 0.6, heavy: 1.5, fed: 1.5 
  * tests/tools/sideships.mjs sim --ship grafter`), for what they do beside your own gun.
  */
 export const STOLEN = {
-  repeater: { from: ['dart', 'strafer'], worth: 1, every: 0.5, damage: 1.25, reach: 300, speed: 600, spread: 6 },
+  repeater: { from: ['dart', 'strafer', 'grazer'], worth: 1, every: 0.5, damage: 1.25, reach: 300, speed: 600, spread: 6 },
   lance: { from: ['sniper', 'aegis'], worth: 2, every: 5, damage: 6.2, near: 200, reach: 600 },
-  cannon: { from: ['gunboat', 'tether', 'reaver'], worth: 3, every: 2.5, damage: 11.5, reach: 450, speed: 450, spread: 6 },
+  cannon: { from: ['gunboat', 'warden', 'tether', 'reaver'], worth: 3, every: 2.5, damage: 11.5, reach: 450, speed: 450, spread: 6 },
   launcher: { from: ['frigate'], worth: 3, every: 8, damage: 8, reach: 600, speed: 190, missiles: 2, turnRate: 2.6, life: 5 },
 };
 export const STOLEN_KINDS = Object.freeze(Object.keys(STOLEN));
 const CARRIED = new Map(STOLEN_KINDS.flatMap((kind) => STOLEN[kind].from.map((role) => [role, kind])));
 /** The ships the tendril has off in TENDRIL.light: the fighters. */
-const LIGHT = new Set(['dart', 'strafer', 'sniper']);
+const LIGHT = new Set(['dart', 'strafer', 'grazer', 'sniper']);
 /** A stolen gun's shot's `source` (see projectiles.js): no ship's id, so the world can tell it from your own gun's. */
 export const RACK_SOURCE = -4;
 /** The most stolen guns a ship wears. */

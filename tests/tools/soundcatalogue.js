@@ -14,8 +14,8 @@ import { JUMP } from '../../src/render/jumpbeats.js';
 import { ABILITY_IDS, ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS } from '../../src/sim/arsenal.js';
 import { FLANK } from '../../src/sim/batteries.js';
 import { CAPITAL_ARRIVAL } from '../../src/sim/capital.js';
-import { GEYSER_TELL, GUST_TELL } from '../../src/sim/hazards.js';
-import { LUNGE } from '../../src/sim/lunge.js';
+import { BOLT_TELL, GEYSER_TELL, GUST_TELL } from '../../src/sim/hazards.js';
+import { RAY } from '../../src/sim/devilfishattacks.js';
 import { SWARM } from '../../src/sim/droneswarm.js';
 import { BURST } from '../../src/sim/ovarch.js';
 import { STOLEN } from '../../src/sim/rack.js';
@@ -23,7 +23,7 @@ import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
 import { WING_GUN } from '../../src/sim/wing.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing', 'cut'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -141,7 +141,6 @@ const warnings = () => [
   twice('Warnings', 'A shell coming in', 'A shell falls toward its marked ring', 'shellWarn'),
   twice('Warnings', 'A big attack coming', 'A boss’s attack or a sniper’s aim (as long as the wait), or your own mortar strike’s mark', 'tell', 1.6),
   twice('Warnings', 'An ovarch’s sac about to burst', 'An ovarch’s sac swells, or a nest burns', 'sacTell', BURST.tell),
-  twice('Warnings', 'A leviathan about to lunge', 'A leviathan gathers itself to lunge, or an Ironmaw its spit', 'lungeTell', LUNGE.tell),
   twice('Warnings', 'A blade spinning up', 'An Ironmaw’s launcher feeds a blade into its mouth', 'bladeShriek'),
   twice('Warnings', 'A blade thrown', 'A blade leaves an Ironmaw’s launcher', 'bladeClack'),
   twice('Warnings', 'A bow opening', 'An Ironmaw’s bow parts and its intake pulls', 'bowDraw'),
@@ -153,6 +152,9 @@ const warnings = () => [
   twice('Warnings', 'A Prism locking together', 'Its three ships fly together', 'lockingUp', 5),
   twice('Warnings', 'A gust coming', 'On a planet with strong winds: air climbing, and the gust as it stops', 'gustTell', GUST_TELL),
   twice('Warnings', 'The ground about to open', 'On a planet: a fire vent near you is about to burst, or rocks near you are about to fall', 'groundTell', GEYSER_TELL),
+  twice('Warnings', 'A bolt gathering', 'Over a gas giant: the cloud glows where lightning is about to stand', 'boltTell', BOLT_TELL),
+  twice('Warnings', 'A bolt striking', 'Over a gas giant: that lightning', 'boltStrike'),
+  twice('Warnings', 'Too deep', 'Deep in a gas giant’s cloud, once a second: climb', 'tooDeep'),
   twice('Warnings', 'You lose a ship of your own side', 'A squadmate or a ship you guard is lost', 'lost'),
   twice('Warnings', 'A boss sealing its hull', 'A boss’s hull seals for a while', 'bossSeal'),
   twice('Warnings', 'The gate opens', 'The gate opens, or an objective is done', 'gateChime'),
@@ -277,6 +279,25 @@ const flying = () => [
   twice('Flying', 'Into or out of a planet’s air', 'You cross a planet’s atmosphere (also an Ironmaw’s engines)', 'heatRoar'),
 ];
 
+/** Every attack of a Devilfish: its warning, and what it does. */
+function devilfish() {
+  const { ripple, drill, horns, lance, whip, cross, breach, noose, shears, wrap } = RAY;
+  const one = (name, when, seconds, cues) => entry('The Devilfish', name, when, seconds, cues), each = (from, n, gap, sound) => Array.from({ length: n }, (_, i) => [from + i * gap, sound]);
+  return [
+    one('Ripple', 'A wing’s guns light one by one and stay dark at one, then fire in that order', 2.4, [[0, 'rayLights', ripple.tell, 3], ...each(ripple.tell, 6, ripple.step, 'rayGun')]),
+    one('Drill', 'It rolls in at you, both wings firing', 4.2, [[0, 'rayRolls', drill.tell], ...each(drill.tell, 10, 0.24, 'rayGun')]),
+    one('Horns', 'Its horns swing wide, and shut on you', 2.4, [[0, 'rayOpens', horns.tell], [horns.tell + horns.shuts, 'raySnaps']]),
+    one('Held', 'Its horns have hold of you', 2, [[0, 'raySnaps'], [0, 'rayHolds']]),
+    one('Lance', 'You sit behind its tail: a line follows you, stops, and it fires down it', 3, [[0, 'rayEye', lance.tell, lance.tell - lance.fix], [lance.tell, 'rayLance']]),
+    one('Whip', 'Its tail is drawn back, and lashes a ribbon of fire', 3.6, [[0, 'rayCoils', whip.tell], ...each(whip.tell, 12, 0.15, 'rayLash')]),
+    one('Cross', 'Both wings swing forward, and fire three walls with holes in them', 4.2, [[0, 'rayWings', cross.tell], ...each(cross.tell, cross.walls, cross.apart, 'rayWalls')]),
+    one('Breach', 'It dives under you, and comes up through where you were', 4.4, [[0, 'rayDives', breach.tell, breach.rises]]),
+    one('Noose', 'It draws a ring of fire round you, and the ring shuts', 6, [[0, 'rayBurns', noose.tell], [2, 'rayTightens', noose.tight], [2 + noose.tight, 'rayTight']]),
+    one('Shears', 'A beam from each horn, closing on you', 3.6, [[0, 'rayWhets', shears.tell], [shears.tell, 'rayShears', shears.does]]),
+    one('Its great move', 'It rolls on its side with everything lit, comes at you, and shuts all of itself on where you were', 6, [[0, 'rayCalls', wrap.tell], [wrap.tell + 1, 'rayShuts']]),
+  ];
+}
+
 /** Every sound of the game, one entry a file. */
 export function catalogue() {
   return [
@@ -284,6 +305,9 @@ export function catalogue() {
     run('Your guns', 'Arc caster, leaping on', 'Your arc leaps to the next ship', 4, 0.17, 'arcLeap'),
     twice('Your guns', 'Ricochet gun, a slug glancing off', 'A slug bounces on to another ship', 'ricochet'),
     run('Your guns', 'Ironclad turrets', 'An Ironclad’s turrets fire', 4, 1 / (2 * FLANK.rate), 'turretShot'),
+    run('Your guns', 'Two guns, the Compact’s half', 'The blue gun beside you fires', 4, 1, 'twinShot', 0),
+    run('Your guns', 'Two guns, the Hegemony’s half', 'The amber gun beside you fires', 4, 1, 'twinShot', 1),
+    twice('Your guns', 'Two guns, their blast', 'Both have hit the same enemy', 'twinBlast'),
     run('Your guns', 'Grafter, a stolen Repeater', 'A gun your Grafter has stolen fires', 4, STOLEN.repeater.every, 'stolenShot', false),
     run('Your guns', 'Grafter, a stolen Cannon', 'A cannon your Grafter has stolen fires', 5, STOLEN.cannon.every, 'stolenShot', true),
     twice('Your guns', 'Grafter’s tendril, taking hold', 'Your Grafter takes hold of a gun', 'tendril'),
@@ -303,7 +327,7 @@ export function catalogue() {
     twice('Modules and shields', `${ITEMS.refractor.name} turning a shot back`, 'A bolt is turned back', 'refract'),
     ...hits(),
     entry('Hits', 'A breach leaping from ship to ship', 'A penetration missile’s breach leaps on: a higher ping for each ship', 3, [0, 1.5].flatMap((at) => [0, 1, 2, 3, 4].map((link) => [at, 'breach', link]))),
-    twice('Hits', 'A breach', 'A penetration missile breaches its target (also an ovarch’s or leviathan’s acid, and the Bloom claiming a wreck)', 'breach', 0),
+    twice('Hits', 'A breach', 'A penetration missile breaches its target (also an ovarch’s acid, and the Bloom claiming a wreck)', 'breach', 0),
     twice('Blasts and kills', 'A small burst', 'A rock, a mine or a shell goes off', 'explosion', 0.6),
     twice('Blasts and kills', 'A fighter blowing up', 'A small ship dies', 'explosion', 4),
     twice('Blasts and kills', 'A big ship blowing up', 'A larger ship dies', 'explosion', 12),
@@ -351,6 +375,9 @@ export function catalogue() {
     twice('Blasts and kills', 'A Storm Fort’s coil lost', 'You destroy one of its great coils', 'coilFalls'),
     twice('Blasts and kills', 'A Storm Fort’s bubble bursting', 'The last of its great coils is gone', 'bubbleBursts'),
     twice('Warnings', 'The Crescent coming', 'The Bloom’s cruiser jumps in', 'crescentCalls'),
+    entry('Warnings', 'The Crescent’s thorns', 'A horn lights from its root to its tip, holds, and throws its thorns at you', 2.4, [[0, 'thornsLit'], [1.25, 'thornsThrown']]),
+    entry('Warnings', 'The Crescent’s charge', 'It swings its bow on you, winds up, and comes behind two beams; then it lies spent', 11, [[0, 'crescentTurns'], [3, 'crescentWinds'], [4.8, 'crescentCharges'], [8.4, 'crescentSpent']]),
+    entry('Warnings', 'The Crescent’s own brood', 'With no wreck to haul, three skimmers come out of its stern', 3.6, [[0, 'broodStirs'], [1.6, 'broodOut'], [2.15, 'broodOut'], [2.7, 'broodOut']]),
     twice('Enemy fire', 'The Crescent throwing a line', 'A winch throws its line at a wreck', 'lineThrown'),
     twice('Enemy fire', 'A line taking hold', 'The line has a wreck, and a cage closes round it', 'lineHeld'),
     twice('Hits', 'A line lost', 'You shoot a winch off, and its line parts', 'lineLost'),
@@ -371,6 +398,7 @@ export function catalogue() {
     twice('Warnings', 'An Anvil’s shell due', 'An Organ’s heavy guard is about to throw a shell', 'shellDue'),
     entry('Warnings', 'An Organ’s sound nearing', 'A front of sound comes at you: its hum climbs as it nears', 1.9, Array.from({ length: 8 }, (_, i) => [i * 0.2, 'soundNears', Math.floor(i * 0.75)])),
     twice('Hits', 'Your hull ringing', 'An Organ’s sound goes through your ship', 'hullRings', 1),
+    ...devilfish(),
     twice('Warnings', 'A Ghost fading', 'Its masts latch up, its veil runs down it and its engines go out', 'ghostFades'),
     run('Warnings', 'A Ghost in the dark', 'It hums where it is, while it cannot be seen', 4, 1.2, 'ghostHum'),
     twice('Warnings', 'A Ghost kicking in the dark', 'It fires its cold engines for a moment and leaves a wisp', 'ghostCough'),
@@ -381,6 +409,8 @@ export function catalogue() {
     twice('Warnings', 'A Ghost overshooting you', 'You shook it off, and it goes by you', 'ghostPasses'),
     twice('Blasts and kills', 'A Ghost forced out of the dark', 'You hit it hard enough while it cannot be seen', 'ghostForced'),
     twice('Blasts and kills', 'A Ghost’s end', 'You shoot it down', 'ghostEnds'),
+    twice('Warnings', 'A warden coming up', 'You come within 500 of one, or shoot it, on a planet', 'wardenRises'),
+    entry('Warnings', 'A warden’s lamps', 'Half a second before each of its bursts', 2.2, [[0, 'wardenLamps', 0.5], [1.4, 'wardenLamps', 0.5]]),
     run('World', 'A great walker walking', 'Its feet come down near you, on a planet', 5, 1.1, 'walkerStep'),
     twice('Warnings', 'A great walker turning on you', 'You hit it, or came near it', 'walkerWakes'),
     entry('Warnings', 'A siege gun’s great shell', 'Its gun follows you, stops, and fires down its line', 5.4, [[0, 'walkerLays', 2.6], [1.9, 'walkerStops'], [2.6, 'walkerShot']]),
@@ -390,7 +420,11 @@ export function catalogue() {
     entry('Warnings', 'The Keep’s flak', 'A ring closes where you are going, and shells burst in it', 3, [[0, 'walkerFinds', 1.3], [1.3, 'walkerFlak']]),
     entry('Warnings', 'The Keep’s missiles', 'Its crown opens, and three to five come round after you', 3.6, [[0, 'walkerCrown', 1.5], [1.5, 'walkerSends'], [1.64, 'walkerSends'], [1.78, 'walkerSends']]),
     entry('Warnings', 'The Keep’s wheel', 'All its guns level together, then swing round firing', 5.6, [[0, 'walkerWinds', 1.7], ...Array.from({ length: 30 }, (_, i) => [1.7 + i * 0.1, 'walkerWheel'])]),
-    twice('Blasts and kills', 'One of the Keep’s guns', 'You shoot it out', 'walkerGunOut'),
+    twice('Warnings', 'The gantry turning on you', 'You hit it, or came near it', 'walkerRails'),
+    entry('Warnings', 'The gantry’s beam', 'A line stands to one side of you and stops, then the beam sweeps across', 5, [[0, 'walkerCharges', 2.5], [0.6, 'walkerStops'], [2.5, 'walkerSweeps']]),
+    entry('Warnings', 'The gantry’s curtain', 'You are under its belly: its mouths light, and fire pours from them', 4, [[0, 'walkerBelly', 1.4], [1.4, 'walkerPours']]),
+    entry('Warnings', 'The gantry’s rockets', 'You are before it: its rack opens, and ten come at once', 3.2, [[0, 'walkerRacks', 1.5], ...Array.from({ length: 10 }, (_, i) => [1.5 + i * 0.05, 'walkerRocket'])]),
+    twice('Blasts and kills', 'One of the Keep’s guns, or the gantry’s', 'You shoot it out', 'walkerGunOut'),
     entry('Warnings', 'A great walker stamping', 'You are low near its feet: it draws one up and stamps', 3.4, [[0, 'walkerLifts', 1.3], [1.3, 'walkerStamps']]),
     twice('Warnings', 'A great walker’s hatches', 'You are over its back: two missiles are coming', 'walkerHatches'),
     entry('Warnings', 'A great walker’s core letting its fire out', 'You are near its open core', 3, [[0, 'walkerSwells', 1.3], [1.3, 'walkerVents']]),
@@ -404,9 +438,12 @@ export function catalogue() {
     twice('Capital ships', 'A capital ship breaking up', 'A capital ship is destroyed', 'capitalBreaks'),
     entry('Capital ships', 'Your base’s tower falling', 'Cairn is lost: it cracks, then comes down burst by burst', 4, [[0, 'section'], [0, 'lost'], ...Array.from({ length: 14 }, (_, i) => [0.2 + i * 0.22, 'explosion', 2 + (i % 3)])]),
     twice('Capital ships', 'A bay opening to scramble', 'A raided capital ship sends out fighters', 'siren'),
-    twice('Capital ships', 'The Hive-ark arriving', 'The Hive-ark groans as it comes', 'lungeTell', CAPITAL_ARRIVAL),
+    twice('Capital ships', 'The Hive-ark arriving', 'The Hive-ark groans as it comes', 'groan', CAPITAL_ARRIVAL),
     ...arrivals(),
     twice('Ships coming and going', 'A dropship coming down', 'A dropship glides in to land its troops', 'dropship'),
+    twice('Warnings', 'A stalker about to leap', 'It crouches before your wall and its jets light', 'jetsTell', 3.2),
+    twice('Ships coming and going', 'A stalker leaping your wall', 'Its jets kick it over', 'jetLeap'),
+    twice('Ships coming and going', 'A dropship\'s shield failing', 'It is shot through, or let go as the hold opens', 'shieldTears'),
     twice('Ships coming and going', 'A ship jumping away', 'One of your wing, a freighter you guarded, a rescued pilot, a courier or a beaten fleet’s ship leaves', 'departure', 'ship'),
     twice('Capital ships', 'A capital ship jumping away', 'It leaves for hyperspace', 'departure', 'capital'),
     ...yourJump(),

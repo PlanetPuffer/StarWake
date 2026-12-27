@@ -5,31 +5,32 @@
 //   npm run film -- crescent <out> [--seed 77]
 import { engage, f, nose, point, sector, sim, steer, sw, v } from '../kit.js';
 
-let c, foe, seed = 77, been = 0, last = null; // (`last`: what the ship let out, or the wreck a broken winch does)
+export let c; // the one that is here
+let foe, seed = 77, been = 0, last = null; // (`last`: what the ship let out, or the wreck a broken winch does)
 /** A point of the ship's own frame ([right, up, back]), in the world. */
-const its = (x, y, z) => v(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
+export const its = (x, y, z) => v(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
 /** You at `p` of the ship's frame, your nose on `to`, under way with it. */
-function put(p, to, speed = 40) {
+export function put(p, to, speed = 40) {
   f.position.copy(its(...p));
   point(to);
   f.velocity.copy(nose()).multiplyScalar(speed);
 }
 const wreckOn = () => c.lines.find((l) => l.wreck && l.state !== 'out')?.wreck.pos;
-const frames = (seconds, till = () => false) => { for (let i = 0; i < seconds * 60 && !till(); i++) sw.advance(1 / 60); };
+export const frames = (seconds, till = () => false) => { for (let i = 0; i < seconds * 60 && !till(); i++) sw.advance(1 / 60); };
 
 /** Alone with the ship, `seconds` after it has come. */
-function stage(seconds, { keep = false } = {}) {
+export function stage(seconds, { keep = false } = {}) {
   sector(6, { sectorSeed: seed, mix: { kind: 'solo', wing: 0 } });
   sim.killAllEnemies();
   c = sim.callCrescent(v(0, 0, -1));
-  if (!keep) for (const p of c.parts) if (p.kind === 'spit') p.stun = 400; // its spitters quiet, where you are held still
+  if (!keep) for (const p of c.parts) if (p.role === 'pdturret') p.stun = 400; // its spitters quiet, where you are held still
   f.position.copy(its(-900, 300, 0));
   frames(seconds, () => false);
   clear();
   foe = null; been = 0;
 }
 /** Nothing of the wave's own about: only what it wakes. */
-const clear = () => { for (const e of sim.enemies) if (e.alive && !e.mount && !e.woken && e.role !== 'husk' && e !== foe) e.alive = false; };
+export const clear = () => { for (const e of sim.enemies) if (e.alive && !e.mount && !e.woken && e.role !== 'husk' && e !== foe) e.alive = false; };
 /** One of the Hegemony's `role` at `p` of its frame, flying across. */
 const prey = (role, p) => { foe = sim.spawnGroup(role, its(...p), 1, undefined, undefined, { side: 'hegemony' })[0]; return foe; };
 

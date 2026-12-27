@@ -8,6 +8,7 @@
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
 
 import { TENDER_REACH, beaconTenderDesign } from './beaconplan.js';
+import { HULL_REACH, livingHullDesign } from './hullplan.js';
 import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
 import { DROPSHIPS } from './shipkit/dropships.js';
@@ -22,6 +23,7 @@ import { arsenalPlan } from './warships/arsenal.js';
 import { carrierPlan } from './warships/carrier.js';
 import { dreadnoughtPlan } from './warships/dreadnought.js';
 import { WARSHIP_PARTS } from './warships/parts.js';
+import { devilfishPlan } from './warships/devilfish.js';
 import { ghostPlan } from './warships/ghost.js';
 import { ironmawPlan, launcherPlan } from './warships/ironmaw.js';
 import { stormfortPlan } from './warships/stormfort.js';
@@ -39,8 +41,8 @@ export const OVARCH_GROWN = 33;
 
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], starwake: [9.8, 9.8], // there is one
-  dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
-  sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
+  dart: [1.5, 2.5], strafer: [3, 4.5], grazer: [3.2, 3.8], rammer: [2, 3],
+  sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6], warden: [9.6, 10.4],
   pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
   aegis: [4.6, 5.4], aegisring: [1.5, 1.7], // the Compact's own frigate (sidekits.js), a frigate's size; its ring planned at its share (AEGIS_RING)
@@ -52,18 +54,19 @@ export const ROLE_RADIUS = {
   droneswarm: [8, 8], commanddrone: [9, 9], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js)
   stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53], // …the Storm Fort's…
   organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], organsat: [SAT_RADIUS, SAT_RADIUS], organbay: [BAY_RADIUS, BAY_RADIUS], fork: [GUARD_RADIUS.fork, GUARD_RADIUS.fork], anvil: [GUARD_RADIUS.anvil, GUARD_RADIUS.anvil], // …the Organ's…
+  devilfish: [125, 125], rayhorn: [60, 60], raywing: [60, 60], raytail: [60, 60], // …the Devilfish's, its parts sized by the rig that bends them…
   ghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1], // …and the Ghost's, a fighter
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
   // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick,
   // the Bastion's terrace battery on a shelf over its bays, a fire-control node and a coolant line. Its guns are few
-  // and big (the capital raid design, §2). Its guns, and a leviathan's, a maelstrom's and
+  // and big (the capital raid design, §2). Its guns, and a maelstrom's and
   // a dreadnought's small parts, are sized to be seen and hit from attack range (tests/tools/partkill.mjs) and to fit
   // (tests/partsfit.test.js).
   pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [15, 16.5], firenode: [11, 12], coolant: [12, 13], coupling: [15, 16], forge: [22, 24],
-  lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], linewinch: [13, 14], sterngate: [20, 21], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
+  lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], linewinch: [13, 14], sterngate: [20, 21], hornpeak: [12, 13], sterndrive: [15, 16], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
-  barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [3.3, 4],
+  barbshell: [3.2, 4],
   // The ovarch and its parts by the one dial; its plates and glands a little under it, so a bared gland stays clear of
   // the other plates.
   ovarch: [REACH, REACH], plate: [PLATE_R, PLATE_R], gland: [GLAND_R, GLAND_R], // as its hull is drawn (gen/warships/ovarch.js)
@@ -84,6 +87,7 @@ export const ROLE_RADIUS = {
   // The hostile satellites, anchored in space (twice the size they first came at).
   relay: [16, 19], tender: [14, 17],
   beacontender: [TENDER_REACH, TENDER_REACH], // the story's (sim/beacon.js)
+  livinghull: [HULL_REACH, HULL_REACH], // and its second (sim/wound.js)
   freighter: [9.5, 10.5], // the distress call's allied freighter
   dropship: [21, 23], burner: [8, 9.5], // the landing force on a Bloom pilot's own ground: the freighter's hull grown and armoured; the rig it sets down
   station: [44, 48], // your side's station in a defend sector (see sim/defend.js): about four freighters across
@@ -892,6 +896,8 @@ const FLAK_BATTERY_MOUNT = Object.freeze({ yaw: null, pitch: [5 * DEG, 80 * DEG]
 const CARRIER_MOUNT = Object.freeze({ yaw: null, pitch: [6 * DEG, 75 * DEG], rate: [3.2, 1.6], kick: 1 }); // a rocket carrier's spine: round to anywhere as it sets
 const SMOKE_MOUNT = Object.freeze({ yaw: null, pitch: [SMOKE_PITCH, SMOKE_PITCH], stow: SMOKE_PITCH, rate: [1.4, 0], kick: 1 }); // a smoke gun's: one angle, as a mortar's
 const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: [5, 4], kick: 0.2 }); // quick: it turns to each shot it brings down
+export const CRADLE_MOUNT = Object.freeze({ yaw: [-19 * DEG, 19 * DEG], pitch: [-38 * DEG, 65 * DEG], rate: [1.5, 2.4], kick: 0.2 }); // a grazer's two guns, one on either cheek, tipping up together at whoever flies over it
+export const WARDEN_MOUNT = Object.freeze({ yaw: null, pitch: [-8 * DEG, 80 * DEG], rate: [1.6, 1.4], kick: 0.2 }); // a warden's long guns, laid over its plough
 export const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0.2 }); // a deck dome, overhead included: round in about a second
 export const BELLY_MOUNT = Object.freeze({ ...GUNBOAT_MOUNT, up: [0, -1, 0], pitch: [0, 90 * DEG] }); // turned over: level with the belly to straight down
 export const POD_MOUNT = Object.freeze({ yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.15 }); // a frigate's pods: they only kick
@@ -1052,127 +1058,8 @@ function mimicDesign(r) {
   return { design: boulder ? 'boulder' : 'split', parts, engines: [], guns: [] };
 }
 
-const DOWNRIGHT = [-Math.PI / 2, 0, 0]; // a cone turned to point down (UPRIGHT points it up)
-
-/** The turn that points a cone (its tip along -Z) along `d`. */
-const pointing = ([x, y, z]) => [Math.atan2(y, -z), -Math.asin(x / Math.hypot(x, y, z)), 0];
-
-/** How high an ellipsoid hull's top stands at `x`, `z` (its half-sizes `a`, `b`, `c`). */
-const skin = ([a, b, c], x, z) => b * Math.sqrt(Math.max(0, 1 - (x / a) ** 2 - (z / c) ** 2));
-
 /**
- * A leviathan's maw, onto `parts`: fangs down from its upper jaw and up from its lower, two pairs at each of two
- * places along each jaw, and a dark scale down each jaw's flank, laid along its taper.
- */
-function maw(parts, upper, lower) {
-  for (const [jaw, down] of [[upper, true], [lower, false]]) {
-    const [w, h, l] = jaw.size, [, y, z] = jaw.pos, base = z + l / 2;
-    for (const k of [0.38, 0.58]) { // clear of its skull
-      const at = base - k * l, hw = (w / 2) * (1 - k), hh = (h / 2) * (1 - k);
-      for (const x of [hw * 0.75, hw * 0.35]) {
-        parts.push(part('tooth', 'cone', [0.08, 0.08, 0.22], [x, down ? y - hh * 0.8 - 0.06 : y + hh * 0.8 + 0.06, at], { rot: down ? DOWNRIGHT : UPRIGHT, mirror: true }));
-      }
-    }
-    parts.push(part('jawplate', 'sphere', [0.06, h * 0.45, l * 0.55], [w * 0.35 + 0.02, y, base - l * 0.3], { rot: [0, Math.atan2(w / 2, l), 0], mirror: true, material: 'dark' }));
-  }
-}
-
-/**
- * A leviathan's head: a serpent (a long skull with a crest and a ridge, scutes along its brow, swept-back horns, fins
- * swept back from its neck over glowing gill slits, two eyes under heavy brows) or an eel (a rounder head with a frill
- * at its neck fanned with spines, a dorsal spine and ridge, scutes, barbels trailing from its jaws, four eyes and a
- * lit line down each flank). Both have toothed, plated jaws parted on a glowing maw that runs deep. Its body is
- * `body` (12 segments, each a share of the head's radius, tapering to half as wide at the tail) and `nodes` (the
- * segments a glowing node rides), which the world lays out behind it.
- */
-function leviathanDesign(r) {
-  const parts = [];
-  const serpent = r.chance(0.5);
-  const back = [0, Math.PI, 0];
-  if (serpent) {
-    const hull = part('hull', 'sphere', [1.8, 1.5, 2.6], [0, 0, 0]), head = hull.size.map((v) => v / 2);
-    parts.push(hull);
-    const upper = part('jaw', 'cone', [1.1, 0.45, 1.4], [0, 0.25, -1.6], { material: 'accent' });
-    const lower = part('jaw', 'cone', [1.0, 0.4, 1.3], [0, -0.35, -1.5], { material: 'accent' });
-    parts.push(upper, lower);
-    parts.push(spot(0.6, [0, -0.05, -1.25]));
-    parts.push(spot(0.3, [0.55, 0.45, -0.7], { mirror: true }));
-    parts.push(part('horn', 'cone', [0.25, 0.25, 1.2], [0.5, 0.55, 0.9], { rot: back, mirror: true, material: 'accent' }));
-    for (const z of [-0.3, 0.3]) parts.push(part('crest', 'cone', [0.3, 0.3, 0.7], [0, 0.85, z], { rot: UPRIGHT, material: 'accent' }));
-
-    maw(parts, upper, lower);
-    parts.push(spot(0.35, [0, -0.05, -1.65])); // the maw's glow, deep between its jaws
-    parts.push(part('nostril', 'sphere', [0.08, 0.05, 0.1], [0.08, 0.3, -1.95], { mirror: true, material: 'dark' }));
-    parts.push(spot(0.1, [0.22, -0.53, -1.0], { mirror: true })); // lights under its chin
-    parts.push(part('brow', 'sphere', [0.42, 0.12, 0.5], [0.52, 0.52, -0.74], { rot: [0, 0, -0.35], mirror: true, material: 'dark' }));
-    for (const z of [-0.75, 0.8, 1.1]) parts.push(part('ridge', 'cone', [0.14, 0.14, 0.4], [0, skin(head, 0, z) + 0.12, z], { rot: UPRIGHT, material: 'accent' }));
-    for (const z of [-0.35, 0.15, 0.65]) parts.push(part('scute', 'sphere', [0.42, 0.1, 0.4], [0.45, skin(head, 0.45, z) - 0.02, z], { rot: [0, 0, -0.5], mirror: true, material: 'accent' }));
-    parts.push(part('frill', 'cone', [0.05, 0.5, 0.9], [0.62, 0.15, 0.95], { rot: back, mirror: true, material: 'accent' }));
-    parts.push(part('frill', 'cone', [0.05, 0.32, 0.6], [0.55, -0.3, 0.9], { rot: back, mirror: true, material: 'accent' }));
-    for (const z of [0.2, 0.42, 0.64]) parts.push(part('gill', 'sphere', [0.05, 0.3, 0.06], [head[0] * Math.sqrt(1 - (z / head[2]) ** 2) - 0.03, -0.1, z], { mirror: true, material: 'glow' }));
-  } else {
-    const hull = part('hull', 'sphere', [1.6, 1.6, 2.2], [0, 0, 0]), head = hull.size.map((v) => v / 2);
-    parts.push(hull);
-    const upper = part('jaw', 'cone', [1.0, 0.4, 1.2], [0, 0.2, -1.4], { material: 'accent' });
-    const lower = part('jaw', 'cone', [0.9, 0.35, 1.1], [0, -0.3, -1.3], { material: 'accent' });
-    parts.push(upper, lower);
-    parts.push(spot(0.5, [0, -0.05, -1.05]));
-    parts.push(spot(0.22, [0.5, 0.4, -0.6], { mirror: true }), spot(0.22, [0.62, 0.2, -0.3], { mirror: true }));
-    parts.push(part('frill', 'ring', [1.7, 1.7, 0.25], [0, 0, 0.4], { material: 'accent' }));
-    parts.push(part('spine', 'cone', [0.3, 0.3, 1.0], [0, 0.95, 0.2], { rot: UPRIGHT, material: 'accent' }));
-
-    maw(parts, upper, lower);
-    parts.push(spot(0.3, [0, -0.06, -1.4])); // the maw's glow, deep between its jaws
-    parts.push(part('brow', 'sphere', [0.34, 0.1, 0.4], [0.47, 0.56, -0.62], { rot: [0, 0, -0.4], mirror: true, material: 'dark' }));
-    for (const z of [0.7, 0.95]) parts.push(part('ridge', 'cone', [0.16, 0.16, 0.4], [0, skin(head, 0, z) + 0.14, z], { rot: UPRIGHT, material: 'accent' }));
-    for (const z of [-0.4, -0.1, 0.15]) parts.push(part('scute', 'sphere', [0.38, 0.1, 0.3], [0.4, skin(head, 0.4, z) - 0.02, z], { rot: [0, 0, -0.5], mirror: true, material: 'accent' }));
-    // Spines fanned out and back round its frill: one up, one down, and five down each side.
-    for (const deg of [90, -90, 0, 35, 70, -35, -70]) {
-      const a = (deg * Math.PI) / 180, dir = [Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.6];
-      const pos = [Math.cos(a) * 0.85 + dir[0] * 0.35, Math.sin(a) * 0.85 + dir[1] * 0.35, 0.4 + dir[2] * 0.35];
-      parts.push(part('frillspine', 'cone', [0.12, 0.12, 0.7], pos, { rot: pointing(dir), mirror: Math.abs(deg) !== 90, material: 'accent' }));
-    }
-    parts.push(part('barbel', 'cone', [0.05, 0.05, 0.7], [0.42, -0.42, -0.75], { rot: pointing([0.35, -0.45, 0.82]), mirror: true, material: 'accent' }));
-    parts.push(part('barbel', 'cone', [0.05, 0.05, 0.55], [0.5, 0.05, -0.85], { rot: pointing([0.6, -0.2, 0.77]), mirror: true, material: 'accent' }));
-    for (const z of [-0.05, 0.15]) parts.push(spot(0.09, [0.77, -0.15, z], { mirror: true })); // its lit flank line
-  }
-  const body = Array.from({ length: 12 }, (_, i) => ({ size: 0.6 - (0.3 * i) / 11 }));
-  return { design: serpent ? 'serpent' : 'eel', parts, engines: [], guns: [], body, nodes: [2, 5, 8, 11] };
-}
-
-/**
- * One of a leviathan's body segments, its length along Z: ridged (fins out to each side, a row of lights along each
- * flank, scutes in three rows down each flank) or banded (a ring of armour round it, studded and lit down its sides,
- * lights along its belly). Both are lit along the belly, and their detail sits inside their skin's old reach, so a
- * segment fills its radius as it did. Its back is clear for a node.
- */
-function coilDesign(r) {
-  const hull = part('hull', 'sphere', [2, 1.8, 2], [0, 0, 0]), [a, b, c] = hull.size.map((v) => v / 2);
-  const parts = [hull];
-  const ridged = r.chance(0.5);
-  if (ridged) {
-    parts.push(part('fin', 'cone', [0.25, 0.25, 0.4], [0.95, 0, 0.2], { rot: [0, Math.PI / 2, 0], mirror: true, material: 'accent' }));
-    parts.push(spot(0.16, [0.85, -0.35, -0.3], { mirror: true }), spot(0.16, [0.85, -0.35, 0.3], { mirror: true }));
-    // Scutes: overlapping plates in three rows down each flank (none on its back), laid on its skin.
-    for (const deg of [65, 90, 115]) for (const z of [-0.45, 0.45]) {
-      const t = deg * DEG, w = Math.sqrt(1 - (z / c) ** 2), n = Math.atan2(Math.cos(t) / b, Math.sin(t) / a);
-      const pos = [Math.sin(t) * a * w - Math.cos(n) * 0.02, Math.cos(t) * b * w - Math.sin(n) * 0.02, z];
-      parts.push(part('scute', 'sphere', [0.1, 0.34, 0.32], pos, { rot: [0, 0, n], mirror: true, material: 'accent' }));
-    }
-  } else {
-    const band = part('band', 'ring', [2.05, 1.85, 0.3], [0, 0, 0], { material: 'accent' }), [bx, by] = band.size.map((v) => v / 2 * 0.98);
-    parts.push(band, spot(0.2, [0, -0.85, -0.4]), spot(0.2, [0, -0.85, 0.4]));
-    const onBand = (deg) => [Math.sin(deg * DEG) * bx * 0.9, Math.cos(deg * DEG) * by * 0.9, 0];
-    for (const deg of [65, 115]) parts.push(part('stud', 'sphere', [0.1, 0.1, 0.1], onBand(deg), { mirror: true, material: 'dark' }));
-    for (const deg of [140, 165]) parts.push(spot(0.1, onBand(deg), { mirror: true }));
-    parts.push(spot(0.1, onBand(180)));
-  }
-  for (const z of [-0.3, 0.3]) parts.push(spot(0.12, [0.3, -b * Math.sqrt(1 - (0.3 / a) ** 2 - (z / c) ** 2) + 0.02, z], { mirror: true })); // its belly's lights
-  return { design: ridged ? 'ridged' : 'banded', parts, engines: [], guns: [] };
-}
-
-/**
- * A leviathan's weak spot: a glowing bulb in a ring of flesh, petals of flesh round it and glowing veins up it, on a
+ * A weak spot on a cruiser or a capital ship: a glowing bulb in a ring of flesh, petals of flesh round it and glowing veins up it, on a
  * root; or a cluster of lights (five, and four small between them) on stalks, on a mound.
  */
 export function nodeDesign(r) {
@@ -2006,7 +1893,7 @@ const DESIGNS = {
   carrier: [(r, loadout, form = 3) => carrierPlan(form)], turret: [turretDesign], hangar: [hangarDesign],
   deckgun: [WARSHIP_PARTS.deckgun],
   pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [emitterDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
-  lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], linewinch: [capacitorDesign], sterngate: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
+  lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], linewinch: [capacitorDesign], sterngate: [capacitorDesign], hornpeak: [capacitorDesign], sterndrive: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
   dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)
   bridge: [WARSHIP_PARTS.bridge], // the Carrier's
@@ -2015,12 +1902,13 @@ const DESIGNS = {
   stormfort: [() => stormfortPlan()], stormcoil: [WARSHIP_PARTS.stormcoil], speargun: [WARSHIP_PARTS.speargun], stormrod: [WARSHIP_PARTS.stormrod], // the Storm Fort's
   organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], organbay: [WARSHIP_PARTS.organbay], fork: [forkPlan], anvil: [anvilPlan], // the Organ's
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
-  leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
+  devilfish: [() => devilfishPlan()], rayhorn: [WARSHIP_PARTS.rayhorn], raywing: [WARSHIP_PARTS.raywing], raytail: [WARSHIP_PARTS.raytail], // the Devilfish's
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],
   battery: [batteryDesign], fieldgun: [fieldGunDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], popup: [popupDesign], flakbattery: [flakBatteryDesign], rocketcarrier: [rocketCarrierDesign], repairrig: [repairRigDesign], smokegun: [smokeGunDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],
   beacontender: [beaconTenderDesign],
+  livinghull: [livingHullDesign],
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign], dropship: [dropshipDesign], burner: [burnerDesign],
   station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's
   ovarch: [() => ovarchPlan()], plate: [WARSHIP_PARTS.plate], gland: [WARSHIP_PARTS.gland], // the Ovarch's (gen/warships/ovarch.js)
@@ -2037,11 +1925,10 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * about its upright axis when turned) and `mounts` (`{ kind, pos, normal }`: where its parts sit, and which way each
  * faces, with whatever else the mount carries; see createMount); a Reaver's, `slots` (mounts it fills as it goes: its
  * plates, see the world's stepStrips); a dreadnought's or a prism's,
- * `emitter` (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
+ * `emitter` (where its beam starts); a ground target's, `foot` (how
  * far its base sits under its centre); a convoy vehicle's, `deck` (how far over its centre what it carries rides); an ovarch's, `sac` (where its burst goes out from and its brood leaves); an Ironmaw's, `maw` (the point between its
  * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a burner's, `sears` (where its fire leaves, and which way); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
- * (see sim/pivots.js); a ship drawn from the kit, `fitted` (what it carries: gen/shipkit/fit.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
- * taper). `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
+ * (see sim/pivots.js); a ship drawn from the kit, `fitted` (what it carries: gen/shipkit/fit.js). `radius`, if given, is the ship's radius in place of one from the role's range. `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
  * its guards: see sim/world.js spawnGround), from the same draws, so a grown plan is its ungrown one scaled. `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
  * design is sized by how far its parts reach, or by its own `reach` (a
@@ -2062,7 +1949,7 @@ export const planWarshipPart = (rng, kind, radius, design = WARSHIP_PARTS[kind])
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart, strip, thrusters, jetsFor } = built;
+  const { design, engines, boxes, mounts, slots, emitter, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart, strip, thrusters, jetsFor } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2112,7 +1999,6 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(mounts && { mounts: mounts.map((m) => ({ ...m, pos: scale3(m.pos ?? [0, 0, 0], s) })) }),
     ...(slots && { slots: slots.map((m) => ({ ...m, pos: scale3(m.pos, s) })) }),
     ...(emitter && { emitter: scale3(emitter, s) }),
-    ...(body && { body, nodes }),
     ...(foot !== undefined && { foot: foot * s }),
     ...(deck !== undefined && { deck: deck * s }),
     ...(sears && { sears: sears.map(({ at, out }) => ({ at: scale3(at, s), out })) }),

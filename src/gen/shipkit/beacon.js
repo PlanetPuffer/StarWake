@@ -2,7 +2,7 @@
 // tender, which lights the road's beacons, and the gate beacon itself, dead or lit. Both at their size in the world. The
 // tender flies nose -z; the beacon stands with +y up, its middle at the origin and its berth to +z. Its lights are a
 // drawing of their own (drawBeaconLights), each carrying the number of its ring, so the tower lights from the foot up
-// (render/gatebeacon.js).
+// (render/firstbeacon.js).
 import { BEACON_RINGS, BERTH, TENDER_REACH } from '../beaconplan.js';
 import { TAU, beam, loft, ngon, plate, rect, round, run, solid, stack } from './groundparts.js';
 import { engine, hoop, truss } from './raiderparts.js';

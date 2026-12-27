@@ -4,37 +4,43 @@
 // (see render/base.js).
 import { createRng } from '../../core/rng.js';
 import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
+import { ON_PADS } from '../../gen/baseberths.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
-import { L, P, berth, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
+import { lift, spout } from './cliff.js';
+import { berthsIn } from './parked.js';
+import { L, P, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
 import { SECTION, TAU, upright } from './soup.js';
+import { offPlates } from './traffic.js';
 
 const FACING = 0.62, RAIL = 3.4; // the launch rails lie this far either side of the strip's middle
-const BERTHS = ['wayfarer', 'interceptor', 'gunship', 'nightjar']; // what stands on the pads
 
 const levelOf = (thing) => thing?.level ?? 0;
 /** What is owned past which nothing more grows: the last of FILL at its full size. */
 const OWNED_MOST = Math.max(...FILL.map(({ from }) => from)) + 6;
 /** What of `state` (see render/base.js) each piece shows: the pieces' names, each with the part its shapes come from. */
 export function piecesOf(state) {
-  const { lots, walls, spots, tower, pads } = state;
+  const { lots, walls, spots, tower } = state;
   const owned = Math.min(OWNED_MOST, grownBy(state)); // past OWNED_MOST the town is as full as it gets
   const homes = levelOf(Object.values(lots).find((l) => l.id === 'homes'));
   const stands = (zone) => SPOTS.filter((s) => s.zone === zone).map(({ id }) => spots[id] ?? null);
+  const berths = berthsIn(state).map(({ berth, level, broken, mending }) => ({ berth, level, broken: Boolean(broken), mending: Boolean(mending) }));
   // A bridge from the town reaches the wall where its section is whole and at level II or more.
   const reach = SECTIONS.map(({ id }) => levelOf(walls[id]) > 1 && !walls[id].broken);
   return {
     land: {},
+    cliff: {},
     tower: { hurt: Boolean(tower.hurt), armour: levelOf(tower), mending: Boolean(tower.mending) },
     town: { homes, reach, dark: state.dark ?? 0 },
-    yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside'), dark: state.dark ?? 0 },
+    yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside'), berths: berths.slice(ON_PADS), dark: state.dark ?? 0 },
     fill: { owned, dark: state.dark ?? 0 },
-    outside: { outside: stands('outside'), strip: stands('strip'), pads },
+    outside: { outside: stands('outside'), strip: stands('strip'), berths: berths.slice(0, ON_PADS) },
     ...Object.fromEntries(SECTIONS.map(({ id }) => [`wall${id}`, { level: levelOf(walls[id]), broken: Boolean(walls[id]?.broken), mending: Boolean(walls[id]?.mending), on: spots[`w${id}`] ?? null }])),
   };
 }
 
 const DRAW = {
-  land(c, _, free) { cliffs(c, createRng(12), free); slot(c); },
+  land(c, _, free) { cliffs(c, createRng(12), (x, z, w) => free(x, z, w) && offPlates(x, z, w)); slot(c); },
+  cliff(c) { lift(c); spout(c); },
   tower(c, { hurt, armour: level, mending }) {
     spire(c);
     if (level > 1) armour(c, level);
@@ -46,16 +52,18 @@ const DRAW = {
     FILL.forEach(({ x, z, yaw, what, from }, i) => { if (owned >= from) within(c, [x, LEVEL + 0.2, z], yaw, () => TOWN[what](c, i, Math.min(1, 0.6 + (owned - from) / 14))); });
     lightsOut(c, dark);
   },
-  yard(c, { lots, inside, dark }) {
+  yard(c, { lots, inside, berths, dark }) {
     LOTS.forEach((lot, i) => building(c, lot, lots[i], i));
     SPOTS.filter((s) => s.zone === 'inside').forEach((s, i) => stand(c, s, inside[i], i));
+    berths.forEach((b) => atBerth(c, b));
     lightsOut(c, dark);
   },
-  outside(c, { outside, strip, pads }) {
+  outside(c, { outside, strip, berths }) {
     for (const [zone, on] of Object.entries({ outside, strip })) SPOTS.filter((s) => s.zone === zone).forEach((s, i) => stand(c, s, on[i], i + 8));
     PADS.forEach(([x, z], i) => {
-      within(c, [x, topAt(x, z) + 0.4, z], Math.PI / 2, () => { c.s.box([19, 6, 21], [0, -5.4, 0], P.rock, { cut: 3, cap: P.deck }); for (const e of [-1, 1]) { c.s.box([1, 0.4, 14], [e * 8, 0.6, 0], P.edge); c.glow.box([0.6, 0.4, 0.6], [e * 8, 0.8, 8.6], L.lamp); } c.s.lathe([0, 0.7, 0], [[5, 0], [5.8, 0]], P.rose, { seg: 20 }); if (i < pads) berth(c, BERTHS[i], [0, 0.6, 0]); });
+      within(c, [x, topAt(x, z) + 0.4, z], Math.PI / 2, () => { c.s.box([19, 6, 21], [0, -5.4, 0], P.rock, { cut: 3, cap: P.deck }); for (const e of [-1, 1]) { c.s.box([1, 0.4, 14], [e * 8, 0.6, 0], P.edge); c.glow.box([0.6, 0.4, 0.6], [e * 8, 0.8, 8.6], L.lamp); } c.s.lathe([0, 0.7, 0], [[5, 0], [5.8, 0]], P.rose, { seg: 20 }); });
     });
+    berths.forEach((b) => atBerth(c, b));
   },
 };
 /** Piece `name` drawn from `part` of the state (piecesOf): a site (createSite). `free(x, z, w)`: whether the plateau is bare there. */
@@ -80,15 +88,25 @@ function wallWorks(c, { sides }) {
 const lightsOut = (c, dark) => { if (dark) c.s.dim((x, y, z) => hash(Math.round(x / 13) + Math.round(y / 9) * 3, Math.round(z / 13)) < dark); };
 /** Lot `i` with `thing` on it ({ id, level, broken, mending }), or empty. */
 function building(c, { x, z, yaw }, thing, i) {
-  const from = c.s.mark(), lit = c.glow.mark(), leaves = c.vines.mark(), ships = c.ships.length;
+  const from = c.s.mark(), lit = c.glow.mark(), leaves = c.vines.mark();
   within(c, [x, LEVEL + 0.3, z], yaw, () => (thing ? BUILDINGS[thing.id](c, thing.level) : emptyLot(c)));
   if (!thing?.broken) return;
   const h = HIGH[thing.id][thing.level - 1], none = () => -1e6;
-  c.s.wreck(from, (p, q) => LEVEL + 4 + h * Math.max(0, 0.34 + 0.9 * Math.sin(p * 0.21 + i) * Math.cos(q * 0.17) + 0.2 * Math.sin(p * 0.9 + q))); c.glow.wreck(lit, none); c.vines.wreck(leaves, none); c.ships.length = ships;
+  c.s.wreck(from, (p, q) => LEVEL + 4 + h * Math.max(0, 0.34 + 0.9 * Math.sin(p * 0.21 + i) * Math.cos(q * 0.17) + 0.2 * Math.sin(p * 0.9 + q))); c.glow.wreck(lit, none); c.vines.wreck(leaves, none);
   for (const [k, R] of [[0, 15], [1, 10], [2, 11]]) rubble(c, [x + (k ? 13 * Math.cos(k * 2.6 + i) : 0), LEVEL + 3, z + (k ? 13 * Math.sin(k * 2.6 + i) : 0)], R, 5 + 4 * hash(k, i), k + i * 5);
   c.burns.push([x, LEVEL + 5, z, 40]);
   if (thing.mending) within(c, [x, LEVEL + 3, z], yaw, () => scaffold(c, [40, Math.min(26, h * 0.8), 33]));
   else { c.smoke.push([x, LEVEL + 8, z, 1.7]); c.fires.push([x + 5, LEVEL + 6, z + 4, 5]); }
+}
+/** Before a ship at home as many lamps as its level; where a broken one stands, soot and a thin smoke; what the yard is on, in scaffolding. */
+function atBerth(c, { berth: { at: [x, y, z], yaw }, level, broken, mending }) {
+  within(c, [x, y - 1.2, z], yaw, () => {
+    for (let k = 0; k < level && !broken; k++) c.glow.box([0.7, 0.24, 0.7], [(k - (level - 1) / 2) * 1.5, 0.05, 5.2], L.gold);
+    if (mending) scaffold(c, [11, 6, 10]);
+  });
+  if (!broken) return;
+  c.burns.push([x, y - 1, z, 7]);
+  if (!mending) c.smoke.push([x, y, z, 0.32]);
 }
 /** Marked spot `at` with `thing` on it ({ id, level, broken }), or empty. */
 function stand(c, at, thing, i) {

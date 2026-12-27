@@ -642,7 +642,7 @@ test('a shoal of a wave is born circling, as before', () => {
 
 // ---------- its globs drawn ----------
 
-test("its glob draws among the leviathan's globs, each about 7 across", async () => {
+test("its glob is drawn about 7 across", async () => {
   const { Group, Matrix4, Vector3: V } = await import('three');
   const { createEffects } = await import('../src/render/effects.js');
   const { createOrdnanceView } = await import('../src/render/ordnance.js');

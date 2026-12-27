@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { afloat } from './land.js';
-import { crowd, living } from './living.js';
+import { crowd, letGo, living } from './living.js';
 import { createPuffs } from './puffs.js';
 import { whale } from './seabodies.js';
 
@@ -104,6 +104,6 @@ export function createWhales({ terrain, seed, shared, fill, fought, barsNear, fo
       if (mesh.visible) told.send();
       puffs.show();
     },
-    dispose() { geometry.dispose(); material.dispose(); puffs.dispose(); },
+    dispose() { geometry.dispose(); letGo(material); puffs.dispose(); },
   };
 }

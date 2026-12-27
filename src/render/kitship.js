@@ -107,6 +107,7 @@ function patch(shader) {
     .replace('#include <begin_vertex>', 'vec3 transformed = movedAt;');
   shader.fragmentShader = shader.fragmentShader.replace('void main() {', FRAGMENT)
     .replace('#include <map_fragment>', `
+      float shade = clamp(vLit, 0.0, 1.0); // (past a sliver's edge, where a pixel's middle is off it, it runs far out of its bounds: a one-frame flash of an engine's fire)
       vec3 panel = texture2D(map, vMapUv).rgb;
       float worn = min(vEdge.x, min(vEdge.y, vEdge.z)), rub = noise3(vAt * 5.0) * 0.6 + noise3(vAt * 17.0) * 0.4;
       worn = uWear * vFinish.w * (1.0 - smoothstep(0.003, 0.006 + 0.045 * smoothstep(0.5, 0.78, rub), worn));
@@ -160,13 +161,13 @@ function patch(shader) {
       }
       if (vFire > 2.5) totalEmissiveRadiance += vPaint * 0.42 * uVein * mottle * (0.35 + 0.65 * facing);
       else if (vFire > 1.5) totalEmissiveRadiance += vPaint * 0.75 * uLamp * mottle;
-      else if (vFire > 0.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0), 0.65 * vLit * vLit) * (0.05 + 0.95 * vLit * vLit) * uFire;
-      else if (vFire < -1.5) totalEmissiveRadiance += vec3(1.0, 0.23, 0.1) * 2.0 * uHeat + paint * uFill * vLit; // the overdrive's fins, red while it runs
+      else if (vFire > 0.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0), 0.65 * shade * shade) * (0.05 + 0.95 * shade * shade) * uFire;
+      else if (vFire < -1.5) totalEmissiveRadiance += vec3(1.0, 0.23, 0.1) * 2.0 * uHeat + paint * uFill * shade; // the overdrive's fins, red while it runs
       else if (vFire < -0.5) { // glass shows the sky it faces: a pale band over a dark one
         vec3 back = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
         totalEmissiveRadiance += mix(vec3(0.012, 0.02, 0.032), vec3(0.16, 0.25, 0.33), smoothstep(-0.1, 0.75, back.y)) * (0.45 + 0.8 * pow(max(0.0, 1.0 - facing), 2.0));
       }
-      else totalEmissiveRadiance += paint * uFill * vLit * (0.4 + 0.6 * facing) + uRim * pow(max(0.0, 1.0 - facing), 2.5);
+      else totalEmissiveRadiance += paint * uFill * shade * (0.4 + 0.6 * facing) + uRim * pow(max(0.0, 1.0 - facing), 2.5);
       float shone = 1.0; // of the light on it, what an enemy's dark paint keeps by night
       if (uNight.x > 0.0) {
         float bright = smoothstep(0.12, 0.4, max(base.r, max(base.g, base.b))), side = min(vEdge.x, min(vEdge.y, vEdge.z)), px = fwidth(side), wide = max(px, ${NIGHT.wide});
@@ -176,18 +177,18 @@ function patch(shader) {
           totalEmissiveRadiance = totalEmissiveRadiance * shone + uNight.y * paint * bright * ${NIGHT.pale} + uNight.x * vec3(${NIGHT.moon}) * ${NIGHT.line} * line;
         }
       }
-      if (abs(vFire) < 0.5 && vShare > 0.0) totalEmissiveRadiance += paint * vShare * (0.5 + 0.5 * vLit) * (0.45 + 0.55 * facing + 0.35 * saturate(inverseTransformDirection(normal, viewMatrix).y)); // lit to be seen on a surface, as a ground target is (ships.js GROUND_SHAPE)
+      if (abs(vFire) < 0.5 && vShare > 0.0) totalEmissiveRadiance += paint * vShare * (0.5 + 0.5 * shade) * (0.45 + 0.55 * facing + 0.35 * saturate(inverseTransformDirection(normal, viewMatrix).y)); // lit to be seen on a surface, as a ground target is (ships.js GROUND_SHAPE)
       if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * vFinish.z * (0.06 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)); // a boss's bracing, in the joints of its plates
       #ifdef USE_COLOR
         totalEmissiveRadiance *= vColor.rgb; // an instance's shade takes its glow with it (turrets.js: a gun gone dark)
       #endif`)
-    .replace('#include <aomap_fragment>', 'if (vFire < 0.5) { reflectedLight.indirectDiffuse *= shone; reflectedLight.directDiffuse *= shone; reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.35 + 0.65 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
+    .replace('#include <aomap_fragment>', 'if (vFire < 0.5) { reflectedLight.indirectDiffuse *= shone; reflectedLight.directDiffuse *= shone; reflectedLight.indirectDiffuse *= shade; reflectedLight.directDiffuse *= 0.35 + 0.65 * shade; reflectedLight.directSpecular *= shade; reflectedLight.indirectSpecular *= shade; }');
 }
 
 const SKYLIGHT = 0xa3a8b0, luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const FILL = 0.12; // the share of its paint a hull gives off, so one flown at the sun still reads
-/** The one material of a ship in `paints`. */
-export function shipMaterial(paints, { rim = null, moves, wear = null, wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3()) } = {}) {
+/** The one material of a ship in `paints`. `poised`: for an InstancedMesh each of whose instances turns its own parts (kitmoves.js `poise`). */
+export function shipMaterial(paints, { rim = null, moves, wear = null, poised = false, wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3()) } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: panelMap() });
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
@@ -198,6 +199,7 @@ export function shipMaterial(paints, { rim = null, moves, wear = null, wounds = 
     m.defines = { WORN: '' };
     Object.assign(m.userData.u, wearUniforms(wear.sources, wear.worn));
   }
+  if (poised) m.defines = { ...m.defines, POISED: '' };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => (wear ? 'ship-kit-worn' : 'ship-kit');
   return m;

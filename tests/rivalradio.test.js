@@ -43,10 +43,10 @@ const past = (foe, more = {}, rest = {}) => ({
 });
 
 /** A squadron sector in their space, the mates landed, the arrival said and every raider gone. */
-function sector({ mates = matesOf(2), memory, seed = 7, heard = '', said = '', quiet = 6, lit = false } = {}) {
+function sector({ mates = matesOf(2), memory, seed = 7, heard = '', said = '', quiet = 6, done = 0 } = {}) {
   const launched = createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], mates, heard, memory);
   const held = { territory: HEGEMONY_SPACE, mix: Object.freeze({ kind: 'squadron', role: 'attack', wing: mates.length }), sector: 5, planet: false, twist: null };
-  const run0 = { ...launched, ...held, radio: { said }, ...(lit && { voyage: { heard: 4, done: 1, rank: 2, opened: 0, openedIn: 0, waiting: [] } }) };
+  const run0 = { ...launched, ...held, radio: { said }, ...(done && { voyage: { heard: 4 * done, done, rank: 2 * done, opened: 0, openedIn: 0, waiting: [] } }) };
   const sim = createSim({ ...sectorOptions(run0), ship: shipStats({ ...startingProgress(seed), side: 'compact' }) });
   sim.invincible = true;
   landed(sim.wing);
@@ -779,10 +779,11 @@ test('no rank line names anyone: it is known by its words as it is said', () => 
   for (const text of RANK_LINES) assert.doesNotMatch(text, /[{}]/);
 });
 
-test('a rival who meets you for the first time may thank you for the road, once it is lit and never before', () => {
-  const words = ALL.filter((l) => l.what === 'hail' && l.needs.includes('roadLit')).map((l) => l.text), heard = { true: 0, false: 0 };
+// What of the story a rival speaks of as they first meet you: the fact it hangs on, and the chapters done that make it so.
+for (const [fact, chapters] of [['roadLit', 1], ['peaceKept', 3]]) test(`a rival who meets you for the first time may speak of the story (${fact}), and never before it is so`, () => {
+  const words = ALL.filter((l) => l.what === 'hail' && l.needs.includes(fact)).map((l) => l.text), heard = { true: 0, false: 0 };
   assert.equal(words.length, 1);
-  for (const lit of [true, false]) for (let seed = 1; seed <= 120; seed++) if (words.includes(hailAt(0, { seed, lit }).line?.text)) heard[lit] += 1;
+  for (const on of [true, false]) for (let seed = 1; seed <= 120; seed++) if (words.includes(hailAt(0, { seed, done: chapters - !on }).line?.text)) heard[on] += 1;
   assert.ok(heard.true > 0 && heard.true < 30, `${heard.true} of 120`);
   assert.equal(heard.false, 0);
 });

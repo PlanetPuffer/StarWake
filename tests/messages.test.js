@@ -58,7 +58,6 @@ const HOMES = [
   [{ type: 'covering' }, ['news']],
   [{ type: 'boost', stage: 'glow' }, ['centre']], [{ type: 'boost', stage: 'feed' }, []], [{ type: 'boost', stage: 'broken' }, []],
   [{ type: 'railCharge' }, ['centre']],
-  [{ type: 'leviathanCharge' }, ['centre']],
   [{ type: 'bossShatter', role: 'prism' }, ['turn']],
   [{ type: 'lockingUp' }, ['turn']],
   [{ type: 'bossFuse', role: 'prism' }, ['news']],
@@ -149,7 +148,7 @@ test("every card's and turning point's head and line is within its length over t
 
 test('the centre takes your death and a great shot winding up, and no other event', () => {
   const taken = HOMES.filter(([ev]) => messageFor(ev, simOf())?.centre).map(([ev]) => ev.type);
-  assert.deepEqual([...new Set(taken)].sort(), ['beamCharge', 'boost', 'leviathanCharge', 'playerDestroyed', 'railCharge']);
+  assert.deepEqual([...new Set(taken)].sort(), ['beamCharge', 'boost', 'playerDestroyed', 'railCharge']);
 });
 
 test('an arrival is a turning point in the comms, who attacks and the twist as news, and the goal line what to do', () => {
@@ -553,7 +552,7 @@ test('a squadron duel says itself at its opening and its end, and little between
 });
 
 test("a charge's card goes when the ship that sent it dies, and stays its time while it lives", () => {
-  for (const type of ['beamCharge', 'railCharge', 'leviathanCharge']) {
+  for (const type of ['beamCharge', 'railCharge']) {
     const boss = { id: 7, alive: true }, sim = simOf({ enemies: [boss] }), b = createBoard();
     b.show(messageFor({ type, id: 7, role: 'dreadnought' }, sim));
     b.step(0.5);
@@ -588,7 +587,7 @@ test('a boss\'s attack on a squadmate puts nothing in the middle, of any kind: o
   const sim = { wing: [{ id: 7, callsign: 'KITE' }], enemies: [{ id: 1, alive: true }] };
   for (const [ev, what] of [
     [{ type: 'beamCharge', role: 'dreadnought' }, 'BEAM'], [{ type: 'prismLance' }, 'LANCE'], [{ type: 'ramTell' }, 'RAM'], [{ type: 'railCharge' }, 'RAIL SHOT'],
-    [{ type: 'leviathanCharge' }, 'LEVIATHAN'], [{ type: 'gunsLaid' }, 'BROADSIDE'], [{ type: 'rocketLane' }, 'ROCKETS'], [{ type: 'missile' }, 'TORPEDO'],
+    [{ type: 'gunsLaid' }, 'BROADSIDE'], [{ type: 'rocketLane' }, 'ROCKETS'], [{ type: 'missile' }, 'TORPEDO'],
     [{ type: 'klaxon', first: false }, 'MISSILES'],
   ]) {
     const board = createBoard();
@@ -598,10 +597,13 @@ test('a boss\'s attack on a squadmate puts nothing in the middle, of any kind: o
   }
 });
 
-test("a great walker's words: the Keep's own as it turns on you, and a side of it gone blind", () => {
+test("a great walker's words: the Keep's own as it turns on you, a side of it gone blind, the gantry's and its beam gun gone", () => {
   const said = (ev) => messageFor({ type: 'walker', ...ev }, simOf())?.news?.text;
   assert.match(said({ what: 'woken', walker: 'siege' }), /KNEES FIRST/);
   assert.match(said({ what: 'woken', walker: 'keep' }), /KNEES, OR ITS GUNS/);
   assert.match(said({ what: 'gun', blind: true }), /BLIND/);
   assert.equal(said({ what: 'gun', blind: false }), undefined);
+  assert.match(said({ what: 'woken', walker: 'gantry' }), /BEAM GUN/);
+  assert.match(said({ what: 'gun', gun: 'beam', blind: false }), /NO MORE SWEEPS/);
+  assert.equal(said({ what: 'gun', gun: 'turret-1', blind: false }), undefined);
 });

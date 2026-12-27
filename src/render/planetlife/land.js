@@ -8,7 +8,7 @@ const DIAGONAL = Math.SQRT2 * CELL, ROAD = 16; // …and nothing stands this nea
 
 const MOVED = 6;    // you have to fly this far before the homes near you are looked over again…
 const SOUGHT = 350; // …and homes are looked for this much farther out than they are shown
-export const REST = Infinity; // what a step of a home's making yields when it was a long one: no more of it this frame
+export const REST = Infinity; // what a step of a home's making yields when it was a long one: no more of that kind this frame
 
 /** How far each point of an `n` by `n` grid is from the nearest that `blocked` marks, in units. */
 function distances(blocked, n) {
@@ -20,6 +20,21 @@ function distances(blocked, n) {
     far[k] = Math.min(far[k], far[row] + CELL, before ? far[row - step] + DIAGONAL : 1e6, after ? far[row + step] + DIAGONAL : 1e6);
   }
   return far;
+}
+
+/** The ground of `terrain` as it is drawn, flat between its own corners: `at(x, z)`; `reads`: how many heights that has taken, each corner once. */
+export function drawnGround(terrain) {
+  const known = new Map(), ground = { reads: 0, at(x, z) {
+    const a = Math.floor(x / CELL), b = Math.floor(z / CELL), u = x / CELL - a, v = z / CELL - b, p = corner(a + 1, b), q = corner(a, b + 1);
+    return u + v < 1 ? corner(a, b) * (1 - u - v) + u * p + v * q : corner(a + 1, b + 1) * (u + v - 1) + (1 - u) * q + (1 - v) * p;
+  } };
+  function corner(a, b) {
+    const key = a * 4096 + b;
+    let y = known.get(key);
+    if (y === undefined) { y = terrain.heightAt(a * CELL, b * CELL); known.set(key, y); ground.reads++; }
+    return y;
+  }
+  return ground;
 }
 
 /**
@@ -106,9 +121,11 @@ export function afloat(terrain, x, z, { wide, deep, bars }) {
  * The homes of one kind of life, the same for a seed: the land in squares of `cell`, at most one home in each, tried at the likeliest of a
  * few places (`likely(x, z, y, rough)`: a cost, or null for not at all; `rough` how much the ground rises or falls within `round`)
  * none where there may be a fight (`fought(x, z)`), and made of it by `*settle({ x, z, rng })`, which may refuse (null) and yields as it reads the land: how many heights, or nothing for one, or REST.
- * `near(x, z, n, reach, steps)`: the `n` nearest known within `reach`, nearest first, looking on for up to `steps` heights into the squares not yet looked at.
+ * `near(x, z, n, reach, budget)`: the `n` nearest known within `reach`, nearest first, looking on into the squares not yet looked at for as many heights as `budget.left`
+ * has, which it takes them from (`quick`: so many of this planet's count as one). `around(x, z, far)`: every home in the squares within `far` (what is round a home there must lie in its square with it), a generator that finds those
+ * not yet known: for a kind that keeps out of another's way, whichever of the two you come to first.
  */
-export function createHomes(terrain, seed, name, { cell, fought, round, tries = 8, likely, settle }) {
+export function createHomes(terrain, seed, name, { cell, fought, round, tries = 8, quick = 1, likely, settle }) {
   const known = new Map(), half = 1900; // (homes lie inside the arena)
   let work = null, list = [], squares = [], fresh = true, lx = 0, lz = 0; // `list`: what `near` last gave, for (lx, lz)
   function* find(i, j) {
@@ -127,8 +144,19 @@ export function createHomes(terrain, seed, name, { cell, fought, round, tries = 
     return best && (yield* settle({ x: best.x, z: best.z, rng }));
   }
   const far = (x, z, i, j) => Math.hypot(Math.max(0, i * cell - x, x - (i + 1) * cell), Math.max(0, j * cell - z, z - (j + 1) * cell)); // to the square's nearest edge
+  /** One square looked at: what is found there is kept, once. */
+  const keep = (key, home) => { if (!known.has(key)) { known.set(key, home); fresh = true; } };
   return {
-    near(x, z, n, reach, steps) {
+    *around(x, z, reach) {
+      const out = [];
+      for (let i = Math.floor((x - reach) / cell); i <= Math.floor((x + reach) / cell); i++) for (let j = Math.floor((z - reach) / cell); j <= Math.floor((z + reach) / cell); j++) {
+        const key = `${i},${j}`;
+        if (!known.has(key)) keep(key, yield* find(i, j));
+        if (known.get(key)) out.push(known.get(key));
+      }
+      return out;
+    },
+    near(x, z, n, reach, budget) {
       if (fresh || Math.hypot(x - lx, z - lz) > MOVED) {
         fresh = false; lx = x; lz = z;
         squares = []; list = [];
@@ -138,15 +166,17 @@ export function createHomes(terrain, seed, name, { cell, fought, round, tries = 
         for (const { key } of squares) { const home = known.get(key); if (home) { home.far = Math.hypot(home.x - x, home.z - z); if (home.far < reach) list.push(home); } }
         list = list.sort((a, b) => a.far - b.far).slice(0, n);
       }
-      while (steps > 0) {
+      while (budget.left > 0) {
+        if (work && known.has(work.key)) work = null; // (another kind asked for it meanwhile)
         if (!work) {
           const next = squares.find((s) => !known.has(s.key));
           if (!next) break;
           work = { key: next.key, steps: find(next.i, next.j) };
         }
         const step = work.steps.next();
-        if (step.done) { known.set(work.key, step.value); work = null; fresh = true; }
-        steps -= step.done ? REST : step.value ?? 1;
+        if (step.done) { keep(work.key, step.value); work = null; }
+        if (step.done || step.value === REST) break;
+        budget.left -= (step.value ?? 1) / quick;
       }
       return list;
     },
@@ -154,13 +184,13 @@ export function createHomes(terrain, seed, name, { cell, fought, round, tries = 
 }
 
 /**
- * The `n` homes nearest your ship, each in a slot of its own. `follow(dt, ship, steps)` once a frame: `take(i, home)` for one come within `reach`,
+ * The `n` homes nearest your ship, each in a slot of its own. `follow(dt, ship, budget)` once a frame: `take(i, home)` for one come within `reach`,
  * `leave(i)` for one gone past it; `size[i]`: how much of its size it has. That is nothing where it comes and goes and grows over the next `fade` units, so none is ever seen to appear or to vanish.
  */
 export function createSlots(homes, n, { reach, fade }, take, leave) {
   const held = new Array(n).fill(null), size = new Array(n).fill(0), age = new Array(n).fill(0);
-  return { held, size, follow(dt, ship, steps) {
-    const near = homes.near(ship.x, ship.z, n + 1, reach, steps), far = (home) => Math.hypot(home.x - ship.x, home.z - ship.z), edge = near[n] ? far(near[n]) : reach; // (the next in line takes its place, at no size either)
+  return { held, size, follow(dt, ship, budget) {
+    const near = homes.near(ship.x, ship.z, n + 1, reach, budget), far = (home) => Math.hypot(home.x - ship.x, home.z - ship.z), edge = near[n] ? far(near[n]) : reach; // (the next in line takes its place, at no size either)
     for (let i = 0; i < n; i++) if (held[i] && !near.slice(0, n).includes(held[i])) { held[i] = null; size[i] = 0; leave(i); }
     for (let k = 0; k < Math.min(n, near.length); k++) if (!held.includes(near[k])) { const i = held.indexOf(null); held[i] = near[k]; age[i] = 0; take(i, near[k]); }
     for (let i = 0; i < n; i++) if (held[i]) { age[i] += dt; size[i] = Math.max(0, Math.min(1, age[i] * 1.5, (Math.min(reach, edge) - far(held[i])) / fade)); } // (one only just found, as on your arrival, grows with time)

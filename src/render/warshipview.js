@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { ARSENAL } from '../gen/warships/arsenal.js';
 import { CARRIERS, CARRIER_PAINTS } from '../gen/warships/carrier.js';
+import { DEVILFISH } from '../gen/warships/devilfish.js';
 import { GHOST } from '../gen/warships/ghost.js';
 import { STORMFORT } from '../gen/warships/stormfort.js';
 import { ORGAN, ORGAN_PAINTS } from '../gen/warships/organ.js';
@@ -23,6 +24,7 @@ import { hatchOpen } from '../sim/arsenalfight.js';
 import { BOSS_PHASES, bossForm, isShut, phaseOf } from '../sim/boss.js';
 import { doorPose, gunsGlow } from '../sim/launchdoors.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
+import { createDevilfishView, devilfishDies, poseDevilfish } from './devilfishview.js';
 import { createGhostView, ghostDies, poseGhost } from './ghostview.js';
 import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
@@ -48,6 +50,7 @@ const WARSHIPS = {
   organ: { designs: { 1: ORGAN }, paints: ORGAN_PAINTS, worn: [['blade', 0.88], ['stern', 0.7], ['cheek', 0.56], ['flank', 0.42], ['tower', 0.26], ['fang', 0.12]], pose: poseOrgan, rock: rockOrgan, more: createOrganMore, with: [ORGAN_SATS, ORGAN_RACKS], dies: organDies },
   prism: { designs: { 1: PRISM }, paints: {}, worn: PRISM_WORN, pose: posePrism, apart: Object.keys(PRISM_SHIPS) }, // nobody's
   ...Object.fromEntries(Object.entries(PRISM_SHIPS).map(([role, design]) => [role, { designs: { 1: design }, paints: {}, worn: PRISM_WORN, pose: posePrism }])),
+  devilfish: { designs: { 1: DEVILFISH }, paints: {}, worn: [['shoulder', 0.75], ['haunch', 0.5], ['back', 0.25]], pose: poseDevilfish, more: createDevilfishView, dies: devilfishDies }, // the Bloom's: one paint
   ghost: { designs: { 1: GHOST }, paints: {}, worn: [['claw', 0.75], ['back', 0.5], ['flank', 0.25]], pose: poseGhost, more: createGhostView, dies: ghostDies }, // nobody's
 };
 const MOST_FIRES = 260;      // tongues and trails: two of them burning from end to end

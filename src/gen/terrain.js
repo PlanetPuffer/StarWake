@@ -12,6 +12,12 @@ export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien
  */
 export const WILDS = BIOMES.filter((b) => b !== 'city' && b !== 'alien');
 
+/**
+ * The gas giant (see sim/gasgiant.js and render/gasgiant/): not one of BIOMES, which are grounds to build on. It has no ground: the
+ * level of its sea of cloud is what the rest of the game takes for one, flat, though your ship and your shots go through it.
+ */
+export const GAS = 'gas';
+
 /** The arena: a square `half` from the centre each way, a ceiling this far above the mean ground, the fog's range. */
 export const SURFACE = Object.freeze({ half: 2000, ceiling: 900, fog: [450, 1600] });
 
@@ -61,6 +67,13 @@ const BIOME = {
     ground: [[0x4a2a5e, 0x2e5a3a, 0x281a34], [0x3a2450, 0x355e2c, 0x1e1428], [0x52305a, 0x24503e, 0x2a1830]],
     // Dusk skies of the Bloom's own colours: violet over violet, deep green over green, deep green over violet.
     skies: [[0x221a46, 0x7e5a9a], [0x183622, 0x4e8a6c], [0x183428, 0x7e5c9c]],
+    liquid: null,
+  },
+  // A gas giant (GAS): no ground at all but the sea of cloud, whose level its mean is. Tones: umber, the belts between, cream.
+  gas: {
+    mean: 0,
+    ground: [[0x86604c, 0xc79a70, 0xf2e2c6]],
+    skies: [[0x5b4a58, 0xd8b48a]],
     liquid: null,
   },
 };
@@ -172,6 +185,7 @@ export function createTerrain(plan, pads = []) {
     city(x, z) { // broad plains of gentle relief, built on
       return 30 + 18 * f(n1, x, z, 900, 3) + 6 * f(n2, x, z, 250, 2);
     },
+    gas: () => BIOME.gas.mean, // the level of its cloud, whatever its billows show
     alien(x, z) { // living ground: broad swells, folded on the high ground into soft ridges like grown tissue
       const swell = smooth(-0.4, 0.6, f(n1, x, z, 700, 4));
       const fold = 1 - Math.abs(f(n2, x, z, 260, 4));
@@ -209,6 +223,8 @@ export function createTerrain(plan, pads = []) {
       return out.set(-dx, 2 * EPS, -dz).normalize();
     },
     mean,
+    /** The level of a gas giant's sea of cloud, which your ship and your shots go through (see sim/gasgiant.js), or null. */
+    cloud: plan.biome === GAS ? mean : null,
     ceiling: mean + SURFACE.ceiling,
   };
 }

@@ -46,7 +46,7 @@ const _rel = new Vector3();
 /**
  * Fill `out` (createBlips') with what the radar shows round `me` (the player's drawn pose: `position`, `quaternion`)
  * and return how many. `incoming` is the HUD's missiles homing on the player and mines hunting them (incomingMissiles' `{ missile }`, the
- * soonest first). Filled by what matters most, so the cap cuts from the least: the boss, the Bloom's cruiser (a diamond too), missiles homing on you,
+ * soonest first). Filled by what matters most, so the cap cuts from the least: the boss, a wave's cruiser (a diamond too), missiles homing on you,
  * an intercept's courier (a diamond in its glow, as the boss), every other ship (its side's mark, ringed for a kit; a ground target a square and a boss's free part or ship a dot,
  * in their flame; its riding parts and hidden ones off, unless a scan runs), wingmen (the ally's mark), a distress
  * call's freighter and a defend's station (a square in its ally glow), a thrown decoy (a ring in the ally colour), a downed mate's pod (a cross in it), drops, other missiles (no
@@ -79,8 +79,8 @@ export function radarBlips(sim, me, incoming, out) {
   const scanning = sim.scan > 0;
   const boss = sim.boss?.alive && (bodily(sim.boss) || swarming(sim)) && (!sim.boss.hidden || (scanning && !goneDark(sim.boss))) ? sim.boss : null; // in several ships, they are its marks; a Swarm's is the middle of its drones
   if (boss && !add(boss.flight.position, 'diamond', boss.palette.glow, true, boss.hidden)) return n;
-  const crescent = sim.crescent?.alive && !arriving(sim.crescent) ? sim.crescent : null; // the Bloom's cruiser, no enemy of the list
-  if (crescent && !add(crescent.flight.position, 'diamond', crescent.palette.glow, true)) return n;
+  const cruiser = sim.waveCruiser?.alive && !arriving(sim.waveCruiser) ? sim.waveCruiser : null; // the one that leads the wave, no enemy of the list
+  if (cruiser && !add(cruiser.flight.position, 'diamond', cruiser.palette.glow, true)) return n;
   const courier = sim.courier?.alive ? sim.courier : null;
   if (courier && !add(courier.flight.position, 'diamond', courier.palette.glow, true)) return n;
   for (const { missile } of incoming) if (!add(missile.pos, 'homing', null, true)) return n;

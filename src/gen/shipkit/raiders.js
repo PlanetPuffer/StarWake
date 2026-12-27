@@ -6,6 +6,8 @@
 // with a `name` can come off.
 import { landingLeg, roundLiftPod, squareLiftPod } from './shelf.js';
 import { BOSS_DRAW, BOSS_MOUNTS } from './bosses.js';
+import { CRADLE, grazer } from './grazer.js';
+import { DECK, warden } from './warden.js';
 import { DROPSHIPS, UNIT } from './dropships.js';
 import { ODD, ODD_PARTS } from './oddraiders.js';
 import { accentBand, ball, bounty, engine, hoop, mine, spar, truss, turret, wanted } from './raiderparts.js';
@@ -493,6 +495,8 @@ const MOUNTS = {
     line: { compact: [[0, 1.32, -2.1], [0, 1.36, -0.27], [0, -1.32, 0]], hegemony: [[0, 1.22, -2.0], [0, 1.24, -0.26], [0, -1.3, 0]], rogue: [[0, 1.32, -2.1], [0, 1.36, -0.27], [0, -1.32, 0]] },
     abreast: { compact: DECK_ABREAST, hegemony: DECK_ABREAST, rogue: DECK_ABREAST },
   },
+  grazer: { compact: [CRADLE.at], hegemony: [CRADLE.at], rogue: [CRADLE.at] },
+  warden: { compact: [DECK.at], hegemony: [DECK.at], rogue: [DECK.at] },
   reaver: { rogue: [[0, 1.49, -0.23]] },
   dropship: { compact: [[0, 3.0, -3.6], [0, -2.9, -10.6]], hegemony: [[0, 3.0, -3.6], [0, -2.9, -10.6]], rogue: [[0, 3.0, -3.6], [0, -3.2, -10.6]] },
 };
@@ -500,15 +504,17 @@ const MOUNTS = {
 const GUNS = {
   dart: { compact: [[0.15, -0.18, -0.6]], hegemony: [[0.16, -0.2, -0.65]], rogue: [[0.15, -0.2, -0.62]] },
   strafer: { compact: [[3.05, 0, -0.7]], hegemony: [[3.05, 0, -0.7]], rogue: [[3.05, 0, -0.7]] },
+  grazer: Object.fromEntries(['compact', 'hegemony', 'rogue'].map((side) => [side, [[CRADLE.out, CRADLE.at[1], CRADLE.at[2] - CRADLE.long]]])),
+  warden: Object.fromEntries(['compact', 'hegemony', 'rogue'].map((side) => [side, [[DECK.out, DECK.at[1], DECK.at[2] - DECK.long]]])),
   sniper: { compact: [[0, -0.26, -2.9]], hegemony: [[0, -0.26, -2.9]], rogue: [[0, -0.26, -2.9]] },
   aegis: { compact: [[0, -0.34, -4.9]] },
   tether: { hegemony: [[0.36, -0.26, -4.85]] },
 };
 /** How strong its engines' glow stands far off, a share of the rest's: less for a narrow ship, or one that burns several small fires. */
-const LIGHT = { strafer: 0.6, sniper: 0.5, minelayer: 0.7, aegis: 0.52, courier: 0.7, reaver: 0.6, tether: 0.9, ironmaw: 0.6 };
+const LIGHT = { strafer: 0.6, grazer: 0.28, warden: 0.5, sniper: 0.5, minelayer: 0.7, aegis: 0.52, courier: 0.7, reaver: 0.6, tether: 0.9, ironmaw: 0.6 };
 const FLAME = { dropship: 5, ironmaw: 20 }; // its engines' drawn size, where a share of its radius does not suit
 
-const DRAW = { dart, strafer, rammer, sniper, minelayer, frigate, gunboat, dropship, lander: (k, side) => DROPSHIPS[side].draw(k), ...ODD, ...ODD_PARTS };
+const DRAW = { dart, strafer, grazer, rammer, sniper, minelayer, frigate, gunboat, warden, dropship, lander: (k, side) => DROPSHIPS[side].draw(k), ...ODD, ...ODD_PARTS };
 /** The roles drawn here, those that are parts of another among them. */
 export const RAIDER_ROLES = Object.freeze(Object.keys(DRAW));
 /** The parts each host carries on mounts, drawn as ships of their own (oddraiders.js). */

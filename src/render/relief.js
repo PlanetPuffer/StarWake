@@ -4,6 +4,7 @@
 // the wild grounds, streetwear.js on a city's, and sites.js under the targets. All of its light is read from the scene's
 // own lights as they stand (the hour may move them): nothing here holds a sun or a colour of its own.
 import * as THREE from 'three';
+import { sunless } from './groundshade.js';
 import { drawOnce } from './skybake.js';
 
 const SIDE = 512; // a picture's side, in pixels
@@ -79,16 +80,18 @@ export function bakeRelief(renderer) {
  * ground lying in patches on the level (its colour, how much of the ground, how solid, whether it grows there) and the `cracks` across it (their
  * colour, how strong); `fill` what the sky throws back into the shade; `beds` how far apart its rock's beds are and how
  * strong; `drift` the ridges the wind cuts (how deep, how far apart); `shine` how much the level, its cover and the rock
- * throw back of the sun and the sky. Null: a ground with none of this (a city's is streetwear.js's, your base's its own).
+ * throw back of the sun and the sky; `shade` how much of the sun's light a shadow keeps, as sky light (groundshade.js), and how much brighter the
+ * sun is for it, so that the planet is as light on the whole; and how much of it the lit
+ * land throws back at what stands in its own shade; null on a ground so dark that no shadow is seen on it, which has none. Null: a ground with none of this (a city's is streetwear.js's, your base's its own).
  */
-const wild = (over) => Object.freeze({ level: 1, cracks: { color: [0, 0, 0], strength: 0 }, beds: [0, 0], drift: [0, 1], shine: [0, 0, 0], ...over });
+const wild = (over) => Object.freeze({ level: 1, cracks: { color: [0, 0, 0], strength: 0 }, beds: [0, 0], drift: [0, 1], shine: [0, 0, 0], shade: [0.2, 1.05, 0.24], ...over });
 export const RELIEF = Object.freeze({
-  rocky: wild({ soft: 0.9, rock: 1.5, line: 0.26, tint: [2.4, 2.15, 1.9], level: 0.8, cover: { color: [0.115, 0.14, 0.045], share: 0.55, strength: 0.85, grows: true }, fill: 0.46, beds: [21, 0.34] }),
-  ice: wild({ soft: 0.85, rock: 1.1, line: 0.13, tint: [0.9, 1.25, 1.45], level: 0.92, cover: { color: [0.13, 0.36, 0.55], share: 0.42, strength: 0.82 }, cracks: { color: [0.62, 0.82, 0.95], strength: 0.55 }, fill: 0.13, beds: [9, 0.3], drift: [2.4, 26], shine: [0.05, 0.6, 0.3] }),
-  desert: wild({ soft: 0.5, rock: 1.5, line: 0.3, tint: [1.35, 1.2, 1.1], cover: { color: [0.62, 0.4, 0.22], share: 0.3, strength: 0.5 }, cracks: { color: [0.2, 0.1, 0.05], strength: 0.4 }, fill: 0.28, beds: [15, 0.4], drift: [1.1, 30] }),
-  lava: wild({ soft: 1.1, rock: 1.6, line: 0.2, tint: [2.0, 1.6, 1.45], level: 0.84, cover: { color: [0.062, 0.035, 0.029], share: 0.4, strength: 0.8 }, fill: 0.36, shine: [0.03, 0.09, 0.1] }),
+  rocky: wild({ shade: [0.28, 1.05, 0.24], soft: 0.9, rock: 1.5, line: 0.26, tint: [2.4, 2.15, 1.9], level: 0.8, cover: { color: [0.115, 0.14, 0.045], share: 0.55, strength: 0.85, grows: true }, fill: 0.46, beds: [21, 0.34] }),
+  ice: wild({ shade: [0.3, 1.08, 0.08], soft: 0.85, rock: 1.1, line: 0.13, tint: [0.9, 1.25, 1.45], level: 0.92, cover: { color: [0.13, 0.36, 0.55], share: 0.42, strength: 0.82 }, cracks: { color: [0.62, 0.82, 0.95], strength: 0.55 }, fill: 0.13, beds: [9, 0.3], drift: [2.4, 26], shine: [0.05, 0.6, 0.3] }),
+  desert: wild({ shade: [0.34, 1.05, 0.24], soft: 0.5, rock: 1.5, line: 0.3, tint: [1.35, 1.2, 1.1], cover: { color: [0.62, 0.4, 0.22], share: 0.3, strength: 0.5 }, cracks: { color: [0.2, 0.1, 0.05], strength: 0.4 }, fill: 0.28, beds: [15, 0.4], drift: [1.1, 30] }),
+  lava: wild({ shade: null, soft: 1.1, rock: 1.6, line: 0.2, tint: [2.0, 1.6, 1.45], level: 0.84, cover: { color: [0.062, 0.035, 0.029], share: 0.4, strength: 0.8 }, fill: 0.36, shine: [0.03, 0.09, 0.1] }),
   ocean: wild({ soft: 0.8, rock: 1.5, line: 0.2, tint: [1.7, 1.6, 1.45], cover: { color: [0.09, 0.17, 0.035], share: 0.5, strength: 0.75 }, fill: 0.32, beds: [12, 0.35] }),
-  alien: wild({ soft: 1.1, rock: 1.2, line: 0.3, tint: [1.95, 1.5, 2.25], level: 0.86, cover: { color: [0.088, 0.028, 0.14], share: 0.4, strength: 0.7 }, cracks: { color: [0.02, 0.01, 0.03], strength: 0.5 }, fill: 0.52, shine: [0.02, 0.07, 0.035] }),
+  alien: wild({ shade: null, soft: 1.1, rock: 1.2, line: 0.3, tint: [1.95, 1.5, 2.25], level: 0.86, cover: { color: [0.088, 0.028, 0.14], share: 0.4, strength: 0.7 }, cracks: { color: [0.02, 0.01, 0.03], strength: 0.5 }, fill: 0.52, shine: [0.02, 0.07, 0.035] }),
   city: null, base: null,
 });
 
@@ -105,6 +108,7 @@ export function reliefUniforms({ biome, wind, ground }) {
     uRough: { value: new THREE.Vector4(d.soft, d.rock, d.line, d.level) }, uRockTint: { value: new THREE.Color(...d.tint) },
     uCover: { value: new THREE.Vector4(tone.r, tone.g, tone.b, cover.strength) }, uCoverShare: { value: cover.share },
     uCracks: { value: new THREE.Vector4(...d.cracks.color, d.cracks.strength) }, uFill: { value: d.fill }, uBeds: { value: new THREE.Vector2(...d.beds) },
+    ...(d.shade && { uLand: { value: new THREE.Color(ground[0]).lerp(new THREE.Color(ground[1]), 0.5).lerp(new THREE.Color(0xffffff), 0.25).multiplyScalar(d.shade[2]) } }),
     uDrift: { value: new THREE.Vector4(Math.cos(wind), Math.sin(wind), ...d.drift) }, uShine: { value: new THREE.Vector3(...d.shine) },
   };
 }
@@ -135,12 +139,12 @@ vec4 lookTurned(sampler2D map, vec3 p, mat2 way, float scale) {
 }
 #define LOOK(map, at, axes, scale) textureGrad(map, (at).axes / (scale), alongX.axes / (scale), alongY.axes / (scale))
 ${FILL_GLSL}
-// n the leant normal and v the way to the camera, both in view space.
-vec3 shine(vec3 n, vec3 v) {
+// n the leant normal and v the way to the camera, both in view space; shade how deep in a shadow it is.
+vec3 shine(vec3 n, vec3 v, float shade) {
   vec3 back = vec3(0.0);
 #if NUM_DIR_LIGHTS > 0
   float s = max(dot(reflect(-v, n), directionalLights[0].direction), 0.0);
-  back += directionalLights[0].color * (0.5 * pow(s, 60.0) + 0.12 * pow(s, 9.0));
+  back += (1.0 - shade) * directionalLights[0].color * (0.5 * pow(s, 60.0) + 0.12 * pow(s, 9.0));
 #endif
 #ifdef USE_FOG
   back += fogColor * 0.7 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
@@ -149,6 +153,23 @@ vec3 shine(vec3 n, vec3 v) {
 }
 `;
 export const RELIEF_PARS = /* glsl */ `
+#ifdef SHADED
+uniform vec3 uLand;    // what the sunlit land throws back, in its own colour
+vec3 lean;             // the ground's normal in the world, as it is drawn in the shade: steeper than it is, for the light there is soft
+void leanInShade() { lean = normalize(vDetailNormal - 2.8 * bump); shadeLean = max(-0.85, 1.1 * lean.y - 0.3 - 0.8 * vDetailNormal.y); }
+// What lights the ground where the sun does not: the sky, most on what looks up into it, and the sunlit land round about, on
+// what looks away from the sun and down. Each stone and bed of it has its own share of both, so that a face in the shade has as
+// much to see as one in the sun. n the leant normal, in view space.
+vec3 thrownBack(vec3 colour, vec3 n, float share, float shade) {
+#if NUM_DIR_LIGHTS > 0
+  vec3 sun = directionalLights[0].direction * mat3(viewMatrix);
+  float dark = ${sunless('n', 'shade')}, land = 0.55 - 0.75 * dot(lean.xz, normalize(sun.xz)) - 0.375 * lean.y;
+  return skyFill(colour, share * (1.0 + dark * shadeLean)) + colour * uLand * directionalLights[0].color * (dark * sun.y * max(0.0, land));
+#else
+  return skyFill(colour, share);
+#endif
+}
+#endif
 uniform vec4 uRough;
 uniform vec3 uRockTint;
 uniform vec4 uCover;

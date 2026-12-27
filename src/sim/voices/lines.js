@@ -16,6 +16,7 @@ const wry = (line) => ({ ...asLine(line), wry: true });
 
 export const LINES = Object.freeze({
   mending: { any: STARWAKE.mending },
+  droneMend: { any: ["They're not attacking us. One of them just welded my wing."] },
   capitalSees: { any: STARWAKE.yourCapital },
   arrive: {
     any: [
@@ -92,6 +93,9 @@ export const LINES = Object.freeze({
         wry('If you lose me in this, shout. Oh. Right.'),
       ],
       wrecks: [wry("Big graveyard. Let's not move in.")],
+      dronesTame: ['The wreck drones turned round to look at us. They know you.', "They used to run from us. The drones, I mean.",
+        wry('I waved at a drone. It waved its welder back.'),
+      ],
       ringed: [wry('Look at that ring. No, look at it later.')],
       theirSpace: [wry('Their space. Wipe your feet.')],
       ourSpace: [wry('Our space. They can leave politely or in pieces.')],
@@ -1255,8 +1259,11 @@ export const LINES = Object.freeze({
       everyoneHome: [wry("Everyone's home. Write that down somewhere."),
         wry('Nobody missing. I had a speech ready, too.'),
       ],
-      roadLit: ["Every gate beacon lit. I never thought I'd see that.", "Nobody in my family ever saw one burn. I've written home.",
-        wry('Follow the big light home. Even I can manage that.'),
+      roadLit: ["Every gate has its light. I never thought I'd see that.", "Nobody in my family ever saw a gate lit. I've written home.",
+        wry('Follow the ring of light home. Even I can manage that.'),
+      ],
+      peaceKept: ['Two warships, nose to nose, and nobody fired. I was glad.', "Both captains wrote your name down. They agree on that.",
+        wry("You calmed two warships down. By shooting everyone else."),
       ],
     },
   },

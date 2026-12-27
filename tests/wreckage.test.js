@@ -189,7 +189,7 @@ function brightest(mesh, group) {
 }
 
 test("a creature's wreck is flesh, unscorched and bleeding ichor; a machine's is scorched, smokes and throws embers", () => {
-  for (const [faction, role, flesh] of [['raider', 'frigate', false], ['creature', 'leviathan', true]]) {
+  for (const [faction, role, flesh] of [['raider', 'frigate', false], ['creature', 'ovarch', true]]) {
     const group = new THREE.Group(), fx = countingEffects(), wrecks = createWreckage(group, fx, SUN);
     const plan = planBuilt(createRng(4), role), palette = pickPalette(createRng(4), faction, role), mesh = buildShipMesh(plan, palette);
     assert.equal(palette.finish === 'flesh', flesh);

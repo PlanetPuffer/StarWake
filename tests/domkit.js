@@ -129,7 +129,7 @@ export class FakeElement {
 /** A compound selector as tests on an element. */
 function parse(selector) {
   const tests = [];
-  const re = /^([a-z]+)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]/gy;
+  const re = /^([a-z]+\d?)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]/gy;
   let m;
   while (re.lastIndex < selector.length && (m = re.exec(selector))) {
     const [, tag, id, cls, attr, value] = m;

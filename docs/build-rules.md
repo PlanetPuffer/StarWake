@@ -32,7 +32,8 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
 - The full suite is run as your PR lands, by the coordinating session (`scripts/land.sh`), together with other finished
   PRs: do not start one. Hand over with every test your change can reach green: the files you touched, those that cover
   what you touched (grep for who imports it), the difficulty bands (`tests/curve*.js`) if you moved a number a fight feels, and
-  the timing tests (`tests/*perf.test.js`) if you added per-frame work, by `npm run test:queue -- --files ...`; name them in the PR.
+  the timing tests (`tests/*perf.test.js`) if you added per-frame work, by `npm run t -- ...`; name them in the PR.
+  Leave `scripts/test-times.json` as it is: a new test's time is a guess until the coordinating session refreshes them all.
   If the suite then finds a failure of yours, it comes back to you. Long measurements (many seeds or fights) run on GitHub with `npm run remote` (see
   `CLAUDE.md`); this machine is for focused tests. Never wait or poll for a quiet machine, and never run `npm test` beside another build's.
 - Waiting: run the slow command itself in the background and let its finish notify you. Never loop on `pgrep -f <pattern>`: the
@@ -43,7 +44,7 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
   `node tests/tools/squadmix.mjs <side> [0|1]` for each side, with and without a capital, before you hand over.
 - Process (full tier): write a short implementation plan to `docs/superpowers/plans/` first, then build test-first (each test seen failing before the code that passes it), continuously. Targeted tests while building; the full suite runs as the PR lands. The harness bands (tests/curve*.js) must hold; if one cannot hold within the spec's shapes, prefer tuning a number the spec leaves to the builder over loosening a band, and record it. Never loosen a band the owner set without saying so prominently in your report.
 - Tools: if you write a script or check and use it more than once, commit it (`scripts/` or `tests/tools/`, with a
-  header comment) and add it to `docs/tools.md` and its name to the index in `CLAUDE.md`. If you hit a rule that is missing or wrong in `CLAUDE.md` or
+  header comment) and add it to `docs/tools.md`, beside the tools of its subject, not to `CLAUDE.md`. If you hit a rule that is missing or wrong in `CLAUDE.md` or
   here, fix it in your PR and say so in your report.
 - Computer only (the owner, 25 December 2026): keyboard and mouse, desktop windows; no phone or touch work or checks. What the
   code already has for phones stays unless it gets in the way.

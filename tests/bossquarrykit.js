@@ -51,7 +51,7 @@ export function bossSim({ boss, ahead = 600, ...options }) {
 /**
  * One fight with `boss` in sector `number`, by `hands` (BOSS_PILOTS) for at most `seconds`: `{ down (the seconds it took
  * from its arrival, or null), left (the share of its hull and its parts' standing at the end), lost (mates shot down), taken (hull and shield you
- * lost), fell (when you would have died, or null: your hull is refilled, and flown on), hurt (hull and shield the wing lost) }`. `watch(sim, events)` each step.
+ * lost), fell (when you would have died, or null: your hull is refilled, and flown on), hurt (hull and shield the wing lost), flown (how long it went on: one hit can end it) }`. `watch(sim, events)` each step.
  */
 export function flyBoss({ boss, hands = 'average', seconds = 240, seed = 1, watch = null, ...options }) {
   const sim = bossSim({ boss, seed, ...options }), fly = BOSS_PILOTS[hands](seed), me = sim.player, b = sim.boss, from = sim.time;
@@ -74,5 +74,6 @@ export function flyBoss({ boss, hands = 'average', seconds = 240, seed = 1, watc
   }
   if (!b.alive) out.down = sim.time - from;
   out.left = b.alive ? standing() / whole : 0;
+  out.flown = sim.time - from;
   return out;
 }

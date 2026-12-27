@@ -2,7 +2,7 @@
 // wake, the water your ship tears up when you fly low over it: a ribbon laid along where you were, opening a little before your bow so that you see it.
 import * as THREE from 'three';
 import { BED } from '../water.js';
-import { slowNoise } from './living.js';
+import { letGo, slowNoise } from './living.js';
 
 const ROWS = 3, COME = 1.5;      // rows of the sea's bed read a frame (300 heights each, 0.14 ms), and how long the surf takes to come up once it is read
 const POINTS = 26, AHEAD = 4;    // the wake's points, and how many of them lie before you…
@@ -75,6 +75,6 @@ export function createShore({ terrain, shared, water }) {
       for (let i = 0; i <= AHEAD; i++) { const d = (AHEAD - i) * LEAD, x = ship.x + (ship.vx / speed) * d, z = ship.z + (ship.vz / speed) * d; points[i].set(x, level + 0.4, z, torn(x, z, hard)); }
       mesh.visible = points.some((p) => p.w > 0);
     },
-    dispose() { geometry.dispose(); material.dispose(); bed.dispose(); },
+    dispose() { geometry.dispose(); letGo(material); bed.dispose(); },
   };
 }

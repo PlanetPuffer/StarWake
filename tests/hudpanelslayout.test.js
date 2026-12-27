@@ -37,7 +37,7 @@ function stage() {
   const me = sim.player.flight.position;
   const incoming = [[200, 30, 0], [-200, 0, 80], [0, -150, 60]].map((d) => ({ missile: { kind: 'missile', pos: new G.Vector3(...d).add(me) }, eta: 1.4, urgent: false }));
   const said = {
-    centre: { head: 'LEVIATHAN CHARGING', under: 'Its jump', seconds: 99 },
+    centre: { head: 'DREADNOUGHT BEAM CHARGING', under: 'Its jump', seconds: 99 },
     turn: { key: 't', head: 'THE FLEETS CLOSE', under: 'Hegemony against Compact', rank: 1, tone: 'plain' },
     kit: { key: 'a', text: 'OVERCHARGE CELL · 8 S' },
     news: [{ key: 'n1', text: 'HAWSER ARRIVES · VETERAN · SQUADRON OF 4', tone: 'bad' }, { key: 'n2', text: 'BREAKERS INBOUND', tone: 'bad' }],

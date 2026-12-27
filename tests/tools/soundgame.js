@@ -16,7 +16,7 @@ import { createRender, yardstick } from '../../docs/mockups/sound/src/render.js'
 const LEVELS = { 'level 1': [0], 'level 5': [1] };
 const WAYS = {
   ...Object.fromEntries(Object.entries(WEAPON_SOUNDS).filter(([, { takes }]) => takes).map(([name]) => [name, LEVELS])),
-  stolenShot: { bolt: [false], slug: [true] }, tendrilCreak: { 'taking hold': [0], 'coming off': [0.95] },
+  twinShot: { blue: [0], amber: [1] }, stolenShot: { bolt: [false], slug: [true] }, tendrilCreak: { 'taking hold': [0], 'coming off': [0.95] },
   foe: { energy: ['energy'], kinetic: ['kinetic'], explosive: ['explosive'], acid: ['acid'] },
   acidGulp: Object.fromEntries(['single', 'fan', 'string', 'ring', 'curtain'].map((shape) => [shape, [shape]])),
   hit: { shield: ['shield'], hull: ['light'], flesh: ['creature'], 'strong shield': ['shield', 'strong'], 'strong hull': ['light', 'strong'], weak: ['light', 'weak'], sealed: ['light', 'sealed'] },
@@ -37,8 +37,9 @@ const WAYS = {
   wallLights: { tell: [1] }, spearDraws: { tell: [1.3] }, spearRoars: { opening: [true], on: [false] }, cageCloses: { wide: [0, false], shut: [1, true] }, burstDives: { by: [false], struck: [true] }, rackEmpties: { rack: [0.91] }, swarmStops: { one: [false], last: [true] },
   glassNote: { thin: [1.4, false], thick: [1.8, true] }, glassShot: { thin: [false], thick: [true] }, boostTell: { tell: [1.5] }, lockingUp: { long: [5] }, orbsDrawn: { drawn: [1.5] }, beamLines: { steady: [0], wild: [9] }, furnaceRoar: { spit: [1.6] },
   furnaceSwells: { pulse: [1.6] }, frameBlows: { full: [true], empty: [false] },
-  walkerLays: { tell: [2.6] }, walkerShutters: { tell: [1.1] }, walkerLifts: { tell: [1.3] }, walkerSwells: { tell: [1.3] }, walkerFinds: { tell: [1.3] }, walkerCrown: { tell: [1.5] }, walkerWinds: { tell: [1.7] }, walkerFalls: { fall: [2.8] },
-  gustTell: { tell: [1.5] }, groundTell: { rock: [1.5], geyser: [2] }, sacTell: { tell: [1.6] }, lungeTell: { tell: [1.1] },
+  rayLights: { tell: [0.9, 3], torn: [0.9, -1] }, rayRolls: { tell: [1.2] }, rayOpens: { tell: [0.9] }, rayEye: { tell: [1.5, 0.8] }, rayCoils: { tell: [1.2] }, rayWings: { tell: [0.9] }, rayDives: { tell: [1.6, 1.6] }, rayBurns: { tell: [1] }, rayTightens: { tell: [2.2] }, rayWhets: { tell: [1] }, rayShears: { tell: [2.15] }, rayCalls: { tell: [2.6] },
+  jetsTell: { tell: [3.2] }, walkerLays: { tell: [2.6] }, wardenLamps: { tell: [0.5] }, walkerShutters: { tell: [1.1] }, walkerLifts: { tell: [1.3] }, walkerSwells: { tell: [1.3] }, walkerFinds: { tell: [1.3] }, walkerCrown: { tell: [1.5] }, walkerWinds: { tell: [1.7] }, walkerCharges: { tell: [2.5] }, walkerBelly: { tell: [1.4] }, walkerRacks: { tell: [1.5] }, walkerFalls: { fall: [2.8] },
+  gustTell: { tell: [1.5] }, boltTell: { tell: [1.8] }, groundTell: { rock: [1.5], geyser: [2] }, sacTell: { tell: [1.6] }, groan: { tell: [1.1] },
   hail: { compact: ['compact'], hegemony: ['hegemony'] },
   pickup: { hull: ['hull'], credits: ['credits'] },
   levelUp: { 'to 2': [2], 'to 3': [3], 'to 4': [4], 'to 5': [5] },

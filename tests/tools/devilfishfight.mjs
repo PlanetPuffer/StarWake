@@ -1,0 +1,38 @@
+// What the Devilfish's fight is like: how often it falls and in how long, whether you would have died, and what each of its attacks
+// took off you, by hands and sector. For a change to its attacks (src/sim/devilfishattacks.js) or its mind (devilfishmind.js).
+//
+//   node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds 6] [--from 1] [--wing 0] [--seconds 300] [--gone 'tail,horn left']
+//
+// Each attack: how many a fight, how many of them hurt you, and the hull and shield they took a fight. `bump`: its hull or yours
+// flown into. `--gone`: those parts of it (by their joints: horn, wing, right, left; tail) are off from the first. A bolt's harm is put to the last attack that fired any.
+import { flyBoss } from '../bossquarrykit.js';
+
+const args = process.argv.slice(2), option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
+const seeds = Number(option('--seeds', 6)), from = Number(option('--from', 1)), seconds = Number(option('--seconds', 300)), wing = Number(option('--wing', 0)), gone = option('--gone', '').split(',');
+for (const hands of option('--hands', 'average,good').split(',')) for (const number of option('--sectors', '5,10').split(',').map(Number)) {
+  const by = {}, rows = [];
+  for (let seed = from; seed < from + seeds; seed++) {
+    let act = null, firing = null, last = null, hurt = new Set();
+    rows.push(flyBoss({ boss: 'devilfish', number, wing, mates: wing, tier: 'regular', hands, seed, roster: seed, seconds, level: hands === 'good' ? 5 : 3, watch(sim, events) {
+      for (const p of sim.boss?.role === 'devilfish' ? sim.boss.parts : []) if (gone.includes(p.mount.joint)) p.alive = false;
+      const { dmg } = sim.player, now = sim.boss?.ai.act ?? null, ours = events.filter((e) => e.type === 'ray' && !e.mate);
+      if (now && now !== act && now.mode !== 'set' && now.who === sim.player) {
+        act = now;
+        (by[now.what] ??= { n: 0, landed: 0, took: 0 }).n++;
+      }
+      for (const e of ours) if (e.what === 'gun' || e.what === 'walls') firing = [sim.boss?.ai.act, sim.boss?.ai.over].find((a) => a?.what === e.of) ?? firing;
+      const took = last ? Math.max(0, last.hull - dmg.hull) + Math.max(0, last.shield - dmg.shield) : 0;
+      if (took > 0) {
+        const hit = ours.find((e) => e.what === 'hit'), bolt = Math.abs(took / (4 * sim.difficulty.damage) % 0.25) < 2;
+        const what = hit?.of ?? (sim.boss?.ai.caught ? 'horns' : events.some((e) => e.type === 'playerHit') && bolt && firing ? firing.what : 'bump');
+        const row = (by[what] ??= { n: 0, landed: 0, took: 0 }), one = hit ? act : firing;
+        row.took += took;
+        if (one && !hurt.has(one)) { hurt.add(one); row.landed++; }
+      }
+      last = { hull: dmg.hullMax, shield: dmg.shield };
+    } }));
+  }
+  const mean = (f) => rows.reduce((n, r) => n + f(r), 0) / rows.length;
+  console.log(`${hands}, sector ${number}, wing ${wing}: falls ${rows.filter((r) => r.down !== null).length}/${seeds}, ${mean((r) => r.flown).toFixed(0)} s, takes ${mean((r) => (60 * r.taken) / r.flown).toFixed(0)} a minute, ${(Object.values(by).reduce((n, r) => n + r.n, 0) / rows.reduce((n, r) => n + r.flown / 60, 0)).toFixed(1)} attacks a minute, you would die in ${rows.filter((r) => r.fell !== null).length}${rows.some((r) => r.fell !== null) ? ` (after ${rows.filter((r) => r.fell !== null).map((r) => r.fell.toFixed(0)).join(', ')} s)` : ''}, mates lost ${mean((r) => r.lost).toFixed(1)}`);
+  console.log(Object.entries(by).sort((a, b) => b[1].took - a[1].took).map(([what, r]) => `  ${what} ${(r.n / seeds).toFixed(1)}, ${(r.landed / seeds).toFixed(1)} landed, ${(r.took / seeds).toFixed(0)}`).join('\n'));
+}

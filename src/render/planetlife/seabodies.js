@@ -29,27 +29,32 @@ export function boat() {
 }
 
 export const HOUSE = Object.freeze({ wide: 2.8, long: 4.2, porch: 1.3, tall: 7, piles: 20 }); // half its width and length, the deck round it, how high its ridge is, how deep its piles go
-const WALL = 0x8a6a4a, TRIM = 0xe8dcc0, ROOF = 0xffffff, LAMP = [0, 0, 0, 1]; // (a roof is white here: each house has a thatch of its own)
+const WALL = 0x8a6a4a, TRIM = 0xe8dcc0, ROOF = 0xffffff; export const LAMP = [0, 0, 0, 1]; // (a roof is white here: each house has a thatch of its own)
+/** Four walls under a steep roof that flares at the eaves, lit windows down both sides: half its width and length, its height, and how wide the eaves reach by that. Limb: 1, its roof; and 1, a lit window. */
+export function upper(b, { wide: w, long: l, tall }, { wall: WALL, trim: TRIM, out = 1.42, low = 0.36 }) {
+  const eaves = tall * 0.42, thatch = { move: () => [1, 0, 0, 0] };
+  const c = [[-w, -l], [w, -l], [w, l], [-w, l]];
+  c.forEach((p, i) => { const q = c[(i + 1) % 4]; b.sheet([[p[0], eaves, p[1]], [q[0], eaves, q[1]]], [[p[0], 0, p[1]], [q[0], 0, q[1]]], { back: TRIM, edge: WALL }); });
+  for (const q of [-1, 1]) b.sheet([-0.95, 0, 0.95].map((v) => [v * w, eaves, q * l]), [[-0.95 * w, eaves - 0.02, q * l], [0, tall * 0.98, q * l], [0.95 * w, eaves - 0.02, q * l]], { back: WALL, edge: TRIM });
+  const q = [-1, -0.5, 0, 0.5, 1], ridge = q.map((v) => [0, tall * (1 + 0.16 * v * v), v * l * 1.22]);
+  for (const e of [-1, 1]) {
+    const mid = q.map((v) => [e * w * 0.52, tall * 0.64, v * l * 1.2]), eave = q.map((v) => [e * w * out, tall * low, v * l * 1.2]);
+    const slope = (a, z, look) => b.sheet(...(e > 0 ? [z, a] : [a, z]), { under: WALL, ...look, ...thatch });
+    slope(ridge, mid, { back: ROOF, edge: ROOF });
+    slope(mid, eave, { back: ROOF, edge: ROOF });
+    for (const z of [-0.5, 0, 0.5]) b.sheet([[e * (w + 0.06), eaves * 0.78, (z - 0.12) * l], [e * (w + 0.06), eaves * 0.78, (z + 0.12) * l]], [[e * (w + 0.06), eaves * 0.32, (z - 0.12) * l], [e * (w + 0.06), eaves * 0.32, (z + 0.12) * l]], { back: 0xfff6dc, move: () => LAMP });
+  }
+}
 /** A house on its deck (y 0) and piles, under a steep roof that flares at the eaves. Limb: 1, its roof; how far along its banner; 1, its banner and mast; 1, a lit window or lamp. */
 export function house() {
-  const b = body(), { wide: w, long: l, porch, tall, piles } = HOUSE, W = w + porch, Q = l + porch, eaves = tall * 0.42, thatch = { move: () => [1, 0, 0, 0] };
+  const b = body(), { wide: w, long: l, porch, piles } = HOUSE, W = w + porch, Q = l + porch;
   b.sheet([[-W, 0, -Q], [-W, 0, Q]], [[W, 0, -Q], [W, 0, Q]], { back: TRIM, under: WALL, edge: TRIM });
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [-1, 0], [1, 0]]) b.tube([[x * w, 0.2, z * l], [x * (w + 0.4), -piles, z * (l + 0.4)]], [0.24, 0.26], { sides: 5, back: WALL });
   for (const s of [-1, 1]) { // a rail along the deck, on posts
     b.tube([[s * (W - 0.15), 1, -Q + 0.1], [s * (W - 0.15), 1, Q - 0.1]], [0.07, 0.07], { sides: 4, back: TRIM });
     for (const z of [-1, 0, 1]) b.tube([[s * (W - 0.15), -0.1, z * (Q - 0.25)], [s * (W - 0.15), 1.05, z * (Q - 0.25)]], [0.08, 0.08], { sides: 4, back: WALL });
   }
-  const c = [[-w, -l], [w, -l], [w, l], [-w, l]];
-  c.forEach((p, i) => { const q = c[(i + 1) % 4]; b.sheet([[p[0], eaves, p[1]], [q[0], eaves, q[1]]], [[p[0], 0, p[1]], [q[0], 0, q[1]]], { back: TRIM, edge: WALL }); });
-  for (const q of [-1, 1]) b.sheet([-0.95, 0, 0.95].map((v) => [v * w, eaves, q * l]), [[-0.95 * w, eaves - 0.02, q * l], [0, tall * 0.98, q * l], [0.95 * w, eaves - 0.02, q * l]], { back: WALL, edge: TRIM });
-  const q = [-1, -0.5, 0, 0.5, 1], ridge = q.map((v) => [0, tall * (1 + 0.16 * v * v), v * l * 1.22]);
-  for (const e of [-1, 1]) {
-    const mid = q.map((v) => [e * w * 0.52, tall * 0.64, v * l * 1.2]), eave = q.map((v) => [e * w * 1.42, tall * 0.36, v * l * 1.2]);
-    const slope = (a, z, look) => b.sheet(...(e > 0 ? [z, a] : [a, z]), { under: WALL, ...look, ...thatch });
-    slope(ridge, mid, { back: ROOF, edge: ROOF });
-    slope(mid, eave, { back: ROOF, edge: ROOF });
-    for (const z of [-0.5, 0, 0.5]) b.sheet([[e * (w + 0.06), eaves * 0.78, (z - 0.12) * l], [e * (w + 0.06), eaves * 0.78, (z + 0.12) * l]], [[e * (w + 0.06), eaves * 0.32, (z - 0.12) * l], [e * (w + 0.06), eaves * 0.32, (z + 0.12) * l]], { back: 0xfff6dc, move: () => LAMP });
-  }
+  upper(b, HOUSE, { wall: WALL, trim: TRIM });
   const mx = W - 0.3, mz = Q - 0.3, on = () => [0, 0, 1, 0], fly = (p) => [0, Math.max(0, p.x - mx) / 5, 1, 0], xs = [0, 1.7, 3.4, 5];
   b.tube([[mx, -0.4, mz], [mx, 14, mz]], [0.18, 0.1], { sides: 5, back: TRIM, move: on });
   b.sheet(xs.map((x) => [mx + x, 13.6, mz]), xs.map((x) => [mx + x, 11 + x * 0.3, mz]), { back: 0x3aa0c8, move: fly });

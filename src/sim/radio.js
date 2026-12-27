@@ -59,6 +59,7 @@ const SMALL = Object.freeze({ small: true });
 export const CALLS = Object.freeze({
   arrive: call(1, 0.7, SMALL),
   mending: call(2, 1), // a mate whose hull closes up in the Starwake's wake
+  droneMend: call(2, 1), // a mate the living hull's drones have come to (sim/wound.js)
   capitalSees: call(2, 1), // your capital ship, as the Starwake comes (onair.js)
   relaunch: call(1, 1, SMALL),
   wave: call(1, 0.5, SMALL),

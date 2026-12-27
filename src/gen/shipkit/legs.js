@@ -1,7 +1,8 @@
 // The legs of what walks to attack your base (stalkers.js): two bones each, bent so that its foot is where its walker's state
 // puts it. `walk` (units walked) says how far round its step each leg is, and a foot that is down stays on its spot of ground
 // whatever the speed; `stride` (0 to 1) how high the others are lifted: 0 as it stops, and those in the air come down where they
-// are. `low`: units its body has sunk on its legs (less than 0: risen); `tuck` (0 to 1): its legs folded in under it.
+// are. `low`: units its body has sunk on its legs (less than 0: risen); `tuck` (0 to 1): its legs folded in under it. `feet`: where each
+// foot is over the ground, [x, z] by [x, z], told by whoever walks it any way but straight on (render/stalkerlook.js); null: by its `walk`.
 import * as THREE from 'three';
 import { TAU } from './groundparts.js';
 import { ease, posed } from './vehicleparts.js';
@@ -11,13 +12,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (v) => Math.atan2
 export const four = (front, back) => [front, back].flatMap((l) => [1, -1].map((s) => Object.fromEntries(Object.entries(l).map(([k, [x, y, z]]) => [k, [s * x, y, z]]))));
 
 /** Where foot `n` of `rig` is in state `s`, in the units it is drawn in (`rig.size` of the world's each), into `out`. */
-export function footAt(rig, n, { walk, stride, low, tuck }, out) {
+export function footAt(rig, n, { walk, stride, low, tuck, feet }, out) {
   const { foot, fold } = rig.legs[n], { step, down, size } = rig, p = (((walk / size / step + rig.beat[n]) % 1) + 1) % 1, half = (step * down) / 2, q = (p - down) / (1 - down);
   // Down, it goes back as fast as the walker goes on; up, it leaves its spot and comes to the next one at rest.
   const z = p < down ? step * p - half : half + step * ((1 - down) * q - ease(q)), lift = p < down ? 0 : Math.sin(Math.PI * q) * rig.lift * stride;
-  out[0] = foot[0] + (fold[0] - foot[0]) * tuck;
+  const x = feet ? feet[2 * n] : foot[0], at = feet ? feet[2 * n + 1] : foot[2] + z;
+  out[0] = x + (fold[0] - x) * tuck;
   out[1] = (foot[1] + low / size + lift) * (1 - tuck) + fold[1] * tuck;
-  out[2] = (foot[2] + z) * (1 - tuck) + fold[2] * tuck;
+  out[2] = at * (1 - tuck) + fold[2] * tuck;
   return out;
 }
 /** Units its body stands lower than it is drawn, for its feet to be on the ground. */

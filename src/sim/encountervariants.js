@@ -9,7 +9,7 @@ import { SATELLITE_DESIGNS } from '../gen/satellites.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN } from '../gen/crescentplan.js';
-import { DRAWN } from '../gen/walkerpath.js';
+import { CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { WALKERS } from '../gen/walkerplan.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS } from './encounters.js';
@@ -23,7 +23,7 @@ const SHIPS = new Set(ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids);
 /**
  * What a host is called in its label (a hull unless named here), and each kind of part.
  */
-const HOST_NOUNS = { leviathan: 'head', stormfort: 'keep' };
+const HOST_NOUNS = { stormfort: 'keep' };
 const PART_NOUNS = { turret: 'turrets', deckgun: 'deck guns', hangar: 'bays', vent: 'vents', broadside: 'guns', slab: 'slabs', rack: 'racks', frame: 'doors', stormcoil: 'coils', speargun: 'spear guns', organgun: 'turrets', organsat: 'satellites', organbay: 'bay', nose: 'nose guns', drive: 'engines', veilmast: 'masts', tailgun: 'tail gun', hatch: 'hatches', rockets: 'rocket boxes', core: 'core', bridge: 'bridge', coil: 'body', node: 'nodes', capacitor: 'banks', pulser: 'machines', launcher: 'launchers', buzzblade: 'saw', gear: 'gears', reflector: 'mirrors', aegisring: 'ring', tetherarm: 'arms' };
 /** Whether ship `id` (as `side` builds it, if a side does) carries parts of its own (a boss, a buzzsaw), so its variants are its combinations. */
 const hosts = (id, side) => hostsParts(planRole(createRng(0), id, side));
@@ -138,7 +138,8 @@ function buildVariants(id, side, met) {
   if (Object.hasOwn(STRUCTURES, id)) return [{ key: id, look: null, elite: false, design: id, label: capital(id) }];
   if (Object.hasOwn(CAPITAL_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CAPITAL_PLANS[id].name }];
   if (id === CRESCENT_PLAN.design) return [{ key: id, look: null, elite: false, design: id, label: CRESCENT_PLAN.name }];
-  if (id === 'walkercore') return DRAWN.map((design) => ({ key: design, look: null, elite: false, design, label: WALKERS[design].name }));
+  if (Object.hasOwn(CRUISER_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CRUISER_PLANS[id].name }];
+  if (id === 'walkercore') return Object.keys(WALKERS).map((design) => ({ key: design, look: null, elite: false, design, label: WALKERS[design].name }));
   if (hosts(id, side)) {
     const { kinds, combos } = hostCombos(id, side);
     return combos.map(({ look, designs }) => ({ key: designs.join('-'), look, elite: false, design: Object.freeze([...designs]), label: hostLabel(id, side, kinds, designs) }));

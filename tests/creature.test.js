@@ -33,7 +33,7 @@ test('every kind at every stage reaches its radius and no further, and the stage
 });
 
 test('a creature is one mesh scaled to its radius, sharing its geometry with its like and never freeing it', () => {
-  for (const [kind, own] of [...BROOD_CREATURES.map((k) => [k, true]), ...['skimmer', 'veilwing', 'leech', 'rider', 'barbshell', 'jelly', 'leviathan'].map((k) => [k, false])]) {
+  for (const [kind, own] of [...BROOD_CREATURES.map((k) => [k, true]), ...['skimmer', 'veilwing', 'leech', 'rider', 'barbshell', 'jelly'].map((k) => [k, false])]) {
     const p = plan(kind), palette = pickPalette(createRng(3), 'creature', kind);
     const a = buildShipMesh(p, palette, { own }), b = buildShipMesh(p, palette, { own });
     const [mesh, ...more] = meshesOf(a).filter((m) => m.material.name === 'creature');
@@ -85,7 +85,7 @@ test("the swatches hold the creatures' program, so no first creature compiles mi
 
 test('no wild creature builds its geometry as it arrives: all are built with the sector', () => {
   const built = new Set(warmCreatures());
-  for (const kind of ['skimmer', 'veilwing', 'needlefin', 'jelly', 'leech', 'rider', 'barbshell', 'leviathan', 'coil', 'node']) {
+  for (const kind of ['skimmer', 'veilwing', 'needlefin', 'jelly', 'leech', 'rider', 'barbshell']) {
     for (let seed = 1; seed <= 60; seed++) {
       const g = creatureGeometry(planShip(createRng(seed), kind, 4), pickPalette(createRng(seed), 'creature', kind));
       assert.ok(built.has(g), `${kind} ${seed}`);
@@ -98,9 +98,9 @@ test('a mimic is an animal only as your own: a wild one is its rock still', () =
   assert.ok(!meshesOf(wild).some((m) => m.material.name === 'creature'));
 });
 
-const WILD = { leech: 3684, rider: 3092, barbshell: 5104, jelly: 5204, leviathan: 7162, coil: 1416, node: 1120 }; // the triangles each was approved at
+const WILD = { leech: 3684, rider: 3092, barbshell: 5104, jelly: 5204 }; // the triangles each was approved at
 
-test('a wild leech, rider, barbshell, jelly and leviathan are each one skin, near what they were approved at, fitting the radius they are hit at', () => {
+test('a wild leech, rider, barbshell and jelly are each one skin, near what they were approved at, fitting the radius they are hit at', () => {
   for (const [kind, tris] of Object.entries(WILD)) {
     const p = plan(kind);
     const ship = buildShipMesh(p, pickPalette(createRng(3), 'creature', kind)), [mesh, ...more] = meshesOf(ship);
@@ -116,12 +116,12 @@ test('a wild leech, rider, barbshell, jelly and leviathan are each one skin, nea
 test('its tell shows: a jaw or valve swings, a bell swells, its lights rise; far off they rise too, and its edge with them', () => {
   const camera = new THREE.PerspectiveCamera();
   for (const kind of Object.keys(WILD)) {
-    const p = plan(kind), wears = kind === 'coil' || kind === 'node' ? 'leviathan' : kind; // a boss's parts wear its colours
-    const ship = buildShipMesh(p, pickPalette(createRng(3), 'creature', wears)), { creature, rim } = meshesOf(ship)[0].material.userData, ud = ship.userData;
+    const p = plan(kind);
+    const ship = buildShipMesh(p, pickPalette(createRng(3), 'creature', kind)), { creature, rim } = meshesOf(ship)[0].material.userData, ud = ship.userData;
     ud.setGlow(0);
     const rest = creature.uShine.value.y;
     ud.setGlow(1);
-    assert.ok(kind === 'coil' ? creature.uShine.value.y === rest : creature.uShine.value.y > 1.3 * rest, kind);
+    assert.ok(creature.uShine.value.y > 1.3 * rest, kind);
     const look = (away) => { camera.position.set(0, 0, away); ud.lod(camera); ud.setGlow(0); return [creature.uShine.value.y, rim.value.r + rim.value.g + rim.value.b]; };
     const [near, edge] = look(40), [far, stood] = look(400);
     assert.ok(far > 1.5 * near && stood > 3 * edge, `${kind}: ${near} to ${far}, ${edge} to ${stood}`);
@@ -131,12 +131,11 @@ test('its tell shows: a jaw or valve swings, a bell swells, its lights rise; far
     assert.deepEqual([creature.uShape.value.y, creature.uShape.value.w], [0.6, 0.4], `${kind}: its life undoes its tell`);
   }
   const hinges = (kind) => new Set(creatureGeometry(plan(kind), pickPalette(createRng(3), 'creature', kind)).attributes.aShell.array);
-  assert.deepEqual([...hinges('leviathan')].sort(), [-1, 0]);
   assert.deepEqual([...hinges('barbshell')].sort(), [0, 1]);
 });
 
-test("the leviathan's skin blanches as it hardens and seals, and it is lit no differently until then", () => {
-  const ship = buildShipMesh(plan('leviathan'), pickPalette(createRng(3), 'creature', 'leviathan')), [{ material }] = meshesOf(ship);
+test("an animal's skin blanches as it is braced, and it is lit no differently until then", () => {
+  const ship = buildShipMesh(plan('jelly'), pickPalette(createRng(3), 'creature', 'jelly')), [{ material }] = meshesOf(ship);
   const lib = THREE.ShaderLib.standard, shader = { vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader, uniforms: {} };
   material.onBeforeCompile(shader);
   assert.deepEqual(shader.uniforms.uBrace.value.toArray(), [0, 0, 0]);

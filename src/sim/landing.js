@@ -445,11 +445,12 @@ function inOpening(bay, local, pad) {
 
 /**
  * Whether `cap` keeps a ship flying for `side` aboard: one of that side's, not fallen (its bar down, its core exposed
- * in a fleet fight, see capitalfight.js: the fleet battles design, §6, "you cannot land: your capital is gone"). One
+ * in a fleet fight, see capitalfight.js: the fleet battles design, §6, "you cannot land: your capital is gone"), nor
+ * `closed` to everyone (the story's standoff, whose peace you keep from outside it: see standoff.js). One
  * aboard that stops keeping you throws you out; one jumping in carries you (a fleet battle opens with you aboard, see
  * the world's openBattle).
  */
-export const holdsAboard = (cap, side) => cap.alive && !cap.core && side !== null && cap.side === side;
+export const holdsAboard = (cap, side) => cap.alive && !cap.core && !cap.closed && side !== null && cap.side === side;
 
 /** Whether `cap` takes in a ship flying for `side`: one that holds it aboard (see holdsAboard), here (not still jumping in). */
 export const takesIn = (cap, side) => holdsAboard(cap, side) && !arriving(cap);

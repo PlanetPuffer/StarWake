@@ -44,7 +44,7 @@ const _back = new THREE.Quaternion();
 export function mountUniforms(plan) {
   const guns = plan.mounts ? [...mainGuns(plan), ...pointMounts(plan)] : [];
   const each = (from) => ({ value: Array.from({ length: MAX_SLOTS }, (_, i) => (guns[i] ? from(guns[i]).clone() : new THREE.Vector3())) });
-  return { uGunPivot: each((g) => g.pivot), uGunUp: each((g) => g.up), uGunFwd: each((g) => g.fwd), uGunPose: { value: Array.from({ length: MAX_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0)) } }; // pose: yaw, elevation, run back, dead
+  return { uGunPivot: each((g) => g.pivot), uGunUp: each((g) => g.up), uGunFwd: each((g) => g.fwd), uGunPose: { value: Array.from({ length: MAX_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uHeat: { value: 0 } }; // pose: yaw, elevation, run back, dead; `uHeat`, how hot its great guns are (gunheat.js)
 }
 
 /** What a vertex's `aGun` says it is: battery `i`'s gunhouse or its barrels (0: the hull). */
@@ -164,7 +164,7 @@ export function createBatteries(cap, uniforms) {
       if (!guns.length || cap.breakup) return; // breaking up: they stay as they lie, as its pieces are drawn with them
       const fallen = cap.hullBar ? cap.hullBar.hp <= 0 : false; // beaten: its guns stay as they lie
       const foe = fallen ? null : cap.hullBar ? rival(cap, sim.capitals) : null;
-      idle = fallen || foe || cap.crippled || cap.core || cap.breakup ? null : quarry(cap, sim, idle);
+      idle = fallen || foe || cap.crippled || cap.core || cap.breakup || cap.peace ? null : quarry(cap, sim, idle);
       if (foe) { // the rival's middle and the way it lies, in this ship's frame
         toLocal(cap, foe.flight.position, _mark);
         _axis.set(0, 0, -1).applyQuaternion(foe.flight.quaternion).applyQuaternion(_back.copy(cap.flight.quaternion).invert());
@@ -175,7 +175,7 @@ export function createBatteries(cap, uniforms) {
         g.since += dt;
         g.dead = toward(g.dead, dead ? 1 : 0, dt / DIES_IN);
         g.back = run(g);
-        let yaw = 0, elev = 0;
+        let yaw = 0, elev = cap.peace ? DROOP : 0; // its guns lowered (sim/standoff.js)
         if (fallen || dead) {
           yaw = g.yaw;
           elev = dead ? DROOP : g.elev;

@@ -3,7 +3,7 @@
 // what a broken one costs you or an improvement does, and the prices of both. Pure; src/ui/dock.js and runover.js draw it, render/capitalview.js
 // its ship.
 import { RAIDED } from '../sim/capitalraid.js';
-import { CAPITAL_PARTS, FIX_PRICE, LEVELS_MOST, nextLevel, shipIn } from '../sim/capitalstate.js';
+import { CAPITAL_PARTS, FIX_PRICE, LEVELS_MOST, OWN_PRICE, OWN_UPGRADES, nextLevel, shipIn } from '../sim/capitalstate.js';
 import { SIDES } from '../sim/sides.js';
 
 /** Each design in a word (its plan's name says what it is besides: `Meridian carrier`). */
@@ -28,6 +28,14 @@ const PARTS = Object.freeze({
     levels: ['Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.', 'A small tug brings wrecks home for credits.'],
   },
 });
+/** The upgrades only one side's ship has (capitalstate.js OWN_UPGRADES): each one's name, and what it does and when. */
+const OWN = Object.freeze({
+  shelter: { name: 'Shelter', line: 'Near the ship your shield comes back twice as fast.' },
+  pullback: { name: 'Pull-back', line: 'Once a sector, as you would be shot down, it pulls you into a working bay with little hull left.' },
+  foundry: { name: 'Foundry', line: 'Each time you land it makes you one free item you have room for, 90 seconds apart, three a sector at most.' },
+  veil: { name: 'Veil', line: 'Near the ark, enemy missiles cannot lock on you or your brood.' },
+  oldcodes: { name: 'Old codes', line: 'Once a sector, badly hurt or late in the last wave, a false order holds their next group back 20 seconds.' },
+});
 /** A whole part in a word, by its level. */
 const STATES = Object.freeze(['Whole', 'Improved once', 'Improved twice', 'Finished']);
 
@@ -42,16 +50,18 @@ export const capitalLine = (capital) => (capital ? `${NAMES[capital.design]}: ${
  * ship, its `name`, `sub` (what its crews mend next, or null), its `parts` in order (`{ id, name, broken, state, level,
  * most }`: `level` of the `most` improvements it is sold), the `chosen` one (`{ id, name, line, then, fix, improve }`: its
  * line, a further one or null, and what it asks: `fix` a broken one's `{ price, afford }`, `improve` a whole one's next
- * improvement's with whether it is still `locked`, each null when there is none) and `fixAll`, as `fix` for everything
- * broken once that is more than one part. With no side its `design` is null, and a Bloom pilot's Hive-ark is not hurt: a
- * `note` says so in place of the parts.
+ * improvement's with whether it is still `locked`, each null when there is none), `fixAll`, as `fix` for everything
+ * broken once that is more than one part, and `own`, the upgrades only this ship has (`{ id, name, line, buy }`: `buy` as
+ * `fix`, null once bought). With no side its `design` is null, and a Bloom pilot's Hive-ark is not hurt: a
+ * `note` says so in place of the parts, beside its `own`.
  */
 export function capitalTab(progress, picked) {
   if (!progress.side) return { design: null, note: 'Choose a side to have a capital ship.' };
   const design = RAIDED[progress.side], name = NAMES[design];
-  if (progress.side === 'bloom') return { design, name, note: 'It heals itself: nothing to fix.' };
-  const { broken, levels } = shipIn(progress.capitals, progress.side), levelOf = (part) => levels[part] ?? 0;
-  const fixing = (n) => ({ price: n * FIX_PRICE, afford: progress.credits >= n * FIX_PRICE });
+  const { broken, levels, own: bought } = shipIn(progress.capitals, progress.side), levelOf = (part) => levels[part] ?? 0;
+  const asking = (price) => ({ price, afford: progress.credits >= price }), fixing = (n) => asking(n * FIX_PRICE);
+  const own = OWN_UPGRADES[progress.side].map((up) => ({ id: up, ...OWN[up], buy: bought.includes(up) ? null : asking(OWN_PRICE) }));
+  if (progress.side === 'bloom') return { design, name, note: 'It heals itself: nothing to fix.', own };
   const id = picked ?? broken[0] ?? CAPITAL_PARTS[0], down = broken.includes(id);
   const at = levelOf(id), does = PARTS[id].levels, next = nextLevel(progress, id);
   /** The chosen part's line and the further one: broken, on offer, or finished. */
@@ -64,7 +74,8 @@ export function capitalTab(progress, picked) {
     design, name,
     sub: broken.length > 0 ? `Clear two sectors and crews mend the ${broken[0]}.` : null,
     parts: CAPITAL_PARTS.map((p) => ({ id: p, name: PARTS[p].name, broken: broken.includes(p), state: broken.includes(p) ? 'Broken' : STATES[levelOf(p)], level: levelOf(p), most: LEVELS_MOST[p] })),
-    chosen: { id, name: PARTS[id].name, ...told(), fix: down ? fixing(1) : null, improve: next && { price: next.price, afford: progress.credits >= next.price, locked: next.locked } },
+    chosen: { id, name: PARTS[id].name, ...told(), fix: down ? fixing(1) : null, improve: next && { ...asking(next.price), locked: next.locked } },
     fixAll: broken.length > 1 ? fixing(broken.length) : null,
+    own,
   };
 }

@@ -34,7 +34,7 @@ const RETRY = 0.25;
 const FRESH = 0.1;
 
 const SEEN = new Set(['oath', 'pilotArrive', 'pilotDown', 'aceArrive', 'reaverArrive', 'explode', 'wingDown', 'playerDestroyed', 'riderFuse',
-  'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'trailMend']);
+  'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'trailMend', 'droneMend']);
 const UNITS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 /** A count in words; past ninety-nine, "a hundred and more". */
@@ -263,6 +263,8 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
       // One you let go has their head start to tell; anyone else may speak of your rank in place of their line.
       if (b.category !== 'owed' && mayRank()) b.facts.add('ranked');
       if (sim.lit) b.facts.add('roadLit');
+      if (sim.tame) b.facts.add('dronesTame');
+      if (sim.kept) b.facts.add('peaceKept');
       if (mayNotice(sim) && b.category !== 'owed') b.facts.add('starwake').add(b.category === 'score' || b.category === 'turned' ? 'knows' : 'starwake');
       talk = open(s, 'hail', b.facts, sets.map((x) => ({ ...x, names: { ...x.names, foe: nameOf(foe) } })), b.counts, b.names, s.lead && b.category !== 'own');
       if (talk && !talk.exchange) due('silence', () => !here(s) || Boolean(say(s, 'silence', b.facts, { counts: b.counts })), SILENCE_AFTER);
@@ -291,7 +293,8 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
       });
     } else {
       const s = speaker(ship, { id: 'reaver', callsign: 'REAVER', traits: { nerve: 0.5, aggression: 0.5 }, side: 'rogue' }, 'reaver');
-      due('reaverArrive', () => !here(s) || Boolean(say(s, 'reaverArrive')));
+      const what = sim.mission?.kind === 'wound' && !voices().some((w) => !w.mate.reserve) ? 'reaverHull' : 'reaverArrive';
+      due(what, () => !here(s) || Boolean(say(s, what)));
     }
   }
 
@@ -372,6 +375,16 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     });
   }
 
+  /** The living hull's drones have come to mate `id`: they say so, if they have a name. */
+  function weldedOn(id) {
+    if (!voices().some((w) => w.id === id && !w.mate.reserve)) return;
+    due('droneMend', () => {
+      const from = voices().filter((w) => w.id === id), line = from.length > 0 && sim.radio.say({ what: 'droneMend', from, is: asking({ sim, air }) }, sim.time);
+      if (line) emit({ type: 'callout', ...line });
+      return from.length === 0 || Boolean(line);
+    });
+  }
+
   /** Capital ship `cap` has something to say of the Starwake, under its own name: yours or theirs (none of the Bloom's speaks). */
   function seesYou(cap) {
     sighted.add(cap);
@@ -444,6 +457,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
       case 'oath': return swore(ev);
       case 'wingDown': return mateDown(ev);
       case 'trailMend': return mended(ev.id);
+      case 'droneMend': return weldedOn(ev.id);
       case 'playerDestroyed': return youDown(ev.by);
       default: { // riderFuse
         const w = sim.wing.find((x) => x.id === ev.host);

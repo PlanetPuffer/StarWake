@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installDom, FakeElement } from './domkit.js';
-import { mergeProgress } from '../src/sim/progress.js';
+import { listedShips, mergeProgress } from '../src/sim/progress.js';
 import { baseAct, breakAt, newBase } from '../src/sim/base.js';
 import { GUNS } from '../src/sim/baseguns.js';
-import { DEFENCES } from '../src/sim/base.js';
+import { DEFENCES, SHIP_PRICES } from '../src/sim/base.js';
 import { brink } from '../src/gen/baseplan.js';
 import { HALF } from '../src/render/base/shade.js';
 import { VIEW, baseMapModel, hitsOf, mendButton, nearest } from '../src/ui/basemodel.js';
@@ -71,10 +71,10 @@ test('each defence that shoots says whether it hits ground, air or both, as the 
   assert.match(s.text(), /Pop-up gun\s*HITS GROUND AND AIR/);
 });
 
-test('every defence and the seven buildings that do something yet are offered; what needs a building says which', () => {
+test('every defence and all the buildings are offered; what needs a building says which', () => {
   const p = { ...mergeProgress(null, 7), credits: 99999 };
   const offered = new Set(['i1', 'w1', 'o1', 's2', 'l1'].flatMap((pick) => baseMapModel({ ...p, base: { ...p.base, walls: { 1: { level: 1 } } } }, { pick }).panel.rows.map((r) => r.id)));
-  assert.deepEqual([...offered].sort(), ['battery', 'beacon', 'beamtower', 'builders', 'fieldgun', 'flak', 'flakbattery', 'generator', 'gunnery', 'homes', 'mortar', 'pointdef', 'popup', 'power', 'radar', 'repairrig', 'rocketcarrier', 'smokegun', 'workshop']);
+  assert.deepEqual([...offered].sort(), ['battery', 'beacon', 'beamtower', 'builders', 'fieldgun', 'flak', 'flakbattery', 'generator', 'gunnery', 'hangar', 'homes', 'medical', 'mortar', 'pointdef', 'popup', 'power', 'radar', 'repairrig', 'rocketcarrier', 'smokegun', 'workshop']);
   const why = (base, id) => baseMapModel({ ...p, base }, { pick: 'i1' }).panel.rows.find((r) => r.id === id).why;
   assert.deepEqual([why(p.base, 'generator'), why(p.base, 'repairrig')], ['Needs Power station I', 'Needs Workshop I']);
   const built = { ...p.base, lots: { l1: { id: 'power', level: 1 }, l2: { id: 'workshop', level: 1, broken: true } } };
@@ -403,4 +403,41 @@ test('the map shows all of the plateau, and the ground\'s picture covers it', ()
     assert.ok(x > VIEW[0] && x < VIEW[0] + VIEW[2] && z > VIEW[1] && z < VIEW[1] + VIEW[3], `off the map at ${d}`);
     assert.ok(r + 10 < HALF, `past the picture at ${d}`);
   }
+});
+
+test('the defending ships have one place: those you have, each with its level, and those on sale, each saying what it hits', () => {
+  const s = opened(20000, { base: { ...newBase(), lots: { l1: { id: 'hangar', level: 1 } } } });
+  assert.match(s.at('ship').getAttribute('aria-label'), /^Defending ships, 0 of 4$/);
+  s.clickOn(s.at('ship'));
+  const rows = () => baseMapModel(s.progress, { pick: 'ship' }).panel.rows;
+  assert.deepEqual(rows().map((r) => r.id).sort(), listedShips(s.progress).filter((id) => id in SHIP_PRICES).sort(), 'as the dock lists them: none of the other side\'s');
+  assert.ok(rows().every((r) => r.hits.words === 'HITS AIR'));
+  assert.match(rows().find((r) => r.id === 'gunship').line, /^Brawler\. 50% more hull than a Wayfarer\.$/);
+  assert.match(s.text(), /Defending ships\s*0 of 4.*8 at a time.*Wayfarer\s*HITS AIR\s*1,500/);
+  for (const id of ['wayfarer', 'interceptor', 'gunship', 'nightjar']) { s.clickOn(s.q(`.bm-pick[data-row="${id}"]`)); s.clickOn(s.q('.bm-row.on').querySelector('.bm-do')); }
+  assert.deepEqual(s.progress.base.ships.map((x) => x.ship), ['wayfarer', 'interceptor', 'gunship', 'nightjar']);
+  assert.equal(s.progress.credits, 20000 - 1500 - 1500 - 2000 - 2500);
+  assert.match(s.text(), /4 of 4.*Wayfarer I.*Interceptor I.*Gunship I.*Nightjar I.*Needs Hangar II/);
+});
+
+test('a ship has its own page: improved, fixed, salvaged from there, and back to them all', () => {
+  const base = { ...newBase(), lots: { l1: { id: 'hangar', level: 1 } }, ships: [{ ship: 'wayfarer', level: 1 }, { ship: 'gunship', level: 2, broken: true }] };
+  const s = opened(20000, { base });
+  assert.match(s.at('ship').getAttribute('aria-label'), /2 of 4, 1 broken/);
+  assert.match(s.text(), /1 thing is broken.*Gunship/);
+  s.clickOn(s.at('ship'));
+  assert.match(s.text(), /Wayfarer I.*Gunship II, broken\s*Fix/);
+  s.clickOn(s.q('.bm-go[data-go="ship0"]'));
+  assert.match(s.text(), /^Wayfarer\s*HITS AIR\s*Level I\s*All-rounder\.\s*Improve.*All defending ships.*Level II: a quarter more hull/);
+  assert.equal(document.activeElement.getAttribute('data-at'), 'ship');
+  s.clickOn(s.q('.bm-do.main'));
+  assert.deepEqual(s.progress.base.ships[0], { ship: 'wayfarer', level: 2 });
+  s.clickOn(s.q('.bm-go[data-go="ship"]'));
+  s.clickOn(s.q('.bm-go[data-go="ship1"]'));
+  assert.match(s.text(), /Broken · Level II.*Fix.*Salvage/);
+  const salvage = () => s.q('.bm-acts').querySelectorAll('button').find((b) => /salvage/.test(b.getAttribute('data-do')));
+  s.clickOn(salvage());
+  s.clickOn(salvage());
+  assert.deepEqual(s.progress.base.ships, [{ ship: 'wayfarer', level: 2 }]);
+  assert.match(s.text(), /^Defending ships\s*1 of 4/);
 });

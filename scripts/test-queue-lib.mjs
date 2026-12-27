@@ -22,22 +22,25 @@ export const isPerf = (file) => basename(file).endsWith('perf.test.js');
 /** A file the quick step leaves to the full suite whatever its time: a timing test or a difficulty band. */
 const notQuick = (file) => isPerf(file) || /^curve|bands\w*[-.]/.test(basename(file));
 /** The longest (seconds) a file may take, by scripts/test-times.json, to be part of the quick step. */
-const QUICK_SECONDS = 3;
-/** Longer than that and still run: what catches a slip nothing quicker does (a field given late, an event not listed). */
-const ALWAYS = ['tests/shipshape.test.js', 'tests/soundevents.test.js'];
+export const QUICK_SECONDS = 3;
+/** Longer than that and still run: what catches a slip nothing quicker does (a field given late, an event not listed, a sound that says it is over
+ * when it is not, a role or structure of no class). */
+const ALWAYS = ['tests/shipshape.test.js', 'tests/soundevents.test.js', 'tests/mix.test.js', 'tests/matchups.test.js'];
 
 /** How long (seconds) the quick step gives a file `times` does not know: it may be a balance test of minutes. */
 export const UNTIMED_SECONDS = 30;
 /** Of the quick step's `files`, those on trust: with no time in `times`, and not of ALWAYS. */
 export const untimed = (files, times) => files.filter((f) => !(f in times) && !ALWAYS.includes(f));
 
+/** The seconds of a file by its entry in scripts/test-times.json: a number, `[[first test, seconds], ...]` of its parts, or `{ flown: seconds }`. */
+export const lengthOf = (t) => t.flown ?? (Array.isArray(t) ? t.reduce((sum, [, s]) => sum + s, 0) : t);
+
 /**
  * The quick step's files, of the `names` in tests/: those `times` puts under three seconds, those it does not know yet,
  * and those of ALWAYS whatever their time.
  */
 export function quickFiles(names, times) {
-  const seconds = (t = 0) => (Array.isArray(t) ? t.reduce((sum, [, s]) => sum + s, 0) : t); // a long file: its parts
-  const quick = (f) => !notQuick(f) && (ALWAYS.includes(f) || seconds(times[f]) < QUICK_SECONDS);
+  const quick = (f) => !notQuick(f) && (ALWAYS.includes(f) || lengthOf(times[f] ?? 0) < QUICK_SECONDS);
   return partition(names.map((n) => `tests/${n}`)).main.filter(quick);
 }
 
@@ -78,6 +81,16 @@ export function enqueue(dir, info) {
     }
   } finally {
     rmSync(draft, { force: true });
+  }
+}
+
+/** Whether process `pid` is there. */
+export function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
   }
 }
 
@@ -132,26 +145,63 @@ export function parseEvents(text) {
       const m = /^(\w+) (\d+)$/.exec(e.message);
       if (m && m[1] in counts) counts[m[1]] = Number(m[2]);
     } else if (e.t === 'fail' && e.type !== 'subtestsFailed') {
-      failures.push(e.signal ? { name: `${basename(e.file)} ${death(e.signal)}`, file: e.file } : { name: e.name, file: e.file, line: e.line });
+      failures.push(e.signal ? { name: `${basename(e.file)} ${death(e.signal)}`, file: e.file } : { name: e.name, file: e.file, line: e.line, ...(e.error && { error: e.error }) });
     }
   }
   return { counts, failures, took };
 }
 
 const clip = (s, n = 160) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
-const where = (f) => (f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : '');
+/** A failure's name and where it is. */
+export const said = (f) => `${f.name}${f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : ''}`;
 
 /**
  * What goes to stdout, at most MAX_LINES: commit, counts, the flaky timing tests, the failing tests, the log, the exit
- * code. When there are too many, the failures are cut (and said to be), never the flaky ones' line.
+ * code. `twice`: what GitHub ran once more, and why. When there are too many, the failures are cut (and said to be), never the flaky ones' line.
  */
-export function summaryLines({ commit, counts, failures, flaky = [], slow = [], note, log, code }) {
+export function summaryLines({ commit, counts, failures, flaky = [], slow = [], twice = [], note, log, code }) {
   const head = [`commit ${commit}`, `${counts.tests} tests: ${counts.pass} pass, ${counts.fail} fail, ${counts.cancelled} cancelled, ${counts.skipped} skipped${note ? `; ${note}` : ''}`];
-  if (flaky.length) head.push(clip(`flaky perf, failed in the run and passed alone: ${flaky.map((f) => `${f.name}${where(f)}`).join('; ')}`, 300));
-  if (slow.length) head.push(clip(`slow, nothing of it checked here, left to the full suite: add its time to scripts/test-times.json: ${slow.join(', ')}`, 300));
+  if (flaky.length) head.push(clip(`flaky perf, failed in the run and passed alone: ${flaky.map(said).join('; ')}`, 300));
+  if (slow.length) head.push(clip(`slow and new, nothing of it checked here, left to the full suite: ${slow.join(', ')}`, 300));
+  if (twice.length) head.push(clip(`run twice, on another machine the second time: ${twice.join('; ')}`, 300));
   const tail = [`log ${log}`, `exit ${code}`];
   const room = MAX_LINES - head.length - tail.length;
-  let listed = failures.map((f) => clip(`FAIL ${f.name}${where(f)}`));
+  let listed = failures.map((f) => clip(`FAIL ${said(f)}`));
   if (listed.length > room) listed = [...listed.slice(0, room - 1), `FAIL ... ${listed.length - room + 1} more in the log`];
   return [...head, ...listed, ...tail];
+}
+
+/** What `npm run t` says: commit, counts, every failing test in full (what was thrown), the log and the exit code. */
+export function fullLines({ commit, counts, failures, flaky = [], log, code }) {
+  return [`commit ${commit}`, `${counts.tests} tests: ${counts.pass} pass, ${counts.fail} fail, ${counts.cancelled} cancelled, ${counts.skipped} skipped`,
+    ...(flaky.length ? [`flaky perf, failed in the run and passed alone: ${flaky.map(said).join('; ')}`] : []),
+    ...failures.flatMap((f) => [`FAIL ${said(f)}`, ...(f.error ? f.error.trimEnd().split('\n').map((l) => `  ${l}`) : [])]),
+    `log ${log}`, `exit ${code}`];
+}
+
+const VALUED = ['--test-name-pattern', '--test-skip-pattern', '--test-timeout'];
+/** Longer than this and `npm run t` names GitHub as the way. */
+export const SLOW_SECONDS = 60;
+
+/**
+ * `npm run t`'s arguments as `{ options, files }`: what starts with `-` goes to node --test; the rest are test files (a
+ * path `exists` knows) or patterns on the names in tests/ (a part of the name, `*` for anything). Throws for one that
+ * matches nothing.
+ */
+export function picked(args, names, exists) {
+  const options = [], files = new Set();
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('-')) {
+      options.push(VALUED.includes(a) ? `${a}=${args[++i]}` : a);
+    } else if (exists(a)) files.add(a);
+    else {
+      const like = new RegExp(a.replace(/^tests\//, '').replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'));
+      const found = names.filter((n) => n.endsWith('.test.js') && like.test(n));
+      if (!found.length) throw new Error(`no test file like ${a}`);
+      for (const n of found) files.add(`tests/${n}`);
+    }
+  }
+  if (!files.size) throw new Error('no test file named');
+  return { options, files: [...files] };
 }

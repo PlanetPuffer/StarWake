@@ -752,6 +752,6 @@ one's, and in none of a Hegemony pilot's.
   the least a win pays counted in (half of `battlePay`), a minute pays 4 / 8% more, and 7 / 8% more to one that turns on the wave.
 - **A fully improved capital is still worth its price** (`improvedwins`, 1,152 battles a side, average pilot): 7.5 more in 100 for the Compact (50.7 then
   58.2%) and 12.6 for the Hegemony (55.1 then 67.7%), give or take 2, where the same seeds gave 8.9 and 13.1 without the wave (the healing's figures above).
-- **`tests/battlemodel.test.js` "win rates by pilot"** flew four seeds a side, set when a strong pilot won nearly all. It flies the first eight now, at the same
+- **`tests/battlehands.test.js` "win rates by pilot" (then in `battlemodel.test.js`)** flew four seeds a side, set when a strong pilot won nearly all. It flies the first eight now, at the same
   shares (strong 5 in 8, average 2 to 6): strong wins 11 of 16, average 6. At seven in ten luck alone would take such a sample under its share about one time in six, so a
   later change to the fleet battle may trip it without having made strong play weaker: measure before touching the wave.

@@ -98,7 +98,11 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   always offered), its card says it is dangerous, and it pays half again on the
   clear bonus, a capital ship's pay and your standing. Flying for a navy, from
   sector 8 each one without a planet is a raid on the Bloom's capital ship, the
-  **Hive-ark**, and its card says so. From sector 2 about one sector in four (three in five in
+  **Hive-ark**, and its card says so. An incursion with no boss ends, from sector 3, on the
+  Bloom's cruiser, the **Crescent**: it hauls in what dies near it and sends it out of its stern awake,
+  against you. Shoot off its four winches, or wear its hull down, or shoot what it hauls. Its six
+  spitters turn on whoever is near; two shot off one flank open that side. When one of its horns
+  lights from root to tip, thorns follow in a flat row: turn out of the row's plane. From sector 2 about one sector in four (three in five in
   open space) has a **rogue
   raid**: four rogues warp in mid-sector and go for everyone. Every rogue you
   or your wing shoot down pays a small bounty, shown by the red rings on its
@@ -322,6 +326,12 @@ shot takes a bite of its hull bar. Hurt the breech while it glows and the shot i
 rams and the ship breaks up. Stay out of the lane, as of a broadside's. The small guns on both shoot at you and need not be
 broken. The enemy's gunboats go for your cruiser before your capital. A new one comes with your next battle.
 
+From sector 4 a cruiser also leads the last wave of its navy's own space where that sector has no boss (never against a pilot of
+the Bloom's). It comes after you, and its attacks go for you or, now and then, a squadmate. The **Vigil's** lamps light the ships of its wave, which
+take less harm while they are lit, and a lamp with nobody to cover follows you with a thin line, holds it still and burns down it:
+turn as it holds. The **Bombard** shells you down a lane that swings after you and then lies still: get out of it, or hurt the
+glowing breech. Here each has a hull of its own as well as its parts: wear it down, or break the parts, in any order.
+
 In a fleet battle you can place two paid orders from the bay (Fighters, Elite, a named pilot or Bombers, each once); one
 with your capital's bays broken, three with them improved twice.
 
@@ -454,6 +464,9 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
   the build map marks what it mends next; the map says when, and it stands in scaffolding till then.
 - The **Gunnery school** makes your base's guns fire 8, 16 or 25% faster. The **Beacon** brings 1, 2 or 3 friendly ships, once an
   attack, as the tower falls under half: they fight what flies, by themselves, and take no place in your wing.
+- **Defending ships** are bought at one place on the build map, by the strip: two of them, 4, 8 or 16 with a **Hangar**. They stand there and at the Hangar, and
+  in an attack take off by themselves, eight at a time, for whatever flies. One badly hurt lands to be mended and goes up again; one shot down is broken till you fix it,
+  but a **Medical bay** sends it up once more.
 - **Broken buildings give nothing till they are mended.** With Homes broken you keep every defence, but can add none.
 - **Hurt a navy badly and it comes for Cairn**: down one of its warship bosses, cripple its capital or win a fleet battle against
   it, from sector 3 on. It needs a sector to gather, never comes before sector 5, and leaves you 6 sectors' quiet after. The Bloom
@@ -469,7 +482,7 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
 
 Debug keys, in flight (hold `Tab` for those written `Tab+`): `I` invincible, `Tab+1` / `Tab+2` / `Tab+3` spawn a dart
 pack / strafer / rammer ahead, `Tab+4` to `Tab+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` / `Tab+S` a
+missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+Down` a pair of grazers, `Tab+Up` a warden, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` / `Tab+S` a
 carrier / a dreadnought / a leviathan / an ovarch / a Storm Fort / a Ghost, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card that is no incursion), `Tab+N` rebuild this sector as the next

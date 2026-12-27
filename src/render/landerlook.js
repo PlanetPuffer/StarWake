@@ -2,6 +2,8 @@
 // that drives out, and what has been shot off it. sim/lander.js says how far it is open and what is gone.
 import * as THREE from 'three';
 import { DROPSHIPS, STAGES } from '../gen/shipkit/dropships.js';
+import { sunk } from '../gen/shipkit/legs.js';
+import { ATTACKERS } from '../gen/shipkit/vehicles.js';
 import { ease } from '../gen/shipkit/vehicleparts.js';
 import { buildShipMesh } from './ships.js';
 
@@ -17,11 +19,12 @@ export function landerTell(out, { ship, own }, dt) {
 
 /** Its load, standing in its places: a deck let down brings it down with it, on the deck's own easing. */
 function loadUp({ side, cargo }) {
-  const { places } = DROPSHIPS[side].hold, group = new THREE.Group(), spots = places.three, abreast = spots[0][2] === spots[1][2];
+  const { places } = DROPSHIPS[side].hold, group = new THREE.Group(), spots = cargo.all.length === 1 ? places.stalker : places.three, abreast = spots[0][2] === spots[1]?.[2];
   group.userData.meshes = cargo.all.map(({ plan, paint }, i) => {
     const mesh = buildShipMesh(plan, paint, { ground: true });
-    const [x, y, z] = spots[abreast ? [0, 2, 1][i] : i];
-    mesh.position.set(x, y + plan.foot, z);
+    const { rig } = ATTACKERS[plan.design], [x, y, z] = spots[abreast ? [0, 2, 1][i] : i];
+    if (rig) mesh.userData.state.tuck = 1; // it rides folded up
+    mesh.position.set(x, y + plan.foot - (rig ? sunk(rig, mesh.userData.state) : 0), z);
     group.add(mesh);
     return mesh;
   });
@@ -46,7 +49,9 @@ export const landerLook = {
     for (const m of own.load.userData.meshes) m.userData.fly(dt, null);
   },
   /** Its deck shot off it, or all of it shot down: what still rode in it falls away by itself, each `falls(mesh)`, whose mesh it is then. */
-  spill({ mesh, own }, falls) {
+  spill(entry, falls) {
+    const { ship, mesh, own } = entry;
+    if (ship.lander.freed) return this.drop(entry); // a stalker that got out is drawn as itself
     if (!own.load) return;
     for (const m of own.load.userData.meshes) falls(m);
     mesh.remove(own.load);

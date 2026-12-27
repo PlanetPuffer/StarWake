@@ -1,7 +1,7 @@
 // Dust, as soft puffs in one draw: sources, each with its share of the puffs. A puff's place is worked out in the shader from its
 // source's numbers and the time, so a frame sets a few numbers a source and nothing else. A source may be a burst instead: water thrown up once, falling back.
 import * as THREE from 'three';
-import { slowNoise } from './living.js';
+import { letGo, slowNoise } from './living.js';
 
 const EACH = 24, ROW = 4; // puffs a source; and how many fours of numbers it has
 const VERTEX = /* glsl */ `
@@ -79,6 +79,6 @@ export function createPuffs(shared, sources, { colour, rise = 3, life = 2.4, siz
       mesh.visible = false;
       for (let k = ROW * 4 - 1; k < data.length; k += ROW * 4) if (data[k] > 0) mesh.visible = true;
     },
-    dispose() { g.dispose(); plane.dispose(); material.dispose(); map.dispose(); },
+    dispose() { g.dispose(); plane.dispose(); letGo(material); map.dispose(); },
   };
 }
