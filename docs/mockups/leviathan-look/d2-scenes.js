@@ -10,7 +10,7 @@ export const TITLE = 'D2. The Ray, its wings are its arms';
 const at = rig(RAY2B), thing = (o) => ({ name: RAY2B.name, ...o }), edge = (it, side) => EDGE2.map((p) => at(`blade${side}`, p, it)), tip = (it, side) => at(`blade${side}`, EDGE2.at(-1), it);
 export const SPREAD = 0.42, REACH = 0.72; // its blades straight out to the sides; reaching
 const FLY = { open: 0, flap: 0.3, burn: 2, heat: 0.15 };
-const wings = (fx, of, t, o) => { for (const s of ['R', 'L']) trail(fx, (q) => tip(of(q), s), t, o); };
+const wings = (fx, of, t, o) => { for (const m of [1, -1]) trail(fx, (q) => at('body', [29.4 * m, 0.4, 13], of(q)), t, o); };
 
 // ---- its way of moving: long swoops across you, from height to depth, a half roll at the top of each, a blade out on the inside of the turn ----
 const me0 = (t) => [5 * Math.sin(t * 0.8), 4 * Math.sin(t * 0.6), -46 * t];
@@ -28,9 +28,9 @@ export function movesOut(t) {
 }
 
 // ---- the long cut: a line drawn across your way, which opens ----
-const across = way([[0, [520, 40, -330]], [1.2, [160, 6, -300]], [2.2, [-190, 0, -300]], [3.2, [-430, 40, -400]], [4.8, [-640, 160, -640]]]);
+const across = way([[0, [520, 40, -540]], [1.2, [190, 6, -520]], [2.2, [-190, 0, -520]], [3.2, [-470, 40, -600]], [4.8, [-660, 160, -800]]]);
 const DRAWN = [0.5, 2.0], SPLIT = 2.6, slicing = (t) => ({ ...facing(across(t), sub(across(t + 0.06), across(t - 0.06)), [0, 1, 0.25]), state: { ...FLY, flap: 0.05, openL: 0.6 * ease(t, 0, 0.45) * (1 - ease(t, 2.2, 2.8)), heat: 0.4 } });
-const meL = way([[0, [0, 0, 60]], [1.4, [0, 0, 0]], [2.3, [0, 14, -50]], [3.0, [0, 72, -110]], [3.7, [0, 84, -190]], [4.8, [0, 60, -300]]]);
+const meL = way([[0, [0, 0, 60]], [1.4, [0, 0, 0]], [2.3, [0, 4, -56]], [3.0, [0, 26, -100]], [3.7, [0, 86, -170]], [4.8, [0, 90, -310]]]);
 export function longCut(t) {
   const fx = {}, it = slicing(t), me = pilot(meL, t, fx, 1.5), end = Math.min(t, DRAWN[1]), n = 30;
   if (t > DRAWN[0]) {
@@ -42,7 +42,7 @@ export function longCut(t) {
     }
   }
   const p = meL(t);
-  return shot([thing(it), me], add(p, [6, 20, 66]), add(p, [lerp(30, -30, ease(t, 0, 3)), 12, -260]), 64, fx, [TITLE, 'The long cut: a blade draws a line across your way, and the line splits open']);
+  return shot([thing(it), me], add(p, [6, 20, 66]), add(p, [lerp(30, -20, ease(t, 0, 3)), lerp(12, -40, ease(t, 2.8, 3.8)), -260]), 64, fx, [TITLE, 'The long cut: a blade draws a line across your way, and the line splits open']);
 }
 
 // ---- the thrown blade: out wide, round, and home from behind you ----
@@ -59,8 +59,8 @@ export function thrownBlade(t) {
     line(fx, Array.from({ length: 30 }, (_, i) => thrown(lerp(t, HOME, i / 29))), 0.7, AMBER, 0.3);
     fx.glow.push([thrown(t), 60, AMBER, 0.5]);
   }
-  yours(fx, meR, (f) => throwing(f + 0.4).at, 2.0, 4.6, t);
-  return shot(things, [230 - 20 * t, 210, 300], [-20, 0, -130], 58, fx, [TITLE, 'The thrown blade: it goes wide round you and home again, from behind']);
+  yours(fx, meR, (f) => throwing(f + 0.4).at, 1.9, 3.3, t);
+  return shot(things, add(meR(t), [90 - 10 * t, 74, 130]), add(meR(t), [-20, 16, -90]), 66, fx, [TITLE, 'The thrown blade: it goes wide round you and home again, from behind']);
 }
 
 // ---- the cross: blades crossed, it drinks your fire, and flings it back ----
@@ -73,7 +73,7 @@ export function theCross(t) {
   yours(fx, meX, () => add(head, [0, 4, 20]), 0.7, 2.4, t, 0.09);
   for (const s of ['R', 'L']) glowing(fx, edge(it, s), fed, fed > 0.8 ? HOT : AMBER);
   if (fed) fx.glow.push([head, 34 + 40 * fed, HOT, 0.8 * fed]);
-  X.forEach((pts) => crescent(fx, pts, unit(sub(meX(FLING + 0.5), nears(FLING))).map((v) => v * 270), t - FLING, { spread: 0.45, r: 3, k: 1 - ease(t, 4, 4.5) }));
+  X.forEach((pts) => crescent(fx, pts, unit(sub(meX(FLING + 0.5), nears(FLING))).map((v) => v * 270), t - FLING, { spread: 0.45, r: 2.4, k: 0.8 * (1 - ease(t, 4, 4.5)), eye: add(p, [6, 20, 66]) }));
   return shot([thing(it), me], add(p, [6, 20, 66]), add(p, [lerp(0, 60, ease(t, 2.9, 4)), 16, -260]), 62, fx, [TITLE, 'The cross: its shut blades drink your fire, and fling it back. Sit in a quarter']);
 }
 
@@ -83,9 +83,24 @@ const shearing = (t) => ({ ...flown(comes, t, { bank: 0, roll: 0.75 * ease(t, 0.
 const meS = way([[0, [0, 0, 0]], [1.6, [0, 0, -30]], [2.3, [-20, 22, -44]], [3.0, [-76, 82, -70]], [3.8, [-104, 110, -110]], [5.2, [-100, 120, -200]]]);
 export function shears(t) {
   const fx = {}, it = shearing(t), me = pilot(meS, t, fx, 1 + 1.4 * ease(t, 1.7, 2.3)), lit = ease(t, 0.8, 1.7) * (1 - ease(t, 3.1, 3.6)), p = meS(t);
-  for (const s of ['R', 'L']) { glowing(fx, edge(it, s), lit); const q = tip(it, s), f = unit(sub(at('body', [0, 0, -40], it), at('body', [0, 0, 0], it))); if (t < SHUT) line(fx, [q, add(q, f, 420)], 0.8, AMBER, 0.5 * lit); trail(fx, (u) => tip(shearing(u), s), t, { long: 0.5, r: 1.6 }); }
+  for (const s of ['R', 'L']) { glowing(fx, edge(it, s), lit); const q = tip(it, s), f = unit(sub(at('body', [0, 0, -40], it), at('body', [0, 0, 0], it))); if (t < SHUT) line(fx, [q, add(q, f, 200)], 0.45, AMBER, 0.2 * lit, true); trail(fx, (u) => tip(shearing(u), s), t, { long: 0.5, r: 1.6 }); }
   if (t > SHUT) { const c = at('bladeR', EDGE2[8], shearing(SHUT)); burst(fx, c, t - SHUT, 80, 6); }
   return shot([thing(it), me], add(p, [lerp(6, -60, ease(t, 2.2, 3.2)), 22 + 30 * ease(t, 2.2, 3), lerp(66, 96, ease(t, 2, 3))]), add(p, [lerp(0, 90, ease(t, 2.2, 3.2)), lerp(16, -40, ease(t, 2.2, 3.2)), lerp(-260, 0, ease(t, 2.7, 3.9))]), 64, fx, [TITLE, 'Its great move: the shears. Two lines show their plane: be over it or under it']);
 }
-export const SCENES2 = [['D2: how it moves', 7, moves], ['D2: from outside', 3.6, movesOut], ['the long cut', 4.6, longCut], ['the thrown blade', 4.9, thrownBlade], ['the cross', 4.4, theCross], ['the shears', 4.9, shears]];
+// ---- on the sheet, not in the film: the reap, and the heel ----
+const by = way([[0, [170, 30, -420]], [1.6, [110, 6, -140]], [2.4, [100, 0, 40]], [3.4, [120, 20, 260]]]), reaping = (t) => ({ ...facing(by(t), sub(by(t + 0.06), by(t - 0.06)), [0.12, 1, 0]), state: flow([[0, FLY], [0.7, { ...FLY, openR: 0.3, heat: 0.7 }], [1.3, { ...FLY, openR: 0.3, heat: 1 }], [1.95, { ...FLY, openR: 0.9, heat: 1 }], [2.8, FLY]], t, RAY2B.base) });
+const meP = way([[0, [0, 0, 0]], [1.4, [0, 2, -36]], [2.0, [0, 44, -60]], [3.4, [0, 50, -140]]]);
+export function reap(t) {
+  const fx = {}, it = reaping(t), me = pilot(meP, t, fx, 1.6), p = meP(t);
+  glowing(fx, edge(it, 'R'), ease(t, 0.5, 1.2)); trail(fx, (q) => tip(reaping(q), 'R'), t, { long: 0.5, from: 1.2, r: 2.2 });
+  return shot([thing(it), me], add(p, [-60, 70, 170]), add(p, [70, -10, -80]), 60, fx, null);
+}
+const runs = way([[0, [0, 20, -260]], [4, [0, 40, -760]]]), running = (t) => ({ ...facing(runs(t), [0, 0.03, -1], [0.1, 1, 0]), state: { ...FLY, lift: 0.2 } });
+const meQ = way([[0, [0, 0, 0]], [1.6, [0, 0, -150]], [2.4, [0, 50, -230]], [4, [0, 90, -400]]]);
+export function backCut(t) { // the two lines it leaves, drawn together from the tips in
+  const fx = {}, it = running(t), me = pilot(meQ, t, fx, 1.6), p = meQ(t), shut = ease(t, 1.5, 2.9);
+  for (const m of [1, -1]) line(fx, Array.from({ length: 20 }, (_, i) => { const u = i / 19, q = running(Math.max(0, t - 1.5 * u)), [x, y, z] = at('body', [29.4 * m, 0.4, 13], q); return [x * (1 - shut * u * 0.92), y, z]; }), 1.8, AMBER, 1.2);
+  return shot([thing(it), me], add(p, [60, 90, 150]), add(p, [0, 10, -110]), 62, fx, null);
+}
+export const SCENES2 = [['D2: how it moves', 7, moves], ['D2: from outside', 3.2, movesOut], ['the long cut', 4.5, longCut], ['the thrown blade', 4.8, thrownBlade], ['the cross', 4.4, theCross], ['the shears', 4.4, shears]];
 export const MODELS2 = [RAY2B, LOOSE];

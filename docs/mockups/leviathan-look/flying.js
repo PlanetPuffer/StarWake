@@ -39,9 +39,10 @@ export function trail(fx, point, t, { long = 1.6, from = 0, r = 1.2, hex = AMBER
   if (t > a) line(fx, Array.from({ length: n + 1 }, (_, i) => point(lerp(a, t, i / n))), r, hex, k * Math.min(1, (t - a) * 4), true);
 }
 /** An edge of light thrown off `pts`, `age` seconds ago, flying `way` a second and spreading: its front hot, a skin of light behind. */
-export function crescent(fx, pts, way, age, { spread = 0.22, r = 2.4, hex = AMBER, long = 0.12, k = 1 } = {}) {
+export function crescent(fx, pts, way, age, { spread = 0.22, r = 2.4, hex = AMBER, long = 0.12, k = 1, eye = null } = {}) {
   if (age < 0) return;
   const mid = pts[Math.floor(pts.length / 2)], at = pts.map((p) => add(add(mid, sub(p, mid), 1 + spread * age), way, age)), tail = Math.min(age, long);
+  if (eye) { const near = clamp(Math.min(...at.map((p) => len(sub(p, eye)))) / 260, 0.12, 1); k *= near; r *= 0.35 + 0.65 * near; } // (or one that passes close by fills the screen with its glow)
   line(fx, at, r, hex, 1.5 * k);
   (fx.sheet ??= []).push({ rows: at.map((p) => [add(p, way, -tail), add(p, way, tail * 0.12)]), hex, k: 0.8 * k });
   for (let i = 0; i < at.length; i += 3) (fx.glow ??= []).push([at[i], 20, HOT, 0.35 * k]);

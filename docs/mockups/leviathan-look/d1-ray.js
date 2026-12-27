@@ -66,7 +66,7 @@ const upper = from(S, (k) => {
   ribs(k, at, [-10.75, -11.1]); edge(k, at, -10.2, -6.6, 0.4);
   boss(k, E, 0.8, 1.4, { cap: 'metal', ring: 'dark' });
 });
-const fore = from(E, (k) => { const at = horn(k, [[-23.4, 0.16, 0.12, 0.12, 0.45, -0.35], [-21, 1.25, 0.5, 0.4, 1.75, -0.25], [-17.8, 2.25, 0.95, 0.75, 3.2, -0.15], [-14.8, 2.8, 1.25, 1.0, 4.4, -0.07], [-12.4, 2.7, 1.3, 1.0, 5.1, -0.05], [-10.6, 1.4, 0.9, 0.8, 5.1, -0.05]], [[-22.4, -12.4]]); ribs(k, at, [-12.05, -11.7]); edge(k, at, -22.8, -12.6, 0.42); });
+const fore = from(E, (k) => { const at = horn(k, [[-24.4, 0.1, 0.1, 0.1, 0.35, -0.35], [-22.4, 0.85, 0.42, 0.34, 1.5, -0.28], [-19.6, 1.65, 0.82, 0.64, 3.0, -0.18], [-16.4, 2.35, 1.15, 0.9, 4.45, -0.08], [-13.6, 2.65, 1.3, 1.0, 5.2, -0.05], [-12.2, 2.65, 1.3, 1.0, 5.25, -0.05], [-10.6, 1.4, 0.9, 0.8, 5.1, -0.05]], [[-23.2, -12.4]]); ribs(k, at, [-12.05, -11.7]); edge(k, at, -23.6, -12.6, 0.42); });
 
 /** Its wing, [x, y, leading z, trailing z, thickness] out from the body: a crescent, its tips drawn back. */
 export const SPAN = [[4.6, 0, -0.6, 12.2, 2.2], [9.4, 0.14, -1.7, 12, 1.85], [14.2, 0.3, -0.2, 11.4, 1.35], [18.6, 0.36, 3.0, 11.3, 0.9], [22.8, 0.28, 7.6, 12.6, 0.5], [26.8, 0.08, 13.6, 15.2, 0.12]];
@@ -141,4 +141,4 @@ export const RAY1 = {
 /** The points of a wing's lit edge, root to tip: [its piece, less the side, where in it]. */
 export const EDGE1 = ALL.map(([x, y, l], i) => { const n = i < 7 ? 0 : 1, h = HINGES[n]; return [['in', 'out'][n], [x - h[0], y - h[1], l - h[2]]]; });
 /** The tail's head by itself, once it has been cracked off. */
-export const DART = { name: "the Ray's dart", pieces: { head: { draw: (k) => { k.hull([[-3.4, 0.05, 0.04, 0.04], [2.2, 1.35, 0.32, 0.32], [3.6, 0.9, 0.26, 0.26]], { section: 'facet', paint: 'accent', ends: ['accent', 'dark'] }); k.bell([0, 0, 4], 0.42, 0.26, { seg: 10, still: true }); } } }, pose() {}, unit: 10, origin: true, base: { burn: 1.2 }, flame: 5, palette: EMBER, paints: PAINTS };
+export const DART = { name: "the Ray's dart", pieces: { head: { draw: (k) => { k.hull([[-3.4, 0.05, 0.04, 0.04], [2.2, 1.35, 0.32, 0.32], [3.6, 0.9, 0.26, 0.26]], { section: 'facet', paint: 'accent', ends: ['accent', 'dark'] }); k.bell([0, 0, 3.8], 0.42, 0.26, { seg: 10, still: true }); } } }, pose() {}, unit: 10, origin: true, base: { burn: 1.2 }, flame: 5, palette: EMBER, paints: PAINTS };

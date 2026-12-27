@@ -12,7 +12,7 @@ export const TITLE = 'E2. The Kraken';
 const at = rig(KRAKEN3), thing = (o) => ({ name: KRAKEN3.name, ...o });
 const both = (crush, long, more) => ({ crushR: CRUSH[crush], crushL: CRUSH[crush], longT: LONG[long], longB: LONG[long], wave: 0.3, heat: 0.35, burn: 0.8, ...more });
 const SHUT = both('shut', 'shut'), GLIDE = both('shut', 'shut', { crushR: [0.3, 0, 0.35, 0], crushL: [0.3, 0, 0.35, 0], longT: [0.3, 0, 0.25], longB: [0.3, 0, 0.25] }), READY = both('ready', 'ready'), WIDE = both('wide', 'wide');
-const wash = (fx, p, dir, age, size = 1) => { for (let i = 0; i < 9; i++) { const u = age - i * 0.03; if (u > 0 && u < 0.9) (fx.glow ??= []).push([add(p, dir, (60 + 190 * u) * size), (16 + 60 * u) * size, i % 2 ? AMBER : HOT, 0.4 * (1 - u / 0.9)]); } };
+const wash = (fx, p, dir, age, size = 1) => { for (let i = 0; i < 16; i++) { const u = age - i * 0.035; if (u > 0 && u < 0.9) (fx.glow ??= []).push([add(p, dir, (10 + 230 * u) * size), (15 + 56 * u) * size, i % 2 ? AMBER : HOT, 0.4 * (1 - u / 0.9)]); } };
 
 // ---- its way of moving: a pulse, a glide with its arms opening, a pulse; a turn over its own length, arms sweeping ----
 const PULSES = [0.3, 1.7, 3.1, 5.6], far = (t) => { let s = 40 * t; for (const p of PULSES) if (t > p) s += 250 * (1 - Math.exp(-(t - p) * 2.4)); return s; }; // how far along its way
@@ -65,7 +65,7 @@ export function wheel(t) {
 const holds = way([[0, [120, 40, -480]], [2, [60, 30, -400]], [4.8, [-80, 60, -430]]]), LET = 1.1, BACK = 4.1;
 const letting = (t) => ({ ...facing(holds(t), [-0.25, 0.03, -1], [0.1, 1, 0]), state: { ...flow([[0, READY], [0.8, both('ready', 'ready', { crushL: [1.2, 0, 1.4, 0], heat: 0.9 })], [LET, both('ready', 'ready', { crushL: CRUSH.reach })], [2, READY], [5, READY]], t, KRAKEN3.base), beat: t * 4, lost: t > LET ? ['handL'] : [] } });
 const hand0 = at('handL', [-1.6, 0, 8], { ...letting(LET), state: { ...letting(LET).state, lost: [] } });
-const hunts = way([[LET, hand0], [1.8, [40, 34, -250]], [2.5, [20, 14, -110]], [3.1, [-60, 24, -40]], [3.7, [-50, 40, -130]], [BACK, [0, 44, -220]], [4.9, [60, 60, -380]]]);
+const hunts = way([[LET, hand0], [1.8, [30, 34, -260]], [2.5, [-30, 20, -170]], [3.1, [-100, 30, -150]], [3.7, [-90, 50, -280]], [BACK, [-20, 50, -340]], [4.9, [60, 60, -380]]]);
 const meH = way([[0, [0, 0, 0]], [1.4, [0, 0, -30]], [2.3, [34, -8, -50]], [3.0, [50, 10, -110]], [3.8, [10, 30, -190]], [4.9, [-40, 40, -270]]]);
 export function thrownHand(t) {
   const fx = {}, it = letting(t), me = pilot(meH, t, fx, 1.5), things = [thing(it), me];
@@ -86,5 +86,20 @@ export function theClosing(t) {
   if (t > 4.2) wash(fx, mouth, unit(sub(out, mouth)), t - 4.2, 1.3);
   return shot([thing(it), me], add(p, [lerp(6, 60, ease(t, 2, 3.2)), 24 + 20 * ease(t, 2, 3), lerp(66, 130, ease(t, 2, 3.2))]), add(p, [lerp(0, -110, ease(t, 2.1, 3.2)), lerp(10, -50, ease(t, 2.1, 3.2)), -200]), 64, fx, [TITLE, 'Its great move: four arms close, and it breathes fire between them. Out by a gap']);
 }
-export const SCENES3 = [['E2: how it moves', 7, moves], ['E2: from outside', 3.4, movesOut], ['the clap', 4.5, clap], ['the wheel', 4.5, wheel], ['the thrown hand', 4.7, thrownHand], ['the closing', 4.9, theClosing]];
+// ---- on the sheet, not in the film: the hooks, and the ink ----
+const stands = (t) => ({ ...facing([10 - 6 * t, 20, -330 + 12 * t], [0, 0.02, -1], [0.1, 1, 0], { roll: 1.2 }), state: { ...both('ready', 'ready', { longT: [0.62, 0, 0.12], longB: [0.62, 0, 0.12], heat: 0.6 }) } });
+const meK = way([[0, [0, 0, 0]], [2, [0, 0, -40]], [2.6, [10, 26, -60]], [4, [30, 60, -120]]]);
+export function hooks(t) {
+  const fx = {}, it = stands(t), me = pilot(meK, t, fx, 1.5), p = meK(t), back = ease(t, 1.4, 3);
+  for (const [k, m] of [['tipT', 1], ['tipB', -1]]) { const a = at(k, HEAD, it), b = [p[0] + (120 - 70 * back) * Math.sign(a[0] - p[0] || m), p[1] + 6 * m, p[2] + 150 - 90 * back]; const pts = Array.from({ length: 15 }, (_, i) => { const u = i / 14; return add(mix3(a, b, u), [Math.sin(u * Math.PI) * 46 * Math.sign(b[0] - p[0]), 0, 0]); }); (fx.line ??= []).push(...pts.slice(1).map((q, i) => [pts[i], q, 1.6])); fx.glow = [...(fx.glow ?? []), [b, 26, AMBER, 1]]; (fx.beam ??= []).push([b, add(b, unit(sub(p, b)), 18), 3.4, AMBER, 1.2]); }
+  return shot([thing(it), me], add(p, [90, 130, 330]), add(p, [0, 10, -100]), 58, fx, null);
+}
+const darts = way([[0, [-260, 40, -260]], [1, [-60, 20, -300]], [2, [150, 20, -360]], [4, [460, 60, -480]]]), meI = way([[0, [0, 0, 0]], [2, [0, 30, -70]], [4, [0, 60, -160]]]);
+export function ink(t) { // a cloud left along its way; what is shot into it burns
+  const fx = {}, it = { ...facing(darts(t), sub(darts(t + 0.1), darts(t - 0.1)), [0, 1, 0.3]), state: { ...SHUT, heat: 0.5 } }, me = pilot(meI, t, fx, 1.5), p = meI(t);
+  fx.smoke = []; for (let i = 0; i < 26; i++) { const u = i / 25, q = darts(t - 0.35 - 1.5 * u), lit = Math.max(0, 1 - Math.abs(u - 0.55) * 3.2); fx.smoke.push([add(q, [(hash(i) - 0.5) * 50, (hash(i, 2) - 0.5) * 56, (hash(i, 4) - 0.5) * 50]), 46 + 40 * u, lit > 0.2 ? 0xb4602a : 0x3c3f45, 0.75, i]); if (lit) (fx.glow ??= []).push([add(q, [0, (hash(i, 7) - 0.5) * 40, 0]), 70 * lit, AMBER, 0.55 * lit]); }
+  yours(fx, meI, (f) => darts(f - 1.1), 1.4, 2.6, t, 0.09);
+  return shot([thing(it), me], add(p, [8, 26, 76]), add(p, [30, 10, -260]), 62, fx, null);
+}
+export const SCENES3 = [['E2: how it moves', 7, moves], ['E2: from outside', 3.4, movesOut], ['the clap', 4.4, clap], ['the wheel', 4.1, wheel], ['the thrown hand', 4.6, thrownHand], ['the closing', 4.7, theClosing]];
 export const MODELS3 = [KRAKEN3, FLYER];

@@ -29,8 +29,8 @@ export function solve(from, [a, b], { at, pole, aim = null, back = null }) {
 /** One stance on the way to another. */
 export const between = (a, b, t) => Object.fromEntries(Object.keys(a).map((k) => [k, Array.isArray(a[k]) ? a[k].map((v, i) => lerp(v, (b[k] ?? a[k])[i], t)) : typeof a[k] === 'number' ? lerp(a[k], b[k] ?? a[k], t) : a[k]]));
 
-/** One state on the way to another: numbers and stances moved, all else as the first has it; what one lacks is `base`'s. */
-export const mixState = (a, b, t, base = {}) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => { const [x, y] = [a[k] ?? base[k] ?? 0, b[k] ?? base[k] ?? 0]; return [k, typeof x === 'number' ? lerp(x, y, t) : Array.isArray(x) ? x : between(x, y, t)]; }));
+/** One state on the way to another: numbers, lists of them and stances moved, all else as the first has it; what one lacks is `base`'s. */
+export const mixState = (a, b, t, base = {}) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => { const [x, y] = [a[k] ?? base[k] ?? 0, b[k] ?? base[k] ?? 0]; return [k, typeof x === 'number' ? lerp(x, y, t) : Array.isArray(x) ? x.map((v, i) => (typeof v === 'number' ? lerp(v, y[i], t) : v)) : between(x, y, t)]; }));
 /** The state at `t` of `keys` ([t, state]), eased from each to the next. */
 export const flow = (keys, t, base) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; return mixState(keys[i][1], keys[i + 1][1], ease(t, keys[i][0], keys[i + 1][0]), base); };
 

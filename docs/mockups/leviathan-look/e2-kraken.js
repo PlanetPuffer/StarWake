@@ -13,7 +13,7 @@ function clad(k, at, a, b, { rise = 0.16, paint = 'body', n = 6 } = {}) {
   for (const m of [1, -1]) lay(k, at, [[a + 0.2, 3.7 * m], [b - 0.2, 3.7 * m], [b - 0.2, 6.9 * m], [a + 0.2, 6.9 * m]], { ...o, nv: 4, rise: rise * 0.7 });
 }
 const tube = (k, keys, o = {}) => k.hull(keys, { section: ROUND, smooth: true, steps: 5, both: false, paint: 'dark', ends: ['dark', 'dark'], ...o }).at;
-export const SHOULDER = [5.6, 0, 5.6], LINE = [0, 2.7, 6.2], CR = 9, PA = 10;
+export const SHOULDER = [6.0, 0, 6.0], LINE = [0, 2.7, 6.2], CR = 9, PA = 10;
 
 function body(k) {
   const at = k.hull([[-25, 0.15, 0.12, 0.12], [-21, 2.4, 1.2, 1.05], [-14, 5.4, 2.7, 2.2], [-6, 7.6, 3.7, 3.0], [0, 7.9, 3.9, 3.2], [4.5, 7.0, 3.5, 3.0], [7.4, 5.0, 2.8, 2.5]], { section: ROUND, smooth: true, steps: 5, paint: 'dark', ends: ['dark', 'dark'] }).at;
@@ -55,7 +55,7 @@ const hand = (k) => {
   // Its rim, thick and bare, and three ribs across its hollow.
   for (const v of [-1, 1]) beam(k, Array.from({ length: 13 }, (_, i) => { const [x, y, z] = back(lerp(z0, z1, i / 12), v, 0); return [x + 0.1, y * 0.98, z]; }), [[0.55, 0.7], [0.8, 0.9], [0.5, 0.6]], { paint: 'accent' });
   k.rod([PALM + 1.6, 0, z1 - 1.7], [PALM + 1.9, 0, z1 + 0.5], 1.5, { r1: 0.5, seg: 12, paint: 'metal', both: false });
-  for (const z of [4.6, 8, 11.4]) beam(k, Array.from({ length: 9 }, (_, i) => back(z, -0.9 + (1.8 * i) / 8, -0.85)), [[0.6, 0.6]], { paint: 'metal', side: [0, 0, 1] });
+  for (const z of [4.2, 12]) beam(k, Array.from({ length: 9 }, (_, i) => back(z, -0.9 + (1.8 * i) / 8, -0.85)), [[0.6, 0.6]], { paint: 'metal', side: [0, 0, 1] });
   // What it claps with: a lens of heat in the hollow of the palm.
   { const [x, , z] = back(8, 0, -0.7); k.rod([x + 0.3, 0, z], [x - 0.5, 0, z], 1.9, { r1: 1.6, seg: 18, paint: 'metal', both: false }); k.rod([x - 0.45, 0, z], [x - 0.62, 0, z], 1.35, { seg: 18, paint: 'heat', both: false }); }
 };
@@ -79,7 +79,7 @@ for (const [side, m] of [['T', 1], ['B', -1]]) Object.assign(pieces, { // over i
   [`tip${side}`]: { draw: longFore, at: [0, 0, PA], on: `long${side}`, wounds: [[0, 0.5, 6]] },
 });
 /** A crusher's stances, `[out, up, bend, cup]`, and a long arm's, `[up, aside, bend]`, in radians: away from the middle line, across it, and its second length turned in again; `cup` the hand turned in. */
-export const CRUSH = { shut: [0.0, 0, 0.06, 0], ready: [0.95, 0, 0.75, 0], wide: [1.5, 0, 0.1, 0], clap: [0.55, 0, 0.75, 0], reach: [0.4, 0, 0.3, 0], hug: [0.75, 0, 1.3, 0] };
+export const CRUSH = { shut: [0.0, 0, 0.06, 0], ready: [0.95, 0, 0.75, 0], wide: [1.24, 0, -0.12, 0], clap: [0.55, 0, 0.75, 0], reach: [0.4, 0, 0.3, 0], hug: [0.75, 0, 1.3, 0] };
 export const LONG = { shut: [-0.02, 0, 0.0], ready: [0.7, 0, 0.55], wide: [1.25, 0, 0.2], hug: [0.55, 0, 1.0], back: [1.5, 0, -0.5] };
 /** `crush` and `long`, a stance for both of a pair, or `crushR`, `crushL`, `longT`, `longB`. `wave`, `beat` its fins. `lost` pieces gone, by name. */
 function pose({ crush = CRUSH.shut, crushR = crush, crushL = crush, long = LONG.shut, longT = long, longB = long, wave = 0, beat = 0, lost = [] }, p) {

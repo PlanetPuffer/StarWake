@@ -3,9 +3,143 @@
 The owner, 26 December 2026: "let's do the update the leviathan. Honestly it looks very wormy and the attacks are so simple".
 Drawings and fights on paper; nothing in the game is changed.
 
-**State:** the first round (A the Ray, B the Kraken, C the Breacher) is answered: "The rays looks are fine. But its attacks are too simple? Basically just dive
-bombing the user? The kraken is very cool, but feels very simple in design? Almost frail. Pass on the breacher." The second round, **D and E, to pick from**, is what follows; the first is
-kept under it.
+**State:** the third round, **D1, D2 and E2, to pick from**, is what follows. The first round (A, B, C) and the second (D, E) are answered, and kept under it.
+
+| File | What |
+|---|---|
+| `d1-ray.js`, `d2-ray.js`, `e2-kraken.js` | the third round's three, in pieces |
+| `d1-scenes.js`, `d2-scenes.js`, `e2-scenes.js` | how each moves, and its attacks, by the second; the film's scenes and the sheets' pictures |
+| `flying.js` | a body on a path, banked by its turn; the camera at your shoulder; lines, crescents, bolts |
+| `third-film.mjs` | the film, 96 s: `npm run round -- <file> <out> --film`, or `--stills` first |
+| `d1-sheet.mjs`, `d2-sheet.mjs`, `e2-sheet.mjs` (with `look3.js`), and their `.jpg` | the sheets as sent |
+| `outlines.mjs`, `insects.js`, `outlines.png` | the three in black beside a cockroach, a stag beetle and a scorpion: `node tests/tools/quicklook.mjs <file> <out.png>` |
+| `check3.mjs` | the three for `modelcheck`, each through every move it makes |
+| the rest | rounds one and two (their own table is under round two) |
+
+# The third round
+
+## What changed, and why
+
+The owner on round two: "Leviathan D is way too busy. Looks like a cockroach, can we revise the arms and make it look less like a cockroach? Is the motion of it stopping revisable to something else"; "I don't want it to throw
+rocks, I feel like that's too flimsy. Can it do something instead?"; then: "We need more ways they attack would be great"; and of a pass with its lights out: "No going dark - that's the Ghost's ability."
+
+| D read as a cockroach because | Now |
+|---|---|
+| it reared up and showed a belly of rows of vents and lapped plates | it never rears; its belly is four calm plates |
+| four thin jointed limbs folded under it | **no limb under the hull.** D1's horns are its arms; D2's wings are its arms. Two arms, not four |
+| two feelers and a small head | none; no head apart from the hull |
+| small red and cream patches, pegs and spikes on every edge | large plates; red only on the keel, the wing tips and **where it cuts**, so red shows as it opens |
+| 23 moving pieces | 12, 7 and 11 |
+
+- **It never stops.** Each has a motion of its own, and its attacks come out of it (below). None is ever under 60 a second.
+- **No rocks,** and no debris. What it throws is an edge of light, a wave, or a part of itself that it must fetch back.
+- **Ten attacks each,** no two of a kind, new ones at each stage, and the next chosen by where you are and what it has lost.
+- **E was plain shut, with arms alike and a busy middle.** E2 is one great arrowhead and a full hull, a lit eye under a brow, and four arms of two kinds. Its pincers were dropped on the way: two of them before a round hull is a lobster. Its hands
+  are cupped shells, which shut into the round of its stern, and clap.
+
+**Is any still an insect?** (`outlines.png`.) D2 and E2: no; a swallow or a manta, and a squid. D1: shut and half open, from straight above, its horns are still two curved jaws before a body, the one view with something of a stag beetle; there are
+no legs, no waist and no feelers, and the wings are three times as wide as the horns. From the front, the side and three quarters it is a horned ray. It was drawn four times to get there: the first had round joints like a robot's arm, a thin neck and a scorpion's tail.
+
+| | D1, horns for arms | D2, wings for arms | E2, the Kraken |
+|---|---|---|---|
+| Size | 540 across, 610 long with its tail | 610 across (a blade is 280), 330 long | 370 across its fins, 600 long shut, 640 across its arms wide |
+| Triangles (round two's: 43,500 and 48,100) | 17,000 | 9,900 | 14,400 |
+| Pieces that move | 12 | 7 | 11 |
+| `modelcheck` (`check3.mjs`) | clean through its 4 moves | clean through its 3 | clean through its 4 |
+
+TONES
+
+The pictures have a lamp by the camera, brighter than the game's sky, so that the drawing can be judged; in the game they are lit by the star alone and read darker.
+
+## What holds for all three
+
+As round two: stages at 100%, 60% and 30% of the hull; figures are first guesses at sector 8 before its damage scale, to be set by measuring; a stock ship flies 49 to 69, or 150 boosting. Hull about 3,000, aim 60 to 110 s for a full kit. A pilot who
+dodges loses 40, 50 and 60 of shield a minute by stage. Any part in any order, or none: a part lost passes half its strength to the hull, and the hull can be hurt by any gun from first to last. Aimed attacks go for you, one in four for a squadmate, by the shared
+rule (`bossquarry.js`); the great move is always for you, and hurts whoever is in its way. **Every flat attack is left by 20 to 40 units up or down, which the slowest ship does in under a second; no boost is ever needed.** Warnings are seen on its body and said in the comms; only the great move
+is said in the middle of the screen. One attack at a time in stage 1; two may overlap in stage 3, never two that shut the same way out (a flat one with the closing fire, never with the wall it would climb into).
+
+**Never a fixed round.** Each time it is free it scores the attacks it has: is its mark at the right distance and on the right side; is the part whole; how long since it was used (the last two are out); does it follow from how it is flying now (a cut needs a bank, a breach a dive). Sitting behind it
+always brings what guards its back; sitting far off always brings the far ones, as hard as the near.
+
+## D1. The Ray, its horns are its arms
+
+**How it moves: the wheel.** One long banked turn round you, 330 out and drawing in, its back to you; then up over your back, wings nearly brushing you, down in front and below, and away to turn again. 170 a second, 110 at the tightest; about 14 s a round. It is never closer than 90 for more than a second, and never still.
+
+| Attack | From stage | Kind | You see, for how long | What it does | The way out | If a part is gone |
+|---|---|---|---|---|---|---|
+| **The drill** (far) | 1, every 12 s | guns | it lines up 800 off and starts to roll, both edges lit: 1.2 s | comes at you rolling, 80 degrees a second, and fires 3.4 s from both wings: two lanes, 90 to 230 out from its middle, turning like a screw. 420 fast, reach 700, 4 each | stay in the core, 90 each way, and leave it as the guns stop: it goes by 90 over you. Or outside its tips | a wing tip gone: that lane is half as wide |
+| **The wing cut** (mid) | 1, every 7 s | a thrown edge | the front of one wing lights from the root out: 1 s | that edge flies off as a crescent 240 wide, 12 thick, 260 fast, reach 650: 28. It lies as the wing lay: flat, slant or upright. From stage 2 both wings, 1 s apart | over or under a flat one, beside an upright one: 20 units, in the second it takes to come | a wing gone: only the other side cuts |
+| **The horns** (close) | 1, every 5 s, as it goes by | a strike, then a grab | the horns swing wide, their inner edges lit: 0.9 s | shut in 0.4 s: level, 200 across, 30 thick, to 190 before it: 30, thrown 60. **From stage 2 it may hold on instead:** 12, then 6 a second, 3 s at most, as it rolls away with you | over or under. Held: boost, or 60 into that horn from anyone | one horn: half as wide, and no hold. None: neither |
+| **The spear** (behind) | 1, on who sits within 240 of its tail for 2 s | a stab | the tail lifts and bends to them: 0.9 s | straight out, 110 past its end: 45. Then it lies out 2 s and takes double | break aside as it lifts | tail gone: its back is safe |
+| **The dart** (any) | 1, every 14 s | homes | the tail draws right over, its head lit, and cracks: 1.1 s | the head breaks off and hunts: 130 fast, turns 50 degrees a second, 7 s: 32 | shoot it (30), or turn inside it. Till it is home the tail cannot stab | the same |
+| **The drinking wing** (mid) | 2, every 16 s | your own fire | on the wheel, the seams of the near wing light one by one from the root | up to 4 s: that wing takes half of what hits it and the hull behind it a quarter; its next wing cut is three crescents, and hurts by what it drank: 12 to 40 | shoot anything else: horns, tail, hull and the far wing are bare. Or overfeed it: under 100 left, it bursts, 150 to the hull | wing gone: not on that side |
+| **The breach** (from below) | 2, every 20 s | from under you | it dives out of sight; an amber light grows on your belly; it turns white as the place is fixed: 1.6 s, then 1.6 s more as it rises | straight up through that place, horns open: 40, thrown 80 | the horns are 200 wide but 30 thick, and the light is a bar that lies as they do: across the bar, 40 units. It goes by belly first: a good shot | no horns: 60 wide, 25 |
+| **The noose** (its wake) | 2, every 22 s | shapes the space | one wing tip burns: 1 s | it goes once round where you will be, 180 out, on its boost (230), drawing a line of fire 32 high; as it closes the ring it draws tight, to nothing, in 2.2 s: 24 | up or down over the line, at any time; or out by the mouth before it shuts (5 s) | both tips gone: none |
+| **The spindle** (horns and wings) | 3, every 18 s | follows; two parts together | its horns draw a white bar between their tips, its wings go back: 1.4 s | the wings beat and throw it: a bar 150 long, turning end over end, that comes after you, 90 fast, 8 s: 30 | shoot its middle (50); or go by beside its hub. It turns slowly: 25 degrees a second | a horn gone: none |
+| **The wrap** (its great move) | once at 60%, then stage 3, every 24 s | all of it | from 900 off it rolls on its side, horns and wings wide, every edge lit: 2.4 s | comes at 280, steers no more for the last 350 (1.25 s), and as it goes by horns and wings shut on the place you were: 70. It is gone behind you. Then it flies straight for 3 s with its joints open: half as much again | out of the plane of its wings, either side: 40 units (its edges show the plane the whole way) | each horn or wing gone is a gap for good |
+
+**What breaks:** each outer wing (260): it turns wide that way, so the wheel has a slow side. Each horn (240). The tail (200). **Both horns gone:** no longer comes close; the wheel is wider, more cuts and the noose. **Both wings cut short:** no cuts, no noose; it stops wheeling and comes straight, again and again, horns first.
+**How it dies.** In the wheel: one wing stops beating, the turn tightens to a spin, it winds in on itself down the line it drew, and its own noose shuts on it.
+**Cut first if it is too much:** the spindle, the hold, the drinking wing.
+
+## D2. The Ray, its wings are its arms
+
+**How it moves: the swoop.** From high on one side across you to low on the other, a half roll at the top of each, one blade reaching out on the inside of the turn. 190 at the bottom, 120 at the top. It comes at you from above or below more than level.
+
+| Attack | From stage | Kind | You see, for how long | What it does | The way out | If a part is gone |
+|---|---|---|---|---|---|---|
+| **The long cut** (far, mid) | 1, every 9 s | shapes the space | a blade swings out and burns at its tip: 0.8 s | as it crosses before you it draws a thin line 500 long; 1.2 s after, the line splits into a band of fire 68 high for 2 s: 30. In stage 3 two, crossing | through before it splits; or 40 over or under | a blade gone: one side only |
+| **The closing fire** (far) | 1, every 8 s | guns | both blades straight out, lit along their edges: 1 s | guns down both edges fire as the blades swing in, from 50 degrees to 6 over 2.8 s: 400 fast, reach 650, 4 each | out of its flat plane; or the lane left down the middle, 60 wide at 300 | one blade: one fan, which sweeps across |
+| **The reap** (close) | 1, every 5 s, as it goes by | a strike | the near blade out and white: 0.9 s | swings through 130 degrees in 0.5 s, reach 230 from the shoulder, 25 thick: 35, thrown 80 | over or under; or in against the hull | as above |
+| **The heel** (behind) | 1, on who sits behind it 2 s | its wake | both wing tips start to draw lines: 0.8 s | the two lines draw together from the front to the back over 1.4 s: 24 | up or down, 20; or drop back | a wing tip gone: none |
+| **The thrown blade** (from behind you) | 2, every 18 s | comes back | the blade goes white and its whole way is drawn, faint: 0.8 s | leaves its joint and turns out wide round you and home, 280 fast, 3.2 s: 45 | its way is one flat plane: 40 over or under. Its joint is bare till then, and takes double. Hurt enough on the way (120) it is lost | that blade gone: none |
+| **The cross** (mid) | 2, every 16 s | your own fire | it comes on with its blades shut before it, brighter with every hit: 1.5 s | the blades take half of what hits them, the hull behind a quarter; then they fling it back, two crescents crossed: 12 to 40, 270 fast | in any of the four quarters; or do not feed it, and shoot over the blades at the hull | one blade: one crescent, no cross |
+| **The pin** (close) | 2, every 14 s, in place of the reap | a grab | both blades out, their backs to you: 1 s | shut flat on both sides of you: 10, then 6 a second, 3 s at most | boost straight on; or 60 into either blade | a blade gone: none |
+| **The stoop** (from above) | 2, every 20 s | from over you | it climbs out of sight; a ring of light falls round you: 1.8 s | falls past you with blades and wings straight out, turning, 40 degrees a second: 40 | in a gap between two of the four, turning with it: near its middle the gap goes round at your own speed | each blade or wing gone is a wider gap |
+| **Two blades, two ways** (both blades) | 3, every 22 s | two parts together | both ways drawn, one slanted over the other: 1 s | both thrown, opposite ways round | they cross twice, never where you are at once: over one, under the next. Meanwhile it has no arms at all, and both joints are bare | one blade: the thrown blade |
+| **The shears** (its great move) | once at 60%, then stage 3, every 24 s | both blades | from 900 off, blades wide, a line of light runs ahead of each tip: 2.2 s | comes at 280; its plane is fixed for the last 1.25 s; the blades shut on you as it goes by: 70. Then they stay shut 2.5 s, locked: joints take half as much again | over or under the plane the two lines show: 40 units | one blade: half the plane is open |
+
+**What breaks:** each blade (280), each outer wing (200). **Both blades gone:** the bare wings still burn at the tips; it flies faster (220) and lives by the heel, the stoop and its weight. **A wing tip gone:** no heel, and it rolls that way at the top of each swoop.
+**How it dies.** Both blades swing out as if to close, and go on, out of its joints, spinning away on either side; the hull flies on between them, thin and dark, and breaks along the keel.
+**Cut first if it is too much:** the pin, the closing fire, the stoop.
+
+## E2. The Kraken
+
+**How it moves: the pulse.** Mantle first: a pulse (0 to 260 in a quarter of a second), a glide with its arms opening (down to 60), a pulse. To strike it turns over its own length, still gliding, its arms sweeping round, and they are to you; it glides on stern first at 60, fighting, 4 to 6 s, and is off again. A bright jet marks where each pulse left from.
+
+| Attack | From stage | Kind | You see, for how long | What it does | The way out | If a part is gone |
+|---|---|---|---|---|---|---|
+| **The streams** (far) | 1, every 8 s | guns | the heads of the long arms swing out and glow: 1 s | two streams, 12 a second each, 430 fast, reach 700, 4 each, close on you from 150 to each side over 2.6 s | one flat plane: climb or dive out of it | one long arm: one stream, which sweeps across |
+| **The clap** (mid) | 1, every 10 s | a wave | its hands go wide, a line of light runs between them, and rings show the plane: 1.5 s | they slam: a flat ring rolls out in that plane, 220 fast, reach 500, 20 thick: 30, thrown 40 | up or down out of the plane: 30 units | one hand: no ring |
+| **The wheel** (mid, close) | 1, every 16 s | a strike | all four arms straight out, and it starts to spin: 1.2 s | comes through you at 200, turning 75 degrees a second, arms 260 long and 35 thick: 35 | through between two arms, more than 70 from its middle. It is 60 deep, and by in a quarter of a second | each arm gone is a gap twice as wide |
+| **The hooks** (from behind you) | 1, every 13 s | a grab | the heads of the long arms spin up: 0.7 s; then the cables, plain to see | they fly by on each side, 280 fast, reach 450, open, and come back from behind you: 20, and drag you 2 s to its hands | out of their plane; or shoot a cable (40). Held: boost | that arm gone: that hook |
+| **The ram** (at its mantle's end) | 1, on who sits before its point 2 s | its weight | its arms snap shut: 1.1 s | one hard pulse, 300 long: 40 | over or under: its fins are wide, its hull only 70 high | none: it always has this |
+| **The wash** (mid) | 1, every 12 s | your own place | its bell glows and turns to you: 1 s | hot gas, a cone 30 degrees wide, 300 long: no hurt, but it shoves you at 90 a second for a second: into the ring, the ink or an opening hand | out of the cone; or let it carry you clear of what comes next | none |
+| **The ink** (its wake) | 2, every 15 s | shapes the space, and your own fire | its small vents light: 0.8 s, then it pulses | a lane of cloud 400 long, 60 wide, 8 s: 6 a touch. **A shot into it lights it:** the stretch it hit burns out in a second: 24 for anyone in it, and 60 for the Kraken | round it. Light it when the Kraken is by it and you are not. It never hides in it | none |
+| **The thrown hand** (any) | 2, every 20 s | homes, and holds | a hand draws back, its hollow white: 0.9 s | leaves its wrist on its own jet: 110 fast, turns 60 degrees a second, 7 s; shuts on whoever it reaches: 40, held 1.5 s | shoot into its hollow (60): it goes home. Or outrun it. The wrist is bare till then, and takes double | that hand gone: none |
+| **Clap and scissors** (hands and long arms) | 3, every 20 s | two parts together | the hands go wide and the long arms rise, all lit: 1.6 s | the ring rolls out level while the two long arms beat across, over and under it | on the slant: over the ring on one side of the arms, under it on the other. The arms are 35 wide | a long arm gone: that side is open. A hand gone: only the scissors |
+| **The closing** (its great move) | once at 60%, then stage 3, every 24 s | all four arms | it chases stern first, faster than you (120), every arm wide, the rings of its throat lit: 2.4 s | it steers no more, and the arms close over 2 s on where you were; then its throat fires down the middle, 1 s: 75; and it pulses away | out between any two arms: the gaps are 110 at first, 25 at the end; the slowest ship is out in 1.3 s, when they are 65. Or 100 into any one arm, or 200 into its throat, which takes double | an arm gone is a gap for good |
+
+**What breaks:** each hand (240), each long arm (180). **Both hands gone:** it keeps its distance and lives by its streams, its hooks and its ink. **Both long arms gone:** it comes close. **No arms:** a plain fast dart that rams and washes, soft from every side: a short end.
+**How it dies.** Between two pulses: it opens for the next, every arm as wide as it goes, and the pulse does not come. It glides on, open, the fire going out from the hands in, and comes apart at the collar.
+**Cut first if it is too much:** the wash, the streams, clap and scissors.
+
+## Against the other eleven
+
+Read against their fights in `src/sim/` (dreadnought, prism, arsenal, maelstrom, ironmaw, storm fort, ghost, organ, ovarch, swarm, carrier). None of these is on the list above: a long beam that holds or sweeps (Dreadnought, Prism, Maelstrom), a wall of wires or balls of lightning (Storm Fort), a sound that flies as a cap (Organ), blades fired from launchers, a pull
+(Ironmaw), missiles in waves (Arsenal), mirrors (Prism), a burst in arcs, globs (Ovarch), many small bodies (Swarm, Carrier), going dark, torpedoes, a wall with a gap, a phase jump (Ghost). **The nearest three, to be kept apart when built:** the noose and the Swarm's cage (a line in one plane, not a ball round you); the clap and the Ovarch's
+burst (a flat ring, not a wall every way); the cross and the drinking wing and the Prism's Guard (they soak a share and throw it later; they turn no shot back). Dropped for being another's: small rays let go from its wings (the Swarm, the Carrier, the Ovarch's brood), a ball of light between the horns (the Storm Fort), limpets, a pulse that puts out your lock (too near the Ghost's veil), the pass with its lights out.
+
+## The pick, and the doubts
+
+**D1.** It has the look the owner liked, the widest outline, a motion that is a fight by itself, and the plainest answer to "it stops". Doubts: the wheel keeps you turning, and some will find that tiring, so its passes must break it up; from straight above its horns are the one thing left that is near an insect. **D2** is the cleanest drawing of all and the cheapest, and the blade that comes out of the wing is the best single surprise;
+but shut it is close to a plain aircraft, and its attacks are nearly all "leave the plane". **E2** is the strangest and has the best attack to look at, the clap; from behind, arms wide, it is more machine than beast. If one thing should be borrowed: D2's thrown blade, for D1's horn.
+
+**What the film shows otherwise than the tables:** the noose is drawn in 3 s, not 5, and at 250 out; the closing chases from 640 in 2.4 s; numbers of shots are for the eye. Nothing in it has been flown or measured.
+
+# The second round
+
+Answered: see the third round. Its files, and the first's:
 
 | File | What |
 |---|---|
@@ -18,8 +152,6 @@ kept under it.
 | `ray.js`, `kraken.js`, `breacher.js`, `a-`, `b-`, `c-`, `line-up`, `leviathan-film.mjs` | the first round |
 
 The second round's pictures and film are lit by the star alone, as in the game. (The first round's had a lamp by the camera as well.)
-
-# The second round
 
 | | D, the Ray with arms | E, the heavy Kraken |
 |---|---|---|

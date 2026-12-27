@@ -117,6 +117,8 @@ whole. Each tool's own header says more.
   a thing broken: `docs/mockups/leviathan-look/`), `--stills` first. The design file is described in `scripts/studio/round.mjs`.
 - `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
   picture or film into the designs folder beside the repository, with its row in that folder's README (see that file).
+- `node tests/tools/quicklook.mjs <looks file> <out.png> [cell width]`: a kit model drawn small and plain in a second, **with no browser**, from any side and in any pose, or as a black
+  outline at a distance beside other shapes: to try a shape while drawing it, and to judge its outline before the finish (`docs/mockups/leviathan-look/outlines.mjs`). Not the game's picture.
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
   new or changed model here** instead of writing a stage in a mockup folder: a sheet a model (the standard views, its
   poses, beside your ship) and films, by the game's own renderer, sky, light and ground, with the drawing check, lightness,

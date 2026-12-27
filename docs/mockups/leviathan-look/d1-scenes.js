@@ -49,7 +49,7 @@ const meC = way([[0, [0, 0, 0]], [1.6, [0, 0, -30]], [2.6, [-4, -48, -56]], [3.4
 const CUTWAY = CUT.map(({ pts, t }, i) => unit(sub(meC(t + 0.25), pts[8])).map((v) => v * (i ? 300 : 290)));
 export function wingCut(t) {
   const fx = {}, it = cutting(t), me = pilot(meC, t, fx, 1.6), cam = shoulder(meC, (q) => mix3(cutting(q).at, [-80, 20, -400], 0.35), t, { back: 74, up: 24 });
-  CUT.forEach((c, i) => { glowing(fx, edge(it, i ? 'R' : 'L'), ease(t, c.t - 0.9, c.t) * (t < c.t ? 1 : 0)); crescent(fx, c.pts, CUTWAY[i], t - c.t, { r: 3, k: 1 - ease(t, c.t + 1.7, c.t + 2.3), spread: 0.3 }); });
+  CUT.forEach((c, i) => { glowing(fx, edge(it, i ? 'R' : 'L'), ease(t, c.t - 0.9, c.t) * (t < c.t ? 1 : 0)); crescent(fx, c.pts, CUTWAY[i], t - c.t, { r: 3, k: 1 - ease(t, c.t + 1.7, c.t + 2.3), spread: 0.3, eye: cam.eye }); });
   return shot([thing(it), me], cam.eye, cam.look, 64, fx, [TITLE, 'The wing cut: the edge lights, and flies. Flat: go under. Steep: go round']);
 }
 
@@ -68,7 +68,7 @@ export function noose(t) {
 // ---- the breach: from under you ----
 const meB = way([[0, [-10, 0, 90]], [1.3, [-4, 2, 20]], [2.1, [40, 8, -30]], [2.9, [120, 16, -84]], [4.4, [190, 30, -190]]]);
 const rise = way([[0, [-60, -640, -40]], [1.0, [-20, -430, -20]], [1.9, [0, -190, -10]], [2.6, [0, 40, -14]], [3.3, [-20, 250, -40]], [4.4, [-120, 470, -170]]]);
-const breaching = (t) => ({ ...facing(rise(t), sub(rise(t + 0.06), rise(t - 0.06)), [0.35, 0.1, 1]), state: { ...flow([[0, { ...FLY, ...WIDE, lift: -0.6, flap: 0 }], [2.15, { ...FLY, ...WIDE, lift: -0.6, flap: 0 }], [2.55, { ...FLY, ...CLOSED, lift: -0.9, flap: 0 }], [3.4, { ...FLY, ...SHUT, flap: 0 }], [4.6, { ...FLY, ...SHUT, flap: 0.2 }]], t, RAY1.base), heat: 0.6, burn: 3 } });
+const breaching = (t) => ({ ...facing(rise(t), sub(rise(t + 0.06), rise(t - 0.06)), [1, 0.1, 0.35]), state: { ...flow([[0, { ...FLY, open: 1, bend: 0.15, lift: -0.6, flap: 0 }], [2.15, { ...FLY, open: 1, bend: 0.15, lift: -0.6, flap: 0 }], [2.55, { ...FLY, ...CLOSED, lift: -0.9, flap: 0 }], [3.4, { ...FLY, ...SHUT, flap: 0 }], [4.6, { ...FLY, ...SHUT, flap: 0.2 }]], t, RAY1.base), heat: 0.6, burn: 3 } });
 export function breach(t) {
   const fx = {}, it = breaching(t), me = pilot(meB, t, fx, 1 + 1.6 * ease(t, 1.1, 1.8)), warn = ease(t, 0.1, 0.9) * (1 - ease(t, 1.9, 2.3));
   for (const s of ['R', 'L']) trail(fx, (q) => tip(breaching(q), s), t, { long: 1.1, r: 1.5 });
@@ -103,5 +103,5 @@ export function wrap(t) {
   const p = meW(t), look = add(p, [lerp(0, -110, ease(t, 2.2, 3.2)), 18, lerp(-260, 60, ease(t, 2.6, 3.9))]);
   return shot([thing(it), me], add(p, [lerp(6, 120, ease(t, 2.0, 3.2)), 24 + 26 * ease(t, 2, 3), lerp(66, 90, ease(t, 2, 3))]), look, 64, fx, [TITLE, 'Its great move: it shuts round you as it goes by. Get out of its plane']);
 }
-export const SCENES1 = [['D1: how it moves', 7.6, moves], ['D1: from outside', 4, movesOut], ['the drill', 5, drill], ['the wing cut', 5, wingCut], ['the noose', 5.5, noose], ['the breach', 4.2, breach], ['the tail', 4.7, tail], ['the wrap', 5, wrap]];
+export const SCENES1 = [['D1: how it moves', 7.3, moves], ['D1: from outside', 4, movesOut], ['the drill', 4.7, drill], ['the wing cut', 5, wingCut], ['the noose', 5.2, noose], ['the breach', 4.2, breach], ['the tail', 4.7, tail], ['the wrap', 5, wrap]];
 export const MODELS1 = [RAY1, DART];
