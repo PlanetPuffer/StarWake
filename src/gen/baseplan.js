@@ -135,13 +135,13 @@ export const FILL = Object.freeze([[174, 0.72, 'houses', 0], [274.5, 0.7, 'green
   .map(([d, k, what, from]) => { const [x, z] = inYard(d, k); return Object.freeze({ x, z, yaw: Math.atan2(x, z), what, from }); }));
 /**
  * Where a craft comes down by each thing that may be bought, by its id (`fill0`: the first of FILL; `crew` and `hands`: the crew at the strip's second pad): the
- * nearest place clear of all that may ever stand or drive there, for a plate `plateSize` across the half. i3 and l7 share the one place there is. A gun on the wall has none: it is fed from its bastion.
+ * nearest place clear of all that may ever stand or drive there, the crane that mends it too, for a plate `plateSize` across the half. i3 and l7 share the one place there is. A gun on the wall has none: it is fed from its bastion.
  */
 export const PLATES = Object.freeze({
-  i1: [251, 53], i2: [41, 190], i3: [-88, 185], i4: [-185, -20], i5: [-149, -106], i6: [-102, -142], i7: [-32, -164], i8: [51, -155],
-  o1: [351, 48], o2: [316, -112], o3: [180, -268], o4: [-36, -306], o5: [-376, -122], o6: [-360, 142],
-  s1: [-170, 332], s2: [-20, 342], s3: [82, 322], s4: [-248, 210],
-  l1: [84, -136], l2: [175, -109], l3: [157, 24], l4: [222, 105], l5: [134, 180], l6: [57, 147], l7: [-88, 185], l8: [-166, 162], l9: [-161, 38],
+  i1: [251, 51], i2: [41, 190], i3: [-88, 185], i4: [-185, -20], i5: [-155, -92], i6: [-96, -144], i7: [-26, -162], i8: [51, -155],
+  o1: [351, 48], o2: [316, -112], o3: [182, -274], o4: [-46, -290], o5: [-376, -122], o6: [-328, 110],
+  s1: [-176, 314], s2: [-20, 342], s3: [84, 324], s4: [-248, 210],
+  l1: [128, -102], l2: [227, -83], l3: [157, 24], l4: [222, 105], l5: [134, 180], l6: [57, 147], l7: [-88, 185], l8: [-166, 162], l9: [-161, 38],
   fill0: [-192, 4], fill4: [193, 148], fill5: [75, -157], fill8: [173, -146], fill10: [-215, 105], crew: [32, 316], hands: [-18, 310],
 });
 /** Half a plate: a hauler's, and a shuttle's by the houses and the crew. */

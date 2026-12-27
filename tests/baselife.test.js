@@ -176,6 +176,7 @@ test('people step out of what stands on its plate and walk in at a door, over th
         if (!w2.size || !walk.way(((k + ROUND - 1) % ROUND) / ROUND).size) continue; // in the door, or under the craft
         const [x, y, z] = w.at, from = Math.hypot(x - c.at[0], z - c.at[2]);
         assert.ok(Math.abs(y - Math.max(topAt(x, z), top(x, z))) < 1.6, `${name}: ${craft.name}'s people at ${w.at.map(Math.round)}, ${(y - Math.max(topAt(x, z), top(x, z))).toFixed(1)} off the ground`);
+        for (const side of [-1.2, 1.2]) { const high = top(x + Math.cos(w.yaw) * side, z - Math.sin(w.yaw) * side); assert.ok(high < y + 1.6, `${name}: ${craft.name}'s people in a wall ${(high - y).toFixed(1)} high at ${w.at.map(Math.round)}`); }
         assert.ok(from > 5 || Math.abs(c.at[1] - y) < 2, `${name}: under ${craft.name} in the air`);
         assert.ok(apart(w.at, w2.at) < 2.3, `${name}: they run`);
       }
@@ -209,6 +210,10 @@ test('whatever is bought, and wherever it is put, is somebody\'s errand; and the
     }
   }
   for (const { id, zone } of SPOTS) if (zone !== 'wall') assert.ok(goes({ ...none, spots: { [id]: { id: 'mortar', level: 1 } } }, /ammunition/, id), `a gun on ${id}`);
+  // The largest there is on every lot, and every gun broken with the crane that mends it: each still has its craft.
+  const crowded = { ...BASE_STATES.start, ...none, tower: BASE_STATES.start.tower, lots: Object.fromEntries(LOTS.map(({ id }) => [id, { id: 'hangar', level: 3 }])), spots: Object.fromEntries(SPOTS.map(({ id }) => [id, { id: 'battery', level: 1, broken: true, mending: true }])) }, tall = stood(crowded).top;
+  for (const { id } of LOTS) assert.ok(errands({ ...none, lots: { [id]: { id: 'hangar', level: 3 } } }, tall).some((f) => f.load === 'parts' && f.round[0].by === id), `a large Hangar on ${id}`);
+  for (const { id, zone } of SPOTS) if (zone !== 'wall') assert.ok(errands({ ...none, lots: { l5: { id: 'builders', level: 1 } }, spots: { [id]: crowded.spots[id] } }, tall).some((f) => /being mended/.test(f.errand) && f.round[0].by === id), `a gun mended on ${id}`);
   const list = Object.entries(PLATES);
   for (const [a, p] of list) for (const [b, q] of list) if (a < b && `${a} ${b}` !== 'i3 l7') assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > plateSize(a) + plateSize(b) + 1, `${a} on ${b}`);
 });

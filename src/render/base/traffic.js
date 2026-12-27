@@ -36,9 +36,9 @@ function doorBy(at, [p, q], top) {
   const long = Math.min(34, Math.hypot(p - at[0], q - at[2])), way = Math.atan2(q - at[2], p - at[0]);
   let door;
   for (const aside of [0, 0.2, -0.2, 0.4, -0.4]) {
-    const on = (d) => [at[0] + Math.cos(way + aside) * d, at[2] + Math.sin(way + aside) * d];
+    const c = Math.cos(way + aside), s = Math.sin(way + aside), on = (d, side = 0) => [at[0] + c * d - s * side, at[2] + s * d + c * side]; // (they walk abreast)
     let d = 7, y = at[1], high = y;
-    for (; d < long; d += 0.5) { high = Math.max(topAt(...on(d)), top(...on(d))); if (Math.abs(high - y) > 1.4) break; y = high; }
+    for (; d < long; d += 0.5) { high = Math.max(topAt(...on(d)), ...[-1.6, 0, 1.6].map((side) => top(...on(d, side)))); if (Math.abs(high - y) > 1.4) break; y = high; }
     const [x, z] = on(d + 0.5), found = [x, y, z];
     if (high > y) return found;
     door ??= found;
@@ -73,7 +73,7 @@ const WORKS = { homes: 'the Homes', workshop: 'the Workshop', hangar: 'the Hanga
  */
 const space = (deg, up = 330) => ({ name: 'space', at: [polar(deg, AWAY)[0], LEVEL + up, polar(deg, AWAY)[1]], gone: true });
 const runway = { name: 'the strip', by: 'strip', at: [-80, STRIP_DECK + 0.3, STRIP.z], yaw: Math.PI / 2, run: 70, landed: 42 };
-/** All that stands of `state`, off the terraces, clear of its domes and of what hangs over its plate (a crane, by `top`): `at(id, size)`: the place by it, or null. */
+/** All that stands of `state`, off the terraces, clear of its domes and of what hangs over its plate (a crane, by `top`): `at(id, name)`: the place by it, or null. */
 function standing(state, top) {
   const { lots, spots } = state, domes = domesOf(state), whole = (list) => Object.entries(list).filter(([, t]) => t && !t.broken);
   const at = (id, name) => { const p = PLATES[id], r = plateSize(id); return p && open(domes, p, r) && level(top, p, r, 6) !== null ? { name, by: id, at: [p[0], plateHigh(p, r), p[1]], plate: r } : null; };
