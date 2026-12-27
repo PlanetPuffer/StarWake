@@ -1544,7 +1544,8 @@ The owner on the film of PR 9, 27 December: "For the ships we by at the strip vi
   19.3 and 20.3 (seeds 1001 to 1096). As many fights differ by some 0.9 by chance. An average pilot over it wins all, and does 47% of the force himself at 8 and 44% at 12 (48 fights each, seeds 1101 to 1148; his floor 40 over both).
   No gun's or ship's number was changed for it.
   With both in, his own share of the force over everything built read 39.75% over 192 fights (seeds 101 to 196 at 8 and at 12; the 20 and 48 fights asked before read 39 too), under his floor of 40. So `SPOTTED_FIRE`, the
-  base's fire on what you have hit, went from 0.345 to 0.3: 47% at 8 and 39% at 12, 43% over both, all won. (0.25: 49 and 43%; 0.2: 55 and 49%.) It is nothing to a base alone, where nobody hits anything. The test asks all 192 now.
+  base's fire on what you have hit, went from 0.345 to 0.3: 47% at 8 and 39% at 12, 43% over both, all won. (0.25: 49 and 43%; 0.2: 55 and 49%.) It is nothing to a base alone, where nobody hits anything. The test asks all 192 now. On 192 other fights (seeds 2001 to 2096): 48 and 40%.
+  The usual base's part, 15 to 30% over the three sectors, is 29% at that fire (13, 30 and 43% at 5, 8 and 12; 48 fights each, all won). `tests/basebands.test.js` asks those 144 now: over 8 a sector it had read 36.
 
 
 ### Day and night
