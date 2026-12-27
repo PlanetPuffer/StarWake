@@ -24,7 +24,7 @@ export const SCENES = ({ biome = 'desert' } = {}) => ({
   line: {
     words: 'A red line beside you: the dashes run the way its beam will go', seconds: 5.5, seat: true,
     set: () => { meet(biome, gantry); stand(430, 14, 110); held(() => a.lit.sweep > 0.1 && a.lit.sweep < 0.2); on(40); went = false; },
-    fly: () => { if (stopped() && a.lines[0].t < 1.5) went = true; over(went); },
+    fly: () => { if (stopped() && a.lines[0].t < 1.5) went = true; if (went && !a.sweep && !a.lines.length) fly(mid(), 0.04, 0.4); else over(went); },
   },
   over: {
     words: 'It comes across level with you: climb, or dive', seconds: 5,
@@ -34,8 +34,8 @@ export const SCENES = ({ biome = 'desert' } = {}) => ({
   },
   rockets: {
     words: 'Before its brow: ten rockets. Cross their path', seconds: 4.5, seat: true,
-    set: () => { meet(biome, gantry); stand(400, 8, 120); held(() => a.lit.rockets > 0.3 && a.lit.rockets < 0.4 && a.lit.sweep < 0); on(60); },
-    fly: (u) => fly(u < 0.22 ? mid() : by(430, 110, 170), 0.07, u < 0.22 ? 0.35 : 1),
+    set: () => { meet(biome, gantry); stand(400, 8, 120); held(() => a.rockets > 0 && a.rockets < 0.25); on(60); },
+    fly: (u) => fly(u < 0.06 ? mid() : by(430, 110, 170), 0.07, u < 0.06 ? 0.35 : 1),
   },
   belly: {
     words: 'Under its belly the red box means fire', seconds: 5,
@@ -49,9 +49,9 @@ export const SCENES = ({ biome = 'desert' } = {}) => ({
     fly: (u) => { if (u > 0.72) unarm(0); if (w.guns[0].alive) { engage(w.guns[0]); f.throttle = 0.4; } else fly(by(400, 120, 150), 0.05, 0.8); },
   },
   back: {
-    words: 'A knee gone, it comes across and back again', seconds: 6.5, seat: true,
-    set: () => { meet(biome, { ...gantry, gone: [3] }); stand(470, 12, 120); held(() => stopped() && a.lines[0].t < 1.4); on(45); },
-    fly: () => over(true),
+    words: 'A knee gone, it comes back again: over the first, under the next', seconds: 6.5, seat: true,
+    set: () => { meet(biome, { ...gantry, gone: [3] }); stand(470, 12, 120); held(() => stopped() && a.lines[0].t < 1.4); on(45); went = false; },
+    fly: () => { if (a.sweep && a.sweep.t > 0.7) went = true; if (went) fly(mid().add(v(0, -30, 0)), 0.07, 0.6); else over(true); },
   },
   knees: {
     words: 'Any three knees, and it is down', seconds: 4.5,
