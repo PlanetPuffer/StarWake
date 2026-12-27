@@ -278,6 +278,9 @@ whole. Each tool's own header says more.
   [--whole] [--alone] [--at hull] [--hull 1] [--taken] [--rival bloom|compact|hegemony]`: a boss-less rival sector's last wave, which that
   side's cruiser leads (`--rival`: whose space, so the Crescent, the Vigil or the Bombard), by a scripted pilot: how often won, its time and
   pay, how long the cruiser stood, what broke it and how many the Crescent woke, for a change to one or its wave (see that file); in a checkout without it, the wave as it was.
+- `node tests/tools/cruiserclear.mjs [--designs vigil,bombard,crescent] [--ways through,hiding,round,over,planet] [--seeds 10] [--from 1] [--seconds 180] [--call wreck|away|nose] [--bare]`:
+  how a cruiser that leads a wave gets round what is in its way, a dead ship you fly in or a planet you are behind: the least gap of its whole
+  hull, how long it stood still, and whether its lanes stop on the wreck's walls. For a change to how one flies (`ring.js`).
 - `node tests/tools/pieces.mjs duel|sector [--roles gunboat,frigate] [--hands average,good] [--sectors 4,8,12] [--seeds n] [--from n] [--aim middle,gun,engine] [--shares 0.7]`:
   what the pieces shot off a gunboat and a missile frigate (sim/pieces.js) do to a fight: the same fights with them and without,
   time, hull lost and pieces off a ship, for a change to a piece's share or what losing it does (see that file).

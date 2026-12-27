@@ -7,3 +7,10 @@
   a lane that follows, then lies still: get out of it, or hurt the glowing breech and the shot is spoiled. Break the ship
   or its wave first, by its hull or its parts, with any weapon. Neither touches your missiles.
 - **The Vigil and the Bombard have pages in the Encounters tab.** They count when you break one, in a wave or in a fleet battle.
+
+### Fixed
+
+- **The Crescent no longer flies through a dead ship.** In a sector with one adrift it went into the wreck's hull on most of its rounds.
+  It goes round it now, and does not charge at you through it.
+- **The Crescent no longer stops beside a planet or a star.** One in its way as it came back from a charge could hold it still for
+  minutes. It goes round what is in its way.

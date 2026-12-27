@@ -22,7 +22,7 @@ import { createDamageable, loseHull } from './damage.js';
 import { upOf } from './flight.js';
 import { arriving } from './hyperspace.js';
 import { addLine } from './lineshot.js';
-import { lieAt, wayIn, wayRound } from './ring.js';
+import { EASE, lieAt, wayIn, wayOn, wayRound } from './ring.js';
 import { bloomHeld } from './territory.js';
 
 /** A navy's leads a wave from this sector on. */
@@ -49,7 +49,6 @@ export const HULL = Object.freeze({ vigil: 1250, bombard: 1050 });
 export const FIRES = Object.freeze({ vigil: { pdturret: 2.8 }, bombard: { pdturret: 1 } });
 /** Its small guns aim this far under their own decks (a mount's cone): the Bombard's mark lies ahead of it, not over it. */
 export const GUN_CONE = -0.35;
-const EASE = 0.2, SETTLE = 0.5; // as the other cruisers make for their places
 const LOOKS = 0.05;             // a lamp fires at what is this much over its plate (the sine of it)
 const OFF_CAPITAL = 60;         // it keeps this far from a capital's hull
 
@@ -67,11 +66,11 @@ const _near = [], _bare = [];
 
 /**
  * A sector's, at most one. `world`: `{ sim, seed, emit, newId(), addPart(host, plan, mount, place), withdraw(part), destroy(part, by), grind(c),
- * blast(pos, harm), defeat(design), bodies, sees(c), cut(from, to, wide), shell(ship, harm, met) }`: `sees` is whether it sees you, `cut` breaks the rocks
+ * blast(pos, harm), defeat(design), bodies, clearOf, sees(c), cut(from, to, wide), shell(ship, harm, met) }`: `clearOf` is what it keeps clear of (the bodies, and a dead ship's balls), `sees` whether it sees you, `cut` breaks the rocks
  * within `wide` of a line, `shell` has its great shot hit `ship` (`met`: broadside.js shellMeets).
  */
 export function createWaveCruiser(world) {
-  const { sim, emit, bodies } = world;
+  const { sim, emit, bodies, clearOf } = world;
   const rng = createRng(world.seed).fork('wave cruiser');
 
   /** The cruiser `design` jumps in from the way of `from` (a direction from the middle; see ring.js wayIn), of wave `wave` (null: of none). Null with a cruiser or a battle here. */
@@ -79,7 +78,7 @@ export function createWaveCruiser(world) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
     const plan = CRUISER_PLANS[design], c = makeCruiser(world, plan, {
       side: plan.side, palette, arrival: CAPITAL_ARRIVAL, flagship: null, battle: false, leads: true, wave, payScale: PAYS[design],
-      normal: null, ai: {}, harm: new Map(), hit: null, // the way round it goes; whom its attacks are for and who has lately hurt it (bossquarry.js); whom its shot has met
+      normal: null, rounds: null, ai: {}, harm: new Map(), hit: null, // the way round it goes; whom its attacks are for and who has lately hurt it (bossquarry.js); whom its shot has met
       dmg: createDamageable({ hull: HULL[design] * sim.difficulty.hull }),
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: design, class: ROLE_STATS[design].class, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
@@ -87,8 +86,8 @@ export function createWaveCruiser(world) {
       next: BURN.first, seen: false, turned: false,      // seconds to its lamps' next burn; whether its first charge and its first burn on you have been told
     });
     c.wait = SIEGE.first;
-    c.flight.position.copy(wayIn(c.hull, bodies, from));
-    c.normal = wayRound(c.hull, bodies, c.flight.position);
+    c.flight.position.copy(wayIn(c.hull, clearOf, from));
+    c.normal = wayRound(c.hull, clearOf, c.flight.position);
     if (design === 'bombard') c.flight.quaternion.setFromRotationMatrix(_m.lookAt(c.flight.position, _a.set(0, 0, 0), c.normal));
     else lieAt(c.flight.position, c.normal, c.flight.quaternion);
     armCruiser(world, c, rng, { cone: GUN_CONE });
@@ -121,7 +120,7 @@ export function createWaveCruiser(world) {
     const f = c.flight;
     _was.copy(f.position);
     _wasTurn.copy(f.quaternion);
-    const near = bodiesNear(c.hull, f.position, bodies, CAPITAL_KEEP * 2, _near);
+    const near = bodiesNear(c.hull, f.position, clearOf, CAPITAL_KEEP * 2, _near);
     const before = near.length ? bodyClearance(c.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
     go(dt);
     for (const cap of sim.capitals) { // it backs off one of yours
@@ -144,7 +143,7 @@ export function createWaveCruiser(world) {
     _a.crossVectors(c.normal, _want);
     if (_a.lengthSq() < 1e-4) upOf(f.quaternion, _a);
     _want.multiplyScalar(inward).addScaledVector(_a.normalize(), Math.sqrt(Math.max(0, pace * pace - inward * inward)));
-    f.velocity.lerp(_want, Math.min(1, SETTLE * dt));
+    wayOn(c, _want, pace, _near, dt);
   }
 
   /** The Vigil: after its quarry, its bow along its way. */
@@ -176,14 +175,14 @@ export function createWaveCruiser(world) {
     f.quaternion.rotateTowards(_q, SIEGE.swing * dt);
   }
 
-  /** The lane of `c`'s shot laid as its gun lies: from where its muzzle will be as it fires, to SIEGE.reach, or the first body or capital's hull in it. */
+  /** The lane of `c`'s shot laid as its gun lies: from where its muzzle will be as it fires, to SIEGE.reach, or the first body or great hull in it. */
   function lay(c) {
     const f = c.flight, v = c.volley, [s] = v.shells;
     _a.fromArray(c.plan.muzzle).applyQuaternion(f.quaternion).add(f.position).addScaledVector(f.velocity, Math.max(0, s.at - v.t));
     _b.set(0, 0, -1).applyQuaternion(f.quaternion).multiplyScalar(SIEGE.reach).add(_a);
     let k = 1;
     for (const b of bodies) k = Math.min(k, segmentSphereHit(_a, _b, b.pos, b.radius) ?? 1);
-    for (const cap of sim.capitals) k = Math.min(k, shipHit(cap, _a, _b, 0, 1) ?? 1);
+    for (const hull of sim.solidHulls) if (hull !== c) k = Math.min(k, shipHit(hull, _a, _b, 0, 1) ?? 1);
     layLane(v, _a, _b.lerpVectors(_a, _b, k));
   }
 

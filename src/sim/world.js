@@ -20,7 +20,7 @@ import { addSideCounts, isEncounter } from './encounters.js';
 import { bossParts, hostsParts, mountOn } from './bossparts.js';
 import { CLAW_HULL, clearField, createSnare, lighten, snapClaw, survivorsOf, tearPoint } from './snare.js';
 import { SNARE_MOUNTS } from '../gen/snareplan.js';
-import { FIELD_ROOM, clearRound, layDeadShip } from './deadship.js';
+import { FIELD_ROOM, ballsOf, clearRound, layDeadShip } from './deadship.js';
 import { after, createWreckGuide } from './wreckguide.js';
 import { INSIDE_REGEN, createWreckInside } from './wreckinside.js';
 import { ATTACK_WIN, BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
@@ -4246,9 +4246,12 @@ export function createSim({
     for (const a of _near) if (a.alive && a.hp !== Infinity && !a.structure && fromLine(a.pos, from, to) < a.radius + wide) crumble(a);
   }
 
+  /** What the cruisers that lead a wave keep clear of and go round (see ring.js): every body, and a dead ship. */
+  const inTheirWay = deadShip ? [...bodies, ...ballsOf(deadShip)] : bodies;
+
   /** A navy's cruiser at the head of a wave (see cruiserwave.js), and what it needs of the world. */
   const waveCruisers = createWaveCruiser({
-    sim, seed, emit, bodies, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), cut: cutRocks, defeat: (design) => defeat(design),
+    sim, seed, emit, bodies, clearOf: inTheirWay, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), cut: cutRocks, defeat: (design) => defeat(design),
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     sees: (c) => visible(sim, c), wards: (e) => ROLE_STATS[e.role].ward !== undefined,
     shell: (e, harm, met, source) => { if (e !== player || !unhit()) shellOn(e, harm, met, source); },
@@ -4258,7 +4261,7 @@ export function createSim({
 
   /** The Bloom's cruiser (see crescent.js), and what it needs of the world. */
   const crescents = createCrescents({
-    sim, seed, emit, bodies, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by),
+    sim, seed, emit, clearOf: inTheirWay, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by),
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     claim(w) {
       const h = growOn({ ...w, hulk: null, pos: w.pos.clone(), quaternion: w.quaternion.clone() });

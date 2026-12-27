@@ -74,11 +74,11 @@ export function inTheWay(c, pos, within = Infinity) {
 }
 
 /** Whether nothing it cannot break lies between it and `CHARGE.past` past `at`: no body's harm, no other great hull. */
-function open(c, at, { sim, bodies }) {
+function open(c, at, { sim, clearOf }) {
   const from = c.flight.position, to = _b.copy(at).sub(from).setLength(at.distanceTo(from) + CHARGE.past + 60).add(from);
   if (to.length() > FAR && to.length() > from.length()) return false;
   const wide = HALF[1] + CAPITAL_KEEP;
-  for (const b of bodies) if (fromLine(b.pos, from, to) < b.harm + wide) return false;
+  for (const b of clearOf) if (fromLine(b.pos, from, to) < b.harm + wide) return false;
   return sim.solidHulls.every((h) => h === c || shipHit(h, from, to, HALF[1], 1) === null);
 }
 
@@ -121,7 +121,7 @@ export function flyCharge(c, cruise, dt) {
 }
 
 /**
- * `c`'s charge a step on, once it has flown. `world`: `{ sim, emit, bodies, seen(), free(c), strike(hits, source, kind), cut(from, to, wide) }`: `free` is
+ * `c`'s charge a step on, once it has flown. `world`: `{ sim, emit, clearOf, seen(), free(c), strike(hits, source, kind), cut(from, to, wide) }`: `free` is
  * whether its horns, cradle and gate are done, `strike` hurts the ships given and `cut` breaks the rocks a beam meets.
  */
 export function stepCharge(c, world, dt) {

@@ -587,6 +587,11 @@ There is no capital here to shell and there are no missiles of a fleet's to burn
 - **The guide.** Each has its page (`encounters.js`), staged with its real weapons, the Vigil with gunboats to cover. One you break counts, in a
   wave or in a fleet battle.
 - **Your own capital in the sector** stops the Bombard's shot, as a planet does, and neither cruiser runs into it.
+- **What is in their way** (all three that lead a wave, `ring.js` wayOn): every body and a dead ship, which they are given as a row of balls
+  (`deadship.js` ballsOf), so one rule serves planets, a star's heat and the wreck. They go round it some 70 off, always on the side their round
+  takes them, till their way leads clear of it. Before, they stopped at a planet between them and you for as long as you stayed behind it (75 to
+  130 s of 180), and flew into the wreck, as the Crescent did on `main`. The Bombard's shot stops on whatever great hull lies in its lane, the
+  wreck's walls among them: inside it you are in cover, but for its open doors. `node tests/tools/cruiserclear.mjs`.
 - **The squad's bands** (`tests/squadbands.js`) were measured on a defence, which an attack cost the same as. Boss-less, it no longer does: every squad
   is now held to them on the attack as well.
 - **The difficulty model** (`tests/curvekit.js`) takes the cruiser as one more ship of its wave: its parts that count, at their share of hull;

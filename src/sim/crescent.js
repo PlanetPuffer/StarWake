@@ -23,7 +23,7 @@ import { createBreach } from './breach.js';
 import { broodDies, broodGateDown, broodOpens, createPack, inGate, stepBrood } from './crescentbrood.js';
 import { chargeDies, charges, createCharge, flyCharge, isSpent, paceOf, stepCharge } from './crescentcharge.js';
 import { createThorns, stepThorns } from './crescentthorns.js';
-import { RING, lieAt, wayIn, wayRound } from './ring.js';
+import { EASE, RING, lieAt, wayIn, wayOn, wayRound } from './ring.js';
 
 /** It leads the last wave of a Bloom incursion that ends on one, from this sector on. */
 export const CRESCENT_FROM = 3;
@@ -45,7 +45,6 @@ const COOLS = 1.5;             // …and none is thrown to till it has drifted t
 const DRAG = 0.5;              // a loose wreck loses this share of its way a second
 const AWAY = 26;               // a raider goes out of the gate at this speed more than its passage's
 const COMES_ABOUT = 0.16;     // radians a second it turns back onto its way round after a charge
-const EASE = 0.2, SETTLE = 0.5; // as the other cruisers make for their places
 const TORN = 2;                // a peak or an engine torn off takes so many times its own hull off the ship: no shot at them is wasted
 const NOSE_OUT = 7.6;          // a raider is in the world from here on along the ship (the drawing's units): its nose is through the gate
 const DONE = CLEAR_Z + 3;      // …and here its gate has shut behind it
@@ -78,20 +77,20 @@ function partPlan(rng, p) {
 
 /**
  * The Crescent of a sector, kept in `world.sim.crescent`. `world`: `{ sim, seed, emit, newId(), addPart(host, plan, mount,
- * place), withdraw(part), destroy(ship, by), grind(c), blast(pos, harm), bodies, claim(wreck), drop(husk),
+ * place), withdraw(part), destroy(ship, by), grind(c), blast(pos, harm), clearOf, claim(wreck), drop(husk),
  * hatch(wreck, pos, quaternion, velocity), bear(role, pos, quaternion, velocity, wave, pays), room(n), strike(hits, source, kind), cut(from, to, wide), defeat(design), sees(c) }`: `claim` has the Bloom's growth take hold of `wreck` and gives the husk
  * that stands for it, `sees` is whether it sees you, `drop` puts such a husk away, and `hatch` brings the raider a wreck wakes as into the fight; `bear`,
  * `room`, `strike` and `cut`: see crescentbrood.js and crescentcharge.js.
  */
 export function createCrescents(world) {
-  const { sim, emit, bodies } = world;
+  const { sim, emit, clearOf } = world;
   const rng = createRng(world.seed).fork('crescent');
   const shut = hullOf(CRESCENT_PLAN), open = hullOf({ solids: CRESCENT_PLAN.open }), petals = hullOf({ solids: CRESCENT_PLAN.petals }), mouth = hullOf({ solids: [...CRESCENT_PLAN.petals, CRESCENT_PLAN.mouth] });
 
   const seen = () => world.sees(sim.crescent), thorns = { sim, emit, seen };
   /** Whether nothing is at its gate or in its cradle, nor a horn lit: it may begin what needs them. */
   const free = (c) => !c.load && c.pack.t < 0 && !inGate(c) && c.thorns.horn < 0 && c.lines.every((l) => l.state !== 'in');
-  const charge = { sim, emit, bodies, seen, free, strike: world.strike, cut: world.cut };
+  const charge = { sim, emit, clearOf, seen, free, strike: world.strike, cut: world.cut };
   const brood = { emit, bear: world.bear, room: world.room, free: (c) => free(c) && !charges(c), hauling };
 
   /** A wreck of what `as` says, with the hull, paint and look it had, adrift at `pos`. */
@@ -117,7 +116,7 @@ export function createCrescents(world) {
       alive: true, capital: true, cruiser: true, battle: false, wave, // `capital`, `cruiser`: a host of parts drawn as one mesh
       arrival: CAPITAL_ARRIVAL, grind: 0, doors: [],
       crippled: false, core: null, shields: new Set(), silent: new Set(), fallen: new Set(), engaged: null, // as a capital's
-      flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() }, normal: null,
+      flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() }, normal: null, rounds: null,
       dmg: createDamageable({ hull: plan.hull * sim.difficulty.hull }), harm: new Map(), // its hull, and who has lately hurt it (bossquarry.js)
       parts: [], vital: [], gate: null, peaks: [], drives: [], // its winches are `vital`; its gate's part, its two peaks and its two lower engines
       pack: createPack(), charge: createCharge(), // what it bears, and its charge (see their files)
@@ -129,8 +128,8 @@ export function createCrescents(world) {
       role: 'crescent', class: ROLE_STATS.crescent.class, fenced: false, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
     };
-    c.flight.position.copy(wayIn(shut, bodies, from));
-    c.normal = wayRound(shut, bodies, c.flight.position);
+    c.flight.position.copy(wayIn(shut, clearOf, from));
+    c.normal = wayRound(shut, clearOf, c.flight.position);
     lieAt(c.flight.position, c.normal, c.flight.quaternion);
     sim.crescent = sim.waveCruiser = c;
     const looks = {};
@@ -194,7 +193,7 @@ export function createCrescents(world) {
     const f = c.flight, pace = CRUISER_PACE * CAPITAL_SPEED * paceOf(c);
     _was.copy(f.position);
     _wasTurn.copy(f.quaternion);
-    const near = bodiesNear(c.hull, f.position, bodies, CAPITAL_KEEP * 2, _near);
+    const near = bodiesNear(c.hull, f.position, clearOf, CAPITAL_KEEP * 2, _near);
     const before = near.length ? bodyClearance(c.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
     if (c.charge.phase) flyCharge(c, pace, dt);
     else goRound(c, pace, dt);
@@ -209,12 +208,12 @@ export function createCrescents(world) {
   function goRound(c, pace, dt) {
     const f = c.flight, { charge: s } = c;
     if (s.back === true) {
-      c.normal = wayRound(shut, bodies, f.position, new Vector3(0, 0, -1).applyQuaternion(f.quaternion));
+      c.normal = wayRound(shut, clearOf, f.position, new Vector3(0, 0, -1).applyQuaternion(f.quaternion));
       s.back = 'turning';
     }
     const r = f.position.length(), inward = Math.max(-0.9 * pace, Math.min(0.9 * pace, (RING - r) * EASE));
     _want.crossVectors(c.normal, f.position).normalize().multiplyScalar(Math.sqrt(pace * pace - inward * inward)).addScaledVector(f.position, inward / r);
-    f.velocity.lerp(_want, Math.min(1, SETTLE * dt));
+    wayOn(c, _want, pace, _near, dt);
     lieAt(_b.copy(f.position).addScaledVector(f.velocity, dt), c.normal, _q);
     f.quaternion.rotateTowards(_q, (s.back ? COMES_ABOUT : CRUISER_TURN) * dt);
     if (s.back && f.quaternion.angleTo(_q) < 0.02) s.back = false;
