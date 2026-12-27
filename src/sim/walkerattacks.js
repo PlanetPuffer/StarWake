@@ -15,8 +15,8 @@ const DEG = Math.PI / 180;
 export const QUICKER = 0.2;
 /** What only one of them does, by walker: its attacks' table and what works them, given createAttacks' `kit`. */
 const OWN = { siege: { table: GREAT_GUN, make: greatGun }, keep: { table: KEEP, make: keepsOwn }, gantry: { table: { guns: GREAT_GUN.guns }, make: () => ({}) } }; // (the gantry's own are to come)
-/** What a body's own part says where it has nothing of its own: `step(dt, broken)` it, `follow(dt)` whom it is turned to, `mark()` whom its own attacks under way are for, `off(f)` how far round it must turn for `f`, `still()` that it may not now, `busy()` that its turrets are not free, `end()` it. */
-const PLAIN = { step() {}, follow() {}, mark: () => null, still: () => false, busy: () => false, end() {} };
+/** What a body's own part says where it has nothing of its own: `step(dt, broken)` it, `follow(dt)` whom it is turned to, `mark()` whom its own attacks under way are for, `off(f)` how far round it must turn for `f`, `haste()` how many times its own pace it turns at, `still()` that it may not now, `busy()` that its turrets are not free, `end()` it. */
+const PLAIN = { step() {}, follow() {}, mark: () => null, haste: () => 1, still: () => false, busy: () => false, end() {} };
 const SHARED = {
   stamp: { to: 120, low: 95, rest: 6, warn: 1.3, reach: 150, speed: 130, damage: 24 },
   missiles: { to: 1500, rest: 7, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 3 },
@@ -63,6 +63,7 @@ export function createAttacks(w, io) {
     prey: null,    // the ship it turns to
     begin, step, end,
     still: () => own.still(),  // it turns no further
+    haste: () => own.haste(),
     off: () => (attacks.prey ? own.off(attacks.prey.flight) : 0), // how far round it wants to turn (radians, left up)
   };
   let pace = 1, foot = -1, seen = false; // `seen`: whether it can see you, this step

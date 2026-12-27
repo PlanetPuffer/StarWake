@@ -53,7 +53,7 @@ function layBone(s, a, b, at) {
 /**
  * The walker of `beat` (gen/walkerpath.js planBeat) on `side`. `world`: `{ sim, emit, terrain, part(role, radius), id }`: `part` makes a
  * part's ship, `id` is its hull's, the thing in `sim.solidHulls` (`body`), `rng` its own; the rest are its attacks' and its pay's: see walkerattacks.js,
- * `say()` that it is there, `strain(part, amount, by)` it from within, `pay(points, ship, by)` and `patch(at)`. `gait` stands it (render/walker.js draws it so), `aim` its guns, by their place in
+ * `say()` that it is there, `strain(part, amount, by)` it from within, so much whatever `by`'s fire does, `pay(points, ship, by)` and `patch(at)`. `gait` stands it (render/walker.js draws it so), `aim` its guns, by their place in
  * the plan's: { yaw, pitch }; `knees`, by leg, `guns`, by their place in the plan's (null for one that cannot be shot out), and `core` its parts. `mode`: at `work`, in a `fight`, or `dead`; `open` its core.
  */
 export function createWalker(world, beat, side) {
@@ -232,7 +232,7 @@ export function createWalker(world, beat, side) {
     const great = w.aim[long], gun = plan.guns[long];
     const lays = next < HORIZON.lays && aside(p);
     great.yaw += clamp(-great.yaw, -RAISE * dt, RAISE * dt);
-    if (lays) great.pitch += clamp(HORIZON.high - great.pitch, -RAISE * dt, RAISE * dt);
+    if (lays || !barrel) great.pitch += clamp((lays ? HORIZON.high : 0) - great.pitch, -RAISE * dt, RAISE * dt); // (a long barrel is lowered over the ground in step)
     if (next > 0) return;
     next = lays && great.pitch > HORIZON.high - 0.02 ? world.rng.range(...HORIZON.every) : HORIZON.lays;
     if (next <= HORIZON.lays) return;
@@ -247,7 +247,7 @@ export function createWalker(world, beat, side) {
     const p = sim.player;
     away = p.alive && p.flight.position.distanceTo(mid) < WAKES.far ? 0 : away + dt;
     if (away >= WAKES.forgets) return calm();
-    const { attacks } = w, most = plan.turns[+w.open] * DEG;
+    const { attacks } = w, most = plan.turns[+w.open] * DEG * attacks.haste();
     stepGait(gait, dt, ground, 0, attacks.still() ? 0 : clamp(1.5 * attacks.off(), -most, most));
     attacks.step(dt, Math.min(gait.broken, KNEES_TO_OPEN));
   }

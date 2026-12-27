@@ -2568,7 +2568,10 @@ export function createSim({
       each: (fn) => stormIo.each(fn),
       radius: (ship) => stormIo.radius(ship),
       hurt: (ship, amount, at, from) => stormIo.damage(ship, amount, at, from, core()),
-      strain: (part, amount, by) => hurt(part, amount, part.flight.position, null, by),
+      strain(part, amount, by) {
+        part.dmg.hull = Math.max(0, part.dmg.hull - amount);
+        if (part.dmg.hull < 1e-6 * amount) destroy(part, by);
+      },
       spread: (way, degrees, out) => spreadDirection(way, degrees, walkerRng, out),
       bolt: (from, way, st) => sim.projectiles.spawn({ ...shot(st), pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life: (st.to * 1.2) / st.speed, radius: st.size ?? BOLT_RADIUS, clearOf: sim.walker.body }),
       shell: (from, way, st, life) => sim.ordnance.spawn({ ...shot(st), kind: 'flak', pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life, blast: st.blast, fuse: SHELL_FUSE, size: st.size ?? SHELL_SIZE }),

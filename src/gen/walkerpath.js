@@ -31,7 +31,7 @@ export function hasWalker(seed, sector, biome) {
   return sector >= WALKER_FROM && GROUNDS.has(biome) && createRng(seed).fork('walker').chance(WALKER_ODDS);
 }
 
-/** The shapes to look for a beat for in turn on `seed`'s surface, `side`'s: the one its lot falls to, then the rest, the Keep, which walks the steepest ground, last. */
+/** The shapes to look for a beat for in turn on `seed`'s surface, `side`'s: the one its lot falls to, then the rest. */
 export function shapesFor(seed, side) {
   const all = Object.keys(WALKERS), share = (id) => (id === OWN_WALKER[side] ? OWN : (1 - OWN) / (all.length - 1));
   const lost = all.filter((id) => !DRAWN.includes(id)).reduce((sum, id) => sum + share(id), 0) / DRAWN.length;

@@ -379,7 +379,7 @@ export function catalogue() {
     entry('Warnings', 'A siege gun’s cone', 'Close before it: its shutters open, and it fires wide', 2.4, [[0, 'walkerShutters', 1.1], [1.1, 'walkerCone']]),
     twice('Blasts and kills', 'Two of a great walker’s turrets', 'They fire together at you', 'walkerGuns'),
     twice('Warnings', 'The Keep turning on you', 'You hit it, or came near it', 'walkerTolls'),
-    entry('Warnings', 'The Keep’s flak', 'A ring closes where you are going, and shells burst in it', 2.6, [[0, 'walkerFinds', 0.9], [0.9, 'walkerFlak']]),
+    entry('Warnings', 'The Keep’s flak', 'A ring closes where you are going, and shells burst in it', 3, [[0, 'walkerFinds', 1.3], [1.3, 'walkerFlak']]),
     entry('Warnings', 'The Keep’s missiles', 'Its crown opens, and three to five come round after you', 3.6, [[0, 'walkerCrown', 1.5], [1.5, 'walkerSends'], [1.64, 'walkerSends'], [1.78, 'walkerSends']]),
     entry('Warnings', 'The Keep’s wheel', 'All its guns level together, then swing round firing', 5.6, [[0, 'walkerWinds', 1.7], ...Array.from({ length: 30 }, (_, i) => [1.7 + i * 0.1, 'walkerWheel'])]),
     twice('Blasts and kills', 'One of the Keep’s guns', 'You shoot it out', 'walkerGunOut'),

@@ -72,16 +72,58 @@ test('two guns side by side gone, that side is quiet, its flak and its crown bli
   const yaw = w.gait.yaw, place = by(sim, 400, between(0, 1), 110);
   hold(sim, 0.5, () => place);
   const bursts = [], blind = [], turned = [];
+  let pair = 0;
   let t = 0;
-  hold(sim, 50, () => place, (now) => { t += DT; for (const e of now) if (e.type === 'walker') { if (e.what === 'guns') bursts.push(t); else if (e.what === 'flak' || e.what === 'salvo') blind.push(t); } turned.push(Math.abs(wrap(w.gait.yaw - yaw))); });
+  hold(sim, 50, () => place, (now) => { t += DT; if (t > 40) pair = Math.max(pair, w.attacks.pair.length); for (const e of now) if (e.type === 'walker') { if (e.what === 'guns') bursts.push(t); else if (e.what === 'flak' || e.what === 'salvo') blind.push(t); } turned.push(Math.abs(wrap(w.gait.yaw - yaw))); });
   assert.ok(bursts[0] > 9, `its first burst comes after ${bursts[0]?.toFixed(1)} s`);
   assert.ok(blind[0] > 9, `its flak and its crown are as blind there: ${blind[0]?.toFixed(1)} s`);
   assert.ok(blind.length > 2, 'and no longer than that');
   assert.ok(bursts.length > 2, 'and then they come again');
+  assert.equal(pair, 2, 'two of them again');
   assert.ok(turned.at(-1) > 0.9, `it has turned ${turned.at(-1).toFixed(2)}`);
   assert.equal(turned.at(-1), turned.at(-60), 'no further than it needs');
-  const rate = Math.max(...turned.slice(60).map((v, i) => (v - turned[i]) / (60 * DT)));
-  assert.ok(rate < 0.1, 'slowly: a ship can keep ahead of it');
+  const rate = (from, to) => Math.max(...turned.slice(from / DT, to / DT).map((v, i, all) => (v - (all[i - 60] ?? v)) / (60 * DT)));
+  assert.ok(rate(0, 18) < 0.1, 'slowly at first');
+  assert.ok(rate(20, 50) > 0.15 && rate(20, 50) < 0.5, `then in a hurry: ${rate(20, 50)}`);
+});
+
+test('no side is quiet for good: one who weaves across the middle of it, or flies ahead of it as it turns, is found', () => {
+  const bursts = (at) => { // told to, and then 60 seconds of `at(t, way)`, `way` the way it turns
+    const sim = keep(), { walker: w } = sim, start = (unarm(sim, [0, 1]), by(sim, 350, between(0, 1), 110)), yaw = w.gait.yaw, mid = w.body.flight.position.clone().setY(start.y);
+    let way = 0;
+    return told(hold(sim, 60, (t) => { way ||= Math.sign(wrap(w.gait.yaw - yaw)); return at(t, way, start.clone().sub(mid)).add(mid); }), 'guns').length;
+  };
+  assert.ok(bursts((t, way, from) => from.add(new Vector3(Math.cos(t * 1.1) * 40, 0, Math.sin(t * 1.1) * 40))) > 5, 'weaving');
+  assert.ok(bursts((t, way, from) => from.applyAxisAngle(new Vector3(0, 1, 0), (way * Math.max(0, t - 5) * 80) / 350)) > 3, 'ahead of it, at 80');
+});
+
+test('its mark is its mark till its wheel stops, it stops with its last gun, and it forgets a quiet side once it is calm', () => {
+  const sim = keep(), { walker: w } = sim, at = by(sim, 400, 0.2, 200), on = [];
+  strike(sim, w.knees[0], 1e5);
+  let warned = null, wheels = 0, was = false;
+  hold(sim, 150, () => at, () => {
+    if (sim.wing.length === 0) sim.callWing(); // (they go home after a while)
+    for (const mate of sim.wing) { mate.dmg.hull = mate.dmg.hullMax; mate.flight.position.copy(by(sim, 380, 1.5, 220)); }
+    const m = w.core.ai.marks?.wheel, now = w.attacks.wheel !== null;
+    if (w.attacks.lit.wheel >= 0 && !now) warned = m.on;
+    if (now) { if (!was) { wheels++; on.push(warned); } assert.equal(m.on, warned, 'whom it warned, till it stops'); } else if (was) assert.ok(!m.held, 'and nobody after');
+    was = now;
+  });
+  assert.ok(wheels > 5 && on.some(Boolean) && on.some((mate) => !mate), `${wheels} wheels, some at each of you`);
+  hold(sim, 40, () => at, () => w.attacks.wheel !== null);
+  for (const g of guns(w)) if (g.alive) w.down(Object.assign(g, { alive: false }), 'player');
+  const after = hold(sim, 4, () => at);
+  assert.equal(w.attacks.wheel, null);
+  assert.ok(told(after, 'fired').filter((e) => e.gun === 'wheel').length === 0, 'no fire from guns that are gone');
+
+  const back = keep(), side = (unarm(back, [0, 1]), by(back, 400, between(0, 1), 110));
+  hold(back, 9, () => side);
+  hold(back, 14, () => by(back, 1500, 0, 300));
+  assert.equal(back.walker.mode, 'work');
+  const { gait } = back.walker, here = by(back, 400, between(0, 1), 110), yaw = gait.yaw;
+  back.walker.takes(back.walker.core, 'player');
+  hold(back, 4, () => here);
+  assert.equal(gait.yaw, yaw, 'as slow to begin as the first time');
 });
 
 test('its missiles leave its crown all round, three and one more for each knee gone, five at most, and come round after you', () => {
@@ -143,7 +185,6 @@ test('from its first knee on it fires its wheel: right round between its five gu
     hold(sim, 0.3, far(sim));
     unarm(sim, gone);
     const covered = new Array(36).fill(false), bolts = new Set();
-    const mid = w.body.flight.position;
     let pitch = null;
     hold(sim, 30, () => by(sim, 420, 0.2, 200), () => {
       if (!w.attacks.wheel) return bolts.size > 0;
@@ -161,15 +202,57 @@ test('from its first knee on it fires its wheel: right round between its five gu
     const open = covered.filter((c) => !c).length;
     if (!gone.length) assert.equal(open, 0, 'no way round it');
     else assert.ok(Math.abs(open - 7.2 * gone.length) <= 1.5, `${gone.length} gone leave ${open * 10} degrees open`);
-    assert.ok(pitch > 0.15 && Math.abs(mid.y) < 1e6, 'at your height');
+    assert.ok(pitch > 0.15, 'at your height');
   }
 });
 
+test('its wheel rises and dips after you, and no faster than you can climb out of it', () => {
+  const sim = keep(), { walker: w } = sim, low = by(sim, 400, 0.2, 150), high = low.clone().setY(low.y + 260), CLIMBS = ATTACKS.wheel.climbs;
+  strike(sim, w.knees[0], 1e5);
+  hold(sim, 40, () => low, () => w.attacks.wheel !== null);
+  const i = w.guns.findIndex((g) => g?.alive), was = w.aim[i].pitch;
+  hold(sim, 1, () => high);
+  const rose = w.aim[i].pitch - was;
+  assert.ok(w.attacks.wheel && rose > 0.6 * CLIMBS && rose < 1.2 * CLIMBS, `${rose.toFixed(2)} in a second`);
+});
+
+test('its guns are laid round the turn you are in', () => {
+  const sim = keep(), { walker: w } = sim, f = sim.player.flight, c = by(sim, 400, 0.6, 200), over = new Vector3(0, 1, 0), aside = c.clone().sub(w.body.flight.position).setY(0).normalize().cross(over);
+  const at = (t) => c.clone().addScaledVector(aside, Math.cos(t * 0.6) * 90).addScaledVector(over, Math.sin(t * 0.6) * 90); // (round, as it sees you)
+  const near = [];
+  for (let t = 0; t < 16; t += DT) {
+    w.takes(w.core, 'player');
+    f.position.copy(at(t));
+    f.velocity.copy(at(t + DT)).sub(f.position).divideScalar(DT);
+    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), f.velocity.clone().normalize());
+    sim.player.dmg.hull = sim.player.dmg.hullMax;
+    sim.step(DT, hold.still(sim));
+    sim.drainEvents();
+    if (t > 2) sim.projectiles.forEachActive((b) => { // where each bolt, as it leaves, meets where you will be
+      if (b.owner !== 'enemy' || b.life < (ATTACKS.guns.to * 1.2) / ATTACKS.guns.speed - 1.5 * DT) return;
+      let least = Infinity;
+      for (let u = 0; u < 3; u += 0.02) least = Math.min(least, b.pos.clone().addScaledVector(b.vel, u).distanceTo(at(t + u)));
+      near.push(least);
+    });
+  }
+  near.sort((x, y) => x - y);
+  assert.ok(near.length > 10 && near[near.length >> 1] < 14, `half of them pass within ${near[near.length >> 1]?.toFixed(0)}`);
+});
+
 test('its missiles reach one far off, however slowly they circle there', () => {
-  const sim = keep(), at = by(sim, 1200, 2, 200);
-  let hits = 0;
-  hold(sim, 30, (t) => new Vector3(at.x + Math.cos(t) * 45, at.y, at.z + Math.sin(t) * 45), (now) => { sim.walker.takes(sim.walker.core, 'player'); hits += now.filter((e) => e.type === 'playerHit').length; });
-  assert.ok(hits > 2, `${hits} hits`);
+  const sim = keep(), at = by(sim, 1200, 2, 200), near = new Map(), place = (t) => new Vector3(at.x + Math.cos(t) * 45, at.y, at.z + Math.sin(t) * 45);
+  hold(sim, 34, place, () => {
+    sim.walker.takes(sim.walker.core, 'player');
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'missile') near.set(o.serial * 1000 + o.index, Math.min(near.get(o.serial * 1000 + o.index) ?? Infinity, o.pos.distanceTo(sim.player.flight.position))); });
+  });
+  const reached = [...near.values()].filter((d) => d < 15).length;
+  assert.ok(near.size >= 6 && reached >= near.size - 4, `${reached} of ${near.size}`); // (the last still on their way)
+});
+
+test('with no gun left its flak looks out for itself, and its crown for nobody', () => {
+  const sim = keep(), seen = (unarm(sim, [0, 1, 2, 3, 4]), hold(sim, 25, () => by(sim, 420, 1, 150)));
+  assert.ok(told(seen, 'flak').length > 2);
+  assert.equal(told(seen, 'salvo').length, 0);
 });
 
 test('every attack of its shows itself for its whole warning, and it has one for each place you may be', () => {
