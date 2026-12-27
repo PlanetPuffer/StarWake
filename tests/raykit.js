@@ -45,12 +45,7 @@ export const WAYS_OUT = {
   lance: (sim, boss, act) => (act?.mode === 'do' || act?.t > RAY.lance.fix ? square(sim, boss, 1) : null),
   whip: (sim, boss) => square(sim, boss, 1),
   cross: (sim, boss) => square(sim, boss, 1),
-  breach: (sim, boss, act) => { // off the bar of light, by whichever side of it they are headed for
-    if (act?.mode !== 'do') return null;
-    const { position, velocity } = sim.player.flight;
-    act.exit ??= position.clone().addScaledVector(velocity, RAY.breach.rises).sub(act.place).dot(act.lean) < 0 ? -1 : 1;
-    return act.lean.clone().multiplyScalar(act.exit);
-  },
+  breach: (sim, boss, act) => (act?.mode === 'do' ? act.lean.clone().multiplyScalar(act.lean.dot(sim.player.flight.velocity) < 0 ? -1 : 1) : null),
   noose: () => new Vector3(0, 1, 0),
   shears: (sim, boss) => square(sim, boss, 1),
   wrap: (sim, boss, act) => {

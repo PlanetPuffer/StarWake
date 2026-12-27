@@ -23,7 +23,6 @@ const sitter = (sim) => controls(sim);
 /** Whether the player's boost would go on (or stays on): held down while drained, it would latch off. */
 const canBoost = (sim) => sim.player.flight.boosting || sim.player.flight.boost >= TUNING_DEFAULTS.boostMinStart;
 
-const ROUND = 1, _nose = new Vector3(); // it boosts once its nose is this near its way out (radians): sooner, the boost carries it on the way it was going
 const SEEN = 0.3; // the ace is this long into a warning before it does anything about it
 /** The ace reads every warning and takes the way out of it, boosting out of its hold and off the great ones; else it circles as the strafer does. */
 function ace(sim, boss, mind) {
@@ -35,8 +34,7 @@ function ace(sim, boss, mind) {
     mind.until = sim.time + 1.6; // what it fired is still on its way
     mind.hard = act.what === 'wrap' || act.what === 'breach' || act.what === 'horns';
   } else if (noose?.who === sim.player) [mind.way, mind.until] = [new Vector3(0, 1, 0), sim.time + 0.2];
-  forwardOf(sim.player.flight.quaternion, _nose);
-  if (mind.way && sim.time < (mind.until ?? 0)) return controls(sim, { aimDir: mind.way.clone().normalize(), throttle: Math.min(1, mind.way.length()), boost: mind.hard && _nose.angleTo(mind.way) < ROUND && canBoost(sim) });
+  if (mind.way && sim.time < (mind.until ?? 0)) return controls(sim, { aimDir: mind.way.clone().normalize(), throttle: Math.min(1, mind.way.length()), boost: mind.hard && canBoost(sim) });
   mind.way = null;
   return strafer(sim, boss);
 }

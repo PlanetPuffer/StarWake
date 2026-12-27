@@ -4,7 +4,7 @@
 //   npm run film -- devilfish <out>
 import { boss, f, inShip, nose, point, say, sim, steer, sw, v } from '../kit.js';
 
-const SEED = 10; // clear space, a mild star
+const SEED = 19; // a belt, its star far off
 const SHAPES = ['ripple', 'whip', 'cross', 'shears', 'noose'];
 const UP = () => v(0, 1, 0);
 let b, t, way, from;
@@ -60,7 +60,7 @@ function until(what, more = {}) {
   }
   throw new Error(`no ${what}`);
 }
-const ahead = (dir, near = 1.8) => toIt().multiplyScalar(near).add(dir).multiplyScalar(300).add(f.position);
+const ahead = (dir, near = 0.9) => toIt().multiplyScalar(near).add(dir).multiplyScalar(300).add(f.position);
 /** The ways out: over or under, still half looking at it; and across, to your right or left. */
 const climb = (up) => () => ahead(v(0, up, 0));
 const aside = (side, near = 1.4) => () => { way ??= toIt().cross(UP()).normalize().multiplyScalar(side); return ahead(way, near); };
@@ -71,7 +71,7 @@ const shoulder = (back, up, side = 0) => ({
   at: () => f.position.clone().lerp(at(), 0.6),
 });
 /** One attack: you keep your nose on it, `sees` seconds in you take `out`, for `lasts` seconds, then turn on it again. From the seat, or as `view` (eye, at) has it. */
-const attack = (what, words, seconds, out, { sees = 0.5, lasts = 1.1, more, view = null, then = '', throttle = 0.35, top } = {}) => ({
+const attack = (what, words, seconds, out, { sees = 0.5, lasts = 1.1, more, view = null, then = '', throttle = 0.1, top } = {}) => ({
   words, seconds, top, ...(view ? { rigid: true, ...view } : { seat: true }), set: () => until(what, more),
   fly() {
     t += 1 / 60;
@@ -90,17 +90,17 @@ export const SCENES = {
     fly() { t += 1 / 60; only(); on(at(), 0.1, 0.1, false); },
     eye: () => from, at,
   },
+  drill: attack('drill', 'THE DRILL: it rolls as it fires. Go with the middle of the turn', 5, () => aside(b.ai.act?.side ?? 1, 1.6)(), { sees: 0.7, lasts: 2.8, more: { phase: 1, ahead: 700 }, view: shoulder(46, 15) }),
   ripple: attack('ripple', 'THE RIPPLE: its guns light and fire from root to tip. One stays dark: go there', 5, darkLane, { sees: 0.6, lasts: 0.8, more: { phase: 2, as: (act) => { act.twice = true; } } }),
-  drill: attack('drill', 'THE DRILL: it rolls as it fires. Go with the middle of the turn', 5, () => aside(b.ai.act?.side ?? 1, 1.6)(), { sees: 0.7, lasts: 2.8, more: { phase: 1, ahead: 700 }, view: shoulder(70, 20) }),
-  horns: attack('horns', 'THE HORNS: they swing wide, and shut. Go under', 3.8, climb(-1), { sees: 0.4, lasts: 1.8, more: { phase: 1, as: (act) => { act.holds = false; } }, view: shoulder(120, 130, 40) }),
-  lance: attack('lance', 'THE TAIL: behind it, the eye finds you. Late in the fight its beam sweeps: go over it', 4.4, climb(1), { sees: 0.8, lasts: 1.7, more: { phase: 3 }, view: shoulder(80, 46, 30), throttle: 0.8 }),
+  horns: attack('horns', 'THE HORNS: they swing wide, and shut. Go under', 3.8, climb(-1), { sees: 0.4, lasts: 1.8, more: { phase: 1, as: (act) => { act.holds = false; } }, view: shoulder(150, 60, 0) }),
+  lance: attack('lance', 'THE TAIL: behind it, the eye finds you. Late in the fight its beam sweeps: go over it', 4.4, climb(1), { sees: 0.8, lasts: 1.7, more: { phase: 3 }, view: shoulder(60, 26, 0), throttle: 0.8 }),
   whip: attack('whip', 'THE WHIP: its tail lashes over its back, and the fire weaves. Go over it', 4.8, climb(1), { sees: 0.9, lasts: 1.4, more: { phase: 1 } }),
   cross: attack('cross', 'THE CROSS: two walls go through each other. Slip from hole to hole, or go over', 5, climb(1), { sees: 1.5, lasts: 1.3, more: { phase: 2 } }),
-  breach: attack('breach', 'THE BREACH: a light under you, then a bar of it. Get off it', 4.6, aside(1, 0), { sees: 1.6, lasts: 1.5, more: { phase: 2 }, view: { eye: () => { from ??= f.position.clone().add(v(230, 80, 260)); return from; }, at: () => f.position.clone().lerp(at(), b.ai.act?.what === 'breach' && b.ai.act.mode === 'do' ? 0.3 : 0.1) } }),
+  breach: attack('breach', 'THE BREACH: a light under you, then a bar of it. Get off it', 4.6, aside(1, 0), { sees: 1.6, lasts: 1.5, more: { phase: 2 }, view: { eye: () => { from ??= f.position.clone().addScaledVector(nose(), -210).add(v(0, 95, 0)); return from; }, at: () => f.position.clone().lerp(at(), b.ai.act?.what === 'breach' && b.ai.act.mode === 'do' ? 0.3 : 0.1) } }),
   noose: {
     words: 'THE NOOSE: it draws fire round you, then pulls it tight. Climb or dive', seconds: 8.4, rigid: true, set: () => until('noose', { phase: 2 }),
     fly() { t += 1 / 60; only(); on(t > 7 ? climb(1)() : nose().setY(0).multiplyScalar(300).add(f.position), 0.1, t > 7 ? 1 : 0.3, false); },
-    eye: () => f.position.clone().add(v(120, 330, 470)), at: () => f.position.clone().add(v(0, -20, 0)),
+    eye: () => { way ??= nose().setY(0).normalize(); return f.position.clone().addScaledVector(way, -560).add(v(0, 330, 0)); }, at: () => f.position.clone().addScaledVector(way ?? nose(), 60),
   },
   shears: attack('shears', 'THE SHEARS: a beam from each horn, closing on you. Climb or dive', 4.4, climb(1), { sees: 1.2, lasts: 1.3 }),
   wrap: attack('wrap', 'ITS GREAT MOVE: it rolls on its side and shuts round you. Get out over its back', 6, outBack, { sees: 2.7, lasts: 1.5, then: 'Then its joints stand open: hit it', top: 236 }),
