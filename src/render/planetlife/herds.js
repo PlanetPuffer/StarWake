@@ -35,6 +35,22 @@ vec3 stepped(vec3 p, float big) {
   return p;
 }`;
 
+/**
+ * What the herds' shadows are drawn with: each beast laid flat along `lay`. Made out here, for it outlasts its planet (living.js `letGo`):
+ * its functions may see nothing of it.
+ */
+function shadeMaterial(shared, lay, place, giant) {
+  const dark = radialFog(new THREE.MeshBasicMaterial({ color: 0x06080c, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), fogged = dark.onBeforeCompile;
+  dark.onBeforeCompile = (s) => {
+    fogged(s);
+    Object.assign(s.uniforms, { uLifeTime: shared.uLifeTime, uLay: lay });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${CROWD_GLSL}\nuniform vec2 uLay;\n${STEP_GLSL}`)
+      .replace('#include <begin_vertex>', `${place} vec3 w = turn * local * aAt.w; vec2 q = w.xz + uLay * max(0.0, w.y); vec3 transformed = aAt.xyz + vec3(q.x, dot(q, aHow.zw) + 0.3, q.y);`);
+  };
+  dark.customProgramCacheKey = () => `herd shade ${giant}`;
+  return dark;
+}
+
 export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, fought, barsNear, thingsNear, looseStones, takenNear, settled }) {
   const { biome } = terrain.plan, kind = HERDS[biome];
   if (!kind) return null;
@@ -46,14 +62,7 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
     glow: giant ? 'totalEmissiveRadiance += vColor.rgb * vColor.g * smoothstep(0.35, 0.6, vColor.g) * (0.5 + 0.25 * sin(uLifeTime * 0.9 + vAlong * 9.0));' : '',
   });
   const beasts = new THREE.Mesh(geometry, material);
-  const dark = radialFog(new THREE.MeshBasicMaterial({ color: 0x06080c, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), fogged = dark.onBeforeCompile, lay = { value: new THREE.Vector2() };
-  dark.onBeforeCompile = (s) => {
-    fogged(s);
-    Object.assign(s.uniforms, { uLifeTime: shared.uLifeTime, uLay: lay });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${CROWD_GLSL}\nuniform vec2 uLay;\n${STEP_GLSL}`)
-      .replace('#include <begin_vertex>', `${place} vec3 w = turn * local * aAt.w; vec2 q = w.xz + uLay * max(0.0, w.y); vec3 transformed = aAt.xyz + vec3(q.x, dot(q, aHow.zw) + 0.3, q.y);`);
-  };
-  dark.customProgramCacheKey = () => `herd shade ${giant}`;
+  const lay = { value: new THREE.Vector2() }, dark = shadeMaterial(shared, lay, place, giant);
   const shades = new THREE.Mesh(geometry, dark);
   for (const m of [beasts, shades]) m.frustumCulled = false; // they lie all round you
   shades.renderOrder = -3.5; // on the ground, under every other see-through thing

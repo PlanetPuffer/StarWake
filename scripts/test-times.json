@@ -425,6 +425,7 @@
 "tests/pivotview.test.js":1.4,
 "tests/planetflow.test.js":9.1,
 "tests/planetground.test.js":27.6,
+"tests/lifeheld.test.js":10,
 "tests/planetlife.test.js":52.5,
 "tests/planetsector.test.js":2.9,
 "tests/pointguns.test.js":20.4,
