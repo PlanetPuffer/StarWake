@@ -99,7 +99,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
     return SQUAD - (got?.counts ?? 0);
   }
   /** Whether landing `k` has nothing left standing or to come. */
-  const spent = (k) => k.phase === 'landed' && !k.ship.alive && alone(k);
+  const spent = (k) => k.phase === 'down' || (k.phase === 'landed' && !k.ship.alive && alone(k));
   /** A dropship with none of its squad left comes in over the town and fires on the tower (see ai.js pickQuarry): what is left of them never just waits. */
   function press(k) {
     const { ship } = k;
