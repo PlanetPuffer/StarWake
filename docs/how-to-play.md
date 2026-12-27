@@ -337,6 +337,10 @@ In a fleet battle the damaged parts of both capitals heal, slowly: one that noth
 back bit by bit, up to what it came into the battle with (a repaired part, up to what the repair gave it), and any hit that
 hurts it stops it. So finish what you start. A part that is destroyed stays destroyed, unless you pay for its repair.
 
+In a fleet battle a capital that falls a quarter of a hull bar behind calls for help, once: more of its side's ships jump in
+behind it. The gunboats and frigates among them do harm to the other capital's hull itself, so shoot those first if the call is
+the enemy's; the fighters go for whoever has lately hurt their capital the most. Your own capital does the same for you.
+
 What is broken of your capital when a battle is decided stays broken after it. So does one part of it if your run ends in a
 sector where it stands, before you clear it. The dock's **Capital** tab shows it: bays (one order fewer a sector), defences, engines (it joins
 you less often) and decks (repair and rearm aboard cost half as much again). A part costs 800 credits to fix, or **Fix all**
