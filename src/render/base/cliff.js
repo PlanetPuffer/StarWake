@@ -38,12 +38,15 @@ export function lift(c) {
   });
 }
 /** Where on its bridge a shuttle may land: [x, z]. */
-export const BRIDGE = (([x, , z]) => [x, z])(LIFT.put([0, 0, 10]));
+export const BRIDGE = (([x, , z]) => [x, z])(LIFT.put([0, 0, 22]));
+/** Where a ferry lies, on the side `e` of the bridge, clear of the rock: [x, y, z]. */
+export const berthBy = (e) => LIFT.put([e * 39, 2.5, 46]);
 /** What of it a tree would stand in: [x, z, how far round]. */
 export const CLEAR = [[LIFT, -31, 62, 18], [LIFT, 0, 69, 26], [LIFT, 28, 66, 16], [LIFT, 0, 0, 20], [LIFT, 0, 30, 20], [FALLS, 0, 54, 26], [FALLS, 0, 84, 16], [FALLS, 0, 6, 16]].map(([{ put }, x, z, r]) => { const p = put([x, 0, z]); return [p[0], p[2], r]; });
+const RUNS = [0.03, 0.17, 0.44, 0.56, 0.71, 0.93], RUN = 0.065; // when in their round the cars change places, after waits of no one length, and how long that takes
 /** The ways of its two cars: one goes down as the other comes up, both stopped at each end. */
 export const CARS = [-1, 1].map((e) => (u) => {
-  const down = ease((u - 0.1) / 0.32) - ease((u - 0.6) / 0.32);
+  const down = RUNS.reduce((d, from, i) => d + (i % 2 ? -1 : 1) * ease((u - from) / RUN), 0);
   return { at: LIFT.put([e * 8, mix(0.4 - DOWN, -0.6, e < 0 ? down : 1 - down), FACE + 0.4]), yaw: LIFT.yaw };
 });
 

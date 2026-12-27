@@ -20,7 +20,8 @@ import { planShip } from '../gen/shipplan.js';
 import { createTerrain } from '../gen/terrain.js';
 import { drawPiece, piecesOf } from './base/build.js';
 import { createGroundPicture, groundShape } from './base/ground.js';
-import { createLife, landings, trips } from './base/life.js';
+import { createLife } from './base/life.js';
+import { landings } from './base/traffic.js';
 import { createPlants } from './base/plants.js';
 import { createShade } from './base/shade.js';
 import { createDaylight } from './base/daylight.js';
@@ -160,7 +161,7 @@ export function* buildBase(gfx, clock) {
   const skin = skinMaterial(noise.map.texture);
   let ships = [], shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
 
-  let hops = null, bared = false, flown = false; // hops: the shuttles' ways. bared: without the lift and the waterfall's spout, as on Low; `flown` over, it stays as it began, so that what is seen is what is solid
+  let kept = null, bared = false, flown = false; // kept: where shuttles come down. bared: without the lift and the waterfall's spout, as on Low; `flown` over, it stays as it began, so that what is seen is what is solid
   const standing = () => [...pieces].flatMap(([name, p]) => (name === 'cliff' && bared ? [] : [p]));
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); if (m.geometry !== farShape) m.geometry?.dispose(); if (m.material !== farPaint) m.material?.dispose(); });
@@ -203,12 +204,12 @@ export function* buildBase(gfx, clock) {
     if (sooty !== burnt) burn(earth, burns);
     burnt = sooty;
     yield;
-    if (!hops || !state.fight) hops = trips(shade.top); // (none fly in a fight: where they came down is left as it was)
+    if (!kept || !state.fight) kept = landings(state, shade.top); // (none fly in a fight: where they came down is left as it was)
     yield;
-    plants.terraces(shade.top, landings(hops));
+    plants.terraces(shade.top, kept);
     picture.heights.needsUpdate = true;
     yield;
-    yield* life.showing(state, all('lamps'), shade.top, hops, gfx.quality);
+    yield* life.showing(state, all('lamps'), shade.top, gfx.quality);
     yield;
     // What stands on it that is the game's own: defences, ships at rest, smoke, light and domes.
     clear(works);

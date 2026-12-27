@@ -182,8 +182,9 @@ runs, where it was 75. If that reads as too long, 5,000, 7,000, 10,000, 14,000 (
 | | How many | From |
 |---|---|---|
 | Cargo lift on two masts, down to the lower table; the waterfall beside it | 2 cars | `cliff.js` |
-| Shuttles between terraces, wall and port | 10 (6 without a port) | `town.js` |
-| Carts on the way inside the wall, lamps on | 14; more on the piers from port III | `town.js`, `port.js` |
+| Shuttles between terraces, wall and port | 10 (5 without a port) | `town.js` |
+| Ferries, haulers, skiffs, cutters and a plane, each on its own errand (Built, A) | 17 | new |
+| Carts on the way inside the wall, lamps on | 10; more on the piers from port III | `town.js`, `port.js` |
 | Strip crew round the second pad, a cart, a tug that tows a small plane | 7, 1, 1 | `town.js`; its towed ship was a ship model: a plane instead |
 | Birds, that part round your ship | 130; Low none | `air.js` |
 | Trade ships, cranes and carts of the port, by level | 3, 6, 14, 28, 39 | `port.js` |
@@ -326,24 +327,32 @@ A and C make a patch version's worth each, B, D and E a minor one.
 
 ### A, the city moves (`cairn-moves`)
 
-Moves by day and night: two lift cars at the cliff, two falls of water, six shuttles between the town's ledges, the lift and the open rock,
-18 carts on two ways, seven crew round a small plane by the strip, a tug towing another, 110 birds in two flocks; **two air lanes**, 44 skiffs and six ferries; and by what is broken, the yard's cart and four hands
-at each of the two dearest things. Every way is worked out once into a picture (`src/render/base/movers.js`); a frame hands over only the time.
+Moves by day and night: 22 craft in the air's timetable (three ferries, two haulers and their crates, five shuttles, six skiffs and a pair of them, a pair of
+cutters, a plane), ten carts, two lift cars at the cliff, two falls of water, seven crew round a small plane by the strip, a tug that takes another from stand to stand, 110 birds
+in two flocks; and by what is broken, the yard's cart and four hands at each of the two dearest things. Every way is worked out once into a picture (`src/render/base/movers.js`); a frame hands over only the time.
 Four draws: the movers, the water, the birds, and the lamps' glow by night.
 
 Where it differs from the drawing, and why:
 
-- **The air lanes are new.** From 60, 150 and 400 up and in View city nothing of the drawing could be made out: a shuttle was some ten pixels long, a
-  cart five. One lane comes in over the drop beyond the strip, goes round the tower and out again, seen from the strip as you start; the other goes round
-  over the wall the other way about. A skiff is 18 long, a ferry 40, slow, evenly spaced, cream, straw and sea green, so none is taken for a foe. Each lane is laid
-  over all that stands, over the domes and the shuttles' ways, and over the other lane, for whatever has been bought. Neither crosses the strip's line.
-- **What moves carries stronger lamps** than what stands: white before, amber behind, so that at night the lanes and the carts' ways read as traffic.
+- **The craft go by a timetable** *(the owner on the first film: "why does it look like organized rings of vehicles flying around? It looks very weird")*. The first build strung
+  44 skiffs and six ferries evenly along two closed lanes, one round the tower and one over the wall, so that something would be seen to move from 60, 150 and 400 up, where a shuttle of the
+  drawing was ten pixels long. The lanes are gone. Now every craft goes somewhere for a reason (`traffic.js`): a ferry comes in along the cliff and lies at the lift's bridge, a hauler takes a crate from the port's place to the
+  yard, leaves it and comes back for it, skiffs go between the brink, the yard, the landing grounds and the clouds, pairs and a plane pass over from cloud to cloud and come back
+  from another side. Each has its own height, speed, line and waits; bends round the tower and the domes, slows for a turn and before it sets down, leans, turns once it is off the ground.
+- **How it is laid** (`timetable.js`): a round of 768 s, 1,024 keys a craft, in which each goes its own round of two to four places several times with waits of different lengths. A way is laid over all
+  that stands, for whatever has been bought. Then each craft in turn is fitted in: one that would come near another leaves later. So no two ever meet, and it can be checked for the whole round.
+- **8 to 20 are on their way at any time**, some 13 mostly, and never a row at even gaps or a craft that goes round the tower (`baselife.test.js`, over ten minutes). None crosses the strip's line beyond its end.
+- **Larger than drawn**, to be seen from 60 to 400 up: a ferry 51 long, a hauler 25, a skiff 20, a shuttle 13.
+- **Their lamps are few and single**: white before, amber behind, half as bright as at first, most of the amber blinking, each in its own time, and lost in the haze with the craft.
+- **The hauler and the cutter are new shapes**, in the town's straw, cream and violet.
+- **What else went round and round:** the 18 carts, one every 16.5 s, are ten that drive from door to door and wait there; the tug waits one to four minutes at each stand; the lift's cars wait for no two times alike;
+  the birds wander where they wheeled.
 - **Half the birds** fly past the strip's end, where a take-off goes by.
 - **The carts' road stays on Low**, where no carts are: it is a laid way like the others in the ground's one picture, which both share.
-- **The carts have ways of their own** (`CARTWAYS`): those drawn went through houses, building sites and the wall. All go one way round, so none meet.
+- **The carts have ways of their own** (`CARTWAYS`): those drawn went through houses, building sites and the wall. All go one way round, and stand 7 off the road's middle.
 - **No people in the streets**, as the owner said. Crew are at the strip, and at what is broken.
 - **The lift stands further out** (66 from the brink, not 50): the rock below reaches 64.
-- **Six shuttles** go between places in the city, as there is no port yet. The port's place on the cliff is left to B.
+- **Five shuttles** go between places in the city, as there is no port yet. The port's place on the cliff (88, 382) is left to B; the crates come from the rock by the lift's bridge.
 - **Smaller birds**, and no water from the fire carts.
 - **In an attack all of it is gone** but the lift itself and its bridge. The alarm, the running for cover and the coming back are C's.
 - **On Low nothing of it is made or drawn**, the lift and the spout among it. The carts' road is painted on both.

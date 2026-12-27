@@ -16,12 +16,12 @@ export const glowSkin = ({ uTime, uWays, uDusk, uTall }) => new THREE.ShaderMate
   vertexShader: `${WAY}
     attribute vec3 tone; attribute vec2 how; uniform float uDusk, uTall; varying vec3 vTone;
     void main() {
-      vec3 at = position; bool goes = way.x >= 0.0;
-      if (goes) { vec3 p; mat3 t; float s, b; wayAt(p, t, s, b); at = t * (at * s) + p; }
-      vec4 v = viewMatrix * vec4(at, 1.0); float beat = how.y > 0.0 ? pow(max(0.0, 0.5 + 0.5 * cos(uTime * 6.2832 * how.y + position.z)), 6.0) * 1.7 : 1.0;
+      vec3 at = position; bool goes = way.x >= 0.0; float here = 1.0;
+      if (goes) { vec3 p; mat3 t; float b; wayAt(p, t, here, b); at = t * (at * here) + p; }
+      vec4 v = viewMatrix * vec4(at, 1.0); float beat = how.y > 0.0 ? pow(max(0.0, 0.5 + 0.5 * cos(uTime * 6.2832 * how.y + position.z + way.x * 1.7)), 6.0) * 1.7 : 1.0;
       gl_Position = projectionMatrix * v; gl_Position.z -= 0.004 * gl_Position.w; // over the lamp it is the glow of
       float s = how.x * (goes ? max(1.0, length(v.xyz) / 340.0) : 1.0) * uTall * projectionMatrix[1][1] / gl_Position.w; gl_PointSize = clamp(s, 3.0, 220.0); // (what moves is held larger far off, to be followed from there)
-      vTone = tone * beat * 0.42 * uDusk * exp(-length(v.xyz) / 2600.0) * min(1.0, s / 3.0);
+      vTone = tone * beat * 0.42 * uDusk * exp(-length(v.xyz) / 2600.0) * min(1.0, s / 3.0) * min(1.0, here) * (goes ? 1.0 - smoothstep(700.0, 2150.0, length(v.xyz)) : 1.0); // (into the haze with the craft that carries it)
     }`,
   fragmentShader: `varying vec3 vTone; void main() { float r = 2.0 * length(gl_PointCoord - 0.5); gl_FragColor = vec4(vTone * (0.7 * pow(max(0.0, 1.0 - r), 2.4) + 1.6 * pow(max(0.0, 1.0 - r), 10.0)), 1.0); ${OUT} }`,
 });
@@ -39,7 +39,8 @@ export function flock(homes, n, { uTime, uDusk, uFogTone, uShip, uWas }) {
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { uTime, uDusk, uFogTone, uShip, uWas },
     vertexShader: `attribute vec3 seat; attribute vec4 bird, home; uniform float uTime; uniform vec3 uShip, uWas; varying float vLit, vFar;
-      vec3 seatAt(float t) { float a = t * 0.16 + seat.x * 0.9, k = home.w * (0.72 + 0.3 * sin(t * 0.11 + seat.z * 2.0) + 0.16 * seat.y); return home.xyz + vec3(cos(a) * k, seat.y * 13.0 + 12.0 * sin(t * 0.23 + seat.x * 1.6), sin(a) * k * 0.5 + seat.z * 9.0) + 2.4 * vec3(sin(t * 0.9 + bird.x), sin(t * 1.3 + bird.x * 2.0), cos(t * 0.8 + bird.x)); }
+      vec3 flown(float t) { return vec3(0.62 * sin(t * 0.071 + home.w) + 0.4 * sin(t * 0.163 + 2.0), 11.0 * sin(t * 0.093 + home.w), 0.3 * sin(t * 0.109 + 1.0) + 0.22 * sin(t * 0.197)); } // where the flock goes: a wandering line, never the same twice
+      vec3 seatAt(float t) { vec3 k = flown(t - seat.x * 4.5); return home.xyz + vec3(k.x * home.w, k.y + seat.y * 8.0, k.z * home.w) + seat.zyx * vec3(9.0, 0.0, 9.0) + 2.4 * vec3(sin(t * 0.9 + bird.x), sin(t * 1.3 + bird.x * 2.0), cos(t * 0.8 + bird.x)); }
       vec3 fled(vec3 p) { vec3 d = uShip - uWas; float h = clamp(dot(p - uWas, d) / max(dot(d, d), 0.01), 0.0, 1.0); vec3 away = p - (uWas + d * h); float n = length(away), k = smoothstep(75.0, 8.0, n) * (0.35 + 0.65 * h); return p + normalize(away + vec3(0.0, 0.3 * n + 0.01, 0.0) + seat * 5.0) * 48.0 * k; }
       void main() {
         vec3 at = fled(seatAt(uTime)), then = fled(seatAt(uTime + 0.12)), f = normalize(then - at + vec3(0.0001)), s = normalize(cross(vec3(0.0, 1.0, 0.0), f)), u = cross(f, s);
