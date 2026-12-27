@@ -2,8 +2,8 @@
 // every sector but the last cleared, half the fleet battles won, a card at random at each warp: for tests/baseattack.test.js and
 // tests/tools/basepace.mjs. Not a test file itself.
 import { createRng, hashSeed } from '../src/core/rng.js';
-import { attackCard, breaks, drops, guardOf, FORCE, settleAlone } from '../src/sim/baseattack.js';
-import { fixAll, keysOf, newBase, thingAt } from '../src/sim/base.js';
+import { attackCard, breaks, drawBroken, drops, guardOf, FORCE, settleAlone } from '../src/sim/baseattack.js';
+import { breakAt, brokenIn, fixAll, keysOf, newBase, thingAt } from '../src/sim/base.js';
 import { battlePay } from '../src/sim/bosspay.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { advanceRun, atWarp, createRun, routeCards } from '../src/sim/run.js';
@@ -69,6 +69,44 @@ export function pace({ side, base, length: [from, to], runs, seed = 1, fix = fal
     earned += banked(n - 1);
   }
   return { sectors, attacks, seen: seen / runs, broken, fixing, earned };
+}
+
+/** `base` with its Builders' yard at `level`, or (0) none. */
+export function withYard(base, level) {
+  const lots = Object.fromEntries(Object.entries(base.lots).filter(([, t]) => t.id !== 'builders'));
+  return { ...base, lots: level ? { ...lots, l6: { id: 'builders', level } } : lots };
+}
+/** What a won fight at sector `s` breaks, on average, for an average pilot with the usual base (tests/tools/basefight.mjs). */
+const FOUGHT = (s) => Math.max(1.2, 1.2 + 0.09 * (s - 5));
+/**
+ * What an attack is worth to a pilot of `side`, every one skipped or, `go`, every one won, over `runs` runs ending in sector `from` to `to`: nothing is
+ * paid for till the next is offered, so that the yard mends what it can first, then all the rest. Each skipped one is that of the same card.
+ * Gives `{ attacks, broken, yard (things it mended), fixing, pay }`.
+ */
+export function worthOf({ side, base, length: [from, to], runs, go = false, seed = 1 }) {
+  const rng = createRng(hashSeed(seed, 'base worth', String(side))), draws = rng.fork('broken'), out = { attacks: 0, broken: 0, yard: 0, fixing: 0, pay: 0 };
+  let now = base;
+  for (let i = 0; i < runs; i++) {
+    let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, 0, [], [], '', null, null, [], undefined, null, now);
+    const n = rng.int(from, to);
+    for (let k = 1; k <= n; k++) {
+      const sim = over(run.battle ? (rng.chance(0.5) ? 'won' : 'lost') : null), had = brokenIn(run.base), r = atWarp(run, sim);
+      out.yard += had - brokenIn(r.base);
+      if (k === n) { now = { ...r.base, quiet: Math.max(0, r.base.quiet - 1) }; break; }
+      const paid = r.attack ? fixAll(r.base) : { base: r.base, cost: 0 };
+      out.fixing += paid.cost;
+      run = advanceRun({ ...r, base: paid.base }, sim, rng.pick(routeCards(r)));
+      if (!r.attack) continue;
+      out.attacks++;
+      if (go) {
+        const keys = drawBroken(paid.base, FOUGHT(run.sector), draws);
+        run = { ...run, base: { ...keys.reduce(breakAt, paid.base), quiet: run.base.quiet } };
+        out.pay += battlePay(run.sector);
+      }
+      out.broken += brokenIn(run.base);
+    }
+  }
+  return out;
 }
 
 /** One attack at sector `s` skipped `n` times by `base`: things broken and what fixing them costs, on average; `by` the rule; the most it could. */
