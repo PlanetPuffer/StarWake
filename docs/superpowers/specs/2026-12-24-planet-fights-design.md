@@ -694,7 +694,7 @@ pay, its end), `src/sim/diverattacks.js` its five attacks. How an attack rests, 
 **Departures from section 1,** most of them the walkers' own findings:
 
 - **Its missiles and shells reach 1500, not 650 and 1000:** your rail reaches 1400. Past 600 three missiles more come, as fast as brings them there.
-- **The spout** is 34 wide and hits for 26 (26 and 22 there), and rests 2 seconds; **the shells** warn 1.5 seconds, not 1.2, fly at 600, burst 22 wide and hit for 13. At the spec's
+- **The spout** is 34 wide and hits for 26 (26 and 22 there), and rests 2 seconds; **the shells** warn 1.5 seconds, not 1.2, fly at 600, burst 22 wide and hit for 15 (13 at first; a tenth of them were fired from under the sea as it dived, and with those gone an average pilot won 90 in a hundred). At the spec's
   sizes a ship circling 400 out or more lost less than half its shield and hull a minute, and four in ten who never dodge won. Its missiles rest 6 seconds, not 5: they did two thirds of its harm.
 - **Both gun houses gone, its missiles come while it is up too,** at whoever is past its small guns' reach: else nothing would.
 - **Nothing is begun that could not be ended:** no shells or small guns in the last two seconds before it dives, no spout warned of where there is no water to throw, no steam if it was
@@ -707,14 +707,15 @@ How it goes (`tests/tools/diverfight.mjs`; share won, the middle win's lowest sh
 
 | Pilot, ship | Sector 5 | Sector 8 | Sector 12 |
 | --- | --- | --- | --- |
-| Average, Wayfarer, 96 fights | 81%, 43%, 95 s | 76%, 38%, 103 s | 88%, 42%, 88 s |
-| …48 others, no part of the tuning | 81%, 42%, 96 s | 67%, 33%, 98 s | 71%, 34%, 78 s |
-| Average, Ironclad, 48 | 79%, 45%, 86 s | 73%, 35%, 94 s | 79%, 38%, 83 s |
-| Average, Mattock, 96 | | 35%, 26%, 55 s | |
-| …96 others | | 42%, 31%, 65 s | |
-| Never dodges, Wayfarer, 96 (before the change) | 1% | 0% | 1% |
-| Good, Wayfarer, 96 (before the change) | 100%, 67%, 55 s | 100%, 61%, 72 s | 99%, 59%, 75 s |
-| Good, Mattock, 96 (before the change) | | 97%, 47%, 61 s | |
+| Average, Wayfarer, 96 fights | 83%, 42%, 95 s | 75%, 37%, 106 s | 80%, 38%, 89 s |
+| …96 others, no part of the tuning | 80%, 42%, 90 s | 77%, 34%, 100 s | 82%, 37%, 84 s |
+| Average, Gunship, 48 | 92%, 39%, 86 s | 83%, 31%, 95 s | 81%, 38%, 78 s |
+| Average, Mattock, 96 | | 40%, 31%, 65 s | |
+| Never dodges, Wayfarer, 96: dies | 98% | 99% | 99% |
+| Good, Wayfarer, 96 | 100%, 61%, 56 s | 100%, 56%, 68 s | 99%, 54%, 75 s |
+| Good, Mattock, 96 | | 93%, 47%, 57 s | |
+
+With the shells at 13, before that last step, the average Wayfarer won 90, 80 and 89%. The Ironclad was last flown 48 times before it: 79, 73 and 79%.
 
 **Its look** (`src/gen/divers/`: hull, works, and the three sides' in `index.js`; the sheet is `npm run round -- docs/mockups/diving-warship/diver.js <out>`):
 
@@ -722,10 +723,11 @@ How it goes (`tests/tools/diverfight.mjs`; share won, the middle win's lowest sh
   houses with mass, lids that lift on arms over ribbed, burning vents, hydroplanes and a stern fin, five missile doors, layered plates, a number, salt and rust at the waterline. Every gun, mast and door is where
   the sim has it. The Hegemony's has horns and teeth, the Compact's a dome and a tail, the rogues' spikes and funnels. About 12,500 triangles near, 9,500 far.
 - **The sea is most of it** (`src/render/diverwater.js`: one sheet over the water and four spouts, no more): its dark hull seen through the water where your eye would have it, its masts' white wake, the boil where it
-  will rise (wide, and white a second or so before the sim's own boil, so that it is plain from 600 off well before the ship is), water running off its flanks, a white ring before each missile, the sea dark and swelling before a spout, and at the end oil and foam.
+  will rise (wide, and white a second or so before the sim's own boil, so that it is plain from 600 off well before the ship is), water running off its flanks, a white ring before each missile, the sea dark and swelling before a spout, its steam's reach torn up white on the water, and at the end oil and foam.
 - **It is worn down before your eyes** (`src/render/diverview.js`): a gun house gone is a burning wreck; its hull opens at three quarters, a half and a quarter. Sunk, its back breaks and both ends rise, burning, and go under, its dark shape
   below with them.
 - **No spray or steam of it is cut square by the sea:** smoke thins out as it comes down to the water (`effects.seaAt`, set only where a warship is), so its steam is one billow.
 - **Its film:** `npm run film -- diverfight <out>`, 59 s.
 - **Its sounds** (`src/audio/diver.js`, when in `diverear.js`): eighteen. What comes from under the sea is low and dull, what is in the air sharp. It pings while it hunts you from below, never over the boil.
-- **Cost:** 6.9 to 7.6 ms a frame on High with it filling the view, 1.8 to 2.4 on Low (the Keep: 6.3 and 1.6).
+- **Cost:** 7.0 to 7.6 ms a frame on High with it filling the view, 1.7 to 2.4 on Low (the Keep: 6.3 and 1.6). Its shape takes a quarter of a second to build, so it is built a slice
+  at a time in the space over its ocean (`wantDiver`): the way down to a session's first warship had stopped for 550 ms, against 333 with none, and stops for 367.
