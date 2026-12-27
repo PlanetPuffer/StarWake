@@ -173,6 +173,7 @@ export const SHEET = Object.freeze({
   ghostHum: 1,
   ghostCough: 1.4,
   ghostRises: 1,
+  ghostGathers: 1,
   ghostWall: 1,
   ghostBehind: 1,
   ghostWarms: 1,

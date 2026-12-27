@@ -139,7 +139,7 @@ import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
-import { GHOST_PILOT, GHOST_TEARS, breakVeil, fireGhost, noteGhostHit } from './ghostfight.js';
+import { GHOST_PILOT, GHOST_TEARS, breakVeil, fireGhost, noteGhostHit, outOfPhase } from './ghostfight.js';
 import { stepSound } from './organfight.js';
 import { BALL, bubbleTakes, firstTime, stepStorm } from './stormfortfight.js';
 import { stepLines } from './lineshot.js';
@@ -3690,23 +3690,27 @@ export function createSim({
     }
   }
 
-  /**
-   * A phase blink: the ship jumps `distance` along its nose at once, as far as it can land clear (out of rock, hulk
-   * and prop by BLINK_CLEAR of its radius, above the ground, inside the arena), keeping its speed and heading.
-   */
-  function blink({ distance }) {
-    const f = player.flight, from = f.position.clone();
-    forwardOf(f.quaternion, _fwd);
-    let to = from;
-    for (let d = distance; d > 0; d -= BLINK_STEP) {
-      const p = from.clone().addScaledVector(_fwd, d);
-      if (roomAt(p) < player.radius * BLINK_CLEAR || outsideArena(p) || (terrain && groundHit(from, p) !== null)) continue;
-      to = p;
-      break;
-    }
-    f.position.copy(to);
-    emit({ type: 'blink', from, to: to.clone() });
+  /** Whether a ship of `radius` jumping from `from` lands clear at `p`: out of rock, hulk and prop by BLINK_CLEAR of its radius, above the ground, inside the arena. */
+  const landsClear = (from, p, radius) => roomAt(p) >= radius * BLINK_CLEAR && !outsideArena(p) && !(terrain && groundHit(from, p) !== null);
+  /** `ship` is at `to` at once, by a phase jump: yours, or a Ghost's. */
+  function leap(ship, to) {
+    const from = ship.flight.position.clone();
+    ship.flight.position.copy(to);
+    for (const part of ship.parts ?? []) pin(part);
+    emit({ type: 'blink', id: ship.id, from, to: to.clone() });
   }
+  /** A phase blink: the ship jumps `distance` along its nose at once, as far as it can land clear, keeping its speed and heading. */
+  function blink({ distance }) {
+    const f = player.flight, to = new Vector3();
+    forwardOf(f.quaternion, _fwd);
+    for (let d = distance; ; d -= BLINK_STEP) {
+      to.copy(f.position).addScaledVector(_fwd, Math.max(0, d));
+      if (d <= 0 || landsClear(f.position, to, player.radius)) break;
+    }
+    leap(player, to);
+  }
+  /** Who of you and your wing, but `but`, is within `d` of `p`: null, nobody. */
+  const oursNear = (p, d, but = null) => [player, ...sim.wing].find((s) => s !== but && s.alive && s.flight.position.distanceTo(p) < d) ?? null;
 
   /** A tractor clamp takes `target`: held for the clamp's run, jammed (stunned) as long. */
   function grip(a, target) {
@@ -5552,7 +5556,7 @@ export function createSim({
       sim.hurtYou.by = source;
       sim.hurtYou.at = sim.time;
     }
-    if (ship === player && unhit()) return;
+    if ((ship === player && unhit()) || outOfPhase(ship, sim.time)) return;
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
     if (ship.friendly && ship.class === 'structure' && sim.baseFight?.over === 'won') return; // your base is held: nothing of it breaks any more
     if (lighting && ship.freighter && sim.mission.fired !== null) return; // the beacon is lit: nothing takes its tender any more
@@ -8672,7 +8676,7 @@ export function createSim({
       const prey = sideQuarry(ship, sim) ?? player;
       if (player.alive) fireArsenal(ship, sim, { emit, forMate: (attack) => forMate(ship, attack), prey: prey === player && player.unseen ? null : prey, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship) });
     },
-    ghost: (ship) => fireGhost(ship, { sim, emit, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship), voice: voiceOf(ship), mine: { ...hunting(ENEMY_MINE), blast: ENEMY_MINE.blast, fuse: ENEMY_MINE.fuse, arm: ENEMY_MINE.arm }, flares: throwFlares }),
+    ghost: (ship) => fireGhost(ship, { sim, emit, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship), voice: voiceOf(ship), mine: { ...hunting(ENEMY_MINE), blast: ENEMY_MINE.blast, fuse: ENEMY_MINE.fuse, arm: ENEMY_MINE.arm }, flares: throwFlares, clear: (s, p) => landsClear(s.flight.position, p, s.radius), near: oursNear, leap }),
     lob: lobMine,
     siege: lobSiege,
     popShot: firePopup,
