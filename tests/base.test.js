@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BUILDINGS, DEFENCES, SHIP_PRICES, SPOT_AT, TAUGHT, ZONES, allowed, baseAct, breakAt, brokenIn, fall, fixAll, keysOf, mergeBase, movesFor, newBase,
-  placeOf, sceneOf, thingAt, tookOff, tryAct,
+  placeOf, sceneOf, thingAt, tookOff, tryAct, yardOn, yardWork,
 } from '../src/sim/base.js';
 import { createRng } from '../src/core/rng.js';
 import { mergeProgress, resetProgress } from '../src/sim/progress.js';
@@ -259,4 +259,71 @@ test('a reset takes what was built with the credits', () => {
 
 test('a gun on a broken section is told to fix it, not to build it', () => {
   assert.deepEqual(why(breakAt(built({ walls: 1 }), 'wall1'), buy('w1', 'flak')), { wallFirst: 1 });
+});
+
+// ---------- the Builders' yard ----------
+
+/** Broken: wall 2 (75 to fix), a field gun outside (100) and Homes (200); with a yard at `level`. */
+const hurtTown = (level, more = {}) => ({
+  ...newBase(), walls: { 2: { level: 1, broken: true } }, lots: { l1: { id: 'homes', level: 1, broken: true }, ...(level && { l2: { id: 'builders', level, ...more } }) },
+  spots: { ...newBase().spots, o1: { id: 'fieldgun', level: 1, broken: true } },
+});
+const worked = (base, sectors) => Array.from({ length: sectors }).reduce((b) => yardOn(b), base);
+
+test('the yard mends one thing every 3, 2 or 1 sectors cleared, the cheapest first, and tells which and when', () => {
+  for (const [level, every] of [[1, 3], [2, 2], [3, 1]]) {
+    let base = hurtTown(level);
+    for (const at of ['wall2', 'o1', 'l1']) {
+      for (let left = every; left > 0; left--) {
+        assert.deepEqual(yardWork(base), { at, left }, `level ${level}`);
+        assert.ok(thingAt(base, at).broken);
+        base = yardOn(base);
+      }
+      assert.ok(!thingAt(base, at).broken, `${at} is whole`);
+    }
+    assert.equal(brokenIn(base), 0);
+    assert.equal(yardWork(base), null, 'nothing left to do');
+    assert.equal(yardOn(base), base, 'and no sector counts while nothing is broken');
+  }
+});
+
+test('no yard, or a broken one, mends nothing; its tower’s fall stops it till it is paid for', () => {
+  for (const base of [hurtTown(0), hurtTown(3, { broken: true }), fall(hurtTown(3), 'compact')]) {
+    assert.equal(yardWork(base), null);
+    assert.equal(yardOn(base), base);
+  }
+});
+
+test('the thing marked is mended before the cheapest, and the mark goes with it; only what could be paid for may be marked', () => {
+  const mark = (at) => ({ do: 'mark', at });
+  const base = run(hurtTown(1), mark('l1')).base;
+  assert.deepEqual(yardWork(base), { at: 'l1', left: 3 });
+  assert.equal(run(base, mark('l1')).base.yard.next, null, 'marked again, it is the cheapest again');
+  const after = worked(base, 3);
+  assert.deepEqual([thingAt(after, 'l1').broken, after.yard], [undefined, { cleared: 0, next: null }]);
+  assert.deepEqual(tryAct(hurtTown(1), mark('s1')).why, { unknown: true }, 'whole: nothing to mend');
+  assert.deepEqual(tryAct(hurtTown(0), mark('l1')).why, { need: 'builders', level: 1 });
+  assert.deepEqual(tryAct(hurtTown(2, { broken: true }), mark('l1')).why, { broken: 'builders' });
+  const onWall = breakAt({ ...hurtTown(1), walls: { 2: { level: 1 } }, spots: { ...newBase().spots, w2: { id: 'flak', level: 1 } } }, 'wall2');
+  assert.deepEqual(tryAct(onWall, mark('w2')).why, { wallFirst: 2 }, 'a gun waits for its section');
+  assert.equal(mergeBase(JSON.parse(JSON.stringify(base))).base.yard.next, 'l1', 'the save keeps it');
+});
+
+test('with Homes broken the yard mends no fifth defence, and mends Homes', () => {
+  const spots = Object.fromEntries(['s1', 's2', 's3', 's4', 'i1'].map((at) => [at, { id: 'flak', level: 1, ...(at === 'i1' && { broken: true }) }]));
+  const base = { ...newBase(), spots, lots: { l1: { id: 'homes', level: 3, broken: true }, l2: { id: 'builders', level: 3 } } };
+  assert.equal(yardWork(base).at, 'l1', 'the dearer of the two, but the gun has no home');
+  const next = yardOn(base);
+  assert.equal(yardWork(next).at, 'i1');
+  assert.equal(yardWork({ ...base, yard: { cleared: 0, next: 'i1' } }).at, 'l1', 'marked before Homes broke, it waits');
+});
+
+test('what the yard is on stands in scaffolding, and nothing else', () => {
+  const lit = (base) => { const s = sceneOf(base); return [...Object.entries(s.lots), ...Object.entries(s.spots), ...Object.entries(s.walls), ['tower', s.tower]].filter(([, t]) => t.mending).map(([at]) => at); };
+  assert.deepEqual(lit(hurtTown(1)), ['2']);
+  assert.deepEqual(lit(yardOn(hurtTown(3))), ['o1']);
+  assert.deepEqual(lit(hurtTown(0)), []);
+  const fell = { ...fall({ ...newBase(), tower: { level: 2 }, lots: { l2: { id: 'builders', level: 1 } } }, 'compact'), fell: null };
+  assert.equal(sceneOf(fell).tower.level, undefined, 'broken armour is not seen');
+  assert.equal(sceneOf({ ...newBase(), tower: { level: 3 } }).tower.level, 3);
 });

@@ -20,6 +20,7 @@ import { roadCutting } from './convoy.js';
 import { NOISE_GLSL } from './glsl.js';
 import { bakeRelief } from './relief.js';
 import { AT_FIRST, createLitter } from './litter.js';
+import { createPlanetLife } from './planetlife/index.js';
 import { SPOT_CLEAR } from '../sim/world.js';
 
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
@@ -306,6 +307,9 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   }
   paintClouds();
 
+  // What lives and moves here (see planetlife/), on every planet but one laid out by hand.
+  const wild = plan.land ? null : createPlanetLife(sim, root, { ground: [ground, buildingMaterial, ...(litter?.group.children.map((m) => m.material) ?? [])], sun, clouds: { lit: air.uHighTone.value, shade: mist }, stones: litter?.group.children[0] ?? null, props, cut });
+
   const start = sim.player.flight.position;
   want(start.x, start.z);
   litter?.update(start, AT_FIRST);
@@ -374,6 +378,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       water?.setTime(time);
       buildingMaterial.userData.windows.uTime.value = time;
       life?.update(time, sim.player.flight.position, quality);
+      wild?.update(time, sim.player.flight, quality);
       const p = camera.position;
       want(p.x, p.z);
       build(BUILDS);
@@ -413,6 +418,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       stands?.geometry.dispose();
       life?.dispose();
       litter?.dispose();
+      wild?.dispose();
       for (const f of forget) f();
       clouds.dispose();
       war?.dispose();

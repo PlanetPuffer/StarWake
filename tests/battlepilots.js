@@ -22,6 +22,7 @@ import { createSim } from '../src/sim/world.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { toHire } from './baykit.js';
 import { capitalPerks } from '../src/sim/capitalstate.js';
+import { soundAsIs } from '../src/sim/partsheal.js';
 import { isDefence } from '../src/sim/battle.js';
 import { matesAt } from './handskit.js';
 import { newWar } from '../src/sim/campaign.js';
@@ -232,6 +233,7 @@ export function sendOrders(sim, buy, way) {
 function comesAs(cap, { hull = 1, only = ['bay', 'engine', 'defence'] }) {
   const kind = (p) => (isDefence(p) ? 'defence' : p.role);
   for (const p of cap.parts) if (only.includes(kind(p))) p.dmg.hull = Math.max(1, p.dmg.hullMax * hull);
+  soundAsIs(cap); // as one that came so
 }
 
 /** The share of `cap`'s bays, engines and defences down (by count, a dark gun counting as down). */
@@ -262,6 +264,7 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
   let caps = null, from = 0, bought = buy.length === 0;
   const away = new Set(); // the orders that got a ship out
   let shells = 0, taken = 0;
+  const healed = { ours: {}, theirs: {} }, stood = new Map(); // the hull points healed of each capital's parts, by role (a repair's are not); each part's hull a step ago
   const down = { ours: 0, theirs: 0 }; // named pilots shot down: your mates, the rival's squadron
   for (let i = 0; i < LONGEST / DT; i++) {
     const whole = sim.player.dmg.hull + sim.player.dmg.shield;
@@ -272,6 +275,11 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
       [caps, from] = [capitalsOf(sim), sim.time];
       if (ours) comesAs(caps.ours, ours);
       if (theirs) comesAs(caps.theirs, theirs);
+    }
+    if (caps) for (const who of ['ours', 'theirs']) for (const p of caps[who].parts) {
+      const was = stood.get(p), hull = works(p) ? p.dmg.hull : Infinity;
+      if (hull > was && hull < Infinity) healed[who][p.role] = (healed[who][p.role] ?? 0) + hull - was;
+      stood.set(p, hull);
     }
     const events = sim.drainEvents();
     const t = caps ? sim.time - from : 0, home = caps ?? (sim.capitals.length === 2 ? capitalsOf(sim) : null);
@@ -299,5 +307,5 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
   const mine = caps.ours.hullBar, rival = caps.theirs.hullBar;
-  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, broken: sim.battleLeft ?? [], away: away.size, out, wrecks, sent, bare, down, shells, taken, mended, lost };
+  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, broken: sim.battleLeft ?? [], away: away.size, healed, out, wrecks, sent, bare, down, shells, taken, mended, lost };
 }
