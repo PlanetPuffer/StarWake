@@ -1540,6 +1540,9 @@ The owner on the film of PR 9, 27 December: "For the ships we by at the strip vi
   refused, so it never went. A rig at each of s1, s2 and s3 now mends what stands at either of the others. A way asked for costs 4.5 ms, 3.2 before; it is kept till another is asked for.
 - **`simtrace`'s attacks on Cairn** are asked of a navy's three together, not each, whether a wall falls and guns follow a hit: in one fight that is chance. The three had all four at every start of the pilot's tried
   (ten, 50 to 140 s), so the fixture has its first numbers again (100 s, the walls worn to a quarter).
+- **How strong the base is with both in** (the owner's 18 to 20 of 24): everything built, nobody firing, **20.0 of 24 at sector 8 and 19.0 at 12** (96 fights each, seeds 1101 to 1196); before a rig at s2 found its way to s1,
+  19.3 and 20.3 (seeds 1001 to 1096). As many fights differ by some 0.9 by chance. An average pilot over it wins all, and does 47% of the force himself at 8 and 44% at 12 (48 fights each, seeds 1101 to 1148; his floor 40 over both).
+  No gun's or ship's number was changed for it.
 
 
 ### Day and night
