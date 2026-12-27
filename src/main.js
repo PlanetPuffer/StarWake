@@ -484,6 +484,7 @@ function route(ev, cleared, arrivals) {
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
+      audio.cut(ev.id);
       if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
       else audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
       break;
@@ -605,6 +606,8 @@ function route(ev, cleared, arrivals) {
     case 'wakeClaim': audio.breach(0, heard(ev.pos)); break; // the Bloom claiming a wreck
     case 'wakeRise': audio.explosion(0.6, heard(ev.pos)); break;
     case 'crescentIn': audio.crescentCalls(heard(ev.pos, FULL)); break;
+    case 'thornsLit': audio.thornsLit(heard(ev.pos, ev.mate === undefined ? TELL : undefined)); break; // yours is heard from as far as it reaches
+    case 'thornsThrown': audio.thornsThrown(heard(ev.pos)); break;
     case 'lineThrown': audio.lineThrown(heard(ev.pos)); break;
     case 'lineHeld': audio.lineHeld(heard(ev.pos)); break;
     case 'lineLost': audio.lineLost(heard(ev.pos, AFAR)); break;
@@ -636,8 +639,10 @@ function route(ev, cleared, arrivals) {
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
     case 'dropship': audio.dropship(); break;
-    case 'dropshipDown': audio.explosion(LANDS, heard(ev.pos, { level: 0.6 })); break;
-    case 'landerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
+    case 'dropshipDown': case 'stalkerLand': audio.explosion(LANDS, heard(ev.pos, { level: 0.6 })); break;
+    case 'stalkerCrouch': audio.jetsTell(ev.seconds, heard(ev.pos, { ...TELL, of: ev.id })); break; // (shot down in it, it is heard no more: see 'explode')
+    case 'stalkerJets': case 'stalkerLeap': audio.jetLeap(heard(ev.pos, TELL)); break;
+    case 'legTorn': case 'landerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
     case 'gustTell': audio.gustTell(tellSeconds(ev)); break; // the wind, all round you

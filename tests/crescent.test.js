@@ -55,10 +55,10 @@ function kill(sim, c, at, role = 'strafer') {
   return c.wrecks.find((w) => w.of === e.id);
 }
 
-test('it jumps in with two wrecks on its lines, four winches, two spitters and a gate that is shut', () => {
+test('it jumps in with two wrecks on its lines, four winches, six spitters and a gate that is shut', () => {
   const { c } = here();
   assert.equal(c.vital.length, 4);
-  assert.deepEqual(c.parts.map((p) => p.role).sort(), ['linewinch', 'linewinch', 'linewinch', 'linewinch', 'pdturret', 'pdturret', 'sterngate']);
+  assert.deepEqual(c.parts.map((p) => p.role).sort(), [...Array(4).fill('linewinch'), ...Array(6).fill('pdturret'), 'sterngate']);
   assert.equal(c.lines.filter((l) => l.wreck).length, 2);
   assert.equal(closedBy({ domes: [] }, c.gate), 'shut');
 });
