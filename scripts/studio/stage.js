@@ -49,6 +49,7 @@ function build(model) {
   if (model.warship) {
     let ship = createWarship(model.warship);
     const sites = new Set(model.warship.fittings.filter((f) => f.wound).map((f) => f.name));
+    const breaks = Object.fromEntries(model.warship.fittings.filter((f) => f.kind === 'break').map((f) => [f.name, true])); // gone, once it has come apart
     let hurt = new Set(), pieces = null;
     const object = new THREE.Group().add(ship.object);
     // A number under a fitting's own name opens it alone, one under `heat <name>` lights it; what is in the list `gone` is shot off, its wound burning.
@@ -62,7 +63,7 @@ function build(model) {
       }
       const { open = 0, turretYaw = 0, turretPitch = 0, gone = false, heat = 0 } = state, lost = new Set(Array.isArray(gone) ? gone.filter((n) => sites.has(n)) : []);
       for (const name of hurt) if (!lost.has(name)) ship.mend(name);
-      for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open: state[name] ?? open, heat: state[`heat ${name}`] ?? heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) });
+      for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open: state[name] ?? open, heat: state[`heat ${name}`] ?? heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) || (Boolean(pieces) && name in breaks) });
       for (const name of lost) if (!hurt.has(name)) ship.hurt(name);
       hurt = lost;
       ship.pose();

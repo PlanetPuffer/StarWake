@@ -1,40 +1,79 @@
-# The Bloom's cruiser: three shapes to pick from
+# The Bloom's cruiser: the Crescent
 
-The Trawler (`../cruisers/trawler-a.jpg`) was turned down: "it's a bit weird". Its job stands (the cruisers' design, §3): it
-leads the last wave of a Bloom incursion that has no boss, throws lines to wrecks within 700, hauls them in, and they leave as
-raiders the Bloom has woken. These are drawings: no game code. No cranes, no lattice, no hooks: lines leave armoured winches set
-in the hull, and a lit band shows where one has hold of a wreck.
+The owner, 26 December 2026: "Let's do C for cruiser but revise it so it comes out the back after conversion." C was one of three
+shapes (`round-1.jpg`); the Trawler before them (`../cruisers/trawler-a.jpg`) was "a bit weird". This is C finished, with that change.
+**Drawings and a model: no game code yet.** The cruisers' design (`docs/superpowers/specs/2026-12-24-cruisers-design.md`) says when it
+comes and what it is worth; what is below replaces its words on the Trawler's looks and on how a wreck leaves.
 
-- `bloom-cruiser.jpg`: each from the pilot's seat at 300 and 800, hauling, front, side, above, hurt; all beside the Vigil, the
-  Bombard, the Ovarch and your ship. `bloom-cruiser.mp4` (37 s): each hauls a wreck in and lets it out awake.
-- Drawn again by `npm run round -- docs/mockups/bloom-cruiser/bloom-cruiser.js <out> --film`.
+- `bloom-cruiser.jpg`, `bloom-cruiser.mp4` (44 s): the sheet and the film. Drawn again by
+  `npm run round -- docs/mockups/bloom-cruiser/bloom-cruiser.js <out> --film` (`--stills` first).
+- `crescent.js`: the model, a warship's design as `src/gen/warships/` has them. `kin.js`: its paints and what it is built of. `haul.js`:
+  the wrecks, lines and raiders of the pictures. `bloom-cruiser.js`: the pictures and scenes.
 
-All three wear the Ovarch's paints: lapped pale armour over plum, red light where wrecks are held, acid green on what throws a line.
+## What you see
 
-| | A. Split bow | B. Two hulls | C. Crescent |
-|---|---|---|---|
-| Outline | An arrowhead on a long hull; its bow opens in two tall doors | Two lances under one roof on raked pillars; you see through it from abeam | A tall curve, horns to the front, engines behind its middle |
-| Long, wide, tall | 367, 125, 165 | 366, 174, 162 | 334, 178, 343 |
-| Triangles (the design asked for 15,000 or so; the Vigil has 19,400, the Bombard 12,500) | 18,700 | 19,700 | 17,500 |
+1. **A line** goes out from one of four winches up the inner curve to a wreck, and a cage of light closes round it. Up to four at once.
+2. **It is drawn in** along the line. The others wait on taut lines in the curve.
+3. **The cradle** at the bow opens in two halves, takes one wreck, and shuts.
+4. **It goes aft**, right through the ship. The passage has four bays. As the wreck comes to each, a pair of lids on either flank and
+   the scales on the hull's shoulders lift over red light, and drop again behind it. With the lids up you see the wreck go by. It is
+   grown over in the third bay.
+5. **The gate** between the four engines, four petals, opens, and a raider flies out awake.
 
-**How it hauls**
-- **A**: doors wide, a line from one of four winches round the mouth. The wreck goes down a dock right through the ship, seen
-  through four bays in each flank, and leaves awake by a gate between the engines.
-- **B**: a line from one of four winches on the hulls' forward decks and inner walls. The wreck is drawn up between the hulls, two
-  jaws hold it under the roof, in sight from either side, and it drops out below awake.
-- **C**: four winches up the inner curve, a line each. Wrecks wait there on their lines; one at a time they go into the cradle at
-  the middle, which shuts on them and opens on a raider.
+## For the builder
 
-**What can be shot off, and what that changes** (the numbers of the design's §2 stand: four winches at 190, two spitters at 45)
-- **All three**: a winch gone drops its line and whatever is on it, for good. All four gone and the ship breaks up. The spitters
-  only shoot back. The wreck on a line can be shot, as now.
-- **A**: with its doors wide you can fire down the dock at a wreck inside. *Proposal.*
-- **B**: three plates along the roof's ridge come off, and leave holes to fire at the held wreck through. *Proposal.*
-- **C**: a wreck shut in the cradle is safe from you; those waiting on lines are not. *Proposal.*
+**Drawing it.** `CRESCENT` goes to `src/gen/warships/` with `kin.js`, and `createWarship(CRESCENT)` draws it: one mesh, one material and its
+flames. The Vigil and the Bombard are drawn by `render/cruiser.js`, which cannot open one bay at a time or break a ship along anything
+but its length; so stand this one by `render/warship.js` in the cruisers' list. The kit's plain version for far off exists (`createKit({ fine:
+false })`), but `render/warship.js` never asks for it: worth adding only if `gpuframe` says so.
 
-**How it goes down**: as every cruiser does (§5): three small blasts along it for 3 s, then it breaks in three, a larger blast at
-each break. A loses its bow, doors and all; B parts across the roof and its two prows drift off; C's horns and heart come away from
-its engines. The breaks are drawn (`break-1`, `break-2`), the end itself is not filmed.
+| | |
+|---|---|
+| Size | 365 long, 155 wide, 342 tall; `UNIT` 21; forward -z, up +y, places below in the world's units |
+| Triangles | 19,600 (the Vigil 19,400); 16,200 far off |
+| How light it reads | half of it over 39 on a rose sky, 38 blue, 34 dark: passes |
 
-**True sizes.** The first wreck in the pictures is a dropship, 38 long, the biggest raider hull there is; the small ones are
-gunboats, 10 long, which is what most wrecks in a wave are. From far off you see the lines, not the wreck.
+| Moving part | Place | What moves it |
+|---|---|---|
+| `winch-1` to `-4`, top to bottom | (0, 113, -26), (0, 69, 14), (0, -70, 15), (0, -112, -21) | `heat`: its lamp. The line leaves at `MOUTHS` |
+| `spit-1` over the stern, `spit-2` under it | (0, 42, 142), (0, -42, 142) | `heat`. Looks forward; does not turn yet |
+| `cradle` | (0, 0, -42) | `open` 0 to 1. A wreck is held at `HELD`, (0, 0, -40) |
+| `passage-1` to `-4`, bow to stern | z 28, 65, 102, 140 | `open`: lids and scales |
+| `gate` | hinges at z 169 | `open`. Petals reach 32 out from its rim |
+| `break-1`, `break-2` | the root of each horn | set by `breakUp()` |
+
+- **`passing(z)`** gives how far the bays and the gate stand open for a wreck whose middle is at `z` (the kit's units: divide by `UNIT`).
+- **A raider is clear** of the petals at z 231 (`CLEAR_Z`); its nose comes through the gate from about z 160.
+- **The passage** is an oval 42 wide and 39 high. A dropship, the biggest raider hull at 38 long, is 21 by 10 and fits with room.
+- **What is left when a part goes**: a burst ring and a stump of line at a winch, a burst socket at a spitter, a burnt rim round an open
+  hole at the gate. The cradle and the passage cannot be lost.
+- **It breaks in three**: each horn whole, and the hull. The horns and their stumps are hollow, with decks inside, so each break is a clean
+  end and nothing more is drawn. `DRIFT` is how the pieces go. `pieceOf` says which piece a point is on.
+
+## The rules for its fight
+
+Marks as in the design: *(Proposal)* for the owner to like or not. The numbers of its §2 and §3 stand unless said here.
+
+- **What it hauls**: a wreck within 700, one a winch, 12 s from first hold to the cradle. One at a time goes through, in 4 s: 1 for the cradle
+  to shut, 3 for the passage. The rest wait on their lines. At most two of its raiders alive at once, six in all.
+- **A wreck shut inside is safe from you. Those waiting on lines are not**: shoot one and it is gone for good. *(Proposal)*
+- **A winch off** (190 each): its line drops and the wreck on it drifts free, never to be hauled again by another winch. Fewer winches, fewer
+  lines. **All four off and it breaks up**, whatever is inside with it.
+- **A spitter off** (45 each): its fire stops. They are small guns: they fire at whoever is near or hurting the ship, you first.
+- **The gate** *(Proposal)*: 120, hit only while its petals are open, some 3 s each time. It never has to be broken.
+  - Shoot the raider **in** the gate: it has half its hull until it is clear of the petals.
+  - Break the gate and the raider in it dies. From then on the stern stands open: a shot up the passage reaches whatever is inside, and a wreck in
+    there is no longer safe.
+- **You are told by looking**: lids lift one after another toward the stern for 3 s before the gate opens. No words but the design's one
+  line in the comms when it comes.
+- **Where it looks and flies** *(Proposal)*: not bow on, as the design has it, for then its stern is never seen. It goes slowly round the middle of the
+  sector, 700 out, **side on to you**, turning 3 degrees a second. Bow, bays and gate are then all in sight, and its stern is a few seconds'
+  flight away: time enough to meet the raider if you leave as the lids start to lift.
+- **No one way to win**: winches from the front, wrecks on their lines, or raiders at the gate. Each works alone.
+- **How it goes down** (§5): three small blasts along it for 3 s, then a large one at the root of each horn, and it comes apart.
+
+## The size of what it wakes
+
+**A dropship cannot die in a Bloom wave.** It comes only with an attack on a base and with a landing force on a planet
+(`src/sim/baseattack.js`, `src/sim/landingforce.js`), never in a sector's waves in space. The biggest hull there is the rogues' reaver, 14 long; most are gunboats, 10 long. The pictures show those, at their true
+sizes, so what is seen in them is what the game will show: from 300 off a wreck is a cage of light on a line, not a ship you could name.

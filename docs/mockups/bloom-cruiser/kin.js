@@ -99,10 +99,10 @@ export function lames(k, at, stops, { out = () => true, under = () => false, abo
   }
 }
 
-/** A block between two quads (each four corners in turn), armoured in `tiles` if named. */
-export const block = (k, a, b, paint = 'patch', tiles = null) => solid(k, [a, b], { paint: () => paint, ends: [paint, paint], armour: () => tiles && { paint: tiles, rise: 0.06 } });
+/** A block between two quads (each four corners in turn). */
+export const block = (k, a, b, paint = 'patch') => solid(k, [a, b], { paint: () => paint, ends: [paint, paint] });
 /** A plain box by its spans. */
-export const brick = (k, [x0, x1], [y0, y1], [z0, z1], paint, tiles = null) => block(k, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], paint, tiles);
+export const brick = (k, [x0, x1], [y0, y1], [z0, z1], paint) => block(k, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], paint);
 
 const ringed = (k, rows, seg = 14) => k.drum([0, 0], rows.map(([h, r, paint]) => [h, r, r, paint]), { stand: [0, 0], seg, both: false });
 /**

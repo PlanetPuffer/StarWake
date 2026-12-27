@@ -1,6 +1,6 @@
 // What the Crescent hauls: a wreck on a line, and the same ship awake as it leaves, at their true sizes; and `rides`, what
 // the round tool stands round it for a state of it. For the first wreck, on the second winch's line: `throw` (0 to 1) how far
-// the line is out, `haul` how far the wreck is in, `aft` how far along the ship it then is (kit units, from HELD). For the
+// the line is out, `haul` how far the wreck is in, `aft` where along the ship it then is (kit units: HELD's in the cradle). For the
 // others, gunboats waiting on their lines: `others` (0 or 1), `drift` how far those have come, and `loose` (0 to 1) how far
 // the one on the first winch has gone once that is shot off.
 import { drawRaider } from '../../../src/gen/shipkit/raiders.js';
@@ -51,7 +51,7 @@ function line(a, b) {
 }
 const WAY = [[2.4, 3.4, -17], [0.6, 1.8, -11], [0, 0.2, -6.5], HELD];
 const WAITING = [{ winch: 0, way: [[1.2, 8.6, -14], [0, 5.2, -6.2]] }, { winch: 2, way: [[-2.2, -3.4, -15], [0, -1.9, -7]] }, { winch: 3, way: [[0.8, -8.4, -11.5], [0, -4.6, -5.2]] }];
-/** The first wreck awake is past the third bay: grown over on its way. */
+/** The first wreck is awake from here on, in the third bay: grown over on its way. */
 const WAKES = 4.6;
 /** Where it is `aft` along the ship, and beyond the gate, where it climbs away. */
 const leaving = (z) => { const d = Math.max(0, z - CLEAR_Z); return [d * d * 0.05, d * d * 0.03, z]; };

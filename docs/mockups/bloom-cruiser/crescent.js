@@ -38,7 +38,7 @@ function hullAt(z) {
   const [p, q] = [HULL[i], HULL[i + 1]], t = (z - p[0]) / (q[0] - p[0]);
   return [lerp(p[1], q[1], t), lerp(p[2], q[2], t)];
 }
-/** The passage: half its width, its height at the lids and at its middle. */
+/** The passage: half its width, its height at the lids and at its middle. It is round at the cradle and the gate, an oval `half` by `high`. */
 const BORE = { half: 1.0, sill: 0.8, high: 0.92 };
 /** The frames between its bays: a lid over each bay on either flank. */
 const FRAMES = [0.42, 2.2, 3.98, 5.76, 7.54], RIB = 0.17;
@@ -60,12 +60,28 @@ function shoulder(z, u, off, s, y) {
   return [s * (lerp(x0, x1, u) + ((y1 - y0) / l) * off), y * (lerp(y0, y1, u) + ((x0 - x1) / l) * off), z];
 }
 
+/** What a broken end of the curve lays bare, shut in till then: a dark well from `a` in toward `way`, its decks and a post across it, a few lights still on. */
+function inside(k, a, way) {
+  const DEEP = 4.5, ring = (f, deg) => curve(deg).map((p) => p.map((v, i) => lerp(on(deg, 0)[i], v, f))), [rim, lip, floor] = [ring(1.04, a), ring(0.84, a), ring(0.8, a + way * DEEP)], out = [0, -Math.sign(way) * Math.cos(a * DEG), Math.sign(way) * Math.sin(a * DEG)];
+  /** Four corners, wound to face `to`. */
+  const facing = (q, to) => { const [u, v] = [1, 3].map((n) => q[n].map((x, i) => x - q[0][i])), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; return n.reduce((sum, x, i) => sum + x * to[i], 0) < 0 ? q.toReversed() : q; };
+  const next = (list, j) => list[(j + 1) % list.length], middle = on(a + way * DEEP / 2, 0);
+  faces(k, rim.map((p, j) => facing([p, next(rim, j), next(lip, j), lip[j]], out)), 'metal');
+  faces(k, lip.map((p, j) => facing([p, next(lip, j), next(floor, j), floor[j]], middle.map((v, i) => v - (p[i] + next(lip, j)[i]) / 2))), 'dark');
+  faces(k, [0, 1, 2].map((j) => facing([floor[j], floor[j + 1], floor[6 - j], floor[7 - j]], out)), 'soot');
+  const beam = (r, x, thick, wide) => { const c = (deg) => [on(deg, r - thick, x - wide), on(deg, r - thick, x + wide), on(deg, r + thick, x + wide), on(deg, r + thick, x - wide)]; return [c(a + way * 0.4), c(a + way * (DEEP - 0.1))]; };
+  for (const r of [-0.45, 0.2, 0.85]) block(k, ...beam(r, 0, 0.05, 1.05 - Math.max(0, r) * 0.45), 'patch');
+  for (const x of [-0.5, 0.5]) block(k, ...beam(0.15, x, 0.8, 0.05), 'metal');
+  for (const [r, x] of [[-0.3, 0], [0.4, -0.75], [0.4, 0.2]]) block(k, ...beam(r, x, 0.06, 0.12), 'vein');
+}
+
 /** The horns: lapped from each tip to where it joins the hull. */
 function horns(k) {
   const dress = { about: (a) => on(a, 0), swells: [0.93, 1.08, 1.05], cut: 2, under: (j) => j === 2 || j === 4 };
-  for (const [stops, salt] of [[[106, 92, 78, 64, 50, 36, BREAK], 4], [[-85, -72, -59, -46, -34, -BREAK], 9]]) {
+  for (const [stops, salt] of [[[106, 92, 78, 64, 50, 36, BREAK + 0.05], 4], [[-85, -72, -59, -46, -34, -BREAK - 0.05], 9]]) {
     lames(k, curve, stops.slice(0, -1), { ...dress, lap: 2.4, salt });
-    lames(k, curve, stops.slice(-2), { ...dress, lap: 0, salt: salt + 1 });
+    lames(k, curve, stops.slice(-2), { ...dress, lap: 0, salt: salt + 1, ends: ['patch', null] });
+    inside(k, stops.at(-1), Math.sign(stops[0]));
   }
   for (const [a, b] of [[104, 117], [-83, -95]]) k.rod(on(a, 0), on(b, -0.1), 0.3, { r1: 0.03, seg: 6, paint: 'metal' });
   // A keel of plates standing off the outer edge.
@@ -94,7 +110,8 @@ function hull(k) {
   for (const y of SIDES) {
     lames(k, (z) => shell(z, y), stops, { salt: y > 0 ? 14 : 23, cut: 2, lap: 0.24, about: (z) => [0, y * 0.9, z], out: shown, under: (j) => (y > 0 ? j === 0 || j === 6 : j === 2 || j === 4), swells: [0.97, 1.04, 1.02], rise: 0.1 });
     // The curve's root, out of the armour.
-    solid(k, [y * (BREAK - 0.03), y * 11.5].map(curve), { paint: () => 'patch', armour: (i, j) => ({ paint: j === 2 || j === 4 ? 'patch' : 'body', rise: 0.12 }) });
+    solid(k, [y * (BREAK - 0.05), y * 11.5].map(curve), { paint: () => 'patch', ends: [null, 'patch'], armour: (i, j) => ({ paint: j === 2 || j === 4 ? 'patch' : 'body', rise: 0.12 }) });
+    inside(k, y * (BREAK - 0.05), -y);
     // Its ceiling's light and its floor's.
     for (const [a, b] of BAYS) for (const x of [-0.42, 0.42]) brick(k, [x - 0.3, x + 0.3], [y * (BORE.high + 0.02), y * (BORE.high - 0.07)], [a + 0.12, b - 0.12], 'vein');
   }
@@ -124,7 +141,7 @@ function bay(k, rig, n) {
       const a = lerp(z0, z1, i / 3) + 0.03, b = lerp(z0, z1, (i + 1) / 3) + 0.05, q = (off, u0, u1, za, zb) => { const c = [shoulder(za, u0, off, s, y), shoulder(za, u1, off, s, y), shoulder(zb, u1, off, s, y), shoulder(zb, u0, off, s, y)]; return s * y > 0 ? c : c.toReversed(); };
       block(k, q(0.05, 0.3, 0.74, a + 0.06, b - 0.1), q(0.2, 0.36, 0.68, a + 0.1, b - 0.14), 'vein');
       const [h0, h1] = [shoulder(a, 0.2, 0.2, s, y), shoulder(a, 0.84, 0.2, s, y)], l = Math.hypot(...h1.map((v, j) => v - h0[j])), axis = h1.map((v, j) => ((v - h0[j]) / l) * s * y);
-      rig.act(name, { how: 'turn', hinge: h0, axis, turn: -0.85, delay: i * 0.3 }, () => block(k, q(0.16, 0.2, 0.84, a, b), q(0.3, 0.27, 0.77, a + 0.05, b), 'accent', null));
+      rig.act(name, { how: 'turn', hinge: h0, axis, turn: -0.85, delay: i * 0.3 }, () => block(k, q(0.16, 0.2, 0.84, a, b), q(0.3, 0.27, 0.77, a + 0.05, b), 'accent'));
     }
   }
 }
@@ -139,13 +156,13 @@ function leaf(k, s) {
 }
 function cradle(k, rig) {
   // The passage's mouth behind the leaves, a ring of light round it.
-  k.drum([0, 0], [[0.7, 1.0, 0.9, 'dark'], [-0.02, 1.0, 0.9, 'vein'], [-0.02, 1.13, 1.05, 'metal'], [-0.1, 1.24, 1.2, 'metal'], [0.05, 1.42, 1.46, 'accent'], [0.5, 1.45, 1.5, 'accent']], { seg: 16, both: false });
+  k.drum([0, 0], [[0.7, BORE.half, BORE.high, 'dark'], [-0.02, BORE.half, BORE.high, 'vein'], [-0.02, 1.13, 1.05, 'metal'], [-0.1, 1.24, 1.2, 'metal'], [0.05, 1.42, 1.46, 'accent'], [0.5, 1.45, 1.5, 'accent']], { seg: 16, both: false });
   for (const s of SIDES) rig.act('cradle', { how: 'turn', hinge: [s * 1.45, 0, 0.3], axis: [0, 1, 0], turn: s * -0.85 }, () => leaf(k, s));
 }
 
 /** The gate: four petals shut to a point, hinged round the passage's end. Shot off, their burst rim is left and the passage stands open. */
 function gate(k, rig) {
-  k.drum([0, 0], [[7.2, 1.0, 0.92, 'dark'], [7.2, 1.3, 1.25, 'patch'], [7.95, 1.55, 1.5, 'accent'], [8.12, 1.42, 1.38, 'metal'], [8.12, 1.06, 1.0, 'vein'], [7.9, 1.0, 0.92, 'dark'], [7.2, 1.0, 0.92, 'dark']], { ring: 'round', seg: 16, both: false });
+  k.drum([0, 0], [[7.2, BORE.half, BORE.high, 'dark'], [7.2, 1.3, 1.25, 'patch'], [7.95, 1.55, 1.5, 'accent'], [8.12, 1.42, 1.38, 'metal'], [8.12, 1.06, 1.0, 'vein'], [7.9, BORE.half, BORE.high, 'dark'], [7.2, BORE.half, BORE.high, 'dark']], { ring: 'round', seg: 16, both: false });
   const { half, z, long, swing } = GATE;
   [0, 1, 2, 3].forEach((q) => {
     const [c, s] = [[1, 0], [0, 1], [-1, 0], [0, -1]][q], at = (r, u, d) => [c * r - s * u, s * r + c * u, z + d];
@@ -187,11 +204,6 @@ function* draw(k, rig) {
   house(k, [0, hullAt(4.9)[1], 4.95], 0.5);
   WINCHES.forEach(([at, n], i) => winch(k, rig, `winch-${i + 1}`, at, n, 0.62));
   SPITS.forEach(([at, n], i) => spitter(k, rig, `spit-${i + 1}`, at, n, 0.55));
-  // Where a horn has come away: the frames in its end, and in the stump's.
-  for (const [i, y] of SIDES.entries()) for (const way of SIDES) {
-    const a = y * (BREAK + way * 0.12), t = a * DEG, out = [0, Math.cos(t) * way * y, -Math.sin(t) * way * y];
-    rig.act(`break-${i + 1}`, { when: 'gone' }, () => torn(k, face(on(a, 0.3), [1, 0, 0], [0, -out[2], out[1]]), { L: 2.4, H: 2.0, D: 0.2, salt: 40 + i * 2 + way }));
-  }
 }
 
 // ---------- what the game would read ----------
@@ -213,15 +225,13 @@ export const CRESCENT = {
   pieces: 3,
   pieceOf([x, y, z]) {
     const [up, aft] = [y / UNIT, z / UNIT - ZC], a = Math.atan2(up, aft) / DEG;
-    return Math.abs(x) > 2.02 * UNIT || Math.hypot(up, aft) < R - 2 || Math.abs(a) < BREAK ? 2 : a > 0 ? 0 : 1;
+    return Math.abs(x) > 2.02 * UNIT || Math.hypot(up, aft) < R - 1.55 || Math.abs(a) < BREAK ? 2 : a > 0 ? 0 : 1;
   },
 };
 /** How its pieces drift apart, as gen/cruiserplan.js has it: units a second, radians a second. */
 export const DRIFT = [{ way: [1.5, 9.5, -5], spin: [-0.05, 0.02, 0.03] }, { way: [-1.5, -9.5, -5], spin: [0.055, -0.02, 0.03] }, { way: [0, 1, 5], spin: [0.012, 0.02, -0.03] }];
-/** In its drawing's units: the mouth of each winch, where its line leaves it; the middle of a wreck held in the cradle; the gate's hinges; and where a raider is clear of its petals. */
-export const MOUTHS = WINCHES.map(([at, n]) => at.map((v, i) => v + n[i] * 0.88)), HELD = [0, 0, -1.9], GATE_Z = GATE.z, CLEAR_Z = 11;
-/** The passage's room, half as wide and as high (world units), that a wreck must fit. */
-export const ROOM = world([BORE.half, BORE.sill]);
+/** In its drawing's units: the mouth of each winch, where its line leaves it; the middle of a wreck held in the cradle; and where a raider is clear of the gate's petals. */
+export const MOUTHS = WINCHES.map(([at, n]) => at.map((v, i) => v + n[i] * 0.88)), HELD = [0, 0, -1.9], CLEAR_Z = 11;
 const ramp = (v, a, b) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** How far open the passage stands for a wreck whose middle is at `z` on its way aft: { 'passage-1' … 'passage-4', gate }, each lid up before it comes and shut behind it. */
 export const passing = (z) => ({

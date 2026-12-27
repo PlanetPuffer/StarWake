@@ -34,7 +34,7 @@ export const ROUND = {
       shot('1. Drawn in on its line', [6.5, 2.6, -13], [0, 0.5, -4.2], 40, { others: 0, throw: 1, haul: 0.8, cradle: 1 }),
       shot('2. The cradle shuts on it', [6, 2.4, -9], [0, 0, -1.8], 40, { throw: 1, haul: 1, cradle: 0.3 }),
       shot('3. Red light runs aft with it', [9, 0.9, 2.2], [0, 0.1, 3.1], 36, inside(3.0)),
-      shot('4. Out at the gate, awake', [4.6, 1.5, 17.5], [0.5, 0, 10.4], 34, inside(13)),
+      shot('4. Out at the gate, awake', [4.8, 1.5, 17.5], [0.1, 0, 11], 36, inside(12.6)),
     ] },
     { height: 460, shots: [shot('Hurt: two winches and a spitter gone', [13, 6, -24], [0, 0.4, -0.5], 40, { gone: ['winch-1', 'winch-3', 'spit-1'] }), shot('Its gate shot off', [9, 4, 21], [0, 0.4, 6], 38, { gone: ['gate'] }), { label: 'It breaks in three', model: 'crescent', state: { others: 0, gone: WINCHES, broken: 5 }, eye: at(29, 7, -14), look: at(0, 0, 0), fov: 46 }] },
     { height: 330, shots: [{ label: 'At one scale: the Vigil, the Bombard, the Ovarch, the Crescent', things: [{ model: 'vigil', at: [0, 0, 640] }, { model: 'bombard', at: [0, 0, 250] }, { model: 'ovarch', at: [0, 0, -60] }, { model: 'crescent bare', at: [0, 0, -380] }].map((t) => ({ ...t, yaw: 0.35 })), state: LIT, eye: [2500, 160, 100], look: [0, 0, 100], fov: 19 }] },

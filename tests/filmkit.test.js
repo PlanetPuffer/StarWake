@@ -57,7 +57,7 @@ test('a finished model\'s sheet: its own rows of pictures, side by side and one 
   assert.equal(sceneAt(scene, 3.9).things[0].state.boost, 1);
   // A list among its state stays as the last key has it; its look may move too; what a model carries rides in it; a blast goes off in one frame only.
   const models = [{ name: 'm', load: ({ boost }) => [{ model: 'rider', at: [boost, 0, 0] }] }];
-  const lost = { model: 'm', seconds: 4, eye: [[0, 0, 10], [4, 0, 10]], look: [[0, 0, 0], [0, 2, 0]], blasts: [[1, [0, 1, 0], 3]], keys: [[0, { boost: 0 }], [2, { boost: 1, gone: ['arm'] }], [4, { boost: 1, gone: ['arm', 'leg'] }]] };
+  const lost = { model: 'm', seconds: 4, eye: [[0, 0, 10], [4, 0, 10]], look: [[0, 0, 0], [0, 2, 0]], blasts: [[1.3, [0, 1, 0], 3]], keys: [[0, { boost: 0 }], [2, { boost: 1, gone: ['arm'] }], [4, { boost: 1, gone: ['arm', 'leg'] }]] };
   const [host, rider] = sceneAt(lost, 1, models).things;
   assert.deepEqual([host.state.gone, rider.name, rider.on, rider.at[0]], [undefined, 'rider', 0, 0.5]);
   assert.deepEqual([sceneAt(lost, 3, models).things[0].state.gone, sceneAt(lost, 2, models).look], [['arm'], [0, 1, 0]]);
