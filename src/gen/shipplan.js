@@ -7,6 +7,7 @@
 // radius lands inside the role's range.
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
 
+import { TENDER_REACH, beaconTenderDesign } from './beaconplan.js';
 import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
 import { DROPSHIPS } from './shipkit/dropships.js';
@@ -82,6 +83,7 @@ export const ROLE_RADIUS = {
   truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
   // The hostile satellites, anchored in space (twice the size they first came at).
   relay: [16, 19], tender: [14, 17],
+  beacontender: [TENDER_REACH, TENDER_REACH], // the story's (sim/beacon.js)
   freighter: [9.5, 10.5], // the distress call's allied freighter
   dropship: [21, 23], burner: [8, 9.5], // the landing force on a Bloom pilot's own ground: the freighter's hull grown and armoured; the rig it sets down
   station: [44, 48], // your side's station in a defend sector (see sim/defend.js): about four freighters across
@@ -2018,6 +2020,7 @@ const DESIGNS = {
   spitter: [spitterDesign], eggsac: [eggsacDesign],
   battery: [batteryDesign], fieldgun: [fieldGunDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], popup: [popupDesign], flakbattery: [flakBatteryDesign], rocketcarrier: [rocketCarrierDesign], repairrig: [repairRigDesign], smokegun: [smokeGunDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],
+  beacontender: [beaconTenderDesign],
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign], dropship: [dropshipDesign], burner: [burnerDesign],
   station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's
   ovarch: [() => ovarchPlan()], plate: [WARSHIP_PARTS.plate], gland: [WARSHIP_PARTS.gland], // the Ovarch's (gen/warships/ovarch.js)

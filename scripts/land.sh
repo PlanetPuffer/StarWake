@@ -6,7 +6,7 @@
 #   scripts/land.sh <n> [<n> ...]     the PRs, in the order to merge them; each merges under its PR title
 #
 # It squashes each PR in turn onto a branch `land-<n>-<n>` cut from main, in a worktree of its own, runs the full suite
-# on that (`npm run test:queue -- --remote`: GitHub, then the timing tests here), and tidies the branch and the worktree
+# on that (`npm run test:quick` first, then `npm run test:queue -- --remote`: GitHub, then the timing tests here), and tidies the branch and the worktree
 # away however it ends. Nothing is merged unless all of them can be: not if merge-pr.sh would refuse one, two do not fit
 # together, a test fails, or a PR or main moves on meanwhile. If GitHub fails between two merges it says what went in.
 set -euo pipefail
@@ -59,6 +59,8 @@ main() {
   done
   git -C "$tree" diff --quiet "$from" HEAD -- package-lock.json || (cd "$tree" && npm ci --silent)
   tested="$(git -C "$tree" rev-parse 'HEAD^{tree}')"
+  # The files that take seconds, first: they fail here in two minutes what the suite would in fifteen.
+  (cd "$tree" && npm run --silent test:quick) || refuse "the quick tests failed on $name (named above): nothing was merged"
   git -C "$tree" push -q -u origin "$name"
   pushed=1
   (cd "$tree" && npm run --silent test:queue -- --remote) || refuse "the suite failed on $name: nothing was merged"
