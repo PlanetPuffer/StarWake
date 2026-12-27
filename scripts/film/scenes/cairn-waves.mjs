@@ -6,7 +6,7 @@ let one, two, tank;
 const live = () => fight.landings.filter((k) => k.ship.alive);
 const near = (k, y = 330) => k.phase === 'glide' && k.ship.flight.position.y < y;
 /** The attack flown on to its wave `w` (from 0), the ones before slain as they stand, until `done()`. */
-function wave(w, done, how = {}) {
+const wave = (w, done, how = {}) => {
   attackBase(how);
   keep();
   let first = null;
@@ -16,7 +16,7 @@ function wave(w, done, how = {}) {
     return first !== null && done(fight.landings.slice(first));
   }, 700);
   return fight.landings.slice(first);
-}
+};
 const behind = (k, far, up, off) => past(k.ship.flight.position, v(0, 230, 0), far, up, off);
 const wallOf = (x) => { const p = x.lane.points[x.lane.breach]; return v(p.x, 215, p.z); };
 

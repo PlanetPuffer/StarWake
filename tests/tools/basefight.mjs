@@ -2,13 +2,13 @@
 // design's §4 sets limits for; `tests/basebands.test.js` holds them. The hands and the bases: tests/basepilots.js, tests/basefightkit.js.
 //
 //   node tests/tools/basefight.mjs [--hands idle,away,weak,average,good] [--bases start,walled,small,tenth,third,usual,bare,full] [--sectors 5,8,12] [--sizes raid,assault,siege]
-//     [--seeds 1-16] [--ships all|a,b] [--guns pulse,scatter,rail] [--level 1-5] [--wing] [--plus none,flak:3,beamtower:2:3] [--all none,flak,rocketcarrier] [--jobs n] [--each]
+//     [--seeds 1-16] [--ships all|a,b] [--guns pulse,scatter,rail] [--level 1-5] [--wing] [--stays] [--plus none,flak:3,beamtower:2:3] [--all none,flak,rocketcarrier] [--jobs n] [--each]
 //     [--set '{"baseguns.js":{"BASE_FIRE":0.7}}']
 //
 // `--sizes` (assault): the size of attack (src/sim/baseattack.js SIZES), a row for each.
 // `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
 // pilot has by that sector; `walled`: the free guns behind a wall at I (a gun on the wall needs its section: `--plus` puts none where there is none); `bare`: everything built but its ships. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
-// gun, `--level 1` them stock; `--wing` brings them a beacon's wing. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth.
+// gun, `--level 1` them stock; `--wing` brings them a beacon's wing; with `--stays` they never go out to where the dropships land. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth.
 // `--all`: the base with that one gun at III on every spot (a field gun where it may not stand), a row for each, `none` the base as it is.
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: fights won, pilots shot down, towers that fell (by the rule for one
 // shot down too), the middle won fight's length; the shares of the force destroyed by you and by the base; things broken in a fight and what
@@ -33,7 +33,7 @@ const KNOWN = {
 };
 const opts = {}, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--each' || args[i] === '--wing') { opts[args[i].slice(2)] = true; continue; }
+  if (['--each', '--wing', '--stays'].includes(args[i])) { opts[args[i].slice(2)] = true; continue; }
   const name = args[i].slice(2), value = args[++i];
   if (!args[i - 1].startsWith('--') || !Object.hasOwn(KNOWN, name) || !KNOWN[name].test(value ?? '')) throw new Error(`not understood: ${args[i - 1]} ${value ?? ''}`);
   opts[name] = value;
@@ -86,7 +86,7 @@ if (opts.one) {
   if (hulls.some((id) => !SHIPS[id])) throw new Error(`no ship ${hulls.find((id) => !SHIPS[id])}`);
   if (to < from) throw new Error(`--seeds ${opts.seeds}`);
   const rows = list('hands', 'idle,away,weak,average,good').flatMap((hands) => list('bases', 'usual,full').flatMap((base) => list('sectors', '5,8,12').map(Number).flatMap((sector) => list('sizes', 'assault').flatMap((size) =>
-    list('plus', 'none').flatMap((plus) => list('all', 'none').flatMap((all) => hulls.flatMap((hull) => list('guns', GUNS[0]).map((gun) => ({ hands, base, sector, size, plus, all, hull, gun, level, wing: Boolean(opts.wing) })))))))));
+    list('plus', 'none').flatMap((plus) => list('all', 'none').flatMap((all) => hulls.flatMap((hull) => list('guns', GUNS[0]).map((gun) => ({ hands, base, sector, size, plus, all, hull, gun, level, wing: Boolean(opts.wing), stays: Boolean(opts.stays) })))))))));
   for (const row of rows) baseOf(row); // one with no room for it fails here, before any is flown
   const at = opts.set ? tuned(JSON.parse(opts.set)) : root, fights = rows.flatMap((row) => Array.from({ length: to - from + 1 }, (_, i) => ({ row, seed: from + i })));
   let next = 0;
