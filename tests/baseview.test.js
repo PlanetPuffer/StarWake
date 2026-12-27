@@ -1,5 +1,7 @@
 // Your base drawn from a state (src/render/base.js, src/render/base/): any mix of what may stand there, only what changed
 // drawn again, and the land kept from one view of the hangar to the next.
+import { berthOf } from '../src/gen/baseberths.js';
+import { berthsIn, createParked } from '../src/render/base/parked.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -179,4 +181,26 @@ test('the light and its shadows go with the hour, and while that stands still no
   base.show(FREE_START);
   assert.equal(drawn(0), true);
   assert.ok(sun().intensity < noon[0] / 2, 'night when you are back');
+});
+
+test('every ship bought stands at its berth, all in two draws at most, and one that is up is left out of them', () => {
+  const lots = { l5: { id: 'hangar', level: 3 } }, ships = Array.from({ length: 16 }, (_, i) => ({ ship: ['wayfarer', 'gunship', 'interceptor', 'nightjar'][i % 4], level: 1 + (i % 3), ...(i % 5 === 0 && { broken: true }) }));
+  const none = createParked({ ships: [], lots });
+  assert.equal(none.meshes.length, 0);
+  const parked = createParked({ ships, lots }), drawn = () => parked.meshes.reduce((n, m) => n + (m.visible ? m.geometry.drawRange.count === Infinity ? m.geometry.index.count : Math.min(m.geometry.index.count, m.geometry.drawRange.count) : 0), 0);
+  assert.equal(parked.meshes.length, 2, 'the whole and the burnt');
+  const stands = ships.map(() => true), near = (mesh, [x, y, z]) => { // some of it drawn within a ship's length of that berth
+    const p = mesh.geometry.attributes.position, { index, drawRange } = mesh.geometry;
+    for (let k = 0; mesh.visible && k < Math.min(index.count, drawRange.count); k += 3) { const v = index.getX(k); if (Math.hypot(p.getX(v) - x, p.getY(v) - y, p.getZ(v) - z) < 4) return true; }
+    return false;
+  };
+  parked.only(stands);
+  const all = drawn();
+  berthsIn({ ships, lots }).forEach((b, i) => assert.equal(parked.meshes.filter((m) => near(m, b.at ?? berthOf(i, lots).at)).length, 1, `ship ${i} stands`));
+  stands[3] = false;
+  parked.only(stands);
+  assert.ok(drawn() < all && !parked.meshes.some((m) => near(m, berthOf(3, lots).at)), 'its place is empty');
+  stands[3] = true;
+  parked.only(stands);
+  assert.equal(drawn(), all);
 });

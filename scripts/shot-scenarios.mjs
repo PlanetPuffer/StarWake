@@ -5226,13 +5226,23 @@ export const SCENARIOS = {
     },
   },
   baseships: {
-    describe: "Cairn's own ships",
+    describe: "Cairn's defending ships, for the owner (--gpu --fonts --sheet): none, eight and sixteen of them from out over the drop and by the strip, those before the Hangar, broken ones, and the shop: all of them, and one's own page",
+    sheet: { columns: 3, kb: 1150 },
     steps: ({ side }) => {
       const hidden = (yes) => ({ call: `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id).style.display = ${yes ? "'none'" : "''"}; return 'ok'; })()` });
       const seen = (state, from, say) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot: `${from}-${state}`, say }];
+      const press = (what) => ({ call: `(() => { const b = document.querySelector('${what}'); if (!b) return 'FAIL: no ${what}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const own = (what) => ({ call: `(() => { const p = starwake.progress; p.credits = 60000; Object.assign(p.base, ${what}); return 'ok'; })()` });
+      const states = [['ships0', 'None'], ['ships8', 'Eight'], ['full', 'Sixteen']];
       return [
-        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, hidden(true),
-        ...seen('full', 'pads', 'pads'), ...seen('full', 'hangar', 'hangar'), ...seen('full', 'wide', 'wide'), ...seen('shipsburnt', 'pads', 'burnt'),
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        own(`{ lots: { l5: { id: 'hangar', level: 2 } }, ships: [{ ship: 'wayfarer', level: 1 }, { ship: 'interceptor', level: 2 }, { ship: 'gunship', level: 1, broken: true }] }`),
+        hidden(true), ...states.flatMap(([state, n]) => seen(state, 'wide', `${n}, from off the cliff`)), ...states.flatMap(([state, n]) => seen(state, 'pads', `${n}, by the strip`)),
+        ...seen('full', 'hangar', 'The other eight, at the Hangar'), ...seen('shipsburnt', 'pads', 'Broken ones, till they are fixed'),
+        hidden(false), { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: 'map', say: 'The build map' },
+        press('.bm-at[data-at="ship"]'), { wait: 100 }, { shot: 'shop', say: 'Their page in the shop', of: '.bm-panel', tall: 420 },
+        press('.bm-pick[data-row="nightjar"]'), { wait: 100 }, { shot: 'shop-row', say: 'One picked', of: '.bm-panel', tall: 420 },
+        press('.bm-go[data-go="ship1"]'), { wait: 100 }, { shot: 'shop-ship', say: "One ship's own page", of: '.bm-panel', tall: 420 },
       ];
     },
   },

@@ -3,7 +3,9 @@
 import { LOTS, SECTIONS, SPOTS, sideOf } from '../gen/baseplan.js';
 import { BASE_NAME, BEACON_SHIPS, BUILDINGS, DEFENCES, MEDICAL, SCHOOL, SHIP_PRICES, WORKSHOP_OFF, YARD_EVERY, allowed, allowsAt, countOf, fixAll, keysOf, movesFor, placeOf, thingAt, tryAct, yardWork } from '../sim/base.js';
 import { GUNS } from '../sim/baseguns.js';
+import { UP_MOST } from '../sim/baseships.js';
 import { STAND_HULL } from '../sim/basestands.js';
+import { SHIPS, listedShips } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
 import { scoreText } from './figures.js';
 
@@ -32,14 +34,20 @@ export const THINGS = Object.freeze({
   builders: ['Builders’ yard', 'Mends what is broken for nothing as you clear sectors.'],
   gunnery: ['Gunnery school', 'The base’s guns fire faster.'],
   beacon: ['Beacon', 'Once an attack, friendly ships come as the tower falls under half.'],
-  medical: ['Medical bay', 'A ship shot down flies again.'],
+  medical: ['Medical bay', 'A defending ship shot down flies again, once a fight.'],
   wall: ['Wall', 'Stops vehicles and their shots. Never yours.'],
   tower: ['Tower armour', 'If the tower falls while you fight there, the run is over.'],
 });
 const ZONE_WORDS = Object.freeze({ inside: 'Inside the wall', wall: 'On the wall', outside: 'Outside the wall', strip: 'By the strip' });
 const { wall: WALL_HULL, tower: TOWER_HULL } = STAND_HULL, ROMAN = Object.freeze(['', 'I', 'II', 'III']);
 
-const nameOf = (base, at) => (placeOf(at) === 'wall' ? `Wall ${at.slice(4)}` : THINGS[thingAt(base, at).id][0]);
+const SHIPS_LINE = `They take off from your strip when Cairn is attacked, ${UP_MOST} at a time.`;
+/** Where the defending ships are on the map: south of the pads they stand on. */
+const SHIPS_AT = Object.freeze([-46, 366]);
+
+/** The name of a thing of your base by its id, a ship's too. */
+export const thingName = (id) => (Object.hasOwn(SHIP_PRICES, id) ? SHIPS[id].name : THINGS[id][0]);
+const nameOf = (base, at) => (placeOf(at) === 'wall' ? `Wall ${at.slice(4)}` : thingName(thingAt(base, at).id));
 const zoneOf = (at) => (placeOf(at) === 'spot' ? ZONE_WORDS[SPOTS.find((s) => s.id === at).zone] : placeOf(at) === 'lot' ? 'Building lot' : '');
 
 /** Why something cannot be done, in the few words the player reads. */
@@ -68,7 +76,9 @@ function givesAt(id, level) {
   if (id === 'builders') return `mends one thing every ${YARD_EVERY[level] > 1 ? `${YARD_EVERY[level]} sectors` : 'sector'}`;
   if (id === 'gunnery') return `${Math.round(100 * (SCHOOL[level] - 1))}% faster`;
   if (id === 'beacon') return BEACON_SHIPS[level] === 1 ? '1 ship' : `${BEACON_SHIPS[level]} ships`;
-  const { defences, beamtower, generator, repairrig } = allowsAt(id, level);
+  if (id === 'medical') return `after ${MEDICAL[level]} s`;
+  const { defences, ships, beamtower, generator, repairrig } = allowsAt(id, level);
+  if (id === 'hangar') return `${ships} defending ships`;
   if (id === 'homes') return `${defences} defences`;
   if (id === 'power') return `${counted(beamtower, 'beam tower', 'beam towers')}, ${counted(generator, 'shield dome', 'shield domes')}`;
   return id === 'workshop' ? `${counted(repairrig, 'repair rig', 'repair rigs')}, fixing ${WORKSHOP_OFF[level]}% cheaper` : RADAR_TELLS[level];
@@ -84,8 +94,9 @@ function nextLine(t) {
   return level === 2 ? 'Level II: a quarter more hull, 15% more fire.' : 'Level III: half more hull, 30% more fire.';
 }
 
-/** What a defence hits, `{ words, marks }`, read from the guns' own table, or null for one that does not shoot. */
+/** What a defence or a defending ship hits, `{ words, marks }`, a gun's read from the guns' own table, or null for one that does not shoot. */
 export function hitsOf(id) {
+  if (Object.hasOwn(SHIP_PRICES, id)) return { words: 'HITS AIR', marks: ['ship'] };
   if (id === 'pointdef') return { words: 'STOPS SHELLS AND MISSILES', marks: [] };
   const { ground, air } = GUNS[id] ?? {};
   if (!ground && !air) return null;
@@ -99,11 +110,12 @@ function yardLine(base) {
   return Object.values(base.lots).some((t) => t.id === 'builders' && t.broken) ? 'broken' : '';
 }
 
-/** How many defences there are of those allowed; with more than that (Homes broken, or gone), that they stay and no more may be had. */
-function defencesLine(base) {
-  const n = countOf(base, 'defences'), most = allowed(base, 'defences');
+const ROOM = Object.freeze({ defences: ['homes', 'till Homes are fixed', 'without Homes'], ships: ['hangar', 'till the Hangar is fixed', 'without a Hangar'] });
+/** How many `what` ('defences' or 'ships') there are of those allowed; with more than that (what gives them room broken, or gone), that they stay and no more may be had. */
+function roomLine(base, what) {
+  const n = countOf(base, what), most = allowed(base, what), [id, fixed, without] = ROOM[what];
   if (n <= most) return `${n} of ${most}`;
-  return `${n} · no more ${Object.values(base.lots).some((t) => t.id === 'homes') ? 'till Homes are fixed' : 'without Homes'}`;
+  return `${n} · no more ${Object.values(base.lots).some((t) => t.id === id) ? fixed : without}`;
 }
 
 /** What may be bought for the empty place `at`, of what is sold. */
@@ -116,10 +128,25 @@ function offers(progress, at) {
   }).sort((a, b) => tryAct(progress.base, a.act).cost - tryAct(progress.base, b.act).cost);
 }
 
-/** The panel for what is picked: `{ title, hits, sub, line, then, rows, broken, buttons, note }`. */
+/** What sets a defending ship apart: its hull. */
+function shipLine(id) {
+  const more = Math.round(100 * (SHIPS[id].hull - 1));
+  return `${SHIPS[id].role}.${more ? ` ${Math.abs(more)}% ${more > 0 ? 'more' : 'less'} hull than a ${SHIPS.wayfarer.name}.` : ''}`;
+}
+/** The ships on sale for the base: those the dock would show you, cheapest first. */
+const shipOffers = (progress) => listedShips(progress).filter((id) => Object.hasOwn(SHIP_PRICES, id)).sort((a, b) => SHIP_PRICES[a] - SHIP_PRICES[b]).map((id) => ({
+  id, name: SHIPS[id].name, hits: hitsOf(id), line: shipLine(id), ...button(progress, { do: 'buy', at: 'ship', id }, 'Buy'),
+}));
+/** A line that goes to the thing at `at`, with its Fix while it is broken. */
+const lineOf = (progress, at, name, readOnly) => {
+  const t = thingAt(progress.base, at);
+  return { at, id: t.id, name, broken: Boolean(t.broken), ...(readOnly || !t.broken ? {} : button(progress, { do: 'fix', at }, 'Fix')) };
+};
+
+/** The panel for what is picked: `{ title, hits, sub, line, then, rows, list, buttons, note }`. */
 function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, foe) {
   const { base } = progress;
-  const panel = { title: '', hits: null, sub: '', line: '', then: '', rows: [], broken: [], buttons: [], note: '' };
+  const panel = { title: '', hits: null, sub: '', line: '', then: '', rows: [], list: [], buttons: [], note: '' };
   if (move) return { ...panel, title: `Move the ${nameOf(base, move)}`, sub: 'Pick a lit spot. Esc keeps it where it is.' };
   if (!pick) {
     const coming = foe && { line: `The ${SIDES[foe.by].short} is coming. ${foe.drops ? `${foe.drops} dropships.` : ''}`.trim(), note: 'Esc goes back to the choices.' };
@@ -128,7 +155,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
       ...panel,
       title: broken.length ? `${broken.length} ${broken.length === 1 ? 'thing is' : 'things are'} broken` : BASE_NAME,
       sub: broken.length || readOnly ? '' : 'Pick a place to build.',
-      broken: broken.map((at) => ({ at, id: thingAt(base, at).id, name: nameOf(base, at), ...(readOnly ? {} : button(progress, { do: 'fix', at }, 'Fix')) })),
+      list: broken.map((at) => lineOf(progress, at, nameOf(base, at), readOnly)),
       note: base.fell ? `The ${SIDES[base.fell].short} will not be back for ${counted(base.quiet, 'sector', 'sectors')}.` : '',
       ...coming,
     };
@@ -147,6 +174,12 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
         buttons: readOnly ? [] : [button(progress, { do: 'buy', at: pick }, 'Armour')],
       };
     }
+    if (kind === 'ship') {
+      return {
+        ...panel, title: 'Defending ships', sub: roomLine(base, 'ships'), line: SHIPS_LINE, rows: readOnly ? [] : shipOffers(progress),
+        list: base.ships.map((s, i) => lineOf(progress, `ship${i}`, `${SHIPS[s.ship].name} ${ROMAN[s.level]}${s.broken ? ', broken' : ''}`, readOnly)),
+      };
+    }
     const rows = readOnly ? [] : offers(progress, pick);
     return {
       ...panel, title: kind === 'lot' ? 'Empty lot' : 'Empty spot', sub: kind === 'lot' ? 'Building lot' : zoneOf(pick), rows,
@@ -154,8 +187,9 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
     };
   }
   const out = {
-    ...panel, title: nameOf(base, pick), hits: hitsOf(t.id), line: THINGS[t.id][1],
+    ...panel, title: nameOf(base, pick), hits: hitsOf(t.id), line: kind === 'ship' ? shipLine(t.id) : THINGS[t.id][1],
     sub: [t.broken && 'Broken', `Level ${ROMAN[t.level]}`, zoneOf(pick)].filter(Boolean).join(' · '),
+    list: kind === 'ship' ? [{ at: 'ship', id: 'hangar', name: 'All defending ships', broken: false }] : [],
   };
   if (readOnly) return out;
   if (t.broken) {
@@ -185,6 +219,15 @@ function place(at, x, z, kind, base, ui, lit) {
   };
 }
 
+/** The defending ships' one place: how many there are on it, and whether one is broken. */
+function shipsPlace(base, ui) {
+  const n = base.ships.length, broken = base.ships.filter((s) => s.broken).length;
+  return {
+    ...place('ship', ...SHIPS_AT, 'ship', base, ui, []), id: n ? base.ships[0].ship : null, count: n, broken: broken > 0, on: placeOf(ui.pick) === 'ship', next: placeOf(ui.next) === 'ship',
+    label: ['Defending ships', roomLine(base, 'ships'), broken && `${broken} broken`].filter(Boolean).join(', '),
+  };
+}
+
 /** The middle of section `n`'s longest side, clear of the corner its gun stands on. */
 function middleOf({ sides }) {
   const [a, b] = sides.map(sideOf).sort((p, q) => long(q) - long(p))[0];
@@ -208,11 +251,12 @@ export function baseMapModel(progress, asked = {}, { readOnly = false, foe = nul
   const every = fixAll(base), some = tryAct(base, { do: 'fixAll' }, progress.credits);
   return {
     top: {
-      defences: defencesLine(base),
+      defences: roomLine(base, 'defences'),
+      ships: roomLine(base, 'ships'),
       yard: yardLine(base),
       fixAll: !readOnly && every.keys.length ? { act: { do: 'fixAll' }, label: 'Fix all', price: scoreText(every.cost), short: !some.ok, why: some.ok ? '' : whyText(some.why), ok: some.ok } : null,
     },
-    places: [...spots, ...lots, place('tower', 0, 0, 'tower', base, ui, lit)], walls, panel: panelOf(progress, ui, readOnly, foe),
+    places: [...spots, ...lots, place('tower', 0, 0, 'tower', base, ui, lit), shipsPlace(base, ui)], walls, panel: panelOf(progress, ui, readOnly, foe),
   };
 }
 

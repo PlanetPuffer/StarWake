@@ -30,7 +30,7 @@ import { INTERCEPT_TIME } from '../sim/intercept.js';
 import { PLAY_TIME } from '../sim/voyage.js';
 import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
-import { THINGS } from './basemodel.js';
+import { thingName as nameOfThing } from './basemodel.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
 
@@ -78,7 +78,7 @@ export const SWARM_SAYS = Object.freeze({
 const swarmSays = (what, sim, tone = 'plain') => ({ news: news(tone, SWARM_SAYS[what][(sim.boss?.look ?? 0) % SWARM_SAYS[what].length], { key: `swarm ${what}` }) });
 
 /** What of your base has broken, by name, or counted past two. */
-const thingName = ({ at, thing }) => (thing === 'wall' ? `WALL ${at.slice(4)}` : THINGS[thing][0].toUpperCase());
+const thingName = ({ at, thing }) => (thing === 'wall' ? `WALL ${at.slice(4)}` : nameOfThing(thing).toUpperCase());
 const brokenAt = (all) => (all.length > 2 ? `${all.length} THINGS BROKEN` : `${all.map(thingName).join(', ')} BROKEN`);
 
 /** `seconds` as the HUD's clock, rounded up: '2:30', '0:07'. */
