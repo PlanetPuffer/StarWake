@@ -72,6 +72,8 @@ export const chapterDue = (voyage, out = CHAPTERS_OUT) => (voyage && voyage.hear
 export const roadLit = (voyage) => (voyage?.done ?? 0) >= 1;
 /** Whether the repair drones know you for a friend in `voyage`: the second done, the living hull's wound shut. */
 export const dronesTame = (voyage) => (voyage?.done ?? 0) >= 2;
+/** Whether the two warships of the standoff parted in peace in `voyage`: the third done. */
+export const peaceKept = (voyage) => (voyage?.done ?? 0) >= 3;
 
 /** What Encounters says besides of `id`, as far as the story is known in `voyage`: a line each, in order. */
 export const storyNotes = (id, voyage) => (NOTES[id] ?? []).filter((n) => (voyage?.heard ?? 0) >= n.heard && (voyage?.done ?? 0) >= n.done).map((n) => n.text);

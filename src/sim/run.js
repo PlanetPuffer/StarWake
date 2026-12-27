@@ -25,7 +25,7 @@ import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { offerStory } from './storycard.js';
 import { crewsMend } from './storyrelics.js';
-import { bankVoyage, dronesTame, launchVoyage, roadLit, voyageAfter, voyageHere } from './voyage.js';
+import { bankVoyage, dronesTame, launchVoyage, peaceKept, roadLit, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
@@ -1193,6 +1193,7 @@ export function sectorOptions(run, { biome = null, walker = null } = {}) {
       ...(voyage && { voyage }),
       ...(roadLit(run.voyage) && { lit: true }),
       ...(dronesTame(run.voyage) && { tame: true }),
+      ...(peaceKept(run.voyage) && { kept: true }),
       ...(crewsMend(run.voyage) && { mends: true }),
       ...(run.voyage?.said && { said: run.voyage.said }),
     },
