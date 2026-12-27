@@ -51,11 +51,12 @@ const jumping = () => g.ai.mode === 'jump';
 
 export const SCENES = {
   pinned: {
-    words: 'Hold it under steady fire, and it looks for a way out', seconds: 11, seat: true, set: () => stage(),
+    words: 'Hold it under steady fire, and it looks for a way out', seconds: 10, seat: true, set: () => stage(),
     fly() {
       if (t > 3.2 && !seen && g.ai.mode === 'run') enough();
       if (jumping() && seen === null) { seen = false; say('Its lights run in: it is about to jump'); }
       if (seen === false && !jumping()) { seen = t; say('It is out beside you, slow and soft. Turn on it!'); }
+      if (seen && t - seen > 2.6) say('');
       hunt(45, seen && t - seen < 0.35 ? 0 : 0.055, true);
     },
   },
@@ -74,7 +75,7 @@ export const SCENES = {
     eye: () => (look ? look.clone().sub(f.position).multiplyScalar(0.12).add(f.position).add(v(0, 24, 0)) : mine(-side * 45, 26, 40)), at: () => look ?? at(),
   },
   broken: {
-    words: 'Hit it hard in that moment and the jump breaks', seconds: 9, seat: true, set: () => stage(110),
+    words: 'Hit it hard in that moment and the jump breaks', seconds: 7.5, seat: true, set: () => stage(110),
     fly() {
       if (t > 2 && !seen && g.ai.mode === 'run') { enough(); }
       if (jumping() && !seen) { seen = t; slow(0.4); }
@@ -93,10 +94,10 @@ export const SCENES = {
       g.ai.tail.way.copy(nose());
     },
     fly() { t += 1 / 60; const a = 1.1 * t; point(f.position.clone().add(v(Math.sin(a), 0.25 * Math.sin(a * 0.7), -Math.cos(a)))); f.velocity.lerp(nose().multiplyScalar(60), 0.08); },
-    eye: () => f.position.clone().add(at()).multiplyScalar(0.5).add(v(30, 95, 60)), at: () => f.position.clone().add(at()).multiplyScalar(0.5),
+    eye: () => f.position.clone().add(at()).multiplyScalar(0.5).add(v(30, 95, 60)), at: () => f.position.clone().lerp(at(), 0.7).add(v(0, -12, 0)),
   },
   empty: {
-    words: 'Its tank empty, it cannot jump: it is yours', seconds: 8, seat: true, set: () => stage(130, { steady: 9 }),
+    words: 'Its tank empty, it cannot jump: it is yours', seconds: 7, seat: true, set: () => stage(130, { steady: 9 }),
     fly() { g.flight.boost = Math.min(g.flight.boost, 30); g.ai.pin.hits.fill(0.02 * g.dmg.hullMax); hunt(45, 0.12, true); },
   },
 };
