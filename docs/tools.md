@@ -237,6 +237,7 @@ whole. Each tool's own header says more.
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
+- `npm run film -- gas-giant-fight <out folder>`: a sector's surface over the gas giant from your seat: the works struck, hiding in the cloud, too deep and the climb, a bolt, the gate.
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).

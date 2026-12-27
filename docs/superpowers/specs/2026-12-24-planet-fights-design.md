@@ -36,7 +36,7 @@ Still to be asked:
 - **Targets** are 4 to 6 of a generator, a flak gun, a hive, a missile battery (from sector 3) and a beam tower (from 6), 6 to 10 in a city. Optional defences guard them.
 - **Fliers** are the same raiders and creatures space has at that sector, less the ones that make no sense there (`surfaceMix`; no creatures in a city, the Bloom's own over its planets). `directSurface` sends a group every 6 to 10 seconds, sooner while a radar stands, until the targets are down. At most eight enemies fly at once (a few more in a squadron, border or Bloom sector). Nothing in the air belongs to the planet.
 - Each biome has one landmark and most have one hazard. A third of the surfaces from sector 5 have a convoy; oceans never do.
-- A gas giant can be seen from space but not landed on.
+- A gas giant can be seen from space but not landed on *(until step 14)*.
 
 ## 1. Mini-bosses
 
@@ -635,3 +635,24 @@ heat, a real fight over it.
 
 **Given up for the cost:** the cloud is drawn at 0.29 of the screen's width on High (0.36 on Low, with fewer steps), so its finest edges are
 soft, and softer still for a moment in a quick turn; the works take no shade from the cloud, and the lighters cast none on it.
+
+## Built: step 14, the gas giant's rules
+
+From sector 5, one planet in eight of the five wild kinds is a gas giant: its map symbol and route card say so. The draw comes after all the
+others, and a test holds every other planet to what it was. Rules in `src/sim/gasgiant.js`, lightning in `src/sim/hazards.js`.
+
+- **The works** are solid to ships, shots and steering, and sway. The sector's 4 to 6 targets stand on the decks' seats, shared out so that no
+  works has more than one more than another; its guards take the seats left: six as a rule, where other planets have 6 before sector 6 and 9 from it.
+  There is no room for more. Rocket carriers and repair rigs never come: they drive, and a deck has no room to.
+- **The cloud's level** is the ground for everything but you, your squadron's shots and your flares. An enemy's shots and missiles end in it, wrecks sink in it,
+  and squadmates steer above it as enemies do; one pushed under is lifted out unhurt.
+- **Down in it** as designed: 60 free, then the alarm and "Too deep. Climb." in the comms, 4 hull a second after two seconds, 12 below 160, turned up at 220.
+  The pressure goes past the shield. The settled picture alone did not tell up from down, so the light now comes from above: from 40 down
+  it is brighter over you and darker under.
+- **Lightning:** one bolt at a time, a rest of 4 to 8 seconds between. Half are laid where you are heading, within 40; the rest 90 to 420 round you. Your view's
+  own storms make way for it. A place within 150 of a works is never picked.
+- **Left out:** walkers, convoys, landmarks, props, hives, creatures, domes, weather, signs of war and points for low flight.
+- **Never** a city, an alien world, a planet the Bloom holds or fights for, or a Bloom pilot's own ground.
+- **For the sky fortress:** `sim.solidHulls` takes any thing with `hull` and `flight`; `createWorks(...).stand` carries a gun on a moving deck.
+
+GAS_FIGURES

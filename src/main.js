@@ -80,7 +80,7 @@ import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLeve
 import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
-import { bloomHeld, fillTerritory } from './sim/territory.js';
+import { alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
@@ -1585,9 +1585,9 @@ function debugSurface() {
   buildSector({ biome });
 }
 
-/** Debug: this sector's surface leg over a gas giant, whatever its planet is; L goes on to the next kind of ground. */
+/** Debug: this sector's surface leg over a gas giant, whatever its planet is, but where every planet is alien (no run has one there); L goes on to the next kind of ground. */
 function debugGasGiant() {
-  if (!sim.player.alive) return;
+  if (!sim.player.alive || alienWorld(run.territory, run.side)) return;
   run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   buildSector({ biome: GAS });
 }
