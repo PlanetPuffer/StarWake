@@ -14,10 +14,13 @@ design is pretty cool." So its look and its five stages stay, and **its sixteen 
 to throw that around". Offered two with the horns rooted in the ring, A (the cuts) and B (a hand that closes on you), and the throw in Let go without the flight home: "Let's do A. And yeah drop
 the flying back." So **attack 10 is now the cuts, chosen; in attack 11 the thrown ship never comes back; the other fourteen are kept.**
 
+*(Owner, 27 December 2026, on that film)* "Yeah shoot it off - drift, then flies back for a bit. This boss should be very difficult. Add another alternative to the barrel where instead of the outside barrel, it can
+alternate and shoot the filled barrel, is that making sense?" So **the barrel has a second form, a horn you shot off does fly home, and the boss is to be very difficult.**
+
 This replaces "there is no boss" in `2026-12-23-starwake-story-design.md`, Part 3, "The last sector". Only the sentences above, and what they choose, are the
 owner's. **Everything else is a proposal, not yet approved.** Every number is a starting value for a build to measure; where a figure was
 measured it says so. Pictures: `docs/mockups/starwake-boss/` (`design.jpg` its look, `attacks.jpg` its attacks; the models are in `gate.js` and `swallowed.js`, the
-attacks in `attackscenes.js`). The films: `npm run round -- docs/mockups/starwake-boss/attacks.js <out> --film`, and `design.js` for how it changes from stage to stage.
+attacks in `attackscenes.js`). The films: `npm run round -- docs/mockups/starwake-boss/attacks.js <out> --film`, `barrel.js` for the barrel alone, and `design.js` for how it changes from stage to stage.
 
 ## The fight in short
 
@@ -73,7 +76,7 @@ remember it by. *Numbers are first values: how fast it comes, what it takes of a
 | 1 | 1 | **The wall** (great) | Fire out of every seam of its face; all before it | The seams light from the middle out, but on one arc, which stays asleep: 1.7 s | One wall of fire as wide as the ring, open in a slice before the sleeping arc. The slice turns as the ring rolls: be in it | 430 a second; the slice 31 degrees wide, turning 17 a second; 35% |
 | 2 | 1 | **The pinwheel** | Its rim engines; all | They swing out and whiten, 1.1 s | Six long arms of fire, a wheel twice its size. Turn with it, between two, or leave its plane | Out to 1,700; one turn in 7 s; 12 a second in an arm |
 | 3 | 1 | **The lid** | Fire off its whole rim; you, or a squadmate | It comes flat over you, its rim lights, 1.2 s | Fire falls from the rim all round, a bell as wide as it is. Dive out under the hem | Shut in 3.3 s, 1,300 deep; 30% through it |
-| 4 | 2 | **The barrel** | Fire out of the rim of its hole; whoever is before it | Six guns light, rings of thin light draw where it will be, 1.2 s | A hollow barrel of fire, and none inside. Fly up it at the bare eye, or be right outside | 600 across, 2,350 long, for 5 s; it sways; 15 a second in its wall |
+| 4 | 2 | **The barrel**, hollow or filled | Fire out of the rim of its hole, or out of the whole hole; whoever is before it | *Hollow:* its six guns light green, and rings of thin light draw where the wall will be, 1.2 s. *Filled:* no rings; its green eye turns to white and orange light that fills the hole, 2 s | *Hollow:* a barrel of green fire, and none inside. Fly up it at the bare eye, or be right outside. *Filled:* the middle burns, in great rolls of orange fire. Be outside it | *Hollow:* 600 across, 2,350 long, for up to 5 s; it sways; 15 a second in its wall. *Filled:* 380 across, as long, for 1.8 s, a third as thick for its first moment; 30 a second in it |
 | 5 | 2 | **The door** (great) | Itself, its face ablaze, and its six petals; you | The face takes fire, the rim goes green, 1.6 s | It comes over you and the door shuts: through it, or wide of it. Caught, you are thrown out behind, never held | 560 a second; the door shut 0.6 s after it passes; 40% from the face, 20% from the petals |
 | 6 | 2 | **The old war** | The great guns of the swallowed ships, each at the other two; all | A thin line from each to each, 1.2 s | They still fight each other, across you: three rivers of fire make a triangle that turns. Stay between them, or outside | Four seconds; 8% a shell |
 | 7 | 2 | **The slot** | The Hegemony ship's time fuses; you, or a squadmate | Two flat grids of lines, 1.1 s | A floor of flak and a ceiling of it, and a slot between that narrows and tilts. Fly it wing to wing, or out by its end | 2,300 wide; 460 high to 124 in 2.2 s; 10% a burst |
@@ -86,6 +89,11 @@ remember it by. *Numbers are first values: how fast it comes, what it takes of a
 | 14 | 5 | **Wreck to wreck** | The heart itself, twice; you, then whoever last hit it | The wreck it goes for lights, and a lane as wide as itself, 1 s | It leaps from one of its dead arcs to the next. Out of the lane, whichever side | 2,700 long in 0.95 s; 40% |
 | 15 | 5 | **The flower** | Six petals of fire out of its own six; all | The petals light at the root, 0.9 s | They rise, curl over and come down all round it. Go in close, not away; or out by a dark gap | 2,600 wide in 2.1 s; 15 a second |
 | 16 | 5 | **Whole again** (great) | Its dead ring: every arc it has left, from all over the sky, once, at its last quarter; all | A circle is drawn where the ring will shut, 2.7 s | For a breath it is the ring again; then it bursts. Get out by the front or the back, and keep going; or by the gap of a ship it threw | Shut at 3.6 s, bursts at 4.9; 40% from an arc, 30% from the burst, which dies 1,700 out |
+
+**The barrel's two forms** are one attack, and it alternates: hollow, filled, hollow. One may follow the other at once, so you go in and then out. The hollow wall always goes out first, from its root, before the filled one comes, so the way out is never shut:
+the eye takes light as the wall dies, 2 s before the fire. From the very middle that is a turn and some 200 to go, which 130 a second does (boosting; without it, start from nearer the wall). *To measure: the slowest stock ship, and whether hugging the wall, between
+the two, is too safe a place; the sway is meant to spoil it.* Shape and colour both tell them apart: rings and green, or a full bright hole and orange. It is no beam of the Dreadnought's or the Maelstrom's: it never sweeps, and it is
+fire that rolls out in lumps and bends as it stands.
 
 **What Let go costs it.** Every throw spends one of its own three warships for good: her great guns, her arc of the ring and her share of its fire. It has three, so it can do it three times and no more, and
 stage 4 (1:45) has room for them 35 s apart. The gap she leaves never closes. After it the millstones have a hole a third of a wheel wide, one more way out, and after the third throw there is no outer wheel and no
@@ -117,7 +125,7 @@ The hull's three rules, and no other boss has them.
 |---|---|---|
 | **Close the wound** | A great gun, horn, bow or hood shot off leaves a gap lit red, soft: half as much harm again. Plates close over it from both ends in 40 s, and the part is back at half strength, once and no more | Shoot the gap; any hit holds the plates still for 3 s. Or leave it and shoot elsewhere |
 | **Keep them warm** | Kindness that harms: the lid, the barrel and the door close round you | Out under, or go on through |
-| **Leave nobody outside** | A horn or bow shot off drifts for 6 s, lights its engines and flies home along a line drawn for all to see. Its dead ring comes home too, once, for Whole again. The horns that slash never leave it, and a ship it throws never comes back | Keep off the line, or shoot it: what dies on its way never comes back |
+| **Leave nobody outside** | A horn or bow you shot off drifts for 6 s, lights its engines and flies home along a line drawn for all to see. Its dead ring comes home too, once, for Whole again. The horns that slash never leave it, and a ship it throws never comes back | Keep off the line, or shoot it: what dies on its way never comes back |
 
 **Mending never shuts a ship out.** Its hull comes back only after 8 s in which nobody has hit it (the Starwake's own rule), 0.3% a second, and
 never past the last stage's mark. So one hit in every 8 s, from any gun, holds all of it.
@@ -170,6 +178,8 @@ down the road, and you fly out along them with the wake behind you for the first
 | Average | 2 to 3 |
 | Strong | about 10 |
 
+*(Owner, 27 December 2026)* "This boss should be very difficult"; of the story's missions, "it shouldn't be a simple match". The three targets above stand as what that means, until a build is flown.
+
 - **10 to 12 minutes** for a win. Losing costs that run only, and the last sector is offered again in the next.
 - **Lost to what can be learned.** Every attack has one warning and one way out that never change; order varies, shape does not. At most two aimed
   attacks at you at once, never both from behind. No single hit takes more than 40% of a stock ship from full.
@@ -197,8 +207,8 @@ About ten draws in instances, in the Bloom's paint and the two navies'. **Far of
 guns. No capital ship of either navy is drawn beside it, only their fighters, eight at most. Two dangers: the green light in the hole is see-through and fills the screen as you go through, so it
 must fade within 60 of your eye, as the wake does; and three capital ships' worth of small parts are drawn at once. Nothing cuts into anything else as it opens, unfolds or breaks (`modelcheck`: clean). `npm run gpuframe` before any fight is built.
 
-**Its fire is not measured either.** In the film a sheet of fire is drawn with a costly noise and several lie one behind another over the whole screen (the wall two, the slot six, the barrel two from
-within). The game needs a cheap one, a scrolled picture in place of the noise, two sheets deep at most, and `npm run gpuframe` on the wall, the slot and the barrel before any other.
+**Its fire is not measured either.** In the film a sheet of fire is drawn with a costly noise and several lie one behind another over the whole screen (the wall two, the slot six, the hollow barrel two from
+within, the filled one three). The game needs a cheap one, a scrolled picture in place of the noise, two sheets deep at most, and `npm run gpuframe` on the wall, the slot and the barrel before any other.
 
 **What fresh eyes said.** Readers saw only pictures, mixed with the Crescent, the Hive-ark, the Bastion and the Talon. After the second round: a wheel with "turrets and scraps" in it, a doughnut
 behind, stages 1 and 2 told apart by light alone. For the third, the ships were drawn whole and large, and two more fresh readers looked. The first knew the fleets (the ships 80 to 95% sure) but
@@ -209,7 +219,7 @@ Crescent's 8. Mended after it and **not read again**: green film over the petals
 that ran round the rim lowest; its hardest word: "with no player in view, many of these are things happening far away, not attacks on you". So all but a few moments are now seen from behind your ship, three attacks
 were replaced (the lid, the slot, the geysers) and the rest of the lowest drawn again. The second: let go, the rope, the old war, the door, the millstones, the geysers, the wall, the barrel, the pinwheel, the lid, whole
 again, the scythes (since replaced), the flower, the cartwheel, wreck to wreck, the slot. The last four were mended after it (solid floors of fire for the slot, a lane kept in view for the leap, a fan of fire behind
-each spoke, dark gaps between the petals), and a circle drawn for whole again: **not read again**. Nobody fresh has read the cuts, or the ship that breaks up after Let go.
+each spoke, dark gaps between the petals), and a circle drawn for whole again: **not read again**. Nobody fresh has read the cuts, the filled barrel, or the ship that breaks up after Let go.
 **What may still fail:** asleep, nobody guesses the ships; from the side it is a crowd of great lumps; its horns look a little like claws.
 
 ## The wrecks not chosen
@@ -224,6 +234,6 @@ end. Both are drawn and written up in full in this file's first version (commit 
 3. Is the Starwake itself, after the five stages, right? *Pick: yes.* It makes the ship yours by beating it and not by finding it.
 4. Lost in the duel, does the next try start at the Gate again? *Pick: yes*, as the hardest fight in the game; the softer way keeps the duel for you.
 5. Does your wing stay out of the duel? *Pick: yes*, and only there.
-6. Are 0, 2 to 3 and 10 wins in 20 the hardness you mean?
-7. A horn or bow **you** shot off still drifts for 6 s and flies home (Leave nobody outside). Should it, now that nothing else flies back but the dead ring? *Pick: no.* It is lost, and Close the wound grows
-   a weaker one in its place; then nothing the owner called cheesy is left. Left as it was until you say.
+
+**Answered:** the hardness: "very difficult", so 0, 2 to 3 and 10 wins in 20 stand as the target for now. A horn or bow you shot off: "drift, then flies back for a bit", so it drifts for 6 s, flies home, and can be shot
+on its way, as designed *(my reading of "for a bit")*.

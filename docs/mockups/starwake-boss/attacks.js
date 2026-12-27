@@ -9,12 +9,12 @@ import { filmOf, pictureOf, setOf } from './scenes.js';
 export const MODELS = [setOf(ATTACKS), FX, GATE, HEART_BARE, LOOSE];
 
 const STAGES = ['Asleep', 'Awake', 'Unfolded', 'Broken', 'The heart'];
-/** [stage, scene, name, line, the seconds of it that are filmed, the second its picture on the sheet is of]; the five that are the pictures of their stages run long. */
+/** [stage, scene, name, line, the seconds of it that are filmed, the second its picture on the sheet is of, or its pictures by name]; the five that are the pictures of their stages run long. */
 const LIST = [
   [1, 'wall', 'The wall', 'One slice of it stays open. Fly through', [0.5, 5.5], 3.7],
   [1, 'pinwheel', 'The pinwheel', 'Six arms of fire. Turn with them', [0.4, 4.4], 2.3],
   [1, 'lid', 'The lid', 'Fire falls from its rim. Out under it', [0.5, 4.7], 2.1],
-  [2, 'barrel', 'The barrel', 'Fire all round. Inside it is clear', [0.5, 5.2], 4.2],
+  [2, 'barrel', 'The barrel', 'Hollow: stay inside. Then its eye fills: get out', [0.5, 7.4], { 'The barrel, hollow': 2.9, 'The barrel, filled': 6 }],
   [2, 'door', 'The door', 'Its face burns. Be through before it shuts', [0.5, 5.9], 3.3],
   [2, 'oldwar', 'The old war', 'Its swallowed ships fight on. Keep between them', [0.4, 4.4], 2.6],
   [2, 'slot', 'The slot', 'Flak above, flak below. Fly the slot', [0.4, 4.6], 3],
@@ -36,9 +36,9 @@ const BLASTS = {
   spring: [[2.05, [420, -160, 1050], 34], [4.0, [-900, 100, -1450], 34]],
   whole: Array.from({ length: 6 }, (_, i) => [3.6 + 0.04 * i, [410 * Math.cos(i * 1.05), 410 * Math.sin(i * 1.05), -450], 14]),
 };
-const picture = ([, scene, name, , , at]) => ({ label: name, ...pictureOf(ATTACKS, scene, at) });
+const pictures = ([, scene, name, , , at]) => Object.entries(typeof at === 'number' ? { [name]: at } : at).map(([label, when]) => ({ label, ...pictureOf(ATTACKS, scene, when) }));
 /** Two pictures to a row, `n` attacks of a stage. */
-const rows = STAGES.flatMap((title, i) => { const own = LIST.filter(([s]) => s === i + 1); return own.flatMap((_, j) => (j % 2 ? [] : [{ ...(j === 0 && { title: `Stage ${i + 1}. ${title}` }), height: own.length - j === 1 ? 560 : 392, font: 36, shots: own.slice(j, j + 2).map(picture) }])); });
+const rows = STAGES.flatMap((title, i) => { const own = LIST.filter(([s]) => s === i + 1).flatMap(pictures); return own.flatMap((_, j) => (j % 2 ? [] : [{ ...(j === 0 && { title: `Stage ${i + 1}. ${title}` }), height: own.length - j === 1 ? 560 : 392, font: 36, shots: own.slice(j, j + 2) }])); });
 
 export const ROUND = {
   place: 'space', sky: ['blue', 2.1], rows,

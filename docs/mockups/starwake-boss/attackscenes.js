@@ -48,6 +48,14 @@ const tip = (o, s, i) => ofArc(o, s, i, bowPoint(i, s));
 /** Three crossed ways: along `d`, as near `up` as can be, and the third. */
 const frame = (d, up) => { const X = new THREE.Vector3(...d).normalize(), Y = new THREE.Vector3(...up).addScaledVector(X, -X.dot(V.fromArray(up))).normalize(); return new THREE.Matrix4().makeBasis(X, Y, new THREE.Vector3().crossVectors(X, Y)); };
 const V = new THREE.Vector3(), BOW = [0.68, 0.73, 0], DECK = [0.62, -0.58, -0.52];
+// ---- The barrel: hollow, then filled ----
+/** The hollow fire comes at `from` and is shut off at `shut`; the hole takes light at `fills`, its fire comes at `fire`, `wide` from its middle, and is over at `ends`. */
+const BARREL = { from: 1.2, shut: 3.5, fills: 3.3, fire: 5.3, ends: 7.1, wide: 190 };
+/** The middle of the barrel, `z` along, at second `q`: it sways as it stands. */
+const barrelMid = (z, q) => { const v = clamp((z + 1450) / 2300); return [150 * v * Math.sin(q * 0.8 + v * 2), 110 * v * Math.cos(q * 0.65 + v * 1.7), z]; };
+const BARREL_Z = (q) => 560 - 270 * Math.min(q, 2.6) - 110 * Math.max(0, q - 2.6), OFF = way([[0, [30, 30, 0]], [1.6, [-20, -30, 0]], [2.9, [26, 20, 0]], [3.6, [-10, 12, 0]], [4.5, [-138, 48, 0]], [5.5, [-288, 92, 0]], [6.3, [-396, 124, 0]], [7.8, [-520, 160, 0]]]);
+/** You: up the middle of the hollow one, then out to the side before the middle burns. */
+const INSIDE = (q) => add(barrelMid(BARREL_Z(q), q), OFF(q));
 // ---- The cuts: three horns, three slashes ----
 /** Its slashes: the arc whose horn it is, when it swings (after 0.95 s of winding back), the way it goes across your sky, and who for. */
 const CUTS = [{ arc: 1, at: 1.15, across: [0.84, -0.54, 0], whom: (q) => WEAVE(q) }, { arc: 3, at: 2.1, across: [-0.86, -0.5, 0], whom: (q) => lerp(WEAVE(q), WING[0](q), 0.4) }, { arc: 5, at: 3.05, across: [0.2, -0.98, 0], whom: (q) => WEAVE(q) }];
@@ -116,15 +124,26 @@ export const ATTACKS = {
     return chase(path, t, { far: 44, up: 9, to: [0, mix(330, -560, ease((t - 1.6) / 1.6)), -1500], w: 0.75, shake: 2.5 * Math.exp(-((t - 3.8) ** 2) * 5) });
   },
   // ---- 2. Awake ----
-  barrel(t, things, fx) { // fire stands out of the rim of its hole, a hollow barrel of it; inside there is none, and the way to its eye
-    const o = { at: [0, 0, -1700], yaw: Math.PI }, s = { spin: 0.3 + 0.3 * t, wake: 1, door: 1 }, g = clamp(t / 1.2), reach = 2350 * ease((t - 1.2) / 0.8), mid = (z) => { const v = clamp((z + 1450) / 2300); return [150 * v * Math.sin(t * 0.8 + v * 2), 110 * v * Math.cos(t * 0.65 + v * 1.7), z]; };
+  barrel(t, things, fx) { // hollow first: fire stands out of the rim of its hole, and inside there is none; then filled: its eye takes light, and the middle burns
+    const o = { at: [0, 0, -1700], yaw: Math.PI }, s = { spin: 0.3 + 0.3 * t, wake: 1, door: 1 }, { from, shut, fills, fire, ends } = BARREL, long = 2350, g = clamp(t / from) * (1 - ease((t - shut) / 0.4)), full = ease((t - fills) / (fire - fills - 0.25)) * (1 - ease((t - ends) / 0.4));
     gate(things, fx, o, s, { t, light: 1.1 }); for (let i = 0; i < N; i++) put(fx, 'glow', [ofArc(o, s, i, arcAt(mouthOf(i))), 90 * g, LIME, 1.4 * g]);
-    if (t < 1.3) for (let q = 0; q < 12; q++) { const z = -1450 + 200 * q, c = mid(z); for (let i = 0; i < 24; i++) put(fx, 'line', [add(c, ring(300, (i / 24) * TAU, 0)), add(c, ring(300, ((i + 1) / 24) * TAU, 0)), 1.4, LIME, 0.5 * g]); }
-    if (reach > 1) for (const [r, k, salt] of [[300, 1, 0], [330, 0.4, 4]]) put(fx, 'fire', { hex: JADE, k: k * (t < 1.9 ? 0.8 : 0.62), grain: 3.2, cells: 20, salt, rows: range(40, (q) => { const v = q / 39, c = mid(-1450 + reach * v); return range(41, (i) => { const a = (i / 40) * TAU; return [...add(c, ring(r * (1 + 0.03 * Math.sin(a * 5 + q * 0.7 - t * 9)), a, 0)), (v > 0.97 ? 0 : 1) * (0.75 + 0.5 * Math.max(0, Math.sin(q * 0.55 - t * 15)))]; }); }) });
-    const path = (q) => { const z = 560 - 270 * q, v = clamp((z + 1450) / 2300); return [150 * v * Math.sin(q * 0.8 + v * 2) + 60 * Math.sin(q * 2.1), 110 * v * Math.cos(q * 0.65 + v * 1.7) + 50 * Math.cos(q * 1.7), z]; };
-    const me = pilot(things, fx, path, t); if (t > 1.6) mine(fx, me, o.at, t, 1.8, 40); mate(things, fx, way([[0, [900, 300, 700]], [6, [760, 420, -700]]]), t, 2.4);
-    return t < 1.9 ? { eye: [1050 - 120 * t, 480, 1150], look: [60, 0, -560] } : chase(path, t, { far: 50, up: 11, to: o.at, w: 0.45 });
+    if (t < from + 0.1) for (let q = 0; q < 12; q++) { const c = barrelMid(-1450 + 200 * q, t); for (let i = 0; i < 24; i++) put(fx, 'line', [add(c, ring(300, (i / 24) * TAU, 0)), add(c, ring(300, ((i + 1) / 24) * TAU, 0)), 1.4, LIME, 0.5 * g]); }
+    const head = ease((t - from) / 0.8), tail = clamp((t - shut) / 0.75); // it goes out from the root, as it came
+    if (head > 0 && tail < 1) for (const [r, k, salt] of [[300, 1, 0], [330, 0.4, 4]]) put(fx, 'fire', { hex: JADE, k: k * (t < 1.9 ? 0.8 : 0.62), grain: 3.2, cells: 20, salt, rows: range(40, (q) => { const v = mix(tail, head, q / 39), c = barrelMid(-1450 + long * v, t); return range(41, (i) => { const a = (i / 40) * TAU; return [...add(c, ring(r * (1 + 0.03 * Math.sin(a * 5 + q * 0.7 - t * 9)), a, 0)), (q === 39 ? 0 : tail ? clamp(q / 9) : 1) * (0.75 + 0.5 * Math.max(0, Math.sin(q * 0.55 - t * 15)))]; }); }) });
+    if (full > 0) { // the hole fills with light, edge to edge, and spills over
+      for (const z of [-90, -210]) disc(fx, o, 0, 150 * full + 40, z, { hex: z < -100 ? GOLD : FIRE, k: 1.5 * full, t, salt: z, grain: 0.8, heat: (u) => 1.5 - 0.6 * u });
+      put(fx, 'glow', [on(o, [0, 0, -240]), 460 * full, FIRE, 1.1 * full * flicker(t)], [on(o, [0, 0, -240]), 190 * full, 0xffffff, 0.9 * full]);
+      for (let i = 0; i < 90; i++) { const v = (hash(i, 2) + t * (0.5 + 0.4 * hash(i, 3))) % 1; put(fx, 'ember', [add(barrelMid(-1450 + 1500 * v, t), ring(150 * hash(i, 4), hash(i, 5) * TAU, 0)), 3 + 3 * hash(i, 6), GOLD, 2.4 * full * (1 - v)]); }
+    }
+    const out = clamp((t - fire) / 0.7), gone = clamp((t - ends) / 0.6), swell = mix(0.35, 1, ease((t - fire) / 0.7));
+    if (out > 0 && gone < 1) for (const [share, hex, k, salt] of [[1, FIRE, 0.95, 0], [0.66, GOLD, 0.6, 5], [0.3, 0xffe0b0, 0.6, 9]]) put(fx, 'fire', { hex, k, grain: 2.6, cells: 9, salt, rows: range(56, (q) => { const v = mix(gone, out, q / 55), c = barrelMid(-1450 + long * v, t), lap = Math.max(0, 0.62 * Math.sin(v * 23 - t * 13) + 0.5 * Math.sin(v * 41.7 - t * 17 + 2) + 0.25 * Math.sin(v * 9.3 - t * 8)) ** 1.5, r = BARREL.wide * share * swell * mix(0.72, 1, clamp(v * 6)) * (0.86 + 0.24 * lap) * (out < 1 ? 1 + 0.5 * clamp((q - 48) / 6) * (1 - out) : 1); return range(41, (i) => { const a = (i / 40) * TAU; return [...add(c, ring(r * (1 + 0.09 * Math.sin(a * 3 + v * 16 - t * 6) + 0.05 * Math.sin(a * 7 - v * 40 + t * 9)), a, 0)), (q === 55 ? 0 : gone ? clamp(q / 13) : 1) * (0.72 + 0.55 * lap)]; }); }) }); // it comes in great rolls, one behind another, not as a beam
+    if (out > 0 && gone < 1) for (let i = 0; i < 160; i++) { const v = mix(gone, out, (hash(i, 7) + t * 0.9) % 1), a = hash(i, 8) * TAU + v * 3; put(fx, 'ember', [add(barrelMid(-1450 + long * v, t), ring(BARREL.wide * swell * (1 + 0.5 * hash(i, 9)), a, 0)), 3 + 4 * hash(i, 10), GOLD, 2.2]); }
+    const me = pilot(things, fx, INSIDE, t, t > 4.1 && t < 6.2 ? 1.5 : 0.8); if (t > 1.6 && t < 3.6) mine(fx, me, o.at, t, 1.8, 14);
+    mate(things, fx, (q) => add(barrelMid(BARREL_Z(q) - 70, q), lerp([70, 50, 0], [560, 420, 0], ease((q - 3.9) / 2.3))), t, 1.5); mate(things, fx, way([[0, [900, 300, 700]], [6, [760, 420, -500]], [8, [700, 460, -800]]]), t, 2.4);
+    return chase(INSIDE, t, { far: 50, up: 11, to: lerp(o.at, barrelMid(-1000, t), ease((t - 4.4) / 1)), w: mix(0.45, 0.94, ease((t - 3.4) / 0.8)), shake: 3.5 * during(t, fire + 0.2, ends - fire, 0.3) });
   },
+  /** The same from the side. */
+  barrelAside(t, things, fx) { ATTACKS.barrel(t, things, fx); put(fx, 'glow', [INSIDE(t), 42, 0xffffff, 0.9]); const u = ease(t / 8); return { eye: lerp([-1500, 430, 420], [-1420, 560, 260], u), look: [0, 0, -640] }; },
   door(t, things, fx) { // it comes over you with its face ablaze, and its door shuts as you go through
     const pass = 4.35, o = { at: [0, 0, mix(-2300, 120, clamp(t / pass)) + 420 * Math.max(0, t - pass)], yaw: Math.PI }, s = { spin: 0.2 + 0.4 * t, wake: 1, door: 1 - 0.62 * ease((t - 3.3) / 1.5) }, k = ease((t - 0.7) / 0.9);
     if (t > 4.6) s.door = Math.max(0, s.door - ease((t - 4.6) / 0.3));
