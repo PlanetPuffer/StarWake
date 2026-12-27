@@ -120,7 +120,7 @@ function stageBoss(sim, id, variant, phase) {
 export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout, tuning }) {
   const section = pilot ? 'Pilots' : SECTION.get(id);
   if (!section) throw new Error(`unknown encounter '${id}'`);
-  const flies = id === 'grazer'; // the one ship met only over a planet
+  const flies = id === 'grazer' || id === 'warden'; // the ships met only over a planet
   const onGround = section === 'Ground' || flies;
   const rocks = id === 'derelict' ? [{ pos: [0, 0, -DERELICT_AT], radius: SATELLITE_MIDDLE, satellite: variant.design }]
     : id === 'barbshell' ? [{ pos: [0, 0, -PERCH[0]], radius: PERCH[1] }] : [];

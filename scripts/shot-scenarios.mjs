@@ -2041,6 +2041,38 @@ const FIND_LANDMARK = (biome, kind) => ({ call: `(() => {
   }
   return 'FAIL: no ${kind} in 40 seeds';
 })()` });
+/** Down to a `biome` surface that a warden keeps a site of, the first of 40 seeds. */
+const FIND_WARDEN = (biome) => ({ call: `(() => {
+  const L = () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyL' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyL' })); };
+  const n = Math.max(8, starwake.run.sector);
+  for (let i = 1; i <= 40; i++) {
+    if (!starwake.jumpToSector(n, { twist: null, battle: null, capital: null, sectorSeed: i * 7919 })) return 'FAIL: jumpToSector refused';
+    for (let k = 0; k < 14 && starwake.sim.terrain?.plan.biome !== '${biome}'; k++) L();
+    const e = starwake.sim.enemies.find((o) => o.role === 'warden');
+    if (e) return 'a warden (' + e.side + ') at try ' + i;
+  }
+  return 'FAIL: no warden in 40 seeds';
+})()` });
+/** Your ship held `far` from the warden, `turn` degrees round from the line out from its site and `up` over it, facing it, till \`until\` of it (\`e\`, its mind \`a\`) holds, or 12 s; its shots do you no harm. */
+const BY_WARDEN = (turn, far, up, until = 'true', least = 60) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, e = sim.enemies.find((o) => o.role === 'warden');
+  if (!e?.alive) return 'FAIL: no warden';
+  const a = e.ai, out = Math.atan2(a.post.x - a.site.x, a.post.z - a.site.z) + (${turn} * Math.PI) / 180;
+  sim.invincible = true;
+  let k = 0;
+  for (; k < 720 && !(k >= ${least} && (${until})); k++) {
+    for (const o of sim.enemies) if (o.alive && !o.grounded && o !== e) o.alive = false;
+    const p = e.flight.position, x = p.x + Math.sin(out) * ${far}, z = p.z + Math.cos(out) * ${far};
+    f.position.set(x, Math.max(p.y + ${up}, sim.terrain.surfaceAt(x, z) + 12), z);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, p, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+  gfx.render();
+  return e.side + ' warden, ' + a.mode + ' after ' + k + ' steps, ' + Math.round(e.flight.position.y - sim.terrain.surfaceAt(e.flight.position.x, e.flight.position.z)) + ' up';
+})()` });
 /** Your ship held `far` from the great walker's middle and `up` over its feet, `turn` degrees round from its front, looking at a point `high` up it. */
 const BY_WALKER = (turn, far, up, high) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
@@ -5234,6 +5266,27 @@ export const SCENARIOS = {
       ];
     },
   },
+  baseships: {
+    describe: "Cairn's defending ships, for the owner (--gpu --fonts --sheet): none, eight and sixteen of them from out over the drop and by the strip, those before the Hangar, broken ones, and the shop: all of them, and one's own page",
+    sheet: { columns: 3, kb: 1150 },
+    steps: ({ side }) => {
+      const hidden = (yes) => ({ call: `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id).style.display = ${yes ? "'none'" : "''"}; return 'ok'; })()` });
+      const seen = (state, from, say) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot: `${from}-${state}`, say }];
+      const press = (what) => ({ call: `(() => { const b = document.querySelector('${what}'); if (!b) return 'FAIL: no ${what}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const own = (what) => ({ call: `(() => { const p = starwake.progress; p.credits = 60000; Object.assign(p.base, ${what}); return 'ok'; })()` });
+      const states = [['ships0', 'None'], ['ships8', 'Eight'], ['full', 'Sixteen']];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        own(`{ lots: { l5: { id: 'hangar', level: 2 } }, ships: [{ ship: 'wayfarer', level: 1 }, { ship: 'interceptor', level: 2 }, { ship: 'gunship', level: 1, broken: true }] }`),
+        hidden(true), ...states.flatMap(([state, n]) => seen(state, 'wide', `${n}, from off the cliff`)), ...states.flatMap(([state, n]) => seen(state, 'pads', `${n}, by the strip`)),
+        ...seen('full', 'hangar', 'The other eight, at the Hangar'), ...seen('shipsburnt', 'pads', 'Broken ones, till they are fixed'),
+        hidden(false), { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: 'map', say: 'The build map' },
+        press('.bm-at[data-at="ship"]'), { wait: 100 }, { shot: 'shop', say: 'Their page in the shop', of: '.bm-panel', tall: 420 },
+        press('.bm-pick[data-row="nightjar"]'), { wait: 100 }, { shot: 'shop-row', say: 'One picked', of: '.bm-panel', tall: 420 },
+        press('.bm-go[data-go="ship1"]'), { wait: 100 }, { shot: 'shop-ship', say: "One ship's own page", of: '.bm-panel', tall: 420 },
+      ];
+    },
+  },
   baseworks: {
     describe: "Cairn's Builders' yard, Gunnery school and Beacon and the tower's armour, for the owner (--gpu --fonts --sheet): each at its three levels close and from the seat, the Beacon's ships, what the yard mends in scaffolding, and the four in the shop",
     sheet: { columns: 3, kb: 1150 },
@@ -6384,6 +6437,17 @@ export const SCENARIOS = {
       const shots = (as) => views.filter(([name]) => !only || only.includes(name)).flatMap(([name, put, look]) => [{ call: put }, { call: look }, { shot: `${name}${as}` }]);
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
     },
+  },
+  warden: {
+    describe: 'a warden at its site: waiting low, up at 300 with its lamps lit, close to its plough, and from behind and above (BIOMES=desert,ice for some; add --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...(process.env.BIOMES?.split(',') ?? ['desert', 'ice', 'lava']).flatMap((biome) => [
+        FIND_WARDEN(biome),
+        ...[['waits', 0, 560, 90], ['at-300', 10, 300, 40, "a.mode === 'lamps' && a.charge > 0.6", 200], ['plough', 25, 90, 14, "a.mode === 'burst'"], ['behind', 150, 60, 26, 'true', 10]]
+          .flatMap(([name, ...v]) => [BY_WARDEN(...v), { shot: `${biome}-${name}` }]),
+      ]),
+    ],
   },
   walker: {
     describe: 'a great walker on its beat: from afar, near by, close in and from its flank (BIOMES=desert,ice,rocky, WALKERS=siege,keep,gantry; add --gpu)',

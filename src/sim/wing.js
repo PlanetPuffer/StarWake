@@ -22,6 +22,7 @@ import { massFoe } from './droneswarm.js';
 import { planKit } from './kits.js';
 import { inSquad, leading } from './pairs.js';
 import { AMBUSH_REACH } from './brood.js';
+import { wayRound } from './warden.js';
 import { GUARD_REACH as COVER_CAPITAL_REACH } from './fleetjobs.js';
 
 export const MAX_WING = 4;            // wingmen out at once, whatever called them
@@ -82,7 +83,7 @@ const _line = new Vector3();
 const _across = new Vector3();
 const _over = new Vector3();
 const _up = new Vector3();
-const _seek = new Vector3();
+const _seek = new Vector3(), _round = new Vector3();
 
 /**
  * An arrival of `count` wingmen from the wing's stream `rng`: each one's ship (evenly over SHARED_SHIPS), look (a seed for
@@ -685,13 +686,16 @@ export function wingControls(w, sim, dt) {
     const off = great ? hullGap(body, f.position) : dist;
     if (m.pass > 0) m.pass = off > PASS_FAR ? 0 : m.pass - dt;
     else if (off < (great ? RUN_BREAK : PASS_NEAR) * press) m.pass = PASS_TIME * press;
+    const round = e.role === 'warden' ? wayRound(e, w, m.round, _round) : null; // its plough stops what they shoot from here
+    m.round = round !== null;
+    if (round) m.pass = 0;
     const passing = m.pass > 0;
     // Flying on past a small ship is clear; off a great one it breaks away from its middle, before the hull is close.
-    const steer = steerFor(w, sim, !passing ? dir : great ? _seek.copy(f.position).sub(body.flight.position).normalize().addScaledVector(_fwd, 0.4).normalize() : _fwd);
+    const steer = steerFor(w, sim, round ?? (!passing ? dir : great ? _seek.copy(f.position).sub(body.flight.position).normalize().addScaledVector(_fwd, 0.4).normalize() : _fwd));
     const angle = _fwd.angleTo(dir);
-    const throttle = dist > BOOST_FAR ? 1 : throttleFor(f, p, e.flight.velocity.length() + CLOSE_MARGIN);
-    const fire = !passing && dist < reach && angle < WING_GUN.cone;
-    c = { ...steer, throttle, boost: dist > BOOST_FAR && angle < BOOST_CONE, fire, aim: fire ? dir.clone() : null };
+    const throttle = round || dist > BOOST_FAR ? 1 : throttleFor(f, p, e.flight.velocity.length() + (e.role === 'warden' ? 0 : CLOSE_MARGIN));
+    const fire = !round && !passing && dist < reach && angle < WING_GUN.cone;
+    c = { ...steer, throttle, boost: round ? _fwd.angleTo(round) < BOOST_CONE : dist > BOOST_FAR && angle < BOOST_CONE, fire, aim: fire ? dir.clone() : null };
     goal = { position: e.flight.position, reach: e.radius, floor: LOW_CLEARANCE };
   } else {
     const rival = w.role === 'rival';

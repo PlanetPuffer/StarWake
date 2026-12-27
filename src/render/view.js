@@ -53,7 +53,7 @@ import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
-import { breakAt } from '../sim/base.js';
+import { breakAt, placeOf } from '../sim/base.js';
 
 const BOOST_SMOOTH = 6;
 const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
@@ -270,14 +270,21 @@ export function* buildView(sim, gfx, base = null) {
   root.add(swatches.object, kit, gun);
   yield;
 
-  let drawnBroken = 0, redrawing = null; // over your base in a fight: how much of what has broken is drawn so, and its drawing under way, a step a frame
+  let drawnBroken = 0, redrawing = null, parked = -1; // over your base in a fight: how much of what has broken is drawn so, and its drawing under way, a step a frame
   function drawBroken() {
     const { broken } = sim.baseFight;
     if (!redrawing && drawnBroken < broken.length) {
-      redrawing = base.showing(broken.reduce(breakAt, base.state));
+      redrawing = base.showing(broken.filter((at) => placeOf(at) !== 'ship').reduce(breakAt, base.state)); // (a ship shot down is not at its berth)
       drawnBroken = broken.length;
     }
-    if (redrawing?.next().done) redrawing = null;
+    if (redrawing?.next().done) {
+      redrawing = null;
+      parked = -1;
+    }
+    const { ships } = sim.baseFight;
+    if (parked === ships.changed) return;
+    parked = ships.changed;
+    base.standing(ships.stands);
   }
 
   let early = []; // the events of `settle`, for the first frame to return

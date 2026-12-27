@@ -42,7 +42,7 @@ export const OVARCH_GROWN = 33;
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], starwake: [9.8, 9.8], // there is one
   dart: [1.5, 2.5], strafer: [3, 4.5], grazer: [3.2, 3.8], rammer: [2, 3],
-  sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
+  sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6], warden: [9.6, 10.4],
   pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
   aegis: [4.6, 5.4], aegisring: [1.5, 1.7], // the Compact's own frigate (sidekits.js), a frigate's size; its ring planned at its share (AEGIS_RING)
@@ -897,6 +897,7 @@ const CARRIER_MOUNT = Object.freeze({ yaw: null, pitch: [6 * DEG, 75 * DEG], rat
 const SMOKE_MOUNT = Object.freeze({ yaw: null, pitch: [SMOKE_PITCH, SMOKE_PITCH], stow: SMOKE_PITCH, rate: [1.4, 0], kick: 1 }); // a smoke gun's: one angle, as a mortar's
 const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: [5, 4], kick: 0.2 }); // quick: it turns to each shot it brings down
 export const CRADLE_MOUNT = Object.freeze({ yaw: [-19 * DEG, 19 * DEG], pitch: [-38 * DEG, 65 * DEG], rate: [1.5, 2.4], kick: 0.2 }); // a grazer's two guns, one on either cheek, tipping up together at whoever flies over it
+export const WARDEN_MOUNT = Object.freeze({ yaw: null, pitch: [-8 * DEG, 80 * DEG], rate: [1.6, 1.4], kick: 0.2 }); // a warden's long guns, laid over its plough
 export const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0.2 }); // a deck dome, overhead included: round in about a second
 export const BELLY_MOUNT = Object.freeze({ ...GUNBOAT_MOUNT, up: [0, -1, 0], pitch: [0, 90 * DEG] }); // turned over: level with the belly to straight down
 export const POD_MOUNT = Object.freeze({ yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.15 }); // a frigate's pods: they only kick
