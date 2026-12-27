@@ -4,7 +4,7 @@
 // down, and what is left burns.
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
-import { APRON, DECK, OVER_DECK, RUNWAY, SHED, SHEDS, STANDS, TANKS, spotAt } from '../gen/airfieldplan.js';
+import { APRON, DECK, GUNS, OVER_DECK, RUNWAY, SHED, SHEDS, STANDS, TANKS, spotAt } from '../gen/airfieldplan.js';
 import { TAKEN_BY } from '../gen/shipkit/airfield.js';
 import { planAirfieldFor } from '../gen/shipplan.js';
 import { planSideShip } from '../gen/sidekits.js';
@@ -55,7 +55,7 @@ export function createAirfieldView(sim, root, sun, effects, { meshOf, shade = nu
   shade?.wear(floor.material);
   falls.position.copy(e.flight.position);
   falls.quaternion.copy(e.flight.quaternion);
-  falls.userData.setField({ guns: field.guns.length, burst: 0, falls: 0 });
+  falls.userData.setField({ fewer: GUNS.length - field.guns.length, burst: 0, falls: 0 });
   falls.visible = false;
   const waiting = field.looks.map((look, i) => {
     const r = createRng(look), plan = planSideShip(r, 'strafer', side, { bounty: ROGUE_RINGS.plain }), mesh = buildPlayerShip(plan, pickSidePalette(r, side, 'strafer'), { far: true, builder: side });
@@ -73,7 +73,7 @@ export function createAirfieldView(sim, root, sun, effects, { meshOf, shade = nu
     return one;
   });
   const foot = spotAt(at, RUNWAY.x, 0, RUNWAY.foot);
-  const told = { full: field.full, guns: field.guns.length, left: 0, door0: 0, door1: 0, door2: 0, clock: 0, burst: 0, falls: 0 }, alight = [], meshes = [falls, ...waiting];
+  const told = { full: field.full, fewer: GUNS.length - field.guns.length, left: 0, door0: 0, door1: 0, door2: 0, clock: 0, burst: 0, falls: 0 }, alight = [], meshes = [falls, ...waiting];
   let puff = 0;
 
   /** Dust off the ground from those on its ramp and just off it. */

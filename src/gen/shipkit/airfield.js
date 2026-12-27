@@ -119,11 +119,11 @@ function gunBridge(k, x) {
   });
 }
 
-/** The mounts of as many guns as it has (`s.guns`). */
+/** The mounts of its guns, but the last `s.fewer`. */
 const mounts = (k, side) => GUNS.forEach(({ x, z }, i) => into(k, [u(x), 0, u(z)], ONE, () => {
   const draw = () => { gunMount(k, side); gunBridge(k, u(x)); };
   if (i < gunsAt(AIRFIELDS_FROM).length) draw(); // (every airfield has these)
-  else part(k, (s) => ({ size: (s.guns ?? GUNS.length) > i ? ONE : NONE }), draw);
+  else part(k, (s) => ({ size: GUNS.length - (s.fewer ?? 0) > i ? ONE : NONE }), draw);
 }));
 
 // ---------- the sheds ----------
@@ -341,7 +341,7 @@ function sock(k) {
 const hoop2 = (k) => pipe(k, [0, 0, -0.04], [0, 0, 0.03], 0.27, { n: 8, paint: 'metal', ends: [true, true], cap: 'soot' });
 
 const DOORS = ['door0', 'door1', 'door2'];
-/** All of it, for `side`: what the game draws while it stands. Its state: `full` fighters it had and `left` it has, `door0` to `door2` how far each door is up, `guns` how many guns it stands with, `clock` its seconds. */
+/** All of it, for `side`: what the game draws while it stands. Its state: `full` fighters it had and `left` it has, `door0` to `door2` how far each door is up, `fewer` how many of GUNS it stands without, `clock` its seconds. */
 export const drawField = (side) => (k) => into(k, [-u(MIDDLE[0]), 0, -u(MIDDLE[2])], ONE, () => {
   deck(k);
   ramp(k);
