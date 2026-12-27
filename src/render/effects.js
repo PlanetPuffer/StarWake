@@ -43,6 +43,7 @@ const SHAPES = {
   bolt: [1, 1, 7],
   pellet: [0.8, 0.8, 4], // the scatter gun's: short, so a spray reads as many small shots
   shell: [3.4, 3.4, 5],  // a Ghost's: big and round, so the gap among them is read
+  quill: [3.4, 3.4, 13],  // a Devilfish's wings' and tail's: as wide as they hit, so the ways through them are read
   rocket: [2, 2, 7],   // an Arsenal's: short and thick, to be told from a rail's streak
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
@@ -73,6 +74,7 @@ const look = (scale, color) => Object.freeze({
 const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
+  quill: { player: look(SHAPES.quill, ENEMY_BOLT), enemy: look(SHAPES.quill, ENEMY_BOLT), wing: look(SHAPES.quill, ENEMY_BOLT) },
   rocket: { player: look(SHAPES.rocket, ENEMY_BOLT), enemy: look(SHAPES.rocket, ENEMY_BOLT), wing: look(SHAPES.rocket, ENEMY_BOLT) },
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
@@ -120,7 +122,7 @@ export function muzzleColor(owner, weapon) {
 const FIRE = [new THREE.Color(1.0, 0.95, 0.8), new THREE.Color(1.0, 0.6, 0.2), new THREE.Color(0.9, 0.25, 0.08)];
 const FLASH = new THREE.Color(2.2, 2.0, 1.7);
 const PULSE = new THREE.Color(0.4, 0.85, 1.8);
-export const ACID = new THREE.Color(0.7, 1.9, 0.3); // an ovarch's lobs and stream, and a leviathan's globs and cloud
+export const ACID = new THREE.Color(0.7, 1.9, 0.3); // an ovarch's lobs, stream and cloud
 const SPORES = [new THREE.Color(1.8, 0.55, 1.1), new THREE.Color(0.5, 1.5, 1.2)]; // a spore call's burst
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
 const STREAM_DROPS = 4; // an acid stream's droplets a step…
@@ -238,7 +240,7 @@ void main() {
 /**
  * A pooled particle buffer of `max` points. Light particles shrink and fade as they age (a `heat` particle
  * also cools along the fireball ramp); smoke particles (`smoke`) grow by `grow` times their size and fade in
- * quickly, then out.
+ * quickly, then out, never thicker than `a` (0 to 1).
  */
 function createParticles(scene, max, { smoke, name }) {
   const geo = new THREE.BufferGeometry();
@@ -253,6 +255,7 @@ function createParticles(scene, max, { smoke, name }) {
   const drag = new Float32Array(max);
   const heat = new Uint8Array(max);
   const grow = new Float32Array(max);
+  const thick = new Float32Array(max);
   const attrs = [['position', pos, 3], ['aColor', color, 3], ['aSize', size, 1], ['aAlpha', alpha, 1]].map(([key, array, n]) => {
     const a = new THREE.BufferAttribute(array, n).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute(key, a);
@@ -276,7 +279,7 @@ function createParticles(scene, max, { smoke, name }) {
   return {
     points,
     get live() { return live; },
-    spawn(p, vx, vy, vz, c, s, l, d = 1.5, hot = 0, g = 0) {
+    spawn(p, vx, vy, vz, c, s, l, d = 1.5, hot = 0, g = 0, a = 1) {
       const i = free.pop();
       if (i === undefined) return;
       live++;
@@ -284,7 +287,7 @@ function createParticles(scene, max, { smoke, name }) {
       vel[i * 3] = vx; vel[i * 3 + 1] = vy; vel[i * 3 + 2] = vz;
       color[i * 3] = c.r; color[i * 3 + 1] = c.g; color[i * 3 + 2] = c.b;
       baseSize[i] = s; size[i] = s; alpha[i] = smoke ? 0 : 1;
-      life[i] = l; maxLife[i] = l; drag[i] = d; heat[i] = hot; grow[i] = g;
+      life[i] = l; maxLife[i] = l; drag[i] = d; heat[i] = hot; grow[i] = g; thick[i] = a;
       dirty = true;
     },
     /** Age every particle `dt`, sized for a view `pixelHeight` high through `camera`. */
@@ -306,7 +309,7 @@ function createParticles(scene, max, { smoke, name }) {
         pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
         const t = life[i] / maxLife[i];
         if (smoke) {
-          alpha[i] = t * Math.min(1, (1 - t) * 8 + 0.25);
+          alpha[i] = thick[i] * t * Math.min(1, (1 - t) * 8 + 0.25);
           size[i] = baseSize[i] * (1 + grow[i] * (1 - t));
         } else {
           alpha[i] = t;
@@ -688,6 +691,18 @@ export function createEffects(scene) {
     dustUp(p, x, z, speed, sz, color) {
       smoke.spawn(p, x * speed + off(5), 7 + Math.random() * 16, z * speed + off(5), color, sz * (0.7 + Math.random() * 0.6), 1.1, 1.4, 0, 1.6);
     },
+    /** A lamp burning at `p`: a flare `sz` big in `color` with a `heart`, gone in `l` seconds. */
+    lamp(p, sz, color, heart, l) {
+      light.spawn(p, 0, 0, 0, color, sz, l, 0);
+      light.spawn(p, 0, 0, 0, heart, sz * 0.4, l, 0);
+    },
+    /**
+     * What lies on the ground thrown up at `p` behind a fan passing low over it: up at `lift`, on after it at (`x`, `z`), `sz`
+     * big as it leaves the ground and spreading as it hangs, `thick` of it (0 to 1).
+     */
+    plume(p, x, z, lift, sz, color, thick) {
+      smoke.spawn(p, x + off(12), lift * (0.2 + Math.random()), z + off(12), color, sz * (0.5 + Math.random() * 0.8), 1.1 + Math.random() * 1.1, 1.6, 0, 3.4, thick);
+    },
     /** Fire let out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share. */
     ventFire(p, reach, seconds, dt) {
       const v = (reach * 1.3) / seconds;
@@ -741,7 +756,7 @@ export function createEffects(scene) {
         light.spawn(p, _spray.x * v, _spray.y * v, _spray.z * v, ACID, 1.6, ACID_LIFE, 0);
       }
     },
-    /** An acid fling (a leviathan's spit, an ovarch's lob and its stream starting): `drops` droplets from `p` along `dir`, within `cone` of it, out to `reach`. */
+    /** An acid fling (an ovarch's lob and its stream starting): `drops` droplets from `p` along `dir`, within `cone` of it, out to `reach`. */
     acid(p, dir, reach, cone, drops = 90) {
       const speed = reach / ACID_LIFE;
       _side.set(dir.y, -dir.x, 0);

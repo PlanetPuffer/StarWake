@@ -7,7 +7,7 @@ import { applyBreach, breachFactor, chainLinks, createBreach } from '../src/sim/
 import { statsFor } from '../src/sim/arsenal.js';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed, openRun, openStructures } from './simkit.js';
+import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed, openRun, openStructures, bareBridge } from './simkit.js';
 
 const armed = (level = 1) => arena({ secondaries: [{ id: 'penetrator', level }, null, null] });
 
@@ -88,20 +88,16 @@ test('a hit on a big target that is breached, or shrugging one off, breaches not
   assert.equal(breachFactor(g.breach), 1);
 });
 
-test("a segment's hit breaches the leviathan's head", () => {
-  const sim = arena();
-  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -300), 'leviathan'));
-  boss.ai.timer = Infinity;
-  const coils = boss.parts.filter((p) => p.role === 'coil');
-  const tail = coils[11].flight.position, dir = tail.clone().sub(coils[10].flight.position).normalize();
+test("a hit on a Carrier's bridge breaches the Carrier", () => {
+  const sim = arena(), { boss, bridge, at, up } = bareBridge(sim);
   sim.ordnance.spawn({
-    kind: 'missile', pos: tail.clone().addScaledVector(dir, 40), vel: dir.clone().multiplyScalar(-200), damage: 20, life: 1, owner: 'player',
+    kind: 'missile', pos: at.clone().addScaledVector(up, 40), vel: up.clone().multiplyScalar(-200), damage: 20, life: 1, owner: 'player',
     damageKind: 'kinetic', breachFactor: 1.4, breachTime: 10,
   });
   const ev = run(sim, 0.4, () => controls(sim));
   assert.deepEqual(breaches(ev).map((v) => v.targetId), [boss.id]);
   assert.equal(breachFactor(boss.breach), 1.4);
-  for (const c of coils) assert.equal(breachFactor(c.breach), 1, 'a segment breached');
+  assert.equal(breachFactor(bridge.breach), 1, 'the bridge breached');
 });
 
 test('it breaches a breakable structure it hits: a mast for good, a silo for its time', () => {
@@ -274,17 +270,15 @@ test('a direct hit raises a link to the full breach, on the same time', () => {
 });
 
 test("a boss's body and parts with hull of their own are links; a part that passes its damage on is not", () => {
-  const sim = arena();
-  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -300), 'leviathan'));
-  boss.ai.timer = Infinity;
+  const sim = arena(), { boss, bridge, at } = bareBridge(sim);
   run(sim, 0.1, () => controls(sim));
-  const near = sim.spawnEnemy('gunboat', boss.flight.position.clone().add(new Vector3(0, boss.radius + 90, 0)));
+  const near = sim.spawnEnemy('gunboat', at.clone().add(new Vector3(0, 60, 0)));
   near.dmg.hull = near.dmg.hullMax = 1e6;
   near.arrival = 0;
   near.stun = 1e3;
   strike(sim, near, 5);
-  assert.equal(breachFactor(boss.breach), 1.2, 'the head is a link');
-  for (const p of boss.parts.filter((x) => x.role === 'coil')) assert.equal(breachFactor(p.breach), 1, 'a segment is no link');
+  assert.equal(breachFactor(boss.breach), 1.2, 'the hull is a link');
+  assert.equal(breachFactor(bridge.breach), 1, 'its bridge is no link');
 });
 
 test('the missile you lock and release chains', () => {

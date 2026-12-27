@@ -186,8 +186,8 @@ function patch(shader) {
 
 const SKYLIGHT = 0xa3a8b0, luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const FILL = 0.12; // the share of its paint a hull gives off, so one flown at the sun still reads
-/** The one material of a ship in `paints`. */
-export function shipMaterial(paints, { rim = null, moves, wear = null, wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3()) } = {}) {
+/** The one material of a ship in `paints`. `poised`: for an InstancedMesh each of whose instances turns its own parts (kitmoves.js `poise`). */
+export function shipMaterial(paints, { rim = null, moves, wear = null, poised = false, wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3()) } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: panelMap() });
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
@@ -198,6 +198,7 @@ export function shipMaterial(paints, { rim = null, moves, wear = null, wounds = 
     m.defines = { WORN: '' };
     Object.assign(m.userData.u, wearUniforms(wear.sources, wear.worn));
   }
+  if (poised) m.defines = { ...m.defines, POISED: '' };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => (wear ? 'ship-kit-worn' : 'ship-kit');
   return m;

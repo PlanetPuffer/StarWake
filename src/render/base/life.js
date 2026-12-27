@@ -18,14 +18,16 @@ const FLOCKS = [[-60, LEVEL - 24, 470, 95], [500, LEVEL + 12, 335, 62]]; // by t
 const onGround = (x, z, up = 0.3) => [x, topAt(x, z) + up, z];
 
 const people = (m) => COATS.forEach((coat, k) => m.shape(`hand ${k}`, hand(coat)));
-/** By the strip: a crew at the second pad, about the ship that stands there or a small plane, its cart; and a tug that tows another plane round. */
-function crew(m, pads) {
-  const [x, z] = PADS[1], y = topAt(x, z) + 1, K = 0.62, spot = ([a, b]) => [x + b * K, y, z - a * K]; // (the ships are small beside the houses)
+/** By the strip: a crew at the second pad, at the first ship that stands there or, with none, a small plane, and its cart; and a tug that tows another plane round. */
+function crew(m, { ships }) {
+  const [x, z] = PADS[1], y = topAt(x, z) + 1, K = 0.62, spot = ([a, b]) => [x - b * K, y, z + a * K]; // (the ships are small beside the houses)
   people(m); m.shape('gear', gear); m.shape('plane', plane); m.shape('tug', tug); m.shape('cart 0', cart(0));
-  m.add('gear', () => ({ at: [x, y, z], yaw: Math.PI / 2 }), { size: K });
-  if (pads < 2) m.add('plane', () => ({ at: [x, y, z], yaw: Math.PI / 2 }), { size: 0.9 });
-  const jobs = [[[3.4, -1.6], [3.4, -2.6], 1], [[-2.6, -3], [-2.6, -4], 0], [[-5.4, -2], [-2.8, 1.4], 2], [[4.6, 3.6], [2.6, 4.4], 1], [[-5.2, 3], [-5.4, -6], 3], [[7.5, -1], [7.8, 5], 2], [[0.6, 7.4], [-1.4, 7.2], 0]];
-  jobs.forEach(([a, b, coat], i) => m.add(`hand ${coat}`, road([[...spot(a), 0], [...spot(b), 0.2], [...spot(b), 0.5], [...spot(a), 0.7], [...spot(a), 1]]), { period: 13 + 3 * i, phase: i * 0.29, step: 8, size: 0.72 }));
+  if (!ships.some((s, i) => i % PADS.length === 1 && s.mending)) { // (what the yard has in scaffolding is not theirs)
+    m.add('gear', () => ({ at: [x, y, z], yaw: -Math.PI / 2 }), { size: K });
+    if (!ships[1]) m.add('plane', () => ({ at: [x, y, z], yaw: -Math.PI / 2 }), { size: 0.9 });
+    const jobs = [[[3.4, -1.6], [3.4, -2.6], 1], [[-2.6, -0.8], [-3.6, -0.8], 0], [[-5.4, -2], [-2.8, 1.4], 2], [[5.4, 3.6], [5.4, 7.4], 1], [[-5.4, 3], [-5.6, -6], 3], [[7.5, -1], [7.8, 5], 2], [[0.6, 14.8], [-1.4, 14.6], 0]];
+    jobs.forEach(([a, b, coat], i) => m.add(`hand ${coat}`, road([[...spot(a), 0], [...spot(b), 0.2], [...spot(b), 0.5], [...spot(a), 0.7], [...spot(a), 1]]), { period: 13 + 3 * i, phase: i * 0.29, step: 8, size: 0.72 }));
+  }
   m.add('cart 0', () => ({ at: onGround(-9.5, 304), yaw: 0.05 }), { size: 0.85 });
   // On the open rock between the pads and the lift: from stand to stand, and a long wait at each.
   const LONG = 88, ROUND = 611, line = round(Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * TAU, p = 18 * Math.cos(a), q = 9 * Math.sin(a); return onGround(-60 + p * 0.955 - q * 0.296, 341 + p * 0.296 + q * 0.955, 0.2); }));
@@ -62,7 +64,7 @@ export function* gathering(state, top) {
   m.shape('lift car', liftCar);
   CARS.forEach((way) => m.add('lift car', way, { period: 187 }));
   traffic(m, yield* timetable(state, top)); yield;
-  crew(m, state.pads); yield;
+  crew(m, state); yield;
   mending(m, state, top); yield;
   return m;
 }
@@ -82,7 +84,7 @@ export function createLife(noise) {
     /** As the base stands now: `lamps` those that stand on it, `top` as in gathering. In steps. In a fight all of it is under cover; on Low none of it is made. */
     *showing(state, lamps, top, quality) {
       still = Boolean(state.fight);
-      const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.pads]);
+      const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.ships]);
       if (still || now === key) return;
       key = now;
       const make = function* () {

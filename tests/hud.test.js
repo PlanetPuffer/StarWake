@@ -110,19 +110,11 @@ test('an empty slot key says whether the slot is still to buy, just has nothing 
   assert.equal(slotHint(3, { ...loadout, secondarySlots: 3 }, 'mattock'), 'SLOT 4 LOCKED · BUY IT IN THE HANGAR');
 });
 
-test('a leviathan in its frenzy says so on its bar, and its edge arrow warns through its charge and its lunge', () => {
-  const boss = { alive: true, role: 'leviathan', ai: { frenzied: true, mode: 'poise' }, dmg: { hull: 600, hullMax: 1200, shield: 0, shieldMax: 0, staying: createStaying(1200, 0.02, []) }, parts: [] };
-  assert.equal(bossTags(bossBar({ boss })), 'FRENZIED');
-  boss.ai.frenzied = false;
-  assert.equal(bossTags(bossBar({ boss })), '');
-  for (const [mode, warns] of [['weave', false], ['charge', true], ['poise', true], ['lunge', true], ['coil', false]]) assert.equal(dangerous({ ...boss, ai: { mode } }), warns, mode);
-});
-
 test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED while one of its stage\'s guards stands, and the phase marks', () => {
   assert.equal(bossBar({ boss: null }), null);
   const bay = { alive: true, role: 'hangar', mount: { stage: 2 } }, turret = { alive: true, role: 'turret', mount: { stage: 1 } };
   const boss = { alive: true, role: 'carrier', phase: 1, form: BOSS_FORMS.carrier[0], dmg: { hull: 600, hullMax: 1200, shield: 30, shieldMax: 150, staying: createStaying(1200, 0.02, [0.6, 0.3]) }, parts: [turret, bay] };
-  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [0.65, 0.3], fuse: null });
+  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, hardened: false, sealed: 0, veiled: false, marks: [0.65, 0.3], fuse: null });
   turret.alive = false;
   assert.equal(bossBar({ boss }).armored, false, 'bays still shut do not armour it');
   boss.phase = 2;
@@ -451,4 +443,10 @@ test('the hull\'s word reads ACID while a boss\'s acid is on you', async () => {
   sim.player.acid = 0;
   draw();
   assert.deepEqual(word(), ['SHIELD', 'HULL']);
+});
+
+test("the Devilfish's edge arrow warns from an attack's sign till it is done, if it is yours", () => {
+  const you = {}, mate = { wing: true }, boss = (act) => ({ alive: true, role: 'devilfish', ai: { act } });
+  for (const [act, warns] of [[null, false], [{ what: 'ripple', mode: 'set', who: you }, false], [{ what: 'ripple', mode: 'tell', who: you }, true], [{ what: 'drill', mode: 'do', who: you }, true], [{ what: 'drill', mode: 'tell', who: mate }, false]]) assert.equal(dangerous(boss(act)), warns, `${act?.what} ${act?.mode}`);
+  for (const still of ['over', 'noose', 'caught']) for (const who of [you, mate]) assert.equal(dangerous({ alive: true, role: 'devilfish', ai: { act: null, [still]: { who } } }), who === you, `${still}: it goes on after`);
 });

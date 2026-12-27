@@ -32,7 +32,7 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
 - The full suite is run as your PR lands, by the coordinating session (`scripts/land.sh`), together with other finished
   PRs: do not start one. Hand over with every test your change can reach green: the files you touched, those that cover
   what you touched (grep for who imports it), the difficulty bands (`tests/curve*.js`) if you moved a number a fight feels, and
-  the timing tests (`tests/*perf.test.js`) if you added per-frame work, by `npm run test:queue -- --files ...`; name them in the PR.
+  the timing tests (`tests/*perf.test.js`) if you added per-frame work, by `npm run t -- ...`; name them in the PR.
   Leave `scripts/test-times.json` as it is: a new test's time is a guess until the coordinating session refreshes them all.
   If the suite then finds a failure of yours, it comes back to you. Long measurements (many seeds or fights) run on GitHub with `npm run remote` (see
   `CLAUDE.md`); this machine is for focused tests. Never wait or poll for a quiet machine, and never run `npm test` beside another build's.

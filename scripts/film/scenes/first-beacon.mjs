@@ -1,7 +1,7 @@
 // The story's first chapter: its card on the map, the tender on its way, its rogues, the lights climbing, the column and
-// the beacons that answer; then what it leaves behind: the lit beacon at every gate and the old road on the war map. For a
-// change to any of them (src/sim/beacon.js, src/render/gatebeacon.js, src/ui/warmap.js).
-import { engage, f, inShip, planet, point, run, sector, sim, sw, v } from '../kit.js';
+// the beacons that answer; then the old road on the war map (the light round every gate is in story-gifts.mjs). For a
+// change to any of them (src/sim/beacon.js, src/render/firstbeacon.js, src/ui/warmap.js).
+import { engage, f, inShip, point, run, sector, sim, sw, v } from '../kit.js';
 
 const KIT = { primary: 'pulse', secondaries: ['seeker'], shield: 'standard' };
 let place, dir, across;
@@ -61,19 +61,6 @@ function away() {
   sw.settleJump();
 }
 const ease = (u) => u * u * (3 - 2 * u), inside = (u, a, b) => ease(Math.min(1, Math.max(0, (u - a) / (b - a))));
-/** An ordinary sector (on a planet of `biome`, if given) with the road lit, at the moment its gate opens. */
-function opening(biome = null) {
-  away();
-  inShip('wayfarer', KIT);
-  const changes = { sectorSeed: 4248, boss: null, mix: { kind: 'solo', wing: 0 }, voyage: heard(1) };
-  if (biome) planet(biome, { n: 5, ...changes }); else sector(5, changes);
-  for (let i = 0; i < 1500 && !sim.gate; i++) { for (const e of sim.enemies) if (!e.mount || e.objective) down(e); run(0.2); }
-  if (!sim.gate) throw new Error('no gate');
-}
-const down = (e) => { if (biomeTarget(e)) sim.projectiles.spawn({ pos: e.flight.position.clone().add(v(0, e.radius + 3, 0)), vel: v(0, -420, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 }); else if (!sim.terrain) e.alive = false; };
-const biomeTarget = (e) => sim.terrain && e.alive && e.objective;
-/** `back` out from the gate, `off` to its beacon's side and `up`. */
-const from = (back, off, up) => { const { pos, normal: n } = sim.gate; return pos.clone().addScaledVector(n, back).add(v(-n.z * off, up, n.x * off)); };
 
 const steady = () => { whole(); clear(); };
 const berth = () => by(26, 0, -14);
@@ -89,7 +76,5 @@ export const SCENES = {
   climbing: { words: 'The reactor starts, and lights climb the tower', seconds: 6, set: () => { lighting(0.2); seat(600, -160, 20); }, fly: () => { steady(); sim.mission.lit = Math.min(29, sim.mission.lit + 0.03); }, eye: () => by(118, 46, -16), at: () => by(0, 4, 4) },
   column: { words: 'It fires', seconds: 6, set: () => { lighting(0.985); seat(900, -160, 0); }, fly: clear, eye: () => by(330, 60, -10), at: () => by(0, 40, 50) },
   answer: { words: 'Far down the road, others answer', seconds: 6, set: () => { lit(1.5); seat(900, -200, 0); }, fly: clear, eye: () => by(440, -70, 0), at: () => by(-600, 70, 90) },
-  gate: { words: 'From then on, a lit beacon stands at every gate', seconds: 7, set: () => opening(), eye: (u) => from(230 - 40 * u, 60, -12), at: () => from(0, 30, 14) },
-  planet: { words: 'On planets too', seconds: 4, set: () => { opening('ice'); run(1); }, eye: (u) => from(230 - 20 * u, 40, -8), at: () => from(0, 30, 10) },
   road: { words: 'And the old road shows on the war map', seconds: 7, seat: true, set: () => warp(4, 1), fly: (u) => look(inside(u, 0.15, 0.5)) },
 };

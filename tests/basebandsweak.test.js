@@ -1,19 +1,23 @@
 // The rest of tests/basebands.test.js, beside it so that no file takes long: the base with nobody to fight for it, and the weak pilot.
 import { test } from 'node:test';
-import { BASES, usualAt } from './basefightkit.js';
+import { BARE, BASES, usualAt } from './basefightkit.js';
 import { atLeast, atMost, flown, share } from './basepilots.js';
 
-test('sitting out loses it, however much is built: the tower or the ship (9 in 10), at sectors 8 and 12', () => {
-  atLeast(flown('idle', BASES.full, [8, 12], 5), (r) => r.fell || r.died, 0.9);
+// Everything built and its ships too holds most of the time by itself: tests/basebandsships.test.js, the owner's rule. Without them it wins about half.
+test('everything built but its ships holds alone about half the time (10 to 14 of 24), at sectors 8 and 12', () => {
+  const all = flown('away', BARE, [8, 12], 16);
+  atLeast(all, (r) => r.won, 0.3);
+  atMost(all, (r) => r.won, 0.7);
 });
 
-test('the base alone, nobody firing: in five minutes everything built destroys at most 55% of the force, a small base 30%, and the tower falls inside about six', () => {
-  for (const sector of [8, 12]) {
-    const all = flown('away', BASES.full, [sector], 2);
-    atMost(all, (r) => r.early, 0.55);
-    atLeast(all, (r) => r.fell, 1);
-    atMost(all, (r) => r.seconds, 390);
-  }
+test('the usual base is lost by who sits out, at 8 and 12 (9 in 10), its tower inside about six minutes', () => {
+  atLeast(flown('idle', usualAt, [8, 12], 5), (r) => r.fell || r.died, 0.9);
+  const all = flown('away', usualAt, [8, 12], 5);
+  atLeast(all, (r) => r.fell, 0.9);
+  atMost(all, (r) => r.seconds, 390);
+});
+
+test('a small base alone, nobody firing, destroys at most 30% of the force in five minutes', () => {
   atMost(flown('away', BASES.small, [5], 16), (r) => r.early, 0.3); // (what comes is drawn by the seed: two say nothing)
 });
 

@@ -1,5 +1,5 @@
 // What the secondaries look like: missiles (a built shape with a glowing tail, trailing smoke over a hot
-// flame), flak shells (hot tracers), mines (horned balls: yours dark with lit tips, an enemy's pale with red lamps, either trailing a flame as it hunts), an ovarch's eggs, a leviathan's
+// flame), flak shells (hot tracers), mines (horned balls: yours dark with lit tips, an enemy's pale with red lamps, either trailing a flame as it hunts), an ovarch's eggs and its
 // acid globs and thrown blades (spinning steel stars) (instanced, synced from the sim's ordnance pool each frame), lance beams that flicker and fade with a
 // flare at each end, and rings that grow out of bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';
@@ -73,7 +73,7 @@ const LAMP_HEAT = 0.4;                 // the lamps at full, of an armed mine's 
 const FAR_FROM = 200;                  // past this it is drawn larger with distance, to still be a few pixels…
 const FAR_GROW = 1.7;                  // …up to this many times
 const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's egg glows as it flies, pulsing
-const GLOB = ACID.clone().multiplyScalar(0.8); // an acid glob (a leviathan's, an ovarch's), wobbling as it flies
+const GLOB = ACID.clone().multiplyScalar(0.8); // an acid glob (an ovarch's), wobbling as it flies
 const GLOB_MARK = ACID.clone().multiplyScalar(0.22); // where an ovarch's glob will burst: dim, so a wall of them reads as rings, not light
 const POD = new THREE.Color(0.9, 0.35, 1.0).multiplyScalar(1.6); // your spore pod: a mauve sac, pulsing as it flies…
 const SPORE_RING = new THREE.Color(0.8, 0.35, 0.95); // …and the ring its cloud breaks open in

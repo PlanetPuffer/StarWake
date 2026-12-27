@@ -17,14 +17,12 @@ export const P = {
 const lamp = (r, g, b) => [r, g, b, KIND.light];
 export const L = { heart: lamp(2.0, 1.12, 0.62), gold: lamp(1.9, 1.2, 0.62), rail: lamp(1.14, 0.64, 0.33), lamp: lamp(1.3, 1.02, 0.74), rose: lamp(1.5, 0.5, 0.85), pale: lamp(1.25, 1.1, 1.0) };
 
-/** What a piece of the base is drawn into: its shapes, its lights and its hanging green, and what else it asks for: defences, ships, soot, smoke, fires and the lamps that glow by night. */
+/** What a piece of the base is drawn into: its shapes, its lights and its hanging green, and what else it asks for: defences, soot, smoke, fires and the lamps that glow by night. */
 export function createSite() {
-  return { s: createSoup(), glow: createSoup(), vines: createSoup(), guns: [], burns: [], smoke: [], fires: [], ships: [], lamps: [], rim: [], heart: null };
+  return { s: createSoup(), glow: createSoup(), vines: createSoup(), guns: [], burns: [], smoke: [], fires: [], lamps: [], rim: [], heart: null };
 }
 /** `draw()` with everything it puts down, lights and greenery too, stood at `at` and turned by `yaw`. */
 export const within = (c, at, yaw, draw) => c.s.stand(at, yaw, () => c.glow.stand(at, yaw, () => c.vines.stand(at, yaw, draw)));
-/** Ship `id` standing at `at`, its bow to +z of the frame it is put down in. */
-export function berth(c, id, at) { const [a, b] = [c.s.at(at), c.s.at([at[0], at[1], at[2] + 1])]; c.ships.push({ id, at: a, yaw: Math.atan2(b[0] - a[0], b[2] - a[2]) }); }
 /** A lamp of the paint `tone` standing at `at`, and its glow by night, `size` across (see air.js). */
 export function lampAt(c, at, tone, size) { c.glow.box([0.8, 0.7, 0.8], at, tone); c.lamps.push([...c.s.at([at[0], at[1] + 0.35, at[2]]), size, tone, 0]); }
 /** A vaulted hall [w, h, l] standing at `at`, ribbed, its mouth to +z lit. */

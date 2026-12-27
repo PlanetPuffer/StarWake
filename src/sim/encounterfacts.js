@@ -16,18 +16,21 @@ import { bossStats } from './stages.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
+import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, GRAZERS_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, aceSecondaries } from './kits.js';
 import { ACE_DODGE } from './pilots.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
 import { bossPay, capitalPay } from './bosspay.js';
-import { CLING } from './cloud.js';
 import { SEAL_TIME } from './staying.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
+import { CRUISER_PLANS, PART_ROLES as NAVY_ROLES } from '../gen/cruiserplan.js';
 import { AT_ONCE, CRESCENT_FROM, IN_ALL } from './crescent.js';
 import { PACK } from './crescentbrood.js';
+import { HULL, NAVY_FROM, PAYS } from './cruiserwave.js';
+import { GREAT_GUN, LAMP } from './cruiser.js';
+import { BATTLE_FROM } from './battleroute.js';
 import { THORNS } from '../gen/warships/crescent.js';
 import { ROOT_TIME } from './hiveark.js';
 import { RAIDED, CAPITAL_RAID_FROM, REPAIR_TIME } from './capitalraid.js';
@@ -55,7 +58,6 @@ export function shareWords(x) {
   return words[x];
 }
 
-const COIL_PASS = shareWords(ROLE_STATS.coil.relay);
 
 /** The creatures that come with the Bloom's raider groups (see run.js planWaves), each from its first sector. */
 const WITH_RAIDERS = Object.freeze({ skimmer: BORDER_FROM, rider: RIDER_FROM });
@@ -70,6 +72,10 @@ const ENTRIES = {
     name: 'Strafer', description: 'A shielded fighter that circles you and fires in bursts.',
     tip: 'Energy strips its shield fast; kinetic rounds glance off it.',
   },
+  grazer: {
+    name: 'Grazer', description: 'Met only over a planet, and always in a pair. They skim the ground, pop up one at a time with their lamps lit, fire one burst, hang there a moment and drop again. Chased, they turn hard round the nearest rise.',
+    tip: 'Look for the dust they raise and hit them from above. When the lamps light you have half a second to turn.',
+  },
   rammer: {
     name: 'Rammer', description: 'Unarmed, and built to crash into you: it charges at full boost.',
     tip: 'Keep moving across its line. A charge that misses has to come all the way round again.',
@@ -83,8 +89,8 @@ const ENTRIES = {
     tip: 'Bring it down before it crosses. MINE with its time to impact means one is after you: boost away from it, or shoot it.',
   },
   dropship: {
-    name: 'Dropship', description: "A lander of the navy that attacks a Bloom pilot's home ground: a freighter's hull under armour, a gun on its back and one under its chin. It glides down, sets a flak gun and a burner on the ground, then climbs away to circle and fire.",
-    tip: 'Kill it on its way down and its beachhead goes with it. Explosives crack its armour.',
+    name: 'Dropship', description: "A lander of the navy that attacks a Bloom pilot's home ground: a freighter's hull under armour, a gun on its back and one under its chin. It glides down, sets a flak gun and a burner on the ground, then climbs away to circle and fire. Those that attack Cairn are twice the size, carry tanks, and come down in a shield that never recharges and fails as they open.",
+    tip: 'Kill it on its way down and what it carries goes with it. Explosives crack its armour. At Cairn, what strips shields opens it early, and once it stands open it has none.',
   },
   courier: {
     name: 'Courier', description: `Built to run, not to fight: a long sealed hull with no guns, its cargo racked down its flanks and its jump ring astern. In an intercept it warps in with an escort, crosses the sector to a warp point and charges its jump there; ${INTERCEPT_TIME} seconds into the sector it is gone. While you are within ${ROLE_STATS.courier.mines.reach} of it, it drops a mine astern every ${ROLE_STATS.courier.mines.gap} seconds, each of which goes after you once you are near it.`,
@@ -279,10 +285,13 @@ const ENTRIES = {
     name: 'Arsenal', description: 'A stolen missile ship, with three frames of launch doors down each side, that passes you side-on like a warship. Five twin turrets fire at you as it goes, hardest between its waves of missiles. Off its bow, it fires rockets down a red lane. It steams past and comes about to show its other side, and its missiles hunt you from either. Hurt, it sends slow torpedoes. Nearly broken, what doors it has left jam open.',
     tip: 'Its hull is armoured while a frame of launch doors stands, and a frame can be hurt only while it is open. Its turrets can be broken at any time. A frame blown with missiles still in it tears far more off than an empty one. Boost across a wave, or shoot or flare it. Shoot a torpedo while it is still by the ship: it goes off in its own hull. Leave the red lane before the rockets come.',
   },
-  leviathan: {
-    name: 'Leviathan', description: `A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it. It charges where you are going, and close by it stops, draws itself up with its jaws alight, then lunges down one straight line. It spits four big globs of acid that burst across your path, and trails acid behind its head. The acid clings: it burns on for ${CLING.time} seconds once you are out, and your shield does not refill while it does. Its body hurts to fly into. With its nodes gone it is in a frenzy and lunges twice in a row. Nearly broken, it coils round you between charges.`,
-    tip: `Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes ${COIL_PASS} to the head. When it stops and its jaws light, turn square across its line and boost: it cannot turn with you. Save boost for that. Turn off the path of its globs, or shoot them far off, and stay out of its wake. Each node broken quickens it. When it starts to coil, break away early.`,
+  devilfish: {
+    name: 'Devilfish', description: "A great horned ray of the Bloom's that wheels round you and never stops: over your back, down and about, back beneath you and out again. Guns line the front of its wings, its horns shut on what it passes, and the eye at the end of its tail burns whoever sits behind it. Hurt, it comes up from under you and draws fire round you, and it rolls on its side to shut the whole of itself on you.",
+    tip: 'Its hull can be hurt from first to last, and nothing of it has to go first. Every attack shows on its body before it comes, and none needs your boost to get out of. Its two horns, its outer wings and its tail can each be shot off, and take their attacks with them. After its great move its joints stand open: hit it then.',
   },
+  rayhorn: { name: 'Horn', description: "One of a Devilfish's two." },
+  raywing: { name: 'Outer wing', description: "One of a Devilfish's two, four guns along the front of it. Without it, it turns wide that way." },
+  raytail: { name: 'Tail', description: "A Devilfish's, with an eye at the end of it." },
   stormfort: {
     name: 'Storm Fort', description: "A station that holds its ground: a ring that is a dynamo, three bridges, and a keep in its middle. Its spear guns fire darts on wires that shock you while one is in you. Its coils lay gas after you and send lightning down it, and let go slow balls of lightning. Hurt, it sends out rods that stand a live wall across your way. Nearly broken, its ring spins up and flings a surge out level with it. A bubble round it weakens what is fired from outside.",
     tip: "Its hull can be hurt from anywhere, through the bubble too, and each great coil lost weakens the bubble; the sixth bursts it. Move off the gas once it holds still. Pull a wire till it snaps, or shoot its gun. Go round a wall, or shoot a rod: all beyond it goes dead. Go over or under the surge. Under the bubble your fire does its full damage. The lane between ring and keep can be flown too, but arcs cross it, and if you stay under the bubble long a pulse throws you out: boost clear as the keep's coils light up, or let it.",
@@ -336,6 +345,14 @@ const ENTRIES = {
     name: 'Crescent', description: `The Bloom's cruiser, ${Math.round(CRESCENT_PLAN.length)} long. It goes slowly round the middle of the sector and hauls in what has died near it: a line from one of its four winches to each wreck. A wreck goes in at its bow and right through it, and comes out of the gate at its stern a raider awake, against you: ${countWords(AT_ONCE)} alive at once, ${countWords(IN_ALL)} in all. It has ${countWords(CRESCENT_PLAN.parts.filter((p) => p.kind === 'spit').length)} spitters that turn on whoever is near, two or three of them wherever you are. And its horns throw thorns: the inner edge of one lights from root to tip, holds a moment, and ${countWords(THORNS[0].length)} go at you in a flat row. With no wreck near enough to haul, it bears ${countWords(PACK.pack)} skimmers of its own out of its stern. And it charges: it swings its bow round on you, its horns light from root to peak, and it comes behind two beams that meet ahead of it.`,
     tip: 'Shoot its winches off, or its hull, or go after what it hauls: a wreck shot on its line is gone for good. Two spitters shot off one flank open that side. When a horn is lit to its tip, turn out of the row\'s plane; a horn with both its winches off throws nothing. Lids lift one after another down its flank before the gate opens: be there, and what flies out takes twice the harm till it is clear. As its horns light to charge, break aside or go over it: its beams turn only as it does. Then it lies spent for some seconds, its flanks open, and all your fire on it does double. A peak shot off is a beam less, an engine shot off a slower charge.',
   },
+  vigil: {
+    name: 'Vigil', description: `The Compact's cruiser, ${CRUISER_PLANS.vigil.length} long, a crescent wing with six lamp guns, three to a side of it. Leading a wave, each lamp lights one of its ships within ${LAMP.reach} of it: while the light is on a ship, every hit on that ship does less. A lamp with no ship to cover burns you or a squadmate: a thin line follows, holds still a moment, then burns down it. It keeps coming after you, slowly, and four twin guns fire at whoever is near. Its lamps never touch your missiles. In a fleet battle it stands by its capital ship and burns down the missiles fired at it.`,
+    tip: 'Break the ship and its wave is bare; break its ships and its lamps are free to burn you. Either order works. Every shot on its hull counts, and a lamp shot off takes a share of the hull with it. When a line holds still, turn out of it.',
+  },
+  bombard: {
+    name: 'Bombard', description: `The Hegemony's cruiser, ${CRUISER_PLANS.bombard.length} long: one great gun with a ship built round it. Leading a wave, it goes round you and swings its whole length after you or a squadmate. Its breech opens and glows for ${countWords(GREAT_GUN.charge)} seconds, and a lane lights from its muzzle. The lane follows its mark, then lies still, then the shot goes down it, the length of the sector, through rocks but not through a planet. Four twin guns fire at whoever is near. In a fleet battle its gun is for the other side's capital ship.`,
+    tip: 'Once the lane lies still, get out of it: the shot goes nowhere else. Or go for the breech while it glows: enough harm to it and the shot is spoiled. Break the breech and the gun is silent; break a recoil ram and its shots come slower. Close in, it cannot turn fast enough to follow you.',
+  },
   ironmaw: {
     name: 'Ironmaw', description: 'The biggest thing out here: a mining engine with a railgun on its back. It never stands: it trudges round you, its front on you, and every so often its engines roar and it hauls in at you. Its capacitor banks light one by one down its spine as its rail charges; with the last lit it locks onto where you will be, its line showing, and fires one huge shot that nearly kills. Shock machines ride its flanks and back, pulsing waves that hurt and shove you and set off missiles early; it launches them to hunt you, more as it is hurt. A blade launcher on each flank spins a blade up in its mouth, then throws three, straight, to where you will be, from a rack of nine it feeds up again between bursts. When you are before its bow, the two halves part: its intake pulls you, rocks, wreckage and drops into the furnace inside, then it spits them back molten, harder for what it has chewed; the drops it took spill out again when it dies. Nearly broken, the halves become jaws: they swing wide, glowing, then slam shut on whatever is between them.',
     tip: 'It is armoured while a vent in its belly stands. Break its banks: each one lost slows the charge, and with none left it cannot fire. When the line shows, change course hard, or put a rock between you. Boost away from a machine whose dish glows, or shoot it first; and fire missiles past its waves, not through them. Turn or boost across a burst after its first blade, or break a launcher off. Keep off its front: when the furnace whitens, get out of the spit\'s way; cruise out of the intake\'s pull, and get out from before its jaws when they open wide. Shoot a gear on its flank to jam the launcher or the jaws it drives for a few seconds.',
@@ -376,9 +393,9 @@ const ENTRIES = {
   forge: { name: 'Forge', description: "The Bastion's heart, open once it is crippled in a raid or beaten in a fleet battle. Only fire from close by harms it, between columns of flame; destroy it and the ship breaks up." },
   root: { name: 'Root', description: `Bared in the Hive-ark's flank where a sac burst, for ${ROOT_TIME} s. Burned, its pair of sacs is gone for good; left, they grow back.` },
   coolant: { name: 'Coolant line', description: "One of the two lines that cool the Bastion's forge, on the walls of its canyon. Both cut, only the canyon's fire control is left to break." },
-  lampgun: { name: 'Lamp gun', description: "One of the Vigil's six. It burns down missiles, one every three seconds; with all six broken the ship breaks up." },
+  lampgun: { name: 'Lamp gun', description: "One of the Vigil's six. In a fleet battle it burns down missiles, one every three seconds; where the Vigil leads a wave it covers a ship of it, or burns you or a squadmate if it has none to cover, and never touches your missiles. With all six broken the ship breaks up." },
   breech: { name: 'Breech', description: "The Bombard's: it opens and glows for six seconds before each shot. Hurt it then and the shot is spoiled; break it and the gun is silent." },
-  recoilram: { name: 'Recoil ram', description: "One of the two that run the Bombard's great gun out again. Each broken makes its shots five seconds slower." },
+  recoilram: { name: 'Recoil ram', description: "One of the two that run the Bombard's great gun out again. Each broken makes its shots slower to come." },
   hornpeak: { name: 'Peak', description: "The end of one of the Crescent's horns, where its beam leaves it as it charges. Broken, that horn has no beam." },
   sterndrive: { name: 'Engine', description: 'One of the two engines of the Crescent that can be shot off. Each one gone, it goes and charges slower.' },
   linewinch: { name: 'Winch', description: "One of the Crescent's four. It throws a line to a wreck and hauls it in; broken, its line drops and the wreck drifts free. Each is a quarter of the ship: with all four off it breaks up." },
@@ -393,10 +410,8 @@ const ENTRIES = {
   rockets: { name: 'Rocket box', description: "One of two in an Arsenal's bow, a cheek each." },
   bridge: { name: 'Bridge', description: 'The glass of its bridge, bare once the last shutters drop. It never breaks: what you land on it hurts the hull half as much again.' },
   core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
-  coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },
   walkerknee: { name: 'Knee', description: `A joint of its legs, with a lit lamp. Any ${countWords(KNEES_TO_OPEN)} gone, in any order, bring it down and open its core. Each one gone, its attacks come closer together.` },
   walkergun: { name: 'Gun', description: `One of the Keep's five. Where none of them points, its flak and its missiles cannot find you either, until it has slowly turned. Shot out, a gun goes up with its shells and breaks half of each knee beside it: two side by side bring down the leg between. It pays nothing itself, and leaves a gap when all of them swing round.` },
-  node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },
 };
 
 /** An encounter's (or a part's) name alone, for a line drawn every frame: none of encounterFacts' work. */
@@ -413,6 +428,7 @@ function statsOf(id) {
     return { class: 'armoured', hull: sum('hull'), shield: sum('shield'), explodes: false, points: 0 };
   }
   if (id === CRESCENT_PLAN.design) return { class: ROLE_STATS[id].class, hull: CRESCENT_PLAN.hull, shield: 0, explodes: false, points: CRESCENT_PLAN.parts.filter((p) => p.vital).length * POINTS[PART_ROLES.winch] }; // its winches', which go with it
+  if (Object.hasOwn(CRUISER_PLANS, id)) return { class: ROLE_STATS[id].class, hull: HULL[id], shield: 0, explodes: false, points: Math.round(CRUISER_PLANS[id].parts.filter((p) => p.vital).reduce((n, p) => n + POINTS[NAVY_ROLES[p.kind]], 0) * PAYS[id]) };
   if (id === 'derelict') return { class: 'structure', hull: Math.round(rockHp(SATELLITE_MIDDLE)), shield: 0, explodes: false, points: 0 };
   if (Object.hasOwn(STRUCTURES, id)) {
     const s = STRUCTURES[id];
@@ -499,6 +515,10 @@ function foundOf(id, section) {
     const side = Object.keys(RAIDED).find((s) => RAIDED[s] === id);
     return { from: CAPITAL_RAID_FROM, places: [side === 'bloom' ? 'Every Bloom incursion without a planet, for a Compact or Hegemony pilot' : `A capital raid in ${SIDES[side].short} space, rare and solo: a pilot whose rival it is meets it`] };
   }
+  if (Object.hasOwn(CRUISER_PLANS, id)) {
+    const space = SIDES[CRUISER_PLANS[id].side].short;
+    return { from: NAVY_FROM, places: [`The last wave of a sector in ${space} space with no boss, for a Compact or Hegemony pilot whose rival it is, or one of no side`, `A fleet battle against the ${space}, from sector ${BATTLE_FROM}`] };
+  }
   if (section === 'Cruisers') return { from: CRESCENT_FROM, places: ['The last wave of a Bloom incursion with no boss'] };
   if (section === 'Bosses') {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
@@ -509,6 +529,7 @@ function foundOf(id, section) {
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
   if (section === 'Ground') return groundPlaces(id);
+  if (id === 'grazer') return { from: GRAZERS_FROM, places: ['Every planet but the cities, the gas giants and those the Bloom holds, in place of half the strafers'] };
   if (id === 'courier') return { from: OBJECTIVE_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or a border it holds, that side's", "In open space, a rogue's"] };
   if (id === 'reaver') {
     return { from: REAVER_FROM, places: [`With a rogue raid: ${shareWords(REAVER_OPEN_ODDS)} of open space's raids, ${shareWords(REAVER_ODDS)} of the rest`, 'The whole raid: it and its two escorts, in place of the plain rogues'] };
@@ -603,6 +624,8 @@ const planOf = (id) => CAPITAL_PLANS[id] ?? planRole(createRng(0), id, buildersO
 /** What a design calls, and says of, a part it shares with others, where theirs is not true of it. */
 const PARTS_OF = Object.freeze({
   crescent: Object.freeze({ pdturret: { name: 'Spitter', description: 'One of its six small acid guns: one over its stern and one under it, and two on the flanks of each horn. It turns on whoever is near, or is hurting the ship.' } }),
+  vigil: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One of its four small guns, two over its hull and two under it. It fires at whoever is near, or is hurting the ship.' } }),
+  bombard: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One of its four small guns, all on its deck. It fires at whoever is near, or is hurting the ship.' } }),
   hiveark: Object.freeze({
     pdturret: { name: 'Spitter', description: "One of the Hive-ark's rooted acid guns. It goes dark with its section's nerve knot." },
     emitter: { name: 'Veil gland', description: 'One of the pair that keeps the membrane over a section. While one stands, the sacs, nerve knot and spitters there take no damage.' },
@@ -615,7 +638,7 @@ const PARTS_OF = Object.freeze({
 function partsOf(id) {
   if (id === 'walkercore') return ['walkerknee', 'walkergun'].map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
   const { shatter, bodies, plating: hide } = ROLE_STATS[id] ?? {}, ships = shatter?.into ?? (bodies ? [bodies.into] : []), plating = hide?.into;
-  const roles = [...new Set(id === CRESCENT_PLAN.design ? CRESCENT_PLAN.parts.map((p) => PART_ROLES[p.kind]) : bossParts(planOf(id), 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
+  const roles = [...new Set(id === CRESCENT_PLAN.design ? CRESCENT_PLAN.parts.map((p) => PART_ROLES[p.kind]) : Object.hasOwn(CRUISER_PLANS, id) ? CRUISER_PLANS[id].parts.map((p) => NAVY_ROLES[p.kind]) : bossParts(planOf(id), 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], ...PARTS_OF[id]?.[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 

@@ -6,6 +6,7 @@ import { inOneGo } from '../src/core/steps.js';
 import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, PADS, PLATES, SPOTS, STRIP, STRIP_DECK, bare, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
+import { createParked } from '../src/render/base/parked.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { createLife, gathering } from '../src/render/base/life.js';
 import { createPlants } from '../src/render/base/plants.js';
@@ -21,13 +22,14 @@ function stood(state) { if (!done.has(state)) done.set(state, standing(state)); 
 function standing(state) {
   const pieces = Object.entries(piecesOf(state)).map(([name, part]) => { const key = name + JSON.stringify(part); if (!sites.has(key)) { const { s, vines } = drawPiece(name, part, bare); s.join(vines); sites.set(key, Float32Array.from(s.pos)); } return [name, sites.get(key)]; });
   const shade = createShade();
+  const ships = inOneGo(createParked(state)).meshes.map(({ geometry }) => ['ships at their berths', geometry.toNonIndexed().attributes.position.array]);
   for (const [, p] of pieces) shade.add(p);
   const sky = inOneGo(timetable(state, shade.top)), m = inOneGo(gathering(state, shade.top));
   m.finish();
   plants.terraces(shade.top, landings(state, shade.top));
   const trees = [], [near, , wild, , town] = plants.group.children, at = new THREE.Matrix4(), size = new THREE.Vector3(), foot = new THREE.Vector3(), q = new THREE.Quaternion();
   for (const mesh of [near, wild, town]) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, at); at.decompose(foot, q, size); if (mesh !== wild || (Math.hypot(foot.x + 80, foot.z - 420) < 150)) trees.push([...foot.toArray(), size.x, size.y]); }
-  return { pieces, m, sky, trees, top: shade.top };
+  return { pieces: [...pieces, ...ships], m, sky, trees, top: shade.top };
 }
 /** Those of `m` that go by the timetable, `kind` of them: { what, at(k), here(k), goes(k) } at `k` keys into the round, at any share of one. */
 const flying = (m, kind = () => true) => m.list.flatMap(({ name, rows, way }, n) => (rows === 4 && kind(name) ? [{ what: name, at: (k) => m.at(n, k * BEAT), here: (k) => way((Math.floor(k) % ROUND) / ROUND).size > 0, goes: (k) => apart(way((Math.floor(k) % ROUND) / ROUND).at, way(((Math.floor(k) + 1) % ROUND) / ROUND).at) > 0.01 }] : []));
@@ -199,7 +201,7 @@ test('every stop is at something that stands, as the base starts, grows and is b
 });
 
 test('whatever is bought, and wherever it is put, is somebody\'s errand; and the plates lie clear of each other', () => {
-  const { top } = stood(BASE_STATES.start), none = { lots: {}, spots: {}, walls: {}, tower: {}, pads: 0 }, goes = (state, words, by) => errands(state, top).some((f) => words.test(f.errand) && f.round.some((s) => s.by === by));
+  const { top } = stood(BASE_STATES.start), none = { lots: {}, spots: {}, walls: {}, tower: {}, ships: [] }, goes = (state, words, by) => errands(state, top).some((f) => words.test(f.errand) && f.round.some((s) => s.by === by));
   for (const { id } of LOTS) {
     for (const [what, words] of [['homes', /people between the Homes and the tower/], ['hangar', /parts from the lift to the Hangar/]]) assert.ok(goes({ ...none, lots: { [id]: { id: what, level: 1 } } }, words, id), `${what} on ${id}`);
     const other = id === 'l1' ? 'l5' : 'l1';

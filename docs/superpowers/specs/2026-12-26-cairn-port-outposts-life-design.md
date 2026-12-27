@@ -326,7 +326,7 @@ A and C make a patch version's worth each, B, D and E a minor one.
 
 ### A, the city moves (`cairn-moves`)
 
-Moves by day and night: 11 craft in the air's timetable in the first base and 16 in the full one, each on one errand; five to ten carts, two lift cars at the cliff, two falls of water, seven crew round a small plane by the strip, a tug that takes another from stand to stand, 110 birds
+Moves by day and night: 11 craft in the air's timetable in the first base and 16 in the full one, each on one errand; five to ten carts, two lift cars at the cliff, two falls of water, seven crew at the first ship on the strip's second pad (with none there, round a small plane; clear of it while it is in scaffolding), a tug that takes another from stand to stand, 110 birds
 in two flocks; and by what is broken, the yard's cart and four hands at each of the two dearest things. Every way is worked out once into a picture (`src/render/base/movers.js`); a frame hands over only the time.
 Four draws: the movers, the water, the birds, and the lamps' glow by night.
 
