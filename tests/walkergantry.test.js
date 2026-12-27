@@ -137,7 +137,7 @@ test('calm again, or dead, in the middle of any of it, nothing of its is left bu
   }
 });
 
-test('its rockets only ever leave forward: one who has got out from before it while they waited is not fired at', () => {
+test('its rockets only ever leave forward: one who has got out from before it is not fired at', () => {
   const sim = gantry(), w = sim.walker, { attacks } = w;
   sim.invincible = true;
   w.takes(w.core, 'player');
@@ -222,17 +222,16 @@ test('at its work its beam goes over the horizon, and never at you', () => {
   assert.ok(told(events, 'horizon').length >= 2);
 });
 
-test('its rockets never leave while its beam is about to cross, or crossing: what you turn from one for is not the other', () => {
+test('its rockets and its sweep take turns: what you turn from the one for is not the other', () => {
   const sim = gantry(), w = sim.walker, { attacks } = w, at = by(sim, 300, 0, 110);
   sim.invincible = true;
   w.takes(w.core, 'player');
-  let was = false, waited = 0, left = 0;
+  let left = 0, swept = 0;
   hold(sim, 60, () => at, (now) => {
-    if (attacks.lit.rockets > ATTACKS.rockets.warn) waited++;
-    for (const e of told(now, 'fired')) if (e.gun === 'rockets') { left++; if (attacks.rockets <= 0.1) assert.ok(!was, 'the first of them leaves with its beam gone by'); }
-    was = Boolean(attacks.sweep || attacks.lines[0]?.stopped);
+    assert.ok(!(attacks.lit.rockets >= 0 && attacks.lit.sweep >= 0));
+    for (const e of told(now, 'fired')) if (e.gun === 'rockets') { left++; assert.ok(attacks.lit.sweep < 0); } else if (e.gun === 'sweep') swept++;
   });
-  assert.ok(left >= 30 && waited > 0, `${left} rockets, ${waited} steps waited`);
+  assert.ok(left >= 40 && swept >= 5, `${left} rockets, ${swept} sweeps`);
 });
 
 test('one who dives on at it, or climbs on away, is out of its beam without turning; one who drifts is not', () => {

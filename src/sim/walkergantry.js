@@ -23,7 +23,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  *   (radians) in `lasts`, laid for a mark that rises or dips no faster than `climbs` a second, and following it no faster: a real climb or dive, begun before or after the line stops, takes you out of it. For each knee gone, up to `more`, it comes back the other way, `again` after it last began, that line stopping for the last `stops`.
  * - `curtain`: for whoever is `near` its belly and under it: fire from all of the belly to the ground, `wide` each way across, for `lasts`.
  * - `missiles`: every walker's, light while its beam is there to reach you; that shot out, each hits as hard as `alone`.
- * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow, and never while its beam is about to cross: lit, they wait. Whoever is out from before it by then is not fired at.
+ * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow, and never with its sweep under way: the one waits for the other. Whoever is out from before it as they should leave is not fired at.
  */
 export const GANTRY = {
   sweep: { to: 1500, rest: 2.8, warn: 2.5, hold: 1.9, arc: 1.3, lasts: 1.1, half: 6, climbs: 12, damage: 118, more: 2, again: 2.1, stops: 1.8 },
@@ -127,7 +127,7 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
       return done('sweep');
     }
     if (lit.sweep < 0) {
-      const whom = begins('sweep', dt);
+      const whom = begins('sweep', dt, lit.rockets < 0 && rack.left === 0);
       if (!whom) return;
       side = -side;
       return line(S.warn, S.hold, side, 0, whom, dial.yaw, dial.pitch);
@@ -212,11 +212,11 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
       attacks.rockets = 1 - rack.left / n;
       return;
     }
-    if (lit.rockets < 0) return void begins('rockets', dt);
+    if (lit.rockets < 0) return void begins('rockets', dt, lit.sweep < 0); // (what takes you out of the one is not what takes you out of the other)
     const who = meant('rockets');
     lit.rockets += dt;
     attacks.rockets = 0;
-    if (lit.rockets < R.warn || attacks.sweep || attacks.lines[0]?.stopped) return; // (they wait for its beam to have gone by)
+    if (lit.rockets < R.warn) return;
     if (!who || !MAY.rockets(who.flight)) return done('rockets');
     Object.assign(rack, { who, left: n, next: 0, at: new Vector3() });
     done('rockets', off(who.flight) / R.speed);
