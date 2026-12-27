@@ -190,6 +190,17 @@ test('gone level and come again that row warns again; brought up and its last st
   }
 });
 
+test('to and fro over the edge of where it comes up, it warns no oftener than it rests', () => {
+  for (const [low, high] of [[54, 56], [54, 74]]) {
+    const { boss, fly } = fight(), b = boss.ai.broadsides.right, froms = new Set(), at = (deg) => [41 + 170 * Math.cos(deg / DEG), 27 + 170 * Math.sin(deg / DEG), 0];
+    fly(8, at(high)); // up, and its first warning on the way
+    for (let i = 0; i < 40; i++) fly(1, at(i % 2 ? low : high), () => froms.add(b.from));
+    froms.delete(Infinity);
+    const gaps = [...froms].slice(1).map((t, i) => t - [...froms][i]);
+    assert.ok(gaps.length >= 4 && Math.min(...gaps) > 5.9, `${low} to ${high}: ${gaps.map((g) => g.toFixed(1))} s apart`);
+  }
+});
+
 test('between its deck and its belly it keeps to one: you drifting a little up and down there do not rock it', () => {
   const { boss, fly } = fight(), sides = new Set();
   fly(8, [380, -10, 0]);

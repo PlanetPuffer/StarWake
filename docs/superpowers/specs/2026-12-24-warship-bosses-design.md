@@ -636,7 +636,7 @@ ship, and §6 gives it neither.
 - *(My call)* **It rolls only as far as brings you well into that row's arc**: from 55° over the row or 25° under it (its guns lift 75° and dip 45°), and the whole 20° from 75° and 45°.
 - *(My call)* **Off its side it tips you its deck or its belly**, whichever is less, till the small turrets there are 4° into their arc (5 to 15° over). Held level, a
   pilot off its side lies between the arcs of the two above and the two below, and none reached them; its old banking gave them turns. The turrets gone, it does not.
-- *(My call)* **A row it has brought to you warns as it settles**, rested or not, with its whole 1.2 s of warning, once each time it comes; one firing already as it settles does not fire twice.
+- *(My call)* **A row it has brought to you warns as it settles**, rested or not, with its whole 1.2 s of warning: once each time it comes from level, more than 8° over; one firing already as it settles does not fire twice.
 - *(My call)* **It rolls after you only where that row, all the way over, would have you in its arc**: not off its bow or its stern, not far under its keel, and not right
   over its racks, 10 to 30 either side of its middle, where neither row could. Cross to its other side and it rolls the other way. A row with no gun left is not brought up: breaking the row is a way in. One it cannot see it does not roll after.
 - *(My call)* **In its last stage it rolls level and stays level**, and its beam does not start to charge until it is. From 20° over that takes 6 s, and that stage begins with its hull sealed for 5.
