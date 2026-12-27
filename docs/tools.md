@@ -287,6 +287,8 @@ whole. Each tool's own header says more.
   shot down in a battle and in its bay (Pull-back), out again. `npm run shot -- capital-own` is the tab alone.
 - `npm run film -- two-guns <out folder>`: the relic of the story's third chapter beside your ship, 53 s: joined, a lean, a turn, a shot, the blast, a boost, left
   alone, with the wingman drone on two more ships. `two-guns-ships --stills`: from your seat in every ship, the drone out, a row each: for where the guns stand.
+- `npm run film -- story-hard <out folder>`: the hardest moments of the story's first three missions, 46 s: the ambush on the road, the reactor stopped by fire,
+  the Reaver, the wound cut open again, the standoff's pack and its last strike.
 - `npm run film -- standoff <out folder>`: the story's third chapter, 59 s: the two warships as you arrive, a strike beaten, their guns heating,
   one held just short of firing, both standing down and turning away; then the peace lost.
 - `npm run film -- basefight <out folder>` (was `basefilm`): the attack on your base on the ground, a film of 56 s with
