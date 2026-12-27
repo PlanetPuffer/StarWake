@@ -14,7 +14,7 @@ import { CROWD, SWITCH, WING_GUN, fair } from './wing.js';
 import { hypot2 } from './hypot.js';
 
 /** What a shot of theirs does, of a wingman's: the one number for all the base's ships, a flier takes it whole. */
-export const BASE_SHIP_FIRE = 0.25;
+export const BASE_SHIP_FIRE = 0.15;
 /**
  * What of that a dropship or a vehicle of the attack takes, whether you shoot at it too or not: they are there for what flies. The base's guns lay on what
  * you have hit (baseguns.js baseFire); eight ships doing so as well would leave you little of the force.

@@ -1256,7 +1256,7 @@ on, right?"
 
 **Why two guns were weak, and what they are worth now.** The measure had been wrong, not the guns: it stood guns on the wall of a base that had no wall, where the shop sells none and the fight stands
 none, so three beam towers were no gun at all and three field guns were one. `withMore` now stands a gun only where the shop would, and `walled`, the free two behind a wall at I, is
-what guns on the wall are measured beside. That one lone field gun made it worse at 8 was chance: @@CHANCE@@ Two things were wrong in the game all the same:
+what guns on the wall are measured beside. That one lone field gun made it worse at 8 was chance: one gave an average pilot 15.0 wins of 24 where none gave 15.5, over 48 fights each, and one lone flak gun, which had read three wins worse over seeds 1 to 48, read two and a half better over 49 to 96. Two things were wrong in the game all the same:
 
 - **A gun that hits both ground and air spent itself on dropships' shields**, nearly all of which is lost as the shield fails on landing. A dropship in its shield now counts as six times as far off to a
   beam tower or a pop-up (`SHIELDED_FAR`); a flak gun still takes what flies first.

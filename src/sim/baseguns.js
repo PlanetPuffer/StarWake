@@ -22,13 +22,11 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
  * (their armour is made for it), times what the sector makes of their hulls, so that it is as strong at every sector: only a base with everything built
  * holds alone, about half the time without its ships (the owner's rule: the design's §4, tests/basebandsweak.test.js and basebandsships.test.js); and this much for SPOTTED_FOR seconds after you hit it: they lay on what you shoot. A flier takes it whole.
  */
-export const BASE_FIRE = 0.0192;
-/** How far that keeps pace with what the sector makes of their hulls: 1 in full, 0 not at all. */
-export const BASE_PACE = 1;
+export const BASE_FIRE = 0.0187;
 export const SPOTTED_FIRE = 0.36;
 export const SPOTTED_FOR = 8;
 /** What a hit on `e` by one of your base's guns is worth, their hulls `tough` times what they are at first. */
-export const baseFire = (e, now, tough) => (isSpotted(e, now) ? SPOTTED_FIRE : BASE_FIRE * tough ** BASE_PACE);
+export const baseFire = (e, now, tough) => (isSpotted(e, now) ? SPOTTED_FIRE : BASE_FIRE * tough);
 const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by you: `spottedAt` undefined, and no time is near it)
 /** Whether your base's guns lay on `e` now, a dropship or a vehicle of the attack that you hit a moment ago: what the HUD marks. */
 export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(e, now);
@@ -54,10 +52,10 @@ const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.mo
  * A flak gun's shell at what is on the ground: one `every` so often (s), that bursts beside them. It leaves up over the straight line to them by `over`
  * of the way there at least, and by as much as it takes to pass `clear` over your wall, to `most`. `damage` is before GUNS.flak.fire and baseFire.
  */
-export const FLAK_GROUND = Object.freeze({ reach: 380, every: 1.2, damage: 5, blast: 14, fuse: 5, speed: 200, over: 0.12, clear: 5, most: 1.4 });
+export const FLAK_GROUND = Object.freeze({ reach: 380, every: 1.2, damage: 6.3, blast: 14, fuse: 5, speed: 200, over: 0.12, clear: 5, most: 1.4 });
 
 /** What a field gun's shot is worth to what is on the ground (GUNS.fieldgun.fire). */
-export const FIELD_FIRE = 17;
+export const FIELD_FIRE = 14;
 const OVERHEAD = Math.cos((70 * Math.PI) / 180);
 /** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it; `straight`: its shots would meet the tower if it stood between; `fire`: what its shots are worth, 1 unless given; `fliers`: a flier counts as this many times as far off: it keeps them off you before it helps with a dropship. The rest have no foe of their own. */
 export const GUNS = Object.freeze({

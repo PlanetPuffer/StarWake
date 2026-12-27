@@ -33,7 +33,7 @@ export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
 const FLIERS_EVERY = [20, 30];          // s between two groups of fliers: the dropships and what they set down are the fight
 /** The fewest shells the raids sent with one lot of dropships bring; from this sector on, one more for each. */
-export const RAID_LEAST = 12;
+export const RAID_LEAST = 8;
 /**
  * As many raids as lots of dropships are sent at the base itself, each before a group of fliers that comes for you: how many `groups` each at sector
  * `s`, of which kinds, and what each group goes for, in turn. They drop a `load` of shells on it, shared over all of them, from within the `bomb`'s
