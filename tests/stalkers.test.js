@@ -10,6 +10,7 @@ import { DRIVEN, createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { LEAP, WHEN, leapAt, leaping } from '../src/gen/shipkit/stalkerleap.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { createPivots, gunPoint } from '../src/sim/pivots.js';
+import { madeBy } from './madekit.js';
 
 const SIDES = ['hegemony', 'compact'], state = (more) => ({ ...restState(), ...DRIVEN(), ...more });
 const WALL = { high: 18, out: 11, in: -8.6 }; // the highest a wall is, and where its two faces are from its line
@@ -104,11 +105,7 @@ for (const side of SIDES) {
 
   test(`${side}: nothing is made as it moves`, () => {
     const s = state({ stride: 1 }), out = leaping(), pose = (i) => { s.walk = i * 0.01; leapAt(rig, (i % 490) / 100, out); s.low = out.low; s.tuck = out.tuck; for (const p of drawn[side].parts) p.pose(s); };
-    for (let i = 0; i < 20000; i++) pose(i);
-    // Asked again till it is under, a hundred times at most: a run may have a collection in it, and on a busy machine the engine is late to compile all of this for good, till when every number it
-    // hands on takes room (1,000 and more a frame; 91 after). What the code itself makes never goes. (Those few numbers from the leap are the engine's own; one array or object a leg would be over a thousand.)
-    let made = Infinity;
-    for (let k = 0; k < 100 && made >= 400000; k++) { const was = process.memoryUsage().heapUsed; for (let i = 0; i < 2000; i++) pose(i); made = Math.min(made, Math.abs(process.memoryUsage().heapUsed - was)); }
-    assert.ok(made / 2000 < 200, `${(made / 2000).toFixed(0)} bytes a frame`);
+    const made = madeBy(pose);
+    assert.ok(made <= 0.1, `${made} objects a frame`);
   });
 }

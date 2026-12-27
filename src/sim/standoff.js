@@ -18,6 +18,7 @@ import { objectiveSizing } from './objectives.js';
 import { createScatter } from './scatter.js';
 import { waveScale, wingOf } from './sectormix.js';
 import { SIDE_IDS } from './sides.js';
+import { createHunt } from './storystrikes.js';
 import { LINES, WHO } from './standofflines.js';
 
 /** Hold this long (s) and it is won. */
@@ -36,9 +37,9 @@ export const SHIPS = Object.freeze([
 const STINGS = Object.freeze({ dart: 1, gunboat: 0.6, frigate: 3 });
 /**
  * A rogue's hit angers the ship it lands on by its damage (as in the first sector), in its kind's share, over `temper`; that cools by `cools` a
- * second once it has gone `after` (s) unhit, so a bad start can be mended. An object so that tests/tools/standofffight.mjs can try others.
+ * second once it has gone `after` (s) unhit, so a bad start can be mended. An object so that tests/tools/storyfight.mjs can try others.
  */
-export const ANGER = { temper: 1650, cools: 0.003, after: 6, again: 8 };
+export const ANGER = { temper: 2150, cools: 0.003, after: 6 };
 /** Its officer speaks as its anger passes each of these, once each. */
 export const WARNS = Object.freeze([0.5, 0.75]);
 
@@ -48,20 +49,23 @@ export const WARNS = Object.freeze([0.5, 0.75]);
  * and your squad, and the rest for the ship. Another strike never waits for the last to be killed.
  */
 export const STRIKES = Object.freeze([
-  { at: 12, groups: [{ to: 'near', role: 'dart', count: 4, hunt: 1 }] },
-  { at: 45, groups: [{ to: 'far', role: 'gunboat', count: 1 }, { to: 'far', role: 'dart', count: 3, hunt: 2 }] },
-  { at: 80, groups: [{ to: 'near', role: 'gunboat', count: 1 }, { to: 'near', role: 'dart', count: 2, hunt: 1 }, { to: 'far', role: 'gunboat', count: 1 }, { to: 'far', role: 'dart', count: 2 }] },
-  { at: 115, groups: [{ to: 'hot', role: 'frigate', count: 1 }, { to: 'cool', role: 'gunboat', count: 2 }, { to: 'hot', role: 'dart', count: 3, hunt: 3 }] },
+  { at: 12, groups: [{ to: 'near', role: 'dart', count: 4, hunt: 1 }, { to: 'near', role: 'strafer', count: 1, hunt: 1 }] },
+  { at: 45, groups: [{ to: 'far', role: 'gunboat', count: 1 }, { to: 'far', role: 'dart', count: 3, hunt: 1 }, { to: 'near', role: 'rammer', count: 2, hunt: 2 }] },
+  { at: 80, groups: [{ to: 'near', role: 'gunboat', count: 1 }, { to: 'near', role: 'dart', count: 2 }, { to: 'far', role: 'gunboat', count: 1 }, { to: 'far', role: 'dart', count: 2 }, { to: 'near', role: 'strafer', count: 1, hunt: 1 }] },
+  { at: 98, groups: [{ to: 'near', role: 'gunboat', count: 2, hunt: 2 }, { to: 'far', role: 'strafer', count: 1, hunt: 1 }, { to: 'near', role: 'rammer', count: 2, hunt: 2 }] },
+  { at: 115, groups: [{ to: 'hot', role: 'frigate', count: 1 }, { to: 'cool', role: 'frigate', count: 1, hunt: 1 }, { to: 'cool', role: 'gunboat', count: 1 }, { to: 'hot', role: 'dart', count: 3 }, { to: 'near', role: 'rammer', count: 2, hunt: 2 }] },
 ]);
+/** So many hunt you at once: fewer than in the first two (storystrikes.js), or they fill the field round a pilot who does nothing and spare the ships. */
+const HUNTED = 2;
 /** They jump in this far out from the ship they come for. */
 export const STRIKE_RANGE = Object.freeze([650, 780]);
 /**
  * How the strikes grow: each has `darts` more for every sector past `from`, the first it is dealt in, up to `most`; and
- * each of your squadron flying brings `mate` of them all again, but for the frigate, which comes alone. (That is over
+ * each of your squadron flying brings `mate` of them all again, but for the frigates, one a ship. (That is over
  * waveScale's, which is for waves fought to the end: here a mate who shoots one down spares the ships its fire, as you
  * do.) An object, as ANGER.
  */
-export const GROWS = { from: 5, darts: 0.2, most: 3, mate: 0.15 };
+export const GROWS = { from: 5, darts: 0.15, most: 3, mate: 0.05 };
 
 /** Lost, the other ship answers the first this long after it, and each fires again every VOLLEY_EVERY (s). */
 export const ANSWERS = 1.4, VOLLEY_EVERY = 9;
@@ -117,12 +121,12 @@ export const clearOfShips = (plan, lay) => ({ ...plan, wrecks: plan.wrecks.filte
 export function planStrikes(rng, s, { territory, mix, veterans = 0 }) {
   const near = rng.int(0, 1), more = Math.min(GROWS.most, GROWS.darts * Math.max(0, s - GROWS.from));
   const scale = (objectiveSizing(mix, territory)?.weight ?? 1) * (waveScale(mix, veterans) + GROWS.mate * wingOf(mix));
-  const owed = { dart: 0, gunboat: 0, frigate: 0 }; // the part of a ship the groups before have left over
+  const owed = {}; // the part of a ship the groups before have left over
   return STRIKES.map(({ at, groups }, i) => {
     const flank = i === 0 ? -1 : (rng.chance(0.5) ? 1 : -1); // the first from beyond the gap, so that you see it come
-    owed.dart += more; // with the strike's last darts
+    owed.dart = (owed.dart ?? 0) + more; // with the strike's last darts
     return { at, groups: groups.toReversed().map(({ to, role, count, hunt = 0 }) => {
-      const due = count * (role === 'frigate' ? 1 : scale) + owed[role], n = Math.max(1, Math.round(due));
+      const due = count * (role === 'frigate' ? 1 : scale) + (owed[role] ?? 0), n = Math.max(1, Math.round(due));
       owed[role] = due - n;
       return { to: to === 'near' ? near : to === 'far' ? 1 - near : to, role, count: n, hunt: Math.round((hunt * n) / count), flank, back: rng.range(0.1, 0.7), rise: rng.range(-0.35, 0.45), range: rng.range(...STRIKE_RANGE) };
     }).reverse() };
@@ -139,7 +143,7 @@ export const standoffMission = (strikes) => ({
  * `io.emit` an event, `io.flee(ship)` a rogue away for good, `io.spawn(role, count, position, at)` a group of them jumped in facing `at`.
  */
 export function createStandoff(sim, { lay, caps, emit, flee, spawn }) {
-  const m = sim.mission, scatter = createScatter(sim, flee), said = new Set(), away = [];
+  const m = sim.mission, scatter = createScatter(sim, flee), hunt = createHunt(null, HUNTED), said = new Set(), away = [];
   const queue = []; // the groups due and not yet in
   const roles = new Map(); // what each rogue is, by its id: a shot outlives who fired it
   /** `what` is said, once a fight: `about` the ship whose officer a line may be, `first` the side that speaks before the other, `after` (s) from now, each `apart` from the last. */
@@ -203,12 +207,11 @@ export function createStandoff(sim, { lay, caps, emit, flee, spawn }) {
     const cap = g.to === 'hot' ? angrier() : g.to === 'cool' ? other(angrier()) : caps[g.to], { sign } = SHIPS[caps.indexOf(cap)];
     const from = new Vector3().addScaledVector(lay.along, sign * g.back).addScaledVector(lay.out, g.flank).addScaledVector(UP, g.rise).normalize();
     const fore = cap.marks.filter((g) => g.fore), mark = fore[0].flight.position, came = spawn(g.role, g.count, mark.clone().addScaledVector(from, g.range), mark);
-    came.forEach((e, i) => {
+    came.forEach((e) => {
       e.attacker = true;
       roles.set(e.id, e.role);
-      if (g.hunt-- > 0) return;
-      e.raids = fore.toSorted((a, b) => a.flight.position.distanceTo(e.flight.position) - b.flight.position.distanceTo(e.flight.position))[i % Math.min(3, fore.length)];
     });
+    hunt.sent(g, came, (e) => fore.toSorted((a, b) => a.flight.position.distanceTo(e.flight.position) - b.flight.position.distanceTo(e.flight.position))[came.indexOf(e) % Math.min(3, fore.length)]);
     g.count -= came.length;
     return came.length > 0;
   }
@@ -230,6 +233,7 @@ export function createStandoff(sim, { lay, caps, emit, flee, spawn }) {
         say('arrive', { first: side, apart: SIDE_IDS.includes(side) ? 3.2 : 0 }); // your own navy's officer first; both at once to anyone else
         if (side === 'bloom') say('bloom', { after: 3.2 });
       }
+      hunt.step();
       m.elapsed += dt;
       m.left = Math.max(0, HOLD_TIME - m.elapsed);
       for (const c of caps) if ((c.unhit += dt) > ANGER.after) c.anger = Math.max(0, c.anger - ANGER.cools * dt);
@@ -250,8 +254,6 @@ export function createStandoff(sim, { lay, caps, emit, flee, spawn }) {
       return { way: cap.leaves, pace: forwardOf(cap.flight.quaternion, _way).angleTo(cap.leaves) > AWAY - TURNED ? EASES : 1 };
     },
     settles: () => m.done && m.over >= GATE_AFTER,
-    /** One of you hit `rogue`: it turns on whoever is near (ai.js RAID_TURNS), then goes back to its ship until `again` (s) after that hit, however many more land. */
-    provoke: (rogue) => { if (!(sim.time - rogue.spottedAt < ANGER.again)) rogue.spottedAt = sim.time; },
     /** Debug: won now. */
     finish: () => { if (!m.done) win(); },
   };

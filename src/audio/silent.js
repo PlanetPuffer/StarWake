@@ -115,6 +115,7 @@ const CRUISERS = "the cruisers' sounds are build 3 of their design";
 
 /** Event type to why it makes no sound. */
 export const QUIET = Object.freeze({
+  airfieldLaunch: 'the fighter rolls out at a walk; its run down the strip is heard (airfieldRun)',
   despawn: BOOKKEEPING, asteroidSpawn: BOOKKEEPING, boundary: SHOWN,
   waveStart: 'its ships are heard as they come (arrivals.js)', warp: 'your jump is heard part by part, as it is seen (arrivals.js createJumpEar)',
   waveClear: FILL, sectorClear: MUSIC, bossPhase: MUSIC,
@@ -148,5 +149,5 @@ export const QUIET = Object.freeze({
   gust: 'the wind is heard rising with it', spout: 'the hurt it does is heard as a hit',
   structureDown: 'its explosion is heard', beachhead: HEARD, lowFlight: NONE, descent: SHOWN,
   droneDown: "one of your pack, which builds it again; the HUD's count says it", wakeStop: 'its husk blowing up is heard',
-  stationWarn: SPOKEN, stationHeld: SPOKEN, towerWarn: SPOKEN, towerLeft: SPOKEN, gunsLay: SPOKEN, waveNext: SPOKEN, stalkerBail: SPOKEN, baseShips: SPOKEN, baseBroken: 'its explosion is heard', baseFell: 'the run-over screen comes with its own sound',
+  stationWarn: SPOKEN, beaconStall: SPOKEN, woundTorn: SPOKEN, stationHeld: SPOKEN, towerWarn: SPOKEN, towerLeft: SPOKEN, gunsLay: SPOKEN, waveNext: SPOKEN, stalkerBail: SPOKEN, baseShips: SPOKEN, baseBroken: 'its explosion is heard', baseFell: 'the run-over screen comes with its own sound',
 });

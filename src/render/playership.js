@@ -241,6 +241,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     setTurn(angle) {
       state.turn = angle;
     },
+    /** What an airfield's lamps, doors and radar go by, or its pieces as it falls (shipkit/airfield.js), as `values` says. */
+    setField(values) {
+      Object.assign(state, values);
+    },
     /** A ground gun's own motion at `to` of the way (0 to 1; see ground.js GROUND). */
     setAct(to) {
       state.act = to;

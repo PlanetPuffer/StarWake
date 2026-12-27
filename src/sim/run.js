@@ -1188,7 +1188,7 @@ export function foldLeg(run, sim, leg) {
  * `lit`, with the story's first chapter done: its gates are lit and mend you as you pass (litgate.js); `tame`, with its second: the repair drones stay by you (drawn and spoken of);
  * `mends`, with the wreck drones fitted: they come and mend you (wreckcrews.js); `twoGuns`, with those fitted: they fly beside you (twoguns.js); `lamp`, with that fitted: the old guard may come (guardhelp.js). `said`: what the comms have told of those two this run.
  */
-export function sectorOptions(run, { biome = null, walker = null } = {}) {
+export function sectorOptions(run, { biome = null, walker = null, airfield } = {}) {
   const seed = run.sectorSeed, voyage = voyageHere(run);
   let surface = run.fight ? { biome: 'base' } : null;
   if (!run.fight && run.planet && run.leg === 'surface') {
@@ -1196,6 +1196,7 @@ export function sectorOptions(run, { biome = null, walker = null } = {}) {
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
     if (walker) surface.walker = walker;
+    if (airfield !== undefined) surface.airfield = airfield; // one wherever it fits, or none (debug, and the tests' tools)
   }
   return {
     seed,

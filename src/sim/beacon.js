@@ -1,18 +1,19 @@
 // The first chapter's sector, "The first beacon" (the story design, "The five sectors"): an old machine, the beacon
 // tender, crosses open space to a dead gate beacon and docks at its foot; the reactor starts, lights climb the tower for
-// LIGHT_TIME, and it fires: the sector is won and the gate opens beside it. Rogues come for the tender all the way, the
-// last of them as it docks. It is an escort of one (escort.js), and all of its own is here: the plan, where the beacon
+// LIGHT_TIME, and it fires: the sector is won and the gate opens beside it. Rogues come for the tender all the way,
+// as it docks and as the lights climb, which stop while it is under fire. It is an escort of one (escort.js), and all of its own is here: the plan, where the beacon
 // and its gate stand, and what happens once the tender is there. The world flies and hurts the tender on the convoy's
 // chassis; the frame settles it (objectives.js). Whether the chapter waits for it is voyage.js's, its card on the route storycard.js's.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { BERTH } from '../gen/beaconplan.js';
-import { planEscort } from './escort.js';
+import { ATTACK_AHEAD, FAIR_AHEAD } from './escort.js';
 import { createScatter } from './scatter.js';
+import { createHunt, planStoryStrikes } from './storystrikes.js';
 
 /** The tender's way, from an edge of the sector to the beacon's foot: shorter than a convoy's, as the lighting takes its time after it. */
 export const BEACON_ROUTE = 2100;
 /** The tender's hull and shield as so many of an escort's freighter's: it is one great target where they are three small ones (tests/tools/escorts.mjs). */
-export const TENDER_TOUGH = 5.5;
+export const TENDER_TOUGH = 11.5;
 /** Docked, it is eased to its berth over this long… */
 export const DOCK_TIME = 4;
 /** …and the reactor then takes this long, its lights climbing the tower, before the beacon fires. */
@@ -22,13 +23,33 @@ export const BESIDE_GATE = 78;
 /** The beacon lit, those still after the tender jump away (scatter.js); the gate opens this long after it fires. */
 export const GATE_AFTER = 3;
 
+/** The reactor starts nothing under fire: its lights stop climbing until the tender has gone this long (s) unhit. */
+export const STALLS = 1.2;
+
 /**
- * The sector `s` as planEscort plans an escort (from `rng`, `held` its space, mix and veterans), but one tender's look
- * for the convoy's, and the last attack held until it docks (`at` 1), from a flank: what lies ahead of it then is the beacon.
+ * What comes for the tender, and when: `at` 0 to 1 along its way (the first as an escort's, FAIR_START in), 1 as it docks and 1
+ * to 2 up the tower as its lights climb. Each group comes from `ahead` or from a flank: `near`, the one drawn for that strike, or `far`,
+ * the other. Of each so many `hunt` you (storystrikes.js). The second is from both sides at once; the third is the turn, a frigate
+ * across the road and their best after you; and as the lights climb the last comes from behind the first.
  */
-export function planBeacon(rng, s, held) {
-  const { heading, looks, attacks } = planEscort(rng, s, held), last = attacks.length - 1;
-  return { heading, looks: looks.slice(0, 1), attacks: attacks.map((a, i) => (i < last ? a : { ...a, at: 1, from: a.from === 'right' ? 'right' : 'left' })) };
+export const STRIKES = Object.freeze([
+  { at: 0, groups: [{ from: 'ahead', role: 'dart', count: 4 }, { from: 'ahead', role: 'gunboat', count: 1 }, { from: 'ahead', role: 'strafer', count: 1, hunt: 1 }] },
+  { at: 0.36, groups: [{ from: 'near', role: 'gunboat', count: 1 }, { from: 'near', role: 'dart', count: 2 }, { from: 'far', role: 'rammer', count: 2, hunt: 2 }, { from: 'far', role: 'dart', count: 2 }] },
+  { at: 0.66, groups: [{ from: 'ahead', role: 'frigate', count: 1 }, { from: 'near', role: 'strafer', count: 2, hunt: 1, grows: 0.1, lead: true }, { from: 'far', role: 'rammer', count: 2, hunt: 2 }, { from: 'ahead', role: 'dart', count: 2 }] },
+  { at: 1, groups: [{ from: 'far', role: 'gunboat', count: 1, hunt: 1 }, { from: 'near', role: 'dart', count: 3 }, { from: 'far', role: 'frigate', count: 1 }, { from: 'far', role: 'rammer', count: 2, hunt: 2, grows: 0.1 }] },
+  { at: 1.4, groups: [{ from: 'near', role: 'gunboat', count: 1, hunt: 1, lead: true }, { from: 'far', role: 'frigate', count: 1 }, { from: 'near', role: 'rammer', count: 3, hunt: 3, grows: 0.1 }, { from: 'far', role: 'dart', count: 4 }] },
+]);
+/** The first sector its card is dealt in (storycard.js). */
+const FROM = 3;
+
+/** The sector `s` planned from `rng`: `{ heading (its road's first try, as an escort's), looks (the tender's), attacks (STRIKES, for the escort's director) }`. */
+export function planBeacon(rng, s) {
+  const heading = rng.range(0, 2 * Math.PI), looks = [rng.int(0, 0xffffffff)];
+  const placed = STRIKES.map(({ at, groups }, i) => {
+    const near = rng.chance(0.5) ? 'left' : 'right', side = { ahead: 'ahead', near, far: near === 'left' ? 'right' : 'left' };
+    return { at, from: side[groups[0].from], groups: groups.map((g) => ({ ...g, from: side[g.from], ahead: i ? ATTACK_AHEAD : FAIR_AHEAD })) };
+  });
+  return { heading, looks, attacks: planStoryStrikes(rng, placed, { s, from: FROM }) };
 }
 
 /** Where all of it stands at the end of `route`: `{ foot (the tower's middle), dock ({ pos, quaternion }), gate ({ pos, normal }) }`. */
@@ -42,10 +63,10 @@ export function beaconPlace(route) {
   };
 }
 
-/** The sector's mission, as sim.mission has an objective's: an escort's, with the beacon's own: `docked` and `lit` (seconds since each began, 0 before), `fired` (seconds since, null before) and its `place`. */
+/** The sector's mission, as sim.mission has an objective's: an escort's, with the beacon's own: `docked` and `lit` (seconds of each, 0 before), `stalled` (the reactor held by fire), `fired` (seconds since, null before) and its `place`. */
 export const beaconMission = (route, attacks) => ({
   kind: 'beacon', total: 1, saved: 0, lost: 0, done: false, won: null, route, progress: 0, underway: 0, attacks,
-  docked: 0, lit: 0, fired: null, place: beaconPlace(route),
+  docked: 0, lit: 0, stalled: false, fired: null, place: beaconPlace(route),
 });
 
 /** How far the reactor is, 0 to 1. */
@@ -57,12 +78,13 @@ const _from = new Vector3();
 
 /**
  * The sector's own part of `sim`, its mission made (beaconMission). `io.emit` an event, `io.flee(ship)` one of the
- * tender's attackers away for good. It says `tenderDocked` as the tender reaches its berth and `beaconLit` as the
- * beacon fires, which decides the sector: once the tower is lit nothing takes it back.
+ * tender's attackers away for good. It says `tenderDocked` as the tender reaches its berth, `beaconStall` the first time fire
+ * holds the reactor, and `beaconLit` as the beacon fires, which decides the sector: once the tower is lit nothing takes it back.
  */
 export function createBeacon(sim, { emit, flee }) {
   const m = sim.mission, { dock } = m.place;
-  const scatter = createScatter(sim, flee);
+  const scatter = createScatter(sim, flee), hunt = createHunt(sim.player);
+  let tender = null, had = Infinity, unhit = Infinity, told = false;
   return {
     /** The tender `f` has come to its berth, or is held in it: true, and the world leaves its flight alone. */
     holds(f, dt) {
@@ -79,17 +101,34 @@ export function createBeacon(sim, { emit, flee }) {
       flight.quaternion.slerp(dock.quaternion, step);
       return true;
     },
+    /** How far all of it has come, as STRIKES counts it: 0 to 1 the tender's way, 1 to 2 the tower's lights. */
+    along: () => (m.docked > 0 ? 1 + litShare(m) : Math.min(m.progress, 1 - 1e-6)),
+    /** Those of attack group `g` just in (`came`), are sent at the tender, its hunters at you. */
+    sent: (g, came) => hunt.sent(g, came, () => tender),
     /** A step of the reactor, and after it of those that run from the light. */
     step(dt) {
       if (m.fired !== null) {
         m.fired += dt;
         scatter(dt);
-      } else if (!m.done && m.docked >= DOCK_TIME && sim.player.alive) {
-        m.lit += dt;
-        if (m.lit < LIGHT_TIME) return;
-        Object.assign(m, { lit: LIGHT_TIME, fired: 0, saved: 1, done: true, won: true });
-        emit({ type: 'beaconLit', pos: m.place.foot.clone() });
+        return;
       }
+      tender ??= sim.freighters[0];
+      hunt.step();
+      const { hull, shield } = tender.dmg, life = hull + shield;
+      unhit = life < had - 1e-6 ? 0 : unhit + dt;
+      had = life;
+      m.stalled = false;
+      if (m.done || m.docked < DOCK_TIME || !sim.player.alive) return;
+      m.stalled = unhit < STALLS;
+      if (m.stalled) {
+        if (!told) emit({ type: 'beaconStall', pos: dock.pos.clone() });
+        told = true;
+        return;
+      }
+      m.lit += dt;
+      if (m.lit < LIGHT_TIME) return;
+      Object.assign(m, { lit: LIGHT_TIME, fired: 0, saved: 1, done: true, won: true });
+      emit({ type: 'beaconLit', pos: m.place.foot.clone() });
     },
     /** Whether the sector may settle: the tender lost, or the beacon lit a moment ago. */
     settles: () => m.done && (m.fired === null || m.fired >= GATE_AFTER),

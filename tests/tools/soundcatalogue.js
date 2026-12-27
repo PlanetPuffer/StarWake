@@ -411,6 +411,8 @@ export function catalogue() {
     twice('Warnings', 'A Ghost overshooting you', 'You shook it off, and it goes by you', 'ghostPasses'),
     twice('Blasts and kills', 'A Ghost forced out of the dark', 'You hit it hard enough while it cannot be seen', 'ghostForced'),
     twice('Blasts and kills', 'A Ghost’s end', 'You shoot it down', 'ghostEnds'),
+    twice('Warnings', 'An airfield scrambling', 'You come within 400 of one, or hit it, on a planet', 'airfieldScramble'),
+    twice('World', 'A fighter down an airfield’s strip', 'One of its reserve takes off', 'airfieldRun'),
     run('World', 'The diving warship hunting you', 'It is under the sea, on an ocean planet, and after you', 3, 2.7, 'diverPings'),
     twice('Warnings', 'The diving warship turning on you', 'You hit it, or came near it', 'diverWakes'),
     twice('World', 'The diving warship going down', 'The sea closes over it', 'diverDives'),

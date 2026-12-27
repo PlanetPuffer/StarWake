@@ -3,7 +3,7 @@
 // (bossquarry.js). What any ship flies and aims by is ai.js's, which hands it to each (its HELM): that file imports this one.
 import { Vector3 } from 'three';
 import { holdMark, markFor, restAfter, showsTill, spend } from './bossquarry.js';
-import { gunPoint, pivotPoint, reachLeft, turnPivot } from './pivots.js';
+import { barrel, gunPoint, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { SMOKE_TELL, mayBeSent, send, smokeSpot, veiled } from './smoke.js';
 
 /**
@@ -23,7 +23,7 @@ export const WALL_SHELLS = FLAK_WALL.rows.length * FLAK_WALL.files.length;
  * its next rolled in `loads` seconds later; it rests `rest`, and longer while its mark has had smoke lately.
  */
 export const SMOKE_GUN = Object.freeze({ reach: 650, rest: 4, loads: 3 });
-const LOOKS = 0.25;   // a smoke gun looks for a place this often (seconds)
+const LOOKS = 0.25;   // a smoke gun looks for a place this often (seconds), and a flak battery whose own airfield is in its way
 const PASSES = 1;     // with no place for one meant for a wingman it is you it looks to, this long (seconds)
 const BEARS = (10 * Math.PI) / 180; // a flak battery lights, or a smoke gun marks, once its barrels are this near its mark
 const LOW = 7;        // no ring's middle is nearer the ground than this
@@ -31,7 +31,7 @@ const WALLS_APART = 400; // one battery lays no wall while another's hangs this 
 const HOLDS_WAY = 5;  // slower than this a mark has no way of its own, and the wall is laid across the line to it
 
 const UP = new Vector3(0, 1, 0);
-const _at = new Vector3(), _from = new Vector3(), _way = new Vector3(), _side = new Vector3(), _over = new Vector3();
+const _at = new Vector3(), _from = new Vector3(), _way = new Vector3(), _side = new Vector3(), _over = new Vector3(), _to = new Vector3();
 
 /** What the fire of a gun of yours goes up by for a mark on the ground, a share of the way there: over your wall, or as low as its barrel comes. */
 const OVER = 0.3;
@@ -41,7 +41,8 @@ export function preyOf(ship, sim, helm, attack, reach, held, mates = true) {
   if (ship.friendly) return ship.ai.quarry?.alive && helm.visible(sim, ship) ? ship.ai.quarry : null; // your base's: whom baseguns.js has it on
   const p = ship.flight.position;
   if (veiled(sim, p)) return null;
-  const may = (f) => f.position.distanceTo(p) <= reach;
+  // (an airfield's gun sees past nothing the field has standing)
+  const may = (f) => f.position.distanceTo(p) <= reach && !ship.field?.hides(p, f.position);
   return markFor(ship, sim, attack, { seen: helm.visible(sim, ship), may, mayMate: mates ? may : () => false, held, squad: true });
 }
 
@@ -84,6 +85,10 @@ export function popup(ship, sim, dt, helm) {
   if (!ai.locked) layPivot(ship, helm.attackAim(ship, sim, 'shot'), (1 - ai.charge) * POPUP.aim, POPUP.speed, dt, helm);
   ai.locked = ai.charge > 1 - POPUP.lock / POPUP.aim;
   if (ai.charge < 1) return helm.HOLD;
+  if (ship.field?.inWay(gunPoint(ship, 0, _from), barrel(ship, 0, _to).multiplyScalar(POPUP.reach).add(_from))) { // its own field, or one of its fighters, before its barrel or past its mark
+    giveUp(ai);
+    return helm.HOLD;
+  }
   Object.assign(ai, { mode: 'stay', timer: POPUP.stay, charge: 0, locked: false });
   return { ...helm.HOLD, act: 'popShot' };
 }
@@ -133,7 +138,14 @@ export function flakbattery(ship, sim, dt, helm) {
   _way.copy(t.velocity).multiplyScalar(FLAK_WALL.light + FLAK_WALL.fly).add(t.position).sub(from).normalize();
   turnPivot(ship, 0, _way, dt);
   if (ai.timer > 0 || reachLeft(ship, 0, _way) > BEARS || sim.ordnance.max - sim.ordnance.activeCount < WALL_SHELLS || walled(ship, sim, t.position)) return helm.HOLD;
-  ai.laid = layWall(t, from, sim.rng.chance(0.5) ? 1 : -1, sim.terrain);
+  const hand = sim.rng.chance(0.5) ? 1 : -1, stopped = (w) => Boolean(ship.field) && w.marks.some((m) => ship.field.inWay(from, m));
+  let wall = layWall(t, from, hand, sim.terrain);
+  if (stopped(wall)) wall = layWall(t, from, -hand, sim.terrain);
+  if (stopped(wall)) { // its own field, or a fighter off it, is in the way of both
+    ai.timer = LOOKS;
+    return helm.HOLD;
+  }
+  ai.laid = wall;
   ai.laid.till = sim.time + FLAK_WALL.light + FLAK_WALL.fly;
   ai.mode = 'light';
   holdMark(ship, 'wall', sim.time);

@@ -14,9 +14,10 @@ whole. Each tool's own header says more.
 - `node tests/tools/escorts.mjs [--kinds escort,beacon,defend,wound] [--sides ...] [--shares 0,0.25,0.5] [--sectors 4,8,12] [--seeds 8] [--tough n]`: how often
   an escort's convoy, the story's beacon tender, a station and the story's living hull get through, side by side, with you idle and with a stand-in who does a share of
   the model pilot's damage. For a change to either (see that file).
-- `node tests/tools/standofffight.mjs [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse,...|all] [--sectors 5,8,12] [--mates 0]
-  [--sides none] [--seeds 1-20] [--temper n] [--hits]`: how often the harness's hands hold the peace in the story's standoff, by pilot, ship, sector and
-  side, how angry the ships got and when it was lost. For a change to its strikes or its anger (see that file).
+- `node tests/tools/storyfight.mjs [--chapter 1|2|3] [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse,...|all]
+  [--sectors 5,8,12] [--mates 0] [--sides none] [--seeds 1-20] [--set temper=2150,...] [--each] [--hits]`: how often the harness's hands win the
+  story's first beacon, wound or standoff, by pilot, ship, gun, sector and side, how near it was, how long it took and how it was lost. For a change
+  to any of the three (see that file).
 - `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,story,guns,lamp,lamp-chance,lamp-always,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:
   what the story's gifts (the lit gate's 5%, the wreck drones, the two guns) are worth over a run: sectors won with and without them on the same
   seeds, or (`--hurt`) single wreck fields begun hurt, for a change to either number (see that file).
@@ -280,7 +281,7 @@ whole. Each tool's own header says more.
   them (see that file); for a new ground defence or a change to one.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).
-- `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--straight] [--rows] [--read <file>] [--against <file>] [--by]`:
+- `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--straight] [--airfield none|first|last|comes] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces, a gas giant's (`--biomes gas`) too, flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
   and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
   one) and keep each median within 10%; many seeds by `npm run remote`.
@@ -305,6 +306,8 @@ whole. Each tool's own header says more.
   shot down in a battle and in its bay (Pull-back), out again. `npm run shot -- capital-own` is the tab alone.
 - `npm run film -- two-guns <out folder>`: the relic of the story's third chapter beside your ship, 53 s: joined, a lean, a turn, a shot, the blast, a boost, left
   alone, with the wingman drone on two more ships. `two-guns-ships --stills`: from your seat in every ship, the drone out, a row each: for where the guns stand.
+- `npm run film -- story-hard <out folder>`: the hardest moments of the story's first three missions, 46 s: the ambush on the road, the reactor stopped by fire,
+  the Reaver, the wound cut open again, the standoff's pack and its last strike.
 - `npm run film -- standoff <out folder>`: the story's third chapter, 59 s: the two warships as you arrive, a strike beaten, their guns heating,
   one held just short of firing, both standing down and turning away; then the peace lost.
 - `npm run film -- basefight <out folder>` (was `basefilm`): the attack on your base on the ground, a film of 56 s with
