@@ -3,7 +3,7 @@
 // which sector and for whom. `idle` lies where it starts, `far` flies off and stays away: both must lose. For each: won
 // of flown, how many times the pilot was shot down, how angry the angrier ship got (the median of the peaks), when it
 // was lost (the median, s), and the rogues shot down of those that came. For a change to its strikes or its anger.
-//   node tests/tools/standofffight.mjs [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse]
+//   node tests/tools/standofffight.mjs [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse,...|all]
 //     [--sectors 5,8,12] [--mates 0] [--sides none] [--seeds 1-20] [--temper n] [--again n] [--mate n] (standoff.js ANGER's and GROWS')
 // `--hits`: a line of JSON a fight instead, with every rogue's hit on a ship ([when, which ship, by what, its damage on Normal]); with a
 // `--temper` out of reach, other rules of anger can then be tried on the same fights without flying them again.
@@ -14,6 +14,7 @@ import { DT, controls } from '../simkit.js';
 import { targetable } from '../../src/sim/ai.js';
 import { shipHit } from '../../src/sim/boss.js';
 import { forwardOf } from '../../src/sim/flight.js';
+import { PRIMARY_IDS } from '../../src/sim/arsenal.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
 import { SHIP_IDS, shipStats, startingProgress, trackIds } from '../../src/sim/progress.js';
 import { createRun, sectorOptions } from '../../src/sim/run.js';
@@ -26,11 +27,11 @@ import { createSim } from '../../src/sim/world.js';
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
 const list = (name, value) => opt(name, value).split(',');
-const [first, last] = opt('seeds', '1-20').split('-').map(Number), MATES = +opt('mates', 0), PRIMARY = opt('primary', 'pulse'), HITS = args.includes('--hits');
+const [first, last] = opt('seeds', '1-20').split('-').map(Number), MATES = +opt('mates', 0), HITS = args.includes('--hits');
 for (const of of [ANGER, GROWS]) for (const k of Object.keys(of)) of[k] = +opt(k, of[k]);
 
 /** The sector, for `hull` in the gear of `level`, `side` (null: nobody) and `mates` regulars of theirs (only a navy has a squadron). */
-function sectorOf({ hull, level, side, number, seed, mates }) {
+function sectorOf({ hull, level, side, number, seed, mates, primary }) {
   const crew = side && side !== 'bloom' ? mates : 0;
   const item = (id) => ({ id, level }), start = startingProgress(seed), tracks = Object.fromEntries(trackIds(hull).map((t) => [t, level]));
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks } } }, hull);
@@ -38,7 +39,7 @@ function sectorOf({ hull, level, side, number, seed, mates }) {
     ...createRun(seed, [], hull, side, {}, 0, [], crew ? matesAt(side, 'regular', mates, seed) : []), sector: number, planet: false, twist: null, boss: null, capital: null, battle: null,
     territory: fillTerritory('open', side), mix: { ...STANDOFF_MIX, wing: crew },
   };
-  return createSim({ ...sectorOptions(run), ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item(PRIMARY), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
+  return createSim({ ...sectorOptions(run), ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item(primary), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
 }
 /** `pilot`, who flies round a great hull that stands between them and what they are after, as anyone would, and does not fire into it. */
 function rounds(pilot) {
@@ -74,10 +75,10 @@ function fly(what) {
   return { ...out, won: m.won === true, died: !sim.player.alive, at: m.won === false ? m.elapsed : null, kills: sim.kills, came: seen.size };
 }
 
-for (const hands of list('hands', 'weak,average,good')) for (const hull of opt('ships', 'wayfarer') === 'all' ? SHIP_IDS : list('ships', 'wayfarer')) for (const name of list('sides', 'none')) for (const number of list('sectors', '5,8,12').map(Number)) {
+for (const hands of list('hands', 'weak,average,good')) for (const hull of opt('ships', 'wayfarer') === 'all' ? SHIP_IDS : list('ships', 'wayfarer')) for (const name of list('sides', 'none')) for (const number of list('sectors', '5,8,12').map(Number)) for (const primary of opt('primary', 'pulse') === 'all' ? PRIMARY_IDS : list('primary', 'pulse')) {
   const flown = [];
-  for (let seed = first; seed <= last; seed++) flown.push(fly({ hands, hull, side: name === 'none' ? null : name, number, seed, mates: MATES }));
+  for (let seed = first; seed <= last; seed++) flown.push(fly({ hands, hull, side: name === 'none' ? null : name, number, seed, mates: MATES, primary }));
   if (HITS) continue;
   const sum = (of) => flown.reduce((n, f) => n + of(f), 0);
-  console.log(`${hands.padEnd(8)} ${hull.padEnd(12)} ${name.padEnd(8)} sector ${String(number).padEnd(3)} won ${String(sum((f) => +f.won)).padStart(2)}/${flown.length}  shot down ${sum((f) => +f.died)}  angriest ${middle(flown.map((f) => f.peak)).toFixed(2)}  lost at ${middle(flown.filter((f) => f.at !== null).map((f) => f.at))?.toFixed(0) ?? '-'}  kills ${(sum((f) => f.kills) / flown.length).toFixed(1)} of ${(sum((f) => f.came) / flown.length).toFixed(1)}`);
+  console.log(`${hands.padEnd(8)} ${hull.padEnd(12)} ${name.padEnd(8)} sector ${String(number).padEnd(3)} ${primary.padEnd(8)} won ${String(sum((f) => +f.won)).padStart(2)}/${flown.length}  shot down ${sum((f) => +f.died)}  angriest ${middle(flown.map((f) => f.peak)).toFixed(2)}  lost at ${middle(flown.filter((f) => f.at !== null).map((f) => f.at))?.toFixed(0) ?? '-'}  kills ${(sum((f) => f.kills) / flown.length).toFixed(1)} of ${(sum((f) => f.came) / flown.length).toFixed(1)}`);
 }
