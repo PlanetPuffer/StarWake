@@ -41,7 +41,7 @@ export const SCENES = {
     eye: () => v(at(one).x + 17, LEVEL - 3, Math.max(at(one).z + 14, 272)), at: () => at(one).clone().add(v(1, 0.5, 0)),
   },
   home: {
-    words: 'One badly hurt comes home, and rolls back to its place', seconds: 9.5, fov: 42, rigid: true, set: () => comesHome(0, -190), fly: away,
+    words: 'One badly hurt comes home, and rolls back to its place', seconds: 12, fov: 42, rigid: true, set: () => comesHome(0, -190), fly: away,
     eye: () => v(at(one).x - 17, Math.max(at(one).y, LEVEL - 6) + 7, at(one).z + 13), at: () => at(one).clone(),
   },
   gate: {
