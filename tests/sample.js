@@ -5,7 +5,6 @@
 // flown here when first asked for. A file to be shared out does all its long work in samples declared as it loads, so
 // not inside a test. (Not a test file itself.)
 import assert from 'node:assert/strict';
-import { deepEqual } from 'node:assert';
 import { appendFileSync, readFileSync } from 'node:fs';
 
 const env = process.env;
@@ -16,7 +15,7 @@ const declared = new Set();
 /** `fly(key)`, noted with its seconds where the runner asks (STARWAKE_FLOWN). What JSON would lose is an error, wherever it is flown. */
 function flown(id, key, fly) {
   const started = Date.now(), run = fly(key), text = JSON.stringify(run) ?? 'null';
-  deepEqual(JSON.parse(text), run, `${id}: a run gives only what JSON keeps`);
+  assert.deepEqual(JSON.parse(text), run, `${id}: a run gives only what JSON keeps`);
   if (env.STARWAKE_FLOWN) appendFileSync(env.STARWAKE_FLOWN, `{"id":${JSON.stringify(id)},"seconds":${(Date.now() - started) / 1000},"run":${text}}\n`);
   return JSON.parse(text);
 }

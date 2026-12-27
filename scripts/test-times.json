@@ -169,6 +169,7 @@
 "tests/checkpr.test.js":0.4,
 "tests/chrome.test.js":34.4,
 "tests/cilib.test.js":0.7,
+"tests/cisuite.test.js":20,
 "tests/city.test.js":6,
 "tests/citylife.test.js":17.5,
 "tests/citylook.test.js":8.5,

@@ -8,6 +8,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read # finish asks which shards named a failed test
+  checks: read
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
@@ -64,6 +66,8 @@ jobs:
         continue-on-error: true # none at all: finish says so
       - run: npm ci --no-audit --no-fund
       - run: node scripts/ci-suite.mjs finish ci-results
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:

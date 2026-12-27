@@ -116,12 +116,13 @@ export function timesOf(runs) {
 
 /**
  * Of the pieces `expected` of the shards, what the last job runs once more, on its own machine: those `stopped` by the time
- * limit, and those `lost`, of which nothing came back as their machine or its results went. A piece that failed is neither. When over a quarter is lost
- * it is no one machine, and nothing of it is run: they fail by name.
+ * limit, and those `lost`, of which nothing came back as their machine or its results went. A piece that failed is neither, nor
+ * is one of `failed`: the pieces of a shard that named a failure, one of which it may be. When over a quarter is lost it is
+ * no one machine, and nothing of it is run. What is lost and not run fails by name.
  */
-export function repeats(expected, results) {
+export function repeats(expected, results, failed = []) {
   const all = standing(results), lost = expected.filter((p) => !all.some((r) => r.file === p));
-  return { stopped: expected.filter((p) => all.some((r) => r.file === p && r.stopped)), lost: lost.length > expected.length / 4 ? [] : lost };
+  return { stopped: expected.filter((p) => all.some((r) => r.file === p && r.stopped)), lost: lost.length > expected.length / 4 ? [] : lost.filter((p) => !failed.includes(p)) };
 }
 
 /**

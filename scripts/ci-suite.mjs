@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SLOTS, sampled, gather, pieceOf, pieces, repeats, split, standing, timesOf, where } from './ci-lib.mjs';
+import { SLOTS, failuresOf, gather, pieceOf, pieces, repeats, sampled, split, standing, timesOf, where } from './ci-lib.mjs';
 import { HEAP, parseEvents, said, summaryLines } from './test-queue-lib.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
@@ -30,7 +30,7 @@ const annotate = (kind, title, text) => console.log(`::${kind} title=${title}::$
 
 /**
  * One piece in its own process, timed: a test file, its part, or a share of its samples (flown, no test asked). `given`: the
- * runs of its samples, all flown already. The result is `stopped` if nothing is wrong with it but the time limit.
+ * runs of its samples, all flown already. The result is `stopped` if the time limit killed it and no test of it had failed.
  */
 async function runPiece(piece, out, given = null) {
   const { file, part, share } = pieceOf(piece);
@@ -47,14 +47,16 @@ async function runPiece(piece, out, given = null) {
     child.once('close', (c, s) => ok([c ?? 1, s]));
   });
   const seconds = Math.round((Date.now() - started) / 100) / 10;
-  const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : ''), limit = read(note) !== '';
-  const got = parseEvents(read(events)), all = read(flown).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : ''), lines = (path) => read(path).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const got = parseEvents(read(events)), all = lines(flown), noted = lines(note).filter((l) => l.file === join(root, file)); // (not of a run within its tests)
+  const limit = noted.some((l) => l.killed), failed = noted.filter((l) => l.failed).map((l) => l.failed);
   for (const path of [events, flown, note, runs]) rmSync(path, { force: true });
   got.failures = got.failures.map((f) => ({ ...f, file: f.file ? relative(root, f.file) : file }));
+  if (limit) got.failures.push(...failed.filter((name) => !got.failures.some((f) => f.name === name)).map((name) => ({ name, file }))); // the kill took its own word of them
   if (code !== 0 && !got.failures.length) got.failures.push({ name: `${basename(piece)} ${limit ? 'killed: over the time limit' : signal ? `ended by ${signal}` : `exited ${code}`} with no failing test reported`, file });
   const text = `\n=== ${piece}: ${seconds} s, exit ${code} ===\n${Buffer.concat(chunks)}`;
   console.log(got.failures.length ? text : `${piece}: ${seconds} s, ${share ? `${all.length} flown` : `${got.counts.pass} pass`}`);
-  const stopped = limit && got.failures.every((f) => f.name.startsWith(`${basename(f.file)} `) || share);
+  const stopped = limit && code !== 0 && !failed.length;
   return { result: { file: piece, seconds, ...got, flown: all.reduce((sum, r) => sum + r.seconds, 0), ...(share && { runs: all }), ...(stopped && { stopped }) }, text };
 }
 
@@ -81,11 +83,27 @@ async function shard(i, n) {
   if (done.some((r) => r.failures.length && !r.stopped)) process.exitCode = 1;
 }
 
+/** The pieces of the shards whose jobs name a failed test (see `annotate`), by GitHub's own word, as their results may not have come. */
+async function failedShards() {
+  const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN } = process.env;
+  const api = async (path) => {
+    const got = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/${path}`, { headers: { authorization: `Bearer ${GITHUB_TOKEN}` } });
+    if (!got.ok) throw new Error(`${path}: ${got.status}`);
+    return got.json();
+  };
+  const shares = split(files(), times()), failed = [];
+  for (const { id, name } of (await api(`actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100`)).jobs) {
+    const [, i] = /^shard (\d+)$/.exec(name) ?? [];
+    if (i && failuresOf(await api(`check-runs/${id}/annotations?per_page=100`)).length) failed.push(...(shares[i - 1] ?? []));
+  }
+  return failed;
+}
+
 /** See the top; what it runs goes into `dir` as shard 0's results. */
 async function finish(dir) {
   mkdirSync(dir, { recursive: true });
   const expected = pieces(files(), times()), last = sampled(files(), times());
-  const { stopped, lost } = repeats(expected, results(dir)), into = { i: 0, out: join(dir, 'shard-0') };
+  const { stopped, lost } = repeats(expected, results(dir), await failedShards()), into = { i: 0, out: join(dir, 'shard-0') };
   const done = await runAll(stopped, { ...into, slots: 1, more: { again: 'over the time limit', stopped: false } });
   await runAll(lost, { ...into, done, more: { again: 'its machine was lost', stopped: false } });
   const runs = standing(results(dir)).filter((r) => r.runs);

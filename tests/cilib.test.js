@@ -1,12 +1,12 @@
 // The GitHub runs' pure parts (scripts/ci-lib.mjs) and the workflows' safety rules.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_TOOLS, SHARDS, argSets, sampled, checkTool, failuresOf, gather, hasResults, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, split, stretches, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
+import { LOCAL_TOOLS, SHARDS, argSets, checkTool, failuresOf, gather, hasResults, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -83,7 +83,7 @@ test("a long file of samples is flown in shares, and asked its tests of all the 
   const file = join(dir, 'long.test.mjs'), flown = join(dir, 'flown'), all = join(dir, 'all');
   writeFileSync(file, `import { test } from 'node:test';
 import { sample } from ${JSON.stringify(pathToFileURL(join(root, 'tests/sample.js')).href)};
-const [odd, even] = [[1, 3, 5], [2, 4]].map((keys, i) => sample('s' + i, keys, (n) => { console.log('flew ' + n); return process.env.LOSSY ? { n, none: undefined } : { n: n * n }; }));
+const [odd, even] = [[1, 3, 5], [2, 4]].map((keys, i) => sample('s' + i, keys, (n) => { console.log('flew ' + n); return process.env.LOSSY ? { n: [undefined] } : { n: n * n }; }));
 test('asks', () => console.log('asked ' + [...odd(), ...odd(), ...even()].map((r) => r.n).join()));
 `);
   const env = { ...process.env, STARWAKE_SHARE: '', STARWAKE_RUNS: '', STARWAKE_FLOWN: '' };
@@ -107,6 +107,7 @@ test('what the time limit stopped or a lost machine took is run once more and na
   const first = [{ files: [ok('a'), bad, stopped, ok('d')] }, { files: [ok('f'), ok('g'), ok('h')] }];
   assert.deepEqual(repeats(expected, first), { stopped: ['c'], lost: ['e'] });
   assert.deepEqual(repeats(expected, first.slice(0, 1)), { stopped: ['c'], lost: [] }, 'half of it gone: no one machine');
+  assert.deepEqual(repeats(expected, first, ['b', 'e', 'c']), { stopped: ['c'], lost: [] }, 'its shard named a failure: it may be this one');
   const again = { files: [{ ...ok('c'), again: 'over the time limit', stopped: false }, { ...ok('e'), again: 'its machine was lost', stopped: false }] };
   assert.deepEqual(gather(expected, [...first, again]), { counts: counts(7, 1), failures: [{ name: 'boom', file: 'b' }], twice: ['c (over the time limit)', 'e (its machine was lost)'] });
   assert.deepEqual(gather(expected, first).failures.map((f) => f.name), ['1 test file run by no shard: e', 'boom', 'c.test.js killed'], 'not run again: it fails');
@@ -118,35 +119,6 @@ test('what the time limit stopped or a lost machine took is run once more and na
 test("a shard names what failed on its job's page, where the wait for the run reads it as the job ends", () => {
   const made = (annotation_level, title, message) => ({ annotation_level, title, message });
   assert.deepEqual(failuresOf([made('failure', 'FAIL', 'boom (tests/a.test.js:3)'), made('failure', '', 'Process completed with exit code 1.'), made('warning', 'STOPPED', 'c')]), ['boom (tests/a.test.js:3)']);
-});
-
-test('a shard runs its files, says which failed and which the time limit stopped, and the last job runs again only the stopped', (t) => {
-  // The real script in a checkout of its own: three small test files, its other shard's machine "lost".
-  const dir = mkdtempSync(join(tmpdir(), 'starwake-suite-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  cpSync(join(root, 'scripts'), join(dir, 'scripts'), { recursive: true, filter: (f) => !/scripts\/.*\//.test(f.slice(root.length)) });
-  mkdirSync(join(dir, 'tests'));
-  cpSync(join(root, 'tests/sample.js'), join(dir, 'tests/sample.js'));
-  writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
-  const file = (name, text) => writeFileSync(join(dir, `tests/${name}.test.js`), `import { test } from 'node:test';\nimport { sample } from './sample.js';\nimport { existsSync, writeFileSync } from 'node:fs';\n${text}\n`);
-  file('bad', "test('boom', () => { throw new Error('no'); });");
-  file('long', "const runs = sample('squares', [1, 2, 3, 4], (n) => n * n);\ntest('sums', () => { if (runs().join() !== '1,4,9,16') throw new Error(runs().join()); });");
-  file('once', "test('hangs the first time', () => { if (!existsSync('hung')) { writeFileSync('hung', ''); for (;;); } });");
-  for (let i = 0; i < 6; i++) file(`ok${i}`, "test('fine', () => {});");
-  writeFileSync(join(dir, 'scripts/test-times.json'), JSON.stringify({ 'tests/long.test.js': { flown: 400 }, 'tests/once.test.js': 300, 'tests/bad.test.js': 250 }));
-  const env = { ...process.env, STARWAKE_TEST_FILE_MINUTES: '0.05', GITHUB_STEP_SUMMARY: '' };
-  delete env.NODE_TEST_CONTEXT;
-  const run = (...args) => spawnSync(process.execPath, [join(dir, 'scripts/ci-suite.mjs'), ...args], { cwd: dir, encoding: 'utf8', env });
-  const one = run('shard', '1', '1');
-  assert.equal(one.status, 1);
-  assert.match(one.stdout, /^::error title=FAIL::boom \(tests\/bad\.test\.js:4\)$/m);
-  assert.match(one.stdout, /^::warning title=STOPPED::tests\/once\.test\.js: over the time limit$/m);
-  const kept = join(dir, 'ci-results/shard-1.json'), all = JSON.parse(readFileSync(kept, 'utf8'));
-  writeFileSync(kept, JSON.stringify({ ...all, files: all.files.filter((f) => f.file !== 'tests/long.test.js~2/2') }));
-  const last = run('finish', 'ci-results');
-  assert.match(last.stdout, /^9 tests: 8 pass, 1 fail, 0 cancelled, 0 skipped$/m, last.stdout + last.stderr);
-  assert.match(last.stdout, /^run twice, on another machine the second time: tests\/once\.test\.js \(over the time limit\); tests\/long\.test\.js~2\/2 \(its machine was lost\)$/m);
-  assert.deepEqual([last.status, last.stdout.match(/^FAIL .*/gm)], [1, ['FAIL boom (tests/bad.test.js:4)']]);
 });
 
 test("a long file's parts between them run each of its tests once, and any added since its cuts were made", (t) => {
