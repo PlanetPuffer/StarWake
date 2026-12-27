@@ -10,6 +10,9 @@
 // The plan is made the first time anyone asks, always from the city as it was built.
 import { along, lengthOf, planTraffic, shuttleAt, smooth, trafficGround, VARIANT } from '../gen/citytraffic.js';
 
+/** The ordnance that goes off in a blast where it stops (world.js goesOff), so that a craft it stops at is hurt by that and not by the hit too (a mortar's shell flies over all). */
+const BLASTS = new Set(['flak', 'glob']);
+
 /** What each kind takes: `hp`; where it is met, `[how far ahead of its middle, radius]` each; what flying into it costs you; how fast what is left of it falls; and whether that breaks in two on its way down. */
 export const CRAFT_KINDS = Object.freeze({
   car: { hp: 1, met: [[0, 3.2]], ram: 4, falls: 26 },
@@ -288,7 +291,7 @@ export function createCityTraffic(sim, { emit, ram }) {
     takeShot(o) {
       for (const { craft, t } of crossed(o.prev, o.pos, 1)) {
         const at = { ...between(o.prev, o.pos, t) };
-        if (o.kind === 'flak' && craft.hp > o.damage) return at; // its burst is what hurts it
+        if (BLASTS.has(o.kind) && craft.hp > o.damage) return at; // its burst is what hurts it
         const stands = harm(craft, o.damage, at);
         if (o.kind === 'missile' && (stands || o.target === null)) blast(at, MISSILE_SPLASH, o.damage, craft);
         else if (!stands) continue;

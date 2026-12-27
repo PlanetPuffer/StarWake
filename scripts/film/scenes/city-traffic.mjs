@@ -128,14 +128,21 @@ export const SCENES = (options) => {
         for (let k = 0; k < 1800 && !(foe = sim.enemies.find((e) => e.alive && !e.grounded && !(e.arrival > 0))); k++) { f.position.set(0, 400, 0); f.velocity.set(0, 0, 0); sw.advance(0.1); }
         if (!foe) throw new Error('nobody came to fight');
         const { c, from } = mark('hauler', { far: 70, up: 9, off: 4, soon: 0.1, near: 200 }), { way } = where(c);
-        f.position.copy(from);
+        f.position.copy(from); stand = from; watched = way;
         foe.flight.position.copy(from).addScaledVector(way, 95).add(v(0, 4, 0));
         foe.flight.velocity.copy(way).multiplyScalar(60);
         foe.flight.quaternion.copy(f.quaternion.clone().setFromUnitVectors(v(0, 0, -1), way));
         point(foe.flight.position);
         f.velocity.copy(nose()).multiplyScalar(70);
       },
-      fly() { if (!foe.alive) foe = sim.enemies.filter((e) => e.alive && !e.grounded).sort((a, b) => a.flight.position.distanceTo(f.position) - b.flight.position.distanceTo(f.position))[0] ?? foe; engage(foe); },
+      fly() { // those that come at you down here, and between them on along the avenue with your guns going
+        const level = (e) => e.alive && !e.grounded && Math.abs(e.flight.position.y - f.position.y) < 0.35 * e.flight.position.distanceTo(f.position) && nose().angleTo(e.flight.position.clone().sub(f.position)) < 0.7;
+        if (!level(foe)) foe = sim.enemies.find((e) => level(e) && e.flight.position.distanceTo(f.position) < 350) ?? foe;
+        if (level(foe)) { engage(foe); return; }
+        const on = f.position.clone().addScaledVector(watched, 160);
+        on.y = stand.y;
+        steer(on, 0.5); f.throttle = 0.5; sw.input.fire = true;
+      },
       eye: () => follow(15, 5), at: () => before(90),
     },
   };

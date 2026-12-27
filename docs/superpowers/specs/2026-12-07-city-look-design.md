@@ -424,5 +424,12 @@ The view shows it at the sim's time, between two steps as it shows ships.
 - **The gap** closes over 45 s from behind: the next craft makes up 0.4 of the way to it and the one after 0.2. Nothing new ever comes: the lane has one fewer for the visit.
 - **What falls** is flown by the sim to the first ground, roof or wall it meets. A liner and an airship break in two 0.62 of the way down and each half finds its own place. It hurts nobody.
 
-**Measured.** A city's step costs what it did within 1 to 4% (120 and 280 µs against 125 and 285; two seeds, a loaded machine): a hundred shots in the air cost 0.03 ms a step and your ship's own look round it 0.005. `gpuframe` before and
-after, High: `cityhigh` 11.1 and 10.4 ms, `cityport` 8.0 and 7.9, `cityday` 7.5 and 7.6; Low: 2.9 and 2.9, 1.9 and 1.9, 2.1 and 2.2. `simtrace`: 12 scenarios elsewhere the same to the last bit; CITYTRACE New tests: `tests/citytraffic.test.js`. Film: `npm run film -- city-traffic <out>`; shots: `citylife`.
+**Measured** (27 December 2026, a loaded machine).
+
+- A city's step costs some 4 to 6% more than main's, two seeds flown side by side in both orders (the same code against itself differs by 2%): the traffic's own calls are about 0.007 ms of a step
+  of 0.1 to 0.4. A hundred shots in the air over the city cost 0.03 to 0.06 ms.
+- `gpuframe`, main and here: High `cityhigh` 7.8 and 7.9 ms, `cityport` 7.8 and 7.8, `cityday` 7.6 and 7.5; Low 2.6 and 2.6, 1.9 and 1.9, 2.1 and 2.1.
+- `simtrace --ignore traffic` (the new events left out): every other surface the same to the last bit. Of eight cities of 60 s seven are, two of them with cars shot down; in the eighth
+  a hauler that stood a hit stopped the shot, and the fight went its own way from there.
+
+Tests: `tests/citytraffic.test.js`. Film: `npm run film -- city-traffic <out>`. Shots: `citylife`.

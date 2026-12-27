@@ -134,17 +134,20 @@ test('it pays nothing, whoever breaks it: a run is paid by its score', () => {
   assert.deepEqual([sim.score, sim.combo, sim.kills, sim.chips], [score, 1, 0, 0]);
 });
 
-test('a missile and a flak shell each hurt what still stands once, and scare those by it; only the big ones trail smoke', () => {
+test('a missile and whatever bursts where it stops each hurt what still stands once, and scare those by it; only the big ones trail smoke', () => {
   const shell = (kind, more) => {
-    const sim = quiet(), c = pick(sim, 'liner'), p = place(sim, c), near = sim.traffic.craft.find((o) => o.kind === 'car' && place(sim, o).size > 0.99);
+    const sim = quiet(), c = pick(sim, 'liner'), p = place(sim, c), near = sim.traffic.craft.filter((o) => o !== c && !o.round && place(sim, o).size > 0.99 && Math.hypot(place(sim, o).x - p.x, place(sim, o).y - p.y, place(sim, o).z - p.z) < 60);
     sim.ordnance.spawn({ kind, pos: new Vector3(p.x, p.y + 16, p.z), vel: new Vector3(0, -200, 0), damage: 40, life: 3, turnRate: 0, target: null, owner: 'player', source: sim.player.id, ...more });
     steps(sim, 8);
     return { sim, c, near };
   };
   const { hp } = CRAFT_KINDS.liner;
   assert.equal(shell('missile').c.hp, hp - 40);
-  const flak = hp - shell('flak', { blast: 14, fuse: 5 }).c.hp;
-  assert.ok(flak > 20 && flak <= 40, `${flak}`);
+  for (const kind of ['flak', 'glob']) {
+    const { c, near } = shell(kind, { blast: 14, fuse: 5 }), lost = hp - c.hp;
+    assert.ok(lost > 20 && lost <= 40, `${kind}: ${lost}`);
+    for (const o of near) assert.ok(o.gone < Infinity || o.shy.from > 0, `${kind}: one by it flew calmly on`);
+  }
   const sim = quiet(), hauler = pick(sim, 'hauler'), liner = pick(sim, 'liner');
   bolt(sim, hauler, { damage: 8 });
   bolt(sim, liner, { damage: 60 });
