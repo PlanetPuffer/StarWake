@@ -5760,10 +5760,11 @@ export const SCENARIOS = {
           if ('${what}' === 'lance') { ai.next = null; ai.rest = 1e9; way.set(0, 0, -1).applyQuaternion(boss.flight.quaternion).multiplyScalar(-260); f.position.copy(boss.flight.position).add(way); }
         }
         for (let k = 0; k < 240; k++) { // few frames drawn: a software GPU falls behind
-          const act = ai.act;
+          const act = [ai.over, ai.act].find((a) => a?.what === '${what}') ?? ai.act; // (its last shots go as the next begins)
           if (act?.what === '${what}' && act.mode === '${mode}' && act.t >= ${t}) return 'ok';
           if ('${what}' === 'lance' && !act) { f.position.copy(way.set(0, 0, 1).applyQuaternion(boss.flight.quaternion).multiplyScalar(260).add(boss.flight.position)); }
-          else ai.last = ['lance'];
+          else ai.last = ['lance', 'ripple', 'whip', 'cross', 'shears'].filter((w) => w !== '${what}'); // none of its short ones on the way
+          if ('${what}' !== 'lance' && ${start} && (!act || (act.what !== '${what}' && act.mode === 'set'))) { ai.act = null; ai.next = '${what}'; ai.rest = 0; } // (it gave up getting there)
           const breaching = '${what}' === 'breach' || '${what}' === 'noose';
           if (!breaching) f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, boss.flight.position, up));
           sw.aim.reset(f.quaternion);
