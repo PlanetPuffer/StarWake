@@ -19,6 +19,7 @@ import { DOCK_SOUNDS } from './dock.js';
 import { FIGHT_SOUNDS } from './fight.js';
 import { playHail } from './hail.js';
 import { SILENT_SOUNDS } from './silent.js';
+import { DEVILFISH_SOUNDS } from './devilfish.js';
 import { ORGAN_SOUNDS } from './organ.js';
 import { STORM_SOUNDS } from './storm.js';
 import { GHOST_SOUNDS } from './ghost.js';
@@ -288,6 +289,7 @@ export const SOUNDS = Object.freeze({
   ...FIGHT_SOUNDS,
   ...SILENT_SOUNDS,
   ...STORM_SOUNDS,
+  ...DEVILFISH_SOUNDS,
   ...ORGAN_SOUNDS,
   ...GHOST_SOUNDS,
   ...SWARM_SOUNDS,

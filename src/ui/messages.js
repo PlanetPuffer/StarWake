@@ -156,8 +156,8 @@ const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
 /** What a Devilfish does, told the first time it does it to you… */
 const RAY_FIRST = Object.freeze({
   ripple: 'ITS GUNS GO ONE BY ONE · FLY WHERE ONE STAYED DARK',
-  drill: "IT'S ROLLING IN · STAY IN THE MIDDLE OF THE TURN",
-  horns: 'HORNS OPENING · GO OVER OR UNDER',
+  drill: "IT'S ROLLING IN · STAY WITH THE CLEAR MIDDLE",
+  horns: 'HORNS OPENING · CLIMB OR DIVE',
   lance: "ITS TAIL'S ON YOU · BREAK WHEN THE LINE STOPS",
   whip: 'TAIL LASHING · CLIMB OR DIVE',
   cross: 'WINGS FORWARD · SLIP THROUGH THE HOLES',

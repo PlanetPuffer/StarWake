@@ -15,6 +15,7 @@ import { ABILITY_IDS, ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS } from '../.
 import { FLANK } from '../../src/sim/batteries.js';
 import { CAPITAL_ARRIVAL } from '../../src/sim/capital.js';
 import { GEYSER_TELL, GUST_TELL } from '../../src/sim/hazards.js';
+import { RAY } from '../../src/sim/devilfishattacks.js';
 import { SWARM } from '../../src/sim/droneswarm.js';
 import { BURST } from '../../src/sim/ovarch.js';
 import { STOLEN } from '../../src/sim/rack.js';
@@ -275,6 +276,25 @@ const flying = () => [
   twice('Flying', 'Into or out of a planet’s air', 'You cross a planet’s atmosphere (also an Ironmaw’s engines)', 'heatRoar'),
 ];
 
+/** Every attack of a Devilfish: its warning, and what it does. */
+function devilfish() {
+  const { ripple, drill, horns, lance, whip, cross, breach, noose, shears, wrap } = RAY;
+  const one = (name, when, seconds, cues) => entry('The Devilfish', name, when, seconds, cues), each = (from, n, gap, sound) => Array.from({ length: n }, (_, i) => [from + i * gap, sound]);
+  return [
+    one('Ripple', 'A wing’s guns light one by one and stay dark at one, then fire in that order', 2.4, [[0, 'rayLights', ripple.tell], ...each(ripple.tell, 6, ripple.step, 'rayGun')]),
+    one('Drill', 'It rolls in at you, both wings firing', 4.2, [[0, 'rayRolls', drill.tell], ...each(drill.tell, 10, 0.24, 'rayGun')]),
+    one('Horns', 'Its horns swing wide, and shut on you', 2.4, [[0, 'rayOpens', horns.tell], [horns.tell + horns.shuts, 'raySnaps']]),
+    one('Held', 'Its horns have hold of you', 2, [[0, 'raySnaps'], [0, 'rayHolds']]),
+    one('Lance', 'You sit behind its tail: a line follows you, stops, and it fires down it', 3, [[0, 'rayEye', lance.tell, lance.tell - lance.fix], [lance.tell, 'rayLance']]),
+    one('Whip', 'Its tail is drawn back, and lashes a ribbon of fire', 3.6, [[0, 'rayCoils', whip.tell], ...each(whip.tell, 12, 0.15, 'rayLash')]),
+    one('Cross', 'Both wings swing forward, and fire three walls with holes in them', 4.2, [[0, 'rayWings', cross.tell], ...each(cross.tell, cross.walls, cross.apart, 'rayWalls')]),
+    one('Breach', 'It dives under you, and comes up through where you were', 4.4, [[0, 'rayDives', breach.tell, breach.rises]]),
+    one('Noose', 'It draws a ring of fire round you, and the ring shuts', 6, [[0, 'rayBurns', noose.tell], [2, 'rayTightens', noose.tight], [2 + noose.tight, 'rayTight']]),
+    one('Shears', 'A beam from each horn, closing on you', 3.6, [[0, 'rayWhets', shears.tell], [shears.tell, 'rayShears', shears.does]]),
+    one('Its great move', 'It rolls on its side with everything lit, comes at you, and shuts all of itself on where you were', 6, [[0, 'rayCalls', wrap.tell], [wrap.tell + 1, 'rayShuts']]),
+  ];
+}
+
 /** Every sound of the game, one entry a file. */
 export function catalogue() {
   return [
@@ -370,6 +390,7 @@ export function catalogue() {
     twice('Warnings', 'An Anvil’s shell due', 'An Organ’s heavy guard is about to throw a shell', 'shellDue'),
     entry('Warnings', 'An Organ’s sound nearing', 'A front of sound comes at you: its hum climbs as it nears', 1.9, Array.from({ length: 8 }, (_, i) => [i * 0.2, 'soundNears', Math.floor(i * 0.75)])),
     twice('Hits', 'Your hull ringing', 'An Organ’s sound goes through your ship', 'hullRings', 1),
+    ...devilfish(),
     twice('Warnings', 'A Ghost fading', 'Its masts latch up, its veil runs down it and its engines go out', 'ghostFades'),
     run('Warnings', 'A Ghost in the dark', 'It hums where it is, while it cannot be seen', 4, 1.2, 'ghostHum'),
     twice('Warnings', 'A Ghost kicking in the dark', 'It fires its cold engines for a moment and leaves a wisp', 'ghostCough'),

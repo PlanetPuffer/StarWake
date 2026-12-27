@@ -1,26 +1,25 @@
-// When a Devilfish is heard, by its events (sim/devilfishattacks.js). Stand-ins all, sounds the game has: its own are to come.
+// When a Devilfish is heard, by its events (sim/devilfishattacks.js); what of, devilfish.js. What is for a wingman is no warning
+// of yours: it is as loud as it is near.
 import { RAY } from '../sim/devilfishattacks.js';
 
-const YOURS = Object.freeze({ least: 0.35 }); // how loud, at the least, a warning of something meant for you is
+const LEAST = 0.35; // how loud, at the least, a warning of something meant for you is
+/** Its guns, by the attack that fires them. */
+const GUNS = Object.freeze({ ripple: 'rayGun', drill: 'rayGun', whip: 'rayLash' });
 
 /** `heard` is createHearing's. `told(ev)`: a 'ray' event heard. */
 export function createDevilfishEar(audio, heard) {
-  const at = (ev) => heard(ev.pos, ev.mate ? undefined : YOURS);
-  const warning = (ev) => { if (!ev.mate) audio.tell(RAY[ev.what].tell, at(ev)); };
+  const at = (ev) => heard(ev.pos, { least: ev.mate ? 0 : LEAST, of: ev.id }); // (shot down in it, it is heard no more)
+  const sign = (sound) => (ev) => audio[sound](RAY[ev.what].tell, at(ev)), done = (sound) => (ev) => audio[sound](at(ev));
   const HEARD = {
-    ripple: warning, drill: warning, horns: warning, whip: warning, cross: warning, noose: warning,
-    lance: (ev) => audio.beamLines(false, at(ev)),
-    shears: (ev) => audio.beamLines(true, at(ev)),
-    breach: (ev) => audio.lockingUp(RAY.breach.tell, at(ev)),
-    wrap: (ev) => audio.lockingUp(RAY.wrap.tell, at(ev)),
-    gun: (ev) => audio.foe('bolt', heard(ev.pos)),
-    walls: (ev) => audio.foe('shell', heard(ev.pos)),
-    beam: (ev) => audio.beamsHum(at(ev)),
-    cut: (ev) => audio.beamsHum(at(ev)),
-    snap: (ev) => audio.bladeClack(at(ev)),
-    shut: (ev) => audio.explosion(1, heard(ev.pos)),
-    tight: (ev) => audio.explosion(0.6, heard(ev.pos)),
-    closed: (ev) => audio.heatRoar(at(ev)),
+    ripple: sign('rayLights'), drill: sign('rayRolls'), horns: sign('rayOpens'), whip: sign('rayCoils'), cross: sign('rayWings'),
+    noose: sign('rayBurns'), shears: sign('rayWhets'), wrap: sign('rayCalls'),
+    lance: (ev) => audio.rayEye(RAY.lance.tell, RAY.lance.tell - RAY.lance.fix, at(ev)),
+    breach: (ev) => audio.rayDives(RAY.breach.tell, RAY.breach.rises, at(ev)),
+    gun: (ev) => audio[GUNS[ev.of]](heard(ev.pos)),
+    walls: (ev) => audio.rayWalls(heard(ev.pos)),
+    beam: done('rayLance'), snap: done('raySnaps'), held: done('rayHolds'), tight: done('rayTight'), shut: done('rayShuts'),
+    cut: (ev) => audio.rayShears(RAY.shears.does, at(ev)),
+    closed: (ev) => audio.rayTightens(RAY.noose.tight, at(ev)),
   };
   return { told: (ev) => { HEARD[ev.what]?.(ev); } };
 }
