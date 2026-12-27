@@ -195,3 +195,53 @@ test('drawn, a foot that is down stays on its spot of ground however it goes and
     assert.ok(most < 1, `${by}: a leg drawn out to ${most.toFixed(2)} of its length`);
   }
 });
+
+test('once it is off, its leap always ends inside with it on its way on, whenever the wall goes down or a second leg comes off', () => {
+  for (const t of [1.5, 3, 3.95, 4.5]) for (const what of ['wall', 'legs']) {
+    const { sim, v, ship, walker } = field({ base: { spots: baseWith({ i1: 'battery' }, { free: false }).spots } });
+    run(sim, 90, { until: () => v.leap?.t > t, each: () => mend(sim) });
+    if (what === 'wall') sim.standing.find((s) => s.stand.at === 'wall4').alive = false; else { walker.off.add(0).add(1); walker.took.fill(0); }
+    run(sim, 4, { each: () => mend(sim) });
+    const [x, z] = v.lane.way.points[v.lane.way.breach], p = ship.flight.position;
+    assert.ok(!v.leap && ship.grounded && !ship.landing && v.next > v.lane.breach, `${what} at ${t}`);
+    assert.ok(Math.hypot(p.x, p.z) < Math.hypot(x, z) - 15, `${what} at ${t}: inside`);
+    assert.notEqual(v.aim?.kind, 'wall');
+  }
+});
+
+test('one that lies burns out within half a minute, paid to whoever brought it down, and holds nobody up for ever', () => {
+  const { sim, v, ship, walker } = field(), { driven } = sim.baseFight, w = WAYS.findIndex((k) => k.section === 4), on = LANDINGS.find((l) => l.id === WAYS[w].from);
+  run(sim, 25);
+  walker.off.add(0).add(1);
+  walker.by = 'player';
+  const tanks = driven.setDown(on.id, on, driven.load(false), null, w).filter((o) => o.kind === 'tank'), score = sim.score;
+  let shots = 0;
+  run(sim, 31, { until: () => !ship.alive, each: () => { mend(sim); shots = Math.max(shots, ship.ai.shots); } });
+  assert.ok(!ship.alive && sim.score > score);
+  assert.ok(shots > 0, 'it fires on, at the wall, from where it lies');
+  run(sim, 60, { until: () => tanks.every((o) => o.ship.ai.shots > 0) });
+  assert.ok(tanks.every((o) => o.ship.ai.shots > 0), 'the tanks behind it come to the wall');
+});
+
+test('with two legs off in the dropship it still fires, and the dropship leaves once it is gone', () => {
+  const sim = baseSim({ sector: 8, base: { ...baseWith({}, { free: false }), walls: WALLS } }), fight = sim.baseFight;
+  let v = null;
+  run(sim, 700, { until: () => v?.next === 2, each: () => { mend(sim); for (const o of fight.vehicles) if (!o.walker) o.ship.alive = false; v ??= fight.vehicles.find((o) => o.walker) ?? null; } });
+  v.walker.off.add(0).add(1);
+  sim.invincible = true;
+  sim.player.flight.position.copy(v.ship.flight.position).add(new Vector3(60, 60, -60));
+  let lit = false;
+  run(sim, 45, { until: () => !v.from.landing, each: () => { mend(sim); sim.player.flight.velocity.set(0, 0, 0); lit ||= v.ship.pivots[1].fired > 0 || v.ship.ai.shots > 0; } });
+  assert.ok(!v.from.landing && lit);
+});
+
+test('a stalker takes a way in that nobody of theirs is on, when there is one', () => {
+  const sim = baseSim({ quiet: true, sector: 12, base: { ...baseWith({}, { free: false }), walls: WALLS } }), { driven } = sim.baseFight, on = LANDINGS.find((l) => l.id === 'east');
+  for (let i = 0; i < 12; i++) {
+    const cargo = driven.load(), w = driven.wayFrom('east');
+    if (cargo.all.length === 1) continue;
+    driven.setDown('east', on, cargo, null, w);
+    if (driven.nextStalks()) { const taken = new Set(driven.list.map((v) => v.lane.way)); if (taken.size < 3) assert.ok(!taken.has(WAYS[driven.wayFrom('east')])); return; }
+  }
+  assert.fail('no stalker');
+});

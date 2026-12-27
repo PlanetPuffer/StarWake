@@ -28,10 +28,11 @@ const ROOM = 22;             // units: nobody of theirs may stand this near wher
 export const LEGS = Object.freeze({ holds: 0.2, limps: 0.55, hangs: 0.07, lies: 2 });
 const THICK = 1.7;           // units either side of a leg's bones a shot's way still meets it
 const FLAT = 1.35;           // of a crouch: how low it lies
+const BURNS = 30;            // s a whole hull lasts one that lies: those behind it are not held up for good, nor you to hunt it down
 
 const rigOf = (ship) => ATTACKERS[ship.plan.design].rig;
-/** What a stalker's `ai.walker` holds: its dials as the model takes them (`jet`, `tuck`, `low`), `burn` how hard its jets do, `lean` its nose up and `hang` its side down (radians), its `pace` (0 to 1), `air` whether it is off the ground, the legs `off` it and what each `took`. */
-const walkerOf = () => ({ tuck: 1, low: 0, jet: 0, burn: 0, lean: 0, hang: 0, pace: 0, air: false, off: new Set(), took: [0, 0, 0, 0] });
+/** What a stalker's `ai.walker` holds: its dials as the model takes them (`jet`, `tuck`, `low`), `burn` how hard its jets do, `lean` its nose up and `hang` its side down (radians), its `pace` (0 to 1), `air` whether it is off the ground, the legs `off` it and what each `took`, and `by` whom the last came off. */
+const walkerOf = () => ({ tuck: 1, low: 0, jet: 0, burn: 0, lean: 0, hang: 0, pace: 0, air: false, off: new Set(), took: [0, 0, 0, 0], by: null });
 /** Whether it lies where it is. */
 export const lies = (ship) => ship.ai.walker.off.size >= LEGS.lies;
 
@@ -66,12 +67,13 @@ export function legAt(ship, pos, vel) {
   return leg;
 }
 /** A hit of `amount` on stalker `ship`'s hull at `pos` along `vel`: for the view, the leg it brings off (as lander.js tornFrom), or null. The hull has taken it whole besides. */
-export function tearLeg(ship, pos, vel, amount) {
+export function tearLeg(ship, pos, vel, amount, by) {
   const n = legAt(ship, pos, vel), { walker } = ship.ai;
   if (n < 0) return null;
   walker.took[n] += amount;
   if (walker.took[n] < LEGS.holds * ship.dmg.hullMax) return null;
   walker.off.add(n);
+  walker.by = by;
   const { hip } = rigOf(ship).legs[n], from = new Vector3(...hip).multiplyScalar(rigOf(ship).size);
   from.y -= ship.plan.foot;
   const at = from.clone().applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
@@ -80,9 +82,9 @@ export function tearLeg(ship, pos, vel, amount) {
 
 /**
  * How the stalkers of one attack walk, leap and lie: `fit(v)` one just set down. `world`: `{ emit, ground(x, z), list (every vehicle), wallGone(v) (whether the section
- * before `v` is down), onward(v) (it goes on along its lane from inside the wall) }`.
+ * before `v` is down), onward(v) (it goes on along its lane from inside the wall), spent(ship, by) (it is burnt out, by whose doing) }`.
  */
-export function createStalkers({ emit, ground, list, wallGone, onward }) {
+export function createStalkers({ emit, ground, list, wallGone, onward, spent }) {
   let leaps = 0;
   const fit = (v) => { v.walker = v.ship.ai.walker = walkerOf(); v.rig = rigOf(v.ship); v.leap = null; stand(v); };
   /** `v` as high as its legs hold it over the ground it is on, level but for how it hangs. */
@@ -91,8 +93,8 @@ export function createStalkers({ emit, ground, list, wallGone, onward }) {
     p.y = ground(p.x, p.z) + v.high + v.up - sunk(v.rig, v.walker);
     q.setFromAxisAngle(UP, v.yaw).multiply(_q.setFromAxisAngle(RIGHT, v.tip)).multiply(_q.setFromAxisAngle(NOSE, v.walker.hang));
   }
-  /** Whether `v` is off, or as good as: where it lands is its own. */
-  const off = (v) => v.leap !== null && v.leap.t > AT;
+  /** Whether `v` is off: where it lands is its own. */
+  const off = (v) => v.leap !== null && v.leap.t >= WHEN.go;
   /** Where `v` stands, or, once it is off, will as it lands. */
   function at(v) {
     if (!off(v)) return v.ship.flight.position;
@@ -106,7 +108,7 @@ export function createStalkers({ emit, ground, list, wallGone, onward }) {
   }
   function leap(v, dt) {
     const { ship, walker: w, leap: l } = v, f = ship.flight, p = f.position;
-    if (!w.air && (wallGone(v) || lies(ship))) { v.leap = null; return; } // it need not, or cannot
+    if (!off(v) && (wallGone(v) || lies(ship))) { v.leap = null; return; } // it need not, or cannot; once off, it always comes down inside and goes on from there
     if (!w.air && ship.stun > 0) return;
     if (l.t === 0) {
       if (!free(v)) return;
@@ -147,7 +149,11 @@ export function createStalkers({ emit, ground, list, wallGone, onward }) {
       if (v.leap) leap(v, dt);
       if (v.leap || w.air) return true;
       Object.assign(w, { low: toward(w.low, down ? full * FLAT : 0, full * RISES * dt), jet: toward(w.jet, 0, 2 * dt), burn: toward(w.burn, 0, 4 * dt), lean: 0 });
-      if (down) w.pace = 0;
+      if (down) {
+        w.pace = 0;
+        if (ship.dmg.hull > (ship.dmg.hullMax * dt) / BURNS) ship.dmg.hull -= (ship.dmg.hullMax * dt) / BURNS;
+        else spent(ship, w.by);
+      }
       if (w.tuck === 0) return down;
       if (ship.stun <= 0) w.tuck = Math.max(0, w.tuck - dt / UNFOLDS);
       return true;

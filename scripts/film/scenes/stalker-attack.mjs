@@ -37,7 +37,7 @@ export const SCENES = {
   'hegemony-out': out('hegemony', 4242, 8),
   'compact-out': out('compact', 4242, 7.5),
   walk: { words: 'It walks to your wall', seconds: 4.5, cut: true, set: () => { walks('hegemony'); until(() => one.next > 20, 60); alone(); }, fly: () => { alone(); park(); }, eye: (u) => body().add(v(6 - 8 * u, 5, 30)), at: () => body(1) },
-  outside: { words: 'It crouches, its jets light: hit it now', seconds: 6, cut: true, set: () => wall('hegemony', () => one.leap), fly: () => { alone(); park(); }, eye: (u) => place(66 - 8 * u, 40, 13 + 14 * u), at: () => body(2) },
+  outside: { words: 'It crouches, its jets light: hit it now', seconds: 5.2, cut: true, set: () => wall('hegemony', () => one.leap), fly: () => { alone(); park(); }, eye: (u) => place(66 - 8 * u, 40, 13 + 14 * u), at: () => body(2) },
   inside: { words: 'Over the wall', seconds: 6, cut: true, set: () => wall('compact', () => one.leap?.held > 1.9), fly: () => { alone(); park(); }, eye: (u) => place(-64, 26 - 6 * u, 8), at: () => body(3) },
   air: {
     words: 'In the air your guns for ships can hit it, and so can you', seconds: 5, hud: 'comms', cut: true, set: () => { wall('compact', () => one.leap?.held > 1.3); one.ship.dmg.hull = one.ship.dmg.hullMax /= 30; from(body(), 150, 45, 50); point(body(4)); },

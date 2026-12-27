@@ -142,22 +142,24 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
  * flak } (a shot of `ship`'s from `from` the way `dir`, or in the time `flies`, by its numbers `st`) and `lead(from, mark, st, out)` (the way to where `mark` will be), clear(from, to, except) (whether nothing that stands
  * or the ground is between) }`, `guns` createBaseGuns', `rng` the fight's stream; `stalkers`: which loads, by their number, are one of those alone.
  */
-export function createVehicles({ sim, emit, drawn, vehicle, arms, clear }, { guns, rng, stalkers = new Set() }) {
+export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { guns, rng, stalkers = new Set() }) {
   const list = [];
   let squads = 0;
   const ground = (x, z) => sim.terrain.surfaceAt(x, z);
   const section = (n) => sim.standing.find((s) => s.stand.at === `wall${n}`) ?? null;
   const whole = (lane) => section(lane.way.section);
-  const walkers = createStalkers({ emit, ground, list, wallGone: (v) => !whole(v.lane), onward(v) { const { left, breach } = v.lane; v.next = left.findIndex((d) => d < left[breach] + LEAP.to - 1); } });
+  const walkers = createStalkers({ emit, ground, list, spent, wallGone: (v) => !whole(v.lane), onward(v) { const { left, breach } = v.lane; v.next = left.findIndex((d) => d < left[breach] + LEAP.to - 1); } });
 
-  /** A way from landing ground `id`: one whose section is down, if there is, or any. */
+  /** Whether the next load is a stalker. */
+  const nextStalks = () => stalkers.has(squads);
+  /** A way from landing ground `id`: one whose section is down, if there is, or any; a stalker's, next to come, one that nobody of theirs is on, or it would queue behind them. */
   function wayFrom(id) {
-    const own = WAYS.map((way, w) => ({ way, w })).filter(({ way }) => way.from === id), open = own.filter(({ way }) => !section(way.section));
-    return rng.pick(open.length ? open : own).w;
+    const own = WAYS.map((way, w) => ({ way, w })).filter(({ way }) => way.from === id), open = own.filter(({ way }) => !section(way.section)), bare = nextStalks() ? own.filter(({ way }) => !list.some((v) => v.ship.alive && v.lane.way === way)) : [];
+    return rng.pick(open.length ? open : bare.length ? bare : own).w;
   }
 
   /** The next squad (or a stalker alone), planned to ride down in a dropship: `{ n, all: [{ kind, plan, paint }] }`, `n` which it is. */
-  function load(stalker = stalkers.has(squads)) {
+  function load(stalker = nextStalks()) {
     const n = squads++;
     return { n, all: (stalker ? ['stalker'] : squadOf(n)).map((kind) => ({ kind, ...drawn(kind) })) };
   }
@@ -325,7 +327,7 @@ export function createVehicles({ sim, emit, drawn, vehicle, arms, clear }, { gun
     ai.hitBy = -1;
     if (v.turned && (sim.time > v.until || !v.turned.alive)) v.turned = sim.time > v.until + TURN_ON ? null : v.turned;
     if (v.turned?.alive && sim.time <= v.until && may(v, v.turned)) return { e: v.turned, kind: 'gun' };
-    const wall = (v.walker ? lies(v.ship) : v.kind === 'tank') && toWall(v) > 0 && toWall(v) < SHORT[0] + 3 * AHEAD ? whole(v.lane) : null; // (a stalker that can still leap leaves it be)
+    const down = v.walker && lies(v.ship), wall = (down || (v.kind === 'tank' && toWall(v) < SHORT[0] + 3 * AHEAD)) && toWall(v) > 0 ? whole(v.lane) : null; // (a stalker that can still leap leaves it be)
     if (wall && (may(v, wall) || through(v, wall))) return { e: wall, kind: 'wall' };
     sight(v, _to);
     for (const kind of atTower(v) ? JOBS[0] : v.job) {
@@ -355,7 +357,7 @@ export function createVehicles({ sim, emit, drawn, vehicle, arms, clear }, { gun
   function fire(v, dt) {
     const { ship, st } = v;
     v.wait = Math.max(0, v.wait - dt);
-    if (ship.stun > 0 || leaving(v)) return;
+    if (ship.stun > 0 || (leaving(v) && !(v.walker && lies(ship)))) return;
     if (v.kind === 'flaktank') return flak(v, dt);
     v.look -= dt;
     if (v.look <= 0 && v.lit === 0) {
@@ -455,7 +457,7 @@ export function createVehicles({ sim, emit, drawn, vehicle, arms, clear }, { gun
   }
 
   return {
-    list, load, setDown, aboard, wayFrom,
+    list, load, setDown, aboard, wayFrom, nextStalks,
     step(dt) {
       for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) list.splice(i, 1);
       for (const v of list) { drive(v, dt); fire(v, dt); }

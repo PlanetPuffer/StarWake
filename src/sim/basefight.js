@@ -75,7 +75,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
   const raids = mix.filter(([role]) => RAIDS.roles.includes(role)), light = raids.reduce((n, [, p]) => n + p, 0), raidMix = raids.map(([role, p]) => [role, p / light]);
   let sent = 0, due = RAIDS.groups(sector), laid = false;
   const stalkers = stalkersAmong(createRng(seed).fork('stalkers'), sector, drops(sector));
-  const driven = createVehicles({ sim, emit, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { guns, rng, stalkers }), vehicles = driven.list;
+  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { guns, rng, stalkers }), vehicles = driven.list;
 
   /** A dropship stands with its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open till the last is out. */
   function faces(k, out) {
