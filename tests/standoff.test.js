@@ -169,7 +169,7 @@ test('its card: dealt once the third chapter is out, on every second sector from
   assert.ok(cardLines(card, 5).some((l) => /STANDOFF/.test(l.text)));
 });
 
-test('a frigate's missiles follow the ship it was sent at, and let through they alone take a third of its temper by the end', () => {
+test('a frigate\'s missiles follow the ship it was sent at, and let through they alone take a third of its temper by the end', () => {
   for (const seed of [1, 2, 3, 4]) {
     const sim = standoffSim({ seed, side: null }), hits = [], roles = new Map();
     fly(sim, (s) => {
@@ -182,7 +182,7 @@ test('a frigate's missiles follow the ship it was sent at, and let through they 
   }
 });
 
-test('a hit angers by who fired it as well as by its damage: a gunboat's less than a dart's, a frigate's three times as much', () => {
+test('a hit angers by who fired it as well as by its damage: a gunboat less than a dart, a frigate three times as much', () => {
   const sim = standoffSim({ seed: 3 }), [a] = sim.capitals;
   fly(sim, (s) => { for (const c of s.capitals) c.anger = 0; return ['dart', 'gunboat', 'frigate'].every((role) => s.enemies.some((e) => e.attacker && e.role === role)); }, { spare: () => sim.mission.elapsed > 110 });
   const by = (role) => { a.anger = 0; a.struck({ owner: 'enemy', side: 'rogue', damage: 1, source: sim.enemies.find((e) => e.attacker && e.role === role).id }); return a.anger; };
