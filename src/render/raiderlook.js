@@ -33,6 +33,7 @@ export function raiderPaints(palette, role) {
   const paints = { ...paintsOf({ patch: BARE, ...palette }), lamp: new THREE.Color(palette.glow) };
   const toward = (slot, [grey, by]) => { paints[slot] = paints[slot].clone().lerp(new THREE.Color(grey), by); };
   if (palette.mark !== undefined) toward('body', OFF_BLACK);
+  for (const [slot, paint] of Object.entries(palette.growth ?? {})) paints[slot] = new THREE.Color(paint); // the old guard's
   if (BOSS_DRAW[role]) paints.vein = FURNACE;
   const tone = role === 'tender' ? 'moored' : BOSS_DRAW[role] ? 'boss' : luminance(paints.body) < DARK_UNDER ? 'dark' : 'light';
   if (tone !== 'light' && !BOSS_WEAR[role]) for (const [slot, to] of Object.entries(tone === 'dark' ? LIFT : MOORED)) toward(slot, to);
@@ -58,6 +59,8 @@ export function raiderLook(plan, palette, role) {
     paints,
     /** Whether what heats it (playership.js setHeat) is a furnace, seen between its plates. */
     furnace: tone === 'boss',
+    /** …or the living hull grown over it, whose light swells in its seams (the old guard's, as its thorns are due). */
+    grown: role === 'oldguard',
     /** A version of it as built (kitship.js assembleKitShip): as much of its paint given off as it needs, and as many rings as its bounty has. */
     dress(v) {
       v.hull.material.userData.u.uFill.value = hard ? HARD_FILL : FILL[tone];

@@ -175,7 +175,7 @@ import {
 } from './distress.js';
 import {
   DODGE, DODGE_GREEN, ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createFlying, createMind, dockControls, dodgeControls, foeOf, hasPrey, homeOf, huntable, nerveGone, planWing, rivalThink, think,
-  wingControls, wingGrowth, wingShip,
+  wingControls, wingGrowth, wingShip, bulk,
 } from './wing.js';
 import { broodWave, createSeedDrops } from './brood.js';
 import { createBroodWing, sporeWing } from './broodwing.js';
@@ -184,6 +184,8 @@ import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './ra
 import { createOnAir } from './voices/onair.js';
 import { createVoyage } from './voyage.js';
 import { ROOM as STANDOFF_ROOM, clearOfShips, createStandoff, layStandoff, offLine, planStrikes, standoffMission } from './standoff.js';
+import { LEVEL as WATCH_LEVEL, ROAD, STANDS, THORNS, TOUGH as WATCH_TOUGH, createLastWatch, watchMission } from './lastwatch.js';
+import { LAYS, SLUG, NAMES as GUARD, PILOT as OLD_GUARD, SHIP as GUARD_SHIP, createPost, kitAt, postTakes, postTurns, shipOf as guardShip } from './oldguard.js';
 import { HULL_ROOM, HULL_TOUGH, clearOfHull, createWound, planWound, woundMission, woundStart } from './wound.js';
 import { createWreckCrews } from './wreckcrews.js';
 import { gateMends } from './litgate.js';
@@ -197,6 +199,7 @@ import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { mateOf, noteHarm, spend } from './bossquarry.js';
 import { createDroneSwarm } from './droneswarm.js';
 import { TWO_GUNS, createTwoGuns } from './twoguns.js';
+import { GUARD_TOUGH, HELP as GUARD_HELP, createGuardHelp } from './guardhelp.js';
 import { ROCKETS, rocketOf, stepDrive } from './groundcrew.js';
 import { FLAK_WALL, POPUP } from './groundguns.js';
 import { SMOKE_BOMB, SMOKE_TELL, createSmoke, inSmoke, openCloud, stepSmoke } from './smoke.js';
@@ -245,6 +248,7 @@ export const EVENT_TYPES = [
   'tenderArrive', 'tenderDocked', 'beaconLit', 'droneMend', 'crewMend', 'twinBlast',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
+  'holdPost', 'guardBeaten', 'guardFree', 'thornWind',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
   'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'towerWarn', 'towerLeft', 'gunsLay', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
 ];
@@ -427,6 +431,9 @@ const BOMBER_LIFT_RADIUS = 6;     // a gunboat's or a frigate's
 const SHUTTLE_SHIP = 'wayfarer';  // the rescue shuttle flies as a wingman in this ship does
 const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
+const GUARD_PACE = 1.25;          // the old guard flies at least this many times as fast as you can without a boost, to hold his place beside you
+const GUARD_RUN = 240;            // the old guard comes in over a planet with the ground this far ahead of him under him
+const GUARD_ROOM = 40;            // the old guard comes in this far clear of any great hull
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
 const FREIGHTER_TURNS = [0, 25, -25, 50, -50]; // a freighter's spot is turned this many degrees from straight off your side…
 const ROUTE_TRIES = 12;               // an escort's route is turned this many times at most…
@@ -770,7 +777,7 @@ export function spreadDirection(dir, degrees, rng, out) {
  * derelicts, hulks or bodies (so no star's heat or pull), only `rocks` (`[{ pos: [x, y, z], radius, satellite }]`, a
  * derelict where `satellite` names its design); on a surface no props, hazards or landmark, and the ground levelled
  * at the centre as a site's pad is. Its raiders fly for `raiders`, in that side's look, as anywhere (the show stages
- * an entry's side by it).
+ * an entry's side by it). `lamp`: the old guard's fitted, as a sector's is.
  *
  * `sector.number` is the run's sector number, the route's: shown, and what the sector pays by. `sector.curve` is its
  * place on the difficulty curve (see run.js curveOf; its number when left out), what it is built and scaled by: its
@@ -1062,6 +1069,7 @@ export function createSim({
     ? (lighting ? planBeacon : planEscort)(createRng(seed).fork('convoy'), curve, { territory, mix, veterans })
     : null;
   const route = escort ? clearRoute(escort.heading, lighting ? BEACON_ROUTE : undefined) : null; // the convoy's line across the arena
+  const watchRoad = sector?.mix?.kind === 'lastwatch' && !sector.stage && !terrain ? clearRoute(createRng(seed).fork('last watch').range(0, 2 * Math.PI), BEACON_ROUTE) : null; // the way to the story's last beacon, which he stands before (lastwatch.js)
   const escorted = escort && (lighting ? beaconMission(route, escort.attacks) : {
     kind: 'escort', total: CONVOY_SIZE, saved: 0, lost: 0, done: false, won: null, route, progress: 0, underway: 0, attacks: escort.attacks,
   });
@@ -1078,7 +1086,7 @@ export function createSim({
   // A boss-less ordinary sector (`sector.boss` null; the boss odds design, §2) ends on a bigger final wave led by an
   // elite (see run.js planWaves `finale`), and clears on it. A boss-less planet sector (§4) ends on its surface
   // instead: its last ground target down clears it, with no climb back to orbit (see clearSurface).
-  const ordinary = Boolean(sector) && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !lay && !interception;
+  const ordinary = Boolean(sector) && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception;
   const finale = ordinary && !sector.boss;
   const cruiserDue = finale ? leadsLast({ territory, number: sector.number, you: ship.side, twist }) : null; // which cruiser leads its last wave (see cruiserwave.js, crescent.js), its design
   const endsOnSurface = sector?.planet === true && !sector.boss;
@@ -1095,7 +1103,7 @@ export function createSim({
     reaverRng: createRng(seed).fork('reaver'), veterans: waveWorth(mates), you: ship.side,
     weight: broodShare,
   });
-  const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !lay && !interception ? planFor(mix) : [];
+  const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception ? planFor(mix) : [];
   // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
   // After a jump trap the sector opens at its second wave (`firstWave`), the first met in the trap: no flight joins that
   // one, in either, and the fighters you left alive join the second.
@@ -1130,7 +1138,7 @@ export function createSim({
   const fieldOf = (environment) => (ship.side === 'bloom' ? null : environment);
   // Nor to a pilot of the Bloom, which flies no freighters: a distress call is a navy's (or an independent's) freighter.
   const freighted = !ship.side || SIDE_IDS.includes(ship.side);
-  const callable = freighted && Boolean(sector) && !dueling && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !lay && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
+  const callable = freighted && Boolean(sector) && !dueling && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !lay && !watchRoad && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
   const distress = callable
     ? planDistress(createRng(seed).fork('distress'), curve, plan.environment, { planet: sector.planet === true })
     : null;
@@ -1173,8 +1181,8 @@ export function createSim({
   const startPoint = attack ? new Vector3(...FIGHT_START) : terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
   const offCourier = courierRoute ? courierRoute.start.clone().add(courierRoute.end).multiplyScalar(0.5).addScaledVector(courierRoute.across, -START_OFF) : null;
   const drift = wounded ? woundStart(stationAt, defend.heading, plan.star.pos) : null;
-  const facing = route ? route.dir : drift ? drift.facing : lay ? lay.facing : defend ? routeAt(defend.heading).dir : courierRoute ? courierRoute.start.clone().sub(offCourier).normalize() : null; // the first attack's bearing, as a route's heading
-  const youStart = route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : drift ? drift.pos : lay ? lay.start.clone() : defend ? stationAt.clone().addScaledVector(facing, BY_STATION) : offCourier ?? startPoint;
+  const facing = route ?? watchRoad ? (route ?? watchRoad).dir : drift ? drift.facing : lay ? lay.facing : defend ? routeAt(defend.heading).dir : courierRoute ? courierRoute.start.clone().sub(offCourier).normalize() : null; // the first attack's bearing, as a route's heading
+  const youStart = route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : watchRoad ? watchRoad.end.clone().addScaledVector(watchRoad.dir, -ROAD) : drift ? drift.pos : lay ? lay.start.clone() : defend ? stationAt.clone().addScaledVector(facing, BY_STATION) : offCourier ?? startPoint;
   const startHeading = facing ? lookRotation(youStart, youStart.clone().add(facing), new Quaternion()) : new Quaternion();
   const armed = sector?.carry?.loadout ?? loadout; // a later leg of a planet sector goes on with the sector's (see takeCarry)
   const yourLook = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
@@ -1227,7 +1235,7 @@ export function createSim({
       kind: 'defend', total: STATION_STEPS, saved: 0, done: false, won: null, left: DEFEND_TIME, elapsed: 0, warned: 1, attacks: defend.attacks,
     } : interception ? {
       kind: 'intercept', total: 1, saved: 0, done: false, won: null, left: INTERCEPT_TIME, elapsed: 0, charging: false, route: courierRoute, attacks: interception.attacks,
-    } : lay ? standoffMission(strikes) : null,
+    } : lay ? standoffMission(strikes) : watchRoad ? watchMission(watchRoad) : null,
     courier: null, // an intercept's courier (see arriveCourier) from the sector's opening until it jumps or dies, else null
     station: null, // a defend's station (see standStation), your side's: never in `enemies`, `wing` or `capitals`
     killScore: 0, // the score this sector's kills have earned, yours and the wing's (what a lost objective cuts)
@@ -1264,6 +1272,7 @@ export function createSim({
     lit: sector?.lit === true, // the story's first beacon is lit (voyage.js roadLit): so is every gate of the road, which mends you as you pass (litgate.js)
     kept: sector?.kept === true, // you kept two warships from firing on each other, in the story (voyage.js peaceKept): spoken of on the radio, and nothing else
     said: [...(sector?.said ?? [])], // what the comms have told of the story's gifts this run: 'gate', 'crew' (voyage.js voyageAfter)
+    guardHelp: null, helper: null, // the old guard's lamp fitted (see guardhelp.js), and he while he is here to help you; null without
     twoGuns: null,   // the pair of guns at your side (see twoguns.js); null without that relic
     wreckCrews: null, // the wrecks' drones as they come to mend you (see wreckcrews.js); null without that relic, or with no wreck here
     gate: null,         // { pos, normal, radius, hole } once the boss is down; a warp hole (`hole`) once a fleet battle is lost (see directBattle)
@@ -1807,6 +1816,7 @@ export function createSim({
         compactEnemies();
         return;
       }
+      if (lastWatch) return void lastWatch.beaten(); // now, and all that comes of it follows
       if (standoff) { // won now, and the rogues gone
         standoff.finish();
         raze((e) => e.attacker === true);
@@ -1907,6 +1917,32 @@ export function createSim({
   const pack = createPack(sim, {
     rng: createRng(seed).fork('pack'), hidden: (pos) => stormy(pos), params: () => playerParams, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
     bolt: { speed: tuning.boltSpeed, life: tuning.boltLife, radius: BOLT_RADIUS }, emit,
+  });
+  const lamp = sector?.mix?.kind === 'lastwatch' ? null : (sector ?? bare)?.lamp;
+  if (lamp) sim.guardHelp = createGuardHelp(sim, lamp, {
+    rng: createRng(seed).fork(`old guard ${sector?.stage ?? ''}`), emit, send: warpOut,
+    mayCome: () => player.alive && !player.landing && !sim.opening && !sim.cleared && !duel && !aid.guard && !wreckInside?.slow && !sim.enemies.some((e) => e.alive && e.terms === 'single'),
+    bring: () => {
+      const { position } = player.flight, at = new Vector3(), [across, high, ahead] = GUARD_HELP.off, quaternion = player.flight.quaternion.clone();
+      if (terrain) { // level, however you dive: he has the ground under him before he can steer
+        const way = forwardOf(quaternion, new Vector3()).addScaledVector(upOf(quaternion, _v), -forwardOf(quaternion, _w).y).setY(0);
+        if (way.lengthSq() > 1e-4) lookRotation(at.set(0, 0, 0), way, quaternion);
+      }
+      const hulls = bulk(sim), room = () => isClearSpawn(at) && hulls.every((h) => h.pos.distanceTo(at) > h.radius + GUARD_ROOM) && sim.solidHulls.every((h) => hullGap(h, at) > GUARD_ROOM);
+      for (let i = 0; i < 12; i++) { // on your right, else your left, and higher each time neither has room for him
+        at.set(i % 2 ? -across : across, high, -ahead).applyQuaternion(quaternion).add(position);
+        at.y += WING_DROP * (i >> 1);
+        if (terrain) for (let far = 0; far <= GUARD_RUN; far += 30) { // over all the ground he flies on over as he comes out of his jump
+          forwardOf(quaternion, _w).multiplyScalar(far).add(at);
+          at.y = Math.max(at.y, position.y, terrain.surfaceAt(_w.x, _w.z) + SPAWN_HEIGHT + 1);
+        }
+        if (room()) break;
+      }
+      const w = addGuard(at, WATCH_LEVEL);
+      w.flight.quaternion.copy(quaternion);
+      forwardOf(quaternion, w.flight.velocity).multiplyScalar(player.flight.velocity.length());
+      return w;
+    },
   });
   if (sector?.twoGuns) sim.twoGuns = createTwoGuns(sim, berthOf(player.plan), {
     apart: CONVERGE_RANGE, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
@@ -2162,7 +2198,7 @@ export function createSim({
     if (sim.home) sim.home.count = came.length;
   }
   const beacon = lighting ? createBeacon(sim, { emit, flee }) : null, wound = wounded ? createWound(sim, { emit, flee }) : null;
-  const standoff = lay ? standStandoff() : null;
+  const standoff = lay ? standStandoff() : null, lastWatch = watchRoad ? standWatch() : null;
   if (sector?.mends && derelictHulks.length > 0) sim.wreckCrews = createWreckCrews(sim, { emit, before: sector.carry?.crews });
   if (escort) arriveConvoy(); // and an escort's convoy beside you
   if (interception) arriveCourier(); // and an intercept's courier at its route's start
@@ -3091,9 +3127,9 @@ export function createSim({
   const homesOn = (o, ship) => o.target !== null && o.targetId === o.target.id && (o.target === ship || o.target.mount?.host === ship);
   /** Is `o` after a ship: a missile that homes on one, or a mine that hunts one (see minehunt.js). */
   const homes = (o) => (o.kind === 'missile' || o.kind === 'mine') && o.target !== null;
-  /** Is `o` a missile (or a hunting mine) of the other side's (see rivals) homing on flare `fl`'s thrower (or, for one on a leash, on a part of it). */
+  /** Is `o` a missile (or a hunting mine) of the other side's (see rivals) homing on flare `fl`'s thrower (or, for one on a leash, on a part of it; or, for the old guard's, on you). */
   const missileThreat = (o, fl) => o.active && homes(o) && rivals(o.owner, fl.owner) && fl.from !== null
-    && (fl.leash > 0 ? homesOn(o, fl.from) : o.target === fl.from && o.targetId === fl.fromId);
+    && (fl.leash > 0 ? homesOn(o, fl.from) : (o.target === fl.from && o.targetId === fl.fromId) || (fl.from.guard === true && o.target === player));
   /** Is `t`, of your side, one an enemy's flare may strike: the player while seen, or a live wingman. */
   const fairMark = (t) => (t === player ? player.alive && !player.unseen : t.alive);
   /**
@@ -3485,7 +3521,7 @@ export function createSim({
   /** The wing's places taken: its live wingmen, and your capital's allies aboard it (see stowAlly), who keep theirs. */
   function wingHeld() {
     // Your live wingmen (a brood takes no place a beacon's wing needs, nor do your base's own ships), your capital's allies aboard, and ships still to lift off.
-    return sim.wing.filter((w) => w.alive && !w.brood && !w.ofBase).length + (sim.home?.stowed.filter((s) => !s.ship.brood).length ?? 0) + (orders?.waiting().length ?? 0);
+    return sim.wing.filter((w) => w.alive && !w.brood && !w.ofBase && !w.guard).length + (sim.home?.stowed.filter((s) => !s.ship.brood).length ?? 0) + (orders?.waiting().length ?? 0);
   }
 
   /**
@@ -4092,7 +4128,7 @@ export function createSim({
 
   /** The callsigns and favourite spots the live wing holds, so an arrival takes others (see planArrival). */
   function takenByWing() {
-    const held = [...sim.wing.filter((w) => w.alive && !w.ofBase), ...(sim.home?.stowed.map((s) => s.spec) ?? []), ...(orders?.waiting() ?? [])];
+    const held = [...sim.wing.filter((w) => w.alive && !w.ofBase && !w.guard), ...(sim.home?.stowed.map((s) => s.spec) ?? []), ...(orders?.waiting() ?? [])];
     return { callsigns: held.map((w) => w.callsign), spots: held.map((w) => w.temper.spot) };
   }
 
@@ -4139,13 +4175,13 @@ export function createSim({
   function addWingman(spec, at, launch = null) {
     const kit = spec.kit ?? null, mate = spec.pilot ?? null;
     const look = createRng(spec.look).fork('ship'); // the plan's draws, then the livery's, as playerLook's
-    const own = mate ? pilotShip(spec.look, spec.ship, kit, sim.ship.side, true) : null; // a mate's, as a rival's is built
+    const own = mate ? pilotShip(spec.look, spec.ship, kit, sim.ship.side, true) : spec.guard ? guardShip(false) : null; // a mate's, as a rival's is built; the old guard's
     const built = own?.plan ?? (spec.built ? planSideShip(look, spec.built.role, spec.built.side) : planShip(look, spec.ship, null, spec.loadout ?? (kit && kitLoadout(kit))));
-    const fused = sim.ship.side === 'bloom' && !spec.ofBase; // the Bloom's wing is your ships, fused (the creature expansion, §5)
+    const fused = sim.ship.side === 'bloom' && !spec.ofBase && !spec.guard; // the Bloom's wing is your ships, fused (the creature expansion, §5)
     const plan = fused ? overgrow(built, createRng(spec.look).fork('overgrowth')) : built;
     const palette = spec.paint ? { ...spec.paint } : own?.palette ?? wornPalette(look, sim.ship.side, true); // your side's paint, the ally colour's lights and rim
     const shield = kit ? statsFor(kit.shield, kit.level) : null;
-    const armour = mate ? mateArmour(mate.armour ?? 1) : 1; // what you have put into a mate's (see squadron.js)
+    const armour = mate ? mateArmour(mate.armour ?? 1) : spec.guard ? GUARD_TOUGH : 1; // what you have put into a mate's (see squadron.js)
     const dmg = createDamageable(wingHull(mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : spec.tough ?? 1, shield, armour, spec.ofBase ? wingRefit(null) : undefined));
     if (fused) fuse(dmg); // flesh over its hull, no shield, its toughness kept (see fusion.js); then what it carried
     if (spec.hull !== undefined) {
@@ -4171,7 +4207,12 @@ export function createSim({
       bought: spec.bought === true, lift: null, // bought aboard (see bayorders.js), and its way out of the bay as it lifts off
     });
     const place = sim.roll.findIndex((o) => o.spec === spec); // out of a bay again, it keeps its place
-    if (spec.ofBase) w.ofBase = true; // none of your roll
+    if (spec.guard) { // the old guard: nobody's to order, and on no roll; whatever you fly he keeps up with it
+      w.guard = true;
+      w.guarding = createPost();
+      w.params = { ...params, maxSpeed: Math.max(params.maxSpeed, GUARD_PACE * playerParams.maxSpeed) };
+    }
+    else if (spec.ofBase) w.ofBase = true; // none of your roll
     else if (place < 0) sim.roll.push(w);
     else sim.roll[place] = w;
     if (mate) seatMate(w, mate);
@@ -4211,8 +4252,21 @@ export function createSim({
    */
   function addRival(pilot, at, quaternion, wave, flight = [pilot], sworn = null) {
     const shipId = mateShip(pilot), look = createRng(pilot.seed).fork('look').int(0, 0xffffffff);
-    const { plan, palette } = pilotShip(look, shipId, pilot.kit, pilot.side, false);
-    const t = rivalToughness(shipId, pilot.kit, pilot.tier, tuning), tough = duel ? DUEL.tough[pilot.tier] : 1;
+    const others = flight.filter((p) => p.id !== pilot.id).map((p) => p.id);
+    const e = seatRival(pilot, { shipId, look, ...pilotShip(look, shipId, pilot.kit, pilot.side, false) }, duel ? DUEL.tough[pilot.tier] : 1, at, quaternion, { wave, sworn, others });
+    warpIn(e);
+    emit({
+      type: 'pilotArrive', id: e.id, ship: shipId, tier: pilot.tier, name: fullName(pilot), callsign: pilot.callsign, rival: pilot.rival, side: pilot.side,
+      flight: flight.length, lead: flight[0] === pilot, // of a flight, who names it (see messages.js, voices/onair.js)
+      ...(pilot.nemesis ? { title: pilot.nemesis.title } : {}), ...(sworn ? { sworn: sworn.name } : {}),
+    });
+    parley.meet(e);
+    return e;
+  }
+
+  /** `pilot` in the ship `made` (`{ shipId, look, plan, palette }`), `tough` times as tough as their tier's, at `at` and armed with their kit, said by nobody: any named pilot's against you (see addRival, standWatch). */
+  function seatRival(pilot, { shipId, look, plan, palette }, tough, at, quaternion, { wave = 0, sworn = null, others = [] } = {}) {
+    const t = rivalToughness(shipId, pilot.kit, pilot.tier, tuning);
     const dmg = createDamageable({ hull: t.hull * tough, shield: t.shield * tough, regenDelay: t.regenDelay, regenRate: t.regenRate * (twist === 'ion' ? ION_REGEN : 1) });
     const params = scaledParams(tuning, wingShip(shipId));
     const e = makeShip('rival', plan, palette, params, dmg, at, quaternion, { side: pilot.side, class: classFor(pilot.side) });
@@ -4221,20 +4275,12 @@ export function createSim({
       terms: null, holdUntil: -Infinity, // what it has agreed with you, and till when it holds its fire on you (see parley.js)
       pilot: { ...pilot, broke: false, breakT: 0, sworn }, flying: createFlying(pilot, rivalFlying, 1, duel && pilot.tier === 'rookie' ? DODGE_GREEN : DODGE),
     });
-    const others = flight.filter((p) => p.id !== pilot.id).map((p) => p.id);
     if (duel) e.pilot.broke = true; // a duel's nerve rules alone pull them out (see squad.js)
     sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0, ...(pilot.reserve ? { reserve: true } : {}), ...(others.length > 0 ? { flight: others } : {}) };
     pilotShips.set(e.id, e.pilot);
     sim.enemies.push(e);
     emit({ type: 'spawn', ship: e });
     armKit(e, pilot.kit);
-    warpIn(e);
-    emit({
-      type: 'pilotArrive', id: e.id, ship: shipId, tier: pilot.tier, name: fullName(pilot), callsign: pilot.callsign, rival: pilot.rival, side: pilot.side,
-      flight: flight.length, lead: flight[0] === pilot, // of a flight, who names it (see messages.js, voices/onair.js)
-      ...(pilot.nemesis ? { title: pilot.nemesis.title } : {}), ...(sworn ? { sworn: sworn.name } : {}),
-    });
-    parley.meet(e);
     return e;
   }
 
@@ -4526,6 +4572,16 @@ export function createSim({
     if (sim.projectiles.spawn({ pos: _v, vel: _w, damage, owner, side: firesFor(w), life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: w.gun?.kind ?? kindOf('pulse'), source: w.id })) {
       emit({ type: 'shot', owner, id: w.id, kind: voiceOf(w), pos: _v.clone(), dir: aim.clone() });
     }
+  }
+
+  /** The old guard's gun a step on: its rails alight before each slug, as an enemy's are, and not while he holds his fire (see guardhelp.js). */
+  function fireGuard(w, c, gun, dt) {
+    const { kit } = w, may = w.alive && !w.quiet && !w.leaving && !(w.stun > 0);
+    if (kit.glint > 0 && !may) kit.glint = 0;
+    if (kit.glint > 0 && (kit.glint -= dt) <= 0) fireWing(w, c.aim ?? forwardOf(w.flight.quaternion, new Vector3()), gun);
+    if (!trigger(w, may && c.fire && !(kit.glint > 0), gun.period, dt)) return;
+    kit.glint = kit.plan.glint;
+    emit({ type: 'glint', id: w.id, pos: w.flight.position.clone() });
   }
 
   /** The dead and the departed leave the wing; a freighter gone leaves the sim. */
@@ -5281,6 +5337,12 @@ export function createSim({
    */
   function destroy(ship, by, killer = null, blow = 1, last = null) {
     if (!ship.alive) return;
+    if (ship.guard) { // the old guard is driven off, never lost
+      ship.dmg.hull = 1;
+      ship.dmg.dead = false;
+      sim.guardHelp?.drivenOff();
+      return;
+    }
     ship.alive = false;
     if (ship.pilot) downPilot(ship, blow, by, last);
     if (sim.walker?.has(ship)) { // a great walker's part: no wreck of its own (see walkerfight.js)
@@ -5334,7 +5396,7 @@ export function createSim({
     }
     if (ship.wing) {
       if (ship.brood) brood.fell(ship); // it will regrow: no wingman lost
-      else if (!ship.fusion && !ship.spore && !ship.ofBase) { // (the base's own are none of yours to lose) a wild creature leaves nothing behind
+      else if (!ship.fusion && !ship.spore && !ship.ofBase && !ship.guard) { // (the base's own are none of yours to lose) a wild creature leaves nothing behind
         const shot = by !== 'player' && ship.attackedAt === sim.time, gone = mateDown(ship);
         const unanswered = Boolean(gone) && aid.down(ship, shot && gone.how !== 'gotOut'); // they had called, and nobody came
         const pod = fetches() && gone?.how === 'burned';
@@ -5855,6 +5917,13 @@ export function createSim({
       sim.hurtYou.at = sim.time;
     }
     if ((ship === player && unhit()) || outOfPhase(ship, sim.time)) return;
+    if (lastWatch?.foe === ship && sim.mission.done) return; // beaten: nothing hurts him any more
+    if (ship.guarding) {
+      const takes = postTakes(ship, vel, fromDir ?? shooterPos(by, source)?.clone().sub(ship.flight.position) ?? null);
+      amount *= takes;
+      if (takes < 1 && ship.wing) sim.guardHelp?.struck();
+      else if (takes < 1 && by === 'player') lastWatch.met();
+    }
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
     const { groundFight } = sim;
     if (groundFight?.over === 'won' && groundFight.holds(ship)) return; // it is held: nothing of it breaks any more
@@ -5994,6 +6063,7 @@ export function createSim({
     onAir?.struck(ship, by, source);
     if (by === 'player' && hitPos) { // not your acid burning on (stepBurns)
       aid.hitByYou(ship);
+      sim.guardHelp?.youHit();
       parley.hit(ship);
     }
     if (duel && by === 'player' && ship.role === 'rival') duel.answer(ship); // whoever that rival was on holds on longer
@@ -6012,7 +6082,11 @@ export function createSim({
     REVEALS[ship.role]?.(ship, by);
     if (ship === sim.waveCruiser) {
       if (r.destroyed) (ship === sim.crescent ? crescents : waveCruisers).down(ship, by);
-    } else if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
+    } else if (r.destroyed && ship === lastWatch?.foe) { // he does not die of it
+      ship.dmg.hull = 1;
+      lastWatch.beaten();
+    } else if (r.destroyed && ship.guard) destroy(ship, by); // driven off: nobody's kill
+    else if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
     else if (r.destroyed) {
       const killer = ship === player || ship.wing ? pilotShips.get(source) ?? null : null; // a named pilot downing your side
       if (killer) {
@@ -6026,6 +6100,7 @@ export function createSim({
       const mate = ship !== player && !ship.wing ? mateShips.get(source)?.pilot : null; // a squadron mate's kill, while they fly for you
       const hunter = sim.lead && by === 'wing' ? sim.wing.find((w) => w.id === source) : null;
       if (hunter) noteKill(hunter, sim);
+      if (by === 'wing') sim.guardHelp?.killed(source);
       if (mate) sim.pilotLog[mate.id].kills++;
       fleetKill = fleetShot || Boolean(hunter?.brood); // a brood's kill pays in full, as a squadron's
       if (ship !== player && !ship.wing && !ship.friendly) brood?.wreck(ship.flight.position, hunter?.brood ? source : -1);
@@ -6467,7 +6542,12 @@ export function createSim({
     if (!e.kit?.primary) return null;
     const dps = e.wing ? WING_GUN.damage * WING_GUN.rate * kitDamage(e) : (tuning.enemyBoltDamage * kitDamage(e) * (e.role === 'rival' ? RIVAL_FIRE : e.ace ? aceFire(e.role, sim.curve ?? 1) : 1)) / ROLE_STATS[e.role].fireInterval;
     const stray = e.wing ? (e.flying ? e.flying.fly.spread - 1 : 0) : null;
-    return kitShot(e.kit.primary, tuning, dps, overdriving(e) ? e.kit.module.stats.rateMul : 1, stray);
+    const shot = kitShot(e.kit.primary, tuning, dps, overdriving(e) ? e.kit.module.stats.rateMul : 1, stray), { every } = e.kit.plan;
+    if (every) { // his own gun's rate, and as much harm in the same time (see oldguard.js)
+      shot.damage *= (every / shot.period) * (e.kit.plan.harm ?? 1);
+      shot.period = every;
+    }
+    return shot;
   }
 
   /**
@@ -6490,6 +6570,11 @@ export function createSim({
       module, shield: kit.shield ?? null, shieldStats, novaArmed: kit.shield === 'nova',
       ace, shared: !ace && !e.wing, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0, prey: undefined, // prey: a rival's kit's last (see stepEnemyKits)
     };
+    if (kit.each) { // so many small ones to a target, and as much harm between them
+      const { stats } = e.kit.secondaries.find((x) => x.id === 'swarm');
+      stats.damage *= stats.perTarget / kit.each;
+      stats.perTarget = kit.each;
+    }
     if (!e.wing && e.role !== 'rival' && kit.shield === 'bulwark') bulwarkShield(e.dmg, shieldStats, kit.level); // a wingman's and a rival's are built from its kit's (see addWingman, addRival)
     kitGun(e); // its primary's shot filled now: the AI leads with its speed (see boltSpeed in ai.js)
   }
@@ -6562,7 +6647,7 @@ export function createSim({
    */
   function stepFlareModule(e, mod, dt) {
     mod.cooldown = Math.max(0, mod.cooldown - dt);
-    const threat = mod.throws > 0 && mod.cooldown <= 0 && !(e.stun > 0) && missileOn(e, (o) => FLARE_WARN * o.speed);
+    const near = (o) => FLARE_WARN * o.speed, threat = mod.throws > 0 && mod.cooldown <= 0 && !(e.stun > 0) && (missileOn(e, near) || (e.guard && missileOn(player, near, e.flight.position, mod.stats.seek)));
     mod.react = threat ? mod.react + dt : 0;
     if (mod.react < FLARE_REACT * (e.flying?.fly.react ?? 1)) return; // a named pilot or an ace by their reflexes
     mod.react = 0;
@@ -6572,13 +6657,14 @@ export function createSim({
   }
 
   /**
-   * Is one of the other side's homing missiles or hunting mines (yours or the wing's on an enemy, an enemy's on a wingman) on `e`, within `reach(it)` of it.
+   * Is one of the other side's homing missiles or hunting mines (yours or the wing's on an enemy, an enemy's on a wingman) on `e`, within `reach(it)` of it, and with
+   * `from` within `of` of that too.
    */
-  function missileOn(e, reach) {
+  function missileOn(e, reach, from = null, of = 0) {
     const side = ownerOf(e);
     let on = false;
     sim.ordnance.forEachActive((o) => {
-      if (!on && rivals(o.owner, side) && homes(o) && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o);
+      if (!on && rivals(o.owner, side) && homes(o) && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o) && (from === null || o.pos.distanceTo(from) <= of);
     });
     return on;
   }
@@ -6712,7 +6798,7 @@ export function createSim({
       const kit = w.kit;
       if (!w.alive || !kit || arriving(w) || w.stun > 0) continue; // a wingman a rider holds limp uses nothing
       kit.cool = Math.max(0, kit.cool - dt);
-      const foe = foeOf(w);
+      const foe = w.quiet ? null : foeOf(w); // (the old guard, while you hit nothing: see guardhelp.js)
       stepKitModule(w, foe, dt);
       for (const s of kit.secondaries) {
         const free = kitFree(w) && s.charges > 0;
@@ -7250,9 +7336,9 @@ export function createSim({
     return w;
   }
 
-  /** Whether `w` is one of your wing that docks at your capital: none on a timer, and in a squadron sector one it launched. */
+  /** Whether `w` is one of your wing that docks at your capital: none on a timer nor the old guard, and in a squadron sector one it launched. */
   function boards(w) {
-    return !w.beacon && !w.called && (sim.home.fleet !== null || Boolean(w.brood) || w.carrier === sim.home.cap.id);
+    return !w.beacon && !w.called && !w.guard && (sim.home.fleet !== null || Boolean(w.brood) || w.carrier === sim.home.cap.id);
   }
 
   /**
@@ -8379,6 +8465,8 @@ export function createSim({
     const stats = ROLE_STATS[ship.role];
     const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1) * (ship.flying?.fly.spread ?? 1);
     spreadDirection(k >= 0 ? barrel(ship, k, _n) : forwardOf(f.quaternion, _n), spread, ship.draws ?? rng, _n); // a brought ship's on its own stream (see bring)
+    const laid = shot && ship.kit.laid;
+    if (laid && _w.copy(laid).sub(_v).angleTo(_n) < ship.kit.plan.lays) _n.copy(_w).normalize();
     let fired;
     const flak = ship.role === 'broadside' ? takeShell(ship, sim.time) : null;
     if (flak) fired = fireBroadsideFlak(ship, _v, _n, flak);
@@ -8393,6 +8481,16 @@ export function createSim({
       if (fired) emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind: voiceOf(ship), pos: _v.clone(), dir: _n.clone() });
     }
     if (fired && k >= 0) ship.pivots[k].fired = sim.time;
+  }
+
+  /** Enemy `e`'s rails alight for `left` seconds before its slug; one who lays his gun (oldguard.js LAYS) picks now where you will be by then, by how you fly now. */
+  function lightRails(e, left) {
+    e.kit.glint = left;
+    if (e.kit.plan.lays) {
+      const t = preyShip(e, sim)?.flight;
+      e.kit.laid = t ? t.position.clone().addScaledVector(t.velocity, left) : null;
+    }
+    emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
   }
 
   /**
@@ -10688,6 +10786,10 @@ export function createSim({
       directStandoff(dt);
       return;
     }
+    if (lastWatch) {
+      directWatch(dt);
+      return;
+    }
     if (interception) {
       directIntercept(dt);
       return;
@@ -10965,6 +11067,55 @@ export function createSim({
       return group;
     }
     return [];
+  }
+
+  /** The old guard at his post before the last beacon, half grown over, and the last watch's own part of the sim (see lastwatch.js, oldguard.js). */
+  function standWatch() {
+    const { route } = sim.mission, level = WATCH_LEVEL;
+    const at = route.end.clone().addScaledVector(route.dir, -STANDS), way = lookRotation(at, route.start, new Quaternion());
+    const foe = seatRival({ ...OLD_GUARD, kit: { ...kitAt(level), lays: LAYS, harm: SLUG } }, { shipId: GUARD_SHIP, look: 0, ...guardShip(true) }, WATCH_TOUGH, at, way);
+    foe.dmg.regenRate = 0; // it stays shot away: whatever you fly and fire, what you have done to him is done
+    foe.flying.dodge = null; // lined up he does not jink, as other pilots do: his star is his answer (jinking too, a slow ship or a gun to be held on him could not beat him)
+    Object.assign(foe, { guarding: createPost(), nature: { asks: false, calls: false } }); // he asks for no quarter and calls nobody out
+    return createLastWatch(sim, foe, { emit, light: (left) => lightRails(foe, left), thorns: () => throwThorns(foe), free: () => {
+      const pos = foe.flight.position.clone(), facing = foe.flight.quaternion.clone();
+      foe.alive = false;
+      emit({ type: 'despawn', id: foe.id });
+      const w = addGuard(pos, level);
+      w.flight.quaternion.copy(facing);
+      w.flight.velocity.set(0, 0, 0);
+      emit({ type: 'guardFree', id: w.id, pos });
+    } });
+  }
+
+  /** The living hull on old guard `foe` throws its thorns at where you will be, from his grown side (see lastwatch.js THORNS). */
+  function throwThorns(foe) {
+    const { position, quaternion, velocity } = foe.flight, t = player.flight, { count, fan, speed, harm } = THORNS;
+    const from = rightOf(quaternion, new Vector3()).multiplyScalar(-foe.radius * 0.6).add(position);
+    const aim = (leadTarget(from, t.position, t.velocity, speed, new Vector3()) ?? t.position.clone()).sub(from).normalize();
+    const across = upOf(quaternion, new Vector3()).cross(aim).normalize(), dir = new Vector3();
+    for (let i = 0; i < count; i++) {
+      dir.copy(aim).applyAxisAngle(_v.copy(across).cross(aim), (i - (count - 1) / 2) * fan).multiplyScalar(speed);
+      sim.projectiles.spawn({ pos: from, vel: dir, damage: harm * damageScale(foe), owner: 'enemy', life: BARB_LIFE, radius: BARB_RADIUS, kind: 'barb', damageKind: 'acid', source: foe.id, side: firesFor(foe) });
+    }
+    emit({ type: 'shot', owner: 'enemy', id: foe.id, kind: 'barb', pos: from, dir: aim });
+  }
+
+  /** The old guard, come in, at `at` and yours: beside your wing and none of it (`guard`), his kit at `level`. */
+  function addGuard(at, level) {
+    return addWingman({ ship: GUARD_SHIP, look: 0, callsign: GUARD.known.toUpperCase(), temper: { spot: 'above', roam: Infinity, repick: 0, linger: 0 }, kit: kitAt(level), guard: true }, at);
+  }
+
+  /** The last watch's director (see lastwatch.js): it runs from the first step, and the gate opens beside the lit beacon. It is won or you are lost. */
+  function directWatch(dt) {
+    if (sim.phase === 'arrive' && (sim.phaseTimer -= dt) <= 0) sim.phase = 'lastwatch';
+    lastWatch.step(dt);
+    const m = sim.mission;
+    if (sim.gate || !lastWatch.settles() || player.landing) return;
+    const { pay } = settleObjective({ sector: sim.sector, saved: m.saved, total: m.total, kills: 0 });
+    payClear(pay, m.kind, { kind: m.kind, saved: m.saved, total: m.total, won: m.won, deduction: 0 });
+    deliver(supplyKind(), 'boss');
+    openGate(false, m.place.gate);
   }
 
   /** The standoff's director (see standoff.js): it runs from the first step, and settles as a defend does; losing it costs only the try. */
@@ -12162,8 +12313,9 @@ export function createSim({
     if (e.stun > 0) return STUNNED;
     if (e.dock) return dockControls(e, sim);
     const clock = e.erratic ? dt * e.erratic.pace : dt; // a fusion's mind at its pace, as aiControls runs one
+    if (lastWatch?.foe === e && sim.mission.done) return STUNNED; // beaten, he lies to
     rivalThink(e, sim, clock);
-    const c = wingControls(e, sim, clock);
+    const c = e.guarding ? postTurns(e, wingControls(e, sim, clock), sim.time) : wingControls(e, sim, clock);
     return e.erratic ? erraticControls(e.erratic, c, dt) : c;
   }
 
@@ -12307,8 +12459,7 @@ export function createSim({
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, gun); // a rail slug, its glint over
       if (trigger(e, fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt * (e.ai?.haste ?? 1))) { // a rail's next glint waits for its slug
         if (kit?.primary?.id === 'rail' && !gunGone(e, e.gunIndex % e.plan.guns.length)) {
-          kit.glint = RAIL_GLINT;
-          emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
+          lightRails(e, kit.plan.glint ?? RAIL_GLINT);
         } else {
           fireEnemy(e, gun);
           if (ROLE_STATS[e.role].twin) fireEnemy(e, gun); // and its other barrel with it
@@ -12329,6 +12480,7 @@ export function createSim({
     });
     wingmenControls.forEach((c, i) => { // the wing as it stood at the step's start (a wing called since flies next step)
       const w = sim.wing[i], gun = kitGun(w);
+      if (w.guard) return fireGuard(w, c, gun, dt);
       if (trigger(w, c.fire, gun ? gun.period : 1 / (w.gun?.rate ?? WING_GUN.rate), dt) && w.alive) fireWing(w, c.aim, gun);
     });
     stepScreens(dt);
@@ -12443,6 +12595,7 @@ export function createSim({
     parley.step(dt);
     onAir.step(); // the other side answers what this step brought
     voyage?.step();
+    sim.guardHelp?.step(dt);
   }
 
   // A city's traffic is planned round what stands by now (see citytraffic.js).
