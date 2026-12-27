@@ -346,7 +346,18 @@ test(`a side with its field full spends its last twelve as its bays go too, and 
     }
   };
   const stays = () => fleetOf(sim, theirs).filter((e) => !e.dock).length === FLEET_OUT;
-  for (let i = 0; i < 200 / DT && !stays(); i++) whole(DT); // how soon its losses would let it fill is chance, a minute or four
+  // How its losses fall, and so when a group's size fits the room left to the last place, is chance (a minute, or four, or never): here
+  // none is lost but one whenever no group has fitted for a while.
+  let most = 0, since = sim.time;
+  for (let i = 0; i < 200 / DT && !stays(); i++) {
+    whole(DT);
+    const out = fleetOf(sim, theirs);
+    if (out.length > most) [most, since] = [out.length, sim.time];
+    else if (sim.time - since > 1.5 * GROUP_EVERY) {
+      out[0].alive = false;
+      [most, since] = [out.length - 1, sim.time];
+    }
+  }
   whole(1);
   assert.ok(stays(), 'its field full');
   for (const p of theirs.parts.filter((x) => x.role === 'emitter')) breakPart(sim, p);

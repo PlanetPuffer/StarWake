@@ -3244,7 +3244,7 @@ const CRUISER_BATTLE_SHOTS = (side, n) => {
     for (let i = 0; i < 40 && !vigil.lamps.some((l) => l.shot); i++) sw.advance(1 / 60);
     return vigil.lamps.filter((l) => l.shot).length + ' lit';`);
   const ahead = (seconds) => step(`for (let i = 0; i < ${Math.round(seconds * 60)}; i++) sw.advance(1 / 60); return 'ok';`); // drawn on as it goes, so its blasts come and clear
-  const charge = step(`bombard.wait = 6; for (let i = 0; i < 318; i++) sw.advance(1 / 60); return bombard.volley ? 'charging' : 'FAIL: not charging';`);
+  const lit = step(`bombard.wait = 10; for (let i = 0; i < 258; i++) sw.advance(1 / 60); return bombard.volley ? 'charging' : 'FAIL: not charging';`); // it stops to fire, and its lane has just lit
   const fire = step(`for (let i = 0; i < 90 && bombard.volley?.shells[0].state !== 'away'; i++) sw.advance(1 / 60); for (let i = 0; i < 8; i++) sw.advance(1 / 60); return bombard.volley ? 'away' : 'FAIL: no shot';`);
   const kill = step(`for (const p of [...${theirs}.vital]) { sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 }); sw.advance(1 / 30); } return ${theirs}.alive ? 'FAIL: it stands' : 'broken';`);
   const near = [[330, 110, -190], [0, 20, 0], 45];
@@ -3254,7 +3254,9 @@ const CRUISER_BATTLE_SHOTS = (side, n) => {
     CRUISER_EYE('between', [-1250, 520, 330], [0, 160, 0], 50), { shot: 'in-station-from-yours' },
     missiles, ahead(0.3), CRUISER_EYE('vigil', [150, 95, -330], [0, 40, -60], 55), { shot: 'vigil-beams' },
     ahead(0.15), CRUISER_EYE('vigil', [150, 95, -330], [0, 40, -60], 55), { shot: 'vigil-burns' },
-    charge, CRUISER_EYE('bombard', [95, 120, 150], [0, 0, -60], 55), { shot: 'bombard-glow' },
+    lit, CRUISER_EYE('bombard', [420, 60, -170], [0, 0, -170], 60), { shot: 'bombard-lit' },
+    ahead(5), CRUISER_EYE('bombard', [420, 60, -170], [0, 0, -170], 60), { shot: 'bombard-still' },
+    CRUISER_EYE('bombard', [95, 120, 150], [0, 0, -60], 55), { shot: 'bombard-glow' },
     CRUISER_EYE('bombard', [150, 90, 420], [0, -30, -400], 60), { shot: 'bombard-lane' },
     fire, CRUISER_EYE('bombard', [150, 60, -330], [0, 0, -120], 60), { shot: 'bombard-shot' },
     kill, ahead(1.4), CRUISER_EYE(theirs, ...near), { shot: 'dying' },
