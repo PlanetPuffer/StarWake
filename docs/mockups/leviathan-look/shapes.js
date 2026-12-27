@@ -71,3 +71,9 @@ export function rig(model) {
     return new THREE.Vector3(...point).applyMatrix4(parts[key].matrixWorld).toArray();
   };
 }
+/** A wing through `keys` with a section of its own: `up` and `low` its two faces, [share of the way back, height]; and where a point of a face is, as `lay` asks (`side` 1 or -1). */
+export function foil(k, keys, up, low, paint) {
+  k.wing(keys, { both: false, section: [...up, ...low.toReversed(), up[0]], paint });
+  const read = (list, c) => { let i = 0; while (i < list.length - 2 && c > list[i + 1][0]) i++; const [a, b] = [list[i], list[i + 1]]; return a.map((v, n) => v + ((b[n] - v) * (c - a[0])) / (b[0] - a[0])); };
+  return (side) => (x, c, off) => { const [y, lead, trail, thick] = read(keys, x).slice(1); return [x, y + (read(side > 0 ? up : low, c)[1] * thick) / 2 + side * off, lead + (trail - lead) * c]; };
+}
