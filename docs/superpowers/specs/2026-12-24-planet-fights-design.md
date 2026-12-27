@@ -727,6 +727,9 @@ pay, its end), `src/sim/diverattacks.js` its five attacks. How an attack rests, 
 - **What wakes it** is a hit of yours while it is up, or coming within 250 while it is up. Your wing's fire does nothing to it before. Under the water nothing reaches it: `UNDER WATER` on the dashed
   bracket; its core with the lids shut is `SEALED`, as a walker's is.
 - **Pay** as proposed: a fifth with each gun house, the rest with the core, half a middle boss in all, and one hull patch.
+- **Hurt badly, it dives early** (the owner, 27 December: "Make sure there's some difficulty to it"; before this the good pilot never lost). When its vents lose SHARE of their whole hull in one opening it shuts them
+  there and then: its steam with its whole warning, and as it goes a salvo out of its deck, COVER missiles more than its usual, at whoever they may, not only at one high over it. What its guns have begun they
+  finish first. It is back up 2.5 seconds sooner, its boil as long as ever. Said once, in the comms: "YOU HURT IT · IT DIVES EARLY, FIRING". So the better you hit it, the more it answers.
 
 **Departures from section 1,** most of them the walkers' own findings:
 
