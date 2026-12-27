@@ -28,8 +28,8 @@ const assaultDrops = (s) => Math.min(5, Math.max(1, 3 + Math.floor((s - 4) / 2))
 export const PACE = Object.freeze({
   raid: { lasts: 45, breath: 25, next: [10, 20], fliers: [15, 20] }, assault: { lasts: 52, breath: 48, next: [25, 35], fliers: [20, 30] }, siege: { lasts: 52, breath: 60, next: [25, 35], fliers: [20, 30] },
 });
-/** A siege's dropships: at sector 8, one more every two sectors on, and the most there ever are. */
-export const SIEGE_DROPS = Object.freeze([9, 9]);
+/** A siege's dropships, in whatever sector. */
+export const SIEGE_DROPS = 9;
 /**
  * The three sizes of attack (the ground war's design, section 13b), each at its PACE. `drops(s)`: the dropships over sector `s`; `force`, what skipping it meets, and `pay`, of an assault's; `waves(n)`:
  * how many waves `n` of them come in, the later ones the larger; `always`: whether fliers come in a breath too; `light`: tanks and flak tanks alone, on two landing grounds; `minutes`: about how long it
@@ -38,7 +38,7 @@ export const SIEGE_DROPS = Object.freeze([9, 9]);
 export const SIZES = Object.freeze({
   raid: { name: 'Raid on', drops: (s) => Math.max(2, Math.ceil(assaultDrops(s) / 2)), force: 0.5, pay: 0.6, waves: (n) => (n < 3 ? 1 : 2), ...PACE.raid, always: true, light: true, minutes: 2 },
   assault: { name: 'Assault on', drops: assaultDrops, force: 1, pay: 1, waves: () => 3, ...PACE.assault, minutes: 4 },
-  siege: { name: 'Siege of', drops: (s) => Math.min(SIEGE_DROPS[1], SIEGE_DROPS[0] + Math.floor((s - 8) / 2)), force: 1.5, pay: 1.8, waves: (n) => (n < 9 ? 4 : 5), ...PACE.siege, minutes: 8 },
+  siege: { name: 'Siege of', drops: () => SIEGE_DROPS, force: 1.5, pay: 1.8, waves: () => 5, ...PACE.siege, minutes: 8 },
 });
 /** The dropships of an attack of `size` over sector `s`. */
 export const drops = (s, size = 'assault') => SIZES[size].drops(s);

@@ -937,8 +937,8 @@ The five rows of section 12 marked 1. Nothing seen or felt is changed: every sce
 - **Radar II** tells, before the fight, where the first of each wave lands, and in the breath every ground of the next wave. More it cannot know: the quietest is chosen by what stands then.
 - **The far grounds stand further in than planned**: north-east (324, -463) and north-west (-212, -524), 310 off the wall, not 345: at the planned places the bare ground hung over the brink. Their ways do not join the
   near ones': where two joined, squads of both at a whole wall drove into each other. Each has a breach of its own, 258, -115 in section 4 and -274, -99 in section 7. `vehicles.test.js` drives them as it does the others.
-- **A tank turns to an open way in only when that is 30 nearer than its own** (`WORTH`): with two about as far, one turned across its squad as it set out.
-- **No fliers in the breath**, but in a raid. Two raids of theirs on the base go with each wave from sector 7, one before it: as many in an assault as before.
+- **A tank turns to a nearer open way in only with nobody where it would start** (`TURNS`), else it swung into the one beside it, **and never to one another squad's tanks go in by**, where it would wait behind them.
+- **No fliers in the breath**, but in a raid. Two raids of theirs on the base go with each wave from sector 7, one before it: as many in an assault as before, but three at sector 5, where it was two.
 - **At most five dropships stand or fly at once** (`DROPS_MOST`), not three: that is how it was before, for those that have landed stay and press the tower. No more than three are ever on their way down. A wave waits for room for them
   as for its vehicles. The step is measured at a siege's fullest (`baseperf.test.js`), within its limit as it was.
 - **How many come.** Section 13a's table (4, 6 and 8 at sectors 5, 8 and 12) is from before the dropships' shields, when their number was cut. An assault keeps what came since: 3, 5 and 5, in three waves. A raid has half, rounded up: 2,
@@ -950,4 +950,4 @@ The five rows of section 12 marked 1. Nothing seen or felt is changed: every sce
   the runs earn, pushed 7.7% and 11.9%; with everything built, at 8 to 14 and pushed, 14.8%, just under the 15 it is held to (`baseattack.test.js`).
 - **`simtrace`** (one seed, 20 s): against the branch it was made from only the attacks on Cairn and "your base" differ, as meant; the rest is the same to the last bit. It keeps no baseline: it compares two checkouts, so what is on main
   is the next one's.
-@@BALANCE@@
+- **Balance: not settled yet** (the numbers are on this branch's pull request once they are).

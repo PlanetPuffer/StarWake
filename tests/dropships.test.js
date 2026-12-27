@@ -27,8 +27,8 @@ const bare = (more = {}) => baseSim({ base: baseWith({}, { free: false }), ...mo
 
 test('one alone first, then two at a time', () => {
   assert.deepEqual([1, 2, 3, 6, 8].map(landingWaves), [[1], [1, 1], [1, 2], [1, 2, 2, 1], [1, 2, 2, 2, 1]]);
-  assert.deepEqual([2, 4, 5, 6, 8, 14, 30].map(drops), [2, 3, 3, 4, 5, 5, 5]);
-  assert.deepEqual([2, 4, 5, 6, 8, 14, 30].map(forceAt), [6, 8, 8, 10, 12, 16, 16], 'its force grows on: skipping one costs no less for the dropships being fewer');
+  assert.deepEqual([2, 4, 5, 6, 8, 14, 30].map((s) => drops(s)), [2, 3, 3, 4, 5, 5, 5]);
+  assert.deepEqual([2, 4, 5, 6, 8, 14, 30].map((s) => forceAt(s)), [6, 8, 8, 10, 12, 16, 16], 'its force grows on: skipping one costs no less for the dropships being fewer');
 });
 
 test("a dropship comes down on a landing ground, sets its three down and flies off as a raider, never over the town on its way in", () => {
