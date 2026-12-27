@@ -1,6 +1,6 @@
 // When a Ghost is heard (its sounds: ghost.js): what it does by its events, and by how it stands, frame by frame. In the dark
 // there are its hum and its coughs and nothing else, always as loud: they say which way to turn, and not how far.
-import { STRIKE, onYourTail } from '../sim/ghostfight.js';
+import { JUMP, STRIKE, onYourTail } from '../sim/ghostfight.js';
 
 const HUM = 1.2, ENGINES = 0.6;              // a held sound of its is begun again so often
 const DIM = 0.35;                            // how near it sounds in the dark, wherever it is
@@ -15,6 +15,9 @@ export function createGhostEar(audio, heard) {
     strike: (ev) => audio.ghostRises(STRIKE.tell, heard(ev.pos, ev.mate ? undefined : YOURS)),
     wall: (ev) => audio.ghostWall(heard(ev.pos)),
     forced: (ev) => audio.ghostForced(heard(ev.pos)),
+    opens: (ev) => audio.ghostGathers(JUMP.tell, heard(ev.pos, YOURS)),
+    jumped: (ev) => audio.phaseblink(heard(ev.pos, YOURS)), // your own jump's
+    broken: (ev) => audio.ghostForced(heard(ev.pos)),
   };
   return {
     told: (ev) => { HEARD[ev.what]?.(ev); },

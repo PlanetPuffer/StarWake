@@ -6,6 +6,7 @@
 // with a `name` can come off.
 import { landingLeg, roundLiftPod, squareLiftPod } from './shelf.js';
 import { BOSS_DRAW, BOSS_MOUNTS } from './bosses.js';
+import { DROPSHIPS, UNIT } from './dropships.js';
 import { ODD, ODD_PARTS } from './oddraiders.js';
 import { accentBand, ball, bounty, engine, hoop, mine, spar, truss, turret, wanted } from './raiderparts.js';
 
@@ -507,7 +508,7 @@ const GUNS = {
 const LIGHT = { strafer: 0.6, sniper: 0.5, minelayer: 0.7, aegis: 0.52, courier: 0.7, reaver: 0.6, tether: 0.9, ironmaw: 0.6 };
 const FLAME = { dropship: 5, ironmaw: 20 }; // its engines' drawn size, where a share of its radius does not suit
 
-const DRAW = { dart, strafer, rammer, sniper, minelayer, frigate, gunboat, dropship, ...ODD, ...ODD_PARTS };
+const DRAW = { dart, strafer, rammer, sniper, minelayer, frigate, gunboat, dropship, lander: (k, side) => DROPSHIPS[side].draw(k), ...ODD, ...ODD_PARTS };
 /** The roles drawn here, those that are parts of another among them. */
 export const RAIDER_ROLES = Object.freeze(Object.keys(DRAW));
 /** The parts each host carries on mounts, drawn as ships of their own (oddraiders.js). */
@@ -515,7 +516,7 @@ export const CARRIED = Object.freeze({ buzzsaw: 'buzzblade', aegis: 'aegisring',
 /** Who builds a role that only one does (the sim's own-side ships: sim/sides.js OWN_SIDE), and its parts; the tender, which any sector's raiders moor, is a rogue's work. */
 const BUILDER = { aegis: 'compact', aegisring: 'compact', tether: 'hegemony', tetherarm: 'hegemony', reaver: 'rogue', scrap: 'rogue', tender: 'rogue' };
 /** Who builds `role`: a boss and its parts (bosses.js) are one of a kind. */
-export const buildersFor = (role) => (BOSS_DRAW[role] ? ['alone'] : BUILDER[role] ? [BUILDER[role]] : ['compact', 'hegemony', 'rogue']);
+export const buildersFor = (role) => (BOSS_DRAW[role] ? ['alone'] : role === 'lander' ? Object.keys(DROPSHIPS) : BUILDER[role] ? [BUILDER[role]] : ['compact', 'hegemony', 'rogue']);
 /** Whether a plan has its role's other layout, for the roles whose plans have two: a gunboat's deck turrets abreast, a buzzsaw's saw on edge, a Reaver's plate cut square. */
 const ALT = {
   gunboat: (plan) => Math.abs(plan.pivots[0].at[0]) > 0.01,
@@ -529,6 +530,10 @@ export const layoutsOf = (role) => (ALT[role] ? [false, true] : [false]);
 export function* raiderSteps(k, { role, side, alt = false }) {
   const more = (DRAW[role] ?? BOSS_DRAW[role])(k, side, { alt });
   if (more?.next) yield* more;
+  if (role === 'lander') { // the dropship of an attack on your base: its own numbers
+    const { guns, flame } = DROPSHIPS[side];
+    return { guns: [], mounts: guns.map(({ at, hinge }) => [at[0], hinge[1], at[2]].map((v) => v / UNIT)), light: 1, flame };
+  }
   const mounts = role === 'gunboat' ? MOUNTS.gunboat[alt ? 'abreast' : 'line'][side] : MOUNTS[role]?.[side] ?? BOSS_MOUNTS[role] ?? null;
   return { guns: GUNS[role]?.[side] ?? [], mounts, light: LIGHT[role] ?? 1, flame: FLAME[role] };
 }
