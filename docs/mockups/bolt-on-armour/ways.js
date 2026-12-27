@@ -15,7 +15,7 @@ const SCALE = [[-0.46, -0.5], [0.46, -0.5], [0.5, 0.08], [0.2, 0.5], [-0.2, 0.5]
 /** `draw(side)` on the right (1), then its mirror image on the left (-1), each a part that comes off by itself: `n` the right one's number. */
 function pair(k, n, at, { out = 1.6, up = 1.4, ride = null } = {}, draw, stays) {
   for (const s of [1, -1]) {
-    const own = `off${n + (s < 0 ? 1 : 0)}`, way = [s * out, up, 5], spin = [1.9 + 0.3 * (n % 3), s * 0.9, -s * (2.3 - 0.4 * (n % 2))];
+    const own = `off${n + (s < 0 ? 1 : 0)}`, way = [s * 1.7 * out, up, 3.6], spin = [1.5 + 0.2 * (n % 3), s * 0.5, -s * 0.7] /* its face turned aft, to who flies it */;
     const both = () => { stays(s); k.move(at, (st) => adrift(st[own] ?? 0, way, spin), () => draw(s), { far: true, name: own }); };
     const put = () => (s > 0 ? both() : k.mirrored(both));
     if (ride === null) put(); else k.ride(ride, s < 0, put);
@@ -53,12 +53,12 @@ const PROW_KEEN = [1, 2, 3], AXE_KEEN = [2, 3, 4, 5], T = 0.085; // how thick a 
 const CLAMPED = {
   wayfarer: [
     { line: scaled(PROW, 0.86, 0.62), at: [0, -2.05], fold: [[0, 0], [0.32, 0.03], [0.9, 0.3]], gap: 0.05, lean: [0, 0.12], clamps: [[7, 0.22], [5, 0.5]], studs: [[0.2, 0.1]], keen: PROW_KEEN },
-    { line: scaled(AXE, 0.98, 0.84), at: [0.72, -0.42], fold: [[-0.1, 0], [0.6, 0.18]], gap: 0.07, clamps: [[8, 0.5], [7, 0.4]], studs: [[-0.2, -0.2], [-0.15, 0.2]], keen: AXE_KEEN },
-    { line: scaled(AXE, 0.8, 0.72), at: [2.12, 1.42], gap: 0.06, clamps: [[8, 0.6]], studs: [[-0.1, 0], [0.1, 0.1]], keen: AXE_KEEN },
+    { line: scaled(AXE, 0.98, 0.84), at: [0.72, -0.42], fold: [[-0.1, 0], [0.6, 0.18]], gap: 0.05, lean: [-0.12, -0.24], clamps: [[8, 0.5], [7, 0.4]], studs: [[-0.2, -0.2], [-0.15, 0.2]], keen: AXE_KEEN },
+    { line: scaled(AXE, 0.8, 0.72), at: [2.12, 1.42], gap: 0.04, lean: [-0.62, -0.2], clamps: [[8, 0.6]], studs: [[-0.1, 0], [0.1, 0.1]], keen: AXE_KEEN },
   ],
   interceptor: [
     { line: scaled(PROW, 0.6, 0.72), at: [0, -1.86], fold: [[0, 0], [0.2, 0.03], [0.6, 0.2]], gap: 0.045, lean: [0, -0.04], clamps: [[7, 0.22], [5, 0.5]], studs: [[0.09, 0.1]], keen: PROW_KEEN },
-    { line: scaled(AXE, 0.56, 0.7), at: [0.36, -0.72], fold: [[-0.05, 0], [0.32, 0.1]], gap: 0.05, clamps: [[8, 0.5]], studs: [[-0.12, 0]], keen: AXE_KEEN },
+    { line: scaled(AXE, 0.56, 0.7), at: [0.36, -0.72], fold: [[-0.05, 0], [0.32, 0.1]], gap: 0.03, lean: [-0.3, -0.12], clamps: [[8, 0.5]], studs: [[-0.12, 0]], keen: AXE_KEEN },
     { line: scaled(AXE, 0.62, 0.62), at: [1.86, -0.12], yaw: 0.5, gap: 0.05, clamps: [[8, 0.5], [7, 0.4]], studs: [[-0.05, 0]], ride: true, keen: AXE_KEEN },
   ],
   // The two that take thought: a carrier's are on its two hulls, clear of the deck between them, and a folding wing's ride on the wing.
@@ -67,27 +67,33 @@ const CLAMPED = {
     { line: scaled(AXE, 0.8, 1.0), at: [1.84, 0.35], gap: 0.07, lean: [-0.75, 0], clamps: [[8, 0.5]], studs: [[-0.2, 0]], keen: AXE_KEEN },
   ],
   switchblade: [
-    { line: scaled(PROW, 0.7, 0.7), at: [0, -2.96], fold: [[0, 0], [0.24, 0.03], [0.7, 0.22]], gap: 0.045, clamps: [[7, 0.22], [5, 0.5]], studs: [[0.12, 0.1]], keen: PROW_KEEN },
-    { line: scaled(AXE, 0.72, 0.62), at: [2.9, -0.78], yaw: 0.2, gap: 0.05, clamps: [[8, 0.5], [7, 0.45]], studs: [[-0.1, 0]], ride: true, keen: AXE_KEEN },
+    { line: scaled(PROW, 0.7, 0.7), at: [0, -2.96], fold: [[0, 0], [0.24, 0.03], [0.7, 0.22]], gap: 0.045, clamps: [[5, 0.5]], studs: [[0.12, 0.1]], keen: PROW_KEEN },
+    { line: scaled(AXE, 0.56, 0.66), at: [2.86, -0.72], yaw: 1.5, gap: 0.05, clamps: [[8, 0.5]], studs: [[-0.1, 0]], ride: true, keen: AXE_KEEN },
   ],
   ironclad: [
     { line: scaled(PROW, 1.02, 0.86), at: [0, -3.12], fold: [[0, 0], [0.36, 0.05], [1.02, 0.36]], gap: 0.07, clamps: [[7, 0.22], [5, 0.5]], studs: [[0.2, 0.1]], keen: PROW_KEEN },
-    { line: scaled(AXE, 0.9, 0.8), at: [1.02, -0.98], gap: 0.08, lean: [-0.5, 0], clamps: [[8, 0.5]], studs: [[-0.2, 0]], keen: AXE_KEEN },
-    { line: scaled(AXE, 0.95, 1.05), at: [1.5, 1.72], gap: 0.08, lean: [-0.75, 0], clamps: [[8, 0.5]], studs: [[-0.2, 0]], keen: AXE_KEEN },
+    { line: scaled(AXE, 0.9, 0.8), at: [1.02, -0.98], gap: 0.06, lean: [-0.45, -0.18], clamps: [[8, 0.5]], studs: [[-0.2, 0]], keen: AXE_KEEN },
+    { line: scaled(AXE, 0.92, 1.0), at: [1.36, 1.72], gap: 0.05, lean: [-0.85, -0.12], clamps: [[8, 0.28], [8, 0.75]], studs: [[-0.2, -0.2], [-0.2, 0.2]], keen: AXE_KEEN },
   ],
 };
 /** The second plate of a great one: a slab over its thick end. */
 const patchOf = (line, keen) => (keen === PROW_KEEN ? [[0.16, -0.36], [0.44, -0.2], [0.44, 0.12], [0.16, 0.36]] : [[-0.32, -0.3], [0, -0.36], [0.08, 0.1], [-0.32, 0.18]]).map(([u, v]) => { const w = Math.max(...line.map((p) => p[0])) / (keen === PROW_KEEN ? 1 : 0.58), l = Math.max(...line.map((p) => p[1])) / (keen === PROW_KEEN ? 0.62 : 0.86); return [u * w, v * l]; });
 /** Where bolts go round plate `line`: `by` in from its edges, and none where it is too narrow for one. */
 const seats = (line, by) => { const room = drawnIn(line, 0.045); return drawnIn(line, by).filter(([u, v]) => room.reduce((n, a, i) => { const b = room[(i + 1) % room.length]; return a[1] > v !== b[1] > v && u < ((b[0] - a[0]) * (v - a[1])) / (b[1] - a[1]) + a[0] ? !n : n; }, false)); };
-/** One great plate dressed: its edge ground bright, a stripe behind it, a second plate riveted on, its bolts, an eye to lift it by. */
-function great(k, f, line, { keen, patch }, z) {
-  plate(k, f, line, [0, T * z], { cut: 0.028 * z, keen, wide: 0.12 * z, stripe: 0.06 * z });
-  if (patch) plate(k, f, patch, [T * z - 0.01, (T + 0.035) * z], { cut: 0.02 * z, paint: () => 'patch', edge: 'patch' });
+/** One great plate dressed: its edge ground bright, a stripe behind it, a second plate welded on not quite straight, its bolts, ribs under it. `odd`: one from another heap, in primer, a yard's mark on it. */
+function great(k, f, line, { keen, patch, skew, odd }, z) {
+  const [c, s] = [Math.cos(skew), Math.sin(skew)], mid = patch.reduce(([x, y], p) => [x + p[0] / 4, y + p[1] / 4], [0, 0]), laid = patch.map(([u, v]) => [mid[0] + (u - mid[0]) * c - (v - mid[1]) * s, mid[1] + (u - mid[0]) * s + (v - mid[1]) * c]);
+  const skin = odd ? 'patch' : 'mark', over = odd ? 'mark' : 'patch', high = (T + 0.035) * z;
+  plate(k, f, line, [0, T * z], { cut: 0.028 * z, keen, wide: 0.12 * z, stripe: odd ? 0 : 0.06 * z, paint: () => skin, edge: skin, under: 'patch' });
+  plate(k, f, laid, [T * z - 0.01, high], { cut: 0.02 * z, paint: () => over, edge: over });
   k.detail(() => {
     seats(line, line.map((_, i) => (keen.includes(i) ? 0.27 : 0.08) * z)).forEach((p) => bolt(k, f, p, T * z, 0.026 * z));
-    if (patch) for (const p of drawnIn(patch, 0.05 * z)) bolt(k, f, p, (T + 0.035) * z, 0.018 * z);
+    for (const p of drawnIn(laid, 0.05 * z)) bolt(k, f, p, high, 0.018 * z);
+    // The bead it is welded with, laid by hand: short runs of unlike length round it.
+    laid.forEach((p, i) => { const q = laid[(i + 1) % 4], l = Math.hypot(q[0] - p[0], q[1] - p[1]), turn = Math.atan2(q[1] - p[1], q[0] - p[0]); for (const [t, w] of i % 2 ? [[0.45, 0.4]] : [[0.28, 0.36], [0.74, 0.28]]) block(k, f, [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], [l * w, 0.03 * z], [T * z - 0.01, T * z + 0.018 * z], 'metal', 0.006, turn); });
+    if (odd) for (const i of [0, 1, 2]) block(k, f, [mid[0] + (i - 1) * 0.075 * z, mid[1]], [0.032 * z, 0.17 * z], [high - 0.01, high + 0.006], 'accent', 0.002, skew);
   });
+  for (const v of [-0.16, 0.12]) block(k, f, [mid[0] * 0.8, v * z], [0.34 * z, 0.05 * z], [-0.028, 0.01], 'mark', 0.006);
 }
 /** The moving part of ship `made` in kit `k` that its wing's rack or, on a folding wing, its gun turns on. */
 const wingOf = (k, id, made) => (id === 'switchblade' ? k.parts[made.guns[0].on].on : made.secondary[0].on);
@@ -95,7 +101,7 @@ function clamped(k, id, made) {
   const top = above(k), z = { interceptor: 0.72, switchblade: 0.8, ironclad: 1.15, shepherd: 1.05 }[id] ?? 1;
   CLAMPED[id].forEach(({ line, at, clamps, studs: feet, ride, keen, ...how }, i) => {
     const f = rest(top, line, at, how);
-    pair(k, 2 * i + 1, f.at, { ride: ride ? wingOf(k, id, made) : null, out: i ? 2.2 : 1.2 }, () => great(k, f, line, { keen, patch: patchOf(line, keen) }, z), () => {
+    pair(k, 2 * i + 1, f.at, { ride: ride ? wingOf(k, id, made) : null, out: i ? 2.2 : 1.2 }, (s) => great(k, f, line, { keen, patch: patchOf(line, keen), skew: 0.13 * s * (i % 2 ? 1 : -0.8), odd: i === 1 && s < 0 }, z), () => {
       for (const c of clamps) { clamp(k, f, line, c, T * z, top, z); torn(k, f, line, c, T * z, z); }
       studs(k, f, feet, top, how.gap);
     });
@@ -112,8 +118,8 @@ const AHEAD = {
   ] },
   interceptor: { y: -0.06, tall: 0.15, pieces: [
     { edge: [[0.03, -3.2], [0.5, -3.02]], back: [[0.03, -2.58], [0.5, -2.46]], root: [0.1, -0.04, -1.85] },
-    { edge: [[0.92, -2.74], [1.36, -2.28]], back: [[0.92, -2.12], [1.1, -1.9]], root: [1.02, 0.0, 0.5] },
-    { edge: [[1.39, -2.24], [1.72, -1.3]], back: [[1.13, -1.86], [1.6, -1.34]], root: [1.08, 0.0, 0.5] },
+    { edge: [[0.92, -2.2], [1.36, -1.78]], back: [[0.92, -1.56], [1.1, -1.38]], root: [1.02, 0.0, 0.5], stout: 1.5 },
+    { edge: [[1.39, -1.74], [1.7, -0.92]], back: [[1.13, -1.34], [1.56, -0.96]], root: [1.08, 0.0, 0.5], stout: 1.5 },
   ] },
   ironclad: { y: -0.2, tall: 0.27, pieces: [
     { edge: [[0.03, -4.75], [0.56, -4.6]], back: [[0.03, -3.92], [0.56, -3.8]], root: [0.3, -0.14, -3.2] },
@@ -123,7 +129,7 @@ const AHEAD = {
 };
 function ahead(k, id) {
   const { y, tall, pieces } = AHEAD[id], z = tall / 0.2;
-  pieces.forEach(({ edge: [a, b], back: [c, d], root }, i) => {
+  pieces.forEach(({ edge: [a, b], back: [c, d], root, stout = 1 }, i) => {
     const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], e = mid(a, b), r = mid(c, d), right = [b[0] - a[0], 0, b[1] - a[1]];
     const leaf = (up) => { // from the edge back and up (or down) to its back
       const aft = [r[0] - e[0], up * tall, r[1] - e[1]], f0 = frame([(e[0] + r[0]) / 2, y + (up * tall) / 2, (e[1] + r[1]) / 2], right, aft), n = up * f0.n[1] < 0 ? f0.n.map((v) => -v) : f0.n;
@@ -134,7 +140,7 @@ function ahead(k, id) {
     pair(k, 2 * i + 1, at, { out: 0.9 + i, up: 0.7 }, () => {
       for (const up of [1, -1]) {
         const { f, line } = leaf(up);
-        plate(k, f, line, [0, 0.06 * z], { cut: 0.022, keen: [0], wide: 0.15 * z, stripe: 0.07 * z, under: 'dark' });
+        plate(k, f, line, [0, 0.06 * z], { cut: 0.022, keen: [0], wide: 0.15 * z, stripe: 0.07 * z, under: 'patch' });
         k.detail(() => { if (up > 0) seats(line, [0.32 * z, 0.07, 0.08, 0.07]).forEach((p) => bolt(k, f, p, 0.06 * z, 0.026 * z)); });
       }
       // Its two ends, shut: a cheek between the leaves.
@@ -146,11 +152,13 @@ function ahead(k, id) {
       for (const u of [-0.4, 0, 0.4]) block(k, f, [u * w, 0], [0.05 * z, 1.9 * tall], [-0.03, 0.08], 'mark', 0.008);
     }, () => {
       const shoe = [hold[0], y, hold[2] + 0.07], way = unit(sub(root, shoe));
-      block(k, frame(shoe, right, [0, 1, 0]), [0, 0], [0.3 * z, 1.3 * tall], [-0.04, 0.05], 'dark', 0.015);
+      const fork = frame(shoe, right, [0, 1, 0]); // a crossbar, and two lugs gripping the blade's ribs
+      block(k, fork, [0, 0], [0.34 * z, 0.5 * tall], [-0.04, 0.05], 'mark', 0.015);
+      for (const u of [-0.13, 0.13]) block(k, fork, [u * z, 0], [0.06 * z, 1.4 * tall], [-0.02, 0.06], 'dark', 0.01);
       const len = Math.hypot(...sub(root, shoe)), part = (t) => shoe.map((v, j) => v + way[j] * len * t);
-      k.rod(shoe, root, 0.045 * z, { paint: 'dark', both: false });
-      k.rod(part(0.04), part(0.42), 0.066 * z, { paint: 'accent', both: false });
-      if (i < 2) k.rod([shoe[0] + 0.1 * z, y - 0.05, shoe[2]], [root[0] + 0.02, root[1] - 0.12 * z, root[2] + 0.2], 0.026 * z, { paint: 'metal', both: false });
+      k.rod(shoe, root, 0.045 * z * stout, { paint: 'dark', both: false });
+      k.rod(part(0.04), part(0.42), 0.066 * z * stout, { paint: 'accent', both: false });
+      if (i < 2) k.rod([shoe[0] + 0.1 * z, y - 0.05, shoe[2]], [root[0] + 0.02, root[1] - 0.12 * z, root[2] + 0.2], 0.026 * z * stout, { paint: 'metal', both: false });
     });
   });
 }
@@ -189,7 +197,7 @@ function lapped(k, id, made) {
       f.at = f.at.map((v, j) => v + bed.n[j] * high);
       const g = frame(f.at, f.u, f.v, { fold: f.fold });
       pair(k, n, g.at, { out: 1.4 + i * 0.3, ride: ride ? wingOf(k, id, made) : null }, () => {
-        plate(k, g, line, [0, thick], { cut: 0.02 * z, keen: [2, 3, 4], wide: 0.05 * z, stripe: 0.04 * z });
+        plate(k, g, line, [0, thick], { cut: 0.02 * z, keen: [2, 3, 4], wide: 0.05 * z, stripe: 0.04 * z, under: 'patch' });
         k.detail(() => { for (const u of [-0.3, 0.3]) bolt(k, g, [u * w, -0.34 * l], thick, 0.03 * z); });
       }, () => studs(k, g, [[-0.22 * w, -0.2 * l]], top, 0.05 * z));
       n += 2;
