@@ -19,10 +19,10 @@ export const QUICKER = 0.25;
  * - `guns`: the two nearest of its small guns that bear, in bursts of `shots`. - `steam`: out of its vents as the lids shut, `reach` round.
  */
 export const ATTACKS = {
-  missiles: { to: 1500, rest: 6, warn: 1.2, count: 3, damage: 9, within: 5, every: 0.18, beyond: 600, more: 3, tight: 80 },
+  missiles: { to: 1500, rest: 6, warn: 1.2, count: 3, damage: 11, within: 5, every: 0.18, beyond: 600, more: 3, tight: 80 },
   spout: { to: 1500, rest: 2, warn: 1.4, reach: 17, tall: 150, lasts: 0.9, damage: 26 },
   shells: { to: 1500, rest: 2.6, warn: 1.5, shots: 4, every: 0.2, speed: 600, spread: 0.6, size: 1.7, blast: 22, damage: 13 },
-  guns: { to: 480, rest: 2.6, warn: 0.5, shots: 5, every: 0.12, speed: 250, spread: 1, damage: 6 },
+  guns: { to: 480, rest: 2.6, warn: 0.5, shots: 5, every: 0.12, speed: 250, spread: 1, damage: 5 },
   steam: { to: 300, rest: 0, warn: 1.6, reach: 95, lasts: 0.6, damage: 30 },
 };
 const TURN = 1.2;       // its missiles turn as every enemy's do, near by

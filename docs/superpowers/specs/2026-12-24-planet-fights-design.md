@@ -697,6 +697,21 @@ pay, its end), `src/sim/diverattacks.js` its five attacks. How an attack rests, 
 - **The spout** is 34 wide and hits for 26 (26 and 22 there), and rests 2 seconds; **the shells** warn 1.5 seconds, not 1.2, fly at 600, burst 22 wide and hit for 13. At the spec's
   sizes a ship circling 400 out or more lost less than half its shield and hull a minute, and four in ten who never dodge won. Its missiles rest 6 seconds, not 5: they did two thirds of its harm.
 - **Its damage grows as the walkers' does,** not as a boss's.
+- **Its missiles hit for 11 and its small guns for 5** (9 and 6 at first): a middling pilot won 90, 83 and 91% of 96 fights, past the limit of 90 at sector 12. The small guns are what beats the big slow Mattock
+  (with none it won all of 36 fights, with them 31%), so it gained by the change what the missiles took.
+
+How it goes (`tests/tools/diverfight.mjs`; share won, the middle win's lowest shield and hull, the middle fight's seconds; pulse; its gun houses between its open vents):
+
+| Pilot, ship | Sector 5 | Sector 8 | Sector 12 |
+| --- | --- | --- | --- |
+| Average, Wayfarer, 96 fights | 81%, 43%, 95 s | 76%, 38%, 103 s | 88%, 42%, 88 s |
+| …48 others, no part of the tuning | 81%, 42%, 96 s | 67%, 33%, 98 s | 71%, 34%, 78 s |
+| Average, Ironclad, 48 | 79%, 45%, 86 s | 73%, 35%, 94 s | 79%, 38%, 83 s |
+| Average, Mattock, 96 | | 35%, 26%, 55 s | |
+| …96 others | | 42%, 31%, 65 s | |
+| Never dodges, Wayfarer, 96 (before the change) | 1% | 0% | 1% |
+| Good, Wayfarer, 96 (before the change) | 100%, 67%, 55 s | 100%, 61%, 72 s | 99%, 59%, 75 s |
+| Good, Mattock, 96 (before the change) | | 97%, 47%, 61 s | |
 
 **Its look** (`src/gen/divers/`: hull, works, and the three sides' in `index.js`; the sheet is `npm run round -- docs/mockups/diving-warship/diver.js <out>`):
 

@@ -18,7 +18,7 @@ function meet(works = false) {
   hunts = !works;
 }
 /** On, your ship kept `out`, `round`, `up` of it with its nose on it, till `done()`; then on its way at `speed`. */
-function held(out, round, up, done, speed = 30, most = 90) {
+const held = (out, round, up, done, speed = 30, most = 90) => {
   for (let t = 0; t < most; t += 1 / 60) {
     f.position.copy(by(out, round, up)); point(mid().add(v(0, 14, 0))); f.velocity.set(0, 0, 0);
     if (hunts && w.mode === 'work' && !w.under) w.takes(w.core, 'player'); // only up can it be hit
@@ -26,7 +26,7 @@ function held(out, round, up, done, speed = 30, most = 90) {
     sw.advance(1 / 60);
   }
   throw new Error(`never came: ${done}`);
-}
+};
 const fly = (to, ease = 0.06, throttle = 1) => { f.throttle = throttle; sw.input.fire = false; steer(to, ease); };
 /** One shot that ends `part`. */
 const end = (part) => sim.projectiles.spawn({ pos: part.flight.position.clone().add(v(0, part.radius + 8, 0)), vel: v(0, -300, 0), damage: 1e5, owner: 'player', life: 0.4, radius: 0.8 });
