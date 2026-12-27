@@ -730,7 +730,7 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 - **Its long guns shoot truer than a gunboat's** (spread 1 degree, not 4; 300 a second; 1.5 a bolt, not 6): of its bolts at one who flies straight past, 62%
   land at 200, 38% at 300 and 22% at 420; at one who turns from side to side 23, 11 and 5%. A gunboat's own: 5, 2 and 1% either way.
 - **Your wing goes over it**, not into its plough (`wayRound`; the way they fly at anything else is as it was). A beacon's two, you 500 off and
-  silent, felled 6 of 24 in the 40 seconds they stay; a gunboat, none of 16. It goes for whoever is nearest, you first, and sooner for who hurts it.
+  silent, felled 7 of 24 in the 40 seconds they stay; a gunboat, none of 16. It goes for whoever is nearest, you first, and sooner for who hurts it.
 - **Thrown up by a whirlwind** (430 to 590 high) it is back at its post within 15 seconds, off the ground all the way; that wakes it for nobody.
 - **It never met the ground** on 157 planets with somebody passing round it (`tests/tools/wardenflight.mjs`), nor went past 240 from its site.
 - **Its look** (`src/gen/shipkit/warden.js`): a plough, four lift engines and twin long guns, each side's in its own way. Its lamps burn small on the
@@ -738,4 +738,12 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 - **Its sounds** (`src/audio/warden.js`): its fans winding up as it rises, and two horns with a click before each burst. A shot its plough stops
   rings as any the armour stops does.
 - **Cost:** 6.1 ms a frame on High close to one, in its dust, as ice reads without it.
-SURFACES
+- **What a planet takes out of you** (`surfacefight`, 2,016 flights each side, the same seeds, seven biomes): the middle flight's damage taken, main
+  to here, sectors 5, 8 and 12: average hands 236 to 248, 453 to 467, 416 to 430; good hands 118 to 130, 221 to 247, 229 to 233. Over all sectors the
+  middle flight takes 8% more on either hands (95% range 3 to 13 and 4 to 14), so **more than luck, and over the 3% asked for**; the mean flight takes
+  4% more on average hands (1 to 8) and the same on good ones (-3 to 3). Flights that met no warden took the same as before. The middle time moves by
+  3 seconds at most. A warden landed 21.8 a flight on average hands and 12.5 on good ones, where the gunboats had landed 12.1 and 7.5.
+- At 4 a bolt it was 10 to 18% more by sector, so its bolts came down to 1.5. The rise left on good hands hardly followed that cut, so a further cut
+  may not end it; not tried. These hands almost never fight a warden, so it fires for as long as they are near.
+- **Sites:** `sitefight`, 144 flights a sector, at 4 a bolt: sector 5 cleared in 301 then 297 s with 687 then 686 taken; sector 8 in 340 then 341 s
+  with 1,048 then 1,042.
