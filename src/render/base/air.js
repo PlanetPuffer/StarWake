@@ -23,7 +23,7 @@ export const glowSkin = ({ uTime, uWays, uDusk, uTall }) => new THREE.ShaderMate
       float s = how.x * (goes ? max(1.0, length(v.xyz) / 340.0) : 1.0) * uTall * projectionMatrix[1][1] / gl_Position.w; gl_PointSize = clamp(s, 3.0, 220.0); // (what moves is held larger far off, to be followed from there)
       vTone = tone * beat * 0.42 * uDusk * exp(-length(v.xyz) / 2600.0) * min(1.0, s / 3.0);
     }`,
-  fragmentShader: `varying vec3 vTone; void main() { float r = 2.0 * length(gl_PointCoord - 0.5); float k = max(0.0, 1.0 - r); gl_FragColor = vec4(vTone * (0.7 * pow(k, 2.4) + 1.6 * pow(k, 10.0)), 1.0); ${OUT} }`,
+  fragmentShader: `varying vec3 vTone; void main() { float r = 2.0 * length(gl_PointCoord - 0.5); gl_FragColor = vec4(vTone * (0.7 * pow(max(0.0, 1.0 - r), 2.4) + 1.6 * pow(max(0.0, 1.0 - r), 10.0)), 1.0); ${OUT} }`,
 });
 
 const WING = [[0, 0, 0.7, 0], [0, 0, -0.7, 0], [1.2, 0, 0.25, 0.5], [1.2, 0, 0.25, 0.5], [0, 0, -0.7, 0], [2.4, 0, -0.5, 1]]; // half a bird: [x, y, z, how far out along its wing]

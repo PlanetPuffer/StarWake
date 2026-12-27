@@ -156,6 +156,7 @@ test('a purchase stood in steps and overtaken by the next, or by a run, is whole
 test('Low or High chosen in a flight over the base hides nothing that is solid, nor shows what is not', () => {
   const { gfx } = stubGfx(), base = inOneGo(buildBase(gfx, createDayClock())), camera = new THREE.PerspectiveCamera();
   const stands = (quality) => { gfx.quality = quality; base.update(0, camera, quality); let n = 0; base.object.traverseVisible((o) => { if (o.isMesh && o.castShadow && o.receiveShadow && !o.isInstancedMesh) n++; }); return n; };
+  const moves = () => ['movers', 'water', 'birds'].filter((name) => { let seen = false; base.object.traverseVisible((o) => { seen ||= o.name === name; }); return seen; }).length;
   const taking = (quality) => { gfx.quality = quality; inOneGo(base.solids()); };
   gfx.quality = 'high';
   base.show(FREE_START);
@@ -166,6 +167,12 @@ test('Low or High chosen in a flight over the base hides nothing that is solid, 
   const bared = stands('low');
   assert.ok(bared < whole, 'on Low there is no lift');
   assert.equal(stands('high'), bared, 'a lift that is not solid');
+  assert.equal(moves(), 0, 'cars and water without their lift and spout');
+  base.show(FREE_START); // back in the hangar
+  assert.equal(stands('high'), whole);
+  assert.equal(moves(), 3);
+  assert.equal(stands('low'), bared, 'chosen there, it is seen at once');
+  assert.equal(moves(), 0);
 });
 
 test('the light and its shadows go with the hour, and while that stands still nothing is drawn again', () => {

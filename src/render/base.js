@@ -160,7 +160,7 @@ export function* buildBase(gfx, clock) {
   const skin = skinMaterial(noise.map.texture);
   let ships = [], shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
 
-  let hops = null, bared = false; // hops: the shuttles' ways. bared: without the lift and the waterfall's spout, as on Low: settled as the base is stood and as a flight over it begins, so that what is seen is what is solid
+  let hops = null, bared = false, flown = false; // hops: the shuttles' ways. bared: without the lift and the waterfall's spout, as on Low; `flown` over, it stays as it began, so that what is seen is what is solid
   const standing = () => [...pieces].flatMap(([name, p]) => (name === 'cliff' && bared ? [] : [p]));
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); if (m.geometry !== farShape) m.geometry?.dispose(); if (m.material !== farPaint) m.material?.dispose(); });
@@ -286,7 +286,7 @@ export function* buildBase(gfx, clock) {
     show(state) { inOneGo(this.showing(state)); },
     showing(state) {
       finish();
-      bared = gfx.quality === 'low';
+      flown = false;
       under = stand(state);
       return under;
     },
@@ -294,18 +294,20 @@ export function* buildBase(gfx, clock) {
     solids() {
       finish(); // what is solid is what was bought, though it was still being stood
       bared = gfx.quality === 'low';
+      flown = true;
       return buildSolids(terrain, standing().map((p) => p.points), [...pieces.values()].flatMap(({ site }) => [...site.guns.map(({ x, y, z }) => [x, y, z, 5]), ...site.ships.map(({ at: [x, y, z] }) => [x, y, z, 4])]));
     },
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
       for (const { meshes } of pieces.values()) for (const m of meshes) m.renderOrder = order(m, camera);
+      if (!flown) bared = quality === 'low';
       for (const m of pieces.get('cliff')?.meshes ?? []) if (m.visible === bared) { m.visible = !m.visible; cast = true; }
       top.renderOrder = HIDES;
       plants.update(camera.position, quality);
       for (const { near, far } of ships) { near.visible = near.position.distanceTo(camera.position) < WHOLE; far.visible = !near.visible; }
       relight();
       world.update(time, camera, quality);
-      life.update(time, camera, quality, LAMPS.value, air.fog.color, gfx.renderer.domElement.height);
+      life.update(time, camera, bared ? 'low' : quality, LAMPS.value, air.fog.color, gfx.renderer.domElement.height);
     },
     /** How an enemy is drawn to stand out in this light as at noon: { dark, pale } (see playership.js setNight). */
     foes,
