@@ -91,6 +91,13 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
   }
   /** Whether none of `k`'s squad is left. */
   const alone = (k) => k.squad.every((v) => !v.ship.alive);
+  /** The ship of landing `k` is shot down loaded, or the deck its load rides on off it: a stalker gets out (see vehicles.js bailOut). How many vehicles' worth went with it. */
+  function unload(k) {
+    const { lander } = k.ship, got = driven.bailOut(k.ship, lander.cargo);
+    lander.cargo = null;
+    Object.assign(k, { out: true, squad: got ? [got] : [] });
+    return SQUAD - (got?.counts ?? 0);
+  }
   /** Whether landing `k` has nothing left standing or to come. */
   const spent = (k) => k.phase === 'down' || (k.phase === 'landed' && !k.ship.alive && alone(k));
   /** A dropship with none of its squad left comes in over the town and fires on the tower (see ai.js pickQuarry): what is left of them never just waits. */
@@ -209,17 +216,21 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship shot down loaded, its squad's with it. */
     worth(ship) {
       const all = drops(sector) * (1 + SQUAD), k = landings.find((l) => l.ship === ship);
-      if (k) return (k.out ? 1 : 1 + SQUAD) / all;
+      if (k) return (1 + (k.out ? k.lost ?? 0 : SQUAD)) / all;
       return (vehicles.find((v) => v.ship === ship) ?? landings.flatMap((l) => l.squad ?? []).find((v) => v.ship === ship))?.counts / all || 0;
     },
-    /** Dropship `ship`'s deck is shot off it: what still rode on it goes with it. Returns the share of the pay for the force that was. */
+    /** `ship` of theirs is destroyed: a stalker still aboard it may get out. */
+    fell(ship) {
+      const k = landings.find((l) => l.ship === ship);
+      if (k && !k.out) k.lost = unload(k);
+    },
+    /** Dropship `ship`'s deck is shot off it: what still rode on it goes with it, but for a stalker. Returns the share of the pay for the force that was. */
     spill(ship) {
       const k = landings.find((l) => l.ship === ship);
       if (k.out) return 0;
-      Object.assign(k, { out: true, squad: [] });
-      ship.lander.cargo = null;
+      const lost = unload(k);
       carriers.leave(k);
-      return SQUAD / (drops(sector) * (1 + SQUAD));
+      return lost / (drops(sector) * (1 + SQUAD));
     },
     /**
      * The base as the fight leaves it were you gone from it now, `{ by, fell, broken (how many things), base }`: with it undecided the tower falls if

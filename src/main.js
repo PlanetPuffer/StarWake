@@ -27,8 +27,6 @@ import { burnerRoar } from './render/burners.js';
 import { burnsAt } from './sim/spaceevents.js';
 import { BREATH } from './sim/maelstromfight.js';
 import { ROLE_STATS } from './sim/ai.js';
-import { WHEN } from './gen/shipkit/stalkerleap.js';
-import { CROUCHED } from './sim/stalkers.js';
 import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
 import { LUNGE } from './sim/lunge.js';
@@ -116,7 +114,6 @@ const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run sum
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
 const OPEN_GUNS = 0.3; // how much further levelled your guns sound with a Switchblade's wings open
 const LANDS = 5, CRASHES = 0.7; // how big a blast is heard as a dropship sets down over your base, and, of a wreck's size, as one falls to the ground
-const OVER_IN = WHEN.go + CROUCHED; // s from a stalker's crouch to its leap
 const LOCK_SHAKE = { time: 0.16, amount: 0.5 }; // s, and of a full shake: the view as those wings lock
 const CREAK_EVERY = 0.13; // seconds between the creaks of a Grafter's tendril while it pulls
 const SKY_UP = new Vector3(0, 1, 0);
@@ -487,6 +484,7 @@ function route(ev, cleared, arrivals) {
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
+      audio.cut(ev.id);
       if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
       else audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
       break;
@@ -632,8 +630,8 @@ function route(ev, cleared, arrivals) {
     case 'objectiveDone': audio.gateChime(); break;
     case 'dropship': audio.dropship(); break;
     case 'dropshipDown': case 'stalkerLand': audio.explosion(LANDS, heard(ev.pos, { level: 0.6 })); break;
-    case 'stalkerCrouch': audio.jetsTell(OVER_IN, heard(ev.pos, TELL)); break;
-    case 'stalkerLeap': audio.jetLeap(heard(ev.pos, TELL)); break;
+    case 'stalkerCrouch': audio.jetsTell(ev.seconds, heard(ev.pos, { ...TELL, of: ev.id })); break; // (shot down in it, it is heard no more: see 'explode')
+    case 'stalkerJets': case 'stalkerLeap': audio.jetLeap(heard(ev.pos, TELL)); break;
     case 'legTorn': case 'landerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;

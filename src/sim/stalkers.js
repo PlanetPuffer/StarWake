@@ -5,7 +5,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { ATTACKERS } from '../gen/shipkit/vehicles.js';
 import { bend, reach, sunk } from '../gen/shipkit/legs.js';
-import { LEAP, WHEN, leapAt, leaping } from '../gen/shipkit/stalkerleap.js';
+import { FALL, LEAP, WHEN, fallAt, fallFrom, leapAt, leaping } from '../gen/shipkit/stalkerleap.js';
 
 /** One comes from this sector on, two from the later one: more in a whole attack never. Each takes a dropship that would bring three vehicles, and counts as them. */
 export const STALKERS_FROM = Object.freeze([7, 10]);
@@ -20,7 +20,16 @@ export function stalkersAmong(rng, sector, n) {
 /** s it unfolds in once it is let out; and it stands crouched with its jets lit, over the leap's own time: both are when it is hit easiest. */
 const UNFOLDS = 1.6;
 export const CROUCHED = 2.2;
+/**
+ * One whose dropship is shot down gets out of it (see vehicles.js bailOut), with `hull` of its own hull left, and a leg off where the last blow was `hard` of the ship's hull or more. Its ship would have gone
+ * on for `drifts` seconds: within `springs` units of there it comes down right before a wall and springs over it from its landing; else on the nearest place of a way in, `out` units from the wall
+ * at least. It counts, and pays, as so much of a whole one (`counts`).
+ */
+export const BAIL = Object.freeze({ out: 150, drifts: 2.5, springs: 260, hull: 0.5, hard: 0.15, counts: 0.5 });
+const SPRUNG = { after: 0.3, at: 0.55 }; // s after its landing, crouched from the blow, it is as far into its leap as this
+const CLEARS = 8, SPIRE = 45; // units it comes down clear of whatever it falls past, and how wide of the tower's spire
 const AT = WHEN.go - 0.2;    // …held here in its leap, as low as it goes
+const TURNS = 2.5;           // s one that falls turns in, from how its ship lay to how it lands
 const STARTS = 0.7;          // s from standing to its full pace, and back
 const RISES = 1.4;           // of a crouch, a second: what it gets up by when it does not leap after all
 const ROOM = 22;             // units: nobody of theirs may stand this near where it comes down
@@ -81,12 +90,12 @@ export function tearLeg(ship, pos, vel, amount, by) {
 }
 
 /**
- * How the stalkers of one attack walk, leap and lie: `fit(v)` one just set down. `world`: `{ emit, ground(x, z), list (every vehicle), wallGone(v) (whether the section
+ * How the stalkers of one attack walk, leap and lie: `fit(v)` one just set down. `world`: `{ emit, ground(x, z), surface(x, z) (the top of what stands there), list (every vehicle), wallGone(v) (whether the section
  * before `v` is down), onward(v) (it goes on along its lane from inside the wall), spent(ship, by) (it is burnt out, by whose doing) }`.
  */
-export function createStalkers({ emit, ground, list, wallGone, onward, spent }) {
-  let leaps = 0;
-  const fit = (v) => { v.walker = v.ship.ai.walker = walkerOf(); v.rig = rigOf(v.ship); v.leap = null; stand(v); };
+export function createStalkers({ emit, ground, surface, list, wallGone, onward, spent }) {
+  let leaps = 0, bails = 0;
+  const fit = (v) => { v.walker = v.ship.ai.walker = walkerOf(); v.rig = rigOf(v.ship); v.leap = v.fall = null; stand(v); };
   /** `v` as high as its legs hold it over the ground it is on, level but for how it hangs. */
   function stand(v) {
     const { position: p, quaternion: q } = v.ship.flight;
@@ -97,14 +106,20 @@ export function createStalkers({ emit, ground, list, wallGone, onward, spent }) 
   const off = (v) => v.leap !== null && v.leap.t >= WHEN.go;
   /** Where `v` stands, or, once it is off, will as it lands. */
   function at(v) {
+    if (v.fall) return v.fall.to;
     if (!off(v)) return v.ship.flight.position;
     const { x, z, ox, oz } = v.leap;
     return _at.set(x + ox * LEAP.to, 0, z + oz * LEAP.to);
   }
+  /** Whether nobody of theirs but `v` is, or is to come down, by (x, z). */
+  const clearOf = (x, z, v = null) => list.every((o) => { const p = o.walker ? at(o) : o.ship.flight.position; return o === v || !o.ship.alive || Math.hypot(p.x - x, p.z - z) > ROOM; });
   /** Whether nobody else is where `v` is to come down. */
-  function free(v) {
-    const x = v.leap.x + v.leap.ox * LEAP.to, z = v.leap.z + v.leap.oz * LEAP.to;
-    return list.every((o) => { const p = o.walker ? at(o) : o.ship.flight.position; return o === v || !o.ship.alive || Math.hypot(p.x - x, p.z - z) > ROOM; });
+  const free = (v) => clearOf(v.leap.x + v.leap.ox * LEAP.to, v.leap.z + v.leap.oz * LEAP.to, v);
+  /** Stalker `ship` leaves the ground before the wall in so many `seconds`. */
+  const warn = (ship, seconds) => emit({ type: 'stalkerCrouch', id: ship.id, pos: ship.flight.position.clone(), first: leaps++ === 0, seconds });
+  function over(v, sprung) {
+    const p = v.ship.flight.position, ox = Math.sin(v.yaw), oz = Math.cos(v.yaw), x = p.x - ox * LEAP.from, z = p.z - oz * LEAP.from, y = ground(p.x, p.z);
+    v.leap = { t: sprung ? SPRUNG.at : 0, held: sprung ? CROUCHED : 0, x, z, ox, oz, y, rise: ground(x + ox * LEAP.to, z + oz * LEAP.to) - y, out: leaping() };
   }
   function leap(v, dt) {
     const { ship, walker: w, leap: l } = v, f = ship.flight, p = f.position;
@@ -112,7 +127,7 @@ export function createStalkers({ emit, ground, list, wallGone, onward, spent }) 
     if (!w.air && ship.stun > 0) return;
     if (l.t === 0) {
       if (!free(v)) return;
-      emit({ type: 'stalkerCrouch', id: ship.id, pos: p.clone(), first: leaps++ === 0 });
+      warn(ship, WHEN.go + CROUCHED);
     }
     if (l.t < AT || l.held >= CROUCHED && (w.air || free(v))) l.t += dt;
     else l.held += dt;
@@ -134,18 +149,73 @@ export function createStalkers({ emit, ground, list, wallGone, onward, spent }) 
     onward(v);
   }
 
+  /** Where `fall`, from `p` (`v`: how its ship went) to `to`, is over the ground `t` seconds in, into `out`: on as it went, and over to where it lands. */
+  function along({ x, z, vx, vz, to, long }, t, out) {
+    const k = Math.min(1, t / long), b = k * k * (3 - 2 * k), c = k * (1 - k) ** 2 * long;
+    out.x = x + (to.x - x) * b + vx * c;
+    out.z = z + (to.z - z) * b + vz * c;
+    return out;
+  }
+  function fall(v, dt) {
+    const { ship, walker: w, fall: l } = v, f = ship.flight, p = f.position, lit = w.burn > 0;
+    l.t += dt;
+    fallAt(v.rig, l, l.high, l.t, l.dials);
+    Object.assign(w, { low: l.dials.low, tuck: l.dials.tuck, jet: l.dials.jet, burn: l.dials.burn, lean: l.dials.lean });
+    _p.copy(p);
+    along(l, l.t, p).y = l.y + v.high + l.dials.up;
+    f.velocity.copy(p).sub(_p).divideScalar(dt);
+    const k = Math.min(1, l.t / Math.min(l.long, TURNS)), turned = k * k * (3 - 2 * k);
+    f.quaternion.setFromAxisAngle(UP, v.yaw).multiply(_q.setFromAxisAngle(RIGHT, w.lean)).multiply(_q.setFromAxisAngle(NOSE, w.hang));
+    f.quaternion.slerpQuaternions(l.from, _q.copy(f.quaternion), turned);
+    if (!lit && w.burn > 0) {
+      emit({ type: 'stalkerJets', id: ship.id, pos: p.clone() });
+      if (l.springs && !wallGone(v)) warn(ship, l.long - l.t + SPRUNG.after + WHEN.go - SPRUNG.at);
+    }
+    if (w.air && l.t >= l.long) {
+      w.air = ship.landing = false;
+      ship.grounded = true;
+      emit({ type: 'stalkerLand', id: ship.id, pos: p.clone() });
+    }
+    if (l.springs && l.t >= l.long + SPRUNG.after && !wallGone(v) && !lies(ship)) {
+      v.fall = null;
+      over(v, true);
+    } else if (l.t >= l.long + WHEN.up - WHEN.land) v.fall = null;
+  }
+
   return {
     fit, off, at, stand,
-    /** Stalker `v` stands before the section its way goes through: it means to go over. */
-    over(v) {
-      const p = v.ship.flight.position, ox = Math.sin(v.yaw), oz = Math.cos(v.yaw), x = p.x - ox * LEAP.from, z = p.z - oz * LEAP.from, y = ground(p.x, p.z);
-      v.leap = { t: 0, held: 0, x, z, ox, oz, y, rise: ground(x + ox * LEAP.to, z + oz * LEAP.to) - y, out: leaping() };
+    /** The fall of a stalker of `plan` out of dropship `ship` down to `to`, or null where it is too low or too far off to brake, somebody of theirs is there, or something stands in its way. `springs`: it goes over the wall from there. */
+    fallTo({ flight: { position: p, velocity: s, quaternion } }, to, plan, springs = false) {
+      const y = ground(to.x, to.z), high = p.y - y - plan.foot, far = Math.hypot(to.x - p.x, to.z - p.z), how = fallFrom(high, Math.max(0, -s.y), far);
+      if (!how || !clearOf(to.x, to.z)) return null;
+      const slow = Math.min(1, (3 * far) / (Math.hypot(s.x, s.z) * how.long + 1e-6)), l = { ...how, t: 0, x: p.x, z: p.z, vx: s.x * slow, vz: s.z * slow, to, y, high, springs, from: quaternion.clone(), dials: leaping() }; // (never past it and back)
+      for (let i = 1; i < 16; i++) {
+        const t = (how.long * i) / 16, { x, z } = along(l, t, _at), low = y + fallAt(ATTACKERS[plan.design].rig, l, high, t, l.dials).up;
+        if ((i < 14 && low < surface(x, z) + CLEARS) || Math.hypot(x, z) < SPIRE) return null;
+      }
+      return l;
     },
+    /** `v`, just made, gets out of dropship `ship` by `fall` (fallTo's). */
+    bail(v, ship, l) {
+      const { dmg, flight } = v.ship, w = v.walker;
+      Object.assign(v, { fall: l, counts: COUNTS * BAIL.counts });
+      w.air = v.ship.landing = true;
+      v.ship.grounded = false;
+      dmg.hull *= BAIL.hull;
+      flight.position.copy(ship.flight.position);
+      flight.quaternion.copy(l.from);
+      flight.velocity.copy(ship.flight.velocity);
+      if (!ship.alive && ship.lander.blow >= BAIL.hard) w.off.add(v.ship.id % v.rig.legs.length);
+      emit({ type: 'stalkerBail', id: v.ship.id, pos: flight.position.clone(), first: bails++ === 0 });
+    },
+    /** Stalker `v` stands before the section its way goes through: it means to go over. */
+    over: (v) => over(v, false),
     /** Its own ways of being still over `dt`: it unfolds, leaps or lies. Whether it does any: then it goes nowhere else. */
     still(v, dt) {
       const { walker: w, ship } = v, down = lies(ship), full = v.rig.crouch * v.rig.size;
       const side = [...w.off].reduce((sum, n) => sum + Math.sign(v.rig.legs[n].foot[0]), 0);
       w.hang = toward(w.hang, LEGS.hangs * side, 0.3 * dt);
+      if (v.fall) return fall(v, dt), true;
       if (v.leap) leap(v, dt);
       if (v.leap || w.air) return true;
       Object.assign(w, { low: toward(w.low, down ? full * FLAT : 0, full * RISES * dt), jet: toward(w.jet, 0, 2 * dt), burn: toward(w.burn, 0, 4 * dt), lean: 0 });

@@ -11,7 +11,7 @@ import { markFor, restAfter, spend } from './bossquarry.js';
 import { hypot2 } from './hypot.js';
 import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
 import { RAMP } from './lander.js';
-import { COUNTS, createStalkers, lies } from './stalkers.js';
+import { BAIL, COUNTS, createStalkers, lies } from './stalkers.js';
 import { inSmoke } from './smoke.js';
 
 /**
@@ -149,7 +149,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   const ground = (x, z) => sim.terrain.surfaceAt(x, z);
   const section = (n) => sim.standing.find((s) => s.stand.at === `wall${n}`) ?? null;
   const whole = (lane) => section(lane.way.section);
-  const walkers = createStalkers({ emit, ground, list, spent, wallGone: (v) => !whole(v.lane), onward(v) { const { left, breach } = v.lane; v.next = left.findIndex((d) => d < left[breach] + LEAP.to - 1); } });
+  const walkers = createStalkers({ emit, ground, surface: (x, z) => (sim.terrain.air ?? sim.terrain).surfaceAt(x, z), list, spent, wallGone: (v) => !whole(v.lane), onward(v) { const { left, breach } = v.lane; v.next = left.findIndex((d) => d < left[breach] + LEAP.to - 1); } });
 
   /** Whether the next load is a stalker. */
   const nextStalks = () => stalkers.has(squads);
@@ -169,6 +169,16 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const points = [...out, ...whole.points.slice(i)], more = out.length - i;
     return { way: whole.way, points, breach: whole.breach + more, hold: whole.hold + more, left: leftOf(points) };
   }
+  /** One of `load`'s made, at the start of its `lane`: the `i`th of squad `n`, to go by the first `exits` places out of dropship `from`. */
+  function made({ kind, plan, paint }, lane, { n, i = 0, from = null, exits = 0 }) {
+    const [a, b] = lane.points, yaw = Math.atan2(a.x - b.x, a.z - b.z), st = VEHICLES[kind], ship = vehicle(st.hull, a.x, a.z, yaw, plan, paint);
+    // `hitBy`: the id of who last hit it; for how it is drawn: `out` (0 packed to 1), `charge` (0 to 1) and the `shots` its main gun has fired.
+    Object.assign(ship.ai, { hitBy: -1, out: 0, charge: 0, shots: 0 });
+    const v = { ship, kind, st, lane, next: 1, job: kind === 'siegegun' ? SHELLS : kind === 'stalker' ? HUNTS : JOBS[n % 3], counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, mark: null, late: 0, lights: false, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, from, exits, up: a.up ?? 0, tip: 0 };
+    ship.flight.position.y += v.up;
+    if (kind === 'stalker') walkers.fit(v);
+    return v;
+  }
   /**
    * What `cargo` (`load`'s) holds, set down on landing ground `id`: where dropship `from`, open on the ground, has it, to drive out by its ramp and join its lane;
    * or, with none, at `spot` (`{ x, z }`). `w`: the way they go.
@@ -185,16 +195,34 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
         lane = laneFrom(whole, near + ONWARD, out);
         exits = out.length;
       } else lane = laneFrom(whole, JOINS, [{ x: spot.x + first.x - mx, z: spot.z + first.z - mz }]);
-      const [a, b] = lane.points, yaw = Math.atan2(a.x - b.x, a.z - b.z), st = VEHICLES[kind], ship = vehicle(st.hull, a.x, a.z, yaw, plan, paint);
-      // `hitBy`: the id of who last hit it; for how it is drawn: `out` (0 packed to 1), `charge` (0 to 1) and the `shots` its main gun has fired.
-      Object.assign(ship.ai, { hitBy: -1, out: 0, charge: 0, shots: 0 });
-      const v = { ship, kind, st, lane, next: 1, job: kind === 'siegegun' ? SHELLS : kind === 'stalker' ? HUNTS : JOBS[n % 3], counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, mark: null, late: 0, lights: false, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, from, exits, up: a.up ?? 0, tip: 0 };
-      ship.flight.position.y += v.up;
-      if (kind === 'stalker') walkers.fit(v);
-      return v;
+      return made({ kind, plan, paint }, lane, { n, i, from, exits });
     });
     list.push(...squad);
     return squad;
+  }
+  /**
+   * Dropship `ship` is shot down with `cargo` aboard: a stalker gets out of it as it breaks, and comes down by its own jets before a wall that stands or on a way in (see stalkers.js BAIL), the nearest it has a
+   * clear fall to, and goes on from there. Gives it, or null where all aboard are lost: vehicles are, and a stalker too low or too far off to brake.
+   */
+  function bailOut(ship, { n, all: [one] }) {
+    if (one.kind !== 'stalker') return null;
+    const { position: p, velocity } = ship.flight, x = p.x + velocity.x * BAIL.drifts, z = p.z + velocity.z * BAIL.drifts, places = [];
+    WAYS.forEach((_, w) => {
+      const lane = laneFor(w, 'stalker', 0), { points, breach, left } = lane, stands = left.findIndex((d) => d < left[breach] + LEAP.from), [a, b] = [points[stands - 1], points[stands]];
+      const k = (left[stands - 1] - left[breach] - LEAP.from) / (left[stands - 1] - left[stands]), to = { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }, d = hypot2(to.x - x, to.z - z);
+      if (whole(lane) && d < BAIL.springs) places.push({ lane, i: stands, to, d: d - BAIL.springs, springs: true });
+      for (let i = JOINS; left[i] - left[breach] > BAIL.out; i++) places.push({ lane, i: i + 1, to: points[i], d: hypot2(points[i].x - x, points[i].z - z), springs: false });
+    });
+    places.sort((a, b) => a.d - b.d);
+    for (const { lane, i, to, springs } of places) {
+      const fall = walkers.fallTo(ship, to, one.plan, springs);
+      if (!fall) continue;
+      const v = made(one, laneFrom(lane, i, [to]), { n });
+      walkers.bail(v, ship, fall);
+      list.push(v);
+      return v;
+    }
+    return null;
   }
   /** The points the `i`th of `n` drives out of dropship `from` by, from where it stands in it: `up`, how high over the ground each is. */
   function wayOut(from, i, n) {
@@ -210,7 +238,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
 
   // ---------- driving ----------
 
-  const leftFor = (v) => { if (v.walker && walkers.off(v)) return v.lane.left[v.lane.breach] + LEAP.to; const p = v.lane.points[v.next], f = v.ship.flight.position; return p ? v.lane.left[v.next] + hypot2(p.x - f.x, p.z - f.z) : 0; };
+  const leftFor = (v) => { if (v.walker && walkers.off(v)) return v.lane.left[v.lane.breach] + LEAP.to; const p = v.lane.points[v.next], f = v.walker ? walkers.at(v) : v.ship.flight.position; return p ? v.lane.left[v.next] + hypot2(p.x - f.x, p.z - f.z) : 0; };
   /** How far it is along its lane to the wall's line (below 0: past it). */
   const toWall = (v) => leftFor(v) - v.lane.left[v.lane.breach];
   /** Whether `v` still drives out of the dropship that brought it: it fires at nothing yet. */
@@ -266,7 +294,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const f = v.ship.flight, p = f.position;
     f.velocity.set(0, 0, 0);
     v.waits = false;
-    if (v.walker && walkers.still(v, dt)) return void (v.leap || (ride(v, null, 1, 0, dt), walkers.stand(v)));
+    if (v.walker && walkers.still(v, dt)) return void (v.leap || v.fall || (ride(v, null, 1, 0, dt), walkers.stand(v)));
     if (v.ship.stun > 0 || v.stands || (v.kind === 'siegegun' && v.ship.ai.out > 0)) return;
     const to = v.lane.points[v.next];
     if (!to) { if (v.walker) v.walker.pace = 0; return; }
@@ -358,7 +386,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   function fire(v, dt) {
     const { ship, st } = v;
     v.wait = Math.max(0, v.wait - dt);
-    if (ship.stun > 0 || (leaving(v) && !(v.walker && lies(ship)))) return;
+    if (ship.stun > 0 || v.fall || (leaving(v) && !(v.walker && lies(ship)))) return;
     if (v.kind === 'flaktank') return flak(v, dt);
     v.look -= dt;
     if (v.look <= 0 && v.lit === 0) {
@@ -458,7 +486,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   }
 
   return {
-    list, load, setDown, aboard, wayFrom, nextStalks,
+    list, load, setDown, bailOut, aboard, wayFrom, nextStalks,
     step(dt) {
       for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) list.splice(i, 1);
       for (const v of list) { drive(v, dt); if (v.ship.alive) fire(v, dt); } // (one that lies may burn out as it is driven)
