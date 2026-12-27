@@ -83,7 +83,7 @@ function fly(side, number, hands, seed, hull) {
     }
     if (cruiserOf(sim) && !own.size) for (const s of cruiserOf(sim).parts) if (s.role === 'pdturret') own.add(s.id);
     if (TAKEN && hurt > 1e-6) {
-      const by = sim.hurtYou.by < 0 ? (cruiserOf(sim)?.hull && !cruiserOf(sim).apart && hullGap(cruiserOf(sim), p.flight.position, 60) < 20 ? 'its hull' : 'a rock, a blast or a ring') : sim.hurtYou.by === cruiserOf(sim)?.id ? (sim.waveCruiser.leads ? 'great shot' : runs ? 'charge' : 'thorns') : own.has(sim.hurtYou.by) ? (sim.waveCruiser.leads ? 'guns' : 'spitters') : roles.get(sim.hurtYou.by) === 'lampgun' ? 'lamps' : roles.get(sim.hurtYou.by) ?? 'gone';
+      const by = sim.hurtYou.by < 0 ? (cruiserOf(sim)?.hull && !cruiserOf(sim).apart && hullGap(cruiserOf(sim), p.flight.position, 60) < 20 ? 'its hull' : 'a rock, a blast or a ring') : sim.hurtYou.by === cruiserOf(sim)?.id ? (sim.waveCruiser?.leads ? 'great shot' : runs ? 'charge' : 'thorns') : own.has(sim.hurtYou.by) ? (sim.waveCruiser?.leads ? 'guns' : 'spitters') : roles.get(sim.hurtYou.by) === 'lampgun' ? 'lamps' : roles.get(sim.hurtYou.by) ?? 'gone';
       r.taken[by] = (r.taken[by] ?? 0) + hurt;
       if (by === 'charge') hit = true;
     }
