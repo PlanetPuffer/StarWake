@@ -256,8 +256,14 @@ test('the pause screen has the frame rate beside the quality, named as it is set
   assert.deepEqual(rates, ['asked']);
   screens.setFrameRate('display');
   assert.equal(button.textContent, 'Frame rate: Display');
+  screens.setFrameRate('40');
+  assert.equal(button.textContent, 'Frame rate: 40');
   screens.setFrameRate('60');
   assert.equal(button.textContent, 'Frame rate: 60');
+  screens.setQuality('low');
+  assert.equal(root.querySelector('#btn-quality').textContent, 'Quality: Low, runs cool');
+  screens.setQuality('high');
+  assert.equal(root.querySelector('#btn-quality').textContent, 'Quality: High');
 });
 
 test('paused over your base, before the run has started, the way back is to the hangar', () => {

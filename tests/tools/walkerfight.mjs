@@ -2,25 +2,26 @@
 // safe spot round it:
 //
 //   node tests/tools/walkerfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 0] [--biomes desert,ice]
-//     [--ships wayfarer,gunship] [--guns pulse,rail] [--seconds 300] [--by] [--hits 1.4] [--wing]
-//   node tests/tools/walkerfight.mjs --spots [--sectors 5] [--down]
+//     [--ships wayfarer,gunship] [--guns pulse,rail] [--seconds 300] [--by] [--hits 1.4] [--wing] [--walker keep] [--plan 2]
+//   node tests/tools/walkerfight.mjs --spots [--sectors 5] [--down] [--walker keep]
 //
 // The first flies scripted pilots at it (tests/walkerkit.js) and prints, a line for each kind of pilot, ship, gun and sector: the
 // share they won, died in, and neither within `--seconds`; the middle win's lowest shield and hull; the middle fight's seconds.
-// `--hits`: its damage's scale tried in place of its own (walkerfight.js walkerHits). `--wing`: with a wing called. `--by`: what a fight cost them by the walker and by crashes. `--spots`: what a ship circling at each of 20 places loses in a
-// minute, in whole shields and hulls, standing or (`--down`) on its knees. Long sets go on GitHub: `npm run remote -- walkerfight`.
-import { GROUNDS, fightWalker, heldAt } from '../walkerkit.js';
+// `--walker`: which (the siege gun). `--plan`: so many of the Keep's guns shot out first, side by side. `--hits`: its damage's scale tried in place of its own (walkerfight.js walkerHits). `--wing`: with a wing called. `--by`: what a fight cost them by the walker and by crashes. `--spots`: what a ship circling at each of 28 places loses in a
+// minute, in whole shields and hulls, standing or (`--down`) on its knees ('hill': one a gun of yours has no shot from). Long sets go on GitHub: `npm run remote -- walkerfight`.
+import { GROUNDS, fightWalker, heldAt, shootsFrom } from '../walkerkit.js';
 
 const args = process.argv.slice(2), has = (name) => args.includes(`--${name}`);
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };
 const list = (name, fallback) => opt(name, fallback).split(',');
 const middle = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN; }, mean = (xs) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
+const walker = opt('walker', 'siege');
 const pc = (x) => `${Math.round(100 * x)}%`.padStart(5);
 
 if (has('spots')) {
   for (const sector of list('sectors', '5').map(Number)) for (const down of has('down') ? [true] : [false]) {
     console.log(`sector ${sector}, ${down ? 'on its knees' : 'standing'}: whole shields and hulls lost a minute`);
-    for (const [out, up] of [[30, 200], [150, 40], [150, 200], [400, 80], [800, 350]]) console.log(`  ${String(out).padStart(3)} out ${String(up).padStart(3)} up  ${[0, 90, 180, 270].map((d) => heldAt({ out, up, round: (d * Math.PI) / 180, down, sector }).toFixed(2).padStart(6)).join('')}   (ahead, left, behind, right)`);
+    for (const [out, up] of [[30, 200], [150, 40], [150, 200], [400, 80], [800, 350], [1200, 80], [1100, 610]]) console.log(`  ${String(out).padStart(3)} out ${String(up).padStart(3)} up  ${[0, 90, 180, 270].map((d) => { const at = { out, up, round: (d * Math.PI) / 180, sector, walker }; return (shootsFrom(at) ? heldAt({ ...at, down }).toFixed(2) : 'hill').padStart(6); }).join('')}   (ahead, left, behind, right)`);
   }
 } else {
   const biomes = list('biomes', 'desert,ice'), fights = Number(opt('fights', 24)), from = Number(opt('from', 0));
@@ -29,7 +30,7 @@ if (has('spots')) {
     const runs = [];
     for (let i = from; i < from + fights; i++) {
       const biome = biomes[i % biomes.length], seeds = GROUNDS[biome], n = Math.floor(i / biomes.length);
-      const r = fightWalker({ who, sector, biome, seed: seeds[n % seeds.length], turn: n, ship, primary, seconds: Number(opt('seconds', 300)), hits: Number(opt('hits', 0)), wing: has('wing') });
+      const r = fightWalker({ who, sector, biome, seed: seeds[n % seeds.length], turn: n, ship, primary, walker, seconds: Number(opt('seconds', 300)), hits: Number(opt('hits', 0)), wing: has('wing'), plan: Number(opt('plan', 0)) });
       if (r) runs.push(r);
     }
     const won = runs.filter((r) => r.won);

@@ -14,7 +14,8 @@
 //   --hour H            the hour the day at your base goes on from (default 10)
 //   --sound             with the sound on (`page` has its thread), to a speaker that is only a timer
 //
-// Each reading is the least of the rounds, the watts their middle one (what else runs sets the chip's clock, up or down),
+// Each reading is the least of the rounds, the watts their middle one (what else runs sets the chip's clock, up or down) and
+// then the least (whatever else draws only adds to them: with other builds running, trust that over many rounds),
 // and the load is the machine's highest one-minute average beside them: past the number of cores, trust the frames before
 // the CPU's milliseconds.
 //
@@ -28,8 +29,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { chromium } from 'playwright-core';
-import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
+import { LIMIT, keeper, startChrome, within } from '../../scripts/chrome.mjs';
 import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
 
 /** Page code: animation frames `hz` times a second, each stamped with its refresh; one that comes late waits for the next. */
@@ -173,8 +173,9 @@ function cpuJoules(pids) {
 /** One screen of the build in `file`, `{ frames, asked, gpu, watts, main, page, chrome, cpuwatts }` a second, in a browser of its own. */
 async function read(file, name, quality, limit, o) {
   const screen = SCREENS[name];
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: [...chromeArgs({ gpu: true }), ...(o.sound ? ['--disable-audio-output'] : [])] });
-  try {
+  // A Chrome that stalls or crashes is ended and the reading taken again in a fresh one (scripts/chrome.mjs).
+  const camera = keeper((browser) => browser, () => startChrome({ args: o.sound ? ['--disable-audio-output'] : [] }));
+  const measure = async (browser) => {
     const saved = { ...screen.saved, frameRate: limit, ...(o.sound && { volume: { music: 1, effects: 1, off: false }, muted: false }) }; // `muted`: a build from before the two volumes
     const scripts = [DISPLAY(o.hz), COUNT, `for (const [k, v] of Object.entries(${JSON.stringify(saved)})) localStorage.setItem('starwake:' + k, JSON.stringify(v));`];
     const tab = await openPage(browser, file, { ...o, scripts, passes: true });
@@ -198,12 +199,15 @@ async function read(file, name, quality, limit, o) {
     const drawn = (await Promise.all([gpuWatts(o.seconds), tab.waitForTimeout(o.seconds * 1000)]))[0];
     const b = await sample(), seconds = (b.t - a.t) / 1000;
     return { ...Object.fromEntries(Object.keys(b).map((k) => [k, (b[k] - a[k]) / seconds])), watts: drawn, load: loadavg()[0] };
+  };
+  try {
+    return await camera.use(`${name} ${quality} ${limit}`, (browser) => within(LIMIT.set + o.seconds, 'a reading', measure(browser)));
   } finally {
-    await browser.close();
+    await camera.end();
   }
 }
 
-const COLUMNS = ['frames', 'asked', 'gpu', 'watts', 'main', 'page', 'chrome', 'cpuwatts', 'load'];
+const COLUMNS = ['frames', 'asked', 'gpu', 'watts', 'least', 'main', 'page', 'chrome', 'cpuwatts', 'load'];
 const o = options(process.argv.slice(2));
 if (process.platform !== 'darwin') throw new Error('macOS only: it reads the GPU time the kernel counts');
 o.html ??= [['now', builtPage()]];
@@ -215,7 +219,7 @@ for (const scene of o.scenes) {
   for (let r = 0; r < o.rounds; r++) for (const row of rows) row.readings.push(await read(...row.args));
   for (const { label, readings } of rows) {
     const reading = COLUMNS.map((c) => {
-      const list = readings.map((x) => x[c]).sort((a, b) => a - b);
+      const list = readings.map((x) => x[c === 'least' ? 'watts' : c]).sort((a, b) => a - b);
       return list[c.endsWith('watts') ? list.length >> 1 : c === 'load' ? list.length - 1 : 0];
     });
     console.log([scene.padEnd(13), label.padEnd(24), ...reading.map((v, i) => v.toFixed(i < 2 ? 0 : COLUMNS[i] === 'cpuwatts' ? 2 : 1).padStart(COLUMNS[i].length > 7 ? 10 : 8))].join(''));

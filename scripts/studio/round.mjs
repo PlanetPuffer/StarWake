@@ -2,7 +2,7 @@
 // scale, each from the pilot's seat) and, with `--film`, a film of each moving through its poses. By the game's own
 // renderer, on the GPU, no port used and no save touched.
 //
-//   npm run round -- <design file> <out folder> [--film]
+//   npm run round -- <design file> <out folder> [--film | --stills]
 //
 // Writes `<design>.jpg` (1400 wide, under 1.2 MB) and `<design>.mp4` (needs ffmpeg). Look at each model first with
 // draw.mjs and run modelcheck on it; this is the picture that is sent.
@@ -13,6 +13,7 @@
 //
 //   export const ROUND = {
 //     place: 'cairn',           // or 'space', or a planet's biome
+//     sky: ['rose', 0.9],       // in space: which sky (gamepage.mjs SKIES), and how far round its star lies (else blue, 1)
 //     seat: 300,                // how far off it is seen from the pilot's seat; or several, [300, 800]
 //     lens: 17,                 // how wide the view they stand side by side in is (degrees): wider, and so nearer, for great ones in haze
 //     high: 115,                // how far up they stand side by side, clear of what the ground has
@@ -36,8 +37,10 @@
 //     scenes: [{ words: ['Boost', 'its plates lift in turn'], model: 'starwake', eye: [[0, 5, 22], [4, 5, 21]], look: [0, 0, 0], fov: 60, keys: [[0, {…}], [1.2, {…}]], seconds: 3 }],
 //   };
 //
-// `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other); `things` ([{ model, at }])
-// in place of `model` stands several, at one scale; `keys` are the states it moves through, by the second.
+// `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two); `things` ([{ model, at }])
+// in place of `model` stands several, at one scale; `keys` are the states it moves through, by the second. What a model's `load`
+// gives rides in it here too. `blasts` ([[second, place, size]]) are the game's own explosions. `--stills` draws three pictures of
+// each scene on one sheet, to look at before filming.
 import { mkdirSync, rmSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -94,25 +97,36 @@ export function seated(models, sizes, name, pose, yaw, seat) {
 
 /** What model `name` is shown in: the round's poses, its own (`shows`, as the round's), or those the drawing check knows. */
 const posesFor = ({ ROUND, MODELS }, name) => { const m = MODELS.find((x) => x.name === name); return m.shows ?? ROUND.poses ?? Object.entries(m.poses ?? { '': {} }).map(([label, state]) => ({ label, state })); };
-/** What stands in a picture of a finished model. */
-const stood = ({ things, model, state = {} }) => (things ?? [{ model, at: [0, 0, 0] }]).map(({ model: name, at, yaw = 0, state: own }) => ({ name, at, yaw, state: { ...state, ...own } }));
+/** What stands in a picture of a finished model, one of `models`, with what rides in each. */
+function stood({ things, model, state = {} }, models) {
+  const hosts = (things ?? [{ model, at: [0, 0, 0] }]).map(({ model: name, at, yaw = 0, state: own }) => ({ name, at, yaw, state: { ...state, ...own } }));
+  return [...hosts, ...hosts.flatMap((h, on) => (models.find((m) => m.name === h.name)?.load?.(h.state) ?? []).map(({ model: name, ...r }) => ({ ...r, name, on })))];
+}
 /** A finished model's sheet: its rows of pictures, as `layout` gives a round's. */
-export function laidOut({ rows }) {
+export function laidOut({ rows }, models = []) {
   const cells = [];
   let y = 0;
   for (const { title, height, shots } of rows) {
     if (title) y += HEAD;
     const w = Math.floor((WIDTH - GAP * (shots.length - 1)) / shots.length);
-    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, shot: { things: stood(s), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1 } }));
+    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1 } }));
     y += height + GAP;
   }
   return { cells, height: y };
 }
 /** A finished model's scene `t` seconds in. */
-export function sceneAt({ keys, eye, look = [0, 0, 0], fov = 50, words, seconds, ...of }, t) {
+export function sceneAt({ keys, eye, look = [0, 0, 0], fov = 50, words, seconds, blasts = [], ...of }, t, models = []) {
   const i = Math.max(0, keys.findLastIndex(([from]) => from <= t)), [from, a] = keys[i], [to, b] = keys[i + 1] ?? keys[i], u = to > from ? Math.max(0, (t - from) / (to - from)) : 0, state = { ...a, time: t };
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) state[k] = (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * u;
-  return { things: stood({ ...of, state }), eye: eye[0].map((v, k) => v + (eye[1][k] - v) * (t / seconds)), look, fov, words };
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (typeof (a[k] ?? b[k]) === 'number') state[k] = (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * u; // (a list, such as what is shot off, stays as the key before has it)
+  const going = ([from, to]) => from.map((v, k) => v + (to[k] - v) * (t / seconds));
+  const due = blasts.filter(([at]) => Math.round(at * FPS) === Math.round(t * FPS)).map(([, at, size]) => ({ at, size }));
+  return { things: stood({ ...of, state }, models), blasts: due, step: 1 / FPS, eye: going(eye), look: Array.isArray(look[0]) ? going(look) : look, fov, words };
+}
+
+/** Three pictures of each scene of a finished model, a row to a scene. */
+function stillsOf({ scenes }, models) {
+  const w = Math.floor((WIDTH - 2 * GAP) / 3), h = Math.round((w * SCREEN[1]) / SCREEN[0]);
+  return { cells: scenes.flatMap((s, row) => [0.12, 0.5, 0.88].map((share, i) => ({ x: i * (w + GAP), y: row * (h + GAP), w, h, shot: sceneAt(s, s.seconds * share, models) }))), height: scenes.length * (h + GAP) };
 }
 
 /** The sheet's cells, each with the shot it wants, and its height. */
@@ -170,12 +184,12 @@ export function moment(models, sizes, name, poses, yaw, t, seconds) {
 export const lasts = (poses) => poses.length * 1.4 + (poses.length - 1) * 2.2 + 0.6;
 
 async function main([file, out, flag]) {
-  if (!out || (flag && flag !== '--film')) throw new Error('usage: npm run round -- <design file> <out folder> [--film]');
+  if (!out || (flag && flag !== '--film' && flag !== '--stills')) throw new Error('usage: npm run round -- <design file> <out folder> [--film | --stills]');
   const design = await import(pathToFileURL(resolve(file)).href), { ROUND, MODELS } = design;
   if (!ROUND || !MODELS) throw new Error(`${file} must export MODELS and ROUND (see the header of scripts/studio/round.mjs)`);
   const title = basename(file).replace(/\.m?js$/, ''), dir = resolve(out), started = Date.now();
   mkdirSync(dir, { recursive: true });
-  if (flag && ROUND.rows && !ROUND.scenes) throw new Error(`${file} has rows but no scenes to film`);
+  if (flag && (ROUND.rows || flag === '--stills') && !ROUND.scenes) throw new Error(`${file} has rows but no scenes to film`);
   const cairn = ROUND.place === 'cairn';
   const names = ROUND.rows ? [] : [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model), ...ROUND.choices.flatMap((c) => c.models.flatMap((m) => posesFor(design, m.model).flatMap((p) => p.model ?? [])))])];
   // A Chrome that stalls or crashes is ended and the picture drawn again in a fresh one (scripts/chrome.mjs).
@@ -184,7 +198,7 @@ async function main([file, out, flag]) {
     const { tab } = studio;
     await tab.evaluate(() => { if (starwake.gfx.quality !== 'high') starwake.gfx.setQuality('high'); });
     if (cairn) { await tab.waitForFunction(() => starwake.landWhole, null, { timeout: 90000 }); await tab.evaluate(() => yard.onCairn()); }
-    else if (ROUND.place === 'space') await studio.sky('blue', 1.0);
+    else if (ROUND.place === 'space') await studio.sky(...(ROUND.sky ?? ['blue', 1.0]));
     else {
       await studio.ground(ROUND.place);
       if (names.length) await tab.evaluate((names) => { // ground wide enough for a great one
@@ -202,12 +216,12 @@ async function main([file, out, flag]) {
       tab.evaluate((names) => [yard.yaw(), Object.fromEntries(names.map((n) => [n, yard.size(n)]))], names)));
     const draw = (shot, size) => camera.use(shot.things[0].name, (tab) => within(LIMIT.frame, 'a picture', tab.evaluate(([shot, size]) => yard.shot(shot, size), [shot, size])));
 
-    const { cells, height } = ROUND.rows ? laidOut(ROUND) : layout(design, sizes, yaw), sheet = join(dir, `${title}.jpg`);
+    const stills = flag === '--stills', { cells, height } = stills ? stillsOf(ROUND, MODELS) : ROUND.rows ? laidOut(ROUND, MODELS) : layout(design, sizes, yaw), sheet = join(dir, `${title}${stills ? '-stills' : ''}.jpg`);
     for (const cell of cells) if (cell.shot) cell.url = await draw(cell.shot, [cell.w, cell.h]);
     const size = await camera.use('the sheet', (_, browser) => within(LIMIT.sheet, 'the sheet to be drawn', writeSheet(browser, sheet, [WIDTH, height], cells.map(({ shot, ...cell }) => cell), MOST)));
     console.log(`${sheet}  (${WIDTH}x${height}, ${(size / 1e6).toFixed(2)} MB, took ${Math.round((Date.now() - started) / 1000)} s)`);
 
-    if (flag) {
+    if (flag === '--film') {
       const scenes = ROUND.scenes ?? ROUND.choices.flatMap((c) => c.models.map((m) => ({ ...m, title: c.title, poses: posesFor(design, m.model).filter((p) => !p.model) })));
       const seconds = scenes.reduce((sum, s) => sum + (s.seconds ?? lasts(s.poses)), 0);
       part = join(dir, `.${title}.mp4`);
@@ -215,7 +229,7 @@ async function main([file, out, flag]) {
       for (const s of scenes) {
         const long = s.seconds ?? lasts(s.poses);
         for (let k = 0; k < Math.round(long * FPS); k++) {
-          const shot = s.keys ? sceneAt(s, k / FPS) : { ...moment(MODELS, sizes, s.model, s.poses, yaw, k / FPS, long), words: [s.title, s.label ?? ''] };
+          const shot = s.keys ? sceneAt(s, k / FPS, MODELS) : { ...moment(MODELS, sizes, s.model, s.poses, yaw, k / FPS, long), words: [s.title, s.label ?? ''] };
           await writer.frame(bytes(await draw(shot, [1280, 720])));
         }
       }

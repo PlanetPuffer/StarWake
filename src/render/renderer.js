@@ -1,5 +1,5 @@
-// WebGL renderer, scene and camera. Quality 'high' draws through highframe.js (bloom, at up to 2x); 'low' drops bloom
-// and renders at 1x, or a little more where fewer frames pay for it (lowframe.js; see gfx.setSpare).
+// WebGL renderer, scene and camera. Quality 'high' draws through highframe.js (bloom, at up to MOST_POINTS); 'low' drops
+// bloom and renders at 1x, or a little more where fewer frames pay for it (lowframe.js; see gfx.setSpare).
 import { addLightOnly } from './addedlight.js';
 import * as THREE from 'three';
 import { createBakes } from './cubebake.js';
@@ -13,12 +13,15 @@ export const VIEW_NEAR = 0.5;
 
 const WARM = 32; // pixels a side of what a warming draw fills (see gfx.warm)
 
+/** The most pixels a point of the window is drawn with each way: on a display of 2, High's output sharpens what that leaves out (highframe.js). */
+export const MOST_POINTS = 1.75;
 /** The most pixels to a point Low draws where it has frames to spare. */
 export const SPARE_RATIO = 1.4;
+const SHOWN_POINTS = 2; // the densest display either is drawn for
 
 /** The pixels drawn to a point of the window on a display of `dpr`; `spare`: see gfx.setSpare. */
 export function computePixelRatio(dpr, quality, spare = false) {
-  return quality === 'low' ? (spare ? Math.max(1, Math.min(dpr, SPARE_RATIO)) : 1) : Math.min(dpr, 2);
+  return quality === 'low' ? (spare ? Math.max(1, Math.min(dpr, SPARE_RATIO)) : 1) : Math.min(dpr, MOST_POINTS);
 }
 
 export function createRenderer(canvas, { quality = 'high' } = {}) {
@@ -127,11 +130,11 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       // A window without a size yet (a page booted in the background) would make the aspect NaN, and
       // everything projected through the camera with it; keep the last real size until a resize brings one.
       if (w === 0 || h === 0) return;
-      const dpr = window.devicePixelRatio || 1, ratio = computePixelRatio(dpr, gfx.quality, spare);
+      const dpr = window.devicePixelRatio || 1, ratio = computePixelRatio(dpr, gfx.quality, spare), { domElement } = renderer;
       renderer.setPixelRatio(ratio);
       renderer.setSize(w, h, false);
-      frames.low.sharpen(ratio > 1 && ratio < dpr);
-      for (const frame of Object.values(frames)) frame.setSize(renderer.domElement.width, renderer.domElement.height); // one not drawn yet takes no memory
+      const shown = Math.max(ratio, Math.min(dpr, SHOWN_POINTS));
+      for (const frame of Object.values(frames)) frame.setSize(domElement.width, domElement.height, ratio, shown); // one not drawn yet takes no memory
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       sized = true;
@@ -150,6 +153,9 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     },
   };
   window.addEventListener('resize', gfx.resize);
+  // A window moved to a screen of another density may keep its size and hear no resize: asked of the density itself.
+  const watchDensity = () => window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`).addEventListener('change', () => { gfx.resize(); watchDensity(); }, { once: true });
+  watchDensity();
   gfx.resize();
   return gfx;
 }

@@ -26,6 +26,11 @@ const QUICK_SECONDS = 3;
 /** Longer than that and still run: what catches a slip nothing quicker does (a field given late, an event not listed). */
 const ALWAYS = ['tests/shipshape.test.js', 'tests/soundevents.test.js'];
 
+/** How long (seconds) the quick step gives a file `times` does not know: it may be a balance test of minutes. */
+export const UNTIMED_SECONDS = 30;
+/** Of the quick step's `files`, those on trust: with no time in `times`, and not of ALWAYS. */
+export const untimed = (files, times) => files.filter((f) => !(f in times) && !ALWAYS.includes(f));
+
 /**
  * The quick step's files, of the `names` in tests/: those `times` puts under three seconds, those it does not know yet,
  * and those of ALWAYS whatever their time.
@@ -140,9 +145,10 @@ const where = (f) => (f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : '')
  * What goes to stdout, at most MAX_LINES: commit, counts, the flaky timing tests, the failing tests, the log, the exit
  * code. When there are too many, the failures are cut (and said to be), never the flaky ones' line.
  */
-export function summaryLines({ commit, counts, failures, flaky = [], note, log, code }) {
+export function summaryLines({ commit, counts, failures, flaky = [], slow = [], note, log, code }) {
   const head = [`commit ${commit}`, `${counts.tests} tests: ${counts.pass} pass, ${counts.fail} fail, ${counts.cancelled} cancelled, ${counts.skipped} skipped${note ? `; ${note}` : ''}`];
   if (flaky.length) head.push(clip(`flaky perf, failed in the run and passed alone: ${flaky.map((f) => `${f.name}${where(f)}`).join('; ')}`, 300));
+  if (slow.length) head.push(clip(`slow, nothing of it checked here, left to the full suite: add its time to scripts/test-times.json: ${slow.join(', ')}`, 300));
   const tail = [`log ${log}`, `exit ${code}`];
   const room = MAX_LINES - head.length - tail.length;
   let listed = failures.map((f) => clip(`FAIL ${f.name}${where(f)}`));

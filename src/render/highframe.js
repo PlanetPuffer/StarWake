@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SHARPENED, sharpness } from './sharpen.js';
 
 /** The bloom's luminance threshold: light above it glows over its surroundings (see UnrealBloomPass). */
 export const BLOOM_THRESHOLD = 0.72;
@@ -125,26 +126,48 @@ const OUTPUT_READ = 'gl_FragColor = texture2D( tDiffuse, vUv );';
 export const BEND = { uBend: { value: 0 }, uBendTime: { value: 0 } };
 // The scene's alpha is 1 but where a front has taken from it, as much as it covers there: the thin of it bends, its firm edge
 // does not. Read as the frame is put on the screen, it costs next to nothing; the frame copied half drawn cost 7 ms.
-const BENT_READ = `vec4 seen = texture2D( tDiffuse, vUv );
+const BENT_READ = `vec2 at = vUv;
+			vec4 seen = texture2D( tDiffuse, at );
 			float over = 1.0 - clamp(seen.a, 0.0, 1.0);
 			if (uBend * over > 0.0) {
-				vec4 bent = texture2D( tDiffuse, vUv + 0.0095 * over * (1.0 - smoothstep(0.5, 0.75, over)) * vec2(sin(vUv.y * 90.0 - uBendTime * 19.0), cos(vUv.x * 140.0 + uBendTime * 19.0)) );
-				if (bent.a < 0.99) seen = bent; // never what stands before the front, or beside it
+				vec2 leant = vUv + 0.0095 * over * (1.0 - smoothstep(0.5, 0.75, over)) * vec2(sin(vUv.y * 90.0 - uBendTime * 19.0), cos(vUv.x * 140.0 + uBendTime * 19.0));
+				vec4 bent = texture2D( tDiffuse, leant );
+				if (bent.a < 0.99) { seen = bent; at = leant; } // never what stands before the front, or beside it
 			}
 			gl_FragColor = vec4(seen.rgb, 1.0);`; // the canvas is laid on the page by its alpha
 const ADD_LIGHT = 'gl_FragColor.rgb += texture2D( tLight, vUv ).rgb;';
+// Set off as sharpen.js says. What the frame holds is light, which may be a thousand times brighter at one pixel than at
+// the next: it is weighed as the tone mapping shows it, near enough. A broken pixel (NaN) beside one counts as that one.
+const SHARPEN = /* glsl */ `
+			if (uSharp.z > 0.0) {
+				vec3 c = shown(gl_FragColor.rgb);
+				gl_FragColor.rgb = sharpened(c, beside(at + vec2(0.0, uSharp.y), c), beside(at - vec2(0.0, uSharp.y), c), beside(at + vec2(uSharp.x, 0.0), c), beside(at - vec2(uSharp.x, 0.0), c), uSharp.z);
+				gl_FragColor.rgb *= gl_FragColor.rgb;
+				gl_FragColor.rgb /= max(1.0 - gl_FragColor.rgb, 1e-4);
+			}`;
+const SHARPEN_PARS = `uniform vec3 uSharp; // a pixel, and how much it is set off
+		vec3 shown(vec3 light) { light = clamp(light, 0.0, 65504.0); return sqrt(light / (1.0 + light)); }
+		vec3 beside(vec2 uv, vec3 c) {
+			vec3 light = texture2D( tDiffuse, uv ).rgb;
+			return all(greaterThanEqual(light, vec3(0.0))) ? shown(light) : c; // no comparison holds of a NaN
+		}
+		${SHARPENED}`;
 
 /** three's output pass (tone mapping, then the screen's colour space) adding `light`, the bloom's, to what it reads, bent as BEND says. */
 function createOutput(light) {
   const output = new OutputPass();
-  Object.assign(output.uniforms, { tLight: { value: light }, ...BEND });
-  output.material.fragmentShader = patch(output.material.fragmentShader, OUTPUT_READ, `${BENT_READ}\n\t\t\t${ADD_LIGHT}`, 'output')
-    .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;\n\t\tuniform float uBend;\n\t\tuniform float uBendTime;');
+  Object.assign(output.uniforms, { tLight: { value: light }, uSharp: { value: new THREE.Vector3() }, ...BEND });
+  output.material.fragmentShader = patch(output.material.fragmentShader, OUTPUT_READ, `${BENT_READ}${SHARPEN}\n\t\t\t${ADD_LIGHT}`, 'output')
+    .replace('uniform sampler2D tDiffuse;', `uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;\n\t\tuniform float uBend;\n\t\tuniform float uBendTime;\n\t\t${SHARPEN_PARS}`);
   output.renderToScreen = true;
   return output;
 }
 
-/** The High frame: `target` is the buffer the scene is drawn into, `setSize(width, height)` is in device pixels. */
+/**
+ * The High frame: `target` is the buffer the scene is drawn into. `setSize(width, height, ratio, shown)`: the canvas's size
+ * and how many of its pixels, and of the display's, go to a point each way. The glow is as wide as the display's pixels make
+ * it, however many are drawn.
+ */
 export function createHighFrame() {
   // It smooths its own edges, as the canvas does none. Nothing reads its depth, so that is dropped, not resolved.
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false });
@@ -152,9 +175,13 @@ export function createHighFrame() {
   const output = createOutput(bloom.light);
   return {
     target,
-    setSize(width, height) {
+    setSize(width, height, ratio = 1, shown = ratio) {
+      const glow = shown / ratio, samples = glow > 1 ? 2 : 4; // so dense a display shows no finer steps along an edge
+      if (samples !== target.samples) target.dispose(); // or, at the same size, it would keep the samples it was made with
+      target.samples = samples;
       target.setSize(width, height);
-      bloom.setSize(width, height);
+      bloom.setSize(Math.round(width * glow), Math.round(height * glow));
+      output.uniforms.uSharp.value.set(1 / width, 1 / height, sharpness(glow));
     },
     render(renderer, scene, camera) {
       renderer.setRenderTarget(target);
