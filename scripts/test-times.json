@@ -36,7 +36,6 @@
 "tests/baseattack.test.js":16.6,
 "tests/basebands.test.js":116.7,
 "tests/basebandsfull.test.js":216.7,
-"tests/basebandsships.test.js":{"flown":470},
 "tests/basebandsstock.test.js":189.2,
 "tests/basebandsweak.test.js":[[0,317.3],[1,116.9]],
 "tests/basefight.test.js":80.8,
