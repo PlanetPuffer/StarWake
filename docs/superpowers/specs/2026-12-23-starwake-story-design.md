@@ -116,7 +116,7 @@ pieces to everyone, for these cards only. A line for "a pilot beside you" is sai
    Ahead, the beacons fire one after another down the road: they were built to follow this ship. The gate stands at the last one; the ending's page comes where the route cards would
    be; then the run goes on, in the Starwake.
 
-The ship is the finish, which is why there is no boss. The navies' capitals are heard and not drawn, so the wreck is the only
+*(Owner, 27 December: a "mega boss fight" here instead. The proposal, not yet approved, is `2026-12-27-starwake-boss-design.md`.)* The ship is the finish, which is why there is no boss. The navies' capitals are heard and not drawn, so the wreck is the only
 great hull the GPU carries. The last sector is offered again, now and then, once for each other side you fly for, so no ending is
 closed to you.
 

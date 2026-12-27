@@ -37,7 +37,7 @@
 //     scenes: [{ words: ['Boost', 'its plates lift in turn'], model: 'starwake', eye: [[0, 5, 22], [4, 5, 21]], look: [0, 0, 0], fov: 60, keys: [[0, {…}], [1.2, {…}]], seconds: 3 }],
 //   };
 //
-// `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two); `things` ([{ model, at }])
+// `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two; either may be a function of the second); `things` ([{ model, at }])
 // in place of `model` stands several, at one scale; `keys` are the states it moves through, by the second. What a model's `load`
 // gives rides in it here too. `blasts` ([[second, place, size]]) are the game's own explosions. `--stills` draws three pictures of
 // each scene on one sheet, to look at before filming.
@@ -120,7 +120,8 @@ export function sceneAt({ keys, eye, look = [0, 0, 0], fov = 50, words, seconds,
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (typeof (a[k] ?? b[k]) === 'number') state[k] = (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * u; // (a list, such as what is shot off, stays as the key before has it)
   const going = ([from, to]) => from.map((v, k) => v + (to[k] - v) * (t / seconds));
   const due = blasts.filter(([at]) => Math.round(at * FPS) === Math.round(t * FPS)).map(([, at, size]) => ({ at, size }));
-  return { things: stood({ ...of, state }, models), blasts: due, step: 1 / FPS, eye: going(eye), look: Array.isArray(look[0]) ? going(look) : look, fov, words };
+  const place = (p) => (typeof p === 'function' ? p(t) : Array.isArray(p[0]) ? going(p) : p);
+  return { things: stood({ ...of, state }, models), blasts: due, step: 1 / FPS, eye: place(eye), look: place(look), fov, words };
 }
 
 /** Three pictures of each scene of a finished model, a row to a scene. */
