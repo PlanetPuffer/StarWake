@@ -196,7 +196,7 @@ const LOOKS = {
   },
   husk(ship, mesh, t) { // the Bloom's growth on a wreck swells as it creeps over it, its veins beating faster as it nears rising
     const creep = ship.ai.creep, from = ship.claim.hulk ? HUSK_ON_HULK : HUSK_FROM;
-    mesh.scale.setScalar(from + (1 - from) * creep);
+    mesh.scale.setScalar(ship.claim.hauled ? 1e-4 : from + (1 - from) * creep); // the Crescent's hold on one is drawn with its line (crescentview.js)
     mesh.userData.setGlow(0.35 + 0.45 * creep + 0.2 * Math.sin(t * (3 + 12 * creep)));
   },
   spore(ship, mesh, t) {
@@ -663,7 +663,7 @@ export function* buildActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    if (ship.role === TURRET_ROLE || ship.mount?.host.flagship) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js)
+    if (ship.role === TURRET_ROLE || ship.mount?.host.cruiser) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js, crescentview.js)
       const pose = turretPose();
       group.add(pose);
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });

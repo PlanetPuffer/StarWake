@@ -3111,6 +3111,38 @@ const CRUISER_SHOTS = (name, capital, guns) => {
   ];
 };
 
+/** The Crescent in a fresh field, `seconds` after it has come, four wrecks near it: then `body` (its `c`, `local` a point of it in the world), and the camera at `eye` looking at `at` (its own frame). */
+const CRESCENT_FIELD = (n) => [
+  { call: JUMP(n, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor('belt', 4242) }), `!starwake.sim.home`) },
+  { call: `(() => {
+    const sw = starwake, sim = sw.sim, V = sim.player.flight.position.constructor;
+    sim.invincible = true;
+    sim.killAllEnemies();
+    const c = sim.callCrescent(new V(0, 0, -1));
+    if (!c) return 'FAIL: no Crescent';
+    window.__c = c;
+    for (let i = 0; i < 200; i++) sw.advance(1 / 60);
+    for (const at of [[260, 60, -60], [240, -120, 30], [-230, 40, -90]]) {
+      const [e] = sim.spawnGroup('gunboat', new V(...at).applyQuaternion(c.flight.quaternion).add(c.flight.position), 1, undefined, undefined, { side: 'hegemony' });
+      if (e) sim.wakeWreck(e);
+    }
+    return c.wrecks.length + ' wrecks';
+  })()` },
+];
+const CRESCENT_DO = (body, seconds = 0) => ({ call: `(() => { const sw = starwake, sim = sw.sim, c = window.__c, V = sim.player.flight.position.constructor, local = (p) => new V(...p).applyQuaternion(c.flight.quaternion).add(c.flight.position); const on = (s, till = () => false) => { for (let i = 0; i < s * 60 && !till(); i++) sw.advance(1 / 60); }; ${body}; on(${seconds}); return 'ok'; })()` });
+/** The camera held at `eye` by the ship (its own frame) for the next frame. */
+const CRESCENT_EYE = (name, eye, at, fov = 50) => [{ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, c = window.__c, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, local = (p) => new V(...p).applyQuaternion(c.flight.quaternion).add(c.flight.position), camera = sw.gfx.camera;
+  f.position.copy(local(${JSON.stringify(eye)})).addScaledVector(new V(0, 1, 0), 4000); f.velocity.set(0, 0, 0);
+  sw.advance(1 / 60);
+  const eye = local(${JSON.stringify(eye)}), was = camera.onBeforeRender;
+  camera.fov = ${fov}; camera.updateProjectionMatrix();
+  camera.position.copy(eye); camera.quaternion.setFromRotationMatrix(new M().lookAt(eye, local(${JSON.stringify(at)}), new V(0, 1, 0))); camera.updateMatrixWorld(true);
+  for (const id of ['hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  sw.view.crescent.sync(0, 1, eye, sw.gfx.quality);
+  sw.gfx.render();
+  return 'looking';
+})()` }, { shot: name }];
 /** Into a fleet battle for `side` at sector `n`, both fleets out, the HUD off: its cruisers in `window.__of` by design. */
 const CRUISER_BATTLE = (side, n, seconds = 30) => [
   { call: JUMP(n, JSON.stringify({ territory: fillTerritory('rival1', side, side === 'compact' ? 'hegemony' : 'compact'), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival: side === 'compact' ? 'hegemony' : 'compact' }, sectorSeed: SKIES.dark }), 'true') },
@@ -4447,6 +4479,18 @@ export const SCENARIOS = {
       ...CRUISER_SHOTS('VIGIL', 'meridian', [[[70, 60, -190], [10, 10, -70], 40], [[90, 70, 210], [0, 10, 80], 40], [[90, -80, -160], [0, -5, -60], 40]]),
       ...CRUISER_SHOTS('BOMBARD', 'bastion', [[[90, 60, -110], [10, 10, -40], 40], [[20, 150, 30], [0, 0, 20], 45], [[120, 60, 220], [0, 5, 90], 45]]),
       ...CRUISER('bombard-charged', 'BOMBARD', [[60, 110, 90], [0, 10, 0], 45], { charge: 0.9 }),
+    ],
+  },
+  crescent: {
+    describe: "the Crescent, the Bloom's cruiser, in play: its lines out, a wreck in the cradle, going aft, out of the gate awake, a winch off, broken up",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, ...CRESCENT_FIELD(6),
+      CRESCENT_DO('', 5), ...CRESCENT_EYE('1-lines', [330, 90, -300], [30, 0, -60]), ...CRESCENT_EYE('2-from-300', [230, 60, -170], [20, 0, 0], 60),
+      CRESCENT_DO('on(20, () => c.lines.some((l) => l.state === "in" && l.t > 2.2) )'), ...CRESCENT_EYE('3-cradle', [130, 50, -190], [0, 0, -50]),
+      CRESCENT_DO('on(20, () => c.load && c.load.z > 3)'), ...CRESCENT_EYE('4-passage', [190, 40, 60], [0, 0, 60]),
+      CRESCENT_DO('on(20, () => c.load?.raider && c.load.z > 10.5)'), ...CRESCENT_EYE('5-gate', [110, 40, 340], [0, 0, 190]),
+      CRESCENT_DO('for (const n of [0, 2]) { const p = c.vital[n]; sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: "player", life: 1, radius: 0.6 }); }', 2), ...CRESCENT_EYE('6-winches-off', [270, 120, -380], [0, 0, -40]),
+      CRESCENT_DO('for (const p of c.vital) if (p.alive) sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: "player", life: 1, radius: 0.6 })', 6), ...CRESCENT_EYE('7-apart', [480, 120, -260], [0, 0, 0]),
     ],
   },
   'cruisers-battle': {

@@ -1465,6 +1465,14 @@ function wakeAhead() {
   for (const e of wrecks) sim.wakeWreck(e);
 }
 
+/** Debug: the Bloom's cruiser jumps in from the way you face, unless one is here. */
+function callCrescentAhead() {
+  const p = sim.player;
+  if (!p.alive) return;
+  if (sim.callCrescent(forwardOf(p.flight.quaternion, new Vector3()))) hud.debug('CRESCENT INBOUND');
+  else hud.debug(sim.terrain ? 'THE CRESCENT STAYS IN SPACE' : 'THE CRESCENT IS HERE ALREADY');
+}
+
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
 function spawnBossAhead(role) {
   const p = sim.player;
@@ -1781,6 +1789,7 @@ const DEBUG_COMMANDS = {
   battle: debugBattle,
   objective: debugObjective,
   deadShip: debugDeadShip,
+  crescent: callCrescentAhead,
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),

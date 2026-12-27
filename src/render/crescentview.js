@@ -1,0 +1,237 @@
+// The Crescent, the Bloom's cruiser, drawn (the sim's, see sim/crescent.js; its shape gen/warships/crescent.js, stood by
+// warship.js): its winches lit as they hold, its cradle, its bays lifting over red light one after another as a wreck
+// goes aft, and its gate; then what it hauls. A wreck is the ship it was, burnt, one lamp of it still flickering and a
+// little fire on it, and is found from far off by its line: light runs up it to the ship, and a pulsing light stands at
+// its end, never smaller than you can see. A raider just out of the gate leaves a short red trail. Every line, cage and
+// trail is one instanced draw, every light another.
+import * as THREE from 'three';
+import { CRESCENT, DRIFT, passing } from '../gen/warships/crescent.js';
+import { hullPoint } from '../sim/boss.js';
+import { LINE, WRECK_FADE } from '../sim/crescent.js';
+import { driftLeft } from '../sim/wreck.js';
+import { slideIn } from './cruiserfight.js';
+import { want } from './kitbuild.js';
+import { buildShipMesh } from './ships.js';
+import { createWarship } from './warship.js';
+import { createWreckFire } from './wreckfire.js';
+
+const TUBES = 260, LIGHTS = 90;       // drawn at once
+const LINE_WIDE = 0.9, LINE_FAR = 0.0022; // a line's width (units), and the least share of its distance off it is drawn at…
+const END_SIZE = 3.2, END_FAR = 0.0085;   // …and the light's at its end
+const DOTS = 7, DOT_PACE = 0.55;      // the lights that run up a line, and how much of it they pass a second
+const HOOP = 8;                       // a cage's hoops have so many sides
+const TRAIL = 22, TRAIL_EVERY = 0.045, TRAIL_FOR = 2.2; // a raider's red trail: its points, one every so often (s), and how long it is drawn once the raider is clear
+const LAMP_SIZE = 1.1, LAMP_FAR = 0.0032;
+const GREEN = new THREE.Color(0xb6f258), PALE = new THREE.Color(0xf0ffd0), RED = new THREE.Color(0xff4a30), AMBER = new THREE.Color(0xff9a3c);
+/** A wreck's paint: burnt, its own lights out. */
+const ASH = Object.freeze({ body: 0x968f84, accent: 0x7a6452, patch: 0x76706a, metal: 0x807c76, dark: 0x201e1d, glass: 0x08090a, lamp: 0x1a1512, vein: 0x1a1512, fire: 0x120d0a, mark: 0x3a3632, bar: 0x3a3632, glow: 0x3a2a1c });
+const SMALL = [[0.4, [34, -105, -20], 4], [1.3, [38, 72, 42], 4.5], [2.2, [42, 21, 126], 5.5]], LARGE = 9; // the blasts as it dies: when, where (its own frame), how big
+const DRAG = 1 / 15;                  // its pieces' way slows, as the other cruisers'
+const DEPTH = 0.35;                   // a dead ship's own light, faded to this
+
+const Z = new THREE.Vector3(0, 0, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _s = new THREE.Vector3(), _way = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
+
+/** `sim`'s Crescent under `root`, its fire lit by the star at `sun`. `sync(dt, alpha, eye, quality)` each frame. */
+export function createCrescentView(sim, root, effects, sun) {
+  let d = null, time = 0;
+  const wrecks = new Map(), trails = new Map(), burning = [];
+  const glow = () => new THREE.MeshBasicMaterial({ color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
+  const many = (geometry, most, name) => {
+    const mesh = new THREE.InstancedMesh(geometry, glow(), most);
+    for (let i = 0; i < most; i++) mesh.setColorAt(i, GREEN);
+    Object.assign(mesh, { name, count: 0, frustumCulled: false, visible: false });
+    root.add(mesh);
+    return mesh;
+  };
+  const tubes = many(new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true).rotateX(Math.PI / 2), TUBES, 'crescent lines');
+  const lights = many(new THREE.IcosahedronGeometry(0.5, 1), LIGHTS, 'crescent lights');
+  let fire = null;
+
+  /** A length of light from `from` to `to`, seen from `eye`. */
+  function tube(from, to, width, far, color, share, eye) {
+    if (tubes.count >= TUBES) return;
+    const length = _way.copy(to).sub(from).length();
+    if (length < 1e-3) return;
+    const wide = Math.max(width, far * Math.min(eye.distanceTo(from), eye.distanceTo(to)));
+    tubes.setMatrixAt(tubes.count, _m.compose(_s.copy(from).add(to).multiplyScalar(0.5), _q.setFromUnitVectors(Z, _way.divideScalar(length)), _way.set(wide, wide, length)));
+    tubes.setColorAt(tubes.count++, _c.copy(color).multiplyScalar(share));
+  }
+  function light(at, size, far, color, share, eye) {
+    if (lights.count >= LIGHTS) return;
+    const wide = Math.max(size, far * eye.distanceTo(at));
+    lights.setMatrixAt(lights.count, _m.compose(at, _q.identity(), _s.set(wide, wide, wide)));
+    lights.setColorAt(lights.count++, _c.copy(color).multiplyScalar(share));
+  }
+
+  function add(c) {
+    const ship = createWarship(CRESCENT);
+    root.add(ship.object);
+    fire ??= createWreckFire(root, 160, sun);
+    d = { c, ship, prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: c.arrival, streak: null, carry: 0, pieces: null, age: 0, blasts: 0 };
+  }
+
+  /** The ship as the sim has it. */
+  function stand(alpha, dt) {
+    const { c, ship } = d, { object, fittings } = ship;
+    object.position.lerpVectors(d.prevPos, c.flight.position, alpha);
+    object.quaternion.slerpQuaternions(d.prevQuat, c.flight.quaternion, alpha);
+    slideIn(d, object, alpha, effects);
+    for (const p of c.parts) if (!p.alive && !fittings[p.of].gone && (c.alive || c.vital.includes(p))) ship.hurt(p.of);
+    const open = c.load ? passing(c.load.z) : null;
+    for (const [name, f] of Object.entries(fittings)) {
+      if (name.startsWith('passage') || name === 'gate') f.open = open?.[name] ?? 0;
+    }
+    fittings.cradle.open = c.cradle;
+    c.lines.forEach((l, i) => { fittings[`winch-${i + 1}`].heat = !c.alive ? 0 : l.wreck ? 0.75 + 0.25 * Math.sin(time * 6 + i) : 0.35; });
+    for (const p of c.parts) if (p.role === 'pdturret') fittings[p.of].heat = c.alive ? Math.max(0.3, 1 - (sim.time - p.pivots[0].fired) * 1.6) : 0;
+    ship.pose();
+    if (c.alive) return;
+    d.age += dt;
+    while (d.blasts < SMALL.length && d.age >= SMALL[d.blasts][0]) {
+      const [, at, size] = SMALL[d.blasts++];
+      effects.explosion(_a.fromArray(at).applyQuaternion(object.quaternion).add(object.position), size);
+    }
+    if (c.apart) part();
+  }
+
+  /** It comes apart at the roots of its horns. */
+  function part() {
+    const { c, ship } = d, { object } = ship;
+    d.age = 0;
+    d.at = object.position.clone();
+    d.turn = object.quaternion.clone();
+    d.pieces = ship.breakUp();
+    d.pieces.forEach((p, i) => { root.add(p.object); p.axis = new THREE.Vector3(...DRIFT[i].spin).normalize(); p.rate = Math.hypot(...DRIFT[i].spin); });
+    ship.hull.material.userData.u.uFill.value *= DEPTH;
+    for (const at of c.plan.breaks) effects.explosion(_a.fromArray(at).applyQuaternion(d.turn).add(d.at), LARGE);
+  }
+  function adrift(dt) {
+    d.age += dt;
+    d.pieces.forEach((p, i) => {
+      _a.copy(p.at).addScaledVector(_b.fromArray(DRIFT[i].way), driftLeft(1, DRAG, d.age));
+      p.object.position.copy(_a).applyQuaternion(d.turn).add(d.at);
+      p.object.quaternion.copy(d.turn).multiply(_q.setFromAxisAngle(p.axis, p.rate * d.age));
+    });
+  }
+
+  /** Wreck `w`, as it was, burnt. */
+  function wreckOf(w) {
+    const mesh = buildShipMesh(w.plan, { ...w.palette, ...ASH }, { far: true, seed: w.id, builder: w.as.host });
+    mesh.userData.setEngines?.(0);
+    mesh.userData.setGlow?.(0);
+    root.add(mesh);
+    const r = w.radius, stood = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(1, 1, 1) };
+    const at = { w, mesh, stood, born: time, fire: { mesh: stood, wind: new THREE.Vector3(0.2, 0.9, 0.4).normalize(), age: 0, tongues: [{ at: new THREE.Vector3(0.2 * r, 0.25 * r, 0.3 * r), out: new THREE.Vector3(0, 1, 0), long: r * 0.9, seed: (w.id * 0.37) % 1 }], trails: [{ at: new THREE.Vector3(0.2 * r, 0.25 * r, 0.3 * r), long: r * 7, seed: (w.id * 0.61) % 1 }] } };
+    wrecks.set(w.id, at);
+    return at;
+  }
+  function drop(id) {
+    const s = wrecks.get(id);
+    s.mesh.removeFromParent();
+    s.mesh.userData.dispose?.();
+    wrecks.delete(id);
+  }
+
+  /** The cage on wreck `s` once a line has it: two hoops tied along its length, drawn shut over it as it is caught. */
+  function cage(s, close, eye) {
+    const { w, mesh } = s, rx = w.radius * 0.72 * (2.4 - 1.4 * close), ry = w.radius * 0.56 * (2.4 - 1.4 * close), share = 0.75 + 0.25 * Math.sin(time * 5 + w.id);
+    const at = (z, n, out) => { const a = (n / HOOP) * 2 * Math.PI + 0.2; return out.set(Math.cos(a) * rx, Math.sin(a) * ry, z).applyQuaternion(mesh.quaternion).add(mesh.position); };
+    const ends = [-0.45 * w.radius, 0.45 * w.radius];
+    for (const z of ends) for (let n = 0; n < HOOP; n++) tube(at(z, n, _u), at(z, n + 1, _v), 0.55, 0.0011, GREEN, share, eye);
+    for (let n = 0; n < HOOP; n += 2) tube(at(ends[0], n, _u), at(ends[1], n, _v), 0.35, 0.0008, GREEN, share * 0.8, eye);
+  }
+
+  function haul(alpha, dt, eye) {
+    const { c, ship } = d;
+    for (const id of [...wrecks.keys()]) if (!c.wrecks.some((w) => w.id === id)) drop(id);
+    for (const w of c.wrecks) {
+      const s = wrecks.get(w.id) ?? wreckOf(w), line = c.lines.find((l) => l.wreck === w);
+      s.mesh.position.copy(w.pos).addScaledVector(line || c.load?.wreck === w ? c.flight.velocity : w.vel, (alpha - 1) / 60);
+      s.mesh.quaternion.copy(w.quaternion);
+      const gone = w.husk ? 1 : Math.min(1, w.left / WRECK_FADE);
+      s.mesh.scale.setScalar(gone);
+      s.mesh.visible = c.arrival <= 0;
+      if (!s.mesh.visible) continue;
+      s.stood.position.copy(s.mesh.position);
+      s.stood.quaternion.copy(s.mesh.quaternion);
+      s.fire.age += dt;
+      if (gone === 1) burning.push(s.fire);
+      const flick = Math.sin(time * 23 + w.id) + Math.sin(time * 9.1 + w.id * 3) > -0.5 ? 1 : 0.15;
+      light(_a.set(0, w.radius * 0.35, w.radius * 0.2).applyQuaternion(s.mesh.quaternion).add(s.mesh.position), LAMP_SIZE, LAMP_FAR, AMBER, flick * gone, eye);
+      if (!line) {
+        if (c.load?.wreck === w) cage(s, 1, eye);
+        continue;
+      }
+      _a.copy(line.mouth).applyQuaternion(ship.object.quaternion).add(ship.object.position);
+      const out = line.state === 'out' ? Math.min(1, line.t / LINE.out) : 1;
+      _b.copy(s.mesh.position).sub(_a).multiplyScalar(out).add(_a);
+      const from = _a.clone(), end = _b.clone();
+      tube(from, end, LINE_WIDE, LINE_FAR, GREEN, 0.8, eye);
+      if (out === 1) {
+        for (let i = 0; i < DOTS; i++) { // light runs up it to the ship
+          const k = 1 - ((i / DOTS + time * DOT_PACE) % 1);
+          light(_a.lerpVectors(from, end, k), LINE_WIDE * 2.4, LINE_FAR * 2.2, PALE, 0.9, eye);
+        }
+        cage(s, line.state === 'haul' ? Math.min(1, line.t / 0.6) : 1, eye);
+      }
+      const beat = 0.55 + 0.45 * Math.sin(time * 7 + w.id);
+      if (out < 1 || eye.distanceTo(end) > 90) light(end, END_SIZE * (0.8 + 0.4 * beat), END_FAR * (0.75 + 0.5 * beat), GREEN, 0.5 + 0.5 * beat, eye); // it would hide a wreck you are by
+    }
+  }
+
+  /** The red trail of each raider in its gate or just clear of it. */
+  function trail(eye) {
+    for (const e of d.c.raiders) {
+      let t = trails.get(e);
+      if (!t) trails.set(e, (t = { points: [], next: 0, clear: null }));
+      if (!e.onStrip) t.clear ??= time;
+      if (e.alive && (t.clear === null || time - t.clear < TRAIL_FOR) && time >= t.next) {
+        t.next = time + TRAIL_EVERY;
+        t.points.unshift(e.flight.position.clone());
+      } else if (time >= t.next) { t.next = time + TRAIL_EVERY; t.points.pop(); }
+      if (t.points.length > TRAIL) t.points.pop();
+      for (let i = 0; i < t.points.length - 1; i++) {
+        const k = 1 - i / TRAIL;
+        tube(t.points[i], t.points[i + 1], 0.6 + 2.2 * k, 0.0016 * k + 0.0006, RED, 0.9 * k * k, eye);
+      }
+      if (e.alive && t.points.length && (t.clear === null || time - t.clear < TRAIL_FOR)) light(e.flight.position, 3, 0.005, RED, 0.7, eye);
+    }
+  }
+
+  return {
+    /** The one that is here, its `ship` as warship.js stands it, or null. */
+    get shown() { return d; },
+    /** Its shape is made ahead, a slice at a time, for a sector it comes to. */
+    ready() { want({ warship: CRESCENT }, true); },
+    beforeStep() {
+      if (!d) return;
+      d.prevPos.copy(d.c.flight.position);
+      d.prevQuat.copy(d.c.flight.quaternion);
+      d.prevArrival = d.c.arrival;
+    },
+    sync(dt, alpha, eye, quality) {
+      if (!d) { if (!sim.crescent) return; add(sim.crescent); }
+      time += dt;
+      tubes.count = lights.count = 0;
+      burning.length = 0;
+      if (d.pieces) adrift(dt);
+      else stand(alpha, dt);
+      haul(alpha, dt, eye);
+      trail(eye);
+      d.ship.update(dt);
+      burning.push(...d.ship.fires);
+      fire.sync(burning, time, quality);
+      for (const m of [tubes, lights]) {
+        m.visible = m.count > 0;
+        m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
+      }
+    },
+    dispose() {
+      for (const id of [...wrecks.keys()]) drop(id);
+      d?.ship.dispose();
+      fire?.dispose();
+      for (const m of [tubes, lights]) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose(); }
+    },
+  };
+}

@@ -28,6 +28,7 @@ import { createSnareView } from './snare.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
 import { createCruiserFight } from './cruiserfight.js';
+import { createCrescentView } from './crescentview.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
@@ -189,6 +190,7 @@ export function* buildView(sim, gfx, base = null) {
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
   if (deadShip) yield* deadShip.build(gfx);
   const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
+  const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
   const lostPods = createLostPods(root);
@@ -300,6 +302,7 @@ export function* buildView(sim, gfx, base = null) {
     crewLook.sync(dt, sim.capitals, camera.position);
     cruiserFight.sync(dt, alpha, camera.position);
     cruisers.update(dt, time, gfx.quality, camera.position);
+    crescent.sync(dt, alpha, camera.position, gfx.quality);
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
     drawWake(alpha);
@@ -351,6 +354,7 @@ export function* buildView(sim, gfx, base = null) {
     scene,
     effects,
     cruisers,
+    crescent,
     poseOf,
     /** On screen from now on, in place of the view that was. */
     enter() {
@@ -385,6 +389,7 @@ export function* buildView(sim, gfx, base = null) {
       capitals.beforeStep();
       guards.beforeStep();
       cruiserFight.beforeStep();
+      crescent.beforeStep();
     },
     /**
      * Out of this sector by a jump, for good (the next sector builds a new view): the sim stands still and is read no
@@ -433,6 +438,7 @@ export function* buildView(sim, gfx, base = null) {
       capitals.dispose();
       capitalFight.dispose();
       cruiserFight.dispose();
+      crescent.dispose();
       cruisers.dispose();
       guards.dispose();
       crewLook.dispose();
