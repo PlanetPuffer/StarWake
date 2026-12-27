@@ -90,8 +90,8 @@ export const OBJECTIVES = Object.freeze({
   // The standoff (standoff.js), the story's third, likewise, but that your squadron flies it with you.
   standoff: Object.freeze({
     share: 0, wingOdds: 0, wing: 3,
-    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 10 }) }),
-    wingField: 1,
+    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 8 }) }),
+    wingField: 3,
     found: (t) => t.kind === 'open',
     won: null, lost: null,
   }),

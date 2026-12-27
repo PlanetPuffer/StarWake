@@ -39,7 +39,7 @@ const STINGS = Object.freeze({ dart: 1, gunboat: 0.6, frigate: 3 });
  * A rogue's hit angers the ship it lands on by its damage (as in the first sector), in its kind's share, over `temper`; that cools by `cools` a
  * second once it has gone `after` (s) unhit, so a bad start can be mended. An object so that tests/tools/storyfight.mjs can try others.
  */
-export const ANGER = { temper: 2100, cools: 0.003, after: 6 };
+export const ANGER = { temper: 2150, cools: 0.003, after: 6 };
 /** Its officer speaks as its anger passes each of these, once each. */
 export const WARNS = Object.freeze([0.5, 0.75]);
 
@@ -55,6 +55,8 @@ export const STRIKES = Object.freeze([
   { at: 98, groups: [{ to: 'near', role: 'gunboat', count: 2, hunt: 2 }, { to: 'far', role: 'strafer', count: 1, hunt: 1 }, { to: 'near', role: 'rammer', count: 2, hunt: 2 }] },
   { at: 115, groups: [{ to: 'hot', role: 'frigate', count: 1 }, { to: 'cool', role: 'frigate', count: 1, hunt: 1 }, { to: 'cool', role: 'gunboat', count: 1 }, { to: 'hot', role: 'dart', count: 3 }, { to: 'near', role: 'rammer', count: 2, hunt: 2 }] },
 ]);
+/** So many hunt you at once: fewer than in the first two (storystrikes.js), or they fill the field round a pilot who does nothing and spare the ships. */
+const HUNTED = 2;
 /** They jump in this far out from the ship they come for. */
 export const STRIKE_RANGE = Object.freeze([650, 780]);
 /**
@@ -141,7 +143,7 @@ export const standoffMission = (strikes) => ({
  * `io.emit` an event, `io.flee(ship)` a rogue away for good, `io.spawn(role, count, position, at)` a group of them jumped in facing `at`.
  */
 export function createStandoff(sim, { lay, caps, emit, flee, spawn }) {
-  const m = sim.mission, scatter = createScatter(sim, flee), hunt = createHunt(), said = new Set(), away = [];
+  const m = sim.mission, scatter = createScatter(sim, flee), hunt = createHunt(null, HUNTED), said = new Set(), away = [];
   const queue = []; // the groups due and not yet in
   const roles = new Map(); // what each rogue is, by its id: a shot outlives who fired it
   /** `what` is said, once a fight: `about` the ship whose officer a line may be, `first` the side that speaks before the other, `after` (s) from now, each `apart` from the last. */
