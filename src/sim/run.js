@@ -24,7 +24,7 @@ import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, m
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { offerStory } from './storycard.js';
-import { grafted } from './storyrelics.js';
+import { crewsMend } from './storyrelics.js';
 import { bankVoyage, dronesTame, launchVoyage, roadLit, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
@@ -150,8 +150,7 @@ const routePlanet = (run) => run.planet && !isBaseFight(run.mix);
  * (see offerDuels), which `log`, the pilot log of the sector just flown (the sim's `pilotLog`), is asked about: a mate
  * downed in it is fit no longer. `homeNow` is your capital after that sector (homeAfter): how often it comes, and lost, never,
  * nor a battle to fly it in. `voyage` is the story after that sector (voyageAfter): its chapter's sector may stand in for a card (storycard.js offerStory).
- * Redrawn with the gate key (storyrelics.js redraw), every card is drawn anew from the same odds, but for the ones that are owed. With the graft
- * (storyrelics.js graft) one card's twist is on another.
+ * Redrawn with the gate key (storyrelics.js redraw), every card is drawn anew from the same odds, but for the ones that are owed.
  */
 export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, voyage = run.voyage) {
   const k = run.sector + 1;
@@ -197,7 +196,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, 
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses, odds));
   const placed = keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log));
-  return grafted(run, k, offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage }));
+  return offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage });
 }
 
 /**
@@ -1145,6 +1144,7 @@ export function foldLeg(run, sim, leg) {
         job: w.job, called: w.called, built: w.built, gun: w.gun, // a called side fighter's (see abilities.js CALLS)
         pilot: w.mate ? trusting(w.mate, sim.pilotLog) : null, // a squadron mate's who they are (see squadron.js)
       })),
+      ...(crewsMend(run.voyage) && { crews: sim.wreckCrews?.gave() ?? run.carry?.crews }), // the ground has none, and the orbit after it remembers
       ...(sim.snare && { survivors: sim.survivors() }), // a jump trap's fighters left alive, waiting in the sector
       // A spore call whose creatures were all shot down is over.
       beacon: sim.beacon && !(sim.beacon.spore && !sim.wing.some((w) => w.spore && w.alive)) ? { ...sim.beacon } : null,
@@ -1159,7 +1159,8 @@ export function foldLeg(run, sim, leg) {
  * among them not met yet (`due`) and whether its forced flight has flown; null when the run meets none. Its `squadron`: the run's mates but those downed this
  * run (see squadron.js; the world flies them in a squadron sector), its `hires` those who may still be hired (see
  * createRun). Its `radio`: see airOf. Its `voyage`, where the story has something in it: see voyage.js voyageHere;
- * `lit`, with the story's first chapter done: the gates' beacons burn (drawn only); `tame`, with its second: the repair drones stay by you (likewise).
+ * `lit`, with the story's first chapter done: its gates are lit and mend you as you pass (litgate.js); `tame`, with its second: the repair drones stay by you (drawn and spoken of);
+ * `mends`, with the wreck drones fitted: they come and mend you (wreckcrews.js). `said`: what the comms have told of those two this run.
  */
 export function sectorOptions(run, { biome = null, walker = null } = {}) {
   const seed = run.sectorSeed, voyage = voyageHere(run);
@@ -1192,6 +1193,8 @@ export function sectorOptions(run, { biome = null, walker = null } = {}) {
       ...(voyage && { voyage }),
       ...(roadLit(run.voyage) && { lit: true }),
       ...(dronesTame(run.voyage) && { tame: true }),
+      ...(crewsMend(run.voyage) && { mends: true }),
+      ...(run.voyage?.said && { said: run.voyage.said }),
     },
     surface,
   };

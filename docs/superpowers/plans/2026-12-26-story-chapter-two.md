@@ -11,7 +11,7 @@ Spec: `docs/superpowers/specs/2026-12-23-starwake-story-design.md`, Parts 3, 4 a
 | 4 | Drawn: the plates, the light along the seams, the drones at the wound and round your ship | `render/livinghull.js`, `render/drones.js` |
 | 5 | The drones in every wreck field, from the first run: they scatter from you, and after the chapter stay | `render/drones.js`, `view.js`; the run hands the sim `tame`, which nothing in the fight reads |
 | 6 | Its lines on the radio, in place of others; Encounters | `sim/voices/*`, `voyagewords.js` |
-| 7 | The graft: once a run, a card's twist goes to another card | `storyrelics.js`, `run.js`, `ui/route.js` |
+| 7 | The relic: a wreck's drones come and mend you (first built as the graft, a twist moved to another card; the owner turned that down) | `wreckcrews.js`, `mending.js`, `storyrelics.js`, `render/drones.js` |
+| 8 | No beacon at the gates; the light round a gate, which mends 5% | `litgate.js`, `render/gate.js` |
 
-Traps: a view's shapes are built before it is on screen; what the graft moved is part of the run's saved state, or a reload
-deals the first cards again; a drone is never in the sim, so that nothing can take it for a target.
+Traps: a view's shapes are built before it is on screen; a drone is never in the sim, so that nothing can take it for a target.

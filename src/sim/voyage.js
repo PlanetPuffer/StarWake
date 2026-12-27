@@ -68,7 +68,7 @@ export const chapterOpen = (n, { rank, done }, out = CHAPTERS_OUT) => n <= out &
 /** The chapter whose sector waits to be flown (1 the first): the one open and heard to its last recording, or null. */
 export const chapterDue = (voyage, out = CHAPTERS_OUT) => (voyage && voyage.heard >= EACH * (voyage.done + 1) && chapterOpen(voyage.done + 1, voyage, out) ? voyage.done + 1 : null);
 
-/** Whether the road is lit again in `voyage`: the first chapter done. */
+/** Whether the first beacon is lit in `voyage`: the first chapter done. */
 export const roadLit = (voyage) => (voyage?.done ?? 0) >= 1;
 /** Whether the repair drones know you for a friend in `voyage`: the second done, the living hull's wound shut. */
 export const dronesTame = (voyage) => (voyage?.done ?? 0) >= 2;
@@ -104,8 +104,10 @@ const SECTORS = ['beacon', 'wound'];
 export function voyageAfter({ voyage: had, sector }, sim) {
   const now = sim.voyage, due = chapterDue(had);
   const voyage = due !== null && sim.mission?.won === true && sim.mission.kind === SECTORS[due - 1] ? { ...had, done: due } : had;
-  if (!voyage || !now) return voyage ?? null;
-  const next = { ...voyage, waiting: [...now.waiting] };
+  if (!voyage) return null;
+  const on = sim.said?.length > 0 ? { ...voyage, said: [...sim.said] } : voyage;
+  if (!now) return on;
+  const next = { ...on, waiting: [...now.waiting] };
   return now.opened ? { ...next, heard: voyage.heard + 1, opened: voyage.opened + 1, openedIn: sector } : next;
 }
 

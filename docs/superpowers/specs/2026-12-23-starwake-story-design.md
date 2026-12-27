@@ -26,7 +26,7 @@ hull, the helpers are repair drones that grew, and the mountain is a great wreck
 | Chapter | Rank | What you learn | Its sector | Its relic |
 |---|---|---|---|---|
 | 1. The long road | 2 | One people, one ship, a gate a year behind it | The first beacon | The gate key |
-| 2. The living hull | 4 | The hull was grown, and taught to mend | The wound | The graft |
+| 2. The living hull | 4 | The hull was grown, and taught to mend | The wound | The wreck drones |
 | 3. The split | 6 | Both navies said the same words | Two halves | The shipwright's tag |
 | 4. The last watch | 8 | The war fed the hull, and it took us in | The last beacon | The old chart |
 | 5. Starwake | 10 | It is still looking for its crew | Starwake | The berth, and the ship |
@@ -94,7 +94,7 @@ objective fails and you live, the run goes on.
 gate, and docks. The last attack comes while the reactor starts: lights climb the tower, ring by ring, for 30 seconds, so the tower
 itself is the progress bar. Then it fires: one column of light from edge to edge of the sector, the screen brightens for a moment,
 and the gate opens beside it, the way out. Far off a second beacon answers, then a third, thin lines on the sky. Each wakes the
-next, which is why every gate you meet afterwards has a lit one.
+next, which is why every gate you meet afterwards has a light round it.
 
 **The wound, in 2.** The hull drifts where the station would stand, 200 across: plates that lap over one another, seams that glow,
 and a tear across it as wide as a hangar. It closes from its ends to its middle over the defend's 150 seconds, so it is the timer.
@@ -122,14 +122,14 @@ closed to you.
 
 ### The relics
 
-*(Owner)* A piece of the Starwake that cannot be bought; one fitted at a time; changes how you play, adds no power. *(Ruling)* A
-row of its own in Loadout, for any ship, the Starwake too. None touches a ship's numbers, an enemy's or what a twist pays, so
-the difficulty limits do not see them.
+*(Owner)* A piece of the Starwake that cannot be bought; one fitted at a time; changes how you play. *(Ruling)* A
+row of its own in Loadout, for any ship, the Starwake too. It was to add no power; the owner has since made the second one mend
+your hull (27 December), so that one does. The others touch no number. The difficulty limits fly with none fitted.
 
-| Relic | Its rule | Why it is no stronger |
+| Relic | Its rule | What it is worth |
 |---|---|---|
 | The gate key | Once a run, redraw your route cards | The new cards come from the same odds. The run saves that it redrew, or the seed would deal the same cards again |
-| The graft | Once a run, move a card's twist to another card | Its danger and its pay move together. Only between plain sectors: never onto a planet, raid, battle, duel or objective, which have none today |
+| The wreck drones | Drones at a wreck come to your ship and mend its hull | *(Owner, 27 December, in place of the graft, which moved a sector's twist: "small repair drones can be found on wrecks that come heal you".)* It is stronger, by the owner's word: @D@. Built note "The gate's light and the wreck drones" has its figures |
 | The shipwright's tag | Once a run, change ship on the route screen | Your share of damage goes with you, and the ship must be yours |
 | The old chart | Each card shows what kinds of sector lie behind it | It shows, it does not change; the seed has already fixed them. All but duels, which hang on who is left in your wing, so it leaves those out |
 | The berth | Begin a run at sector 4 | The first three sectors pay nothing: no credits, no standing, and no part in the run's weight in the war, which today goes by the sector you reach |
@@ -138,11 +138,12 @@ the difficulty limits do not see them.
 
 *(Owner)* "It needs to be well integrated within the game. For each chapter, are we building anything in the game?" Yes, for each.
 *(Ruling)* **Every chapter puts one thing into ordinary runs. It is there from the first run, unexplained; the chapter explains
-it; and finishing the chapter changes it for good.** None adds a word to the screen, a target, a danger or any strength.
+it; and finishing the chapter changes it for good.** None adds a target or a danger. *(Owner, 27
+December)* Two make you a little stronger: the first chapter done, a gate mends 5% of your hull; the second gives the wreck drones.
 
 | Chapter | There from the first run | After the chapter | Made of | Where |
 |---|---|---|---|---|
-| 1 | A dead gate beacon beside every warp gate, 90 tall, half as tall again as the gate is wide | It is lit in every sector, and fires its column as the gate opens | One model and one column of light, drawn only, as the gate is; it comes with the gate, on the side clear of rocks | Every gate |
+| 1 | Nothing *(Owner, 27 December, of a beacon beside every gate: "I don't like to have that beacon, it's visual annoyance")* | A ring of light runs round each gate as it opens, and going through it mends 5% of your hull *(Owner: "Yes ring of light is good. Also make it so user gains a small hull repair 5% of total hull")* | The gate's own ring and struts, nothing beside it | Every gate |
 | 1 | | The old road, a faint line behind the front on the war map | One line in the map's drawing (`ui/warmap.js`) | The route screen and the War tab |
 | 2 | Repair drones: up to 8 at work on one wreck, with sparks. They scatter when you come within 150 | They stay, and turn their lights to you | One instanced draw; they move by formula, not by a pilot. Shots pass through them | Wreck fields |
 | 3 | The two oldest wrecks of the war, one of each navy, locked nose to nose | A white marker light burns over them | Two of the game's own hulks, placed clear of the rocks and each in its navy's paint (hulks are all one grey today) | One sector in six in a navy's space, so in about half of all runs |
@@ -455,14 +456,9 @@ and the gate key are its second half, below.
 
 ### PR 3, second half: what the chapter leaves behind
 
-- **A gate beacon at every warp gate** (`render/gatebeacon.js`), dead until the chapter is done, then lit from the next sector
-  on: its lights climb in 0.7 s as the gate opens and its column fires. It stands 62 to one side of the gate, all of it inside the
-  room any gate is found with, on the side clearer of rocks and of the ground. *(Ruling: none beside a warp hole, a duel's way
-  out or a jump trap's tear: those are not the road's.)*
-- **Quieter than the first**: a sixth as long, half as wide, about a third as bright once it has fired, and the picture as a
-  whole does not brighten. Three draws, only while the gate is open. It is made with the view and drawn once unseen, so the gate
-  opens without a frame lost; its shapes are made once a visit to the page.
-- **The run tells the sim `lit`** (`voyage.js roadLit`), which only the radio and what is drawn read.
+- **A gate beacon at every warp gate** was built here, and taken out in PR 4 on the owner's word: see "The gate's light and the
+  wreck drones".
+- **The run tells the sim `lit`** (`voyage.js roadLit`).
 - **The old road** is one faint warm line on the war map, under everything but the ground, the same whoever you fly for and
   wherever the front stands.
 - **On the radio**: three lines a squadmate may say as a sector is cleared and one a rival may meet you with, all in place of
@@ -473,7 +469,7 @@ and the gate key are its second half, below.
 - **The gate key** is a button under the warp shop, gone once used. The run keeps the sector it redrew, and `routeCards`
   draws that sector's cards from streams of their own; the sector after deals as if nothing had happened. What is owed (the
   story's card, a planet or battle overdue) and an attack on your base stay. It has no number key *(Ruling: none could be spared)*.
-- **The sound** as the first beacon fires is still a capital's departure; the others are heard only as the gate's chime.
+- **The sound** as the first beacon fires is still a capital's departure; every gate has only its own chime.
 
 ### PR 4: chapter 2, the wound
 
@@ -498,9 +494,37 @@ The plan is `docs/superpowers/plans/2026-12-26-story-chapter-two.md`.
 - **On the radio**: a named pilot beside you as the drones first mend them, the Reaver as it arrives if you fly alone, and three
   lines on entering a wreck field and one of a rival's once they are tame, all in place of others. **Encounters**: the leech's entry
   says what it was.
-- **The graft** has a button under the warp shop for every move there is, "Elite pack: from 1 to 2", gone once one is made. The run
-  keeps the sector and the two places, so the cards are dealt so however often they are asked for. The boss odds were drawn
-  before it and stay with their card.
+- **Its relic was the graft**, which moved a sector's twist to another card. The owner turned it down before it was merged; what
+  took its place is below.
+
+### PR 4, second half: the gate's light and the wreck drones
+
+The owner read how each chapter plays (27 December): no beacon at the gates ("visual annoyance"), and "Relic should be small repair
+drones can be found on wrecks that come heal you. No need to move a sectors twist." Then, of a light round the gate: "Yes ring of
+light is good. Also make it so user gains a small hull repair 5% of total hull."
+
+- **The gate beacons are gone**, before and after the chapter; so is their column. The first beacon keeps its own sector
+  (`render/firstbeacon.js`), and the old road its line on the war map.
+- **The gate's light** (`render/gate.js`): with the chapter done, from the next sector on, a warm light runs once round the gate's
+  ring as it opens, 2.2 s, and leaves the six struts it passes warm. The ring stays its own colour and the picture is no brighter
+  *(Ruling: warm light mixed into the bright ring only turned it white, so the struts keep it)*. None at a warp hole, a duel's
+  way out or a jump trap's tear.
+- **It mends 5% of your whole hull, once a gate** (`sim/litgate.js`), over the last second of the way in, from 90 off its middle to
+  30, so the hull bar is seen to climb before the tunnel hides it *(Ruling)*. It is on top of what a warp mends. It is part of
+  the chapter, so nothing is fitted; no wingman gets any. Every ship gets 5% of its own full hull; a fused ship's flesh and the
+  shield are left alone, since they mend by themselves, and the Starwake's own mending goes on beside it. The sim holds what a gate has given,
+  and a run is never saved mid-way (a reload ends it), so it cannot be had twice.
+- **The wreck drones** (`sim/wreckcrews.js`), the second relic: hurt, unhit for 4 s and within 150 of a wreck, four of its crew leave
+  it, take 2 s to reach you and mend 1.2% of the hull a second, as at the wound (`sim/mending.js`, shared). They follow you to 260
+  from the wreck. A hit sends them back, and they may come again. One crew mends 15% of the hull a sector, all its
+  legs together, then stays home; one crew comes at a time. Hull only.
+- **Drones at a hull are smaller than at a wreck**, at the living hull too, so that they hide neither your ship nor the crosshair.
+- **You alone are mended** *(Ruling: a crew has one ship's worth to give, and sharing it out would need a rule on the screen)*.
+- **What tells you**: the drones and their sparks on your hull, the hull bar climbing, and one line in the comms the first time in
+  a run; the gate's is a second line under "Warp gate open", the first time you are hurt as one opens. The run remembers what was said.
+- **Old saves**: one with the graft fitted has the wreck drones in its place.
+- **Balance**. The difficulty limits fly with no story done: the fights are the same to the last bit as before it (`simtrace.mjs`).
+  Measured by `tests/tools/storygifts.mjs`, @M@
 
 ### PR 7, step 1: the ship's model
 

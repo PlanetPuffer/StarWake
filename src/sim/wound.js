@@ -6,6 +6,7 @@
 import { Vector3 } from 'three';
 import { HULL_REACH } from '../gen/hullplan.js';
 import { DEFEND_TIME, STATION_STEPS, planDefend } from './defend.js';
+import { createMending } from './mending.js';
 import { createScatter } from './scatter.js';
 
 /** The hull's health as so many of a defend's station's, which has guns and a wing by it (tests/tools/escorts.mjs). */
@@ -19,11 +20,8 @@ const START_ROUND = 1.7;
 /** The Reaver's group, the last attack's. */
 const REAVER = Object.freeze({ role: 'reaver', count: 1, side: 'rogue' });
 
-/**
- * Its drones mend a ship of yours this near the hull's middle: this share of its whole hull a second, once it has gone so
- * long unhit. A run in to it is worth a third of a hull in half a minute, and nothing under fire.
- */
-export const MEND_REACH = HULL_REACH + 90, MEND_RATE = 0.012, MEND_AFTER = 4;
+/** Its drones mend a ship of yours this near the hull's middle (mending.js): a run in to it is worth a third of a hull in half a minute, and nothing under fire. */
+export const MEND_REACH = HULL_REACH + 90;
 const AGAIN = 40; // and it is told of a ship once in so long
 
 /** Whole, its light runs out for this long before the gate opens. */
@@ -58,16 +56,13 @@ export function createWound(sim, { emit, flee }) {
   const m = sim.mission, scatter = createScatter(sim, flee), seen = new Map();
   /** `ship`, if it is near and hurt and has been left alone, a step mended. */
   function mend(ship, dt) {
-    const d = ship.dmg, had = seen.get(ship.id) ?? { left: Infinity, quiet: MEND_AFTER, told: -Infinity }, left = d.hull + d.shield + d.flesh;
-    had.quiet = left < had.left - 1e-6 ? 0 : had.quiet + dt;
+    const d = ship.dmg, had = seen.get(ship.id) ?? { hull: createMending(ship), told: -Infinity }, calm = had.hull.calm(dt);
     seen.set(ship.id, had);
-    if (d.hull < d.hullMax && had.quiet >= MEND_AFTER && ship.flight.position.distanceTo(sim.station.flight.position) <= MEND_REACH) {
-      d.hull = Math.min(d.hullMax, d.hull + MEND_RATE * d.hullMax * dt);
-      m.mending.push(ship.id);
-      if (sim.time - had.told > AGAIN) emit({ type: 'droneMend', id: ship.id });
-      had.told = sim.time;
-    }
-    had.left = d.hull + d.shield + d.flesh;
+    if (!calm || d.hull >= d.hullMax || ship.flight.position.distanceTo(sim.station.flight.position) > MEND_REACH) return;
+    had.hull.mend(dt);
+    m.mending.push(ship.id);
+    if (sim.time - had.told > AGAIN) emit({ type: 'droneMend', id: ship.id });
+    had.told = sim.time;
   }
   return {
     step(dt) {
