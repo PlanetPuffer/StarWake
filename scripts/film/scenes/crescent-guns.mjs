@@ -24,16 +24,17 @@ export const SCENES = {
     fly(u) { clear(); f.throttle = 0.45; steer(its(-60 - 60 * u, 40, 40 - 160 * u), 0.05); },
   },
   thorns: {
-    seconds: 8.5, seat: true, words: 'A horn lights from root to tip: thorns, in a flat row',
+    seconds: 5.8, seat: true, words: 'A horn lights from root to tip: thorns, in a flat row',
     set() { stage(4); laid = been = 0; till(FLANK, 0.02); },
     fly() {
       clear();
       if (c.thorns.aim && !been) been = 1;
       if (been) laid += 1 / 60;
       const away = laid > 0 && laid < 1.8;
-      f.throttle = away ? 1 : 0;
-      sw.input.boost = away;
-      steer(away ? its(-330, 70, 330) : its(0, 30, 20), away ? 0.1 : 0.06);
+      const round = laid > 0.4; // its nose off the hull first, then away
+      f.throttle = away && round ? 1 : 0;
+      sw.input.boost = away && round;
+      steer(away ? its(-460, 30, 330) : its(0, 50, 0), away ? 0.12 : 0.05);
     },
   },
   row: {

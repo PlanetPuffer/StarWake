@@ -29,7 +29,7 @@ false })`), but `render/warship.js` never asks for it: worth adding only if `gpu
 | | |
 |---|---|
 | Size | 365 long, 155 wide, 342 tall; `UNIT` 21; forward -z, up +y, places below in the world's units |
-| Triangles | 19,600 (the Vigil 19,400); 16,200 far off |
+| Triangles | 23,400 (19,600 before its defences; the Vigil 19,400) |
 | How light it reads | half of it over 39 on a rose sky, 38 blue, 34 dark: passes |
 
 | Moving part | Place | What moves it |

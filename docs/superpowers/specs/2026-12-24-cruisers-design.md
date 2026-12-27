@@ -415,7 +415,7 @@ conversion"). Where this page and `docs/mockups/bloom-cruiser/README.md` differ,
 
 **The numbers settled:**
 
-- **Four raiders, not six, and a wave seven tenths its size** (`IN_ALL` in `crescent.js`, `CRESCENT_WAVE` in `run.js`), with no elite lead and none of the
+- **Four raiders, not six, and a wave seven tenths its size** (0.65 since build 5) (`IN_ALL` in `crescent.js`, `CRESCENT_WAVE` in `run.js`), with no elite lead and none of the
   ships a boss-less last wave adds. With six and the wave at its plain size, an incursion's step into a boss-less sector came to 1.28 to 1.32
   where 1.23 is allowed. Now it is 1.16 at most, and that sector weighs what it did before the Crescent (attrition 1.78, 1.81 and 1.89 of the
   reference against 1.80, 1.83 and 1.90). No band was moved.
@@ -449,3 +449,38 @@ goes for it first, the step would be 1.45 to 1.49. The flown fights are why the 
 same run: 6.7 and 2.0; budget 12). In the step it adds 0.02 ms to a sector's 0.04, a tenth of the busiest boss's fight.
 
 **It comes in clear of every body**, a little round from the way it is called where one lies there; a raider in its gate holds its fire until it is clear.
+
+## Build 5: the Crescent's defences (`crescent-guns`, 2026-12-26)
+
+The owner, on its film: "Crescent is good as it is, but it can't really defend itself right? Should we add some defenses to it." How it looks,
+hauls and wakes stays. It had two fixed spitters, of which 0.5 to 0.7 bore on a place near it on average, and none on half of all places.
+`npm run shot -- crescent-guns`, `npm run film -- crescent-guns <out>`; the plan is `docs/superpowers/plans/2026-12-26-crescent-guns.md`.
+
+| File | What it holds |
+|---|---|
+| `src/gen/warships/crescent.js`, `crescentkit.js`, `src/gen/crescentplan.js` | Six spitters that turn (two at the stern, two on each horn's flanks), nine thorns a horn |
+| `src/sim/crescentthorns.js` | The thorns' rules (`THORN`); `src/sim/crescent.js` steps them, `src/sim/wing.js` has a squadmate dodge them |
+| `src/render/crescentview.js`, `src/audio/crescent.js` | Barrels as the sim turns them, the light along a horn, two sounds |
+| `tests/crescentguns.test.js` | What bears where, the warning and the throw, a silent horn, no safe place, muzzles where they are drawn |
+
+- **Spitters:** 2.3 bear on a place near it on average; at 140 and 250 off, two or more on at least 93 places in 100 and one on all. Each fires every
+  2.6 s (1.15 before). Two shot off one flank leave that side one at most.
+- **Thorns:** every 7 s at the least, 0.9 s for the light to run up the horn and 0.35 s held, nine thorns of 8 at 210 a second, within 500. They close on one
+  place in a row 44 wide, so one or two land. The aim is laid as the light reaches the tip: a turn worth 9 units a second across the row leaves
+  them; along it, about 20. A horn with both winches off is silent, and so is one its own hull hides you from.
+- **What made room:** the wave it leads, from 0.7 of its size to 0.65. The raiders (four) and every band stand as they were.
+- **Broken first** (the reckoning the model does not use), an incursion's worst sector read by `incursion` comes to 2.27 of the reference (Compact) and 2.43
+  (Hegemony), against 2.28 and 2.43 before.
+- **The model counts its thorns on the strict side:** `barb`'s share of nine is near two, where one is usual.
+
+**The wave flown** (`crescentfight`, as above, 60 fights a cell; won in 100, before in brackets):
+
+| Pilot | Sector 3, Compact | Hegemony | Sector 6, Compact | Hegemony | Sector 10, Compact | Hegemony |
+|---|---|---|---|---|---|---|
+| Weak | 83 (87) | 85 (88) | 62 (62) | 60 (58) | 65 (57) | 58 (58) |
+| Average | 98 (98) | 95 (93) | 92 (92) | 88 (92) | 93 (90) | 88 (83) |
+| Good | 100 (98) | 100 (100) | 100 (100) | 100 (100) | 100 (100) | 100 (98) |
+
+**Harm from the ship itself, a fight** (its spitters, and now its thorns 2 to 11 of it): weak 178 to 292 (79 to 156 before), average 98 to 161 (42 to 75),
+good 64 to 102 (26 to 46): about twice what it was. The scripted pilots keep 250 to 400 off and the thorns seldom reach them there;
+they are for whoever sits by its winches.
