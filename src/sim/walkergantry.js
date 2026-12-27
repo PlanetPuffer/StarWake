@@ -23,14 +23,14 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  *   (radians) in `lasts`, laid for a mark that rises or dips no faster than `climbs` a second, and following it no faster: a real climb or dive, begun before or after the line stops, takes you out of it. For each knee gone, up to `more`, it comes back the other way, `again` after it last began, that line stopping for the last `stops`.
  * - `curtain`: for whoever is `near` its belly and under it: fire from all of the belly to the ground, `wide` each way across, for `lasts`.
  * - `missiles`: every walker's, light while its beam is there to reach you; that shot out, each hits as hard as `alone`.
- * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow, and never with its sweep under way: the one waits for the other. Whoever is out from before it as they should leave, or will be by the time they come, is not fired at.
+ * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow, and, its beam gun gone, whose sight laid them, at nobody nearer than `near`; and never with its sweep under way: the one waits for the other. Whoever is out from before it as they should leave, or will be by the time they come, is not fired at.
  */
 export const GANTRY = {
-  sweep: { to: 1500, rest: 2.8, warn: 2.5, hold: 1.9, arc: 1.3, lasts: 1.3, half: 4, climbs: 16, damage: 118, more: 2, again: 2.1, stops: 1.8 },
+  sweep: { to: 1500, rest: 2.8, warn: 2.5, hold: 1.9, arc: 1.3, lasts: 1.3, half: 4, climbs: 13, damage: 118, more: 2, again: 2.1, stops: 1.8 },
   curtain: { near: 90, rest: 5, warn: 1.4, lasts: 1.2, wide: 14, damage: 34 },
   guns: { to: 400, rest: 3, warn: 0.5, shots: 4, every: 0.12, speed: 260, spread: 1.4, damage: 2, reads: true },
-  rockets: { to: 420, rest: 2.4, warn: 1.5, every: 0.05, ahead: 1.3, apart: 2.5, speed: 150, size: 2, damage: 54, kind: 'rocket' },
-  missiles: { to: 1500, rest: 8, warn: 1.2, damage: 3.4, alone: 10, within: 4.5, beyond: 400, more: 3 },
+  rockets: { near: 120, to: 420, rest: 2.4, warn: 1.5, every: 0.05, ahead: 1.3, apart: 2.2, speed: 150, size: 2, damage: 60, kind: 'rocket' },
+  missiles: { to: 1500, rest: 8, warn: 1.2, damage: 3.4, alone: 8, within: 4.5, beyond: 400, more: 3 },
 };
 
 /**
@@ -62,7 +62,7 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
   // Whoever its beam does not get to; and with that gone, whoever its turrets do not.
   MAY.missiles = (f) => off(f) <= table.missiles.to && (armed() ? above(f) >= (off(f) > table.missiles.beyond ? -UNDER : HIGHER) || hidden(pivot, f.position) : off(f) > ROUND || steep(f) >= STEEP || bears(round(f)) === 0);
   MAY.curtain = (f) => under(f, table.curtain.near);
-  MAY.rockets = (f) => off(f) <= table.rockets.to && Math.abs(round(f)) <= table.rockets.ahead && steep(f) <= table.rockets.ahead;
+  MAY.rockets = (f) => (armed() || off(f) >= table.rockets.near) && off(f) <= table.rockets.to && Math.abs(round(f)) <= table.rockets.ahead && steep(f) <= table.rockets.ahead;
 
   /** Its beam gun turned to look `yaw` round the world and `pitch` up, as far as it goes, at most `by`; the mouth and the way it looks then into `_from` and `_way`. */
   function look(yaw, pitch, by) {
