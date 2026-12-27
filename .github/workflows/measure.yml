@@ -45,7 +45,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22.4.0
+          node-version: 22.23.5 # not below: on 22.4.0 a test file that had passed hung as it ended, once in some 14 runs of imports.test.js (0 in 160 here); the same V8 as 22.4.0, 12.4
       - id: plan
         run: node scripts/ci-run.mjs plan
   run:
@@ -69,7 +69,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22.4.0
+          node-version: 22.23.5 # not below: on 22.4.0 a test file that had passed hung as it ended, once in some 14 runs of imports.test.js (0 in 160 here); the same V8 as 22.4.0, 12.4
       - run: npm ci --no-audit --no-fund
         working-directory: target
       - run: node scripts/ci-run.mjs run
