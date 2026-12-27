@@ -44,7 +44,7 @@ const steady = () => { f.spin.set(0, 0, 0); f.knock = 0; };
 /** Its missiles gone from the air: a scene of something else. */
 const clear = () => { steady(); sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') o.life = 0; }); };
 /** Its shells burst wide of you, not in your face. */
-const bent = new WeakSet();
+const bent = new Set();
 const spare = () => sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy' && !bent.has(b)) { bent.add(b); b.vel.applyAxisAngle(v(0, 1, 0), 0.24); } });
 const fly = (to, ease = 0.06, throttle = 1) => { f.throttle = throttle; sw.input.fire = false; steer(to, ease); };
 /** Your ship out of the picture, `out`, `round` and `up` from it: what its guns are laid on. */
