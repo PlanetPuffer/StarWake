@@ -69,7 +69,7 @@ there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" doc
 - *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `stalkerseen`, `basepace`, `nightfoes`, `planetload`, `walkerfight`
 - *guns, gear and ships*: `primaries`, `scatter`, `ricochet`, `missiles`, `mines`, `bloomgear`, `sideships`, `nightjar`, `switchblade`, `broodfeed`, `regrowth`, `broodmargins`
 - *events and flying*: `spaceevents`, `snarefight`, `wreckflight`, `starheat`
-- *story, radio, words*: `standofffight`, `storygifts`, `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`
+- *story, radio, words*: `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`
 - *drawing*: `draw` (the studio), `samedrawing`, `hiddenfaces`, `mapshapes`, `mapfit`, `arsenal`, `grafterlook`, `shiphurt`, `raiderlooks`, `warshiplook`, `capitallook`, `picture-sheet`
 - *cost*: `framesplit` (where a High frame's GPU time goes), `drawcost`, `stepcost`, `jumpframes`, `jumpbreaks`; *a test file or two on GitHub*: `testfiles`
 - *sound*: `soundcheck`, `soundrecord`, `soundlibrary`
@@ -193,6 +193,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
 when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
-Tab+Z, Tab+H, Tab+Backspace (the Crescent), Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ) and = (the Swarm). Tab works
+Tab+Z, Tab+H, Tab+Backspace (the Crescent), Tab+Enter (over the gas giant, which no run has yet), Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ) and = (the Swarm). Tab works
 in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits and Shift+B shows your base in the middle, full, broken, then as it starts. `src/input/debugkeys.js` is
 the full list; `warpToRoute()`, `jumpToSector(n)` and `settleJump()` (the jump under way over at once) are hooks for `npm run shot`.

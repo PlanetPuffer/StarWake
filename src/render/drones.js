@@ -1,16 +1,16 @@
-// The repair drones (the story design, Part 4 and "The wound, in 2"): what the living hull grew, still at work on every
-// wreck, up to CREW to one, from the first run. They scatter behind it as you come near, until the second chapter is done
+// The repair drones (the story design, Part 4 and "The wound, in 2"): the living hull's own old machines, still at work on
+// every wreck, up to CREW to one, from the first run. They scatter behind it as you come near, until the second chapter is done
 // (`sim.tame`): then they stay, and turn their lights to you; and with the relic some of a crew leave it to mend your ship
 // (sim/wreckcrews.js). In that chapter's own sector they shut the hull's wound and come to mend yours (sim/wound.js
 // `mending`). They are only drawn, so nothing can aim at one, hit it or fly into it:
-// each goes by a formula of the time, from one spot on its work to the next. Two draws whatever their number: them, and
-// their sparks.
+// each goes by a formula of the time, from one spot on its work to the next, and its thrusters swing and burn as that way
+// asks of them. Two draws whatever their number: them, and their lights (sparks and jets).
 import * as THREE from 'three';
 import { PAIRS, pairAt, pairShut, skinAt, woundAt } from '../gen/hullplan.js';
-import { hullPalette } from '../gen/palettes.js';
+import { dronePalette } from '../gen/palettes.js';
 import { createKit } from '../gen/shipkit/kit.js';
-import { drawDrone } from '../gen/shipkit/livinghull.js';
 import { createMoves } from '../gen/shipkit/motion.js';
+import { JET, LAMP, TORCH, drawDrone, dronePoise } from '../gen/shipkit/repairdrone.js';
 import { woundClosed } from '../sim/wound.js';
 import { paintsOf, shipMaterial } from './kitship.js';
 
@@ -20,21 +20,26 @@ export const CREW = 8, MOST = 40, AT_WOUND = 20;
 export const SHY = 150, SHY_FOR = 3;
 const MENDERS = 3, MENDED = 2; // come from the wound to a ship of yours, and the ships they come to at once
 const COME = 4;                // of a wreck's crew come to yours
-const SIZE = 1.5, AT_SHIP = 0.36; // of the kit's drone, 3.5 long; and how much of it at a ship's hull
-const AT_WELD = 0.62;          // a spark there, of 3.2 at a wreck
+const SIZE = 1.5, AT_SHIP = 0.36; // of the kit's drone, 3 long; and how much of it at a ship's hull
+const WELD = 2, AT_WELD = 0.31; // a spark at a wreck, and at a ship
 const STAND = 2.2;             // off what it works on
 const JOB = 6;                 // spots a gang does round one place
-const LIT = 1, DARK = 0.12, HAILS = 2.6; // its lamps at work, hidden, and turned to you
+const LIT = 1, DARK = 0.12, HAILS = 1.3; // its lamps at work, hidden, and turned to you
+const SHIFT = 3.4;             // seconds at one place on a ship and over to the next
+const SWING = 5, FURTHEST = 2.6; // how fast its thrusters swing round, and how far: nearly ahead
+const HARD = 9;                // the push its thrusters burn full for
+const LIGHTS = 3;              // of each: its spark, and a jet from each thruster
 
-/** Four thin blades crossed and the soft light round them: a spark's burst, drawn at the size it is given. */
-function sparkShape() {
+/** Four fine blades crossed, two of them long, and a little soft light round them: a spark's burst, or drawn out long a jet. */
+function lightShape() {
   const at = [], shade = [];
   for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI, c = Math.cos(a), s = Math.sin(a), w = 0.09;
+    const a = (i / 4) * Math.PI, l = i % 2 ? 0.55 : 1, c = Math.cos(a) * l, s = Math.sin(a) * l, w = 0.05 / l;
     at.push(c, s, 0, -s * w, c * w, 0, s * w, -c * w, 0, -c, -s, 0, s * w, -c * w, 0, -s * w, c * w, 0);
+    for (let q = 0; q < 18; q++) shade.push(1);
   }
-  for (let i = 0; i < at.length; i++) shade.push(1);
-  for (let i = 0; i < 14; i++) { const p = (k) => [2.4 * Math.cos((k / 14) * 2 * Math.PI), 2.4 * Math.sin((k / 14) * 2 * Math.PI), 0]; at.push(0, 0, 0, ...p(i), ...p(i + 1)); shade.push(0.22, 0.22, 0.22, 0, 0, 0, 0, 0, 0); }
+  const p = (k) => [Math.cos((k / 8) * 2 * Math.PI), Math.sin((k / 8) * 2 * Math.PI), 0];
+  for (let i = 0; i < 8; i++) { at.push(0, 0, 0, ...p(i), ...p(i + 1)); shade.push(0.3, 0.3, 0.3, 0, 0, 0, 0, 0, 0); }
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
 }
 
@@ -84,14 +89,15 @@ function hullSpot(st, closed, i, n, into) {
   return into;
 }
 
-let shape = null; // a drone's, and its sparks', once made
+let shape = null; // a drone's body, its moving parts and how each drone's stand, and its lights, once made
 /** They are made once a visit to the page: a generator, in steps as buildView, and at once where nobody stepped through it. */
 export function* droneShapes() {
   if (shape) return;
   const kit = createKit();
   drawDrone(kit);
   yield;
-  shape = { body: kit.finish(), parts: kit.parts, spark: sparkShape() };
+  const poise = new THREE.InstancedBufferAttribute(new Float32Array(4 * (MOST + AT_WOUND + MENDERS * MENDED)), 4).setUsage(THREE.DynamicDrawUsage); // each one's own thrusters and arm
+  shape = { body: kit.finish().setAttribute('poise', poise), poise, parts: kit.parts, light: lightShape() };
 }
 
 /**
@@ -104,17 +110,18 @@ export function createDrones(sim, root, drawnAt) {
   const count = atWrecks + (wound ? AT_WOUND + MENDERS * MENDED : 0);
   if (count === 0) return null;
   for (const _ of droneShapes());
-  const bodies = new THREE.InstancedMesh(shape.body, shipMaterial(paintsOf(hullPalette()), { moves: createMoves(shape.parts) }), count);
-  const sparks = new THREE.InstancedMesh(shape.spark, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }), count);
-  for (const mesh of [bodies, sparks]) {
+  const bodies = new THREE.InstancedMesh(shape.body, shipMaterial(paintsOf(dronePalette()), { moves: createMoves(shape.parts), poised: true }), count);
+  const lights = new THREE.InstancedMesh(shape.light, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }), count * LIGHTS);
+  for (const mesh of [bodies, lights]) {
     mesh.frustumCulled = false;
-    for (let i = 0; i < count; i++) mesh.setColorAt(i, _color.setScalar(1)); // so its program has them from the first frame
+    for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, _color.setScalar(1)); // so its program has them from the first frame
     root.add(mesh);
   }
   bodies.name = 'repair drones';
-  const drones = Array.from({ length: count }, (_, i) => ({ shy: 0, seen: -Infinity, from: new THREE.Vector3(), middle: new THREE.Vector3(), reach: 0, lit: LIT, pos: new THREE.Vector3(), q: new THREE.Quaternion(), placed: false }));
+  bodies.material.userData.u.uFill.value = 0.3; // white under any star
+  const drones = Array.from({ length: count }, (_, i) => ({ shy: 0, seen: -Infinity, from: new THREE.Vector3(), middle: new THREE.Vector3(), reach: 0, lit: LIT, pos: new THREE.Vector3(), q: new THREE.Quaternion(), placed: false, was: new THREE.Vector3(), speed: new THREE.Vector3(), push: new THREE.Vector3(), by: undefined, fresh: true, swung: 0, arm: 0, share: 0 }));
   const visits = Array.from({ length: wound ? MENDED : 0 }, () => ({ ship: null, near: 0 }));
-  const _to = new THREE.Vector3(), _way = new THREE.Vector3(), _eye = new THREE.Vector3(), _turn = new THREE.Quaternion();
+  const _to = new THREE.Vector3(), _way = new THREE.Vector3(), _eye = new THREE.Vector3(), _hull = new THREE.Vector3(), _poise = [0, 0, 0, 0], _turn = new THREE.Quaternion();
 
   let closed = 0; // the wound, as this frame draws it
   /** Drone `i`'s `n`th spot, the `k`th of its crew, on wreck `w`, or on the living hull with none, into `into`. */
@@ -139,20 +146,29 @@ export function createDrones(sim, root, drawnAt) {
     return burst < 0.55 ? 0.35 + 0.65 * rand(i, Math.floor(time * 24)) : 0;
   }
 
-  /** Where the `k`th of `n` drones works over a ship `radius` big, drawn at `at`, into `_eye`: round it, clear of it, never still. */
-  function over(at, radius, k, n, time) {
-    const a = (k / n) * 6.28 + 0.9 + 0.5 * Math.sin(time * 0.8 + k * 2), r = radius * 0.75 + 1;
-    return _eye.set(Math.cos(a) * r * 1.25, Math.sin(a) * r * 0.75, -0.4 + 1.5 * Math.sin(time * 0.6 + k * 2.4)).applyQuaternion(at.quaternion).add(at.position);
+  /** The `k`th drone's `n`th place at a ship `r` big, in the ship's own measures, into `into`: its own quarter of it, two each side, over the wing and clear of what the pilot reads. */
+  const berth = (r, k, n, into) => into.set((k % 2 ? -1 : 1) * r * ((k < 2 ? 0.68 : 0.86) + 0.16 * rand(k, n)), r * (0.3 + 0.12 * rand(k, n + 0.3)), r * ((k < 2 ? -0.5 : 0.55) + 0.3 * (rand(k, n + 0.6) - 0.5)));
+  /** Where the `k`th drone at a ship `radius` big, drawn at `at`, is: into `_eye`, and what it faces there into `_hull`. At its berth for most of its turn, then over to the next. Whether it is at work. */
+  function over(at, radius, k, time) {
+    const t = time / SHIFT + k * 0.37, n = Math.floor(t), go = ease((t - n - 0.72) / 0.28), r = radius * 0.75 + 1;
+    berth(r, k, n, _eye).lerp(berth(r, k, n + 1, _hull), go);
+    _eye.y += 0.35 * Math.sin(Math.PI * go);
+    _hull.set(_eye.x * 0.55, 0, _eye.z * 0.9).applyQuaternion(at.quaternion).add(at.position);
+    _eye.y += 0.06 * Math.sin(time * 1.7 + k * 2);
+    _eye.applyQuaternion(at.quaternion).add(at.position);
+    return go === 0;
   }
   /** How hard the `k`th sparks at a ship's hull. */
-  const welds = (k, time) => (fract(time * 1.3 + k * 0.37) < 0.6 ? 0.3 + 0.5 * rand(k, Math.floor(time * 24)) : 0);
+  const welds = (k, time) => (fract(time * 0.9 + k * 0.37) < 0.72 ? 0.4 + 0.6 * rand(k, Math.floor(time * 24)) : 0);
 
-  /** Drone `d`, the `k`th of its crew, `share` of the way from its work to your ship drawn at `at`, in a low arc. */
+  /** Drone `d`, the `k`th of its crew, `share` of the way from its work to your ship drawn at `at`, in a low arc, its nose the way it goes until it is there. Whether it is at work there. */
   function comes(d, k, at, share, time) {
-    const s = ease(share), far = d.pos.distanceTo(over(at, sim.player.radius, k, COME, time));
+    const s = ease(share), home = share < d.share, still = over(at, sim.player.radius, k, time), far = d.pos.distanceTo(_eye);
+    d.share = share;
+    facing(home ? _way.copy(d.pos).sub(_eye) : share < 0.85 ? _way.copy(_eye).sub(d.pos) : _way.copy(_hull).sub(_eye), _turn);
     d.pos.lerp(_eye, s).addScaledVector(UP, Math.sin(Math.PI * s) * Math.min(14, far * 0.12));
-    facing(_way.copy(at.position).sub(d.pos), _turn);
     d.lit = LIT;
+    return still && share === 1;
   }
 
   /** Off behind its wreck `w` as you come; or, tame, turned to you. */
@@ -205,16 +221,66 @@ export function createDrones(sim, root, drawnAt) {
     else for (const w of sim.wing) if (w.id === id) free.ship = w;
   }
 
-  function write(i, d, spark, dt, camera, size = SIZE, burst = 3.2) {
-    if (!d.placed) d.q.copy(_turn);
-    else d.q.slerp(_turn, 1 - Math.exp(-7 * dt));
+  /** Drone `d`'s thrusters after `dt` seconds, by how it goes past `by` (the ship it tends; none: the sector): swung to push it the way it is being driven, so astern as it sets off and ahead as it brakes. How hard they burn. */
+  function drive(d, dt, by) {
+    if (dt > 0) {
+      const known = d.by === by;
+      _eye.copy(d.pos);
+      if (by) _eye.sub(by.position);
+      _way.copy(_eye).sub(d.was).divideScalar(dt);
+      _to.copy(_way).sub(d.speed).divideScalar(dt);
+      if (known && !d.fresh) d.push.lerp(_to, 1 - Math.exp(-6 * dt));
+      d.fresh = !known; // its speed is not known until a step later
+      if (known) d.speed.copy(_way);
+      d.was.copy(_eye);
+      d.by = by;
+      _to.copy(d.push).applyQuaternion(_q.copy(d.q).invert());
+      const want = Math.min(FURTHEST, Math.max(-FURTHEST, Math.atan2(_to.y, 2 - _to.z))); // at rest, astern
+      d.swung += Math.min(SWING * dt, Math.max(-SWING * dt, want - d.swung));
+    }
+    return Math.min(1, d.push.length() / HARD);
+  }
+
+  /** Light `at` of them, `wide` by `long`, along `_y` and turned to the camera, in `_color`. */
+  function light(at, pos, wide, long) {
+    lights.setMatrixAt(at, _m.makeBasis(_x.multiplyScalar(wide), _y.multiplyScalar(long), _z.multiplyScalar(wide)).setPosition(pos));
+    lights.setColorAt(at, _color);
+  }
+
+  function write(i, d, spark, dt, camera, size = SIZE, burst = WELD, by = null) {
+    const turn = d.placed ? _q.copy(d.q).invert().multiply(_turn) : _q.identity(), bend = Math.min(0.5, Math.max(-0.5, 1.5 * turn.y * Math.sign(turn.w))); // one thruster against the other as it turns
+    if (!d.placed) {
+      d.q.copy(_turn);
+      d.by = undefined; // where it was is not known
+    } else d.q.slerp(_turn, 1 - Math.exp(-5 * dt));
+    const burn = drive(d, dt, by), hails = d.lit === HAILS;
+    d.arm += (Number(spark > 0 || burn < 0.35) - d.arm) * (1 - Math.exp(-4 * dt));
+    const on = hails ? 0.8 : size > 0.01 && d.shy <= 0.05 && d.arm > 0.9 ? spark : 0; // its lamp on you, or its torch at work, once it has reached out
     d.placed = true;
     bodies.setMatrixAt(i, _m.compose(d.pos, d.q, _s.setScalar(size)));
     bodies.setColorAt(i, _color.setScalar(d.lit));
-    const hails = d.lit === HAILS, on = hails ? 0.8 : size > 0.01 ? spark * (d.shy > 0.05 ? 0 : 1) : 0; // its lamp on you, or its tools at work
-    _to.set(0, hails ? 0 : -0.5, hails ? -1.6 : -2.1).multiplyScalar(size).applyQuaternion(d.q).add(d.pos); // its tools' ends
-    sparks.setMatrixAt(i, _m.compose(_to, _q.copy(camera.quaternion).multiply(_turn.setFromAxisAngle(_z.set(0, 0, 1), (hails ? 0 : rand(i, Math.floor(on * 91))) * 6.28)), _s.setScalar(hails ? 1.1 : on * burst)));
-    sparks.setColorAt(i, hails ? _color.setRGB(2.2, 1.45, 0.75) : _color.setRGB(1.5 * on, 1.9 * on, 2.6 * on));
+    dronePoise(d.swung + bend, d.swung - bend, d.arm, _poise);
+    shape.poise.array.set(_poise, 4 * i);
+    _to.fromArray(hails ? LAMP : TORCH).multiplyScalar(size).applyQuaternion(d.q).add(d.pos);
+    const a = hails ? 0 : rand(i, Math.floor(on * 91)) * 6.28, s = hails ? 0.9 : on * burst;
+    _q.copy(camera.quaternion);
+    _z.set(0, 0, 1).applyQuaternion(_q);
+    _x.set(Math.cos(a), Math.sin(a), 0).applyQuaternion(_q);
+    _y.crossVectors(_z, _x);
+    if (hails) _color.setRGB(2.2, 1.6, 0.95);
+    else _color.setRGB(1.5 * on, 1.9 * on, 2.6 * on);
+    light(i, _to, s, s);
+    for (let k = 0; k < 2; k++) {
+      const t = _poise[k], long = size * (0.2 + 1.1 * burn) * (0.88 + 0.12 * Math.sin(1.7 * i + 90 * d.pos.x + k)) * (d.shy > 0.9 ? 0 : 1);
+      _y.set(0, -Math.sin(t), Math.cos(t)); // the way it blows
+      _to.set(k ? -JET.x : JET.x, JET.y, JET.z).addScaledVector(_y, JET.mouth).multiplyScalar(size).applyQuaternion(d.q).add(d.pos);
+      _y.applyQuaternion(d.q);
+      _to.addScaledVector(_y, long * 0.15); // the middle of it just out of the mouth
+      _x.crossVectors(_y, _way.copy(camera.position).sub(_to)).normalize();
+      _z.crossVectors(_x, _y);
+      _color.setRGB(0.5, 1, 1.7).multiplyScalar(0.25 + 0.6 * burn);
+      light(bodies.count + 2 * i + k, _to, size * 0.13, long);
+    }
   }
 
   let far = 0; // the hull lost: how long its drones have been leaving
@@ -227,10 +293,11 @@ export function createDrones(sim, root, drawnAt) {
       for (let w = 0; w < wrecks.length; w++) for (let k = 0; k < crew; k++, i++) {
         const d = drones[i], spark = work(d, i, wrecks[w], k, time, 7 + 4 * rand(i, 1)), share = crews && k < COME ? crews.out[w] : 0;
         if (share > 0) {
-          comes(d, k, yours, share, time);
-          write(i, d, share === 1 ? welds(k, time) : 0, dt, camera, SIZE * (1 + (AT_SHIP - 1) * ease(share)), AT_WELD);
+          const works = comes(d, k, yours, share, time);
+          write(i, d, works ? welds(k, time) : 0, dt, camera, SIZE * (1 + (AT_SHIP - 1) * ease(share)), AT_WELD, yours);
           continue;
         }
+        d.share = 0;
         minds(d, wrecks[w], you, time, dt);
         write(i, d, spark, dt, camera);
       }
@@ -252,20 +319,21 @@ export function createDrones(sim, root, drawnAt) {
           for (let k = 0; k < MENDERS; k++, i++) {
             const d = drones[i], s = ease(v.near);
             if (!at || v.near === 0) { d.placed = false; d.pos.copy(st.flight.position); write(i, d, 0, dt, camera, 0); continue; }
-            over(at, v.ship.radius, k, MENDERS, time);
+            const still = over(at, v.ship.radius, k, time);
             hullSpot(st, closed, k * 5, 0, _a);
             d.pos.copy(_a.pos).lerp(_eye, s);
-            facing(_way.copy(at.position).sub(d.pos), _turn);
+            facing(_way.copy(_hull).sub(d.pos), _turn);
             d.lit = LIT;
-            write(i, d, s > 0.95 ? welds(k, time) : 0, dt, camera, SIZE * AT_SHIP * Math.min(1, v.near * 4), AT_WELD);
+            write(i, d, still && s > 0.95 ? welds(k, time) : 0, dt, camera, SIZE * AT_SHIP * Math.min(1, v.near * 4), AT_WELD, at);
           }
         }
       }
-      for (const mesh of [bodies, sparks]) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+      for (const mesh of [bodies, lights]) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+      shape.poise.needsUpdate = true;
     },
     /** Off the scene for good: their shapes are kept for the next sector's. */
     dispose() {
-      for (const mesh of [bodies, sparks]) {
+      for (const mesh of [bodies, lights]) {
         mesh.removeFromParent();
         mesh.material.dispose();
         mesh.dispose();
