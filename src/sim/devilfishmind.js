@@ -15,23 +15,24 @@ const LAME = 1.2;
 /** It gives up getting into place after this long, and takes another. */
 const PATIENCE = 8;
 /** Getting into place for so long, it does one of its short ones on the way if it stands right for it. */
-const FILLS = ['shears', 'cross', 'whip', 'ripple'], FILL_AFTER = 0.6;
+const FILLS = ['whip', 'shears', 'cross', 'ripple'], FILL_AFTER = 0.6;
 /** …but not on its way to one of those, nor to the drill, which begins farthest out: put off, it would hardly ever come. */
 const UNBROKEN = new Set([...FILLS, 'drill']);
 /** One who keeps at its tail it cannot fly clear of: after so long it makes do with less room, where an attack has a `least`. */
 const KEPT_AT = 2.5;
 /** The next one's sign may begin this long before the last shots of a volley are out, by its stage: always less than the sign lasts. */
 const LAPS = [0.4, 0.6, 0.7];
-/** On its way out for a shape it turns its face to them this far short of where it stands off. */
+/** On its way out for a shape it turns its face to them this far short of where it stands off; there once, it gives this much ground before it goes out again. */
 const TURNS = 120, GIVES = 40;
-/** Standing off for a shape, it comes round ahead of whoever it is for, within this of their nose (radians: well inside the window), before its sign begins; so long at most, for one who will not look. */
-const CLOSE = new Set(['horns', 'lance', 'breach', 'wrap']); // (these come at them, from wherever it is)
+/** Standing off, it comes round ahead of whoever it is for, within this of their nose (radians: well inside the window), before its sign begins; so long at most, for one who will not look. */
 const SEEN = 0.6, WAITS = 0.4;
+/** …but these come at them, from wherever it is. */
+const CLOSE = new Set(['horns', 'lance', 'breach', 'wrap']);
 /** An attack it stands right for is worth more to it than one it must fly to: half as much for each this many seconds of the way. */
 const HASTE = 1.5;
 /** How dear each is to it, by its stage. */
 const LIKES = {
-  ripple: [1, 0.8, 0.6], drill: [0.8, 0.9, 0.8], horns: [1.8, 1.8, 1.4], whip: [1, 0.9, 0.7], cross: [0, 1.5, 1.2], breach: [0, 1.6, 1.4], noose: [0, 1.8, 1.6], shears: [0, 0, 1.8], wrap: [0, 0, 1],
+  ripple: [1, 0.8, 0.6], drill: [0.8, 0.9, 0.8], horns: [1.8, 1.8, 1.4], whip: [1, 0.9, 0.7], cross: [0, 1.5, 1.2], breach: [0, 1.6, 1.4], noose: [0, 2.6, 2.2], shears: [0, 0, 1.8], wrap: [0, 0, 1.7],
 };
 /** Those it takes from far off, for whoever keeps away from it. */
 const AFAR = new Set(['drill', 'whip', 'shears', 'wrap']), FAR = 520;
@@ -55,8 +56,8 @@ function whole({ ai: { lost } }, what) {
   return true;
 }
 
-/** Whether it may do `what` now: it can, it did neither of its last two, and it is not left the way its noose is. */
-const free = (ship, what, stage) => LIKES[what][stage - 1] > 0 && !ship.ai.last.includes(what) && whole(ship, what) && !(ship.ai.noose && RAY[what].up);
+/** Whether it may do `what` now: it can, it did neither of its last two, it is not left the way its noose is, and is no breach or great move straight after that: whoever is just out of the ring flies fast up or down, the way those come. */
+const free = (ship, what, stage) => LIKES[what][stage - 1] > 0 && !ship.ai.last.includes(what) && whole(ship, what) && !(ship.ai.noose && RAY[what].up) && !((what === 'breach' || what === 'wrap') && ship.ai.last[0] === 'noose');
 
 /** In a nebula's gas you see but so far: it stands off for its shapes at this much of the way. */
 const MURK = 0.72;
@@ -311,7 +312,7 @@ function letGo(ship, act, q, turn, helm) {
 
 /** One of its short ones begun on its way to a great one, which it goes on with after: whether it was. */
 function fill(ship, sim, stage, q) {
-  const { ai } = ship, what = FILLS.find((w) => free(ship, w, stage) && soon(ship, w, q) === 0);
+  const { ai } = ship, what = FILLS.filter((w) => free(ship, w, stage) && soon(ship, w, q) === 0).sort((a, b) => (ai.used[a] ?? -9) - (ai.used[b] ?? -9))[0]; // the one longest not used
   if (!what) return false;
   putOff(ship);
   begin(ship, what, ai.act.who, stage);

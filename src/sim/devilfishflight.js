@@ -18,7 +18,7 @@ const NODS = 3;             // …and it never comes round faster than this
 /** The wheel: how far out a turn begins and ends, the way round it goes, how far over and under them it passes, how far past it flies, and how far on it stays level till. */
 export const WHEEL = Object.freeze({ out: [420, 320], round: 3, longest: 9, pass: 62, past: 430, clear: 170, dive: 0.42, level: 380, far: 760 });
 /** …with both horns gone, when it keeps off. */
-export const SHY = Object.freeze({ out: [380, 330], pass: 150 });
+export const SHY = Object.freeze({ out: [470, 420], pass: 150 });
 /** With both outer wings gone it comes straight, again and again: how far past it flies before it comes about. */
 const STRAIGHT = 480;
 
@@ -121,8 +121,8 @@ export function circleOn(fly) { fly.swept = 0; leg(fly, 'turn'); }
 /** …and that which takes it on past them, `under` or over, and about. */
 export function passOn(fly, under) { fly.under = under; leg(fly, 'past'); }
 
-/** The wheel round flight `q` over a step: what it wants of its flight, and the next leg once this one is flown. `slow`: the pace it comes at them. */
-export function wheel(ship, q, dt, slow = null) {
+/** The wheel round flight `q` over a step: what it wants of its flight, and the next leg once this one is flown. */
+export function wheel(ship, q, dt) {
   const f = ship.flight, { fly, lost } = ship.ai, shy = lost.hornR && lost.hornL ? SHY : WHEEL, blunt = lost.wingR && lost.wingL;
   const off = _to.copy(f.position).sub(q.position), flat = Math.hypot(off.x, off.z), far = off.length();
   fly.t += dt;
@@ -146,7 +146,7 @@ export function wheel(ship, q, dt, slow = null) {
       _pull.y += s * shy.pass;
       // It is at its height well before it is at them.
       if (close) _pull.y = clamp((_pull.y / Math.max(0.35, when - 0.7)) * 1, -90, 90) * when;
-      go(fly, _pull, slow ?? (close ? PACE.tight + 40 : PACE.wheel), q);
+      go(fly, _pull, close ? PACE.tight + 40 : PACE.wheel, q);
       if (close) fly.lean = UP;
       fly.turn = 1.25;
       if (flat < 280 && (off.x * _was.x + off.z * _was.z) > 0) {

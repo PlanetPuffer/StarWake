@@ -23,24 +23,20 @@ const sitter = (sim) => controls(sim);
 /** Whether the player's boost would go on (or stays on): held down while drained, it would latch off. */
 const canBoost = (sim) => sim.player.flight.boosting || sim.player.flight.boost >= TUNING_DEFAULTS.boostMinStart;
 
-const UP = new Vector3(0, 1, 0), _up = new Vector3();
-const BOTH = { horns: () => true, wrap: (act) => act.mode === 'do' }; // out of these by either side, once they are let go or seen
+const ROUND = 1, _nose = new Vector3(); // it boosts once its nose is this near its way out (radians): sooner, the boost carries it on the way it was going
 const SEEN = 0.3; // the ace is this long into a warning before it does anything about it
 /** The ace reads every warning and takes the way out of it, boosting out of its hold and off the great ones; else it circles as the strafer does. */
 function ace(sim, boss, mind) {
   const { act, caught, noose } = boss.ai;
   if (caught?.who === sim.player) return controls(sim, { throttle: 1, boost: canBoost(sim) });
   if (act && act.mode !== 'set' && act.who === sim.player && (act.mode === 'do' || act.t > SEEN)) {
-    if (BOTH[act.what]?.(act) && act.exit === undefined) { // it boosts out of these, and on the way it is going already if either will do
-      const going = sim.player.flight.velocity.dot(act.what === 'horns' ? UP : _up.set(0, 1, 0).applyQuaternion(boss.flight.quaternion));
-      if (Math.abs(going) > 20) act.exit = Math.sign(going);
-    }
     const way = WAYS_OUT[act.what](sim, boss, act);
     if (way) mind.way = way;
     mind.until = sim.time + 1.6; // what it fired is still on its way
-    mind.hard = Boolean(way) && (act.what === 'wrap' || act.what === 'breach' || act.what === 'horns'); // (its boost is kept till there is a way to take)
+    mind.hard = act.what === 'wrap' || act.what === 'breach' || act.what === 'horns';
   } else if (noose?.who === sim.player) [mind.way, mind.until] = [new Vector3(0, 1, 0), sim.time + 0.2];
-  if (mind.way && sim.time < (mind.until ?? 0)) return controls(sim, { aimDir: mind.way.clone().normalize(), throttle: Math.min(1, mind.way.length()), boost: mind.hard && canBoost(sim) });
+  forwardOf(sim.player.flight.quaternion, _nose);
+  if (mind.way && sim.time < (mind.until ?? 0)) return controls(sim, { aimDir: mind.way.clone().normalize(), throttle: Math.min(1, mind.way.length()), boost: mind.hard && _nose.angleTo(mind.way) < ROUND && canBoost(sim) });
   mind.way = null;
   return strafer(sim, boss);
 }

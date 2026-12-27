@@ -41,7 +41,7 @@ turns so fast and no faster, and a roll that follows the turn. It keeps clear of
 | What it lost | How it flies |
 |---|---|
 | an outer wing | turns a third wider to that side: the wheel has a slow side |
-| both horns | it no longer comes close: over and under at 150, the turn at 380, more ripples |
+| both horns | it no longer comes close: over and under at 150, the turn at 470, more ripples |
 | both outer wings | no more wheel: straight at you, on past, about, and again |
 
 # 3. The attacks
@@ -104,7 +104,7 @@ the Devilfish from the next time it is read.
 - Any of them may be a squadmate's but the shears and the great move, which are yours.
 - The drill: six guns at your distance from the middle, so inside the turn is clear; the turn drifts across you at 40, and its middle is the way out.
 - The horns hold: 3 s at most (a squadmate 1.5), let go by 0.3 s of boost or 60 done to a horn.
-- The noose is flown at 240 and burns at 180, a round in about 5.5 s. The great move takes who is within 24 over its back or 32 under it.
+- The noose is flown at 300 and burns at 230, a round in about 7 s. The great move takes who is within 24 over its back or 32 under it.
 - What its body does is its attack's harm alone: the bump of its hull is left out while its horns, its breach or its great move are at you.
 - Its harness is `tests/devilfishfight.test.js`, to the Leviathan's bands.
 
@@ -153,13 +153,14 @@ showed me that I approved?"; "update the mechanic so it flies further out and do
   off the way it goes, so it can face you, wings level, and still never stop. `holds` in `RAY` marks the attacks it does this for.
 - **It comes round ahead of you** for these and the drill, and waits for you to look, 0.4 s at the most: one who will not look is not let off.
 - In a nebula's gas, where a ship 480 off is hardly seen, it stands off at 0.72 of that.
-- The whip is always over its back now, and its last shots leave it with its tail still up and its face to you (the tail used to drop a second early).
+- The whip is always over its back now, and its last shots leave it with its tail still up and its face to you, unless the next one's sign has begun (the tail used to drop a second early).
 - Its lit guns have a glow at their mouths (`raylight.js`), read from far off. Its look is not changed.
 - The noose is flown at 300 and burns at 230, and goes along level with you: it used to climb with one who was already climbing out of it.
 - **To keep the fight as hard at those distances:** bolts faster (ripple 360 to 430, whip 330 to 400, cross 390 to 440) and a little heavier (ripple 13 to 18, whip 18
   to 20, cross 15 to 18, drill 15 to 18). The horns warn 1.3 s, not 0.9, as they come from farther. One it holds is carried at its own pace (it used to run away with them at 300).
-- **The harness's ace was taught three things**, its bands untouched: over or under, it takes the way it is already going; it leaves a breach by the side of
-  the bar it is headed for; it keeps its boost till there is a way to take. The way outs themselves are tested with no boost, from every side, as before.
+- **The harness's ace was changed**, its limits not: it boosts only once its nose is within 1 rad of its way out (before, the boost carried it on the way it was
+  already going), and it leaves a breach by the side of the bar it is headed for. Flown as it was before, it loses more to this boss than its limits allow.
+- **Not settled yet:** how far it stands off. Farther, an average pilot brings it down less often; nearer, one who does not dodge is hurt too little.
 - `node tests/tools/devilfishseen.mjs` measures what is seen, and `tests/devilfishseen.test.js` holds it.
 - Still by nature: the horns, the breach and the great move fill the view as they land, and the noose is a ring round you. Few drills come (about one fight in three):
   whoever chases it takes away the room it needs.

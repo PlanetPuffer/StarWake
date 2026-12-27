@@ -41,7 +41,7 @@ export const WAYS_OUT = {
     const short = aside + drift * Math.max(0, came) - p.clone().sub(act.ghost.position).dot(side);
     return (short > 0 ? side.multiplyScalar(0.8) : side.multiplyScalar(0.05)).addScaledVector(act.ghost.velocity, 1 / FULL); // and on as they were: the middle goes on with them
   },
-  horns: (sim, boss, act) => square(sim, boss, act?.exit ?? -1),
+  horns: (sim, boss) => square(sim, boss, -1),
   lance: (sim, boss, act) => (act?.mode === 'do' || act?.t > RAY.lance.fix ? square(sim, boss, 1) : null),
   whip: (sim, boss) => square(sim, boss, 1),
   cross: (sim, boss) => square(sim, boss, 1),
