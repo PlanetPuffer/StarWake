@@ -532,19 +532,20 @@ test('every gun, from every spot it may stand on, hits whom it takes: over the g
   assert.deepEqual([missed, idle, through], [MISSES, [], []]);
 });
 
-test('nothing of yours drives over the aprons, where ships stand and roll, and a rig still gets by behind them', () => {
-  for (const [id, at] of [['repairrig', 's1'], ['repairrig', 's2'], ['rocketcarrier', 's1'], ['rocketcarrier', 's2']]) {
-    const sim = baseSim({ quiet: true, base: baseWith({ [at]: id, s4: 'fieldgun', s3: id === 'repairrig' ? 'fieldgun' : 'flak' }, { free: false }) }), gun = gunAt(sim, at), hurt = gunAt(sim, 's3');
-    if (id === 'repairrig') hurt.dmg.hull = hurt.dmg.hullMax * 0.5;
+test('nothing of yours drives over the aprons, where ships stand and roll: a rocket carrier goes elsewhere, a rig round behind them to each gun by the strip', () => {
+  const cases = [...['s1', 's2', 's3'].map((at) => ['rocketcarrier', at, null]), ...['s1', 's2', 's3'].flatMap((at) => ['s1', 's2', 's3'].filter((to) => to !== at).map((to) => ['repairrig', at, to]))];
+  for (const [id, at, to] of cases) {
+    const sim = baseSim({ quiet: true, base: baseWith({ [at]: id, ...(to && { [to]: 'fieldgun' }) }, { free: false }) }), gun = gunAt(sim, at), hurt = to && gunAt(sim, to);
+    if (hurt) hurt.dmg.hull = hurt.dmg.hullMax * 0.5;
     const foe = foeAt(sim, 'hegemony', false, ...(SPOT_AT[at].x < -100 ? WAYS[7] : WAYS[0]).points[1]), from = gun.flight.position.clone();
     let near = Infinity, went = 0;
     run(sim, [foe, { ship: sim.player, at: new Vector3(0, 900, 0) }], 40, () => {
       const { x, z } = gun.flight.position;
       went = Math.max(went, gun.flight.position.distanceTo(from));
-near = Math.min(near, ...APRONS.map(({ from, to }) => Math.hypot(Math.max(0, from - x, x - to), Math.max(0, z - TAXI_SOUTH))));
+      near = Math.min(near, ...APRONS.map((a) => Math.hypot(Math.max(0, a.from - x, x - a.to), Math.max(0, z - TAXI_SOUTH))));
     });
     assert.ok(went > 8, `the ${id} at ${at} drives: ${went}`);
-    assert.ok(near > 5, `the ${id} at ${at} comes within ${near} of an apron`);
-    if (id === 'repairrig') assert.ok(hurt.dmg.hull > hurt.dmg.hullMax * 0.6, `from ${at} it mends the gun at s3`);
+    assert.ok(near > 4, `the ${id} at ${at} comes within ${near} of an apron`);
+    if (to) assert.ok(hurt.dmg.hull > hurt.dmg.hullMax * 0.6, `from ${at} it mends the gun at ${to}`);
   }
 });

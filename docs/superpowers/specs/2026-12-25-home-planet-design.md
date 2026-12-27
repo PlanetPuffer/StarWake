@@ -706,8 +706,8 @@ tower and the ground. Every gun is narrower (9.2 at most) than its spot (11 to 1
   looks along the wall only and must look along `terrain.surfaceAt` too. Not a taller stand: every gun there would be on it.
 - **Rocket carrier: it fires at what stands behind the tower**, and all twelve rockets end in the terraces: 1 to 5 such targets from each inside spot, and
   some from four of today's outside ones. Mend: `straight: true` in `GUNS.rocketcarrier`; `foeOf` then leaves such a foe to others.
-- **Rocket carrier and repair rig by the strip drive over the pads** (within 3 and 0 of a pad's middle), through the ships that stand there. Mend: `PADS` in
-  `SHUT` (`gen/baseplan.js`), 14 across the half, as they are in `TAKEN`.
+- **Rocket carrier and repair rig by the strip drive over the pads** (within 3 and 0 of a pad's middle), through the ships that stand there. Mend: the pads shut
+  to what drives (`gen/baseplan.js`; as built the aprons whole: `onApron`, §13).
 - **A repair rig at s1, s2 or s3 comes only to the strip's own spots**: the strip's cutting shuts it off from the town. At s4 it comes to w1, w7, w8 and o6.
   No fault; the card of a rig that stands at the first three says `From here: only what stands by the strip`.
 - **Not tried:** a smoke gun outside, and point defence inside or outside, against real shelling. By their reach (375 and 250) they cover the wall beside them.
@@ -785,7 +785,7 @@ twice). The panel is 340 wide, not 300; the map loses 3% at 1600 by 900 and noth
 - `sim/baseships.js`: `createBaseShips` takes `onDuty` in turn: berth, `keeps` and beat by the place on duty, `broken` still by the place in the line; `drawnAs` by `look`.
 - `gen/baseberths.js`, `render/base/parked.js`, `render/base/showing.js`, `berthsIn` in `render/base/build.js`: berths by the place on duty; the burnt ones on what berths are left. There are sixteen, and `berthOf`
   fails past them: it must never be given a place in the line.
-- `gen/baseplan.js`: `PADS` in `SHUT`; `grownBy` counts the store, and takes a state without one (`BASE_STATES`). `sim/baseguns.js`: `GUNS.rocketcarrier.straight`, `fieldgun` by `riseOver`. `sim/world.js`: a field gun's
+- `gen/baseplan.js`: `onApron` in `drivable`; `grownBy` counts the store, and takes a state without one (`BASE_STATES`). `sim/baseguns.js`: `GUNS.rocketcarrier.straight`, `fieldgun` by `riseOver`. `sim/world.js`: a field gun's
   falling shell, beside `flakLow`.
 - `ui/basemodel.js` (`panelOf`, `offers`, `shipOffers`, `lineOf`, `roomLine`, the `top` of `baseMapModel`), `ui/basemap.js` (`draw`, `drop`, `startMove`, `perform`, the pointer and key handlers), `.bm` in
   `index.template.html` (`#visit .bm` is 340 already).
@@ -1446,7 +1446,7 @@ on, right?"
 - **The strip is shared:** with several hurt at once a landing and a take-off take turns.
 - **The base held**, none of its ships is lost any more.
 - **In the shop** they have one place on the build map, south of the pads: those owned, those on sale, a page each. Each says it hits air, as each defence says what it hits.
-- **A skipped attack:** the best eight guard, and are at most half of what breaks.
+- **A skipped attack:** the first eight on duty guard (the best eight till base-store), and are at most half of what breaks.
 
 **Why two guns were weak, and what they are worth now.** The measure had been wrong, not the guns: it stood guns on the wall of a base that had no wall, where the shop sells none and the fight stands
 none, so three beam towers were no gun at all and three field guns were one. `withMore` now stands a gun only where the shop would, and `walled`, the free two behind a wall at I, is
@@ -1536,6 +1536,8 @@ The owner on the film of PR 9, 27 December: "For the ships we by at the strip vi
 - **No place of the store lies on the strip, an apron, its slope or before the halls**, and none of the eleven things that may stand by the strip reaches into a ship's way, sixteen ships out and home.
 - **No gun fires through ships as they roll.** Every gun from every spot at every place it was tried on (§12a's, on the ground and over the landing grounds): what passes over their ways passes at least
   4.4 over the paving, a ship being under 3 tall; the lowest is a field gun at s2 (`tests/baseguns.test.js` holds 3.5). *Not looked at:* a flier low over the strip itself.
+- **A way round the walls and houses is looked at every unit** (`baseground.js` `straight`; every third before). The aprons shut whole, the way from s2 to s1 cut the west one's corner by less than that, which a rig is
+  refused, so it never went. A rig at each of s1, s2 and s3 now mends what stands at either of the others. A way asked for costs 4.5 ms, 3.2 before; it is kept till another is asked for.
 - **`simtrace`'s attacks on Cairn** are asked of a navy's three together, not each, whether a wall falls and guns follow a hit: in one fight that is chance. The three had all four at every start of the pilot's tried
   (ten, 50 to 140 s), so the fixture has its first numbers again (100 s, the walls worn to a quarter).
 
