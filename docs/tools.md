@@ -307,6 +307,13 @@ whole. Each tool's own header says more.
   fallen creature back does in a Bloom pilot's home sector, paired flight by flight (time its creatures are out, falls, kills).
 - `node tests/tools/broodmargins.mjs [--held a,b] [--each] [--regrow same|late|never]`: how near each difficulty band every brood comes, in seconds
   (`--regrow`: one fallen and bought back, in minutes, with an 8 GB heap), for tuning its numbers (see that file); `tests/broodbands-*.test.js` (and `broodregrow-*`) stay the authority.
+- `npm run t -- <test file or pattern> ... [node --test options]`: those test files, each in its own process, side by side; only a summary, every
+  failure in full and a log's path. A test file slow here (over a minute) is said, with the GitHub way, and run all the same.
+- The pool of test slots (`scripts/test-slots.mjs`): one for every checkout on the machine, two fewer slots than cores (`STARWAKE_SLOTS`).
+  `t`, `test:quick`, `test:queue` and check-pr take one a test file; a timing test has the pool to itself; a landing's (branch `land-<n>`) go
+  first; a dead process's slot is taken back. A run waiting says who holds it. Plain `node --test` takes none.
+- `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that
+  a test walks), the eight most telling, run on GitHub and waited for: before a landing. Without `--slow` they are only named.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
 - `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's machines (`scripts/test-times.json`), afresh from the results of
