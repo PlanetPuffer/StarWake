@@ -193,7 +193,7 @@ export const WAYS = Object.freeze([
   ['west', 7, 2, [[-556, 12], [-326, 7], [-296, 5], [-274, 4], [-177, -3], [-141, -3]]],
   ['west', 8, 2, [[-556, 12], [-289, 121], [-266, 102], [-249, 89], [-231, -3], [-141, -3]]],
 ].map(([from, section, breach, points]) => Object.freeze({ from, section, breach, points })));
-const LANE = 32; // units either side of a way outside the wall that are kept bare: the lane furthest off its middle (sim/vehicles.js), and half of who drives it
+const LANE = 32; // units either side of a way outside the wall that are kept bare: the lane furthest off its middle (sim/basevehicles.js), and half of who drives it
 /** Whether (x, z) is within `by` of a way outside the wall. */
 const onWay = (x, z, by) => WAYS.some(({ breach, points }) => points.some(([ax, az], i) => {
   if (i >= breach) return false;
