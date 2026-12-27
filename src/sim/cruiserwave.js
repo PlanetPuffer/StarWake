@@ -44,7 +44,7 @@ export const TOUGH = Object.freeze({ vigil: 0.8, bombard: 0.5 });
 /** Its parts pay this share of what they do in a battle: 600 in all, as the Crescent's. */
 export const PAYS = Object.freeze({ vigil: 2 / 3, bombard: 0.6 });
 /** Its own hull before the sector's scale: any shot of yours on it counts, as on the Crescent's. Each part that counts takes its share of it when it goes, so with all of them off it is broken too. */
-export const HULL = Object.freeze({ vigil: 1250, bombard: 1400 });
+export const HULL = Object.freeze({ vigil: 1250, bombard: 1050 });
 /** Its small guns fire this often, with nobody else's beside them. */
 export const FIRES = Object.freeze({ vigil: { pdturret: 2.8 }, bombard: { pdturret: 1 } });
 /** Its small guns aim this far under their own decks (a mount's cone): the Bombard's mark lies ahead of it, not over it. */
