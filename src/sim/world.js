@@ -24,7 +24,8 @@ import { after, createWreckGuide } from './wreckguide.js';
 import { INSIDE_REGEN, createWreckInside } from './wreckinside.js';
 import { ATTACK_WIN, BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf, CLIMB_MOST } from './flight.js';
-import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
+import { GAS, SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
+import { WORKS_REACH, createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, wallAt } from '../gen/baseplan.js';
 import { createProps, fieldChunks } from '../gen/props.js';
 import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, planSites, structureSpheres } from '../gen/sites.js';
@@ -110,7 +111,7 @@ import { BASE_SHIP, SHIPS } from './progress.js';
 import { bountyFor } from './twists.js';
 import { createCloseCalls } from './closecall.js';
 import { TWISTS_APART, createSpaceEvents, drawSpaceEvent, shows, spaceEvent } from './spaceevents.js';
-import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
+import { BOLT, BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inBolt, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, FINALE_PAY, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
@@ -593,6 +594,7 @@ const MAX_SPORES = 48;
 export const SPORE_PUFFS = 7;
 /** A ship whose role has a `contact` hurts a player this close to it, past both their hulls (see stepContact). */
 export const CONTACT_GAP = 1;
+const WORKS_SWAY = 12;         // a floating works' hull may come this much nearer the gate as it sways
 const START_HEIGHT = 250;      // on a surface the player starts this high over the centre…
 const BASE_LOOK = 3;           // the seed your base's guns are drawn from (see render/base.js)
 const START_THROTTLE = 0.7;    // …at this throttle, level
@@ -796,6 +798,7 @@ export function createSim({
   const attack = surface && sector?.fight ? sector.fight : null; // over your own base (see basefight.js), whose ground is its own: `{ by, base }`, the navy that attacks and the base as the save has it
   const groundRng = surface && sector && !attack ? createRng(seed).fork('ground') : null;
   const home = Boolean(groundRng) && surface.biome === 'alien' && homeGround(sector.territory ?? null, ship.side); // a Bloom pilot's own ground (see landingforce.js)
+  const overCloud = surface?.biome === GAS; // over a gas giant: its works carry what stands on the ground elsewhere (see gasgiant.js)
   const ground = home ? { roles: Array(NESTS).fill('hive'), mimics: 0 } : groundRng ? groundRoles(groundRng) : null;
   const surfacePlan = attack ? BASE_PLAN : surface ? planSurface(seed, surface.biome, surface.ground ?? null) : null;
   // A city in a run has districts (see gen/districts.js) in place of sites. Either may have a convoy (see
@@ -803,7 +806,7 @@ export function createSim({
   const city = ground && surface.biome === 'city' ? planConvoyDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : null;
   const districts = city?.districts ?? [];
   const siting = ground ? { roles: ground.roles, sector: curve, start: { x: 0, z: 0 } } : null;
-  const open = !ground || districts.length ? null
+  const open = !ground || districts.length || overCloud ? null
     : home ? { sites: planSites(createTerrain(surfacePlan), seed, siting), convoy: null } : planConvoySites(createTerrain(surfacePlan), seed, siting);
   const sites = open?.sites ?? [];
   const convoyPlan = (districts.length ? city.convoy : open?.convoy) ?? null;
@@ -813,7 +816,7 @@ export function createSim({
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
   const levelled = attack ? createBaseTerrain() : surface ? createTerrain(surfacePlan, pads) : null;
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
-  const landmark = levelled && !bare && !attack ? planLandmark(levelled, seed, {
+  const landmark = levelled && !bare && !attack && !overCloud ? planLandmark(levelled, seed, {
     start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(city?.rails.clear ?? []), ...(convoyPlan?.clear ?? [])],
   }) : null;
   // A ruins overlay's cluster (see gen/ruins.js), clear of the sites, the start and the landmark, its pads levelled
@@ -822,6 +825,7 @@ export function createSim({
     ? planRuins(levelled, surfacePlan.overlay, { start: { x: 0, z: 0 }, sites, landmark, clear: convoyPlan?.clear ?? [] })
     : null;
   const terrain = ruins ? createTerrain(surfacePlan, [...pads, ...ruins.pads]) : levelled;
+  const cloud = terrain?.cloud ?? null; // the level of a gas giant's cloud, or null
   // A twist plays out in space, never in a fleet battle nor an objective sector (whose card never has one, see
   // objectives.js: a debug key may hand it one); the surface keeps its own rules.
   const twist = terrain || trapped || sector?.battle || isObjective(sector?.mix) ? null : sector?.twist ?? null;
@@ -1258,6 +1262,8 @@ export function createSim({
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
     baseFight: null,    // over your own base, the attack on it (see basefight.js)
     landing: null,      // on a Bloom pilot's own ground, the landing force come down on it (see landingforce.js)
+    works: null,        // over a gas giant, its floating works, solid hulls (see gasgiant.js createWorks)
+    dive: cloud === null ? null : createDive(), // …and how deep you are in its cloud, and how long (see stepDive)
     walker: null,       // on a surface, its great walker if it has one (see walkerfight.js)
     convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
@@ -2031,11 +2037,13 @@ export function createSim({
     f.throttle = START_THROTTLE;
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
   }
+  const works = cloud === null ? null : createWorks(seed, cloud, () => nextId++);
+  if (works) sim.works = works.all;
   if (home) placeHomeGround(groundRng);
   else if (ground) placeGround(groundRng);
   if (terrain && !bare && !attack) placeHazards();
   if (terrain && (!bare || surface.walker) && !attack) placeWalker(); // (the encounters show asks for one on a bare ground)
-  if (terrain && !bare && !attack) placeProps();
+  if (terrain && !bare && !attack && !works) placeProps();
   if (attack) sim.baseFight = placeBaseFight();
   const wreckInside = deadShip && createWreckInside(sim, deadShip, {
     id: () => nextId++, rng: createRng(seed).fork('dead ship guns'), radius: BOLT_RADIUS, spread: spreadDirection, emit,
@@ -2230,7 +2238,7 @@ export function createSim({
    */
   function groundRoles(r) {
     const mix = surfaceMix(curve, plan.environment, surface.biome, sector.territory ?? null).map(([role]) => role);
-    const kinds = targetKinds(curve, livingGround(surface.biome) || mix.some(isCreature)); // living ground has creatures whatever its field
+    const kinds = targetKinds(curve, livingGround(surface.biome) || (!overCloud && mix.some(isCreature))); // living ground has creatures whatever its field, a gas giant none
     const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(curve / 3)));
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
     return { roles, mimics: mix.includes('mimic') ? r.int(1, 2) : 0 };
@@ -2251,6 +2259,7 @@ export function createSim({
     }
     for (const site of sites) for (const g of site.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false, guard: true });
     targets.push(...placeDistricts(r));
+    if (works) targets.push(...placeOnWorks(r));
     placeStructures();
     if (convoyPlan) targets.push(...placeConvoy(convoyPlan));
     const spots = groundSpots(r, ground.mimics);
@@ -2263,6 +2272,15 @@ export function createSim({
     }
     sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false, escaped: 0, bonus: 0, deduction: 0 } : null;
     planFliers();
+  }
+
+  /** Over a gas giant: the targets (returned) and their guards on the decks of its works, which carry them from now on. */
+  function placeOnWorks(r) {
+    return dealSeats(seed, works.all.length, ground.roles, curve).flatMap(({ i, seat, role, guard }) => {
+      const at = works.seatAt(i, seat, _v), e = sim.spawnGround(role, at.x, at.z, r.int(0, 0xffffffff), { required: !guard, objective: !guard, guard, floor: at.y });
+      works.stand(e, i, seat, r.range(0, Math.PI * 2), e.plan.foot - GROUND_SINK);
+      return guard ? [] : [e];
+    });
   }
 
   /** The surface's fliers and when the first come (see directSurface). */
@@ -2557,7 +2575,7 @@ export function createSim({
    * spots: the clearings), each a clearing of its own the props keep out of.
    */
   function placeHazards() {
-    sim.hazards = planHazards(terrain, seed, surface.biome, { start: { x: 0, z: 0 }, clear: sim.clearings });
+    sim.hazards = planHazards(terrain, seed, surface.biome, { start: { x: 0, z: 0 }, clear: sim.works?.map(({ flight: { position: { x, z } } }) => ({ x, z, r: WORKS_REACH })) ?? sim.clearings });
     for (const v of sim.hazards?.vents ?? []) sim.clearings.push({ x: v.x, z: v.z, r: VENT_CLEAR });
   }
 
@@ -2567,7 +2585,7 @@ export function createSim({
    */
   function placeWalker() {
     const asked = surface.walker ?? null;
-    if (!asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
+    if (!asked && (!ground || home || overCloud || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
     const targets = sim.enemies.filter((e) => e.required).map((e) => e.flight.position);
     const side = raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue';
     const beat = planBeat(terrain, seed, asked ? [asked] : shapesFor(seed, side), { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
@@ -3130,7 +3148,7 @@ export function createSim({
     releaseFlares(dt);
     aimFlares();
     sim.flares.step(dt, (fl) => flareOut(fl, false));
-    if (terrain) {
+    if (terrain && cloud === null) { // (into a cloud they fall)
       sim.flares.forEachAlive((fl) => {
         const p = fl.flight.position, floor = terrain.surfaceAt(p.x, p.z) + FLARE_LIFT;
         if (p.y >= floor) return;
@@ -3274,7 +3292,7 @@ export function createSim({
     const p = d.flight.position, v = d.flight.velocity;
     v.multiplyScalar(DECOY_DRAG ** dt);
     p.addScaledVector(v, dt);
-    if (!terrain) return;
+    if (!terrain || cloud !== null) return;
     const floor = terrain.surfaceAt(p.x, p.z) + DECOY_LIFT;
     if (p.y >= floor) return;
     p.y = floor;
@@ -4287,6 +4305,7 @@ export function createSim({
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
     if (sim.snare) sim.solidHulls.push(sim.snare);
     if (sim.walker) sim.solidHulls.push(sim.walker.body);
+    if (sim.works) for (const w of sim.works) sim.solidHulls.push(w);
     if (deadShip) sim.solidHulls.push(deadShip);
     if (sim.baseFight) for (const s of sim.baseFight.stands.solid) sim.solidHulls.push(s);
     if (sim.swarm?.launch?.solid && !arriving(sim.swarm.boss)) { // what brought the Swarm, while it is there (see launchship.js): it breaks the rocks it touches, as a boss does
@@ -4756,6 +4775,7 @@ export function createSim({
     if (sim.snare && hullGap(sim.snare, p) < size + 20) return false; // nor inside the Snare
     if (deadShip && hullGap(deadShip, p) < size + FIELD_ROOM) return false; // nor in the dead ship
     if (sim.walker && hullGap(sim.walker.body, p) < size + 40) return false; // nor in the great walker's legs
+    if (sim.works?.some((w) => hullGap(w, p) < size + 40)) return false; // nor in a floating works
     if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT + size;
     if (p.length() > plan.arena - 100 - size) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50 + size);
@@ -9562,6 +9582,18 @@ export function createSim({
     emit({ type: 'hulkCrush', pos: h.pos.clone(), radius: h.radius });
   }
 
+  /** The way up out of a gas giant's depths for a ship flying as `f`: steeply, the way it heads, into `out`. */
+  const upward = (f, out) => forwardOf(f.quaternion, out).setY(0).normalize().multiplyScalar(0.45).setY(1).normalize();
+
+  /** What a gas giant's cloud does to you this step, wherever you are in it: no shield comes back, and the pressure of its depths (see gasgiant.js). */
+  function stepDepth(dt) {
+    if (!player.alive) return;
+    const under = cloud - player.flight.position.y;
+    if (under > 0) player.dmg.regenTimer = Math.max(player.dmg.regenTimer, 2 * dt);
+    const press = stepDive(sim.dive, under, dt, sim.time, { alarm: () => emit({ type: 'tooDeep' }), say: () => saySpace('Too deep. Climb.') });
+    if (press > 0) hurt(player, press, null, _w.set(0, -1, 0), null, null, -1, 1, true);
+  }
+
   /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and (with `ceiling`) its ceiling on a surface. */
   function outsideArena(p, margin = 0, ceiling = true) {
     if (!terrain) return p.length() > plan.arena - margin;
@@ -9929,15 +9961,18 @@ export function createSim({
 
   /**
    * A ship that sinks into the ground (or the liquid over it) is lifted back onto it. Hitting it at GROUND_CRASH
-   * destroys the ship, shield and all; a slower hit hurts by the closing speed, touching it scrapes, and lava burns.
+   * destroys the ship, shield and all; a slower hit hurts by the closing speed, touching it scrapes, and lava burns. At a gas
+   * giant's cloud everyone but you is lifted so, unhurt.
    */
   function touchGround(ship, dt) {
+    if (cloud !== null && ship === player) return; // through it you fly (see stepDepth)
     const f = ship.flight, { x, z } = f.position;
     const depth = terrain.surfaceAt(x, z) + ship.radius * COLLIDE_SCALE - f.position.y;
     if (depth <= 0) return;
     terrain.normalAt(x, z, _n);
     f.position.y += depth;
     const impact = shove(ship, 0);
+    if (cloud !== null) return; // borne up by the cloud, with nothing to strike
     _w.copy(_n).negate();
     if (impact >= GROUND_CRASH) {
       hurt(ship, Infinity, null, _w, null);
@@ -9950,9 +9985,10 @@ export function createSim({
   /**
    * Where (0–1) the segment from `p0` to `p1` first goes under the surface, or null if it stays above it: walked in
    * steps of at most GROUND_STEP, so a long beam meets the first hill on its way even when it ends in open air, and
-   * the crossing found inside the first step that goes under.
+   * the crossing found inside the first step that goes under. A gas giant's cloud stops only what the enemy has shot (`theirs`).
    */
-  function groundHit(p0, p1) {
+  function groundHit(p0, p1, theirs = false) {
+    if (cloud !== null && !theirs) return null;
     const under = (t) => {
       _ground.copy(p0).lerp(p1, t);
       return _ground.y < terrain.surfaceAt(_ground.x, _ground.z);
@@ -10191,7 +10227,7 @@ export function createSim({
         if (t !== null && t < stopT) { stopT = t; rock = null; }
       }
       if (terrain) {
-        const t = groundHit(b.prev, b.pos);
+        const t = groundHit(b.prev, b.pos, b.owner === 'enemy');
         if (t !== null && t < stopT) { stopT = t; rock = null; ground = true; }
       }
       const hull = capitalEntry(b.prev, b.pos, b.radius, b.clearOf, ofBase(b.owner, b.side ?? null)), hullT = hull?.t ?? null, guard = hull?.cap.struck, worn = ourFire(b.owner) && hull?.cap === sim.crescent ? hull.cap : null; // the Crescent's, which a shot of yours wears down as it stops there
@@ -10951,6 +10987,7 @@ export function createSim({
     for (const c of sim.cruisers) if (!c.apart) room = Math.min(room, hullGap(c, p) - reach); // it lies where it is once the fight is done
     if (sim.crescent && !sim.crescent.apart) room = Math.min(room, hullGap(sim.crescent, p) - reach);
     if (sim.walker) for (const b of sim.walker.beat.places) room = Math.min(room, Math.hypot(p.x - b.x, p.z - b.z) - sim.walker.body.radius - reach); // it walks on after the gate opens
+    if (sim.works) for (const w of sim.works) room = Math.min(room, hullGap(w, p) - WORKS_SWAY - reach);
     if (deadShip) room = Math.min(room, hullGap(deadShip, p) - reach); // which puts it outside: no hall is that wide
     for (const s of sim.capitalWrecks) room = Math.min(room, s.flight.position.distanceTo(p) - s.radius - sectionDrift(s) - reach);
     for (const e of sim.enemies) {
@@ -11663,9 +11700,9 @@ export function createSim({
   /**
    * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body, a
    * capital ship's hull (or a broken one's section) or the ground, written to `out`: what it met in the obstacle grid,
-   * the capital or section, or BODY_OR_GROUND; null if none. `own` as for capitalEntry.
+   * the capital or section, or BODY_OR_GROUND; null if none. `own` as for capitalEntry, `theirs` as for groundHit.
    */
-  function hitsTerrain(p0, p1, out, passes = null, own = false) {
+  function hitsTerrain(p0, p1, out, passes = null, own = false, theirs = false) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
     obstacleGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
@@ -11680,7 +11717,7 @@ export function createSim({
       if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
     if (terrain) {
-      const t = groundHit(p0, p1);
+      const t = groundHit(p0, p1, theirs);
       if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
     const hull = capitalEntry(p0, p1, 0, null, own);
@@ -11789,7 +11826,7 @@ export function createSim({
         else eachMet(foesFor(o.owner, o.side), o.prev, o.pos, o.fuse, HIT_SCALE, metOrdnance);
         if (_shotDone) return;
       }
-      const met = hitsTerrain(o.prev, o.pos, _v, null, ofBase(o.owner, o.side ?? null));
+      const met = hitsTerrain(o.prev, o.pos, _v, null, ofBase(o.owner, o.side ?? null), o.owner === 'enemy');
       if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {
         stopAtDome(stop.dome, o.prev, o.pos, td, _v, o.damage, o.owner); // it goes off at the dome
         if (!goesOff(o, _v)) {
@@ -11816,7 +11853,7 @@ export function createSim({
   /**
    * What the surface's hazard does to ships this step: a vent's fire burns every ship in it; a spout (or a tornado)
    * throws up and hurts a ship touching it, once a touch (SPOUT_AGAIN); a falling boulder hurts and knocks the first
-   * ship it meets, and breaks; a gust shoves the player. All untyped.
+   * ship it meets, and breaks; a gust shoves the player; a gas giant's bolt hurts every ship in it once. All untyped.
    */
   function weather(dt) {
     const h = sim.hazards;
@@ -11844,6 +11881,10 @@ export function createSim({
       v.z += (ax / d) * SPOUT_LIFT / 2;
       hurt(ship, SPOUT_HURT, p, _w.set(0, -1, 0), null); // heard as a hit
       emit({ type: 'spout', pos: p.clone() });
+    }
+    if (inBolt(h, p.x, p.z, pad) && !h.bolt.met.has(ship.id)) {
+      h.bolt.met.add(ship.id);
+      hurt(ship, BOLT.hurt, p, _w.set(0, -1, 0), null);
     }
     for (let i = h.boulders.length - 1; i >= 0; i--) {
       const b = h.boulders[i];
@@ -11894,6 +11935,7 @@ export function createSim({
     }
 
     stepArrivals(dt); // first, so a ship takes its part on the step its arrival is up
+    works?.step(sim.time);
     crescents.step(dt);
     stepCapitals(dt);
     guards?.step(dt);
@@ -11908,7 +11950,7 @@ export function createSim({
     openForYou(); // before you fly, so the door of the bay you are heading for is open as you reach it
     stepWells();
     if (sim.boss) countFighters(sim.boss);
-    if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);
+    if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null, player.flight.velocity)) emit(ev);
     player.stormed = stormy(player.flight.position);
     if (sim.smoke) stepClouds(dt);
     if (sim.trail) stepWake(dt);
@@ -11940,8 +11982,10 @@ export function createSim({
       const f = player.flight;
       const rider = riderOnYou();
       if (rider) controls = drifted(controls, rider); // a rider on you pulls your aim off (and your guns' with it)
-      const aimDir = player.outside ? homeward(f.position, _home) : controls.aimDir;
-      const aimUp = player.outside ? upOf(f.quaternion, _homeUp) : controls.aimUp;
+      const climbing = sim.dive?.turning === true, turned = climbing || player.outside;
+      if (climbing) controls = { ...controls, throttle: 1, brake: false }; // up out of a gas giant's depths, by itself
+      const aimDir = climbing ? upward(f, _home) : player.outside ? homeward(f.position, _home) : controls.aimDir;
+      const aimUp = turned ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
       const fly = terrain ? stepAtmosphere : stepFlight;
       const held = siegeHolds(controls), brake = controls.brake === true; // a siege lock holds it where it stopped
@@ -12060,12 +12104,13 @@ export function createSim({
     if (player.alive && !player.landing) collideTerrain(player, dt);
     stepContact();
     stepRam();
-    if (terrain) stepLowFlight(dt);
+    if (terrain && cloud === null) stepLowFlight(dt); // (no ground to fly low over)
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
     for (const w of sim.wing) if (w.alive) collideTerrain(w, dt);
     for (const f of sim.freighters) if (f.alive) collideTerrain(f, dt);
     for (const e of sim.enemies) if (e.alive && e.role === 'coil') grind(e); // a leviathan's body breaks the rocks it passes through
     if (sim.hazards) weather(dt);
+    if (sim.dive) stepDepth(dt);
     if (sim.space) spaceEvents.step(dt);
     wreckInside?.step(dt);
     closeCalls.step();

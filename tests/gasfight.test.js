@@ -1,0 +1,249 @@
+// Over the gas giant (sim/gasgiant.js, sim/hazards.js): its works solid with the targets on them, its cloud as the floor of everything
+// but your ship and your shots, how it hides you and what its depths cost, and its lightning.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { GAS } from '../src/gen/terrain.js';
+import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
+import { DEEP, dealSeats } from '../src/sim/gasgiant.js';
+import { BOLT, BOLT_TELL, HAZARD_OF } from '../src/sim/hazards.js';
+import { hullGap, shipHit } from '../src/sim/boss.js';
+import { CREATURE_ROLES, surfaceMix } from '../src/sim/run.js';
+import { ENVIRONMENTS } from '../src/gen/scene.js';
+import { createSim } from '../src/sim/world.js';
+import { DT, controls, inRun } from './simkit.js';
+
+const over = (n = 5, seed = 1, options) => inRun(GAS, n, seed, options);
+/** `sim` with nothing on it but its works, you `up` over the cloud: no guns, no fliers, no lightning. */
+function quiet(sim, up = 300) {
+  sim.enemies.length = 0;
+  sim.hazards.bolt.timer = Infinity;
+  sim.objective = null;
+  sim.player.flight.position.set(0, up, 0);
+  return sim;
+}
+const fly = (sim, seconds, make = () => ({})) => {
+  const events = [];
+  for (let k = 0; k < seconds / DT; k++) { sim.step(DT, controls(sim, make(k * DT))); events.push(...sim.drainEvents()); }
+  return events;
+};
+/** You held `deep` under the level for `seconds`: the hull you lose, and the events. */
+function held(sim, deep, seconds) {
+  const { dmg, flight } = sim.player, from = dmg.hull;
+  const events = [];
+  for (let k = 0; k < Math.round(seconds / DT); k++) {
+    flight.position.set(0, -deep, 0);
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  return { lost: from - dmg.hull, events };
+}
+
+test('every target of a surface stands on a seat of a works, each on its own, with its guards; no creature, convoy, walker, landmark or prop', () => {
+  for (const n of [5, 8, 12]) for (let seed = 1; seed <= 12; seed++) {
+    const sim = over(n, seed), stood = sim.enemies.filter((e) => e.grounded), targets = stood.filter((e) => e.objective);
+    assert.equal(targets.length, sim.objective.total);
+    assert.equal(targets.length, Math.min(6, 3 + Math.ceil(n / 3)));
+    assert.ok(stood.length > targets.length + 1 && stood.length <= 3 * sim.works.length);
+    for (const e of stood) {
+      const on = sim.works.find((w) => w.flight.position.distanceTo(e.flight.position) < 90), up = hullGap(on, e.flight.position);
+      assert.ok(up < e.plan.foot + 1, `${e.role} hangs ${up} off its deck`);
+      assert.ok(!CREATURE_ROLES.has(e.role) && !e.ai.drive && e.role !== 'hive', e.role);
+      assert.ok(stood.every((o) => o === e || o.flight.position.distanceTo(e.flight.position) > 30));
+    }
+    assert.ok(new Set(targets.map((e) => sim.works.findIndex((w) => w.flight.position.distanceTo(e.flight.position) < 90))).size >= 3, 'on every works, or three of them');
+    assert.deepEqual([sim.convoy, sim.walker, sim.landmark, sim.ruins, sim.landing, sim.sites.length, sim.props.length], [null, null, null, null, null, 0, 0]);
+  }
+  for (const env of ENVIRONMENTS) assert.ok(surfaceMix(12, env, GAS).every(([role]) => !CREATURE_ROLES.has(role)));
+});
+
+test('the same seed deals the same seats, no seat twice', () => {
+  const roles = ['flak', 'generator', 'flak', 'battery', 'flak', 'generator'];
+  for (let s = 1; s < 200; s++) for (const n of [3, 4]) {
+    const dealt = dealSeats(s, n, roles, 12);
+    assert.deepEqual(dealt, dealSeats(s, n, roles, 12));
+    assert.equal(new Set(dealt.map((d) => d.i * 10 + d.seat)).size, dealt.length);
+    assert.deepEqual(dealt.filter((d) => !d.guard).map((d) => d.role), roles);
+  }
+});
+
+test('they sway with their deck, and the works are solid to ships and to shots', () => {
+  const sim = over(5, 3), e = sim.enemies.find((o) => o.objective), at = e.flight.position.clone();
+  sim.invincible = true;
+  const on = sim.works.find((w) => w.flight.position.distanceTo(at) < 90), local = at.clone().sub(on.flight.position).applyQuaternion(on.flight.quaternion.clone().invert());
+  fly(sim, 9);
+  assert.ok(e.flight.position.distanceTo(at) > 0.5, 'it hangs still');
+  assert.ok(e.flight.position.clone().sub(on.flight.position).applyQuaternion(on.flight.quaternion.clone().invert()).distanceTo(local) < 1e-6);
+  quiet(sim);
+  sim.projectiles.spawn({ pos: on.flight.position.clone().add(new Vector3(30, -90, 0)), vel: new Vector3(0, 200, 0), damage: 1, owner: 'player', life: 2, radius: 0.4 });
+  let high = -Infinity;
+  for (let k = 0; k < 60; k++) { sim.step(DT, controls(sim)); sim.projectiles.forEachActive((b) => { if (b.owner === 'player') high = Math.max(high, b.pos.y); }); }
+  assert.ok(high < on.flight.position.y, `a shot from below got to ${high - on.flight.position.y} over its deck`);
+  const f = sim.player.flight;
+  f.position.copy(on.flight.position).add(new Vector3(0, 6, 40));
+  sim.step(DT, controls(sim));
+  assert.ok(hullGap(on, f.position) >= sim.player.radius * 0.8 - 0.5, 'you stand in its deck');
+});
+
+test('every target can be hit from most of the sky over it, and from near by, with a clear line and room for any ship', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 12; seed++) for (const sim of [over(12, seed)]) for (const e of sim.enemies.filter((o) => o.objective)) {
+    const at = e.flight.position, wide = Math.max(...Object.values(SHIPS).map((s) => s.params?.radius ?? 5), 8);
+    const clear = (reach, pad) => {
+      let open = 0, all = 0;
+      for (let a = 0; a < 24; a++) for (const up of [10, 25, 45, 70]) {
+        const h = (a / 24) * Math.PI * 2, t = (up * Math.PI) / 180;
+        const from = at.clone().add(new Vector3(Math.cos(h) * Math.cos(t), Math.sin(t), Math.sin(h) * Math.cos(t)).multiplyScalar(reach));
+        const to = at.clone().add(from.clone().sub(at).setLength(e.radius));
+        all++;
+        if (sim.works.every((w) => shipHit(w, from, to, pad, 1) === null)) open++;
+      }
+      return open / all;
+    };
+    assert.ok(clear(400, 0.5) > 0.5, `${e.role}: a shot from far has ${clear(400, 0.5)} of the sky`);
+    assert.ok(clear(90, wide) > 0.3, `${e.role}: a ship close by has ${clear(90, wide)}`);
+    seen.add(e.role);
+  }
+  assert.ok(seen.size >= 4);
+});
+
+test('your ship and your shots go through the cloud; their shots and missiles end at it, and everyone else is borne up by it, unhurt', () => {
+  const sim = quiet(over(5, 2));
+  sim.invincible = true;
+  const from = new Vector3(0, 40, -300);
+  const spawn = (owner, pool, extra) => pool.spawn({ pos: from.clone(), vel: new Vector3(0, -100, 0), damage: 1, owner, life: 3, radius: 0.5, ...extra });
+  const mine = spawn('player', sim.projectiles), theirs = spawn('enemy', sim.projectiles);
+  fly(sim, 1);
+  const live = [];
+  sim.projectiles.forEachActive((b) => live.push([b.owner, Math.round(b.pos.y)]));
+  assert.deepEqual(live, [['player', -60]]);
+  for (const owner of ['player', 'enemy']) sim.ordnance.spawn({ kind: 'missile', pos: from.clone(), vel: new Vector3(0, -100, 0), damage: 1, owner, life: 3, blast: 0, turnRate: 0, speed: 100, source: -1 });
+  fly(sim, 1);
+  const left = [];
+  sim.ordnance.forEachActive((o) => left.push(o.owner));
+  assert.deepEqual(left, ['player']);
+  const [e] = sim.spawnGroup('dart', new Vector3(200, 120, 200), 1), hull = e.dmg.hull + e.dmg.shield;
+  e.stun = 9; // limp, straight down
+  e.flight.velocity.set(0, -90, 0);
+  let low = Infinity;
+  for (let k = 0; k < 180; k++) { e.flight.velocity.y = Math.min(e.flight.velocity.y, -60); sim.step(DT, controls(sim)); low = Math.min(low, e.flight.position.y); }
+  assert.ok(e.alive && e.dmg.hull + e.dmg.shield === hull && low > 0, `at ${low}, ${e.dmg.hull}`);
+});
+
+test('in the cloud you are unseen and hold no target, your shield waits, and there are no points for flying low over it', () => {
+  const sim = quiet(over(5, 2)), { dmg } = sim.player;
+  dmg.shield = 10;
+  assert.equal(held(sim, 30, 8).lost, 0);
+  assert.ok(sim.player.unseen && dmg.shield === 10);
+  const score = sim.score;
+  const events = fly(sim, 4, () => ({ throttle: 1, aimDir: new Vector3(0, 0.02, -1) }));
+  sim.player.flight.position.y = 12;
+  events.push(...fly(sim, 3, () => ({ throttle: 1, boost: true, aimDir: new Vector3(0, 0, -1) })));
+  assert.ok(!events.some((ev) => ev.type === 'lowFlight') && sim.score === score);
+  assert.ok(!sim.player.unseen && dmg.shield > 10);
+});
+
+test('a dip costs nothing; deeper the alarm sounds at once and the comms say it; two seconds on the hull goes, 4 a second, 12 below 160', () => {
+  const dip = held(quiet(over(5, 2)), 59, 20);
+  assert.ok(dip.lost === 0 && !dip.events.some((ev) => ev.type === 'tooDeep' || ev.type === 'callout'));
+  for (const [deep, dps] of [[70, DEEP.dps], [150, DEEP.dps], [170, DEEP.crushDps]]) {
+    const sim = quiet(over(5, 2)), first = held(sim, deep, DEEP.grace);
+    assert.equal(first.lost, 0, 'two seconds are free');
+    assert.equal(first.events[0].type === 'callout' || first.events.some((ev) => ev.type === 'callout' && ev.text === 'Too deep. Climb.'), true);
+    assert.ok(first.events.filter((ev) => ev.type === 'tooDeep').length >= 2);
+    const shield = sim.player.dmg.shield, then = held(sim, deep, 3);
+    assert.ok(Math.abs(then.lost - 3 * dps) < 0.3, `${then.lost} at ${deep}`);
+    assert.equal(sim.player.dmg.shield, shield, 'the pressure is past the shield');
+    assert.ok(!then.events.some((ev) => ev.type === 'callout'), 'said once');
+  }
+});
+
+test('every ship is turned up by itself at 220, whatever you hold, and given back to you by 160, its hull not gone', () => {
+  for (const id of Object.keys(SHIPS)) for (const boost of [false, true]) {
+    const sim = quiet(over(5, 2, { ship: shipStats(startingProgress(1), id) })), f = sim.player.flight;
+    f.position.y = 100;
+    let low = 0, back = null, turning = 0;
+    for (let k = 0; k < 60 / DT && back === null; k++) {
+      sim.step(DT, controls(sim, { aimDir: new Vector3(0, -1, 0.01).normalize(), throttle: 1, boost }));
+      low = Math.min(low, f.position.y);
+      if (sim.dive.turning) turning += DT;
+      else if (turning > 0) back = f.position.y;
+    }
+    assert.ok(back !== null && back > -165 && low < -215 && low > -420, `${id}: down to ${low}, let go at ${back}`);
+    assert.ok(sim.player.alive && turning < 9, `${id} took ${turning} s`);
+  }
+});
+
+test('your wingmen stay over the cloud while you hide in it, and find you again', () => {
+  const sim = quiet(over(5, 2, { ship: shipStats({ ...startingProgress(1), side: 'compact' }) }));
+  sim.invincible = true;
+  sim.callBeacon();
+  fly(sim, 5);
+  assert.ok(sim.wing.length > 0, 'no wing to look at');
+  let low = Infinity;
+  for (let k = 0; k < 20 / DT; k++) {
+    sim.player.flight.position.y = Math.min(sim.player.flight.position.y, -40);
+    sim.step(DT, controls(sim, { throttle: 0.6, aimDir: new Vector3(Math.sin(k / 300), 0, Math.cos(k / 300)) }));
+    for (const w of sim.wing) low = Math.min(low, w.flight.position.y);
+  }
+  assert.ok(low > 0, `one was at ${low}`);
+  for (const w of sim.wing) assert.ok(w.flight.position.distanceTo(sim.player.flight.position) < 500);
+});
+
+test('lightning: a glow of 1.8 s where it will stand, then 25 to all in 45 across at any height, once, never by a works', () => {
+  assert.equal(HAZARD_OF[GAS], 'lightning');
+  const sim = quiet(over(5, 4)), b = sim.hazards.bolt;
+  b.timer = 0.1;
+  const p = sim.player.flight.position;
+  let told = null, struck = null;
+  const [e] = sim.spawnGroup('dart', new Vector3(900, 500, 900), 1);
+  const hulls = () => [sim.player, e].map((s) => s.dmg.hull + s.dmg.shield);
+  let before = null;
+  for (let k = 0; k < 4 / DT && struck === null; k++) {
+    if (told) { p.set(told.pos.x + 15, 500, told.pos.z); e.flight.position.set(told.pos.x, 80, told.pos.z + 15); before = hulls(); } else p.set(0, 300, 0);
+    sim.step(DT, controls(sim));
+    for (const ev of sim.drainEvents()) {
+      if (ev.type === 'boltTell') told = { ...ev, at: sim.time };
+      if (ev.type === 'bolt') struck = { ...ev, at: sim.time };
+    }
+  }
+  assert.ok(Math.abs(struck.at - told.at - BOLT_TELL) < 0.05 && struck.pos.equals(told.pos));
+  for (let k = 0; k < 15; k++) { p.set(told.pos.x + 15, 500, told.pos.z); e.flight.position.set(told.pos.x, 80, told.pos.z + 15); sim.step(DT, controls(sim)); }
+  const after = hulls();
+  assert.ok(Math.abs(before[0] - after[0] - BOLT.hurt) < 1e-6 && before[1] - after[1] > 0, `${before} to ${after}`);
+  assert.equal(BOLT.radius * 2, 45);
+});
+
+test('over many bolts none stands by a works, and a ship that turns out of the glow has the time to', () => {
+  for (let seed = 1; seed <= 4; seed++) {
+    const sim = quiet(over(5, seed)), w = sim.works[0].flight.position;
+    sim.invincible = true;
+    sim.hazards.bolt.timer = 1;
+    let bolts = 0;
+    for (let k = 0; k < 120 / DT; k++) {
+      sim.player.flight.position.set(w.x + 100 * Math.cos(k / 400), 280, w.z + 100 * Math.sin(k / 400));
+      sim.step(DT, controls(sim));
+      for (const ev of sim.drainEvents()) if (ev.type === 'bolt') {
+        bolts++;
+        for (const o of sim.works) assert.ok(Math.hypot(ev.pos.x - o.flight.position.x, ev.pos.z - o.flight.position.z) > 150, 'on a works');
+      }
+    }
+    assert.ok(bolts >= 6, `${bolts} in two minutes`);
+  }
+});
+
+test('you come in 250 over it; its targets down, the gate opens over the cloud clear of its works, or the climb past the ceiling is the way to the boss', () => {
+  const leg = (seed, boss) => createSim({ seed, environment: 'belt', surface: { biome: GAS }, sector: { number: 5, boss, planet: true, spaceWaves: 1, stage: 'surface', hull: null, score: 0, slot: 0 } });
+  for (let seed = 1; seed <= 6; seed++) {
+    const sim = leg(seed, null);
+    sim.invincible = true;
+    assert.equal(sim.player.flight.position.y, 250);
+    for (let k = 0; k < 40 && !sim.gate; k++) { sim.killAllEnemies(); fly(sim, 0.5); }
+    assert.ok(sim.gate.pos.y - sim.gate.radius > 0 && sim.gate.pos.y + sim.gate.radius < sim.terrain.ceiling);
+    for (const w of sim.works) assert.ok(hullGap(w, sim.gate.pos) > sim.gate.radius + 5);
+  }
+  const sim = leg(1, 'carrier');
+  sim.invincible = true;
+  sim.player.flight.position.y = sim.terrain.ceiling + 5;
+  assert.ok(fly(sim, 0.1).some((ev) => ev.type === 'atmosphere' && !ev.entering));
+});

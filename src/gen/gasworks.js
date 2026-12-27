@@ -1,7 +1,7 @@
 // The floating works of a gas giant (render/gasgiant/works.js draws them, gen/shipkit/gasworks.js is their shape): where
 // they stand over the sea of cloud, how they sway, and what is flat and what is solid on one. All of it plain data, the sim's as
 // much as the view's: a target stands at a seat carried by `worksAt`, and what is solid is `solidsOf` carried the same way.
-import { Quaternion, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 
 /** The world's units to one of a works' own, in which everything below is measured, its middle on its deck. */
@@ -10,7 +10,7 @@ export const DECK = Object.freeze({ half: [7.5, 6.5], cut: 2.2, thick: 0.7, keel
 export const CELL = Object.freeze({ at: [9.9, 2.5, 4.35], r: 1.95, half: 4.05 }); // four: this, and it mirrored in x and in z
 export const PIPE = Object.freeze({ r: 0.55, to: -40 });
 export const PAD = Object.freeze({ at: [0, 0, -9.0], r: 2.1 });
-/** The flat, empty rounds on every deck, `r` across the half, for what step 14 stands there: a target, a gun. */
+/** The flat, empty rounds on every deck, `r` across the half, for what stands there: a target, a gun (see sim/gasgiant.js). */
 export const SEATS = Object.freeze([
   Object.freeze({ at: Object.freeze([4.7, 0, -4.2]), r: 1.35 }),
   Object.freeze({ at: Object.freeze([-4.7, 0, -4.2]), r: 1.35 }),
@@ -90,3 +90,6 @@ export function worksAt(w, time, out = {}) {
   out.roll = 1.5 * DEG * Math.sin(t * 0.17);
   return out;
 }
+const _turn = new Euler();
+/** The turn of a pose of `worksAt`'s, into `out`: yaw, then pitch, then roll. */
+export const turnOf = ({ pitch, yaw, roll }, out) => out.setFromEuler(_turn.set(pitch, yaw, roll, 'YXZ'));

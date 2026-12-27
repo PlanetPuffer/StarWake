@@ -7,6 +7,7 @@ import { broodRoom } from './broodshop.js';
 import { BOUGHT, SEEDS, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
+import { GAS } from '../gen/terrain.js';
 import { GIVEN_SHIP, SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
 import { PLAYABLE_SIDES, SIDE_IDS, SIM_SIDES, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
@@ -563,11 +564,11 @@ export const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES
 /**
  * Sector `s`'s role odds on a surface of `biome` in `environment`: its field's, with no mix shift (the shift is the
  * space waves': on a surface the creatures it grows may not come, and their room would go to the heavies), and none
- * of its creatures in a city, which has nothing alive, nor for a pilot flying for the Bloom (`you`), whose creatures
+ * of its creatures in a city or over a gas giant, which have nothing alive, nor for a pilot flying for the Bloom (`you`), whose creatures
  * they are (so there they sum to less than 1).
  */
 export const surfaceMix = (s, environment, biome, territory = null, you = null) => (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
-  .filter(([role]) => (biome !== 'city' && you !== 'bloom') || !CREATURE_ROLES.has(role));
+  .filter(([role]) => (biome !== 'city' && biome !== GAS && you !== 'bloom') || !CREATURE_ROLES.has(role));
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
 export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
