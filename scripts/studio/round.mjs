@@ -39,7 +39,8 @@
 //
 // `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two); `things` ([{ model, at }])
 // in place of `model` stands several, at one scale; `keys` are the states it moves through, by the second. What a model's `load`
-// gives rides in it here too. A shot's `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in that one's drawing. `blasts` ([[second, place, size]]) are the game's own explosions. `--stills` draws three pictures of
+// gives rides in it here too. A shot's `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in that one's drawing. `blasts` ([[second, place, size]]) are the game's own explosions; its `bolts`, `rings` and `effects`
+// are yard.js shot's. A scene may move its things itself: `play(t)` gives such a shot at each moment, and `events` ([[second, effect]]) are the bursts on its way. `--stills` draws three pictures of
 // each scene on one sheet, to look at before filming.
 import { mkdirSync, rmSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -99,7 +100,7 @@ export function seated(models, sizes, name, pose, yaw, seat) {
 const posesFor = ({ ROUND, MODELS }, name) => { const m = MODELS.find((x) => x.name === name); return m.shows ?? ROUND.poses ?? Object.entries(m.poses ?? { '': {} }).map(([label, state]) => ({ label, state })); };
 /** What stands in a picture of a finished model, one of `models`, with what rides in each. */
 function stood({ things, model, state = {} }, models) {
-  const hosts = (things ?? [{ model, at: [0, 0, 0] }]).map(({ model: name, at, yaw = 0, state: own }) => ({ name, at, yaw, state: { ...state, ...own } }));
+  const hosts = (things ?? [{ model, at: [0, 0, 0] }]).map(({ model: name, at, yaw = 0, pitch = 0, roll = 0, state: own }) => ({ name, at, yaw, pitch, roll, state: { ...state, ...own } }));
   return [...hosts, ...hosts.flatMap((h, on) => (models.find((m) => m.name === h.name)?.load?.(h.state) ?? []).map(({ model: name, ...r }) => ({ ...r, name, on })))];
 }
 /** A finished model's sheet: its rows of pictures, as `layout` gives a round's. */
@@ -109,7 +110,7 @@ export function laidOut({ rows }, models = []) {
   for (const { title, height, shots } of rows) {
     if (title) y += HEAD;
     const w = Math.floor((WIDTH - GAP * (shots.length - 1)) / shots.length);
-    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1, lights: s.lights ?? [] } }));
+    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1, lights: s.lights ?? [], bolts: s.bolts ?? [], rings: s.rings ?? [], effects: s.effects ?? [], fresh: true } }));
     y += height + GAP;
   }
   return { cells, height: y };
@@ -123,10 +124,18 @@ export function sceneAt({ keys, eye, look = [0, 0, 0], fov = 50, words, seconds,
   return { things: stood({ ...of, state }, models), blasts: due, step: 1 / FPS, eye: going(eye), look: Array.isArray(look[0]) ? going(look) : look, fov, words };
 }
 
+const SEEN = 2.5; // seconds a burst is seen, at most
+/** A scene that moves its own things, `t` seconds in; `fresh`: a picture by itself, with the bursts of the moments before it. */
+export function playedAt({ play, events = [], words }, t, models = [], fresh = false) {
+  const { things, model, state, ...shot } = play(t), frame = Math.round(t * FPS);
+  const due = events.filter(([at]) => { const k = frame - Math.round(at * FPS); return k === 0 || (fresh && k > 0 && k < SEEN * FPS); }).map(([at, e]) => ({ ...e, ago: Math.max(0, t - at) }));
+  return { look: [0, 0, 0], fov: 50, ...shot, things: stood({ things, model, state }, models), effects: due, fresh, step: 1 / FPS, words };
+}
+
 /** Three pictures of each scene of a finished model, a row to a scene. */
 function stillsOf({ scenes }, models) {
   const w = Math.floor((WIDTH - 2 * GAP) / 3), h = Math.round((w * SCREEN[1]) / SCREEN[0]);
-  return { cells: scenes.flatMap((s, row) => [0.12, 0.5, 0.88].map((share, i) => ({ x: i * (w + GAP), y: row * (h + GAP), w, h, shot: sceneAt(s, s.seconds * share, models) }))), height: scenes.length * (h + GAP) };
+  return { cells: scenes.flatMap((s, row) => [0.12, 0.5, 0.88].map((share, i) => ({ x: i * (w + GAP), y: row * (h + GAP), w, h, shot: s.play ? playedAt(s, s.seconds * share, models, true) : sceneAt(s, s.seconds * share, models) }))), height: scenes.length * (h + GAP) };
 }
 
 /** The sheet's cells, each with the shot it wants, and its height. */
@@ -229,7 +238,7 @@ async function main([file, out, flag]) {
       for (const s of scenes) {
         const long = s.seconds ?? lasts(s.poses);
         for (let k = 0; k < Math.round(long * FPS); k++) {
-          const shot = s.keys ? sceneAt(s, k / FPS, MODELS) : { ...moment(MODELS, sizes, s.model, s.poses, yaw, k / FPS, long), words: [s.title, s.label ?? ''] };
+          const shot = s.play ? playedAt(s, k / FPS, MODELS, k === 0) : s.keys ? sceneAt(s, k / FPS, MODELS) : { ...moment(MODELS, sizes, s.model, s.poses, yaw, k / FPS, long), words: [s.title, s.label ?? ''] };
           await writer.frame(bytes(await draw(shot, [1280, 720])));
         }
       }

@@ -2250,6 +2250,9 @@ it), and add new deferred findings here in the PR that defers them.
 - A step of its fight makes 1 to 3 KB of garbage more than one of the siege walker's, and up to 100 KB more while its wheel of fire's bolts are in the air: every
   bolt over a planet asks how high the ground under it is each step, and that (`terrain.js`, `noise.js`) makes some 0.6 KB a time. Any storm of bolts on a planet does the
   same. A height that makes no garbage would mend all of them.
+- An engine's fire can flash for one frame where a triangle is seen as a sliver: its `vLit` is read from outside its bounds and squared. Mended in `kitship.js` (`shade`, held
+  to 0 to 1); `warship.js`, `cruiser.js` and `swarmlook.js` do the same sum and are not.
+- `crescent-charge` and `crescent-guns` (films) set `sw.input.boost`, which nothing reads: a film boosts by `key('Space', true)`.
 
 ## Cairn's own ships (base-ships)
 
