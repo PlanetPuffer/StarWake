@@ -74,7 +74,7 @@ test('a hit of yours turns it on you, on a part, on its shut core or its hull; s
   assert.equal(w.mode, 'work');
 });
 
-test('you out of its reach for ten seconds, it goes back to its work, hurt as it is', () => {
+test('you 900 off for ten seconds and not hitting it, it goes back to its work, hurt as it is', () => {
   const sim = ground(), { walker: w } = sim, away = by(sim, WAKES.far + 60, 0, 250);
   strike(sim, w.knees[0], 40);
   hold(sim, 1, far(sim));
@@ -82,10 +82,13 @@ test('you out of its reach for ten seconds, it goes back to its work, hurt as it
   assert.ok(hull < w.knees[0].dmg.hullMax);
   hold(sim, WAKES.forgets - 1, () => away);
   assert.equal(w.mode, 'fight');
+  strike(sim, w.knees[0], 1); // from out there: it is on you as long as you go on
+  hold(sim, WAKES.forgets - 1, () => away);
+  assert.equal(w.mode, 'fight');
   const events = hold(sim, 1.5, () => away);
   assert.equal(w.mode, 'work');
   assert.equal(told(events, 'calm').length, 1);
-  assert.equal(w.knees[0].dmg.hull, hull);
+  assert.ok(w.knees[0].dmg.hull < hull);
   assert.equal(w.attacks.lines.length, 0);
 });
 

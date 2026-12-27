@@ -35,7 +35,7 @@ const AIMS = 1.5, SWINGS = 2.6; // its great gun is laid, and its turrets swing,
 const SLAM = 0.16;             // a raised foot comes down in the last of its warning
 const PULLED = 0.35;           // one of its great gun's is begun with its mark this much further round than the gun reaches: it turns onto it
 const HIGHER = 0.05;           // …and this much higher
-const UNDER = 0.15;            // far off, its missiles begin this much under its great gun's lift: at the end of that its shell passes under you
+const UNDER = 0.07;            // far off, its missiles begin this much under its great gun's lift: at the end of that its shell passes under you
 const STEEP = 0.75;            // one with no great gun sends its missiles at whoever is seen this steeply over it (radians)
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

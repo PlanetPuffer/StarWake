@@ -140,7 +140,6 @@ export function heldAt({ out, round, up, down = false, seed = 1, sector = 5, sec
   const w = sim.walker, p = sim.player, f = p.flight, { gait } = w, rest = { x: gait.pos[0], z: gait.pos[2] };
   const all = p.dmg.hullMax + p.dmg.shieldMax, a = gait.yaw + round, x = rest.x - Math.sin(a) * out, z = rest.z - Math.cos(a) * out, y = Math.max(sim.terrain.surfaceAt(x, z), sim.terrain.surfaceAt(x + 30, z), sim.terrain.surfaceAt(x - 30, z)) + up;
   let lost = 0;
-  w.takes(w.core, 'player');
   if (down) for (let k = 0; k < 3; k++) w.down(Object.assign(w.knees[k * 2], { alive: false }), 'player');
   const R = 40, V = 45;
   for (let t = -3; t < seconds; t += DT) {
@@ -150,6 +149,7 @@ export function heldAt({ out, round, up, down = false, seed = 1, sector = 5, sec
     f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), dir);
     const was = p.dmg.hull + p.dmg.shield;
     p.dmg.regenTimer = 9; // counted whole
+    w.takes(w.core, 'player'); // it is being shot at, and so does not forget you
     sim.step(DT, controls(sim, { aimDir: dir, aimUp: UP }));
     if (t >= 0 && sim.hurtYou.at === sim.time) lost += Math.max(0, was - p.dmg.hull - p.dmg.shield); // (its legs, flown into, are not its fire)
     p.dmg.hull = p.dmg.hullMax;

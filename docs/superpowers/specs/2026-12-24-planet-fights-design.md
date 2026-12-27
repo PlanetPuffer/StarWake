@@ -357,7 +357,8 @@ attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds
 `npm run film -- siegefight`. The keep and the gantry are drawn but do not fight yet, and no planet has one.
 
 - **What wakes it:** any hit of yours (a knee, the shut core, its hull), or coming within 250 of its middle. Your wing's fire does
-  nothing to it until then. With you 1500 off for ten seconds it goes back to its work, hurt as it is.
+  nothing to it until then. With you 900 off for ten seconds, and none of your
+  shots hitting it, it goes back to its work, hurt as it is.
 - **Knees and core:** a knee is 160 and the core 720, both grown with the sector as every hull is. Any three knees, in any order, open the
   core; the fourth and on are neither needed nor paid for. It pays half of what the planet's middle boss would: two fifths with the first
   three knees, the rest with the core. One hull patch lies where it fell.
@@ -367,7 +368,7 @@ attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds
 
 - **The great shell** hits for 44 and bursts 30 wide (32 and 24 there): the real shell flies through real air, and at the spec's size a
   ship that never turned was missed too often.
-- **It reaches 1500, not 1000,** and forgets you there, not at 900: your rail reaches 1400, and from past 1000 it could be shot down for nothing.
+- **It reaches 1500, not 1000,** and does not forget you while you hit it from there: your rail reaches 1400, and from past 1000 it could be shot down for nothing.
 - **It fires its great gun only at what it can bring it to,** in height as well as round. Above that its missiles begin (the spec had
   them only for a ship higher over its back than out to its side, within 450), and reach as far as its gun does: past 450, where its
   turrets hardly reach, three pairs at once, fast enough to get there, and begun a little lower, where the shell passes under. Without that a ship could circle 150 out and 200 up for 0.29 of a
@@ -383,9 +384,9 @@ attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds
 
 | Sector | Never dodges: dies | Average: wins | Average, when it wins: lowest shield and hull (the middle fight) | Good: wins |
 |---|---|---|---|---|
-| 5 | 93% | 76% | 41% | 91% |
-| 8 | 95% | 68% | 33% | 91% |
-| 12 | 91% | 80% | 40% | 86% |
+| 5 | 92% | 78% | 44% | 88% |
+| 8 | 95% | 75% | 40% | 89% |
+| 12 | 92% | 84% | 41% | 91% |
 | Limits | at least 75, 75, 67 | 60 to 90 | under 55 | at least 80 |
 
 The limits are looser than the first proposal's own figures (lowest 30 to 36%, good pilots 97 to 100%): the real fight costs the average pilot
@@ -405,7 +406,7 @@ In other ships and with other guns, an average pilot at sector 8, 48 fights each
 | Mattock | 38% | | |
 
 **Heavy ships find it hardest:** the hands fly every ship alike, in and away, and the slow ones cannot get off its line or away from its turrets
-in time. A good pilot wins 88% in the Mattock and the Ironclad and 94% in the Shepherd. No ship and no gun is shut out.
+in time. A good pilot wins 79% in the Mattock and 88% in the Ironclad and the Shepherd (`tests/walkerships.test.js` flies every ship). No ship and no gun is shut out.
 
 With a wing called the average pilot won 77, 77 and 79% at 5, 8 and 12 (48 fights each). `tests/walkerbalance.test.js` holds the limits, and that
 a ship circling it, near, far, high or low (at the edge of its gun's lift too, and to 1200 out), standing or on its knees, loses at least half its shield and hull a
