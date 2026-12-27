@@ -17,9 +17,11 @@ whole. Each tool's own header says more.
 - `node tests/tools/standofffight.mjs [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse,...|all] [--sectors 5,8,12] [--mates 0]
   [--sides none] [--seeds 1-20] [--temper n] [--hits]`: how often the harness's hands hold the peace in the story's standoff, by pilot, ship, sector and
   side, how angry the ships got and when it was lost. For a change to its strikes or its anger (see that file).
-- `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,story,guns,lamp,lamp-chance,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:
+- `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,story,guns,lamp,lamp-chance,lamp-always,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:
   what the story's gifts (the lit gate's 5%, the wreck drones, the two guns) are worth over a run: sectors won with and without them on the same
   seeds, or (`--hurt`) single wreck fields begun hurt, for a change to either number (see that file).
+- `node tests/tools/guardboss.mjs [<boss> ...] [--sector N] [--seeds 3] [--loadout half,rail]`: how much sooner a boss falls with the old guard
+  beside you from the first shot, against the same fights without him, for a change to his guns (10% at the most).
 - `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--tail]`: how sectors go for a scripted pilot (won, died,
   clear time, what the last few alive are doing), an incursion beside ordinary sectors (see that file).
 - `node tests/tools/incursion.mjs ['<json>'] [unaligned compact hegemony] [--gear] [--brief]`: Bloom incursions against

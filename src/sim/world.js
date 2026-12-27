@@ -772,7 +772,7 @@ export function spreadDirection(dir, degrees, rng, out) {
  * derelicts, hulks or bodies (so no star's heat or pull), only `rocks` (`[{ pos: [x, y, z], radius, satellite }]`, a
  * derelict where `satellite` names its design); on a surface no props, hazards or landmark, and the ground levelled
  * at the centre as a site's pad is. Its raiders fly for `raiders`, in that side's look, as anywhere (the show stages
- * an entry's side by it).
+ * an entry's side by it). `lamp`: the old guard's fitted, as a sector's is.
  *
  * `sector.number` is the run's sector number, the route's: shown, and what the sector pays by. `sector.curve` is its
  * place on the difficulty curve (see run.js curveOf; its number when left out), what it is built and scaled by: its
@@ -1906,8 +1906,9 @@ export function createSim({
     rng: createRng(seed).fork('pack'), hidden: (pos) => stormy(pos), params: () => playerParams, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
     bolt: { speed: tuning.boltSpeed, life: tuning.boltLife, radius: BOLT_RADIUS }, emit,
   });
-  if (sector?.lamp && sector.mix?.kind !== 'lastwatch') sim.guardHelp = createGuardHelp(sim, sector.lamp, {
-    rng: createRng(seed).fork(`old guard ${sector.stage ?? ''}`), emit, send: warpOut,
+  const lamp = sector?.mix?.kind === 'lastwatch' ? null : (sector ?? bare)?.lamp;
+  if (lamp) sim.guardHelp = createGuardHelp(sim, lamp, {
+    rng: createRng(seed).fork(`old guard ${sector?.stage ?? ''}`), emit, send: warpOut,
     mayCome: () => player.alive && !player.landing && !sim.opening && !sim.cleared && !duel && !aid.guard && !wreckInside?.slow && !sim.enemies.some((e) => e.alive && e.terms === 'single'),
     bring: () => {
       const { position, quaternion } = player.flight, at = new Vector3(), up = upOf(quaternion, new Vector3());
