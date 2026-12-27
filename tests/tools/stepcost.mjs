@@ -1,7 +1,7 @@
 // What a step of a fleet battle's sim goes on, and what a change to it saves. For making the step cheaper:
-//   node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base] [--seeds 7,1] [--steps 1200] [--top 25] [--lines step,fly]
+//   node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base] [--seeds 7,1] [--steps 1200] [--top 25] [--lines step,fly] [--under aiControls,turnPivot]
 //     the dearest functions (their own share, and with what they call), what allocates, and how much there is of each
-//     thing in the fight (ships, parts, bolts, rocks, solids); `--lines`: and those functions line by line;
+//     thing in the fight (ships, parts, bolts, rocks, solids); `--lines`: and those functions line by line; `--under`: and what each of those calls;
 //   node tests/tools/stepcost.mjs --against <checkout, or origin's branch or commit> [--fight bought] [--rounds 8] [--chunks 20]
 //     the fight timed here and there in turn, each chunk of steps the least of its rounds, beside the prism's fight
 //     (the yardstick of tests/fleetperf.test.js): the ratio to it in both. A branch or a commit is fetched and checked out for it.
@@ -23,7 +23,7 @@ const flag = (name, otherwise) => {
 };
 const FIGHT = flag('--fight', 'bought'), SEEDS = flag('--seeds', '7').split(',').map(Number);
 const STEPS = +flag('--steps', 1200), TOP = +flag('--top', 25), ROUNDS = +flag('--rounds', 8), CHUNKS = +flag('--chunks', 20);
-const AGAINST = flag('--against', null), LINES = flag('--lines', '').split(',').filter(Boolean);
+const AGAINST = flag('--against', null), [LINES, UNDER] = ['--lines', '--under'].map((f) => flag(f, '').split(',').filter(Boolean));
 if (args.length) throw new Error(`not understood: ${args.join(' ')}`);
 const here = resolve(import.meta.dirname, '../..');
 
@@ -74,7 +74,7 @@ async function profile() {
   await session.post('Profiler.enable');
   await session.post('Profiler.setSamplingInterval', { interval: 200 });
   await session.post('HeapProfiler.enable');
-  const own = new Map(), lines = new Map(), all = new Map(), made = new Map(), there = {};
+  const own = new Map(), lines = new Map(), under = new Map(), all = new Map(), made = new Map(), there = {};
   let time = 0, bytes = 0, n = 0;
   for (const seed of SEEDS) {
     const sim = kit.make(FIGHT, seed);
@@ -96,6 +96,10 @@ async function profile() {
       time += us;
       add(own, at(nodes.get(id).callFrame), us);
       const { callFrame: { functionName, url }, positionTicks = [] } = nodes.get(id), ticks = positionTicks.reduce((sum, p) => sum + p.ticks, 0);
+      for (const way = [], k = [id]; UNDER.length && k[0] !== undefined; way.unshift(k[0]), k[0] = up.get(k[0])) {
+        const f = nodes.get(k[0]).callFrame;
+        if (UNDER.includes(f.functionName)) { add(under, `${f.functionName} > ${way.length ? at(nodes.get(way[0]).callFrame) : 'its own'}`, us); break; }
+      }
       if (LINES.includes(functionName)) for (const p of positionTicks) add(lines, `${functionName} ${basename(url)}:${p.line}`, (us * p.ticks) / ticks);
       for (const s of trail) add(all, s, us);
     }
@@ -122,6 +126,7 @@ async function profile() {
   console.log(`${FIGHT}, seeds ${SEEDS.join(', ')}, ${STEPS} steps each; load ${loadavg()[0].toFixed(1)}`);
   console.log(`a step has ${Object.entries(there).map(([k, v]) => `${(v / n).toFixed(k === 'wing' ? 1 : 0)} ${k}`).join(', ')}`);
   print('\nits own share', own, time);
+  if (UNDER.length) print('\nwhat they call', under, time);
   if (LINES.length) print('\nline by line', lines, time);
   print('\nwith what it calls', all, time);
   print(`\nallocated: ${(bytes / n / 1024).toFixed(0)} KB a step (sampled)`, made, bytes);
