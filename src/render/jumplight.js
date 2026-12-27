@@ -21,7 +21,7 @@ varying vec2 vAt;
 void main() {
   float r = length(vAt), edge = max(0.0, 1.0 - r);
   float ring = exp(-abs(r - mix(0.85, 0.12, uOpen)) * 26.0) * edge * 2.0;
-  float core = exp(-r * r * mix(60.0, 22.0, uOpen)) * mix(0.55, 1.8, uOpen * uOpen);
+  float core = exp(-r * r * mix(60.0, 22.0, uOpen)) * mix(0.55, 1.1, uOpen * uOpen);
   float haze = edge * edge * edge * mix(0.2, 0.42, uOpen);
   gl_FragColor = vec4((vec3(0.45, 0.68, 1.15) * (ring + haze) + vec3(0.9, 1.0, 1.2) * core) * uLeft, 1.0);
 }`;

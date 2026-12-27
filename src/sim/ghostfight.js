@@ -53,13 +53,13 @@ const FLARES = { first: 3, every: 9, near: 190, thrown: { count: 4, burn: 4, see
 export const GHOST_TEARS = 0.025;
 /**
  * Its phase jump, from its second phase on. Pinned (hit for `share` of its hull in the last few seconds, in `steady` of the
- * SLOTS at least) and with `needs` of boost (a dark due as it runs `waits` so long for that), it gathers for `tell`: hit for `breaks` of its hull in that, the jump is broken,
+ * SLOTS at least) and with `needs` of boost, it gathers for `tell`: hit for `breaks` of its hull in that, the jump is broken,
  * and it is stunned for `stun` and soft as long after. It lands `far` from where it was (least and most), at one of `spots`
  * round its mark (an angle off their tail, how high, how far from them), never within `near` of you or yours, going `speed`;
  * nothing hits it for `phased`. It is `soft` then, its guns shut for `guns`; `leaves` is all the boost it has, and none comes
- * back for `dry`, nor by a trick for `spent`; it does not fade for `veil`. The next is `every` later, and a dark later, at least. Each engine it has lost leaves its tank smaller, so that takes it longer to fill.
+ * back for `dry`; for `spent` it makes no hard turn, slips aside no more, takes no tail and does not fade. The next is `every` later, and a dark later, at least. Each engine it has lost leaves its tank smaller, so that takes it longer to fill.
  */
-export const JUMP = { share: 0.05, steady: 3, needs: 50, waits: 2, tell: 0.7, breaks: 0.08, stun: 1.2, far: [200, 300], near: 90, spots: [[1.3, 0.1, 150], [0.6, 0.15, 135], [1.5, -0.1, 180], [0.9, 0.25, 140], [1.1, 0.2, 200], [0.4, 0.3, 190]], speed: 50, phased: 0.25, soft: 1.5, guns: 1.2, leaves: 5, dry: 2, spent: 4, veil: 5, every: 19 };
+export const JUMP = { share: 0.05, steady: 3, needs: 50, tell: 0.7, breaks: 0.08, stun: 1.2, far: [200, 300], near: 90, spots: [[1.3, 0.1, 150], [0.6, 0.15, 135], [1.5, -0.1, 180], [0.9, 0.25, 140], [1.1, 0.2, 200], [0.4, 0.3, 190]], speed: 50, phased: 0.25, soft: 1.5, guns: 1.2, leaves: 5, dry: 2, spent: 5, every: 19 };
 const SLOTS = { count: 6, long: 0.5 }; // the fire it has taken lately, by the half second
 const LOSES = 0.13;            // each engine gone: this share of its speed, boost and turn
 const HUNT = { close: 75, most: 8, boost: 330, keeps: 25 }; // it passes them this near, or runs after so long; it boosts from farther off than this; behind them and near, it flies this much slower than they do
@@ -431,10 +431,8 @@ export function pinned({ ai: { pin }, dmg }) {
   return slots >= JUMP.steady && sum >= JUMP.share * dmg.hullMax;
 }
 
-/** Whether it has a jump to make by now, if it is pinned for it: with one, a run ahead of you is no time to fade yet. */
-const hasJump = ({ ai }) => ai.phase > 0 && !ai.jump.done && ai.jump.rest <= 0;
 /** Whether it wants but for the boost to jump, pinned as it is: it keeps what it has for that, and does not slip aside. */
-const wantsJump = (ship) => hasJump(ship) && pinned(ship);
+const wantsJump = (ship) => ship.ai.phase > 0 && !ship.ai.jump.done && ship.ai.jump.rest <= 0 && pinned(ship);
 
 /** Pinned, and with the boost for it, it gathers to jump: the places round its mark it could reach are the world's to choose among (`opens`). */
 function gathers(ship) {
@@ -473,7 +471,7 @@ function spends({ ai, flight: f }) {
 function broken(ship) {
   const { ai } = ship;
   spends(ship);
-  Object.assign(ai, { broken: false, soft: JUMP.stun, steady: JUMP.stun, veil: Math.max(ai.veil, JUMP.veil), gun: JUMP.guns - GUN_TELL });
+  Object.assign(ai, { broken: false, soft: JUMP.stun, steady: JUMP.stun, veil: Math.max(ai.veil, JUMP.spent), gun: JUMP.guns - GUN_TELL });
   ship.stun = JUMP.stun;
   ai.did.push({ what: 'broken' });
   go(ai, 'hunt');
@@ -578,7 +576,7 @@ const MODES = {
       return c;
     }
     if (ai.t > ai.runs) go(ai, 'hunt');
-    else if (ai.veil <= (hasJump(ship) ? -JUMP.waits : 0) && ai.t > 1 && left(ship, 'veilmast') > 0) fades(ship);
+    else if (ai.veil <= 0 && ai.t > 1 && left(ship, 'veilmast') > 0) fades(ship);
     return c;
   },
 
@@ -645,7 +643,7 @@ function flips(ship, dt) {
   if (ai.flip > 0) {
     ai.flip = now.off < 0.25 ? 0 : Math.max(0, ai.flip - dt);
     if (ai.flip === 0) ai.steady = Math.max(ai.steady, 1);
-  } else if ((ai.mode === 'hunt' || (ai.mode === 'dark' && ai.dark.turnsIn)) && ai.lay <= 0 && ai.burst <= 0 && ai.flipRest <= 0 && ai.steady <= 0 && now.off > FLIP.off && now.dist < FLIP.within && f.boost >= FLIP.cost && left(ship, 'drive') > 0) {
+  } else if ((ai.mode === 'hunt' || (ai.mode === 'dark' && ai.dark.turnsIn)) && ai.lay <= 0 && ai.burst <= 0 && ai.flipRest <= 0 && ai.steady <= 0 && ai.jump.spent <= 0 && now.off > FLIP.off && now.dist < FLIP.within && f.boost >= FLIP.cost && left(ship, 'drive') > 0) {
     ai.flip = FLIP.time;
     ai.flipRest = FLIP.every[now.phase];
     f.boost -= FLIP.cost;
@@ -668,7 +666,7 @@ function keepsClear(ship, dt) {
 /** Out of a line of fire: as wing.js has it dodge, breaking hard across it, a push that way too, bought with its boost. */
 function slips(ship, sim) {
   const { ai, flight: f } = ship, d = ship.flying.dodge;
-  const may = ai.steady <= 0 && !VEILED.has(ai.mode) && ai.mode !== 'jump' && ai.lay <= 0 && ai.burst <= 0 && f.boost >= SLIP.cost && !wantsJump(ship);
+  const may = ai.steady <= 0 && !VEILED.has(ai.mode) && ai.mode !== 'jump' && ai.lay <= 0 && ai.burst <= 0 && f.boost >= SLIP.cost && ai.jump.spent <= 0 && !wantsJump(ship);
   if (!may) d.rest = Math.max(d.rest, 0.2);
   else if (d.left > 0 && d.n !== ai.dodge) {
     ai.dodge = d.n;
@@ -678,15 +676,15 @@ function slips(ship, sim) {
   }
 }
 
-/** At a phase's end it fades, while a mast stands: at once, or as what it is at is over. */
+/** At a phase's end it fades, while a mast stands: at once, or as what it is at is over, a jump's cost with it. */
 function marks(ship) {
   const { ai } = ship, was = ai.phase;
   ai.phase = now.phase;
   if (now.phase <= was || left(ship, 'veilmast') === 0 || ai.mode === 'fade' || ai.mode === 'dark') return;
-  ai.veil = 0;
-  if (ai.mode === 'chase' || ai.mode === 'strike' || ai.mode === 'jump') return;
+  ai.veil = ai.jump.spent; // never straight out of a jump
+  if (ai.veil > 0 || ai.mode === 'chase' || ai.mode === 'strike' || ai.mode === 'jump') return;
   spend(ship, 'chase');
-  ai.flip = 0;
+  ai.flip = ai.brake = 0;
   fades(ship);
 }
 
@@ -835,8 +833,9 @@ function lays(ship, did, { sim, emit, scale, kind, side, mine }) {
 }
 
 /** It gathers: a light opens at the first of its places that is clear; with none, it lets the jump be. */
-function opens(ship, did, { emit, clear }) {
-  const { ai } = ship, { jump } = ai, at = jump.spots.find((p) => clear(ship, p, 0)); // clear of whom it is after as well, by where they will be
+function opens(ship, did, { emit, clear, near }) {
+  const { ai } = ship, { jump } = ai, places = jump.spots.filter((p) => clear(ship, p));
+  const at = places.find((p) => !near(p, JUMP.near, now.mark)) ?? places[0]; // off your squadron too if it may; its mark will have flown on
   if (!at) {
     jump.rest = 1;
     return go(ai, 'hunt');
@@ -849,7 +848,7 @@ function opens(ship, did, { emit, clear }) {
 function jumps(ship, did, { sim, emit, clear, leap, near }) {
   const { ai, flight: f } = ship, { jump } = ai, { q } = now, by = near(jump.at, JUMP.near);
   if (by) jump.at.sub(by.flight.position).setLength(JUMP.near + 5).add(by.flight.position);
-  if (!clear(ship, jump.at, JUMP.near)) {
+  if (!clear(ship, jump.at) || near(jump.at, JUMP.near)) {
     jump.rest = 1;
     return go(ai, 'hunt');
   }
@@ -862,7 +861,7 @@ function jumps(ship, did, { sim, emit, clear, leap, near }) {
   jump.count++;
   jump.phased = sim.time + JUMP.phased;
   jump.landed = sim.time;
-  Object.assign(ai, { soft: Math.max(ai.soft, JUMP.soft), gun: JUMP.guns - GUN_TELL, veil: Math.max(ai.veil, JUMP.veil), behind: 0, flipRest: Math.max(ai.flipRest, JUMP.spent) });
+  Object.assign(ai, { soft: Math.max(ai.soft, JUMP.soft), gun: JUMP.guns - GUN_TELL, veil: Math.max(ai.veil, JUMP.spent), behind: 0 });
   ai.rear.rest = Math.max(ai.rear.rest, JUMP.guns);
   const mate = mateOf(ship, 'chase'), told = sim.time - jump.said >= JUMP_SAYS;
   if (told) jump.said = sim.time;
@@ -871,7 +870,7 @@ function jumps(ship, did, { sim, emit, clear, leap, near }) {
 }
 
 const LOOSES = { opens, jumps, shot: shoots, torpedo: drops, wall, tailShot: tailShoots, mine: lays, flares: throws };
-/** What Ghost `ship` did this step, done in `world.sim`: `emit` its events; its shots do `scale` of their harm, of `kind`, for `side`; `voice` how they sound; `mine`, what an enemy's mine is; `flares(ship, thrown)`, its flares out; `clear(ship, p, near)`, whether it lands clear at `p`, none of yours within `near`, `near(p, d)`, who of yours is, and `leap(ship, p)`, there at once. */
+/** What Ghost `ship` did this step, done in `world.sim`: `emit` its events; its shots do `scale` of their harm, of `kind`, for `side`; `voice` how they sound; `mine`, what an enemy's mine is; `flares(ship, thrown)`, its flares out; `clear(ship, p)`, whether it lands clear at `p`, `near(p, d, but)`, who of yours but `but` is within `d` of it, and `leap(ship, p)`, there at once. */
 export function fireGhost(ship, world) {
   for (const did of ship.ai.did) {
     if (LOOSES[did.what]) LOOSES[did.what](ship, did, world);

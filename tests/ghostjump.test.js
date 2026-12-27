@@ -8,7 +8,7 @@ import { GUN_TELL, JUMP, justJumped } from '../src/sim/ghostfight.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossSim } from './bossquarrykit.js';
 import { dogfight, fromNose, met } from './ghostkit.js';
-import { DT, controls, landed } from './simkit.js';
+import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const _v = new Vector3();
 const FULL = JUMP.share / 6;
@@ -30,6 +30,8 @@ function running({ seed = 1, ahead = 150, from = met, ...more } = {}) {
   ai.rear.rest = 60;
   return { sim, boss };
 }
+/** One in a squadron sector, your wing beside you. */
+const squadron = ({ seed }) => { const sim = bossSim({ boss: 'ghost', seed }); return { sim, boss: landed(sim.boss) }; };
 /** On for `seconds`, `share` of its hull shot off it a half second: all that happened, `each(events, t)` after every step. */
 function under(sim, boss, share, seconds, each = () => {}) {
   const all = [];
@@ -116,10 +118,14 @@ test('pinned, it keeps its boost for a jump and slips aside no more', () => {
 });
 
 test('hit hard as it gathers, or by an EMP, it does not jump: stunned where it is, then soft, its tank spent', () => {
-  for (const breaks of [(sim, boss) => hit(sim, boss, 1.1 * JUMP.breaks), (sim, boss) => { boss.ai.broken = true; }]) {
-    const { sim, boss } = gathering();
+  const pulse = { from: ({ seed }) => { const sim = openSpace(arena({ secondaries: [{ id: 'emp', level: 5 }] }, {}, seed)); return { sim, boss: landed(sim.spawnBoss(new Vector3(0, 0, -200), 'ghost')) }; } };
+  for (const emp of [false, true]) {
+    const { sim, boss } = gathering(emp ? pulse : {});
     under(sim, boss, 0, 0.2);
-    breaks(sim, boss);
+    if (emp) {
+      sim.player.flight.position.copy(boss.flight.position).add(new Vector3(0, 0, 60));
+      sim.step(DT, controls(sim, { secondary: true }));
+    } else hit(sim, boss, 1.1 * JUMP.breaks);
     const events = under(sim, boss, 0, 1);
     assert.equal(did(events, 'broken').length, 1);
     assert.equal(did(events, 'jumped').length + events.filter((e) => e.type === 'blink').length, 0);
@@ -139,10 +145,10 @@ test('landed it has no boost, no hard turn, no slip and no chase for some second
     under(sim, boss, 0, 1, (es) => !did(es, 'jumped').length);
     const dodge = ai.dodge;
     let shot = Infinity, lit = Infinity;
-    under(sim, boss, 0, 4, (es, t) => {
+    under(sim, boss, 0, 5, (es, t) => {
       if (es.some((e) => fromNose(boss, e))) shot = Math.min(shot, t);
       if (ai.lay > 0) lit = Math.min(lit, t);
-      if (t < 3.5) assert.ok(!flight.boosting && ai.flip === 0 && ai.dodge === dodge && ai.mode !== 'chase' && ai.mode !== 'fade' && ai.mode !== 'dark', `${ai.mode} at ${t}`);
+      if (t < JUMP.spent - 0.05) assert.ok(!flight.boosting && ai.flip === 0 && ai.dodge === dodge && ai.mode !== 'chase' && ai.mode !== 'fade' && ai.mode !== 'dark', `${ai.mode} at ${t}`);
       return true;
     });
     assert.ok(shot >= JUMP.guns - 0.05, `fires at ${shot}`);
@@ -193,7 +199,7 @@ test('no sooner than 19 s after the last, never twice between two darks, and nev
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     let last = -Infinity, dark = true;
     dogfight({ gun: 'beamcarbine', hand: 'good', seed, seconds: 90, each: (sim, boss, lost, events) => {
-      if (boss.ai.mode === 'dark' || (boss.ai.mode === 'strike')) { dark = true; assert.ok(sim.time - last > 4); }
+      if (['fade', 'dark', 'strike'].includes(boss.ai.mode)) { dark = true; assert.ok(sim.time - last > JUMP.spent); }
       breaks += did(events, 'broken').length;
       for (const e of did(events, 'jumped')) {
         jumps++;
@@ -204,6 +210,42 @@ test('no sooner than 19 s after the last, never twice between two darks, and nev
     } });
   }
   assert.ok(jumps + breaks >= 3, `${jumps} jumps, ${breaks} broken`);
+});
+
+test('a phase that ends as it lands, or as its jump is broken, does not send it into the dark till the jump is paid for', () => {
+  for (const breaks of [false, true]) {
+    const { sim, boss } = gathering(), { ai } = boss;
+    if (breaks) hit(sim, boss, 1.1 * JUMP.breaks);
+    under(sim, boss, 0, 1, () => !ai.jump.done);
+    assert.ok(ai.jump.done);
+    boss.phase = 3;
+    let fade = Infinity;
+    under(sim, boss, 0, 14, (es, t) => { if (ai.mode === 'fade') fade = Math.min(fade, t); return fade === Infinity; });
+    assert.ok(fade >= JUMP.spent - 0.1 && fade < 14, `it fades ${fade} s after`);
+  }
+});
+
+test('at a wingman it jumps to that wingman, clear of the rest of you; at one who has cloaked, nobody', () => {
+  let theirs = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const { sim, boss } = running({ seed, from: squadron }), mate = sim.wing[0];
+    mate.flight.position.copy(boss.flight.position).addScaledVector(forwardOf(boss.flight.quaternion, _v), -140);
+    (boss.ai.marks ??= {}).chase = { on: mate, wing: null, spared: false, held: true, picked: true, from: 0, next: 0, flies: null, until: 0 };
+    Object.assign(boss.ai, { mode: 'hunt', t: 1, soft: 0 });
+    boss.ai.pin.hits.fill(0.02 * boss.dmg.hullMax);
+    boss.flight.boost = 100;
+    const events = under(sim, boss, 0, 1.2, (es) => !did(es, 'jumped').length), [ev] = did(events, 'jumped');
+    if (!ev?.mate) continue;
+    theirs++;
+    assert.equal(ev.mate, mate.id);
+    assert.ok(ev.pos.distanceTo(mate.flight.position) < 260);
+    for (const s of [sim.player, ...sim.wing]) assert.ok(ev.pos.distanceTo(s.flight.position) >= JUMP.near - 2);
+  }
+  assert.ok(theirs > 0);
+  const { sim, boss } = running();
+  let seen = false;
+  under(sim, boss, 1.3 * FULL, 4, () => { sim.player.cloaked = true; boss.flight.boost = 100; seen ||= boss.ai.mode === 'jump'; return !seen; });
+  assert.equal(seen, false);
 });
 
 test('a jump is told: the arrow blinks, and the comms say which way it went, the first time and then rarely', () => {
@@ -218,7 +260,7 @@ test('a jump is told: the arrow blinks, and the comms say which way it went, the
 });
 
 test("a wingman's steady fire pins it as yours does", () => {
-  const { sim, boss } = running({ from: ({ seed }) => { const sim = bossSim({ boss: 'ghost', seed }); return { sim, boss: landed(sim.boss) }; } });
+  const { sim, boss } = running({ from: squadron });
   assert.ok(sim.wing.length > 0);
   const wing = sim.wing[0].id;
   let seen = false;

@@ -57,7 +57,7 @@ export const SCENES = {
       if (jumping() && seen === null) { seen = false; say('Its lights run in: it is about to jump'); }
       if (seen === false && !jumping()) { seen = t; say('It is out beside you, slow and soft. Turn on it!'); }
       if (seen && t - seen > 2.6) say('');
-      hunt(45, seen && t - seen < 0.35 ? 0 : 0.055, true);
+      hunt(45, seen && t - seen < 0.35 ? 0 : 0.1, true);
     },
   },
   lights: {
@@ -97,7 +97,7 @@ export const SCENES = {
     eye: () => f.position.clone().add(at()).multiplyScalar(0.5).add(v(30, 95, 60)), at: () => f.position.clone().lerp(at(), 0.7).add(v(0, -12, 0)),
   },
   empty: {
-    words: 'Its tank empty, it cannot jump: it is yours', seconds: 7, seat: true, set: () => stage(130, { steady: 9 }),
-    fly() { g.flight.boost = Math.min(g.flight.boost, 30); g.ai.pin.hits.fill(0.02 * g.dmg.hullMax); hunt(45, 0.12, true); },
+    words: 'Its tank empty, it cannot jump: it is yours', seconds: 6.5, seat: true, set: () => stage(130, { steady: 9 }),
+    fly() { g.flight.boost = Math.min(g.flight.boost, 30); g.ai.pin.hits.fill(0.02 * g.dmg.hullMax); hunt(45, 0.12, true); if (t > 4.5) say(''); },
   },
 };

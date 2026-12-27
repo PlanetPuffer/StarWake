@@ -17,7 +17,7 @@ for (let i = 0; i < args.length; i++) {
   opts[name] = name === 'hands' || name === 'both' ? true : args[++i];
 }
 Object.assign(JUMP, JSON.parse(opts.set ?? '{}'));
-const { needs, waits, share: enough } = JUMP, seeds = Array.from({ length: Number(opts.seeds ?? 6) }, (_, k) => k + 1), share = Number(opts.share ?? 1);
+const { needs, share: enough } = JUMP, seeds = Array.from({ length: Number(opts.seeds ?? 6) }, (_, k) => k + 1), share = Number(opts.share ?? 1);
 const { fight } = await loadFights((path) => import(`../../src/${path}`));
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1], mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
@@ -56,7 +56,7 @@ for (const sector of (opts.sector ?? '8').split(',').map(Number)) {
   for (const row of rows) {
     const cells = [];
     for (const on of opts.both ? [false, true] : [true]) {
-      Object.assign(JUMP, on ? { share: enough, waits } : { share: Infinity, waits: 0 });
+      JUMP.share = on ? enough : Infinity;
       const runs = seeds.map((seed) => flown(row, seed, sector));
       cells.push(`${middle(runs.map((r) => r.time)).toFixed(1).padStart(on ? 7 : 16)}${String(runs.filter((r) => r.won).length).padStart(5)}${mean(runs.map((r) => r.taken)).toFixed(0).padStart(7)}`);
       if (on) {

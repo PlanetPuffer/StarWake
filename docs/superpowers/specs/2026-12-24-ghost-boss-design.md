@@ -537,11 +537,11 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
   squadmate, a blast once. It must be hunting or running ahead of you, not soft, and have half a tank of boost. No sooner than 19 s after the last, and once at most between two darks.
 - **Warning**: for 0.7 s it flies straight on, silent, two bands of its veil's light running in from nose and tail to its middle, with a rising note from where a light has opened: the place it will come out. Hit for 8% of its hull in that time (the
   dark's own share), or by an EMP, the jump is broken: 1.2 s stunned, then 1.2 s soft, and its boost is spent all the same.
-- **The jump** is the player's: one rule for where a ship lands clear and one move (`landsClear` and `leap` in `src/sim/world.js`), the same flash, the same sound. 200 to 300 far, at one of seven places beside or behind where its mark will be, 130 to 200 from
-  them; whoever has come within 90 of the light pushes it out from them; nowhere clear, it does not jump. It lands facing its mark at 50 a second. For 0.25 s nothing hits it, and what homed on it has lost it.
-- **After**: soft for 1.5 s, all but no boost, none coming back for 2 s, no hard turn, slip, boost or chase for 4 s, no fade for 5; its guns fire no sooner than 1.2 s after it lands, their usual glow first.
+- **The jump** is the player's: one rule for where a ship lands clear and one move (`landsClear` and `leap` in `src/sim/world.js`), the same flash, the same sound. 200 to 300 far, at one of six places on either side of its mark's tail, 135 to 200 from where
+  they will be, off your squadron if one is; whoever has come within 90 of the light pushes it out from them; nowhere clear, it does not jump. It lands facing its mark at 50 a second. For 0.25 s nothing hits it, and what homed on it has lost it.
+- **After**: soft for 1.5 s, all but no boost, none coming back for 2 s, no hard turn, slip, boost, chase or fade for 5, a phase's end or not; its guns fire no sooner than 1.2 s after it lands, their usual glow first.
 - **Told**: its edge arrow blinks for 2 s, and the comms say "IT JUMPED · BEHIND LEFT", no oftener than every 45 s; "JUMP BROKEN · IT IS STUNNED".
-- **Kept from it**: turn hard while it chases you, and its tank is too low as it runs. Pinned with a jump to make, it slips aside no more, or it would spend the boost on that every time. A dark that comes due while it runs waits up to 2 s for a jump.
+- **Kept from it**: turn hard while it chases you, and its tank is too low as it runs. Pinned with a jump to make, it slips aside no more, or it would spend the boost on that every time.
 - **Rulings**: an engine gone leaves its tank smaller by the 13% it already costs, so it takes longer to have enough. The design had it lose the jump with its engines: but its pilots shoot all three off before or soon after the second
   phase begins, and then it never jumped at all. So with none left it may still jump, off a tank nearly full. A jump while it brakes is allowed.
 

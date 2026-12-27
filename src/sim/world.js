@@ -3621,8 +3621,8 @@ export function createSim({
     }
     leap(player, to);
   }
-  /** Who of you and your wing is within `d` of `p`: null, nobody. */
-  const oursNear = (p, d) => [player, ...sim.wing].find((s) => s.alive && s.flight.position.distanceTo(p) < d) ?? null;
+  /** Who of you and your wing, but `but`, is within `d` of `p`: null, nobody. */
+  const oursNear = (p, d, but = null) => [player, ...sim.wing].find((s) => s !== but && s.alive && s.flight.position.distanceTo(p) < d) ?? null;
 
   /** A tractor clamp takes `target`: held for the clamp's run, jammed (stunned) as long. */
   function grip(a, target) {
@@ -8552,7 +8552,7 @@ export function createSim({
       const prey = sideQuarry(ship, sim) ?? player;
       if (player.alive) fireArsenal(ship, sim, { emit, forMate: (attack) => forMate(ship, attack), prey: prey === player && player.unseen ? null : prey, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship) });
     },
-    ghost: (ship) => fireGhost(ship, { sim, emit, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship), voice: voiceOf(ship), mine: { ...hunting(ENEMY_MINE), blast: ENEMY_MINE.blast, fuse: ENEMY_MINE.fuse, arm: ENEMY_MINE.arm }, flares: throwFlares, clear: (s, p, near) => landsClear(s.flight.position, p, s.radius) && !oursNear(p, near), near: oursNear, leap }),
+    ghost: (ship) => fireGhost(ship, { sim, emit, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship), voice: voiceOf(ship), mine: { ...hunting(ENEMY_MINE), blast: ENEMY_MINE.blast, fuse: ENEMY_MINE.fuse, arm: ENEMY_MINE.arm }, flares: throwFlares, clear: (s, p) => landsClear(s.flight.position, p, s.radius), near: oursNear, leap }),
     lob: lobMine,
     siege: lobSiege,
     popShot: firePopup,
