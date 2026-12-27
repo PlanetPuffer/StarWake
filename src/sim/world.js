@@ -168,6 +168,7 @@ import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from '
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
 import { createVoyage } from './voyage.js';
+import { ROOM as STANDOFF_ROOM, clearOfShips, createStandoff, layStandoff, offLine, planStrikes, standoffMission } from './standoff.js';
 import { HULL_ROOM, HULL_TOUGH, clearOfHull, createWound, planWound, woundMission, woundStart } from './wound.js';
 import { createWreckCrews } from './wreckcrews.js';
 import { gateMends } from './litgate.js';
@@ -788,9 +789,10 @@ export function createSim({
     alien: alienWorld(sector?.territory ?? null, ship.side),
   });
   const wounded = sector?.mix?.kind === 'wound' && !sector.stage; // the story's living hull drifts here (wound.js)
+  const lay = sector?.mix?.kind === 'standoff' && !sector.stage ? layStandoff(planned0) : null; // how the story's two warships lie, nose to nose (standoff.js)
   const deadShip = sector?.deadShip ? layDeadShip(seed, planned0) : null; // a dead ship adrift in it (see deadship.js)
   const guide = deadShip && createWreckGuide(deadShip); // how ships find their way through it
-  const plan = trapped ? clearField(planned0) : deadShip ? clearRound(planned0, deadShip) : wounded ? clearOfHull(planned0) : planned0;
+  const plan = trapped ? clearField(planned0) : deadShip ? clearRound(planned0, deadShip) : wounded ? clearOfHull(planned0) : lay ? clearOfShips(planned0, lay) : planned0;
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
@@ -842,8 +844,8 @@ export function createSim({
   // A defend sector (see defend.js): its station stands at the arena's middle, in a clearing of STATION_ROOM. The story's
   // living hull (wound.js) is defended likewise, in a wider one.
   const defending = wounded || (Boolean(sector) && !terrain && stage === null && sector.mix?.kind === 'defend');
-  /** Whether a planned rock or derelict at `pos` of `radius` is left in the sector: none in a defend's clearing. */
-  const kept = ({ pos, radius }) => !defending || Math.hypot(...pos) - radius >= (wounded ? HULL_ROOM : STATION_ROOM);
+  /** Whether a planned rock or derelict at `pos` of `radius` is left in the sector: none in a defend's clearing, nor near the standoff's ships. */
+  const kept = ({ pos, radius }) => (lay ? offLine(lay, pos) - radius >= STANDOFF_ROOM : !defending || Math.hypot(...pos) - radius >= (wounded ? HULL_ROOM : STATION_ROOM));
   // The field's rocks, then its derelict satellites (see gen/satellites.js): rocks with a `satellite` design and no variant.
   // A bare field's are its own, each turning slowly about the up axis.
   const asteroids = terrain ? [] : (bare
@@ -1061,11 +1063,12 @@ export function createSim({
   const interception = sector && !terrain && stage === null && mix?.kind === 'intercept'
     ? planIntercept(createRng(seed).fork('courier'), curve, { territory, mix, veterans })
     : null;
+  const strikes = lay && planStrikes(createRng(seed).fork('standoff'), curve, { territory, mix, veterans }); // the standoff's
   const courierRoute = interception ? clearRoute(interception.heading, COURIER_ROUTE) : null;
   // A boss-less ordinary sector (`sector.boss` null; the boss odds design, §2) ends on a bigger final wave led by an
   // elite (see run.js planWaves `finale`), and clears on it. A boss-less planet sector (§4) ends on its surface
   // instead: its last ground target down clears it, with no climb back to orbit (see clearSurface).
-  const ordinary = Boolean(sector) && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !interception;
+  const ordinary = Boolean(sector) && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !lay && !interception;
   const finale = ordinary && !sector.boss;
   const crescentDue = finale && bloomHeld(territory) && sector.number >= CRESCENT_FROM && twist !== 'elite'; // the Bloom's cruiser leads an incursion's last wave (see crescent.js)
   const endsOnSurface = sector?.planet === true && !sector.boss;
@@ -1082,7 +1085,7 @@ export function createSim({
     reaverRng: createRng(seed).fork('reaver'), veterans: waveWorth(mates), you: ship.side,
     weight: broodShare,
   });
-  const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception ? planFor(mix) : [];
+  const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !lay && !interception ? planFor(mix) : [];
   // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
   // After a jump trap the sector opens at its second wave (`firstWave`), the first met in the trap: no flight joins that
   // one, in either, and the fighters you left alive join the second.
@@ -1117,7 +1120,7 @@ export function createSim({
   const fieldOf = (environment) => (ship.side === 'bloom' ? null : environment);
   // Nor to a pilot of the Bloom, which flies no freighters: a distress call is a navy's (or an independent's) freighter.
   const freighted = !ship.side || SIDE_IDS.includes(ship.side);
-  const callable = freighted && Boolean(sector) && !dueling && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
+  const callable = freighted && Boolean(sector) && !dueling && !terrain && stage === null && !raidDesign && !battleRival && !escort && !defend && !lay && !interception; // nor to a capital raid's, a fleet battle's or an objective sector's
   const distress = callable
     ? planDistress(createRng(seed).fork('distress'), curve, plan.environment, { planet: sector.planet === true })
     : null;
@@ -1157,8 +1160,8 @@ export function createSim({
   const startPoint = attack ? new Vector3(...FIGHT_START) : terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
   const offCourier = courierRoute ? courierRoute.start.clone().add(courierRoute.end).multiplyScalar(0.5).addScaledVector(courierRoute.across, -START_OFF) : null;
   const drift = wounded ? woundStart(stationAt, defend.heading, plan.star.pos) : null;
-  const facing = route ? route.dir : drift ? drift.facing : defend ? routeAt(defend.heading).dir : courierRoute ? courierRoute.start.clone().sub(offCourier).normalize() : null; // the first attack's bearing, as a route's heading
-  const youStart = route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : drift ? drift.pos : defend ? stationAt.clone().addScaledVector(facing, BY_STATION) : offCourier ?? startPoint;
+  const facing = route ? route.dir : drift ? drift.facing : lay ? lay.facing : defend ? routeAt(defend.heading).dir : courierRoute ? courierRoute.start.clone().sub(offCourier).normalize() : null; // the first attack's bearing, as a route's heading
+  const youStart = route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : drift ? drift.pos : lay ? lay.start.clone() : defend ? stationAt.clone().addScaledVector(facing, BY_STATION) : offCourier ?? startPoint;
   const startHeading = facing ? lookRotation(youStart, youStart.clone().add(facing), new Quaternion()) : new Quaternion();
   const armed = sector?.carry?.loadout ?? loadout; // a later leg of a planet sector goes on with the sector's (see takeCarry)
   const yourLook = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
@@ -1211,7 +1214,7 @@ export function createSim({
       kind: 'defend', total: STATION_STEPS, saved: 0, done: false, won: null, left: DEFEND_TIME, elapsed: 0, warned: 1, attacks: defend.attacks,
     } : interception ? {
       kind: 'intercept', total: 1, saved: 0, done: false, won: null, left: INTERCEPT_TIME, elapsed: 0, charging: false, route: courierRoute, attacks: interception.attacks,
-    } : null,
+    } : lay ? standoffMission(strikes) : null,
     courier: null, // an intercept's courier (see arriveCourier) from the sector's opening until it jumps or dies, else null
     station: null, // a defend's station (see standStation), your side's: never in `enemies`, `wing` or `capitals`
     killScore: 0, // the score this sector's kills have earned, yours and the wing's (what a lost objective cuts)
@@ -1242,7 +1245,7 @@ export function createSim({
     phase: terrain ? 'surface' : stage === 'orbit' ? 'boss' : straightDown ? 'descend' : sector ? 'arrive' : 'free',
     phaseTimer: stage === 'orbit' ? BOSS_DELAY : ARRIVE_TIME,
     waveIndex: 0,
-    waveTotal: escort ? escort.attacks.length : defend ? defend.attacks.length : interception ? interception.attacks.length : waves.length,
+    waveTotal: escort ? escort.attacks.length : defend ? defend.attacks.length : lay ? strikes.length : interception ? interception.attacks.length : waves.length,
     duel: null,         // a squadron duel's state (see duelfight.js createDuelFight), else null
     tame: sector?.tame === true, // the repair drones at the wrecks know you (voyage.js dronesTame): drawn (render/drones.js) and spoken of, and nothing in the fight
     lit: sector?.lit === true, // the story's first beacon is lit (voyage.js roadLit): so is every gate of the road, which mends you as you pass (litgate.js)
@@ -1774,6 +1777,12 @@ export function createSim({
         compactEnemies();
         return;
       }
+      if (standoff) { // won now, and the rogues gone
+        standoff.finish();
+        raze((e) => e.attacker === true);
+        compactEnemies();
+        return;
+      }
       if (sim.phase === 'raid') {
         if (raid.finisher) raid.finisher.finish();
         else crippleNow(raid.cap);
@@ -2083,6 +2092,7 @@ export function createSim({
     if (sim.home) sim.home.count = came.length;
   }
   const beacon = lighting ? createBeacon(sim, { emit, flee }) : null, wound = wounded ? createWound(sim, { emit, flee }) : null;
+  const standoff = lay ? standStandoff() : null;
   if (sector?.mends && derelictHulks.length > 0) sim.wreckCrews = createWreckCrews(sim, { emit, before: sector.carry?.crews });
   if (escort) arriveConvoy(); // and an escort's convoy beside you
   if (interception) arriveCourier(); // and an intercept's courier at its route's start
@@ -4264,7 +4274,9 @@ export function createSim({
           emit({ type: 'capitalArrived', id: cap.id, pos: cap.flight.position.clone() });
         }
       }
-      stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading), fightPace(cap, sim.capitals), bodies);
+      const course = standoff?.course(cap) ?? null; // the standoff's, going home: over the edge if that is its way
+      if (course) stepCapital(cap, dt, Infinity, course.way, course.pace, bodies);
+      else stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading), fightPace(cap, sim.capitals), bodies);
       stepDoors(cap, dt);
       if (arriving(cap) || (cap.grind -= dt) > 1e-9) continue;
       cap.grind = CAPITAL_GRIND;
@@ -5639,7 +5651,7 @@ export function createSim({
     if (lighting && ship.freighter && sim.mission.fired !== null) return; // the beacon is lit: nothing takes its tender any more
     if (ship.stand?.kind === 'tower') amount *= towerFire(attackers.get(source), sim.time);
     if (by === 'wing' && sim.baseFight?.ships.has(source)) by = null; // one of the base's own ships: as its guns, it does the most to what you have shot, and pays nothing
-    if (sim.baseFight && by === 'player') ship.spottedAt = sim.time;
+    if ((sim.baseFight && by === 'player') || (standoff && ourFire(by))) ship.spottedAt = sim.time;
     else if (ship.ofLanding && by === null && source >= 0) amount *= baseFire(ship, sim.time, sim.enemies.find((e) => e.id === source)); // a dropship or a vehicle that attacks your base: a gun of the base's hits what you have shot harder
     if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
@@ -10453,6 +10465,10 @@ export function createSim({
       directDefend(dt);
       return;
     }
+    if (standoff) {
+      directStandoff(dt);
+      return;
+    }
     if (interception) {
       directIntercept(dt);
       return;
@@ -10709,6 +10725,38 @@ export function createSim({
     Object.assign(m, { done: true, won: false, saved: 0 });
     queue.length = 0;
     emit({ type: 'stationLost', id: sim.station.id });
+  }
+
+  /** The standoff's two ships, there as the sector opens, and its own part of the sim (see standoff.js). */
+  function standStandoff() {
+    const caps = lay.ships.map(({ design, side, position, quaternion }) => sim.warpCapital(position, quaternion, design, { side, arrived: true }));
+    return createStandoff(sim, { lay, caps, emit, flee, spawn: strikers });
+  }
+
+  /** `count` rogues of `role`, or as many as there is room for, jump in at the first clear place out from `at`, facing `mark`. */
+  function strikers(role, count, at, mark) {
+    const out = _v.copy(at).sub(mark).normalize();
+    for (let i = 0; i < ATTACK_TRIES; i++) {
+      const position = at.clone().addScaledVector(out, i * ATTACK_STEP);
+      if (!isClearSpawn(position)) continue;
+      const group = sim.spawnGroup(role, position, count, lookRotation(position, mark, new Quaternion()), undefined, { side: 'rogue', rings: ROGUE_RINGS.plain });
+      for (const e of group) warpIn(e);
+      return group;
+    }
+    return [];
+  }
+
+  /** The standoff's director (see standoff.js): it runs from the first step, and settles as a defend does; losing it costs only the try. */
+  function directStandoff(dt) {
+    sim.phase = 'standoff';
+    standoff.step(dt);
+    const m = sim.mission;
+    sim.waveIndex = m.next;
+    if (!standoff.settles() || player.landing || sim.enemies.some((e) => e.alive && e.attacker)) return;
+    const { pay } = settleObjective({ sector: sim.sector, saved: m.saved, total: m.total, kills: 0 });
+    payClear(pay, 'standoff', { kind: m.kind, saved: m.saved, total: m.total, won: m.won, deduction: 0 });
+    if (m.won) deliver(supplyKind(), 'boss');
+    openGate();
   }
 
   /**

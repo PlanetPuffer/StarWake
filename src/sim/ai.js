@@ -1193,10 +1193,10 @@ function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
   return steerToward(ship.flight, _steer.normalize());
 }
 
-/** Where a breaking-off dart heads: well ahead of its quarry `t` and off to one side, so its pass crosses their view. */
+/** Where a breaking-off dart heads: well ahead of its quarry `t` and off to one side, so its pass crosses their view; off a place on a great hull (standoff.js), out the way that faces (`t.off`). */
 function breakWaypoint(t, side, out) {
-  if (t.velocity.lengthSq() < 1) return out.copy(t.position);
-  _fwd.copy(t.velocity).normalize();
+  if (t.velocity.lengthSq() < 1 && !t.off) return out.copy(t.position);
+  _fwd.copy(t.off ?? t.velocity).normalize();
   _right.crossVectors(_fwd, _a.set(0, 1, 0));
   if (_right.lengthSq() < 1e-6) _right.set(1, 0, 0);
   return out.copy(t.position).addScaledVector(_fwd, BREAK_POINT).addScaledVector(_right.normalize(), BREAK_SIDE * side);
