@@ -2,7 +2,7 @@
 // speaks as much of the DevTools pipe as it is told to and then never answers, nor heeds a polite signal. No real Chrome.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -68,6 +68,30 @@ for (const [mode, waited] of [['wedged', 'the page to load'], ['mute', 'browserT
       assert.equal(code, 1, text);
       assert.match(text, new RegExp(`scene lone: .*(${waited}).*\\n?.*once more`, 'i'));
       assert.match(text, /Error: scene lone: .*the second time/);
+      assert.equal(stand.started().length, 2, text);
+      assert.ok(await gone(stand.started()), 'a stand-in Chrome is still running');
+    } finally { stand.remove(); }
+  });
+}
+
+/** `gpuframe` or `heat` of the stand-in's page, run with it, to its end. */
+function measure(stand, tool, env, ...args) {
+  const r = spawnSync(process.execPath, [join(root, `tests/tools/${tool}.mjs`), '--html', `now=${join(stand.dir, 'page.html')}`, ...args],
+    { env: { ...process.env, CHROME: stand.chrome, ...env }, encoding: 'utf8', timeout: 90000 });
+  return { code: r.status, text: r.stdout + r.stderr };
+}
+
+for (const [tool, piece, args, skip] of [
+  ['gpuframe', 'scene space', ['--scenes', 'space'], posix.skip],
+  ['heat', 'space high 60', ['--scenes', 'space', '--rounds', '1'], process.platform !== 'darwin' && 'macOS only'],
+]) {
+  test(`${tool} of a stalled Chrome tries once more, then ends naming what it was at, leaving none behind`, { skip }, async () => {
+    const stand = standIn();
+    try {
+      const { code, text } = measure(stand, tool, { STAND_IN: 'wedged', STARWAKE_WAIT_SCALE: '0.02' }, ...args);
+      assert.equal(code, 1, text);
+      assert.match(text, new RegExp(`${piece}: no answer.*once more`));
+      assert.match(text, new RegExp(`${piece}: no answer.*the second time`));
       assert.equal(stand.started().length, 2, text);
       assert.ok(await gone(stand.started()), 'a stand-in Chrome is still running');
     } finally { stand.remove(); }

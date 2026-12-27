@@ -10,7 +10,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run build`: builds `dist/starwake.html`.
 - `node serve.mjs`: serves the build (`PORT=<n>` to pick the port).
 - `node --test tests/<file>.test.js`: one test file. Use targeted files while working.
-- `npm run test:quick`: the test files that take seconds, the new ones, shipshape and soundevents (no timing tests or bands): run it
+- `npm run test:quick`: the test files that take seconds, the new ones (stopped at 30 s), shipshape and soundevents (no timing tests or bands): run it
   before you open a PR. `scripts/land.sh` runs it first too.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
   across every worktree on this machine, first come first served: **the way to run it on this
@@ -20,7 +20,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run test:queue -- --remote`: the full suite on GitHub (`.github/workflows/tests.yml`, about 7 minutes) for your
   pushed head, all but the timing tests, which then run here in the queue; the same ten lines. Commit and push first.
   `--fresh` starts a new run instead of reading the one there is. A push starts none, and a build need not ask for one:
-- `scripts/land.sh <n> [<n> ...]`: **every PR goes through the full suite here, on its way into main.** The coordinating session
+- `scripts/land.sh [--dry] <n> ...` (`--dry`: only whether they can merge and fit together): **every PR goes through the full suite here, on its way into main.** The coordinating session
   runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes.
   A build hands over with its touched tests and the timing tests its change bears on green (`--files`). GitHub runs two
   suites at a time, so one asked for early keeps finished work waiting. The split over GitHub's jobs is by

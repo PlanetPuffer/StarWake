@@ -7,7 +7,8 @@
 //   npm run test:quick                                 (--quick) the files that take under three seconds, the new ones,
 //                                                      shipshape and soundevents, never timing tests or bands: what a small slip
 //                                                      breaks, before a landing does. Four at once, one such run at a
-//                                                      time, in a queue of its own; first checks that the game loads
+//                                                      time, in a queue of its own; first checks that the game loads. A
+//                                                      new one still running after 30 s is stopped and named, no failure
 //   npm run test:queue -- --remote [--fresh]           the suite on GitHub for the pushed head (the run there is, or one
 //                                                      started now; --fresh: a new one), then only the files that stay
 //                                                      local (timing tests) here, in the queue
@@ -22,11 +23,11 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeSync } from 'node:fs';
 import { availableParallelism, tmpdir, uptime } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gather, pieces, where } from './ci-lib.mjs';
 import { github } from './github.mjs';
-import { HEAP, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, quickFiles, setChild, summaryLines, ticketsAhead } from './test-queue-lib.mjs';
+import { HEAP, UNTIMED_SECONDS, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, quickFiles, setChild, summaryLines, ticketsAhead, untimed } from './test-queue-lib.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
 const script = (name) => pathToFileURL(join(scripts, name)).href;
@@ -53,9 +54,12 @@ if (remote) args.splice(0, fresh ? 2 : 1);
 const wait = quick || args[0] === '--wait';
 if (args[0] === '--wait') args.shift();
 let named = null;
+let onTrust = []; // the quick run's files of no known time
 if (quick) {
-  const times = join(root, 'scripts/test-times.json');
-  named = quickFiles(readdirSync(join(root, 'tests')), existsSync(times) ? JSON.parse(readFileSync(times, 'utf8')) : {}).map((f) => join(root, f));
+  const timed = join(root, 'scripts/test-times.json'), times = existsSync(timed) ? JSON.parse(readFileSync(timed, 'utf8')) : {};
+  const files = quickFiles(readdirSync(join(root, 'tests')), times);
+  named = files.map((f) => join(root, f));
+  onTrust = untimed(files, times).map((f) => join(root, f));
 }
 if (args[0] === '--files') named = args.slice(1).map((f) => resolve(process.cwd(), f));
 if ((args.length && !named) || named?.length === 0 || named?.some((f) => !existsSync(f)) || (remote && (wait || named))) {
@@ -169,6 +173,9 @@ async function run(title, files, n) {
   const events = `${log}.events`;
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT; // set when this runs inside a test, and would swallow the output
+  const note = `${log}.slow`;
+  delete env.STARWAKE_UNTIMED;
+  if (onTrust.length) env.STARWAKE_UNTIMED = JSON.stringify({ files: onTrust, seconds: Number(process.env.STARWAKE_UNTIMED_SECONDS) || UNTIMED_SECONDS, note });
   const code = await new Promise((ok, fail) => {
     child = spawn(process.execPath, [HEAP, `--import=${script('test-limit.mjs')}`, '--test', `--test-concurrency=${n}`,
       '--test-reporter=spec', '--test-reporter-destination=stdout',
@@ -185,14 +192,23 @@ async function run(title, files, n) {
   child = null;
   const result = parseEvents(existsSync(events) ? readFileSync(events, 'utf8') : '');
   rmSync(events, { force: true });
+  const stopped = existsSync(note) ? readFileSync(note, 'utf8').split('\n').filter(Boolean) : [];
+  rmSync(note, { force: true });
+  // Such a file is counted by node --test as one failed test of its name: neither is so.
+  const kept = result.failures.filter((f) => !(stopped.includes(f.file) && f.name.startsWith(`${basename(f.file)} `)));
+  result.counts.tests -= result.failures.length - kept.length;
+  result.counts.fail -= result.failures.length - kept.length;
+  result.failures = kept;
+  slow.push(...stopped.map((f) => relative(root, f)));
   result.failures = result.failures.map((f) => ({ ...f, file: f.file && relative(root, f.file) }));
-  if (code !== 0 && !result.failures.length) result.failures.push({ name: `the ${title} run exited ${code} with no failing test reported` });
+  if (code !== 0 && !result.failures.length && !stopped.length) result.failures.push({ name: `the ${title} run exited ${code} with no failing test reported` });
   return result;
 }
 
 const counts = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0 };
 const failures = [];
 const flaky = [];
+const slow = [];
 /** Run a part; its failing timing tests get one more run, their file alone. True when nothing is left failing. */
 async function part(title, files, n) {
   if (!files.length) return true; // node --test with no file would go looking for some
@@ -227,5 +243,5 @@ if (there) {
 closeSync(fd);
 release();
 const code = failures.length ? 1 : 0;
-console.log(summaryLines({ commit: at, counts, failures, flaky, note, log, code }).join('\n'));
+console.log(summaryLines({ commit: at, counts, failures, flaky, slow, note, log, code }).join('\n'));
 process.exitCode = code;
