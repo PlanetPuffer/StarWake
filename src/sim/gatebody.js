@@ -1,0 +1,194 @@
+// The Gate's body as the sim has it (docs/superpowers/specs/2026-12-27-starwake-boss-design.md): what it does with itself by its stage
+// and in the ten seconds between two, where that puts its hull's solids and its parts (gen/warships/gate), and the gaps its lost
+// parts leave, which close. When its ring is lost its arcs stay where they were, a dead thing of their own (`husk`): cover, no more.
+// No attack is here. It asks of the world only what `io` hands it (world.js gateIo).
+import { Quaternion, Vector3 } from 'three';
+import { GAP, HOODED, HULL, PARTS } from '../gen/warships/gate/body.js';
+import { REST, STAGES, UNIT, changeAt, createStand, ease, mix, pointOf, standGate } from '../gen/warships/gate/rig.js';
+import { hullOf, refitHull } from './boss.js';
+import { solidExtent } from './solids.js';
+
+export const GATE = Object.freeze({
+  change: 10,      // seconds it changes for between stages: it fires nothing, and its hull is hurt as ever
+  soft: 1.5,       // what a hit in an open gap counts for
+  closes: 40,      // seconds a gap takes to close, from both ends…
+  held: 3,         // …but not while it was hit so lately
+  back: 0.5,       // the share of its hull a part comes back with, once
+  mends: 0.003,    // of its full hull a second…
+  after: 8,        // …once nobody has hit it for so long, and never past the last stage's mark
+  drift: 5,        // the arcs' drift, lost: units a second
+});
+/** The share of its full hull each part takes with it, the first time. */
+export const TEARS = Object.freeze({ gatebow: 0.012, gategun: 0.008, gatehood: 0.006, gatehorn: 0.012, gatepetal: 0.003, gateeye: 0, gateheart: 0 });
+const RING = new Set(['gatebow', 'gategun', 'gatehood', 'gatehorn']);
+
+const BY_KEY = new Map(PARTS.map((p) => [p.key, p]));
+/** The hoods over each arc's warship, by PARTS. */
+const OVER = new Map(PARTS.filter((p) => p.role === 'gatehood').map((p) => [p.arc, p.n]));
+const _p = new Vector3(), _q = new Quaternion(), _s = new Vector3(), _v = new Vector3(), _w = new Vector3();
+
+/** Its body as it arrives, asleep. `at`: the stage it has come to; `change`: seconds into the next, or null; `gaps`: a part's, by PARTS: `{ state, shut, held, mended }`. */
+export const createGateBody = () => ({
+  at: 1, change: null, moved: true, body: { ...REST }, stand: createStand(),
+  gaps: PARTS.map(() => ({ state: 'whole', shut: 0, held: 0, mended: false })), // whole, gap (closing by `shut`) or gone for good
+  hitAt: -Infinity, husk: null, wheels: 0.35, // how fast its two wheels turn against each other, broken (radians a second each)
+});
+
+/** Whether it is changing: it fires nothing. */
+export const changing = (gate) => gate.change !== null;
+/** Where point `name` of its rig (rig.js POINTS) is in the world, into `out`: a muzzle, an engine, the point of a horn or a bow. What rode its ring is where that lies dead. */
+export function gatePoint(boss, name, out) {
+  const { stand, husk } = boss.ai, dead = husk && name !== 'eye', f = dead ? husk.flight : boss.flight;
+  return pointOf(name, stand, out).applyQuaternion(f.quaternion).add(f.position);
+}
+
+/** The solids of `list` (of HULL's shape) laid by `stand` into `solids`. */
+function lay(list, solids, stand) {
+  for (let i = 0; i < list.length; i++) {
+    const { on, solid } = list[i], s = solids[i];
+    stand[on].decompose(_p, _q, _s);
+    s.center.fromArray(solid.center).applyMatrix4(stand[on]).multiplyScalar(UNIT);
+    s.turn.copy(_q);
+    if (solid.turn) s.turn.multiply(solid.turn);
+    s.inv.copy(s.turn).invert();
+  }
+}
+const OWN = HULL.filter((h) => !h.ring), RINGED = HULL.filter((h) => h.ring);
+/** A hull of HULL's `list`, to be laid. */
+const hullFor = (list) => hullOf({ solids: list.map(({ solid }) => ({ ...solid, turn: new Quaternion(), center: [0, 0, 0], half: solid.type === 'box' ? solid.half.map((v) => v * UNIT) : solid.half * UNIT, ...(solid.radius ? { radius: solid.radius * UNIT } : { inner: solid.inner * UNIT, outer: solid.outer * UNIT }) })) });
+
+/** Its throat's ring, wider in the coat it grows. */
+function coat(s, grown) {
+  const g = ease(grown);
+  s.outer = mix(31.4, 42, g) * UNIT;
+  s.half = mix(7.5, 11.5, g) * UNIT;
+  s.extent = solidExtent(s);
+}
+
+/** Its hull and its parts where its body has them. */
+export function layGate(boss) {
+  const g = boss.ai;
+  if (!g.moved) return;
+  g.moved = false;
+  standGate(g.body, g.stand);
+  if (g.husk) {
+    lay(RINGED, g.husk.hull.solids, g.stand);
+    refitHull(g.husk.hull);
+    lay(OWN, boss.hull.solids, g.stand);
+  } else lay(HULL, boss.hull.solids, g.stand);
+  coat(boss.hull.solids[0], g.body.grown);
+  refitHull(boss.hull);
+  for (const part of boss.parts) if (part.alive) layPart(boss, part);
+}
+/** Which of PARTS `part` is. */
+export const partOf = (part) => BY_KEY.get(part.mount.joint);
+
+function layPart(boss, part) {
+  const { stand, body } = boss.ai, p = partOf(part), m = part.mount, at = stand[p.on];
+  at.decompose(_p, _q, _s);
+  m.rest.copy(_q);
+  m.offset.fromArray(p.middle).applyMatrix4(at).multiplyScalar(UNIT);
+  // What its hull is of it: a petal and the heart grow, and the hoods draw back.
+  const hoods = p.role === 'gatehood' ? ease(body.wake) : null;
+  if (part.hull && (hoods !== null || _s.x !== 1 || part.hull.scaled)) {
+    part.hull.scaled = true;
+    p.solids.forEach((spec, i) => {
+      const s = part.hull.solids[i];
+      s.center.fromArray(spec.center);
+      s.half.fromArray(spec.half);
+      if (hoods !== null) { s.center.z = mix(HOODED[0][0], HOODED[1][0], hoods); s.half.z = mix(HOODED[0][1], HOODED[1][1], hoods); }
+      s.center.sub(_v.fromArray(p.middle)).multiply(_s).multiplyScalar(UNIT);
+      s.half.multiply(_s).multiplyScalar(UNIT);
+      s.extent = solidExtent(s);
+    });
+    refitHull(part.hull);
+  }
+  m.shut = under(boss, p);
+}
+/** Whether part `p` lies under something of it now: a bow and its great guns under the hoods while any stand over them, the eye behind the door, the heart behind it or under the rim. */
+function under({ ai }, p) {
+  const { body, gaps } = ai;
+  if (p.role === 'gatebow' || p.role === 'gategun') return body.wake < 0.7 && gaps[OVER.get(p.arc)].state === 'whole';
+  if (p.role === 'gateeye') return body.door < 0.5 || body.grown > 0;
+  return p.role === 'gateheart' && body.door < 0.5 && body.grown < 0.5;
+}
+
+// ---------- what it loses, and what comes back ----------
+
+/** Its part `part` is off it: a gap, unless its ring is dead or it had grown back once already. The share of its full hull it tears off. */
+export function losePart(boss, part) {
+  const p = partOf(part), gap = boss.ai.gaps[p.n], first = !gap.mended;
+  gap.state = first && !boss.ai.husk && p.root ? 'gap' : 'gone';
+  gap.shut = gap.held = 0;
+  boss.ai.moved = true;
+  return first ? TEARS[p.role] : 0;
+}
+/** The middle of gap `n` of it, in the world, into `out`. */
+export function gapAt(boss, n, out) {
+  const { on, at } = PARTS[n].root, f = boss.flight;
+  return out.fromArray(at).applyMatrix4(boss.ai.stand[on]).multiplyScalar(UNIT).applyQuaternion(f.quaternion).add(f.position);
+}
+/** What a hit at `at` (or nowhere) on its hull counts for: more in an open gap, which it holds open. */
+export function gapTakes(boss, at) {
+  if (!at) return 1;
+  let takes = 1;
+  boss.ai.gaps.forEach((gap, n) => {
+    if (gap.state !== 'gap' || gapAt(boss, n, _w).distanceToSquared(at) > GAP * GAP) return;
+    gap.held = GATE.held;
+    takes = GATE.soft;
+  });
+  return takes;
+}
+
+// ---------- its stages ----------
+
+/** How far its hull may mend: to the mark its stage began at. */
+const mark = (boss, phases) => phases[(boss.phase ?? 1) - 1].at * boss.dmg.hullMax;
+
+/** Its ring dead where it is: a thing of its own, which nothing hurts. */
+function letGoRing(boss, io) {
+  const g = boss.ai, f = boss.flight;
+  for (const part of [...boss.parts]) if (part.alive && RING.has(part.role)) io.fell(part);
+  for (const p of PARTS) if (RING.has(p.role)) g.gaps[p.n].state = 'gone';
+  const hull = hullFor(RINGED);
+  g.husk = {
+    id: io.newId(), role: 'husk of the gate', side: boss.side, alive: true, friendly: false, arrival: 0, radius: boss.radius, plan: { radius: boss.radius }, hull, dmg: null, mount: null,
+    flight: { position: f.position.clone(), velocity: f.velocity.clone().setLength(GATE.drift), quaternion: f.quaternion.clone() },
+  };
+  boss.hull = hullFor(OWN);
+}
+
+/** Its body a step on: its change from one stage to the next, its wheels, its gaps and its hull, which mend. `phases`: BOSS_PHASES' of it. */
+export function stepGateBody(boss, sim, dt, phases, io) {
+  const g = boss.ai, { body } = g;
+  if (g.change === null && g.at < boss.phase) {
+    g.change = 0;
+    if (g.at === STAGES.length - 1) letGoRing(boss, io);
+    io.emit('change', { stage: g.at + 1 });
+  }
+  if (g.change !== null) {
+    g.change += dt;
+    changeAt(g.at, Math.min(1, g.change / GATE.change), body);
+    g.moved = true;
+    if (g.change >= GATE.change) {
+      g.at++;
+      g.change = null;
+      Object.assign(body, STAGES[g.at - 1], { roll: body.roll });
+      io.emit('stage', { stage: g.at });
+    }
+  }
+  if (body.apart > 0.6 && body.lost === 0) {
+    body.roll = (body.roll + g.wheels * dt) % (2 * Math.PI);
+    g.moved = true;
+  }
+  if (g.husk) g.husk.flight.position.addScaledVector(g.husk.flight.velocity, dt);
+  g.gaps.forEach((gap, n) => {
+    if (gap.state !== 'gap') return;
+    gap.held = Math.max(0, gap.held - dt);
+    if (gap.held > 0 || (gap.shut += dt / GATE.closes) < 1) return;
+    Object.assign(gap, { state: 'whole', shut: 0, mended: true });
+    layPart(boss, io.regrow(boss, n, GATE.back));
+  });
+  const d = boss.dmg, most = mark(boss, phases);
+  if (sim.time - g.hitAt >= GATE.after && d.hull > 0 && d.hull < most) d.hull = Math.min(most, d.hull + GATE.mends * d.hullMax * dt);
+}

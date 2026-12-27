@@ -149,7 +149,7 @@ const GATE_MEANT = [
   ...[0, 2, 4].flatMap((i) => [
     ...[['ship', ['hull', 'plate', 'box', 'drum', 'other', ...(i === 2 ? [] : ['rod'])]], ['bow', ['hull', 'plate', 'box', 'drum', 'rod', 'other']], ['bow light', ['rod', 'other']], ['sheath', i === 4 ? ['rod', 'other'] : ['rod']]].flatMap(([of, shapes]) => shapes.map((shape) => ({ kind: 'flat', part: `${shape} of ship${i} ${of} ${i}`, why: 'what of the warship lies in the living hull, or on the other side of its cut, is left out' }))),
   ]),
-  ...['03', '41', '42', '43'].map((m) => ({ kind: 'carried', part: `hood${m} hood ${m}`, why: 'the hoods run out along each other, each from under the last' })),
+  { kind: 'carried', part: 'hood03 hood 03', why: 'the hoods run out along each other, each from under the last' },
   ...['carried', 'loose'].map((kind) => ({ kind, part: 'heart heart', why: 'hangs in the light behind the door, on nothing' })),
   ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: 'carried', part: `arc${i} arc ${i % 2 ? 'horned' : 'held'}`, why: 'the ring breaks: its arcs fly on their own engines' })),
   { kind: 'loose', part: 'coat coat', why: 'a speck in the middle of the hole till it grows' }, { kind: 'cuts', part: 'coat coat', into: 'body throat', why: 'its coat grows out of the throat' },

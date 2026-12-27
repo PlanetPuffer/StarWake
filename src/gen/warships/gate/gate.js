@@ -214,7 +214,7 @@ const both = (...draws) => (k) => { for (const draw of draws) draw(k); }, paintO
 const held = (i) => HELD[HOLDS[i]];
 /**
  * Every shape that is drawn, by name: `draw(kit)`, in the paint of `side` (PAINTS), and `rides`, the pieces of rig.js that carry one each. A kit that is not `fine` draws the far one; `near`: a shape the far
- * one goes without. `of`: the part of it in the sim (sim/gatebody.js), by what it is and which piece, that takes it away when it is lost.
+ * one goes without. `of`: the role of the part of it in the sim (body.js PARTS) that takes it away when it is lost.
  */
 export const SHAPES = Object.freeze({
   throat: { side: 'bloom', draw: throat, rides: ['body'] },
@@ -222,9 +222,9 @@ export const SHAPES = Object.freeze({
   'arc horned': { side: 'bloom', draw: arc(false), rides: HORNS.map((i) => `arc${i}`) },
   'gun held': { side: 'bloom', near: true, draw: grownGun(0), rides: HULLS.map((i) => `gun${i}`) },
   'gun horned': { side: 'bloom', near: true, draw: grownGun(1), rides: HORNS.map((i) => `gun${i}`) },
-  horn: { side: 'bloom', draw: crescent, rides: HORNS.map((i) => `horn${i}`), of: 'horn' },
-  'petal bone': { side: 'bloom', draw: petal(false), rides: [0, 2, 4].map((j) => `petal${j}`), of: 'petal' },
-  'petal plum': { side: 'bloom', draw: petal(true), rides: [1, 3, 5].map((j) => `petal${j}`), of: 'petal' },
+  horn: { side: 'bloom', draw: crescent, rides: HORNS.map((i) => `horn${i}`), of: 'gatehorn' },
+  'petal bone': { side: 'bloom', draw: petal(false), rides: [0, 2, 4].map((j) => `petal${j}`), of: 'gatepetal' },
+  'petal plum': { side: 'bloom', draw: petal(true), rides: [1, 3, 5].map((j) => `petal${j}`), of: 'gatepetal' },
   coat: { side: 'bloom', draw: both(coat, arms), rides: ['coat'] },
   heart: { side: 'heart', draw: heart, rides: ['heart'] },
   lid: { side: 'bloom', near: true, draw: lid, rides: [] },
@@ -233,10 +233,10 @@ export const SHAPES = Object.freeze({
     return [
       [`sheath ${i}`, { side: 'bloom', draw: both(sheath(h), (k) => sideOf(k, h, false, () => grip(h)(k))), rides }],
       [`ship ${i}`, { side, draw: (k) => warship(k, h, false, plainer(k)), rides }],
-      [`guns ${i}`, { side, near: true, draw: (k) => greatGuns(k, h), rides, of: 'gun' }],
-      [`bow ${i}`, { side, draw: (k) => warship(k, h, true, plainer(k)), rides, of: 'bow' }],
-      [`bow light ${i}`, { side: 'bloom', near: true, draw: (k) => sideOf(k, h, true, () => grip(h)(k)), rides, of: 'bow' }],
-      ...Array.from({ length: HOODS }, (_, m) => [`hood ${i}${m}`, { side: 'bloom', draw: hood(h, m), rides: [`hood${i}${m}`], of: 'hood' }]),
+      [`guns ${i}`, { side, near: true, draw: (k) => greatGuns(k, h), rides, of: 'gategun' }],
+      [`bow ${i}`, { side, draw: (k) => warship(k, h, true, plainer(k)), rides, of: 'gatebow' }],
+      [`bow light ${i}`, { side: 'bloom', near: true, draw: (k) => sideOf(k, h, true, () => grip(h)(k)), rides, of: 'gatebow' }],
+      ...Array.from({ length: HOODS }, (_, m) => [`hood ${i}${m}`, { side: 'bloom', draw: hood(h, m), rides: [`hood${i}${m}`], of: 'gatehood' }]),
     ];
   })),
 });

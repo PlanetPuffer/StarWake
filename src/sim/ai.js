@@ -29,6 +29,7 @@ import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
 import { createDevilfish, devilfish } from './devilfishfight.js';
+import { createGate, gate } from './gatefight.js';
 import { createCourse, roomAlong, stepCourse } from './course.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, createRoll, dreadnought, greatGun, sideOn } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
@@ -334,6 +335,21 @@ export const ROLE_STATS = {
   rayhorn: { class: 'creature', big: true, hull: 240, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   raywing: { class: 'creature', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   raytail: { class: 'creature', big: true, hull: 100, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  // The Gate, the story's last boss: a ring that has swallowed three warships (see gatefight.js). Its bows, great guns, hoods, horns and
+  // petals can be shot off it, guard nothing, and pass its hull half of what they take; its eye and its heart are its hull, and softer.
+  greatgate: {
+    class: 'creature', big: true, hull: 9000, shield: 0, fireInterval: Infinity, knee: 0.012, creature: true,
+    holds: true, // its engines hold it against the bodies' pull
+    arrives: Object.freeze({ near: 1500, far: 1900, room: 900 }), // the whole of it in view
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 170, minSpeed: 0, accel: 80, boostSpeed: 420, boostMax: 1000, boostMinStart: 1, pitchRate: 0.4, yawRate: 0.4, rollRate: 0.6, alignRate: 1 },
+  },
+  gatebow: { class: 'armoured', big: true, hull: 420, shield: 0, fireInterval: Infinity, passes: 0.5, flight: FLIGHT_DEFAULTS },
+  gategun: { class: 'armoured', big: true, hull: 300, shield: 0, fireInterval: Infinity, passes: 0.5, flight: FLIGHT_DEFAULTS },
+  gatehood: { class: 'creature', big: true, hull: 260, shield: 0, fireInterval: Infinity, passes: 0.5, flight: FLIGHT_DEFAULTS },
+  gatehorn: { class: 'creature', big: true, hull: 420, shield: 0, fireInterval: Infinity, passes: 0.5, flight: FLIGHT_DEFAULTS },
+  gatepetal: { class: 'creature', big: true, hull: 160, shield: 0, fireInterval: Infinity, passes: 0.5, flight: FLIGHT_DEFAULTS },
+  gateeye: { class: 'creature', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS },
+  gateheart: { class: 'creature', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS },
   // The Storm Fort: a ring round a keep that holds its ground, turning (see stormfortfight.js); its great coils (its
   // guards) and its spear guns stand on the ring.
   stormfort: {
@@ -2820,6 +2836,7 @@ function roleState(role, rng) {
   if (role === 'fork') return { ...createAiState('strafer', rng), ...createGuard() };
   if (role === 'anvil') return { ...createAiState('gunboat', rng), ...createGuard() };
   if (role === 'devilfish') return createDevilfish();
+  if (role === 'greatgate') return createGate();
   if (role === 'ironmaw') return createIronmaw(RAIL.first, LAUNCH_FIRST, BOSS_PHASES.ironmaw[0].spew, ROLE_STATS.ironmaw.haul.every);
   if (role === 'launcher') return createLauncher();
   if (role === 'pulser') return { pulse: ROLE_STATS.pulser.pulse.every };
@@ -2864,6 +2881,7 @@ const BEHAVIOURS = {
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD, hornpeak: () => HOLD, sterndrive: () => HOLD,
   devilfish: (ship, sim, dt) => devilfish(ship, sim, dt, HELM), rayhorn: () => HOLD, raywing: () => HOLD, raytail: () => HOLD,
+  greatgate: (ship, sim, dt) => gate(ship, sim, dt, HELM), gatebow: () => HOLD, gategun: () => HOLD, gatehood: () => HOLD, gatehorn: () => HOLD, gatepetal: () => HOLD, gateeye: () => HOLD, gateheart: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
   organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat, organbay: () => HOLD, fork, anvil,

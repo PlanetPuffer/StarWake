@@ -25,6 +25,7 @@ import { carrierPlan } from './warships/carrier.js';
 import { dreadnoughtPlan } from './warships/dreadnought.js';
 import { WARSHIP_PARTS } from './warships/parts.js';
 import { devilfishPlan } from './warships/devilfish.js';
+import { gatePart, gatePlan } from './warships/gate/body.js';
 import { ghostPlan } from './warships/ghost.js';
 import { ironmawPlan, launcherPlan } from './warships/ironmaw.js';
 import { stormfortPlan } from './warships/stormfort.js';
@@ -56,6 +57,7 @@ export const ROLE_RADIUS = {
   stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53], // …the Storm Fort's…
   organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], organsat: [SAT_RADIUS, SAT_RADIUS], organbay: [BAY_RADIUS, BAY_RADIUS], fork: [GUARD_RADIUS.fork, GUARD_RADIUS.fork], anvil: [GUARD_RADIUS.anvil, GUARD_RADIUS.anvil], // …the Organ's…
   devilfish: [125, 125], rayhorn: [60, 60], raywing: [60, 60], raytail: [60, 60], // …the Devilfish's, its parts sized by the rig that bends them…
+  greatgate: [820, 820], gatebow: [120, 120], gategun: [120, 120], gatehood: [120, 120], gatehorn: [120, 120], gatepetal: [120, 120], gateeye: [60, 60], gateheart: [120, 120], // …the Gate's, asleep, and what can be shot off it (gen/warships/gate/body.js)…
   ghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1], // …and the Ghost's, a fighter
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
   // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick,
@@ -1910,6 +1912,7 @@ const DESIGNS = {
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)
   bridge: [WARSHIP_PARTS.bridge], // the Carrier's
   arsenal: [() => arsenalPlan()], frame: [WARSHIP_PARTS.frame], hatch: [WARSHIP_PARTS.hatch], rockets: [WARSHIP_PARTS.rockets], // the Arsenal's
+  greatgate: [() => gatePlan()], gatebow: [gatePart(0)], gategun: [gatePart(3)], gatehood: [gatePart(6)], gatehorn: [gatePart(9)], gatepetal: [gatePart(12)], gateeye: [gatePart(18)], gateheart: [gatePart(19)], // the Gate's
   ghost: [() => ghostPlan()], nose: [WARSHIP_PARTS.nose], drive: [WARSHIP_PARTS.drive], veilmast: [WARSHIP_PARTS.veilmast], tailgun: [WARSHIP_PARTS.tailgun], // the Ghost's
   stormfort: [() => stormfortPlan()], stormcoil: [WARSHIP_PARTS.stormcoil], speargun: [WARSHIP_PARTS.speargun], stormrod: [WARSHIP_PARTS.stormrod], // the Storm Fort's
   organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], organbay: [WARSHIP_PARTS.organbay], fork: [forkPlan], anvil: [anvilPlan], // the Organ's
@@ -1931,6 +1934,8 @@ const DESIGNS = {
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
+/** A hit solid's spec (sim/solids.js), a box or a round one, `s` times the size. */
+const scaleSolid = (b, s) => ({ ...b, center: scale3(b.center, s), ...(b.type === 'box' ? { half: scale3(b.half, s) } : { half: b.half * s, ...(b.type === 'ring' ? { inner: b.inner * s, outer: b.outer * s } : { radius: b.radius * s }) }) });
 
 /**
  * A role's ship, scaled to its radius. A boss's plan also has `boxes` (its hit shape, [x, y, z, hx, hy, hz], and a yaw
@@ -2001,7 +2006,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     guns: guns.map((g) => scale3(g, s)),
     ...(sweep && { swept: guns.map(([x, y, z]) => scale3([x + Math.sign(x) * sweep[0], y + sweep[1], z + sweep[2]], s)) }), // where its folded wings have them
     ...(boxes && { boxes: boxes.map(boxed) }),
-    ...(solids && { solids: solids.map((b) => ({ ...b, center: scale3(b.center, s), half: scale3(b.half, s) })) }),
+    ...(solids && { solids: solids.map((b) => scaleSolid(b, s)) }),
     ...(apart && { apart: Object.fromEntries(Object.entries(apart).map(([role, { at, out }]) => [role, { at: scale3(at, s), out }])) }),
     ...(bared && { bared: bared.map(boxed) }),
     ...(bareAt && { bareAt }),
