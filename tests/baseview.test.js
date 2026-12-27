@@ -185,9 +185,9 @@ test('the light and its shadows go with the hour, and while that stands still no
 
 test('every ship bought stands at its berth, all in two draws at most, and one that is up is left out of them', () => {
   const lots = { l5: { id: 'hangar', level: 3 } }, ships = Array.from({ length: 16 }, (_, i) => ({ ship: ['wayfarer', 'gunship', 'interceptor', 'nightjar'][i % 4], level: 1 + (i % 3), ...(i % 5 === 0 && { broken: true }) }));
-  const none = createParked({ ships: [], lots });
+  const none = inOneGo(createParked({ ships: [], lots }));
   assert.equal(none.meshes.length, 0);
-  const parked = createParked({ ships, lots }), drawn = () => parked.meshes.reduce((n, m) => n + (m.visible ? m.geometry.drawRange.count === Infinity ? m.geometry.index.count : Math.min(m.geometry.index.count, m.geometry.drawRange.count) : 0), 0);
+  const parked = inOneGo(createParked({ ships, lots })), drawn = () => parked.meshes.reduce((n, m) => n + (m.visible ? m.geometry.drawRange.count === Infinity ? m.geometry.index.count : Math.min(m.geometry.index.count, m.geometry.drawRange.count) : 0), 0);
   assert.equal(parked.meshes.length, 2, 'the whole and the burnt');
   const stands = ships.map(() => true), near = (mesh, [x, y, z]) => { // some of it drawn within a ship's length of that berth
     const p = mesh.geometry.attributes.position, { index, drawRange } = mesh.geometry;
@@ -203,4 +203,24 @@ test('every ship bought stands at its berth, all in two draws at most, and one t
   stands[3] = true;
   parked.only(stands);
   assert.equal(drawn(), all);
+});
+
+test('drawn anew in a fight, as the Hangar breaks, the ships that fly are at no berth for a frame either, and no step makes more than one of them', () => {
+  const lots = { l5: { id: 'hangar', level: 3 } }, state = { ...BASE_STATES.fight, lots, fight: true, ships: Array.from({ length: 12 }, () => ({ ship: 'wayfarer', level: 1 })) };
+  const base = inOneGo(buildBase(stubGfx().gfx, createDayClock())), stands = state.ships.map((_, i) => i > 7);
+  base.show(state);
+  const [x, y, z] = berthOf(0, lots).at, shipAt = () => {
+    let found = false;
+    base.object.traverse((m) => {
+      const p = m.geometry?.attributes.position, index = m.geometry?.attributes.slot && m.geometry.index; // (a ship's alone have slots)
+      for (let k = 0; index && m.visible && k < Math.min(index.count, m.geometry.drawRange.count); k += 3) { const v = index.getX(k); if (Math.hypot(p.getX(v) - x, p.getY(v) - y, p.getZ(v) - z) < 4) found = true; }
+    });
+    return found;
+  };
+  assert.ok(shipAt());
+  base.standing(stands);
+  assert.ok(!shipAt());
+  let steps = 0;
+  for (const _ of base.showing({ ...state, lots: { l5: { ...lots.l5, broken: true } } })) { steps++; assert.ok(!shipAt(), `step ${steps}`); }
+  assert.ok(steps >= state.ships.length, `${steps} steps`);
 });

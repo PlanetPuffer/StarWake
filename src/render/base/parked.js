@@ -38,9 +38,14 @@ function standing(ship, level, i) {
   return out;
 }
 
-/** One draw of all `list` (`{ i, ship, level, berth }`), in `paint`. */
-function drawn(list, paint, burnt) {
-  const made = list.map(({ i, ship, level }) => standing(ship, level, i)), counts = made.map((m) => m.position.length / 3), all = counts.reduce((a, b) => a + b, 0);
+/** One draw of all `list` (`{ i, ship, level, berth }`), in `paint`, a step for each. */
+function* drawn(list, paint, burnt) {
+  const made = [];
+  for (const { i, ship, level } of list) {
+    made.push(standing(ship, level, i));
+    yield;
+  }
+  const counts = made.map((m) => m.position.length / 3), all = counts.reduce((a, b) => a + b, 0);
   const geometry = new THREE.BufferGeometry(), move = new THREE.Matrix4(), turn = new THREE.Matrix3(), v = new THREE.Vector3(), index = new THREE.BufferAttribute(new Uint32Array(all), 1);
   for (const k of KEEPS) {
     const size = made[0][k].length / counts[0], out = new Float32Array(all * size);
@@ -80,10 +85,11 @@ function drawn(list, paint, burnt) {
   return { mesh, only };
 }
 
-/** The ships of a base's state (render/base.js: `ships`, `lots`) at their berths: `{ meshes, only(stands) }`; `berths`: where each is. */
+/** The ships of a base's state (render/base.js: `ships`, `lots`) at their berths: `{ meshes, only(stands) }`, a step for each ship; `berths`: where each is. */
 export const berthsIn = ({ ships, lots }) => ships.map((s, i) => ({ ...s, i, berth: berthOf(i, lots) }));
-export function createParked(state) {
-  const all = berthsIn(state), whole = all.filter((s) => !s.broken), burnt = all.filter((s) => s.broken);
-  const parts = [whole.length > 0 && drawn(whole, BASE_SHIP_PAINT, false), burnt.length > 0 && drawn(burnt, BURNT_PAINT, true)].filter(Boolean);
+export function* createParked(state) {
+  const all = berthsIn(state), whole = all.filter((s) => !s.broken), burnt = all.filter((s) => s.broken), parts = [];
+  if (whole.length > 0) parts.push(yield* drawn(whole, BASE_SHIP_PAINT, false));
+  if (burnt.length > 0) parts.push(yield* drawn(burnt, BURNT_PAINT, true));
   return { meshes: parts.map((p) => p.mesh), only: (stands) => { for (const p of parts) p.only(stands); } };
 }

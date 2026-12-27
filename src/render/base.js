@@ -144,7 +144,7 @@ export function* buildBase(gfx, clock) {
   top.receiveShadow = true;
   object.add(works, own, top);
   const skin = skinMaterial(noise.map.texture);
-  let parked = null, shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
+  let parked = null, stood = null, shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); m.geometry?.dispose(); m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
@@ -208,9 +208,11 @@ export function* buildBase(gfx, clock) {
     }
     const berths = JSON.stringify(berthsIn(state));
     if (berths !== parked?.of) {
+      const made = yield* createParked(state);
       clear(own);
       own.clear();
-      parked = { ...createParked(state), of: berths };
+      parked = { ...made, of: berths };
+      if (state.fight && stood) parked.only(stood); // (those that fly are not drawn at their berths too)
       if (parked.meshes.length) own.add(...parked.meshes);
       yield;
     }
@@ -265,7 +267,7 @@ export function* buildBase(gfx, clock) {
     },
     /** Of its own ships only those stand there that `stands` says, by their place in the list, till it is shown anew. */
     standing(stands) {
-      parked.only(stands);
+      parked.only(stood = stands);
       cast = true;
     },
     show(state) { inOneGo(this.showing(state)); },
