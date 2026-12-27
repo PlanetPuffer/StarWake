@@ -10,7 +10,7 @@
 
 import { SINK, cannon, pair, part } from './parts.js';
 import { ROGUE_RINGS, SIDE_IDS, ownSide } from '../sim/sides.js';
-import { BELLY_MOUNT, BUZZ_SAW, CRADLE_MOUNT, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, eye, finishPlan, halfAt, hitBoxes, nacelle, planShip, plate, shockEmitter, sidePanel, topAt } from './shipplan.js';
+import { BELLY_MOUNT, BUZZ_SAW, CRADLE_MOUNT, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, WARDEN_MOUNT, eye, finishPlan, halfAt, hitBoxes, nacelle, planShip, plate, shockEmitter, sidePanel, topAt } from './shipplan.js';
 
 /** The sides that build the shared raider roles: the playable sides (sim/sides.js), and rogues. */
 export const RAIDER_SIDES = Object.freeze([...SIDE_IDS, 'rogue']);
@@ -370,6 +370,23 @@ function gunboatFrame(r, kit) {
   return { parts, hull, engines: pair(...engine), guns, pivots };
 }
 
+/** A warden: a plough three ships wide before a hull slung behind it, two lift engines a side, twin long guns in a turret that looks over the plough. */
+function wardenFrame(r, kit) {
+  const W = 4.2, H = 3, L = r.range(13, 13.6), z = 1.4, parts = [];
+  const hull = kit.hull(parts, { L, W, H, z, taper: 0.7 });
+  parts.push(
+    part('plough', 'chamfer', [8.6, 4.6, 0.7], [3.75, -0.3, -6.6], { mirror: true, rot: [0, -0.5, 0], material: 'accent' }),
+    part('lift', 'ring', [4, 4, 1.7], [4.7, -0.1, -0.7], { mirror: true, rot: [Math.PI / 2, 0, 0], material: 'dark' }), // (as they are drawn: shipkit/warden.js LIFTS)
+    part('lift', 'ring', [4, 4, 1.7], [4.55, -0.1, 4.5], { mirror: true, rot: [Math.PI / 2, 0, 0], material: 'dark' }),
+  );
+  kit.tower(parts, { z: 3.6, w: 1.7, l: 2.4, top: H / 2, eyes: 3 });
+  const at = [0, 3.4, -2.1], guns = []; // (as it is drawn: shipkit/warden.js DECK)
+  parts.push(part('turret', 'chamfer', [2.8, 1.2, 3], at, { pivot: 0 }));
+  for (const x of [-0.62, 0.62]) guns.push(cannon(parts, [x, at[1], at[2] - 3.7], 7.4, 0.2, { mirror: false, rings: 1, pivot: 0 }));
+  const engine = kit.engine(parts, [1, 0, 8], 0.7, 1.4);
+  return { parts, hull, engines: pair(...engine), guns, pivots: [{ ...WARDEN_MOUNT, at, guns: [0, 1] }] };
+}
+
 /** A pulse drone's emitter (a dish or a horn) on the nose of a short hull with small wings, one engine astern. */
 function pulsedroneFrame(r, kit) {
   const horn = r.chance(0.5), L = 2, W = 1.5, H = 1.2, parts = [];
@@ -537,7 +554,7 @@ function tetherFrame(r, kit) {
 
 const FRAMES = {
   dart: dartFrame, strafer: straferFrame, grazer: grazerFrame, rammer: rammerFrame, sniper: sniperFrame, minelayer: minelayerFrame, courier: courierFrame, frigate: frigateFrame,
-  shielder: shielderFrame, gunboat: gunboatFrame, pulsedrone: pulsedroneFrame, scavenger: scavengerFrame, buzzsaw: buzzsawFrame,
+  shielder: shielderFrame, gunboat: gunboatFrame, warden: wardenFrame, pulsedrone: pulsedroneFrame, scavenger: scavengerFrame, buzzsaw: buzzsawFrame,
 };
 /** The side-unique roles' frames (see sim/sides.js OWN_SIDE): each built by its own side alone. */
 const OWN_FRAMES = { aegis: aegisFrame, reaver: reaverFrame, tether: tetherFrame };
