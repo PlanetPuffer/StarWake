@@ -500,7 +500,7 @@ sequence where it turns to face us, both peaks shoot a beam together and it goes
 | `tests/crescentcharge.test.js` | Every rule below |
 
 - **The brood:** five seconds with no wreck in reach or on a line, and the gate glows and parts for 1.6 s; three skimmers come out 0.55 s apart. A pack
-  every 28 s, never while three of its brood live. In the gate they take double. The first two packs pay a woken wreck's share, those after nothing
+  every 28 s, never while any of its brood live, nor while ships of the wave have still to come in. In the gate they take double. The first two packs pay a woken wreck's share, those after nothing
   at all: no credits, no combo, no drops. The gate shot off ends it. All of them die with the ship.
 - **The charge:** the first 16 s after it comes, then every 38 s down to 20 as its hull goes, never under 14. Its mark is 240 to 820 off, with no body or
   great hull between. It swings at 0.42 a second (its spitters still firing; past 9 s it gives up), winds up for 1.8 s, and runs at 115.
