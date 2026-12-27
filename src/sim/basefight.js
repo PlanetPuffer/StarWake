@@ -70,7 +70,7 @@ const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles on
  */
 export function createBaseFight(world, { seed, sector, by, base, from = null, quiet = false }) {
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
-  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), guns = createBaseGuns(world, { base, broken }), ships = createBaseShips(world, { rng: rng.fork('base ships') });
+  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), guns = createBaseGuns(world, { base, broken }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken });
   const mix = roleMix(sector, null, 1, { [by]: 1 }), fliers = [], landings = [], waves = landingWaves(drops(sector));
   const force = forceAt(sector);
   let wave = 0, wait = FIRST, gap = FLIERS_FIRST, next = null, over = null, falling = 0, told = 0, warned = 0, called = false;
@@ -260,7 +260,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
       comeDown(dt);
       guns.step(dt);
       driven.step(dt);
-      ships.step();
+      ships.step(dt, over !== null);
       beacon();
       report();
       if (quiet) return;

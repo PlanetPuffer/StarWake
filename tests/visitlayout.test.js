@@ -43,7 +43,7 @@ test('the build map on a visit: its credits, its buttons and Take off are whole,
         });
         return { parts, cut: [...root.querySelectorAll('button')].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0).map((e) => e.textContent) };
       });
-      assert.equal(parts.length, 7, `${parts.map((p) => p.name)}: ${at}`); // its name, two figures, two buttons, Take off, the sound's
+      assert.equal(parts.length, 8, `${parts.map((p) => p.name)}: ${at}`); // its name, three figures, two buttons, Take off, the sound's
       for (const p of parts) assert.ok(p.hit && p.x >= 0 && p.x + p.width <= width && p.y >= 0 && p.y + p.height <= height, `${p.name} is on screen and takes a click: ${at}`);
       parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${at}`)));
       assert.deepEqual(cut, [], `cut off: ${at}`);
