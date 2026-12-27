@@ -7,7 +7,7 @@ import { forwardOf } from '../src/sim/flight.js';
 import { GRAZER } from '../src/sim/grazer.js';
 import { GRAZERS_FROM, GRAZER_TURNS } from '../src/sim/run.js';
 import { dangerous } from '../src/ui/hud.js';
-import { grazerWake } from '../src/render/grazerwake.js';
+import { grazerLamps, grazerWake } from '../src/render/grazerwake.js';
 import { raiderTell } from '../src/render/raidertells.js';
 import { flyPair } from './grazerkit.js';
 import { DT, controls } from './simkit.js';
@@ -249,4 +249,19 @@ test('its plume is the ground\'s own colour, thicker the faster and the lower it
   assert.equal(at(45, 90).length, 0);
   const hue = (c) => c.getHSL({}).h, ground = new Color(terrain.plan.ground[0]);
   for (let k = 0; k < 20; k++) for (const [, c] of at(13, 90)) assert.ok(Math.abs(hue(c) - hue(ground)) < 0.03, 'sand over sand');
+});
+
+test('its lamps flare at its nose from the moment it pops up, bigger as its burst comes, and are dark once it is fired', () => {
+  const sim = surfaceSim({ biome: 'desert', seed: 3 }), [ship] = sim.spawnGroup('grazer'), { flight: f } = ship;
+  const entry = { ship, mesh: { position: f.position, quaternion: f.quaternion }, own: {} };
+  const at = (charge) => {
+    const out = [];
+    Object.assign(ship.ai, { charge });
+    entry.own.lamp = 0;
+    grazerLamps(entry, DT, { lamp: (p, size) => out.push([p.clone().sub(f.position).dot(forwardOf(f.quaternion, new Vector3())), size]) });
+    return out;
+  };
+  const [first] = at(0.05), [last] = at(1);
+  assert.ok(first[0] > ship.radius * 0.8 && last[1] > first[1] * 1.5);
+  assert.equal(at(0).length, 0);
 });

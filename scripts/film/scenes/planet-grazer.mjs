@@ -149,7 +149,7 @@ const popsUp = (words, biome, side, { seed, seconds = 8 }) => {
     for (let j = k - 40; j < k; j++) if (hidden(track[j].you, track[j].p)) unseen++;
     for (let j = k + 6; j < k + 36; j++) if (track[j] && !hidden(track[j].you, track[j].p)) seen++;
     const off = (n) => track[k + n].p.distanceTo(track[k + n].you);
-    return unseen > 10 && seen > 27 && off(3) < 100 && off(12) > 35 && track[k + 14].p.y > track[k + 14].you.y - 8 && track[k - 10].p.y > track[k - 10].you.y - 24;
+    return unseen > 10 && seen > 27 && off(3) < 130 && off(12) > 40 && track[k + 14].p.y > track[k + 14].you.y - 8 && track[k - 10].p.y > track[k - 10].you.y - 28;
   };
   return {
     words, seconds, seat: true,
@@ -200,9 +200,8 @@ const shotDown = (words, biome, side, { seed, seconds = 9 }) => {
       down(biome, side, { seed, wait: 4 });
       [one] = pair;
       for (const e of pair) tough(e, 1 / 50);
-      tough(one, 2.5);
       const way = flat(one.flight.velocity);
-      f.position.copy(one.flight.position).addScaledVector(way, -100).add(v(0, 80, 0));
+      f.position.copy(one.flight.position).addScaledVector(way, -55).add(v(0, 60, 0));
       f.velocity.copy(way).multiplyScalar(80);
       point(one.flight.position);
       sw.advance(1 / 60);
@@ -242,6 +241,6 @@ export const SCENES = (options) => {
     ridge: overRidge('They hug the ground, up one side and down the other', 'desert', 'rogue', { seed: other, seconds: 6 }),
     popup: popsUp('In behind a ridge, then up. Lamps lit (slowed): 0.6 seconds to turn away', 'desert', 'hegemony', { seed, seconds: 7 }),
     runs: runs('Behind one? It turns hard round the nearest rise', 'desert', 'hegemony', { seed: other, seconds: 7 }),
-    above: shotDown('Hit it from above', 'ocean', 'rogue', { seed: other, seconds: 9 }),
+    above: shotDown('Hit it from above', 'ocean', 'rogue', { seed: other, seconds: 6 }),
   };
 };

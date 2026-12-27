@@ -692,7 +692,7 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 - **It pops up where it will see you:** over the ground, from its burst's first shot to its last. Before, a quarter of its shots at a ship
   40 over a rocky world went into a hill.
 - **It hangs there after its burst** (1.2 s, lamps dark, straight on), and keeps to 72 unless it has been left 450 behind (then 95). At 95
-  throughout, dropping at once, a beacon's wing shot down 5 of 96 with the player never firing. @SHARE@
+  throughout, dropping at once, a beacon's wing shot down 5 of 96 with the player never firing; now 77 of 288.
 - **It does not hide behind hills**, as the design had it do. Two ways were tried: weighing its turns by whether the ground stands between it and
   its quarry, and looking for a place behind a rise to come in by. The relief does not allow it: of the places 150 to 450 off that
   it could fly to without touching a hill, the ground hides from a ship 40 over it 40% on rocky worlds, 13% on desert, 5% on ice and 2% on lava
@@ -706,7 +706,7 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 - **Not dealt:** elite abilities, aces and pilots' ships leave it out, since those are met in space too.
 - **Its dust** (`src/render/grazerwake.js`): a plume from under either fan, thrown up behind it in the ground's own colour, spray off water and cinders off
   lava, thicker the lower and the faster it flies.
-- **Its warning:** its edge arrow, off your screen, turns to the danger mark while its lamps are lit for you.
+- **Its warning:** its lamps flare at its nose, growing for 0.6 s and through its burst (lit paint alone could not be seen from 60 off), and its edge arrow, off your screen, turns to the danger mark while its lamps are lit for you.
 - **Its look** (`src/gen/shipkit/grazer.js`): the design's shape (stub wings bent down, two lift fans, the engine on a tall tail), with a gun on
   each cheek in place of the chin, so that they show from above.
 - **Its sound:** the game's own warning tone for the 0.6 s its lamps burn, and a strafer's shots.

@@ -1,12 +1,14 @@
-// The dust a grazer throws up as it hugs the ground (sim/grazer.js), which gives it away from above and behind: a plume from
+// What tells you of a grazer (sim/grazer.js). The dust it throws up as it hugs the ground, which gives it away from above and behind: a plume from
 // under either lift fan, of whatever lies there, thrown up behind it and drawn along after it, that spreads and thins as it
 // hangs. The faster it goes and the lower, the thicker; none once it has popped up.
+// And its lamps, which flare at its nose from the moment it pops up until its burst is fired.
 import * as THREE from 'three';
 
 const WAKE = { from: 40, every: 0.015, out: 0.5, back: 1.3, drawn: 0.3, lift: [6, 24], size: 1.15, thick: 0.85 }; // below this height it raises dust, so often; from this far to a side of it and behind, in its radii; drawn along at this share of its speed, thrown up so fast at its slowest and fastest; how big a puff leaves the ground, in its radii, and how thick
 const SLOW = 25, FAST = 95;     // it raises least at the first speed and all it can at the second
 const SPRAY = [0xb9cfda, 0x8caaba], CINDER = [0xc4581e, 0x3c2a26];
 const PALE = new THREE.Color(0xfff4e6);
+const LAMPS = { every: 1 / 60, burns: 0.12, size: [3.2, 6], ahead: 0.95, color: new THREE.Color(0xff7a3c).multiplyScalar(0.6), heart: new THREE.Color(0xffecd8).multiplyScalar(0.9) }; // a flare so often, burning so long (so several lie over each other, and it does not flicker), so big as they light and as it fires, so far up its nose (in its radii)
 const _at = new THREE.Vector3(), _tint = new THREE.Color();
 const pair = ([a, b]) => [new THREE.Color(a), new THREE.Color(b)];
 const LIQUID = { lava: pair(CINDER), water: pair(SPRAY) };
@@ -36,4 +38,13 @@ export function grazerWake({ ship, own }, dt, terrain, effects) {
     _at.y = terrain.surfaceAt(_at.x, _at.z) + 0.5;
     effects.plume(_at, x * speed * WAKE.drawn, z * speed * WAKE.drawn, WAKE.lift[0] + (WAKE.lift[1] - WAKE.lift[0]) * fast, r * WAKE.size, _tint.copy(light).lerp(dark, Math.random()), WAKE.thick * near * (0.25 + 0.75 * fast));
   }
+}
+
+/** `entry`'s grazer this frame, `dt` on: its lamps' flare, brighter to the moment it fires. */
+export function grazerLamps({ ship, mesh, own }, dt, effects) {
+  const { charge } = ship.ai;
+  if (!(charge > 0) || (own.lamp = (own.lamp ?? 0) - dt) > 0) return;
+  own.lamp = LAMPS.every;
+  _at.set(0, 0, -ship.radius * LAMPS.ahead).applyQuaternion(mesh.quaternion).add(mesh.position);
+  effects.lamp(_at, LAMPS.size[0] + (LAMPS.size[1] - LAMPS.size[0]) * charge, LAMPS.color, LAMPS.heart, LAMPS.burns);
 }

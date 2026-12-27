@@ -691,6 +691,11 @@ export function createEffects(scene) {
     dustUp(p, x, z, speed, sz, color) {
       smoke.spawn(p, x * speed + off(5), 7 + Math.random() * 16, z * speed + off(5), color, sz * (0.7 + Math.random() * 0.6), 1.1, 1.4, 0, 1.6);
     },
+    /** A lamp burning at `p`: a flare `sz` big in `color` with a `heart`, gone in `l` seconds. */
+    lamp(p, sz, color, heart, l) {
+      light.spawn(p, 0, 0, 0, color, sz, l, 0);
+      light.spawn(p, 0, 0, 0, heart, sz * 0.4, l, 0);
+    },
     /**
      * What lies on the ground thrown up at `p` behind a fan passing low over it: up at `lift`, on after it at (`x`, `z`), `sz`
      * big as it leaves the ground and spreading as it hangs, `thick` of it (0 to 1).
