@@ -81,8 +81,7 @@ ours". (The crew list that the last watch reads to the ship, in chapters 4 and 5
   lines. No new model. The two old wrecks and the second courier fall away.
 
 ## Open, for the owner
-1. **Is this the chapter?** It was offered and not yet clearly approved.
-2. **If it is lost:** the card comes again later (my pick), or the run ends there.
+1. **Is this the chapter?** Not yet clearly approved. 2. **If it is lost:** the card comes again later (my pick), or the run ends.
 3. **Its relic** stays the shipwright's tag (once a run, change ship on the route screen), unless you want one that fits better.
 
 ## Doubts
