@@ -391,8 +391,8 @@ export const takeoffMessage = (part) => ({ news: news('plain', {
 }[part]) });
 /** …and to anyone whose base has \`n\` things broken. */
 export const hurtMessage = (n) => ({ news: news('bad', `CAIRN IS HURT · ${n} BROKEN`) });
-/** What the first beacon's sector says (see beacon.js): the tender in its berth, the beacon lit, or the tender lost, which costs nothing. */
-export const beaconText = ({ type }) => (type === 'tenderDocked' ? 'THE TENDER IS IN · HOLD THEM OFF WHILE IT STARTS' : type === 'beaconLit' ? 'THE BEACON IS LIT' : 'THE TENDER IS LOST · THERE ARE OTHERS');
+/** What the first beacon's sector says (see beacon.js): the tender in its berth, the reactor held by fire, the beacon lit, or the tender lost, which costs nothing. */
+export const beaconText = ({ type }) => (type === 'tenderDocked' ? 'THE TENDER IS IN · HOLD THEM OFF WHILE IT STARTS' : type === 'beaconStall' ? 'THE REACTOR STOPS UNDER FIRE · GET THEM OFF THE TENDER' : type === 'beaconLit' ? 'THE BEACON IS LIT' : 'THE TENDER IS LOST · THERE ARE OTHERS');
 
 /** How an attack on it that you skipped ended (`held`, see run.js), said in the sector after. */
 export const heldMessage = ({ by, broken }) => ({ news: news(broken ? 'bad' : 'good', `CAIRN HELD OFF THE ${shortName(by).toUpperCase()} · ${broken || 'NOTHING'} BROKEN`) });
@@ -834,6 +834,8 @@ export function messageFor(ev, sim) {
     case 'freighterSafe': return { news: news('good', distressText(ev), { ends: true }) };
     case 'freighterLost': return { news: news('bad', ev.tender ? beaconText(ev) : ev.left === null ? distressText(ev) : escortText(ev), { ends: true }) }; // a convoy's says how many are left
     case 'tenderDocked': return { news: news('plain', beaconText(ev)) };
+    case 'beaconStall': return { news: news('bad', beaconText(ev)) };
+    case 'woundTorn': return { news: news('bad', 'THEY CUT THE WOUND OPEN AGAIN · KEEP THEM OFF THE HULL') };
     case 'beaconLit': return { news: news('good', beaconText(ev), { ends: true }) };
     case 'convoySafe': return { news: news('good', escortText(ev)) };
     case 'convoyThrough': return { news: news('good', escortText(ev), { ends: true }) };
