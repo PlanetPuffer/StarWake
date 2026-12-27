@@ -10,6 +10,7 @@ import { SPOTS } from '../src/gen/baseplan.js';
 import { GUNS } from '../src/sim/baseguns.js';
 
 const MARGIN = 1; // the fleet battle's own
+const ATTACKS = 8, FILLS = 480; // how many attacks are held to it, and how long one may take to fill (s)
 
 /** A gun for every spot, in turn those its zone takes; a dome, a rig and a smoke gun inside. */
 const IN_ZONE = { inside: ['battery', 'flakbattery', 'mortar'], wall: ['fieldgun', 'flak', 'beamtower', 'pointdef'], outside: ['popup', 'rocketcarrier'], strip: ['flak'] };
@@ -18,12 +19,12 @@ const every = {
   i1: ['generator', 3], i2: ['repairrig', 3], i3: ['smokegun', 3],
 };
 
-/** The attack at its fullest: eight fliers, two dropships still on their way down or just down, and vehicles. */
-function fullAttack() {
-  const sim = baseSim({ seed: 3, sector: 16, base: { ...baseWith(every, { wall: 3 }), lots: { l1: { id: 'gunnery', level: 3 }, l2: { id: 'beacon', level: 3 } } } });
+/** The attack of `seed` at its fullest: eight fliers, two dropships still on their way down or just down, and vehicles; null if it never fills in FILLS seconds. */
+function fullAttack(seed) {
+  const sim = baseSim({ seed, sector: 16, base: { ...baseWith(every, { wall: 3 }), lots: { l1: { id: 'gunnery', level: 3 }, l2: { id: 'beacon', level: 3 } } } });
   const full = ({ fliers, landings, vehicles }) => fliers.length >= 7 && landings.some((k) => k.ship.alive && k.phase === 'glide') && vehicles.length > 0;
   for (let i = 0; !full(sim.baseFight); i++) {
-    if (i > 480 / DT) throw new Error('the attack never filled');
+    if (i > FILLS / DT) return null;
     for (const e of [...sim.baseFight.fliers, ...sim.baseFight.landings.map((k) => k.ship), ...sim.baseFight.vehicles.map((v) => v.ship)]) { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; }
     const { guns, vehicles } = sim.baseFight; // it is neither lost nor worn down before it fills, and there is room for the next lot's vehicles
     for (const { dmg } of [...sim.standing, ...guns.guns.map((g) => g.ship)]) dmg.hull = dmg.hullMax;
@@ -40,8 +41,18 @@ function fullAttack() {
   return sim;
 }
 
-test(`the attack on your base at its fullest steps within ${MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
-  benchHeld([yardstick, fullAttack], ({ ms: [b, t] }) => {
-    assert.ok(t <= b * (1 + MARGIN), `the attack: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
+/** The first ATTACKS seeds whose attack fills: how much is up in one as it does (three to eight dropships) is chance, and what it costs with it. */
+function seedsThatFill() {
+  const out = [];
+  for (let seed = 1; out.length < ATTACKS; seed++) {
+    if (seed > 2 * ATTACKS) throw new Error(`only ${out.length} of ${2 * ATTACKS} attacks filled`);
+    if (fullAttack(seed)) out.push(seed);
+  }
+  return out;
+}
+
+test(`the attack on your base at its fullest steps within ${MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight, the dearest of ${ATTACKS} attacks`, () => {
+  benchHeld([yardstick, ...seedsThatFill().map((seed) => () => fullAttack(seed))], ({ ms: [b, ...all] }) => {
+    assert.ok(Math.max(...all) <= b * (1 + MARGIN), `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
   });
 });
