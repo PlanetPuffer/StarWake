@@ -7,16 +7,17 @@ const BESIDE = 40; // units: well inside this a sound is in the middle, so it do
 
 /**
  * `heard(pos, { least, level })`: the place a sound at `pos` plays from (audio.js), `near` falling with distance but
- * never under `least`, `level` its own loudness beside others of its kind. One object, filled in afresh by each call.
+ * never under `least`, `level` its own loudness beside others of its kind, `of` the id of who makes it, for one that ends with them (audio.js `cut`). One object, filled in afresh by each call.
  */
 export function createHearing(camera) {
   const to = new Vector3(), right = new Vector3();
-  const place = { near: 0, side: 0, level: 1, theirs: true };
-  return (pos, { least = 0, level = 1 } = {}) => {
+  const place = { near: 0, side: 0, level: 1, theirs: true, of: null };
+  return (pos, { least = 0, level = 1, of = null } = {}) => {
     const far = to.subVectors(pos, camera.position).length();
     place.near = Math.max(least, Math.max(0, 1 - far / RANGE) ** 2);
     place.side = to.dot(rightOf(camera.quaternion, right)) / (far + BESIDE);
     place.level = level;
+    place.of = of;
     return place;
   };
 }

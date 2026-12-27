@@ -7,17 +7,19 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
 import { DYING } from '../gen/cruiserplan.js';
-import { CLEAR_Z, HELD, MOUTHS, UNIT, passing } from '../gen/warships/crescent.js';
+import { CLEAR_Z, HELD, MOUTHS, SPIT_GUN, UNIT, passing } from '../gen/warships/crescent.js';
 import { planShip } from '../gen/shipplan.js';
 import { createRng } from '../core/rng.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, holdClear } from './bodyclear.js';
-import { hullOf, hullPoint } from './boss.js';
+import { SEAT, hullOf, hullPoint } from './boss.js';
 import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED } from './capital.js';
 import { CRUISER_BLAST, CRUISER_PACE, CRUISER_TURN } from './cruiser.js';
 import { createDamageable, loseHull } from './damage.js';
 import { arriving } from './hyperspace.js';
 import { ROLE_STATS } from './ai.js';
+import { ON_AIM } from './pivots.js';
 import { createBreach } from './breach.js';
+import { createThorns, stepThorns } from './crescentthorns.js';
 
 /** It leads the last wave of a Bloom incursion that ends on one, from this sector on. */
 export const CRESCENT_FROM = 3;
@@ -65,6 +67,14 @@ const _m = new Matrix4();
 const _near = [];
 const smooth = (t) => t * t * (3 - 2 * t);
 
+/** What plan part `p` is flown as, its look by `rng`: a spitter is a small gun whose barrel is where it is drawn, laid as far down as it fires. */
+function partPlan(rng, p) {
+  const plan = planShip(rng, PART_ROLES[p.kind]);
+  if (p.kind !== 'spit') return plan;
+  const at = [0, SPIT_GUN.hinge - plan.radius * SEAT.pdturret, 0]; // its mount stands it that much off the hull (see boss.js pin)
+  return { ...plan, guns: [[0, at[1], -SPIT_GUN.mouth]], pivots: [{ ...plan.pivots[0], at, pitch: [Math.asin(p.cone) - ON_AIM / 2, Math.PI / 2], guns: [0] }] };
+}
+
 /** How it lies at `at` as it goes round `normal`: its nose along its way, its side to the middle. */
 function lieAt(at, normal, out) {
   _a.crossVectors(normal, at).normalize();
@@ -74,13 +84,15 @@ function lieAt(at, normal, out) {
 /**
  * The Crescent of a sector, kept in `world.sim.crescent`. `world`: `{ sim, seed, emit, newId(), addPart(host, plan, mount,
  * place), withdraw(part), destroy(ship, by), grind(c), blast(pos, harm), bodies, claim(wreck), drop(husk),
- * hatch(wreck, pos, quaternion, velocity), defeat(design) }`: `claim` has the Bloom's growth take hold of `wreck` and gives the husk
- * that stands for it, `drop` puts such a husk away, and `hatch` brings the raider a wreck wakes as into the fight.
+ * hatch(wreck, pos, quaternion, velocity), defeat(design), sees(c) }`: `claim` has the Bloom's growth take hold of `wreck` and gives the husk
+ * that stands for it, `sees` is whether it sees you, `drop` puts such a husk away, and `hatch` brings the raider a wreck wakes as into the fight.
  */
 export function createCrescents(world) {
   const { sim, emit, bodies } = world;
   const rng = createRng(world.seed).fork('crescent');
   const shut = hullOf(CRESCENT_PLAN), open = hullOf({ solids: CRESCENT_PLAN.open }), petals = hullOf({ solids: CRESCENT_PLAN.petals }), mouth = hullOf({ solids: [...CRESCENT_PLAN.petals, CRESCENT_PLAN.mouth] });
+
+  const thorns = { sim, emit, seen: () => world.sees(sim.crescent) };
 
   /** The way round the middle that starts at `from` and keeps farthest off every body: its normal. */
   function wayRound(from) {
@@ -150,6 +162,7 @@ export function createCrescents(world) {
       wrecks: [], lines: [], again: LINE.gap, // what drifts or hangs; its four lines; seconds to its next throw
       cradle: 0, load: null, gateOpen: false, out: 0, raiders: [], // how far its cradle stands open; the wreck inside (`{ wreck, t, z, raider }`); whether its gate can be hit; those it has woken, and those alive
       dying: null, apart: false,
+      thorns: createThorns(), ai: {}, // what its horns throw (crescentthorns.js), and whom for (bossquarry.js)
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: 'crescent', class: ROLE_STATS.crescent.class, fenced: false, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
@@ -161,7 +174,7 @@ export function createCrescents(world) {
     const looks = {};
     for (const p of plan.parts) {
       const role = PART_ROLES[p.kind], look = (looks[role] ??= rng.int(0, 0xffffffff));
-      const part = world.addPart(c, planShip(createRng(look), role), { kind: role, pos: p.pos, normal: p.normal });
+      const part = world.addPart(c, partPlan(createRng(look), p), { kind: role, pos: p.pos, normal: p.normal, cone: p.cone });
       part.arrival = c.arrival;
       part.idle = p.kind !== 'spit';
       part.mending = false;
@@ -438,6 +451,7 @@ export function createCrescents(world) {
         drift(c, dt);
         haul(c, dt);
         if (c.alive) pass(c, dt);
+        if (c.alive) stepThorns(c, thorns, dt);
         return;
       }
       c.flight.position.addScaledVector(c.flight.velocity, dt);

@@ -51,7 +51,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 15
+      max-parallel: 5 # GitHub runs some twenty jobs at once for all of us, and a landing's suite waits behind these
       matrix:
         index: ${{ fromJSON(needs.plan.outputs.indexes) }}
     steps:

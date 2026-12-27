@@ -1,14 +1,15 @@
 // The Crescent, the Bloom's cruiser, drawn (the sim's, see sim/crescent.js; its shape gen/warships/crescent.js, stood by
 // warship.js): its winches lit as they hold, its cradle, its bays lifting over red light one after another as a wreck
-// goes aft, and its gate; then what it hauls. A wreck is the ship it was, burnt, one lamp of it still flickering and a
+// goes aft, and its gate; its spitters turned as the sim has them and the thorns of its horns; then what it hauls. A wreck is the ship it was, burnt, one lamp of it still flickering and a
 // little fire on it, and is found from far off by its line: light runs up it to the ship, and a pulsing light stands at
 // its end, never smaller than you can see. A raider just out of the gate leaves a short red trail. Every line, cage and
 // trail is one instanced draw, every light another.
 import * as THREE from 'three';
-import { CRESCENT, DRIFT, passing } from '../gen/warships/crescent.js';
+import { CRESCENT, DRIFT, THORNS, passing } from '../gen/warships/crescent.js';
 import { hullPoint } from '../sim/boss.js';
 import { LINE, WRECK_FADE } from '../sim/crescent.js';
 import { driftLeft } from '../sim/wreck.js';
+import { THORN, THORN_TELL } from '../sim/crescentthorns.js';
 import { slideIn } from './cruiserfight.js';
 import { want } from './kitbuild.js';
 import { buildShipMesh } from './ships.js';
@@ -20,9 +21,10 @@ const LINE_WIDE = 0.9, LINE_FAR = 0.0022; // a line's width (units), and the lea
 const END_SIZE = 3.2, END_FAR = 0.0085;   // …and the light's at its end
 const DOTS = 7, DOT_PACE = 0.55;      // the lights that run up a line, and how much of it they pass a second
 const HOOP = 8;                       // a cage's hoops have so many sides
+const BARE = 0.8, GROWN = 2.2; // a horn's edge is bare this long after a throw (seconds), and its thorns out again after so long: before the soonest it throws next
 const TRAIL = 22, TRAIL_EVERY = 0.045, TRAIL_FOR = 2.2; // a raider's red trail: its points, one every so often (s), and how long it is drawn once the raider is clear
 const LAMP_SIZE = 1.1, LAMP_FAR = 0.0032;
-const GREEN = new THREE.Color(0xb6f258), PALE = new THREE.Color(0xf0ffd0), RED = new THREE.Color(0xff4a30), AMBER = new THREE.Color(0xff9a3c);
+const GREEN = new THREE.Color(0xb6f258), PALE = new THREE.Color(0xf0ffd0), ACID = new THREE.Color(0xc4ff5e), RED = new THREE.Color(0xff4a30), AMBER = new THREE.Color(0xff9a3c);
 /** A wreck's paint: burnt, its own lights out. */
 const ASH = Object.freeze({ body: 0x968f84, accent: 0x7a6452, patch: 0x76706a, metal: 0x807c76, dark: 0x201e1d, glass: 0x08090a, lamp: 0x1a1512, vein: 0x1a1512, fire: 0x120d0a, mark: 0x3a3632, bar: 0x3a3632, glow: 0x3a2a1c });
 const SMALL = [[0.4, [34, -105, -20], 4], [1.3, [38, 72, 42], 4.5], [2.2, [42, 21, 126], 5.5]], LARGE = 9; // the blasts as it dies: when, where (its own frame), how big
@@ -84,7 +86,19 @@ export function createCrescentView(sim, root, effects, sun) {
     }
     fittings.cradle.open = c.cradle;
     c.lines.forEach((l, i) => { fittings[`winch-${i + 1}`].heat = !c.alive ? 0 : l.wreck ? 0.75 + 0.25 * Math.sin(time * 6 + i) : 0.35; });
-    for (const p of c.parts) if (p.role === 'pdturret') fittings[p.of].heat = c.alive ? Math.max(0.3, 1 - (sim.time - p.pivots[0].fired) * 1.6) : 0;
+    for (const p of c.parts) {
+      if (p.role !== 'pdturret') continue;
+      const f = fittings[p.of], v = p.pivots[0], since = sim.time - v.fired;
+      f.yaw = v.yaw;
+      f.pitch = v.pitch;
+      f.kick = Math.max(0, 1 - since * 5);
+      f.heat = c.alive ? Math.max(0.3, 1 - since * 1.6) : 0;
+    }
+    for (let n = 0; n < THORNS.length; n++) { // lit from the root out, gone as they are thrown, and grown out again
+      const f = fittings[`thorns-${n + 1}`];
+      f.heat = c.alive && c.thorns.horn === n ? Math.min(1, c.thorns.t / THORN.light) : 0;
+      f.open = Math.max(0, Math.min(1, (sim.time - c.thorns.thrown[n] - BARE) / (GROWN - BARE)));
+    }
     ship.pose();
     if (c.alive) return;
     d.age += dt;
@@ -93,6 +107,20 @@ export function createCrescentView(sim, root, effects, sun) {
       effects.explosion(_a.fromArray(at).applyQuaternion(object.quaternion).add(object.position), size);
     }
     if (c.apart) part();
+  }
+
+  /** Thorn tip `tip` (the ship's own frame) where `object` stands. */
+  const tipOf = (tip, object, out) => out.fromArray(tip).applyQuaternion(object.quaternion).add(object.position);
+
+  /** A horn about to throw: the light run up its edge so far, a lit point on every thorn it has reached, all of it brighter as the throw comes. */
+  function thorns(eye) {
+    const { c, ship } = d, { horn, t } = c.thorns;
+    if (horn < 0 || !c.alive || d.pieces) return;
+    const list = THORNS[horn], run = Math.min(1, t / THORN.light) * (list.length - 1), held = Math.max(0, (t - THORN.light) / (THORN_TELL - THORN.light));
+    for (let i = 0; i <= run; i++) {
+      light(tipOf(list[i], ship.object, _a), 2.6 + 2.2 * held, 0.0052 + 0.0035 * held, held > 0 ? PALE : ACID, 0.75 + 0.45 * held, eye);
+      if (i + 1 < list.length) tube(_from.copy(_a), tipOf(list[i + 1], ship.object, _end).lerp(_from, Math.max(0, i + 1 - run)), 1.2 + held, 0.0022 + 0.0012 * held, ACID, 0.7 + 0.5 * held, eye);
+    }
   }
 
   /** It comes apart at the roots of its horns. */
@@ -218,6 +246,7 @@ export function createCrescentView(sim, root, effects, sun) {
       if (d.pieces) adrift(dt);
       else stand(alpha, dt);
       haul(alpha, dt, eye);
+      thorns(eye);
       trail(eye);
       d.ship.update(dt);
       burning.push(...d.ship.fires);
