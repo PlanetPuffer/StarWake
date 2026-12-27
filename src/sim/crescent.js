@@ -16,6 +16,8 @@ import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED } from './capital.js';
 import { CRUISER_BLAST, CRUISER_PACE, CRUISER_TURN } from './cruiser.js';
 import { createDamageable, loseHull } from './damage.js';
 import { arriving } from './hyperspace.js';
+import { ROLE_STATS } from './ai.js';
+import { createBreach } from './breach.js';
 
 /** It leads the last wave of a Bloom incursion that ends on one, from this sector on. */
 export const CRESCENT_FROM = 3;
@@ -77,7 +79,7 @@ function lieAt(at, normal, out) {
 export function createCrescents(world) {
   const { sim, emit, bodies } = world;
   const rng = createRng(world.seed).fork('crescent');
-  const shut = hullOf(CRESCENT_PLAN), open = hullOf({ solids: CRESCENT_PLAN.open }), petals = hullOf({ solids: CRESCENT_PLAN.petals });
+  const shut = hullOf(CRESCENT_PLAN), open = hullOf({ solids: CRESCENT_PLAN.open }), petals = hullOf({ solids: CRESCENT_PLAN.petals }), mouth = hullOf({ solids: [...CRESCENT_PLAN.petals, CRESCENT_PLAN.mouth] });
 
   /** The way round the middle that starts at `from` and keeps farthest off every body: its normal. */
   function wayRound(from) {
@@ -118,7 +120,7 @@ export function createCrescents(world) {
     if (sim.crescent) return null;
     const plan = CRESCENT_PLAN, c = {
       id: world.newId(), design: plan.design, side: plan.side, plan, hull: shut, radius: shut.reach, palette,
-      alive: true, capital: true, cruiser: true, battle: false, fenced: false, wave, // `capital`, `cruiser`: a host of parts drawn as one mesh
+      alive: true, capital: true, cruiser: true, battle: false, wave, // `capital`, `cruiser`: a host of parts drawn as one mesh
       arrival: CAPITAL_ARRIVAL, grind: 0, doors: [],
       crippled: false, core: null, shields: new Set(), silent: new Set(), fallen: new Set(), engaged: null, // as a capital's
       flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() }, normal: null,
@@ -127,7 +129,9 @@ export function createCrescents(world) {
       wrecks: [], lines: [], again: LINE.gap, // what drifts or hangs; its four lines; seconds to its next throw
       cradle: 0, load: null, gateOpen: false, out: 0, raiders: [], // how far its cradle stands open; the wreck inside (`{ wreck, t, z, raider }`); whether its gate can be hit; those it has woken, and those alive
       dying: null, apart: false,
-      struck: null,
+      // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
+      role: 'crescent', class: ROLE_STATS.crescent.class, fenced: false, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
+      wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
     };
     c.flight.position.copy(from).setLength(COMES_IN);
     c.normal = wayRound(c.flight.position);
@@ -146,7 +150,7 @@ export function createCrescents(world) {
       if (p.vital) c.vital.push(part);
       if (p.kind !== 'gate') continue;
       c.gate = part;
-      part.hull = petals; // a shot goes between them, at what is flying out
+      part.hull = mouth;
     }
     c.lines = c.vital.map((winch, i) => ({ winch, mouth: new Vector3(...MOUTH_AT[i]), slot: new Vector3(...SLOTS[i]), wreck: null, state: 'idle', t: 0, from: new Vector3() }));
     brings.slice(0, c.lines.length).forEach((spec, i) => {
@@ -306,6 +310,7 @@ export function createCrescents(world) {
     c.cradle += Math.max(-dt / PASSAGE.shut, Math.min(dt / PASSAGE.shut, want - c.cradle));
     c.gateOpen = load !== null && passing(load.z).gate >= IS_OPEN;
     c.hull = c.gateOpen || !c.gate.alive ? open : shut;
+    c.gate.hull = load?.raider?.onStrip ? petals : mouth; // a shot at its middle goes between them, at what is flying out
     if (!load) return;
     const { wreck: w } = load;
     load.t += dt;
@@ -392,17 +397,11 @@ export function createCrescents(world) {
   }
 
   return {
-    stand, partDown, wreck,
+    stand, partDown, wreck, down,
     /** Whether what dies now is left whole for it to haul: it is here, and still wants more. */
     wants() {
       const c = sim.crescent;
       return Boolean(c?.alive) && c.out + (c.load && !c.load.raider ? 1 : 0) + c.lines.filter((l) => l.wreck?.husk).length < IN_ALL;
-    },
-    /** Its hull takes `amount`, by `by`. */
-    wear(c, amount, by) {
-      if (!c.alive || arriving(c)) return;
-      loseHull(c.dmg, amount);
-      if (c.dmg.hull <= 1e-6) down(c, by);
     },
     step(dt) {
       const c = sim.crescent;

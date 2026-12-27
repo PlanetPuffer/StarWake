@@ -37,15 +37,17 @@ const SOLIDS = [
 
 /** The gate's four petals as they stand open, in its part's own frame (-Z out of the stern): what a shot at it meets, the raider flying out between them. */
 const PETALS = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([x, y]) => box('petal', [x * 1.75, y * 1.75, 0], [x ? 0.75 : 0.7, y ? 0.75 : 0.7, 0.3]));
+/** What a shot at the middle of the open gate meets before anything flies out of it: where a missile homes and your guns converge. */
+const MOUTH = box('mouth', [0, 0, 0], [1.05, 1.05, 0.3]);
 
 /**
  * `length`, `solids` with the gate shut and `open` ones with it shot off; `parts`, each `vital` one's loss a quarter of the
  * ship; `hull`, what breaks it if you shoot at nothing else; `breaks`, the roots of its horns, and `drift`, how its three
- * pieces go; `fireEvery`, seconds between a spitter's shots, as the Hive-ark's; `petals`, its open gate's own solids.
+ * pieces go; `fireEvery`, seconds between a spitter's shots, as the Hive-ark's; `petals`, its open gate's own solids, and `mouth`, what lies between them.
  */
 export const CRESCENT_PLAN = Object.freeze({
   design: 'crescent', side: 'bloom', name: 'Crescent', length: CRESCENT.length, hull: 1700,
-  petals: Object.freeze(PETALS), solids: Object.freeze([...SOLIDS, PLUG]), open: Object.freeze(SOLIDS), parts: Object.freeze(parts),
+  petals: Object.freeze(PETALS), mouth: MOUTH, solids: Object.freeze([...SOLIDS, PLUG]), open: Object.freeze(SOLIDS), parts: Object.freeze(parts),
   breaks: Object.freeze(CRESCENT.fittings.filter((f) => f.kind === 'break').map((f) => f.at)), drift: DRIFT,
   fireEvery: Object.freeze({ pdturret: 1.15 }),
 });

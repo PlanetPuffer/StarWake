@@ -26,8 +26,8 @@ function run(sim, seconds, each = () => {}) {
 /** `ship` hit for `damage` by a shot of yours from the side of it away from the Crescent; what happened. */
 const harm = (sim, ship, damage = 1e6) => { const at = ship.flight.position, off = at.clone().sub(sim.crescent.flight.position).setLength(ship.radius + 8); return fire(sim, at.clone().add(off), at, { damage }); };
 /** A sector with nothing else in it and the Crescent in it, whole seconds after it has jumped in. */
-function here({ bare = false, seed = 3 } = {}) {
-  const sim = openSpace(arena({}, {}, seed));
+function here({ bare = false, seed = 3, side = null } = {}) {
+  const sim = openSpace(arena({}, {}, seed, side ? { ship: shipStats({ ...startingProgress(0), side }) } : {}));
   const c = sim.callCrescent(new Vector3(0, 0, -1));
   assert.ok(c);
   run(sim, CAPITAL_ARRIVAL + 0.1);
@@ -225,4 +225,83 @@ test('it brings more of its own where its wave has little to wake: four with non
 });
 test('no sector but such a one brings it, and none before CRESCENT_FROM', () => {
   assert.ok(!incursion({ number: CRESCENT_FROM - 1 }).crescent);
+});
+
+// Every weapon, from close by, at each thing there is to shoot at: its hull, a winch, a spitter, its open gate.
+const NOSE = ['pulse', 'scatter', 'rail', 'needlegun', 'arccaster', 'ricochet', 'beamcarbine', 'massdriver', 'acidsprayer'];
+const RACK = ['seeker', 'penetrator', 'swarm', 'lance', 'flak', 'mines', 'siegemortar', 'sporepod']; // an EMP harms nothing by itself
+const HOMES = ['seeker', 'penetrator', 'swarm']; // at its gate from dead astern, where what they home on is
+/** The abilities that harm by themselves (called ships' shots are the wing's: see below). */
+const TRICKS = { arcburst: 'compact', beamsurge: 'compact', mortarstrike: 'hegemony', ramprow: 'hegemony' };
+/** What stands to be shot at: where a shot at it lands, the way off it that is clear, and what it has left. */
+const MARKS = {
+  hull: (c) => ({ at: hullPoint(c, new Vector3(1.92 * UNIT, 0, 4 * UNIT), new Vector3()), off: new Vector3(1, 0, 0).applyQuaternion(c.flight.quaternion), left: () => c.dmg.hull }),
+  winch: (c) => ofPart(c.lines[0].winch),
+  spitter: (c) => ofPart(c.parts.find((p) => p.role === 'pdturret')),
+  gate: (c, id) => ({ at: hullPoint(c.gate, new Vector3(HOMES.includes(id) ? 0 : 1.75 * UNIT, 0, -0.3 * UNIT), new Vector3()), off: new Vector3(0, 0, 1).applyQuaternion(c.flight.quaternion), left: () => c.gate.dmg.hull }),
+};
+const ofPart = (p) => ({ at: p.flight.position.clone(), off: p.mount.up.clone(), left: () => p.dmg.hull });
+/** Weapon `id` used on `mark` for up to `most` s from `gap` off, you held there: what `mark` lost. */
+function use(id, mark, most = 9) {
+  const slot = NOSE.includes(id) ? { primary: { id, level: 3 } } : RACK.includes(id) ? { secondarySlots: 1, secondaries: [{ id, level: 3 }] } : { abilities: { [TRICKS[id]]: { id, level: 3 } } };
+  const sim = openSpace(arena({ primary: { id: 'pulse', level: 1 }, ...slot }, {}, 3, TRICKS[id] ? { ship: shipStats({ ...startingProgress(0), side: TRICKS[id] }) } : {})), c = sim.callCrescent(new Vector3(0, 0, -1)), p = sim.player;
+  run(sim, CAPITAL_ARRIVAL + 0.1);
+  if (mark === 'gate') { run(sim, 20, () => !c.gateOpen); assert.ok(c.gateOpen); }
+  const held = c.load?.t, was = MARKS[mark](c, id).left();
+  for (const e of c.parts) e.fireCooldown = 99;
+  const gap = id === 'ramprow' ? 0 : id === 'mines' ? p.radius + 6 : ['seeker', 'penetrator', 'swarm', 'lance'].includes(id) ? 140 : id === 'mortarstrike' ? 480 : 34;
+  for (let t = 0; t < most; t += DT) {
+    if (mark === 'gate' && c.load) c.load.t = held; // it stands open
+    const { at, off, left } = MARKS[mark](c, id);
+    p.flight.position.copy(at).addScaledVector(off, gap + p.radius);
+    p.flight.velocity.copy(c.flight.velocity);
+    p.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), id === 'mines' ? off : off.clone().negate());
+    sim.step(DT, controls(sim, { fire: NOSE.includes(id) || id === 'beamsurge', secondary: RACK.includes(id) && t % 2.5 < 2, ability: Boolean(TRICKS[id]) && t < 0.1, boost: id === 'ramprow' }));
+    sim.drainEvents();
+    if (left() < was) return was - left();
+  }
+  return 0;
+}
+for (const mark of Object.keys(MARKS)) {
+  test(`every weapon there is harms its ${mark}`, () => {
+    const none = [...NOSE, ...RACK, ...Object.keys(TRICKS)].filter((id) => !(use(id, mark) > 0));
+    assert.deepEqual(none, []);
+  });
+}
+
+test("your squadron's shots and beams wear its hull down, and count as harm of theirs", () => {
+  const { sim, c } = here({ bare: true });
+  const { at, off } = MARKS.hull(c), was = c.dmg.hull;
+  sim.projectiles.spawn({ pos: at.clone().addScaledVector(off, 60), vel: off.clone().multiplyScalar(-400), damage: 40, owner: 'wing', life: 1, radius: 0.6, source: 77 });
+  run(sim, 0.3);
+  assert.ok(c.dmg.hull < was - 30);
+  assert.ok(c.harm.has(77));
+});
+
+test('a shot of anything else stops on its hull and does it no harm', () => {
+  const { sim, c } = here({ bare: true });
+  const { at, off } = MARKS.hull(c), was = c.dmg.hull, from = at.clone().addScaledVector(off, 60);
+  sim.projectiles.spawn({ pos: from, vel: off.clone().multiplyScalar(-400), damage: 40, owner: 'enemy', side: null, life: 1, radius: 0.6 });
+  sim.ordnance.spawn({ kind: 'flak', pos: from, vel: off.clone().multiplyScalar(-200), damage: 40, blast: 20, fuse: 5, life: 2, owner: 'enemy' });
+  run(sim, 0.6);
+  assert.equal(c.dmg.hull, was);
+});
+
+test("a squadmate's wreck is hauled as any other, and wakes as what it flew, against you", () => {
+  const { sim, c } = here({ bare: true, side: 'compact' });
+  sim.callWing();
+  const mate = sim.wing.find((w) => w.alive), { radius, plan } = mate;
+  mate.arrival = 0;
+  mate.flight.position.copy(c.flight.position).add(new Vector3(0, 0, 260).applyQuaternion(c.flight.quaternion));
+  const at = mate.flight.position;
+  sim.projectiles.spawn({ pos: at.clone().add(new Vector3(0, radius + 8, 0)), vel: new Vector3(0, -400, 0), damage: 1e6, owner: 'enemy', side: null, life: 2, radius: 0.6 });
+  run(sim, 0.1);
+  assert.equal(mate.alive, false);
+  assert.ok(c.wrecks.find((w) => w.of === mate.id), 'its wreck is left whole');
+  const events = run(sim, 40, () => c.out < 1), out = events.find((e) => e.type === 'raiderOut');
+  assert.ok(events.some((e) => e.type === 'lineThrown'));
+  const raider = sim.enemies.find((e) => e.id === out?.raider);
+  assert.ok(raider, 'it comes out');
+  assert.equal(raider.plan.radius, plan.radius);
+  assert.ok(raider.woken && !raider.friendly && !raider.wing);
 });

@@ -282,6 +282,7 @@ export const ROLE_STATS = {
   recoilram: { class: 'structure', big: true, hull: 260, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Crescent's (see crescent.js): a winch that throws a line, and the gate at its stern.
   linewinch: { class: 'armoured', big: true, hull: 190, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  crescent: { class: 'structure', big: true, untargeted: true, hull: 1, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // the ship itself, on no list of enemies: what your fire wears down (its plan says how much), and never locks
   sterngate: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   coolant: { class: 'structure', big: true, hull: 180, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // A capital's finisher (see finisher.js): a ring's coupling, and the Bastion's forge.
