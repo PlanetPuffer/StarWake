@@ -127,16 +127,19 @@ const turn = (rank, tone, head, under, more) => ({ key: head, rank, tone, head, 
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
 /** What a great walker's attack on a wingman is told as, and what of it is news to you. */
-const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', flak: 'FLAK', salvo: 'MISSILES', wheel: 'ALL ITS GUNS', missiles: 'MISSILES', vents: 'ITS CORE' });
+const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', flak: 'FLAK', salvo: 'MISSILES', wheel: 'ALL ITS GUNS', sweep: 'ITS BEAM', curtain: 'ITS FIRE', rockets: 'ROCKETS', missiles: 'MISSILES', vents: 'ITS CORE' });
 const WALKER_SAYS = Object.freeze({
   woken: ['plain', "IT'S TURNED ON YOU · KNEES FIRST"],
   wokenKeep: ['plain', "IT'S TURNED ON YOU · KNEES, OR ITS GUNS"],
+  wokenGantry: ['plain', "IT'S TURNED ON YOU · KNEES, OR ITS BEAM GUN"],
+  beamless: ['good', "ITS BEAM GUN'S GONE · NO MORE SWEEPS"],
   blind: ['good', "THAT SIDE'S BLIND · IT MUST TURN"],
   open: ['good', 'ITS CORE IS OPEN'],
   calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
 });
+const WALKER_WOKEN = Object.freeze({ keep: 'wokenKeep', gantry: 'wokenGantry' });
 const walkerSays = (ev) => {
-  const said = WALKER_SAYS[ev.what === 'woken' && ev.walker === 'keep' ? 'wokenKeep' : ev.what === 'gun' && ev.blind ? 'blind' : ev.what];
+  const said = WALKER_SAYS[ev.what === 'woken' ? WALKER_WOKEN[ev.walker] ?? 'woken' : ev.what === 'gun' ? (ev.blind ? 'blind' : ev.gun === 'beam' && 'beamless') : ev.what];
   return said ? { news: news(...said) } : null;
 };
 /** The same of a diving warship's. */

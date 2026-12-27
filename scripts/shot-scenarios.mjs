@@ -2041,6 +2041,38 @@ const FIND_LANDMARK = (biome, kind) => ({ call: `(() => {
   }
   return 'FAIL: no ${kind} in 40 seeds';
 })()` });
+/** Down to a `biome` surface that a warden keeps a site of, the first of 40 seeds. */
+const FIND_WARDEN = (biome) => ({ call: `(() => {
+  const L = () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyL' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyL' })); };
+  const n = Math.max(8, starwake.run.sector);
+  for (let i = 1; i <= 40; i++) {
+    if (!starwake.jumpToSector(n, { twist: null, battle: null, capital: null, sectorSeed: i * 7919 })) return 'FAIL: jumpToSector refused';
+    for (let k = 0; k < 14 && starwake.sim.terrain?.plan.biome !== '${biome}'; k++) L();
+    const e = starwake.sim.enemies.find((o) => o.role === 'warden');
+    if (e) return 'a warden (' + e.side + ') at try ' + i;
+  }
+  return 'FAIL: no warden in 40 seeds';
+})()` });
+/** Your ship held `far` from the warden, `turn` degrees round from the line out from its site and `up` over it, facing it, till \`until\` of it (\`e\`, its mind \`a\`) holds, or 12 s; its shots do you no harm. */
+const BY_WARDEN = (turn, far, up, until = 'true', least = 60) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, e = sim.enemies.find((o) => o.role === 'warden');
+  if (!e?.alive) return 'FAIL: no warden';
+  const a = e.ai, out = Math.atan2(a.post.x - a.site.x, a.post.z - a.site.z) + (${turn} * Math.PI) / 180;
+  sim.invincible = true;
+  let k = 0;
+  for (; k < 720 && !(k >= ${least} && (${until})); k++) {
+    for (const o of sim.enemies) if (o.alive && !o.grounded && o !== e) o.alive = false;
+    const p = e.flight.position, x = p.x + Math.sin(out) * ${far}, z = p.z + Math.cos(out) * ${far};
+    f.position.set(x, Math.max(p.y + ${up}, sim.terrain.surfaceAt(x, z) + 12), z);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, p, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+  gfx.render();
+  return e.side + ' warden, ' + a.mode + ' after ' + k + ' steps, ' + Math.round(e.flight.position.y - sim.terrain.surfaceAt(e.flight.position.x, e.flight.position.z)) + ' up';
+})()` });
 /** Your ship held `far` from the great walker's middle and `up` over its feet, `turn` degrees round from its front, looking at a point `high` up it. */
 const BY_WALKER = (turn, far, up, high) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
@@ -6432,6 +6464,17 @@ export const SCENARIOS = {
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
     },
   },
+  warden: {
+    describe: 'a warden at its site: waiting low, up at 300 with its lamps lit, close to its plough, and from behind and above (BIOMES=desert,ice for some; add --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...(process.env.BIOMES?.split(',') ?? ['desert', 'ice', 'lava']).flatMap((biome) => [
+        FIND_WARDEN(biome),
+        ...[['waits', 0, 560, 90], ['at-300', 10, 300, 40, "a.mode === 'lamps' && a.charge > 0.6", 200], ['plough', 25, 90, 14, "a.mode === 'burst'"], ['behind', 150, 60, 26, 'true', 10]]
+          .flatMap(([name, ...v]) => [BY_WARDEN(...v), { shot: `${biome}-${name}` }]),
+      ]),
+    ],
+  },
   walker: {
     describe: 'a great walker on its beat: from afar, near by, close in and from its flank (BIOMES=desert,ice,rocky, WALKERS=siege,keep,gantry; add --gpu)',
     steps: ({ side, sector }) => [
@@ -6478,6 +6521,21 @@ export const SCENARIOS = {
         ['open', [2, 3], 'w.open && w.gait.legs[3].fold >= 1 && a.lit.vents < 0', 150, 230, 130, 70], ['vent', [], 'a.vent', 150, 190, 130, 90, 60],
         ['falling', 'core', 'w.gait.dying > 1.9', 40, 320, 110, 60], ['down', [], 'w.settled', 40, 320, 130, 30],
       ].flatMap(([name, ...v]) => [WALKER_FIGHT(...v), { shot: name }]),
+    ],
+  },
+  gantryfight: {
+    describe: "the gantry fighting: its sweep's line following you, stopped with the way it will go, and the beam; its rockets, its curtain's box and its fire, its beam gun out, its missiles, knees out, its core open, and its fall (BIOMES as walker, GANTRY=beam,rockets for some; add --gpu)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...SURFACE(process.env.BIOMES ?? 'desert'), { key: 'Tab+Backquote', until: "starwake.sim.walker?.id === 'gantry'", max: 4 }, CALM, { settle: 1 },
+      ...[
+        ['line', [], 'a.lit.sweep > 0.4 && a.lines[0] && !a.lines[0].stopped', 15, 330, 110, 80], ['stopped', [], 'a.lines[0]?.stopped && a.lines[0].t < 0.7', 15, 330, 110, 80],
+        ['beam', [], 'a.sweep && a.sweep.t > 0.35', 15, 330, 110, 80], ['level', [], 'a.sweep && a.sweep.t > 0.55', 15, 330, 110, 80], ['under', [], 'a.sweep && a.sweep.t > 0.6', 40, 300, 60, 80],
+        ['racks', [], 'a.lit.rockets > 1.2', 6, 260, 100, 100], ['rockets', [], 'a.rockets === 1 && (window.__left ??= starwake.sim.time) < starwake.sim.time - 1', 6, 330, 110, 90], ['box', [], 'a.lit.curtain > 1', 180, 86, 45, 50, 60], ['curtain', [], 'a.curtain && a.curtain.t > 0.6', 180, 86, 45, 50, 60],
+        ['gun', [10], 'starwake.sim.time > 0', 30, 200, 90, 70, 2.5], ['missiles', [], 'a.lit.missiles > 0.8', 180, 330, 230, 90, 40],
+        ['open', [0, 1, 2], 'w.open && w.gait.legs[0].fold >= 1 && a.lit.vents < 0', 150, 230, 130, 60], ['vent', [], 'a.vent', 150, 190, 130, 80, 60],
+        ['falling', 'core', 'w.gait.dying > 1.9', 40, 320, 110, 60], ['down', [], 'w.settled', 40, 320, 130, 30],
+      ].filter(([name]) => !process.env.GANTRY || process.env.GANTRY.split(',').includes(name)).flatMap(([name, ...v]) => [WALKER_FIGHT(...v), { shot: name }]),
     ],
   },
   grounds: {

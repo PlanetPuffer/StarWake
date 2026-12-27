@@ -11,7 +11,6 @@ import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN } from '../gen/crescentplan.js';
 import { DIVER } from '../gen/diverplan.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
-import { DRAWN } from '../gen/walkerpath.js';
 import { WALKERS } from '../gen/walkerplan.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS } from './encounters.js';
@@ -142,7 +141,7 @@ function buildVariants(id, side, met) {
   if (id === CRESCENT_PLAN.design) return [{ key: id, look: null, elite: false, design: id, label: CRESCENT_PLAN.name }];
   if (id === 'divercore') return [{ key: 'diver', look: null, elite: false, design: 'diver', label: DIVER.name }];
   if (Object.hasOwn(CRUISER_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CRUISER_PLANS[id].name }];
-  if (id === 'walkercore') return DRAWN.map((design) => ({ key: design, look: null, elite: false, design, label: WALKERS[design].name }));
+  if (id === 'walkercore') return Object.keys(WALKERS).map((design) => ({ key: design, look: null, elite: false, design, label: WALKERS[design].name }));
   if (hosts(id, side)) {
     const { kinds, combos } = hostCombos(id, side);
     return combos.map(({ look, designs }) => ({ key: designs.join('-'), look, elite: false, design: Object.freeze([...designs]), label: hostLabel(id, side, kinds, designs) }));

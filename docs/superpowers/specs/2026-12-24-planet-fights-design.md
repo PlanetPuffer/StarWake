@@ -354,7 +354,7 @@ Tab+` (above Tab) brings one to the ground you are on, each press the next shape
 
 `src/sim/walkerfight.js` is its fight (its work, what wakes it, its knees and core, its pay, its fall), `src/sim/walkerattacks.js` its six
 attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds. Tab+` (above Tab), then shoot it; `npm run shot -- walkerfight`,
-`npm run film -- siegefight`. The keep fights since step 3; the gantry is drawn but does not fight yet, and no planet has one.
+`npm run film -- siegefight`. The keep fights since step 3; the gantry fights since step 4.
 
 - **What wakes it:** any hit of yours (a knee, the shut core, its hull), or coming within 250 of its middle. Your wing's fire does
   nothing to it until then. With you 900 off for ten seconds, and none of your
@@ -423,7 +423,7 @@ for the desert without it (the limit is 12); on Low 1.8 and 1.9, against 1.6. A 
 
 `src/sim/walkerkeep.js` is what only the Keep does, `walkergreatgun.js` what only the siege gun does, and `walkerattacks.js` what both do.
 The hands and limits are shared too (`tests/walkerkit.js`, `tests/walkerlimits.js`). Tab+` until it is the Keep; `npm run shot -- keepfight`,
-`npm run film -- keepfight`. Which one comes is as proposed, the gantry's share going to the other two evenly until it is built.
+`npm run film -- keepfight`. Which one comes is as proposed, the gantry's share went to the other two evenly until step 4.
 
 - **Five guns, two on you wherever you go,** in bursts led round the turn you are in. Each can be shot out (60 of hull, grown as the rest).
 - **Its guns are its eyes.** Its flak and its crown's missiles go for nobody that no gun of its bears on. With none left, its flak looks out
@@ -491,6 +491,58 @@ warning at once, so its figures over 96 fights moved a little: average 77, 76, 8
 **Left alone it changes nothing** (`siteclear` on rock, ice and desert: the same as main). **Costs:** on High 9.9 ms of GPU a frame with it standing and its flak going off before you, 7.3 on its knees, against 6.4 for the desert
 alone and 6.1 and 8.1 for the siege gun (the limit is 12); on Low 2.2 and 1.8 (`gpuframe --scenes keep,keepdown`). A step of its fight makes 1 to 3 KB more
 garbage than the siege gun's; while the wheel's bolts fly, up to 100 KB, as any storm of bolts over a planet does (`docs/backlog.md`).
+
+## Built: step 4, the gantry fights
+
+`src/sim/walkergantry.js` is what only the gantry does; `src/render/gantrylines.js` draws its beam and its warnings. Tab+` until it is the gantry; `npm run shot -- gantryfight`,
+`npm run film -- gantryfight`. Each side brings its own walker in half its meetings, the other two a quarter each; on ice there is no gantry (pale on snow it looks like a film's walker) and its share goes to the others.
+
+- **The sweep** (to 1500). A red line stands to one side of you at your height and follows you for 0.6 s, then stops for 1.9 s; dashes run from it the way the beam will go, to a faint line where it ends. Then
+  the beam crosses in 1.3 s. It is laid for somebody who rises or dips hardly at all: any real climb or dive takes you out, one already begun too. For each knee gone, two at the most, it comes back the other way.
+- **The beam gun** hangs from a rail and slides to the end its sweep begins from. Shot out, the beam comes no more, and both knees of the end it stood at lose half of a whole knee. From then on its missiles hit harder (8, not 3.4): they are all it has for whoever is far off.
+- **The rockets** (to 420, before it): ten, straight, after 1.5 s with the rack open. They and the sweep take turns, for what takes you out of the one is not what takes you out of the other. Whoever is out from before it when they should leave, or will be by the time they come, is not fired at: none leaves backward through its own bridge. Its beam gun gone, whose sight laid
+  them, they spread wider the nearer you are, 8 apart as they come to you: two rows, 4 over you and 4 under, which is within a ship's reach, and close in no volley puts five into you.
+- **The curtain** under its belly: a red box down to the ground, then fire in all of it.
+- **Two turrets,** one over each end, in bursts led round your turn; each can be shot out, and breaks half of the two knees under it.
+- **At its work** its beam goes over the horizon.
+
+**What was wrong before it was finished,** and the root of it: the beam was laid where your dive would take you, so a pilot who dived on in at a knee, or answered it by diving on, was hit by it, and the good pilot fared worse than the average one
+(59 to 79% against 63 to 84). And the missiles, which nobody can turn from, did two fifths of the harm: that fell on who takes longest, the slow ships, and not on who never dodges.
+
+**The scripted pilots** (`tests/walkerkit.js`) do two things for the gantry alone. They turn about upward when they are low, for they flew into the ground under it; given to all it would put the average pilot at 91 to 94% against the siege gun and the Keep, over
+the limit of 90, so those two are measured without it. And they answer the rockets as they leave.
+Turning about upward was at first not enough out of a steep dive: over the ground was then the longer way round, and they went under, at boost, away from its missiles. Of the good pilots lost with the beam gun shot out first, three in four
+had flown into the ground, most of them nearly whole. They now look the higher the steeper they dive. Out of the steepest dives, and at times from less, they still go under (it goes by their aim, which is round before the nose), and a few in a hundred still hit the ground.
+
+**How the numbers were settled.** Two limits pull against each other: of those who never dodge three in four must die at sector 5, and an average pilot in the slow Mattock must win a third at sector 8. What raises the first without costing the second
+is what only a dodge avoids, and what gives a slow ship time to dodge: rockets slower and closer together (150 a second, 2.2 degrees), a slimmer beam that takes longer to cross. What costs the second without helping the first is harm nobody can turn from:
+its turrets' and missiles'.
+Past that every number only moved the one limit against the other: of its sweeps some 24 in 100 meet whoever never dodges, for most fly past it climbing or diving, and 11 in 100 the Mattock. What gave both room is that **it hits as hard at sector 5 as at 11** (1.16 times
+its table's damage, `HITS_FROM` in `src/sim/walkerfight.js`; the siege gun and the Keep 1.04 at 5): it had been soft at 5 for the same pilots who found it hard at 8.
+
+**Its beam gun first** pays, and is not the only way. The test of that flew 32 fights a way, where chance alone moves the difference by some eight in a hundred; it now flies 128 for the average pilot and 384 for the good one, its limits as they were. Its rockets had been kept from whoever was within 120
+once the gun was gone; the review found that this left a safe spot over its back with all its guns out, and nothing in the test looked there. The spread is in its place, and the test looks there now. At 12 apart, as first
+spread, both rows passed a ship clear and left safe spots 140 to 240 out (0.22 of a shield and hull a minute); those places are in the test.
+
+**Departures from section 1:** its rockets come at 150 and hit for 60, not 260 and 14 (so that they can be turned from, and are worth turning from); it hits 1.16 times its table from sector 5 to 11; its beam gun
+shot out also half breaks both knees at that end.
+
+**Its beam** burns the ground where it goes in: the fire had been drawn up to 118 under it.
+
+**How hard** (scripted pilots, pulse gun and seeker, 1,152 fights a figure: 384 each from seeds 2000, 3000 and 4000, for 384 alone swing by 7 in 100):
+
+| Sector | Never dodges: dies | Average: wins | Good: wins |
+|---|---|---|---|
+| 5 | 78% | 82% | 94% |
+| 8 | 85% | 78% | 90% |
+| 12 | 75% | 85% | 90% |
+| Limits | at least 75, 75, 67 | 60 to 90 | at least 80 |
+
+In the Mattock at 8 an average pilot wins 36% (a third at least) and a good one 72% (half). Its beam gun first at 8: average 90% (78 straight), good 95% (90% straight).
+Harder hits hardly touch the average Wayfarer (its shield comes back between passes), but cost the Mattock, which has no more to give. The balance test flies 128 fights of each pilot and 256 of the average one: over its first 64
+the average pilot won 92% at sector 5, over 256 85%.
+
+**The shadow** a walker lays on the ground: a bridge now has its own length (`long` in `src/gen/walkerplan.js`); laid between its hips it was a blot under its middle.
 
 ## Built: steps 8 and 9, new clouds and signs of war
 
@@ -714,6 +766,39 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 - **Its look** (`src/gen/shipkit/grazer.js`): the design's shape (stub wings bent down, two lift fans, the engine on a tall tail), with a gun on
   each cheek in place of the chin, so that they show from above.
 - **Its sound:** the game's own warning tone for the 0.6 s its lamps burn, and a strafer's shots.
+
+## Built: step 6, the warden
+
+- **What it is** (`src/sim/warden.js`): one on six planets in ten from sector 5, at a site drawn from those there; where no open place by it fits,
+  another site's is tried. It waits 11 over the ground, behind a rise where one hides it from where you come, comes up at 500 (or shot at from
+  further), stands about 210 off whoever it goes for, between them and its site, and goes back down once they are 700 off for 8 seconds.
+- **No gunboats from sector 5, warden or not.** A turn that draws one passes empty, as section 2 has it. A planet a great walker walks or a diving warship sails, the gas giant
+  and what the Bloom holds have no warden and keep what they had.
+- **Hull 100 and shield 20**, not 120 and 40: with a gunboat's fight in mind an average hand needed twice as long. Flown alone at sector 8 by a scripted average hand with
+  pulse blasters and seekers, from its first shot to the fall (the middle of 24): 8 seconds going round it, 8 going over it, 43 flying straight at it
+  (15 of 24 fell in two minutes). Guns alone: 15 and 16. Every kind of primary and secondary fells it. A gunboat takes 2 to 3.
+- **Its plough** stops shots, missiles, blasts and the breach and shield stripping of a penetration missile from the 90 degrees ahead; burns
+  already on it go on. It turns 0.35 radians a second, half that with a lift engine off.
+- **Its long guns shoot truer than a gunboat's** (spread 1 degree, not 4; 300 a second; 1.5 a bolt, not 6): of its bolts at one who flies straight past, 62%
+  land at 200, 38% at 300 and 22% at 420; at one who turns from side to side 23, 11 and 5%. A gunboat's own: 5, 2 and 1% either way.
+- **Your wing goes over it**, not into its plough (`wayRound`; the way they fly at anything else is as it was). A beacon's two, you 500 off and
+  silent, felled 7 of 24 in the 40 seconds they stay; a gunboat, none of 16. It goes for whoever is nearest, you first, and sooner for who hurts it.
+- **Thrown up by a whirlwind** (430 to 590 high) it is back at its post within 15 seconds, off the ground all the way; that wakes it for nobody.
+- **It never met the ground** on 157 planets with somebody passing round it (`tests/tools/wardenflight.mjs`), nor went past 240 from its site.
+- **Its look** (`src/gen/shipkit/warden.js`): a plough, four lift engines and twin long guns, each side's in its own way. Its lamps burn small on the
+  two tips of the plough, so that the plough is seen between them.
+- **Its sounds** (`src/audio/warden.js`): its fans winding up as it rises, and two horns with a click before each burst. A shot its plough stops
+  rings as any the armour stops does.
+- **Cost:** 6.1 ms a frame on High close to one, in its dust, as ice reads without it.
+- **What a planet takes out of you** (`surfacefight`, 2,016 flights each side, the same seeds, seven biomes): the middle flight's damage taken, main
+  to here, sectors 5, 8 and 12: average hands 236 to 248, 453 to 467, 416 to 430; good hands 118 to 130, 221 to 247, 229 to 233. Over all sectors the
+  middle flight takes 8% more on either hands (95% range 3 to 13 and 4 to 14), so **more than luck, and over the 3% asked for**; the mean flight takes
+  4% more on average hands (1 to 8) and the same on good ones (-3 to 3). Flights that met no warden took the same as before. The middle time moves by
+  3 seconds at most. A warden landed 21.8 a flight on average hands and 12.5 on good ones, where the gunboats had landed 12.1 and 7.5.
+- At 4 a bolt it was 10 to 18% more by sector, so its bolts came down to 1.5. The rise left on good hands hardly followed that cut, so a further cut
+  may not end it; not tried. These hands almost never fight a warden, so it fires for as long as they are near.
+- **Sites:** `sitefight`, 144 flights a sector, at 4 a bolt: sector 5 cleared in 301 then 297 s with 687 then 686 taken; sector 8 in 340 then 341 s
+  with 1,048 then 1,042.
 
 ## Built: step 11, the diving warship
 

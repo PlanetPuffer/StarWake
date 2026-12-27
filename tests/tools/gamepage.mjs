@@ -107,8 +107,8 @@ const STORM = (kind, at, to) => SURFACE('desert', 0, `{
   const s = sw.sim.hazards.${kind}[0], { mean } = sw.sim.terrain, c = Math.cos(s.heading), n = Math.sin(s.heading), out = s.radius * 0.625 + 60;
   ${FACE(at, to)}
 }`);
-/** Page code: great walker `id` in its fight on a desert, `knees` of its knees out, your ship `far` from its middle looking at it. */
-const WALKER = (id, knees, far) => SURFACE('desert', 0, `{
+/** Page code: great walker `id` in its fight on a desert, `knees` of its knees out, your ship `far` from its middle looking at it, `up` over that, till `sees` of its attacks `a` is so. */
+const WALKER = (id, knees, far, sees = 'true', up = 25) => SURFACE('desert', 0, `{
   for (let k = 0; k < 4 && sw.sim.walker?.id !== '${id}'; k++) {
     for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
     sw.advance(0.05);
@@ -119,8 +119,10 @@ const WALKER = (id, knees, far) => SURFACE('desert', 0, `{
   for (const e of sw.sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
   w.takes(w.core, 'player');
   for (const k of ${JSON.stringify(knees)}) { w.knees[k].alive = false; w.down(w.knees[k], 'player'); }
-  const held = () => { const [wx, wy, wz] = w.gait.pos, turn = w.gait.yaw + 0.9; ${FACE(`{ x: wx - Math.sin(turn) * ${far}, y: wy + 25, z: wz - Math.cos(turn) * ${far} }`, '{ x: wx, y: wy, z: wz }')} };
+  const held = () => { const [wx, wy, wz] = w.gait.pos, turn = w.gait.yaw + 0.9; ${FACE(`{ x: wx - Math.sin(turn) * ${far}, y: wy + ${up}, z: wz - Math.cos(turn) * ${far} }`, '{ x: wx, y: wy, z: wz }')} };
   for (let t = 0; t < 6; t += 0.1) { held(); sw.advance(0.1); }
+  const seen = (a) => ${sees};
+  for (let t = 0; !seen(w.attacks); t += 0.05) { if (t > 60) throw new Error('never seen'); held(); sw.advance(0.05); }
   held();
 }`);
 /** Page code: the diving warship in its fight on an ocean, stepped until `there` (page code of `w`, it, and `a`, its attacks) holds, `sunk` first if so, your ship `far` off its side looking at it. */
@@ -660,6 +662,9 @@ export const SCENES = {
   diverrises: DIVER("w.stage === 'under' && w.depth < 0.45", 190), // …coming up out of the boil
   diverspout: DIVER('a.spouts.some((s) => s.t > 0.1)', 190),                    // …under the sea, a spout going up by you
   diversinks: DIVER("w.mode === 'dead' && sw.sim.time - w.sunkAt > 4", 190, true), // …its back broken, burning
+  gantrybeam: WALKER('gantry', [], 230, 'a.sweep?.t > 0.4'),           // the gantry the same, its beam going across
+  gantrypours: WALKER('gantry', [], 55, 'a.curtain?.t > 0.4', -60), // …its curtain coming down before you
+  gantrydown: WALKER('gantry', [0, 1, 2], 170), // …and on its knees
   warship: LANDMARK('ocean', 'warship', 31676, 150, 55, 45),
   needles: LANDMARK('ocean', 'needles', 23757, 170, 120, 130),
   dish: LANDMARK('rocky', 'dish', 31676, 190, 190, 60),
@@ -713,6 +718,21 @@ export const SCENES = {
       f.position.y = Math.max(a.position.y + 12, s.terrain.surfaceAt(f.position.x, f.position.z) + 14);
       f.velocity.copy(a.velocity);
       f.quaternion.setFromRotationMatrix(new sw.gfx.camera.matrix.constructor().lookAt(f.position, a.position, f.position.clone().set(0, 1, 0)));
+      sw.aim.reset(f.quaternion);
+      sw.advance(1 / 60);
+    }
+  }`),
+  warden: SURFACE('ice', 0, `{ // a warden up before you, you in its dust, its lamps lit (a gunboat where a build has none)
+    const s = sw.sim, f = s.player.flight, at = f.position.clone().set(120, 0, 60);
+    for (const e of s.enemies) e.alive = false;
+    at.y = s.terrain.surfaceAt(at.x, at.z) + 24;
+    let e = null;
+    for (const role of ['warden', 'gunboat']) if (!e) try { e = s.spawnEnemy(role, at.clone()); } catch { e = null; }
+    for (let k = 0; k < 400 && !(k > 240 && !(e.ai.mode === 'rest')); k++) {
+      f.position.copy(e.flight.position).add(at.clone().set(-38, 9, 12));
+      f.position.y = Math.max(f.position.y, s.terrain.surfaceAt(f.position.x, f.position.z) + 12);
+      f.velocity.set(0, 0, 0);
+      f.quaternion.setFromRotationMatrix(new sw.gfx.camera.matrix.constructor().lookAt(f.position, e.flight.position, at.clone().set(0, 1, 0)));
       sw.aim.reset(f.quaternion);
       sw.advance(1 / 60);
     }

@@ -46,6 +46,11 @@ export const PLANET_FROM = 3;      // planet sectors start at this sector…
  * for one, the next group twice as long in coming, so half its strafers and never more ships (see the world's directSurface).
  */
 export const GRAZERS_FROM = 3, GRAZER_TURNS = 1 / 3;
+/**
+ * A warden (warden.js) keeps one site of a surface from this sector, on this share of planets; whether it does or not, the
+ * turns that draw a gunboat pass empty there: about as many come as did gunboats, never more ships (see the world's planFliers).
+ */
+export const WARDENS_FROM = 5, WARDEN_ODDS = 0.6;
 const PLANET_ODDS = 1 / 3;  // …each one with these odds, never two in a row
 /**
  * The top of the curve: past this sector waves stop growing, enemies' damage stops and their hull grows more slowly;
@@ -994,7 +999,7 @@ export const attackBeside = (run, cards) => run.attack && { ...run.attack, battl
 /** The run with the fight over your base settled as it stands in `sim`. */
 function baseSettled(run, sim) {
   if (!run.fight) return run;
-  const { base, ...held } = sim.baseFight.settle();
+  const { base, ...held } = sim.groundFight.settle();
   return { ...run, fight: null, base, held };
 }
 
@@ -1516,7 +1521,7 @@ export function endRun(flown, sim, progress) {
       word: wordOf(run, sim),
       pods: pods.lines,
       capital: broken.length > 0 ? { design: CAPITALS[run.side], broken } : null,
-      ...((run.held ?? sim.baseFight) && { base: run.held ?? toldOf(sim.baseFight) }),
+      ...((run.held ?? sim.groundFight) && { base: run.held ?? toldOf(sim.groundFight) }),
     },
   };
 }

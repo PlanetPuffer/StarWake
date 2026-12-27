@@ -14,6 +14,7 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: 'Tab+4–8', keys: { Digit4: ['spawn', 'sniper'], Digit5: ['spawn', 'minelayer'], Digit6: ['spawn', 'frigate'], Digit7: ['spawn', 'shielder'], Digit8: ['spawn', 'gunboat'] }, text: 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead' },
   { tab: true, label: 'Tab+, / Tab+. / Tab+/', keys: { Comma: ['spawn', 'pulsedrone'], Period: ['spawn', 'scavenger'], Slash: ['spawn', 'buzzsaw'] }, text: 'Spawn a pulse drone / a scavenger / a buzzsaw ahead' },
   { tab: true, label: 'Tab+Down', keys: { ArrowDown: ['spawn', 'grazer'] }, text: 'Spawn a pair of grazers ahead (over a planet)' },
+  { tab: true, label: 'Tab+Up', keys: { ArrowUp: ['spawn', 'warden'] }, text: 'Spawn a warden ahead, keeping the place it stands at (over a planet)' },
   { tab: true, label: 'Tab+Y', keys: { KeyY: ['spawn', 'aegis'] }, text: "Spawn an Aegis ahead: the Compact's, whoever the raiders are (an ally while you fly for the Compact)" },
   { tab: true, label: 'Tab+F', keys: { KeyF: ['spawn', 'skimmer'] }, text: "Spawn a skimmer shoal ahead: the Bloom's own fighters" },
   { tab: true, label: 'Tab+E', keys: { KeyE: ['rider'] }, text: 'Spawn a rider ahead, with a gunboat of the raiders beyond it for it to take (it rides you if it reaches you first)' },

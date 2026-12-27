@@ -16,7 +16,7 @@
 // legend of the sides in the sector. An enemy's edge arrow, the target's bracket and a scan's ring wear its side's
 // mark (see sidemarks.js): whose it is, while its lights say what it does.
 import * as THREE from 'three';
-import { spotted } from '../sim/baseguns.js';
+import { spotted } from '../sim/spotted.js';
 import { fallingBack } from '../sim/squad.js';
 import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
@@ -80,7 +80,7 @@ const yours = (doing) => Boolean(doing) && !doing.who.wing;
 const rayAtYou = ({ act, over, noose, caught }) => (act?.mode !== 'set' && yours(act)) || yours(over) || yours(noose) || yours(caught);
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
- * tractor, lunging, popping up at you with its lamps lit, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
+ * tractor, lunging, its lamps lit for a burst at you, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
  * wreck, which rises as a fusion unless shot first (see wake.js). A boss's attack on a wingman (see bossquarry.js) is
  * no danger of yours.
  */
@@ -89,7 +89,7 @@ export function dangerous(e) {
   return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance')) || menaces(e)
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'veilwing' && mode !== 'glide')
-    || (e.role === 'devilfish' && rayAtYou(e.ai)) || (e.role === 'grazer' && e.ai.charge > 0 && (e.ai.quarry?.role ?? 'player') === 'player')
+    || (e.role === 'devilfish' && rayAtYou(e.ai)) || ((e.role === 'grazer' || e.role === 'warden') && e.ai.charge > 0 && (e.ai.quarry?.role ?? 'player') === 'player')
     || (e.role === 'barbshell' && mode === 'tell') || (e.role === 'husk' && !e.claim.hauled);
 }
 
@@ -844,7 +844,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
     case 'surface': {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';
-      if (sim.baseFight) return attackLeft(sim.baseFight);
+      if (sim.groundFight) return attackLeft(sim.groundFight);
       const alt = `ALT ${Math.round(y - (sim.terrain.cloud ?? sim.terrain.surfaceAt(x, z)))}`;
       if (sim.stage === 'surface' && sim.endsOnSurface) {
         if (sim.terrain.ceiling - y < CEILING_WARN) return 'CEILING · IT TURNS YOU BACK';
@@ -2045,7 +2045,7 @@ export function createHud(root) {
         const s = projectToScreen(found, camera, width, height);
         if (onScreen(s, width, height)) ringed(scanned++, s, true, markOf(sim.boss, sim));
       }
-      if (sim.baseFight && p.alive) for (const e of enemies) { // what your base's guns lay on, for as long as they do
+      if (sim.groundFight && p.alive) for (const e of enemies) { // what your side's guns lay on, for as long as they do
         if (scanned >= scanMarks.length || !spotted(e, sim.time)) continue;
         const s = projectToScreen(view.poseOf(e).position, camera, width, height);
         if (onScreen(s, width, height)) ringed(scanned++, s, false, SIDE_MARKS.ally, true);
