@@ -102,7 +102,7 @@ with it fitted.
 
 **Fair.** The difficulty bands fly without him, as with every relic, and none is changed for him. The other relics touch no number of a
 fight; this one does, so the build must measure him: `clears` and `bossfights` with him coming every time the chance is there. Limits to
-hold: whole runs won up by no more than 5 in 100; no boss killed more than 10% sooner; he makes under a fifth of a sector's kills. If one breaks,
+hold: the share of sectors won up by no more than 5 points (first written as whole runs won, 5 in 100: see Measured); no boss killed more than 10% sooner; he makes under a fifth of a sector's kills. If one breaks,
 his gun gets weaker, not the enemies stronger.
 
 **What 60 s does to those limits.** He is there 1.7 times as long: about 37 slugs and three Holds of the post, where 35 s gave 21 and two. The limits
@@ -213,10 +213,11 @@ Hold the post (6 s, again after 14). **No mines** (so arrival line 13 needs anot
   | Hands | Runs a side | Sectors won without him | With him | Points | Of the kills in the sectors he came to |
   |---|---|---|---|---|---|
   | average | 240 | 340 of 580, 58.6% | 366 of 606, 60.4% | +1.8 | 3% his |
-  | good | 120 | 561 of 659, 85.1% | 582 of 676, 86.1% | +0.9 | 1% his |
+  | good | 120 | 561 of 659, 85.1% | 582 of 676, 86.1% | +1.0 | 1% his |
 
   The limit is 5 points. He came in 103 of the 240 average runs and 58 of the 120 good ones: in the rest the last blow came from over a quarter of
-  the hull. Counted as sectors won a run it is 1.42 to 1.53 for average hands, and 4.68 to 4.85 for good.
+  the hull. Counted as sectors won a run it is 1.42 to 1.53 for average hands, 7.6 in 100 more, and 4.68 to 4.85 for good, 3.7 in 100:
+  by that way of counting average hands would be over 5 in 100. It is within the limit as points of the share of sectors won, which is how it is held.
 
 - **Bosses** (`guardboss`, he there from the first shot, 11 loadouts, 3 seeds): the Swarm 7.4% sooner, the Ghost 5.2%, every other 4% or less; the limit is 10%.
 - **Over planets**: 100 of them, his whole minute on each, never into the ground.

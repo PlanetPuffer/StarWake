@@ -125,7 +125,7 @@ test('his star takes three quarters of what meets it, from the front alone, for 
   assert.equal(postTakes(ship, new Vector3(0, 0, 1), null), 1);
 });
 
-test('beaten with his rails alight and his missiles painting, he fires neither', () => {
+test('beaten with his rails alight, he does not fire the slug', () => {
   for (const seed of [1, 2, 3]) {
     const sim = watchSim({ seed }), foe = guard(sim), f = sim.player.flight;
     const before = { each: () => { f.position.copy(new Vector3(0, 0, -200).applyQuaternion(foe.flight.quaternion).add(foe.flight.position)); } };
@@ -136,6 +136,17 @@ test('beaten with his rails alight and his missiles painting, he fires neither',
     const after = fly(sim, (s) => s.mission.beaten > 6, before);
     assert.equal(after.filter((e) => ['shot', 'missile', 'lockWarn'].includes(e.type) && e.id === foe.id).length, 0);
   }
+});
+
+test('beaten as his missiles paint you, he sends none', () => {
+  const sim = watchSim({ seed: 2 }), foe = guard(sim), f = sim.player.flight, [swarm] = foe.kit.secondaries;
+  const before = { each: () => { f.position.copy(new Vector3(0, 0, sim.time % 10 < 5 ? -200 : 200) // now before him, now behind: his swarm waits its turn after the gun
+    .applyQuaternion(foe.flight.quaternion).add(foe.flight.position)); } };
+  fly(sim, () => swarm.phase === 'painting', before);
+  assert.equal(swarm.phase, 'painting');
+  beat(sim);
+  const after = fly(sim, (s) => s.mission.beaten > 6, before);
+  assert.equal(after.filter((e) => ['shot', 'missile', 'lockWarn'].includes(e.type)).length, 0);
 });
 
 /** You `off` from him in his own frame (he looks along -z), going at `vel` in the world, for `seconds`; what happened, each event with when. */

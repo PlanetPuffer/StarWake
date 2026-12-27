@@ -204,7 +204,7 @@ test('driving him off is nobody\'s kill, however often he is hit as he goes', ()
     if (w.alive) sim.projectiles.spawn({ pos: w.flight.position.clone().add(new Vector3(0, 10, 0)), vel: w.flight.velocity.clone().add(new Vector3(0, -300, 0)), damage: 1e5, owner: 'enemy', side: 'rogue', source: pilot.id, life: 1, radius: 1 });
   } });
   assert.ok(w.leaving && said(events).length === 1, 'driven off, and says it once');
-  assert.equal(typed(events, 'kill').length + typed(events, 'wingLost').length, 0);
+  assert.equal(typed(events, 'kill').length + typed(events, 'wingDown').length, 0);
   assert.equal(killsLogged(sim), 0);
 });
 
