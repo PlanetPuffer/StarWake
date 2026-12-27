@@ -77,6 +77,7 @@ export const WAYS = {
   swarmStops: { one: [false], last: [true] },
   tell: { short: [0.8], boss: [1.6] },
   tendrilCreak: { 'taking hold': [0], 'coming off': [0.95] },
+  twinShot: { blue: [0], amber: [1] },
   walkerBelly: { tell: [1.4] },
   walkerCharges: { tell: [2.5] },
   walkerCrown: { tell: [1.5] },
