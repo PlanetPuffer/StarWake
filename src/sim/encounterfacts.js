@@ -2,7 +2,7 @@
 // weaknesses, places and parts are read from the game's own tables. Only the UI reads these (the dock, and the HUD for a
 // role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
 import { createRng } from '../core/rng.js';
-import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { ENVIRONMENTS, ENVIRONMENT_NAMES, GAS_FROM } from '../gen/scene.js';
 import { MIX_FROM } from './sectormix.js';
 import { BLOOM_FROM, BORDER_FROM } from './territory.js';
 import { BIOMES } from '../gen/terrain.js';
@@ -272,6 +272,18 @@ const ENTRIES = {
     name: 'Silo', description: 'A big storage silo: slow to bring down, and the structure worth the most.',
     tip: 'Explosives make short work of it.',
   },
+  waybuoy: {
+    name: 'Way buoy', description: "Marks the way between a gas giant's works: a weather mast on a small lift cell, tied down into the cloud.",
+    tip: 'A burst holes its cell, and it goes down into the cloud.',
+  },
+  balloon: {
+    name: 'Sounding balloon', description: 'Hangs high over a gas giant and listens to the weather, its instruments strung down its cable.',
+    tip: 'Hardly anything holds it up: any hit will do.',
+  },
+  gasbarge: {
+    name: 'Gas barge', description: "One of a line that carries gas round a gas giant's works by way of the loading station. It goes up when shot.",
+    tip: 'Its blast hurts whatever is near, you too. Let a guard come close to the line first.',
+  },
   walkercore: { // a great walker, by the part whose end is its own (see walkerfight.js)
     name: 'Great walker',
     description: "A machine of war that walks its own beat, never your target: it leaves you alone until you hit it or fly too close. The siege gun, on six legs, kills from far off, with a great shell down a red line and a cone of shot nearer in. The Keep, on five, has no front: two of its five guns are on you wherever you go, and they find you for its flak, which bursts where you are heading, and for the missiles from its crown; and once a knee is gone all its guns swing round together. The gantry, a bridge on four legs, sweeps a beam across your path at your own height, and back again for each knee gone; it has ten rockets for whoever is before it and a curtain of fire under its belly. All of them stamp when you fly low and have missiles for whoever is over them.",
@@ -307,8 +319,14 @@ const ENTRIES = {
   organgun: { name: 'Bolt turret', description: "One of an Organ's. They fire in turns, one bolt at a time, at whoever is on their side of the hull." },
   organsat: { name: 'Horn satellite', description: "One of an Organ's six, a horn with a small cannon. In its berth it sounds with the great horns; let go, it flies round you, shakes, and sounds by itself. Destroying one leaves the rest sounding less often." },
   organbay: { name: 'Keel bay', description: "The bay under an Organ, shut until half its hull is gone. Its guards come out of it, and a hit inside it does half as much again to the hull." },
-  fork: { name: 'Fork', description: "One of an Organ's guards: light and quick, it dives past you and fires both its guns together." },
-  anvil: { name: 'Anvil', description: "One of an Organ's guards: heavy and slow, it stands off and throws a shell, its muzzles glinting half a second before." },
+  fork: {
+    name: 'Fork', description: "Light and quick: it dives past you and fires both its guns together. One of an Organ's guards; over a gas giant it flies rounds from works to works.",
+    tip: 'Its hull is thin. Turn into it as it comes, and it has one pass at you.',
+  },
+  anvil: {
+    name: 'Anvil', description: "Heavy and slow: it stands off and throws a shell, its muzzles glinting half a second before. One of an Organ's guards; over a gas giant it stands between its works and you.",
+    tip: 'Sidestep as it glints. Come at the works from another side: it is slow to follow.',
+  },
   ghost: {
     name: 'Ghost', description: 'A slate fighter 54 long that dogfights you: it turns in on you with its nose guns, passes close by, takes your tail, then flies out ahead of you. Every so often four masts rise, it drops torpedoes and goes dark under a veil, then strikes from another side with a wall of shells that has one gap in it. Once worn down it leaves mines behind it, and brakes in front of you to get back on your tail; and held under steady fire it makes a phase jump, out beside or behind you, if it has the boost for it.',
     tip: 'It is soft for a few seconds each time it flies past you: that is your shot. On your tail, it goes by sooner if you turn hard, slow right down or boost. In the dark, watch for its grey wisps and shoot where they lead: hurt enough, it is forced out. As its lights run in to its middle it is about to jump: hit it hard then and the jump breaks, or turn for the light where it will come out, soft. A chase you turn hard in burns the boost it needs. Do not sit right behind it: its tail gun covers its six. Any part of it can be shot off, and each mast lost makes the dark shorter.',
@@ -484,6 +502,7 @@ function groundPlaces(id) {
     const [role] = replaces;
     return { from: Math.max(groundPlaces(role).from, BLOOM_FROM), places: [`Alien worlds, standing wherever a ${ENTRIES[role].name.toLowerCase()} would`] };
   }
+  if (STRUCTURES[id]?.afloat) return { from: GAS_FROM, places: ['Gas giants, afloat round the works'] };
   const list = [];
   const target = planetSectors((s) => targetKinds(s, true).includes(id));
   if (target.length) {
@@ -533,6 +552,7 @@ function foundOf(id, section) {
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
   if (section === 'Ground') return groundPlaces(id);
+  if (section === 'Guards') return { from: GAS_FROM, places: ['Gas giants, on racks under the works', 'The bay of an Organ'] };
   if (id === 'grazer') return { from: GRAZERS_FROM, places: ['Every planet but the cities, the gas giants and those the Bloom holds, in place of half the strafers'] };
   if (id === 'warden') return { from: WARDENS_FROM, places: ['Beside one site on about six planets in ten, in place of the gunboats; not on a planet a great walker walks, the gas giants or the planets the Bloom holds'] };
   if (id === 'courier') return { from: OBJECTIVE_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or a border it holds, that side's", "In open space, a rogue's"] };

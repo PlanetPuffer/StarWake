@@ -19,6 +19,7 @@ import { STOLEN_MODELS } from '../../src/gen/shipkit/grafter.js';
 import { SMOKE_PITCH } from '../../src/gen/shipkit/smokegun.js';
 import { CRADLE_MOUNT, WARDEN_MOUNT } from '../../src/gen/shipplan.js';
 import { TOPS } from '../../src/gen/gasworks.js';
+import { FLOATS } from '../../src/gen/shipkit/gasfloats.js';
 import { drawLighter, drawWorks } from '../../src/gen/shipkit/gasworks.js';
 import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
@@ -164,6 +165,7 @@ const ALL = [
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),
   { name: 'gas lighter', draw: drawLighter },
+  ...Object.entries(FLOATS).map(([kind, draw]) => ({ name: `gas ${kind}`, draw })),
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
   ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id] && !ATTACKERS[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),

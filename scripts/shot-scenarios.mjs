@@ -1596,6 +1596,28 @@ const GAS_SEAT = (from, to) => `(() => {
   for (let k = 0; k < 40; k++) { f.position.copy(at).addScaledVector(way, k * 0.9 - 36); f.velocity.copy(way).multiplyScalar(54); sw.aim.reset(f.quaternion); sw.advance(1 / 60); }
   sw.view.redraw();
 })()`;
+/** The first float of `kind` over the gas giant (gen/gasfloats.js), or its works `kind` (a number), from `far` off, `up` over its middle, `round` radians round from the sun's side. */
+const GAS_LOOK = (kind, far, up, round = 0.6) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, a = sim.terrain.plan.sunAzimuth + ${round};
+  const on = ${typeof kind === 'number' ? `sim.works[${kind}]` : `sim.afloat.find((o) => o.f.kind === '${kind}')`};
+  for (let k = 0; k < 40; k++) {
+    const at = on.flight.position.clone().add(new V(0, ${kind === 'balloon' ? 45 : kind === 'flaretower' ? 120 : kind === 'station' ? 15 : 10}, 0)), way = new V(-Math.sin(a) * ${far}, -${up}, -Math.cos(a) * ${far}).normalize();
+    f.quaternion.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-way.x, -way.z)).multiply(f.quaternion.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(way.y)));
+    f.position.copy(at).addScaledVector(way, -${far} + k * 0.3 - 12);
+    f.velocity.copy(way).multiplyScalar(18); sw.aim.reset(f.quaternion); sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+})()`;
+/** The rack under the stern of the first works, its guards on it, from `far` off. */
+const GAS_STERN = (far) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor;
+  for (let k = 0; k < 20; k++) {
+    const w = sim.works[0].flight, at = new V(0, -30, 80).applyQuaternion(w.quaternion).add(w.position), way = new V(-0.45, 0.1, -1).applyQuaternion(w.quaternion).normalize();
+    f.quaternion.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-way.x, -way.z)).multiply(f.quaternion.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(way.y)));
+    f.position.copy(at).addScaledVector(way, -${far}); f.velocity.copy(way).multiplyScalar(18); sw.aim.reset(f.quaternion); sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+})()`;
 const GAS_KEY = [{ key: 'Tab+Enter', until: "starwake.sim.terrain?.plan.biome === 'gas'", max: 2 }];
 /** L until the surface's biome is `biome` and (if `test`, a page expression over `sim`) it holds. */
 const SURFACE = (biome, test = 'true') => [
@@ -6586,6 +6608,16 @@ export const SCENARIOS = {
       const shots = (as) => views.flatMap(([name, from, to]) => [{ call: GAS_SEAT(from, to) }, { shot: `${name}${as}` }]);
       return [...launchRun(side, Math.max(sector, 9)), ...invincible, ...GAS_KEY, { settle: 1 }, ...shots(''), QUALITY('low'), ...shots('-low'), QUALITY('high')];
     },
+  },
+  gasfloats: {
+    describe: 'what floats over the gas giant besides its works, each kind from 200 and from 600 off, and the whole view (use --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 9)), ...invincible, ...GAS_KEY, { call: '(() => { starwake.sim.enemies.length = 0; starwake.sim.objective = null; starwake.sim.hazards.bolt.timer = 1e9; })()' }, { settle: 1 },
+      ...['waybuoy', 'balloon', 'gasbarge', 'station', 'spentworks', 'flaretower'].flatMap((kind) => [
+        { call: GAS_LOOK(kind, kind === 'waybuoy' ? 110 : 200, 40) }, { shot: `${kind}-near` }, { call: GAS_LOOK(kind, 600, 110, 1.5) }, { shot: `${kind}-far` }]),
+      { call: GAS_SEAT([0, 420, 300], [-200, 60, -900]) }, { shot: 'whole' }, { call: GAS_SEAT([0, 260, 0], [700, 160, 700]) }, { shot: 'whole-away' },
+      { call: GAS_STERN(110) }, { shot: 'rack-near' }, { call: GAS_STERN(260) }, { shot: 'rack' },
+    ],
   },
   defences: {
     describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down, the wall of a flak battery, the volley of a rocket carrier and a repair rig at work (BIOME=desert for another ground; sector 9 up)',

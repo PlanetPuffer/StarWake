@@ -12,10 +12,10 @@ const idsOn = (page) => page.sections.flatMap((s) => s.ids);
 const sectionIds = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
 test("the pages: each side, a side at war's pilots after it, then each kind that no side builds", () => {
-  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.id), ['compact', 'compact-pilots', 'hegemony', 'hegemony-pilots', 'rogue', 'bloom', 'satellites', 'ground', 'bosses', 'capital-ships', 'cruisers']);
-  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.title), ['Compact', 'Compact pilots', 'Hegemony', 'Hegemony pilots', 'Rogues', 'Bloom', 'Satellites', 'Ground', 'Bosses', 'Capital ships', 'Cruisers']);
-  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.side), ['compact', 'compact', 'hegemony', 'hegemony', 'rogue', 'bloom', null, null, null, null, null]);
-  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.kind), ['roster', 'pilots', 'roster', 'pilots', 'roster', 'roster', 'roster', 'roster', 'roster', 'roster', 'roster']);
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.id), ['compact', 'compact-pilots', 'hegemony', 'hegemony-pilots', 'rogue', 'bloom', 'satellites', 'ground', 'guards', 'bosses', 'capital-ships', 'cruisers']);
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.title), ['Compact', 'Compact pilots', 'Hegemony', 'Hegemony pilots', 'Rogues', 'Bloom', 'Satellites', 'Ground', 'Guards', 'Bosses', 'Capital ships', 'Cruisers']);
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.side), ['compact', 'compact', 'hegemony', 'hegemony', 'rogue', 'bloom', null, null, null, null, null, null]);
+  assert.deepEqual(ENCOUNTER_PAGES.map((p) => p.kind), ['roster', 'pilots', 'roster', 'pilots', 'roster', 'roster', 'roster', 'roster', 'roster', 'roster', 'roster', 'roster']);
   for (const p of ENCOUNTER_PAGES) {
     assert.equal(pageOf(p.id), p);
     assert.ok(p.sections.every((s) => s.ids.length > 0), `${p.id}: no empty section`);
@@ -34,7 +34,7 @@ test('every encounter is on a page; a shared type on every side that builds it, 
   for (const id of SIDE_ROLES) assert.deepEqual(where(id), RAIDER_SIDES, id);
   for (const [id, side] of Object.entries(OWN_SIDE)) assert.deepEqual(where(id), [side], id);
   for (const id of sectionIds('Creatures')) assert.deepEqual(where(id), ['bloom'], `${id}: the Bloom's creatures, as they are today`);
-  for (const title of ['Satellites', 'Ground', 'Bosses', 'Capital ships', 'Cruisers']) {
+  for (const title of ['Satellites', 'Ground', 'Guards', 'Bosses', 'Capital ships', 'Cruisers']) {
     for (const id of sectionIds(title)) assert.deepEqual(where(id), [title.toLowerCase().replace(' ', '-')], id);
   }
 });

@@ -696,7 +696,8 @@ function route(ev, cleared, arrivals) {
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
-    case 'organ': hearOrgan.told(ev, sim); break; // an Organ's: audio/organear.js
+    case 'organ': // an Organ's: audio/organear.js
+    case 'worksGuard': hearOrgan.told(ev, sim); break; // and the same guards' over a gas giant
     case 'ray': hearRay.told(ev); break; // a Devilfish's: audio/devilfishear.js
     case 'walker': hearWalker.told(ev); break; // a great walker's: audio/walkerear.js
     case 'ghost': hearGhost.told(ev); break; // a Ghost's: audio/ghostear.js
