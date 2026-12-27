@@ -49,12 +49,12 @@ export function bossSim({ boss, ahead = 600, ...options }) {
 }
 
 /**
- * One fight with `boss` in sector `number`, by `hands` (BOSS_PILOTS) for at most `seconds`: `{ down (the seconds it took
+ * One fight with `boss` in sector `number`, by `hands` (one of BOSS_PILOTS, or a maker of one's own: `(seed) => (sim) => controls`) for at most `seconds`: `{ down (the seconds it took
  * from its arrival, or null), left (the share of its hull and its parts' standing at the end), lost (mates shot down), taken (hull and shield you
  * lost), fell (when you would have died, or null: your hull is refilled, and flown on), hurt (hull and shield the wing lost), flown (how long it went on: one hit can end it) }`. `watch(sim, events)` each step.
  */
 export function flyBoss({ boss, hands = 'average', seconds = 240, seed = 1, watch = null, ...options }) {
-  const sim = bossSim({ boss, seed, ...options }), fly = BOSS_PILOTS[hands](seed), me = sim.player, b = sim.boss, from = sim.time;
+  const sim = bossSim({ boss, seed, ...options }), fly = (BOSS_PILOTS[hands] ?? hands)(seed), me = sim.player, b = sim.boss, from = sim.time;
   const out = { down: null, left: 1, lost: 0, taken: 0, fell: null, hurt: 0 };
   // (a split boss's own hull is what its ships have left)
   const standing = () => b.parts.reduce((n, p) => n + (p.alive && !b.split?.bodies.includes(p) ? p.dmg.hull : 0), Math.max(0, b.dmg.hull)), whole = standing();

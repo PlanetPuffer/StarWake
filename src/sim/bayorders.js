@@ -119,8 +119,8 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
   const waiting = () => queue.filter((q) => q.order.wing);
   /** Who may still be asked for: whoever has not lifted off here (their log says so for the rest of the run, see step). */
   const free = () => hires.filter((m) => !sim.pilotLog[m.id]?.hired);
-  /** The places of the wing that stay: none on a timer. */
-  const lasting = () => sim.wing.filter((w) => w.alive && !w.beacon && !w.called).length + sim.home.stowed.length + waiting().length;
+  /** The places of the wing that stay: none on a timer, nor the old guard. */
+  const lasting = () => sim.wing.filter((w) => w.alive && !w.beacon && !w.called && !w.guard).length + sim.home.stowed.length + waiting().length;
   /** The places someone has died in. */
   const dead = () => Math.max(0, Math.max(filled, sim.home.count) - lasting());
   const waveToCome = () => !sim.cleared && (sim.phase === 'arrive' ? -1 : sim.waveIndex) < sim.waves.length - 1;

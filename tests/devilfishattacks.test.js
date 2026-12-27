@@ -2,7 +2,10 @@
 // it and misses whoever takes its way out, from every side; what a part shot off takes from them; which it takes, and when.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
+import { forwardOf } from '../src/sim/flight.js';
+import { flyRay } from '../src/sim/devilfishflight.js';
+import { begin } from '../src/sim/devilfishmind.js';
 import { RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
 import { messageFor } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
@@ -42,6 +45,108 @@ test('the ripple: beside where you are one gun stays dark, and its lane is clear
     assert.ok(lit.lost >= 20, 'the lanes beside it are not clear');
     assert.equal(attacked(kit, 'ripple', { watch: fly }).lost, 0, `seed ${seed}: in the dark gun's lane`);
   }
+});
+
+test('the ripple is laid along the level turn you fly, never more steeply up as you pull up: over it stays the way out', () => {
+  const kit = ray({ at: SIDES[0] }), { player } = kit.sim, turned = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.5);
+  let laid = null;
+  // Round to one side and up, all the while.
+  attacked(kit, 'ripple', { throttle: 1, hands: () => ({ aimDir: forwardOf(player.flight.quaternion, new Vector3()).setY(0).normalize().applyQuaternion(turned).setY(0.6).normalize() }), watch({ act }) { laid ??= act.ghost?.turn.clone() ?? null; } });
+  assert.ok(Math.hypot(laid.x, laid.z) > 3, `${Math.hypot(laid.x, laid.z).toFixed(1)} round, as they turn`);
+  assert.equal(laid.y, 0);
+});
+
+test('the drill, before one who flies right at it, never turns its tail to them; and so near that its lanes leave no way between them it holds its fire', () => {
+  for (const at of [new Vector3(0, 0, -700), new Vector3(500, 40, -500), new Vector3(-500, -40, 500)]) {
+    const kit = ray({ at }), { player, projectiles } = kit.sim, to = new Vector3();
+    let near = 0, fired = 0, late = 0, faced = 1, most = 0;
+    attacked(kit, 'drill', { throttle: 1, hands: (boss) => ({ aimDir: boss.flight.position.clone().sub(player.flight.position).normalize(), boost: true }), watch({ boss, act }) {
+      if (act.mode !== 'do' || boss.ai.act !== act) return;
+      const off = to.copy(player.flight.position).sub(boss.flight.position).length();
+      let newest = 0; // the life left of the last bolt fired
+      projectiles.forEachActive((b) => { if (b.kind === 'quill') newest = Math.max(newest, b.life); });
+      most = Math.max(most, newest);
+      if (off >= RAY.drill.passes) faced = Math.min(faced, forwardOf(boss.flight.quaternion, new Vector3()).dot(to) / off);
+      if (off < RAY.drill.passes - 10) near++;
+      if (newest > most - 1.5 * DT) { if (off < RAY.drill.passes - 10) late++; else fired++; }
+    } });
+    assert.ok(faced > 0.4, `its nose ${faced.toFixed(2)} toward them at the least`);
+    assert.ok(fired > 5 && near > 5, `it fired in ${fired} steps from farther off, and was nearer for ${near}`);
+    assert.equal(late, 0, `it fired in ${late} of those`);
+  }
+});
+
+test('its horns are turned on where you will be as they shut, not aside along its own way: they meet one who holds a turn round it', () => {
+  for (const seed of [5, 6, 7]) {
+    const kit = ray({ seed, at: SIDES[0] }), { player } = kit.sim;
+    let aside = null;
+    attacked(kit, 'horns', { throttle: 1, extra: { holds: false }, hands: (boss) => ({ aimDir: new Vector3(0.3, 1, 0.2).cross(player.flight.position.clone().sub(boss.flight.position)).normalize() }), watch({ boss, act }) {
+      if (act.shut && aside === null) aside = forwardOf(boss.flight.quaternion, new Vector3()).angleTo(act.ghost.position.clone().sub(boss.flight.position));
+    } });
+    assert.ok(aside !== null && aside < 0.05, `seed ${seed}: ${aside?.toFixed(3)} rad off`);
+  }
+});
+
+test('an attack it gave up on it has not shown you', () => {
+  const { sim, boss } = ray({ at: new Vector3(0, 0, -1400), stage: 3 }), { ai } = boss;
+  ai.rest = Infinity;
+  sim.step(DT, controls(sim));
+  begin(boss, 'noose', sim.player, 3);
+  ai.last = ['whip', 'shears', 'cross', 'ripple']; // nor does it do a short one meanwhile
+  ai.act.t = 9; // out of patience
+  sim.step(DT, controls(sim));
+  assert.ok(ai.act?.what !== 'noose' && 'noose' in ai.used && !ai.shown.has('noose'));
+  const kit = ray({ at: SIDES[0] });
+  attacked(kit, 'whip');
+  assert.ok(kit.boss.ai.shown.has('whip'));
+});
+
+test('one shown to a wingman it has not shown you; and what it has not shown you it takes sooner, though it has given it up before', () => {
+  const kit = ray({ at: SIDES[0] }), mate = Object.create(kit.sim.player); // someone else, just where you are
+  attacked(kit, 'whip', { seconds: 6, watch({ act }) { act.who = act.mode === 'set' ? mate : act.who; } });
+  assert.ok(kit.boss.ai.last.includes('whip') && !kit.boss.ai.shown.has('whip'));
+  const taken = (unshown) => {
+    let n = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const { sim, boss } = ray({ stage: 3, seed }), { ai } = boss, all = Object.keys(RAY);
+      Object.assign(ai, { rest: 0, used: Object.fromEntries(all.map((what) => [what, -9])), shown: new Set(all.filter((what) => what !== unshown)) });
+      sim.step(DT, controls(sim));
+      if (ai.act?.what === 'cross') n++;
+    }
+    return n;
+  };
+  const seen = taken(null), fresh = taken('cross');
+  assert.ok(fresh > seen + 8, `${fresh} of 40 times, ${seen} once shown`);
+});
+
+test('with a wing off it comes about slower to that side of the way it flies, however far aside its face is', () => {
+  const turned = (lost) => { // flying on ahead (-z), its nose 1.2 rad to its left, it wants to go half way there
+    const { boss } = ray(), { flight: f, ai } = boss;
+    f.velocity.set(0, 0, -170);
+    f.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), 1.2);
+    Object.assign(ai.fly, { pace: 170, turn: 1, slip: 1, face: forwardOf(f.quaternion, new Vector3()) });
+    ai.fly.faced.copy(ai.fly.face);
+    ai.fly.way.set(-Math.sin(0.6), 0, -Math.cos(0.6));
+    ai.lost[lost] = true;
+    flyRay(boss, DT);
+    return Math.atan2(-f.velocity.x, -f.velocity.z);
+  };
+  assert.ok(Math.abs(turned('wingL') / turned('wingR') - 2 / 3) < 0.02, `${turned('wingL')} and ${turned('wingR')}`);
+});
+
+test('what it has not shown you yet in a fight comes sooner: every one of them, held in its last stage, in its first thirteen', () => {
+  let missed = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { sim, boss } = ray({ stage: 3, seed }), came = new Set();
+    let n = 0, last = null;
+    for (let t = 0; t < 180 && n < 13; t += DT) {
+      sim.step(DT, controls(sim, { throttle: 0.5 }));
+      const { act } = boss.ai;
+      if (act && act !== last && act.mode !== 'set') { came.add(act.what); last = act; n++; }
+    }
+    missed += Object.keys(RAY).filter((what) => what !== 'lance' && !came.has(what)).length; // (the lance is for whoever is behind it)
+  }
+  assert.equal(missed, 0, `${missed} of 54 never came`);
 });
 
 test('a wing shot off takes its guns: a ripple of three with none dark; both gone, no noose; both horns, no horns or shears; the tail, no lance or whip', () => {

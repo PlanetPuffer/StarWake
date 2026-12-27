@@ -2092,6 +2092,32 @@ const BY_WALKER = (turn, far, up, high) => ({ call: `(() => {
   gfx.render();
   return sim.walker.id + ' on ' + sim.terrain.plan.biome;
 })()` });
+/** The diving warship fought: your ship held `far` from its middle and `up` over the sea, `turn` degrees round from its bow, looking at a point `high` over its deck and drifting its way, till `sees` (of its attacks `a`, the warship `w`, the `sim`) is so; `strike`, one of its parts ('fore', 'aft' or 'core'), shot out as soon as it can be. */
+const DIVER_FIGHT = (sees, turn, far, up, high, strike = null, wait = 60) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, w = sim.diver, p = sim.player, f = p.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
+  if (!w) return 'FAIL: no warship';
+  const part = { fore: w.houses[0], aft: w.houses[1], core: w.core }['${strike}'];
+  let t = 0;
+  for (; t < ${wait}; t += 1 / 60) {
+    const { position: at } = w.body.flight, { yaw } = w.place, a = yaw + (${turn} * Math.PI) / 180, x = at.x - Math.sin(a) * ${far}, z = at.z - Math.cos(a) * ${far};
+    if (w.mode === 'work' && !w.under) w.takes(w.core, 'player');
+    if (part?.alive && !w.under && (part !== w.core || w.open)) {
+      const to = part.flight.position, from = to.clone().add(new V(0, part.radius + 8, 0));
+      sim.projectiles.spawn({ pos: from, vel: new V(0, -300, 0), damage: 1e5, owner: 'player', life: 0.3, radius: 0.6 });
+    }
+    for (const e of sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
+    p.dmg.hull = p.dmg.hullMax;
+    f.position.set(x, Math.max(w.water + ${up}, sim.terrain.surfaceAt(x, z) + 12), z);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, new V(at.x, w.water + ${high}, at.z), new V(0, 1, 0)));
+    f.velocity.set(0, 0, -80).applyQuaternion(f.quaternion);
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+    if (t > 0.5 && ((a, w) => ${sees})(w.attacks, w)) break;
+  }
+  sw.view.redraw();
+  gfx.render();
+  return w.side + ', ' + w.mode + ', ' + w.stage + ' after ' + t.toFixed(1) + ' s';
+})()` });
 /** The great walker fought: `strike` done to it first (a list of knees to shoot out, its guns from 10 on, or 'core'), then your ship held as BY_WALKER holds it till `sees` (of its attacks `a`, the walker `w`) is so, or `wait` seconds. */
 const WALKER_FIGHT = (strike, sees, turn, far, up, high, wait = 25) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, w = sim.walker, p = sim.player, f = p.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
@@ -5408,6 +5434,41 @@ export const SCENARIOS = {
       ];
     },
   },
+  guardhelp: {
+    describe: "the old guard come to help you, from your seat: as he comes in, beside you with nobody about, in the fight, his star up for you, and leaving; in space and over a planet",
+    sheet: { columns: 5, kb: 700 },
+    steps: ({ side }) => {
+      const at = (changes) => ({ call: `(() => { const sw = starwake; sw.progress.voyage = { heard: 16, done: 4, rank: 8, opened: 0, openedIn: 0, waiting: [] }; sw.progress.relic = 'lamp'; sw.run.voyage = { ...sw.progress.voyage, relic: 'lamp' }; if (!sw.jumpToSector(7, { twist: null, battle: null, capital: null, boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'solo', wing: 0 }, voyage: sw.run.voyage, ${changes} })) return 'FAIL: no sector'; return sw.sim.guardHelp ? 'ok' : 'FAIL: no lamp'; })()` });
+      const come = { call: `(() => { const sw = starwake, s = sw.sim, d = s.player.dmg; s.invincible = true; s.player.flight.throttle = 0.5; for (let i = 0; i < 2000 && !s.guardHelp.carried.lamp.came; i++) { d.hull = d.hullMax * (i % 2 ? 0.2 : 0.6); sw.advance(1 / 60); } for (let i = 0; i < 300 && !s.helper; i++) sw.advance(1 / 60); return s.helper ? 'ok' : 'FAIL: he does not come'; })()` };
+      const each = (more, n) => ({ call: `(() => { const sw = starwake, s = sw.sim, p = s.player, w = s.helper; for (let i = 0; i < ${n}; i++) { ${more}; sw.advance(1 / 60); } return 'ok'; })()` });
+      const alone = 'for (const e of s.enemies) e.alive = false', foe = 's.enemies.find((e) => e.alive && !e.arrive)';
+      const all = (name) => [
+        come, FRAMES(20), { shot: `${name}-1-comes` }, FRAMES(50), { shot: `${name}-2-in` }, each(alone, 400), { shot: `${name}-3-beside` },
+        { call: `(() => { const sw = starwake, s = sw.sim; for (let i = 0; i < 6000 && !${foe}; i++) sw.advance(1 / 60); return ${foe} ? 'ok' : 'FAIL: nobody'; })()` },
+        each(`const e = ${foe}; if (e) { s.guardHelp.youHit(); s.hurtYou.by = e.id; s.hurtYou.at = s.time; p.target = e; } if (!i) w.guarding.wait = 0; if (w) s.hurtYou.at = s.time`, 150), { shot: `${name}-4-post` }, FRAMES(300), { shot: `${name}-5-fight` },
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(6), at('planet: false, sectorSeed: 5'), FRAMES(120), ...all('space'),
+        at('planet: true, sectorSeed: 9'), { call: `(() => { for (let i = 0; i < 12 && starwake.sim.terrain?.plan.biome !== 'rocky'; i++) { for (const on of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(on, { code: 'KeyL' })); starwake.advance(1 / 60); } return starwake.sim.guardHelp && starwake.sim.terrain ? 'ok' : 'FAIL: no lamp over a planet'; })()` }, FRAMES(120), ...all('planet'),
+      ];
+    },
+  },
+  lastwatch: {
+    describe: "the story's fourth sector (--gpu): as you arrive, the old guard before you, his star, his missiles away, beaten, and come in with the beacon lit",
+    steps: ({ side }) => {
+      const open = { call: `(() => { const sw = starwake; if (!sw.jumpToSector(7, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'lastwatch', wing: 0 } })) return 'FAIL: no sector'; sw.sim.invincible = true; return 'ok'; })()` };
+      const by = (r, u, a, more = '') => ({ call: `(() => { const sw = starwake, s = sw.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard') ?? s.wing.find((w) => w.guard), f = s.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+        ${more}; f.position.copy(new V(${r}, ${u}, ${-a}).applyQuaternion(e.flight.quaternion).add(e.flight.position)); f.velocity.set(0, 0, 0); f.throttle = 0; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, e.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(6), open, FRAMES(200), { shot: '1-arrive' },
+        by(9, 5, 24), { shot: '2-near' }, by(0, 3, 22, 'e.guarding.left = 6; e.guarding.open = 1'), FRAMES(3), by(4, 3, 22), { shot: '3-star' }, by(-10, 6, -22), { shot: '4-behind' },
+        FRAMES(500), { shot: '5-fight' }, by(10, 5, 26, 'e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * 0.3'), FRAMES(3), by(-10, 5, 26), { shot: '6-hurt' },
+        by(-12, 4, 20), { call: `(() => { const sw = starwake, s = sw.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard'); for (let i = 0; i < 900 && !(e.guarding.glows > 0.8); i++) sw.advance(1 / 60); return e.guarding.glows > 0.8 ? 'ok' : 'FAIL: no thorns'; })()` }, by(-12, 4, 20), { shot: '6b-thorns' },
+        { call: `(() => { const s = starwake.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard'); s.projectiles.spawn({ pos: e.flight.position.clone().add({ x: 0, y: 7, z: 0 }), vel: e.flight.velocity.clone().add({ x: 0, y: -420, z: 0 }), damage: 1e6, owner: 'player', life: 1, radius: 0.6 }); return 'ok'; })()` },
+        FRAMES(200), by(-10, 5, 26), { shot: '7-voice' }, FRAMES(420), by(-10, 5, 26), { shot: '8-free' }, FRAMES(180), { shot: '9-lit' },
+      ];
+    },
+  },
   standoff: {
     describe: "the story's third sector (--gpu): as you arrive, from the gap with both ships angry and a strike in, one close to firing out of sight, both firing, and won, their guns lowered as they turn away",
     steps: ({ side }) => {
@@ -6583,6 +6644,18 @@ export const SCENARIOS = {
       ].flatMap(([name, ...v]) => [WALKER_FIGHT(...v), { shot: name }]),
     ],
     },
+  diverfight: {
+    describe: "the diving warship: under water, its missiles, a spout, coming up, its guns, its vents open, its steam, a gun house gone, and its end (add --gpu)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...SURFACE('ocean'), { key: 'Tab+Backquote', until: 'starwake.sim.diver', max: 4 }, CALM, { settle: 1 },
+      ...[
+        ['under', 'w.stage === "under" && w.clock > 4', 60, 260, 90, 10], ['rings', 'a.lit.missiles > 0.8 && w.under', 60, 260, 90, 0], ['spout', 'a.spouts[0] && a.spouts[0].t < 0.35 && a.spouts[0].t > 0', 40, 330, 90, 0], ['column', 'a.spouts[0] && a.spouts[0].t < -0.3', 40, 330, 90, 0],
+        ['rising', 'w.stage === "under" && w.clock > 6 && w.depth < 0.45', 60, 230, 70, 10], ['guns', 'w.stage === "guns" && sim.time - Math.max(...w.kicked) < 0.1', 70, 230, 70, 10], ['vents', 'w.stage === "open" && w.lids >= 1 && w.clock > 16', 110, 170, 90, 14], ['steam', 'a.steam && a.steam.t > 0.35', 110, 260, 100, 14],
+        ['house', 'w.stage === "guns" && w.clock > 9', 40, 200, 80, 10, 'fore'], ['breaking', 'w.mode === "dead" && sim.time - w.sunkAt > 3.5', 80, 260, 80, 0, 'core'], ['sinking', 'w.mode === "dead" && sim.time - w.sunkAt > 7', 80, 260, 80, 0], ['oil', 'w.settled', 80, 300, 110, 0],
+      ].flatMap(([name, ...v]) => [DIVER_FIGHT(...v), { shot: name }]),
+    ],
+  },
   keepfight: {
     describe: "the Keep fighting: two of its guns on you, its flak and its ring, its crown's missiles, a gun out, its wheel's lines and its wheel, knees out, its core open and its fire, and its fall (BIOMES as walker; add --gpu)",
     steps: ({ side, sector }) => [

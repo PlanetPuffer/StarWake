@@ -18,6 +18,7 @@ import { ATTACKERS } from './shipkit/vehicles.js';
 import { SMOKE_PITCH } from './shipkit/smokegun.js';
 import { GUN as STARWAKE_GUN } from './shipkit/starwake.js';
 import { mouthAt } from './shipkit/switchblade.js';
+import { MOUTH as OLD_GUARD_GUN } from './shipkit/oldguard.js';
 import { planThrusters } from './thrusters.js';
 import { arsenalPlan } from './warships/arsenal.js';
 import { carrierPlan } from './warships/carrier.js';
@@ -87,6 +88,7 @@ export const ROLE_RADIUS = {
   // The hostile satellites, anchored in space (twice the size they first came at).
   relay: [16, 19], tender: [14, 17],
   beacontender: [TENDER_REACH, TENDER_REACH], // the story's (sim/beacon.js)
+  oldguard: [3.4, 3.4], // and its old guard's (sim/oldguard.js)
   livinghull: [HULL_REACH, HULL_REACH], // and its second (sim/wound.js)
   freighter: [9.5, 10.5], // the distress call's allied freighter
   dropship: [21, 23], burner: [8, 9.5], // the landing force on a Bloom pilot's own ground: the freighter's hull grown and armoured; the rig it sets down
@@ -1326,6 +1328,16 @@ function relayDesign(r) {
   return { design: 'relay', parts, engines: [], guns: [] };
 }
 
+/** The old guard's ship, as the sim has it and as it breaks; it is drawn by shipkit/oldguard.js. `form` 2: the living hull has let go of it. */
+function oldGuardDesign(r, loadout, form = 1) {
+  const parts = [
+    part('hull', 'chamfer', [1, 0.72, 4.6], [0, 0, -0.9], { taper: [0.2, 0.4] }),
+    part('engine', 'cylinder', [1.1, 1.1, 1.3], [0, 0, 1.6], { material: 'dark' }),
+    ...[0.42, -0.25].map((a) => part('wing', 'box', [2.3, 0.1, 1.1], [1.6 * Math.cos(a), 1.6 * Math.sin(a), 0.9], { mirror: true, rot: [0, -0.65, a], material: 'accent' })),
+  ];
+  return { design: `oldguard-${form === 1 ? 'held' : 'free'}`, parts, engines: [[0, 0, 2.2, 0.45]], guns: [[...OLD_GUARD_GUN]], reach: ROLE_RADIUS.oldguard[0] };
+}
+
 /** A mine tender: a squat drum between two rims, a mine rack down each side, and a rack light on top. No guns. */
 function tenderDesign(r) {
   const W = r.range(3, 3.4);
@@ -1908,7 +1920,7 @@ const DESIGNS = {
   battery: [batteryDesign], fieldgun: [fieldGunDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], popup: [popupDesign], flakbattery: [flakBatteryDesign], rocketcarrier: [rocketCarrierDesign], repairrig: [repairRigDesign], smokegun: [smokeGunDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],
   beacontender: [beaconTenderDesign],
-  livinghull: [livingHullDesign],
+  livinghull: [livingHullDesign], oldguard: [oldGuardDesign],
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign], dropship: [dropshipDesign], burner: [burnerDesign],
   station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's
   ovarch: [() => ovarchPlan()], plate: [WARSHIP_PARTS.plate], gland: [WARSHIP_PARTS.gland], // the Ovarch's (gen/warships/ovarch.js)

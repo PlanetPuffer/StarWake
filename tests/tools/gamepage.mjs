@@ -125,6 +125,26 @@ const WALKER = (id, knees, far, sees = 'true', up = 25) => SURFACE('desert', 0, 
   for (let t = 0; !seen(w.attacks); t += 0.05) { if (t > 60) throw new Error('never seen'); held(); sw.advance(0.05); }
   held();
 }`);
+/** Page code: the diving warship in its fight on an ocean, stepped until `there` (page code of `w`, it, and `a`, its attacks) holds, `sunk` first if so, your ship `far` off its side looking at it. */
+const DIVER = (there, far, sunk = false) => SURFACE('ocean', 0, `{
+  for (let k = 0; k < 4 && !sw.sim.diver; k++) {
+    for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+    sw.advance(0.05);
+  }
+  const w = sw.sim.diver, a = w?.attacks;
+  if (!w) throw new Error('no diving warship');
+  sw.sim.invincible = true;
+  for (const e of sw.sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
+  w.takes(w.core, 'player');
+  const held = () => { const { x, z } = w.body.flight.position, turn = w.place.yaw + 1.1; ${FACE(`{ x: x - Math.sin(turn) * ${far}, y: w.water + 70, z: z - Math.cos(turn) * ${far} }`, '{ x, y: w.water + 15, z }')} };
+  let t = 0;
+  for (; t < 90 && !(${there}); t += 0.05) {
+    if (${sunk} && w.open && w.core.alive) { w.core.alive = false; w.down(w.core, 'player'); }
+    held(); sw.advance(0.05);
+  }
+  if (t >= 90) throw new Error('it never came to that');
+  held();
+}`);
 const XYZ = ([x, y, z]) => ({ x, y, z });
 const AT = (arr) => `(${XYZ})(${arr})`;
 /** Page code: your ship \`far\` off the middle of the first capital ship that \`pick\` holds for, looking at its side. */
@@ -274,6 +294,14 @@ const WOUND = (whole) => `if (!sw.jumpToSector(6, { planet: false, twist: null, 
       if (${whole} && !m.won) throw new Error('the wound is not shut');
       for (const e of s.enemies) if (!e.mount) e.alive = false;
       ${FACE('h.position.clone().addScaledVector(out, 170).add(new V(0, 40, 0))', 'h.position')} }`;
+/** Page code: the old guard before the last beacon, 20 off and filling the view, his star full up and the living hull on him alight. */
+const LASTWATCH = `if (!sw.jumpToSector(7, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'lastwatch', wing: 0 } })) throw new Error('no sector');
+      { const e = sw.sim.enemies.find((x) => x.guarding), f = sw.sim.player.flight, V = f.position.constructor; sw.sim.invincible = true; e.holdUntil = Infinity;
+        for (let i = 0; i < 90; i++) { Object.assign(e.guarding, { left: 6, glows: 1 }); f.position.copy(new V(4, 3, -20).applyQuaternion(e.flight.quaternion).add(e.flight.position)); f.velocity.set(0, 0, 0); f.throttle = 0; sw.aim.reset(f.quaternion.clone().setFromRotationMatrix(new sw.gfx.camera.matrix.constructor().lookAt(f.position, e.flight.position, new V(0, 1, 0)))); sw.advance(1 / 60); } }`;
+/** Page code: `RAIDERS` with the old guard come to help you beside you (`here`), or the same without him. */
+const HELPED = (here) => `sw.run.voyage = { heard: 16, done: 4, rank: 8, opened: 0, openedIn: 0, waiting: [], relic: ${here ? "'lamp'" : 'null'} };
+      if (!sw.jumpToSector(8, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 77, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'solo', wing: 0 }, voyage: sw.run.voyage })) throw new Error('no sector');
+      { const s = sw.sim, d = s.player.dmg; s.invincible = true; for (let i = 0; i < 900; i++) { d.hull = d.hullMax * (i % 2 ? 0.2 : 0.6); sw.advance(1 / 60); } if (Boolean(s.helper) !== ${here}) throw new Error('the old guard: ' + Boolean(s.helper)); }`;
 /** Page code: the standoff from its gap, both ships close to firing and a strike in (`fires`: both firing). */
 const STANDOFF = (fires) => `if (!sw.jumpToSector(6, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'standoff', wing: 0 } })) throw new Error('no sector');
     { const s = sw.sim, [a, b] = s.capitals, V = a.flight.position.constructor, mid = a.flight.position.clone().add(b.flight.position).multiplyScalar(0.5), out = b.flight.position.clone().sub(a.flight.position).setY(0).normalize().cross(new V(0, 1, 0));
@@ -320,6 +348,9 @@ export const SCENES = {
   woundwhole: WOUND(true),
   standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them
   standofffires: STANDOFF(true),
+  lastwatch: LASTWATCH, // the story's old guard close to, his star up
+  helped: HELPED(true), // he beside you in a fight; `unhelped`: the same without him
+  unhelped: HELPED(false),
   gate: GATE(), // an ordinary sector's gate open and lit, filling the picture
   menders: MENDERS, // a wreck close by, its drones at your hull
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
@@ -482,6 +513,8 @@ export const SCENES = {
   ovarch: BOSS('ovarch', 290),
   ironmaw: BOSS('ironmaw', 260),
   devilfish: BOSS('devilfish', 330),
+  devilfishguns: `${BOSS('devilfish', 330)} { // all fourteen of its guns lit, their glows between you and it
+    const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'cross', who: sw.sim.player, mode: 'tell', t: 0.7, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.lit.ports.some((k) => k < 0.5)) throw new Error('its guns are not lit'); }`,
   maelstrom: BOSS('maelstrom', 420),
   maelstromnear: BOSS('maelstrom', 170), // close by: its hull and ball at their largest on screen
   maelstrombeams: `${BOSS('maelstrom', 420)} { // a volley of its last stage's burning, twelve beams or more
@@ -642,6 +675,10 @@ export const SCENES = {
   siegedown: WALKER('siege', [0, 2, 4], 150),    // …and on its knees, burning, its core open
   keep: WALKER('keep', [], 210),       // the Keep the same, every gun of it
   keepdown: WALKER('keep', [0, 2, 3], 170), // …and on its knees
+  diver: DIVER("w.stage === 'open' && w.lids >= 1", 190),                     // the diving warship up, its lids open
+  diverrises: DIVER("w.stage === 'under' && w.depth < 0.45", 190), // …coming up out of the boil
+  diverspout: DIVER('a.spouts.some((s) => s.t > 0.1)', 190),                    // …under the sea, a spout going up by you
+  diversinks: DIVER("w.mode === 'dead' && sw.sim.time - w.sunkAt > 4", 190, true), // …its back broken, burning
   gantrybeam: WALKER('gantry', [], 230, 'a.sweep?.t > 0.4'),           // the gantry the same, its beam going across
   gantrypours: WALKER('gantry', [], 55, 'a.curtain?.t > 0.4', -60), // …its curtain coming down before you
   gantrydown: WALKER('gantry', [0, 1, 2], 170), // …and on its knees
