@@ -141,9 +141,9 @@ CHAPTERS_OUT); Tab + O reaches the sector after the living hull. The relic, the 
 
 - **The ships** are the game's own two, armed and held (`holding`), so their guns train on each other by the fleet battle's own
   rules, laid up to fire. Nose to nose no broadside bears by itself: only a lost temper lays one. No rock or wreck within 260 of their line.
-- **Anger** is `cap.anger`. A rogue's hit adds its damage, as in the first sector, over 1,000. *(Ruling: by who fired it: a dart's in full, a
+- **Anger** is `cap.anger`. A rogue's hit adds its damage, as in the first sector, over 1,150. *(Ruling: by who fired it: a dart's in full, a
   gunboat's by half, a frigate's missile six times over. Unweighted, a gunboat did four fifths of all the harm, and shooting darts
-  was worth nothing.)* Unhit for 6 s it cools by 0.012 a second.
+  was worth nothing.)* Unhit for 6 s it cools by 0.006 a second.
 - **Your own shots** stop on the hull and anger nobody, nor do your mates' *(as designed)*.
 - **The clock** is 2:30 from the first step, the 12 quiet seconds in it: strikes at 0:12, 0:45, 1:20 and 1:55 *(Ruling: a defend's length)*.
   From sector 8 a strike has one dart more, two from 11, three from 14.
