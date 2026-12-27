@@ -124,8 +124,8 @@ const FIELD = (down = 0) => SURFACE('desert', 0, `{
     sw.advance(1 / 60);
   }
 }`);
-/** Page code: great walker `id` in its fight on a desert, `knees` of its knees out, your ship `far` from its middle looking at it. */
-const WALKER = (id, knees, far) => SURFACE('desert', 0, `{
+/** Page code: great walker `id` in its fight on a desert, `knees` of its knees out, your ship `far` from its middle looking at it, `up` over that, till `sees` of its attacks `a` is so. */
+const WALKER = (id, knees, far, sees = 'true', up = 25) => SURFACE('desert', 0, `{
   for (let k = 0; k < 4 && sw.sim.walker?.id !== '${id}'; k++) {
     for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
     sw.advance(0.05);
@@ -136,8 +136,10 @@ const WALKER = (id, knees, far) => SURFACE('desert', 0, `{
   for (const e of sw.sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
   w.takes(w.core, 'player');
   for (const k of ${JSON.stringify(knees)}) { w.knees[k].alive = false; w.down(w.knees[k], 'player'); }
-  const held = () => { const [wx, wy, wz] = w.gait.pos, turn = w.gait.yaw + 0.9; ${FACE(`{ x: wx - Math.sin(turn) * ${far}, y: wy + 25, z: wz - Math.cos(turn) * ${far} }`, '{ x: wx, y: wy, z: wz }')} };
+  const held = () => { const [wx, wy, wz] = w.gait.pos, turn = w.gait.yaw + 0.9; ${FACE(`{ x: wx - Math.sin(turn) * ${far}, y: wy + ${up}, z: wz - Math.cos(turn) * ${far} }`, '{ x: wx, y: wy, z: wz }')} };
   for (let t = 0; t < 6; t += 0.1) { held(); sw.advance(0.1); }
+  const seen = (a) => ${sees};
+  for (let t = 0; !seen(w.attacks); t += 0.05) { if (t > 60) throw new Error('never seen'); held(); sw.advance(0.05); }
   held();
 }`);
 const XYZ = ([x, y, z]) => ({ x, y, z });
@@ -653,6 +655,9 @@ export const SCENES = {
   siegedown: WALKER('siege', [0, 2, 4], 150),    // …and on its knees, burning, its core open
   keep: WALKER('keep', [], 210),       // the Keep the same, every gun of it
   keepdown: WALKER('keep', [0, 2, 3], 170), // …and on its knees
+  gantrybeam: WALKER('gantry', [], 230, 'a.sweep?.t > 0.4'),           // the gantry the same, its beam going across
+  gantrypours: WALKER('gantry', [], 55, 'a.curtain?.t > 0.4', -60), // …its curtain coming down before you
+  gantrydown: WALKER('gantry', [0, 1, 2], 170), // …and on its knees
   warship: LANDMARK('ocean', 'warship', 31676, 150, 55, 45),
   needles: LANDMARK('ocean', 'needles', 23757, 170, 120, 130),
   dish: LANDMARK('rocky', 'dish', 31676, 190, 190, 60),

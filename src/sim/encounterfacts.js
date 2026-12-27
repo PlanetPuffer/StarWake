@@ -280,8 +280,8 @@ const ENTRIES = {
   },
   walkercore: { // a great walker, by the part whose end is its own (see walkerfight.js)
     name: 'Great walker',
-    description: "A machine of war that walks its own beat, never your target: it leaves you alone until you hit it or fly too close. The siege gun, on six legs, kills from far off, with a great shell down a red line and a cone of shot nearer in. The Keep, on five, has no front: two of its five guns are on you wherever you go, and they find you for its flak, which bursts where you are heading, and for the missiles from its crown; and once a knee is gone all its guns swing round together. Both stamp when you fly low and have missiles for whoever is over them.",
-    tip: "Any three knees bring it down and open its core: strike there, and pull off when it glows white. Turn off the siege gun's red line once it stops moving. Never settle into one turn round the Keep. Shoot out two of its guns side by side and the leg between them goes too, and that side stays quiet until it has slowly turned: come back in there. Fly far off and either goes back to its work.",
+    description: "A machine of war that walks its own beat, never your target: it leaves you alone until you hit it or fly too close. The siege gun, on six legs, kills from far off, with a great shell down a red line and a cone of shot nearer in. The Keep, on five, has no front: two of its five guns are on you wherever you go, and they find you for its flak, which bursts where you are heading, and for the missiles from its crown; and once a knee is gone all its guns swing round together. The gantry, a bridge on four legs, sweeps a beam across your path at your own height, and back again for each knee gone; it has ten rockets for whoever is before it and a curtain of fire under its belly. All of them stamp when you fly low and have missiles for whoever is over them.",
+    tip: "Any three knees bring it down and open its core: strike there, and pull off when it glows white. Turn off the siege gun's red line once it stops moving. Never settle into one turn round the Keep. Shoot out two of its guns side by side and the leg between them goes too, and that side stays quiet until it has slowly turned: come back in there. Climb or dive when the gantry's red line stops: the dashes run the way the beam will go, level with you. Its beam gun can be shot out, low, from before or behind. Fly far off and any of them goes back to its work.",
   },
   carrier: {
     name: 'Carrier', description: 'A command ship with a flight deck, an island aft and a hangar bay in each quarter, that runs past you on long straight legs and comes about level for the next. Deck guns guard it first, and the fighters standing on its deck roll to the catapults and take off two at a time. Hurt, its fore deck is torn off: it lies side-on to you and its bays open. Nearly broken, the shutters drop from its bridge, and it opens the range and scrambles its reserve from hatches in its belly, an elite among them. Flak guns on its hull burst shells where you are heading. Deeper in, mines drop from its keel and escorts guard its bays.',
@@ -421,7 +421,7 @@ const ENTRIES = {
   bridge: { name: 'Bridge', description: 'The glass of its bridge, bare once the last shutters drop. It never breaks: what you land on it hurts the hull half as much again.' },
   core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
   walkerknee: { name: 'Knee', description: `A joint of its legs, with a lit lamp. Any ${countWords(KNEES_TO_OPEN)} gone, in any order, bring it down and open its core. Each one gone, its attacks come closer together.` },
-  walkergun: { name: 'Gun', description: `One of the Keep's five. Where none of them points, its flak and its missiles cannot find you either, until it has slowly turned. Shot out, a gun goes up with its shells and breaks half of each knee beside it: two side by side bring down the leg between. It pays nothing itself, and leaves a gap when all of them swing round.` },
+  walkergun: { name: "The Keep's gun", description: `One of its five. Where none of them points, its flak and its missiles cannot find you either, until it has slowly turned. Shot out, a gun goes up with its shells and breaks half of each knee beside it: two side by side bring down the leg between. It pays nothing itself, and leaves a gap when all of them swing round.` },
 };
 
 /** An encounter's (or a part's) name alone, for a line drawn every frame: none of encounterFacts' work. */
@@ -647,8 +647,14 @@ const PARTS_OF = Object.freeze({
   }),
 });
 
+/** The gantry's own of the role its guns share with the Keep's (`walkergun`). */
+const GANTRY_GUNS = Object.freeze([
+  { name: "The gantry's beam gun", description: 'It hangs from a rail under the bridge, and slides to the end its sweep will begin from. Shot out, the beam comes no more, and its charge runs up the rail and breaks half of both knees at the end it was at. With it gone the hatches on its back send missiles far off too.' },
+  { name: "The gantry's turret", description: 'One at each end of its bridge, over a pair of knees. Shot out, its shells go up and break half of both.' },
+]);
+
 function partsOf(id) {
-  if (id === 'walkercore') return ['walkerknee', 'walkergun'].map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
+  if (id === 'walkercore') return [['walkerknee'], ['walkergun'], ...GANTRY_GUNS.map((entry) => ['walkergun', entry])].map(([role, entry = ENTRIES[role]]) => ({ role, ...entry, weaknesses: weaknessesOf(ROLE_STATS[role]) }));
   const { shatter, bodies, plating: hide } = ROLE_STATS[id] ?? {}, ships = shatter?.into ?? (bodies ? [bodies.into] : []), plating = hide?.into;
   const roles = [...new Set(id === CRESCENT_PLAN.design ? CRESCENT_PLAN.parts.map((p) => PART_ROLES[p.kind]) : Object.hasOwn(CRUISER_PLANS, id) ? CRUISER_PLANS[id].parts.map((p) => NAVY_ROLES[p.kind]) : bossParts(planOf(id), 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], ...PARTS_OF[id]?.[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));

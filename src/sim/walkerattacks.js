@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { aimAt, mouthOf, raiseFoot } from '../gen/walkergait.js';
 import { curveAhead, leadTarget, readTurn } from './ai.js';
 import { GREAT_GUN, greatGun } from './walkergreatgun.js';
+import { GANTRY, gantrysOwn } from './walkergantry.js';
 import { KEEP, keepsOwn } from './walkerkeep.js';
 import { markFor, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
 import { hypot2 } from './hypot.js';
@@ -14,9 +15,9 @@ const DEG = Math.PI / 180;
 /** Its rests go by this share faster for each of its parts broken, up to KNEES_TO_OPEN of them. */
 export const QUICKER = 0.2;
 /** What only one of them does, by walker: its attacks' table and what works them, given createAttacks' `kit`. */
-const OWN = { siege: { table: GREAT_GUN, make: greatGun }, keep: { table: KEEP, make: keepsOwn }, gantry: { table: { guns: GREAT_GUN.guns }, make: () => ({}) } }; // (the gantry's own are to come)
-/** What a body's own part says where it has nothing of its own: `step(dt, broken)` it, `follow(dt)` whom it is turned to, `mark()` whom its own attacks under way are for, `off(f)` how far round it must turn for `f`, `haste()` how many times its own pace it turns at, `still()` that it may not now, `busy()` that its turrets are not free, `end()` it. */
-const PLAIN = { step() {}, follow() {}, mark: () => null, haste: () => 1, still: () => false, busy: () => false, end() {} };
+const OWN = { siege: { table: GREAT_GUN, make: greatGun }, keep: { table: KEEP, make: keepsOwn }, gantry: { table: GANTRY, make: gantrysOwn } };
+/** What a body's own part says where it has nothing of its own: `step(dt, broken)` it, `follow(dt)` whom it is turned to, `mark()` whom its own attacks under way are for, `off(f)` how far round it must turn for `f`, `missile(M)` how hard one of its missiles hits, `haste()` how many times its own pace it turns at, `still()` that it may not now, `busy()` that its turrets are not free, `end()` it. */
+const PLAIN = { missile: (M) => M.damage, step() {}, follow() {}, mark: () => null, haste: () => 1, still: () => false, busy: () => false, end() {} };
 const SHARED = {
   stamp: { to: 120, low: 95, rest: 6, warn: 1.3, reach: 150, speed: 130, damage: 24 },
   missiles: { to: 1500, rest: 7, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 3 },
@@ -29,9 +30,9 @@ const SHARED = {
  *   it from is out of reach of all of it. They fly as every enemy's do, or as fast as brings them there `within` so long;
  *   `beyond` that far, where its turrets hardly reach, `more` pairs together, and begun a little under the gun's lift (UNDER).
  * - `vents`: its core, once it is open: fire `reach` round for `lasts`.
- * - the rest are one's own: walkergreatgun.js, walkerkeep.js.
+ * - the rest are one's own: walkergreatgun.js, walkerkeep.js, walkergantry.js.
  */
-export const ATTACKS = Object.freeze(Object.fromEntries(Object.entries(OWN).map(([id, { table }]) => [id, Object.freeze(Object.fromEntries(Object.entries({ ...table, ...SHARED }).map(([k, v]) => [k, Object.freeze({ ...v })])))])));
+export const ATTACKS = Object.freeze(Object.fromEntries(Object.entries(OWN).map(([id, { table }]) => [id, Object.freeze(Object.fromEntries(Object.entries({ ...table, ...SHARED, ...table }).map(([k, v]) => [k, Object.freeze({ ...v })])))])));
 /** Woken, each has this much of its rest behind it. */
 const READY = 0.6;
 const SWINGS = 2.6;            // its turrets swing this fast (radians a second)
@@ -61,6 +62,7 @@ export function createAttacks(w, io) {
     vent: null,    // its core's fire: { t, met }
     pair: burst.pair, // the turrets that are lit or firing
     prey: null,    // the ship it turns to
+    blind: () => false, // whether it has a side with no gun
     begin, step, end,
     still: () => own.still(),  // it turns no further
     haste: () => own.haste(),
@@ -228,7 +230,7 @@ export function createAttacks(w, io) {
       for (let k = 0; k < pairs; k++) for (const [x, y, z] of plan.hatches) {
         _from.set(body.x + m[0] * x + m[1] * y + m[2] * z, body.y + m[3] * x + m[4] * y + m[5] * z, body.z + m[6] * x + m[7] * y + m[8] * z);
         _way.set(m[1], m[4], m[7]);
-        io.missile(_from.addScaledVector(_way, 6 + 12 * k), _way, M.damage, who, far / M.within);
+        io.missile(_from.addScaledVector(_way, 6 + 12 * k), _way, own.missile(M), who, far / M.within);
       }
       io.tell('fired', _from, null, { gun: 'missiles', way: _way.clone() });
     }
