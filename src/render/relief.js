@@ -98,6 +98,7 @@ function growing(color, [low]) {
   return new THREE.Color(...color).lerp(own, red);
 }
 
+const LAND = 0.24; // how much of the sun the lit land throws back at what stands on it
 export function reliefUniforms({ biome, wind, ground }) {
   const d = RELIEF[biome], { cover } = d, tone = cover.grows ? growing(cover.color, ground) : new THREE.Color(...cover.color);
   return {
@@ -105,7 +106,7 @@ export function reliefUniforms({ biome, wind, ground }) {
     uRough: { value: new THREE.Vector4(d.soft, d.rock, d.line, d.level) }, uRockTint: { value: new THREE.Color(...d.tint) },
     uCover: { value: new THREE.Vector4(tone.r, tone.g, tone.b, cover.strength) }, uCoverShare: { value: cover.share },
     uCracks: { value: new THREE.Vector4(...d.cracks.color, d.cracks.strength) }, uFill: { value: d.fill }, uBeds: { value: new THREE.Vector2(...d.beds) },
-    uDrift: { value: new THREE.Vector4(Math.cos(wind), Math.sin(wind), ...d.drift) }, uShine: { value: new THREE.Vector3(...d.shine) },
+    uLand: { value: new THREE.Color(ground[0]).lerp(new THREE.Color(ground[1]), 0.5).lerp(new THREE.Color(0xffffff), 0.25).multiplyScalar(LAND) }, uDrift: { value: new THREE.Vector4(Math.cos(wind), Math.sin(wind), ...d.drift) }, uShine: { value: new THREE.Vector3(...d.shine) },
   };
 }
 
@@ -135,12 +136,12 @@ vec4 lookTurned(sampler2D map, vec3 p, mat2 way, float scale) {
 }
 #define LOOK(map, at, axes, scale) textureGrad(map, (at).axes / (scale), alongX.axes / (scale), alongY.axes / (scale))
 ${FILL_GLSL}
-// n the leant normal and v the way to the camera, both in view space.
-vec3 shine(vec3 n, vec3 v) {
+// n the leant normal and v the way to the camera, both in view space; shade how deep in a shadow it is.
+vec3 shine(vec3 n, vec3 v, float shade) {
   vec3 back = vec3(0.0);
 #if NUM_DIR_LIGHTS > 0
   float s = max(dot(reflect(-v, n), directionalLights[0].direction), 0.0);
-  back += directionalLights[0].color * (0.5 * pow(s, 60.0) + 0.12 * pow(s, 9.0));
+  back += (1.0 - shade) * directionalLights[0].color * (0.5 * pow(s, 60.0) + 0.12 * pow(s, 9.0));
 #endif
 #ifdef USE_FOG
   back += fogColor * 0.7 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
@@ -149,6 +150,21 @@ vec3 shine(vec3 n, vec3 v) {
 }
 `;
 export const RELIEF_PARS = /* glsl */ `
+uniform vec3 uLand;
+// What lights the ground where the sun does not: the sky, most on what looks up into it, and the sunlit land round about, on
+// what looks away from the sun and down, in the land's own colour. Each stone and bed of it has its own share of both, so that
+// a face in the shade has as much to see as one in the sun. n the leant normal, in view space.
+vec3 thrownBack(vec3 colour, vec3 n, float share, float shade) {
+#if NUM_DIR_LIGHTS > 0
+  vec3 sun = directionalLights[0].direction * mat3(viewMatrix), w = n * mat3(viewMatrix);
+  float dark = 1.0 - (1.0 - shade) * smoothstep(-0.05, 0.3, dot(w, sun));
+  vec3 lean = normalize(w - 1.8 * bump); // the shade is soft: what leans in it is drawn steeper than it is
+  float sky = 0.95 + 1.1 * (lean.y - vDetailNormal.y) - 0.35 * shade * max(0.0, vDetailNormal.y), land = 0.5 - 0.5 * dot(lean.xz, normalize(sun.xz)) - 0.25 * lean.y;
+  return skyFill(colour, share * mix(1.0, sky, dark)) + colour * uLand * directionalLights[0].color * (dark * max(0.0, 1.5 * land - 0.2) * sun.y);
+#else
+  return skyFill(colour, share);
+#endif
+}
 uniform vec4 uRough;
 uniform vec3 uRockTint;
 uniform vec4 uCover;

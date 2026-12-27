@@ -2,8 +2,10 @@
 // grazing angle, a glint of the sun on it, and the radial fog, measured per pixel as the ground's is (see fog.js).
 import * as THREE from 'three';
 import { radialFog } from './fog.js';
+import { SHADE_GLSL } from './groundshade.js';
 
 const DEEP = 0x0e3a63; // the colour looking straight down…
+const DIM = 0.42;      // how much of its colour a shadow takes
 const CLEAR = 0.72;    // …through water this opaque, so the shallows show; at a grazing angle it is opaque
 
 const VERTEX = /* glsl */ `
@@ -17,12 +19,13 @@ const VERTEX = /* glsl */ `
     #include <fog_vertex>
   }`;
 
-const FRAGMENT = /* glsl */ `
+const FRAGMENT = (shaded) => /* glsl */ `
   uniform float uTime, uFine;
   uniform vec3 uSunDir, uSunColor, uHorizon, uDeep;
   varying vec3 vWorld;
   #include <fog_pars_fragment>
 
+  ${shaded ? SHADE_GLSL : ''}
   float whash(vec2 p) {
     p = fract(p * vec2(0.3183099, 0.3678794) + 0.1);
     p *= 17.0;
@@ -55,7 +58,10 @@ const FRAGMENT = /* glsl */ `
     float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 5.0);
     vec3 col = mix(uDeep, uHorizon, fresnel);
     float sun = max(dot(reflect(-view, n), uSunDir), 0.0);
-    col += uSunColor * (pow(sun, 600.0) * 3.0 + pow(sun, 40.0) * 0.12);
+    float lit = 1.0;
+    ${shaded ? `if (shadeShows(vWorld)) lit -= shadeAt(vWorld + vec3(3.0 * n.x, 0.0, 3.0 * n.z), vec3(0.0));` : ''}
+    col *= 1.0 - ${DIM} * (1.0 - lit);
+    col += lit * uSunColor * (pow(sun, 600.0) * 3.0 + pow(sun, 40.0) * 0.12);
     gl_FragColor = vec4(col, mix(${CLEAR.toFixed(2)}, 1.0, fresnel));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -64,16 +70,16 @@ const FRAGMENT = /* glsl */ `
 
 /**
  * The sea's material under a sky of `horizon` colour and a sun along `sunDir` of `sunColor`: `setTime(seconds)`
- * moves the ripples, `setQuality(quality)` drops the finest at 'low', by uniform.
+ * moves the ripples, `setQuality(quality)` drops the finest at 'low', by uniform. `shade`: the land's shadows, laid on it too (groundshade.js), or null.
  */
-export function createWater({ horizon, sunDir, sunColor }) {
+export function createWater({ horizon, sunDir, sunColor, shade = null }) {
   const material = radialFog(new THREE.ShaderMaterial({
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uTime: { value: 0 }, uFine: { value: 1 },
-      uSunDir: { value: sunDir }, uSunColor: { value: sunColor }, uHorizon: { value: horizon }, uDeep: { value: new THREE.Color(DEEP) },
+      uSunDir: { value: sunDir }, uSunColor: { value: sunColor }, uHorizon: { value: horizon }, uDeep: { value: new THREE.Color(DEEP) }, ...shade?.uniforms,
     },
-    vertexShader: VERTEX, fragmentShader: FRAGMENT, fog: true, transparent: true,
+    vertexShader: VERTEX, fragmentShader: FRAGMENT(shade !== null), fog: true, transparent: true,
   }));
   return {
     material,

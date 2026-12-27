@@ -2,13 +2,14 @@
 
 Asked for by the owner, 26 December 2026: "Can we make it more detailed in anyway? I'm talking about once we go into a planet."
 Shown the trial, the owner said the same day: "Agreed on the planets. Make it feel somewhat livelier? Right now they all feel like
-dead rocks." **Steps 1, 3 and 4 and the city's streets are built** (branch `planets-ground`; see Built, at the end). The shadows (2)
-wait for the moving sun, the life is branch `planets-life`, and each planet's own (5) is not started. What follows down to Built is
+dead rocks." **Steps 1 to 4 and the city's streets are built** (branches `planets-ground` and `planets-shadows`; see Built, at the end).
+The life is branch `planets-life`, and each planet's own (5) is not started. What follows down to Built is
 the plan as it was agreed, with the trial's figures; the trial itself is `origin/planets-look`.
 
 - `1-planets-today.jpg`: every planet as it is, and Cairn to hold them against.
 - `2-before-and-after.jpg`: the same places before and after, six planets.
 - `3-built.jpg`: all seven grounds before and after, as built.
+- `shadows.mjs`: the shadows, a planet at a time, and a great walker (`npm run film -- docs/mockups/planets-touch-up/shadows.mjs <out>`; the same options).
 - `film.mjs`: every ground flown low and up to a target (`npm run film -- docs/mockups/planets-touch-up/film.mjs <out>`; `--html <build> --words Today` for another build).
 - `npm run shot -- grounds --gpu` takes every planet from the same five places (`GROUNDS=rocky,ice`, `VIEWS=low,fight` for some).
 
@@ -107,3 +108,30 @@ What was ruled:
 Milliseconds a frame on High, before and after, other builds at work: rocky 6.4 and 6.4, ice 6.0 and 6.4, desert 7.1 and 7.2, lava 6.1
 and 6.2, ocean 7.5 and 7.7, alien 6.5 and 6.6, city 7.4 and 7.9, a full site 7.0 and 7.3. Low is within 0.2. A planet takes 2 to 21 ms
 more to load.
+
+### The shadows (step 2, PR `planets-shadows`)
+
+`src/render/groundshade.js` (the shadows and what wears them), `shadowcasters.js` (what throws one besides the land); small calls in
+`surface.js`, `view.js`, `sites.js`, `convoy.js`, `water.js`; the light in the shade in `relief.js` and `grounddetail.js`.
+
+- **No shadow map.** The trial's was drawn again whole every 90 units flown, and each pixel looked at it many times over. Here a
+  picture from straight above holds how high the land and all on it stands, and a second holds how high the shadow reaches over each
+  place, walked out toward the sun once. A pixel looks once: it is in the shade if it lies lower than that.
+- **The pictures lie still in the world**, in tiles as big as the ground's chunks, 1.25 units a pixel, out past the haze's end. A tile
+  is drawn when its chunk is made or when something on it falls, two of each picture a frame at most, the nearest first. So nothing
+  crawls as you fly, no frame draws them all, and hovering or flying over ground already drawn costs nothing but the look.
+- **Edges soften with distance** from what throws them: the sun is taken as a little wide.
+- **What it cannot do:** an arch or an overhang shades all the ground under it, as if it were solid to the foot. A shadow is 640 units
+  long at the most (none here is longer but the highest peaks' under the lowest sun).
+- **Your ship's** is its own outline laid down along the sun, true in place, but it grows with height (to 2.2 times at 100 up) and fades out by 420:
+  true in size it would be a speck. With the sun high or before you it falls under or behind you, out of sight, as it would.
+- **Walkers and vehicles on the move** are thick lines in a small picture of their own, drawn each frame; read by every pixel in turn they cost
+  1.1 ms beside a walker, this way 0.4. Ground targets and buildings stand in the land's picture until they fall.
+- **On the sea too** (island, stack and ship), which the plan did not ask: it is most of what you see on an ocean.
+- **Not shaded:** ships, ground targets, buildings and landmarks themselves, so a foe is as bright in a mesa's shade as out of it; the
+  loose life's own shadows (`planetlife/herds.js`) stay as they are.
+- **The light in the shade** was the sky's alone, the same on every face: one flat colour. It now comes from the sky, most on what looks
+  up, and from the sunlit land round about, on what looks away from the sun, each stone and bed taking its own share; and the sky's
+  is less where something stands over the ground.
+- **A moving sun, later:** only the second picture knows the sun. Its tiles would be drawn again in turn, nearest first, as the sun
+  moves; the heights stay. `sunDir` is read as the shade is made, so it would need a way to say it has moved, and your ship's shadow a dusk to fade by.

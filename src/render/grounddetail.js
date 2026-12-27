@@ -199,6 +199,7 @@ float dnoise(vec3 x) {
     f.z);
 }
 
+float inShade = 0.0;         // how deep in a shadow this is: groundshade.js's to say
 vec3 crackGlow = vec3(0.0); // set by groundDetail, added to the emissive light
 float footprint;           // the ground one pixel covers here, in units, set by groundDetail
 
@@ -398,11 +399,18 @@ groundDetail${fires ? ' that burns' : ''}`;
     f = patch(f, '#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = groundDetail(diffuseColor.rgb, vDetailPos, normalize(vDetailNormal));'
       + (fires ? '\n\tdiffuseColor.rgb = scorched(diffuseColor.rgb, vDetailPos);' : ''));
     f = patch(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += crackGlow;');
-    if (worn) f = patch(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-	if (uFine > 0.5) normal = normalize(normal - mat3(viewMatrix) * bump);
-	// Most on the faces, which are what stands in the shade: the level always has the sun, and targets stand out from it.
-	totalEmissiveRadiance += skyFill(diffuseColor.rgb, uFill * (1.1 - 0.35 * vDetailNormal.y));
-	if (uFine > 0.5 && gloss > 0.0) totalEmissiveRadiance += shine(normal, normalize(vViewPosition));`);
+    if (worn) {
+      f = patch(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tif (uFine > 0.5) normal = normalize(normal - mat3(viewMatrix) * bump);');
+      // Most on the faces, which are what stands in the shade: the level nearly always has the sun, and targets stand out from it.
+      f = patch(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>
+	float fill = uFill * (1.1 - 0.35 * vDetailNormal.y);
+#ifdef WILD
+	if (uFine > 0.5) totalEmissiveRadiance += thrownBack(diffuseColor.rgb, normal, fill, inShade);
+	else
+#endif
+	totalEmissiveRadiance += skyFill(diffuseColor.rgb, fill);
+	if (uFine > 0.5 && gloss > 0.0) totalEmissiveRadiance += shine(normal, normalize(vViewPosition), inShade);`);
+    }
     shader.fragmentShader = f;
   };
   return {
