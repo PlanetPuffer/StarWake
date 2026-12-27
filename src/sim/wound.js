@@ -1,6 +1,6 @@
 // The second chapter's sector, "The wound" (the story design, "The five sectors"): a piece of the Starwake's own hull
 // drifts in open space, torn open and still alive, and its drones shut the wound plate by plate for DEFEND_TIME while
-// rogues come to cut it up, a Reaver with the last of them. It is a defend (defend.js), the hull in the station's place and
+// rogues come to cut it up, a Reaver half way: badly hurt, it is torn open again. It is a defend (defend.js), the hull in the station's place and
 // the wound its clock, flown by a pilot of any side or none. All of its own is here: the plan, where you start, its drones
 // mending you and yours beside it, and what comes once it is whole. Its card on the route is storycard.js's.
 import { Vector3 } from 'three';

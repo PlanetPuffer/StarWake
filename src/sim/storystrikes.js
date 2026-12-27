@@ -1,6 +1,6 @@
 // The strikes of the story's first two sectors (beacon.js, wound.js), written out and not drawn as a wave is, so that each
 // plays the same fight whoever flies it: what comes, from which sides, and who it is for. Of each group so many `hunt`: they
-// come for you and yours. The rest are sent at what you guard and stay on it, but that one you hit turns on you for a
+// come for you (the standoff's for whoever of yours is near). The rest are sent at what you guard and stay on it, but that one you hit turns on you for a
 // while (`provoke`, the standoff's rogues too: standoff.js). The world's escort and defend directors bring them in.
 import { gunsAtSector, planKit } from './kits.js';
 

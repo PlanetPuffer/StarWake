@@ -63,7 +63,7 @@ export const STRIKE_RANGE = Object.freeze([650, 780]);
  * waveScale's, which is for waves fought to the end: here a mate who shoots one down spares the ships its fire, as you
  * do.) An object, as ANGER.
  */
-export const GROWS = { from: 5, darts: 0.15, most: 3, mate: 0.15 };
+export const GROWS = { from: 5, darts: 0.15, most: 3, mate: 0.05 };
 
 /** Lost, the other ship answers the first this long after it, and each fires again every VOLLEY_EVERY (s). */
 export const ANSWERS = 1.4, VOLLEY_EVERY = 9;

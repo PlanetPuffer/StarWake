@@ -93,6 +93,7 @@ test('sitting out loses it: nobody else stops the strikes', () => {
     const sim = standoffSim({ seed, side: null });
     fly(sim, (s) => s.mission.done);
     assert.equal(sim.mission.won, false, `seed ${seed}`);
+    assert.ok(sim.mission.elapsed < HOLD_TIME - 10, `seed ${seed}: at ${sim.mission.elapsed.toFixed(0)}`);
   }
 });
 

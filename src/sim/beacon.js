@@ -1,7 +1,7 @@
 // The first chapter's sector, "The first beacon" (the story design, "The five sectors"): an old machine, the beacon
 // tender, crosses open space to a dead gate beacon and docks at its foot; the reactor starts, lights climb the tower for
-// LIGHT_TIME, and it fires: the sector is won and the gate opens beside it. Rogues come for the tender all the way, the
-// last of them as it docks. It is an escort of one (escort.js), and all of its own is here: the plan, where the beacon
+// LIGHT_TIME, and it fires: the sector is won and the gate opens beside it. Rogues come for the tender all the way,
+// as it docks and as the lights climb, which stop while it is under fire. It is an escort of one (escort.js), and all of its own is here: the plan, where the beacon
 // and its gate stand, and what happens once the tender is there. The world flies and hurts the tender on the convoy's
 // chassis; the frame settles it (objectives.js). Whether the chapter waits for it is voyage.js's, its card on the route storycard.js's.
 import { Matrix4, Quaternion, Vector3 } from 'three';

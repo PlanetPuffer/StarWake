@@ -116,3 +116,38 @@ test('the hull badly hurt, the wound is cut open again, twice and no more', () =
   assert.equal(typed(hurtTo(0.3), 'woundTorn').length, 1);
   assert.equal(typed(hurtTo(0.1), 'woundTorn').length, 0);
 });
+
+test('whatever world or star lies beside the road, every ship of every strike comes', () => {
+  for (let seed = 1; seed <= 14; seed++) {
+    const sim = sectorOf({ chapter: 1, number: 3, seed }), m = sim.mission, planned = count(m.attacks), seen = new Set();
+    sim.invincible = true;
+    for (let t = 0; t < 200 && !m.done; t += DT) {
+      const { dmg } = sim.freighters[0];
+      Object.assign(dmg, { hull: dmg.hullMax, shield: dmg.shieldMax });
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      for (const e of sim.enemies) if (e.attacker) { seen.add(e.id); e.alive = false; }
+    }
+    assert.equal(seen.size, planned, `seed ${seed}`);
+  }
+});
+
+test('one a rider has turned to your side leaves the tender and you alone, though it was sent at one of you', () => {
+  const sim = sectorOf({ chapter: 1, number: 3, seed: 4 });
+  sim.invincible = true;
+  step(sim, 21);
+  const rogues = sim.enemies.filter((e) => e.attacker), turned = [rogues.find((e) => e.raids === sim.player), rogues.find((e) => e.raids === sim.freighters[0])];
+  for (const e of turned) Object.assign(e, { side: sim.player.side, friendly: true });
+  step(sim, 3);
+  for (const e of turned) assert.ok(e.ai.quarry !== sim.player && e.ai.quarry !== sim.freighters[0], e.role);
+});
+
+test('a frigate that hunts you keeps the distance any frigate does; one sent at the tender comes in close', () => {
+  const sim = sectorOf({ chapter: 1, number: 3, seed: 2 });
+  sim.invincible = true;
+  step(sim, 10, calm);
+  const [frigate] = sim.spawnGroup('frigate', sim.player.flight.position.clone().setX(sim.player.flight.position.x + 420), 1, undefined, undefined, { side: 'rogue' });
+  frigate.raids = sim.player;
+  step(sim, 12, () => { sim.player.flight.velocity.set(0, 0, 0); });
+  assert.ok(frigate.flight.position.distanceTo(sim.player.flight.position) > 280, `${frigate.flight.position.distanceTo(sim.player.flight.position).toFixed(0)}`);
+});
