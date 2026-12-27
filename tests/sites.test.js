@@ -273,6 +273,7 @@ test('guards never displace targets, pieces or flak', () => {
 
 test("a structure's spheres fill its footprint and height, and the destructible kinds pay", () => {
   for (const [kind, k] of Object.entries(STRUCTURES)) {
+    if (k.afloat) continue; // (no site's: gasfloats.test.js)
     const spheres = structureSpheres({ kind, x: 10, z: -20, yaw: 0.7 }, 5);
     assert.ok(spheres.length > 0, kind);
     const top = Math.max(...spheres.map((s) => s.pos[1] + s.radius)), reach = Math.max(...spheres.map((s) => Math.hypot(s.pos[0] - 10, s.pos[2] + 20) + s.radius));

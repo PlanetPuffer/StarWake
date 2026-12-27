@@ -1645,6 +1645,11 @@ export function createSim({
       e.up = up;
       return e;
     },
+    /** A float of `kind` (gen/gasfloats.js) over a gas giant's cloud at (x, z), by itself: for the encounters show. */
+    placeFloat(kind, x, z) {
+      floats.add({ kind, x, y: 60, z, yaw: 0.6, phase: 0 });
+      floats.step(sim.time, 0);
+    },
     /**
      * Structure `kind` standing on the ground at (x, z), turned `yaw`, on the site whose pad it stands on, else on a
      * site of its own (a camp, a nest for a pod or a spire, its pad round it at the ground's height there): placed as
@@ -2061,9 +2066,9 @@ export function createSim({
     f.throttle = START_THROTTLE;
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
   }
-  const gasWorks = cloud === null ? null : createWorks(seed, cloud, () => nextId++);
+  const gasWorks = cloud === null || bare ? null : createWorks(seed, cloud, () => nextId++);
   if (gasWorks) sim.works = gasWorks.all;
-  const floats = gasWorks && createFloats(seed, gasWorks.all.map((w) => w.works), cloud, { id: () => nextId++, stand: (kind) => addStructure(kind, { site: null }), only: bare ? [] : null });
+  const floats = cloud === null ? null : createFloats(seed, gasWorks?.all.map((w) => w.works) ?? [], cloud, { id: () => nextId++, stand: (kind) => addStructure(kind, { site: null }), only: bare ? [] : null });
   if (floats) sim.afloat = floats.all;
   if (gasWorks && ground && !bare && !attack) {
     sim.worksGuard = createWorksGuard(gasWorks.all, {
@@ -2073,7 +2078,10 @@ export function createSim({
         const look = guardRng.int(0, 0xffffffff), at = hullPoint(w, _v.fromArray(pos), new Vector3());
         return addEnemy(role, at, w.flight.quaternion.clone(), look, { side: sim.raiders, paint: { ...pickPalette(createRng(look), 'raider', role), side: sim.raiders }, draws: guardRng });
       },
-      emit: (what, pos, more, who = player) => emit({ type: 'worksGuard', what, pos, ...more, ...(who === player ? null : meantFor(who)) }),
+      emit(what, pos, more, who = player) {
+        if (what === 'called') saySpace("They're calling the guards off their racks.");
+        emit({ type: 'worksGuard', what, pos, ...more, ...(who === player ? null : meantFor(who)) });
+      },
     });
     for (const w of gasWorks.all) w.struck = (shot) => { if (shot.owner === 'player' || shot.owner === 'wing') hurtOn(w, shot.source, sim.time); }; // its own hull hit, or its rack
   }

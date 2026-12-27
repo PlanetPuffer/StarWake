@@ -7,8 +7,10 @@ import { GAS } from '../src/gen/terrain.js';
 import { RACK } from '../src/gen/gasworks.js';
 import { hullGap } from '../src/sim/boss.js';
 import { RIDE } from '../src/sim/organwave.js';
-import { sideQuarry } from '../src/sim/ai.js';
+import { AVENGED, hurtOn } from '../src/sim/worksguard.js';
+import { POINTS } from '../src/sim/world.js';
 import { DT, controls, inRun } from './simkit.js';
+import { surfaceSim } from './surfacekit.js';
 
 const over = (n = 8, seed = 1, options) => inRun(GAS, n, seed, options);
 const guards = (sim) => sim.enemies.filter((e) => e.alive && (e.role === 'fork' || e.role === 'anvil'));
@@ -51,43 +53,123 @@ test('every works has a full rack as you come; the first group to come is a guar
   }
 });
 
+/** A bolt of `by`'s at ship `e` from `off` it, landing in a step or two. */
+function shoot(sim, e, damage, by = sim.player, off = new Vector3(0, 25, 0)) {
+  const pos = e.flight.position.clone().add(off);
+  sim.projectiles.spawn({ pos, vel: off.clone().normalize().multiplyScalar(-600).add(e.flight.velocity), damage, owner: 'player', life: 0.5, radius: 0.5, source: by.id });
+}
+/** Every guard off its rack and flying, you far out and high: the sim, and them by role. */
+function called(seed, number = 8, options) {
+  const sim = over(number, seed, options);
+  still(sim);
+  on(sim, 0.2);
+  shoot(sim, sim.works[0].targets[0], 1);
+  on(sim, RIDE.secs + 1.5);
+  const all = guards(sim);
+  return { sim, w: sim.works[0], anvil: all.find((g) => g.role === 'anvil' && g.ai.holds === sim.works[0]), forks: all.filter((g) => g.role === 'fork') };
+}
+
 test('one on its rail can be shot, and pays as a raider does', () => {
   const sim = over(8, 2);
   still(sim);
-  on(sim, 3.4);
+  on(sim, 3.3);
   const [g] = guards(sim), was = sim.score;
   assert.ok(g.mount);
-  sim.damage ? sim.damage(g, 1e4) : (g.dmg.hull = 0);
-  void was;
+  shoot(sim, g, 1e4, sim.player, new Vector3(0, 0, -25).applyQuaternion(g.flight.quaternion));
+  on(sim, 0.2);
+  assert.ok(!g.alive);
+  assert.ok(sim.score - was >= POINTS.anvil, `${sim.score - was}`);
+  assert.ok(POINTS.fork >= POINTS.dart && POINTS.anvil > POINTS.fork);
 });
 
-test('half the groups that come are guards while any hang: as many come, no more than fit', () => {
+test('about half the groups that come are guards while any hang, one each, and the field is never over its size', () => {
   for (const seed of [3, 6]) {
-    const sim = over(9, seed);
+    const sim = over(9, seed), seen = new Set(), groups = [];
     still(sim);
-    const seen = new Set(), order = [];
-    on(sim, 70, () => { for (const e of sim.enemies) if (!e.grounded && !seen.has(e.id)) { seen.add(e.id); order.push(e.role); } for (const e of guards(sim)) if (!e.mount) e.dmg.hull = 1; for (const e of sim.enemies) if (!e.grounded && sim.time > 5 && !e.mount) e.alive && (e.stun = Infinity); return sim.startPoint; });
-    const mine = order.filter((r) => r === 'fork' || r === 'anvil').length;
-    assert.ok(mine >= 2 && mine < order.length, `${mine} of ${order.length}`);
+    let most = 0;
+    on(sim, 70, () => {
+      const fresh = sim.enemies.filter((e) => !e.grounded && !seen.has(e.id));
+      for (const e of fresh) seen.add(e.id);
+      if (fresh.length) groups.push(fresh.map((e) => e.role));
+      most = Math.max(most, sim.enemies.filter((e) => e.alive && !e.grounded).length);
+      for (const e of sim.enemies) if (!e.grounded && !e.mount && sim.time - (e.ai.born ??= sim.time) > 8) e.alive = false; // (each soon shot down, so more come)
+      return new Vector3(0, 400, 900);
+    });
+    const mine = groups.filter((g) => g.some((r) => r === 'fork' || r === 'anvil'));
+    assert.ok(mine.length >= 2 && Math.abs(mine.length - groups.length / 2) <= 1, `${mine.length} of ${groups.length}`);
+    for (const g of mine) assert.equal(g.length, 1);
+    assert.ok(most <= 8, `${most} at once`);
   }
 });
 
-test('the works you hit first lets go all of its own, and the call is heard once', () => {
+test('the works you hit first lets go all of its own, and the call is heard and said once; the others keep theirs', () => {
   const sim = over(8, 5);
   still(sim);
   on(sim, 0.5);
-  const w = sim.works.at(-1), target = w.targets[0];
-  assert.ok(target.objective);
-  sim.player.flight.position.copy(target.flight.position).add(new Vector3(0, 130, 0));
-  const { projectiles } = sim;
-  void projectiles;
-  target.dmg.shield = 0;
-  sim.time;
-  w.hurt.by = sim.player.id; w.hurt.at = sim.time;
+  const w = sim.works.at(-1), wait = sim.spawnTimer;
+  assert.ok(w.targets[0].objective);
+  shoot(sim, w.targets[0], 1);
   const events = on(sim, 0.2);
   assert.deepEqual(w.hung, [false, false, false]);
   assert.equal(guards(sim).filter((g) => g.mount?.host === w).length, 3);
-  assert.equal(events.filter((e) => e.type === 'worksGuard' && e.what === 'called').length, 1);
-  assert.equal(on(sim, 5).filter((e) => e.type === 'worksGuard' && e.what === 'called').length, 0);
+  assert.ok(sim.spawnTimer > wait + 15, 'they come on top of the fliers, not in their place');
+  const calls = (list) => [list.filter((e) => e.type === 'worksGuard' && e.what === 'called').length, list.filter((e) => e.type === 'callout' && /guards/.test(e.text ?? '')).length];
+  assert.deepEqual(calls(events), [1, 1]);
+  shoot(sim, sim.works[0].targets[0], 1);
+  assert.deepEqual(calls(on(sim, 3)), [0, 0]);
+  assert.ok(sim.works[0].hung.every(Boolean));
 });
-void sideQuarry;
+
+test('an Anvil stands off its works on the side whoever it is on is on, wherever they go', () => {
+  const { sim, w, anvil } = called(4);
+  const far = (a, y = 60) => new Vector3(Math.sin(a) * 620, y, Math.cos(a) * 620).add(w.flight.position);
+  for (const a of [0.4, 1.9]) {
+    on(sim, 26, () => far(a));
+    const out = anvil.flight.position.clone().sub(w.flight.position), side = out.clone().setY(0).normalize().dot(new Vector3(Math.sin(a), 0, Math.cos(a)));
+    assert.ok(anvil.alive && side > 0.75, `${side.toFixed(2)} at ${a}`);
+    assert.ok(out.length() < 330 && hullGap(w, anvil.flight.position) > anvil.radius, `${out.length()} from its works`);
+  }
+});
+
+test('its shells come at you out there, the glint before each: sitting far off does not pay', () => {
+  const { sim, w } = called(4), events = on(sim, 25, () => new Vector3(0, 60, 560).add(w.flight.position));
+  const glints = events.filter((e) => e.type === 'worksGuard' && e.what === 'glint').length;
+  assert.ok(glints >= 2, `${glints} glints`);
+});
+
+test('a Fork flies rounds from works to works till you come near or a works is hit; then it comes for you', () => {
+  const sim = over(8, 3);
+  still(sim);
+  const away = () => new Vector3(0, 900, 0).add(sim.works[0].flight.position);
+  sim.works.forEach((w) => { w.hung[RACK.hooks.findIndex((h) => h.role === 'anvil')] = false; });
+  on(sim, 3.2 + RIDE.secs, away);
+  const [g] = guards(sim);
+  assert.equal(g.role, 'fork');
+  const from = g.flight.position.clone();
+  let far = 0;
+  on(sim, 9, () => { far = Math.max(far, g.flight.position.distanceTo(from)); return away(); });
+  assert.ok(g.ai.rounds > 0 && far > 250, `${far.toFixed(0)} of a round`);
+  assert.ok(sim.works.every((w) => hullGap(w, g.flight.position) > g.radius));
+  shoot(sim, sim.works[0].targets[0], 1);
+  let near = Infinity;
+  on(sim, 20, () => { near = Math.min(near, g.flight.position.distanceTo(away())); return away(); });
+  assert.ok(!(g.ai.rounds > 0) && near < 160, `it came to ${near.toFixed(0)}`);
+});
+
+test('they go for your squad too, and for whoever hurts their works, for a while', () => {
+  let mates = 0, all = 0, chosen = 0, seen = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const sim = surfaceSim({ biome: GAS, seed, wing: true }), w = sim.works[0];
+    still(sim);
+    on(sim, 0.2);
+    shoot(sim, w.targets[0], 1);
+    on(sim, RIDE.secs + 6);
+    const mine = () => guards(sim).filter((e) => e.ai.holds && !(e.ai.rounds > 0)), mate = sim.wing.find((m) => m.alive);
+    on(sim, 6, () => { for (const g of mine()) { seen++; if (g.ai.quarry && g.ai.quarry !== sim.player) chosen++; } return sim.wing.find((m) => m.alive).flight.position.clone().add(new Vector3(0, 90, 0)); });
+    on(sim, AVENGED - 1, () => { if (w.targets[0].alive) hurtOn(w, mate.id, sim.time); return new Vector3(0, 300, 0); });
+    assert.equal(w.hurt.by, mate.id);
+    for (const g of mine().filter((e) => e.ai.holds === w)) { all++; if (g.ai.quarry === mate) mates++; }
+  }
+  assert.ok(chosen > seen * 0.15, `${chosen} of ${seen} steps on a squadmate`);
+  assert.ok(all >= 4 && mates === all, `${mates} of ${all} went for the one who hit their works`);
+});

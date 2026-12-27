@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { FALL, FLOAT_KINDS, TOWER, fallAt, floatAt } from '../../gen/gasfloats.js';
 import { UNIT, turnOf } from '../../gen/gasworks.js';
 import { FLOATS } from '../../gen/shipkit/gasfloats.js';
-import { flameAt, puffAt, puffs, shapeOf } from './works.js';
+import { flameAt, gasMaterial, puffAt, puffs, shapeOf } from './vapour.js';
+import { worksMaterial } from './material.js';
 
 const PLUME = 5;    // seconds the cloud smokes where one went in
 const FALLING = 3;  // this many are seen to smoke at once; there are seldom two
@@ -18,7 +19,7 @@ const burning = () => puffs((add) => {
 });
 const billow = () => puffs((add) => { for (let i = 0; i < 9; i++) { const a = i * 2.4; puffAt(add, [Math.sin(a) * 1.6, 0.5, Math.cos(a) * 1.6], i / 9, 1.9, 0.3); } });
 
-/** The floats `all` (the world's sim.afloat, each with its `f` of planFloats and `fell`) over the cloud's `level`, in `material` and `gas` (works.js): `{ object, update(time), dispose() }`. */
+/** The floats `all` (the world's sim.afloat, each with its `f` of planFloats and `fell`) over the cloud's `level`, in `material` and `gas` (vapour.js): `{ object, update(time), dispose() }`. */
 export function createFloats(all, level, material, gas) {
   const object = new THREE.Group(), pose = {}, at = new THREE.Vector3(), turn = new THREE.Quaternion(), m = new THREE.Matrix4();
   const kinds = Object.keys(FLOAT_KINDS).map((kind) => {
@@ -80,4 +81,11 @@ export function createFloats(all, level, material, gas) {
       wave.dispose();
     },
   };
+}
+
+/** The floats `all` by themselves over a cloud at `level`, in their own material (the encounters show's): see createFloats. */
+export function floatsAlone(all, level) {
+  const gas = gasMaterial(new THREE.Color(0.9, 0.84, 0.74), new THREE.Color(0.42, 0.33, 0.26));
+  gas.uniforms.uDown.value.set(0, 1);
+  return createFloats(all, level, worksMaterial().material, gas);
 }

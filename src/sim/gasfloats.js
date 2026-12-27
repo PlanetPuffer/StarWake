@@ -19,20 +19,22 @@ const solidOf = (f, id) => ({
 });
 
 /**
- * What floats over the gas giant of `seed` round its `works` (planWorks), over the cloud's `level`: `{ all, step(time) }`, `all` the solid
+ * What floats over the gas giant of `seed` round its `works` (planWorks), over the cloud's `level`: `{ all, add(f), step(time, dt) }`, `all` the solid
  * things, each with its `f` and, where it can be shot down, its `structure`. `id()` gives each its own; `stand(kind, f)` makes the
  * world's structure of one (its spheres empty: they are filled here). `only`: these, and none planned.
  */
 export function createFloats(seed, works, level, { id, stand, only = null }) {
   const pose = {}, was = new Vector3();
-  const all = (only ?? planFloats(seed, works)).map((f) => {
+  const all = [];
+  /** `f` of planFloats, floating from now on. */
+  function add(f) {
     const o = solidOf(f, id());
     if (STRUCTURES[f.kind]) {
       o.structure = stand(f.kind);
       for (const { r } of FLOAT_BALLS[f.kind]) o.structure.spheres.push({ pos: new Vector3(), radius: r * UNIT, hp: o.structure.hp, hpMax: o.structure.hp, alive: true, structure: o.structure });
     }
-    return o;
-  });
+    all.push(o);
+  }
   /** Every one that still hangs, where it is at `time`; one shot down since is solid no more. `dt`: the step it took, 0 as they are made. */
   function step(time, dt) {
     for (const o of all) {
@@ -53,8 +55,9 @@ export function createFloats(seed, works, level, { id, stand, only = null }) {
       Object.assign(s, { x: flight.position.x, y: flight.position.y + STRUCTURES[f.kind].foot, z: flight.position.z, yaw: pose.yaw });
     }
   }
+  (only ?? planFloats(seed, works)).forEach(add);
   step(0, 0);
-  return { all, step };
+  return { all, add, step };
 }
 
 /** How far `p` is from `o`, or, for one that goes a way, from anywhere on that way. */
