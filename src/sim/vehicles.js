@@ -8,6 +8,7 @@ import { LEAP } from '../gen/shipkit/stalkerleap.js';
 import { FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, brink, offWall } from '../gen/baseplan.js';
 import { awayFrom, shipGap } from './boss.js';
 import { markFor, restAfter, spend } from './bossquarry.js';
+import { hypot2 } from './hypot.js';
 import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
 import { RAMP } from './lander.js';
 import { COUNTS, createStalkers, lies } from './stalkers.js';
@@ -62,7 +63,7 @@ const BREACH_UP = 4; // units up a wall a tank shoots it where its way goes thro
 const STEP = 6, HALF = 7, LEGS_OUT = [9.6, 9.1, 8.7, 8.2, 7.7], NARROW = 5, WALL_NEAR = 24, LEAN = 0.6; // units between a lane's points, a vehicle's half width with room to spare, and a stalker's across its feet; its most off the middle by the wall; how fast a lane may leave the middle
 const TAKEN = [...SPOTS.map(({ x, z, r }) => [x, z, r]), ...LOTS.map(({ x, z }) => [x, z, 27]), ...FILL.map(({ x, z }) => [x, z, 15])];
 /** Whether a vehicle may stand at (x, z), the wall aside. */
-export const openAt = (x, z, half = HALF) => Math.hypot(x, z) > TOWN_FOOT - 4 && Math.hypot(x, z) < brink(Math.atan2(z, x)) - 20 && TAKEN.every(([p, q, r]) => Math.hypot(x - p, z - q) > r + half);
+export const openAt = (x, z, half = HALF) => hypot2(x, z) > TOWN_FOOT - 4 && hypot2(x, z) < brink(Math.atan2(z, x)) - 20 && TAKEN.every(([p, q, r]) => hypot2(x - p, z - q) > r + half);
 
 /** Way `way` measured: its middle every STEP (`x, z`, the way across it `nx, nz`), and where it meets the wall's line (`breach`, a point's place). */
 function middleOf(way) {
@@ -71,11 +72,11 @@ function middleOf(way) {
   way.points.forEach(([ax, az], i) => {
     if (i === way.breach) breach = out.length;
     if (i === way.points.length - 1) return void out.push({ x: ax, z: az, nx: out.at(-1).nx, nz: out.at(-1).nz });
-    const [bx, bz] = way.points[i + 1], long = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(long / STEP));
+    const [bx, bz] = way.points[i + 1], long = hypot2(bx - ax, bz - az), n = Math.max(1, Math.round(long / STEP));
     for (let k = 0; k < n; k++) out.push({ x: ax + ((bx - ax) * k) / n, z: az + ((bz - az) * k) / n, nx: -(bz - az) / long, nz: (bx - ax) / long });
   });
   // The way across it turns over a few points where the way itself turns at one, or a lane beside it would jump there.
-  const across = out.map((_, i) => { let u = 0, v = 0; for (let k = Math.max(0, i - 4); k <= Math.min(out.length - 1, i + 4); k++) { u += out[k].nx; v += out[k].nz; } const l = Math.hypot(u, v); return [u / l, v / l]; });
+  const across = out.map((_, i) => { let u = 0, v = 0; for (let k = Math.max(0, i - 4); k <= Math.min(out.length - 1, i + 4); k++) { u += out[k].nx; v += out[k].nz; } const l = hypot2(u, v); return [u / l, v / l]; });
   return { out: out.map(({ x, z }, i) => ({ x, z, nx: across[i][0], nz: across[i][1] })), breach };
 }
 
@@ -112,7 +113,7 @@ function straightOf(way) {
 }
 /** Ends a lane where a tank's ram comes to the tower's foot, not its middle. */
 function stopShort(points) {
-  const end = TOWN_FOOT + RAM, out = ({ x, z }) => Math.hypot(x, z);
+  const end = TOWN_FOOT + RAM, out = ({ x, z }) => hypot2(x, z);
   while (out(points.at(-2)) < end) points.pop();
   const [a, b] = points.slice(-2);
   let t = 1;
@@ -121,7 +122,7 @@ function stopShort(points) {
 }
 function leftOf(points) {
   const left = new Array(points.length).fill(0);
-  for (let i = points.length - 2; i >= 0; i--) left[i] = left[i + 1] + Math.hypot(points[i + 1].x - points[i].x, points[i + 1].z - points[i].z);
+  for (let i = points.length - 2; i >= 0; i--) left[i] = left[i + 1] + hypot2(points[i + 1].x - points[i].x, points[i + 1].z - points[i].z);
   return left;
 }
 const lanes = new Map();
@@ -178,7 +179,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       const whole = laneFor(w, kind, i), [first] = whole.points, [mx, mz] = WAYS[w].points[0];
       let lane, exits = 0;
       if (from) {
-        const out = wayOut(from, i, all.length), end = out.at(-1), far = (k) => Math.hypot(whole.points[k].x - end.x, whole.points[k].z - end.z);
+        const out = wayOut(from, i, all.length), end = out.at(-1), far = (k) => hypot2(whole.points[k].x - end.x, whole.points[k].z - end.z);
         let near = JOINS;
         for (let k = JOINS; k < whole.hold - ONWARD; k++) if (far(k) < far(near)) near = k;
         lane = laneFrom(whole, near + ONWARD, out);
@@ -209,14 +210,14 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
 
   // ---------- driving ----------
 
-  const leftFor = (v) => { if (v.walker && walkers.off(v)) return v.lane.left[v.lane.breach] + LEAP.to; const p = v.lane.points[v.next], f = v.ship.flight.position; return p ? v.lane.left[v.next] + Math.hypot(p.x - f.x, p.z - f.z) : 0; };
+  const leftFor = (v) => { if (v.walker && walkers.off(v)) return v.lane.left[v.lane.breach] + LEAP.to; const p = v.lane.points[v.next], f = v.ship.flight.position; return p ? v.lane.left[v.next] + hypot2(p.x - f.x, p.z - f.z) : 0; };
   /** How far it is along its lane to the wall's line (below 0: past it). */
   const toWall = (v) => leftFor(v) - v.lane.left[v.lane.breach];
   /** Whether `v` still drives out of the dropship that brought it: it fires at nothing yet. */
   const leaving = (v) => v.next < v.exits;
   /** Whether someone with less of their way still to go than `v`, or who leaves their dropship before it, is in its way to (x, z): of any two only one ever waits. */
   function held(v, x, z) {
-    const p = v.ship.flight.position, mine = leftFor(v), wx = x - p.x, wz = z - p.z, long = Math.hypot(wx, wz) || 1, more = v.walker ? 1 : 0;
+    const p = v.ship.flight.position, mine = leftFor(v), wx = x - p.x, wz = z - p.z, long = hypot2(wx, wz) || 1, more = v.walker ? 1 : 0;
     return list.some((o) => {
       if (o === v || !o.ship.alive) return false;
       const q = o.walker ? walkers.at(o) : o.ship.flight.position, wide = o.walker || more, dx = q.x - p.x, dz = q.z - p.z, on = (dx * wx + dz * wz) / long;
@@ -235,11 +236,11 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     let best = null, least = toWall(v);
     WAYS.forEach((way, w) => {
       if (section(way.section)) return;
-      const [x, z] = way.points[way.breach - 1], d = Math.hypot(x - p.x, z - p.z);
+      const [x, z] = way.points[way.breach - 1], d = hypot2(x - p.x, z - p.z);
       if (d < least) [best, least] = [w, d];
     });
     if (best === null) return;
-    const lane = laneFor(best, v.kind, v.i), far = (i) => Math.hypot(lane.points[i].x - p.x, lane.points[i].z - p.z);
+    const lane = laneFor(best, v.kind, v.i), far = (i) => hypot2(lane.points[i].x - p.x, lane.points[i].z - p.z);
     let first = lane.breach - GOES_IN[1];
     for (let i = first + 1; i <= lane.breach - GOES_IN[0]; i++) if (far(i) < far(first)) first = i;
     const to = lane.points[first], by = sim.terrain.wayTo(p.x, p.z, to.x, to.z);
@@ -275,7 +276,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     if (v.waits && !v.walker) return;
     const room = v.waits ? 0 : gap > 0 && whole(v.lane) ? Math.max(0, gap - LEAP.from) : leftFor(v);
     if (v.walker && gap > 0 && room < 0.05 && !v.waits && whole(v.lane)) return void (v.walker.pace = 0, walkers.over(v));
-    const want = Math.atan2(p.x - to.x, p.z - to.z), off = wrap(want - v.yaw), most = (v.walker ? STRIDES_ROUND : TURN) * dt, left = Math.hypot(to.x - p.x, to.z - p.z);
+    const want = Math.atan2(p.x - to.x, p.z - to.z), off = wrap(want - v.yaw), most = (v.walker ? STRIDES_ROUND : TURN) * dt, left = hypot2(to.x - p.x, to.z - p.z);
     v.yaw += Math.min(most, Math.max(-most, off));
     const speed = v.st.speed * (v.walker ? walkers.pace(v, room, v.st.speed, dt) : 1) * (hunter(v) && gap < 0 && v.aim && v.aim.kind === v.job[0] && v.next < v.lane.points.length - 1 && v.job[0] !== 'tower' ? SLOW : 1) * Math.max(0, Math.cos(off)); // (it drives on as it swings round, slower)
     const go = Math.min(left, speed * dt);
