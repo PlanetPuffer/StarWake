@@ -1,7 +1,7 @@
 // The Crescent's charge (see crescent.js): it stops what it does and swings its bow round on you, or on one of your wing.
 // Its horns light from root to peak as its engines draw breath; then each peak still on it fires a beam, the two meeting
 // at one point ahead of it, and it comes at its mark behind them. The beams stand fixed to the ship, a pair of jaws, and
-// only its slow turning moves them: a ship that breaks aside in time is past them, and beside, over or behind them nothing
+// only its slow turning moves them: a ship that breaks aside in time is out of its way for good, and beside, over or behind them nothing
 // burns. It runs on past its mark and lies spent, its flanks and its gate open. Pure of drawing.
 import { Quaternion, Vector3 } from 'three';
 import { PEAKS } from '../gen/warships/crescent.js';
@@ -13,12 +13,12 @@ import { fireKind } from './sides.js';
 /**
  * Seconds: the first `from` after it has come, then `every` after each run is over, down to `hurt` as its hull falls. Its mark is `near` to `reach` off as it begins.
  * It swings round at `swing` a second (radians) for `swingFor` at the most, winds up over `wind`, and runs at `speed` for `run` at the most, turning no more than
- * `steer` a second; it is over once its mark is `past` behind its middle, and it lies `spent` s, all on it taking `opens` times the harm. A beam or
+ * `steer` a second, and only while its mark is still in its way; it is over once its mark is `past` behind its middle, and it lies `spent` s, all on it taking `opens` times the harm. A beam or
  * the point they meet does `beam` harm (times the sector's) every `again` s it is on a ship; its hull, as it runs, `ram`. `limp`: its speed's share for each engine shot off.
  */
 export const CHARGE = Object.freeze({
-  from: 16, every: 38, hurt: 20, near: 240, reach: 820, swing: 0.42, swingFor: 9, wind: 1.8, speed: 115, gain: 85, run: 8, steer: 0.05,
-  past: 150, spent: 6, opens: 2, beam: 15, ram: 18, again: 0.7, limp: 0.75,
+  from: 16, every: 38, hurt: 20, near: 240, reach: 820, swing: 0.42, swingFor: 9, wind: 1.8, speed: 115, gain: 85, run: 8, steer: 0.035,
+  past: 150, spent: 6, opens: 2, beam: 12, ram: 16, again: 0.7, limp: 0.75,
 });
 /** The beams' half width, and that of the light where they meet; how far ahead of the ship's middle that is; how long they take to reach it (s). */
 export const BEAM = Object.freeze({ wide: 6, meet: 15, ahead: 430, grows: 0.25 });
@@ -110,8 +110,7 @@ export function flyCharge(c, cruise, dt) {
     swing(c, at, (CHARGE.swing + (CHARGE.steer - CHARGE.swing) * Math.min(1, s.t / (CHARGE.wind * 0.6))) * dt); // it settles on its line
     pace = cruise * (1 - 0.7 * (s.t / CHARGE.wind));
   } else if (s.phase === 'run') {
-    _nose.set(0, 0, -1).applyQuaternion(f.quaternion);
-    if (_way.copy(at).sub(f.position).dot(_nose) > BEAM.ahead * 0.4) swing(c, at, CHARGE.steer * dt); // what is by its horns it does not turn after
+    if (inTheWay(c, at)) swing(c, at, CHARGE.steer * dt); // who has got out of its way it does not turn after
     pace = Math.min(CHARGE.speed * paceOf(c), cruise + CHARGE.gain * s.t);
   } else pace = CREEP + (CHARGE.speed - CREEP) * Math.exp(-1.5 * s.t);
   _nose.set(0, 0, -1).applyQuaternion(f.quaternion);

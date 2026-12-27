@@ -265,7 +265,7 @@ export const SPIT_GUN = Object.freeze({ hinge: SPITTER.hinge * SPIT * UNIT, mout
 export const THORNS = THORN_AT.map((list) => list.map((a) => world(on(a, inner(a) + 0.05 - THORN))));
 /** Where each peak's beam leaves it, upper and lower, in the world's units; and along each horn, root to peak, the points its light runs up as it winds up to charge. */
 export const PEAKS = PEAKED.map(([at, n]) => world(at.map((v, i) => v + n[i] * PEAK * 1.05)));
-export const RUNS = [[26, 98], [-26, -80]].map(([a, b], n) => [...Array.from({ length: 13 }, (_, i) => { const at = lerp(a, b, i / 12); return world(on(at, inner(at) - 0.15)); }), PEAKS[n]]);
+export const RUNS = [[26, 98], [-26, -80]].map(([a, b], n) => [...Array.from({ length: 13 }, (_, i) => { const at = lerp(a, b, i / 12); return world(on(at, inner(at) - 0.55)); }), PEAKS[n]]);
 /** In its drawing's units: the mouth of each winch, where its line leaves it; the middle of a wreck held in the cradle; and where a raider is clear of the gate's petals. */
 export const MOUTHS = WINCHES.map(([at, n]) => at.map((v, i) => v + n[i] * 0.88)), HELD = [0, 0, -1.9], CLEAR_Z = 11;
 const ramp = (v, a, b) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
