@@ -85,7 +85,7 @@ export function popup(ship, sim, dt, helm) {
   if (!ai.locked) layPivot(ship, helm.attackAim(ship, sim, 'shot'), (1 - ai.charge) * POPUP.aim, POPUP.speed, dt, helm);
   ai.locked = ai.charge > 1 - POPUP.lock / POPUP.aim;
   if (ai.charge < 1) return helm.HOLD;
-  if (ship.field?.inWay(gunPoint(ship, 0, _from), barrel(ship, 0, _to).multiplyScalar(Math.min(POPUP.reach, mark.flight.position.distanceTo(_from))).add(_from))) { // its own field, or one of its fighters, before its barrel
+  if (ship.field?.inWay(gunPoint(ship, 0, _from), barrel(ship, 0, _to).multiplyScalar(POPUP.reach).add(_from))) { // its own field, or one of its fighters, before its barrel or past its mark
     giveUp(ai);
     return helm.HOLD;
   }

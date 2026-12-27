@@ -109,10 +109,10 @@ function gunMount(k, side) {
     });
   }
 }
-/** The bridges and the shells by gun `i`, on the side of it that the deck is. */
-function gunBridge(k, i) {
-  const { x, z } = GUNS[i], w = u(GUN_MOUNT), out = u(x) > RX, reach = out ? u(x) - w - (RX + HALF) : FOOT - (u(z) + w);
-  stand(k, [u(x), 0, u(z)], [0, out ? -Math.PI / 2 : 0, 0], () => {
+/** The bridge from its mount at `x` to the deck, and shells by it. */
+function gunBridge(k, x) {
+  const w = u(GUN_MOUNT), reach = x - w - (RX + HALF);
+  stand(k, [0, 0, 0], [0, -Math.PI / 2, 0], () => {
     block(k, [2.0, 0.2, reach + 0.9], [0, Y - 0.215, w + reach / 2], { paint: 'body' });
     for (const s of [-1, 1]) block(k, [0.12, 0.42, 0.9], [s * 1.5, Y - 0.02, w - 0.3], { paint: 'metal' });
     for (let j = 0; j < 3; j++) pipe(k, [1.12 + 0.17 * j, Y - 0.02, w - 0.5], [1.12 + 0.17 * j, Y + 0.42, w - 0.5], 0.07, { n: 6, paint: j % 2 ? 'accent' : 'patch' });
@@ -121,7 +121,7 @@ function gunBridge(k, i) {
 
 /** The mounts of as many guns as it has (`s.guns`). */
 const mounts = (k, side) => GUNS.forEach(({ x, z }, i) => into(k, [u(x), 0, u(z)], ONE, () => {
-  const draw = () => { gunMount(k, side); into(k, [-u(x), 0, -u(z)], ONE, () => gunBridge(k, i)); };
+  const draw = () => { gunMount(k, side); gunBridge(k, u(x)); };
   if (i < gunsAt(AIRFIELDS_FROM).length) draw(); // (every airfield has these)
   else part(k, (s) => ({ size: (s.guns ?? GUNS.length) > i ? ONE : NONE }), draw);
 }));

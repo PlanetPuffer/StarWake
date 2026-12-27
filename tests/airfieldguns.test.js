@@ -17,12 +17,13 @@ const only = ({ sim, field }) => { for (const e of sim.enemies) if (e !== field.
 test('two guns at sector 4, up to four later, on mounts built on to the deck, clear of all that rolls', () => {
   assert.deepEqual([3, 4, 8, 9, 12, 30].map((s) => gunsAt(s).length), [0, 2, 2, 3, 4, 4]);
   for (const g of GUNS) {
-    assert.ok(g.x - GUN_MOUNT >= RUNWAY.x + RUNWAY.half || g.z + GUN_MOUNT <= RUNWAY.foot, 'off the deck, not on it');
-    assert.ok(g.x - GUN_MOUNT < RUNWAY.x + RUNWAY.half + 6 || g.z + GUN_MOUNT > RUNWAY.foot - 6, 'joined to it');
+    assert.ok(g.x - GUN_MOUNT >= RUNWAY.x + RUNWAY.half, 'off the deck, not on it');
+    assert.ok(g.x - GUN_MOUNT < RUNWAY.x + RUNWAY.half + 6 && g.z - GUN_MOUNT > RUNWAY.foot && g.z + GUN_MOUNT < RUNWAY.back, 'joined to it');
   }
   for (const number of [5, 12]) {
     const { field } = fieldSim({ number }), at = new Vector3(), v = new Vector3();
     assert.deepEqual(field.guns.map((g) => g.role), gunsAt(number).map((g) => g.role));
+    for (const [k, h] of GUNS.entries()) for (const g of GUNS.slice(k + 1)) assert.ok(Math.abs(g.z - h.z) > 2 * GUN_MOUNT, 'apart');
     for (const [i, g] of field.guns.entries()) {
       assert.ok(g.alive && !g.required && !g.objective && g.grounded);
       assert.ok(Math.abs(g.flight.position.y - (field.site.at.level + DECK) - g.plan.foot) < 1.5, 'on the deck');
@@ -38,7 +39,7 @@ test('two guns at sector 4, up to four later, on mounts built on to the deck, cl
 
 test('they fire at you in the open, each with its warning first, and see nobody low behind the sheds', () => {
   const said = (from) => {
-    const one = fieldSim({ number: 8 }), told = [];
+    const one = fieldSim({ number: 12, seed: 3 }), told = [];
     only(one);
     hold(one.sim, spot(one, from), 25, { each: (events) => { told.push(...events.map((e) => e.type).filter((t) => /flakWall|flakFire|[cC]ue/.test(t))); clearSky(one.sim); } });
     return told;

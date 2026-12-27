@@ -28,12 +28,12 @@ export const APRON = 2;
 export const TOWER = Object.freeze({ x: -15, z: 79, r: 5, high: 38 });
 export const TANKS = Object.freeze([[-26, -43], [-13, -43]]);
 /**
- * Its anti-air guns, each on a mount built on to the deck: what it is, where, and from which sector it stands. All but one along the strip's far side, so
- * that the sheds shade whoever comes in low behind them; that one covers the ramp's side.
+ * Its anti-air guns, each on a mount built on to the deck: what it is, where, and from which sector it stands. All along the strip's far side, so that
+ * the sheds shade whoever comes in low behind them.
  */
 export const GUNS = Object.freeze([
-  { role: 'flakbattery', x: 42.5, z: 62, from: 4 }, { role: 'popup', x: 42.5, z: -34, from: 4 },
-  { role: 'popup', x: -9, z: -63, from: 9 }, { role: 'flakbattery', x: 42.5, z: 14, from: 12 },
+  { role: 'flakbattery', x: 42.5, z: 73, from: 4 }, { role: 'popup', x: 42.5, z: -40, from: 4 },
+  { role: 'popup', x: 42.5, z: 35, from: 9 }, { role: 'flakbattery', x: 42.5, z: -3, from: 12 },
 ].map(Object.freeze));
 export const GUN_MOUNT = 9.5; // half as wide as it is
 /** The guns of an airfield at `sector`. */

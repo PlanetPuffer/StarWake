@@ -1,7 +1,7 @@
 // The Encounters tab's entries. Each encounter's name, what it is, how it fights and a tip are written here; its stats,
 // weaknesses, places and parts are read from the game's own tables. Only the UI reads these (the dock, and the HUD for a
 // role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
-import { AIRFIELDS_FROM, RESERVE } from '../gen/airfieldplan.js';
+import { AIRFIELDS_FROM, GUNS, RESERVE } from '../gen/airfieldplan.js';
 import { createRng } from '../core/rng.js';
 import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { MIX_FROM } from './sectormix.js';
@@ -187,8 +187,8 @@ const ENTRIES = {
     tip: 'Energy for the shield, then explosives for the structure. A dome falls with the last of what powers it, or breaks for a while under heavy fire.',
   },
   airfield: {
-    name: 'Airfield', description: `A raised strip with three sheds and a control tower, one of the targets on some planets. Every dart, strafer and grazer you meet there comes off its strip, one after another, from a reserve of ${RESERVE.least} in sector ${AIRFIELDS_FROM} and one more each sector after, up to ${RESERVE.most}. The lamps over its sheds are the ships it has left. Hit it, or come within ${AIRFIELD.near}, and it sends up two groups at once. It has no guns of its own.`,
-    tip: 'Hit it early and the ships still in its sheds go with it. Leave it and it runs dry, and then nothing else comes up but it is still a target. Those rolling down the strip are easy shots.',
+    name: 'Airfield', description: `A raised strip with three sheds and a control tower, one of the targets on some planets. Every dart, strafer and grazer you meet there comes off its strip, one after another, from a reserve of ${RESERVE.least} in sector ${AIRFIELDS_FROM} and one more each sector after, up to ${RESERVE.most}. The lamps over its sheds are the ships it has left. Hit it, or come within ${AIRFIELD.near}, and it sends up two groups at once. Its own guns ring the strip, two at first and up to four later: flak batteries and pop-up guns, on you or one of your wing.`,
+    tip: 'Hit it early and the ships still in its sheds go with it. Leave it and it runs dry, and then nothing else comes up but it is still a target. Those rolling down the strip are easy shots. Its guns cannot fire through its own sheds: come in low behind them, or shoot the guns off first.',
   },
   flak: {
     name: 'Flak gun', description: 'A ground gun that fires bursting shells up at you.',
@@ -499,6 +499,8 @@ function groundPlaces(id) {
   if (Object.hasOwn(GUARD_FROM, id)) list.push({ from: Math.max(PLANET_FROM, GUARD_FROM[id]), text: 'Ground sites and nests, standing guard' });
   const other = STAND_INS[id];
   if (other) list.push({ from: Math.max(PLANET_FROM, other.from), text: `Ground sites, in place of a ${ENTRIES[other.for].name.toLowerCase()}` });
+  const field = GUNS.find((g) => g.role === id);
+  if (field) list.push({ from: field.from, text: 'Airfields, on guard' });
   if (id === 'generator') list.push({ from: PLANET_FROM, text: 'Shield networks, as their relays' });
   if (id === 'flak') list.push({ from: Math.max(PLANET_FROM, CONVOY_FROM), text: 'Convoys on planet surfaces, riding the last vehicle' });
   const convoy = CONVOY_PLACES[id];

@@ -426,7 +426,9 @@ among their targets: a raised strip with three sheds and a control tower. Every
 dart, strafer and grazer on that planet comes off its strip, out of a reserve of
 ten ships in sector 4 and one more each sector up to twenty, and the lamps over
 its sheds show how many it has left. Hit it or come close and it sends up two
-groups at once. Destroy it early and the rest are lost with it, or leave it until
+groups at once. Its own guns, flak batteries and pop-up guns, stand along the
+strip and cannot fire through its sheds: come in low from behind them, or shoot
+the guns off first. Destroy it early and the rest are lost with it, or leave it until
 it runs dry: it is a target either way.
 
 From sector 5 a planet may be a **city**: paved plains cut by avenues, blocks of
