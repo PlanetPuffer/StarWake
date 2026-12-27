@@ -640,7 +640,7 @@ Each stage makes a minor version. Stage 3 is the longest: plan on it being half 
 *(Owner, 26 December: "we can buy as many as we want of each type, and put it on any slot right? Same goes for the ships, we can have say abc equipped to
 fly when attacked right?"; to my outline of it: "Agreed on the inventory.")* Design only. What is marked Owner was in that outline; the rest are Rulings.
 It is built after the defending ships (`base-ships`, PR 9), whose `sim/base.js` and `sim/baseships.js` it changes. It replaces, in §2, the zones of the
-defences, "a whole thing can be moved, not sold" and the limits on *buying*; in §8, "16 at most, in the order bought". Pictures:
+defences, "a whole thing can be moved, not sold" and the limits on *buying*; in §5, that the eight *best* ships count in a skipped attack; in §8, "16 at most, in the order bought". Pictures:
 `docs/mockups/base-store/store.jpg` (`draw.mjs` beside it draws them again over the real game).
 
 ### The rules
@@ -755,7 +755,8 @@ twice). The panel is 340 wide, not 300; the map loses 3% at 1600 by 900 and noth
 - **A spot picked:** what is in store for it, then what is sold for it. A spot of the wall says `On the wall: light guns only`, so that nobody misses the rest. A
   taken spot shows its gun as now (`Improve`, `Fix`) with `Take down`, then the same two lists; `Place` changes them.
 - **Something from the store picked:** its places light up, free ones as a full ring, taken ones dashed; it hangs at the pointer. `Pick a lit spot. On a dashed
-  one, the gun there goes into the store.` With no room left (18 of 18) only the dashed ones light. `Improve`, `Fix`, `Sell for 550`.
+  one, the gun there goes into the store.` Lit is only what the rules above allow (`movesFor`): with no room left (18 of 18) the dashed
+  ones alone. `Improve`, `Fix`, `Sell for 550`.
 - **By mouse:** click, or drag: panel to spot, spot to spot, spot to panel to take it down.
 - **By keys:** as now, and `T` takes down what is picked; `S` sells or salvages. Enter on a row does what its button does; on one of the store's own, with nothing
   picked, it picks it up: the arrows then go over the lit places only, Enter puts it down, Esc keeps it. `Tab` goes from the top line to the map to the panel.
