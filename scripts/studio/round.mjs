@@ -38,7 +38,7 @@
 //   };
 //
 // `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two); `things` ([{ model, at }])
-// in place of `model` stands several, at one scale; `keys` are the states it moves through, by the second. What a model's `load`
+// in place of `model` stands several, at one scale (a scene's may fly instead of `at`: `path`, [[second, place, { yaw, pitch, roll }], ...], there only from its first second to its last); `keys` are the states it moves through, by the second. What a model's `load`
 // gives rides in it here too. A shot's `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in that one's drawing. `blasts` ([[second, place, size]]) are the game's own explosions. `--stills` draws three pictures of
 // each scene on one sheet, to look at before filming.
 import { mkdirSync, rmSync } from 'node:fs';
@@ -99,7 +99,7 @@ export function seated(models, sizes, name, pose, yaw, seat) {
 const posesFor = ({ ROUND, MODELS }, name) => { const m = MODELS.find((x) => x.name === name); return m.shows ?? ROUND.poses ?? Object.entries(m.poses ?? { '': {} }).map(([label, state]) => ({ label, state })); };
 /** What stands in a picture of a finished model, one of `models`, with what rides in each. */
 function stood({ things, model, state = {} }, models) {
-  const hosts = (things ?? [{ model, at: [0, 0, 0] }]).map(({ model: name, at, yaw = 0, state: own }) => ({ name, at, yaw, state: { ...state, ...own } }));
+  const hosts = (things ?? [{ model, at: [0, 0, 0] }]).map(({ model: name, at, yaw = 0, pitch = 0, roll = 0, state: own }) => ({ name, at, yaw, pitch, roll, state: { ...state, ...own } }));
   return [...hosts, ...hosts.flatMap((h, on) => (models.find((m) => m.name === h.name)?.load?.(h.state) ?? []).map(({ model: name, ...r }) => ({ ...r, name, on })))];
 }
 /** A finished model's sheet: its rows of pictures, as `layout` gives a round's. */
@@ -114,13 +114,21 @@ export function laidOut({ rows }, models = []) {
   }
   return { cells, height: y };
 }
+/** Where a thing that flies `path` is `t` seconds in, and how it is turned; null before its first second and after its last. */
+export function flying(path, t) {
+  const i = path.findLastIndex(([from]) => from <= t);
+  if (i < 0 || t > path.at(-1)[0]) return null;
+  const [from, a, how = {}] = path[i], [to, b, next = how] = path[i + 1] ?? path[i], u = to > from ? (t - from) / (to - from) : 0, mix = (p, q) => p + (q - p) * u;
+  return { at: a.map((v, k) => mix(v, b[k])), ...Object.fromEntries(['yaw', 'pitch', 'roll'].map((k) => [k, mix(how[k] ?? 0, next[k] ?? 0)])) };
+}
 /** A finished model's scene `t` seconds in. */
 export function sceneAt({ keys, eye, look = [0, 0, 0], fov = 50, words, seconds, blasts = [], ...of }, t, models = []) {
   const i = Math.max(0, keys.findLastIndex(([from]) => from <= t)), [from, a] = keys[i], [to, b] = keys[i + 1] ?? keys[i], u = to > from ? Math.max(0, (t - from) / (to - from)) : 0, state = { ...a, time: t };
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (typeof (a[k] ?? b[k]) === 'number') state[k] = (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * u; // (a list, such as what is shot off, stays as the key before has it)
   const going = ([from, to]) => from.map((v, k) => v + (to[k] - v) * (t / seconds));
   const due = blasts.filter(([at]) => Math.round(at * FPS) === Math.round(t * FPS)).map(([, at, size]) => ({ at, size }));
-  return { things: stood({ ...of, state }, models), blasts: due, step: 1 / FPS, eye: going(eye), look: Array.isArray(look[0]) ? going(look) : look, fov, words };
+  const things = of.things?.flatMap(({ path, ...thing }) => { const now = path ? flying(path, t) : {}; return now ? [{ ...thing, ...now }] : []; });
+  return { things: stood({ ...of, things, state }, models), blasts: due, step: 1 / FPS, eye: going(eye), look: Array.isArray(look[0]) ? going(look) : look, fov, words };
 }
 
 /** Three pictures of each scene of a finished model, a row to a scene. */

@@ -64,3 +64,10 @@ test('a finished model\'s sheet: its own rows of pictures, side by side and one 
   const going = Array.from({ length: 120 }, (_, i) => sceneAt(lost, i / 30, models)).filter((f) => f.blasts.length);
   assert.deepEqual(going.map((f) => f.blasts), [[{ at: [0, 1, 0], size: 3 }]]);
 });
+
+test('a thing in a scene flies its path, turning as it goes, and is there from its first second to its last', () => {
+  const scene = { things: [{ model: 'ship', at: [9, 0, 0] }, { model: 'shot', path: [[1, [0, 0, 0], { yaw: 1 }], [2, [4, 0, 0], { yaw: 3 }]] }], seconds: 3, eye: [[0, 0, 9], [0, 0, 9]], keys: [[0, {}], [3, {}]] };
+  assert.deepEqual([0.9, 1, 2, 2.1].map((t) => sceneAt(scene, t).things.length), [1, 2, 2, 1]);
+  const [still, shot] = sceneAt(scene, 1.5).things;
+  assert.deepEqual([still.at, shot.at, shot.yaw], [[9, 0, 0], [2, 0, 0], 2]);
+});
