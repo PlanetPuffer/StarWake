@@ -643,6 +643,21 @@ ship, and §6 gives it neither.
 - **Its jets**: a nozzle at four places along each gun deck's edge. Down one edge and up the other they fire as it rolls, and only then.
 - **The room over its deck stays upright** (`course.js` aboard), so a pilot over the racks is not taken to be in its way because it rolled.
 
-MEASURED
+**Before → now** (medians of five fights; the wins of ten or five a cell):
+
+| | Sector 4 | 8 | 12 |
+|---|---|---|---|
+| Seconds to kill it, ten full kits | 53 to 70 → 53 to 71 | 72 to 90 → 71 to 90 | 73 to 101 → 71 to 101 |
+| … half upgraded | 61 → 62 | 86 → 89 | 86 → 86 |
+| … stock | 109 → 109 | 139 → 135 | 121 → 119 |
+| Fights won of 10, half of every hit landing: half upgraded | 10 → 10 | 9 → 10 | 6 → 9 |
+| … stock | 6 → 9 | 4 → 6 | 0 → 0 |
+| … all ten ships as you buy them, of 50 | 26 → 38 | 21 → 27 | 8 → 11 |
+| Hull lost a minute in stage 2, a pilot 400 off who never dodges | 855 → 802 | 1106 → 979 | 1271 → 1137 |
+| … one 150 off | 810 → 899 | 1085 → 1150 | 1240 → 1317 |
+| … an ace | 0 → 0 | 0 → 0 | 0 → 0 |
+| … in stage 3, 400 off | 216 → 308 | 435 → 437 | 544 → 535 |
+
+It takes as long to beat as it did, and is won a little more often: the roll that replaced its banking brings a row up at you less far. Close in, who never moves loses 6 to 11% more in its second stage. No band or limit moved.
 
 **Left**: nothing of the Dreadnought's design.
