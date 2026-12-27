@@ -5,7 +5,7 @@
 //   npm run test:queue -- --files tests/a.test.js ...  only those files, at once, no waiting
 //   npm run test:queue -- --wait --files ...           only those files, but in the queue
 //   npm run test:quick                                 (--quick) the files that take under three seconds, the new ones,
-//                                                      shipshape and soundevents, never timing tests or bands: what a small slip
+//                                                      and ALWAYS (test-queue-lib.mjs), never timing tests or bands: what a small slip
 //                                                      breaks, before a landing does. Four at once, one such run at a
 //                                                      time, in a queue of its own; first checks that the game loads. A
 //                                                      new one still running after 30 s is stopped and named, no failure
@@ -113,6 +113,7 @@ async function results(hub, started, say) {
     const files = where(readdirSync(join(root, 'tests'))).remote, times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8'));
     const got = gather([...pieces(files, times), ...sampled(files, times)], read('json').map((t) => JSON.parse(t)));
     if (!got.failures.length) got.failures.push(...run.failed.map((name) => ({ name }))); // named by a shard whose results were then lost
+    if (got.failures.length) say(['GitHub has failed; only the timing tests here may still be running', ...got.failures.map((f) => `FAIL ${said(f)}`)].join('\n'));
     if (run.conclusion !== 'success' && !got.failures.length) got.failures.push({ name: `the GitHub run ended ${run.conclusion}` });
     return { ...got, note: `GitHub run ${run.id} ${run.conclusion}`, text: `${run.html_url}\n${read('log').join('')}` };
   } finally {
