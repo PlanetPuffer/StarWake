@@ -7,7 +7,7 @@ import { sideQuarry } from '../src/sim/ai.js';
 import { GUARD_LINES, cleanSaid, drawLine } from '../src/sim/guardlines.js';
 import { HELP, lampOf } from '../src/sim/guardhelp.js';
 import { arriving } from '../src/sim/hyperspace.js';
-import { GUN, POST } from '../src/sim/oldguard.js';
+import { GUN, POST, postTurns } from '../src/sim/oldguard.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { guardComes } from '../src/sim/storyrelics.js';
@@ -139,6 +139,36 @@ test('he flies near you, before you, while there is nobody to fight; and holding
   assert.ok(held > 0 && stood > 0.8 * held, `between them ${stood} of ${held} steps`);
 });
 
+test('over a planet he comes in level with the ground well under him however you dive, and flies his minute without meeting it, his star up or not', () => {
+  for (const [seed, dive] of [[97, -1.4], [2425, 0.2], [5, -0.7]]) {
+    const { sim } = lampSim({ seed: 3, sectorSeed: seed, planet: true, leg: 'surface', number: 7 }), f = sim.player.flight;
+    assert.ok(sim.terrain);
+    sim.invincible = true;
+    f.position.y = sim.terrain.surfaceAt(f.position.x, f.position.z) + 150;
+    f.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), dive);
+    hull(sim, 0.2);
+    fly(sim, 5, { until: (s) => s.helper });
+    const w = sim.helper, up = (at) => at.y - sim.terrain.surfaceAt(at.x, at.z);
+    assert.ok(Math.abs(w.flight.velocity.y) < 1 && up(w.flight.position) > 30, `level, ${up(w.flight.position)} up`);
+    let low = Infinity;
+    const events = fly(sim, 55, { each: () => { if (sim.helper) low = Math.min(low, up(w.flight.position) - w.radius); w.guarding.wait = Math.min(w.guarding.wait, 4); } });
+    assert.ok(low > 0 && w.dmg.hull === w.dmg.hullMax && !said(events).some((t) => GUARD_LINES.some((l) => l.when === 'driven' && l.text === t)), `seed ${seed}: ${low} over the ground`);
+  }
+});
+
+test('his star slows his turning, but never as he climbs away from the ground', () => {
+  const { sim, w } = brought(), c = { pitch: 1, yaw: 1 };
+  w.guarding.open = 1;
+  assert.equal(postTurns(w, c, sim.time).pitch, POST.turns);
+  w.climbOut.until = sim.time + 1;
+  assert.equal(postTurns(w, c, sim.time).pitch, 1);
+});
+
+test('whatever you fly he is as fast as you and a quarter more, so that he can keep beside you', () => {
+  const { sim, w } = brought();
+  assert.ok(w.params.maxSpeed >= 1.25 * sim.player.params.maxSpeed - 1e-9, `${w.params.maxSpeed} to your ${sim.player.params.maxSpeed}`);
+});
+
 test('without the lamp fitted there is nothing of him', () => {
   const { sim, run } = lampSim({ voyage: { relic: null } });
   assert.ok(!guardComes(run.voyage));
@@ -178,8 +208,10 @@ test('he fires his great gun, its rails alight before each slug, while you fight
   assert.ok(shots.length >= 4, `${shots.length} slugs`);
   shots.forEach((s, i) => assert.ok(Math.abs(s - lit[i] - GUN.glint) < 2 * DT));
   took(HELP.quiet + 0.5, false);
-  assert.equal(took(8, false).filter((e) => e.type === 'shot' || e.type === 'missile').length, 0);
-  assert.equal(w.mind.foe, null);
+  w.guarding.wait = 0;
+  const quiet = fly(sim, 8, { each: () => { at(); Object.assign(sim.hurtYou, { by: sim.enemies.find((e) => e.test).id, at: sim.time }); } });
+  assert.ok(typed(quiet, 'holdPost').length === 1, 'he holds the post for you all the same');
+  assert.equal(quiet.filter((e) => e.id === w.id && (e.type === 'shot' || e.type === 'missile')).length, 0);
 });
 
 test('his flares meet missiles that are after you', () => {

@@ -13,7 +13,7 @@ import { NAMES, POST, stepPost } from './oldguard.js';
  * seconds later, for `stays`, coming in where you see him, `off` your nose to one side of it (across, up, ahead); he fires on nobody while you have hit nothing for `quiet`; he says something beside you by `speaks`
  * at the latest; and leaving he flies off for `goes` before he jumps.
  */
-export const HELP = Object.freeze({ hurt: 0.25, mended: 0.5, odds: 0.5, after: 2, off: Object.freeze([24, 9, 55]), stays: 60, quiet: 8, speaks: 30, goes: 3 });
+export const HELP = Object.freeze({ hurt: 0.25, mended: 0.5, odds: 0.5, after: 2, off: Object.freeze([18, 7, 40]), stays: 60, quiet: 8, speaks: 30, goes: 3 });
 /** How much tougher he is than an elite wingman, hull and shield. */
 export const GUARD_TOUGH = 1.5;
 

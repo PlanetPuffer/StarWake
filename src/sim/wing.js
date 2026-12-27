@@ -432,7 +432,9 @@ export function think(w, sim, rng, dt) {
 /** The old guard comes back to you from this far off, till he is this near. */
 const GUARD_LEASH = 260, GUARD_BACK = 90;
 /** His place beside you is his own, before your wing where you see him: the way to it in your frame, and how far. And holding his post for you he stands so far from you toward whom he holds it against, till he is within the last of these of it. */
-const GUARD_SPOT = Object.freeze([0.6, 0.25, -0.76]), GUARD_OFF = 36, GUARD_STANDS = 50, GUARD_THERE = 25;
+const GUARD_SPOT = Object.freeze([0.6, 0.25, -0.76]), GUARD_OFF = 28, GUARD_STANDS = 50, GUARD_THERE = 25;
+/** Within so far of his place he flies in formation with you, his nose on a point so far on along your way. */
+const GUARD_FORMS = 90, GUARD_LOOKS = 60;
 /**
  * The old guard's mind while he helps you (see guardhelp.js), in any sector: he goes for whoever is on you (see guardOf), else for what
  * you aim at, never past GUARD_LEASH from you; and with neither, or while you hit nothing (`quiet`), he flies his place beside you. While he
@@ -735,13 +737,15 @@ export function wingControls(w, sim, dt) {
     const rival = w.role === 'rival';
     const cover = w.job === 'cover'; // it waits at your capital's guard post
     const at = rival ? rivalPoint(w, sim, _spot) : cover ? sim.home.fleet.post.position : w.rally ?? (w.leaving ? fleePoint(w, sim, _spot) : spotPoint(w, sim, _spot));
-    const to = _a.copy(at).sub(f.position), d = to.length();
-    if (d > 1e-6) to.divideScalar(d);
+    const to = _a.copy(at).sub(f.position), d = to.length(), formed = w.guard && !w.leaving && d < GUARD_FORMS;
+    const along = formed ? to.dot(forwardOf(sim.player.flight.quaternion, _post)) : 0;
+    if (formed) to.addScaledVector(_post, GUARD_LOOKS).normalize(); // near his place he flies as you do, ahead or behind it by his throttle alone, and never turns back for it
+    else if (d > 1e-6) to.divideScalar(d);
     else to.copy(_fwd);
     const steer = steerFor(w, sim, to);
     const away = rival || w.leaving || Boolean(w.rally);
     const faced = w.guard ? Math.max(0, _fwd.dot(to)) : 1; // the old guard slows to turn to his place beside you, not to circle it
-    const want = away ? p.maxSpeed : ((cover ? sim.home.cap : chargeOf(w, sim)).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed)) * faced;
+    const want = away ? p.maxSpeed : formed ? Math.max(0, sim.player.flight.velocity.length() + along * 0.8) : ((cover ? sim.home.cap : chargeOf(w, sim)).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed)) * faced;
     const e = away ? null : crossing(w, sim, reach); // a rival fires only on what they fight
     c = {
       ...steer, throttle: throttleFor(f, p, want), boost: d > (w.mind.duty ? CLOSE_FAR : BOOST_FAR) && _fwd.angleTo(to) < BOOST_CONE,
