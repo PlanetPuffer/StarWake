@@ -23,14 +23,16 @@ export const isPerf = (file) => basename(file).endsWith('perf.test.js');
 const notQuick = (file) => isPerf(file) || /^curve|bands\w*[-.]/.test(basename(file));
 /** The longest (seconds) a file may take, by scripts/test-times.json, to be part of the quick step. */
 const QUICK_SECONDS = 3;
+/** Longer than that and still run: what catches a slip nothing quicker does (a field given late, an event not listed). */
+const ALWAYS = ['tests/shipshape.test.js', 'tests/soundevents.test.js'];
 
 /**
  * The quick step's files, of the `names` in tests/: those `times` puts under three seconds, those it does not know yet,
- * and shipshape whatever its time.
+ * and those of ALWAYS whatever their time.
  */
 export function quickFiles(names, times) {
   const seconds = (t = 0) => (Array.isArray(t) ? t.reduce((sum, [, s]) => sum + s, 0) : t); // a long file: its parts
-  const quick = (f) => !notQuick(f) && (f === 'tests/shipshape.test.js' || seconds(times[f]) < QUICK_SECONDS);
+  const quick = (f) => !notQuick(f) && (ALWAYS.includes(f) || seconds(times[f]) < QUICK_SECONDS);
   return partition(names.map((n) => `tests/${n}`)).main.filter(quick);
 }
 

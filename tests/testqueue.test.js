@@ -129,10 +129,10 @@ test('a test file that never ends fails by name, and the run does not hang', (t)
   assert.match(out, /FAIL stuck\.test\.mjs killed: over the 0\.02 minute limit/);
 });
 
-test('the quick files: under three seconds, the unknown and shipshape; never a timing test or a band', () => {
-  const names = ['a.test.js', 'slow.test.js', 'parts.test.js', 'new.test.js', 'shipshape.test.js', 'perf.test.js', 'cityperf.test.js', 'band.test.js', 'curve.test.js', 'broodbands-open.test.js', 'basebands.test.js', 'basebandsfull.test.js', 'long.test.js', 'kit.js'];
-  const times = { 'tests/a.test.js': 2.9, 'tests/slow.test.js': 3, 'tests/parts.test.js': [[0, 1], [3, 1]], 'tests/long.test.js': [[0, 2], [5, 2]], 'tests/shipshape.test.js': 9, 'tests/perf.test.js': 1, 'tests/band.test.js': 0.4, 'tests/broodbands-open.test.js': 1 };
-  assert.deepEqual(quickFiles(names, times), ['tests/a.test.js', 'tests/band.test.js', 'tests/new.test.js', 'tests/parts.test.js', 'tests/shipshape.test.js']);
+test('the quick files: under three seconds, the unknown, shipshape and soundevents; never a timing test or a band', () => {
+  const names = ['a.test.js', 'slow.test.js', 'parts.test.js', 'new.test.js', 'shipshape.test.js', 'soundevents.test.js', 'perf.test.js', 'cityperf.test.js', 'band.test.js', 'curve.test.js', 'broodbands-open.test.js', 'basebands.test.js', 'basebandsfull.test.js', 'long.test.js', 'kit.js'];
+  const times = { 'tests/a.test.js': 2.9, 'tests/slow.test.js': 3, 'tests/parts.test.js': [[0, 1], [3, 1]], 'tests/long.test.js': [[0, 2], [5, 2]], 'tests/shipshape.test.js': 9, 'tests/soundevents.test.js': 8, 'tests/perf.test.js': 1, 'tests/band.test.js': 0.4, 'tests/broodbands-open.test.js': 1 };
+  assert.deepEqual(quickFiles(names, times), ['tests/a.test.js', 'tests/band.test.js', 'tests/new.test.js', 'tests/parts.test.js', 'tests/shipshape.test.js', 'tests/soundevents.test.js']);
 });
 
 /** `--quick` in a repository of its own, holding `main` as the game and one test, while a full run has the queue (and, `turn` being 'quick', another quick run has its own). */
