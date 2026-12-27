@@ -670,3 +670,6 @@ So the works need no easing: targets, guards, and how often fliers come are anot
 A pilot who never comes round, and keeps firing at the tanks, has it harder: average hands lose 462 / 497 / 693 and one hull a flight.
 
 **Cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 3: High 8.0 to 8.6 ms (8.6 in a fight with a bolt standing), Low 2.2 to 3.1.
+
+**The way down**, `jumpframes --descent gas,rocky,ice,ocean`, High: the worst frame going down to a gas giant is 200 to 270 ms, with the clouds of the passage over
+the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocean; none is lost once the clouds have cleared.
