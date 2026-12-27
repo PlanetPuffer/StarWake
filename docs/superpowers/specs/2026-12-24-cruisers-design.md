@@ -399,3 +399,31 @@ are counted apart and stay at three. A squadron sector sells two at most whateve
   fewer, so the cheapest two with the bombers come to 0.52 at sector 8, 0.48 at sector 9 and 0.35 at sector 16, at the highest rank's discount. No
   price was changed, and the owner retired the floor (24 December): two orders a battle is the brake now.
 - **Not measured:** the improved ship's three orders with a scripted pilot.
+
+## Build 4: the Crescent, in Bloom incursions (`crescent`, 2026-12-26)
+
+**The Trawler is built as the Crescent**, the owner's pick of the Bloom cruisers ("C for cruiser but revise it so it comes out the back after
+conversion"). Where this page and `docs/mockups/bloom-cruiser/README.md` differ, that page is what was built. **Tab+Backspace** brings one in;
+`npm run shot -- crescent-seat`, `npm run film -- crescent <out>`.
+
+| File | What it holds |
+|---|---|
+| `src/gen/crescentplan.js`, `src/gen/warships/crescent*.js` | Its plan (parts, solids, hull) and its model |
+| `src/sim/crescent.js` | The rules of its fight: where it comes and goes, the lines, the passage, the gate, breaking up. `sim.crescent` |
+| `src/render/crescentview.js`, `src/audio/crescent.js` | What is drawn and heard of it |
+| `tests/crescent.test.js`, `tests/tools/crescentfight.mjs` | Each rule flown, every weapon against every part; its wave flown by scripted pilots |
+
+**The numbers settled:**
+
+- **Four raiders, not six, and a wave six tenths its size** (`IN_ALL` in `crescent.js`, `CRESCENT_WAVE` in `run.js`), with no elite lead and none of the
+  ships a boss-less last wave adds. With six and the whole wave, an incursion's step into a boss-less sector came to 1.28 to 1.32 where 1.23 is
+  allowed. Now it is 1.16 to 1.19, and that sector weighs what it did before the Crescent (attrition 1.82, 1.84 and 1.95 of the reference
+  against 1.80, 1.83 and 1.90). No band was moved. §8 names this order: raiders from six to four first.
+- **Hull 1,700, a winch 190.** Its hull and its winches take an average pilot the same time: 77 s and 75 s, with nothing else about.
+- **A haul 12 s, as designed**: an average pilot meets two to three raiders with nothing else about, and three to four in its own wave.
+- **From sector 3**, as the incursions themselves.
+
+**What the model assumes:** the pilot breaks it last, after the wave's ships, as the flown hands do. A pilot who goes for it first has the wave on them
+meanwhile, which weighs more than the model says.
+
+**It comes in clear of every body**, a little round from the way it is called where one lies there; a raider in its gate holds its fire until it is clear.

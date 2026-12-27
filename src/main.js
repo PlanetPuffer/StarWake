@@ -40,7 +40,7 @@ import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
-import { giveShip, voyageFor } from './sim/voyage.js';
+import { giveShip, voyageAfter, voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { FIGHT_START } from './sim/basefight.js';
 import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
@@ -54,6 +54,7 @@ import { createInput, controlsFromInput, handsOff } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
+import { createDayClock } from './core/dayclock.js';
 import { FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, worthSaving, writeAll } from './platform/savefmt.js';
@@ -79,6 +80,8 @@ import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
+import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
+import { BEACON_MIX } from './sim/beaconcard.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -181,7 +184,7 @@ let takeoff = null; // the flight at your base under way, or null (see takeOff a
  */
 let visit = null;
 const behind = () => visit?.left ?? sim;
-let dealt = null; // what the warp's screen has up: { cards, map }, kept for after a visit
+let dealt = null; // what the warp's screen has up: { cards, more, attack, map } (see deal), kept for after a visit
 let cairnTold = false; // the run has been told of the quick way in
 
 /** The page mirrors the mode so CSS can hide the flight-only HUD on the other screens. */
@@ -276,6 +279,7 @@ function show(next, made = null, place = null) {
   if (mode !== 'takeoff' && !visit) audio.setMusic(sim.seed, sim.plan.environment);
 }
 
+const day = createDayClock(); // the hour at your base
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
 
 const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
@@ -330,7 +334,7 @@ function showBackdrop(state = sceneOf(progress.base)) {
 
 /** The first backdrop of the page, made in steps with the title up. */
 function* makeBackdrop() {
-  base = yield* buildBase(gfx);
+  base = yield* buildBase(gfx, day);
   yield* base.showing(sceneOf(progress.base));
   const at = shipAtBase(), made = yield* buildView(at, gfx, base);
   yield* warmSpace(gfx);
@@ -514,6 +518,7 @@ function route(ev, cleared, arrivals) {
     }
     case 'wingOut': case 'freighterSafe': case 'convoySafe': case 'courierJump': case 'pilotOut': audio.departure('ship', heard(ev.pos, AFAR)); break;
     case 'fleetOut': audio.departure('ship', heard(ev.pos)); break; // a beaten fleet goes ship by ship: those near you are enough
+    case 'beaconLit': audio.departure('capital', heard(ev.pos, FULL)); break; // as deep as a capital's leaving, until it has a sound of its own
     case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
@@ -734,6 +739,7 @@ function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
   jump.update(dt);
+  day.pass(dt);
   hearJump(jump.phase, sim.opening !== null);
   if (mode === 'takeoff') makeAhead();
   const wash = takeoff ? takeoff.flown.wash : passage === null ? 0 : entryLevel(passage), rough = takeoff ? wash * CLOUD_SHAKE : wash;
@@ -781,7 +787,7 @@ function frame(dt, alpha, interval = null) {
     bay.update(model);
     if (dock.isOpen) dock.setClock(model.timeLeft);
   }
-  hud.setEntry(wash);
+  hud.setEntry(wash, base?.cloud);
   hud.setJumpLight(jump.look.light, jump.look.calm);
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }
@@ -1115,9 +1121,9 @@ function makeAhead() {
 }
 
 /** Space over your base, with nobody about: its sim, and that made ready to be seen in steps, as a sector is. */
-const spaceSim = () => spaceOver(createSim({ seed: SPACE_OVER, tuning, ...yourShip(), bare: { rocks: [] } }));
+const spaceSim = () => createSim({ seed: SPACE_OVER, tuning, ...yourShip(), bare: { rocks: [] } });
 function* makeSpace(over) {
-  const made = yield* buildView(over, gfx);
+  const made = yield* buildView(spaceOver(over, day.hour), gfx);
   yield* warmUp(gfx, made);
   return { sim: over, view: made };
 }
@@ -1235,15 +1241,29 @@ function enterRoute(more = []) {
   const left = behind();
   run = atWarp(run, left);
   sightings = sightingsAfter(sightings, run.war.met ?? {}, left.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
-  const cards = routeCards(run, left.ship.perks, left.pilotLog, homeAfter(run.home, run.battle, left));
-  dealt = { cards: [...cards, ...more], attack: attackBeside(run, cards), map: routeMapView(progress, run, left, sightings, way) };
+  deal(left, more);
   showRoute();
+}
+
+/** The next sector's cards as the run has them, `more` beside them, and what else is offered at the warp out of `left`. */
+function deal(left, more) {
+  const cards = routeCards(run, left.ship.perks, left.pilotLog, homeAfter(run.home, run.battle, left), voyageAfter(run, left));
+  dealt = { cards: [...cards, ...more], more, attack: attackBeside(run, cards), map: routeMapView(progress, run, left, sightings, way) };
+}
+
+/** The gate key's one use: other cards in place of these. */
+function redrawRoute() {
+  if (!canRedraw(run)) return;
+  run = redraw(run);
+  deal(behind(), dealt.more);
+  audio.fit();
+  showRoute(true);
 }
 
 /** What was dealt at this warp on screen, `again` after a visit. */
 function showRoute(again = false) {
   const sector = run.sector + 1, yours = baseOf(run, progress), card = dealt.attack ? defendCard(dealt.attack, yours) : BASE_CARD;
-  routeScreen.show(dealt.cards, card, warningOf({ card, base: yours, wrath: run.wrath, sector }), sector, warpShop(run, behind(), progress), dealt.map, run.ship, again);
+  routeScreen.show(dealt.cards, card, warningOf({ card, base: yours, wrath: run.wrath, sector }), sector, warpShop(run, behind(), progress), dealt.map, run.ship, again, canRedraw(run));
 }
 
 let defence = null; // the attack you are about to meet, `{ card, flown }` (see takeRoute), while the build map is up before it
@@ -1620,17 +1640,14 @@ function debugCapitalRaid() {
  * Debug: this sector again from its space leg, as the run entered it, as an objective sector (no twist, no planet, no
  * capital raid, no fleet battle: an objective card never has them, see objectives.js), in turn: an escort in your
  * first rival's space, then one with its wing, then a defend in your space attacked by that rival (with its wing, as
- * its card always brings one), then an intercept in that rival's space (solo), then as it was drawn but solo; says
- * which. Only for a pilot flying for a side (whose convoy or station it is, and who intercepts). Once the ship is destroyed it does nothing (see debugRebuild).
+ * its card always brings one), then an intercept in that rival's space (solo), then the story's first beacon, then as it was drawn but solo; says
+ * which. A pilot of the Bloom or of no side has the beacon alone. Once the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugObjective() {
   if (!sim.player.alive) return;
-  if (!SIDE_IDS.includes(run.side)) {
-    hud.debug(run.side ? `NO OBJECTIVES FOR THE ${SIDES[run.side].short.toUpperCase()}` : 'NO SIDE · NO OBJECTIVE');
-    return;
-  }
-  const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side);
-  const next = kind === 'intercept' ? null
+  const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side), all = SIDE_IDS.includes(run.side);
+  const next = kind === 'beacon' ? null
+    : kind === 'intercept' || !all ? { mix: BEACON_MIX, territory: fillTerritory('open', run.side), says: 'THE FIRST BEACON' }
     : kind === 'defend' ? { mix: { kind: 'intercept', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'INTERCEPT' }
       : kind !== 'escort' ? { mix: { kind: 'escort', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'ESCORT' }
         : run.mix.wing === 0 ? { mix: { kind: 'escort', wing: OBJECTIVES.escort.wing }, territory: fillTerritory('rival1', run.side), says: 'ESCORT · WITH A WING' }
@@ -1827,7 +1844,7 @@ const bay = createBay(document.getElementById('landing-bay'), {
   onRefused: soundRefused, onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onMend: mendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
 });
 
-const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onVisit: visitBase, onDefend: readyBase, onRefused: soundRefused });
+const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onVisit: visitBase, onDefend: readyBase, onRefused: soundRefused, onRedraw: redrawRoute });
 
 const visitScreen = createBaseVisit(document.getElementById('visit'), { onAct: actAtBase, onRefused: soundRefused, onLeave: () => (defence ? backToChoices() : leaveBase()), onGo: goDefend });
 
@@ -1902,6 +1919,12 @@ const dock = createDock(document.getElementById('dock'), {
     const slots = shipStats(progress).perks.squadSlots;
     if (progress.side === 'bloom') progress = { ...progress, brood: togglePick(broodOf(progress), id, slots) };
     else progress = { ...progress, war: { ...progress.war, campaign: toggleMate(progress.war.campaign, progress.side, id, slots) } };
+    audio.fit();
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
+  onFitRelic(id) {
+    progress = fitRelic(progress, id);
     audio.fit();
     saveProgress();
     dock.refresh(progress, loadouts);
@@ -2103,6 +2126,8 @@ window.starwake = {
     jump.finish();
   }),
   get takeoff() { return takeoff?.flown ?? null; },
+  /** The hour at your base (core/dayclock.js): `set(hour)` holds it, for the tools' pictures and timings. */
+  day,
   /** Debug (the tools): whether all the land behind the hangar is there. */
   get landWhole() { return base.whole; },
   /** Debug (the screenshot tool, gpuframe): your base in one of BASE_STATES, from the strip or one of BASE_VIEWS. */
@@ -2146,7 +2171,7 @@ window.starwake = {
   advance(seconds) {
     const dt = 1 / 60, steps = Math.round(seconds / dt);
     held(() => {
-      for (let i = 1; i < steps; i++) jump.update(dt); // the last with the frame
+      for (let i = 1; i < steps; i++) { jump.update(dt); day.pass(dt); } // the last with the frame
       for (let i = 0; i < steps; i++) step(dt);
       frame(dt, 1);
     });
