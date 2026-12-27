@@ -2,9 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planVehicle } from '../src/gen/shipplan.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
+import { createStalkers } from '../src/sim/stalkers.js';
 import { createVehicles, leftOf } from '../src/sim/vehicles.js';
 import { createSim } from '../src/sim/world.js';
 import { baseSim } from './basefightkit.js';
@@ -80,4 +82,10 @@ test('and turns to another way in that opens nearer, by the route it is given', 
   doors[1].alive = false;
   drive(60);
   assert.deepEqual(where().slice(0, 2), [[52, -240], [68, -240]]);
+});
+
+test('a stalker that gets out of its ship comes down anywhere but past what its ground says is too tall', () => {
+  const plan = planVehicle(createRng(1), 'hegemony', 'stalker'), ship = { flight: { position: new Vector3(0, 150, 20), velocity: new Vector3(), quaternion: new Quaternion() } };
+  const falls = (tall) => createStalkers({ emit() {}, ground: () => 0, surface: () => 0, tall, list: [], wallGone: () => false, onward() {}, spent() {} }).fallTo(ship, { x: 0, z: -20 }, plan) !== null;
+  assert.deepEqual([falls(() => false), falls((x, z) => Math.hypot(x, z) < 5)], [true, false]); // (right over where Cairn has its tower)
 });
