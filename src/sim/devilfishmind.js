@@ -5,11 +5,11 @@
 import { Vector3 } from 'three';
 import { forwardOf, rightOf } from './flight.js';
 import { holdMark, markFor, pointsAt, restAfter, showsTill, spend } from './bossquarry.js';
-import { PACE, circle, circleOn, comeAt, go, passOn, slipBy, wheel } from './devilfishflight.js';
+import { PACE, circle, circleOn, comeAt, go, overThem, passOn, slipBy, wheel } from './devilfishflight.js';
 import { RAY, TURN_LASTS, gunsOf, whipSwing } from './devilfishattacks.js';
 
 /** The seconds it flies its wheel between attacks, by its stage; and before its first. */
-const RESTS = [0.1, 0.1, 0.2], FIRST = 2.5;
+const RESTS = [0.1, 0.1, 0.1], FIRST = 2.5;
 /** …and so much longer for each outer wing it has lost: it is slower to come about. */
 const LAME = 1.2;
 /** It gives up getting into place after this long, and takes another. */
@@ -25,7 +25,7 @@ const LAPS = [0.4, 0.6, 0.7];
 /** On its way out for a shape it turns its face to them this far short of where it stands off; there once, it gives this much ground before it goes out again. */
 const TURNS = 120, GIVES = 40;
 /** Standing off, it comes round ahead of whoever it is for, within this of their nose (radians: well inside the window), before its sign begins; so long at most, for one who will not look. */
-const SEEN = 0.6, WAITS = 0.4;
+const SEEN = 0.6, WAITS = 1;
 /** …but these come at them, from wherever it is. */
 const CLOSE = new Set(['horns', 'lance', 'breach', 'wrap']);
 /** An attack it stands right for is worth more to it than one it must fly to: half as much for each this many seconds of the way. */
@@ -233,7 +233,8 @@ function flyIt(ship, act, q, dt, turn, helm) {
       _way.copy(at.position).sub(f.position);
       _right.copy(_way).cross(UP).normalize().multiplyScalar(act.side * (spec.aside + spec.drift * (doing ? act.t : 0)));
       _way.add(_right).y += doing ? 90 * ease(act.t, 0.8, 2.2) : 0; // over whoever is there, by the time it is
-      go(fly, _way, Math.min(PACE.wheel, Math.max(60, (_way.length() - spec.ends) / Math.max(0.3, spec.does + (doing ? 0 : spec.tell) - act.t))), at);
+      const on = at.velocity.dot(_way) / Math.max(1, _way.length()), comes = Math.min(PACE.wheel, Math.max(60, (_way.length() - spec.ends) / Math.max(0.3, spec.does + (doing ? 0 : spec.tell) - act.t)));
+      go(fly, _way, Math.max(comes, PACE.least - on), at); // at them always: before one who comes at it, it would else back off, its tail to them
       const by = spec.spin * ((doing ? spec.tell : 0) + act.t);
       _right.copy(_way).cross(UP).normalize();
       fly.turn = 2;
@@ -268,7 +269,7 @@ function flyIt(ship, act, q, dt, turn, helm) {
       break;
     case 'noose':
       if (!doing) {
-        slipBy(ship, q, holdsAt(ship, act.what), fly.side = act.goes, PACE.wheel);
+        slipBy(ship, q, holdsAt(ship, act.what), fly.side = act.goes, PACE.tight);
         break;
       }
       fly.turn = 2;
@@ -372,6 +373,7 @@ function goOn(ship, sim, act, dt, stage, helm) {
     }
     if (act.what === 'horns') passOn(ai.fly, q.position.y > ship.flight.position.y);
     if (act.what === 'breach') passOn(ai.fly, true);
+    if (act.what === 'drill') overThem(ai.fly);
     finish(ship, sim, stage);
   }
 }

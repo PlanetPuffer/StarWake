@@ -118,6 +118,8 @@ export function comeAt({ flight: f, ai: { fly } }, q) {
 }
 /** …that which keeps it on round them, the way it is going… */
 export function circleOn(fly) { fly.swept = 0; leg(fly, 'turn'); }
+/** …that which brings it over them, as high as it is… */
+export function overThem(fly) { leg(fly, 'over'); }
 /** …and that which takes it on past them, `under` or over, and about. */
 export function passOn(fly, under) { fly.under = under; leg(fly, 'past'); }
 

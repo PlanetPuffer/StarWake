@@ -24,7 +24,7 @@ const flown = [1, 2, 3].flatMap((stage) => ['average', 'good'].flatMap((hands) =
 
 // [of its signs, of its fire]: the least share that reads. Its body is upon you as the horns, the breach and the great move land, and the
 // noose is a ring round you: what of those is seen as they come is their sign. Of the drill few come, and some while these hands are after another ship.
-const LEAST = { ripple: [0.85, 0.75], drill: [0.6, 0.4], horns: [0.6, 0], lance: [0.6, 0.75], whip: [0.85, 0.75], cross: [0.85, 0.75], breach: [0.85, 0], noose: [0.5, 0], shears: [0.85, 0.75], wrap: [0.8, 0] };
+const LEAST = { ripple: [0.85, 0.75], drill: [0.85, 0.5], horns: [0.6, 0], lance: [0.6, 0.75], whip: [0.85, 0.75], cross: [0.85, 0.75], breach: [0.85, 0], noose: [0.5, 0], shears: [0.85, 0.75], wrap: [0.8, 0] };
 for (const [what, [sign, fire]] of Object.entries(LEAST)) test(`the ${what} reads from the seat`, () => {
   const mine = flown.filter((a) => a.what === what), { tell, does } = summed(mine);
   assert.ok(mine.length >= 4, `${mine.length} of them came`);

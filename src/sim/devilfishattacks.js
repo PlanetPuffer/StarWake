@@ -18,15 +18,15 @@ const HORN_MUZZLE = Object.freeze([2.42, 0.04, -16.6]);
  */
 export const RAY = Object.freeze({
   ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.6, level: true, up: true, near: 380, far: 760, face: 0.6, holds: 420, trails: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 430, reach: 900, damage: 13, second: 1.6 },
-  drill: { stage: 1, tell: 1.3, does: 2.4, fix: 0.2, up: false, near: 680, least: 640, far: 1250, room: 200, face: 0.45, ends: 330, every: 0.05, guns: 3, apart: 30, speed: 380, reach: 1300, damage: 15, radius: 5, spin: 80 * DEG, aside: 60, drift: 40 },
-  horns: { body: true, stage: 1, tell: 1.3, does: 0.5, fix: 0.35, up: true, near: 370, far: 540, room: 40, face: 0.55, shuts: 0.3, half: 120, thick: 15, ahead: 180, damage: 85, shove: 60, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
+  drill: { stage: 1, tell: 1.3, does: 2.4, fix: 0.2, up: false, near: 680, least: 640, far: 1250, room: 200, face: 0.45, ends: 330, passes: 280, every: 0.05, guns: 3, apart: 30, speed: 380, reach: 1300, damage: 15, radius: 5, spin: 80 * DEG, aside: 60, drift: 40 },
+  horns: { body: true, stage: 1, tell: 1.3, does: 0.5, fix: 0.35, up: true, near: 370, far: 540, room: 40, face: 0.55, shuts: 0.3, half: 120, thick: 15, ahead: 180, damage: 88, shove: 60, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
   lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 80, sweep: 15 * DEG, sweeps: 0.8 },
   whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.8, straight: true, up: true, near: 380, far: 760, face: 0.6, holds: 420, trails: 1.2, every: 0.03, beat: 5, bend: 70, high: 5, speed: 400, reach: 1000, damage: 18 },
   cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.6, straight: true, up: true, near: 380, far: 800, face: 0.6, holds: 420, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, passes: 240, speed: 440, reach: 900, damage: 15 },
   breach: { body: true, stage: 2, tell: 1.6, does: 2, rises: 1.6, under: 620, half: 120, bare: 70, thick: 17, damage: 100, weak: 65, shove: 80 },
-  noose: { stage: 2, tell: 1, does: 9, up: true, near: 300, far: 600, face: 0.6, holds: 370, radius: 230, flies: 300, pace: 300, high: 16, damage: 60, tight: 2.2, least: 1, thick: 3 },
-  shears: { stage: 3, tell: 1, does: 2.15, fix: 0.3, up: true, near: 400, far: 850, face: 0.6, holds: 440, wide: 35 * DEG, past: 8 * DEG, shuts: 1.8, width: 4.5, reach: 900, damage: 80 },
-  wrap: { body: true, stage: 2, tell: 2.6, does: 1.5, up: false, near: 560, least: 460, far: 1200, room: 40, face: 1.2, pace: 280, blind: 480, half: 200, prow: 30, inner: 90, over: 24, under: 32, mouth: 110, long: 130, damage: 130, opens: 3, passes: 1.2, takes: 1.5 },
+  noose: { stage: 2, tell: 1, does: 9, up: true, near: 380, far: 760, face: 0.6, holds: 420, radius: 230, flies: 300, pace: 300, high: 16, damage: 60, tight: 2.2, least: 1, thick: 3 },
+  shears: { stage: 3, tell: 1, does: 2.15, fix: 0.3, up: true, near: 440, far: 850, face: 0.6, holds: 500, wide: 35 * DEG, past: 8 * DEG, shuts: 1.8, width: 4.5, reach: 900, damage: 80 },
+  wrap: { body: true, stage: 2, tell: 2.6, does: 1.8, up: false, near: 560, least: 460, far: 1200, room: 40, face: 1.2, pace: 280, blind: 480, half: 200, prow: 30, inner: 90, over: 24, under: 32, mouth: 110, long: 130, damage: 130, opens: 3, passes: 1.2, takes: 1.5 },
 });
 /** The radius of what its guns fire. */
 const BOLT = 3;
@@ -102,6 +102,7 @@ const ATTACKS = {
   drill(ship, act, dt, io) {
     const spec = RAY.drill, { ghost } = act;
     if (Math.floor(act.t / spec.every) === Math.floor((act.t - dt) / spec.every)) return;
+    if (ship.flight.position.distanceTo(act.who.flight.position) < spec.passes) return; // upon them: so near, its two lanes leave no middle
     act.across ??= acrossTo(ship.flight.position, ghost.position, new Vector3()); // the way its middle drifts, whichever way it flies itself
     _right.copy(act.across).multiplyScalar(act.side * (spec.aside + spec.drift * act.t));
     const line = _up.copy(ghost.position).add(_right).sub(ship.flight.position).normalize();
