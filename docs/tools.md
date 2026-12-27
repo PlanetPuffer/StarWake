@@ -63,6 +63,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
   lasts, for a change to its numbers (see that file).
+- `node tests/tools/ghostjumps.mjs [--sector 5,8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--hands] [--both]`:
+  how often a Ghost jumps in a fight, how often that is broken or it lacks the boost, and how long the fight lasts with its jump
+  and without (`--both`), for a change to its numbers (see that file).
 - `node tests/tools/stormfight.mjs [--pilots ace,strafer,far] [--sectors 5,8,12] [--rounds 2]`: what each of a Storm Fort's attacks takes
   off a pilot a minute by phase, from many starts, for a change to its round or its numbers; `--ways stock,half,rail`: how long each way to beat it takes (see that file).
 - `node tests/tools/organfight.mjs <held|ships> [--sectors 6,8] [--seeds 1-20] [--ships all|a,b] [--misses 0,0.25,never] [--root <checkout>]`: what each part of
@@ -110,7 +113,7 @@ whole. Each tool's own header says more.
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
 - `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]`: **every film of the game**, from a
-  file that holds only its scenes (`scripts/film/scenes/`: `basefight`, `cairn-day`, `cairn-tour`, `dreadnought-roll`, `ground-guns`, `planet-life`, `ship-pieces`, `starwake`; what a scene may use is
+  file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
   way up in the picture). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
@@ -118,7 +121,7 @@ whole. Each tool's own header says more.
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
   poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
-  `docs/mockups/starwake-built/design.js` does. The design file is described in `scripts/studio/round.mjs`.
+  `docs/mockups/starwake-built/design.js` does. `--stills`: three pictures of each scene on a sheet, before filming. The design file is described in `scripts/studio/round.mjs`.
   For great models: `seat: [300, 800]`, `lens`, `high`, `tall`, `strip` (`docs/mockups/walkers/walkers.js`); the row of all has no haze.
 - `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
   picture or film into the designs folder beside the repository, with its row in that folder's README (see that file).
@@ -246,6 +249,10 @@ whole. Each tool's own header says more.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.
+- `node tests/tools/crescentfight.mjs [--sides none,compact,hegemony] [--sectors 3,6,10] [--hands weak,average,good,full] [--wing 0] [--seeds 24]
+  [--whole] [--alone] [--at hull] [--hull 1] [--taken]`: a boss-less incursion's last wave, which the Bloom's cruiser leads, by a scripted
+  pilot: how often won, its time and pay, how long the Crescent stood, what broke it and how many it woke, for a change to
+  it or its wave (see that file); in a checkout without it, the wave as it was.
 - `node tests/tools/pieces.mjs duel|sector [--roles gunboat,frigate] [--hands average,good] [--sectors 4,8,12] [--seeds n] [--from n] [--aim middle,gun,engine] [--shares 0.7]`:
   what the pieces shot off a gunboat and a missile frigate (sim/pieces.js) do to a fight: the same fights with them and without,
   time, hull lost and pieces off a ship, for a change to a piece's share or what losing it does (see that file).

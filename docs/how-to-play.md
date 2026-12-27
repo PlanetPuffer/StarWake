@@ -55,7 +55,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   from right behind it, and when it is on your tail turn hard, slow down or boost;
   every so often it goes dark, so watch for its grey wisps and shoot where they
   lead, then get off its nose or into the gap as it strikes; shoot off its four
-  masts and it goes dark no more), and from sector 6
+  masts and it goes dark no more; worn down, it makes a phase jump out from under steady fire:
+  its lights run in to its middle first, so hit it hard then, or turn for the light where it
+  will come out), and from sector 6
   the **ovarch** (break the plates on its back and flanks to bare the glands
   under them, kill the glands to strip its armour, shoot its eggs before they
   hatch and get behind it when its maw lights). When the boss dies a
@@ -474,7 +476,7 @@ enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in n
 environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Tab+C` +1,000 credits (between runs, in the hangar: `Shift+C`), `Tab+R` fill the consumables
-carry (what is left banks with the run), `Tab+B` call a beacon wing without
+carry (what is left banks with the run), `Tab+Backspace` bring in the Crescent, the Bloom's cruiser, `Tab+B` call a beacon wing without
 spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now, `Tab+P` the solar flare or
 comet of this sector (with neither, a flare in a star corona, a comet elsewhere). Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,

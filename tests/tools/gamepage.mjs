@@ -483,6 +483,10 @@ export const SCENES = {
   cruisers: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(20); // a battle's two cruisers whole and in their places, both and both capitals in view, from the middle and above
     { const [a, b] = sw.sim.capitals.map((c) => c.flight.position), mid = a.clone().lerp(b, 0.5), off = b.clone().sub(a).normalize().cross({ x: 0, y: 1, z: 0 }).multiplyScalar(1150);
       ${FACE('mid.clone().add(off).add({ x: 0, y: 330, z: 0 })', 'mid.clone().add({ x: 0, y: 160, z: 0 })')} }`,
+  crescent: `${SPACE('belt', 1)} { // the Bloom's cruiser at work, wrecks on its lines and a raider out, side on from 420 with a full field about it
+    const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCrescent(new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
+    sw.advance(14); s.spawnGroup('gunboat', at(-120, 60, -40), 3, undefined, undefined, { side: 'hegemony' }); s.spawnGroup('strafer', at(-160, -40, 60), 4, undefined, undefined, { side: 'hegemony' });
+    ${FACE('at(-420, 60, -60)', 'at(0, 0, 0)')} }`,
   spectacle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // a full battle's last twelve big wrecks burning between the capitals, and both broadsides' lanes about to fire, from among them
     { const s = sw.sim, [a, b] = s.capitals, V = a.flight.position.constructor;
       for (let i = 0; i < 12; i++) {
@@ -558,6 +562,7 @@ export const SCENES = {
   tornado: STORM('spouts', '{ x: s.x + 150, y: s.y + 60, z: s.z }', '{ x: s.x, y: s.y + 110, z: s.z }'),
   lava: SURFACE('lava', 60),
   ocean: SURFACE('ocean', 60),
+  shallows: SURFACE('ocean', 0, FACE('{ x: 375, y: 42, z: -120 }', '{ x: 492, y: 5, z: -181 }').repeat(8)), // low by a village on stilts, once all that lives by the sea is there: the sea's dearest
   clouds: SURFACE('ocean', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 430, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 430, z: 60 }')), // level with the clouds, their dearest
   smoke: SURFACE('lava', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 820, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 420, z: 60 }')), // over a planet's most clouds, looking down through them
   ring: LANDMARK('desert', 'ring', 31676, 200, 110, 110), // by each landmark drawn with the ship kit, filling the view

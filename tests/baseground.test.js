@@ -48,8 +48,8 @@ test('no rock of the cliffs shows through the grass beside the strip', () => {
 test('past the plateau the ground kept is the land itself, no more than a grid\'s square to the side', () => {
   const base = createBaseTerrain(), land = createTerrain(BASE_PLAN);
   for (let i = 0; i < 3000; i++) {
-    const a = i * 2.39996, r = 845 + (i / 3000) * 560, x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Math.max(Math.abs(x), Math.abs(z)) > 1430) continue;
+    const a = i * 2.39996, r = 845 + (i / 3000) * 1540, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.max(Math.abs(x), Math.abs(z)) > 2390) continue;
     const by = []; // the land round about, within a square of the grid
     for (let u = -6; u <= 6; u += 3) for (let v = -6; v <= 6; v += 3) by.push(land.surfaceAt(x + u, z + v));
     const y = base.surfaceAt(x, z);

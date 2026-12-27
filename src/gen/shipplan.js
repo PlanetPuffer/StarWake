@@ -10,6 +10,7 @@
 import { TENDER_REACH, beaconTenderDesign } from './beaconplan.js';
 import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
+import { DROPSHIPS } from './shipkit/dropships.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
 import { GROUND } from './shipkit/ground.js';
 import { ATTACKERS } from './shipkit/vehicles.js';
@@ -59,7 +60,7 @@ export const ROLE_RADIUS = {
   // a dreadnought's small parts, are sized to be seen and hit from attack range (tests/tools/partkill.mjs) and to fit
   // (tests/partsfit.test.js).
   pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [15, 16.5], firenode: [11, 12], coolant: [12, 13], coupling: [15, 16], forge: [22, 24],
-  lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
+  lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], linewinch: [13, 14], sterngate: [20, 21], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
   barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [3.3, 4],
@@ -1253,6 +1254,8 @@ const BULK = Object.freeze({
   hauler: [[[3, 0.8, 8.2], [0, 0.8, 0], 'dark'], [[3, 1.1, 2.7], [0, 1.5, -2.85], 'body'], [[2.7, 1.5, 5.2], [0, 2.05, 1.4], 'body'], lampAt(1.47, -4.05)],
   tanker: [[[3, 0.8, 8.2], [0, 0.8, 0], 'dark'], [[3, 1.1, 2.7], [0, 1.5, -2.85], 'body'], [[2.5, 2.5, 5.2], [0, 2.5, 1.4], 'body'], lampAt(1.47, -4.05)],
   'box car': [[[3, 0.8, 10], [0, 0.8, 0], 'dark'], [[3, 1.1, 0.9], [0, 1.7, -4.75], 'body'], [[2.7, 2.6, 8.8], [0, 2.6, 0.3], 'body'], lampAt(1.72, -5.05)],
+  'hegemony stalker': [[[4.2, 2.4, 10.2], [0, 4.4, -0.3], 'body'], [[13, 3, 11], [0, 2.4, 0], 'dark'], [[7.2, 2.4, 7.8], [0, 8.6, 0.6], 'patch', TURNS], beadAt(8.7, -3.2, TURNS)],
+  'compact stalker': [[[4.2, 1.6, 13], [0, 4.7, 0], 'body'], [[14, 4, 10], [0, 4.4, 0], 'dark'], [[2.8, 2.6, 5.6], [0, 7, 2.6], 'patch', TURNS], beadAt(8.4, 0.6, TURNS)],
   'tank car': [[[3, 0.8, 10], [0, 0.8, 0], 'dark'], [[3, 1.1, 0.9], [0, 1.7, -4.75], 'body'], [[2.8, 2.8, 8.6], [0, 2.6, 0.15], 'body'], lampAt(1.72, -5.05)],
 });
 
@@ -1543,12 +1546,18 @@ function dropshipDesign(r) {
   return { design: 'dropship', parts, engines, guns, pivots, foot: 2.35 };
 }
 
-/** Where the drawn dropship's hull is (shipkit/raiders.js dropship), of its radius: its hold, a lift engine at each corner with the wing it hangs on, its tail; and how far its legs reach down. A new model brings its own. */
-const DROPSHIP_BOXES = [[0, 0, 0.09, 0.21, 0.16, 0.73], ...[[1, -0.29], [-1, -0.29], [1, 0.36], [-1, 0.36]].map(([s, z]) => [s * 0.33, 0.1, z, 0.13, 0.1, 0.15]), [0, 0.02, 0.91, 0.07, 0.07, 0.11]];
-const DROPSHIP_LEGS = 0.225;
-/** The dropship of an attack on your base, `radius` big: it is hit where it is drawn, not in a ball round it. */
-export function planAttackDropship(rng, radius) {
-  return { ...planShip(rng, 'dropship', radius), foot: DROPSHIP_LEGS * radius, boxes: DROPSHIP_BOXES.map((b) => b.map((v) => v * radius)) };
+/** How big the dropship of an attack on your base is, and how fast its guns turn and lift (radians a second). */
+export const LANDER_RADIUS = 45;
+const LANDER_LAYS = Object.freeze([1.8, 1.4]);
+/** The dropship of an attack on your base as `side` builds it, as big as it is drawn (shipkit/dropships.js): its guns turn as far as they are drawn to. What is hit of it, as it flies and as it stands open: sim/lander.js. */
+export function planLander(rng, side) {
+  const { foot, guns, solids, breaks } = DROPSHIPS[side];
+  return { ...finishPlan(rng, 'dropship', {
+    design: `${side}-lander`, foot, reach: LANDER_RADIUS, engines: [],
+    parts: solids.hull.map(([x, y, z, ...half]) => part('hull', 'box', half.map((v) => 2 * v), [x, y, z])),
+    guns: guns.flatMap((g) => g.muzzles),
+    pivots: guns.map(({ at, hinge, yaw, pitch }, n) => ({ at: [at[0], hinge[1], at[2]], trunnion: at[2] - hinge[2], yaw, pitch, rate: LANDER_LAYS, kick: 1, guns: [2 * n, 2 * n + 1] })),
+  }, LANDER_RADIUS), cuts: breaks };
 }
 
 /**
@@ -1997,7 +2006,7 @@ const DESIGNS = {
   carrier: [(r, loadout, form = 3) => carrierPlan(form)], turret: [turretDesign], hangar: [hangarDesign],
   deckgun: [WARSHIP_PARTS.deckgun],
   pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [emitterDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
-  lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
+  lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], linewinch: [capacitorDesign], sterngate: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
   dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)
   bridge: [WARSHIP_PARTS.bridge], // the Carrier's

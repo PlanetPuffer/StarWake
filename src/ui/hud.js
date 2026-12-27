@@ -64,10 +64,11 @@ import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
 import { menaces } from '../sim/prismfight.js';
 import { isGuarded } from '../sim/stages.js';
-import { goneDark, onYourTail, scannedAt } from '../sim/ghostfight.js';
+import { goneDark, justJumped, onYourTail, scannedAt } from '../sim/ghostfight.js';
 import { soundFor } from '../sim/organfront.js';
 import { inBubble } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
+import { arriving } from '../sim/hyperspace.js';
 import { lunging } from '../sim/lunge.js';
 import { stationHealth } from '../sim/defend.js';
 import { scoreText, signedText } from './figures.js';
@@ -83,7 +84,7 @@ export function dangerous(e) {
   return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance')) || menaces(e)
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && (mode === 'charge' || lunging(e.ai)) && !mateOf(e, 'strike')) || (e.role === 'veilwing' && mode !== 'glide')
-    || (e.role === 'barbshell' && mode === 'tell') || e.role === 'husk';
+    || (e.role === 'barbshell' && mode === 'tell') || (e.role === 'husk' && !e.claim.hauled);
 }
 
 /**
@@ -669,12 +670,12 @@ export function closedWord(why, ship) {
 
 /**
  * The line under a target's bracket: an anonymous elite's rank and role ('ELITE STRAFER'; an ace's and a named pilot's
- * markers name them already), then its ward line (see wardLine), then what to know of your shot at it (see WHY_WORDS);
+ * markers name them already), a wreck on the Crescent's line, then its ward line (see wardLine), then what to know of your shot at it (see WHY_WORDS);
  * never its kit, which the right roster shows. '' for a plain, unwarded ship in reach, or none.
  */
 export function targetLine(ship, sim) {
   const plate = ship?.kit && !ship.ace && !ship.pilot ? `ELITE ${encounterName(ship.role).toUpperCase()}` : '';
-  return [plate, wardLine(ship, sim), WHY_WORDS[sim.player?.why]].filter(Boolean).join(' · ');
+  return [plate, ship?.claim?.hauled ? 'WRECK · BEING HAULED' : '', wardLine(ship, sim), WHY_WORDS[sim.player?.why]].filter(Boolean).join(' · ');
 }
 
 /**
@@ -1184,13 +1185,13 @@ export function jobMarks(sim) {
 }
 
 /**
- * The wrecks the Bloom is claiming (see the world's beginClaim), nearest first, at most WAKE_CAP (a sector's claims):
+ * The wrecks the Bloom's growth is waking where they lie (see the world's beginClaim; one on the Crescent's line wakes only once it is through it), nearest first, at most WAKE_CAP (a sector's claims):
  * each `{ ship, left }`, its husk and the whole seconds left before it rises.
  */
 export function wakingWrecks(sim) {
   const me = sim.player.flight.position;
   return sim.enemies
-    .filter((e) => e.alive && e.role === 'husk')
+    .filter((e) => e.alive && e.role === 'husk' && !e.claim.hauled)
     .sort((a, b) => a.flight.position.distanceTo(me) - b.flight.position.distanceTo(me))
     .slice(0, WAKE_CAP)
     .map((e) => ({ ship: e, left: Math.ceil(WAKE_TIME * (1 - e.ai.creep)) }));
@@ -1994,7 +1995,7 @@ export function createHud(root) {
       for (let i = 0; i < arrowed; i++) {
         const e = enemies[i] ?? sim.boss;
         const scan = scanning ? scanMark(e) : null;
-        if (e === sim.courier || (!scan && (riding(e) || e.grounded || e.hidden || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks
+        if (e === sim.courier || e.claim?.hauled || (!scan && (riding(e) || e.grounded || e.hidden || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks; what the Crescent hauls is found by its arrow
         const arrow = arrows[shown++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
@@ -2006,12 +2007,24 @@ export function createHud(root) {
           arrow.classList.toggle('arrow-danger', dangerous(e));
           arrow.classList.toggle('arrow-warned', e === warned);
           arrow.classList.toggle('arrow-boss', e === sim.boss);
-          arrow.classList.toggle('arrow-tail', onYourTail(e));
+          arrow.classList.toggle('arrow-tail', onYourTail(e) || justJumped(e, sim.time));
           arrow.classList.toggle('arrow-hidden', scan === 'hidden');
         } else {
           arrow.style.display = 'none';
         }
         if (scan && seen) ringed(scanned++, s, scan === 'hidden', markOf(e, sim));
+      }
+      // the Bloom's cruiser, no enemy of the list: an arrow to it at any range, as a boss's
+      const crescent = p.alive && sim.crescent?.alive && !arriving(sim.crescent) && shown < arrows.length ? sim.crescent : null;
+      if (crescent) {
+        const arrow = arrows[shown++], s = projectToScreen(crescent.flight.position, camera, width, height), out = !onScreen(s, width, height);
+        arrow.style.display = out ? '' : 'none';
+        if (out) {
+          edgeArrow(arrow, s, cx, cy);
+          tint(arrow, markOf(crescent, sim));
+          arrow.classList.add('arrow-boss');
+          arrow.classList.remove('arrow-danger', 'arrow-warned', 'arrow-tail', 'arrow-hidden');
+        }
       }
       const found = sim.boss?.alive ? scannedAt(sim.boss, sim.time) : null; // a Ghost in the dark, where a pulse passed it
       if (found && scanned < scanMarks.length) {
