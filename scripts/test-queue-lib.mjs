@@ -20,7 +20,7 @@ const TICKET = /^(\d{8})\.json$/;
 export const isPerf = (file) => basename(file).endsWith('perf.test.js');
 
 /** A file the quick step leaves to the full suite whatever its time: a timing test or a difficulty band. */
-const notQuick = (file) => isPerf(file) || /^curve|bands[-.]/.test(basename(file));
+const notQuick = (file) => isPerf(file) || /^curve|bands\w*[-.]/.test(basename(file));
 /** The longest (seconds) a file may take, by scripts/test-times.json, to be part of the quick step. */
 const QUICK_SECONDS = 3;
 
@@ -29,7 +29,8 @@ const QUICK_SECONDS = 3;
  * and shipshape whatever its time.
  */
 export function quickFiles(names, times) {
-  const quick = (f) => !notQuick(f) && (f === 'tests/shipshape.test.js' || !(f in times) || [times[f]].flat().reduce((a, b) => a + b, 0) < QUICK_SECONDS);
+  const seconds = (t = 0) => (Array.isArray(t) ? t.reduce((sum, [, s]) => sum + s, 0) : t); // a long file: its parts
+  const quick = (f) => !notQuick(f) && (f === 'tests/shipshape.test.js' || seconds(times[f]) < QUICK_SECONDS);
   return partition(names.map((n) => `tests/${n}`)).main.filter(quick);
 }
 

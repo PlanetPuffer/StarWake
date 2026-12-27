@@ -130,13 +130,13 @@ test('a test file that never ends fails by name, and the run does not hang', (t)
 });
 
 test('the quick files: under three seconds, the unknown and shipshape; never a timing test or a band', () => {
-  const names = ['a.test.js', 'slow.test.js', 'parts.test.js', 'new.test.js', 'shipshape.test.js', 'perf.test.js', 'cityperf.test.js', 'band.test.js', 'curve.test.js', 'broodbands-open.test.js', 'basebands.test.js', 'kit.js'];
-  const times = { 'tests/a.test.js': 2.9, 'tests/slow.test.js': 3, 'tests/parts.test.js': [0, 2, 2], 'tests/shipshape.test.js': 9, 'tests/perf.test.js': 1, 'tests/band.test.js': 0.4, 'tests/broodbands-open.test.js': 1 };
-  assert.deepEqual(quickFiles(names, times), ['tests/a.test.js', 'tests/band.test.js', 'tests/new.test.js', 'tests/shipshape.test.js']);
+  const names = ['a.test.js', 'slow.test.js', 'parts.test.js', 'new.test.js', 'shipshape.test.js', 'perf.test.js', 'cityperf.test.js', 'band.test.js', 'curve.test.js', 'broodbands-open.test.js', 'basebands.test.js', 'basebandsfull.test.js', 'long.test.js', 'kit.js'];
+  const times = { 'tests/a.test.js': 2.9, 'tests/slow.test.js': 3, 'tests/parts.test.js': [[0, 1], [3, 1]], 'tests/long.test.js': [[0, 2], [5, 2]], 'tests/shipshape.test.js': 9, 'tests/perf.test.js': 1, 'tests/band.test.js': 0.4, 'tests/broodbands-open.test.js': 1 };
+  assert.deepEqual(quickFiles(names, times), ['tests/a.test.js', 'tests/band.test.js', 'tests/new.test.js', 'tests/parts.test.js', 'tests/shipshape.test.js']);
 });
 
-/** `--quick` in a repository of its own, holding `main` as the game and one test; `ahead`: a full run has the queue. */
-function quick(t, main) {
+/** `--quick` in a repository of its own, holding `main` as the game and one test, while a full run has the queue (and, `turn` being 'quick', another quick run has its own). */
+function quick(t, main, turn = '.', timeout = 60000) {
   const repo = temp(t), queue = join(temp(t), 'q');
   execFileSync('git', ['-C', repo, 'init', '-q']);
   execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'first', '--allow-empty']);
@@ -144,15 +144,22 @@ function quick(t, main) {
   mkdirSync(join(repo, 'src'));
   writeFileSync(join(repo, 'src', 'main.js'), main);
   writeFileSync(join(repo, 'tests', 'only.test.js'), 'require("node:test")("the only one", () => {});');
-  enqueue(queue, { pid: process.pid, branch: 'full', worktree: repo });
+  enqueue(join(queue, turn), { pid: process.pid, branch: 'other', worktree: repo });
   // The timeout: a quick run waiting behind the full suite's ticket would never end.
-  return spawnSync(process.execPath, [join(root, 'scripts/test-queue.mjs'), '--quick'], { cwd: repo, encoding: 'utf8', timeout: 60000, env: { ...process.env, STARWAKE_QUEUE_DIR: queue } });
+  return spawnSync(process.execPath, [join(root, 'scripts/test-queue.mjs'), '--quick'], { cwd: repo, encoding: 'utf8', timeout, env: { ...process.env, STARWAKE_QUEUE_DIR: queue, STARWAKE_TEST_CONCURRENCY: '16' } });
 }
 
 test('--quick runs without waiting behind the full suite', (t) => {
   const r = quick(t, 'export const a = 1;');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^1 tests: 1 pass, 0 fail/m);
+  assert.match(readFileSync(/^log (.*)$/m.exec(r.stdout)[1], 'utf8'), /1 files, 4 at a time/);
+});
+
+test('--quick waits for another quick run', (t) => {
+  const r = quick(t, 'export const a = 1;', 'quick', 8000);
+  assert.match(r.stderr, /waiting: 1 ahead/);
+  assert.equal(r.stdout, '');
 });
 
 test('--quick says why the game does not load, and runs nothing', (t) => {

@@ -11,7 +11,7 @@ const script = resolve(import.meta.dirname, '../scripts/restack.sh');
 const skip = process.platform === 'win32' && 'a shell script';
 
 // PR 7 (`base`) is squashed into main after another PR; `top` is stacked on it and has changed its line again.
-function setup(t) {
+function setup(t, extra = false) {
   const dir = mkdtempSync(join(tmpdir(), 'starwake-restack-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
@@ -34,6 +34,7 @@ function setup(t) {
   git('checkout', '-q', 'main');
   commit('other.txt', 'landed before\n');
   git('merge', '-q', '--squash', 'base');
+  if (extra) commit('more.txt', 'only in the squash\n'), git('reset', '-q', '--soft', 'HEAD~1');
   git('commit', '-qm', 'The base (#7)');
   const squash = git('rev-parse', 'HEAD');
   commit('later.txt', 'landed after\n');
@@ -59,6 +60,13 @@ test('restack refuses a branch that does not hold the last of the base', { skip 
   const head = s.git('rev-parse', 'HEAD'), r = s.run();
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stderr, /does not hold the last commit of PR #7/);
+  assert.equal(s.git('rev-parse', 'HEAD'), head);
+});
+
+test('restack refuses a squash that holds more than the base, which keeping the branch\'s files would drop', { skip }, (t) => {
+  const s = setup(t, true), head = s.git('rev-parse', 'HEAD'), r = s.run();
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /is not that commit merged/);
   assert.equal(s.git('rev-parse', 'HEAD'), head);
 });
 
