@@ -527,7 +527,20 @@ shot out also half breaks both knees at that end.
 
 **Its beam** burns the ground where it goes in: the fire had been drawn up to 118 under it.
 
-@@FIGURES@@
+**How hard** (scripted pilots, pulse gun and seeker, 384 fights a row, seeds from 3000):
+
+| Sector | Never dodges: dies | Average: wins | Good: wins |
+|---|---|---|---|
+| 5 | 70% | 81% | 92% |
+| 8 | 82% | 74% | 90% |
+| 12 | 73% | 79% | 85% |
+| Limits | at least 75, 75, 67 | 60 to 90 | at least 80 |
+
+In the Mattock at 8 an average pilot wins 36% and a good one 68%. Its beam gun first at 8: average 84% (74 straight), good 85% (90 straight).
+
+**Open, not settled:** on these seeds two figures miss. Those who never dodge die 70% at sector 5, not 75 (72% with its sweep at 128 damage in place of
+118, the one step tried, which is not taken), and a good pilot who shoots the beam gun out first wins 0.05 less than one who goes straight, not 0.03.
+The tests, on their own seeds, pass.
 
 **The shadow** a walker lays on the ground: a bridge now has its own length (`long` in `src/gen/walkerplan.js`); laid between its hips it was a blot under its middle.
 
