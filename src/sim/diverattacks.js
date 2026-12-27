@@ -19,7 +19,7 @@ export const QUICKER = 0.25;
  * - `guns`: the two nearest of its small guns that bear, in bursts of `shots`. - `steam`: out of its vents as the lids shut, `reach` round.
  */
 export const ATTACKS = {
-  missiles: { to: 1500, rest: 6, warn: 1.2, count: 3, damage: 11, within: 5, every: 0.18, beyond: 600, more: 3, tight: 80 },
+  missiles: { to: 1500, rest: 6, warn: 1.2, count: 3, cover: 2, damage: 11, within: 5, every: 0.18, beyond: 600, more: 3, tight: 80 },
   spout: { to: 1500, rest: 2, warn: 1.4, reach: 17, tall: 150, lasts: 0.9, damage: 26 },
   shells: { to: 1500, rest: 2.6, warn: 1.5, shots: 4, every: 0.2, speed: 600, spread: 0.6, size: 1.7, blast: 22, damage: 15 },
   guns: { to: 480, rest: 2.6, warn: 0.5, shots: 5, every: 0.12, speed: 250, spread: 1, damage: 5 },
@@ -47,7 +47,7 @@ export function createAttacks(w, io) {
     steam: null,        // what its vents blow: { t, met }
     guns: burst.guns,   // its small guns that are lit or firing
     prey: null,         // whom its gun houses are laid on
-    begin: () => turns.begin(READY), step, end,
+    begin: () => turns.begin(READY), step, end, busy, cover,
   };
 
   const off = (f) => f.position.distanceTo(mid);
@@ -55,11 +55,12 @@ export function createAttacks(w, io) {
   const steep = (f) => Math.atan2(f.position.y - mid.y, flat(f));
   const inside = (p, out) => out.copy(p).sub(mid).applyQuaternion(_turn.copy(turn).invert());
   const _turn = turn.clone();
+  let covers = false; // its dive is covered: its next missiles go up at whoever, `cover` of them more, and its small guns with no rest
   let before = 0; // seconds it had to its dive, a step ago
   const round = (p) => { inside(p, _in); return Math.atan2(-_in.x, -_in.z); };
   const lift = DIVER.houses[0].lift;
   Object.assign(MAY, {
-    missiles: (f) => off(f) <= ATTACKS.missiles.to && (w.under || steep(f) > lift - STEEP || w.houses.every((h) => !h.alive) && off(f) > ATTACKS.guns.to),
+    missiles: (f) => off(f) <= ATTACKS.missiles.to && (w.under || covers || steep(f) > lift - STEEP || w.houses.every((h) => !h.alive) && off(f) > ATTACKS.guns.to),
     spout: (f) => off(f) <= ATTACKS.spout.to && f.position.y < ATTACKS.spout.tall + 20,
     shells: (f) => off(f) <= ATTACKS.shells.to && steep(f) <= lift && bearing(round(f.position)) > 0,
     guns: (f) => off(f) <= ATTACKS.guns.to,
@@ -101,11 +102,12 @@ export function createAttacks(w, io) {
       io.tell('fired', _from, null, { gun: 'missiles', way: _way.clone(), wet: w.under });
       return;
     }
-    if (lit.missiles < 0) return void begins('missiles', dt, w.stage !== 'open' || steepest());
+    if (lit.missiles < 0) return void begins('missiles', dt, covers || w.stage !== 'open' || steepest());
     const who = meant('missiles');
     lit.missiles += dt;
     if (lit.missiles < M.warn) return;
-    if (who) Object.assign(salvo, { left: M.count + w.gone + (off(who.flight) > M.beyond ? M.more : 0), next: 0, sent: 0, who });
+    if (who) Object.assign(salvo, { left: M.count + w.gone + (covers ? M.cover : 0) + (off(who.flight) > M.beyond ? M.more : 0), next: 0, sent: 0, who });
+    covers = false;
     done('missiles', 5);
   }
   const steepest = () => steep(sim.player.flight) > lift - STEEP;
@@ -254,12 +256,22 @@ export function createAttacks(w, io) {
     attacks.prey = turns.seen ? sim.player : eye.ai.quarry ?? null;
   }
 
+  /** Seconds till its shells and its small guns have fired what they have begun. */
+  function busy() { return Math.max(0, ...[[lit.shells, ATTACKS.shells], [lit.guns, ATTACKS.guns]].map(([t, a]) => (t < 0 ? 0 : a.warn + a.shots * a.every - t))); }
+
+  /** It dives early, hurt: its missiles and its small guns at once, at whoever they may. */
+  function cover() {
+    covers = true;
+    rests.missiles = 0;
+  }
+
   /** Over: it goes back to its work, or is sunk. What it has let go flies on. */
   function end() {
     turns.end();
     burst.guns.length = attacks.spouts.length = salvo.left = 0;
     attacks.steam = attacks.prey = burst.who = salvo.who = null;
     before = 0;
+    covers = false;
   }
   return attacks;
 }

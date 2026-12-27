@@ -9,7 +9,7 @@ import { Euler, Quaternion, Vector3 } from 'three';
 import { onLoop } from '../gen/diverloop.js';
 import { DIVER } from '../gen/diverplan.js';
 import { hullOf } from './boss.js';
-import { createAttacks } from './diverattacks.js';
+import { ATTACKS, createAttacks } from './diverattacks.js';
 import { WAKES, walkerHits, walkerPay } from './walkerfight.js';
 
 /** Its round, in seconds: `under` the water, the last `rises` of them coming up in a boil; `guns`, everything firing; `open`, its lids off its vents. It is `sinks` going down. */
@@ -17,6 +17,8 @@ export const ROUND = Object.freeze({ under: 8, rises: 2.5, sinks: 1.8, guns: 5, 
 const WHOLE = ROUND.under + ROUND.guns + ROUND.open;
 /** It sails so fast. */
 export const SAILS = 14;
+/** Its vents hurt by `share` of their whole hull in one opening, it shuts them there and then, with its whole warning, and dives; and lies under `sooner` seconds less for it. */
+export const FLINCH = { share: 0.22, sooner: 2.5 };
 const LIDS = 0.8;            // they take so long to open, or shut
 const HIDDEN = 0.6;          // it is under once it is this much of the way down
 const TIPS = 0.09;           // it goes down, and comes up, this much by the bow (radians)
@@ -49,7 +51,7 @@ export function createDiver(world, loop, side) {
     sunkAt: null, settled: false,
   };
   w.attacks = createAttacks(w, { ...world, now: () => sim.time });
-  let away = 0, paid = 0, told = false, fell = 0;
+  let away = 0, paid = 0, told = false, fell = 0, opened = 1, flinched = false; // `opened`: what was left of its vents as the lids opened
   body.struck = (shot) => { if (shot.owner === 'player') wake(); }; // its hull hit
   sail(0);
 
@@ -78,6 +80,11 @@ export function createDiver(world, loop, side) {
   function turn(dt) {
     const was = w.stage, boiled = rising();
     w.clock = (w.clock + dt) % WHOLE;
+    if (w.stage === 'open' && !flinched && opened - w.left() >= FLINCH.share) flinch();
+    if (flinched && w.stage === 'under' && w.clock >= ROUND.sinks) {
+      flinched = false;
+      w.clock += FLINCH.sooner;
+    }
     const t = w.clock;
     w.stage = t < ROUND.under ? 'under' : t < ROUND.under + ROUND.guns ? 'guns' : 'open';
     // Sunk by the first `sinks` of it, and up by the last of the `rises`, the sea boiling over it before it stirs.
@@ -85,7 +92,18 @@ export function createDiver(world, loop, side) {
     w.lids = w.stage === 'open' ? Math.min(1, (t - ROUND.under - ROUND.guns) / LIDS) : Math.max(0, w.lids - dt / (LIDS / 2));
     if (rising() && !boiled) world.tell('boil', _v.set(place.x, water, place.z), null);
     if (w.stage === was) return;
+    if (w.stage === 'open') opened = w.left();
     world.tell({ under: 'dives', guns: 'up', open: 'opens' }[w.stage], w.stage === 'open' ? w.core.flight.position : body.flight.position, null);
+  }
+
+  /** It shuts its lids early, once what it has begun is done, and dives. */
+  function flinch() {
+    const left = Math.max(ATTACKS.steam.warn, w.attacks.busy());
+    if (WHOLE - w.clock <= left) return;
+    flinched = true;
+    w.clock = WHOLE - left;
+    w.attacks.cover();
+    world.tell('flinch', w.core.flight.position, null);
   }
 
   /** Whether `ship` is one of its parts. */
