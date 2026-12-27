@@ -11,7 +11,7 @@ const zone = (letter, ids) => Object.fromEntries(ids.flatMap((id, i) => (id ? [[
 const spots = (inside, wall, outside, strip) => ({ ...zone('i', inside), ...zone('w', wall), ...zone('o', outside), ...zone('s', strip) });
 
 /** `n` of the base's own ships, every kind and level among them, those at `broken` burnt. */
-const fleet = (n, ...broken) => Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i * 2) % 3, ...(broken.includes(i) && { broken: true }) }));
+const fleet = (n, ...broken) => Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i * 2) % 3, look: i, i, berth: i, ...(broken.includes(i) && { broken: true }) }));
 const KINDS = ['interceptor', 'gunship', 'wayfarer', 'mattock', 'nightjar', 'shepherd', 'tendership', 'ironclad', 'switchblade'];
 const FULL = {
   ships: fleet(16),
@@ -45,7 +45,7 @@ export const BASE_STATES = Object.freeze({
   ships0: { ...FULL, ships: [] }, ships8: { ...FULL, ships: fleet(8) }, shipsburnt: { ...FULL, ships: fleet(16, 1, 4, 11) },
   // Attacked (sim/basefight.js), with what a pilot some ten runs in has bought: `fight`, its defences the fight's own to draw.
   fight: {
-    ships: [],
+    store: [], ships: [],
     lots: lots({ homes: 2, power: 1, hangar: 1, workshop: 2, radar: 1, builders: 1 }), walls: walls([2, 2, 2, 2, 2, 2, 2, 2]), tower: {}, fight: true,
     spots: spots(['generator', 'smokegun', 'mortar', null, 'battery', 'repairrig', 'flakbattery'], ['flak', 'fieldgun', 'pointdef', 'fieldgun', 'beamtower', null, 'fieldgun', 'flak'], ['popup', null, 'rocketcarrier', null, 'fieldgun'], ['flak', 'flak', 'flak', null]),
   },
