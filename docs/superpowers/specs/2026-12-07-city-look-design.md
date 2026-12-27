@@ -416,8 +416,8 @@ The view shows it at the sim's time, between two steps as it shows ships.
   The liners and airships, which only High had, are on Low too. They left the planets' life (`planetlife/overcity.js` keeps the banners) for `render/cityliners.js`.
 - **What a shot breaks, it goes on through.** A car has 1 of hull, so it takes nothing from a fight: neither side's guns are blocked by the lanes. A hauler has 14, a shuttle 60, an airship 90, a liner 150;
   one that still stands stops the shot. A flak shell, a pod or a missile after an enemy likewise goes on through what it breaks; a missile with no target goes off on the first it meets and takes what is within 18.
-- **Blasts** (flak, mines, mortars, fuel tanks) reach them, falling off as for a ship. **Enemies' beams, a spore cloud, the nova and the EMP do not touch them.**
-- **Points:** 10 each for your first 12 of a visit, none after, no combo, no kill, no credits; none for what you ram. No penalty, and nobody says a word of it.
+- **Blasts** (flak, mines, mortars, fuel tanks) reach them, falling off as for a ship. So does a lance's beam, yours or theirs. **An enemy sniper's, tower's or boss's beam, a spore cloud, the nova and the EMP do not touch them.**
+- **It pays nothing**, and costs nothing: a run is paid a tenth of its score, so any points here would be credits. No combo, no kill, and nobody says a word of it.
 - **Flying into one** breaks it and costs 4 (a car), 7, 14, 16 (an airship) or 22 (a liner), as Ram plate takes any collision. It swerves from you from 55 away, so only one you go for is hit.
   The old parting round your ship is gone. Enemies, squadmates and freighters pass through as before.
 - **Fright:** all within 75 of a hit swing up to 7 up or down and dash on or brake for 3 s, and take 3.5 s to come back; no farther, as a lane keeps 15 off what is solid. Shuttles, liners and airships keep on.
@@ -425,5 +425,4 @@ The view shows it at the sim's time, between two steps as it shows ships.
 - **What falls** is flown by the sim to the first ground, roof or wall it meets. A liner and an airship break in two 0.62 of the way down and each half finds its own place. It hurts nobody.
 
 **Measured.** A city's step costs what it did within 1 to 4% (120 and 280 µs against 125 and 285; two seeds, a loaded machine): a hundred shots in the air cost 0.03 ms a step and your ship's own look round it 0.005. `gpuframe` before and
-after, High: `cityhigh` 11.1 and 10.4 ms, `cityport` 8.0 and 7.9, `cityday` 7.5 and 7.6; Low: 2.9 and 2.9, 1.9 and 1.9, 2.1 and 2.2. `simtrace`: 12 scenarios elsewhere the same to the last bit; six cities the same until the first
-points are paid. New tests: `tests/citytraffic.test.js`. Film: `npm run film -- city-traffic <out>`; shots: `citylife`.
+after, High: `cityhigh` 11.1 and 10.4 ms, `cityport` 8.0 and 7.9, `cityday` 7.5 and 7.6; Low: 2.9 and 2.9, 1.9 and 1.9, 2.1 and 2.2. `simtrace`: 12 scenarios elsewhere the same to the last bit; CITYTRACE New tests: `tests/citytraffic.test.js`. Film: `npm run film -- city-traffic <out>`; shots: `citylife`.

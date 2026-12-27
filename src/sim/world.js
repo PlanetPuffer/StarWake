@@ -85,7 +85,7 @@ import { createRicochet } from './ricochet.js';
 import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createPieces, gunGone, hurtPiece, launchPasses } from './pieces.js';
-import { MISSILE_SPLASH, createCityTraffic } from './citytraffic.js';
+import { createCityTraffic } from './citytraffic.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
 import { BLADES } from './ironmawfight.js';
@@ -10171,7 +10171,7 @@ export function createSim({
    */
   function fuelBlast(center, { radius, damage, damageKind }) {
     emit({ type: 'burst', kind: 'fuel', pos: center.clone(), radius });
-    sim.traffic?.blast(center, radius, damage, 'player');
+    sim.traffic?.blast(center, radius, damage);
     blastShips([player, ...foesOf('player').filter((e) => !e.wing)], center, radius, damage, 'player', damageKind);
     blastStructures(center, radius, damage, damageKind);
   }
@@ -11339,7 +11339,7 @@ export function createSim({
       worn = null;
     } else _to.lerp(_from, 1 - reach);
     if (owner !== 'enemy') sim.swarm?.beam(_from, _to, damage, shooter.id);
-    sim.traffic?.beam(_from, _to, st.beamRadius, damage, owner);
+    sim.traffic?.beam(_from, _to, st.beamRadius, damage);
     const hits = [];
     for (const e of foes) {
       if (!e.alive) continue;
@@ -11620,7 +11620,7 @@ export function createSim({
    */
   function blast(center, radius, damage, owner, kind = null, source = -1, side = null) {
     if (owner !== 'enemy') sim.swarm?.blast(center, radius, damage, source);
-    sim.traffic?.blast(center, radius, damage, owner);
+    sim.traffic?.blast(center, radius, damage);
     const foes = foesOf(owner, side);
     blastShips(owner === 'enemy' && sim.baseFight ? foes.filter((e) => !fireStop(owner, side, center, e.flight.position)) : foes, center, radius, damage, credit(owner), kind, source); // (nor does an enemy's reach under yours)
     if (owner === 'enemy' && sim.standing.length && against(side)) blastShips(sim.standing.filter((s) => !fireStop(owner, side, center, s.flight.position)), center, radius, damage, null, kind, source);
@@ -11947,7 +11947,6 @@ export function createSim({
           if (goesOff(o, _v)) return;
           emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
           sim.ordnance.kill(o);
-          sim.traffic.blast(at, MISSILE_SPLASH, o.damage, o.owner);
           return;
         }
       }

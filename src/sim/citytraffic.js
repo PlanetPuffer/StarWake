@@ -2,7 +2,8 @@
 // plan (gen/citytraffic.js) is at any time, what has been shot out of it, and what shots, blasts and your own ship do to it. The
 // drawing (render/citylife.js, render/cityliners.js) reads it from here, all of it on every quality.
 //
-// It belongs to nobody. It is in no list of ships, so nothing targets, locks, marks or counts it and no one goes for it. A shot that breaks
+// It belongs to nobody. It is in no list of ships, so nothing targets, locks, marks or counts it and no one goes for it; and it pays nothing,
+// as a run's score is what it is paid by. A shot that breaks
 // a craft goes on, so a light one takes nothing from a fight; one that still stands stops it.
 //
 // Its cost: a lane is a line, looked at only in the squares a shot crosses, so a city's hundreds of craft cost a step next to nothing.
@@ -17,8 +18,7 @@ export const CRAFT_KINDS = Object.freeze({
   liner: { hp: 150, met: [[-23, 7], [-11.5, 7.5], [0, 7.5], [11.5, 7.5], [23, 6]], ram: 22, falls: 13, halves: true },
   airship: { hp: 90, met: [[-10, 6.5], [0, 7.5], [10, 6.5]], ram: 16, falls: 9, halves: true },
 });
-export const PAYS = Object.freeze({ each: 10, first: 12 }); // points, for your first few alone
-export const MISSILE_SPLASH = 18; // what a missile that goes off on a craft takes with it
+const MISSILE_SPLASH = 18; // what a missile that goes off on a craft takes with it
 const SMOKES = 0.7;               // a big one trails smoke from this share of its hull on
 const SPLITS = 0.62;              // …and breaks in two this far through its fall
 
@@ -41,7 +41,7 @@ export const shyness = (t) => (t <= 0 ? 0 : smooth(0, SHY.out, t) * (1 - smooth(
  */
 export function createCityTraffic(sim, { emit, ram }) {
   const ground = trafficGround(sim), { terrain } = sim;
-  let planned = null, paid = 0, stamp = 0;
+  let planned = null, stamp = 0;
   let look = 0; // steps till what is near your ship is looked for again
   const met = [], near = [], _p = {}, _q = {}, _a = { x: 0, y: 0, z: 0 };
 
@@ -211,11 +211,11 @@ export function createCityTraffic(sim, { emit, ram }) {
       if (sim.time < fall.from + fall.lasts) continue;
       falling.splice(i, 1);
       if (fall.halves) for (const half of fall.halves) falling.push({ craft, fall: half });
-      emit({ type: 'traffic', what: fall.halves ? 'split' : 'land', index: craft.index, kind: craft.kind, pos: fall.halves ? fallen(fall, fall.from + fall.lasts, { x: 0, y: 0, z: 0 }) : { ...fall.at }, vel: null, points: 0 });
+      emit({ type: 'traffic', what: fall.halves ? 'split' : 'land', index: craft.index, kind: craft.kind, pos: fall.halves ? fallen(fall, fall.from + fall.lasts, { x: 0, y: 0, z: 0 }) : { ...fall.at } });
     }
   }
-  /** `c` is lost to `by`: to pieces, or down. */
-  function lose(c, by) {
+  /** `c` is done for: to pieces, or down. */
+  function lose(c) {
     whereIs(c, sim.time, _p);
     const kind = CRAFT_KINDS[c.kind], pos = { x: _p.x, y: _p.y, z: _p.z }, speed = c.round ? c.round.speed : c.shuttle ? 30 : c.speed;
     const vel = { x: _p.ax * speed, y: _p.ay * speed, z: _p.az * speed };
@@ -229,40 +229,37 @@ export function createCityTraffic(sim, { emit, ram }) {
     }
     falling.push({ craft: c, fall: c.fall });
     changed.push(c.index);
-    let points = 0;
-    if (by === 'player' && paid < PAYS.first) {
-      paid++;
-      points = PAYS.each;
-      sim.score += points;
-    }
-    emit({ type: 'traffic', what: 'break', index: c.index, kind: c.kind, pos, vel, points });
+    emit({ type: 'traffic', what: 'break', index: c.index, kind: c.kind, pos, vel });
     closeUp(c);
     frighten(pos);
   }
   /** `amount` of hull off `c` at `at`; whether it still stands. */
-  function harm(c, amount, by, at) {
+  function harm(c, amount, at) {
     c.hp -= amount;
     if (c.hp <= 0) {
-      lose(c, by);
+      lose(c);
       return false;
     }
-    if (c.hp <= SMOKES * CRAFT_KINDS[c.kind].hp && !smoking.includes(c)) smoking.push(c);
-    emit({ type: 'traffic', what: 'hit', index: c.index, kind: c.kind, pos: { x: at.x, y: at.y, z: at.z }, vel: null, points: 0 });
+    const { hp, halves } = CRAFT_KINDS[c.kind];
+    if (halves && c.hp <= SMOKES * hp && !smoking.includes(c)) smoking.push(c);
+    emit({ type: 'traffic', what: 'hit', index: c.index, kind: c.kind, pos: { x: at.x, y: at.y, z: at.z } });
+    frighten(at);
     return true;
   }
   const mark = { x: 0, y: 0, z: 0 };
   const between = (p, q, t) => { mark.x = p.x + (q.x - p.x) * t; mark.y = p.y + (q.y - p.y) * t; mark.z = p.z + (q.z - p.z) * t; return mark; };
 
-  function blast(at, radius, damage, owner) {
+  /** A blast at `at`, falling off as it does for a ship; `but`: a craft that has had its hit already. */
+  function blast(at, radius, damage, but = null) {
     const hits = [];
     eachNear(at.x, at.y, at.z, at.x, at.y, at.z, radius, (c) => {
       whereIs(c, sim.time, _p);
-      if (_p.size < 0.5) return;
+      if (_p.size < 0.5 || c === but) return;
       let d = Infinity;
       for (const [on, r] of CRAFT_KINDS[c.kind].met) d = Math.min(d, Math.max(0, Math.hypot(at.x - _p.x - _p.ax * on, at.y - _p.y - _p.ay * on, at.z - _p.z - _p.az * on) - r));
       if (d < radius) hits.push([c, damage * (1 - (0.5 * d) / radius), { x: _p.x, y: _p.y, z: _p.z }]);
     });
-    for (const [c, amount, on] of hits) harm(c, amount, owner, on);
+    for (const [c, amount, on] of hits) harm(c, amount, on);
     if (!hits.length) frighten(at);
   }
 
@@ -278,7 +275,7 @@ export function createCityTraffic(sim, { emit, ram }) {
     takeBolt(b, limit) {
       for (const { craft, t } of crossed(b.prev, b.pos, b.radius)) {
         if (t > limit) break;
-        if (!harm(craft, b.damage, b.owner, between(b.prev, b.pos, t))) continue;
+        if (!harm(craft, b.damage, between(b.prev, b.pos, t))) continue;
         sim.projectiles.kill(b, b.pos.clone().copy(mark));
         return true;
       }
@@ -290,16 +287,19 @@ export function createCityTraffic(sim, { emit, ram }) {
      */
     takeShot(o) {
       for (const { craft, t } of crossed(o.prev, o.pos, 1)) {
-        const at = between(o.prev, o.pos, t), stands = harm(craft, o.damage, o.owner, at);
-        if (stands || (o.kind === 'missile' && o.target === null)) return { ...at };
+        const at = { ...between(o.prev, o.pos, t) };
+        if (o.kind === 'flak' && craft.hp > o.damage) return at; // its burst is what hurts it
+        const stands = harm(craft, o.damage, at);
+        if (o.kind === 'missile' && (stands || o.target === null)) blast(at, MISSILE_SPLASH, o.damage, craft);
+        else if (!stands) continue;
+        return at;
       }
       return null;
     },
     /** A beam from `p` to `q`, `wide` thick, through all in its way. */
-    beam(p, q, wide, damage, owner) {
-      for (const { craft, t } of [...crossed(p, q, wide)]) harm(craft, damage, owner, { ...between(p, q, t) });
+    beam(p, q, wide, damage) {
+      for (const { craft, t } of [...crossed(p, q, wide)]) harm(craft, damage, { ...between(p, q, t) });
     },
-    /** A blast at `at`, falling off as it does for a ship. */
     blast,
     /** A step: what falls lands; with your ship among the traffic (`player`, or null), what it flies into breaks and hurts it, and what it is about to swerves. */
     step(player) {
@@ -337,7 +337,7 @@ export function createCityTraffic(sim, { emit, ram }) {
         if (Math.hypot(x - vx * k, y - vy * k, z - vz * k) < DODGE.miss) fright(c, p, 0);
       }
       for (const [c, cost, dir] of rammed) {
-        lose(c, null);
+        lose(c);
         ram(cost, dir);
       }
       rammed.length = 0;

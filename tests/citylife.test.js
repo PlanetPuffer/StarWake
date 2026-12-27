@@ -186,7 +186,7 @@ test('at most five draws on high and three on low, in every palette, each within
   }
 });
 
-test('a frame only sets uniforms: no object, geometry, material or buffer is made or written', () => {
+test('a frame in which nothing is shot only sets uniforms: no object, geometry, material or buffer is made or written', () => {
   const { sim, life: layout } = cities[0];
   const life = createCityLife(sim, LOOKS[1], layout);
   const state = () => life.object.children.map((o) => [o, o.geometry, o.material, ...Object.values(o.geometry.attributes).map((a) => a.version), o.instanceMatrix?.version, o.instanceColor?.version]);
@@ -197,6 +197,28 @@ test('a frame only sets uniforms: no object, geometry, material or buffer is mad
   assert.equal(now.length, before.length);
   now.forEach((row, i) => row.forEach((v, k) => assert.equal(v, before[i][k])));
   life.dispose();
+});
+
+test('what is shot is told to the drawing once: its wreck and three pieces fall, nothing unfilled is drawn, and another palette draws it as it stands', () => {
+  const sim = citySim(5), { traffic } = sim, life = createCityLife(sim, LOOKS[1]), mesh = life.object.getObjectByName('city traffic'), glows = life.object.getObjectByName('city glows');
+  const at = (m, name, i) => { const a = m.geometry.attributes[name]; return [...a.array.slice(i * a.itemSize, (i + 1) * a.itemSize)]; };
+  life.update(0, 0, 'high');
+  const lost = traffic.craft.filter((c) => c.kind === 'car' && traffic.whereIs(c, 0, {}).size > 0.99).slice(0, 2);
+  for (const c of lost) traffic.blast(traffic.whereIs(c, 0, {}), 0.5, 50);
+  life.update(0, 0, 'high');
+  const gone = traffic.craft.filter((c) => c.gone < Infinity && !c.round);
+  assert.equal(mesh.count, traffic.plan.small.length + 3 * gone.length);
+  for (let i = traffic.plan.small.length; i < mesh.count; i++) assert.ok(at(mesh, 'aMove', i)[1] > 0 && at(mesh, 'aMove', i)[2] > 9.5 && Math.hypot(...at(mesh, 'aSlip', i).slice(0, 3)) > 0.99, 'a slot with nothing in it is drawn');
+  const again = createCityLife(sim, LOOKS[2]), other = again.object.getObjectByName('city traffic');
+  for (const c of traffic.plan.small) for (const name of ['aFrom', 'aTo', 'aMove', 'aShy', 'aSlip']) {
+    assert.deepEqual(at(mesh, name, c.index), at(other, name, c.index), `${name} of ${c.index}`);
+    for (const k of glows ? [0, 1] : []) assert.deepEqual(at(glows, name, c.index * 2 + k), at(mesh, name, c.index), `its lights' ${name}`);
+  }
+  const { version } = mesh.geometry.attributes.aFrom;
+  life.update(1, 1, 'high');
+  assert.equal(mesh.geometry.attributes.aFrom.version, version);
+  life.dispose();
+  again.dispose();
 });
 
 test('the sim cannot tell: a city flown with its life built runs as one without', () => {

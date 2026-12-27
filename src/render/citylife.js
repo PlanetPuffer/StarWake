@@ -259,12 +259,12 @@ function createTraffic(traffic, look, uniforms) {
       for (let k = 0; k < PIECES.each; k++) {
         const slot = craft.length + next, a = Math.random() * Math.PI * 2, up = Math.random() * 1.2 - 0.2, out = PIECES.fling * (0.5 + Math.random());
         next = (next + 1) % PIECES.most;
+        mesh.count = Math.max(mesh.count, slot + 1); // (a slot never filled holds no craft at all)
         const f = traffic.fallFrom(fall, { x: fall.vx + Math.cos(a) * out, y: fall.vy + up * out, z: fall.vz + Math.sin(a) * out }, 30, fall.from);
         tell(slot, fallOf(f, [k ? PLATE : POD], [Math.cos(a), 0, Math.sin(a)], { dive: 4 + Math.random() * 8, roll: Math.random() * 12 - 6, size: c.shuttle ? 2 : 1 }));
         mesh.setColorAt(slot, tintOf(c));
         mesh.instanceColor.needsUpdate = true;
       }
-      mesh.count = slots;
     },
   };
 }

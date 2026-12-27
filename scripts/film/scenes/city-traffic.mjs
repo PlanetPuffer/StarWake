@@ -124,13 +124,14 @@ export const SCENES = (options) => {
       words: 'And in a fight: nothing takes them for a target', seconds: 11, seat: true,
       set() {
         inShip('interceptor'); planet('city', { sectorSeed: seed });
-        // Held low over the busiest avenue till they come down to you.
-        const { from } = mark('hauler', { far: 30, up: 45, off: 0, near: 200 }), low = (e) => e.alive && !e.grounded && !(e.arrival > 0) && e.flight.position.y < from.y + 60 && e.flight.position.distanceTo(from) < 420;
-        for (let k = 0; k < 1800 && !(foe = sim.enemies.find(low)); k++) { f.position.copy(from); f.velocity.set(0, 0, 0); sw.advance(0.1); }
-        if (!foe) throw new Error('nobody came down to fight');
-        const way = foe.flight.velocity.clone().setY(0).normalize();
-        f.position.copy(foe.flight.position).addScaledVector(way, -150).add(v(0, 15, 0));
-        f.position.y = Math.max(f.position.y, top(f.position.x, f.position.z) + 25);
+        // The first that comes for you, met in the busiest avenue: it ahead of you down the lanes, the traffic all round.
+        for (let k = 0; k < 1800 && !(foe = sim.enemies.find((e) => e.alive && !e.grounded && !(e.arrival > 0))); k++) { f.position.set(0, 400, 0); f.velocity.set(0, 0, 0); sw.advance(0.1); }
+        if (!foe) throw new Error('nobody came to fight');
+        const { c, from } = mark('hauler', { far: 70, up: 9, off: 4, soon: 0.1, near: 200 }), { way } = where(c);
+        f.position.copy(from);
+        foe.flight.position.copy(from).addScaledVector(way, 95).add(v(0, 4, 0));
+        foe.flight.velocity.copy(way).multiplyScalar(60);
+        foe.flight.quaternion.copy(f.quaternion.clone().setFromUnitVectors(v(0, 0, -1), way));
         point(foe.flight.position);
         f.velocity.copy(nose()).multiplyScalar(70);
       },

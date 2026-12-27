@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
-import { CLOSES, CRAFT_KINDS, PAYS, SHY, fallen } from '../src/sim/citytraffic.js';
+import { CLOSES, CRAFT_KINDS, SHY, fallen } from '../src/sim/citytraffic.js';
 import { shuttleAt } from '../src/gen/citytraffic.js';
 import { controls } from './simkit.js';
 
@@ -97,10 +97,10 @@ test('a missile with nothing to fly at goes off in the lane and takes what is by
   const spent = sim.traffic.takeShot({ prev: new Vector3(at.x, at.y + 9, at.z), pos: new Vector3(at.x, at.y - 9, at.z), damage: 40, owner: 'player', target: sim.player });
   assert.ok(spent === null && next.gone < Infinity, 'a missile on its way to an enemy was spent on a car');
   const far = pick(sim, 'hauler'), p = place(sim, far), left = sim.traffic.craft.filter((c) => c.gone < Infinity).length;
-  sim.traffic.blast(p, 30, 60, 'player');
+  sim.traffic.blast(p, 30, 60);
   assert.ok(far.gone < Infinity);
   const lit = pick(sim, 'hauler', 3), q = place(sim, lit);
-  sim.traffic.beam({ x: q.x, y: q.y + 300, z: q.z }, { x: q.x, y: q.y - 300, z: q.z }, 1, 80, 'player');
+  sim.traffic.beam({ x: q.x, y: q.y + 300, z: q.z }, { x: q.x, y: q.y - 300, z: q.z }, 1, 80);
   assert.ok(lit.gone < Infinity && sim.traffic.craft.filter((c) => c.gone < Infinity).length >= left + 2);
 });
 
@@ -128,15 +128,30 @@ test('its neighbours shy without a jump and come back; the gap closes slowly fro
   assert.ok(c.gone < Infinity && c.way.craft.filter((o) => o.gone === Infinity).length === c.way.craft.length - 1);
 });
 
-test('it pays little, for your first dozen alone, and nothing for anybody else\'s', () => {
-  const sim = quiet(), score = sim.score;
-  bolt(sim, pick(sim, 'car'), { owner: 'enemy' });
-  assert.equal(told(steps(sim, 3), 'break').length, 1);
-  assert.equal(sim.score, score);
-  for (let i = 0; i < PAYS.first + 6; i++) { bolt(sim, pick(sim, 'car', i)); steps(sim, 3); }
-  assert.equal(sim.score, score + PAYS.first * PAYS.each);
-  assert.equal(sim.combo, 1);
-  assert.equal(sim.kills, 0);
+test('it pays nothing, whoever breaks it: a run is paid by its score', () => {
+  const sim = quiet(), { score } = sim;
+  for (let i = 0; i < 6; i++) { bolt(sim, pick(sim, 'car', i), { owner: i % 2 ? 'enemy' : 'player' }); assert.ok(told(steps(sim, 3), 'break').length >= 1); }
+  assert.deepEqual([sim.score, sim.combo, sim.kills, sim.chips], [score, 1, 0, 0]);
+});
+
+test('a missile and a flak shell each hurt what still stands once, and scare those by it; only the big ones trail smoke', () => {
+  const shell = (kind, more) => {
+    const sim = quiet(), c = pick(sim, 'liner'), p = place(sim, c), near = sim.traffic.craft.find((o) => o.kind === 'car' && place(sim, o).size > 0.99);
+    sim.ordnance.spawn({ kind, pos: new Vector3(p.x, p.y + 16, p.z), vel: new Vector3(0, -200, 0), damage: 40, life: 3, turnRate: 0, target: null, owner: 'player', source: sim.player.id, ...more });
+    steps(sim, 8);
+    return { sim, c, near };
+  };
+  const { hp } = CRAFT_KINDS.liner;
+  assert.equal(shell('missile').c.hp, hp - 40);
+  const flak = hp - shell('flak', { blast: 14, fuse: 5 }).c.hp;
+  assert.ok(flak > 20 && flak <= 40, `${flak}`);
+  const sim = quiet(), hauler = pick(sim, 'hauler'), liner = pick(sim, 'liner');
+  bolt(sim, hauler, { damage: 8 });
+  bolt(sim, liner, { damage: 60 });
+  steps(sim, 4);
+  assert.equal(hauler.gone, Infinity);
+  assert.deepEqual(sim.traffic.smoking, [liner]);
+  assert.ok(hauler.shy.from > 0, 'one that was hit flew calmly on');
 });
 
 test('flying into one breaks it and costs you a little; it swerves from you first', () => {
@@ -154,7 +169,7 @@ test('flying into one breaks it and costs you a little; it swerves from you firs
     sim.step(DT, idle(sim));
     into.push(...told(sim.drainEvents(), 'break'));
   }
-  assert.deepEqual(into.map((e) => [e.index, e.points]), [[c.index, 0]]);
+  assert.deepEqual(into.map((e) => e.index), [c.index]);
   assert.ok(before - all() > 0 && before - all() < 12, `${before - all()}`);
   const other = pick(sim, 'car', 9), q = place(sim, other);
   for (let i = 0; i < 7 && other.shy.from < 0; i++) {
@@ -165,13 +180,18 @@ test('flying into one breaks it and costs you a little; it swerves from you firs
   assert.equal(other.shy.from, sim.time);
 });
 
-test('it is no ship: in no list, never a target, and an empty lane is nothing to anybody', () => {
-  const sim = citySim(4), ids = new Set(sim.traffic.craft);
-  for (let i = 0; i < 300; i++) {
-    sim.step(DT, controls(sim, { fire: true }));
-    assert.ok(!ids.has(sim.player.target));
+test('nothing takes it for a target: with it alone before your nose, no target, no lock, no aim help and nothing to count', () => {
+  const sim = quiet(), c = pick(sim, 'liner');
+  for (let i = 0; i < 60; i++) {
+    const p = place(sim, c), f = sim.player.flight;
+    sim.enemies.length = 0;
+    f.position.set(p.x - p.ax * 90, p.y, p.z - p.az * 90);
+    f.velocity.set(p.ax * 11, 0, p.az * 11);
+    sim.step(DT, controls(sim, { fire: true, aimDir: new Vector3(p.ax, 0, p.az) }));
+    assert.equal(sim.player.target ?? null, null);
+    assert.ok(!sim.player.hasLead);
   }
-  for (const list of [sim.enemies, sim.wing, sim.structures, sim.standing]) for (const s of list) assert.ok(!ids.has(s));
+  assert.ok(c.hp < CRAFT_KINDS.liner.hp, 'your own guns did not reach it');
 });
 
 test('a shuttle and every lane keep their old ways: up off the pads, along the avenues', () => {

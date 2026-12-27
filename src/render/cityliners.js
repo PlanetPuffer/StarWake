@@ -43,7 +43,8 @@ export function createCityLiners(sim, sun) {
         for (const c of list) {
           const hue = HUES[c.hue % HUES.length], f = c.fall, whole = !f || seen < f.from + f.lasts;
           traffic.whereIs(c, Math.min(seen, c.gone), at); // (once it falls, the way it faced)
-          for (const [i, fall] of (whole ? [f] : f.halves).entries()) {
+          for (let i = 0; i < (whole ? 1 : 2); i++) {
+            const fall = whole ? f : f.halves[i];
             if (fall && seen >= c.gone) {
               if (seen > fall.from + fall.lasts) continue;
               fallen(fall, seen, down);

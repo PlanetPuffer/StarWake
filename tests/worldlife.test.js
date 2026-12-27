@@ -143,7 +143,7 @@ test('the liners and airships are all there from the start, on both qualities, g
   assert.ok(n[0] > 0 && n[0] <= ROUNDS.liners.of && n[1] <= ROUNDS.airships.of);
   for (let t = 0; t < 40; t += 0.1) { seen.update(t, t); const now = at(); now.forEach((list, k) => { assert.equal(list.length, n[k]); list.forEach((p, i) => assert.ok(Math.hypot(p[0] - was[k][i][0], p[2] - was[k][i][2]) < 1.4 || t === 0)); }); was = now; }
   const lost = sim.traffic.craft.find((c) => c.kind === 'liner');
-  sim.traffic.blast(sim.traffic.whereIs(lost, sim.time, {}), 1, 1e4, 'enemy');
+  sim.traffic.blast(sim.traffic.whereIs(lost, sim.time, {}), 1, 1e4);
   const { from, lasts, halves } = lost.fall, counts = [from - 0.01, from + 0.1, from + lasts + 0.1, from + lasts + 30].map((t) => { seen.update(t, t); return at()[0].length; });
   assert.deepEqual(counts, [n[0], n[0], n[0] + 1, n[0] - 1]);
   assert.equal(halves.length, 2);
