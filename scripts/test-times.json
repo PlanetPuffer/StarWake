@@ -608,6 +608,7 @@
 "tests/wingperks.test.js":2.7,
 "tests/wingrefit.test.js":1.4,
 "tests/world.test.js":9,
+"tests/worldlife.test.js":10,
 "tests/worn.test.js":32.7,
 "tests/wreckage.test.js":2.8,
 "tests/wreckguide.test.js":[[0,202],[8,197.1]],

@@ -25,7 +25,9 @@ The trial, its pictures and prices were drawn on the branch `planets-life` (`doc
 | 1 | The ground moves; herds and flocks on every planet, the alien giants and bells among them; the high trails | **Built** (below) |
 | 2 | The ocean: surf, whales, villages, boats, palms, your wake | **Built** (below) |
 | 3a | Rocky, ice and desert: waterfalls, snow off the peaks, villages; geysers, the aurora; dust devils, the beast in the sand | **Built** (below) |
-| 3b | Alien, lava and city: the lit cups, the lava's fountains and lake beasts, the city's liners | to build |
+| 3b | Alien, lava and city: the lit cups, the lava's fountains and lake beasts, the city's liners, airships and banners | **Built** (below) |
+
+With 3b the whole of it is built. What the trial had and this has not is under "Left out" at the end.
 
 A new part is a function on the list `PARTS` in `src/render/planetlife/index.js` (or on that planet's own list, `OWN`) that gives `{ object, update(dt, ship, budget), dispose() }`; it touches no other.
 What is at home on land asks `createHomes` and `surveyLand` (`land.js`) for a place, and keeps to it.
@@ -134,3 +136,38 @@ uneven ground costs more than it shows. A tornado, a boulder or a wreck may come
 
 **What it costs** (GPU milliseconds a frame on High, main, then this; best of 7 at a load of 20 to 30, the budget 12): rocky 6.2, 6.3; ice 6.5, 6.5; desert 6.9, 7.0; low by a village
 of each (`gpuframe`'s new `rockyfolk`, `icefolk`, `desertfolk`) 6.3, 6.3; 6.4, 6.3; 6.9, 6.8. 2 to 7 draws more. Low is level, with the same draws. The four other planets are level. The heights are read 130 a frame for all of it, as before.
+
+## Built: alien, lava and city (build 3b)
+
+The cups (`cups.js`), the fountains and the plated beast of the lava lakes (`lavalake.js`), and over the city freight liners, airships and banners on the roofs (`overcity.js`); their bodies are in
+`worldbodies.js`. What stands in squares round you, palms and cups and banners, is one piece now (`strewn.js`).
+
+- **The cups** stand in clumps on the gentler swells, open and softly lit from within. As you come low they shut and go dark some 26 to 76 before you, one after another, along the whole way you flew in the last two
+  seconds or so, and open again behind you. They stand on ground gentler than about 31 degrees, clear of all that is solid, 40 from a target's ground.
+- **A fountain** is a heap of the lake that boils up for 8 seconds and throws clots: brightest where you look into them, dull at the rim, with a crust that breaks up as they cool. All of it falls back into the lake: 30 all round
+  its foot is lava, and nothing solid stands within 10 of what it throws. **The planet's real geysers burn you, on dry land, 180 high, in a column a good 14 wide; a fountain is 18 to 26 high, wider than it is high, in the
+  lakes alone, and never glows past the bloom's threshold.**
+- **The plated beast** has shields along its back, a horned head and a heavy tail. Its whole way is looked along first, as the whales' is: lava 1.5 deep under it, 13 to either side, all along, no rock, no fountain, 150 from a target's
+  ground, 220 from a flying foe. The lake hides all that is under its face, so it comes from there and goes back there.
+- **Liners and airships** go round for good, each on its own closed round over the avenues, so that none is ever seen to come or go. A round is looked along whole first: 5 clear all round the ship of every building and dome,
+  and 60 from a target's ground. They are white, blunt and slow, with their cargo on deck, and nothing on them is red.
+- **Banners** fly on the roofs of buildings 38 to 100 high (higher ones carry masts of their own).
+
+The tests walk the very cups, fountains, beasts and rounds that are shown.
+
+| | Trial | Built |
+|---|---|---|
+| Cups | 7 tries a square of 72 to 620 off, 9 to 24 high | 6 tries a square of 60 to 500 off, 5.5 to 10 high: some 160 near you, in clumps |
+| Fountains | 3 near you, some 80 high, every 8 s, soft balls of light | 2, 18 to 26 high, 8 s of every 15 to 24, of solid clots; 8 to 15 a planet |
+| Lava beasts | up to 4 at once, every 4.5 s, 84 long, leaping 17 high | one at a time, 23 to 29 long, lying low, some 40 s apart |
+| Liners | 12, 90 to 170 long, 250 and more over the ground, 30 a second | up to 5, 62 long, 95 to 210 over it, 11 a second |
+| Airships | none | up to 3, 34 long, 70 to 150 over the ground |
+| Banners | none | about 20 near you |
+
+**Rulings.** The cups' light is a pale lilac: the Bloom's own is green, the veins' a mint, a shot's red or amber. A herd is not told of the fountains: it keeps 38 over the lava, and they are in it. A giant walks through the cups, as it does through all that grows.
+The airships and the banners are more than the trial had: the city was its weakest planet, and what flies slowly in plain colours is taken for nobody's warship.
+
+COST
+
+**Left out.** Smoke over a fountain (it muddied it, and was one more draw). The trial's sand off the mesas, and its plants on other planets. Nothing was tried of what its paper called too dear: shoals, valley mist, falls of lava, ash lightning.
+The lakes themselves are still one flat colour, which is now the plainest thing on the lava planet: a crust drifting on them would be the ground's work, not this one's.
