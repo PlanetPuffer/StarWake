@@ -3,7 +3,7 @@
 // it a second one holds, for each place, how high its shadow reaches there (`tops`), walked out toward the sun once. A pixel
 // of ground looks at that once and is in the shade if it lies lower. The pictures lie still in the world in tiles, one for
 // each of the ground's chunks, and wrap round as you fly: a tile is drawn when its chunk is made, or when something on it
-// falls, a few a frame, so nothing crawls, nothing jumps as you fly on, and no frame draws them all.
+// falls, one a frame, so nothing crawls, nothing jumps as you fly on, and no frame draws them all.
 //
 // What moves is no part of them: your ship is its own outline laid down along the sun, a walker and a vehicle are thick
 // lines in a small picture of their own, softer the higher they stand. On Low there is none of it, drawn or worked out, and nothing is made for
@@ -50,12 +50,15 @@ float shadeAt(vec3 p, vec3 n) {
   return s;
 }
 `;
-// In the shade a place has none of the sun and more of the sky (`uOpenSky`): so much of what the sun gives level ground, in the sky's own colour.
+/** GLSL: how far the sun does not reach a face that looks along `n` (in view space), `shade` deep in a shadow: in one, or turned away. */
+export const sunless = (n, shade) => `(1.0 - (1.0 - ${shade}) * smoothstep(-0.05, 0.3, dot(${n}, directionalLights[0].direction)))`;
+// Where the sun does not reach, a place has more of the sky (`uOpenSky`, see openSky). Turned from the sun counts as a shadow does, or the
+// brow between the two would be darker than either.
 const WORN = (place, face) => /* glsl */ `#include <lights_fragment_end>
 		if (uShadeOn > 0.5) {
 			inShade = shadeAt(${place}, ${face});
 			reflectedLight.directDiffuse *= uSunLift * (1.0 - inShade);
-			reflectedLight.indirectDiffuse += diffuseColor.rgb * uOpenSky * (inShade * (1.0 + shadeLean));
+			reflectedLight.indirectDiffuse += diffuseColor.rgb * uOpenSky * (${sunless('normal', 'inShade')} * (1.0 + shadeLean));
 		}`;
 const SEEN = ['cameraPosition + vFogPosition * mat3(viewMatrix)', 'nonPerturbedNormal * mat3(viewMatrix)']; // a place and its face in the world, of any material fogged by distance
 
@@ -274,6 +277,12 @@ export function createGroundShade(terrain, sunDir, light = {}) {
     renderer.setRenderTarget(was);
   }
 
+  /** `row` such that its product with a place is how far `along` your ship at `p` its shadow falls there, in its outline's widths. */
+  function laid(row, along, steep, wide, p) {
+    _v.copy(along).addScaledVector(_y, -along.dot(sunDir) / steep).multiplyScalar(wide);
+    row.set(_v.x, _v.y, _v.z, -_v.dot(p));
+  }
+
   /** Whether `box` reaches over tile `t`. */
   const on = ({ min, max }, { i, j }) => max.x > i * TILE && min.x < (i + 1) * TILE && max.z > j * TILE && min.z < (j + 1) * TILE;
   /** What stands on (or stood on) `box` has changed. */
@@ -377,10 +386,8 @@ export function createGroundShade(terrain, sunDir, light = {}) {
       const over = p.y - terrain.surfaceAt(p.x, p.z), wide = 0.5 / room / Math.min(MOST, 1 + over / GROWS), deep = mesh && shown && outlined === mesh ? Math.max(0, 1 - over / FADES) : 0;
       if (deep === 0) { uShip.value.y = 0; uAlong.value.set(...NOWHERE); return; }
       uShip.value.set(terrain.mean, deep, p.dot(sunDir), 0.009 * wide * SHIP_PX);
-      for (const [row, along] of [[uAlong.value, _z], [uAcross.value, _x]]) {
-        _v.copy(along).addScaledVector(_y, -along.dot(sunDir) / steep).multiplyScalar(wide);
-        row.set(_v.x, _v.y, _v.z, -_v.dot(p));
-      }
+      laid(uAlong.value, _z, steep, wide, p);
+      laid(uAcross.value, _x, steep, wide, p);
     },
     lines(of, n) {
       const { uLinesIn } = uniforms;

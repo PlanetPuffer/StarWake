@@ -35,7 +35,8 @@ const stands = (e) => e.role !== 'popup' || e.ai.up > 0.5;
 
 /**
  * The casters of `sim` on `shade`, `meshOf(ship)` its mesh as drawn, `standing` the meshes of what is built there, whose
- * shape is another once some of it falls: `sync(quality)` each frame, once the ships are placed.
+ * shape is another once some of it falls: `sync(quality)` each frame, once the ships are placed, and `lay(quality)` once
+ * the shade has been updated: what moves can be laid only on what is there.
  */
 export function createShadowCasters(sim, shade, meshOf, standing = []) {
   const known = new Map(); // by ship, where it last stood, for how many frames, and what takes it out of the land's picture (null: it is not in it)
@@ -64,6 +65,7 @@ export function createShadowCasters(sim, shade, meshOf, standing = []) {
     if (!k.lift && settled && up) { const mesh = meshOf(e); if (mesh) k.lift = shade.cast(mesh); }
     if (!k.lift && !settled) moving.push(e);
   }
+  let count = 0;
   return {
     sync(quality) {
       if (quality === 'low') return;
@@ -72,11 +74,15 @@ export function createShadowCasters(sim, shade, meshOf, standing = []) {
       for (const [e, { lift }] of known) if (!e.alive || e.hidden) { lift?.(); known.delete(e); }
       moving.length = 0;
       for (const e of sim.enemies) if (e.grounded && e.alive && !e.hidden && !walker?.has(e)) follow(e);
-      let n = 0, mid = null;
-      if (walker && off(you, walker.gait.pos[0], walker.gait.pos[2]) < SEEN) { n = walkerLines(walker, lines); mid = { x: lines[0], z: lines[2] }; }
+      count = 0;
+      let mid = null;
+      if (walker && off(you, walker.gait.pos[0], walker.gait.pos[2]) < SEEN) { count = walkerLines(walker, lines); mid = { x: lines[0], z: lines[2] }; }
       else for (const { flight: { position: p } } of moving) if (!mid || off(p, you.x, you.z) < off(mid, you.x, you.z)) mid = p;
-      for (const e of moving) if (n < LINES && off(e.flight.position, mid.x, mid.z) < TOGETHER) vehicle(e, n++);
-      shade.lines(lines, n);
+      for (const e of moving) if (count < LINES && off(e.flight.position, mid.x, mid.z) < TOGETHER) vehicle(e, count++);
+    },
+    lay(quality) {
+      if (quality === 'low') return;
+      shade.lines(lines, count);
       const mesh = meshOf(sim.player), { position, quaternion } = mesh ?? sim.player.flight;
       shade.ship(mesh, position, quaternion, sim.player.alive && mesh?.visible !== false);
     },

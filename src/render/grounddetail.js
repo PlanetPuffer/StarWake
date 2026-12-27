@@ -291,6 +291,9 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     float under = uSea.x - p.y;
     col = mix(col, uSeaShallow, 0.75 * smoothstep(0.0, 1.5, under));
     col = mix(col, uSeaDeep, smoothstep(1.5, uSea.y, under));
+#ifdef WILD
+    bump *= 1.0 - smoothstep(0.4 * uSea.y, uSea.y, under); // smooth by where its colour is one, and no more of it is worked out
+#endif
     float swell = sin(uTime * 1.3 + dnoise(p * 0.15) * 6.2832);
     float band = 1.0 - smoothstep(0.0, 0.8, abs(p.y - uSea.x - 0.25 * swell));
     col = mix(col, vec3(0.92, 0.96, 0.98), uSea.z * band * (0.55 + 0.45 * swell) * smoothstep(0.3, 0.7, dnoise(p * 0.3)) * fade(4.0));

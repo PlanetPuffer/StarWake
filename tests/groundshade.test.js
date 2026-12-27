@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { LINE, SHADE_GLSL, SPAN, TILES, createGroundShade, openSky, shadedBy, slotOf } from '../src/render/groundshade.js';
 import { createShadowCasters, walkerLines } from '../src/render/shadowcasters.js';
 import { RELIEF } from '../src/render/relief.js';
+import { createSurfaceWorld } from '../src/render/surface.js';
+import { createSim } from '../src/sim/world.js';
 import { radialFog } from '../src/render/fog.js';
 import { PROP_CHUNK as TILE } from '../src/gen/props.js';
 import { SURFACE } from '../src/gen/terrain.js';
@@ -43,7 +45,7 @@ test('on Low nothing is drawn or made, and the shader is told to look nothing up
   assert.deepEqual([shade.uniforms.uTops.value, shade.uniforms.uShadeOn.value, shade.uniforms.uLinesIn.value.w], [null, 0, 0]);
 });
 
-test('the land is drawn a few tiles a frame, once, and again only where something on it has changed', () => {
+test('the land is drawn a tile a frame, once, and again only where something on it has changed', () => {
   const shade = createGroundShade(LAND, SUN), r = recorder(), eye = new THREE.Vector3(), lifts = [];
   shade.ready(r);
   for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) lifts.push(shade.cast(block((i + 0.5) * TILE, 60, (j + 0.5) * TILE)));
@@ -65,6 +67,17 @@ test('the land is drawn a few tiles a frame, once, and again only where somethin
   assert.equal(again, 11, 'for one thing fallen: its tile\'s heights, and the shade of the nine round it and of one farther from the sun');
   assert.equal(r.autoClear, true);
   assert.equal(r.getRenderTarget(), null);
+});
+
+test('every height is drawn before any shade, or a shade would be drawn again for each', () => {
+  const shade = createGroundShade(LAND, SUN), r = recorder(), eye = new THREE.Vector3(), order = [];
+  shade.ready(r);
+  shade.update(eye, 'high');
+  r.render = ({ children: [m] }) => { order.push(m.material.uniforms.uLiquid ? 'shade' : 'heights'); };
+  for (const x of [-200, 200, 900]) shade.cast(block(x, 60, 40));
+  do shade.update(eye, 'high'); while (shade.owed);
+  assert.deepEqual(order.slice(0, 3), ['heights', 'heights', 'heights']);
+  assert.ok(order.length > 6 && order.slice(3).every((what) => what === 'shade'));
 });
 
 test('High turned off lets the pictures go, and turned on again draws them anew', () => {
@@ -125,15 +138,37 @@ test('a material wears the shade once it is lit and fogged by distance, and one 
 /** A shade that notes what is cast and taken away, and the lines laid. */
 const noted = () => { const it = { gone: [], cast: (o) => { it.now.push(o); return () => { it.gone.push(o); it.now.splice(it.now.indexOf(o), 1); }; }, now: [], lines(of, n) { it.laid = Array.from({ length: n }, (_, k) => [...of.slice(k * LINE, (k + 1) * LINE)]); }, ship() {} }; return it; };
 const stood = (x, more = {}) => ({ role: 'flak', ai: {}, grounded: true, alive: true, hidden: false, plan: { radius: 10 }, flight: { position: new THREE.Vector3(x, 5, 0), quaternion: new THREE.Quaternion() }, mesh: block(x, 5, 0), ...more });
-const casters = (enemies, { walker = null, standing = [], shade = noted(), convoy = null, biome = 'rocky' } = {}) => ({ shade, sync: createShadowCasters({ enemies, player: stood(90), walker, convoy, terrain: { plan: { biome } } }, shade, (e) => e.mesh, standing).sync });
+const casters = (enemies, { walker = null, standing = [], shade = noted(), convoy = null, biome = 'rocky' } = {}) => {
+  const it = createShadowCasters({ enemies, player: stood(90), walker, convoy, terrain: { plan: { biome } } }, shade, (e) => e.mesh, standing);
+  return { shade, sync(quality) { it.sync(quality); it.lay(quality); } };
+};
 
 /** How light `c` looks. */
 const bright = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-test('a shade has the light the planet gives it, white with some of the sky in it, and is open shade on all six, not dusk', () => {
+test('the light in a shade is as strong as asked for, white with some of the sky in it', () => {
   const sun = new THREE.Color(1.7, 1.6, 1.4), blue = new THREE.Color(0.2, 0.4, 0.75), high = 0.8, open = openSky(blue, sun, high, 0.2);
   assert.ok(Math.abs(bright(open) / ((bright(sun) * Math.sin(high)) / Math.PI) - 0.2) < 1e-6, 'so much of what the sun gives level ground');
   assert.ok(open.b / open.r > sun.b / sun.r && open.b / open.r < blue.b / blue.r, 'between the sun and the sky in colour');
   assert.ok(openSky(new THREE.Color(0, 0, 0), sun, high, 0.2).toArray().every(Number.isFinite), 'and under a black sky too');
+});
+
+test('a planet lights its shade: the sun taken away, the open sky given for it, in the shader its ground, stones and paving wear', () => {
+  const sim = createSim({ seed: 7, environment: 'belt', surface: { biome: 'desert' }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
+  const root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), () => () => {}), { uOpenSky, uSunLift } = world.shade.uniforms;
+  const { color, intensity } = world.sun, level = (bright(color) * intensity * Math.sin(sim.terrain.plan.sunElevation)) / Math.PI, [share, lift] = RELIEF.desert.shade;
+  assert.ok(Math.abs(bright(uOpenSky.value) / level - share) < 1e-6);
+  assert.equal(uSunLift.value, lift);
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+  world.shade.wear(radialFog(new THREE.MeshLambertMaterial())).onBeforeCompile(shader);
+  const { fragmentShader: f } = shader;
+  assert.match(f, /directDiffuse \*= uSunLift \* \(1\.0 - inShade\);/);
+  assert.match(f, /indirectDiffuse \+= diffuseColor\.rgb \* uOpenSky \* \(\(1\.0 - \(1\.0 - inShade\)/);
+  assert.ok(!/indirectDiffuse \*=/.test(f), 'no light of the sky is taken');
+  assert.equal(shader.uniforms.uOpenSky, uOpenSky);
+  world.dispose();
+});
+
+test('a shade is open shade on all six planets, not dusk', () => {
   let planets = 0;
   for (const [biome, look] of Object.entries(RELIEF)) {
     if (!look) continue;
@@ -173,7 +208,7 @@ test('a vehicle is laid as a line while it drives, and is part of the land again
   assert.deepEqual([shade.now, shade.laid.length], [[truck.mesh], 0]);
 });
 
-test('a vehicle under its shelter has no shadow, and has one again when it is out', () => {
+test('what is hidden has no shadow, and has one again once it is seen', () => {
   const e = stood(0), { shade, sync } = casters([e]);
   sync('high');
   assert.equal(shade.now.length, 1);
@@ -225,6 +260,17 @@ test("its parts are no vehicles, and one that drives far off does not spread the
   sync('high');
   assert.equal(shade.laid.length, 10);
   assert.equal(shade.laid[9][0], 122);
+});
+
+test('turned to High while all stands still, your ship and what moves are laid in the one frame there is', () => {
+  const shade = createGroundShade(LAND, SUN), r = recorder(), e = stood(0), at = new THREE.Vector3(0, 40, 0);
+  const it = createShadowCasters({ enemies: [e], player: stood(90), walker: { ...WALKER, has: () => false }, terrain: { plan: { biome: 'rocky' } } }, shade, (s) => s.mesh);
+  shade.ready(r);
+  shade.update(at, 'low');
+  it.sync('high');
+  shade.update(at, 'high');
+  it.lay('high');
+  assert.ok(shade.uniforms.uShip.value.y > 0 && shade.uniforms.uLinesIn.value.w > 0);
 });
 
 test("the lines' picture holds all of them, and moves by whole pixels", () => {

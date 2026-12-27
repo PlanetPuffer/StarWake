@@ -4,6 +4,7 @@
 // the wild grounds, streetwear.js on a city's, and sites.js under the targets. All of its light is read from the scene's
 // own lights as they stand (the hour may move them): nothing here holds a sun or a colour of its own.
 import * as THREE from 'three';
+import { sunless } from './groundshade.js';
 import { drawOnce } from './skybake.js';
 
 const SIDE = 512; // a picture's side, in pixels
@@ -85,7 +86,7 @@ export function bakeRelief(renderer) {
  */
 const wild = (over) => Object.freeze({ level: 1, cracks: { color: [0, 0, 0], strength: 0 }, beds: [0, 0], drift: [0, 1], shine: [0, 0, 0], shade: [0.2, 1.05, 0.24], ...over });
 export const RELIEF = Object.freeze({
-  rocky: wild({ soft: 0.9, rock: 1.5, line: 0.26, tint: [2.4, 2.15, 1.9], level: 0.8, cover: { color: [0.115, 0.14, 0.045], share: 0.55, strength: 0.85, grows: true }, fill: 0.46, beds: [21, 0.34] }),
+  rocky: wild({ shade: [0.32, 1.05, 0.24], soft: 0.9, rock: 1.5, line: 0.26, tint: [2.4, 2.15, 1.9], level: 0.8, cover: { color: [0.115, 0.14, 0.045], share: 0.55, strength: 0.85, grows: true }, fill: 0.46, beds: [21, 0.34] }),
   ice: wild({ shade: [0.3, 1.08, 0.08], soft: 0.85, rock: 1.1, line: 0.13, tint: [0.9, 1.25, 1.45], level: 0.92, cover: { color: [0.13, 0.36, 0.55], share: 0.42, strength: 0.82 }, cracks: { color: [0.62, 0.82, 0.95], strength: 0.55 }, fill: 0.13, beds: [9, 0.3], drift: [2.4, 26], shine: [0.05, 0.6, 0.3] }),
   desert: wild({ shade: [0.26, 1.05, 0.24], soft: 0.5, rock: 1.5, line: 0.3, tint: [1.35, 1.2, 1.1], cover: { color: [0.62, 0.4, 0.22], share: 0.3, strength: 0.5 }, cracks: { color: [0.2, 0.1, 0.05], strength: 0.4 }, fill: 0.28, beds: [15, 0.4], drift: [1.1, 30] }),
   lava: wild({ soft: 1.1, rock: 1.6, line: 0.2, tint: [2.0, 1.6, 1.45], level: 0.84, cover: { color: [0.062, 0.035, 0.029], share: 0.4, strength: 0.8 }, fill: 0.36, shine: [0.03, 0.09, 0.1] }),
@@ -100,15 +101,14 @@ function growing(color, [low]) {
   return new THREE.Color(...color).lerp(own, red);
 }
 
-export function reliefUniforms({ biome, wind, ground, sunAzimuth, sunElevation }) {
+export function reliefUniforms({ biome, wind, ground }) {
   const d = RELIEF[biome], { cover } = d, tone = cover.grows ? growing(cover.color, ground) : new THREE.Color(...cover.color);
   return {
     uSoftMap: { value: RELIEF_MAPS.soft }, uRockMap: { value: RELIEF_MAPS.rock },
     uRough: { value: new THREE.Vector4(d.soft, d.rock, d.line, d.level) }, uRockTint: { value: new THREE.Color(...d.tint) },
     uCover: { value: new THREE.Vector4(tone.r, tone.g, tone.b, cover.strength) }, uCoverShare: { value: cover.share },
     uCracks: { value: new THREE.Vector4(...d.cracks.color, d.cracks.strength) }, uFill: { value: d.fill }, uBeds: { value: new THREE.Vector2(...d.beds) },
-    uLand: { value: new THREE.Color(ground[0]).lerp(new THREE.Color(ground[1]), 0.5).lerp(new THREE.Color(0xffffff), 0.25).multiplyScalar(d.shade[2] * Math.sin(sunElevation)) }, uSunFrom: { value: new THREE.Vector2(Math.sin(sunAzimuth), Math.cos(sunAzimuth)) },
-    uDrift: { value: new THREE.Vector4(Math.cos(wind), Math.sin(wind), ...d.drift) }, uShine: { value: new THREE.Vector3(...d.shine) },
+    uLand: { value: new THREE.Color(ground[0]).lerp(new THREE.Color(ground[1]), 0.5).lerp(new THREE.Color(0xffffff), 0.25).multiplyScalar(d.shade[2]) }, uDrift: { value: new THREE.Vector4(Math.cos(wind), Math.sin(wind), ...d.drift) }, uShine: { value: new THREE.Vector3(...d.shine) },
   };
 }
 
@@ -153,17 +153,16 @@ vec3 shine(vec3 n, vec3 v, float shade) {
 `;
 export const RELIEF_PARS = /* glsl */ `
 uniform vec3 uLand;    // what the sunlit land throws back, in its own colour
-uniform vec2 uSunFrom; // the way to the sun over the ground
 vec3 lean;             // the ground's normal in the world, as it is drawn in the shade: steeper than it is, for the light there is soft
-void leanInShade() { lean = normalize(vDetailNormal - 2.8 * bump); shadeLean = 1.1 * lean.y - 0.3 - 0.8 * vDetailNormal.y; }
+void leanInShade() { lean = normalize(vDetailNormal - 2.8 * bump); shadeLean = max(-0.85, 1.1 * lean.y - 0.3 - 0.8 * vDetailNormal.y); }
 // What lights the ground where the sun does not: the sky, most on what looks up into it, and the sunlit land round about, on
 // what looks away from the sun and down. Each stone and bed of it has its own share of both, so that a face in the shade has as
 // much to see as one in the sun. n the leant normal, in view space.
 vec3 thrownBack(vec3 colour, vec3 n, float share, float shade) {
 #if NUM_DIR_LIGHTS > 0
-  float dark = 1.0 - (1.0 - shade) * smoothstep(-0.05, 0.3, dot(n, directionalLights[0].direction));
-  float land = 0.55 - 0.75 * dot(lean.xz, uSunFrom) - 0.375 * lean.y;
-  return skyFill(colour, share * (1.0 + dark * shadeLean)) + colour * uLand * directionalLights[0].color * (dark * max(0.0, land));
+  vec3 sun = directionalLights[0].direction * mat3(viewMatrix);
+  float dark = ${sunless('n', 'shade')}, land = 0.55 - 0.75 * dot(lean.xz, normalize(sun.xz)) - 0.375 * lean.y;
+  return skyFill(colour, share * (1.0 + dark * shadeLean)) + colour * uLand * directionalLights[0].color * (dark * sun.y * max(0.0, land));
 #else
   return skyFill(colour, share);
 #endif

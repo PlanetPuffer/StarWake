@@ -318,6 +318,7 @@ export function* buildView(sim, gfx, base = null) {
     walker?.sync(dt, time, gfx.quality, camera.position);
     casters?.sync(gfx.quality);
     world.update(time, camera, gfx.quality, hazards?.dust);
+    casters?.lay(gfx.quality);
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
@@ -439,6 +440,7 @@ export function* buildView(sim, gfx, base = null) {
         burners?.update(time);
         casters?.sync(gfx.quality);
         world.update(time, camera, gfx.quality, hazards?.dust);
+        casters?.lay(gfx.quality);
         world.bend?.(actors.bends);
         deadShip?.sync(camera, gfx.quality, time);
         spaceEvents.update(time, gfx.quality);
