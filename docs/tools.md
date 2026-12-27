@@ -244,6 +244,8 @@ whole. Each tool's own header says more.
   the base. The model is `tests/basepacekit.js`.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base
   stand out from what is round them at each hour, beside noon, fliers and vehicles, for a change to the hours' light or to how an enemy is lit (see that file).
+- `npm run film -- standoff <out folder>`: a proposal for the story's third chapter, two capital ships nose to nose with their guns heating, 40 s;
+  its sheet is `node docs/mockups/standoff/sheet.mjs <out.jpg>`.
 - `npm run film -- basefight <out folder>` (was `basefilm`): the attack on your base on the ground, a film of 56 s with
   captions: the way in, dropships on two sides, your guns, a raid, the wall, a tank at the tower, the win, the fall.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
