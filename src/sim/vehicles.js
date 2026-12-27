@@ -37,6 +37,7 @@ const AHEAD = 20, BEHIND = 8, BESIDE = 13, SWINGS_OUT = 1, ASKEW = 4; // units: 
 const SHORT = [24, 48];    // the first tank of a squad stops this far short of a section that stands, the second behind it: the two have no room side by side where they go through
 const SLOW = 0.5;          // of its speed, while a tank past the wall has what it came for in its sights
 const GOES_IN = [5, 15];   // …and where one that turns to another way joins its lane: so many places before the wall, whichever is nearest: on it past whoever has stopped beside it
+const WORTH = 30;          // units nearer an open way in must be for a tank to turn to it: two about as far had one turn across its squad as it set out
 export const JOINS = 6;    // the place on its lane where one just set down joins it…
 const ONWARD = 3;          // …or, driven out of a dropship, so many places past the nearest to where that leaves it
 const PLACES = [0, 2, 1];  // a squad's places in a dropship, where three stand abreast in it: its siege gun or flak tank between its tanks
@@ -195,11 +196,11 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     });
   }
 
-  /** Before it has come to its wall, a way in that is open and nearer than its own is taken instead, by the open ground between. */
+  /** Before it has come to its wall, a way in that is open and nearer than its own by WORTH is taken instead, by the open ground between. */
   function reroute(v) {
     if (v.kind !== 'tank' || v.gone || toWall(v) < SHORT[v.i] || !whole(v.lane)) return;
     const p = v.ship.flight.position;
-    let best = null, least = toWall(v);
+    let best = null, least = toWall(v) - WORTH;
     ways.forEach((way, w) => {
       if (closes(way)) return;
       const [x, z] = way.points[way.breach - 1], d = hypot2(x - p.x, z - p.z);

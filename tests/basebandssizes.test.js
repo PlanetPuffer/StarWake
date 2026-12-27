@@ -13,6 +13,7 @@ const usual = (size, hands, sectors, n, more = {}) => {
 };
 const raids = { weak: usual('raid', 'weak', [5, 8, 12], 8), average: usual('raid', 'average', [5, 8, 12], 8), good: usual('raid', 'good', [5, 8, 12], 8) };
 const sieges = { weak: usual('siege', 'weak', [8, 12], 12), average: usual('siege', 'average', [8, 12], 12), good: usual('siege', 'good', [8, 12], 12) };
+const hunts = usual('assault', 'average', [8, 12], 24), stays = usual('assault', 'average', [8, 12], 24, { stays: true });
 const alone = Object.fromEntries(['raid', 'siege'].map((size) => [size, flownSample(`${size} alone`, 'away', BASES.full, [8, 12], 24, { size })]));
 
 test('a raid, with the base usual for the sector: a weak, an average and a good pilot win at least 80, 90 and 95 in 100, in two minutes or so, three at most', () => {
@@ -23,6 +24,10 @@ test('a raid, with the base usual for the sector: a weak, an average and a good 
 test('a siege: 35, 60 and 85 in 100, in ten minutes at most', () => {
   for (const [hands, least] of [['weak', 0.35], ['average', 0.6], ['good', 0.85]]) atLeast(sieges[hands](), won, least);
   assert.ok(lengthOf(sieges.average()) <= 600, `${lengthOf(sieges.average())} s`);
+});
+
+test('an assault: a pilot who never flies out to where they land wins as often as one who hunts them, within 5 in 100', () => {
+  assert.ok(Math.abs(share(stays(), won) - share(hunts(), won)) <= 0.05, `stays ${share(stays(), won).toFixed(2)}, hunts ${share(hunts(), won).toFixed(2)}`);
 });
 
 // The owner, 27 December 2026, of a siege met by everything built alone, held 10 to 14 times of 24: "Keep that for now". Two of 24 are left on each side for chance.
