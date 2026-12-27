@@ -18,7 +18,8 @@ const NO_WARSHIP = new Set(['leviathan', 'ovarch', 'droneswarm']);
 const NAVIES = Object.keys(CAPITALS);
 
 /** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */
-export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 4 + Math.floor((s - 4) / 2)));
+const DROPS_STEP = 2;
+export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 3 + Math.floor((s - 4) / DROPS_STEP)));
 export const DROPS_MOST = 8;
 
 /**

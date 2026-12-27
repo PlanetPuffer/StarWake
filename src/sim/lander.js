@@ -28,7 +28,7 @@ function hullFor(side, pose, off) {
 
 /** `ship`, just made, is `side`'s dropship with `cargo` aboard (vehicles.js `load`): in the air, shut. */
 export function fitOut(ship, side, cargo) {
-  ship.lander = { side, act: 0, pose: null, shed: 0, off: new Set(), took: {}, cargo, pace: 1, hang: new Quaternion(), hangs: new Quaternion() };
+  ship.lander = { side, shielded: true, act: 0, pose: null, shed: 0, off: new Set(), took: {}, cargo, pace: 1, hang: new Quaternion(), hangs: new Quaternion() };
   setAct(ship, 0);
 }
 
@@ -41,6 +41,15 @@ export function setAct(ship, act) {
     const p = ship.pivots[n];
     p.out = off.has(`gun${n}`) || (side === 'hegemony' && at[0] === 0 && act > SHUT && !off.has('jaw') && Math.abs(p.yaw) < DODGES.yaw && p.pitch < DODGES.pitch);
   });
+}
+
+/** Whether `ship`'s shield fails now, shot through or let go as its hold begins to open: it has none after that. */
+export function shieldFails(ship) {
+  const { lander, dmg } = ship;
+  if (!lander.shielded || (dmg.shield > 0 && lander.act <= SHUT)) return false;
+  lander.shielded = false;
+  dmg.shield = dmg.shieldMax = 0;
+  return true;
 }
 
 const NOSE = new Vector3(0, 0, -1), _p = new Vector3(), _q = new Quaternion();

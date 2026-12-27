@@ -11,7 +11,7 @@ import { createBaseGuns, spotted } from './baseguns.js';
 import { createBaseShips } from './baseships.js';
 import { SPIRE_SPAN, createBaseStands } from './basestands.js';
 import { createDropships, createLanding, landingWaves } from './dropships.js';
-import { OPENS, SHUT, fitOut, setAct } from './lander.js';
+import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
 import { extraGroup, roleMix } from './run.js';
 import { inSmoke } from './smoke.js';
 import { stalkersAmong } from './stalkers.js';
@@ -24,8 +24,10 @@ export const VEHICLES_MOST = 12;
 const SQUAD = 3;
 /** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: up to eight of them stay to fight here. */
 export const DROPSHIP_FIRE = 0.6;
-/** They are armoured for an attack, the more as they are easier to hit: this many times the hull and shield of one of those. */
+/** They are armoured for an attack, the more as they are easier to hit: this many times the hull of one of those. */
 export const DROPSHIP_HULL = 2.1;
+/** And they come down in a shield, this many times one of those's, that never recharges and fails for good as they open (see lander.js shieldFails): most get to land, and are easy to hurt from then on. */
+export const DROPSHIP_SHIELD = 8;
 /** You come out of the clouds here: past the drop, the town before you. */
 export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
@@ -264,7 +266,11 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
       if (quiet) return;
       drop(fliers, (e) => !e.alive);
       for (const e of fliers) if (e.raid) bomb(e, dt);
-      for (const k of landings) { carriers.step(k, dt); press(k); }
+      for (const k of landings) {
+        carriers.step(k, dt);
+        if (k.ship.alive && shieldFails(k.ship)) emit({ type: 'landerShield', id: k.ship.id, pos: k.ship.flight.position.clone(), opens: k.phase === 'unload' });
+        press(k);
+      }
       if (over) return;
       if (wave > 0 && wave < waves.length && landings.every(spent)) wait = Math.min(wait, REST);
       wait -= dt;
