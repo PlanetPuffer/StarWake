@@ -999,7 +999,7 @@ export const attackBeside = (run, cards) => run.attack && { ...run.attack, battl
 /** The run with the fight over your base settled as it stands in `sim`. */
 function baseSettled(run, sim) {
   if (!run.fight) return run;
-  const { base, ...held } = sim.baseFight.settle();
+  const { base, ...held } = sim.groundFight.settle();
   return { ...run, fight: null, base, held };
 }
 
@@ -1521,7 +1521,7 @@ export function endRun(flown, sim, progress) {
       word: wordOf(run, sim),
       pods: pods.lines,
       capital: broken.length > 0 ? { design: CAPITALS[run.side], broken } : null,
-      ...((run.held ?? sim.baseFight) && { base: run.held ?? toldOf(sim.baseFight) }),
+      ...((run.held ?? sim.groundFight) && { base: run.held ?? toldOf(sim.groundFight) }),
     },
   };
 }
