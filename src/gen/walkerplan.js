@@ -13,7 +13,7 @@ const box = (center, half, yaw = 0) => ({ type: 'box', center, half, yaw });
 /** A cylinder standing on end. */
 const drum = (center, radius, half) => ({ type: 'cylinder', center, radius, half, upright: true });
 
-const KNEE_HULL = 160, CORE_HULL = 720;
+const KNEE_HULL = 160, CORE_HULL = 720, GUN_HULL = 80;
 export const KNEES_TO_OPEN = 3; // this many knees gone, and the house over its core falls open
 
 /**
@@ -21,20 +21,22 @@ export const KNEES_TO_OPEN = 3; // this many knees gone, and the house over its 
  * - `legs`: `hips` where they hang, `feet` where each foot stands ([x, z]), `thigh` and `shin` how long, `strut` how far the
  *   shin's ankle strut may run out or in, `sole` the ankle over the ground, `reach` a foot's toes, `bulk` the drawing's,
  *   `tight` how far a knee folds (radians: the drawing was checked to 2.5).
- * - `gait`: `stride` a foot's step, `swing` the share of it that foot is in the air, `order` when each goes, `lift` how high.
+ * - `gait`: `stride` a foot's step, `swing` the share of it that foot is in the air, `order` when each goes, `lift` how high, `rise` how fast the body rides up where the ground does.
  * - `stand` the body's middle over its feet; `low` on its knees; `wreck` dead; `belly` how far under its middle it reaches,
- *   `girth` how far out; `fall` how it lies dead (radians). `slope`: the steepest ground it walks on (degrees).
+ *   `girth` how far out; `fall` how it lies dead (radians). `slope`: the steepest ground it walks on (degrees), `rides` how
+ *   much higher than it stands it may have to ride on its beat, for the ground under a hip (walkergait.js).
  * - `guns`: `at` the pivot, `mouths` from there with the gun level and ahead, `rest` the way it looks at rest, `arc` how far
  *   either side of that it turns, `dip` and `lift` how far down and up (radians). `dial`: the name render/walker.js moves it by.
- *   `rail`: how far either way it slides along x. `under`: it hangs under its own bridge, and lifts no more than that along it (`liftOf`).
+ *   `hull`: it can be shot out, `size` round. `rail`: how far either way it slides along x. `under`: it hangs under its own bridge, and lifts no more than that along it (`liftOf`).
+ * - `turns` how fast it turns on you, standing and on its knees (degrees a second); `far` the gun it fires over the horizon at its work.
  * - `core` what is hit once `KNEES_TO_OPEN` are gone; `body` its solids.
  */
 export const WALKERS = deepFreeze({
   siege: {
     id: 'siege', name: 'Siege gun', side: 'hegemony',
-    stand: 78, low: 27, wreck: 13, belly: 9, girth: 42, slope: 20, fall: { pitch: -0.13, roll: 0.16 },
+    turns: [20, 9], far: 'gun', stand: 78, low: 27, wreck: 13, belly: 9, girth: 42, slope: 20, rides: 20, fall: { pitch: -0.13, roll: 0.16 },
     legs: { hips: pairs([42, 98, 154], 45, 5), feet: pairs([36, 96, 156], 92).map(([x, , z]) => [x, z]), thigh: 56, shin: 106, strut: 6, sole: 8, reach: 21, bulk: 1.15, knee: 11, tight: 2.3 },
-    gait: { stride: 44, swing: 0.27, order: [0, 0.5, 0.34, 0.84, 0.67, 0.17], lift: 15 },
+    gait: { stride: 44, swing: 0.27, order: [0, 0.5, 0.34, 0.84, 0.67, 0.17], lift: 15, rise: 14 },
     guns: [
       { name: 'gun', kind: 'great', at: [0, 1, -14], mouths: [[0, 0, -157]], rest: 0, arc: 0.24, dip: 0.2, lift: 0.5 },
       ...pairs([41, 118], 46, 10.5).map((at, i) => ({ name: `turret-${i + 1}`, kind: 'turret', at, mouths: [[-2.7, 4.6, -26], [2.7, 4.6, -26]], rest: (i % 2 ? 1 : -1) * (i < 2 ? 0.55 : 1.75), arc: 1.7, dip: 0.3, lift: 1.25 })),
@@ -49,11 +51,11 @@ export const WALKERS = deepFreeze({
   },
   keep: {
     id: 'keep', name: 'Keep', side: 'rogue',
-    stand: 64, low: 31, wreck: 17, belly: 20, girth: 36, slope: 25, fall: { pitch: 0.1, roll: 0.3 },
-    legs: { hips: ringOf(5, 33, 0, 0.3), feet: ringOf(5, 76, 0, 0.3).map(([x, , z]) => [x, z]), thigh: 68, shin: 88, strut: 6, sole: 10.5, reach: 24, bulk: 1.55, knee: 14, tight: 2.45 },
-    gait: { stride: 36, swing: 0.2, order: [0, 0.4, 0.8, 0.2, 0.6], lift: 13 },
+    turns: [10, 6], far: 'flak', stand: 64, low: 31, wreck: 17, belly: 20, girth: 36, slope: 20, rides: 8, fall: { pitch: 0.1, roll: 0.3 },
+    legs: { hips: ringOf(5, 33, 0, 0.3), feet: ringOf(5, 76, 0, 0.3).map(([x, , z]) => [x, z]), thigh: 68, shin: 88, strut: 6, sole: 10.5, reach: 24, bulk: 1.55, knee: 14, tight: 2.35 },
+    gait: { stride: 36, swing: 0.2, order: [0, 0.4, 0.8, 0.2, 0.6], lift: 13, rise: 26 },
     guns: [
-      ...ringOf(5, 44, 19, 0.3 + Math.PI / 5).map((at, i) => { const rest = -(0.3 + ((i + 0.5) / 5) * 2 * Math.PI); return { name: `turret-${i + 1}`, kind: 'turret', at, mouths: [[-4.3, 7.3, -40], [4.3, 7.3, -40]], rest: Math.atan2(Math.sin(rest), Math.cos(rest)), arc: 1.3, dip: 0.3, lift: 1.3 }; }),
+      ...ringOf(5, 44, 19, 0.3 + Math.PI / 5).map((at, i) => { const rest = -(0.3 + ((i + 0.5) / 5) * 2 * Math.PI); return { name: `turret-${i + 1}`, kind: 'turret', at, mouths: [[-4.3, 7.3, -40], [4.3, 7.3, -40]], rest: Math.atan2(Math.sin(rest), Math.cos(rest)), arc: 1.3, dip: 0.3, lift: 1.3, hull: GUN_HULL, size: 13 }; }),
       { name: 'flak', kind: 'flak', at: [0, 63, 0], mouths: [[-29.9, 0, -31], [-25.1, 0, -31], [25.1, 0, -31], [29.9, 0, -31]], rest: 0, arc: Math.PI, dip: 0.1, lift: 1.3 },
     ],
     missiles: Array.from({ length: 5 }, (_, i) => { const a = 0.3 + (i / 5) * 2 * Math.PI; return [Math.sin(a) * 15.5, 101, -Math.cos(a) * 15.5]; }),
@@ -63,9 +65,9 @@ export const WALKERS = deepFreeze({
   },
   gantry: {
     id: 'gantry', name: 'Gantry', side: 'compact',
-    stand: 116, low: 45, wreck: 17, belly: 14, girth: 56, slope: 15, fall: { pitch: 0.05, roll: -0.2 },
+    turns: [15, 8], far: null, stand: 116, low: 45, wreck: 17, belly: 14, girth: 56, slope: 15, rides: 20, fall: { pitch: 0.05, roll: -0.2 },
     legs: { hips: [[64, -4, -16], [-64, -4, -16], [64, -4, 16], [-64, -4, 16]], feet: [[86, -50], [-86, -50], [86, 50], [-86, 50]], thigh: 60, shin: 102, strut: 6, sole: 8, reach: 19, bulk: 1.15, knee: 11, tight: 2.3 },
-    gait: { stride: 38, swing: 0.22, order: [0, 0.5, 0.75, 0.25], lift: 14 },
+    gait: { stride: 38, swing: 0.22, order: [0, 0.5, 0.75, 0.25], lift: 14, rise: 14 },
     guns: [
       { name: 'beam', kind: 'beam', at: [0, -29, 0], mouths: [[0, 0, -76]], rest: 0, arc: Math.PI, dip: 0.5, lift: 0.4, under: 0.1, rail: 30 },
       ...[1, -1].map((s, i) => ({ name: `turret-${i + 1}`, kind: 'turret', at: [s * 63, 21, 0], mouths: [[-2.9, 5, -28], [2.9, 5, -28]], rest: -s * 0.6, arc: Math.PI, dip: 0.25, lift: 1.3 })),
@@ -93,7 +95,7 @@ export const legRadii = ({ bulk }) => ({ thigh: 5.6 * bulk, shin: 6.4 * bulk });
 
 /**
  * What the sim starts walker `id` from: `radius` a ball about its middle that holds all of it standing, the barrel left
- * out; `targets` ({ name, leg, hull, radius, at }), a knee's `at` null, its place its leg's `knee` as walkergait.js stands it, the core's in the
+ * out; `targets` ({ name, role, leg, gun, hull, radius, at }), a knee's `at` null, its place its leg's `knee` as walkergait.js stands it, the core's and a gun's (`gun` its place in `guns`) in the
  * body's frame; `solids` the body's, as sim/solids.js makeSolid reads them; `legs` the radii of a leg's two bones, solid from
  * hip to knee and from knee to ankle; `barrel`, on the siege gun, a cylinder that lies along gun 0 from its pivot.
  */
@@ -102,8 +104,9 @@ export function planWalker(id) {
   return {
     walker: id, name: w.name, radius: Math.hypot(w.stand, Math.max(...w.legs.feet.map((f) => Math.hypot(...f)))) + w.legs.reach,
     targets: [
-      ...w.legs.hips.map((_, leg) => ({ name: `knee-${leg + 1}`, leg, hull: KNEE_HULL, radius: w.legs.knee, at: null })),
-      { name: 'core', leg: null, hull: CORE_HULL, radius: w.core.radius, at: w.core.at },
+      ...w.legs.hips.map((_, leg) => ({ name: `knee-${leg + 1}`, role: 'walkerknee', leg, gun: null, hull: KNEE_HULL, radius: w.legs.knee, at: null })),
+      ...w.guns.flatMap((g, gun) => (g.hull ? [{ name: g.name, role: 'walkergun', leg: null, gun, hull: g.hull, radius: g.size, at: [g.at[0], g.at[1] + 5, g.at[2]] }] : [])),
+      { name: 'core', role: 'walkercore', leg: null, gun: null, hull: CORE_HULL, radius: w.core.radius, at: w.core.at },
     ],
     solids: w.body.map(({ yaw, upright, ...s }) => ({ ...s, turn: upright ? TIPPED.clone() : yaw ? new Quaternion().setFromAxisAngle(UP, yaw) : null })),
     legs: legRadii(w.legs), barrel: w.barrel ?? null, guns: w.guns,

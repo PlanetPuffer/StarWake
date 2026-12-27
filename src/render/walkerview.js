@@ -4,7 +4,6 @@
 // (warshipview.js onWarship); its gun's red line is in lines.js with the others.
 import { Color, Vector3 } from 'three';
 import { FALL, GROAN } from '../gen/walkergait.js';
-import { ATTACKS } from '../sim/walkerattacks.js';
 import { createWalker } from './walker.js';
 import { createWreckFire } from './wreckfire.js';
 
@@ -19,7 +18,7 @@ const toward = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - 
 /** The walker of `sim` under `group`, lit by the sun at `sun`, `effects` the picture's: `sync(dt, time, quality, eye)` each frame, `eye` the camera's place; `dispose()`. */
 export function createWalkerView(sim, group, sun, effects) {
   const it = sim.walker, walker = createWalker(it.id, { side: it.side }), { plan, body } = walker, { fittings: fit } = body;
-  const fire = createWreckFire(group, FIRES, sun), at = new Vector3(), { attacks } = it;
+  const fire = createWreckFire(group, FIRES, sun), at = new Vector3(), { attacks } = it, { table: ATTACKS } = attacks;
   const great = plan.guns.findIndex((g) => g.kind === 'great');
   const dust = new Color(sim.terrain.plan.ground[0]).lerp(new Color(0xffffff), 0.12); // the ground's own
   let near = null, wrecked = false, shook = 0;

@@ -5,13 +5,14 @@ import { createRng } from '../core/rng.js';
 import { hypot2, hypot3 } from '../sim/hypot.js';
 import { SURFACE } from './terrain.js';
 import { createGait, placeGait } from './walkergait.js';
-import { WALKERS } from './walkerplan.js';
+import { OWN_WALKER, WALKERS } from './walkerplan.js';
 
 export const WALKER_FROM = 5;    // the first sector (its place on the curve) with one…
 export const WALKER_ODDS = 0.5;  // …on this share of the surfaces that have no convoy
 const GROUNDS = new Set(['rocky', 'desert', 'ice']);
-/** The shapes the lot is drawn from. */
-export const DRAWN = Object.freeze(['siege']);
+/** The shapes the lot is drawn from: the gantry does not fight yet, and its share goes to the others evenly. */
+export const DRAWN = Object.freeze(['siege', 'keep']);
+const OWN = 0.5;                  // a side's own walker comes in this share of its meetings, the others in the rest evenly
 
 export const BEAT = Object.freeze({ least: 500, most: 900, near: 600, far: 1200, targets: 450 }); // its length; how far it is from where you arrive; from every required target
 const STEP = 30;                   // it is stood this often along a beat
@@ -20,7 +21,6 @@ const TRIES = 200;                 // middles tried
 const TURNS = [0, 0.05, -0.05, 0.11, -0.11]; // how much it may turn from one place to the next, the straightest that will do
 const EDGE = 300;                  // it keeps this far in from the arena's edge
 const APART = 125;                 // its middle keeps this far off all that stands on the ground, its feet's reach
-const HIGH = 20;                   // nowhere does it have to ride this much higher than it stands, for the ground under a hip (walkergait.js)
 const LONG = 0.96;                 // and no leg is straighter than this, standing
 const SIDE = 80;                   // the ground's slope is felt this far off its middle
 const SWEEP = 12, LIFT = 0.22;     // stood anywhere on it, its gun turns full round over the ground lifted no more than this
@@ -29,6 +29,15 @@ const DEG = Math.PI / 180;
 /** Whether `seed`'s surface at `sector` of a biome has a walker, if its ground has a beat for one. */
 export function hasWalker(seed, sector, biome) {
   return sector >= WALKER_FROM && GROUNDS.has(biome) && createRng(seed).fork('walker').chance(WALKER_ODDS);
+}
+
+/** The shapes to look for a beat for in turn on `seed`'s surface, `side`'s: the one its lot falls to, then the rest, the Keep, which walks the steepest ground, last. */
+export function shapesFor(seed, side) {
+  const all = Object.keys(WALKERS), share = (id) => (id === OWN_WALKER[side] ? OWN : (1 - OWN) / (all.length - 1));
+  const lost = all.filter((id) => !DRAWN.includes(id)).reduce((sum, id) => sum + share(id), 0) / DRAWN.length;
+  let lot = createRng(seed).fork('walker shape').next(), first = DRAWN.at(-1);
+  for (const id of DRAWN) if ((lot -= share(id) + lost) < 0) { first = id; break; }
+  return [first, ...DRAWN.filter((id) => id !== first)];
 }
 
 /** Where on `beat` it is `along` it, into `out`: { x, z }. */
@@ -70,7 +79,7 @@ function beatFor(terrain, r, id, { start, targets, clear }) {
     const L = plan.legs, n = g.legs.length;
     g.legs.forEach((leg, i) => { const [fx, fz] = L.feet[i]; xx += fx * fx; zz += fz * fz; gx += leg.foot[1] * fx; gz += leg.foot[1] * fz; });
     gx /= xx; gz /= zz;
-    if (hypot2(gx, gz) > steep || g.lifted > HIGH) return false;
+    if (hypot2(gx, gz) > steep || g.lifted > plan.rides) return false;
     for (let i = 0; i < n; i++) {
       const { foot, hip, ankle } = g.legs[i];
       if (terrain.liquidAt(foot[0], foot[2]) || hypot3(ankle[0] - hip[0], ankle[1] - hip[1], ankle[2] - hip[2]) > LONG * (L.thigh + L.shin)) return false;

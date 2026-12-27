@@ -1,7 +1,6 @@
 // When a planet's great walker is heard (its sounds: walker.js): what it does by its events, and by how it stands, frame by
 // frame: its feet coming down near you, and its great gun's line stopping, which is when to be out of it.
 import { FALL, GROAN } from '../gen/walkergait.js';
-import { ATTACKS } from '../sim/walkerattacks.js';
 import { Vector3 } from 'three';
 
 const STEPS = 700;                             // a foot of it this near you is heard
@@ -20,11 +19,11 @@ export function createWalkerEar(audio, heard) {
   const HEARD = {
     woken: (ev) => audio.walkerWakes(heard(ev.pos, YOURS)),
     horizon: (ev) => audio.walkerShot(heard(ev.pos)),
-    shell: (ev) => audio.walkerLays(ATTACKS.shell.warn, warned(ev)),
-    cone: (ev) => audio.walkerShutters(ATTACKS.cone.warn, warned(ev)),
-    stamp: (ev) => audio.walkerLifts(ATTACKS.stamp.warn, warned(ev)),
+    shell: (ev) => audio.walkerLays(ev.warn, warned(ev)),
+    cone: (ev) => audio.walkerShutters(ev.warn, warned(ev)),
+    stamp: (ev) => audio.walkerLifts(ev.warn, warned(ev)),
     missiles: (ev) => audio.walkerHatches(warned(ev)),
-    vents: (ev) => audio.walkerSwells(ATTACKS.vents.warn, warned(ev)),
+    vents: (ev) => audio.walkerSwells(ev.warn, warned(ev)),
     fired: (ev) => FIRED[ev.gun]?.(ev),
     stamped: (ev) => audio.walkerStamps(heard(ev.pos)),
     vented: (ev) => audio.walkerVents(heard(ev.pos)),

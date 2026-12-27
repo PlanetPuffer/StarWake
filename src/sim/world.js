@@ -31,7 +31,7 @@ import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, T
 import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '../gen/convoys.js';
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { createWalker } from './walkerfight.js';
-import { DRAWN, hasWalker, planBeat } from '../gen/walkerpath.js';
+import { hasWalker, planBeat, shapesFor } from '../gen/walkerpath.js';
 import { spheresOf } from '../gen/formations.js';
 import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
@@ -2535,10 +2535,11 @@ export function createSim({
     const asked = surface.walker ?? null;
     if (!asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
     const targets = sim.enemies.filter((e) => e.required).map((e) => e.flight.position);
-    const beat = planBeat(terrain, seed, asked ? [asked] : DRAWN, { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
+    const side = raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue';
+    const beat = planBeat(terrain, seed, asked ? [asked] : shapesFor(seed, side), { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
     if (!beat) return;
     for (const p of beat.places) sim.clearings.push({ x: p.x, z: p.z, r: WALKER_CLEAR, tall: true });
-    const still = new Vector3(), side = raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue';
+    const still = new Vector3();
     const id = nextId++, walkerRng = createRng(seed).fork('walker fight'), core = () => sim.walker.core;
     const shot = (st) => ({ owner: 'enemy', source: core().id, damage: st.damage * damageScale(core()) });
     sim.walker = createWalker({
@@ -2555,7 +2556,7 @@ export function createSim({
       hurt: (ship, amount, at, from) => stormIo.damage(ship, amount, at, from, core()),
       spread: (way, degrees, out) => spreadDirection(way, degrees, walkerRng, out),
       bolt: (from, way, st) => sim.projectiles.spawn({ ...shot(st), pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life: (st.to * 1.2) / st.speed, radius: st.size ?? BOLT_RADIUS, clearOf: sim.walker.body }),
-      shell: (from, way, st, life) => sim.ordnance.spawn({ ...shot(st), kind: 'flak', pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life, blast: st.blast, fuse: SHELL_FUSE, size: SHELL_SIZE }),
+      shell: (from, way, st, life) => sim.ordnance.spawn({ ...shot(st), kind: 'flak', pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life, blast: st.blast, fuse: SHELL_FUSE, size: st.size ?? SHELL_SIZE }),
       missile: (from, way, damage, who, speed) => sim.ordnance.spawn({ ...shot({ damage }), kind: 'missile', pos: from, vel: _w.copy(way).multiplyScalar(Math.max(speed, ENEMY_MISSILE.speed)), life: ENEMY_MISSILE.life, turnRate: ENEMY_MISSILE.turnRate, speed: Math.max(speed, ENEMY_MISSILE.speed), target: who, targetId: who.id }),
       ring: (at, radius, life) => emit({ type: 'flakMark', id: core().id, pos: at.clone(), radius, life }),
       say: () => saySpace(WALKER_HERE[beat.id]),

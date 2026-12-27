@@ -1,7 +1,8 @@
-// A great walker fought by scripted hands on its own ground, for walkerfight.test.js and tools/walkerfight.mjs (not a test file):
+// A great walker fought by scripted hands on its own ground, for the walkers' tests and tools/walkerfight.mjs (not a test file):
 // the pilot dives at the knee nearest them, breaks off, comes round, and at the core once it is open. They fly as handskit.js's
 // hands do and answer the share of its warnings that they `notice`, `late` by so many seconds. The other fliers and the ground's
 // own guns are cleared away. Read the comparisons, not the seconds.
+import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { leadTarget } from '../src/sim/ai.js';
@@ -9,7 +10,6 @@ import { hullGap } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, trackIds } from '../src/sim/progress.js';
-import { ATTACKS } from '../src/sim/walkerattacks.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { HANDS } from './handskit.js';
@@ -118,7 +118,7 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
     if (w.mode === 'fight') woke ??= sim.time;
     // What begins now they notice, or not: the shell as its line stops.
     for (const name of ['cone', 'stamp', 'missiles', 'vents']) if (lit[name] < 0 && w.attacks.lit[name] >= 0 && !w.core.ai.marks?.[name]?.on && rng.chance(notice)) warned.push({ name, at: sim.time + late });
-    if (!stopped && w.attacks.still() && !w.core.ai.marks?.shell?.on && rng.chance(notice)) warned.push({ name: 'shell', at: sim.time + Math.min(late, ATTACKS.shell.hold) * 0.6 });
+    if (!stopped && w.attacks.still() && !w.core.ai.marks?.shell?.on && rng.chance(notice)) warned.push({ name: 'shell', at: sim.time + Math.min(late, w.attacks.table.shell.hold) * 0.6 });
     const events = sim.drainEvents();
     see?.(sim, events);
     for (const e of events) if (e.type === 'playerHit') by.hits = (by.hits ?? 0) + 1;
@@ -159,3 +159,41 @@ export function heldAt({ out, round, up, down = false, seed = 1, sector = 5, sec
   }
   return lost / all;
 }
+
+// ---------- its fight taken apart: walkerfight.test.js, walkerkeep.test.js ----------
+
+/** A desert at sector `number` with walker `walker` on it, its fliers and ground guns cleared away unless `whole`. */
+export function ground({ seed = 1, number = 8, whole = false, walker = 'siege', ...over } = {}) {
+  const sim = createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 }, surface: { biome: 'desert', walker }, ...over });
+  assert.ok(sim.walker, 'no walker');
+  if (!whole) for (const e of [...sim.enemies]) if (!sim.walker.has(e) && !e.required) e.alive = false;
+  sim.drainEvents();
+  return sim;
+}
+/** `seconds` of the sim, you held at `at(t)` if given (no hit moves you); every event. */
+export function hold(sim, seconds, at = null, each = null) {
+  const events = [], p = sim.player.flight;
+  for (let t = 0; t < seconds; t += DT) {
+    if (at) { p.position.copy(at(t)); p.velocity.set(0, 0, 0); }
+    if (at) sim.player.dmg.hull = sim.player.dmg.hullMax;
+    sim.step(DT, controls(sim));
+    const now = sim.drainEvents();
+    events.push(...now);
+    if (each?.(now) === true) break;
+  }
+  return events;
+}
+/** Your hands off the ship. */
+hold.still = (sim) => controls(sim);
+export const told = (events, what) => events.filter((e) => e.type === 'walker' && e.what === what);
+/** A place `out` from its middle, `round` from its front (radians), `up` over the ground there. */
+export function by(sim, out, round = 0, up = 60) {
+  const { gait } = sim.walker, a = gait.yaw + round, x = gait.pos[0] - Math.sin(a) * out, z = gait.pos[2] - Math.cos(a) * out;
+  return new Vector3(x, sim.terrain.surfaceAt(x, z) + up, z);
+}
+/** One shot of yours, `damage`, on `part` from just off it. */
+export function strike(sim, part, damage) {
+  const at = part.flight.position, out = at.clone().sub(sim.walker.body.flight.position).setY(0).normalize().multiplyScalar(part.radius + 6).add(new Vector3(0, part.radius * 0.7 + 4, 0)).add(at);
+  sim.projectiles.spawn({ pos: out, vel: at.clone().sub(out).normalize().multiplyScalar(300), damage, owner: 'player', life: 0.3, radius: 0.6 });
+}
+export const far = (sim) => { const at = by(sim, 700, 0, 300); return () => at; };

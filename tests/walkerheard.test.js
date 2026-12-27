@@ -40,6 +40,6 @@ test('its fight is heard: each warning as long as it is, each shot, its line sto
   const fight = heard(sim, 20), count = (what, gun) => fight.events.filter((e) => e.what === what && (!gun || e.gun === gun)).length;
   for (const [name, n] of [['walkerLays', count('shell')], ['walkerShot', count('fired', 'shell')], ['walkerShutters', count('cone')], ['walkerCone', count('fired', 'cone')], ['walkerGuns', count('fired', 'guns')]]) assert.equal(fight.named(name).length, n, name);
   assert.ok(count('shell') > 0 && count('fired', 'guns') > 0);
-  assert.equal(fight.named('walkerLays')[0][1], ATTACKS.shell.warn);
+  assert.equal(fight.named('walkerLays')[0][1], ATTACKS.siege.shell.warn);
   assert.ok(fight.named('walkerStops').length >= count('shell') - 1, 'the time to turn away is heard');
 });
