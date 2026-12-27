@@ -60,7 +60,6 @@ const SETTLES = 0.8;            // s it is given to come level on its gear at it
 const LEVELLED = Object.freeze({ bank: 0, nod: 0, sway: 0 });
 const LEANS = 0.0045, NODS = 0.08, SPRING = 60, DAMPS = 8; // how far it leans on its gear, radians for each unit/s² across or along, at most so far along; and how that is sprung
 const WELDS = 0.6;              // s between two sprays of sparks off one that is mended at its berth
-const LANDS = 15;              // s before one that set out is down on the strip that another may still begin to land on it: that takes about 13
 const CLEARS = 4;               // s after one is down on the strip for its run that it is off it
 /** What it makes for home by, as an ally does for a capital's bay (wing.js dockControls): a home that stands still. */
 const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) });
