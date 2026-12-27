@@ -121,12 +121,77 @@ test('its missiles are for whoever its beam does not get to', () => {
   assert.deepEqual(events(() => by(sim, 300, 0, 600)), [false, true]);
 });
 
-test('calm again, or dead, nothing of its is left burning', () => {
-  const sim = gantry(), { walker: w } = sim;
+test('calm again, or dead, in the middle of any of it, nothing of its is left burning', () => {
+  const still = { sweep: (a) => a.sweep !== null, line: (a) => a.lines.length > 0, curtain: (a) => a.curtain !== null, rockets: (a) => a.rockets > 0.2 && a.rockets < 0.9 };
+  for (const [name, on] of Object.entries(still)) for (const way of ['calm', 'dead']) {
+    const sim = gantry(), { walker: w } = sim, { attacks } = w, near = name === 'curtain' ? by(sim, 20, 0, 45) : by(sim, 300, 0, 120);
+    sim.invincible = true;
+    w.takes(w.core, 'player');
+    hold(sim, 60, () => near, () => on(attacks));
+    assert.ok(on(attacks), `${name} never came`);
+    if (way === 'dead') w.down(Object.assign(w.core, { alive: false }), 'player');
+    else { const off = by(sim, 1300, 0, 300); hold(sim, 14, () => off, () => w.mode === 'work'); }
+    assert.equal(w.mode, way === 'dead' ? 'dead' : 'work');
+    assert.ok(attacks.sweep === null && attacks.curtain === null && attacks.lines.length === 0 && attacks.rockets === 0 && alone(sim).length === 0, `${name}, ${way}`);
+    assert.equal(told(hold(sim, 0.5, far(sim)), 'fired').length, 0, `${name}, ${way}: nothing more leaves it`);
+  }
+});
+
+test('its rockets only ever leave forward: one who has got out from before it while they waited is not fired at', () => {
+  const sim = gantry(), w = sim.walker, { attacks } = w;
+  sim.invincible = true;
   w.takes(w.core, 'player');
-  hold(sim, 60, () => by(sim, 420, 0, 150), () => w.attacks.sweep !== null);
-  w.attacks.end();
-  assert.ok(w.attacks.sweep === null && w.attacks.curtain === null && w.attacks.lines.length === 0 && alone(sim).length === 0);
+  let left = 0, spared = 0, was = -1;
+  const front = () => by(sim, 300, 0, 110), behind = () => by(sim, 300, Math.PI, 110);
+  hold(sim, 90, () => (attacks.lit.rockets > 1 && Math.floor(sim.time / 15) % 2 ? behind() : front()), (now) => {
+    for (const e of told(now, 'fired')) if (e.gun === 'rockets') {
+      left++;
+      assert.ok(e.way.x * -Math.sin(w.gait.yaw) + e.way.z * -Math.cos(w.gait.yaw) > 0.4, 'out of its brow, not back through it');
+    }
+    if (was >= ATTACKS.rockets.warn && attacks.lit.rockets < 0 && attacks.rockets === 0) spared++;
+    was = attacks.lit.rockets;
+  });
+  assert.ok(left >= 10 && spared > 0, `${left} left, ${spared} times spared`);
+});
+
+test('its beam gun shot out, at any place on its rail, breaks both knees of one end, and fires no more over the horizon', () => {
+  for (const run of [0, 0.01, -0.3, 1, -1]) assert.equal(new Set(legsBeside(WALKERS.gantry, 0, run).map((leg) => Math.sign(WALKERS.gantry.legs.hips[leg][0]))).size, 1, `at ${run}`);
+  const sim = gantry(), w = sim.walker;
+  gone(sim, w.guns[0]);
+  assert.equal(w.mode, 'work');
+  assert.equal(told(hold(sim, 60, far(sim)), 'horizon').length, 0);
+});
+
+test('its line stands where it will be from the first step it is there, the way back too', () => {
+  const sim = gantry(), w = sim.walker, at = by(sim, 300, 0.2, 110), seen = new Set();
+  sim.invincible = true;
+  w.takes(w.core, 'player');
+  gone(sim, w.knees[0]);
+  hold(sim, 30, () => at, () => {
+    for (const l of w.attacks.lines) if (!seen.has(l)) {
+      seen.add(l);
+      assert.ok(l.from.distanceTo(w.body.flight.position) < 150 && l.to.distanceTo(l.from) > 20, 'by it, and as long as it is');
+    }
+  });
+  assert.ok(seen.size >= 4);
+});
+
+test('its sweep and its rockets are for your wing too, and its beam strikes whoever of them it crosses', () => {
+  const sim = gantry(), w = sim.walker, you = by(sim, 1300, 0, 400), theirs = by(sim, 300, 0, 110), on = new Set();
+  w.takes(w.core, 'player');
+  sim.callWing();
+  let met = 0, last = null;
+  hold(sim, 60, () => you, (now) => {
+    if (!sim.wing.some((m) => m.alive)) sim.callWing();
+    for (const m of sim.wing) { m.flight.position.copy(theirs); m.flight.velocity.set(0, 0, 0); m.dmg.hull = m.dmg.hullMax; m.arrival = 0; }
+    w.takes(w.core, 'player');
+    for (const e of now) if (e.type === 'walker' && e.mate) on.add(e.what);
+    const { sweep } = w.attacks;
+    if (last && sweep !== last && last.met.some((id) => id !== sim.player.id)) met++;
+    last = sweep;
+  });
+  assert.ok(on.has('sweep') && on.has('rockets'), [...on].join());
+  assert.ok(met > 0, 'it struck one of them');
 });
 
 test('which one comes: a side\'s own in half its meetings, the others a quarter each; on ice never a gantry, its share the others\' evenly', () => {

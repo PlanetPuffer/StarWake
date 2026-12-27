@@ -80,7 +80,8 @@ export function createWalker(world, beat, side) {
     hits: walkerHits(sim.curve ?? 1), // what its attacks' damage goes by
     opensAt: 0, // how much is `left` as its core opens
     settled: false, // it lies where it fell
-    kicked: -Infinity, // when the gun it fires over the horizon last fired
+    kicked: -Infinity, // when the gun it fires over the horizon last fired…
+    over: -Infinity,   // …and when it did so over it
   };
   const coreAt = facts.targets.find((t) => t.name === 'core'), gunsAt = facts.targets.filter((t) => t.gun !== null), long = plan.guns.findIndex((g) => g.name === plan.far);
   w.core = world.part(coreAt.role, coreAt.radius);
@@ -229,7 +230,7 @@ export function createWalker(world, beat, side) {
     if (gait.broken === 0) walk(dt);
     else stepGait(gait, dt, ground);
     next -= dt;
-    if (long < 0) return;
+    if (long < 0 || w.guns[long]?.alive === false) return;
     const great = w.aim[long], gun = plan.guns[long];
     const lays = next < HORIZON.lays && aside(p);
     great.yaw += clamp(-great.yaw, -RAISE * dt, RAISE * dt);
@@ -237,7 +238,7 @@ export function createWalker(world, beat, side) {
     if (next > 0) return;
     next = lays && great.pitch > HORIZON.high - 0.02 ? world.rng.range(...HORIZON.every) : HORIZON.lays;
     if (next <= HORIZON.lays) return;
-    w.kicked = sim.time;
+    w.kicked = w.over = sim.time;
     mouthOf(gait, gun, great, 0, _v, _dir);
     world.tell('horizon', _way.set(_v[0], _v[1], _v[2]), null, { gun: plan.far, way: new Vector3(..._dir) });
   }

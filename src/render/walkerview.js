@@ -12,6 +12,7 @@ const FIRES = 60;  // tongues and trails of it at once, at the most
 const OPENS = 2.2; // seconds its house takes to fall open
 const CRACK = 0.17; // …and so far for a crown's missiles
 const POURS = 260; // gouts of fire a second from its belly
+const CUTS = 60;  // …of dust and flame where its beam meets the ground
 const SMOKES = 28; // puffs a second behind each of its rockets
 const CUT = new Color(2.2, 0.9, 0.35), _on = [0, 0, 0]; // where its beam meets the ground
 const DUST = 12;   // puffs a frame (at 60) along its stamp's ring
@@ -48,9 +49,9 @@ export function createWalkerView(sim, group, sun, effects) {
       onBody(gait, [from + Math.random() * (to - from), y, (Math.random() - 0.5) * 1.6 * ATTACKS.curtain.wide], _on);
       effects.pourFire(at.fromArray(_on), sim.terrain.surfaceAt(_on[0], _on[2]), ATTACKS.curtain.wide);
     }
-    if (sweep && sweep.to.distanceTo(sweep.from) < ATTACKS.sweep.to) { // the ground it cuts
+    if (sweep?.cuts && Math.random() < CUTS * dt) { // the ground it cuts
       effects.flame(sweep.to, CUT, 26, 0.5);
-      for (let i = 0; i < 3; i++) effects.dustUp(sweep.to, Math.random() - 0.5, Math.random() - 0.5, 60, 12, dust);
+      for (let k = 0; k < 3; k++) effects.dustUp(sweep.to, Math.random() - 0.5, Math.random() - 0.5, 60, 12, dust);
     }
     for (puffs += SMOKES * dt; puffs >= 1; puffs--) sim.projectiles.forEachActive(trail);
     if (it.mode === 'dead' && !it.settled && gait.dying > GROAN + FALL * 0.7 && shook++ < 30) {

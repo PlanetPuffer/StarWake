@@ -115,6 +115,6 @@ export function planWalker(id) {
 
 /** The two legs of walker `w` (one of WALKERS) that its gun `i` stands between, `run` along its rail if it is on one: those that go with it when it is shot out. */
 export function legsBeside(w, i, run = 0) {
-  const { at, rail = 0 } = w.guns[i];
-  return w.legs.hips.map(([x, , z], leg) => [Math.hypot(x - (at[0] + run * rail), z - at[2]), leg]).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, leg]) => leg);
+  const { at, rail = 0 } = w.guns[i], along = at[0] + (run || 0.01) * rail; // (in the very middle of its rail: still both of one end)
+  return w.legs.hips.map(([x, , z], leg) => [Math.hypot(x - along, z - at[2]), leg]).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, leg]) => leg);
 }

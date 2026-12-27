@@ -23,7 +23,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  *   (radians) in `lasts`, laid for a mark that rises or dips no faster than `climbs` a second, and following it no faster: a real climb or dive, begun before or after the line stops, takes you out of it. For each knee gone, up to `more`, it comes back the other way, `again` after it last began, that line stopping for the last `stops`.
  * - `curtain`: for whoever is `near` its belly and under it: fire from all of the belly to the ground, `wide` each way across, for `lasts`.
  * - `missiles`: every walker's, light while its beam is there to reach you; that shot out, each hits as hard as `alone`.
- * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow, and never while its beam is about to cross: lit, they wait.
+ * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow, and never while its beam is about to cross: lit, they wait. Whoever is out from before it by then is not fired at.
  */
 export const GANTRY = {
   sweep: { to: 1500, rest: 2.8, warn: 2.5, hold: 1.9, arc: 1.3, lasts: 1.1, half: 6, climbs: 12, damage: 118, more: 2, again: 2.1, stops: 1.8 },
@@ -35,7 +35,7 @@ export const GANTRY = {
 
 /**
  * What works them for walker `w`, of walkerattacks.js createAttacks' `kit`. `attacks.lines` are where its sweeps will begin (`way` 1 to its left), `attacks.sweep` the beam under way:
- * `{ from, to, t, way }`, `attacks.curtain` its belly's fire: `{ t }`, `attacks.rockets` the share of its rockets gone.
+ * `{ from, to, t, way, cuts }` (`cuts`: the ground stops it), `attacks.curtain` its belly's fire: `{ t }`, `attacks.rockets` the share of its rockets gone.
  */
 export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, done, soon, round, steep, off, bears, from: _from, way: _way, to: _to }) {
   const { plan, gait } = w, gun = plan.guns.findIndex((g) => g.kind === 'beam'), beam = plan.guns[gun], dial = w.aim[gun];
@@ -86,7 +86,6 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     }
     return far;
   }
-  const line = (t, stops, way, n = 0) => attacks.lines.push({ from: new Vector3(), to: new Vector3(), t, stops, way, n, yaw: 0, pitch: 0, stopped: false });
 
   /** Line `l`, `dt` nearer its beam: it stands where that will begin for its mark to be in the middle of it. */
   function follows(l, who, dt) {
@@ -111,6 +110,14 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     l.to.copy(pivot).addScaledVector(_way, reaches(table.sweep.to));
   }
 
+  /** A line begun, and where it stands: for `who`, or looking `yaw` and `pitch` with nobody. */
+  function line(t, stops, way, n, who, yaw, pitch) {
+    const l = { from: new Vector3(), to: new Vector3(), t, stops, way, n, yaw, pitch, stopped: false };
+    attacks.lines.push(l);
+    follows(l, who, 0);
+    draws(l);
+  }
+
   function sweeps(dt) {
     const S = table.sweep, going = attacks.sweep;
     if (!armed()) {
@@ -120,9 +127,10 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
       return done('sweep');
     }
     if (lit.sweep < 0) {
-      if (!begins('sweep', dt)) return;
+      const whom = begins('sweep', dt);
+      if (!whom) return;
       side = -side;
-      return line(S.warn, S.hold, side);
+      return line(S.warn, S.hold, side, 0, whom, dial.yaw, dial.pitch);
     }
     lit.sweep += dt;
     const who = meant('sweep'), l = attacks.lines[0];
@@ -143,6 +151,7 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
       going.from.copy(_from);
       const far = reaches(S.to), yaw = Math.atan2(-_way.x, -_way.z), slope = _way.y / hypot2(_way.x, _way.z), flat = Math.sqrt(1 - _way.y * _way.y);
       going.to.copy(_from).addScaledVector(_way, far);
+      going.cuts = far < S.to;
       io.each((s) => {
         const { position: p } = s.flight, at = wrap(Math.atan2(-(p.x - _from.x), -(p.z - _from.z)) - yaw) * going.way, was = going.seen.get(s.id) ?? at;
         going.seen.set(s.id, at);
@@ -156,10 +165,10 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     if (l) draws(l);
     if (l && l.t <= 0) {
       attacks.lines.length = 0;
-      attacks.sweep = { from: new Vector3().copy(l.from), to: new Vector3().copy(l.to), t: 0, way: l.way, yaw: l.yaw, pitch: l.pitch, run: dial.run, n: l.n, seen: new Map(), met: [] };
+      attacks.sweep = { from: new Vector3().copy(l.from), to: new Vector3().copy(l.to), t: 0, way: l.way, yaw: l.yaw, pitch: l.pitch, run: dial.run, n: l.n, cuts: false, seen: new Map(), met: [] };
       w.kicked = io.now();
       io.tell('fired', l.from, null, { gun: 'sweep', way: _way.clone() });
-      if (l.n < Math.min(S.more, gait.broken)) line(S.again, S.stops, -l.way, l.n + 1);
+      if (l.n < Math.min(S.more, gait.broken)) line(S.again, S.stops, -l.way, l.n + 1, who, l.yaw + l.way * S.arc, l.pitch);
     } else if (!l && !attacks.sweep) done('sweep');
   }
 
@@ -208,8 +217,9 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     lit.rockets += dt;
     attacks.rockets = 0;
     if (lit.rockets < R.warn || attacks.sweep || attacks.lines[0]?.stopped) return; // (they wait for its beam to have gone by)
-    if (who) Object.assign(rack, { who, left: n, next: 0, at: new Vector3() });
-    done('rockets', off(who?.flight ?? { position: w.body.flight.position }) / R.speed);
+    if (!who || !MAY.rockets(who.flight)) return done('rockets');
+    Object.assign(rack, { who, left: n, next: 0, at: new Vector3() });
+    done('rockets', off(who.flight) / R.speed);
   }
 
   return {

@@ -33,7 +33,7 @@ export function gantryLines(lines, sim) {
   }
   if (lit.curtain >= 0) box(lines, w, table.curtain, sim.terrain.surfaceAt, 0.5 + 1.2 * Math.min(1, lit.curtain / table.curtain.warn));
   if (attacks.curtain) pours(lines, w, attacks.curtain.t / table.curtain.lasts, sim);
-  const since = sim.time - w.kicked;
+  const since = sim.time - w.over;
   if (w.mode === 'work' && since < SHOT) {
     const gun = w.plan.guns.findIndex((g) => g.kind === 'beam');
     mouthOf(w.gait, w.plan.guns[gun], w.aim[gun], 0, _p, _d);
