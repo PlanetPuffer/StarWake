@@ -11,7 +11,7 @@ import { rollLevels } from '../src/render/warshipview.js';
 import { DT, arena, controls, inPhase, landed } from './simkit.js';
 
 const DEG = 180 / Math.PI;
-const OVER = [45, 180, 0], UNDER = [60, -220, 0], ABEAM = [380, 40, 0]; // off its middle, as it would lie level: to its right, up, astern
+const OVER = [45, 180, 0], UNDER = [170, -180, 0], ABEAM = [380, 40, 0]; // off its middle, as it would lie level: to its right, up, astern
 const leanOf = ({ flight: { quaternion: q } }) => Math.atan2(rightOf(q, new Vector3()).y, upOf(q, new Vector3()).y) * DEG;
 
 /** Where `[right, up, aft]` of `boss` is, were it level. */
@@ -44,7 +44,7 @@ test('from its second form on it rolls in its second stage, and at sectors 1 to 
   for (const [sector, phase] of [[1, 2], [3, 2], [4, 1]]) {
     const { boss, fly } = fight({ sector, phase });
     fly(8, OVER);
-    assert.equal(boss.ai.roll.rate, 0, `sector ${sector}, stage ${phase}`);
+    assert.equal(boss.ai.roll.rate, null, `sector ${sector}, stage ${phase}`);
   }
   const last = fight({ phase: 3 });
   last.fly(8, OVER, () => assert.ok(Math.abs(leanOf(last.boss)) < 0.5, `${leanOf(last.boss).toFixed(1)}° in its last stage`));
@@ -54,7 +54,7 @@ test('with you over a gun row it brings that row up, 20° and no more, about 4°
   for (const sector of [4, 8]) for (const s of [1, -1]) {
     const { boss, fly } = fight({ sector }), leans = [leanOf(boss)];
     fly(12, [s * OVER[0], OVER[1], 0], () => leans.push(leanOf(boss)));
-    const rates = leans.slice(1).map((l, i) => (l - leans[i]) / DT), jolt = Math.max(...rates.slice(1).map((r, i) => Math.abs(r - rates[i])));
+    const rates = [0, ...leans.slice(1).map((l, i) => (l - leans[i]) / DT)], jolt = Math.max(...rates.slice(1).map((r, i) => Math.abs(r - rates[i])));
     const most = Math.max(...leans.map((l) => s * l)), said = `sector ${sector}, side ${s}`;
     assert.ok(most > 18 && most < ROLL.most * DEG + 0.2, `${said}: it rolled ${most.toFixed(1)}°`);
     assert.ok(Math.max(...rates.map(Math.abs)) < 4.5, `${said}: ${Math.max(...rates.map(Math.abs)).toFixed(1)}° a second`);
@@ -70,10 +70,32 @@ test('with you under it that row comes down, off its side it lies level, and as 
   fly(12, ABEAM);
   assert.ok(Math.abs(leanOf(boss)) < 1.5, `abeam: ${leanOf(boss).toFixed(1)}`);
   fly(10, OVER);
-  fly(5, [-ROLL.cross + 3, OVER[1], 0]);
-  assert.ok(leanOf(boss) > 15, `just past the middle it holds: ${leanOf(boss).toFixed(1)}`);
+  fly(5, [12, OVER[1], 0]);
+  assert.ok(leanOf(boss) > 15, `just short of the middle it holds: ${leanOf(boss).toFixed(1)}`);
   fly(14, [-OVER[0], OVER[1], 0]);
   assert.ok(leanOf(boss) < -18, `crossed: ${leanOf(boss).toFixed(1)}`);
+});
+
+test('it does not roll after one no gun of the row could reach however far over: off its bow or its stern, or low between its rows', () => {
+  for (const at of [[0, 0, -500], [20, 30, 450], [20, 40, -500], [0, 110, 0], [30, -220, 0]]) {
+    const { boss, fly } = fight();
+    fly(8, at, () => assert.ok(Math.abs(leanOf(boss)) < 1, `at ${at}: ${leanOf(boss).toFixed(1)}`));
+  }
+});
+
+test('its second stage coming in mid turn, heeled over and still rolling, jolts nothing: it takes that roll up and brings it back', () => {
+  for (const wait of [1.5, 3, 8]) {
+    const { boss, fly } = fight({ phase: 1 }), leans = [];
+    fly(wait, [-420, 30, 200], () => leans.push(leanOf(boss)));
+    const from = Math.abs(leans.at(-1));
+    assert.ok(from > 5, `${wait} s in it heels ${from.toFixed(1)}`);
+    inPhase(boss, 2);
+    fly(12, ABEAM, () => leans.push(leanOf(boss)));
+    const rates = leans.slice(1).map((l, i) => (l - leans[i]) / DT).slice(Math.round(wait / DT) - 3), jolt = Math.max(...rates.slice(1).map((r, i) => Math.abs(r - rates[i])));
+    assert.ok(jolt < 1, `${wait} s in: its rate jumped ${jolt.toFixed(2)}° a second in a step`);
+    assert.ok(Math.max(...leans.map(Math.abs)) < Math.max(20, from + 8), `it went on to ${Math.max(...leans.map(Math.abs)).toFixed(1)}`);
+    assert.ok(Math.abs(leans.at(-1)) < 1.5, `level: ${leans.at(-1).toFixed(1)}`);
+  }
 });
 
 test('a row with no gun left is not brought up, and it does not roll after one it cannot see', () => {

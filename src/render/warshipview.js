@@ -96,7 +96,7 @@ const ROLLS = 0.15; // a Dreadnought's jets light from this share of its fastest
 /** How hard each of Dreadnought `ship`'s roll jets fires, 0 to 1, into `out`: those that turn it the way it is rolling, down one edge of its gun decks and up the other. */
 export function rollLevels({ ai: { roll }, plan: { thrusters } }, out) {
   const level = Math.max(0, Math.abs(roll.rate) / ROLL.rate - ROLLS) / (1 - ROLLS);
-  thrusters.forEach(({ at, dir }, i) => { out[i] = at[0] * dir[1] * roll.rate < 0 ? Math.min(1, level) : 0; });
+  for (let i = 0; i < thrusters.length; i++) out[i] = thrusters[i].at[0] * thrusters[i].dir[1] * roll.rate < 0 ? Math.min(1, level) : 0;
   return out;
 }
 

@@ -42,11 +42,12 @@ const NEAR = 330;      // farther off than this, and in reach, it turns its side
 const DEG = Math.PI / 180;
 /**
  * Its roll: at most `most`, no faster than `rate` a second, which it takes up and leaves off at `ease` a second each
- * second. The row nearer you comes up with you more than `over` over it, and goes down with you more than `under` under
- * it, by as much as you are past that: well inside its guns' arcs, 75° up and 45° down. It is the other row's turn once
- * you are `cross` past the middle to its side. Its beam waits until it is `level`.
+ * second (a faster one, of the turn it was in as its roll became its own, at `stop`). The row nearer you comes up with
+ * you more than `over` over it, and goes down with you more than `under` under it, by as much as you are past that: well
+ * inside its guns' arcs, 75° up and 45° down. Only a row that all the way over would bear on you comes, and it stays till
+ * you are `slack` out of its arc there. Its beam waits until it is `level`.
  */
-export const ROLL = Object.freeze({ most: 20 * DEG, rate: 4 * DEG, ease: 4 * DEG, over: 55 * DEG, under: 25 * DEG, cross: 15, level: 1 * DEG });
+export const ROLL = Object.freeze({ most: 20 * DEG, rate: 4 * DEG, ease: 4 * DEG, stop: 12 * DEG, over: 55 * DEG, under: 25 * DEG, slack: 8 * DEG, level: 1 * DEG });
 
 const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _soon = new Vector3(), _axis = new Vector3(), _inv = new Quaternion();
 
@@ -206,8 +207,8 @@ export function dreadnought(ship, sim, dt, helm) {
 /** Whether its beam is out: in its last stage alone. */
 const beamOut = (phase) => Number.isFinite(phase.cooldown);
 
-/** Its roll's state: which row it last brought to bear (`side`: 1 its right, -1 its left), how fast it rolls (`rate`, radians a second, + its right side coming up) and how far over it is (`lean`; 0 while its helm banks it into its turns, as any ship's does). */
-export const createRoll = () => ({ side: 0, rate: 0, lean: 0 });
+/** Its roll's state: which row it brings to bear (`side`: 1 its right, -1 its left, 0 neither), how fast it rolls (`rate`, radians a second, + its right side coming up) and how far over it is (`lean`): null and 0 while its helm banks it into its turns, as any ship's does, with `was` how far over that had it a step ago. */
+export const createRoll = () => ({ side: 0, rate: null, lean: 0, was: null });
 
 /**
  * Its helm's controls `c`, its roll its own from its second stage on in a form that `rolls`: over to bring the row
@@ -216,25 +217,53 @@ export const createRoll = () => ({ side: 0, rate: 0, lean: 0 });
  */
 function ownRoll(ship, sim, dt, c, { ROLE_STATS, target, visible }) {
   const { roll } = ship.ai, stage = stageOf(ship), q = ship.flight.quaternion, { flight } = ROLE_STATS.dreadnought;
-  if (!ship.form?.rolls || stage < 2) return c;
-  roll.lean = Math.atan2(rightOf(q, _to).y, upOf(q, _to).y);
-  const left = (stage === 2 && visible(sim, ship) ? rollFor(ship, target(sim).position) : 0) - roll.lean;
+  if (!ship.form?.rolls) return c;
+  const lean = Math.atan2(rightOf(q, _to).y, upOf(q, _to).y);
+  if (stage < 2) {
+    roll.was = lean;
+    return c;
+  }
+  roll.lean = lean;
+  roll.rate ??= roll.was === null ? 0 : (lean - roll.was) / dt;
+  const climb = forwardOf(q, _nose).y, about = (Math.sin(lean) * c.pitch * flight.pitchRate - Math.cos(lean) * c.yaw * flight.yawRate) / Math.sqrt(Math.max(0.1, 1 - climb * climb));
+  const turned = climb * about; // how fast its turn rolls it, its nose up or down
+  const left = (stage === 2 && visible(sim, ship) ? rollFor(ship, target(sim).position) : 0) - lean;
   const wants = Math.sign(left) * Math.min(ROLL.rate, Math.sqrt(2 * ROLL.ease * Math.abs(left)), Math.abs(left) / dt); // no faster than it can leave off in what is left
-  roll.rate += Math.max(-ROLL.ease * dt, Math.min(ROLL.ease * dt, wants - roll.rate));
-  const climb = forwardOf(q, _nose).y, round = (Math.sin(roll.lean) * c.pitch * flight.pitchRate - Math.cos(roll.lean) * c.yaw * flight.yawRate) / Math.sqrt(Math.max(0.1, 1 - climb * climb)); // how fast it comes about, which with its nose up or down would roll it too
-  return { ...c, roll: (climb * round - roll.rate) / flight.rollRate };
+  const most = (Math.abs(roll.rate) > ROLL.rate ? ROLL.stop : ROLL.ease) * dt;
+  roll.rate += Math.max(-most, Math.min(most, wants - roll.rate));
+  return { ...c, roll: (turned - roll.rate) / flight.rollRate };
 }
 
-/** How far over (+ its right side up) `ship` rolls for one at `at`: see ROLL. Not at all with no gun left in the row nearer them. */
+/** How far over (+ its right side up) `ship` rolls for one at `at`: see ROLL. */
 function rollFor(ship, at) {
   const { roll } = ship.ai, nose = forwardOf(ship.flight.quaternion, _nose), off = _to.copy(at).sub(ship.flight.position);
-  const right = _axis.set(-nose.z, 0, nose.x).normalize(), x = off.dot(right), y = off.dot(right.cross(nose)); // as it would lie level
-  if (roll.side === 0 || roll.side * x < -ROLL.cross) roll.side = x < 0 ? -1 : 1;
-  const gun = ship.parts.find((p) => p.alive && p.role === 'broadside' && p.mount.offset.x * roll.side > 0);
-  if (!gun) return 0;
-  const over = Math.atan2(y - gun.mount.offset.y, roll.side * (x - gun.mount.offset.x)); // from straight out of that row, + up
+  const right = _axis.set(-nose.z, 0, nose.x).normalize(), x = off.dot(right), y = off.dot(right.cross(nose)), z = -off.dot(nose); // as it would lie level
+  if (roll.side !== 0 && !rowReaches(ship, roll.side, x, y, z, ROLL.slack)) roll.side = 0;
+  if (roll.side === 0) {
+    const near = x < 0 ? -1 : 1;
+    if (!rowReaches(ship, near, x, y, z, 0)) return 0;
+    roll.side = near;
+  }
+  const over = angleOver(gunOf(ship, roll.side), roll.side, x, y);
   const past = over > 0 ? Math.max(0, over - ROLL.over) : Math.min(0, over + ROLL.under);
   return roll.side * Math.max(-ROLL.most, Math.min(ROLL.most, past));
+}
+
+/** The first gun that stands of `ship`'s row on `side`. */
+const gunOf = (ship, side) => ship.parts.find((p) => p.alive && p.role === 'broadside' && p.mount.offset.x * side > 0);
+/** How far over straight out of the row `gun` is in, on `side`, one is who is `x` to the ship's right and `y` up from it. */
+const angleOver = (gun, side, x, y) => Math.atan2(y - gun.mount.offset.y, side * (x - gun.mount.offset.x));
+
+/** Whether a standing gun of the row on `side`, rolled all the way over after one `x` to the ship's right, `y` up and `z` astern of it as it would lie level, has them in its arc, or within `slack` of it. */
+function rowReaches(ship, side, x, y, z, slack) {
+  const first = gunOf(ship, side);
+  if (!first) return false;
+  const a = side * Math.sign(angleOver(first, side, x, y)) * ROLL.most, across = x * Math.cos(a) + y * Math.sin(a), up = y * Math.cos(a) - x * Math.sin(a);
+  return ship.parts.some((p) => {
+    if (!p.alive || p.role !== 'broadside' || p.mount.offset.x * side < 0) return false;
+    const { offset, cone } = p.mount, out = side * (across - offset.x), rise = up - offset.y, far = Math.hypot(out, rise, z - offset.z);
+    return out > Math.cos(Math.acos(cone) + slack) * far && rise > Math.sin(p.plan.pivots[0].pitch[0] - slack) * far;
+  });
 }
 
 /**
