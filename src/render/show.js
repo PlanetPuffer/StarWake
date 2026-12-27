@@ -14,6 +14,9 @@ import { advanceAccumulator } from '../platform/loop.js';
 import { createActors } from './actors.js';
 import { bakeRelief } from './relief.js';
 import { createCrescentView } from './crescentview.js';
+import { createCruisers } from './cruiser.js';
+import { createCruiserFight } from './cruiserfight.js';
+import { createCapitalFight } from './capitalfight.js';
 import { createCapitals } from './capital.js';
 import { createAsteroids } from './asteroids.js';
 import { createSatellites } from './satellites.js';
@@ -98,10 +101,29 @@ export function outlineOf(hull) {
   return points;
 }
 
-/** The capital ship staged, or the Bloom's cruiser, while it flies: it is framed by its hull alone (see fitPoints), its parts and escort on it. */
+/** A navy's cruiser of `sim` under `root`, drawn as the game's view draws it: the ship, its lamps' beams, its lane and its shell. */
+function createNavyCruiser(sim, root, effects, capitals) {
+  const ships = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos));
+  const views = [createCruiserFight(sim, root, effects, ships), createCapitalFight(sim, root, effects, capitals)], [ship, shots] = views;
+  return {
+    beforeStep: () => ship.beforeStep(),
+    handle(ev) { for (const v of views) v.handle(ev); },
+    sync(dt, alpha, eye, time) {
+      ship.sync(dt, alpha, eye);
+      ships.update(dt, time, 'high', eye);
+      shots.sync(dt, 'high', eye, alpha);
+    },
+    dispose() {
+      for (const v of views) v.dispose();
+      ships.dispose();
+    },
+  };
+}
+
+/** The capital ship staged, or the cruiser, while it flies: it is framed by its hull alone (see fitPoints), its parts and escort on it. */
 function capitalOf({ sim }) {
   for (const c of sim.capitals) if (c.alive) return c;
-  return sim.crescent?.alive ? sim.crescent : null;
+  return sim.waveCruiser?.alive ? sim.waveCruiser : null;
 }
 
 /**
@@ -206,6 +228,7 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     const actors = createActors(show.sim, root);
     const capitals = createCapitals(show.sim, root, actors.effects, { atRest: true }); // a capital ship is drawn by its own view, not the actors'; shown at rest
     const crescent = show.sim.crescent ? createCrescentView(show.sim, root, actors.effects, new THREE.Vector3(...show.sim.plan.star.pos)) : null;
+    const cruiser = show.sim.cruisers.length ? createNavyCruiser(show.sim, root, actors.effects, capitals) : null;
     const smoke = show.sim.enemies.some((e) => e.role === 'smokegun') ? createSmokeView(show.sim, root, scene, actors.effects) : null;
     for (const step of smoke?.ready() ?? []) void step;
     let rocks = null;
@@ -231,7 +254,7 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     const walker = show.sim.walker ? createWalkerView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects) : null;
     const n = membersOf(show, actors.poseOf, members);
     const capital = capitalOf(show);
-    stage = { show, root, actors, capitals, crescent, smoke, rocks, burners, walker, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
+    stage = { show, root, actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
     rig = createChaseRig();
     ready = false;
     acc = 0;
@@ -239,13 +262,14 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     if (last) dropStage(last);
   }
 
-  function dropStage({ actors, capitals, crescent, smoke, rocks, burners, walker, root }) {
+  function dropStage({ actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, root }) {
     walker?.dispose();
     actors.dispose();
     smoke?.dispose();
     burners?.dispose();
     capitals.dispose();
     crescent?.dispose();
+    cruiser?.dispose();
     for (const r of rocks ?? []) r.dispose();
     scene.remove(root);
     root.traverse((o) => {
@@ -353,17 +377,20 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
         stage.actors.beforeStep();
         stage.capitals.beforeStep();
         stage.crescent?.beforeStep();
+        stage.cruiser?.beforeStep();
         stage.show.step(FIXED_DT);
       }
       if (stage.show.ended) restage();
       const { sim } = stage.show;
-      const events = stage.actors.sync(dt, acc / FIXED_DT, sim.time); // its events go no further but a capital's arrival and a smoke gun's shots
+      const events = stage.actors.sync(dt, acc / FIXED_DT, sim.time); // its events go no further but a capital's, a cruiser's and a smoke gun's
       stage.capitals.sync(acc / FIXED_DT, 'high', sim.time);
       stage.crescent?.sync(dt, acc / FIXED_DT, camera.position, 'high');
       for (const ev of events) {
         stage.capitals.handle(ev);
+        stage.cruiser?.handle(ev);
         stage.smoke?.handle(ev);
       }
+      stage.cruiser?.sync(dt, acc / FIXED_DT, camera.position, sim.time);
       for (const rocks of stage.rocks ?? []) rocks.update(sim.time);
       stage.burners?.update(sim.time);
       stage.walker?.sync(dt, sim.time, 'high', camera.position);
