@@ -38,3 +38,5 @@ export const redraw = (run) => (canRedraw(run) ? { ...run, voyage: { ...run.voya
 export const crewsMend = (voyage) => voyage?.relic === 'wreckdrones';
 /** …and with the two guns at its side (twoguns.js). */
 export const gunsFly = (voyage) => voyage?.relic === 'twoguns';
+/** …and with the old guard's lamp: badly hurt, he may come (guardhelp.js). */
+export const guardComes = (voyage) => voyage?.relic === 'lamp';

@@ -164,6 +164,8 @@ export const createMind = () => ({ doing: 'escort', foe: null, think: 0, spot: n
  * charge (see guardThink), whoever its wingmen are: the sector's kind decides it.
  */
 export const homeOf = (sim) => sim.freighters.find((f) => f.alive && f.convoy !== undefined) ?? (sim.station?.alive ? sim.station : sim.player);
+/** …and `w` of it: the old guard with you alone (see guardianThink). */
+const chargeOf = (w, sim) => (w.guard ? sim.player : homeOf(sim));
 /** In an escort a wingman's station is this far off the convoy freighter's hull (its spot, out past the radius)… */
 export const CONVOY_STATION = 30;
 /** …and it engages only an enemy this close to a freighter of the convoy… */
@@ -361,6 +363,10 @@ function pickSpot(w, rng) {
  * keeps to your shoulder but for coverFoe's enemy (see dutyOf). Draws from `rng` (the wing's stream) only for spots.
  */
 export function think(w, sim, rng, dt) {
+  if (w.guard) {
+    guardianThink(w, sim, rng, dt);
+    return;
+  }
   if (w.side !== sim.player.side) { // a rider's, before any job of yours
     turnedThink(w, sim);
     return;
@@ -421,6 +427,23 @@ export function think(w, sim, rng, dt) {
   if (m.doing !== 'escort' || m.spot === null || m.linger <= 0) pickSpot(w, rng);
   m.doing = 'escort';
   m.foe = null;
+}
+
+/** The old guard comes back to you from this far off, till he is this near. */
+const GUARD_LEASH = 400, GUARD_BACK = 200;
+/**
+ * The old guard's mind while he helps you (see guardhelp.js), in any sector: he goes for whoever is on you (see guardOf), else for what
+ * you aim at, never past GUARD_LEASH from you; and with neither, or while you hit nothing (`quiet`), he flies a spot on your wing.
+ */
+function guardianThink(w, sim, rng, dt) {
+  const m = w.mind, you = sim.player, off = w.flight.position.distanceTo(you.flight.position), mark = you.target;
+  m.back = off > (m.back ? GUARD_BACK : GUARD_LEASH);
+  m.linger -= dt;
+  const foe = w.leaving || w.quiet || m.back ? null : guardOf(w, sim) ?? (mark && huntable(w, mark, sim) && mark.flight.position.distanceTo(you.flight.position) < w.temper.roam ? mark : null);
+  if (foe !== m.foe) m.pass = 0;
+  m.foe = foe;
+  m.doing = w.leaving ? 'break' : foe ? 'guard' : 'escort';
+  if (!foe && (m.spot === null || m.linger <= 0)) pickSpot(w, rng);
 }
 
 /**
@@ -600,13 +623,13 @@ function capitalFoe(w, sim) {
 }
 
 /**
- * Where `w`'s spot on the wing of whom it flies with (see homeOf) is now, into `out`: in that ship's frame, `range` out
+ * Where `w`'s spot on the wing of whom it flies with (see chargeOf) is now, into `out`: in that ship's frame, `range` out
  * (and a freighter's radius more off a convoy's), led by its velocity. On a surface a spot that would lie in the
  * ground (beside you on a slope) is lifted to LOW_CLEARANCE over it. While you are in the Hive-ark's maw (between its
  * prows, no room to fly) their spots are round a point MAW_STANDOFF out of it instead.
  */
 function spotPoint(w, sim, out) {
-  const home = homeOf(sim), f = home.flight, s = SPOTS[w.mind.spot];
+  const home = chargeOf(w, sim), f = home.flight, s = SPOTS[w.mind.spot];
   const range = w.mind.range + (home === sim.player ? 0 : home.radius);
   const host = home === sim.player && sim.player.landing?.cap.plan.maw ? sim.player.landing.cap : null;
   if (host) {
@@ -706,7 +729,7 @@ export function wingControls(w, sim, dt) {
     else to.copy(_fwd);
     const steer = steerFor(w, sim, to);
     const away = rival || w.leaving || Boolean(w.rally);
-    const want = away ? p.maxSpeed : (cover ? sim.home.cap : homeOf(sim)).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
+    const want = away ? p.maxSpeed : (cover ? sim.home.cap : chargeOf(w, sim)).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
     const e = away ? null : crossing(w, sim, reach); // a rival fires only on what they fight
     c = {
       ...steer, throttle: throttleFor(f, p, want), boost: d > (w.mind.duty ? CLOSE_FAR : BOOST_FAR) && _fwd.angleTo(to) < BOOST_CONE,

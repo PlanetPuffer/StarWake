@@ -1,0 +1,218 @@
+// The old guard's lamp (sim/guardhelp.js): badly hurt, Amos Hale may come, once a run; he holds the post for you, backs up what you
+// fight, throws his flares at what is after you, speaks in the comms and jumps away after his minute, driven off and never lost.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { sideQuarry } from '../src/sim/ai.js';
+import { GUARD_LINES, cleanSaid, drawLine } from '../src/sim/guardlines.js';
+import { HELP, lampOf } from '../src/sim/guardhelp.js';
+import { arriving } from '../src/sim/hyperspace.js';
+import { GUN, POST } from '../src/sim/oldguard.js';
+import { createRun, sectorOptions } from '../src/sim/run.js';
+import { fillTerritory } from '../src/sim/territory.js';
+import { guardComes } from '../src/sim/storyrelics.js';
+import { bankVoyage, mergeVoyage, voyageAfter } from '../src/sim/voyage.js';
+import { createSim } from '../src/sim/world.js';
+import { messageFor } from '../src/ui/messages.js';
+import { createRng } from '../src/core/rng.js';
+import { DT, controls } from './simkit.js';
+
+const typed = (events, type) => events.filter((e) => e.type === type);
+const said = (events) => typed(events, 'callout').filter((e) => e.what === 'oldguard').map((e) => e.text);
+const VOYAGE = { heard: 16, done: 4, rank: 8, opened: 0, openedIn: 0, waiting: [], relic: 'lamp' };
+/** Sector `number` of a run with the lamp, he coming as sure as `sure`; nobody in it but whom a test puts there. */
+function lampSim({ seed = 3, number = 6, sure = true, voyage = {}, ...of } = {}) {
+  const run = { ...createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], []), sector: number, planet: false, twist: null, boss: null, capital: null, battle: null, territory: fillTerritory('open', 'compact'), mix: { kind: 'solo', wing: 0 }, voyage: { ...VOYAGE, ...voyage }, ...of };
+  const options = sectorOptions(run), { lamp } = options.sector, sim = createSim({ ...options, sector: { ...options.sector, ...(lamp && { lamp: { ...lamp, sure } }) } });
+  return { sim, run };
+}
+const hull = (sim, share) => { sim.player.dmg.hull = share * sim.player.dmg.hullMax; };
+/** `seconds` flown, or until `until`; you take no harm, and whoever the sector sends is taken out again unless `keep`. */
+function fly(sim, seconds, { until = () => false, each = () => {}, keep = false } = {}) {
+  const events = [];
+  for (let t = 0; t < seconds && !until(sim); t += DT) {
+    if (!keep) for (const e of sim.enemies) if (!e.test) e.alive = false;
+    each(sim, t);
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  return events;
+}
+const here = (sim) => sim.helper && !arriving(sim.helper);
+/** Him with you, your hull well again. */
+function brought(of) {
+  const { sim, run } = lampSim(of);
+  sim.invincible = true;
+  hull(sim, 0.2);
+  const events = fly(sim, 12, { until: here });
+  assert.ok(here(sim), 'he came');
+  return { sim, run, events, w: sim.helper };
+}
+/** An enemy of `role` at `at` from you, a test's own. */
+function foe(sim, role, at) {
+  const [e] = sim.spawnGroup(role, new Vector3(...at).add(sim.player.flight.position), 1, sim.player.flight.quaternion.clone());
+  e.test = true;
+  e.arrival = 0;
+  return e;
+}
+const youHit = (sim) => sim.guardHelp.youHit();
+
+test('your hull under a quarter he comes after two seconds, three hundred behind you, says so in the comms and is nobody\'s wingman', () => {
+  const { sim } = lampSim();
+  hull(sim, 0.3);
+  fly(sim, 4);
+  assert.equal(sim.helper, null, 'not at three tenths');
+  hull(sim, 0.24);
+  assert.equal(fly(sim, HELP.after - 0.1).filter((e) => e.type === 'spawn' && e.ship.guard).length, 0);
+  const events = fly(sim, 0.2), w = sim.helper;
+  assert.ok(w.guard && w.plan.design === 'oldguard-free');
+  const off = w.flight.position.clone().sub(sim.player.flight.position), nose = new Vector3(0, 0, -1).applyQuaternion(sim.player.flight.quaternion);
+  assert.ok(Math.abs(off.length() - HELP.behind) < 30 && off.dot(nose) < 0, `${off.length()}`);
+  assert.equal(said(events).length, 1);
+  const line = typed(events, 'callout')[0];
+  assert.equal(line.name, 'Amos Hale');
+  assert.ok(GUARD_LINES.some((l) => l.when === 'arrives' && l.text === line.text));
+  const shown = messageFor(line, sim);
+  assert.ok(shown.voice && !shown.centre && !shown.turn, 'in the comms');
+  assert.ok(!sim.roll.includes(w), 'on no roll');
+});
+
+test('one in two: some runs he comes and some he does not, and there is another chance only once you are back over a half', () => {
+  const came = Array.from({ length: 30 }, (_, i) => {
+    const { sim } = lampSim({ seed: i + 1, sure: false });
+    hull(sim, 0.2);
+    fly(sim, 2.5);
+    return sim.helper !== null;
+  }), n = came.filter(Boolean).length;
+  assert.ok(n >= 8 && n <= 22, `${n} of 30`);
+  const again = (heal) => {
+    const { sim } = lampSim({ seed: came.indexOf(false) + 1, sure: false });
+    for (let i = 0; i < 12 && !sim.helper; i++) {
+      hull(sim, 0.2);
+      fly(sim, 2.2);
+      hull(sim, heal);
+      fly(sim, 0.1);
+    }
+    return sim.helper !== null;
+  };
+  assert.equal(again(0.45), false);
+  assert.equal(again(0.55), true);
+});
+
+test('once a run: the run carries that he came, a chance spent and what he has said', () => {
+  const { sim, run } = brought(), next = voyageAfter(run, sim);
+  assert.equal(next.lamp.came, true);
+  assert.equal(next.amos.length, 1);
+  const later = lampSim({ seed: 9, voyage: next }).sim;
+  hull(later, 0.1);
+  fly(later, 6);
+  assert.equal(later.helper, null);
+  const banked = bankVoyage({ heard: 16, done: 4 }, next);
+  assert.deepEqual(banked, { heard: 16, done: 4, amos: next.amos });
+  assert.deepEqual(mergeVoyage(JSON.parse(JSON.stringify(banked))), banked);
+  assert.deepEqual(lampOf(banked), { came: false, armed: true, said: next.amos });
+});
+
+test('without the lamp fitted there is nothing of him', () => {
+  const { sim, run } = lampSim({ voyage: { relic: null } });
+  assert.ok(!guardComes(run.voyage));
+  assert.deepEqual([sim.guardHelp, sim.helper, sectorOptions(run).sector.lamp], [null, null, undefined]);
+});
+
+test('he holds the post: small enemies near him that were after you turn on him, and no boss, great ship or one you are one on one with', () => {
+  const { sim, w } = brought();
+  const near = foe(sim, 'dart', [0, 40, -200]), far = foe(sim, 'dart', [0, 0, -900]), big = foe(sim, 'frigate', [0, 200, -300]);
+  let post = 0, turned = false;
+  const events = fly(sim, 3, { each: () => {
+    youHit(sim);
+    if (w.guarding.left <= 0) return;
+    post += DT;
+    turned ||= sideQuarry(near, sim) === w;
+    assert.notEqual(sideQuarry(big, sim), w);
+    if (far.flight.position.distanceTo(w.flight.position) > POST.draws) assert.notEqual(sideQuarry(far, sim), w);
+  } });
+  assert.equal(typed(events, 'holdPost').length, 1, 'at once');
+  assert.ok(post > 2 && turned);
+  near.terms = 'single';
+  assert.notEqual(sideQuarry(near, sim), w);
+  w.guarding.left = 0;
+  near.terms = null;
+  assert.notEqual(sideQuarry(near, sim), w, 'only while it is held');
+});
+
+test('he fires his great gun, its rails alight before each slug, while you fight; and on nobody once you have hit nothing for eight seconds', () => {
+  const { sim, w } = brought();
+  foe(sim, 'gunboat', [0, 0, -260]);
+  const at = () => { for (const e of sim.enemies) if (e.test) Object.assign(e.dmg, { hull: e.dmg.hullMax }); };
+  const lit = [], shots = [];
+  const took = (seconds, hits) => fly(sim, seconds, { each: () => { at(); if (hits) youHit(sim); } }).filter((e) => e.id === w.id);
+  for (let t = 0; t < 30; t += DT) {
+    for (const e of took(DT / 2, true)) if (e.type === 'glint') lit.push(sim.time); else if (e.type === 'shot') shots.push(sim.time);
+  }
+  assert.ok(shots.length >= 4, `${shots.length} slugs`);
+  shots.forEach((s, i) => assert.ok(Math.abs(s - lit[i] - GUN.glint) < 2 * DT));
+  took(HELP.quiet + 0.5, false);
+  assert.equal(took(8, false).filter((e) => e.type === 'shot' || e.type === 'missile').length, 0);
+  assert.equal(w.mind.foe, null);
+});
+
+test('his flares meet missiles that are after you', () => {
+  const missiles = (lamp) => {
+    const { sim } = lamp ? brought() : lampSim({ voyage: { relic: null } });
+    sim.invincible = true;
+    if (lamp) fly(sim, 1);
+    const p = sim.player.flight, from = p.position.clone().add(new Vector3(0, 0, 260).applyQuaternion(p.quaternion));
+    for (let i = 0; i < 3; i++) sim.ordnance.spawn({ kind: 'missile', pos: from.clone().add(new Vector3(8 * i, 0, 0)), vel: p.position.clone().sub(from).setLength(150), damage: 20, owner: 'enemy', side: 'rogue', life: 8, speed: 150, turnRate: 2, radius: 1, target: sim.player, targetId: sim.player.id, source: -1 });
+    const events = fly(sim, 6);
+    return { thrown: typed(events, 'flares').filter((e) => e.owner === 'wing').length, met: typed(events, 'ordnanceHit').filter((e) => e.targetId === null).length };
+  };
+  const without = missiles(false), { thrown, met } = missiles(true);
+  assert.equal(without.met, 0);
+  assert.ok(thrown === 1 && met >= 2, `${thrown} thrown, ${met} met`);
+});
+
+test('after his minute he says a word and jumps; with no hull left he says so and goes, and is never lost', () => {
+  const { sim, w } = brought();
+  const t = sim.time;
+  const events = fly(sim, 70, { until: () => !sim.helper });
+  assert.ok(Math.abs(sim.time - t - HELP.stays) < HELP.goes + 2, `${sim.time - t}`);
+  assert.equal(typed(events, 'wingOut').length, 1);
+  assert.equal(typed(events, 'wingDown').length, 0);
+  const kinds = said(events).map((x) => GUARD_LINES.find((l) => l.text === x).when);
+  assert.deepEqual(kinds, ['beside', 'leaves']);
+  assert.equal(sim.wing.includes(w), false);
+  const other = brought(), lost = other.sim.wingLost;
+  other.sim.projectiles.spawn({ pos: other.w.flight.position.clone().add(new Vector3(0, 12, 0)), vel: new Vector3(0, -300, 0).add(other.w.flight.velocity), damage: 1e6, owner: 'enemy', side: 'rogue', life: 1, radius: 1 });
+  const down = fly(other.sim, HELP.goes + 1, { until: () => !other.sim.helper });
+  assert.equal(GUARD_LINES.find((l) => l.text === said(down)[0]).when, 'driven');
+  assert.deepEqual([typed(down, 'explode').length, typed(down, 'wingDown').length, other.sim.wingLost, typed(down, 'wingOut').length], [0, 0, lost, 1]);
+});
+
+test('no line of his comes back until all of its kind are said', () => {
+  const told = new Set(), rng = createRng(4), n = GUARD_LINES.filter((l) => l.when === 'arrives').length;
+  assert.equal(GUARD_LINES.length, 28);
+  const first = Array.from({ length: n }, () => drawLine(told, 'arrives', rng));
+  assert.equal(new Set(first).size, 18);
+  drawLine(told, 'arrives', rng);
+  assert.equal(told.size, 1);
+  assert.deepEqual(cleanSaid([3, 3, -1, 99, 'x', 5]), [3, 5]);
+  assert.deepEqual(cleanSaid(null), []);
+});
+
+test('not while you are one on one, nor in the last watch; the chance waits', () => {
+  const { sim } = lampSim();
+  const e = foe(sim, 'dart', [0, 0, -400]);
+  e.terms = 'single';
+  hull(sim, 0.2);
+  fly(sim, 4);
+  assert.equal(sim.helper, null);
+  e.terms = null;
+  fly(sim, 2.5);
+  assert.ok(sim.helper);
+  assert.equal(lampSim({ mix: { kind: 'lastwatch', wing: 0 } }).sim.guardHelp, null);
+});
+
+test('the same seed goes the same way', () => {
+  const end = () => { const { sim } = lampSim({ sure: false, seed: 5 }); sim.invincible = true; hull(sim, 0.2); fly(sim, 25, { keep: true }); return [sim.helper?.flight.position.toArray(), sim.time, sim.kills]; };
+  assert.deepEqual(end(), end());
+});

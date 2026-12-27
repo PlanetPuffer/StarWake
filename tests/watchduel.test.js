@@ -8,10 +8,12 @@ import { watchDuel } from './watchkit.js';
 const guns = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'primary');
 /** This pilot fires one gun and holds their course: they never dodge, boost, or use anything else they carry, so half as much again as they have is still a fair fight. */
 const FAIR = 1.5;
-const beaten = (name, of) => test(`${name}: he is beaten alone, in a fair fight`, () => {
-  const { won, share } = watchDuel({ level: 3, seed: 2, ...of });
+/** As you first fly a ship or a gun, and half improved. */
+const levels = (each) => [1, 3].forEach(each);
+const beaten = (name, of) => levels((level) => test(`${name}, at level ${level}: he is beaten alone, in a fair fight`, () => {
+  const { won, share } = watchDuel({ level, seed: 2, ...of });
   assert.ok(won !== null && won > 10 && share < FAIR, `${won?.toFixed(0)} s, ${share.toFixed(2)} of a hull and shield`);
-});
+}));
 for (const ship of Object.keys(SHIPS)) beaten(ship, { ship });
 for (const primary of guns) beaten(primary, { primary });
 

@@ -14,7 +14,7 @@ const SPEAKS = 2, FIRES = 6;
 /** Beaten: her voice comes this long after, he answers this long after and is let go, he gives you his lamp this long after, and the beacon fires, by which time the gate opens (s). */
 export const AFTER = Object.freeze({ voice: 2.5, comes: 6.5, lamp: 10.5, fires: 12, gate: 15 });
 /** His kit's level by the sector's place on the difficulty curve, as a bounty ace's is (kits.js ACE_KIT); and how tough he is, his hull and shield so many times a veteran rival's in his ship. */
-export const LEVEL = (s) => (s >= 10 ? 5 : 4), TOUGH = 0.85;
+export const LEVEL = (s) => (s >= 10 ? 5 : 4), TOUGH = 1.5;
 
 /** He holds the post against you when you have hit him within so long (s), this near. */
 const HIT_ME = 1.5, NEAR = 700, _to = new Vector3(), _nose = new Vector3();

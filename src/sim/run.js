@@ -25,7 +25,8 @@ import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, m
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { offerStory } from './storycard.js';
-import { crewsMend, gunsFly } from './storyrelics.js';
+import { crewsMend, guardComes, gunsFly } from './storyrelics.js';
+import { lampOf } from './guardhelp.js';
 import { bankVoyage, dronesTame, launchVoyage, peaceKept, roadLit, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
@@ -1178,7 +1179,7 @@ export function foldLeg(run, sim, leg) {
  * run (see squadron.js; the world flies them in a squadron sector), its `hires` those who may still be hired (see
  * createRun). Its `radio`: see airOf. Its `voyage`, where the story has something in it: see voyage.js voyageHere;
  * `lit`, with the story's first chapter done: its gates are lit and mend you as you pass (litgate.js); `tame`, with its second: the repair drones stay by you (drawn and spoken of);
- * `mends`, with the wreck drones fitted: they come and mend you (wreckcrews.js); `twoGuns`, with those fitted: they fly beside you (twoguns.js). `said`: what the comms have told of those two this run.
+ * `mends`, with the wreck drones fitted: they come and mend you (wreckcrews.js); `twoGuns`, with those fitted: they fly beside you (twoguns.js); `lamp`, with that fitted: the old guard may come (guardhelp.js). `said`: what the comms have told of those two this run.
  */
 export function sectorOptions(run, { biome = null, walker = null } = {}) {
   const seed = run.sectorSeed, voyage = voyageHere(run);
@@ -1214,6 +1215,7 @@ export function sectorOptions(run, { biome = null, walker = null } = {}) {
       ...(peaceKept(run.voyage) && { kept: true }),
       ...(crewsMend(run.voyage) && { mends: true }),
       ...(gunsFly(run.voyage) && { twoGuns: true }),
+      ...(guardComes(run.voyage) && { lamp: lampOf(run.voyage) }),
       ...(run.voyage?.said && { said: run.voyage.said }),
     },
     surface,

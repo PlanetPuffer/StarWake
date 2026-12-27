@@ -29,12 +29,13 @@ export const shipOf = (held) => ({ plan: planShip(createRng(4), 'oldguard', null
 /**
  * Hold the post: his lamp stands up and his blades open to a star before him, for `lasts`, and again `rests` after. A shot that meets
  * the star, within `round` (radians) of his nose, does him `takes` of its harm; from any other way he takes it all. He turns
- * by `turns` of his rate the while, so he can be flown round, and he goes on firing.
+ * by `turns` of his rate the while, so he can be flown round, and he goes on firing. Holding it for you, small enemies within
+ * `draws` of him that were after you turn on him (see ai.js sideQuarry).
  */
-export const POST = Object.freeze({ lasts: 6, rests: 14, opens: 0.55, round: 1.15, takes: 0.25, turns: 0.5 });
+export const POST = Object.freeze({ lasts: 6, rests: 14, opens: 0.55, round: 1.15, takes: 0.25, turns: 0.5, draws: 500 });
 
-/** His post as it stands: `open` how far (0 to 1), `left` the seconds it has yet to be held, `wait` those until it can be again. */
-export const createPost = (wait = 0) => ({ open: 0, left: 0, wait });
+/** His post as it stands: `open` how far (0 to 1), `left` the seconds it has yet to be held, `wait` those until it can be again, and how far it `draws`. */
+export const createPost = (wait = 0) => ({ open: 0, left: 0, wait, draws: POST.draws });
 
 /** One step of `post`, taken up when it may be and he `wants` to: true on the step he does. */
 export function stepPost(post, wants, dt) {
