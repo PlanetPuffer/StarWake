@@ -10,7 +10,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
 /** The game's own tank less its turret: the light hull and its ring. A turret is what turns about its foot (`turnsAt`). */
 const bare = (side) => (k) => { const { turnsAt: z } = ATTACKERS[`${side} tank`]; ATTACKERS[`${side} tank`].draw({ ...k, move: (at, ...rest) => (at[0] === 0 && near(at[2], z) ? -1 : k.move(at, ...rest)) }); };
 /** Only the turret of the game's `side kind`, to stand on something else. */
-export function turretOf(side, kind, k) {
+function turretOf(side, kind, k) {
   const { turnsAt: z, draw } = ATTACKERS[`${side} ${kind}`], w = { ...k };
   let live = false;
   for (const [name, f] of Object.entries(k)) if (typeof f === 'function') w[name] = (...a) => (live ? f(...a) : ['turned', 'place', 'detail', 'load', 'ride'].includes(name) ? a.at(-1)?.() : undefined);

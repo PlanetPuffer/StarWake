@@ -20,7 +20,8 @@ const SHEETS = {
     [null, 340, ['compact crawler', "The Compact's crawler"], ['cairn', 'Your own at Cairn']],
   ],
   refs: [['refs', 420, ['ref compact tank', ''], ['ref compact stalker', ''], ['ref compact lander', '']]],
-  pick: [['crawler', 460, ['pale crawler', ''], ['pale crawler, over', '']], ['mounts', 320, ...['cannon', 'rack', 'wall'].map((w) => [`pale A ${w}, seat`, ''])]],
+  garage: [['g', 700, ['garage 3', '']], [null, 460, ['garage 1', '']]],
+  pick: [['crawler', 460, ['pale crawler', ''], ['pale crawler, over', '']], ['mounts', 320, ...['cannon', 'quick', 'rack', 'wall'].map((w) => [`pale A ${w}, seat`, ''])]],
   rough: ['A', 'B', 'C'].map((id) => [`${id}`, 250, ...['cannon, seat', 'heavy, seat', 'cannon, over', 'heavy, side'].map((s) => [`pale ${id} ${s}`, ''])]),
 };
 const GROUND = { yard: 'ice' };
@@ -30,7 +31,7 @@ const studio = await openStudio(join(here, 'units.js'), { size: [1280, 720], rat
 let on = null;
 const picture = async (name, size) => {
   const ground = GROUND[name] ?? 'desert';
-  if (ground !== on && name !== 'cairn') await studio.ground(on = ground);
+  if (ground !== on && !/^(cairn|garage)/.test(name)) await studio.ground(on = ground);
   return studio.tab.evaluate(([n, s]) => war(n, s), [name, size]);
 };
 try {

@@ -443,7 +443,7 @@ window.war = (name, size, aside = {}) => {
   for (const t of things) t.at = rel(new THREE.Vector3(...t.at));
   const see = ([u, v, up]) => { const p = place(u, v); const y = high(0, 0); return rel(new THREE.Vector3(p.x, cam.over ? p.y + up : Math.max(y + up, name === 'yard' ? p.y + 6 : 0), p.z)); };
   if (cam.you) { const [u, v, up, roll] = cam.you; const p = place(u, v), [yaw] = facing(0); if (cam.over) p.y = place(cam.eye[0], cam.eye[1]).y; things.push({ name: 'your ship', at: rel(new THREE.Vector3(p.x, (cam.over ? p.y : high(0, 0)) + up, p.z)), roll: cam.over ? roll : 0, yaw: yaw + roll, pitch: -0.12, state: { burn: 14 } }); }
-  return window.yard.shot({ things, eye: see(cam.eye), look: see(cam.look), fov: cam.fov, clear: cam.clear, near: cairn ? [[20, 0], 220] : null }, size);
+  return window.yard.shot({ things, eye: see(cam.eye), look: see(cam.look), fov: cam.fov, clear: cam.clear, near: cairn ? cam.near ?? [[20, 0], 220] : null }, size);
 };
 /** For more scenes beside these (units-page.js). */
-export { SCENES, BLUE, HEAT, ORANGE, PI, SMOKE, burst, burstOf, column, drive, dust, fire, flash, guns, place, puff, put, rounds, sheet, spout, things, trail, wingOf };
+export { SCENES, BLUE, HEAT, ORANGE, PI, SMOKE, burst, burstOf, column, drive, dust, fire, flash, extras, facing, guns, noises, place, puff, put, rounds, sheet, spout, things, trail, wingOf };

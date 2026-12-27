@@ -4,7 +4,7 @@
 import { VEHICLE_PAINTS } from '../../../src/gen/palettes.js';
 import { TAU, slab, solid } from '../../../src/gen/shipkit/groundparts.js';
 import { bench, ease, lifts, posed, tracker, yaws } from '../../../src/gen/shipkit/vehicleparts.js';
-import { SHEET, flares, halo, turretOf } from './vehicles.js';
+import { SHEET, flares, halo } from './vehicles.js';
 
 /** Flat armour that folds to a chine low down each flank. */
 const FOLD = [[0, 1], [0.5, 0.97], [0.74, 0.78], [1, 0.02], [0.95, -0.42], [0.7, -1], [0, -1]];
@@ -31,7 +31,7 @@ function shield(k, S) {
   b.plate(h, [-L * 0.93, -L * 0.62], [0, 1.9], { rise: 0.12, lift: 0.12, both: true, slant: 0.4 }); b.plate(h, [-L * 0.56, -L * 0.42], [0, 2.9], { rise: 0.1, lift: 0.1, both: true, paint: 'accent' });
   b.plate(h, [-L * 0.36, L * 0.04], [1.2, 2.9], { rise: 0.12, lift: 0.12, both: true, slant: 0.5, paint: 'patch' }); b.plate(h, [L * 0.62, L * 0.84], [0, 1.9], { rise: 0.12, both: true, paint: 'patch' });
   const r = 2.1 * u;
-  for (const z of [-0.56, 0.7]) fan(b, W * 0.86, z * L, r, D * 0.96, u);
+  for (const z of [-0.56, 0.7]) { fan(b, W * 0.86, z * L, r, D * 0.96, u); b.box([W * 0.52, D * 0.44, r * 1.7], [W * 0.56, D * 0.56, z * L], { cut: 0.34 * u }); }
   // Its eyes: a band of glass across the bow, a brow over it.
   b.box([W * 0.56, 0.46 * u, 0.5 * u], [0, D * 0.62, -L * 0.985], { both: false, paint: 'lamp', cut: 0.1 }); b.box([W * 0.7, 0.36 * u, 1.3 * u], [0, D * 0.79, -L * 0.93], { both: false, paint: 'accent', cut: 0.12 });
   for (const q of [-0.05, 0.2]) b.bl([0.3 * u, 0.36 * u, L * 0.2], [W * 0.95, D * 0.45, q * L], { paint: 'lamp' });
@@ -114,6 +114,20 @@ function cannon(k, e) {
     vent([2.6, 0.5], [0, y + 0.36, 5.42], { rot: [0, Math.PI, 0], slats: 0, frame: 'metal' });
   });
 }
+/** The flak tank's two hands of five, as they were, but for their points: each hand's barrels lie side by side in one shroud and end square. */
+function quick(k, e, z = RING) {
+  const b = bench(k), { box, bl, move, rod, barrel, vent } = b, y = 5.3 + e;
+  move([0, 3.4 + e, z], yaws(0), () => {
+    rod([0, 3.3 + e, z], [0, 4.0 + e, z], 1.9, { both: false, seg: 18, paint: 'metal' }); box([3.4, 2.6, 4.4], [0, y - 0.3, z + 0.6], { both: false, cut: 0.4, nose: [0.8, 0.8] }); box([2.2, 0.5, 2.4], [0, y + 1.1, z + 0.9], { both: false, cut: 0.14, paint: 'accent' });
+    vent([2.0, 0.9], [0, y - 0.1, z + 2.86], { rot: [0, Math.PI, 0], slats: 3 }); bl([1.6, 0.36, 0.3], [0, y + 0.3, z - 1.55], { both: false, paint: 'lamp' });
+    move([0, y, z], lifts(0, 0.5), () => {
+      rod([1.0, y, z], [2.6, y, z], 0.8, { both: true, seg: 12, paint: 'dark' });
+      box([3.9, 1.5, 3.6], [3.9, y, z - 0.4], { cut: 0.36, nose: [0.96, 0.8], tail: [0.8, 0.7] }); box([4.05, 1.62, 0.7], [3.9, y, z - 1.4], { cut: 0.36, paint: 'accent' }); box([3.6, 1.2, 1.4], [3.9, y, z - 2.7], { cut: 0.3, paint: 'dark' });
+      for (let i = 0; i < 5; i++) barrel([2.42 + i * 0.74, y], z - 7.2, z - 3.1, [[0, 0.33, 'accent'], [0.16, 0.33, 'dark'], [0.18, 0.25, 'metal'], [1, 0.25, 'metal']], 0.15, { seg: 8, deep: 0.4 });
+      bl([3.0, 0.2, 0.4], [3.9, y + 0.78, z + 0.5], { paint: 'lamp' });
+    });
+  });
+}
 /** The rack: the Hegemony's twelve rockets in a smooth case that stands up over the stern (`act`). */
 function rack(k, e) {
   const b = bench(k), { box, bl, move, pair, rod, drum, vent } = b, y = 5.7 + e, Z = RING + 1.2;
@@ -169,9 +183,9 @@ function crawler(k) {
   vent([8, 3], [0, D + 4.5, 15.5], { rot: [Math.PI / 2, 0, 0], slats: 5, deep: 0.5, both: false });
   flares(b, [8.4, D + 0.6, 22], 1.25);
   rod([0, D - 1, -13], [0, D + 1.4, -13], 4.4, { seg: 24, paint: 'metal' });
-  k.place([0, D - 3.6, -15.4], 1.5, () => turretOf('compact', 'flaktank', k));
+  k.place([0, D - 4.6, -15.4], 1.7, () => quick(k, 0));
 }
-const MOUNTS = { cannon: [cannon, 'light'], rack: [rack, 'light'], wall: [wallArms, 'heavy'] };
+const MOUNTS = { cannon: [cannon, 'light'], rack: [rack, 'light'], quick: [quick, 'light'], wall: [wallArms, 'heavy'] };
 
 const DRAWN = {};
 for (const [id, hull] of Object.entries(HULLS)) {
@@ -179,5 +193,5 @@ for (const [id, hull] of Object.entries(HULLS)) {
   for (const [name, [mount, size]] of Object.entries(MOUNTS)) DRAWN[`pale ${id} ${name}`] = (k) => { hull[size](k); mount(k, hull.up * (size === 'light' ? 1 : HEAVY.u)); };
 }
 DRAWN['pale crawler'] = crawler;
-export const COMPACT = Object.entries(DRAWN).map(([name, draw]) => ({ name, draw, ground: 0, palette: VEHICLE_PAINTS.compact, paints: { vein: VEHICLE_PAINTS.compact.charge }, travel: { turretYaw: [0, 0], turretPitch: [0, 0], spin: [0, 0], ...(/rack|cannon/.test(name) && { turretYaw: [-3.1, 3.1] }) } }));
+export const COMPACT = Object.entries(DRAWN).map(([name, draw]) => ({ name, draw, ground: 0, palette: VEHICLE_PAINTS.compact, paints: { vein: VEHICLE_PAINTS.compact.charge }, travel: { turretYaw: [0, 0], turretPitch: [0, 0], spin: [0, 0], ...(/rack|cannon|quick/.test(name) && { turretYaw: [-3.1, 3.1] }) } }));
 export { COMPACT as MODELS };
