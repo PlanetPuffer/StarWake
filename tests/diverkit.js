@@ -99,7 +99,7 @@ export function fightDiver({ who = 'average', seed = 2, sector = 8, turn: go = 0
       rel.copy(f.position).sub(w.body.flight.position).setY(0);
       const far = rel.length();
       side.crossVectors(UP, rel.normalize()).multiplyScalar(about);
-      want.copy(side).addScaledVector(rel, Math.max(-0.9, Math.min(0.9, (ROUND_IT - far) / 160))).setY((150 - over(f.position)) / 260).normalize();
+      want.copy(side).addScaledVector(rel, Math.max(-0.9, Math.min(0.9, (ROUND_IT - far) / 160))).setY((100 - over(f.position)) / 260).normalize();
     } else {
       if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
       want.sub(f.position).normalize();
@@ -148,12 +148,13 @@ const CIRCLE = 40;
 export function heldAt({ out, round, up, gone = 0, seed = 2, sector = 5, rounds = 3 }) {
   const sim = emptySea({ seed, sector }), w = sim.diver, p = sim.player, f = p.flight, all = p.dmg.hullMax + p.dmg.shieldMax, V = 45, seconds = 22 * rounds;
   for (let k = 0; k < gone; k++) w.down(Object.assign(w.houses[k], { alive: false }), 'player');
+  const { position: m, velocity: a } = w.body.flight, yaw = Math.atan2(-a.x, -a.z) + round;
   let lost = 0;
   for (let t = -3; t < seconds; t += DT) {
-    const c = (t * V) / CIRCLE, dir = new Vector3(-Math.sin(c), 0, Math.cos(c)), { position: m } = w.body.flight, a = w.body.flight.velocity, yaw = Math.atan2(-a.x, -a.z) + round;
-    const x = m.x - Math.sin(yaw) * out + Math.cos(c) * CIRCLE, z = m.z - Math.cos(yaw) * out + Math.sin(c) * CIRCLE; // it goes with it, as one who stays by it does
+    const c = (t * V) / CIRCLE, dir = new Vector3(-Math.sin(c), 0, Math.cos(c));
+    const x = m.x - Math.sin(yaw) * out + Math.cos(c) * CIRCLE, z = m.z - Math.cos(yaw) * out + Math.sin(c) * CIRCLE; // it goes with it, as one who stays by it does, on the same side of the world
     f.position.set(x, Math.max(sim.terrain.surfaceAt(x, z), 0) + up, z);
-    f.velocity.copy(dir).multiplyScalar(V);
+    f.velocity.copy(dir).multiplyScalar(V).add(a);
     f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), dir);
     const was = p.dmg.hull + p.dmg.shield;
     p.dmg.regenTimer = 9;

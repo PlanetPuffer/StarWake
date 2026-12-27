@@ -13,18 +13,19 @@ import { createTurns } from './miniturns.js';
 export const QUICKER = 0.25;
 /**
  * Its attacks by name. Seconds of `rest` and of `warn`, damage before its scale (walkerfight.js walkerHits), and how far off each is begun (`to`):
- * - `missiles`: `count`, and one more for each gun house gone, out of the water where it lies under, as fast as brings them there `within` so long; up, at whoever is higher over it than its guns lift.
+ * - `missiles`: `count`, and one more for each gun house gone, out of the water where it lies under, as fast as brings them there `within` so long and never wider in their turn than `tight`; `beyond` that far off, `more` of them; up, at whoever is higher over it than its guns lift.
  * - `spout`: a column of water `reach` round and `tall` high, up out of the sea where its mark is heading, for `lasts`.
  * - `shells`: each gun house that bears, `shots`, `every` so long, burst `blast` wide where its mark will be round the turn it is in.
  * - `guns`: the two nearest of its small guns that bear, in bursts of `shots`. - `steam`: out of its vents as the lids shut, `reach` round.
  */
-export const ATTACKS = Object.freeze(Object.fromEntries(Object.entries({
-  missiles: { to: 1500, rest: 5, warn: 1.2, count: 3, damage: 9, within: 5, every: 0.18 },
-  spout: { to: 1500, rest: 2.4, warn: 1.4, reach: 13, tall: 150, lasts: 0.9, damage: 22 },
-  shells: { to: 1500, rest: 2.6, warn: 1.2, shots: 4, every: 0.2, speed: 460, spread: 0.8, size: 1.7, blast: 14, damage: 11 },
+export const ATTACKS = {
+  missiles: { to: 1500, rest: 6, warn: 1.2, count: 3, damage: 9, within: 5, every: 0.18, beyond: 600, more: 3, tight: 80 },
+  spout: { to: 1500, rest: 2, warn: 1.4, reach: 17, tall: 150, lasts: 0.9, damage: 26 },
+  shells: { to: 1500, rest: 2.6, warn: 1.5, shots: 4, every: 0.2, speed: 600, spread: 0.6, size: 1.7, blast: 22, damage: 13 },
   guns: { to: 480, rest: 2.6, warn: 0.5, shots: 5, every: 0.12, speed: 250, spread: 1, damage: 6 },
   steam: { to: 300, rest: 0, warn: 1.6, reach: 95, lasts: 0.6, damage: 30 },
-}).map(([k, v]) => [k, Object.freeze(v)])));
+};
+const TURN = 1.2;       // its missiles turn as every enemy's do, near by
 const READY = 0.6;      // woken, each has this much of its rest behind it
 const SWINGS = 1.7, QUICK = 3; // a gun house and a small gun swing this fast (radians a second)
 const STEEP = 0.06;     // its missiles go up at whoever is this little under where its guns lift (radians)
@@ -94,7 +95,8 @@ export function createAttacks(w, io) {
       _from.set(x, y, z).applyQuaternion(turn).add(mid);
       _from.y = Math.max(_from.y, w.water + 3);
       _way.set(x * 0.05, 1, 0).normalize().applyQuaternion(turn);
-      if (salvo.who.alive) io.missile(_from.clone(), _way, M.damage, salvo.who, off(salvo.who.flight) / M.within);
+      const speed = off(salvo.who.flight) / M.within;
+      if (salvo.who.alive) io.missile(_from.clone(), _way, M.damage, salvo.who, speed, Math.max(TURN, speed / M.tight));
       io.tell('fired', _from, null, { gun: 'missiles', way: _way.clone(), wet: w.under });
       return;
     }
@@ -102,7 +104,7 @@ export function createAttacks(w, io) {
     const who = meant('missiles');
     lit.missiles += dt;
     if (lit.missiles < M.warn) return;
-    if (who) Object.assign(salvo, { left: M.count + w.gone, next: 0, sent: 0, who });
+    if (who) Object.assign(salvo, { left: M.count + w.gone + (off(who.flight) > M.beyond ? M.more : 0), next: 0, sent: 0, who });
     done('missiles', 5);
   }
   const steepest = () => steep(sim.player.flight) > lift - STEEP;
