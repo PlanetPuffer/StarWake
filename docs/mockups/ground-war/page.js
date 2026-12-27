@@ -87,9 +87,12 @@ function put(name, u, v, { way = 0, up = 0, state, scale, tilts = false } = {}) 
 }
 const PI = Math.PI;
 const guns = (yaw = 0, pitch = 0.05) => ({ turretYaw: yaw, turretPitch: pitch });
+const PALE = { tank: 'cannon', flaktank: 'quick', siegegun: 'siege' };
+/** The model of a side's vehicle. */
+const vehicle = (side, kind) => (side === 'compact' ? `pale ${PALE[kind]}` : `attacker ${side} ${kind}`);
 /** A vehicle of an army on its way (`way` 1: yours). */
 function drive(side, kind, u, v, way, { moving = true, aim = 0, fires = null, state } = {}) {
-  put(`attacker ${side} ${kind}`, u, v, { way: way > 0 ? 0 : PI, tilts: true, state: { ...guns(aim), ...state } });
+  put(vehicle(side, kind), u, v, { way: way > 0 ? 0 : PI, tilts: true, state: { ...guns(aim), ...state } });
   if (moving) dust(u, v, way);
   if (fires) { const a = place(u + way * 12, v, 6), c = side === 'compact' ? BLUE : ORANGE; flash(a, c.map((x) => x * 0.7), 8); rounds(a, place(...fires), c, 3, 10, 1); }
 }
@@ -268,7 +271,7 @@ function assault(att, def, W, { open = true, calm = false } = {}) {
   go(bu - 52, bv - s * 6, 0.1, 0, open ? null : wall(bv, 14)); go(bu - 78, bv + s * 9, -0.14, 0); go(bu - 106, bv - s * 8, way(bv - s * 8, bu - 106), 0); go(bu - 96, bv + s * 52, -0.3, 0.2, wall(bv + s * 58, 26)); go(bu - 116, bv - s * 48, 0.4, -0.3, wall(bv - s * 60, 24));
   go(gu - 92, gv + 24, 0.1, 0, on(gu - 8, gv, 12)); go(gu - 118, gv - 22, 0.2, 0.1, on(gu - 6, gv - 8, 16)); go(gu - 84, gv + 66, -0.4, 0.2, wall(gv + 70, 22)); go(W - 136, gv + 6, 0.1, 0, null, 'flaktank', { turretPitch: 0.8 });
   go(W - 150, s * 176, 0.3, -0.4, wall(s * 190, 30)); go(W - 214, bv - s * 60, 0, 0.5, null, 'flaktank', { turretPitch: 0.7 }); for (const [u, v] of [[-262, 24], [-280, -58]]) go(W + u, v, 0.05, 0, null, 'siegegun', { act: 1 });
-  for (const [side, kind, u, v, a, roll] of [[att, 'tank', bu - 62, bv - s * 38, 0.9, 0.2], [att, 'tank', bu - 128, bv + s * 40, -0.4, -0.3], [att, 'flaktank', gu - 70, gv + 52, 1.3, 0.1], [att, 'tank', gu - 62, gv - 34, 0.4, 0.8], [def, 'tank', W - 70, 20, 2.6, 0], [def, 'siegegun', W - 142, -150, 3.6, 0.2], [att, 'siegegun', W - 180, 90, 0.4, 0], [def, 'tank', W - 118, 116, 4, 0.7]]) { put(`burnt ${side} ${kind}`, u, v, { way: a, tilts: true, up: -0.6 }); things.at(-1).roll = roll; }
+  for (const [side, kind, u, v, a, roll] of [[att, 'tank', bu - 62, bv - s * 38, 0.9, 0.2], [att, 'tank', bu - 128, bv + s * 40, -0.4, -0.3], [att, 'flaktank', gu - 70, gv + 52, 1.3, 0.1], [att, 'tank', gu - 62, gv - 34, 0.4, 0.8], [def, 'tank', W - 70, 20, 2.6, 0], [def, 'siegegun', W - 142, -150, 3.6, 0.2], [att, 'siegegun', W - 180, 90, 0.4, 0], [def, 'tank', W - 118, 116, 4, 0.7]]) { put(side === 'compact' ? 'burnt pale' : `burnt ${side} ${kind}`, u, v, { way: a, tilts: true, up: -0.6 }); things.at(-1).roll = roll; }
   for (const [u, v, k] of [[bu - 62, bv - s * 38, 9], [gu - 62, gv - 34, 8], [W - 142, -150, 0], [W - 118, 116, 0]]) { if (k) fire(u, v, k); column(u, v, 110 + rnd() * 110, 20 + rnd() * 18, SMOKE, 0.6); }
   // Theirs: a last knot behind the breach, one lot come out by the flank; every gun on the walls and roofs at it.
   const hold = (x, z, a, aim, target, kind = 'tank') => unit(def, kind, W + z, -x, PI + a, -1, { aim, target }); hold(-bv + s * 14, 66, 0.2, 0, [bu + 30, bv, 5]); hold(-bv - s * 28, 58, -0.3, 0.1, [bu + 5, bv, 5]); hold(-gv, 44, 0.1, 0, null); unit(def, 'tank', W - 46, -s * 40, PI + 0.4, -1, { target: [bu - 112, bv - s * 30, 5] }); unit(def, 'tank', W - 58, -s * 4, PI + 0.2, -1, { target: [W - 150, bv, 6] }); unit(def, 'flaktank', W - 40, s * 206, PI - 0.3, -1, { state: { turretPitch: 0.8 } });
@@ -297,7 +300,7 @@ function assault(att, def, W, { open = true, calm = false } = {}) {
 
 /** A vehicle in the fight: side, kind, where, turned `a`, its army going `on` (1 away from you), firing at `target`; the lit panel on its back is its side's. */
 function unit(side, kind, u, v, a, on, { aim = 0, target = null, state, rounds: n = 4 } = {}) {
-  const pale = side === 'compact', c = pale ? BLUE : ORANGE; put(`attacker ${side} ${kind}`, u, v, { way: a, tilts: true, scale: town ? 1.3 : 1, state: { ...guns(aim), ...state } }); dust(u, v, on, 46, 6);
+  const pale = side === 'compact', c = pale ? BLUE : ORANGE; put(vehicle(side, kind), u, v, { way: a, tilts: true, scale: town ? 1.3 : 1, state: { ...guns(aim), ...state } }); dust(u, v, on, 46, 6);
   const m = new THREE.Mesh(boxes, new THREE.MeshBasicMaterial({ color: new THREE.Color(...(pale ? [0.5, 1.2, 2.6] : [2.9, 0.75, 0.12])) })); m.position.copy(place(u, v, pale ? 5.6 : 6.2)); m.rotation.y = facing(a)[0]; m.scale.set(2.6, 0.25, 2.6); m.translateZ(5.6); if (town) { m.position.y += 1.7; m.scale.multiplyScalar(1.4); } extras.add(m);
   if (target) { const from = place(u + on * 11, v, 6); flash(from, c.map((x) => x * 0.6), 8); burstOf(from, target.isVector3 ? target : place(...target), c, n, 0.8, [0.12, 0.92], 7); }
 }
@@ -324,12 +327,12 @@ function battlefield() {
   for (const [u, a, b] of [[218, -226, -120], [224, -70, 30], [221, 80, 220], [434, -220, -110], [440, -60, 40], [436, 90, 210]]) { wire(u, a, b); wire(u + 7, a + 8, b - 10); }
   for (let i = 0; i < 46; i++) stake(place(160 + rnd() * 380, (rnd() - 0.5) * 500), 0.5 + rnd() * 0.7, 2 + rnd() ** 2 * 9, 0.2);
   // Wrecks of the days before, and three of this hour still burning.
-  for (const [side, kind, u, v, way, roll] of [[it, 'tank', 268, -118, 2.4, 0.2], [me, 'tank', 352, -30, 0.5, 0], [it, 'flaktank', 300, 74, 3.6, -0.3], [me, 'siegegun', 236, 20, 1.2, 0], [it, 'tank', 372, 132, 2.2, 0.9], [me, 'tank', 390, -128, -0.4, 0], [it, 'siegegun', 330, -196, 4, 0.2], [me, 'flaktank', 288, 158, 0.9, -0.2], [it, 'tank', 420, 10, 2.9, 0]]) { put(`burnt ${side} ${kind}`, u, v, { way, tilts: true, up: roll > 2 ? 7 : -0.6 }); things.at(-1).roll = roll; }
+  for (const [side, kind, u, v, way, roll] of [[it, 'tank', 268, -118, 2.4, 0.2], [me, 'tank', 352, -30, 0.5, 0], [it, 'flaktank', 300, 74, 3.6, -0.3], [me, 'siegegun', 236, 20, 1.2, 0], [it, 'tank', 372, 132, 2.2, 0.9], [me, 'tank', 390, -128, -0.4, 0], [it, 'siegegun', 330, -196, 4, 0.2], [me, 'flaktank', 288, 158, 0.9, -0.2], [it, 'tank', 420, 10, 2.9, 0]]) { put(side === 'compact' ? 'burnt pale' : `burnt ${side} ${kind}`, u, v, { way, tilts: true, up: roll > 2 ? 7 : -0.6 }); things.at(-1).roll = roll; }
   // Yours: a knot in the middle going in, one to the right behind the shield, one on the left giving ground, guns behind.
   const go = (u0, v, a, aim = 0, target = null, side = me, kind = 'tank', state) => unit(side, kind, side === me ? u0 : u0 - 44, v, side === me ? a : PI + a, side === me ? 1 : -1, { aim, target, state });
   go(258, -34, 0.25, -0.1, [306, -38, 4]); go(238, 4, -0.35, 0.3, [312, -10, 4]); go(270, 30, 0.5, -0.45, [324, 40, 5]); go(212, -24, -0.1, 0.1);
   go(216, 118, 0.1, 0, [420, 110, 5]); go(204, 146, -0.12); go(232, 178, 0.3, -0.1, [398, 152, 5]); go(238, -158, 0.5, -0.4, [396, -150, 5]);
-  put(`attacker ${me} tank`, 212, -188, { way: 0.2 + PI * 0.92, tilts: true, state: guns(PI) }); dust(212, -188, -1, 40); burstOf(on(222, -188, 6), on(388, -170, 6), BLUE, 3, 1);
+  put(vehicle(me, 'tank'), 212, -188, { way: 0.2 + PI * 0.92, tilts: true, state: guns(PI) }); dust(212, -188, -1, 40); burstOf(on(222, -188, 6), on(388, -170, 6), BLUE, 3, 1);
   go(148, 62, 0, 0.4, null, me, 'flaktank', { turretPitch: 0.8 }); go(126, -112, 0.1, 0, null, me, 'siegegun', { act: 1 }); go(118, 98, -0.1, 0, null, me, 'siegegun', { act: 1 }); go(172, -96, 0.2, -0.3, null, me, 'flaktank', { turretPitch: 0.7 });
   // Theirs: a wedge down the middle behind the sheet of light, racks firing over it, the arc gun on the left, the crawler far back.
   put('shield sheet', 348, 74, { way: PI + 0.08, tilts: true, state: { act: 1 } }); sheet(348, 74, -1, HEAT); dust(348, 74, -1);
@@ -363,7 +366,7 @@ function battlefield() {
   wingOf(`rammer ${it}`, 214, 58, 76, { way: PI * 0.86, roll: 0.8, pitch: 0.1 }); wingOf(`dart ${me}`, 194, 82, 70, { way: PI * 1.7, roll: 0.7, pitch: 0.1 });
   flare(470, -120, 170); flare(350, 220, 150); flare(700, 30, 210);
   // Only drawn: columns on the road, burning far ground, great guns in the haze, a fight high and far.
-  for (let i = 0; i < 11; i++) { const u = 800 + i * 34 + rnd() * 14, v = -210 + i * 9 + rnd() * 16; put(`attacker ${it} ${['tank', 'tank', 'siegegun', 'flaktank'][i % 4]}`, u, v, { way: PI + (rnd() - 0.5) * 0.3, tilts: true }); dust(u, v, -1, 60, 10); }
+  for (let i = 0; i < 11; i++) { const u = 800 + i * 34 + rnd() * 14, v = -210 + i * 9 + rnd() * 16; put(vehicle(it, ['tank', 'tank', 'siegegun', 'flaktank'][i % 4]), u, v, { way: PI + (rnd() - 0.5) * 0.3, tilts: true }); dust(u, v, -1, 60, 10); }
   for (const [u, v, h, w] of [[880, -330, 420, 90], [1010, 300, 460, 100], [760, 420, 300, 64], [1250, -60, 520, 120], [640, -420, 260, 54], [1100, -480, 440, 100]]) column(u, v, h, w, SMOKE, 0.55);
   for (const [u, v] of [[1180, -260], [1240, 120], [1130, 330], [1300, -30], [980, -400]]) { const p = place(u, v, 14); puff(p, 90, [2.4, 1.1, 0.35], 0.8, true); puff(p, 34, [3.4, 2.2, 1], 0.9, true); }
   for (const [a, b] of [[[1180, -260, 30], [860, -60, 330]], [[1130, 330, 30], [820, 160, 300]]]) rounds(on(...a), on(...b), ORANGE, 3, 26, 3.4, 0, [0.2, 0.9]);
@@ -397,8 +400,8 @@ const SCENES = {
   pale150: { field: [1000, 700], draw() { assault('hegemony', 'compact', 470); return { eye: [226, -60, 118], look: [600, 4, 52], fov: 64, over: true }; } },
   held: { field: [1000, 700], draw() { assault('hegemony', 'compact', 470, { open: false }); put('walker siege', 206, -196, { way: PI + 0.2 });
     // The next wave, set down behind their line: one down and unloading, one on its way.
-    put('lander hegemony', 318, -40, { up: 19, way: PI - 0.5, scale: 2.1, state: { act: 1 } }); for (const [a, b] of [[-14, -12], [-14, 12], [14, -12], [14, 12]]) { const p = place(318 + a, -40 + b, 10); puff(p, 9, [1.6, 1.1, 0.6], 1, true); puff(p.setY(p.y - 5), 13, [0.8, 0.4, 0.15], 0.7, true); } for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, d = 24 + rnd() * 34; puff(place(318 + Math.cos(a) * d, -40 + Math.sin(a) * d, 3 + rnd() * 5), 16 + rnd() * 18, [0.5, 0.38, 0.26], 0.34); }
-    for (const [u, v, a] of [[352, -44, 0.1], [356, -18, -0.1], [342, -72, 0.2]]) unit('hegemony', 'tank', u, v, PI + a, -1); put('lander hegemony', 216, -86, { up: 78, way: PI - 0.2, scale: 2.1, state: { act: 0.3 } }); return { eye: [606, -164, 104], look: [396, -62, 36], fov: 64, over: true }; } },
+    put('lander hegemony', 318, -40, { up: 19, way: PI - 0.5, state: { act: 1 } }); for (const [a, b] of [[-14, -12], [-14, 12], [14, -12], [14, 12]]) { const p = place(318 + a, -40 + b, 10); puff(p, 9, [1.6, 1.1, 0.6], 1, true); puff(p.setY(p.y - 5), 13, [0.8, 0.4, 0.15], 0.7, true); } for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, d = 24 + rnd() * 34; puff(place(318 + Math.cos(a) * d, -40 + Math.sin(a) * d, 3 + rnd() * 5), 16 + rnd() * 18, [0.5, 0.38, 0.26], 0.34); }
+    for (const [u, v, a] of [[352, -44, 0.1], [356, -18, -0.1], [342, -72, 0.2]]) unit('hegemony', 'tank', u, v, PI + a, -1); put('lander hegemony', 216, -86, { up: 78, way: PI - 0.2, state: { act: 0.3 } }); return { eye: [606, -164, 104], look: [396, -62, 36], fov: 64, over: true }; } },
   gate: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470, { calm: true, open: false }); return { eye: [334, -40, 48], look: [482, -108, 26], fov: 62, over: true }; } },
   whole: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470, { calm: true, open: false }); return { eye: [362, 128, 62], look: [500, 78, 14], fov: 56, over: true }; } },
   broken: { field: [1000, 700], draw() { const { bu, bv } = assault('compact', 'hegemony', 470, { calm: true }); for (const [u, v, a] of [[bu + 12, bv - 5, 0.2], [bu - 26, bv + 7, -0.1], [bu - 58, bv + 2, 0.1]]) unit('compact', 'tank', u, v, a, 1); spout(bu - 20, bv + 46, 1, 0.4); column(bu + 30, bv + 34, 150, 30); return { eye: [362, 128, 62], look: [500, 78, 14], fov: 56, over: true }; } },
@@ -428,7 +431,7 @@ const SCENES = {
   /** Yours at Cairn: on the ground outside the wall, firing on what a dropship has set down. */
   cairn: { cairn: true, draw() {
     const me = 'compact', it = 'hegemony';
-    const at = (side, kind, u, v, way, aim, hit, state) => { put(`attacker ${side} ${kind}`, u, v, { way, tilts: true, state: { ...guns(aim), ...state } }); if (hit) { const c = side === me ? BLUE : ORANGE, m = place(u + (side === me ? 11 : -11), v, 6); flash(m, c.map((x) => x * 0.6), 8); burstOf(m, place(...hit), c, 4, 0.8, [0.12, 0.92], 6); } };
+    const at = (side, kind, u, v, way, aim, hit, state) => { put(vehicle(side, kind), u, v, { way, tilts: true, state: { ...guns(aim), ...state } }); if (hit) { const c = side === me ? BLUE : ORANGE, m = place(u + (side === me ? 11 : -11), v, 6); flash(m, c.map((x) => x * 0.6), 8); burstOf(m, place(...hit), c, 4, 0.8, [0.12, 0.92], 6); } };
     at(me, 'tank', 74, -26, 0.1, 0, [196, -22, 6]); at(me, 'tank', 88, 14, -0.1, 0, [190, 34, 6]); at(me, 'tank', 66, 52, 0.05, 0, [204, 60, 6]); at(me, 'flaktank', 40, 20, 0, 0.3, null, { turretPitch: 0.8 }); at(me, 'siegegun', 24, -44, 0.1, 0, null, { act: 1 });
     at(it, 'tank', 200, -20, PI, 0, [92, -24, 6]); at(it, 'tank', 214, 60, PI, 0, [80, 50, 6]); put('shield sheet', 184, 28, { way: PI, tilts: true, state: { act: 1 } }); sheet(184, 28, -1, HEAT, 56, 28); at(it, 'tank', 216, 24, PI); put('rocket rack', 250, -40, { way: PI, tilts: true, state: { act: 1, ...guns() } });
     put(`lander ${it}`, 300, 60, { up: 44, way: PI - 0.3, state: { act: 0.8 } }); spout(150, -40, 0.8, 0.3); spout(120, 40, 0.8, 0.5); spout(166, 70, 0.7, 0.35); column(214, 92, 120, 22); fire(214, 92, 8);

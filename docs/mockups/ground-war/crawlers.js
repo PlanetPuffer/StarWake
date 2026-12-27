@@ -53,14 +53,14 @@ function blade(b, z, y, l, h, w) { slab(b, [[z - l * 0.2, y], [z + l * 0.24, y +
 /** Its bow: a brow over a slit of light, two great flat cheeks. */
 const bow = (b, w, y, z) => { b.box([w * 1.7, 1.3, 1.6], [0, y, z], { both: false, paint: 'lamp', cut: 0.3 }); b.box([w * 2.1, 1.5, 4.4], [0, y + 1.6, z + 1.2], { both: false, paint: 'accent', cut: 0.4 }); b.box([w * 2, 1.6, 3], [0, y - 1.7, z + 0.5], { both: false, paint: 'dark', cut: 0.4 }); };
 
-/** A. A warship aground: narrow at the bow, broad aft, its deck climbing in three steps to the bridge; two great guns before it, one over the other. */
-function warship(k) {
+/** A. The long guns: a waisted hull between four great shoulders with a fan in each, its deck climbing in three steps to a bridge far aft; two gun turrets before it, one over the other. */
+function longGuns(k) {
   const b = bench(k), W = 17, L = 42, D = 9;
-  shoe(b, W, L, 0, 0.56);
-  const h = folded(b, { W, L, under: 2.6, top: D, rows: [[-1, 0.52, 0.5], [-0.95, 0.66, 0.8], [-0.62, 0.8, 0.95], [-0.24, 0.94, 1], [0.3, 1, 1], [0.86, 1, 1], [1, 0.84, 0.8]], o: { paint: () => 'dark' } });
+  shoe(b, W * 0.86, L, 0, 0.7);
+  const h = folded(b, { W, L, under: 2.6, top: D, rows: [[-1, 0.6, 0.5], [-0.95, 0.7, 0.8], [-0.62, 0.78, 0.95], [-0.24, 0.8, 1], [0.24, 0.84, 1], [0.44, 1, 1], [0.86, 1, 1], [1, 0.84, 0.8]], o: { paint: () => 'dark' } });
   armour(b, h, L, 0, [-0.93, -0.74, -0.5, -0.24, 0.02, 0.3, 0.58, 0.8, 0.97], 0.04, 1.95); armour(b, h, L, 0, [-0.95, -0.64, -0.3, 0.0, 0.34, 0.66, 0.97], 2.04, 2.96, 1); armour(b, h, L, 0, [-0.95, -0.7, -0.4, -0.08, 0.24, 0.6, 0.97], 3.04, 3.94, 2);
   b.plate(h, [-L * 0.74 - 1.4, -L * 0.74 + 1.2], [-2.96, 2.96], { rise: 0.7, paint: 'accent' });
-  bow(b, 8.8, 5.6, -L + 0.4); for (const [x, z, r] of [[10.8, 30, 5.6], [11.6, -7.4, 3.6]]) fan(b, x, z, r, D * 0.98, 2);
+  bow(b, 10, 5.6, -L + 0.4); for (const [x, z, r] of [[15.4, 29, 6.0], [15.4, -27, 5.0]]) { fan(b, x, z, r, D * 0.98, 2.2); b.box([9, 5.4, r * 2], [11, 5.4, z], { cut: 1, paint: 'dark' }); }
   great(b, -20, D, 1.0); step(b, { W: 11, L: 19, z0: 15, y: D, h: 3.8, panels: [[0.3, 7]], bow: 0.6 }); great(b, 1.6, D + 3.6, 0.72);
   step(b, { W: 8.6, L: 11.6, z0: 20, y: D + 3.8, h: 3.8, glass: 1.4, panels: [[-0.1, 7], [0.6, 5]] }); step(b, { W: 6, L: 7, z0: 22, y: D + 7.6, h: 3, glass: 1.2 }); blade(b, 19, D + 10, 10, 2.6, 4.2);
   quick(b, 11.6, D - 0.4, 9.4, 1.05); quick(b, 9.4, D + 3.4, 33.6, 0.9, 0.5, 2.4); flares(b, [15.8, D + 0.4, 17.4], 1.35); sternSlot(b, W * 1.2, 6, L + 0.1, 2.6);
@@ -90,7 +90,7 @@ function citadel(k) {
   armour(b, h, L, 0, [-0.92, -0.7, -0.42, -0.14, 0.14, 0.42, 0.7, 0.97], 0.04, 1.95); armour(b, h, L, 0, [-0.95, -0.6, -0.2, 0.2, 0.6, 0.97], 2.04, 2.96, 1); armour(b, h, L, 0, [-0.95, -0.5, 0, 0.5, 0.97], 3.04, 3.94, 2);
   bow(b, 8, 6, -L + 0.4); b.plate(h, [-L * 0.74, -L * 0.68], [-2.96, 2.96], { rise: 0.6, paint: 'accent' });
   for (const [x, z, r] of [[13, 24, 6.2], [12.8, -15.6, 4.4]]) fan(b, x, z, r, D * 0.98, 2.1);
-  great(b, -19, D, 0.95); step(b, { W: 12, L: 14, z0: 5, y: D, h: 4, panels: [[0, 11]], bow: 0.7 }); step(b, { W: 9.4, L: 9.6, z0: 6, y: D + 4, h: 4, glass: 1.5, panels: [[0.1, 8]], bow: 0.7 }); step(b, { W: 6.6, L: 6, z0: 7, y: D + 8, h: 2.6, glass: 1.1, bow: 0.74 }); blade(b, 4.4, D + 10, 9, 2.4, 4.6);
-  k.turned(([x, y, z]) => [-x, y, 52 - z], () => great(bench(k), 25, D, 0.7, 1)); quick(b, 11, D + 0.2, -3, 1.05); flares(b, [17.8, D + 0.4, 4.4], 1.35); sternSlot(b, W * 1.1, 6, L + 0.1, 2.6);
+  great(b, -19, D, 0.95); step(b, { W: 15.4, L: 15.4, z0: 5, y: D, h: 5, panels: [[-0.3, 9], [0.42, 9]], bow: 0.8 }); step(b, { W: 11.4, L: 11, z0: 6, y: D + 5, h: 4, glass: 1.5, panels: [[0.1, 8]], bow: 0.7 }); step(b, { W: 8, L: 7, z0: 7, y: D + 9, h: 2.8, glass: 1.1, bow: 0.8 }); blade(b, 4.4, D + 11.2, 9, 2.4, 5.6);
+  k.turned(([x, y, z]) => [-x, y, 52 - z], () => great(bench(k), 25, D, 0.7, 1)); quick(b, 9.4, D + 4.6, -6, 1.0); flares(b, [18.6, D + 0.4, 4.4], 1.35); sternSlot(b, W * 1.1, 6, L + 0.1, 2.6);
 }
-export const CRAWLERS = [['A', warship], ['B', keels], ['C', citadel]].map(([id, draw]) => ({ name: `pale crawler ${id}`, draw: (k) => k.turned(([x, y, z]) => [x, y + HOVER, z], () => draw(k)), ground: 0, palette: VEHICLE_PAINTS.compact, paints: { vein: VEHICLE_PAINTS.compact.charge } }));
+export const CRAWLERS = [['A', longGuns], ['B', keels], ['C', citadel]].map(([id, draw]) => ({ name: `pale crawler ${id}`, draw: (k) => k.turned(([x, y, z]) => [x, y + HOVER, z], () => draw(k)), ground: 0, palette: VEHICLE_PAINTS.compact, paints: { vein: VEHICLE_PAINTS.compact.charge } }));

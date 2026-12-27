@@ -1,6 +1,7 @@
 // The ground war's pictures and their sheets, by the studio (no port, no save):
-//   node docs/mockups/ground-war/draw.mjs <out folder> [front,vehicles,units-2,crawler-2,siege,yard,...]
-// `front`, `vehicles`, `units-2` (the Compact's, the Garage, a wave), `crawler-2` and `siege` each make the owner's sheet of that name (`<name>.jpg`); any scene of page.js by its own name, one picture.
+//   node docs/mockups/ground-war/draw.mjs <out folder> [front,vehicles,units-2,crawler-2,walker-drop,siege,yard,...]
+// `front`, `vehicles`, `units-2` (the Compact's, the Garage, a wave), `crawler-2`, `walker-drop` and `siege` each make the owner's sheet of that name (`<name>.jpg`); any scene by its own name, one picture.
+// One sheet with Cairn in it (`vehicles`, `units-2`, `walker-drop`) a run, and last: once it stands there the page does not go back to a planet.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,8 +29,14 @@ const SHEETS = {
     ["The Compact's command crawler: A is my pick", 330, ['crawler A high', 'A. Long guns'], ['crawler B high', 'B. One great gun'], ['crawler C high', 'C. Citadel']],
     ['The same three from near the ground', 250, ['crawler A low', 'A'], ['crawler B low', 'B'], ['crawler C low', 'C']],
     ['Each behind a tank of its own side, at one scale', 540, ['crawlers', '', [[0.08, 0.9, 'Hegemony'], [0.36, 0.9, 'A'], [0.6, 0.9, 'B'], [0.85, 0.9, 'C']]]],
-    ['A under fire: its flares, its guns, its guard', 560, ['crawler at work', '', [[0.78, 0.98, 'Shield vehicle']]]],
-    ["The Hegemony's, its mast gone as well", 480, ['iron crawler high', '']],
+    ['A under fire, its guard about it', 560, ['crawler at work', '', [[0.78, 0.98, 'Shield vehicle'], [0.12, 0.3, 'Flares']]]],
+    ["The Hegemony's, without its old mast", 480, ['iron crawler high', '']],
+  ],
+  'walker-drop': [
+    ["1. A heavy lifter brings a walker over Cairn's edge", 640, ['drop in', '']],
+    ['2. It lets the walker down behind the attackers', 640, ['drop set', '']],
+    ['3. The walker stands up; the lifter climbs away', 640, ['drop rise', '']],
+    ['Both sides\' lifters, and their dropships, at one scale', 640, ['lifters', '', [[0.03, 0.12, 'Hegemony'], [0.53, 0.12, 'Compact']]]],
   ],
   'units-2': [
     ["The Compact's hull, with its weapons", 215, ['compact with cannon', 'Cannon'], ['compact with quick', 'Quick guns'], ['compact with rack', 'Rockets'], ['compact with wall', 'Shield']],
@@ -40,7 +47,7 @@ const SHEETS = {
 const GROUND = { yard: 'ice' }, AT_CAIRN = /^(cairn|garage|drop)/;
 const here = dirname(fileURLToPath(import.meta.url)), [out, which = 'front,vehicles,units-2,siege'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const studio = await openStudio(join(here, 'units.js'), { size: [1280, 720], ratio: 2, extra: join(here, 'units-page.js') });
+const studio = await openStudio(join(here, 'units.js'), { size: [1280, 720], ratio: 2, extra: join(here, 'drop-page.js') });
 let on = null;
 const picture = async (name, size) => {
   const ground = GROUND[name] ?? 'desert';

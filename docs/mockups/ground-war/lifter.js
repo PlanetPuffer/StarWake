@@ -14,8 +14,8 @@ const courses = (b, h, s0, s1, runs, o = {}) => { for (const [z0, z1, paint = 'b
 const runs = (z0, z1, n, third = 3, gap = 0.9) => Array.from({ length: n }, (_, i) => { const l = (z1 - z0) / n; return [z0 + i * l, z0 + (i + 1) * l - gap, i % third === 1 ? 'patch' : 'body']; });
 
 // ---------- the Hegemony's ----------
-/** Where each claw takes the walker's hoop, and each engine stands. */
-const CLAWS = [[47, -17], [41, 29]], ARMS = [-84, 82], PODS = 88;
+/** Where each claw takes the walker's hoop, where each engine stands, and how far down a claw's hand is. */
+const CLAWS = [[47, -17], [41, 29]], ARMS = [-84, 82], PODS = 88, D = -42;
 
 function spine(b) {
   const { hull, plate, box, bl, vent, row, rod, pair, detail } = b;
@@ -56,7 +56,7 @@ function lifts4(b) {
     const y = 42, h = hull([[z - 36, 13, 10, 12, PODS, y], [z - 31, 19, 17, 19, PODS, y], [z + 20, 20, 19, 22, PODS, y], [z + 33, 16, 15, 16, PODS, y], [z + 37, 13, 12, 12, PODS, y]], { section: OUT, steps: 1, both: true, ends: ['dark', 'dark'], paint: 'dark' });
     courses(b, h, 0.04, 0.96, runs(z - 30, z + 32, 4, 2)); courses(b, h, -0.96, -0.04, runs(z - 30, z + 32, 4, 2)); for (const e of [1, -1]) { const s = (a, c) => (e > 0 ? [a, c] : [-c, -a]); for (const [a, c, n] of [[1.05, 1.95, 3], [2.05, 2.95, 4], [3.05, 3.95, 3]]) courses(b, h, ...s(a, c), runs(z - 30, z + 32, n, 2)); }
     plate(h, [z + 8, z + 15], [-3.9, 3.9], { rise: 1.7, both: true, paint: 'accent' });
-    vent([24, 19], [PODS, y, z - 37], { rot: [0, 0, 0], slats: 5, deep: 2, frame: 'metal', glow: 'soot' }); vent([20, 16], [PODS, y, z + 37.6], { rot: [0, Math.PI, 0], slats: 4, deep: 2, frame: 'metal' });
+    bl([25, 20, 2], [PODS, y, z - 37], { paint: 'accent' }); bl([21, 16, 2.4], [PODS, y, z - 37.4], { paint: 'soot' }); for (const q of [-7.8, -2.6, 2.6, 7.8]) bl([2, 16.6, 3], [PODS + q, y, z - 38], { paint: 'patch' }); bl([21, 2.4, 3.4], [PODS, y, z - 38.2], { paint: 'body' }); vent([20, 16], [PODS, y, z + 37.6], { rot: [0, Math.PI, 0], slats: 4, deep: 2, frame: 'metal' });
     // What it stands on in the air: two hot mouths under each.
     for (const q of [-15, 13]) { box([33, 7, 24], [PODS, 19.6, z + q], { cut: 2, paint: 'metal' }); vent([27, 18], [PODS, 15.8, z + q], { rot: [-Math.PI / 2, 0, 0], slats: 5, deep: 2.4, frame: 'dark' }); }
     rod([PODS, 60, z - 14], [PODS, 68, z - 13], 5, { both: true, seg: 12, paint: 'dark' }); rod([PODS, 67.6, z - 13], [PODS, 69, z - 12.8], 5.8, { both: true, seg: 12, paint: 'accent' }); row([PODS + 20.8, 41, z - 26], [PODS + 21.6, 41, z + 18], 5, [0.8, 1.8, 4], 'lamp');
@@ -67,13 +67,14 @@ function claws(b) {
   const { move, rod, box } = b;
   for (const [x, z] of CLAWS) for (const s of [1, -1]) {
     rod([s * 24, 8, z], [s * 34, 8, z], 8, { both: false, seg: 14, paint: 'accent' }); rod([s * 33.6, 8, z], [s * 34.8, 8, z], 4.4, { both: false, seg: 12, paint: 'dark' });
-    beam(b, [[s * 28, 9, z], [s * (x + 6), 2, z], [s * (x + 4), -16, z]], [[15, 10], [14, 11], [12, 9]], { paint: 'body', side: [0, 0, 1] }); beam(b, [[s * 34, 12, z], [s * (x + 8), 6, z], [s * (x + 10), -8, z]], [[8, 3], [8, 4], [7, 3]], { paint: 'patch', side: [0, 0, 1] });
-    box([12, 7, 17], [s * (x + 1), -18, z], { both: false, paint: 'dark', cut: 1.6 });
-    for (const [e, long] of [[1, 24], [-1, 20]]) move([s * (x + e * 5), -19, z], posed((turn, _, st) => { turn[2] = s * e * 0.72 * ease(st.act, 0.2, 0.7); }), () => {
+    beam(b, [[s * 28, 9, z], [s * (x + 9), -6, z], [s * (x + 3), D + 3, z]], [[15, 11], [15, 12], [12, 9]], { paint: 'dark', side: [0, 0, 1] }); beam(b, [[s * 34, 14, z], [s * (x + 15), -5, z], [s * (x + 9), D + 10, z]], [[8, 3], [9, 4], [7, 3]], { paint: 'patch', side: [0, 0, 1] });
+    rod([s * (x + 13), -6, z - 8.4], [s * (x + 13), -6, z + 8.4], 4, { both: false, seg: 12, paint: 'accent' }); for (const q of [6, -6]) rod([s * 22, 2, z + q], [s * (x - 2), D + 12, z + q], 1.7, { both: false, seg: 8, paint: 'metal' });
+    box([12, 7, 17], [s * (x + 1), D, z], { both: false, paint: 'dark', cut: 1.6 });
+    for (const [e, long] of [[1, 24], [-1, 20]]) move([s * (x + e * 5), D - 1, z], posed((turn, _, st) => { turn[2] = s * e * 0.72 * ease(st.act, 0.2, 0.7); }), () => {
       const X = (q) => s * (x + e * q);
-      rod([X(5), -19, z - 8.6], [X(5), -19, z + 8.6], 3.6, { both: false, seg: 12, paint: 'accent' });
-      beam(b, [[X(5), -19, z], [X(14), -27, z], [X(12), -19 - long, z], [X(4), -25 - long, z]], [[13, 7], [12, 7], [9, 6], [4, 2.6]], { paint: 'body', side: [0, 0, 1], ends: ['dark', 'patch'] });
-      beam(b, [[X(16), -24, z], [X(17.4), -30, z], [X(15.4), -18 - long, z]], [[6, 2], [6, 2.4], [4, 1.6]], { paint: 'accent', side: [0, 0, 1] });
+      rod([X(5), D - 1, z - 8.6], [X(5), D - 1, z + 8.6], 3.6, { both: false, seg: 12, paint: 'accent' });
+      beam(b, [[X(5), D - 1, z], [X(14), D - 9, z], [X(12), D - 1 - long, z], [X(4), D - 7 - long, z]], [[13, 7], [12, 7], [9, 6], [4, 2.6]], { paint: 'dark', side: [0, 0, 1], ends: ['dark', 'patch'] });
+      beam(b, [[X(16), D - 6, z], [X(17.4), D - 12, z], [X(15.4), D - long, z]], [[6, 2], [6, 2.4], [4, 1.6]], { paint: 'accent', side: [0, 0, 1] });
     });
   }
 }
@@ -132,11 +133,19 @@ function roof(b) {
   for (const z of [-48, 60]) { rod([0, 60, z], [0, 65 - (z > 0 ? 3 : 0), z], 8.4, { both: false, seg: 18, paint: 'dark' }); tracker(b, [0, 65 - (z > 0 ? 3 : 0), z], 5.4, [0.6, 0.6]); }
 }
 
+/** The yoke its cables of light run down to: a spine laid along its walker's back and three arms that take it by the edges; it goes down with the load (`act`). */
+function yoke(b) {
+  const { move, box, rod, bl } = b, y = -38;
+  move([0, y, 0], posed((_, slide, s) => { slide[1] = (-66 * s.act) / UNIT; }), () => {
+    box([11, 6, 156], [0, y, 0], { both: false, cut: 1.6, paint: 'body' }); bl([11.6, 1.4, 120], [0, y + 1, 0], { paint: 'vein', both: false });
+    for (const z of GIRDERS) { box([34, 7, 13], [0, y + 0.6, z], { both: false, cut: 1.8, paint: 'accent' }); box([6, 20, 11], [18, y - 8, z], { cut: 1.6, both: true, paint: 'patch' }); rod([16, y + 4, z], [16, y + 8, z], 3.2, { both: true, seg: 10, paint: 'metal' }); }
+  });
+}
 /** Each navy's: where its cables come out (on the right), how far under the ship its walker's middle hangs when drawn up, the way that walker lies under it, and where on the walker each cable holds. */
 export const LIFTERS = {
-  hegemony: { walker: 'siege', cables: WINCH.map(([x, z]) => [x, 0, z]), hung: -37, turn: 0, holds: [[18, 6, -40], [43, 7, 0], [20, 14, 44]] },
-  compact: { walker: 'gantry', cables: GIRDERS.map((z) => [41, 21, z]), hung: -22, turn: Math.PI / 2, holds: [[14, 13, -62], [13, 12, 0], [14, 13, 62]] },
+  hegemony: { walker: 'siege', cables: WINCH.map(([x, z]) => [x, 0, z]), hung: -61, turn: 0, holds: [[18, 6, -40], [43, 7, 0], [20, 14, 44]] },
+  compact: { walker: 'gantry', cables: GIRDERS.map((z) => [41, 21, z]), hung: -60, turn: Math.PI / 2, holds: [[16, 28, -72], [16, 28, 0], [16, 28, 72]] },
 };
 const ship = (...parts) => (k) => k.measured(UNIT, 0, () => { const b = bench(k); for (const p of parts) p(b); });
-export const MODELS = [['hegemony', ship(spine, head, lifts4, claws, works)], ['compact', ship(twins, fans, roof)]]
+export const MODELS = [['hegemony', ship(spine, head, lifts4, claws, works)], ['compact', ship(twins, fans, roof, yoke)]]
   .map(([side, draw]) => ({ name: `lifter ${side}`, draw, unit: UNIT, origin: true, palette: DROPSHIP_PAINTS[side], travel: { act: [0, 1], spin: [0, 1] } }));

@@ -60,10 +60,10 @@ SCENES.wave = { field: [900, 480], draw() {
   for (let i = 0; i < 5; i++) { const a = on(392, -66 + i, 14), b = on(190 + r() * 60, -80 + r() * 150, 4), t = [0.2, 0.31, 0.36, 0.58, 0.8][i], at = (q) => { const p = a.clone().lerp(b, q); p.y += 260 * q * (1 - q); return p; }; for (let k = 0; k < 14; k++) puff(at((t * k) / 14), 3 + (1 - k / 14) * 5, [0.72, 0.7, 0.68], 0.4); puff(at(t), 4, [0.6, 1.4, 3], 1, true); }
   bank(440, 0, 330, 20, [0.52, 0.4, 0.28], 0.16); bank(480, -130, 200, 24, [0.52, 0.4, 0.28], 0.14);
   // Behind it: one down with its load driving off, one settling on its jets, one on its glide; two of their fliers with them.
-  put('lander compact', 450, -66, { up: 20, scale: 4, way: PI + 0.2, state: { act: 1 } }); come('cannon', 408, -76, 0.2, 0, null); come('quick', 402, -48, 0.1, 0, null);
-  put('lander compact', 470, 74, { up: 30, scale: 4, way: PI - 0.15, state: { act: 0.6 } }); for (const [a, b] of [[-14, -14], [-14, 14], [14, -14], [14, 14]]) { trail(on(470 + a * 2, 74 + b * 2.4, 22), on(470 + a * 2, 74 + b * 2.4, 3), 10, [0.5, 1.1, 2.2], 0.5, 0, 9); }
+  put('lander compact', 450, -66, { up: 20, way: PI + 0.2, state: { act: 1 } }); come('cannon', 408, -76, 0.2, 0, null); come('quick', 402, -48, 0.1, 0, null);
+  put('lander compact', 470, 74, { up: 30, way: PI - 0.15, state: { act: 0.6 } }); for (const [a, b] of [[-14, -14], [-14, 14], [14, -14], [14, 14]]) { trail(on(470 + a * 2, 74 + b * 2.4, 22), on(470 + a * 2, 74 + b * 2.4, 3), 10, [0.5, 1.1, 2.2], 0.5, 0, 9); }
   for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 20 + r() * 46; puff(on(456 + Math.cos(a) * d * 1.3, 74 + Math.sin(a) * d, 5 + r() * 9), 20 + r() * 22, [0.56, 0.43, 0.3], 0.34); }
-  put('lander compact', 640, -6, { up: 66, scale: 4, way: PI + 0.1, state: { act: 0, burn: 14 } }); wingOf('dart compact', 620, -90, 120, { way: PI + 0.1 }); wingOf('dart compact', 640, 60, 132, { way: PI - 0.1, roll: 0.3 });
+  put('lander compact', 640, -6, { up: 66, way: PI + 0.1, state: { act: 0, burn: 14 } }); wingOf('dart compact', 620, -90, 120, { way: PI + 0.1 }); wingOf('dart compact', 640, 60, 132, { way: PI - 0.1, roll: 0.3 });
   wingOf('strafer compact', 300, 130, 74, { way: PI + 0.4, roll: 0.4, pitch: -0.12 }); wingOf('dart hegemony', 260, 150, 82, { way: PI * 1.75, roll: 0.6 }); burstOf(on(268, 144, 82), on(298, 131, 75), ORANGE, 5, 0.5, [0.1, 0.9], 3);
   for (const [u, v, s, t] of [[236, -78, 1, 0.35], [244, 22, 0.8, 0.5], [286, 30, 1.2, 0.3], [232, 104, 1, 0.4], [290, -120, 1.1, 0.5]]) spout(u, v, s, t);
   for (const [u, v, up] of [[330, 40, 96], [360, -30, 120], [420, 90, 128]]) burst(u, v, up, 12); burstOf(on(204, -58, 9), on(330, 40, 96), ORANGE, 7, 0.6, [0.05, 0.95], 6);
@@ -72,7 +72,7 @@ SCENES.wave = { field: [900, 480], draw() {
 } };
 
 for (const [name, what, r] of [['light', 'light', 18], ['heavy', 'heavy', 18]]) SCENES[`compact ${name}`] = view(`pale ${what}`, r);
-for (const what of ['cannon', 'quick', 'rack']) SCENES[`compact with ${what}`] = view(`pale ${what}`, 12.5);
+for (const what of ['cannon', 'quick', 'siege', 'rack']) SCENES[`compact with ${what}`] = view(`pale ${what}`, 14);
 SCENES['compact with wall'] = { field: [560, 330], draw() { put('pale wall', 330, 0, { way: PI - 0.5, tilts: true, state: { act: 1, ...guns() } }); sheet(330, 0, -1, [0.35, 0.85, 1.9], 34, 22); return { eye: [262, -26, 36], look: [324, 1, 8], fov: 30, clear: true, over: true }; } };
 // ---------- the Compact's command crawler, three shapes ----------
 SCENES['crawlers'] = { field: [620, 420], draw() {
@@ -80,7 +80,7 @@ SCENES['crawlers'] = { field: [620, 420], draw() {
   return { eye: [-60, 0, 170], look: [326, -10, 6], fov: 24, clear: true, over: true };
 } };
 SCENES['crawler at work'] = crawler('compact', 'pale crawler A', 'pale cannon', 'pale quick', 'pale wall', [0.35, 0.85, 1.9], BLUE);
-SCENES['iron crawler high'] = view('hegemony crawler', 48, { up: 0.42, lift: 0.34, state: { turretYaw: 0.12, turretPitch: 0.2 } });
+SCENES['iron crawler high'] = view('hegemony crawler', 56, { up: 0.42, lift: 0.24, state: { turretYaw: 0.12, turretPitch: 0.2 } });
 for (const id of 'ABC') {
   SCENES[`crawler ${id} high`] = view(`pale crawler ${id}`, 44, { up: 0.5, lift: 0.1, state: { turretYaw: 0.12, turretPitch: 0.1 } });
   SCENES[`crawler ${id} low`] = view(`pale crawler ${id}`, 38, { up: 0.17, way: 0.95, lift: 0.3, state: { turretYaw: 0.12, turretPitch: 0.12 } });

@@ -75,6 +75,17 @@ export function quick(k, e, z = RING) {
     });
   });
 }
+/** The siege gun: a broad square barrel in three collars of light that lifts as it is made ready (`act`), on a low cradle open behind. */
+function siege(k, e) {
+  const b = bench(k), { box, bl, move, pair, rod, drum, vent } = b, y = 4.9 + e, Z = RING + 1.6;
+  drum([0, 0], [[y - 1.6, 2.2, 2.2, 'metal'], [y - 0.9, 2.6, 2.6, 'body'], [y - 0.6, 2.2, 2.2, 'dark']], { seg: 18, both: false, stand: [0, RING] });
+  pair((s) => slab(b, [[Z - 3.4, y - 0.9], [Z - 1.4, y + 1.7], [Z + 1.6, y + 1.7], [Z + 3.0, y - 0.9]], s * 1.8, s * 2.7, { paint: 'patch', ends: ['body', 'body'] })); rod([1.7, y + 0.6, Z], [2.95, y + 0.6, Z], 0.8, { both: true, seg: 12, paint: 'accent' });
+  move([0, y + 0.6, Z], posed((turn, _, s) => { turn[0] = 0.12 + 0.55 * ease(s.act); }), () => {
+    box([3.0, 2.7, 5.4], [0, y + 0.6, Z + 0.4], { both: false, cut: 0.6, tail: [0.8, 0.8] }); vent([1.8, 1.4], [0, y + 0.6, Z + 3.14], { rot: [0, Math.PI, 0], slats: 3, frame: 'metal' }); box([3.3, 0.6, 2.4], [0, y + 2.0, Z + 0.6], { both: false, paint: 'accent', cut: 0.2 });
+    box([2.0, 2.0, 11.4], [0, y + 0.6, Z - 7.6], { both: false, cut: 0.5 }); bl([2.1, 0.5, 9.6], [0, y + 0.6, Z - 7.4], { paint: 'vein', both: false });
+    for (const q of [-3.6, -6.4, -9.2, -12.6]) box([2.9, 2.9, 1.1], [0, y + 0.6, Z + q], { both: false, paint: q < -12 ? 'accent' : 'dark', cut: 0.6 }); box([1.4, 1.4, 0.3], [0, y + 0.6, Z - 13.3], { both: false, paint: 'vein', cut: 0.2 });
+  });
+}
 /** The rack: the Hegemony's twelve rockets in a smooth case that stands up over the stern (`act`). */
 function rack(k, e) {
   const b = bench(k), { box, bl, move, pair, rod, drum, vent } = b, y = 5.7 + e, Z = RING + 1.2;
@@ -105,7 +116,7 @@ function wallArms(k, e) {
   });
   hose([[2.6, y - 1.8, -1.2], [3.3, y - 0.7, -2.2], [3.6, y - 0.6, -3.4]], 0.2, { paint: 'metal' });
 }
-const MOUNTS = { cannon: [cannon, LIGHT], rack: [rack, LIGHT], quick: [quick, LIGHT], wall: [wallArms, HEAVY] };
+const MOUNTS = { cannon: [cannon, LIGHT], rack: [rack, LIGHT], quick: [quick, LIGHT], siege: [siege, LIGHT], wall: [wallArms, HEAVY] };
 
 const DRAWN = {};
 for (const [size, S] of [['light', LIGHT], ['heavy', HEAVY]]) DRAWN[`pale ${size}`] = (k) => shield(k, S);
