@@ -5248,7 +5248,7 @@ export const SCENARIOS = {
         for (let i = 0; i < 20; i++) { f.position.set(900, 320, 900); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
         f.position.set(900, 320, 900); c.position.set(${eye}); c.up.set(0, 1, 0); c.lookAt(${at}); c.fov = ${fov}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot }];
       const FAR = { strip: ['262, 205, 274', '318, 187, 267', 66], up60: ['420, 260, 330', '0, 235, 60', 62], up150: ['260, 350, 520', '0, 215, 60', 62], up400: ['200, 600, 450', '0, 200, 60', 62], city: ['234, 410, 354', '0, 245, 20', 48] };
-      const NEAR = { lift: ['-190, 230, 420', '-60, 170, 350', 55], ferry: ['40, 232, 500', '-60, 200, 420', 50], carts: ['178, 250, 128', '90, 200, 88', 55], crew: ['30, 206, 322', '4, 199, 306', 40], tug: ['-60, 226, 384', '-60, 197, 341', 45] };
+      const NEAR = { lift: ['-190, 230, 420', '-60, 170, 350', 55], freight: ['40, 232, 500', '-60, 200, 420', 50], carts: ['178, 250, 128', '90, 200, 88', 55], crew: ['30, 206, 322', '4, 199, 306', 40], tug: ['-60, 226, 384', '-60, 197, 341', 45] };
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('full'),
         ...[['day', 12], ['dusk', 18.9], ['night', 23]].flatMap(([name, hour]) => [...Object.entries(FAR).flatMap(([k, at]) => [1, 2, 3, 4].flatMap((n) => from(`${name}-${k}-${n}`, hour, ...at, n > 1 ? 6 : 0))), ...Object.entries(NEAR).flatMap(([k, at]) => from(`${name}-${k}`, hour, ...at))]),
