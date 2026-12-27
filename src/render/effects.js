@@ -79,6 +79,8 @@ const LOOKS = {
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
   turret: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // a mirror plate turns one back
+  twinblue: { player: look(SHAPES.turret, WING_BOLT), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // the two guns' (sim/twoguns.js), each in its navy's light
+  twinamber: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) },
   barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
   thorn: { player: look(SHAPES.thorn, THORN), enemy: look(SHAPES.thorn, THORN), wing: look(SHAPES.thorn, THORN) },
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
@@ -129,6 +131,7 @@ const STREAM_DROPS = 4; // an acid stream's droplets a step…
 const STREAM_SPREAD = 0.012; // …within this (radians) of its line
 const _spray = new THREE.Vector3();
 const _side = new THREE.Vector3();
+const _low = new THREE.Vector3();
 const SHIELD_SPARK = new THREE.Color(0.5, 0.8, 1.6);
 const SHIELD_GLOW = new THREE.Color(0.35, 0.75, 1.6);
 const SMOKE = new THREE.Color(0.2, 0.18, 0.17);
@@ -711,6 +714,15 @@ export function createEffects(scene) {
         light.spawn(p, r * Math.cos(a) * v, z * v, r * Math.sin(a) * v, i % 12 ? FIRE[i % FIRE.length] : HOT[0], 9 + Math.random() * 12, seconds * 1.4, 0.5);
         if (i % 4 === 0) smoke.spawn(p, r * Math.cos(a) * v * 0.6, z * v * 0.6 + 5, r * Math.sin(a) * v * 0.6, SMOKES[i % SMOKES.length], 14, 1.6, 1.2, 0, 1.8);
       }
+    },
+    /** Fire poured from `p` onto the ground at height `low`, spreading `wide` as it falls: one gout of it, and now and then what it throws out along the ground. */
+    pourFire(p, low, wide) {
+      const fall = Math.max(10, p.y - low), t = 0.42, x = off(wide), z = off(wide), c = FIRE[2 + Math.floor(Math.random() * (FIRE.length - 2))], sz = 2.5 + Math.random() * 3;
+      for (let i = 0; i < 3; i++) light.spawn(_low.set(p.x, p.y - i * sz * 0.9, p.z), x, -fall / t, z, c, sz * (1 - 0.2 * i), t, 0);
+      if (Math.random() < 0.7) return;
+      _low.set(p.x + x * t, low + 3, p.z + z * t);
+      light.spawn(_low, off(70), 8 + Math.random() * 16, off(70), c, 5 + Math.random() * 4, 0.4, 2);
+      if (Math.random() < 0.5) smoke.spawn(_low, off(40), 16 + Math.random() * 14, off(40), SMOKES[Math.floor(Math.random() * SMOKES.length)], 12, 1.6, 1.2, 0, 1.8);
     },
     /** A smoke bomb bursting: a dull flash and splinters, inside the first of its smoke. */
     smokeBurst(p) {

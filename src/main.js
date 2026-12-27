@@ -476,6 +476,7 @@ function route(ev, cleared, arrivals) {
       if (ev.friendly || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
       else if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos));
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0, heard(ev.pos, WING_SHOT)); } // of a pack, one drone is heard
+      else if (ev.twin !== undefined) audio.twinShot(ev.twin);
       else if (ev.stolen) audio.stolenShot(ev.stolen === 'cannon');
       else if (ev.turret) audio.turretShot();
       else if (ev.weapon !== 'beamcarbine') audio[SOUND_OF[ev.weapon]](gunLevel(ev.weapon)); // the carbine's hum says it (see setCarbine)
@@ -732,6 +733,7 @@ function route(ev, cleared, arrivals) {
       if (ev.kind === 'nova') audio.nova(from(ev)); // a nova shield breaking
       else if (!ev.quiet) audio.explosion(ev.radius / (ev.kind === 'smoke' ? 30 : 15), heard(ev.pos));
       break;
+    case 'twinBlast': audio.twinBlast(); break;
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(ev.owner === 'player' ? gunLevel('mines') : 0, from(ev)); break; // a minelayer's are seen, not heard
     case 'mineArm': case 'mineWake': audio.mineArm(heard(ev.pos)); break; // one after you is then warned of where a missile is, as MINE
     case 'emp': audio.emp(ev.owner === 'player' ? gunLevel('emp') : 0, from(ev)); break;

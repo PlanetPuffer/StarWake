@@ -19,12 +19,13 @@ test('a reflector role carries its rule: a quarter taken, three fifths sent back
 
 test('reflectBolt turns a shot of your side into an enemy shot along a new direction at its own speed', () => {
   const pool = createProjectiles(4);
-  pool.spawn({ pos: new Vector3(0, 0, -50), vel: new Vector3(0, 0, -400), damage: 12, owner: 'wing', life: 0.2, radius: 0.6, kind: 'slug', pierce: 3, damageKind: 'kinetic', source: 7 });
+  pool.spawn({ pos: new Vector3(0, 0, -50), vel: new Vector3(0, 0, -400), damage: 12, owner: 'wing', life: 0.2, radius: 0.6, kind: 'slug', pierce: 3, damageKind: 'kinetic', source: 7, twin: 1 });
   let b;
   pool.forEachActive((s) => { b = s; });
   b.hits.push(99);
   const at = new Vector3(0, 0, -60), dir = new Vector3(0, 0.1, 1).normalize();
   reflectBolt(b, at, dir, RULE, 42);
+  assert.equal(b.twin, -1, 'one of the two guns\' marks nobody turned back');
   assert.ok(b.pos.equals(at) && b.prev.equals(at));
   assert.ok(b.vel.clone().normalize().distanceTo(dir) < 1e-12);
   assert.ok(Math.abs(b.vel.length() - 400) < 1e-9);

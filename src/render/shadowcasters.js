@@ -13,29 +13,35 @@ const TOGETHER = 220, SEEN = 1500; // the lines share one picture: a vehicle far
 
 const _f = new Vector3();
 
-/** The tower a walker `plan`ned so has over its hips, from the foot of its drums up to its `crest`: from what height in its body's frame to what, and its half width; null: without a crest it is a long low body. */
-function towerOf({ body = [], crest }) {
-  if (!crest) return null;
-  const drums = body.filter((s) => s.type === 'cylinder');
-  const wide = drums.reduce((sum, d) => sum + d.radius, 0) / drums.length;
-  return { from: Math.min(...drums.map((d) => d.center[1] - d.half)) + wide, to: crest - wide, wide };
+/**
+ * The line a walker `plan`ned so has for its body, in the body's own frame: along `axis` (0 its x, 1 up) from where to what, and its half width. A tower from the foot of its drums
+ * up to its `crest`; a bridge from one end to the other, as far as its `long`; null: neither, and it is a long low body between its hips.
+ */
+function lineOf({ body = [], crest, long }) {
+  if (crest) {
+    const drums = body.filter((s) => s.type === 'cylinder'), wide = drums.reduce((sum, d) => sum + d.radius, 0) / drums.length;
+    return { axis: 1, from: Math.min(...drums.map((d) => d.center[1] - d.half)) + wide, to: crest - wide, wide };
+  }
+  if (!long) return null;
+  const wide = body.reduce((sum, b) => sum + b.half[2], 0) / body.length;
+  return { axis: 0, from: wide - long, to: long - wide, wide };
 }
-const towers = new WeakMap(); // by plan
+const bodies = new WeakMap(); // by plan
 
 /**
- * The shadow lines of the great walker `it` (sim/walkerfight.js) written into `out`, as groundshade.js's `lines` reads them: its tower as it leans, or
- * its long body between its hips; and each leg's thigh and shin. How many.
+ * The shadow lines of the great walker `it` (sim/walkerfight.js) written into `out`, as groundshade.js's `lines` reads them: its tower or its bridge as it
+ * leans, or its long body between its hips; and each leg's thigh and shin. How many.
  */
 export function walkerLines({ gait: { legs, pos, m }, plan }, out) {
   const n = legs.length;
-  if (!towers.has(plan)) towers.set(plan, towerOf(plan));
-  const tower = towers.get(plan);
+  if (!bodies.has(plan)) bodies.set(plan, lineOf(plan));
+  const line = bodies.get(plan);
   let at = 0;
   for (let k = 0; k < 3; k++) {
-    out[k] = tower ? pos[k] + m[3 * k + 1] * tower.from : (legs[0].hip[k] + legs[1].hip[k]) / 2;
-    out[3 + k] = tower ? pos[k] + m[3 * k + 1] * tower.to : (legs[n - 2].hip[k] + legs[n - 1].hip[k]) / 2;
+    out[k] = line ? pos[k] + m[3 * k + line.axis] * line.from : (legs[0].hip[k] + legs[1].hip[k]) / 2;
+    out[3 + k] = line ? pos[k] + m[3 * k + line.axis] * line.to : (legs[n - 2].hip[k] + legs[n - 1].hip[k]) / 2;
   }
-  out[6] = tower ? tower.wide : plan.girth * BODY;
+  out[6] = line ? line.wide : plan.girth * BODY;
   out[7] = DARK;
   for (const { hip, knee, foot } of legs) {
     at += LINE;
