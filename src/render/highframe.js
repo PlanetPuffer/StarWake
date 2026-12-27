@@ -15,9 +15,10 @@ const SMALL = { format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' }, WHO
 // way through the bloom. Zero stays zero.
 const toNearest = (rgb) => `uintBitsToFloat( floatBitsToUint( ${rgb} ) + uvec3( 0x10000u, 0x10000u, 0x20000u ) )`;
 // What the scene is drawn with ends in three's change to its target's colours (colorspace_fragment), and only this frame's
-// are linear: Low's, the canvas's and the previews' are the screen's. The glows that leave it out are cut down: too little to see.
+// are linear: Low's, the canvas's and the previews' are the screen's (three's output pass, in the
+// older GLSL without these functions, takes the chunk in too). The glows that leave it out are cut down: too little to see.
 THREE.ShaderChunk.colorspace_pars_fragment = patch(THREE.ShaderChunk.colorspace_pars_fragment,
-  'vec4 LinearTransferOETF( in vec4 value ) {\n\treturn value;', `vec4 LinearTransferOETF( in vec4 value ) {\n\treturn vec4( ${toNearest('value.rgb')}, value.a );`, 'colour space');
+  'vec4 LinearTransferOETF( in vec4 value ) {\n\treturn value;', `vec4 LinearTransferOETF( in vec4 value ) {\n#if __VERSION__ >= 300\n\tvalue.rgb = ${toNearest('value.rgb')};\n#endif\n\treturn value;`, 'colour space');
 
 /** `material`, a whole screen's, writing the nearest step. */
 function nearest(material) {
