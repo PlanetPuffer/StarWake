@@ -156,3 +156,38 @@ test('at its work its beam goes over the horizon, and never at you', () => {
   assert.equal(w.mode, 'work');
   assert.ok(told(events, 'horizon').length >= 2);
 });
+
+test('its rockets never leave while its beam is about to cross, or crossing: what you turn from one for is not the other', () => {
+  const sim = gantry(), w = sim.walker, { attacks } = w, at = by(sim, 300, 0, 110);
+  sim.invincible = true;
+  w.takes(w.core, 'player');
+  let was = false, waited = 0, left = 0;
+  hold(sim, 60, () => at, (now) => {
+    if (attacks.lit.rockets > ATTACKS.rockets.warn) waited++;
+    for (const e of told(now, 'fired')) if (e.gun === 'rockets') { left++; if (attacks.rockets <= 0.1) assert.ok(!was, 'the first of them leaves with its beam gone by'); }
+    was = Boolean(attacks.sweep || attacks.lines[0]?.stopped);
+  });
+  assert.ok(left >= 30 && waited > 0, `${left} rockets, ${waited} steps waited`);
+});
+
+test('one who dives on at it, or climbs on away, is out of its beam without turning; one who drifts is not', () => {
+  const met = (rate) => {
+    const sim = gantry(), w = sim.walker, from = by(sim, 420, 0, 200), all = [];
+    sim.invincible = true;
+    w.takes(w.core, 'player');
+    let t = 0, last = null;
+    for (let i = 0; i < 40 / DT; i++) { // up and down between 80 and 320 over the ground at `rate`, as fast as told
+      t += DT;
+      const p = sim.player.flight, span = 240, k = ((t * rate) % (2 * span)) / span, up = k < 1 ? k : 2 - k;
+      p.position.set(from.x, from.y - 120 + up * span, from.z);
+      p.velocity.set(0, k < 1 ? rate : -rate, 0);
+      sim.step(DT, hold.still(sim));
+      sim.drainEvents();
+      const { sweep } = w.attacks;
+      if (sweep && sweep !== last) all.push(last = sweep);
+    }
+    return all.filter((s) => s !== w.attacks.sweep && s.met.includes(sim.player.id)).length / all.length;
+  };
+  assert.ok(met(3) >= 0.7, `drifting: ${met(3)}`);
+  assert.ok(met(30) <= 0.35, `climbing and diving: ${met(30)}`);
+});

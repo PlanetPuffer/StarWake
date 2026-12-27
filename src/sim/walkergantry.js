@@ -20,10 +20,10 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
  * - `sweep`: a thin line follows where it will begin, `arc` / 2 to one side of its mark and as high as it, and stops for the last `hold`; then the beam, `half` thick each way, crosses `arc`
- *   (radians) in `lasts`, rising and dipping after its mark no faster than `climbs` a second. For each knee gone, up to `more`, it comes back the other way, `again` after it last began, that line stopping for the last `stops`.
+ *   (radians) in `lasts`, laid for a mark that rises or dips no faster than `climbs` a second, and following it no faster: a real climb or dive, begun before or after the line stops, takes you out of it. For each knee gone, up to `more`, it comes back the other way, `again` after it last began, that line stopping for the last `stops`.
  * - `curtain`: for whoever is `near` its belly and under it: fire from all of the belly to the ground, `wide` each way across, for `lasts`.
  * - `missiles`: every walker's, light while its beam is there to reach you; that shot out, each hits as hard as `alone`.
- * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow.
+ * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow, and never while its beam is about to cross: lit, they wait.
  */
 export const GANTRY = {
   sweep: { to: 1500, rest: 2.8, warn: 2.5, hold: 1.9, arc: 1.3, lasts: 1.1, half: 6, climbs: 6, damage: 105, more: 2, again: 2.1, stops: 1.8 },
@@ -94,7 +94,9 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     l.t -= dt;
     if (!l.stopped && who) {
       hangs();
-      soon(who, Math.max(0, l.t) + S.lasts / 2);
+      const left = Math.max(0, l.t) + S.lasts / 2, { y } = who.flight.position;
+      soon(who, left);
+      _to.y = clamp(_to.y, y - S.climbs * left, y + S.climbs * left); // however you climb or dive, it is laid for no more than its own
       l.yaw = Math.atan2(-(_to.x - pivot.x), -(_to.z - pivot.z)) - (l.way * S.arc) / 2;
       l.pitch = Math.atan2(_to.y - pivot.y, hypot2(_to.x - pivot.x, _to.z - pivot.z));
     }
@@ -205,7 +207,7 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     const who = meant('rockets');
     lit.rockets += dt;
     attacks.rockets = 0;
-    if (lit.rockets < R.warn) return;
+    if (lit.rockets < R.warn || attacks.sweep || attacks.lines[0]?.stopped) return; // (they wait for its beam to have gone by)
     if (who) Object.assign(rack, { who, left: n, next: 0, at: new Vector3() });
     done('rockets', off(who?.flight ?? { position: w.body.flight.position }) / R.speed);
   }

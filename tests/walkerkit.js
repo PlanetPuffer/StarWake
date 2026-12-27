@@ -70,8 +70,8 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
   const way = (k) => (walker === 'gantry' && plan ? 1000 * k.dmg.hull / k.dmg.hullMax + dist(k) : held() ? k.flight.position.distanceTo(quiet) : dist(k));
   let foe = null, away = false, low = 1, woke = null, turn = null;
   const warned = []; // { name, at }: noticed, and answered from then on
-  /** When `name` is to be answered: at once, but the wheel as its guns stop rising with them, the flak as its ring is laid, and the crown's missiles as they leave it. */
-  const answered = (name) => { const T = w.attacks.table[name]; return name === 'wheel' ? T.warn - T.hold : name === 'salvo' || name === 'rockets' ? T.warn : name === 'flak' ? T.warn - T.lays : 0; };
+  /** When `name` is to be answered: at once, but the wheel as its guns stop rising with them, the flak as its ring is laid, and the crown's missiles as they leave it; the rockets when they are seen to go. */
+  const answered = (name) => { const T = w.attacks.table[name]; return name === 'wheel' ? T.warn - T.hold : name === 'salvo' ? T.warn : name === 'rockets' ? Infinity : name === 'flak' ? T.warn - T.lays : 0; };
   const dist = (e) => e.flight.position.distanceTo(f.position);
   /** The way out of `name`, into `flee`, and how long it is flown. */
   const answer = (name) => {
@@ -154,6 +154,7 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
     if (w.attacks.table.sweep && !stopped && w.attacks.lines[0]?.stopped && !w.core.ai.marks?.sweep?.on && rng.chance(notice)) warned.push({ name: 'sweep', at: sim.time + Math.min(late, w.attacks.table.sweep.hold) });
     const events = sim.drainEvents();
     see?.(sim, events);
+    if (events.some((e) => e.type === 'walker' && e.what === 'fired' && e.gun === 'rockets')) for (const o of warned) if (o.at === Infinity) o.at = sim.time + late;
     for (const e of events) if (e.type === 'playerHit') by.hits = (by.hits ?? 0) + 1;
     const now = p.dmg.hull + p.dmg.shield;
     if (now < hull) { const from = sim.hurtYou.at > sim.time - 2 * DT ? 'walker' : 'crash'; by[from] = (by[from] ?? 0) + hull - now; log?.(sim, hull - now, from); }
