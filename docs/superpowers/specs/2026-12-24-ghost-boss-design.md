@@ -544,4 +544,6 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
 - **Kept from it**: turn hard while it chases you, and its tank is too low as it runs. Pinned with a jump to make, it slips aside no more, or it would spend the boost on that every time.
 - **Rulings**: an engine gone leaves its tank smaller by the 13% it already costs, so it takes longer to have enough. The design had it lose the jump with its engines: but its pilots shoot all three off before or soon after the second
   phase begins, and then it never jumped at all. So with none left it may still jump, off a tank nearly full. A jump while it brakes is allowed.
-
+- **Measured** (`tests/tools/ghostjumps.mjs`, with the jump and without): a stock ship meets 1.4 to 1.5 jumps a fight and keeps it from as many (too little boost); average and good hands about 1.2 and 1.2; an upgraded ship, whose fight is over some 25 s after
+  the second phase begins, 0.4 to 1.2 gatherings, half of them broken by its fire. The design aimed at two to four. What holds it down is that it never jumps while it is soft, which it is for two thirds of the time it can be seen, and that in its last
+  phase the next dark mostly comes first. Letting that dark wait 2 s gave a tenth more jumps, but took the pilot who dodges past the limit of 15 hull a minute, so it does not. Fights are as long as before: a stock ship 95, 104 s at sectors 5, 8 (96, 109 without).
