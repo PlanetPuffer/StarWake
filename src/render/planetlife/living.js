@@ -29,11 +29,18 @@ export function body() {
       for (let i = 0; i + 1 < ps.length; i++) for (let k = 0; k < sides; k++) { const a = from[i] + k, c = from[i] + ((k + 1) % sides), d = from[i + 1] + k, e = from[i + 1] + ((k + 1) % sides); index.push(a, c, d, c, e, d); }
       for (const [i, turn] of [[0, 1], [ps.length - 1, 0]]) { const m = put(ps[i], hue(back, i), move(ps[i])); for (let k = 0; k < sides; k++) { const a = from[i] + k, c = from[i] + ((k + 1) % sides); index.push(...(turn ? [m, c, a] : [m, a, c])); } }
     },
-    /** A thin skin between two lines of as many points, the same from both sides; `back` and `under` its colours, `edge` the second line's. */
-    sheet(one, two, { back = 0x888888, under = back, edge = back, move = () => [0, 0, 0, 0] } = {}) {
-      for (const [face, tint] of [[1, back], [0, under]]) {
-        const a = one.map((p) => put(V(p), rgb(tint), move(V(p)))), b = two.map((p) => put(V(p), rgb(edge), move(V(p))));
+    /** A thin skin between two lines of as many points, the same from both sides; `back` and `under` its colours, `edge` the second line's (`rim`: its underside's, for a material that draws front faces alone). */
+    sheet(one, two, { back = 0x888888, under = back, edge = back, rim = edge, move = () => [0, 0, 0, 0] } = {}) {
+      for (const [face, tint, last] of [[1, back, edge], [0, under, rim]]) {
+        const a = one.map((p) => put(V(p), rgb(tint), move(V(p)))), b = two.map((p) => put(V(p), rgb(last), move(V(p))));
         for (let i = 0; i + 1 < a.length; i++) index.push(...(face ? [a[i], b[i], a[i + 1], a[i + 1], b[i], b[i + 1]] : [a[i], a[i + 1], b[i], a[i + 1], b[i + 1], b[i]]));
+      }
+    },
+    /** A box round (x, y, z), `w` by `h` by `d`, its `back` colour over its `belly`. */
+    box([x, y, z], [w, h, d], { back = 0x888888, belly = back, move = () => [0, 0, 0, 0] } = {}) {
+      for (let axis = 0; axis < 3; axis++) for (const s of [-1, 1]) {
+        const four = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => { const q = [0, 0, 0]; q[axis] = s; q[(axis + 1) % 3] = u; q[(axis + 2) % 3] = v; const p = V([x + (q[0] * w) / 2, y + (q[1] * h) / 2, z + (q[2] * d) / 2]); return put(p, rgb(q[1] > 0 ? back : belly), move(p)); });
+        index.push(...(s > 0 ? [four[0], four[1], four[2], four[0], four[2], four[3]] : [four[0], four[2], four[1], four[0], four[3], four[2]]));
       }
     },
     /** It, made 1 long along `axis` (0 across, 2 nose to tail), or with none as large as it was drawn. */
