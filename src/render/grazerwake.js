@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const WAKE = { from: 40, every: 0.015, out: 0.5, back: 1.3, drawn: 0.3, lift: [6, 24], size: 1.15, thick: 0.85 }; // below this height it raises dust, so often; from this far to a side of it and behind, in its radii; drawn along at this share of its speed, thrown up so fast at its slowest and fastest; how big a puff leaves the ground, in its radii, and how thick
 const SLOW = 25, FAST = 95;     // it raises least at the first speed and all it can at the second
-const SPRAY = [0xd4e4ec, 0x9fbccb], CINDER = [0xc4581e, 0x3c2a26];
+const SPRAY = [0xb9cfda, 0x8caaba], CINDER = [0xc4581e, 0x3c2a26];
 const PALE = new THREE.Color(0xfff4e6);
 const _at = new THREE.Vector3(), _tint = new THREE.Color();
 const pair = ([a, b]) => [new THREE.Color(a), new THREE.Color(b)];
@@ -15,7 +15,11 @@ const LIQUID = { lava: pair(CINDER), water: pair(SPRAY) };
 function shadesOf(terrain, own, x, z) {
   const liquid = terrain.liquidAt(x, z);
   if (liquid) return liquid.kind === 'lava' ? LIQUID.lava : LIQUID.water;
-  return (own.dust ??= [0.42, 0.12].map((k) => new THREE.Color(terrain.plan.ground[0]).lerp(PALE, k)));
+  if (!own.dust) {
+    const ground = new THREE.Color(terrain.plan.ground[0]), dark = 1 - ground.g; // snow is pale enough as it lies
+    own.dust = [0.45, 0.12].map((k) => ground.clone().lerp(PALE, k * dark).multiplyScalar(0.6 + 0.4 * dark));
+  }
+  return own.dust;
 }
 
 /** `entry`'s grazer this frame, `dt` on, over `terrain` (null: none): its next puffs, when they are due. */

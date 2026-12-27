@@ -1,9 +1,9 @@
-// The grazers over a planet's ground, flying themselves: a pair over dunes and over ice, one behind a ridge that comes up
-// over it, one popping up as you see it from your seat, one run for the hills with you behind it, one shot down from above.
+// The grazers over a planet's ground, flying themselves: a pair over dunes and over ice, one coming up over a ridge,
+// one coming in behind the ground and popping up as you see it from your seat, one turning hard with you behind it, one shot down from above.
 //
 //   npm run film -- planet-grazer <out> [--stills] [--only dunes,ice] [--seed 4242]
 //   npm run film -- planet-grazer <out> --stills --close yes     (no film: each navy's and the rogues' near by, their dust, one hurt)
-import { engage, f, inShip, planet, point, sim, steer, sw, tough, v } from '../kit.js';
+import { engage, f, inShip, planet, point, sim, slow, steer, sw, tough, v } from '../kit.js';
 
 const TURNS = 50, OUT = 480; // you go round this wide in so many seconds while the camera is with them
 const STEP = 1 / 20;         // while nobody looks, the game goes on by this much at a time
@@ -141,28 +141,37 @@ const overRidge = (words, biome, side, { seed, seconds = 8 }) => {
     at: () => at.clone(),
   };
 };
-/** From your seat, your nose brought round to one of them as it comes up, then on at it. */
+/** From your seat, your nose brought round to one of them that the ground hides as it comes in and not as its lamps light, then on at it. */
 const popsUp = (words, biome, side, { seed, seconds = 8 }) => {
   let one = null, way = null;
+  const rises = (track, k) => {
+    let unseen = 0, seen = 0;
+    for (let j = k - 40; j < k; j++) if (hidden(track[j].you, track[j].p)) unseen++;
+    for (let j = k + 6; j < k + 36; j++) if (track[j] && !hidden(track[j].you, track[j].p)) seen++;
+    const off = (n) => track[k + n].p.distanceTo(track[k + n].you);
+    return unseen > 10 && seen > 27 && off(3) < 100 && off(12) > 35 && track[k + 14].p.y > track[k + 14].you.y - 8 && track[k - 10].p.y > track[k - 10].you.y - 24;
+  };
   return {
     words, seconds, seat: true,
-    set() { ({ one } = before(biome, side, { seed, lead: 2.5, up: 45, good: (track, k) => { const a = track[k + 12]; return a.p.distanceTo(a.you) < 200 && !hidden(a.you, a.p); } })); },
+    set() { ({ one } = before(biome, side, { seed, lead: 2.5, up: 30, good: rises })); },
     fly(u, dt = 1 / 60) {
       alone();
+      slow(one.ai.charge > 0 ? 0.3 : 1); // (its lamps and its burst, slowed to be seen)
       const to = one.flight.position;
-      if (!way && one.ai.mode === 'graze') goRound(dt, 45);
+      if (!way && one.ai.mode === 'graze') goRound(dt, 30);
       else {
         way ??= to.clone().sub(f.position).normalize();
         if (to.clone().sub(f.position).dot(way) > 40) way.lerp(to.clone().sub(f.position).normalize(), 0.05).normalize();
-        f.velocity.copy(way).multiplyScalar(66);
+        f.velocity.copy(way).multiplyScalar(40);
         over(f.position, 26);
       }
       at = at ? at.lerp(way && to.clone().sub(f.position).dot(way) < 40 ? f.position.clone().addScaledVector(way, 200) : to, 0.12) : to.clone();
-      point(at);
+      const d = at.clone().sub(f.position), side = v(-d.z, 0, d.x).normalize(); // (a little to a side of it, to see it past the sight)
+      point(at.clone().addScaledVector(side, d.length() * 0.09));
     },
   };
 };
-/** From your seat, behind one that runs for the hills. */
+/** From your seat, behind one that turns hard to shake you off. */
 const runs = (words, biome, side, { seed, seconds = 7 }) => {
   let one = null;
   return {
@@ -230,9 +239,9 @@ export const SCENES = (options) => {
   return {
     dunes: withThem('Grazers. A pair, low over the dunes', 'desert', 'compact', { seed, seconds: 8, back: 30, up: 13, off: 26 }),
     ice: withThem('Their fans throw up what lies under them', 'ice', 'hegemony', { seed, seconds: 7, back: -34, up: 10, off: 16 }),
-    ridge: overRidge('They keep the hills between you and them, then come up over the top', 'desert', 'rogue', { seed: other, seconds: 6 }),
-    popup: popsUp('Lamps lit: 0.6 seconds to turn away. One burst, and it hangs there', 'ice', 'hegemony', { seed, seconds: 8 }),
-    runs: runs('Behind one? It runs for the nearest rise', 'desert', 'hegemony', { seed: other, seconds: 7 }),
+    ridge: overRidge('They hug the ground, up one side and down the other', 'desert', 'rogue', { seed: other, seconds: 6 }),
+    popup: popsUp('In behind a ridge, then up. Lamps lit (slowed): 0.6 seconds to turn away', 'desert', 'hegemony', { seed, seconds: 7 }),
+    runs: runs('Behind one? It turns hard round the nearest rise', 'desert', 'hegemony', { seed: other, seconds: 7 }),
     above: shotDown('Hit it from above', 'ocean', 'rogue', { seed: other, seconds: 9 }),
   };
 };

@@ -2,11 +2,12 @@
 // it pops up and fires, whom it goes for. That it never flies into a hill: grazerhills.test.js.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
 import { GRAZER } from '../src/sim/grazer.js';
 import { GRAZERS_FROM, GRAZER_TURNS } from '../src/sim/run.js';
 import { dangerous } from '../src/ui/hud.js';
+import { grazerWake } from '../src/render/grazerwake.js';
 import { raiderTell } from '../src/render/raidertells.js';
 import { flyPair } from './grazerkit.js';
 import { DT, controls } from './simkit.js';
@@ -231,4 +232,21 @@ test('where no ground has room for a pair the turn\'s strafer comes after all, a
   assert.equal(before.grazer ?? 0, 0);
   assert.ok(before.strafer > now.strafer, `${before.strafer} strafers, ${now.strafer} beside the pairs`);
   assert.ok(sum(now) <= sum(before) * 1.03, `${sum(now)} ships, ${sum(before)} without`);
+});
+
+test('its plume is the ground\'s own colour, thicker the faster and the lower it goes, and none once it has popped up', () => {
+  const sim = surfaceSim({ biome: 'desert', seed: 3 }), [e] = sim.spawnGroup('grazer'), p = e.flight.position, own = {}, { terrain } = sim;
+  const at = (gap, speed) => { // the thickness of its puffs, and their colours
+    const out = [], effects = { plume: (at_, x, z, lift, size, color, thick) => out.push([thick, color.clone()]) };
+    p.y = terrain.surfaceAt(p.x, p.z) + e.radius + gap;
+    e.flight.velocity.set(speed, 0, 0);
+    own.puff = 0;
+    grazerWake({ ship: e, own }, DT, terrain, effects);
+    return out;
+  };
+  const [low] = at(13, 90), [slow] = at(13, 45), [high] = at(34, 90);
+  assert.ok(low[0] > slow[0] * 1.5 && low[0] > high[0] * 1.5, `${low[0]}, ${slow[0]}, ${high[0]}`);
+  assert.equal(at(45, 90).length, 0);
+  const hue = (c) => c.getHSL({}).h, ground = new Color(terrain.plan.ground[0]);
+  for (let k = 0; k < 20; k++) for (const [, c] of at(13, 90)) assert.ok(Math.abs(hue(c) - hue(ground)) < 0.03, 'sand over sand');
 });
