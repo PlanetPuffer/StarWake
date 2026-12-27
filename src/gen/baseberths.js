@@ -4,11 +4,10 @@
 // end, rolls out and goes back to its place. Pure; the sim flies them (sim/baseships.js) and the scene stands them
 // (render/base/parked.js).
 import { Vector3 } from 'three';
-import { LEVEL, LOTS, PADS, STRIP, STRIP_DECK, topAt, wallAt } from './baseplan.js';
+import { LEVEL, LOTS, PADS, PAD_ASIDE, STRIP, STRIP_DECK, topAt, wallAt } from './baseplan.js';
 
 /** How many stand on the pads. */
 export const ON_PADS = 2 * PADS.length;
-const ASIDE = 5;               // half of how far apart the two on a pad stand
 const PAD_TOP = 1, UP = 1.2;   // a pad's deck over its ground; a standing ship's middle over what it stands on
 /** In and before the great Hangar, in its lot's own [across, up, out]: a row before it, one under its arch, three on the floor above. */
 const IN_HANGAR = [[-15, 3.4, 16.5], [-5, 3.4, 16.5], [5, 3.4, 16.5], [15, 3.4, 16.5], [0, 3.4, 5], [-8, 10.1, 5], [0, 10.1, 5], [8, 10.1, 5]];
@@ -30,7 +29,7 @@ const DOWN = 12; // the slowest one is taken on a way laid anew, its two ends' s
 export function berthOf(i, lots) {
   if (i < ON_PADS) {
     const [x, z] = PADS[i % PADS.length];
-    return { at: [x + (i < PADS.length ? -ASIDE : ASIDE), topAt(x, z) + PAD_TOP + UP, z], yaw: STRIPWARD };
+    return { at: [x + (i < PADS.length ? -PAD_ASIDE : PAD_ASIDE), topAt(x, z) + PAD_TOP + UP, z], yaw: STRIPWARD };
   }
   const [id, hangar] = Object.entries(lots).find(([, t]) => t.id === 'hangar') ?? [];
   const lot = LOTS.find((l) => l.id === id) ?? LOTS[4], [across, up, out] = (hangar && !hangar.broken ? IN_HANGAR : BEFORE_HANGAR)[i - ON_PADS];

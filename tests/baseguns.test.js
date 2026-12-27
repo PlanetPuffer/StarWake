@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { DT, controls } from './simkit.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
-import { DEFENCES, ZONES } from '../src/sim/base.js';
-import { BASTION, DOME_REACH, LANDINGS, LEVEL, SPOTS, offWall } from '../src/gen/baseplan.js';
+import { DEFENCES, SPOT_AT, ZONES } from '../src/sim/base.js';
+import { ON_PADS, berthOf } from '../src/gen/baseberths.js';
+import { BASTION, DOME_REACH, LANDINGS, LEVEL, SPOTS, WAYS, offWall } from '../src/gen/baseplan.js';
 import { BASE_REPAIR, REPAIR } from '../src/sim/groundcrew.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { BASE_FIRE, FLAK_GROUND, GUNS, LAY_MOST, LEVEL_FIRE, LEVEL_HULL, SIEGE, SPOTTED_FIRE, SPOTTED_FOR, foeOf } from '../src/sim/baseguns.js';
 
-/** The first spot a defence of `id` may stand on, clear of where the tests put the rest. */
-const spotFor = (id) => ({ wall: 'w4', inside: 'i4', outside: 'o2', strip: 's2' })[Object.keys(ZONES).find((z) => ZONES[z].includes(id))];
+/** The spot these tests stand a defence of `id` on, clear of where they put the rest. */
+const spotFor = (id) => ({ fieldgun: 'w4', pointdef: 'w4', beamtower: 'w4', rocketcarrier: 'o2' })[id] ?? 'i4';
 const gunAt = (sim, at) => sim.baseFight.guns.guns.find((g) => g.at === at).ship;
 const layers = (s) => s.dmg.hull + s.dmg.shield + s.dmg.flesh;
 
@@ -471,4 +472,57 @@ test('a siege mortar shells a squad where the most of it stands, and hurts all o
   const lost = squad.map((e) => 1e6 - e.dmg.hull);
   assert.ok(lost.every((l) => l > SIEGE.damage * BASE_FIRE * sim.difficulty.hull), `each of the squad: ${lost.map(Math.round)}`);
   assert.equal(lone.ship.dmg.hull, 1e6);
+});
+
+// ---------- every gun in every place ----------
+
+/** Where the attack stands: before the wall on every way, on the landing grounds and at the tower's foot; and over the grounds, what flies. */
+const STOPS = [...WAYS.map((w) => [`way ${w.section}`, ...w.points[w.breach - 1]]), ...LANDINGS.map((l) => [l.id, l.x, l.z]), ['foot east', 135, 57], ['foot north', -15, -141], ['foot west', -141, -3]];
+const OVER = LANDINGS.map((l) => [`over ${l.id}`, l.x, l.z]);
+/** A field gun's shot meets the tower's side where the straight line to its foe just passes it; from the third bastion its barrel does not come down so far; and a beam is straight, over whatever ground. */
+const MISSES = ['fieldgun i3 foot west', 'fieldgun i6 foot west', 'fieldgun w3 way 2', 'beamtower s1 west'];
+/** Gun `id` alone at spot `at`: whom of those it takes, and whether it hurt them within 14 s. */
+function reachOf(id, at) {
+  const sim = baseSim({ quiet: true, base: baseWith({ [at]: id }, { free: false, wall: 3 }) }), gun = gunAt(sim, at), g = GUNS[id], you = { ship: sim.player, at: new Vector3(0, 900, 0) }, out = [];
+  for (const [list, air] of [[STOPS, false], [OVER, true]]) for (const [name, x, z] of air ? (g.air ? list : []) : g.ground ? list : []) {
+    const foe = foeAt(sim, 'hegemony', air, x, z);
+    if (foe.at.distanceTo(gun.flight.position) < (air ? g.reach : g.low ?? g.reach) - 5) {
+      gun.ai.quarry = null;
+      run(sim, [foe, you], 1.2);
+      const took = gun.ai.quarry === foe.ship;
+      for (let t = 0; took && t < 14 && foe.ship.dmg.hull === 1e6; t += 0.2) run(sim, [foe, you], 0.2);
+      out.push({ name: `${id} ${at} ${name}`, took, hit: foe.ship.dmg.hull < 1e6 });
+    }
+    foe.ship.alive = false;
+    run(sim, [you], 1.5);
+  }
+  return out;
+}
+
+test('every gun, from every spot it may stand on, hits whom it takes: over the ground between, and never at the tower', () => {
+  const missed = [], idle = [];
+  for (const id of Object.keys(GUNS)) for (const { id: at, zone } of SPOTS.filter((s) => ZONES[s.zone].includes(id))) {
+    const all = reachOf(id, at), took = all.filter((r) => r.took);
+    missed.push(...took.filter((r) => !r.hit).map((r) => r.name));
+    if (all.length > 0 && took.length === 0) idle.push(`${id} ${at}`);
+    if (['fieldgun', 'rocketcarrier'].includes(id) && zone === 'strip') assert.ok(took.length > 0, `${id} ${at} takes some of ${all.length}`);
+  }
+  assert.deepEqual([missed, idle], [MISSES, []]);
+});
+
+test('nothing of yours drives through the ships on their pads, and a rig still gets by between them', () => {
+  for (const [id, at] of [['repairrig', 's1'], ['repairrig', 's2'], ['rocketcarrier', 's1'], ['rocketcarrier', 's2']]) {
+    const sim = baseSim({ quiet: true, base: baseWith({ [at]: id, s4: 'fieldgun', s3: id === 'repairrig' ? 'fieldgun' : 'flak' }, { free: false }) }), gun = gunAt(sim, at), hurt = gunAt(sim, 's3');
+    if (id === 'repairrig') hurt.dmg.hull = hurt.dmg.hullMax * 0.5;
+    const foe = foeAt(sim, 'hegemony', false, ...(SPOT_AT[at].x < -100 ? WAYS[7] : WAYS[0]).points[1]), from = gun.flight.position.clone();
+    let near = Infinity, went = 0;
+    run(sim, [foe, { ship: sim.player, at: new Vector3(0, 900, 0) }], 40, () => {
+      const { x, z } = gun.flight.position;
+      went = Math.max(went, gun.flight.position.distanceTo(from));
+      for (let i = 0; i < ON_PADS; i++) { const [px, , pz] = berthOf(i, {}).at; near = Math.min(near, Math.hypot(x - px, z - pz)); }
+    });
+    assert.ok(went > 8, `the ${id} at ${at} drives: ${went}`);
+    assert.ok(near > 11, `the ${id} at ${at} comes within ${near} of a ship`);
+    if (id === 'repairrig') assert.ok(hurt.dmg.hull > hurt.dmg.hullMax * 0.6, `from ${at} it mends the gun at s3`);
+  }
 });

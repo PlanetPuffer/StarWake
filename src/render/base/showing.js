@@ -45,7 +45,7 @@ export const BASE_STATES = Object.freeze({
   ships0: { ...FULL, ships: [] }, ships8: { ...FULL, ships: fleet(8) }, shipsburnt: { ...FULL, ships: fleet(16, 1, 4, 11) },
   // Attacked (sim/basefight.js), with what a pilot some ten runs in has bought: `fight`, its defences the fight's own to draw.
   fight: {
-    ships: [],
+    store: [], ships: [],
     lots: lots({ homes: 2, power: 1, hangar: 1, workshop: 2, radar: 1, builders: 1 }), walls: walls([2, 2, 2, 2, 2, 2, 2, 2]), tower: {}, fight: true,
     spots: spots(['generator', 'smokegun', 'mortar', null, 'battery', 'repairrig', 'flakbattery'], ['flak', 'fieldgun', 'pointdef', 'fieldgun', 'beamtower', null, 'fieldgun', 'flak'], ['popup', null, 'rocketcarrier', null, 'fieldgun'], ['flak', 'flak', 'flak', null]),
   },

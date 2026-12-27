@@ -118,8 +118,9 @@ export const LOTS = Object.freeze([[-48, 0.73], [-22, 0.71], [4, 0.7], [30, 0.72
 /** Half a lot, across and along its front: the largest building's stand (the Hangar's); and half of what fills the town. */
 export const LOT_HALF = Object.freeze([27, 22]);
 export const FILL_HALF = Object.freeze({ houses: [16, 13], greenhouse: [12, 15], market: [17, 12], garden: [16, 16] });
-/** The four pads by the strip where the base's own ships stand: [x, z]. */
+/** The four pads by the strip where the base's own ships stand, two on each: [x, z]; and half of how far apart those two are. */
 export const PADS = Object.freeze([[-98, 306], [6, 306], [-98, 332], [6, 332]]);
+export const PAD_ASIDE = 5;
 /** What the town fills itself with between them, and from how many levels of building owned. */
 export const FILL = Object.freeze([[174, 0.72, 'houses', 0], [274.5, 0.7, 'greenhouse', 6], [123, 0.73, 'market', 3], [199.5, 0.72, 'garden', 4], [43.5, 0.86, 'houses', 0], [298.5, 0.78, 'houses', 7], [-9, 0.86, 'garden', 9], [224.5, 0.74, 'greenhouse', 11], [-35, 0.88, 'houses', 14], [249.5, 0.76, 'market', 17], [147.5, 0.88, 'houses', 20]]
   .map(([d, k, what, from]) => { const [x, z] = inYard(d, k); return Object.freeze({ x, z, yaw: Math.atan2(x, z), what, from }); }));
@@ -160,8 +161,8 @@ export function bare(x, z, w) {
   return offWall(x, z) > 13 + w && !onWay(x, z, LANE + w);
 }
 
-const SHUT = Object.freeze([...WALL.map(([x, z]) => [x, z, 22]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 20])]);
-/** Whether something `w` across the half that drives may be at (x, z): on the plateau, and not in the strip's cutting, the town, the wall or its banks, a lot or what fills the town. */
+const SHUT = Object.freeze([...WALL.map(([x, z]) => [x, z, 22]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 20]), ...PADS.flatMap(([x, z]) => [[x - PAD_ASIDE, z, 7], [x + PAD_ASIDE, z, 7]])]); // (round each ship on a pad, no more: between the pads is the one way along the strip)
+/** Whether something `w` across the half that drives may be at (x, z): on the plateau, and not in the strip's cutting, the town, the wall or its banks, a lot, what fills the town or a ship's place on a pad. */
 export function drivable(x, z, w) {
   if ((x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) || x * x + z * z < (TOWN_FOOT + w) ** 2) return false;
   for (const [p, q, r] of SHUT) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;

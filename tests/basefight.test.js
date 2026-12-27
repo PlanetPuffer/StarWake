@@ -318,6 +318,6 @@ test('a defence added for a measure stands where the shop would let it: on the w
     assert.equal(added.length, 3);
     assert.equal(baseSim({ base: more, quiet: true }).baseFight.guns.guns.length, 5, `${id}: all of them stand`);
   }
-  assert.throws(() => withMore(BASES.start, 'beamtower', 1), /no room/);
+  assert.throws(() => withMore(BASES.start, 'generator', 9), /no room/);
   assert.deepEqual(Object.keys(withMore(BASES.start, 'fieldgun', 3).spots).filter((at) => at.startsWith('w')), []);
 });
