@@ -1243,7 +1243,7 @@ on, right?"
   place, is mended there with sparks off it, and goes up again. With a Medical bay one shot down flies again, once.
 - **They are there for what flies.** *(Ruling)* A dropship or vehicle takes a hundredth of their fire (`SHIP_ON_FORCE`), and no more when you have hit it: with the guns' own share, eight ships
   swarmed whatever the pilot shot at and left him 35 to 38% of the force, under his floor of 40. A flier takes 0.15 of a wingman's (`BASE_SHIP_FIRE`; 0.75 was the plan's).
-- **What they are worth to a base nobody flies for is the tower.** Without them a dropship whose squad is gone, circling over the town, took three quarters of its hull (0.74 a fight at 8 and at 12);
+- **What they are worth to a base nobody flies for is the tower.** Without them a dropship whose squad is gone, circling over the town, took three quarters of its hull (0.74 a fight at 8 and at 12, 6 fights each);
   with them, under a quarter (0.22): it takes whatever is nearest, and eight ships about it were nearer. So one of those bought counts as 1.25 times as far off to it (`PRESS_SHY`); one the Beacon
   brings, as the tower falls, as any ship. At 2 the base held 14 times of 24 at sector 8 where at 1 it held 21 or 22 (20 fights each).
 - **Everything built, nobody firing** (the owner's 18 to 20 of 24), over 96 fights at each sector, seeds 401 to 496: 21.0 of 24 at 8 and 19.3 at 12; without its ships 10.5 and 11.8 (10 to 14).
@@ -1275,7 +1275,7 @@ An average pilot behind a whole wall at I with the free two guns, 32 fights each
 | sector 8 | 18.0 | 19.5 | 21.8 | 23.3 | 19.5 |
 | sector 12 | 12.0 | 17.3 | 18.0 | 17.3 | 19.5 |
 
-The usual base, an average pilot, sectors 5, 8 and 12: all 48 won, the base does 19, 34 and 47% of the force (16 fights each).
+The usual base, an average pilot, sectors 5, 8 and 12: all 48 won, the base does 19, 34 and 47% of the force (16 fights each). *Open:* over the 24 fights of `tests/basebands.test.js` it does 36%, and 35 is the most it may.
 
 ### Day and night
 
