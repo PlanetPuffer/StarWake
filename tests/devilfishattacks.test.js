@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
+import { flyRay } from '../src/sim/devilfishflight.js';
 import { begin } from '../src/sim/devilfishmind.js';
 import { RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -98,6 +99,39 @@ test('an attack it gave up on it has not shown you', () => {
   const kit = ray({ at: SIDES[0] });
   attacked(kit, 'whip');
   assert.ok(kit.boss.ai.shown.has('whip'));
+});
+
+test('one shown to a wingman it has not shown you; and what it has not shown you it takes sooner, though it has given it up before', () => {
+  const kit = ray({ at: SIDES[0] }), mate = Object.create(kit.sim.player); // someone else, just where you are
+  attacked(kit, 'whip', { seconds: 6, watch({ act }) { act.who = act.mode === 'set' ? mate : act.who; } });
+  assert.ok(kit.boss.ai.last.includes('whip') && !kit.boss.ai.shown.has('whip'));
+  const taken = (unshown) => {
+    let n = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const { sim, boss } = ray({ stage: 3, seed }), { ai } = boss, all = Object.keys(RAY);
+      Object.assign(ai, { rest: 0, used: Object.fromEntries(all.map((what) => [what, -9])), shown: new Set(all.filter((what) => what !== unshown)) });
+      sim.step(DT, controls(sim));
+      if (ai.act?.what === 'cross') n++;
+    }
+    return n;
+  };
+  const seen = taken(null), fresh = taken('cross');
+  assert.ok(fresh > seen + 8, `${fresh} of 40 times, ${seen} once shown`);
+});
+
+test('with a wing off it comes about slower to that side of the way it flies, however far aside its face is', () => {
+  const turned = (lost) => { // flying on ahead (-z), its nose 1.2 rad to its left, it wants to go half way there
+    const { boss } = ray(), { flight: f, ai } = boss;
+    f.velocity.set(0, 0, -170);
+    f.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), 1.2);
+    Object.assign(ai.fly, { pace: 170, turn: 1, slip: 1, face: forwardOf(f.quaternion, new Vector3()) });
+    ai.fly.faced.copy(ai.fly.face);
+    ai.fly.way.set(-Math.sin(0.6), 0, -Math.cos(0.6));
+    ai.lost[lost] = true;
+    flyRay(boss, DT);
+    return Math.atan2(-f.velocity.x, -f.velocity.z);
+  };
+  assert.ok(Math.abs(turned('wingL') / turned('wingR') - 2 / 3) < 0.02, `${turned('wingL')} and ${turned('wingR')}`);
 });
 
 test('what it has not shown you yet in a fight comes sooner: every one of them, held in its last stage, in its first thirteen', () => {

@@ -175,8 +175,8 @@ showed me that I approved?"; "update the mechanic so it flies further out and do
 - **Its horns point at where you will be.** They were carried along the way it flew, your own pace in it, and passed over or under one who only circled it: a third of them met one who
   did nothing about it, and its first stage took 58 a minute on fresh seeds. Now its face is on that place as they come, and they meet it; over or under is the way out still. They begin 430 to 600 off (370 to 540 before),
   so that their sign is seen for longer. It waits for you to have it within 26 degrees of your nose, not 34.
-- **Going for the horns first pays.** Average hands on 48 seeds at sectors 8 and 12: 43 and 34 falls aiming at the horns while it has one, 36 and 25 aiming at its hull alone (`devilfishfight --aims`). What a part tears off stays 4%.
-- Figures, main's and now: average pilot's falls of 48 at sectors 5, 8, 10 and 12: 48, 48, 46, 41 and 48, 47, 46, 41; with a scatter gun 48, 48, 46, 41 and 48, 46, 46, 39; hull lost a minute by one who does
+- **Going for the horns first pays.** Average hands on 48 seeds at sectors 8 and 12: 43 and 36 falls aiming at the horns while it has one, 36 and 26 aiming at its hull alone (`devilfishfight --aims`). What a part tears off stays 4%.
+- Figures, main's and now: average pilot's falls of 48 at sectors 5, 8, 10 and 12: 48, 48, 46, 41 and 48, 47, 46, 41; with a scatter gun 48, 48, 46, 41 and 48, 45, 45, 39; hull lost a minute by one who does
   not dodge, on 80 fresh seeds: 124, 185 and 179 by stage (at least 60 each, 150 their mean); the ace, on the harness's seeds: 0, 4 and 4 (at most 10).
 - `node tests/tools/devilfishseen.mjs` measures what is seen, and `tests/devilfishseen.test.js` holds it: 85% or more of the signs of the ripple, drill, whip, cross, breach, noose, shears and great move read from the seat.
 - Still by nature: the horns, the breach and the great move fill the view as they land, and the noose is a ring round you. Over 20 seeds a stage and pilot, the signs of
