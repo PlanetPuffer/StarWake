@@ -124,12 +124,12 @@ export function sceneAt({ keys, eye, look = [0, 0, 0], fov = 50, words, seconds,
   return { things: stood({ ...of, state }, models), blasts: due, step: 1 / FPS, eye: going(eye), look: Array.isArray(look[0]) ? going(look) : look, fov, words };
 }
 
-const HEARD = 1.5; // seconds a burst is seen, at most
+const SEEN = 2.5; // seconds a burst is seen, at most
 /** A scene that moves its own things, `t` seconds in; `fresh`: a picture by itself, with the bursts of the moments before it. */
 export function playedAt({ play, events = [], words }, t, models = [], fresh = false) {
-  const { things, state, ...shot } = play(t), frame = Math.round(t * FPS);
-  const due = events.filter(([at]) => { const k = frame - Math.round(at * FPS); return k === 0 || (fresh && k > 0 && k < HEARD * FPS); }).map(([at, e]) => ({ ...e, ago: Math.max(0, t - at) }));
-  return { look: [0, 0, 0], fov: 50, ...shot, things: stood({ things, state }, models), effects: due, fresh, step: 1 / FPS, words };
+  const { things, model, state, ...shot } = play(t), frame = Math.round(t * FPS);
+  const due = events.filter(([at]) => { const k = frame - Math.round(at * FPS); return k === 0 || (fresh && k > 0 && k < SEEN * FPS); }).map(([at, e]) => ({ ...e, ago: Math.max(0, t - at) }));
+  return { look: [0, 0, 0], fov: 50, ...shot, things: stood({ things, model, state }, models), effects: due, fresh, step: 1 / FPS, words };
 }
 
 /** Three pictures of each scene of a finished model, a row to a scene. */

@@ -12,7 +12,7 @@ import { ease, mix } from './parts.js';
 
 const SIDES = ['compact', 'hegemony'], UNIT = 0.62;
 // The Starwake's own paint a side, the Hegemony's a step lighter: so small a thing is lost against the dark in it.
-const PAINT = { compact: starwakePalette('compact'), hegemony: { ...starwakePalette('hegemony'), body: 0x8b929d, accent: 0xdd8a2a, patch: 0x5f6773, dark: 0x2b3038, engine: 0xffd49a, glow: 0xffc873 } };
+const PAINT = { compact: starwakePalette('compact'), hegemony: { ...starwakePalette('hegemony'), body: 0xa4abb6, accent: 0xeb983c, patch: 0x77808c, dark: 0x3a414b, engine: 0xffd49a, glow: 0xffc873 } };
 // `wide`: how far in toward your ship a gun reaches from its middle; `mouth`: where its shots leave, from there.
 const PAIRS = [
   { id: 'halves', draw: [compactHalf, hegemonyHalf], wide: 0.1, mouth: [0.33 * UNIT, 0, -3.5 * UNIT] },
@@ -37,7 +37,7 @@ const seats = (pair) => ({ height: 236, shots: [seat(pair, 'wayfarer', 'From you
 /** A fight from your seat: three rogues ahead, each gun's shot on the one you shoot, and the blast among them. */
 function fight(pair, ship, { first = 0.6, eye = SEAT.eye, act } = {}) {
   const foe = (t) => [6 * Math.sin(0.5 * t - 0.7), 1.6 + Math.sin(0.8 * t), -46], near = (t) => [add(foe(t), [-6.5, 3.4, 2]), add(foe(t), [7, -1.6, -3])];
-  const how = { target: foe, shots: [[first, first + 2], [first + 0.55]], ...(act && { act }) }, shots = volley(pair, ship, how), gone = shots.hits[2], heart = foe(gone), last = blast(heart, gone);
+  const how = { target: foe, shots: [[first], [first + 0.6]], ...(act && { act }) }, shots = volley(pair, ship, how), gone = shots.hits[1], heart = foe(gone), last = blast(heart, gone);
   const events = [...shots.events, ...last.events, [gone + 0.34, { do: 'explosion', at: near(gone + 0.34)[0], size: 0.3 }], [gone + 0.42, { do: 'explosion', at: near(gone + 0.42)[1], size: 0.3 }], [gone + 0.02, { do: 'explosion', at: heart, size: 0.22 }]];
   return { events, gone, play: (t) => ({
     things: [...flown(pair, ship, t, how).things, { model: 'crosshair', at: add(foe(t), [0, 0, 6]) },
@@ -58,11 +58,11 @@ const flownOnly = (...args) => ({ things: flown(...args).things });
 /** Hard over one way and back, from your seat's side: they lean, and swing late. */
 const turning = (pair, ship, words) => ({ words, seconds: 4.6, play(t) {
   const yaw = (at) => 1.25 * (ease((at - 0.3) / 1.5) - 1.9 * ease((at - 2.1) / 1.9)), rate = (at) => (yaw(at + 0.05) - yaw(at - 0.05)) / 0.1;
-  const fly = (at) => ({ yaw: yaw(at), roll: 0.55 * rate(at), pitch: 0.06 * Math.abs(rate(at)) }), behind = { yaw: yaw(t - 0.22) }, long = ship === 'starwake' ? 1.3 : 1;
-  return { ...flownOnly(pair, ship, t, { fly, burn: 11 }), eye: turned([0, 3.4 * long, 10.4 * long], behind), look: turned([0, -4, -40], behind), fov: ship === 'starwake' ? 62 : 50 };
+  const fly = (at) => ({ yaw: yaw(at), roll: 0.36 * rate(at), pitch: 0.06 * Math.abs(rate(at)) }), behind = { yaw: yaw(t - 0.22) }, long = ship === 'starwake' ? 1.3 : 1;
+  return { ...flownOnly(pair, ship, t, { fly, burn: 11 }), eye: turned([0, 3.4 * long, 11.6 * long], behind), look: turned([0, -8, -40], behind), fov: ship === 'starwake' ? 62 : 50 };
 } });
 /** From your seat: each fires in turn, and the blast. */
-const battle = (pair, ship, words) => { const { play, events } = fight(pair, ship, { first: 0.9, eye: ship === 'starwake' ? BACK.eye : SEAT.eye }); return { words, seconds: 4.9, events, play: (t) => ({ ...play(t), look: [0, -2.4, -40], fov: ship === 'starwake' ? 66 : 54 }) }; };
+const battle = (pair, ship, words) => { const { play, events } = fight(pair, ship, { first: 0.9, eye: ship === 'starwake' ? BACK.eye : SEAT.eye }); return { words, seconds: 3.8, events, play: (t) => ({ ...play(t), look: [0, -2.4, -40], fov: ship === 'starwake' ? 66 : 54 }) }; };
 /** Close behind one gun (`i`) as it fires, lets its heat out, and folds; or, `join`, as the two become one behind you. */
 const shot = (pair, ship, words, i, { join = false } = {}) => {
   const far = () => [0, 3, -260], times = [[0.5], [0.5]], how = { target: far, shots: [i ? [] : times[0], i ? times[1] : []], act: (t) => 1 - (join ? 0 : ease((t - 2.1) / 0.8)), joined: (t) => (join ? ease((t - 1.9) / 1.3) : 0) }, { events, bolts } = volley(pair, ship, how);
@@ -72,7 +72,7 @@ const shot = (pair, ship, words, i, { join = false } = {}) => {
     return { ...flownOnly(pair, ship, t, how), bolts: bolts(t), eye: near.map((v, c) => mix(v, [3.4, 4.4, 9.6][c], u)), look: at.map((v, c) => mix(v + [0, 0, -0.9][c], [0, 1.1, 1.4][c], u)), fov: 44 };
   } };
 };
-const [HALVES, HAWKS, STARS] = PAIRS, shown = fight(HALVES, 'gunship');
+const [HALVES, HAWKS, STARS] = PAIRS, shown = fight(HAWKS, 'gunship');
 
 export const ROUND = {
   place: 'space',
@@ -81,10 +81,10 @@ export const ROUND = {
     { height: 250, shots: [
       { label: 'Joined: landing, or a jump', things: alone('halves', 0), eye: [-4.8, 2.4, -5.9], look: [0, 0.08, -0.3], fov: 34 },
       { label: 'Joined, from behind', things: alone('halves', 0), eye: [2.8, 2.3, 7.9], look: [0, 0, 0], fov: 34 }] },
-    large(HAWKS, 'B. Two hawks', 1.5), seats(HAWKS),
+    large(HAWKS, 'B. Two hawks (my pick)', 1.5), seats(HAWKS),
     large(STARS, 'C. Two turning stars', 1.5), seats(STARS),
     { title: 'Each fires in turn; when both have hit one enemy, the blast', height: 392, shots: [
-      still(shown, 1.22, 'Firing', { eye: [9.6, 2.9, 7.2], look: [1.6, 0.2, -7], fov: 46 }),
+      still(shown, 1.3, 'Firing', { eye: [9.6, 2.9, 7.2], look: [1.6, 0.2, -7], fov: 46 }),
       still(shown, shown.gone + 0.24, 'The blast', { fov: 44, look: [1, -4, -40] })] },
   ],
   scenes: [

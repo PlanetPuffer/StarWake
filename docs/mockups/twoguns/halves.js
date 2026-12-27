@@ -51,7 +51,7 @@ export function compactHalf(k, s) {
     tile(k, swoosh, { nu: 5, nv: 2, rise: 0.03, paint: 'accent' });
     line(k, swoosh, [0.02, 1], [0.98, 1], 0.12, { n: 5, rise: 0.05 });
     // Its back edge: three lapped plates, and the lamp at its tip.
-    for (let i = 0; i < 3; i++) tile(k, (u, v, off) => face(mix(0.1 + 0.24 * i, 0.31 + 0.24 * i, u), mix(0.8, 1.03, v), off), { rise: 0.03, lift: 0.07, paint: 'patch', edge: 'dark' });
+    for (let i = 0; i < 3; i++) tile(k, (u, v, off) => face(mix(0.1 + 0.24 * i, 0.31 + 0.24 * i, u), mix(0.8, 1.03, v), off), { rise: 0.03, lift: 0.05, paint: 'patch' });
     // Inside it, a rib and a lit channel, what you see of it from your seat.
     const within = (u, v, off) => face(mix(0.04, 0.9, u), mix(0.36, 0.62, v), off, -1);
     tile(k, within, { nu: 5, rise: 0.05, paint: 'accent' });
@@ -59,6 +59,8 @@ export function compactHalf(k, s) {
     // The strut to its hinge.
 brick(k, [0.36, 0.2, 1.05], [s * 1.47, up * 0.3, 0.78], 'metal', { nose: 0.6 });
   });
+  // The root both blades spring from, one curve with them across the hull's side.
+  blade(k, s, (t) => ({ ...path(1)(0), ...(({ at, out }) => ({ at: [at[0] - 0.07, at[1] + mix(-0.62, 0.42, t)], out }))(path(1)(0)), lead: -0.35, trail: 1.44, thick: 0.26 }), { ts: [0, 1], paint: (t, c, outer) => (outer && c > 0.3 && c < 0.8 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
   // The hinge itself, and the vent that lifts from its back after a shot.
   for (const up of [1, -1]) k.rod([s * 1.36, up * 0.3, 0.45], [s * 1.36, up * 0.3, 1.2], 0.12, { paint: 'dark', seg: 10 });
   for (const up of [1, -1]) vent(k, s, (u, v, off) => body.at(mix(0.1, 0.72, v), s * up * mix(-1.8, -0.3, u), off), up);

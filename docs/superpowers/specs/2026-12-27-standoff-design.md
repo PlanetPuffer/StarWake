@@ -90,19 +90,25 @@ ships we have no?")* So nothing goes on any hull. They are **two small guns that
 saved: one model each, for every ship. Pictures: `docs/mockups/twoguns/twoguns.jpg`
 (`npm run round -- docs/mockups/twoguns/design.js <out>`).
 
-**The look.** A (my pick), **one gun split into two halves**: the cut faces lie open to you with the charge burning inside. On a
-landing or a jump the halves join and ride behind you as one gun. B, the warships' own great guns made small: the least drawing, but
-the heaviest look. C, guns round a burning heart: the brightest from your seat, and the least like guns.
+**The look** (second round; the first was "not great"). Each gun is a small craft built round one great gun, one plainly Compact (white and
+blue, curves), one plainly Hegemony (dark and orange, slabs), with its own engine and a clear outline from behind, where you see it.
+- **A. One great gun, split in two:** each half a tall bow with its gun on the side towards you. To land or jump, the halves join into one ring.
+- **B. Two hawks (my pick):** the gun lies along the back of a small winged craft, one with drooped gull wings, one with armoured shoulders and
+  an engine at each end. The best outline from your seat, and placed highest of the three by all who ranked the pictures blind.
+- **C. Two turning stars:** the whole craft is the barrel, with a star of blades round its waist that turns a step with every shot.
 
-**Where they fly.** 1.3 past the wing tip on each side, 0.7 back, a little low: the ship's width is the only number that differs.
-The Switchblade counts as wide as it is open, so its blades never reach them. They ease onto their place, so they swing a little
-late as you turn. Nothing they do stands between you and the crosshair.
+All three move the same way: folded as you cruise, open in a fight; the barrel runs back, the breech and vents glow after each shot. About
+6,000 triangles a pair and 4 draws, for every ship.
+
+**Where they fly.** Just past each wing tip with a little clear air between, by the wing's back edge (`WING` in
+`docs/mockups/twoguns/flight.js`): only that place differs from ship to ship. The Switchblade counts as wide as it is open, so its blades never reach them. They ease onto their place, so they lean with you
+and swing a little late as you turn. Nothing they do stands between you and the crosshair.
 
 **Firing.** By themselves, at your target while you fire at it, led, within your gun's reach and 450 at most: one shot a second
 each, in turn. The barrel kicks back. They never pick a target of their own, and nothing you do needs a key.
 
-**The blast.** A gun's hit marks an enemy in its colour for 3 seconds. A hit by the other gun in that time sets off a blast of blue
-and orange, 20 wide each way, on it and whoever is near. One blast in 4 seconds at most. It never hurts you, your squad, or a ship
+**The blast.** A gun's hit marks an enemy in its colour for 3 seconds. A hit by the other gun in that time sets off a blast: a ring half
+blue, half orange, wound round itself as it grows, 20 wide each way, on it and whoever is near. One blast in 4 seconds at most. It never hurts you, your squad, or a ship
 that is not your enemy. A boss's shut parts and armour stop it as they stop any blast.
 
 **How strong.** The target: **about a tenth more harm done by an average pilot, blast included**, most of it from the blast. First

@@ -77,15 +77,16 @@ export function hegemonyStar(k, s) {
     blockMuzzle(k, s, [0, 0], -3.9, 0.76, 0.27);
   });
   // Shoulders of armour round the engine, behind the star, a lit joint between each and the hull.
-  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) k.box([x ? 0.12 : 0.6, y ? 0.12 : 0.6, 0.34], [x * 0.55, y * 0.55, 1.34], { ...NONE, paint: 'body', cut: 0.05 });
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) k.box([x ? 0.12 : 0.6, y ? 0.12 : 0.6, 0.34], [x * 0.54, y * 0.54, 1.36], { ...NONE, paint: 'accent', tail: [0.86, 0.86], cut: 0.05 });
   star(k, 4, Math.PI / 4, () => k.drum([0, 0], [[0.1, 0.5, 0.5, 'dark'], [0.1, 0.64, 0.64, 'patch'], [0.62, 0.64, 0.64, 'lamp'], [0.7, 0.64, 0.64, 'patch'], [1.08, 0.64, 0.64, 'dark'], [1.08, 0.5, 0.5, 'dark']], { ...NONE, ring: 'square' }), (a) => {
-    const d = [Math.sin(a), Math.cos(a)], path = (t) => { const r = mix(ROOT + 0.08, 2.1, t); return { at: [d[0] * r, d[1] * r], out: [-d[1], d[0]], lead: mix(-0.1, 1.05, t), trail: mix(1.22, 2.0, t), thick: mix(0.27, 0.13, t) }; };
-    const point = blade(k, 1, path, { ts: [0, 0.5, 1], section: SECTIONS.slab, paint: (t, c) => (c < 0.17 ? 'body' : 'patch'), ends: ['dark', 'accent'] });
+    const d = [Math.sin(a), Math.cos(a)], path = (t) => { const r = mix(ROOT + 0.08, 2.1, t); return { at: [d[0] * r, d[1] * r], out: [-d[1], d[0]], lead: mix(-0.3, 1.5, t), trail: mix(1.12, 2.25, t), thick: mix(0.28, 0.12, t) }; };
+    const point = blade(k, 1, path, { ts: [0, 0.5, 0.8, 1], section: SECTIONS.slab, paint: (t, c) => (t > 0.8 ? 'accent' : c < 0.17 ? 'body' : 'patch'), ends: ['dark', 'accent'] });
     for (const face of [1, -1]) {
-      const plate = (u, v, off) => point(mix(0.1, 0.93, u), mix(0.2, 0.86, v), off, face);
+// A steel plate, and orange laid on it that runs out of the body and narrows with the blade, louvres cut in its root.
+      const plate = (u, v, off) => point(mix(0.05, 0.76, u), mix(0.2, 0.87, v), off, face), mark = (u, v, off) => plate(mix(0.02, 0.96, u), mix(mix(0.14, 0.4, u), mix(0.86, 0.8, u), v), off);
       tile(k, plate, { rise: 0.05, paint: 'body', edge: 'metal' });
-      tile(k, (u, v, off) => plate(mix(0.22, 0.9, u), mix(0.16, 0.84, v), off), { low: 0.03, rise: 0.075, paint: 'accent' });
-      for (const u of [0.42, 0.56]) tile(k, (p, v, off) => plate(u + 0.05 * p, mix(0.3, 0.7, v), off), { low: 0.05, rise: 0.09, paint: 'dark' });
+      tile(k, mark, { low: 0.03, rise: 0.075, paint: 'accent' });
+      for (const u of [0.2, 0.32, 0.44]) tile(k, (p, v, off) => mark(u + 0.05 * p, mix(0.2, 0.75, v), off), { low: 0.05, rise: 0.09, paint: 'dark' });
     }
     line(k, (u, v, off) => point(u, v, off), [0.14, 0.99], [0.95, 0.99], 0.03, { rise: 0.012, low: -0.055 }); // its back edge lit
   });

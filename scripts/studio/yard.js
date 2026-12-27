@@ -26,12 +26,12 @@ const underfoot = (spot, yaw) => (x, z) => {
 const size = (name) => { const m = window.studio.made(name); return { x: m.size.x, y: m.size.y, z: m.size.z, grounded: m.model.ground !== undefined }; };
 
 /**
- * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, scale (one, or one an axis), state, on: the index of the one it rides in, `at` then
+ * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, roll, scale (one, or one an axis), state, on: the index of the one it rides in, `at` then
  * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
  * `words` ([title, line]) at its foot. `clear`: with no haze. `near` ([x, z], half): the sun's shadows drawn fine about there. `blasts` ([{ at, size }])
  * go off now, and all that have burn on by `step` seconds. `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in
- * that one's drawing. `bolts` ([{ at, way, kind, owner }]) are the game's own shots (effects.js boltShape), `rings` ([{ at, radius, color, light, from, sweep, turn }])
- * its thin rings, or the `sweep` of one from the angle `from`, square to `turn` (else to the camera). `effects` ([{ do, at, color, light, size, life, ago }])
+ * that one's drawing. `bolts` ([{ at, way, kind, owner }]) are the game's own shots (effects.js boltShape), `rings` ([{ at, radius, color, light, from, sweep, thick, turn }])
+ * its thin rings, or the `sweep` of one from the angle `from`, facing the camera, or turned by `turn` (three angles). `effects` ([{ do, at, color, light, size, life, ago }])
  * are its own bursts by name (BURSTS), going off now or `ago` seconds since; `fresh`: with nothing left over from the picture before.
  */
 function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0, clear = false, lights = [], bolts = [], rings = [], effects = [], fresh = false }, [w, h]) {
@@ -72,14 +72,14 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
   cam.clearViewOffset(); cam.position.copy(place.at(eye)); cam.up.set(0, 1, 0).applyQuaternion(place.turn); cam.lookAt(place.at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   const fx = starwake.view.effects, on = (dt) => { for (let left = dt; left > 1e-6; left -= 1 / 30) fx.update(Math.min(left, 1 / 30), gfx.renderer.domElement.height, cam); };
   if (fresh) on(4);
-  for (const b of blasts) fx.explosion(place.at(b.at), b.size);
   [...effects].sort((a, b) => (b.ago ?? 0) - (a.ago ?? 0)).forEach((e, i, all) => {
     BURSTS[e.do](fx, place.at(e.at), new THREE.Color(e.color ?? 0xffffff).multiplyScalar(e.light ?? 2), e);
     on((e.ago ?? 0) - (all[i + 1]?.ago ?? 0));
   });
-  if (step) fx.update(step, gfx.renderer.domElement.height, cam);
+  for (const b of blasts) fx.explosion(place.at(b.at), b.size);
+  if (step || effects.length) fx.update(step, gfx.renderer.domElement.height, cam);
   starwake.view.redraw();
-  if (bolts.length || shot.fired) fx.syncBolts({ max: bolts.length, forEachActive: (draw) => bolts.forEach((b, index) => { const at = place.at(b.at); draw({ kind: b.kind ?? 'bolt', owner: b.owner ?? 'player', pos: at, prev: at, vel: new THREE.Vector3(...b.way).applyQuaternion(place.turn), index, serial: index }); }) });
+  if (bolts.length || shot.fired) fx.syncBolts({ max: bolts.length, forEachActive: (draw) => bolts.forEach((b, index) => { const at = place.at(b.at); draw({ kind: b.kind ?? 'bolt', owner: b.owner ?? 'player', pos: at, prev: at, vel: new THREE.Vector3(...b.way).applyQuaternion(place.turn), index, serial: (shot.serial = (shot.serial ?? 0) + 1) }); }) });
   shot.fired = bolts.length > 0;
   hoops(rings, place, cam);
   // No haze: the fog pushed out past everything, not taken off (the ground's life needs it in its program, groundlife.js).

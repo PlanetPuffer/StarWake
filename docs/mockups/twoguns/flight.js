@@ -3,7 +3,7 @@
 import { Euler, Quaternion, Vector3 } from 'three';
 import { clamp, ease, mix } from './parts.js';
 
-const SIDES = ['compact', 'hegemony'], LIGHT = [0x4f9dff, 0xff8a2a], SHOT = [{ kind: 'turret', owner: 'wing' }, { kind: 'driver', owner: 'player' }];
+const SIDES = ['compact', 'hegemony'], LIGHT = [0x4f9dff, 0xff8a2a], SHOT = [{ kind: 'turret', owner: 'wing' }, { kind: 'turret', owner: 'player' }];
 // Half a ship's width, how far back of its middle its wing's end lies and how high a gun flies there, seen past the wing from your seat.
 const WING = { wayfarer: [2.41, 0.7, -0.1], gunship: [2.7, 0.7, -0.1], starwake: [7.75, 3.4, 0.8] }, APART = 0.75; // and the clear air between them
 const REACH = 10; // how far out the blast hurts
@@ -64,7 +64,7 @@ export function volley(pair, ship, how) {
  * the other way inside them, sparks of both and a white heart. `rings(t)` and `lights(t)` while it lasts; `events` its bursts.
  */
 export function blast(c, at, { reach = REACH } = {}) {
-  const LONG = 0.62, events = [[at, { do: 'flame', at: c, color: 0xffffff, light: 1.2, size: reach * 0.6, life: 0.12 }]];
+  const LONG = 0.62, events = [[at, { do: 'flame', at: c, color: 0xffffff, light: 0.8, size: reach * 0.36, life: 0.1 }]];
   LIGHT.forEach((color, i) => {
     const s = i ? 1 : -1;
     for (let n = 0; n < 5; n++) {
@@ -89,8 +89,8 @@ export function blast(c, at, { reach = REACH } = {}) {
   const lights = (t) => {
     const u = (t - at) / 0.5;
     if (u < 0 || u >= 1) return [];
-    const a = 1.1 * u * 0.62, k = (1 - u) ** 1.5, dim = (hex) => [16, 8, 0].reduce((sum, b) => sum + (Math.round(((hex >> b) & 255) * 0.62 * k) << b), 0);
-    return [...LIGHT.map((color, i) => { const s = i ? 1 : -1, d = reach * (0.18 + 0.3 * u); return { at: [c[0] + s * Math.cos(a) * d, c[1] + s * Math.sin(a) * d, c[2]], size: reach * (0.9 + 0.8 * u), color: dim(color) }; }), { at: c, size: reach * 0.42 * k, color: 0xffffff }];
+    const a = 1.1 * u * 0.62, k = (1 - u) ** 1.5, dim = (hex) => [16, 8, 0].reduce((sum, b) => sum + (Math.round(((hex >> b) & 255) * 0.42 * k) << b), 0);
+    return [...LIGHT.map((color, i) => { const s = i ? 1 : -1, d = reach * (0.18 + 0.3 * u); return { at: [c[0] + s * Math.cos(a) * d, c[1] + s * Math.sin(a) * d, c[2]], size: reach * (0.9 + 0.8 * u), color: dim(color) }; }), { at: c, size: reach * 0.3 * k, color: 0xffffff }];
   };
   return { events, rings, lights };
 }
