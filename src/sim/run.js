@@ -565,10 +565,15 @@ export const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES
  * Sector `s`'s role odds on a surface of `biome` in `environment`: its field's, with no mix shift (the shift is the
  * space waves': on a surface the creatures it grows may not come, and their room would go to the heavies), and none
  * of its creatures in a city or over a gas giant, which have nothing alive, nor for a pilot flying for the Bloom (`you`), whose creatures
- * they are (so there they sum to less than 1).
+ * they are (so there they sum to less than 1; over a gas giant, with no hills to break a heavy ship's sight, darts take their room).
  */
-export const surfaceMix = (s, environment, biome, territory = null, you = null) => (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
-  .filter(([role]) => (biome !== 'city' && biome !== GAS && you !== 'bloom') || !CREATURE_ROLES.has(role));
+export function surfaceMix(s, environment, biome, territory = null, you = null) {
+  const mix = (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
+    .filter(([role]) => (biome !== 'city' && biome !== GAS && you !== 'bloom') || !CREATURE_ROLES.has(role));
+  if (biome !== GAS) return mix;
+  const left = 1 - mix.reduce((n, [, p]) => n + p, 0);
+  return mix.map(([role, p]) => [role, role === 'dart' ? p + left : p]);
+}
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
 export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };

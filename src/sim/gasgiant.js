@@ -105,9 +105,9 @@ export function dealSeats(seed, count, roles, sector) {
   const r = createRng(seed).fork('gas seats'), free = Array.from({ length: count }, () => shuffled(r, SEATS.map((_, s) => s)));
   const out = roles.map((role, k) => ({ i: k % count, seat: free[k % count].pop(), role, guard: false }));
   const open = Object.keys(GUARD_FROM).filter((role) => role !== 'flak' && GUARD_FROM[role] <= sector);
-  const flak = sector < GUARD_FROM.flak ? 0 : sector < 9 ? 1 : 2, most = GUARDS[Number(sector >= 6)], guards = [];
+  const most = GUARDS[Number(sector >= 6)], guards = [];
   for (let k = 0; k < SEATS.length; k++) for (let i = 0; i < count && guards.length < most; i++) {
-    const seat = free[i][k], role = k < flak ? 'flak' : open.length ? r.pick(open) : null;
+    const seat = free[i][k], role = k === 0 && sector >= GUARD_FROM.flak ? 'flak' : open.length ? r.pick(open) : null;
     if (seat !== undefined && role) guards.push({ i, seat, role, guard: true });
   }
   for (let i = 0; i < count; i++) standIn(guards.filter((g) => g.i === i), sector, GAS, r);

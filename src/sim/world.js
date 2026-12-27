@@ -630,6 +630,7 @@ const SPOT_GRID = 40;          // ground spots are drawn from a grid this fine o
 const PROP_START_CLEAR = 150;  // props keep this far from the surface's start…
 export const SPOT_CLEAR = TARGET_FOOTPRINT + 30; // …and from each ground spot
 const MIMIC_BURIED = 0.4;      // a dormant mimic on the ground sits this share of its radius over it
+const CLOUD_GAP = [10, 15];    // over a gas giant, whose works stand far apart, so that it takes longer to clear: fliers come this often instead
 const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this often (seconds) while the objective stands,
 const RADAR_GAP = 0.6;         // this share as long while a radar dish stands (several do not stack),
 const RADAR_SPREAD = 0.5;      // when ground guns' spread is this share of the raiders'
@@ -2585,7 +2586,7 @@ export function createSim({
    */
   function placeWalker() {
     const asked = surface.walker ?? null;
-    if (!asked && (!ground || home || overCloud || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
+    if (overCloud || !asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
     const targets = sim.enemies.filter((e) => e.required).map((e) => e.flight.position);
     const side = raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue';
     const beat = planBeat(terrain, seed, asked ? [asked] : shapesFor(seed, side), { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
@@ -8269,7 +8270,7 @@ export function createSim({
     const { range } = ROLE_STATS[ship.role].lance;
     muzzle(ship, 0, _from);
     _to.copy(ship.ai.aim).multiplyScalar(range).add(_from);
-    ship.ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : range;
+    ship.ai.reach = hitsTerrain(_from, _to, _v, null, false, !ship.friendly) ? _from.distanceTo(_v) : range;
   }
 
   /**
@@ -8504,14 +8505,14 @@ export function createSim({
   }
 
   /**
-   * A mine mortar's mine, lobbed from its tube to a point MORTAR_HANG over the ground within MORTAR_SPREAD of the
+   * A mine mortar's mine, lobbed from its tube to a point MORTAR_HANG over the ground (or the deck it stands on) within MORTAR_SPREAD of the
    * mortar: launched at the speed the mines' drag brings to rest there, armed once it has risen. Its tube kicks.
    */
   function lobMine(ship) {
     muzzle(ship, 0, _from);
     const a = rng.range(0, Math.PI * 2), d = rng.range(0, MORTAR_SPREAD), site = ship.flight.position;
     const x = site.x + Math.cos(a) * d, z = site.z + Math.sin(a) * d;
-    _to.set(x, terrain.surfaceAt(x, z) + rng.range(...MORTAR_HANG), z);
+    _to.set(x, (gasWorks ? site.y : terrain.surfaceAt(x, z)) + rng.range(...MORTAR_HANG), z);
     _w.copy(_to).sub(_from).multiplyScalar(-Math.log(MINE_DRAG));
     const m = ENEMY_MINE;
     if (sim.ordnance.spawn({ kind: 'mine', ...hunting(m), pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: m.life, owner: 'enemy', source: ship.id })) {
@@ -8659,7 +8660,7 @@ export function createSim({
     const ai = ship.ai;
     muzzle(ship, 0, _from);
     _to.copy(ai.aim).multiplyScalar(TOWER_REACH).add(_from);
-    ai.reach = hitsTerrain(_from, _to, _v, null, ship.friendly) ? _from.distanceTo(_v) : TOWER_REACH;
+    ai.reach = hitsTerrain(_from, _to, _v, null, ship.friendly, !ship.friendly) ? _from.distanceTo(_v) : TOWER_REACH;
     _to.copy(ai.aim).multiplyScalar(ai.reach).add(_from);
     if (ai.mode !== 'fire' || ai.burned) return;
     if (ship.friendly) {
@@ -10963,7 +10964,7 @@ export function createSim({
     if (fieldMax - freeEnemies() < roomFor(nextFlier, packOf(nextFlier))) return;
     if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
     nextFlier = null;
-    sim.spawnTimer = (rng.range(...(sim.landing ? FLIER_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1)) / (sim.landing ? broodShare : 1);
+    sim.spawnTimer = (rng.range(...(sim.landing ? FLIER_GAP : overCloud ? CLOUD_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1)) / (sim.landing ? broodShare : 1);
   }
 
   /**
@@ -11983,7 +11984,10 @@ export function createSim({
       const rider = riderOnYou();
       if (rider) controls = drifted(controls, rider); // a rider on you pulls your aim off (and your guns' with it)
       const climbing = sim.dive?.turning === true, turned = climbing || player.outside;
-      if (climbing) controls = { ...controls, throttle: 1, brake: false }; // up out of a gas giant's depths, by itself
+      if (climbing) { // up out of a gas giant's depths, by itself; no siege lock holds it there
+        controls = { ...controls, throttle: 1, brake: false };
+        if (running(player.ability, 'siegelock')) endAbility();
+      }
       const aimDir = climbing ? upward(f, _home) : player.outside ? homeward(f.position, _home) : controls.aimDir;
       const aimUp = turned ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);

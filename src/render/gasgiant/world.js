@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { sunDirection } from '../surface.js';
 import { NOISE_GLSL } from '../glsl.js';
+import { FIXED_DT } from '../../platform/loop.js';
 import { BOLTS, createCloudSea } from './cloudsea.js';
 import { createLightning } from './lightning.js';
 import { createGasWorks } from './works.js';
@@ -111,10 +112,10 @@ export function createGasWorld(sim, root, scene, gfx) {
     sky, sun,
     /** Before the scene is drawn, however it comes to be drawn: paused, turned, warmed or measured (see outofsight.js). */
     before(renderer, camera) { if (sea.object.visible) sea.draw(renderer, camera, gfx.quality); },
-    update(time, camera) {
+    update(time, camera, quality, dust, alpha = 1) {
       sky.position.copy(camera.position);
       sky.material.uniforms.uTime.value = time;
-      works.update(sim.time); // where the sim has them, and all that stands on them
+      works.update(sim.time - (1 - alpha) * FIXED_DT); // where the sim has them, between its steps as the ships are drawn
       lightning?.update(time);
       camera.getWorldDirection(ahead);
       storms(time, sea.bolts, camera.position, Math.atan2(ahead.x, ahead.z), sim.hazards?.bolt, lightning?.glow ?? 0);

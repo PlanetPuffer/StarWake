@@ -80,8 +80,9 @@ test('they sway with their deck, and the works are solid to ships and to shots',
   for (let k = 0; k < 60; k++) { sim.step(DT, controls(sim)); sim.projectiles.forEachActive((b) => { if (b.owner === 'player') high = Math.max(high, b.pos.y); }); }
   assert.ok(high < on.flight.position.y, `a shot from below got to ${high - on.flight.position.y} over its deck`);
   const f = sim.player.flight;
-  f.position.copy(on.flight.position).add(new Vector3(0, 6, 40));
-  sim.step(DT, controls(sim));
+  f.position.copy(on.flight.position).add(new Vector3(0, 0, 40));
+  assert.ok(hullGap(on, f.position) <= 0, 'not in its deck to begin with');
+  for (let k = 0; k < 60; k++) sim.step(DT, controls(sim));
   assert.ok(hullGap(on, f.position) >= sim.player.radius * 0.8 - 0.5, 'you stand in its deck');
 });
 
@@ -246,4 +247,54 @@ test('you come in 250 over it; its targets down, the gate opens over the cloud c
   sim.invincible = true;
   sim.player.flight.position.y = sim.terrain.ceiling + 5;
   assert.ok(fly(sim, 0.1).some((ev) => ev.type === 'atmosphere' && !ev.entering));
+});
+
+test('a siege lock pressed that deep does not hold you there', () => {
+  const siege = { hegemony: { id: 'siegelock', level: 1 } };
+  const sim = quiet(over(5, 2, { ship: shipStats({ ...startingProgress(1), side: 'hegemony' }), loadout: { abilities: siege } })), f = sim.player.flight;
+  f.position.y = -DEEP.turn + 6;
+  f.velocity.set(0, -60, 0);
+  let pressed = 0, low = 0;
+  for (let k = 0; k < 9 / DT; k++) {
+    const ability = !pressed && f.position.y < -DEEP.turn + 2;
+    if (ability) pressed = k;
+    sim.step(DT, controls(sim, { throttle: 1, ability }));
+    sim.drainEvents();
+    low = Math.min(low, f.position.y);
+  }
+  assert.ok(pressed && sim.player.alive, 'it held you till you were crushed');
+  assert.ok(f.position.y > -DEEP.crush - 5 && low > -DEEP.turn - 60, `down to ${low}, now at ${f.position.y}`);
+});
+
+test('its guards are of many kinds in every sector', () => {
+  for (const n of [5, 9, 16]) {
+    const met = {};
+    for (let s = 1; s <= 60; s++) for (const g of dealSeats(s, 4, Array(6).fill('flak'), n)) if (g.guard) met[g.role] = (met[g.role] ?? 0) + 1;
+    const all = Object.values(met).reduce((a, b) => a + b, 0);
+    assert.ok(met.radar > 5 && Object.keys(met).length >= 5, `sector ${n}: ${JSON.stringify(met)}`);
+    assert.ok(all === 360 && met.flak <= 240, `sector ${n}: ${met.flak} flak of ${all}`);
+  }
+});
+
+test('a mine mortar hangs its mines over its own deck', () => {
+  const sim = quiet(over(7, 2)), w = sim.works[0], at = w.flight.position;
+  sim.invincible = true;
+  sim.player.flight.position.set(at.x, 330, at.z);
+  const m = sim.spawnGround('mortar', at.x, at.z, 1, { guard: true, floor: at.y + 1 });
+  const mines = [];
+  for (let k = 0; k < 40 / DT; k++) {
+    sim.player.flight.position.set(at.x + 150, at.y + 170, at.z);
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && !(o.arm > 0) && !o.target) mines.push(o.pos.y - m.flight.position.y); });
+  }
+  assert.ok(mines.length > 0 && Math.min(...mines) > 0, `${mines.length} seen, the lowest ${Math.min(...mines)} over it`);
+});
+
+test('the room its missing creatures leave goes to darts, not to the heavies', () => {
+  for (const env of ENVIRONMENTS) for (const s of [5, 8, 12, 20]) {
+    const odds = Object.fromEntries(surfaceMix(s, env, GAS)), rocky = Object.fromEntries(surfaceMix(s, env, 'rocky'));
+    assert.ok(Math.abs(Object.values(odds).reduce((a, b) => a + b, 0) - 1) < 1e-9);
+    for (const role of ['frigate', 'gunboat', 'sniper']) assert.equal(odds[role], rocky[role], role);
+  }
 });
