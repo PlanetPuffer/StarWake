@@ -6,7 +6,7 @@ import { createSim } from '../src/sim/world.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards, runSoFar, sectorOptions } from '../src/sim/run.js';
 import { mergeProgress, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 import {
-  CHAPTERS_OUT, CLEAR_AIR, EACH, HOLD_SURE, PLAY_TIME, RUN_MOST, WAIT_MOST, chapterOpen, launchVoyage, mergeVoyage, nextRecording, recordingHere, voyageFor, voyageRank,
+  CHAPTERS_OUT, CLEAR_AIR, EACH, HOLD_SURE, PLAY_TIME, RUN_MOST, WAIT_MOST, chapterOpen, launchVoyage, mergeVoyage, nextRecording, recordingHere, voyageFor, voyageRank, storyNotes,
 } from '../src/sim/voyage.js';
 import { CHAPTERS, RECORDINGS, headOf } from '../src/sim/voyagewords.js';
 import { newWar, toggleMate } from '../src/sim/campaign.js';
@@ -260,4 +260,19 @@ test('a pilot with no story to hear has nothing of it in the sector', () => {
   assert.equal('voyage' in sectorOptions(createRun(5)).sector, false);
   const heardAll = { ...createRun(5, [], 'wayfarer', 'compact', {}, null, [], [], '', null, null, [], undefined, voyageFor(progressAt(400, { heard: CHAPTERS_OUT * EACH }))), sector: 6 };
   assert.equal('voyage' in sectorOptions(heardAll).sector, false);
+});
+
+test('the first chapter done, every sector is told the road is lit, and from the next one on the run it is done in', () => {
+  const run = (done) => createRun(5, [], 'wayfarer', 'compact', {}, null, [], [], '', null, null, [], undefined, voyageFor(progressAt(400, { heard: EACH, done })));
+  assert.equal('lit' in sectorOptions(createRun(5)).sector, false);
+  assert.equal('lit' in sectorOptions(run(0)).sector, false);
+  assert.equal(sectorOptions(run(1)).sector.lit, true);
+  assert.equal(sectorOptions({ ...run(0), voyage: { ...run(0).voyage, done: 1 } }).sector.lit, true);
+});
+
+test('Encounters says what the road left behind as you learn it, and nothing before', () => {
+  const said = (id, heard, done) => storyNotes(id, { heard, done }).length;
+  assert.deepEqual([said('derelict', 0, 0), said('derelict', 1, 0), said('derelict', EACH, 1)], [0, 1, 2]);
+  assert.deepEqual([said('maelstrom', EACH, 0), said('maelstrom', EACH, 1), said('dart', EACH, 1)], [0, 1, 0]);
+  assert.deepEqual(storyNotes('derelict', undefined), [], 'a save from before the story');
 });

@@ -10,7 +10,7 @@ export const DEFAULT_PORT = 5290;
 export const SIDES = Object.freeze(['compact', 'hegemony', 'bloom']);
 const PORT_SEARCH = 100; // how many ports past the first are tried
 
-export const USAGE = `usage: npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir]
+export const USAGE = `usage: npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--hour H] [--out dir]
        [--port N] [--gpu] [--fonts] [--sheet] [--before dir]
        npm run shot -- --list`;
 
@@ -26,10 +26,10 @@ export const isOwnerPort = (port) => OWNER_PORTS.includes(port);
 
 /**
  * `argv` (the words after the script name) as options: `{ scenario, side, seed, sector, size: {width, height}, out,
- * port, gpu, fonts, list, sheet, before }` (`--before <dir>` implies `sheet`). Throws an Error naming the problem for anything unknown or malformed; the message is for the user.
+ * port, gpu, fonts, list, sheet, before, hour }` (`--before <dir>` implies `sheet`). Throws an Error naming the problem for anything unknown or malformed; the message is for the user.
  */
 export function parseArgs(argv) {
-  const o = { scenario: null, side: 'compact', seed: null, sector: 1, size: { width: 1280, height: 720 }, out: 'shots', port: null, gpu: false, fonts: false, list: false, sheet: false, before: null };
+  const o = { scenario: null, side: 'compact', seed: null, sector: 1, size: { width: 1280, height: 720 }, out: 'shots', port: null, gpu: false, fonts: false, list: false, sheet: false, before: null, hour: 12 };
   const list = [...argv];
   const value = (flag) => {
     const v = list.shift();
@@ -60,6 +60,10 @@ export function parseArgs(argv) {
         o.size = { width, height };
         break;
       }
+      case '--hour':
+        o.hour = Number(value(flag));
+        if (!(o.hour >= 0 && o.hour <= 24)) throw new Error('--hour must be from 0 to 24');
+        break;
       case '--out': o.out = value(flag); break;
       case '--port': {
         o.port = int(value(flag), '--port', 1024, 65535);
@@ -147,6 +151,12 @@ export function isStale(distFile, sources, mtimeOf = (p) => (statSync(p).isDirec
   return sources.some((s) => exists(s) && mtimeOf(s) > built);
 }
 
+/** Page code: the day at your base is at `hour`, from before the game draws its first picture, and stands still unless it `passes`. */
+export const holdHour = (hour, passes = false) => `Object.defineProperty(window, 'starwake', { configurable: true, set(game) {
+  Object.defineProperty(window, 'starwake', { value: game, writable: true, configurable: true, enumerable: true });
+  game.day?.set(${hour}, ${passes}); // (none in a build from before it had a day)
+} });`;
+
 /**
  * Source of a script that replaces `Math.random` with a seeded mulberry32 stream, and exposes `__shotReseed(seed)` to
  * start the stream again from `seed`. The game draws its run seeds from Math.random, so the same seed replays the same
@@ -190,12 +200,13 @@ export const SHEET = Object.freeze({ width: 1600, bytes: 300 * 1024, label: 28 }
 /**
  * Where each picture goes on a contact sheet of `count` shots of `size`: two to a row (one alone has the row), or, when
  * `paired`, one shot a row with before on the left and after on the right. Cells are `{x, y, w, h}` (the picture, its
- * label in the SHEET.label pixels above it), in order: before and after of each shot when paired.
+ * label in the SHEET.label pixels above it), in order: before and after of each shot when paired. `most`: more to a row,
+ * for a scenario that asks for it.
  */
-export function sheetLayout(count, size, paired = false) {
+export function sheetLayout(count, size, paired = false, most = 2) {
   const n = paired ? count * 2 : count;
-  const columns = n === 1 ? 1 : 2;
-  const w = columns === 1 ? Math.min(SHEET.width, size.width) : SHEET.width / columns;
+  const columns = n === 1 ? 1 : paired ? 2 : Math.min(n, most);
+  const w = columns === 1 ? Math.min(SHEET.width, size.width) : Math.floor(SHEET.width / columns);
   const h = Math.round((w * size.height) / size.width);
   const cells = Array.from({ length: n }, (_, i) => ({ x: (i % columns) * w, y: Math.floor(i / columns) * (h + SHEET.label) + SHEET.label, w, h }));
   return { width: w * columns, height: Math.ceil(n / columns) * (h + SHEET.label), cells };

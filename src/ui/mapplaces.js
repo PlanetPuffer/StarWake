@@ -36,6 +36,12 @@ export function homesOn({ w, h, k }, side) {
   return Object.fromEntries(shown.map((id) => [id, { x: clamp(HOMES[id][0] * w, least, w - least), y: Math.min(HOMES[id][1] * h, h - 57 * k) }]));
 }
 
+/**
+ * The road the Starwake left its gates along (the story design, Part 4), a curve in shares of the map: out of open space,
+ * across both navies' ground and into the Bloom, between the columns the places stand in. The same for every front.
+ */
+export const OLD_ROAD = Object.freeze([[0.26, 0], [0.27, 0.62], [0.62, 0.34], [0.625, 1]]);
+
 /** A front's six columns, a place in each, high and low in turn: how far across, and which way it starts. */
 const COLUMNS = [[0.2, 1], [0.32, 0], [0.44, 1], [0.56, 0], [0.69, 1], [0.8, 0]];
 /** The named places of the front `name` of a campaign of `seed`: `[{ name, x, y, r, look }]`, x and y shares of the map, the front's own first and near its middle; the same for the whole campaign. */

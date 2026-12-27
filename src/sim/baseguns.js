@@ -6,6 +6,7 @@
 import { Vector3 } from 'three';
 import { BASTION, LEVEL, SPOTS, offWall, standHigh } from '../gen/baseplan.js';
 import { hostile } from './sides.js';
+import { SCHOOL, levelLeft } from './base.js';
 import { FLAK_WALL, POPUP, SMOKE_GUN } from './groundguns.js';
 import { ROCKETS } from './groundcrew.js';
 import { ON_AIM, gunPoint, pivotPoint, reachLeft, turnPivot } from './pivots.js';
@@ -23,8 +24,11 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
 export const BASE_FIRE = 0.05;
 export const SPOTTED_FIRE = 0.65;
 export const SPOTTED_FOR = 8;
-/** Of one hit by `gun` on `e`: a siege mortar's shell on what is on the ground does `SIEGE.share` whoever has hit them. */
-export const baseFire = (e, now, gun = null) => (isSpotted(e, now) ? SPOTTED_FIRE : gun?.role === 'mortar' && e.grounded ? SIEGE.share : BASE_FIRE);
+/**
+ * Of one hit by `gun` on `e`: a siege mortar's shell on what is on the ground does `SIEGE.share` whoever has hit them. What you have not hit takes no more a
+ * second from a gun that the Gunnery school makes faster: its shots are worth that much less there, or the base would hold without you.
+ */
+export const baseFire = (e, now, gun = null) => (isSpotted(e, now) ? SPOTTED_FIRE : (gun?.role === 'mortar' && e.grounded ? SIEGE.share : BASE_FIRE) / (gun?.ai.haste ?? 1));
 const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by you: `spottedAt` undefined, and no time is near it)
 /** Whether your base's guns lay on `e` now, a dropship or a vehicle of the attack that you hit a moment ago: what the HUD marks. */
 export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(e, now);
@@ -202,7 +206,13 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broke
     if (thing.id === 'generator') dome(ship, LEVEL_HULL[i] * growth.hull);
     guns.push({ at: spot.id, ship });
   }
-  let due = 0, turn = 0;
+  let due = 0, turn = 0, down = 0;
+  /** The Gunnery school makes them all fire so much faster (`haste`: the world runs their minds and barrels so), till it breaks. */
+  function drill() {
+    const haste = SCHOOL[levelLeft(base, 'gunnery', broken)];
+    for (const { ship } of guns) if (ship.role !== 'repairrig' && ship.role !== 'generator') ship.ai.haste = haste;
+  }
+  drill();
 
   /** The thing of yours nearest smoke gun `ship` that is being shelled and has no smoke over it. */
   function shelled(ship) {
@@ -219,6 +229,8 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broke
     guns,
     step(dt) {
       for (let i = guns.length - 1; i >= 0; i--) if (!guns[i].ship.alive) broken.push(guns.splice(i, 1)[0].at);
+      if (broken.length !== down) drill();
+      down = broken.length;
       for (due = Math.min(guns.length, due + (guns.length * dt) / LOOK); due >= 1; due--) {
         turn = (turn + 1) % guns.length;
         const { ship } = guns[turn];

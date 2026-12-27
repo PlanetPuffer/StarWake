@@ -33,6 +33,7 @@ esac
 `;
 // The suite: what it was run on goes in \$FAKE/tested. \$FAKE_DURING happens while it runs.
 const NPM = `#!/usr/bin/env bash
+[[ "$*" != *test:quick* ]] || exit "\${FAKE_QUICK:-0}"
 [[ "$*" == *test:queue* ]] || exit 0
 cat [abc].txt > "$FAKE/tested"
 eval "$FAKE_DURING"
@@ -114,6 +115,7 @@ test('land leaves alone a branch of its name that it did not make', { skip }, (t
 const MOVE_MAIN = 'git clone -q "$FAKE/origin.git" "$FAKE/other" && cd "$FAKE/other" && echo z > z && git add z && git -c user.name=t -c user.email=t@t commit -qm moved && git push -q origin main';
 for (const [what, files, env, message, log = ['first']] of [
   ['two that do not fit together', [['a.txt', 'one\n'], ['a.txt', 'two\n']], {}, /PR #2 does not fit onto main with those before it: a\.txt/],
+  ['the quick tests failed', TWO, { FAKE_QUICK: '1' }, /the quick tests failed on land-1-2/],
   ['the suite failed', TWO, { FAKE_SUITE: '1' }, /the suite failed on land-1-2/],
   ['one could not be merged after the other', TWO, { FAKE_DURING: 'echo loose > "$FAKE/tree2/loose"' }, /tree2 is not clean[^]*PR #2 cannot be merged: nothing was/],
   ['main moved meanwhile', TWO, { FAKE_DURING: MOVE_MAIN }, /main moved since they were tested/, ['moved', 'first']],
@@ -124,6 +126,7 @@ for (const [what, files, env, message, log = ['first']] of [
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stderr, message);
     assert.deepEqual(s.log(), log);
+    if (env.FAKE_QUICK) assert.ok(!existsSync(join(s.fake, 'tested')), 'the suite was not asked for');
     s.tidy();
   });
 }

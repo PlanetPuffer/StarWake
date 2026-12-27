@@ -43,10 +43,10 @@ const past = (foe, more = {}, rest = {}) => ({
 });
 
 /** A squadron sector in their space, the mates landed, the arrival said and every raider gone. */
-function sector({ mates = matesOf(2), memory, seed = 7, heard = '', said = '', quiet = 6 } = {}) {
+function sector({ mates = matesOf(2), memory, seed = 7, heard = '', said = '', quiet = 6, lit = false } = {}) {
   const launched = createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], mates, heard, memory);
   const held = { territory: HEGEMONY_SPACE, mix: Object.freeze({ kind: 'squadron', role: 'attack', wing: mates.length }), sector: 5, planet: false, twist: null };
-  const run0 = { ...launched, ...held, radio: { said } };
+  const run0 = { ...launched, ...held, radio: { said }, ...(lit && { voyage: { heard: 4, done: 1, rank: 2, opened: 0, openedIn: 0, waiting: [] } }) };
   const sim = createSim({ ...sectorOptions(run0), ship: shipStats({ ...startingProgress(seed), side: 'compact' }) });
   sim.invincible = true;
   landed(sim.wing);
@@ -777,4 +777,12 @@ test('your rank is spoken of once a sector and twice a run at most, and the run 
 test('no rank line names anyone: it is known by its words as it is said', () => {
   assert.ok(RANK_LINES.size >= 30, `${RANK_LINES.size}`);
   for (const text of RANK_LINES) assert.doesNotMatch(text, /[{}]/);
+});
+
+test('a rival who meets you for the first time may thank you for the road, once it is lit and never before', () => {
+  const words = ALL.filter((l) => l.what === 'hail' && l.needs.includes('roadLit')).map((l) => l.text), heard = { true: 0, false: 0 };
+  assert.equal(words.length, 1);
+  for (const lit of [true, false]) for (let seed = 1; seed <= 120; seed++) if (words.includes(hailAt(0, { seed, lit }).line?.text)) heard[lit] += 1;
+  assert.ok(heard.true > 0 && heard.true < 30, `${heard.true} of 120`);
+  assert.equal(heard.false, 0);
 });

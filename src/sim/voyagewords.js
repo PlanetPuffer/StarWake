@@ -59,3 +59,12 @@ export const RECORDINGS = Object.freeze(CHAPTERS.flatMap((c) => c.recordings));
 
 /** When recording `r` was made and who speaks, as the log and the comms head it: "Year 31 · A girl, six years old". */
 export const headOf = ({ year, who }) => (year === null ? who : `Year ${year} · ${who}`);
+
+/** What Encounters says besides of what the road left (the story design, Part 6), once so many recordings are `heard` and chapters `done`. */
+export const NOTES = Object.freeze({
+  derelict: [
+    { heard: 1, done: 0, text: 'Some are relays the Starwake left along its road, and still hold a voice.' },
+    { heard: 1, done: 1, text: 'They stand between its gates. A gate stays shut while there is fighting near it.' },
+  ],
+  maelstrom: [{ heard: 1, done: 1, text: 'The ball in its arms is a gate engine, still running.' }],
+});

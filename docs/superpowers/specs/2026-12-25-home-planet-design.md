@@ -77,7 +77,7 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
 | Radar station | 800, 3,000, 8,000 | none: who. I: how many (from stage 4 also space, ground or both). II: which landing grounds. III: told a sector sooner |
 | Builders' yard | 1,500, 5,000, 12,000 | what is broken mends itself for nothing: one thing every 3, 2, 1 sectors cleared |
 | Gunnery school | 1,500, 5,000, 13,000 | the base's guns fire 8, 16, 25% faster |
-| Beacon | 2,000, 6,000, 14,000 | once an attack, as the tower falls under half: 2, 3, 4 friendly ships, by themselves |
+| Beacon | 2,000, 6,000, 14,000 | once an attack, as the tower falls under half: 1, 2, 3 friendly ships, by themselves |
 | Medical bay | 1,000, 3,500, 9,000 | a defending ship shot down flies again, once a fight: after 60, 45, 30 s |
 
 - **The yard** *(Owner: the city repairs itself)* counts sectors **cleared**, over runs, saved, and only while something is broken
@@ -85,7 +85,7 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
   thing you mark to be next: guns, wall, ships and buildings alike, but nothing that could not be fixed by paying (Homes broken
   allow four). Broken itself, it stops till you pay for it. Paying still mends at once. What is next stands in scaffolding, with
   small cranes.
-- **The Beacon's ships** warp in as a beacon wing does (`arrive`), but always 2, 3 or 4, over the eight, in the base's paint for
+- **The Beacon's ships** warp in as a beacon wing does (`arrive`), but always 1, 2 or 3, over the eight, in the base's paint for
   every pilot, with no timer and no button. They fight as the defending ships do (below), but
   stay out when hurt.
 - **Broken, the last four give nothing** till fixed, in the middle of a fight too.
@@ -533,8 +533,8 @@ ms today, the fullest fleet battle 5.8; the rough base added about 0.6.
 | Scene, new in `gpuframe` | Limit on High |
 |---|---|
 | `base`: everything built, from the strip and from over the wall, 8 ships standing by the strip (the rest are inside the Hangar) | 8 ms |
-| `basefight`: that with 12 vehicles, 3 dropships, 8 fliers, 8 ships and the Beacon's 4, smoke and a dome | 10.5 ms |
-| `basespace`: the planet, cruiser, 4 dropships, 8 raiders, 8 ships and the Beacon's 4 | 8 ms |
+| `basefight`: that with 12 vehicles, 3 dropships, 8 fliers, 8 ships and the Beacon's 3, smoke and a dome | 10.5 ms |
+| `basespace`: the planet, cruiser, 4 dropships, 8 raiders, 8 ships and the Beacon's 3 | 8 ms |
 
 - The town is one mesh a quarter (four), all it can grow by inside them, scaffolding and cranes one draw, the wall one a section,
   a defence one draw as today; trees get a cheap far shape. Broken is a second colouring of the same mesh and one pooled smoke,
@@ -816,7 +816,7 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
   to the rest (`SPOTTED_FIRE`, `BASE_FIRE`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
   yet fall when nobody does. **Shown**: a broken ring in your side's colour round what they lay on, for as long as they do; the first time, the comms say
   `YOUR GUNS FIRE AT WHAT YOU HIT`.
-- **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, three
+- **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, six
   times from a tank at its foot or a dropship over it left alone for 25 s. **Shown**: 15 s before that the comms say `TANK AT THE TOWER · DRIVE IT OFF`
   (or `DROPSHIP`), and it pulses in a ring on the radar till you hit it. The radar over your base wears each side's mark, your guns in your colour.
 - **Your repair rig mends the tower too** *(Ruling of the coordinating session: §2 said never)*: a repair gives it 8% of its hull over 5 s, hit or not,
@@ -1036,3 +1036,73 @@ The scripted pilots shoot most dropships down in the air, so they gain little by
 **Frames** (`gpuframe`, High, ms a frame, the best of 12 to 14 in turn, before and now): from out over the drop 7.5, 7.4; over the city 7.8, 7.7; at the wall 7.3, 7.4; in the streets
 6.7, 6.7; the fight at its fullest, from over the strip 8.2, 8.3 and over the town 8.6, 8.3.
 The wall, the streets and the fight were read before the review's fixes; after them, on a busy machine, each was again the same as before within the noise.
+
+### PR 8: yard, school, Beacon, the tower's armour (base-works)
+
+- **The yard steps at the gate**, so a visit shows what it mended; the sector you hold the base in counts as one. What a skipped attack
+  breaks waits for the next. The cheapest goes first unless one is marked; a mark that cannot be mended yet waits. It mends armour too.
+- **The school** hurries a gun's mind and barrel; not the repair rig or the dome generator. It adds nothing against what you have not hit yourself
+  (`baseFire` over `haste`), so it makes your own fighting worth more, never the base's alone.
+- **The Beacon's ships** are the base's own (`sim/baseships.js`), in no place of the wing, and pay nothing: 1, 2, 3 by level, not 2, 3, 4. A dropship
+  takes of their fire what it takes of the base's guns': most once you have hit it, next to nothing till then.
+- **An enemy left alone at the tower** does it twice the harm it did (`ON_TOWER.alone` 3 to 6). At 3, with all the above, everything built destroyed 64% of
+  the force alone at sector 8; the limit is 55%. Their ships' fire at 0.3 of a wingman's gave 63%; no Beacon at all 55%, no school at all 61%: what they buy the base is time,
+  more than kills. At 4, 4.5 and 5 it was 60, 57 and 52%. So the works' own figures stayed.
+- **The armour**: plates round the blades' feet and a shield outside each at II; a second tier, a collar and four ribs at III. Never over the heart.
+
+| 24 fights each (seeds 5001 to 5024) | The wider top | With the four works |
+|---|---|---|
+| Nobody firing, everything built, sector 8: destroyed in 5 min; the tower falls at | 50%; 261 s | 44%; 235 s |
+| The same, sector 12 | 33%; 256 s | 31%; 230 s |
+| Hanging in it, everything built, sectors 8 and 12: lost | 24 and 24 of 24 | 24 and 24 of 24 |
+| Average, everything built, sectors 5, 8, 12: won; the base's share | all; 22, 23, 29% | all; 33, 33, 44% |
+| Average, usual base, sectors 5, 8, 12: won; the base's share | all; 5, 13, 27% | all; 5, 15, 27% |
+| The same: things broken; the tower left | 1.4, 1.5, 1.9; 94, 83, 88% | 1.4, 1.5, 1.7; 94, 84, 88% |
+| Weak, usual base, sectors 5, 8, 12: won | 24, 24, 23 | 24, 22, 24 |
+
+(The usual bases have neither school nor Beacon: only what an enemy left at the tower does, and the way out below, can change them.)
+
+- **What a step costs**: with the Beacon's ships and a school the fullest attack took 2.8 to 3.1 times the prism's fight, its limit twice. Half of a step went on two things that are not these
+  works', and both are put right for all: past 840 from the tower every height was worked out from the land's noise, and since the wider top the raiders turn out there, so the ground is
+  now kept to 1,440 out, as fine as before, what is past 840 as it is asked for (`baseground.js`); and every ship over ground flew its way out ahead, 28 steps of it, at every step (`ai.js` `pullUp`). One found now stands for three
+  steps while the ship is further over the ground than it flies in 1.4 s, on every planet. At 0.6 s one wing in 200 flights touched the ground; at 1.4 none does. Now 1.8 times, and 1.3 to 2.0 over five such attacks: PR 9's eight ships have little room.
+
+An attack defended leaves 910 to 1,050 credits more than one skipped with a yard at any level (420 to 1,280 without): `basepace.mjs`.
+
+**Frames** (`gpuframe`, High, ms, the best of 8, the wider top and now): over the wall 7.4, 7.4; View city 7.9, 7.9; in the streets 6.6, 6.6; over the drop 7.6, 7.7. The yard's
+scaffolding 7.4. The fight at its fullest with the Beacon's three ships 8.2 and 7.9 (8.3 and 8.3 on the wider top without them).
+
+### Day and night
+
+The owner, 26 December: "I do want day and night cycling the planet"; "is the solar system it's in, a consistent design? Just so we aren't randomizing that." Approved from a
+trial's film, with more daylight and enemies as easy to see by night as by day.
+
+- **One system** (`gen/homesystem.js`): Cairn goes round a ringed giant and keeps one face to it, so from the base the giant stands still, low in the north, and the sun and
+  stars go by. The sky over the base, its light, its shadows and the space over it read this file and nothing else. `spaceOver` lays out the giant and the sun as they stood
+  over the base when the ship left the strip. The attack in space is to call it too.
+- **A day is 12 minutes, 7 of them daylight** (`turnAt`): the sun keeps the path it had in the trial and goes along it at half its mean speed at noon, half as fast again at
+  midnight. *(Ruling: a path with a longer day was built and looked at first. To keep the noon it needs the sun only just under the northern horizon at midnight,
+  behind the giant, whose face is then black while the night is lit from its side. This way every hour's light is as it was approved.)* The stars go round with the sun.
+- **The hour** (`core/dayclock.js`) goes on while the game does, a run in space included, and stands still when it is paused or in the hangar, so the light never jumps and the
+  still hangar asks for no frame. View city, which draws anyway, lets it go on. A page opens at an hour off the computer's clock. Nothing the sim steps reads any of it
+  (tested).
+- **The light** (`render/base/hours.js`): by day the plan's own, to the number; then by how high the sun stands. Night is moonlight from the giant's side. All that is drawn in
+  the city's skin has its windows and lit rooms brighter by night with no line of its own (`LAMPS`): new buildings, scaffolds and piers too, if they use `L` and the kinds in `parts.js`. Lamps themselves are
+  no brighter by night, or the glow of the strip's lines hides your ship on them; the windows are, and more of them are lit. A smoke gun's cloud and the cloud you climb
+  into have the hour's light too (`base.smoke`, `base.cloud`).
+- **Shadows** (`render/base/daylight.js`) are drawn again whole each frame that the sun has moved. The picture's frame holds all of the top at every hour (tested): 5,376 by
+  3,072. For a few seconds after sunset and before sunrise nothing casts one.
+- **Enemies by night** (`kitship.js` `NIGHT`, told by `playership.js` `setNight`): a hull stood out less by night because what is round it is darker and its dark paint is not. So
+  its dark paint takes less light, its pale paint gives off a little of its own, and a faint moonlit line runs along the edges its plates meet in. *(Ruling: a light along
+  the edges alone was tried first in eight ways. Strong enough to count, it drew a wire frame on every hull; and brightening a dark ship brings it nearer the night
+  sky, not farther.)* It begins as the sun gets low, whose haze takes as much from a hull as the dark does. Only enemies have it, only here, and it costs no draw.
+- **The tools hold the hour**, at noon unless told, from before the page's first picture (`holdHour`): `--hour` in `shot` and `gpuframe`, `hour(h)` in a film. In `heat` the day goes by, from 10 or its `--hour`, and `gpuframe --passes` times one that does.
+- **For the other planets** (`planets-ground`): `createSurfaceWorld` has `day`, its colours to start from, and `paint(light)`, which puts an hour's light on its air, clouds and water;
+  `createDaylight` is what a moving sun's shadows need, once its frame (`SHADOW`, `SHADOW_MID`) is given and not the base's; `createHours(day)` works from any `day`, but its night
+  and dusk are Cairn's colours. An enemy there keeps its contrast if the world has `foes`.
+- **Measured** (High, the day going by, the machine busy with other builds; before to after, ms a frame at the best of 8): at noon `base` 6.3 to 6.8, `basewall` 7.2 to 7.8,
+  `basecity` 8.0 to 8.5, `basedrop` 7.8 to 8.4, `basefight` 7.8 to 8.3, `basefightover` 8.3 to 8.8; low sun the same within 0.1; at midnight, with no shadows to draw again,
+  within 0.4 either way. Low unchanged (1.5 to 3.0). No draw more. Noon's picture differs by 0.1 to 0.4 of 255. The idle title draws no frame, as before.
+  How far an enemy stands out at midnight, as a share of noon (`nightfoes`; in brackets without the light), at 100, 200 and 400 off: the Hegemony's fliers 93% (85), 103% (97),
+  150% (148), its vehicles 92% (78), 92% (76), 91% (77); the Compact's fliers 74% (64), 95% (83), 143% (134), its vehicles 118% (88), 124% (89), 133% (92). The Compact's
+  fliers at 100 are short of the 10% asked for: more light than this makes white hulls shine.
