@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BEND, MARKS, blurWeights, createHighFrame } from '../src/render/highframe.js';
+import { BEND, blurWeights, createHighFrame } from '../src/render/highframe.js';
 
 /** A renderer that only writes down what is drawn into what. */
 function recorder() {
@@ -42,41 +42,20 @@ test('the output comes last, on the canvas, from the resolved frame and the bloo
   assert.equal(last.material.uniforms.tDiffuse.value, frame.target.texture);
   assert.equal(last.material.uniforms.tLight.value, draws.at(-2).target.texture, 'not the light the bloom drew last');
   const fs = last.material.fragmentShader;
-  const read = fs.indexOf('texture2D( tDiffuse'), light = fs.indexOf('texture2D( tLight, vUv ).rgb * uLight'), tone = fs.indexOf('ACESFilmicToneMapping( gl_FragColor');
+  const read = fs.indexOf('texture2D( tDiffuse'), light = fs.indexOf('texture2D( tLight'), tone = fs.indexOf('ACESFilmicToneMapping( gl_FragColor');
   assert.ok(read > 0 && light > read && tone > light, 'the light is not added before the tone mapping');
 });
 
-test('its buffers hold 4 bytes a pixel, and the scene\'s an alpha only while a front of sound may mark it: made anew then, once', () => {
-  const { frame, scene, draws } = drawn(), { target } = frame;
-  const small = (t) => t.texture.internalFormat === 'R11F_G11F_B10F' && t.texture.format === THREE.RGBFormat && t.texture.type === THREE.HalfFloatType;
-  for (const t of new Set(draws.map((d) => d.target).filter(Boolean))) assert.ok(small(t), t.texture.name);
-  let made = 0;
-  target.addEventListener('dispose', () => made++);
-  const draw = () => frame.render(recorder(), scene, new THREE.PerspectiveCamera());
-  draw();
-  assert.equal(made, 0);
-  MARKS.kept = true;
-  draw();
-  draw();
-  assert.deepEqual([made, target.texture.format, target.texture.internalFormat], [1, THREE.RGBAFormat, null]);
-  MARKS.kept = false;
-  draw();
-  assert.ok(made === 2 && small(target));
-});
-
-test('what is written there is the nearest step to it, never the one under: a light a hair over what glows still glows', () => {
-  const nearest = (rgb) => `uintBitsToFloat( floatBitsToUint( ${rgb} ) + uvec3( 0x10000u, 0x10000u, 0x20000u ) )`;
-  const { colorspace_pars_fragment: chunk, colorspace_fragment } = THREE.ShaderChunk, linear = chunk.indexOf('LinearTransferOETF'), other = chunk.indexOf('sRGBTransfer');
-  assert.ok(chunk.slice(linear, other).includes(`#if __VERSION__ >= 300\n\tvalue.rgb = ${nearest('value.rgb')};\n#endif`), 'what is drawn in the scene, whose colours are linear');
-  assert.ok(!(chunk.slice(other) + colorspace_fragment).includes('floatBitsToUint'), 'and nothing drawn in the screen\'s own: Low, a preview');
-  const quads = drawn().draws.map((d) => d.material).filter(Boolean);
-  for (const m of quads.slice(0, -1)) assert.ok(m.fragmentShader.trimEnd().endsWith(`gl_FragColor.rgb = ${nearest('gl_FragColor.rgb')};\n}`), 'the last thing each of the bloom\'s does');
-  assert.ok(!quads.at(-1).fragmentShader.includes('floatBitsToUint'), 'the canvas has steps of its own');
-});
-
-test('the light is added as strongly as three\'s own composite weighs it', () => {
-  const { uniforms } = drawn().draws.at(-1).material;
-  assert.ok(Math.abs(uniforms.uLight.value - 0.85 * 3) < 1e-9, 'its strength, and its five blurs weighed 3 together');
+test('what is blended into is held in half floats with an alpha, what whole screens are written to in 4 bytes a pixel, and none of those is blended', () => {
+  const { frame, draws } = drawn(), { texture } = frame.target;
+  assert.deepEqual([texture.type, texture.format, texture.internalFormat], [THREE.HalfFloatType, THREE.RGBAFormat, null], 'faint layers are lost in anything smaller');
+  const bloom = draws.filter((d) => d.target && d.target !== frame.target);
+  for (const { target, material } of bloom) {
+    assert.equal(target.texture.internalFormat, 'R11F_G11F_B10F', target.texture.name);
+    assert.ok(!material.transparent && material.blending === THREE.NormalBlending, 'three blends nothing for a solid of the normal kind');
+    assert.match(material.fragmentShader, /gl_FragColor\.rgb = uintBitsToFloat\([^;]*;\s*}$/, 'the nearest step, last thing it does');
+  }
+  assert.ok(!draws.at(-1).material.fragmentShader.includes('uintBitsToFloat'), 'the canvas has steps of its own');
 });
 
 test('a front of sound bends what is seen through it as the frame goes out, by what it took from the alpha; the canvas has none of that', () => {

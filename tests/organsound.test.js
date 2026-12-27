@@ -7,7 +7,7 @@ import { Session } from 'node:inspector/promises';
 import * as THREE from 'three';
 import { HORNS } from '../src/gen/warships/organlayout.js';
 import { bankLevels, rockOrgan, shoved } from '../src/render/organview.js';
-import { BEND, MARKS } from '../src/render/highframe.js';
+import { BEND } from '../src/render/highframe.js';
 import { charges, createOrganSound, swelling } from '../src/render/organsound.js';
 import { GREAT, wideAt } from '../src/sim/organfront.js';
 import { DT, arena, controls, landed, openSpace, run } from './simkit.js';
@@ -32,7 +32,6 @@ test('a chord is three draws, each front where the sim has it, on High and on Lo
   const { sim, boss, view, draw, on } = met();
   draw();
   assert.ok(![...view.drawn, view.fill].some((m) => m.visible), 'nothing before it sounds');
-  assert.ok(MARKS.kept, 'but the frame is ready for its fronts to mark, as it comes and not in the fight');
   while (!boss.ai.song || boss.ai.song.t < -0.4) on(DT);
   assert.ok(view.fill.visible && view.fill.geometry.index.count / 3 < 6000);
   while (boss.ai.fronts.length < 7) on(DT);
@@ -77,7 +76,6 @@ test('its fort gone, what is in the air flies on as it fades, and is put away', 
   draw();
   assert.equal(BEND.uBend.value, 0, 'and nothing is bent any more');
   assert.ok(!view.drawn.some((m) => m.visible) && !view.fill.visible);
-  assert.equal(MARKS.kept, false, 'and the frame needs no alpha more');
 });
 
 test('it shudders, gives and is caught; with less motion asked for it does neither, and its fronts do not ripple', () => {

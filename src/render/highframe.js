@@ -5,34 +5,12 @@ import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-// Three eighths of a High frame's time on a MacBook went on moving its buffers about, not on what is drawn in them (`node
-// tests/tools/framesplit.mjs`), so they hold 4 bytes a pixel, not the 8 of half floats: as wide a range, no alpha, and
-// steps of a 64th (blue a 32nd), at most one or two of the screen's own 255.
-const SMALL = { format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' }, WHOLE = { format: THREE.RGBAFormat, internalFormat: null };
-
-// The GPU cuts a number down to the step under it as it writes one. Half a step more first (6 bits are kept, of blue 5, of
-// a float's 23) makes that the nearest: cut down, your base's rails fell under what glows, and light lost a tenth on its
-// way through the bloom. Zero stays zero.
-const toNearest = (rgb) => `uintBitsToFloat( floatBitsToUint( ${rgb} ) + uvec3( 0x10000u, 0x10000u, 0x20000u ) )`;
-// What the scene is drawn with ends in three's change to its target's colours (colorspace_fragment), and only this frame's
-// are linear: Low's, the canvas's and the previews' are the screen's (three's output pass, in the
-// older GLSL without these functions, takes the chunk in too). The glows that leave it out are cut down: too little to see.
-THREE.ShaderChunk.colorspace_pars_fragment = patch(THREE.ShaderChunk.colorspace_pars_fragment,
-  'vec4 LinearTransferOETF( in vec4 value ) {\n\treturn value;', `vec4 LinearTransferOETF( in vec4 value ) {\n#if __VERSION__ >= 300\n\tvalue.rgb = ${toNearest('value.rgb')};\n#endif\n\treturn value;`, 'colour space');
-
-/** `material`, a whole screen's, writing the nearest step. */
-function nearest(material) {
-  const end = material.fragmentShader.lastIndexOf('}');
-  material.fragmentShader = `${material.fragmentShader.slice(0, end)}\tgl_FragColor.rgb = ${toNearest('gl_FragColor.rgb')};\n}`;
-  return material;
-}
-
 /** The bloom's luminance threshold: light above it glows over its surroundings (see UnrealBloomPass). */
 export const BLOOM_THRESHOLD = 0.72;
 
 /** `source` with `anchor` replaced by `text`; throws when it is missing, so a three upgrade fails loudly. */
 function patch(source, anchor, text, what) {
-  if (!source.includes(anchor)) throw new Error(`three's ${what} no longer reads as expected`);
+  if (!source.includes(anchor)) throw new Error(`three's ${what} no longer reads its texel as expected`);
   return source.replace(anchor, text);
 }
 
@@ -69,6 +47,21 @@ export function blurWeights(radius) {
   return Array.from({ length: Math.ceil(radius * TAILS) }, (_, i) => Math.exp((-0.5 * i * i * all) / spread));
 }
 
+// The bloom's own buffers hold 4 bytes a pixel, not the 8 of half floats: as wide a range, no alpha, 6 bits of each number kept
+// (of blue 5). Only what whole, solid screens write may be so small: the GPU cuts a number down to the step under it at
+// every write, so where layer on layer is blended, as in the scene's own buffer, faint ones would add nothing.
+const SMALL = { format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' };
+// Half a step more first, of a float's 23 bits, makes the step written the nearest: cut down pass after pass, the glow would
+// come out dimmer. Zero stays zero, and no light goes past the most these hold (it would be an infinity).
+const TO_NEAREST = 'gl_FragColor.rgb = uintBitsToFloat( floatBitsToUint( min( gl_FragColor.rgb, vec3( 64512.0 ) ) ) + uvec3( 0x10000u, 0x10000u, 0x20000u ) );';
+
+/** `material`, a whole screen's, ending with `text`. */
+function ending(material, text) {
+  const end = material.fragmentShader.lastIndexOf('}');
+  material.fragmentShader = `${material.fragmentShader.slice(0, end)}\t${text}\n}`;
+  return material;
+}
+
 /**
  * three's bloom, its wide blurs whole bells (see blurWeights), with its own last step left out: it blends its light over
  * the buffer it read, which for the scene's multisampled one means writing every sample again and resolving them all a
@@ -82,21 +75,19 @@ class Bloom extends UnrealBloomPass {
       target.depthBuffer = false; // whole screens, nothing to hide
       Object.assign(target.texture, SMALL);
     }
-    nearest(this.materialHighPassFilter);
-    nearest(this.compositeMaterial);
+    ending(this.materialHighPassFilter, TO_NEAREST);
+    // Weighted by its alpha, as three's additive blend of it was: its mips' weights summed, not 1.
+    ending(this.compositeMaterial, `gl_FragColor.rgb *= gl_FragColor.a;\n\t${TO_NEAREST}`);
   }
 
   /** three's constructor makes its blurs with this, by this name; the shader divides by the weights' sum. */
   getSeperableBlurMaterial(radius) {
     const weights = radius < WIDE ? null : blurWeights(radius), blur = super.getSeperableBlurMaterial(weights?.length ?? radius);
     if (weights) blur.uniforms.gaussianCoefficients.value = weights;
-    return nearest(blur);
+    return ending(blur, TO_NEAREST);
   }
 
   get light() { return this.renderTargetsHorizontal[0].texture; }
-
-  /** How much of `light` the frame takes: the alpha three's composite would give it, its mips' weights summed (they come to 3 at any radius). */
-  get weight() { return this.strength * this.compositeMaterial.uniforms.bloomFactors.value.reduce((sum, f) => sum + f + (1.2 - 2 * f) * this.radius, 0); }
 
   render(renderer, texture) {
     const draw = (material, target) => {
@@ -132,8 +123,6 @@ export function createBloom() {
 const OUTPUT_READ = 'gl_FragColor = texture2D( tDiffuse, vUv );';
 /** While `uBend` is 1, what is seen through a front of sound (organsound.js) is bent: `uBendTime`, its seconds. */
 export const BEND = { uBend: { value: 0 }, uBendTime: { value: 0 } };
-/** Whether the frame must keep the alpha a front marks: set by organsound.js as its fort comes and once the last front is gone, as the change makes the buffer anew. */
-export const MARKS = { kept: false };
 // The scene's alpha is 1 but where a front has taken from it, as much as it covers there: the thin of it bends, its firm edge
 // does not. Read as the frame is put on the screen, it costs next to nothing; the frame copied half drawn cost 7 ms.
 const BENT_READ = `vec4 seen = texture2D( tDiffuse, vUv );
@@ -143,14 +132,14 @@ const BENT_READ = `vec4 seen = texture2D( tDiffuse, vUv );
 				if (bent.a < 0.99) seen = bent; // never what stands before the front, or beside it
 			}
 			gl_FragColor = vec4(seen.rgb, 1.0);`; // the canvas is laid on the page by its alpha
-const ADD_LIGHT = 'gl_FragColor.rgb += texture2D( tLight, vUv ).rgb * uLight;';
+const ADD_LIGHT = 'gl_FragColor.rgb += texture2D( tLight, vUv ).rgb;';
 
-/** three's output pass (tone mapping, then the screen's colour space) adding `bloom`'s light to what it reads, bent as BEND says. */
-function createOutput(bloom) {
+/** three's output pass (tone mapping, then the screen's colour space) adding `light`, the bloom's, to what it reads, bent as BEND says. */
+function createOutput(light) {
   const output = new OutputPass();
-  Object.assign(output.uniforms, { tLight: { value: bloom.light }, uLight: { value: bloom.weight }, ...BEND });
+  Object.assign(output.uniforms, { tLight: { value: light }, ...BEND });
   output.material.fragmentShader = patch(output.material.fragmentShader, OUTPUT_READ, `${BENT_READ}\n\t\t\t${ADD_LIGHT}`, 'output')
-    .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;\n\t\tuniform float uLight;\n\t\tuniform float uBend;\n\t\tuniform float uBendTime;');
+    .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;\n\t\tuniform float uBend;\n\t\tuniform float uBendTime;');
   output.renderToScreen = true;
   return output;
 }
@@ -158,9 +147,9 @@ function createOutput(bloom) {
 /** The High frame: `target` is the buffer the scene is drawn into, `setSize(width, height)` is in device pixels. */
 export function createHighFrame() {
   // It smooths its own edges, as the canvas does none. Nothing reads its depth, so that is dropped, not resolved.
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false, ...SMALL });
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false });
   const bloom = createBloom();
-  const output = createOutput(bloom);
+  const output = createOutput(bloom.light);
   return {
     target,
     setSize(width, height) {
@@ -168,11 +157,6 @@ export function createHighFrame() {
       bloom.setSize(width, height);
     },
     render(renderer, scene, camera) {
-      const kind = MARKS.kept ? WHOLE : SMALL;
-      if (target.texture.format !== kind.format) {
-        target.dispose();
-        Object.assign(target.texture, kind);
-      }
       renderer.setRenderTarget(target);
       renderer.render(scene, camera); // resolved as it ends
       bloom.render(renderer, target.texture);
