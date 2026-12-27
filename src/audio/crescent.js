@@ -16,7 +16,7 @@ export const CRESCENT_SOUNDS = Object.freeze({
     }
     k.burst(t, 2.8, 0.09, 'lowpass', 240, 90, out, { deep: true, a: 0.8 }); } },
   /** A horn lights to throw its thorns: a rattle that climbs from its root to its tip, and holds there. */
-  thornsLit: { bus: 'warn', takes: 0, dur: THORN_TELL + 0.1, play(k, t, out) {
+  thornsLit: { bus: 'warn', takes: 0, dur: THORN_TELL + 0.02, play(k, t, out) {
     for (let i = 0; i < 9; i++) {
       const at = t + (THORN.light * i) / 9, f = 392 * 1.09 ** i;
       k.burst(at, 0.05, 0.16, 'bandpass', f * 4, f * 3, out, { q: 6 });
