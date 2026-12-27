@@ -36,7 +36,7 @@ export const SHIPS = Object.freeze([
 const STINGS = Object.freeze({ dart: 1, gunboat: 0.6, frigate: 3 });
 /**
  * A rogue's hit angers the ship it lands on by its damage (as in the first sector), in its kind's share, over `temper`; that cools by `cools` a
- * second once it has gone `after` (s) unhit, so a bad start can be mended. An object so that tests/tools/standofffight.mjs can try others.
+ * second once it has gone `after` (s) unhit, so a bad start can be mended. An object so that tests/tools/storyfight.mjs can try others.
  */
 export const ANGER = { temper: 1650, cools: 0.003, after: 6, again: 8 };
 /** Its officer speaks as its anger passes each of these, once each. */
