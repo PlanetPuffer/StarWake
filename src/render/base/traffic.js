@@ -68,26 +68,26 @@ const gone = (leaves, returns = leaves) => ({ leaves, returns });
 // spent waiting there, how high over the plateau it goes on from there, …by way of (x, z)]; `carry`: with its crate.
 const FERRY = { fast: 27, slope: 0.28, room: 26, size: 1.9, soft: 8 }, HAULER = { fast: 22, slope: 0.55, room: 14, size: 1.2, soft: 6 }, SKIFF = { fast: 40, slope: 0.42, room: 10, size: 2.2, soft: 7 }, SHUTTLE = { fast: 19, slope: 0.8, room: 7, size: 1.6, soft: 5 };
 export const FLIGHTS = [
-  { ...FERRY, what: 'ferry', from: 940, round: [['bridgeE', 4, 74, [-150, 500], [-430, 330]], ['westS', 3, 62, [-330, 150], [-140, 250], [30, 320]], ['bridgeE', 4, 90, [90, 560]], [gone(62, 25), 2, 120, [900, 520], [420, 440], [150, 470]]] },
-  { ...FERRY, what: 'ferry', from: 30, round: [['east', 4, 70, [380, 30], [170, 170], [40, 320]], ['bridgeW', 3, 96, [-330, 330]], [gone(166, 318), 3, 150, [500, -560]]] },
-  { ...FERRY, what: 'ferry', from: 300, fast: 25, round: [['northE', 4, 84, [60, -330], [210, -150], [170, 60], [80, 290], [30, 460]], [gone(84, 338), 2, 130, [760, -380]]] },
+  { ...FERRY, what: 'ferry', from: 940, round: [['bridgeE', 4, 84, [-150, 500], [-430, 330]], ['westS', 3, 96, [-330, 150], [-140, 250], [30, 320]], ['bridgeE', 4, 90, [90, 560]], [gone(62, 25), 2, 120, [900, 520], [420, 440], [150, 470]]] },
+  { ...FERRY, what: 'ferry', from: 410, round: [['east', 4, 112, [380, 30], [170, 170], [40, 320]], ['bridgeW', 3, 96, [-330, 330]], [gone(166, 350), 3, 150, [950, -170]]] },
+  { ...FERRY, what: 'ferry', from: 300, fast: 25, round: [['northE', 4, 124, [60, -330], [210, -150], [170, 60], [80, 290], [30, 460]], [gone(84, 338), 2, 130, [760, -380]]] },
   { ...HAULER, what: 'hauler', from: 130, round: [['port', 3, 60, 'carry', [-150, 220], [-190, 20]], ['yardW', 3, 52, [-230, -20]], ['corner', 3, 56, [-230, 0]], ['yardW', 2, 68, 'carry', [-290, 40], [-250, 230]]] },
-  { ...HAULER, what: 'hauler', from: 470, fast: 26, round: [['topE', 4, 108, 'carry', [700, -60], [340, -60], [170, 20]], ['yardS', 3, 58, [140, 190], [160, 290]], ['brinkE', 3, 60, [90, 300]], ['yardS', 3, 92, 'carry', [180, 0], [420, -110]]] },
+  { ...HAULER, what: 'hauler', from: 220, fast: 26, round: [['topE', 4, 108, 'carry', [700, -60], [340, -60], [170, 20]], ['yardS', 3, 58, [140, 190], [160, 290]], ['brinkE', 3, 60, [90, 300]], ['yardS', 3, 92, 'carry', [180, 0], [420, -110]]] },
   // Pairs, `pair` where the second keeps, and a plane: from cloud to cloud, over the roofs or high up.
-  { ...SKIFF, what: 'skiff 1', from: 220, fast: 50, room: 30, pair: [17, 3, 15], round: [[gone(155, 236), 3, 58, [-420, 260], [-210, 60], [-60, -160], [60, -420]], [gone(284, 330), 4, 74, [420, -260], [150, -90], [40, 130], [-40, 380]]] },
-  { ...SKIFF, what: 'cutter', size: 1.7, from: 350, fast: 62, room: 34, pair: [-24, 7, 20], round: [[gone(72, 20), 4, 214, [60, 420], [-110, 60], [-330, -120]], [gone(190, 128), 5, 196, [-330, 420], [-110, 90], [140, -260]], [gone(312, 340), 5, 226, [420, -160], [40, -120], [-260, -260]], [gone(215, 60), 4, 206, [160, 420], [-10, 130], [-220, 40]]] },
-  { ...SKIFF, what: 'plane', size: 2, from: 420, fast: 54, room: 12, round: [[gone(350, 262), 4, 158, [-160, -420], [80, -120], [430, -130]], [gone(325, 138), 5, 176, [-380, 330], [-150, 0], [60, -330]]] },
-  { ...SKIFF, what: 'skiff 0', from: 190, round: [['brinkW', 3, 66, [-380, 210], [-390, -80]], ['outW', 3, 58, [-120, -330], [90, -300], [150, -160]], ['yardN', 3, 74, [-150, -40], [-120, 190]]] },
-  { ...SKIFF, what: 'skiff 1', from: 700, round: [[gone(106, 247), 1, 96, [-330, -560], [-190, -110]], ['shade', 3, 84, [-90, 150], [30, 210], [50, 400]]] },
+  { ...SKIFF, what: 'skiff 1', from: 210, fast: 50, room: 33, pair: [22, 3, 15], round: [[gone(155, 236), 3, 58, [-420, 260], [-210, 60], [-60, -160], [60, -420]], [gone(284, 330), 4, 74, [420, -260], [150, -90], [40, 130], [-40, 380]]] },
+  { ...SKIFF, what: 'cutter', size: 1.7, from: 720, fast: 62, room: 40, pair: [-29, 7, 20], round: [[gone(72, 20), 4, 214, [60, 420], [-110, 60], [-330, -120]], [gone(190, 128), 5, 196, [-330, 420], [-110, 90], [140, -260]], [gone(312, 340), 5, 226, [420, -160], [40, -120], [-260, -260]], [gone(215, 60), 4, 206, [160, 420], [-10, 130], [-220, 40]]] },
+  { ...SKIFF, what: 'plane', size: 2, from: 720, fast: 54, room: 12, round: [[gone(350, 262), 4, 158, [-160, -420], [80, -120], [430, -130]], [gone(325, 138), 5, 176, [-380, 330], [-150, 0], [60, -330]]] },
+  { ...SKIFF, what: 'skiff 0', from: 600, round: [['brinkW', 3, 96, [-420, 400]], [gone(172, 224), 1, 110, [-620, -520]], ['outW', 3, 58, [-90, -330]], ['yardN', 3, 74, [-150, -40], [-120, 190]]] },
+  { ...SKIFF, what: 'skiff 1', from: 120, round: [[gone(106, 247), 1, 96, [-330, -560], [-190, -110]], ['shade', 3, 84, [-90, 150], [30, 210], [50, 400]]] },
   { ...SKIFF, what: 'skiff 2', from: 490, fast: 44, round: [['eastA', 3, 62, [330, -60], [190, 60], [100, 240], [80, 420]], [gone(58, 31), 1, 104, [640, 470], [90, 400], [20, 240], [140, -40], [290, -120]]] },
-  { ...SKIFF, what: 'skiff 1', from: 440, round: [['yardC', 3, 56, [-120, -160], [60, -150], [230, -70]], ['eastB', 3, 86, [330, -290], [20, -420], [-270, -290]]] },
-  { ...SKIFF, what: 'skiff 0', from: 430, fast: 37, round: [['westA', 3, 70, [-330, 70], [-150, 170], [30, 240], [110, 350]], [gone(98, 142), 2, 118, [-520, 420]]] },
+  { ...SKIFF, what: 'skiff 1', from: 230, round: [['yardC', 3, 56, [-120, -160], [60, -150], [230, -70]], ['eastB', 3, 74, [760, -120]], [gone(352, 283), 1, 104, [60, -620], [-190, -330]]] },
+  { ...SKIFF, what: 'skiff 0', from: 520, fast: 37, round: [['westA', 3, 70, [-330, 70], [-150, 170], [30, 240], [110, 350]], [gone(98, 142), 2, 118, [-520, 420]]] },
   { ...SKIFF, what: 'skiff 2', from: 640, round: [['outNW', 3, 78, [-100, -110], [-110, 90], [-40, 260], [-60, 480]], [gone(104, 128), 2, 88, [-330, 330], [-230, 20], [-160, -170]]] },
-  { ...SHUTTLE, what: 'shuttle 0', from: 360, round: [['south', 3, 64, [-20, 190]], ['bridge', 3, 52, [-170, 250]], ['ledgeW', 2, 60, [-90, 110]]] },
-  { ...SHUTTLE, what: 'shuttle 1', from: 990, round: [['ledgeE', 3, 72, [110, 90], [150, 190]], ['rockE', 3, 58, [60, 250]], ['foot', 3, 64]] },
-  { ...SHUTTLE, what: 'shuttle 2', from: 920, round: [['ledgeN', 3, 58, [-120, -230]], ['outNN', 3, 66, [120, -190]], ['back', 3, 54, [20, -110]]] },
+  { ...SHUTTLE, what: 'shuttle 0', from: 20, round: [['south', 3, 64, [-20, 190]], ['bridge', 3, 52, [-170, 250]], ['ledgeW', 2, 60, [-90, 110]]] },
+  { ...SHUTTLE, what: 'shuttle 1', from: 670, round: [['ledgeE', 3, 72, [110, 90], [150, 190]], ['rockE', 3, 58, [60, 250]], ['foot', 3, 64]] },
+  { ...SHUTTLE, what: 'shuttle 2', from: 230, round: [['ledgeN', 3, 58, [-120, -230]], ['outNN', 3, 66, [120, -190]], ['back', 3, 54, [20, -110]]] },
   { ...SHUTTLE, what: 'shuttle 0', from: 920, round: [['high', 3, 62, [160, -60]], ['low', 3, 50, [150, -120], [40, -190]]] },
-  { ...SHUTTLE, what: 'shuttle 1', from: 220, round: [['rockW', 3, 62, [-230, 230]], ['ledgeS', 2, 58, [-60, 190]]] },
+  { ...SHUTTLE, what: 'shuttle 1', from: 430, round: [['rockW', 3, 62, [-230, 230]], ['ledgeS', 2, 58, [-60, 190]]] },
 ];
 const ALOFT = 0.68; // of the round, about how much of it a craft spends on its way: it goes its round as often as that asks
 const WIDE = 456, CELL = 6, SIDE = (2 * WIDE) / CELL; // what the base stands on, and the squares it is looked at in
@@ -112,11 +112,13 @@ function* flown(state, top) {
   yield null;
   for (const f of FLIGHTS) {
     const least = over(f.room > 20 ? f.room : Math.max(8, f.room)), discs = [...domes.map(({ x, z }) => [x, z, DOME_REACH + 12]), [0, 0, 60]];
-    const trips = f.round.map(([where, wait, high, ...rest], i) => {
-      const next = f.round[(i + 1) % f.round.length][0], end = (w, deg) => (w.leaves === undefined ? at[w] : { at: [polar(deg, AWAY)[0], LEVEL + high, polar(deg, AWAY)[1]], gone: true });
-      return { keys: wayFrom(end(where, where.returns), end(next, next.leaves), { ...f, high: LEVEL + high, via: rest.filter(Array.isArray), over: least, discs }), wait, gone: where.leaves !== undefined, carry: rest.includes('carry') };
-    });
-    yield { ...f, trips, times: Math.max(1, Math.round((ALOFT * ROUND) / trips.reduce((n, { keys }) => n + keys.length, 0))) };
+    // Its round laid twice, not quite alike: it goes them by turns.
+    const rounds = [0, 1].map((turn) => f.round.map(([where, wait, high, ...rest], i) => {
+      const next = f.round[(i + 1) % f.round.length][0], y = LEVEL + high * (1 + 0.16 * turn), aside = [turn * 34 * Math.sin(i * 2.4 + f.from), turn * 34 * Math.cos(i * 2.4 + f.from)];
+      const end = (w, deg) => (w.leaves === undefined ? at[w] : { at: [polar(deg, AWAY)[0], y, polar(deg, AWAY)[1]], gone: true }), via = rest.filter(Array.isArray).map(([x, z]) => [x + aside[0], z + aside[1]]);
+      return { keys: wayFrom(end(where, where.returns), end(next, next.leaves), { ...f, high: y, via, over: least, discs }), wait, gone: where.leaves !== undefined, carry: rest.includes('carry') };
+    }));
+    yield { ...f, rounds, times: Math.max(1, Math.round((ALOFT * ROUND) / rounds[0].reduce((n, { keys }) => n + keys.length, 0))) };
   }
 }
 /** The crate a hauler carries on some of its ways, and leaves where it last set it down. */
@@ -162,7 +164,7 @@ function* driven(top) {
       const end = (o) => { const [x, z] = at(o.d, o.side); return { at: [x, high(x, z), z] }; };
       return { keys: wayFrom(end(a), end(b), { fast: 8.5 + (n % 4) * 0.8, via, ground: high, soft: 2 }), wait: 2 + ((n * 3 + i * 5) % 4) };
     });
-    yield { what: `cart ${n % 6}`, drives: true, from, size: 1.15, room: 0, trips, times: 2 };
+    yield { what: `cart ${n % 6}`, drives: true, from, size: 1.15, room: 0, rounds: [trips], times: 2 };
   }
 }
 
@@ -171,7 +173,7 @@ export function* timetable(state, top) {
   const sky = [];
   for (const crowd of [flown(state, top), driven(top)]) for (const craft of crowd) {
     // It goes its round as often as its `times`, the waits of no two alike; once less where that leaves it no room among the others.
-    for (let n = craft?.times ?? 0; n > 0; n--) if (lay(sky, { ...craft, trips: Array.from({ length: n }, (_, k) => craft.trips.map((t, i) => ({ ...t, wait: t.wait * (0.7 + 0.2 * ((k * 2 + i) % 4)) }))).flat() })) break;
+    for (let n = craft?.times ?? 0; n > 0; n--) if (lay(sky, { ...craft, trips: Array.from({ length: n }, (_, k) => craft.rounds[k % craft.rounds.length].map((t, i) => ({ ...t, wait: t.wait * (0.7 + 0.2 * ((k * 2 + i) % 4)) }))).flat() })) break;
     yield;
   }
   return sky;

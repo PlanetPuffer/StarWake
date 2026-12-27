@@ -7,7 +7,7 @@ const lamp = (r, g, b) => [r, g, b, KIND.light];
 /** Lamps, all under the bloom's threshold by day. */
 export const LIT = { warm: lamp(0.95, 0.66, 0.4), white: lamp(0.85, 0.82, 0.74), green: lamp(0.3, 0.85, 0.5), amber: lamp(1.0, 0.6, 0.12) };
 /** What traffic shows by night, stronger than a lamp that stands: white before and amber behind, to be told from the lit town far off. */
-const HEAD = [1.1, 1, 0.78], TAIL = [1.15, 0.58, 0.14];
+const HEAD = [1, 0.92, 0.72], TAIL = [1, 0.5, 0.12];
 const TRADES = [0x3d8f80, 0xc9a04a, 0x7566ad].map((hex) => ({ coat: paint(hex, 'plate', 1.02), flat: paint(hex) }));
 const PALE = paint(0xe9e0cd, 'plate', 1.04), CREAM = paint(0xd9cdbb, 'plate', 0.96), GLASS = paint(0x2c4150), FACE = paint(0x9b6e55);
 /** What a crew wears, by who they are. */
@@ -32,7 +32,7 @@ export const shuttle = (k) => (c) => {
     s.rod([e * 1.1, 0.4, -0.4], [e * 0.8, 1.1, -0.4], 0.14, P.steel, 0.14, 4);
   }
   s.box([0.7, 0.3, 0.3], [0, 1, 3.95], LIT.white); s.box([0.5, 0.4, 0.3], [0, 2.7, -2], LIT.warm);
-  c.lamp([0, 1, 4.4], 5, LIT.white); c.lamp([0, 3, -2], 4, LIT.warm);
+  c.lamp([0, 1, 4.4], 4, LIT.white); c.lamp([0, 3, -2], 3, LIT.warm);
 };
 /** A skiff, the town's own small craft, 9 long: one plain tone, to be told far off, a glazed bow and a lifting pod on each side. */
 export const skiff = (k) => (c) => {
@@ -42,7 +42,7 @@ export const skiff = (k) => (c) => {
     s.box([2, 0.5, 5], [e * 2.1, 0.9, -1], flat, { top: [0.8, 0.8] });
   }
   s.box([0.3, 1.3, 1.6], [0, 2.1, -3], flat, { top: [1, 0.5], shift: [0, -0.4] }); s.box([0.7, 0.3, 0.3], [0, 1, 4.6], LIT.white);
-  c.lamp([0, 1.1, 5], 7, HEAD); c.lamp([0, 2.6, -3.6], 7, TAIL, k === 1 ? 0 : 0.55 + k * 0.12);
+  c.lamp([0, 1.1, 5], 4.5, HEAD); c.lamp([0, 2.6, -3.6], 4.5, TAIL, k === 1 ? 0 : 0.55 + k * 0.12);
 };
 /** The town's ferry, 27 long: two rows of windows in a cream hull with sea green shoulders, a fan on an arm at each corner. */
 export function ferry(c) {
@@ -58,7 +58,7 @@ export function ferry(c) {
     s.box([0.5, 0.4, 0.8], [e * 7.95, 4.1, 6.6], LIT.white); s.box([0.5, 0.4, 0.8], [e * 7.95, 4.1, -8], LIT.warm);
   }
   s.box([5.9, 0.5, 19], [0, 1.1, -1.4], TEAL, { cut: 1.4 }); s.box([3, 1.1, 15], [0, 5.3, -2.4], CREAM, { cut: 0.8, cap: TEAL }); s.box([0.5, 3, 3], [0, 5, -10.6], TEAL, { top: [1, 0.6], shift: [0, -0.5] });
-  s.box([1.4, 0.5, 0.4], [0, 3, 13.5], LIT.white); c.lamp([0, 3.2, 14.2], 9, HEAD); c.lamp([0, 8, -11.4], 8, TAIL, 0.45);
+  s.box([1.4, 0.5, 0.4], [0, 3, 13.5], LIT.white); c.lamp([0, 3.2, 14.2], 7, HEAD); c.lamp([0, 8, -11.4], 6, TAIL, 0.45);
 }
 /** A cutter of the port's watch, 13 long, cream with a violet tail: a long flat bow, two swept fins, one bright engine. */
 export function cutter(c) {
@@ -66,7 +66,7 @@ export function cutter(c) {
   s.hull([[-5.6, 0.9, 0.7, 0, 1.3], [-3.6, 1.7, 1.1, 0, 1.3], [1.6, 1.3, 1, 0, 1.3], [7, 0.35, 0.3, 0, 1]], (z, j) => (z < -3.6 ? flat : z > 0 && j > 1 && j < 5 ? GLASS : j > 5 || j < 1 ? PALE : CREAM), { ends: [P.dark, PALE] });
   for (const e of [-1, 1]) { s.box([3.6, 0.3, 2.6], [e * 2.8, 1.1, -3], CREAM, { top: [0.9, 0.5], shift: [e * 0.1, -0.6], cap: flat }); s.box([0.3, 2.2, 1.9], [e * 1.3, 1.7, -4.2], flat, { top: [1, 0.5], shift: [e * 0.5, -0.8] }); }
   s.box([0.9, 0.5, 0.3], [0, 1, -5.7], LIT.white);
-  c.lamp([0, 1.2, 7], 7, HEAD); c.lamp([0, 1.4, -6], 7, LIT.white, 0.8);
+  c.lamp([0, 1.2, 7], 5, HEAD); c.lamp([0, 1.4, -6], 5, LIT.white, 0.8);
 }
 /** A hauler, 21 long: a straw spine on four tall legs that stand over the crate it carries, a cab at its bow, a great fan at each corner. */
 export function hauler(c) {
@@ -80,7 +80,7 @@ export function hauler(c) {
     s.rod([e * 2.4, 4.8, z * 0.92], [e * 3.3, 0.2, z], 0.28, P.steel, 0.24, 4); s.box([1.2, 0.3, 1.6], [e * 3.3, 0, z], P.dark);
   }
   s.box([1.4, 0.4, 0.3], [0, 4.6, 10.2], LIT.white); s.box([0.7, 0.4, 0.7], [0, 9.8, -9.7], LIT.amber);
-  c.lamp([0, 4.8, 10.8], 8, HEAD); c.lamp([0, 10.2, -9.7], 9, LIT.amber, 0.6); for (const e of [-1, 1]) c.lamp([e * 8.8, 6.4, 5.6], 5, LIT.warm);
+  c.lamp([0, 4.8, 10.8], 6, HEAD); c.lamp([0, 10.2, -9.7], 6, LIT.amber, 0.6); for (const e of [-1, 1]) c.lamp([e * 8.8, 6.4, 5.6], 5, LIT.warm);
 }
 /** A small plane, 9 long: a high straight wing, twin booms, a round nose. */
 export function plane({ s, lamp }) {
@@ -95,7 +95,7 @@ export function plane({ s, lamp }) {
   }
   s.box([4.4, 0.14, 1], [0, 3.1, -5], P.edge);
   s.box([0.3, 0.3, 0.3], [6.4, 2.4, 0.2], LIT.green); s.box([0.3, 0.3, 0.3], [-6.4, 2.4, 0.2], LIT.warm);
-  lamp([0, 2.6, 4.6], 5, LIT.white); lamp([0, 4.2, -5], 7, TAIL, 0.9);
+  lamp([0, 2.6, 4.6], 5, LIT.white); lamp([0, 4.2, -5], 5, TAIL, 0.9);
 }
 const wheels = (s, x, zs) => { for (const e of [-1, 1]) for (const z of zs) s.box([0.45, 1.1, 1.2], [e * x, 0, z], P.dark); };
 /** A cart of the town, 6 long: a cab, a bed with its load, lamps before and behind. */

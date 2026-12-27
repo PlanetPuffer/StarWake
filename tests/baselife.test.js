@@ -88,11 +88,11 @@ test('all of it flies and drives, no two ever near each other', () => {
   }
 });
 
-test('it is no pattern: over ten minutes no row at even gaps that lasts, none that goes round the tower, and between 8 and 20 on their way', () => {
+test('it is no pattern: over its whole round, near thirteen minutes, no row at even gaps that lasts, none that goes round the tower, and between 8 and 20 on their way', () => {
   for (const name of ['start', 'full']) {
     const air = flying(stood(BASE_STATES[name]).m, inAir);
     let before = new Set(); // the rows of the look before: four that fall in line for a moment as they cross are not one
-    for (let t = 0; t < 600; t += 3) {
+    for (let t = 0; t < ROUND * BEAT; t += 3) {
       const k = t / BEAT, goes = air.filter((c) => aloft(c, k)), at = goes.map((c) => c.at(k)), rows = new Set();
       assert.ok(at.length >= 8 && at.length <= 20, `${name}: ${at.length} in the air at ${t} s`);
       for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) {

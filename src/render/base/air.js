@@ -20,8 +20,8 @@ export const glowSkin = ({ uTime, uWays, uDusk, uTall }) => new THREE.ShaderMate
       if (goes) { vec3 p; mat3 t; float b; wayAt(p, t, here, b); at = t * (at * here) + p; }
       vec4 v = viewMatrix * vec4(at, 1.0); float beat = how.y > 0.0 ? pow(max(0.0, 0.5 + 0.5 * cos(uTime * 6.2832 * how.y + position.z + way.x * 1.7)), 6.0) * 1.7 : 1.0;
       gl_Position = projectionMatrix * v; gl_Position.z -= 0.004 * gl_Position.w; // over the lamp it is the glow of
-      float s = how.x * (goes ? max(1.0, length(v.xyz) / 340.0) : 1.0) * uTall * projectionMatrix[1][1] / gl_Position.w; gl_PointSize = clamp(s, 3.0, 220.0); // (what moves is held larger far off, to be followed from there)
-      vTone = tone * beat * 0.42 * uDusk * exp(-length(v.xyz) / 2600.0) * min(1.0, s / 3.0) * min(1.0, here) * (goes ? 1.0 - smoothstep(700.0, 2150.0, length(v.xyz)) : 1.0); // (into the haze with the craft that carries it)
+      float s = how.x * (goes ? max(1.0, length(v.xyz) / 620.0) : 1.0) * uTall * projectionMatrix[1][1] / gl_Position.w; gl_PointSize = clamp(s, 2.5, 220.0); // (what moves is held larger far off, to be followed from there)
+      vTone = tone * beat * 0.42 * uDusk * exp(-length(v.xyz) / 2600.0) * min(1.0, s / 2.5) * min(1.0, here) * (goes ? 1.0 - smoothstep(700.0, 2150.0, length(v.xyz)) : 1.0); // (into the haze with the craft that carries it)
     }`,
   fragmentShader: `varying vec3 vTone; void main() { float r = 2.0 * length(gl_PointCoord - 0.5); gl_FragColor = vec4(vTone * (0.7 * pow(max(0.0, 1.0 - r), 2.4) + 1.6 * pow(max(0.0, 1.0 - r), 10.0)), 1.0); ${OUT} }`,
 });

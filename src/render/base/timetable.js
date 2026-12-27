@@ -155,7 +155,7 @@ export function lay(sky, craft) {
 export const placed = (craft) => (u) => craft.keys[Math.round(u * ROUND) % ROUND];
 /** One that keeps `by` [aside, up, behind] of `lead`, never quite the same, and comes round slower than it turns: the second of a pair. */
 export const beside = (lead, [aside, up, behind]) => lead.keys.map((p, k) => {
-  const w = (TAU * k) / ROUND, x = aside * (1 + 0.16 * Math.sin(w * 23)), z = -behind * (1 + 0.3 * Math.sin(w * 31 + 1)), y = up + 1.5 * Math.sin(w * 27 + 2);
+  const w = (TAU * k) / ROUND, x = aside * (1 + 0.3 * Math.sin(w * 23)), z = -behind * (1 + 0.5 * Math.sin(w * 31 + 1)), y = up + 3 * Math.sin(w * 27 + 2);
   let c = 0, s = 0;
   for (let i = -3; i <= 3; i++) { const q = lead.keys[(k + i + ROUND) % ROUND]; if (Math.hypot(q.at[0] - p.at[0], q.at[2] - p.at[2]) < 400) { c += Math.cos(q.yaw); s += Math.sin(q.yaw); } } // (not across the jump while it is gone)
   const n = Math.hypot(c, s) || 1;
