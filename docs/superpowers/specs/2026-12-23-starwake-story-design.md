@@ -535,7 +535,7 @@ light is good. Also make it so user gains a small hull repair 5% of total hull."
   | The same, breaking off to a wreck when under half | 45.0% | | 49.4% | 50.3% |
 
   Whole runs show nothing because these pilots start most sectors whole and are shot down within one: the hull is mended, by 0.01 to
-  0.03 of a whole one a run each, and never where it would have saved them. They are scripted hands, not people: a careful pilot
+  0.04 of a whole one a run, and never where it would have saved them. They are scripted hands, not people: a careful pilot
   who carries damage gains more, up to what the last two rows say. Wreck fields are about 15 sectors in 100. All of it is
   under 5 in 100 fights, so the amounts stand.
 
