@@ -10,7 +10,7 @@ const HURT = 0.25;              // your hull at this share or less is heard
 const PAIR = 2;                 // a duel's side down to this many has its last pair
 const DECIDED = Object.freeze({ won: true, lost: false }); // a duel that has an ending; drawn, or left by the way out, it is nobody's
 /** The phases the sector's own band plays a fight in: a wave, an objective's attacks, and a planet's ground, which keeps its calm. */
-const OBJECTIVES = Object.freeze(['escort', 'defend', 'intercept', 'standoff']), FIGHTS = Object.freeze(['wave', 'surface', ...OBJECTIVES]);
+const OBJECTIVES = Object.freeze(['escort', 'defend', 'intercept', 'standoff', 'lastwatch']), FIGHTS = Object.freeze(['wave', 'surface', ...OBJECTIVES]);
 
 const share = (cap) => Math.max(0, cap.hullBar.hp / cap.hullBar.max);
 const nearlyGone = ({ hull, hullMax, flesh = 0, fleshMax = 0 }) => hull + flesh <= HURT * (hullMax + fleshMax);

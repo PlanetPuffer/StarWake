@@ -18,6 +18,7 @@ const COIL = [1, 9];    // a rogue pulse drone's coil: at rest, and as its pulse
 const CHEW = 0.18, CHEW_RATE = 9; // a scavenger's jaws work this far (a share of their gape) and this fast (radians a second) on what it has caught
 const BLADE_RATE = 24; // a launcher's blade spins up to this (radians a second)
 const TURNS_BEFORE = 1; // a courier's load turns to its next mine over this long before it can drop it (s)
+const LIDS_FOR = 1.1, LIDS_TAKE = 0.22; // the old guard's launchers stay open this long after a swarm has left them, and take this long to open or shut (s)
 const share = (v, from, to) => Math.min(1, Math.max(0, (v - from) / (to - from)));
 
 /** A wheel of mines: `spin`, a whole number more for each one laid (told by its `clock`, which jumps up as it is), the next coming round over the clock's last `over` seconds. */
@@ -96,6 +97,14 @@ const TELLS = {
   beacontender(out, { ship, own }, sim, since, dt) { // its claws open as it nears its berth, and close on the collar there
     const m = sim.mission, want = Number(m.progress > 0.93 && m.docked < 2.5);
     out.act = own.claws = (own.claws ?? 0) + Math.sign(want - (own.claws ?? 0)) * Math.min(Math.abs(want - (own.claws ?? 0)), dt / 1.5);
+  },
+  oldguard(out, { ship, own }, sim, since, dt, kick) { // its blades stand as the sim has them; its launchers' lids open as he paints with his swarm and stay so till it is away
+    out.act = ship.guarding?.open ?? 0;
+    const swarm = ship.kit?.secondaries.find((s) => s.id === 'swarm'), left = swarm?.charges ?? 0;
+    if (left < own.left) own.loosed = sim.time;
+    own.left = left;
+    const want = Number(swarm?.phase === 'painting' || sim.time - (own.loosed ?? -Infinity) < LIDS_FOR), was = own.lids ?? 0;
+    out.spin = own.lids = was + Math.sign(want - was) * Math.min(Math.abs(want - was), dt / LIDS_TAKE);
   },
   livinghull(out, entry, sim) { out.act = sim.mission.won ? 1 : woundClosed(sim.mission); }, // its plates shut over the wound, pair by pair
   ironmaw(out, { ship }) { // its bow's halves, as far as they stand parted

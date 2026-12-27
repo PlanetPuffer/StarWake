@@ -35,7 +35,7 @@ export const CHAPTERS = Object.freeze([
   ], page('Two messages, sent on the same day',
     'From the council of the core worlds, who became the Compact. The ship carried us all and belongs to us all. It must be kept safe. Nobody can be trusted with it but us.',
     'From the masters of the yards, who became the Hegemony. The ship carried us all and belongs to us all. It must be kept safe. Nobody can be trusted with it but us.')),
-  chapter('The last watch', 'The last of the crew took it away to stop the war. She was alone with it for a long time.', 'The old chart', [
+  chapter('The last watch', 'The last of the crew took it away to stop the war. She was alone with it for a long time.', "The old guard's lamp", [
     recording(260, 'The last watch', 'Five of us are left aboard. Both fleets say they are saving us.', 'The hull heals every hit. Each time, it takes a bit more in.'),
     recording(261, 'The last watch', 'It closed over a wrecked fighter today. The pilot was still inside.', 'It thinks she is one of ours. It is keeping her warm.'),
     recording(262, 'The last watch', 'They fight because they know where the ship is. So nobody will know.', 'I have sent the others back. I am taking it out into the dark.'),

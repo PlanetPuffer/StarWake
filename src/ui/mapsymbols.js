@@ -77,6 +77,7 @@ export function symbolOf(card, side) {
   if (mix.kind === 'beacon') return say('Beacon', 78, 104, [ship('gatebeacon', 'rogue', 0, 0, 40, 104)], 'An old tender');
   if (mix.kind === 'wound') return say('Wound', 104, 70, [ship('livinghull', 'rogue', 0, 0, 104, 70)], 'A living hull');
   if (mix.kind === 'standoff') return say('Standoff', 200, 52, [ship('meridian', 'compact', -54, 0, 92, 48, true), ship('bastion', 'hegemony', 54, 0, 92, 48)], 'Two warships');
+  if (mix.kind === 'lastwatch') return say('Last watch', 96, 104, [ship('gatebeacon', 'rogue', -24, 0, 40, 104), ship('oldguard', 'rogue', 26, 20, 40, 30)], 'One old guard');
   if (mix.kind === 'defend') return say('Defend', 96, 78, [ship(`station-${own}`, own, 0, 0, 96, 78)], 'Your station');
   if (mix.kind === 'intercept') return say('Intercept', 104, 48, [ship(`courier-${foe}`, foe, 0, 0, 104, 48, true)], 'Courier');
   // What is left is flown as a sector is: its world behind, its boss before it.
