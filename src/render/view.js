@@ -28,7 +28,7 @@ import { beaconShapes, createFirstBeacon } from './firstbeacon.js';
 import { createDrones, droneShapes } from './drones.js';
 import { createHullLight, hullShapes } from './livinghull.js';
 import { createSnareView } from './snare.js';
-import { createDiverView } from './diverview.js';
+import { createDiverView, diverShapes } from './diverview.js';
 import { createWalkerView } from './walkerview.js';
 import { createShadowCasters } from './shadowcasters.js';
 import { createDeadShipView } from './deadship.js';
@@ -194,6 +194,7 @@ export function* buildView(sim, gfx, base = null) {
   const gate = createGate();
   root.add(gate.object);
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
+  if (sim.diver) yield* diverShapes(sim.diver.side);
   const diver = sim.diver ? createDiverView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
   const casters = world.shade ? createShadowCasters(sim, world.shade, actors.meshOf, actors.standing) : null;
   if (landmark) world.shade?.cast(landmark.object);

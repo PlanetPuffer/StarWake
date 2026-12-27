@@ -8,6 +8,7 @@ import { DIVER } from '../gen/diverplan.js';
 import { CUT, DIVERS, SCARS } from '../gen/divers/index.js';
 import { ROUND, SINKS } from '../sim/diverfight.js';
 import { createDiverWater } from './diverwater.js';
+import { buildSlices, peek, want } from './kitbuild.js';
 import { createWarship } from './warship.js';
 import { createWreckFire } from './wreckfire.js';
 
@@ -20,17 +21,26 @@ const FOLDS = 6, FOLD = 0.46; // …over so many seconds, by so many radians eac
 const PLUNGE = 30;  // …and it goes under faster than the sim has it, by this much at the last
 const BLASTS = [0, 0.35, 0.9, 1.3, 1.9, 2.6, 3.4, 4.3, 5.4]; // seconds after its core goes at which something else in it does
 const EARLY = 1.2;  // the sea whitens so many seconds before it boils, to be seen from far off before the ship is
+const SLICE = 3;    // milliseconds of a frame its shape takes, built ahead
 const FOAM = new Color(0.56, 0.64, 0.7), X = new Vector3(1, 0, 0);
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const designOf = (side) => DIVERS[side] ?? DIVERS.rogue;
 const ease = (t) => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
 const share = (lit, warn) => (lit < 0 ? 0 : Math.min(1, lit / warn));
 const toward = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 const kickOf = (since, fast) => (since >= 0 && since < 2 ? Math.min(1, since / 0.04) * Math.exp(-since * fast) : 0);
 
+/** `side`'s warship built a slice at a time, ahead of its view: a generator that yields between them, for it takes a quarter of a second. */
+export function* diverShapes(side) {
+  const near = designOf(side), shapes = [near, near.far].map((warship) => ({ warship }));
+  for (const shape of shapes) want(shape, true);
+  for (; !shapes.every((shape) => peek(shape, true)); yield) buildSlices(SLICE);
+}
+
 /** The warship of `sim` under `group`, lit by the sun at `sun`, `effects` the picture's: `sync(dt, time, quality, eye)` each frame, `eye` the camera's place; `dispose()`. */
 export function createDiverView(sim, group, sun, effects) {
-  const it = sim.diver, ship = createWarship(DIVERS[it.side] ?? DIVERS.rogue), { fittings: fit, object } = ship;
+  const it = sim.diver, ship = createWarship(designOf(it.side)), { fittings: fit, object } = ship;
   const water = createDiverWater(group, object, it.water, FOAM), { sea } = water, fire = createWreckFire(group, FIRES, sun), { attacks } = it, { table: ATTACKS } = attacks;
   const at = new Vector3(), place = new Vector3(), turn = new Quaternion(), fold = new Quaternion(), hinge = new Vector3(0, -6, CUT);
   const doors = DIVER.tubes.map((_, i) => fit[`door-${i + 1}`]), small = DIVER.small.map((_, i) => fit[`small-${i + 1}`]), houses = DIVER.houses.map((g) => fit[g.name]);
@@ -82,7 +92,7 @@ export function createDiverView(sim, group, sun, effects) {
     if (boiling > 0) for (let i = many(170 * boiling); i > 0; i--) { on(some(38), 0, some(122)); at.y = it.water + 1; toss(at, some(7), 10 + 26 * Math.random() * boiling, some(7), 4 + 6 * Math.random(), 0.9); }
     if (boiling > 0) for (let i = many(80 * boiling); i > 0; i--) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()); on(74 * r * Math.cos(a), 0, 132 * r * Math.sin(a)); at.y = it.water + 3; toss(at, some(5), 6 + 14 * Math.random() * boiling, some(5), 10 + (6 + 14 * Math.random()) * boiling, 1.5); } // a low bank of it, white from far off
     if (pour > 0.05) for (let i = many(38 * pour); i > 0; i--) { const s = Math.random() < 0.5 ? 1 : -1; on(s * (14 + 3 * Math.random()), 2 + 7 * Math.random(), some(100)); if (at.y > it.water) toss(at, some(3) + s * 6 * Math.cos(yaw), -9, some(3) - s * 6 * Math.sin(yaw), 2.5 + 3 * Math.random(), 0.6); }
-    if (up > 0.6) for (let i = many(110); i > 0; i--) { const s = Math.random() < 0.5 ? 1 : -1, aft = Math.random() ** 2; on(s * (2 + 9 * aft), 1, -117 + 26 * aft); at.y = it.water + 0.5; toss(at, Math.cos(yaw) * s * 12 + some(3), 5 + 7 * Math.random(), -Math.sin(yaw) * s * 12 + some(3), 1.6 + 2.2 * Math.random(), 0.55); }
+    if (up > 0.6) for (let i = many(110); i > 0; i--) { const s = Math.random() < 0.5 ? 1 : -1, aft = Math.random() ** 2; on(s * (2 + 9 * aft), 1, -117 + 26 * aft); at.y = it.water + 0.5; toss(at, Math.cos(yaw) * s * 12 + some(3), 5 + 7 * Math.random(), -Math.sin(yaw) * s * 12 + some(3), 2.5 + 4 * Math.random(), 0.7); }
     if (attacks.lit.steam >= 0) for (let i = many(60); i > 0; i--) { on(some(11), 17, 26 + some(16)); toss(at, some(12), 16 + 12 * Math.random(), some(12), 7, 0.8); }
     if (attacks.lit.missiles >= 0 && it.under) for (let i = many(26); i > 0; i--) { on(some(9), 0, i % 3 ? -93 + some(9) : 96 + some(5)); at.y = it.water + 1; toss(at, some(4), 14 + 14 * Math.random(), some(4), 5, 0.7); }
     for (let k = 0; k < attacks.spouts.length; k++) { // the sea spits where a spout will come, and is flung out from its foot once it is up

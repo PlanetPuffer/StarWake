@@ -33,10 +33,11 @@ test('its gun houses first or its vents alone: either way wins', () => {
 
 const places = [];
 for (const gone of [0, 1, 2]) for (const [out, up] of [[30, 200], [150, 40], [150, 200], [400, 80], [420, 380], [800, 350], [1200, 80], [1100, 610]]) for (const side of [0, 1, 2, 3]) places.push({ gone, out, up, side });
+for (const sector of [8, 12]) for (const [out, up] of [[150, 40], [400, 80], [800, 350], [1100, 610]]) for (const side of [0, 1, 2, 3]) places.push({ gone: 0, out, up, side, sector });
 const held = sample('diver, held at', places, ({ side, ...at }) => heldAt({ ...at, round: (side * Math.PI) / 2 }));
 test('no safe spot round it: circled anywhere without dodging, whatever is left of it, it takes half a shield and hull a minute', () => {
   held().forEach((lost, i) => {
-    const { gone, out, up, side } = places[i];
-    assert.ok(lost >= 0.5, `${out} out, ${up} up, ${side * 90} degrees round, ${gone} gun houses gone: ${lost.toFixed(2)}`);
+    const { gone, out, up, side, sector = 5 } = places[i];
+    assert.ok(lost >= 0.5, `${out} out, ${up} up, ${side * 90} degrees round, ${gone} gun houses gone, sector ${sector}: ${lost.toFixed(2)}`);
   });
 });

@@ -12,8 +12,10 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { DIVER } = await import('../src/gen/diverplan.js');
 const { FLANKS } = await import('../src/gen/divers/hull.js');
+const { DIVERS } = await import('../src/gen/divers/index.js');
+const { peek } = await import('../src/render/kitbuild.js');
 const { createActors } = await import('../src/render/actors.js');
-const { createDiverView } = await import('../src/render/diverview.js');
+const { createDiverView, diverShapes } = await import('../src/render/diverview.js');
 const { diverLines } = await import('../src/render/shadowcasters.js');
 const { ATTACKS } = await import('../src/sim/diverattacks.js');
 const { SINKS } = await import('../src/sim/diverfight.js');
@@ -109,6 +111,14 @@ test('its dark shape under the water breaks with its back, and is gone before it
   while (sim.time < sim.diver.sunkAt + SINKS.lasts - 2) { step(); assert.ok(sea.broke >= was); was = sea.broke; }
   assert.equal(was, 1);
   view.dispose();
+});
+
+test('its shape is built a slice at a time before it is shown, so that no frame waits for it', () => {
+  let slices = 0;
+  for (const _ of diverShapes('compact')) slices++; // (no other test here draws the Compact's)
+  assert.ok(slices > 10, `${slices} slices`);
+  assert.ok(peek({ warship: DIVERS.compact }, true) && peek({ warship: DIVERS.compact.far }, true));
+  assert.equal(diverShapes('compact').next().done, true);
 });
 
 test('drawn each frame it makes next to no garbage', () => {
