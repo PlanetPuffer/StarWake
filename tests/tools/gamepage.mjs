@@ -219,11 +219,12 @@ const ARSENAL = (n) => SPACE('belt', 12, `{
 const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; };
       const low = () => fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed').length;
-      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() >= 2 && fight.vehicles.length > 0); t++) {
+      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() >= 2 && fight.vehicles.some((v) => v.walker && v.next > 2)); t++) { // (a stalker on its way among them)
         f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.25);
         for (const e of [...fight.fliers, ...fight.landings.map((k) => k.ship), ...fight.vehicles.map((v) => v.ship), ...fight.guns.guns.map((g) => g.ship)]) if (e.alive) mend(e);
       }
-      if (fight.fliers.length < 5 || low() < 2) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
+      const w = fight.vehicles.find((v) => v.walker)?.ship.flight.position;
+      if (fight.fliers.length < 5 || low() < 2 || !w) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
       fight.stands.tower.dmg.hull = 0.45 * fight.stands.tower.dmg.hullMax; sw.advance(0.25); mend(fight.stands.tower);
       for (let t = 0; t < 8; t++) sw.advance(0.25);
       if (fight.ships.ships.length < 3) throw new Error('the Beacon brought ' + fight.ships.ships.length);
@@ -642,7 +643,7 @@ export const SCENES = {
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
-  ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }']].map(([name, eye, at]) => [name, ATTACKED(eye, at)])), // attacked with everything built, all of it firing
+  ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }'], ['basestalker', '{ x: w.x + 45, y: w.y + 25, z: w.z + 45 }', 'w']].map(([name, eye, at]) => [name, ATTACKED(eye, at)])), // attacked with everything built, all of it firing; and a stalker from near by
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 

@@ -1052,27 +1052,44 @@ inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 
 - **Legs** *(the models' section said none; the brief asked for it)*: a leg takes the hits whose line passes through it, and comes off at 28% of the hull. One off: 0.55 of its pace, and it still leaps. Two: it
   lies where it is, fires on, at the wall too, and burns out: a whole hull lasts 30 s, paid to whoever took the second leg. Without that it held up all who came behind it.
 - **Feet**: drawn, a foot that is down stays on its spot of ground however the body turns over it (`stepGait`); the leap and the bob are no part of its walk.
-- **Said and heard**: `THEY'RE COMING OVER THE WALL` in the comms for the first of an attack only; its jets whine up through the crouch, roar as it goes, and it lands with a thud.
+- **Said and heard**: `THEY'RE COMING OVER THE WALL` in the comms for the first of an attack only; its jets whine up through the crouch, roar as it goes, and it lands with a thud. Shot down in its crouch,
+  the whine stops (`audio.cut`).
+- **Its dropship shot down, it gets out** *(coordinator's ruling: nearly all were shot down in their dropships, so none was seen)*. The ship breaks up, or the Compact's deck is shot off; the stalker unfolds as it
+  falls clear, lights its jets, brakes, and comes down with dust, with 0.4 of its hull, a leg off if the last blow was 15% of the ship's hull or more. It fires nothing on the way, and is hit there by you and by
+  the guns that hit ships. Vehicles go with their ship as before. Numbers: `BAIL` (`sim/stalkers.js`) and `FALL` (`stalkerleap.js`).
+- **Where**: never inside the wall. Below about 70 up it cannot brake and is lost with the ship. Its ship would have flown on for 2.5 s: if that is within 260 of a wall that stands, it lands 27 out from it and
+  springs over 0.75 s after it touches down; else it lands on a way in, 150 or more from the wall, and walks *(Ruling: those that landed far out were all shot before the wall, 0 leaps in 48 fights)*.
+- **The spring's warning** runs from the moment it gets out: the comms line and the whine, never less than the 3.2 s a crouch gives; with less, it does not spring.
+- **What is paid**: a dropship that held one pays 2.5 of its 4, and the stalker the other 1.5 when it is shot. What gets out counts as half a stalker. Said once an attack: `A STALKER GOT OUT · COMING DOWN`.
 
-**Balance**, before and after (`basefight`, the same 32 seeds a row; 16 with nobody fighting). At sector 5, where none comes, every row is the same to the figure.
+**Balance** (`basefight`, the same 32 seeds a row; 16 with nobody fighting): with no stalkers, with stalkers lost in their dropships, and now that they get out. At sector 5, where none comes, every row is the same.
 
 | Pilot, base | Sector 8: won | Broken | Sector 12: won | Broken |
 |---|---|---|---|---|
-| weak, usual | 30, 30 of 32 | 2.4, 2.7 | 31, 30 of 32 | 2.9, 3.0 |
-| average, usual | 32, 32 | 1.4, 1.4 | 32, 32 | 1.7, 1.7 |
-| good, usual | 32, 32 | 1.0, 1.0 | 32, 32 | 1.3, 1.3 |
-| weak, full | 32, 32 | 0.4, 0.4 | 31, 31 | 0.9, 0.9 |
-| average, full | 31, 31 | 0.4, 0.4 | 32, 32 | 0.7, 0.8 |
-| good, full | 32, 32 | 0.2, 0.2 | 32, 32 | 0.8, 0.8 |
-| weak, as it starts | 3, 3 | 2.8, 2.8 | 0, 0 | 2.9, 2.9 |
-| average, as it starts | 29, 28 | 1.4, 1.4 | 13, 14 | 2.5, 2.5 |
-| good, as it starts | 32, 32 | 1.1, 1.1 | 31, 31 | 1.7, 1.7 |
-| nobody, full: the base's share of them | 55%, 53% | 2.4, 2.9 | 35%, 34% | 2.6, 2.4 |
-| nobody, usual: the same | 14%, 14% | 2.6, 2.6 | 22%, 21% | 4.2, 4.1 |
+| weak, usual | 30, 30, 30 of 32 | 2.4, 2.7, 2.7 | 31, 30, 30 of 32 | 2.9, 3.0, 3.3 |
+| average, usual | 32, 32, 32 | 1.4, 1.4, 1.4 | 32, 32, 32 | 1.7, 1.7, 1.9 |
+| good, usual | 32, 32, 32 | 1.0, 1.0, 0.9 | 32, 32, 32 | 1.3, 1.3, 1.4 |
+| weak, full | 32, 32, 32 | 0.4, 0.4, 0.4 | 31, 31, 31 | 0.9, 0.9, 1.0 |
+| average, full | 31, 31, 32 | 0.4, 0.4, 0.4 | 32, 32, 32 | 0.7, 0.8, 0.5 |
+| good, full | 32, 32, 32 | 0.2, 0.2, 0.2 | 32, 32, 32 | 0.8, 0.8, 0.7 |
+| weak, as it starts | 3, 3, 4 | 2.8, 2.8, 2.8 | 0, 0, 0 | 2.9, 2.9, 2.9 |
+| average, as it starts | 29, 28, 28 | 1.4, 1.4, 1.4 | 13, 14, 13 | 2.5, 2.5, 2.5 |
+| good, as it starts | 32, 32, 32 | 1.1, 1.1, 1.1 | 31, 31, 31 | 1.7, 1.7, 1.7 |
+| nobody, full: the base's share of them | 55%, 53%, 54% | 2.4, 2.9, 2.9 | 35%, 34%, 34% | 2.6, 2.4, 2.4 |
+| nobody, usual: the same | 14%, 14%, 14% | 2.6, 2.6, 2.6 | 22%, 21%, 21% | 4.2, 4.1, 4.1 |
+
+With half its hull left, not 0.4, the average pilot on a starting base at 12 won 10.
 
 - **One load alone, nobody answering** (six fights each): a stalker breaks 0.8 things on a usual base at 8 (three vehicles 0.2), 0.7 at 12 (0.7), 0.7 on a full one at 12 (0).
-- **Few are met** (`stalkerseen`, eight fights a row, usual base): an average or good pilot, and the base, shoot nearly all of them down in their dropships, and none leapt in those 32 fights; a weak pilot saw one
-  leap in eight fights at either sector. To see more of them is a choice about the dropships, or how many come, not about the stalker.
+- **How many are met** (`stalkerseen`, 32 fights a row, usual base; fights in which one got out of its dropship as it was shot down, and in which one leapt or sprang over):
+
+| Pilot | Sector 8: got out | Over the wall | Sector 12: got out | Over the wall |
+|---|---|---|---|---|
+| weak | 14 | 11 | 27 | 14 |
+| average | 24 | 10 | 29 | 14 |
+| good | 23 | 4 | 31 | 5 |
+
+  Before, none leapt in 32 fights of an average or good pilot; now one does in 33 of 128.
 
 ### The top wider: more room for the ground battle
 

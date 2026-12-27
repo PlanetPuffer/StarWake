@@ -1,6 +1,7 @@
-// How often a stalker is met in the attack on your base (src/sim/stalkers.js), by scripted hands (tests/basepilots.js): how many a fight are
-// shot down in their dropship and get out of it in the air, how many come out of one that has landed, crouch before a wall and leap it, how long they live once out, and what each breaks or shoots at. For a change to when they come, their
-// numbers or their leap. What they do to the fight itself: basefight.mjs.
+// How often a stalker is met in the attack on your base (src/sim/stalkers.js), by scripted hands (tests/basepilots.js): how many a fight
+// are shot down in their dropship and get out of it in the air, how many come out of one that has landed, crouch before a wall and leap it,
+// how long they live once out, and what each breaks or shoots at. For a change to when they come, their numbers or their leap. What they do
+// to the fight itself: basefight.mjs.
 //
 //   node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]
 import { BASES, usualAt } from '../basefightkit.js';

@@ -58,7 +58,7 @@ const out = (by, seed, seconds) => ({
 });
 
 export const SCENES = {
-  'hegemony-out': out('hegemony', 4242, 6.5),
+  'hegemony-out': out('hegemony', 4242, 5.9),
   'compact-out': out('compact', 4242, 5.5),
   walk: { words: 'It walks to your wall', seconds: 3.5, cut: true, set: () => { walks('hegemony'); until(() => one.next > 20, 60); alone(); }, fly: () => { alone(); park(); }, eye: (u) => body().add(v(6 - 8 * u, 5, 30)), at: () => body(1) },
   outside: { words: 'It crouches, its jets light: hit it now', seconds: 5.2, cut: true, set: () => wall('hegemony', () => one.leap), fly: () => { alone(); park(); }, eye: (u) => place(66 - 8 * u, 40, 13 + 14 * u), at: () => body(2) },
@@ -88,5 +88,5 @@ export const SCENES = {
     },
     eye: (u) => { const q = one.ship.flight.quaternion; return body().add(v(30, 9, -14 + 6 * u).applyQuaternion(q)); }, at: () => body(),
   },
-  loose: { words: 'Loose inside, it goes for your guns, then the tower', seconds: 5.5, cut: true, set: () => { wall('hegemony', () => one.walker.air); until(() => !one.leap && one.next > one.lane.breach + 7, 40); alone(); }, fly: () => { alone(); park(); }, eye: (u) => body().add(v(44 - 14 * u, 17, 38 - 16 * u)), at: () => body(-1).lerp(v(0, 199, 0), 0.08) },
+  loose: { words: 'Loose inside, it goes for your guns, then the tower', seconds: 4.9, cut: true, set: () => { wall('hegemony', () => one.walker.air); until(() => !one.leap && one.next > one.lane.breach + 7, 40); alone(); }, fly: () => { alone(); park(); }, eye: (u) => body().add(v(44 - 14 * u, 17, 38 - 16 * u)), at: () => body(-1).lerp(v(0, 199, 0), 0.08) },
 };
