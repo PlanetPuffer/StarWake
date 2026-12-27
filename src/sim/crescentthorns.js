@@ -14,7 +14,7 @@ import { fireKind } from './sides.js';
  * thorns, `speed` fast and `life` s in flight, each for `damage` (times the sector's), `radius` big, come together at `wide` across where their mark will be. `from`: seconds
  * after it has come before the first.
  */
-export const THORN = Object.freeze({ every: 5.5, light: 0.9, hold: 0.35, reach: 500, speed: 210, life: 3.5, damage: 7, radius: 1, wide: 44, from: 4 });
+export const THORN = Object.freeze({ every: 5.5, light: 0.9, hold: 0.35, reach: 500, speed: 210, life: 3.5, damage: 9, radius: 1, wide: 44, from: 4 });
 /** How long its warning is, seconds. */
 export const THORN_TELL = THORN.light + THORN.hold;
 const LOOKS = 0.25;  // it looks for a mark this often once it is ready (seconds)
