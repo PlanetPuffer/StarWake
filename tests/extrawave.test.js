@@ -4,10 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BATTLE_FROM } from '../src/sim/battleroute.js';
 import { CALL_AFTER, CALL_BEHIND, CALL_LEAST, PIERCE, WAVE_HULL, calls, pierce, waveFor } from '../src/sim/extrawave.js';
+import { open } from '../src/sim/capitalraid.js';
 import { HEAVY, rejoin } from '../src/sim/fleetjobs.js';
 import { LINE_MAX } from '../src/sim/radio.js';
 import { messageFor } from '../src/ui/messages.js';
 import { battleSector, capitalsOf, fleetOf, fly, launched } from './battlekit.js';
+import { matesAt } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
 const bar = (share) => ({ hp: 7000 * share, max: 7000 });
@@ -31,6 +33,15 @@ function on(sim, seconds) {
 }
 const called = (events) => events.filter((e) => e.type === 'extraWave');
 const waveOf = (sim, cap) => fleetOf(sim, cap).filter((e) => e.extra);
+/** A bolt of `damage` by `ship` on a part of `cap` that is open to fire: what the `part` lost and what its hull `bar` did. */
+function struck(sim, cap, damage, owner, ship) {
+  const part = cap.parts.find((p) => p.alive && !p.hidden && open(p) && p.dmg.hull > 2 * damage);
+  const from = part.flight.position.clone().add(part.flight.position.clone().sub(cap.flight.position).setLength(12)), was = [part.dmg.hull, cap.hullBar.hp];
+  sim.projectiles.spawn({ pos: from, vel: part.flight.position.clone().sub(from).setLength(600), damage, owner, life: 0.1, radius: 0.6, source: ship.id, side: ship.side });
+  sim.step(DT, controls(sim));
+  sim.step(DT, controls(sim));
+  return { part: was[0] - part.dmg.hull, bar: was[1] - cap.hullBar.hp };
+}
 const behind = (cap, foe) => {
   cap.hullBar.hp = 0.5 * cap.hullBar.max;
   foe.hullBar.hp = (0.5 + CALL_BEHIND + 0.01) * foe.hullBar.max;
@@ -92,6 +103,19 @@ test('it waits for room for all of them', () => {
   assert.equal(called(on(sim, 3 * DT)).length, 1);
 });
 
+test('while it waits neither side\'s bays fill the field again: deep in a battle it still comes', () => {
+  const sim = launched(battleSector({ seed: 1 }));
+  sim.invincible = true;
+  fly(sim, 240 - sim.time);
+  const { ours, theirs } = capitalsOf(sim);
+  ours.hullBar.hp = 0.5 * ours.hullBar.max;
+  theirs.hullBar.hp = theirs.hullBar.max;
+  sim.drainEvents();
+  const events = on(sim, 45);
+  assert.equal(called(events).length, 1);
+  assert.ok(events.some((e) => e.type === 'groupAway'), 'and the bays send again after it');
+});
+
 test("the wave's heavy ships' hits go through to the hull bar, never its last point; a fleet ship's do not", () => {
   const b = bar(0.5);
   pierce(b, 10);
@@ -112,24 +136,36 @@ test("the wave's heavy ships' hits go through to the hull bar, never its last po
     }
     return all;
   };
-  assert.ok(Math.abs(lost(20)) < 1e-6, "their fleet's bombers do the bar no harm");
   behind(theirs, ours);
-  assert.ok(lost(60) > 100, 'the wave does');
+  assert.ok(lost(60) > 100, 'left alone, the wave does it harm');
+
+  behind(theirs, ours);
+  const wave = waveOf(sim, theirs).find((e) => e.bomber), plain = fleetOf(sim, theirs).find((e) => e.bomber && !e.extra);
+  for (const [who, through] of [[plain, 0], [wave, 20 * PIERCE]]) {
+    const { part, bar: took } = struck(sim, ours, 20, 'enemy', who);
+    assert.ok(part > 0, 'the part is hit');
+    assert.ok(Math.abs(took - through) < 1e-6, `${took} off the bar`);
+  }
 });
 
 test('its fighters go for whoever lately did their capital the most harm, a squadmate too, and one mended is an interceptor', () => {
-  const { sim, ours, theirs } = late();
-  behind(theirs, ours);
-  on(sim, 2 * DT);
-  const wave = waveOf(sim, theirs).filter((e) => e.task.kind === 'avenge'), mate = fleetOf(sim, ours)[0];
-  assert.equal(wave.length, 3);
-  for (const e of wave) e.arrival = 0;
-  theirs.harm = new Map([[sim.player.id, { amount: 5, at: sim.time }], [mate.id, { amount: 50, at: sim.time }]]);
-  sim.step(DT, controls(sim));
-  for (const e of wave) assert.equal(e.ai.quarry, mate);
-  const groups = [];
-  rejoin(groups, { ...wave[0].berth });
-  assert.equal(groups[0].ships[0].kind, 'hunt');
+  for (const worst of ['mate', 'you']) {
+    const { sim, ours, theirs } = late({ squadron: matesAt('compact', 'regular', 2, 3) });
+    behind(theirs, ours);
+    on(sim, 2 * DT);
+    const wave = waveOf(sim, theirs).filter((e) => e.task.kind === 'avenge'), mate = sim.wing.find((w) => w.mate && w.alive);
+    assert.equal(wave.length, 3);
+    theirs.harm.clear(); // what the fight did before
+    assert.ok(struck(sim, theirs, worst === 'you' ? 40 : 5, 'player', sim.player).part > 0);
+    assert.ok(struck(sim, theirs, worst === 'you' ? 5 : 40, 'wing', mate).part > 0);
+    for (const e of wave) e.arrival = 0;
+    on(sim, 2 * DT);
+    for (const e of wave) assert.equal(e.ai.quarry, worst === 'you' ? sim.player : mate, worst);
+    if (worst === 'you') continue;
+    const groups = [];
+    rejoin(groups, { ...wave[0].berth });
+    assert.equal(groups[0].ships[0].kind, 'hunt');
+  }
 });
 
 test('its ships cross the battle: they are tougher than the fleet\'s', () => {

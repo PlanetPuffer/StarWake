@@ -13,7 +13,7 @@ export const CALL_AFTER = 60;
 /** …and with more than this of its own left: one nearly down calls nobody. */
 export const CALL_LEAST = 0.2;
 
-/** What a hit of its heavy ships does to a part, it does this many times over to the bar of the capital that carries it. */
+/** A hit of its heavy ships on a part takes this many times its strength off the bar of the capital that carries it, whatever the part still had. */
 export const PIERCE = 10;
 /** Its ships' hulls and shields are this many times a fleet ship's: they cross the whole battle to get there. */
 export const WAVE_HULL = 5;

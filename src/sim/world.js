@@ -6443,13 +6443,13 @@ export function createSim({
    * see fieldMax), each fitted by `fit` as it comes out (a battle's, see fitFor). A capital raid has one, which calls
    * its own out (see stepScramble), a fleet battle one a side: `hangar`, its reserve, the groups aboard yet to leave,
    * `leaving`, the one leaving a bay now, `gap`, the seconds till the next may (see stepLaunches), its `commander`,
-   * who picks it, whether its last twelve have begun to leave (`reserves`) and whether its extra wave is `called`. Its fighters under repair are `stowed` (a
+   * who picks it, whether its last twelve have begun to leave (`reserves`) whether its extra wave is `called` and its ships while they are `due` (see callWave). Its fighters under repair are `stowed` (a
    * raid's stay so till called), those lost with a bay `lost`, those docked so far `docked`, and those flying `out` (as of
    * its step).
    */
   function createFleet(cap, groups, { most = Infinity, fit = null, commander = null } = {}) {
     const fleet = {
-      cap, hangar: groups, leaving: null, gap: 0, stowed: [], lost: 0, docked: 0, most, fit, commander, reserves: false, called: false, out: 0,
+      cap, hangar: groups, leaving: null, gap: 0, stowed: [], lost: 0, docked: 0, most, fit, commander, reserves: false, called: false, due: null, out: 0,
       bays: cap.parts.filter((p) => p.role === BAY).map((part) => ({ part })),
     };
     fleets.push(fleet);
@@ -7089,15 +7089,16 @@ export function createSim({
 
   /**
    * The capital of `fleet`, far enough behind `foe` (see extrawave.js calls), calls in its extra wave, once a battle: more
-   * of its side's ships, once the field has room for them all, each fitted as its fleet's are and counted among those out
-   * (its bays send no more till there is room again), jump in behind it. One that docks hurt comes out again as any of the fleet's. The comms say it.
+   * of its side's ships, each fitted as its fleet's are and counted among those out (its bays send no more till there is
+   * room again), jump in behind it. In a full field they are `due`: neither side's bays fill what room comes free (see
+   * fieldRoomLeft) till it holds them all. One that docks hurt comes out again as any of the fleet's. The comms say it.
    */
   function callWave(fleet, foe) {
     const cap = fleet.cap;
-    if (fleet.called || !calls(cap.hullBar, foe.hullBar, sim.time)) return;
-    const wave = waveFor(sim.sector ?? 1);
-    if (fieldRoomLeft() < wave.length) return;
-    fleet.called = true;
+    if (!fleet.called && calls(cap.hullBar, foe.hullBar, sim.time)) [fleet.called, fleet.due] = [true, waveFor(sim.sector ?? 1)];
+    if (!fleet.due || fieldRoomLeft() < 0) return;
+    const wave = fleet.due;
+    fleet.due = null;
     const pos = cap.flight.position, along = forwardOf(cap.flight.quaternion, new Vector3());
     const from = pos.clone().sub(foe.flight.position).setLength(WAVE_BEHIND).add(pos);
     from.y += WAVE_OVER;
@@ -7521,8 +7522,8 @@ export function createSim({
 
   /** The ships of `fleet`'s group leaving now that are still in its bay: the field keeps room for them. */
   const leaving = (fleet) => fleet.leaving?.ships.length ?? 0;
-  /** How many more ships a battle's field holds. */
-  const fieldRoomLeft = () => fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f), 0);
+  /** How many more ships a battle's field holds, room kept for those leaving a bay and for an extra wave that is due. */
+  const fieldRoomLeft = () => fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f) + (f.due?.length ?? 0), 0);
 
   /**
    * Fighter `ship` of `fleet`'s (its `role` and `look`, and in a battle its job's: see fleetjobs.js JOBS) leaves bay part

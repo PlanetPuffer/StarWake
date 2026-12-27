@@ -718,13 +718,14 @@ of those. So the mark is 0.30, which a weak pilot's own capital seldom reaches.
 
 **Rulings.**
 
-- **Their hits go through to the hull bar** (`PIERCE`, 10 times what each does to the part it lands on). Breaking parts alone cannot turn a battle: with
+- **Their hits go through to the hull bar** (`PIERCE`, 10 times each one's strength, whatever was left of the part it lands on). Breaking parts alone cannot turn a battle: with
   every gun and engine of the leader's down the two broadsides are only level again, and the lead stays. A bar's last point is never theirs to take.
 - **They go for the guns, not the cruiser**, which the fleet's own gunboats go for first.
 - **The fighters go for whoever has lately done their capital the most harm**: you, a squadmate, a named pilot or a ship of the fleet (`avenge`,
   by the harm the bosses' rule keeps, `bossquarry.js`).
-- **The field holds no more ships than before**: they wait for room for all of them, and count among their fleet's, whose bays send no more
-  until there is room again. By the time anyone calls the fleets have thinned.
+- **The field holds no more ships than before**: they count among their fleet's, whose bays send no more until there is room again. Mostly the
+  fleets have thinned by the time anyone calls. In a full field a wave that is called waits, and neither side's bays fill what room comes free until it
+  is in (the review found a capital could otherwise die waiting).
 - **One hurt that gets home is mended and comes out as any of the fleet's.** So does its fire: only the wave as it came goes through to a hull.
 - **Said on the radio**, by a squadmate, else your side's control; nothing in the middle of the screen. The music's drum fill marks it.
 
