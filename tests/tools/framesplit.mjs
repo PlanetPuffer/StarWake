@@ -34,6 +34,7 @@ const PAGE = `(() => {
   r.render = (scene, camera) => {
     if (scene === gfx.scene) { S.quad = 0; return render(scene, camera); }
     if (!S.skip?.(S.quad++)) render(scene, camera);
+    else if (S.shooting) r.clear(); // timed, what it left last stays: a picture must not show it
   };
   const hide = (test) => () => {
     const hidden = [];
@@ -57,7 +58,7 @@ const PAGE = `(() => {
     everything: hide(() => true),
     points: hide((o) => o.isPoints), instanced: hide((o) => o.isInstancedMesh),
     bloom: skip((q) => q < 12),
-    bright: skip((q) => q === 0), blur1: skip((q) => q === 1 || q === 2), blur2: skip((q) => q === 3 || q === 4), blur3to5: skip((q) => q >= 5 && q <= 10), sum: skip((q) => q === 11),
+    bright: skip((q) => q === 0), blur1: skip((q) => q === 1 || q === 2), blur2: skip((q) => q === 3 || q === 4), blur3to5: skip((q) => q >= 5 && q <= 10), sum: skip((q) => q === 11), output: skip((q) => q === 12),
     samples2: samples(2), samples1: samples(0),
     'x1.75': ratio(1.75), 'x1.6': ratio(1.6), 'x1.5': ratio(1.5), x1: ratio(1),
     resolve: wrap('blitFramebuffer', () => () => {}),
@@ -81,9 +82,10 @@ const PAGE = `(() => {
       ms.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
       gl.deleteQuery(q);
     }
+    if (gl.getParameter(timer.GPU_DISJOINT_EXT)) return []; // the chip's clock broke off: none of these count
     return ms;
   };
-  S.shoot = (way) => { const undo = way && S.ways[way](); try { gfx.render(); return r.domElement.toDataURL('image/png'); } finally { undo?.(); } };
+  S.shoot = (way) => { const undo = way && S.ways[way](); S.shooting = true; try { gfx.render(); return r.domElement.toDataURL('image/png'); } finally { S.shooting = false; undo?.(); } };
   S.what = () => {
     const out = {}, { info } = r;
     const count = (label, objects) => {
@@ -114,6 +116,9 @@ for (let i = 0; i < argv.length; i++) {
   else if (flag === '--what') o.what = true;
   else throw new Error(`unknown option ${flag}`);
 }
+const known = (names, all, what) => { for (const n of names) if (!all.includes(n)) throw new Error(`no ${what} ${n}: ${all.join(', ')}`); };
+known(o.scenes, Object.keys(SCENES), 'scene');
+if (o.ways && o.html?.length > 1) throw new Error('--ways or two builds, not both');
 const share = (list, at) => list.toSorted((a, b) => a - b)[Math.floor((list.length - 1) * at)];
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: [...chromeArgs({ gpu: true }), '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
 try {
@@ -125,6 +130,7 @@ try {
   const [tab, ...others] = Object.values(tabs);
   const whole = others.length ? Object.keys(tabs)[0] : 'whole';
   const ways = others.length ? Object.keys(tabs).slice(1) : o.ways ?? await tab.evaluate(() => Object.keys(split.ways));
+  if (!others.length) known(ways, await tab.evaluate(() => Object.keys(split.ways)), 'way');
   console.log(`ms of GPU a High frame, ${o.size.join('x')} at ${o.ratio}x, ${o.rounds} rounds`);
   for (const scene of o.scenes) {
     for (const t of Object.values(tabs)) {

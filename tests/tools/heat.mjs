@@ -205,6 +205,7 @@ const COLUMNS = ['frames', 'asked', 'gpu', 'watts', 'main', 'page', 'chrome', 'c
 const o = options(process.argv.slice(2));
 if (process.platform !== 'darwin') throw new Error('macOS only: it reads the GPU time the kernel counts');
 o.html ??= [['now', builtPage()]];
+cpuJoules([process.pid]); // its reader built before the first second is timed
 console.log(`a second on a ${o.hz} Hz display, ${o.size.join('x')} at ${o.ratio}x, the least of ${o.rounds} (watts: the middle, load: the most); ms but for the frames and the animation frames asked for`);
 console.log(['screen'.padEnd(13), 'build'.padEnd(24), ...COLUMNS.map((c) => c.padStart(c.length > 7 ? 10 : 8))].join(''));
 for (const scene of o.scenes) {

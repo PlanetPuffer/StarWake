@@ -29,7 +29,7 @@ const squares = (light, wide, x, n = 1, look = {}) => Array.from({ length: n }, 
   m.renderOrder = i + 1;
   return m;
 });
-/** What High makes of \`meshes\`: its frame's red across the middle, and the canvas. \`wide\`: every buffer in half floats, as three has it. */
+/** What High makes of \`meshes\`: its frame's red across the middle, and the canvas. \`wide\`: every buffer in half floats, and the light weighted by its alpha as it is added, as three has it. */
 function seen(meshes, wide = false) {
   const frame = createHighFrame(), scene = new THREE.Scene().add(...meshes);
   frame.setSize(SIZE, SIZE);
@@ -37,7 +37,7 @@ function seen(meshes, wide = false) {
     targets.clear(); materials.clear();
     frame.render(renderer, scene, camera);
     for (const t of targets) { t.dispose(); Object.assign(t.texture, { format: THREE.RGBAFormat, internalFormat: null }); }
-    for (const m of materials) { m.fragmentShader = m.fragmentShader.replace(/gl_FragColor.rgb = uintBitsToFloat[^;]*;/, ''); m.needsUpdate = true; }
+    for (const m of materials) { m.fragmentShader = m.fragmentShader.replace(/gl_FragColor.rgb = uintBitsToFloat[^;]*;/, '').replace('gl_FragColor.rgb *= gl_FragColor.a;', '').replace('texture2D( tLight, vUv ).rgb', 'texture2D( tLight, vUv ).rgb * texture2D( tLight, vUv ).a'); m.needsUpdate = true; }
   }
   frame.render(renderer, scene, camera);
   const canvas = new Uint8Array(SIZE * SIZE * 4), row = new Uint16Array(SIZE * 4);
