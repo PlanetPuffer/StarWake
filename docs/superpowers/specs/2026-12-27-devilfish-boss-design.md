@@ -125,8 +125,8 @@ the Devilfish from the next time it is read.
 - **The lance stays at 90** (131 at sector 10, where an average ship has 117 of hull). The greatest single warned hit of each other boss there,
   by the same scale: the Ironmaw's rail 146; the Ovarch 120 (measured, `playerHit`); the Prism's boosted shot 109; the Swarm's spear 70; the
   Dreadnought's beam 66; the Maelstrom's beam 58; the Arsenal's torpedo 44; the Storm Fort's surge 38. The Leviathan's lunge was 138. So it is under the
-  hardest of them, and above most. **Its breach (160) and its great move (204) are above all of them**, and its horns (138) level with the lunge: left as they
-  were balanced, for the owner to say.
+  hardest of them, and above most. Its breach was 160 and is brought down to 100 (146 there), level with the
+  hardest. **Its great move (204) is above all of them**, with 2.6 s of warning said mid-screen, and its horns (138) level with the lunge: left as they were balanced, for the owner to say.
 - **The drill and the shears still matter little to one who keeps at its tail.** Neither can bite there: the drill begins 660 off or more, the
   shears 400, both at one ahead of it, so it would have to fly clear of a pilot who follows it. That is another attack, not a choice of when. The
   lance is what one behind it meets.
