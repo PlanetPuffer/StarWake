@@ -329,8 +329,11 @@ export function named(why, files) {
 }
 
 /** The warning when a PR of these changed `paths` carries the tests' times beside work of its own, else none: every branch that did clashed with the next. */
-export const timesCarried = (paths) => (paths.includes('scripts/test-times.json') && paths.some((p) => p !== 'scripts/test-times.json' && !/^(docs|changes)\//.test(p))
-  ? ['TAKE IT OUT: scripts/test-times.json is refreshed by a PR of its own (git checkout origin/main -- scripts/test-times.json)'] : []);
+export function timesCarried(paths) {
+  const times = ['scripts/test-times.json', 'scripts/test-runs.json'], carried = paths.filter((p) => times.includes(p));
+  return carried.length && paths.some((p) => !times.includes(p) && !/^(docs|changes)\//.test(p))
+    ? carried.map((p) => `TAKE IT OUT: ${p} is refreshed by a PR of its own (git checkout origin/main -- ${p})`) : [];
+}
 
 /** The PR body's "Not checked" section or list, or else the lines that say something was not checked or seen. */
 export function notChecked(body) {

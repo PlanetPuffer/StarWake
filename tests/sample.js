@@ -31,6 +31,7 @@ export function sample(name, keys, fly) {
     if (shares && declared.size % shares === nth - 1) flown(id, keys[i], fly);
     declared.add(id);
   });
+  if (env.STARWAKE_COUNT) appendFileSync(env.STARWAKE_COUNT, `${keys.length}\n`); // how many runs the file asks: its shares are sized by it (scripts/ci-suite.mjs)
   let runs = null;
   return () => (runs ??= ids.map((id, i) => {
     if (!given) return flown(id, keys[i], fly);

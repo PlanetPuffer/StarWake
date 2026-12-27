@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
+import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -244,4 +244,24 @@ test('the workflows: read-only, no secrets, first-party actions pinned to a comm
   const measure = readFileSync(join(dir, 'measure.yml'), 'utf8');
   assert.match(measure, /^run-name: .* x\$\{\{ inputs\.machines \}\}$/m, 'heldBack reads there how many machines a run takes');
   assert.match(measure, /max-parallel: \$\{\{ fromJSON\(inputs\.machines\) \}\}/);
+});
+
+test('a piece has ten times its usual time, at least 3 minutes, at most the run\'s limit, and says which stopped it', () => {
+  const times = { 'tests/a.test.js': 4, 'tests/b.test.js': 30, 'tests/c.test.js': [[0, 50], [3, 200]], 'tests/d.test.js': { flown: 300 } };
+  const of = limitsOf([...Object.keys(times), 'tests/new.test.js'], times, {}, 1080);
+  assert.deepEqual(['tests/a.test.js', 'tests/b.test.js', 'tests/c.test.js#0-3', 'tests/c.test.js#3-', 'tests/d.test.js~1/2', 'tests/new.test.js', 'tests/d.test.js'].map((p) => of(p).seconds),
+    [180, 300, 500, 1080, 1080, 1080, 1080]);
+  assert.equal(of('tests/a.test.js').says, 'over its limit of 3 min (10 times its usual 4 s, at least 3 min)');
+  assert.equal(of('tests/new.test.js').says, 'over the 18 min limit for a file');
+});
+
+test('a sample that asks more runs than when timed is timed that many times over, and shared out by it', () => {
+  const times = { 'tests/flown.test.js': { flown: 200 }, 'tests/short.test.js': 100, 'tests/same.test.js': 100 };
+  const grown = grownOf({ 'tests/flown.test.js': 96, 'tests/short.test.js': 96, 'tests/same.test.js': 20 }, { 'tests/flown.test.js': 20, 'tests/short.test.js': 20, 'tests/same.test.js': 20 });
+  assert.deepEqual(Object.keys(grown), ['tests/flown.test.js', 'tests/short.test.js']);
+  const files = Object.keys(times);
+  assert.deepEqual(pieces(files, times, grown), [1, 2, 3, 4].map((i) => `tests/flown.test.js~${i}/4`).concat('tests/short.test.js~1/2', 'tests/short.test.js~2/2', 'tests/same.test.js'));
+  assert.deepEqual(sampled(files, times, grown), ['tests/flown.test.js', 'tests/short.test.js']);
+  assert.deepEqual(pieces(files, times), ['tests/flown.test.js~1/1', 'tests/short.test.js', 'tests/same.test.js']);
+  assert.deepEqual(runsOf([[{ files: [{ file: 'tests/flown.test.js~1/2', declared: 96 }, { file: 'tests/flown.test.js~2/2', declared: 96 }, { file: 'tests/same.test.js' }] }]]), { 'tests/flown.test.js': 96 });
 });
