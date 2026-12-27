@@ -9,12 +9,12 @@ import { crowd, slowNoise } from './living.js';
 export const DRIFT = Object.freeze({ cell: 110, tries: 2, over: 205, falls: 13, within: 26, long: [40, 66], reach: 1000, off: 60 });
 const SIDE = 2 * Math.ceil(DRIFT.reach / DRIFT.cell) + 1, MOST = 60, ALONG = 8;
 const VERTEX = /* glsl */ `
-attribute vec4 aAt, aWay; uniform float uLifeTime; varying vec4 vRun;
+attribute vec4 aAt, aWay, aHow; uniform float uLifeTime; varying vec4 vRun;
 #include <fog_pars_vertex>
-void main() { // aAt: its crest, how long it is; aWay: the wind, and its luck
+void main() { // aAt: its crest, how long it is; aWay: the wind, and its luck; aHow: when it was found
   float along = position.x + 0.5, far = distance(aAt.xz, cameraPosition.xz), luck = aWay.w; vec3 on = aAt.xyz + aWay.xyz * (along * aAt.w - 4.0) + vec3(0.0, 1.0 + 5.0 * along - 11.0 * along * along + 1.6 * sin(uLifeTime * 1.7 + along * 5.0 + luck * 40.0) * along, 0.0);
   vec3 side = normalize(cross(aWay.xyz, on - cameraPosition)); on += side * position.y * (3.0 + 15.0 * along);
-  vRun = vec4(along, position.y * 2.0, luck, (1.0 - smoothstep(${(DRIFT.reach * 0.75).toFixed(1)}, ${DRIFT.reach.toFixed(1)}, far)) * smoothstep(20.0, 90.0, far));
+  vRun = vec4(along, position.y * 2.0, luck, (1.0 - smoothstep(${(DRIFT.reach * 0.75).toFixed(1)}, ${DRIFT.reach.toFixed(1)}, far)) * smoothstep(20.0, 90.0, far) * smoothstep(0.0, 2.0, uLifeTime - aHow.x));
   vec4 mvPosition = viewMatrix * vec4(on, 1.0); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
@@ -38,6 +38,7 @@ export function createSpindrift({ terrain, seed, shared, fought }) {
     vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uLifeTime: shared.uLifeTime, uSlow: { value: slowNoise() }, uLit: shared.uLit },
   })), mesh = new THREE.Mesh(geometry, material);
+  geometry.instanceCount = 0; // (none found yet)
   mesh.name = 'spindrift';
   mesh.frustumCulled = false;
   mesh.renderOrder = -1.5;
@@ -52,7 +53,7 @@ export function createSpindrift({ terrain, seed, shared, fought }) {
       budget.left--;
       if (y < line || (best && y < best.y) || fought(x, z, DRIFT.off)) continue;
       budget.left -= 2;
-      if (y - terrain.heightAt(x + wx * DRIFT.within, z + wz * DRIFT.within) > DRIFT.falls && y > terrain.heightAt(x - wx * 14, z - wz * 14) - 3) best = { x, y, z, luck };
+      if (y - terrain.heightAt(x + wx * DRIFT.within, z + wz * DRIFT.within) > DRIFT.falls && y > terrain.heightAt(x - wx * 14, z - wz * 14) - 3) best = { x, y, z, luck, born: shared.uLifeTime.value };
     }
     return best;
   }
@@ -75,9 +76,8 @@ export function createSpindrift({ terrain, seed, shared, fought }) {
       }
       if (!changed) return;
       let n = 0;
-      for (const { crest: c } of held) if (c && n < MOST) told.set(n++, c.x, c.y, c.z, DRIFT.long[0] + (DRIFT.long[1] - DRIFT.long[0]) * c.luck, wx, 0, wz, c.luck, 0, 0, 0, 0);
+      for (const { crest: c } of held) if (c && n < MOST) told.set(n++, c.x, c.y, c.z, DRIFT.long[0] + (DRIFT.long[1] - DRIFT.long[0]) * c.luck, wx, 0, wz, c.luck, c.born, 0, 0, 0);
       geometry.instanceCount = n;
-      mesh.visible = n > 0;
       told.send();
     },
     dispose() { geometry.dispose(); plane.dispose(); material.dispose(); },
