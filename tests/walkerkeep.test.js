@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { DRAWN, shapesFor } from '../src/gen/walkerpath.js';
-import { WALKERS } from '../src/gen/walkerplan.js';
+import { WALKERS, planWalker } from '../src/gen/walkerplan.js';
 import { closedBy, hurtable } from '../src/sim/targeting.js';
 import { ATTACKS as ALL } from '../src/sim/walkerattacks.js';
 import { walkerPay } from '../src/sim/walkerfight.js';
@@ -31,19 +31,27 @@ test('whole, two of its guns fire at you wherever you are round it, and it turns
   }
 });
 
-test('its guns can be shot out, for no pay; its core stays sealed for all five of them, and three knees still open it', () => {
-  const sim = keep(), { walker: w } = sim, score = sim.score, at = far(sim), events = [];
-  assert.equal(guns(w).length, 5);
-  for (const g of guns(w)) { assert.ok(hurtable(sim, g)); strike(sim, g, 1e5); events.push(...hold(sim, 0.4, at)); assert.equal(g.alive, false); }
-  assert.equal(told(events, 'gun').length, 5);
-  assert.equal(sim.score, score);
+test('a gun shot out pays nothing itself and goes up with its store: half of each knee beside it, so two side by side bring down the leg between', () => {
+  const sim = keep(), { walker: w } = sim, at = far(sim), score = sim.score, facts = planWalker('keep'), whole = w.knees[0].dmg.hullMax, events = [];
+  const share = () => w.knees.map((k) => (k.alive ? Math.round((100 * k.dmg.hull) / whole) : 0)), out = (i) => { assert.ok(hurtable(sim, guns(w)[i])); strike(sim, guns(w)[i], 1e5); events.push(...hold(sim, 0.4, at)); };
+  out(0);
+  const [a, b] = facts.beside[0], half = share();
+  for (let k = 0; k < 5; k++) assert.equal(half[k], k === a || k === b ? 50 : 100);
+  assert.equal(sim.score, score, 'nothing for the gun');
+  out(1);
+  const between = facts.beside[0].find((k) => facts.beside[1].includes(k));
+  assert.equal(w.knees[between].alive, false);
+  assert.equal(w.gait.broken, 1);
+  assert.ok(sim.score > score, 'a knee pays whatever broke it');
   assert.equal(closedBy(sim, w.core), 'sealed');
+  for (const i of [2, 3]) out(i);
+  assert.ok(w.open, 'four of them side by side are a way to its core too');
+  assert.equal(told(events, 'gun').length, 4);
+  assert.equal(told(events, 'knee').length, 3);
+  assert.equal(sim.score - score, Math.round(10 * walkerPay(8) * 0.4));
+  out(4);
   const quiet = told(hold(sim, 20, () => by(sim, 420, 1, 110)), 'guns');
   assert.equal(quiet.length, 0, 'no guns, no bursts');
-  for (const k of [0, 2, 3]) { strike(sim, w.knees[k], 1e5); hold(sim, 0.4, at); }
-  assert.ok(w.open);
-  assert.equal(sim.score - score, Math.round(10 * walkerPay(8) * 0.4));
-  hold(sim, 3, at);
   strike(sim, w.core, 1e5);
   hold(sim, 0.4, at);
   assert.equal(w.mode, 'dead');
@@ -51,20 +59,28 @@ test('its guns can be shot out, for no pay; its core stays sealed for all five o
   assert.ok(!sim.enemies.some((e) => e.alive && w.has(e)));
 });
 
-test('two guns side by side gone, that side is quiet until it has turned its good ones to you', () => {
+test('its guns may be left alone: three knees open it', () => {
+  const sim = keep(), { walker: w } = sim, at = far(sim);
+  for (const k of [0, 1, 3]) { strike(sim, w.knees[k], 1e5); hold(sim, 0.4, at); }
+  assert.ok(w.open && guns(w).every((g) => g.alive));
+});
+
+test('two guns side by side gone, that side is quiet, its flak and its crown blind there, until it has turned its good ones to you', () => {
   const sim = keep(), { walker: w } = sim;
   unarm(sim, [0, 1]);
   const yaw = w.gait.yaw, place = by(sim, 400, between(0, 1), 110);
   hold(sim, 0.5, () => place);
-  const bursts = [], turned = [];
+  const bursts = [], blind = [], turned = [];
   let t = 0;
-  hold(sim, 24, () => place, (now) => { t += DT; for (const e of now) if (e.type === 'walker' && e.what === 'guns') bursts.push(t); turned.push(Math.abs(wrap(w.gait.yaw - yaw))); });
-  assert.ok(bursts[0] > 2.5, `its first burst comes after ${bursts[0]?.toFixed(1)} s`);
+  hold(sim, 50, () => place, (now) => { t += DT; for (const e of now) if (e.type === 'walker') { if (e.what === 'guns') bursts.push(t); else if (e.what === 'flak' || e.what === 'salvo') blind.push(t); } turned.push(Math.abs(wrap(w.gait.yaw - yaw))); });
+  assert.ok(bursts[0] > 9, `its first burst comes after ${bursts[0]?.toFixed(1)} s`);
+  assert.ok(blind[0] > 9, `its flak and its crown are as blind there: ${blind[0]?.toFixed(1)} s`);
+  assert.ok(blind.length > 2, 'and no longer than that');
   assert.ok(bursts.length > 2, 'and then they come again');
   assert.ok(turned.at(-1) > 0.9, `it has turned ${turned.at(-1).toFixed(2)}`);
   assert.equal(turned.at(-1), turned.at(-60), 'no further than it needs');
   const rate = Math.max(...turned.slice(60).map((v, i) => (v - turned[i]) / (60 * DT)));
-  assert.ok(rate < 0.2, 'slowly: a ship can keep ahead of it');
+  assert.ok(rate < 0.1, 'slowly: a ship can keep ahead of it');
 });
 
 test('its missiles leave its crown all round, three and one more for each knee gone, five at most, and come round after you', () => {
@@ -146,6 +162,13 @@ test('from its first knee on it fires its wheel: right round between its five gu
     else assert.ok(Math.abs(open - 7.2 * gone.length) <= 1.5, `${gone.length} gone leave ${open * 10} degrees open`);
     assert.ok(pitch > 0.15 && Math.abs(mid.y) < 1e6, 'at your height');
   }
+});
+
+test('its missiles reach one far off, however slowly they circle there', () => {
+  const sim = keep(), at = by(sim, 1200, 2, 200);
+  let hits = 0;
+  hold(sim, 30, (t) => new Vector3(at.x + Math.cos(t) * 45, at.y, at.z + Math.sin(t) * 45), (now) => { sim.walker.takes(sim.walker.core, 'player'); hits += now.filter((e) => e.type === 'playerHit').length; });
+  assert.ok(hits > 2, `${hits} hits`);
 });
 
 test('every attack of its shows itself for its whole warning, and it has one for each place you may be', () => {

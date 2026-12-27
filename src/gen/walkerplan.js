@@ -51,7 +51,7 @@ export const WALKERS = deepFreeze({
   },
   keep: {
     id: 'keep', name: 'Keep', side: 'rogue',
-    turns: [7, 5], far: 'flak', stand: 64, low: 31, wreck: 17, belly: 20, girth: 36, slope: 18, rides: 8, fall: { pitch: 0.12, roll: 0.6 },
+    turns: [4, 3], far: 'flak', stand: 64, low: 31, wreck: 17, belly: 20, girth: 36, slope: 18, rides: 8, fall: { pitch: 0.12, roll: 0.6 },
     legs: { hips: ringOf(5, 33, 0, 0.3), feet: ringOf(5, 76, 0, 0.3).map(([x, , z]) => [x, z]), thigh: 68, shin: 88, strut: 6, sole: 10.5, reach: 24, bulk: 1.55, knee: 14, tight: 2.35 },
     gait: { stride: 36, swing: 0.2, order: [0, 0.4, 0.8, 0.2, 0.6], lift: 13, rise: 22 },
     guns: [
@@ -97,7 +97,7 @@ export const legRadii = ({ bulk }) => ({ thigh: 5.6 * bulk, shin: 6.4 * bulk });
  * What the sim starts walker `id` from: `radius` a ball about its middle that holds all of it standing, the barrel left
  * out; `targets` ({ name, role, leg, gun, hull, radius, at }), a knee's `at` null, its place its leg's `knee` as walkergait.js stands it, the core's and a gun's (`gun` its place in `guns`) in the
  * body's frame; `solids` the body's, as sim/solids.js makeSolid reads them; `legs` the radii of a leg's two bones, solid from
- * hip to knee and from knee to ankle; `barrel`, on the siege gun, a cylinder that lies along gun 0 from its pivot.
+ * hip to knee and from knee to ankle; `barrel`, on the siege gun, a cylinder that lies along gun 0 from its pivot; `beside`, by gun, the two legs one that can be shot out stands between.
  */
 export function planWalker(id) {
   const w = WALKERS[id];
@@ -110,5 +110,6 @@ export function planWalker(id) {
     ],
     solids: w.body.map(({ yaw, upright, ...s }) => ({ ...s, turn: upright ? TIPPED.clone() : yaw ? new Quaternion().setFromAxisAngle(UP, yaw) : null })),
     legs: legRadii(w.legs), barrel: w.barrel ?? null, guns: w.guns,
+    beside: w.guns.map((g) => (g.hull ? w.legs.hips.map(([x, , z], leg) => [Math.hypot(x - g.at[0], z - g.at[2]), leg]).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, leg]) => leg) : [])),
   };
 }

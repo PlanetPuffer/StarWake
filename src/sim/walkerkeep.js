@@ -1,14 +1,15 @@
 // The Keep's own attacks (docs/superpowers/specs/2026-12-24-planet-fights-design.md, section 1). It has no front: wherever you are two
 // of its five guns bear on you, its flak bursts where you are going, and missiles from its crown come round after you. Its guns can
-// be shot out: that side is quieter until it has turned its good ones to you, and what is gone of them is a gap in its wheel of
-// fire. What it has besides is every walker's: walkerattacks.js, which works this.
+// be shot out. They find the marks of all of it: where none of them bears, its flak and its crown are blind too, until it has turned
+// its good ones to you, slowly. What is gone of them is a gap in its wheel of fire, and each goes up with its store, which breaks half
+// of each knee beside it (walkerfight.js). What it has besides is every walker's: walkerattacks.js, which works this.
 import { Vector3 } from 'three';
 import { onBody } from '../gen/walkergait.js';
 import { hypot3 } from './hypot.js';
 
 const SWINGS = 3;       // its flak is laid this fast (radians a second)
 const LOW = -0.4;       // it goes for nobody seen further under it than this (radians)
-const MINDS = 2.5;      // so long with fewer than two of its guns on you, and it begins to turn
+const MINDS = 5;        // so long with fewer than two of its guns on you, and it begins to turn
 const LOOK = 0.05;      // it feels round for its good guns in steps of this
 const OUT = 0.75;       // its missiles leave its crown leaning out this much
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -16,16 +17,17 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 /**
  * - `flak`: `lays` before it fires a ring stands where its mark will be if it flies on as it does, and shells burst there `blast` wide as it closes; once `twice` knees are gone a
  *   second stands where it would be if it flew straight.
- * - `salvo`: `count` missiles from its crown, one more for each knee gone, `most` at the most, one every `every`; no quicker to turn (`turn`) than a ship flown hard, as fast as brings them there `within` so long.
+ * - `salvo`: `count` missiles from its crown, one more for each knee gone, `most` at the most, one every `every`; no quicker to turn (`turn`) than a ship flown hard, as fast as brings them there `within` so long,
+ *   and then no wider in their turn than `tight`.
  * - `wheel`, once a knee is gone: its guns lit and laid as high as its mark, a red line from each, their height stopped for the last `hold`; then every one it still has fires as it
  *   swings, `sweep` round in `lasts`, one way or the other, so that the five between them go right round. They rise and dip after you, but only `climbs` a second (radians):
  *   get over or under them, or be where a gun is gone.
  */
 export const KEEP = {
-  guns: { to: 650, rest: 2.6, warn: 0.5, shots: 5, every: 0.14, speed: 240, spread: 1, damage: 8, reads: true },
-  flak: { to: 950, rest: 4.2, warn: 1, lays: 0.9, speed: 620, size: 1.7, blast: 30, damage: 20, twice: 2 },
-  salvo: { to: 1500, rest: 9, warn: 1.5, damage: 8, turn: 0.9, count: 3, most: 5, every: 0.14, within: 4.5 },
-  wheel: { to: 520, rest: 13, warn: 1.7, hold: 0.5, sweep: 1.32, lasts: 3.2, every: 0.09, climbs: 0.3, speed: 240, size: 1.3, spread: 0.6, damage: 14 },
+  guns: { to: 650, rest: 2.4, warn: 0.5, shots: 5, every: 0.14, speed: 260, spread: 1, damage: 14, reads: true },
+  flak: { to: 1500, rest: 4.2, warn: 1.3, lays: 1.2, speed: 620, size: 1.7, blast: 30, damage: 35, twice: 2 },
+  salvo: { to: 1500, rest: 9, warn: 1.5, damage: 17, turn: 0.75, tight: 140, count: 3, most: 5, every: 0.14, within: 4.5 },
+  wheel: { to: 520, rest: 9, warn: 1.7, hold: 0.5, sweep: 1.32, lasts: 3.2, every: 0.045, climbs: 0.3, speed: 320, size: 1.6, spread: 0.6, damage: 24 },
 };
 
 /** What works them for walker `w`, of walkerattacks.js createAttacks' `kit`. `attacks.salvo` is the share of its missiles gone, `attacks.wheel` its fire under way: `{ t, way }`. */
@@ -33,11 +35,13 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
   const { plan, gait } = w, gun = plan.guns.findIndex((g) => g.kind === 'flak'), marks = [new Vector3(), new Vector3()], up = [0, 0, 0], high = new Vector3();
   const beams = turrets.map(() => ({ from: new Vector3(), to: new Vector3(), t: 0, stopped: false }));
   const rack = { left: 0, next: 0, who: null, sent: 0 };
-  let bursts = 0, tubes = 0, due = 0, side = 1, pitch = 0, quiet = 0;
+  let bursts = 0, tubes = 0, due = 0, shots = 0, side = 1, pitch = 0, quiet = 0;
   attacks.salvo = 0;
   attacks.wheel = null;
-  MAY.flak = (f) => off(f) <= table.flak.to && steep(f) >= LOW;
-  MAY.salvo = (f) => off(f) <= table.salvo.to;
+  /** Whether any of its guns bears on `f`: they find its crown's and its flak's marks, but with none left its flak looks out for itself. */
+  const finds = (f) => bears(round(f)) > 0;
+  MAY.flak = (f) => off(f) <= table.flak.to && steep(f) >= LOW && (finds(f) || standing() === 0);
+  MAY.salvo = (f) => off(f) <= table.salvo.to && finds(f);
   MAY.wheel = (f) => off(f) <= table.wheel.to;
   /** Whether fewer of its guns bear on `f` than could. */
   const short = (f) => bears(round(f)) < Math.min(2, standing());
@@ -82,7 +86,7 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
     tubes = (tubes + 1) % plan.missiles.length;
     const u = (a[0] / l) * OUT, v = (a[2] / l) * OUT;
     _way.set(m[0] * u + m[1] + m[2] * v, m[3] * u + m[4] + m[5] * v, m[6] * u + m[7] + m[8] * v).normalize();
-    io.missile(_from.set(x, y, z).addScaledVector(_way, 6), _way, S.damage, who, off(who.flight) / S.within, S.turn);
+    io.missile(_from.set(x, y, z).addScaledVector(_way, 6), _way, S.damage, who, off(who.flight) / S.within, Math.max(S.turn, off(who.flight) / S.within / S.tight));
     io.tell('fired', _from, null, { gun: 'salvo', way: _way.clone() });
   }
   function salvo(dt) {
@@ -138,11 +142,11 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
     if (who) pitch += clamp(over(who, off(who.flight) / S.speed) - pitch, -S.climbs * dt, S.climbs * dt);
     swing(S.sweep * (going.t / S.lasts - 0.5), dt, Infinity);
     for (; due <= going.t && due < S.lasts; due += S.every) {
-      for (const i of turrets) if (w.guns[i].alive) for (let n = 0; n < 2; n++) {
-        mouth(i, n);
+      for (const i of turrets) if (w.guns[i].alive) { // a mouth at a time
+        mouth(i, shots % 2);
         io.bolt(_from, io.spread(_way, S.spread, _to), S);
       }
-      io.tell('fired', _from, null, { gun: 'wheel', way: _way.clone() });
+      if (shots++ % 2 === 0) io.tell('fired', _from, null, { gun: 'wheel', way: _way.clone() });
     }
     if (going.t >= S.lasts) attacks.wheel = null;
   }

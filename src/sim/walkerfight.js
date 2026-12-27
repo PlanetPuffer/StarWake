@@ -22,6 +22,8 @@ export const WAKES = Object.freeze({ near: 250, far: 900, forgets: 10 });
 export const HORIZON = Object.freeze({ every: Object.freeze([17, 24]), lays: 3, high: 0.42, aside: 60 * DEG });
 /** What it pays, of what a boss of its sector's band does (see bosspay.js), and the share of that its first KNEES_TO_OPEN knees come to between them. */
 const PAY = 0.5, KNEES = 0.4;
+/** A gun shot out goes up with its store: each knee beside it loses this share of a whole one, so two guns side by side bring down the leg between them. */
+export const STORE = 0.5;
 /** Its whole pay in sector `s`, in credits. */
 export const walkerPay = (s) => Math.round(objectivePay(s) * PAY);
 /** What its attacks hit for in sector `s`, times ATTACKS' own damage: a little more each sector, less than a boss's, for its hull grows too. */
@@ -51,7 +53,7 @@ function layBone(s, a, b, at) {
 /**
  * The walker of `beat` (gen/walkerpath.js planBeat) on `side`. `world`: `{ sim, emit, terrain, part(role, radius), id }`: `part` makes a
  * part's ship, `id` is its hull's, the thing in `sim.solidHulls` (`body`), `rng` its own; the rest are its attacks' and its pay's: see walkerattacks.js,
- * `say()` that it is there, `pay(points, ship, by)` and `patch(at)`. `gait` stands it (render/walker.js draws it so), `aim` its guns, by their place in
+ * `say()` that it is there, `strain(part, amount, by)` it from within, `pay(points, ship, by)` and `patch(at)`. `gait` stands it (render/walker.js draws it so), `aim` its guns, by their place in
  * the plan's: { yaw, pitch }; `knees`, by leg, `guns`, by their place in the plan's (null for one that cannot be shot out), and `core` its parts. `mode`: at `work`, in a `fight`, or `dead`; `open` its core.
  */
 export function createWalker(world, beat, side) {
@@ -175,10 +177,15 @@ export function createWalker(world, beat, side) {
     return w.mode === 'fight' && !(ship === w.core && !w.open);
   }
 
-  /** Its part `ship` is gone, by `by`: a gun, which pays nothing; a knee; or its core and so the whole of it. Pays its share: with the core, all not paid yet. */
+  /** Its part `ship` is gone, by `by`: a gun, which pays nothing itself; a knee; or its core and so the whole of it. Pays its share: with the core, all not paid yet. */
   function down(ship, by) {
     const whole = 10 * walkerPay(sim.sector), knee = w.knees.indexOf(ship), at = ship.flight.position;
-    if (w.guns.includes(ship)) return world.tell('gun', at, null, { gun: plan.guns[w.guns.indexOf(ship)].name });
+    if (w.guns.includes(ship)) {
+      const gun = w.guns.indexOf(ship);
+      world.tell('gun', at, null, { gun: plan.guns[gun].name });
+      for (const leg of facts.beside[gun]) if (w.knees[leg].alive) world.strain(w.knees[leg], each * STORE, by);
+      return;
+    }
     if (knee >= 0) {
       const was = w.open;
       breakKnee(gait, knee);

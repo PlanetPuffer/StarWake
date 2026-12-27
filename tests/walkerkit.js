@@ -42,8 +42,8 @@ export function walkerGround({ seed, sector = 8, biome = 'desert', walker = 'sie
 }
 
 const PAST = 420, ABOUT = 125, AWAY = 900;
-/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its own; `wing`: with a wing called; `plan`: 'guns' shoots out the two of the Keep's guns side by side nearest them before its knees, and then goes for the knees on that side. */
-export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, hits = null, wing = false, plan = null, ...with_ }) {
+/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its own; `wing`: with a wing called; `plan`: so many of the Keep's guns, side by side, shot out before its knees, and the rest fought from the side of the first two. */
+export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, hits = null, wing = false, plan = 0, ...with_ }) {
   const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands];
   const sim = walkerGround({ seed, sector, level: levelIn(who, sector), ...with_ });
   if (!sim) return null;
@@ -58,8 +58,10 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
   const aim = want.copy(start).sub(f.position).normalize().clone();
   f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), aim);
   const guns = w.guns.filter(Boolean), first = [], quiet = new Vector3();
+  /** Whether their plan's guns are gone; `quiet` is then where the first two stood. */
+  const held = () => first.length > 0 && !first.some((g) => g.alive) && Boolean(quiet.copy(first[0].flight.position).add(first[1].flight.position).multiplyScalar(0.5));
   /** How a knee is chosen: the nearest, or by a plan the nearest to where its guns are gone. */
-  const way = (k) => (first.length ? k.flight.position.distanceTo(quiet.copy(first[0].flight.position).add(first[1].flight.position).multiplyScalar(0.5)) : dist(k));
+  const way = (k) => (held() ? k.flight.position.distanceTo(quiet) : dist(k));
   let foe = null, away = false, low = 1, woke = null, turn = null;
   const warned = []; // { name, at }: noticed, and answered from then on
   /** When `name` is to be answered: at once, but the wheel as its guns stop rising with them, the flak as its ring is laid, and the crown's missiles as they leave it. */
@@ -91,9 +93,9 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
   };
   for (let i = 0; i < seconds / DT; i++) {
     if (!foe?.alive || (away && i % 45 === 0)) {
-      if (plan === 'guns' && !first.length && guns.length) { // the nearest, and the nearer of those beside it
-        const at = guns.indexOf(guns.reduce((a, b) => (dist(b) < dist(a) ? b : a))), beside = [guns[(at + 1) % guns.length], guns.at(at - 1)];
-        first.push(guns[at], dist(beside[0]) < dist(beside[1]) ? beside[0] : beside[1]);
+      if (plan && !first.length && guns.length) { // the nearest, and on round from it the way its nearer neighbour lies
+        const n = guns.length, at = guns.indexOf(guns.reduce((a, b) => (dist(b) < dist(a) ? b : a))), on = dist(guns[(at + 1) % n]) < dist(guns.at(at - 1)) ? 1 : n - 1;
+        for (let k = 0; k < Math.min(plan, n); k++) first.push(guns[(at + k * on) % n]);
       }
       foe = first.find((g) => g.alive) ?? (w.open ? w.core : null);
       if (!foe) for (const k of w.knees) if (k.alive && (!foe || way(k) < way(foe))) foe = k;
@@ -101,7 +103,9 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
     const d = dist(foe);
     if (d < ABOUT && !away) {
       away = true;
-      out.copy(foe.flight.position).sub(w.body.flight.position).setY(0).normalize().multiplyScalar(rng.range(0.4, 1.2)).add(rel.copy(f.velocity).setY(0).normalize()).normalize().setY(0.35).normalize();
+      const wide = rng.range(0.4, 1.2);
+      if (held()) out.copy(quiet).sub(w.body.flight.position).setY(0).normalize().setY(0.35).normalize(); // out over the side they have made quiet, and in again there
+      else out.copy(foe.flight.position).sub(w.body.flight.position).setY(0).normalize().multiplyScalar(wide).add(rel.copy(f.velocity).setY(0).normalize()).normalize().setY(0.35).normalize();
     } else if (d > PAST) away = false;
     if (away) want.copy(out);
     else {
