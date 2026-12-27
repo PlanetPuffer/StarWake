@@ -24,6 +24,7 @@ import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
+import { createTwoGunsView, twoGunShapes } from './twoguns.js';
 import { createLash } from './lash.js';
 import { createWarshipViews, isWarship, onWarship, rollLevels, warshipPart } from './warshipview.js';
 import { createStormLight } from './stormlight.js';
@@ -410,6 +411,8 @@ export function* buildActors(sim, root, shade = null) {
   yield;
   const drone = createDroneView(group);
   const pack = createPackView(group, sim.pack.drones.length);
+  if (sim.twoGuns) yield* twoGunShapes();
+  const twoGuns = sim.twoGuns ? createTwoGunsView(sim, group, effects, (ship) => poseOf(ship)) : null;
   yield;
   const lash = createLash(sim, group, (ship) => poseOf(ship)); // a Grafter's tendril and stolen guns
   const flares = createFlaresView(group, effects, sim.flares.max);
@@ -741,7 +744,9 @@ export function* buildActors(sim, root, shade = null) {
       case 'structureDown': sites.remove(ev.id); break;
       case 'droneDown': effects.explosion(ev.pos, 0.7); break;
       case 'sporeBurst': effects.sporeCall(ev.pos); break;
+      case 'twinBlast': twoGuns.blast(ev.pos, ev.radius, quality); break;
       case 'shot': {
+        if (ev.twin !== undefined) { twoGuns.shot(ev.twin, ev.pos, quality); break; }
         const entry = ev.drone ? null : ships.get(ev.id);
         if (ev.weapon === 'beamcarbine' && ev.owner === 'player') { // no flash a tick: the beam has its own glow at the nose
           const gun = sim.player.primary.shot;
@@ -1039,6 +1044,7 @@ export function* buildActors(sim, root, shade = null) {
       }
       drone.update(sim.drone, sim.player, alpha, time, dt, stepDt);
       pack.update(sim.pack, player, alpha, time, quality);
+      twoGuns?.update(alpha, dt, player.cloaked ? cloakOpacity(time) : 1);
       lash.sync(p?.mesh ?? null, dt, quality);
       flares.sync(sim.flares, dt, time);
       let n = 0;
@@ -1082,6 +1088,7 @@ export function* buildActors(sim, root, shade = null) {
     /** `foes`: how an enemy is drawn to stand out in the light as it is, where the hour goes round (base.js); your side's ships are as they are. */
     draw(dt, camera, heightPx, foes = null) {
       marks.sync(marked, markTime, camera);
+      twoGuns?.draw(camera);
       ordnance.update(dt, camera, muzzle);
       stormlight.draw(camera, heightPx);
       organSound.sync(sim, sim.time, late, poseOf, camera.position);
@@ -1133,6 +1140,7 @@ export function* buildActors(sim, root, shade = null) {
       drone.dispose();
       lash.dispose();
       pack.dispose();
+      twoGuns?.dispose();
       flares.dispose();
       marks.dispose();
       bursts.dispose();

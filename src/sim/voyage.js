@@ -12,7 +12,7 @@ import { CHAPTERS, NOTES, RECORDINGS } from './voyagewords.js';
  * How many chapters are in the game, from the first: the one switch. One not out has no recordings, and the log says
  * nothing of it. A build that adds a chapter's sector turns it (the design's build plan).
  */
-export const CHAPTERS_OUT = 2;
+export const CHAPTERS_OUT = 3;
 /** Recordings a chapter. */
 export const EACH = 4;
 /** The rank that opens chapter `n` (1 the first): 2, 4, 6, 8, 10. */

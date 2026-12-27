@@ -1,8 +1,9 @@
-// What the three pairs of guns share (pairs in halves.js, hawks.js and stars.js): pieces the ship kit has no word for, drawn into it. Forward is -z.
+// What the two guns of the story's third relic (twoguns.js) are put together from: pieces the ship kit has no word for, drawn into it. Forward is -z.
 // `s` is the side of your ship a gun keeps to, -1 the left (the Compact's) and 1 the right (the Hegemony's): every x here is
 // measured out from your ship and put down on that side.
 // The dials (shipkit/motion.js): `act` 0 folded to 1 out and fighting, `kick` the shot's recoil, `charge` 1 as a shot's heat
-// is let out, `spin` how far round its drum has turned, and the sticks of the ship it flies beside.
+// is let out, `recoil` its split thrown open by the shot, `feed` (0 to 0.9) how far along the coils its light has run, and the
+// sticks of the ship it flies beside.
 
 export const NONE = { both: false };
 export const mix = (a, b, t) => a + (b - a) * t;
