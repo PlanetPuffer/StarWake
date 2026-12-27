@@ -110,7 +110,7 @@ whole. Each tool's own header says more.
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
 - `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]`: **every film of the game**, from a
-  file that holds only its scenes (`scripts/film/scenes/`: `basefight`, `cairn-day`, `cairn-tour`, `ground-guns`, `ocean-life`, `planet-life`, `ship-pieces`, `starwake`; what a scene may use is
+  file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
   way up in the picture). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
@@ -119,6 +119,7 @@ whole. Each tool's own header says more.
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
   poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
   `docs/mockups/starwake-built/design.js` does. The design file is described in `scripts/studio/round.mjs`.
+  For great models: `seat: [300, 800]`, `lens`, `high`, `tall`, `strip` (`docs/mockups/walkers/walkers.js`); the row of all has no haze.
 - `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
   picture or film into the designs folder beside the repository, with its row in that folder's README (see that file).
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
@@ -146,6 +147,10 @@ whole. Each tool's own header says more.
   shaded side, and how light it reads (`tones`), for a change to its hull, paint or light (see that file).
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
+- `node tests/tools/framesplit.mjs [--scenes a,b] [--ways everything,bloom,resolve,x1.5] [--html before=x.html,after=y.html] [--shots dir]`:
+  where the GPU's time in a High frame goes, and what leaving a part out or drawing fewer pixels takes off it, or how
+  two builds compare, each frame timed on the GPU itself, to some hundredths of a millisecond on a busy machine: before
+  changing anything to make a frame cheaper (see that file, which says what was found and what does not help).
 - `node tests/tools/drawcost.mjs --against <checkout, or origin's branch or commit> [--scenes a,b] [--rounds n]`: what drawing a frame
   costs the page's own code here and there, in processor instructions (which other programs hardly move) and matrices worked
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
@@ -218,9 +223,14 @@ whole. Each tool's own header says more.
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
+- `node tests/tools/walkerfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 1] [--biomes desert,ice] [--ships a,b] [--guns a,b] [--by] [--hits n] [--wing]
+  | --spots [--down]`: a planet's great walker fought by scripted pilots: won, died, the lowest a middle won fight got to and how long; `--spots`: what
+  a ship held circling at each of 20 places round it loses in a minute, standing or (`--down`) on its knees, for "no safe spot"; `--hits`: its damage scale, to try another; `--wing`: with a wing called. For any change to
+  `src/sim/walkerattacks.js` or `walkerfight.js`.
 - `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed] [--flit] [--leave <role>]`: what a
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
+- `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
 - `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--plus none,flak:3]`: the attack on your base flown to its

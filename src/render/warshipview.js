@@ -18,7 +18,7 @@ import { MAELSTROM } from '../gen/warships/maelstrom.js';
 import { PRISM, PRISM_SHIPS } from '../gen/warships/prism.js';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
 import { FALLS, piecePose } from '../sim/breakup.js';
-import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
+import { RACK_TELL, ROLL, gunWarning } from '../sim/dreadnought.js';
 import { hatchOpen } from '../sim/arsenalfight.js';
 import { BOSS_PHASES, bossForm, isShut, phaseOf } from '../sim/boss.js';
 import { doorPose, gunsGlow } from '../sim/launchdoors.js';
@@ -73,7 +73,7 @@ export function warshipPart() {
 
 /** Whether `ship` is drawn as a warship, and whether it is a part of one (a jump trap's joints are on a machine with no plan; an Organ's guard on its rail is a ship already). */
 export const isWarship = (ship) => Boolean(ship.plan.warship);
-export const onWarship = (ship) => Boolean(ship.mount?.host.plan?.warship) && ship.mount.kind !== 'rail';
+export const onWarship = (ship) => (Boolean(ship.mount?.host.plan?.warship) && ship.mount.kind !== 'rail') || ship.role === 'walkerknee' || ship.role === 'walkercore'; // (a great walker's: walkerview.js draws it whole)
 
 /** Whether `part` had flown off its place when it was lost, so that nothing burns there: an Organ's satellite out of its berth. */
 const flownOff = (part) => part.ai.out > 0;
@@ -90,6 +90,14 @@ export function aimed(fitting, { yaw, pitch }, state) {
   const over = fitting.kind === 'turret' && fitting.normal[1] < 0 ? -1 : 1;
   state.yaw = (fitting.kind === 'gun' ? fitting.yaw : 0) + over * yaw;
   state.pitch = over * pitch;
+}
+
+const ROLLS = 0.15; // a Dreadnought's jets light from this share of its fastest roll
+/** How hard each of Dreadnought `ship`'s roll jets fires, 0 to 1, into `out`: those that turn it the way it is rolling, down one edge of its gun decks and up the other. */
+export function rollLevels({ ai: { roll }, plan: { thrusters } }, out) {
+  const level = Math.max(0, Math.abs(roll.rate) / ROLL.rate - ROLLS) / (1 - ROLLS);
+  for (let i = 0; i < thrusters.length; i++) out[i] = thrusters[i].at[0] * thrusters[i].dir[1] * roll.rate < 0 ? Math.min(1, level) : 0;
+  return out;
 }
 
 const TURN_BURN = 0.6;  // a ship coming about burns its engines this much longer
