@@ -1171,7 +1171,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   // and a heap holds only so many.
   const plansOf = (of, worth) => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
     const forks = territory ? { territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans: worth } : {};
-    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(sized), crescent: led }) };
+    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(sized), cruiser: led ? 'crescent' : null }) };
   }));
   const grows = held?.grows ?? null; // bought into (see boughtCost): the card's waves, each after an order with what it brings
   const plan = () => {
@@ -1703,7 +1703,7 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
       const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
-      const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale, crescent: ledByCrescent(s, territory, finale), you, weight: 1 + broodWave(brood) });
+      const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale, cruiser: ledByCrescent(s, territory, finale) ? 'crescent' : null, you, weight: 1 + broodWave(brood) });
       const met = ledByCrescent(s, territory, finale) ? withCrescent([{ waves: planned }], you)[0].waves : planned;
       for (const [w, groups] of met.entries()) {
         let pay = 0, ships = 0, work = 0;

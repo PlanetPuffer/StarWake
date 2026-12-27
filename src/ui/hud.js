@@ -2017,14 +2017,14 @@ export function createHud(root) {
         }
         if (scan && seen) ringed(scanned++, s, scan === 'hidden', markOf(e, sim));
       }
-      // the Bloom's cruiser, no enemy of the list: an arrow to it at any range, as a boss's
-      const crescent = p.alive && sim.crescent?.alive && !arriving(sim.crescent) && shown < arrows.length ? sim.crescent : null;
-      if (crescent) {
-        const arrow = arrows[shown++], s = projectToScreen(crescent.flight.position, camera, width, height), out = !onScreen(s, width, height);
+      // the cruiser that leads the wave, no enemy of the list: an arrow to it at any range, as a boss's
+      const cruiser = p.alive && sim.waveCruiser?.alive && !arriving(sim.waveCruiser) && shown < arrows.length ? sim.waveCruiser : null;
+      if (cruiser) {
+        const arrow = arrows[shown++], s = projectToScreen(cruiser.flight.position, camera, width, height), out = !onScreen(s, width, height);
         arrow.style.display = out ? '' : 'none';
         if (out) {
           edgeArrow(arrow, s, cx, cy);
-          tint(arrow, markOf(crescent, sim));
+          tint(arrow, markOf(cruiser, sim));
           arrow.classList.add('arrow-boss');
           arrow.classList.remove('arrow-danger', 'arrow-warned', 'arrow-tail', 'arrow-hidden');
         }

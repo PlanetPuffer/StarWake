@@ -184,6 +184,19 @@ export function stepVolley(cap, dt, { off, damage, land, emit }) {
 /** How far along its lane (0 to 1) `shell` of volley `v` is `back` seconds ago; 0 while it waits in its gun. */
 export const shellAt = (v, shell, back = 0) => Math.min(1, Math.max(0, (v.t - back - shell.at) / shell.travel));
 
+/** One shot down a lane of its own (a cruiser's that leads a wave: see cruiserwave.js), to leave `at` seconds from now, for ship `foe` though it stops at nobody: a volley of one, its lane to be laid by `layLane`. */
+export function openShot(foe, at) {
+  return volleyOf(foe, [{ gun: -1, from: new Vector3(), mid: new Vector3(), to: new Vector3(), local: new Vector3(), at, travel: 0, state: 'laid', damage: 0 }]);
+}
+
+/** The one lane of `volley` laid from `from` to `to`. */
+export function layLane({ shells: [s] }, from, to) {
+  s.from.copy(from);
+  s.to.copy(to);
+  s.mid.lerpVectors(from, to, 0.5);
+  s.travel = from.distanceTo(to) / SHELL_SPEED;
+}
+
 /** The distance squared from `p` to the segment `a` → `b`, its nearest point left in `_p`. */
 function offSegment(p, a, b) {
   _p.copy(b).sub(a);
@@ -199,29 +212,36 @@ export function shellStrike(capitals, p) {
   for (const { volley: v } of capitals) {
     if (!v?.fired || v.struck) continue;
     for (const s of v.shells) {
-      const was = shellAt(v, s, v.step);
-      if (s.state === 'laid' || was === 1) continue; // in its gun yet, or landed before this step
-      lanePoint(s, was, _a);
-      lanePoint(s, shellAt(v, s), _b);
-      if (offSegment(p, _a, _b) > LANE_RADIUS ** 2) continue;
+      const met = shellMeets(v, s, p);
+      if (!met) continue;
       v.struck = true;
-      const { off, way } = _strike;
-      way.copy(_b).sub(_a).normalize();
-      off.copy(p).sub(_p);
-      off.addScaledVector(way, -off.dot(way));
-      if (off.lengthSq() < 1e-6) off.set(way.y, way.z, way.x).cross(way); // dead on: any way out
-      off.normalize();
-      return _strike;
+      return met;
     }
   }
   return null;
 }
 
-/** Whether something `radius` big at `p` is in a lane that glows, a shell on its way down it yet to pass there. */
+/** Shell `s` of `v` as it passed within LANE_RADIUS of `p` over the last step (see shellStrike), or null. */
+export function shellMeets(v, s, p) {
+  const was = shellAt(v, s, v.step);
+  if (s.state === 'laid' || was === 1) return null; // in its gun yet, or landed before this step
+  lanePoint(s, was, _a);
+  lanePoint(s, shellAt(v, s), _b);
+  if (offSegment(p, _a, _b) > LANE_RADIUS ** 2) return null;
+  const { off, way } = _strike;
+  way.copy(_b).sub(_a).normalize();
+  off.copy(p).sub(_p);
+  off.addScaledVector(way, -off.dot(way));
+  if (off.lengthSq() < 1e-6) off.set(way.y, way.z, way.x).cross(way); // dead on: any way out
+  off.normalize();
+  return _strike;
+}
+
+/** Whether something `radius` big at `p` is in a lane that glows and lies still (one that `swings` follows its mark yet), a shell on its way down it yet to pass there. */
 export function inLane(capitals, p, radius) {
   const near = (LANE_RADIUS + radius) ** 2;
   for (const { volley: v } of capitals) {
-    if (!v || v.struck) continue;
+    if (!v || v.struck || v.swings) continue;
     for (const s of v.shells) {
       if (s.state === 'done') continue;
       const start = shellAt(v, s);
