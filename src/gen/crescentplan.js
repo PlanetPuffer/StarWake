@@ -51,5 +51,5 @@ export const CRESCENT_PLAN = Object.freeze({
   design: 'crescent', side: 'bloom', name: 'Crescent', length: CRESCENT.length, hull: 1700,
   petals: Object.freeze(PETALS), mouth: MOUTH, solids: Object.freeze([...SOLIDS, PLUG]), open: Object.freeze(SOLIDS), parts: Object.freeze(parts),
   breaks: Object.freeze(CRESCENT.fittings.filter((f) => f.kind === 'break').map((f) => f.at)), drift: DRIFT,
-  fireEvery: Object.freeze({ pdturret: 2.3 }),
+  fireEvery: Object.freeze({ pdturret: 2.6 }),
 });
