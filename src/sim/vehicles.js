@@ -23,7 +23,7 @@ export const VEHICLES = Object.freeze({
   tank: { hull: 150, speed: 9, reach: 200, every: 2.5, damage: 12, shot: 220, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
   siegegun: { hull: 110, speed: 7, reach: 420, every: 5, damage: 30, blast: 20, lit: 2, shot: 95, flies: 2.6, lob: 26 },
   flaktank: { hull: 110, speed: 9, reach: 450, burst: 6, apart: 0.3, rest: [2.6, 4], damage: 3.6, blast: 16, fuse: 14, shot: 260, spread: 2.2 },
-  stalker: { hull: 720, speed: 10, reach: 200, every: 1.6, damage: 16, shot: 220, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
+  stalker: { hull: 1000, speed: 10, reach: 200, every: 1.6, damage: 16, shot: 220, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
 });
 /** Squad `n`'s three: two tanks, and a siege gun or a flak tank in turn. */
 const abreast = (places) => places[0][2] === places[1][2];

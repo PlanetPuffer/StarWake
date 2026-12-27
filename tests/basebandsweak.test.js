@@ -14,7 +14,7 @@ test('everything built but its ships holds alone about half the time (10 to 14 o
   }
 });
 
-test('any smaller base is lost by who sits out: the usual one at 8 and 12 (9 in 10), its tower inside about six minutes', () => {
+test('the usual base is lost by who sits out, at 8 and 12 (9 in 10), its tower inside about six minutes', () => {
   atLeast(flown('idle', usualAt, [8, 12], 5), (r) => r.fell || r.died, 0.9);
   const all = flown('away', usualAt, [8, 12], 5);
   atLeast(all, (r) => r.fell, 0.9);

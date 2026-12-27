@@ -42,7 +42,7 @@ export const RAIDS = Object.freeze({
   bomb: { reach: 300, every: 4, damage: 60, blast: 20, flies: 2.2, lob: 8 },
 });
 const WAVE_GAP = 95;                  // s between two lots of dropships…
-const REST = 48;                       // …or this long after the last of the lot before is gone, if that is sooner
+const REST = 60;                       // …or this long after the last of the lot before is gone, if that is sooner
 const FALLING = 3;                     // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
 const BEACON_AT = 0.5;                 // the share of its hull under which the Beacon calls its ships in, once

@@ -261,7 +261,7 @@ nothing, and a poor base would be the clever one)*. Hull and damage scale as eve
 
 | Sector (past 14 the pay goes on, the dropships stay 8) | 5 | 6 | 8 | 10 | 12 | 14 |
 |---|---|---|---|---|---|---|
-| Dropships, `min(8, 3 + ⌊(s − 4) / 2⌋)`; as built, `min(5, 4 + ⌊(s − 4) / 2⌋)` (§13) | 3 | 4 | 5 | 6 | 7 | 8 |
+| Dropships, `min(8, 3 + ⌊(s − 4) / 2⌋)`; as built, `min(5, 3 + ⌊(s − 4) / 2⌋)` (§13) | 3 | 4 | 5 | 6 | 7 | 8 |
 | Vehicles, three each | 9 | 12 | 15 | 18 | 21 | 24 |
 | Won, `battlePay` (credits) | 750 | 950 | 1,350 | 1,750 | 2,150 | 2,550 |
 
@@ -809,7 +809,7 @@ Measured: `gpuframe` on High, everything built, eight fliers and three dropships
 Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicles.js`, `baseguns.js` and `groundcrew.js`.
 
 - **Bigger**: a dropship more at every sector, `min(8, 4 + ⌊(s − 4) / 2⌋)`: 4, 6, 8 at 5, 8, 12 (§4's split of "both" is one more too);
-  4, 5, 5 since `dropship-shields`. The first comes 20 s after you, a lot every 95 s (100 before), or 48 s after the last is gone. **Two that come together land on different grounds.**
+  3, 5, 5 since `dropship-shields`. The first comes 20 s after you, a lot every 95 s (100 before), or 48 s after the last is gone. **Two that come together land on different grounds.**
 - **Raids on the base itself** (`RAIDS`): as many raids as there are lots of dropships, a group of fliers each (two from sector 7), one after another
   from the start and ahead of the groups that come for you, go for the tower, a gun and a building in turn. So at 12 the last lots come with none.
   Each raid drops 12 shells between them of 60, as a siege gun's: a shot, yours or point defence's, brings one down,
@@ -818,7 +818,7 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 - **Numbers**: a dropship 1.75 times an ordinary one's hull; vehicles 150, 110, 110, all growing at the raiders' own rate. A tank's shell 20, a siege
   gun's 50 every 5 s (0.6 of that since `dropship-shields`). Fliers every 20 to 30 s, not 16 to 24. Smoke hides guns and buildings from vehicles too, never the tower.
 - **Your guns lay on what you shoot.** They turn to a dropship or vehicle you have hit before one nearer, and for 8 s do 0.65 of their damage to it, 0.05
-  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`; 0.5 and 0.044 since `dropship-shields`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
+  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`; 0.45 and 0.045 since `dropship-shields`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
   yet fall when nobody does. **Shown**: a broken ring in your side's colour round what they lay on, for as long as they do; the first time, the comms say
   `YOUR GUNS FIRE AT WHAT YOU HIT`.
 - **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, six
@@ -1194,10 +1194,10 @@ on, right?"
 - **The shield** is 12 times an ordinary dropship's (`DROPSHIP_SHIELD`; it was 2.1). It never recharges, and fails for good when it is shot through or as the
   hold begins to open: on the ground, tanks rolling out, its hull takes your shots at once. An EMP or a penetration missile strips it whole. **Shown**: a pale shell that ripples
   where it is hit, thins, gutters where it was last hit under 45%, and tears away with a sound of its own (`shieldTears`). It costs 0.2 ms a frame on High.
-- **Fewer of them**: 4, 5, 5 at sectors 5, 8, 12 (`drops`, five at most), for most now land with three to fight each. A lot every 95 s.
+- **Fewer of them**: 3, 5, 5 at sectors 5, 8, 12 (`drops`, five at most), for most now land with three to fight each. A lot every 95 s.
 - **Their vehicles hit 0.6 as hard**; their hulls are as they were. Raid shells 12 a raid at every sector to 12.
 - **The force stays** (`forceAt`: 8, 12, 16), so what a skipped attack breaks is as it was. *(Ruling: by the dropship it would have cost a third less at 12.)*
-- **The base's guns**: 0.044 of their damage on what you have not hit (0.05 before), 0.5 on what you have (0.65), one number for every gun: the siege mortar's
+- **The base's guns**: 0.045 of their damage on what you have not hit (0.05 before), 0.45 on what you have (0.65), one number for every gun: the siege mortar's
   own 0.3 is gone. The Gunnery school now counts in full on what you have not hit.
 - **Which of two vehicles is ahead** is told along the way they share (`rank`), not by whose lane is shorter: with walls that last longer two tanks touched where their
   lanes close up, in 2 of 12 fights.
