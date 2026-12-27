@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { PLATES, onPlates, placeOf, plateTakes, setFor, wholeSet } from '../src/sim/boltarmour.js';
+import { DEEP } from '../src/sim/gasgiant.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { multiplier } from '../src/sim/matchups.js';
 import { SHIP_IDS, shipStats, startingProgress } from '../src/sim/progress.js';
@@ -119,14 +120,14 @@ test('what burns or presses goes past them to your hull', () => {
   assert.deepEqual(off(events), []);
 });
 
-for (const [biome, seed, under] of [['lava', 3, 1], ['gas', 1, 900]]) {
+for (const [biome, seed, under] of [['lava', 3, 1], ['gas', 1, DEEP.crush]]) {
   test(`${biome}: its ground or its depths wear your hull, not your plates`, () => {
     const sim = groundSim({ side: 'hegemony', seed }), { player } = sim, { position: p, velocity } = player.flight;
     assert.equal(sim.terrain.plan.biome, biome);
     player.plates = wholeSet('wayfarer');
     run(sim, 5, () => controls(sim));
     sim.invincible = false;
-    for (let i = 0; i < 60; i++) {
+    for (let t = 0; t < (biome === 'gas' ? DEEP.grace + 1 : 1); t += DT) {
       player.guard = 0;
       player.dmg.shield = 0;
       p.y = sim.terrain.surfaceAt(p.x, p.z) - under;
