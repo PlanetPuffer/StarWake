@@ -45,6 +45,7 @@
 "tests/baseplan.test.js":0.7,
 "tests/basestands.test.js":13.9,
 "tests/basetown.test.js":24.2,
+"tests/baselife.test.js":12,
 "tests/baseview.test.js":34,
 "tests/bastiondeath.test.js":42.1,
 "tests/bastiondoors.test.js":3.8,

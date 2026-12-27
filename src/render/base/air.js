@@ -18,7 +18,7 @@ export const glowSkin = ({ uTime, uWays, uDusk, uTall }) => new THREE.ShaderMate
     void main() {
       vec3 at = position;
       if (way.x >= 0.0) { vec3 p; mat3 t; float s, b; wayAt(p, t, s, b); at = t * (at * s) + p; }
-      vec4 v = viewMatrix * vec4(at, 1.0); float beat = how.y > 0.0 ? pow(0.5 + 0.5 * cos(uTime * 6.2832 * how.y + position.z), 6.0) * 1.7 : 1.0;
+      vec4 v = viewMatrix * vec4(at, 1.0); float beat = how.y > 0.0 ? pow(max(0.0, 0.5 + 0.5 * cos(uTime * 6.2832 * how.y + position.z)), 6.0) * 1.7 : 1.0;
       gl_Position = projectionMatrix * v; gl_Position.z -= 0.004 * gl_Position.w; // over the lamp it is the glow of
       float s = how.x * uTall * projectionMatrix[1][1] / gl_Position.w; gl_PointSize = clamp(s, 3.0, 220.0);
       vTone = tone * beat * 0.42 * uDusk * exp(-length(v.xyz) / 2600.0) * min(1.0, s / 3.0);
