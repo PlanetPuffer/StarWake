@@ -27,7 +27,7 @@ export const DROPSHIP_FIRE = 0.6;
 /** They are armoured for an attack, the more as they are easier to hit: this many times the hull of one of those. */
 export const DROPSHIP_HULL = 2.1;
 /** And they come down in a shield, this many times one of those's, that never recharges and fails for good as they open (see lander.js shieldFails): most get to land, and are easy to hurt from then on. */
-export const DROPSHIP_SHIELD = 13;
+export const DROPSHIP_SHIELD = 12;
 /** You come out of the clouds here: past the drop, the town before you. */
 export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
