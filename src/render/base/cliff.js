@@ -5,6 +5,7 @@ import { CLIFF, LEVEL, brink, lowerBrink } from '../../gen/baseplan.js';
 import { LIT, crate } from './craft.js';
 import { ease } from './movers.js';
 import { P, hall, hang, lampAt, mix, within } from './parts.js';
+import { TAU } from './soup.js';
 
 /** A place on the brink: `at`, and `yaw`, whose +z looks out over the drop; `put` a point of it. */
 const place = (a) => {
@@ -28,14 +29,18 @@ export function lift(c) {
     }
     s.box([31, 5, 9], [0, 12, FACE - 2], P.patch, { cut: 1.4, top: [0.94, 0.7], cap: P.floor }); s.box([31.6, 1, 9.4], [0, 13.2, FACE - 2], P.rose, { cut: 1.4 }); s.box([9, 6, 9], [0, 0.6, FACE - 17], P.windows, { cut: 1, cap: P.edge });
     for (const x of [-1, 1]) for (const z of [8, 26]) post(c, [x * 11.4, 0.6, z], 5);
-    s.box([40, 9, 26], [0, -DOWN - 9, FACE + 3], P.rock, { cut: 5, cap: P.stone }); hall(c, [-31, -DOWN - 2, FACE - 4], [18, 11, 18], 0.3);
-    for (let k = 0; k < 5; k++) crate(c, [20 + (k % 3) * 5, -DOWN + (k > 2 ? 3.2 : 0) - 1, FACE - 2 + (k % 2)], [4.4, 3.2, 7], k * 3);
+    s.box([80, 5, 36], [-3, -DOWN - 5, FACE + 3], P.shell, { cap: P.floor, cut: 5 }); // the stage at its foot, over the lower table's edge: held off the rock as the bridge is
+    for (const x of [-30, -8, 14, 28]) s.rod([x, -DOWN - 3, FACE + 8], [x * 0.7, -DOWN - 95, 40], 1.8, P.shell, 2.8, 6);
+    hall(c, [-31, -DOWN - 2, FACE - 4], [18, 11, 18], 0.3);
+    for (let k = 0; k < 5; k++) crate(c, [20 + (k % 3) * 5, -DOWN + (k > 2 ? 3.2 : 0), FACE - 2 + (k % 2)], [4.4, 3.2, 7], k * 3);
     for (const e of [-1, 1]) post(c, [e * 16, -DOWN - 0.2, FACE + 10], 7);
     hang(c, [-13, -1.4, 2], [-13, -1.4, 30], 8, 0.5);
   });
 }
 /** Where on its bridge a shuttle may land: [x, z]. */
 export const BRIDGE = (([x, , z]) => [x, z])(LIFT.put([0, 0, 10]));
+/** What of it a tree would stand in: [x, z, how far round]. */
+export const CLEAR = [[LIFT, -31, 62, 18], [LIFT, 0, 69, 26], [LIFT, 28, 66, 16], [LIFT, 0, 0, 20], [LIFT, 0, 30, 20], [FALLS, 0, 54, 26], [FALLS, 0, 84, 16], [FALLS, 0, 6, 16]].map(([{ put }, x, z, r]) => { const p = put([x, 0, z]); return [p[0], p[2], r]; });
 /** The ways of its two cars: one goes down as the other comes up, both stopped at each end. */
 export const CARS = [-1, 1].map((e) => (u) => {
   const down = ease((u - 0.1) / 0.32) - ease((u - 0.6) / 0.32);
@@ -65,6 +70,7 @@ export function water(noise, light) {
   const edge = lowerBrink(CLIFF.falls) - brink(CLIFF.falls);
   sheet(6, -9.4, 43.6, -DOWN - 0.6, 12); sheet(8, -DOWN - 1.4, edge + 15, -DOWN - 86, 62); // (the second over rock that leans out as it goes down)
   for (const [y, z0, z1, half] of [[-8.4, 4, 44, 6], [-DOWN - 0.7, 41, edge + 16, 8]]) quad([[-half, y, z0], [-1, 0, 3, 0]], [[half, y, z0], [1, 0, 3, 0]], [[half, y - 0.9, z1], [1, z1 - z0, 3, 0]], [[-half, y - 0.9, z1], [-1, z1 - z0, 3, 0]]);
+  for (let i = 0; i < 8; i++) quad([[0, -DOWN - 0.8, 54], [0, 13, 3, 0]], ...[0, 1, 2].map((k) => { const t = ((i * 2 + k) / 16) * TAU, x = 17 * Math.cos(t), z = 16 * Math.sin(t); return [[x, -DOWN - 0.8, 54 + z], [x / 8, 13 + z, 3, 0]]; })); // the pool
   const spray = (y, z, wide, n) => { for (let i = 0; i < n; i++) { const p = [(i / (n - 1) - 0.5) * wide, y, z + (i % 3) * 3]; quad(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [p, [a, b, 9, i]])); } };
   spray(-DOWN + 2, 54, 18, 9); spray(-DOWN - 82, edge + 78, 26, 10);
   const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('look', new THREE.Float32BufferAttribute(look, 4));

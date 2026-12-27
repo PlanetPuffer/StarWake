@@ -2,8 +2,9 @@
 // off, and tall grass. Each kind is one draw. They stand where nothing ever will, so what is bought moves none of them.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { LOWER, bare, baseNoise as f, brink, inWall, lowerBrink, topAt } from '../../gen/baseplan.js';
+import { CARTWAYS, LOWER, bare, baseNoise as f, brink, inWall, lowerBrink, offWay, topAt } from '../../gen/baseplan.js';
 import { radialFog } from '../fog.js';
+import { CLEAR } from './cliff.js';
 import { hash } from './parts.js';
 import { TAU, createSoup } from './soup.js';
 
@@ -88,8 +89,10 @@ export function createPlants(terrain) {
     if (!bare(x, z, 0.5) || f(x, z + 700, 26, 3) > 0.25 || f(x, z, 34, 2) < -0.12) continue;
     tufts.push({ ...one(r, x, topAt(x, z), z, r.range(1.1, 2.7)), hue: [0xa7a75c, 0x8b9a4e, 0xc7b878, 0x74883f][i % 4] });
   }
+  // (left out once all have their places: the rest stay where they were)
+  const free = ({ x, z, size }) => CLEAR.every(([p, q, d]) => Math.hypot(x - p, z - q) > d + size * 0.4), offRoad = ({ x, z }) => CARTWAYS.every((way) => offWay(way, x, z) > 2.4);
   const group = new THREE.Group(), shapes = [treeShape(true), treeShape(false), tuftShape()];
-  const full = instanced(shapes[0], near), plain = instanced(shapes[1], near), wild = instanced(shapes[1], far, { cast: false }), grass = instanced(shapes[2], tufts, { cast: false, grass: true });
+  const top = near.filter(free), full = instanced(shapes[0], top), plain = instanced(shapes[1], top), wild = instanced(shapes[1], far.filter(free), { cast: false }), grass = instanced(shapes[2], tufts.filter(offRoad), { cast: false, grass: true });
   group.add(full, plain, wild, grass);
   let town = null, seen = null;
   const within = (p, reach) => (t) => (t.x - p.x) ** 2 + (t.y - p.y) ** 2 + (t.z - p.z) ** 2 < reach * reach;

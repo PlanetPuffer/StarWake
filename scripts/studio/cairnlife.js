@@ -3,7 +3,7 @@ import { COATS, cart, ferry, fireCart, gear, hand, liftCar, plane, shuttle, skif
 import { lift, spout } from '../../src/render/base/cliff.js';
 
 const TWO_SIDED = { kind: 'inside-out', part: 'the hull', why: "the base's skin is drawn and lit from both sides" };
-const sunk = (why) => ({ kind: 'loose', part: 'the hull', why }), WHY = { hand: 'arms, legs and hat run into the body', gear: 'things set down apart on a pad', lift: "struts and mast heads end inside what they hold; the masts stand clear of the bridge", spout: 'the pool lies on the table under it' };
+const sunk = (why) => ({ kind: 'loose', part: 'the hull', why }), WHY = { hand: 'arms, legs and hat run into the body', gear: 'things set down apart on a pad', lift: "struts and mast heads end inside what they hold; the masts and the stage at their foot stand clear of the bridge", spout: 'the pool lies on the table under it' };
 const models = [
   ...[0, 1, 2].map((k) => ({ name: `skiff ${k}`, soup: skiff(k) })), { name: 'ferry', soup: ferry }, ...[0, 1, 2].map((k) => ({ name: `shuttle ${k}`, soup: shuttle(k) })),
   ...[0, 1, 2].map((k) => ({ name: `cart ${k}`, soup: cart(k) })), { name: 'fire cart', soup: fireCart }, { name: 'plane', soup: plane }, { name: 'tug', soup: tug },

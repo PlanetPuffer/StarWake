@@ -6,5 +6,5 @@
 - [ ] Take off and fly low past the strip: the crew by the small plane, the tug, the carts. Is any of it too small, too much, or in the way?
 - [ ] The same at night: lamps on the carts, the shuttles and the lift. Bright enough, or too bright?
 - [ ] Shift+B in the dock until the base is broken, then View city: a fire cart and its crew by what is broken.
-- [ ] Tab+A: an attack. Nothing of it moves or could be taken for a foe.
+- [ ] Tab+A: an attack. Nothing of it moves or could be taken for a foe. (The lift still stands on the cliff, but you and shots pass through it till the port is built.)
 - [ ] The shadows as the sun goes round: as smooth as before.

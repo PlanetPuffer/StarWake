@@ -5,7 +5,7 @@ import { KIND, SECTION, paint } from './soup.js';
 
 const lamp = (r, g, b) => [r, g, b, KIND.light];
 /** Lamps, all under the bloom's threshold by day. */
-export const LIT = { warm: lamp(0.95, 0.66, 0.4), white: lamp(0.85, 0.82, 0.74), green: lamp(0.3, 0.85, 0.5), jet: lamp(0.95, 0.74, 0.5), amber: lamp(1.0, 0.6, 0.12) };
+export const LIT = { warm: lamp(0.95, 0.66, 0.4), white: lamp(0.85, 0.82, 0.74), green: lamp(0.3, 0.85, 0.5), amber: lamp(1.0, 0.6, 0.12) };
 /** What traffic shows by night, stronger than a lamp that stands: white before and amber behind, to be told from the lit town far off. */
 const HEAD = [1.5, 1.35, 1.05], TAIL = [1.7, 0.85, 0.2];
 const TRADES = [0x3d8f80, 0xc9a04a, 0x7566ad].map((hex) => ({ coat: paint(hex, 'plate', 1.02), flat: paint(hex) }));
@@ -39,7 +39,7 @@ export const skiff = (k) => (c) => {
   const { s } = c, flat = [CREAM, TRADES[1].flat, TRADES[0].flat][k];
   s.hull([[-4.4, 0.7, 0.6, 0, 1.3], [-2.6, 1.4, 1.1, 0, 1.3], [1.4, 1.4, 1.1, 0, 1.3], [4.5, 0.4, 0.35, 0, 1]], (z, j) => (z > 1.4 && j > 1 && j < 5 ? GLASS : j > 5 || j < 1 ? CREAM : flat), { ends: [P.dark, flat] });
   for (const e of [-1, 1]) {
-    s.box([1.1, 0.5, 5], [e * 2.5, 0.9, -1], flat, { top: [0.6, 0.8] }); s.box([1.6, 0.25, 1.4], [e * 1.6, 1.1, -1], P.steel);
+    s.box([2, 0.5, 5], [e * 2.1, 0.9, -1], flat, { top: [0.8, 0.8] });
   }
   s.box([0.3, 1.3, 1.6], [0, 2.1, -3], flat, { top: [1, 0.5], shift: [0, -0.4] }); s.box([0.7, 0.3, 0.3], [0, 1, 4.6], LIT.white);
   c.lamp([0, 1.1, 5], 10, HEAD); c.lamp([0, 1.2, -4], 10, TAIL);
@@ -82,7 +82,7 @@ export const cart = (k) => (c) => {
   if (k % 3 === 0) crate(c, [0, 1.1, -0.9], [2, 1.7, 3.2], k + 1);
   else for (const z of [-2, -0.4]) { if (k % 3 === 1) s.box([1.8, 1.1, 1.3], [0, 1.1, z], P.green, { cut: 0.3 }); else s.lathe([0, 1.1, z], [[0.75, 0], [0.75, 1.5], [0.01, 1.7]], TRADES[2].coat, { seg: 7 }); }
   wheels(s, 1.2, [-1.9, 1.9]);
-  for (const e of [-1, 1]) { s.box([0.6, 0.4, 0.2], [e * 0.7, 0.7, 2.94], LIT.white); s.box([0.5, 0.3, 0.2], [e * 0.8, 0.8, -2.94], LIT.warm); }
+  s.box([2, 0.35, 0.2], [0, 0.7, 2.94], LIT.white); s.box([2, 0.3, 0.2], [0, 0.8, -2.94], LIT.warm);
   c.lamp([0, 0.95, 3.3], 8, HEAD); c.lamp([0, 0.95, -3.3], 8, TAIL); // one before, one behind: far off two run into one
 };
 /** The yard's cart after an attack: a tank of water, an amber lamp going round on its cab. */

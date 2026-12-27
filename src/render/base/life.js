@@ -3,7 +3,7 @@
 // at the pads, birds; and while something is broken, the yard's own at the dearest of it. Four draws, all moved in their shaders. Nothing of it
 // is solid, a target or on the radar, none of it is there in a fight or on Low, and it never asks for a frame.
 import * as THREE from 'three';
-import { CARTWAYS, DOME_REACH, LEVEL, LOTS, PADS, SECTIONS, SPOTS, sideOf, topAt } from '../../gen/baseplan.js';
+import { CARTWAYS, DOME_REACH, LEVEL, LOTS, PADS, SECTIONS, SPOTS, offWay, sideOf, topAt } from '../../gen/baseplan.js';
 import { inOneGo } from '../../core/steps.js';
 import { worth } from '../../sim/base.js';
 import { flock, glowSkin, glowsOf } from './air.js';
@@ -28,10 +28,7 @@ function level(top, [x, z], r) {
   return high - low < 0.9 ? high : null;
 }
 /** Whether (x, z) lies `by` off the carts' ways. */
-const offWays = ([x, z], by) => CARTWAYS.every((way) => way.every(([ax, az], i) => {
-  const [bx, bz] = way[(i + 1) % way.length], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
-  return Math.hypot(x - ax - t * ex, z - az - t * ez) > by;
-}));
+const offWays = ([x, z], by) => CARTWAYS.every((way) => offWay(way, x, z) > by);
 /** The level place nearest `at` within 14 of it where a shuttle may come down, [x, y, z], or null. */
 function landing(top, [x, z]) {
   for (let d = 0; d <= 14; d += 2) for (let a = 0; a < (d ? 12 : 1); a++) {
@@ -43,8 +40,8 @@ function landing(top, [x, z]) {
 /** Between what each shuttle goes: ledges of the town, the lift's bridge, the open rock by the strip and east of the wall. */
 const TRIPS = [[ledge(90, 60), BRIDGE], [ledge(30, 60), [260, 155]], [ledge(12, 112), [148, 338]], [ledge(120, 86), [-130, 335]], [ledge(156, 112), ledge(240, 86)], [ledge(318, 112), ledge(282, 60)]];
 const OVER = 8, CLIMB = 75; // how far over all in its way a shuttle flies, and the most it climbs for that
-/** Where each shuttle comes down over `top`, and how high it flies between: { a, b, high }, null for one that finds no place. */
-const trips = (top) => TRIPS.map(([from, to]) => {
+/** Where each shuttle comes down over `top`, and how high it flies between: { a, b, high, long }, null for one that finds no place. */
+export const trips = (top) => TRIPS.map(([from, to]) => {
   const a = landing(top, from), b = landing(top, to);
   if (!a || !b) return null;
   let high = Math.max(a[1], b[1]);
@@ -52,8 +49,8 @@ const trips = (top) => TRIPS.map(([from, to]) => {
   for (let d = 0; d <= long; d += 1) for (let e = -5; e <= 5; e += 1) high = Math.max(high, top(a[0] + ((b[0] - a[0]) * d) / long + nx * e, a[2] + ((b[2] - a[2]) * d) / long + nz * e));
   return high - Math.min(a[1], b[1]) > CLIMB ? null : { a, b, high: high + OVER, long };
 });
-/** The places shuttles come down on: [x, y, z]; no tree is planted there. */
-export const landings = (top) => trips(top).flatMap((t) => (t ? [t.a, t.b] : []));
+/** The places the shuttles of `ways` come down on: [x, y, z]; no tree is planted there. */
+export const landings = (ways) => ways.flatMap((t) => (t ? [t.a, t.b] : []));
 function shuttles(m, ways) {
   ways.forEach((t, i) => {
     if (!t) return;
@@ -67,7 +64,7 @@ const arc = (a, b, r, south = r) => Array.from({ length: 40 }, (_, i) => ledge(a
  * The air lanes: what is seen of the town's life from far off. One comes in from over the drop beyond the strip, goes round the tower and out
  * again; the other goes round over the wall, the other way about. `low`: the least they fly over the ground; `every`: units between two.
  */
-export const LANES = [
+const LANES = [
   { way: [...arc(8, 332, 104), [150, -92], [240, -150], [420, -190], [860, -180], [960, -150], [985, -90], [950, -30], [860, -10], [420, -40], [240, -58], [150, -30]], low: 62, speed: 30, every: 84, ferries: 0 },
   { way: arc(0, -351, 238, 222), low: 88, speed: 19, every: 74, ferries: 6 },
 ];
@@ -150,13 +147,12 @@ function mending(m, state, top) {
     [[[-3.4, 4.6], [-4.2, 4.4], 3], [[3.6, 4.4], [4.4, -1], 1], [[0.4, 6], [1.4, 5.8], 3], [[-4, -1], [-3.4, 3], 4]].forEach(([a, b, coat], i) => m.add(`hand ${coat}`, road([[...by(a), 0], [...by(b), 0.3], [...by(b), 0.5], [...by(a), 0.8], [...by(a), 1]]), { period: 9 + 2 * i, phase: i * 0.3, step: 9 }));
   }
 }
-/** All that moves over the base as `state` has it, `top` the highest thing at each place; in steps, as a purchase is stood (base.js). */
-export function* gathering(state, top) {
+/** All that moves over the base as `state` has it, `top` the highest thing at each place, `ways` the shuttles' (trips); in steps, as a purchase is stood (base.js). */
+export function* gathering(state, top, ways) {
   const m = createMovers();
   m.shape('lift car', liftCar);
   CARS.forEach((way) => m.add('lift car', way, { period: 38 }));
   carts(m); yield;
-  const ways = trips(top); yield;
   shuttles(m, ways); yield;
   traffic(m, state, top, ways); yield;
   crew(m, state.pads); yield;
@@ -176,16 +172,16 @@ export function createLife(noise) {
   object.visible = false;
   return {
     object,
-    /** As the base stands now: `lamps` those that stand on it, `top` as in gathering. In steps. In a fight all of it is under cover; on Low none of it is made. */
-    *showing(state, lamps, top, quality) {
+    /** As the base stands now: `lamps` those that stand on it, `top` and `ways` as in gathering. In steps. In a fight all of it is under cover; on Low none of it is made. */
+    *showing(state, lamps, top, ways, quality) {
       still = Boolean(state.fight);
       const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.pads]);
       if (still || now === key) return;
       key = now;
       const make = function* () {
-        const m = yield* gathering(state, top), { geometry, ways } = yield* m.finishing();
+        const m = yield* gathering(state, top, ways), { geometry, ways: picture } = yield* m.finishing();
         light.uWays.value?.dispose();
-        light.uWays.value = ways;
+        light.uWays.value = picture;
         const all = [...lamps.map((l) => [...l, -1]), ...m.list.flatMap(({ name }, row) => m.shapes.get(name).lamps.map((l) => [...l, row]))];
         for (const [o, g] of [[moving, geometry], [glow, glowsOf(all)]]) { o.geometry.dispose(); o.geometry = g; }
       };

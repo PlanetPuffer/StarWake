@@ -327,7 +327,7 @@ A and C make a patch version's worth each, B, D and E a minor one.
 ### A, the city moves (`cairn-moves`)
 
 Moves by day and night: two lift cars at the cliff, two falls of water, six shuttles between the town's ledges, the lift and the open rock,
-18 carts on two ways, seven crew round a small plane by the strip, a tug towing another, 110 birds in two flocks; **two air lanes**, some 50 skiffs and six ferries; and by what is broken, the yard's cart and four hands
+18 carts on two ways, seven crew round a small plane by the strip, a tug towing another, 110 birds in two flocks; **two air lanes**, 44 skiffs and six ferries; and by what is broken, the yard's cart and four hands
 at each of the two dearest things. Every way is worked out once into a picture (`src/render/base/movers.js`); a frame hands over only the time.
 Four draws: the movers, the water, the birds, and the lamps' glow by night.
 
@@ -347,7 +347,9 @@ Where it differs from the drawing, and why:
 - **Smaller birds**, and no water from the fire carts.
 - **In an attack all of it is gone** but the lift itself and its bridge. The alarm, the running for cover and the coming back are C's.
 - **On Low nothing of it is made or drawn**, the lift and the spout among it. The carts' road is painted on both.
-- The lift is no target in an attack, and shots pass through it: B's, with the port's own stands.
+- **In an attack the lift and the spout are only seen**: no target, and shots and ships pass through them. In a take-off and a visit they are solid. B makes them stand in the fight too, with the port's own.
+- **Low or High chosen in a flight** leaves the lift and the spout as they were till the next one, so that what is seen is what is solid.
+- **The lift's foot is a stage** held off the rock as the bridge is: the lower table ends just there.
 
 What made room for it: the shadows' picture is 4,096 by 2,340 (it was 5,376 by 3,072) and drawn again when the sun has gone 0.00022 rad, every
 second or third frame, where it was every frame.

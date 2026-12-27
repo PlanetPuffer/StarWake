@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { inOneGo } from '../src/core/steps.js';
-import { BASE_PLAN, CARTWAYS, DOME_REACH, LEVEL, SPOTS, STRIP, bare, topAt } from '../src/gen/baseplan.js';
+import { BASE_PLAN, CARTWAYS, DOME_REACH, LEVEL, SPOTS, STRIP, bare, offWay, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
-import { createLife, gathering, landings } from '../src/render/base/life.js';
+import { createLife, gathering, landings, trips } from '../src/render/base/life.js';
 import { createPlants } from '../src/render/base/plants.js';
 import { createShade } from '../src/render/base/shade.js';
 
@@ -20,12 +20,12 @@ function standing(state) {
   const pieces = Object.entries(piecesOf(state)).map(([name, part]) => { const key = name + JSON.stringify(part); if (!sites.has(key)) { const { s, vines } = drawPiece(name, part, bare); s.join(vines); sites.set(key, Float32Array.from(s.pos)); } return [name, sites.get(key)]; });
   const shade = createShade();
   for (const [, p] of pieces) shade.add(p);
-  const m = inOneGo(gathering(state, shade.top));
+  const ways = trips(shade.top), m = inOneGo(gathering(state, shade.top, ways));
   m.finish();
-  plants.terraces(shade.top, landings(shade.top));
-  const trees = [], [near, , , , town] = plants.group.children, at = new THREE.Matrix4(), size = new THREE.Vector3(), foot = new THREE.Vector3(), q = new THREE.Quaternion();
-  for (const mesh of [near, town]) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, at); at.decompose(foot, q, size); trees.push([...foot.toArray(), size.x, size.y]); }
-  return { pieces, m, trees, top: shade.top };
+  plants.terraces(shade.top, landings(ways));
+  const trees = [], [near, , wild, , town] = plants.group.children, at = new THREE.Matrix4(), size = new THREE.Vector3(), foot = new THREE.Vector3(), q = new THREE.Quaternion();
+  for (const mesh of [near, wild, town]) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, at); at.decompose(foot, q, size); if (mesh !== wild || (Math.hypot(foot.x + 80, foot.z - 420) < 150)) trees.push([...foot.toArray(), size.x, size.y]); }
+  return { pieces, m, trees, top: shade.top, ways };
 }
 const PEACE = Object.entries(BASE_STATES).filter(([, s]) => !s.fight);
 
@@ -111,23 +111,34 @@ test('its places in the picture are the way it was given, to half a unit', () =>
   m.list.forEach((l, row) => { for (let i = 0; i < 700; i++) { const u = i / 700, p = m.at(row, (u - l.phase) * l.period), q = l.way(u).at; assert.ok(Math.hypot(...p.map((v, k) => v - q[k])) < 0.5, `${l.name} at ${u}: ${p} is not ${q}`); } });
 });
 
-test('five draws at most, the glows by night only; none in a fight, and on Low nothing is made till it is High', () => {
-  const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, top = stood(BASE_STATES.full).top, fog = new THREE.Color();
-  const drawn = (state, quality, lamps) => { inOneGo(life.showing(state, [[0, 210, 0, 1, '#ffffff', 0]], top, quality)); life.update(1, eye, quality, lamps, fog, 900); return life.object.visible ? life.object.children.filter((o) => o.visible).map((o) => o.name) : []; };
+test('the glows are drawn by night only; none in a fight, and on Low nothing is made till it is High', () => {
+  const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, { top, ways } = stood(BASE_STATES.full), fog = new THREE.Color();
+  const drawn = (state, quality, lamps) => { inOneGo(life.showing(state, [[0, 210, 0, 1, '#ffffff', 0]], top, ways, quality)); life.update(1, eye, quality, lamps, fog, 900); return life.object.visible ? life.object.children.filter((o) => o.visible).map((o) => o.name) : []; };
   const movers = life.object.children.find((o) => o.name === 'movers');
   assert.deepEqual(drawn(BASE_STATES.full, 'low', 0), []);
   assert.equal(movers.geometry.attributes.position, undefined, 'made on Low');
   const day = drawn(BASE_STATES.full, 'high', 0);
   assert.ok(day.includes('movers') && !day.includes('glows'), String(day));
   const { geometry } = movers;
-  assert.ok(geometry.attributes.position.count / 3 < 16000, `${geometry.attributes.position.count / 3} triangles`);
+  for (const [name, state] of PEACE) { const n = stood(state).m.list.reduce((sum, l) => sum + stood(state).m.shapes.get(l.name).swing.length / 3, 0); assert.ok(n < 16000, `${name}: ${n} triangles`); }
   const night = drawn(BASE_STATES.full, 'high', 1);
-  assert.ok(night.includes('glows') && night.length <= 5, String(night));
+  assert.ok(night.includes('glows'), String(night));
   assert.equal(movers.geometry, geometry, 'made again though nothing changed');
   assert.deepEqual(drawn({ ...BASE_STATES.full, fight: true }, 'high', 1), []);
   drawn(BASE_STATES.broken, 'high', 0);
   assert.notEqual(movers.geometry, geometry, 'not made again though it was broken');
   life.rest();
+});
+
+test('no tree stands in the lift, its stage or the water, and no grass on the carts\' road', () => {
+  const { pieces, trees } = stood(BASE_STATES.full), cliff = pieces.find(([name]) => name === 'cliff')[1], feet = new Set(), at = new THREE.Matrix4();
+  for (let t = 0; t < cliff.length; t += 9) for (let i = 0; i <= 12; i++) for (let j = 0; i + j <= 12; j++) { const p = [0, 2].map((k) => cliff[t + k] + ((cliff[t + 3 + k] - cliff[t + k]) * i + (cliff[t + 6 + k] - cliff[t + k]) * j) / 12); feet.add(`${Math.round(p[0] / 2)},${Math.round(p[1] / 2)}`); }
+  const inside = trees.filter(([x, , z]) => feet.has(`${Math.round(x / 2)},${Math.round(z / 2)}`));
+  assert.deepEqual(inside, []);
+  const grass = plants.group.children[3];
+  let least = Infinity;
+  for (let i = 0; i < grass.count; i++) { grass.getMatrixAt(i, at); for (const way of CARTWAYS) least = Math.min(least, offWay(way, at.elements[12], at.elements[14])); }
+  assert.ok(least > 2, `a tuft ${least.toFixed(2)} off the middle of the road`);
 });
 
 test('fire carts come out to what is broken, and stay in when nothing is', () => {

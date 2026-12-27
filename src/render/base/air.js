@@ -1,4 +1,4 @@
-// What is light or feather over Cairn: the glow of its lamps by night, and a flock of birds by its cliff. A draw each, moved in its shader.
+// What is light or feather over Cairn: the glow of its lamps by night, and its birds. A draw each, moved in its shader.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { WAY } from './movers.js';

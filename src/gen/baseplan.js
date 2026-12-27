@@ -122,7 +122,7 @@ export const FILL_HALF = Object.freeze({ houses: [16, 13], greenhouse: [12, 15],
 export const CLIFF = Object.freeze({ lift: 103 * DEG, falls: 114 * DEG });
 /**
  * The carts' two ways inside the wall, closed lines of [x, z] that share the stretch south of the town: round the town's foot, and round the
- * yard between the wall and what may stand there. Nothing that can be bought, no tree and no rubble comes within 1.6 of either (`baselife.test.js`).
+ * yard between the wall and what may stand there. No cart on them touches anything that stands, whatever is bought (`baselife.test.js`).
  */
 export const CARTWAYS = Object.freeze([
   [[144, 3], [141, 13], [137, 22], [122, 48], [106, 70], [82, 94], [60, 112], [45, 121], [28, 128], [-15, 130], [-67, 124], [-90, 112], [-108, 100], [-113, 92], [-129, 60], [-140, 32], [-141, 20], [-135, -3], [-122, -43], [-107, -75], [-100, -87], [-94, -93], [-77, -103], [-25, -124], [0, -130], [26, -133], [49, -130], [82, -120], [92, -114], [103, -103], [128, -69], [136, -55], [139, -42], [143, -22]],
@@ -161,6 +161,11 @@ const onWay = (x, z, by) => WAYS.some(({ breach, points }) => points.some(([ax, 
   const ex = points[i + 1][0] - ax, ez = points[i + 1][1] - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
   return (x - ax - t * ex) ** 2 + (z - az - t * ez) ** 2 < by * by;
 }));
+/** How far (x, z) is from the closed line `way` of [x, z]. */
+export const offWay = (way, x, z) => way.reduce((least, [ax, az], i) => {
+  const [bx, bz] = way[(i + 1) % way.length], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
+  return Math.min(least, Math.hypot(x - ax - t * ex, z - az - t * ez));
+}, Infinity);
 const TAKEN = Object.freeze([...LANDINGS.map(({ x, z, r }) => [x, z, r + 14]), ...SPOTS.map(({ x, z, r }) => [x, z, r + 5]), ...WALL.map(([x, z]) => [x, z, 22]), ...GATES.map((i) => [...gateAt(i), 36]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 19]), ...PADS.map(([x, z]) => [x, z, 14])]);
 /** Whether a thing `w` across the half may grow or lie at (x, z) on the plateau's top: nothing stands there, bought or yet to be, or drives by. */
 export function bare(x, z, w) {

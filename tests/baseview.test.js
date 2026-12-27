@@ -153,6 +153,21 @@ test('a purchase stood in steps and overtaken by the next, or by a run, is whole
   }
 });
 
+test('Low or High chosen in a flight over the base hides nothing that is solid, nor shows what is not', () => {
+  const { gfx } = stubGfx(), base = inOneGo(buildBase(gfx, createDayClock())), camera = new THREE.PerspectiveCamera();
+  const stands = (quality) => { gfx.quality = quality; base.update(0, camera, quality); let n = 0; base.object.traverseVisible((o) => { if (o.isMesh && o.castShadow && o.receiveShadow && !o.isInstancedMesh) n++; }); return n; };
+  const taking = (quality) => { gfx.quality = quality; inOneGo(base.solids()); };
+  gfx.quality = 'high';
+  base.show(FREE_START);
+  taking('high');
+  const whole = stands('high');
+  assert.equal(stands('low'), whole, 'the lift is gone from sight but not from the way');
+  taking('low');
+  const bared = stands('low');
+  assert.ok(bared < whole, 'on Low there is no lift');
+  assert.equal(stands('high'), bared, 'a lift that is not solid');
+});
+
 test('the light and its shadows go with the hour, and while that stands still nothing is drawn again', () => {
   const { gfx } = stubGfx(), clock = createDayClock(), base = inOneGo(buildBase(gfx, clock)), camera = new THREE.PerspectiveCamera(), { shadowMap } = gfx.renderer;
   const drawn = (hour) => { clock.set(hour); shadowMap.needsUpdate = false; base.update(0, camera, 'high'); return shadowMap.needsUpdate; };

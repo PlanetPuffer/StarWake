@@ -20,7 +20,7 @@ import { planShip } from '../gen/shipplan.js';
 import { createTerrain } from '../gen/terrain.js';
 import { drawPiece, piecesOf } from './base/build.js';
 import { createGroundPicture, groundShape } from './base/ground.js';
-import { createLife, landings } from './base/life.js';
+import { createLife, landings, trips } from './base/life.js';
 import { createPlants } from './base/plants.js';
 import { createShade } from './base/shade.js';
 import { createDaylight } from './base/daylight.js';
@@ -160,8 +160,8 @@ export function* buildBase(gfx, clock) {
   const skin = skinMaterial(noise.map.texture);
   let ships = [], shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
 
-  /** The pieces that stand there now: on Low without the lift and the waterfall's spout, which are there for what moves. */
-  const standing = () => [...pieces].flatMap(([name, p]) => (name === 'cliff' && gfx.quality === 'low' ? [] : [p]));
+  let hops = null, bared = false; // hops: the shuttles' ways. bared: without the lift and the waterfall's spout, as on Low: settled as the base is stood and as a flight over it begins, so that what is seen is what is solid
+  const standing = () => [...pieces].flatMap(([name, p]) => (name === 'cliff' && bared ? [] : [p]));
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); if (m.geometry !== farShape) m.geometry?.dispose(); if (m.material !== farPaint) m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
@@ -203,10 +203,12 @@ export function* buildBase(gfx, clock) {
     if (sooty !== burnt) burn(earth, burns);
     burnt = sooty;
     yield;
-    plants.terraces(shade.top, landings(shade.top));
+    if (!hops || !state.fight) hops = trips(shade.top); // (none fly in a fight: where they came down is left as it was)
+    yield;
+    plants.terraces(shade.top, landings(hops));
     picture.heights.needsUpdate = true;
     yield;
-    yield* life.showing(state, all('lamps'), shade.top, gfx.quality);
+    yield* life.showing(state, all('lamps'), shade.top, hops, gfx.quality);
     yield;
     // What stands on it that is the game's own: defences, ships at rest, smoke, light and domes.
     clear(works);
@@ -284,18 +286,20 @@ export function* buildBase(gfx, clock) {
     show(state) { inOneGo(this.showing(state)); },
     showing(state) {
       finish();
+      bared = gfx.quality === 'low';
       under = stand(state);
       return under;
     },
     finish,
     solids() {
       finish(); // what is solid is what was bought, though it was still being stood
+      bared = gfx.quality === 'low';
       return buildSolids(terrain, standing().map((p) => p.points), [...pieces.values()].flatMap(({ site }) => [...site.guns.map(({ x, y, z }) => [x, y, z, 5]), ...site.ships.map(({ at: [x, y, z] }) => [x, y, z, 4])]));
     },
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
       for (const { meshes } of pieces.values()) for (const m of meshes) m.renderOrder = order(m, camera);
-      for (const m of pieces.get('cliff')?.meshes ?? []) if (m.visible !== (quality !== 'low')) { m.visible = !m.visible; cast = true; }
+      for (const m of pieces.get('cliff')?.meshes ?? []) if (m.visible === bared) { m.visible = !m.visible; cast = true; }
       top.renderOrder = HIDES;
       plants.update(camera.position, quality);
       for (const { near, far } of ships) { near.visible = near.position.distanceTo(camera.position) < WHOLE; far.visible = !near.visible; }
