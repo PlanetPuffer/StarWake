@@ -151,7 +151,7 @@ stand (a ship wakes once; it pays a quarter).
 | A fleet battle | The Vigil and the Bombard, one a side, there from the start | What the owner liked |
 | A Bloom incursion that ends on a last wave: no boss, no Hive-ark raid, not on a planet | The Trawler leads that wave, in place of the elite that leads it now (boss odds §2) and its heavy ships | The Bloom fights in no fleet battle; without this it has nowhere to be |
 | A capital raid's guard | None | It would have no job: your capital is not there to shell, and your missiles are left alone. A second big target would only blur the raid's steps |
-| A rival's sector with no boss | Later *(question 3)* | It must take the wave's elite lead and heavy ships out to fit |
+| A rival's sector with no boss | From sector 4 (build 7) | In place of the wave's elite lead; never against a pilot of the Bloom's |
 | A Bloom pilot's own sectors | None | The Hegemony's attack on a Bloom home reads 1.499 of 1.5: no room |
 
 - **At most one a side**, and never two in a sector outside a battle.
@@ -528,3 +528,73 @@ Ironclad 92 and 82 (80, 93).
 161), good 59 to 112 (64 to 102). Its brood adds 1 to 41. It runs 0.9 to 4.3 times a fight and lands 0.2 to 1.6 of them.
 
 **Drawn** (`gpuframe`, High, ratio 2): the Crescent at work 5.6 ms (5.7 before); in mid-charge 5.3 to 5.4 with its beams, 5.2 to 5.5 without. Low 1.3 to 1.4.
+
+## Build 7: a navy's cruiser in a rival's sector (`rival-cruiser-wave`, 2026-12-27)
+
+The owner, asked and answered again on 26 December: "the cruisers are designed to show up along fleet battles AND outside fleet battles too
+right?" Question 3's yes. The plan is `docs/superpowers/plans/2026-12-27-rival-cruiser-wave.md`.
+
+### What each does in a wave
+
+There is no capital here to shell and there are no missiles of a fleet's to burn. Each keeps its parts, its guns and its warnings:
+
+- **The Bombard shells you.** It comes after you till it is 380 off, then goes round you side on, its deck rolled to you. From 6 s
+  before its breech opens it swings its whole length after its mark: you, or one time in four a squadmate. Its breech opens for 6 s: for the first 4 its lane follows them, for the last 2 it lies still, then the shot goes the length of the
+  sector. Whoever of your side is within 10 of it is hit; rocks in it are broken; a planet stops it. The answers are §3's: a quarter of the breech
+  spoils the shot, each ram makes it later, and out of the lane is out of harm. Close in, it cannot turn fast enough to follow you, and its
+  four twin guns are what you face.
+- **The Vigil covers its wave.** Each lamp lights one ship of its wave within 600, which takes less of every hit while it is lit (the shield drone's
+  ward, its line and its words). A lamp with nobody to cover burns whoever it is after: a thin line follows them, holds still, then burns.
+  So with its ships about it, it shields them; as they fall it turns on you. It keeps no distance: it comes after you, slowly.
+- **Neither ever touches a missile of yours.** A lamp's cover slows every weapon alike and stops none.
+- **Any order wins.** Break the cruiser first and its ships are bare; kill the ships first and the Vigil's six lamps are free. Sitting far off, the
+  Bombard's shot still comes, the Vigil still follows, and the wave does not end while it stands.
+
+### Built
+
+- **Which sectors.** `cruiserwave.js` `leadsLast`: a rival's own space, from sector 4 (`NAVY_FROM`; at 3 the Vigil made the sector less work than its boss version for the
+  Hegemony's mass driver, below the shape band, and the numbers that mended that killed more pilots), on a sector that ends on a wave, and never for a pilot of
+  the Bloom's, nor on an elite wave. The world asks it only where it plans a boss-less last wave, so a fleet battle, a planet, a capital raid, a
+  story sector and an objective's have none.
+- **A hull of its own.** Flown by scripted pilots, thin parts alone were hardly ever broken. As the Crescent, each has a hull that any shot wears
+  down (Vigil 1250, Bombard 1050, before the sector's scale), and a part that goes takes its share of it.
+- **It is built for a fleet to shoot at**, so its parts have less hull in a wave (`TOUGH`: 0.8 of a battle's, 0.5), and pay less (`PAYS`: 600 in
+  all, the Crescent's figure, whichever way it is broken). Its ships pay in full, as the Crescent's do: a last wave's lower share is for the
+  ships that wave adds, and this one adds none. So the wave pays about what it did.
+- **What its wave is.** No elite lead; the Vigil's is 0.8 of the size a wave has, the Bombard's 0.9 (`run.js` CRUISER_WAVE).
+- **Rulings on the way.** The Bombard first went round the middle of the sector: the pilots fought half the wave out of its guns' reach, and
+  sitting far off paid. It now goes round its mark. Bow on, it hid its breech behind its own length: it lies side on. The Vigil leans its deck, or
+  its keel, to its mark, or one plane round it met no gun.
+- **Measured** (`crescentfight --rival`, 60 fights a row, no squad: weak / average / good / full kit), the wave it replaces -> with the cruiser:
+
+  | | Won, in 100 | Died | Seconds to win |
+  |---|---|---|---|
+  | Vigil, sector 4 | 22/63/95 -> 38/70/97 | 67/23/3 -> 62/18/3 | 268/93/48 -> 177/98/61 |
+  | sector 6 | 12/52/88/97 -> 22/62/92/95 | 82/42/10/3 -> 70/35/7/5 | 192/169/79/53 -> 288/148/80/58 |
+  | sector 9 | 7/52/90/98 -> 10/53/85/87 | 87/38/8/2 -> 77/40/12/13 | 369/286/94/51 -> 420/130/88/73 |
+  | sector 12 | 10/53/93/93 -> 22/58/97/92 | 83/40/5/7 -> 77/35/3/8 | 303/211/88/44 -> 372/185/99/88 |
+  | Bombard, sector 4 | 27/82/98 -> 33/92/100 | 52/13/2 -> 67/8/0 | 219/98/64 -> 204/95/53 |
+  | sector 6 | 15/62/98/97 -> 23/77/98/98 | 75/27/2/3 -> 75/23/2/2 | 422/135/76/42 -> 305/150/67/65 |
+  | sector 9 | 18/60/92/97 -> 12/57/100/93 | 72/22/7/3 -> 82/28/0/7 | 426/188/78/43 -> 247/146/85/79 |
+  | sector 12 | 15/65/97/98 -> 27/73/100/97 | 75/17/3/2 -> 72/17/0/3 | 365/182/86/52 -> 366/160/93/79 |
+
+  Many of the old wave's fights ended at the 900 s the tool gives them, neither won nor lost: the cruiser comes to you, so few do now. The pilot
+  with everything bought won the old wave in under a minute; a hull to wear down takes that one up to 44 s more.
+
+  With three regulars, sectors 4/6/9/12, the average pilot: Vigil won 92/87/83/97 -> 95/87/80/95, in 45/62/65/70 -> 55/69/79/81 s; Bombard
+  98/92/93/95 -> 100/93/97/97, in 47/61/65/65 -> 66/86/85/92 s. The weak one: Vigil 70/53/45/58 -> 67/45/60/58; Bombard 90/65/67/58 ->
+  77/62/62/60. So a squad takes 1.3 to 1.4 times as long over a Bombard, even with its hull cut from 1400 to 1050 for it.
+- **The guide.** Each has its page (`encounters.js`), staged with its real weapons, the Vigil with gunboats to cover. One you break counts, in a
+  wave or in a fleet battle.
+- **Your own capital in the sector** stops the Bombard's shot, as a planet does, and neither cruiser runs into it.
+- **What is in their way** (all three that lead a wave, `ring.js` wayOn): every body and a dead ship, which they are given as a row of balls
+  (`deadship.js` ballsOf), so one rule serves planets, a star's heat and the wreck. They go round it some 70 off, always on the side their round
+  takes them, till their way leads clear of it. Before, they stopped at a planet between them and you for as long as you stayed behind it (75 to
+  130 s of 180), and flew into the wreck, as the Crescent did on `main`. The Bombard's shot stops on whatever great hull lies in its lane, the
+  wreck's walls among them: inside it you are in cover, but for its open doors. `node tests/tools/cruiserclear.mjs`.
+- **The squad's bands** (`tests/squadbands.js`) were measured on a defence, which an attack cost the same as. Boss-less, it no longer does: every squad
+  is now held to them on the attack as well.
+- **The difficulty model** (`tests/curvekit.js`) takes the cruiser as one more ship of its wave: its parts that count, at their share of hull;
+  and its fire as if you never left it (the guns that bear on a place 300 off, measured by `tests/cruiserwave.test.js`; each lamp's burn or each
+  great shot landing). It takes the cruiser **last**, after its ships, as build 4 does, and so the Vigil's ships at 1.24 times their work: 55 in 100
+  of the harm done to them is done under a lamp, which leaves 0.7 of it.

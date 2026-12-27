@@ -396,7 +396,8 @@ export function* buildView(sim, gfx, base = null) {
     *settle() {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
-      if (sim.crescentDue) crescent.ready();
+      if (sim.cruiserDue === 'crescent') crescent.ready();
+      else if (sim.cruiserDue) yield* cruisers.prepare(sim.cruiserDue);
       yield* actors.read(gfx.quality);
       beacon?.ready();
       gate.ready();
