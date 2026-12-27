@@ -47,7 +47,7 @@ import { MATE_STAKES, mateUpgrades, squadPicker, warPages } from './squadmodel.j
 import { warTabView } from './frontmapmodel.js';
 import { drawWarMap, mapTitle } from './warmap.js';
 import { drawLogTab, logTab } from './log.js';
-import { voyageRank } from '../sim/voyage.js';
+import { storyNotes, voyageRank } from '../sim/voyage.js';
 import { scoreText } from './figures.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
@@ -57,8 +57,6 @@ const UNAVAILABLE = {  // why the preview draws nothing, for each status that dr
 };
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** What the derelict satellite's entry says besides, once you have heard a recording out of one. */
-const RELAYS = 'Some are relays the Starwake left along its road, and still hold a voice.';
 
 /** A tab's element id, which the tab panel is labelled by. */
 const tabId = (id) => `dock-tab-${id}`;
@@ -950,7 +948,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const elite = eliteBadge(f, seen.elites);
     if (elite) el('span', 'enc-trait enc-elite', traits, elite.badge);
     el('p', 'enc-desc', card, f.description);
-    if (f.id === 'derelict' && seen.voyage?.heard > 0) el('p', 'enc-desc', card, RELAYS);
+    for (const text of storyNotes(f.id, seen.voyage)) el('p', 'enc-desc', card, text);
     el('h4', null, card, 'Weaknesses');
     drawWeaknesses(card, f.weaknesses);
     if (f.staying) {

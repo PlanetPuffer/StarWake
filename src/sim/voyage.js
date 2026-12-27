@@ -5,7 +5,7 @@
 // what is drawn: nothing in a fight does, and it draws from streams of its own. (story.js is the rivals' and their oaths'.)
 import { createRng, hashSeed } from '../core/rng.js';
 import { standingRank } from './sides.js';
-import { CHAPTERS, RECORDINGS } from './voyagewords.js';
+import { CHAPTERS, NOTES, RECORDINGS } from './voyagewords.js';
 
 /**
  * How many chapters are in the game, from the first: the one switch. One not out has no recordings, and the log says
@@ -66,6 +66,9 @@ export const chapterDue = (voyage, out = CHAPTERS_OUT) => (voyage && voyage.hear
 
 /** Whether the road is lit again in `voyage`: the first chapter done. */
 export const roadLit = (voyage) => (voyage?.done ?? 0) >= 1;
+
+/** What Encounters says besides of `id`, as far as the story is known in `voyage`: a line each, in order. */
+export const storyNotes = (id, voyage) => (NOTES[id] ?? []).filter((n) => (voyage?.heard ?? 0) >= n.heard && (voyage?.done ?? 0) >= n.done).map((n) => n.text);
 
 /** The recording that comes next (its place in RECORDINGS), or null while its chapter is not open. */
 export function nextRecording({ heard, done, rank }, out = CHAPTERS_OUT) {
