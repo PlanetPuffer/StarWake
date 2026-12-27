@@ -9,6 +9,7 @@
 
 ### Changed
 
+- A missile battery's hit does half of what it did, and a beam tower's burn a quarter more: with any gun on any spot, batteries everywhere won every attack by themselves.
 - A field gun fires over a rise in the ground, so that it is worth placing by the strip. A rocket carrier no longer wastes its rockets on the tower.
 - Your own repair rigs and rocket carriers no longer drive through the ships on their pads.
 - With everything built, a skipped attack is met by the first eight ships in line, not the best eight.
