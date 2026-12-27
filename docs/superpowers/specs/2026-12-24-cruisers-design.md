@@ -425,11 +425,22 @@ conversion"). Where this page and `docs/mockups/bloom-cruiser/README.md` differ,
   else about; a good one 42 s and 48 s.
 - **A haul 12 s, as designed.** An average pilot meets two raiders with nothing else about, and three to four in its wave, which is
   over the two or three aimed at: they leave the ship itself till last.
-- **From sector 3.**
+- **From sector 3**, where an average pilot wins it as often as the wave before it.
 - **Pay:** each ship of the wave its full points, as it has none of the extra ones the last wave's lower share is for; the four winches 150 each,
   whatever breaks it. A boss sector still pays more.
 
-FLOWN
+**The wave flown** (`crescentfight`, the last wave alone, no squad, 60 fights a cell; won in 100 with the Crescent, and as the wave was before it):
+
+| Pilot | Sector 3, Compact | Hegemony | Sector 6, Compact | Hegemony | Sector 10, Compact | Hegemony |
+|---|---|---|---|---|---|---|
+| Weak | 87 (77) | 88 (65) | 62 (37) | 58 (35) | 57 (38) | 58 (30) |
+| Average | 98 (97) | 93 (87) | 92 (82) | 92 (70) | 90 (82) | 83 (70) |
+| Good | 98 (100) | 100 (100) | 100 (97) | 100 (97) | 100 (98) | 98 (90) |
+| Everything bought | 100 (98) | 100 (100) | 95 (92) | 97 (93) | 98 (90) | 98 (90) |
+
+It takes an average pilot 82 to 242 s (67 to 257 before). **So the wave is somewhat easier than the one it replaces**, most for a weak pilot: the
+difficulty model, which holds the bands, weighs the two alike, and the flown fights put the Crescent lower. With a squad of three an average pilot won all
+of 96 (91 before). Raiders met before it broke: 2.8 to 3.7.
 
 **What the model assumes:** the pilot breaks it last, after the wave's ships, as the flown hands do. Reckoned the other way, with the whole field on a pilot who
 goes for it first, the step would be 1.45 to 1.49. The flown fights are why the kinder reckoning stands.
