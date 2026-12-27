@@ -6,12 +6,14 @@
 // units, UNIT of the world's); what the sim needs is the same pose from `worksAt`, with no view.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { CELL, PAD, TOPS, UNIT, planWorks, worksAt } from '../../gen/gasworks.js';
+import { CELL, PAD, RACK, TOPS, UNIT, planWorks, worksAt } from '../../gen/gasworks.js';
 import { FLARE, drawLighter, drawWorks } from '../../gen/shipkit/gasworks.js';
 import { createKit } from '../../gen/shipkit/kit.js';
 import { createMoves, restState } from '../../gen/shipkit/motion.js';
 import { WEAR_GLSL } from '../glsl.js';
 import { paintsOf, shipMaterial } from '../kitship.js';
+import { raiderPaints } from '../raiderlook.js';
+import { GUARD, racked } from '../../gen/warships/organguards.js';
 import { createFloats } from './floats.js';
 
 const PAINT = { body: 0x7d776e, accent: 0x8a4a40, patch: 0xc2b494, dark: 0x3a3a3c, engine: 0xffb464, glow: 0xffd9a0 }; // iron grey, brick, sand
@@ -139,8 +141,8 @@ function createRoute(r, plan) {
   };
 }
 
-/** The works of the gas giant of `seed`, its cloud's level at `level`, and what floats round them (`afloat`: see floats.js): `{ object, objects, update(time), dispose() }`; the `sea` (cloudsea.js) is told where each stands, for its shade. */
-export function createGasWorks(seed, level, afloat, { sea, lit, dark, wind }) {
+/** The works of the gas giant of `seed`, its cloud's level at `level`, and what floats round them (`afloat`: see floats.js), its guards on their racks (`works`, the world's, each with its `hung`) in `side`'s paint: `{ object, objects, update(time), dispose() }`; the `sea` (cloudsea.js) is told where each stands, for its shade. */
+export function createGasWorks(seed, level, { works, afloat, raiders }, { sea, lit, dark, wind }) {
   const object = new THREE.Group(), plan = planWorks(seed), r = createRng(seed).fork('gas works look');
   const moves = createMoves([]);
   moves.set(restState());
@@ -176,6 +178,17 @@ export function createGasWorks(seed, level, afloat, { sea, lit, dark, wind }) {
   const floats = createFloats(afloat, level, material, gas), away = new THREE.Vector2(wind.x, wind.y).normalize();
   for (const g of floats.object.children) if (g.material === gas) g.onBeforeRender = () => { gas.uniforms.uDown.value.copy(away); gas.uniformsNeedUpdate = true; };
   object.add(floats.object);
+  // The guards that hang yet: one draw for the Forks and one for the Anvils, over every works. Those that ride are ships.
+  const racks = Object.keys(racked).map((role) => {
+    const places = works.flatMap((w, i) => RACK.hooks.flatMap((h, hook) => (h.role === role ? [{ w, i, hook, at: new THREE.Matrix4().makeRotationY(Math.PI).setPosition(...h.at).scale(new THREE.Vector3().setScalar(GUARD[role] / UNIT)) }] : [])));
+    const paint = sea.veil(shipMaterial(raiderPaints({ side: raiders }, role).paints, { moves })), mesh = new THREE.InstancedMesh(shapeOf(`racked ${role}`, racked[role]), paint, places.length);
+    paint.userData.u.uFill.value = 0.3;
+    mesh.name = `racked ${role}`;
+    mesh.frustumCulled = false;
+    object.add(mesh);
+    return { places, mesh, paint };
+  });
+  const hangs = new THREE.Matrix4();
   return {
     object, objects,
     update(time) {
@@ -188,6 +201,12 @@ export function createGasWorks(seed, level, afloat, { sea, lit, dark, wind }) {
         g.rotation.set(pose.pitch, pose.yaw, pose.roll);
         sea.works[i]?.set(pose.x, level + pose.y, pose.z, 125);
       }
+      for (const { places, mesh } of racks) {
+        let n = 0;
+        for (const { w, i, hook, at } of places) if (w.hung[hook]) { objects[i].updateMatrix(); mesh.setMatrixAt(n++, hangs.multiplyMatrices(objects[i].matrix, at)); }
+        mesh.count = n;
+        mesh.instanceMatrix.needsUpdate = true;
+      }
       for (const { g, route } of lighters) {
         route(time, g);
         g.position.y += level;
@@ -196,6 +215,7 @@ export function createGasWorks(seed, level, afloat, { sea, lit, dark, wind }) {
     dispose() {
       for (const g of objects) g.children[1].geometry.dispose();
       floats.dispose();
+      for (const { mesh, paint } of racks) { mesh.dispose(); paint.dispose(); }
       material.dispose();
       gas.dispose();
     },

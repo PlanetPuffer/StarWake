@@ -1,6 +1,6 @@
 // The floating works of a gas giant, drawn into a kit: a deck on a keel, slung between four gas cells, and a pipe that goes
 // down into the cloud; on the deck one of three tops. ../gasworks.js has what of it is flat and solid. A unit is ten of the world's.
-import { CELL, DECK, PAD, PIPE } from '../gasworks.js';
+import { CELL, DECK, PAD, PIPE, RACK } from '../gasworks.js';
 import { TAU, ngon, rect, stack } from './groundparts.js';
 
 export const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
@@ -154,11 +154,34 @@ const TOP = {
   },
 };
 
+/** The rack its guards hang in, out over the stern: a gantry with a hook to each and a pair of rails down behind it, braced to the keel, its feet lit. */
+function guardRack(k) {
+  const { half, z: [z0, z1], y: [y0, y1] } = RACK.gantry, foot = RACK.hooks[0].at[1] - RACK.down - 0.3, zr = RACK.rail;
+  for (const z of [z0 + 0.25, zr, z1 - 0.14]) k.box([half * 2, y1 - y0, 0.28], [0, (y0 + y1) / 2, z], { paint: z === z1 - 0.14 ? 'accent' : 'body', both: false, cut: 0.05 });
+  for (const s of [-1, 1]) for (const x of [half - 0.14, half * 0.5]) k.box([0.28, (y1 - y0) * 0.8, z1 - z0], [s * x, (y0 + y1) / 2, (z0 + z1) / 2], { paint: 'body', both: false, cut: 0 });
+  k.box([half * 2 - 0.3, 0.08, z1 - z0 - 0.3], [0, y1 - 0.02, (z0 + z1) / 2], { paint: 'dark', both: false, cut: 0 });
+  for (const { at: [x, y, z] } of RACK.hooks) {
+    k.box([0.62, 0.3, 1.0], [x, y0 - 0.08, z], { paint: 'dark', both: false, cut: 0.06 }); // its hook's housing
+    k.rod([x, y0 - 0.1, z], [x, y + 0.5, z], 0.09, { seg: 6, paint: 'metal' });
+    for (const s of [-1, 1]) {
+      k.rod([x + s * 0.42, y0 + 0.1, zr], [x + s * 0.42, foot, zr], 0.085, { seg: 5, paint: 'metal' });
+      k.box([0.26, 0.26, 0.3], [x + s * 0.42, foot, zr], { paint: 'accent', both: false, cut: 0 });
+      k.box([0.2, 0.2, 0.14], [x + s * 0.42, foot, zr + 0.2], { paint: 'lamp', both: false, cut: 0 });
+    }
+    each(6, (i) => k.rod([x - 0.42, foot + 0.2 + i * 0.9, zr], [x + 0.42, foot + 0.2 + i * 0.9, zr], 0.05, { seg: 4, paint: 'dark' }));
+    k.rod([x, -3.4, zr], [x * 0.55, -1.3, 4.7], 0.1, { seg: 5, paint: 'body' });
+    k.rod([x - 0.42, -3.4, zr], [x + 0.42, -3.4, zr], 0.09, { seg: 5, paint: 'body' });
+  }
+  for (const s of [-1, 1]) lampAt(k, s * (half - 0.1), y0 - 0.1, z1 - 0.1);
+}
+const lampAt = (k, x, y, z) => k.box([0.2, 0.2, 0.2], [x, y, z], { paint: 'lamp', cut: 0, both: false });
+
 /** The works with top `top` (one of ../gasworks.js TOPS). */
 export function drawWorks(k, top) {
   frame(k);
   TOP[top](k);
   flareStack(k);
+  guardRack(k);
 }
 
 /** A lighter: the squat barge that carries the works' gas from pad to pad, three round tanks in a row on a keel, a cab in front. */

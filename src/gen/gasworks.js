@@ -16,6 +16,14 @@ export const SEATS = Object.freeze([
   Object.freeze({ at: Object.freeze([-4.7, 0, -4.2]), r: 1.35 }),
   Object.freeze({ at: Object.freeze([-4.3, 0, 4.3]), r: 1.35 }),
 ]);
+/**
+ * The rack under a works' stern, where its guards hang from a gantry till they ride down (sim/worksguard.js): each `hooks`' guard and the middle
+ * of it as it hangs, its nose out from the deck, and how far `down` its rail runs from there.
+ */
+export const RACK = Object.freeze({
+  hooks: Object.freeze([['fork', -3], ['anvil', 0], ['fork', 3]].map(([role, x]) => Object.freeze({ role, at: Object.freeze([x, -1.42, 8.1]) }))),
+  gantry: Object.freeze({ half: 4.4, z: [6.3, 9.0], y: [-0.62, -0.12] }), down: 4.6, rail: 7.35,
+});
 /** The tops there are, one to a works (see gen/shipkit/gasworks.js): a well's derrick, a still's columns, a quay's tower. */
 export const TOPS = Object.freeze(['well', 'still', 'quay']);
 
@@ -39,6 +47,7 @@ const FRAME = [
   post(PAD.at[0], PAD.at[2], PAD.r, -0.42, 0.06), block(0, -HL - 0.5, 1.1, 1.0, -0.31, 0),
   block(4.7, 3.6, 1.35, 1.5, 0, 1.55), block(4.6, 3.4, 1.2, 1.2, 1.55, 2.58), // the house
   rod([-5.9, -0.1, 1.9], [-6.6, 6.2, 7.6], 0.25), // the flare's stack
+  box([-RACK.gantry.half, RACK.gantry.y[0], RACK.gantry.z[0]], [RACK.gantry.half, RACK.gantry.y[1], RACK.gantry.z[1]]),
 ];
 const TOP = {
   well: [

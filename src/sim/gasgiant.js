@@ -3,7 +3,7 @@
 // hazards.js, what the cloud hides in hazards.js inStorm, and what stops at its level in world.js groundHit.
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
-import { SEATS, UNIT, planWorks, solidsOf, turnOf, worksAt } from '../gen/gasworks.js';
+import { RACK, SEATS, UNIT, planWorks, solidsOf, turnOf, worksAt } from '../gen/gasworks.js';
 import { GUARD_FROM, standIn } from '../gen/sites.js';
 import { GAS } from '../gen/terrain.js';
 import { hullOf } from './boss.js';
@@ -62,8 +62,10 @@ export function createWorks(seed, level, id) {
     return {
       id: id(), role: 'works', works, alive: true, friendly: false, arrival: 0, radius: WORKS_REACH, plan: { radius: WORKS_REACH }, hull, dmg: null, mount: null,
       flight: { position: new Vector3(), velocity: new Vector3(), quaternion: new Quaternion() },
+      parts: [], hung: RACK.hooks.map(() => true), targets: [], hurt: { by: -1, at: -Infinity }, // its guards' (worksguard.js): its rack's hooks, what they hold it for, and who last hurt them
     };
   });
+  for (const w of all) w.all = all;
   /** Every works, and all that stands on one, where it is at `time`. */
   function step(time) {
     for (const w of all) {
@@ -88,6 +90,8 @@ export function createWorks(seed, level, id) {
     stand(ship, i, seat, yaw, foot) {
       const at = new Vector3().fromArray(SEATS[seat].at).multiplyScalar(UNIT);
       at.y += foot;
+      ship.stoodOn = all[i];
+      if (ship.objective) all[i].targets.push(ship);
       const rider = { ship, on: all[i], at, turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw) };
       riders.push(rider);
       carry(rider);
