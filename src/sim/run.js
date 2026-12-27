@@ -1442,7 +1442,7 @@ function masteryLine(mastery, ship, gained) {
  */
 export function endRun(flown, sim, progress) {
   if (flown.over) return null;
-  const was = baseSettled({ ...flown, spent: flown.spent - (sim.ordersOwed?.() ?? 0) }, sim), left = flown.warped ? was : yardWorked(was, sim), here = sectorOn(left);
+  const settled = baseSettled({ ...flown, spent: flown.spent - (sim.ordersOwed?.() ?? 0) }, sim), left = flown.warped ? settled : yardWorked(settled, sim), here = sectorOn(left);
   const run = here.attack ? skipped(here) : here; // an attack offered and not flown is skipped
   const score = sim.score;
   const e = earnings(run, sim);
