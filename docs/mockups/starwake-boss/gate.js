@@ -3,7 +3,7 @@
 // between them three horns lie folded along the rim; a throat with a door of six petals, and the heart, a cocoon with a small ship in it.
 // Kit lengths, 10 world units to one. The ring lies across z, its face to -z; its bows and horns lead toward +angle.
 import * as THREE from 'three';
-import { LOOK, block, horn, lames, solid } from '../../../src/gen/warships/crescentkit.js';
+import { LOOK, block, horn, solid } from '../../../src/gen/warships/crescentkit.js';
 import { TAU, clamp, ease, hash, mix } from './blocks.js';
 import { paintsOf, skin, veins, warship } from './swallowed.js';
 
