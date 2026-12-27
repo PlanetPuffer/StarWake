@@ -142,7 +142,7 @@ more to load.
 
 Milliseconds of GPU a frame on High, before and after (`framesplit`, least of 10, on a busy machine): rocky 5.9 and 6.3, ice 6.0 and 6.4, desert
 6.5 and 7.0, lava 5.5 and 5.9, ocean 6.9 and 7.6, alien 5.9 and 6.3, a full site 6.5 and 7.2, beside a walker 6.1 and 6.5, city 7.2 and 7.2.
-A frame that draws tiles anew takes 0.1 to 0.5 more, the first 3.5 in all.
+Drawing tiles anew in flight takes 0.1 in the middle and mostly 1 at most; the first fill 3.5 on a free GPU, 5 to 90 on one shared with other builds.
 Loading (`planetload`, medians a landmark, three runs on a very busy machine): lava about 20 ms more (-2 to 35), the others -18 to 54, where main against
 itself gave -37 to 37. The 30 ms allowed is likely met, not proven: to be timed again on a quiet machine.
 
