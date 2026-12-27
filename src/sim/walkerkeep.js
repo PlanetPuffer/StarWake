@@ -14,6 +14,7 @@ const HURRY = 15;       // …and this long after that to hurry: by its own pace
 const FASTER = 4, FASTEST = 6;
 const LOOK = 0.05;      // it feels round itself in steps of this
 const OUT = 0.75;       // its missiles leave its crown leaning out this much
+const around = (a) => a - 2 * Math.PI * Math.floor(a / (2 * Math.PI)); // 0 up to a whole turn
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /**
@@ -185,10 +186,13 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
     off(f) {
       if (quiet < MINDS) return 0;
       const at = round(f), most = Math.min(2, standing());
-      for (let d = LOOK; d <= 2 * Math.PI; d += LOOK) {
-        if (heads >= 0 && bears(at - d) >= most) return (heads = 1) * d;
-        if (heads <= 0 && bears(at + d) >= most) return (heads = -1) * d;
+      let least = Infinity, way = 0;
+      for (const i of turrets) if (w.guns[i].alive) for (let s = -1; s < 2; s += 2) { // the first of its guns to come round with which there are enough
+        if (heads === -s) continue;
+        const d = around(s * (at - plan.guns[i].rest) - plan.guns[i].arc) + LOOK;
+        if (d < least && bears(at - s * d) >= most) [least, way] = [d, s];
       }
+      if (way !== 0) return (heads = way) * least;
       return 0;
     },
     haste: () => clamp(1 + (quiet - MINDS - HURRY) / FASTER, 1, FASTEST),
