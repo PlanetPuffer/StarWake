@@ -1,7 +1,7 @@
 // The houses and mills of the people on land, as large as they are, on a footing that goes into the ground: slate roofs on the rocky planets, long
-// low halls half in the snow on the ice, domes and awnings in the desert. One number a corner tells their shader (landfolk.js) what it does. Limb: 1, its roof; how far along
-// its banner; 1, a house's banner and mast, or a mill's sails, turning; 1, lit.
-import { body } from './living.js';
+// low halls half in the snow on the ice, domes and awnings in the desert. Four numbers a corner tell their one shader what it does. Limb: 1, its roof; how far along
+// its banner; 1, a house's banner and mast, 2, a mill's sails, turning, 3, the beast in the sand, swaying by the second number; 1, lit.
+import { LAMPS, body, living } from './living.js';
 import { LAMP, upper } from './seabodies.js';
 
 /** Half a house's width and length and its height, per planet; how far it reaches round its middle; how deep its footing goes; a mill's hub over the ground, and its sails' length. */
@@ -9,6 +9,14 @@ export const COTTAGE = Object.freeze({ rocky: { wide: 2.8, long: 4, tall: 7.4, r
 export const FOOTING = 4, MILL = Object.freeze({ hub: 10.5, sail: 5.2, out: 3.3, reach: 6 });
 const ROOF = 0xffffff, LOOK = { rocky: { wall: 0xb4a68c, trim: 0xe6dfcc, foot: 0x7c766c, wood: 0x6a5240, sail: 0xf2ead6 }, ice: { wall: 0x7a5e4a, trim: 0xd4c2a6, foot: 0xe4eef6, wood: 0x5c4636, sail: 0xe6eef4 }, desert: { wall: 0xc49468, trim: 0xead6b4, foot: 0xae8058, wood: 0x74543c, sail: 0xf4ead4 } };
 const CLOTH = 0x2f8f9c, lit = { back: 0xfff6dc, move: () => LAMP };
+
+const PLACE = /* glsl */ `mat3 turn = standing(); vLamp = limb.w; vec3 local = position, way = normal;
+  if (limb.z > 2.5) local.x += limb.y * 0.05 * sin(aWay.w - position.z * 5.0);
+  else if (limb.z > 1.5) { float a = uLifeTime * 0.55 + aHow.w, c = cos(a), s = sin(a); mat2 spun = mat2(c, s, -s, c); vec2 hub = vec2(0.0, ${MILL.hub.toFixed(1)}); local.xy = spun * (local.xy - hub) + hub; way.xy = spun * way.xy; }
+  else if (limb.z > 0.5) { local *= aWay.w; local.z += limb.y * sin(uLifeTime * 3.0 - limb.y * 6.0); }
+  vec3 objectNormal = turn * way; vec3 transformed = aAt.xyz + turn * local * aAt.w; if (limb.x > 0.5) vColor.rgb *= aHow.xyz;`;
+/** What houses, mills, geysers' mouths and the beast in the sand wear: one shader, so that a planet has one to make. aWay's last: 1, it flies its banner, or how far round its tail's beat is; aHow: its roof's colour, and how far round its sails are. */
+export const landMaterial = (shared, fill, uLamps = { value: 0 }) => living(shared, { name: 'land body', fill, uniforms: { uLamps }, place: PLACE, ...LAMPS });
 
 /** A band of `sides` round (x, z) from each [radius, y] to the next. */
 const round = (b, x, z, rings, look, sides = 12) => b.tube(rings.map(([, y]) => [x, y, z]), rings.map(([r]) => r), { sides, ...look });
@@ -49,7 +57,7 @@ export function cottage(biome) {
 }
 /** A mill: a tapered tower under a cap, four sails on its face, turning about its hub. */
 export function mill(biome) {
-  const b = body(), { wall, trim, foot, wood, sail } = LOOK[biome], { hub, sail: long, out } = MILL, spin = () => [0, 0, 1, 0];
+  const b = body(), { wall, trim, foot, wood, sail } = LOOK[biome], { hub, sail: long, out } = MILL, spin = () => [0, 0, 2, 0];
   round(b, 0, 0, [[3, -FOOTING], [2.9, 0.4], [2.4, 4], [1.95, hub - 0.6]], { back: [foot, foot, wall, trim] }, 10);
   round(b, 0, 0, [[2.35, hub - 0.7], [2.2, hub + 0.4], [1.3, hub + 1.7], [0.1, hub + 2.7]], { back: ROOF, move: () => [1, 0, 0, 0] }, 10);
   b.tube([[0, hub, 1.2], [0, hub, out + 0.4]], [0.3, 0.26], { sides: 6, back: wood, move: spin });
@@ -68,9 +76,9 @@ export function vent() {
   for (const [a, d, r, h] of [[0.5, 5.6, 0.9, 1.7], [2.4, 5.9, 1.2, 1.3], [4.4, 5.5, 0.8, 2.1]]) round(b, Math.cos(a) * d, Math.sin(a) * d, [[r * 1.3, -2], [r, h * 0.5], [r * 0.5, h], [r * 0.1, h * 1.2]], { back: step }, 7);
   return b.finish();
 }
-/** The beast under the sand, 1 long: a high humped back under a long sail held up by its spines, as a lizard's is, broad flippers and flukes. Limb: how far down the tail. */
+/** The beast under the sand, 1 long: a high humped back under a long sail held up by its spines, as a lizard's is, broad flippers and flukes. */
 export function sandBeast() {
-  const b = body(), hide = 0x8e6450, dapple = 0xa87c60, dark = 0x4e342c, pale = 0xe0c8a2, move = (p) => [Math.min(1, Math.max(0, 0.05 - p.z) / 0.55), 0, 0, 0];
+  const b = body(), hide = 0x5e463e, dapple = 0x765a4c, dark = 0x33241f, pale = 0xf2e8d2, move = (p) => [0, Math.min(1, Math.max(0, 0.05 - p.z) / 0.55), 3, 0];
   const z = [-0.5, -0.42, -0.33, -0.22, -0.1, 0.03, 0.15, 0.26, 0.36, 0.44, 0.5], w = [0.01, 0.024, 0.045, 0.078, 0.112, 0.132, 0.13, 0.11, 0.086, 0.06, 0.014], h = [0.01, 0.024, 0.042, 0.072, 0.108, 0.13, 0.126, 0.1, 0.072, 0.046, 0.012], y = [-0.02, -0.018, -0.014, -0.008, 0, 0, -0.004, -0.014, -0.026, -0.036, -0.042];
   b.tube(z.map((v, i) => [0, y[i], v]), w.map((v, i) => [v, h[i]]), { sides: 18, back: z.map((_, i) => (i % 2 ? hide : dapple)), belly: pale, move });
   const over = (q) => { let i = 0; while (i < z.length - 2 && z[i + 1] < q) i++; const t = (q - z[i]) / (z[i + 1] - z[i]), mix = (a) => a[i] + (a[i + 1] - a[i]) * t; return { y: mix(y) + mix(h), h: mix(h), w: mix(w), m: mix(y) }; };
@@ -82,8 +90,8 @@ export function sandBeast() {
     edge.push([0, from + 0.012 + tall, q - back]);
     if (i % 2 === 0 && i > 0 && i < 2 * spines) b.tube([foot[i], half[i], [0, edge[i][1] + 0.014, edge[i][2] - 0.01]], [0.007, 0.005, 0.0015], { sides: 5, back: dark, move });
   }
-  b.sheet(foot, half, { back: hide, under: hide, edge: 0xb8846c, move });
-  b.sheet(half, edge, { back: 0xb8846c, under: 0xb8846c, edge: pale, move });
+  b.sheet(foot, half, { back: hide, under: hide, edge: 0xc8a898, move });
+  b.sheet(half, edge, { back: 0xc8a898, under: 0xc8a898, edge: pale, move });
   for (const s of [-1, 1]) {
     for (const [q, up, r] of [[0.22, 0.62, 0.013], [0.12, 0.7, 0.018], [0.0, 0.72, 0.019], [-0.11, 0.7, 0.015], [-0.21, 0.66, 0.011]]) { const o = over(q), a = Math.asin(up); b.tube([[s * o.w * Math.cos(a) * 0.96, o.m + o.h * up * 0.96, q + 0.02], [s * (o.w * Math.cos(a) + r), o.m + o.h * up + r, q - 0.012], [s * (o.w * Math.cos(a) + r * 0.7), o.m + o.h * up + r * 1.3, q - 0.045]], [r, r * 0.75, r * 0.12], { sides: 6, back: dark, belly: hide, move }); } // knobs down its shoulders
     const skin = (lead, trail) => b.sheet(...(s > 0 ? [lead, trail] : [trail, lead]).map((l) => l.map(([x, v, q]) => [s * x, v, q])), { back: hide, under: pale, edge: dapple, move });

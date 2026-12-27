@@ -559,6 +559,10 @@ export const SCENES = {
   lava: SURFACE('lava', 60),
   ocean: SURFACE('ocean', 60),
   shallows: SURFACE('ocean', 0, FACE('{ x: 375, y: 42, z: -120 }', '{ x: 492, y: 5, z: -181 }').repeat(8)), // low by a village on stilts, once all that lives by the sea is there: the sea's dearest
+  // low by a village of each dry land that has them, a fall, a geyser or a dust devil in sight too, once they are found
+  rockyfolk: SURFACE('rocky', 0, FACE('{ x: -650, y: 82, z: 1250 }', '{ x: -550, y: 45, z: 1260 }').repeat(12)),
+  icefolk: SURFACE('ice', 0, FACE('{ x: -690, y: 74, z: 990 }', '{ x: -640, y: 45, z: 1120 }').repeat(12)),
+  desertfolk: SURFACE('desert', 0, FACE('{ x: -840, y: 52, z: -390 }', '{ x: -770, y: 22, z: -280 }').repeat(12)),
   clouds: SURFACE('ocean', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 430, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 430, z: 60 }')), // level with the clouds, their dearest
   smoke: SURFACE('lava', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 820, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 420, z: 60 }')), // over a planet's most clouds, looking down through them
   ring: LANDMARK('desert', 'ring', 31676, 200, 110, 110), // by each landmark drawn with the ship kit, filling the view

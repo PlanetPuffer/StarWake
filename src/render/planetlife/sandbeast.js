@@ -3,20 +3,19 @@
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { REST } from './land.js';
-import { sandBeast } from './landbodies.js';
-import { crowd, living } from './living.js';
+import { landMaterial, sandBeast } from './landbodies.js';
+import { crowd } from './living.js';
 import { createPuffs } from './puffs.js';
 
 /** How long it is; seconds from one time to the next; how far off it comes; how far from a target's ground, and from a village or the middle of a herd's land. */
-export const BEAST = Object.freeze({ long: [52, 60], every: [22, 38], far: [230, 480], off: 170, home: 60 });
+export const BEAST = Object.freeze({ long: [64, 74], every: [22, 38], far: [230, 480], off: 170, home: 60 });
 /** Its way: half of it, how fast it goes, how long it takes to come up or go down, how far under the sand it comes from; how wide its way must be clear of all that is solid to either side, and of the stones that stand there; how steep the sand may be under it, along and across; how far a dune may stand over the line of its back. */
-export const TRACK = Object.freeze({ half: 78, speed: 15, rise: 3.2, under: 23, room: 16, wide: 9, steep: 0.42, across: 0.4, dune: 4.5 });
+export const TRACK = Object.freeze({ half: 86, speed: 15, rise: 3.2, under: 28, room: 18, wide: 11, steep: 0.42, across: 0.4, dune: 4.5 });
 const STEP = 6, TRIES = 5, AGAIN = 0.5, SEEN = 450, FOES = 220, SPOUT = 260, SAND = 0xdcc29c, LIE = 1; // …how far its middle lies under the sand while its back is out
-const PLACE = /* glsl */ `mat3 turn = standing(); vec3 local = position; local.x += limb.x * 0.05 * sin(aWay.w - position.z * 5.0); vec3 objectNormal = turn * normal; vec3 transformed = aAt.xyz + turn * local * aAt.w;`;
 const smooth = (t) => { const v = Math.min(1, Math.max(0, t)); return v * v * (3 - 2 * v); };
 
 export function createSandBeast({ terrain, seed, shared, fill, cut, fought, barsNear, thingsNear, foesFly, spoutNear, settled }) {
-  const geometry = sandBeast(), told = crowd(geometry, 1), material = living(shared, { name: 'sand beast', fill, place: PLACE }), mesh = new THREE.Mesh(geometry, material), puffs = createPuffs(shared, 4, { colour: SAND, rise: 3, life: 2.6, size: [3, 13] }), group = new THREE.Group(), rng = createRng(seed).fork('sand beast');
+  const geometry = sandBeast(), told = crowd(geometry, 1), material = landMaterial(shared, fill), mesh = new THREE.Mesh(geometry, material), puffs = createPuffs(shared, 4, { colour: SAND, rise: 3, life: 2.6, size: [3.5, 17] }), group = new THREE.Group(), rng = createRng(seed).fork('sand beast');
   mesh.frustumCulled = false;
   group.name = 'sand beast';
   group.add(mesh, puffs.mesh);
@@ -33,7 +32,7 @@ export function createSandBeast({ terrain, seed, shared, fill, cut, fought, bars
       const px = x + c * i * STEP, pz = z + s * i * STEP, y = terrain.heightAt(px, pz);
       if (y < floor || fought(px, pz, BEAST.off / 2) || (raw.length && Math.abs(y - raw[raw.length - 1]) > STEP * TRACK.steep) || (cut && cut(px, pz, y) < y - 0.02)) return null;
       for (const side of [-1, 1]) { const q = terrain.heightAt(px - s * side * TRACK.room, pz + c * side * TRACK.room); if (Math.abs(q - y) > TRACK.room * TRACK.across) return null; }
-      if (bars.some((b) => !(b.from > y) && !(b.to < y - 20) && Math.hypot(b.x - px, b.z - pz) < b.r + TRACK.room)) return null;
+      if (bars.some((b) => !(b.from > y) && !(b.to < y - 28) && Math.hypot(b.x - px, b.z - pz) < b.r + TRACK.room)) return null;
       if (stones.some((t) => Math.hypot(t.x - px, t.z - pz) < t.r + TRACK.wide)) return null;
       raw.push(y);
       yield 3;
@@ -53,7 +52,7 @@ export function createSandBeast({ terrain, seed, shared, fill, cut, fought, bars
     }
     return false;
   }
-  const lasts = (2 * TRACK.half) / TRACK.speed, burst = (i, x, y, z, solid) => puffs.burst(i, x, y, z, { spread: 7, fan: 9, up: 11, fall: 7, life: 2.8, size: [3, 15], solid });
+  const lasts = (2 * TRACK.half) / TRACK.speed, burst = (i, x, y, z, solid) => puffs.burst(i, x, y, z, { spread: 8, fan: 10, up: 13, fall: 7, life: 3, size: [4, 19], solid });
   function go(dt) {
     const { x, z, dir, sand, long } = now, c = Math.cos(dir), s = Math.sin(dir);
     now.t += dt;
@@ -67,8 +66,8 @@ export function createSandBeast({ terrain, seed, shared, fill, cut, fought, bars
     if (!now.up && up > 0.25) { now.up = true; burst(2, x + c * nose, ny, z + s * nose, 0.75); }
     if (!now.down && now.t > lasts / 2 && up < 0.75) { now.down = true; burst(3, x + c * nose, ny, z + s * nose, 0.6); }
     const out = Math.max(0, up - 0.35) / 0.65;
-    puffs.set(0, x + c * nose, ny + 0.5, z + s * nose, 8, 0.6 * out); // the sand it throws up before it, and what streams off behind
-    puffs.set(1, x + c * (now.s - long * 0.3), at(sand, now.s - long * 0.3) + 0.5, z + s * (now.s - long * 0.3), 6, 0.45 * out);
+    puffs.set(0, x + c * nose, ny + 0.5, z + s * nose, 9, 0.75 * out); // the sand it throws up before it, and what streams off behind
+    puffs.set(1, x + c * (now.s - long * 0.3), at(sand, now.s - long * 0.3) + 0.5, z + s * (now.s - long * 0.3), 7, 0.6 * out);
     return now.t < lasts;
   }
   const part = {

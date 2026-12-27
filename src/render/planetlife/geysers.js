@@ -1,16 +1,15 @@
 // Geysers on the ice: a low terraced mouth on level ground that now and then throws up a column of water, with steam that drifts off it. By the time alone,
 // so each keeps its own hours. Never by a target, on a steep or in a village.
 import * as THREE from 'three';
-import { vent } from './landbodies.js';
+import { landMaterial, vent } from './landbodies.js';
 import { createHomes, createSlots, drawnGround } from './land.js';
-import { crowd, living } from './living.js';
+import { crowd } from './living.js';
 import { createPlumes } from './plume.js';
 import { createPuffs } from './puffs.js';
 
 /** One in a square of `apart` at most, `near` you; how high the water goes; seconds from one time to the next, and how long it lasts; how far from a target's ground; how wide its mouth is, and how much the ground may differ under it. */
 export const GEYSERS = Object.freeze({ apart: 950, near: 2, high: [30, 42], every: [15, 23], lasts: 5.5, off: 150, wide: 6, fall: 1.8 });
 const SEEN = { reach: 1000, fade: 180 }, STEAM = [{ at: 0.7, up: 25 }, { at: 2.6, up: 21 }], WATER = 0xeaf6fc;
-const PLACE = 'mat3 turn = standing(); vec3 objectNormal = turn * normal; vec3 transformed = aAt.xyz + turn * position * aAt.w;';
 const ease = (t) => { const v = Math.min(1, Math.max(0, t)); return v * v * (3 - 2 * v); };
 
 /** Where in its round the geyser of `home` is at `time`: seconds since its water last came, and how high that stands now, 0 to 1. */
@@ -20,7 +19,7 @@ export function spouting({ every, luck }, time) {
 }
 
 export function createGeysers({ terrain, seed, shared, fill, cut, fought, barsNear, thingsNear, takenNear, takes }) {
-  const { near } = GEYSERS, group = new THREE.Group(), geometry = vent(), material = living(shared, { name: 'vent', fill, place: PLACE }), mouths = new THREE.Mesh(geometry, material), told = crowd(geometry, near);
+  const { near } = GEYSERS, group = new THREE.Group(), geometry = vent(), material = landMaterial(shared, fill), mouths = new THREE.Mesh(geometry, material), told = crowd(geometry, near);
   const plumes = createPlumes(shared, near, { colour: WATER, flare: 0.9, rise: 46, spin: 0.04, tear: 0.85 }), puffs = createPuffs(shared, near * STEAM.length, { colour: WATER }), { wind } = terrain.plan;
   mouths.frustumCulled = false;
   group.name = 'geysers';

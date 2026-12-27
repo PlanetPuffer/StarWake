@@ -22,7 +22,7 @@ uniform sampler2D uSlow; uniform float uLifeTime, uShare; uniform vec3 uLit; var
 #include <fog_pars_fragment>
 void main() {
   float gone = vRun.y - uLifeTime, a = texture2D(uSlow, vec2(vRun.x * 0.11, gone * 0.23)).g, b = texture2D(uSlow, vec2(vRun.x * 0.31 + 0.4, gone * 0.61)).g, still = step(0.0, vRun.w), falls = vRun.z * (1.0 - still);
-  vec3 deep = vec3(0.10, 0.24, 0.30); float white = mix(smoothstep(0.62, 0.86, b) * 0.6, 0.45 + 0.55 * smoothstep(0.3, 0.7, 0.5 * (a + b)), falls);
+  vec3 deep = vec3(0.05, 0.15, 0.19); float white = mix(smoothstep(0.62, 0.86, b) * 0.6, 0.45 + 0.55 * smoothstep(0.3, 0.7, 0.5 * (a + b)), falls);
   float edge = 1.0 - smoothstep(0.55, 1.0, abs(vRun.x) + 0.7 * (b - 0.5) * (0.35 + 0.65 * falls)), solid = edge * mix(0.8, 0.45 + 0.6 * a, falls);
   float rim = smoothstep(0.0, 1.2, vRun.w); solid = mix(solid, rim * 0.82, still); white = mix(white, (1.0 - smoothstep(0.1, 0.9, vRun.w)) * 0.5 * b, still);
   gl_FragColor = vec4(uLit * mix(deep, vec3(0.96), white), solid * uShare);
