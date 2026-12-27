@@ -13,6 +13,7 @@ const LAND_FROM = 150, LANDED = 60; // a dropship's engines stand on end, its le
 const LAND_TIME = 1.6; // …taking at least this long (s)
 const RING = [0.5, 3];  // a shield drone's ring turns this fast at rest, and while it wards another (radians a second)
 const FANS = [16, 26];  // a grazer's lift fans: as it runs, and as it pops up
+const LIFT_FANS = [9, 14], RUN_OUT = 0.6; // a warden's lift fans: as it waits, and once it has risen; and its guns take this long to run out (s)
 const COIL = [1, 9];    // a rogue pulse drone's coil: at rest, and as its pulse is due
 const CHEW = 0.18, CHEW_RATE = 9; // a scavenger's jaws work this far (a share of their gape) and this fast (radians a second) on what it has caught
 const BLADE_RATE = 24; // a launcher's blade spins up to this (radians a second)
@@ -39,6 +40,11 @@ const TELLS = {
     const up = ship.ai ? Number(ship.ai.charge > 0) : Number(since < COMES); // (its lamps, till its burst is fired)
     out.act = up;
     out.spin = own.spun = ((own.spun ?? 0) + (FANS[0] + (FANS[1] - FANS[0]) * up) * dt) % (Math.PI * 2);
+  },
+  warden(out, { ship, own }, sim, since, dt) { // its guns run out as it rises, its fans turning faster
+    const up = ship.ai ? Number(ship.ai.up) : Number(since < COMES), was = own.out ?? up;
+    out.act = own.out = Math.max(0, Math.min(1, was + Math.sign(up - was) * (dt / RUN_OUT)));
+    out.spin = own.spun = ((own.spun ?? 0) + (LIFT_FANS[0] + (LIFT_FANS[1] - LIFT_FANS[0]) * out.act) * dt) % (Math.PI * 2);
   },
   rammer(out, { ship }) { out.act = ship.ai?.charge ?? 0; },
   sniper(out, { ship, own }, sim, since, dt, kick) { // its barrel runs out as it charges, and is thrown back by the shot

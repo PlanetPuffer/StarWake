@@ -14,7 +14,7 @@ const pair = ([a, b]) => [new THREE.Color(a), new THREE.Color(b)];
 const LIQUID = { lava: pair(CINDER), water: pair(SPRAY) };
 
 /** What it throws up over `terrain` at (x, z): the ground's own colour, paler in some of it, as dust in the light is; spray off water, cinders off lava. */
-function shadesOf(terrain, own, x, z) {
+export function shadesOf(terrain, own, x, z) {
   const liquid = terrain.liquidAt(x, z);
   if (liquid) return liquid.kind === 'lava' ? LIQUID.lava : LIQUID.water;
   if (!own.dust) {
@@ -42,9 +42,16 @@ export function grazerWake({ ship, own }, dt, terrain, effects) {
 
 /** `entry`'s grazer this frame, `dt` on: its lamps' flare, brighter to the moment it fires. */
 export function grazerLamps({ ship, mesh, own }, dt, effects) {
-  const { charge } = ship.ai;
-  if (!(charge > 0) || (own.lamp = (own.lamp ?? 0) - dt) > 0) return;
+  if (ship.ai.charge > 0 && lampsDue(own, dt)) flareLamp(_at.set(0, 0, -ship.radius * LAMPS.ahead).applyQuaternion(mesh.quaternion).add(mesh.position), ship.ai.charge, effects);
+}
+
+/** Whether a ship's lamps flare again, `dt` on; `own`: its actor's own numbers. */
+export function lampsDue(own, dt) {
+  if ((own.lamp = (own.lamp ?? 0) - dt) > 0) return false;
   own.lamp = LAMPS.every;
-  _at.set(0, 0, -ship.radius * LAMPS.ahead).applyQuaternion(mesh.quaternion).add(mesh.position);
-  effects.lamp(_at, LAMPS.size[0] + (LAMPS.size[1] - LAMPS.size[0]) * charge, LAMPS.color, LAMPS.heart, LAMPS.burns);
+  return true;
+}
+/** A lamp's flare at `at`, `charge` (0 to 1) of it, its least and most `size`. */
+export function flareLamp(at, charge, effects, size = LAMPS.size) {
+  effects.lamp(at, size[0] + (size[1] - size[0]) * charge, LAMPS.color, LAMPS.heart, LAMPS.burns);
 }

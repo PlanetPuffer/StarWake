@@ -7,7 +7,8 @@ import { BASE_STATES } from '../src/render/base/showing.js';
 import { shipHit } from '../src/sim/boss.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { openCloud } from '../src/sim/smoke.js';
-import { JOBS, VEHICLES, laneFor, openAt, squadOf } from '../src/sim/vehicles.js';
+import { JOBS, laneFor, openAt } from '../src/sim/basevehicles.js';
+import { VEHICLES, squadOf } from '../src/sim/vehicles.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
 import { overlap, plotOf } from './vehiclekit.js';
@@ -51,7 +52,7 @@ const nearMiddle = (way, p) => way.points.some(([ax, az], i) => { const b = way.
 for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall', () => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 1 }]))], ['with every other section broken', () => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, n % 2 ? { level: 2, broken: true } : { level: 2 }]))]]) {
   test(`every way in is driven to its end ${name}: four squads of either navy at once, none stuck, and none touching another, a wall, a house or the tower`, () => {
     for (const seed of [1, 2, 5, 7, 10, 15]) {
-      const base = { ...BASE_STATES.full, spots: {}, walls: wall() }, [by, side] = seed % 2 ? ['hegemony', 'compact'] : ['compact', 'hegemony'], { sim, vehicles } = field({ base, seed, by, side, from: ['east', 'north', 'west'] }), again = LANDINGS.find((l) => l.id === ['east', 'north', 'west'][seed % 3]);
+      const base = { ...BASE_STATES.full, spots: {}, ships: [], walls: wall() }, [by, side] = seed % 2 ? ['hegemony', 'compact'] : ['compact', 'hegemony'], { sim, vehicles } = field({ base, seed, by, side, from: ['east', 'north', 'west'] }), again = LANDINGS.find((l) => l.id === ['east', 'north', 'west'][seed % 3]);
       let k = 0;
       run(sim, 48); // two squads on one landing ground are at least 95 s apart while the first lives (basefight.js WAVE_GAP): 48 s is on the safe side
       sim.baseFight.driven.setDown(again.id, again);

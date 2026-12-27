@@ -53,7 +53,7 @@ import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
-import { breakAt } from '../sim/base.js';
+import { breakAt, placeOf } from '../sim/base.js';
 
 const BOOST_SMOOTH = 6;
 const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
@@ -270,14 +270,21 @@ export function* buildView(sim, gfx, base = null) {
   root.add(swatches.object, kit, gun);
   yield;
 
-  let drawnBroken = 0, redrawing = null; // over your base in a fight: how much of what has broken is drawn so, and its drawing under way, a step a frame
+  let drawnBroken = 0, redrawing = null, parked = -1; // over your base in a fight: how much of what has broken is drawn so, and its drawing under way, a step a frame
   function drawBroken() {
     const { broken } = sim.baseFight;
     if (!redrawing && drawnBroken < broken.length) {
-      redrawing = base.showing(broken.reduce(breakAt, base.state));
+      redrawing = base.showing(broken.filter((at) => placeOf(at) !== 'ship').reduce(breakAt, base.state)); // (a ship shot down is not at its berth)
       drawnBroken = broken.length;
     }
-    if (redrawing?.next().done) redrawing = null;
+    if (redrawing?.next().done) {
+      redrawing = null;
+      parked = -1;
+    }
+    const { ships } = sim.baseFight;
+    if (parked === ships.changed) return;
+    parked = ships.changed;
+    base.standing(ships.stands);
   }
 
   let early = []; // the events of `settle`, for the first frame to return
@@ -357,6 +364,7 @@ export function* buildView(sim, gfx, base = null) {
     mesh.position.copy(player.flight.position).addScaledVector(heading, jump.pull);
     mesh.quaternion.copy(player.flight.quaternion);
     mesh.userData.setEngines(FLAME.boost);
+    actors.tow(dt);
     if (!jump.calm) boostT += (1 - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
     updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov, sim.ship.id);
     if (base && gone < LEAVE_TIME) stillCamera((gone += dt) / LEAVE_TIME);
@@ -433,7 +441,7 @@ export function* buildView(sim, gfx, base = null) {
     setWarp() {
       warping = true;
       forwardOf(sim.player.flight.quaternion, heading);
-      overTunnel(actors.meshOf(sim.player));
+      for (const o of actors.yours()) overTunnel(o);
     },
     /**
      * `aimQuaternion` is the player's aim frame: the camera looks along it, shaken by `shake` (0 to 1). `jump` is how a

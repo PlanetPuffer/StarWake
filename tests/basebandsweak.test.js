@@ -1,13 +1,11 @@
 // The rest of tests/basebands.test.js, beside it so that no file takes long: the base with nobody to fight for it, and the weak pilot.
 import { test } from 'node:test';
-import { BASES, usualAt } from './basefightkit.js';
+import { BARE, BASES, usualAt } from './basefightkit.js';
 import { atLeast, atMost, flown, share } from './basepilots.js';
 
-// The owner, 26 December 2026, of everything built: "if all is bought, then we need to make it win 18-20 fights without me. There is a reason for the
-// upgrades we are spending so much on, right?" (of 24). Its ships bring it there; without them, as here, it wins about half. Till then everything
-// built had to be lost by who sat out (9 in 10), to destroy 55% of the force at most and to lose its tower inside about six minutes.
+// Everything built and its ships too holds most of the time by itself: tests/basebandsships.test.js, the owner's rule. Without them it wins about half.
 test('everything built but its ships holds alone about half the time (10 to 14 of 24), at sectors 8 and 12', () => {
-  const all = flown('away', BASES.full, [8, 12], 16);
+  const all = flown('away', BARE, [8, 12], 16);
   atLeast(all, (r) => r.won, 0.3);
   atMost(all, (r) => r.won, 0.7);
 });

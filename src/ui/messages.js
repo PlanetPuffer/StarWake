@@ -33,7 +33,7 @@ import { PLAY_TIME } from '../sim/voyage.js';
 import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { GAS } from '../gen/terrain.js';
-import { THINGS } from './basemodel.js';
+import { thingName as nameOfThing } from './basemodel.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
 
@@ -81,7 +81,7 @@ export const SWARM_SAYS = Object.freeze({
 const swarmSays = (what, sim, tone = 'plain') => ({ news: news(tone, SWARM_SAYS[what][(sim.boss?.look ?? 0) % SWARM_SAYS[what].length], { key: `swarm ${what}` }) });
 
 /** What of your base has broken, by name, or counted past two. */
-const thingName = ({ at, thing }) => (thing === 'wall' ? `WALL ${at.slice(4)}` : THINGS[thing][0].toUpperCase());
+const thingName = ({ at, thing }) => (thing === 'wall' ? `WALL ${at.slice(4)}` : nameOfThing(thing).toUpperCase());
 const brokenAt = (all) => (all.length > 2 ? `${all.length} THINGS BROKEN` : `${all.map(thingName).join(', ')} BROKEN`);
 
 /** `seconds` as the HUD's clock, rounded up: '2:30', '0:07'. */
@@ -127,16 +127,19 @@ const turn = (rank, tone, head, under, more) => ({ key: head, rank, tone, head, 
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
 /** What a great walker's attack on a wingman is told as, and what of it is news to you. */
-const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', flak: 'FLAK', salvo: 'MISSILES', wheel: 'ALL ITS GUNS', missiles: 'MISSILES', vents: 'ITS CORE' });
+const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', flak: 'FLAK', salvo: 'MISSILES', wheel: 'ALL ITS GUNS', sweep: 'ITS BEAM', curtain: 'ITS FIRE', rockets: 'ROCKETS', missiles: 'MISSILES', vents: 'ITS CORE' });
 const WALKER_SAYS = Object.freeze({
   woken: ['plain', "IT'S TURNED ON YOU · KNEES FIRST"],
   wokenKeep: ['plain', "IT'S TURNED ON YOU · KNEES, OR ITS GUNS"],
+  wokenGantry: ['plain', "IT'S TURNED ON YOU · KNEES, OR ITS BEAM GUN"],
+  beamless: ['good', "ITS BEAM GUN'S GONE · NO MORE SWEEPS"],
   blind: ['good', "THAT SIDE'S BLIND · IT MUST TURN"],
   open: ['good', 'ITS CORE IS OPEN'],
   calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
 });
+const WALKER_WOKEN = Object.freeze({ keep: 'wokenKeep', gantry: 'wokenGantry' });
 const walkerSays = (ev) => {
-  const said = WALKER_SAYS[ev.what === 'woken' && ev.walker === 'keep' ? 'wokenKeep' : ev.what === 'gun' && ev.blind ? 'blind' : ev.what];
+  const said = WALKER_SAYS[ev.what === 'woken' ? WALKER_WOKEN[ev.walker] ?? 'woken' : ev.what === 'gun' ? (ev.blind ? 'blind' : ev.gun === 'beam' && 'beamless') : ev.what];
   return said ? { news: news(...said) } : null;
 };
 /** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */

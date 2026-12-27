@@ -709,6 +709,9 @@ body[data-mode="docked"] #btn-sound { top: 8px; }
 .bm-at { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; box-sizing: border-box; width: 2.56cqw; height: 2.56cqw; padding: 0; border: 1.5px solid #8b8296; border-radius: 50%; background: transparent; cursor: pointer; touch-action: none; }
 .bm-at svg { width: 100%; height: 100%; pointer-events: none; }
 .bm-at .bm-next { position: absolute; left: 62%; bottom: 58%; width: 1.74cqw; height: 1.74cqw; padding: 0.1cqw; border-radius: 50%; background: #1a1f2e; box-shadow: 0 0 0 1.5px #ffd49a; } /* what the yard mends next */
+.bm-at.ship { width: 3.05cqw; height: 3.05cqw; }
+.bm-panel .bm-sale { margin-top: 12px; }
+.bm-count { fill: #ffd49a; font: 600 9px/1 inherit; text-anchor: middle; }
 .bm-at.lot { width: 3.05cqw; height: 3.05cqw; border-radius: 18%; }
 .bm-at.wall { width: 1.48cqw; height: 1.48cqw; border-radius: 3px; background: #242331; }
 .bm-at.has { background: #1a1f2e; border-color: transparent; }
@@ -741,9 +744,9 @@ body[data-mode="docked"] #btn-sound { top: 8px; }
 .bm-hits svg { width: 14px; height: 14px; fill: currentColor; }
 .bm-panel h3 + .bm-hits { margin-bottom: 4px; }
 .bm-icon { width: 28px; height: 28px; }
-.bm-broken { display: flex; flex-wrap: wrap; align-items: center; margin: 0 -10px; } /* a name keeps to one line: with no room beside it, what stops the fix goes under */
-.bm-broken .bm-go { flex: 1 0 auto; white-space: nowrap; }
-.bm-broken .bm-do { margin: 0 10px 0 auto; padding: 8px 10px; letter-spacing: 0.02em; }
+.bm-item { display: flex; flex-wrap: wrap; align-items: center; margin: 0 -10px; } /* a name keeps to one line: with no room beside it, what stops the fix goes under */
+.bm-item .bm-go { flex: 1 0 auto; white-space: nowrap; }
+.bm-item .bm-do { margin: 0 10px 0 auto; padding: 8px 10px; letter-spacing: 0.02em; }
 .bm-acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 8px; }
 .bm-do { font: 600 14px var(--font-display); color: var(--ink); background: #232a3a; border: 1px solid transparent; padding: 8px 14px; cursor: pointer; }
 .bm-do small { font: inherit; opacity: 0.75; }

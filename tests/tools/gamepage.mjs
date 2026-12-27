@@ -11,9 +11,9 @@ import { STAR_HEAT_RANGE, seedFor } from '../../src/gen/scene.js';
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const SEED = 7, SECTOR = 9;
 
-/** Page code: sector `n` again with `changes` (no planet, twist or battle unless they say so), then `seconds` of play. */
-const SPACE = (environment, seconds, then = '') => `
-  if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)} })) throw new Error('no sector');
+/** Page code: sector `n` again with `changes` (no planet, twist or battle; `changes`: more to say of it), then `seconds` of play. */
+const SPACE = (environment, seconds, then = '', changes = '') => `
+  if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)}${changes} })) throw new Error('no sector');
   sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
 /** Page code: navy's cruiser `design` here for `till` (seconds, and what may end them), the ships of a last wave called about it. */
 const NAVY_WAVE = (design, side, till) => `${SPACE('belt', 1)} {
@@ -107,8 +107,8 @@ const STORM = (kind, at, to) => SURFACE('desert', 0, `{
   const s = sw.sim.hazards.${kind}[0], { mean } = sw.sim.terrain, c = Math.cos(s.heading), n = Math.sin(s.heading), out = s.radius * 0.625 + 60;
   ${FACE(at, to)}
 }`);
-/** Page code: great walker `id` in its fight on a desert, `knees` of its knees out, your ship `far` from its middle looking at it. */
-const WALKER = (id, knees, far) => SURFACE('desert', 0, `{
+/** Page code: great walker `id` in its fight on a desert, `knees` of its knees out, your ship `far` from its middle looking at it, `up` over that, till `sees` of its attacks `a` is so. */
+const WALKER = (id, knees, far, sees = 'true', up = 25) => SURFACE('desert', 0, `{
   for (let k = 0; k < 4 && sw.sim.walker?.id !== '${id}'; k++) {
     for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
     sw.advance(0.05);
@@ -119,8 +119,10 @@ const WALKER = (id, knees, far) => SURFACE('desert', 0, `{
   for (const e of sw.sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
   w.takes(w.core, 'player');
   for (const k of ${JSON.stringify(knees)}) { w.knees[k].alive = false; w.down(w.knees[k], 'player'); }
-  const held = () => { const [wx, wy, wz] = w.gait.pos, turn = w.gait.yaw + 0.9; ${FACE(`{ x: wx - Math.sin(turn) * ${far}, y: wy + 25, z: wz - Math.cos(turn) * ${far} }`, '{ x: wx, y: wy, z: wz }')} };
+  const held = () => { const [wx, wy, wz] = w.gait.pos, turn = w.gait.yaw + 0.9; ${FACE(`{ x: wx - Math.sin(turn) * ${far}, y: wy + ${up}, z: wz - Math.cos(turn) * ${far} }`, '{ x: wx, y: wy, z: wz }')} };
   for (let t = 0; t < 6; t += 0.1) { held(); sw.advance(0.1); }
+  const seen = (a) => ${sees};
+  for (let t = 0; !seen(w.attacks); t += 0.05) { if (t > 60) throw new Error('never seen'); held(); sw.advance(0.05); }
   held();
 }`);
 const XYZ = ([x, y, z]) => ({ x, y, z });
@@ -232,7 +234,7 @@ const ARSENAL = (n) => SPACE('belt', 12, `{
     }
   }`);
 
-/** Page code: your base with everything built, attacked at the most the ground fight has in the air and on it, eight fliers, three dropships and the Beacon's three ships, seen from `eye` to `at`. */
+/** Page code: your base with everything built, attacked at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`. */
 const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; };
       const low = () => fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed').length;
@@ -244,7 +246,7 @@ const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: 
       if (fight.fliers.length < 5 || low() < 2 || !w) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
       fight.stands.tower.dmg.hull = 0.45 * fight.stands.tower.dmg.hullMax; sw.advance(0.25); mend(fight.stands.tower);
       for (let t = 0; t < 8; t++) sw.advance(0.25);
-      if (fight.ships.ships.length < 3) throw new Error('the Beacon brought ' + fight.ships.ships.length);
+      if (fight.ships.ships.length < 9) throw new Error('only ' + fight.ships.ships.length + ' ships of the base up');
       const [k] = fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed'), p = k.ship.flight.position.clone();
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('dart', p.clone().add({ x: 40, y: 60, z: 0 }), undefined, 5, { side: k.ship.side });
       s.spawnEnemy('dropship', p.add({ x: -60, y: 20, z: 0 }), undefined, 5, { side: k.ship.side });
@@ -296,6 +298,7 @@ const GATE = () => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
+  twoguns: SPACE('belt', 12, 'sw.input.fire = true; sw.advance(1);', ", voyage: { heard: 12, done: 3, rank: 6, opened: 0, openedIn: 0, waiting: [], relic: 'twoguns' }"), // the same with the story's two guns at your side, firing
   planet: SPACE('ringed', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.planets.reduce((a, b) => (a.radius / Math.hypot(...a.pos) > b.radius / Math.hypot(...b.pos) ? a : b)).pos'))),
   star: SPACE('corona', 6, `{ const s = sw.sim.plan.star, k = 1 - s.radius * ${STAR_HEAT_RANGE} / Math.hypot(...s.pos); ${FACE('{ x: s.pos[0] * k, y: s.pos[1] * k, z: s.pos[2] * k }', AT('s.pos'))} }`), // close by, at the edge of its heat
   flare: FLARE(true),
@@ -636,6 +639,9 @@ export const SCENES = {
   siegedown: WALKER('siege', [0, 2, 4], 150),    // …and on its knees, burning, its core open
   keep: WALKER('keep', [], 210),       // the Keep the same, every gun of it
   keepdown: WALKER('keep', [0, 2, 3], 170), // …and on its knees
+  gantrybeam: WALKER('gantry', [], 230, 'a.sweep?.t > 0.4'),           // the gantry the same, its beam going across
+  gantrypours: WALKER('gantry', [], 55, 'a.curtain?.t > 0.4', -60), // …its curtain coming down before you
+  gantrydown: WALKER('gantry', [0, 1, 2], 170), // …and on its knees
   warship: LANDMARK('ocean', 'warship', 31676, 150, 55, 45),
   needles: LANDMARK('ocean', 'needles', 23757, 170, 120, 130),
   dish: LANDMARK('rocky', 'dish', 31676, 190, 190, 60),
@@ -693,6 +699,21 @@ export const SCENES = {
       sw.advance(1 / 60);
     }
   }`),
+  warden: SURFACE('ice', 0, `{ // a warden up before you, you in its dust, its lamps lit (a gunboat where a build has none)
+    const s = sw.sim, f = s.player.flight, at = f.position.clone().set(120, 0, 60);
+    for (const e of s.enemies) e.alive = false;
+    at.y = s.terrain.surfaceAt(at.x, at.z) + 24;
+    let e = null;
+    for (const role of ['warden', 'gunboat']) if (!e) try { e = s.spawnEnemy(role, at.clone()); } catch { e = null; }
+    for (let k = 0; k < 400 && !(k > 240 && !(e.ai.mode === 'rest')); k++) {
+      f.position.copy(e.flight.position).add(at.clone().set(-38, 9, 12));
+      f.position.y = Math.max(f.position.y, s.terrain.surfaceAt(f.position.x, f.position.z) + 12);
+      f.velocity.set(0, 0, 0);
+      f.quaternion.setFromRotationMatrix(new sw.gfx.camera.matrix.constructor().lookAt(f.position, e.flight.position, at.clone().set(0, 1, 0)));
+      sw.aim.reset(f.quaternion);
+      sw.advance(1 / 60);
+    }
+  }`),
   cloudout: SMOKED(24), // a smoke gun's cloud filling the view from outside it…
   cloudin: SMOKED(0), // …from its middle…
   cloudless: SMOKED(24, false), // …and the first view without it
@@ -728,6 +749,10 @@ export const SCENES = {
   base: `sw.showBase('full', 'strip');`, // your base with everything built, from its strip…
   basewall: `sw.showBase('full', 'wall');`, // …and from over its wall…
   basecity: `sw.showBase('full', 'cityfar');`, // …and as far out as View city goes…
+  basespace: `sw.showBase('full', 'strip'); document.querySelector('.dock-launch').click(); sw.loop.setPaused(true); // the space over the base as a take-off comes out of the clouds, its planet below
+    for (let i = 0; i < 240 && sw.takeoff?.phase !== 'space'; i++) sw.advance(0.5);
+    if (sw.takeoff?.phase !== 'space') throw new Error('never came to space');
+    sw.advance(4);`,
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding

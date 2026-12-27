@@ -39,9 +39,11 @@ function shape({ scene, renderer, camera }) {
  * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
  * `words` ([title, line]) at its foot. `clear`: with no haze. `near` ([x, z], half): the sun's shadows drawn fine about there. `blasts` ([{ at, size }])
  * go off now, and all that have burn on by `step` seconds. `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in
- * that one's drawing. `up` is the way up in the picture.
+ * that one's drawing. `up` is the way up in the picture. `bolts` ([{ at, way, kind, owner }]) are the game's own shots (effects.js boltShape), `rings` ([{ at, radius, color, light, from, sweep, thick, turn }])
+ * its thin rings, or the `sweep` of one from the angle `from`, facing the camera, or turned by `turn` (three angles). `effects` ([{ do, at, color, light, size, life, ago }])
+ * are its own bursts by name (BURSTS), going off now or `ago` seconds since; `fresh`: with nothing left over from the picture before.
  */
-function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0, clear = false, outline = false, lights = [], up = [0, 1, 0] }, [w, h]) {
+function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0, clear = false, outline = false, lights = [], up = [0, 1, 0], bolts = [], rings = [], effects = [], fresh = false }, [w, h]) {
   const { gfx } = starwake, place = stage(), stood = [], used = new Map();
   for (const m of shown) gfx.scene.remove(m.holder);
   shown.clear();
@@ -77,9 +79,18 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
   }
   const cam = gfx.camera;
   cam.clearViewOffset(); cam.position.copy(place.at(eye)); cam.up.fromArray(up).applyQuaternion(place.turn); cam.lookAt(place.at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
-  for (const b of blasts) starwake.view.effects.explosion(place.at(b.at), b.size);
-  if (step) starwake.view.effects.update(step, gfx.renderer.domElement.height, cam);
+  const fx = starwake.view.effects, on = (dt) => { for (let left = dt; left > 1e-6; left -= 1 / 30) fx.update(Math.min(left, 1 / 30), gfx.renderer.domElement.height, cam); };
+  if (fresh) on(4);
+  [...effects].sort((a, b) => (b.ago ?? 0) - (a.ago ?? 0)).forEach((e, i, all) => {
+    BURSTS[e.do](fx, place.at(e.at), new THREE.Color(e.color ?? 0xffffff).multiplyScalar(e.light ?? 2), e);
+    on((e.ago ?? 0) - (all[i + 1]?.ago ?? 0));
+  });
+  for (const b of blasts) fx.explosion(place.at(b.at), b.size);
+  if (step || effects.length) fx.update(step, gfx.renderer.domElement.height, cam);
   starwake.view.redraw();
+  if (bolts.length || shot.fired) fx.syncBolts({ max: bolts.length, forEachActive: (draw) => bolts.forEach((b, index) => { const at = place.at(b.at); draw({ kind: b.kind ?? 'bolt', owner: b.owner ?? 'player', pos: at, prev: at, vel: new THREE.Vector3(...b.way).applyQuaternion(place.turn), index, serial: (shot.serial = (shot.serial ?? 0) + 1) }); }) });
+  shot.fired = bolts.length > 0;
+  hoops(rings, place, cam);
   // No haze: the fog pushed out past everything, not taken off (the ground's life needs it in its program, groundlife.js).
   const { fog } = gfx.scene, haze = fog && { near: fog.near, far: fog.far, density: fog.density };
   if (clear && fog) Object.assign(fog, { near: 1e8, far: 2e8, density: 0 }); // (the surface's fog, or space's)
@@ -95,6 +106,34 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
     g.shadowBlur = 0;
   }
   return c.toDataURL('image/jpeg', 0.93);
+}
+
+/** The bursts a picture may ask for by name, each the game's own (render/effects.js). */
+const BURSTS = {
+  muzzle: (fx, at, color) => fx.muzzle(null, at, color),
+  spray: (fx, at, color) => fx.bounceSpark(at, color),
+  spark: (fx, at, color) => fx.arcSpark(at, color),
+  hit: (fx, at) => fx.hullHit(at),
+  flame: (fx, at, color, { size = 3, life = 0.2 }) => fx.flame(at, color, size, life),
+  puff: (fx, at, color, { size = 0.6 }) => fx.smoke(at, size),
+  explosion: (fx, at, color, { size = 1 }) => fx.explosion(at, size),
+};
+
+const drawn = [];
+/** `rings` drawn as ordnance.js draws its own, thin and round however near. */
+function hoops(rings, place, cam) {
+  while (drawn.length < rings.length) drawn.push(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })));
+  drawn.forEach((mesh, i) => {
+    if (i >= rings.length) { starwake.gfx.scene.remove(mesh); return; }
+    const { at, radius, color, light = 1, from = 0, sweep = Math.PI * 2, turn, thick = 0.03 } = rings[i];
+    mesh.geometry.dispose();
+    mesh.geometry = new THREE.TorusGeometry(1, thick, 6, 128, sweep).rotateZ(from);
+    mesh.material.color.set(color).multiplyScalar(light);
+    mesh.position.copy(place.at(at));
+    if (turn) mesh.quaternion.copy(place.turn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn))); else mesh.quaternion.copy(cam.quaternion);
+    mesh.scale.setScalar(Math.max(1e-3, radius));
+    starwake.gfx.scene.add(mesh);
+  });
 }
 
 window.yard = { onCairn, land: (name) => window.studio.land(name), size, shot, yaw: () => stage().yaw };

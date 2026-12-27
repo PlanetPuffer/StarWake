@@ -1,7 +1,7 @@
 // The Hegemony's vehicles, Breakers (the attack on your base; vehicleparts.js has their state's dials): brutal. A ram for a
 // prow, four great track pods, a furnace showing through their sides, and one huge gun. Numbers are game units.
 import { TAU, slab } from './groundparts.js';
-import { belt, bench, dish, ease, lifts, posed, tracker, trackerAt, yaws } from './vehicleparts.js';
+import { belt, dish, ease, lifts, posed, tracker, trackerAt, yaws } from './vehicleparts.js';
 
 const WHEEL = 1.45, PODS = [-3.75, 3.85], POD_X = 3.75, POD_WIDE = 2.1, POD_LONG = 2.75;
 /** A pod's belt in a side view, its middle at `z`, running round from its nose down, back and up; the run under the armour is not drawn. */
@@ -36,7 +36,7 @@ function pods(b) {
 }
 
 const STERN = 6.4;
-/** The hull all three have, its deck flat behind the ram. */
+/** Their light hull, which any of the mounts below stands on, its deck flat behind the ram. */
 function body(b) {
   const { hull, plate, box, bl, pair, vent, rod, hose, detail, drum } = b;
   const h = hull([[-6.4, 1.9, 0.7, 0.7, 0, 2.2], [-4.7, 2.4, 1.25, 1.05, 0, 2.3], [STERN - 1.5, 2.45, 1.35, 1.05, 0, 2.3], [STERN, 2.1, 0.9, 0.85, 0, 2.4]], { section: 'belt', steps: 2, ends: ['dark', 'dark'] });
@@ -64,9 +64,9 @@ function stacks({ box, bl, vent }, x, y, z) {
 }
 
 const TANK = { foot: [0, 3.62, 0.5], gun: [0, 4.9, -2.4], tip: -11.2, light: [-1.9, 6.57, 1.0], lightSize: 1.15 };
-function tank(k) {
-  const b = bench(k), { box, bl, barrel, move, hull, vent, row, rod, hose, detail, drum } = b, y = 4.95, g = TANK.gun[1];
-  body(b); stacks(b, 1.55, 3.6, 5.0);
+function tank(b) {
+  const { box, bl, barrel, move, hull, vent, row, rod, hose, detail, drum } = b, y = 4.95, g = TANK.gun[1];
+  stacks(b, 1.55, 3.6, 5.0);
   drum([0, 0], [[3.3, 2.5, 2.5, 'dark'], [3.72, 2.45, 2.45, 'metal'], [3.78, 2.2, 2.2, 'soot'], [3.78, 0.001, 0.001, 'soot']], { seg: 18, both: false, stand: [0, 0.5] });
   move(TANK.foot, yaws(0), () => {
     hull([[-2.9, 1.7, 0.6, 0.9, 0, y - 0.1], [-1.7, 2.6, 1.15, 1.15, 0, y], [2.9, 2.75, 1.3, 1.15, 0, y], [4.6, 2.2, 1.0, 0.6, 0, y + 0.15]], { section: 'block', paint: 'dark', steps: 2, ends: ['dark', 'dark'] });
@@ -101,9 +101,8 @@ function tank(k) {
 }
 
 const SIEGE = { hinge: [0, 5.0, 3.6], lift: 0.72, out: 4.6, tip: -7.6, coils: 6 };
-function siegegun(k) {
-  const b = bench(k), { box, bl, barrel, move, vent, row, rod, hose, detail, drum, load, pair } = b, [, y, z] = SIEGE.hinge, square = { ring: 'square', seg: 14 };
-  body(b);
+function siegegun(b) {
+  const { box, bl, barrel, move, vent, row, rod, hose, detail, drum, load, pair } = b, [, y, z] = SIEGE.hinge, square = { ring: 'square', seg: 14 };
   // Its cradle: two cheeks as thick as the ram, and the rams that lift the gun.
   pair((s) => slab(b, [[0.4, 3.2], [1.6, 4.6], [2.9, 5.9], [4.3, 5.9], [5.5, 4.4], [5.9, 3.0]], s * 1.75, s * 2.35, { paint: 'patch', ends: ['body', 'body'] }));
   rod([2.2, y, z], [2.62, y, z], 0.78, { both: true, seg: 10, paint: 'accent' }); rod([2.6, y, z], [2.74, y, z], 0.4, { both: true, seg: 8, paint: 'metal' });
@@ -151,9 +150,8 @@ function siegegun(k) {
 }
 
 const FLAK = { gun: [0, 6.3, 0.9], out: 2.75, round: 0.88, tip: -6.6, barrels: 7 };
-function flaktank(k) {
-  const b = bench(k), { box, bl, barrel, move, hull, vent, row, rod, detail, drum } = b, [, y, Z] = FLAK.gun, X = FLAK.out;
-  body(b);
+function flaktank(b) {
+  const { box, bl, barrel, move, hull, vent, row, rod, detail, drum } = b, [, y, Z] = FLAK.gun, X = FLAK.out;
   drum([0, 0], [[3.3, 2.6, 2.6, 'dark'], [3.75, 2.5, 2.5, 'metal'], [3.8, 2.2, 2.2, 'soot'], [3.8, 0.001, 0.001, 'soot']], { seg: 14, both: false, stand: [0, Z] });
   row([0.5, 3.6, -3.0], [1.1, 3.6, -3.0], 2, [0.42, 0.2, 0.3], 'lamp');
   move([0, 3.7, Z], yaws(0), () => {
@@ -178,9 +176,15 @@ function flaktank(k) {
   });
 }
 
-/** Each kind's drawing, and where its guns hinge and fire from (vehicles.js). */
+/**
+ * Their hulls: the drawing, how far under its middle the ground is (`foot`), and the radius its size goes by (`reach`: what shots, blasts and other ships meet, about its half length, its gun's reach not counted);
+ * and the mounts, what stands on a hull's ring: each kind's drawing, and where its guns hinge and fire from (vehicles.js).
+ */
 export const BREAKERS = Object.freeze({
-  tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
-  siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip - SIEGE.out, plates: SIEGE.coils },
-  flaktank: { draw: flaktank, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: [1, -1].map((s) => [s * FLAK.out, FLAK.gun[1] + FLAK.round, FLAK.tip]) },
+  hulls: { light: { draw: body, foot: 3.4, reach: 8.6 } },
+  mounts: {
+    tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
+    siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip - SIEGE.out, plates: SIEGE.coils },
+    flaktank: { draw: flaktank, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: [1, -1].map((s) => [s * FLAK.out, FLAK.gun[1] + FLAK.round, FLAK.tip]) },
+  },
 });

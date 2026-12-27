@@ -11,12 +11,13 @@ import { DROPSHIPS, UNIT } from '../../src/gen/shipkit/dropships.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
+import { FLAME, GUN_PAINT, UNIT as GUN_UNIT, drawHalf } from '../../src/gen/shipkit/twoguns.js';
 import { GROUND } from '../../src/gen/shipkit/ground.js';
 import { DRAW_GUARD } from '../../src/gen/shipkit/guards.js';
 import { drawGun, fitGun } from '../../src/gen/shipkit/guns.js';
 import { STOLEN_MODELS } from '../../src/gen/shipkit/grafter.js';
 import { SMOKE_PITCH } from '../../src/gen/shipkit/smokegun.js';
-import { CRADLE_MOUNT } from '../../src/gen/shipplan.js';
+import { CRADLE_MOUNT, WARDEN_MOUNT } from '../../src/gen/shipplan.js';
 import { TOPS } from '../../src/gen/gasworks.js';
 import { drawLighter, drawWorks } from '../../src/gen/shipkit/gasworks.js';
 import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
@@ -124,7 +125,7 @@ const GUNS = [['pd', 'pdturret'], ['heavy', 'terracegun']].flatMap(([kind, role]
 }));
 
 /** By defence, how far its guns are ever laid, where that is less than the check would try. */
-const LAID = { grazer: { turretYaw: CRADLE_MOUNT.yaw, turretPitch: CRADLE_MOUNT.pitch }, rocketcarrier: { turretPitch: [0.1, 1.31] }, smokegun: { turretPitch: [SMOKE_PITCH, SMOKE_PITCH] }, anvil: { turretPitch: [-1.4, 0.12] } };
+const LAID = { grazer: { turretYaw: CRADLE_MOUNT.yaw, turretPitch: CRADLE_MOUNT.pitch }, warden: { turretPitch: WARDEN_MOUNT.pitch }, rocketcarrier: { turretPitch: [0.1, 1.31] }, smokegun: { turretPitch: [SMOKE_PITCH, SMOKE_PITCH] }, anvil: { turretPitch: [-1.4, 0.12] } };
 
 /** What passes into another part on purpose in an attacker's vehicle. */
 const into = (part, over, why) => ({ kind: 'cuts', part: `moving part ${part}`, into: over && `moving part ${over}`, why });
@@ -158,6 +159,7 @@ const ALL = [
     show: raiderShow(role, side, alt),
   })))),
   ...GUNS,
+  ...['compact', 'hegemony'].map((side, i) => ({ name: `two guns ${side}`, draw: (k) => drawHalf(k, i), unit: GUN_UNIT, palette: GUN_PAINT[i], flame: FLAME, base: { act: 1 }, allow: [{ kind: 'carried', part: 'light', why: 'a ring of light that runs along round the coils' }], poses: { Folded: { act: 0 }, 'As it fires': { act: 1, kick: 1, recoil: 1, feed: 0.5 } } })),
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),

@@ -38,7 +38,7 @@ export const markKey = (side, yours) => (side === yours ? 'ally' : side);
  */
 export function markOf(ship, sim) {
   const owner = ship.mount?.host ?? ship;
-  if ((owner.grounded && !sim.landing && !sim.baseFight) || (sim.boss && owner === sim.boss)) return null;
+  if ((owner.grounded && !sim.landing && !sim.groundFight) || (sim.boss && owner === sim.boss)) return null;
   return SIDE_MARKS[markKey(owner.side, owner.fenced ? null : sim.player.side)]; // a fenced ship (a boss's brood, a hive's spores) is on no one's side but its own: never yours
 }
 

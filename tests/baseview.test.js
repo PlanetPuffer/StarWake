@@ -1,5 +1,7 @@
 // Your base drawn from a state (src/render/base.js, src/render/base/): any mix of what may stand there, only what changed
 // drawn again, and the land kept from one view of the hangar to the next.
+import { berthOf } from '../src/gen/baseberths.js';
+import { berthsIn, createParked } from '../src/render/base/parked.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -153,6 +155,28 @@ test('a purchase stood in steps and overtaken by the next, or by a run, is whole
   }
 });
 
+test('Low or High chosen in a flight over the base hides nothing that is solid, nor shows what is not', () => {
+  const { gfx } = stubGfx(), base = inOneGo(buildBase(gfx, createDayClock())), camera = new THREE.PerspectiveCamera();
+  const stands = (quality) => { gfx.quality = quality; base.update(0, camera, quality); let n = 0; base.object.traverseVisible((o) => { if (o.isMesh && o.castShadow && o.receiveShadow && !o.isInstancedMesh) n++; }); return n; };
+  const moves = () => ['movers', 'water', 'birds'].filter((name) => { let seen = false; base.object.traverseVisible((o) => { seen ||= o.name === name; }); return seen; }).length;
+  const taking = (quality) => { gfx.quality = quality; inOneGo(base.solids()); };
+  gfx.quality = 'high';
+  base.show(FREE_START);
+  taking('high');
+  const whole = stands('high');
+  assert.equal(stands('low'), whole, 'the lift is gone from sight but not from the way');
+  taking('low');
+  const bared = stands('low');
+  assert.ok(bared < whole, 'on Low there is no lift');
+  assert.equal(stands('high'), bared, 'a lift that is not solid');
+  assert.equal(moves(), 0, 'cars and water without their lift and spout');
+  base.show(FREE_START); // back in the hangar
+  assert.equal(stands('high'), whole);
+  assert.equal(moves(), 3);
+  assert.equal(stands('low'), bared, 'chosen there, it is seen at once');
+  assert.equal(moves(), 0);
+});
+
 test('the light and its shadows go with the hour, and while that stands still nothing is drawn again', () => {
   const { gfx } = stubGfx(), clock = createDayClock(), base = inOneGo(buildBase(gfx, clock)), camera = new THREE.PerspectiveCamera(), { shadowMap } = gfx.renderer;
   const drawn = (hour) => { clock.set(hour); shadowMap.needsUpdate = false; base.update(0, camera, 'high'); return shadowMap.needsUpdate; };
@@ -161,7 +185,7 @@ test('the light and its shadows go with the hour, and while that stands still no
   assert.equal(drawn(12), true, 'what casts was just made');
   const noon = [sun().intensity, base.fog.color.getHex()];
   assert.equal(drawn(12), false, 'the hangar: the hour stands still');
-  assert.equal(drawn(12.002), true, 'a frame later in play');
+  assert.equal(drawn(12.002), true, 'some frames later in play');
   assert.equal(drawn(0), true);
   assert.ok(sun().intensity < noon[0] / 2 && sun().intensity > 0 && base.fog.color.getHex() !== noon[1], 'moonlight');
   assert.deepEqual(base.foes, { dark: 1, pale: 1 });
@@ -179,4 +203,46 @@ test('the light and its shadows go with the hour, and while that stands still no
   base.show(FREE_START);
   assert.equal(drawn(0), true);
   assert.ok(sun().intensity < noon[0] / 2, 'night when you are back');
+});
+
+test('every ship bought stands at its berth, all in two draws at most, and one that is up is left out of them', () => {
+  const lots = { l5: { id: 'hangar', level: 3 } }, ships = Array.from({ length: 16 }, (_, i) => ({ ship: ['wayfarer', 'gunship', 'interceptor', 'nightjar'][i % 4], level: 1 + (i % 3), ...(i % 5 === 0 && { broken: true }) }));
+  const none = inOneGo(createParked({ ships: [], lots }));
+  assert.equal(none.meshes.length, 0);
+  const parked = inOneGo(createParked({ ships, lots })), drawn = () => parked.meshes.reduce((n, m) => n + (m.visible ? m.geometry.drawRange.count === Infinity ? m.geometry.index.count : Math.min(m.geometry.index.count, m.geometry.drawRange.count) : 0), 0);
+  assert.equal(parked.meshes.length, 2, 'the whole and the burnt');
+  const stands = ships.map(() => true), near = (mesh, [x, y, z]) => { // some of it drawn within a ship's length of that berth
+    const p = mesh.geometry.attributes.position, { index, drawRange } = mesh.geometry;
+    for (let k = 0; mesh.visible && k < Math.min(index.count, drawRange.count); k += 3) { const v = index.getX(k); if (Math.hypot(p.getX(v) - x, p.getY(v) - y, p.getZ(v) - z) < 4) return true; }
+    return false;
+  };
+  parked.only(stands);
+  const all = drawn();
+  berthsIn({ ships, lots }).forEach((b, i) => assert.equal(parked.meshes.filter((m) => near(m, b.at ?? berthOf(i, lots).at)).length, 1, `ship ${i} stands`));
+  stands[3] = false;
+  parked.only(stands);
+  assert.ok(drawn() < all && !parked.meshes.some((m) => near(m, berthOf(3, lots).at)), 'its place is empty');
+  stands[3] = true;
+  parked.only(stands);
+  assert.equal(drawn(), all);
+});
+
+test('drawn anew in a fight, as the Hangar breaks, the ships that fly are at no berth for a frame either, and no step makes more than one of them', () => {
+  const lots = { l5: { id: 'hangar', level: 3 } }, state = { ...BASE_STATES.fight, lots, fight: true, ships: Array.from({ length: 12 }, () => ({ ship: 'wayfarer', level: 1 })) };
+  const base = inOneGo(buildBase(stubGfx().gfx, createDayClock())), stands = state.ships.map((_, i) => i > 7);
+  base.show(state);
+  const [x, y, z] = berthOf(0, lots).at, shipAt = () => {
+    let found = false;
+    base.object.traverse((m) => {
+      const p = m.geometry?.attributes.position, index = m.geometry?.attributes.slot && m.geometry.index; // (a ship's alone have slots)
+      for (let k = 0; index && m.visible && k < Math.min(index.count, m.geometry.drawRange.count); k += 3) { const v = index.getX(k); if (Math.hypot(p.getX(v) - x, p.getY(v) - y, p.getZ(v) - z) < 4) found = true; }
+    });
+    return found;
+  };
+  assert.ok(shipAt());
+  base.standing(stands);
+  assert.ok(!shipAt());
+  let steps = 0;
+  for (const _ of base.showing({ ...state, lots: { l5: { ...lots.l5, broken: true } } })) { steps++; assert.ok(!shipAt(), `step ${steps}`); }
+  assert.ok(steps >= state.ships.length, `${steps} steps`);
 });

@@ -5,6 +5,9 @@ owner. The look is chosen *(Owner)*: **carved into the rock**, look 2 of the `ho
 code it is the **base**; the player reads **Cairn**, kept in one constant (`BASE_NAME` in `sim/base.js`), never written out.
 `run.home`, `sim.home`, `homeGround` and `homeOf` already mean your capital, a Bloom pilot's ground and what a wing guards.
 
+The trade port, the outposts on four hills round it and the life of the city are designed beside this, with PRs of their own:
+`2026-12-26-cairn-port-outposts-life-design.md`.
+
 *(Owner)* "a home planet ... not on a side ... TONS of upgrades ... defense units (against air and ground), repair units, housing,
 walls around the city, ships that defense for us ... dropper ships from the enemy, dropping off ground attack units ... sometimes
 compact will attack us out of vengeance ... During a run, we can go to it anytime to spend our credits ... make sure we have
@@ -118,7 +121,7 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
 | Defending ships | Wayfarer, Interceptor 1,500; Gunship, Tendership 2,000; Nightjar, Mattock 2,500; your side's own 3,000 | one ship and pilot of the base's; levels II and III are a better pilot and armour |
 
 A ship is offered as the hangar lists it (`listedShips`); you need not own one yourself, and may have several of a kind. None of
-it earns credits *(Owner)*.
+it earns credits *(Owner)*, but for the trade port, which the owner added on 26 December (the design named at the top).
 
 - **At most 8 of the base's ships fly at once** *(Ruling: the frame, and §4's limits)*. The rest wait under cover, where nothing
   hits them, and go up as others fall or come home to be mended; one the Medical bay sends up again counts within the 8. One shot
@@ -128,8 +131,8 @@ it earns credits *(Owner)*.
   further than 500 from the tower (in space, from the way down). That is a mind of their own (`baseThink`, asked before
   `guardThink`): as `sim.station`'s guards they would turn back at `STATION_GUARD`, 320, short of the dropships, and hold your
   wing there with them.
-- **Their fire is one number for all of them**, `BASE_SHIP_FIRE`, 0.75 of a wingman's to begin with: eight then land what six
-  would. More places mean a base that lasts longer, not one that fights without you.
+- **Their fire is one number for all of them**, `BASE_SHIP_FIRE`, and what an attack's dropships take of it another, `SHIP_ON_FORCE` (§13, PR 9):
+  they are there for what flies. More places mean a base that lasts longer.
 
 **What a run earns** (`tests/economykit.js`, every sector cleared, combo 1.5, a boss in every other sector after the first, as
 `BOSS_ODDS` has it; twists, battles and rescues left out):
@@ -379,7 +382,7 @@ more. The pause screen says `Leave now and the tower falls` as it does for a bat
 
 | Limit | |
 |---|---|
-| Everything built, its ships too, pilot not firing, sectors 8 and 12 | wins 18 to 20 of 24 *(Owner, 26 December 2026; it was: destroys at most 55% of the force, and the tower falls)*: to be measured and held by the build that brings the ships; without them about half |
+| Everything built, its ships too, pilot not firing, sectors 8 and 12 | wins 18 to 20 of 24 *(Owner, 26 December 2026; it was: destroys at most 55% of the force, and the tower falls)*; without its ships 10 to 14 |
 | Idle pilot in the air, a base usual for the sector, 8 and 12 | loses the tower or their ship at least 9 times in 10 *(it was: with everything built)* |
 | Homes I, the free guns and four more, pilot not firing | destroys at most 30% of the force |
 | The two free guns only, sector 5, average pilot | wins at least 65 in 100 |
@@ -818,7 +821,7 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 - **Numbers**: a dropship 1.75 times an ordinary one's hull; vehicles 150, 110, 110, all growing at the raiders' own rate. A tank's shell 20, a siege
   gun's 50 every 5 s (0.6 of that since `dropship-shields`). Fliers every 20 to 30 s, not 16 to 24. Smoke hides guns and buildings from vehicles too, never the tower.
 - **Your guns lay on what you shoot.** They turn to a dropship or vehicle you have hit before one nearer, and for 8 s do 0.65 of their damage to it, 0.05
-  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`; 0.45 and 0.045 since `dropship-shields`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
+  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`; 0.45 and 0.045 since `dropship-shields`, and see PR 9); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
   yet fall when nobody does. **Shown**: a broken ring in your side's colour round what they lay on, for as long as they do; the first time, the comms say
   `YOUR GUNS FIRE AT WHAT YOU HIT`.
 - **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, six
@@ -1232,6 +1235,54 @@ on, right?"
 - **What his ship takes a minute**, average, at 12: 147 with the free guns, 42 with the usual base, 30 with everything (71, 22, 18 before).
 - **Stalkers over the wall** (`stalkerseen`, fights of 24 in which one leapt; sectors 8, 12): weak 8, 10 before and 15, 15 now; average 9, 11 and 6, 7; good 4, 4 and 3, 4. Leaps a fight,
   all three pilots together: 0.70 before, 0.85 now.
+
+### PR 9: the defending ships (base-ships)
+
+`sim/baseships.js` (the roster), `gen/baseberths.js` (where each stands, and its ways), `render/base/parked.js` (how they stand), `ui/basemodel.js`, `ui/basemap.js`.
+
+- **Where they are.** The first eight stand on the pads by the strip, two a pad; the rest in and before the Hangar, wherever its lot is. Each is drawn as its own kind and level, lamps for the level;
+  one broken stands burnt, smoking, with scaffolding while the yard is on it. All of them are two draws.
+- **In the fight** they roll off the strip one after another, eight up at most, the rest in turn as others fall or come home. One badly hurt comes round over the drop, lands on the strip, goes back to its
+  place, is mended there with sparks off it, and goes up again. With a Medical bay one shot down flies again, once.
+- **They are there for what flies.** *(Ruling)* A dropship or vehicle takes a hundredth of their fire (`SHIP_ON_FORCE`), and no more when you have hit it: with the guns' own share, eight ships
+  swarmed whatever the pilot shot at and left him 35 to 38% of the force, under his floor of 40. A flier takes 0.15 of a wingman's (`BASE_SHIP_FIRE`; 0.75 was the plan's).
+- **What they are worth to a base nobody flies for is the tower.** Without them a dropship whose squad is gone, circling over the town, took three quarters of its hull (0.74 a fight at 8 and at 12, 6 fights each);
+  with them, under a quarter (0.22): it takes whatever is nearest, and eight ships about it were nearer. So one of those bought counts as 1.33 times as far off to it (`PRESS_SHY`); one the Beacon
+  brings, as the tower falls, as any ship. At 2 the base held 14 times of 24 at sector 8 where at 1 it held 21 or 22 (20 fights each); at 1.45 18.8 at 8 and 18.5 at 12 (96 fights each).
+  *Known:* so what they do for such a base is draw fire. They go for the nearest that flies, a dropship too, whose hull they hardly mark: some three fifths of their time with nobody firing. Sent at the other
+  fliers first, the base held 10 of 24 at 8 and 12 at 12 (24 fights each), as without any ships, and six times the harm to dropships did not mend it (10.5 and 13.5, 16 fights each). So it stays.
+- **Everything built, nobody firing** (the owner's 18 to 20 of 24), over 96 fights at each sector, seeds 501 to 596: 20.3 of 24 at 8 and 19.3 at 12; without its ships 10.5 and 11.8 (10 to 14; seeds 401 to 496).
+  Runs of 48 fights differ by one and a half by chance, of 24 by two.
+- **At most four guns turn to what you hit** (`LAY_MOST`), the rest stay on what is nearest to them, it too once it is that: without a limit you had 32% of the force at 12.
+  *Open:* an average pilot over everything built does 43% of it himself at 8 and 39% at 12 (48 fights each, seeds 501 to 548; his floor: 40, held over the two together). What holds it down at 12 is the guns' own pace, which the
+  owner's 18 to 20 sets. Two guns gave 47 and 41% (seeds 601 to 648), but 38% over the 20 fights of `tests/basebandsfull.test.js`, which asks 40.
+- **What a gun is worth** is asked of 48 fights each in `tests/basebandsships.test.js`, not 12, the limits as they were: over 12, two beam towers left the tower at 0.28 where none did too; over 48, at 0.43 against 0.24.
+- **They wear out:** 0.45 of a wingman's hull of their kind (`BASE_SHIP_HULL`), so that they come home to be mended and those that wait have their turn. At full hull none was ever lost and the base held 21 to 23 of 24.
+- **The strip is shared:** with several hurt at once a landing and a take-off take turns.
+- **The Hangar broken in the fight**, its ships stand before it, and set out from there. **The base held**, none of its ships is lost any more.
+- **In the shop** they have one place on the build map, south of the pads: those owned, those on sale, a page each. Each says it hits air, as each defence says what it hits.
+- **A skipped attack:** the best eight guard, and are at most half of what breaks.
+
+**Why two guns were weak, and what they are worth now.** The measure had been wrong, not the guns: it stood guns on the wall of a base that had no wall, where the shop sells none and the fight stands
+none, so three beam towers were no gun at all and three field guns were one. `withMore` now stands a gun only where the shop would, and `walled`, the free two behind a wall at I, is
+what guns on the wall are measured beside. That one lone field gun made it worse at 8 was chance: one gave an average pilot 15.0 wins of 24 where none gave 15.5, over 48 fights each, and one lone flak gun, which had read three wins worse over seeds 1 to 48, read two and a half better over 49 to 96. Two things were wrong in the game all the same:
+
+- **A gun that hits both ground and air spent itself on dropships' shields**, nearly all of which is lost as the shield fails on landing. A dropship in its shield now counts as six times as far off to a
+  beam tower or a pop-up (`SHIELDED_FAR`); a flak gun still takes what flies first.
+- **A beam tower did too little for 1,400**: two gave an average pilot at 12 three and a half fights of 24, three flak guns at a third of the price six and a half. It burns twice as hard.
+- **A field gun's hit does a quarter more** (`fire` 14, 11 before) and a flak gun's at the ground too (`FLAK_GROUND.damage` 6.3, 5 before): three field guns gave a pilot one and a half fights of 24 at 12. At 17 a flak gun was
+  worth a seventh of one against a tank; it is held to a fifth at least.
+- **What the base does by itself keeps pace with the sector:** `BASE_FIRE` is 0.0192 times what the sector makes of the attackers' hulls (0.033 at 8, 0.038 at 12: 0.029 to 0.037 at each were flown; it was 0.045 at every one), so that everything
+  built but its ships wins about half at 8 and at 12 alike. On what you have hit it is 0.345 (`SPOTTED_FIRE`, 0.45 before): with the ships up his own share of the force had gone under 40%.
+
+An average pilot behind a whole wall at I with the free two guns, 48 fights each, seeds 501 to 548, fights won of 24:
+
+| more guns | none | 3 field guns | 2 beam towers | 3 pop-ups | 3 flak guns |
+|---|---|---|---|---|---|
+| sector 8 | 16.5 | 20.0 | 21.5 | 23.0 | 20.0 |
+| sector 12 | 9.5 | 15.5 | 13.5 | 18.0 | 17.5 |
+
+The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base does 13, 36 and 48% of the force (48 fights each), 32% over the three (35 at most).
 
 ### Day and night
 

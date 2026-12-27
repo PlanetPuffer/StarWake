@@ -32,8 +32,6 @@ export const WALL_PRICES = Object.freeze([300, 900, 2400]);
 export const TOWER_PRICES = Object.freeze([0, 4000, 12000]);
 /** What each defending ship costs at first. */
 export const SHIP_PRICES = Object.freeze({ wayfarer: 1500, interceptor: 1500, gunship: 2000, tendership: 2000, nightjar: 2500, mattock: 2500, switchblade: 3000, shepherd: 3000, ironclad: 3000, grafter: 3000 });
-/** What is sold so far: every defence, the wall ('wall'), the tower's armour ('tower') and the buildings that do something yet. */
-export const ON_SALE = Object.freeze(['homes', 'power', 'workshop', 'radar', 'builders', 'gunnery', 'beacon', 'wall', 'tower', ...Object.keys(DEFENCES)]);
 
 const LEVELS = [1, 1.5, 3]; // of the first price, what a defence's or a ship's level I, II and III cost
 /** By what limits them: the building, and how many it allows by its level (none, I, II, III). */
@@ -46,6 +44,8 @@ export const WORKSHOP_OFF = Object.freeze([0, 10, 20, 30]); // % off fixing, by 
 export const YARD_EVERY = Object.freeze([0, 3, 2, 1]);
 export const SCHOOL = Object.freeze([1, 1.08, 1.16, 1.25]);
 export const BEACON_SHIPS = Object.freeze([0, 1, 2, 3]);
+/** Seconds till a ship of the base's shot down flies again, once a fight, by the Medical bay's level (none: it does not). */
+export const MEDICAL = Object.freeze([0, 60, 45, 30]);
 /** The order `Fix all` pays in: these buildings, then the walls, then the rest from the cheapest. */
 const FIRST = Object.freeze(['workshop', 'homes', 'power', 'hangar', 'builders']);
 
@@ -94,7 +94,7 @@ function pricesOf(id) {
 }
 
 /** All a thing costs as it stands: every level of it. */
-const worth = ({ id, level }) => pricesOf(id).slice(0, level).reduce((sum, p) => sum + p, 0);
+export const worth = ({ id, level }) => pricesOf(id).slice(0, level).reduce((sum, p) => sum + p, 0);
 
 /** The level of building `id` as it counts: 0 with none, or with it broken. */
 export function levelOf(base, id) {
@@ -409,12 +409,12 @@ export function mergeBase(saved) {
 /** `base` with another take-off flown. */
 export const tookOff = (base) => ({ ...base, starts: Math.min(TAUGHT, base.starts + 1) });
 
-/** `base` as the scene draws it (render/base.js): a pad with a ship for each whole one, the tower in its armour, or in scaffolding while quiet follows its fall, and what the yard is on in scaffolding too (`mending`). */
+/** `base` as the scene draws it (render/base.js): every ship at its berth, broken or whole, the tower in its armour, or in scaffolding while quiet follows its fall, and what the yard is on in scaffolding too (`mending`). */
 export function sceneOf(base) {
-  const { ships, fell } = base, { at } = yardWork(base) ?? {}, on = at ? thingAt(base, at) : null;
-  const { spots, lots, walls } = on && at !== 'tower' && placeOf(at) !== 'ship' ? put(base, at, record(at, on, { mending: true })) : base;
+  const { fell } = base, { at } = yardWork(base) ?? {}, on = at ? thingAt(base, at) : null;
+  const { spots, lots, walls, ships } = on && at !== 'tower' ? put(base, at, record(at, on, { mending: true })) : base;
   const tower = fell ? { hurt: true } : { ...(base.tower.level && !base.tower.broken && { level: base.tower.level }), ...(at === 'tower' && { mending: true }) };
-  return { spots, lots, walls, tower, pads: Math.min(4, ships.filter(whole).length) };
+  return { spots, lots, walls, ships, tower };
 }
 
 /** How many things of `base` are broken: what the build map offers to fix. */
