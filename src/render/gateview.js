@@ -8,7 +8,7 @@ import { createKit } from '../gen/shipkit/kit.js';
 import { createMoves } from '../gen/shipkit/motion.js';
 import { PARTS } from '../gen/warships/gate/body.js';
 import { PAINTS, SHAPES } from '../gen/warships/gate/gate.js';
-import { DEG, DRIVE, ENGINE, HULLS, N, POINTS, R, REST, UNIT, clamp, createStand, ease, mix, on, ringPiece, standGate } from '../gen/warships/gate/rig.js';
+import { DEG, DRIVE, ENGINE, N, POINTS, R, REST, UNIT, clamp, createStand, ease, mix, on, ringPiece, standGate } from '../gen/warships/gate/rig.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { createGateFire } from './gatefire.js';
 import { paintsOf, shipMaterial } from './kitship.js';
@@ -47,23 +47,18 @@ export function buildGate(ms = Infinity) {
 // ---------- its lights ----------
 
 const LIGHT_VERTEX = `
-attribute vec4 at; attribute vec4 way; attribute vec3 hue; varying vec2 vAt; varying vec3 vHue;
-void main() { // at: its middle and half its width; way: the way it is drawn out, and how far
+attribute vec4 at; attribute vec3 hue; varying vec2 vAt; varying vec3 vHue;
+void main() { // at: its middle, and half its width
   vec4 mid = modelViewMatrix * vec4(at.xyz, 1.0);
-  vec2 along = vec2(0.0, 1.0); float far = at.w;
-  if (way.w > 0.0) {
-    vec4 end = modelViewMatrix * vec4(at.xyz + way.xyz * way.w, 1.0);
-    vec2 d = end.xy - mid.xy * (end.z / mid.z); far = max(at.w, length(d) * 0.5); along = length(d) > 0.001 ? normalize(d) : along; mid = mix(mid, end, 0.5);
-  }
-  vec2 p = position.xy; vAt = p; vHue = hue * smoothstep(4.0, ${SOFT.toFixed(1)}, length(mid.xyz));
-  mid.xy += along * p.y * far + vec2(along.y, -along.x) * p.x * at.w;
+  vAt = position.xy; vHue = hue * smoothstep(4.0, ${SOFT.toFixed(1)}, length(mid.xyz));
+  mid.xy += position.xy * at.w;
   gl_Position = projectionMatrix * mid;
 }`;
 const LIGHT_FRAGMENT = 'uniform sampler2D map; varying vec2 vAt; varying vec3 vHue; void main() { gl_FragColor = vec4(vHue * texture2D(map, vAt * 0.5 + 0.5).a, 1.0); }';
 function createLights() {
   const geometry = new THREE.InstancedBufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)).setIndex([0, 1, 2, 0, 2, 3]);
-  const live = (w) => new THREE.InstancedBufferAttribute(new Float32Array(LIGHTS * w), w).setUsage(THREE.DynamicDrawUsage), at = live(4), way = live(4), hue = live(3);
-  geometry.setAttribute('at', at).setAttribute('way', way).setAttribute('hue', hue);
+  const live = (w) => new THREE.InstancedBufferAttribute(new Float32Array(LIGHTS * w), w).setUsage(THREE.DynamicDrawUsage), at = live(4), hue = live(3);
+  geometry.setAttribute('at', at).setAttribute('hue', hue);
   const material = new THREE.ShaderMaterial({ uniforms: { map: { value: glowTexture() } }, vertexShader: LIGHT_VERTEX, fragmentShader: LIGHT_FRAGMENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
@@ -72,14 +67,13 @@ function createLights() {
   return {
     mesh,
     begin() { n = 0; },
-    /** A light at `p`, `wide` across its half, `k` bright; drawn out along `d` by `far`. */
-    put(p, wide, colour, k, d = null, far = 0) {
+    /** A light at `p`, `wide` across its half, `k` bright. */
+    put(p, wide, colour, k) {
       if (n === LIGHTS || k <= 0.01) return;
       at.setXYZW(n, p.x, p.y, p.z, wide);
-      way.setXYZW(n, d?.x ?? 0, d?.y ?? 0, d?.z ?? 0, d ? far : 0);
       hue.setXYZ(n++, colour.r * k, colour.g * k, colour.b * k);
     },
-    end() { geometry.instanceCount = n; for (const a of [at, way, hue]) a.needsUpdate = true; },
+    end() { geometry.instanceCount = n; for (const a of [at, hue]) a.needsUpdate = true; },
     dispose() { geometry.dispose(); material.dispose(); },
   };
 }
@@ -166,6 +160,13 @@ function batchOf(side) {
 const _m = new THREE.Matrix4(), _husk = new THREE.Matrix4(), _home = new THREE.Matrix4(), _lid = new THREE.Matrix4(), _p = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _x = new THREE.Vector3(), _q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
 const SCALE = new THREE.Matrix4().makeScale(UNIT, UNIT, UNIT);
 
+/** Where each arc's lights are: its seams' (two places, each before and behind, and how far round the beat they are), its gun's mouth, its engine, its drive; and what its thread is tied to. */
+const LIT = Array.from({ length: N }, (_, i) => ({
+  arc: `arc${i}`, gun: `gun${i}`, mouth: POINTS[`mouth${i}`].at, engine: POINTS[`engine${i}`].at, drive: POINTS[`drive${i}`]?.at,
+  seams: [-20, 14].map((d) => ({ before: on(d * DEG, R - 11, -9), behind: on(d * DEG, R + 2, 13), late: (i * 60 + d) * DEG * 2 })),
+}));
+const TIED = [on(33 * DEG, R - 2, 0), on(-34 * DEG, R - 2, 0)], MIDDLE = [0, 0, 0];
+
 /** The Gate under `group`. */
 export function createGateView(group, effects) {
   let v = null, made = null, fire = null;
@@ -221,34 +222,34 @@ export function createGateView(group, effects) {
     });
     for (; n < rows.length; n++) mesh.setVisibleAt(rows[n].id, false);
   }
+  /** Point `at` of `piece`, both the rig's, as it stands. */
   const placed = (piece, at) => _p.set(at[0], at[1], at[2]).applyMatrix4(made.stand[piece]).multiplyScalar(UNIT);
   const flicker = (time, i) => 0.88 + 0.12 * Math.sin(time * 31 + i * 2.3) * Math.sin(time * 17 + i);
   /** What burns on its arcs: a slow beat of red that runs round its seams, its guns' mouths, and its engines on the rim and behind. */
   function arcLights(time) {
     const { lights: l, flames: f, stand, body } = made, burn = 0.3 + 0.45 * body.wake + 0.15 * body.apart, live = mix(0.5, 1.1, body.wake);
     for (let i = 0; i < N; i++) {
-      const arc = `arc${i}`;
-      for (const d of [-20, 14]) {
-        const beat = 0.35 + 0.65 * Math.max(0, Math.sin(time * 2.6 - (i * 60 + d) * DEG * 2)) ** 3;
-        l.put(placed(arc, on(d * DEG, R - 11, -9)), 95, HUE.red, 0.3 * live * beat);
-        l.put(placed(arc, on(d * DEG, R + 2, 13)), 80, HUE.red, 0.2 * live * beat);
+      const { arc, gun, mouth, engine, drive, seams } = LIT[i];
+      for (const { before, behind, late } of seams) {
+        const beat = 0.35 + 0.65 * Math.max(0, Math.sin(time * 2.6 - late)) ** 3;
+        l.put(placed(arc, before), 95, HUE.red, 0.3 * live * beat);
+        l.put(placed(arc, behind), 80, HUE.red, 0.2 * live * beat);
       }
-      if (body.guns > 0) l.put(placed(`gun${i}`, POINTS[`mouth${i}`].at), 26, HUE.lime, 0.4 * body.guns);
+      if (body.guns > 0) l.put(placed(gun, mouth), 26, HUE.lime, 0.4 * body.guns);
       _d.setFromMatrixColumn(stand[arc], 1).multiplyScalar(-Math.cos(34 * DEG)).addScaledVector(_x.setFromMatrixColumn(stand[arc], 0), -Math.sin(34 * DEG)).normalize(); // back along the rim, where the engine points
-      placed(arc, POINTS[`engine${i}`].at).addScaledVector(_d, 28);
+      placed(arc, engine).addScaledVector(_d, 28);
       f.burn(_p, _d, ENGINE[2] * 8, 161 * burn * flicker(time, i), HUE.green, 0.45 * burn);
       l.put(_p, ENGINE[2] * 14, HUE.green, 0.4 * burn);
-    }
-    for (const i of HULLS) {
-      _d.setFromMatrixColumn(stand[`arc${i}`], 2).normalize();
-      placed(`arc${i}`, POINTS[`drive${i}`].at);
+      if (!drive) continue;
+      _d.setFromMatrixColumn(stand[arc], 2).normalize();
+      placed(arc, drive);
       f.burn(_p, _d, DRIVE[2] * 8, DRIVE[2] * 34 * burn * flicker(time, i), HUE.green, 0.75 * burn);
       l.put(_p, DRIVE[2] * 11, HUE.green, 0.22 * burn);
     }
     const apart = ease((body.apart - 0.2) * 1.6) * (1 - ease(body.lost * 4));
     if (apart > 0) for (let i = 0; i < N; i++) { // its two wheels' threads, from arc to arc, bowed outward
-      _a.copy(placed(`arc${i}`, on(33 * DEG, R - 2, 0)));
-      _b.copy(placed(`arc${(i + 2) % N}`, on(-34 * DEG, R - 2, 0)));
+      _a.copy(placed(LIT[i].arc, TIED[0]));
+      _b.copy(placed(LIT[(i + 2) % N].arc, TIED[1]));
       _c.copy(_a).add(_b).multiplyScalar(0.565);
       _p.copy(_a);
       for (let q = 1; q <= THREAD; q++) {
@@ -277,7 +278,7 @@ export function createGateView(group, effects) {
     l.put(_p.set(0, 0, 250), 260, HUE.green, 0.8 * open); // its eye
     l.put(_p.set(0, 0, 230), 70, HUE.pale, 1.1 * open);
     const lit = flicker(time, 0), wakes = mix(0.25, 1, body.wake);
-    placed('heart', [0, 0, 0]).z -= mix(40, 20, grown);
+    placed('heart', MIDDLE).z -= mix(40, 20, grown);
     l.put(_p, mix(mix(120, 90, body.door), 400, grown), HUE.gold, mix(0.7 * wakes, 1.1, grown) * lit);
     l.put(_p, mix(30, 100, grown), HUE.white, mix(0.5 * wakes, 1.1, grown));
     if (grown > 0) {

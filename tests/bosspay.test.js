@@ -13,7 +13,7 @@ import { DT, controls, landed, openDoors, run } from './simkit.js';
 import { SPEC_COMBO, runCredits, sectorCredits, shipMaxCost } from './economykit.js';
 
 /** The first sector whose pool holds `role`. */
-const joins = (role) => Array.from({ length: 20 }, (_, i) => i + 1).find((s) => bossPool(s).includes(role)) ?? 8; // (the Gate, the story's last, is in no pool)
+const joins = (role) => Array.from({ length: 20 }, (_, i) => i + 1).find((s) => bossPool(s).includes(role)) ?? (role === 'greatgate' ? 8 : undefined); // (the story's last, in no pool)
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const hold = (sim) => () => controls(sim);
 

@@ -44,7 +44,7 @@ uniform sampler2D map; uniform vec3 hue; uniform float time, core; varying float
 void main() {
   float slow = texture2D(map, vec2(vFlow.x - time * 0.9, vFlow.y)).r, fine = texture2D(map, vec2(vFlow.x * 3.0 - time * 2.7 + slow * 0.3, vFlow.y * 3.0)).g;
   float lit = max(0.0, vHeat * (0.52 + 2.0 * (slow - 0.47) + 1.5 * (fine - 0.47)));
-  lit += core * vHeat * pow(clamp(dot(normalize(vOut), -normalize(vAt)), 0.0, 1.0), 3.0) * (0.3 + slow) * (0.35 + 0.65 * exp(-vFlow.x * 0.9)); // white-hot down its middle, the most by its mouth
+  if (core > 0.0) lit += core * vHeat * pow(clamp(dot(normalize(vOut), -normalize(vAt)), 0.0, 1.0), 3.0) * (0.3 + slow) * (0.35 + 0.65 * exp(-vFlow.x * 0.9)); // white-hot down its middle, the most by its mouth
   vec3 c = hue * pow(clamp(lit, 0.0, 1.6), 1.5) * 0.85 + mix(hue, vec3(1.0, 0.95, 0.8), 0.45) * pow(max(lit - 0.68, 0.0), 2.0) * 1.1;
   gl_FragColor = vec4(c * vNear, 1.0);
 }`;

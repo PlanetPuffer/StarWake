@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BOSS_PHASES, isShut, shipHit } from '../src/sim/boss.js';
-import { GATE, TEARS, gapAt, gatePoint, partOf } from '../src/sim/gatebody.js';
+import { GATE, TEARS, gapAt, partOf } from '../src/sim/gatebody.js';
 import { DOOR, REST, STAGES, UNIT, changeAt, createStand, standGate } from '../src/gen/warships/gate/rig.js';
 import { PARTS } from '../src/gen/warships/gate/body.js';
 import { bring, gateFight, hit, lineTo, partOn, pass, put, shootOff, still } from './gatekit.js';
@@ -82,6 +82,41 @@ test('any hit counts on its hull, in every stage: half of one on a part', () => 
     assert.ok(part.dmg.hull < was, `a part, in stage ${stage}`);
     assert.ok(took > 0, `…and its hull with it, in stage ${stage}`);
   }
+});
+
+test('its eye and its heart are half as soft again as its hull', () => {
+  for (const [stage, role, on] of [[2, 'gateeye', 'body'], [5, 'gateheart', 'heart']]) {
+    const { sim, boss } = gateFight();
+    bring(sim, boss, stage);
+    still(boss);
+    pass(sim, 0.1);
+    near(hit(sim, boss, ...lineTo(boss, partOn(boss, role, on))) / hit(sim, boss, ...lineTo(boss, boss)), 1.5, 0.02);
+  }
+});
+
+test('great guns shot off do not grow back while their bow is off', () => {
+  const { sim, boss } = gateFight(), alive = (role) => partOn(boss, role, 2).alive;
+  bring(sim, boss, 2);
+  still(boss);
+  pass(sim, 0.1);
+  shootOff(sim, boss, partOn(boss, 'gategun', 2));
+  pass(sim, 20);
+  shootOff(sim, boss, partOn(boss, 'gatebow', 2));
+  pass(sim, GATE.closes + 1, () => assert.ok(alive('gatebow') || !alive('gategun')));
+  assert.ok(alive('gatebow'));
+  pass(sim, GATE.closes);
+  assert.ok(alive('gategun'), 'on it again');
+});
+
+test('a hood grown back lies over its warship again', () => {
+  const { sim, boss } = gateFight(), shut = () => isShut(partOn(boss, 'gatebow', 2));
+  pass(sim, 0.1);
+  shootOff(sim, boss, partOn(boss, 'gatehood', 2));
+  pass(sim, 0.1);
+  assert.equal(shut(), false);
+  pass(sim, GATE.closes + 1);
+  assert.equal(partOn(boss, 'gatehood', 2).alive, true);
+  assert.equal(shut(), true);
 });
 
 test('its hull is hurt while it changes, and it says it is changing', () => {
@@ -176,6 +211,13 @@ test('its ring dead, its arcs lie where they were and its heart goes on; they st
   const { husk } = boss.ai;
   assert.ok(boss.dmg.hull / boss.dmg.hullMax > BOSS_PHASES.greatgate[4].at - 0.01, 'its ring takes none of its hull with it');
   assert.ok(husk && sim.solidHulls.includes(husk));
+  const arc = husk.hull.solids[0].center, [from, to] = [arc.clone().setZ(-900), arc.clone().setZ(900)].map((p) => p.applyQuaternion(husk.flight.quaternion).add(husk.flight.position));
+  sim.projectiles.spawn({ pos: from, vel: to.clone().sub(from).setLength(2000), damage: 50, owner: 'player', life: 0.8, radius: 0.6 });
+  const whole = boss.dmg.hull;
+  let far = -Infinity;
+  pass(sim, 0.8, () => sim.projectiles.forEachActive((b) => { if (b.damage === 50) far = Math.max(far, b.pos.z - husk.flight.position.z); }));
+  assert.ok(far < 200, `stopped by it: as far as ${far}`);
+  assert.ok(boss.dmg.hull >= whole);
   for (const p of boss.parts) assert.equal(p.alive, ['gatepetal', 'gateeye', 'gateheart'].includes(p.role), p.role);
   assert.equal(isShut(partOn(boss, 'gateheart', 'heart')), false);
   assert.ok(boss.hull.reach < 500, 'small');

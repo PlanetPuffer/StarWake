@@ -4,7 +4,7 @@
 // No attack is here. It asks of the world only what `io` hands it (world.js gateIo).
 import { Quaternion, Vector3 } from 'three';
 import { GAP, HOODED, HULL, PARTS } from '../gen/warships/gate/body.js';
-import { REST, STAGES, UNIT, changeAt, createStand, ease, mix, pointOf, standGate } from '../gen/warships/gate/rig.js';
+import { REST, STAGES, UNIT, changeAt, createStand, ease, mix, standGate } from '../gen/warships/gate/rig.js';
 import { hullOf, refitHull } from './boss.js';
 import { solidExtent } from './solids.js';
 
@@ -36,12 +36,6 @@ export const createGateBody = () => ({
 
 /** Whether it is changing: it fires nothing. */
 export const changing = (gate) => gate.change !== null;
-/** Where point `name` of its rig (rig.js POINTS) is in the world, into `out`: a muzzle, an engine, the point of a horn or a bow. What rode its ring is where that lies dead. */
-export function gatePoint(boss, name, out) {
-  const { stand, husk } = boss.ai, dead = husk && name !== 'eye', f = dead ? husk.flight : boss.flight;
-  return pointOf(name, stand, out).applyQuaternion(f.quaternion).add(f.position);
-}
-
 /** The solids of `list` (of HULL's shape) laid by `stand` into `solids`. */
 function lay(list, solids, stand) {
   for (let i = 0; i < list.length; i++) {
@@ -80,6 +74,8 @@ export function layGate(boss) {
   refitHull(boss.hull);
   for (const part of boss.parts) if (part.alive) layPart(boss, part);
 }
+/** The bow gun `n` of PARTS stands on, by PARTS, or -1. */
+const BOW_OF = PARTS.map((p) => (p.role === 'gategun' ? PARTS.findIndex((q) => q.role === 'gatebow' && q.arc === p.arc) : -1));
 /** Which of PARTS `part` is. */
 export const partOf = (part) => BY_KEY.get(part.mount.joint);
 
@@ -185,10 +181,16 @@ export function stepGateBody(boss, sim, dt, phases, io) {
   if (g.husk) g.husk.flight.position.addScaledVector(g.husk.flight.velocity, dt);
   g.gaps.forEach((gap, n) => {
     if (gap.state !== 'gap') return;
+    const bow = g.gaps[BOW_OF[n]];
+    if (bow && bow.state !== 'whole') { // great guns grow back on their bow, or not at all
+      if (bow.state === 'gone') gap.state = 'gone';
+      return;
+    }
     gap.held = Math.max(0, gap.held - dt);
     if (gap.held > 0 || (gap.shut += dt / GATE.closes) < 1) return;
     Object.assign(gap, { state: 'whole', shut: 0, mended: true });
     layPart(boss, io.regrow(boss, n, GATE.back));
+    g.moved = true; // (what it covers, or bares, is told as the rest is laid: see under)
   });
   const d = boss.dmg, most = mark(boss, phases);
   if (sim.time - g.hitAt >= GATE.after && d.hull > 0 && d.hull < most) d.hull = Math.min(most, d.hull + GATE.mends * d.hullMax * dt);
