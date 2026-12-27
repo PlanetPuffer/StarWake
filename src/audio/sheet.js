@@ -214,6 +214,8 @@ export const SHEET = Object.freeze({
   burstLights: 1.2,
   burstDives: 1,
   swarmStops: 0.6,
+  airfieldScramble: 1,
+  airfieldRun: 1,
   wardenRises: 0.7,
   wardenLamps: 1.6,
   walkerStep: 1,

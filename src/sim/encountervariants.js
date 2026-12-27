@@ -6,6 +6,7 @@
 import { createRng } from '../core/rng.js';
 import { buildersOf, planRole } from '../gen/sidekits.js';
 import { SATELLITE_DESIGNS } from '../gen/satellites.js';
+import { DESIGNS_OF_AIRFIELD } from '../gen/shipplan.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN } from '../gen/crescentplan.js';
@@ -140,6 +141,7 @@ function buildVariants(id, side, met) {
   if (Object.hasOwn(CAPITAL_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CAPITAL_PLANS[id].name }];
   if (id === CRESCENT_PLAN.design) return [{ key: id, look: null, elite: false, design: id, label: CRESCENT_PLAN.name }];
   if (Object.hasOwn(CRUISER_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CRUISER_PLANS[id].name }];
+  if (id === 'airfield') return DESIGNS_OF_AIRFIELD.map((holder) => ({ key: holder, look: null, elite: false, design: holder, label: sideCopy(holder).short, holder })); // by whose it is
   if (id === 'walkercore') return DRAWN.map((design) => ({ key: design, look: null, elite: false, design, label: WALKERS[design].name }));
   if (hosts(id, side)) {
     const { kinds, combos } = hostCombos(id, side);

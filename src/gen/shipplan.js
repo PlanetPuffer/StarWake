@@ -1160,7 +1160,7 @@ function defence(id, design, mount = null) {
   return built;
 }
 
-const DESIGNS_OF_AIRFIELD = ['hegemony', 'compact', 'rogue'];
+export const DESIGNS_OF_AIRFIELD = ['hegemony', 'compact', 'rogue'];
 /** An airfield as `side` builds one (rogues', where it is nobody's). */
 const airfieldDesign = (side, falls = false) => () => {
   const id = `${side} airfield${falls ? ' falls' : ''}`, { foot, reach } = GROUND[id];

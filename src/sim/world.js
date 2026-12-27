@@ -34,7 +34,7 @@ import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '.
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { createWalker } from './walkerfight.js';
 import { GRAZER, pairUp } from './grazer.js';
-import { AIRFIELD_BIOMES, MIDDLE, planFieldSites, spotAt } from '../gen/airfieldplan.js';
+import { AIRFIELD_BIOMES, MIDDLE, planAirfield, planFieldSites, spotAt } from '../gen/airfieldplan.js';
 import { FIELD_ROLES, createAirfield, fieldHull } from './airfield.js';
 import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
 import { hasWalker, planBeat, shapesFor } from '../gen/walkerpath.js';
@@ -814,7 +814,8 @@ export function createSim({
     : planFieldSites(createTerrain(surfacePlan), seed, siting, surface.airfield === true);
   const open = fielded ?? (!ground || districts.length || overCloud ? null
     : home ? { sites: planSites(createTerrain(surfacePlan), seed, siting), convoy: null } : planConvoySites(createTerrain(surfacePlan), seed, siting));
-  const sites = open?.sites ?? [];
+  const shown = surface && bare && surface.airfield ? planAirfield(createTerrain(surfacePlan), seed, { sites: [], start: { x: 0, z: 0 } }) : null; // (the encounters show asks for one on a bare ground)
+  const sites = open?.sites ?? (shown ? [shown] : []);
   const convoyPlan = (districts.length ? city.convoy : open?.convoy) ?? null;
   const pads = [
     ...sites.flatMap((s) => s.pads), ...districts.flatMap((d) => [d.pad, d.generator.pad, ...d.relays.map((relay) => relay.pad)]), ...(convoyPlan?.pads ?? []),
@@ -2071,6 +2072,7 @@ export function createSim({
   if (gasWorks) sim.works = gasWorks.all;
   if (home) placeHomeGround(groundRng);
   else if (ground) placeGround(groundRng);
+  else if (shown) placeAirfield(shown, 0);
   if (terrain && !bare && !attack) placeHazards();
   if (terrain && (!bare || surface.walker) && !attack) placeWalker(); // (the encounters show asks for one on a bare ground)
   if (terrain && !bare && !attack && !gasWorks) placeProps();

@@ -31,6 +31,7 @@ import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
 import { createSim } from './sim/world.js';
 import { CRUISER_OF } from './gen/cruiserplan.js';
+import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
 import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
@@ -368,10 +369,10 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
 /**
  * The current sector of `r`, a run (its leg, in a planet sector), in the run's ship with the run's own loadout of it,
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
- * and `walker` puts that great walker on it (debug).
+ * `walker` puts that great walker on it, and `airfield` an airfield (debug).
  */
-function sectorSim(r, { biome, walker } = {}) {
-  return createSim({ tuning, ...runShip(r), ...sectorOptions(r, { biome, walker }) });
+function sectorSim(r, { biome, walker, airfield } = {}) {
+  return createSim({ tuning, ...runShip(r), ...sectorOptions(r, { biome, walker, airfield }) });
 }
 
 /** Build the run's current sector and show it at once. */
@@ -498,6 +499,9 @@ function route(ev, cleared, arrivals) {
     case 'allyLaunched': case 'allyDocked': audio.order(heard(ev.pos)); break; // out of its bay, or in
     case 'wreckGunWakes': audio.tell(ev.delay, heard(ev.pos)); break; // one of the dead ship's guns turns to someone
     case 'grazerRise': audio.tell(ev.delay, heard(ev.pos)); break; // a grazer pops up, its lamps lit
+    case 'airfieldScramble': audio.airfieldScramble(heard(ev.pos)); break; // a planet's airfield sends up two groups at once
+    case 'airfieldRun': audio.airfieldRun(heard(ev.pos)); break; // one of its fighters down the strip
+    case 'airfieldBurst': audio.explosion(3 * ev.size, heard(ev.pos)); break; // a piece of it going
     case 'wardenRises': audio.wardenRises(heard(ev.pos)); break; // a warden comes up off the ground
     case 'wardenLamps': audio.wardenLamps(ev.delay, heard(ev.pos)); break; // its lamps lit, its burst due
     case 'strikeMark': audio.tell(ev.delay, { level: 0.6 }); break; // your own mortars' mark
@@ -1617,6 +1621,17 @@ function debugWalker() {
   }
 }
 
+/** Debug: this sector's surface with an airfield on it, whatever its lot; with one there already, the next ground that can have one. Before sector 4, and in the Bloom's space, there is none. */
+function debugAirfield() {
+  if (!sim.player.alive) return;
+  const from = AIRFIELD_BIOMES.indexOf(behind().terrain?.plan.biome) + (sim.airfield ? 1 : 0);
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  for (let i = 0; i < AIRFIELD_BIOMES.length; i++) {
+    buildSector({ biome: AIRFIELD_BIOMES[(Math.max(0, from) + i) % AIRFIELD_BIOMES.length], airfield: true });
+    if (sim.airfield) return;
+  }
+}
+
 /**
  * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
  * yours; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
@@ -1885,6 +1900,7 @@ const DEBUG_COMMANDS = {
   surface: debugSurface,
   gasGiant: debugGasGiant,
   walker: debugWalker,
+  airfield: debugAirfield,
   baseFight: debugBaseFight,
   look: () => view.nextLook(),
   credits: debugCredits,

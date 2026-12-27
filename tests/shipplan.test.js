@@ -27,7 +27,7 @@ test('radius stays inside the role range', () => {
     carrier: [222, 222], deckgun: [12, 12], turret: [3.4, 3.9], hangar: [8, 9.6], vent: [6.4, 7.4], dreadnought: [235, 235], broadside: [16, 16], slab: [24, 24], rack: [13, 13], core: [14, 14], bridge: [12, 12], arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12], stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53], organ: [357, 357], organgun: [11, 11], organsat: [14, 14], organbay: [30, 30], fork: [5, 5], anvil: [6.5, 6.5], droneswarm: [8, 8], commanddrone: [9, 9], ghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1],
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
     devilfish: [125, 125], rayhorn: [60, 60], raywing: [60, 60], raytail: [60, 60],
-    generator: [11, 14], flak: [7, 8.5], hive: [13, 16], spitter: [7, 8.5], eggsac: [13, 16],
+    generator: [11, 14], airfield: [112, 112], flak: [7, 8.5], hive: [13, 16], spitter: [7, 8.5], eggsac: [13, 16],
     battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], fieldgun: [6, 7], pointdef: [5.5, 6.5], radar: [8, 9.5], popup: [7.5, 8.5], flakbattery: [9, 9.5], rocketcarrier: [9, 9.5], repairrig: [8.5, 9.2], smokegun: [9, 9.5], truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5], vehicle: [8.6, 8.6],
     relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2], husk: [1.5, 3], barbshell: [3.2, 4],
     ovarch: [73, 73], plate: [12, 12], gland: [7, 7], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], launcher: [38, 42], gear: [5, 6], freighter: [9.5, 10.5], beacontender: [17, 17], livinghull: [108, 108],
