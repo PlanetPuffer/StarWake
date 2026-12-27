@@ -12,6 +12,8 @@ import { AT_ONCE, CRESCENT_FROM, IN_ALL, IN_THE_GATE, LINE, PASSAGE, RING, bring
 import { CRUISER_PACE } from '../src/sim/cruiser.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { SOLO } from '../src/sim/sectormix.js';
+import { createRng } from '../src/core/rng.js';
+import { FINALE_SCALE, planWaves, waveCount } from '../src/sim/run.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createSim } from '../src/sim/world.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
@@ -327,4 +329,15 @@ test('the comms say it has come, and only the first raider out', () => {
   assert.deepEqual(said('crescentIn'), ['news']);
   assert.ok(events.filter(([t]) => t === 'raiderOut').length > 1);
   assert.deepEqual(said('raiderOut'), ['news']);
+});
+
+test('its wave gives up the lead and the ships an incursion with no boss ends on besides: no more fly in it than in the same wave of a boss sector', () => {
+  const territory = { kind: 'rival', sides: ['bloom'] }, count = (groups) => groups.reduce((n, g) => n + g.count, 0);
+  for (const s of [CRESCENT_FROM, 7, 12]) for (let seed = 1; seed <= 12; seed++) {
+    const plan = (over) => planWaves(createRng(seed), s, null, { eliteRng: createRng(seed).fork('elites'), territory, mix: SOLO, you: 'compact', ...over });
+    const last = waveCount(s) - 1, its = plan({ finale: true, crescent: true })[last];
+    assert.equal(count(its), count(plan({})[last]));
+    assert.ok(its.every((g) => !g.lead));
+    assert.ok(count(plan({ finale: true })[last]) >= count(its), `the same wave without it is up to ${FINALE_SCALE} times the size`);
+  }
 });

@@ -43,6 +43,8 @@ import { STOLEN as STOLEN_GUNS, TENDRIL } from '../src/sim/rack.js';
 import { FINALE_PAY, SECTOR_CREDITS, bossMean, bossPool, difficulty, packOf, pickRole, planWaves, surfaceMix } from '../src/sim/run.js';
 import { FLIER_GAP, WAVE_GAP, planLanding } from '../src/sim/landingforce.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
+import { CRESCENT_PLAN } from '../src/gen/crescentplan.js';
+import { AT_ONCE, BRINGS, CRESCENT_FROM, IN_ALL } from '../src/sim/crescent.js';
 import { BATTERY, BAY, COOLANT, EMITTER, NODE, RAIDED, SCRAMBLE, TURRET, scrambleOf } from '../src/sim/capitalraid.js';
 import { REGROW_TOUGH, ROOT } from '../src/sim/hiveark.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
@@ -418,6 +420,7 @@ export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.15, astern: 
 const BOLT = TUNING_DEFAULTS.enemyBoltDamage;
 const at = (damage, every, lands) => (damage / every) * LANDS[lands];
 const mid = ([lo, hi]) => (lo + hi) / 2;
+const CRESCENT_PARTS = (kind) => CRESCENT_PLAN.parts.filter((p) => p.kind === kind).length;
 /** A dart's break-off and a strafer's attack run, as the model takes them: each ends early most times (see ai.js). */
 const DART_BREAK = 4;  // up to BREAK_TIME 8, most end once it is out past its range
 const STRAFER_RUN = 1.5; // up to RUN_TIME 3.5, most end when its burst is done or it closes
@@ -457,6 +460,7 @@ export const THREAT = Object.freeze({
   tether: at(BOLT, ROLE_STATS.tether.fireInterval, 'bolt') * (1 - TETHER_HELD) + at(BOLT, ROLE_STATS.tether.fireInterval, 'contact') * TETHER_HELD,
   dropship: at(BOLT, ROLE_STATS.dropship.fireInterval, 'bolt'), // its domes in turn, held on the player as a gunboat's turret is (as if it were never still landing)
   flak: at(BOLT, ROLE_STATS.flak.fireInterval, 'bolt'), // a beachhead's, held on the player as if they never left its cone
+  linewinch: at((BOLT * CRESCENT_PARTS('spit')) / CRESCENT_PARTS('winch'), CRESCENT_PLAN.fireEvery.pdturret, 'bolt'), // the Crescent's (see shipsOf): its share of its spitters' fire, as if you never left them
   burner: 0, // it burns the ground, never you
   rider: 0, // it deals nothing: on you it takes your gun's (see RIDER_GUN), on another ship it takes the ship
 });
@@ -538,7 +542,7 @@ const SECOND_KINDS = Object.freeze({ sporepod: SPORES });
 /** `kind`'s multiplier on `layer` (see matchups.js multiplier), SPORES as the spore cloud deals it. */
 const layerMul = (kind, layer) => (kind === SPORES ? multiplier(sporeKind(layer === 'shield'), layer) : multiplier(kind, layer));
 /** The roles whose attacks are projectiles, which a refractor turns back: bolts (a Reaver's and a Tether's too), a scavenger's spew and barbs. */
-const BOLT_ROLES = new Set(['dropship', 'flak', 'dart', 'skimmer', 'strafer', 'gunboat', 'scavenger', 'barbshell', 'reaver', 'tether']);
+const BOLT_ROLES = new Set(['linewinch', 'dropship', 'flak', 'dart', 'skimmer', 'strafer', 'gunboat', 'scavenger', 'barbshell', 'reaver', 'tether']);
 /** The roles whose attacks are missiles and mines, which Needles shoot down and a barrier stops. */
 const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
 
@@ -1050,11 +1054,12 @@ const AREA = new Set(['jelly']);
 
 /**
  * The ships a planned group puts on the field: [role, count, rank] rows (see hullOf: a lone elite leading it), a
- * jelly's brood beside it, a Reaver's escorts. A rival flight on it is not modelled: the bands run with no flight (the
+ * jelly's brood beside it, a Reaver's escorts, the Crescent's winches. A rival flight on it is not modelled: the bands run with no flight (the
  * rival flights design, §8).
  */
 function shipsOf(g) {
   if (g.wake) return [[g.role, g.count, false]]; // a woken wreck rises alone, plain
+  if (g.role === 'crescent') return [['linewinch', CRESCENT_PARTS('winch'), false]]; // what breaks it soonest
   const ships = g.role === 'needlefin' ? [['needlefin', SHOAL_SIZE, false]] : [[g.role, g.count, g.elite === true]];
   if (g.lead) ships.splice(0, 1, [g.role, 1, true], [g.role, g.count - 1, false]);
   if (ROLE_STATS[g.role].brood) ships.push([ROLE_STATS[g.role].brood, BROOD * g.count, false]);
@@ -1145,13 +1150,13 @@ function rivalsOf(groups, raiders, wing, field) {
  */
 export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, mates = [], brood = [], woken = true, you = null, edge = edgeOf(you), finale = held?.finale === true, keep = true } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
-  const bought = held?.bought ?? null, sized = held?.sized ?? brood, flying = mates.slice(0, wingOf(mix) - boughtCount(bought)), veterans = worthOf(flying);
+  const led = ledByCrescent(s, territory, finale), bought = held?.bought ?? null, sized = held?.sized ?? brood, flying = mates.slice(0, wingOf(mix) - boughtCount(bought)), veterans = worthOf(flying);
   // The plans are kept once for every pilot but a Bloom one, whose own waves differ (see run.js planWaves `you`), and
   // but where the Bloom is, sized by who flies there (INCURSION_WAVES, UNALIGNED_BLOOM_BORDER): the memo holds many,
   // and a heap holds only so many.
   const plansOf = (of, worth) => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
     const forks = territory ? { territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans: worth } : {};
-    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(sized) }) };
+    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(sized), crescent: led }) };
   }));
   const grows = held?.grows ?? null; // bought into (see boughtCost): the card's waves, each after an order with what it brings
   const plan = () => {
@@ -1165,7 +1170,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   // `keep` false plans afresh and keeps nothing (a check over many one-off shapes, as the planet space check's: kept,
   // they ran the heap out).
   const planned = keep ? remember(`plans ${s} ${grows ? JSON.stringify([territory, grows]) : `${JSON.stringify(held?.sized ? { territory, mix } : held)} ${veterans}`} ${JSON.stringify(shift)} ${bloomIn(territory) ? you : you === 'bloom'} ${finale} ${broodWave(sized)}`, plan) : plan();
-  return measureWaves(s, planned, { kind, territory, mix, room: held?.room, wingmen: isSquadron(mix) ? mix.wing : 0, bought, lift, regulars, mates: flying, brood, size: held?.sized?.length, presence: held?.presence, woken, you, edge });
+  return measureWaves(s, led ? withCrescent(planned, you) : planned, { kind, territory, mix, room: held?.room, wingmen: isSquadron(mix) ? mix.wing : 0, bought, lift, regulars, mates: flying, brood, size: held?.sized?.length, presence: held?.presence, woken, you, edge });
 }
 
 /**
@@ -1217,18 +1222,40 @@ function measureWaves(s, plans, { kind, territory, mix, room = null, wingmen, bo
 /** Of the wrecks the Bloom claims, the share the pilot shoots away before they rise, as the model takes it. */
 export const WAKE_STOPPED = 0.5;
 
+// The Crescent, the Bloom's cruiser (see crescent.js): it leads a boss-less incursion's last wave from CRESCENT_FROM. In
+// the model it is one more ship of that wave: its four winches' hull (what the target key gives a pilot, and less than
+// its own), its spitters' fire, and what it hauls: its own wrecks and then the wave's, IN_ALL of them, each a claim as
+// the growth's are (WAKE_STOPPED of them shot on the line or in the gate). Where it is, the growth claims none.
+/** Whether the Crescent leads the last wave of sector `s` held by `territory`, boss-less (`finale`). */
+export const ledByCrescent = (s, territory, finale) => finale && bloomHeld(territory) && s >= CRESCENT_FROM;
+const led = new WeakMap(); // plans to the same with it in, so that what is summed over them is kept (see sumOf)
+/** `plans` with the Crescent in each one's last wave, for a pilot of `you`. */
+function withCrescent(plans, you) {
+  const of = led.get(plans) ?? led.set(plans, new Map()).get(plans), host = SIDE_IDS.find((id) => id !== you);
+  if (!of.has(host)) {
+    of.set(host, plans.map(({ waves, ...plan }) => ({ ...plan, waves: waves.map((groups, w) => (w < waves.length - 1 ? groups
+      : [...groups, { role: 'crescent', count: 1, side: 'bloom', hauls: BRINGS.map((role) => ({ role, count: 1, host })) }])) })));
+  }
+  return of.get(host);
+}
+
 /** Whether a ship of `role` can wake (see wake.js wakeAs): a non-creature of a shared raider role or a side-unique one. */
 const canWake = (role) => !ROLE_STATS[role].creature && (SIDE_ROLES.has(role) || ownSide(role) !== null);
 
 /**
  * The claims in a sector's planned waves `plan` (its raiders flying for `raiders`): for each wave, `[{ role, count,
  * host }]`, the sector's first WAKE_CAP ships that can wake, wave by wave and group by group, each to rise as a fusion
- * of its `host`, the side that built it (a fusion's own host).
+ * of its `host`, the side that built it (a fusion's own host); in the Crescent's wave, what it hauls (see withCrescent).
  */
 function claimsOf(plan, raiders) {
   let left = WAKE_CAP;
   return plan.map((groups) => {
-    const claimed = [];
+    const hauler = groups.find((g) => g.hauls), claimed = [];
+    if (hauler) left = IN_ALL;
+    for (const c of hauler?.hauls.slice(0, IN_ALL) ?? []) {
+      claimed.push(c);
+      left -= c.count;
+    }
     for (const g of groups) {
       for (const [role, n] of shipsOf(g)) {
         if (left <= 0 || !canWake(role)) continue;
@@ -1273,7 +1300,8 @@ const wokenOf = (plans, raiders, wakes) => sumOf(plans, `woken ${raiders} ${wake
 /**
  * Over `plans` (their wrecks waking where `wakes`), against `kind`, its raiders `raiders`: each wave's `{ soak, slots }`
  * (and its place in its sector, `at`, with `left` to come)
- * (every claim's growth shot at), their `total` soak, and `worked`, the groups' alone summed group by group (as the
+ * (every claim's growth shot at; the Crescent a row of its own before its wave's, broken in any order but no ship of
+ * the field: beside it are the AT_ONCE raiders it keeps), their `total` soak, and `worked`, the groups' alone summed group by group (as the
  * wing's and the cover's work always was).
  */
 const soaksOf = (plans, kind, raiders, wakes, you = null, edge = 1) => sumOf(plans, `soak ${kind} ${raiders} ${wakes} ${you} ${edge}`, () => {
@@ -1285,8 +1313,12 @@ const soaksOf = (plans, kind, raiders, wakes, you = null, edge = 1) => sumOf(pla
       for (const c of claimed) soak += c.count * huskSoak(c, kind); // every claim's growth is shot at; WAKE_STOPPED of them die of it
       for (const g of groups) {
         const c = groupCost(g, kind, { raiders, env, you, edge });
-        soak += c.soak;
         worked += c.soak;
+        if (g.hauls) {
+          waves.push({ soak: c.soak, slots: c.slots + AT_ONCE, left: plan.length - 1 - at, at });
+          continue;
+        }
+        soak += c.soak;
         slots += c.slots;
       }
       waves.push({ soak, slots, left: plan.length - 1 - at, at });
@@ -1309,6 +1341,7 @@ const threatsOf = (plans, raiders, wakes, beside, field, you = null) => sumOf(pl
       let rides = 0;
       for (const g of groups) {
         const c = groupCost(g, STOCK.kind, { raiders, rivals: rivalsFor(sideOf(g.role, g, raiders)), env, you }); // its threat is the same against any kind
+        if (g.hauls) ridden.push(0);
         rides += c.ridden;
         threat += c.threat;
         bolts += c.bolts;
@@ -1655,7 +1688,7 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
       const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
-      const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale, you, weight: 1 + broodWave(brood) });
+      const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale, crescent: ledByCrescent(s, territory, finale), you, weight: 1 + broodWave(brood) });
       for (const [w, groups] of planned.entries()) {
         let pay = 0, ships = 0, work = 0;
         for (const g of groups) {

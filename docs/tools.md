@@ -231,6 +231,10 @@ whole. Each tool's own header says more.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.
+- `node tests/tools/crescentfight.mjs [--sides none,compact,hegemony] [--sectors 3,6,10] [--hands weak,average,good,full] [--wing 0] [--seeds 24]
+  [--whole] [--alone] [--hull 1] [--taken]`: a boss-less incursion's last wave, which the Bloom's cruiser leads, by a scripted
+  pilot: how often won, its time and pay, how long the Crescent stood, what broke it and how many it woke, for a change to
+  it or its wave (see that file); in a checkout without it, the wave as it was.
 - `node tests/tools/pieces.mjs duel|sector [--roles gunboat,frigate] [--hands average,good] [--sectors 4,8,12] [--seeds n] [--from n] [--aim middle,gun,engine] [--shares 0.7]`:
   what the pieces shot off a gunboat and a missile frigate (sim/pieces.js) do to a fight: the same fights with them and without,
   time, hull lost and pieces off a ship, for a change to a piece's share or what losing it does (see that file).
