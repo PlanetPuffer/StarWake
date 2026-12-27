@@ -201,7 +201,8 @@ const VEIL = /* glsl */ `
   vec2 seaAt = gl_FragCoord.xy / uSeaFrame;
   vec3 far = texture2D(uSeaFar, seaAt).xyz;
   vec4 sea = texture2D(uSeaLight, seaAt);
-  float d = length(vViewPosition), into = d < far.y ? 0.5 * smoothstep(far.y - (far.y - far.x) * 1.7 - 6.0, far.y, d) : 0.5 + 0.5 * smoothstep(far.y, far.y + min(far.z - far.y, 160.0) * 1.7 + 6.0, d);
+  float from = far.x - min((far.y - far.x) * 0.7 + 6.0, far.x * 0.6); // begun a little before the cloud, never at the eye where it is thin and long
+  float d = length(vViewPosition), into = d < far.y ? 0.5 * smoothstep(from, far.y, d) : 0.5 + 0.5 * smoothstep(far.y, far.y + min(far.z - far.y, 160.0) * 1.7 + 6.0, d);
   outgoingLight = mix(outgoingLight, sea.rgb / max(sea.a, 0.05), into * into * (3.0 - 2.0 * into) * sea.a);
 }`;
 
