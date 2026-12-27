@@ -23,7 +23,8 @@ export const SAID = Object.freeze({
 const seated = (boxes, skin = 0) => hullOf({ boxes: boxes.map(([x, y, z, hx, hy, hz]) => [x - MIDDLE[0], y - MIDDLE[1], z - MIDDLE[2], hx + skin, hy + skin, hz + skin]) });
 /** What shots, blasts and beams meet of it, at `sector`. */
 export const fieldHull = (sector) => seated([...STANDING, ...mountsAt(sector)], SKIN);
-const CLEAR = 13;       // no gun of its fires past one of its fighters nearer than this to the shot's way
+const BERTH = 3;        // its guns see and fire past nothing of it by less than this…
+const CLEAR = 13;       // …nor past one of its fighters nearer than this to the shot's way
 const SOON = Object.freeze([0, 0.6, 1.2, 1.8]); // …looked for so many seconds on
 
 /** What bursts as it goes, in turn: seconds after, where in its frame and how big. */
@@ -43,7 +44,7 @@ export function createAirfield({ sim, emit, ship, room, draw, packOf, pair, say,
   const full = reserveAt(sector), ways = Array.from({ length: SHEDS.length + STANDS.length }, (_, i) => wayOff(site, i)), queue = [], out = [], bursts = [], opening = SHEDS.map(() => 0); // (s each door is held open)
   const _q = new Quaternion(), _turn = new Quaternion(), _axis = new Vector3(), _at = new Vector3(), _by = new Vector3();
   let last = null, turn = 0, wait = AIRFIELD.first, scrambled = false, halved = false, down = -1;
-  const body = { id: e.id, role: 'airfield', flight: e.flight, radius: e.radius, hull: seated([...STANDING, ...mountsAt(sector)]) }, cover = { ...body, hull: seated(STANDING, 1) };
+  const body = { id: e.id, role: 'airfield', flight: e.flight, radius: e.radius, hull: seated([...STANDING, ...mountsAt(sector)]) }, cover = { ...body, hull: seated(STANDING, BERTH) };
   const field = {
     e, site, body, full, left: full, guns, ways,
     /** Whether something of it stands between `from` and `to`. */

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { Vector3 } from 'three';
 import { onWay } from '../src/gen/baseberths.js';
 import { DECK, GUNS, GUN_MOUNT, RUNWAY, gunsAt, spotAt } from '../src/gen/airfieldplan.js';
+import { shipHit } from '../src/sim/boss.js';
 import { clearSky, fieldSim, hold } from './airfieldkit.js';
 import { kill } from './groundkit.js';
 import { DT, controls } from './simkit.js';
@@ -69,7 +70,7 @@ test('no shot of theirs meets their own field or goes by one of their fighters o
         if (o.kind !== 'flak') return;
         const was = theirs.get(o);
         if (!was || was.distanceTo(o.pos) > 40) shots++;
-        else assert.ok(!field.hides(was, o.pos), 'through its own shed');
+        else assert.equal(shipHit(field.body, was, o.pos, 0, 1), null, 'through its own shed');
         now.set(o, o.pos.clone());
         for (const s of sim.enemies) if (s.alive && s.onStrip) assert.ok(s.flight.position.distanceTo(o.pos) > 8, 'by its own fighter');
       });
