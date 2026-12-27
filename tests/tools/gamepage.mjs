@@ -173,6 +173,18 @@ const RAIDERS = (far, roles = COMMON) => SPACE('belt', 4, `{
   if (pose.length < 8) throw new Error('only ' + pose.length + ' raiders');
   for (let step = 0; step < 30; step++) { for (const [e, at] of pose) { e.arrival = 0; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
 
+/** `then` (a scene) flown in the Starwake (setScene puts you back in the Wayfarer before the next). */
+const STARWAKE = (then) => `chord('KeyW'); if (sw.run.ship !== 'starwake') throw new Error('not in the Starwake'); ${then}`;
+/** You turned about after a boost, looking back down your wake at its longest from between its bands. */
+const LOOK_BACK = `{ const f = sw.sim.player.flight;
+  f.throttle = 1;
+  for (let k = 0; k < 14; k++) { sw.sim.killAllEnemies(); if (k === 8) send('keydown', 'Space'); sw.advance(0.5); }
+  send('keyup', 'Space');
+  f.quaternion.multiply(f.quaternion.clone().setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI));
+  sw.aim.reset(f.quaternion);
+  for (let k = 0; k < 45; k++) { f.throttle = 0; f.velocity.set(0, 0, 0); sw.advance(1 / 60); } // the camera comes round
+  if (!sw.sim.trail?.count) throw new Error('no wake'); }`;
+
 /** An Arsenal ahead of you with `n` of its missiles out on their way, their ribbons behind them: its cap is 24. */
 const ARSENAL = (n) => SPACE('belt', 12, `{
     const s = sw.sim, f = s.player.flight, V = f.position.constructor;
@@ -252,6 +264,8 @@ export const SCENES = {
     }`,
   raiders: RAIDERS(1),
   raidersfar: RAIDERS(4), // the same four times as far off, at fighting distance
+  starwake: STARWAKE(SPACE('belt', 1, LOOK_BACK)), // the Starwake, its wake at its longest across the view
+  starwakefight: STARWAKE(RAIDERS(1)), // …and in a full fight, to set beside `raiders`
   beasts: RAIDERS(1, ['leech', 'jelly', 'barbshell', 'rider']), // the wild animals
   odd: RAIDERS(1, ODD), // the odd ones, the parts they carry on them
   oddfar: RAIDERS(4, ODD),
@@ -762,6 +776,7 @@ export const setScene = (tab, code) => tab.evaluate(`(() => {
     send('keyup', 'Tab');
   };
   if (sw.gfx.quality !== 'high') sw.gfx.setQuality('high');
+  if (sw.run.ship === 'starwake') chord('KeyW'); // the last scene's (see STARWAKE)
   ${code}
   sw.loop.setPaused(true);
 })()`);
