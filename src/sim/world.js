@@ -53,6 +53,7 @@ import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, clas
 import { createBaseTerrain } from './baseground.js';
 import { DROPS_MOST } from './baseattack.js';
 import { tear, tornFrom } from './lander.js';
+import { tearLeg } from './stalkers.js';
 import { baseThink } from './baseships.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, FIGHT_START, createBaseFight, towerFire } from './basefight.js';
 import { FLAK_GROUND, SIEGE, baseFire, fallTo, siegeSpot } from './baseguns.js';
@@ -208,7 +209,7 @@ export const EVENT_TYPES = [
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'closeCall', 'wreckGunWakes', 'pieceOff',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
-  'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'dropshipDown', 'landerTorn', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
+  'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'dropshipDown', 'landerTorn', 'legTorn', 'stalkerCrouch', 'stalkerLeap', 'stalkerLand', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',
@@ -5548,6 +5549,10 @@ export function createSim({
     const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield);
     ship.hurtAt = sim.time;
     if (ship.lander && hitPos && r.hullDamage > 0 && !r.destroyed) tearLander(ship, hitPos, r.hullDamage, by);
+    if (ship.ai?.walker && hitPos && r.hullDamage > 0 && !r.destroyed) {
+      const torn = tearLeg(ship, hitPos, vel ?? _pieceFrom.copy(hitPos).sub(shooterPos(by, source) ?? ship.flight.position), r.hullDamage);
+      if (torn) emit({ type: 'legTorn', id: ship.id, ...torn });
+    }
     if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, vel ? _pieceFrom.copy(hitPos).sub(vel) : shooterPos(by, source), hitPos, by);
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);
