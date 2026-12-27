@@ -544,6 +544,7 @@ function route(ev, cleared, arrivals) {
     case 'decoysOut': case 'flaresOut': audio.swarm(0, heard(ev.pos)); break; // rockets leaving; flares' pops are flares'
     case 'broadsideHit': audio.broadsideHit(heard(ev.pos)); break;
     case 'coreExposed': case 'capitalDown': case 'capitalFinished': audio.section(heard(ev.pos, FULL)); break;
+    case 'cruiserDown': if (ev.design === 'crescent') audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
     case 'towerDown': audio.section(heard(ev.pos, FULL)); audio.lost(); break;
     case 'baseBlast': case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
     case 'capitalBreak': audio.capitalBreaks(heard(ev.sections[0].position, FULL)); break; // she comes apart
@@ -604,6 +605,13 @@ function route(ev, cleared, arrivals) {
     case 'riderShed': if (ev.you) audio.hitYou(false, { level: 0.6 }); break;
     case 'wakeClaim': audio.breach(0, heard(ev.pos)); break; // the Bloom claiming a wreck
     case 'wakeRise': audio.explosion(0.6, heard(ev.pos)); break;
+    case 'crescentIn': audio.crescentCalls(heard(ev.pos, FULL)); break;
+    case 'lineThrown': audio.lineThrown(heard(ev.pos)); break;
+    case 'lineHeld': audio.lineHeld(heard(ev.pos)); break;
+    case 'lineLost': audio.lineLost(heard(ev.pos, AFAR)); break;
+    case 'cradleShut': audio.cradleShut(heard(ev.pos, TELL)); break; // the seconds you have to reach its gate
+    case 'raiderOut': audio.raiderOut(heard(ev.pos, TELL)); break;
+    case 'raiderClear': audio.raiderClear(heard(ev.pos)); break;
     case 'misfire': audio.hit('armoured', 'weak', { level: 0.3 }); break; // a rider on you jammed the shot: a dull clunk where it would have fired
     case 'tractorCue': if (ev.you) audio.tell(tellSeconds(ev), heard(ev.pos, FULL)); break; // a Tether aims its tractor at you
     case 'tractor': if (ev.you) audio.hitYou(true); break; // and takes hold (the HUD's warning says how to break it)
@@ -1498,6 +1506,14 @@ function wakeAhead() {
   for (const e of wrecks) sim.wakeWreck(e);
 }
 
+/** Debug: the Bloom's cruiser jumps in from the way you face, unless one is here. */
+function callCrescentAhead() {
+  const p = sim.player;
+  if (!p.alive) return;
+  if (sim.callCrescent(forwardOf(p.flight.quaternion, new Vector3()))) hud.debug('CRESCENT INBOUND');
+  else hud.debug(sim.terrain ? 'THE CRESCENT STAYS IN SPACE' : 'THE CRESCENT IS HERE ALREADY');
+}
+
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
 function spawnBossAhead(role) {
   const p = sim.player;
@@ -1823,6 +1839,7 @@ const DEBUG_COMMANDS = {
   battle: debugBattle,
   objective: debugObjective,
   deadShip: debugDeadShip,
+  crescent: callCrescentAhead,
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),

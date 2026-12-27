@@ -2,7 +2,11 @@
 // which tests relate to a changed file, the PR's own "Not checked" and the report's length.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report } from '../scripts/check-pr-lib.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report, unpushed } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -75,4 +79,17 @@ test('a changed test whose numbers against a limit moved is named', () => {
   const other = diff('tests/b.test.js', '3', '3', '-  const at = place(4);', '+  const at = place(5);');
   const reworded = diff('tests/c.test.js', '3', '3', '-  assert.equal(n, 2);', '+  assert.equal(count, 2);');
   assert.deepEqual(movedLimits(parseDiff([moved, other, reworded].join('\n'))), ['tests/a.test.js: assert.ok(ms < 4, `took ${ms}`); -> assert.ok(ms < 9, `took ${ms}`);']);
+});
+
+test("commits in the branch's worktree that the PR's head has not are said", (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'starwake-unpushed-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const git = (...a) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'work');
+  git('commit', '-qm', 'first', '--allow-empty');
+  const head = git('rev-parse', 'HEAD');
+  assert.deepEqual(unpushed(git, 'work', head), []);
+  git('commit', '-qm', 'second', '--allow-empty');
+  assert.deepEqual(unpushed(git, 'work', head), ["NOT PUSHED: the worktree of work is 1 commit ahead of the PR's head"]);
+  assert.deepEqual(unpushed(git, 'gone', head), []);
 });

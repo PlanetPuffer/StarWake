@@ -685,6 +685,11 @@ export const BLOOM_BORDER_WEIGHT = 1.05;
  */
 export const FINALE_SCALE = 1.25;
 /**
+ * The wave the Crescent leads is this share of its size (in place of FINALE_SCALE, and of its lead): the ship's winches, its
+ * spitters and what it wakes are the rest of it, so that a boss-less incursion weighs what the bands allow.
+ */
+export const CRESCENT_WAVE = 0.7;
+/**
  * What each kill in a boss-less sector's final wave pays, as a share of its points: a normal wave's worth, so the ships
  * the final wave adds (FINALE_SCALE's extra) earn nothing more, and its lead pays as a plain ship (see world.js
  * pointsOf). The owner's choice of 2026-12-07, "Pay less for extra ships": so a boss sector pays more than a boss-less
@@ -727,11 +732,12 @@ export const FINALE_PAY = 1 / FINALE_SCALE;
  * by an elite from sector 1: one is added (withLoneElite, on a fork of its own: `eliteRng`'s, else the waves' own)
  * where the odds brought none, before the kits are drawn, so it carries one; that lead's group is marked `finale: true`
  * (it pays as a plain ship, see FINALE_PAY). With the elite twist the final wave is the elite wave, ELITE_SHARE of its
- * finale's size, every group elite and no lead. Without `finale` a plan is as ever.
+ * finale's size, every group elite and no lead. Without `finale` a plan is as ever. With `crescent` the Bloom's cruiser leads that
+ * wave (see crescent.js) in place of the elite, and it is CRESCENT_WAVE its size.
  */
 export function planWaves(rng, s, environment = null, {
   spaceWaves = null, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
-  reaverRng = null, weight = 1, veterans = 0, you, finale = false,
+  reaverRng = null, weight = 1, veterans = 0, you, finale = false, crescent = false,
 } = {}) {
   const bloom = bloomHeld(territory);
   const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies', and fuller (see below)
@@ -744,7 +750,7 @@ export function planWaves(rng, s, environment = null, {
   const lone = you === null && territory?.kind === 'border' && bloomIn(territory);
   const scale = weight * waveScale(mix, veterans, territory?.sides?.[0]) * (refill ? BLOOM_BORDER_WEIGHT : 1) * (lone ? UNALIGNED_BLOOM_BORDER : 1);
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
-  const grow = (w) => (finale && w === total - 1 ? FINALE_SCALE : 1); // the final wave's (see `finale`)
+  const grow = (w) => (w < total - 1 ? 1 : crescent ? CRESCENT_WAVE : finale ? FINALE_SCALE : 1); // the final wave's (see `finale`, `crescent`)
   const sizes = bloom
     ? bloomSizes(rng.fork('bloom sizes'), s, total, sized.bodies * (s < BORDER_FROM ? INCURSION_EARLY : 1)).map((n, w) => (grow(w) === 1 ? n : Math.max(1, Math.round(grow(w) * n))))
     : Array.from({ length: total }, (_, w) => Math.round(grow(w) * scale * waveSize(s, w)));
@@ -766,7 +772,8 @@ export function planWaves(rng, s, environment = null, {
       if (shift.secondElite > 0 && eliteRng.chance(shift.secondElite)) waves[w] = withLoneElite(eliteRng, waves[w]);
     }
   }
-  if (finale && eliteWave < 0 && !waves[total - 1].some((g) => g.lead)) { // the final wave's lead, marked as the finale's (it pays as a plain ship: see FINALE_PAY)
+  if (crescent) waves[total - 1] = waves[total - 1].map(({ lead, ...g }) => g); // it leads
+  if (finale && !crescent && eliteWave < 0 && !waves[total - 1].some((g) => g.lead)) { // the final wave's lead, marked as the finale's (it pays as a plain ship: see FINALE_PAY)
     waves[total - 1] = withLoneElite((eliteRng ?? rng).fork('finale'), waves[total - 1]).map((g) => (g.lead ? { ...g, finale: true } : g));
   }
   if (kitRng) {

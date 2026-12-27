@@ -1,5 +1,5 @@
-// Chrome for the tools that make pictures (film/film.mjs, studio/open.mjs and round.mjs), with a limit on every wait on
-// it. A Chrome on a busy machine can start and then never answer, to a new tab or to being closed, and Playwright waits
+// Chrome for the tools that make pictures and measure them (film/film.mjs, studio/open.mjs and round.mjs, shot.mjs,
+// tests/tools/gpuframe.mjs and heat.mjs), with a limit on every wait on it. A Chrome on a busy machine can start and then never answer, to a new tab or to being closed, and Playwright waits
 // for ever on most calls: here a wait that runs out ends that Chrome by its process, and the work is tried once more in a
 // fresh one. No Chrome is left behind, interrupted or not. STARWAKE_WAIT_SCALE stretches (or shortens) these limits
 // (not Playwright's own 30 s on a page's load).
@@ -34,8 +34,11 @@ function exitOnSignals() {
 }
 
 let started = 0;
-/** A headless Chrome on the GPU: `{ browser, kill(), end() }`. `end` closes it, by force if it will not. */
-export async function startChrome() {
+/**
+ * A headless Chrome, on the GPU unless `gpu` is false, with any more switches in `args`: `{ browser, kill(), end() }`.
+ * `end` closes it, by force if it will not.
+ */
+export async function startChrome({ gpu = true, args = [] } = {}) {
   exitOnSignals();
   // Playwright gives no hold on the process it starts, and does not end one that never answered its start: Node tells of
   // every child process made, and this one is known by a switch of its own, which Chrome passes over.
@@ -51,7 +54,7 @@ export async function startChrome() {
   subscribe('child_process', note);
   try {
     browser = await chromium.launch({
-      executablePath: findChrome(), args: [...chromeArgs({ gpu: true }), mark], timeout: Math.round(scaled(LIMIT.launch) * 1000),
+      executablePath: findChrome(), args: [...chromeArgs({ gpu }), ...args, mark], timeout: Math.round(scaled(LIMIT.launch) * 1000),
       handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
     });
   } catch (error) {

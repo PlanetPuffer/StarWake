@@ -1,48 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { createSim } from '../src/sim/world.js';
 import { closedBy, hurtable } from '../src/sim/targeting.js';
-import { ATTACKS, QUICKER } from '../src/sim/walkerattacks.js';
+import { ATTACKS as ALL, QUICKER } from '../src/sim/walkerattacks.js';
 import { WAKES, walkerPay } from '../src/sim/walkerfight.js';
 import { bossBar } from '../src/ui/hud.js';
 import { lies } from '../src/gen/walkergait.js';
 import { kill } from './groundkit.js';
-import { DT, controls } from './simkit.js';
+import { DT } from './simkit.js';
+import { by, far, ground, hold, strike, told } from './walkerkit.js';
 
-/** A desert at sector `number` with a siege gun on it, its fliers and ground guns cleared away unless `whole`. */
-function ground({ seed = 1, number = 8, whole = false, ...over } = {}) {
-  const sim = createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 }, surface: { biome: 'desert' }, ...over });
-  assert.ok(sim.walker, 'no walker');
-  if (!whole) for (const e of [...sim.enemies]) if (!sim.walker.has(e) && !e.required) e.alive = false;
-  sim.drainEvents();
-  return sim;
-}
-/** `seconds` of the sim, you held at `at(t)` if given (no hit moves you); every event. */
-function hold(sim, seconds, at = null, each = null) {
-  const events = [], p = sim.player.flight;
-  for (let t = 0; t < seconds; t += DT) {
-    if (at) { p.position.copy(at(t)); p.velocity.set(0, 0, 0); }
-    if (at) sim.player.dmg.hull = sim.player.dmg.hullMax;
-    sim.step(DT, controls(sim));
-    const now = sim.drainEvents();
-    events.push(...now);
-    if (each?.(now) === true) break;
-  }
-  return events;
-}
-const told = (events, what) => events.filter((e) => e.type === 'walker' && e.what === what);
-/** A place `out` from its middle, `round` from its front (radians), `up` over the ground there. */
-function by(sim, out, round = 0, up = 60) {
-  const { gait } = sim.walker, a = gait.yaw + round, x = gait.pos[0] - Math.sin(a) * out, z = gait.pos[2] - Math.cos(a) * out;
-  return new Vector3(x, sim.terrain.surfaceAt(x, z) + up, z);
-}
-/** One shot of yours, `damage`, on `part` from just off it. */
-function strike(sim, part, damage) {
-  const at = part.flight.position, out = at.clone().sub(sim.walker.body.flight.position).setY(0).normalize().multiplyScalar(part.radius + 6).add(new Vector3(0, part.radius * 0.7 + 4, 0)).add(at);
-  sim.projectiles.spawn({ pos: out, vel: at.clone().sub(out).normalize().multiplyScalar(300), damage, owner: 'player', life: 0.3, radius: 0.6 });
-}
-const far = (sim) => { const at = by(sim, 700, 0, 300); return () => at; };
+const ATTACKS = ALL.siege;
 
 test('left alone it is at its work: it fires over the horizon, never at you, and nothing you meet of it hurts', () => {
   const sim = ground();

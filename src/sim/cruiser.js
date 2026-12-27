@@ -3,7 +3,7 @@
 // keep it alive are broken. The Compact's Vigil burns down the missiles fired near it, a lamp gun a missile; the
 // Hegemony's Bombard charges for six seconds in plain sight, its lane lit, and takes one great shot at the enemy
 // capital's bar. Their small guns are their capitals' own turrets (ai.js capitalGun). A cruiser is a host of parts as a
-// capital is, with no sections, shields or doors: `flagship`, the capital it flies with, marks one. Pure of drawing: the
+// capital is, with no sections, shields or doors: `cruiser` marks one, `flagship` is the capital it flies with. Pure of drawing: the
 // world hands in what it needs, and draws from no stream but the one it is handed.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { CRUISER_OF, CRUISER_PLANS, DYING, PART_ROLES } from '../gen/cruiserplan.js';
@@ -93,7 +93,7 @@ export function createCruisers(world) {
     const hull = hullOf(plan);
     const c = {
       id: world.newId(), design: plan.design, side: cap.side, plan, hull, radius: hull.reach, palette: cap.palette,
-      alive: true, capital: true, flagship: cap, battle: true, fenced: false, // its parts are a battle capital's: who may break them, how they shoot
+      alive: true, capital: true, cruiser: true, flagship: cap, battle: true, fenced: false, // its parts are a battle capital's: who may break them, how they shoot
       cap, foe, arrival: cap.arrival, grind: 0, doors: [],
       crippled: false, core: null, shields: new Set(), silent: new Set(), fallen: new Set(), engaged: null, // as a capital's: `crippled` is its guns silent
       flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() },

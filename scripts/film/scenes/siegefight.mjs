@@ -3,41 +3,13 @@
 // how that fight looks. `--biome ice` for another ground.
 //
 //   npm run film -- siegefight <out> [--stills] [--biome ice]
-import { engage, eye, f, follow, nose, point, sim, steer, sw, tough, v, walker } from '../kit.js';
+import { engage, eye, f, follow, nose, point, sim, sw, tough, v } from '../kit.js';
+import { a, by, fly, held, lame, lift, meet, mid, stand, w } from '../walkerset.js';
 
-let w, a, knee, off = false;
-const mid = () => v(...w.gait.pos), ground = (x, z) => sim.terrain.surfaceAt(x, z);
-/** A place `out` from its middle, `round` degrees from its front, `up` over the ground there. */
-const by = (out, round, up) => { const t = w.gait.yaw + (round * Math.PI) / 180, x = w.gait.pos[0] - Math.sin(t) * out, z = w.gait.pos[2] - Math.cos(t) * out; return v(x, ground(x, z) + up, z); };
-/** `p`, at least `up` over the ground. */
-const lift = (p, up) => { p.y = Math.max(p.y, ground(p.x, p.z) + up); return p; };
-/** Your ship at rest `out`, `round` and `up` from it, its nose on it. */
-const stand = (out, round, up) => { f.position.copy(by(out, round, up)); point(mid()); f.velocity.copy(nose()).multiplyScalar(5); };
-/** On, your ship held where it is, till `done()`. */
-const held = (done, most = 90) => {
-  const at = f.position.clone(), q = f.quaternion.clone();
-  for (let t = 0; t < most; t += 1 / 60) {
-    if (done()) return;
-    f.position.copy(at); f.quaternion.copy(q); f.velocity.set(0, 0, 0);
-    sw.advance(1 / 60);
-  }
-  throw new Error(`never came: ${done}`);
-};
-/** Its knees `gone` shot out, as they go. */
-const lame = (...gone) => { for (const k of gone) { w.knees[k].alive = false; w.down(w.knees[k], 'player'); } };
-/** A siege gun, `gone` of its knees out, woken unless `works`, and your ship set against it. */
-function meet(biome, { works = false, gone = [] } = {}) {
-  walker(biome);
-  w = sim.walker; a = w.attacks; off = false;
-  for (const e of sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
-  sim.spawnTimer = Infinity;
-  if (!works) w.takes(w.core, 'player');
-  lame(...gone);
-}
-/** Straight on at `to`, the turn eased. */
-const fly = (to, ease = 0.06, throttle = 1) => { f.throttle = throttle; sw.input.fire = false; steer(to, ease); };
+let knee, off = null, line = null; // (`off`: the way off the line of the walker whose attacks `line` are)
 /** Off the red line once it has stopped, sideways and up. */
 const dodge = (to) => {
+  if (line !== a) { line = a; off = null; } // another walker's
   if (a.still() && !off) { const n = nose(); off = v(n.x * 90 + n.z * 200, 70, n.z * 90 - n.x * 200); }
   if (off) fly(f.position.clone().add(off), 0.08); else fly(to, 0.04, 0.6);
 };

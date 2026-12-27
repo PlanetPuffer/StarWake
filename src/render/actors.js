@@ -201,7 +201,7 @@ const LOOKS = {
   },
   husk(ship, mesh, t) { // the Bloom's growth on a wreck swells as it creeps over it, its veins beating faster as it nears rising
     const creep = ship.ai.creep, from = ship.claim.hulk ? HUSK_ON_HULK : HUSK_FROM;
-    mesh.scale.setScalar(from + (1 - from) * creep);
+    mesh.scale.setScalar(ship.claim.hauled ? 1e-4 : from + (1 - from) * creep); // the Crescent's hold on one is drawn with its line (crescentview.js)
     mesh.userData.setGlow(0.35 + 0.45 * creep + 0.2 * Math.sin(t * (3 + 12 * creep)));
   },
   spore(ship, mesh, t) {
@@ -377,6 +377,7 @@ export function liveCreature(entry, now, stepDt, seed, kills = 0) {
 
 const JOIN = 12;       // a kit ship's bolt joins the sim's line this far from where it left
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
+const WALKER_FLASH = Object.freeze({ gun: 26, shell: 26, cone: 18, flak: 8, salvo: 7 }); // how big a great walker's guns go off, by the event's `gun` (its turrets as any turret does)
 const MAX_LINES = 80;  // aim lines and tethers (more than eight enemies can draw), and your ability's rings: a barrier's, or a bubble on you and four wingmen
 
 const _local = new THREE.Vector3();
@@ -672,7 +673,7 @@ export function* buildActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    if (ship.role === TURRET_ROLE || ship.mount?.host.flagship) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js)
+    if (ship.role === TURRET_ROLE || ship.mount?.host.cruiser) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js, crescentview.js)
       const pose = turretPose();
       group.add(pose);
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
@@ -938,10 +939,9 @@ export function* buildActors(sim, root) {
       case 'domeBack': domes?.back(ev); break;
       case 'domeDown': domes?.down(ev); break;
       case 'walker': // a great walker's guns going off (walkerview.js draws the rest of it)
-        if (ev.what === 'horizon' || ev.gun === 'shell') effects.greatMuzzle(ev.pos, ev.way, 26);
-        else if (ev.gun === 'cone') effects.greatMuzzle(ev.pos, ev.way, 18);
+        if (WALKER_FLASH[ev.gun] && (ev.what === 'fired' || ev.what === 'horizon')) effects.greatMuzzle(ev.pos, ev.way, WALKER_FLASH[ev.gun]);
         else if (ev.what === 'fired') effects.muzzle(null, ev.pos, muzzleColor('enemy', 'pulse'));
-        else if (ev.what === 'knee') effects.explosion(ev.pos, 3.5);
+        else if (ev.what === 'knee' || ev.what === 'gun') effects.explosion(ev.pos, ev.what === 'gun' ? 2.4 : 3.5);
         break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;
       default: break;
