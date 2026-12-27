@@ -830,17 +830,25 @@ pay, its end), `src/sim/diverattacks.js` its five attacks. How an attack rests, 
 
 How it goes (`tests/tools/diverfight.mjs`; share won, the middle win's lowest shield and hull, the middle fight's seconds; pulse; its gun houses between its open vents):
 
-| Pilot, ship | Sector 5 | Sector 8 | Sector 12 |
-| --- | --- | --- | --- |
-| Average, Wayfarer, 96 fights | 83%, 42%, 95 s | 75%, 37%, 106 s | 80%, 38%, 89 s |
-| …96 others, no part of the tuning | 80%, 42%, 90 s | 77%, 34%, 100 s | 82%, 37%, 84 s |
-| Average, Gunship, 48 | 92%, 39%, 86 s | 83%, 31%, 95 s | 81%, 38%, 78 s |
-| Average, Mattock, 96 | | 40%, 31%, 65 s | |
-| Never dodges, Wayfarer, 96: dies | 98% | 99% | 99% |
-| Good, Wayfarer, 96 | 100%, 61%, 56 s | 100%, 56%, 68 s | 99%, 54%, 75 s |
-| Good, Mattock, 96 | | 93%, 47%, 57 s | |
+| Pilot, ship | Sector 5 | Sector 8 | Sector 12 | Before |
+| --- | --- | --- | --- | --- |
+| Average, Wayfarer | 79%, 36%, 105 s | 70%, 33%, 108 s | 74%, 34%, 93 s | 83, 73, 83% |
+| Good, Wayfarer | 98%, 55%, 66 s | 98%, 52%, 74 s | 95%, 48%, 80 s | 99, 99, 98% |
+| Never dodges, Wayfarer: dies | 98% | 99% | 99% | 98, 99, 99% |
+| Average, Gunship | 78%, 35%, 91 s | 68%, 34%, 90 s | 74%, 30%, 82 s | 83, 76, 85% |
+| Average, Mattock | 45%, 27%, 72 s | 34%, 28%, 69 s | 38%, 25%, 60 s | 65, 40, 53% |
+| Good, Mattock | 90%, 50%, 56 s | 80%, 42%, 60 s | 72%, 35%, 65 s | 97, 94, 90% |
+| Average, Ironclad | 35%, 23%, 64 s | 23%, 21%, 62 s | 35%, 23%, 62 s | 52, 39, 43% |
+| Good, Ironclad | 89%, 43%, 58 s | 85%, 40%, 62 s | 73%, 37%, 67 s | 96, 92, 89% |
+| Good, Wayfarer, its vents alone |  | 96%, 42%, 77 s |  |  |
 
-With the shells at 13, before that last step, the average Wayfarer won 90, 80 and 89%. The Ironclad was last flown 48 times before it: 79, 73 and 79%.
+384 fights a sector for the Wayfarer and the average Mattock at 8, 192 else, none of them part of the tuning; "before", share won in the same fights,
+is without the early dive, its missiles at 11, small guns at 5 and shells at 15.
+
+- **The good pilot loses 2 to 5 fights in a hundred, not the 5 to 10 asked for.** What would take more of them takes it from the heavy ships first: they are hit by every missile of the
+  covering salvo, light ones shake most of them off. With four missiles more in it, not six, the good pilot wins 99, 99 and 97%, the average one 86, 78 and 82%, the average Ironclad 48, 35 and 42% and Mattock 43% at 8.
+- **No warden keeps a site where it sails** (`placeWarden`, as where a great walker walks), and gunboats come as they did. Two in three of its oceans would have had one too. Flown to the last target by
+  hands that leave the warship alone (64 flights with both, 64 with it alone), the time is the same, 33 to 81 s, and the mean damage taken 3 to 27% more; but one that turns on you beside the other is two fights at once.
 
 **Its look** (`src/gen/divers/`: hull, works, and the three sides' in `index.js`; the sheet is `npm run round -- docs/mockups/diving-warship/diver.js <out>`):
 
