@@ -2124,8 +2124,10 @@ export function createSim({
   }
   if (home) placeHomeGround(groundRng);
   else if (ground) placeGround(groundRng);
+  const holdsMini = terrain && (!bare || surface.walker) && !attack; // (the encounters show asks for one on a bare ground)
+  if (holdsMini) placeDiver();
   if (terrain && !bare && !attack) placeHazards();
-  if (terrain && (!bare || surface.walker) && !attack) placeWalker(); // (the encounters show asks for one on a bare ground)
+  if (holdsMini) placeWalker();
   if (terrain && !bare && !attack && !gasWorks) placeProps();
   if (ground && !home) placeWarden(); // (among what stands there)
   if (attack) sim.groundFight = sim.baseFight = placeBaseFight();
@@ -2712,8 +2714,7 @@ export function createSim({
    */
   function placeWalker() {
     const asked = surface.walker ?? null;
-    if (asked === 'diver' || !asked && surface.biome === 'ocean') return placeDiver(asked);
-    if (overCloud || !asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
+    if (asked === 'diver' || overCloud || !asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
     const targets = sim.enemies.filter((e) => e.required).map((e) => e.flight.position);
     const side = miniSide();
     const beat = planBeat(terrain, seed, asked ? [asked] : shapesFor(seed, side, surface.biome), { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
@@ -2722,9 +2723,9 @@ export function createSim({
     sim.walker = createWalker(miniIo('walker', side, WALKER_HERE[beat.id]), beat, side);
   }
 
-  /** An ocean's diving warship (see gen/diverloop.js), by the walkers' rules, or as `asked` for on any ocean. */
-  function placeDiver(asked) {
-    if (!asked && (!ground || home || convoyPlan || bloomHeld(territory) || !hasDiver(seed, curve, surface.biome))) return;
+  /** An ocean's diving warship (see gen/diverloop.js), by the walkers' rules, or as `surface.walker` asks for one on any ocean. Placed before the hazard, whose waterspouts keep off its loop. */
+  function placeDiver() {
+    if (surface.walker !== 'diver' && (surface.walker || !ground || home || convoyPlan || bloomHeld(territory) || !hasDiver(seed, curve, surface.biome))) return;
     const loop = planLoop(terrain, seed, { start: { x: 0, z: 0 }, targets: sim.enemies.filter((e) => e.required).map((e) => e.flight.position), clear: sim.clearings });
     if (!loop) return;
     for (const p of loop.places) sim.clearings.push({ x: p.x, z: p.z, r: WALKER_CLEAR, tall: true });
