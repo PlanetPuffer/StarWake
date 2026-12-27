@@ -283,6 +283,8 @@ export const ROLE_STATS = {
   // The Crescent's (see crescent.js): a winch that throws a line, and the gate at its stern.
   linewinch: { class: 'armoured', big: true, hull: 190, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   crescent: { class: 'structure', big: true, untargeted: true, hull: 1, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // the ship itself, on no list of enemies: what your fire wears down (its plan says how much), and never locks
+  hornpeak: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // the end of a horn, its beam's; and one of its lower engines
+  sterndrive: { class: 'armoured', big: true, hull: 100, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   sterngate: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   coolant: { class: 'structure', big: true, hull: 180, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // A capital's finisher (see finisher.js): a ring's coupling, and the Bastion's forge.
@@ -2823,7 +2825,7 @@ const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
-  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD,
+  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD, hornpeak: () => HOLD, sterndrive: () => HOLD,
   devilfish: (ship, sim, dt) => devilfish(ship, sim, dt, HELM), rayhorn: () => HOLD, raywing: () => HOLD, raytail: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,

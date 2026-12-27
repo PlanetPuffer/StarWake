@@ -2,7 +2,8 @@
 // nothing merged when they do not fit, the suite fails or a PR moves on meanwhile. Nothing here reaches GitHub.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -66,13 +67,14 @@ function setup(t, files) {
     chmodSync(join(fake, 'bin', name), 0o755);
   }
   const run = (env = {}, ...args) => spawnSync('bash', [script, ...args, ...files.map((_, i) => `${i + 1}`)], { cwd: main, encoding: 'utf8', env: { ...process.env, PATH: `${join(fake, 'bin')}:${process.env.PATH}`, FAKE: fake, LAND_WAIT: '0', ...env } });
+  const start = (env = {}) => spawn('bash', [script, ...files.map((_, i) => `${i + 1}`)], { cwd: main, detached: true, stdio: 'ignore', env: { ...process.env, PATH: `${join(fake, 'bin')}:${process.env.PATH}`, FAKE: fake, LAND_WAIT: '0', ...env } });
   const log = () => git(main, 'ls-remote', 'origin', 'main') && git(join(fake, 'origin.git'), 'log', '--format=%s', 'main').split('\n');
   const tidy = () => {
     assert.ok(!existsSync(join(fake, 'StarWake-land-1-2')), 'its worktree is gone');
     assert.equal(git(main, 'branch', '--list', 'land-*'), '');
     assert.equal(git(main, 'ls-remote', '--heads', 'origin', 'land-1-2'), '');
   };
-  return { fake, main, git, run, log, tidy };
+  return { fake, main, git, run, start, log, tidy };
 }
 const TWO = [['b.txt', 'one\n'], ['c.txt', 'two\n']];
 
@@ -128,6 +130,21 @@ for (const [what, files, env, message, log = ['first']] of [
     assert.deepEqual(s.log(), log);
     if (env.FAKE_QUICK) assert.ok(!existsSync(join(s.fake, 'tested')), 'the suite was not asked for');
     s.tidy();
+  });
+}
+
+for (const [signal, group] of [['SIGTERM', false], ['SIGTERM', true], ['SIGINT', true], ['SIGHUP', false]]) {
+  test(`land stopped by ${signal}${group ? ', sent to all it runs too,' : ''} stops the suite and tidies its worktree and its branches away, here and on GitHub`, { skip }, async (t) => {
+    const f = setup(t, TWO), at = join(f.fake, 'at');
+    const land = f.start({ FAKE_DURING: 'echo $$ > "$FAKE/draft" && mv "$FAKE/draft" "$FAKE/at"; for _ in $(seq 300); do sleep 0.1; done' });
+    while (!existsSync(at) && land.exitCode === null) await new Promise((ok) => setTimeout(ok, 50));
+    const ended = once(land, 'exit');
+    process.kill(group ? -land.pid : land.pid, signal);
+    const [code] = await ended;
+    assert.ok(code > 128, `exit ${code}`);
+    f.tidy();
+    assert.throws(() => process.kill(Number(readFileSync(at, 'utf8')), 0), 'the suite is stopped');
+    assert.deepEqual(f.log(), ['first']);
   });
 }
 
