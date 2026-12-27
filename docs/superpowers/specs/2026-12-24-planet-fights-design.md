@@ -747,3 +747,24 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
   may not end it; not tried. These hands almost never fight a warden, so it fires for as long as they are near.
 - **Sites:** `sitefight`, 144 flights a sector, at 4 a bolt: sector 5 cleared in 301 then 297 s with 687 then 686 taken; sector 8 in 340 then 341 s
   with 1,048 then 1,042.
+
+## Built: more over the gas giant, and its guards
+
+The owner, on its film: a few more things floating, and the Organ's Forks and Anvils as a defence there too.
+
+- **What floats** (`src/gen/gasfloats.js`; drawn in `src/gen/shipkit/gasfloats.js`, in the works' paint; 10 to 16 a planet): up to five way buoys, three
+  sounding balloons, four gas barges in a line, two flare towers, one loading station, one spent works. The barges go round by a works, the station
+  and another works at 13 a second at most, and stop ten seconds at each; about one planet in a hundred has no room for their way, and none.
+- **What each is for:** buoys mark the lanes, balloons listen to the weather, barges carry the gas the works draw, towers burn off what is over,
+  the spent works is cover. All are solid (`sim.solidHulls`), so shots stop on them and ships steer round. None stands by a works or in more than 2% of the lines to a target.
+- **Shot down** (`sim/gasfloats.js`): buoy 40 hull and 50 points, balloon 25 and 75, barge 90 and 100, its blast 45 within 55. They are structures, so every
+  weapon finds them; only your side's fire hurts them. They fall burning into the cloud in under nine seconds, solid no more.
+- **Lightning** strikes clear of the great ones that stand. Nothing arrives, and no gate opens, in any of them or on the barges' way.
+- **The guards** (`src/sim/worksguard.js`): a rack of a Fork, an Anvil and a Fork under every works' stern. Every other group of fliers is one guard off
+  the rack nearest you, while any hang. The first works hit lets go its whole rack at once, each in place of a later group, so as many come in all.
+- **An Anvil** stands about 205 out from its works toward whoever it is on, and moves to its next standing works when its own has no target left. **A Fork** flies rounds from
+  works to works, up to 24 seconds, till somebody comes within 420 or a works is hit; then it attacks as in the Organ's bay.
+- **Whom they go for:** whoever hurt their works or a guard of it in the last 6 seconds, you or a squadmate; else as a strafer chooses.
+- **The Organ's own** are as they were: `simtrace organ`, three fights of 150 seconds, the same to the last bit; so are the seven other planets.
+- **Field guide:** Guards is a new kind of its own (Fork, Anvil); the three that fall are under Ground.
+- **Cost:** `gpuframe`, best of 14, High: 8.3 to 8.4 ms, 8.0 to 8.2 and 8.4 to 8.6, before and after, from high, low and in the billows; in a fight 8.5 to 8.6.

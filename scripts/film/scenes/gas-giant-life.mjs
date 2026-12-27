@@ -35,27 +35,28 @@ export const SCENES = {
     eye: () => { const n = v(0, 0, -1).applyQuaternion(it.quaternion); return it.position.clone().addScaledVector(n, 130).add(v(n.z * 80, 55, -n.x * 80)); }, at: () => it.position.clone().add(v(0, 4, 0)), hud: false },
   tower: by('Flare towers burn off what the works let go', 4, 'flaretower', 330, 20, 95, 45),
   spent: by('A works that is spent: cover, and nobody home', 5, 'spentworks', 340, 70, 10, 60),
-  racks: { words: 'Hit a works, and its guards ride down off their rack', seconds: 7,
+  racks: { words: 'Hit a works, and its guards ride down off their rack', seconds: 6,
     set() {
       calm(); works();
       start(out(-60, 160, -420), w.flight.position, 30);
       seat = out(-34, -34, 142);
       w.hurt.by = sim.player.id;
     },
-    fly(u) { f.throttle = 0.1; steer(w.flight.position, 0.1); if (u > 0.22 && w.hurt.at < 0) { w.hurt.at = sim.time; } },
-    eye: () => seat, at: () => { const up = guards('anvil').concat(guards('fork')); return out(0, -38, 80).lerp(up.length ? up[0].flight.position : out(0, -38, 80), 0.35); }, rigid: true, hud: false },
-  anvil: { words: 'An Anvil stands between its works and you', seconds: 8, seat: true,
+    fly(u) { f.throttle = 0.1; steer(w.flight.position, 0.1); if (u > 0.3 && w.hurt.at < 0) { w.hurt.at = sim.time; } },
+    eye: () => seat, at: () => { const up = guards('anvil').concat(guards('fork')); return out(0, -38, 80).lerp(up.length ? up[0].flight.position : out(0, -38, 80), 0.18); }, rigid: true, hud: false },
+  anvil: { words: 'An Anvil stands between its works and you', seconds: 8,
     set() {
       calm(); works(); w.hurt.by = sim.player.id; w.hurt.at = sim.time;
       const at = out(-520, 60, -330);
       start(at, w.flight.position, 20);
-      for (let k = 0; k < 300; k++) { f.position.copy(at); sw.advance(1 / 30); for (const e of guards('fork')) e.flight.position.y = Math.max(e.flight.position.y, 60); }
+      for (let k = 0; k < 800; k++) { f.position.copy(at); sw.advance(1 / 30); for (const e of guards('fork')) e.flight.position.y = Math.max(e.flight.position.y, 60); }
       it = guards('anvil')[0];
       const p = it.flight.position, off = at.clone().sub(w.flight.position).setLength(120);
-      start(p.clone().add(off).add(v(0, 15, 0)), p, 10);
+      start(p.clone().add(off).add(v(0, 24, 0)), p, 5);
       it.dmg.hull = it.dmg.hullMax *= 1.6;
     },
-    fly() { if (it?.alive) { engage(it); f.throttle = 0; } else { sw.input.fire = false; f.throttle = 0.6; steer(w.flight.position.clone().add(v(0, 60, 0)), 0.05); } } },
+    fly() { if (it?.alive) { engage(it); f.throttle = 0; } else { sw.input.fire = false; f.throttle = 0.6; steer(w.flight.position.clone().add(v(0, 60, 0)), 0.05); } },
+    eye: () => { const p = it.flight.position, o = f.position.clone().sub(p).setLength(24); return f.position.clone().add(o).add(v(-o.z * 0.35, 9, o.x * 0.35)); }, at: () => it.flight.position.clone().add(v(0, -6, 0)), rigid: true, fov: 42 },
   forks: { words: 'Forks fly rounds between the works, and dive past you', seconds: 7, seat: true,
     set() {
       calm(); works(); w.hurt.by = sim.player.id; w.hurt.at = sim.time;
