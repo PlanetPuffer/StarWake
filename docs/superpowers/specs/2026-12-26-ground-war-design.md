@@ -1,13 +1,27 @@
 # The ground war
 
 2026-12-26. Design only: nothing in the game changes with this document, and nothing is built before the owner says yes. The pictures are the
-game's own renderer, models and ground (as it is, not yet eased), with rough models of what is new: `docs/mockups/ground-war/ground-war.jpg`, drawn by `draw.mjs` beside it. Each choice is marked *(Owner)* (said by the owner), *(Ruling)*
+game's own renderer, models and ground, with models of what is new, all in `docs/mockups/ground-war/`: `front.jpg` (the front line from the seat) and `vehicles.jpg`, both the second round, by `draw.mjs`; `ground-war.jpg` is the first round, and its walker yard still stands. Each choice is marked *(Owner)* (said by the owner), *(Ruling)*
 (follows from their earlier words or from the code) or *(Proposal)* (mine, open until the owner has seen it).
 
 *(Owner)* "Another thing we wanna spec up is why we have walkers on these planets. They seem rather out of place now that I'm thinking about it. Can
 we have some kind of ground war? And that's where we can place in all the new ground units maybe new ones as well and have the walkers there?" Then:
 "Yeah we can have both siege + frontline right? ... Technically a siege is just frontline with buildings that needs to be destroyed right? We can have
 defensive role and offensive role. And also a walker yard too with some ground defenses that is anti air."
+
+**The second round, the same day** *(Owner, all of it)*. "Start speccing out the ground war/siege, as well as new ground vehicles: rocket vehicles, shield vehicle (not a dome), yes to
+command crawler. Have some other tanks that carry variety of weapons (or should we design a central platform that can carry a variety of different weapons?) these ground forces can also
+apply to defending Cairn. We can technically reuse the cairn fight too right?" On a lost defence: "Yeah cost more pay." On the first pictures: "the direction is correct, but it feels less
+war like? Doesn't feel busy or chaotic. The siege: defenses and town looks very simplistic in a bad way. Walker yard is good from what I can see rn." And: "Ground war also have stuff going on in
+the air, just FYI." And: "we need to ensure the command ship is properly guarded - it should have a few defenses such as flares."
+
+| Decided | By whom |
+|---|---|
+| A central platform with a ring that takes any weapon (section 7) | asked by the owner, my answer, open until they have seen it |
+| A lost defence costs pay and nothing else (section 9) | Owner; the sum is mine |
+| Attack battles on two of three rival sectors that can hold one; no boss and one space wave at most there; a wrecked yard takes the walker out of that navy's next battle | mine, told to the owner, not objected to |
+| Cairn's fight is reused, one system for both (section 12); your own ground forces at Cairn (section 13) | Owner; the how is mine |
+| The town and its defences drawn anew | Owner; **not done yet: section 5 is the first round's**, see its head |
 
 ## 1. The whole of it
 
@@ -16,7 +30,7 @@ defensive role and offensive role. And also a walker yard too with some ground d
 - **Front line:** the five places are posts (a gun, a bunker, a mast). **Siege:** the same strip, but the two places at one end are a wall and a town.
 - **Your role** follows from whose space it is: you attack in theirs, defend in yours, and in open space both sides push. *(Owner: both roles.)*
 - **Left alone, your army loses.** Any ship and any gun can turn it, in any order, by bombing or by helping the army. *(Ruling: never force one way.)*
-  Fighting only the fliers helps, and wins about half the time.
+  The air is a full part of it: whoever fights only there can win too (section 3b).
 - **A walker leads an army, or sleeps in a walker yard, and stands nowhere else.** *(Owner)*
 - **The walker yard** is a place of its own: no armies, a factory ringed with anti-air guns.
 
@@ -62,7 +76,7 @@ The mast stands 40 beside the middle lane, the bunker and the gun between the ou
   The mast's lamp goes dark, then lights in the new colour. A place taken gets no new guns: whoever's vehicles stand there hold it, so it can be taken back.
 - **The enemy is always the rival navy**, in open space too, where the code would send rogues (`raiderSide`): a battle sets whose raiders, guns and dropships the sector has.
 - **A squad is three vehicles**, two of them tanks. Each side starts with two squads on the ground. A new one sets out when fewer than six of its
-  vehicles are left, at least 30 seconds after the last. **At most 8 vehicles a side drive at once.**
+  vehicles are left, at least 20 seconds after the last. **At most 12 vehicles a side drive at once**, a heavy one counted as two.
 - **They come** up their own lanes at twice their speed (18) up to their own line, then at 9 as today: 33 seconds from one place to the next. From sector 5 every third squad
   of the enemy's comes by dropship to their place behind the line: a target worth leaving the line for.
 - **Whom they shoot:** a tank the nearest vehicle or stand ahead of it; a siege gun stands, bunkers and walls; an enemy flak tank you, one time in four a squadmate (`markFor`); your own flak tanks the fliers. One hit by you turns its
@@ -91,16 +105,63 @@ The mast stands 40 beside the middle lane, the bunker and the gun between the ou
 | Hit their tanks | your army finishes them, and yours live to take the post |
 | Shoot down a dropship before it lands | its three vehicles with it |
 | Take their walker's knees and core (section 6) | their army falls back one place |
-| Break the command crawler (section 7) | two of their squads never set out |
-| Fight off the fliers | your own vehicles are not bombed |
-
-**The fliers** are the enemy's as on any planet of theirs (`roleMix` with their side: no creatures), a group every 20 to 30 seconds, 6 at once at the
-most. Every other group makes for your vehicles and posts first and drops shells on them (Cairn's `RAIDS`), and turns on you when you hit it; the rest come
-for you and your wing. No fliers of yours but your wing: a sky full of friends would win it for you.
+| Break the command crawler (section 7c) | two of their squads never set out |
+| Win the air, a lot of theirs at a time (section 3b) | your own vehicles are not bombed, and your side's bombers come for their foremost post |
 
 **Your wing** *(Ruling: "your squad matters", and sitting out must not pay)*. Today wingmen leave everything on the ground alone (`wing.js` `fair`). In a
 battle they fight fliers first, and with none near they go for a vehicle or stand you have hit in the last 8 seconds. Their hits do not mark it for the
 army. They are shot at by all that shoots at you. A pilot who sits out loses with a full wing (section 10).
+
+## 3b. The air over it
+
+*(Owner: "Ground war also have stuff going on in the air".)* It replaces the first round's six fliers and "no fliers of yours but your wing". Three layers, so that a pilot can choose:
+
+| Layer | Who is there | What they do |
+|---|---|---|
+| **Low**, 20 to 80 up | strafers and rammers of both sides, dropships as they land | bomb and strafe the other side's vehicles and stands |
+| **The fight for it**, 80 to 200 | darts, strafers, minelayers, drones, both sides; the flak's bursts | dogfights; theirs come for you and your wing, yours for whoever bombs your armour |
+| **High**, 200 to 400 | gunboats, missile frigates, snipers; from 8 the Aegis or the Tether | slow, few, heavy: they shell the line and must be climbed for |
+
+- **Theirs: 8 at once that truly fight**, a lot every 16 to 24 seconds, as at Cairn, drawn from the same roster (`roleMix` with their side: every raider the navy has at that sector, no creatures;
+  `WAVE_CAP` holds the big ones to one or two). One lot in two makes for your vehicles and posts with Cairn's `RAIDS`, and turns on you when you hit it. The rest come for you, one in four for a squadmate (`markFor`).
+- **Yours: 4 of your navy's own, besides your wing**, that truly fight: two darts, a strafer and, from sector 5, a gunboat. One shot down is replaced after 25 seconds, six in all. They have the mind of Cairn's
+  ships (`baseThink`: the nearest that flies, never two on one while others are free) and fire at 0.5 of a wingman's.
+- **They never win it for you.** What they do to a flier or vehicle you have not hit is 0.15 of a full hit, as the army's (section 3), so left alone they hold the sky for a minute and a half and then lose it. A test holds it (section 10).
+- **Winning the air wins ground.** Every second lot of theirs that is gone with you or your wing having shot down half of it brings **a bombing run of yours**: two strafers come in low from behind you and
+  lay a stick of shells on the foremost stand that is theirs, enough for a gun or a bunker and a half. They can be shot down on the way. So a pilot who never touches the ground still moves the line. *(Proposal)*
+- **Dropships** come with two darts each from sector 5. **Whoever is shot down falls**: burning, on a long curve, and hits the ground with a spout of earth (`fallen.js` has the rest). It hurts nobody.
+- **Flak and missiles go up from both sides**, but only the enemy's can hurt you: yours is blue and passes you by. Their flak bursts are black with an orange heart, yours grey with a blue one.
+- **Only drawn:** fights far off, past the edge of the ground that can be flown over (`farwar.js` stands there now): eight pairs of specks that turn about each other in one draw. None is drawn anywhere you could fly to.
+
+## 3c. What makes it a war
+
+*(Owner: "less war like? Doesn't feel busy or chaotic".)* The first picture had fifteen vehicles far apart on clean sand, all driving one way, five bursts and nothing in the air. What was missing, and what each costs:
+
+| | How much of it | True or drawn | Drawn as |
+|---|---|---|---|
+| **Vehicles in knots**, not rows: squads leave their lanes by up to 14 and stand askew, turrets their own way; one in five backs off when hurt under half, guns still on them | 24 at once | true | as at Cairn |
+| **Torn ground**: some seventy craters, two trench lines a side, ruts, black earth where the line has been | the whole strip | true: it is the land itself, dug as it is made (`battlefield.js`) | nothing more: one more colour in the ground's own mesh |
+| **Tank traps, wire, stakes, burnt posts** | about 300 pieces | only drawn, off the lanes | one draw |
+| **Wrecks of days before**, black, on their sides, half in craters | 10 | only drawn, off the lanes | one draw a kind (three) |
+| **Wrecks of this hour**, burning a minute | 12 at once | what was shot | as built (`fallen.js`) |
+| **Shells going in all along the line**: earth thrown up 30 to 60 high, some as black fire | 12 at once, one every 0.3 seconds, never within 60 of you | only drawn; the armies' own hits are true and look the same | one draw, moved by its shader |
+| **Smoke**: 6 columns at the strip, 6 beyond it, 4 low banks that drift | 16 | only drawn | one draw each kind |
+| **Fire across the line**: in bursts of three, from a muzzle to a hit, both ways, at the heights of whoever shoots | what the 24 and the stands fire | true | as built |
+| **More of it beside and beyond**: bursts of tracer that cross out over the hills at either side | 6 streams | only drawn, never nearer than 250 to the strip | in the draw of the far war |
+| **Lights on smoke trails** that hang and sink | 3 | only drawn | in the draw of the shells |
+| **Great guns in the haze**, a flash, then the rumble by its distance | 5 places | only drawn | in the far war's |
+
+- **Things happen without you**, on the battle's own draw, one in 15 to 30 seconds: a push that breaks (a squad of either side turns back), a post hit by the great guns (a quarter of its hull), a column caught on the road (one of three gone), a flier
+  brought down by flak. Both sides alike, so they tip nothing; the harness holds that (section 10).
+- **It still reads.** What is only drawn is brown, black and grey, or far off; **nothing that is only drawn is orange or blue within the strip.** What can hit you is the brightest thing there is. Each vehicle's lit
+  panel (section 10) stays free of smoke: columns stand off the lanes. The middle of the screen has no words. Fire comes in bursts with gaps: a fresh pair of eyes on the first try of the new picture called even lines of dashes "strings of fairy lights".
+- **Nothing is arranged** *(Owner, on another film: "organized rings of vehicles flying around? It looks very weird")*. Traps, craters, wrecks and columns are strewn with a chance, no two gaps alike; no two spouts side by side are the same drawing.
+- **Sounds:** a rolling floor of guns, near and far apart; shells coming over, louder the nearer; the crack of tank guns; engines in the dust; now and then a second of nothing.
+
+**What it costs.** The picture's scene, whole, drawn on this Mac at 1,728 by 1,000, ratio 2, High: **8.9 ms from 150 up and 9.9 from 60**, with 24 vehicles, 26 ships, the crawler, all the smoke and earth. Without the smoke, fire, torn ground and shots it
+is 6.7 to 6.9. (30 frames each, the machine busy with other work, each puff a draw of its own; no HUD and no walker, which adds up to 0.6.) So **expect 9.5 to 10.5 of the 12**, not the 8 to 9 of the first round, and aim for 10: the owner's Mac runs hot.
+The first PR with two armies measures it before anything is built on it. **If it is more, this goes, in this order:** the smoke banks; the lights on trails; half the shells going in; the six columns beyond; then 12 vehicles a side to 10. Never the
+torn ground, the wrecks or the fliers: they cost little and carry it.
 
 ## 4. The front line, by the minute
 
@@ -119,6 +180,9 @@ A Compact pilot, sector 5, the desert, in Hegemony space: attack, with a walker.
 | 5:00 | The last mast goes blue. Their guns are quiet, smoke stands along the whole valley | "That's the line. It's ours." | The gate is open |
 
 ## 5. The siege
+
+**Still the first round's.** *(Owner: "defenses and town looks very simplistic in a bad way".)* The town, its wall and what stands before them are to be designed and drawn anew: an outer line of trenches, traps and bunkers, a wall with depth and bastions, gun
+towers, a gatehouse, an inner keep; streets, houses on terraces, a hall that is a landmark, works, stores, damage that shows. The rules below hold until then, but for what the richer town changes: which buildings count, what is only there to be seen, what stops shots.
 
 **The enemy's town** *(attack)*. Places 1 to 3 are posts. Place 4 is **the wall**: five sections across the strip, 96 long and 18 high, the gate in the middle one, and two more back along each side; two flak guns and a field gun
 stand on it. Place 5 is **the town**: a hall, a barracks, a depot and a fuel store, a missile battery, and a dome (reach 150) over them all. Its shield generator stands behind the town, outside the dome, as a city's does.
@@ -162,7 +226,7 @@ people in it: each has 700 hull.
 ## 6. The walkers
 
 **Today** a walker stands on one planet in seven from sector 5 (the design said one in three; measured over 9,000 runs, about 0.1 a run), and shells something nobody can see.
-From the battle's third step it stands only in a battle or a yard. That makes them about **half as common again as now**, and every one has a reason.
+From the sixth step of section 14 it stands only in a battle or a yard. That makes them about **half as common again as now**, and every one has a reason.
 
 - **When it comes:** you attack, and it walks out of the haze beside place 5 as you take their second place; you defend, and it sets out with their third squad; both push, with their fourth. It walks its own way at the edge of the strip and
   stops 150 behind the first of their tanks. It is one of three as now: the siege gun mostly the Hegemony's, the gantry mostly the Compact's, the keep the rest.
@@ -181,26 +245,81 @@ From the battle's third step it stands only in a battle or a yard. That makes th
 
 ## 7. The units
 
-**There already**, all in both navies' models: tank, siege gun, flak tank, stalker, dropship, flak gun, field gun, missile battery, shield generator, smoke gun, repair rig, rocket
-carrier. Most come as they are. Two need work: **the stalker is a model that nothing drives yet**, and the rocket carrier drives about its own site, so an army's keeps its pods and its fire and drives as the other vehicles do.
+### 7a. One platform a navy, and a ring on it
 
-| | What it is for | What it does to a pilot | How you know it from the air | From |
+*(Owner: "should we design a central platform that can carry a variety of different weapons?")* **Yes, and half of it is there:** each navy's tank, siege gun and flak tank already share one hull (`body` in
+`breakers.js` and `lances.js`). What is new is to say so in the code, a ring on it that takes any mount, and a second, heavy hull.
+
+| | Hegemony | Compact | Carries |
+|---|---|---|---|
+| **Light** (as chosen: D and E) | four track pods, a ram; 17 long, 11 wide | a blade between two outriggers, hovers; 17 long, 10 wide | cannon, quick guns, siege gun, rocket rack |
+| **Heavy**, new | six pods, a plough, an engine house with four stacks, a light gun; 28 long, 13 wide; 330 hull, speed 6 | two great blades joined over open air, tall fins; 27 long, 16 wide; the same numbers | great rockets, arc gun, the shield |
+
+- **What it gives:** a new weapon is one part and one row of numbers, for the battle, for Cairn's attackers and for what you buy. Each navy's vehicles look like a family. Wrecks, dust, damage, driving and hitting are done once a hull.
+- **What it costs:** sameness, and it is not free: a mount is still drawn twice, once a navy. So **a mount must change the outline, not only the gun**: from 150 up one is a slab stood on edge, one two rockets as long as the hull, one a fork, one two arms with a wall of
+  light between them. It must also move in a way of its own, and flash in one. If two cannot be told apart at 150 up in the film, one goes.
+- **In a dropship** a heavy one takes two of the three places. The Hegemony's hold is 17 by 13 by 54 and the Compact's deck 38 by 25, so a heavy and a light one fit either: the Compact's stands across it. A squad with a heavy one is one heavy and one light.
+
+### 7b. What stands on the ring
+
+| Mount, hull, from | On the ground | To a pilot | You see it coming | What beats it |
 |---|---|---|---|---|
-| **Tank** | takes places | light gun within 250 | in pairs, dust | 3 |
-| **Siege gun** | breaks bunkers, walls, buildings | nothing | stands still behind the line; a slow glowing arc | 3 |
-| **Flak tank** | keeps you off | flak within 450 | its bursts | 3 |
-| **Stalker**, alone in a dropship, in place of a squad's | leaps a wall, goes for the hall | light gun | walks; jets | siege, 6 |
-| **Rocket carrier** (in the game since 26 December's defences) | the same truck, driving with a squad in the siege gun's place | twelve rockets in three lanes | three smoke trails | 6 |
-| **Bunker**, new | holds a post: a low dome with a gun slit, 260 hull | two light guns within 300, one side only: its slit | sits by the mast, its slit lit | 3 |
-| **Shield truck**, new | a dome of 45 over the vehicles near it | nothing of its own | a pale bubble that moves | 7 |
-| **Command crawler**, new | one a side, by its last place but one. With it broken two of their squads never set out | flak, and two light guns | three times a tank's size, tall aerials, a ring of light that beats | 8 |
+| **Cannon**, light, 3 | takes places; as built | its light gun, within 250 | in twos, dust | anything |
+| **Quick guns** (the flak tank), light, 3 | nothing | six bursts within 450, then a rest | its guns turn to you; black bursts walk up to you | the rest between; low and close, it turns slowly |
+| **Siege gun**, light, 3 | breaks bunkers, walls, buildings, from 420 off | nothing | stands still on its legs; coils light one by one; a slow glowing arc | it cannot run: 2 seconds to pack up; its shells can be shot down |
+| **Rocket rack**, light, 6 | twelve rockets in a ripple over 2.4 seconds on 60 of ground, every 14 seconds | the same, at you, if you are within 350 and have hit it: three lanes, as the rocket carrier's | the slab stands up over the stern, a second; smoke | cross the lanes; hit it as it stands up, or empty: 8 seconds with nothing |
+| **Great rockets**, heavy, 7 | two; each 160 to all within 35: a post's gun and bunker, a wall section, a knot of tanks. Then 40 seconds to load | none, unless you have done it 60 of damage: then the second is for you. It turns slowly (0.6 a second) and flies 130 | the rails rise for 4 seconds, lamps running up them, steam; then a column of smoke | **shoot the rockets on their rails** (60 hull): they blow and take all within 45 with them. In the air: 30 hull, or turn inside it, or your flares |
+| **Arc gun**, heavy, 8 | 45 to one, and it jumps to two more within 45 of it, at half: it breaks up a knot | the same within 160: at you, and from you to a squadmate near you | the horns fill with light for 1.5 seconds, a rising whine | stay over 160; keep your wing apart; its coils stand open on its back, hit twice as hard |
+| **The shield**, heavy, 5 | see below | nothing | a wall of light | |
 
-- **I would keep these three new ones**, and put the rocket carrier in the armies. A rocket truck of its own would be the second truck in the game that does that.
-- **A squad's third vehicle**, in turn: siege gun, flak tank, then from their sectors rocket carrier and shield truck. Never two domes at once.
-- **The shield truck's dome never blocks for long:** it bursts at 100 of damage (a city's at 300) and nothing leaks away between hits, so any gun bursts it, for 10 seconds. It stops shots only: ships pass through it, or it would push you about as it drives. Its truck has a tank's hull and no gun.
-- **The crawler** drives in with the first squads as far as the last place but one, and stays there.
-- **Left out:** soldiers (from 60 up a man is a pixel), scout cars and mine layers (too small to matter to a pilot), a bridge layer (there is nothing to bridge), an anti-air missile truck (the flak tank has
-  the job, and the battery the missiles), a tunnel machine (nothing to see until it is too late). The repair rig stays a post's, not an army's: it undoes what you do.
+- **Quick guns against you are the flak tank's own**: the Hegemony's has two seven-barrelled ones, the Compact's two hands of five. A second such mount would not be noticed from the seat.
+- **What today's become:** the tank, siege gun and flak tank are the light hull's first three mounts, not a line of their looks changed. **The rocket carrier stays at its sites**, its truck and its driving with it; the rack fires by the same rule, taken out of `groundcrew.js` once and used by both.
+  **The stalker stays as it is**: it walks and leaps, that is its point; a ring on it would make it a tank with legs.
+- **Left out**, and why: a **mortar** (the siege gun's arc is one), a **mine thrower** (minelayers do it in the air, and mines on the ground nobody in the air would see), a **heavy cannon** (a larger tank, not a different one), a **beam** (the gantry walker's), and as in the first round soldiers, scout cars, a bridge layer, a tunnel machine.
+
+**The shield vehicle.** *(Owner: "not a dome".)* Three ways, drawn on the heavy hull:
+
+| | | For | Against |
+|---|---|---|---|
+| **A. A wall of light** *(my pick)* | two arms swing out ahead and hold up an upright sheet, 60 wide and 30 high, 16 before it; tanks shelter behind | seen at once from any height, and says by itself what to do: come from the side, from behind or from above. It moves the battle: your army cannot shoot through it, you can go round | from high up it hardly hinders you at all |
+| B. Linked shields | three beams to three vehicles near it, whose shields halve what they take while it lives | the same from every side | shield drones do this in the air already, and it asks for one order: the truck first |
+| C. Thrown plates | four plates fly up to where shots come from | lively | from the seat one cannot say why a shot did nothing |
+
+- **A's numbers:** the sheet stops shots, missiles and shells that come at its front, below its top; ships and whatever comes from behind go through. It bursts at 140 of damage in all, from you or your army, for 10 seconds, then stands again; nothing leaks back between hits. So any gun opens it, and none has to.
+  A tank 30 behind its truck: from 60 up and 150 off your shots meet the wall; from 100 up at the same distance they go over it. That is the whole of the lesson. At most one a side.
+- **What it is in the code:** `fireStop` in `world.js` asks `domes.js` alone today. A flat, moving stop is a second kind of the same thing (a place, a facing, a width, a height), which bursts by the same rule: not a dome with exceptions.
+
+**The bunker** stays as in the first round: a low dome of concrete with a lit gun slit, 260 hull, two light guns within 300 to one side only.
+
+**A squad's third**, in turn: siege gun, flak tank, then from their sectors rocket rack, shield, great rockets, arc gun; the last three come with one tank instead of two.
+
+### 7c. The command crawler
+
+*(Owner: "yes to command crawler"; "we need to ensure the command ship is properly guarded - it should have a few defenses such as flares". Read as this crawler: they may say otherwise.)* One a side, from sector 8: three times a tank's length,
+a mast with two rings of light that beat. It drives in with the first squads to the last place but one and stays. It is **a fight of its own, a choice, never needed**.
+
+| Its part | What it does | Shot off, |
+|---|---|---|
+| **Two flare racks**, one a flank, 120 hull | **six flares** as soon as **two** missiles are on their way to it and one is within 220, from the side they come from. Each burns 2.5 seconds and sets off a missile that passes within 16. Then **12 seconds** before the next | that flank throws none |
+| **Two quick guns** by the bridge, 90 | at missiles within 120, one each 0.6 seconds; with none, at ships within 200 | missiles and close passes come in on that side |
+| **The flak gun** on its deck, 200 | flak within 450 | nothing over the deck |
+| **Smoke**, once, at half its hull | a cloud of 40 for 8 seconds: whoever is outside loses its lock on it, and it on them (`smoke.js`) | |
+| **The crawler**, 1,200 | calls the squads | **two of its side's squads never set out**, and its flak tanks and racks fire a third slower: nobody spots for them |
+
+- **Its guard:** a shield vehicle that turns its wall to whoever hits it (it takes 3 seconds to come round), a flak tank, and two tanks that stay within 90 of it. They are of the twelve. The first time it loses a quarter of its hull, and each 40 seconds after, one lot of the fliers that is due comes to it instead of the line.
+- **Every weapon has an answer to give**, and none must be bought:
+
+| | What stands in its way | How it gets there |
+|---|---|---|
+| Guns | the wall, from one side | round it or over it; take the quick guns first, or stay 200 off |
+| Missiles | flares, quick guns | a second salvo within 12 seconds; more than six at once; a rack shot off; or fire within 100, too near for the flares |
+| Bombs and mines | the flak, as you come over | the wall has no roof; along its length, from the stern |
+| Beams | the wall | nothing stops them but that, and it bursts |
+
+- **The flares are the game's own**: `capitalflares.js` throws a capital's when three missiles come, four times a battle, 25 seconds apart. What throws, from which racks and by what numbers are handed in; the rest is the same code, picture and sound. The crawler's have no last throw, as a battle is longer.
+- **It pays** as eight tanks do in the shared half, a part shot off as half a tank.
+- **Yours** *(Ruling: "the same holds for your own side's crawler")*: the same parts and guard. From sector 8 one lot of theirs in three, and their great rockets, go for it. Alone it holds for **at least 90 seconds** and then falls; the comms say so twice, at half and at a quarter
+  ("The crawler's taking hits. We could use you back there."). Lost, two of your squads never set out. In a defence it stands before the town.
 
 ## 8. The walker yard
 
@@ -211,7 +330,7 @@ carrier. Most come as they are. Two need work: **the stalker is a model that not
 | **To break: two halls, two cranes** | halls 500 hull, 90 long; cranes 220, 110 high, a half-built walker hanging between them (it falls when a crane does) |
 | Fuel, in two rows | not needed; each blast does 200 within 60, and one stands by each hall |
 | Anti-air, in a ring 230 to 300 out | three flak guns and two missile batteries (four and two from 10) |
-| Two flak tanks | on patrol round the ring, on lanes |
+| Two flak tanks, from 6 a rocket rack | on patrol round the ring, on lanes |
 | A radar | see below |
 | One finished walker, asleep | kneeling between the halls, its lamps out |
 
@@ -235,11 +354,11 @@ carrier. Most come as they are. Two need work: **the stalker is a model that not
 | | Its share | Battles a run of 4 to 10 sectors | A run of 8 to 14 |
 |---|---|---|---|
 | Your space (defend) | **every one** | 0.12 | 0.21 |
-| The rival's (attack) | one in three | 0.15 | 0.25 |
+| The rival's (attack) | **two in three** *(told to the owner)* | 0.30 | 0.50 |
 | Open (both push) | one in three | 0.05 | 0.08 |
-| **All** | **nearly one planet in four** | **0.32** | **0.54** |
-| Of them with a walker (from sector 5, all but a wrecked yard's) | | 0.17 (a walker today: 0.11) | 0.39 (0.25) |
-| A walker yard (from 6, one in three of the rival's planets with no battle) | one planet in 25 | 0.05 | 0.12 |
+| **All** | **one planet in three** | **0.47** | **0.79** |
+| Of them with a walker (from sector 5, all but a wrecked yard's), reckoned by the same share | | 0.25 (a walker today: 0.11) | 0.58 (0.25) |
+| A walker yard (from 6, one in three of the rival's planets with no battle), reckoned | one planet in 40 | 0.03 | 0.08 |
 
 Measured over 1,500 runs of each navy and length, a card drawn at random at every warp, no battle where the run is owed a boss. Cards with a twist are counted in; without them it would be less.
 
@@ -248,7 +367,7 @@ Measured over 1,500 runs of each navy and length, a card drawn at random at ever
   about twice as many as the table has.
 - **Front line or siege:** from sector 4 half each in the rival's and your space; open space always a front line.
 - **Every other planet** is as today, but for walkers.
-- **This is little for so much work.** Two runs in three see no battle. If the owner likes them, the attack's share can go to two in three: about 0.47 a run, one planet in three. *(A question for the owner.)*
+- One run in two sees a battle. The first round had one rival planet in three, which made it two runs in three without one.
 
 **No boss in orbit, and one space wave at most, in a sector with a ground battle.** *(Proposal.)* Today a planet has up to three waves before it and, 55 times in 100, a boss after. With 5 minutes of battle that is a sector of
 12 minutes. The battle is the big fight there and pays like it. It leaves the row of boss-less sectors as it was, as an objective does (`bosslessAfter`), is never dealt where the run is owed a boss, counts 2 for mastery as a boss sector does, and
@@ -265,10 +384,20 @@ keeps its one wave where the card has a twist, which is met there. The step that
 
 - Half is for winning; half is shared over their vehicles, stands and dropships, for each that you or your wing destroy (`payForce`, as at Cairn). What your army destroys pays nothing but counts: about two fifths of it, hence "usually". The combo does not multiply it.
 - **The yard** pays as today's targets do, and its walker as a walker.
-- **Losing** is treated as a fleet battle lost is today: the gate opens and the run goes on, and you keep what you were paid for each thing you broke; but there is no half for winning, no clear pay, no supply drop, no mastery or standing. *(Ruling: the owner is told losing never ends
+- **Losing an attack, or a push in open space,** is treated as a fleet battle lost is today: the gate opens and the run goes on, and you keep what you were paid for each thing you broke; but there is no half for winning, no clear pay, no supply drop, no mastery or standing. *(Ruling: the owner is told losing never ends
   the run, and sitting out must not pay.)*
 - **The war's line:** a battle won counts as a rival's sector cleared (5 of the line's 100; 2.5 in open space). An attack lost moves nothing. Each has an outcome of its own in the run's books, or a lost attack would count as a sector cleared.
-- **What else a lost defence should cost is the owner's question.** My proposal: the war's line moves back 6 of its 100. A front-line sector lost costs 9 today and a fleet battle lost 12. It is told on the map you come back to, and it hurts the war, not the ship. No more than that.
+- **Losing a defence costs more pay** *(Owner: "Yeah cost more pay")*: all of that, **and half of what you were paid for in that battle**. Nothing else: the war's line does not move for it, the next sector is no harder, the run goes on.
+  It is taken from this battle's pay alone (`sim.score` since it began), so you never leave with less than you came with.
+
+| Sector | Won, usually, with the clear pay | An attack lost | **A defence lost** | What losing the defence cost you |
+|---|---|---|---|---|
+| 3 | 390 + 190 = 580 | 100 | **50** | 530 |
+| 5 | 540 + 250 = 790 | 135 | **70** | 720 |
+| 8 | 960 + 340 = 1,300 | 240 | **120** | 1,180 |
+| 12 | 1,520 + 460 = 1,980 | 380 | **190** | 1,790 |
+
+  (A pilot who loses is reckoned to have broken two thirds of what one who wins does.) The comms say it once, in words: "The town's gone. They'll pay you half for that." The run's books show the line `Lost the town: half pay`.
 
 ## 10. Reading it, sounds, numbers
 
@@ -288,23 +417,25 @@ keeps its one wave where the card has a twist, which is met there. The step that
 In the middle of the screen only what is about to hit you: missiles, the walker's great shell at you. All else in the comms, each line once, at most one in 8 seconds.
 
 **Told in how to play:** one page in the field guide's planets part (`encounterpages.js`): "Two armies fight for five places. Break what holds a place and your side takes it. Your guns fire at what you hit. Left alone, you lose." and a page each for the bunker,
-the shield truck and the crawler. The first battle of a save says the second and third sentences in the comms.
+the shield, the rockets, the arc gun and the crawler. The first battle of a save says the second and third sentences in the comms.
 
 **Sounds:** most are there (tank shell, mortar, flak, dropship, walker, dome). New: a low rumble of guns under the whole battle, louder near the line (one loop, two layers); a horn when a place falls, high for yours, low for theirs; the yard's horn
 and hammering. No voices of soldiers.
 
-**What truly fights and what is only drawn.** All of a battle is truly there: it is small enough. Nothing is worked out by sums, so nothing can differ from what you saw.
+**What truly fights and what is only drawn.** Every vehicle, ship, stand and shot on the strip and over it is truly there. Scenery (section 3c) is drawn. No fight is worked out by sums, so nothing can differ from what you saw.
 
 | | At most | |
 |---|---|---|
-| Vehicles | 8 a side, the crawler and shield truck among them | Cairn: 12 |
-| Fliers; dropships; your wing | 6; 1; 4 | Cairn: 8; 3; 3 |
+| Vehicles | 12 a side, a heavy one two; the crawler beside them | Cairn: 12 in all |
+| Their fliers; yours; dropships; your wing | 8; 4; 1; 4 | Cairn: 8; 8 and the Beacon's 3; 3; 3 |
 | Stands with a gun | 12 | Cairn: 26 |
 | Walkers | 1 of theirs, later 1 of yours | |
+| Only drawn | section 3c's table: all that has no gun that can hurt you | |
 | Beyond the strip | only drawn: the war's smoke, flashes and tracer (`farwar.js`) stand where the line would go on, both ways, so it does not end at the hills | |
 
-- **Step:** a vehicle takes 0.02 to 0.06 ms a step, the whole of Cairn's fight about 1 ms (measured on a busy Mac). By that a battle is about Cairn's fight at its fullest, 1.3 times the busiest boss's. **The limit is Cairn's: twice.** The test is `baseperf` for a battle.
-- **Frame:** Cairn's fight at its fullest is 7.3 to 8.5 ms on High and a fighting walker adds up to 0.6, so I expect 8 to 9 of the 12 allowed. Not measured. Wrecks, dust and smoke are the dear part: smoke stands at 6 places at once at the most.
+- **Step:** a vehicle takes 0.02 to 0.06 ms a step, the whole of Cairn's fight about 1 ms (measured on a busy Mac). Twelve more vehicles are 0.3 to 0.7 of it, seven friends and eighteen guns fewer give some back: about 1.3 ms. **The limit is Cairn's: twice the busiest boss's.** The test is `baseperf` for a battle. Over it, 12 a side
+  becomes 10, and vehicles more than 900 from you look for a foe half as often.
+- **Frame:** 9.5 to 10.5 of the 12 allowed on High, section 3c has the measure and what goes first.
 - The lit panel is part of the model; masts, bunkers and wall sections are one draw a kind. No new light casts a shadow.
 
 **How hard.** No band covers an ordinary planet, so nothing would notice a battle that is too hard. It gets limits of its own, held by scripted pilots in a tool like `tests/tools/basefight.mjs`. Cairn's pilots (`tests/basepilots.js`) are written round its tower and wall, so the battle needs hands of its own; the flying they share. No band that is there may move.
@@ -317,7 +448,10 @@ and hammering. No voices of soldiers.
 | An average pilot's lowest shield and hull, walker let be | 35 to 65% in the middle fight |
 | The army's own share of what falls in that fight | 25 to 50% |
 | Only bombs stands; only hits vehicles; never under 300 up | wins 65 in 100 at least, average |
-| Only fights fliers | wins 40 to 65 in 100 |
+| Only fights fliers, average | wins 60 in 100 at least, by the bombing runs |
+| The scenery's chances (section 3c) on and off | the same wins, within 3 in 100 |
+| The crawler left alone; broken first | wins within 8 in 100 of each other |
+| Its flares: a pilot with missiles alone, good | breaks it in 90 seconds at most, every first missile |
 | Every stock ship with each first gun, good | 80 in 100 together, none under 50 |
 | Walker fought, average | wins it as often as `walkerbalance` asks, 5 in 100 fewer at the most |
 
@@ -335,46 +469,95 @@ The yard has the siege rows' ships and guns, two orders (walker first, walker ne
 
 ## 12. What is shared with Cairn, and must be pulled apart first
 
-| | Today | To do |
+**One system in the end, not two alike.** The attack on Cairn runs on the same code, and fights to the last bit as it does today (`tests/tools/simtrace.mjs` against main, and `basebands*`), until a later step gives it new vehicles on purpose.
+
+**Shared as they are:** `dropships.js` and `lander.js`, `bossquarry.js` (`markFor`), `stalkerleap.js`, `smoke.js`, `fallen.js`, the vehicles' models and dials, `raidersahead.js` (all built in the jump), `extraGroup` and `roleMix`.
+
+**To be freed from the base first:**
+
+| | What ties it to the base | To do |
 |---|---|---|
-| `vehicles.js` | knows Cairn's ways, wall, lots, tower and brink, and one side's vehicles | what drives, aims and fires stays; the lanes, and what there is to shoot at, are handed in. Cairn's own part goes to `basevehicles.js`. A vehicle has a side, and may be yours |
-| `world.js` `vehicleArms` | every shell is the enemy's | by the vehicle's side, as `baseguns.js` does for yours |
+| `vehicles.js`, `baseplan.js` | `openAt`, `middleOf`, `laneOf`, `stopShort`, `laneFor` read `WAYS`, `SPOTS`, `LOTS`, `FILL`, `TOWN_FOOT`, `brink`, `offWall`; `section`, `wayFrom`, `reroute`, `through` know its wall; `pick` and `JOBS` its tower, guns and buildings | driving, aiming, firing, queueing and boarding stay. The lanes and what there is to shoot at are handed in. Cairn's own part goes to `basevehicles.js`. A vehicle has a side, and may be yours |
+| `vehicles.js` `VEHICLES`, `shipkit/vehicles.js` | one row and one model a vehicle | a hull and a mount (section 7a): the three of today give the same rows and the same triangles |
+| `world.js` `vehicleArms` | every shell is `owner: 'enemy'` | by the vehicle's side, as `baseguns.js` does for yours |
 | `sim.standing` | your base's things that do not move, hit by enemy fire | your vehicles and stands too: they move, and hold their own place in the grid shots are tested on |
-| `baseguns.js` `spotted`, `baseFire` | the base's guns | a file of its own, `spotted.js`, the two numbers handed in |
+| `baseguns.js` `spotted`, `baseFire`, `BASE_FIRE`, `SPOTTED_FIRE`; `world.js` `hurt`, where it asks `sim.baseFight` | the base's guns | a file of its own, `spotted.js`, the two numbers handed in; `hurt` asks whoever runs the fight |
+| `basefight.js` `sendFliers`, `aimRaid` and the raids' step, `RAIDS` | its tower and buildings as marks | `groundfliers.js`: the lots, the raids and their shells, with what they go for handed in |
+| `baseships.js` `baseThink`, `far`, `KEEPS` | the way round the tower | the mind stays; where they gather is handed in |
 | `basestands.js` | wall sections and gate on Cairn's ring | the wall in a straight line, from a plan handed in |
-| `domes.js` and its checks in `world.js` | a dome stands still and pushes ships out | the shield truck's moves, stops shots only, and has no leak |
-| `groundcrew.js` | the rocket carrier drives about its site | its pods and fire apart from its driving |
+| `world.js` `fireStop`, `stopAtDome`; `domes.js` | a dome only | a flat, moving stop beside it (section 7b) |
+| `capitalflares.js` `createFlares`, `FLARE_RACKS` | a capital's racks, side and numbers | handed in (section 7c) |
+| `groundcrew.js` `rocketcarrier` | its salvo and its driving in one | the salvo apart, for the rack |
+| `world.js` `payForce`, `payShare`; `baseattack.js` `battlePay` | an attack's pay | the sum and the shares handed in |
 | `run.js`, `campaign.js` | what a card may be, and what a sector's outcome does | a battle's card, its boss, waves, pay and outcome |
-| `dropships.js`, `lander.js`, `bossquarry.js`, `farwar.js` | serve as they are | `farwar.js`: the way its front lies is handed in |
-| `walkerpath.js` | finds a beat 450 from every target | a march along a lane handed in; the search for a lone beat goes with the lone walkers |
-| `walkerfight.js`, `walkergait.js` | an enemy's, at work on the horizon; it sinks only by broken knees | what it works at and what wakes it are handed in; for the yard, kneeling asleep, getting up, and a core open with its knees whole; its side only with your own walker's step |
+| `farwar.js` | its front lies any way | the way handed in, with the pairs of ships |
+| `walkerpath.js`, `walkerfight.js`, `walkergait.js` | a beat 450 from every target; at work on the horizon; sinks only by broken knees | a march along a lane; what it works at and what wakes it; for the yard, asleep on its knees with its core open; its side only with your own walker's step |
 
-New: `src/gen/battlefield.js` (strip, places, lanes, eased ground), `src/sim/groundwar.js` (places, squads, winning, pay), `src/render/groundwar.js`, `src/gen/yardplan.js`. `world.js` only makes, steps and pays it, as with `basefight.js`.
+**New:** the line and its five places, armies of your own side, the strip. `src/gen/battlefield.js` (strip, places, lanes, ground eased and torn), `src/render/battlescene.js` (section 3c's drawn things), `src/sim/groundwar.js` (places, squads, winning, pay), `src/render/groundwar.js`, `src/gen/yardplan.js`. `world.js` only makes, steps and pays it, as with `basefight.js`.
 
-## 13. The PRs, in order
+## 13. These forces at Cairn
 
-Those marked **W** edit `world.js`: one at a time.
+*(Owner: "these ground forces can also apply to defending Cairn".)*
+
+**Those who come.** The attack's squads take the new mounts by the sector they come at, as section 7b has them: rocket rack from 6, the shield from 7, great rockets and arc gun from 9; no crawler, for there is no line for it to stand behind. Three vehicles a dropship as now, a heavy one with one tank. The wall of light
+makes your guns' work harder and gives you yours; the great rockets are for a wall section or the gun on it. It moves Cairn's figures, so it is a step of its own, measured by `basefight.mjs`: every limit in `basebands*` holds as it is, and if one does not, fewer come.
+
+**Those you own.** *(Proposal)* **A Motor hall inside the wall**, a tenth building: 1,500, 5,000, 13,000, as the Power station. It gives **3, 6, 9 places**; a light vehicle takes one, a heavy one two. You buy a vehicle by its mount, in your side's make (the Bloom's and no side's pilots choose either navy's, as with ships). Level II and III as every defence: 1.5 and 3 times
+the price, a quarter and a half more hull, 15 and 30% more fire.
+
+| Vehicle | Price | **Shoots** | What it does for you |
+|---|---|---|---|
+| Tank | 500 | **ground**, and a little at what flies low | stands in their way; the field gun that moves |
+| Flak tank | 600 | **air** | goes with the others and keeps fliers off them |
+| Siege gun | 700 | **ground** | shells what gathers at a landing ground, from the wall |
+| Rocket rack | 900 | **ground** | twelve rockets on a squad as it drives off its ramp |
+| Shield, heavy | 1,500 | **neither** | its wall of light before the others, on the side the squads come from |
+| Arc gun, heavy | 1,600 | **both**, near | breaks up a knot; strikes a dropship that has landed by it |
+| Great rockets, heavy | 1,800 | **ground** | two a fight for each landing: a squad gone, if you have hit it |
+
+- **When buying, the first word on the card says what it shoots**: `Ground`, `Air`, `Air and ground`, `Nothing: shields`, in the same place and words as on today's defences *(Owner asked for that)*.
+- **They count within the defences the Homes allow** (4, 10, 18, 26), a heavy one as two. Without that they would add to a full base, and the base alone may not destroy more than 55% at sector 8: it destroys 53 now. So they are another way to spend a place, not more places.
+- **Balance as Cairn's rules have it:** 0.05 of their damage alone, 0.65 at what you hit (`baseFire`). A place in a tank should be worth a place in a field gun: a tank is hit more and can be moved, a gun stands on the wall. `basefight.mjs --base` gets a row with the hall in place of guns, inside the same limits.
+- **Where they stand and drive.** In peace each has its own stand on the open ground by the hall and the gate, in plain sight, crew lamps lit, as the bought ships stand by the strip *(Owner, of the ships)*; not in one row. When the first dropship shows, they drive out by the gate to the way its squad will take (`WAYS`, driven backward) and
+  stand 60 to 120 before the wall, in the lanes beside the enemy's, never on them. Between landings they go to the next. They never chase beyond the landing ground, and none goes past the brink. What cannot reach its place in time fires from where it is.
+- **Repaired and lost:** hurt, it is mended free when the fight is over. Shot down, it lies burnt where it was, and is one more broken thing: a quarter of its price makes it whole, the yard mends it in its turn, or you salvage it for a quarter. Hall broken: those that stand still fight, none can be bought or mended. **Their hulls are fought for:** attackers' tanks shoot whichever stands nearest.
+- **Room.** All nine lots are taken (`baseplan.js` `LOTS`). The hall needs a tenth, inside the wall toward the east gate where `FILL` has small houses, 27 round and with a way out. That is the first thing its PR settles, with `LOTS`' own checks; if none fits, the hall is cut into the inner side of the wall.
+- **In the space part of an attack** they have no part, and stand under cover. **Skipped attacks** count each as the defence it is (`guardOf`).
+- **Outposts need none** *(Owner: they do not need ground defences)*. Nothing lands there.
+- **Later, not now:** taking your own vehicles along to a battle on the front. It would make a bought tank do two jobs and a rich pilot's battles easier; the battle's bands would have to know of it.
+
+## 14. The PRs, in order
+
+Those marked **W** edit `world.js`: one at a time. Each is for one builder, and leaves the game whole.
 
 | # | | Seen by a player | Size |
 |---|---|---|---|
-| 1 | **W. Vehicles for any ground.** Section 12's first four rows. Cairn fights to the bit as before (`simtrace`, `basebands*`) | nothing | small |
-| 2 | **W. The front line on the desert.** Strip, posts, bunker, today's three vehicles, attack and both push, fliers, comms, the five marks, the radar's line, the map's mark and line, the guide's page, the sounds, a debug key, pay, the harness with its own pilots. No boss after it | a battle, from sector 3 | large |
-| 3 | **W. Walkers lead armies**, and stand nowhere else | the owner's question answered | middle |
-| 4 | **Lava, ice, rocky**; defence on the front line | battles on four kinds of planet, three roles | middle |
-| 5 | **W. The siege, attack**: wall, gate, town, dome, what drives a stalker | | large |
-| 6 | **The siege, defence**: your town, and what losing costs | | middle |
-| 7 | **W. The new units**: rocket carrier in the armies, shield truck, command crawler | | middle |
-| 8 | **W. The walker yard**, and what a wrecked one means | | large |
-| 9 | **W. Your own walker** | | middle |
-| 10 | **W. Hired pilots** of no side | | small |
+| 1 | **W. Vehicles for any ground.** Section 12's rows down to `hurt`, hull and mount apart. Cairn fights to the bit as before | nothing | middle |
+| 2 | **W. The strip and two armies**, behind a debug key: the ground eased and torn, lanes, posts, bunker, 12 a side driving and fighting. **Step and frame measured here, before anything else**, with a film for the owner | nothing | large |
+| 3 | **The war around it**: section 3c's drawn things and sounds, within the frame of 2; behind the same key | nothing | middle |
+| 4 | **W. The air over it**: their lots, your four, the layers, bombing runs, what falls; behind the same key, with a film | nothing | middle |
+| 5 | **W. The front line on the desert**: places, winning, attack and both push, pay, comms, the five marks, radar, the map's mark, the guide's page, the pilots that measure it. No boss after it | **a battle, from sector 3** | large |
+| 6 | **W. Walkers lead armies**, and stand nowhere else | the owner's question answered | middle |
+| 7 | **The rocket rack**, both navies, in the armies and in Cairn's attack | a new vehicle | small |
+| 8 | **W. The heavy hull and its shield**, both navies: the flat stop | a new vehicle, in the armies and at Cairn | middle |
+| 9 | **W. Great rockets and arc gun** | two more | middle |
+| 10 | **W. The command crawler**, its parts, flares and guard; yours and theirs | a fight in the battle | middle |
+| 11 | **Defence on the front line**, and what losing costs; lava, ice, rocky | the third role, four kinds of planet | middle |
+| 12 | **W. The siege, attack**: wall, gate, town, dome, what drives a stalker (its design first, section 5) | | large |
+| 13 | **The siege, defence**: your town | | middle |
+| 14 | **The Motor hall at Cairn**: the building, what is bought, how it stands there | your own vehicles in sight | middle |
+| 15 | **W. They fight**: out by the gate, their places, lost and mended, measured | | middle |
+| 16 | **W. The walker yard**, and what a wrecked one means | | large |
+| 17 | **W. Your own walker** | | middle |
+| 18 | **W. Hired pilots** of no side | | small |
 
-If the owner wants to see it sooner, 1 to 3 are a whole thing: a war on the desert that explains the walkers. Until 3 walkers stay as they are. Each step has its own version bump: minor.
+1 to 6 are a whole thing: a war on the desert that explains the walkers. 14 and 15 need only 1, and may come earlier if the owner wants Cairn's first. 7 to 11 need only 5. Until 6 walkers stay as they are. Each step a player sees is a minor version.
 
-## 14. What could go wrong
+## 15. What could go wrong
 
 - **It plays itself, or it cannot be saved.** An army that is strong enough to look good can win alone. The rule of 0.15 and 0.65 is what holds it at Cairn; here both sides move, so the numbers will take longer to find than the code to write. If the limits of section 10 cannot all be met,
   the army's share gives way first, then the length, never the wins.
-- **Nobody can read it.** Sixteen vehicles, flak, tracer, smoke. Step 2 shows the owner a film before anything more is built.
+- **Nobody can read it.** Twenty-four vehicles, a dozen ships, flak, tracer, smoke. Step 2 shows the owner a film before anything more is built. A fresh pair of eyes on the pictures found the enemy's vehicles from 60 up, but called them small from 150: if the film says so too, a battle's vehicles are drawn a quarter larger, hit and driven so, on the strip alone.
 - **Toys on a table.** Vehicles are 15 to 20 long, the walker 130 high, and the strip 1,500. From 300 up they are small. The dust, tracer and smoke carry it, and those cost frame time.
 - **It is seldom seen** (section 9), and each step makes one kind rarer still: a siege defence comes once in 17 runs. The debug key and the owner's shares decide.
 - **Too much at once with a walker.** Flak tanks, fliers and a walker on one pilot. The rests in section 6 are the answer; the harness must fly that fight too.
@@ -382,9 +565,14 @@ If the owner wants to see it sooner, 1 to 3 are a whole thing: a war on the dese
 - **Tanks in a heap** where one lane is blocked. Cairn took three builds to stop two tanks touching. Here five lanes run straight and none crosses, and a squad keeps its lanes.
 - **The wing.** Letting wingmen hit the ground could leak into ordinary planets. Only a battle's vehicles and stands carry the mark that lets them.
 
-## 15. Questions for the owner
+- **It costs too much.** Section 3c says what goes first. The Mac runs hot already: the aim is 10, not 12.
+- **Heavy vehicles crowd a lane.** One is 28 long and 13 to 16 wide on lanes 80 apart, so two pass; a dug trench or crater must never close a lane: the test that holds every lane under 18 degrees reads the ground as dug.
+- **The wall of light seems to cheat.** If players shoot at it and curse, its top comes down before its strength does.
+- **The Motor hall makes the nine buildings ten**, and the build map's ring was laid out for nine.
 
-1. **What should a lost defence cost**, beyond the pay? (Proposal: the war's line steps back 6 of 100; a lost fleet battle costs 12.)
-2. **How often?** Nearly one planet in four is one battle in three runs. More?
-3. **No boss after a battle**: right, or do you want both?
-4. **A wrecked yard** takes the walker out of their next battle, even in a later run: enough?
+## 16. Questions for the owner
+
+1. **The shield vehicle:** A, a wall of light; B, linked shields; C, thrown plates? (My pick: A.)
+2. **"Command ship":** the crawler on the ground, as here, or did you mean a ship over the battle?
+3. **Losing a defence:** no win pay, no clear pay, and half of what you earned there: enough?
+4. **Your own vehicles at Cairn** take the places of guns, they do not come on top: right?

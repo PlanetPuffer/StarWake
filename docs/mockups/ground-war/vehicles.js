@@ -206,6 +206,12 @@ function halo(b, z, y, r, wide = 0.9) {
   drum([0, 0], [[y - 0.3, r - 0.1, r - 0.1, 'dark'], [y - 0.3, r + 0.4, r + 0.4, 'dark'], [y + 1.1, r + 0.4, r + 0.4, 'dark'], [y + 1.1, r - 0.1, r - 0.1, 'dark'], [y - 0.3, r - 0.1, r - 0.1, 'dark']], { seg: 24, both: false, stand: [0, z] });
   for (let i = 0; i < 4; i++) { const a = (i / 4 + 0.125) * TAU; stick([0, y - 1.4, z], [Math.sin(a) * (r - 0.3), y + 0.3, z + Math.cos(a) * (r - 0.3)], 0.24, 'metal'); }
 }
+/** A flare rack on each flank at (x, y, z), six tubes leaning out: a part of its own, to be shot off. */
+function flares(b, [x, y, z], u = 1) {
+  const { box, rod } = b;
+  box([1.9 * u, 1.5 * u, 6 * u], [x, y, z], { rot: [0, 0, 0.5], cut: 0.3 * u, paint: 'dark', both: true }); box([1.4 * u, 0.5 * u, 6.4 * u], [x - 0.5 * u, y + 0.8 * u, z], { rot: [0, 0, 0.5], cut: 0.14 * u, paint: 'accent', both: true });
+  for (let i = 0; i < 6; i++) { const q = z + (i - 2.5) * 0.95 * u; rod([x + 0.2 * u, y - 0.1 * u, q], [x + 1.7 * u, y + 0.8 * u, q], 0.36 * u, { both: true, seg: 8, paint: 'metal' }); rod([x + 1.6 * u, y + 0.74 * u, q], [x + 1.8 * u, y + 0.86 * u, q], 0.24 * u, { both: true, seg: 8, paint: 'lamp' }); }
+}
 function crawlerHegemony(k) {
   const b = bench(k), { hull, plate, box, bl, pair, vent, rod, drum, row, detail, hose, stick } = b, u = 2.1, X = 11.2;
   for (const z of [-20.5, -4.6, 11.4]) { pod(b, X, z, u, z === -4.6); rod([5, 4.6, z], [X - 1.5, 4.4, z], 1.7, { both: true, seg: 10 }); }
@@ -235,6 +241,7 @@ function crawlerHegemony(k) {
   for (const [x, z, y] of [[5.2, 9, 38], [6.0, 14.6, 33]]) { stick([x, 15.4, z], [x * 1.3, y, z + 2.4], 0.34, 'metal', 0.12); stick([-x, 15.4, z], [-x * 1.3, y - 3, z + 2.4], 0.34, 'metal', 0.12); }
   dish(b, [-4.6, 28.2, 9.8], 2.6, 4.6);
   hose([[6.6, 14.8, -7.6], [6.2, 15.4, -4], [6.4, 15.6, 0.4]], 0.4, { paint: 'metal' }); row([-5.4, 14.7, -20.2], [5.4, 14.7, -20.2], 5, [1.1, 0.4, 0.7], 'lamp', { both: false });
+  flares(b, [7.8, 15.6, 13.4], 1.25);
   rod([0, 13.5, -13.4], [0, 15.1, -13.4], 5.2, { seg: 20, paint: 'metal' });
   k.place([0, 9.4, -14.6], 1.6, () => turretOf('hegemony', 'flaktank', k));
 }
@@ -245,7 +252,7 @@ function crawlerCompact(k) {
   for (const [z, p] of [[[-26, -20], 'body'], [[-19.4, -14], 'patch'], [[-13.4, -8], 'body'], [[14, 18.4], 'patch'], [[19, 23], 'body']]) plate(m, z, [0, 2.4], { rise: 0.24, lift: 0.24, both: true, slant: 1.2, paint: p });
   const s = hull([[-27, 0.1, 0.2, 0.4, X - 1.6, 3.6], [-20, 1.7, 1.4, 1.5, X - 0.6, 3.9], [-4, 2.7, 2.2, 2.2, X, 4.4], [12, 2.5, 2.1, 2, X, 4.8], [22, 1.5, 1.3, 1.2, X, 5.2]], { section: 'fold', smooth: true, steps: 3, both: true, ends: ['dark', 'dark'], cuts: [-22.4], paint: (z, q) => (z < -22.4 ? 'accent' : q > 3.2 ? 'dark' : 'body') });
   plate(s, [-17, -9], [0, 2.4], { rise: 0.2, lift: 0.2, both: true, slant: 1, paint: 'patch' }); plate(s, [8, 14], [0, 2.4], { rise: 0.2, both: true, slant: 1 }); plate(s, [14.6, 18], [0, 2.4], { rise: 0.2, both: true, slant: 1, paint: 'accent' });
-  bl([1.4, 1.6, 26], [X, 2.9, -1], { paint: 'lamp', rot: [-0.025, 0, 0] }); bl([0.4, 0.8, 11], [X + 2.6, 4.4, 1], { paint: 'patch' }); row([X + 1.5, 4.0, -12], [X + 2.2, 4.3, -5], 6, [1.1, 0.5, 0.9], 'lamp');
+  bl([1.4, 0.8, 26], [X, 1.7, -1], { paint: 'lamp', rot: [-0.025, 0, 0] }); bl([0.4, 0.8, 11], [X + 2.6, 4.4, 1], { paint: 'patch' }); row([X + 1.5, 4.0, -12], [X + 2.2, 4.3, -5], 6, [1.1, 0.5, 0.9], 'lamp');
   wing([[4.6, 6.6, -13, -4, 1.8], [X - 1, 4.8, -16, -9, 1.0]], { paint: 'body' }); wing([[6, 7, 4, 16, 2], [X - 1, 5.2, 7, 16, 1.1]], { paint: 'body' }); bl([6, 0.3, 1], [8.6, 7.0, -10.6], { paint: 'accent', rot: [0, -0.3, -0.18] });
   fin([[0, -5], [9, 3], [10.6, 7.6], [7, 6], [0, 4.4]], 0.7, [X + 0.4, 6.4, 15], 0.4, { paint: 'body', edge: 'accent' }); fin([[0, -2.4], [3.6, 1], [3.8, 3], [0, 2.4]], 0.4, [X + 0.6, 6.2, 3], 0.6, { paint: 'accent' });
   drum([X, 5.2], [[21, 1.7, 1.5, 'dark'], [23.6, 1.8, 1.6, 'metal'], [24.4, 1.5, 1.3, 'soot']], { seg: 12, both: true }); drum([X, 5.2], [[24.4, 1.5, 1.3, 'soot'], [22.8, 1.2, 1, 'fire', 0.5], [22.8, 0.001, 0.001, 'fire', 0.9]], { seg: 12, both: true });
@@ -260,6 +267,7 @@ function crawlerCompact(k) {
   row([0.86, 22, 9.6], [0.86, 36, 15.6], 6, [0.3, 1.2, 0.6], 'lamp'); halo(b, 14.6, 30, 6.6, 1.1); halo(b, 17.4, 37.6, 4.2);
   for (const [x, y] of [[1.6, 34], [2.8, 28]]) for (const q of [-1, 1]) stick([q * x, 12.6, 14], [q * x * 2.6, y, 20], 0.32, 'metal', 0.1);
   detail(() => { box([1.8, 0.8, 4], [2.4, 11.2, -13], { cut: 0.2, paint: 'dark', both: true }); });
+  flares(b, [5.4, 11.2, 17.5], 1.1);
   rod([0, 8.6, -17.6], [0, 10.4, -17.6], 3.9, { seg: 22, paint: 'metal' });
   k.place([0, 5.4, -20], 1.5, () => turretOf('compact', 'flaktank', k));
 }
