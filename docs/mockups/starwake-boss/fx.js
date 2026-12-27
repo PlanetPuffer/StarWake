@@ -42,7 +42,7 @@ function build() {
 export const FX = { name: 'fx', origin: true, unit: 1, pieces: { all: { object: build } }, pose({ fx = {} }, { all }) { all?.children[0].userData.set(fx); } };
 
 export const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), sub = (a, b) => a.map((v, i) => v - b[i]), lerp = (a, b, t) => a.map((v, i) => mix(v, b[i], t)), unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
-export const TEAL = 0x4fe0c8, WARM = 0xffc070, COLD = 0x7fc4ff, RUST = 0xff8a3a;
+export const WARM = 0xffc070, COLD = 0x7fc4ff, RUST = 0xff8a3a;
 export const put = (fx, kind, ...what) => { (fx[kind] ??= []).push(...what); };
 /** A burst at `p`, `age` seconds old, `size` across. */
 export function burst(fx, p, age, size, salt = 0, hex = RUST, long = 0.9) {
