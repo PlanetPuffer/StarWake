@@ -14,9 +14,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/escorts.mjs [--kinds escort,beacon,defend,wound] [--sides ...] [--shares 0,0.25,0.5] [--sectors 4,8,12] [--seeds 8] [--tough n]`: how often
   an escort's convoy, the story's beacon tender, a station and the story's living hull get through, side by side, with you idle and with a stand-in who does a share of
   the model pilot's damage. For a change to either (see that file).
-- `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24]`:
+- `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:
   what the story's gifts (the lit gate's 5%, the wreck drones) are worth over a run: sectors won with and without them on the same
-  seeds, for a change to either number (see that file).
+  seeds, or (`--hurt`) single wreck fields begun hurt, for a change to either number (see that file).
 - `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--tail]`: how sectors go for a scripted pilot (won, died,
   clear time, what the last few alive are doing), an incursion beside ordinary sectors (see that file).
 - `node tests/tools/incursion.mjs ['<json>'] [unaligned compact hegemony] [--gear] [--brief]`: Bloom incursions against
