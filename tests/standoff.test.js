@@ -169,7 +169,7 @@ test('its card: dealt once the third chapter is out, on every second sector from
   assert.ok(cardLines(card, 5).some((l) => /STANDOFF/.test(l.text)));
 });
 
-test('a frigate let through costs the fight: its missiles follow the ship it was sent at, and one is a fifth of a temper or so', () => {
+test('a frigate's missiles follow the ship it was sent at, and let through they alone take a third of its temper by the end', () => {
   for (const seed of [1, 2, 3, 4]) {
     const sim = standoffSim({ seed, side: null }), hits = [], roles = new Map();
     fly(sim, (s) => {
@@ -178,17 +178,16 @@ test('a frigate let through costs the fight: its missiles follow the ship it was
       return s.mission.done;
     }, { spare: (e) => e.role === 'frigate' });
     assert.ok(hits.length >= 4, `seed ${seed}: ${hits.length} hits`);
-    assert.ok(hits[0] > 0.1 && hits[0] < 0.3, `${hits[0]}`);
-    assert.equal(sim.mission.won, false, `seed ${seed}`);
+    assert.ok(hits.reduce((a, b) => a + b, 0) > 0.3, `seed ${seed}: ${hits}`);
   }
 });
 
-test('a hit angers by who fired it: a dart as much as a gunboat for half the damage, a frigate many times over', () => {
+test('a hit angers by who fired it as well as by its damage: a gunboat's less than a dart's, a frigate's three times as much', () => {
   const sim = standoffSim({ seed: 3 }), [a] = sim.capitals;
   fly(sim, (s) => { for (const c of s.capitals) c.anger = 0; return ['dart', 'gunboat', 'frigate'].every((role) => s.enemies.some((e) => e.attacker && e.role === role)); }, { spare: () => sim.mission.elapsed > 110 });
   const by = (role) => { a.anger = 0; a.struck({ owner: 'enemy', side: 'rogue', damage: 1, source: sim.enemies.find((e) => e.attacker && e.role === role).id }); return a.anger; };
   const [dart, gunboat, frigate] = ['dart', 'gunboat', 'frigate'].map(by);
-  assert.ok(Math.abs(gunboat - dart / 2) < 1e-9 && frigate > 4 * dart, `${dart} ${gunboat} ${frigate}`);
+  assert.ok(Math.abs(gunboat - 0.6 * dart) < 1e-9 && Math.abs(frigate - 3 * dart) < 1e-9, `${dart} ${gunboat} ${frigate}`);
 });
 
 test('your own navy\'s officer speaks first as you arrive; to a pilot of neither both speak at once', () => {

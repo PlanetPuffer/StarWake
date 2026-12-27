@@ -32,13 +32,13 @@ export const SHIPS = Object.freeze([
   Object.freeze({ design: 'bastion', side: 'hegemony', sign: 1, up: -20 }),
 ]);
 
-/** How a hit angers, by who fired it, as a share of its damage: darts scratch, a gunboat's rain hurts, and a frigate's missile is a fifth of a ship's whole temper. */
-const STINGS = Object.freeze({ dart: 1, gunboat: 0.5, frigate: 20 });
+/** How a hit angers, by who fired it, as a share of its damage: darts scratch, a gunboat's rain hurts, and a frigate's missile is worth ten darts' shots. */
+const STINGS = Object.freeze({ dart: 1, gunboat: 0.6, frigate: 3 });
 /**
  * A rogue's hit angers the ship it lands on by its damage (as in the first sector), in its kind's share, over `temper`; that cools by `cools` a
  * second once it has gone `after` (s) unhit, so a bad start can be mended. An object so that tests/tools/standofffight.mjs can try others.
  */
-export const ANGER = { temper: 1650, cools: 0.006, after: 6, again: 8 };
+export const ANGER = { temper: 1650, cools: 0.003, after: 6, again: 8 };
 /** Its officer speaks as its anger passes each of these, once each. */
 export const WARNS = Object.freeze([0.5, 0.75]);
 

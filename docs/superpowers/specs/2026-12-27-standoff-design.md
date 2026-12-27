@@ -142,8 +142,8 @@ CHAPTERS_OUT); Tab + O reaches the sector after the living hull. Its numbers wer
 - **The ships** are the game's own two, armed and held (`holding`), so their guns train on each other by the fleet battle's own
   rules, laid up to fire. Nose to nose no broadside bears by itself: only a lost temper lays one. No rock or wreck within 260 of their line.
 - **Anger** is `cap.anger`. A rogue's hit adds its damage, as in the first sector, over 1,650. *(Ruling: by who fired it: a dart's in full, a
-  gunboat's by half, a frigate's missile twenty times over, a fifth of a ship's temper. Unweighted, a gunboat did four fifths of all the
-  harm, and shooting darts was worth nothing.)* Unhit for 6 s it cools by 0.006 a second.
+  gunboat's by six tenths, a frigate's missile three times over. Unweighted, a gunboat did four fifths of all the
+  harm, and shooting darts was worth nothing.)* Unhit for 6 s it cools by 0.003 a second.
 - **Your own shots** stop on the hull and anger nobody, nor do your mates' *(as designed)*.
 - **The clock** is 2:30 from the first step, the 12 quiet seconds in it: strikes at 0:12, 0:45, 1:20 and 1:55 *(Ruling: a defend's length)*.
   Every sector past the fifth adds a fifth of a dart to each strike, three at most.
@@ -161,14 +161,18 @@ CHAPTERS_OUT); Tab + O reaches the sector after the living hull. Its numbers wer
 - **Why the Grafter and the Ironclad were shot down** (42 and 26 of 100 weak pilots; a Wayfarer of the same hull 10): their stolen
   guns and turrets fire by themselves, so they kept hitting a gunboat, and every hit held it on them for 4 s more. It never went
   back to its ship. *(Ruling: a rogue turns on you for 4 s in every 8 at most, whoever hits it. No rule is for one ship.)*
-- **Why weak pilots lost and average ones hardly did**: a weak one lets rogues pile up, and each fired for the rest of the fight.
-  *(Ruling: the frigate's missile counts for far more and all else for less, over a longer temper: letting the frigate live
-  costs anybody the fight, the pile-up less.)*
+- **The frigate's missiles never followed anything** (the review found it): the great guns the rogues are sent at had no number of their
+  own, so a missile lost them at once and hit only by luck. They follow now, and everything was measured again. *(Ruling: with
+  that, a missile counts three times over, not six, a gunboat's shot six tenths, and it all goes over a longer temper that cools at
+  half the speed. Of the 360 rules of anger tried on the same fights, these came nearest to what was asked.)*
 - **By sector**: a whole dart more a strike at sectors 8 and 11 took a weak pilot from 6 wins of 20 to 3. It now grows a little each sector.
 - **With a squadron**: a mate shoots rogues down as you do, so each brings 15% more of the strikes over what a mate adds anywhere
-  else. The frigate still comes alone: two of them beat average pilots half the time.
-- **Room for 15 rogues at once** alone and 19 with a squadron (13 and 14 before): with less, a pilot who did nothing filled the field, and the
-  last strike never came.
+  else. The frigate still comes alone.
+- **Room for 15 rogues at once** alone and 19 with a squadron (13 and 14 before): with less, a pilot who did nothing filled the field and was spared the rest.
+  With it full the frigate is the next one in.
+- **From the review, besides**: your own navy's officer speaks first as you arrive, and to anyone else both speak at once; "They fired!" comes
+  with the first shells, from the ship they are fired at; every gun glows, however it is turned; the card counts no mate shot down in the
+  sector before; gunboats and frigate are built in the jump. *(Ruling: neither ship takes you aboard, your own navy's either.)*
 - **On the radio**, the chapter done: three lines a squadmate may say as a sector is cleared and one a rival may meet you with, in
   place of others. Nothing is added to ordinary sectors.
 
