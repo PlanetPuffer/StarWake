@@ -198,7 +198,7 @@ test('no bolt is laid by the great ones that stand, nor does anything come, or t
 });
 
 test('drawn: one draw a kind, each where the sim has it; one shot down falls, smoking, and is gone', async () => {
-  const { createFloats } = await import('../src/render/gasgiant/floats.js');
+  const { createFloats, floatsAlone } = await import('../src/render/gasgiant/floats.js');
   const { gasMaterial } = await import('../src/render/gasgiant/vapour.js');
   const THREE = await import('three');
   const sim = quiet(), gas = gasMaterial(new THREE.Color(1, 1, 1), new THREE.Color(0, 0, 0)), view = createFloats(sim.afloat, sim.terrain.mean, new THREE.MeshBasicMaterial(), gas);
@@ -225,4 +225,8 @@ test('drawn: one draw a kind, each where the sim has it; one shot down falls, sm
   assert.equal(m.determinant(), 0);
   assert.equal(shown(), burning);
   view.dispose();
+  const alone = floatsAlone(sim.afloat, 0), flame = alone.object.children.find((o) => o.material.uniforms?.uTime); // the encounters show's
+  alone.update(3.5);
+  assert.equal(flame.material.uniforms.uTime.value, 3.5, 'its smoke stands still');
+  alone.dispose();
 });

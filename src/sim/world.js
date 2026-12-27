@@ -2339,6 +2339,7 @@ export function createSim({
   /** The guards of a gas giant's works: their rails, and their call, as soon as anything that stands on a works, or the works itself, is hit by your side. */
   function stepWorksGuard(dt) {
     sim.worksGuard.step(dt);
+    if (!sim.objective || sim.objective.done) return; // (the rest stay on their racks)
     const w = sim.worksGuard.called ? null : sim.works.find((o) => o.hurt.at > -Infinity);
     if (w) sim.worksGuard.call(w);
     const n = sim.worksGuard.answer(fieldMax - freeEnemies());
@@ -11140,7 +11141,8 @@ export function createSim({
     if (!sim.objective || sim.objective.done || sim.walker?.mode === 'fight') return;
     sim.spawnTimer -= dt;
     if (sim.spawnTimer > 0) return;
-    if (sim.worksGuard && !nextFlier && fieldMax - freeEnemies() >= WORKS_GUARDS && sim.worksGuard.due()) {
+    if (sim.worksGuard && !nextFlier && sim.worksGuard.due()) {
+      if (fieldMax - freeEnemies() < WORKS_GUARDS) return;
       sim.worksGuard.send();
       sim.spawnTimer = rng.range(...SURFACE_GAP);
       return;
@@ -11161,6 +11163,7 @@ export function createSim({
   /** The surface director's next group, once `turns` groups' time is up. */
   function directNext(turns) {
     nextFlier = null;
+    sim.worksGuard?.passed();
     sim.spawnTimer = (turns * rng.range(...(sim.landing ? FLIER_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1)) / (sim.landing ? broodShare : 1);
   }
 

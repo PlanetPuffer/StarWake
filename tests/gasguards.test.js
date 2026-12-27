@@ -154,6 +154,25 @@ test('hit with the field full, the rack goes as places open, and still in place 
   assert.ok(!w.hung.some(Boolean));
 });
 
+test('their turn waits for room, as any group\'s does; and with the last target down no more come', () => {
+  const sim = over(8, 5);
+  still(sim);
+  on(sim, 0.5);
+  const fliers = () => sim.enemies.filter((e) => e.alive && !e.grounded), was = hung(sim);
+  while (fliers().length < sim.fieldMax - 1) sim.spawnGroup('strafer', new Vector3(fliers().length * 60 - 240, 700, 0), 1);
+  sim.spawnTimer = 0;
+  on(sim, 3);
+  assert.equal(fliers().length, sim.fieldMax - 1, 'another group took their turn');
+  fliers()[0].alive = false;
+  on(sim, 0.1);
+  assert.equal(hung(sim), was - WORKS_GUARDS);
+  sim.objective.done = true;
+  for (const e of fliers()) e.alive = false;
+  hurtOn(sim.works[0], sim.player.id, sim.time);
+  assert.ok(!on(sim, 1).some((e) => e.type === 'worksGuard'));
+  assert.equal(hung(sim), was - WORKS_GUARDS);
+});
+
 test('a Lance that stops on a works calls them too', () => {
   const sim = over(8, 5, { loadout: LANCE }), w = sim.works[0];
   still(sim);

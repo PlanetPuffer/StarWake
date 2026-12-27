@@ -1,6 +1,6 @@
 // The Forks and Anvils that hold a gas giant's works (the Organ's guards: organwave.js, roles `fork` and `anvil` in ai.js): they
 // hang in a rack under the stern of every works (gen/gasworks.js RACK), and ride down its rails in place of a group of the
-// surface's fliers, one for one: a few as you come, and the works you hit first lets go all of its own at once. An
+// surface's fliers, every other one: a few as you come, and the works you hit first lets go all of its own at once. An
 // Anvil stands by its works, between it and whoever it is on; a Fork flies rounds from works to works till somebody
 // comes near or the works are hit, then comes for them.
 import { Vector3 } from 'three';
@@ -9,7 +9,6 @@ import { createMount } from './boss.js';
 import { RIDE, ride } from './organwave.js';
 
 /** Every other group of the fliers is of guards, while any hangs, this many together: about as many as another group is. */
-const TURNS = 2;
 export const WORKS_GUARDS = 2;
 /** No more Anvils come while this many fly, but off the works that is hit: they are slow, and would fill the sky by works nobody is at. */
 export const ANVILS_OUT = 2;
@@ -34,7 +33,7 @@ export function hurtOn(w, id, time) {
  */
 export function createWorksGuard(works, io) {
   const riders = [], anvils = [];
-  let turn = 0, called = null;
+  let turn = true, called = null;
   /** The hook of `w` whose guard goes next, the heaviest that may; -1 with none. */
   const nextOf = (w) => {
     const heavy = RACK.hooks.findIndex((h, k) => h.role === 'anvil' && w.hung[k]);
@@ -63,8 +62,13 @@ export function createWorksGuard(works, io) {
   return {
     get called() { return called !== null; },
     did: [], // what they do that is heard, each step (ai.js anvilGuns)
-    due: () => turn++ % TURNS === 0 && works.some((w) => nextOf(w) >= 0),
-    send() { for (let k = 0; k < WORKS_GUARDS; k++) sendOne(); },
+    due: () => turn && works.some((w) => nextOf(w) >= 0),
+    send() {
+      turn = false;
+      for (let k = 0; k < WORKS_GUARDS; k++) sendOne();
+    },
+    /** Another group has gone: it is their turn again. */
+    passed() { turn = true; },
     /** The first of the works to be hit calls them, and no Fork flies rounds any more. */
     call(w) {
       called = w;
