@@ -669,7 +669,7 @@ Each figure is from 12 flights over the gas giant and 24 over the others, a sect
 | Damage taken, mean | 278 / 311 / 261, then 145 / 209 / 191 | 456 / 428 / 468, then 245 / 261 / 327 |
 | Hulls emptied a flight | 0.33 / 0.33 / 0.08, then 0 / 0.08 / 0 | 0.38 / 0.46 / 0.29, then 0 / 0 / 0.13 |
 
-A pilot who never comes round, and keeps firing at the tanks (`--straight`), is slower and takes more: average hands 124 / 146 / 147 s, 400 / 442 / 467
+A pilot who never comes round, and keeps firing at the tanks (`--straight`), is slower and takes more: average hands 123 / 145 / 140 s, 400 / 442 / 467
 damage and 0.58 / 0.17 / 0.50 hulls. The hands pick their side by looking along the line exactly, never hide in the cloud and never turn out of a glow,
 so these figures say nothing of hiding, of the depths or of how easily a bolt is seen.
 

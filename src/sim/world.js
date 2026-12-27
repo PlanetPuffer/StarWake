@@ -3145,7 +3145,7 @@ export function createSim({
     releaseFlares(dt);
     aimFlares();
     sim.flares.step(dt, (fl) => flareOut(fl, false));
-    if (terrain && cloud === null) { // (into a cloud they fall)
+    if (terrain && cloud === null) { // (through a gas giant's cloud they fly, as you do)
       sim.flares.forEachAlive((fl) => {
         const p = fl.flight.position, floor = terrain.surfaceAt(p.x, p.z) + FLARE_LIFT;
         if (p.y >= floor) return;

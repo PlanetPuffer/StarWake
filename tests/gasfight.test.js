@@ -179,6 +179,14 @@ test('your ship and your shots go through the cloud; their shots and missiles en
   assert.ok(e.alive && e.dmg.hull + e.dmg.shield === hull && low > 0, `at ${low}, ${e.dmg.hull}`);
 });
 
+test('a flare goes on through the cloud, as your ship and your shots do', () => {
+  const sim = quiet(over(5, 2));
+  sim.flares.spawn({ pos: new Vector3(0, 20, -200), vel: new Vector3(0, -60, 0), life: 3, owner: 'player', from: sim.player, seek: 0, speed: 60, accel: 0, turnRate: 0 });
+  let low = Infinity;
+  for (let k = 0; k < 90; k++) { sim.step(DT, controls(sim)); sim.flares.forEachAlive((fl) => { low = Math.min(low, fl.flight.position.y); }); }
+  assert.ok(low < -20, `down to ${low}`);
+});
+
 test('in the cloud you are unseen, your shield waits, and there are no points for flying low over it', () => {
   const sim = quiet(over(5, 2)), { dmg } = sim.player;
   dmg.shield = 10;

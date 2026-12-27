@@ -256,7 +256,7 @@ test('debug L steps through the biomes in turn, past the city before CITY_FROM, 
   assert.equal(nextBiome('city', CITY_FROM), 'alien');
 });
 
-test('a city is a descent planet from sector CITY_FROM only, about one in six, and the draw changes nothing else', () => {
+test('a city is a descent planet from sector CITY_FROM only, about one in six, and that draw and the gas giant\'s after it change nothing else', () => {
   assert.equal(CITY_FROM, 5);
   let cities = 0;
   for (let seed = 1; seed <= 200; seed++) {
@@ -265,9 +265,10 @@ test('a city is a descent planet from sector CITY_FROM only, about one in six, a
     assert.ok(before.planets.every((p) => p.type !== 'city'), `seed ${seed}: a city before sector ${CITY_FROM}`);
     at.planets.forEach((p, i) => {
       if (i !== at.descent) return assert.deepEqual(p, before.planets[i], `seed ${seed}: planet ${i} changed`);
-      if (p.type !== 'city') return assert.deepEqual(p, before.planets[i]);
+      if (p.type !== 'city' && p.type !== 'gas') return assert.deepEqual(p, before.planets[i]);
+      for (const k of ['pos', 'radius', 'rings', 'axis', 'moon']) assert.deepEqual(p[k], before.planets[i][k], `seed ${seed}: the ${p.type}'s ${k}`);
+      if (p.type === 'gas') return;
       cities++;
-      for (const k of ['pos', 'radius', 'rings', 'axis', 'moon']) assert.deepEqual(p[k], before.planets[i][k], `seed ${seed}: the city's ${k}`);
       assert.deepEqual(p.colors, groundPalettes('city')[p.ground]);
     });
     for (const k of ['asteroids', 'wrecks', 'star', 'nebula', 'fog', 'clouds', 'descent']) assert.deepEqual(at[k], before[k], `seed ${seed}: ${k}`);
