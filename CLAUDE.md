@@ -10,8 +10,8 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run build`: builds `dist/starwake.html`.
 - `node serve.mjs`: serves the build (`PORT=<n>` to pick the port).
 - `npm run t -- <files or patterns> [--test-name-pattern x]`: targeted tests while working: a summary, each failure in full, a log.
-  Every test file of `t`, `test:quick` and `test:queue` takes a slot of one pool for the whole machine (timing tests get it
-  to themselves, a landing goes first), so never plain `node --test` beside other builds (`scripts/test-slots.mjs`).
+  Every test file of `t`, `test:quick` and `test:queue`, and every fight process of a tool in `tests/tools`, takes a slot of
+  one pool for the whole machine (timing tests get it to themselves, a landing goes first), so never plain `node --test` beside other builds (`scripts/test-slots.mjs`).
 - `npm run test:quick`: the test files that take seconds, the new ones (stopped at 30 s), shipshape, soundevents, mix and matchups (no timing tests or bands): run it
   before you open a PR. `scripts/land.sh` runs it first too.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
@@ -58,7 +58,7 @@ when the way of working changes (edit it in a PR like any other file).
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
   alone (a cheaper step, a refactor); `--ignore` for event fields a change adds; see that file.
 - `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
-  private lines, band, perf and test limit changes, tests, the quick test files that relate to it run
+  private lines, the open PRs it conflicts with, band, perf and test limit changes, tests, the quick test files that relate to it run
   (two to three minutes, the nearest first; it names those it left), the longer ones that read a changed export
   (`--slow`: run those on GitHub and wait, before a landing), what it did not check (see that file).
 - `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its

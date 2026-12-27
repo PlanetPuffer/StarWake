@@ -10,6 +10,9 @@
 import { JUMP, pinned } from '../../src/sim/ghostfight.js';
 import { LIGHTER, LOADOUTS, loadFights } from '../bosstimekit.js';
 import { dogfight } from '../ghostkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2), opts = {};
 for (let i = 0; i < args.length; i++) {

@@ -7,6 +7,9 @@ import { Vector3 } from 'three';
 import { WARDEN } from '../../src/sim/warden.js';
 import { flyOn, roundIt, wardenOf } from '../wardenkit.js';
 import { surfaceSim } from '../surfacekit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const arg = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? or : process.argv[i + 1]; };
 const biomes = arg('biomes', 'rocky,ice,desert,lava,ocean,city,alien').split(','), planets = +arg('planets', 20), from = +arg('from', 1), seconds = +arg('seconds', 60), number = +arg('sector', 8);

@@ -14,6 +14,9 @@ import { PRIMARY_IDS } from '../../src/sim/arsenal.js';
 import { SHIP_IDS } from '../../src/sim/progress.js';
 import { ANGER, GROWS } from '../../src/sim/standoff.js';
 import { flyStory, middle } from '../storykit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };

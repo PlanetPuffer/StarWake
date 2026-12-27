@@ -20,6 +20,9 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { HANDS, shooter } from '../handskit.js';
 import { DT } from '../simkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const argv = process.argv.slice(2), opts = {}, rest = [];
 for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (opts[argv[i].slice(2)] = argv[++i]) : rest.push(argv[i]);

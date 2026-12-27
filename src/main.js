@@ -57,6 +57,7 @@ import { keyText, mergeBindings, pressAction, setBindings } from './input/bindin
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createDayClock } from './core/dayclock.js';
+import { CRAFT_KINDS } from './sim/citytraffic.js';
 import { FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, worthSaving, writeAll } from './platform/savefmt.js';
@@ -484,7 +485,8 @@ function route(ev, cleared, arrivals) {
     case 'arc': audio.arcLeap(heard(ev.from)); break;
     case 'ricochet': audio.ricochet(heard(ev.pos)); break;
     case 'hit':
-      if (ev.targetId === sim.player.id) audio.hitYou(ev.shield);
+      if (ev.targetId === sim.player.id && ev.plate) audio.plateHit();
+      else if (ev.targetId === sim.player.id) audio.hitYou(ev.shield);
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
@@ -503,6 +505,7 @@ function route(ev, cleared, arrivals) {
     case 'wardenLamps': audio.wardenLamps(ev.delay, heard(ev.pos)); break; // its lamps lit, its burst due
     case 'strikeMark': audio.tell(ev.delay, { level: 0.6 }); break; // your own mortars' mark
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
+    case 'traffic': if (ev.what !== 'hit') audio.explosion(CRAFT_KINDS[ev.kind].halves ? 3 : 1, heard(ev.pos)); break; // a craft over a city: it breaks, it lands
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
     case 'boostRefill': hud.boostRefill(); break;
     case 'closeCall': if (ev.back > 0) hud.boostRefill(); audio.closeCall({ level: 1, near: 1, side: ev.side }); break;
@@ -520,6 +523,7 @@ function route(ev, cleared, arrivals) {
       passage = null;
       after(SUMMARY_DELAY, finishRun);
       break;
+    case 'plateOff': audio.plateOff(); break;
     case 'pieceOff': audio.explosion(PIECE_BLAST, heard(ev.pos)); audio.hit('armoured', 'strong', heard(ev.pos)); break; // an engine or a gun shot off a ship
     case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break; // a wreck torn apart
     case 'spawn': case 'warpIn': case 'capitalIn': case 'cruiserIn': case 'bossFuse': { // ships coming in: all at once are heard as one

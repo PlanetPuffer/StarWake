@@ -97,8 +97,8 @@ test("the upgrades only the Compact's ship has: words, price and whether they ar
   assert.deepEqual(m.own.map((u) => [u.id, u.name, u.buy]), [['shelter', 'Shelter', null], ['pullback', 'Pull-back', { price: 10000, afford: true }]]);
   assert.match(m.own[0].line, new RegExp({ 2: 'twice as fast' }[SHELTER_RATE]), 'the number it has');
   assert.equal(capitalTab(flying('compact'), null).own[1].buy.afford, false);
-  const [foundry, ...more] = capitalTab(flying('hegemony'), null).own;
-  assert.deepEqual([foundry.id, foundry.name, more], ['foundry', 'Foundry', []]);
+  const [foundry, armour, ...more] = capitalTab(flying('hegemony'), null).own;
+  assert.deepEqual([foundry.id, foundry.name, armour.id, armour.name, more], ['foundry', 'Foundry', 'armour', 'Bolt-on armour', []]);
   assert.ok(foundry.line.includes(`${FOUNDRY_EVERY} seconds`) && foundry.line.includes(`${{ 3: 'three' }[FOUNDRY_MOST]} a sector`));
   assert.ok(capitalTab(flying('bloom'), null).own[1].line.includes(`${CODES_LATE} seconds`));
 });
