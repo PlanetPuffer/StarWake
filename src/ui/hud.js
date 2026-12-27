@@ -58,6 +58,7 @@ import { nextPart } from '../sim/battlenext.js';
 import { inLane } from '../sim/broadside.js';
 import { broadsideWarns } from '../sim/dreadnought.js';
 import { mateOf } from '../sim/bossquarry.js';
+import { litShare, tenderShare } from '../sim/beacon.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
@@ -266,7 +267,7 @@ export function declutter(boxes) {
 }
 
 /** The roster's name for a distress call's freighter; a convoy's are numbered after it (FREIGHTER 1 to 3). */
-export const FREIGHTER_NAME = 'FREIGHTER';
+export const FREIGHTER_NAME = 'FREIGHTER', TENDER_NAME = 'TENDER';
 /** The roster's name for a defend's station. */
 export const STATION_NAME = 'STATION';
 /** The rescue shuttle's (see sim/rescue.js), and what it says of it, by its pod's state. */
@@ -299,6 +300,7 @@ export function objectiveName(sim, s) {
   if (s === sim.courier) return COURIER_NAME;
   if (s === sim.station) return STATION_NAME;
   if (s.shuttle) return SHUTTLE_NAME;
+  if (sim.mission?.kind === 'beacon') return TENDER_NAME;
   return s.convoy === undefined ? FREIGHTER_NAME : CONVOY_NAMES[s.convoy];
 }
 
@@ -331,6 +333,7 @@ export function rosterRows(sim) {
     if (!f.alive) continue;
     if (f.shuttle) rows.push(row(f, SHUTTLE_NAME, SHUTTLE_SAYS[f.shuttle.state]));
     else if (f.convoy === undefined) rows.push(row(f, objectiveName(sim, f), `${Math.ceil(f.left)} S`));
+    else if (sim.mission.kind === 'beacon') rows.push(row(f, TENDER_NAME, sim.mission.done ? null : `${Math.round(100 * tenderShare(sim.mission))}%`));
     else rows.push(row(f, objectiveName(sim, f), `${Math.round(100 * Math.min(1, Math.max(0, progressOf(sim.mission.route, f.convoy, f.flight.position))))}%`));
   }
   if (sim.station?.alive) rows.push(row(sim.station, objectiveName(sim, sim.station), sim.mission.done ? null : `${Math.ceil(sim.mission.left)} S`));
@@ -808,6 +811,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
     }
     case 'escort': {
       const m = sim.mission;
+      if (m.kind === 'beacon') return m.won ? 'THE BEACON IS LIT' : m.done ? 'TENDER LOST · CLEAR THE ROGUES' : m.docked ? `GUARD THE TENDER · REACTOR ${Math.round(100 * litShare(m))}%` : `GUARD THE TENDER · ${Math.round(100 * m.progress)}% OF THE WAY`;
       if (!m.done) return `ESCORT · ${m.saved}/${m.total} THROUGH · ${Math.round(100 * m.progress)}%`;
       return `${m.won ? `CONVOY THROUGH ${m.saved}/${m.total}` : 'CONVOY LOST'} · CLEAR THE ATTACKERS`;
     }
@@ -1558,6 +1562,7 @@ export function createHud(root) {
   const flashLevel = { left: 0, right: 0, top: 0, bottom: 0 };
   const jumpLight = el('div', 'jump-light', root);
   const entry = el('div', 'entry-wash', root);
+  let cloud = '#ffffff';
 
   const leftColumn = el('div', 'left-column', root);
   const radar = createRadar(leftColumn); // at its foot, the roster and the log over it
@@ -1828,9 +1833,10 @@ export function createHud(root) {
       setHidden(probeEl, text === null);
       if (text !== null) setText(probeEl, text);
     },
-    /** The atmosphere wash over the screen: heat at the edges, cloud in the middle, `level` 0 (none) to 1 (covered). */
-    setEntry(level) {
+    /** The atmosphere wash over the screen: heat at the edges, cloud in the middle, `level` 0 (none) to 1 (covered); over your base the cloud has the hour's `tint`. */
+    setEntry(level, tint = '#ffffff') {
       entry.style.opacity = level.toFixed(3);
+      if (tint !== cloud) entry.style.setProperty('--cloud', cloud = tint);
     },
     /** A consumable was used: the consumables flash, and a scanner pulse sweeps its ring out from the ship. */
     consumableUsed(id) {

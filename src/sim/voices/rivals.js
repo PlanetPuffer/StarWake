@@ -61,6 +61,7 @@ export const RIVAL_LINES = Object.freeze({
     any: [
       ...STARWAKE.stranger.map((line) => needs('starwake own', line)),
       ...STARWAKE.known.map((line) => needs('starwake knows', line)),
+      needs('own roadLit', 'You lit the old road. We fly by it too. Thank you for that.'),
     ],
     compact: [
       ...ranked('own',
@@ -405,7 +406,7 @@ export const RIVAL_FACTS = Object.freeze([
   'own', 'isRookie', 'score', 'youShot', 'youShotOnce', 'youShotMany', 'youShotAt', 'youShotAgo', 'bySlugs', 'byBeam', 'byBlast',
   'theyShot', 'theyShotAt', 'theyShotAgo', 'oneEach', 'mateGotThem', 'mateGotThemAt', 'mateGotThemAway', 'gotMate', 'abroad',
   'killedMate', 'killedFriend', 'alone', 'turned', 'turnedMany', 'outMany', 'shot', 'burned', 'thirdFall', 'friendOwed',
-  'starwake', 'knows', 'ranked', 'owed', 'owedAt', 'downed', 'away', 'hurt', 'staying', 'swornYou', 'swornMate', 'settled', 'nemesis', 'nemesisOnce', 'nemesisTwice', 'oldFriend', 'leads', 'leadsAlone',
+  'starwake', 'knows', 'roadLit', 'ranked', 'owed', 'owedAt', 'downed', 'away', 'hurt', 'staying', 'swornYou', 'swornMate', 'settled', 'nemesis', 'nemesisOnce', 'nemesisTwice', 'oldFriend', 'leads', 'leadsAlone',
 ]);
 
 /** A turn of the speaker's (the rival or the ace) or your pilot's, `after` seconds after the one before. */

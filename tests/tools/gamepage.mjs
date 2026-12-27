@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { build } from 'esbuild';
-import { isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
+import { holdHour, isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
 import { STAR_HEAT_RANGE, seedFor } from '../../src/gen/scene.js';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -231,6 +231,26 @@ const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: 
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('dart', p.clone().add({ x: 40, y: 60, z: 0 }), undefined, 5, { side: k.ship.side });
       s.spawnEnemy('dropship', p.add({ x: -60, y: 20, z: 0 }), undefined, 5, { side: k.ship.side });
       ${FACE(eye, at)} }`;
+/** Page code: the story's first beacon and its dead gate ahead, `fired` with its column filling the picture and the far ones answering, or dark. */
+const BEACON = (fired) => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'beacon', wing: 0 } })) throw new Error('no sector');
+    { const s = sw.sim, m = s.mission, p = m.place.foot, d = m.route.dir, t = s.freighters[0], quiet = () => { for (const e of s.enemies) if (!e.mount) e.alive = false; t.dmg.hull = t.dmg.hullMax; };
+      s.invincible = true; sw.advance(2);
+      t.flight.position.addScaledVector(d, 0.999 * m.route.length - t.flight.position.clone().sub(m.route.start).dot(d));
+      if (${fired}) { for (let i = 0; i < 400 && (m.fired ?? -1) < 2; i++) { sw.advance(0.1); quiet(); if (m.lit > 1 && m.lit < 29) m.lit = 29; } if (m.fired === null) throw new Error('the beacon never fired'); sw.advance(4); }
+      quiet();
+      ${FACE('{ x: p.x - d.x * 200, y: p.y, z: p.z - d.z * 200 }', '{ x: p.x, y: p.y + 40, z: p.z }')} }`;
+/** Page code: a fleet battle past its turning point, both fleets at their fullest, from between the capitals. */
+const FULL_BATTLE = `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60);
+    for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
+    sw.advance(60);
+    ${FACE('sw.sim.capitals[0].flight.position.clone().lerp(sw.sim.capitals[1].flight.position, 0.25).add({ x: 0, y: 140, z: 0 })', 'sw.sim.capitals[1].flight.position')}`;
+/** Page code: the picture's own clock on past a gate beacon's firing, which goes by it and not by the sim's. */
+const LIGHTS = 'for (let i = 0; i < 180; i++) sw.advance(1 / 60);';
+/** Page code: an ordinary sector cleared, the road lit, its gate from close by with the beacon's side in the middle. */
+const GATE = () => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: ${seedFor('belt', 4248)}, mix: { kind: 'solo', wing: 0 }, voyage: { ...sw.run.voyage, heard: 4, done: 1 } })) throw new Error('no sector');
+    { const s = sw.sim; s.invincible = true; for (let i = 0; i < 150 && !s.gate; i++) { s.killAllEnemies(); sw.advance(2); } if (!s.gate) throw new Error('no gate'); ${LIGHTS}
+      const g = s.gate, n = g.normal, side = { x: -n.z * 25, z: n.x * 25 };
+      ${FACE('{ x: g.pos.x + side.x + n.x * 130, y: g.pos.y + n.y * 130, z: g.pos.z + side.z + n.z * 130 }', '{ x: g.pos.x + side.x, y: g.pos.y, z: g.pos.z + side.z }')} }`;
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
@@ -247,6 +267,9 @@ export const SCENES = {
   nebula: SPACE('nebula', 8),
   arsenal: ARSENAL(24),
   arsenalquiet: ARSENAL(0), // the same without its missiles
+  beacon: BEACON(true),
+  beacondark: BEACON(false), // the same before it is lit
+  gate: GATE(), // an ordinary sector's gate open, its beacon lit beside it, both filling the picture
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
     const brood = () => ({ slots: 4, members: ['mimic', 'jelly', 'skimmer', 'veilwing'].map((kind, i) => ({ id: 'brood' + (i + 1), kind, name: 'Vael', temperament: 'clinging', look: 7 + i, xp: 12, kills: 0, sectors: 0, fallen: 0, regrow: 0, fell: false, picked: true })) });
     sw.run.brood = brood();
@@ -449,10 +472,14 @@ export const SCENES = {
     ${FACE('boss.split.bodies[0].flight.position.clone().add(new (boss.flight.position.constructor)(260, 60, 0))', 'boss.split.bodies[0].flight.position')}
   }`,
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
-  fullbattle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // past its turning point, both fleets at their fullest, from between the capitals
-    for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
-    sw.advance(60);
-    ${FACE('sw.sim.capitals[0].flight.position.clone().lerp(sw.sim.capitals[1].flight.position, 0.25).add({ x: 0, y: 140, z: 0 })', 'sw.sim.capitals[1].flight.position')}`,
+  fullbattle: FULL_BATTLE,
+  gatebattle: `${FULL_BATTLE}
+    // …with a gate and its lit beacon in the middle of it, where none opens so early: more than a run ever draws at once
+    { const s = sw.sim, f = s.player.flight, drain = s.drainEvents, on = f.position.clone().set(0, 0, -1).applyQuaternion(f.quaternion), pos = f.position.clone().addScaledVector(on, 130), normal = on.clone().negate(); // a hand's breadth to one side, so that both are in view
+      pos.x -= normal.z * 25; pos.z += normal.x * 25;
+      s.lit = true; s.gate = { pos, normal, radius: 30, hole: false };
+      s.drainEvents = () => { s.drainEvents = drain; return [{ type: 'gateOpen', pos, hole: false }, ...drain.call(s)]; };
+      const at = f.position.clone(), to = at.clone().add(on); for (let n = 0; n < 5; n++) ${FACE('at', 'to')} }`, // held there till it has fired
   cruisers: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(20); // a battle's two cruisers whole and in their places, both and both capitals in view, from the middle and above
     { const [a, b] = sw.sim.capitals.map((c) => c.flight.position), mid = a.clone().lerp(b, 0.5), off = b.clone().sub(a).normalize().cross({ x: 0, y: 1, z: 0 }).multiplyScalar(1150);
       ${FACE('mid.clone().add(off).add({ x: 0, y: 330, z: 0 })', 'mid.clone().add({ x: 0, y: 160, z: 0 })')} }`,
@@ -742,7 +769,7 @@ export const IDS_APART = `(() => {
   Math.random = () => (new Error().stack.includes('generateUUID') ? (++id * 0.6180339887) % 1 : random());
 })()`;
 
-/** A page of the build in `file` at its title: `o` its `size` and `ratio`, and `scripts` run before the page's own. */
+/** A page of the build in `file` at its title: `o` its `size` and `ratio`, `scripts` run before the page's own, and the `hour` at your base (noon), which stands still unless the day `passes`. */
 export async function openPage(browser, file, o) {
   const context = await browser.newContext({ viewport: { width: o.size[0], height: o.size[1] }, deviceScaleFactor: o.ratio, serviceWorkers: 'block' });
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>${readFileSync(file, 'utf8')}</body></html>`;
@@ -753,6 +780,7 @@ export async function openPage(browser, file, o) {
     return url.hostname === 'cdn.jsdelivr.net' && existsSync(lib) ? route.fulfill({ path: lib, contentType: 'text/javascript' }) : route.abort();
   });
   await context.addInitScript(seededRandomSource(SEED));
+  await context.addInitScript(holdHour(o.hour ?? 12, o.passes));
   for (const script of o.scripts ?? []) await context.addInitScript(script);
   const tab = await context.newPage();
   tab.on('pageerror', (e) => console.log(`page error: ${e.message}`));

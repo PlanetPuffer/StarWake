@@ -73,6 +73,7 @@ export function symbolOf(card, side) {
     return say('Duel', Math.max(...pieces.map((p) => 2 * Math.abs(p.x) + p.w)), 74, pieces, `${mix.wing} against ${mix.duel.theirs}`);
   }
   if (mix.kind === 'escort') return say('Escort', 124, 66, [ship('freighter', own, 10, -22, 96), ship('freighter', own, -12, 0, 96), ship('freighter', own, 10, 22, 96)], 'Three freighters');
+  if (mix.kind === 'beacon') return say('Beacon', 78, 104, [ship('gatebeacon', 'rogue', 0, 0, 40, 104)], 'An old tender');
   if (mix.kind === 'defend') return say('Defend', 96, 78, [ship(`station-${own}`, own, 0, 0, 96, 78)], 'Your station');
   if (mix.kind === 'intercept') return say('Intercept', 104, 48, [ship(`courier-${foe}`, foe, 0, 0, 104, 48, true)], 'Courier');
   // What is left is flown as a sector is: its world behind, its boss before it.

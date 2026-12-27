@@ -181,3 +181,11 @@ test('its sentence says which ground is where, and who is recovering, the drawin
   assert.match(box.querySelector('.sr-only').textContent, new RegExp(`Recovering: ${pilot.callsign}\\.$`));
   assert.equal(box.querySelector('svg').getAttribute('aria-hidden'), 'true');
 });
+
+test("the Starwake's old road is one faint line, the same whoever flies and wherever the front has moved, under the line and every place", () => {
+  const roads = PILOTS.flatMap((side) => [-40, 0, 40].map((line) => drawn(at(side, { line })).box.querySelectorAll('.war-map-road')));
+  assert.ok(roads.every((r) => r.length === 1 && Number(r[0].getAttribute('opacity')) <= 0.3));
+  assert.equal(new Set(roads.map(([r]) => r.getAttribute('d'))).size, 1);
+  const svg = drawn(at('compact')).box.querySelector('svg'), names = svg.children.map((c) => c.getAttribute('class')), road = names.indexOf('war-map-road');
+  assert.ok(road > names.lastIndexOf('war-map-ground-hegemony') && road < names.indexOf('war-map-line') && road < svg.children.findIndex((c) => c.tagName?.toLowerCase() === 'text'));
+});
