@@ -80,35 +80,6 @@ for (const role of BOSSES) {
   });
 }
 
-// The coil hurts by touch, which a pilot circling at range never meets.
-for (const role of ['leviathan']) {
-  test(`a ${role}'s touch grows too`, () => {
-    const touch = (curve) => {
-      const sim = createSim({ seed: 3, environment: 'belt', bare: {} });
-      sim.difficulty = difficulty(8);
-      sim.curve = curve;
-      sim.invincible = false;
-      const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), role));
-      const part = boss.parts.find((p) => ROLE_STATS[p.role].contact);
-      const d = sim.player.dmg;
-      d.hull = d.hullMax = 1e6;
-      d.shield = d.shieldMax = 0;
-      sim.step(DT, controls(sim));
-      sim.drainEvents();
-      sim.player.flight.position.copy(part.flight.position);
-      part.touched = -Infinity;
-      for (const other of boss.parts) if (other !== part) other.stun = 1;
-      const before = d.hull;
-      sim.step(DT, controls(sim));
-      const hit = sim.drainEvents().filter((e) => e.type === 'contact');
-      assert.equal(hit.length, 1);
-      return { lost: before - d.hull, want: ROLE_STATS[part.role].contact.damage };
-    };
-    const a = touch(6), b = touch(19);
-    assert.ok(Math.abs(b.lost - a.lost - a.want * difficulty(8).damage * (GROWN - 1)) < 1e-6, `${a.lost} then ${b.lost}`);
-  });
-}
-
 test('an ordinary enemy and its shots do not move', () => {
   const shot = (curve) => {
     const sim = createSim({ seed: 3, environment: 'belt', bare: {} });

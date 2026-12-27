@@ -15,7 +15,6 @@ import { ABILITY_IDS, ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS } from '../.
 import { FLANK } from '../../src/sim/batteries.js';
 import { CAPITAL_ARRIVAL } from '../../src/sim/capital.js';
 import { GEYSER_TELL, GUST_TELL } from '../../src/sim/hazards.js';
-import { LUNGE } from '../../src/sim/lunge.js';
 import { SWARM } from '../../src/sim/droneswarm.js';
 import { BURST } from '../../src/sim/ovarch.js';
 import { STOLEN } from '../../src/sim/rack.js';
@@ -141,7 +140,6 @@ const warnings = () => [
   twice('Warnings', 'A shell coming in', 'A shell falls toward its marked ring', 'shellWarn'),
   twice('Warnings', 'A big attack coming', 'A boss’s attack or a sniper’s aim (as long as the wait), or your own mortar strike’s mark', 'tell', 1.6),
   twice('Warnings', 'An ovarch’s sac about to burst', 'An ovarch’s sac swells, or a nest burns', 'sacTell', BURST.tell),
-  twice('Warnings', 'A leviathan about to lunge', 'A leviathan gathers itself to lunge, or an Ironmaw its spit', 'lungeTell', LUNGE.tell),
   twice('Warnings', 'A blade spinning up', 'An Ironmaw’s launcher feeds a blade into its mouth', 'bladeShriek'),
   twice('Warnings', 'A blade thrown', 'A blade leaves an Ironmaw’s launcher', 'bladeClack'),
   twice('Warnings', 'A bow opening', 'An Ironmaw’s bow parts and its intake pulls', 'bowDraw'),
@@ -303,7 +301,7 @@ export function catalogue() {
     twice('Modules and shields', `${ITEMS.refractor.name} turning a shot back`, 'A bolt is turned back', 'refract'),
     ...hits(),
     entry('Hits', 'A breach leaping from ship to ship', 'A penetration missile’s breach leaps on: a higher ping for each ship', 3, [0, 1.5].flatMap((at) => [0, 1, 2, 3, 4].map((link) => [at, 'breach', link]))),
-    twice('Hits', 'A breach', 'A penetration missile breaches its target (also an ovarch’s or leviathan’s acid, and the Bloom claiming a wreck)', 'breach', 0),
+    twice('Hits', 'A breach', 'A penetration missile breaches its target (also an ovarch’s acid, and the Bloom claiming a wreck)', 'breach', 0),
     twice('Blasts and kills', 'A small burst', 'A rock, a mine or a shell goes off', 'explosion', 0.6),
     twice('Blasts and kills', 'A fighter blowing up', 'A small ship dies', 'explosion', 4),
     twice('Blasts and kills', 'A big ship blowing up', 'A larger ship dies', 'explosion', 12),
@@ -404,7 +402,7 @@ export function catalogue() {
     twice('Capital ships', 'A capital ship breaking up', 'A capital ship is destroyed', 'capitalBreaks'),
     entry('Capital ships', 'Your base’s tower falling', 'Cairn is lost: it cracks, then comes down burst by burst', 4, [[0, 'section'], [0, 'lost'], ...Array.from({ length: 14 }, (_, i) => [0.2 + i * 0.22, 'explosion', 2 + (i % 3)])]),
     twice('Capital ships', 'A bay opening to scramble', 'A raided capital ship sends out fighters', 'siren'),
-    twice('Capital ships', 'The Hive-ark arriving', 'The Hive-ark groans as it comes', 'lungeTell', CAPITAL_ARRIVAL),
+    twice('Capital ships', 'The Hive-ark arriving', 'The Hive-ark groans as it comes', 'groan', CAPITAL_ARRIVAL),
     ...arrivals(),
     twice('Ships coming and going', 'A dropship coming down', 'A dropship glides in to land its troops', 'dropship'),
     twice('Ships coming and going', 'A ship jumping away', 'One of your wing, a freighter you guarded, a rescued pilot, a courier or a beaten fleet’s ship leaves', 'departure', 'ship'),

@@ -16,7 +16,7 @@ import { pilot } from './bosskit.js';
 import { bossSim, flyBoss } from './bossquarrykit.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
-const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'maelstrom', 'ovarch', 'prism', 'ironmaw', 'arsenal', 'stormfort'];
+const BOSSES = ['carrier', 'dreadnought', 'devilfish', 'maelstrom', 'ovarch', 'prism', 'ironmaw', 'arsenal', 'stormfort'];
 
 const ship = (id, x, more = {}) => ({ id, alive: true, arrival: 0, side: 'compact', flight: { position: new Vector3(x, 0, 0), velocity: new Vector3() }, ...more });
 /** A bare sector: `boss` at the middle, you `you` off it, wingmen at `mates`. */
@@ -230,7 +230,7 @@ test('alone, no boss chooses, draws or marks anything', () => {
   }
 });
 
-const WARNINGS = new Set(['gunsLaid', 'beamCharge', 'railCharge', 'railLock', 'lungeTell', 'leviathanCharge', 'spewGather']);
+const WARNINGS = new Set(['gunsLaid', 'beamCharge', 'railCharge', 'railLock', 'spewGather']);
 
 test('with a squadron every boss goes for it as well as for you, and a warning says whose it is', () => {
   const said = { yours: 0, theirs: 0 };
@@ -254,12 +254,12 @@ test('with a squadron every boss goes for it as well as for you, and a warning s
           if (!WARNINGS.has(ev.type)) continue;
           said[ev.mate ? 'theirs' : 'yours']++;
           if (ev.mate) assert.ok(sim.wing.some((w) => w.id === ev.mate), `${ev.type} names a wingman`);
-          const { centre, news } = messageFor(ev, sim) ?? {}, told = ['gunsLaid', 'beamCharge', 'railCharge', 'leviathanCharge'].includes(ev.type);
+          const { centre, news } = messageFor(ev, sim) ?? {}, told = ['gunsLaid', 'beamCharge', 'railCharge'].includes(ev.type);
           if (ev.mate) {
             assert.ok(!centre, `${ev.type} for a wingman puts nothing in your way`);
             if (told) assert.ok(news.text.endsWith(` ON ${sim.wing.find((w) => w.id === ev.mate).callsign}`), 'the comms say whose it is');
           }
-          else if (['beamCharge', 'railCharge', 'leviathanCharge'].includes(ev.type)) assert.ok(centre, `${ev.type} for you is told`);
+          else if (['beamCharge', 'railCharge'].includes(ev.type)) assert.ok(centre, `${ev.type} for you is told`);
         }
       } });
     }
@@ -320,7 +320,6 @@ test('a broadside for a wingman rests, reaches and flies by how far off they are
 test('a beam or a charge at a wingman is no danger of yours at the screen\'s edge', () => {
   const [w] = scene().wing, at = (role, ai, attack) => [null, w].map((on) => dangerous({ role, ai: { mode: 'x', ...ai, marks: { [attack]: { on, held: true } } } }));
   assert.deepEqual(at('dreadnought', { beam: { mode: 'charge' } }, 'lance'), [true, false]);
-  assert.deepEqual(at('leviathan', { mode: 'charge' }, 'strike'), [true, false]);
 });
 
 test('a Dreadnought\'s broadside warns only the one it is laid on', () => {
@@ -405,17 +404,6 @@ test("the Ovarch's jets and ring, and a lunge, strike a wingman in their way", (
     acid.sim.step(DT, controls(acid.sim));
   }
   assert.ok(health(acid.w) < had, 'struck by its ring');
-});
-
-test('a lunge strikes a wingman in its way', () => {
-  const { sim, w, b } = oneMate('leviathan');
-  let had = health(w);
-  Object.assign(b.ai, { mode: 'lunge', timer: 0.5, run: 200 });
-  b.ai.line.set(0, 0, -1);
-  w.flight.position.copy(b.flight.position).add(new Vector3(0, 0, -b.radius - 5));
-  sim.step(DT, controls(sim));
-  assert.ok(sim.drainEvents().some((e) => e.type === 'leviathanBite'));
-  assert.ok(health(w) < had);
 });
 
 test('the harm a boss remembers is what each of you did to it', () => {

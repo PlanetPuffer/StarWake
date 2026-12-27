@@ -72,12 +72,13 @@ test('it wheels round you and never stops: over you, then under you, and ahead o
 
 test('with a wing gone it turns wide, and flies on with every part of it lost, each taking its share of the hull', () => {
   const { sim, boss } = sea(), full = boss.dmg.hullMax;
+  sim.step(DT, controls(sim)); // its parts are laid along its body
   let left = boss.dmg.hull;
   for (const part of boss.parts) {
     part.dmg.hull = 0.001;
-    const at = part.hull.solids.at(-1).center.clone().applyQuaternion(part.flight.quaternion).add(part.flight.position);
-    sim.projectiles.spawn({ pos: at, vel: part.flight.velocity.clone(), damage: 1, owner: 'player', life: 0.1, radius: 1 });
-    for (let k = 0; k < 3; k++) sim.step(DT, controls(sim));
+    const at = part.hull.solids.at(-1).center.clone().applyQuaternion(part.flight.quaternion).add(part.flight.position), from = new Vector3(0, 60, 0).applyQuaternion(boss.flight.quaternion).add(at);
+    sim.projectiles.spawn({ pos: from, vel: at.clone().sub(from).normalize().multiplyScalar(3000).add(boss.flight.velocity), damage: 1, owner: 'player', life: 0.2, radius: 0.6 });
+    for (let k = 0; k < 4; k++) sim.step(DT, controls(sim));
     assert.equal(part.alive, false, part.mount.joint);
     assert.ok(Math.abs(left - boss.dmg.hull - RAY_TEARS * full) < 0.02 * full, `${part.mount.joint} took ${(left - boss.dmg.hull).toFixed(0)}`);
     left = boss.dmg.hull;

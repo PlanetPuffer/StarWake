@@ -11,8 +11,8 @@ const TURN = 1.05;            // radians a second it comes about, at most
 const TURN_EASE = 2.6;        // …and full on until within 1 / this of its way
 const ROLL = 2.4;             // …and rolls
 const LOST_WING = 2 / 3;      // the share of its turn left to the side of an outer wing it has lost
-/** The wheel: how far out a turn begins and ends, the way round it goes, how far over and under them it passes, and how far past it flies. */
-export const WHEEL = Object.freeze({ out: [330, 230], round: 3.5, longest: 9, pass: 62, past: 250, dive: 0.42, level: 380, far: 760 });
+/** The wheel: how far out a turn begins and ends, the way round it goes, how far over and under them it passes, how far past it flies, and how far on it stays level till. */
+export const WHEEL = Object.freeze({ out: [330, 230], round: 3.5, longest: 9, pass: 62, past: 330, clear: 170, dive: 0.42, level: 380, far: 760 });
 /** …with both horns gone, when it keeps off. */
 export const SHY = Object.freeze({ out: [380, 330], pass: 150 });
 /** With both outer wings gone it comes straight, again and again: how far past it flies before it comes about. */
@@ -110,7 +110,7 @@ export function wheel(ship, q, dt) {
       _pull.copy(f.velocity).sub(q.velocity).setY(0);
       if (_pull.lengthSq() < 1) forwardOf(f.quaternion, _pull).setY(0);
       _pull.normalize();
-      _pull.y = (fly.under ? 1 : -1) * WHEEL.dive * clamp((WHEEL.past - flat) / 120, -0.4, 1);
+      _pull.y = (fly.under ? 1 : -1) * WHEEL.dive * clamp((flat - WHEEL.clear) / 80, 0, 1); // level till its wings are clear of them
       go(fly, _pull, PACE.wheel, q);
       if (flat > (blunt ? STRAIGHT : WHEEL.past) || fly.t > 5) {
         if (fly.under) { // out into the next turn, the other way round

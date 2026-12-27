@@ -9794,19 +9794,13 @@ export function createSim({
   const grinds = (ship) => ship === sim.boss || (Boolean(ship.hull) && ROLE_STATS[ship.role]?.big === true);
 
   /**
-   * A boss breaks every rock it touches (see grinds); any other ship is nudged aside by a boss that is one sphere, then pushed out of the rocks, hulks, props
+   * A boss breaks every rock it touches (see grinds); any other ship is pushed out of the rocks, hulks, props
    * and boss hull it meets. On a surface the ground then has the last word; in space the bodies and the star's heat do.
    */
   function collideTerrain(ship, dt) {
     if (grinds(ship)) grind(ship);
     else {
       const boss = sim.boss && !arriving(sim.boss) ? sim.boss : null; // a boss still jumping in touches nothing
-      if (boss && !boss.hull && bodily(boss)) {
-        const nudge = (s) => { // at its whole size, past what a close call measures: said, so it reads as the touch it is
-          if (pushOut(ship, s.flight.position, s.radius) >= 0 && ship === player) closeCalls.touched(s);
-        };
-        nudge(boss);
-      }
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius, a.velocity));

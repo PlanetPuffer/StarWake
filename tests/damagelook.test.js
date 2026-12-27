@@ -145,7 +145,7 @@ test('a boss still arriving, hidden or gone sheds nothing at a phase mark (the s
 
 test("a creature boss's phase mark bleeds ichor: no panels, no sparks", () => {
   const fx = createEffects(new Group()), look = createDamageLook(fx);
-  const beast = entryOf('leviathan', 0.6, { palette: pickPalette(createRng(1), 'creature', 'leviathan') });
+  const beast = entryOf('jelly', 0.6, { palette: pickPalette(createRng(1), 'creature', 'jelly') });
   look.shed(beast);
   assert.equal(fx.livePanels, 0);
   assert.equal(fx.liveParticles, 0, 'a creature sparks like a machine');
