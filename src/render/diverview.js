@@ -4,6 +4,7 @@
 // halves go under. Its parts, ships of the sim's, are parts of it and drawn by nothing else (warshipview.js onWarship); its guns'
 // fire is drawn from their events (actors.js).
 import { Color, Quaternion, Vector3 } from 'three';
+import { hasDiver } from '../gen/diverloop.js';
 import { DIVER } from '../gen/diverplan.js';
 import { CUT, DIVERS, SCARS } from '../gen/divers/index.js';
 import { ROUND, SINKS } from '../sim/diverfight.js';
@@ -31,9 +32,16 @@ const share = (lit, warn) => (lit < 0 ? 0 : Math.min(1, lit / warn));
 const toward = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 const kickOf = (since, fast) => (since >= 0 && since < 2 ? Math.min(1, since / 0.04) * Math.exp(-since * fast) : 0);
 
+const shapesOf = (side) => [designOf(side), designOf(side).far].map((warship) => ({ warship }));
+/** The warship of the ocean under `sim`'s space, if it may have one, asked for ahead: the way down builds all it shows in one go. */
+export function wantDiver(sim) {
+  const { seed, curve, raiders, plan } = sim;
+  if (raiders !== 'bloom' && hasDiver(seed, curve ?? 1, plan?.planets?.[plan.descent]?.type)) for (const shape of shapesOf(raiders)) want(shape, true);
+}
+
 /** `side`'s warship built a slice at a time, ahead of its view: a generator that yields between them, for it takes a quarter of a second. */
 export function* diverShapes(side) {
-  const near = designOf(side), shapes = [near, near.far].map((warship) => ({ warship }));
+  const shapes = shapesOf(side);
   for (const shape of shapes) want(shape, true);
   for (; !shapes.every((shape) => peek(shape, true)); yield) buildSlices(SLICE);
 }

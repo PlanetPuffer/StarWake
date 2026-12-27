@@ -13,9 +13,10 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { DIVER } = await import('../src/gen/diverplan.js');
 const { FLANKS } = await import('../src/gen/divers/hull.js');
 const { DIVERS } = await import('../src/gen/divers/index.js');
-const { peek } = await import('../src/render/kitbuild.js');
+const { hasDiver } = await import('../src/gen/diverloop.js');
+const { peek, pending } = await import('../src/render/kitbuild.js');
 const { createActors } = await import('../src/render/actors.js');
-const { createDiverView, diverShapes } = await import('../src/render/diverview.js');
+const { createDiverView, diverShapes, wantDiver } = await import('../src/render/diverview.js');
 const { diverLines } = await import('../src/render/shadowcasters.js');
 const { ATTACKS } = await import('../src/sim/diverattacks.js');
 const { SINKS } = await import('../src/sim/diverfight.js');
@@ -119,6 +120,17 @@ test('its shape is built a slice at a time before it is shown, so that no frame 
   assert.ok(slices > 10, `${slices} slices`);
   assert.ok(peek({ warship: DIVERS.compact }, true) && peek({ warship: DIVERS.compact.far }, true));
   assert.equal(diverShapes('compact').next().done, true);
+});
+
+test('over an ocean that may have one its shape is asked for in the space above it, and over none is', () => {
+  const space = (type, seed) => ({ seed, curve: 9, raiders: 'hegemony', plan: { planets: [{ type }], descent: 0 } });
+  const lot = Array.from({ length: 20 }, (_, i) => i).find((seed) => hasDiver(seed, 9, 'ocean')), was = pending();
+  wantDiver(space('rocky', lot));
+  wantDiver({ ...space('ocean', lot), raiders: 'bloom' });
+  wantDiver({ seed: 1, plan: null });
+  assert.equal(pending(), was);
+  wantDiver(space('ocean', lot));
+  assert.equal(pending(), was + 2);
 });
 
 test('drawn each frame it makes next to no garbage', () => {

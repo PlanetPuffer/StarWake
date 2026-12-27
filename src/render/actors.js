@@ -23,6 +23,7 @@ import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
+import { wantDiver } from './diverview.js';
 import { createLash } from './lash.js';
 import { createWarshipViews, isWarship, onWarship, rollLevels, warshipPart } from './warshipview.js';
 import { createStormLight } from './stormlight.js';
@@ -963,6 +964,7 @@ export function* buildActors(sim, root, shade = null) {
       let hurry = false;
       for (; pending(hurry) > 0; hurry = yield) buildSlices(BUILD_MS);
       wantRaiders(raidersAhead(sim, read), sim.raiders);
+      wantDiver(sim);
       for (; !hurry && pending() > 0; hurry = yield) buildSlices(BUILD_MS);
     },
     beforeStep() {
