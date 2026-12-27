@@ -246,7 +246,7 @@ test('no order of being attacked, skipping, falling, fixing, salvaging and reloa
     for (let i = 0; i < 25; i++) {
       const keys = keysOf(base);
       const what = rng.pick(['attack', 'attack', 'fall', 'fix', 'fixAll', 'salvage', 'improve', 'reload']);
-      if (what === 'attack') base = settleAlone(base, { by: 'compact', drops: rng.int(4, 8), seed: seed * 100 + i }).base;
+      if (what === 'attack') base = settleAlone(base, { by: 'compact', force: 2 * rng.int(4, 8), seed: seed * 100 + i }).base;
       else if (what === 'fall') base = fall(base, 'compact');
       else if (what === 'reload') {
         const back = mergeBase(JSON.parse(JSON.stringify(base)));
