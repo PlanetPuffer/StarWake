@@ -174,16 +174,20 @@ test('nor do they leave backward after one who crosses it close and fast', () =>
   assert.ok(left >= 10, `${left} left`);
 });
 
-test('its beam gun gone, no rockets at whoever is close in and low, whom its stamp is for; higher, or with the gun there, they still come', () => {
-  const sent = (out, up, whole) => {
-    const sim = gantry(), w = sim.walker, { yaw } = w.gait;
+test('its beam gun gone, whose sight laid them, its rockets spread about whoever is close in, still all forward; with it, or far off, they come as close together as ever', () => {
+  /** How many of ten would pass within 8 of you, `out` from it. */
+  const meet = (out, round, whole) => {
+    const sim = gantry(), w = sim.walker, { yaw } = w.gait, at = by(sim, out, round, 130), sent = [];
     sim.invincible = true;
     if (!whole) gone(sim, w.guns[0]);
     w.takes(w.core, 'player');
-    return told(hold(sim, 20, () => { w.gait.yaw = yaw; return by(sim, out, 0, up); }), 'fired').filter((e) => e.gun === 'rockets').length;
+    hold(sim, 30, () => { w.gait.yaw = yaw; return at; }, (now) => { sent.push(...told(now, 'fired').filter((e) => e.gun === 'rockets')); return sent.length >= 10; });
+    assert.equal(sent.length, 10, `${out} out: ten leave`);
+    assert.ok(sent.every(({ way }) => way.x * -Math.sin(yaw) + way.z * -Math.cos(yaw) > 0), 'forward');
+    return sent.filter(({ pos, way }) => at.clone().sub(pos).cross(way).length() < 8).length;
   };
-  assert.equal(sent(90, 60, false), 0);
-  for (const at of [[90, 60, true], [60, 150, false], [70, 100, false], [200, 60, false]]) assert.ok(sent(...at) >= 10, `${at}`);
+  for (const round of [0, 0.8]) assert.ok(meet(90, round, false) * 2 <= meet(90, round, true), `${round} round: ${meet(90, round, false)} of ten, ${meet(90, round, true)} with its gun there`);
+  assert.equal(meet(400, 0, false), meet(400, 0, true));
 });
 
 test('once the first has left, one who gets behind it, or dies, turns none of the rest back over it', () => {

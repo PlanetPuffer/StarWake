@@ -14,6 +14,7 @@ const SLIDES = 2;      // …and runs along its rail this fast (halves of it a s
 const HIGHER = 0.05, UNDER = 0.07; // its missiles begin this much over what its beam lifts to, and from far off this much under it
 const ROUND = 250, STEEP = 0.75; // with its beam gone they are for whoever is this far off, or seen this steeply over it (radians)
 const FEEL = [25, 50, 76], CLEAR = 6; // its lance keeps this far off the ground, felt so far out along it
+const WIDEST = 0.12;   // its rockets leave no further from each other than this (a tangent)
 const FEELS = 24;      // the beam feels for the ground this often along it
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -23,13 +24,13 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  *   (radians) in `lasts`, laid for a mark that rises or dips no faster than `climbs` a second, and following it no faster: a real climb or dive, begun before or after the line stops, takes you out of it. For each knee gone, up to `more`, it comes back the other way, `again` after it last began, that line stopping for the last `stops`.
  * - `curtain`: for whoever is `near` its belly and under it: fire from all of the belly to the ground, `wide` each way across, for `lasts`.
  * - `missiles`: every walker's, light while its beam is there to reach you; that shot out, each hits as hard as `alone`.
- * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow, and, its beam gun gone, whose sight laid them, at nobody whom its stamp is for; and never with its sweep under way: the one waits for the other. Whoever is out from before it as they should leave, or will be by the time they come, is not fired at.
+ * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be, and, its beam gun gone, whose sight laid them, `wide` apart as they come to it, so that near by it is not met by many at once; only `ahead` (radians) of its brow, and never with its sweep under way: the one waits for the other. Whoever is out from before it as they should leave, or will be by the time they come, is not fired at.
  */
 export const GANTRY = {
   sweep: { to: 1500, rest: 2.8, warn: 2.5, hold: 1.9, arc: 1.3, lasts: 1.3, half: 4, climbs: 14, damage: 118, more: 2, again: 2.1, stops: 1.8 },
   curtain: { near: 90, rest: 5, warn: 1.4, lasts: 1.2, wide: 14, damage: 34 },
   guns: { to: 400, rest: 3, warn: 0.5, shots: 4, every: 0.12, speed: 260, spread: 1.4, damage: 2, reads: true },
-  rockets: { to: 420, rest: 2.4, warn: 1.5, every: 0.05, ahead: 1.3, apart: 2.2, speed: 150, size: 2, damage: 60, kind: 'rocket' },
+  rockets: { to: 420, rest: 2.4, warn: 1.5, every: 0.05, ahead: 1.3, apart: 2.2, wide: 12, speed: 150, size: 2, damage: 60, kind: 'rocket' },
   missiles: { to: 1500, rest: 8, warn: 1.2, damage: 3.4, alone: 8, within: 4.5, beyond: 400, more: 3 },
 };
 
@@ -40,7 +41,7 @@ export const GANTRY = {
 export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, done, soon, round, steep, off, bears, from: _from, way: _way, to: _to }) {
   const { plan, gait } = w, gun = plan.guns.findIndex((g) => g.kind === 'beam'), beam = plan.guns[gun], dial = w.aim[gun];
   const _p = [0, 0, 0], _d = [0, 0, 0], _aim = { yaw: 0, pitch: 0, run: 0 }, pivot = new Vector3(), up = new Vector3(), across = new Vector3();
-  const rack = { left: 0, next: 0, who: null, way: new Vector3() };
+  const rack = { left: 0, next: 0, who: null, way: new Vector3(), apart: 0 };
   let side = 1;
   attacks.sweep = attacks.curtain = null;
   attacks.rockets = 0;
@@ -62,7 +63,7 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
   // Whoever its beam does not get to; and with that gone, whoever its turrets do not.
   MAY.missiles = (f) => off(f) <= table.missiles.to && (armed() ? above(f) >= (off(f) > table.missiles.beyond ? -UNDER : HIGHER) || hidden(pivot, f.position) : off(f) > ROUND || steep(f) >= STEEP || bears(round(f)) === 0);
   MAY.curtain = (f) => under(f, table.curtain.near);
-  MAY.rockets = (f) => (armed() || !MAY.stamp(f)) && off(f) <= table.rockets.to && Math.abs(round(f)) <= table.rockets.ahead && steep(f) <= table.rockets.ahead;
+  MAY.rockets = (f) => off(f) <= table.rockets.to && Math.abs(round(f)) <= table.rockets.ahead && steep(f) <= table.rockets.ahead;
 
   /** Its beam gun turned to look `yaw` round the world and `pitch` up, as far as it goes, at most `by`; the mouth and the way it looks then into `_from` and `_way`. */
   function look(yaw, pitch, by) {
@@ -218,7 +219,7 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
         _way.copy(rack.way);
         across.set(-_way.z, 0, _way.x).normalize();
         up.crossVectors(across, _way);
-        _way.addScaledVector(across, Math.tan(((i % 5) - 2) * R.apart * DEG)).addScaledVector(up, Math.tan((i < 5 ? 0.5 : -0.5) * R.apart * DEG)).normalize();
+        _way.addScaledVector(across, ((i % 5) - 2) * rack.apart).addScaledVector(up, (i < 5 ? 0.5 : -0.5) * rack.apart).normalize();
         io.bolt(_from, _way, R);
         io.tell('fired', _from, null, { gun: 'rockets', way: _way.clone() });
       }
@@ -231,7 +232,8 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     attacks.rockets = 0;
     if (lit.rockets < R.warn) return;
     if (!who || !MAY.rockets(who.flight) || !leads(who, 0)) return done('rockets');
-    Object.assign(rack, { who, left: n, next: 0 });
+    const apart = Math.tan(R.apart * DEG);
+    Object.assign(rack, { who, left: n, next: 0, apart: armed() ? apart : clamp(R.wide / off(who.flight), apart, WIDEST) });
     done('rockets', off(who.flight) / R.speed);
   }
 
