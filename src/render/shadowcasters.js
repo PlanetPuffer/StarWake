@@ -63,7 +63,7 @@ export function createShadowCasters(sim, shade, meshOf, standing = []) {
       if (quality === 'low') return;
       const { walker } = sim, you = sim.player.flight.position;
       for (const b of built) if (b.mesh.geometry !== b.shape) { b.lift?.(); b.shape = b.mesh.geometry; b.lift = shade.cast(b.mesh); }
-      for (const [e, { lift }] of known) if (!e.alive) { lift?.(); known.delete(e); }
+      for (const [e, { lift }] of known) if (!e.alive || e.hidden) { lift?.(); known.delete(e); }
       moving.length = 0;
       for (const e of sim.enemies) if (e.grounded && e.alive && !e.hidden && !walker?.has(e)) follow(e);
       let n = 0, mid = null;

@@ -64,7 +64,7 @@ const FRAGMENT = (shaded) => /* glsl */ `
     vec3 col = mix(uDeep, uHorizon, fresnel);
     float sun = max(dot(reflect(-view, n), uSunDir), 0.0);
     float lit = 1.0;
-    ${shaded ? `if (shadeShows(vWorld)) lit -= shadeAt(vWorld + vec3(3.0 * n.x, 0.0, 3.0 * n.z), vec3(0.0));` : ''}
+    ${shaded ? `if (uShadeOn > 0.5) lit -= shadeAt(vWorld + vec3(3.0 * n.x, 0.0, 3.0 * n.z), vec3(0.0));` : ''}
     col += lit * uSunColor * (pow(sun, 600.0) * 3.0 + pow(sun, 40.0) * 0.12);
     float clear = ${CLEAR.toFixed(2)}, foam = 0.0;
     if (uShore > 0.0) {

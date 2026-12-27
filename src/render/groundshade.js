@@ -16,8 +16,8 @@ const PX = 256;                // a tile's side in pixels: one is 1.25 units
 export const SPAN = TILE * TILES;
 const NONE = -1e4;             // nothing stands there
 export const REACH = 640;      // a shadow is no longer than this over the ground
-const SOFT = 0.07;             // how much steeper and shallower the sun's edges stand than its middle, as a share
-const HEIGHTS_A_FRAME = 2, TOPS_A_FRAME = 2, FIRST = 20; // tiles a frame; and in the first, before it is seen
+const SOFT = 0.1;             // how much steeper and shallower the sun's edges stand than its middle, as a share
+const FIRST = 28;               // tiles of each picture drawn in the first frame, before it is seen; after that one of one picture a frame
 const ABOUT = 3.8, ROOM = 9;   // how far round a place its land is looked at, and how far over and under that a shade is told apart
 const LINES_PX = 256, ROUND = 14, STEP = 40; // the picture of what moves, the room round it for its soft edge, and the steps it grows by
 const SHIP_PX = 128, SHIP_ROOM = 1.5; // your ship's outline, and how much more than it that takes in
@@ -25,42 +25,48 @@ export const LINES = 24;       // the thick lines at once
 const FADES = 420;             // your ship's shadow is gone from this high…
 const GROWS = 80, MOST = 2.2;  // …and grows with every this much of it, to this many times its size: true, it would be a speck
 
-const DEEP = 0.95, DIM = 0.25; // how much of the sun a full shadow takes, and of the sky's light, which what throws it hides
-const SEEN = 1500;             // no shadow is looked up past this: the haze has it
+const NOWHERE = Object.freeze([0, 0, 0, -1]); // a row of your ship's outline that no place lies in
 
-/** What reads the shade, for a shader with fog and no lights of its own (the sea's): `shadeAt(p, n)` where `shadeShows(p)`. */
+/** What reads the shade, for a shader with no lights of its own (the sea's): `shadeAt(p, n)` where `uShadeOn` is over a half. */
 export const SHADE_GLSL = /* glsl */ `
 uniform sampler2D uTops, uOutline, uLinesMap;
-uniform float uShadeOn;
-uniform vec4 uShip, uAlong, uAcross;
+uniform float uShadeOn; // on High. (No place is too far to ask: the haze has shut before the tiles come round again)
+uniform vec4 uShip, uAlong, uAcross; // the middle ground, how deep your ship's shadow is, how far toward the sun it is and how it softens; and where a place lies in its outline
 uniform vec3 uSunWay, uSunSide, uSunUp;
 uniform vec4 uLinesIn; // the middle of what the lines' picture takes in and half its side, seen from the sun; and whether there is any
-// Whether any shade is looked up at p: on High, and not so far that the haze has it.
-bool shadeShows(vec3 p) { vec3 d = p - cameraPosition; return uShadeOn > 0.5 && dot(d, d) < ${(SEEN * SEEN).toFixed(1)}; }
 // How deep in the shade (0 to 1) the ground at p is, whose face looks along n.
 float shadeAt(vec3 p, vec3 n) {
   vec2 top = textureLod(uTops, (p.xz + n.xz * 2.5) / ${SPAN.toFixed(1)}, 0.0).rg;
-  float s = 1.0 - smoothstep(top.r - 2.0, top.g + 2.0, p.y - uShip.w);
-  vec3 off = p - uShip.xyz;
-  float over = -dot(off, uSunWay);
-  if (over > 0.0 && uAcross.w > 0.0) {
-    vec2 at = vec2(dot(off, uAlong.xyz), dot(off, uAcross.xyz)) * uAlong.w;
-    if (max(abs(at.x), abs(at.y)) < 0.5) s = max(s, uAcross.w * min(1.0, 1.25 * textureLod(uOutline, at + 0.5, log2(1.0 + over * 0.009 * uAlong.w * ${SHIP_PX.toFixed(1)})).r));
+  float s = 1.0 - smoothstep(top.r - 2.0, top.g + 2.0, p.y - uShip.x);
+  vec2 at = vec2(dot(uAlong, vec4(p, 1.0)), dot(uAcross, vec4(p, 1.0)));
+  if (max(abs(at.x), abs(at.y)) < 0.5) {
+    float over = uShip.z - dot(p, uSunWay);
+    if (over > 0.0) s = max(s, uShip.y * min(1.0, 1.25 * textureLod(uOutline, at + 0.5, log2(1.0 + over * uShip.w)).r));
   }
   if (uLinesIn.w > 0.0) {
-    vec2 at = (vec2(dot(p, uSunSide), dot(p, uSunUp)) - uLinesIn.xy) / uLinesIn.z;
+    at = (vec2(dot(p, uSunSide), dot(p, uSunUp)) - uLinesIn.xy) / uLinesIn.z;
     if (max(abs(at.x), abs(at.y)) < 1.0) { vec2 l = textureLod(uLinesMap, at * 0.5 + 0.5, 0.0).rg; if (dot(p, uSunWay) < l.g) s = max(s, l.r); }
   }
   return s;
 }
 `;
-const WORN = /* glsl */ `#include <lights_fragment_end>
-	vec3 shadeFor = cameraPosition + vFogPosition * mat3(viewMatrix);
-	if (shadeShows(shadeFor)) {
-		inShade = shadeAt(shadeFor, nonPerturbedNormal * mat3(viewMatrix));
-		reflectedLight.directDiffuse *= 1.0 - ${DEEP} * inShade;
-		reflectedLight.indirectDiffuse *= 1.0 - ${DIM} * inShade;
-	}`;
+// In the shade a place has none of the sun and more of the sky (`uOpenSky`): so much of what the sun gives level ground, in the sky's own colour.
+const WORN = (place, face) => /* glsl */ `#include <lights_fragment_end>
+		if (uShadeOn > 0.5) {
+			inShade = shadeAt(${place}, ${face});
+			reflectedLight.directDiffuse *= uSunLift * (1.0 - inShade);
+			reflectedLight.indirectDiffuse += diffuseColor.rgb * uOpenSky * (inShade * (1.0 + shadeLean));
+		}`;
+const SEEN = ['cameraPosition + vFogPosition * mat3(viewMatrix)', 'nonPerturbedNormal * mat3(viewMatrix)']; // a place and its face in the world, of any material fogged by distance
+
+/**
+ * The light in the shade of a planet whose sky is `sky` and its sun `sun` (colours times how strong, as its lamps have them) `high` over the horizon
+ * (an angle): `open` of what the sun gives level ground, in white light tinted halfway to the sky's.
+ */
+export function openSky(sky, sun, high, open) {
+  const bright = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, tint = sky.clone().multiplyScalar(0.5 / Math.max(1e-3, bright(sky)));
+  return tint.add(sun.clone().multiplyScalar(0.5 / Math.max(1e-3, bright(sun)))).multiplyScalar((open * bright(sun) * Math.sin(high)) / Math.PI);
+}
 
 const OVER = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const FLAT = 'void main() { gl_FragColor = vec4(1.0); }';
@@ -158,14 +164,15 @@ export function shadedBy(i, j, a, b, x, z) {
  * `update(eye, quality)` each frame; `ship(mesh, position, quaternion, shown)` lays yours; `lines(of, n)` those of what moves,
  * all near together: `n` (LINES at most) times `ax, ay, az, bx, by, bz, half width` in `of`. `dispose()`.
  */
-export function createGroundShade(terrain, sunDir) {
+export function createGroundShade(terrain, sunDir, light = {}) {
   const flat = Math.hypot(sunDir.x, sunDir.z) || 1, way = { x: sunDir.x / flat, z: sunDir.z / flat }, rises = sunDir.y / flat;
   const side = new THREE.Vector3(-way.z, 0, way.x), up = new THREE.Vector3().crossVectors(sunDir, side);
   const tiles = Array.from({ length: TILES * TILES }, () => ({ i: NaN, j: NaN, heights: false, tops: false })); // `heights`, `tops`: to be drawn
   const casts = new Set(), waiting = new Set(); // what throws one, with its meshes and its box; and what is still to be measured
   const uniforms = {
     uTops: { value: null }, uOutline: { value: null }, uShadeOn: { value: 0 }, uSunWay: { value: sunDir.clone() }, uSunSide: { value: side }, uSunUp: { value: up },
-    uShip: { value: new THREE.Vector4(0, 0, 0, terrain.mean) }, uAlong: { value: new THREE.Vector4(1, 0, 0, 1) }, uAcross: { value: new THREE.Vector4(0, 0, 1, 0) },
+    uShip: { value: new THREE.Vector4(terrain.mean, 0, 0, 0) }, uAlong: { value: new THREE.Vector4(...NOWHERE) }, uAcross: { value: new THREE.Vector4(...NOWHERE) },
+    uSunLift: { value: light.lift ?? 1 }, uOpenSky: { value: light.open ?? new THREE.Color(0, 0, 0) },
     uLinesMap: { value: null }, uLinesIn: { value: new THREE.Vector4() },
   };
   let renderer = null, made = null, highest = 0, outlined = null, room = 1, first = true;
@@ -320,13 +327,13 @@ export function createGroundShade(terrain, sunDir) {
     uniforms,
     /** How many tiles are still to be drawn. */
     get owed() { return tiles.reduce((n, t) => n + (t.heights ? 1 : 0) + (t.tops ? 1 : 0), 0); },
-    wear(material) {
+    wear(material, [place, face] = SEEN) {
       const before = material.onBeforeCompile, key = material.customProgramCacheKey();
       material.customProgramCacheKey = () => `${key}\nground shade`;
       material.onBeforeCompile = (shader, r) => {
         before.call(material, shader, r);
         Object.assign(shader.uniforms, uniforms);
-        const f = shader.fragmentShader.replace('void main() {', `${/float inShade/.test(shader.fragmentShader) ? '' : 'float inShade = 0.0;\n'}${SHADE_GLSL}void main() {`).replace('#include <lights_fragment_end>', WORN);
+        const f = shader.fragmentShader.replace('void main() {', `${/float inShade/.test(shader.fragmentShader) ? '' : 'float inShade = 0.0, shadeLean = 0.0;\n'}uniform float uSunLift;\nuniform vec3 uOpenSky;\n${SHADE_GLSL}void main() {`).replace('#include <lights_fragment_end>', WORN(place, face));
         if (!f.includes('inShade = shadeAt') || !f.includes(SHADE_GLSL)) throw new Error('the shade has nowhere to go in this shader');
         shader.fragmentShader = f;
       };
@@ -354,8 +361,11 @@ export function createGroundShade(terrain, sunDir) {
       aside((gl) => {
         if (start) { renderer.initTexture(made.heights); renderer.initTexture(made.tops); warm(); }
         if (start || moved) follow(gl, eye);
-        for (let n = 0, t; n < (start ? FIRST : HEIGHTS_A_FRAME) && (t = nearest(eye, 'heights')); n++) drawHeights(gl, t);
-        for (let n = 0, t; n < (start ? FIRST : TOPS_A_FRAME) && (t = nearest(eye, 'tops')); n++) drawTops(gl, t);
+        // All the heights before any shade: a shade drawn while the land round it is still to come would be drawn again for each.
+        let left = start ? FIRST : 1;
+        for (let t; left > 0 && (t = nearest(eye, 'heights')); left--) drawHeights(gl, t);
+        if (start) left = FIRST;
+        for (let t; left > 0 && (t = nearest(eye, 'tops')); left--) drawTops(gl, t);
       });
     },
     ship(mesh, p, q, shown = true) {
@@ -364,12 +374,13 @@ export function createGroundShade(terrain, sunDir) {
       if (mesh && shown && outlined !== mesh) aside(() => drawOutline(mesh));
       _x.set(1, 0, 0).applyQuaternion(q); _y.set(0, 1, 0).applyQuaternion(q); _z.set(0, 0, 1).applyQuaternion(q);
       const lean = _y.dot(sunDir), steep = Math.sign(lean || 1) * Math.max(0.22, Math.abs(lean)); // seen along its wings it is still this thick
-      const over = p.y - terrain.surfaceAt(p.x, p.z);
-      uShip.value.set(p.x, p.y, p.z, terrain.mean);
-      _v.copy(_z).addScaledVector(_y, -_z.dot(sunDir) / steep);
-      uAlong.value.set(_v.x, _v.y, _v.z, 0.5 / room / Math.min(MOST, 1 + over / GROWS));
-      _v.copy(_x).addScaledVector(_y, -_x.dot(sunDir) / steep);
-      uAcross.value.set(_v.x, _v.y, _v.z, mesh && shown && outlined === mesh ? Math.max(0, 1 - over / FADES) : 0);
+      const over = p.y - terrain.surfaceAt(p.x, p.z), wide = 0.5 / room / Math.min(MOST, 1 + over / GROWS), deep = mesh && shown && outlined === mesh ? Math.max(0, 1 - over / FADES) : 0;
+      if (deep === 0) { uShip.value.y = 0; uAlong.value.set(...NOWHERE); return; }
+      uShip.value.set(terrain.mean, deep, p.dot(sunDir), 0.009 * wide * SHIP_PX);
+      for (const [row, along] of [[uAlong.value, _z], [uAcross.value, _x]]) {
+        _v.copy(along).addScaledVector(_y, -along.dot(sunDir) / steep).multiplyScalar(wide);
+        row.set(_v.x, _v.y, _v.z, -_v.dot(p));
+      }
     },
     lines(of, n) {
       const { uLinesIn } = uniforms;

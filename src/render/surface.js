@@ -19,7 +19,7 @@ import { createFarWar } from './farwar.js';
 import { roadCutting } from './convoy.js';
 import { NOISE_GLSL } from './glsl.js';
 import { RELIEF, bakeRelief } from './relief.js';
-import { createGroundShade } from './groundshade.js';
+import { createGroundShade, openSky } from './groundshade.js';
 import { AT_FIRST, createLitter } from './litter.js';
 import { createPlanetLife } from './planetlife/index.js';
 import { SPOT_CLEAR } from '../sim/world.js';
@@ -242,10 +242,12 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const litter = plan.land ? null : createLitter(terrain, sim.seed, sim.clearings.filter((c) => c.r <= SPOT_CLEAR), cut);
   if (litter) root.add(litter.group);
   // Its shadows (groundshade.js), on every wild ground: a city's towers have their own way, and so has a land planned by hand.
-  const shade = RELIEF[plan.biome] ? createGroundShade(terrain, sunDir) : null;
+  const mood = RELIEF[plan.biome]?.shade;
+  const shade = mood ? createGroundShade(terrain, sunDir, { open: openSky(open.color.clone().multiplyScalar(open.intensity), sunColor.clone().multiplyScalar(sun.intensity), plan.sunElevation, mood[0]), lift: mood[1] }) : null;
   if (shade) {
     forget.push(bake((renderer) => shade.ready(renderer)));
-    for (const material of [ground, ...(litter?.group.children.map((m) => m.material) ?? [])]) shade.wear(material);
+    shade.wear(ground, ['vDetailPos', 'vDetailNormal']);
+    for (const { material } of litter?.group.children ?? []) shade.wear(material);
     if (ruins) shade.cast(ruins);
   }
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any; and `lift`, what takes its shadow away

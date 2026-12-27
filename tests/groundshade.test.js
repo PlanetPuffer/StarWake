@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SHADE_GLSL, SPAN, TILES, createGroundShade, shadedBy, slotOf } from '../src/render/groundshade.js';
+import { SHADE_GLSL, SPAN, TILES, createGroundShade, openSky, shadedBy, slotOf } from '../src/render/groundshade.js';
 import { createShadowCasters, walkerLines } from '../src/render/shadowcasters.js';
+import { RELIEF } from '../src/render/relief.js';
 import { radialFog } from '../src/render/fog.js';
 import { PROP_CHUNK as TILE } from '../src/gen/props.js';
 import { SURFACE } from '../src/gen/terrain.js';
@@ -49,7 +50,7 @@ test('the land is drawn a few tiles a frame, once, and again only where somethin
   assert.ok(drawnBy(r, () => shade.update(eye, 'high')) <= 60, 'what is near, before it is seen');
   assert.ok(shade.owed > 0);
   assert.equal(shade.uniforms.uShadeOn.value, 1);
-  while (shade.owed) assert.ok(drawnBy(r, () => shade.update(eye, 'high')) <= 4);
+  while (shade.owed) assert.equal(drawnBy(r, () => shade.update(eye, 'high')), 1);
   assert.equal(drawnBy(r, () => shade.update(eye, 'high')), 0, 'nothing has changed');
   assert.equal(drawnBy(r, () => shade.update(new THREE.Vector3(100, 0, 90), 'high')), 0, 'nor as you fly over it');
   const lit = block(20, 60, 20);
@@ -90,25 +91,25 @@ test('a lost context has all of it drawn again', () => {
 });
 
 test("your ship's shadow stays whole on its side, and is gone from high up", () => {
-  const shade = createGroundShade(LAND, SUN), r = recorder(), at = new THREE.Vector3(0, 60, 0), ship = block(0, 1, 0, 4), { uAlong, uAcross } = shade.uniforms;
+  const shade = createGroundShade(LAND, SUN), r = recorder(), at = new THREE.Vector3(0, 60, 0), ship = block(0, 1, 0, 4), { uShip, uAlong, uAcross } = shade.uniforms, deep = () => uShip.value.y;
   shade.ready(r);
   shade.update(at, 'high');
   for (let k = 0; k < 24; k++) {
     shade.ship(ship, at, new THREE.Quaternion().setFromEuler(new THREE.Euler(k * 0.3, k * 0.7, k * 0.26)));
-    for (const v of [...uAlong.value.toArray(), ...uAcross.value.toArray()]) assert.ok(Number.isFinite(v) && Math.abs(v) < 8);
+    for (const row of [uAlong.value, uAcross.value]) assert.ok(Number.isFinite(row.w) && Math.hypot(row.x, row.y, row.z) < 1);
   }
-  assert.ok(uAcross.value.w > 0.5);
+  assert.ok(deep() > 0.5);
   shade.ship(ship, new THREE.Vector3(0, 900, 0), new THREE.Quaternion());
-  assert.equal(uAcross.value.w, 0);
+  assert.equal(deep(), 0);
   const veiled = block(0, 1, 0, 4);
   veiled.material.transparent = true;
   shade.ship(veiled, at, new THREE.Quaternion());
-  assert.equal(uAcross.value.w, 0, 'a cloaked ship has none');
+  assert.equal(deep(), 0, 'a cloaked ship has none');
   veiled.material.transparent = false;
   shade.ship(veiled, at, new THREE.Quaternion());
-  assert.ok(uAcross.value.w > 0.5, 'and has one again once it is seen');
+  assert.ok(deep() > 0.5, 'and has one again once it is seen');
   shade.ship(ship, at, new THREE.Quaternion(), false);
-  assert.equal(uAcross.value.w, 0, 'nor has a ship that is not there one');
+  assert.equal(deep(), 0, 'nor has a ship that is not there one');
 });
 
 test('a material wears the shade once it is lit and fogged by distance, and one that cannot says so', () => {
@@ -125,6 +126,27 @@ test('a material wears the shade once it is lit and fogged by distance, and one 
 const noted = () => { const it = { gone: [], cast: (o) => { it.now.push(o); return () => { it.gone.push(o); it.now.splice(it.now.indexOf(o), 1); }; }, now: [], lines(of, n) { it.laid = Array.from({ length: n }, (_, k) => [...of.slice(k * 7, k * 7 + 7)]); }, ship() {} }; return it; };
 const stood = (x, more = {}) => ({ role: 'flak', ai: {}, grounded: true, alive: true, hidden: false, plan: { radius: 10 }, flight: { position: new THREE.Vector3(x, 5, 0), quaternion: new THREE.Quaternion() }, mesh: block(x, 5, 0), ...more });
 const casters = (enemies, { walker = null, standing = [], shade = noted() } = {}) => ({ shade, sync: createShadowCasters({ enemies, player: stood(90), walker }, shade, (e) => e.mesh, standing).sync });
+
+/** How light `c` looks. */
+const bright = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+test('a shade has the light the planet gives it, white with some of the sky in it, and is open shade on all six, not dusk', () => {
+  const sun = new THREE.Color(1.7, 1.6, 1.4), blue = new THREE.Color(0.2, 0.4, 0.75), high = 0.8, open = openSky(blue, sun, high, 0.2);
+  assert.ok(Math.abs(bright(open) / ((bright(sun) * Math.sin(high)) / Math.PI) - 0.2) < 1e-6, 'so much of what the sun gives level ground');
+  assert.ok(open.b / open.r > sun.b / sun.r && open.b / open.r < blue.b / blue.r, 'between the sun and the sky in colour');
+  assert.ok(openSky(new THREE.Color(0, 0, 0), sun, high, 0.2).toArray().every(Number.isFinite), 'and under a black sky too');
+  let planets = 0;
+  for (const [biome, look] of Object.entries(RELIEF)) {
+    if (!look) continue;
+    planets++;
+    for (const degrees of [25, 40, 60]) { // the lowest and the highest sun there is (gen/terrain.js), on level ground, in white light, as surface.js's lamps and grounddetail.js's fill give it
+      const [share, lift] = look.shade, day = (1.7 * Math.sin((degrees * Math.PI) / 180)) / Math.PI, sky = (0.75 + 0.1) / Math.PI + 0.75 * look.fill * 0.75;
+      const kept = (sky + share * day) / (sky + lift * day);
+      assert.ok(kept > 0.45 && kept < 0.85, `${biome} at ${degrees}: a shadow keeps ${kept.toFixed(2)} of the light`);
+      assert.ok(lift >= 1 && lift < 1.2, `${biome}: what is sunlit is as main has it, or a little lighter`);
+    }
+  }
+  assert.equal(planets, 6);
+});
 
 test('a target is drawn into the land until it falls, and what is built again when some of it falls', () => {
   const gun = stood(0), site = block(200, 9, 0), { shade, sync } = casters([gun, stood(9, { grounded: false })], { standing: [site] });
@@ -149,6 +171,18 @@ test('a vehicle is laid as a line while it drives, and is part of the land again
   assert.deepEqual([shade.laid[0][0], shade.laid[0][3]], [53, 53], 'along the way it faces');
   for (let k = 0; k < 100; k++) sync('high');
   assert.deepEqual([shade.now, shade.laid.length], [[truck.mesh], 0]);
+});
+
+test('a vehicle under its shelter has no shadow, and has one again when it is out', () => {
+  const e = stood(0), { shade, sync } = casters([e]);
+  sync('high');
+  assert.equal(shade.now.length, 1);
+  e.hidden = true;
+  sync('high');
+  assert.equal(shade.now.length + shade.laid.length, 0);
+  e.hidden = false;
+  sync('high');
+  assert.equal(shade.now.length + shade.laid.length, 1);
 });
 
 test('a pop-up gun has a shadow only while it stands', () => {
