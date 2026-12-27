@@ -13,6 +13,9 @@
 //   --html f       another build's dist/starwake.html     --what         also print what stands in the scene, by its part of
 //                                                                        the view, with the draws and triangles of each
 //   --html a=f,b=g builds compared, for ways: what each after the first takes off the first's frame
+//   --hour H       the hour at your base (default 12)     --passes       the day goes on a sixtieth of a second a frame and what is
+//                                                                        seen of it is drawn anew: a frame is then a round's mean, as
+//                                                                        its shadows are not drawn again in each (use --frames 12)
 //
 // Parts overlap (what one hides the next shows), so they do not add up to the whole. The chip's speed follows what else
 // draws: compare the rows of one run, never two runs. For what a second of play costs, in watts too, see heat.mjs.
@@ -65,14 +68,14 @@ const PAGE = `(() => {
     nothing: () => () => {},
   };
   const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), pixel = new Uint8Array(4);
-  S.time = async (way, frames) => {
+  S.time = async (way, frames, passes) => {
     const undo = way && S.ways[way](), asked = [], ms = [];
     try {
       gfx.render(); // what changed is made anew
       for (let i = 0; i < frames; i++) {
         asked.push(gl.createQuery());
         gl.beginQuery(timer.TIME_ELAPSED_EXT, asked[i]);
-        gfx.render();
+        if (passes) { sw.day.pass(1 / 60); sw.view.redraw(); } else gfx.render();
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // waits for it
         gl.endQuery(timer.TIME_ELAPSED_EXT);
       }
@@ -83,7 +86,7 @@ const PAGE = `(() => {
       gl.deleteQuery(q);
     }
     if (gl.getParameter(timer.GPU_DISJOINT_EXT)) return []; // the chip's clock broke off: none of these count
-    return ms;
+    return passes ? [ms.reduce((a, b) => a + b, 0) / frames] : ms;
   };
   S.shoot = (way) => { const undo = way && S.ways[way](); S.shooting = true; try { gfx.render(); return r.domElement.toDataURL('image/png'); } finally { S.shooting = false; undo?.(); } };
   S.what = () => {
@@ -103,17 +106,18 @@ const PAGE = `(() => {
   };
 })()`;
 
-const o = { scenes: ['space', 'battle', 'fullbattle', 'rocky', 'city', 'homeground'], ways: null, rounds: 20, frames: 6, ratio: 2, size: [1728, 1000], html: null, what: false, shots: null };
+const o = { scenes: ['space', 'battle', 'fullbattle', 'rocky', 'city', 'homeground'], ways: null, rounds: 20, frames: 6, ratio: 2, size: [1728, 1000], html: null, what: false, shots: null, hour: 12, passes: false };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
   if (flag === '--scenes') o.scenes = value().split(',');
   else if (flag === '--ways') o.ways = value().split(',');
-  else if (flag === '--rounds' || flag === '--frames' || flag === '--ratio') o[flag.slice(2)] = Number(value());
+  else if (flag === '--rounds' || flag === '--frames' || flag === '--ratio' || flag === '--hour') o[flag.slice(2)] = Number(value());
   else if (flag === '--size') o.size = value().split('x').map(Number);
   else if (flag === '--html') o.html = value().split(',').map((h) => h.split('=')).map(([name, file]) => (file ? [name, file] : ['', name]));
   else if (flag === '--shots') { o.shots = resolve(value()); mkdirSync(o.shots, { recursive: true }); }
   else if (flag === '--what') o.what = true;
+  else if (flag === '--passes') o.passes = true;
   else throw new Error(`unknown option ${flag}`);
 }
 const known = (names, all, what) => { for (const n of names) if (!all.includes(n)) throw new Error(`no ${what} ${n}: ${all.join(', ')}`); };
@@ -124,7 +128,7 @@ const browser = await chromium.launch({ executablePath: findChrome(), headless: 
 try {
   const tabs = {};
   for (const [name, file] of o.html ?? [['', builtPage()]]) {
-    tabs[name] = await openGame(browser, file, o);
+    tabs[name] = await openGame(browser, file, { ...o, passes: false });
     await tabs[name].evaluate(PAGE);
   }
   const [tab, ...others] = Object.values(tabs);
@@ -134,12 +138,15 @@ try {
   console.log(`ms of GPU a High frame, ${o.size.join('x')} at ${o.ratio}x, ${o.rounds} rounds`);
   for (const scene of o.scenes) {
     for (const t of Object.values(tabs)) {
+      const day = (goes) => t.evaluate(([hour, goes]) => starwake.day?.set(hour, goes), [o.hour, goes]);
+      await day(false);
       await setScene(t, SCENES[scene]);
+      await day(o.passes);
       await t.evaluate('starwake.gfx.render()');
     }
     const read = Object.fromEntries([whole, ...ways].map((w) => [w, []]));
     for (let round = 0; round < o.rounds; round++) {
-      for (const w of Object.keys(read).sort(() => Math.random() - 0.5)) read[w].push(...await (tabs[w] ?? tab).evaluate(([w, n]) => split.time(w, n), [tabs[w] || w === whole ? null : w, o.frames]));
+      for (const w of Object.keys(read).sort(() => Math.random() - 0.5)) read[w].push(...await (tabs[w] ?? tab).evaluate(([w, n, passes]) => split.time(w, n, passes), [tabs[w] || w === whole ? null : w, o.frames, o.passes]));
     }
     console.log(`${scene.padEnd(14)}  least  middle  takes off`);
     for (const [w, ms] of Object.entries(read)) console.log(`  ${w.padEnd(12)}${share(ms, 0.05).toFixed(2).padStart(7)}${share(ms, 0.5).toFixed(2).padStart(8)}${w === whole ? '' : (share(read[whole], 0.05) - share(ms, 0.05)).toFixed(2).padStart(11)}`);
