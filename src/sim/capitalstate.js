@@ -4,7 +4,7 @@
 // the run while one is flown (run.js `home`); the sim is handed the numbers alone (capitalPerks). Pure: every draw is
 // from the stream it is handed.
 import { BAY, ENGINE, works } from './capitalraid.js';
-import { SIDE_IDS } from './sides.js';
+import { PLAYABLE_SIDES, SIDE_IDS } from './sides.js';
 
 /** The four parts, in the order its crews mend them. */
 export const CAPITAL_PARTS = Object.freeze(['bays', 'defences', 'engines', 'decks']);
@@ -15,7 +15,12 @@ export const IMPROVE_PRICES = Object.freeze([5000, 10000, 10000]);
 /** The improvements each part is sold, one after the other, for good. */
 export const LEVELS_MOST = Object.freeze({ bays: 3, defences: 3, engines: 3, decks: 3 });
 /** The upgrades each side's ship alone is sold (capitalown.js), of no part of it, in the tab's order; a side with none has no entry. */
-export const OWN_UPGRADES = Object.freeze({ compact: Object.freeze(['shelter', 'pullback']) });
+export const OWN_UPGRADES = Object.freeze({
+  compact: Object.freeze(['shelter', 'pullback']),
+  hegemony: Object.freeze(['foundry']),
+  bloom: Object.freeze(['veil', 'oldcodes']),
+});
+const OWN_IDS = Object.values(OWN_UPGRADES).flat();
 /** What one costs, whichever it is, for good. */
 export const OWN_PRICE = 10000;
 /** A run must have cleared this many sectors for the crews to have had the time to mend a part. */
@@ -132,7 +137,7 @@ export function mended({ broken, hit }, cleared) {
  * its parts have in a battle (`tough`) and the share of them each part's own enter it with (`hulls`); what it puts out round itself
  * (`guards`: `plates`, `platforms` and `decoys`, see capitalguard.js) and its small craft (`crew`: `flares`, `drones` and `tug`, see
  * capitalcrew.js); whether you leave its bay on launch rails (`rails`, see the world's flingOut); and what it shows of them (`improved`: the `levels`
- * bought, and the parts of them that are `dark`); and what only its side's has (`own`: `shelter`, `pullback`, see
+ * bought, and the parts of them that are `dark`); and what only its side's has (`own`: whether it has each of OWN_UPGRADES, see
  * capitalown.js), whatever is broken.
  */
 export function capitalPerks({ broken, levels, own = [] }) {
@@ -151,7 +156,7 @@ export function capitalPerks({ broken, levels, own = [] }) {
     crew: { flares: at('defences') > 2, drones: at('engines') > 2, tug: at('decks') > 2 },
     rails: at('bays') > 2,
     improved: { levels, dark: broken.filter((id) => levels[id] > 0) },
-    own: { shelter: own.includes('shelter'), pullback: own.includes('pullback') },
+    own: Object.fromEntries(OWN_IDS.map((id) => [id, own.includes(id)])),
   };
 }
 /** The numbers of a ship as it is built. */
@@ -176,12 +181,12 @@ function mergeLevels(saved) {
 /** Of `ids`, whatever was saved, the upgrades side `side`'s ship alone is sold, once each, in order. */
 const ownOf = (side, ids) => (OWN_UPGRADES[side] ?? []).filter((id) => Array.isArray(ids) && ids.includes(id));
 
-/** Each navy's ship from whatever was saved: its known broken parts, in order, its improved ones' levels and the upgrades of its own; one with none of them is as built and not kept. */
+/** Each side's ship from whatever was saved: a navy's known broken parts, in order, and its improved ones' levels (the Hive-ark has neither), and the upgrades of its own; one with none of them is as built and not kept. */
 export function mergeCapitals(saved) {
   const out = {};
-  for (const side of SIDE_IDS) {
-    const own = Object.hasOwn(Object(saved), side) ? saved[side] : null;
-    const broken = Array.isArray(own?.broken) ? partsIn(own.broken) : [], levels = mergeLevels(own?.levels), improved = Object.keys(levels).length > 0, bought = ownOf(side, own?.own);
+  for (const side of PLAYABLE_SIDES) {
+    const own = Object.hasOwn(Object(saved), side) ? saved[side] : null, navy = SIDE_IDS.includes(side);
+    const broken = navy && Array.isArray(own?.broken) ? partsIn(own.broken) : [], levels = mergeLevels(navy ? own?.levels : null), improved = Object.keys(levels).length > 0, bought = ownOf(side, own?.own);
     if (broken.length > 0 || improved || bought.length > 0) out[side] = { broken, ...(improved ? { levels } : {}), ...(bought.length > 0 ? { own: bought } : {}) };
   }
   return out;
