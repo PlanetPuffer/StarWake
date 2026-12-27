@@ -1251,8 +1251,9 @@ on, right?"
 - **Everything built, nobody firing** (the owner's 18 to 20 of 24), over 96 fights at each sector, seeds 501 to 596: 20.3 of 24 at 8 and 19.3 at 12; without its ships 10.5 and 11.8 (10 to 14; seeds 401 to 496).
   Runs of 48 fights differ by one and a half by chance, of 24 by two.
 - **At most four guns turn to what you hit** (`LAY_MOST`), the rest stay on what is nearest to them, it too once it is that: without a limit you had 32% of the force at 12.
-  *Open:* an average pilot over everything built does @8% of it himself at 8 and @12% at 12 (48 fights each, seeds 501 to 548; his floor: 40, held over the two together). What holds it down at 12 is the guns' own pace, which the
-  owner's 18 to 20 sets. Two guns gave 47 and 41%, but then three field guns behind a wall were worth too little and the share over the bands' own fights fell to 38%.
+  *Open:* an average pilot over everything built does 43% of it himself at 8 and 39% at 12 (48 fights each, seeds 501 to 548; his floor: 40, held over the two together). What holds it down at 12 is the guns' own pace, which the
+  owner's 18 to 20 sets. Two guns gave 47 and 41% (seeds 601 to 648), but 38% over the 20 fights of `tests/basebandsfull.test.js`, which asks 40.
+- **What a gun is worth** is asked of 48 fights each in `tests/basebandsships.test.js`, not 12, the limits as they were: over 12, two beam towers left the tower at 0.28 where none did too; over 48, at 0.43 against 0.24.
 - **They wear out:** 0.45 of a wingman's hull of their kind (`BASE_SHIP_HULL`), so that they come home to be mended and those that wait have their turn. At full hull none was ever lost and the base held 21 to 23 of 24.
 - **The strip is shared:** with several hurt at once a landing and a take-off take turns.
 - **The Hangar broken in the fight**, its ships stand before it, and set out from there. **The base held**, none of its ships is lost any more.
@@ -1275,10 +1276,10 @@ An average pilot behind a whole wall at I with the free two guns, 48 fights each
 
 | more guns | none | 3 field guns | 2 beam towers | 3 pop-ups | 3 flak guns |
 |---|---|---|---|---|---|
-| sector 8 | 17.0 | 20.0 | 20.0 | 23.0 | 21.5 |
-| sector 12 | 11.0 | 16.0 | 15.5 | 16.5 | 19.5 |
+| sector 8 | 16.5 | 20.0 | 21.5 | 23.0 | 20.0 |
+| sector 12 | 9.5 | 15.5 | 13.5 | 18.0 | 17.5 |
 
-The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base does 13, 32 and 47% of the force (48 fights each), 31% over the three (35 at most).
+The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base does 13, 36 and 48% of the force (48 fights each), 32% over the three (35 at most).
 
 ### Day and night
 
