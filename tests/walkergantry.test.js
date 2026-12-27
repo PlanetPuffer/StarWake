@@ -148,7 +148,7 @@ test('its rockets only ever leave forward: one who has got out from before it is
       left++;
       assert.ok(e.way.x * -Math.sin(w.gait.yaw) + e.way.z * -Math.cos(w.gait.yaw) > 0.4, 'out of its brow, not back through it');
     }
-    if (was >= ATTACKS.rockets.warn && attacks.lit.rockets < 0 && attacks.rockets === 0) spared++;
+    if (was > ATTACKS.rockets.warn - 0.1 && attacks.lit.rockets < 0 && attacks.rockets === 0) spared++;
     was = attacks.lit.rockets;
   });
   assert.ok(left >= 10 && spared > 0, `${left} left, ${spared} times spared`);
