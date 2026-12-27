@@ -10,7 +10,7 @@ import { hullOf } from './boss.js';
 export const FIELD_ROLES = Object.freeze(['dart', 'strafer', 'grazer']);
 export const AIRFIELD = Object.freeze({ near: 400, groups: 2, first: 3 }); // `first`: s before anything leaves it, its doors still shut
 const SKIN = 0.6;       // what shots meet of it stands this far out of what ships do, so that a shot at it is its to take
-const DOOR = Object.freeze({ up: 1.6, holds: 2.4 }); // a shed's door opens so many seconds before one rolls, and stands open so long after
+const DOOR = Object.freeze({ up: 1.6, holds: 2.4, ajar: 0.55 }); // a shed's door takes so long to go up, before one rolls, and stands so long after; `ajar`: how far up it stands else, till the field is dry
 const TURN = 3.2;       // rad/s at most, on its way
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'];
 export const SAID = Object.freeze({
@@ -23,9 +23,9 @@ export const fieldHull = () => seated(STANDING, SKIN);
 
 /** What bursts as it goes, in turn: seconds after, where in its frame and how big. */
 const BURSTS = Object.freeze([
-  [0, [SHED.mouth - 8, DECK + 8, SHEDS[1]], 20], [0.35, [TANKS[0][0], DECK + 6, TANKS[0][1]], 15], [0.6, [TANKS[1][0], DECK + 6, TANKS[1][1]], 17],
-  [0.95, [SHED.mouth - 10, DECK + 8, SHEDS[0]], 22], [1.4, [RUNWAY.x, DECK + 3, RUNWAY.foot], 13], [1.7, [SHED.mouth - 10, DECK + 9, SHEDS[2]], 24],
-  [2.2, [TOWER.x, DECK + 24, TOWER.z], 14], [2.6, [RUNWAY.x, DECK + 3, 40], 14], [3.1, [SHED.mouth - 14, DECK + 6, SHEDS[1]], 18],
+  [0, [SHED.mouth - 8, DECK + 8, SHEDS[1]], 6], [0.35, [TANKS[0][0], DECK + 6, TANKS[0][1]], 4.5], [0.6, [TANKS[1][0], DECK + 6, TANKS[1][1]], 5],
+  [0.95, [SHED.mouth - 10, DECK + 8, SHEDS[0]], 7], [1.4, [RUNWAY.x, DECK + 3, RUNWAY.foot], 3.5], [1.7, [SHED.mouth - 10, DECK + 9, SHEDS[2]], 7],
+  [2.2, [TOWER.x, DECK + 24, TOWER.z], 4], [2.6, [RUNWAY.x, DECK + 3, 40], 4], [3.1, [SHED.mouth - 14, DECK + 6, SHEDS[1]], 5],
 ].map(Object.freeze));
 
 /**
@@ -41,7 +41,12 @@ export function createAirfield({ sim, emit, ship, room, draw, packOf, say, drop,
   const field = {
     e, site, body, full, left: full,
     /** How many stand on the apron (they are of the count), and how far each shed's door is up (0 to 1). */
-    standing: Math.min(STANDS.length, full), doors: SHEDS.map(() => 0),
+    standing: Math.min(STANDS.length, full), doors: SHEDS.map(() => DOOR.ajar),
+    /** The look of the strafer on each of its stands. */
+    looks: STANDS.map(() => rng.int(0, 0xffffffff)),
+    /** Once destroyed: seconds since, or -1; and how many of its bursts have come. */
+    get down() { return down; },
+    get burst() { return down < 0 ? 0 : BURSTS.length - bursts.length; },
     /** How many turns of the surface's fliers pass empty for what a scramble sent. */
     owed: 0,
     /** How many it is still to send up, or are on their way to the air. */
@@ -94,7 +99,7 @@ export function createAirfield({ sim, emit, ship, room, draw, packOf, say, drop,
     if (!stood) opening[i] = DOOR.holds;
     if (!stood && field.doors[i] < 1) return; // once its door is up
     onWay(way, 0, _at, _axis);
-    const s = ship(role, _at.clone(), _q.setFromAxisAngle(_axis.set(0, 1, 0), way[0].yaw + Math.PI).clone(), look);
+    const s = ship(role, _at.clone(), _q.setFromAxisAngle(_axis.set(0, 1, 0), way[0].yaw + Math.PI).clone(), stood ? field.looks[field.standing - 1] : look);
     if (!s) return;
     queue.shift();
     if (!stood) turn++;
@@ -131,7 +136,7 @@ export function createAirfield({ sim, emit, ship, room, draw, packOf, say, drop,
   }
 
   function step(dt) {
-    if (down >= 0 && bursts.length) {
+    if (down >= 0) {
       down += dt;
       while (bursts.length && bursts[0][0] <= down) {
         const [, p, size] = bursts.shift();
@@ -143,7 +148,8 @@ export function createAirfield({ sim, emit, ship, room, draw, packOf, say, drop,
     if (last) last.since += dt;
     for (let i = 0; i < opening.length; i++) {
       opening[i] = Math.max(0, opening[i] - dt);
-      field.doors[i] = Math.min(1, Math.max(0, field.doors[i] + (opening[i] > 0 ? dt : -dt) / DOOR.up));
+      const to = opening[i] > 0 ? 1 : field.left > 0 ? DOOR.ajar : 0, by = dt / DOOR.up;
+      field.doors[i] += Math.max(-by, Math.min(by, to - field.doors[i]));
     }
     if (sim.walker?.mode === 'fight') return; // its count stands still while the great walker fights you
     if (!scrambled && field.left > 0 && (e.dmg.hull < e.dmg.hullMax || (sim.player.alive && sim.player.flight.position.distanceTo(e.flight.position) < AIRFIELD.near))) scramble();

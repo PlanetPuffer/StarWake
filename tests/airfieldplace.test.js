@@ -12,7 +12,7 @@ test('about half the planets of rock, sand and ice have one, from sector 4, and 
     const n = Array.from({ length: 24 }, (_, i) => surfaceSim({ biome, number: 9, seed: i + 1 })).filter((s) => s.airfield).length;
     assert.ok(n >= 6 && n <= 18, `${biome}: ${n} of 24`);
   }
-  for (const over of [{ biome: 'desert', number: 3 }, { biome: 'lava', number: 9 }, { biome: 'ocean', number: 9 }, { biome: 'alien', number: 9 }, { biome: 'gas', number: 9 }, { biome: 'desert', number: 9, held: 'bloom' }]) {
+  for (const over of [{ biome: 'desert', number: 3 }, { biome: 'lava', number: 9 }, { biome: 'ocean', number: 9 }, { biome: 'alien', number: 9 }, { biome: 'gas', number: 9 }, { biome: 'desert', number: 9, held: 'rival2' }]) {
     for (let seed = 1; seed < 4; seed++) assert.ok(!surfaceSim({ ...over, seed, airfield: true }).airfield, JSON.stringify(over));
   }
 });

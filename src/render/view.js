@@ -28,6 +28,7 @@ import { beaconShapes, createFirstBeacon } from './firstbeacon.js';
 import { createDrones, droneShapes } from './drones.js';
 import { createHullLight, hullShapes } from './livinghull.js';
 import { createSnareView } from './snare.js';
+import { createAirfieldView } from './airfieldview.js';
 import { createWalkerView } from './walkerview.js';
 import { createShadowCasters } from './shadowcasters.js';
 import { createDeadShipView } from './deadship.js';
@@ -193,6 +194,7 @@ export function* buildView(sim, gfx, base = null) {
   const gate = createGate();
   root.add(gate.object);
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
+  const airfield = sim.airfield ? createAirfieldView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects, { meshOf: actors.meshOf, shade: world.shade }) : null;
   const casters = world.shade ? createShadowCasters(sim, world.shade, actors.meshOf, actors.standing) : null;
   if (landmark) world.shade?.cast(landmark.object);
   const lighting = sim.mission?.kind === 'beacon';
@@ -334,6 +336,7 @@ export function* buildView(sim, gfx, base = null) {
     drawWake(alpha);
     burners?.update(time);
     walker?.sync(dt, time, gfx.quality, camera.position);
+    airfield?.sync(dt, time, gfx.quality);
     casters?.sync(gfx.quality);
     world.update(time, camera, gfx.quality, hazards?.dust, alpha);
     casters?.lay(gfx.quality);
@@ -348,6 +351,7 @@ export function* buildView(sim, gfx, base = null) {
     lostPods.sync(sim.pods, time);
     decoy.sync(sim.decoy, time);
     actors.draw(dt, camera, gfx.renderer.domElement.height, world.foes);
+    airfield?.draw(camera, gfx.renderer.domElement.height, world.foes);
     world.bend?.(actors.bends);
     if (sim.baseFight) {
       drawBroken();
@@ -493,6 +497,7 @@ export function* buildView(sim, gfx, base = null) {
       wake?.dispose();
       burners?.dispose();
       walker?.dispose();
+      airfield?.dispose();
       beacon?.dispose();
       drones?.dispose();
       hullLight?.dispose();

@@ -84,10 +84,11 @@ export function sitesGeometry({ kind, x, y, z, yaw }, paints = paintsFor(kind)) 
 
 /** Every one of `sites`' paving as one geometry, a disc on each pad; `ground` is the ground's low colour. */
 function pavingGeometry(sites, ground) {
-  const parts = sites.flatMap((site) => site.pads.map((pad) => onPad(paint(
+  const parts = sites.filter((site) => site.kind !== 'airfield').flatMap((site) => site.pads.map((pad) => onPad(paint(
     new THREE.CircleGeometry(pad.radius - 2, PAD_SIDES).rotateX(-Math.PI / 2).translate(pad.x, pad.level + PAD_LIFT, pad.z),
     new THREE.Color(PAVING[site.nest ? 'nest' : site.kind]).lerp(ground, PAD_BLEND),
-  ), pad.x, pad.z, pad.radius - 2, site.nest)));
+  ), pad.x, pad.z, pad.radius - 2, site.nest))); // (an airfield's own: airfieldview.js)
+  if (!parts.length) return new THREE.BufferGeometry();
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   merged.computeBoundingSphere();

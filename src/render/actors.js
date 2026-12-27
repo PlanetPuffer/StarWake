@@ -101,6 +101,7 @@ const FRAME_BLAST = 3;   // a frame of launch doors has its own blow besides (ri
 const COMMAND_BLAST = 5; // a command drone's while another lives: small enough to see its drones' lights go out round it
 const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const LOAD_PUFF = 2; // the smoke a vehicle trails that falls out of a dropship shot down with it aboard
+const FIELD_BLAST = 7; // the first of an airfield's blasts, over the rest that come (airfieldBurst)
 const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall and burn, seen, not hidden in a flash as wide as it is
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
@@ -786,7 +787,7 @@ export function* buildActors(sim, root, shade = null) {
           effects.debris(ev.pos, ev.size * 0.4);
           break;
         }
-        const size = entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : entry?.ship.lander ? LANDER_BLAST : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
+        const size = ev.role === 'airfield' ? FIELD_BLAST : entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : entry?.ship.lander ? LANDER_BLAST : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         if (ev.role === 'launcher') effects.debris(ev.pos, 14); // its rack cooks off
@@ -925,6 +926,10 @@ export function* buildActors(sim, root, shade = null) {
       case 'domeBreak': domes?.broke(ev); break;
       case 'domeBack': domes?.back(ev); break;
       case 'domeDown': domes?.down(ev); break;
+      case 'airfieldBurst': // a piece of an airfield going, in turn (airfieldview.js draws what is left)
+        effects.explosion(ev.pos, ev.size);
+        effects.debris(ev.pos, ev.size * 0.35);
+        break;
       case 'walker': // a great walker's guns going off (walkerview.js draws the rest of it)
         if (WALKER_FLASH[ev.gun] && (ev.what === 'fired' || ev.what === 'horizon')) effects.greatMuzzle(ev.pos, ev.way, WALKER_FLASH[ev.gun]);
         else if (ev.what === 'fired') effects.muzzle(null, ev.pos, muzzleColor('enemy', 'pulse'));

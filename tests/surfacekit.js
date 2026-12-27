@@ -23,7 +23,7 @@ const SEEN = 600, GLANCE = 0.3;         // from this near they see whether somet
 const SIDE = 260, EDGE = 15;            // and then make for the nearest place so far from it with a clear line, EDGE clear of what is solid
 const POOL = 1e6;                       // held over their own hull, so that no hit ends the flight
 
-/** The sim of a `biome` surface at sector `number`, seed `seed`, in open space or `held` a rival's ('rival1'); `wing`: with a beacon's wing beside you, the only one there is over a planet; `airfield`: one with an airfield wherever it fits (true) or with none (false), else as it comes; `walker`: one that a great walker walks, else never. */
+/** The sim of a `biome` surface at sector `number`, seed `seed`, in open space or `held` a rival's ('rival1', the other navy's; 'rival2', the Bloom's); `wing`: with a beacon's wing beside you, the only one there is over a planet; `airfield`: one with an airfield wherever it fits (true) or with none (false), else as it comes; `walker`: one that a great walker walks, else never. */
 export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = false, walker = false, airfield, ...over }) {
   const level = DUEL_HANDS[hands]?.level ?? 3, item = (id) => ({ id, level });
   let sectorSeed = seed * 7919 + number;

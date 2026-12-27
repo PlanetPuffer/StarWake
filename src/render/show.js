@@ -27,6 +27,7 @@ import { turretSwatch } from './turrets.js';
 import { rimSwatches } from './ships.js';
 import { groundPatch } from './surface.js';
 import { createBurnerFlames } from './burners.js';
+import { createAirfieldView } from './airfieldview.js';
 import { createWalkerView } from './walkerview.js';
 import { FOV, TURN_FROM, TURN_SPEED, fitDistance, fitPoints, previewLights } from './preview.js';
 
@@ -252,9 +253,10 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     }
     const burners = options.id === 'burner' ? createBurnerFlames(show.sim, root, 1) : null;
     const walker = show.sim.walker ? createWalkerView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects) : null;
+    const airfield = show.sim.airfield ? createAirfieldView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects, { meshOf: actors.meshOf }) : null;
     const n = membersOf(show, actors.poseOf, members);
     const capital = capitalOf(show);
-    stage = { show, root, actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
+    stage = { show, root, actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
     rig = createChaseRig();
     ready = false;
     acc = 0;
@@ -262,8 +264,9 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     if (last) dropStage(last);
   }
 
-  function dropStage({ actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, root }) {
+  function dropStage({ actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, root }) {
     walker?.dispose();
+    airfield?.dispose();
     actors.dispose();
     smoke?.dispose();
     burners?.dispose();
@@ -394,9 +397,11 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
       for (const rocks of stage.rocks ?? []) rocks.update(sim.time);
       stage.burners?.update(sim.time);
       stage.walker?.sync(dt, sim.time, 'high', camera.position);
+      stage.airfield?.sync(dt, sim.time, 'high');
       placeCamera(width / height, dt);
       stage.smoke?.update(dt, sim.time, camera, 'high');
       stage.actors.draw(dt, camera, height);
+      stage.airfield?.draw(camera, height);
     },
     dispose() {
       dropStage(stage);

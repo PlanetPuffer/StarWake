@@ -24,7 +24,7 @@ export const SHEDS = Object.freeze([-16, 20, 56]);
 export const SHED = Object.freeze({ mouth: -6, back: -32, half: 14, high: 15 });
 /** Where fighters stand on the apron, between the mouths. */
 export const STANDS = Object.freeze([2, 38]);
-const APRON = 2;
+export const APRON = 2;
 export const TOWER = Object.freeze({ x: -15, z: 79, r: 5, high: 38 });
 export const TANKS = Object.freeze([[-26, -43], [-13, -43]]);
 
@@ -146,7 +146,8 @@ export function planFieldSites(terrain, seed, { roles, sector, start }, asked = 
 
 // ---- How they leave it ----
 
-const OVER_DECK = 2.4, ROLLS = 14, JOINS = 24, LIP = 78, AWAY = 92; // a rolling ship's middle over the deck; how fast it comes out, joins the strip, leaves the ramp, and is let go
+export const OVER_DECK = 2.4;
+const ROLLS = 14, JOINS = 24, LIP = 78, AWAY = 92; // a rolling ship's middle over the deck; how fast it comes out, joins the strip, leaves the ramp, and is let go
 export const AHEAD_BY = 17; // two on their way are never nearer than this
 
 /** The way of a fighter from shed `i`, or (from 3 on) stand `i - 3`, to where it flies by itself: keys for baseberths.js onWay. */

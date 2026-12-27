@@ -1162,14 +1162,14 @@ function defence(id, design, mount = null) {
 
 const DESIGNS_OF_AIRFIELD = ['hegemony', 'compact', 'rogue'];
 /** An airfield as `side` builds one (rogues', where it is nobody's). */
-const airfieldDesign = (side) => () => {
-  const id = `${side} airfield`, { foot, reach } = GROUND[id];
+const airfieldDesign = (side, falls = false) => () => {
+  const id = `${side} airfield${falls ? ' falls' : ''}`, { foot, reach } = GROUND[id];
   const parts = AIRFIELD_BULK.map(([size, [x, y, z], material, kind = 'mass']) => part(kind, 'box', size, [x, y - foot, z], { material }));
   return { design: id, parts, engines: [], guns: [], foot, reach };
 };
 const AIRFIELD_BULK = [[[13, 1, 27], [2, 0.5, -1], 'dark'], [[5, 3, 20], [-2, 2.5, 0], 'body'], [[0.3, 0.3, 0.3], [2, 4, 0], 'glow', 'eye']];
-/** An airfield's plan as `side` builds it. */
-export const planAirfieldFor = (side) => finishPlan(null, 'airfield', airfieldDesign(DESIGNS_OF_AIRFIELD.includes(side) ? side : 'rogue')(), AIRFIELD_REACH);
+/** An airfield's plan as `side` builds it; `falls`: as it goes and what is left of it. */
+export const planAirfieldFor = (side, falls = false) => finishPlan(null, 'airfield', airfieldDesign(DESIGNS_OF_AIRFIELD.includes(side) ? side : 'rogue', falls)(), AIRFIELD_REACH);
 
 /** The shield generator: coils and a lit core in armoured claws, on pylons or low in its bowl. */
 function generatorDesign(r) {

@@ -2073,6 +2073,41 @@ const BY_WARDEN = (turn, far, up, until = 'true', least = 60) => ({ call: `(() =
   gfx.render();
   return e.side + ' warden, ' + a.mode + ' after ' + k + ' steps, ' + Math.round(e.flight.position.y - sim.terrain.surfaceAt(e.flight.position.x, e.flight.position.z)) + ' up';
 })()` });
+/** Down to a `biome` surface of `holder`'s (null: open space's) with an airfield, the first of 40 seeds, everybody in the air gone. */
+const FIND_AIRFIELD = (biome, holder) => ({ call: `(() => {
+  const L = () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyL' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyL' })); };
+  const n = Math.max(8, starwake.run.sector), territory = ${JSON.stringify(holder && { kind: 'rival', sides: [holder] })};
+  for (let i = 1; i <= 40; i++) {
+    if (!starwake.jumpToSector(n, { twist: null, battle: null, capital: null, territory, sectorSeed: i * 7919 })) return 'FAIL: jumpToSector refused';
+    for (let k = 0; k < 14 && starwake.sim.terrain?.plan.biome !== '${biome}'; k++) L();
+    const field = starwake.sim.airfield;
+    if (field) return 'an airfield (' + starwake.sim.raiders + ', ' + field.left + ') at try ' + i;
+  }
+  return 'FAIL: no airfield in 40 seeds';
+})()` });
+/** Your ship held at `from` looking at `to` (both of the field's own frame, `y` over its deck; a list of [x, y, z]) till `until` of the field (`d`) holds, or 40 s; `first` done to it before. */
+const BY_AIRFIELD = (from, to, until = 'true', first = '', least = 30) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, d = sim.airfield;
+  if (!d) return 'FAIL: no airfield';
+  const { x, z, level, yaw } = d.site.at, c = Math.cos(yaw), s = Math.sin(yaw), at = ([px, py, pz]) => new V(x + px * c + pz * s, level + 5 + py, z - px * s + pz * c);
+  const eye = at(${JSON.stringify(from)}), to = at(${JSON.stringify(to)}), kill = () => sim.projectiles.spawn({ pos: d.e.flight.position.clone().add(new V(0, 30, 0)), vel: new V(0, -420, 0), damage: 1e7, owner: 'player', life: 1, radius: 0.6 });
+  eye.y = Math.max(eye.y, sim.terrain.surfaceAt(eye.x, eye.z) + 6);
+  sim.invincible = true;
+  ${first};
+  let k = 0;
+  for (; k < 2400 && !(k >= ${least} && (${until})); k++) {
+    for (const o of sim.enemies) if (o.alive && !o.grounded && !o.onStrip) o.alive = false;
+    sim.spawnTimer = 1e9;
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, to, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+  gfx.render();
+  return d.left + ' of ' + d.full + ' left, ' + d.coming + ' coming, after ' + k + ' steps';
+})()` });
 /** Your ship held `far` from the great walker's middle and `up` over its feet, `turn` degrees round from its front, looking at a point `high` up it. */
 const BY_WALKER = (turn, far, up, high) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
@@ -6447,6 +6482,24 @@ export const SCENARIOS = {
         ...[['waits', 0, 560, 90], ['at-300', 10, 300, 40, "a.mode === 'lamps' && a.charge > 0.6", 200], ['plough', 25, 90, 14, "a.mode === 'burst'"], ['behind', 150, 60, 26, 'true', 10]]
           .flatMap(([name, ...v]) => [BY_WARDEN(...v), { shot: `${biome}-${name}` }]),
       ]),
+    ],
+  },
+  airfield: {
+    describe: 'a planet\'s airfield: from afar, its sheds and lamps, one rolling out, one off its ramp, half its lamps dark, its end and what is left (HOLDERS=hegemony,compact,rogue, BIOMES=desert,ice,rocky, one each; VIEWS; add --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...(process.env.HOLDERS?.split(',') ?? ['hegemony', 'compact', 'rogue']).flatMap((holder, i) => {
+        const biome = (process.env.BIOMES?.split(',') ?? ['desert', 'ice', 'rocky'])[i], only = process.env.VIEWS?.split(',');
+        return [
+          FIND_AIRFIELD(biome, holder === 'rogue' ? null : holder),
+          ...[
+            ['afar', [330, 130, -260], [0, 0, 10]], ['front', [120, 42, -70], [-10, 6, 22]], ['above', [60, 170, 40], [2, 0, 12]], ['sheds', [52, 16, 34], [-14, 6, 22]],
+            ['rolls', [46, 12, -4], [-6, 5, 24], 'sim.enemies.some((o) => o.onStrip && o.flight.velocity.length() > 11)', "d.send('dart', 4)"],
+            ['ramp', [70, 14, -130], [18, 10, -60], 'sim.enemies.some((o) => o.onStrip && o.flight.velocity.length() > 70)'], ['half', [60, 20, 60], [-14, 8, 20], 'd.left <= 7', "d.send('dart', 4)"],
+            ['goes', [130, 50, -60], [-10, 6, 22], 'd.down > 1.2', 'kill()'], ['falls', [90, 34, 110], [-10, 10, 40], 'd.down > 3.4'], ['ruin', [100, 40, -60], [-10, 4, 22], 'd.down > 12'],
+          ].filter(([name]) => !only || only.includes(name)).flatMap(([name, ...v]) => [BY_AIRFIELD(...v), { shot: `${holder}-${name}` }]),
+        ];
+      }),
     ],
   },
   walker: {

@@ -2319,7 +2319,7 @@ export function createSim({
   /** The airfield of `site`, and what sends its fighters up; its target (see airfield.js). */
   function placeAirfield(site, look) {
     const { level, yaw } = site.at, mid = spotAt(site.at, ...MIDDLE);
-    const e = sim.spawnGround('airfield', mid.x, mid.z, look, { required: true, floor: level, yaw, body: planAirfieldFor(raiders) });
+    const e = sim.spawnGround('airfield', mid.x, mid.z, look, { required: true, floor: level, yaw, body: planAirfieldFor(raiders), paint: { ...DEFENCE_PAINTS[raiders] } });
     Object.assign(e, { hull: fieldHull(), radius: AIRFIELD_MARK });
     const fieldRng = createRng(seed).fork('airfield launches');
     sim.airfield = createAirfield({
