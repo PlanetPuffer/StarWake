@@ -45,7 +45,7 @@ const HELD = 0.4;               // a post it can be seen at counts as this share
 /** A warden's mind; the world gives it the `site` it keeps and its `post` there, both on the ground (see stationWarden). */
 export const createWarden = (rng) => ({
   mode: 'wait', timer: 0, charge: 0, up: false, left: 0, lift: 0, look: 0, clear: true, swing: rng.range(0, Math.PI * 2),
-  site: null, post: null, face: null, drift: new Vector3(), quarry: null, quarryT: 0, told: false,
+  site: null, post: null, face: null, drift: new Vector3(), quarry: null, quarryT: 0, told: 'wait',
 });
 /** `ship` keeps `site`, waiting at `post` with its plough toward `face` (points on the map: { x, z }). */
 export const stationWarden = (ship, site, post, face) => Object.assign(ship.ai, { site: { x: site.x, z: site.z }, post: { x: post.x, z: post.z }, face });

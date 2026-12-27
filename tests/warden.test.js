@@ -187,3 +187,11 @@ test('a wing of two goes over its plough, not into it, and can fell it with you 
   assert.ok(sealed < hits / 4, `${sealed} stopped, ${hits} landed`);
   assert.ok(fell >= 2, `${fell} of 3 fell`);
 });
+
+test('it is told of once as it comes up, and of its lamps before every burst', () => {
+  const { sim, one } = wardenSim(), told = [];
+  flyOn(sim, 8, off(one, 300), (events) => told.push(...events.filter((e) => e.type === 'wardenRises' || e.type === 'wardenLamps').map((e) => e.type)));
+  assert.equal(told[0], 'wardenRises');
+  assert.equal(told.filter((e) => e === 'wardenRises').length, 1);
+  assert.ok(told.length >= 3);
+});
