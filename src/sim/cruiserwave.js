@@ -36,7 +36,7 @@ export const SIEGE = Object.freeze({ every: 15, first: 13, harm: 60, off: 380, t
 /** What a lamp's light leaves of a hit on the ship it covers, one of its wave within LAMP.reach. */
 export const COVER = Object.freeze({ takes: 0.7 });
 /** A free lamp's burn: one from the ship every `gap` s, a lamp's own every `every`, the first `first` s after it is here, down a line as lineshot.js has it. */
-export const BURN = Object.freeze({ gap: 3, every: 6, first: 6, line: Object.freeze({ follow: 0.9, hold: 0.4, burn: 0, width: 1.5, damage: 4, reach: 900 }) });
+export const BURN = Object.freeze({ gap: 3, every: 6, first: 6, line: Object.freeze({ follow: 0.9, hold: 0.65, burn: 0, width: 1.5, damage: 4, reach: 900 }) });
 /** The Vigil keeps this far from who it is after, at `pace`, coming round at `turn` radians a second, its top leant to them (`lean`: a tangent). */
 export const CHASE = Object.freeze({ off: 420, pace: 28, turn: 0.2, lean: 0.8 });
 /** Its parts that count have this share of the hull they have in a battle, where a fleet shoots at them. */
