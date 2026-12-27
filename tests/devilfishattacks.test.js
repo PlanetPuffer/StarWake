@@ -9,6 +9,7 @@ import { begin } from '../src/sim/devilfishmind.js';
 import { STUDS } from '../src/gen/warships/devilfishrig.js';
 import { SEEKERS, lampPoint, webOf } from '../src/sim/devilfishattacks.js';
 import { DEEP, RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
+import { flyBoss } from './bossquarrykit.js';
 import { incomingMissiles } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -23,13 +24,14 @@ for (const what of Object.keys(RAY)) {
   test(`the ${what}: it hits whoever holds their course, and misses whoever takes the way out, from every side and with no boost`, () => {
     SIDES.forEach((at, i) => {
       for (const throttle of [0, 0.7]) {
-        const go = (out) => attacked(ray({ at, stage: stageOf(what), seed: 5 + i }), what, { throttle, out, extra: plain(what) });
+        const go = (out, stage = stageOf(what)) => attacked(ray({ at, stage, seed: 5 + i }), what, { throttle, out, extra: plain(what) });
         const held = go(false), gone = go(true), from = `from side ${i} at throttle ${throttle}`;
         assert.ok(held.began !== null, `${from}: it never came`);
         assert.ok(held.landed, `${from}: whoever holds their course is hit`);
         assert.ok(held.warned >= RAY[what].tell - 2 * DT, `${from}: harm ${held.warned?.toFixed(2)} s after its warning began, never before ${RAY[what].tell}`);
         if (BODY[what]) assert.equal(held.hits, 1, `${from}: once`);
         assert.ok(!gone.landed, `${from}: ${gone.lost.toFixed(0)} lost, taking the way out`);
+        if (what === 'ripple') assert.ok(!go(true, 2).landed, `${from}: nor by its second sheet`);
       }
     });
   });
@@ -328,7 +330,43 @@ test('whoever the noose is for out of the ring, it breaks off that moment: its f
     const hull = sim.player.dmg.hull, gone = fly(1, () => ai.noose === null);
     assert.ok(gone <= RAY.noose.dies + 2 * DT, `${when}: dead in ${gone.toFixed(2)} s`);
     assert.equal(sim.player.dmg.hull, hull);
-    if (out !== null) assert.ok(ai.rest <= 0.2 || ai.act, `${when}: it rests ${ai.rest.toFixed(2)} s`);
+    assert.ok(ai.act, `${when}: it rests ${ai.rest.toFixed(2)} s`);
+  }
+});
+
+test('…and the sign of its next comes soon after: within 3 s, half the time or better, over a fight', () => {
+  const waits = [];
+  for (let seed = 1; seed <= 12; seed++) {
+    let broke = null, was = null;
+    flyBoss({ boss: 'devilfish', number: 10, wing: 0, mates: 0, tier: 'regular', hands: 'good', seed, roster: seed, seconds: 75, level: 5, watch(sim) {
+      const { boss } = sim;
+      if (!boss?.alive) return;
+      [boss.phase, boss.dmg.hull] = [2, 0.55 * boss.dmg.hullMax];
+      const { act, noose } = boss.ai;
+      if (noose && noose !== was && noose.dies !== null) [broke, was] = [sim.time, noose];
+      if (broke !== null && act?.what !== 'noose' && act?.mode === 'tell') {
+        waits.push(sim.time - broke);
+        broke = null;
+      }
+    } });
+  }
+  waits.sort((a, b) => a - b);
+  assert.ok(waits.length >= 6, `${waits.length} broken off`);
+  assert.ok(waits[waits.length >> 1] <= 3, `the middle one ${waits[waits.length >> 1].toFixed(1)} s`);
+});
+
+test('the noose begins its warning with its face to you, from in range, in view, and flying away as it sets about it', () => {
+  for (const at of [new Vector3(0, 0, -520), new Vector3(120, 30, -500)]) {
+    const { sim, boss } = ray({ at, stage: 2 }), { ai, flight } = boss, me = sim.player.flight;
+    ai.rest = Infinity;
+    sim.step(DT, controls(sim));
+    flight.quaternion.copy(me.quaternion); // its tail to you
+    flight.velocity.set(0, 0, -170).applyQuaternion(me.quaternion);
+    begin(boss, 'noose', sim.player, 2);
+    for (let t = 0; t < 12 && ai.act?.mode === 'set'; t += DT) sim.step(DT, controls(sim));
+    assert.equal(ai.act?.mode, 'tell');
+    const off = forwardOf(flight.quaternion, new Vector3()).angleTo(me.position.clone().sub(flight.position));
+    assert.ok(off < 0.8, `its face ${off.toFixed(2)} rad off you`);
   }
 });
 
@@ -342,7 +380,7 @@ test('its missiles: two to four from its wings now and then, by its stage, never
       let n = 0;
       sim.ordnance.forEachActive((o) => { if (o.kind === 'missile') { n++; assert.ok(o.grown && o.source === boss.id && o.owner === 'enemy'); } });
       about = Math.max(about, n);
-      for (const e of sim.drainEvents()) if (e.type === 'missile') { if (t - last > 2) salvos.push(0); salvos[salvos.length - 1]++; last = t; }
+      for (const e of sim.drainEvents()) if (e.type === 'missile') { if (t - last > 2) { if (t > 98) break; salvos.push(0); } salvos[salvos.length - 1]++; last = t; } // (one let go as this ends is not counted)
     }
     assert.ok(salvos.length >= 3 && salvos.length <= 8, `stage ${stage}: ${salvos.length} times in 100 s`);
     assert.ok(salvos.every((n) => n >= 2 && n <= most) && about <= SEEKERS.most, `stage ${stage}: ${salvos.join(', ')}, ${about} about`);

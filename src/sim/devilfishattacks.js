@@ -17,12 +17,12 @@ const HORN_MUZZLE = Object.freeze([2.42, 0.04, -16.6]);
  * nearly ahead of it its mark must be (radians); `least`: …once it has tried for a while; `room`: how much farther out it goes, to come about in; `holds`: it is a shape, for which it slips by its mark, its face to them, about so far off; `again`: seconds into it at which their mark is taken afresh, for the next of its volleys; `follows`: …and its aim goes after them all the while, so fast (units a second); `trails`: it flies on for its next this long before its last shots are out; `body`: it is its own body that hits you; and what it does.
  */
 export const RAY = Object.freeze({
-  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.8, again: [1.5], follows: 40, level: true, up: true, near: 420, far: 760, face: 0.6, holds: 460, trails: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 480, reach: 900, damage: 11, second: 1.6 },
+  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.8, again: [1.5], follows: 40, level: true, up: true, near: 420, far: 760, face: 0.6, holds: 470, trails: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 480, reach: 900, damage: 11, second: 1.6 },
   drill: { stage: 1, tell: 1.3, does: 2.4, fix: 0.6, up: false, near: 680, least: 640, far: 1250, room: 200, face: 0.45, ends: 420, passes: 280, every: 0.05, guns: 3, apart: 30, speed: 430, reach: 1300, damage: 15, radius: 5, spin: 120 * DEG, aside: 60, drift: 60 },
   horns: { body: true, stage: 1, tell: 1.3, does: 0.8, fix: 0.35, up: true, near: 430, far: 600, room: 40, face: 0.55, shuts: 0.3, half: 120, thick: 20, ahead: 180, stands: 125, joins: 0.08, burns: 0.7, damage: 76, shove: 60, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
   lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 70, sweep: 15 * DEG, sweeps: 0.8 },
-  whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.9, follows: 60, straight: true, up: true, near: 380, far: 760, face: 0.6, holds: 420, trails: 1.2, every: 0.03, beat: 5, bend: 70, high: 5, speed: 440, reach: 1000, damage: 15 },
-  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.65, again: [0.6, 1.6], follows: 45, straight: true, up: true, near: 380, far: 800, face: 0.6, holds: 420, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, passes: 240, speed: 500, reach: 900, damage: 15 },
+  whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.9, follows: 60, straight: true, up: true, near: 390, far: 760, face: 0.6, holds: 430, trails: 1.2, every: 0.03, beat: 5, bend: 70, high: 5, speed: 440, reach: 1000, damage: 15 },
+  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.65, again: [0.6, 1.6], follows: 45, straight: true, up: true, near: 395, far: 800, face: 0.6, holds: 435, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, passes: 240, speed: 500, reach: 900, damage: 15 },
   breach: { body: true, stage: 2, tell: 1.6, does: 2, rises: 1.6, under: 620, half: 120, bare: 70, thick: 17, damage: 85, weak: 60, shove: 80 },
   noose: { stage: 2, tell: 1, does: 9, up: true, near: 420, far: 760, face: 0.6, holds: 460, radius: 230, flies: 300, pace: 620, high: 22, follows: 55, damage: 50, tight: 1.3, least: 1, thick: 3, clear: 10, dies: 0.35 },
   shears: { stage: 2, tell: 1, does: 1.7, fix: 0.35, follows: 35, up: true, near: 440, far: 850, face: 0.6, holds: 470, wide: 35 * DEG, past: 8 * DEG, shuts: 1.4, width: 4.5, reach: 900, damage: 70 },
@@ -235,7 +235,7 @@ const ATTACKS = {
   },
 };
 
-/** Lamp `lamp` of its right horn as its body stands, in its own frame, into `out`. */
+/** The lamp of its right horn (one of `STUDS`) as its body stands, in its own frame, into `out`. */
 const bodyFrame = (ship, { on, at }, out) => placeOf(`${on} right`, _inv.fromArray(at), ship.ai.body, out);
 /** Half the gap between its horns at `z` in its frame. */
 function gapAt(ship, z) {
@@ -343,6 +343,7 @@ function stepNoose(ship, dt, io) {
   if (noose.shut === null) noose.at.y += Math.sign(off) * Math.min(Math.abs(off), spec.follows * dt);
   if (!who.alive || outOf(noose, who, io.radius(who))) {
     noose.dies = 0;
+    ship.ai.quit = true;
     return;
   }
   if (noose.shut !== null) noose.shut += dt;
@@ -366,13 +367,17 @@ function stepNoose(ship, dt, io) {
 /** Its missiles, let go one by one from its wings' guns, each out to its own side before it comes round on whoever they are for. */
 function stepSeekers(ship, dt, io) {
   const { ai } = ship, { salvo } = ai;
+  if (!salvo.who.alive) {
+    ai.salvo = null;
+    return;
+  }
   salvo.t -= dt;
   if (salvo.t > 0) return;
   const s = wingGone(ship, salvo.side) ? -salvo.side : salvo.side;
   portPoint(ship, s, gunsOf(ship, s) - 1, _at);
   io.missile(ship, _at, _dir.set(s * SEEKERS.splay, 0.25, -1).normalize().applyQuaternion(ship.flight.quaternion), SEEKERS, salvo.who);
   [salvo.t, salvo.side] = [SEEKERS.apart, -salvo.side];
-  if (--salvo.left <= 0 || !salvo.who.alive) ai.salvo = null;
+  if (--salvo.left <= 0) ai.salvo = null;
 }
 /** Whoever lies against its hull is thrown clear of it, over or under, or it would carry them on before it as it flies. */
 const RIDES = { half: 130, high: 50, long: 150, after: 0.5, shove: 90 };

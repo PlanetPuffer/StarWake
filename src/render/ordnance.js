@@ -104,9 +104,9 @@ function bladeGeometry() {
 }
 /** The hot puff along a missile's trail, either side's: its flame, which the radar's missile blips wear too. */
 export const MISSILE_FLAME = new THREE.Color(1.0, 0.6, 0.3);
-// A missile's body, the glow at its tail and its flame; `grown`: a Devilfish's, in its plum and its green.
+// A missile's body and the glow at its tail; `grown`: a Devilfish's, in its plum and its green, its flame green too.
 const MISSILE_LOOKS = {
-  plain: { body: new THREE.Color(0x8d949b), glow: new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3), flame: MISSILE_FLAME },
+  plain: { body: new THREE.Color(0x8d949b), glow: new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3) },
   grown: { body: new THREE.Color(0xa85a86), glow: new THREE.Color(0xb6f258).multiplyScalar(3), flame: new THREE.Color(0xb6f258).multiplyScalar(1.6) },
 };
 // Beams by owner: the player's lance blue-white, a sniper's red, an elite wingman's lance azure.

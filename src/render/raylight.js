@@ -126,7 +126,7 @@ export function createRayLight(scene) {
         glow(_from, 4, HOT, (joined ? 0.8 : 1.4) * k);
       }
       if (!joined || k < 0.02) continue;
-      strand(lampPoint(it, 1, i, _from), lampPoint(it, -1, i, _to), 1.8, 0.6 * k);
+      strand(lampPoint(it, 1, i, _from), lampPoint(it, -1, i, _to), 1.6, 0.4 * k);
       if (i + 1 >= web.lit) continue;
       _tone.copy(FIRE).multiplyScalar(0.8 * k);
       lines.add(_from, lampPoint(it, -1, i + 1, _a), _tone, 0.7, 30);

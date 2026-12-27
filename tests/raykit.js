@@ -97,6 +97,7 @@ export function attacked({ sim, boss }, what, { throttle = 0, out = false, extra
   for (let t = 0; t < seconds && after < 4; t += DT) {
     const on = ai.act === act, telling = warnedAt !== null && t - warnedAt > 0.3;
     if (out && telling && (on || !way)) way = WAYS_OUT[what](sim, boss, on ? act : null) ?? way;
+    if (ai.quit) Object.assign(ai, { quit: false, rest: Infinity }); // (the noose broken off: what comes next is another test's)
     sim.step(DT, controls(sim, { throttle: way ? Math.min(1, way.length()) : throttle, ...(way && { aimDir: way.clone().normalize() }), ...hands?.(boss) }));
     const told = sim.drainEvents();
     for (const ev of told) if (ev.type === 'ray') events.push({ ...ev, t });
