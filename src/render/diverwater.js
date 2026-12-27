@@ -30,8 +30,10 @@ const END = /* glsl */ `
 const SHEET_VERTEX = /* glsl */ `
   #include <fog_pars_vertex>
   varying vec2 vAt, vSea;
+  varying vec3 vEye;
   void main() {
     vAt = position.xz;
+    vEye = (cameraPosition - modelMatrix[3].xyz) * mat3(modelMatrix);
     vec4 world = modelMatrix * vec4(position, 1.0);
     vSea = world.xz;
     vec4 mvPosition = viewMatrix * world;
@@ -40,7 +42,7 @@ const SHEET_VERTEX = /* glsl */ `
   }`;
 const SHEET_FRAGMENT = /* glsl */ `
   #define SINK ${(DIVER.sink - 8).toFixed(1)}
-  uniform vec3 uEye; // the camera, from the ship's middle at the water, in its own frame
+  varying vec3 vEye; // the camera, from the ship's middle at the water, in its own frame
   uniform float uDepth, uBend, uUp, uMasts, uBoil, uRing, uOil;
   varying vec2 vAt, vSea;
   #include <fog_pars_fragment>
@@ -50,7 +52,7 @@ const SHEET_FRAGMENT = /* glsl */ `
     float wide = texture2D(uSlow, vSea / 210.0 + uTime * 0.006).r, blur = clamp(uDepth, 0.0, 1.0);
     // How far out of its hull this is: a blade, sharp at the bow. Down, it is where you look through the water at it, and its edge swims.
     float t = clamp(abs(z) / 118.0, 0.0, 1.0), hull = side - 15.0 * (1.0 - t * t * t);
-    vec2 low = vAt + (vAt - uEye.xz) / max(uEye.y, 1.0) * min(uDepth, 1.0) * SINK;
+    vec2 low = vAt + (vAt - vEye.xz) / max(vEye.y, 1.0) * min(uDepth, 1.0) * SINK;
     float lt = clamp(abs(low.y) / 119.0, 0.0, 1.0), sunk = abs(low.x) + (wide - 0.5) * 9.0 * blur - 17.0 * (1.0 - lt * lt * lt);
     float dark = (1.0 - smoothstep(-1.0 - 3.0 * blur, 3.0 + 5.0 * blur, sunk)) * step(abs(low.y), 119.0) * smoothstep(0.02, 0.45, uDepth) * (1.0 - smoothstep(1.02, 1.2, uDepth));
     float c = 0.0, from = z + 112.0, along = max(from, 0.0);
@@ -171,12 +173,12 @@ function skinOf(strips) {
 /**
  * The water about the warship drawn as `object`, under `group`, its level at `level`, `light` what foam is lit with. `sea` is its dials, 0 to 1 but where said:
  * `depth` how far down the ship is (over 1, sinking), `bend` how its way curves (1 / radius), `up` and `masts` how white its two wakes are, `boil`, `ring` how near its missiles
- * are (0: none coming), `pour` how much water runs off it, `oil`. `lay(position, yaw, eye)` puts the sheet under it, seen from `eye`. `spouts(list, table, dt)`: the attack's own (sim/diverattacks.js), drawn, and after they are gone from it as they come down. `time(t)`.
+ * are (0: none coming), `pour` how much water runs off it, `oil`. `lay(position, yaw)` puts the sheet under it. `spouts(list, table, dt)`: the attack's own (sim/diverattacks.js), drawn, and after they are gone from it as they come down. `time(t)`.
  */
 export function createDiverWater(group, object, level, light) {
   const shared = { uSlow: { value: slowNoise() }, uTime: { value: 0 }, uFoam: { value: light } };
   const make = (vertexShader, fragmentShader, uniforms, more) => radialFog(new THREE.ShaderMaterial({ uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...uniforms, ...shared }, vertexShader, fragmentShader, fog: true, transparent: true, depthWrite: false, ...more }));
-  const dials = { depth: 'uDepth', bend: 'uBend', up: 'uUp', masts: 'uMasts', boil: 'uBoil', ring: 'uRing', oil: 'uOil' }, own = { uEye: { value: new THREE.Vector3() }, ...Object.fromEntries(Object.values(dials).map((u) => [u, { value: 0 }])) };
+  const dials = { depth: 'uDepth', bend: 'uBend', up: 'uUp', masts: 'uMasts', boil: 'uBoil', ring: 'uRing', oil: 'uOil' }, own = { ...Object.fromEntries(Object.values(dials).map((u) => [u, { value: 0 }])) };
   const flat = new THREE.PlaneGeometry(2 * SHEET.wide, SHEET.ahead + SHEET.astern).rotateX(-Math.PI / 2).translate(0, 0, (SHEET.astern - SHEET.ahead) / 2);
   const sheet = new THREE.Mesh(flat, make(SHEET_VERTEX, SHEET_FRAGMENT, own, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   sheet.name = 'diver water';
@@ -205,13 +207,12 @@ export function createDiverWater(group, object, level, light) {
   return {
     sea, sheet, columns,
     time(t) { shared.uTime.value = t % 1000; },
-    lay(at, yaw, eye) {
+    lay(at, yaw) {
       for (const name in dials) own[dials[name]].value = sea[name];
       poured.uPour.value = sea.pour;
       pour.visible = sea.pour > 0.01;
       sheet.position.set(at.x, level + LIES, at.z);
       sheet.rotation.y = yaw;
-      own.uEye.value.copy(eye).sub(sheet.position).applyAxisAngle(sheet.up, -yaw);
     },
     spouts(list, { reach, tall, warn, lasts }, dt) {
       for (let i = 0; i < list.length; i++) {

@@ -695,12 +695,12 @@ export function createEffects(scene) {
     spray(p, x, y, z, sz, l) {
       smoke.spawn(p, x, y, z, WHITE_WATER, sz, l, 1.6, 0, 1.3);
     },
-    /** Steam blown out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share. */
+    /** Steam blown out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share; the low of it small, for the sea cuts it. */
     steamOut(p, reach, seconds, dt) {
       const v = (reach * 1.35) / seconds;
       for (let i = 0; i < 420 * dt; i++) {
         const z = Math.random() * 1.2 - 0.2, a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.max(0, 1 - z * z));
-        smoke.spawn(p, r * Math.cos(a) * v, z * v, r * Math.sin(a) * v, WHITE_WATER, 15 + Math.random() * 12, 1.5, 0.9, 0, 2);
+        smoke.spawn(p, r * Math.cos(a) * v, z * v, r * Math.sin(a) * v, WHITE_WATER, 7 + 18 * Math.max(0, z) + Math.random() * 6, 1.4, 0.9, 0, 2);
       }
     },
     /** Fire let out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share. */

@@ -145,7 +145,7 @@ export function createDiverView(sim, group, sun, effects) {
       } else ship.pose();
       ship.flying.sweep = time * 1.4;
       water.time(time);
-      water.lay(flight.position, yaw, eye);
+      water.lay(flight.position, yaw);
       water.spouts(attacks.spouts, ATTACKS.spout, dt);
       throwUp(dt, boiling, up, far < 900 && !dead);
       if (far < NEAR !== near) ship.near(near = far < NEAR);
