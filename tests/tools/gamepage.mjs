@@ -11,9 +11,9 @@ import { STAR_HEAT_RANGE, seedFor } from '../../src/gen/scene.js';
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const SEED = 7, SECTOR = 9;
 
-/** Page code: sector `n` again with `changes` (no planet, twist or battle unless they say so), then `seconds` of play. */
-const SPACE = (environment, seconds, then = '') => `
-  if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)} })) throw new Error('no sector');
+/** Page code: sector `n` again with `changes` (no planet, twist or battle; `changes`: more to say of it), then `seconds` of play. */
+const SPACE = (environment, seconds, then = '', changes = '') => `
+  if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)}${changes} })) throw new Error('no sector');
   sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
 /** Page code: navy's cruiser `design` here for `till` (seconds, and what may end them), the ships of a last wave called about it. */
 const NAVY_WAVE = (design, side, till) => `${SPACE('belt', 1)} {
@@ -318,6 +318,7 @@ const GATE = () => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
+  twoguns: SPACE('belt', 12, 'sw.input.fire = true; sw.advance(1);', ", voyage: { heard: 12, done: 3, rank: 6, opened: 0, openedIn: 0, waiting: [], relic: 'twoguns' }"), // the same with the story's two guns at your side, firing
   planet: SPACE('ringed', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.planets.reduce((a, b) => (a.radius / Math.hypot(...a.pos) > b.radius / Math.hypot(...b.pos) ? a : b)).pos'))),
   star: SPACE('corona', 6, `{ const s = sw.sim.plan.star, k = 1 - s.radius * ${STAR_HEAT_RANGE} / Math.hypot(...s.pos); ${FACE('{ x: s.pos[0] * k, y: s.pos[1] * k, z: s.pos[2] * k }', AT('s.pos'))} }`), // close by, at the edge of its heat
   flare: FLARE(true),
@@ -772,6 +773,10 @@ export const SCENES = {
   base: `sw.showBase('full', 'strip');`, // your base with everything built, from its strip…
   basewall: `sw.showBase('full', 'wall');`, // …and from over its wall…
   basecity: `sw.showBase('full', 'cityfar');`, // …and as far out as View city goes…
+  basespace: `sw.showBase('full', 'strip'); document.querySelector('.dock-launch').click(); sw.loop.setPaused(true); // the space over the base as a take-off comes out of the clouds, its planet below
+    for (let i = 0; i < 240 && sw.takeoff?.phase !== 'space'; i++) sw.advance(0.5);
+    if (sw.takeoff?.phase !== 'space') throw new Error('never came to space');
+    sw.advance(4);`,
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding

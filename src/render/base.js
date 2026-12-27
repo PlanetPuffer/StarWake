@@ -20,6 +20,8 @@ import { planShip } from '../gen/shipplan.js';
 import { createTerrain } from '../gen/terrain.js';
 import { drawPiece, piecesOf } from './base/build.js';
 import { createGroundPicture, groundShape } from './base/ground.js';
+import { createLife } from './base/life.js';
+import { landings } from './base/traffic.js';
 import { createPlants } from './base/plants.js';
 import { createShade } from './base/shade.js';
 import { createDaylight } from './base/daylight.js';
@@ -118,6 +120,9 @@ export function* buildBase(gfx, clock) {
   const mist = createMist(terrain, noise.map.texture);
   object.add(sky.mesh, mist.group, plants.group);
   yield;
+  const life = createLife(noise.map.texture);
+  object.add(life.object);
+  yield;
 
   // The light goes with the hour (base/hours.js), and the shadows (base/daylight.js).
   const hours = createHours(world.day), { foes } = hours.at(12), daylight = createDaylight(world.sun), smoke = { way: new THREE.Vector3(), tone: new THREE.Color() };
@@ -145,6 +150,9 @@ export function* buildBase(gfx, clock) {
   object.add(works, own, top);
   const skin = skinMaterial(noise.map.texture);
   let parked = null, stood = null, shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
+
+  let kept = null, bared = false, flown = false; // kept: where shuttles come down. bared: without the lift and the waterfall's spout, as on Low; `flown` over, it stays as it began, so that what is seen is what is solid
+  const upNow = () => [...pieces].flatMap(([name, p]) => (name === 'cliff' && bared ? [] : [p]));
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); m.geometry?.dispose(); m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
@@ -186,9 +194,12 @@ export function* buildBase(gfx, clock) {
     if (sooty !== burnt) burn(earth, burns);
     burnt = sooty;
     yield;
-    plants.terraces(shade.top);
+    if (!kept || !state.fight) kept = landings(state, shade.top); // (none fly in a fight: where they came down is left as it was)
+    yield;
+    plants.terraces(shade.top, kept);
     picture.heights.needsUpdate = true;
-
+    yield;
+    yield* life.showing(state, all('lamps'), shade.top, gfx.quality);
     yield;
     // What stands on it that is the game's own: defences, smoke, light and domes; and the ships at their berths.
     clear(works);
@@ -273,21 +284,27 @@ export function* buildBase(gfx, clock) {
     show(state) { inOneGo(this.showing(state)); },
     showing(state) {
       finish();
+      flown = false;
       under = stand(state);
       return under;
     },
     finish,
     solids() {
       finish(); // what is solid is what was bought, though it was still being stood
-      return buildSolids(terrain, [...pieces.values()].map((p) => p.points), [...pieces.values()].flatMap(({ site }) => site.guns.map(({ x, y, z }) => [x, y, z, 5])).concat(berthsIn(shown).map(({ berth: { at: [x, y, z] } }) => [x, y - 1, z, 4])));
+      bared = gfx.quality === 'low';
+      flown = true;
+      return buildSolids(terrain, upNow().map((p) => p.points), [...pieces.values()].flatMap(({ site }) => site.guns.map(({ x, y, z }) => [x, y, z, 5])).concat(berthsIn(shown).map(({ berth: { at: [x, y, z] } }) => [x, y - 1, z, 4])));
     },
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
       for (const { meshes } of pieces.values()) for (const m of meshes) m.renderOrder = order(m, camera);
+      if (!flown) bared = quality === 'low';
+      for (const m of pieces.get('cliff')?.meshes ?? []) if (m.visible === bared) { m.visible = !m.visible; cast = true; }
       top.renderOrder = HIDES;
       plants.update(camera.position, quality);
       relight();
       world.update(time, camera, quality);
+      life.update(time, camera, bared ? 'low' : quality, LAMPS.value, air.fog, gfx.renderer.domElement.height);
     },
     /** How an enemy is drawn to stand out in this light as at noon: { dark, pale } (see playership.js setNight). */
     foes,
@@ -304,6 +321,7 @@ export function* buildBase(gfx, clock) {
       for (const { map } of passes) map.dispose();
       for (const t of [picture.heights, picture.edge, light]) t.dispose();
       daylight.rest();
+      life.rest();
     },
     dispose() {
       this.rest();

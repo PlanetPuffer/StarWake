@@ -16,6 +16,7 @@ import { HUSK_OVER, HUSK_SHARE, HUSK_SIZE, WAKE_CAP, WAKE_HULL, WAKE_SCORE, WAKE
 import { createErratic, erraticControls } from './erratic.js';
 import { markHull, playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
+import { DRONE_STATION, berthOf } from '../gen/shipkit/gunberth.js';
 import { addSideCounts, isEncounter } from './encounters.js';
 import { bossParts, hostsParts, mountOn } from './bossparts.js';
 import { CLAW_HULL, clearField, createSnare, lighten, snapClaw, survivorsOf, tearPoint } from './snare.js';
@@ -193,6 +194,7 @@ import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { mateOf, noteHarm, spend } from './bossquarry.js';
 import { createDroneSwarm } from './droneswarm.js';
+import { TWO_GUNS, createTwoGuns } from './twoguns.js';
 import { ROCKETS, rocketOf, stepDrive } from './groundcrew.js';
 import { FLAK_WALL, POPUP } from './groundguns.js';
 import { SMOKE_BOMB, SMOKE_TELL, createSmoke, inSmoke, openCloud, stepSmoke } from './smoke.js';
@@ -238,7 +240,7 @@ export const EVENT_TYPES = [
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',
   'distress', 'freighterSafe', 'freighterLost',
-  'tenderArrive', 'tenderDocked', 'beaconLit', 'droneMend', 'crewMend',
+  'tenderArrive', 'tenderDocked', 'beaconLit', 'droneMend', 'crewMend', 'twinBlast',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
@@ -414,8 +416,7 @@ const MAX_PROJECTILES = 400;
 const EXTRA_ASTEROIDS = 200; // the rock list holds at most this many more than the field starts with
 const BARE_SPIN = 0.1;       // rad/s: a bare field's rocks tumble this fast (a derelict's own tumble is 0.04–0.2)
 const BOLT_RADIUS = 0.6;
-const DRONE_STATION = [7, 3, 6]; // the wingman drone keeps 7 right, 3 up and 6 back of the player (the nose is -z)
-const DRONE_FOLLOW = 6;          // per second: how fast it eases back onto that station
+const DRONE_FOLLOW = 6;          // per second: how fast the wingman drone eases back onto its station
 const BEACON_WING = 2;            // a beacon brings this many wingmen…
 const LIFT_UP = 6;                // a ship lifting off starts this far above the middle of its bay…
 const WING_LIFT_RADIUS = 3;       // …and this far off its back wall beyond its own size, about: a wingman's,
@@ -457,6 +458,7 @@ const FIRST_CONTACT_SIDE = 120;  // …and this far off to one side, flying acro
 const DEG = Math.PI / 180;
 export const NEAR_SHOT = 200;  // the player's damage to a ship closer than this is times its ship's falloff.near (Knife fighter)…
 export const FAR_SHOT = 600;   // …and farther than this, times its falloff.far (Marksman)
+const TWIN_KINDS = ['twinblue', 'twinamber']; // how each of the two guns' shots is drawn
 export const CONVERGE_RANGE = 250; // where the player's guns meet with nothing targeted
 const MAX_ORDNANCE = 160;
 const MAX_FLARES = 32;         // a press burns out before the next (level 5: 12 flares, 6 s, 10 s): room to spare
@@ -1261,6 +1263,7 @@ export function createSim({
     lit: sector?.lit === true, // the story's first beacon is lit (voyage.js roadLit): so is every gate of the road, which mends you as you pass (litgate.js)
     kept: sector?.kept === true, // you kept two warships from firing on each other, in the story (voyage.js peaceKept): spoken of on the radio, and nothing else
     said: [...(sector?.said ?? [])], // what the comms have told of the story's gifts this run: 'gate', 'crew' (voyage.js voyageAfter)
+    twoGuns: null,   // the pair of guns at your side (see twoguns.js); null without that relic
     wreckCrews: null, // the wrecks' drones as they come to mend you (see wreckcrews.js); null without that relic, or with no wreck here
     gate: null,         // { pos, normal, radius, hole } once the boss is down; a warp hole (`hole`) once a fleet battle is lost (see directBattle)
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
@@ -1896,6 +1899,23 @@ export function createSim({
   const pack = createPack(sim, {
     rng: createRng(seed).fork('pack'), hidden: (pos) => stormy(pos), params: () => playerParams, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
     bolt: { speed: tuning.boltSpeed, life: tuning.boltLife, radius: BOLT_RADIUS }, emit,
+  });
+  if (sector?.twoGuns) sim.twoGuns = createTwoGuns(sim, berthOf(player.plan), {
+    apart: CONVERGE_RANGE, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
+    lead: (from, ship, speed, out) => leadTarget(from, ship.flight.position, _rel.copy(ship.flight.velocity).sub(player.flight.velocity), speed, out),
+    fair: (ship) => !yoursToAnswer(sim, ship), foe: (e) => targetable(e) && !arriving(e) && !e.friendly && !yoursToAnswer(sim, e),
+    fire(i, from, dir, damage) {
+      const shot = player.primary.shot;
+      _w.copy(dir).multiplyScalar(shot.speed).add(player.flight.velocity);
+      if (!sim.projectiles.spawn({ pos: from, vel: _w, damage, owner: 'player', life: Math.min(shot.life, TWO_GUNS.reach / shot.speed), radius: BOLT_RADIUS, kind: TWIN_KINDS[i], damageKind: shot.damageKind, twin: i })) return false;
+      emit({ type: 'shot', owner: 'player', id: -1, twin: i, pos: from.clone(), dir: dir.clone() });
+      return true;
+    },
+    blast(at, wide, damage) {
+      const pos = at.clone();
+      emit({ type: 'twinBlast', pos, radius: wide });
+      blast(pos, wide, damage, 'player', player.primary.shot.damageKind);
+    },
   });
   const batteries = createBatteries(sim, {
     rng: createRng(seed).fork('batteries'), spread: spreadDirection, hidden: (pos) => stormy(pos), reaches: (from, e) => targeting.reaches(from, e), boltRadius: BOLT_RADIUS, emit,
@@ -9877,6 +9897,7 @@ export function createSim({
     refreshPlayerParams(false);
     const look = playerLook(next, loadout);
     Object.assign(player, { plan: look.plan, palette: look.palette, pivots: createPivots(look.plan), hull: hullOf(look.plan) });
+    sim.twoGuns?.beside(berthOf(look.plan));
     armLoadout(hull, slot);
     player.consumables = copyCarry(consumables);
     const at = player.consumables.findIndex((c) => c.id === kind);
@@ -10414,6 +10435,7 @@ export function createSim({
         if (met !== ship) b.hits.push(ship.id);
         const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source, 1, false, b.vel);
+        if (b.twin >= 0) sim.twoGuns.struck(b.twin, met, _at.copy(b.prev).lerp(b.pos, _hitTs[i]));
         if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part
         if (yours && burnt.alive && layersOf(burnt) < was) sprayBurn(burnt); // what a droplet hurt burns
         if (b.leaps && layersOf(met) < leapt) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
@@ -12262,6 +12284,7 @@ export function createSim({
     stepAbility(controls, dt); // after the modules, so an attack pressed with the cloak breaks it
     stepBurns(dt);
     stepDrone(dt);
+    sim.twoGuns?.step(dt, controls, player.primary.shot);
     pack.step(dt, controls.fire);
     batteries.step(dt);
     rack.step(dt);
