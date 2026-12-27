@@ -21,7 +21,7 @@ import { ROLE_STATS } from './ai.js';
 import { ON_AIM } from './pivots.js';
 import { createBreach } from './breach.js';
 import { broodDies, broodGateDown, broodOpens, createPack, inGate, stepBrood } from './crescentbrood.js';
-import { charges, createCharge, flyCharge, isSpent, paceOf, stepCharge } from './crescentcharge.js';
+import { chargeDies, charges, createCharge, flyCharge, isSpent, paceOf, stepCharge } from './crescentcharge.js';
 import { createThorns, stepThorns } from './crescentthorns.js';
 
 /** It leads the last wave of a Bloom incursion that ends on one, from this sector on. */
@@ -491,10 +491,11 @@ export function createCrescents(world) {
         if (c.alive) stepBrood(c, brood, dt);
         if (c.alive && (c.thorns.horn >= 0 || (!charges(c) && c.pack.t < 0))) stepThorns(c, thorns, dt);
         if (c.alive) stepCharge(c, charge, dt);
-        for (const p of c.parts) if (p.role === 'pdturret') p.idle = c.charge.phase !== null; // its spitters hold their fire as it charges, and while it lies spent
+        for (const p of c.parts) if (p.role === 'pdturret') p.idle = c.charge.phase !== null && c.charge.phase !== 'turn'; // its spitters hold their fire from its winding up till it is no longer spent
         return;
       }
       broodDies(c, world.destroy, dt);
+      chargeDies(c, CRUISER_PACE * CAPITAL_SPEED, dt);
       c.flight.position.addScaledVector(c.flight.velocity, dt);
       drift(c, dt);
       c.dying += dt;

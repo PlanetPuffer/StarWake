@@ -251,13 +251,13 @@ export function createCrescentView(sim, root, effects, sun) {
     }
   }
 
+  const trailOf = (e) => { if (e.alive && !trails.has(e)) trails.set(e, { points: [], next: 0, clear: null }); };
   /** The red trail of each raider, and of each creature it bears, in its gate or just clear of it. */
   function trail(eye) {
-    for (const [e, t] of trails) if (!e.alive && t.points.length === 0) trails.delete(e);
-    for (const { ship: e } of d.c.pack.born) if (e.alive && !trails.has(e)) trails.set(e, { points: [], next: 0, clear: null });
-    for (const e of new Set([...d.c.raiders, ...trails.keys()])) {
-      let t = trails.get(e);
-      if (!t) trails.set(e, (t = { points: [], next: 0, clear: null }));
+    for (const e of d.c.raiders) trailOf(e);
+    for (const { ship: e } of d.c.pack.born) trailOf(e);
+    for (const [e, t] of trails) {
+      if (!e.alive && t.points.length === 0) { trails.delete(e); continue; }
       if (!e.onStrip) t.clear ??= time;
       if (e.alive && (t.clear === null || time - t.clear < TRAIL_FOR) && time >= t.next) {
         t.next = time + TRAIL_EVERY;

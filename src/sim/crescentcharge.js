@@ -11,13 +11,13 @@ import { CAPITAL_KEEP } from './bodyclear.js';
 import { fireKind } from './sides.js';
 
 /**
- * Seconds: the first `from` after it has come, then `every` after each run is over, down to `hurt` as its hull falls. Its mark is `near` to `reach` off as it begins.
+ * Seconds: the first `from` after it has come, then `every` after each run is over, down to `hurt` as its hull falls, never under `least` whoever it went for. Its mark is `near` to `reach` off as it begins.
  * It swings round at `swing` a second (radians) for `swingFor` at the most, winds up over `wind`, and runs at `speed` for `run` at the most, turning no more than
  * `steer` a second, and only while its mark is still in its way; it is over once its mark is `past` behind its middle, and it lies `spent` s, all on it taking `opens` times the harm. A beam or
  * the point they meet does `beam` harm (times the sector's) every `again` s it is on a ship; its hull, as it runs, `ram`. `limp`: its speed's share for each engine shot off.
  */
 export const CHARGE = Object.freeze({
-  from: 16, every: 38, hurt: 20, near: 240, reach: 820, swing: 0.42, swingFor: 9, wind: 1.8, speed: 115, gain: 85, run: 8, steer: 0.035,
+  from: 16, every: 38, hurt: 20, least: 14, near: 240, reach: 820, swing: 0.42, swingFor: 9, wind: 1.8, speed: 115, gain: 85, run: 8, steer: 0.035,
   past: 150, spent: 6, opens: 2, beam: 12, ram: 16, again: 0.7, limp: 0.75,
 });
 /** The beams' half width, and that of the light where they meet; how far ahead of the ship's middle that is; how long they take to reach it (s). */
@@ -34,7 +34,7 @@ const _q = new Quaternion();
 const MEET = new Vector3(0, (PEAKS[0][1] + PEAKS[1][1]) / 2, -BEAM.ahead);
 
 /** What a Crescent keeps of its charge: its `phase` (null, 'turn', 'wind', 'run', 'spent') and how long that has lasted; whom for; whether it is only waiting for its horns and gate to be done; seconds to its next, how many it has made, and when each ship was last burnt or struck. */
-export const createCharge = () => ({ phase: null, t: 0, at: null, due: false, next: CHARGE.from, runs: 0, hit: new Map(), back: false });
+export const createCharge = () => ({ phase: null, t: 0, at: null, due: false, next: CHARGE.from, rest: 0, told: new Set(), hit: new Map(), back: false });
 
 /** What share of its speed its engines leave it. */
 export const paceOf = (c) => c.drives.reduce((k, p) => (p.alive ? k : k * CHARGE.limp), 1);
@@ -49,14 +49,16 @@ const everyOf = (c) => CHARGE.hurt + (CHARGE.every - CHARGE.hurt) * (c.dmg.hull 
 
 /** Its beams as they stand, into `out`: for each peak on it `{ n, from, to }` in the world (n: 0 the upper, 1 the lower), none but as it runs. */
 export function beamsOf(c, out = []) {
+  const room = (out.room ??= [0, 1].map((n) => ({ n, from: new Vector3(), to: new Vector3() })));
   out.length = 0;
   if (c.charge.phase !== 'run') return out;
   const grown = Math.min(1, c.charge.t / BEAM.grows);
   hullPoint(c, MEET, _b);
   c.peaks.forEach((p, n) => {
     if (!p.alive) return;
-    const from = hullPoint(c, _a.fromArray(PEAKS[n]), new Vector3());
-    out.push({ n, from, to: from.clone().lerp(_b, grown) });
+    hullPoint(c, _a.fromArray(PEAKS[n]), room[n].from);
+    room[n].to.copy(room[n].from).lerp(_b, grown);
+    out.push(room[n]);
   });
   return out;
 }
@@ -125,7 +127,9 @@ export function flyCharge(c, cruise, dt) {
 export function stepCharge(c, world, dt) {
   const s = c.charge, { sim, emit } = world, to = (phase, type) => {
     Object.assign(s, { phase, t: 0 });
-    emit({ type, id: c.id, pos: c.flight.position.clone(), first: s.runs === 0, ...(s.at !== sim.player && { mate: s.at.id }) });
+    const yours = s.at === sim.player, first = !s.told.has(type) && (yours || type === 'crescentSpent'); // what is said of it is said as it is for you
+    if (first) s.told.add(type);
+    emit({ type, id: c.id, pos: c.flight.position.clone(), first, ...(!yours && { mate: s.at.id }) });
   };
   s.t += dt;
   if (s.phase === null) {
@@ -143,7 +147,7 @@ export function stepCharge(c, world, dt) {
   }
   const lost = !s.at?.alive || (s.at === sim.player && !world.seen());
   if (s.phase === 'turn') {
-    if (lost || s.t > CHARGE.swingFor) return void over(c, sim, LOOKS * 16);
+    if (lost || s.t > CHARGE.swingFor) return void over(c, LOOKS * 16);
     _nose.set(0, 0, -1).applyQuaternion(c.flight.quaternion);
     if (_nose.angleTo(_way.copy(s.at.flight.position).sub(c.flight.position)) <= LAID) to('wind', 'crescentWinds');
   } else if (s.phase === 'wind') {
@@ -158,17 +162,22 @@ export function stepCharge(c, world, dt) {
     const stopped = s.t > 1 && c.flight.velocity.length() < 0.5 * CHARGE.speed * paceOf(c); // a body in its way
     if (!past && !out && !stopped && s.t < CHARGE.run / paceOf(c)) return;
     to('spent', 'crescentSpent');
-    s.runs++;
-  } else if (s.t >= CHARGE.spent - 1e-9) {
-    s.back = true;
-    over(c, sim, restAfter(c, ATTACK, everyOf(c), sim.time));
-  }
+    s.rest = restAfter(c, ATTACK, everyOf(c) + CHARGE.spent, sim.time, 0, 1, CHARGE.least + CHARGE.spent) - CHARGE.spent;
+    spend(c, ATTACK); // whom it ran at may turn on it as it lies spent
+  } else if (s.t >= CHARGE.spent - 1e-9) over(c, Math.min(s.rest, everyOf(c))); // what it lost as it lay spent counts
 }
 
-/** It is over, `seconds` to its next. */
-function over(c, sim, seconds) {
+/** It is over, `seconds` to its next: it comes about to go round again. */
+function over(c, seconds) {
   spend(c, ATTACK);
-  Object.assign(c.charge, { phase: null, t: 0, at: null, due: false, next: seconds });
+  Object.assign(c.charge, { phase: null, t: 0, at: null, due: false, next: seconds, back: true });
+}
+
+/** Broken as it charged, a step on: that is over, and it slows to `pace` as it goes to pieces. */
+export function chargeDies(c, pace, dt) {
+  if (c.charge.phase) over(c, Infinity);
+  const v = c.flight.velocity, fast = v.length();
+  if (fast > pace) v.setLength(pace + (fast - pace) * Math.exp(-1.5 * dt));
 }
 
 const _beams = [];

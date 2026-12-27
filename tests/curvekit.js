@@ -429,7 +429,7 @@ export const SPITS_BEAR = 2.3;
 /** The packs a Crescent bears in a fight, as an average pilot meets them at sector 6 (tools/crescentfight.mjs). */
 const BORNE = 4;
 /** Seconds a charge takes of it, from its first turning to the end of its rest, and from one to the next with its hull half gone. */
-const CHARGE_TAKES = 4 + CHARGE.wind + 4 + CHARGE.spent, CHARGE_CYCLE = CHARGE_TAKES + (CHARGE.every + CHARGE.hurt) / 2;
+const CHARGE_TAKES = CHARGE.wind + 4 + CHARGE.spent, CHARGE_CYCLE = 4 + CHARGE_TAKES + (CHARGE.every + CHARGE.hurt) / 2;
 const CRESCENT_PARTS = (kind) => CRESCENT_PLAN.parts.filter((p) => p.kind === kind).length;
 /** A dart's break-off and a strafer's attack run, as the model takes them: each ends early most times (see ai.js). */
 const DART_BREAK = 4;  // up to BREAK_TIME 8, most end once it is out past its range
@@ -472,9 +472,9 @@ export const THREAT = Object.freeze({
   flak: at(BOLT, ROLE_STATS.flak.fireInterval, 'bolt'), // a beachhead's, held on the player as if they never left its cone
   // The Crescent's (see shipsOf): its share of the fire of the spitters that bear on a place near it, as if you never left them, and of its thorns, a row each time one is due
   // (`barb`'s share of nine is near two: the strict side, for a row closes on one place and seldom lands more than one).
-  // Both hold off while it charges and lies spent, CHARGE_TAKES of every so many seconds; a charge's beams are counted as a beam's, once a run (a third of those at a hand that never dodges land).
+  // Both hold off as it winds up, runs and lies spent, CHARGE_TAKES of every so many seconds; a charge is counted as both its beams, once a run: near what crescentfight's average hand, who never dodges one, takes of it.
   linewinch: ((at(BOLT * SPITS_BEAR, CRESCENT_PLAN.fireEvery.pdturret, 'bolt') + at(THORN.damage * THORNS[0].length, THORN.every + THORN_TELL, 'barb')) * (1 - CHARGE_TAKES / CHARGE_CYCLE)
-    + at(CHARGE.beam, CHARGE_CYCLE, 'beam')) / CRESCENT_PARTS('winch'),
+    + at(2 * CHARGE.beam, CHARGE_CYCLE, 'beam')) / CRESCENT_PARTS('winch'),
   burner: 0, // it burns the ground, never you
   rider: 0, // it deals nothing: on you it takes your gun's (see RIDER_GUN), on another ship it takes the ship
 });
