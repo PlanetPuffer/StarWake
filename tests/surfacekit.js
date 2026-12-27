@@ -23,8 +23,8 @@ const SEEN = 600, GLANCE = 0.3;         // from this near they see whether somet
 const SIDE = 260, EDGE = 15;            // and then make for the nearest place so far from it with a clear line, EDGE clear of what is solid
 const POOL = 1e6;                       // held over their own hull, so that no hit ends the flight
 
-/** The sim of a `biome` surface at sector `number`, seed `seed`, in open space or `held` a rival's ('rival1'); `wing`: with a beacon's wing beside you, the only one there is over a planet; `walker`: one that a great walker walks, else never. */
-export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = false, walker = false, ...over }) {
+/** The sim of a `biome` surface at sector `number`, seed `seed`, in open space or `held` a rival's ('rival1'); `wing`: with a beacon's wing beside you, the only one there is over a planet; `airfield`: one with an airfield wherever it fits (true) or with none (false), else as it comes; `walker`: one that a great walker walks, else never. */
+export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = false, walker = false, airfield, ...over }) {
   const level = DUEL_HANDS[hands]?.level ?? 3, item = (id) => ({ id, level });
   let sectorSeed = seed * 7919 + number;
   while (hasWalker(sectorSeed, number, biome) !== walker) sectorSeed += 104729;
@@ -33,8 +33,10 @@ export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', sid
     twist: null, capital: null, battle: null, territory: held ? fillTerritory(held, side, side === 'hegemony' ? 'compact' : 'hegemony') : null,
     mix: { kind: 'solo' },
   };
+  const options = sectorOptions(run, { biome });
+  if (airfield !== undefined) options.surface = { ...options.surface, airfield }; // one wherever it fits, or none
   const sim = createSim({
-    ...sectorOptions(run, { biome }), ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
+    ...options, ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
     loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }), ...over,
   });
   if (wing) landed(sim.callWing({ elite: false }));
@@ -51,11 +53,11 @@ export function clearOfGround(sim, way) {
 }
 
 const _to = new Vector3(), _p = new Vector3();
-/** Whether nothing solid, a hull or the ground, stands `pad` or nearer to the way from `from` to `to`, short of `short` before it. */
-export function clearWay(sim, from, to, short = 0, pad = 1) {
+/** Whether nothing solid, a hull (but `aim`'s own) or the ground, stands `pad` or nearer to the way from `from` to `to`, short of `short` before it. */
+export function clearWay(sim, from, to, short = 0, pad = 1, aim = null) {
   const d = from.distanceTo(to), k = d > short ? 1 - short / d : 0;
   _to.lerpVectors(from, to, k);
-  if (sim.solidHulls.some((h) => shipHit(h, from, _to, pad, 1) !== null)) return false;
+  if (sim.solidHulls.some((h) => (aim === null || h.id !== aim.id) && shipHit(h, from, _to, pad, 1) !== null)) return false;
   for (let s = 10; s < d * k; s += 10) if (_p.lerpVectors(from, to, s / d).y < sim.terrain.surfaceAt(_p.x, _p.z)) return false;
   return true;
 }
@@ -63,7 +65,7 @@ const SIDES = [25, 45, 65].flatMap((up) => Array.from({ length: 8 }, (_, i) => n
 /** The nearest place to your ship with a clear line onto ground target `e`, or null if there is none. */
 export function sideOnto(sim, e) {
   const me = sim.player.flight.position;
-  return SIDES.map((way) => e.flight.position.clone().addScaledVector(way, SIDE)).filter((at) => clearWay(sim, at, e.flight.position, e.radius, 4))
+  return SIDES.map((way) => e.flight.position.clone().addScaledVector(way, SIDE)).filter((at) => clearWay(sim, at, e.flight.position, e.radius, 4, e))
     .sort((a, b) => a.distanceTo(me) - b.distanceTo(me))[0] ?? null;
 }
 /** The way nearest `along`, turned to either side, that runs clear of everything solid for `far` from your ship. */
@@ -103,7 +105,7 @@ export function surfacePilot(hands, seed, { straight = false } = {}) {
     const foe = shoots.foe();
     if (sim.time >= looked + GLANCE) {
       looked = sim.time;
-      side = !straight && !leaves && foe?.grounded && foe.flight.position.distanceTo(f.position) < SEEN && !clearWay(sim, f.position, foe.flight.position, foe.radius) ? sideOnto(sim, foe) : null;
+      side = !straight && !leaves && foe?.grounded && foe.flight.position.distanceTo(f.position) < SEEN && !clearWay(sim, f.position, foe.flight.position, foe.radius, 1, foe) ? sideOnto(sim, foe) : null;
     }
     if (leaves) {
       way.copy(away);

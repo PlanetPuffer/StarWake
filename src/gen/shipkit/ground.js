@@ -3,6 +3,8 @@
 // in its bowl); the pop-up gun and the flak battery are in groundguns.js, the rocket carrier and the repair rig in groundcrew.js. Each stands on a poured footing and turns,
 // lifts, opens or charges as the game has it do (docs/superpowers/specs/2026-12-25-ground-defences-design.md). A convoy's
 // vehicles stand among them (convoy.js).
+import { MIDDLE } from '../airfieldplan.js';
+import { FIELD_UNIT, drawFalls, drawField } from './airfield.js';
 import { CREATURES } from './bloomground.js';
 import { VEHICLES } from './convoy.js';
 import { ATTACKERS } from './vehicles.js';
@@ -424,6 +426,11 @@ export const lidOpen = (charge, i) => eased((charge - 0.4 - i * 0.14) / 0.24);
 
 const MORTAR_REST = 58 * DEG, BEAM_SIZE = 1.62, BEAM_AT = 7.3 - 7.95 * BEAM_SIZE, BEAM_HINGE = BEAM_AT + TOWER_TOP * BEAM_SIZE;
 
+/** An airfield (airfield.js) as the rest here are told: as big as it is planned to be. */
+const field = (draw) => ({ foot: MIDDLE[1] / FIELD_UNIT, reach: AIRFIELD_REACH / FIELD_UNIT, rest: 0, guns: [], field: true, draw });
+/** How far round its middle an airfield reaches, in the world's units (ROLE_RADIUS). */
+export const AIRFIELD_REACH = 112;
+
 /**
  * Every defence, every convoy vehicle and every one of the Bloom's creatures (bloomground.js), in its drawing's units, y from the ground it stands on: `foot` how far under its plan's middle that
  * ground is, `reach` what its plan is sized by (its radius is this many units; see shipplan.js), `guns` where its shots
@@ -472,11 +479,12 @@ export const GROUND = Object.freeze({
     } },
   ...VEHICLES,
   ...ATTACKERS,
+  ...Object.fromEntries(['hegemony', 'compact', 'rogue'].flatMap((side) => [[`${side} airfield`, field(drawField(side))], [`${side} airfield falls`, field(drawFalls(side))]])),
 });
 
 /** Which of GROUND `plan` is, or null for any other plan. */
 export function groundOf({ role, design }) {
-  if (role === 'truck' || role === 'railcar' || Object.hasOwn(ATTACKERS, design)) return design;
+  if (role === 'airfield' || role === 'truck' || role === 'railcar' || Object.hasOwn(ATTACKERS, design)) return design;
   if (role === 'flak' && design === 'quad') return 'quad';
   if (role === 'generator' && design === 'dish') return 'bowl';
   if (role === 'hive') return design === 'spire' ? 'tallhive' : 'hive';
