@@ -38,7 +38,8 @@ export function createSpindrift({ terrain, seed, shared, fought }) {
     vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uLifeTime: shared.uLifeTime, uSlow: { value: slowNoise() }, uLit: shared.uLit },
   })), mesh = new THREE.Mesh(geometry, material);
-  geometry.instanceCount = 0; // (none found yet)
+  told.set(0, 0, 0, 0, 1, wx, 0, wz, 0, 1e9, 0, 0, 0); // (none found yet: one that never comes up, so that the warm-up draws it)
+  geometry.instanceCount = 1;
   mesh.name = 'spindrift';
   mesh.frustumCulled = false;
   mesh.renderOrder = -1.5;

@@ -136,7 +136,7 @@ export function createFalls({ terrain, seed, shared, cut, fought, barsNear, thin
   takes(homes);
   const shown = new Array(FALLS.near).fill(null);
   group.userData.shown = shown; // (for the films)
-  const slots = createSlots(homes, FALLS.near, SEEN, (i, home) => { shown[i] = home; meshes[i].geometry = home.skin ??= geometryOf(home.made); }, (i) => { shown[i] = null; meshes[i].geometry = none; puffs.off(i); });
+  const slots = createSlots(homes, FALLS.near, SEEN, (i, home) => { shown[i] = home; home.skin ??= geometryOf(home.made); home.made = null; meshes[i].geometry = home.skin; }, (i) => { shown[i] = null; meshes[i].geometry = none; puffs.off(i); });
   const skins = new Set();
   return {
     object: group, shown,

@@ -130,6 +130,7 @@ The tests walk the very streams, houses, geysers, dust devils and beasts that ar
 
 **Rulings.** The desert has two real tornadoes, 470 high, which throw you: a dust devil is small beside them, so that it is not feared for nothing. Snow streams off the rocky peaks alone, where there is snow; the
 trial's sand off the mesas is left out. The beast's sail is held up by spines, for in its first shape (a smooth fin on a flat back) it looked like a ship. There are no paths between the houses: a strip on
-uneven ground costs more than it shows. A tornado, a boulder or a wreck may come through a village or a stream, as on the ocean. Birds and herds have the first use of the heights read in a frame, so that they are there about as soon as before.
+uneven ground costs more than it shows. A tornado, a boulder or a wreck may come through a village or a stream, as on the ocean. Birds and herds have the first use of the heights read in a frame, so that they are there within a second or so of when they were before.
 
-**What it costs** COST
+**What it costs** (GPU milliseconds a frame on High, main, then this; best of 7 at a load of 20 to 30, the budget 12): rocky 6.2, 6.3; ice 6.5, 6.5; desert 6.9, 7.0; low by a village
+of each (`gpuframe`'s new `rockyfolk`, `icefolk`, `desertfolk`) 6.3, 6.3; 6.4, 6.3; 6.9, 6.8. 2 to 7 draws more. Low is level, with the same draws. The four other planets are level. The heights are read 130 a frame for all of it, as before.
