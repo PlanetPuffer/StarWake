@@ -87,6 +87,14 @@ export const OBJECTIVES = Object.freeze({
     found: (t) => t.kind === 'open',
     won: null, lost: null,
   }),
+  // The standoff (standoff.js), the story's third, likewise, but that your squadron flies it with you.
+  standoff: Object.freeze({
+    share: 0, wingOdds: 0, wing: 3,
+    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 7 }) }),
+    wingField: 4,
+    found: (t) => t.kind === 'open',
+    won: null, lost: null,
+  }),
 });
 
 /** The map slot a card of `mix`'s kind is placed in whatever the map draws (an objective's `slot`; see territory.js drawTerritory), or null. */

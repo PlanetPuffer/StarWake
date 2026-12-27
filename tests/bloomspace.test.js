@@ -28,7 +28,7 @@ test("a planet the Bloom holds or borders is the alien world, where it would sta
     assert.notEqual(was.type, 'alien', `seed ${seed}: an alien world where the Bloom is not`);
     assert.equal(is.type, 'alien', `seed ${seed}`);
     assert.deepEqual({ ...is, type: was.type, colors: was.colors, ground: was.ground }, was, `seed ${seed}: it stands where the planet would, its size`);
-    if (was.type !== 'city') assert.ok(WILDS.includes(was.type));
+    assert.ok([...WILDS, 'city', 'gas'].includes(was.type), was.type);
   }
 });
 

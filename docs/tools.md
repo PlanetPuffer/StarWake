@@ -14,6 +14,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/escorts.mjs [--kinds escort,beacon,defend,wound] [--sides ...] [--shares 0,0.25,0.5] [--sectors 4,8,12] [--seeds 8] [--tough n]`: how often
   an escort's convoy, the story's beacon tender, a station and the story's living hull get through, side by side, with you idle and with a stand-in who does a share of
   the model pilot's damage. For a change to either (see that file).
+- `node tests/tools/standofffight.mjs [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse,...|all] [--sectors 5,8,12] [--mates 0]
+  [--sides none] [--seeds 1-20] [--temper n] [--hits]`: how often the harness's hands hold the peace in the story's standoff, by pilot, ship, sector and
+  side, how angry the ships got and when it was lost. For a change to its strikes or its anger (see that file).
 - `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:
   what the story's gifts (the lit gate's 5%, the wreck drones) are worth over a run: sectors won with and without them on the same
   seeds, or (`--hurt`) single wreck fields begun hurt, for a change to either number (see that file).
@@ -169,7 +172,8 @@ whole. Each tool's own header says more.
   two builds, landing on the same planets in turn, by the landmark met (`--each`: planet by planet, best of 4), for a change to what a planet is made of (see that file). `--gas`: the ocean
   beside the gas giant.
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
-  [--ground] [--launch] [--visit] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, or the
+  [--ground] [--descent gas,ice] [--launch] [--visit] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, the way
+  down to a planet's ground (`--descent`), or the
   take-off (hands off, low over the city, Boost held; `--way Boost` that alone; two builds flown in turn), or in a visit to your base (`--visit`, each with an ordinary jump after it), `--why` with what our code was at, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
 - `node tests/tools/pageready.mjs before=x.html after=y.html [--rounds n]`: how long the page takes to answer, and to show the
@@ -242,6 +246,11 @@ whole. Each tool's own header says more.
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
+- `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--straight] [--rows] [--read <file>] [--against <file>] [--by]`:
+  whole ordinary planet surfaces, a gas giant's (`--biomes gas`) too, flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
+  and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
+  one) and keep each median within 10%; many seeds by `npm run remote`.
+- `npm run film -- gas-giant-fight <out folder>`: a sector's surface over the gas giant from your seat: the works struck, hiding in the cloud, too deep and the climb, a bolt, the gate.
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
@@ -257,6 +266,8 @@ whole. Each tool's own header says more.
   it lasts and how many gun-seconds of the ring it meets, low and high, for two ships; for a change to the yard's hulls, shutters or what sees you.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base
   stand out from what is round them at each hour, beside noon, fliers and vehicles, for a change to the hours' light or to how an enemy is lit (see that file).
+- `npm run film -- standoff <out folder>`: the story's third chapter, 59 s: the two warships as you arrive, a strike beaten, their guns heating,
+  one held just short of firing, both standing down and turning away; then the peace lost.
 - `npm run film -- basefight <out folder>` (was `basefilm`): the attack on your base on the ground, a film of 56 s with
   captions: the way in, dropships on two sides, your guns, a raid, the wall, a tank at the tower, the win, the fall.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun

@@ -49,20 +49,21 @@ const HEARD = 1;                       // and turn to a call this long after it
 /**
  * The controls of a shooting hand, a step at a time: `(sim) => controls`. `seed` its wander; `helps`: they turn to
  * whoever is on a mate who calls (aid.js), HEARD seconds after the call; `hunts`: they run a sector's last ones down
- * (tools/clears.mjs), where the bare hand flies on past all that comes close and so never shoots what circles with them.
+ * (tools/clears.mjs), where the bare hand flies on past all that comes close and so never shoots what circles with them;
+ * `takes(foe)`: whether they will go for that one just now (surfacekit.js). `foe()` of what it returns: who that is.
  */
-export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hunts = false } = {}) {
+export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hunts = false, takes = () => true } = {}) {
   const rng = createRng(seed).fork('hands'), phase = Array.from({ length: 4 }, () => rng.range(0, Math.PI * 2));
   const aim = new Vector3(), mouth = new Vector3(), want = new Vector3(), rel = new Vector3(), nose = new Vector3(), right = new Vector3(), up = new Vector3();
   let foe = null, pass = 0, circled = 0, started = false;
-  return (sim) => {
+  const fly = (sim) => {
     const p = sim.player, f = p.flight, dist = (e) => e.flight.position.distanceTo(f.position), t = sim.time;
-    if (foe && (!targetable(foe) || foe.friendly)) foe = null;
+    if (foe && (!targetable(foe) || foe.friendly || !takes(foe))) foe = null;
     const hard = (e) => (hunts ? dist(e) + TURN * forwardOf(f.quaternion, nose).angleTo(rel.copy(e.flight.position).sub(f.position)) / DEG : dist(e));
     let near = null, nearD = Infinity;
     if (foe?.latch?.host === p) foe = null; // they cannot shoot what rides their own hull: they boost to shake it off
     const ridden = sim.enemies.some((e) => e.alive && e.latch?.host === p);
-    for (const e of sim.enemies) if (targetable(e) && !e.friendly && e.latch?.host !== p && hard(e) < nearD) [near, nearD] = [e, hard(e)];
+    for (const e of sim.enemies) if (targetable(e) && !e.friendly && takes(e) && e.latch?.host !== p && hard(e) < nearD) [near, nearD] = [e, hard(e)];
     const call = helps && sim.aid.call;
     if (call && targetable(call.foe) && t - call.at >= HEARD) foe = call.foe;
     else if (near && (!foe || nearD < KEEP * hard(foe))) foe = near;
@@ -95,6 +96,8 @@ export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hun
       fire: !round && pass <= 0 && d < reach && off < cone * DEG, secondary: d < reach && s?.phase !== 'locked', // a lock let go as it is made
     });
   };
+  fly.foe = () => foe; // who they are after
+  return fly;
 }
 
 const NOTHING_CONE = 15; // the one who fires at nothing lets go with a foe this near the nose (degrees)

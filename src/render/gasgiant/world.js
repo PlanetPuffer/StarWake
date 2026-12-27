@@ -1,11 +1,13 @@
 // The gas giant in the scene, in place of a planet's surface (see surface.js createSurfaceWorld, whose shape this has): its
-// sky, with the pale sun, one moon and the ring of haze at the edge; the sea of cloud (cloudsea.js); and the storms far off
-// that light it from inside.
+// sky, with the pale sun, one moon and the ring of haze at the edge; the sea of cloud (cloudsea.js); the storms far off
+// that light it from inside; and the bolt that harms (lightning.js), which the sim's hazards place.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { sunDirection } from '../surface.js';
 import { NOISE_GLSL } from '../glsl.js';
+import { FIXED_DT } from '../../platform/loop.js';
 import { BOLTS, createCloudSea } from './cloudsea.js';
+import { createLightning } from './lightning.js';
 import { createGasWorks } from './works.js';
 
 const SKY_RADIUS = 6000;
@@ -44,11 +46,15 @@ void main() {
 
 const lit = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
 
-/** The storms: where each stands and when it next flashes, `run(time, bolts, eye, facing)` writing what they give now into the sea's `bolts`. */
+const DEEP = -45; // how far under the level the cloud glows where a bolt that harms is to stand
+/**
+ * The storms: where each stands and when it next flashes, `run(time, bolts, eye, facing, strike, glow)` writing what they give now into the
+ * sea's `bolts`; the first place is the bolt's that harms, `strike` (`{ x, z }`, the sim's), while it has any `glow`.
+ */
 function createStorms(seed) {
   const r = createRng(seed).fork('gas storms');
   const all = Array.from({ length: BOLTS }, () => ({ at: 0, x: 0, y: 0, z: 0, power: 0, beats: [0, 0, 0] }));
-  return (time, bolts, eye, facing) => {
+  return (time, bolts, eye, facing, strike, glow) => {
     for (let i = 0; i < BOLTS; i++) {
       const b = all[i];
       let t = time - b.at;
@@ -67,6 +73,7 @@ function createStorms(seed) {
       }
       bolts[i].set(b.x, b.y, b.z, b.power * k);
     }
+    if (glow > 0) bolts[0].set(strike.x, DEEP, strike.z, glow);
   };
 }
 
@@ -99,16 +106,19 @@ export function createGasWorld(sim, root, scene, gfx) {
   const works = createGasWorks(plan.seed, mean, { sea, lit: new THREE.Color(cream).multiplyScalar(0.95), dark: new THREE.Color(umber).multiplyScalar(1.1), wind: new THREE.Vector2(Math.cos(plan.wind), Math.sin(plan.wind)) });
   root.add(works.object);
   const storms = createStorms(plan.seed), ahead = new THREE.Vector3();
+  const lightning = sim.hazards ? createLightning(sim.hazards, mean) : null; // none over a bare one
+  if (lightning) root.add(lightning.object);
   return {
     sky, sun,
     /** Before the scene is drawn, however it comes to be drawn: paused, turned, warmed or measured (see outofsight.js). */
     before(renderer, camera) { if (sea.object.visible) sea.draw(renderer, camera, gfx.quality); },
-    update(time, camera) {
+    update(time, camera, quality, dust, alpha = 1) {
       sky.position.copy(camera.position);
       sky.material.uniforms.uTime.value = time;
-      works.update(time);
+      works.update(sim.time - (1 - alpha) * FIXED_DT); // where the sim has them, between its steps as the ships are drawn
+      lightning?.update(time);
       camera.getWorldDirection(ahead);
-      storms(time, sea.bolts, camera.position, Math.atan2(ahead.x, ahead.z));
+      storms(time, sea.bolts, camera.position, Math.atan2(ahead.x, ahead.z), sim.hazards?.bolt, lightning?.glow ?? 0);
       sea.update(time);
     },
     dispose() {
