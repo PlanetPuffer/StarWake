@@ -172,8 +172,8 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
    * What `cargo` (`load`'s) holds, set down on landing ground `id`: where dropship `from`, open on the ground, has it, to drive out by its ramp and join its lane;
    * or, with none, at `spot` (`{ x, z }`). `w`: the way they go.
    */
-  function setDown(id, spot, cargo = load(), from = null, w = wayFrom(id)) {
-    const { n, all } = cargo;
+  function setDown(id, spot, cargo = null, from = null, w = wayFrom(id)) {
+    const { n, all } = cargo ?? load(); // (its way is picked first, as the fight does)
     const squad = all.map(({ kind, plan, paint }, i) => {
       const whole = laneFor(w, kind, i), [first] = whole.points, [mx, mz] = WAYS[w].points[0];
       let lane, exits = 0;
@@ -460,7 +460,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     list, load, setDown, aboard, wayFrom, nextStalks,
     step(dt) {
       for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) list.splice(i, 1);
-      for (const v of list) { drive(v, dt); fire(v, dt); }
+      for (const v of list) { drive(v, dt); if (v.ship.alive) fire(v, dt); } // (one that lies may burn out as it is driven)
     },
   };
 }
