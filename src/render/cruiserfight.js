@@ -65,11 +65,12 @@ export function createCruiserFight(sim, root, effects, cruisers) {
     drawn.delete(d.c.id);
   }
 
-  /** Lamp `l` of `d` swung a step toward its missile, or home. */
+  /** Lamp `l` of `d` swung a step toward its missile, down its burn's line or toward the ship it covers (cruiserwave.js), or home. */
   function aim(d, l, state, dt) {
     let yaw = l.mount.rest, pitch = 0.12;
-    if (l.lamp.shot) {
-      _way.copy(l.lamp.shot.pos).sub(l.part.flight.position).applyQuaternion(_q.copy(d.c.flight.quaternion).invert());
+    const to = l.lamp.shot?.pos ?? sim.lines.find((s) => s.ship === l.part)?.to ?? l.lamp.on?.flight.position;
+    if (to) {
+      _way.copy(to).sub(l.part.flight.position).applyQuaternion(_q.copy(d.c.flight.quaternion).invert());
       const up = l.mount.up[1];
       yaw = Math.atan2(-_way.x * up, -_way.z);
       pitch = Math.atan2(_way.y * up, Math.hypot(_way.x, _way.z));
