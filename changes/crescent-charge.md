@@ -8,4 +8,4 @@
 
 ### Changed
 
-- **The Crescent's spitters fire more slowly**, and the wave it leads is a little smaller, to make room.
+- **The Crescent's spitters fire more slowly**, to make room.

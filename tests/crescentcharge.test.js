@@ -344,7 +344,7 @@ test('each beam burns all along it, and it turns after nobody who is out of its 
 });
 
 test('its spitters fire while it turns and hold from its winding up on; its lines haul nothing as it charges', () => {
-  const { sim, c } = here({ charge: 0, wrecks: true }), far = hullPoint(c, ABEAM, new Vector3()), guns = parts(c, 'pdturret'), seen = new Set();
+  const { sim, c } = here({ charge: 0, wrecks: true }), guns = parts(c, 'pdturret'), seen = new Set(), far = hullPoint(c, ABEAM, new Vector3());
   let hauled = null;
   run(sim, 40, () => {
     sim.player.flight.position.copy(far);
@@ -352,8 +352,11 @@ test('its spitters fire while it turns and hold from its winding up on; its line
     const { phase } = c.charge;
     if (!phase) return !seen.has('spent');
     seen.add(phase);
-    const on = c.lines.filter((l) => l.state === 'haul').map((l) => l.t).join();
-    if (phase === 'run') { hauled ??= on; assert.equal(on, hauled); }
+    for (const e of c.raiders) e.alive = false; // room for the next, but for the charge
+    const on = c.lines.map((l) => l.state).join();
+    hauled ??= on;
+    assert.ok(on.includes('wait') && !c.load);
+    assert.equal(on, hauled);
     if (c.charge.t > DT * 1.5) assert.ok(guns.every((g) => g.idle === (phase !== 'turn')), phase);
     return true;
   });
@@ -389,6 +392,36 @@ test('broken in mid-run it charges no more: it slows, and its hull is only a hul
   assert.equal(c.charge.phase, null);
   run(sim, 2);
   assert.ok(c.flight.velocity.length() < 25, `${c.flight.velocity.length()}`);
+});
+
+test('it turns after you as it runs no quicker than CHARGE.steer, and its hull hurts you no more than a ram', () => {
+  const { sim, c } = here({ charge: 0 }), nose = () => new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion), was = new Vector3();
+  till(sim, c, 'run', hullPoint(c, new Vector3(-700, 0, -60), new Vector3()));
+  for (let i = 0; i < 60; i++) {
+    was.copy(nose());
+    run(sim, DT * 1.5, () => { hullPoint(c, new Vector3(40, 0, -600), sim.player.flight.position); heal(sim); });
+    assert.ok(nose().angleTo(was) <= 2 * CHARGE.steer * DT + 1e-6, `${nose().angleTo(was) / DT} a second`);
+  }
+  c.charge.hit.clear();
+  heal(sim);
+  const whole = life(sim);
+  hullPoint(c, new Vector3(0, 0, -120), sim.player.flight.position); // it runs into you, you flying at it
+  run(sim, 0.5, () => { sim.player.flight.velocity.copy(nose()).multiplyScalar(-60); });
+  const took = whole - life(sim);
+  assert.ok(took > 0 && took <= CHARGE.ram * sim.difficulty.damage + 1e-6, `${took} of its hull`);
+});
+
+test('it is said once that it turns on you, and one at a squadmate does not use that up', () => {
+  const { sim, c } = here({ wing: 2 }), firsts = [], mate = sim.wing[0], at = hullPoint(c, ABEAM, new Vector3());
+  const world = { sim, emit: (e) => firsts.push(e.first), bodies: [], seen: () => true, free: () => true, strike() {}, cut() {} };
+  for (const who of [mate, sim.player, sim.player]) {
+    for (const s of [sim.player, ...sim.wing]) s.flight.position.copy(s === who ? at : at.clone().multiplyScalar(9));
+    Object.assign(c.charge, { phase: null, next: 0, at: null });
+    c.ai.marks = undefined;
+    for (let i = 0; i < 600 && !c.charge.phase; i++) stepCharge(c, world, DT);
+    assert.equal(c.charge.at, who);
+  }
+  assert.deepEqual(firsts, [false, true, false]);
 });
 
 test('a peak or an engine shot off wounds the ship', () => {

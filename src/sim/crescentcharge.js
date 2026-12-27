@@ -33,7 +33,7 @@ const _a = new Vector3(), _b = new Vector3(), _nose = new Vector3(), _way = new 
 const _q = new Quaternion();
 const MEET = new Vector3(0, (PEAKS[0][1] + PEAKS[1][1]) / 2, -BEAM.ahead);
 
-/** What a Crescent keeps of its charge: its `phase` (null, 'turn', 'wind', 'run', 'spent') and how long that has lasted; whom for; whether it is only waiting for its horns and gate to be done; seconds to its next, how many it has made, and when each ship was last burnt or struck. */
+/** What a Crescent keeps of its charge: its `phase` (null, 'turn', 'wind', 'run', 'spent') and how long that has lasted; whom for; whether it is only waiting for its horns and gate to be done; seconds to its next and, as it lies spent, its `rest` after that; what has been `told` of it; and when each ship was last burnt or struck. */
 export const createCharge = () => ({ phase: null, t: 0, at: null, due: false, next: CHARGE.from, rest: 0, told: new Set(), hit: new Map(), back: false });
 
 /** What share of its speed its engines leave it. */
