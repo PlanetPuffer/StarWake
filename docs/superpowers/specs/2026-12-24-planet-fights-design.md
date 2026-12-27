@@ -617,14 +617,15 @@ A debug planet: `Tab` + `Enter`. No run has one, and a test holds every other pl
   about 520 over the level, and a dive goes in and out by degrees. It is worked out at under a third of the screen's width and kept from
   frame to frame. Loose cloud 70 to 330 up streams against the billows. The works shade the cloud under them.
 - **Storms** glow inside it, mostly the way you look, 750 to 2,900 off. Light only.
-- **The works:** four, 560 to 860 from one to the next, decks 150 to 205 over the level: a well, a still or a quay, slowly swaying, with vapour, a
+- **The works:** four (on one seed in a hundred, three), 560 to 860 from one to the next, decks 150 to 205 over the level: a well, a still or a quay, slowly swaying, with vapour, a
   flare, and three lighters going from pad to pad.
 - **For step 14** (`src/gen/gasworks.js`, plain data for the sim and the view alike, in units of `UNIT` = 10): `planWorks(seed)` says where they stand,
   `worksAt(work, time, out)` how each hangs at a moment, `SEATS` are three flat empty rounds on every deck for targets and guards, and
-  `SOLIDS` is what a ship strikes, as rods with round ends; seats and solids are carried by the pose `worksAt` gives. In the view a target is a
-  child of that works' own object. Heights in `planWorks` are over `terrain.mean`, the cloud's level.
+  `solidsOf(top)` is what a ship or a shot strikes, in world units, ready for `hullOf({ solids })`; both are carried by the pose `worksAt` gives. Rails,
+  struts, the crane's hook and the like are left out of it. In the view a target is a child of that works' own object. Heights in `planWorks` are over `terrain.mean`, the cloud's level.
 - **What step 14 must change:** the ground now lies 2,400 under the level, only so that nothing is struck.
   The level is `terrain.cloud`, which the height on the HUD already reads.
+- **Its programs compile as it is first drawn**, and are made again each time: from a jump that is a late frame, which step 14 must warm (see `gfx.compile`).
 - **Bolts that harm** want a new place in `createStorms` (`src/render/gasgiant/world.js`): today's are the view's own and the sim knows nothing of them.
 
 **Cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 7 with other builds running: High 8.5 to 9.2 ms in its four views (high over it, low
@@ -633,4 +634,4 @@ aim of costing no more than the ocean by 1.3 to 2.0. On a calmer machine, before
 the ocean's time (170 ms against 350, busy machine). Not measured: heat, a real fight over it.
 
 **Given up for the cost:** the cloud is drawn at 0.29 of the screen's width on High (0.36 on Low, with fewer steps), so its finest edges are
-soft, and softer still for a moment in a quick turn; the works take no shade from the cloud, and only the nearest four of them or the lighters shade it.
+soft, and softer still for a moment in a quick turn; the works take no shade from the cloud, and the lighters cast none on it.

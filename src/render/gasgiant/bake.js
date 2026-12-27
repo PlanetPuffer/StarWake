@@ -1,6 +1,6 @@
 // What the gas giant's sea of cloud is made of, drawn once on the GPU as its sky loads: a map of the sea from above (how
 // high it stands, how high the shade of it reaches, its tone, how open it lies) and a small block of noise it is broken
-// by. Both repeat, the map past where the haze has closed. See cloudsea.js, which marches through them each frame.
+// by. Both repeat without a seam, the map only well out in the haze. See cloudsea.js, which marches through them each frame.
 import * as THREE from 'three';
 import { drawOnce } from '../skybake.js';
 
@@ -14,7 +14,7 @@ export const RISE = Object.freeze({ high: 520, low: -190 });
 const REPEATING = /* glsl */ `
 varying vec2 vUv;
 vec3 hash33(vec3 p) { uvec3 q = uvec3(ivec3(p) + 32768) * uvec3(1597334673u, 3812015801u, 2798796415u); q = (q.x ^ q.y ^ q.z) * uvec3(1597334673u, 3812015801u, 2798796415u); return vec3(q) / 4294967295.0; }
-float grad3(vec3 p, float per) {
+float grad3(vec3 p, vec3 per) {
   vec3 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
   float s[8];
   for (int k = 0; k < 8; k++) { vec3 c = vec3(k & 1, (k >> 1) & 1, k >> 2); s[k] = dot(hash33(mod(i + c, per)) * 2.0 - 1.0, f - c); }
@@ -36,7 +36,7 @@ uniform float uSlice;
 ${REPEATING}
 void main() {
   vec3 p = vec3(vUv, uSlice);
-  float soft = grad3(p * 4.0, 4.0) * 0.6 + grad3(p * 8.0 + 0.5, 8.0) * 0.3 + grad3(p * 16.0, 16.0) * 0.15;
+  float soft = grad3(p * 4.0, vec3(4.0)) * 0.6 + grad3(p * 8.0 + 0.5, vec3(8.0)) * 0.3 + grad3(p * 16.0, vec3(16.0)) * 0.15;
   float big = heads(p * 4.0, 4.0) * 0.6 + heads(p * 8.0, 8.0) * 0.27 + heads(p * 15.0, 15.0) * 0.13;
   float fine = heads(p * 7.0 + 0.3, 7.0) * 0.55 + heads(p * 14.0, 14.0) * 0.3 + heads(p * 22.0, 22.0) * 0.15;
   gl_FragColor = vec4(clamp(big * 0.8 + soft * 0.55 + 0.12, 0.0, 1.0), clamp(fine, 0.0, 1.0), clamp(soft + 0.5, 0.0, 1.0), 1.0);
@@ -57,13 +57,15 @@ float head2(vec2 p, float per, float n) { // round heads on the flat, a cell's o
   }
   return h;
 }
-float soft2(vec2 p, float per, float n) { return grad3(vec3(p, n + 0.37 + uSeed.y), per); }
+// per: the cells across the tile each way, as many as p runs over, or the map has a seam.
+float soft2(vec2 p, vec2 per, float n) { return grad3(vec3(p, n + 0.37 + uSeed.y), vec3(per, per.y)); }
+float soft2(vec2 p, float per, float n) { return soft2(p, vec2(per), n); }
 void main() {
   vec2 u = vUv;
   vec2 w = vec2(soft2(u * 6.0, 6.0, 1.0), soft2(u * 6.0, 6.0, 5.0)) * 0.05 + vec2(soft2(u * 19.0, 19.0, 9.0), soft2(u * 19.0, 19.0, 13.0)) * 0.012;
   vec2 q = u + w;
   // Belts run along x: long banks of cream with umber troughs between them, drawn out by the wind.
-  float belt = 0.5 + 0.5 * sin(6.2831853 * (q.y * 7.0 + 0.9 * soft2(q * vec2(2.0, 4.0), 4.0, 17.0)));
+  float belt = 0.5 + 0.5 * sin(6.2831853 * (q.y * 7.0 + 0.9 * soft2(q * vec2(2.0, 4.0), vec2(2.0, 4.0), 17.0)));
   float trough = smoothstep(0.42, 0.04, belt);
   float broad = head2(q * 11.0, 11.0, 2.0), mid = head2(q * 27.0, 27.0, 3.0), small = head2(q * 61.0, 61.0, 4.0);
   float swell = soft2(q * 5.0, 5.0, 21.0);
@@ -84,7 +86,7 @@ void main() {
   float foot = smoothstep(0.0, 0.3, tower);
   h += foot * (70.0 + 110.0 * mid + 46.0 * small) + 330.0 * tower * (0.55 + 0.75 * mid);
   h -= 60.0 * smoothstep(0.35, 0.0, abs(soft2(u * 9.0, 9.0, 31.0)) * 6.0) * (1.0 - smoothstep(0.0, 0.2, tower)); // clefts
-  float tone = clamp(0.2 + 0.62 * smoothstep(0.05, 0.8, belt) + 0.55 * soft2(q * vec2(9.0, 31.0), 31.0, 41.0) + 0.14 * broad, 0.0, 1.0);
+  float tone = clamp(0.2 + 0.62 * smoothstep(0.05, 0.8, belt) + 0.55 * soft2(q * vec2(9.0, 31.0), vec2(9.0, 31.0), 41.0) + 0.14 * broad, 0.0, 1.0);
   gl_FragColor = vec4(clamp(h, ${RISE.low.toFixed(1)}, ${RISE.high.toFixed(1)}), tone, 0.0, 1.0);
 }`;
 

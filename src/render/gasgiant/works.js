@@ -128,7 +128,7 @@ function createRoute(r, plan) {
   };
 }
 
-/** The works of the gas giant `sim` flies over, its cloud's level at `level`: `{ object, objects, update(time), dispose() }`; the `sea` (cloudsea.js) is told where each stands, for its shade. */
+/** The works of the gas giant of `seed`, its cloud's level at `level`: `{ object, objects, update(time), dispose() }`; the `sea` (cloudsea.js) is told where each stands, for its shade. */
 export function createGasWorks(seed, level, { sea, lit, dark, wind }) {
   const object = new THREE.Group(), plan = planWorks(seed), r = createRng(seed).fork('gas works look');
   const moves = createMoves([]);
@@ -163,7 +163,7 @@ export function createGasWorks(seed, level, { sea, lit, dark, wind }) {
     return { g, route };
   });
   return {
-    object, objects, plan,
+    object, objects,
     update(time) {
       gas.uniforms.uTime.value = time;
       for (let i = 0; i < plan.length; i++) {

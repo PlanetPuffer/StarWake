@@ -6,9 +6,11 @@ import { createHash } from 'node:crypto';
 import { Vector3 } from 'three';
 import { BIOMES, GAS, SURFACE, WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { nextBiome, planSector } from '../src/gen/scene.js';
-import { APART, DECK, SEATS, SOLIDS, TOPS, UNIT, planWorks, worksAt } from '../src/gen/gasworks.js';
+import { APART, DECK, SEATS, TOPS, UNIT, planWorks, solidsOf, worksAt } from '../src/gen/gasworks.js';
 import { drawWorks } from '../src/gen/shipkit/gasworks.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
+import { hullOf } from '../src/sim/boss.js';
+import { solidGap } from '../src/sim/solids.js';
 import { createSim } from '../src/sim/world.js';
 import { controls } from './simkit.js';
 import { debugCommand } from '../src/input/debugkeys.js';
@@ -72,30 +74,55 @@ test('they sway a little and slowly', () => {
   }
 });
 
-/** The nearest a rod with round ends comes to `p`, less than 0 inside it. */
-const off = ({ a, b, r }, p) => {
-  const d = b.map((v, i) => v - a[i]), q = p.map((v, i) => v - a[i]), t = Math.min(1, Math.max(0, (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
-  return Math.hypot(...q.map((v, i) => v - d[i] * t)) - r;
-};
-
-test('every top leaves each seat flat and empty, a target high; and the great shapes of a works are in its solids', () => {
-  for (const top of TOPS) {
-    const k = createKit();
-    drawWorks(k, top);
-    const p = k.finish({ shade: false }).attributes.position.array;
-    for (const { at: [x, y, z], r } of SEATS) {
-      assert.ok(Math.abs(x) + r < DECK.half[0] && Math.abs(z) + r < DECK.half[1]);
-      // Whole triangles, so a long one lying across is seen too.
-      for (let i = 0; i < p.length; i += 9) for (const [u, v] of [[0.33, 0.33], [0.1, 0.1], [0.8, 0.1], [0.1, 0.8], [0.45, 0.45]]) {
-        const c = [0, 1, 2].map((q) => p[i + q] * (1 - u - v) + p[i + 3 + q] * u + p[i + 6 + q] * v);
-        assert.ok(!(Math.hypot(c[0] - x, c[2] - z) < r && c[1] > y + 0.12 && c[1] < y + 2.4), `${top}: ${c.map((q) => q.toFixed(1))} over the seat at ${x}, ${z}`);
-      }
-    }
-    // No solid juts out of what is drawn by more than a ship's width, nor a cell out of its solid.
-    for (let i = 0; i < p.length; i += 3) {
-      const at = [p[i], p[i + 1], p[i + 2]];
-      if (Math.abs(at[0]) > DECK.half[0] + 0.6 && at[1] > 1 && at[1] < 4.4) assert.ok(SOLIDS.some((s) => off(s, at) < 0.6), `${top}: ${at.map((q) => q.toFixed(1))} is in no solid`);
+/** Points all over what is drawn of a works, `[x, y, z, its share of the area]`, about one to each 0.2 across. */
+function drawn(top) {
+  const k = createKit(), out = [];
+  drawWorks(k, top);
+  const p = k.finish({ shade: false }).attributes.position.array, a = new Vector3(), b = new Vector3(), c = new Vector3(), e = new Vector3(), g = new Vector3();
+  for (let i = 0; i < p.length; i += 9) {
+    a.fromArray(p, i); b.fromArray(p, i + 3); c.fromArray(p, i + 6);
+    const area = e.subVectors(b, a).cross(g.subVectors(c, a)).length() / 2, n = Math.min(60, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.2));
+    for (let u = 0; u < n; u++) for (let v = 0; u + v < n; v++) {
+      const s = (u + 1 / 3) / n, t = (v + 1 / 3) / n;
+      out.push([...[0, 1, 2].map((q) => p[i + q] * (1 - s - t) + p[i + 3 + q] * s + p[i + 6 + q] * t), area / ((n * (n + 1)) / 2)]);
     }
   }
-  assert.equal(UNIT, 10);
+  return out;
+}
+
+test('every top leaves each seat flat and empty, a target high, on a deck that is solid right under it', () => {
+  for (const top of TOPS) {
+    const points = drawn(top), { solids } = hullOf({ solids: solidsOf(top) });
+    for (const { at: [x, y, z], r } of SEATS) {
+      assert.ok(Math.abs(x) + r < DECK.half[0] && Math.abs(z) + r < DECK.half[1]);
+      for (const c of points) assert.ok(!(Math.hypot(c[0] - x, c[2] - z) < r && c[1] > y + 0.12 && c[1] < y + 2.4), `${top}: ${c.map((q) => q.toFixed(1))} over the seat at ${x}, ${z}`);
+      for (let a = 0; a < 6; a++) for (const [up, inside] of [[0.05, false], [1.2, false], [2.4, false], [-0.05, true]]) {
+        const at = new Vector3(x + Math.sin(a) * r * 0.95, y + up, z + Math.cos(a) * r * 0.95).multiplyScalar(UNIT);
+        assert.equal(solids.some((s) => solidGap(s, at) < 0), inside, `${top}: ${up} over the seat at ${x}, ${z}`);
+      }
+    }
+  }
+});
+
+test('its solids are what is drawn: next to none of it stands out of them, and none of them out of it', () => {
+  for (const top of TOPS) {
+    const points = drawn(top), hull = hullOf({ solids: solidsOf(top) }), at = new Vector3();
+    let all = 0, bare = 0;
+    for (const [x, y, z, area] of points) {
+      at.set(x, y, z).multiplyScalar(UNIT);
+      all += area;
+      if (Math.min(...hull.solids.map((s) => solidGap(s, at))) > 4) bare += area; // (rails, struts and stays)
+    }
+    assert.ok(bare / all < 0.05, `${top}: ${((bare / all) * 100).toFixed(1)}% of it is over 4 out of every solid`);
+    // Each solid's own ends, along its axes, have something drawn by them, or another solid.
+    for (const s of hull.solids) for (const axis of [0, 1, 2]) for (const way of [-1, 1]) {
+      const reach = s.type === 'box' ? s.half.getComponent(axis) : axis === 2 ? s.half : s.outer, tip = new Vector3().setComponent(axis, way * reach);
+      if (s.turn) tip.applyQuaternion(s.turn);
+      tip.add(s.center);
+      if (hull.solids.some((o) => o !== s && solidGap(o, tip) < 1)) continue; // where it meets another
+      tip.divideScalar(UNIT);
+      const near = points.reduce((least, q) => Math.min(least, Math.hypot(q[0] - tip.x, q[1] - tip.y, q[2] - tip.z)), Infinity);
+      assert.ok(near < 1.1, `${top}: a solid ends at ${tip.toArray().map((q) => q.toFixed(1))}, ${near.toFixed(1)} from all that is drawn`);
+    }
+  }
 });

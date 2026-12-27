@@ -101,10 +101,8 @@ export function createGasWorld(sim, root, scene, gfx) {
   const storms = createStorms(plan.seed), ahead = new THREE.Vector3();
   return {
     sky, sun,
-    look: null,
-    whole: true,
     /** Before the scene is drawn, however it comes to be drawn: paused, turned, warmed or measured (see outofsight.js). */
-    before: (renderer, camera) => sea.draw(renderer, camera, gfx.quality),
+    before(renderer, camera) { if (sea.object.visible) sea.draw(renderer, camera, gfx.quality); },
     update(time, camera) {
       sky.position.copy(camera.position);
       sky.material.uniforms.uTime.value = time;

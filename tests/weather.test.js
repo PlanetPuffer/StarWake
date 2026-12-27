@@ -188,8 +188,8 @@ function stubGfx() {
 const glsl = (v) => (typeof v === 'number' ? 'float' : v.isColor ? 'vec3' : `vec${v.toArray().length}`);
 
 test("a surface's view compiles the weather with the rest, every uniform declared as its value's type", () => {
-  for (const biome of BIOMES) {
-    const gfx = stubGfx(), view = createView(createSim({ seed: 3, surface: { biome } }), gfx);
+  for (const biome of [...BIOMES, GAS]) {
+    const gfx = stubGfx(), view = createView(createSim({ seed: 3, surface: { biome }, bare: biome === GAS ? {} : null }), gfx);
     const weather = gfx.compiled.filter((m) => m.name === 'weather');
     assert.equal(weather.length, 1, `${biome}: the weather is not in the scene when the view compiles`);
     const [m] = weather;

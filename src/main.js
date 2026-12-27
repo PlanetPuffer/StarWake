@@ -187,7 +187,8 @@ let takeoff = null; // the flight at your base under way, or null (see takeOff a
  * reads or ends the run goes by it (`behind`).
  */
 let visit = null;
-const behind = () => visit?.left ?? sim;
+let aside = null; // the run's own sim while a debug look that is none of the run's is on screen (see debugGasGiant)
+const behind = () => visit?.left ?? aside ?? sim;
 let dealt = null; // what the warp's screen has up: { cards, more, attack, map } (see deal), kept for after a visit
 let cairnTold = false; // the run has been told of the quick way in
 
@@ -271,6 +272,7 @@ function saveLoadouts() {
 function show(next, made = null, place = null) {
   const last = view;
   sim = next;
+  aside = null;
   timers = [];
   passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
   aim.reset(sim.player.flight.quaternion);
@@ -1572,21 +1574,21 @@ function debugBattle() {
 function debugSurface() {
   if (!sim.player.alive) return;
   const biome = sim.terrain ? nextBiome(sim.terrain.plan.biome, run.sector) : null;
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   buildSector({ biome });
 }
 
 const GAS_START = 250; // units over the sea of cloud's level you come in at
 /**
- * Debug: over the gas giant, which no run meets yet: its look alone (render/gasgiant/), with nothing of a sector in it. L goes
- * on to this sector's planet, N to the next sector.
+ * Debug: over the gas giant, which no run meets yet: its look alone (render/gasgiant/), with nothing of a sector in it, and nothing
+ * of it in the run, which goes on from the sim it left. L goes on to this sector's planet, N to the next sector.
  */
 function debugGasGiant() {
   if (!sim.player.alive) return;
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
-  const over = createSim({ seed: run.sectorSeed, tuning, ...runShip(run), surface: { biome: GAS }, bare: {} });
+  const left = behind(), over = createSim({ seed: run.sectorSeed, tuning, ...runShip(run), surface: { biome: GAS }, bare: {} });
   over.player.flight.position.y = over.terrain.mean + GAS_START;
   show(over);
+  aside = left;
   hud.clear();
   hud.debug('GAS GIANT');
 }
@@ -1595,7 +1597,7 @@ function debugGasGiant() {
 function debugWalker() {
   if (!sim.player.alive) return;
   const ids = Object.keys(WALKERS), walker = ids[(ids.indexOf(sim.walker?.id) + 1) % ids.length], here = sim.terrain?.plan.biome ?? 'rocky';
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   for (const biome of [here, 'desert', 'ice']) {
     buildSector({ biome, walker });
     if (sim.walker) return;
@@ -1608,7 +1610,7 @@ function debugWalker() {
  */
 function debugBaseFight(how = 'fight', who = null) {
   if (!sim.player.alive || !base) return;
-  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, sim, 'surface');
+  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   visit = null;
   base.show(state);
@@ -1627,7 +1629,7 @@ function debugBaseFight(how = 'fight', who = null) {
 function debugRebuild(seed) {
   if (!sim.player.alive) return false;
   if (seed === undefined) {
-    run = advanceRun(run, sim, routeCards(run, sim.ship.perks).find((c) => !bloomHeld(c.territory))); // an incursion is only ever picked
+    run = advanceRun(run, behind(), routeCards(run, sim.ship.perks).find((c) => !bloomHeld(c.territory))); // an incursion is only ever picked
     buildSector();
   } else {
     run = restartSector(run, { sectorSeed: seed });

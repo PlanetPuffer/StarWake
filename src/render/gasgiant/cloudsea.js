@@ -30,7 +30,7 @@ uniform vec3 uEye, uSunDir, uSunLight, uSkyLight, uDeep, uUmber, uCream, uHaze;
 uniform vec2 uDrift;
 uniform vec4 uBolt[${BOLTS}], uWorks[${SHADERS}];
 uniform float uLevel, uTime, uShift, uLit;
-uniform vec2 uFog;
+uniform float uFog;
 
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
@@ -87,7 +87,7 @@ void main() {
         last = min(last, STRIDE * (19.0 + t * 0.016));
         float a = (1.0 - exp(-w * 0.012 * last)) * smoothstep(20.0, 150.0, t);
         vec3 c = mix(uUmber, uCream, 0.72) * (uSunLight * glow * 0.8 * (1.0 - 0.4 * w) + uSkyLight);
-        float haze = 1.0 - exp(-pow(max(t / uFog.x, 0.0), 1.6));
+        float haze = 1.0 - exp(-pow(max(t / uFog, 0.0), 1.6));
         light += left * a * mix(c, uHaze, haze);
         at += left * a * t; sum += left * a;
         left *= 1.0 - a;
@@ -115,7 +115,7 @@ void main() {
       // In the thick of it what is left is the day let down through it, thinner the deeper, and light and dark as it is thin and thick.
       vec3 c = tone * (uSunLight * sun * glow + uSkyLight * open + uDeep * exp(min(0.0, p.y - 20.0) / 150.0) * (1.5 - 1.05 * knot));
       if (uLit > 0.0) for (int k = 0; k < ${BOLTS}; k++) if (uBolt[k].w > 0.0) { vec3 o = p - uBolt[k].xyz; float r2 = dot(o, o); c += vec3(1.0, 0.93, 0.86) * uBolt[k].w * exp(-r2 / 95000.0) * (0.55 + 1.1 * exp(-r2 / 9000.0)) * (0.45 + 1.1 * grain); }
-      float haze = 1.0 - exp(-pow(max(t / uFog.x, 0.0), 1.6));
+      float haze = 1.0 - exp(-pow(max(t / uFog, 0.0), 1.6));
       c = mix(c, uHaze * (1.0 + 0.5 * pow(max(sunward, 0.0), 5.0)), haze);
       light += left * a * c;
       at += left * a * t; sum += left * a;
@@ -221,9 +221,9 @@ export function createCloudSea({ level, sunDir, tones, wind, seed, fog }) {
   const march = {
     uMap: { value: bake.map }, uNoise: { value: bake.noise }, uToWorld: toWorld, uEye: eye, uSunDir: { value: sunDir },
     uSunLight: { value: tones.sun }, uSkyLight: { value: tones.sky }, uDeep: { value: tones.deep }, uUmber: { value: tones.umber }, uCream: { value: tones.cream }, uHaze: { value: tones.haze },
-    uDrift: { value: new THREE.Vector2() }, uBolt: { value: bolts }, uWorks: { value: works }, uLevel: { value: level }, uTime: { value: 0 }, uLit: { value: 0 }, uShift: shift, uFog: { value: new THREE.Vector2(fog, 0) },
+    uDrift: { value: new THREE.Vector2() }, uBolt: { value: bolts }, uWorks: { value: works }, uLevel: { value: level }, uTime: { value: 0 }, uLit: { value: 0 }, uShift: shift, uFog: { value: fog },
   };
-  const whole = (fragmentShader, uniforms, more) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: SCREEN.replaceAll('varying', 'out'), fragmentShader: `${more ?? ''}layout(location = 0) out highp vec4 oLight;\n#define gl_FragColor oLight\n${fragmentShader.replaceAll('varying', 'in').replaceAll('texture2D', 'texture')}`, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+  const whole = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: SCREEN, fragmentShader: `layout(location = 0) out highp vec4 oLight;\n#define gl_FragColor oLight\n${fragmentShader}`, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
   const marches = Object.fromEntries(Object.entries(DETAIL).map(([q, { steps, stride }]) => [q, whole(MARCH.replace('STEPS', String(steps)).replaceAll('STRIDE', stride.toFixed(2)), march)]));
   const settle = whole(SETTLE, { tNow: { value: null }, tFar: { value: null }, tWas: { value: null }, tWasFar: { value: null }, uToWorld: toWorld, uWasClip: { value: new THREE.Matrix4() }, uEye: eye, uTexel: texel, uKept: { value: 0 } });
   const now = pair(), kept = [pair(), pair()];
