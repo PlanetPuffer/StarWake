@@ -152,6 +152,7 @@ test('drawn each frame it makes next to no garbage', () => {
   until(sim, () => sim.diver.attacks.spouts.length > 0, at);
   const far = eye.clone();
   for (let i = 0; i < 2000; i++) draw();
+  for (let i = 0; i < 6000; i++) view.sync(DT, sim.time, 'high', far); // until it is compiled at its best: some 930 bytes then, 1,600 before
   let each = Infinity;
   for (let k = 0; k < 12 && each >= 1500; k++) {
     for (let i = 0; i < 300; i++) view.sync(DT, sim.time, 'high', far);
