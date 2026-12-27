@@ -951,7 +951,7 @@ the mouths it is drawn with, and its guns turn: a tank's light gun rides its tur
 Rulings:
 
 - **They drive at their own size**: a lane ends short of the tower's foot; a siege gun holds where it has room to turn round; one waits longer beside
-  another that stands across; a tank that queues shoots the wall where its lane goes through. Two squads come to one landing ground at least 100 s
+  another that stands across; a tank that queues shoots the wall where its lane goes through. Two squads come to one landing ground at least 95 s
   apart while the first lives.
 - **The flak gun** (`baseguns.js` `FLAK_GROUND`, `flakLow`): fliers and dropships first, even while you shoot a vehicle; with none in its reach, a vehicle
   within 380. A shell every 1.2 s that hurts all within 14 of its burst: about 3 each at level I, 42 on what you have hit yourself (`damage` 8, 5 since `dropship-shields`: about 2 and 18; then `GUNS.flak.fire` and `baseFire`). It is weaker against one tank than the field gun and worth something against three. It leaves
