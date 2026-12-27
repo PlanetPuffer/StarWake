@@ -1,7 +1,7 @@
 // The Crescent's thorns (see crescent.js): what its horns throw at whoever works on its winches or sits by it. The inner
 // edge of one horn lights from root to tip, holds a moment, its aim laid as the light reaches the tip, and throws its
 // thorns in one flat row that closes on whom it went for: a small turn leaves them out of the row's plane, along the row it takes
-// about twice as much. A horn throws while a winch of its own stands. Pure of drawing.
+// several times as much. A horn throws while a winch of its own stands. Pure of drawing.
 import { Vector3 } from 'three';
 import { THORNS } from '../gen/warships/crescent.js';
 import { hullPoint, shipHit } from './boss.js';

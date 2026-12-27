@@ -466,8 +466,8 @@ hauls and wakes stays. It had two fixed spitters, of which 0.5 to 0.7 bore on a 
 - **Spitters:** 2.3 bear on a place near it on average; at 140 and 250 off, two or more on at least 93 places in 100 and one on all. Each fires every
   2.6 s (1.15 before). Two shot off one flank leave that side one at most.
 - **Thorns:** every 7 s at the least, 0.9 s for the light to run up the horn and 0.35 s held, nine thorns of 8 at 210 a second, within 500. They close on one
-  place in a row 44 wide, so one or two land. The aim is laid as the light reaches the tip: a turn worth 9 units a second across the row leaves
-  them; along it, about 20. A horn with both winches off is silent, and so is one its own hull hides you from.
+  place in a row 44 wide, so one or two land. The aim is laid as the light reaches the tip: a turn worth 3 to 5 units a second across the row leaves
+  them; along it, 15 to 30. A horn with both winches off is silent, and so is one its own hull hides you from.
 - **What made room:** the wave it leads, from 0.7 of its size to 0.65. The raiders (four) and every band stand as they were.
 - **Broken first** (the reckoning the model does not use), an incursion's worst sector read by `incursion` comes to 2.27 of the reference (Compact) and 2.43
   (Hegemony), against 2.28 and 2.43 before.

@@ -21,7 +21,7 @@ const LINE_WIDE = 0.9, LINE_FAR = 0.0022; // a line's width (units), and the lea
 const END_SIZE = 3.2, END_FAR = 0.0085;   // …and the light's at its end
 const DOTS = 7, DOT_PACE = 0.55;      // the lights that run up a line, and how much of it they pass a second
 const HOOP = 8;                       // a cage's hoops have so many sides
-const BARE = 0.8, GROWN = 3.4; // a horn's edge is bare this long after a throw (seconds), and its thorns out again after so long: before the soonest it throws next
+const BARE = 0.8, GROWN = 2.2; // a horn's edge is bare this long after a throw (seconds), and its thorns out again after so long: before the soonest it throws next
 const TRAIL = 22, TRAIL_EVERY = 0.045, TRAIL_FOR = 2.2; // a raider's red trail: its points, one every so often (s), and how long it is drawn once the raider is clear
 const LAMP_SIZE = 1.1, LAMP_FAR = 0.0032;
 const GREEN = new THREE.Color(0xb6f258), PALE = new THREE.Color(0xf0ffd0), ACID = new THREE.Color(0xc4ff5e), RED = new THREE.Color(0xff4a30), AMBER = new THREE.Color(0xff9a3c);
