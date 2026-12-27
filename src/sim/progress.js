@@ -126,7 +126,7 @@ export const SHIPS = {
   mattock: {
     name: 'Mattock', role: 'Heavy missile carrier', blurb: 'Long and blunt, with missile racks down both flanks: four secondaries, slow to turn and boost.',
     speed: 0.82, turn: 0.78, boost: 0.7, hull: 1.6, shield: 1, fireRate: 0.9, range: 1, damage: 1,
-    slots: { secondary: [2, 4], module: [1, 1] }, signature: 'loaders', milestone: 'leviathan',
+    slots: { secondary: [2, 4], module: [1, 1] }, signature: 'loaders', milestone: 'devilfish',
     traits: [{ id: 'deepracks', name: 'Deep racks', rule: 'Every secondary holds one more charge.', charges: 1 }],
     perks: [
       [perk('heavyloads', 'Heavy loads', '+10% secondary damage; +10% recharge time.', [['secondaries.damage', 'mul', 1.1]], [['secondaries.recharge', 'mul', 1.1]]),

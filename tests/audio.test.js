@@ -51,7 +51,7 @@ function exercise(audio) {
     audio.beam();
     audio.flak();
     audio.mineDrop();
-    audio.lungeTell(1, at(0.6));
+    audio.groan(1, at(0.6));
     audio.mineArm(at(0.5));
     audio.emp();
     audio.blaster(0, at(0.4));
