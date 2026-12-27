@@ -54,32 +54,34 @@ function sail(k) {
 function fin(k, rig, { a, name }) {
   const c = Math.cos(a), s = Math.sin(a), put = ([x, y, r]) => [r * s - x * c, y, -x * s - r * c], TURN = { turn: [0, 0, 0] };
   const web = (line, w, o) => k.turned(put, () => slab(k, line, -w, w, o)); // `line` of [out, up]
-  k.turned(put, () => slab(k, [[3.4, 1.3], [5.6, 2.0], [5.6, 4.1], [3.4, 4.3]], -0.62, 0.62, { ends: ['dark', 'dark'], paint: 'dark' }));
+  k.turned(put, () => slab(k, [[1.9, -2.6], [4.4, -1.9], [5.6, 1.4], [5.6, 4.1], [3.4, 4.3]], -0.42, 0.42, { ends: ['dark', 'dark'], paint: 'dark' }));
   rig.act(name, {}, () => joint(k, polar(a, 5.2, 3.1), ({ fittings }) => { const t = 0.16 * fittings[name].open; TURN.turn[0] = -c * t * -1; TURN.turn[2] = s * t; return TURN; }, () => {
-    const outer = web([[5.2, 1.3], [8.4, 0.2], [10.3, 2.3], [9.2, 5.3], [5.2, 4.5]], 0.5, { ends: ['body', 'body'] });
-    const drop = web([[7.4, 0.9], [8.2, -2.3], [10.1, -2.3], [10.8, 0.4], [10.3, 2.6], [8.6, 2.6]], 0.95, { ends: ['body', 'body'] });
-    void outer; void drop;
+    web([[3.0, -2.5], [5.4, -4.0], [8.5, -3.2], [9.1, 3.2], [7.2, 7.3], [5.0, 4.3]], 0.55, { ends: ['body', 'body'] });
+    web([[5.7, -1.0], [5.9, -3.7], [8.4, -3.7], [8.75, -0.4], [7.3, 1.4]], 0.98, { ends: ['body', 'body'] });
     for (const e of SIDES) k.turned(put, () => { // plates down both its cheeks
       const q = (pts) => { const l = pts.map(([r, y, x]) => [e * x, y, r]); return e > 0 ? l : l.toReversed(); };
-      dress(k, q([[5.4, 1.45, 0.5], [5.4, 4.4, 0.5], [9.1, 5.1, 0.5], [8.5, 1.2, 0.5]]), 2, 3, { salt: 50, paints: ['body', 'body', 'patch'], accent: (u, v) => v === (e > 0 ? 1 : 1) && u < 2 });
-      dress(k, q([[8.3, -2.2, 0.95], [7.6, 0.8, 0.95], [10.5, 0.8, 0.95], [10.0, -2.2, 0.95]]), 3, 1, { salt: 60, paints: ['body', 'patch', 'body'], accent: (u) => u === 0 });
-      dress(k, q([[7.6, 0.9, 0.95], [8.65, 2.5, 0.95], [10.2, 2.5, 0.95], [10.6, 0.9, 0.95]]), 1, 1, { salt: 64 });
-      pipe(k, [e * 0.56, 1.7, 5.4], [e * 0.56, 0.75, 7.8], 0.12, { n: 5, paint: 'metal' });
+      dress(k, q([[5.1, 1.2, 0.55], [5.1, 4.3, 0.55], [8.2, 4.7, 0.55], [8.85, 1.2, 0.55]]), 2, 3, { salt: 50, paints: ['body', 'body', 'patch'], accent: (u, v) => v === 1 && u === 1 });
+      dress(k, q([[6.0, -3.6, 0.98], [5.8, -1.1, 0.98], [8.6, -0.6, 0.98], [8.35, -3.6, 0.98]]), 3, 2, { salt: 60, paints: ['body', 'patch', 'body'], accent: (u) => u === 0 });
+      dress(k, q([[3.3, -2.3, 0.55], [4.9, 1.0, 0.55], [5.6, 1.0, 0.55], [5.6, -3.5, 0.55]]), 3, 1, { salt: 61, paints: ['body', 'patch'] });
+      dress(k, q([[5.4, 4.5, 0.55], [7.1, 7.0, 0.55], [7.35, 6.7, 0.55], [8.2, 4.85, 0.55]]), 1, 2, { salt: 62, accent: (u, v) => v === (e > 0 ? 1 : 0) });
+      dress(k, q([[5.9, -0.7, 0.98], [7.2, 1.2, 0.98], [7.45, 1.1, 0.98], [8.6, -0.4, 0.98]]), 1, 1, { salt: 64 });
     });
     k.turned(put, () => {
-      slab(k, [[9.9, -1.4], [10.75, -1.2], [11.2, 0.4], [10.6, 2.6], [9.4, 5.6], [9.0, 5.2]], -0.3, 0.3, { ends: ['accent', 'accent'], paint: 'accent' }); // its leading edge
+      slab(k, [[8.2, -2.6], [8.95, -2.4], [9.55, 3.3], [8.7, 3.2]], -0.3, 0.3, { ends: ['accent', 'accent'], paint: 'accent' }); // its leading edge
+      slab(k, [[8.7, 3.1], [9.55, 3.2], [7.4, 7.9], [6.9, 7.2]], -0.3, 0.3, { ends: ['accent', 'accent'], paint: 'accent' });
       const ring = (w, r0, r1, y) => [[-w, y, r0], [w, y, r0], [w * 1.0, y, r1], [-w, y, r1]];
-      solid(k, [ring(0.82, 8.3, 10.0, -2.2), ring(1.2, 7.95, 10.45, -3.3)], { paint: 'dark', ends: [null, 'metal'] });
-      block(k, [2.0, 0.16, 2.1], [0, -3.4, 9.2], { paint: 'fire' });
-      for (const x of [-0.5, 0.5]) block(k, [0.14, 0.4, 2.3], [x, -3.48, 9.2], { paint: 'dark' });
-      for (const e of SIDES) for (let i = 0; i < 3; i++) rig.act(name, { delay: i / 4 }, () => block(k, [0.16, 0.2, 1.3], [e * (0.86 + i * 0.12), -2.55 - i * 0.3, 9.2], { paint: 'lamp' }));
+      solid(k, [ring(0.86, 6.0, 8.3, -3.6), ring(1.25, 5.6, 8.75, -4.7)], { paint: 'dark', ends: [null, 'metal'] });
+      block(k, [2.1, 0.16, 2.6], [0, -4.8, 7.18], { paint: 'fire' });
+      for (const x of [-0.5, 0.5]) block(k, [0.14, 0.4, 2.8], [x, -4.88, 7.18], { paint: 'dark' });
+      for (const e of SIDES) for (let i = 0; i < 3; i++) rig.act(name, { delay: i / 4 }, () => block(k, [0.16, 0.2, 1.7], [e * (0.9 + i * 0.12), -3.95 - i * 0.3, 7.18], { paint: 'lamp' }));
     });
   }));
-  stubs(k, rig, name, [[-0.4, 2.3, 5.5], [0.3, 3.0, 5.6], [-0.2, 3.8, 5.6], [0.4, 4.2, 5.4], [0.1, 2.0, 5.3]].map(put), put([0, -0.15, 1]), 1.0);
+  stubs(k, rig, name, [[-0.3, 1.9, 5.5], [0.3, 3.0, 5.6], [-0.2, 3.8, 5.6], [0.3, 0.4, 5.0], [-0.2, -1.0, 4.5], [0.1, -1.8, 4.2]].map(put), put([0, -0.15, 1]), 1.3);
+  rig.act(name, { when: 'gone' }, () => k.turned(put, () => slab(k, [[3.9, -1.6], [4.75, -1.5], [5.75, 1.5], [5.75, 3.7], [4.6, 3.6]], -0.24, 0.24, { ends: ['lamp', 'lamp'], paint: 'lamp' }))); // its root, white hot
   rig.act(name, { when: 'gone' }, () => { for (const [x, y] of [[-0.3, 3.4], [0.25, 2.6]]) { pipe(k, put([x, y, 5.4]), put([x * 1.6, y - 0.6, 7.2]), 0.12, { n: 5, paint: 'metal' }); pipe(k, put([x * 1.6, y - 0.6, 7.2]), put([x * 2.2, y - 2.1, 7.7]), 0.12, { n: 5, paint: 'metal' }); } });
 }
 
-/** Its point: four long jaws shut round the beam gun, that part to fire; half its fins gone, they fall away and the core hangs bare. */
+/** Its point: six long jaws shut round the beam gun, that part to fire; half its fins gone, they fall away and the core hangs bare. */
 function point(k, rig) {
   const [, y] = CORE;
   stack(k, [[y - 0.3, ngon(12, 1.7)], [y + 0.3, ngon(12, 1.95)]], { paint: 'dark', ends: ['soot', null] });
@@ -88,12 +90,12 @@ function point(k, rig) {
   for (const d of [3.4, 4.5, 5.6]) rig.act('core', {}, () => stack(k, [[y - d - 0.2, ngon(8, 0.44)], [y - d + 0.2, ngon(8, 0.44)]], { paint: 'dark', ends: ['dark', 'dark'] }));
   rig.act('beam', {}, () => { stack(k, [[y - 7.9, ngon(8, 0.12)], [y - 7.5, ngon(8, 0.42)], [y - 7.0, ngon(8, 0.3)]], { paint: 'lamp', ends: ['lamp', 'lamp'] }); });
   for (let i = 0; i < 4; i++) rig.act('beam', { delay: i / 5 }, () => stack(k, [[y - 6.4 + i * 1.12, ngon(8, 0.34)], [y - 6.2 + i * 1.12, ngon(8, 0.34)]], { paint: 'lamp', ends: ['lamp', 'lamp'] }));
-  for (let i = 0; i < 4; i++) {
-    const a = ((i + 0.5) / 4) * TAU, hinge = polar(a, 1.95, y + 0.1);
-    hingePin(k, hinge, [Math.cos(a), 0, Math.sin(a)], 0.9, 0.22);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU, hinge = polar(a, 1.95, y + 0.1);
+    hingePin(k, hinge, [Math.cos(a), 0, Math.sin(a)], 0.7, 0.24);
     rig.act('house', { how: 'turn', hinge, axis: [Math.cos(a), 0, Math.sin(a)], turn: 1.35 }, () => {
       const cut = (r, yy, half, t) => [polar(a - half, r, yy), polar(a, r * 1.02, yy), polar(a + half, r, yy), polar(a + half, r - t, yy), polar(a - half, r - t, yy)];
-      const h = solid(k, [cut(2.0, y + 0.05, 0.72, 0.25), cut(2.15, y - 1.3, 0.72, 0.25), cut(1.35, y - 4.4, 0.7, 0.3), cut(0.62, y - 7.3, 0.6, 0.2)], { ends: ['dark', 'dark'], paint: (b, j) => (j === 3 ? 'soot' : j > 1 ? 'dark' : 'body') });
+      const h = solid(k, [cut(2.0, y + 0.05, 0.48, 0.25), cut(2.2, y - 1.3, 0.48, 0.25), cut(1.4, y - 4.4, 0.46, 0.3), cut(0.62, y - 7.3, 0.4, 0.2)], { ends: ['dark', 'dark'], paint: (b, j) => (j === 3 ? 'soot' : j > 1 ? 'dark' : 'body') });
       for (let b = 0; b < 3; b++) for (const j of [0, 1]) dress(k, h.face(b, j), 1, b === 1 ? 3 : 2, { salt: 70 + b + j, rise: 0.08, gap: 0.05, paints: ['body', 'body', 'patch'], accent: (u, v) => b === 2 || (b === 1 && v === 2) });
     });
   }
@@ -101,7 +103,7 @@ function point(k, rig) {
 
 export const FIRE = withFar({
   id: 'sky-fire', name: 'B, the hanging spire', unit: UNIT, length: 230, engined: false,
-  fittings: [...FINS.map((f) => ({ name: f.name, kind: 'lift', at: world(polar(f.a, 9.2, 0.6)), normal: [0, 1, 0], size: [50, 60], wound: burns(polar(f.a, 5.9, 3.4), polar(f.a, 0.8, 0.6), 13, 26, 230) })), ...COMMON({ coreAt: [0, -6, 0], coreR: 14, racks: RACKS, flakAt: [0, 4.7, -2.9] }), ...GUNS.map(gunFitting)],
+  fittings: [...FINS.map((f) => ({ name: f.name, kind: 'lift', at: world(polar(f.a, 7.2, -1.5)), normal: [0, 1, 0], size: [50, 60], wound: burns(polar(f.a, 5.4, 1.4), polar(f.a, 0.7, 0.7), 22, 42, 300) })), ...COMMON({ coreAt: [0, -6, 0], coreR: 14, racks: RACKS, flakAt: [0, 4.7, -2.9] }), ...GUNS.map(gunFitting)],
   scars: [], soot: [{ at: [0, 60, 50], r: 14, scuff: 1 }],
   look: { ...LOOK, paints: WALKER_PAINTS.compact },
   draw(k, rig) {

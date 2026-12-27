@@ -23,7 +23,7 @@ function frame(k) {
   // The ram: three slopes to a blunt iron beak, a brow over it.
   const nose = loft(k, [[-15.6, both(sized(0.03, 0.62))], [-13.8, both(sized(0.4, 0.78))], [-11.8, both(sized(0.72, 0.88))], [-9.9, both(sized(0.88, 0.93))]], { ends: ['accent', 'dark'], paint: (b, j) => (j === 6 || j === 13 ? 'dark' : 'body') });
   for (let b = 0; b < 3; b++) for (let j = 0; j < 14; j++) if (j !== 6 && j !== 13) dress(k, nose.face(b, j), b && j % 7 > 0 && j % 7 < 5 ? 2 : 1, b ? 3 : 1, { salt: b * 14 + j, rise: 0.11, gap: 0.05, accent: (u, v) => b === 1 && v === 0 && (j % 7 === 2 || j % 7 === 3 || j % 7 === 4), paints: ['body', 'body', 'patch'] });
-  slab(k, [[-17.4, 0.9], [-15.8, 2.9], [-9.8, 4.3], [-9.8, 3.0], [-15.4, -1.5], [-16.6, -0.9]], -0.3, 0.3, { ends: ['accent', 'accent'], paint: 'accent' });
+  slab(k, [[-17.4, 0.9], [-15.8, 2.9], [-9.8, 4.3], [-9.8, 3.0], [-15.4, -1.5], [-16.6, -0.9]], -0.3, 0.3, { ends: ['metal', 'metal'], paint: 'dark' });
   slab(k, [[-15.4, -0.4], [-15.2, -1.7], [-9.8, -2.9], [-9.8, -1.6]], -0.46, 0.46, { ends: ['dark', 'dark'], paint: 'dark' });
   const tail = loft(k, [[9.7, both(sized(0.82, 0.84))], [12.4, both(sized(0.56, 0.6))], [14.8, both(sized(0.24, 0.3))]], { ends: ['dark', 'dark'], paint: (b, j) => (j === 6 || j === 13 ? 'dark' : 'body') });
   for (let b = 0; b < 2; b++) for (let j = 0; j < 14; j++) if (j !== 6 && j !== 13) dress(k, tail.face(b, j), 1, 2, { salt: b * 14 + j + 40, rise: 0.09, gap: 0.05, paints: ['body', 'body', 'patch'] });
@@ -63,7 +63,7 @@ function tail(k) {
     const SPIN = { turn: [0, 0, 0] }, hub = [s * 5.4, 0.65, 16.3];
     joint(k, hub, ({ fittings }) => { SPIN.turn[2] = s * fittings.flak.yaw * 3; return SPIN; }, () => k.turned(([x, y, z]) => [hub[0] + x, hub[1] - z, hub[2] + y], () => {
       stack(k, [[-0.4, ngon(8, 0.62)], [0.3, ngon(8, 0.55)], [0.9, ngon(8, 0.12)]], { paint: 'accent' });
-      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; beam(k, [polar(a, 0.4), polar(a + 0.12, 1.7), polar(a + 0.3, 3.0)], [[0.5, 0.2], [1.1, 0.12], [0.7, 0.06]], { paint: i % 2 ? 'dark' : 'metal', side: [Math.cos(a) * 0.8, 0.6, Math.sin(a) * 0.8] }); }
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; beam(k, [polar(a, 0.4), polar(a + 0.1, 1.3), polar(a + 0.24, 2.3), polar(a + 0.36, 3.1)], [[0.5, 0.26], [1.0, 0.18], [1.15, 0.12], [0.8, 0.06]], { paint: i % 3 ? 'patch' : 'accent', side: [Math.cos(a) * 0.8, 0.6, Math.sin(a) * 0.8] }); }
     }));
   }
   for (const [y0, y1, d] of [[2.2, 8.4, 1], [-0.9, -5.6, -1]]) {
@@ -76,7 +76,7 @@ function tail(k) {
 function keel(k, rig) {
   const sec = (w, top, bot) => both([[w * 0.55, bot], [w, bot * 0.45 + top * 0.55], [w * 0.92, top]]);
   for (const z of [-6.4, -1.8, 2.8, 6.6]) solid(k, [[[-1.5, -4.9, z - 1.1], [1.5, -4.9, z - 1.1], [1.5, -4.9, z + 1.1], [-1.5, -4.9, z + 1.1]], [[-0.8, -2.0, z - 0.5], [0.8, -2.0, z - 0.5], [0.8, -2.0, z + 1.6], [-0.8, -2.0, z + 1.6]]], { paint: 'dark', ends: [null, null] });
-  for (const s of SIDES) for (const z of [-7.8, -4.1, 0.5, 4.8]) pipe(k, [s * 1.9, -4.7, z], [s * 3.6, -1.9, z * 0.92], 0.17, { n: 6, paint: 'metal' });
+  for (const s of SIDES) for (const z of [-7.8, -4.1, 0.5, 4.8]) pipe(k, [s * 1.9, -4.7, z], [s * 3.6, -1.9, z * 0.92], 0.3, { n: 6, paint: 'metal' });
   const h = loft(k, [[-8.6, sec(2.3, -4.55, -6.7)], [-3, sec(2.75, -4.5, -7.1)], [4.5, sec(2.75, -4.5, -7.0)], [9.2, sec(1.7, -4.7, -6.2)]], { ends: ['soot', 'dark'], paint: 'body' });
   for (let b = 0; b < 3; b++) for (let j = 0; j < 6; j++) if (j !== 2) dress(k, h.face(b, j), 1, 3, { salt: 60 + b * 6 + j, paints: ['body', 'body', 'patch'], accent: (u, v) => j === 1 && b === 0 && v === 0 });
   for (const s of SIDES) lights(k, [s * 2.86, -5.2, -2.6], [s * 2.86, -5.2, 3.8], 9, { w: 0.3, h: 0.16, yaw: -s * Math.PI / 2, skip: (i) => i % 4 === 3 });

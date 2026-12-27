@@ -19,14 +19,14 @@ const lit = (id) => ({ ...all(lift[id], 0.75), 'heat mouth': 1, 'heat beam': 0.8
 /** How look `id` stands: `whole`, `working` (its racks open, its lift parts leaning or tipping), `broken` (its lift half gone, its core bare). */
 export const STATES = {
   whole: lit,
-  working: (id) => ({ ...lit(id), 'rack-1': 1, 'rack-2': 1, 'heat rack-1': 1, 'heat rack-2': 1, ...Object.fromEntries(lift[id].map((n) => [n, 1])), ...(id === 'fire' && { house: 0.22 }) }),
+  working: (id) => ({ ...lit(id), 'rack-1': 1, 'rack-2': 1, 'heat rack-1': 1, 'heat rack-2': 1, ...Object.fromEntries(lift[id].map((n) => [n, 1])), ...(id === 'fire' && { house: 0.1 }) }),
   broken: (id) => ({ ...lit(id), 'heat mouth': 0, gone: lost[id], house: 1, 'heat core': 1, turretPitch: 0.3 }),
 };
 /** The light its lift throws, by look: [place in the drawing, colour, size]. */
 const FAN = [[8.1, -4.7], [7.4, 5.6], [-8.1, -4.7], [-7.4, 5.6]], FIN = [0.62, 1.62, 2.58, -2.58, -1.62, -0.62];
 const GLOW = {
-  blades: (gone) => FAN.flatMap(([x, z], i) => (gone.includes(`fan-${i + 1}`) ? [] : [[[x, -2.0, z], 0xff8a30, 95]])),
-  fire: (gone) => FIN.flatMap((a, i) => (gone.includes(`fin-${i + 1}`) ? [] : Array.from({ length: 14 }, (_, j) => [[Math.sin(a) * 9.2, -3.5 - j * 0.5, -Math.cos(a) * 9.2], j < 3 ? 0x8fbcff : 0x3f74e0, 40 - j * 2.2]))),
+  blades: (gone) => FAN.flatMap(([x, z], i) => (gone.includes(`fan-${i + 1}`) ? [[[x + Math.sign(x), 0.4, z], 0xff5a18, 130]] : [[[x, -2.0, z], 0xff8a30, 95]])),
+  fire: (gone) => FIN.flatMap((a, i) => (gone.includes(`fin-${i + 1}`) ? [[[Math.sin(a) * 6.2, 1.4, -Math.cos(a) * 6.2], 0xff5a18, 105]] : Array.from({ length: 14 }, (_, j) => [[Math.sin(a) * 7.2, -4.9 - j * 0.5, -Math.cos(a) * 7.2], j < 3 ? 0x8fbcff : 0x3f74e0, 40 - j * 2.2]))),
   gas: (gone) => [6.5, 0, -6.4].flatMap((z, i) => [1, -1].flatMap((s) => (gone.includes(`cell-${3 - i + (s > 0 ? 0 : 3)}`) ? [[[s * 4, 1, z], 0xff6a20, 120]] : [[[s * 3.7, -3.6, z], 0xffb060, 42]]))),
 };
 export const glow = (id, state, on = 0) => GLOW[id](state.gone ?? []).map(([at, color, size]) => ({ at: at.map((v) => v * UNIT), color, size, on }));
