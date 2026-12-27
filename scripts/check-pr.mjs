@@ -114,7 +114,7 @@ try {
   const ran = results.filter((r) => !r.stopped), sum = (k) => ran.reduce((all, r) => all + r.counts[k], 0);
   const named = (why, files) => (files.length ? [`${why}: ${list(files)}`] : []);
   related = [`ran ${ran.length} of ${run.length + slow.length} files: ${sum('pass')} pass, ${sum('fail')} fail of ${sum('tests')}`,
-    ...ran.flatMap((r) => r.failures).map((f) => `FAIL ${f.name}`),
+    ...ran.flatMap((r) => r.failures.map((f) => `FAIL ${r.file.slice(6)}: ${f.name}`)),
     ...named(`not run, ${MINUTES} minutes were up`, left),
     ...named(`stopped after ${LIMIT} s`, results.filter((r) => r.stopped).map((r) => r.file)),
     ...named('not run (slow)', slow)];
