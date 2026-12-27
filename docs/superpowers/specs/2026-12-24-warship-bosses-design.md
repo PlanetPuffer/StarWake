@@ -645,21 +645,27 @@ ship, and §6 gives it neither.
 - **Its jets**: a nozzle at four places along each gun deck's edge. Down one edge and up the other they fire as it rolls, and only then.
 - **The room over its deck stays upright** (`course.js` aboard), so a pilot over the racks is not taken to be in its way because it rolled.
 
-**Before → now** (medians of five fights; the wins of ten or five a cell):
+**Its last stage's rest** *(my call)*. As first built the roll made the fight easier: 38, 27 and 11 of 50 won where it had been 26, 21 and 8. The great guns fired as often as before. It was
+its small turrets: with the old banking gone and the ship held level for its beam, in its last stage 0.4 (sector 4) and 0.2 (sector 8) of its four bore on you at a time, where 1.7 had, and
+with nothing breaking the lull your shield won back 20% more a minute. The tip off its side mends that in stage 2. In the last stage it cannot: its beam rests 4 s, too short to roll over and be level again. So there its great guns
+rest less, by its form's `last` (`boss.js`): 6.5 s from broadside to broadside at sectors 4 to 7 (9 before), 9 from 8 on (10 before). Sectors 1 to 3 keep their 8.
+
+**Before → now** (medians of five fights; the wins of ten, or five a ship):
 
 | | Sector 4 | 8 | 12 |
 |---|---|---|---|
 | Seconds to kill it, ten full kits | 53 to 70 → 53 to 71 | 72 to 90 → 71 to 90 | 73 to 101 → 71 to 101 |
 | … half upgraded | 61 → 62 | 86 → 89 | 86 → 86 |
 | … stock | 109 → 109 | 139 → 135 | 121 → 119 |
-| Fights won of 10, half of every hit landing: half upgraded | 10 → 10 | 9 → 10 | 6 → 9 |
-| … stock | 6 → 9 | 4 → 6 | 0 → 0 |
-| … all ten ships as you buy them, of 50 | 26 → 38 | 21 → 27 | 8 → 11 |
-| Hull lost a minute in stage 2, a pilot 400 off who never dodges | 855 → 802 | 1106 → 979 | 1271 → 1137 |
-| … one 150 off | 810 → 899 | 1085 → 1150 | 1240 → 1317 |
+| Fights won of 10, half of every hit landing: half upgraded | 10 → 10 | 9 → 9 | 6 → 7 |
+| … stock | 6 → 7 | 4 → 2 | 0 → 2 |
+| … the ten ships you can buy, stock, of 50 | 26 → 24 | 21 → 21 | 8 → 8 |
+| … the same with four times the seeds, of 200 | 94 → 93 | 77 → 79 | 24 → 35 |
+| Hull lost a minute in stage 2, a pilot 400 off who never dodges | 855 → 893 | 1106 → 1055 | 1271 → 1219 |
+| … one 150 off | 810 → 862 | 1085 → 1099 | 1240 → 1263 |
 | … an ace | 0 → 0 | 0 → 0 | 0 → 0 |
-| … in stage 3, 400 off | 216 → 308 | 435 → 437 | 544 → 535 |
+| … in stage 3, 400 off | 216 → 457 | 435 → 512 | 544 → 620 |
 
-It takes as long to beat as it did, and is won a little more often, most likely because the roll that replaced its banking brings a row up at you less far. Close in, who never moves loses 6 to 11% more in its second stage. No band or limit moved.
+It takes as long to beat, and is won as often. No band or limit moved. In its last stage, one who sits 400 off and never dodges now loses twice as much at sector 4 as before the roll; an ace still nothing.
 
 **Left**: nothing of the Dreadnought's design.
