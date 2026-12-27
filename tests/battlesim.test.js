@@ -245,7 +245,9 @@ test('a swarm with nobody near the middle flies to its post there and leaves you
   out.forEach((e, i) => assert.ok(gap(e) < was[i] - 100, `${gap(e).toFixed(0)} off its post, from ${was[i].toFixed(0)}`));
 });
 
-const ESCORTED = [4, 5, 6, 7]; // seeds: some half of the battles send no Aegis with a bombing run, and which do is chance
+// Seeds. Half of all battles send no Aegis with a bombing run, and which do is chance (a cruiser 0.01 out of its place turns one into the
+// other): of 24 seeds' pairs of battles 8 fell short of a minute, so it is asked of four pairs together, half a minute a battle as ever.
+const ESCORTED = [4, 5, 6, 7];
 test("over four minutes: an Aegis keeps its bombing run's frigate under its ward for a good part of the time, and repaired ships go out again on their own jobs", (t) => {
   let steps = 0, warded = 0;
   const again = new Set();
@@ -255,8 +257,9 @@ test("over four minutes: an Aegis keeps its bombing run's frigate under its ward
       sim.step(DT, controls(sim));
       sim.drainEvents();
       for (const e of sim.enemies) {
-        if (e.berth?.repair === 0 && e.alive && !again.has(e.id)) {
-          again.add(e.id);
+        const who = `${side} ${seed} ${e.id}`;
+        if (e.berth?.repair === 0 && e.alive && !again.has(who)) {
+          again.add(who);
           assert.equal(e.task.kind, e.berth.kind);
           assert.equal(e.dmg.hull, e.dmg.hullMax, 'whole');
         }
@@ -268,7 +271,7 @@ test("over four minutes: an Aegis keeps its bombing run's frigate under its ward
   }
   t.diagnostic(`${((100 * warded) / steps).toFixed(0)}% of its ${(steps * DT).toFixed(0)} s with a charge`);
   assert.ok(again.size > 0, 'none went out again');
-  assert.ok(steps > 60 / DT && warded / steps > 0.2, `${((100 * warded) / steps).toFixed(0)}% of ${(steps * DT).toFixed(0)} s`);
+  assert.ok(steps > (60 * ESCORTED.length) / DT && warded / steps > 0.2, `${((100 * warded) / steps).toFixed(0)}% of ${(steps * DT).toFixed(0)} s`);
 });
 
 const TURNS = [1, 2, 3]; // seeds
