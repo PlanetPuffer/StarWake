@@ -18,7 +18,7 @@ export const HORN_MUZZLE = Object.freeze([2.42, 0.04, -16.6]);
  */
 export const RAY = Object.freeze({
   ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.4, up: true, near: 240, far: 700, face: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 330, reach: 900, damage: 4, second: 1.6 },
-  drill: { stage: 1, tell: 1.2, does: 2.4, fix: 0.6, up: false, near: 850, far: 1250, face: 0.35, every: 0.06, guns: 3, apart: 30, speed: 380, reach: 1300, damage: 7, spin: 80 * DEG, aside: 60, drift: 40 },
+  drill: { stage: 1, tell: 1.2, does: 2.4, fix: 0.3, up: false, near: 850, far: 1250, face: 0.35, every: 0.05, guns: 3, apart: 30, speed: 380, reach: 1300, damage: 7, radius: 5, spin: 80 * DEG, aside: 60, drift: 40 },
   horns: { body: true, stage: 1, tell: 0.9, does: 0.5, fix: 0.1, up: true, near: 190, far: 420, face: 0.65, shuts: 0.3, half: 120, thick: 15, ahead: 180, damage: 30, shove: 60, hold: { grip: 12, squeeze: 6, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
   lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 40, sweep: 15 * DEG, sweeps: 0.8 },
   whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.45, up: true, near: 330, far: 900, face: 0.6, every: 0.03, beat: 5, bend: 100, speed: 300, reach: 1000, damage: 4 },
@@ -26,7 +26,7 @@ export const RAY = Object.freeze({
   breach: { body: true, stage: 2, tell: 1.6, does: 2.4, rises: 1.6, under: 620, half: 120, bare: 70, thick: 25, damage: 40, weak: 25, shove: 80 },
   noose: { stage: 2, tell: 1, does: 9, up: true, radius: 180, flies: 240, pace: 276, high: 16, damage: 24, tight: 2.2, least: 1, thick: 3 },
   shears: { stage: 3, tell: 1, does: 2.15, fix: 0.3, up: true, near: 420, far: 850, face: 0.35, wide: 35 * DEG, past: 8 * DEG, shuts: 1.8, width: 4.5, reach: 900, damage: 30 },
-  wrap: { body: true, stage: 2, tell: 2.4, does: 1.8, up: false, near: 780, far: 1200, face: 0.35, pace: 280, blind: 500, half: 200, inner: 90, over: 32, under: 70, long: 120, damage: 70, opens: 3, takes: 1.5 },
+  wrap: { body: true, stage: 2, tell: 2.4, does: 1.8, up: false, near: 780, far: 1200, face: 0.35, pace: 280, blind: 500, half: 200, inner: 90, over: 24, under: 50, long: 120, damage: 70, opens: 3, takes: 1.5 },
 });
 /** The radius of what its guns fire. */
 const BOLT = 3;
@@ -37,7 +37,7 @@ export const jointsOpen = (ship) => ship.ai.open > 0;
 /** Whether it is at whoever its body meets, itself: its horns, its breach or its great move is what hurts then, not the bump. Asked of it or of a part of it. */
 export function bearsDown(host) {
   const { role, ai } = host.mount?.host ?? host;
-  return role === 'devilfish' && (Boolean(ai.held) || (ai.act?.mode === 'do' && RAY[ai.act.what].body === true));
+  return role === 'devilfish' && (Boolean(ai.caught) || (ai.act?.mode === 'do' && RAY[ai.act.what].body === true));
 }
 
 const _a = new Vector3(), _b = new Vector3(), _dir = new Vector3(), _right = new Vector3(), _up = new Vector3(), _at = new Vector3(), _to = new Vector3(), _inv = new Vector3(), _q = new Quaternion();
@@ -69,7 +69,7 @@ function acrossTo(from, to, out) {
 function fireAt(ship, from, ghost, offset, spec, io) {
   let t = 0;
   for (let k = 0; k < 4; k++) t = _to.copy(ghost.position).add(offset).addScaledVector(ghost.velocity, t).distanceTo(from) / spec.speed;
-  io.bolt(ship, from, _dir.copy(_to).sub(from).normalize(), spec, BOLT);
+  io.bolt(ship, from, _dir.copy(_to).sub(from).normalize(), spec, spec.radius ?? BOLT);
 }
 
 const ATTACKS = {
@@ -125,8 +125,8 @@ const ATTACKS = {
       if (Math.abs(p.y) > spec.thick + r || p.z < -spec.ahead - r || p.z > -20) return;
       if (hornGone(ship, p.x > 0 ? 1 : -1) && Math.abs(p.x) > r) return; // that half of its mouth is open
       if (Math.abs(p.x) > spec.half + r) return;
-      if (act.holds && !ship.ai.held) {
-        ship.ai.held = { who: o, t: 0, beat: 0, boost: 0, horns: hornsLeft(ship) };
+      if (act.holds && !ship.ai.caught) {
+        ship.ai.caught = { who: o, t: 0, beat: 0, boost: 0, horns: hornsLeft(ship) };
         io.emit('held', o.flight.position.clone(), o);
         io.damage(o, spec.hold.grip, o.flight.position.clone(), noseBack(ship), ship);
         return;
@@ -138,11 +138,10 @@ const ATTACKS = {
 
   /** The eye at the end of its tail: one beam down the line that stood still, or, late in the fight, swept once across it. */
   lance(ship, act, dt, io) {
-    const spec = RAY.lance;
     if (act.t - dt <= 0) io.emit('beam', eyePoint(ship, new Vector3()), act.who);
     act.struck ??= new Set();
     lanceLine(ship, act, _at, _to);
-    burn(ship, act, _at, _to, 'lance', spec.width, spec.damage, io);
+    burn(ship, act, 0, _at, _to, 'lance', io);
   },
 
   /** Its tail lashes from side to side, and its fire weaves over to you: a flat ribbon. */
@@ -193,13 +192,12 @@ const ATTACKS = {
 
   /** A beam from each horn, shutting on where you were headed, level. */
   shears(ship, act, dt, io) {
-    const spec = RAY.shears;
     if (act.t - dt <= 0) io.emit('cut', ship.flight.position.clone(), act.who);
     act.struck ??= new Set();
     for (const s of [1, -1]) {
       if (hornGone(ship, s)) continue;
       shearLine(ship, act, s, _at, _to);
-      burn(ship, act, _at, _to, 'shears', spec.width, spec.damage, io);
+      burn(ship, act, s, _at, _to, 'shears', io);
     }
   },
 
@@ -257,9 +255,11 @@ function strike(ship, o, what, damage, io) {
   io.emit('hit', o.flight.position.clone(), o, { of: what });
   io.damage(o, damage, o.flight.position.clone(), _dir.copy(ship.flight.position).sub(o.flight.position).normalize().clone(), ship);
 }
-/** Its beam from `from` to `to`, `width` in half, on whoever it meets, each once an attack. */
-function burn(ship, act, from, to, what, width, damage, io) {
+/** Its beam (horn `side`'s, or its tail's, 0) from `from` to `to`, `width` in half, on whoever it meets, each once an attack. */
+function burn(ship, act, side, from, to, what, io) {
+  const { width, damage } = RAY[what];
   if (io.stopped(from, to, _b)) to.copy(_b);
+  (act.stops ??= {})[side] = from.distanceTo(to); // how far it is drawn
   io.each((o) => {
     if (act.struck.has(o.id) || segmentSphereHit(from, to, o.flight.position, width + io.radius(o)) === null) return;
     act.struck.add(o.id);
@@ -269,13 +269,13 @@ function burn(ship, act, from, to, what, width, damage, io) {
 
 /** Whoever its horns hold, a step on: carried between them till they boost, enough is shot off its horns, or it lets go. */
 function stepHeld(ship, dt, io) {
-  const { held } = ship.ai, { who } = held, spec = RAY.horns.hold;
+  const { caught: held } = ship.ai, { who } = held, spec = RAY.horns.hold;
   held.t += dt;
   held.boost = who.flight.boosting ? held.boost + dt : 0;
   const free = held.boost > spec.boost || held.horns - hornsLeft(ship) >= spec.breaks || held.t > (io.you(who) ? spec.lasts : spec.mate);
   if (free || !who.alive || hornsLeft(ship) <= 0) {
     if (who.alive) io.emit('freed', who.flight.position.clone(), who);
-    ship.ai.held = null;
+    ship.ai.caught = null;
     return;
   }
   _at.set(0, -4, -145).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
@@ -325,6 +325,6 @@ export function stepRay(ship, dt, io) {
   for (const d of ai.did) io.emit(d.what, ship.flight.position.clone(), d.who, d.more);
   ai.did.length = 0;
   if (ai.act?.mode === 'do') ATTACKS[ai.act.what](ship, ai.act, dt, io);
-  if (ship.alive && ai.held) stepHeld(ship, dt, io);
+  if (ship.alive && ai.caught) stepHeld(ship, dt, io);
   if (ship.alive && ai.noose) stepNoose(ship, dt, io);
 }

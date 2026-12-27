@@ -5732,6 +5732,41 @@ export const SCENARIOS = {
       ];
     },
   },
+  devilfishattacks: {
+    describe: 'each of the Devilfish\'s ten attacks as you sit and watch it from your own ship: its warning, and the attack',
+    steps: ({ side, sector }) => {
+      /** Its attack `what`, flown on till it is `t` seconds into `mode`; you turn to face it, but have it leave you behind for its tail's. */
+      const until = (what, mode, t, start) => ({ call: `(() => {
+        const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight, ai = boss.ai, M = sw.gfx.camera.matrix.constructor;
+        const up = f.position.clone().set(0, 1, 0), way = f.position.clone();
+        if (${start}) {
+          boss.phase = 3; ai.wrapped = true; ai.act = null; ai.noose = null; ai.caught = null; ai.last = []; ai.used = {}; ai.next = '${what}'; ai.rest = 0;
+          sim.projectiles.forEachActive((b) => { b.life = 0; });
+          f.velocity.set(0, 0, 0);
+          if ('${what}' === 'lance') { ai.next = null; ai.rest = 1e9; way.set(0, 0, -1).applyQuaternion(boss.flight.quaternion).multiplyScalar(-260); f.position.copy(boss.flight.position).add(way); }
+        }
+        for (let k = 0; k < 240; k++) { // few frames drawn: a software GPU falls behind
+          const act = ai.act;
+          if (act?.what === '${what}' && act.mode === '${mode}' && act.t >= ${t}) return 'ok';
+          if ('${what}' === 'lance' && !act) { f.position.copy(way.set(0, 0, 1).applyQuaternion(boss.flight.quaternion).multiplyScalar(260).add(boss.flight.position)); }
+          else ai.last = ['lance'];
+          const breaching = '${what}' === 'breach' || '${what}' === 'noose';
+          if (!breaching) f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, boss.flight.position, up));
+          sw.aim.reset(f.quaternion);
+          sw.advance(act?.what === '${what}' && act.mode !== 'set' ? 1 / 15 : 0.2);
+        }
+        return 'FAIL: no ${what}: ' + JSON.stringify([ai.act?.what, ai.act?.mode, ai.act?.t]);
+      })()` });
+      const each = [['ripple', 0.75, 0.45], ['drill', 0.9, 1.6], ['horns', 0.7, 0.32], ['lance', 1.3, 0.15], ['whip', 1.0, 1.1], ['cross', 0.7, 1.3], ['breach', 1.4, 1.0], ['noose', 0.9, 4.2], ['shears', 0.8, 0.9], ['wrap', 2.2, 1.5]];
+      return [
+        ...launchRun(side, sector),
+        { call: JUMP(Math.max(4, sector), JSON.stringify({ boss: 'devilfish', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'devilfish'`) },
+        ...invincible,
+        { call: BOSS_IN }, { settle: 2 },
+        ...each.flatMap(([what, tell, does]) => [until(what, 'tell', tell, true), { shot: `${what}-1-warning` }, until(what, 'do', does, false), { shot: `${what}-2` }]),
+      ];
+    },
+  },
   ovarch: {
     describe: 'the ovarch held still: at its fighting distance from in front, a quarter, a flank, behind, above and below, near and far, telling its birth and its lob, in its last phase, its glands close up, two of them shot out, and on Low',
     steps: (ctx) => {

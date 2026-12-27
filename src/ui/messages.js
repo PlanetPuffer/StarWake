@@ -43,7 +43,7 @@ export const COUNT_WORDS = Object.freeze({ 2: 'two', 3: 'three', 4: 'four', 5: '
 export const BOSS_PHASE_NOTES = {
   carrier: { 1: 'TAKE ITS GUNS', 2: 'ITS BAYS ARE OPEN', 3: 'ITS BRIDGE IS BARE' },
   dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
-  devilfish: { 2: 'WINGS AND HORNS', 3: 'NOTHING HELD BACK' },
+  devilfish: { 1: 'GUNS, HORNS AND TAIL', 2: 'IT COMES FROM BELOW', 3: 'ITS HORNS BURN' },
   organ: { 1: 'HORNS', 2: 'SATELLITES OUT', 3: 'KEEL OPEN' },
   stormfort: { 2: 'WALLS UP', 3: 'RING SPINNING UP' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
@@ -152,6 +152,22 @@ const STORM_FIRST = Object.freeze({
 });
 /** …and what of its is on a wingman. */
 const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
+
+/** What a Devilfish does, told the first time it does it to you… */
+const RAY_FIRST = Object.freeze({
+  ripple: 'ITS GUNS GO ONE BY ONE · FLY WHERE ONE STAYED DARK',
+  drill: "IT'S ROLLING IN · STAY IN THE MIDDLE OF THE TURN",
+  horns: 'HORNS OPENING · GO OVER OR UNDER',
+  lance: "ITS TAIL'S ON YOU · BREAK WHEN THE LINE STOPS",
+  whip: 'TAIL UP · CLIMB OR DIVE',
+  cross: 'WINGS FORWARD · SLIP THROUGH THE HOLES',
+  breach: "IT'S UNDER YOU · GET OFF THE LIGHT",
+  noose: "IT'S DRAWING FIRE ROUND YOU · CLIMB OR DIVE",
+  shears: 'TWO BEAMS CLOSING · CLIMB OR DIVE',
+  shut: 'ITS JOINTS ARE OPEN · HIT IT NOW',
+});
+/** …and what of its is on a wingman. */
+const RAY_ON = Object.freeze({ ripple: 'GUNS', drill: 'GUNS', horns: 'HORNS', lance: 'BEAM', whip: 'TAIL', cross: 'GUNS', breach: 'BREACH', noose: 'FIRE' });
 
 /** A Ghost takes your tail: the first time in a fight, and after. */
 const ON_YOUR_SIX = 'ON YOUR SIX', SHAKE_IT = `${ON_YOUR_SIX} · TURN HARD, SLOW DOWN OR BOOST`;
@@ -695,6 +711,11 @@ export function messageFor(ev, sim) {
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
+    case 'ray': // a Devilfish's: its great move, and its hold on you, are all that is said in the centre
+      if (ev.mate) return RAY_ON[ev.what] ? onMate(ev, sim, RAY_ON[ev.what]) : null;
+      if (ev.what === 'wrap') return { centre: windUp(sim, ev.id, 'CLOSING ON YOU', { over: BOSS_NAMES.devilfish, under: 'Out over its back' }) };
+      if (ev.what === 'held') return { centre: danger('HELD', { over: BOSS_NAMES.devilfish, under: 'Boost, or shoot a horn', still: () => sim.boss?.ai.caught?.who === sim.player }) };
+      return ev.first && RAY_FIRST[ev.what] ? { news: news(ev.what === 'shut' ? 'good' : 'plain', RAY_FIRST[ev.what]) } : null;
     case 'organ':
       if (ev.what === 'leave') return { news: news('plain', 'SATELLITES OUT · SOUND FROM THE SIDES') };
       if (ev.what === 'keel') return { news: news('plain', "ITS UNDERSIDE'S OPEN · GUARDS · SHOOT IN THERE FOR MORE") };

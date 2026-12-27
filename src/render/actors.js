@@ -54,6 +54,7 @@ import { abilityLines, createLines, lineShotLines, raiderLines, walkerLines } fr
 import { createOrganSound } from './organsound.js';
 import { createOrganRing } from './organring.js';
 import { createDarkBeams } from './darkbeams.js';
+import { createRayLight } from './raylight.js';
 import { MAX_LINES as MAX_SHOTS } from '../sim/lineshot.js';
 import { createSites } from './sites.js';
 import { createConvoyView } from './convoy.js';
@@ -923,7 +924,7 @@ export function* buildActors(sim, root) {
   }
 
   const lines = createLines(group, MAX_LINES + 2 * MAX_SHOTS); // a shot burning is two
-  const beams = createDarkBeams(group, MAX_SHOTS), organSound = createOrganSound(group), organRing = createOrganRing(group);
+  const beams = createDarkBeams(group, MAX_SHOTS), rayLight = createRayLight(group), organSound = createOrganSound(group), organRing = createOrganRing(group);
   /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
   const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
 
@@ -1047,6 +1048,7 @@ export function* buildActors(sim, root) {
       abilityLines(lines, sim, poseOf);
       lineShotLines(lines, sim.lines, time);
       walkerLines(lines, sim.walker);
+      rayLight.sync(sim, time, poseOf, lines);
       lines.end();
       beams.sync(sim.lines, time);
       effects.syncBolts(sim.projectiles, joinOf);
@@ -1109,6 +1111,7 @@ export function* buildActors(sim, root) {
       debris.dispose();
       lines.dispose();
       beams.dispose();
+      rayLight.dispose();
       drone.dispose();
       lash.dispose();
       pack.dispose();

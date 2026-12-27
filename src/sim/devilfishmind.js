@@ -11,7 +11,7 @@ import { RAY, gunsOf, whipSwing } from './devilfishattacks.js';
 /** The seconds it flies its wheel between attacks, by its stage; and before its first. */
 const RESTS = [1.6, 1.1, 0.5], FIRST = 2.5;
 /** It gives up getting into place after this long, and takes another. */
-const PATIENCE = 11;
+const PATIENCE = 14;
 /** How dear each is to it, by its stage. */
 const LIKES = {
   ripple: [1, 0.8, 0.6], drill: [1, 0.9, 0.7], horns: [1, 1, 0.8], whip: [1, 0.9, 0.7], cross: [0, 1.1, 0.9], breach: [0, 1, 0.9], noose: [0, 1, 0.9], shears: [0, 0, 1.2], wrap: [0, 0, 1],
@@ -28,7 +28,7 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const ease = (t, a, b) => { const u = clamp01((t - a) / (b - a)); return u * u * (3 - 2 * u); };
 
 /** What its mind keeps of its attacks. */
-export const createAttacks = () => ({ act: null, noose: null, held: null, open: 0, rest: FIRST, last: [], used: {}, count: 0, owes: false, wrapped: false, told: new Set(), sway: null, quick: 1, behind: new Map(), draws: null });
+export const createAttacks = () => ({ act: null, noose: null, caught: null, open: 0, rest: FIRST, last: [], used: {}, count: 0, next: null, wrapped: false, told: new Set(), sway: null, quick: 1, behind: new Map(), draws: null });
 
 /** Whether its body can still do `what` at all. */
 function able({ ai }, what) {
@@ -42,7 +42,7 @@ function able({ ai }, what) {
 /** The attack it takes next. */
 function choose(ship, stage, far) {
   const { ai } = ship;
-  if (ai.owes) return 'wrap';
+  if (ai.next) return ai.next;
   let best = null, most = 0;
   for (const what of Object.keys(LIKES)) {
     const like = LIKES[what][stage - 1];
@@ -184,7 +184,8 @@ function flyIt(ship, act, q, dt, turn, helm) {
     case 'drill': {
       _way.copy(at.position).sub(f.position);
       _right.copy(_way).cross(UP).normalize().multiplyScalar(act.side * (spec.aside + spec.drift * (doing ? act.t : 0)));
-      go(fly, _way.add(_right), PACE.wheel, at);
+      _way.add(_right).y += doing ? 90 * ease(act.t, 0.8, 2.2) : 0; // over whoever is there, by the time it is
+      go(fly, _way, PACE.wheel, at);
       const by = spec.spin * ((doing ? spec.tell : 0) + act.t);
       rightOf(f.quaternion, _right);
       _right.copy(_way).cross(UP).normalize();
@@ -264,7 +265,10 @@ function goOn(ship, sim, act, dt, stage, helm) {
   if (act.ghost) flyOn(act.ghost, dt);
   if (act.mode === 'set') {
     if (getThere(ship, act, q, dt)) warn(ship, sim, act);
-    else if (act.t > PATIENCE || !act.who.alive) finish(ship, sim, stage, { rest: 0.3, used: false });
+    else if (act.t > PATIENCE || !act.who.alive) {
+      if (act.owed) ai.next = act.what;
+      finish(ship, sim, stage, { rest: 0.3, used: false });
+    }
     return;
   }
   if (act.mode === 'tell') {
@@ -297,10 +301,13 @@ export function think(ship, sim, dt, q, stage, seen, helm) {
   const { ai } = ship;
   ai.draws ??= sim.bossDraws.fork(`ray ${ship.id}`);
   ai.open = Math.max(0, ai.open - dt);
-  if (stage > 1 && !ai.wrapped) ai.owes = ai.wrapped = true; // its great move opens its second stage
+  if (stage > 1 && !ai.wrapped) [ai.next, ai.wrapped] = ['wrap', true]; // its great move opens its second stage
   const tail = able(ship, 'lance') && (!ai.act || ai.act.mode === 'set') && !ai.last.includes('lance') ? atItsTail(ship, sim, dt) : null;
   if (tail) {
-    if (ai.act) spend(ship, ai.act.what);
+    if (ai.act) { // what it was about it goes on with after
+      ai.next = ai.act.what;
+      spend(ship, ai.act.what);
+    }
     warn(ship, sim, begin(ship, 'lance', tail, stage));
   }
   if (!ai.act) {
@@ -311,7 +318,8 @@ export function think(ship, sim, dt, q, stage, seen, helm) {
       const who = what && markFor(ship, sim, what, { seen, may: (f) => f.position.distanceTo(ship.flight.position) < REACH, ...(YOURS.has(what) && { share: 0 }) });
       if (who) {
         begin(ship, what, who, stage);
-        if (what === 'wrap') ai.owes = false;
+        ai.act.owed = what === ai.next;
+        ai.next = null;
       } else ai.rest = 0.5;
     }
   } else goOn(ship, sim, ai.act, dt, stage, helm);
@@ -337,7 +345,7 @@ function pose(ship) {
     case 'horns':
       Object.assign(want, act.t > 0 && doing ? { open: 0.3, bend: 1, flap: 0.05 } : { open: 1, bend: -0.3, flap: 0.05 });
       if (doing) ai.quick = 3;
-      if (ai.held) Object.assign(want, { open: 0.45, bend: 1 });
+      if (ai.caught) Object.assign(want, { open: 0.45, bend: 1 });
       break;
     case 'lance': want.spread = 1; ai.sway = 0; break;
     case 'whip':
@@ -367,10 +375,10 @@ export const burner = ({ ai: { fly, lost } }) => ((fly.side > 0 ? !lost.wingR : 
 
 /** Its lamps: each attack's own, as its warning goes on, so that you read what is coming off its body. */
 function light(ship) {
-  const { lit, act, open, held } = ship.ai;
+  const { lit, act, open, caught } = ship.ai;
   lit.ports.fill(0);
   Object.assign(lit, { edgeR: 0, edgeL: 0, burnR: 0, burnL: 0, eye: 0, joints: open > 0 ? Math.min(1, open * 2) : 0 });
-  if (held) lit.edgeR = lit.edgeL = 1;
+  if (caught) lit.edgeR = lit.edgeL = 1;
   if (!act || act.mode === 'set') return;
   const spec = RAY[act.what], doing = act.mode === 'do', { t } = act, k = doing ? 1 : ease(t, 0, 0.7 * spec.tell);
   /** Gun `i` of side `s`'s, lit `by`. */
@@ -386,7 +394,7 @@ function light(ship) {
     case 'cross':
       for (const s of [1, -1]) for (let i = 0; i < 7; i++) port(s, i, doing ? 0.45 + 0.55 * Math.max(0, 1 - ((t % spec.apart) / 0.4)) : k);
       break;
-    case 'horns': case 'shears': case 'breach': lit.edgeR = lit.edgeL = doing && act.what === 'horns' && act.shut && !held ? Math.max(0, 1 - 3 * (t - spec.shuts)) : k; break;
+    case 'horns': case 'shears': case 'breach': lit.edgeR = lit.edgeL = doing && act.what === 'horns' && act.shut && !caught ? Math.max(0, 1 - 3 * (t - spec.shuts)) : k; break;
     case 'lance': case 'whip': lit.eye = k; break;
     case 'noose': lit[burner(ship) > 0 ? 'burnR' : 'burnL'] = k; break;
     case 'wrap':

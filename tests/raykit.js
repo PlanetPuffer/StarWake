@@ -30,10 +30,15 @@ const square = (sim, boss, up) => {
   return up ? new Vector3(0, up, 0).addScaledVector(to, -up * to.y).normalize() : to.cross(UP).normalize();
 };
 
-/** The way out of each: `(sim, boss, act)` the way to fly, or null to fly on; asked from 0.3 s into its warning, or once its place is fixed. */
+/** The way out of each: `(sim, boss, act)` the way to fly, as long as its throttle, or null to fly on; asked from 0.3 s into its warning, or once its place is fixed. */
 export const WAYS_OUT = {
   ripple: (sim, boss) => square(sim, boss, 1),
-  drill: (sim, boss, act) => (act ? square(sim, boss, 0).multiplyScalar(act.side) : null),
+  drill: (sim, boss, act) => { // to the middle of its turn, and on with it
+    if (!act?.ghost) return null;
+    const { aside, drift, tell } = RAY.drill, side = square(sim, boss, 0).multiplyScalar(act.side);
+    const to = act.ghost.position.clone().addScaledVector(side, aside + drift * (act.mode === 'do' ? act.t : act.t - tell)).sub(sim.player.flight.position);
+    return side.multiplyScalar(Math.max(0.05, Math.min(1, to.dot(side) / 40)));
+  },
   horns: (sim, boss) => square(sim, boss, -1),
   lance: (sim, boss, act) => (act?.mode === 'do' || act?.t > RAY.lance.fix ? square(sim, boss, 1) : null),
   whip: (sim, boss) => square(sim, boss, 1),
@@ -43,16 +48,17 @@ export const WAYS_OUT = {
   shears: (sim, boss) => square(sim, boss, 1),
   wrap: (sim, boss, act) => {
     if (act?.mode !== 'do') return null;
-    const up = new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion), side = up.dot(sim.player.flight.position.clone().sub(boss.flight.position)); // over its back, or on out by its belly
-    return up.multiplyScalar(side < -40 ? -1 : 1);
+    const up = new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion);
+    act.exit ??= up.dot(sim.player.flight.position.clone().sub(boss.flight.position)) < -60 ? -1 : 1; // over its back, or on out by its belly
+    return up.multiplyScalar(act.exit);
   },
 };
 
 /**
- * `what` taken at you, till it is over and all it fired is gone. `fly(sim, boss, act)`: your controls, or null to hold your
- * course at `throttle`. What came of it: `lost` hull, `hits` told, `warned` the seconds from its first warning to the first harm, `events` of it.
+ * `what` taken at you, till it is over and all it fired is gone. You hold your course at `throttle`, or with `out` take its way out;
+ * `hands(boss)`: more of your controls; `watch` is shown each step. What came of it: `lost` hull, `hits` told, `warned` the seconds from its first warning to the first harm, `events` of it.
  */
-export function attacked({ sim, boss }, what, { throttle = 0, out = false, extra = {}, watch = null, seconds = 30, stage = boss.phase } = {}) {
+export function attacked({ sim, boss }, what, { throttle = 0, out = false, extra = {}, watch = null, hands = null, seconds = 30, stage = boss.phase } = {}) {
   const { player } = sim, { ai } = boss, events = [];
   for (let k = 0; k < 90; k++) { // up to speed, and its draws come with its first step
     ai.rest = Infinity;
@@ -65,10 +71,12 @@ export function attacked({ sim, boss }, what, { throttle = 0, out = false, extra
   ai.rest = Infinity;
   let act = null;
   if (what === 'lance') { // it takes this one itself, of whoever is behind it
-    ai.last = [];
     const away = boss.flight.position.clone().sub(player.flight.position).normalize();
-    boss.flight.position.copy(player.flight.position).addScaledVector(away, 260);
-    for (let k = 0; k < 120 && !ai.act; k++) { // flying on away from you, its tail to you
+    for (let k = 0; k < 240 && !ai.act; k++) { // flying on away from you, its tail to you; and you flying steadily by then
+      if (k < 100) {
+        ai.last = ['lance'];
+        boss.flight.position.copy(player.flight.position).addScaledVector(away, 330);
+      } else ai.last = [];
       boss.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), away);
       boss.flight.velocity.copy(away).multiplyScalar(120);
       sim.step(DT, controls(sim, { throttle }));
@@ -81,14 +89,14 @@ export function attacked({ sim, boss }, what, { throttle = 0, out = false, extra
   for (let t = 0; t < seconds && after < 4; t += DT) {
     const on = ai.act === act, telling = warnedAt !== null && t - warnedAt > 0.3;
     if (out && telling && (on || !way)) way = WAYS_OUT[what](sim, boss, on ? act : null) ?? way;
-    sim.step(DT, controls(sim, { throttle: way ? 1 : throttle, ...(way && { aimDir: way }) }));
+    sim.step(DT, controls(sim, { throttle: way ? Math.min(1, way.length()) : throttle, ...(way && { aimDir: way.clone().normalize() }), ...hands?.(boss) }));
     const told = sim.drainEvents();
     for (const ev of told) if (ev.type === 'ray') events.push({ ...ev, t });
     if (warnedAt === null && act.mode !== 'set') [warnedAt, was] = [t, last];
     if (warnedAt !== null && player.dmg.hull < last && harmed === null) harmed = t;
     last = player.dmg.hull;
     watch?.({ sim, boss, act, t });
-    if (ai.act !== act && !ai.noose && !ai.held) after += DT;
+    if (ai.act !== act && !ai.noose && !ai.caught) after += DT;
     if (ai.act !== act) ai.rest = Infinity;
   }
   const hits = events.filter((e) => e.what === 'hit').length, lost = was - player.dmg.hull;

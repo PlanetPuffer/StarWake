@@ -52,6 +52,8 @@ test('it wheels round you and never stops: over you, then under you, and ahead o
   let slowest = Infinity, over = 0, under = 0, ahead = 0, near = Infinity, turned = 0, last = null;
   for (let i = 0; i < 60 / DT; i++) {
     way.copy(boss.flight.position).sub(player.flight.position);
+    boss.ai.rest = Infinity; // its wheel alone: some of its attacks begin from farther out
+    boss.ai.last = ['lance'];
     sim.step(DT, controls(sim, { aimDir: way.clone().normalize(), throttle: 0.4 }));
     slowest = Math.min(slowest, boss.flight.velocity.length());
     if (last) turned = Math.max(turned, last.angleTo(boss.flight.velocity));

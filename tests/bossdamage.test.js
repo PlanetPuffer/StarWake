@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BOSS_PHASES, bossPhase } from '../src/sim/boss.js';
+import { BOSS_PHASES, bossPhase, shipGap } from '../src/sim/boss.js';
 import { BOSS_DRAW, bossGrowth, difficulty } from '../src/sim/run.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { createSim } from '../src/sim/world.js';
@@ -46,12 +46,15 @@ function fight(role, phase, curve, ring, seconds = 40) {
     const before = d.hull;
     sim.step(DT, controls(sim, { aimDir, aimUp: upOf(p.quaternion, new Vector3()), throttle: 1 }));
     sim.drainEvents();
-    if (before > d.hull) losses.push(before - d.hull);
+    if (before > d.hull && !(role === 'devilfish' && touching(boss, sim.player))) losses.push(before - d.hull);
     sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') shots.set(b, [own(b.source), b.damage]); });
     sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.damage > 0) shots.set(`${o.index}:${o.serial}`, [own(o.source), o.damage]); });
   }
   return { sim, boss, losses, shots: [...shots.values()] };
 }
+
+/** Whether `boss`'s hull or a part's is at `ship`: a Devilfish flies by whoever circles it, and its touch is no attack of its own. */
+const touching = (boss, ship) => [boss, ...boss.parts].some((e) => e.alive && shipGap(e, ship.flight.position, 1) < ship.radius + 8);
 
 /** How far out it is circled, where not 220 and 320: farther round a wider hull. */
 const RINGS = { carrier: [320, 420], dreadnought: [300, 340], stormfort: [300, 420], organ: [400, 520], prism: [420, 560] };
