@@ -5,7 +5,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { forwardOf } from './flight.js';
 
-export const PACE = Object.freeze({ wheel: 170, tight: 110, least: 90, most: 260 }); // u/s over what it goes round
+export const PACE = Object.freeze({ wheel: 170, tight: 110, least: 90, most: 300 }); // u/s over what it goes round
 const ACCEL = 90;             // it gains and loses speed by this much a second, at its ordinary haste
 const TURN = 1.05;            // radians a second it comes about, at most
 const TURN_EASE = 2.6;        // …and full on until within 1 / this of its way
@@ -63,14 +63,34 @@ export function flyRay(ship, dt) {
 
 const leg = (fly, name) => { fly.leg = name; fly.t = 0; };
 /** It wants to go along `way` (any length) at `pace` over what flight `q` flies. */
-function go(fly, way, pace, q) {
+export function go(fly, way, pace, q) {
   _way.copy(way).normalize().multiplyScalar(pace).add(q.velocity);
   fly.pace = clamp(_way.length(), PACE.least, PACE.most);
   fly.way.copy(_way).normalize();
 }
 
-/** The wheel round flight `q` over a step: what it wants of its flight, and the next leg once this one is flown. */
-export function wheel(ship, q, dt) {
+/** Round flight `q`, `r` out and level with it, at `pace` over it, on the side it goes: how far round it went this step (radians). */
+export function circle(ship, q, r, pace, dt) {
+  const f = ship.flight, { fly } = ship.ai, off = _to.copy(f.position).sub(q.position), d = Math.max(Math.hypot(off.x, off.z), 1);
+  const x = off.x / d, z = off.z / d, inward = clamp((d - r) / 90, -1.2, 1.2);
+  go(fly, _off.set(-z * fly.side - x * inward, clamp(-off.y / 160, -0.5, 0.5), x * fly.side - z * inward), pace, q);
+  _was.copy(f.velocity).sub(q.velocity);
+  return (Math.abs(_was.x * -z + _was.z * x) / d) * dt;
+}
+
+/** The leg that brings it at flight `q`: over it or under it, whichever is next, but not the way it is climbing or diving. */
+export function comeAt({ flight: f, ai: { fly } }, q) {
+  const rises = q.velocity.y, free = f.position.distanceTo(q.position) > 260;
+  if (free && Math.abs(rises) > 20) {
+    const want = rises > 0 ? 'under' : 'over';
+    if (fly.leg !== want) leg(fly, want);
+  } else if (fly.leg !== 'over' && fly.leg !== 'under') leg(fly, fly.under ? 'over' : 'under');
+}
+/** …and that which takes it on past them, `under` or over, and about. */
+export function passOn(fly, under) { fly.under = under; leg(fly, 'past'); }
+
+/** The wheel round flight `q` over a step: what it wants of its flight, and the next leg once this one is flown. `slow`: the pace it comes at them. */
+export function wheel(ship, q, dt, slow = null) {
   const f = ship.flight, { fly, lost } = ship.ai, shy = lost.hornR && lost.hornL ? SHY : WHEEL, blunt = lost.wingR && lost.wingL;
   const off = _to.copy(f.position).sub(q.position), flat = Math.hypot(off.x, off.z), far = off.length();
   fly.t += dt;
@@ -81,11 +101,8 @@ export function wheel(ship, q, dt) {
   if (blunt && fly.leg === 'turn') leg(fly, fly.under ? 'over' : 'under');
   switch (fly.leg) {
     case 'turn': { // round them, its back to them, drawing in
-      const share = Math.min(1, fly.swept / WHEEL.round), r = shy.out[0] + (shy.out[1] - shy.out[0]) * share, d = Math.max(flat, 1);
-      const x = off.x / d, z = off.z / d, inward = clamp((d - r) / 90, -1.2, 1.2);
-      go(fly, _off.set(-z * fly.side - x * inward, clamp(-off.y / 160, -0.5, 0.5), x * fly.side - z * inward), PACE.wheel - 40 * share, q);
-      _was.copy(f.velocity).sub(q.velocity);
-      fly.swept += (Math.abs(_was.x * -z + _was.z * x) / d) * dt;
+      const share = Math.min(1, fly.swept / WHEEL.round);
+      fly.swept += circle(ship, q, shy.out[0] + (shy.out[1] - shy.out[0]) * share, PACE.wheel - 40 * share, dt);
       if (fly.swept > WHEEL.round || fly.t > WHEEL.longest) leg(fly, fly.under ? 'over' : 'under');
       break;
     }
@@ -97,7 +114,7 @@ export function wheel(ship, q, dt) {
       _pull.y += s * shy.pass;
       // It is at its height well before it is at them.
       if (close) _pull.y = clamp((_pull.y / Math.max(0.35, when - 0.7)) * 1, -90, 90) * when;
-      go(fly, _pull, close ? PACE.tight + 40 : PACE.wheel, q);
+      go(fly, _pull, slow ?? (close ? PACE.tight + 40 : PACE.wheel), q);
       if (close) fly.lean = UP;
       fly.turn = 1.25;
       if (flat < 280 && (off.x * _was.x + off.z * _was.z) > 0) {

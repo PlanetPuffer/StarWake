@@ -1,11 +1,12 @@
 // The Devilfish's fight (docs/superpowers/specs/2026-12-27-devilfish-boss-design.md): a great horned ray that wheels round you and
-// never stops. Its flight is devilfishflight.js; this keeps its mind, what its body does (gen/warships/devilfishrig.js) and where
+// never stops. Its flight is devilfishflight.js, its attacks devilfishmind.js and devilfishattacks.js; this keeps what its body does (gen/warships/devilfishrig.js) and where
 // its horns, outer wings and tail, parts of it that bend, are for a shot to meet. It imports nothing of ai.js, which hands it
 // what it flies by.
 import { Vector3 } from 'three';
 import { EYE, HORN_AT, JOINTS, POINT, REST, UNIT, placeOf, turnedOf } from '../gen/warships/devilfishrig.js';
 import { HIT } from '../gen/warships/devilfish.js';
-import { createFlight, wheel } from './devilfishflight.js';
+import { createFlight } from './devilfishflight.js';
+import { createAttacks, think } from './devilfishmind.js';
 
 /** The share of its full hull each part of it takes with it. */
 export const RAY_TEARS = 0.05;
@@ -18,7 +19,7 @@ const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _avoid = new V
 
 /** Its mind as it arrives: `body` what it does with itself now and `want` what is asked of it, `lost` the parts gone. */
 export const createDevilfish = () => ({
-  mode: 'wheel', t: 0, fly: createFlight(),
+  fly: createFlight(), turn: new Vector3(), ...createAttacks(),
   body: { ...REST }, want: { ...REST },
   lost: { hornR: false, hornL: false, wingR: false, wingL: false, tail: false },
   lit: { ports: Array(14).fill(0), edgeR: 0, edgeL: 0, burnR: 0, burnL: 0, eye: 0, joints: 0 }, // its lamps, 0 to 1: its slits (the right wing's seven, then the left's), and the rest as devilfishview.js has them
@@ -31,22 +32,20 @@ const LOST = { 'horn right': 'hornR', 'horn left': 'hornL', 'wing right': 'wingR
 /** Its body a step on: its wings beat, its tail trails its turns, and all else comes to what is asked of it. */
 function bend(ship, dt) {
   const { ai } = ship, { body, want, fly } = ai;
-  want.sway = Math.max(-1, Math.min(1, -1.5 * fly.bank)) * (1 - want.cock);
-  for (const k of BODY) if (k !== 'beat') body[k] += (want[k] - body[k]) * Math.min(1, (QUICK[k] ?? 3) * dt);
+  want.sway = ai.sway ?? Math.max(-1, Math.min(1, -1.5 * fly.bank)) * (1 - want.cock);
+  for (const k of BODY) if (k !== 'beat') body[k] += (want[k] - body[k]) * Math.min(1, (k === 'sway' && ai.sway !== null ? 14 : (QUICK[k] ?? 3) * ai.quick) * dt);
   body.beat = (body.beat + (BEATS[0] + (BEATS[1] - BEATS[0]) * Math.min(1, 2 * body.flap)) * dt) % (200 * Math.PI);
 }
 
-/** Its controls this step: none, as it flies by `ai.fly` (see flyRay); its way round whoever it goes for, clear of what is in it. */
-export function devilfish(ship, sim, dt, { HOLD, attackAim, avoidance }) {
-  const { ai } = ship, q = attackAim(ship, sim, 'chase');
+/** Its controls this step: none, as it flies by `ai.fly` (see flyRay); its way round whoever it goes for, clear of what is in it, and its attacks. */
+export function devilfish(ship, sim, dt, helm) {
+  const { ai } = ship, q = helm.target(sim);
   for (const p of ship.parts) if (!p.alive) ai.lost[LOST[p.mount.joint]] = true;
-  wheel(ship, q, dt);
-  ai.fly.way.addScaledVector(avoidance(ship, sim, _avoid), 0.6).normalize();
-  const passing = ai.fly.lean !== null;
-  ai.want.flap = passing ? 0.08 : ai.fly.leg === 'turn' ? 0.42 : 0.32; // it glides by you
-  ai.want.open = passing ? 0.35 : 0.08;
+  helm.readTurn(ai, q, dt);
+  think(ship, sim, dt, q, ship.phase ?? 1, helm.visible(sim, ship), helm);
+  ai.fly.way.addScaledVector(helm.avoidance(ship, sim, _avoid), 0.6).normalize();
   bend(ship, dt);
-  return HOLD;
+  return helm.HOLD;
 }
 
 /** `p` of the drawing on side `s`. */
