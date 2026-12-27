@@ -241,6 +241,12 @@ const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: 
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('dart', p.clone().add({ x: 40, y: 60, z: 0 }), undefined, 5, { side: k.ship.side });
       s.spawnEnemy('dropship', p.add({ x: -60, y: 20, z: 0 }), undefined, 5, { side: k.ship.side });
       ${FACE(eye, at)} }`;
+/** Page code: the first dropship of an attack on a full base from near by, just before it sets down. */
+const COMES_DOWN = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
+    { const s = sw.sim, f = s.player.flight, [k] = [0].map(() => { for (let t = 0; t < 300 && !(s.baseFight.landings[0]?.phase === 'glide' && s.baseFight.landings[0].t > 18); t++) { f.position.set(0, 700, 0); f.velocity.set(0, 0, 0); sw.advance(0.25); } return s.baseFight.landings[0]; });
+      if (!k?.ship.alive) throw new Error('no dropship');
+      const p = k.ship.flight.position;
+      ${FACE('{ x: p.x + 80, y: p.y + 25, z: p.z + 80 }', '{ x: p.x, y: p.y, z: p.z }')} }`;
 /** Page code: the story's first beacon and its dead gate ahead, `fired` with its column filling the picture and the far ones answering, or dark. */
 const BEACON = (fired) => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'beacon', wing: 0 } })) throw new Error('no sector');
     { const s = sw.sim, m = s.mission, p = m.place.foot, d = m.route.dir, t = s.freighters[0], quiet = () => { for (const e of s.enemies) if (!e.mount) e.alive = false; t.dmg.hull = t.dmg.hullMax; };
@@ -692,6 +698,7 @@ export const SCENES = {
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
   ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }'], ['basestalker', '{ x: w.x + 45, y: w.y + 25, z: w.z + 45 }', 'w']].map(([name, eye, at]) => [name, ATTACKED(eye, at)])), // attacked with everything built, all of it firing; and a stalker from near by
+  basedropship: COMES_DOWN,
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 

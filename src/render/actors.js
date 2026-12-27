@@ -18,6 +18,7 @@ import { flightWant } from './playership.js';
 import { openPlates, wholeWings } from '../gen/shipkit/starwake.js';
 import { raidersAhead } from './raidersahead.js';
 import { landerLook } from './landerlook.js';
+import { createLanderShields } from './landershield.js';
 import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
@@ -651,7 +652,7 @@ export function* buildActors(sim, root, shade = null) {
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
   const droneSwarm = createDroneSwarmView(sim, group, effects, { meshOf: (ship) => ships.get(ship.id)?.mesh ?? null, ripple: (pos, radius) => ordnance.ripple(pos, radius) });
   group.add(fins.object);
-  const stalkers = sim.baseFight ? createStalkerLook(group, effects) : null;
+  const stalkers = sim.baseFight ? createStalkerLook(group, effects) : null, landerShields = sim.baseFight ? createLanderShields(group) : null;
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
   group.add(turrets.object);
   /** Who built `ship`: a fusion's host, and a part's what its own host's builder is. */
@@ -822,6 +823,7 @@ export function* buildActors(sim, root, shade = null) {
         }
         if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
+        else if (ev.shield && entry?.ship.lander) effects.sparks(landerShields.struck(entry.ship, ev.pos, sim.time), true, ev.effect); // on the shell round it, not on its hull
         else if (ev.shield && entry && !entry.ship.hidden && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.plan.radius, toLocal(entry.ship.flight, ev.pos));
           effects.sparks(ev.pos, true, ev.effect);
@@ -1097,6 +1099,7 @@ export function* buildActors(sim, root, shade = null) {
       trails.draw(dt, camera.position, sim.projectiles);
       lash.draw(camera, heightPx);
       turrets.lod(camera, heightPx);
+      landerShields?.sync(ships, sim.time, camera.position);
       droneSwarm.draw(camera, heightPx);
       const p = sim.player, you = ships.get(p.id);
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
@@ -1152,6 +1155,7 @@ export function* buildActors(sim, root, shade = null) {
       organRing.dispose();
       effects.dispose();
       stalkers?.dispose();
+      landerShields?.dispose();
       root.remove(group);
       group.traverse((o) => {
         if (o.geometry) o.geometry.dispose();

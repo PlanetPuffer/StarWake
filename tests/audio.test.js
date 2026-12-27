@@ -15,7 +15,7 @@ const at = (near, side = 0) => ({ near, side, level: 1, theirs: true });
 const METHODS = [
   'resume', 'suspend', 'blaster', 'foe', 'hit', 'hitYou', 'killed', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setVolume', 'setHidden', 'sample', 'tell',
   'lockTick', 'lockTone', 'lockWarn', 'paint', 'seeker', 'penetrator', 'swarm', 'setCharge', 'beam', 'setCarbine', 'flak', 'mortar', 'pod', 'mineDrop', 'mineArm', 'emp',
-  'scatter', 'rail', 'massdriver', 'cloak', 'uncloak', 'repair', 'overdrive', 'droneLaunch', 'dropship', 'jetsTell', 'jetLeap', 'inbound', 'stand', 'snared', 'gateChime', 'arrival', 'departure', 'jumpIn', 'jumpOut', 'dropOut', 'engineStart', 'liftOff', 'intoCloud', 'setTunnel', 'heatRoar', 'pickup',
+  'scatter', 'rail', 'massdriver', 'cloak', 'uncloak', 'repair', 'overdrive', 'droneLaunch', 'dropship', 'shieldTears', 'jetsTell', 'jetLeap', 'inbound', 'stand', 'snared', 'gateChime', 'arrival', 'departure', 'jumpIn', 'jumpOut', 'dropOut', 'engineStart', 'liftOff', 'intoCloud', 'setTunnel', 'heatRoar', 'pickup',
   'broadside', 'broadsideHit', 'section', 'capitalBreaks', 'lost', 'refused', 'buy', 'fit', 'levelUp', 'shipBought', 'rankUp', 'order', 'mend', 'arm',
   'setMusic', 'setScene', 'setHurt', 'drumFill', 'endMusic', 'finish', 'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'hail',
 ];
@@ -67,6 +67,7 @@ function exercise(audio) {
     audio.breach(0, at(0));
     audio.breach(3, at(0.7));
     audio.dropship();
+    audio.shieldTears(at(0.5));
     audio.jetsTell(3.2);
     audio.jetLeap();
     audio.gateChime();

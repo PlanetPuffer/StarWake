@@ -66,7 +66,7 @@ function named(k, seed, { side = 'compact', n = 2, ace = false }) {
 }
 const HABITS = ['hunter', 'jinker', 'guardian', 'grudge', 'wingmate', 'stubborn'];
 
-const FULL = [10, 4, 1, 5, 6, 7, 8, 9]; // attacks that fill
+const FULL = [4, 1, 5, 6, 7, 9, 12, 13]; // attacks that fill
 
 /** The scenarios: a name, and `(k, seed) => sim` in the checkout `k`. */
 const SCENARIOS = [];
