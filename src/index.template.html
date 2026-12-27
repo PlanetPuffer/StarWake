@@ -1120,6 +1120,7 @@ button.card:disabled { opacity: 0.35; cursor: not-allowed; }
 .cap-told small { display: block; font-size: 13px; opacity: 0.75; }
 .cap-own { display: grid; grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr); gap: 4px 24px; align-items: center; min-height: 76px; padding: 12px 20px; border-top: 1px solid var(--accent-dim); }
 .cap-own h4 { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.35; opacity: 0.75; }
+.cap-up:only-of-type { grid-column: 2 / -1; } /* a ship with one: the row is its own */
 .cap-up { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; }
 .cap-up strong { grid-column: 1; font-size: 16px; font-weight: 600; letter-spacing: 0.04em; }
 .cap-up p { grid-column: 1; margin: 0; font-size: 14px; line-height: 1.35; }
@@ -1257,6 +1258,7 @@ body[data-mode="cityview"] #dock, body[data-mode="cityview"] #btn-sound { displa
   .cap-told .cap-buy { justify-self: start; }
   .cap-own { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 4px 16px; }
   .cap-own h4 { display: none; }
+  .cap-up:only-of-type { grid-column: 1; }
   .cap-up p { font-size: 13px; line-height: 1.25; }
   /* Shop: the sheet goes to the top of the rows as a band. */
   .dock-box[data-tab="shop"] .dock-sheet { display: none; }

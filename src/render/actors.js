@@ -847,7 +847,7 @@ export function* buildActors(sim, root, shade = null) {
         break;
       }
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
-      case 'trailShake': effects.sparks(ev.pos, true); break; // a missile loses you in the Starwake's wake
+      case 'trailShake': case 'veiled': effects.sparks(ev.pos, true); break; // a missile loses you in the Starwake's wake, or near your Hive-ark
       case 'trailMend': effects.repairSparks(ev.pos); break; // …and a friend begins to mend in it
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
       case 'arc': ordnance.leap(ev.from, ev.to, ev.owner, ev.seed); break;
