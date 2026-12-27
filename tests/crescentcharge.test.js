@@ -2,7 +2,7 @@
 // nothing to haul, and the charge its horns light for.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Group, Matrix4, Vector3 } from 'three';
 import { hullPoint } from '../src/sim/boss.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
@@ -12,6 +12,7 @@ import { PACK, PACK_TIME } from '../src/sim/crescentbrood.js';
 import { BEAM, CHARGE, beamsOf, inTheWay, stepCharge } from '../src/sim/crescentcharge.js';
 import { dodgeControls } from '../src/sim/wing.js';
 import { broadsideWarning } from '../src/ui/hud.js';
+import { createCrescentView } from '../src/render/crescentview.js';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
@@ -322,4 +323,37 @@ test('it never runs at one behind a body or another great hull, and breaks the r
   c.charge.next = 0;
   till(sim, c, 'spent', at);
   assert.ok(!rock.alive, 'it burst as the beams met it');
+});
+
+// ---------- drawn ----------
+
+test('what is drawn is where the sim burns: a beam from each peak to one point, gone soon after its run, and none from a peak shot off', () => {
+  for (const off of [0, 1]) {
+    const { sim, c } = here({ charge: 0 }), root = new Group(), seen = { rods: 0, stray: 0, wind: 0, spent: 0 };
+    const view = createCrescentView(sim, root, new Proxy({}, { get: () => () => {} }), new Vector3(1, 0, 0));
+    if (off) shootOff(sim, c.peaks[0]);
+    const at = hullPoint(c, new Vector3(-600, 30, -60), new Vector3()), beams = [], m = new Matrix4(), from = new Vector3();
+    const events = run(sim, 40, () => {
+      sim.player.flight.position.copy(at);
+      heal(sim);
+      view.sync(DT, 1, at, 'high');
+      const rods = root.getObjectByName('crescent beams'), { phase, t } = c.charge;
+      if (phase === 'wind' && rods.visible) seen.wind++;
+      if (phase === 'spent' && t > 0.5 && rods.visible) seen.spent++;
+      if (phase === 'run' && t > 0.1) {
+        seen.rods = Math.max(seen.rods, rods.visible ? rods.count : 0);
+        for (const [i, b] of beamsOf(c, beams).entries()) { rods.getMatrixAt(i, m); seen.stray = Math.max(seen.stray, from.setFromMatrixPosition(m).distanceTo(b.from)); }
+      }
+      return !(phase === 'spent' && t > 1);
+    });
+    assert.ok(of(events, 'crescentCharges').length === 1);
+    assert.equal(seen.rods, 2 - off);
+    assert.ok(seen.stray < 6, `${seen.stray} from where it burns`);
+    assert.deepEqual([seen.wind, seen.spent], [0, 0]);
+    for (const w of c.vital) shootOff(sim, w); // and it goes to pieces drawn, as it stands spent
+    run(sim, 4, () => view.sync(DT, 1, at, 'high'));
+    assert.equal(c.alive, false);
+    view.dispose();
+    assert.equal(root.getObjectByName('crescent beams'), undefined);
+  }
 });

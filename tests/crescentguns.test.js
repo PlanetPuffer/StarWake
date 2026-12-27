@@ -14,6 +14,7 @@ import { gunPoint, pivotPoint } from '../src/sim/pivots.js';
 import { dodgeControls } from '../src/sim/wing.js';
 import { SPITS_BEAR } from './curvekit.js';
 import { squadronSim } from './handskit.js';
+import { CRESCENT_PLAN } from '../src/gen/crescentplan.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 /** The Crescent alone, with nothing on its lines, neither charging nor bearing any; `quiet`: its spitters hold their fire; `wing`: so many squadmates of yours. */
@@ -102,7 +103,7 @@ test('its spitters turn on you wherever you go', () => {
   const s = spit(c, 3), shots = [];
   for (const at of [new Vector3(200, 60, -150), new Vector3(200, 60, 200)]) {
     sim.player.dmg.hull = sim.player.dmg.hullMax;
-    const events = run(sim, 5, () => { hold(sim, c, at); heal(sim); });
+    const events = run(sim, 2 * CRESCENT_PLAN.fireEvery.pdturret, () => { hold(sim, c, at); heal(sim); });
     const mine = events.filter((e) => e.type === 'shot' && e.id === s.id);
     assert.ok(mine.length >= 2, `${mine.length} shots`);
     const want = sim.player.flight.position.clone().sub(pivotPoint(s, 0, new Vector3())).normalize();

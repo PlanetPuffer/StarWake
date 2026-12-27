@@ -39,7 +39,7 @@ function aside(t, way = 1) {
   const by = c.flight.position.clone().sub(f.position), past = by.dot(ahead) < 60, go = side.clone().multiplyScalar(way * 0.86).addScaledVector(ahead, 0.5);
   f.throttle = past ? 0.1 : 1;
   sw.input.boost = !past;
-  steer(past ? its(0, 0, 120) : f.position.clone().addScaledVector(go, 300), past ? 0.06 : 0.12);
+  steer(past ? its(0, 0, 120) : f.position.clone().addScaledVector(go, 150).addScaledVector(by.clone().normalize(), 230), past ? 0.08 : 0.12);
   f.velocity.copy(go).multiplyScalar(past ? Math.max(20, f.velocity.length() * 0.97) : Math.min(150, 40 + gone * 220));
 }
 

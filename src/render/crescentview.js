@@ -254,7 +254,7 @@ export function createCrescentView(sim, root, effects, sun) {
   /** The red trail of each raider, and of each creature it bears, in its gate or just clear of it. */
   function trail(eye) {
     for (const [e, t] of trails) if (!e.alive && t.points.length === 0) trails.delete(e);
-    for (const { ship: e } of d.c.pack.born) if (!trails.has(e)) trails.set(e, { points: [], next: 0, clear: null });
+    for (const { ship: e } of d.c.pack.born) if (e.alive && !trails.has(e)) trails.set(e, { points: [], next: 0, clear: null });
     for (const e of new Set([...d.c.raiders, ...trails.keys()])) {
       let t = trails.get(e);
       if (!t) trails.set(e, (t = { points: [], next: 0, clear: null }));
