@@ -318,9 +318,8 @@ average scripted pilot, five minutes at most. "Near" is within 900 of the ship. 
 # Upgrades of its own: Shelter and Pull-back (the Compact's; designed and built 2026-12-27)
 
 Only the Meridian can have these ("Added by the owner", above). 10,000 credits each, bought once, for good, in the tab, either first.
-They belong to no part of the ship: a broken part puts neither to sleep. The Hegemony's two and the Bloom's two come later as
-entries in the same list (`src/sim/capitalstate.js` `OWN_UPGRADES`, and their words in `src/ui/capitalmodel.js`); until then those
-sides' tabs show nothing of it.
+They belong to no part of the ship: a broken part puts neither to sleep. The other sides' are entries in the same list
+(`src/sim/capitalstate.js` `OWN_UPGRADES`, and their words in `src/ui/capitalmodel.js`): the next section.
 
 **Shelter** *(Ruling)*
 - **Near** is within **500** of your capital's hull, anywhere round it. A battle's two capitals start 1,800 apart, so it reaches a
@@ -350,7 +349,52 @@ sides' tabs show nothing of it.
 - It shows as your ship's jump flash where you were and at the bay, with the jump's sound, then the landing as always, and one line in the comms.
 
 **In the tab** *(Ruling)*: under the chosen part's line, one row, **Only this ship has these**: each one's name, what it does and when,
-and its price, or `Yours`. A side with none has no row.
+and its price, or `Yours`.
+
+# Upgrades of its own: Foundry, Veil and Old codes (the Hegemony's and the Bloom's; designed and built 2026-12-27)
+
+As the Compact's: 10,000 credits each, once, for good, whatever is broken, in the same row of the tab. The Hegemony's Bolt-on armour is
+still being drawn: until it is built the Bastion's row has one, "Only the Bastion has this".
+
+**Foundry, the Bastion** *(Ruling)*
+- **When you are on the deck** the ship hands you **one item**, free. Being flung out before that (the ship falling) gives none; the opening
+  of a fleet battle, where you start aboard, is no landing and gives none.
+- **Which**: of the kinds you carry that have room, the one with the fewest left (the first in your order of two as short). With all of those
+  full and a kind slot free, any other kind, drawn as the game draws every supply drop, on a stream of its own.
+- **Full up, nothing**, and the comms say so. It is not put in your stock, as a drop you have no room for is: that would pay for landing.
+  What it did not give is there at the next landing.
+- **The next takes 90 seconds, and there are three a sector.** Land sooner, or after the third, and the comms say so. Repair and rearm hold
+  off landing over and over by costing half as much again each time; a free thing needs a clock, and an end: a free refit can empty what you
+  carry into your stock, so without one, waiting by the ship would pay for ever.
+- It comes before Rearm, which then takes one fewer from your stock. A change of ship aboard sends it to the stock with the rest you carried.
+- In squadron sectors and fleet battles alike. Ship lost, gone or its bays all broken: there is no landing, so no item.
+
+**Veil, the Hive-ark** *(Ruling)*
+- **Near** is within **500** of the ark's hull, as Shelter's. The ark lies 450 ahead as a home sector opens, so you start inside it.
+- An enemy missile after you there **loses you for good** and flies on straight: one already in the air as you come near, and one just fired,
+  before it has turned at all. They still fire, and at where you are: one can hit you if you sit still.
+- An elite that carries lock-on missiles **does not begin to lock** on you there, so it warns of none and fires none; a lock under way is lost.
+  (An elite missile frigate fires without a lock: its missile loses you as any.)
+- **Your brood too**, each creature by where it is itself.
+- **Missiles only**, whatever fires them, a boss included. Mines that hunt, shells and beams are as ever. Your own missiles, your
+  brood's and the ark's are untouched.
+- It needs the ark standing there: none as it falls or jumps out, or while still jumping in. Its maw shut changes nothing.
+- The first that loses **you** in a sector is said in the comms, with the sound of a cloak; each one, a creature's too, shows as sparks where the missile was.
+
+**Old codes, the Hive-ark** *(Ruling)*
+- **Once a sector, by itself.** A group is a wave's: some ships of one kind that come together. As one is due, a false order goes out and
+  it comes **20 seconds** later; all the groups of the wave after it wait behind it. Two groups come 1 to 2 seconds apart without.
+- **When**: as a group is due with your hull **under half**, in any wave. If you are never that low, halfway through the **last wave**: half
+  of its groups come, and you have 20 seconds with that half. (A last wave of one or two groups has no halves to speak of: then the last one of three or more.)
+- **Never on a wave's first group**: nobody is out yet, so you would wait at an empty sky, and an ambush would be none. **Never on the
+  sector's last.** Only a wave's groups count, a standing relay's extra one with them, and a rival's flight
+  comes late with the group it flies beside; not the boss, nor what comes while the boss is there.
+- **Nothing else moves**: a wave with a group still to come is not cleared, so the waves, their count, the pay and the end are as without, and
+  nothing is drawn differently.
+- **The one kind of battle the ark flies in** is a home sector a navy attacks (squadron, defence), in 85% of them. It is in no fleet battle.
+- It needs the ark standing, as Veil does. It is said in the comms, with the ticks of a radio order.
+
+**In the tab** *(Ruling)*: the Hive-ark has no parts to fix or improve yet (§7), so it shows the whole ship, its one line and this row.
 
 # Built
 
@@ -656,3 +700,40 @@ about 5 battles. A battle you are shot down in is not won. The scripted pilots n
   these two and without, mean margin +0.030 (limit 0.25), 7.0 minutes at least (limit 5.5). Both act on you alone. No band was changed.
 
 **Not checked**: either of them by a person at the keyboard; whether 10,000 feels fair; the sounds, heard one after the other.
+
+## PR 7, Foundry, Veil and Old codes (2026-12-27)
+As "Upgrades of its own: Foundry, Veil and Old codes" has it: `src/sim/capitalown.js` for what they do, `OWN_UPGRADES` for whose they are.
+
+**Rulings while building**
+- **A Bloom pilot's run holds its ark's record** as a navy's run does (`run.home`), and the save keeps what it was sold (`capitals.bloom.own`).
+  Nothing of it is ever broken, whatever is in a save or however a run ends.
+- **Sounds**: the supply's own for Foundry, a cloak for Veil's first missile, a command drone's three radio ticks for Old codes. Nothing
+  new is drawn: a missile that loses you gives the sparks one gives in the Starwake's wake.
+- **`tests/tools/homeown.mjs`** flies the ark's home sectors with and without its two; `fleetwar.mjs --own foundry` the Bastion's battles.
+
+**Measured** on GitHub, 96 flights a figure, the same seeds with and without; chance moves one by about 5. You fly on your own hull.
+
+*Foundry*, whole fleet battles for the Hegemony (`fleetwar.mjs --mortal 1 --own foundry`, sector 8):
+
+| Of 96 battles | Average: won / shot down | Weak: won / shot down |
+|---|---|---|
+| Without | 54 / 10 | 23 / 49 |
+| Foundry | 54 / 10 | 23 / 49 |
+
+*Veil and Old codes*, home sectors with the ark (`homeown.mjs`, sectors 5, 8 and 12, either navy, one creature), as the ark is in no fleet battle.
+"Stays near" is a pilot who turns back once 600 off the ark. What is not cleared or shot down was still flying after 7 minutes.
+
+| Of 96: cleared / shot down (hull and shield lost a minute) | Average | Average, stays near | Weak | Weak, stays near |
+|---|---|---|---|---|
+| Neither | 51 / 28 (244) | 50 / 36 (271) | 23 / 58 (293) | 15 / 58 (288) |
+| Veil | 52 / 26 (229) | 58 / 24 (233) | 24 / 57 (282) | 18 / 50 (259) |
+| Old codes | 52 / 29 (237) | 47 / 40 (264) | 23 / 55 (290) | 18 / 57 (283) |
+| Both | 52 / 27 (223) | 55 / 28 (228) | 22 / 55 (278) | 21 / 50 (257) |
+
+- **Foundry is worth nothing to these pilots**: the same battles to the last figure. They never land and use no items.
+- **Veil pays for staying near**: 16 to 18 missiles lose you a flight and a tenth to a seventh less damage; roaming, 5 to 7 and a twentieth less.
+- **Old codes win these pilots nothing** beyond chance, and 1 to 3 in 100 less damage. The order goes out in half to three quarters of the
+  flights, 2 to 3 minutes in; they only fly on through the 20 seconds, where a person can land, mend or finish the half that came.
+- No band or limit was changed. Without them bought, 115 of 115 scenarios of `simtrace` are the same to the last bit.
+
+**Not checked**: any of the three by a person at the keyboard; whether 10,000 feels fair for each; the sounds, heard in a fight.

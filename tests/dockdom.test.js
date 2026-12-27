@@ -872,7 +872,7 @@ test('the Capital tab names the ship and its four parts; the chosen one says wha
   all('.cap-part')[1].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-pressed')), ['false', 'true', 'false', 'false']);
   assert.equal(told().textContent, 'DefencesTwo shield plates stand out beside it and stop enemy fire until they break.Improve 5,000');
-  assert.equal(all('.cap-buy').length, 1);
+  assert.equal(all('.cap-buy').length, 2, 'and the one only it has');
   all('.cap-part')[3].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-describedby')), [null, null, null, told().querySelector('p').id], 'its line is not read out with it');
 });
@@ -898,7 +898,7 @@ test('a broken part is fixed for its price from the line under the ship, and kee
 test('Fix all fixes everything at once', () => {
   const { q, all, states, credits } = openCapital({ side: 'hegemony', broken: ['engines', 'decks'] });
   q('.cap-buy.all').click();
-  assert.deepEqual([credits(), all('.cap-buy').length, q('.cap-buy').textContent], [3400, 1, 'Improve 5,000']);
+  assert.deepEqual([credits(), all('.cap-buy').length, q('.cap-buy').textContent], [3400, 2, 'Improve 5,000']);
   assert.ok(states().every((s) => s.endsWith('Whole')));
 });
 
@@ -915,12 +915,12 @@ test('an improvement is bought from the line under the ship, fills a bar and kee
   const won = openCapital({ side: 'hegemony', credits: 10000, levels: { engines: 2 }, won: 1 });
   won.all('.cap-part')[2].click();
   won.q('.cap-buy').click();
-  assert.deepEqual([won.credits(), won.states()[2], won.all('.cap-buy').length], [0, 'EnginesFinished', 0]);
+  assert.deepEqual([won.credits(), won.states()[2], won.told().querySelector('.cap-buy')], [0, 'EnginesFinished', null]);
   const short = openCapital({ credits: 4000 });
   assert.deepEqual([short.q('.cap-buy').getAttribute('aria-disabled'), short.q('.cap-buy').title], ['true', 'Not enough credits']);
 });
 
-test('the upgrades only this ship has: a row of their own, each with its words and price, bought once and then yours; no row for the other sides', () => {
+test('the upgrades only this ship has: a row of their own, each with its words and price, bought once and then yours; the other sides have their own', () => {
   const { q, all, credits, told, fixed } = openCapital({ credits: 15000 }), row = () => all('.cap-up').map((b) => b.textContent);
   assert.equal(q('.cap-own').querySelector('h4').textContent, 'Only the Meridian has these');
   const says = ['ShelterNear the ship your shield comes back twice as fast.', 'Pull-backOnce a sector, as you would be shot down, it pulls you into a working bay with little hull left.'];
@@ -932,7 +932,14 @@ test('the upgrades only this ship has: a row of their own, each with its words a
   assert.equal(told().textContent, line, 'the part chosen stays');
   q('.cap-up.shelter').querySelector('.cap-buy').click();
   assert.deepEqual([credits(), fixed], [5000, ['refused']], 'short of it');
-  for (const side of ['hegemony', 'bloom']) assert.equal(openCapital({ side }).q('.cap-own'), null, side);
+  const bastion = openCapital({ side: 'hegemony' });
+  assert.equal(bastion.q('.cap-own').querySelector('h4').textContent, 'Only the Bastion has this');
+  assert.equal(bastion.all('.cap-up').length, 1);
+  const ark = openCapital({ side: 'bloom', credits: 10000 });
+  assert.equal(ark.q('.cap-own').querySelector('h4').textContent, 'Only the Hive-ark has these');
+  ark.q('.cap-up.veil').querySelector('.cap-buy').click();
+  assert.deepEqual([ark.credits(), ark.all('.cap-yours').length], [0, 1]);
+  assert.equal(document.activeElement.id, 'dock-tab-capital', 'it has no part to take the focus');
 });
 
 test("with no side the tab offers one; the Bloom's ark needs nothing; mid-run the tab is closed", () => {
