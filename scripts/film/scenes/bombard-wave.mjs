@@ -32,8 +32,14 @@ export function over(ship, off = [22, 7, 8], ahead = 0.3) {
   return [ship.clone().addScaledVector(out, -off[0]).addScaledVector(right, off[2]).add(v(0, off[1], 0)), ship.clone().addScaledVector(way, ahead)];
 }
 export const breech = () => c.parts.find((p) => p.role === 'breech');
-/** Where the squadmate its shot is for is. */
-const mate = () => sim.wing[0].flight.position;
+let start, way;
+/** The squadmate, before its muzzle, `far` along a straight way across it. */
+function across(far) {
+  const { position, velocity, quaternion } = sim.wing[0].flight;
+  position.copy(start).addScaledVector(way, far);
+  velocity.copy(way).multiplyScalar(14);
+  quaternion.setFromUnitVectors(v(0, 0, -1), way);
+}
 /** To the start of a shot, its breech just open. */
 const opens = (into = 0.2) => { c.wait = Math.min(c.wait, 7); frames(12, () => c.volley && c.volley.t > into); };
 /** The last seconds: what still holds it nearly gone, your shots the end of it. */
@@ -52,7 +58,7 @@ export function SCENES() {
       eye: (u) => its(-300 + 120 * u, 90 - 20 * u, -330 + 90 * u), at: () => its(0, 0, 0),
     },
     lane: {
-      seconds: 8, words: 'Its lane follows you, then lies still, then the shot',
+      seconds: 8, rigid: true, words: 'Its lane follows you, then lies still, then the shot',
       set() { stage('bombard', 6, { quiet: true }); put([-160, 60, -430], its(300, 60, -430), 40); opens(1); seen = over(f.position, [36, 14, 20]); },
       fly() {
         clear();
@@ -81,16 +87,18 @@ export function SCENES() {
       fly(u) { clear(); f.throttle = 0; steer(breech().flight.position.clone(), 0.12); sw.input.fire = u > 0.12 && c.volley?.shells[0].state === 'laid'; },
     },
     mate: {
-      seconds: 8, words: 'It shells your squadmates too',
+      seconds: 8, rigid: true, words: 'It shells your squadmates too',
       set() {
-        stage('bombard', 6, { wing: 3 });
+        stage('bombard', 6, { wing: 1 });
         f.position.copy(its(1500, 300, 900));
-        sim.wing.forEach((w, i) => w.flight.position.copy(its(-40 + 60 * i, 40, -380)));
+        start = its(-70, 20, -520);
+        way = its(70, 20, -520).sub(start).normalize();
+        across(0);
         opens(0.5);
-        c.volley.foe = sim.wing[0]; // one time in four it would choose one
+        c.volley.foe = sim.wing[0]; // one time in four it chooses one itself
       },
-      fly() { clear(); f.throttle = 0; },
-      eye: () => over(mate())[0], at: () => over(mate())[1],
+      fly(u) { clear(); f.throttle = 0; across(u * 8 * 14); },
+      eye: () => over(sim.wing[0].flight.position, [26, 8, 9])[0], at: () => over(sim.wing[0].flight.position)[1],
     },
     down: DOWN('bombard', [-330, 110, -120]),
   };

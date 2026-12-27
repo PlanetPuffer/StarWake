@@ -11,7 +11,7 @@ const guard = (...at) => { ships = at.flatMap(([role, ...p]) => sim.spawnGroup(r
 const lines = () => sim.lines.filter((s) => c.lamps.some((l) => l.part === s.ship));
 
 export function SCENES() {
-  let turned = 0;
+  let turned = 0, burnt = 0, was = false; // seconds you still turn; the lines burnt out, and whether one was up
   return {
     comes: {
       seconds: 7, words: 'The Vigil leads their last wave',
@@ -30,15 +30,18 @@ export function SCENES() {
       fly() { clear(ships); if (ships[0].alive) engage(ships[0]); else { sw.input.fire = false; steer(its(0, 0, 0), 0.05); } },
     },
     burn: {
-      seconds: 8, words: 'A lamp with nobody to cover burns you: turn as its line lies still',
-      set() { stage('vigil', 7, { quiet: true }); put([-300, 90, -260], its(0, 0, 0), 60); frames(4, () => lines().length); turned = 0; },
-      fly() {
+      seconds: 9, rigid: true, words: 'A lamp with nobody to cover burns you: turn as its line lies still',
+      set() { stage('vigil', 7, { quiet: true }); put([-300, 90, -260], its(0, 0, 0), 12); f.throttle = 0.15; frames(4, () => lines().length); burnt = 0; was = false; turned = 0; },
+      fly() { // the first line finds you flying on, the ones after turning out of it
         clear();
-        if (lines().some((s) => s.phase === 'hold')) turned = 0.6; else turned -= 1 / 60;
-        f.throttle = 0.7;
-        steer(turned > 0 ? f.position.clone().add(v(1, 0.6, 0).applyQuaternion(f.quaternion).multiplyScalar(500)) : its(0, 0, 0), turned > 0 ? 0.08 : 0.03);
+        const on = lines().length > 0;
+        if (was && !on) burnt++;
+        was = on;
+        if (burnt && lines().some((s) => s.phase === 'hold')) turned = 0.7; else turned -= 1 / 60;
+        f.throttle = turned > 0 ? 1 : 0.15;
+        steer(turned > 0 ? f.position.clone().add(v(1, 0.6, 0).applyQuaternion(f.quaternion).multiplyScalar(500)) : its(0, 0, 0), turned > 0 ? 0.09 : 0.03);
       },
-      eye: () => over(f.position)[0], at: () => over(f.position)[1],
+      eye: () => over(f.position, [15, 5, 5])[0], at: () => over(f.position)[1],
     },
     mate: {
       seconds: 8, words: 'It burns your squadmates too',
