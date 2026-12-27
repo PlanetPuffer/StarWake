@@ -4,7 +4,7 @@
 // ribbed vaults and an armoured tower, the Compact's low smooth shells and a slim one, the rogues' patched halls and a scaffold.
 // `drawField` is it whole; `drawFalls` is it as it goes: what stands and what is left of it, each of its pieces changing over at its own burst.
 import { DECK, MIDDLE, RESERVE, RUNWAY, SHED, SHEDS, TANKS, TOWER } from '../airfieldplan.js';
-import { ONE, TAU, block, door, eased, faces, footing, hatch, hoop, into, lamp, loft, ngon, part, pipe, plate, rect, run, rungs, slab, solid, stack, stand } from './groundparts.js';
+import { ONE, TAU, block, door, eased, faces, footing, hatch, hoop, into, lamp, ngon, part, pipe, plate, rect, run, rungs, slab, solid, stack, stand } from './groundparts.js';
 
 export const FIELD_UNIT = 5;
 const u = (v) => v / FIELD_UNIT;
@@ -137,14 +137,21 @@ const plateOn = (k, at, size, paint) => block(k, size, at, { paint });
 function within(k) {
   const x = REAR + 0.4, y = Y;
   block(k, [0.16, 2.3, 2 * WIDE - 0.7], [x - 0.1, y, 0], { paint: 'dark' });
-  for (const h of [0.55, 1.15, 1.75]) lamp(k, [0.08, 0.09, 3.4], [x + 0.02, y + h, 0], h > 1 ? 'fire' : 'lamp');
+  for (const h of [0.3, 0.8, 1.7]) lamp(k, [0.08, 0.12, 4.2], [x + 0.02, y + h, 0], h > 1 ? 'fire' : 'lamp');
   for (const s of [-1, 1]) {
     block(k, [3.2, 0.8, 0.34], [(x + MOUTH) / 2 + 0.2, y, s * 2.32], { paint: 'patch' });
     lamp(k, [3.0, 0.08, 0.06], [(x + MOUTH) / 2 + 0.2, y + 1.35, s * 2.62]);
   }
   pipe(k, [MOUTH - 1.5, y + 2.2, -2.2], [MOUTH - 1.5, y + 2.2, 2.2], 0.08, { paint: 'metal', ends: [false, false] });
   block(k, [0.34, 0.3, 0.4], [MOUTH - 1.5, y + 1.9, 0.9], { paint: 'accent' });
-  laid(k, [REAR + 0.5, MOUTH + 0.1], [-1.9, 1.9], 'patch', 0.02);
+  laid(k, [REAR + 0.5, MOUTH + 0.1], [-2.2, 2.2], 'dark', 0.02);
+  for (const s of [-1, 1]) laid(k, [REAR + 0.5, MOUTH + 0.3], [s * 1.7 - 0.06, s * 1.7 + 0.06], 'accent', 0.035);
+  // The next one, being worked on: its nose to the mouth, on a cradle (it stands there while the door is not shut: the field has some left).
+  const nx = x + 1.05;
+  block(k, [0.7, 0.24, 0.3], [nx - 0.1, y, 0], { paint: 'metal' });
+  solid(k, [[nx - 0.75, 0.2], [nx - 0.1, 0.24], [nx + 0.75, 0.06]].map(([px, r]) => ngon(6, r).map(([a, b]) => [px, y + 0.42 - b * 0.8, a])), { paint: 'patch', ends: ['fire', 'accent'] });
+  block(k, [0.62, 0.07, 1.9], [nx - 0.3, y + 0.38, 0], { paint: 'body' });
+  for (const s of [-1, 1]) block(k, [0.7, 0.16, 0.08], [nx - 0.32, y + 0.34, s * 0.94], { paint: 'accent' });
 }
 /** One shed whole, at z = 0, but for its door. */
 function shed(k, side, i) {

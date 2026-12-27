@@ -23,9 +23,9 @@ export const fieldHull = () => seated(STANDING, SKIN);
 
 /** What bursts as it goes, in turn: seconds after, where in its frame and how big. */
 const BURSTS = Object.freeze([
-  [0, [SHED.mouth - 8, DECK + 8, SHEDS[1]], 6], [0.35, [TANKS[0][0], DECK + 6, TANKS[0][1]], 4.5], [0.6, [TANKS[1][0], DECK + 6, TANKS[1][1]], 5],
-  [0.95, [SHED.mouth - 10, DECK + 8, SHEDS[0]], 7], [1.4, [RUNWAY.x, DECK + 3, RUNWAY.foot], 3.5], [1.7, [SHED.mouth - 10, DECK + 9, SHEDS[2]], 7],
-  [2.2, [TOWER.x, DECK + 24, TOWER.z], 4], [2.6, [RUNWAY.x, DECK + 3, 40], 4], [3.1, [SHED.mouth - 14, DECK + 6, SHEDS[1]], 5],
+  [0, [SHED.mouth - 8, DECK + 8, SHEDS[1]], 2.6], [0.35, [TANKS[0][0], DECK + 6, TANKS[0][1]], 2.2], [0.6, [TANKS[1][0], DECK + 6, TANKS[1][1]], 2.6],
+  [0.95, [SHED.mouth - 10, DECK + 8, SHEDS[0]], 3.2], [1.4, [RUNWAY.x, DECK + 3, RUNWAY.foot], 1.8], [1.7, [SHED.mouth - 10, DECK + 9, SHEDS[2]], 3.4],
+  [2.2, [TOWER.x, DECK + 24, TOWER.z], 2.4], [2.6, [RUNWAY.x, DECK + 3, 40], 2], [3.1, [SHED.mouth - 14, DECK + 6, SHEDS[1]], 2.6],
 ].map(Object.freeze));
 
 /**

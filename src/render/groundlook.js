@@ -73,6 +73,7 @@ const LIGHTS = {
   smokegun: { charge: (l) => l, fire: (l, charge) => 0.4 + 2.2 * charge, vein: () => 0.7 }, // the lights on its bombs, and its barrel warm inside before it fires
   pointdef: { vein: (l) => 0.8 + 3 * l },
   airfield: { lamp: () => 1.5, fire: (l, charge, time) => 1.5 + 0.12 * Math.sin(time * 7), vein: () => 1.6 },
+  fallen: { lamp: () => 0.12, fire: (l, charge, time) => 1.6 + 0.5 * Math.sin(time * 5) * Math.sin(time * 7.3), vein: () => 0 }, // (its power gone)
   radar: { lamp: (l) => 0.5 + 2 * l },
   generator: { vein: (l) => 2.4 + 3 * l },
   bowl: { vein: (l) => 2.4 + 3 * l },
@@ -98,7 +99,7 @@ function vehicleLook(palette, def) {
 /** How defence `id` is seen in `palette`: what playership.js asks of it beside what it asks of any kit ship. */
 export function groundLook(palette, id) {
   if (GROUND[id].vehicle) return vehicleLook(palette, GROUND[id]);
-  const def = GROUND[id], lights = def.bloom ? creatureLights(def) : LIGHTS[def.field ? 'airfield' : id] ?? {}, paints = def.bloom ? bloomPaints() : groundPaints(palette, id);
+  const def = GROUND[id], lights = def.bloom ? creatureLights(def) : LIGHTS[def.field ? (id.endsWith('falls') ? 'fallen' : 'airfield') : id] ?? {}, paints = def.bloom ? bloomPaints() : groundPaints(palette, id);
   return {
     paints,
     /** A version of it as built (kitship.js assembleKitShip): lit to be seen, its charge's plates dark. */
