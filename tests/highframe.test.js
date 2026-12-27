@@ -65,11 +65,13 @@ test('its buffers hold 4 bytes a pixel, and the scene\'s an alpha only while a f
 });
 
 test('what is written there is the nearest step to it, never the one under: a light a hair over what glows still glows', () => {
-  const NEAREST = /uintBitsToFloat\( floatBitsToUint\( gl_FragColor\.rgb \) \+ uvec3\( 0x10000u, 0x10000u, 0x20000u \) \);/;
-  assert.match(THREE.ShaderChunk.colorspace_fragment, new RegExp(`#ifndef TONE_MAPPING\\s+gl_FragColor\\.rgb = ${NEAREST.source}\\s+#endif`), 'what is drawn in the scene, and nothing tone mapped');
+  const nearest = (rgb) => `uintBitsToFloat( floatBitsToUint( ${rgb} ) + uvec3( 0x10000u, 0x10000u, 0x20000u ) )`;
+  const { colorspace_pars_fragment: chunk, colorspace_fragment } = THREE.ShaderChunk, linear = chunk.indexOf('LinearTransferOETF'), other = chunk.indexOf('sRGBTransfer');
+  assert.ok(chunk.slice(linear, other).includes(nearest('value.rgb')), 'what is drawn in the scene, whose colours are linear');
+  assert.ok(!(chunk.slice(other) + colorspace_fragment).includes('floatBitsToUint'), 'and nothing drawn in the screen\'s own: Low, a preview');
   const quads = drawn().draws.map((d) => d.material).filter(Boolean);
-  for (const m of quads.slice(0, -1)) assert.match(m.fragmentShader, new RegExp(`${NEAREST.source}\\s*\\}$`), 'the last thing each of the bloom\'s does');
-  assert.doesNotMatch(quads.at(-1).fragmentShader, NEAREST, 'the canvas has steps of its own');
+  for (const m of quads.slice(0, -1)) assert.ok(m.fragmentShader.trimEnd().endsWith(`gl_FragColor.rgb = ${nearest('gl_FragColor.rgb')};\n}`), 'the last thing each of the bloom\'s does');
+  assert.ok(!quads.at(-1).fragmentShader.includes('floatBitsToUint'), 'the canvas has steps of its own');
 });
 
 test('the light is added as strongly as three\'s own composite weighs it', () => {

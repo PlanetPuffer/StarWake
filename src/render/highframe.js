@@ -5,22 +5,24 @@ import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-// Three eighths of a High frame's time on a MacBook goes on moving its buffers about, not on what is drawn in them (`node
+// Three eighths of a High frame's time on a MacBook went on moving its buffers about, not on what is drawn in them (`node
 // tests/tools/framesplit.mjs`), so they hold 4 bytes a pixel, not the 8 of half floats: as wide a range, no alpha, and
-// steps of a 64th (blue a 32nd), under what the screen's own 255 can show.
+// steps of a 64th (blue a 32nd), at most one or two of the screen's own 255.
 const SMALL = { format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' }, WHOLE = { format: THREE.RGBAFormat, internalFormat: null };
 
 // The GPU cuts a number down to the step under it as it writes one. Half a step more first (6 bits are kept, of blue 5, of
 // a float's 23) makes that the nearest: cut down, your base's rails fell under what glows, and light lost a tenth on its
 // way through the bloom. Zero stays zero.
-const NEAREST = 'gl_FragColor.rgb = uintBitsToFloat( floatBitsToUint( gl_FragColor.rgb ) + uvec3( 0x10000u, 0x10000u, 0x20000u ) );';
-// Nothing is tone mapped as it is drawn into this frame, and whatever is drawn anywhere else is.
-THREE.ShaderChunk.colorspace_fragment += `\n#ifndef TONE_MAPPING\n\t${NEAREST}\n#endif`;
+const toNearest = (rgb) => `uintBitsToFloat( floatBitsToUint( ${rgb} ) + uvec3( 0x10000u, 0x10000u, 0x20000u ) )`;
+// What the scene is drawn with ends in three's change to its target's colours (colorspace_fragment), and only this frame's
+// are linear: Low's, the canvas's and the previews' are the screen's. The glows that leave it out are cut down: too little to see.
+THREE.ShaderChunk.colorspace_pars_fragment = patch(THREE.ShaderChunk.colorspace_pars_fragment,
+  'vec4 LinearTransferOETF( in vec4 value ) {\n\treturn value;', `vec4 LinearTransferOETF( in vec4 value ) {\n\treturn vec4( ${toNearest('value.rgb')}, value.a );`, 'colour space');
 
 /** `material`, a whole screen's, writing the nearest step. */
 function nearest(material) {
   const end = material.fragmentShader.lastIndexOf('}');
-  material.fragmentShader = `${material.fragmentShader.slice(0, end)}\t${NEAREST}\n}`;
+  material.fragmentShader = `${material.fragmentShader.slice(0, end)}\tgl_FragColor.rgb = ${toNearest('gl_FragColor.rgb')};\n}`;
   return material;
 }
 
@@ -29,7 +31,7 @@ export const BLOOM_THRESHOLD = 0.72;
 
 /** `source` with `anchor` replaced by `text`; throws when it is missing, so a three upgrade fails loudly. */
 function patch(source, anchor, text, what) {
-  if (!source.includes(anchor)) throw new Error(`three's ${what} no longer reads its texel as expected`);
+  if (!source.includes(anchor)) throw new Error(`three's ${what} no longer reads as expected`);
   return source.replace(anchor, text);
 }
 

@@ -1,9 +1,9 @@
 // Where the GPU time of a High frame goes, and what a lever would save of it, scene by scene: `node
 // tests/tools/framesplit.mjs --scenes space,battle`. The built game stands in a scene (gamepage.mjs's, as gpuframe.mjs draws
-// it) and one frame of it is drawn over and over, whole and with one thing left out or changed (WAYS), in turn in the same
+// it) and one frame of it is drawn over and over, whole and with one thing left out or changed (S.ways below), in turn in the same
 // page, so a busy machine slows them all alike. Prints the milliseconds of the whole frame and what each way takes off it.
 //
-//   --scenes a,b   the scenes (default the six below)     --ways a,b     only these ways (--list names them)
+//   --scenes a,b   the scenes (default the six below)     --ways a,b     only these of its ways (default all)
 //   --rounds N     rounds, in turn (default 7)            --frames N     frames a reading (default 12)
 //   --ratio N      device pixel ratio (default 2)         --size WxH     the window (default 1728x1000)
 //   --shots dir    also save the frame each way, as PNGs
