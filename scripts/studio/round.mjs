@@ -37,6 +37,7 @@
 //     scenes: [{ words: ['Boost', 'its plates lift in turn'], model: 'starwake', eye: [[0, 5, 22], [4, 5, 21]], look: [0, 0, 0], fov: 60, keys: [[0, {…}], [1.2, {…}]], seconds: 3 }],
 //   };
 //
+// A shot may name its own `place` ('space' or a biome) where it is not the round's: they are drawn a place at a time.
 // `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two); `things` ([{ model, at }])
 // in place of `model` stands several, at one scale (a scene's may fly instead of `at`: `path`, [[second, place, { yaw, pitch, roll }], ...], there only from its first second to its last); `keys` are the states it moves through, by the second. What a model's `load`
 // gives rides in it here too. A shot's `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in that one's drawing. `blasts` ([[second, place, size]]) are the game's own explosions; its `bolts`, `rings` and `effects`
@@ -110,7 +111,7 @@ export function laidOut({ rows }, models = []) {
   for (const { title, height, shots } of rows) {
     if (title) y += HEAD;
     const w = Math.floor((WIDTH - GAP * (shots.length - 1)) / shots.length);
-    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1, lights: s.lights ?? [], bolts: s.bolts ?? [], rings: s.rings ?? [], effects: s.effects ?? [], fresh: true } }));
+    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1, lights: s.lights ?? [], bolts: s.bolts ?? [], rings: s.rings ?? [], effects: s.effects ?? [], fresh: true, ...(s.place && { place: s.place }) } }));
     y += height + GAP;
   }
   return { cells, height: y };
@@ -209,20 +210,23 @@ async function main([file, out, flag]) {
   if (flag && (ROUND.rows || flag === '--stills') && !ROUND.scenes) throw new Error(`${file} has rows but no scenes to film`);
   const cairn = ROUND.place === 'cairn';
   const names = ROUND.rows ? [] : [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model), ...ROUND.choices.flatMap((c) => c.models.flatMap((m) => posesFor(design, m.model).flatMap((p) => p.model ?? [])))])];
+  let at = null, stage = null; // where the stage now is, and the studio it is in
+  const goTo = (studio, place) => (place === 'space' ? studio.sky(...(ROUND.sky ?? ['blue', 1.0])) : studio.ground(place));
   // A Chrome that stalls or crashes is ended and the picture drawn again in a fresh one (scripts/chrome.mjs).
   const camera = keeper(async (browser) => {
     const studio = await openStudio(file, { size: [1280, 720], ratio: 2, extra: fileURLToPath(new URL('yard.js', import.meta.url)), dock: cairn, browser });
     const { tab } = studio;
     await tab.evaluate(() => { if (starwake.gfx.quality !== 'high') starwake.gfx.setQuality('high'); });
     if (cairn) { await tab.waitForFunction(() => starwake.landWhole, null, { timeout: 90000 }); await tab.evaluate(() => yard.onCairn()); }
-    else if (ROUND.place === 'space') await studio.sky(...(ROUND.sky ?? ['blue', 1.0]));
     else {
-      await studio.ground(ROUND.place);
-      if (names.length) await tab.evaluate((names) => { // ground wide enough for a great one
+      await goTo(studio, ROUND.place);
+      if (names.length && ROUND.place !== 'space') await tab.evaluate((names) => { // ground wide enough for a great one
         const wide = (n) => { const { x, z } = yard.size(n); return x + z; }, widest = names.reduce((a, b) => (wide(b) > wide(a) ? b : a));
         if (yard.size(widest).x > 100) yard.land(widest);
       }, names);
     }
+    at = ROUND.place;
+    stage = studio;
     return tab;
   });
   let writer = null, part = null;
@@ -231,10 +235,14 @@ async function main([file, out, flag]) {
   try {
     const [yaw, sizes] = await camera.use('the models', (tab) => within(LIMIT.set, 'the models to be measured',
       tab.evaluate((names) => [yard.yaw(), Object.fromEntries(names.map((n) => [n, yard.size(n)]))], names)));
-    const draw = (shot, size) => camera.use(shot.things[0].name, (tab) => within(LIMIT.frame, 'a picture', tab.evaluate(([shot, size]) => yard.shot(shot, size), [shot, size])));
+    const draw = ({ place = ROUND.place, ...shot }, size) => camera.use(shot.things[0].name, async (tab) => {
+      if (place !== at) { await within(LIMIT.set, 'the next place', goTo(stage, place)); at = place; }
+      return within(LIMIT.frame, 'a picture', tab.evaluate(([shot, size]) => yard.shot(shot, size), [shot, size]));
+    });
 
     const stills = flag === '--stills', { cells, height } = stills ? stillsOf(ROUND, MODELS) : ROUND.rows ? laidOut(ROUND, MODELS) : layout(design, sizes, yaw), sheet = join(dir, `${title}${stills ? '-stills' : ''}.jpg`);
-    for (const cell of cells) if (cell.shot) cell.url = await draw(cell.shot, [cell.w, cell.h]);
+    const where = (cell) => cell.shot?.place ?? ROUND.place, places = [...new Set([ROUND.place, ...cells.map(where)])];
+    for (const place of places) for (const cell of cells) if (cell.shot && where(cell) === place) cell.url = await draw(cell.shot, [cell.w, cell.h]);
     const size = await camera.use('the sheet', (_, browser) => within(LIMIT.sheet, 'the sheet to be drawn', writeSheet(browser, sheet, [WIDTH, height], cells.map(({ shot, ...cell }) => cell), MOST)));
     console.log(`${sheet}  (${WIDTH}x${height}, ${(size / 1e6).toFixed(2)} MB, took ${Math.round((Date.now() - started) / 1000)} s)`);
 
