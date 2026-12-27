@@ -201,6 +201,7 @@ test('a surface is laid out anew by a plan, the ground, its sites, or a line of 
   for (const f of ['src/gen/airfieldplan.js', 'src/gen/diverplan.js', 'src/gen/terrain.js', 'src/gen/sites.js']) assert.equal(lays(f), true, f);
   assert.equal(lays('src/sim/world.js', '  const plan = planAirfield(terrain, seed);'), true);
   assert.equal(lays('src/sim/world.js', '  for (const s of sites) keepOff(s);'), true);
+  for (const line of ['planConvoyDistricts(t, seed)', 'createBaseTerrain()', 'clearings.push(...districtClear(d))']) assert.equal(lays('src/sim/world.js', line), true, line);
   assert.equal(lays('src/sim/world.js', '  player.hull -= damage;'), false);
   assert.equal(lays('src/sim/world.js', '  // what planSites leaves'), false);
   assert.equal(lays('src/sim/ai.js', '  planSites(a);'), false);
@@ -213,6 +214,7 @@ test('a test makes a surface by its own words or through a helper, however many 
     'tests/kit2.js': "import { fight } from './kit.js';\nexport function twice() { return [fight(1), fight(2)]; }\n",
     'tests/own.test.js': "const t = createTerrain(planSurface(1, 'rocky'));\n",
     'tests/short.test.js': 'createSim({ seed, surface, sector });\n',
+    'tests/show.test.js': "stageShow({ id: 'walkercore' });\n",
     'tests/down.test.js': "createSim({ sector: { planet: true, stage: 'space' } });\n",
     'tests/kit.test.js': "import { fight } from './kit.js';\nfight(3);\n",
     'tests/deep.test.js': "import { twice } from './kit2.js';\ntwice();\n",
@@ -220,7 +222,7 @@ test('a test makes a surface by its own words or through a helper, however many 
     'tests/belt.test.js': "import { belt } from './kit.js';\nbelt();\n",
     'tests/said.test.js': "// on a surface: { nothing }\nassert.equal(pay({ surface: sim.bonus }), 1);\nopenStructures(surface, 'silo');\n",
   };
-  assert.deepEqual(surfaceTests(sources), ['all', 'deep', 'down', 'kit', 'own', 'short'].map((n) => `tests/${n}.test.js`));
+  assert.deepEqual(surfaceTests(sources), ['all', 'deep', 'down', 'kit', 'own', 'short', 'show'].map((n) => `tests/${n}.test.js`));
 });
 
 test('every test that makes a surface is run, before the others and past the time, the slow ones only named', async () => {

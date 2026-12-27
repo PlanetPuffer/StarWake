@@ -115,14 +115,14 @@ const RELATED_SECONDS = 40;
 
 /** The files under src/gen that lay out a planet's surface, and what a line of world.js that places something there names. */
 const LAYOUT = /^src\/gen\/(\w*plan|terrain|sites|convoys|ruins|landmarks|districts|overlays|props|walkerpath|diverloop)\.js$/;
-const PLACES = /\bplan(Surface|Sites|ConvoySites|Airfield|FieldSites|Beat|Loop|Landmark|Ruins|Hazards)\b|\b(createTerrain|createProps|surfacePlan|siting|sites|structures)\b/;
+const PLACES = /\bplan(Surface|Sites|ConvoySites|ConvoyDistricts|Airfield|FieldSites|Beat|Loop|Landmark|Ruins|Hazards)\b|\b(createTerrain|createBaseTerrain|createProps|districtClear|surfacePlan|siting|sites|structures)\b/;
 const COMMENT = /^\s*(\/\/|\/?\*|$)/;
 
 /** Whether the `changes` (see parseDiff) change how a planet's surface is laid out. */
 export const laysOutSurface = (changes) => changes.some((c) => !COMMENT.test(c.text) && (LAYOUT.test(c.file) || (c.file === 'src/sim/world.js' && PLACES.test(c.text))));
 
 /** What source that makes a planet's surface says: a sim asked for one (or a run's planet leg), or its ground built. */
-const MAKES = /\bsurface\s*:\s*(\{|\w+\s*[?&|,}])|[{,]\s*surface\s*[,}]|\bstage:\s*'surface'|\bplanet:\s*true|\bcreate\w*Terrain\(|\bplanSurface\(|\bbuildBase\(/;
+const MAKES = /\bsurface\s*:\s*(\{|\w+\s*[?&|,}])|[{,]\s*surface\s*[,}]|\bstage:\s*'surface'|\bplanet:\s*true|\bcreate\w*Terrain\(|\bplanSurface\(|\bbuildBase\(|\bstageShow\b/;
 const bare = (source) => source.replace(/^\s*(\/\/|\/?\*).*$|\s\/\/ .*$/gm, '');
 const says = (text, word) => new RegExp(`(?<![\\w$.])${word.replace(/[.$]/g, '\\$&')}(?![\\w$])`).test(text);
 

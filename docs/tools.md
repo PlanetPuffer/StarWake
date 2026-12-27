@@ -360,7 +360,8 @@ whole. Each tool's own header says more.
 - `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that
   a test walks), the eight most telling, run on GitHub and waited for: before a landing. Without `--slow` they are only named.
   A PR that lays a planet's surface out anew runs every test file that makes one (`surfaceTests`, found by what they build): the
-  quick ones here (some 140, seven minutes), the slow ones all under `--slow` (some 37, two machine hours, four at a time).
+  quick ones here (some 130 to 140, eight minutes), the slow ones all under `--slow` (some 40 to 50, up to four or five machine
+  hours, four at a time: an hour or more of waiting). Its timing tests are named, to run here.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
 - `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's machines (`scripts/test-times.json`, and

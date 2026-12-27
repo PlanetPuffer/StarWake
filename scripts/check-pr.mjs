@@ -124,7 +124,8 @@ try {
 const first = telling.slice(0, TELLING);
 const far = [...new Set([...grounds, ...first.map((t) => t.file)])].filter((f) => !runsAlone(f)); // a timing test times the machine it is on: not on GitHub
 let bears = [
-  ...named('makes a surface, too slow for here (--slow runs all of them)', grounds),
+  ...named('makes a surface, too slow for here (--slow runs all of them)', grounds.filter((f) => !runsAlone(f))),
+  ...named('makes a surface, timing: run it here, npm run t', grounds.filter(runsAlone)),
   ...first.filter((t) => !grounds.includes(t.file)).map((t) => `${t.file.slice(6, -8)} (${runsAlone(t.file) ? 'timing: run it here, npm run t' : t.seconds ? `${t.seconds} s` : 'new'}): ${t.why}`),
   ...(telling.length > first.length ? [`and ${telling.length - first.length} more that read a changed name`] : []),
 ];
