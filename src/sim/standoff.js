@@ -31,13 +31,13 @@ export const SHIPS = Object.freeze([
   Object.freeze({ design: 'bastion', side: 'hegemony', sign: 1, up: -20 }),
 ]);
 
-/** How a hit angers, by who fired it, as a share of its damage: darts scratch, a gunboat's rain hurts, and a frigate's missile must not be let through. */
-const STINGS = Object.freeze({ dart: 1, gunboat: 0.5, frigate: 6 });
+/** How a hit angers, by who fired it, as a share of its damage: darts scratch, a gunboat's rain hurts, and a frigate's missile is a fifth of a ship's whole temper. */
+const STINGS = Object.freeze({ dart: 1, gunboat: 0.5, frigate: 20 });
 /**
  * A rogue's hit angers the ship it lands on by its damage (as in the first sector), in its kind's share, over `temper`; that cools by `cools` a
  * second once it has gone `after` (s) unhit, so a bad start can be mended. An object so that tests/tools/standofffight.mjs can try others.
  */
-export const ANGER = { temper: 1150, cools: 0.006, after: 6, again: 10 };
+export const ANGER = { temper: 1650, cools: 0.006, after: 6, again: 8 };
 /** Its officer speaks as its anger passes each of these, once each. */
 export const WARNS = Object.freeze([0.5, 0.75]);
 
@@ -56,8 +56,9 @@ export const STRIKES = Object.freeze([
 export const STRIKE_RANGE = Object.freeze([650, 780]);
 /**
  * How the strikes grow: each has `darts` more for every sector past `from`, the first it is dealt in, up to `most`; and
- * each of your squadron flying brings `mate` of them all again (over waveScale's, which is for waves fought to the end:
- * here a mate who shoots one down spares the ships its fire, as you do). An object, as ANGER.
+ * each of your squadron flying brings `mate` of them all again, but for the frigate, which comes alone. (That is over
+ * waveScale's, which is for waves fought to the end: here a mate who shoots one down spares the ships its fire, as you
+ * do.) An object, as ANGER.
  */
 export const GROWS = { from: 5, darts: 0.2, most: 3, mate: 0.15 };
 
@@ -120,7 +121,7 @@ export function planStrikes(rng, s, { territory, mix, veterans = 0 }) {
     const flank = i === 0 ? -1 : (rng.chance(0.5) ? 1 : -1); // the first from beyond the gap, so that you see it come
     owed.dart += more; // with the strike's last darts
     return { at, groups: groups.toReversed().map(({ to, role, count, hunt = 0 }) => {
-      const due = count * scale + owed[role], n = Math.max(1, Math.round(due));
+      const due = count * (role === 'frigate' ? 1 : scale) + owed[role], n = Math.max(1, Math.round(due));
       owed[role] = due - n;
       return { to: to === 'near' ? near : to === 'far' ? 1 - near : to, role, count: n, hunt: Math.round((hunt * n) / count), flank, back: rng.range(0.1, 0.7), rise: rng.range(-0.35, 0.45), range: rng.range(...STRIKE_RANGE) };
     }).reverse() };

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
+import { createRng } from '../src/core/rng.js';
 import { ENVIRONMENTS, STAR_HEAT_RANGE, planSector } from '../src/gen/scene.js';
 import { CAPITAL_KEEP, bodyClearance } from '../src/sim/bodyclear.js';
 import { LANE_TIME } from '../src/sim/broadside.js';
@@ -13,7 +14,7 @@ import { OBJECTIVES } from '../src/sim/objectives.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createRun, routeCards, sectorOptions } from '../src/sim/run.js';
 import { SPECIAL_KINDS } from '../src/sim/sectormix.js';
-import { ANGER, ANSWERS, GAP, HALF, HOLD_TIME, ROOM, SHIPS, START_OFF, STRIKES, layStandoff, offLine } from '../src/sim/standoff.js';
+import { ANGER, ANSWERS, GAP, HALF, HOLD_TIME, ROOM, SHIPS, START_OFF, STRIKES, layStandoff, offLine, planStrikes } from '../src/sim/standoff.js';
 import { STANDOFF_MIX, offerStory } from '../src/sim/storycard.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { CHAPTERS_OUT, voyageAfter } from '../src/sim/voyage.js';
@@ -164,6 +165,38 @@ test('its card: dealt once the third chapter is out, on every second sector from
   assert.deepEqual([card.mix.wing, card.territory.kind, card.boss, card.twist], [0, 'open', null, null]);
   assert.equal(offered(4, 3, matesAt('compact', 'regular', 4))[0].mix.wing, 3);
   assert.ok(cardLines(card, 5).some((l) => /STANDOFF/.test(l.text)));
+});
+
+test('one you hit is turned for four seconds and then back at its ship, however many more land, till eight have gone', () => {
+  const sim = standoffSim({ side: null });
+  fly(sim, (s) => s.mission.elapsed > 85);
+  const one = sim.enemies.find((e) => e.attacker && e.raids), on = [];
+  one.dmg.hull = one.dmg.hullMax = 1e6;
+  sim.player.flight.position.copy(one.flight.position).add(new Vector3(0, 80, 0));
+  for (let t = 0; t < 16; t += DT) {
+    sim.projectiles.spawn({ pos: one.flight.position.clone().add(new Vector3(0, 6, 0)), vel: new Vector3(0, -60, 0), damage: 0.1, owner: 'player', side: null, ttl: 0.2 });
+    sim.step(DT, controls(sim));
+    on.push(one.ai.quarry === sim.player);
+  }
+  const share = on.filter(Boolean).length / on.length;
+  assert.ok(on.slice(0, 60 * 5).some(Boolean) && share > 0.3 && share < 0.7, `${share}`);
+});
+
+test('the strikes grow a little with every sector and with each of your squadron, in darts and gunboats, about a third of the darts for you', () => {
+  const mix = (wing) => ({ ...STANDOFF_MIX, wing }), total = (number, wing, of = () => true, what = 'count') => {
+    let n = 0;
+    for (let seed = 1; seed <= 5; seed++) for (const s of planStrikes(createRng(seed), number, { territory: fillTerritory('open', 'compact'), mix: mix(wing) })) for (const g of s.groups) if (of(g)) n += g[what];
+    return n / 5;
+  };
+  const alone = [5, 7, 9, 12, 15, 20, 30].map((s) => total(s, 0)), squad = [0, 1, 2, 3].map((w) => total(9, w));
+  assert.equal(alone[0], STRIKES.flatMap((s) => s.groups).reduce((n, g) => n + g.count, 0));
+  alone.reduce((a, b) => (assert.ok(b > a || b === alone.at(-1), alone.join()), b));
+  squad.reduce((a, b) => (assert.ok(b > a + 1, squad.join()), b));
+  for (const w of [0, 3]) for (const s of [5, 12, 20]) {
+    assert.equal(total(s, w, (g) => g.role === 'frigate'), 1);
+    const hunting = total(s, w, undefined, 'hunt') / total(s, w);
+    assert.ok(hunting > 0.25 && hunting < 0.45, `sector ${s}, ${w} mates: ${hunting}`);
+  }
 });
 
 test('your squadron flies it with you, all of them named, and brings bigger strikes', () => {
