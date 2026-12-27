@@ -15,8 +15,7 @@ const WARM = 32; // pixels a side of what a warming draw fills (see gfx.warm)
 
 /** The most pixels a point of the window is drawn with each way: on a display of 2, High's output sharpens what that leaves out (highframe.js). */
 export const MOST_POINTS = 1.75;
-/** The density of display that High's glow is as wide as, at most: it is counted in the display's pixels, not in those drawn. */
-const GLOW_POINTS = 2;
+const SHOWN_POINTS = 2; // the densest display High is drawn for
 
 export function computePixelRatio(dpr, quality) {
   return quality === 'low' ? 1 : Math.min(dpr, MOST_POINTS);
@@ -125,7 +124,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       renderer.setPixelRatio(ratio);
       renderer.setSize(w, h, false);
       frames.low.setSize(domElement.width, domElement.height); // one not drawn yet takes no memory
-      frames.high.setSize(domElement.width, domElement.height, Math.min(dpr, GLOW_POINTS) / ratio);
+      frames.high.setSize(domElement.width, domElement.height, ratio, Math.max(ratio, Math.min(dpr, SHOWN_POINTS)));
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       sized = true;

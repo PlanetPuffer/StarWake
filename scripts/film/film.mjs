@@ -1,11 +1,12 @@
 // A film of the built game, from a file that holds only its scenes (see kit.js for what they are made of), on the GPU,
 // your ship flown by the scenes, no port used and no save touched. Needs ffmpeg for a film.
 //
-//   npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]
+//   npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html] [--ratio 2]
 //
 // <name>: a file of scripts/film/scenes. Writes `<name>.mp4`
 // (1280x720, 60 fps, under 20 MB) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
-// look at that before filming. `--only`: those scenes. `--html`: another build. Any other `--key value` goes to the
+// look at that before filming. `--only`: those scenes. `--html`: another build. `--ratio 2`: as a
+// dense display shows it, 1920x1080 of its pixels over 960x540 points. Any other `--key value` goes to the
 // scene file, which says what it takes.
 //
 // A Chrome that stalls or crashes is ended and its scene filmed again in a fresh one; twice, and the run ends with the
@@ -60,7 +61,7 @@ async function main(argv) {
 
   const parts = only.map((id, i) => join(dir, `.${title}-${i}.mp4`)), pictures = only.map(() => []), failed = [], queue = only.map((_, i) => i), writers = new Set();
   const open = async (browser) => {
-    const tab = await openGame(browser, html, { size: [1280, 720], ratio: 1 });
+    const tab = await openGame(browser, html, opts.ratio ? { size: [1920 / opts.ratio, 1080 / opts.ratio], ratio: Number(opts.ratio) } : { size: [1280, 720], ratio: 1 });
     await tab.evaluate(() => { if (starwake.gfx.quality !== 'high') starwake.gfx.setQuality('high'); });
     await tab.addScriptTag({ content: code });
     return tab;

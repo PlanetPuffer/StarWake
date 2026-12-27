@@ -147,7 +147,8 @@ const SHARPEN = /* glsl */ `
 				gl_FragColor.rgb = c * c / max(1.0 - c * c, 1e-4);
 			}`;
 
-const SHARP = 0.12;
+const SHARP = 0.2; // as much of what a point of the window shows stands out as with 2 pixels to a point (tests/tools/lookpairs.mjs), or a little less
+const DENSE = 1.5; // pixels to a point past which an edge needs but 2 samples: its steps are finer than the eye makes out
 
 /** three's output pass (tone mapping, then the screen's colour space) adding `light`, the bloom's, to what it reads, bent as BEND says. */
 function createOutput(light) {
@@ -159,7 +160,11 @@ function createOutput(light) {
   return output;
 }
 
-/** The High frame: `target` is the buffer the scene is drawn into, `setSize(width, height)` is in device pixels. */
+/**
+ * The High frame: `target` is the buffer the scene is drawn into. `setSize(width, height, ratio, shown)`: the canvas's size
+ * and how many of its pixels, and of the display's, go to a point each way. The glow is as wide as the display's pixels make
+ * it, however many are drawn.
+ */
 export function createHighFrame() {
   // It smooths its own edges, as the canvas does none. Nothing reads its depth, so that is dropped, not resolved.
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false });
@@ -167,8 +172,9 @@ export function createHighFrame() {
   const output = createOutput(bloom.light);
   return {
     target,
-    setSize(width, height, glow = 1) {
-      target.samples = width * height > 0 && glow > 1 ? 2 : 4;
+    setSize(width, height, ratio = 1, shown = ratio) {
+      const glow = shown / ratio;
+      target.samples = ratio > DENSE ? 2 : 4;
       target.setSize(width, height);
       bloom.setSize(Math.round(width * glow), Math.round(height * glow));
       output.uniforms.uSharp.value.set(1 / width, 1 / height, glow > 1 ? SHARP : 0);

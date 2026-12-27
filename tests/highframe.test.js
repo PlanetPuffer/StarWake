@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BEND, blurWeights, createHighFrame } from '../src/render/highframe.js';
+import { computePixelRatio } from '../src/render/renderer.js';
 
 /** A renderer that only writes down what is drawn into what. */
 function recorder() {
@@ -79,4 +80,16 @@ test('its wide blurs die away before they end, so a very bright light has no squ
   const each = [...new Set(blurs)];
   assert.deepEqual(each.slice(2).map((m) => m.uniforms.gaussianCoefficients.value), [7, 9, 11].map(blurWeights));
   assert.deepEqual(each.slice(0, 2).map((m) => m.defines.KERNEL_RADIUS), [3, 5], 'the narrow ones as they were');
+});
+
+test('a dense display is drawn with fewer pixels and 2 samples, sharpened, its glow as wide as before; any other as it was', () => {
+  const sized = (dpr) => {
+    const frame = createHighFrame(), ratio = computePixelRatio(dpr, 'high'), renderer = recorder(), { draws } = renderer;
+    frame.setSize(1728 * ratio, 1000 * ratio, ratio, dpr);
+    frame.render(renderer, new THREE.Scene(), new THREE.PerspectiveCamera());
+    return { ratio, samples: frame.target.samples, width: frame.target.width, glow: draws[1].target.width, sharp: draws.at(-1).material.uniforms.uSharp.value.z > 0 };
+  };
+  assert.deepEqual(sized(2), { ratio: 1.75, samples: 2, width: 3024, glow: 1728, sharp: true });
+  assert.deepEqual(sized(1), { ratio: 1, samples: 4, width: 1728, glow: 864, sharp: false });
+  assert.deepEqual(sized(1.5), { ratio: 1.5, samples: 4, width: 2592, glow: 1296, sharp: false });
 });
