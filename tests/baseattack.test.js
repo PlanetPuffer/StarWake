@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ATTACK_FROM, drawBroken, drops, drawKind, guardOf, knownOf, seenSooner, settleAlone } from '../src/sim/baseattack.js';
+import { UP_MOST } from '../src/sim/baseships.js';
 import { QUIET, breakAt, brokenIn, fall, keysOf, mergeBase, newBase, placeOf, thingAt, tryAct } from '../src/sim/base.js';
 import { STAND_HULL, standsOf } from '../src/sim/basestands.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
@@ -330,15 +331,15 @@ test('with a yard or without, going and winning leaves you better off than skipp
   }
 });
 
-test('the defending ships guard it: the best eight that are whole, by level; they break three times as readily, and never more than half of what does', () => {
+test('the defending ships guard it: the best of those that are whole, by level, as many as fly at once; they break three times as readily, and never more than half of what does', () => {
   const ship = (level, broken) => ({ ship: 'wayfarer', level, ...(broken && { broken: true }) }), at = (ships) => guardOf({ ...newBase(), ships }) - guardOf(newBase());
   assert.deepEqual([at([ship(1)]), at([ship(2), ship(3)]), at([ship(3, true)])], [1.5, 1.5 * 1.25 + 1.5 * 1.5, 0]);
-  assert.equal(at([...Array(8).fill(ship(1)), ...Array(8).fill(ship(3))]), 8 * 1.5 * 1.5, 'no more than fly at once, the best of them');
-  const base = { ...baseWith({}), lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'power', level: 1 }, l3: { id: 'radar', level: 1 } }, ships: Array.from({ length: 16 }, (_, i) => ship(i < 8 ? 3 : 1)) };
+  assert.equal(at([...Array(8).fill(ship(1)), ...Array(8).fill(ship(3))]), UP_MOST * 1.5 * 1.5, 'no more than fly at once, the best of them');
+  const base = { ...baseWith({}), lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'power', level: 1 }, l3: { id: 'radar', level: 1 } }, ships: Array.from({ length: 16 }, (_, i) => ship(i < UP_MOST ? 3 : 1)) };
   let ships = 0, all = 0;
   for (let seed = 1; seed <= 200; seed++) {
     const keys = drawBroken(base, 4, createRng(seed)), hit = keys.filter((k) => placeOf(k) === 'ship');
-    assert.ok(hit.length <= 2 && hit.every((k) => Number(k.slice(4)) < 8), keys.join());
+    assert.ok(hit.length <= 2 && hit.every((k) => Number(k.slice(4)) < UP_MOST), keys.join());
     ships += hit.length;
     all += keys.length;
   }

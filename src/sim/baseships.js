@@ -1,5 +1,5 @@
 // The base's own ships over it (the home-planet design's §2): the Beacon's, that come once an attack by themselves, and those
-// bought, that stand by the strip and in the Hangar. Eight of these fly at once: they roll down the strip and lift off it one after another as the
+// bought, that stand by the strip and in the Hangar. Six of these fly at once: they roll down the strip and lift off it one after another as the
 // attack begins, the rest go up in turn as others fall or come home, and one badly hurt lands on it to be mended. They fly
 // among the ships of your side (`sim.wing`), so whatever meets one of those meets them, but marked `ofBase`, on a roster of
 // their own: they take no place of your wing, answer none of your calls, and what they destroy pays nothing, as with the
@@ -25,7 +25,7 @@ export const BASE_SHIP_HULL = 0.45;
 /** Every third of them never goes further than this from the tower. */
 export const KEEPS = 500;
 /** How many of those bought fly at once. */
-export const UP_MOST = 8;
+export const UP_MOST = 6;
 /**
  * With nobody to fight each pair of them has a beat of its own over the base, a new place on it once there: this far out from the tower and high, the
  * second of a pair behind and beside the first.
