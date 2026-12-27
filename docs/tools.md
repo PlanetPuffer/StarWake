@@ -11,6 +11,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.
+- `node tests/tools/couriers.mjs [--kinds intercept,split] [--ships ...] [--sides ...] [--shares 0.5] [--sectors 5,8,12] [--seeds 6] [--level n]`: by stock ship, how
+  often an intercept's courier, and one or both of the story's two, are stopped, and when.
 - `node tests/tools/escorts.mjs [--kinds escort,beacon,defend,wound] [--sides ...] [--shares 0,0.25,0.5] [--sectors 4,8,12] [--seeds 8] [--tough n]`: how often
   an escort's convoy, the story's beacon tender, a station and the story's living hull get through, side by side, with you idle and with a stand-in who does a share of
   the model pilot's damage. For a change to either (see that file).

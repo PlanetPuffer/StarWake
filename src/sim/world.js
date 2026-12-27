@@ -168,6 +168,7 @@ import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from '
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
 import { createVoyage } from './voyage.js';
+import { BOUND_FOR, splitMission, splitStart, splitWays } from './split.js';
 import { HULL_ROOM, HULL_TOUGH, clearOfHull, createWound, planWound, woundMission, woundStart } from './wound.js';
 import { NO_AID, createAid } from './aid.js';
 import { answeredRoom, createOrders, extraShips, liftControls } from './bayorders.js';
@@ -413,6 +414,7 @@ const ROUTE_TURN = (2 * Math.PI) / 12; // …this far each time…
 const ROUTE_CLEAR = 150;              // …until its line keeps this far out of every body's heat
 const ATTACK_SPREAD = 40;             // an attack's groups come in this far apart…
 const ATTACK_STEP = 30;               // …each stepped this much farther out for a clear spot,
+const COURIER_NEARER = 0.8;           // of the split's two couriers, the other is the one in hand once it is this share as far from you
 const ATTACK_TRIES = 12;              // this many times at most
 const RAID_SPREAD = 30;    // …and its raid's groups this far apart across its wake,
 const RAID_STEP = 25;      // each stepped this much farther back for a clear spot,
@@ -1055,11 +1057,16 @@ export function createSim({
   const defend = defending ? (wounded ? planWound : planDefend)(createRng(seed).fork('station'), curve, { territory, mix, veterans }) : null;
   const stationAt = defend ? new Vector3() : null; // where the station stands: the arena's middle (see `kept`)
   // An intercept sector (see intercept.js): its plan, from its own stream, or null. Its attackers are its waves; it has
-  // no boss. Its courier flies `courierRoute`, a line through the arena's middle clear of the bodies' heat.
-  const interception = sector && !terrain && stage === null && mix?.kind === 'intercept'
+  // no boss. Its courier flies `courierRoute`, a line through the arena's middle clear of the bodies' heat. The story's
+  // split (split.js) is one of two couriers, each on its own of `ways`.
+  const splitting = Boolean(sector) && !terrain && stage === null && mix?.kind === 'split';
+  const interception = splitting || (sector && !terrain && stage === null && mix?.kind === 'intercept')
     ? planIntercept(createRng(seed).fork('courier'), curve, { territory, mix, veterans })
     : null;
-  const courierRoute = interception ? clearRoute(interception.heading, COURIER_ROUTE) : null;
+  const courierRoute = interception && !splitting ? clearRoute(interception.heading, COURIER_ROUTE) : null;
+  const parting = splitting ? clearest(interception.heading, (angle) => ({ angle, routes: splitWays(angle) }), (w) => w.routes) : null;
+  const ways = courierRoute ? [courierRoute] : parting?.routes ?? NONE;
+  const couriers = []; // an intercept's, from the sector's opening until each jumps or dies
   // A boss-less ordinary sector (`sector.boss` null; the boss odds design, §2) ends on a bigger final wave led by an
   // elite (see run.js planWaves `finale`), and clears on it. A boss-less planet sector (§4) ends on its surface
   // instead: its last ground target down clears it, with no climb back to orbit (see clearSurface).
@@ -1125,6 +1132,7 @@ export function createSim({
   const eventful = ordinary && !sector.afterEvent && !trapped && !deadShip && !firstWave && !TWISTS_APART.includes(twist) && !flown?.flight && !distress && !bloomHeld(territory);
   const spaceDrawn = eventful ? drawSpaceEvent(createRng(seed).fork('space event'), { number: sector.number, environment: plan.environment, waves: waves.length, side: ship.side }) : null;
   let salvageTimer = SALVAGE_EVERY;
+  let shared = 0; // an intercept's groups so far: with two couriers they come by each in turn
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
   let raided = false; // a rogue raid has jumped in (see direct)
   const fleets = []; // the capitals' fleets (see createFleet): a capital raid's one, a fleet battle's two
@@ -1154,7 +1162,7 @@ export function createSim({
   // intercept START_OFF off the middle of the courier's route on its left, facing where it warps in.
   const startPoint = attack ? new Vector3(...FIGHT_START) : terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
   const offCourier = courierRoute ? courierRoute.start.clone().add(courierRoute.end).multiplyScalar(0.5).addScaledVector(courierRoute.across, -START_OFF) : null;
-  const drift = wounded ? woundStart(stationAt, defend.heading, plan.star.pos) : null;
+  const drift = wounded ? woundStart(stationAt, defend.heading, plan.star.pos) : splitting ? splitStart(parting.angle) : null; // where the story starts you
   const facing = route ? route.dir : drift ? drift.facing : defend ? routeAt(defend.heading).dir : courierRoute ? courierRoute.start.clone().sub(offCourier).normalize() : null; // the first attack's bearing, as a route's heading
   const youStart = route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : drift ? drift.pos : defend ? stationAt.clone().addScaledVector(facing, BY_STATION) : offCourier ?? startPoint;
   const startHeading = facing ? lookRotation(youStart, youStart.clone().add(facing), new Quaternion()) : new Quaternion();
@@ -1204,13 +1212,14 @@ export function createSim({
     // done, won, left (seconds on the timer), elapsed (seconds since the sector opened), warned (the lowest share of its
     // health it has warned at), attacks }`; an intercept's `{ kind, total (1: the courier), saved (1 once it is
     // destroyed), done, won, left (seconds until it jumps), elapsed, charging (it is at its warp point), route, attacks }`;
-    // the story's first beacon's, see beacon.js beaconMission, and its living hull's, wound.js woundMission.
+    // the story's first beacon's, see beacon.js beaconMission, its living hull's, wound.js woundMission, and its split's, split.js splitMission.
     mission: escorted ? escorted : wounded ? woundMission(defend.attacks) : defend ? {
       kind: 'defend', total: STATION_STEPS, saved: 0, done: false, won: null, left: DEFEND_TIME, elapsed: 0, warned: 1, attacks: defend.attacks,
-    } : interception ? {
+    } : splitting ? splitMission(ways, interception.attacks) : interception ? {
       kind: 'intercept', total: 1, saved: 0, done: false, won: null, left: INTERCEPT_TIME, elapsed: 0, charging: false, route: courierRoute, attacks: interception.attacks,
     } : null,
-    courier: null, // an intercept's courier (see arriveCourier) from the sector's opening until it jumps or dies, else null
+    courier: null, // an intercept's courier (see arriveCouriers) from the sector's opening until it jumps or dies, else null; of the story's two, the one in hand (see handCourier)…
+    otherCourier: null, // …and the other, while both fly
     station: null, // a defend's station (see standStation), your side's: never in `enemies`, `wing` or `capitals`
     killScore: 0, // the score this sector's kills have earned, yours and the wing's (what a lost objective cuts)
     projectiles: createProjectiles(MAX_PROJECTILES),
@@ -1758,8 +1767,8 @@ export function createSim({
         compactEnemies();
         return;
       }
-      if (sim.mission?.kind === 'intercept') { // the courier destroyed (unscored), and its escort and rearguard
-        if (sim.courier?.alive) destroy(forget(sim.courier), null);
+      if (interception) { // the courier destroyed (unscored), and its escort and rearguard
+        for (const c of [...couriers]) destroy(forget(c), null);
         raze((e) => e.attacker === true);
         compactEnemies();
         return;
@@ -2080,7 +2089,7 @@ export function createSim({
   }
   const beacon = lighting ? createBeacon(sim, { emit, flee }) : null, wound = wounded ? createWound(sim, { emit, flee }) : null;
   if (escort) arriveConvoy(); // and an escort's convoy beside you
-  if (interception) arriveCourier(); // and an intercept's courier at its route's start
+  if (interception) ways.forEach(arriveCourier); // and an intercept's courier at its route's start
 
   /** What a squadron duel does in the world (see duelfight.js createDuelFight). */
   function duelWorld() {
@@ -4555,16 +4564,21 @@ export function createSim({
    * until its line keeps ROUTE_CLEAR of every body's heat, else the clearest of ROUTE_TRIES. Draws nothing.
    */
   function clearRoute(heading, length) {
+    return clearest(heading, (angle) => routeAt(angle, length), (r) => [r]);
+  }
+
+  /** What `make(angle)` lays from `heading`, turned as clearRoute says until every one of the routes `lines` gives of it is clear, else the clearest. */
+  function clearest(heading, make, lines) {
     let best = null, bestGap = -Infinity;
     for (let k = 0; k < ROUTE_TRIES; k++) {
-      const r = routeAt(heading + k * ROUTE_TURN, length);
+      const laid = make(heading + k * ROUTE_TURN);
       let gap = Infinity;
-      for (const b of bodies) {
+      for (const r of lines(laid)) for (const b of bodies) {
         const t = clamp(_v.copy(b.pos).sub(r.start).dot(r.dir), 0, r.length);
         gap = Math.min(gap, _w.copy(r.start).addScaledVector(r.dir, t).distanceTo(b.pos) - b.radius * STAR_HEAT_RANGE);
       }
-      if (gap >= ROUTE_CLEAR) return r;
-      if (gap > bestGap) [best, bestGap] = [r, gap];
+      if (gap >= ROUTE_CLEAR) return laid;
+      if (gap > bestGap) [best, bestGap] = [laid, gap];
     }
     return best;
   }
@@ -5178,7 +5192,7 @@ export function createSim({
     if (host?.split?.bodies.includes(ship) && host.alive) bodyDown(host, ship, by);
     for (const part of ship.parts ?? []) destroy(part, null); // a host's parts go down with it, unscored
     if (ship === sim.boss) bossDown(ship);
-    if (ship === sim.courier) courierDown(ship);
+    if (couriers.includes(ship)) courierDown(ship);
     if (host?.capital) capitalPartDown(host, ship, by);
   }
 
@@ -10721,13 +10735,12 @@ export function createSim({
   }
 
   /**
-   * An intercept's courier warps in as the sector opens (see intercept.js), at the start of its route, or the first clear
+   * An intercept's courier warps in as the sector opens (see intercept.js), at the start of its route `r`, or the first clear
    * spot on from there along it, facing along it and bound for its end, its warp point. It is the holder's (`raiders`:
    * the rogues' in open space) and fenced: only your side hurts it, it hurts only yours, and no other side takes it as a
    * quarry, so no rival catches it for you; it carries no bounty (see addEnemy).
    */
-  function arriveCourier() {
-    const r = courierRoute;
+  function arriveCourier(r, i) {
     let at = r.start.clone();
     for (let k = 0; k < ROUTE_TRIES; k++) {
       const p = r.start.clone().addScaledVector(r.dir, k * ATTACK_STEP);
@@ -10736,17 +10749,33 @@ export function createSim({
         break;
       }
     }
-    const c = addEnemy('courier', at, lookRotation(at, r.end, new Quaternion()), interception.look, { fenced: true });
+    const c = addEnemy('courier', at, lookRotation(at, r.end, new Quaternion()), interception.look + i, { fenced: true });
     c.bound = r.end;
+    c.route = r;
     c.flight.throttle = 1;
     c.escorts = []; // its escort's darts, once out (see directIntercept)
-    sim.courier = c;
+    if (splitting) c.boundFor = BOUND_FOR[i]; // the navy waiting for its half
+    couriers.push(c);
+    handCourier();
     warpIn(c);
     emit({ type: 'courierArrive', id: c.id, pos: at.clone() });
   }
 
+  /** Which courier is in hand (`sim.courier`, whose bar is shown) and which is the other: the one you have for a target, else the nearer you, the one in hand kept until the other is COURIER_NEARER. */
+  function handCourier() {
+    const [a = null, b = null] = couriers;
+    sim.courier = a;
+    sim.otherCourier = b;
+    if (!b) return;
+    const off = (c) => (player.target === c ? 0 : c.flight.position.distanceTo(player.flight.position));
+    if (off(b) < COURIER_NEARER * off(a)) {
+      couriers.reverse();
+      [sim.courier, sim.otherCourier] = [b, a];
+    }
+  }
+
   /**
-   * The intercept director (see intercept.js): its clock runs from the sector's first step, and the courier jumps when
+   * The intercept director (see intercept.js; the story's split's too, its attacks shared between its two couriers): its clock runs from the sector's first step, and the courier jumps when
    * it runs out, wherever it is (charging once it holds at its warp point). There is no quiet arrival: its escort comes
    * out with it, and each later attack (its rearguard) is queued once the sector is its `at` in; each group comes every
    * GROUP_GAP while the field has room (fieldMax), at a clear spot by the courier (see interceptSpot), jumping in. Once
@@ -10754,15 +10783,18 @@ export function createSim({
    * field is down: the objective's bonus in place of a boss's, or its deduction (see objectives.js).
    */
   function directIntercept(dt) {
-    const m = sim.mission, c = sim.courier;
+    const m = sim.mission;
     if (!m.done) {
       m.elapsed += dt;
       m.left = Math.max(0, m.left - dt);
-      if (!m.charging && c.flight.position.distanceTo(m.route.end) <= WARP_HOLD) {
+      if (couriers.length > 1) handCourier();
+      for (const c of couriers) {
+        if (c.charging || c.flight.position.distanceTo(c.route.end) > WARP_HOLD) continue;
+        c.charging = true;
+        if (!m.charging) emit({ type: 'courierCharge', id: c.id, pos: c.flight.position.clone() });
         m.charging = true;
-        emit({ type: 'courierCharge', id: c.id, pos: c.flight.position.clone() });
       }
-      if (m.left === 0) courierJump(c);
+      if (m.left === 0) for (const c of [...couriers]) courierJump(c);
     }
     if (sim.phase === 'arrive') {
       sim.phaseTimer -= dt;
@@ -10779,7 +10811,7 @@ export function createSim({
     const next = queue[0];
     if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count)) {
       sim.spawnTimer = rng.range(...GROUP_GAP);
-      const spot = interceptSpot(next.from);
+      const c = couriers[shared++ % couriers.length] ?? null, spot = c && interceptSpot(next.from, c);
       if (spot) {
         let flank = 1;
         for (const e of spawnPlanned(next, spot, next.wave)) {
@@ -10796,7 +10828,7 @@ export function createSim({
       }
     }
     if (!m.done || queue.length > 0 || player.landing || sim.enemies.some((e) => e.alive && e.attacker)) return;
-    const { pay, deduction } = settleObjective({ sector: sim.sector, saved: m.saved, total: m.total, kills: sim.killScore });
+    const { pay, deduction } = settleObjective({ sector: sim.sector, saved: m.saved, total: m.total, kills: splitting ? 0 : sim.killScore }); // the story's costs nothing to lose
     sim.score -= deduction; // at most half of what this sector's kills earned (see settleObjective)
     payClear(pay, 'intercept', { kind: m.kind, saved: m.saved, total: m.total, won: m.won, deduction });
     if (m.won) deliver(supplyKind(), 'boss');
@@ -10804,14 +10836,13 @@ export function createSim({
   }
 
   /**
-   * Where an intercept's attack from `from` comes in: its escort ESCORT_SPAWN × 2 behind the courier on its line, its
+   * Where an intercept's attack from `from` comes in by courier `c`: its escort ESCORT_SPAWN × 2 behind the courier on its line, its
    * rearguard REAR_BEHIND behind it, each swung up to ATTACK_SPREAD across. Each try steps
    * ATTACK_STEP in toward the courier (so a spot never lies further out of the arena than the courier is), facing
-   * along its route. Null when nowhere tried is clear, or the courier is gone (the group waits for the next try).
+   * along its route. Null when nowhere tried is clear (the group waits for the next try).
    */
-  function interceptSpot(from) {
-    const c = sim.courier, r = sim.mission.route;
-    if (!c?.alive) return null;
+  function interceptSpot(from, c) {
+    const r = c.route;
     const at = c.flight.position, back = from === 'escort' ? ESCORT_SPAWN * 2 : REAR_BEHIND;
     for (let i = 0; i < ATTACK_TRIES; i++) {
       const position = at.clone().addScaledVector(r.dir, -Math.max(0, back - i * ATTACK_STEP)).addScaledVector(r.across, rng.range(-ATTACK_SPREAD, ATTACK_SPREAD));
@@ -10820,29 +10851,38 @@ export function createSim({
     return null;
   }
 
-  /** An intercept's courier is destroyed: won, and final. No more attacks come; those out stay to be fought. */
+  /** An intercept's courier is destroyed: won, and final. No more attacks come once none flies; those out stay to be fought. */
   function courierDown(c) {
     const m = sim.mission;
-    sim.courier = null;
-    if (m.done) return; // decided already (see courierJump)
-    Object.assign(m, { done: true, won: true, saved: 1, charging: false });
+    m.saved++;
+    m.won = true;
+    courierGone(c);
+    emit({ type: 'courierDown', id: c.id, pos: c.flight.position.clone(), saved: m.saved });
+  }
+
+  /** Courier `c` flies no longer: decided with the last of them. */
+  function courierGone(c) {
+    const m = sim.mission;
+    couriers.splice(couriers.indexOf(c), 1);
+    handCourier();
+    m.charging = couriers.some((o) => o.charging);
+    if (couriers.length > 0) return;
+    m.done = true;
     queue.length = 0;
-    emit({ type: 'courierDown', id: c.id, pos: c.flight.position.clone() });
   }
 
   /**
    * An intercept's clock has run out with its courier alive: it jumps, gone with a flash, and the intercept is lost, for
-   * good. No more attacks come; its escort and rearguard out stay to be fought.
+   * good (unless the story's other one was stopped). No more attacks come; its escort and rearguard out stay to be fought.
    */
   function courierJump(c) {
     const m = sim.mission;
-    Object.assign(m, { done: true, won: false, saved: 0, left: 0 });
-    queue.length = 0;
+    m.won ??= false;
     c.alive = false;
-    sim.courier = null;
+    courierGone(c);
     forget(c);
     compactEnemies();
-    emit({ type: 'courierJump', id: c.id, pos: c.flight.position.clone(), radius: c.radius });
+    emit({ type: 'courierJump', id: c.id, pos: c.flight.position.clone(), radius: c.radius, saved: m.saved });
     emit({ type: 'despawn', id: c.id });
   }
 

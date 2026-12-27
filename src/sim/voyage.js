@@ -98,7 +98,7 @@ export function voyageHere(run) {
 }
 
 /** The kind of mission that is each chapter's sector, the first at index 0. */
-const SECTORS = ['beacon', 'wound'];
+const SECTORS = ['beacon', 'wound', 'split'];
 
 /** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after. */
 export function voyageAfter({ voyage: had, sector }, sim) {

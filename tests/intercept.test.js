@@ -21,6 +21,7 @@ import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
 import { DT, controls, run } from './simkit.js';
 import { pilot } from './curvekit.js';
+import { HUNT_RANGE, chase, courierOf, flyIntercept } from './escortkit.js';
 import { bossBar, phaseLabel } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { arrivalSaid, turnSaid, newsSaid } from './messagekit.js';
@@ -39,18 +40,9 @@ function interceptSim({ number = 6, seed = 7, side = 'compact', wing = 0, slot =
   return sim;
 }
 
-const courierOf = (sim) => sim.enemies.find((e) => e.role === 'courier') ?? null;
-
 /** Your controls parked out of the fight: far above the arena, still, nothing pressed. */
 function idle(sim) {
   sim.player.flight.position.set(0, 1500, 0);
-  sim.player.flight.velocity.set(0, 0, 0);
-  return controls(sim);
-}
-
-/** Your controls parked at `home` (where you started, off the courier's line, your wing beside you): still, nothing pressed. */
-function idleAt(sim, home) {
-  sim.player.flight.position.copy(home);
   sim.player.flight.velocity.set(0, 0, 0);
   return controls(sim);
 }
@@ -60,18 +52,6 @@ function strike(sim, e, damage = 1e7, make = () => controls(sim)) {
   sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, e.radius + 2, 0)), vel: new Vector3(0, -400, 0), damage, owner: 'player', life: 1, radius: 0.6 });
   sim.step(DT, make());
   return sim.drainEvents();
-}
-
-/**
- * Your controls going after the courier: for where it will be (led by your closing time), at full throttle, boosting
- * while it is far and the boost has charge to spare. Once it is gone, held still.
- */
-function chase(sim) {
-  const c = courierOf(sim), p = sim.player.flight;
-  if (!c?.alive) return controls(sim);
-  const d = c.flight.position.distanceTo(p.position), t = d / Math.max(60, p.velocity.length());
-  const aim = c.flight.position.clone().addScaledVector(c.flight.velocity, Math.min(t, 6)).sub(p.position).normalize();
-  return controls(sim, { aimDir: aim, throttle: 1, boost: d > 260 && p.boost > 20 });
 }
 
 // ---- The plan ----
@@ -323,35 +303,6 @@ test('the courier drops mines astern at a chaser close behind it', () => {
  */
 const RUNS = ['compact', 'hegemony'].flatMap((side) => ['rival1', 'open', 'border'].flatMap((slot) => [4, 8, 12].flatMap((number) => [1, 2, 3, 4].map((seed) => ({ side, slot, number, seed })))));
 const IDLE_RUNS = RUNS.filter((r) => r.seed === 1);
-
-/**
- * Fly `sim`'s intercept to its decision with you idle where you started (its line passing START_OFF off you, your wing
- * beside you), or, with `hunter` (a pilot from curvekit.js),
- * going after the courier (see chase): every HUNT_TICK while you are within HUNT_RANGE of it, it takes the pilot's
- * model damage per second times HUNT_SHARE (on target that share of the time), in its kind. Returns `{ won, at }`:
- * whether it was won, and when (seconds into the sector) it was decided.
- */
-function flyIntercept(sim, hunter = null) {
-  const home = sim.player.flight.position.clone();
-  let next = HUNT_TICK;
-  for (let i = 0; i < 60 * (INTERCEPT_TIME + 2) && !sim.mission.done; i++) {
-    const c = courierOf(sim);
-    next -= DT;
-    if (hunter && next <= 0) {
-      next = HUNT_TICK;
-      if (c?.alive && c.arrival <= 0 && c.flight.position.distanceTo(sim.player.flight.position) <= HUNT_RANGE) {
-        sim.projectiles.spawn({
-          pos: c.flight.position.clone().add(new Vector3(0, c.radius + 2, 0)), vel: new Vector3(0, -400, 0), damage: hunter.dps * HUNT_TICK * HUNT_SHARE,
-          owner: 'player', life: 1, radius: 0.6, source: -1, side: null, damageKind: hunter.kind,
-        });
-      }
-    }
-    sim.step(DT, hunter ? chase(sim) : idleAt(sim, home));
-    sim.drainEvents();
-  }
-  return { won: sim.mission.won === true, at: sim.mission.elapsed };
-}
-const HUNT_TICK = 0.25, HUNT_SHARE = 0.5, HUNT_RANGE = 300;
 
 test('allies never win it for you, and it is never lost in the opening: with you idle, the courier gets away in most runs at every wing size, and only as the clock runs out', (t) => {
   for (const wing of [0, WING]) {

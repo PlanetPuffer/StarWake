@@ -79,6 +79,14 @@ export const OBJECTIVES = Object.freeze({
     found: (t) => t.kind === 'open',
     won: null, lost: null,
   }),
+  // The split (split.js), the story's third: an intercept in open space of two couriers, likewise, and sized as one.
+  split: Object.freeze({
+    share: 0, wingOdds: 0, wing: 0,
+    sizing: Object.freeze({ open: Object.freeze({ weight: 1.16, field: -3 }) }),
+    wingField: 0,
+    found: (t) => t.kind === 'open',
+    won: null, lost: null,
+  }),
   // The living hull (wound.js), the story's second: a defend in open space, likewise.
   wound: Object.freeze({
     share: 0, wingOdds: 0, wing: 0,

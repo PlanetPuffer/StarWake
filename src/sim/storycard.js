@@ -1,5 +1,5 @@
-// The story's sectors on the route map: which card gives a chapter its sector, and when. Apart from beacon.js and
-// wound.js, which plan and fly them: the run draws its cards with this, and their attackers are planned with the run's waves.
+// The story's sectors on the route map: which card gives a chapter its sector, and when. Apart from beacon.js, wound.js and
+// split.js, which plan and fly them: the run draws its cards with this, and their attackers are planned with the run's waves.
 import { createRng, hashSeed } from '../core/rng.js';
 import { isObjective } from './objectives.js';
 import { isSquadron } from './sectormix.js';
@@ -10,8 +10,9 @@ import { chapterDue } from './voyage.js';
 const CARDS = Object.freeze([
   { mix: Object.freeze({ kind: 'beacon', wing: 0 }), from: 3, stream: 'beacon card' },
   { mix: Object.freeze({ kind: 'wound', wing: 0 }), from: 4, stream: 'wound card' },
+  { mix: Object.freeze({ kind: 'split', wing: 0 }), from: 5, stream: 'split card' },
 ]);
-export const [BEACON_MIX, WOUND_MIX] = CARDS.map((c) => c.mix);
+export const [BEACON_MIX, WOUND_MIX, SPLIT_MIX] = CARDS.map((c) => c.mix);
 /** What card the story's takes the place of, the least missed first: an objective's (so no draw is all objectives), a plain sector's, a squadron's, a planet's, and last a great battle's. */
 const leastMissed = (c) => (c.capital || c.battle ? 4 : c.planet ? 3 : isObjective(c.mix) ? 0 : isSquadron(c.mix) ? 2 : 1);
 
