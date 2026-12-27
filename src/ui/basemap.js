@@ -214,7 +214,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (panel.hint) make('p', 'bm-hint', side, panel.hint);
     if (panel.buttons.length) {
       const acts = make('div', 'bm-acts', side);
-      panel.buttons.forEach((b, i) => actButton(acts, b, i === 0 && ['fix', 'buy', 'improve', 'place'].includes(b.act.do) ? 'main' : ''));
+      panel.buttons.forEach((b, i) => actButton(acts, b, i === 0 && ['fix', 'buy', 'improve'].includes(b.act.do) ? 'main' : ''));
     }
     if (panel.then) make('p', 'bm-then', side, panel.then);
     for (const part of panel.parts) {
@@ -288,8 +288,9 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     const { key, panel } = kept;
     kept = null;
     const same = key && [...root.querySelectorAll(`button[${key[0]}]`)].find((b) => b.getAttribute(key[0]) === key[1]);
-    if (same) same.focus({ preventScroll: true });
-    else if (panel && panelButtons()[0]) panelButtons()[0].focus({ preventScroll: true });
+    // Its button gone: to the thing in hand, or the picked thing's row, or a button that does nothing by itself. Never onto one that spends.
+    const next = same ?? (panel && !held() ? root.querySelector(`.bm-pick[data-go="${pick}"]`) ?? [...panelButtons()].find((b) => b.getAttribute('data-do') === null) : null);
+    if (next) next.focus({ preventScroll: true });
     else focusAt(at);
   }
 
@@ -466,7 +467,8 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
         choose(null);
         move = null;
         redraw();
-        focus(`[data-go="${was}"]`);
+        const theirs = shown().find((r) => r.all.includes(was)); // (alike ones share a row)
+        if (theirs) focus(`.bm-pick[data-go="${theirs.key}"]`);
         return;
       } else if (move) { choose(move); move = null; redraw(); focusPick(); return; }
       else if (inPanel() && pick && placeOf(pick) !== 'store') { focusAt(at); return; }
@@ -521,8 +523,9 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (!letter) return;
     took(); // M is the sound elsewhere
     // A thing in hand from the store; or the place or row the focus is on; or what is picked (the ships have one place on the map between them).
-    const stored = held() && placeOf(held()) === 'store' ? held() : null, on = here?.getAttribute?.('data-go');
-    const target = stored ?? (key === 'ship' && placeOf(pick) === 'ship' ? pick : key ?? (on && thingAt(progress.base, on) ? on : pick));
+    const stored = held() && placeOf(held()) === 'store' ? held() : null, named = inPanel() ? here.closest('.bm-row')?.querySelector('.bm-pick') : null;
+    const on = named?.getAttribute('data-go') ?? named?.getAttribute('data-row'); // (a row on sale is no thing of yours)
+    const target = stored ?? (key === 'ship' && placeOf(pick) === 'ship' ? pick : key ?? (on && ['spot', 'lot', 'wall', 'store', 'ship'].includes(placeOf(on)) && thingAt(progress.base, on) ? on : pick));
     if (!target || readOnly || e.repeat) return;
     if (letter === 'move') {
       if (!startMove(target)) onRefused();
@@ -536,7 +539,13 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       if (!move && thingAt(progress.base, target)?.broken) onRefused();
       return;
     }
-    if (pick !== target) { choose(target); redraw(); focusAt(target); }
+    if (pick !== target) {
+      choose(target);
+      redraw();
+      focusAt(target);
+      const does = JSON.stringify(b.act);
+      [...panelButtons()].find((x) => x.getAttribute('data-do') === does)?.focus({ preventScroll: true }); // Enter goes on with what the key began
+    }
     if (b.ok) perform(b.act);
     else onRefused();
   });

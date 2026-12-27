@@ -446,6 +446,45 @@ test('the picked ship opens where it is: improved, fixed and salvaged there, and
   assert.match(s.text(), /^Defending ships/);
 });
 
+test('a key on a row leaves the keys on what it did, never on another button that spends', () => {
+  const s = opened(5000, { base: { ...newBase(), store: store(['fieldgun']) } });
+  const row = () => s.q('.bm-pick[data-go="store0"]');
+  row().focus();
+  s.key('s');
+  s.press();
+  assert.deepEqual(s.acts.splice(0), [{ do: 'salvage', at: 'store0' }], 'S, then Enter, sells');
+  const broken = opened(5000, { base: { ...newBase(), store: store(['fieldgun', 1, { broken: true }]) } });
+  broken.q('.bm-pick[data-go="store0"]').focus();
+  broken.key('f');
+  assert.ok(document.activeElement.classList.contains('lit'), 'fixed, it is in hand: the keys on a place for it');
+  const four = opened(0, { base: { ...newBase(), ships: fleet(4) } });
+  four.clickOn(four.at('ship'));
+  four.clickOn(four.q('.bm-pick[data-go="ship1"]'));
+  four.q('.bm-moves').querySelectorAll('.bm-do').find((b) => b.getAttribute('data-k') === 'reserve').focus();
+  four.press();
+  assert.equal(document.activeElement.getAttribute('data-go'), 'ship2', 'the ship that was sent there');
+});
+
+test('a key on a store row of a spot’s list is for that row, not for the gun on the spot', () => {
+  const s = opened(0, { base: { ...newBase(), spots: { i1: { id: 'mortar', level: 1 } }, store: store(['fieldgun']) } });
+  s.clickOn(s.at('i1'));
+  s.q('.bm-pick[data-row="store0"]').focus();
+  s.key('t');
+  assert.deepEqual(s.acts, []);
+  s.q('.bm-row').querySelector('.bm-do').focus();
+  s.key('m');
+  assert.match(s.text(), /^Field gun.*Level I · In store/);
+});
+
+test('Esc on something bought that is one of several alike leaves the keys on their row', () => {
+  const s = opened(1000, { base: { ...newBase(), store: store(['flak']) } });
+  s.q('.bm-pick[data-row="flak"]').focus();
+  s.press();
+  assert.equal(s.progress.base.store.length, 2);
+  s.key('Escape');
+  assert.equal(document.activeElement.getAttribute('data-go'), 'store0');
+});
+
 // ---------- the store, and the ships' line ----------
 
 const store = (...things) => things.map(([id, level = 1, more = {}]) => ({ id, level, ...more }));

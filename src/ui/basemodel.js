@@ -132,20 +132,20 @@ function inStore(base, fits = () => true) {
   base.store.forEach((t, i) => {
     if (!fits(t)) return;
     const at = `store${i}`, next = mends === at, key = [t.id, t.level, t.broken, t.free, next].join(), g = alike.get(key);
-    if (g) g.n++;
-    else alike.set(key, { at, t, n: 1, next });
+    if (g) g.all.push(at);
+    else alike.set(key, { at, t, all: [at], next });
   });
   return [...alike.values()].sort((a, b) => kinds.indexOf(a.t.id) - kinds.indexOf(b.t.id) || b.t.level - a.t.level);
 }
 
 /**
- * A row of a list: what it is (`id`, `level` as dots, `n` alike, broken, `tags`), what it `hits`, what it tells of itself (`line`) and `btn`,
+ * A row of a list: what it is (`id`, `level` as dots, `n` alike, broken, `tags`), what it `hits`, what it tells of itself (`line`) `all` of them by key), and `btn`,
  * the one button at its right, with its colour (`cls`: rose for a price, gold for Place and Put on duty, '' for Fix). A click on its name
  * picks the thing `go`, or else only tells of it.
  */
 function rowOf(key, id, more = {}) {
-  const t = { level: 0, n: 1, broken: false, tags: [], hits: hitsOf(id), line: '', btn: null, cls: '', go: '', ...more };
-  return { key, id, name: thingName(id), ...t };
+  const t = { level: 0, all: [key], broken: false, tags: [], hits: hitsOf(id), line: '', btn: null, cls: '', go: '', ...more };
+  return { key, id, name: thingName(id), n: t.all.length, ...t };
 }
 /** A row of the store, or of what stands broken. */
 const ownRow = (base, at, t, more = {}) => rowOf(at, t.id, { level: t.level, broken: Boolean(t.broken), tags: [t.free && 'given', t.broken && 'broken', more.next && 'mended next'].filter(Boolean), ...more });
@@ -163,8 +163,8 @@ function offers(progress, at) {
   });
 }
 /** What is whole in the store that may stand at spot `at`: rows, each to be placed, or why not now. */
-const fromStore = (progress, at) => inStore(progress.base, (t) => !t.broken && ZONES[SPOT_AT[at].zone].includes(t.id)).map(({ at: from, t, n, next }) =>
-  ownRow(progress.base, from, t, { n, next, line: THINGS[t.id][1], btn: button(progress, { do: 'move', at: from, to: at }, 'Place'), cls: 'gold' }));
+const fromStore = (progress, at) => inStore(progress.base, (t) => !t.broken && ZONES[SPOT_AT[at].zone].includes(t.id)).map(({ at: from, t, all, next }) =>
+  ownRow(progress.base, from, t, { all, next, line: THINGS[t.id][1], btn: button(progress, { do: 'move', at: from, to: at }, 'Place'), cls: 'gold' }));
 /** The parts of a list that hold something (or say that they do not: `empty`), each under its title. */
 const parts = (...all) => all.filter((p) => p.rows.length > 0 || p.empty);
 
@@ -254,7 +254,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
   if (!pick) {
     const coming = foe && { line: `The ${SIDES[foe.by].short} is coming. ${foe.drops ? `${foe.drops} dropships.` : ''}`.trim(), note: 'Esc goes back to the choices.' };
     const broken = keysOf(base).filter((at) => placeOf(at) !== 'store' && thingAt(base, at).broken);
-    const stored = inStore(base).map(({ at, t, n, next }) => ownRow(base, at, t, { n, next, go: at, btn: rowFix(progress, at, readOnly) }));
+    const stored = inStore(base).map(({ at, t, all, next }) => ownRow(base, at, t, { all, next, go: at, btn: rowFix(progress, at, readOnly) }));
     return {
       ...panel,
       title: broken.length ? `${broken.length} ${broken.length === 1 ? 'thing is' : 'things are'} broken` : 'In store',
