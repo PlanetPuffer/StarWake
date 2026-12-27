@@ -11,9 +11,15 @@ whole. Each tool's own header says more.
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.
-- `node tests/tools/escorts.mjs [--kinds escort,beacon] [--sides ...] [--shares 0,0.25,0.5] [--sectors 4,8,12] [--seeds 8] [--tough n]`: how often
-  an escort's convoy and the story's beacon tender get through, side by side, with you idle and with a stand-in who does a share of
+- `node tests/tools/escorts.mjs [--kinds escort,beacon,defend,wound] [--sides ...] [--shares 0,0.25,0.5] [--sectors 4,8,12] [--seeds 8] [--tough n]`: how often
+  an escort's convoy, the story's beacon tender, a station and the story's living hull get through, side by side, with you idle and with a stand-in who does a share of
   the model pilot's damage. For a change to either (see that file).
+- `node tests/tools/standofffight.mjs [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse,...|all] [--sectors 5,8,12] [--mates 0]
+  [--sides none] [--seeds 1-20] [--temper n] [--hits]`: how often the harness's hands hold the peace in the story's standoff, by pilot, ship, sector and
+  side, how angry the ships got and when it was lost. For a change to its strikes or its anger (see that file).
+- `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:
+  what the story's gifts (the lit gate's 5%, the wreck drones) are worth over a run: sectors won with and without them on the same
+  seeds, or (`--hurt`) single wreck fields begun hurt, for a change to either number (see that file).
 - `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--tail]`: how sectors go for a scripted pilot (won, died,
   clear time, what the last few alive are doing), an incursion beside ordinary sectors (see that file).
 - `node tests/tools/incursion.mjs ['<json>'] [unaligned compact hegemony] [--gear] [--brief]`: Bloom incursions against
@@ -62,6 +68,8 @@ whole. Each tool's own header says more.
   an Organ's sound, but for that share it never notices). The limits: `tests/bosstime.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
+- `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n]`: how long the Devilfish lasts, whether
+  you would have died, and how many of each of its attacks come, land and what they take, for a change to its attacks or its mind (see that file).
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
   lasts, for a change to its numbers (see that file).
@@ -240,8 +248,8 @@ whole. Each tool's own header says more.
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
-- `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--plus none,flak:3]`: the attack on your base flown to its
-  end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, the base's share and what more of a
+- `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--wing] [--plus none,flak:3]`: the attack on your base flown to its
+  end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, how many dropships land and who shoots down the rest, the base's share and what more of a
   defence is worth (see that file); for any number of that fight. Many fights: `npm run remote -- basefight`.
 - `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,
   shot down or landed, crouches and leaps your wall in that fight, and how long it lives; for a change to when they come or their numbers.
@@ -252,6 +260,8 @@ whole. Each tool's own header says more.
   it lasts and how many gun-seconds of the ring it meets, low and high, for two ships; for a change to the yard's hulls, shutters or what sees you.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base
   stand out from what is round them at each hour, beside noon, fliers and vehicles, for a change to the hours' light or to how an enemy is lit (see that file).
+- `npm run film -- standoff <out folder>`: the story's third chapter, 59 s: the two warships as you arrive, a strike beaten, their guns heating,
+  one held just short of firing, both standing down and turning away; then the peace lost.
 - `npm run film -- basefight <out folder>` (was `basefilm`): the attack on your base on the ground, a film of 56 s with
   captions: the way in, dropships on two sides, your guns, a raid, the wall, a tank at the tower, the win, the fall.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun

@@ -8,7 +8,7 @@ import { DROPSHIPS, STAGES } from '../src/gen/shipkit/dropships.js';
 import { shipHit } from '../src/sim/boss.js';
 import { OPENS } from '../src/sim/lander.js';
 import { DT, controls } from './simkit.js';
-import { baseSim, baseWith } from './basefightkit.js';
+import { baseSim, baseWith, usualAt } from './basefightkit.js';
 import { overlap, plotOf } from './vehiclekit.js';
 
 const NAVIES = [['compact', 'hegemony'], ['hegemony', 'compact']];
@@ -175,6 +175,47 @@ for (const [side, by, engine] of [[...NAVIES[0], 'engine'], [...NAVIES[1], 'fan'
     assert.ok(torn.ship.params.maxSpeed < top && whole.ship.params.maxSpeed === top);
   });
 }
+
+/** `share` of the most its shield held, shot at dropship `ship` from straight over it by you, and what came of the step. */
+function shoot(sim, ship, share) {
+  const at = ship.flight.position.clone().add(new Vector3(0, 60, 0));
+  sim.projectiles.spawn({ pos: at, vel: new Vector3(0, -900, 0), damage: share * ship.dmg.shieldMax, life: 0.3, radius: 1, owner: 'player' });
+  return fly(sim, 0.2);
+}
+const failed = (events) => events.filter((e) => e.type === 'landerShield').map((e) => e.id);
+
+for (const [side, by] of NAVIES) {
+  test(`${by}: it comes down in a shield that holds against the guns of a usual base, fails as it opens, and is gone for good`, () => {
+    const sim = baseSim({ by, side, base: usualAt(8) }), { landings } = sim.baseFight, events = fly(sim, 80, { until: () => landings[0]?.phase === 'unload' });
+    const [{ ship }] = landings, { dmg, lander } = ship;
+    assert.ok(ship.alive && lander.shielded && dmg.shield > 0.5 * dmg.shieldMax, `${dmg.shield} of ${dmg.shieldMax} as it sets down`);
+    assert.ok(dmg.shieldMax > dmg.hullMax, 'more shield than hull');
+    assert.equal(dmg.hull, dmg.hullMax);
+    assert.deepEqual(failed(events), []);
+    const after = fly(sim, 12, { until: () => !ship.alive });
+    assert.deepEqual(failed(after), [ship.id]);
+    assert.deepEqual([lander.shielded, dmg.shield, dmg.shieldMax], [false, 0, 0]);
+  });
+}
+
+test('its shield shot through in the air fails there, once: what you took off it never comes back, and then its hull is hit', () => {
+  const { sim, ship } = first('hegemony', 'compact', 'glide'), { dmg, lander } = ship;
+  shoot(sim, ship, 0.4);
+  const left = dmg.shield;
+  assert.ok(left > 0 && left < dmg.shieldMax, `${left} of ${dmg.shieldMax}`);
+  fly(sim, 6);
+  assert.equal(dmg.shield, left, 'it does not recharge');
+  assert.deepEqual(failed(shoot(sim, ship, 0.7)), [ship.id]);
+  assert.ok(ship.alive && !lander.shielded && dmg.hull < dmg.hullMax);
+  assert.deepEqual(failed(fly(sim, 40)), []);
+  assert.equal(dmg.shield, 0);
+});
+
+test('what strips a shield whole opens it at once', () => {
+  const { sim, ship } = first('compact', 'hegemony', 'glide');
+  ship.dmg.shield = 0; // as an EMP or a penetration missile leaves it
+  assert.deepEqual(failed(fly(sim, 0.1)), [ship.id]);
+});
 
 test('it is told of as it sets down, once', () => {
   const { sim, k, ship } = first('hegemony', 'compact', 'settle'), told = fly(sim, 60, { until: () => k.phase === 'landed' }).filter((e) => e.type === 'dropshipDown');

@@ -23,8 +23,9 @@ import { CAPITALS, RAIDED, raidAt, raidCard } from './capitalraid.js';
 import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
-import { offerBeacon } from './beaconcard.js';
-import { bankVoyage, launchVoyage, roadLit, voyageAfter, voyageHere } from './voyage.js';
+import { offerStory } from './storycard.js';
+import { crewsMend } from './storyrelics.js';
+import { bankVoyage, dronesTame, launchVoyage, peaceKept, roadLit, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
@@ -58,12 +59,12 @@ const NONE = Object.freeze([]);
 /** Sector 1's environments: the corona's heat edge and the nebula's fog are kept for later sectors. */
 export const OPENING = Object.freeze(['belt', 'ringed', 'wrecks']);
 /** Each boss and the sector it joins the pool from: sectors 1 and 2 draw from the gentler two. */
-const BOSS_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ghost: 5, droneswarm: 5, ovarch: 6, organ: 6, prism: 7, ironmaw: 8 });
+const BOSS_FROM = Object.freeze({ carrier: 1, dreadnought: 1, devilfish: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ghost: 5, droneswarm: 5, ovarch: 6, organ: 6, prism: 7, ironmaw: 8 });
 /**
  * How often each boss comes up beside the others in its sector's pool (the Arsenal design, §10): the warships most, the
  * odd ones a third as often. 0: known but never drawn (a boss still being built). Every boss has one.
  */
-export const BOSS_DRAW = Object.freeze({ carrier: 3, dreadnought: 3, leviathan: 1, arsenal: 3, stormfort: 2, maelstrom: 1, ghost: 3, droneswarm: 2, ovarch: 1, organ: 2, prism: 1, ironmaw: 2 });
+export const BOSS_DRAW = Object.freeze({ carrier: 3, dreadnought: 3, devilfish: 1, arsenal: 3, stormfort: 2, maelstrom: 1, ghost: 3, droneswarm: 2, ovarch: 1, organ: 2, prism: 1, ironmaw: 2 });
 const THIRD_CARD_FROM = 3; // from this sector a route has 3 cards…
 const THIRD_CARD_ODDS = 1 / 3; // …with these odds
 const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least
@@ -148,7 +149,7 @@ const routePlanet = (run) => run.planet && !isBaseFight(run.mix);
  * rest from its own stream (see extraCard), so no other card's draw shifts. A squadron card may be a squadron duel's
  * (see offerDuels), which `log`, the pilot log of the sector just flown (the sim's `pilotLog`), is asked about: a mate
  * downed in it is fit no longer. `homeNow` is your capital after that sector (homeAfter): how often it comes, and lost, never,
- * nor a battle to fly it in. `voyage` is the story after that sector (voyageAfter): its chapter's sector may stand in for a card (beaconcard.js offerBeacon).
+ * nor a battle to fly it in. `voyage` is the story after that sector (voyageAfter): its chapter's sector may stand in for a card (storycard.js offerStory).
  * Redrawn with the gate key (storyrelics.js redraw), every card is drawn anew from the same odds, but for the ones that are owed.
  */
 export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, voyage = run.voyage) {
@@ -195,7 +196,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, 
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses, odds));
   const placed = keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log));
-  return offerBeacon(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage });
+  return offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage, mates: fitMates(run, log).length });
 }
 
 /**
@@ -289,7 +290,7 @@ function offerBattle(run, k, route, cards, count, lost) {
 }
 
 /** The run's mates still fit: those it launched with but the ones downed, `log` the sector just flown's pilot log. */
-const fitMates = (run, log = {}) => {
+export const fitMates = (run, log = {}) => {
   const met = foldMet(run.war.met ?? {}, log);
   return (run.war.squadron ?? NONE).filter((m) => !met[m.id]?.downed);
 };
@@ -1143,6 +1144,7 @@ export function foldLeg(run, sim, leg) {
         job: w.job, called: w.called, built: w.built, gun: w.gun, // a called side fighter's (see abilities.js CALLS)
         pilot: w.mate ? trusting(w.mate, sim.pilotLog) : null, // a squadron mate's who they are (see squadron.js)
       })),
+      ...(crewsMend(run.voyage) && { crews: sim.wreckCrews?.gave() ?? run.carry?.crews }), // the ground has none, and the orbit after it remembers
       ...(sim.snare && { survivors: sim.survivors() }), // a jump trap's fighters left alive, waiting in the sector
       // A spore call whose creatures were all shot down is over.
       beacon: sim.beacon && !(sim.beacon.spore && !sim.wing.some((w) => w.spore && w.alive)) ? { ...sim.beacon } : null,
@@ -1157,7 +1159,8 @@ export function foldLeg(run, sim, leg) {
  * among them not met yet (`due`) and whether its forced flight has flown; null when the run meets none. Its `squadron`: the run's mates but those downed this
  * run (see squadron.js; the world flies them in a squadron sector), its `hires` those who may still be hired (see
  * createRun). Its `radio`: see airOf. Its `voyage`, where the story has something in it: see voyage.js voyageHere;
- * `lit`, with the story's first chapter done: the gates' beacons burn (drawn only).
+ * `lit`, with the story's first chapter done: its gates are lit and mend you as you pass (litgate.js); `tame`, with its second: the repair drones stay by you (drawn and spoken of);
+ * `mends`, with the wreck drones fitted: they come and mend you (wreckcrews.js). `said`: what the comms have told of those two this run.
  */
 export function sectorOptions(run, { biome = null, walker = null } = {}) {
   const seed = run.sectorSeed, voyage = voyageHere(run);
@@ -1189,6 +1192,10 @@ export function sectorOptions(run, { biome = null, walker = null } = {}) {
       rack: run.rack,
       ...(voyage && { voyage }),
       ...(roadLit(run.voyage) && { lit: true }),
+      ...(dronesTame(run.voyage) && { tame: true }),
+      ...(peaceKept(run.voyage) && { kept: true }),
+      ...(crewsMend(run.voyage) && { mends: true }),
+      ...(run.voyage?.said && { said: run.voyage.said }),
     },
     surface,
   };
