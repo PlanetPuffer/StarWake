@@ -55,6 +55,7 @@ import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, clas
 import { createBaseTerrain } from './baseground.js';
 import { DROPS_MOST } from './baseattack.js';
 import { tear, tornFrom } from './lander.js';
+import { tearLeg } from './stalkers.js';
 import { baseThink } from './baseships.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, FIGHT_START, createBaseFight, towerFire } from './basefight.js';
 import { FLAK_GROUND, SIEGE, baseFire, fallTo, siegeSpot } from './baseguns.js';
@@ -204,7 +205,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
-  'crescentIn', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
+  'crescentIn', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
@@ -218,7 +219,7 @@ export const EVENT_TYPES = [
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'closeCall', 'wreckGunWakes', 'pieceOff',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
-  'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'dropshipDown', 'landerTorn', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
+  'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'dropshipDown', 'landerTorn', 'legTorn', 'stalkerBail', 'stalkerJets', 'stalkerCrouch', 'stalkerLeap', 'stalkerLand', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',
@@ -2331,7 +2332,7 @@ export function createSim({
     const looks = createRng(seed).fork('base looks'), side = ship.side ?? UNALIGNED, { by } = attack;
     const grown = (e, hull, shield) => { e.dmg = createDamageable({ hull, shield }); };
     return createBaseFight({
-      sim, emit, thing: standThing, down: (e) => destroy(e, null), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + LANDER_RADIUS && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
+      sim, emit, thing: standThing, down: (e) => destroy(e, null), spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by), clear: (at) => Math.hypot(at.x, at.z) > wallAt(Math.atan2(at.z, at.x)) + LANDER_RADIUS && isClearSpawn(at), growth: { hull: wingGrowth(sim.difficulty.hull), damage: wingGrowth(sim.difficulty.damage) },
       stand: (role, x, y, z, yaw) => sim.spawnGround(role, x, z, BASE_LOOK, { objective: false, side, floor: y + GROUND_SINK, yaw, paint: { ...DEFENCE_PAINTS.base }, body: role === 'flak' ? planBaseFlak(createRng(BASE_LOOK)) : null }),
       hull: (e, times) => grown(e, ROLE_STATS[e.role].hull * times, ROLE_STATS[e.role].shield * times), // the same whoever you fly for
       dome: (e, times) => sim.domes.push({ ...createDome(new Vector3(e.flight.position.x, LEVEL, e.flight.position.z), DOME_REACH, [{ id: e.id, from: e.flight.position.clone() }], times), yours: true }),
@@ -4224,6 +4225,7 @@ export function createSim({
       return h;
     },
     defeat: (design) => defeat(design),
+    sees: (c) => visible(sim, c),
     drop(h) {
       h.alive = false;
       emit({ type: 'despawn', id: h.id });
@@ -5136,6 +5138,7 @@ export function createSim({
       emit({ type: 'despawn', id: ship.id });
       return;
     }
+    sim.baseFight?.fell(ship);
     if (by && sim.baseFight) payForce(ship);
     const wasPaid = paidFor(ship); // a part in a place already paid pays and drops nothing
     // A boss that is only its bodies (a Swarm) was killed as they were: its fall is that boss defeated, no kill of its own.
@@ -5729,7 +5732,12 @@ export function createSim({
     const hullWas = ship.dmg.hull;
     const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield);
     ship.hurtAt = sim.time;
+    if (ship.lander && r.destroyed) ship.lander.blow = passed / ship.dmg.hullMax; // (how hard: see stalkers.js BAIL)
     if (ship.lander && hitPos && r.hullDamage > 0 && !r.destroyed) tearLander(ship, hitPos, r.hullDamage, by);
+    if (ship.ai?.walker && hitPos && r.hullDamage > 0 && !r.destroyed) {
+      const torn = tearLeg(ship, hitPos, vel ?? _pieceFrom.copy(hitPos).sub(shooterPos(by, source) ?? ship.flight.position), r.hullDamage, by);
+      if (torn) emit({ type: 'legTorn', id: ship.id, ...torn });
+    }
     if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, vel ? _pieceFrom.copy(hitPos).sub(vel) : shooterPos(by, source), hitPos, by);
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);

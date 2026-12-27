@@ -163,7 +163,9 @@ test('in the dark nothing drawn round a boss shows it: no breach mark, no glow o
     if (what === 'breach') applyBreach(boss.breach, 1.5, sim.time, false);
     if (what === 'stun') boss.stun = 1;
     sim.drainEvents = () => (sim.drainEvents = drainEvents, events ? [events] : []);
-    draw(0.5);
+    const { random } = Math;
+    Math.random = () => 0; // whatever is drawn by chance is drawn: a spark missed by luck proves nothing, seen or in the dark
+    try { draw(0.5); } finally { Math.random = random; }
     assert.equal(Boolean(boss.hidden), mode === 'dark');
     actors.draw(DT, camera, 800);
     root.traverse((o) => { if (o.isLineLoop && o.visible) calls.push('mark'); });

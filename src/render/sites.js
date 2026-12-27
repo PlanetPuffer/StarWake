@@ -158,9 +158,10 @@ function worksMaterial(paints, rim) {
 /**
  * The sites of `sim` (on a surface) under `root`: their paving, and a mesh each for their structures. `remove(id)`
  * marks structure `id`'s site for a redraw without what has gone down, and `sync()` redraws each marked site once (a
- * chain of blasts can fell several in a frame); `dispose()` frees them.
+ * chain of blasts can fell several in a frame); `standing` the structures' meshes, `dispose()` frees them. What lies on the
+ * ground wears the ground's shadows (`shade`, see groundshade.js), where it has any.
  */
-export function createSites(sim, root) {
+export function createSites(sim, root, shade = null) {
   const ground = new THREE.Color(sim.terrain.plan.ground[0]);
   // A site is built or a nest, so one material draws its structures.
   const paints = worksPaints(sim.raiders), built = worksMaterial(paints, DEFENCE_PAINTS[sim.raiders].rim);
@@ -170,6 +171,7 @@ export function createSites(sim, root) {
   const paintsAt = (i) => (sim.sites[i].nest ? flesh : paints);
   const standing = (i) => sim.structures.filter((s) => s.site === i && s.alive);
   const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), pavingMaterial(sim.terrain.plan.biome)) : null;
+  if (paving) shade?.wear(paving.material);
   const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i), paintsAt(i)), site.nest ? grown : built));
   if (paving) {
     paving.name = 'sitePaving';
@@ -184,10 +186,12 @@ export function createSites(sim, root) {
   const links = linkGeometry ? new THREE.Mesh(linkGeometry, linkMaterial) : null;
   if (links) {
     links.name = 'siteLinks';
+    if (!style.glow) shade?.wear(linkMaterial);
     root.add(links);
   }
   const stale = new Set(); // sites with a structure down since the last sync
   return {
+    standing: meshes,
     remove(id) {
       stale.add(sim.structures[id].site);
     },

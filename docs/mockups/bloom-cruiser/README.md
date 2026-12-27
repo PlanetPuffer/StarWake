@@ -29,13 +29,15 @@ false })`), but `render/warship.js` never asks for it: worth adding only if `gpu
 | | |
 |---|---|
 | Size | 365 long, 155 wide, 342 tall; `UNIT` 21; forward -z, up +y, places below in the world's units |
-| Triangles | 19,600 (the Vigil 19,400); 16,200 far off |
+| Triangles | 23,400 (19,600 before its defences; the Vigil 19,400) |
 | How light it reads | half of it over 39 on a rose sky, 38 blue, 34 dark: passes |
 
 | Moving part | Place | What moves it |
 |---|---|---|
 | `winch-1` to `-4`, top to bottom | (0, 113, -26), (0, 69, 14), (0, -70, 15), (0, -112, -21) | `heat`: its lamp. The line leaves at `MOUTHS` |
-| `spit-1` over the stern, `spit-2` under it | (0, 42, 142), (0, -42, 142) | `heat`. Looks forward; does not turn yet |
+| `spit-1` over the stern, `spit-2` under it | (0, 43, 142), (0, -43, 142) | `heat`, `yaw`, `pitch`, `kick`: it turns on whom it is on |
+| `spit-3` to `-6`, on the flanks of the horns between their winches: right and left of the upper, then of the lower | (38, 106, 14), (34, -106, 14) and their mirrors | the same |
+| `thorns-1` the upper horn's, `thorns-2` the lower's: nine each on the inner edge, leaving it at `THORNS` | | `heat` lights them root to tip; `open` 0 they are thrown, to 1 as they grow again |
 | `cradle` | (0, 0, -42) | `open` 0 to 1. A wreck is held at `HELD`, (0, 0, -40) |
 | `passage-1` to `-4`, bow to stern | z 28, 65, 102, 140 | `open`: lids and scales |
 | `gate` | hinges at z 169 | `open`. Petals reach 32 out from its rim |
@@ -58,7 +60,10 @@ Marks as in the design: *(Proposal)* for the owner to like or not. The numbers o
 - **A wreck shut inside is safe from you. Those waiting on lines are not**: shoot one and it is gone for good. *(Proposal)*
 - **A winch off** (190 each): its line drops and the wreck on it drifts free, never to be hauled again by another winch. Fewer winches, fewer
   lines. **All four off and it breaks up**, whatever is inside with it.
-- **A spitter off** (45 each): its fire stops. They are small guns: they fire at whoever is near or hurting the ship, you first.
+- **A spitter off** (45 each, six of them): its fire stops. They are small guns: they fire at whoever is near or hurting the ship, you first. Two or three bear
+  on you wherever you are; the two on one flank shot off open that side.
+- **Its thorns** (`src/sim/crescentthorns.js`): a horn lights from root to tip, holds a moment, and throws nine in a flat row at you, or at a squadmate now and
+  then. Out of the row's plane they miss. A horn with both its winches off throws nothing.
 - **The gate** *(Proposal)*: 120, hit only while its petals are open, some 3 s each time. It never has to be broken.
   - Shoot the raider **in** the gate: it has half its hull until it is clear of the petals.
   - Break the gate and the raider in it dies. From then on the stern stands open: a shot up the passage reaches whatever is inside, and a wreck in
