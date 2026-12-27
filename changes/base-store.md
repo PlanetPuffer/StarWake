@@ -13,6 +13,7 @@
 - A field gun fires over a rise in the ground, so that it is worth placing by the strip. A rocket carrier no longer wastes its rockets on the tower.
 - Your own repair rigs and rocket carriers no longer drive through the ships by the strip: they go round behind the paving.
 - With everything built, a skipped attack is met by the first eight ships in line, not the best eight.
+- The base's guns do a little less to what you have hit, so that more of the kills are yours over a full base.
 
 ### Fixed
 
