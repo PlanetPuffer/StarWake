@@ -70,6 +70,9 @@ whole. Each tool's own header says more.
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
 - `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n]`: how long the Devilfish lasts, whether
   you would have died, and how many of each of its attacks come, land and what they take, for a change to its attacks or its mind (see that file).
+- `node tests/tools/devilfishseen.mjs [--hands average,good] [--sector 10] [--seeds n] [--stage 3]`: what you see from the seat of each of the
+  Devilfish's attacks, over many fights: whether its sign and its fire read, how far off it is and how much of the screen, for a change to
+  where, when or how it begins one (see that file).
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
   lasts, for a change to its numbers (see that file).
