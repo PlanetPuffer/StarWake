@@ -1,12 +1,12 @@
 // The GitHub runs' pure parts (scripts/ci-lib.mjs) and the workflows' safety rules.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_TOOLS, SHARDS, argSets, checkTool, gather, hasResults, ownCheckFiles, parseRemote, pieceOf, pieces, split, stretches, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
+import { LOCAL_TOOLS, SHARDS, argSets, sampled, checkTool, failuresOf, gather, hasResults, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, split, stretches, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -36,7 +36,18 @@ test('every file is in exactly one shard, a long one in parts, and the shards ta
 
 test('by the times there are, the shards run every test file from its first test to its last', () => {
   const files = where(readdirSync(join(root, 'tests'))).remote, ends = {};
-  for (const [file, part] of split(files, JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8'))).flat().map((p) => Object.values(pieceOf(p)))) (ends[file] ??= []).push((part ?? '0-').split('-'));
+  const times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8')), shares = {};
+  for (const { file, part, share } of split(files, times).flat().map(pieceOf)) {
+    if (share) (shares[file] ??= []).push(share);
+    else (ends[file] ??= []).push((part ?? '0-').split('-'));
+  }
+  for (const [file, l] of Object.entries(shares)) {
+    assert.deepEqual(l.sort(), Array.from(l, (_, i) => `${i + 1}/${l.length}`), file);
+  }
+  for (const file of sampled(files, times)) {
+    assert.ok(shares[file], `${file}: asked of runs no shard flies`);
+    ends[file] = [['0', '']]; // whole, in the last job
+  }
   assert.deepEqual(Object.keys(ends).sort(), files);
   for (const [file, parts] of Object.entries(ends)) {
     parts.sort((a, b) => a[0] - b[0]);
@@ -57,6 +68,85 @@ test("the times are each file's median run, a run in parts put together again, a
   assert.deepEqual(timesOf([run(['a', 0, 10], ['b', 5, 300, 1]), run(['a', 0, 90], ['b#1-', 5, 120, 40], ['b#0-1', 5, 200]), run(['a', 0, 12], ['b', 5, 400, 1])]),
     { a: 12, b: [[0, 205], [1, 165]] });
   assert.deepEqual(timesOf([run(['one', 0, 400, 20], ['slow start', 200, 100, 100], ['none', 3])]), { one: 420, 'slow start': 400, none: 3 }, 'left whole');
+  const samples = [{ files: [{ file: 'new', seconds: 600, took: [590, 5], flown: 580 }, { file: 'short', seconds: 50, took: [49], flown: 48 }, { file: 'shared~1/2', seconds: 200, took: [], flown: 199 }, { file: 'shared~2/2', seconds: 210, took: [], flown: 209 },
+    { file: 'was~1/2', seconds: 100, took: [], flown: 99 }, { file: 'was~2/2', seconds: 1080, took: [], flown: 9, stopped: true }] },
+  { files: [{ file: 'was~2/2', seconds: 90, took: [], flown: 89 }, { file: 'shared', seconds: 2, took: [0.1], flown: 0 }] }];
+  assert.deepEqual(timesOf([samples]), { new: { flown: 600 }, short: 50, shared: { flown: 410 }, was: 190 }, 'one whose time goes on samples is flown in shares while it is long');
+});
+
+test("a long file of samples is flown in shares, and asked its tests of all the runs once they are in: the same runs, the same answer as whole", (t) => {
+  const times = { a: { flown: 600 }, b: 5 };
+  assert.deepEqual([pieces(['a', 'b'], times), sampled(['a', 'b'], times)], [['a~1/3', 'a~2/3', 'a~3/3', 'b'], ['a']]);
+  assert.deepEqual([pieceOf('a~2/3'), pieceOf('a#4-'), pieceOf('b')], [{ file: 'a', part: undefined, share: '2/3' }, { file: 'a', part: '4-', share: undefined }, { file: 'b', part: undefined, share: undefined }]);
+  const dir = mkdtempSync(join(tmpdir(), 'starwake-sample-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'long.test.mjs'), flown = join(dir, 'flown'), all = join(dir, 'all');
+  writeFileSync(file, `import { test } from 'node:test';
+import { sample } from ${JSON.stringify(pathToFileURL(join(root, 'tests/sample.js')).href)};
+const [odd, even] = [[1, 3, 5], [2, 4]].map((keys, i) => sample('s' + i, keys, (n) => { console.log('flew ' + n); return process.env.LOSSY ? { n, none: undefined } : { n: n * n }; }));
+test('asks', () => console.log('asked ' + [...odd(), ...odd(), ...even()].map((r) => r.n).join()));
+`);
+  const env = { ...process.env, STARWAKE_SHARE: '', STARWAKE_RUNS: '', STARWAKE_FLOWN: '' };
+  delete env.NODE_TEST_CONTEXT;
+  const ran = (more, ...args) => execFileSync(process.execPath, [...args, file], { encoding: 'utf8', env: { ...env, ...more }, stdio: 'pipe' }).match(/flew \d|asked .*/g) ?? [];
+  assert.deepEqual(ran({}), ['flew 1', 'flew 3', 'flew 5', 'flew 2', 'flew 4', 'asked 1,9,25,1,9,25,4,16'], 'whole: each run once');
+  const part = `--import=${pathToFileURL(join(root, 'scripts/test-part.mjs')).href}`;
+  assert.deepEqual(['1/2', '2/2'].map((share) => ran({ STARWAKE_SHARE: share, STARWAKE_FLOWN: flown, STARWAKE_TEST_PART: '0-0' }, part)), [['flew 1', 'flew 5', 'flew 4'], ['flew 3', 'flew 2']]);
+  const lines = readFileSync(flown, 'utf8').trim().split('\n');
+  assert.equal(lines.length, 5);
+  writeFileSync(all, lines.join('\n'));
+  assert.deepEqual(ran({ STARWAKE_RUNS: all }), ['asked 1,9,25,1,9,25,4,16'], 'none flown again');
+  writeFileSync(all, lines.slice(1).join('\n'));
+  assert.throws(() => ran({ STARWAKE_RUNS: all }), (e) => /flown by no share/.test(e.stdout), 'one missing: no answer');
+  assert.throws(() => ran({ LOSSY: '1' }), (e) => /only what JSON keeps/.test(e.stdout));
+});
+
+test('what the time limit stopped or a lost machine took is run once more and named; what failed never is', () => {
+  const ok = (file) => ({ file, counts: counts(1), failures: [] }), killed = { name: 'c.test.js killed', file: 'c' }, stopped = { file: 'c', counts: counts(3, 1), failures: [killed], stopped: true };
+  const expected = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], bad = { file: 'b', counts: counts(0, 1), failures: [{ name: 'boom', file: 'b' }] };
+  const first = [{ files: [ok('a'), bad, stopped, ok('d')] }, { files: [ok('f'), ok('g'), ok('h')] }];
+  assert.deepEqual(repeats(expected, first), { stopped: ['c'], lost: ['e'] });
+  assert.deepEqual(repeats(expected, first.slice(0, 1)), { stopped: ['c'], lost: [] }, 'half of it gone: no one machine');
+  const again = { files: [{ ...ok('c'), again: 'over the time limit', stopped: false }, { ...ok('e'), again: 'its machine was lost', stopped: false }] };
+  assert.deepEqual(gather(expected, [...first, again]), { counts: counts(7, 1), failures: [{ name: 'boom', file: 'b' }], twice: ['c (over the time limit)', 'e (its machine was lost)'] });
+  assert.deepEqual(gather(expected, first).failures.map((f) => f.name), ['1 test file run by no shard: e', 'boom', 'c.test.js killed'], 'not run again: it fails');
+  const stuck = { files: [{ ...stopped, again: 'over the time limit', stopped: false }, ok('e')] };
+  assert.deepEqual(gather(expected, [...first, stuck]).failures.map((f) => f.name), ['boom', 'c.test.js killed'], 'stopped twice: it fails');
+  assert.ok(summaryLines({ commit: 'c', ...gather(expected, [...first, again]), log: 'l', code: 1 }).includes('run twice, on another machine the second time: c (over the time limit); e (its machine was lost)'));
+});
+
+test("a shard names what failed on its job's page, where the wait for the run reads it as the job ends", () => {
+  const made = (annotation_level, title, message) => ({ annotation_level, title, message });
+  assert.deepEqual(failuresOf([made('failure', 'FAIL', 'boom (tests/a.test.js:3)'), made('failure', '', 'Process completed with exit code 1.'), made('warning', 'STOPPED', 'c')]), ['boom (tests/a.test.js:3)']);
+});
+
+test('a shard runs its files, says which failed and which the time limit stopped, and the last job runs again only the stopped', (t) => {
+  // The real script in a checkout of its own: three small test files, its other shard's machine "lost".
+  const dir = mkdtempSync(join(tmpdir(), 'starwake-suite-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  cpSync(join(root, 'scripts'), join(dir, 'scripts'), { recursive: true, filter: (f) => !/scripts\/.*\//.test(f.slice(root.length)) });
+  mkdirSync(join(dir, 'tests'));
+  cpSync(join(root, 'tests/sample.js'), join(dir, 'tests/sample.js'));
+  writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+  const file = (name, text) => writeFileSync(join(dir, `tests/${name}.test.js`), `import { test } from 'node:test';\nimport { sample } from './sample.js';\nimport { existsSync, writeFileSync } from 'node:fs';\n${text}\n`);
+  file('bad', "test('boom', () => { throw new Error('no'); });");
+  file('long', "const runs = sample('squares', [1, 2, 3, 4], (n) => n * n);\ntest('sums', () => { if (runs().join() !== '1,4,9,16') throw new Error(runs().join()); });");
+  file('once', "test('hangs the first time', () => { if (!existsSync('hung')) { writeFileSync('hung', ''); for (;;); } });");
+  for (let i = 0; i < 6; i++) file(`ok${i}`, "test('fine', () => {});");
+  writeFileSync(join(dir, 'scripts/test-times.json'), JSON.stringify({ 'tests/long.test.js': { flown: 400 }, 'tests/once.test.js': 300, 'tests/bad.test.js': 250 }));
+  const env = { ...process.env, STARWAKE_TEST_FILE_MINUTES: '0.05', GITHUB_STEP_SUMMARY: '' };
+  delete env.NODE_TEST_CONTEXT;
+  const run = (...args) => spawnSync(process.execPath, [join(dir, 'scripts/ci-suite.mjs'), ...args], { cwd: dir, encoding: 'utf8', env });
+  const one = run('shard', '1', '1');
+  assert.equal(one.status, 1);
+  assert.match(one.stdout, /^::error title=FAIL::boom \(tests\/bad\.test\.js:4\)$/m);
+  assert.match(one.stdout, /^::warning title=STOPPED::tests\/once\.test\.js: over the time limit$/m);
+  const kept = join(dir, 'ci-results/shard-1.json'), all = JSON.parse(readFileSync(kept, 'utf8'));
+  writeFileSync(kept, JSON.stringify({ ...all, files: all.files.filter((f) => f.file !== 'tests/long.test.js~2/2') }));
+  const last = run('finish', 'ci-results');
+  assert.match(last.stdout, /^9 tests: 8 pass, 1 fail, 0 cancelled, 0 skipped$/m, last.stdout + last.stderr);
+  assert.match(last.stdout, /^run twice, on another machine the second time: tests\/once\.test\.js \(over the time limit\); tests\/long\.test\.js~2\/2 \(its machine was lost\)$/m);
+  assert.deepEqual([last.status, last.stdout.match(/^FAIL .*/gm)], [1, ['FAIL boom (tests/bad.test.js:4)']]);
 });
 
 test("a long file's parts between them run each of its tests once, and any added since its cuts were made", (t) => {

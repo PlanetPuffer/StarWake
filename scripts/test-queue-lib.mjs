@@ -31,13 +31,15 @@ export const UNTIMED_SECONDS = 30;
 /** Of the quick step's `files`, those on trust: with no time in `times`, and not of ALWAYS. */
 export const untimed = (files, times) => files.filter((f) => !(f in times) && !ALWAYS.includes(f));
 
+/** The seconds of a file by its entry in scripts/test-times.json: a number, `[[first test, seconds], ...]` of its parts, or `{ flown: seconds }`. */
+export const lengthOf = (t) => t.flown ?? (Array.isArray(t) ? t.reduce((sum, [, s]) => sum + s, 0) : t);
+
 /**
  * The quick step's files, of the `names` in tests/: those `times` puts under three seconds, those it does not know yet,
  * and those of ALWAYS whatever their time.
  */
 export function quickFiles(names, times) {
-  const seconds = (t = 0) => (Array.isArray(t) ? t.reduce((sum, [, s]) => sum + s, 0) : t); // a long file: its parts
-  const quick = (f) => !notQuick(f) && (ALWAYS.includes(f) || seconds(times[f]) < QUICK_SECONDS);
+  const quick = (f) => !notQuick(f) && (ALWAYS.includes(f) || lengthOf(times[f] ?? 0) < QUICK_SECONDS);
   return partition(names.map((n) => `tests/${n}`)).main.filter(quick);
 }
 
@@ -139,19 +141,21 @@ export function parseEvents(text) {
 }
 
 const clip = (s, n = 160) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
-const where = (f) => (f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : '');
+/** A failure's name and where it is. */
+export const said = (f) => `${f.name}${f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : ''}`;
 
 /**
  * What goes to stdout, at most MAX_LINES: commit, counts, the flaky timing tests, the failing tests, the log, the exit
- * code. When there are too many, the failures are cut (and said to be), never the flaky ones' line.
+ * code. `twice`: what GitHub ran once more, and why. When there are too many, the failures are cut (and said to be), never the flaky ones' line.
  */
-export function summaryLines({ commit, counts, failures, flaky = [], slow = [], note, log, code }) {
+export function summaryLines({ commit, counts, failures, flaky = [], slow = [], twice = [], note, log, code }) {
   const head = [`commit ${commit}`, `${counts.tests} tests: ${counts.pass} pass, ${counts.fail} fail, ${counts.cancelled} cancelled, ${counts.skipped} skipped${note ? `; ${note}` : ''}`];
-  if (flaky.length) head.push(clip(`flaky perf, failed in the run and passed alone: ${flaky.map((f) => `${f.name}${where(f)}`).join('; ')}`, 300));
+  if (flaky.length) head.push(clip(`flaky perf, failed in the run and passed alone: ${flaky.map(said).join('; ')}`, 300));
   if (slow.length) head.push(clip(`slow, nothing of it checked here, left to the full suite: add its time to scripts/test-times.json: ${slow.join(', ')}`, 300));
+  if (twice.length) head.push(clip(`run twice, on another machine the second time: ${twice.join('; ')}`, 300));
   const tail = [`log ${log}`, `exit ${code}`];
   const room = MAX_LINES - head.length - tail.length;
-  let listed = failures.map((f) => clip(`FAIL ${f.name}${where(f)}`));
+  let listed = failures.map((f) => clip(`FAIL ${said(f)}`));
   if (listed.length > room) listed = [...listed.slice(0, room - 1), `FAIL ... ${listed.length - room + 1} more in the log`];
   return [...head, ...listed, ...tail];
 }
