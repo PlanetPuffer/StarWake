@@ -23,13 +23,13 @@ export const ATTACKS = {
   spout: { to: 1500, rest: 2, warn: 1.4, reach: 17, tall: 150, lasts: 0.9, damage: 26 },
   shells: { to: 1500, rest: 2.6, warn: 1.5, shots: 4, every: 0.2, speed: 600, spread: 0.6, size: 1.7, blast: 22, damage: 13 },
   guns: { to: 480, rest: 2.6, warn: 0.5, shots: 5, every: 0.12, speed: 250, spread: 1, damage: 5 },
-  steam: { to: 300, rest: 0, warn: 1.6, reach: 95, lasts: 0.6, damage: 30 },
+  steam: { rest: 0, warn: 1.6, reach: 95, lasts: 0.6, damage: 30 },
 };
 const TURN = 1.2;       // its missiles turn as every enemy's do, near by
 const READY = 0.6;      // woken, each has this much of its rest behind it
 const SWINGS = 1.7, QUICK = 3; // a gun house and a small gun swing this fast (radians a second)
+const AWASH = 0.3;     // its small guns are out of the water with it no further down than this
 const STEEP = 0.06;     // its missiles go up at whoever is this little under where its guns lift (radians)
-const NEAR_LAND = 0.4;  // no water there: it looks again after this long
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const _from = new Vector3(), _way = new Vector3(), _to = new Vector3(), _in = new Vector3(), _aim = { yaw: 0, pitch: 0 };
@@ -55,6 +55,7 @@ export function createAttacks(w, io) {
   const steep = (f) => Math.atan2(f.position.y - mid.y, flat(f));
   const inside = (p, out) => out.copy(p).sub(mid).applyQuaternion(_turn.copy(turn).invert());
   const _turn = turn.clone();
+  let before = 0; // seconds it had to its dive, a step ago
   const round = (p) => { inside(p, _in); return Math.atan2(-_in.x, -_in.z); };
   const lift = DIVER.houses[0].lift;
   Object.assign(MAY, {
@@ -62,7 +63,6 @@ export function createAttacks(w, io) {
     spout: (f) => off(f) <= ATTACKS.spout.to && f.position.y < ATTACKS.spout.tall + 20,
     shells: (f) => off(f) <= ATTACKS.shells.to && steep(f) <= lift && bearing(round(f.position)) > 0,
     guns: (f) => off(f) <= ATTACKS.guns.to,
-    steam: () => true,
   });
   /** How many of its gun houses bear `yaw` round from the bow. */
   function bearing(yaw) { let n = 0; for (let i = 0; i < DIVER.houses.length; i++) if (w.houses[i].alive && shortOf(DIVER.houses[i], yaw) === 0) n++; return n; }
@@ -87,6 +87,7 @@ export function createAttacks(w, io) {
   function missiles(dt) {
     const M = ATTACKS.missiles;
     if (salvo.left > 0) {
+      if (!salvo.who.alive) return void (salvo.left = 0);
       salvo.next -= dt;
       if (salvo.next > 0) return;
       salvo.next += M.every;
@@ -96,7 +97,7 @@ export function createAttacks(w, io) {
       _from.y = Math.max(_from.y, w.water + 3);
       _way.set(x * 0.05, 1, 0).normalize().applyQuaternion(turn);
       const speed = off(salvo.who.flight) / M.within;
-      if (salvo.who.alive) io.missile(_from.clone(), _way, M.damage, salvo.who, speed, Math.max(TURN, speed / M.tight));
+      io.missile(_from.clone(), _way, M.damage, salvo.who, speed, Math.max(TURN, speed / M.tight));
       io.tell('fired', _from, null, { gun: 'missiles', way: _way.clone(), wet: w.under });
       return;
     }
@@ -109,19 +110,17 @@ export function createAttacks(w, io) {
   }
   const steepest = () => steep(sim.player.flight) > lift - STEEP;
 
+  /** Where a spout for `who` would come up, into `_to`: whether there is water there to throw. */
+  function wetFor(who) {
+    soon(who, ATTACKS.spout.warn);
+    if (!io.wet(_to.x, _to.z)) _to.copy(who.flight.position).addScaledVector(who.flight.velocity, ATTACKS.spout.warn);
+    return io.wet(_to.x, _to.z);
+  }
+
   function spouts(dt) {
     const S = ATTACKS.spout;
     if (lit.spout < 0) {
-      const who = begins('spout', dt, w.under);
-      if (who) {
-        soon(who, S.warn);
-        if (!io.wet(_to.x, _to.z)) _to.copy(who.flight.position).addScaledVector(who.flight.velocity, S.warn);
-        if (io.wet(_to.x, _to.z)) attacks.spouts.push({ x: _to.x, z: _to.z, t: S.warn, met: [] });
-        else { // no water there to throw
-          done('spout');
-          rests.spout = NEAR_LAND;
-        }
-      }
+      if (begins('spout', dt, w.under, wetFor)) attacks.spouts.push({ x: _to.x, z: _to.z, t: S.warn, met: [] });
     } else {
       meant('spout');
       lit.spout += dt;
@@ -143,10 +142,10 @@ export function createAttacks(w, io) {
     }
   }
 
-  function great(dt) {
+  function great(dt, toDive) {
     const S = ATTACKS.shells;
     if (lit.shells < 0) {
-      begins('shells', dt, !w.under && w.gone < DIVER.houses.length);
+      begins('shells', dt, !w.under && w.gone < DIVER.houses.length && toDive > S.warn + S.shots * S.every);
       shells.left = S.shots;
       shells.next = S.warn;
     }
@@ -174,12 +173,12 @@ export function createAttacks(w, io) {
     if (shells.left === 0) done('shells');
   }
 
-  function small(dt) {
+  function small(dt, toDive) {
     const G = ATTACKS.guns;
     pickGunMark(eye, core, sim, dt, MAY.guns);
     if (lit.guns < 0) {
       rests.guns = Math.max(0, rests.guns - dt * turns.pace);
-      if (rests.guns > 0 || w.under) return;
+      if (rests.guns > 0 || w.depth > AWASH || toDive < G.warn + G.shots * G.every) return;
       const who = eye.ai.quarry ?? (turns.seen && MAY.guns(sim.player.flight) ? sim.player : null);
       if (!who) return;
       const yaw = round(who.flight.position), { x, z } = _in, far = (g) => hypot2(g.at[0] - x, g.at[2] - z);
@@ -213,8 +212,8 @@ export function createAttacks(w, io) {
     rests.guns = G.rest;
   }
 
-  /** Its vents: `toShut` seconds until its lids shut on them (Infinity: they are shut). */
-  function steam(dt, toShut) {
+  /** Its vents, whose lids shut on them as it dives; its whole warning or none, if it was woken too late for that. */
+  function steam(dt, toDive) {
     const S = ATTACKS.steam, at = core.flight.position;
     if (attacks.steam) {
       const { steam: puff } = attacks;
@@ -228,10 +227,11 @@ export function createAttacks(w, io) {
       if (puff.t >= S.lasts) attacks.steam = null;
     }
     if (lit.steam < 0) {
-      if (toShut <= S.warn && toShut > 0) {
-        lit.steam = S.warn - toShut;
-        io.tell('steam', at, null, { warn: toShut });
+      if (toDive <= S.warn && before > S.warn) {
+        lit.steam = S.warn - toDive;
+        io.tell('steam', at, null, { warn: toDive });
       }
+      before = toDive;
       return;
     }
     lit.steam += dt;
@@ -241,16 +241,16 @@ export function createAttacks(w, io) {
     io.tell('steamed', at, null);
   }
 
-  /** `dt` of its fight; `toShut` as steam's. */
-  function step(dt, toShut) {
+  /** `dt` of its fight, `toDive` seconds before it goes under (0: it has). */
+  function step(dt, toDive) {
     turns.pace = 1 + QUICKER * w.gone;
     turns.seen = io.seen();
     readTurn(read, turns.seen ? sim.player.flight : NOBODY, dt);
     missiles(dt);
     spouts(dt);
-    great(dt);
-    small(dt);
-    steam(dt, toShut);
+    great(dt, toDive);
+    small(dt, toDive);
+    steam(dt, toDive);
     attacks.prey = turns.seen ? sim.player : eye.ai.quarry ?? null;
   }
 
@@ -259,6 +259,7 @@ export function createAttacks(w, io) {
     turns.end();
     burst.guns.length = attacks.spouts.length = salvo.left = 0;
     attacks.steam = attacks.prey = burst.who = salvo.who = null;
+    before = 0;
   }
   return attacks;
 }

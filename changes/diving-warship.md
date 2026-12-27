@@ -1,6 +1,6 @@
 ### Added
 
-- **A diving warship on ocean planets.** From sector 5, one ocean in two has a great warship sailing among its islands, about its own war: a ram bow, a tall tower, two
+- **A diving warship on ocean planets.** From sector 5, nearly one ocean in two has a great warship sailing among its islands, about its own war: a ram bow, a tall tower, two
   twin gun houses, in the Hegemony's, the Compact's or the rogues' colours. Leave it, or sink it for good pay.
 - **It fights from under the sea.** Hit it and it goes down, where nothing reaches it: only its masts show, with its dark hull below them. Missiles break the surface through
   white rings, and spouts of water burst up where you are heading.

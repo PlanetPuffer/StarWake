@@ -7,7 +7,7 @@ import { DIVER } from './diverplan.js';
 import { SURFACE } from './terrain.js';
 import { BEAT, WALKER_FROM } from './walkerpath.js';
 
-export const DIVER_ODDS = 0.65; // the share of the oceans that would have one; a quarter have no loop for it, so one in two does
+export const DIVER_ODDS = 0.65; // the share of the oceans that would have one; a third have no loop for it, so rather under one in two does
 
 /** Its loop: half as long and as wide as this, nowhere bent tighter than `bend` round, over a floor at least `deep` under the water, `off` any island. */
 export const LOOP = Object.freeze({ long: Object.freeze([130, 340]), wide: Object.freeze([130, 240]), bend: 110, deep: DIVER.sink + DIVER.keel + 6, off: 100 });

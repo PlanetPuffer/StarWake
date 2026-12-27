@@ -161,7 +161,7 @@ export function createDiver(world, loop, side) {
     const p = sim.player;
     away = p.alive && p.flight.position.distanceTo(body.flight.position) < WAKES.far ? 0 : away + dt;
     if (away >= WAKES.forgets) return calm();
-    w.attacks.step(dt, w.stage === 'open' ? WHOLE - w.clock : Infinity);
+    w.attacks.step(dt, w.stage === 'under' && !rising() ? 0 : WHOLE - w.clock);
   }
 
   /** A step of `dt`: before the shots move, so they meet it where it is now. */

@@ -684,7 +684,7 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 pay, its end), `src/sim/diverattacks.js` its five attacks. How an attack rests, picks its mark and shows itself was taken out of the walkers' code into
 `src/sim/miniturns.js`, which both now use, as both use what the world makes for them (`miniIo` in `world.js`). Tab+` over an ocean brings it.
 
-- **When and where:** one ocean in two from sector 5. A quarter of the seas have no loop for it, so its lot is 0.65, not a half. The loop is an oval, nowhere bent tighter
+- **When and where:** rather under one ocean in two from sector 5 (134 of 300). A third of the seas have no loop for it, so its lot is 0.65, not a half. The loop is an oval, nowhere bent tighter
   than 110 round (it would turn on the spot), over a floor 66 down under all its length, 100 off any land, 450 off every target, its nearest place 600 to 1200 from where you arrive.
 - **Its round goes on whether it fights or not:** 8 seconds under, the last 2.5 in a boil, 5 with its guns, 9 with its lids open. Its vents are open to you then with both gun houses standing.
 - **What wakes it** is a hit of yours while it is up, or coming within 250 while it is up. Your wing's fire does nothing to it before. Under the water nothing reaches it: `UNDER WATER` on the dashed
@@ -696,6 +696,9 @@ pay, its end), `src/sim/diverattacks.js` its five attacks. How an attack rests, 
 - **Its missiles and shells reach 1500, not 650 and 1000:** your rail reaches 1400. Past 600 three missiles more come, as fast as brings them there.
 - **The spout** is 34 wide and hits for 26 (26 and 22 there), and rests 2 seconds; **the shells** warn 1.5 seconds, not 1.2, fly at 600, burst 22 wide and hit for 13. At the spec's
   sizes a ship circling 400 out or more lost less than half its shield and hull a minute, and four in ten who never dodge won. Its missiles rest 6 seconds, not 5: they did two thirds of its harm.
+- **Both gun houses gone, its missiles come while it is up too,** at whoever is past its small guns' reach: else nothing would.
+- **Nothing is begun that could not be ended:** no shells or small guns in the last two seconds before it dives, no spout warned of where there is no water to throw, no steam if it was
+  woken too late to show it whole.
 - **Its damage grows as the walkers' does,** not as a boss's.
 - **Its missiles hit for 11 and its small guns for 5** (9 and 6 at first): a middling pilot won 90, 83 and 91% of 96 fights, past the limit of 90 at sector 12. The small guns are what beats the big slow Mattock
   (with none it won all of 36 fights, with them 31%), so it gained by the change what the missiles took.

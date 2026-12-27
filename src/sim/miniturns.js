@@ -4,6 +4,7 @@
 import { markFor, restAfter, showsTill, spend } from './bossquarry.js';
 
 const ANY = () => true;
+const AGAIN = 0.4; // seconds till one that could not be laid looks again
 
 /**
  * The turns of the attacks in `table` ({ name: { rest, warn, ... } }), whose marks are kept on `core`; `may` ({ name: a test of a ship's flight }) says
@@ -16,12 +17,17 @@ export function createTurns(core, sim, table, may, tell) {
     rests, lit, pace: 1, seen: false,
     /** Woken, each has `ready` (a share) of its rest behind it. */
     begin(ready) { for (const k of names) rests[k] = table[k].rest * (1 - ready); },
-    /** `name` rests for `dt`, and with somebody it may go for begins, while `free` to: whom, or null. */
-    begins(name, dt, free = true) {
+    /** `name` rests for `dt`, and with somebody it may go for begins, while `free` to and `lays(who)` finds it a place: whom, or null. */
+    begins(name, dt, free = true, lays = ANY) {
       rests[name] = Math.max(0, rests[name] - dt * turns.pace);
       if (rests[name] > 0 || !free) return null;
       const who = markFor(core, sim, name, { seen: turns.seen, may: may[name], squad: true });
       if (!who) return null;
+      if (!lays(who)) {
+        spend(core, name);
+        rests[name] = AGAIN;
+        return null;
+      }
       lit[name] = 0;
       tell(name, who.flight.position, who, { warn: table[name].warn });
       return who;

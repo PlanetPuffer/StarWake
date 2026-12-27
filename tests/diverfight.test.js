@@ -169,7 +169,60 @@ test('one more missile for each gun house gone', () => {
   }
 });
 
-test('a spout comes up where you were heading, not where you turned to; over 150 none reaches', () => {
+test('a spout comes up where you were heading, not where you turned to', () => {
+  const sim = emptySea(), w = sim.diver, f = sim.player.flight, start = beside(sim, 420, Math.PI / 2, 80), way = new Vector3(0, 0, -70);
+  until(sim, up, start);
+  w.takes(w.core, 'player');
+  until(sim, under, start);
+  const from = f.position.clone();
+  let laid = null, at = null;
+  for (let t = 0; t < 6 && !(laid && laid.t < -0.1); t += DT) {
+    f.position.addScaledVector(laid ? new Vector3(60, 0, 0) : way, DT);
+    f.velocity.copy(laid ? new Vector3(60, 0, 0) : way);
+    sim.step(DT, controls(sim));
+    if (laid || t < 0.5) continue;
+    laid = w.attacks.spouts.find((s) => s.t > ATTACKS.spout.warn - 2 * DT);
+    if (!laid) continue;
+    at = { x: laid.x, z: laid.z };
+    assert.ok(Math.hypot(laid.x - f.position.x - way.x * ATTACKS.spout.warn, laid.z - f.position.z - way.z * ATTACKS.spout.warn) < 6, `${f.position.toArray()}: ${laid.x}, ${laid.z}`);
+  }
+  assert.ok(laid && from.z > f.position.z);
+  assert.deepEqual({ x: laid.x, z: laid.z }, at);
+});
+
+test('over land no spout is warned of, for none would come', () => {
+  const sim = emptySea(), w = sim.diver, { terrain } = sim, { x, z } = w.place, dry = [];
+  for (let u = -1400; u <= 1400; u += 40) for (let v = -1400; v <= 1400; v += 40) if ([[0, 0], [50, 0], [-50, 0], [0, 50], [0, -50]].every(([a, b]) => terrain.heightAt(u + a, v + b) > w.water + 1)) dry.push([Math.hypot(u - x, v - z), u, v]);
+  const [, u, v] = dry.sort((a, b) => a[0] - b[0])[0], at = () => new Vector3(u, terrain.surfaceAt(u, v) + 60, v);
+  until(sim, up, at);
+  w.takes(w.core, 'player');
+  const events = hold(sim, 44, at);
+  assert.ok(told(events, 'missiles').length > 0, 'it fights');
+  assert.equal(told(events, 'spout').length, 0);
+  assert.equal(told(events, 'spouted').length, 0);
+});
+
+test('its guns begin nothing they cannot end before it dives: none fires from under the sea', () => {
+  for (const out of [300, 420]) {
+    const sim = emptySea(), w = sim.diver, at = beside(sim, out, Math.PI / 2, 90);
+    until(sim, up, at);
+    w.takes(w.core, 'player');
+    let shots = 0;
+    hold(sim, 88, at, (now) => { for (const e of told(now, 'fired')) if (e.gun !== 'missiles') { shots++; assert.ok(w.depth < 0.29, `${e.gun} ${w.depth} down`); } });
+    assert.ok(shots > 40);
+  }
+});
+
+test('its steam never comes with less than its whole warning', () => {
+  const sim = emptySea(), w = sim.diver, at = beside(sim, 380, Math.PI / 2, 90);
+  until(sim, () => w.stage === 'open' && w.clock > 21, at);
+  w.takes(w.core, 'player');
+  assert.equal(w.mode, 'fight');
+  assert.equal(hold(sim, 1.5, at).filter((e) => /^steam/.test(e.what)).length, 0);
+  assert.equal(told(until(sim, () => w.attacks.steam, at), 'steam').length, 1);
+});
+
+test('over 150 no spout reaches', () => {
   const sim = emptySea(), w = sim.diver, far = beside(sim, 420);
   until(sim, up, far);
   w.takes(w.core, 'player');
