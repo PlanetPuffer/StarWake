@@ -221,7 +221,7 @@ export function lineShotLines(lines, shots, time) {
   }
 }
 
-/** The red lines of a planet's great walker's gun (sim/walkerattacks.js) into `lines`: thin as one follows its mark, thick and bright once it stops. */
+/** The red lines of a planet's great walker's guns (sim/walkerattacks.js) into `lines`: thin as one follows its mark, thick and bright once it stops. */
 export function walkerLines(lines, walker) {
   if (walker) for (const { from, to, stopped } of walker.attacks.lines) lines.add(from, to, _color.copy(AIM).multiplyScalar(stopped ? 1.7 : 0.9), stopped ? WALKER_WIDTH : WALKER_WIDTH * 0.45, WALKER_NEAR);
 }

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import { ROLE_STATS } from '../src/sim/ai.js';
 import { WALKERS, planWalker, legRadii, OWN_WALKER } from '../src/gen/walkerplan.js';
 import { FALL, GROAN, aimAt, breakKnee, createGait, fell, lies, mouthOf, onBody, placeGait, raiseFoot, stepGait } from '../src/gen/walkergait.js';
 import { makeSolid, solidGap } from '../src/sim/solids.js';
@@ -176,9 +177,9 @@ test('each side has a walker of its own, and each plan holds what the sim needs'
   assert.deepEqual(OWN_WALKER, { hegemony: 'siege', rogue: 'keep', compact: 'gantry' });
   for (const w of every) {
     const p = planWalker(w.id);
-    assert.equal(p.targets.length, w.legs.hips.length + 1);
+    assert.equal(p.targets.length, w.legs.hips.length + 1 + (w.id === 'keep' ? 5 : 0));
     assert.equal(p.targets.at(-1).hull, 720);
-    assert.ok(p.targets.slice(0, -1).every((t) => t.hull === 160));
+    for (const t of p.targets) assert.equal(t.hull, ROLE_STATS[t.role].hull);
     assert.ok(p.solids.every((s) => makeSolid(s).extent > 0));
     const g = placeGait(createGait(w), () => 0, 0, 0, 0), top = Math.max(...g.legs.map((l) => l.knee[1]));
     assert.ok(top > 85 && top < 175, `${w.id} knees stand ${top.toFixed(0)} high`);

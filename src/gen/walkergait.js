@@ -22,7 +22,7 @@ export const FALL = 1.3;  // then falls for this long
 const SAG = [0, 0.16, 0.36, 1]; // how far down each knee gone lets it
 const SPLAY = 0.5;    // on its knees its feet stand this much wider
 const LEAN = 0.5;     // how much of the ground's slope the body takes, standing; down, most of it
-const RISE = 14, MOST = 30; // it rides this much higher at the most, coming to it this fast, where the ground rises under a hip
+const MOST = 30;      // it rides this much higher at the most, where the ground rises under a hip, coming to it as fast as its gait's `rise` a second
 const REST = 0.42;    // steps a second at the least while its feet are not where they should be
 const NEAR = 2;       // a foot this near its place stays
 const STRETCH = 0.93;   // nor is one put down where it would be this near straight
@@ -160,7 +160,7 @@ export function stepGait(g, dt, ground, speed = 0, turn = 0) {
     leg.foot[1] = leg.t >= 1 ? leg.to[1] : Math.max(leg.from[1] + (leg.to[1] - leg.from[1]) * go, ground(leg.foot[0], leg.foot[2])) + gait.lift * Math.sin(Math.PI * leg.t);
   }
   for (const leg of g.legs) if (leg.broken || (g.dead && g.dying > GROAN * 0.6)) leg.fold = Math.min(1, leg.fold + dt / FOLD);
-  g.lifted = toward(g.lifted, down ? 0 : tight(g), RISE * dt);
+  g.lifted = toward(g.lifted, down ? 0 : tight(g), gait.rise * dt);
   stand(g, ground);
 }
 

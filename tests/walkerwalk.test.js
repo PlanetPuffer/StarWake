@@ -4,16 +4,16 @@ import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { hullGap } from '../src/sim/boss.js';
 import { solidBounds, solidGap, solidSpread } from '../src/sim/solids.js';
-import { BEAT, WALKER_ODDS, alongBeat, hasWalker, planBeat } from '../src/gen/walkerpath.js';
+import { BEAT, DRAWN, WALKER_ODDS, alongBeat, hasWalker, planBeat } from '../src/gen/walkerpath.js';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
 
 const STILL = { aimDir: new Vector3(0, 0, -1), aimUp: new Vector3(0, 1, 0), throttle: 0, boost: false, brake: false, fire: false, secondary: false, select: null, modules: [] };
-const surface = (seed, biome, over = {}, number = 8) => createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, ...over }, surface: { biome } });
+const surface = (seed, biome, over = {}, number = 8, walker = null) => createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, ...over }, surface: { biome, walker } });
 const SEEDS = { rocky: [8, 11, 16, 24], desert: [1, 3, 7, 9, 16, 25], ice: [1, 2, 3, 4, 6, 7] }; // whose surfaces at sector 8 have one
-/** The first `n` of `biome`'s surfaces with a walker. */
-function* walked(biome, n) {
+/** The first `n` of `biome`'s surfaces with a walker, `walker` if asked for. */
+function* walked(biome, n, walker = null) {
   for (const seed of SEEDS[biome].slice(0, n)) {
-    const sim = surface(seed, biome);
+    const sim = surface(seed, biome, {}, 8, walker);
     assert.ok(sim.walker, `${biome} ${seed} has none`);
     yield sim;
   }
@@ -74,7 +74,7 @@ test('its beat keeps its distances: from where you arrive, from every target, fr
 });
 
 test('walking, every foot that is down is on the ground, and its body, legs and gun touch nothing', () => {
-  for (const biome of ['rocky', 'desert', 'ice']) for (const sim of walked(biome, 3)) {
+  for (const biome of ['rocky', 'desert', 'ice']) for (const shape of DRAWN) for (const sim of walked(biome, 3, shape)) {
     const { walker: w, terrain } = sim, dt = 1 / 30, p = new Vector3(), from = { ...w.beat.places[0] };
     let far = 0, worst = 0;
     for (let i = 0; i < 30 * 220; i++) {
@@ -87,11 +87,11 @@ test('walking, every foot that is down is on the ground, and its body, legs and 
         const a = [0, 1, 2].map((k) => l.knee[k] - l.hip[k]), b = [0, 1, 2].map((k) => l.ankle[k] - l.knee[k]);
         worst = Math.max(worst, Math.acos((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b))));
       }
-      const solids = w.body.hull.solids, own = w.plan.body.length, gun = solids.at(-1);
+      const solids = w.body.hull.solids, own = w.plan.body.length, gun = w.plan.barrel ? solids.at(-1) : null;
       for (let x = -200; x <= 200; x += 40) for (let z = -200; z <= 200; z += 40) { // the ground under it, against its body and its barrel
         p.set(x, terrain.surfaceAt(w.gait.pos[0] + x, w.gait.pos[2] + z) - w.gait.pos[1], z);
         for (let k = 0; k < own; k++) if (solidGap(solids[k], p) <= 0) assert.fail('its body in the ground');
-        if (solidGap(gun, p) <= 0) assert.fail('its gun in the ground');
+        if (gun && solidGap(gun, p) <= 0) assert.fail('its gun in the ground');
       }
       for (const prop of sim.props) for (const s of prop.spheres) if (s.radius > 6) {
         p.set(...s.pos);
@@ -119,10 +119,10 @@ test('it is no objective: the sector clears with it untouched', () => {
 });
 
 test('its ground has a beat for it on nearly every desert and ice field', () => {
-  for (const [biome, least] of [['desert', 0.85], ['ice', 0.85], ['rocky', 0.12]]) {
+  for (const [shape, biome, least] of [['siege', 'desert', 0.85], ['siege', 'ice', 0.85], ['siege', 'rocky', 0.12], ['keep', 'desert', 0.85], ['keep', 'ice', 0.85], ['keep', 'rocky', 0.4]]) {
     let n = 0;
-    for (let seed = 1; seed <= 24; seed++) if (planBeat(createTerrain(planSurface(seed, biome)), seed, ['siege'], { start: { x: 0, z: 0 }, targets: [], clear: [] })) n++;
-    assert.ok(n / 24 >= least, `${biome}: ${n} of 24`);
+    for (let seed = 1; seed <= 24; seed++) if (planBeat(createTerrain(planSurface(seed, biome)), seed, [shape], { start: { x: 0, z: 0 }, targets: [], clear: [] })) n++;
+    assert.ok(n / 24 >= least, `${shape} on ${biome}: ${n} of 24`);
   }
 });
 
