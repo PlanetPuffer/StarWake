@@ -8,6 +8,7 @@
 import { Vector3 } from 'three';
 import { QUARRY_EVERY, onDuty } from './ai.js';
 import { BATTERY, BAY, COOLANT, EMITTER, ENGINE, NAVY } from './capitalraid.js';
+import { harmShare } from './bossquarry.js';
 import { vitalPart } from './cruiser.js';
 import { arriving } from './hyperspace.js';
 import { FACING_AWAY, facing } from './targeting.js';
@@ -93,12 +94,12 @@ export function groupFor(groups, job, spent) {
 }
 
 /**
- * Repaired ship `ship` is back in the reserve `groups` under its job (one sent after you an interceptor again): in the
+ * Repaired ship `ship` is back in the reserve `groups` under its job (one sent after you, or of an extra wave, an interceptor again): in the
  * first `mended` group, one of repaired ships, short of one of its kind, else the first of a new one; the escort's
  * together.
  */
 export function rejoin(groups, ship) {
-  if (ship.kind === 'chase') ship.kind = 'hunt';
+  if (ship.kind === 'chase' || ship.kind === 'avenge') ship.kind = 'hunt';
   const seats = (list) => list.reduce((n, s) => n + (s.kind === ship.kind), 0), full = JOBS[ship.job] ? seats(JOBS[ship.job]) : Infinity;
   const g = groups.find((x) => x.job === ship.job && x.mended && seats(x.ships) < full);
   if (g) g.ships.push(ship);
@@ -237,7 +238,7 @@ function goal(e, war, fleet, now, you, open) {
   t.hitBy = null;
   const on = stillOn(e, t, now);
   if (on) return on;
-  const held = t.lure?.alive ? t.lure : HEAVY.has(t.kind) ? part(e, t, you, open) : t.kind === 'chase' && fair(you) ? you : t.kind === 'hunt' || t.kind === 'chase' ? heavy(e, t, fleet, now) : null;
+  const held = t.lure?.alive ? t.lure : HEAVY.has(t.kind) ? part(e, t, you, open) : t.kind === 'chase' && fair(you) ? you : t.kind === 'avenge' ? avenged(e, t, fleet, now) : t.kind === 'hunt' || t.kind === 'chase' ? heavy(e, t, fleet, now) : null;
   return turnOn(e, t, held ? hit : null, now) ?? held ?? company(e, t, war, fleet, now);
 }
 
@@ -271,7 +272,7 @@ const CRUISER_FIRST = Object.freeze(new Set(['break', 'raid']));
 function part(e, t, you, open) {
   const cap = t.foe;
   if (!cap.alive || cap.hullBar.hp <= 0) return (t.mark = null);
-  if (CRUISER_FIRST.has(t.kind) && cap.cruiser?.alive) return t.mark?.alive && t.mark.mount.host === cap.cruiser ? t.mark : (t.mark = vitalPart(cap.cruiser, e.flight.position));
+  if (CRUISER_FIRST.has(t.kind) && !e.extra && cap.cruiser?.alive) return t.mark?.alive && t.mark.mount.host === cap.cruiser ? t.mark : (t.mark = vitalPart(cap.cruiser, e.flight.position));
   const berth = t.kind === 'raid' && you?.landing?.cap === cap ? cap.parts.find((p) => p.role === BAY && p.alive && cap.plan.bays[p.mount.bay] === you.landing.bay) : null;
   if (berth && open(berth)) return (t.mark = berth);
   if (t.mark?.alive && open(t.mark)) return t.mark;
@@ -283,6 +284,22 @@ function heavy(e, t, fleet, now) {
   if (t.mark && fair(t.mark)) return t.mark;
   if (now < t.look) return (t.mark = null);
   return (t.mark = nearestOf(e, fleet.foes, (kind) => HEAVY.has(kind)));
+}
+
+/**
+ * Whom `e`, of an extra wave (see extrawave.js), goes for: whoever of its foes lately did its capital the most harm (you, a
+ * squadmate, a named pilot or a ship of the fleet), held until they are gone or making for a bay; with none, as a hunter.
+ */
+function avenged(e, t, fleet, now) {
+  if (t.mark && fair(t.mark)) return t.mark;
+  if (now < t.look) return (t.mark = null);
+  let most = 0;
+  for (const f of fleet.foes) {
+    if (!fair(f)) continue;
+    const share = harmShare(fleet.cap, f.id, now);
+    if (share > most) [t.mark, most] = [f, share];
+  }
+  return most > 0 ? t.mark : heavy(e, t, fleet, now);
 }
 
 /** Whom `e`, with no goal, fights: looked for every QUARRY_EVERY, and at once when the last is gone. */
