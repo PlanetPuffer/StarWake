@@ -511,3 +511,20 @@ sequence where it turns to face us, both peaks shoot a beam together and it goes
 - **Shot off:** a peak is a beam less, both a charge without beams; an engine is a quarter off its pace. Each takes twice its own hull off the ship.
 - **What made room:** each spitter fires every 3.2 s (2.6 before). Its wave and every band stand as they were.
 - **The middle of the screen** says BREAK ASIDE only with it 2.4 s from you or less.
+
+**The wave flown** (`crescentfight`, 60 fights a cell; won in 100, Build 5's in brackets). The scripted pilots never dodge a charge:
+
+| Pilot | Sector 3, Compact | Hegemony | Sector 6, Compact | Hegemony | Sector 10, Compact | Hegemony |
+|---|---|---|---|---|---|---|
+| Weak | 88 (83) | 87 (85) | 75 (62) | 60 (60) | 63 (65) | 57 (58) |
+| Average | 100 (98) | 98 (95) | 95 (92) | 85 (88) | 92 (93) | 90 (88) |
+| Good | 100 (100) | 100 (100) | 98 (100) | 100 (100) | 98 (100) | 100 (100) |
+
+**By ship**, an average pilot at sector 6, Compact and Hegemony (60 fights; 30 before): Interceptor 97 and 97 (97, 97), Gunship 95 and 83 (80, 77),
+Tendership 88 and 92 (77, 90), Nightjar 98 and 98 (97, 97), Mattock 87 and 73 (57, 73), Switchblade 95 and 98 (87, 97), Shepherd 95 and 95 (87, 97),
+Ironclad 92 and 82 (80, 93).
+
+**Harm from the ship itself, a fight** (spitters, thorns and the charge, 13 to 80 of it): weak 208 to 326 (178 to 292 before), average 105 to 213 (98 to
+161), good 59 to 112 (64 to 102). Its brood adds 1 to 41. It runs 0.9 to 4.3 times a fight and lands 0.2 to 1.6 of them.
+
+**Drawn** (`gpuframe`, High, ratio 2): the Crescent at work 5.6 ms (5.7 before); in mid-charge 5.3 to 5.4 with its beams, 5.2 to 5.5 without. Low 1.3 to 1.4.
