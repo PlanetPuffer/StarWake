@@ -84,7 +84,7 @@ test('it never does the same twice running, nor either of its last two, and has 
     assert.ok(order.length >= 12, `stage ${stage}: ${order.length} in three minutes`);
     order.forEach((what, i) => assert.ok(!order.slice(Math.max(0, i - 2), i).includes(what), `stage ${stage}: ${order.slice(Math.max(0, i - 2), i + 1).join(', ')}`));
     if (only) for (const what of order) assert.ok(only.includes(what), `stage ${stage}: ${what}`);
-    if (stage === 2) assert.equal(order.find((what) => what !== 'lance'), 'wrap');
+    if (stage === 2) assert.ok(order.slice(0, 4).includes('wrap'), `its great move comes early in its second stage: ${order.slice(0, 4).join(', ')}`);
     if (stage === 3) assert.ok(order.includes('shears'));
   }
 });

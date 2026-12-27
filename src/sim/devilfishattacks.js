@@ -3,7 +3,7 @@
 // drawn, so all it fires leaves the gun, the horn or the eye you see it leave. Nothing here leaves its body but its fire.
 //
 // An attack is `ai.act`: { what, who (the ship it is for), mode ('set': getting into place; 'tell': its warning; 'do'), t (seconds
-// into that), side, ghost (from its `fix` on: where its mark will be if they fly on as they were) }. What outlives it: `ai.noose`.
+// into that), side, ghost (from its `fix` on: where its mark will be if they fly on as they were) }. What outlives it: `ai.noose`, and `ai.over`, a volley whose last shots go as the next begins.
 import { Quaternion, Vector3 } from 'three';
 import { GUNS, PORTS, WINGTIP, EYE, placeOf, sideName } from '../gen/warships/devilfishrig.js';
 import { segmentSphereHit } from './collision.js';
@@ -14,19 +14,19 @@ export const HORN_MUZZLE = Object.freeze([2.42, 0.04, -16.6]);
 /**
  * Each attack: `stage` it comes from, `tell` seconds of warning, `does` seconds of the attack itself, `fix` seconds into the warning
  * where its mark was headed is taken, `up` whether you leave it over or under; `near`, `far` how far off it is begun, `face` how
- * nearly ahead of it its mark must be (radians); `body`: it is its own body that hits you; and what it does.
+ * nearly ahead of it its mark must be (radians); `least`: …once it has tried for a while; `tail`: so much farther off if its mark is right behind it; `trails`: it flies on for its next this long before its last shots are out; `body`: it is its own body that hits you; and what it does.
  */
 export const RAY = Object.freeze({
-  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.4, up: true, near: 240, far: 700, face: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 330, reach: 900, damage: 11, second: 1.6 },
-  drill: { stage: 1, tell: 1.2, does: 2.4, fix: 0.2, up: false, near: 850, far: 1250, face: 0.35, every: 0.05, guns: 3, apart: 30, speed: 380, reach: 1300, damage: 12, radius: 5, spin: 80 * DEG, aside: 60, drift: 40 },
-  horns: { body: true, stage: 1, tell: 0.9, does: 0.5, fix: 0.1, up: true, near: 190, far: 420, face: 0.65, shuts: 0.3, half: 120, thick: 15, ahead: 180, damage: 80, shove: 60, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
-  lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 105, sweep: 15 * DEG, sweeps: 0.8 },
-  whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.45, up: true, near: 330, far: 900, face: 0.6, every: 0.03, beat: 5, bend: 100, speed: 300, reach: 1000, damage: 10 },
-  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.4, up: true, near: 330, far: 700, face: 0.5, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, speed: 320, reach: 900, damage: 12, open: 150 },
-  breach: { body: true, stage: 2, tell: 1.6, does: 2.4, rises: 1.6, under: 620, half: 120, bare: 70, thick: 25, damage: 100, weak: 60, shove: 80 },
-  noose: { stage: 2, tell: 1, does: 9, up: true, radius: 180, flies: 240, pace: 276, high: 16, damage: 50, tight: 2.2, least: 1, thick: 3 },
-  shears: { stage: 3, tell: 1, does: 2.15, fix: 0.3, up: true, near: 420, far: 850, face: 0.35, wide: 35 * DEG, past: 8 * DEG, shuts: 1.8, width: 4.5, reach: 900, damage: 80 },
-  wrap: { body: true, stage: 2, tell: 2.4, does: 1.8, up: false, near: 780, far: 1200, face: 0.35, pace: 280, blind: 500, half: 200, inner: 90, over: 24, under: 50, long: 120, damage: 140, opens: 3, takes: 1.5 },
+  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.3, up: true, near: 270, far: 700, face: 0.9, trails: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 360, reach: 900, damage: 13, second: 1.6 },
+  drill: { stage: 1, tell: 1.2, does: 2.4, fix: 0.2, up: false, near: 700, least: 660, far: 1250, face: 0.45, ends: 230, every: 0.05, guns: 3, apart: 30, speed: 380, reach: 1300, damage: 15, radius: 5, spin: 80 * DEG, aside: 60, drift: 40 },
+  horns: { body: true, stage: 1, tell: 0.9, does: 0.5, fix: 0.1, up: true, near: 190, far: 420, face: 0.65, shuts: 0.3, half: 120, thick: 15, ahead: 180, damage: 90, shove: 60, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
+  lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 88, sweep: 15 * DEG, sweeps: 0.8 },
+  whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.3, up: true, near: 340, tail: 80, far: 660, face: Math.PI, trails: 1.2, every: 0.03, beat: 5, bend: 70, high: 5, speed: 330, reach: 1000, damage: 18 },
+  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.3, up: true, near: 330, far: 760, face: 0.8, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, speed: 390, reach: 900, damage: 15, open: 150 },
+  breach: { body: true, stage: 2, tell: 1.6, does: 2, rises: 1.6, under: 620, half: 120, bare: 70, thick: 25, damage: 115, weak: 70, shove: 80 },
+  noose: { stage: 2, tell: 1, does: 9, up: true, near: 170, far: 420, radius: 180, flies: 240, pace: 296, high: 16, damage: 60, tight: 2.2, least: 1, thick: 3 },
+  shears: { stage: 3, tell: 1, does: 2.15, fix: 0.3, up: true, near: 340, far: 850, face: 0.7, wide: 35 * DEG, past: 8 * DEG, shuts: 1.8, width: 4.5, reach: 900, damage: 80 },
+  wrap: { body: true, stage: 2, tell: 2.6, does: 1.5, up: false, near: 440, least: 360, far: 1200, face: Math.PI, pace: 280, blind: 480, half: 200, prow: 30, inner: 90, over: 24, under: 32, mouth: 110, long: 130, damage: 140, opens: 3, passes: 1.2, takes: 1.5 },
 });
 /** The radius of what its guns fire. */
 const BOLT = 3;
@@ -65,10 +65,12 @@ function acrossTo(from, to, out) {
   return out.lengthSq() < 1 ? out.set(1, 0, 0) : out.normalize();
 }
 
-/** Fire a bolt of `spec`'s from `from` to where `ghost`, flying on, will be when it is there, `offset` aside. */
+/** It reckons on a turn it sees dying away: down to a third of it this many seconds on. */
+export const TURN_LASTS = 0.8;
+/** Fire a bolt of `spec`'s from `from` to where `ghost`, flying on and turning as it does, will be when it is there, `offset` aside. */
 function fireAt(ship, from, ghost, offset, spec, io) {
   let t = 0;
-  for (let k = 0; k < 4; k++) t = _to.copy(ghost.position).add(offset).addScaledVector(ghost.velocity, t).distanceTo(from) / spec.speed;
+  for (let k = 0; k < 4; k++) t = _to.copy(ghost.position).add(offset).addScaledVector(ghost.velocity, t).addScaledVector(ghost.turn, TURN_LASTS * (t - TURN_LASTS * (1 - Math.exp(-t / TURN_LASTS)))).distanceTo(from) / spec.speed;
   io.bolt(ship, from, _dir.copy(_to).sub(from).normalize(), spec, spec.radius ?? BOLT);
 }
 
@@ -87,7 +89,7 @@ const ATTACKS = {
           const due = n * spec.gap;
           if (due > now || due <= was) continue;
           portPoint(ship, s, i, _at);
-          if (n === 0) io.emit('gun', _at.clone(), act.who);
+          if (n === 0) io.emit('gun', _at.clone(), act.who, { of: 'ripple' });
           // Its lanes lie as its guns do, root to tip, about the dark one; with no dark one, about you.
           _b.copy(_right).multiplyScalar(whole ? act.gap[v] * spec.aside + s * (i - dark) * spec.lane : s * (i - 1) * spec.lane);
           fireAt(ship, _at, act.ghost, _b, spec, io);
@@ -100,7 +102,8 @@ const ATTACKS = {
   drill(ship, act, dt, io) {
     const spec = RAY.drill, { ghost } = act;
     if (Math.floor(act.t / spec.every) === Math.floor((act.t - dt) / spec.every)) return;
-    acrossTo(ship.flight.position, ghost.position, _right).multiplyScalar(act.side * (spec.aside + spec.drift * act.t));
+    act.across ??= acrossTo(ship.flight.position, ghost.position, new Vector3()); // the way its middle drifts, whichever way it flies itself
+    _right.copy(act.across).multiplyScalar(act.side * (spec.aside + spec.drift * act.t));
     const line = _up.copy(ghost.position).add(_right).sub(ship.flight.position).normalize();
     for (const s of [1, -1]) {
       const guns = gunsOf(ship, s), least = spec.aside + spec.drift * act.t; // as far off the middle as you are, if you stay: inside that is clear
@@ -111,7 +114,7 @@ const ATTACKS = {
         fireAt(ship, _at, ghost, _b, spec, io);
       }
     }
-    if (Math.floor(act.t / 0.24) !== Math.floor((act.t - dt) / 0.24)) io.emit('gun', ship.flight.position.clone(), act.who);
+    if (Math.floor(act.t / 0.24) !== Math.floor((act.t - dt) / 0.24)) io.emit('gun', ship.flight.position.clone(), act.who, { of: 'drill' });
   },
 
   /** Its horns shut on what is between them, and throw it on ahead; or keep it. */
@@ -150,8 +153,8 @@ const ATTACKS = {
     if (Math.floor(act.t / spec.every) === Math.floor((act.t - dt) / spec.every)) return;
     eyePoint(ship, _at);
     acrossTo(_at, act.ghost.position, _right).multiplyScalar(spec.bend * whipSwing(act.t));
-    fireAt(ship, _at, act.ghost, _right, spec, io);
-    if (Math.floor(act.t / 0.15) !== Math.floor((act.t - dt) / 0.15)) io.emit('gun', _at.clone(), act.who);
+    for (const up of [spec.high, -spec.high]) fireAt(ship, _at, act.ghost, _b.copy(_right).addScaledVector(UP, up), spec, io);
+    if (Math.floor(act.t / 0.15) !== Math.floor((act.t - dt) / 0.15)) io.emit('gun', _at.clone(), act.who, { of: 'whip' });
   },
 
   /** Each wing across to the far side of you: two walls that are one as they come to you, a hole every so far, half a step on each time. */
@@ -170,7 +173,7 @@ const ATTACKS = {
           fireAt(ship, _at, act.ghost, _b.copy(_right).multiplyScalar(on + lane), spec, io);
         }
       }
-      if (row === 0) io.emit('walls', ship.flight.position.clone(), act.who);
+      if (row === 0) io.emit('walls', ship.flight.position.clone(), act.who, { of: 'cross' });
     }
   },
 
@@ -204,14 +207,14 @@ const ATTACKS = {
   /** On its side, its horns and its wings shut on the place it steers for as it goes by it. */
   wrap(ship, act, dt, io) {
     const spec = RAY.wrap;
-    if (act.shut || (act.t < spec.does && _a.copy(act.place).sub(ship.flight.position).dot(ship.flight.velocity) > 0)) return;
+    if (act.shut || (act.t < spec.does && _a.copy(act.place).sub(ship.flight.position).dot(_dir.copy(ship.flight.velocity).normalize()) > spec.mouth)) return;
     act.shut = true;
     ship.ai.open = spec.opens;
     io.emit('shut', ship.flight.position.clone(), act.who);
     io.each((o) => {
       const p = inFrame(ship, o.flight.position, _a), r = io.radius(o), s = p.x > 0 ? 1 : -1, far = Math.abs(p.x);
-      if (far > spec.half + r || p.y > spec.over || p.y < -spec.under || Math.abs(p.z) > spec.long) return;
-      if (far > spec.inner ? wingGone(ship, s) : hornGone(ship, s)) return; // each one gone is a gap
+      if (far > spec.half + r || p.y > spec.over || p.y < -spec.under || Math.abs(p.z + spec.mouth) > spec.long) return;
+      if (far > spec.inner ? wingGone(ship, s) : far > spec.prow && hornGone(ship, s)) return; // each one gone is a gap, but its body still comes
       strike(ship, o, 'wrap', spec.damage, io);
     });
   },
@@ -308,6 +311,18 @@ function stepNoose(ship, dt, io) {
     ship.ai.noose = null;
   }
 }
+/** Whoever lies against its hull is thrown clear of it, over or under, or it would carry them on before it as it flies. */
+const RIDES = { half: 130, high: 50, long: 150, after: 0.5, shove: 90 };
+function shakeOff(ship, dt, io) {
+  const { ai } = ship;
+  if (ai.caught || (ai.act?.mode === 'do' && RAY[ai.act.what].body)) return;
+  io.each((o) => {
+    const p = inFrame(ship, o.flight.position, _a), on = Math.abs(p.x) < RIDES.half && Math.abs(p.y) < RIDES.high && Math.abs(p.z) < RIDES.long, t = on ? (ai.rides.get(o.id) ?? 0) + dt : 0;
+    ai.rides.set(o.id, t < RIDES.after ? t : 0);
+    if (t >= RIDES.after) io.shove(o, _dir.set(0, p.y < 0 ? -RIDES.shove : RIDES.shove, 0).applyQuaternion(ship.flight.quaternion).clone());
+  });
+}
+
 /** Whether its fire has been drawn at bearing `a` yet. */
 function inNoose(noose, a) {
   const round = 2 * Math.PI, off = (((a - noose.from) * noose.side) % round + round) % round;
@@ -324,7 +339,9 @@ export function stepRay(ship, dt, io) {
   if (!ship.alive) return;
   for (const d of ai.did) io.emit(d.what, ship.flight.position.clone(), d.who, d.more);
   ai.did.length = 0;
-  if (ai.act?.mode === 'do') ATTACKS[ai.act.what](ship, ai.act, dt, io);
+  if (ai.over) ATTACKS[ai.over.what](ship, ai.over, dt, io);
+  if (ship.alive && ai.act?.mode === 'do') ATTACKS[ai.act.what](ship, ai.act, dt, io);
   if (ship.alive && ai.caught) stepHeld(ship, dt, io);
   if (ship.alive && ai.noose) stepNoose(ship, dt, io);
+  if (ship.alive) shakeOff(ship, dt, io);
 }

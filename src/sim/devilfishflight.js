@@ -86,6 +86,8 @@ export function comeAt({ flight: f, ai: { fly } }, q) {
     if (fly.leg !== want) leg(fly, want);
   } else if (fly.leg !== 'over' && fly.leg !== 'under') leg(fly, fly.under ? 'over' : 'under');
 }
+/** …that which keeps it on round them, the way it is going… */
+export function circleOn(fly) { fly.swept = 0; leg(fly, 'turn'); }
 /** …and that which takes it on past them, `under` or over, and about. */
 export function passOn(fly, under) { fly.under = under; leg(fly, 'past'); }
 

@@ -5,6 +5,7 @@ import { begin } from '../src/sim/devilfishmind.js';
 import { RAY } from '../src/sim/devilfishattacks.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
+const FULL = 85; // your speed at full throttle
 const UP = new Vector3(0, 1, 0), DEEP = 1e6;
 /** A Devilfish in open space, at `at` from you, its `stage` as asked, and you without a shield and never dying. */
 export function ray({ seed = 5, at = new Vector3(0, 0, -500), stage = 1, options = {} } = {}) {
@@ -35,10 +36,10 @@ export const WAYS_OUT = {
   ripple: (sim, boss) => square(sim, boss, 1),
   drill: (sim, boss, act) => { // to the middle of the turn as it comes to you, and on with it
     if (!act?.ghost) return null;
-    const { aside, drift, speed } = RAY.drill, side = square(sim, boss, 0).multiplyScalar(act.side), p = sim.player.flight.position;
+    const { aside, drift, speed } = RAY.drill, side = (act.across?.clone() ?? square(sim, boss, 0)).multiplyScalar(act.side), p = sim.player.flight.position;
     const came = (act.mode === 'do' ? act.t : 0) - boss.flight.position.distanceTo(p) / speed;
     const short = aside + drift * Math.max(0, came) - p.clone().sub(act.ghost.position).dot(side);
-    return short > 0 ? side.multiplyScalar(0.8) : act.ghost.velocity.clone().normalize().multiplyScalar(0.3);
+    return (short > 0 ? side.multiplyScalar(0.8) : side.multiplyScalar(0.05)).addScaledVector(act.ghost.velocity, 1 / FULL); // and on as they were: the middle goes on with them
   },
   horns: (sim, boss) => square(sim, boss, -1),
   lance: (sim, boss, act) => (act?.mode === 'do' || act?.t > RAY.lance.fix ? square(sim, boss, 1) : null),
@@ -68,7 +69,7 @@ export function attacked({ sim, boss }, what, { throttle = 0, out = false, extra
     sim.step(DT, controls(sim, { throttle }));
   }
   let was = player.dmg.hull;
-  ai.last = ['lance'];
+  ai.last = ['lance', 'cross', 'whip', 'ripple']; // nor does it do a short one on its way to this
   ai.rest = Infinity;
   let act = null;
   if (what === 'lance') { // it takes this one itself, of whoever is behind it
