@@ -150,10 +150,12 @@ export const SCENES = {
   /** Stage `t`, 1 to 5, as in `STAGES`. */
   stage(t, things, fx) { const { heart: bare, ...s } = STAGES[t - 1], o = { at: [0, 0, 0], yaw: Math.PI }; if (bare) heart(things, fx, o, s, { t: 1, burn: 0.7 }); else gate(things, fx, o, s, { t: 1, light: s.wake ? 1.1 : 0.5, burn: s.wake ? 0.6 : 0.3, heart: s.wake ? 1 : 0.25 }); return {}; },
 };
-/** What the round shows: an empty model on which scene `scene` of `scenes` rides at second `time`. */
+/** What the round shows: an empty model on which scene `scene` of `scenes` rides at second `at`. */
 export const setOf = (scenes) => ({
   name: 'set', origin: true, unit: 1, pieces: { all: { object: () => new THREE.Group() } }, pose() {},
-  load({ scene, time = 0, at }) { const things = [], fx = { time: at ?? time }; scenes[scene](at ?? time, things, fx); return [...things, { model: 'fx', at: [0, 0, 0], state: { fx } }]; },
+  load({ scene, at }) { const things = [], fx = { time: at }; scenes[scene](at, things, fx); return [...things, { model: 'fx', at: [0, 0, 0], state: { fx } }]; },
 });
-/** The eye of a scene, second by second. */
-export const cameraOf = (scene) => ({ eye: (t) => scene(t, [], {}).eye, look: (t) => scene(t, [], {}).look, up: (t) => scene(t, [], {}).up ?? [0, 1, 0] });
+/** A scene of the film (round.mjs, `play`), `seconds` long from second `from` of its own. */
+export const filmOf = (scenes, scene, { from = 0, fov, ...rest }) => ({ ...rest, play: (t) => pictureOf(scenes, scene, t + from, fov) });
+/** The picture of it at second `at`. */
+export const pictureOf = (scenes, scene, at, fov = 60) => ({ model: 'set', state: { scene, at }, fov, ...scenes[scene](at, [], {}) });

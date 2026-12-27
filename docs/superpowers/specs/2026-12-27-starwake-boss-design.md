@@ -10,7 +10,11 @@ right?" They are still deciding on the boss.
 *(Owner, 27 December 2026, on the film of the third round)* "Okay I like diff stages. But it doesn't feel there's any good attack? At least from the film. The
 design is pretty cool." So its look and its five stages stay, and **its sixteen attacks are new in the fourth round** (below).
 
-This replaces "there is no boss" in `2026-12-23-starwake-story-design.md`, Part 3, "The last sector". Only the sentences above are the
+*(Owner, 27 December 2026, on the film of the sixteen)* "For the final boss fight, can you make it so that the scythes aren't something that we throw? It's very cheesy and weird
+to throw that around". Offered two with the horns rooted in the ring, A (the cuts) and B (a hand that closes on you), and the throw in Let go without the flight home: "Let's do A. And yeah drop
+the flying back." So **attack 10 is now the cuts, chosen; in attack 11 the thrown ship never comes back; the other fourteen are kept.**
+
+This replaces "there is no boss" in `2026-12-23-starwake-story-design.md`, Part 3, "The last sector". Only the sentences above, and what they choose, are the
 owner's. **Everything else is a proposal, not yet approved.** Every number is a starting value for a build to measure; where a figure was
 measured it says so. Pictures: `docs/mockups/starwake-boss/` (`design.jpg` its look, `attacks.jpg` its attacks; the models are in `gate.js` and `swallowed.js`, the
 attacks in `attackscenes.js`). The films: `npm run round -- docs/mockups/starwake-boss/attacks.js <out> --film`, and `design.js` for how it changes from stage to stage.
@@ -75,13 +79,18 @@ remember it by. *Numbers are first values: how fast it comes, what it takes of a
 | 7 | 2 | **The slot** | The Hegemony ship's time fuses; you, or a squadmate | Two flat grids of lines, 1.1 s | A floor of flak and a ceiling of it, and a slot between that narrows and tilts. Fly it wing to wing, or out by its end | 2,300 wide; 460 high to 124 in 2.2 s; 10% a burst |
 | 8 | 3 | **The cartwheel** (great) | The whole star, a fan of fire behind each spoke; you | It rolls faster on the spot, 0.9 s | It rolls over you, as wide as your sky: through, between two spokes, or wide of it | 640 a second; a turn in 3.3 s; the way through is a quarter of the ring; 40% |
 | 9 | 3 | **The rope** | A great beam from the point of each horn and bow, three green, two blue, one orange; all | Six thin lines, 1.2 s | Six beams stand round you, and the ring wrings them like a rope. Out between two before the waist is tight, or stay in the waist | 2,500 long; from 1,200 off to 400 in 2.4 s; 18 a second |
-| 10 | 3 | **The scythes** | Its three horns; you, two squadmates | They light along their length, 0.9 s | They whirl off, go by you, and come home from behind. Duck them twice. Shot down, a horn never comes home | 600 long; 700 a second; 30% |
-| 11 | 4 | **Let go** (great) | One whole arc, with its warship and all her guns; you or a squadmate | Its threads part and its drive lights, 1.1 s | A capital ship is thrown at you, firing. Climb over her deck, or go wide. Shot down on the way, she never goes home | 760 a second; 40% from the hull, 6% a bolt |
+| 10 | 3 | **The cuts** (chosen) | Its three horns, rooted in the ring; two slashes at you, one at a squadmate beside you | It turns its edge to you; a horn winds back and lights from root to point, and a thin line shows where it will pass, 0.95 s | It slashes with one horn after another, its whole weight behind each. Where an edge has passed the dark stays cut: a great curved sheet of fire that does not move. Each crosses the last. Weave between them, or go wide | A horn reaches 800; 0.55 s through 210 degrees; one every 0.95 s, three in all; a cut is some 400 wide and burns 2.4 s, gold and then red; 30% from a horn, 15% from a cut |
+| 11 | 4 | **Let go** (great) | One whole arc, with its warship and all her guns; you or a squadmate | Its threads part and its drive lights, 1.1 s | A capital ship is thrown at you, firing. Climb over her deck, or go wide. Once past you her drive dies, and she burns and breaks up behind you. She never comes back | 760 a second; 40% from the hull, 6% a bolt; once for each warship it has left: three at most, 35 s apart |
 | 12 | 4 | **The millstones** | Its two wheels; whoever is between | They part, one before you and one behind, faces alight, 0.9 s | They clap together. Out sideways, or through the hole of either | Shut in 2.2 s; 40% between them, 15% from the ring of fire that goes out |
 | 13 | 4 | **The geysers** | Its broken plates; whoever is close to its face | A plate glows half a second before it goes | Fire stands up out of the ring's own ground in pillars, left and right. Weave, or pull up and away | 700 high, 1.2 s each, five a second along your way; 20% |
 | 14 | 5 | **Wreck to wreck** | The heart itself, twice; you, then whoever last hit it | The wreck it goes for lights, and a lane as wide as itself, 1 s | It leaps from one of its dead arcs to the next. Out of the lane, whichever side | 2,700 long in 0.95 s; 40% |
 | 15 | 5 | **The flower** | Six petals of fire out of its own six; all | The petals light at the root, 0.9 s | They rise, curl over and come down all round it. Go in close, not away; or out by a dark gap | 2,600 wide in 2.1 s; 15 a second |
-| 16 | 5 | **Whole again** (great) | Its dead ring: six arcs from all over the sky, once, at its last quarter; all | A circle is drawn where the ring will shut, 2.7 s | For a breath it is the ring again; then it bursts. Get out by the front or the back, and keep going | Shut at 3.6 s, bursts at 4.9; 40% from an arc, 30% from the burst, which dies 1,700 out |
+| 16 | 5 | **Whole again** (great) | Its dead ring: every arc it has left, from all over the sky, once, at its last quarter; all | A circle is drawn where the ring will shut, 2.7 s | For a breath it is the ring again; then it bursts. Get out by the front or the back, and keep going; or by the gap of a ship it threw | Shut at 3.6 s, bursts at 4.9; 40% from an arc, 30% from the burst, which dies 1,700 out |
+
+**What Let go costs it.** Every throw spends one of its own three warships for good: her great guns, her arc of the ring and her share of its fire. It has three, so it can do it three times and no more, and
+stage 4 (1:45) has room for them 35 s apart. The gap she leaves never closes. After it the millstones have a hole a third of a wheel wide, one more way out, and after the third throw there is no outer wheel and no
+millstones: only the geysers are left, and it is nearly spent. In stage 5 it leaps between the arcs it still has, never fewer than the horns' three. **Whole again** shuts with a gap of a sixth of the ring for each ship thrown, and
+its burst takes 5% less for each: 30, 25, 20 or 15%. So a pilot who draws the throws and lives has an easier end; it never throws because its hull is low, only as its turn comes. *(In the film none has been thrown before it.)*
 
 **Five to remember it by:** the wall, the door, the cartwheel, let go, whole again. Live at once: three in stage 1; five in 2 (the wall as well); four in 3 (the slot as well); three in 4; three in 5, the last
 only once. Never more than two in the air together. **New ones each stage:** 3, 4, 3, 3, 3.
@@ -89,8 +98,11 @@ only once. Never more than two in the air together. **New ones each stage:** 3, 
 **What went, and why.** *Kept, and made great:* over you and the door (now one), both navies (they fire at each other), horns and bows (they wring), the cartwheel, let go, the
 lunge (from wreck to wreck), the pinwheel (arms, not a flat sheet). *Gone:* the closing ring, the road of small gates and the wall with a gap were bolts out of small things;
 the Devilfish has a noose, and walls with holes. The lifeboats and the thorns were small things to shake off or shoot. The shears of the two wheels said little, and the lost fleet was the
-Crescent's trick. The petals became the flower. *In their place, all from its own body:* the wall, the lid, the barrel, the slot, the scythes, the millstones, the geysers, whole again.
+Crescent's trick. The petals became the flower. *In their place, all from its own body:* the wall, the lid, the barrel, the slot, the cuts, the millstones, the geysers, whole again.
 Two were tried and thrown out when fresh eyes ranked them: a coin that tumbled at you (too like the cartwheel) and a beam that leapt between small gates (too like the old war).
+
+**The scythes went too** (its three horns whirled off, went by you and came home): thrown horns were "very cheesy and weird" to the owner. In the cuts nothing leaves its body and nothing flies at you: what is left behind stands still.
+It is not the cartwheel, which rolls over you with a fire behind every spoke, nor the slot, whose floor and ceiling close: the cuts stand where they were made, and only the next one moves.
 
 **Against the Devilfish as built** (ripple, drill, horns, lance, whip, cross, breach, noose, shears, its great move) none repeats. Two stand near: its ripple leaves one gun dark, as the wall leaves
 one slice, but the wall is one sheet and its slice turns; its shears are two beams, the rope six that twist. The Ovarch's burst has gaps before its dead glands too: a sphere, not a wall.
@@ -105,7 +117,7 @@ The hull's three rules, and no other boss has them.
 |---|---|---|
 | **Close the wound** | A great gun, horn, bow or hood shot off leaves a gap lit red, soft: half as much harm again. Plates close over it from both ends in 40 s, and the part is back at half strength, once and no more | Shoot the gap; any hit holds the plates still for 3 s. Or leave it and shoot elsewhere |
 | **Keep them warm** | Kindness that harms: the lid, the barrel and the door close round you | Out under, or go on through |
-| **Leave nobody outside** | A horn or bow shot off drifts for 6 s, lights its engines and flies home along a line drawn for all to see. Its scythes, the ship it lets go and its dead ring come home too | Keep off the line, or shoot it: what dies on its way never comes back |
+| **Leave nobody outside** | A horn or bow shot off drifts for 6 s, lights its engines and flies home along a line drawn for all to see. Its dead ring comes home too, once, for Whole again. The horns that slash never leave it, and a ship it throws never comes back | Keep off the line, or shoot it: what dies on its way never comes back |
 
 **Mending never shuts a ship out.** Its hull comes back only after 8 s in which nobody has hit it (the Starwake's own rule), 0.3% a second, and
 never past the last stage's mark. So one hit in every 8 s, from any gun, holds all of it.
@@ -196,8 +208,8 @@ Crescent's 8. Mended after it and **not read again**: green film over the petals
 **What fresh eyes said of the attacks.** Two readers, each new, saw stills with the attacks' working names. The first ranked the door, let go and the wall highest, and the cartwheel, the rope, wreck to wreck and a fire
 that ran round the rim lowest; its hardest word: "with no player in view, many of these are things happening far away, not attacks on you". So all but a few moments are now seen from behind your ship, three attacks
 were replaced (the lid, the slot, the geysers) and the rest of the lowest drawn again. The second: let go, the rope, the old war, the door, the millstones, the geysers, the wall, the barrel, the pinwheel, the lid, whole
-again, the scythes, the flower, the cartwheel, wreck to wreck, the slot. The last four were mended after it (solid floors of fire for the slot, a lane kept in view for the leap, a fan of fire behind
-each spoke, dark gaps between the petals), and a circle drawn for whole again: **not read again**.
+again, the scythes (since replaced), the flower, the cartwheel, wreck to wreck, the slot. The last four were mended after it (solid floors of fire for the slot, a lane kept in view for the leap, a fan of fire behind
+each spoke, dark gaps between the petals), and a circle drawn for whole again: **not read again**. Nobody fresh has read the cuts, or the ship that breaks up after Let go.
 **What may still fail:** asleep, nobody guesses the ships; from the side it is a crowd of great lumps; its horns look a little like claws.
 
 ## The wrecks not chosen
@@ -208,8 +220,10 @@ end. Both are drawn and written up in full in this file's first version (commit 
 ## Open with the owner
 
 1. Is this the Gate? *C1 is dropped: see its line above.*
-2. Are these sixteen the good attacks you missed? Any can go, or be put in another stage. *The five stages are liked.*
+2. Any other of the sixteen to change, or to put in another stage? *The cuts are chosen, Let go is mended, the five stages are liked.*
 3. Is the Starwake itself, after the five stages, right? *Pick: yes.* It makes the ship yours by beating it and not by finding it.
 4. Lost in the duel, does the next try start at the Gate again? *Pick: yes*, as the hardest fight in the game; the softer way keeps the duel for you.
 5. Does your wing stay out of the duel? *Pick: yes*, and only there.
 6. Are 0, 2 to 3 and 10 wins in 20 the hardness you mean?
+7. A horn or bow **you** shot off still drifts for 6 s and flies home (Leave nobody outside). Should it, now that nothing else flies back but the dead ring? *Pick: no.* It is lost, and Close the wound grows
+   a weaker one in its place; then nothing the owner called cheesy is left. Left as it was until you say.

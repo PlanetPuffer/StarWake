@@ -190,6 +190,53 @@ const crescent = (k) => {
   for (const q of [-135, 135]) lit(k, horned, q, 4, 40, 8, { up: 0.5, w: 7, share: 0.6 });
   k.rod(along(56).slice(0, 3), along(HORN + 7).slice(0, 3), 1.5, { r1: 0.12, seg: 6, paint: 'metal' });
 };
+/**
+ * A horn alive: the line it grows along as in `lash`, its place and three ways (out, along, across) every step from its root. `claw`: how much of its own curve is
+ * left in it (1 all, under 0 bent the other way); `whip`: a bend that is mostly its point's, `lean`: one out of its plane (radians); `reach`: how far it stretches.
+ */
+function living({ claw = 1, whip = 0, lean = 0, reach = 1 }) {
+  const line = [];
+  let p = [0, 0, 0];
+  for (let s = 0; s < LINE.length; s++) {
+    const u = s / (LINE.length - 1), a = claw * LINE[s][3] + whip * u ** 3, b = lean * u, out = [Math.cos(a), Math.sin(a), 0], way = [-Math.sin(a) * Math.cos(b), Math.cos(a) * Math.cos(b), Math.sin(b)];
+    const side = [out[1] * way[2], -out[0] * way[2], out[0] * way[1] - out[1] * way[0]];
+    line.push([p.map((v, c) => v + side[c] * LINE[s][2]), out, way, side]);
+    p = p.map((v, c) => v + way[c] * reach);
+  }
+  return line;
+}
+/** The place `s` along such a line. */
+const placeOn = (line, s) => { const i = Math.max(0, Math.min(line.length - 2, Math.floor(s))); return line[i][0].map((v, c) => mix(v, line[i + 1][0][c], s - i)); };
+/** Where each point of a drawn horn lies on its line: how far along, then out, along and across of there; its normal the same way. */
+function rigged(hinge) {
+  const all = [];
+  hinge.updateWorldMatrix(true, true);
+  hinge.traverse((m) => {
+    if (!m.isMesh) return;
+    const g = (m.geometry = m.geometry.clone()), at = g.attributes.position, n = g.attributes.normal, here = new THREE.Matrix4().copy(hinge.matrixWorld).invert().multiply(m.matrixWorld);
+    if (here.elements.some((v, i) => Math.abs(v - (i % 5 ? 0 : 1)) > 1e-4)) throw new Error('a horn is drawn in its own frame, not moved in it');
+    const points = Array.from({ length: at.count }, (_, i) => {
+      const v = [at.getX(i), at.getY(i), at.getZ(i)];
+      let s = 0, far = Infinity;
+      LINE.forEach(([x, y], j) => { const d = (v[0] - x) ** 2 + (v[1] - y) ** 2; if (d < far) { far = d; s = j; } });
+      const [x, y, z, a] = LINE[s], c = Math.cos(a), k = Math.sin(a), own = ([X, Y, Z]) => [X * c + Y * k, Y * c - X * k, Z];
+      return { s, off: own([v[0] - x, v[1] - y, v[2] - z]), way: n && own([n.getX(i), n.getY(i), n.getZ(i)]) };
+    });
+    all.push({ g, points });
+  });
+  return all;
+}
+/** The drawn horn on `hinge` bent as `lash` says, or, with none, as it was drawn. */
+function bend(hinge, lash) {
+  if (!hinge.isObject3D || (!lash && !hinge.userData.bent)) return;
+  hinge.userData.bent = !!lash;
+  const line = living(lash ?? {}), turned = (ways, [o, w, d], c) => ways[1][c] * o + ways[2][c] * w + ways[3][c] * d;
+  for (const { g, points } of (hinge.userData.rig ??= rigged(hinge))) {
+    const { position, normal } = g.attributes;
+    points.forEach(({ s, off, way }, i) => { const on = line[s]; position.setXYZ(i, ...[0, 1, 2].map((c) => on[0][c] + turned(on, off, c))); if (way) normal.setXYZ(i, ...[0, 1, 2].map((c) => turned(on, way, c))); });
+    position.needsUpdate = true; if (normal) normal.needsUpdate = true; g.computeBoundingSphere();
+  }
+}
 /** How far a warship's root slides out of its arc as it swings, for each radian. */
 const SLIDE = 6;
 const slid = (i, s) => (HOLDS[i] ? SLIDE * (swung(i, s) + SHUT) : 0);
@@ -272,6 +319,7 @@ function poseArc(p, i, s, n = i) {
   const { wake = 0, guns = wake } = s, w = clamp(wake * 1.25 - (i % 3) * 0.1), held = HELD[HOLDS[i]];
   p[`gun${n}`].position.z = 11 * (1 - Math.max(w, guns));
   const root = p[held ? `root${n}` : `horn${n}`]; root.rotation.z = -swung(i, s); root.position.x = slid(i, s);
+  if (!held) { const lash = s.lash?.[i]; if (lash) root.quaternion.fromArray(lash.turn); bend(root, lash); }
   if (held) for (let m = 0; m < HOODS; m++) { const { z, g, long } = hoodAt(held, m, w); p[`hood${n}${m}`].position.z = z; p[`hood${n}${m}`].scale.set(g, g, long); }
 }
 /** What is meant in the warship and sheath of arc `i`, its parts numbered `n`. */
@@ -282,16 +330,15 @@ export const GATE = {
   pieces: { body: { draw: throat }, ...Object.assign({}, ...Array.from({ length: N }, (_, i) => arcPieces(i))), ...petals(), heart: { draw: heart, paints: HEART, on: 'body' } },
   /**
    * `wake`: the hoods drawn back off the warships, horns and guns up; `door`: 0 shut, 1 its petals back and the heart in the rim; `unfold`: horns and ships swung
-   * right out; `apart`, `roll`, `lost`, `spin`: `stands`; `out`: arcs that are away; `thrown`: horns that are; `husk`: its arcs alone, the heart gone out of them.
+   * right out; `apart`, `roll`, `lost`, `spin`: `stands`; `out`: arcs that are away; `lash`: by its arc, a horn that moves by itself, `turn` (a quaternion) about its root and bent (`living`); `husk`: its arcs alone, the heart gone out of them.
    */
   pose(s, p) {
-    const { door = 0, spin = 0, out = [], thrown = [], husk = false } = s;
+    const { door = 0, spin = 0, out = [], husk = false } = s;
     p.body.rotation.z = spin;
     p.body.visible = !husk;
     for (let i = 0; i < N; i++) {
       const { at, turn } = stands(i, s), a = p[`arc${i}`];
       a.visible = !out.includes(i);
-      if (!HOLDS[i]) p[`horn${i}`].visible = !thrown.includes(i);
       a.position.fromArray(at); a.quaternion.copy(turn);
       poseArc(p, i, s);
     }
@@ -314,14 +361,25 @@ export const HEART_BARE = {
   },
 };
 /** The arc of the Compact's great ship loose of the ring, drawn about its own middle, its bow to +y: awake. */
-export const LOOSE = { name: 'loose arc', allow: meant(2, 0), origin: true, unit: 10, radius: 40, paints: BLOOM, pieces: arcPieces(2, R, 0), pose(_, p) { poseArc(p, 2, { wake: 1, unfold: 0.45 }, 0); } };
-/** Where a horn's middle is on the line it grows along. */
-export const HORN_MID = along(33).slice(0, 3);
-/** A horn loose of the ring, drawn about its middle, flat in x and y. */
-export const LOOSE_HORN = { name: 'loose horn', origin: true, unit: 10, radius: 34, paints: BLOOM, pieces: { body: { draw: (k) => k.turned((p) => p.map((v, c) => v - HORN_MID[c]), () => crescent(k)) } }, pose() {} };
+export const LOOSE = { name: 'loose arc', allow: meant(2, 0), origin: true, unit: 10, radius: 40, paints: BLOOM, pieces: arcPieces(2, R, 0), 
+  /** `wreck`: 0 whole, 1 her hull torn out of its sheath and the plates off it. */
+  pose({ wreck = 0 }, p) {
+    poseArc(p, 2, { wake: 1, unfold: 0.45 }, 0);
+    if (!wreck) return;
+    const u = 1 - (1 - wreck) ** 2; p.root0.position.y += 26 * u; p.root0.position.x += 9 * u; p.root0.rotation.x += 0.5 * u; p.root0.rotation.z += 0.35 * u; p.gun0.position.z -= 34 * u; p.gun0.rotation.y = 2 * u;
+    for (let m = 0; m < HOODS; m++) { const h = p[`hood0${m}`]; h.position.x += (m % 2 ? 1 : -1) * (14 + 7 * m) * u; h.position.y += (hash(m, 3) - 0.3) * 44 * u; h.rotation.x += 2.2 * u * (hash(m, 5) - 0.5); h.rotation.z += 2.6 * u * (hash(m, 7) - 0.5); }
+  } };
+const FORE = new THREE.Vector3(0, 0, 1), about = (a) => new THREE.Quaternion().setFromAxisAngle(FORE, a), ROOTED = about(HORNED.d * DEG);
+/** Where the horn of arc `i` is `q` along from its root, in the arc's own frame. */
+export const hornAt = (i, s, q) => { const { turn, ...lash } = s.lash?.[i] ?? {}; return new THREE.Vector3(...placeOn(living(lash), q)).applyQuaternion(turn ? new THREE.Quaternion(...turn) : about(-swung(i, s))).applyQuaternion(ROOTED).add(new THREE.Vector3(...on(HORNED.d * DEG, HORNED.r, HORNED.z))).toArray(); };
+/** The `turn` of arc `i`'s horn that sets it off along `way` with its outer edge to `out` (across it), both in the ring's own frame. */
+export const hornTurn = (i, s, way, out) => { const X = new THREE.Vector3(...out), Y = new THREE.Vector3(...way), W = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, new THREE.Vector3().crossVectors(X, Y))); return stands(i, s).turn.clone().multiply(ROOTED).invert().multiply(W).toArray(); };
+/** The `turn` it has when it does nothing. */
+export const hornRest = (i, s) => about(-swung(i, s)).toArray();
 /** Where the point of arc `i`'s bow or horn is, in the arc's own frame, as in state `s`; `short` of it: a place back along it. */
 export const bowPoint = (i, s, short = 0) => {
-  const held = HELD[HOLDS[i]], root = held ? SHIP : HORNED, [u, v, w] = held ? [3, (held.root + 45) * held.s - short, -2] : along(HORN + 6 - short), a = root.d * DEG - swung(i, s), [x, y, z] = on(root.d * DEG, root.r + slid(i, s), root.z);
+  const held = HELD[HOLDS[i]]; if (!held) return hornAt(i, s, HORN + 6 - short);
+  const root = SHIP, [u, v, w] = [3, (held.root + 45) * held.s - short, -2], a = root.d * DEG - swung(i, s), [x, y, z] = on(root.d * DEG, root.r + slid(i, s), root.z);
   return [x + Math.cos(a) * u - Math.sin(a) * v, y + Math.sin(a) * u + Math.cos(a) * v, z + w];
 };
 /** Where the great guns of arc `i`'s warship stand, in the arc's own frame. */

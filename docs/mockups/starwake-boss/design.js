@@ -5,14 +5,14 @@
 import { MODELS as BUILT } from '../starwake-built/design.js';
 import { FX } from './fx.js';
 import { GATE, HEART_BARE } from './gate.js';
-import { SCENES, STAGES, cameraOf, setOf } from './scenes.js';
+import { SCENES, STAGES, filmOf, pictureOf, setOf } from './scenes.js';
 
 export const MODELS = [setOf(SCENES), FX, GATE, HEART_BARE, BUILT.find((m) => m.name === 'starwake no side')];
 
-const film = (title, line, scene, seconds, fov = 58) => ({ words: [title, line], model: 'set', seconds, fov, ...cameraOf(SCENES[scene]), keys: [[0, { scene }]] });
+const film = (title, line, scene, seconds, fov = 58) => filmOf(SCENES, scene, { words: [title, line], seconds, fov });
 const shot = (label, scene, eye, look, fov, at = 1) => ({ label, model: 'set', state: { scene, at }, eye, look, fov });
 /** A picture out of the film. */
-const from = (label, scene, at, fov = 58) => { const { eye, look } = SCENES[scene](at, [], {}); return shot(label, scene, eye, look, fov, at); };
+const from = (label, scene, at, fov = 58) => ({ label, ...pictureOf(SCENES, scene, at, fov) });
 const S = ['1. Asleep', '2. Awake', '3. Unfolded', '4. Broken', '5. The heart'], FAR = [1.12, 1.24, 1.42, 1.85, 0.84], off = (i) => [380 * FAR[i], 400 * FAR[i], 1800 * FAR[i]];
 const LAST = new URL('./last.jpg', import.meta.url), black = (i) => { const { heart, ...state } = STAGES[i]; return { label: '', outline: true, things: [{ model: heart ? 'the heart' : 'Gate', at: [0, 0, 0], yaw: Math.PI, state }], eye: off(i), look: [0, 0, 0], fov: 44 }; };
 

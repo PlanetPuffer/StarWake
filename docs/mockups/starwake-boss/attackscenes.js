@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { TAU, clamp, ease, hash, mix } from './blocks.js';
 import { COLD, RUST, add, burst, lerp, put, shots, sub, unit } from './fx.js';
-import { HOLDS, N, PETALS, R, bowPoint, mouthOf, on as ringPoint, shipGun } from './gate.js';
-import { LIME, RED, arcAt, arcLight, gate, heading, heart, lit, mine, ofArc, on, shotOf, yours } from './scenes.js';
+import { HOLDS, N, PETALS, R, bowPoint, hornAt, hornRest, hornTurn, mouthOf, on as ringPoint, shipGun } from './gate.js';
+import { LIME, RED, arcAt, arcLight, flicker, gate, heading, heart, lit, mine, ofArc, on, shotOf, yours } from './scenes.js';
 
 const FIRE = 0xff6a26, BLOOD = 0xff3a22, GOLD = 0xffa840, JADE = 0x62e63c, ICE = 0x58a8ff, STEP = TAU / N;
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), ring = (r, a, z) => [Math.cos(a) * r, Math.sin(a) * r, z];
@@ -48,6 +48,40 @@ const tip = (o, s, i) => ofArc(o, s, i, bowPoint(i, s));
 /** Three crossed ways: along `d`, as near `up` as can be, and the third. */
 const frame = (d, up) => { const X = new THREE.Vector3(...d).normalize(), Y = new THREE.Vector3(...up).addScaledVector(X, -X.dot(V.fromArray(up))).normalize(); return new THREE.Matrix4().makeBasis(X, Y, new THREE.Vector3().crossVectors(X, Y)); };
 const V = new THREE.Vector3(), BOW = [0.68, 0.73, 0], DECK = [0.62, -0.58, -0.52];
+// ---- The cuts: three horns, three slashes ----
+/** Its slashes: the arc whose horn it is, when it swings (after 0.95 s of winding back), the way it goes across your sky, and who for. */
+const CUTS = [{ arc: 1, at: 1.15, across: [0.84, -0.54, 0], whom: (q) => WEAVE(q) }, { arc: 3, at: 2.1, across: [-0.86, -0.5, 0], whom: (q) => lerp(WEAVE(q), WING[0](q), 0.4) }, { arc: 5, at: 3.05, across: [0.2, -0.98, 0], whom: (q) => WEAVE(q) }];
+const SWING = 0.55, BACK = -1.95, THROUGH = 1.75, BURNS = 2.4;
+/** You between them, and your two squadmates. */
+const WEAVE = way([[0, [-40, -10, 400]], [1, [-10, 0, 312]], [1.6, [60, 84, 262]], [2, [92, 92, 232]], [2.6, [190, -10, 184]], [3, [214, -20, 152]], [3.4, [306, 0, 116]], [3.9, [400, 50, 60]], [4.6, [560, 110, -50]], [6.4, [1120, 170, -470]]]);
+const WING = [way([[0, [130, -46, 330]], [1.1, [150, -46, 262]], [1.7, [240, 40, 220]], [2.3, [310, 60, 180]], [2.9, [450, -30, 120]], [6.4, [1100, -60, -300]]]), way([[0, [-170, 30, 330]], [1.1, [-190, 0, 262]], [1.7, [-300, -100, 220]], [2.3, [-330, -140, 180]], [3, [-270, -300, 130]], [6.4, [-300, -900, -200]]])];
+/** The whole of it at second `q`: it turns its edge to you, rolls the next horn up between two slashes, and throws its weight after each. */
+const turning = (q) => { const u = ease(q / 1.05), at = CUTS.reduce((p, c) => add(p, c.across, 46 * (during(q, c.at + 0.1, 0.25, 0.3)) - 34 * during(q, c.at - 0.6, 0.45, 0.35)), [0, -10, -950 - 75 * Math.max(0, q - 0.9)]); return { at, yaw: Math.PI + mix(0.55, 1.4, u), pitch: 0, roll: CUTS.reduce((r, c) => r + 0.07 * Math.sign(c.across[0]) * (during(q, c.at - 0.6, 0.45, 0.35) - during(q, c.at + 0.1, 0.25, 0.3)), 0) }; };
+const rolled = (q) => ({ spin: -0.36 - 2 * STEP * (CUTS.slice(1).reduce((sum, c) => sum + ease((q - c.at + 0.75) / 0.8), 0) + 0.12 * (1 - ease(q / 1.1)) * -1), wake: 1, door: 1, unfold: 0.36 });
+const rootOf = (c, q) => ofArc(turning(q), rolled(q), c.arc, hornAt(c.arc, rolled(q), 0));
+/** The way a horn points `a` round its slash (0: straight at whom it is for) and the way it moves there. It swings a dished way, not a flat one. */
+const DISH = 0.3, slash = (c) => (c.plane ??= (() => { const d = unit(sub(c.whom(c.at - 0.3), rootOf(c, c.at))), m = unit(add(c.across, d, -c.across.reduce((sum, v, i) => sum + v * d[i], 0))), n = new THREE.Vector3(...d).cross(V.fromArray(m)).toArray(), C = Math.cos(DISH), S = Math.sin(DISH); return { e: add(d.map((v) => v * C), n, -S), m, n: add(n.map((v) => v * C), d, S) }; })());
+const arm = (c, a) => { const { e, m, n } = slash(c), C = Math.cos(DISH); return add(add(e.map((v) => v * C * Math.cos(a)), m, C * Math.sin(a)), n, Math.sin(DISH)); };
+/** Arc `c.arc`'s horn at `q`: wound back, held a breath, then through, its point dragged behind it and whipping past at the end, and slowly home to its place. */
+function lashed(c, q) {
+  const v = (q - c.at) / SWING, wind = ease((v * SWING + 0.95) / 0.8), after = Math.max(0, v - 1) * SWING, home = ease((after - 0.35) / 0.75), rest = hornRest(c.arc, rolled(q)), held = wind * (1 - home);
+  if (held <= 0) return { turn: rest };
+  const a = mix(BACK, THROUGH, ease(v)) - 0.16 * ease((v * SWING + 0.3) / 0.3) * (1 - clamp(v * 3)) + 0.22 * Math.sin(after * 9) * Math.exp(-after * 5), way = arm(c, a), { m, e } = slash(c), along = add(m.map((x) => x * Math.cos(a)), e, -Math.sin(a)), o = turning(q);
+  const flat = unit(add(along, way, -along.reduce((sum, x, i) => sum + x * way[i], 0))), inRing = (p) => V.fromArray(p).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(o.pitch, o.yaw, o.roll, 'YXZ')).invert()).toArray();
+  const turn = new THREE.Quaternion(...rest).slerp(new THREE.Quaternion(...hornTurn(c.arc, rolled(q), inRing(way), inRing(flat.map((x) => -x)))), held), drag = v <= 0 ? 0.35 * ease((v * SWING + 0.3) / 0.3) : v < 1 ? mix(0.35, 0, v) - Math.sin(v * TAU) * (v < 0.5 ? 1.05 : 0.85) : 0.55 * Math.sin(after * 11) * Math.exp(-after * 4.5);
+  return { turn: turn.toArray(), claw: mix(1, 0.62 + 0.75 * drag, held), whip: 1.15 * drag * held, lean: 0.2 * held * Math.sin(Math.PI * clamp(v)), reach: 1 + held * (0.06 + 0.14 * Math.sin(Math.PI * clamp(v))) };
+}
+const slashing = (q) => ({ ...rolled(q), lash: Object.fromEntries(CUTS.map((c) => [c.arc, lashed(c, q)])) });
+/** Where the place `along` a slashing horn is at second `q`; past its point, on the fire that streams off it. */
+const edgeAt = (c, q, along) => { const o = turning(q), s = { ...rolled(q), lash: { [c.arc]: lashed(c, q) } }, p = (x) => ofArc(o, s, c.arc, hornAt(c.arc, s, x)); return along <= 66 ? p(along) : add(p(66), unit(sub(p(66), p(30))), (along - 66) * 10); };
+/** What a horn has cut: a sheet of fire where its edge has passed, white at first, which stays where it is until it burns out from where the cut began. */
+const SCARS = 44, ACROSS = [36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 68, 70, 73], swept = (c) => (c.swept ??= range(SCARS, (i) => { const q = c.at + SWING * mix(0.1, 0.97, i / (SCARS - 1)); return { q, row: ACROSS.map((x) => edgeAt(c, q, x)) }; }));
+function scar(fx, c, t, salt) {
+  const cut = swept(c).filter(({ q }) => q <= t); if (cut.length < 2) return; const { n } = slash(c), last = cut.length - 1;
+  const left = (q) => { const age = t - q; return (1 - ease((age - BURNS + 0.5) / 0.6)) * (0.62 + 0.4 * Math.exp(-age * 9)); }, cool = new THREE.Color(GOLD).lerp(new THREE.Color(BLOOD), ease((t - c.at - 0.3) / 1.1)).getHex(); // gold, then red, so the newest is told from the oldest
+  for (const [lift, k, more] of [[0, 0.9, 0], [16, 0.4, 4]]) put(fx, 'fire', { hex: cool, k, grain: 1.25, salt: salt * 3 + more, rows: cut.map(({ q, row }, i) => row.map((p, j) => [...add(p, n, lift), left(q) * [0, 1.25, 0.95, 0.6, 0.46, 0.42, 0.42, 0.46, 0.55, 0.8, 1.5, 2.1, 1.1, 0][j] * clamp(i / 5) * (i === last && t < c.at + SWING ? 1.5 : 1)])) });
+  for (let i = 0; i < 150; i++) { const { q, row } = cut[Math.floor(hash(i, salt) * cut.length)], age = t - q, p = row[5 + Math.floor(hash(i, salt + 4) * 8)]; put(fx, 'ember', [add(p, [hash(i, 1) - 0.5, hash(i, 2) - 0.5, hash(i, 3) - 0.5], 90 * age), 2.4 + 3 * hash(i, 6), GOLD, 2.2 * Math.min(1, left(q)) * (0.4 + 0.6 * Math.sin(t * 9 + i) ** 2)]); }
+}
 /** Every attack: `(t) => { eye, look, up }`, what stands in it put in `things`, what burns in `fx`. */
 export const ATTACKS = {
   // ---- 1. Asleep ----
@@ -148,37 +182,40 @@ export const ATTACKS = {
     pilot(things, fx, path, t, 0.8); mate(things, fx, way([[0, [-40, 40, 360]], [2.4, [120, -60, 130]], [3.6, [520, -330, 0]], [5, [900, -600, 0]]]), t, 1.4);
     return chase(path, t, { far: 50, up: 14, to: [0, 0, -1500], w: 0.85 });
   },
-  scythes(t, things, fx) { // its three horns whirl off it, go past you, and come home by way of your back
-    const o = { at: [0, 80, -1500], yaw: Math.PI + 0.1, pitch: 0.05 }, s = { spin: 0.35 * t, wake: 1, door: 1, unfold: 1, thrown: t > 0.9 ? [1, 3, 5] : [] }, g = clamp(t / 0.8);
-    gate(things, fx, o, s, { t, light: 1.1 });
-    [1, 3, 5].forEach((i, n) => {
-      const root = ofArc(o, { ...s, spin: 0.32 }, i, bowPoint(i, s, 30)); if (t < 0.95) { for (const q of [2, 14, 28, 44]) put(fx, 'glow', [ofArc(o, s, i, bowPoint(i, s, q)), 130 * g, JADE, 1.2 * g]); return; }
-      const w = way([[0.9, root], ...[[[1.9, [-620, 260, -800]], [2.7, [-240, 330, -230]], [3.3, [380, 360, -120]], [4.0, [640, 260, -620]], [5.2, [300, 300, -1500]]], [[2.1, [760, 40, -760]], [3.1, [400, -330, -240]], [3.7, [-300, -350, -260]], [4.4, [-660, 0, -760]], [5.4, [-300, 100, -1500]]], [[1.8, [160, 760, -900]], [2.7, [860, 420, -120]], [3.4, [700, 330, 520]], [4.0, [120, 440, 60]], [4.6, [-160, 260, -700]], [5.4, [0, 200, -1500]]]][n]]);
-      const pose = (q) => ({ at: w(q), yaw: [0.35, -0.3, 0.2][n], pitch: [0.3, 0.45, 0.35][n], roll: 8 * (q - 0.9) + 2 * n }), a = pose(t);
-      things.push({ model: 'loose horn', ...a }); for (const q of [-26, 0, 26]) put(fx, 'glow', [on(a, [0, q * 10, 0]), 190, JADE, 0.5]);
-      for (const end of [-1, 1]) trail(fx, (age) => on(pose(Math.max(0.9, t - age)), [end * 20, end * 330, 0]), 0.4, 120, [0, 1, 0], end > 0 ? JADE : BLOOD, 1.5, 30, n * 2 + end);
+  cuts(t, things, fx) { // edge on, it slashes with its horns, one after another; where an edge has passed, the dark stays cut
+    const o = turning(t), s = slashing(t); gate(things, fx, o, s, { t, light: 1.2, burn: 1.2 });
+    CUTS.forEach((c, n) => {
+      const g = clamp((t - c.at + 0.95) / 0.75) * (1 - ease((t - c.at - 0.6) / 0.6)), blow = during(t, c.at + 0.08, 0.3, 0.1);
+      if (g > 0) for (let q = 4; q < 66; q += 6) put(fx, 'glow', [edgeAt(c, t, q), 54 - 0.5 * q + 14 * blow, q % 12 === 4 ? GOLD : FIRE, (0.75 + 0.3 * blow) * g * clamp(g * 2.4 - q / 48)]);
+      if (t < c.at && g > 0) for (let i = 0; i < 40; i++) { const at = (j) => add(rootOf(c, c.at), arm(c, mix(-1.35, 1.35, j / 40)), 730); if (i % 2) put(fx, 'line', [at(i), at(i + 1), 1, BLOOD, 1.6 * g * clamp(g * 1.6 - Math.abs(i - 20) / 34)]); } // where it will pass
+      if (t > c.at) scar(fx, c, t, n);
     });
-    const path = way([[0, [-60, 20, 260]], [1.8, [-30, 40, 170]], [2.9, [10, 0, 60]], [3.7, [40, -20, -30]], [5, [60, 0, -200]]]); pilot(things, fx, path, t, 0.9);
-    return chase(path, t, { far: 60, up: 18, to: [0, 90, -900], w: 0.85 });
+    const wing = [flown(WING[0], t), flown(WING[1], t)]; for (const m of wing) { things.push(m); lit(fx, m, COLD, 1.5); }
+    pilot(things, fx, WEAVE, t, 0.9);
+    return chase(WEAVE, t, { far: 54, up: 15, to: add(o.at, [0, 60, 330]), w: 0.93, shake: CUTS.reduce((sum, c) => sum + 7 * Math.exp(-((t - c.at - 0.3) ** 2) * 60), 0) });
   },
+  /** The same from the side. */
+  cutsAside(t, things, fx) { ATTACKS.cuts(t, things, fx); for (const [path, k] of [[WEAVE, 46], [WING[0], 30], [WING[1], 30]]) put(fx, 'glow', [path(t), k, path === WEAVE ? 0xffffff : COLD, 0.9]); const u = ease(t / 6); return { eye: lerp([-1010, 330, 420], [-1120, 520, 560], u), look: lerp([40, 60, -400], [60, 20, -430], u) }; },
   // ---- 4. Broken ----
   letgo(t, things, fx) { // one whole arc lets go with its warship, and comes at you with every gun firing
     const o = { at: [150, 140, -2300], yaw: Math.PI - 0.1, pitch: 0.05 }, go = 1.1, age = t - go, s = { spin: 0.9, wake: 1, door: 0, apart: 1, roll: 0.3 * t, out: age > 0 ? [2] : [] };
     gate(things, fx, o, s, { t, burn: 0.5, light: 1.1 }); const home = ofArc(o, { ...s, roll: 0.3 * go }, 2, ringPoint(0, R, 0)), g = clamp(t / go);
     if (age < 0) { const p = ofArc(o, s, 2, ringPoint(0, R, 0)); put(fx, 'glow', [p, 420 * g, ICE, 0.9 * g], [p, 200, 0xffffff, 0.5 * g]); }
     burst(fx, home, age, 420, 2, RED, 1.2);
-    const along = way([[go, home], [2.5, [-40, -20, -1400]], [4.5, [20, -170, 60]], [5.4, [80, -150, 900]], [7, [420, 200, 2300]]]);
+    const along = way([[go, home], [2.5, [-40, -20, -1400]], [4.5, [20, -170, 60]], [5.2, [50, -190, 560]], [6.2, [90, -230, 860]], [7.5, [120, -260, 1080]]]), dead = clamp((t - 4.75) / 0.5), wreck = clamp((t - 5) / 2);
     // Its bow along its way and its deck up to you: the ship lies askew in its arc, by `BOW` and `DECK`.
-    const pose = (q) => { const d = unit(sub(along(q + 0.03), along(q - 0.03))), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromRotationMatrix(frame(d, [0.15 * Math.sin(q), 0.93, 0.36]).multiply(frame(BOW, DECK).transpose())), 'YXZ'); return { at: along(q), yaw: e.y, pitch: e.x, roll: e.z }; };
-    const path = way([[0, [30, -10, 470]], [2.4, [40, -10, 330]], [3.5, [30, 90, 240]], [4.3, [20, 210, 110]], [4.75, [50, 430, 10]], [7, [-60, 420, -520]]]), me = pilot(things, fx, path, t);
+    const pose = (q) => { const d = unit(sub(along(q + 0.03), along(q - 0.03))), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromRotationMatrix(frame(d, [0.15 * Math.sin(q), 0.93, 0.36]).multiply(frame(BOW, DECK).transpose())), 'YXZ'); return { at: along(q), yaw: e.y, pitch: e.x + 0.22 * Math.max(0, q - 5) ** 1.5, roll: e.z + 0.5 * Math.max(0, q - 4.9) ** 1.6 }; };
+    const path = way([[0, [30, -10, 470]], [2.4, [40, -10, 330]], [3.5, [30, 90, 240]], [4.3, [20, 210, 110]], [4.75, [50, 400, 10]], [7, [-30, 330, -270]]]), me = pilot(things, fx, path, t);
     if (age > 0) {
-      const a = pose(t), local = (p) => on(a, [(p[0] - R) * 10, p[1] * 10, p[2] * 10]); things.push({ model: 'loose arc', ...a }); arcLight(fx, local, t, 2, { light: 1.2, wake: 1, burn: 2.2, long: 420 });
-      const d = unit(sub(along(t + 0.03), along(t - 0.03))), tail = add(a.at, d, -260); put(fx, 'glow', [tail, 330, JADE, 0.9]);
-      const [gx, gy, gz] = shipGun(2, { wake: 1, unfold: 0.45 }); if (t < 5) for (let q = 0; q < 6; q++) shots(fx, on(a, [(gx - R) * 10 + (q % 2 ? 34 : -34), gy * 10 - 70 * q, gz * 10]), add(me.at, [(q % 2 ? 1 : -1) * (46 + 26 * (q >> 1)), 40 - 22 * q, 40]), t, { t0: 1.9 + q * 0.07, n: 18, gap: 0.16, speed: 1150, hex: ICE, wide: 4.5, long: 110, flash: t > 3.7 ? 18 : 60, reach: 1900, k: 0.8 });
+      const a = pose(t), local = (p) => on(a, [(p[0] - R) * 10, p[1] * 10, p[2] * 10]); things.push({ model: 'loose arc', ...a, state: { wreck } }); arcLight(fx, local, t, 2, { light: 1.2 * (1 - 0.8 * dead), wake: 1 - dead, burn: 2.2 * (1 - dead) * (dead ? 0.6 + 0.4 * Math.sin(t * 60) : 1), long: 420 });
+      const d = unit(sub(along(t + 0.03), along(t - 0.03))), tail = add(a.at, d, -260), seen = unit(sub(me.at, a.at)); put(fx, 'glow', [tail, 330, JADE, 0.9 * (1 - dead)]);
+      for (let i = 0; i < 15; i++) burst(fx, add(local([R + 9 * (hash(i, 2) - 0.5), 56 * (hash(i, 3) - 0.5), 16 * (hash(i, 5) - 0.5)]), seen, 110), t - 4.8 - i * 0.14, i === 9 ? 620 : 260 + 200 * hash(i, 4), i, i % 3 ? FIRE : GOLD, i === 9 ? 1.5 : 1.1); // her drive dies, and she goes up along her length
+      if (dead) for (let i = 0; i < 60; i++) { const old = ((hash(i, 8) + t * 0.55) % 1) * Math.min(1.5, t - 4.8), p = pose(t - old), far = 60 + 170 * old; put(fx, 'smoke', [add(p.at, [hash(i, 1) - 0.5, hash(i, 2) - 0.5, hash(i, 3) - 0.5], 260 * (0.6 + old)), far, old < 0.3 ? 0xb05a26 : 0x2c2523, 0.42 * dead * (1 - old / 1.5), i]); if (i < 26) put(fx, 'glow', [add(local([R + 9 * (hash(i, 6) - 0.5), 56 * (hash(i, 7) - 0.5), 12 * (hash(i, 9) - 0.5)]), seen, 100), 80 + 70 * hash(i, 1), i % 4 ? FIRE : GOLD, 1.1 * dead * flicker(t, i)]); }
+      const [gx, gy, gz] = shipGun(2, { wake: 1, unfold: 0.45 }); if (t < 4.7) for (let q = 0; q < 6; q++) shots(fx, on(a, [(gx - R) * 10 + (q % 2 ? 34 : -34), gy * 10 - 70 * q, gz * 10]), add(me.at, [(q % 2 ? 1 : -1) * (46 + 26 * (q >> 1)), 40 - 22 * q, 40]), t, { t0: 1.9 + q * 0.07, n: 18, gap: 0.16, speed: 1150, hex: ICE, wide: 4.5, long: 110, flash: t > 3.7 ? 18 : 60, reach: 1900, k: 0.8 });
     }
     if (t < 3.6) mine(fx, me, along(t), t, 1.5, 18); mate(things, fx, way([[0, [230, 130, 330]], [3, [330, 120, 160]], [4.4, [620, 60, 0]], [7, [900, 0, -300]]]), t, 2);
     if (t < 5.1) return chase(path, t, { far: 48, up: 13, to: age > 0 ? add(along(t), [0, 60, 0]) : o.at, w: 0.6, shake: 6 * Math.exp(-((t - 4.6) ** 2) * 5) });
-    const p = path(t); return { eye: add(p, [-60, -10, -110]), look: lerp(p, along(t), 0.3) }; // looking back: it goes by, and turns for home
+    const p = path(t); return { eye: add(p, [-60, -10, -110]), look: lerp(p, along(t), 0.3) }; // looking back: she goes by, and burns
   },
   millstones(t, things, fx) { // its two wheels part, one before you and one behind, and come together
     const hit = 3.05, u = clamp((t - 0.9) / (hit - 0.9)), D = t < hit ? mix(mix(760, 1050, ease(t / 0.9)), 215, u ** 2.6) : 215 + 60 * Math.sin(Math.min(1, (t - hit) / 0.4) * Math.PI * 0.5), spin = 0.35 * t, half = (z, dir, out, yaw) => { const o = { at: [0, 0, z], yaw }, s = { spin: spin * dir, wake: 1, apart: 0.3, out, husk: true, unfold: 0.6 }; gate(things, fx, o, s, { t, light: 1.3, burn: 1 }); return [o, s]; };
