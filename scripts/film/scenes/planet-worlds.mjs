@@ -53,9 +53,9 @@ function beside(words, kind, { seconds, seed, off, up, from = -120, speed = 45 }
     words, seconds, seat: true, hud: false,
     set() {
       planet('city', { sectorSeed: seed });
-      const { rounds } = drawn('over the city').userData, mesh = () => drawn('over the city').children[kind === 'liners' ? 0 : 1].geometry.attributes.aAt.array;
+      const mesh = () => drawn('city liners').children[kind === 'liners' ? 0 : 1].geometry.attributes.aAt.array;
       for (let t = 0; t < 14; t += 0.05) { quiet(); f.position.set(0, 850, 0); f.velocity.set(0, 0, 0); sw.advance(0.05); }
-      const all = rounds.filter((r) => r.kind === kind);
+      const all = sim.traffic.plan.rounds.filter((r) => r.kind === kind);
       if (!all.length) throw new Error(`no ${kind}`);
       const places = () => all.map((_, i) => ({ i, p: v(...mesh().slice(i * 4, i * 4 + 3)) }));
       let best = null;
