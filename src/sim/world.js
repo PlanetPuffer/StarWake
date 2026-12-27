@@ -9859,7 +9859,7 @@ export function createSim({
     const look = playerLook(next, loadout);
     Object.assign(player, { plan: look.plan, palette: look.palette, pivots: createPivots(look.plan), hull: hullOf(look.plan) });
     armLoadout(hull, slot);
-    wear(player, null); // the look is new, and with it what is bolted over it
+    player.plates = null; // the look is new, and with it what is bolted over it
     capitalOwn.bolt();
     player.consumables = copyCarry(consumables);
     const at = player.consumables.findIndex((c) => c.id === kind);

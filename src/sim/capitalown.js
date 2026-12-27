@@ -67,10 +67,10 @@ export function foundryItem(carry, caps, rng) {
   return fits.length > 0 ? rng.pick(fits) : null;
 }
 
-/** `player` with the plates `left` on (boltarmour.js), drawn with them; `left` null: none, nor a clamp for one. */
+/** `player` with the plates `left` on (boltarmour.js), drawn with them; `left` null: none. */
 export function wear(player, left) {
   player.plates = left;
-  player.plan = { ...player.plan, plated: left !== null };
+  if (left) player.plan = { ...player.plan, plated: true };
 }
 
 /**

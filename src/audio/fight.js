@@ -55,12 +55,7 @@ export const HITS = Object.freeze({
   yourHull: { dur: 0.31, play(k, t, out) {
     k.tone('thump', 105, 38, t, 0.28, 0.48, out); k.burst(t, 0.12, 0.26, 'lowpass', 1200, 180, out);
     k.clang(310, t + 0.01, 0.2, 0.045, out); } },
-  /** You, on a plate bolted over your hull: iron, dull, and no thud of your own. */
-  yourPlate: { dur: 0.26, play(k, t, out) {
-    k.clang(205 * k.about(0.03), t, 0.24, 0.1, out); k.tone('triangle', 205, 168, t, 0.1, 0.16, out);
-    k.burst(t, 0.03, 0.14, 'bandpass', 1500, 700, out); } },
 });
-const yours = (shield, plate) => (shield ? HITS.you : plate ? HITS.yourPlate : HITS.yourHull);
 
 /** How big a blast is by its ship's radius, 0 (a dart, 4) to 1 (a capital, 60). */
 const heft = (size) => Math.max(0, Math.min(1, Math.log2(size / 3) / 4.3));
@@ -130,9 +125,13 @@ export const FIGHT_SOUNDS = Object.freeze({
     struck(surface, effect).play(k, t, out);
     if (effect === 'strong') HITS.strong.play(k, t, out);
   } },
-  hitYou: { bus: 'hits', takes: 1, sure: true, dur: (shield, plate) => yours(shield, plate).dur, play: (k, t, out, shield, plate) => yours(shield, plate).play(k, t, out) },
+  hitYou: { bus: 'hits', takes: 1, sure: true, dur: (shield) => (shield ? HITS.you : HITS.yourHull).dur, play: (k, t, out, shield) => (shield ? HITS.you : HITS.yourHull).play(k, t, out) },
+  /** A hit on you that a plate bolted over your hull takes: iron, dull, and no thud of your own. */
+  plateHit: { bus: 'hits', takes: 0, sure: true, dur: 0.26, play(k, t, out) {
+    k.clang(205 * k.about(0.03), t, 0.24, 0.1, out); k.tone('triangle', 205, 168, t, 0.1, 0.16, out);
+    k.burst(t, 0.03, 0.14, 'bandpass', 1500, 700, out); } },
   /** A plate shot off you: its clamp cracks, and the iron rings as it turns away. */
-  plateOff: { bus: 'hits', takes: 1, sure: true, dur: 0.95, play(k, t, out) {
+  plateOff: { bus: 'hits', takes: 0, sure: true, dur: 0.77, play(k, t, out) {
     k.burst(t, 0.05, 0.3, 'bandpass', 2100, 900, out, { q: 1.4 });
     k.clang(262 * k.about(0.02), t, 0.75, 0.13, out);
     [0.17, 0.31, 0.42].forEach((d, i) => k.clang(392, t + d, 0.12, 0.05 - i * 0.012, out)); } },

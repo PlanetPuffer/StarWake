@@ -483,7 +483,8 @@ function route(ev, cleared, arrivals) {
     case 'arc': audio.arcLeap(heard(ev.from)); break;
     case 'ricochet': audio.ricochet(heard(ev.pos)); break;
     case 'hit':
-      if (ev.targetId === sim.player.id) audio.hitYou(ev.shield, ev.plate);
+      if (ev.targetId === sim.player.id && ev.plate) audio.plateHit();
+      else if (ev.targetId === sim.player.id) audio.hitYou(ev.shield);
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
