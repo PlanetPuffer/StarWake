@@ -95,18 +95,17 @@ export function createWorks(seed, level, id) {
   };
 }
 
-const GUARDS = [6, 9]; // the most there are, before sector 6 and from it
+const GUARDS = 6; // the most there are: about what the decks have room for beside the targets
 /**
  * Who stands where on `count` works, as `[{ i, seat, role, guard }]`: the required targets `roles` dealt round the works in turn, then on
- * the seats left their guards, no more than the three sites of another planet have in `sector` (see gen/sites.js finish), each works'
- * flak first. From `seed`, in a stream of its own.
+ * the seats left up to GUARDS guards, each works' flak first. From `seed`, in a stream of its own.
  */
 export function dealSeats(seed, count, roles, sector) {
   const r = createRng(seed).fork('gas seats'), free = Array.from({ length: count }, () => shuffled(r, SEATS.map((_, s) => s)));
   const out = roles.map((role, k) => ({ i: k % count, seat: free[k % count].pop(), role, guard: false }));
   const open = Object.keys(GUARD_FROM).filter((role) => role !== 'flak' && GUARD_FROM[role] <= sector);
-  const most = GUARDS[Number(sector >= 6)], guards = [];
-  for (let k = 0; k < SEATS.length; k++) for (let i = 0; i < count && guards.length < most; i++) {
+  const guards = [];
+  for (let k = 0; k < SEATS.length; k++) for (let i = 0; i < count && guards.length < GUARDS; i++) {
     const seat = free[i][k], role = k === 0 && sector >= GUARD_FROM.flak ? 'flak' : open.length ? r.pick(open) : null;
     if (seat !== undefined && role) guards.push({ i, seat, role, guard: true });
   }

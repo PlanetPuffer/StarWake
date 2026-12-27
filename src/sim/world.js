@@ -2249,7 +2249,7 @@ export function createSim({
    */
   function groundRoles(r) {
     const mix = surfaceMix(curve, plan.environment, surface.biome, sector.territory ?? null).map(([role]) => role);
-    const kinds = targetKinds(curve, livingGround(surface.biome) || (!overCloud && mix.some(isCreature))); // living ground has creatures whatever its field, a gas giant none
+    const kinds = targetKinds(curve, livingGround(surface.biome) || mix.some(isCreature)); // living ground has creatures whatever its field
     const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(curve / 3)));
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
     return { roles, mimics: mix.includes('mimic') ? r.int(1, 2) : 0 };
@@ -9602,12 +9602,13 @@ export function createSim({
   /** The way up out of a gas giant's depths for a ship flying as `f`: steeply, the way it heads, into `out`. */
   const upward = (f, out) => forwardOf(f.quaternion, out).setY(0).normalize().multiplyScalar(0.45).setY(1).normalize();
 
+  const pressing = { alarm: () => emit({ type: 'tooDeep' }), say: () => saySpace('Too deep. Climb.') };
   /** What a gas giant's cloud does to you this step, wherever you are in it: no shield comes back, and the pressure of its depths (see gasgiant.js). */
   function stepDepth(dt) {
     if (!player.alive) return;
     const under = cloud - player.flight.position.y;
     if (under > 0) player.dmg.regenTimer = Math.max(player.dmg.regenTimer, 2 * dt);
-    const press = stepDive(sim.dive, under, dt, sim.time, { alarm: () => emit({ type: 'tooDeep' }), say: () => saySpace('Too deep. Climb.') });
+    const press = stepDive(sim.dive, under, dt, sim.time, pressing);
     if (press > 0) hurt(player, press, null, _w.set(0, -1, 0), null, null, -1, 1, true);
   }
 
@@ -11229,7 +11230,7 @@ export function createSim({
       if (h !== null) reach = Math.min(reach, h);
     }
     if (terrain) {
-      const h = groundHit(_from, _to);
+      const h = groundHit(_from, _to, owner === 'enemy');
       if (h !== null) reach = Math.min(reach, h);
     }
     const hull = capitalEntry(_from, _to, st.beamRadius);

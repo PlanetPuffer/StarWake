@@ -179,7 +179,7 @@ test('your ship and your shots go through the cloud; their shots and missiles en
   assert.ok(e.alive && e.dmg.hull + e.dmg.shield === hull && low > 0, `at ${low}, ${e.dmg.hull}`);
 });
 
-test('in the cloud you are unseen and hold no target, your shield waits, and there are no points for flying low over it', () => {
+test('in the cloud you are unseen, your shield waits, and there are no points for flying low over it', () => {
   const sim = quiet(over(5, 2)), { dmg } = sim.player;
   dmg.shield = 10;
   assert.equal(held(sim, 30, 8).lost, 0);
@@ -302,7 +302,7 @@ test('lightning: a glow of 1.8 s where it will stand, then 25 to all in 45 acros
   assert.equal(BOLT.radius * 2, 45);
 });
 
-test('over many bolts none stands by a works, and a ship that turns out of the glow has the time to', () => {
+test('over many bolts none stands by a works, half of them where you are heading', () => {
   for (let seed = 1; seed <= 4; seed++) {
     const sim = quiet(over(5, seed)), w = sim.works[0].flight.position;
     sim.invincible = true;
@@ -318,6 +318,86 @@ test('over many bolts none stands by a works, and a ship that turns out of the g
     }
     assert.ok(bolts >= 6, `${bolts} in two minutes`);
   }
+  let ahead = 0, all = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const sim = quiet(over(5, seed)), f = sim.player.flight;
+    sim.invincible = true;
+    sim.hazards.bolt.timer = 1;
+    for (let k = 0; k < 90 / DT; k++) {
+      f.position.set(0, 280, 0);
+      f.velocity.set(130, 0, 0);
+      sim.step(DT, controls(sim));
+      for (const ev of sim.drainEvents()) if (ev.type === 'boltTell') { all++; if (Math.hypot(ev.pos.x - 130 * BOLT_TELL, ev.pos.z) < 45) ahead++; }
+    }
+  }
+  assert.ok(ahead > 0.3 * all && ahead < 0.75 * all, `${ahead} of ${all}`);
+});
+
+test('a ship that turns as the glow shows is out of it before the bolt; one that flies on is struck', () => {
+  for (const id of ['wayfarer', 'mattock', 'ironclad']) for (const turns of [true, false]) {
+    const sim = quiet(over(5, 2, { ship: shipStats(startingProgress(1), id) })), f = sim.player.flight, b = sim.hazards.bolt;
+    f.position.set(0, 300, 0);
+    f.quaternion.identity();
+    fly(sim, 3, () => ({ throttle: 1 }));
+    Object.assign(b, { phase: 'tell', timer: BOLT_TELL, x: f.position.x + f.velocity.x * BOLT_TELL, z: f.position.z + f.velocity.z * BOLT_TELL });
+    const events = fly(sim, BOLT_TELL + 0.4, (t) => ({ throttle: 1, boost: turns, aimDir: turns && t > 0.4 ? new Vector3(1, 0, 0) : new Vector3(0, 0, -1) }));
+    const { dmg } = sim.player, hurt = dmg.shield < dmg.shieldMax || dmg.hull < dmg.hullMax;
+    assert.ok(events.some((ev) => ev.type === 'bolt'));
+    assert.equal(hurt, !turns, `${id}, turning ${turns}`);
+  }
+});
+
+test('nothing flies in from inside a works, nor does the gate open on one', () => {
+  for (let seed = 1; seed <= 4; seed++) {
+    const sim = quiet(over(9, seed)), at = sim.works[0].flight.position;
+    sim.player.flight.position.set(at.x + 190, at.y + 40, at.z + 190);
+    let came = 0;
+    for (let k = 0; k < 200; k++) {
+      const [e] = sim.spawnGroup('strafer', undefined, 1);
+      if (!e) continue;
+      came++;
+      assert.ok(sim.works.every((w) => hullGap(w, e.flight.position) > 30), `${hullGap(sim.works[0], e.flight.position)} from a works`);
+      sim.enemies.length = 0;
+    }
+    assert.ok(came > 100, `${came} came`);
+  }
+  for (let seed = 1; seed <= 3; seed++) for (const [x, z] of [[230, 0], [0, 230], [-230, 0], [0, -230]]) { // cleared close by a works, facing it
+    const sim = createSim({ seed, environment: 'belt', surface: { biome: GAS }, sector: { number: 5, boss: null, planet: true, spaceWaves: 1, stage: 'surface', hull: null, score: 0, slot: 0 } });
+    const f = sim.player.flight, w = sim.works[1].flight.position;
+    sim.invincible = true;
+    for (let k = 0; k < 40 / DT && !sim.gate; k++) {
+      f.position.set(w.x + x, w.y, w.z + z);
+      f.quaternion.setFromRotationMatrix(new Matrix4().lookAt(f.position, w, UP));
+      if (k % 30 === 0) sim.killAllEnemies();
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+    }
+    for (const o of sim.works) assert.ok(hullGap(o, sim.gate.pos) > sim.gate.radius + 5, `${hullGap(o, sim.gate.pos)} from a works`);
+  }
+});
+
+test('an enemy\'s aim line ends at the cloud, and an elite\'s lance with it', () => {
+  const sim = quiet(over(12, 2)), f = sim.player.flight;
+  sim.invincible = true;
+  f.position.set(0, 12, 0);
+  const [e] = sim.spawnGroup('sniper', new Vector3(0, 200, 260), 1);
+  sim.makeElite(e);
+  sim.armKit(e, { primary: null, secondaries: ['lance'], level: 1 });
+  let lines = 0, beams = 0, low = Infinity; // how far under the level they run: without the cloud, 400 and more
+  for (let k = 0; k < 40 / DT; k++) {
+    f.position.set(0, 12, 0);
+    sim.step(DT, controls(sim));
+    if (e.ai.reach > 0 && e.ai.aim) {
+      lines++;
+      low = Math.min(low, e.flight.position.y + e.ai.aim.y * e.ai.reach); // (it turns a little after its reach is taken)
+    }
+    for (const ev of sim.drainEvents()) if (ev.type === 'beam' && ev.owner === 'enemy') {
+      beams++;
+      low = Math.min(low, ev.to.y);
+    }
+  }
+  assert.ok(lines > 20 && beams > 0, `${lines} lines, ${beams} beams`);
+  assert.ok(low > -80, `down to ${low}`);
 });
 
 test('you come in 250 over it; its targets down, the gate opens over the cloud clear of its works, or the climb past the ceiling is the way to the boss', () => {

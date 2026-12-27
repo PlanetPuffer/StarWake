@@ -642,7 +642,8 @@ From sector 5, one planet in eight of the five wild kinds is a gas giant: its ma
 others, and a test holds every other planet to what it was. Rules in `src/sim/gasgiant.js`, lightning in `src/sim/hazards.js`.
 
 - **The works** are solid to ships, shots and steering, and sway. The sector's 4 to 6 targets stand on the decks' seats, shared out so that no
-  works has more than one more than another; their guards, 6 to 9 as on another planet, take the seats left over. Rocket carriers and repair rigs never come: they drive, and a deck has no room to.
+  works has more than one more than another; up to six guards take the seats left over: another planet
+  has 6 to 9, but four works have 12 seats, and three have 9. Rocket carriers and repair rigs never come: they drive, and a deck has no room to.
 - **The cloud's level** is the ground for everything but you, your squadron's shots and your flares. An enemy's shots and missiles end in it, wrecks sink in it,
   and squadmates steer above it as enemies do; one pushed under is lifted out unhurt.
 - **Down in it** as designed: 60 free, then the alarm and "Too deep. Climb." in the comms, 4 hull a second after two seconds, 12 below 160, turned up at 220.
@@ -656,18 +657,21 @@ others, and a test holds every other planet to what it was. Rules in `src/sim/ga
 - **Never** a city, an alien world, a planet the Bloom holds or fights for, or a Bloom pilot's own ground.
 - **For the sky fortress:** `sim.solidHulls` takes any thing with `hull` and `flight`; `createWorks(...).stand` carries a gun on a moving deck.
 
-**Difficulty**, scripted hands (`tests/tools/surfacefight.mjs`), 72 flights over it and 144 over rocky, ice and desert at sectors 5, 8 and 12. The
+**Difficulty**, scripted hands (`tests/tools/surfacefight.mjs`), 72 flights over it and 144 over rocky, ice and desert (8 seeds each) at sectors 5, 8 and 12. The
 hands used to fly straight at a target and fire into whatever stood before it; a works' tanks and tower stop half the shots from low down. They now
 do what anyone does who sees a tank in the way, on every planet: come round to the nearest side with a clear line, and leave by an open one.
-So the works need no easing: targets, guards, and how often fliers come are another planet's.
+So the works need no easing: the targets' hulls and how often fliers come are another planet's.
+Each figure is from 12 flights over the gas giant and 24 over the others, a sector and hand.
 
 | Average hands, then good | Gas giant | Rocky, ice, desert |
 |---|---|---|
-| Time, median, sectors 5 / 8 / 12 | 75 / 89 / 99 s, then 47 / 59 / 67 | 100 / 130 / 118, then 66 / 92 / 85 |
-| Damage taken, mean | 278 / 297 / 290, then 145 / 160 / 165 | 456 / 428 / 468, then 245 / 261 / 327 |
-| Hulls emptied a flight | 0.33 / 0 / 0.08, then 0 | 0.38 / 0.46 / 0.29, then 0 / 0 / 0.13 |
+| Time, median, sectors 5 / 8 / 12 | 75 / 87 / 97 s, then 47 / 69 / 69 | 100 / 130 / 118, then 66 / 92 / 85 |
+| Damage taken, mean | 278 / 311 / 261, then 145 / 209 / 191 | 456 / 428 / 468, then 245 / 261 / 327 |
+| Hulls emptied a flight | 0.33 / 0.33 / 0.08, then 0 / 0.08 / 0 | 0.38 / 0.46 / 0.29, then 0 / 0 / 0.13 |
 
-A pilot who never comes round, and keeps firing at the tanks, has it harder: average hands lose 462 / 497 / 693 and one hull a flight.
+A pilot who never comes round, and keeps firing at the tanks (`--straight`), is slower and takes more: average hands 124 / 146 / 147 s, 400 / 442 / 467
+damage and 0.58 / 0.17 / 0.50 hulls. The hands pick their side by looking along the line exactly, never hide in the cloud and never turn out of a glow,
+so these figures say nothing of hiding, of the depths or of how easily a bolt is seen.
 
 **Cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 3: High 8.0 to 8.6 ms (8.6 in a fight with a bolt standing), Low 2.2 to 3.1.
 

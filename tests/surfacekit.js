@@ -79,9 +79,10 @@ function openWay(sim, along, far) {
 /**
  * The controls of `hands` over a surface, a step at a time: `(sim) => controls`. They dive at the nearest target that no dome
  * covers (or at what holds the dome up), coming round to a side where nothing solid is in their way, climb away from it by an
- * open way, fight the fliers near them for a while, and dive again.
+ * open way, fight the fliers near them for a while, and dive again. `straight`: they never come round, and fire into what stands
+ * before it. They never hide in a cloud, nor turn out of a hazard.
  */
-export function surfacePilot(hands, seed) {
+export function surfacePilot(hands, seed, { straight = false } = {}) {
   const way = new Vector3(), away = new Vector3(), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   let leaves = null, fights = 0, now = null, looked = -1, side = null;
   const holds = (d, e) => d.sources?.some((s) => s.id === e.id);
@@ -102,7 +103,7 @@ export function surfacePilot(hands, seed) {
     const foe = shoots.foe();
     if (sim.time >= looked + GLANCE) {
       looked = sim.time;
-      side = !leaves && foe?.grounded && foe.flight.position.distanceTo(f.position) < SEEN && !clearWay(sim, f.position, foe.flight.position, foe.radius) ? sideOnto(sim, foe) : null;
+      side = !straight && !leaves && foe?.grounded && foe.flight.position.distanceTo(f.position) < SEEN && !clearWay(sim, f.position, foe.flight.position, foe.radius) ? sideOnto(sim, foe) : null;
     }
     if (leaves) {
       way.copy(away);
@@ -118,7 +119,7 @@ export function surfacePilot(hands, seed) {
  * `taken`, the shield and hull lost to fire, `by` role; `downs`, how often that emptied the hull; `met` and `felled`, the ships that
  * flew in and those shot down, by role; `each(sim, events)`, told of every step.
  */
-export function flySurface({ hands = 'average', seed = 1, cap = 900, pilot = surfacePilot(hands, seed), each = null, ...with_ }) {
+export function flySurface({ hands = 'average', seed = 1, cap = 900, straight = false, pilot = surfacePilot(hands, seed, { straight }), each = null, ...with_ }) {
   const sim = surfaceSim({ hands, seed, ...with_ }), p = sim.player, whole = p.dmg.hullMax, met = {}, felled = {}, by = {}, seen = new Map();
   let hull = whole, taken = 0, downs = 0, crashes = 0, done = false;
   p.dmg.hullMax = whole + POOL;
