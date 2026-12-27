@@ -51,7 +51,7 @@ export function createDiver(world, loop, side) {
     sunkAt: null, settled: false,
   };
   w.attacks = createAttacks(w, { ...world, now: () => sim.time });
-  let away = 0, paid = 0, told = false, fell = 0, opened = 1, flinched = false; // `opened`: what was left of its vents as the lids opened
+  let away = 0, paid = 0, told = false, fell = 0, opened = 1, flinched = false, flinches = 0; // `opened`: what was left of its vents as the lids opened
   body.struck = (shot) => { if (shot.owner === 'player') wake(); }; // its hull hit
   sail(0);
 
@@ -103,7 +103,7 @@ export function createDiver(world, loop, side) {
     flinched = true;
     w.clock = WHOLE - left;
     w.attacks.cover();
-    world.tell('flinch', w.core.flight.position, null);
+    world.tell('flinch', w.core.flight.position, null, { first: flinches++ === 0 });
   }
 
   /** Whether `ship` is one of its parts. */

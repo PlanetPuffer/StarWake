@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { DIVER } from '../src/gen/diverplan.js';
 import { ATTACKS, QUICKER } from '../src/sim/diverattacks.js';
-import { ROUND } from '../src/sim/diverfight.js';
+import { FLINCH, ROUND } from '../src/sim/diverfight.js';
 import { closedBy, hurtable } from '../src/sim/targeting.js';
 import { WAKES, walkerPay } from '../src/sim/walkerfight.js';
 import { bossBar, closedWord } from '../src/ui/hud.js';
+import { messageFor } from '../src/ui/messages.js';
 import { beside, emptySea, sea, strike, told, until } from './diverkit.js';
 import { kill } from './groundkit.js';
 import { DT, controls } from './simkit.js';
@@ -231,6 +232,38 @@ test('its steam never comes with less than its whole warning', () => {
   assert.equal(w.mode, 'fight');
   assert.equal(hold(sim, 1.5, at).filter((e) => /^steam/.test(e.what)).length, 0);
   assert.equal(told(until(sim, () => w.attacks.steam, at), 'steam').length, 1);
+});
+
+test('hurt badly in one opening it shuts there and then with its whole warning, sends missiles up as it goes, dives, and is back the sooner; hurt less, it stays open', () => {
+  for (const [share, early] of [[FLINCH.share * 0.8, false], [FLINCH.share * 1.05, true]]) {
+    const sim = emptySea(), w = sim.diver, at = beside(sim, 380, Math.PI / 2, 60), when = {};
+    until(sim, up, at);
+    w.takes(w.core, 'player');
+    until(sim, () => w.open && w.clock > ROUND.under + ROUND.guns + 1.5 && w.attacks.busy() === 0, at);
+    const hit = sim.time;
+    strike(sim, w.core, share * w.core.dmg.hullMax);
+    const events = hold(sim, 24, at, (now) => { for (const e of now) if (e.type === 'diver') when[e.what === 'fired' ? e.gun : e.what] ??= sim.time; });
+    assert.equal(told(events, 'flinch').length, early ? 1 : 0, `hurt by ${share}`);
+    if (!early) { assert.ok(when.dives - hit > 5, 'its lids stay open'); continue; }
+    assert.ok(when.dives - hit < ATTACKS.steam.warn + 0.3 && when.steamed - when.steam >= ATTACKS.steam.warn - 2 * DT, 'shut early, but for its warning');
+    assert.ok(when.missiles < when.dives && told(events, 'fired').filter((e) => e.gun === 'missiles' && !e.wet).length > ATTACKS.missiles.count, 'its missiles cover it, though you are no higher than its guns lift');
+    assert.ok(Math.abs(when.up - when.dives - (ROUND.under - FLINCH.sooner)) < 0.1 && Math.abs(when.up - when.boil - ROUND.rises) < 0.1, 'back the sooner, its boil as long as ever');
+    const [flinch] = told(events, 'flinch');
+    assert.match(messageFor(flinch, sim).news.text, /DIVES EARLY/);
+    assert.equal(messageFor({ ...flinch, first: false }, sim), null, 'said once');
+  }
+});
+
+test('hurt while its guns are lit, it lets them fire before it goes: nothing from under the sea', () => {
+  const sim = emptySea(), w = sim.diver, at = beside(sim, 380, Math.PI / 2, 60);
+  until(sim, up, at);
+  w.takes(w.core, 'player');
+  until(sim, () => w.open && w.attacks.lit.shells >= 0 && w.attacks.lit.shells < 0.3, at);
+  strike(sim, w.core, FLINCH.share * 1.05 * w.core.dmg.hullMax);
+  let shells = 0;
+  const events = hold(sim, 6, at, (now) => { for (const e of told(now, 'fired')) if (e.gun !== 'missiles') { shells += e.gun === 'shells'; assert.ok(!w.under && w.depth < 0.29, `${e.gun} ${w.depth} down`); } });
+  assert.equal(told(events, 'flinch').length, 1);
+  assert.ok(shells >= ATTACKS.shells.shots, `${shells}`);
 });
 
 test('over 150 no spout reaches', () => {
