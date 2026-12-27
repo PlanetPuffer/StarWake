@@ -1239,13 +1239,11 @@ on, right?"
 
 - **Where they are.** The first eight stand on the pads by the strip, two a pad; the rest in and before the Hangar, wherever its lot is. Each is drawn as its own kind and level, lamps for the level;
   one broken stands burnt, smoking, with scaffolding while the yard is on it. All of them are two draws.
-- **In the fight** they roll off the strip one after another, six up at most (`UP_MOST`; the plan's eight is open with the owner, see below), the rest in turn as others fall or come home. One badly hurt comes round over the drop, lands on the strip, goes back to its
+- **In the fight** they roll off the strip one after another, eight up at most, the rest in turn as others fall or come home. One badly hurt comes round over the drop, lands on the strip, goes back to its
   place, is mended there with sparks off it, and goes up again. With a Medical bay one shot down flies again, once.
 - **They are there for what flies.** *(Ruling)* A dropship or vehicle takes a hundredth of their fire (`SHIP_ON_FORCE`), and no more when you have hit it: with the guns' own share, eight ships
   swarmed whatever the pilot shot at and left him 35 to 38% of the force, under his floor of 40. A flier takes a quarter of a wingman's (`BASE_SHIP_FIRE`; 0.75 was the plan's). What they do most for the
   base is to draw the attack's fliers off it.
-- **Six up, not the plan's eight:** what the ships do for a base left to itself is to draw the attack's fliers off it. Eight held 22.5 of 24 at sector 8 and 21.5 at 12 (48 fights each), over the owner's 18 to 20, and neither
-  a weaker gun nor a thinner hull changed that; six held 20 and 19 (24 each), four 19 and 19. The attack is weighed by the six best as well.
 - **They wear out:** 0.45 of a wingman's hull of their kind (`BASE_SHIP_HULL`), so that they come home to be mended and those that wait have their turn. At full hull none was ever lost and the base held 21 to 23 of 24.
 - **The strip is shared:** with several hurt at once a landing and a take-off take turns.
 - **The Hangar broken in the fight**, its ships stand before it, and set out from there. **The base held**, none of its ships is lost any more.

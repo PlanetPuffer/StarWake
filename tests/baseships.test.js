@@ -1,6 +1,6 @@
 // The Gunnery school and the Beacon in a fight over your base, and the base's own ships (src/sim/baseships.js): when they
 // come, that none of them is of your wing, whom they go for, and that what they destroy pays nothing; and those bought, on
-// the strip and off it (src/gen/baseberths.js), never more than six up, mended, lost, and sent up again by the Medical bay.
+// the strip and off it (src/gen/baseberths.js), never more than eight up, mended, lost, and sent up again by the Medical bay.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -219,7 +219,7 @@ test('the ships bought roll off the strip one after another till eight are up; t
     }
   });
   assert.equal(most, UP_MOST);
-  assert.equal(free(sim).length, UP_MOST, 'all of them in the air inside 45 s');
+  assert.equal(free(sim).length, UP_MOST, 'all eight in the air inside 45 s');
   assert.equal(rolled.size, UP_MOST, 'each of them down the strip');
   assert.ok(near > 9, `two of them ${near.toFixed(1)} apart on their way`);
   assert.deepEqual(stands, Array.from({ length: 16 }, (_, i) => i >= UP_MOST));
@@ -263,9 +263,7 @@ test('one badly hurt comes home to the strip, is mended at its berth, and goes u
 });
 
 test('one takes off between two that land: with many hurt at once the strip is shared', () => {
-  const base = owned(16);
-  base.ships = base.ships.map((o, i) => (i >= UP_MOST && i < 8 ? { ...o, broken: true } : o)); // (so that the next in turn have all the way from the Hangar)
-  const sim = baseSim({ base, quiet: true });
+  const sim = baseSim({ base: owned(16), quiet: true });
   till(sim, UP_MOST);
   const first = new Set(upNow(sim));
   for (const w of first) w.dmg.hull = 0.3 * w.dmg.hullMax;
@@ -279,9 +277,9 @@ test('one takes off between two that land: with many hurt at once the strip is s
     if (down > landed) { since += down - landed; landed = down; last = t; }
     most = Math.max(most, since);
   });
-  assert.equal(landed, UP_MOST, `all of them came down: ${landed}`);
-  assert.ok(went >= UP_MOST && most <= 2, `${went} went up, never more than ${most} down before the next`);
-  assert.ok(last < 168, `the last was in after ${Math.round(last)} s: an empty strip is not kept for one still over the town`);
+  assert.equal(landed, 8, `all eight came down: ${landed}`);
+  assert.ok(went >= 8 && most <= 2, `${went} went up, never more than ${most} down before the next`);
+  assert.ok(last < 210, `the last was in after ${Math.round(last)} s: an empty strip is not kept for one still over the town`);
   assert.ok(near > 9, `two of them ${near.toFixed(1)} apart on their way`);
 });
 
