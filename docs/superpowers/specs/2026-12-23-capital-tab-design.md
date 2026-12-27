@@ -315,6 +315,42 @@ average scripted pilot, five minutes at most. "Near" is within 900 of the ship. 
   drifting satellites too, which are yours to shoot.
 - **Pay** is set in the build, small beside what the sector pays: about a tenth of it, never over a fifth.
 
+# Upgrades of its own: Shelter and Pull-back (the Compact's; designed and built 2026-12-27)
+
+Only the Meridian can have these ("Added by the owner", above). 10,000 credits each, bought once, for good, in the tab, either first.
+They belong to no part of the ship: a broken part puts neither to sleep. The Hegemony's two and the Bloom's two come later as
+entries in the same list (`src/sim/capitalown.js` `OWN_UPGRADES`, and their words in `src/ui/capitalmodel.js`); until then those
+sides' tabs show nothing of it.
+
+**Shelter** *(Ruling)*
+- **Near** is within **500** of your capital's hull, anywhere round it. A battle's two capitals start 1,800 apart, so it reaches a
+  little over a quarter of the way: the space where you guard your ship, not the space where you attack the other.
+- There your shield comes back **twice as fast**: the wait after a hit runs twice as fast, and so does the recharge.
+- **It does not add to Steady supply** (a fifth more while a module runs): the better of the two counts. What sets a shield's own
+  numbers (its make, Ablative, Quick seals, an ion storm's half) counts as ever, and Shelter doubles that, so twice is the most there is.
+- **The shield only.** A ship with none gets nothing. A hull that mends by itself, or a Bloom pilot's flesh, goes on as it did.
+- **It needs the ship, not its bays**: it goes with the ship as it falls, is lost or jumps out, and is not there while it is still
+  jumping in. Aboard counts as near.
+- The first time in a sector it has work to do the comms say so, with the sound of a repair done. Your wing gets none of it.
+
+**Pull-back** *(Ruling)*
+- **Once a sector**, which in a fleet battle is once a battle. A hit that would destroy you does not: you are in the bay's mouth a
+  moment later, gliding in, with **15%** of your hull and whatever shield the hit left (none, nearly always).
+- **Any hit, however big, and whatever dealt it**: a shot, a ram, a crash, a star's heat, a capital's shell.
+- **From anywhere in the sector**, to the nearest bay that works. With every bay broken, or the ship fallen, lost, gone, closed to you or
+  still jumping in, it does not work and is not spent: you are shot down as without it.
+- **It is a landing**: it counts as one for prices, you repair, rearm and launch as after any, and the bay clears you out after a
+  minute. What had hold of you lets go, as at any landing.
+- **Never two for one hit.** Second wind (the shield refills at a fifth of the hull) answers a hit you live through, Pull-back one you do
+  not. The hit that pulls you back sets off no Second wind and calls no squadron mate to your side; both are still there for a later hit.
+- The drones that mend your ship from a wreck, and the capital's own, save nobody from a hit. They are as they were.
+- **You alone**: a squadron mate is shot down as before (the ward is theirs).
+- **No death is counted**, in the run, the war's record or a rival pilot's deeds. The hull damage is real, so a flawless sector is over.
+- It shows as your ship's jump flash where you were and at the bay, with the jump's sound, then the landing as always, and one line in the comms.
+
+**In the tab** *(Ruling)*: under the chosen part's line, one row, **Only this ship has these**: each one's name, what it does and when,
+and its price, or `Yours`. A side with none has no row.
+
 # Built
 
 ## PR 1, damage and the tab (2026-12-24)

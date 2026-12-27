@@ -5035,6 +5035,13 @@ export const SCENARIOS = {
       ];
     },
   },
+  'capital-own': {
+    describe: "the hangar's Capital tab with the upgrades only your side's ship has (none for the Hegemony yet): on offer, one bought, both, and short of credits",
+    steps: ({ side }) => {
+      const has = (own, credits, shot) => [{ click: '#dock-tab-shop' }, { call: `(() => { starwake.progress.capitals = ${JSON.stringify({ [side]: { broken: [], levels: { bays: 2, decks: 1 }, own } })}; starwake.progress.credits = ${credits}; return 'ok'; })()` }, { click: '#dock-tab-capital' }, { wait: 1200 }, { shot }];
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, ...has([], 24500, 'offered'), ...(side === 'compact' ? [{ click: '.cap-up.pullback .cap-buy' }, { wait: 600 }, { shot: 'one' }] : []), ...has(['shelter', 'pullback'], 4500, 'both'), ...has([], 4500, 'short')];
+    },
+  },
   'run-over': {
     describe: 'the run-over screen for every kind of run, over a bright planet, open space and pure white; then mid-reveal, and its Details',
     steps: ({ side }) => [
