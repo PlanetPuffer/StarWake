@@ -57,7 +57,7 @@ export function createLightning(hazards, level) {
       const { phase, timer, x, z } = bolt, told = phase === 'tell' ? 1 - timer / BOLT_TELL : 0, left = phase === 'strike' ? timer / BOLT_TIME : 0;
       object.visible = phase !== 'idle';
       const flicker = 0.85 + 0.15 * Math.sin(time * 41) * Math.sin(time * 27);
-      out.glow = phase === 'tell' ? (0.5 + 1.6 * told) * flicker : phase === 'strike' ? 2 + 5 * left : 0;
+      out.glow = phase === 'tell' ? (0.2 + 0.5 * told) * flicker : phase === 'strike' ? 0.4 + 1.1 * left : 0;
       if (!object.visible) return;
       u.uFoot.value.set(x, z);
       u.uTell.value = Math.min(1, told * 3) * (0.55 + 0.45 * told) * flicker;
