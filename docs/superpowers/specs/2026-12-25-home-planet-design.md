@@ -1244,6 +1244,10 @@ on, right?"
 - **They are there for what flies.** *(Ruling)* A dropship or vehicle takes a hundredth of their fire (`SHIP_ON_FORCE`), and no more when you have hit it: with the guns' own share, eight ships
   swarmed whatever the pilot shot at and left him 35 to 38% of the force, under his floor of 40. A flier takes a quarter of a wingman's (`BASE_SHIP_FIRE`; 0.75 was the plan's). What they do most for the
   base is to draw the attack's fliers off it.
+- **Open: with everything built and nobody firing the base holds more than the owner's 18 to 20 of 24.** Eight up held 22.5 at sector 8 and 21.5 at 12 (seeds 25 to 72). Of what was tried, nothing brought it down for sure:
+  a gun of 0.15 for 0.25 (24 and 22, 24 fights each), a hull of 0.45 for 0.6, six up for eight (20 and 19 over seeds 25 to 48, but 21.5 and 22 over 49 to 96). Runs of 24 fights differ by two or three wins by chance: judge none by one.
+- **Open too:** without its ships it holds 11.5 at 8 and 16.5 at 12 (the brief: 10 to 14), and an average pilot over everything built does 41% of the force himself at 8 but 35% at 12 (his floor: 40). Both at 12, both since a field gun's
+  hit is 17 and `BASE_FIRE` goes with the sector.
 - **They wear out:** 0.45 of a wingman's hull of their kind (`BASE_SHIP_HULL`), so that they come home to be mended and those that wait have their turn. At full hull none was ever lost and the base held 21 to 23 of 24.
 - **The strip is shared:** with several hurt at once a landing and a take-off take turns.
 - **The Hangar broken in the fight**, its ships stand before it, and set out from there. **The base held**, none of its ships is lost any more.
