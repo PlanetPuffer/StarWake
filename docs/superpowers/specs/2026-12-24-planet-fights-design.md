@@ -645,9 +645,14 @@ soft, and softer still for a moment in a quick turn; the works take no shade fro
   and follows its turn, not only the straight line. `tests/tools/grazerflight.mjs` proves it on many planets.
 - **Half the strafers:** one strafer's turn in three becomes a pair, and the next group then waits twice as long: half the ships,
   never more than before.
-- **It is thin** (hull 34, no shield; a strafer has 40 and 20): it is hard to hit, and at a strafer's hull a wing never brought one down.
+- **Where it comes in:** each of the pair needs open ground round it and before it, and up to 12 places are looked at for one behind a
+  rise. Where none has room, the turn's strafer comes after all.
+- **It hangs there after its burst** (1.2 s, lamps dark, straight on), and keeps to 72 but when it runs for cover or has been left 450 behind
+  (then 95). At 95 throughout, dropping at once, a beacon's wing shot down 5 of 96 with the player never firing; now BYWING.
+- **It is thin** (hull 34, no shield; the design gave it a strafer's 40 and 20): HULLSAYS
 - **Stunned**, it drifts as any stunned ship does, and may meet the ground.
 - **Not dealt:** elite abilities, aces and pilots' ships leave it out, since those are met in space too.
+- **Its dust** (`src/render/grazerwake.js`): off the ground's own colour, spray off water and cinders off lava, thicker the lower it flies.
 - **Its look** (`src/gen/shipkit/grazer.js`): the design's shape (stub wings bent down, two lift fans, the engine on a tall tail), with a gun on
   each cheek in place of the chin, so that they show from above.
 - **Its sound:** the game's own warning tone for the 0.6 s its lamps burn, and a strafer's shots.

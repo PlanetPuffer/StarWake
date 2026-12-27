@@ -633,6 +633,24 @@ export const SCENES = {
     sw.aim.reset(f.quaternion);
     sw.advance(1 / 60);
   }`),
+  grazers: SURFACE('ice', 0, `{ // two pairs of grazers low before you, you close in their dust (four strafers where a build has none)
+    const s = sw.sim, f = s.player.flight, four = [], put = (role) => { try { return s.spawnGroup(role); } catch { return []; } };
+    for (const e of s.enemies) e.alive = false;
+    for (const role of ['grazer', 'strafer']) for (let i = 0; i < 40 && four.length < 4; i++) four.push(...put(role));
+    let way = null;
+    for (let k = 0; k < 200; k++) {
+      const a = four[0].flight;
+      way = a.velocity.clone().setY(0).normalize();
+      if (k === 160) four.forEach((e, i) => { e.flight.position.set(a.position.x - way.z * 14 * i, 0, a.position.z + way.x * 14 * i); e.flight.position.y = s.terrain.surfaceAt(e.flight.position.x, e.flight.position.z) + 18; e.flight.velocity.copy(a.velocity); e.flight.quaternion.copy(a.quaternion); });
+      for (const e of four) e.ai.timer = Math.max(e.ai.timer, 2);
+      f.position.copy(a.position).addScaledVector(way, -45);
+      f.position.y = Math.max(a.position.y + 12, s.terrain.surfaceAt(f.position.x, f.position.z) + 14);
+      f.velocity.copy(a.velocity);
+      f.quaternion.setFromRotationMatrix(new sw.gfx.camera.matrix.constructor().lookAt(f.position, a.position, f.position.clone().set(0, 1, 0)));
+      sw.aim.reset(f.quaternion);
+      sw.advance(1 / 60);
+    }
+  }`),
   cloudout: SMOKED(24), // a smoke gun's cloud filling the view from outside it…
   cloudin: SMOKED(0), // …from its middle…
   cloudless: SMOKED(24, false), // …and the first view without it

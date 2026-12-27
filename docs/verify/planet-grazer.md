@@ -6,5 +6,6 @@
 - [ ] Is the dust enough to find them by from above, and not too much?
 - [ ] Do they hug the ground and use the hills, without looking nervous?
 - [ ] One pops up: do the lamps and the sound give you time to turn away?
+- [ ] After its burst it hangs there for a second: do you get your shots in, and does a called wing (`Tab` + `B`) bring some down?
 - [ ] Hit from above, does one go down as quickly as you would like?
 - [ ] Over water, ice and lava: are the spray, snow and cinders right?

@@ -191,6 +191,7 @@ const shotDown = (words, biome, side, { seed, seconds = 9 }) => {
       down(biome, side, { seed, wait: 4 });
       [one] = pair;
       for (const e of pair) tough(e, 1 / 50);
+      tough(one, 2.5);
       const way = flat(one.flight.velocity);
       f.position.copy(one.flight.position).addScaledVector(way, -100).add(v(0, 80, 0));
       f.velocity.copy(way).multiplyScalar(80);
@@ -229,7 +230,7 @@ export const SCENES = (options) => {
   return {
     dunes: withThem('Grazers. A pair, low over the dunes', 'desert', 'compact', { seed, seconds: 8, back: 30, up: 13, off: 26 }),
     ice: withThem('Their fans throw up what lies under them', 'ice', 'hegemony', { seed, seconds: 7, back: -34, up: 10, off: 16 }),
-    ridge: overRidge('They keep the hills between you and them, then come up over the top', 'desert', 'rogue', { seed: other, seconds: 8 }),
+    ridge: overRidge('They keep the hills between you and them, then come up over the top', 'desert', 'rogue', { seed: other, seconds: 6 }),
     popup: popsUp('Lamps lit: 0.6 seconds to turn away. One burst, and it hangs there', 'ice', 'hegemony', { seed, seconds: 8 }),
     runs: runs('Behind one? It runs for the nearest rise', 'desert', 'hegemony', { seed: other, seconds: 7 }),
     above: shotDown('Hit it from above', 'ocean', 'rogue', { seed: other, seconds: 9 }),
