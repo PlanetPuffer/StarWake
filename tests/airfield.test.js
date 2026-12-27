@@ -73,6 +73,32 @@ test('never more ships than the surface has room for, counting those still on it
   assert.ok(least < field.full && most <= Math.max(before, 6), `${most} with it, ${before} without`);
 });
 
+test('grazers off it fly as a pair, from either side, as any do; one alone is a strafer', () => {
+  const one = fieldSim(), { sim, field } = one, seen = new Set();
+  assert.equal(field.send('grazer', 2), 2);
+  hold(sim, farFrom(one), 16, { each: () => { for (const e of sim.enemies) if (e.role === 'grazer') seen.add(e); } });
+  const [a, b] = [...seen];
+  assert.equal(seen.size, 2);
+  assert.ok(a.ai.mate === b && b.ai.mate === a);
+  field.left = 1;
+  assert.equal(field.send('grazer', 2), 1);
+  hold(sim, farFrom(one), 12, { each: () => { for (const e of sim.enemies) if (e.role === 'grazer') seen.add(e); } });
+  assert.equal(seen.size, 2);
+});
+
+test('with the sky full it keeps its scramble for when there is room', () => {
+  const one = fieldSim(), { sim, field } = one, near = field.e.flight.position.clone().add(new Vector3(0, 300, 0));
+  let calls = 0;
+  const count = (events) => { calls += events.filter((e) => e.type === 'airfieldScramble').length; };
+  while (sim.spawnEnemy('gunboat', near.clone().add(new Vector3(0, 400, 0))));
+  assert.ok(sim.enemies.some((e) => e.role === 'gunboat'));
+  hold(sim, near, 3, { each: count });
+  assert.deepEqual([calls, field.coming], [0, 0]);
+  clearSky(sim);
+  hold(sim, near, 0.1, { each: count });
+  assert.ok(calls === 1 && field.coming >= 2);
+});
+
 test('its fighters roll out, run and climb away, through no hill, wall or ground, and never two together; then they fly', () => {
   for (const [biome, seed] of [['rocky', 1], ['desert', 2], ['ice', 3], ['rocky', 9]]) {
     const one = fieldSim({ biome, seed }), { sim, field } = one, { level } = field.site.at;
@@ -109,6 +135,10 @@ test('destroyed, what is left goes with it and is said, those on the strip get a
   const bursts = all.filter((e) => e.type === 'airfieldBurst');
   assert.ok(bursts.length >= 7 && bursts.at(-1).last && !bursts.slice(0, -1).some((e) => e.last));
   assert.equal(all.filter((e) => e.type === 'callout' && e.text.startsWith('Strip\'s gone.')).length, 1);
+  const pays = all.filter((e) => e.type === 'targetDown').length, after = new Set();
+  clearSky(sim);
+  hold(sim, far, 60, { comes: true, each: () => { for (const e of flown(sim)) after.add(e.role); clearSky(sim); } });
+  assert.deepEqual([pays, after.size], [1, 0], [...after].join());
 });
 
 test('while the great walker fights you its count stands still', () => {

@@ -6,7 +6,7 @@ import { surfaceSim } from './surfacekit.js';
 
 /** Everything that comes over `seconds` of a surface, by role, nothing of it living long and nobody hurt; `spawnless`: no pair of grazers ever finds room. */
 function comers({ spawnless = false, ...over }, seconds = 150) {
-  const sim = surfaceSim(over), { spawnGroup } = sim, seen = new Map(), f = sim.player.flight;
+  const sim = surfaceSim({ airfield: false, ...over }), { spawnGroup } = sim, seen = new Map(), f = sim.player.flight;
   sim.invincible = true;
   if (spawnless) sim.spawnGroup = (role, ...more) => (role === 'grazer' ? [] : spawnGroup(role, ...more));
   for (let i = 0; i < seconds / DT; i++) {

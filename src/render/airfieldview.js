@@ -73,6 +73,7 @@ export function createAirfieldView(sim, root, sun, effects, { meshOf, shade = nu
     return one;
   });
   const foot = spotAt(at, RUNWAY.x, 0, RUNWAY.foot);
+  const told = { full: field.full, left: 0, door0: 0, door1: 0, door2: 0, clock: 0, burst: 0, falls: 0 }, alight = [], meshes = [falls, ...waiting];
   let puff = 0;
 
   /** Dust off the ground from those on its ramp and just off it. */
@@ -99,28 +100,35 @@ export function createAirfieldView(sim, root, sun, effects, { meshOf, shade = nu
       }
       dust(dt);
       if (e.alive) {
-        const [door0, door1, door2] = field.doors;
-        meshOf(e)?.userData.setField({ full: field.full, left: field.left, door0, door1, door2, clock: time % 6000 });
+        told.left = field.left;
+        [told.door0, told.door1, told.door2] = field.doors;
+        told.clock = time % 6000;
+        meshOf(e)?.userData.setField(told);
         return;
       }
       const { burst, down } = field;
       falls.visible = true;
-      falls.userData.setField({ burst, falls: Math.min(1, Math.max(0, (down - FALLS[0]) / (FALLS[1] - FALLS[0]))) });
+      told.burst = burst;
+      told.falls = Math.min(1, Math.max(0, (down - FALLS[0]) / (FALLS[1] - FALLS[0])));
+      falls.userData.setField(told);
       falls.userData.fly(dt, null);
       falls.userData.setEngines(0);
-      for (const one of burning) if (one.age >= 0) one.age += dt; else if (burst >= one.lit) one.age = 0;
-      fire.sync(burning.filter((one) => one.age >= 0), time, quality);
+      for (const one of burning) if (one.age >= 0) one.age += dt; else if (burst >= one.lit) {
+        one.age = 0;
+        alight.push(one);
+      }
+      fire.sync(alight, time, quality);
     },
     /** Once the camera is placed: each version by how large it is seen, `foes` how an enemy is drawn by night (view.js). */
     draw(camera, heightPx, foes = null) {
-      for (const mesh of [falls, ...waiting]) {
+      for (const mesh of meshes) {
         mesh.userData.lod(camera, heightPx);
         if (foes) mesh.userData.setNight(foes);
       }
     },
     dispose() {
       fire.dispose();
-      for (const mesh of [falls, ...waiting]) mesh.userData.dispose();
+      for (const mesh of meshes) mesh.userData.dispose();
       floor.geometry.dispose();
       floor.material.dispose();
       root.remove(group);

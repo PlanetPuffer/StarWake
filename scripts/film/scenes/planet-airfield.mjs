@@ -41,11 +41,11 @@ export const SCENES = {
     { a: [30, 24, 4], b: [26, 19, 34], la: [-10, 12, 30], lb: [-8, 14, 48], each: () => { if (d.coming < 6) d.send('dart', 3); } }),
   scramble: {
     words: 'Come within 400, or hit it, and it sends up two groups at once.', seconds: 7, seat: true,
-    set() { land('ice', 'hegemony', 15838); goOn(1); },
+    set() { land('ice', 'hegemony', 15838); goOn(1); for (let t = 0; t < 5.5; t += 0.05) { stand([50, 50, -350], [0, 4, 0]); alone(); sw.advance(0.05); } },
     fly(u) {
-      const p = over(mix([60, 60, -520], [44, 34, -190], u), 20);
+      const p = over(mix([50, 50, -350], [44, 34, -170], u), 20);
       f.position.copy(p);
-      f.velocity.copy(mix([44, 34, -190], [60, 60, -520], 1)).sub(at(44, 34, -190)).multiplyScalar(-0.12);
+      f.velocity.copy(at(44, 34, -170)).sub(at(50, 50, -350)).multiplyScalar(0.14);
       point(at(0, 4, 0));
       for (const e of sim.enemies) if (e !== d.e && !e.onStrip) { e.stun = 1; if (!e.grounded && e.born === undefined && u < 0.2) e.alive = false; }
       sim.spawnTimer = 1e9;
@@ -61,6 +61,8 @@ export const SCENES = {
     },
     at: () => one.flight.position.clone(),
   },
+  after: seen('One after another.', 7, () => { land('ice', 'hegemony', 15838); goOn(1); d.send('dart', 8); goOn(14, () => sim.enemies.some((e) => e.onStrip && e.flight.velocity.length() > 23)); },
+    { a: [35, 13, -96], b: [31, 14, -100], la: [18, 5, -30], lb: [20, 9, -46], fov: 50, each: () => { if (d.coming < 6) d.send('dart', 3); } }),
   run: {
     words: 'It has no guns. Go for it early, or let it run dry.', seconds: 6, seat: true,
     set() { land('ice', 'hegemony', 15838); goOn(1); d.send('dart', 2); goOn(3); },

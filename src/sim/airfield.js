@@ -8,7 +8,7 @@ import { MIDDLE, RUINED, RUNWAY, SHED, SHEDS, STANDING, STANDS, TANKS, TOWER, DE
 import { hullOf } from './boss.js';
 
 export const FIELD_ROLES = Object.freeze(['dart', 'strafer', 'grazer']);
-export const AIRFIELD = Object.freeze({ near: 400, groups: 2, first: 3 }); // `first`: s before anything leaves it, its doors still shut
+export const AIRFIELD = Object.freeze({ near: 400, groups: 2, first: 3, least: 3 }); // `least`: it scrambles once so many more may fly; `first`: s before anything leaves it, its doors still shut
 const SKIN = 0.6;       // what shots meet of it stands this far out of what ships do, so that a shot at it is its to take
 const DOOR = Object.freeze({ up: 1.6, holds: 2.4, ajar: 0.55 }); // a shed's door takes so long to go up, before one rolls, and stands so long after; `ajar`: how far up it stands else, till the field is dry
 const TURN = 3.2;       // rad/s at most, on its way
@@ -31,9 +31,9 @@ const BURSTS = Object.freeze([
 /**
  * The airfield standing at `site` (gen/airfieldplan.js) as ground target `e`, at `sector` of the difficulty curve. `world`: `{ sim, emit,
  * ship(role, at, q, look) (one of its fighters, made there), room() (how many more may fly), draw() (a fighter's role as this surface's
- * mix has them), say(text), drop(ship) (one lost inside it), rng }`.
+ * mix has them), say(text), drop(ship) (one lost inside it), pair(a, b) (two grazers flying together), rng }`.
  */
-export function createAirfield({ sim, emit, ship, room, draw, packOf, say, drop, rng }, site, e, sector) {
+export function createAirfield({ sim, emit, ship, room, draw, packOf, pair, say, drop, rng }, site, e, sector) {
   const full = reserveAt(sector), ways = Array.from({ length: SHEDS.length + STANDS.length }, (_, i) => wayOff(site, i)), queue = [], out = [], bursts = [], opening = SHEDS.map(() => 0); // (s each door is held open)
   const _q = new Quaternion(), _turn = new Quaternion(), _axis = new Vector3(), _at = new Vector3();
   let last = null, turn = 0, wait = AIRFIELD.first, scrambled = false, halved = false, down = -1;
@@ -53,11 +53,11 @@ export function createAirfield({ sim, emit, ship, room, draw, packOf, say, drop,
     get coming() { return queue.length + out.length; },
     /** How many it may yet send. */
     get ready() { return e.alive ? field.left - queue.length : 0; },
-    /** A group of `count` `role`s sent up, no more than it has and there is room for; how many. */
+    /** A group of `count` `role`s sent up, no more than it has and there is room for; how many. Grazers fly in pairs: with only one to send, it is a strafer. */
     send(role, count) {
       const n = Math.max(0, Math.min(count, field.ready, Math.floor(room())));
-      const look = rng.int(0, 0xffffffff);
-      for (let k = 0; k < n; k++) queue.push({ role, look });
+      const group = { look: rng.int(0, 0xffffffff), ships: [] };
+      for (let k = 0; k < n; k++) queue.push({ role: role === 'grazer' && n < 2 ? 'strafer' : role, group });
       return n;
     },
     step,
@@ -78,9 +78,9 @@ export function createAirfield({ sim, emit, ship, room, draw, packOf, say, drop,
     },
   };
 
-  /** Two groups at once. */
+  /** Two groups at once; with no room in the air for the least of them, not yet. */
   function scramble() {
-    scrambled = true;
+    if (room() < Math.min(AIRFIELD.least, field.ready)) return;
     let sent = 0;
     for (let k = 0; k < AIRFIELD.groups; k++) {
       const role = draw();
@@ -88,20 +88,24 @@ export function createAirfield({ sim, emit, ship, room, draw, packOf, say, drop,
       sent++;
       field.owed += role === 'grazer' ? 2 : 1; // (a pair stands for two groups of one)
     }
+    scrambled = sent > 0;
     if (sent) emit({ type: 'airfieldScramble', id: e.id, pos: e.flight.position.clone() });
   }
 
   /** The next in the queue sets out: from the apron if a strafer stands there, else from the sheds in turn. */
   function setOut() {
-    const { role, look } = queue[0], stood = role === 'strafer' && field.standing > 0, i = stood ? SHEDS.length + field.standing - 1 : turn % SHEDS.length;
+    const { role, group } = queue[0], stood = role === 'strafer' && field.standing > 0, i = stood ? SHEDS.length + field.standing - 1 : turn % SHEDS.length;
     if (last && last.since < waits(last.i, i)) return;
     const way = ways[i];
     if (!stood) opening[i] = DOOR.holds;
     if (!stood && field.doors[i] < 1) return; // once its door is up
     onWay(way, 0, _at, _axis);
-    const s = ship(role, _at.clone(), _q.setFromAxisAngle(_axis.set(0, 1, 0), way[0].yaw + Math.PI).clone(), stood ? field.looks[field.standing - 1] : look);
+    const s = ship(role, _at.clone(), _q.setFromAxisAngle(_axis.set(0, 1, 0), way[0].yaw + Math.PI).clone(), stood ? field.looks[field.standing - 1] : group.look);
     if (!s) return;
     queue.shift();
+    const mate = role === 'grazer' && group.ships.find((o) => o.alive);
+    if (mate) pair(mate, s);
+    group.ships.push(s);
     if (!stood) turn++;
     field.left--;
     field.standing = Math.min(stood ? field.standing - 1 : field.standing, field.left);

@@ -2326,12 +2326,12 @@ export function createSim({
     Object.assign(e, { hull: fieldHull(), radius: AIRFIELD_MARK });
     const fieldRng = createRng(seed).fork('airfield launches');
     sim.airfield = createAirfield({
-      sim, emit, rng: fieldRng, packOf, say: saySpace, drop: (ship) => destroy(ship, null),
+      sim, emit, rng: fieldRng, packOf, pair: pairUp, say: saySpace, drop: (ship) => destroy(ship, null),
       room: () => fieldMax - freeEnemies() - sim.airfield.coming,
       ship: (role, at, facing, look) => addEnemy(role, at, facing, look, { draws: fieldRng }),
       draw() {
         const mine = fliers.filter(([role]) => FIELD_ROLES.includes(role)), sum = mine.reduce((n, [, p]) => n + p, 0);
-        return mine.length ? asGrazers(pickRole(fieldRng, mine.map(([role, p]) => [role, p / sum])), fieldRng) : null;
+        return mine.length ? asGrazers(pickRole(fieldRng, mine.map(([role, p]) => [role, p / sum])), fieldRng) : ground ? null : 'dart'; // (the encounters show's has no mix)
       },
     }, site, e, curve);
     return e;
