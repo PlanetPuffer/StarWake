@@ -1257,6 +1257,7 @@ what guns on the wall are measured beside. That one lone field gun made it worse
 - **A gun that hits both ground and air spent itself on dropships' shields**, nearly all of which is lost as the shield fails on landing. A dropship in its shield now counts as six times as far off to a
   beam tower or a pop-up (`SHIELDED_FAR`); a flak gun still takes what flies first.
 - **A beam tower did too little for 1,400**: two gave an average pilot at 12 three and a half fights of 24, three flak guns at a third of the price six and a half. It burns twice as hard.
+- **A field gun's hit does half as much again** (`fire` 17, 11 before): at 0.36 one no longer finished a siege gun or a flak tank at 12, and three of the guns gave a pilot one and a half fights of 24.
 - **What the base does by itself keeps pace with the sector:** `BASE_FIRE` is 0.0192 times what the sector makes of the attackers' hulls (0.033 at 8, 0.038 at 12; it was 0.045 at every one), so that everything
   built but its ships wins about half at 8 and at 12 alike. On what you have hit it is 0.36 (`SPOTTED_FIRE`, 0.45 before): with the ships up his own share of the force had gone under 40%.
 

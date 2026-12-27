@@ -2250,3 +2250,8 @@ it), and add new deferred findings here in the PR that defers them.
 - A step of its fight makes 1 to 3 KB of garbage more than one of the siege walker's, and up to 100 KB more while its wheel of fire's bolts are in the air: every
   bolt over a planet asks how high the ground under it is each step, and that (`terrain.js`, `noise.js`) makes some 0.6 KB a time. Any storm of bolts on a planet does the
   same. A height that makes no garbage would mend all of them.
+
+## Cairn's own ships (base-ships)
+
+- A ship already taxiing back into the Hangar as that breaks still ends its way at its old place in it, and is then seen standing before it.
+- With eight hurt at once the last waits some three minutes to land: one takes off between two that land, and one from the Hangar is 25 s on its way to the strip.
