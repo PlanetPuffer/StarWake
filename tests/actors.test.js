@@ -476,29 +476,6 @@ test('a knock that takes a ship’s speed in one step dims its glow as gently as
   actors.dispose();
 });
 
-test('through a leviathan\'s tell its head lights up as its nodes and body go dark', async () => {
-  const { landed } = await import('./simkit.js');
-  const sim = arena();
-  const root = new THREE.Group();
-  const actors = createActors(sim, root);
-  const boss = landed(sim.spawnBoss(new THREE.Vector3(0, 0, -300), 'leviathan'));
-  boss.ai.timer = boss.ai.spit = Infinity;
-  step(sim, actors);
-  const hide = (ship) => actors.meshOf(ship).children[0].material.userData.creature, bright = (ship) => hide(ship).uShine.value.y; // its eyes' and veins' light
-  const node = boss.parts.find((p) => p.role === 'node');
-  frame(actors, DT);
-  const before = [bright(boss), bright(node)];
-  assert.equal(hide(boss).uShape.value.y, 0, 'its jaws hang open at rest');
-  boss.ai.mode = 'poise';
-  boss.ai.timer = 0.1;
-  frame(actors, DT);
-  const told = [bright(boss), bright(node)];
-  assert.ok(hide(boss).uShape.value.y > 0.4, 'its jaws have not parted');
-  assert.ok(told[0] > 2 * before[0], `its head ${before[0].toFixed(1)} to ${told[0].toFixed(1)}`);
-  assert.ok(told[1] < 0.1 * before[1], `a node ${before[1].toFixed(1)} to ${told[1].toFixed(1)}`);
-  actors.dispose();
-});
-
 test("an arc bolt's strike is drawn from the gun to where it ran out, once", () => {
   const sim = arena();
   const root = new THREE.Group();

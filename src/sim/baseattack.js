@@ -15,7 +15,7 @@ export const ATTACK_FROM = 5, HURT_FROM = 3;
 const BASE_MIX = Object.freeze({ kind: 'base' });
 export const isBaseFight = (mix) => mix?.kind === BASE_MIX.kind;
 /** Bosses that are no navy's warship: downing one angers nobody. */
-const NO_WARSHIP = new Set(['leviathan', 'ovarch', 'droneswarm']);
+const NO_WARSHIP = new Set(['devilfish', 'ovarch', 'droneswarm']);
 const NAVIES = Object.keys(CAPITALS);
 
 /** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */

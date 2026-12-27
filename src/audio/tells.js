@@ -7,7 +7,7 @@ import { FLAK_WALL, POPUP } from '../sim/groundguns.js';
 import { GEYSER_TELL, GUST_TELL, ROCK_TELL } from '../sim/hazards.js';
 import { RAM } from '../sim/prismfight.js';
 
-const CHARGE = 1.2; // s; a leviathan's charge has no tell of its own: the growl that opens it
+const CHARGE = 1.2; // s; any other has no tell of its own: the growl that opens it
 
 /** Seconds from tell event `ev` to what it warns of; `ship` the one that sent it, if it still flies. */
 export function tellSeconds(ev, ship) {

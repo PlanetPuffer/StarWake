@@ -79,10 +79,6 @@ test('a stunned ship hurts nothing by contact', (t) => {
   assert.equal(ofType(sim.drainEvents(), 'contact').length, 0);
 });
 
-test('the leviathan\'s body segments hurt by contact, with their old numbers', () => {
-  assert.deepEqual({ ...ROLE_STATS.coil.contact }, { damage: 12, shove: 30, rest: 1 });
-});
-
 test('a ship still jumping in hurts nothing by contact', (t) => {
   const { sim, e } = touchArena(t);
   e.arrival = 1;
