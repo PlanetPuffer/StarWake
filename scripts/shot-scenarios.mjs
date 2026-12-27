@@ -1596,6 +1596,28 @@ const GAS_SEAT = (from, to) => `(() => {
   for (let k = 0; k < 40; k++) { f.position.copy(at).addScaledVector(way, k * 0.9 - 36); f.velocity.copy(way).multiplyScalar(54); sw.aim.reset(f.quaternion); sw.advance(1 / 60); }
   sw.view.redraw();
 })()`;
+/** The first float of `kind` over the gas giant (gen/gasfloats.js), or its works `kind` (a number), from `far` off, `up` over its middle, `round` radians round from the sun's side. */
+const GAS_LOOK = (kind, far, up, round = 0.6) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, a = sim.terrain.plan.sunAzimuth + ${round};
+  const on = ${typeof kind === 'number' ? `sim.works[${kind}]` : `sim.afloat.find((o) => o.f.kind === '${kind}')`};
+  for (let k = 0; k < 40; k++) {
+    const at = on.flight.position.clone().add(new V(0, ${kind === 'balloon' ? 45 : kind === 'flaretower' ? 120 : kind === 'station' ? 15 : 10}, 0)), way = new V(-Math.sin(a) * ${far}, -${up}, -Math.cos(a) * ${far}).normalize();
+    f.quaternion.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-way.x, -way.z)).multiply(f.quaternion.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(way.y)));
+    f.position.copy(at).addScaledVector(way, -${far} + k * 0.3 - 12);
+    f.velocity.copy(way).multiplyScalar(18); sw.aim.reset(f.quaternion); sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+})()`;
+/** The rack under the stern of the first works, its guards on it, from `far` off. */
+const GAS_STERN = (far) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor;
+  for (let k = 0; k < 20; k++) {
+    const w = sim.works[0].flight, at = new V(0, -30, 80).applyQuaternion(w.quaternion).add(w.position), way = new V(-0.45, 0.1, -1).applyQuaternion(w.quaternion).normalize();
+    f.quaternion.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-way.x, -way.z)).multiply(f.quaternion.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(way.y)));
+    f.position.copy(at).addScaledVector(way, -${far}); f.velocity.copy(way).multiplyScalar(18); sw.aim.reset(f.quaternion); sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+})()`;
 const GAS_KEY = [{ key: 'Tab+Enter', until: "starwake.sim.terrain?.plan.biome === 'gas'", max: 2 }];
 /** L until the surface's biome is `biome` and (if `test`, a page expression over `sim`) it holds. */
 const SURFACE = (biome, test = 'true') => [
@@ -2104,6 +2126,32 @@ const BY_WALKER = (turn, far, up, high) => ({ call: `(() => {
   sw.view.redraw();
   gfx.render();
   return sim.walker.id + ' on ' + sim.terrain.plan.biome;
+})()` });
+/** The diving warship fought: your ship held `far` from its middle and `up` over the sea, `turn` degrees round from its bow, looking at a point `high` over its deck and drifting its way, till `sees` (of its attacks `a`, the warship `w`, the `sim`) is so; `strike`, one of its parts ('fore', 'aft' or 'core'), shot out as soon as it can be. */
+const DIVER_FIGHT = (sees, turn, far, up, high, strike = null, wait = 60) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, w = sim.diver, p = sim.player, f = p.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
+  if (!w) return 'FAIL: no warship';
+  const part = { fore: w.houses[0], aft: w.houses[1], core: w.core }['${strike}'];
+  let t = 0;
+  for (; t < ${wait}; t += 1 / 60) {
+    const { position: at } = w.body.flight, { yaw } = w.place, a = yaw + (${turn} * Math.PI) / 180, x = at.x - Math.sin(a) * ${far}, z = at.z - Math.cos(a) * ${far};
+    if (w.mode === 'work' && !w.under) w.takes(w.core, 'player');
+    if (part?.alive && !w.under && (part !== w.core || w.open)) {
+      const to = part.flight.position, from = to.clone().add(new V(0, part.radius + 8, 0));
+      sim.projectiles.spawn({ pos: from, vel: new V(0, -300, 0), damage: 1e5, owner: 'player', life: 0.3, radius: 0.6 });
+    }
+    for (const e of sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
+    p.dmg.hull = p.dmg.hullMax;
+    f.position.set(x, Math.max(w.water + ${up}, sim.terrain.surfaceAt(x, z) + 12), z);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, new V(at.x, w.water + ${high}, at.z), new V(0, 1, 0)));
+    f.velocity.set(0, 0, -80).applyQuaternion(f.quaternion);
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+    if (t > 0.5 && ((a, w) => ${sees})(w.attacks, w)) break;
+  }
+  sw.view.redraw();
+  gfx.render();
+  return w.side + ', ' + w.mode + ', ' + w.stage + ' after ' + t.toFixed(1) + ' s';
 })()` });
 /** The great walker fought: `strike` done to it first (a list of knees to shoot out, its guns from 10 on, or 'core'), then your ship held as BY_WALKER holds it till `sees` (of its attacks `a`, the walker `w`) is so, or `wait` seconds. */
 const WALKER_FIGHT = (strike, sees, turn, far, up, high, wait = 25) => ({ call: `(() => {
@@ -6544,6 +6592,18 @@ export const SCENARIOS = {
       ].flatMap(([name, ...v]) => [WALKER_FIGHT(...v), { shot: name }]),
     ],
     },
+  diverfight: {
+    describe: "the diving warship: under water, its missiles, a spout, coming up, its guns, its vents open, its steam, a gun house gone, and its end (add --gpu)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...SURFACE('ocean'), { key: 'Tab+Backquote', until: 'starwake.sim.diver', max: 4 }, CALM, { settle: 1 },
+      ...[
+        ['under', 'w.stage === "under" && w.clock > 4', 60, 260, 90, 10], ['rings', 'a.lit.missiles > 0.8 && w.under', 60, 260, 90, 0], ['spout', 'a.spouts[0] && a.spouts[0].t < 0.35 && a.spouts[0].t > 0', 40, 330, 90, 0], ['column', 'a.spouts[0] && a.spouts[0].t < -0.3', 40, 330, 90, 0],
+        ['rising', 'w.stage === "under" && w.clock > 6 && w.depth < 0.45', 60, 230, 70, 10], ['guns', 'w.stage === "guns" && sim.time - Math.max(...w.kicked) < 0.1', 70, 230, 70, 10], ['vents', 'w.stage === "open" && w.lids >= 1 && w.clock > 16', 110, 170, 90, 14], ['steam', 'a.steam && a.steam.t > 0.35', 110, 260, 100, 14],
+        ['house', 'w.stage === "guns" && w.clock > 9', 40, 200, 80, 10, 'fore'], ['breaking', 'w.mode === "dead" && sim.time - w.sunkAt > 3.5', 80, 260, 80, 0, 'core'], ['sinking', 'w.mode === "dead" && sim.time - w.sunkAt > 7', 80, 260, 80, 0], ['oil', 'w.settled', 80, 300, 110, 0],
+      ].flatMap(([name, ...v]) => [DIVER_FIGHT(...v), { shot: name }]),
+    ],
+  },
   keepfight: {
     describe: "the Keep fighting: two of its guns on you, its flak and its ring, its crown's missiles, a gun out, its wheel's lines and its wheel, knees out, its core open and its fire, and its fall (BIOMES as walker; add --gpu)",
     steps: ({ side, sector }) => [
@@ -6639,6 +6699,16 @@ export const SCENARIOS = {
       const shots = (as) => views.flatMap(([name, from, to]) => [{ call: GAS_SEAT(from, to) }, { shot: `${name}${as}` }]);
       return [...launchRun(side, Math.max(sector, 9)), ...invincible, ...GAS_KEY, { settle: 1 }, ...shots(''), QUALITY('low'), ...shots('-low'), QUALITY('high')];
     },
+  },
+  gasfloats: {
+    describe: 'what floats over the gas giant besides its works, each kind from 200 and from 600 off, and the whole view (use --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 9)), ...invincible, ...GAS_KEY, { call: '(() => { starwake.sim.enemies.length = 0; starwake.sim.objective = null; starwake.sim.hazards.bolt.timer = 1e9; })()' }, { settle: 1 },
+      ...['waybuoy', 'balloon', 'gasbarge', 'station', 'spentworks', 'flaretower'].flatMap((kind) => [
+        { call: GAS_LOOK(kind, kind === 'waybuoy' ? 110 : 200, 40) }, { shot: `${kind}-near` }, { call: GAS_LOOK(kind, 600, 110, 1.5) }, { shot: `${kind}-far` }]),
+      { call: GAS_SEAT([0, 420, 300], [-200, 60, -900]) }, { shot: 'whole' }, { call: GAS_SEAT([0, 260, 0], [700, 160, 700]) }, { shot: 'whole-away' },
+      { call: GAS_STERN(110) }, { shot: 'rack-near' }, { call: GAS_STERN(260) }, { shot: 'rack' },
+    ],
   },
   defences: {
     describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down, the wall of a flak battery, the volley of a rocket carrier and a repair rig at work (BIOME=desert for another ground; sector 9 up)',

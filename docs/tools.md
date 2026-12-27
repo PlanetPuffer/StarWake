@@ -248,6 +248,13 @@ whole. Each tool's own header says more.
   [--walker siege|keep|gantry] [--plan 2] [--launchers seeker,swarm] [--set sweep.damage=130] | --spots [--down]`: a planet's great walker fought by scripted pilots: won, died, the lowest a middle won fight got to and how long; `--spots`: what
   a ship held circling at each of 28 places round it loses in a minute, standing or (`--down`) on its knees, for "no safe spot"; `--hits`: its damage scale, to try another; `--wing`: with a wing called; `--plan`: so many of the Keep's guns, or the gantry's beam gun (1) and a turret (2), shot out first; `--launchers`: the secondaries flown (one seeker); `--set`: numbers of its own attacks tried without touching the source. For any change to
   `src/sim/walker*.js`.
+- `node tests/tools/diverfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan guns,vents] [--by] [--hits n] [--wing] [--jobs 4] [--set spout.damage=30,flinch.share=0.3]`:
+  how the diving warship's fight goes, as `walkerfight.mjs` for the walkers (its hands: `tests/diverkit.js`); `--spots [--gone 1]`: what a ship circling at each of 28 places round it loses in a
+  minute. After any change to `src/sim/diverattacks.js` or `diverfight.js`.
+- `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--rows] [--read <file>] [--against <file>] [--by]`:
+  whole ordinary planet surfaces flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
+  and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
+  one) and keep each median within 10%; many seeds by `npm run remote`.
 - `node tests/tools/wardenflight.mjs [--biomes rocky,ice,...] [--planets 20] [--from 1] [--seconds 60] [--sector 8]`: wardens on many
   planets with somebody passing round them: on how many one keeps a site, how many wait where the ground hides them, the least room
   under one, how far it goes from its site, what it fires. For any change to `src/sim/warden.js`, a planet's ground or its sites.
@@ -268,6 +275,7 @@ whole. Each tool's own header says more.
   and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
   one) and keep each median within 10%; many seeds by `npm run remote`.
 - `npm run film -- gas-giant-fight <out folder>`: a sector's surface over the gas giant from your seat: the works struck, hiding in the cloud, too deep and the climb, a bolt, the gate.
+- `npm run film -- gas-giant-life <out folder>`: what floats over the gas giant besides its works, and its guards: past each, the racks let go, an Anvil and Forks fought, a balloon and a barge shot down.
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).

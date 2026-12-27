@@ -16,6 +16,14 @@ export const SEATS = Object.freeze([
   Object.freeze({ at: Object.freeze([-4.7, 0, -4.2]), r: 1.35 }),
   Object.freeze({ at: Object.freeze([-4.3, 0, 4.3]), r: 1.35 }),
 ]);
+/**
+ * The rack under a works' stern, where its guards hang from a gantry till they ride down (sim/worksguard.js): each `hooks`' guard and the middle
+ * of it as it hangs, its nose out from the deck, and how far `down` its rail runs from there.
+ */
+export const RACK = Object.freeze({
+  hooks: Object.freeze([['fork', -3], ['anvil', 0], ['fork', 3]].map(([role, x]) => Object.freeze({ role, at: Object.freeze([x, -1.42, 8.1]) }))),
+  gantry: Object.freeze({ half: 4.4, z: [6.3, 9.0], y: [-0.62, -0.12] }), down: 4.6, rail: 7.35,
+});
 /** The tops there are, one to a works (see gen/shipkit/gasworks.js): a well's derrick, a still's columns, a quay's tower. */
 export const TOPS = Object.freeze(['well', 'still', 'quay']);
 
@@ -23,13 +31,13 @@ const Z = new Vector3(0, 0, 1);
 /** A box between two corners. */
 const box = ([x0, y0, z0], [x1, y1, z1]) => ({ type: 'box', center: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half: [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2] });
 /** One round (x, z), `hx` by `hz` either way, from `y0` to `y1`. */
-const block = (x, z, hx, hz, y0, y1) => box([x - hx, y0, z - hz], [x + hx, y1, z + hz]);
+export const block = (x, z, hx, hz, y0, y1) => box([x - hx, y0, z - hz], [x + hx, y1, z + hz]);
 /** A cylinder from `a` to `b`. */
-const rod = (a, b, radius) => {
+export const rod = (a, b, radius) => {
   const way = new Vector3(...b).sub(new Vector3(...a));
   return { type: 'cylinder', center: a.map((v, i) => (v + b[i]) / 2), radius, half: way.length() / 2, turn: new Quaternion().setFromUnitVectors(Z, way.normalize()) };
 };
-const post = (x, z, r, y0, y1) => rod([x, y0, z], [x, y1, z], r);
+export const post = (x, z, r, y0, y1) => rod([x, y0, z], [x, y1, z], r);
 const [HW, HL] = DECK.half, { cut: CUT, thick: THICK, deep: DEEP } = DECK;
 const FRAME = [
   ...[-1, 1].flatMap((x) => [-1, 1].map((z) => rod([x * CELL.at[0], CELL.at[1], z * CELL.at[2] - CELL.half], [x * CELL.at[0], CELL.at[1], z * CELL.at[2] + CELL.half], CELL.r))),
@@ -39,6 +47,7 @@ const FRAME = [
   post(PAD.at[0], PAD.at[2], PAD.r, -0.42, 0.06), block(0, -HL - 0.5, 1.1, 1.0, -0.31, 0),
   block(4.7, 3.6, 1.35, 1.5, 0, 1.55), block(4.6, 3.4, 1.2, 1.2, 1.55, 2.58), // the house
   rod([-5.9, -0.1, 1.9], [-6.6, 6.2, 7.6], 0.25), // the flare's stack
+  box([-RACK.gantry.half, RACK.gantry.y[0], RACK.gantry.z[0]], [RACK.gantry.half, RACK.gantry.y[1], RACK.gantry.z[1]]),
 ];
 const TOP = {
   well: [
@@ -54,10 +63,12 @@ const TOP = {
     block(-4.7, 0.1, 1.2, 2.5, 0, 0.38), rod([-4.7, 0.9, -2.12], [-4.7, 0.9, 2.32], 0.62), post(2.9, -2.4, 0.24, 0, 3.6), rod([2.9, 3.5, -1.2], [1.4, 4.3, -7.6], 0.25),
   ],
 };
-/** What a ship or a shot strikes on a works with top `top`, as sim/boss.js hullOf takes it (`hullOf({ solids })`), in world units about the works' middle. */
-export const solidsOf = (top) => [...FRAME, ...TOP[top]].map((s) => ({
+/** `solids` in a works' units as sim/boss.js hullOf takes them (`hullOf({ solids })`), in the world's. */
+export const hullSolids = (solids) => solids.map((s) => ({
   ...s, center: s.center.map((v) => v * UNIT), ...(s.type === 'box' ? { half: s.half.map((v) => v * UNIT) } : { radius: s.radius * UNIT, half: s.half * UNIT }),
 }));
+/** What a ship or a shot strikes on a works with top `top`, in world units about the works' middle. */
+export const solidsOf = (top) => hullSolids([...FRAME, ...TOP[top]]);
 
 export const APART = [560, 860], UP = [150, 205], NEAR = 330; // from each to the last; the deck over the cloud's level; none this near where you come in
 const TURNS = 60; // tries for a place

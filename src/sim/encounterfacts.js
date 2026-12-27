@@ -3,7 +3,7 @@
 // role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
 import { AIRFIELDS_FROM, GUNS, RESERVE } from '../gen/airfieldplan.js';
 import { createRng } from '../core/rng.js';
-import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { ENVIRONMENTS, ENVIRONMENT_NAMES, GAS_FROM } from '../gen/scene.js';
 import { MIX_FROM } from './sectormix.js';
 import { BLOOM_FROM, BORDER_FROM } from './territory.js';
 import { BIOMES } from '../gen/terrain.js';
@@ -278,10 +278,27 @@ const ENTRIES = {
     name: 'Silo', description: 'A big storage silo: slow to bring down, and the structure worth the most.',
     tip: 'Explosives make short work of it.',
   },
+  waybuoy: {
+    name: 'Way buoy', description: "Marks the way between a gas giant's works: a weather mast on a small lift cell, tied down into the cloud.",
+    tip: 'A burst holes its cell, and it goes down into the cloud.',
+  },
+  balloon: {
+    name: 'Sounding balloon', description: 'Hangs high over a gas giant and listens to the weather, its instruments strung down its cable.',
+    tip: 'Hardly anything holds it up: any hit will do.',
+  },
+  gasbarge: {
+    name: 'Gas barge', description: "One of a line that carries gas round a gas giant's works by way of the loading station. It goes up when shot.",
+    tip: 'Its blast hurts whatever is near, you too. Let a guard come close to the line first.',
+  },
   walkercore: { // a great walker, by the part whose end is its own (see walkerfight.js)
     name: 'Great walker',
     description: "A machine of war that walks its own beat, never your target: it leaves you alone until you hit it or fly too close. The siege gun, on six legs, kills from far off, with a great shell down a red line and a cone of shot nearer in. The Keep, on five, has no front: two of its five guns are on you wherever you go, and they find you for its flak, which bursts where you are heading, and for the missiles from its crown; and once a knee is gone all its guns swing round together. The gantry, a bridge on four legs, sweeps a beam across your path at your own height, and back again for each knee gone; it has ten rockets for whoever is before it and a curtain of fire under its belly. All of them stamp when you fly low and have missiles for whoever is over them.",
     tip: "Any three knees bring it down and open its core: strike there, and pull off when it glows white. Turn off the siege gun's red line once it stops moving. Never settle into one turn round the Keep. Shoot out two of its guns side by side and the leg between them goes too, and that side stays quiet until it has slowly turned: come back in there. Climb or dive when the gantry's red line stops: the dashes run the way the beam will go, level with you. Its beam gun can be shot out, low, from before or behind. Fly far off and any of them goes back to its work.",
+  },
+  divercore: { // a diving warship, by its core likewise (see diverfight.js)
+    name: 'Diving warship',
+    description: "A warship that dives, never your target: it leaves you alone until you hit it or fly too close while it is up. It fights in rounds of 22 seconds. Under the water nothing you fire reaches it, and it sends missiles up at you and throws columns of water where you are heading. Then the sea boils, it comes up, and its two gun houses and its small guns all fire. It cannot go on for long without cooling: two long lids lift off its glowing vents, and that is when to hit it. They shut with a blast of steam, and down it goes.",
+    tip: "Shoot the vents while the lids are up, and be clear of them when they shake and whistle. Hurt them badly in one go and it shuts them early and dives, a great salvo of missiles behind it. While it is under, turn off wherever the sea boils white ahead of you, or fly over 150, where only its missiles reach. A gun house shot out stops half its shells, but what is left comes quicker, with one missile more. Fly far off and it goes back to its work.",
   },
   carrier: {
     name: 'Carrier', description: 'A command ship with a flight deck, an island aft and a hangar bay in each quarter, that runs past you on long straight legs and comes about level for the next. Deck guns guard it first, and the fighters standing on its deck roll to the catapults and take off two at a time. Hurt, its fore deck is torn off: it lies side-on to you and its bays open. Nearly broken, the shutters drop from its bridge, and it opens the range and scrambles its reserve from hatches in its belly, an elite among them. Flak guns on its hull burst shells where you are heading. Deeper in, mines drop from its keel and escorts guard its bays.',
@@ -313,8 +330,14 @@ const ENTRIES = {
   organgun: { name: 'Bolt turret', description: "One of an Organ's. They fire in turns, one bolt at a time, at whoever is on their side of the hull." },
   organsat: { name: 'Horn satellite', description: "One of an Organ's six, a horn with a small cannon. In its berth it sounds with the great horns; let go, it flies round you, shakes, and sounds by itself. Destroying one leaves the rest sounding less often." },
   organbay: { name: 'Keel bay', description: "The bay under an Organ, shut until half its hull is gone. Its guards come out of it, and a hit inside it does half as much again to the hull." },
-  fork: { name: 'Fork', description: "One of an Organ's guards: light and quick, it dives past you and fires both its guns together." },
-  anvil: { name: 'Anvil', description: "One of an Organ's guards: heavy and slow, it stands off and throws a shell, its muzzles glinting half a second before." },
+  fork: {
+    name: 'Fork', description: "Light and quick: it dives past you and fires both its guns together. One of an Organ's guards; over a gas giant it flies rounds from works to works.",
+    tip: 'Its hull is thin. Turn into it as it comes, and it has one pass at you.',
+  },
+  anvil: {
+    name: 'Anvil', description: "Heavy and slow: it stands off and throws a shell, its muzzles glinting half a second before. One of an Organ's guards; over a gas giant it stands between its works and you.",
+    tip: 'Sidestep as it glints. Come at the works from another side: it is slow to follow.',
+  },
   ghost: {
     name: 'Ghost', description: 'A slate fighter 54 long that dogfights you: it turns in on you with its nose guns, passes close by, takes your tail, then flies out ahead of you. Every so often four masts rise, it drops torpedoes and goes dark under a veil, then strikes from another side with a wall of shells that has one gap in it. Once worn down it leaves mines behind it, and brakes in front of you to get back on your tail; and held under steady fire it makes a phase jump, out beside or behind you, if it has the boost for it.',
     tip: 'It is soft for a few seconds each time it flies past you: that is your shot. On your tail, it goes by sooner if you turn hard, slow right down or boost. In the dark, watch for its grey wisps and shoot where they lead: hurt enough, it is forced out. As its lights run in to its middle it is about to jump: hit it hard then and the jump breaks, or turn for the light where it will come out, soft. A chase you turn hard in burns the boost it needs. Do not sit right behind it: its tail gun covers its six. Any part of it can be shot off, and each mast lost makes the dark shorter.',
@@ -422,6 +445,7 @@ const ENTRIES = {
   core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
   walkerknee: { name: 'Knee', description: `A joint of its legs, with a lit lamp. Any ${countWords(KNEES_TO_OPEN)} gone, in any order, bring it down and open its core. Each one gone, its attacks come closer together.` },
   walkergun: { name: "The Keep's gun", description: `One of its five. Where none of them points, its flak and its missiles cannot find you either, until it has slowly turned. Shot out, a gun goes up with its shells and breaks half of each knee beside it: two side by side bring down the leg between. It pays nothing itself, and leaves a gap when all of them swing round.` },
+  divergun: { name: 'Gun house', description: 'One before its tower and one astern, two long guns in each. Neither has to go before its vents can be hit. Each one gone, the rest of its attacks come a quarter faster.' },
 };
 
 /** An encounter's (or a part's) name alone, for a line drawn every frame: none of encounterFacts' work. */
@@ -448,6 +472,7 @@ function statsOf(id) {
     const { class: cls, hull, shield } = ROLE_STATS[id];
     return { class: cls, hull: hull + KNEES_TO_OPEN * ROLE_STATS.walkerknee.hull, shield, explodes: false, points: 10 * walkerPay(WALKER_FROM) };
   }
+  if (id === 'divercore') return { class: ROLE_STATS[id].class, hull: ROLE_STATS[id].hull, shield: 0, explodes: false, points: 10 * walkerPay(WALKER_FROM) };
   const s = bossStats(id, Infinity); // a boss with forms at its last, the one it is met in longest
   return { class: s.class, hull: s.hull, shield: s.shield, explodes: false, points: POINTS[id] };
 }
@@ -490,6 +515,7 @@ function groundPlaces(id) {
     const [role] = replaces;
     return { from: Math.max(groundPlaces(role).from, BLOOM_FROM), places: [`Alien worlds, standing wherever a ${ENTRIES[role].name.toLowerCase()} would`] };
   }
+  if (STRUCTURES[id]?.afloat) return { from: GAS_FROM, places: ['Gas giants, afloat round the works'] };
   const list = [];
   const target = planetSectors((s) => targetKinds(s, true).includes(id));
   if (target.length) {
@@ -539,9 +565,11 @@ function foundOf(id, section) {
     return { from, places: [`The boss of ${BOSS_DRAW[id] > 1 ? 'some' : 'a few'} of the sectors from ${from}; the route card says which`] };
   }
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
+  if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
   if (id === 'airfield') return { from: AIRFIELDS_FROM, places: ['About half the rocky, desert and icy worlds the Bloom does not hold, one of the targets, in place of a generator'] };
   if (section === 'Ground') return groundPlaces(id);
+  if (section === 'Guards') return { from: GAS_FROM, places: ['Gas giants, on racks under the works', 'The bay of an Organ'] };
   if (id === 'grazer') return { from: GRAZERS_FROM, places: ['Every planet but the cities, the gas giants and those the Bloom holds, in place of half the strafers'] };
   if (id === 'warden') return { from: WARDENS_FROM, places: ['Beside one site on about six planets in ten, in place of the gunboats; not on a planet a great walker walks, the gas giants or the planets the Bloom holds'] };
   if (id === 'courier') return { from: OBJECTIVE_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or a border it holds, that side's", "In open space, a rogue's"] };
@@ -656,6 +684,7 @@ const GANTRY_GUNS = Object.freeze([
 ]);
 
 function partsOf(id) {
+  if (id === 'divercore') return [{ role: 'divergun', ...ENTRIES.divergun, weaknesses: weaknessesOf(ROLE_STATS.divergun) }];
   if (id === 'walkercore') return [['walkerknee'], ['walkergun'], ...GANTRY_GUNS.map((entry) => ['walkergun', entry])].map(([role, entry = ENTRIES[role]]) => ({ role, ...entry, weaknesses: weaknessesOf(ROLE_STATS[role]) }));
   const { shatter, bodies, plating: hide } = ROLE_STATS[id] ?? {}, ships = shatter?.into ?? (bodies ? [bodies.into] : []), plating = hide?.into;
   const roles = [...new Set(id === CRESCENT_PLAN.design ? CRESCENT_PLAN.parts.map((p) => PART_ROLES[p.kind]) : Object.hasOwn(CRUISER_PLANS, id) ? CRUISER_PLANS[id].parts.map((p) => NAVY_ROLES[p.kind]) : bossParts(planOf(id), 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
@@ -692,7 +721,7 @@ export function encounterFacts(id) {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || section === 'Cruisers' || id === 'walkercore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || section === 'Cruisers' || id === 'walkercore' || id === 'divercore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

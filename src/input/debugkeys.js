@@ -43,7 +43,7 @@ export const DEBUG_ROWS = Object.freeze([
   { label: 'O', keys: { KeyO: ['arena'] }, text: "Rebuild this sector in a fleet battle's larger arena; again: back to the normal one" },
   { label: 'L', keys: { KeyL: ['surface'] }, text: "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss (a sector with none, a raid's, a battle's or an objective's included, ends on the surface, its gate over the ground once the targets are down), or N or Tab+N for space" },
   { tab: true, label: 'Tab+Enter', keys: { Enter: ['gasGiant'] }, text: "This sector's surface over a gas giant, whatever its planet is, but where every planet is alien (L: on to the next kind of ground)" },
-  { tab: true, label: 'Tab+`', keys: { Backquote: ['walker'] }, text: "This sector's planet surface with a great walker on it (again: the next shape)" },
+  { tab: true, label: 'Tab+`', keys: { Backquote: ['walker'] }, text: "This sector's planet surface with a great walker on it, or on an ocean the diving warship (again: the next)" },
   { tab: true, label: 'Tab+Left', keys: { ArrowLeft: ['airfield'] }, text: "This sector's planet surface with an airfield on it, from sector 4 (again: the next ground that has them)" },
   { tab: true, label: 'Tab+A', keys: { KeyA: ['baseFight'] }, text: 'Your base under attack, a usual set of defences on it: beat it and the gate opens, lose the tower and the run ends (its vehicles are stand-ins, and your own base is untouched); N leaves it' },
   { tab: true, label: 'Tab+C', keys: { KeyC: ['credits'] }, text: `+${CHEAT_CREDITS.toLocaleString('en')} credits (between runs, in the dock: Shift+C)` },

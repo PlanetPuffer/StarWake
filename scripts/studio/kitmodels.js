@@ -19,10 +19,12 @@ import { STOLEN_MODELS } from '../../src/gen/shipkit/grafter.js';
 import { SMOKE_PITCH } from '../../src/gen/shipkit/smokegun.js';
 import { CRADLE_MOUNT, WARDEN_MOUNT } from '../../src/gen/shipplan.js';
 import { TOPS } from '../../src/gen/gasworks.js';
+import { FLOATS } from '../../src/gen/shipkit/gasfloats.js';
 import { drawLighter, drawWorks } from '../../src/gen/shipkit/gasworks.js';
 import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
+import { DIVERS } from '../../src/gen/divers/index.js';
 import { WALKER_DESIGNS, WALKER_ROOM } from '../../src/gen/walkers/index.js';
 import { CARRIERS } from '../../src/gen/warships/carrier.js';
 import { ORGAN } from '../../src/gen/warships/organ.js';
@@ -164,6 +166,7 @@ const ALL = [
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),
   { name: 'gas lighter', draw: drawLighter },
+  ...Object.entries(FLOATS).map(([kind, draw]) => ({ name: `gas ${kind}`, draw })),
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
   ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id] && !ATTACKERS[id]).map(([id, { draw, field }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] ?? (field ? (id.endsWith('falls') ? { falls: [0, 1] } : { left: [0, 20], door0: [0, 1], door1: [0, 1], door2: [0, 1], clock: [0, 6] }) : undefined) })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
@@ -195,6 +198,7 @@ const ALL = [
   { name: 'devilfish', warship: DEVILFISH, show: { kind: 'warship', id: 'devilfish' } },
   { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
   ...Object.entries(WALKER_DESIGNS).flatMap(([id, { body, leg }]) => [{ name: `walker ${id}`, walker: id, ground: 0, size: WALKER_ROOM[id] }, { name: `walker ${id} body`, warship: body }, { name: `walker ${id} leg`, warship: leg }]),
+  ...Object.entries(DIVERS).map(([side, warship]) => ({ name: `diver ${side}`, warship })),
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];
 

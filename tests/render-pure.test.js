@@ -523,7 +523,7 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   const { createSim } = await import('../src/sim/world.js');
   const POKE = 1, COLLAR = 1.5; // how far a drawn point may stand outside every sphere, and the spheres outside what is drawn
   const near = new THREE.Vector3();
-  for (const kind of Object.keys(STRUCTURES)) for (const yaw of [0, 0.7, 2.2]) {
+  for (const kind of Object.keys(STRUCTURES).filter((k) => !STRUCTURES[k].afloat)) for (const yaw of [0, 0.7, 2.2]) {
     const s = { kind, x: 10, y: 5, z: -20, yaw };
     const geo = sitesGeometry(s), pos = geo.attributes.position;
     for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, pos.count, `${kind}: ${name}`);

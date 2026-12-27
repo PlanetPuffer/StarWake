@@ -35,6 +35,7 @@ import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { createOrgan, createSat, organ } from './organfight.js';
 import { FAR as GUARDS_FAR, RINGS, createGuard } from './organwave.js';
+import { AVENGED, postOf, roundOf } from './worksguard.js';
 import { createStormfort, stormfort } from './stormfortfight.js';
 import { createPrismMind, flyPrism } from './prismfight.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
@@ -486,6 +487,8 @@ export const ROLE_STATS = {
   walkerknee: { class: 'structure', big: true, hull: 160, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // a great walker's, and its core (see walkerfight.js, which stands them and fires for them)
   walkergun: { class: 'structure', big: true, hull: 60, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   walkercore: { class: 'structure', big: true, hull: 720, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  divergun: { class: 'structure', big: true, hull: 160, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // a diving warship's gun houses, and its core (see diverfight.js, likewise)
+  divercore: { class: 'structure', big: true, hull: 720, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The ground defenses: each acts through `act` (see the world), so none fires bolts.
   fieldgun: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: FIELD_GUN.every, boltDamage: FIELD_GUN.damage, boltSpeed: FIELD_GUN.speed, boltRadius: 1.1, spread: 0.004, flight: FLIGHT_DEFAULTS }, // your base's alone (see baseguns.js)
   battery: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -1124,7 +1127,7 @@ export const rideable = (ship, sim, rider) => !ship.freighter && !ship.station &
 /**
  * An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when the ship other than you it is on is
  * gone. A distress call's raid is held on its freighter (`quarryT` Infinity) until then. A latched ship's quarry is its
- * host (see latch.js), re-picked as it comes off. An Organ's guards go for whoever is near them or hurting their fort, as its guns do, and all for you while you are far off. A shoal's is stepped once a step, by whichever fin flies first.
+ * host (see latch.js), re-picked as it comes off. An Organ's guards go for whoever is near them or hurting their fort, as its guns do, and all for you while you are far off; a gas giant's works' for whoever has just hurt what is on it, or them. A shoal's is stepped once a step, by whichever fin flies first.
  */
 const anywhere = () => true;
 function stepQuarry(ship, sim, dt) {
@@ -1145,8 +1148,10 @@ function stepQuarry(ship, sim, dt) {
   ai.quarryT -= dt;
   if (ai.quarryT > 0 && (!ai.quarry || ai.quarry === sim.player || ai.quarry.alive)) return;
   ai.quarryT = QUARRY_EVERY;
-  ai.quarry = pickQuarry(ship, sim);
+  const { hurt } = ai.holds ?? NOBODY;
+  ai.quarry = (sim.time - hurt.at < AVENGED && foeOf(ship, sim, hurt.by)) || pickQuarry(ship, sim);
 }
+const NOBODY = Object.freeze({ hurt: Object.freeze({ by: -1, at: -Infinity }) });
 
 /**
  * What `ship` flies at: the decoy, a wingman, the freighter or a rival while one is its side quarry (see sideQuarry), else what
@@ -1621,24 +1626,28 @@ function leaves(ship, sim, dt) {
   ship.ai.away -= dt;
   return { ...steer(ship, sim, _desired.copy(ship.ai.way), 1), throttle: 1, boost: false, fire: false };
 }
-const fork = (ship, sim, dt) => (ship.ai.away > 0 ? leaves(ship, sim, dt) : strafer(ship, sim, dt));
+function fork(ship, sim, dt) {
+  if (ship.ai.away > 0) return leaves(ship, sim, dt);
+  return roundOf(ship, sim, quarry(ship, sim), dt, _way) ? flyTo(ship, sim, _way, ROLE_STATS.fork.flight, 2) : strafer(ship, sim, dt); // on its round of a gas giant's works, or at its foe
+}
 const ANVIL = Object.freeze({ side: 180, over: 60, range: 420, glint: 0.5 }); // it holds this far off its quarry's side and over them, for its belly turret to bear; it fires within `range`, its turret glinting first
 function anvil(ship, sim, dt) {
   const { ai } = ship;
   if (ai.away > 0) return leaves(ship, sim, dt);
   const t = quarry(ship, sim);
+  if (postOf(ship, t, _way)) return flyTo(ship, sim, _way, ROLE_STATS.anvil.flight, 2); // by the works it holds
   playerFrame(t, ai.axis);
   _way.copy(t.position).addScaledVector(_right, ANVIL.side * ai.side).addScaledVector(SKY_UP, ANVIL.over);
   return flyTo(ship, sim, _way, ROLE_STATS.anvil.flight, 2);
 }
-/** Its belly turret follows its quarry as a gunboat's do; as its next shell is due it glints (`ai.glint`, and its fort is told), and then it fires as it bears. */
+/** Its belly turret follows its quarry as a gunboat's do; as its next shell is due it glints (`ai.glint`, and its fort is told, or the world of one that holds a works), and then it fires as it bears. */
 function anvilGuns(ship, sim, dt) {
   const { ai } = ship, on = !(ai.away > 0) && gunboatGuns(ship, sim, dt, ANVIL.range), tell = ANVIL.glint * (ai.rings > 0 ? RINGS.faster : 1);
   if (ship.fireCooldown > tell || (ai.glint !== null && ai.glint < -1)) ai.glint = null; // fired; or they got out of its reach
   else if (ai.glint !== null) ai.glint -= dt;
   else if (on) {
     ai.glint = ANVIL.glint;
-    ai.fort?.ai.did.push({ what: 'glint', pos: ship.flight.position.clone(), who: ai.quarry ?? sim.player, id: ship.id });
+    (ai.fort?.ai.did ?? sim.worksGuard?.did)?.push({ what: 'glint', pos: ship.flight.position.clone(), who: ai.quarry ?? sim.player, id: ship.id });
   }
   return on && ai.glint !== null && ai.glint <= 0;
 }
@@ -2857,7 +2866,7 @@ const BEHAVIOURS = {
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
-  generator: () => HOLD, airfield: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD,
+  generator: () => HOLD, airfield: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD,
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
   rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => (ship.friendly ? screen : smokegun)(ship, sim, dt, HELM), fieldgun: (ship, sim, dt) => fieldgun(ship, sim, dt, HELM),

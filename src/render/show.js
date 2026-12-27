@@ -26,8 +26,10 @@ import { kitSwatch } from './playership.js';
 import { turretSwatch } from './turrets.js';
 import { rimSwatches } from './ships.js';
 import { groundPatch } from './surface.js';
+import { floatsAlone } from './gasgiant/floats.js';
 import { createBurnerFlames } from './burners.js';
 import { createAirfieldView } from './airfieldview.js';
+import { createDiverView } from './diverview.js';
 import { createWalkerView } from './walkerview.js';
 import { FOV, TURN_FROM, TURN_SPEED, fitDistance, fitPoints, previewLights } from './preview.js';
 
@@ -40,7 +42,7 @@ const TOWARD = 0.3;               // …and the look point leans this share of t
 const GROUND_FRAME = 45;          // a ground view frames this far round its target: the airspace its passes cross
 // A ground view looks from the side the stand-in comes in from, up 38°.
 const GROUND_FROM = new THREE.Vector3(0.45, 0.62, 0.64).normalize();
-const WALKER_FRAME = 0.95;        // …or this many of a great walker's radii
+const WALKER_FRAME = 0.95;        // …or this many of a great walker's radii, or a diving warship's
 const PATCH = 1.5;                // the ground patch reaches this many GROUND_FRAMEs from the target…
 const FADE_FROM = 0.7;            // …and fades out from this share of its radius
 const CHASE_CLIP = [0.5, 20000];  // the chase camera's near and far, as the game's…
@@ -71,7 +73,7 @@ function fadingGround(x, z, radius) {
 }
 
 /** How far round its target a ground view frames, by what stands on it. */
-const groundFrame = (sim) => (sim.walker ? sim.walker.body.radius * WALKER_FRAME : GROUND_FRAME);
+const groundFrame = (sim) => (sim.walker || sim.diver ? (sim.walker ?? sim.diver).body.radius * WALKER_FRAME : GROUND_FRAME);
 
 const STAND_IN = -1; // the stand-in's key among what is framed
 
@@ -137,8 +139,9 @@ function capitalOf({ sim }) {
  */
 function membersOf({ sim, staged }, poseOf, out) {
   let n = 0;
-  if (sim.walker) { // a great walker whole, not a knee of it
-    const { id, flight, radius } = sim.walker.body, m = memberAt(out, n++);
+  const mini = sim.walker ?? sim.diver;
+  if (mini) { // a great walker or a diving warship whole, not a part of it
+    const { id, flight, radius } = mini.body, m = memberAt(out, n++);
     m.key = id * 3;
     m.at.copy(flight.position);
     m.r = radius;
@@ -238,7 +241,7 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
       for (const r of rocks) root.add(r.object);
     }
     if (show.sim.terrain && !ground) {
-      const { x, z } = show.sim.walker?.body.flight.position ?? { x: 0, z: 0 }, wide = groundFrame(show.sim) * PATCH;
+      const { x, z } = (show.sim.walker ?? show.sim.diver)?.body.flight.position ?? { x: 0, z: 0 }, wide = groundFrame(show.sim) * PATCH;
       const material = fadingGround(x, z, wide);
       const meshes = groundPatch(show.sim.terrain, x, z, wide).map((g) => {
         const mesh = new THREE.Mesh(g, material);
@@ -254,9 +257,12 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     const burners = options.id === 'burner' ? createBurnerFlames(show.sim, root, 1) : null;
     const walker = show.sim.walker ? createWalkerView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects) : null;
     const airfield = show.sim.airfield ? createAirfieldView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects, { meshOf: actors.meshOf }) : null;
+    const diver = show.sim.diver ? createDiverView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects) : null;
+    const floats = show.sim.afloat.length ? floatsAlone(show.sim.afloat, show.sim.terrain.mean) : null;
+    if (floats) root.add(floats.object);
     const n = membersOf(show, actors.poseOf, members);
     const capital = capitalOf(show);
-    stage = { show, root, actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
+    stage = { show, root, actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, diver, floats, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
     rig = createChaseRig();
     ready = false;
     acc = 0;
@@ -264,9 +270,11 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     if (last) dropStage(last);
   }
 
-  function dropStage({ actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, root }) {
+  function dropStage({ actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, diver, floats, root }) {
     walker?.dispose();
     airfield?.dispose();
+    diver?.dispose();
+    floats?.dispose();
     actors.dispose();
     smoke?.dispose();
     burners?.dispose();
@@ -396,8 +404,10 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
       stage.cruiser?.sync(dt, acc / FIXED_DT, camera.position, sim.time);
       for (const rocks of stage.rocks ?? []) rocks.update(sim.time);
       stage.burners?.update(sim.time);
+      stage.floats?.update(sim.time);
       stage.walker?.sync(dt, sim.time, 'high', camera.position);
       stage.airfield?.sync(dt, sim.time, 'high');
+      stage.diver?.sync(dt, sim.time, 'high', camera.position);
       placeCamera(width / height, dt);
       stage.smoke?.update(dt, sim.time, camera, 'high');
       stage.actors.draw(dt, camera, height);

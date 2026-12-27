@@ -26,6 +26,7 @@ import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantBoss, wantPilot, wantPlated, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
+import { wantDiver } from './diverview.js';
 import { createTwoGunsView, twoGunShapes } from './twoguns.js';
 import { createLash } from './lash.js';
 import { createWarshipViews, isWarship, onWarship, rollLevels, warshipPart } from './warshipview.js';
@@ -369,6 +370,7 @@ export function liveCreature(entry, now, stepDt, seed, kills = 0) {
 const JOIN = 12;       // a kit ship's bolt joins the sim's line this far from where it left
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
 const WALKER_FLASH = Object.freeze({ gun: 26, shell: 26, cone: 18, flak: 8, salvo: 7, beam: 18, sweep: 18, rockets: 7 }); // how big a great walker's guns go off, by the event's `gun` (its turrets as any turret does)
+const DIVER_FLASH = Object.freeze({ shells: 17 }); // …and a diving warship's
 const MAX_LINES = 80;  // aim lines and tethers (more than eight enemies can draw), and your ability's rings: a barrier's, or a bubble on you and four wingmen
 
 const _local = new THREE.Vector3();
@@ -862,7 +864,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'frameBlow': ordnance.frameBlow(ev.pos, ev.out, ev.full, ev.rounds); break;
       case 'rocketLane': ordnance.rocketLane(ev.pos, ev.dir, ev.length, ev.width, ev.life); break;
       case 'flakFire': case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
-      case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life, ev.id === sim.walker?.core.id); break; // (a walker's is so wide that you are always in it)
+      case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life, ev.id === (sim.walker ?? sim.diver)?.core.id); break; // (a walker's is so wide that you are always in it)
       case 'flakWall': {
         const gun = sim.enemies.find((e) => e.id === ev.id), wall = gun?.ai.laid;
         const off = () => !wall.fired && (!gun.alive || gun.id !== ev.id || gun.ai.laid !== wall); // it died, or lost its shot, before it fired
@@ -883,7 +885,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
-        else if (ev.wall || (ev.kind === 'flak' && ev.by === sim.walker?.core.id)) { // (its gun may have been destroyed since it fired)
+        else if (ev.wall || (ev.kind === 'flak' && ev.by === (sim.walker ?? sim.diver)?.core.id)) { // (its gun may have been destroyed since it fired)
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);
         } else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
@@ -955,6 +957,12 @@ export function* buildActors(sim, root, shade = null) {
         else if (ev.what === 'fired') effects.muzzle(null, ev.pos, muzzleColor('enemy', 'pulse'));
         else if (ev.what === 'knee' || ev.what === 'gun') effects.explosion(ev.pos, ev.what === 'gun' ? 2.4 : 3.5);
         break;
+      case 'diver': // a diving warship's likewise (diverview.js)
+        if (DIVER_FLASH[ev.gun] && (ev.what === 'fired' || ev.what === 'horizon')) effects.greatMuzzle(ev.pos, ev.way, DIVER_FLASH[ev.gun]);
+        else if (ev.what === 'fired' && ev.gun === 'guns') effects.muzzle(null, ev.pos, muzzleColor('enemy', 'pulse'));
+        else if (ev.what === 'fired') for (let i = 0; i < 20; i++) effects.spray(ev.pos, (Math.random() - 0.5) * 12, 4 + 4.4 * i, (Math.random() - 0.5) * 12, (ev.wet ? 6 : 4) * (1.2 - 0.035 * i), 0.4 + 0.4 * Math.random());
+        else if (ev.what === 'gun') effects.explosion(ev.pos, 3.4);
+        break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;
       default: break;
     }
@@ -987,6 +995,7 @@ export function* buildActors(sim, root, shade = null) {
       let hurry = false;
       for (; pending(hurry) > 0; hurry = yield) buildSlices(BUILD_MS);
       wantRaiders(raidersAhead(sim, read), sim.raiders);
+      wantDiver(sim);
       for (; !hurry && pending() > 0; hurry = yield) buildSlices(BUILD_MS);
     },
     beforeStep() {

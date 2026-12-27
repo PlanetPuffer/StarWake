@@ -12,6 +12,7 @@ import { BOSS_PHASES } from './boss.js';
 import { planKit } from './kits.js';
 import { spotAt } from '../gen/airfieldplan.js';
 import { ROW_GAP, STRUCTURES } from '../gen/sites.js';
+import { GAS } from '../gen/terrain.js';
 import { SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { OPENING, showControls } from './showpilot.js';
@@ -32,7 +33,7 @@ const PERCH = [340, 40];       // …and the barbshell's rock this far, this big
 const ROW = 3;                 // a tank or pod row: this many, ROW_GAP apart (LAYOUTS' rows)
 const RUN_IN = [90, 420];      // over a ground entry the stand-in starts this high and this far out, heading in
 const FIELD_IN = [150, 110, -400]; // …and off an airfield, in its own frame (gen/airfieldplan.js)
-const WALKER_IN = [170, 620];  // …and over a great walker
+const WALKER_IN = [170, 620];  // …and over a great walker, or a diving warship
 const BROOD_SPREAD = 8;        // a brood of spores is staged this far apart, as freshly burst
 const ESCORT_GAP = 25;         // a shield drone or a pulse drone stands this far behind the group it guards
 /**
@@ -131,11 +132,12 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   const side = pilot ? pilot.side : CRUISER_PLANS[id]?.side ?? variant.holder ?? variant.side;
   const sim = createSim({
     seed: pilot ? hashSeed('encounter show', 'pilot', pilot.id) : hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: side && ship.side === side ? { ...ship, side: null } : ship,
-    ...(onGround ? { surface: { biome: GROUND, ...(id === 'walkercore' ? { walker: variant.design } : {}), ...(id === 'airfield' ? { airfield: true } : {}) } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
+    ...(onGround ? { surface: { biome: id === 'divercore' ? 'ocean' : STRUCTURES[id]?.afloat ? GAS : GROUND, ...(id === 'walkercore' || id === 'divercore' ? { walker: variant.design } : {}), ...(id === 'airfield' ? { airfield: true } : {}) } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
   });
   let bossFloor = null;
-  if (sim.walker) { // at its work on its beat: the stand-in's first shots, or its coming near, turn it on them
-    const { x, z } = sim.walker.body.flight.position;
+  const mini = sim.walker ?? sim.diver;
+  if (mini) { // at its work on its beat: the stand-in's first shots, or its coming near, turn it on them
+    const { x, z } = mini.body.flight.position;
     sim.player.flight.position.set(x, sim.terrain.surfaceAt(x, z + WALKER_IN[1]) + WALKER_IN[0], z + WALKER_IN[1]);
   } else if (sim.airfield) { // in over its ramp, its fighters coming the other way
     const { site } = sim.airfield, at = spotAt(site.at, ...FIELD_IN);
@@ -145,7 +147,8 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   } else if (onGround) {
     const level = sim.terrain.surfaceAt(0, 0);
     sim.player.flight.position.set(0, level + RUN_IN[0], RUN_IN[1]);
-    if (Object.hasOwn(STRUCTURES, id)) {
+    if (STRUCTURES[id]?.afloat) sim.placeFloat(id, 0, 0);
+    else if (Object.hasOwn(STRUCTURES, id)) {
       // What goes up stands in a row, to go up in its chain, placed from its middle out so its site opens on the
       // levelled centre.
       const n = STRUCTURES[id].blast ? ROW : 1;

@@ -63,14 +63,17 @@ const HELD = {
   },
   Ground: {
     airfield: 15,
+    balloon: 243,
     battery: 30,
     beamtower: 40,
     burner: 170,
     crawler: 200,
+    divercore: 260,
     dropship: 160,
     eggsac: 150,
     flak: 20,
     flakbattery: 90,
+    gasbarge: 246,
     generator: 10,
     hive: 130,
     mast: 230,
@@ -88,6 +91,11 @@ const HELD = {
     tank: 210,
     truck: 180,
     walkercore: 250,
+    waybuoy: 241,
+  },
+  Guards: {
+    anvil: 20,
+    fork: 10,
   },
   Bosses: {
     arsenal: 30,
@@ -115,7 +123,7 @@ const HELD = {
   },
 };
 
-test('the encounters are in eight sections, each in its own, none lost and each once', () => {
+test('the encounters are in nine sections, each in its own, none lost and each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), Object.keys(HELD));
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
   assert.equal(new Set(ENCOUNTER_IDS).size, ENCOUNTER_IDS.length);

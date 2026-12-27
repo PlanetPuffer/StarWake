@@ -53,6 +53,19 @@ export function walkerLines({ gait: { legs, pos, m }, plan }, out) {
   return 1 + 2 * n;
 }
 
+/** …and of the diving warship `it` (sim/diverfight.js), up: its long hull, and its tower. */
+export function diverLines({ body: { flight: { position: p } }, place }, out) {
+  const [s, c] = [Math.sin(place.yaw), Math.cos(place.yaw)];
+  DIVER_CASTS.forEach(([z0, y0, z1, y1, wide], i) => {
+    const at = i * LINE;
+    out[at] = p.x + s * z0; out[at + 1] = p.y + y0; out[at + 2] = p.z + c * z0;
+    out[at + 3] = p.x + s * z1; out[at + 4] = p.y + y1; out[at + 5] = p.z + c * z1;
+    out[at + 6] = wide; out[at + 7] = DARK;
+  });
+  return DIVER_CASTS.length;
+}
+const DIVER_CASTS = [[-104, 4, 104, 4, 11], [-14, 12, -10, 36, 6]]; // along it and up from its waterline, to the same, and half how wide
+
 /** Whether `e` stands over the ground now: a pop-up gun is under it but to fire. */
 const stands = (e) => e.role !== 'popup' || e.ai.up > 0.5;
 
@@ -92,7 +105,7 @@ export function createShadowCasters(sim, shade, meshOf, standing = []) {
   return {
     sync(quality) {
       if (quality === 'low') return;
-      const { walker } = sim, you = sim.player.flight.position;
+      const { walker, diver } = sim, you = sim.player.flight.position;
       for (const b of built) if (b.mesh.geometry !== b.shape) { b.lift?.(); b.shape = b.mesh.geometry; b.lift = shade.cast(b.mesh); }
       for (const [e, { lift }] of known) if (!e.alive || e.hidden) { lift?.(); known.delete(e); }
       moving.length = 0;
@@ -100,6 +113,7 @@ export function createShadowCasters(sim, shade, meshOf, standing = []) {
       count = 0;
       let mid = null;
       if (walker && off(you, walker.gait.pos[0], walker.gait.pos[2]) < SEEN) { count = walkerLines(walker, lines); mid = { x: lines[0], z: lines[2] }; }
+      else if (diver && !diver.under && diver.mode !== 'dead' && off(you, diver.body.flight.position.x, diver.body.flight.position.z) < SEEN) { count = diverLines(diver, lines); mid = diver.body.flight.position; }
       else for (const { flight: { position: p } } of moving) if (!mid || off(p, you.x, you.z) < off(mid, you.x, you.z)) mid = p;
       for (const e of moving) if (count < LINES && off(e.flight.position, mid.x, mid.z) < TOGETHER) vehicle(e, count++);
     },
