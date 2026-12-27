@@ -3,6 +3,7 @@
 // something is broken, the yard's own at the dearest of it. Four draws, all moved in their shaders. Nothing of it is solid, a target or on the
 // radar, none of it is there in a fight or on Low, and it never asks for a frame.
 import * as THREE from 'three';
+import { ON_PADS } from '../../gen/baseberths.js';
 import { LEVEL, LOTS, PADS, SECTIONS, SPOTS, sideOf, topAt } from '../../gen/baseplan.js';
 import { inOneGo } from '../../core/steps.js';
 import { worth } from '../../sim/base.js';
@@ -26,7 +27,7 @@ function crew(m, { ships }) {
   if (!ships[1]) {
     m.shape('gear', gear); m.add('gear', () => ({ at: [x, y, z], yaw: Math.PI / 2 }), { size: K }); m.add('plane', () => ({ at: [x, y, z], yaw: Math.PI / 2 }), { size: 0.9 });
     work(([a, b]) => [x + b * K, y, z - a * K], [[[3.4, -1.6], [3.4, -2.6], 1], [[-2.6, -3], [-2.6, -4], 0], [[-5.4, -2], [-2.8, 1.4], 2], [[4.6, 3.6], [2.6, 4.4], 1], [[-5.2, 3], [-5.4, -6], 3], [[7.5, -1], [7.8, 5], 2], [[0.6, 7.4], [-1.4, 7.2], 0]]);
-  } else if (!ships.some((s, i) => i % PADS.length === 1 && s.mending)) { // (what the yard has in scaffolding is not theirs)
+  } else if (!ships.some((s, i) => i < ON_PADS && i % PADS.length === 1 && s.mending)) { // (what the yard has in scaffolding is not theirs)
     m.shape('stores', stores); m.add('stores', () => ({ at: [x, y, z] }));
     work(([a, b]) => [x + a, y, z + b], [[[-3.6, 5.1], [-5.4, 4.9], 1], [[0.6, 5.1], [5, 4.9], 2], [[-5, -4.9], [-3.8, -5.1], 0], [[5.2, -4.9], [3, -5.2], 1], [[7.6, 5], [6.4, 4.9], 3], [[-9.8, -1], [-9.8, 2.4], 2], [[-0.9, -5.2], [0.6, -5.2], 0]]);
   }
