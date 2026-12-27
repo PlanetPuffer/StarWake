@@ -5343,7 +5343,7 @@ export const SCENARIOS = {
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(6), open, FRAMES(400), { shot: '1-arrive' },
         FRAMES(1200), gap, anger(0.35, 0.65), FRAMES(4), gap, { shot: '2-angry' },
-        at(230, 60, 330, '300, 20, 0'), anger(0.1, 0.95), FRAMES(4), at(230, 60, 330, '300, 20, 0'), { shot: '3-near' }, at(0, 40, 300, '-400, 0, 200'), { shot: '4-marker' },
+        at(230, 60, 330, '300, 20, 0'), anger(0.1, 0.95), FRAMES(4), at(230, 60, 330, '300, 20, 0'), { shot: '3-near' }, at(0, 40, 300, '-400, 0, 200'), FRAMES(60), at(0, 40, 300, '-400, 0, 200'), { shot: '4-marker' },
         gap, { call: `(() => { const s = starwake.sim, [, b] = s.capitals; b.anger = 0.999; b.struck({ owner: 'enemy', side: 'rogue', damage: 1e6 }); return s.mission.won === false ? 'ok' : 'FAIL: not lost'; })()` }, FRAMES(80), gap, { shot: '5-lanes' }, FRAMES(60), gap, { shot: '6-firing' },
         open, FRAMES(900), gap, { call: `(() => { starwake.sim.mission.elapsed = 149.9; return 'ok'; })()` }, FRAMES(240), at(0, 150, 900, '0, 0, 0'), { shot: '7-won' }, FRAMES(1800), at(0, 150, 900, '0, 0, 0'), { shot: '8-away' },
       ];
