@@ -26,7 +26,7 @@ const underfoot = (spot, yaw) => (x, z) => {
 const size = (name) => { const m = window.studio.made(name); return { x: m.size.x, y: m.size.y, z: m.size.z, grounded: m.model.ground !== undefined }; };
 
 /**
- * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, scale (one, or one an axis), state, on: the index of the one it rides in, `at` then
+ * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, roll, scale (one, or one an axis), state, on: the index of the one it rides in, `at` then
  * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
  * `words` ([title, line]) at its foot. `clear`: with no haze. `near` ([x, z], half): the sun's shadows drawn fine about there. `blasts` ([{ at, size }])
  * go off now, and all that have burn on by `step` seconds. `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in
@@ -39,7 +39,7 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
   for (const t of things) {
     const n = used.get(t.name) ?? 0;
     used.set(t.name, n + 1);
-    const m = window.studio.made(t.name, n ? `${t.name} ${n}` : t.name), own = new THREE.Quaternion().setFromEuler(new THREE.Euler(t.pitch ?? 0, t.yaw ?? 0, 0, 'YXZ'));
+    const m = window.studio.made(t.name, n ? `${t.name} ${n}` : t.name), own = new THREE.Quaternion().setFromEuler(new THREE.Euler(t.pitch ?? 0, t.yaw ?? 0, t.roll ?? 0, 'YXZ'));
     m.set(m.model.walker && t.at[1] === 0 ? { ...t.state, ground: underfoot(place.at(t.at), t.yaw ?? 0) } : t.state);
     m.holder.scale.set(...(Array.isArray(t.scale) ? t.scale : Array(3).fill(t.scale ?? 1)));
     if (t.on === undefined) { m.holder.position.copy(place.at(t.at)); m.holder.quaternion.copy(place.turn).multiply(own); }

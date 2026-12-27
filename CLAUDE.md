@@ -10,21 +10,22 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run build`: builds `dist/starwake.html`.
 - `node serve.mjs`: serves the build (`PORT=<n>` to pick the port).
 - `node --test tests/<file>.test.js`: one test file. Use targeted files while working.
-- `npm run test:quick`: the test files that take seconds, the new ones (stopped at 30 s), shipshape and soundevents (no timing tests or bands): run it
+- `npm run test:quick`: the test files that take seconds, the new ones (stopped at 30 s), shipshape, soundevents, mix and matchups (no timing tests or bands): run it
   before you open a PR. `scripts/land.sh` runs it first too.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
   across every worktree on this machine, first come first served: **the way to run it on this
   machine** (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a
   log it names; a failed timing test is rerun once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
   fails by name instead of hanging the run. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
-- `npm run test:queue -- --remote`: the full suite on GitHub (`.github/workflows/tests.yml`, about 7 minutes) for your
-  pushed head, all but the timing tests, which then run here in the queue; the same ten lines. Commit and push first.
+- `npm run test:queue -- --remote`: the full suite on GitHub (`.github/workflows/tests.yml`, about 10 minutes) for your
+  pushed head, all but the timing tests, which run here in the queue meanwhile; the same ten lines, and what fails is named as
+  its job ends. Commit and push first. A file the time limit stopped or a lost machine took is run once more and named; one that failed never is.
   `--fresh` starts a new run instead of reading the one there is. A push starts none, and a build need not ask for one:
 - `scripts/land.sh [--dry] <n> ...` (`--dry`: only whether they can merge and fit together): **every PR goes through the full suite here, on its way into main.** The coordinating session
   runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes.
-  A build hands over with its touched tests and the timing tests its change bears on green (`--files`). GitHub runs two
-  suites at a time, so one asked for early keeps finished work waiting. The split over GitHub's jobs is by
-  `scripts/test-times.json`; when the shards drift apart, refresh it (`scripts/ci-suite.mjs times`).
+  A build hands over with its touched tests and the timing tests its change bears on green (`--files`). GitHub runs one
+  suite at a time (16 of the account's 20 jobs), so one asked for early keeps finished work waiting. The split is by `scripts/test-times.json`; when the
+  shards drift apart, refresh it (`scripts/ci-suite.mjs times`). A test over a long sample (battles by seed) flies it with `tests/sample.js`, so that machines can share it.
 - `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this
   machine: one of `tests/tools` on a pushed branch, a GitHub job for each argument set, printed back here
   (`scripts/remote.mjs`). The figures are the same as here. Not for `heat`, `gpuframe`, `groundlit` or `simtrace`.
@@ -65,7 +66,7 @@ there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" doc
 - *how hard, how long*: `clears`, `closecalls`, `squadmix`, `incursion`, `killtime`, `pieces`, `partkill`, `aceduel`, `duelfight`, `flightfight`, `wingshare`, `wingfire`, `aid`, `callhome`, `escorts`
 - *bosses*: `bossfights`, `fightsectors`, `ghostjumps`, `bossflight`, `bossquarry`, `swarmfight`, `stormfight`, `organfight`, `organways`, `picks`
 - *capitals and fleet battles*: `raid`, `raidband`, `finisher`, `fleetwar`, `improvedwins`, `crescentfight`, `readfight`, `coverlanded`, `battleparts`, `wreckcount`, `capitalclear`
-- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `basepace`, `nightfoes`, `planetload`, `walkerfight`
+- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `stalkerseen`, `basepace`, `nightfoes`, `planetload`, `walkerfight`
 - *guns, gear and ships*: `primaries`, `scatter`, `ricochet`, `missiles`, `mines`, `bloomgear`, `sideships`, `nightjar`, `switchblade`, `broodfeed`, `regrowth`, `broodmargins`
 - *events and flying*: `spaceevents`, `snarefight`, `wreckflight`, `starheat`
 - *story, radio, words*: `standofffight`, `storygifts`, `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`

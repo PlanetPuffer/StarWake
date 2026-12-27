@@ -23,7 +23,7 @@ export const KNEES_TO_OPEN = 3; // this many knees gone, and the house over its 
  *   `tight` how far a knee folds (radians: the drawing was checked to 2.5).
  * - `gait`: `stride` a foot's step, `swing` the share of it that foot is in the air, `order` when each goes, `lift` how high, `rise` how fast the body rides up where the ground does.
  * - `stand` the body's middle over its feet; `low` on its knees; `wreck` dead; `belly` how far under its middle it reaches,
- *   `girth` how far out; `fall` how it lies dead (radians). `slope`: the steepest ground it walks on (degrees), `rides` how
+ *   `girth` how far out, `crest` how far over it a tower's crown goes as drawn; `fall` how it lies dead (radians). `slope`: the steepest ground it walks on (degrees), `rides` how
  *   much higher than it stands it may have to ride on its beat, for the ground under a hip (walkergait.js).
  * - `guns`: `at` the pivot, `mouths` from there with the gun level and ahead, `rest` the way it looks at rest, `arc` how far
  *   either side of that it turns, `dip` and `lift` how far down and up (radians). `dial`: the name render/walker.js moves it by.
@@ -51,7 +51,7 @@ export const WALKERS = deepFreeze({
   },
   keep: {
     id: 'keep', name: 'Keep', side: 'rogue',
-    turns: [4, 3], far: 'flak', stand: 64, low: 31, wreck: 17, belly: 20, girth: 36, slope: 18, rides: 8, fall: { pitch: 0.12, roll: 0.6 },
+    turns: [4, 3], far: 'flak', stand: 64, low: 31, wreck: 17, belly: 20, crest: 137, girth: 36, slope: 18, rides: 8, fall: { pitch: 0.12, roll: 0.6 },
     legs: { hips: ringOf(5, 33, 0, 0.3), feet: ringOf(5, 76, 0, 0.3).map(([x, , z]) => [x, z]), thigh: 68, shin: 88, strut: 6, sole: 10.5, reach: 24, bulk: 1.55, knee: 14, tight: 2.35 },
     gait: { stride: 36, swing: 0.2, order: [0, 0.4, 0.8, 0.2, 0.6], lift: 13, rise: 22 },
     guns: [

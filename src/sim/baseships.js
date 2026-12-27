@@ -5,6 +5,7 @@
 import { Vector3 } from 'three';
 import { LEVEL } from '../gen/baseplan.js';
 import { CROWD, SWITCH, WING_GUN, fair } from './wing.js';
+import { hypot2 } from './hypot.js';
 
 /**
  * What a shot of theirs does, of a wingman's: the one number for all the base's ships. A dropship takes of it what it takes of the base's guns' (baseguns.js
@@ -21,7 +22,7 @@ const COME = Object.freeze({ out: 300, high: LEVEL + 230, off: 0.5, apart: 38 })
 const FLOWN = Object.freeze(['interceptor', 'gunship', 'wayfarer', 'nightjar']);
 const GUN = Object.freeze({ rate: WING_GUN.rate, damage: WING_GUN.damage * BASE_SHIP_FIRE });
 
-const outOf = (p) => Math.hypot(p.x, p.z);
+const outOf = (p) => hypot2(p.x, p.z);
 
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it. */
 function far(w, e, sim) {

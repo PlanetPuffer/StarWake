@@ -29,6 +29,7 @@ import { createDrones, droneShapes } from './drones.js';
 import { createHullLight, hullShapes } from './livinghull.js';
 import { createSnareView } from './snare.js';
 import { createWalkerView } from './walkerview.js';
+import { createShadowCasters } from './shadowcasters.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
 import { createCruiserFight } from './cruiserfight.js';
@@ -166,7 +167,7 @@ export function* buildView(sim, gfx, base = null) {
   const weather = sim.terrain && !base ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust, your base neither
   if (weather) root.add(weather.object);
   yield;
-  const actors = yield* buildActors(sim, root);
+  const actors = yield* buildActors(sim, root, world.shade ?? null);
   yield;
   const { effects, poseOf } = actors;
   if (sim.space) yield* bakeStormNoise();
@@ -190,6 +191,8 @@ export function* buildView(sim, gfx, base = null) {
   const gate = createGate();
   root.add(gate.object);
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
+  const casters = world.shade ? createShadowCasters(sim, world.shade, actors.meshOf, actors.standing) : null;
+  if (landmark) world.shade?.cast(landmark.object);
   const lighting = sim.mission?.kind === 'beacon';
   if (lighting) yield* beaconShapes();
   const beacon = lighting ? createFirstBeacon(sim, root, gate) : null;
@@ -322,7 +325,9 @@ export function* buildView(sim, gfx, base = null) {
     drawWake(alpha);
     burners?.update(time);
     walker?.sync(dt, time, gfx.quality, camera.position);
+    casters?.sync(gfx.quality);
     world.update(time, camera, gfx.quality, hazards?.dust);
+    casters?.lay(gfx.quality);
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
@@ -450,7 +455,9 @@ export function* buildView(sim, gfx, base = null) {
         hazards?.update(0, time, camera, gfx.quality);
         smoke?.update(0, time, camera, gfx.quality);
         burners?.update(time);
+        casters?.sync(gfx.quality);
         world.update(time, camera, gfx.quality, hazards?.dust);
+        casters?.lay(gfx.quality);
         world.bend?.(actors.bends);
         deadShip?.sync(camera, gfx.quality, time);
         spaceEvents.update(time, gfx.quality);

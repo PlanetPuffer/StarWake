@@ -8,6 +8,7 @@ import { FAN, REPAIR_RIG, RIG_TOOLS } from '../gen/shipkit/groundcrew.js';
 import { restAfter, spend } from './bossquarry.js';
 import { forwardOf } from './flight.js';
 import { layPivot, preyOf } from './groundguns.js';
+import { hypot2 } from './hypot.js';
 import { gunPoint } from './pivots.js';
 
 /** How both drive: their most (units a second) and how fast they come up to it, how fast they turn (radians a second), and the least level ground (its normal's y) they cross. */
@@ -47,7 +48,7 @@ const WAYS = [0, 45, -45, 90, -90].flatMap((aside) => [0, 0.9, -0.9, 1.8, -1.8, 
 
 const _at = new Vector3(), _near = [], _up = new Vector3(), _fwd = new Vector3(), _right = new Vector3(), _basis = new Matrix4();
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
-const flat = (e, x, z) => Math.hypot(e.flight.position.x - x, e.flight.position.z - z);
+const flat = (e, x, z) => hypot2(e.flight.position.x - x, e.flight.position.z - z);
 
 // ---------- driving ----------
 
@@ -75,7 +76,7 @@ const level = (terrain, x, z) => terrain.normalAt(x, z, _up).y >= DRIVE.level;
  * far as its nose goes, and all round it; by its height from one look to the next too, since the floor of a crack is level.
  */
 function clearWay(sim, ship, ax, az, bx, bz) {
-  const { terrain } = sim, far = Math.hypot(bx - ax, bz - az), long = ship.plan.radius * LONG, n = Math.ceil(far / STRIDE);
+  const { terrain } = sim, far = hypot2(bx - ax, bz - az), long = ship.plan.radius * LONG, n = Math.ceil(far / STRIDE);
   if (n === 0) return true;
   for (let i = n; i > 0; i--) if (!fits(sim, ship, ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false;
   const ux = (bx - ax) / far, uz = (bz - az) / far, end = terrain.surfaceAt(bx, bz);
@@ -107,7 +108,7 @@ export function stepDrive(ship, terrain, sink, dt) {
   d.yaw ??= Math.atan2(-forwardOf(f.quaternion, _fwd).x, -_fwd.z);
   const high = ship.plan.foot - sink; // its middle stands this far up its own upright, so off its foot on a slope: it is its foot that drives
   let x = p.x - ship.up.x * high, z = p.z - ship.up.z * high;
-  const dx = to.x - x, dz = to.z - z, left = Math.hypot(dx, dz), most = DRIVE.turn * dt;
+  const dx = to.x - x, dz = to.z - z, left = hypot2(dx, dz), most = DRIVE.turn * dt;
   let off = wrap(Math.atan2(-dx, -dz) - d.yaw);
   if (d.way.length > 0 && Math.abs(off) > Math.PI / 2) off = wrap(off + Math.PI);
   d.yaw += Math.min(most, Math.max(-most, off));
@@ -193,7 +194,7 @@ function moveOn(ship, sim) {
   if (!onGround(ship, sim.terrain) || (ship.friendly && sim.enemies.some((r) => r.alive && r.ai.patient === ship))) return; // (one of yours waits for the rig that comes to it)
   for (let k = 0; k < 5; k++) {
     const a = sim.rng.range(0, 2 * Math.PI), d = sim.rng.range(...ROCKETS.move), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
-    if (Math.hypot(x - ai.home.x, z - ai.home.z) > ROCKETS.roam || !clearWay(sim, ship, p.x, p.z, x, z)) continue;
+    if (hypot2(x - ai.home.x, z - ai.home.z) > ROCKETS.roam || !clearWay(sim, ship, p.x, p.z, x, z)) continue;
     ai.drive.way.push({ x, z });
     return;
   }
