@@ -15,13 +15,15 @@ function arc(from, to, wide, back, front) {
   return box('curve', [0, Math.sin(a * RAD) * r, ZC + Math.cos(a * RAD) * r], [wide, long, (back + front) / 2], a);
 }
 
+/** A spitter fires this far under the plate it stands on (a cosine: some 12 degrees), where the hull leaves it a line. */
+const LOW = -0.2;
 const HULLS = Object.freeze({ winch: 190, spit: 45, gate: 120 });
 /** The sim's role for each kind of part (sim/ai.js ROLE_STATS): its spitters are small guns as its capital's are. */
 export const PART_ROLES = Object.freeze({ winch: 'linewinch', spit: 'pdturret', gate: 'sterngate' });
 
 const parts = CRESCENT.fittings.filter((f) => HULLS[f.kind] || f.name === 'gate').map((f) => {
   const kind = f.name === 'gate' ? 'gate' : f.kind;
-  return Object.freeze({ name: f.name, kind, pos: f.at, normal: f.normal, hull: HULLS[kind], vital: kind === 'winch' });
+  return Object.freeze({ name: f.name, kind, pos: f.at, normal: f.normal, hull: HULLS[kind], vital: kind === 'winch', cone: kind === 'spit' ? LOW : 0 });
 });
 
 /** What shuts the bore at the stern, there while the gate is whole: the last of `solids`. */

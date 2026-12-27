@@ -2069,7 +2069,8 @@ function capitalGun(ship, sim, dt) {
 function turret(ship, sim, dt, turnOf = null) {
   const { host, up, cone } = ship.mount;
   if (host.battle) turretQuarry(ship, sim, dt);
-  else if (host === sim.boss || host === sim.crescent) pickGunMark(ship, host, sim, dt, (f) => inSights(ship, f.position));
+  else if (host === sim.boss) pickGunMark(ship, host, sim, dt, (f) => inSights(ship, f.position));
+  else if (host === sim.crescent) pickGunMark(ship, host, sim, dt, (f) => inSights(ship, f.position) && shipHit(host, pivotPoint(ship, 0, _a), f.position, GRAZE, 1) === null); // past its own horns too
   const t = goesFor(ship, sim);
   if (!t) return HOLD; // your side's with no quarry: nothing it may aim at (see visible)
   if (!sights(ship, sim, up, TURRET_RANGE, cone, t) || track(ship, sim, dt, t, turnOf?.(ship.ai.quarry ?? sim.player)) >= ON_AIM) return HOLD;

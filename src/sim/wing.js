@@ -814,6 +814,7 @@ export const createDodge = (pace = 1, ways = DODGE) => ({ lined: 0, left: 0, res
 function linedUpBy(w, sim) {
   const p = sim.player;
   if (!(w.wing && w.side === p.side)) return p.alive && p.target === w && p.leadAngle <= w.flying.dodge.ways.cone ? p : null;
+  if (sim.crescent?.alive && warned(sim.crescent, w, sim.time)) return sim.crescent;
   for (const e of sim.enemies) {
     if (!fair(e)) continue;
     if (warned(e, w, sim.time)) return e;

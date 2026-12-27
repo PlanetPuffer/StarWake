@@ -3,7 +3,7 @@
 // the hull's lids and scales lift one after another over red light as a wreck goes aft; and a gate of four petals between
 // the engines opens on a raider awake. It is a warship's design, as gen/warships' are (render/warship.js draws it).
 // Drawn in the ship kit's units, UNIT of the world's to one; forward -z, up +y.
-import { AHEAD, LOOK, block, brick, burns, faces, hash, horn, house, lames, lerp, solid, spitter, tile, winch } from './crescentkit.js';
+import { AHEAD, LOOK, block, brick, burns, faces, hash, horn, house, lames, lerp, solid, SPITTER, spitter, thorn, tile, winch } from './crescentkit.js';
 import { face, torn } from './fittings.js';
 
 export const UNIT = 21;
@@ -46,7 +46,13 @@ const BAYS = FRAMES.slice(0, -1).map((z, i) => [z + RIB, FRAMES[i + 1] - RIB]);
 /** The gate: its hinges' distance from the middle, where they stand, how long its petals are, and how far they swing. */
 const GATE = { half: 1.04, z: 8.05, long: 1.5, swing: 1.8 };
 const ENGINES = [[2.5, 1.95, 0.6], [2.85, -1.75, 0.68]], MOUTH = 7.8;
-const SPITS = SIDES.map((y) => [[0, y * (hullAt(6.75)[1] + 0.02), 6.75], [0, y, 0]]);
+/** Its spitters: over and under the stern, and one on each flank of each horn, between its two winches. */
+const FLANK = 44, SPIT = 0.55;
+const SPITS = [...SIDES.map((y) => [[0, y * (hullAt(6.75)[1] + 0.06), 6.75], [0, y, 0]]),
+  ...SIDES.flatMap((y) => SIDES.map((x) => [on(y * FLANK, 0.1, x * (curve(y * FLANK)[2][0] + 0.2)), [x, 0, 0]]))];
+/** The thorns of each horn, upper and lower, root to tip: where each grows on the inner edge, as angles; clear of its winches. */
+const THORN_AT = [[38, 41.5, 45, 48.5, 65, 70, 75, 80, 85], [-38, -41.5, -45, -48.5, -62.5, -66.5, -70.5, -74.5, -78.5]], THORN = 1.05;
+const inward = (a) => [0, -Math.sin(a * DEG), -Math.cos(a * DEG)];
 
 /** The armour over the passage (`y` 1) or under it (-1), at `z`: its outside from the right sill over the ridge, then its inside back. */
 function shell(z, y) {
@@ -101,6 +107,16 @@ function horns(k) {
       const x = s * (curve(a)[2][0] + 0.02);
       faces(k, [[on(a - 0.7, 0.1, x + s * 0.09), on(a + 0.7, 0.1, x + s * 0.09), on(a + 0.7, -0.05, x + s * 0.09), on(a - 0.7, -0.05, x + s * 0.09)]].map((q) => (s > 0 ? q.toReversed() : q)), 'vein');
     }
+  });
+}
+
+/** Horn `n`'s thorns: they light one after another from the root out, are gone as they are thrown, and grow out of the edge again as it opens. */
+function thorns(k, rig, n) {
+  const name = `thorns-${n + 1}`, list = THORN_AT[n];
+  list.forEach((a, i) => {
+    const way = inward(a), at = on(a, inner(a) + 0.05), sunk = at.map((v, j) => v - way[j] * THORN);
+    block(k, [on(a - 0.9, inner(a) + 0.1, -0.3), on(a + 0.9, inner(a) + 0.1, -0.3), on(a + 0.9, inner(a) + 0.1, 0.3), on(a - 0.9, inner(a) + 0.1, 0.3)], [on(a - 0.6, inner(a) - 0.2, -0.2), on(a + 0.6, inner(a) - 0.2, -0.2), on(a + 0.6, inner(a) - 0.2, 0.2), on(a - 0.6, inner(a) - 0.2, 0.2)], 'patch');
+    rig.act(name, { how: 'round', way: way.map((v) => v * THORN), delay: i / list.length }, () => thorn(k, sunk, way, THORN));
   });
 }
 
@@ -203,7 +219,8 @@ function* draw(k, rig) {
   yield;
   house(k, [0, hullAt(4.9)[1], 4.95], 0.5);
   WINCHES.forEach(([at, n], i) => winch(k, rig, `winch-${i + 1}`, at, n, 0.62));
-  SPITS.forEach(([at, n], i) => spitter(k, rig, `spit-${i + 1}`, at, n, 0.55));
+  SPITS.forEach(([at, n], i) => spitter(k, rig, `spit-${i + 1}`, at, n, SPIT));
+  THORN_AT.forEach((_, n) => thorns(k, rig, n));
 }
 
 // ---------- what the game would read ----------
@@ -212,13 +229,15 @@ const part = (kind, r, wound) => ([at, n], i) => ({ name: `${kind}-${i + 1}`, ki
 const gear = (name, at, n, size, wound = null) => ({ name, kind: 'gear', at: world(at), normal: n, size: world(size), wound });
 const ASTERN = [0, 0, 1];
 
-/** Its design. Fittings: `winch-1` to `-4` from the top down, `spit-1` over and `-2` under, `cradle`, `passage-1` to `-4` from the bow aft, `gate`. */
+/** Its design. Fittings: `winch-1` to `-4` from the top down, `spit-1` over the stern and `-2` under it, `-3` and `-4` on the
+ * upper horn's flanks (right, left) and `-5` and `-6` on the lower's, `thorns-1` the upper horn's and `-2` the lower's, `cradle`, `passage-1` to `-4` from the bow aft, `gate`. */
 export const CRESCENT = {
   id: 'crescent', name: 'Crescent', unit: UNIT, length: 17.2 * UNIT, scars: [], look: LOOK, draw,
   fittings: [
-    ...WINCHES.map(part('winch', 0.62, [13, 26, 110])), ...SPITS.map(part('spit', 0.55, [8, 26, 0])),
+    ...WINCHES.map(part('winch', 0.62, [13, 26, 110])), ...SPITS.map(part('spit', SPIT, [8, 26, 0])),
     gear('cradle', [0, 0, -2], AHEAD, [1.6, 1.65]), ...BAYS.map(([a, b], i) => gear(`passage-${i + 1}`, [0, 0, (a + b) / 2], [1, 0, 0], [(b - a) / 2, BORE.sill])),
     gear('gate', [0, 0, GATE.z + 0.2], ASTERN, [1.1, 1.1], burns(UNIT, [0, 0, GATE.z], ASTERN, 27, 30, 150)),
+    ...THORN_AT.map((list, i) => gear(`thorns-${i + 1}`, on(list[4], inner(list[4])), inward(list[4]), [0.5, 0.5])),
     ...SIDES.map((y, i) => ({ name: `break-${i + 1}`, kind: 'break', at: world(on(y * BREAK, 0)), normal: [0, y, 0], size: world([1.8, 1.8]), wound: burns(UNIT, on(y * BREAK, 0.4), [0, y, 0], 30, 40, 200) })),
   ],
   // It breaks in three: the upper horn, the lower, and the hull with all that is in it.
@@ -230,6 +249,10 @@ export const CRESCENT = {
 };
 /** How its pieces drift apart, as gen/cruiserplan.js has it: units a second, radians a second. */
 export const DRIFT = [{ way: [1.5, 9.5, -5], spin: [-0.05, 0.02, 0.03] }, { way: [-1.5, -9.5, -5], spin: [0.055, -0.02, 0.03] }, { way: [0, 1, 5], spin: [0.012, 0.02, -0.03] }];
+/** A spitter as it is aimed, in the world's units: how high over its foot its barrel turns, and how far out its mouth is. */
+export const SPIT_GUN = Object.freeze({ hinge: SPITTER.hinge * SPIT * UNIT, mouth: SPITTER.mouth * SPIT * UNIT });
+/** Where each horn's thorns leave it, upper and lower, root to tip, in the world's units: their points. */
+export const THORNS = THORN_AT.map((list) => list.map((a) => world(on(a, inner(a) + 0.05 - THORN))));
 /** In its drawing's units: the mouth of each winch, where its line leaves it; the middle of a wreck held in the cradle; and where a raider is clear of the gate's petals. */
 export const MOUTHS = WINCHES.map(([at, n]) => at.map((v, i) => v + n[i] * 0.88)), HELD = [0, 0, -1.9], CLEAR_Z = 11;
 const ramp = (v, a, b) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
