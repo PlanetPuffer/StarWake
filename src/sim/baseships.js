@@ -20,7 +20,7 @@ export const BASE_SHIP_FIRE = 0.25;
  * you have hit (baseguns.js baseFire); eight ships doing so as well would leave you little of the force.
  */
 export const SHIP_ON_FORCE = 0.01;
-/** How much hull they have, of a wingman's of their kind: the attack wears them down, so that they come home to be mended, and those that wait have their turn. */
+/** How much hull those bought have, of a wingman's of their kind (the Beacon's have all of it): the attack wears them down, so that they come home to be mended, and those that wait have their turn. */
 export const BASE_SHIP_HULL = 0.6;
 /** Every third of them never goes further than this from the tower. */
 export const KEEPS = 500;
@@ -51,6 +51,7 @@ const BETWEEN = 1.2;            // s at least between two that set out
 const TURNS_IN = 60, OVER_IT = 34; // how near a ship coming home is to the places of HOME_LINE as it goes on from them
 const TURN = 3;                 // rad/s at most, on its way
 const WELDS = 0.6;              // s between two sprays of sparks off one that is mended at its berth
+const LANDS = 15;              // s before one that set out is down on the strip that another may still begin to land on it: that takes about 13
 const CLEARS = 4;               // s after one is down on the strip for its run that it is off it
 /** What it makes for home by, as an ally does for a capital's bay (wing.js dockControls): a home that stands still. */
 const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) });
@@ -177,7 +178,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     let up = 0, waits = false; // …whether one that comes home waits for the strip: they and those that set out take turns on it
     now += dt;
     for (const o of own) if (flies(o)) up++;
-    const goes = !over && turn.length > 0 && up < UP_MOST, busy = last !== null && now < last.set + last.out.down + CLEARS; // …and whether one that set out is still to be off it
+    const goes = !over && turn.length > 0 && up < UP_MOST, down = last === null ? -Infinity : last.set + last.out.down, busy = now > down - LANDS && now < down + CLEARS; // …and whether one that set out has it, or soon will
     for (const o of own) {
       if (o.w && !o.w.alive) lose(o);
       if (o.at === 'bay' && bay() === 0) lose(o);

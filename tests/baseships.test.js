@@ -265,16 +265,20 @@ test('one takes off between two that land: with many hurt at once the strip is s
   while (free(sim).length < UP_MOST) fly(sim, 1);
   const first = new Set(upNow(sim));
   for (const w of first) w.dmg.hull = 0.3 * w.dmg.hullMax;
-  let landed = 0, went = 0, most = 0, since = 0;
+  let landed = 0, went = 0, most = 0, since = 0, last = 0, t = 0, near = Infinity;
   const seen = new Set();
   fly(sim, 300, () => {
+    t += 1 / 60;
+    for (const w of first) if (w.taxi) for (const o of upNow(sim)) if (o !== w && o.taxi) near = Math.min(near, o.flight.position.distanceTo(w.flight.position));
     for (const w of upNow(sim)) if (!first.has(w) && !seen.has(w)) { seen.add(w); went++; since = 0; }
     const down = [...first].filter((w) => !w.alive).length;
-    if (down > landed) { since += down - landed; landed = down; }
+    if (down > landed) { since += down - landed; landed = down; last = t; }
     most = Math.max(most, since);
   });
   assert.equal(landed, 8, `all eight came down: ${landed}`);
   assert.ok(went >= 8 && most <= 2, `${went} went up, never more than ${most} down before the next`);
+  assert.ok(last < 210, `the last was in after ${Math.round(last)} s: an empty strip is not kept for one still over the town`);
+  assert.ok(near > 9, `two of them ${near.toFixed(1)} apart on their way`);
 });
 
 test('the base held, nothing of it breaks any more: none of its ships is lost, whatever still flies there', () => {

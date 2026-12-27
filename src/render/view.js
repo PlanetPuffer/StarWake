@@ -277,8 +277,7 @@ export function* buildView(sim, gfx, base = null) {
       redrawing = base.showing(broken.filter((at) => placeOf(at) !== 'ship').reduce(breakAt, base.state)); // (a ship shot down is not at its berth)
       drawnBroken = broken.length;
     }
-    if (redrawing) {
-      if (!redrawing.next().done) return;
+    if (redrawing?.next().done) {
       redrawing = null;
       parked = -1;
     }
