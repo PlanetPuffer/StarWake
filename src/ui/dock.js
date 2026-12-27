@@ -354,11 +354,12 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const id = tab === 'shop' ? viewed : flown;
     const ship = shipStats(progress, id);
     const loadout = id === flown ? draft : armedLoadout(progress, loadouts[id] ?? null, id);
-    const key = JSON.stringify(['ship', ship.id, ship.seed, ship.side, ship.perks.dress, ship.turrets?.count, ship.rack?.count, loadout]); // the side and a Colonel's dress are its paint, Twin mounts its sponsons, Fourth slot the knot on its tail
+    const guns = relicFitted(progress) === 'twoguns';
+    const key = JSON.stringify(['ship', ship.id, ship.seed, ship.side, ship.perks.dress, ship.turrets?.count, ship.rack?.count, loadout, guns]); // the side and a Colonel's dress are its paint, Twin mounts its sponsons, Fourth slot the knot on its tail
     if (key === shownKey) return;
     shownKey = key;
     look = playerLook(ship, loadout);
-    preview.show(look.plan, look.palette);
+    preview.show(look.plan, look.palette, { guns });
   }
 
   /** The side whose look the chosen entry is staged in: its page's, where that side builds it (null for none). */

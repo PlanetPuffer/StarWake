@@ -1,7 +1,7 @@
 # Chapter 3: the standoff
 
 *(Owner, 27 December 2026, of its picture and film: "Yeah standoff mission is a yes.")* The mission is approved and built (see "Built" at
-the end); its relic, the two guns, is still a proposal. *(Owner, 27 December 2026, of the couriers: "I don't like chapter 3
+the end); its relic, the two guns, is built (step 3 below): the owner picked look A. *(Owner, 27 December 2026, of the couriers: "I don't like chapter 3
 at all not gonna lie. Can't imagine how it will be designed.")* It takes the place of "The split"'s sector in
 `2026-12-23-starwake-story-design.md` and of the two couriers in `2026-12-23-starwake-story-words.md`. Its film, of the game itself:
 `npm run film -- standoff <out>` (59 s).
@@ -81,53 +81,56 @@ ours". (The crew list that the last watch reads to the ship, in chapters 4 and 5
   lines. No new model. The two old wrecks and the second courier fall away.
 
 ## Open, for the owner
-1. **If it is lost:** the card comes again later (my pick, and built so), or the run ends. 2. **Its relic:** the two guns, below. Which look?
+1. **If it is lost:** the card comes again later (my pick, and built so), or the run ends. 2. ~~Its relic~~: answered, look A of the two guns.
 
-## The relic: the two guns (a proposal)
+## The relic: the two guns
 *(Owner, 27 December 2026: "Yeah we can try the two guns, but I feel they would be expensive to have designed ontop of existing
 ships we have no?")* So nothing goes on any hull. They are **two small guns that fly beside you**, a gift from each warship you
-saved: one model each, for every ship. Pictures: `docs/mockups/twoguns/twoguns.jpg`
-(`npm run round -- docs/mockups/twoguns/design.js <out>`).
+saved: one model each, for every ship. *(Owner, the same day, of three looks: "The two guns I choose A. Make sure that is properly reacts to
+leans, turns, shots, boosts. Make sure there are some animations here and there so it's not a boring attachment. Also placed well for the drone
+ability too.")* The picture he chose from: `docs/mockups/twoguns/twoguns.jpg`.
 
-**The look.** A (my pick), **one gun split into two halves**: the cut faces lie open to you with the charge burning inside. On a
-landing or a jump the halves join and ride behind you as one gun. B, the warships' own great guns made small: the least drawing, but
-the heaviest look. C, guns round a burning heart: the brightest from your seat, and the least like guns.
+**The look: one great gun, split in two.** Each half is a tall bow with its gun on the side towards you, one plainly Compact (white and blue,
+curves), one plainly Hegemony (dark and orange, slabs), with its own engine. To land, to jump and in the hangar the halves join into one ring.
 
-**Where they fly.** 1.3 past the wing tip on each side, 0.7 back, a little low: the ship's width is the only number that differs.
-The Switchblade counts as wide as it is open, so its blades never reach them. They ease onto their place, so they swing a little
-late as you turn. Nothing they do stands between you and the crosshair.
+**How they fly** (`src/sim/twoguns.js`). Each hangs on springs, in your ship's own frame, solved exactly for any step, so the swing is the same at any frame rate.
 
-**Firing.** By themselves, at your target while you fire at it, led, within your gun's reach and 450 at most: one shot a second
-each, in turn. The barrel kicks back. They never pick a target of their own, and nothing you do needs a key.
+| You | They |
+|---|---|
+| Lean | Come after you late, are thrown out by it and bank with you, and swing back past their place |
+| Turn | The outer one runs wide and falls back, the inner one tucks in close |
+| Fire | The one that fires kicks back, its jaws open, light runs along its coils and its breech glows; then it settles |
+| Boost | Fold, close in on your sides and stream 3 further back; out again as you let go |
+| Leave them alone | Drift each in its own time; look themselves over in turn, breech open, every 11 s; point where you steer |
+| Meet somebody | Open while an enemy is within 420; the one on that side turns its head to whoever comes within 170 |
+| End a fight | Roll once round, one after the other, and fold |
+| Launch, land, jump | One gun over your tail; they part a second after you have the stick |
 
-**The blast.** A gun's hit marks an enemy in its colour for 3 seconds. A hit by the other gun in that time sets off a blast of blue
-and orange, 20 wide each way, on it and whoever is near. One blast in 4 seconds at most. It never hurts you, your squad, or a ship
+**Where they fly** (`src/gen/shipkit/gunberth.js`). Worked out from the ship as drawn, with its guns and secondaries, in every way its parts stand, and not
+from a table: just past its widest part, low enough and far enough back to be out of a cone round your aim, and clear of the wingman
+drone's station with the room it strays. The Switchblade has two places, wide while its blades are open and close as they fold.
+
+**Firing.** By themselves, while you fire: at your target, led, within your gun's reach and 450 at most, else where your own guns meet; one shot a
+second each, in turn. They never pick a target of their own, and nothing you do needs a key.
+
+**The blast.** A gun's hit marks an enemy in its colour for 3 seconds. A hit by the other gun in that time sets off a blast: half rings of
+blue and orange, wound round each other as they grow, 20 across, on it and whoever is near. One blast in 4 seconds at most. It never hurts you, your squad, or a ship
 that is not your enemy. A boss's shut parts and armour stop it as they stop any blast.
 
-**How strong.** The target: **about a tenth more harm done by an average pilot, blast included**, most of it from the blast. First
-numbers, as shares of what your main gun would do in a second if every shot hit: a shot 1 in 100, a blast 1 in 10. With level 5 Pulse
-blasters (192 a second) that is 2 a shot and 19 a blast; the wingman drone's shot is 8, three a second. This guesses that an average pilot
-lands 4 shots in 10, which was not measured. **It breaks one rule of the story's design: a relic "adds no power", so the difficulty limits
-do not see it.** They must be run with the guns on, at early and late sectors.
+**How strong.** The target: about a tenth more harm done by an average pilot, blast included, most of it from the blast. What that took is measured, below.
+**It breaks one rule of the story's design, that a relic "adds no power"**, as the wreck drones do: the difficulty limits fly with none fitted.
 
 | Beside | What they do |
 |---|---|
 | The wingman drone | Both fly. It keeps its place, 7 right, 3 up and 6 back; on the Starwake that is inside their gap. Its hits mark nothing |
 | The Shepherd's or a brood's pack | They join no pack and take no orders from its perks. The pack circles 25 to 35 out, well past them |
-| A swarm | Nothing special: the blast takes those near the one you shoot, and its 4 seconds keep it from clearing the wall for you |
+| The wreck drones, and the living hull's menders | Never out together: one relic is fitted at a time, and the living hull comes before this one is yours |
+| A barrier, point defence, the squad's beams | The barrier stands 26 ahead of your nose, well past their muzzles; the others start at your hull or your mates' and hit only enemies |
+| A swarm | Its command drones alone take a mark; the blast on one takes the drones near it |
 | A planet | They fly and fire as in space, at ground targets too, and rise over ground that their side of the ship would dip them into |
-| The Nightjar's cloak, or the module's | They fade with you and hold fire: a shot would give you away. The same in smoke or a storm if you hold fire |
-| A landing or a jump | They stop firing, join and tuck in behind; out again as you have the stick back |
+| The Nightjar's cloak, or the module's | They fade with you and hold fire: a shot would give you away |
 
 **They cannot be hit**, as the wingman drone cannot, and block no shot. No enemy aims at them. When you are shot down they go out with you.
-
-**Shared with the wingman drone:** its keeping station and its led shot (`stepDrone`, made a function that takes a place, a target and
-numbers, so there is one of it and not three), and the view's turning, flame and halo (`render/drone.js`). The blast is the world's
-`blast`, as flak's. New: the marks, the joining, the two drawings, the blast's colours. About 350 lines, small.
-
-**Cost on High.** 3,600 triangles and 10 draws for the pair (each a hull, a flame and three soft glows), on a frame that draws the fight at 8 to 10
-ms: too little to time apart from noise, by the count. Far off, 2,200. **Not timed**, nor the blast, whose sparks come out of the
-effects' own pool and add no draw.
 
 ## Doubts
 - To a ship dead ahead, four of the Meridian's six great guns turn (and can fire), and eight of the Bastion's nine (six can fire). It reads well.
@@ -136,7 +139,7 @@ effects' own pool and add no draw.
 
 ## Built
 ### Step 1: the sector (branch `story-standoff`)
-`sim/standoff.js`, its lines in `sim/standofflines.js`, the heat in `render/gunheat.js`. The chapter is still switched off (`voyage.js`
+`sim/standoff.js`, its lines in `sim/standofflines.js`, the heat in `render/gunheat.js`. The chapter was switched off till step 3 (`voyage.js`
 CHAPTERS_OUT); Tab + O reaches the sector after the living hull. Its numbers were set again in step 2, below.
 
 - **The ships** are the game's own two, armed and held (`holding`), so their guns train on each other by the fleet battle's own
@@ -199,3 +202,17 @@ three mates. By main gun (Wayfarer, sector 7, 40 each): pulse 19 / 6, scatter 15
 **Where it misses what was asked** (average 14 to 17, weak 7 to 10): alone, an average pilot wins a little over 17; a weak one wins 3 to 6 in
 the Mattock, Switchblade and Tendership, 6 in the Gunship at sector 12, and 16 or 17 in the Shepherd, whose pack does the work.
 Easier for the first three is easier still for average pilots. Hardly anyone is shot down now (3 of 3,200 alone).
+
+### Step 3: the relic, the two guns, and the chapter switched on (branch `two-guns`)
+How they fly and fire in `sim/twoguns.js`, where in `gen/shipkit/gunberth.js`, their shape in `gen/shipkit/twoguns.js` and `gunparts.js`, their view in
+`render/twoguns.js`. `CHAPTERS_OUT` is 3: nothing else of the chapter was waiting.
+
+- **Their strength**, as shares of what your main gun does in a second if every shot lands: a shot 0.005, the blast 0.045, half the first guess: led and never
+  shaking, they land far more of their shots than an average pilot. Of all the harm done in the first 150 s of a fight (24 fights, sectors 5, 9 and 14)
+  they do about 10 in 100 with the average pilot and pulse blasters, 6 of them the blast's, and 8 in 100 with the good one. By weapon, from 5 (needle gun) to 16 (rail gun).
+- **Whole runs from sector 4** (`storygifts.mjs --gifts none,guns`): the average pilot wins 101 of 181 sectors with them and 104 of 184 without, no more; the good one
+  304 of 351 against 250 of 302, a fifth more a run. A won fight is over sooner, 340 s for 610 with the average pilot: he spends minutes on the last small fast ship, which the guns do not miss.
+- **Beside a ship** (`tests/twoguns.test.js`, all eleven, at every way they stand): never nearer than 0.1 to the hull or to each other, clear of the drone, and never inside 9 degrees of your aim.
+- **A fault mended in every ship's hull shader:** an engine's fire flashed for one frame, very bright, where a triangle was seen as a sliver (its shade read from outside its bounds). The
+  warships', the cruisers' and the swarm's have the same sum and are not mended (`docs/backlog.md`).
+- **Cost on High:** 5 draws. A fight with them firing 5.6 ms a frame, 5.5 without.
