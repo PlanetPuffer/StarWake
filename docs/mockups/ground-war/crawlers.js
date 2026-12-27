@@ -3,7 +3,7 @@
 // its guns on rings sunk in the armour. No mast. Lengths are the game's; -z is the front.
 import { VEHICLE_PAINTS } from '../../../src/gen/palettes.js';
 import { slab } from '../../../src/gen/shipkit/groundparts.js';
-import { bench, lifts, posed, yaws } from '../../../src/gen/shipkit/vehicleparts.js';
+import { bench, posed, yaws } from '../../../src/gen/shipkit/vehicleparts.js';
 import { fan, folded, sternSlot } from './compact.js';
 import { flares } from './vehicles.js';
 
@@ -17,7 +17,7 @@ function shoe(b, W, L, z0 = 0, bow = 0.42) {
   for (const q of [-0.5, -0.04, 0.42, 0.84]) { b.box([W * 0.5, 1.4, L * 0.26], [W * 0.44, 0.6, z0 + q * L], { paint: 'dark', cut: 0.4, both: true }); b.bl([W * 0.42, 0.5, L * 0.2], [W * 0.44, -0.2, z0 + q * L], { paint: 'vein' }); }
 }
 /** A twin gun on a ring sunk in the deck at (z, y), `u` big: a low wedge of a house, two broad square rails with the charge between, ends cut square. Turret `n` turns it. */
-function great(b, z, y, u, name, n) {
+function great(b, z, y, u, name, n, way = 1) {
   const { drum, move, plate, box, bl, rod } = b;
   drum([0, 0], [[y - 1.2, 7.4 * u, 7.4 * u, 'dark'], [y + 0.5 * u, 7.0 * u, 7.0 * u, 'patch'], [y + 0.5 * u, 6.0 * u, 6.0 * u, 'lamp'], [y + 0.3 * u, 5.8 * u, 5.8 * u, 'dark'], [y + 0.3 * u, 0.001, 0.001, 'dark']], { seg: 26, both: false, stand: [0, z] });
   drum([0, 0], [[y + 0.36 * u, 4.4 * u, 4.4 * u, 'metal'], [y + 0.5 * u, 4.2 * u, 4.2 * u, 'soot'], [y + 0.5 * u, 0.001, 0.001, 'soot']], { seg: 16, both: false, stand: [0, z] }); // the well it leaves
@@ -25,7 +25,7 @@ function great(b, z, y, u, name, n) {
     const h = folded(b, { W: 5.7 * u, L: 7 * u, z0: z + 0.6 * u, under: y + 0.4 * u, top: y + 4.2 * u, rows: [[-1, 0.62, 0.34], [-0.62, 0.86, 0.86], [-0.2, 1, 1], [0.6, 0.96, 1], [1, 0.72, 0.7]] });
     plate(h, [z - 4.2 * u, z - 0.6 * u], [0.08, 1.9], { rise: 0.24 * u, both: true, slant: 0.6 }); plate(h, [z - 0.2 * u, z + 2.6 * u], [0.08, 1.9], { rise: 0.24 * u, both: true, paint: 'patch' }); plate(h, [z + 3.2 * u, z + 4.4 * u], [-2.9, 2.9], { rise: 0.3 * u, paint: 'accent' });
     box([1.4 * u, 1.0 * u, 2 * u], [3 * u, y + 4.5 * u, z + 0.6 * u], { cut: 0.2 * u, paint: 'dark' }); bl([1.0 * u, 0.5 * u, 0.2 * u], [3 * u, y + 4.6 * u, z - 0.5 * u], { paint: 'lamp' });
-    move([0, y + 2.3 * u, z - 5 * u], lifts(n, 1.2), () => {
+    move([0, y + 2.3 * u, z - 5 * u], posed((turn, slide, st) => { turn[0] = way * st.turrets[n].pitch; slide[2] = way * 1.2 * st.turrets[n].kick; }), () => {
       const Y = y + 2.3 * u; box([8.4 * u, 2.6 * u, 2.2 * u], [0, Y, z - 6 * u], { both: false, paint: 'dark', cut: 0.5 * u });
       for (const x of [1.4, 3.0]) box([0.9 * u, 1.9 * u, 13 * u], [x * u, Y, z - 13 * u], { cut: 0.24 * u, both: true, paint: x > 2 ? 'body' : 'patch' });
       bl([0.8 * u, 0.9 * u, 12 * u], [2.2 * u, Y + 0.1 * u, z - 12.8 * u], { paint: 'vein' }); for (const q of [-9, -13, -17]) box([3.3 * u, 2.4 * u, 1.2 * u], [2.2 * u, Y, z + q * u], { paint: q === -17 ? 'accent' : 'dark', cut: 0.3 * u, both: true });
@@ -66,7 +66,7 @@ function citadel(k) {
   bow(b, 8, 6, -L + 0.4); b.plate(h, [-L * 0.74, -L * 0.68], [-2.96, 2.96], { rise: 0.6, paint: 'accent' });
   for (const [x, z, r] of [[13, 24, 6.2], [12.8, -15.6, 4.4]]) fan(b, x, z, r, D * 0.98, 2.1);
   great(b, -19, D, 0.95, 'flak', 0); step(b, { W: 15.4, L: 15.4, z0: 5, y: D, h: 5, panels: [[-0.3, 9], [0.42, 9]], bow: 0.8 }); step(b, { W: 11.4, L: 11, z0: 6, y: D + 5, h: 4, glass: 1.5, panels: [[0.1, 8]], bow: 0.7 }); step(b, { W: 8, L: 7, z0: 7, y: D + 9, h: 2.8, glass: 1.1, bow: 0.8 }); blade(b, 4.4, D + 11.2, 9, 2.4, 5.6);
-  k.turned(([x, y, z]) => [-x, y, 54 - z], () => great(bench(k), 25, D + 1.1, 0.7, 'flak-aft', 1)); quick(b, 9.4, D + 4.6, -6, 1.0); b.box([1.2, 1.6, 8], [17.2, D - 1.2, 4.4], { paint: 'soot', cut: 0.2, both: true }); b.move([17.4, D - 0.5, 4.4], posed(() => {}), () => flares(b, [17.4, D - 0.5, 4.4], 1.35), { far: true, name: 'flares' }); sternSlot(b, W * 1.1, 6, L + 0.1, 2.6);
+  k.turned(([x, y, z]) => [-x, y, 54 - z], () => great(bench(k), 25, D, 0.7, 'flak-aft', 1, -1)); quick(b, 9.4, D + 4.6, -6, 1.0); b.box([1.2, 1.6, 8], [17.2, D - 1.2, 4.4], { paint: 'soot', cut: 0.2, both: true }); b.move([17.4, D - 0.5, 4.4], posed(() => {}), () => flares(b, [17.4, D - 0.5, 4.4], 1.35), { far: true, name: 'flares' }); sternSlot(b, W * 1.1, 6, L + 0.1, 2.6);
 }
 /** What can be shot off it and how much each takes (section 7c); its left ones are `-left`. */
 export const PARTS = Object.freeze({ flares: 120, quick: 90, flak: 100, 'flak-aft': 100 });

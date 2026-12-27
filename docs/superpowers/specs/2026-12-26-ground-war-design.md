@@ -431,7 +431,7 @@ From high up it hardly hinders you, and it moves the battle: your army cannot sh
 
 - **The Hegemony's**: 63 long, on six track pods behind a plough, a bridge with its sensors laid back against it as four dark slabs, one twin flak turret.
 - **The Compact's, the Citadel** (`crawlers.js`, `crawler-2.jpg`): 84 long, near five of its tanks. The navy's own hull, low and folded on four lift fans, and on its middle a keep in three steps, sloped, with dark panels of sensors let into its faces. A flak turret before the keep and one behind it, a quick gun on either shoulder, a flare rack on either flank.
-  Neither has a mast. What can be shot off are parts of their own in the model already. *(For its PR: the turret behind cuts 2 into the deck at its lowest, and the hull is a shade too dark under a night sky.)*
+  Neither has a mast. What can be shot off are parts of their own in the model already. *(For its PR: the hull is a shade too dark under a night sky.)*
 
 It drives in with the first squads and stands **behind its side's last place, off the lanes**: theirs 150 behind place 5, yours 150 behind place 1 (in a siege, beside the town). It is **a fight of its own, a choice, never needed**: it and its guard count for no place, not for "army spent", and not among the vehicles that hold back the next squad.
 
@@ -473,7 +473,7 @@ It drives in with the first squads and stands **behind its side's last place, of
 | One finished walker, asleep | kneeling between the halls, its lamps out |
 
 - **Low flying pays.** While the radar stands, whoever is over 60 above the ground within 900 is seen: every gun is laid on them, and the flak tanks come to that side. Under 60 only guns within 200 see you.
-  Break the radar and the ring fires on its own sight, as far as 350. *(Proposal: a new rule for this place alone. A radar elsewhere only steadies guns and calls fliers sooner.)*
+  Break the radar and the ring fires on its own sight, as far as 350, at whoever is over 60; under it, still 200. *(Proposal: a new rule for this place alone. A radar elsewhere only steadies guns and calls fliers sooner.)*
 - **The walker sleeps until the yard has had enough.** Each building broken is one step, your first hit on the walker one (the rest none), each full minute since the first shot one. At one its lamps come on; at two a horn
   sounds and steam stands about its legs; **at three it gets up**, which takes 8 seconds.
 - **Asleep, its core is open** and its knees are not needed: they are servicing it. So a pilot who goes for it at once can do much of the fight before it stands, with the whole ring firing. Up, it is
@@ -488,29 +488,32 @@ It drives in with the first squads and stands **behind its side's last place, of
 | A hall, a crane, the cradle: under steel shutters while the ring holds, as a siege's four are (section 5c) | 40% until two guns of the ring are gone, 70% until four are, then all of it. From sector 10 the ring has six, and the same counts hold |
 | The cradle, beside that: its four arms are held by the halls and the cranes | 10% with all four standing, 20% with one gone, 35% with two, 60% with three, all with four |
 
-- **The guns cover one another.** Shoot at one and its two neighbours fire at you too, wherever you fly; the far side of the ring does not. So the ring is thinned from any point of it, three guns at you, then two, then one, and in the middle of it all five have you.
+- **What you hit gives you away**, at any height, for 8 seconds after your last hit on it, to every gun within 350 that it wakes: **a hall, a crane, the cradle or the sleeping walker wakes the whole ring**; a gun wakes itself and its two neighbours, the far side of the ring stays asleep. So low flying pays on the way in and while you thin the ring from any point of it, and does not hide who is at work in the middle.
+  You see and hear it: the yard's lamps go red and a siren climbs while the ring is awake, and they go back to white as it loses you. Once in the comms: "They've lit us up! Every gun in the ring has us." The radar and the fuel wake nobody.
 - **You see it.** Each gun that goes puts out a line of lamps from it to the halls; at the second and the fourth a row of shutters drops off. An arm of the cradle swings away as its hall or crane falls, and the walker in it sags. The comms, once each: "Those shutters are holding. Thin the guns out." "Two arms off that cradle. It's open enough to hurt."
 
-**Worked out, not flown** (as in 5c: hull grown by the sector, a gun at level 3 at sector 6 and level 4 at 8 with seekers, on the target 6 seconds in 10, nobody dodging). *Gun-seconds* are the seconds each gun of the ring has you in reach, added up: half of the five on the way in, all that are left in the middle, three at the most while you go round the ring.
+**Worked out, not flown** (`node tests/tools/yardpaper.mjs`; as in 5c: hull grown by the sector, a gun at level 3 at sector 6 and level 4 at 8 with seekers, on the target 6 seconds in 10, nobody dodging). *Gun-seconds* are the seconds each living gun of the ring sees you by the rules above, added up, from where you are at each moment. Low is under 60, high over it.
 
-| Seconds; gun-seconds | Interceptor, sector 6 | Interceptor, 8 | Mattock, 6 | Mattock, 8 |
+| Seconds; gun-seconds low, high | Interceptor, sector 6 | Interceptor, 8 | Mattock, 6 | Mattock, 8 |
 |---|---|---|---|---|
-| Before: straight at the four | 32; 144 | 28; 122 | 30; 124 | 26; 104 |
-| Straight at the four, then the cradle | 115; 560 | 98; 475 | 103; 489 | 87; 409 |
-| Only the cradle, nothing else | 281; 1,388 | 236; 1,166 | 246; 1,203 | 205; 996 |
-| Two guns, the four, the cradle | 84; 250 | 74; 219 | 81; 238 | 72; 209 |
-| **Four guns, the four, the cradle** | **80; 127** | **73; 119** | **83; 146** | **76; 139** |
-| The radar, low; four guns, the four, the cradle | 87; 147 | 79; 139 | 92; 172 | 84; 164 |
+| Straight at the four, then the cradle | 112; 385, 561 | 95; 325, 477 | 99; 342, 496 | 84; 281, 422 |
+| Two cranes, then the cradle | 110; 404, 550 | 92; 333, 460 | 96; 331, 480 | 81; 278, 403 |
+| Only the cradle, nothing else | 280; 1,057, 1,399 | 235; 886, 1,176 | 244; 908, 1,221 | 203; 748, 1,014 |
+| Two guns, the four, the cradle | 77; 152, 245 | 65; 127, 207 | 69; 129, 226 | 59; 104, 195 |
+| **Four guns, the four, the cradle** | **73; 51, 124** | **65; 47, 116** | **70; 55, 140** | **63; 49, 132** |
+| The radar, four guns, the four, the cradle | 77; 56, 81 | 67; 52, 76 | 71; 58, 93 | 63; 51, 87 |
 
-All of the table is flown under 60 up, where the radar does not see you. The same way flown high, the radar standing till it is broken, costs 180 to 230 gun-seconds in place of 140 to 170: **low, you meet about a quarter less fire**. Who flies low can leave the radar alone; who does not should break it first.
+- **A rush takes a third to a half longer than thinning the ring first, and meets six to seven times the fire low, three to four and a half times high**: three to five guns on you all the way, against one or two at the most. Low does not save it: a low rush still meets twice to three times what a pilot does who thins the ring high. Slower and riskier, and still a way.
+  Without the rule that a hit gives you away, a low rush came out at a fifth of a high one (`--off`: 122 against 561), which is why the rule is there.
+- **Height is a choice with a price.** Who thins the ring low meets less than half the fire of who does it high. Who flies high should break the radar first: a third less. Who flies low can leave it alone.
+- **The two ships** come out within 15 seconds of each other in every way but the cradle alone; the Mattock breaks a gun in one pass and is slow between them.
+- **The sleeping walker** is up before the cradle falls, whichever way you go: four buildings, or two and a minute, or three minutes.
+- Paper leaves out dodging, turning back in, the flak tanks and the walker. I reckon 65 to 80 seconds here are about two minutes flown; only flying it will tell.
 
-So **a rush takes 15 to 45% longer than thinning the ring, under three to four and a half times the fire**: slower and riskier, and still a way. The two ships come out within 10 seconds of each other: the Mattock breaks a gun in one pass and is slow round the ring. The sleeping walker is up after 50 to 70 of those seconds in either.
-Paper leaves out dodging, turning back in and the flak tanks, which is why 75 to 90 seconds here should be two minutes flown.
-
-**Its builder holds:** an average pilot who wins takes 2 to 3 minutes in the middle flight (if less, the hulls grow; no share goes under those above); a good one who goes straight for the four with the ring whole is lost, or out with under a quarter of the hull, in half the tries; who breaks two guns first wins at least 20 in 100 more often; the Mattock within 5 in 100 of the Interceptor.
+**Its builder holds:** an average pilot who wins takes 2 to 3 minutes in the middle flight (if less, the hulls grow; no share goes under those above); a good one who goes straight for the four with the ring whole is lost, or out with under a quarter of the hull, in half the tries, low or high *(a limit to build to, not a result: paper has no hits in it)*; who breaks two guns first wins at least 20 in 100 more often; the Mattock within 5 in 100 of the Interceptor.
 
 - **By the minute:** *0:00* "Walker yard. Stay under their radar." You come in along a dry valley at 40 up, cranes over the ridge with sparks falling from them. *0:20* the radar turns on its mast, two seconds of guns.
-  *0:40* the first flak gun on the rim, its neighbours swinging round. *1:00* the second; shutters drop off the halls. The first hall, its doors open, a leg lying in it; the fuel by it goes up. A horn. *1:30* a crane folds, an arm of the cradle swings off. "Sleeper's waking." *1:50* steam, a groan, it stands.
+  *0:40* the first flak gun on the rim, its neighbours swinging round. *1:00* the second; shutters drop off the halls. The first hall, its doors open, a leg lying in it; a siren, every lamp in the yard red; the fuel by it goes up. A horn. *1:30* a crane folds, an arm of the cradle swings off. "Sleeper's waking." *1:50* steam, a groan, it stands.
   *2:30* the cradle gives and the half-built walker comes down through it. You leave with a walker shelling your tail, or you do not leave yet.
 - **What a wrecked yard means later** *(Proposal)*: **the next ground battle against that navy has no walker of theirs**, in this run or a later one, and its card says so: `No walker: you broke their yard`.
   It must outlive the run: one run in two meets a battle, and few meet two, so "later in this run" would seldom come true. One mark for each navy on the save, spent by the next battle that would have had one.
@@ -589,7 +592,7 @@ In the middle of the screen only what is about to hit you: missiles, the walker'
 **Told in how to play:** one page in the field guide's planets part (`encounterpages.js`): "Two armies fight for five places. Break what holds a place and your side takes it. Your guns fire at what you hit. Left alone, you lose." and a page each for the bunker,
 the shield, the rockets, the arc gun and the crawler. The first battle of a save says the second and third sentences in the comms.
 
-**Sounds:** most are there (tank shell, mortar, flak, dropship, walker, dome). New: a low rumble of guns under the whole battle, louder near the line (one loop, two layers); engines that rise from the haze before a wave; a horn when a place falls, high for yours, low for theirs; the yard's horn
+**Sounds:** most are there (tank shell, mortar, flak, dropship, walker, dome). New: a low rumble of guns under the whole battle, louder near the line (one loop, two layers); engines that rise from the haze before a wave; a horn when a place falls, high for yours, low for theirs; the yard's horn, siren
 and hammering. No voices of soldiers.
 
 **What truly fights and what is only drawn.** Every vehicle, ship, stand and shot on the strip and over it is truly there. Scenery (section 3c) is drawn. No fight is worked out by sums, so nothing can differ from what you saw.
@@ -625,7 +628,7 @@ and hammering. No voices of soldiers.
 | Every stock ship with each first gun, good | 80 in 100 together, none under 50 |
 | Walker fought, average | wins it as often as `walkerbalance` asks, 5 in 100 fewer at the most |
 
-The yard has the siege rows' ships and guns, two orders (walker first, walker never), and high against low: a pilot who comes in under 60 loses at least a fifth less.
+The yard has the siege rows' ships and guns, two orders (walker first, walker never), and high against low: a pilot who thins the ring under 60 loses at least a third less than one who does it above.
 
 ## 11. Pilots of other colours
 
@@ -647,9 +650,9 @@ The yard has the siege rows' ships and guns, two orders (walker first, walker ne
 
 | | What ties it to the base | To do | PR |
 |---|---|---|---|
-| `vehicles.js`, `baseplan.js` | `openAt`, `middleOf`, `laneOf`, `stopShort`, `laneFor` read `WAYS`, `SPOTS`, `LOTS`, `FILL`, `TOWN_FOOT`, `brink`, `offWall`; `section`, `wayFrom`, `reroute`, `through` know its wall; `pick` and `JOBS` its tower, guns and buildings | driving, aiming, firing, queueing and boarding stay. The lanes and what there is to shoot at are handed in. Cairn's own part goes to `basevehicles.js`. A vehicle has a side, and may be yours | 1 |
+| `vehicles.js`, `baseplan.js` | `openAt`, `middleOf`, `laneOf`, `stopShort`, `laneFor` read `WAYS`, `SPOTS`, `LOTS`, `FILL`, `TOWN_FOOT`, `brink`, `offWall`; `section`, `wayFrom`, `reroute`, `through` know its wall; `pick` and `JOBS` its tower, guns and buildings | driving, aiming, firing, queueing and boarding stay. The lanes and what there is to shoot at are handed in. Cairn's own part goes to `basevehicles.js`. A vehicle has a side from PR 2 on, and may be yours | 1 |
 | `vehicles.js` `VEHICLES`, `shipkit/vehicles.js` | one row and one model a vehicle | a hull and a mount (section 7a): the three of today give the same rows and the same triangles | 1 |
-| `world.js` `vehicleArms` | its shots already carry their side (`firesFor`). `owner: 'enemy'` is right for your army too: it is how your base's guns fire, and `'player'` would credit you and mark what they hit | only the events: `friendly` and what the sounds and colours read, by the vehicle's side | 1 |
+| `world.js` `vehicleArms` | its shots already carry their side (`firesFor`). `owner: 'enemy'` is right for your army too: it is how your base's guns fire, and `'player'` would credit you and mark what they hit | only the events: `friendly` and what the sounds and colours read, by the vehicle's side | 2 |
 | Your own vehicles, posts and bunkers | nothing: your base's guns are the pattern, `friendly` ships in `sim.enemies`, which hostile fire already hits (`enemyFoe`) | the same. **Not `sim.standing`**, which holds hulls that never move | 2 |
 | `baseguns.js` `foeOf` | takes `sim.standing[0]` for the tower | the tower handed in | 1 |
 | **Every place that asks `sim.baseFight`** | `world.js`: `ofBase` (your shots pass your own), `_hostile` (else you shoot down your own army's shells), `blast`, `solidHulls`, `tearLander`, `payForce`, `hurt`; outside it `hud.js` (the list, the ring on what you have hit), `sidemarks.js` (no marks on the ground without it), `smoke.js` (how many clouds), `raidersahead.js` (`brings`: what to build in the jump), `messages.js`, `view.js`, `main.js`, and `run.js` where a run ends or warps | each asks **whoever runs the ground fight**, one thing on `sim` that both the base's fight and the battle fill; `grep baseFight` finds them | 1 |
@@ -665,9 +668,10 @@ The yard has the siege rows' ships and guns, two orders (walker first, walker ne
 | `farwar.js` | its front lies any way | the way handed in, with the pairs of ships | 3 |
 | `walkerpath.js`, `walkerfight.js`, `walkergait.js` | a beat 450 from every target; at work on the horizon; sinks only by broken knees | a march along a lane; what it works at and what wakes it; for the yard, asleep on its knees with its core open; its side only with your own walker's step | 6; asleep 20; your side 21 |
 
-**PR 1 is the six rows marked 1.** What runs a ground fight is one thing on `sim`, `sim.groundFight`; at first only the base's fight fills it. Everybody may ask it `over`, `by`, `brings`, `worth`, `spill`, `settle`, whether a ship is of it, what of it is solid, and what a hit of yours marks; `down`, `towerShare`, `stands.tower` and `ships` stay the base's own, and who needs those asks `sim.baseFight` still.
-`createVehicles` is handed its ground as one plan: the lanes (points, with where each may stop and what may close it), and a list of what there is to shoot at, each with its place, its kind and whether it still stands; Cairn's comes from `basevehicles.js`. A vehicle's `side` goes in with PR 2, which is the first to need it.
-**The proof has to be made first:** `tests/tools/simtrace.mjs` flies no attack on Cairn today. PR 1 begins by adding six, both navies at sectors 5, 8 and 12, traced on main; then the code moves.
+**PR 1 is the five rows marked 1**, and nothing in it knows of a side. What runs a ground fight is one thing on `sim`, `sim.groundFight`; at first only the base's fight fills it. Everybody may ask it `over`, `by`, `brings`, `worth`, `spill`, `settle`, `dropsLeft()` and `vehicles` (the HUD's goal line counts both), whether a ship is of it, what of it is solid, and what a hit of yours marks; `down`, `towerShare`, `stands.tower` and `ships` stay the base's own, and who needs those asks `sim.baseFight` still.
+`createVehicles` is handed its ground as one plan: the lanes (points, with where each may stop and what may close it), and a list of what there is to shoot at, each with its place, its kind and whether it still stands; Cairn's comes from `basevehicles.js`. A vehicle's `side` goes in with PR 2, the first to need it.
+**The proof has to be made first:** `tests/tools/simtrace.mjs` flies no attack on Cairn today. PR 1 begins by adding six, both navies at sectors 5, 8 and 12, traced on main; then the code moves. They need **a length of their own, 200 seconds**, for the tool flies 40 and no vehicle drives before about 47; and **a pilot who hits things** (`tests/basepilots.js`, its average hands), on a base with guns and walls, or `spotted`, breaches and squads are never compared.
+A test counts that each of the six has had a squad ashore, a hit of yours that guns followed, and a wall down.
 
 The strip's own drawn front, `basestands.js`'s `BODIES` and `standsOf` (they throw on a building without a row) and `raidersahead.js` are touched by whoever adds a building or a vehicle.
 
@@ -692,7 +696,7 @@ The strip's own drawn front, `basestands.js`'s `BODIES` and `standsOf` (they thr
 | How long | 145, 213, 282 seconds (a middle won fight) | 130 to 170, 180 to 230, 220 to 290 expected; to be measured |
 
 - **The first comes at 20 seconds, as now.** At most three dropships at once and 12 vehicles, as planned, so frame and step stay. The raids of their fliers go with the waves, as many in all as today (`RAIDS`: 8 at sector 8, 10 at 12): where a wave has fewer lots than there were, it takes two.
-- **Told as the breath begins:** "Second wave." Which grounds is the Radar station's to say, as today (`knownOf`): with level II the line goes on "North and north-east." Level I still tells how many dropships, level III that an attack is coming a sector sooner; the size on the card tells everyone the kind of fight, not the count. The line is 48 seconds' warning, which is also what lets your own vehicles be there in time (section 13d).
+- **Told as the breath begins:** "Second wave." Which grounds is the Radar station's to say, as today (`knownOf`): with level II the line goes on "North and north-east." Level I still tells how many dropships, level III that an attack is coming a sector sooner (section 13b says how); the size on the card tells everyone the kind of fight, not the count. The line is 48 seconds' warning, which is also what lets your own vehicles be there in time (section 13d).
 - **Fly out and hunt them, or not.** Most now come down in a shield that fails for good as they open, so out there you do most by meeting the vehicles as they leave the ramp. Behind you the first squad is at the wall meanwhile. Staying must win as often, within 5 in 100.
 - **They take the new mounts** by the sector, a little later than on the front: rocket rack from 7, the shield from 8, great rockets and arc gun from 9; no crawler, for it would stand in reach of your guns. Three vehicles a dropship as now, a heavy one with one light one. The light ones come first, the heavy ones with the last wave.
 - The two new grounds need a row each in `LANDINGS` and a way each in `WAYS`, which join the ones that are there. All limits of `basebands*` hold as they are; if one does not, fewer come.
@@ -736,9 +740,10 @@ The strip's own drawn front, `basestands.js`'s `BODIES` and `standsOf` (they thr
 | **An attack, one sector in** | 4 | 3½ | 3 | 3 everywhere, and never more often than that |
 | Its sizes, raid, assault, siege, in 100 | 40, 60, 0 | 35, 40, 25 | 20, 40, 40 | those of the next column to the right; before sector 8 the siege's share goes to the assault |
 
-- **The rule.** You anger a navy as today, **or by clearing a sector it holds**, for a pilot who never meets a warship would never see one otherwise. "Holds" is what the map shows as theirs (`territory.kind` is `rival`), not a border. From two sectors later, and with at least two sectors since the last attack, each sector offers one with a chance of 45, 65 and 90 in 100 (65, 90 and 90 with the line pushed), drawn by the run's own fork, until it comes. 
-  **What you do in the quiet counts**, which turns today's rule round (`comesAt`: "what you do in the quiet brings nothing"): with it kept, sectors 8 to 10 would have one in 5. The run holds one anger, `{ by, at }` as now, from `at` on until it is spent or the run ends; a second navy angered meanwhile waits for nothing: the first stands.
-- **`QUIET` stays 6 for what it also means**, the peace after your tower has fallen: the scaffolding, `fell` and the summary's "They will not be back for 6 sectors" hang on it. The 2 between attacks is a number of its own beside it.
+- **The rule.** You anger a navy as today, **or by clearing a sector it holds**, for a pilot who never meets a warship would never see one otherwise. "Holds" is what the map shows as theirs (`territory.kind` is `rival`), not a border. From two sectors later, and with at least two sectors since the last attack, each sector offers one with a chance of 45, 65 and 90 in 100 (65, 90 and 90 with the line pushed), drawn by the run's own fork, until it comes.
+  **What you do in the quiet counts**, which turns today's rule round (`comesAt`: "what you do in the quiet brings nothing"): with it kept, sectors 8 to 10 would have one in 5. The run holds one anger, `{ by, at }` as now, but `at` is the first sector it may come at, not the one it does: it waits from there until it is spent or the run ends; a second navy angered meanwhile waits for nothing: the first stands.
+- **Each sector's draw is made one sector ahead**, at the warp into the one before, and kept on the run: Radar III tells of an attack a sector sooner (`seenSooner`), and today it reads that off a fixed `wrath.at`. So `atWarp` offers the attack if the kept draw says so, not if `wrath.at` is this sector, and makes the next draw; `advanceRun` carries an anger on that has not been spent, where today it is gone after its one sector.
+- **`QUIET` stays 6 for what it also means**, the peace after your tower has fallen: the scaffolding, `fell` and the summary's "They will not be back for 6 sectors" hang on it. The 2 between attacks is a number of its own beside it, and takes `QUIET`'s place in two spots of `run.js`: after an attack skipped (`skipped`) and after one flown (`advanceRun`). Only the tower's fall (`base.js`) keeps the 6.
   So never two running, and never more than one in three.
 - **The line** is one number on the save, `war.campaign.line`, from -100 to 100, 0 where the war begins (`campaign.js`); it moves once a run, as the run is banked. (`war.campaign.front` beside it is only the front's name and its places.) "Well into their space" is **25 or more towards the navy you fight**, a quarter of the way to its home. For the second side of `SIDE_IDS` the sign turns. A pilot of no side, or of the Bloom, has no line: the first three columns are theirs.
 - **It is never a surprise**: a card on the route beside the others, as today, and an attack not taken is settled alone.
@@ -748,10 +753,10 @@ The strip's own drawn front, `basestands.js`'s `BODIES` and `standsOf` (they thr
 | Attacks a run: today; new; the line pushed | 0.6; 0.8; 1.0 | 1.1; 2.0; 2.2 |
 | Runs that see one | 58; 64; 72 in 100 | 94; 98; 99 |
 | Runs that see a siege: new; the line pushed | 7; 11 in 100 | 31; 43 |
-| **Skip every one, the usual base:** its mending, of all a run earns: today's rule; new; pushed | 3.9%; 6.3%; 7.8% | 5.3%; 10.1%; 11.8% |
+| **Skip every one, the usual base:** its mending, of all a run earns: today's rule; new; pushed | 3.9%; 5.6%; 7.8% | 5.3%; 9.7%; 11.8% |
 | Fly and win every one: beside what the run earns | 9% more | 15% more |
 
-  (Today's rule is counted there with the new sizes, so that only the rate differs.) A run is not only defending: at the most one sector in three is an attack, two of eleven in a long run, and each is a choice. **Skipping stays in the black** by far; `basepace.mjs` must hold it under 15% for the usual base, and if it goes over, a siege breaks no more than a quarter of what stands.
+  (Today's rule is counted there with the new sizes, so that only the rate differs. The new rate was run twice, by two scripts: 0.8 and 2.0 attacks a run both times; the mending is the second one's, the pushed line's the first one's, which came out a little higher.) A run is not only defending: at the most one sector in three is an attack, two of eleven in a long run, and each is a choice. **Skipping stays in the black** by far; `basepace.mjs` must hold it under 15% for the usual base, and if it goes over, a siege breaks no more than a quarter of what stands.
 - **Looked at and left:** one in 6, 4 and 3. At sectors 5 to 7 that is rarer than today (one in 4), and a run that ends at sector 10 would see no more attacks than now.
 
 ### 13c. The walker let down in a siege
@@ -849,7 +854,7 @@ Those marked **W** edit `world.js`: one at a time. Each is for one builder, and 
 
 | # | | Stands on | Seen by a player | Size |
 |---|---|---|---|---|
-| 1 | **W. Vehicles for any ground.** Section 12's rows down to `hurt`, hull and mount apart. Cairn fights to the bit as before | | nothing | middle |
+| 1 | **W. Vehicles for any ground.** The five rows of section 12 marked 1, hull and mount apart, after six attacks on Cairn are added to `simtrace`. Cairn fights to the bit as before | | nothing | middle |
 | 2 | **W. The strip and two armies**, behind a debug key: the ground eased and torn, lanes, posts, bunker, 12 a side driving and fighting. **Step and frame measured here, before anything else**, with a film for the owner | 1 | nothing | large |
 | 3 | **The war around it**: section 3c's drawn things and sounds, within the frame of 2; behind the same key | 2 | nothing | middle |
 | 4 | **W. The air over it**: their lots, your four, the layers, bombing runs, what falls; behind the same key, with a film | 2 | nothing | middle |
@@ -902,7 +907,7 @@ Those marked **W** edit `world.js`: one at a time. Each is for one builder, and 
 
 Hull, crawler, Garage prices, the shield, the drop, what a lost defence costs and the three sizes are settled (the words are at the head). Open:
 
-1. **The yard, so that nobody just guns the objective** (section 8): shutters that take 60% of your fire until its ring of guns is thinned, and a cradle whose four arms go as the halls and cranes do. Good?
+1. **The yard, so that nobody just guns the objective** (section 8): shutters that take 60% of your fire until its ring of guns is thinned, a hit in the middle that wakes the whole ring however low you fly, and a cradle whose four arms go as the halls and cranes do. Good?
 2. **The siege, for the same** (section 5c): the four buildings under shutters until the wall is open, and your army must stand in the square. Good?
 3. **How often attacks come** (section 13b): one sector in 4 at 5 to 7, in 3½ at 8 to 10, in 3 from 11, and one in 3 everywhere once the line is a quarter of the way to their home; sieges a quarter to two fifths of them. More than that, or less?
 4. **"Win 18-20 fights without me"** (section 13b) is held for assaults, everything bought. A siege would hold only 10 to 14 of 24 by itself, and from sector 11 up to two attacks in five are sieges. Is that right, or should a full base hold those too?

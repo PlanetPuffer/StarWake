@@ -128,7 +128,7 @@ function roof(b) {
   const h = hull([[-100, 6, 3, 3, 0, 47], [-92, 13, 8, 6, 0, 48], [-60, 19, 14, 9, 0, 49], [40, 20, 16, 9, 0, 49], [76, 15, 11, 8, 0, 48], [96, 8, 6, 5, 0, 47]], { section: SHELL, steps: 1, paint: 'dark', ends: ['patch', 'dark'] });
   courses(b, h, 0.04, 0.96, runs(-88, 90, 8, 3)); courses(b, h, 1.05, 1.95, runs(-90, 88, 6, 4)); courses(b, h, 2.05, 2.95, runs(-92, 86, 7, 3));
   bl([25, 3.4, 2.4], [0, 53, -93.4], { paint: 'lamp', both: false, rot: [0.3, 0, 0] }); plate(h, [-84, -78], [-2.9, 2.9], { rise: 1.8, paint: 'accent' }); plate(h, [28, 36], [-2.9, 2.9], { rise: 2, paint: 'accent' });
-  box([17, 9, 30], [0, 68, 8], { both: false, cut: 3, nose: [0.7, 0.6], tail: [0.8, 0.8] }); bl([11.6, 2.6, 2], [0, 68.4, -7], { paint: 'lamp', both: false }); row([7.9, 68, 0], [7.9, 68, 17], 4, [0.8, 2.4, 3], 'lamp');
+  box([17, 9, 30], [0, 68, 8], { both: false, cut: 3, nose: [0.7, 0.6], tail: [0.8, 0.8] }); bl([11.6, 2.6, 2], [0, 68.4, -7], { paint: 'lamp', both: false }); row([7.1, 68, 0], [7.1, 68, 17], 4, [0.8, 2.4, 3], 'lamp');
   detail(() => { rod([0, 72, 14], [0, 94, 18], 0.8, { both: false, paint: 'metal', seg: 5 }); rod([5, 72, 20], [7, 84, 23], 0.6, { both: true, paint: 'metal', seg: 5 }); });
   for (const z of [-48, 60]) { rod([0, 60, z], [0, 65 - (z > 0 ? 3 : 0), z], 8.4, { both: false, seg: 18, paint: 'dark' }); tracker(b, [0, 65 - (z > 0 ? 3 : 0), z], 5.4, [0.6, 0.6]); }
 }
@@ -139,7 +139,7 @@ function yoke(b) {
   move([0, y, 0], posed((_, slide, s) => { slide[1] = (-66 * s.act) / UNIT; }), () => {
     box([11, 6, 156], [0, y, 0], { both: false, cut: 1.6, paint: 'body' }); bl([11.6, 1.4, 120], [0, y + 1, 0], { paint: 'vein', both: false });
     for (const z of GIRDERS) { box([34, 7, 13], [0, y + 0.6, z], { both: false, cut: 1.8, paint: 'accent' }); box([6, 20, 11], [18, y - 8, z], { cut: 1.6, both: true, paint: 'patch' }); rod([16, y + 4, z], [16, y + 8, z], 3.2, { both: true, seg: 10, paint: 'metal' }); }
-  });
+  }, { far: true, name: 'yoke' });
 }
 /** Each navy's: where its cables come out (on the right), how far under the ship its walker's middle hangs when drawn up, the way that walker lies under it, and where on the walker each cable holds. */
 export const LIFTERS = {
@@ -148,4 +148,4 @@ export const LIFTERS = {
 };
 const ship = (...parts) => (k) => k.measured(UNIT, 0, () => { const b = bench(k); for (const p of parts) p(b); });
 export const MODELS = [['hegemony', ship(spine, head, lifts4, claws, works)], ['compact', ship(twins, fans, roof, yoke)]]
-  .map(([side, draw]) => ({ name: `lifter ${side}`, draw, unit: UNIT, origin: true, palette: DROPSHIP_PAINTS[side], travel: { act: [0, 1], spin: [0, 1] } }));
+  .map(([side, draw]) => ({ name: `lifter ${side}`, draw, unit: UNIT, origin: true, palette: DROPSHIP_PAINTS[side], travel: { act: [0, 1], spin: [0, 1] }, ...(side === 'compact' && { allow: [{ kind: 'loose', part: 'yoke', why: 'let down on its cables of light, which the scene draws' }] }) }));
