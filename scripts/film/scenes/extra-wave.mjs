@@ -15,7 +15,7 @@ function stage(seconds, behind) {
   theirs.hullBar.hp = theirs.hullBar.max * (behind === 'theirs' ? 0.54 : 0.74);
   called = false;
 }
-const [low, high] = [0.47, 0.8];
+const [low, high] = [0.45, 0.8];
 /** The one behind falls the last of the way, and calls. */
 const call = (cap, other) => { if (called) return; called = true; cap.hullBar.hp = cap.hullBar.max * low; other.hullBar.hp = other.hullBar.max * high; };
 /** `far` from `p` on the side away from `q`, `up` over it and `off` to its side. */
@@ -36,7 +36,7 @@ const calling = (cap, other, who) => ({
 
 export const SCENES = {
   ahead: {
-    words: 'Their capital is a quarter of a bar behind', seconds: 7, seat: true,
+    words: 'Their capital is falling far behind', seconds: 7, seat: true,
     set: () => { stage(75, 'theirs'); f.position.copy(behind(ours.flight.position, theirs.flight.position, -180, 170, 120)); point(theirs.flight.position); },
     fly: () => { f.velocity.copy(theirs.flight.position).sub(f.position).setLength(30); steer(theirs.flight.position, 0.2); },
   },

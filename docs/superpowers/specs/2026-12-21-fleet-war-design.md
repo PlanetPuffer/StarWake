@@ -696,7 +696,7 @@ whole number was flown.
 The owner agreed on 2026-12-26 to try something that answers a lead (*"yeah let's try that"*), healing having moved nothing. Plan:
 `docs/superpowers/plans/2026-12-26-losing-wave.md`.
 
-**The rule** (`src/sim/extrawave.js`), one for both capitals: once a battle, a capital whose hull bar is `CALL_BEHIND` (a quarter of a full one)
+**The rule** (`src/sim/extrawave.js`), one for both capitals: once a battle, a capital whose hull bar is `CALL_BEHIND` (three tenths of a full one)
 behind the other's, not in the first minute and with more than `CALL_LEAST` (a fifth) of its own left, calls in more of its side's ships.
 Eight of them in the first battles (sector 7), one more every four sectors, ten at most: gunboats and frigates, and three or four strafers. They
 jump in behind their capital, so they have the whole battle to cross, and their hulls are `WAVE_HULL` (5) times a fleet ship's for it.
@@ -708,11 +708,13 @@ weak; Compact / Hegemony pilots):
 |---|---|---|---|---|---|---|
 | 0.15 | 78 / 100% | 0 / 0% | 10 / 10% | 31 / 12% | 1 / 0% | 47 / 26% |
 | 0.20 | 76 / 100% | 0 / 0% | 1 / 3% | 22 / 6% | 0 / 0% | 42 / 10% |
-| **0.25** | 76 / 99% | 0 / 0% | 0 / 1% | 11 / 1% | 0 / 0% | 23 / 2% |
-| 0.30 | 76 / 97% | 0 / 0% | 0 / 0% | 3 / 0% | 0 / 0% | 6 / 0% |
+| 0.25 | 76 / 99% | 0 / 0% | 0 / 1% | 11 / 1% | 0 / 0% | 23 / 2% |
+| **0.30** | 76 / 97% | 0 / 0% | 0 / 0% | 3 / 0% | 0 / 0% | 6 / 0% |
 | 0.35 | 51 / 96% | 0 / 0% | 0 / 0% | 1 / 0% | 0 / 0% | 2 / 0% |
 
-A strong pilot's rival first passes a quarter at 3.9 / 3.3 minutes of about 5.7.
+A strong pilot's rival first passes it at 4.3 / 3.5 minutes of about 5.7. At 0.25, flown with the wave as it is (96 battles a side strong, 240 the others),
+the strong pilot won 61 / 61%, the average 57 / 53%, but the weak Compact one 52% where it had won 26: it called in 24% of its battles and won 93%
+of those. So the mark is 0.30, which a weak pilot's own capital seldom reaches.
 
 **Rulings.**
 
