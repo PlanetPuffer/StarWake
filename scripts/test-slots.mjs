@@ -5,7 +5,8 @@
 // is gone is dropped by the next to look, so a killed run leaves nothing behind.
 //
 // Order: a landing's requests (branch `land-<n>...`) go first, else first come first served. A timing test (`alone`) has
-// the pool to itself: others pass it while it waits, for PATIENCE_MS, then nothing more starts until it has run.
+// the pool to itself: others pass it while it waits, for PATIENCE_MS, then nothing more starts until it has run. A run of
+// several timing files takes the pool for one at a time, so a landing gets in between, and counts its wait from the first.
 // STARWAKE_SLOTS sets the number of slots (default: two fewer than the cores).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
@@ -30,7 +31,7 @@ export const poolEnv = (root, branch, env = process.env) => JSON.stringify({
 });
 
 /** The waiting ones in the order they are served. */
-const inOrder = (requests) => requests.filter((r) => !r.held).sort((a, b) => !!b.landing - !!a.landing || a.id - b.id);
+const inOrder = (requests) => requests.filter((r) => !r.held).sort((a, b) => !!b.landing - !!a.landing || a.at - b.at || a.id - b.id);
 
 /** The ids of the waiting `requests` that may start now, of a pool of `size`. */
 export function grantable(requests, size, now = Date.now(), patience = PATIENCE_MS) {
@@ -86,16 +87,29 @@ export function waitLine(requests, size) {
   return `waiting for a test slot: ${held.length} of ${size} held${held.some((r) => r.alone) ? ' by a timing test' : ''}: ${by}${held.length > 3 ? ', ...' : ''}${alone ? `; ${alone.what} waits to run alone` : ''}`;
 }
 
+/** Every `every` ms, while the run of process `runner` waits with nothing held, `say` the line why; `look(its requests)` sees each time. Returns the stop. */
+export function watchWait({ dir, size }, runner, say, { every = 10000, look } = {}) {
+  let said = '';
+  const timer = setInterval(() => {
+    const all = standing(dir), mine = all.filter((r) => r.runner === runner);
+    look?.(mine);
+    const line = mine.length && !mine.some((r) => r.held) ? waitLine(all, size) : said;
+    if (line !== said) say((said = line));
+  }, every);
+  return () => clearInterval(timer);
+}
+
 /**
  * Wait for a slot in the pool `dir` of `size`, as `info` (`what`, `branch`, `landing`, `alone`, `runner`); resolves with
  * the release, whose `child(pid)` names the test run it covers (which outlives a runner killed outright, and keeps the
  * slot while it does). `onWait(requests)` is called while it waits; `gone()` true gives up (null).
  */
-export async function acquire({ dir, size }, info, { onWait, gone = () => false, poll = POLL_MS, patience = PATIENCE_MS } = {}) {
+export async function acquire({ dir, size }, info, { onWait, gone = () => false, poll = POLL_MS, patience = PATIENCE_MS, since = clock() } = {}) {
+  if (gone()) return null;
   mkdirSync(dir, { recursive: true });
   const pid = process.pid;
   const id = locked(dir, (s) => {
-    s.requests.push({ ...info, id: s.next, pid, at: clock() });
+    s.requests.push({ ...info, id: s.next, pid, at: since });
     return s.next++;
   });
   const release = () => locked(dir, (s) => {
@@ -103,6 +117,10 @@ export async function acquire({ dir, size }, info, { onWait, gone = () => false,
   });
   release.child = (child) => locked(dir, (s) => Object.assign(s.requests.find((r) => r.id === id) ?? {}, { child }));
   for (;;) {
+    if (gone()) {
+      release();
+      return null;
+    }
     let requests = null;
     const held = locked(dir, (s) => {
       const mine = s.requests.find((r) => r.id === id);
@@ -111,10 +129,6 @@ export async function acquire({ dir, size }, info, { onWait, gone = () => false,
       return false;
     });
     if (held) return release;
-    if (gone()) {
-      release();
-      return null;
-    }
     onWait?.(requests);
     await new Promise((ok) => setTimeout(ok, poll));
   }

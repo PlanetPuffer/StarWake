@@ -59,6 +59,12 @@ test('a waiter whose runner is gone gives up and leaves nothing', async (t) => {
   assert.deepEqual(standing(dir), []);
 });
 
+test('a timing part counts its wait from its first file, so the next one is not passed over again', () => {
+  const held = ask(1, { held: true, at: 900 }), next = ask(3, { alone: true, at: 800 });
+  assert.deepEqual(may([held, ask(2, { at: 950 }), next], 4, 1000), []);
+  assert.deepEqual(may([held, ask(2, { landing: true, at: 950 }), next], 4, 1000), [2]);
+});
+
 /** A scratch repository holding these scripts, and a second checkout of it. */
 function checkouts(t, files) {
   const d = temp(t), a = join(d, 'a'), b = join(d, 'b');
@@ -102,6 +108,22 @@ test('two checkouts at once share one pool, and never run more files than it hol
   assert.equal(readFileSync(log, 'utf8'), 'in\nout\n'.repeat(4));
   assert.equal(sharedDir(a, {}), sharedDir(b, {}));
   assert.deepEqual(standing(join(sharedDir(a, {}), 'slots')), []);
+});
+
+test('a run killed outright starts none of the files it had waiting', async (t) => {
+  const { a, log } = checkouts(t, { 'one.test.js': busy, 'two.test.js': busy, 'three.test.js': busy });
+  const env = { ...process.env, RAN: log, STARWAKE_SLOTS: '1' };
+  delete env.STARWAKE_QUEUE_DIR;
+  delete env.NODE_TEST_CONTEXT;
+  const runner = spawn(process.execPath, [join(a, 'scripts/test-queue.mjs'), '--t', 'test'], { cwd: a, env, stdio: 'ignore' });
+  t.after(() => runner.kill('SIGKILL'));
+  const ran = () => (existsSync(log) ? readFileSync(log, 'utf8') : '');
+  await until('the first file', () => ran().includes('in'));
+  runner.kill('SIGKILL');
+  const pool = join(sharedDir(a, {}), 'slots');
+  await until('the pool to empty', () => !standing(pool).length);
+  await sleep(1000);
+  assert.equal(ran(), 'in\nout\n');
 });
 
 test('t says each failure in full, and hands node its options', async (t) => {

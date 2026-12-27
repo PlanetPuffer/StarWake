@@ -165,5 +165,6 @@ test('--slow runs the named files on GitHub only for the pushed head, and says w
   assert.equal(ran.length, 1);
   const got = slowRun('.', 'b', 'abc', ['tests/x.test.js'], run('✔ fine (1ms)\n  ✖ it breaks (3.5ms)\n✖ failing tests:\n✖ it breaks (3.5ms)\n', 1));
   assert.match(got[0], /^on GitHub: FAILED \(exit 1\)/);
+  assert.deepEqual(ran.at(-1).slice(-4), ['--branch', 'b', '--', 'tests/x.test.js']);
   assert.deepEqual(got.slice(1), ['FAIL it breaks']);
 });

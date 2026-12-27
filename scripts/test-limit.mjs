@@ -9,7 +9,7 @@ import { appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, resolve } from 'node:path';
 import { Worker, isMainThread } from 'node:worker_threads';
-import { fileMinutes } from './test-queue-lib.mjs';
+import { fileMinutes, pidAlive } from './test-queue-lib.mjs';
 import { acquire, runsAlone } from './test-slots.mjs';
 
 const { NODE_TEST_CONTEXT, STARWAKE_IN_SLOT, STARWAKE_LIMIT_NOTE, STARWAKE_POOL, STARWAKE_SHARE, STARWAKE_UNTIMED } = process.env;
@@ -19,7 +19,8 @@ if (NODE_TEST_CONTEXT || STARWAKE_SHARE) { // a test file's process, not the run
   if (pool && STARWAKE_IN_SLOT !== pool.dir) {
     const parent = process.ppid;
     const release = await acquire(pool, { what: basename(file), branch: pool.branch, landing: pool.landing, runner: pool.runner, alone: runsAlone(file) },
-      { gone: () => process.ppid !== parent }); // the runner was killed outright: nobody wants this one
+      // The runner or node --test (our parent) was killed outright: nobody wants this one, or any node --test starts after.
+      { gone: () => process.ppid !== parent || !pidAlive(pool.runner), since: pool.since });
     if (!release) process.exit(1);
     process.on('exit', release);
     process.env.STARWAKE_IN_SLOT = pool.dir;

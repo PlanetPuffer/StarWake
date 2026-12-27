@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
 import { lengthOf } from './test-queue-lib.mjs';
-import { poolEnv } from './test-slots.mjs';
+import { poolEnv, runsAlone, watchWait } from './test-slots.mjs';
 import { TELLING, areas, attribution, bandsRange, bearing, changedExports, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, slowRun, timesCarried, unpushed } from './check-pr-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -94,7 +94,9 @@ try {
   const changedTests = [...status].filter(([p, s]) => s !== 'D' && isTest(p)).map(([p]) => p);
   const times = JSON.parse(readFileSync(join(tree, 'scripts/test-times.json'), 'utf8'));
   const { run, slow } = relatedTests(sources, changed, changedTests, times);
+  const unwatch = watchWait(JSON.parse(process.env.STARWAKE_POOL), process.pid, (line) => console.error(`check-pr ${line}`));
   const { results, left } = await runWithin(run, (f) => runTest(tree, f, LIMIT), { slots: SLOTS, until: Date.now() + MINUTES * 60000 });
+  unwatch();
   const ran = results.filter((r) => !r.stopped), sum = (k) => ran.reduce((all, r) => all + r.counts[k], 0);
   const code = changes.filter((c) => /^(src|scripts)\/.*\.m?js$/.test(c.file)), paths = [...new Set(code.map((c) => posix.normalize(c.file)))];
   const at = (rev) => Object.fromEntries(paths.filter((p) => status.get(p) !== (rev === base ? 'A' : 'D')).map((p) => [p, show(rev, p)]));
@@ -110,13 +112,14 @@ try {
 }
 
 const first = telling.slice(0, TELLING);
+const far = first.map((t) => t.file).filter((f) => !runsAlone(f)); // a timing test times the machine it is on: not on GitHub
 let bears = [
-  ...first.map((t) => `${t.file.slice(6, -8)} (${t.seconds ? `${t.seconds} s` : 'new'}): ${t.why}`),
+  ...first.map((t) => `${t.file.slice(6, -8)} (${runsAlone(t.file) ? 'timing: run it here, npm run t' : t.seconds ? `${t.seconds} s` : 'new'}): ${t.why}`),
   ...(telling.length > first.length ? [`and ${telling.length - first.length} more that read a changed name`] : []),
 ];
-if (flag === '--slow' && first.length) {
+if (flag === '--slow' && far.length) {
   if (pr.isCrossRepository) bears.unshift('--slow: not for a PR from a fork');
-  else bears = [...slowRun(root, pr.headRefName, head, first.map((t) => t.file)), ...bears];
+  else bears = [...slowRun(root, pr.headRefName, head, far), ...bears];
 }
 
 let suite;

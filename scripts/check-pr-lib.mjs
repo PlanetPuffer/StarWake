@@ -254,7 +254,7 @@ export async function runTest(tree, file, seconds) {
 export function slowRun(root, branch, head, files, run = spawnSync) {
   const pushed = run('git', ['-C', root, 'ls-remote', 'origin', `refs/heads/${branch}`], { encoding: 'utf8' }).stdout.split('\t')[0];
   if (pushed !== head) return [`--slow: origin/${branch} is not the PR's head: nothing run`];
-  const got = run(process.execPath, [join(root, 'scripts/remote.mjs'), 'testfiles', '--branch', branch, '--', ...files],
+  const got = run(process.execPath, [join(root, 'scripts/remote.mjs'), 'testfiles', '--branch', branch, ...files.flatMap((f) => ['--', f])], // a job each
     { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
   const log = join(tmpdir(), `starwake-check-slow-${process.pid}.log`);
   writeFileSync(log, got.stdout ?? '');

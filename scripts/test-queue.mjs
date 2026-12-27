@@ -31,7 +31,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gather, pieces, sampled, where } from './ci-lib.mjs';
 import { github } from './github.mjs';
 import { HEAP, SLOW_SECONDS, UNTIMED_SECONDS, enqueue, fileMinutes, finish, fullLines, isPerf, lengthOf, parseEvents, partition, picked, pidAlive, quickFiles, said, setChild, summaryLines, ticketsAhead, untimed } from './test-queue-lib.mjs';
-import { acquire, isLanding, poolEnv, runsAlone, sharedDir, standing, waitLine } from './test-slots.mjs';
+import { acquire, isLanding, poolEnv, runsAlone, sharedDir, waitLine, watchWait } from './test-slots.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
 const script = (name) => pathToFileURL(join(scripts, name)).href;
@@ -183,15 +183,10 @@ const asked = Number(process.env.STARWAKE_TEST_CONCURRENCY) || Math.max(2, avail
 const concurrency = quick ? Math.min(4, asked) : asked;
 console.error(`test:queue running ${at}; log ${log}`);
 
-/** Say what this run waits for, once each time it changes. */
-let saidWait = '';
-function waiting(requests) {
-  const line = `test:queue ${waitLine(requests, pool.size)}`;
-  if (line !== saidWait) console.error((saidWait = line));
-}
+const sayWait = (line) => console.error(`test:queue ${line}`);
 
 /** One `node --test` run of `files`, `n` at a time, into the log; resolves with its parsed results. */
-async function run(title, files, n) {
+async function run(title, files, n, since) {
   writeSync(fd, `\n=== ${title}: ${files.length} files, ${n} at a time ===\n`);
   const events = `${log}.events`;
   const env = { ...process.env };
@@ -199,18 +194,18 @@ async function run(title, files, n) {
   const note = `${log}.slow`;
   delete env.STARWAKE_UNTIMED;
   if (onTrust.length) env.STARWAKE_UNTIMED = JSON.stringify({ files: onTrust, seconds: Number(process.env.STARWAKE_UNTIMED_SECONDS) || UNTIMED_SECONDS, note });
-  env.STARWAKE_POOL = JSON.stringify(pool);
-  // Files that run alone, one after another, take the pool once for all of them.
+  env.STARWAKE_POOL = JSON.stringify({ ...pool, since });
+  // A timing file on its own: the pool is taken here, so that its wait is said and is no part of the runner's time.
   let release = null;
-  if (n === 1 && files.every(runsAlone) && env.STARWAKE_IN_SLOT !== pool.dir) {
-    release = await acquire(pool, { what: title, branch, landing: pool.landing, runner: process.pid, alone: true }, { onWait: waiting });
+  if (files.length === 1 && runsAlone(files[0]) && env.STARWAKE_IN_SLOT !== pool.dir) {
+    let line = '';
+    release = await acquire(pool, { what: title, branch, landing: pool.landing, runner: process.pid, alone: true },
+      { since, onWait: (all) => (line !== (line = waitLine(all, pool.size)) ? sayWait(line) : null) });
     env.STARWAKE_IN_SLOT = pool.dir;
   }
   const code = await new Promise((ok, fail) => {
-    const watch = setInterval(() => { // nothing of this run holds a slot: say why
-      const all = standing(pool.dir), mine = all.filter((r) => r.runner === process.pid);
-      if (mine.length && !mine.some((r) => r.held)) waiting(all);
-    }, 10000);
+    // While files of this run wait for a slot the runner is not hung, however long they wait.
+    const unwatch = watchWait(pool, process.pid, sayWait, { look: (mine) => mine.some((r) => !r.held) && hung.refresh() });
     child = spawn(process.execPath, [HEAP, `--import=${script('test-limit.mjs')}`, '--test', `--test-concurrency=${n}`,
       '--test-reporter=spec', '--test-reporter-destination=stdout',
       `--test-reporter=${script('test-reporter.mjs')}`, `--test-reporter-destination=${events}`, ...options, ...files], { cwd: root, env, stdio: ['ignore', fd, fd] });
@@ -220,7 +215,7 @@ async function run(title, files, n) {
     child.once('error', fail);
     child.once('exit', (c) => {
       clearTimeout(hung);
-      clearInterval(watch);
+      unwatch();
       ok(c ?? 1);
     });
     if (ticket !== null) setChild(queue, ticket, child.pid);
@@ -251,8 +246,13 @@ let twice = [];
 /** Run a part; its failing timing tests get one more run, their file alone. True when nothing is left failing. */
 async function part(title, files, n) {
   if (!files.length) return true; // node --test with no file would go looking for some
-  const r = await run(title, files, n);
-  for (const k of Object.keys(counts)) counts[k] += r.counts[k];
+  // Timing files go one run each: the pool is free between them, for a landing.
+  const since = Date.now(), r = { failures: [] };
+  for (const some of n === 1 && files.every(runsAlone) ? files.map((f) => [f]) : [files]) {
+    const got = await run(some.length === files.length ? title : `${title} ${some[0]}`, some, n, since);
+    for (const k of Object.keys(counts)) counts[k] += got.counts[k];
+    r.failures.push(...got.failures);
+  }
   const again = new Map();
   for (const file of new Set(r.failures.filter((f) => f.file && isPerf(f.file)).map((f) => f.file))) {
     again.set(file, await run(`${file} again, alone`, [file], 1));
