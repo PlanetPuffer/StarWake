@@ -94,6 +94,7 @@ The mast stands 40 beside the middle lane, the bunker and the gun between the ou
 | Your side's great rockets, arc gun and walker | the same at what you have hit; 0.15 at anything else |
 
 - **Won** when their last place falls, or when their army is spent (no squad to come, no vehicle left) and no gun or bunker of theirs stands; so a pilot who bombs everything alone wins too.
+- **No winning by flying to the end.** Bombing the last place does not take it: a vehicle of yours must stand there. But the last place alone must not end it either, so **a place can fall only once the one before it has**; its gun and bunker may be broken before, and stay broken. *(Proposal; the siege's cure is in 5c.)*
 - **Lost** when your place 1 falls. When your last squad is spent, theirs come on with what they have.
 - **Both armies spent** and posts still standing: you can go on and break theirs. If nothing of theirs has been broken for 60 seconds it is over. You have won if you hold more places than they do **and you and your wing have broken a fifth of their force** (by its share of the pay; what a bombing run you earned breaks counts as yours); else it is lost. Without the second half a pilot who sits out would win a defence, which starts at four places to one.
 - **There is no clock.** Armies run out of squads instead, and that ends it: 4 to 6 minutes. *(Ruling: "no countdown objectives yet".)*
@@ -209,17 +210,18 @@ gate has either. A building that is lost goes dark at once: no shaft, no edge.
 
 | | Its shape | Hull, attack; defence | Lost, it does this |
 |---|---|---|---|
-| **Hall**, in the keep | the landmark: about 120 high and on the highest step, seen over the wall from the start; an iron tower between two horns, or two pale hulls with light between them | 500; 700 | the dome's top flickers; nothing more in an attack, everything in a defence |
-| **Works** | a long hall with a saw of roofs and three chimneys, or three halls of glass and two cooling towers | 260; 700 | broken guns on the wall are not mended |
-| **Barracks** | a low fort with five doors, or a crescent of arches, a yard before it | 260; 700 | one wave fewer of the holder's comes |
-| **Fuel store** | five round tanks in a bund | 260; 700 | blows up: 200 to all within 60, whoever they are |
+| **Hall**, in the keep | the landmark: about 120 high and on the highest step, seen over the wall from the start; an iron tower between two horns, or two pale hulls with light between them | 500; 700 | nothing in an attack, it is the last to matter; everything in a defence |
+| **Works** | a long hall with a saw of roofs and three chimneys, or three halls of glass and two cooling towers | 260; 700 | its side's hurt vehicles and broken guns are mended more slowly: a gun of the wall every second breath, not every one |
+| **Barracks** | a low fort with five doors, or a crescent of arches, a yard before it | 260; 700 | each of its side's next waves comes one light vehicle short |
+| **Fuel store** | five round tanks in a bund | 260; 700 | its side's siege guns and flak fire a tenth slower; and it blows up: 200 to all within 60, whoever they are |
 
-What a lost building does is a small gift, not a key: the harness holds that each order wins alike. *(Proposal)*
+*(Owner, on the new pictures: "It looks much better. When we were attacking, the building should weaken that [side], but not significantly.")* **So each of the three takes about a tenth off its side, all of them about a quarter**, in an attack from theirs, in a defence from yours. The tenth, and which
+gets what, are *(Proposal)*. You see it (the wave comes with a gap in it; the wall's gun stays a wreck) and hear it once: "Barracks are gone. They'll come thinner." "Works are out. They won't mend so fast." "There goes their fuel. The big guns are slowing." The harness holds that whichever falls first, wins stay within 5 in 100.
 
 ### 5b. What stops shots and ships
 
-- **The dome** is a city's (`sim/domes.js`), 190 in reach about the hall. **It covers the hall and the works. The barracks, the fuel store, the wall and every gun stand outside it**, so there is always something to hit from the first second. In the pictures' plan the barracks still
-  reach a few lengths under its edge: the builder moves them out, and a test holds 10 clear. *(Proposal: in the first round it covered all four.)*
+- **The dome** is a city's (`sim/domes.js`), 190 in reach about the hall. **It covers the hall and the works. The barracks, the fuel store, the wall and every gun stand outside it**, so there is always something to hit from the first second. Both stand at least 10 clear of its edge in both
+  towns' plans (`town.js`; the Compact's were moved for it), and a test holds it. *(Proposal: in the first round it covered all four.)*
   Your shots and your ship stop at it. Three ways past, any will do: enough fire at once bursts it for 10 seconds, and it stays down while you are under it; break the generator and it is gone for good; or let your army in, for what drives goes through its foot. The army's shells strain it too.
 - **You may fly over the wall**, round the town and to the generator from the start. *(Ruling)*
 - **Solid to you and to shots:** the wall's stretches, bastions, gate, gun towers, the keep's wall and the four buildings, each one or two boxes or rounds. **The houses are solid as whole blocks**, some twenty boxes, lower than their chimneys, so a street wide enough to fly (15) can be flown and nothing thin ever stops you. Shots at a house burst on it and do nothing.
@@ -227,7 +229,38 @@ What a lost building does is a small gift, not a key: the harness holds that eac
 
 ### 5c. Attack: their town
 
-**Won when all four buildings are broken**, by you or by the army, in any order, with any gun: bombs from above, the generator first, the wall first, or the town left to the army while you hold the air (section 3b's bombing runs go for the posts, then the gate, the generator, the nearest of the four).
+**The town falls when your army is in it: won when the four buildings are broken and your vehicles hold the square before the hall.** Place 5's mast stands in that square, so it is section 3's own rule with the four in the place of a gun and a bunker, and 12 seconds in the place of 4: a vehicle of yours within 60 of
+the mast, none of theirs. Either half may come first. Any order, any gun, any ship: bombs from above, the generator first, the wall first, or the town left to the army while you hold the air (section 3b's bombing runs go for the posts, then the gate, the generator, the nearest of the four).
+
+*(Owner: "Also we need to somehow prevent the user from just gunning the objective and win it right?")* Three things see to it, all *(Proposal)*, and none of them shuts a way:
+
+- **What is broken early stays broken and weakens them, but it is not a win.** Break all four over their heads and the shafts go dark, the lamp in the square lights, and the comms say "All four down. Now get our armour in there." You turn round and open the way for it.
+- **The four are shut while the town is held.** Steel shutters and plates lie over them, and shots strike sparks, not fire. Your fire, your wing's and a bombing run's do **40%** while the wall stands, **70%** once it is open, **all** once a vehicle of yours has been in the streets; the shutters are blown off
+  one after another as it goes. It never goes back. The same holds for theirs at your town. The wall, the gate, the guns and the generator take it whole from the start.
+- **Who comes alone is everybody's target.** With no vehicle of yours within 300 of the wall, every gun of the town that reaches you may fire at you: three flak guns on the great bastions, two on the towers, the missile battery. Once your army is there, two of the six at a time; the rest have your side's fliers and
+  vehicles to see to. In a defence your own six do it to theirs.
+
+**How long, worked out, not flown** (the four, the generator and the way between them by the drawn plan; hull as in 5a, grown by the sector; a gun at level 3 or 4 and seekers, on the target 6 seconds in 10; nobody shooting back):
+
+| The four broken by a pilot who flies straight there | Without this | With it, the wall whole | Then the way is opened for the army |
+|---|---|---|---|
+| Interceptor, sector 5; 8 | 42 s; 39 s: **that was a siege won** | 66 s; 61 s | about 3:20 more, as by the minute: **won at about 4:20 at the soonest** |
+| Mattock, sector 5; 8 | 44 s; 44 s | 66 s; 60 s | the same |
+| Any ship, with its army from the start | | | the wall 2:50, the square 3:20, the four by then at full damage: 4:00, with a walker 5:20 |
+
+So the 40% is worth 20 seconds and is there to be seen; **what stops the rush is the army**, which cannot be in the square before 2:10 even if nobody stands in its way (990 to go at 9 a second, two posts, the wall, the 12 seconds). A siege stays at 4 to 6 minutes, and a rush gains nothing and loses little.
+
+**The slow ship is not worse off.** It has the longer way to the town and the shorter one at the line: with its load of missiles (1,200 against a post's 770 at sector 5) the Mattock breaks a post or a stretch of wall in one pass, 16 seconds after it arrives, and the fast ship, there in 12, comes round again.
+
+**If the pilot does nothing for the army** it does not get there. At 0.15 of its damage it stalls before the first post, its squads run out in 4 to 6 minutes, theirs come on, and the siege is lost, four buildings broken or not. **One pilot in any ship can bring it in:** what stands in its way are guns, a wall, dropships and a
+walker, and all of them are the pilot's to break, one after another. Two ends are left open for who is short of an army:
+
+- The four are broken and your last squad is gone: **one more squad comes, once, by dropship**, to your foremost place. "Relief's down. Last of them. Get them in."
+- Section 3's other way to win stands: their squads spent and no gun of theirs left. Who breaks every gun, every vehicle and the four alone has won; that is no rush.
+
+**The builder's limits**, beside section 10's: a good pilot who rushes the four first wins no sooner than 4 minutes and within 5 in 100 as often as one who goes with the army, no more; an average one loses at least 10 in 100 by it; the army let be loses 9 in 10; the Mattock wins within 5 in 100 of the Interceptor.
+Which vehicle is in the streets and who holds the square is worked out where a post's 4 seconds are, so nothing new is asked of the step.
+
 All else that ends a battle is section 3's.
 
 **The wall falls** as place 4 when any stretch or the gate is broken and a vehicle of yours is through. A stretch has 400 hull, the gate 250 (all grow with the sector). Until then the army stands before it and shells it; you open it in a pass or two, or leave it to the siege guns, which at half
@@ -235,20 +268,20 @@ their damage need about a minute with two tanks beside them. An army comes in by
 
 | | You see and hear (a Hegemony pilot at sector 8) | The comms | You do |
 |---|---|---|---|
-| 0:00 | Your iron tanks on a road. At the valley's end a pale town in steps behind its wall, four blue shafts of light over it, a dome over the upper half | "There's the town. Break the four with the lights on them." | |
-| 0:30 | The first post, a rocket rack beside it. Behind their wall a dropship comes down with their next wave | "Rockets by the post." | The post; or the dropship, past their line; or over it all to the fuel store |
+| 0:00 | Your iron tanks on a road. At the valley's end a pale town in steps behind its wall, four blue shafts of light over it, a dome over the upper half | "There's the town. Break the four with the lights, and get us into that square." | |
+| 0:30 | The first post, a rocket rack beside it. Behind their wall a dropship comes down with their next wave | "Rockets by the post." | The post; or the dropship, past their line; or over it all to the fuel store, shut under plates, with six guns for you alone |
 | 2:00 | Your army stands before the belt. Guns flash all along the wall. Shells burst on the dome and its cells light up | "We can't get through that. Wall or dome, your pick." | Break a stretch, or take the generator on its rock |
-| 2:50 | A stretch and its bastion slide down into the ditch in a cloud of dust. Tanks climb the heap one behind another | "Wall's open! Go, go!" | |
-| 3:40 | A tower on legs walks out of the haze beside the town | "Walker, by the town." | Fight it, or race it: only the four count |
-| 4:20 | The fuel store goes up; the houses round it burn; its shaft of light is gone | "Two left." | |
-| 5:20 | The hall leans, breaks at the waist and falls in on itself. Every window goes out | "Town's ours. Good flying." | |
+| 2:50 | A stretch and its bastion slide down into the ditch in a cloud of dust. Tanks climb the heap one behind another, and up in the town the shutters fly off | "Wall's open! Go, go!" | Clear the streets before them; the four burn as they should now |
+| 3:40 | A tower on legs walks out of the haze beside the town | "Walker, by the town." | Fight it, or keep it busy while the tanks go by |
+| 4:20 | The fuel store goes up; the houses round it burn; its shaft of light is gone | "There goes their fuel. The big guns are slowing." | |
+| 5:20 | The hall leans, breaks at the waist and falls in on itself. Every window goes out. In the square before it your tanks stand still, and the lamp turns orange | "Town's ours. Good flying." | |
 
 ### 5d. Defence: your town
 
 The strip turned round: place 1 is your town, place 2 its wall, 3 and 4 posts, and they start from 5. The same town, in your own navy's stone, whole when you come: lit windows, only the scars of other days on the wall.
 
-- **They come in waves** with a breath between, the next one set down by dropships behind the fighting (section 3 has the rule). A breath is when your own wave sets out and the works mend one broken gun of the wall.
-- **Lost when the hall falls.** Each other building lost takes an eighth off the pay for winning. What losing costs is section 9's.
+- **They come in waves** with a breath between, the next one set down by dropships behind the fighting (section 3 has the rule). A breath is when your own wave sets out and the works, if they stand, mend one broken gun of the wall.
+- **Lost when the hall falls.** Each other building lost takes an eighth off the pay for winning, and weakens your side a little, as 5a says: a squad one vehicle short, slower mending, slower big guns. What losing costs is section 9's.
 - **Won when their waves are spent**, if you and your wing broke a fifth of their force, as in section 3; else it is lost. Your guns are weak alone and strong where you shoot.
 - **What passes a whole wall:** siege guns, whose shells can be shot down; the walker's great shell, which you hear coming; great rockets, seen as they rise; and stalkers, which leap it. **Your dome** keeps the shells and rockets off the hall and the works until it bursts; it is back after 10 seconds if your generator stands.
 - **Stalkers** *(Proposal)*, in the defence alone, from sector 6: one wave in three brings three of them, by the lanes only (a dropship has room for one). They leap the wall where it still stands (`stalkerleap.js`) and go for the barracks and the fuel store, so the wall is worth holding and not enough by
@@ -288,7 +321,7 @@ It is Cairn's way of breaking (`soup.js` `wreck`, `skin.js` `burn`): a piece is 
 | Of that, the town, the wall and the cliffs | 0.3 to 0.7 |
 | The smoke and fire (each puff a draw of its own here, as it will not be) | 0.8 to 1.7 |
 
-The least of 36 frames of each, on a Mac busy with other work, with no HUD. So **the siege costs no more than the front line**: expect 9 to 10 of the 12, and aim for 10. The town is **one material (Cairn's), 5 draws and 100,000 triangles for the Hegemony's, 114,000 for the Compact's**, its guns and shafts apart; a wall that can break in
+The least of 36 frames of each, on a Mac busy with other work, with no HUD. So **the siege costs no more than the front line**: expect 9 to 10 of the 12, and aim for 10. The town is **one material (Cairn's), 5 draws and 100,000 triangles for the Hegemony's, 116,000 for the Compact's**, its guns and shafts apart; a wall that can break in
 six places and four buildings that can fall make it some 14 draws. It takes 1 to 2 seconds to make, twice for what can break, so it is made in steps while the planet loads, as Cairn is, and its size held by a test.
 
 **If it is more, this goes, in this order:** section 3c's list first; then the houses' roof clutter and the street's litter; then the houses behind the keep. Never the wall's depth, the terraces or the shafts of light.
@@ -413,6 +446,8 @@ a mast with two rings of light that beat. It drives in with the first squads and
 - **Asleep, its core is open** and its knees are not needed: they are servicing it. So a pilot who goes for it at once can do much of the fight before it stands, with the whole ring firing. Up, it is
   the walker as built. It pays the same either way.
 - **Cleared** when both halls and both cranes are broken; the walker is not needed. Then the gate opens. Two to three minutes.
+- **A rush here has no army to wait for.** Worked out as in 5c, the four take 26 to 30 seconds from arrival if nobody shoots back, so **the ring of guns is the answer**, and the two to three minutes are not true until it is measured: its builder holds that a good pilot who goes straight for the four with the ring
+  whole dies or limps out in half the tries, and that breaking the radar or two guns first, or coming in low, pays. *(Proposal)*
 - **By the minute:** *0:00* "Walker yard. Stay under their radar." You come in along a dry valley at 40 up, cranes over the ridge with sparks falling from them. *0:20* the radar turns on its mast, two seconds of guns.
   *0:50* the first hall, its doors open, a leg lying in it; the fuel by it goes up. A horn. *1:20* the crane folds, the half-built walker comes down with it. "Sleeper's waking." *1:40* steam, a groan, it stands.
   *2:30* the last hall is open to the sky, and you leave with a walker shelling your tail, or you do not leave yet.
@@ -623,7 +658,7 @@ Those marked **W** edit `world.js`: one at a time. Each is for one builder, and 
 | 10 | **W. The command crawler**, its parts, flares and guard; yours and theirs | a fight in the battle | middle |
 | 11 | **W. Defence on the front line**, and what losing costs; lava, ice, rocky | the third role, four kinds of planet | middle |
 | 12a | **The town**: its land, both navies' shapes from `town.js`, whole and broken, built in steps while the planet loads; behind the same key, with its step and frame measured | nothing | large |
-| 12b | **W. The siege, attack**: the wall as place 4, what is solid, lanes through gate and breaches, the dome and its generator, the four buildings and what each does when lost, winning, comms, the map's mark, its pilots | **their town, from sector 4** | large |
+| 12b | **W. The siege, attack**: the wall as place 4, what is solid, lanes through gate and breaches, the dome and its generator, the four buildings, their shutters and what each does when lost, the square and the relief, whom the town's guns go for, comms, the map's mark, its pilots (a rush among them) | **their town, from sector 4** | large |
 | 13 | **W. The siege, defence**: your town, losing by the hall, guns mended between waves, the houses that fall as it goes on, its pilots | **your own town** | middle |
 | 13b | **W. Stalkers** in the defence: their row, their leap over the wall | a new enemy on the ground | small |
 | 14 | **The Motor hall at Cairn**: the building, what is bought, how it stands there | your own vehicles in sight | middle |
