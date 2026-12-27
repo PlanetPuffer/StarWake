@@ -32,7 +32,7 @@ const CLOSE = new Set(['horns', 'lance', 'breach', 'wrap']);
 const HASTE = 1.5;
 /** How dear each is to it, by its stage. */
 const LIKES = {
-  ripple: [1, 0.8, 0.6], drill: [0.8, 0.9, 0.8], horns: [1.8, 1.8, 1.4], whip: [1, 0.9, 0.7], cross: [0, 1.5, 1.2], breach: [0, 1.6, 1.4], noose: [0, 2.6, 2.2], shears: [0, 0, 1.8], wrap: [0, 0, 1.7],
+  ripple: [1, 0.8, 0.6], drill: [0.8, 0.9, 0.8], horns: [1.8, 1.8, 1.4], whip: [1, 0.9, 0.7], cross: [0, 1.5, 1.2], breach: [0, 1.6, 1.4], noose: [0, 1.6, 1.3], shears: [0, 0, 1.8], wrap: [0, 0, 4.5],
 };
 /** Those it takes from far off, for whoever keeps away from it. */
 const AFAR = new Set(['drill', 'whip', 'shears', 'wrap']), FAR = 520;
@@ -198,8 +198,8 @@ function getThere(ship, act, q, dt) {
     _way.copy(f.velocity).sub(q.velocity).normalize().addScaledVector(_to.normalize(), -0.9);
     if (_way.lengthSq() < 0.01) rightOf(f.quaternion, _way);
     _way.y *= 0.5;
-    go(fly, _way, 230, q);
-    Object.assign(fly, { turn: 1.6, haste: 2, lean: null });
+    go(fly, _way, 285, q);
+    Object.assign(fly, { turn: 2.2, haste: 3, lean: null });
     if (spec.holds && d > near - TURNS) fly.face = fly.toward.copy(_to).normalize();
     return false;
   }
@@ -345,7 +345,7 @@ function goOn(ship, sim, act, dt, stage, helm) {
     return;
   }
   if (act.mode === 'tell') {
-    if (!act.ghost && act.t >= spec.fix) act.ghost = ghostOf(q, spec.straight ? sim.zero : turn);
+    if (!act.ghost && act.t >= spec.fix) act.ghost = ghostOf(q, spec.straight ? sim.zero : spec.level ? _way.copy(turn).setY(0) : turn);
     if (act.what === 'lance') act.place = act.t < spec.fix || !act.place ? helm.curveAhead(q.position, q.velocity, turn, spec.tell - Math.min(act.t, spec.fix), act.place ?? new Vector3()) : act.place;
     if (act.what === 'noose' && !act.ghost) {
       act.ghost = ghostOf(q, sim.zero);
