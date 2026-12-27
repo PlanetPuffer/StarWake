@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { LANDINGS, LEVEL, SPOTS, TOWN_FOOT, WAYS, offWall } from '../src/gen/baseplan.js';
+import { bend, footAt, reach } from '../src/gen/shipkit/legs.js';
 import { WHEN } from '../src/gen/shipkit/stalkerleap.js';
 import { drops } from '../src/sim/baseattack.js';
 import { foeOf } from '../src/sim/baseguns.js';
@@ -177,18 +178,20 @@ test('drawn, a foot that is down stays on its spot of ground however it goes and
   for (const by of ['hegemony', 'compact']) {
     const { sim, v, ship, walker } = field({ by, way: 8 }), gait = createGait(v.rig), { size } = v.rig, held = [];
     let steps = 0, most = 0;
+    const toe = [0, 0, 0];
     run(sim, 100, { until: () => !v.lane.points[v.next], each: () => {
       mend(sim);
       const { x, z } = ship.flight.position, c = Math.cos(v.yaw), s = Math.sin(v.yaw);
       stepGait(gait, v.rig, x, z, v.yaw, walker.air, DT);
       gait.spots.forEach((spot, n) => {
-        const fx = gait.feet[2 * n] * size, fz = gait.feet[2 * n + 1] * size, at = [x + fx * c + fz * s, z + fz * c - fx * s], { foot } = v.rig.legs[n];
-        most = Math.max(most, Math.hypot(fx - foot[0] * size, fz - foot[2] * size));
+        const fx = gait.feet[2 * n] * size, fz = gait.feet[2 * n + 1] * size, at = [x + fx * c + fz * s, z + fz * c - fx * s];
+        footAt(v.rig, n, { walk: gait.walk, stride: gait.stride, low: walker.low, tuck: walker.tuck, feet: gait.feet }, toe);
+        most = Math.max(most, reach(v.rig, v.rig.legs[n], toe, bend()).far);
         if (!spot.down) { held[n] = null; return; }
         if (held[n]) assert.ok(Math.hypot(at[0] - held[n][0], at[1] - held[n][1]) < 1e-6, `foot ${n} slid`); else { held[n] = at; steps++; }
       });
     } });
     assert.ok(steps > 60, `${steps}`);
-    assert.ok(most < v.rig.step * size * 0.75, `${by}: a foot ${most.toFixed(1)} from where it stands`);
+    assert.ok(most < 1, `${by}: a leg drawn out to ${most.toFixed(2)} of its length`);
   }
 });
