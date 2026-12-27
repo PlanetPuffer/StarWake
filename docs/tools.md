@@ -115,6 +115,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/samedrawing.mjs <other checkout>`: whether every kit model is drawn exactly as there (every triangle,
   paint, part and pose), for a change that moves drawing code and must change nothing seen; mechanisms to share are in
   `src/gen/shipkit/shelf.js` (`docs/drawing.md` "The parts shelf").
+- `node tests/tools/modelcheck.mjs --from scripts/studio/cairnlife.js --no-tones`: the check on what moves over Cairn and stands on its brink (`src/render/base/craft.js`,
+  `cliff.js`). A model with `soup` instead of `draw` is drawn from the base's own shapes. `npm run shot -- baselife --gpu` shows it all from where you fly, two shots a second apart; `npm run film -- cairn-life <out>` films it.
 - `node tests/tools/hiddenfaces.mjs <src/gen/warships/x.js> <EXPORT> [--top 25] [--ways 160] [--clear 8]`: what of a warship's drawing nobody
   can ever see, by the function that draws it, to take triangles out with the look unchanged (`kit.js` `without`, a rod's `ends: false`). One to three minutes.
 - `node scripts/mapshapes.mjs [name ...] [--views <out.html> [name ...]]`: traces the game's ships into the war map's flat shapes
@@ -168,6 +170,9 @@ whole. Each tool's own header says more.
   costs the page's own code here and there, in processor instructions (which other programs hardly move) and matrices worked
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
   `--software --size 480x270 --ratio 1`, for the time).
+- `node tests/tools/cairntraffic.mjs [--states start,full] [--when] [--trails out.svg --at 0,250,640]`: the traffic over your base as it is laid
+  (`render/base/traffic.js`): each craft's errand in words, its stops, how long each way takes, how many are in the air, rows at even gaps, the sharpest turn, the nearest to the tower, what laying it costs (`full:i2+i7`: with the domes on those spots);
+  `--when` says when each sets off and lands; `--trails` draws every way over a minute from above, the buildings named. Run it after adding or changing an errand.
 - `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n] [--each]`: how long a planet takes to load in
   two builds, landing on the same planets in turn, by the landmark met (`--each`: planet by planet, best of 4), for a change to what a planet is made of (see that file). `--gas`: the ocean
   beside the gas giant.
