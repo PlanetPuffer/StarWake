@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, thingAt } from './base.js';
-import { FORCE, breaks, drawBroken, drops, guardOf } from './baseattack.js';
+import { breaks, drawBroken, drops, forceAt, guardOf } from './baseattack.js';
 import { createBaseGuns, spotted } from './baseguns.js';
 import { createBaseShips } from './baseships.js';
 import { SPIRE_SPAN, createBaseStands } from './basestands.js';
@@ -72,7 +72,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
   const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), guns = createBaseGuns(world, { base, broken }), ships = createBaseShips(world, { rng: rng.fork('base ships') });
   const mix = roleMix(sector, null, 1, { [by]: 1 }), fliers = [], landings = [], waves = landingWaves(drops(sector));
-  const force = drops(sector) * FORCE.dropship;
+  const force = forceAt(sector);
   let wave = 0, wait = FIRST, gap = FLIERS_FIRST, next = null, over = null, falling = 0, told = 0, warned = 0, called = false;
   const raids = mix.filter(([role]) => RAIDS.roles.includes(role)), light = raids.reduce((n, [, p]) => n + p, 0), raidMix = raids.map(([role, p]) => [role, p / light]);
   let sent = 0, due = RAIDS.groups(sector), laid = false;
@@ -244,7 +244,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
       if (over === 'won' || quiet) return { by, fell: false, broken: broken.length, base: now };
       let left = waves.slice(wave).reduce((n, k) => n + k, 0);
       for (const k of landings) if (k.ship.alive && !k.out) left++;
-      const alone = Math.min(breaks(left * FORCE.dropship + load() * FORCE.vehicle, guardOf(now)), breaks(force, guardOf(base)));
+      const alone = Math.min(breaks((force * (left + load() / SQUAD)) / drops(sector), guardOf(now)), breaks(force, guardOf(base)));
       const more = drawBroken(now, alone, createRng(seed).fork('base left'));
       return { by, fell: false, broken: broken.length + more.length, base: more.reduce(breakAt, now) };
     },

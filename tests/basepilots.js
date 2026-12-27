@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { LEVEL } from '../src/gen/baseplan.js';
 import { leadTarget, targetable } from '../src/sim/ai.js';
 import { ITEMS } from '../src/sim/arsenal.js';
-import { FORCE, breaks, drops, guardOf } from '../src/sim/baseattack.js';
+import { breaks, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { GLIDE_TIME } from '../src/sim/dropships.js';
@@ -163,9 +163,9 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
     for (const e of sim.enemies) if (e.alive && !e.friendly && !alive.has(e)) { alive.add(e); if (fight.fliers.includes(e)) out.fliers.came++; }
     watch?.(sim, out);
   }
-  const died = !p.alive, end = fight.settle(), force = drops(sector) * FORCE.dropship;
+  const died = !p.alive, end = fight.settle();
   if (died) out.killer = sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash';
-  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), broken: [...fight.broken], skipped: breaks(force, guardOf(base)), taken: (60 * out.taken) / out.seconds };
+  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), broken: [...fight.broken], skipped: breaks(forceAt(sector), guardOf(base)), taken: (60 * out.taken) / out.seconds };
 }
 
 // ---------- many of them, held to a limit ----------
