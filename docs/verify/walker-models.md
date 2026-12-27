@@ -1,6 +1,6 @@
 ## The siege walker (walker-models)
 
-Tab+W on a planet brings one to the ground you are on (or to a desert if that ground has no way for it).
+Tab+` (the key above Tab) on a planet brings one to the ground you are on (or to a desert if that ground has no way for it).
 
 - [ ] Fly round it before you touch it: its walk looks heavy, its feet stay where they are put, and it fires over the horizon now and then.
 - [ ] Shoot a knee or go near: it stops, turns on you and its bar appears. Can you tell what each attack is, and whom it is for, before it comes?

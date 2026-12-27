@@ -6129,7 +6129,7 @@ export const SCENARIOS = {
     steps: ({ side, sector }) => [
       ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
       ...(process.env.WALKERS?.split(',') ?? ['siege']).flatMap((id) => (process.env.BIOMES?.split(',') ?? ['desert']).flatMap((biome) => [
-        ...SURFACE(biome), { key: 'Tab+KeyW', until: `starwake.sim.walker?.id === '${id}'`, max: 4 }, CALM, { settle: 1 },
+        ...SURFACE(biome), { key: 'Tab+Backquote', until: `starwake.sim.walker?.id === '${id}'`, max: 4 }, CALM, { settle: 1 },
         ...[['afar', 40, 760, 130, 110], ['near', -35, 330, 120, 80], ['close', 25, 190, 60, 70], ['flank', 95, 240, 90, 70]].flatMap(([name, ...v]) => [BY_WALKER(...v), { shot: `${id}-${biome}-${name}` }]),
       ])),
     ],
@@ -6138,7 +6138,7 @@ export const SCENARIOS = {
     describe: 'the siege gun fighting: its line on you, its shot, its cone, its stamp, its missiles, knees out, its core open and its fire, and its fall (BIOMES as walker; add --gpu)',
     steps: ({ side, sector }) => [
       ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
-      ...SURFACE(process.env.BIOMES ?? 'desert'), { key: 'Tab+KeyW', until: "starwake.sim.walker?.id === 'siege'", max: 4 }, CALM, { settle: 1 },
+      ...SURFACE(process.env.BIOMES ?? 'desert'), { key: 'Tab+Backquote', until: "starwake.sim.walker?.id === 'siege'", max: 4 }, CALM, { settle: 1 },
       ...[
         ['line', [], 'a.lines[0] && a.lines[0].t < 1.2', 4, 420, 90, 90], ['stopped', [], 'a.still()', 4, 420, 90, 90], ['shot', [], 'starwake.sim.time - w.kicked < 0.12 && starwake.sim.time > w.kicked', 25, 330, 120, 80],
         ['cone', [], 'a.lit.cone > 0.8', 8, 200, 80, 80], ['stamp', [], 'a.ring && a.ring.r > 60', 60, 118, 45, 60], ['hatches', [], 'a.lit.missiles > 0.8', 200, 130, 260, 80, 40],

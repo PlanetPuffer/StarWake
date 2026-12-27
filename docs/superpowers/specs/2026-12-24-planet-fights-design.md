@@ -335,7 +335,7 @@ Not in the game: nothing calls them yet but the studio and `npm run film -- walk
 
 `src/gen/walkerpath.js` says which planets have one and finds its beat; `src/sim/walkerfight.js` stands and steps it (its parts, its
 solids); `src/render/walkerview.js` draws it. The world makes it, steps it and keeps the props, the gate and what arrives clear of it.
-Tab+W brings one to the ground you are on, each press the next shape; `npm run shot -- walker`.
+Tab+` (above Tab) brings one to the ground you are on, each press the next shape; `npm run shot -- walker`.
 
 - **When and where:** as section 1 has it. Its lot and its beat are drawn from streams of their own, once all else but the props stands. Only
   the siege gun is in the lot until the keep and the gantry fight (`DRAWN`).
@@ -353,7 +353,7 @@ Tab+W brings one to the ground you are on, each press the next shape; `npm run s
 ## Built: step 2, the siege gun fights
 
 `src/sim/walkerfight.js` is its fight (its work, what wakes it, its knees and core, its pay, its fall), `src/sim/walkerattacks.js` its six
-attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds. Tab+W, then shoot it; `npm run shot -- walkerfight`,
+attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds. Tab+` (above Tab), then shoot it; `npm run shot -- walkerfight`,
 `npm run film -- siegefight`. The keep and the gantry are drawn but do not fight yet, and no planet has one.
 
 - **What wakes it:** any hit of yours (a knee, the shut core, its hull), or coming within 250 of its middle. Your wing's fire does
