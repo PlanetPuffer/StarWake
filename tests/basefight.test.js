@@ -79,7 +79,7 @@ function waved(size, sector, { base = BASE_STATES.full, lives = 40, seed = 3 } =
 const coverOf = (sim, id, far = 380) => { const l = LANDINGS.find((o) => o.id === id); return sim.baseFight.guns.guns.filter(({ ship: { flight: { position: p } } }) => Math.hypot(p.x - l.x, p.z - l.z) < far).length; };
 test('it comes in waves as its size says, the first at 20 s, the rest of a wave behind on the quietest grounds but where the next begins; the comms tell of the next as the breath begins, and no flier comes in it', () => {
   for (const [size, sector] of [['assault', 2], ['assault', 5], ['assault', 8], ['siege', 8], ['siege', 12]]) {
-    const { sim, sent, told, fliers, most } = waved(size, sector), waves = wavesOf(sector, size), { breath, next: [soon] } = SIZES[size], name = `${size} ${sector}`;
+    const { sim, sent, told, fliers, most } = waved(size, sector), waves = wavesOf(sector, size), { breath, next: soon } = SIZES[size], name = `${size} ${sector}`;
     assert.equal(sim.baseFight.over, 'won', name);
     assert.equal(sent.length, drops(sector, size));
     assert.ok(Math.abs(sent[0].t - 20) < 0.5, `${name}: the first at ${sent[0].t}`);
@@ -108,7 +108,7 @@ test('a raid: tanks and flak tanks alone, on two near grounds, 10 s apart, and f
   assert.equal(sim.baseFight.over, 'won');
   assert.deepEqual([...kinds].sort(), ['flaktank', 'tank']);
   assert.ok(new Set(sent.map((s) => s.on)).size === 2 && sent.every((s) => !LANDINGS.find((l) => l.id === s.on).far));
-  assert.ok(Math.abs(sent[2].t - sent[1].t - SIZES.raid.next[0]) < 0.5);
+  assert.ok(Math.abs(sent[2].t - sent[1].t - SIZES.raid.next) < 0.5);
   assert.equal(told.length, 1);
   assert.ok(fliers.some((t) => t > sent[1].t - SIZES.raid.breath + 1 && t < sent[1].t), 'in the breath too');
 });

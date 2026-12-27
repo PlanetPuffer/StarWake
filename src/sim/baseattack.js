@@ -27,10 +27,10 @@ export const ASSAULT_DROPS = 6;
 const assaultDrops = (s) => (s < SIEGE_FROM ? Math.max(1, 3 + Math.floor((s - 4) / 2)) : ASSAULT_DROPS); // most of them land, each with three to fight
 /**
  * The time in an attack of each size, in s: a wave ends `lasts` after its first dropship, or sooner with nothing of it left, then a `breath` before the next (waves.js); `next`: how long after a
- * wave's first its others come, in turn; `fliers`: between two groups of theirs.
+ * wave's first its second comes; `fliers`: between two groups of theirs.
  */
 export const PACE = Object.freeze({
-  raid: { lasts: 45, breath: 25, next: [10, 20], fliers: [15, 20] }, assault: { lasts: 45, breath: 48, next: [19, 27], fliers: [18, 25] }, siege: { lasts: 40, breath: 60, next: [15, 22], fliers: [15, 22] },
+  raid: { lasts: 45, breath: 25, next: 10, fliers: [15, 20] }, assault: { lasts: 45, breath: 48, next: 19, fliers: [18, 25] }, siege: { lasts: 40, breath: 60, next: 15, fliers: [15, 22] },
 });
 /** A siege's dropships, in whatever sector. */
 export const SIEGE_DROPS = 9;
@@ -49,7 +49,7 @@ export const drops = (s, size = 'assault') => SIZES[size].drops(s);
 /** …and in waves, as waves.js takes them: a dropship a lot. */
 export function wavesOf(s, size) {
   const n = drops(s, size), { next, waves } = SIZES[size], many = Math.min(n, waves(n));
-  return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i ? next[i - 1] : 0 })));
+  return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i * next })));
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
 export const DROPS_MOST = 5;
@@ -121,7 +121,7 @@ const asBuilt = (_drawn) => GROUND;
 
 /**
  * The attack's card beside a route's, whole, for the run from `seed` at sector `k`, its place on the curve `curve`: going there is that
- * sector. `line`: how far the front is pushed; `last`: the size of the attack before (see drawSize). Its `fight`: who comes, of what size, where it is fought, how many dropships, on
+ * sector. `line`: how far the front is pushed; `last`: the size of the attack before (see drawSize). Its `fight`: who comes, of what size, where it is fought, how many dropships, about how many minutes it takes, on
  * which landing grounds each wave comes down first, in turn, and the seed it is settled by if nobody flies it.
  */
 export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
@@ -130,14 +130,14 @@ export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
   return {
     index: 'base', sectorSeed: seedFor('belt', own), environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null,
     leg: kind === 'ground' || first === 'ground' ? 'surface' : 'space', mix: BASE_MIX, territory: Object.freeze({ kind: 'open', sides: Object.freeze([by]) }),
-    fight: { by, size, kind, first, drops: drops(curve, size), force: forceAt(curve, size), from, seed: own },
+    fight: { by, size, kind, first, drops: drops(curve, size), force: forceAt(curve, size), minutes: SIZES[size].minutes(curve), from, seed: own },
   };
 }
 
-/** What `base`'s Radar station tells of `fight` as it is offered: who and of what size; from level I how many dropships; from II the landing grounds, in turn. */
-export function knownOf(base, { by, size, drops: n, from }) {
+/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size and how long; from level I how many dropships; from II the landing grounds, in turn. */
+export function knownOf(base, { by, size, minutes, drops: n, from }) {
   const radar = levelOf(base, 'radar');
-  return { by, size, ...(radar >= 1 && { drops: n }), ...(radar >= 2 && { from }) };
+  return { by, size, minutes, ...(radar >= 1 && { drops: n }), ...(radar >= 2 && { from }) };
 }
 /** The navy `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`run`'s `wrath` and `due`), or null. */
 export const seenSooner = (base, { wrath, due }, k) => (wrath && due === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);

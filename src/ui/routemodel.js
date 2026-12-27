@@ -154,7 +154,7 @@ export function cardLines(card, sector, aligned = true) {
   if (card.known) {
     const { known } = card;
     return [
-      { kind: 'attacker', text: `${attackName(known.size).toUpperCase()} · ${sideName(known.by)}` }, { kind: 'environment', text: `ABOUT ${SIZES[known.size].minutes(sector)} MINUTES` }, ...(known.drops ? [{ kind: 'environment', text: attackText(known).toUpperCase() }] : []),
+      { kind: 'attacker', text: `${attackName(known.size).toUpperCase()} · ${sideName(known.by)}` }, { kind: 'environment', text: `ABOUT ${known.minutes} MINUTES` }, ...(known.drops ? [{ kind: 'environment', text: attackText(known).toUpperCase() }] : []),
       { kind: 'reward', text: `${scoreText(attackPay(sector, known.size))} CREDITS TO HOLD IT` }, { kind: 'attacker', text: 'ITS TOWER FALLS, THE RUN IS OVER' },
       { kind: 'environment', text: 'GO ELSEWHERE AND IT FIGHTS ALONE' },
     ];

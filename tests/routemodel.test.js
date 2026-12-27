@@ -162,8 +162,3 @@ test("a squadron duel's card says so, how many of each side, and that it ends wh
     { kind: 'finale', text: 'ENDS WHEN A SQUADRON BREAKS' },
   ]);
 });
-
-test("an attack's card says about how long it takes: an assault longer from sector 8 on, where a sixth dropship comes", () => {
-  const long = (size, sector) => cardLines({ known: { by: 'hegemony', size } }, sector)[1].text;
-  assert.deepEqual([['raid', 5], ['assault', 5], ['assault', 8], ['assault', 12], ['siege', 8]].map(([size, s]) => long(size, s)), [2, 3, 5, 5, 8].map((n) => `ABOUT ${n} MINUTES`));
-});

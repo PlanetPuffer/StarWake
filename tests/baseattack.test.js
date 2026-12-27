@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { ATTACK_FROM, PUSHED, SIZES, comesNext, drawBroken, drawSize, drops, drawKind, forceAt, guardOf, knownOf, seenSooner, settleAlone, worthTaking } from '../src/sim/baseattack.js';
+import { ATTACK_FROM, PUSHED, SIZES, attackCard, comesNext, drawBroken, drawSize, drops, drawKind, forceAt, guardOf, knownOf, seenSooner, settleAlone, worthTaking } from '../src/sim/baseattack.js';
 import { ATTACKS, BETWEEN, DEFENCES, QUIET, breakAt, brokenIn, fall, fixAll, keysOf, mergeBase, newBase, onDuty, placeOf, thingAt, tryAct } from '../src/sim/base.js';
 import { STAND_HULL, standsOf } from '../src/sim/basestands.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
@@ -168,12 +168,21 @@ test('ground, both or space, both from sector 7: drawn on its own fork; till the
   assert.ok(Math.abs(firsts.space / (firsts.space + firsts.ground) - 0.5) < 0.04);
 });
 
+test("an attack's card says about how long it takes, by its place on the curve as its dropships are: an assault longer from 8 on, where it brings six", () => {
+  const told = {};
+  for (const curve of [7, 8]) for (let seed = 0; seed < 40; seed++) {
+    const { size, minutes, drops: n } = attackCard({ seed, k: 8, curve, by: 'compact', last: 'raid' }).fight;
+    told[`${size} ${curve}`] = [minutes, n];
+  }
+  assert.deepEqual(told, { 'raid 7': [2, 2], 'assault 7': [3, 4], 'siege 7': [8, 9], 'raid 8': [2, 3], 'assault 8': [5, 6], 'siege 8': [8, 9] });
+});
+
 test('what the radar station knows', () => {
-  const fight = { by: 'compact', size: 'assault', kind: 'ground', first: null, drops: 5, from: ['east', 'north', 'west'] }, radar = (level, broken = false) => ({ ...newBase(), lots: level ? { l1: { id: 'radar', level, broken } } : {} });
-  assert.deepEqual(knownOf(radar(0), fight), { by: 'compact', size: 'assault' });
-  assert.deepEqual(knownOf(radar(1), fight), { by: 'compact', size: 'assault', drops: 5 });
-  assert.deepEqual(knownOf(radar(2), fight), { by: 'compact', size: 'assault', drops: 5, from: fight.from });
-  assert.deepEqual(knownOf(radar(3, true), fight), { by: 'compact', size: 'assault' }, 'broken, nothing');
+  const fight = { by: 'compact', size: 'assault', minutes: 5, kind: 'ground', first: null, drops: 5, from: ['east', 'north', 'west'] }, radar = (level, broken = false) => ({ ...newBase(), lots: level ? { l1: { id: 'radar', level, broken } } : {} });
+  assert.deepEqual(knownOf(radar(0), fight), { by: 'compact', size: 'assault', minutes: 5 });
+  assert.deepEqual(knownOf(radar(1), fight), { by: 'compact', size: 'assault', minutes: 5, drops: 5 });
+  assert.deepEqual(knownOf(radar(2), fight), { by: 'compact', size: 'assault', minutes: 5, drops: 5, from: fight.from });
+  assert.deepEqual(knownOf(radar(3, true), fight), { by: 'compact', size: 'assault', minutes: 5 }, 'broken, nothing');
   const wrath = { wrath: { by: 'compact', at: 7 }, due: 8 };
   assert.deepEqual([6, 7, 8].map((k) => seenSooner(radar(3), wrath, k)), [null, 'compact', null], 'the warp before the one it is offered at');
   assert.deepEqual([seenSooner(radar(2), wrath, 7), seenSooner(radar(3), { wrath: wrath.wrath, due: null }, 7), seenSooner(radar(3, true), wrath, 7)], [null, null, null]);
