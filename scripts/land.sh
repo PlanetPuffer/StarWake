@@ -8,7 +8,7 @@
 #                                     after another; nothing is made, run or merged
 #
 # It squashes each PR in turn onto a branch `land-<n>-<n>` cut from main, in a worktree of its own, runs the full suite
-# on that (`npm run test:quick` first, then `npm run test:queue -- --remote`: GitHub, then the timing tests here), and tidies the branch and the worktree
+# on that (`npm run test:quick` first, then `npm run test:queue -- --remote`: GitHub, and meanwhile the timing tests here), and tidies the branch and the worktree
 # away however it ends. Nothing is merged unless all of them can be: not if merge-pr.sh would refuse one, two do not fit
 # together, a test fails, or a PR or main moves on meanwhile. If GitHub fails between two merges it says what went in.
 set -euo pipefail

@@ -17,14 +17,15 @@ when the way of working changes (edit it in a PR like any other file).
   machine** (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a
   log it names; a failed timing test is rerun once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
   fails by name instead of hanging the run. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
-- `npm run test:queue -- --remote`: the full suite on GitHub (`.github/workflows/tests.yml`, about 7 minutes) for your
-  pushed head, all but the timing tests, which then run here in the queue; the same ten lines. Commit and push first.
+- `npm run test:queue -- --remote`: the full suite on GitHub (`.github/workflows/tests.yml`, about 10 minutes) for your
+  pushed head, all but the timing tests, which run here in the queue meanwhile; the same ten lines, and what fails is named as
+  its job ends. Commit and push first. A file the time limit stopped or a lost machine took is run once more and named; one that failed never is.
   `--fresh` starts a new run instead of reading the one there is. A push starts none, and a build need not ask for one:
 - `scripts/land.sh [--dry] <n> ...` (`--dry`: only whether they can merge and fit together): **every PR goes through the full suite here, on its way into main.** The coordinating session
   runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes.
-  A build hands over with its touched tests and the timing tests its change bears on green (`--files`). GitHub runs two
-  suites at a time, so one asked for early keeps finished work waiting. The split over GitHub's jobs is by
-  `scripts/test-times.json`; when the shards drift apart, refresh it (`scripts/ci-suite.mjs times`).
+  A build hands over with its touched tests and the timing tests its change bears on green (`--files`). GitHub runs one
+  suite at a time (16 of the account's 20 jobs), so one asked for early keeps finished work waiting. The split is by `scripts/test-times.json`; when the
+  shards drift apart, refresh it (`scripts/ci-suite.mjs times`). A test over a long sample (battles by seed) flies it with `tests/sample.js`, so that machines can share it.
 - `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this
   machine: one of `tests/tools` on a pushed branch, a GitHub job for each argument set, printed back here
   (`scripts/remote.mjs`). The figures are the same as here. Not for `heat`, `gpuframe`, `groundlit` or `simtrace`.
