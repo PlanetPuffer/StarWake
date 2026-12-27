@@ -25,7 +25,7 @@ export const TORN_AT = Object.freeze([2 / 3, 1 / 3]), TEAR = 12;
 /**
  * What comes for the hull, and when (`at`, s into the sector): each group from its `turn` round the hull (radians, on from the
  * strike's own bearing), and of each so many `hunt` you (storystrikes.js). The second is from both sides at once, the third the
- * turn, the Reaver itself with its best beside it, and the last two frigates across the hull from each other.
+ * turn, the Reaver itself with its best beside it, the fourth two frigates across the hull from each other, and the last two gunboats after you.
  */
 export const STRIKES = Object.freeze([
   { at: FAIR_START, groups: [{ role: 'dart', count: 4 }, { role: 'gunboat', count: 1 }, { role: 'dart', count: 2, hunt: 2 }] },

@@ -439,7 +439,7 @@ and the gate key are its second half, below.
 - **An escort of one** (`sim/beacon.js`). The route is 2,100 long, a convoy's 2,800, since docking (4 s) and the reactor (30 s)
   come after it: about two minutes in all. It is in open space whoever holds the front, so its attackers are always rogues,
   and no wing comes with it *(Ruling: every pilot flies the same sector)*.
-- **The last attack** comes as the tender docks. As the beacon fires the rogues left jump away one by one, unpaid for, and 3 s
+- **The last attack** came as the tender docks (since made harder: "The first three missions made hard", below). As the beacon fires the rogues left jump away one by one, unpaid for, and 3 s
   after it the gate opens where it stood dead *(Ruling: the moment is not to be spent hunting stragglers)*.
 - **The card** takes the place of another on every odd sector from 3 while the chapter waits: an objective's first, so no
   draw is all objectives, then a plain sector's, a squadron's, a planet's, and a great battle's only where there is no other.
@@ -477,7 +477,7 @@ The plan is `docs/superpowers/plans/2026-12-26-story-chapter-two.md`.
 
 - **A defend of one great ship** (`sim/wound.js`), in open space for every side and none, with no wing *(Ruling: every pilot
   flies the same sector, as in chapter 1)*. The wound's 150 s are the mission's clock; the attackers are rogues in a defend's
-  own attacks, and the Reaver is in the last. The hull stands where a station would, solid, with no guns of its own.
+  own attacks, and the Reaver was in the last (since made harder, below). The hull stands where a station would, solid, with no guns of its own.
 - **How hard**: the hull is HULL_TOUGH times a station, set by `tests/tools/escorts.mjs wound`, which flies it beside a defend.
 - **Its drones mend you too**: 1.2% of the hull a second for you and the wingmen you call, once 4 s have gone by unhit, within 90
   of it *(Ruling: a reason to stay near, never enough to sit in while shot at)*.

@@ -61,7 +61,7 @@ const HUNTED = 2;
 export const STRIKE_RANGE = Object.freeze([650, 780]);
 /**
  * How the strikes grow: each has `darts` more for every sector past `from`, the first it is dealt in, up to `most`; and
- * each of your squadron flying brings `mate` of them all again, but for the frigate, which comes alone. (That is over
+ * each of your squadron flying brings `mate` of them all again, but for the frigates, one a ship. (That is over
  * waveScale's, which is for waves fought to the end: here a mate who shoots one down spares the ships its fire, as you
  * do.) An object, as ANGER.
  */

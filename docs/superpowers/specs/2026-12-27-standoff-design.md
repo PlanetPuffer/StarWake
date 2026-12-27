@@ -12,6 +12,8 @@ makes a ship angrier, and its guns glow hotter. If one loses its temper, both fi
 two and a half minutes and both lower their guns and turn away.
 
 ## Minute by minute
+*(As first built. It was made harder on the owner's word: "Step 4" at the end has what comes now.)*
+
 | Time | What happens |
 |---|---|
 | Before | The warp ends 500 off the gap, side on: a ship at each edge of the view, a world between them. 12 quiet seconds, as a defend gives |
@@ -179,7 +181,7 @@ CHAPTERS_OUT); Tab + O reaches the sector after the living hull. Its numbers wer
 - **On the radio**, the chapter done: three lines a squadmate may say as a sector is cleared and one a rival may meet you with, in
   place of others. Nothing is added to ordinary sectors.
 
-**Won of 20, an average pilot / a weak one**, on fights not used to set the numbers (`standofffight`, 80 each alone, 40 with three
+**Won of 20 before step 4, an average pilot / a weak one**, on fights not used to set the numbers (`storyfight`, 80 each alone, 40 with three
 mates of the Compact, so a figure may be off by 1 alone and 2 with mates):
 
 | Ship | alone, 7 | alone, 12 | three mates, 7 | three mates, 12 |

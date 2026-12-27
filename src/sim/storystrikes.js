@@ -28,7 +28,7 @@ export function planStoryStrikes(rng, strikes, { s, from }) {
   }) }));
 }
 
-/** At most so many hunt you at once: more go for what you guard until one of those is gone, so that a slow pilot is not simply buried. */
+/** At most so many hunt you at once in the first two (the standoff has its own HUNTED): more go for what you guard until one of those is gone, so that a slow pilot is not simply buried. */
 export const HUNT_MOST = 3;
 
 /**
