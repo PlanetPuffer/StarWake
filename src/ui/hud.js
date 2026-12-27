@@ -71,6 +71,7 @@ import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { arriving } from '../sim/hyperspace.js';
 import { lunging } from '../sim/lunge.js';
 import { stationHealth } from '../sim/defend.js';
+import { SHIPS as STANDOFF_SHIPS, WARNS } from '../sim/standoff.js';
 import { woundClosed } from '../sim/wound.js';
 import { scoreText, signedText } from './figures.js';
 
@@ -480,7 +481,7 @@ function voiceNode(line) {
     el('span', 'voice-text', node, line.text);
     return node;
   }
-  node.className = `voice ${line.foe ? 'foe' : 'friend'}${line.echo ? ' echo' : ''}`;
+  node.className = `voice ${line.officer ? 'officer' : line.foe ? 'foe' : 'friend'}${line.echo ? ' echo' : ''}`;
   node.style.setProperty('--mark', line.css);
   el('span', 'voice-mark', node, `${SHAPE_GLYPHS[line.shape]} `);
   el('span', 'voice-name', node, line.name);
@@ -827,6 +828,10 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       const m = sim.mission;
       if (m.done) return `${m.won ? 'COURIER DOWN' : 'COURIER ESCAPED'} · CLEAR THE ESCORT`;
       return `INTERCEPT · ${clock(m.left)}${m.charging ? ' · CHARGING ITS JUMP' : ''} · COURIER ${Math.round(100 * healthOf(sim.courier))}%`;
+    }
+    case 'standoff': {
+      const m = sim.mission;
+      return m.won ? 'THEY STAND DOWN' : m.done ? 'THE PEACE IS LOST · GET CLEAR' : `STANDOFF · ${clock(m.left)} · KEEP THE ROGUES OFF`;
     }
     case 'gate': return sim.gate?.breakOff ? 'LEAVE BY THE BREAK OFF HOLE' : sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
     case 'descend': return `DESCEND · ${homeGround(sim.territory, sim.ship.side) ? 'DEFEND THE NESTS' : 'DESTROY THE GROUND TARGETS'}`;
@@ -1331,6 +1336,7 @@ export function createHud(root) {
   const gateLabel = svg('text', {}, gateMark);
   // The bay you are heading for on your side's capital (see bayLine): a bracket on its mouth, red when too fast.
   const bayMark = svg('rect', { class: 'bay-mark', x: -14, y: -14, width: 28, height: 28 }, overlay);
+  const angryArrows = STANDOFF_SHIPS.map(() => svg('polygon', { class: 'arrow arrow-angry', points: '0,-11 8,8 0,4 -8,8' }, overlay)); // the standoff's ships, close to firing
   const gateArrow = svg('polygon', { class: 'arrow arrow-gate', points: '0,-11 8,8 0,4 -8,8' }, overlay);
   const planetMark = svg('g', { class: 'planet-mark' }, overlay);
   svg('circle', { r: 12 }, planetMark);
@@ -2040,6 +2046,15 @@ export function createHud(root) {
       }
       for (let i = shown; i < arrows.length; i++) arrows[i].style.display = 'none';
       for (let i = scanned; i < scanMarks.length; i++) scanMarks[i].style.display = 'none';
+
+      // A warship of the standoff's close to firing (see sim/standoff.js) and out of sight: an arrow at the edge.
+      angryArrows.forEach((arrow, i) => {
+        const cap = sim.mission?.kind === 'standoff' && !sim.mission.won && p.alive ? sim.capitals[i] : null, near = cap?.anger >= WARNS[1] ? cap.marks : [];
+        let at = null; // the nearest of its hot guns: none shows, or no arrow
+        const on = near.length > 0 && near.every((gun) => !onScreen(at = projectToScreen(gun.flight.position, camera, width, height), width, height));
+        arrow.style.display = on ? '' : 'none';
+        if (on) edgeArrow(arrow, at, cx, cy);
+      });
 
       // The open gate: a marker with its distance while it is in view, an edge arrow while it is not.
       const gateOn = sim.gate !== null && p.alive; // a warp hole open in a fight too

@@ -83,7 +83,7 @@ import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
-import { BEACON_MIX, WOUND_MIX } from './sim/storycard.js';
+import { BEACON_MIX, STANDOFF_MIX, WOUND_MIX } from './sim/storycard.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -1667,7 +1667,8 @@ function debugCapitalRaid() {
 function debugObjective() {
   if (!sim.player.alive) return;
   const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side), all = SIDE_IDS.includes(run.side);
-  const next = kind === 'wound' ? null
+  const next = kind === 'standoff' ? null
+    : kind === 'wound' ? { mix: STANDOFF_MIX, territory: fillTerritory('open', run.side), says: 'THE STANDOFF' }
     : kind === 'beacon' ? { mix: WOUND_MIX, territory: fillTerritory('open', run.side), says: 'THE LIVING HULL' }
     : kind === 'intercept' || !all ? { mix: BEACON_MIX, territory: fillTerritory('open', run.side), says: 'THE FIRST BEACON' }
     : kind === 'defend' ? { mix: { kind: 'intercept', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'INTERCEPT' }

@@ -10748,7 +10748,7 @@ export function createSim({
 
   /** The standoff's director (see standoff.js): it runs from the first step, and settles as a defend does; losing it costs only the try. */
   function directStandoff(dt) {
-    sim.phase = 'standoff';
+    if (sim.phase === 'arrive' && (sim.phaseTimer -= dt) <= 0) sim.phase = 'standoff';
     standoff.step(dt);
     const m = sim.mission;
     sim.waveIndex = m.next;
