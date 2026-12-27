@@ -51,9 +51,9 @@ export const WALKERS = deepFreeze({
   },
   keep: {
     id: 'keep', name: 'Keep', side: 'rogue',
-    turns: [10, 6], far: 'flak', stand: 64, low: 31, wreck: 17, belly: 20, girth: 36, slope: 20, rides: 8, fall: { pitch: 0.1, roll: 0.3 },
+    turns: [10, 6], far: 'flak', stand: 64, low: 31, wreck: 17, belly: 20, girth: 36, slope: 18, rides: 8, fall: { pitch: 0.1, roll: 0.3 },
     legs: { hips: ringOf(5, 33, 0, 0.3), feet: ringOf(5, 76, 0, 0.3).map(([x, , z]) => [x, z]), thigh: 68, shin: 88, strut: 6, sole: 10.5, reach: 24, bulk: 1.55, knee: 14, tight: 2.35 },
-    gait: { stride: 36, swing: 0.2, order: [0, 0.4, 0.8, 0.2, 0.6], lift: 13, rise: 26 },
+    gait: { stride: 36, swing: 0.2, order: [0, 0.4, 0.8, 0.2, 0.6], lift: 13, rise: 22 },
     guns: [
       ...ringOf(5, 44, 19, 0.3 + Math.PI / 5).map((at, i) => { const rest = -(0.3 + ((i + 0.5) / 5) * 2 * Math.PI); return { name: `turret-${i + 1}`, kind: 'turret', at, mouths: [[-4.3, 7.3, -40], [4.3, 7.3, -40]], rest: Math.atan2(Math.sin(rest), Math.cos(rest)), arc: 1.3, dip: 0.3, lift: 1.3, hull: GUN_HULL, size: 13 }; }),
       { name: 'flak', kind: 'flak', at: [0, 63, 0], mouths: [[-29.9, 0, -31], [-25.1, 0, -31], [25.1, 0, -31], [29.9, 0, -31]], rest: 0, arc: Math.PI, dip: 0.1, lift: 1.3 },
