@@ -677,3 +677,24 @@ so these figures say nothing of hiding, of the depths or of how easily a bolt is
 
 **The way down**, `jumpframes --descent gas,rocky,ice,ocean`, High: the worst frame going down to a gas giant is 200 to 270 ms, with the clouds of the passage over
 the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocean; none is lost once the clouds have cleared.
+
+## Built: step 11, the diving warship
+
+`src/gen/diverplan.js` is its shape as numbers, `src/gen/diverloop.js` which ocean has one and the loop it sails, `src/sim/diverfight.js` its round (what wakes it, its parts, its
+pay, its end), `src/sim/diverattacks.js` its five attacks. How an attack rests, picks its mark and shows itself was taken out of the walkers' code into
+`src/sim/miniturns.js`, which both now use, as both use what the world makes for them (`miniIo` in `world.js`). Tab+` over an ocean brings it.
+
+- **When and where:** one ocean in two from sector 5. A quarter of the seas have no loop for it, so its lot is 0.65, not a half. The loop is an oval, nowhere bent tighter
+  than 110 round (it would turn on the spot), over a floor 66 down under all its length, 100 off any land, 450 off every target, its nearest place 600 to 1200 from where you arrive.
+- **Its round goes on whether it fights or not:** 8 seconds under, the last 2.5 in a boil, 5 with its guns, 9 with its lids open. Its vents are open to you then with both gun houses standing.
+- **What wakes it** is a hit of yours while it is up, or coming within 250 while it is up. Your wing's fire does nothing to it before. Under the water nothing reaches it: `UNDER WATER` on the dashed
+  bracket; its core with the lids shut is `SEALED`, as a walker's is.
+- **Pay** as proposed: a fifth with each gun house, the rest with the core, half a middle boss in all, and one hull patch.
+
+**Departures from section 1,** most of them the walkers' own findings:
+
+- **Its missiles and shells reach 1500, not 650 and 1000:** your rail reaches 1400. Past 600 three missiles more come, as fast as brings them there.
+- **The spout** is 34 wide and hits for 26 (26 and 22 there), and rests 2 seconds; **the shells** warn 1.5 seconds, not 1.2, fly at 600, burst 22 wide and hit for 13. At the spec's
+  sizes a ship circling 400 out or more lost less than half its shield and hull a minute, and four in ten who never dodge won. Its missiles rest 6 seconds, not 5: they did two thirds of its harm.
+- **Its damage grows as the walkers' does,** not as a boss's.
+
