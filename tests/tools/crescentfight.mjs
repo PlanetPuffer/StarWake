@@ -4,14 +4,15 @@
 // many of its wrecks were shot on their lines. For a change to its hull, its lines or its wave. In a checkout without
 // it the same wave as it was, led by an elite: run both side by side.
 //   node tests/tools/crescentfight.mjs [--sides none,compact,hegemony] [--sectors 3,6,10] [--hands weak,average,good,full]
-//     [--wing 0] [--seeds 24] [--whole] (every wave of the sector, not the last alone) [--alone] (the ship by itself)
-//     [--at hull] (they fire at the ship's own hull and nothing else) [--hull 1] (its hull and its winches' times this) [--taken] (what each pilot took a fight, by what dealt it)
+//     [--ships wayfarer] (or `all`: every stock ship in turn, each with this loadout) [--wing 0] [--seeds 24] [--whole] (every wave of the sector, not the last alone) [--alone] (the ship by itself)
+//     [--at hull] (they fire at the ship's own hull and nothing else) [--hull 1] (its hull and its winches' times this) [--taken] (what each pilot took a fight, by what dealt it: `thorns` and `spitters` are the ship's own)
 import { Vector3 } from 'three';
 import { rightOf } from '../../src/sim/flight.js';
 import { hullGap, shipHit } from '../../src/sim/boss.js';
 import { DT } from '../simkit.js';
 import { HANDS, matesAt, shooter, squadronSim } from '../handskit.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
+import { SHIP_IDS } from '../../src/sim/progress.js';
 import { createRun, sectorOptions } from '../../src/sim/run.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { createSim } from '../../src/sim/world.js';
@@ -46,20 +47,21 @@ function clearOf(pilot) {
   };
 }
 
-function fly(side, number, hands, seed) {
+function fly(side, number, hands, seed, hull) {
   const who = PILOTS[hands], { level } = who, mates = WING ? matesAt(side, 'regular', WING, seed) : [];
   const run = {
-    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], mates), sector: number, boss: null, planet: false, twist: null, capital: null, battle: null,
+    ...createRun(seed, [], hull, side, {}, 0, [], mates), sector: number, boss: null, planet: false, twist: null, capital: null, battle: null,
     territory: { kind: 'rival', sides: ['bloom'] }, mix: WING ? { kind: 'squadron', role: 'attack', wing: WING } : { kind: 'solo' },
   };
   const item = (id) => ({ id, level });
   const sim = createSim({
-    ...sectorOptions(run), ship: squadronSim({ side: side ?? 'compact', number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
+    ...sectorOptions(run), ship: squadronSim({ side: side ?? 'compact', number, wing: 0, level, seed, hull }).ship, tuning: { ...TUNING_DEFAULTS },
     loadout: mergeLoadout(who.full
       ? { primary: item('rail'), secondarySlots: 2, secondaries: [item('penetrator'), item('flak')], shield: item('bulwark'), moduleSlots: 2, modules: [item('repair'), item('overdrive')] }
       : { primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }),
   });
   const pilot = clearOf(shooter(who, seed, { hunts: true })), p = sim.player, r = { won: false, out: 0, thrown: 0, saved: 0, taken: {}, came: null, down: null, hullLeft: null };
+  const own = new Set(); // its spitters
   let from = null, scaled = false;
   for (let i = 0; i < CAP / DT && !sim.cleared && p.alive; i++) {
     if (!WHOLE && from === null) {
@@ -71,8 +73,9 @@ function fly(side, number, hands, seed) {
     const standing = sim.crescent?.vital.filter((v) => v.alive).length ?? 0;
     sim.step(DT, pilot(sim));
     const hurt = before - p.dmg.hull - p.dmg.shield;
+    if (sim.crescent && !own.size) for (const s of sim.crescent.parts) if (s.role === 'pdturret') own.add(s.id);
     if (TAKEN && hurt > 1e-6) {
-      const by = sim.hurtYou.by < 0 ? (sim.crescent?.hull && !sim.crescent.apart && hullGap(sim.crescent, p.flight.position, 60) < 20 ? 'its hull' : 'a rock, a blast or a ring') : roles.get(sim.hurtYou.by) ?? 'gone';
+      const by = sim.hurtYou.by < 0 ? (sim.crescent?.hull && !sim.crescent.apart && hullGap(sim.crescent, p.flight.position, 60) < 20 ? 'its hull' : 'a rock, a blast or a ring') : sim.hurtYou.by === sim.crescent?.id ? 'thorns' : own.has(sim.hurtYou.by) ? 'spitters' : roles.get(sim.hurtYou.by) ?? 'gone';
       r.taken[by] = (r.taken[by] ?? 0) + hurt;
     }
     const c = sim.crescent;
@@ -95,10 +98,10 @@ function fly(side, number, hands, seed) {
 }
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN), mid = (xs) => (xs.length ? [...xs].sort((a, b) => a - b)[xs.length >> 1] : NaN);
-for (const given of list('sides', 'compact')) for (const number of list('sectors', '3,6,10').map(Number)) for (const hands of list('hands', 'average')) {
-  const side = given === 'none' ? null : given, runs = Array.from({ length: SEEDS }, (_, i) => fly(side, number, hands, i + 1));
+for (const given of list('sides', 'compact')) for (const number of list('sectors', '3,6,10').map(Number)) for (const hands of list('hands', 'average')) for (const hull of opt('ships', '') === 'all' ? SHIP_IDS : list('ships', 'wayfarer')) {
+  const side = given === 'none' ? null : given, runs = Array.from({ length: SEEDS }, (_, i) => fly(side, number, hands, i + 1, hull));
   const down = runs.filter((r) => r.down !== null);
-  console.log(`${given.padEnd(8)} s${String(number).padEnd(3)}${hands.padEnd(8)}wing ${WING} won ${String(Math.round((100 * runs.filter((r) => r.won).length) / SEEDS)).padStart(3)}% died ${String(Math.round((100 * runs.filter((r) => r.died).length) / SEEDS)).padStart(3)}%`
+  console.log(`${given.padEnd(8)} s${String(number).padEnd(3)}${hands.padEnd(8)}${hull === 'wayfarer' ? '' : `${hull.padEnd(12)} `}wing ${WING} won ${String(Math.round((100 * runs.filter((r) => r.won).length) / SEEDS)).padStart(3)}% died ${String(Math.round((100 * runs.filter((r) => r.died).length) / SEEDS)).padStart(3)}%`
     + ` time ${mid(runs.filter((r) => r.won).map((r) => r.time)).toFixed(0).padStart(4)} s, hull left ${mean(runs.map((r) => r.left)).toFixed(2)}, pay ${mean(runs.filter((r) => r.won).map((r) => r.pay)).toFixed(0)}`
     + (down.length ? ` | it: broken ${down.length}/${SEEDS}, stood ${mid(down.map((r) => r.down - r.came)).toFixed(0)} s, by hull ${down.filter((r) => r.by === 'hull').length}, lines ${mean(down.map((r) => r.thrown)).toFixed(1)}, out before it broke ${mean(down.map((r) => r.at)).toFixed(1)}, shot on a line ${mean(down.map((r) => r.saved)).toFixed(1)}` : ''));
   if (!TAKEN) continue;

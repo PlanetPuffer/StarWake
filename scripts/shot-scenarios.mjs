@@ -1644,7 +1644,7 @@ const LIT_HELPERS = `(() => {
     return flat;
   };
   window.__lit = {
-    reset() { while (kept.length) { const [o, key, was] = kept.pop(); o[key] = was; } starwake.view.redraw(); },
+    reset() { const took = kept.some(([, key]) => key === 'hidden'); while (kept.length) { const [o, key, was] = kept.pop(); o[key] = was; } if (took) this.settle(); else starwake.view.redraw(); },
     bare(ships) {
       for (const g of meshes(ships)) g.traverse((m) => {
         if (m.isSprite || /^(glow|engine|vein|pivot\\d+|sac)$/.test(m.material?.name)) set(m, 'visible', false);
@@ -1652,7 +1652,9 @@ const LIT_HELPERS = `(() => {
       });
       starwake.view.redraw();
     },
-    none(ships) { for (const g of meshes(ships)) set(g, 'visible', false); starwake.view.redraw(); },
+    // The ground as it is without them: their shadows gone too, and drawn anew (a few frames, a tile each), or a target would be held against its own.
+    none(ships) { for (const g of meshes(ships)) set(g, 'visible', false); for (const e of ships) set(e, 'hidden', true); this.settle(); },
+    settle() { for (let k = 0; k < 60; k++) starwake.view.redraw(); },
     mask(ships) {
       let flat = null;
       for (const g of meshes(ships)) g.traverse((m) => { if (m.material?.name === 'glow') flat ??= m.material.clone(); });
@@ -3183,7 +3185,7 @@ const CRESCENT_FIELD = (n) => [
     return c.wrecks.length + ' wrecks';
   })()` },
 ];
-const CRESCENT_DO = (body, seconds = 0) => ({ call: `(() => { const sw = starwake, sim = sw.sim, c = window.__c, V = sim.player.flight.position.constructor, local = (p) => new V(...p).applyQuaternion(c.flight.quaternion).add(c.flight.position); const on = (s, till = () => false) => { for (let i = 0; i < s * 60 && !till(); i++) sw.advance(1 / 60); }; ${body}; on(${seconds}); return 'ok'; })()` });
+const CRESCENT_DO = (body, seconds = 0) => ({ call: `(() => { const sw = starwake, sim = sw.sim, c = window.__c, V = sim.player.flight.position.constructor, local = (p) => new V(...p).applyQuaternion(c.flight.quaternion).add(c.flight.position); const on = (s, till = () => false, at = null) => { for (let i = 0; i < s * 60 && !till(); i++) { if (at) { sim.player.flight.position.copy(local(at)); sim.player.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); } }; ${body}; on(${seconds}); return 'ok'; })()` });
 /** You at `eye` by the ship (its own frame), your nose on `at` (its frame, or 'wreck': the first on a line), the fight run on a blink there with the HUD. */
 const CRESCENT_SEAT = (eye, at) => ({ call: `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, c = window.__c, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, local = (p) => new V(...p).applyQuaternion(c.flight.quaternion).add(c.flight.position);
@@ -4566,6 +4568,18 @@ export const SCENARIOS = {
       CRESCENT_DO('', 5), CRESCENT_SEAT([-300, 40, 0], [0, 0, 0]), { shot: '1-300' }, CRESCENT_SEAT([-800, 60, 0], [0, 0, 0]), { shot: '2-800' },
       CRESCENT_SEAT([-90, 0, -90], 'wreck'), { shot: '3-wreck' },
       CRESCENT_DO('on(25, () => c.load?.raider && !c.load.raider.onStrip)'), CRESCENT_DO('', 0.7), CRESCENT_SEAT([-300, 40, 160], [0, 0, 230]), { shot: '4-raider-300' }, CRESCENT_SEAT([-700, 60, 200], [0, 0, 230]), { shot: '5-raider-700' },
+    ],
+  },
+  'crescent-guns': {
+    describe: "what the Crescent defends itself with: its spitters turned on you, a horn's thorns half lit, held, in the air and gone from its edge, close and from the seat; its two flank spitters shot off",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, ...CRESCENT_FIELD(6),
+      CRESCENT_DO('', 5), CRESCENT_SEAT([-260, 60, -90], [0, 60, -40]), CRESCENT_DO('on(12, () => c.thorns.horn >= 0 && c.thorns.t > 0.5, [-260, 60, -90])'), ...CRESCENT_EYE('1-lighting', [-150, 40, -150], [0, 10, -20]),
+      CRESCENT_DO('on(12, () => c.thorns.horn >= 0 && c.thorns.t > 0.46, [-260, 60, -90])'), CRESCENT_SEAT([-260, 60, -90], [0, 20, -40]), { shot: '2-held-seat' },
+      CRESCENT_DO('on(12, () => c.thorns.horn >= 0 && c.thorns.t > 1.05, [-260, 60, -90])'), CRESCENT_SEAT([-260, 60, -90], [0, 20, -40]), { shot: '3-thrown-seat' },
+      CRESCENT_DO('on(15, () => sim.time - Math.max(...c.thorns.thrown) > 0.3 && sim.time - Math.max(...c.thorns.thrown) < 0.4, [-260, 60, -90])'), ...CRESCENT_EYE('4-thrown', [-60, 190, -330], [-90, 20, -60]),
+      ...CRESCENT_EYE('5-spitter', [-100, 110, -60], [-30, 100, 0], 40),
+      CRESCENT_DO('for (const n of [4, 6]) { const p = c.parts.find((q) => q.of === `spit-${n}`); sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: "player", life: 1, radius: 0.6 }); }', 2), ...CRESCENT_EYE('6-side-opened', [-230, 60, -120], [0, 0, 0]),
     ],
   },
   'crescent-guide': {
@@ -6463,7 +6477,7 @@ export const SCENARIOS = {
       ]);
       return [
         ...launchRun(side, from), ...invincible, { call: LIT_HELPERS },
-        ...[...LIT_GROUNDS, 'alien'].flatMap((ground) => [
+        ...(process.env.GROUNDS?.split(',') ?? [...LIT_GROUNDS, 'alien']).flatMap((ground) => [
           { call: FIND_CONVOY(from, { biome: ground }) }, CALM, { settle: 6 },
           ...(ground === 'alien' ? sighted(ground, 'brood', sacsPick) : sweep(ground, LIT_PAINTS(ground), convoyPick)), ...fixed(ground),
         ]),

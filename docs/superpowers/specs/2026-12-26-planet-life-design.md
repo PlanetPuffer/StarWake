@@ -18,15 +18,16 @@ The trial, its pictures and prices were drawn on the branch `planets-life` (`doc
 - **Lit by the scene's own lights as they stand,** so it follows the hour once a planet has one.
 - **An animal goes only where it could.** Where that cannot be had cheaply on a planet, that planet has no herd (the owner's word).
 
-## The three builds
+## The builds
 
 | # | Build | State |
 |---|---|---|
 | 1 | The ground moves; herds and flocks on every planet, the alien giants and bells among them; the high trails | **Built** (below) |
 | 2 | The ocean: surf, whales, villages, boats, palms, your wake | **Built** (below) |
-| 3 | The rest: waterfalls, snow off the peaks and villages (rocky, desert, ice); the beast in the sand, dust devils, geysers, the aurora; the alien cups, the lava's fountains and lake beasts, the city's liners | to build |
+| 3a | Rocky, ice and desert: waterfalls, snow off the peaks, villages; geysers, the aurora; dust devils, the beast in the sand | **Built** (below) |
+| 3b | Alien, lava and city: the lit cups, the lava's fountains and lake beasts, the city's liners | to build |
 
-A new part is a function on the list `PARTS` in `src/render/planetlife/index.js` that gives `{ object, update(dt, ship, steps), dispose() }`; it touches no other.
+A new part is a function on the list `PARTS` in `src/render/planetlife/index.js` (or on that planet's own list, `OWN`) that gives `{ object, update(dt, ship, budget), dispose() }`; it touches no other.
 What is at home on land asks `createHomes` and `surveyLand` (`land.js`) for a place, and keeps to it.
 
 ## Built: the ground moves, herds and flocks (build 1)
@@ -96,3 +97,40 @@ asked about: a village now keeps clear of every rock. White horses are drawn onl
 **What it costs** (GPU milliseconds a frame on High, main, then this; best of 7 at a load of 8, the budget 12): the ocean 7.6, 7.7; low by a village with everything in sight (`gpuframe`'s new `shallows`) 7.5, 7.7.
 5 to 7 draws more. Low: 1.6, 1.6 and 1.7, 1.6, with the same draws. The processor: 0.02 ms a frame on the average. The sea's depth (300 by 300 points) is read three rows a frame, 0.4 ms, for the first hundred frames, and then
 the surf comes up over 1.5 s. A planet took 6 to 16 ms longer to load, of some 330, on a busy machine.
+
+## Built: rocky, ice and desert (build 3a)
+
+Falls (`runs.js`, `falls.js`), snow off the peaks (`spindrift.js`), villages (`landfolk.js`, `landbodies.js`), geysers (`geysers.js`), an aurora (`sky.js`), dust devils
+(`devils.js`) and the beast in the sand (`sandbeast.js`); dust devils and geysers are both a see-through turning column (`plume.js`), which the lava's fountains can be too.
+
+**Who keeps off whom.** What takes up ground (falls, villages, geysers) says so, and keeps inside its own square of the land. Whatever is placed after it asks for all such places near
+(`around` in `land.js`, which finds those not yet known), so herds, birds that sit, villages and dust devils keep off them, and all of it is the same for a seed whichever way you fly.
+
+- **Water** is routed over the drawn ground's own corners, always on to the lowest it has reached, filling a small hollow until it spills. So it never runs uphill, and it ends in a river or
+  in a pool that holds it. A spring has land at least 14 higher within 45 behind it: none comes off a peak. A stream needs one drop of 38 to 105 within 45 of its way; it runs through no rock or
+  stone, over no road, 70 from a target's ground and its foot 120. Where no such run is found there is none.
+- **A village** stands on ground surveyed as a herd's is, no steeper than about 19 degrees, 4 over any river, and under each house the ground differs by less than 2.6, which its footing hides. No stone, bush,
+  rock, stream, geyser, road or other house in it; 170 from a target's ground. Where four houses cannot be had there is none.
+- **A geyser** stands on ground that differs by less than 1.8 under it, clear of the same, 150 from a target's ground.
+- **A dust devil** wanders inside the largest circle of open ground at its home.
+- **The beast's whole way** is looked along first, 86 and half its length each way: sand no steeper than about 23 degrees along it, no rock within 18 or stone within 11, no road, no village or herd's land, 170 from a target's
+  ground, 260 from a tornado, 220 from a flying foe. It comes from 28 under the sand and goes back there.
+
+The tests walk the very streams, houses, geysers, dust devils and beasts that are shown, with the game's own stones and rocks.
+
+| | Trial | Built |
+|---|---|---|
+| Falls | 20 on a planet, 64 and more high, 15 to 24 wide | 3 to 7, two shown at once, 38 to 105 high, 5 to 8.5 wide |
+| Snow off the peaks | up to 420 ribbons, 90 to 160 long | 5 to 9 near you, 40 to 66 long |
+| Villages | 4 a planet, all shown, of up to 14 houses, a hall 30 by 14 | 2 or 3 a planet, two shown at once at most and 0.8 on the average, of 4 to 7 houses, a hall about 11 by 7, and a mill |
+| Geysers | 3 near you, 100 high, every 9 s | 2, 30 to 42 high, every 15 to 23 s |
+| Dust devils | 4 near you, well over 100 high | 2, 15 to 22 high, for 34 s of every 48 |
+| The beast | every 9 s, 190 long, up to 4 at once, 480 to 900 off | one at a time, 64 to 74 long, 230 to 480 off, some 45 s apart where the sand allows it and seldom elsewhere |
+| Aurora | two curtains, 0.55 solid by day | one, 0.16 solid at noon and 0.75 with no sun |
+
+**Rulings.** The desert has two real tornadoes, 470 high, which throw you: a dust devil is small beside them, so that it is not feared for nothing. Snow streams off the rocky peaks alone, where there is snow; the
+trial's sand off the mesas is left out. The beast's sail is held up by spines, for in its first shape (a smooth fin on a flat back) it looked like a ship. There are no paths between the houses: a strip on
+uneven ground costs more than it shows. A tornado, a boulder or a wreck may come through a village or a stream, as on the ocean. Birds and herds have the first use of the heights read in a frame, so that they are there within a second or so of when they were before.
+
+**What it costs** (GPU milliseconds a frame on High, main, then this; best of 7 at a load of 20 to 30, the budget 12): rocky 6.2, 6.3; ice 6.5, 6.5; desert 6.9, 7.0; low by a village
+of each (`gpuframe`'s new `rockyfolk`, `icefolk`, `desertfolk`) 6.3, 6.3; 6.4, 6.3; 6.9, 6.8. 2 to 7 draws more. Low is level, with the same draws. The four other planets are level. The heights are read 130 a frame for all of it, as before.

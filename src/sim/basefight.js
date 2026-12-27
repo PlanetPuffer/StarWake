@@ -14,11 +14,12 @@ import { createDropships, createLanding, landingWaves } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct } from './lander.js';
 import { extraGroup, roleMix } from './run.js';
 import { inSmoke } from './smoke.js';
+import { stalkersAmong } from './stalkers.js';
 import { VEHICLES, createVehicles } from './vehicles.js';
 
 /** The most fliers over it at once, the dropships in the air beside them. */
 export const FLIERS_MOST = 8;
-/** The most vehicles that drive at once: a dropship with no room for its three waits. */
+/** The most vehicles that drive at once, a stalker counted as the three it comes for: a dropship with no room for its three waits. */
 export const VEHICLES_MOST = 12;
 const SQUAD = 3;
 /** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: up to eight of them stay to fight here. */
@@ -73,7 +74,8 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
   let wave = 0, wait = FIRST, gap = FLIERS_FIRST, next = null, over = null, falling = 0, told = 0, warned = 0, called = false;
   const raids = mix.filter(([role]) => RAIDS.roles.includes(role)), light = raids.reduce((n, [, p]) => n + p, 0), raidMix = raids.map(([role, p]) => [role, p / light]);
   let sent = 0, due = RAIDS.groups(sector), laid = false;
-  const driven = createVehicles({ sim, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { guns, rng }), vehicles = driven.list;
+  const stalkers = stalkersAmong(createRng(seed).fork('stalkers'), sector, drops(sector));
+  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { guns, rng, stalkers }), vehicles = driven.list;
 
   /** A dropship stands with its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open till the last is out. */
   function faces(k, out) {
@@ -89,6 +91,13 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
   }
   /** Whether none of `k`'s squad is left. */
   const alone = (k) => k.squad.every((v) => !v.ship.alive);
+  /** The ship of landing `k` is shot down loaded, or the deck its load rides on off it: a stalker gets out (see vehicles.js bailOut). How many vehicles' worth went with it. */
+  function unload(k) {
+    const { lander } = k.ship, got = driven.bailOut(k.ship, lander.cargo);
+    Object.assign(lander, { cargo: null, freed: got !== null }); // (`freed`: for the view, nothing of its load falls with it)
+    Object.assign(k, { out: true, squad: got ? [got] : [] });
+    return SQUAD - (got?.counts ?? 0);
+  }
   /** Whether landing `k` has nothing left standing or to come. */
   const spent = (k) => k.phase === 'down' || (k.phase === 'landed' && !k.ship.alive && alone(k));
   /** A dropship with none of its squad left comes in over the town and fires on the tower (see ai.js pickQuarry): what is left of them never just waits. */
@@ -147,6 +156,8 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
     if (--e.raid.left <= 0) e.raid = e.raids = null;
     world.arms.lob(e, e.flight.position.clone(), to.flight.position.clone(), flies, RAIDS.bomb);
   }
+  /** What still drives, as so many vehicles: a stalker is a whole squad's worth. */
+  const load = () => vehicles.reduce((n, v) => n + v.counts, 0);
   const towerShare = () => Math.max(0, stands.tower.dmg.hull / stands.tower.dmg.hullMax);
   /** How many dropships are up, down or still to come. */
   function dropsLeft() {
@@ -163,7 +174,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
     }
     if (!over) for (const list of [vehicles, landings]) for (const { ship } of list) {
       const left = leftAtTower(ship, sim.time);
-      if (left && !ship.toldLeft) emit({ type: 'towerLeft', id: ship.id, dropship: list === landings });
+      if (left && !ship.toldLeft) emit({ type: 'towerLeft', id: ship.id, what: list === landings ? 'dropship' : ship.ai.walker ? 'stalker' : 'tank' });
       ship.toldLeft = left;
     }
     for (; told < broken.length; told++) if (broken[told] !== 'tower') emit({ type: 'baseBroken', at: broken[told], thing: thingAt(base, broken[told]).id ?? 'wall' });
@@ -193,7 +204,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
     /** The base's own ships (see baseships.js). */
     ships,
     /** All that comes, `{ role }` or `{ vehicle }`, for it to be drawn ahead. */
-    brings: [...mix.map(([role]) => ({ role })), { role: 'lander' }, ...Object.keys(VEHICLES).map((vehicle) => ({ vehicle }))],
+    brings: [...mix.map(([role]) => ({ role })), { role: 'lander' }, ...Object.keys(VEHICLES).filter((kind) => kind !== 'stalker' || stalkers.size > 0).map((vehicle) => ({ vehicle }))],
     /** What has broken in it, by its key in the save (see base.js), in turn. */
     broken,
     /** The vehicles that still drive. */
@@ -205,17 +216,21 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship shot down loaded, its squad's with it. */
     worth(ship) {
       const all = drops(sector) * (1 + SQUAD), k = landings.find((l) => l.ship === ship);
-      if (k) return (k.out ? 1 : 1 + SQUAD) / all;
-      return vehicles.some((v) => v.ship === ship) || landings.some((l) => l.squad?.some((v) => v.ship === ship)) ? 1 / all : 0;
+      if (k) return (1 + (k.out ? k.lost ?? 0 : SQUAD)) / all;
+      return (vehicles.find((v) => v.ship === ship) ?? landings.flatMap((l) => l.squad ?? []).find((v) => v.ship === ship))?.counts / all || 0;
     },
-    /** Dropship `ship`'s deck is shot off it: what still rode on it goes with it. Returns the share of the pay for the force that was. */
+    /** `ship` of theirs is destroyed: a stalker still aboard it may get out. */
+    fell(ship) {
+      const k = landings.find((l) => l.ship === ship);
+      if (k && !k.out) k.lost = unload(k);
+    },
+    /** Dropship `ship`'s deck is shot off it: what still rode on it goes with it, but for a stalker. Returns the share of the pay for the force that was. */
     spill(ship) {
       const k = landings.find((l) => l.ship === ship);
       if (k.out) return 0;
-      Object.assign(k, { out: true, squad: [] });
-      ship.lander.cargo = null;
+      const lost = unload(k);
       carriers.leave(k);
-      return SQUAD / (drops(sector) * (1 + SQUAD));
+      return lost / (drops(sector) * (1 + SQUAD));
     },
     /**
      * The base as the fight leaves it were you gone from it now, `{ by, fell, broken (how many things), base }`: with it undecided the tower falls if
@@ -227,7 +242,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
       if (over === 'won' || quiet) return { by, fell: false, broken: broken.length, base: now };
       let left = waves.slice(wave).reduce((n, k) => n + k, 0);
       for (const k of landings) if (k.ship.alive && !k.out) left++;
-      const alone = Math.min(breaks(left * FORCE.dropship + vehicles.length * FORCE.vehicle, guardOf(now)), breaks(force, guardOf(base)));
+      const alone = Math.min(breaks(left * FORCE.dropship + load() * FORCE.vehicle, guardOf(now)), breaks(force, guardOf(base)));
       const more = drawBroken(now, alone, createRng(seed).fork('base left'));
       return { by, fell: false, broken: broken.length + more.length, base: more.reduce(breakAt, now) };
     },
@@ -254,7 +269,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
       if (wave > 0 && wave < waves.length && landings.every(spent)) wait = Math.min(wait, REST);
       wait -= dt;
       const due = landings.reduce((n, k) => n + (k.ship.alive && !k.out ? SQUAD : 0), 0);
-      if (wait <= 0 && wave < waves.length && vehicles.length + due + waves[wave] * SQUAD <= VEHICLES_MOST) {
+      if (wait <= 0 && wave < waves.length && load() + due + waves[wave] * SQUAD <= VEHICLES_MOST) {
         sendWave();
         wait = WAVE_GAP;
       }

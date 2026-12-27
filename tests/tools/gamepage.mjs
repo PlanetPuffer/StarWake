@@ -228,11 +228,12 @@ const ARSENAL = (n) => SPACE('belt', 12, `{
 const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; };
       const low = () => fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed').length;
-      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() >= 2 && fight.vehicles.length > 0); t++) {
+      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() >= 2 && fight.vehicles.some((v) => v.walker && v.next > 2)); t++) { // (a stalker on its way among them)
         f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.25);
         for (const e of [...fight.fliers, ...fight.landings.map((k) => k.ship), ...fight.vehicles.map((v) => v.ship), ...fight.guns.guns.map((g) => g.ship)]) if (e.alive) mend(e);
       }
-      if (fight.fliers.length < 5 || low() < 2) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
+      const w = fight.vehicles.find((v) => v.walker)?.ship.flight.position;
+      if (fight.fliers.length < 5 || low() < 2 || !w) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
       fight.stands.tower.dmg.hull = 0.45 * fight.stands.tower.dmg.hullMax; sw.advance(0.25); mend(fight.stands.tower);
       for (let t = 0; t < 8; t++) sw.advance(0.25);
       if (fight.ships.ships.length < 3) throw new Error('the Beacon brought ' + fight.ships.ships.length);
@@ -576,6 +577,10 @@ export const SCENES = {
   gasskim: GAS([0, 25, 0], [-600, 30, -500]), // …half in them…
   gasinside: GAS([300, -90, 0], [-600, -80, -500]), // …and down inside
   shallows: SURFACE('ocean', 0, FACE('{ x: 375, y: 42, z: -120 }', '{ x: 492, y: 5, z: -181 }').repeat(8)), // low by a village on stilts, once all that lives by the sea is there: the sea's dearest
+  // low by a village of each dry land that has them, a fall, a geyser or a dust devil in sight too, once they are found
+  rockyfolk: SURFACE('rocky', 0, FACE('{ x: -650, y: 82, z: 1250 }', '{ x: -550, y: 45, z: 1260 }').repeat(12)),
+  icefolk: SURFACE('ice', 0, FACE('{ x: -690, y: 74, z: 990 }', '{ x: -640, y: 45, z: 1120 }').repeat(12)),
+  desertfolk: SURFACE('desert', 0, FACE('{ x: -840, y: 52, z: -390 }', '{ x: -770, y: 22, z: -280 }').repeat(12)),
   clouds: SURFACE('ocean', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 430, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 430, z: 60 }')), // level with the clouds, their dearest
   smoke: SURFACE('lava', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 820, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 420, z: 60 }')), // over a planet's most clouds, looking down through them
   ring: LANDMARK('desert', 'ring', 31676, 200, 110, 110), // by each landmark drawn with the ship kit, filling the view
@@ -661,7 +666,7 @@ export const SCENES = {
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
-  ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }']].map(([name, eye, at]) => [name, ATTACKED(eye, at)])), // attacked with everything built, all of it firing
+  ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }'], ['basestalker', '{ x: w.x + 45, y: w.y + 25, z: w.z + 45 }', 'w']].map(([name, eye, at]) => [name, ATTACKED(eye, at)])), // attacked with everything built, all of it firing; and a stalker from near by
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 
