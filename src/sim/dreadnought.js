@@ -44,10 +44,11 @@ const DEG = Math.PI / 180;
  * Its roll: at most `most`, no faster than `rate` a second, which it takes up and leaves off at `ease` a second each
  * second (a faster one, of the turn it was in as its roll became its own, at `stop`). The row nearer you comes up with
  * you more than `over` over it, and goes down with you more than `under` under it, by as much as you are past that: well
- * inside its guns' arcs, 75° up and 45° down. Only a row that all the way over would bear on you comes, and it stays till
+ * inside its guns' arcs, 75° up and 45° down. Off its side its small turrets, two on its deck and two under its belly, reach
+ * you only from over the one or under the other: it tips you the nearer of them, till you are `clear` into their arc. Only a row that all the way over would bear on you comes, and it stays till
  * you are `slack` out of its arc there. Its beam waits until it is `level`.
  */
-export const ROLL = Object.freeze({ most: 20 * DEG, rate: 4 * DEG, ease: 4 * DEG, stop: 12 * DEG, over: 55 * DEG, under: 25 * DEG, slack: 8 * DEG, level: 1 * DEG });
+export const ROLL = Object.freeze({ most: 20 * DEG, rate: 4 * DEG, ease: 4 * DEG, stop: 12 * DEG, over: 55 * DEG, under: 25 * DEG, clear: 4 * DEG, slack: 8 * DEG, level: 1 * DEG });
 
 const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _soon = new Vector3(), _axis = new Vector3(), _inv = new Quaternion();
 
@@ -141,7 +142,7 @@ function stepBroadside(side, ship, sim, dt, standing, { attackAim, readTurn, vis
 }
 
 /** Seconds from one of a side's broadsides to the next with you within NEAR_REACH, in the stage its fight is in. */
-const everyOf = (ship) => ship.form.parts.broadside.every + phaseOf(ship).reload;
+const everyOf = (ship) => ship.form.parts.broadside.every + (phaseOf(ship).reload ?? ship.form.last);
 
 /** Whether `at` is in gun `part`'s arc. */
 const bears = (part, at) => _to.copy(at).sub(part.flight.position).normalize().dot(part.mount.up) > part.mount.cone;
@@ -207,8 +208,8 @@ export function dreadnought(ship, sim, dt, helm) {
 /** Whether its beam is out: in its last stage alone. */
 const beamOut = (phase) => Number.isFinite(phase.cooldown);
 
-/** Its roll's state: which row it brings to bear (`side`: 1 its right, -1 its left, 0 neither), how fast it rolls (`rate`, radians a second, + its right side coming up) and how far over it is (`lean`): null and 0 while its helm banks it into its turns, as any ship's does, with `was` how far over that had it a step ago. */
-export const createRoll = () => ({ side: 0, rate: null, lean: 0, was: null });
+/** Its roll's state: which row it brings to bear (`side`: 1 its right, -1 its left, 0 neither) and which small turrets (`pair`: 1 its deck's, -1 its belly's, 0 neither), whether that row has come over to you and fired for it (`settled`), how fast it rolls (`rate`, radians a second, + its right side coming up) and how far over it is (`lean`): null and 0 while its helm banks it into its turns, as any ship's does, with `was` how far over that had it a step ago. */
+export const createRoll = () => ({ side: 0, pair: 0, brings: false, settled: false, rate: null, lean: 0, was: null });
 
 /**
  * Its helm's controls `c`, its roll its own from its second stage on in a form that `rolls`: over to bring the row
@@ -228,6 +229,10 @@ function ownRoll(ship, sim, dt, c, { ROLE_STATS, target, visible }) {
   const climb = forwardOf(q, _nose).y, about = (Math.sin(lean) * c.pitch * flight.pitchRate - Math.cos(lean) * c.yaw * flight.yawRate) / Math.sqrt(Math.max(0.1, 1 - climb * climb));
   const turned = climb * about; // how fast its turn rolls it, its nose up or down
   const left = (stage === 2 && visible(sim, ship) ? rollFor(ship, target(sim).position) : 0) - lean;
+  if (roll.brings && !roll.settled && Math.abs(left) < ROLL.level) { // the row it brought to you warns as it settles, rested or not
+    roll.settled = true;
+    ship.ai.broadsides[roll.side > 0 ? 'right' : 'left'].rest = 0;
+  }
   const wants = Math.sign(left) * Math.min(ROLL.rate, Math.sqrt(2 * ROLL.ease * Math.abs(left)), Math.abs(left) / dt); // no faster than it can leave off in what is left
   const most = (Math.abs(roll.rate) > ROLL.rate ? ROLL.stop : ROLL.ease) * dt;
   roll.rate += Math.max(-most, Math.min(most, wants - roll.rate));
@@ -241,12 +246,32 @@ function rollFor(ship, at) {
   if (roll.side !== 0 && !rowReaches(ship, roll.side, x, y, z, ROLL.slack)) roll.side = 0;
   if (roll.side === 0) {
     const near = x < 0 ? -1 : 1;
+    roll.brings = roll.settled = false;
     if (!rowReaches(ship, near, x, y, z, 0)) return 0;
     roll.side = near;
   }
   const over = angleOver(gunOf(ship, roll.side), roll.side, x, y);
   const past = over > 0 ? Math.max(0, over - ROLL.over) : Math.min(0, over + ROLL.under);
-  return roll.side * Math.max(-ROLL.most, Math.min(ROLL.most, past));
+  roll.brings = past !== 0;
+  return roll.side * withTurrets(ship, Math.max(-ROLL.most, Math.min(ROLL.most, past)), x, y);
+}
+
+/** How far up the row on its `roll.side` goes, `up` for its own sake: that, or the least from there that has a standing pair of its small turrets on one `x` to the ship's right and `y` up; the pair it has while the other's is not `slack` less. */
+function withTurrets(ship, up, x, y) {
+  const { roll } = ship.ai, held = roll.pair;
+  let best = up, least = Infinity;
+  roll.pair = 0;
+  for (const pair of [1, -1]) {
+    const gun = ship.parts.find((p) => p.alive && p.role === 'turret' && p.mount.offset.y * pair > 0);
+    if (!gun) continue;
+    const edge = Math.atan2(y - gun.mount.offset.y, roll.side * x) - pair * ROLL.clear, to = pair * Math.min(pair * up, pair * edge); // rolled so far, one is `clear` past the plane their arc ends at
+    const cost = Math.abs(to - up) - (pair === held ? ROLL.slack : 0);
+    if (Math.abs(to) > ROLL.most || cost >= least) continue;
+    best = to;
+    least = cost;
+    roll.pair = pair;
+  }
+  return best;
 }
 
 /** The first gun that stands of `ship`'s row on `side`. */

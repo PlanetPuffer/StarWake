@@ -11,7 +11,7 @@ import { rollLevels } from '../src/render/warshipview.js';
 import { DT, arena, controls, inPhase, landed } from './simkit.js';
 
 const DEG = 180 / Math.PI;
-const OVER = [45, 180, 0], UNDER = [170, -180, 0], ABEAM = [380, 40, 0]; // off its middle, as it would lie level: to its right, up, astern
+const OVER = [45, 180, 0], UNDER = [170, -180, 0], ABEAM = [380, 0, 0], ABOVE = [380, 80, 0]; // off its middle, as it would lie level: to its right, up, astern
 const leanOf = ({ flight: { quaternion: q } }) => Math.atan2(rightOf(q, new Vector3()).y, upOf(q, new Vector3()).y) * DEG;
 
 /** Where `[right, up, aft]` of `boss` is, were it level. */
@@ -63,17 +63,42 @@ test('with you over a gun row it brings that row up, 20° and no more, about 4°
   }
 });
 
-test('with you under it that row comes down, off its side it lies level, and as you cross over it rolls the other way', () => {
+test('with you under it that row comes down, a little over its deck it lies level, and as you cross over it rolls the other way', () => {
   const { boss, fly } = fight();
   fly(10, UNDER);
   assert.ok(leanOf(boss) < -18, `under: ${leanOf(boss).toFixed(1)}`);
-  fly(12, ABEAM);
-  assert.ok(Math.abs(leanOf(boss)) < 1.5, `abeam: ${leanOf(boss).toFixed(1)}`);
+  fly(12, ABOVE);
+  assert.ok(Math.abs(leanOf(boss)) < 1.5, `abeam, over its deck: ${leanOf(boss).toFixed(1)}`);
   fly(10, OVER);
   fly(5, [12, OVER[1], 0]);
   assert.ok(leanOf(boss) > 15, `just short of the middle it holds: ${leanOf(boss).toFixed(1)}`);
   fly(14, [-OVER[0], OVER[1], 0]);
   assert.ok(leanOf(boss) < -18, `crossed: ${leanOf(boss).toFixed(1)}`);
+});
+
+test('level off its side is no blind spot: it tips its deck or its belly to you, whichever is less, and those small turrets bear with the row', () => {
+  for (const [y, tips] of [[0, -1], [-30, 1], [30, -1], [-100, 1]]) for (const s of [1, -1]) {
+    const { sim, boss, fly } = fight(), at = [s * ABEAM[0], y, 0], said = `${y} up, side ${s}`;
+    const bearing = (role) => boss.parts.filter((p) => p.role === role && sim.player.flight.position.clone().sub(p.flight.position).normalize().dot(p.mount.up) > p.mount.cone).length;
+    fly(DT, at);
+    if (Math.abs(y) <= 30) assert.equal(bearing('turret'), 0, `${said}: level, none bears`);
+    fly(6, at);
+    assert.equal(bearing('turret'), 2, said);
+    assert.equal(bearing('broadside'), 4, said);
+    assert.ok(Math.abs(leanOf(boss)) < 16, `${said}: ${leanOf(boss).toFixed(1)}`);
+    if (Math.abs(y) <= 30) assert.equal(Math.sign(s * leanOf(boss)), tips, `${said}: ${leanOf(boss).toFixed(1)}`);
+  }
+});
+
+test('its small turrets gone, off its side it lies level; one pair gone, it tips the other', () => {
+  const gone = fight();
+  for (const p of gone.boss.parts) if (p.role === 'turret') p.alive = false;
+  gone.fly(8, ABEAM);
+  assert.ok(Math.abs(leanOf(gone.boss)) < 1, `${leanOf(gone.boss).toFixed(1)}`);
+  const half = fight();
+  for (const p of half.boss.parts) if (p.role === 'turret' && p.mount.up.y > 0) p.alive = false;
+  half.fly(8, ABEAM);
+  assert.ok(leanOf(half.boss) > 8, `${leanOf(half.boss).toFixed(1)}`);
 });
 
 test('it does not roll after one no gun of the row could reach however far over: off its bow or its stern, or low between its rows', () => {
@@ -90,7 +115,7 @@ test('its second stage coming in mid turn, heeled over and still rolling, jolts 
     const from = Math.abs(leans.at(-1));
     assert.ok(from > 5, `${wait} s in it heels ${from.toFixed(1)}`);
     inPhase(boss, 2);
-    fly(12, ABEAM, () => leans.push(leanOf(boss)));
+    fly(12, ABOVE, () => leans.push(leanOf(boss)));
     const rates = leans.slice(1).map((l, i) => (l - leans[i]) / DT).slice(Math.round(wait / DT) - 3), jolt = Math.max(...rates.slice(1).map((r, i) => Math.abs(r - rates[i])));
     assert.ok(jolt < 1, `${wait} s in: its rate jumped ${jolt.toFixed(2)}° a second in a step`);
     assert.ok(Math.max(...leans.map(Math.abs)) < Math.max(20, from + 8), `it went on to ${Math.max(...leans.map(Math.abs)).toFixed(1)}`);

@@ -36,7 +36,7 @@ const LANCE_LONGER = 174;
  * side flares (it keeps no range: it flies a course, see course.js). The dreadnought's: its beam's pattern (seconds
  * between sweeps, `cooldown`, Infinity while it is not out, passes per sweep, the arc's width in radians and the beams
  * in its fan, `split`), seconds between its racks' missiles (Infinity: none) and what a phase adds to the seconds
- * between its broadsides (`reload`); it flies a course too, and in a phase that `closes` it bears down on you for its
+ * between its broadsides (`reload`; in its last, its form's `last`); it flies a course too, and in a phase that `closes` it bears down on you for its
  * beam, to that near (see dreadnought.js). The Arsenal's are what its doors go by (see launchdoors.js). The leviathan's: seconds
  * between charges and between its spits (each a tenth shorter for each node it has lost), the spores its tail sheds as a charge starts, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The
@@ -68,7 +68,7 @@ export const BOSS_PHASES = Object.freeze({
   dreadnought: Object.freeze([
     Object.freeze({ at: 1, cooldown: Infinity, salvo: Infinity, reload: 0, fire: 1 }),
     Object.freeze({ at: 0.65, cooldown: Infinity, salvo: 9, reload: -1, fire: 2 / 3 }),
-    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: Infinity, reload: 2, fire: 0.5, closes: 420 }),
+    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 0.5, closes: 420 }),
   ]),
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),
@@ -105,8 +105,8 @@ export const BOSS_PHASES = Object.freeze({
 const carrierForm = ({ from, fit, hull, knee, free, gun, bay, every, flak, mines = false, escort = null }) => ({ from, fit, hull, knee, free, flak, mines, escort, parts: {
   deckgun: { stage: 1, hull: gun, fire: every }, hangar: { stage: 2, hull: bay }, bridge: { stage: 3 },
 } });
-/** One of the Dreadnought's forms: its small turrets fire `small` times as slowly, its slabs' and racks' hull is `guard`; one that `rolls` does so in its second stage (dreadnought.js). */
-const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small, rolls = false }) => ({ from, fit, hull: 1400, knee, free, rolls, parts: {
+/** One of the Dreadnought's forms: its small turrets fire `small` times as slowly, its slabs' and racks' hull is `guard`; one that `rolls` does so in its second stage (dreadnought.js), and its great guns rest `last` seconds longer in its last: less where it rolls, for held level for its beam its small turrets seldom reach one off its side. */
+const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small, last, rolls = false }) => ({ from, fit, hull: 1400, knee, free, rolls, last, parts: {
   slab: { stage: 1, hull: guard }, rack: { stage: 2, hull: guard }, core: { stage: 3 }, broadside: { damage: shell, every }, turret: { fire: small },
 } });
 /**
@@ -126,9 +126,9 @@ export const BOSS_FORMS = {
     carrierForm({ from: 8, fit: 3, hull: 1380, knee: 0.0044, free: 0.0066, gun: 45, bay: 120, every: 1.11, flak: 2.15, mines: true, escort: 'gunboat' }),
   ],
   dreadnought: [
-    dreadnoughtForm({ from: 1, fit: 1, knee: 0.014, free: 0.01, guard: 110, shell: 7.5, every: 6, small: 0.7 }),
-    dreadnoughtForm({ from: 4, fit: 2, knee: 0.008, free: 0.0075, guard: 110, shell: 6, every: 7, small: 0.8, rolls: true }),
-    dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1, rolls: true }),
+    dreadnoughtForm({ from: 1, fit: 1, knee: 0.014, free: 0.01, guard: 110, shell: 7.5, every: 6, small: 0.7, last: 2 }),
+    dreadnoughtForm({ from: 4, fit: 2, knee: 0.008, free: 0.0075, guard: 110, shell: 6, every: 7, small: 0.8, last: 2, rolls: true }),
+    dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1, last: 2, rolls: true }),
   ],
   organ: [{ from: 1, fit: 1, hull: 2000, knee: 0.02, free: 0.006, parts: {} }, { from: 8, fit: 1, hull: 4000, knee: 0.019, free: 0.003, parts: {} }, { from: 12, fit: 1, hull: 3600, knee: 0.018, free: 0.0035, parts: {} }], // one hull; no part of it is a guard
 };
