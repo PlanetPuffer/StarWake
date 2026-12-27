@@ -248,7 +248,7 @@ test('Veil does nothing with the ark gone, falling or still jumping in', () => {
 test("a Bloom pilot's run has what its ark was sold, and brings the ark home whole, however it ends", () => {
   const start = { ...startingProgress(5), side: 'bloom', capitals: { bloom: { broken: [], own: ['veil'] } } };
   const sim = atHome(['veil'], { calm: false }), flown = { ...createRun(5, [], 'wayfarer', 'bloom', {}, 0, [], [], '', null, null, [], start.capitals.bloom), sector: 5 };
-  assert.deepEqual(sectorOptions(flown).sector.yours.own, { shelter: false, pullback: false, foundry: false, veil: true, oldcodes: false });
+  assert.deepEqual(sectorOptions(flown).sector.yours.own, { shelter: false, pullback: false, foundry: false, armour: false, veil: true, oldcodes: false });
   sim.player.alive = false; // beside the ark, the sector not cleared: a navy's ship would lose a part
   const { progress, summary } = endRun(flown, sim, start);
   assert.deepEqual([progress.capitals, summary.capital], [start.capitals, null]);

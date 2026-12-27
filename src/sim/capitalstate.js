@@ -17,7 +17,7 @@ export const LEVELS_MOST = Object.freeze({ bays: 3, defences: 3, engines: 3, dec
 /** The upgrades each side's ship alone is sold (capitalown.js), of no part of it, in the tab's order; a side with none has no entry. */
 export const OWN_UPGRADES = Object.freeze({
   compact: Object.freeze(['shelter', 'pullback']),
-  hegemony: Object.freeze(['foundry']),
+  hegemony: Object.freeze(['foundry', 'armour']),
   bloom: Object.freeze(['veil', 'oldcodes']),
 });
 const OWN_IDS = Object.values(OWN_UPGRADES).flat();

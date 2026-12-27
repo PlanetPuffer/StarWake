@@ -231,9 +231,9 @@ export function createWreckage(group, effects, sun, warships) {
         fling(mesh, vel, Math.max(0.8, ev.size * 0.3), flesh);
       });
     },
-    /** The part named `name` of drawn ship `entry` comes off it, from `at` in the ship's frame: cut before the ship is drawn without it (playership.js lose). */
-    shed({ ship, mesh: from }, name, at) {
-      const [geometry] = cutMesh(from, [{ seed: at, center: at }], PIECE_SCORCH, from.userData.piece([name]));
+    /** What `takes` of drawn ship `entry`'s triangles (playership.js piece, plate) comes off it, from `at` in the ship's frame: cut before the ship is drawn without it. */
+    shed({ ship, mesh: from }, takes, at) {
+      const [geometry] = cutMesh(from, [{ seed: at, center: at }], PIECE_SCORCH, takes);
       if (!geometry) return;
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = 'chunk';

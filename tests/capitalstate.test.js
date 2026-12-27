@@ -97,7 +97,7 @@ test('its crews mend one part a run, the first in order that was broken before i
 });
 
 /** None of the upgrades only one side's ship has. */
-const NOTHING = { shelter: false, pullback: false, foundry: false, veil: false, oldcodes: false };
+const NOTHING = { shelter: false, pullback: false, foundry: false, armour: false, veil: false, oldcodes: false };
 
 test('a broken part changes the numbers it should and no other', () => {
   assert.deepEqual(WHOLE_PERKS, {
@@ -232,7 +232,7 @@ test("the upgrades only one side's ship has: bought once each for their price, i
 });
 
 test('what is saved of them: only what that side is sold, once each; an older save has none, and flies as ever', () => {
-  assert.deepEqual(OWN_UPGRADES, { compact: ['shelter', 'pullback'], hegemony: ['foundry'], bloom: ['veil', 'oldcodes'] });
+  assert.deepEqual(OWN_UPGRADES, { compact: ['shelter', 'pullback'], hegemony: ['foundry', 'armour'], bloom: ['veil', 'oldcodes'] });
   assert.deepEqual(mergeCapitals({ compact: { own: ['pullback', 'shelter', 'pullback', 'x'] }, hegemony: { own: ['shelter'] } }), { compact: { broken: [], own: ['shelter', 'pullback'] } });
   assert.deepEqual(mergeCapitals({ hegemony: { own: ['foundry'] }, bloom: { broken: ['bays'], levels: { bays: 2 }, own: ['oldcodes', 'foundry'] } }), { hegemony: { broken: [], own: ['foundry'] }, bloom: { broken: [], own: ['oldcodes'] } }, 'the ark has no parts to keep');
   const ark = buyOwn({ ...startingProgress(1), side: 'bloom', credits: OWN_PRICE }, 'veil').progress;

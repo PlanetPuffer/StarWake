@@ -114,11 +114,12 @@ const HIT_NAMES = {
   sealed: ['Your shot on a sealed hull', 'The hull takes nothing for now', ['light', 'sealed']],
   you: ['You are hit on the shield', 'A shot lands on your shield', null],
   yourHull: ['You are hit on the hull', 'A shot lands on your hull', null],
+  yourPlate: ['You are hit on a plate', 'A shot lands on the armour the Bastion bolted on you', null],
 };
 function hits() {
   return Object.keys(HITS).map((key) => {
     const [name, when, args] = named(HIT_NAMES, key, 'hit');
-    if (key === 'you' || key === 'yourHull') return run('Hits', name, when, 2, 0.7, 'hitYou', key === 'you');
+    if (key === 'you' || key === 'yourHull' || key === 'yourPlate') return run('Hits', name, when, 2, 0.7, 'hitYou', key === 'you', key === 'yourPlate');
     if (key === 'strong') return entry('Hits', name, when, 2.4, ['shield', 'light', 'creature'].flatMap((s, i) => [0, 0.24].map((d) => [i * 0.7 + d, 'hit', s, 'strong'])));
     return run('Hits', name, when, 4, 0.24, 'hit', ...args);
   });
@@ -137,6 +138,7 @@ const warnings = () => [
   entry('Warnings', 'An enemy locking on to you', 'An enemy locks or paints you, faster as it nears', 2.4, frames(0, 2, 'lockWarn', (p) => [p])),
   entry('Warnings', 'A missile on you', 'A missile homes on you', 2, frames(0, 1.6, 'missileWarn', () => [false])),
   entry('Warnings', 'A missile about to hit you', 'A missile is in its last second', 1.5, frames(0, 1.1, 'missileWarn', () => [true])),
+  twice('Hits', 'A plate shot off you', 'One of the plates the Bastion bolted on you breaks off', 'plateOff'),
   twice('Warnings', 'Your shield is down', 'Your shield breaks', 'shieldDown'),
   twice('Warnings', 'A shell coming in', 'A shell falls toward its marked ring', 'shellWarn'),
   twice('Warnings', 'A big attack coming', 'A boss’s attack or a sniper’s aim (as long as the wait), or your own mortar strike’s mark', 'tell', 1.6),

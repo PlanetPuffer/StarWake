@@ -6,8 +6,7 @@
 // moving part (kit.js `move`) stands where its `pose` puts it for that state; the vertex shader (render/kitmoves.js)
 // does the rest.
 import { Matrix4, Quaternion, Vector3, Vector4 } from 'three';
-import { MAX_SECONDARY_SLOTS } from '../../sim/loadout.js';
-import { DEEP, PARTS } from './kit.js';
+import { DEEP, PARTS, STOCKS } from './kit.js';
 
 /** Seconds for each to come most of the way to what is asked of it: quick controls, slower doors. */
 const EASE = Object.entries({ pitch: 0.07, yaw: 0.07, roll: 0.07, speed: 0.25, boost: 0.14, brake: 0.09, act: 0.12, hurt: 0.5, tornR: 0.4, tornL: 0.4 });
@@ -45,7 +44,7 @@ const _v = new Vector3(), _p = new Vector3(), _m = new Matrix4();
 export function createMoves(parts) {
   const fill = (make) => Array.from({ length: PARTS }, (_, k) => make(parts[k]));
   const uAt = fill((p) => new Vector4(...(p?.at ?? [0, 0, 0]), p?.on ?? -1)), uTurn = fill(() => new Quaternion()), uSlide = fill(() => new Vector4()), uSize = fill(() => new Vector3(1, 1, 1));
-  const uStock = Array.from({ length: MAX_SECONDARY_SLOTS }, () => 99); // the rounds each slot's rack holds
+  const uStock = Array.from({ length: STOCKS }, () => 99); // the rounds each slot's rack holds, and the plates bolted on
   const other = {}, mirrored = parts.some((p) => p.mirror); // the state as a mirrored part sees it: left for right
   return {
     uniforms: { uAt: { value: uAt }, uTurn: { value: uTurn }, uSlide: { value: uSlide }, uSize: { value: uSize }, uStock: { value: uStock } },

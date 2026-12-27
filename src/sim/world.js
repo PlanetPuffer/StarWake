@@ -140,7 +140,8 @@ import {
 import { WHOLE_PERKS, brokenBy, readyShip } from './capitalstate.js';
 import { createGuards } from './capitalguard.js';
 import { createCrew } from './capitalcrew.js';
-import { createOwn } from './capitalown.js';
+import { createOwn, wear } from './capitalown.js';
+import { setFor } from './boltarmour.js';
 import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
@@ -219,7 +220,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
-  'pulledBack', 'sheltered', 'foundryIdle', 'veiled', 'falseOrder', 'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
+  'pulledBack', 'sheltered', 'foundryIdle', 'plateOff', 'veiled', 'falseOrder', 'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'organ', 'ray', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
@@ -2013,6 +2014,7 @@ export function createSim({
   player.consumables = copyCarry(sector?.consumables ?? NONE); // what the player carries (see consumables.js)
   player.pick = cleanPick(player.consumables, sector?.pick); // the one F uses
   player.overcharge = 0;        // seconds left of a running overcharge cell
+  player.plates = null;         // the Bastion's plates on you, how much of each is left (see boltarmour.js), or null
   // Landing on a capital (see landing.js): `{ cap, bay, phase ('glide', then 'aboard'), t (seconds since the mouth),
   // from, turn (the pose at the mouth, in the capital's frame), ease (the glide's, see glideAlong) }`, or null while
   // flying.
@@ -2051,6 +2053,7 @@ export function createSim({
   const unhit = () => untouchable() || phased(player.ability);
   const capitalOwn = createOwn(sim, sim.yours.own, seed, { emit, leap, board: comeIn, deliver });
   armLoadout(sector?.hull ?? null, sector?.slot ?? 0);
+  if (sector?.plates) wear(player, setFor(ship.id, sector.plates)); // the Bastion's, as you last had them
   if (terrain) {
     const f = player.flight;
     f.throttle = START_THROTTLE;
@@ -5847,7 +5850,7 @@ export function createSim({
     struckGlowing(ship, amount);
     const passed = pastShield ? dealt : soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    let r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield);
+    let r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir) : null);
     if (ship === player) r = capitalOwn.spare(r);
     ship.hurtAt = sim.time;
     if (ship.lander && r.destroyed) ship.lander.blow = passed / ship.dmg.hullMax; // (how hard: see stalkers.js BAIL)
@@ -5870,7 +5873,7 @@ export function createSim({
       sealAtMark(ship);
       poolBodies(of);
     }
-    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || passed < dealt || r.shieldDamage > 0, effect, cls: ship.class, ...(ship === sim.boss && { by }) });
+    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || passed < dealt || r.shieldDamage > 0, effect, cls: ship.class, ...(ship === sim.boss && { by }), ...(ship === player && capitalOwn.onPlate && { plate: true }) });
     if (ship === player) {
       if (fromDir) emit({ type: 'playerHit', fromDir: fromDir.clone() }); // a flare's burning is no blow: its own cues say it
       afterPlayerDamage(r);
@@ -7017,6 +7020,7 @@ export function createSim({
     cancelHolds();
     sim.opening = { phase: 'warp', t: 0, held: true }; // `held`: a skip button down, as one may be from the sector before
     stepLanding(0); // on the deck now, not a step on
+    if (capitalOwn.bolt()) emit({ type: 'refit', id: player.id });
   }
 
   /**
@@ -9794,6 +9798,7 @@ export function createSim({
       l.phase = 'aboard';
       emit({ type: 'landed', capital: cap.id });
       capitalOwn.landed();
+      if (capitalOwn.bolt()) emit({ type: 'refit', id: player.id, plates: true });
     }
   }
 
@@ -9813,6 +9818,8 @@ export function createSim({
     const look = playerLook(next, loadout);
     Object.assign(player, { plan: look.plan, palette: look.palette, pivots: createPivots(look.plan), hull: hullOf(look.plan) });
     armLoadout(hull, slot);
+    wear(player, null); // the look is new, and with it what is bolted over it
+    capitalOwn.bolt();
     player.consumables = copyCarry(consumables);
     const at = player.consumables.findIndex((c) => c.id === kind);
     player.pick = cleanPick(player.consumables, at >= 0 ? at : player.pick);

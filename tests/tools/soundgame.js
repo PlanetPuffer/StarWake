@@ -20,7 +20,7 @@ const WAYS = {
   foe: { energy: ['energy'], kinetic: ['kinetic'], explosive: ['explosive'], acid: ['acid'] },
   acidGulp: Object.fromEntries(['single', 'fan', 'string', 'ring', 'curtain'].map((shape) => [shape, [shape]])),
   hit: { shield: ['shield'], hull: ['light'], flesh: ['creature'], 'strong shield': ['shield', 'strong'], 'strong hull': ['light', 'strong'], weak: ['light', 'weak'], sealed: ['light', 'sealed'] },
-  hitYou: { shield: [true], hull: [false] },
+  hitYou: { shield: [true], hull: [false], plate: [false, true] },
   explosion: { rock: [0.5], dart: [4], frigate: [12], boss: [66] },
   killed: { one: [false], last: [true] },
   tell: { short: [0.8], boss: [1.6] },

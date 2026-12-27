@@ -2,7 +2,7 @@
 // whatever of the ship stands under it (`rest` finds that from the ship's own drawing, so it needs no numbers of a ship's
 // hull), held by clamps and studs that stay on the ship when the plate has gone.
 import * as THREE from 'three';
-import { cross, faces, mean, sub, unit } from '../../../src/gen/shipkit/groundparts.js';
+import { cross, faces, mean, sub, unit } from './groundparts.js';
 
 const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 /** `keys` ([at, value], at rising) at `t`, straight between them and level past their ends. */
@@ -53,7 +53,7 @@ export function frame(at, right, aft, { fold = [[0, 0]], bow = [[0, 0]] } = {}) 
  * names its face's colour by the place; `at` the u's and v's where that may change ([[u...], [v...]]). `keen`: the edges ground
  * to a blade, `wide` back from them, bright, with a stripe of the side's colour behind.
  */
-export function plate(k, f, line, [h0, h1], { cut = 0.035, paint = () => 'mark', edge = 'mark', under = 'dark', at = [[], []], keen = [], wide = 0.1, stripe = 0.05 } = {}) {
+export function plate(k, f, line, [h0, h1], { cut = 0.035, paint = () => 'iron', edge = 'iron', under = 'dark', at = [[], []], keen = [], wide = 0.1, stripe = 0.05 } = {}) {
   const top = drawnIn(line, line.map((_, i) => (keen.includes(i) ? wide : cut))), by = {}, put = (q, out, name) => { const n = cross(sub(q[1], q[0]), sub(q[2], q[0])); if (Math.hypot(...n) > 1e-7) (by[name] ??= []).push(dot(n, out) >= 0 ? q : [...q].reverse()); };
   const marks = [f.fold, f.bow].map((keys, i) => [-99, ...new Set([...keys.map(([t]) => t), ...at[i]]), 99].sort((a, b) => a - b));
   const tile = (poly, h, name, way) => {
@@ -77,7 +77,7 @@ export function plate(k, f, line, [h0, h1], { cut = 0.035, paint = () => 'mark',
       const e = [b[0] - a[0], b[1] - a[1]], w = Math.sign(area(line)), out = add(f.u.map((v) => v * w * e[1]), f.v, -w * e[0]);
       const low = keen.includes(i) ? h0 + 0.014 : h1 - cut;
       put([f.p(...p, h0), f.p(...q, h0), f.p(...q, low), f.p(...p, low)], out, edge);
-      put([f.p(...p, low), f.p(...q, low), f.p(...tq, h1), f.p(...tp, h1)], add(unit(out), f.n), keen.includes(i) ? 'bar' : edge);
+      put([f.p(...p, low), f.p(...q, low), f.p(...tq, h1), f.p(...tp, h1)], add(unit(out), f.n), keen.includes(i) ? 'keen' : edge);
       if (keen.includes(i) && stripe) {
         const [sa, sb, sc, sd] = rings.flatMap((r) => [s, t].map((x) => mix(r[i], r[j], x)));
         put([f.p(...sa, h1 + 0.004), f.p(...sb, h1 + 0.004), f.p(...sd, h1 + 0.004), f.p(...sc, h1 + 0.004)], f.n, 'accent');
@@ -142,14 +142,4 @@ export function rest(top, line, [x, z], { yaw = 0, gap = 0.1, lean = null, fold,
   const y = Math.max(...under.map((p) => p[1] - a * p[0] - b * p[2]), -9) + gap;
   const slope = ([dx, dz]) => [dx, a * dx + b * dz, dz];
   return frame([x, y, z], slope([c, -s]), slope([s, c]), { fold, bow });
-}
-
-const _q = new THREE.Quaternion(), _v = new THREE.Vector3();
-/** What a plate does `t` seconds after it was shot off: `hang` on its last bolt a moment, then away by `way` a second, turning by `spin`; gone in the end. */
-export function adrift(t, way, spin) {
-  if (!(t > 0)) return {};
-  if (t > 6) return { size: [0, 0, 0] };
-  const HANG = 0.22, turn = spin.map((v) => v * (Math.min(t, HANG) * 0.9 + Math.max(0, t - HANG))), far = Math.max(0, t - HANG), angle = Math.hypot(...turn);
-  _q.setFromAxisAngle(_v.set(...turn).divideScalar(angle || 1), angle).invert();
-  return { turn, slide: _v.set(...way).multiplyScalar(far).addScaledVector(new THREE.Vector3(0, 0, 1), 2.2 * far * far).applyQuaternion(_q).toArray() };
 }

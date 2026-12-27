@@ -15,17 +15,19 @@ const fit = (primary, racks, modules = ['drone', 'coolant']) => ({ primary: item
 const FIT = {
   wayfarer: fit('pulse', ['seeker', 'swarm', 'penetrator']), interceptor: fit('pulse', ['seeker', 'swarm', 'penetrator']), ironclad: fit('rail', ['seeker', 'penetrator', 'swarm']),
   shepherd: fit('rail', ['seeker', 'swarm']), switchblade: fit('pulse', ['seeker', 'swarm']),
+  nightjar: fit('pulse', ['seeker', 'swarm']), gunship: fit('pulse', ['seeker', 'swarm']), tendership: fit('pulse', ['seeker', 'swarm']), mattock: fit('rail', ['seeker', 'swarm']),
+  grafter: fit('pulse', ['seeker', 'swarm']), starwake: fit('pulse', ['seeker', 'swarm']),
 };
-export const IRON = 0x9a9da2; // the Bastion's own plate, new from the yard
 /** What the check finds in the ships as they are, armour or none (as on the stock ones: `modelcheck.mjs ironclad shepherd switchblade`), some of it only in some of its random poses. */
 const own = (kind, part, into) => ({ kind, part, into, why: "the ship's own, as it flies today" }), PIPE = 'moving part 0 (hinge 0.22, -0.06, 3.54)', HEADS = [6, 9], GUNS = [7, 10], on = (n) => `moving part ${n} (hinge ${n < 9 ? -0.96 : 0.96}, 0.22, 0.06)`;
 const OWN = {
   ironclad: [own('loose', PIPE), own('carried', PIPE), ...GUNS.flatMap((g, i) => [own('carried', on(g)), own('cuts', on(g), 'the hull'), own('cuts', on(g), on(HEADS[i]))])],
   shepherd: [own('carried', 'moving part 1 (hinge 0, 0.2, 1.35)')], switchblade: [own('loose', 'moving part 13 (hinge 0.27, 0, 2.65)')],
+  gunship: [1, -1].map((s) => own('loose', `moving part ${s > 0 ? 2 : 3} (hinge ${s * 1.52}, 0.33, 1.89)`)), tendership: [1, -1].map((s) => own('carried', `moving part ${s > 0 ? 2 : 3} (hinge ${s * 0.3}, -0.46, 1.9)`)),
+  grafter: [own('loose', 'moving part 6 (hinge -0.36, 0.14, 2.63)')],
 };
-const EDGE = 0xd2d6da; // its edges, ground bright
 export const ship = (id, way = null) => ({
-  name: way ? `${id} ${way}` : id, palette: wornPalette(createRng(3), 'hegemony'), paints: { mark: IRON, bar: EDGE }, radius: ROLE_RADIUS[id][0], flame: 1.3, origin: true, allow: OWN[id],
+  name: way ? `${id} ${way}` : id, palette: wornPalette(createRng(3), 'hegemony'), radius: ROLE_RADIUS[id][0], flame: 1.3, origin: true, allow: OWN[id],
   draw(k) {
     const spec = specOf(planShip(createRng(3), id, null, FIT[id])), made = DRAW[id](k, { turrets: spec.turrets, mounts: spec.mounts });
     arm(k, made, spec);
@@ -38,8 +40,7 @@ const tracer = { name: 'shot', origin: true, paints: { lamp: 0xff8a4c }, palette
 /** The three ways, by the letter the owner chooses by. */
 export const TITLES = { clamped: 'A. Axe plates, clamped on', ahead: 'B. A blade carried ahead', lapped: 'C. Scales, lapped like tiles' };
 export const MODELS = [
-  ...IDS.map((id) => ship(id)), ...NAMES.flatMap((way) => IDS.map((id) => ship(id, way))), ship('shepherd', 'clamped'), ship('switchblade', 'clamped'),
-  tracer, { name: 'bastion', origin: true, show: { kind: 'capital', id: 'bastion' } },
+  ...IDS.map((id) => ship(id)), ...NAMES.flatMap((way) => IDS.map((id) => ship(id, way))), tracer, { name: 'bastion', origin: true, show: { kind: 'capital', id: 'bastion' } },
 ];
 
 const FLY = { speed: 0.5, burn: 8 };
@@ -60,7 +61,6 @@ function under(way, line, hits, seconds, eye, look = [0, 0, -0.6]) {
 }
 const both = (n, [x, y, z]) => [[n, [x, y, z]], [n + 1, [-x, y, z]]];
 const SPOTS = {
-  clamped: Object.fromEntries([...both(1, [0.45, 0.1, -2.1]), ...both(3, [0.9, 0.3, -0.45]), ...both(5, [2.2, -0.1, 1.4])]),
   ahead: Object.fromEntries([...both(1, [0.3, -0.1, -3.1]), ...both(3, [0.85, -0.1, -2.8]), ...both(5, [1.35, -0.1, -2.3])]),
   lapped: Object.fromEntries([...both(1, [0.42, 0.2, -1.7]), ...both(3, [0.52, 0.25, -1.25]), ...both(5, [0.63, 0.3, -0.8]), ...both(7, [0.74, 0.35, -0.3]), ...both(9, [1.65, 0.1, 1.4]), ...both(11, [1.95, 0.0, 1.4]), ...both(13, [2.2, -0.1, 1.4])]),
 };
@@ -69,7 +69,6 @@ const CHASE = [[-1.5, 5.2, 8.6], [2.2, 4.8, 8.4]], AHEAD = [[-5.6, 3.6, -7.4], [
 /** A way's three scenes, the same for each: out of the bay, under fire as you fly it, and the same from ahead. */
 const film = (way, says, back, fore) => [leaving(way, [[142, -21.5, 119], [181, -21, 118]], [[126, -25.5, 128], [181, -24, 128]]), under(way, says, hits(way, back), 6, CHASE), under(way, 'the same from ahead', hits(way, fore), 5, AHEAD, NOSE)];
 const scenes = [
-  ...film('clamped', 'each hit takes one of its six plates', [[0.7, 4], [1.9, 5], [3.1, 1], [4.3, 3]], [[0.7, 2], [1.8, 4], [2.9, 6]]),
   ...film('ahead', 'each hit takes one of its six pieces', [[0.7, 4], [1.9, 5], [3.1, 1], [4.3, 3]], [[0.7, 4], [1.8, 1], [2.9, 6]]),
   ...film('lapped', 'fourteen small ones: it goes bit by bit', [[0.6, 11], [1.4, 4], [2.2, 14], [3.0, 7], [3.8, 9], [4.6, 2]], [[0.6, 4], [1.3, 8], [2.0, 12], [2.7, 2], [3.4, 6]]),
 ];
