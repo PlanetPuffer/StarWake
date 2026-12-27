@@ -7,7 +7,8 @@ they take the first hits. 10,000 credits, the Hegemony only.
 the capital tab's spec, PR 8). `ships.jpg` shows it on all eleven ships, as the game draws it. B and C below are kept as drawn.
 
 - `bolt-on-armour.jpg`: the Wayfarer, the Interceptor and the Ironclad as they fly today, then in each way, from behind and from ahead.
-- `breaking.jpg`: each way whole, with a plate coming away and half gone; as you see it when you fly; way A on the Shepherd and the Switchblade.
+- `breaking.jpg`: each way whole, with a plate coming away and half gone, as you see it when you fly; way A on the Shepherd and the Switchblade. As it
+  was drawn for the choice: `breaking.js` draws B and C alone now, A being the game's.
 - The film of it in the game: `npm run film -- bolt-on-armour <out folder>`.
 
 Every ship is shown with all the racks and modules it can carry, so what is clear here is clear on any fit.

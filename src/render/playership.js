@@ -343,9 +343,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       }
       return best ? out.fromArray(best).multiplyScalar(scale) : out.copy(local); // none drawn, or a frigate, whose missiles leave the sim's racks
     },
-    /** Which triangles of its own hull's `geometry` are of the moving parts `names`, or ride on them (wreckage.js cuts them off alone); none of anything it carries. */
-    /** The same for the plate bolted on it whose number is `i` (gen/shipkit/boltplates.js). */
+    /** Which triangles of its own hull's `geometry` are the plate's bolted on it whose number is `i` (gen/shipkit/boltplates.js; wreckage.js cuts it off alone). */
     plate: (i) => (geometry, t) => geometry === variants[shown].built.geometry && geometry.attributes.round.getX(t * 3) === (BOLTED + i) * 16 + 1,
+    /** Which triangles of its own hull's `geometry` are of the moving parts `names`, or ride on them (wreckage.js cuts them off alone); none of anything it carries. */
     piece: (names) => (geometry, t) => {
       const { parts, geometry: own } = variants[shown].built;
       for (let k = geometry === own ? geometry.attributes.part.getX(t * 3) : -1; k >= 0; k = parts[k].on) if (names.includes(parts[k].name)) return true;

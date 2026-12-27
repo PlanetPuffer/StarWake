@@ -19,10 +19,9 @@ export const PLATES = Object.freeze({
   grafter: [[0, -2.25], [0.95, -0.5], [1.5, 1.2]],
   starwake: [[0, -5.2], [2.55, -0.5], [4.5, 1.7]],
 });
-/** What a whole set may take off one blow each, in all, as a share of your hull: a plate of six stops at most a sixth of it… */
-export const SET_STOPS = 0.48;
-/** …and is shot off once this share of that has landed on it: one good hit, or some small ones. */
-export const GOES_AT = 0.5;
+/** What a whole set takes before it is gone, as a share of your hull: a plate of six takes a sixth of it, then is shot off. More than an
+ * ordinary bolt does, so a stray one takes no plate; less than a great blow, whose rest goes through. */
+export const SET_TAKES = 0.48;
 
 const ON_MIDDLE = 0.4; // a plate drawn from the middle line out has its own middle this far out
 const _local = new Vector3();
@@ -54,13 +53,13 @@ function nearest(ship, id, at, from) {
 
 /**
  * A blow of `amount` on the hull of `ship`, a ship `id` with `plates`, landing `at` a point or come `from` a way: what of
- * it goes through (`through`), and the plate it shot off (`off`), or -1. The nearest plate still on takes it, up to its
- * share of the hull.
+ * it goes through (`through`), and the plate it shot off (`off`), or -1. The nearest plate still on takes what it has left
+ * to take.
  */
 export function onPlates(ship, id, amount, at, from) {
   const i = nearest(ship, id, at, from);
   if (i < 0) return { through: amount, off: -1 };
-  const stops = (SET_STOPS / ship.plates.length) * ship.dmg.hullMax;
-  ship.plates[i] = Math.max(0, ship.plates[i] - amount / (GOES_AT * stops));
-  return { through: Math.max(0, amount - stops), off: ship.plates[i] > 0 ? -1 : i };
+  const whole = (SET_TAKES / ship.plates.length) * ship.dmg.hullMax, takes = Math.min(amount, ship.plates[i] * whole), left = ship.plates[i] - takes / whole;
+  ship.plates[i] = left > 1e-6 ? left : 0;
+  return { through: amount - takes, off: ship.plates[i] > 0 ? -1 : i };
 }

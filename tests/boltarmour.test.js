@@ -2,12 +2,11 @@
 // plates, what a blow does to them and to you, and that they go with you from sector to sector.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
-import { GOES_AT, PLATES, SET_STOPS, onPlates, placeOf, setFor, wholeSet } from '../src/sim/boltarmour.js';
-import { applyDamage, createDamageable } from '../src/sim/damage.js';
+import { Quaternion, Vector3 } from 'three';
+import { PLATES, SET_TAKES, onPlates, placeOf, setFor, wholeSet } from '../src/sim/boltarmour.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { SHIP_IDS, shipStats, startingProgress } from '../src/sim/progress.js';
-import { createRun, foldLeg, restartSector, sectorOptions } from '../src/sim/run.js';
+import { advanceRun, createRun, foldLeg, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
 import { battleSector, launched } from './battlekit.js';
 import { land, squadron } from './baykit.js';
@@ -44,7 +43,7 @@ test('a whole set as you launch from a battle, on the deck at each landing, and 
   assert.deepEqual(home.player.plates, wholeSet('wayfarer'));
   home.launch();
   run(home, 2, () => controls(home));
-  hit(home, 0.06);
+  hit(home, 0.08);
   assert.equal(on(home), 5);
   run(home, 60, () => controls(home));
   assert.equal(on(home), 5, 'none in the middle of a flight');
@@ -58,44 +57,70 @@ test('a ship you change to aboard has its own set', () => {
   assert.ok(sim.changeShip(shipStats({ ...startingProgress(1), side: 'hegemony' }, 'shepherd'), mergeLoadout({}), []));
   assert.deepEqual(sim.player.plates, wholeSet('shepherd'));
   assert.equal(sim.player.plan.plated, true);
-  sim.refitAboard?.(mergeLoadout({}), []);
-  assert.equal(sim.player.plan.plated, true);
+  assert.ok(sim.refit(mergeLoadout({}), []));
+  assert.deepEqual(sim.player.plates, wholeSet('shepherd'));
+  assert.equal(sim.player.plan.plated, true, 'its look has them still');
 });
 
 test('the shield takes a blow first; what gets through goes to the nearest plate, which stops it and breaks off', () => {
   const sim = inBattle(), { dmg } = sim.player;
-  assert.deepEqual(off(hit(sim, 0.06, { shield: dmg.shieldMax })), []);
+  assert.deepEqual(off(hit(sim, 0.08, { shield: dmg.shieldMax })), []);
   assert.equal(on(sim), 6);
-  const [x, z] = placeOf('wayfarer', sim.player.radius, 5), [gone] = off(hit(sim, 0.06, { at: [x, 0.4, z] }));
+  const [x, z] = placeOf('wayfarer', sim.player.radius, 5), [gone] = off(hit(sim, 0.08, { at: [x, 0.4, z] }));
   assert.equal(gone.plate, 5);
-  assert.equal(gone.left, 5);
   assert.equal(dmg.hull, dmg.hullMax, 'nothing reached you');
   assert.equal(sim.flawless, true);
-  assert.equal(off(hit(sim, 0.06, { at: [x, 0.4, z] }))[0].plate, 3, 'the nearest of the rest');
-  for (let i = 0; i < 4; i++) hit(sim, 0.06);
+  assert.equal(off(hit(sim, 0.08, { at: [x, 0.4, z] }))[0].plate, 3, 'the nearest of the rest');
+  for (let i = 0; i < 4; i++) hit(sim, 0.08);
   assert.equal(on(sim), 0);
   assert.equal(dmg.hull, dmg.hullMax);
-  assert.deepEqual(off(hit(sim, 0.06)), []);
-  assert.ok(Math.abs(dmg.hull / dmg.hullMax - 0.94) < 1e-6, 'and then your hull does');
+  assert.deepEqual(off(hit(sim, 0.08)), []);
+  assert.ok(Math.abs(dmg.hull / dmg.hullMax - 0.92) < 1e-6, 'and then your hull does');
 });
 
 test('small ones wear a plate; a great blow goes through it but for its share', () => {
-  const ship = { plates: wholeSet('wayfarer'), radius: 2.9, dmg: { hullMax: 100 }, flight: { position: new Vector3(), quaternion: { clone: () => ({ invert: () => ({ x: 0, y: 0, z: 0, w: 1 }) }) } } };
-  const stops = (SET_STOPS / 6) * 100, ahead = new Vector3(0, 0, -1), blow = (n) => onPlates(ship, 'wayfarer', n, null, ahead);
-  const small = (GOES_AT * stops) / 4;
+  const ship = { plates: wholeSet('wayfarer'), radius: 2.9, dmg: { hullMax: 100 }, flight: { position: new Vector3(), quaternion: new Quaternion() } };
+  const whole = (SET_TAKES / 6) * 100, ahead = new Vector3(0, 0, -1), blow = (n) => onPlates(ship, 'wayfarer', n, null, ahead);
+  const small = whole / 4;
   for (let i = 0; i < 3; i++) assert.deepEqual(blow(small), { through: 0, off: -1 });
   assert.equal(blow(small).off, 0, 'the fourth');
-  assert.deepEqual(blow(50), { through: 50 - stops, off: 1 });
+  assert.deepEqual(blow(50), { through: 50 - whole, off: 1 });
   assert.equal(blow(Infinity).through, Infinity, 'a crash is a crash');
 });
 
-test('what burns or drains goes past them, and a carrier with four plates is as well armoured as a ship with six', () => {
-  const d = createDamageable({ hull: 100 });
-  applyDamage(d, 10, undefined, 1, false, (n) => n / 2);
-  assert.equal(d.hull, 95);
-  const sim = inBattle();
-  sim.player.dmg.shield = 0;
-  assert.equal(sim.player.plates.length * (SET_STOPS / sim.player.plates.length), SET_STOPS);
+test('an ordinary bolt takes no plate off a ship of any hull a pilot has by then, and a second one does', () => {
+  const sim = inBattle(), { player } = sim, { hullMax } = player.dmg, bolt = (7.8 * 1.001) / hullMax; // a dart's, in sector 8
+  assert.deepEqual(off(hit(sim, bolt)), []);
+  assert.equal(player.dmg.hull, hullMax);
+  assert.equal(off(hit(sim, bolt)).length, 1);
+});
+
+test('what burns or presses goes past them to your hull', () => {
+  const sim = beside(), { player } = sim, { star } = sim.plan;
+  land(sim);
+  sim.launch();
+  sim.invincible = false;
+  const near = new Vector3(...star.pos).add(new Vector3(star.harm - 5, 0, 0));
+  let events = [];
+  for (let i = 0; i < 60; i++) {
+    player.guard = 0;
+    player.dmg.shield = 0;
+    player.flight.position.copy(near);
+    player.flight.velocity.set(0, 0, 0);
+    events = events.concat(run(sim, DT, () => controls(sim)));
+  }
+  assert.ok(player.dmg.hull < player.dmg.hullMax, 'the star burns you');
+  assert.deepEqual(player.plates, wholeSet('wayfarer'));
+  assert.deepEqual(off(events), []);
+});
+
+test('four plates take as much between them as six', () => {
+  for (const id of ['shepherd', 'wayfarer']) {
+    const ship = { plates: wholeSet(id), radius: 3, dmg: { hullMax: 100 }, flight: { position: new Vector3(), quaternion: new Quaternion() } };
+    let took = 0;
+    for (let i = 0; i < 200; i++) took += 1 - onPlates(ship, id, 1, null, new Vector3(0, 0, -1)).through;
+    assert.ok(Math.abs(took - SET_TAKES * 100) < 1e-6, `${id} ${took}`);
+  }
 });
 
 test('every ship you can fly has its plates', () => {
@@ -109,12 +134,14 @@ test('every ship you can fly has its plates', () => {
 
 test('those left on go with you: from leg to leg, into the next sector, and back as they were in one begun again', () => {
   const sim = inBattle();
-  hit(sim, 0.06);
+  hit(sim, 0.08);
   const left = [...sim.player.plates], flown = { ...createRun(3, [], 'wayfarer', 'hegemony', {}, 0, [], [], '', null, null, [], { broken: [], levels: {}, own: OWN }), planet: true };
   const next = foldLeg(flown, sim, 'surface');
   assert.deepEqual(next.plates, left);
   const { sector, ...rest } = sectorOptions({ ...next, leg: 'space', carry: null }), at = createSim({ ...rest, sector, ship: sim.ship });
   assert.deepEqual(at.player.plates, left);
   assert.equal(at.player.plan.plated, true);
-  assert.equal(restartSector({ ...next, entry: { plates: null } }, {}).plates, null);
+  const on = advanceRun(flown, sim, routeCards(flown)[0]);
+  assert.deepEqual(on.plates, left);
+  assert.deepEqual(restartSector({ ...on, plates: null }, {}).plates, left, 'shot off since');
 });

@@ -5733,6 +5733,9 @@ export function createSim({
     emit({ type: 'explode', pos: mawOf(boss, new Vector3()), size: boss.radius * 0.25, id: -1, role: boss.role });
   }
 
+  /** What burns `ship` or presses on it this step, from the way `from`: it lands nowhere, a little at a time. */
+  const burn = (ship, amount, from, pastShield = false) => hurt(ship, amount, null, from, null, null, -1, 1, pastShield, null, true);
+
   /**
    * Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). `by` is the side
    * that dealt it (see destroy). `kind` is the weapon's kind of damage (see matchups.js), null for untyped damage,
@@ -5745,9 +5748,10 @@ export function createSim({
    * hull; one on its weak point, a part that passes its hits on, does `weak` times as much to its hull. An Organ's sound goes `pastShield`: past an aegis bubble too. A capital's part under its ring's shield (see capitalraid.js
    * shielded), and a bay behind its door anything but open (behindDoor), takes none: in a fleet battle what keeps it closed takes the
    * hit in its place (keeperOf). A jammed gear takes none, and one a
-   * hit would break jams what it drives instead (see jamGear). `vel`: the way a bolt, a missile, an arc's leap or a flare flew as it met it, for the piece its line goes on through (see losePiece); a blast's or a beam's is from whoever fired it.
+   * hit would break jams what it drives instead (see jamGear). `vel`: the way a bolt, a missile, an arc's leap or a flare flew as it met it, for the piece its line goes on through (see losePiece); a blast's or a beam's is from whoever fired it. `burns`: it is no blow, so no plate bolted
+   * on you takes any of it (see burn).
    */
-  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false, vel = null) {
+  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false, vel = null, burns = false) {
     if (!ship.alive || arriving(ship) || ship.claim?.shutIn) return; // nothing hurts a ship still jumping in, nor a wreck shut in the Crescent
     if (ship.onStrip?.host === sim.crescent && sim.crescent) amount *= IN_THE_GATE;
     if (sim.crescent && (ship === sim.crescent || ship.mount?.host === sim.crescent) && isSpent(sim.crescent)) amount *= CHARGE.opens;
@@ -5852,7 +5856,7 @@ export function createSim({
     struckGlowing(ship, amount);
     const passed = pastShield ? dealt : soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    let r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir) : null);
+    let r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : null);
     if (ship === player) r = capitalOwn.spare(r);
     ship.hurtAt = sim.time;
     if (ship.lander && r.destroyed) ship.lander.blow = passed / ship.dmg.hullMax; // (how hard: see stalkers.js BAIL)
@@ -9655,7 +9659,7 @@ export function createSim({
     const under = cloud - player.flight.position.y;
     if (under > 0) player.dmg.regenTimer = Math.max(player.dmg.regenTimer, 2 * dt);
     const press = stepDive(sim.dive, under, dt, sim.time, pressing);
-    if (press > 0) hurt(player, press, null, _w.set(0, -1, 0), null, null, -1, 1, true);
+    if (press > 0) burn(player, press, _w.set(0, -1, 0), true);
   }
 
   /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and (with `ceiling`) its ceiling on a surface. */
@@ -9800,7 +9804,7 @@ export function createSim({
       l.phase = 'aboard';
       emit({ type: 'landed', capital: cap.id });
       capitalOwn.landed();
-      if (capitalOwn.bolt()) emit({ type: 'refit', id: player.id, plates: true });
+      if (capitalOwn.bolt()) emit({ type: 'refit', id: player.id });
     }
   }
 
@@ -10017,11 +10021,13 @@ export function createSim({
       if (ship === player && sim.phase === 'leaving' && i === plan.descent) continue; // on its way down, under the clouds
       const impact = pushOut(ship, b.pos, b.radius);
       if (impact < 0) continue;
-      const dmg = (impact > CRASH_SPEED ? crashHurt(impact) * rammed(ship) : 0) + BODY_CONTACT_DPS * dt;
-      hurt(ship, dmg, null, _w.copy(_n).negate(), null);
+      const scorch = BODY_CONTACT_DPS * dt;
+      _w.copy(_n).negate();
+      if (impact > CRASH_SPEED) hurt(ship, crashHurt(impact) * rammed(ship) + scorch, null, _w, null);
+      else burn(ship, scorch, _w);
     }
     if (star && ship.alive && ship.flight.position.distanceTo(star.pos) < star.harm) {
-      hurt(ship, STAR_HEAT_DPS * dt, null, _w.copy(star.pos).sub(ship.flight.position).normalize(), null);
+      burn(ship, STAR_HEAT_DPS * dt, _w.copy(star.pos).sub(ship.flight.position).normalize());
     }
   }
 
@@ -10045,7 +10051,9 @@ export function createSim({
       return;
     }
     const lava = terrain.liquidAt(x, z)?.kind === 'lava';
-    hurt(ship, (impact > CRASH_SPEED ? clamp(impact * GROUND_HIT, 10, 60) * rammed(ship) : 0) + (SCRAPE_DPS + (lava ? LAVA_DPS : 0)) * dt, null, _w, null);
+    const scorch = (SCRAPE_DPS + (lava ? LAVA_DPS : 0)) * dt;
+    if (impact > CRASH_SPEED) hurt(ship, clamp(impact * GROUND_HIT, 10, 60) * rammed(ship) + scorch, null, _w, null);
+    else burn(ship, scorch, _w);
   }
 
   /**
@@ -11986,7 +11994,7 @@ export function createSim({
   function weatherOn(ship, h, dt) {
     if (!ship.alive || arriving(ship)) return; // a ship still jumping in is out of the weather
     const p = ship.flight.position, pad = ship.radius * COLLIDE_SCALE;
-    if (inFire(h, p.x, p.y, p.z, pad)) hurt(ship, GEYSER.dps * dt, null, _w.set(0, -1, 0), null);
+    if (inFire(h, p.x, p.y, p.z, pad)) burn(ship, GEYSER.dps * dt, _w.set(0, -1, 0));
     const spout = inSpout(h, p.x, p.y, p.z, pad);
     if (spout && sim.time >= ship.spoutAgain) {
       ship.spoutAgain = sim.time + SPOUT_AGAIN;

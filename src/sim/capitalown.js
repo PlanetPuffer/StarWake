@@ -107,7 +107,7 @@ export function createOwn(sim, own, seed, { emit, leap, board, deliver }) {
     struck.plate = true;
     if (off >= 0) {
       const [x, z] = placeOf(sim.ship.id, player.radius, off), at = new Vector3(x, 0, z);
-      emit({ type: 'plateOff', id: player.id, plate: off, at, pos: at.clone().applyQuaternion(player.flight.quaternion).add(player.flight.position), left: player.plates.filter((l) => l > 0).length });
+      emit({ type: 'plateOff', id: player.id, plate: off, at, pos: at.clone().applyQuaternion(player.flight.quaternion).add(player.flight.position) });
     }
     return through;
   };
@@ -119,10 +119,10 @@ export function createOwn(sim, own, seed, { emit, leap, board, deliver }) {
       wear(player, wholeSet(sim.ship.id));
       return true;
     },
-    /** What stands before your hull as a blow lands `at` a point of you or comes `from` a way (damage.js `catches`), or null: no plate is left, or it is no blow (what burns or drains). */
-    plated(at, from) {
+    /** What stands before your hull as a blow lands `at` a point of you or comes `from` a way (damage.js `catches`), or null: no plate is left, or it is no blow but `burns` or drains. */
+    plated(at, from, burns) {
       struck = { at, from, plate: false };
-      return (at || from) && sim.player.plates?.some((l) => l > 0) ? catches : null;
+      return !burns && (at || from) && sim.player.plates?.some((l) => l > 0) ? catches : null;
     },
     /** Whether a plate took any of the last blow. */
     get onPlate() { return struck.plate; },
