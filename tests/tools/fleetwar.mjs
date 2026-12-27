@@ -26,7 +26,7 @@
 // still over a quarter, when it first is (the median), what both bars are then, and how often that side won after all; `--raw` each battle's own line: its margin, length, when each side called
 // its extra wave (extrawave.js) and what each took off the other's bar, and both bars every BARS_EVERY; `--levels` what yours is improved to. `--set` tries numbers: exported constants of `src/sim`
 // by file, in a copy. `--mortal`: you fly on your own hull, that share of each hit landing, and a battle you are shot down in is not
-// won; `--own` the upgrades only the Compact's ship has (capitalown.js), for which it is there.
+// won; `--own` the upgrades only that side's ship has (capitalown.js), for which it is there (the Hive-ark is in no battle: homeown.mjs).
 // `idle` does nothing in the battle a pilot flies (two mates, the rival squadron), which `unaided` is not: put a pilot
 // beside it, never beside `unaided`, to see what flying is worth. `--mates 0` and `--no-rivals` leave out either squadron. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
 // takes 5 to 15 seconds.

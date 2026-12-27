@@ -34,7 +34,7 @@ const OWN = Object.freeze({
   pullback: { name: 'Pull-back', line: 'Once a sector, as you would be shot down, it pulls you into a working bay with little hull left.' },
   foundry: { name: 'Foundry', line: 'Each time you land it makes you one free item you have room for. The next takes it 90 seconds.' },
   veil: { name: 'Veil', line: 'Near the ark, enemy missiles cannot lock on you or your brood.' },
-  oldcodes: { name: 'Old codes', line: 'Once a sector, when you are badly hurt or late in the last wave, a false order holds the next enemy group back 20 seconds.' },
+  oldcodes: { name: 'Old codes', line: 'Once a sector, badly hurt or late in the last wave, a false order holds their next group back 20 seconds.' },
 });
 /** A whole part in a word, by its level. */
 const STATES = Object.freeze(['Whole', 'Improved once', 'Improved twice', 'Finished']);
