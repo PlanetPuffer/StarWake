@@ -371,6 +371,7 @@ export function* buildView(sim, gfx, base = null) {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
       yield* actors.read(gfx.quality);
+      beacon?.ready();
       early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST, true);
     },
     /** A city surface redrawn in the next palette (a debug key); nothing elsewhere. */

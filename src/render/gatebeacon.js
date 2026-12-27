@@ -141,8 +141,11 @@ export function createFirstBeacon(sim, root, gate) {
   beacon.stand(m.place.foot, m.route.dir);
   gate.stand(m.place.gate);
   root.add(beacon.object);
+  let unseen = false; // drawn once with its columns asked for and nowhere, before it is seen (see ready)
   let from = null; // when it fired, by the view's clock: the sim's stops as the gate opens, and the others answer after
   return {
+    /** The sector is being made ready behind another's picture (see warmup.js): the next drawing is that one's. */
+    ready() { unseen = true; },
     /** Its gate opens: it stood beside it all along. */
     open() {},
     dispose: beacon.dispose,
@@ -150,7 +153,8 @@ export function createFirstBeacon(sim, root, gate) {
     update(time) {
       if (m.fired !== null) from ??= time - m.fired;
       const since = from === null ? null : time - from;
-      beacon.set(litShare(m), since, time);
+      beacon.set(litShare(m), since ?? (unseen ? -1 : null), time);
+      unseen = false;
       return since === null || since > BRIGHT_TIME ? 1 : 1 + BRIGHT * (1 - since / BRIGHT_TIME) ** 2;
     },
   };
@@ -181,14 +185,17 @@ export function besideGate(gate, sim, out = new THREE.Vector3()) {
 
 /**
  * The beacon beside a sector's warp gate, in `root`: it comes with the gate, dead, or with `sim.lit` lighting from the foot
- * up and firing. All of it is made with the view and drawn once, dark, as the sector is made ready (see warmup.js), so
+ * up and firing. All of it is made with the view and drawn once, dark, as the sector is made ready (`ready`, see warmup.js), so
  * the gate opens without a frame lost. None beside a warp hole or a jump trap's tear: those are not the road's.
  */
 export function createRoadBeacon(sim, root) {
   const beacon = createGateBeacon(ROAD), { object } = beacon, on = new THREE.Vector3();
   root.add(object);
-  let from = null, made = false;
+  let from = null, unseen = false;
+  object.visible = false;
   return {
+    /** The sector is being made ready behind another's picture: the next drawing is that one's. */
+    ready() { unseen = true; },
     /** `ev`, the sim's `gateOpen`, at `time`. */
     open({ hole, snare }, time) {
       if (hole || snare) return;
@@ -197,10 +204,10 @@ export function createRoadBeacon(sim, root) {
     },
     /** Drawn at `time`; the picture is no brighter for it. */
     update(time) {
-      object.visible = from !== null || !made;
+      object.visible = from !== null || unseen;
       if (from === null) {
-        if (!made) beacon.set(0, sim.lit ? -1 : null, time); // its column before it fires: asked for, and nowhere
-        made = true;
+        if (unseen) beacon.set(0, sim.lit ? -1 : null, time); // its column before it fires: asked for, and nowhere
+        unseen = false;
       } else {
         const since = time - from;
         beacon.set(sim.lit ? Math.min(1, since / CLIMB) : 0, sim.lit && since >= CLIMB ? since - CLIMB : null, time);

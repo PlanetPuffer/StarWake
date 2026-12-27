@@ -37,6 +37,9 @@ test('dark till the reactor starts, ring by ring while it does, and its column b
   view.update(1);
   assert.equal(lights.uLit.value, 0);
   assert.equal(columns.visible, false);
+  view.ready();
+  view.update(1.5);
+  assert.ok(columns.visible && columns.material.uniforms.uFired.value < 0, 'its columns asked for before they are seen');
   mission.lit = 15;
   view.update(2);
   assert.equal(lights.uLit.value, BEACON_RINGS / 2);
@@ -64,6 +67,9 @@ function roadside(sim) {
 
 test('beside every gate a beacon, drawn once dark as the sector is made ready, and out of sight until the gate opens', () => {
   const { view, object, columns } = roadside(sector({ lit: true }));
+  view.update(0);
+  assert.equal(object.visible, false, 'a view seen from its first frame shows nothing of it');
+  view.ready();
   assert.equal(view.update(0), 1);
   assert.ok(object.visible && columns.visible && columns.material.uniforms.uFired.value < 0, 'all of it drawn, its column not begun');
   view.update(0.1);
