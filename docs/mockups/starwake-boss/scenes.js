@@ -31,7 +31,7 @@ const ofArc = (o, s, i, p) => { const { at, turn } = stands(i, s); return on(o, 
 function arcLight(fx, at, t, i, { light = 1, wake = 1, burn = 1, long = 230 }) {
   for (const d of [-22, 0, 22]) { put(fx, 'glow', [at(ringPoint(d * DEG, R - 11, -4)), 80, RED, 0.2 * light * flicker(t, i + d)]); put(fx, 'glow', [at(ringPoint(d * DEG, R + 11, -6)), 60, RED, 0.14 * light]); }
   if (wake > 0) put(fx, 'glow', [at(ringPoint(0, R + 5, -13)), 150 * wake, 0xff7040, 0.2 * light * wake * flicker(t, i)]);
-  for (const [d, r, z] of MOUTHS) put(fx, 'glow', [at(ringPoint(d * DEG, r, z)), 34, LIME, 0.8 * light]);
+  for (const [d, r, z] of MOUTHS) put(fx, 'glow', [at(ringPoint(d * DEG, r, z)), 34 * Math.max(0.01, wake), LIME, 0.8 * light * wake]);
   if (burn > 0) for (const [r, z, wide] of ENGINES) { const w = wide * 8, a = -34 * DEG, q = [Math.cos(a) * r + Math.sin(a) * 2.8, Math.sin(a) * r - Math.cos(a) * 2.8, z], p = at(q), d = sub(at([q[0] + Math.sin(a), q[1] - Math.cos(a), z]), p); put(fx, 'flame', [p, d, w * 1.1, long * burn * flicker(t, i + r), GREEN, 0.9 * Math.min(1, burn)]); put(fx, 'glow', [p, w * 2.4, GREEN, 0.7 * Math.min(1, burn)]); }
 }
 /** The Gate at `o` in state `s` (gate.js), with its light: `light` its seams, `burn` its engines, `heart` its gold. */
@@ -42,9 +42,9 @@ function gate(things, fx, o, s, { t, light = 1, burn = 1, heart = 1, model = 'C2
   const open = clamp(s.door ?? 0), roll = s.spin ?? 0, local = (r, a, z) => on(o, [Math.cos(a) * r, Math.sin(a) * r, z]);
   // The road through it: its own green light, drawn in to a point far behind the door.
   if (open > 0.05) {
-    const deep = [[228, 20, 0.3], [205, 80, 0.12], [165, 150, 0.16], [110, 215, 0.24], [50, 265, 0.3], [6, 285, 0.2]];
-    put(fx, 'curtain', { rows: deep.map(([r, z, lit]) => Array.from({ length: 37 }, (_, i) => { const a = (i / 36) * TAU; return [...local(r, a, z), lit * (0.62 + 0.38 * Math.sin(a * 6 + z * 0.012 - t * 2.4))]; })), hex: GREEN, k: 0.8 * open * light });
-    put(fx, 'glow', [local(0, 0, 250), 130, LIME, 0.45 * open * light]);
+    const deep = [[236, 10, 0.5], [212, 70, 0.3], [172, 140, 0.26], [116, 205, 0.32], [52, 255, 0.34], [6, 275, 0.2]];
+    put(fx, 'curtain', { rows: deep.map(([r, z, lit]) => Array.from({ length: 37 }, (_, i) => { const a = (i / 36) * TAU; return [...local(r, a, z), lit * (0.62 + 0.38 * Math.sin(a * 6 + z * 0.012 - t * 2.4))]; })), hex: GREEN, k: 1.15 * open * light });
+    put(fx, 'glow', [local(0, 0, 250), 260, GREEN, 0.8 * open * light], [local(0, 0, 230), 70, 0xe8ffd0, 1.1 * open * light]);
   }
   for (let i = 0; i < 8; i++) put(fx, 'glow', [local(255, (i / 8) * TAU + roll, -20), 60, RED, 0.16 * light]);
   const h = V.fromArray(NEST).multiplyScalar(open).applyAxisAngle(new THREE.Vector3(0, 0, 1), roll).toArray().map((v) => v * 10), at = on(o, [h[0], h[1], mix(-30, h[2] - 40, open)]);
@@ -58,7 +58,7 @@ function gate(things, fx, o, s, { t, light = 1, burn = 1, heart = 1, model = 'C2
 function heart(things, fx, o, s, { t, burn = 1, light = 1 }) {
   things.push({ model: 'the heart', ...o, state: s });
   const back = facing(o, [0, 0, 1]), at = on(o, [0, 0, -20]);
-  put(fx, 'glow', [at, 330 * light, WARM, 0.9 * light * flicker(t)], [at, 150, WARM, 1.2 * light], [at, 62, 0xffffff, 1.1 * light]);
+  put(fx, 'glow', [at, 400 * light, WARM, 1.1 * light * flicker(t)], [at, 150, WARM, 1.2 * light], [at, 100, 0xffffff, 1.1 * light]);
   for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + (s.spin ?? 0), p = on(o, [Math.cos(a) * 345, Math.sin(a) * 345, 90]); put(fx, 'glow', [on(o, [Math.cos(a) * 360, Math.sin(a) * 360, -90]), 90, RED, 0.4]); if (burn > 0) { put(fx, 'flame', [p, back, 34, 300 * burn * flicker(t, i), GREEN, 0.9]); put(fx, 'glow', [p, 80, GREEN, 0.5]); } }
 }
 /** A small gate at `p` facing `d`, `open` 0 to 1: a grown thing with a green light in it. */
@@ -79,7 +79,7 @@ const bowOf = (o, s, i) => { const p = ofArc(o, s, i, bowPoint(i, s)), q = ofArc
 export const SCENES = {
   // ---- 1. Asleep ----
   sleeps(t, things, fx) { // one shut ring of armour, hardly lit; you come up on it, and it opens its eyes: six guns, one closing ring of bolts
-    const s = { spin: 0.16 * t }, o = { at: [-30, 60, -1050 + 60 * t], yaw: Math.PI + 0.42 - 0.07 * t, pitch: 0.08 }, me = yours([150 - 60 * t, -70 - 10 * t, 520 - 60 * t], [-0.25, 0.04, -1], 0.4 * Math.cos(t * 1.3)), g = clamp((t - 1.5) / 0.8) * (t < 3.6 ? 1 : 0);
+    const s = { spin: 0.16 * t, guns: ease((t - 1.2) / 0.8) }, o = { at: [-30, 60, -1050 + 60 * t], yaw: Math.PI + 0.42 - 0.07 * t, pitch: 0.08 }, me = yours([150 - 60 * t, -70 - 10 * t, 520 - 60 * t], [-0.25, 0.04, -1], 0.4 * Math.cos(t * 1.3)), g = clamp((t - 1.5) / 0.8) * (t < 3.6 ? 1 : 0);
     gate(things, fx, o, s, { t, light: 0.45 + 0.5 * g, burn: 0.35, heart: 0.25 });
     for (let i = 0; i < N; i++) for (const [d, r, z] of MOUTHS) { const p = ofArc(o, s, i, ringPoint(d * DEG, r, z)); if (g) put(fx, 'glow', [p, 60 * g, LIME, 1.5 * g]); for (const at of [2.35, 3.0]) shots(fx, p, [20, -70, 170], t, { t0: at, n: 1, speed: 620, hex: LIME, wide: 7, long: 80, flash: 70, reach: Math.hypot(...sub(p, [20, -70, 170])) }); }
     things.push(me); lit(fx, me); mine(fx, me, on(o, [0, 300, 0]), t, 1.4);
@@ -97,7 +97,7 @@ export const SCENES = {
     const u = ease((t - 0.3) / 1.5), s = { spin: 0.2 + 0.24 * t, wake: u, door: ease((t - 0.7) / 1.2) }, o = { at: [30, 30, -330], yaw: Math.PI + 0.45 - 0.09 * t, pitch: 0.05 }, me = yours([-150 + 60 * t, -90, 700 - 30 * t], [0.3, 0.12, -1], -0.35);
     gate(things, fx, o, s, { t, light: 0.5 + 0.8 * u, burn: 0.4 + 0.6 * u, heart: u });
     things.push(me); lit(fx, me); mine(fx, me, on(o, [0, -300, 0]), t, 1.2, 28);
-    for (let i = 0; i < N; i++) { const gun = ofArc(o, s, i, ringPoint(6 * DEG, R + 13, -17)), at = 2.3 + ((i * 5) % N) * 0.28; if (i % 2) shots(fx, gun, add(me.at, [30, 10, 0]), t, { t0: at, n: 5, gap: 0.09, speed: 1100, hex: COLD, wide: 3, long: 60, flash: 60, reach: Math.hypot(...sub(gun, me.at)) - 60 }); else { const to = add(me.at, [(i - 3) * 110, 90 - i * 20, -260]); shell(fx, gun, to, t, at, 0.75, 120, i); } }
+    for (let i = 0; i < N; i++) { const gun = ofArc(o, s, i, i % 2 ? ringPoint(6 * DEG, R + 13, -17) : bowPoint(i, s)), at = 2.3 + ((i * 5) % N) * 0.28; if (i % 2) shots(fx, gun, add(me.at, [30, 10, 0]), t, { t0: at, n: 5, gap: 0.09, speed: 1100, hex: COLD, wide: 3, long: 60, flash: 60, reach: Math.hypot(...sub(gun, me.at)) - 60 }); else { const to = add(me.at, [(i - 3) * 110, 90 - i * 20, -260]); shell(fx, gun, to, t, at, 0.75, 120, i); } }
     return { eye: add(me.at, [16, 30, 112]), look: [-40, 0, -260] };
   },
   road(t, things, fx) { // small gates grow open round you, and its shells come out of them

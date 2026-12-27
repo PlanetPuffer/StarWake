@@ -20,9 +20,9 @@ export const ROUND = {
   place: 'space', sky: ['blue', 2.5],
   rows: [
     { title: 'C, fused: one ring that has swallowed the warships', height: 330, shots: [shot('Last round', 'first', SIDE, [0, 0, 0], 47), shot('C1: half metal, half Bloom', 'half', SIDE, [0, 0, 0], 45), shot('C2: nearly all Bloom (my pick)', 'nearly', SIDE, [0, 0, 0], 45)] },
-    { title: 'C2, awake, from two sides', height: 560, shots: [shot('A warship in each shell, its guns come up through the plates', 'whole', [-740, 380, 1430], [0, 0, 0], 50), shot('From behind: its engines and its door, open', 'back', [-620, 400, 1430], [0, 0, 0], 50)] },
+    { title: 'C2, awake, from two sides', height: 560, shots: [shot('Its shells open on the warships inside', 'whole', [-740, 380, 1430], [0, 0, 0], 50), shot('From behind: its engines and its door, open', 'back', [-620, 400, 1430], [0, 0, 0], 50)] },
     { title: 'Its five stages', height: 300, shots: [['stage1', 1], ['stage2', 1.12], ['stage3', 1.35], ['stage4', 1.6], ['stage5', 0.9]].map(([scene, far], i) => shot(S[i], scene, [-560 * far, 260 * far, 1900 * far], [0, 0, 0], 40)) },
-    { title: 'From your seat', height: 420, shots: [from('Awake: both navies\' guns, still firing', 'wakes', 3.3), from('It rolls through on its edge, its horns for spokes', 'cartwheel', 2.1)] },
+    { title: 'From your seat', height: 420, shots: [from('Awake: both navies\' guns, still firing', 'wakes', 3.3), from('It rolls through on its edge, its horns for spokes', 'cartwheel', 2.5)] },
     { title: 'Six of its sixteen attacks', height: 300, shots: [from('Six grown guns, one closing ring', 'sleeps', 2.95), from('It comes over you, and the door shuts', 'doorShuts', 1.5), from('Shells out of small gates', 'road', 2.7)] },
     { height: 300, shots: [from('Horns and bows fire down their length', 'unfolds', 3.6), from('An arc comes at you as a ship', 'letGo', 2.4), from('Its petals fly out and come home', 'petals', 1.9)] },
   ],

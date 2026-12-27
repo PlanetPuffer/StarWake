@@ -31,7 +31,7 @@ const LEAN = 0.62, UP = [Math.sin(LEAN), 0, -Math.cos(LEAN)];
 const KIND = ['hegemony', 'compact'], HULL = { compact: 'talon', hegemony: 'bastion' };
 const tint = (hex, to, t) => new THREE.Color(hex).lerp(new THREE.Color(to), t).getHex();
 /** A navy's paints with the living hull's red and green for its lights; `stain`: how far the Bloom has dulled them. */
-const worn = (side, stain) => ({ ...Object.fromEntries(Object.entries(PAINTS[side]).map(([slot, hex]) => [slot, tint(hex, 0x5a4450, stain)])), vein: LOOK.paints.vein, lamp: PAINTS[side].lamp, fire: PAINTS[side].fire, flesh: 0xa9a08c, skin: 0x50394a, fibre: LOOK.paints.vein });
+const worn = (side, stain) => ({ ...Object.fromEntries(Object.entries(PAINTS[side]).map(([slot, hex]) => [slot, tint(hex, 0x5a4450, stain)])), vein: LOOK.paints.vein, lamp: PAINTS[side].lamp, fire: PAINTS[side].fire, flesh: 0xa9a08c, skin: 0x50394a, fibre: 0xb3a78f });
 /** The Bloom's paints on a shell, with two slots for the plates of the navy's it has kept: `mark` its hull, `skin` its stripe. */
 const grown = (side) => ({ ...LOOK.paints, body: 0xa0978a, metal: 0xb3a78f, patch: 0x57395a, accent: 0x763d6c, mark: tint(PAINTS[side].body, 0x5a4450, 0.42), skin: tint(PAINTS[side].accent, 0x5a4450, 0.4) });
 
@@ -54,17 +54,16 @@ function decked(k, d, out, side, s, turn, draw) {
     return [px * Math.cos(a) - py * Math.sin(a), px * Math.sin(a) + py * Math.cos(a), pz];
   }, draw);
 }
-/** A root of the living hull over a deck, from edge to edge of the opening. */
-function root(k, points, r, paint = 'skin') { for (let i = 0; i < points.length - 1; i++) k.rod(points[i], points[i + 1], r * (1 - i * 0.12), { r1: r * (0.88 - i * 0.12), seg: 6, paint }); }
 
 /** The warship of one arc: what of its decks stands over the living hull, and its great guns. */
 const deck = (side, { s, half, wide }) => (k) => {
   bent(k, { s, wide, lift: side === 'compact' ? 6.4 : 5.6, from: -half - 1, to: half - 1, floor: 7.4, middle: side === 'compact' ? 6 : 3 }, () => k.coarser(0.5, () => ship(k, HULL[side], [0, 0, 0], [], 1)));
-  decked(k, half - 13, side === 'compact' ? 13.6 : 12.8, -1.5, 2.1, 0.32, () => gun(k, [0, 0, 0], [], 1, { n: 3, long: 10.5, up: 0.14 }));
-  // Roots of the living hull laid over its plates.
-  for (let i = 0; i < 2; i++) {
-    const d = -half + 3 + i * 7, p = (u, f) => { const h = 13 + 1.4 * Math.sin(f * 3 + i), w = u; return on((d + f * 5 - 2) * DEG, R + h * Math.sin(LEAN) + w * Math.cos(LEAN), -h * Math.cos(LEAN) + w * Math.sin(LEAN)); };
-    root(k, i % 2 ? [p(-11, 0), p(-6, 0.5), p(-1, 0.9)] : [p(11, 0), p(6, 0.6), p(0, 1)], 1.7);
+  decked(k, half - 13, side === 'compact' ? 13.6 : 12.8, -1.5, 2.5, 0.32, () => gun(k, [0, 0, 0], [], 1, { n: 3, long: 10.5, up: 0.14 }));
+  // The living hull closing over it: its stern half is already under, plate lapped on plate from both sides, and two claws hold the bow.
+  const place = (d, u, h) => on(d * DEG, R + h * Math.sin(LEAN) + u * Math.cos(LEAN), -h * Math.cos(LEAN) + u * Math.sin(LEAN)), high = side === 'compact' ? 13.2 : 12.4;
+  for (const [d, e, reach, up] of [[-half, -1, 13, 0], [-half, 1, 13, 0], [-half + 5, 1, 14, 0.8], [-half + 5, -1, 12, 0.8], [-half + 10, -1, 15, 1.6], [-half + 10, 1, 10, 1.6], [half - 2, 1, 9, 0], [half - 2, -1, 11, 0]]) {
+    const rows = [[0, 4.8, -3], [0.4, 4.6, 1], [0.8, 3, 1.8], [1, 0.3, 1.3]].map(([f, w, h]) => [e * (e > 0 ? 9 : 12) - e * reach * f, w, high + up + h]);
+    for (let i = 0; i < 3; i++) { const cut = ([u, w, h], t) => [place(d - w, u, h - t), place(d + w, u, h - t), place(d + w * 0.9, u, h), place(d - w * 0.9, u, h)]; block(k, cut(rows[i], 1.6), cut(rows[i + 1], 1.4), i ? 'fibre' : 'skin'); }
   }
 };
 
@@ -74,7 +73,8 @@ const STOPS = [-33, -17, 0, 17, 32];
 /** One arc of the living hull: its lapped armour, the well a warship comes up out of, its engines and its own guns. */
 /** The engines under a shell's lip: how far out, how deep, how wide. */
 export const ENGINES = [[R - 1.6, 11.4, 5], [R + 9.6, 5.8, 4]];
-const shell = (side, { half, open }) => (k) => {
+const shell = (side, v) => (k) => {
+  const { half } = v, open = v.well(side) ? v.open : new Set();
   // The well's floor lies deep in it, the warship's hull over it.
   const well = (d) => outline(d).map((p, j) => (open.has(j) && open.has((j + 9) % 10) ? p.map((v, c) => mix(on(d * DEG, R, 0)[c], v, 0.62)) : p));
   for (let i = 0; i < STOPS.length - 1; i++) {
@@ -90,9 +90,8 @@ const shell = (side, { half, open }) => (k) => {
     block(k, low, high, i === 2 ? 'skin' : 'mark');
   }
   // Light in the seams: along the well, and down the flanks.
-  const lip = ringAt(0.99), run = (j, t, from, to, wide, paint) => { for (let d = from; d < to; d += 4) { if (hash(d, j * 3 + t) < 0.22) continue; const [a, b] = [lip(d), lip(d + 2.9)], p = (r, f) => r[j].map((x, c) => mix(x, r[(j + 1) % 10][c], f)), m = on((d + 1.4) * DEG, R, 0), up = (q, f) => q.map((x, c) => m[c] + (x - m[c]) * f); const low = [p(a, t), p(a, t + wide), p(b, t + wide), p(b, t)]; block(k, low.map((q) => up(q, 0.98)), low.map((q) => up(q, 1.115)), paint); } };
+  const lip = ringAt(0.99), run = (j, t, from, to, wide, paint) => { for (let d = from; d < to; d += 4) { if (hash(d, j * 3 + t) < 0.45) continue; const [a, b] = [lip(d), lip(d + 2.9)], p = (r, f) => r[j].map((x, c) => mix(x, r[(j + 1) % 10][c], f)), m = on((d + 1.4) * DEG, R, 0), up = (q, f) => q.map((x, c) => m[c] + (x - m[c]) * f); const low = [p(a, t), p(a, t + wide), p(b, t + wide), p(b, t)]; block(k, low.map((q) => up(q, 0.98)), low.map((q) => up(q, 1.115)), paint); } };
   run(2, 0.42, -31, 30, 0.12, 'vein');
-  run(4, 0.44, -28, 26, 0.1, 'vein');
   // Its two ends, seen when the ring breaks: red light behind ivory frames.
   for (const [d, way] of [[-33, -1], [32, 1]]) {
     const cut = (g, e) => ringAt(g)(d + way * e);
@@ -102,10 +101,14 @@ const shell = (side, { half, open }) => (k) => {
   // Engines under its lip, burning back over the next arc.
   const fires = k.engines.length;
   for (const [r0, z0, r] of ENGINES) { const a = -34 * DEG, c = Math.cos(a), s = Math.sin(a); k.turned(([x, y, z]) => { const X = r0 + x, Y = -z; return [X * c - Y * s, X * s + Y * c, z0 + y]; }, () => horn(k, [0, 0, 2.5], r, 2.4)); }
+  // Two swept blades at its back, raked astern: the ring has a front and a tail.
+  for (const [d, r0, long] of [[-20, R + 6, 17], [-4, R + 2, 11]]) { const p = (e, u, z, w) => { const c = on((d + e) * DEG, r0 + u, z), a = (d + e) * DEG; return [c[0] + Math.cos(a) * w, c[1] + Math.sin(a) * w, c[2]]; }; for (const [e0, z0, w0, e1, z1, w1, paint] of [[0, 9, 1.7, -7, 9 + long * 0.55, 1.2, 'body'], [-6.4, 8 + long * 0.55, 1.5, -15, 9 + long, 0.25, 'metal']]) { const wide = (z) => 10 - 0.5 * (z - 9); block(k, [p(e0, 0, z0, -w0), p(e0, 0, z0, w0), p(e0 - wide(z0), 0, z0, w0), p(e0 - wide(z0), 0, z0, -w0)], [p(e1, 0, z1, -w1), p(e1, 0, z1, w1), p(e1 - Math.max(1, wide(z1) * 0.5), 0, z1, w1), p(e1 - Math.max(1, wide(z1) * 0.5), 0, z1, -w1)], paint); } }
   // A keel of plates standing off its outer edge, taller toward its lip.
   for (let d = -27; d < 24; d += 10) { const o = (g) => outline(d + g), m = (p, q, f) => p.map((v, c) => mix(v, q[c], f)), [a, b] = [o(0), o(8.5)], tall = mix(5.2, 2.2, (d + 27) / 50), foot = (p, e) => m(p[2], p[3], 0.5 + e), up = (p, e) => { const q = foot(p, e), f = 1 + tall / Math.hypot(q[0], q[1]); return [q[0] * f, q[1] * f, q[2]]; }; block(k, [foot(a, -0.22), foot(a, 0.22), foot(b, 0.22), foot(b, -0.22)], [up(a, -0.08), up(a, 0.08), m(foot(b, 0.1), up(b, 0.1), 0.25), m(foot(b, -0.1), up(b, -0.1), 0.25)], 'metal'); }
   k.engines.length = fires;
-  // Its own great gun, grown out of the inner shoulder: a ribbed barrel to the front, green in its mouth.
+};
+/** Its own great gun, grown out of the inner shoulder: a ribbed barrel to the front, green in its mouth. Asleep it is drawn in. */
+const grownGun = (k) => {
   for (const [d, r, z, s] of [[-22, R - 11, -9, 1.5]]) k.turned(([x, y, z0]) => { const a = d * DEG, X = r + x * s, Y = y * s; return [X * Math.cos(a) - Y * Math.sin(a), X * Math.sin(a) + Y * Math.cos(a), z + z0 * s]; }, () => {
     k.drum([0, 0], [[-13, 1.0, 1.0, 'lamp'], [-13, 1.5, 1.5, 'metal'], [-12, 1.9, 1.9, 'dark'], [-11.6, 1.3, 1.3, 'dark'], [-8.6, 1.5, 1.5, 'metal'], [-8.2, 2.3, 2.3, 'metal'], [-7.2, 2.4, 2.4, 'accent'], [-6.8, 1.9, 1.9, 'accent'], [-3.6, 2.4, 2.4, 'metal'], [-3.2, 3.4, 3.4, 'patch'], [2.5, 4.4, 4.4, 'patch']], { seg: 10, both: false });
     for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; k.rod([Math.cos(a) * 3.9, Math.sin(a) * 3.9, 0], [Math.cos(a) * 1.9, Math.sin(a) * 1.9, -9.5], 0.7, { r1: 0.25, seg: 5, paint: 'metal' }); }
@@ -138,7 +141,7 @@ const BLADE = { d: 27, r: R + 6, z: -2.5 };
 /** How far a bow slides out of its shell as it swings. */
 const SLIDE = 4.5;
 /** How far the bow or horn of arc `i` stands swung out (radians): shut, a little once it wakes, right out unfolded; and clear of the arcs that go past as the ring breaks. */
-export const swung = (i, { wake = 0, unfold = 0, apart = 0 }) => (i % 2 ? 0.02 : 0.2) + Math.max((i % 2 ? 0.42 : 0.24) * wake * (1 - 0.6 * apart), (i % 2 ? 1.2 : 1.05) * unfold, i % 2 ? 0 : 0.95 * Math.sin(Math.PI * clamp(apart * 1.05)) ** 0.5);
+export const swung = (i, { wake = 0, unfold = 0, apart = 0 }) => (i % 2 ? -0.06 : 0.16) + Math.max((i % 2 ? 0.6 : 0.3) * wake * (1 - 0.6 * apart), (i % 2 ? 1.3 : 1.1) * unfold, i % 2 ? 0 : 0.8 * Math.sin(Math.PI * clamp(apart * 1.05)) ** 0.5);
 /** A bow, leaving its shell: along +y from its root, the warship's own... */
 const bow = (side, { sleeve }) => (k) => {
   const s = side === 'compact' ? 0.72 : 0.6, back = side === 'compact' ? 2 : 6;
@@ -154,7 +157,7 @@ const crescent = (k) => {
   const at = (s) => { const [x, y, z, a] = along(s), t = clamp((s + 4) / (HORN + 4)), w = mix(12.5, 1, t ** 1.25), h = mix(10.5, 0.9, t ** 1.1); return [[0.16, 1], [0.8, 0.5], [1, -0.1], [0.5, -0.9], [-0.5, -0.9], [-1, -0.1], [-0.8, 0.5], [-0.16, 1]].map(([p, q]) => [x + Math.cos(a) * q * h, y + Math.sin(a) * q * h, z + p * w]); }, middle = (s) => along(s).slice(0, 3);
   lames(k, at, [57, 47, 36, 25, 13, 4, -3], { lap: 2.2, cut: 1, about: middle, under: (j) => j === 2 || j === 4, swells: [0.93, 1.09, 1.04], rise: 0.45, salt: 5, ends: ['metal', 'patch'] });
   k.rod(middle(55), middle(HORN + 7), 1.6, { r1: 0.12, seg: 6, paint: 'metal' });
-  for (const e of [2, 5]) for (let s = 6; s < 50; s += 5) { const p = at(s)[e], q = at(s + 3.2)[e], m = middle(s + 1.6), out = (v, f, u) => v.map((x, c) => m[c] + (x - m[c]) * f + (c === 0 ? u : 0)), n = 0.9 - s * 0.01; block(k, [out(p, 0.96, -n), out(p, 0.96, n), out(q, 0.96, n), out(q, 0.96, -n)], [out(p, 1.13, -n), out(p, 1.13, n), out(q, 1.13, n), out(q, 1.13, -n)], 'vein'); }
+  for (let s = 6; s < 50; s += 8) { const p = at(s)[5], q = at(s + 4)[5], m = middle(s + 2), out = (v, f, u) => v.map((x, c) => m[c] + (x - m[c]) * f + (c === 0 ? u : 0)), n = 0.9 - s * 0.01; block(k, [out(p, 0.96, -n), out(p, 0.96, n), out(q, 0.96, n), out(q, 0.96, -n)], [out(p, 1.13, -n), out(p, 1.13, n), out(q, 1.13, n), out(q, 1.13, -n)], 'vein'); }
   for (let s = 0; s < 44; s += 9) { const p = at(s)[0], q = at(s + 9)[0], up = 3.2 * (1 - s / 60), a = along(s)[3], z = (v) => along(v)[2]; block(k, [[p[0] - 0.8, p[1], z(s) - 1], [p[0] - 0.8, p[1], z(s) + 1], [q[0] - 0.8, q[1], z(s + 9) + 0.7], [q[0] - 0.8, q[1], z(s + 9) - 0.7]], [[p[0] + up * Math.cos(a), p[1] + 2, z(s) - 0.35], [p[0] + up * Math.cos(a), p[1] + 2, z(s) + 0.35], [q[0] + 0.6, q[1], z(s + 9) + 0.3], [q[0] + 0.6, q[1], z(s + 9) - 0.3]], 'metal'); }
 };
 /** ...and the living hull's plates over the rest of it. */
@@ -165,7 +168,7 @@ const sleeved = (side, { sleeve }) => (k) => {
   lames(k, at, stops, { lap: 1.6, cut: 1, about: (y) => [0, y, 0], under: (j) => j === 2 || j === 4, swells: [0.9, 1.1, 1.04], rise: 0.4, salt: side === 'compact' ? 2 : 6, ends: ['dark', 'patch'] });
   // An ivory spine down its outer edge, and light where the plates meet the metal.
   for (let y = 0; y < stops[0] - 3; y += 7) { const h = at(y)[0][0]; block(k, [[h - 0.5, y, -0.9], [h - 0.5, y, 0.9], [h - 0.8, y + 8, 0.7], [h - 0.8, y + 8, -0.7]], [[h + 2, y + 1.5, -0.35], [h + 2, y + 1.5, 0.35], [h + 1, y + 8.4, 0.3], [h + 1, y + 8.4, -0.3]], 'metal'); }
-  for (const e of [1, -1]) for (let y = 1; y < stops[0] - 2; y += 4) { const p = at(y)[e > 0 ? 2 : 5], q = at(y + 2.6)[e > 0 ? 2 : 5]; block(k, [[p[0] - 1.8, p[1], p[2] * 0.95], [p[0] - 0.9, p[1], p[2] * 0.95], [q[0] - 0.9, q[1], q[2] * 0.95], [q[0] - 1.8, q[1], q[2] * 0.95]], [[p[0] - 1.8, p[1], p[2] * 1.16], [p[0] - 0.9, p[1], p[2] * 1.16], [q[0] - 0.9, q[1], q[2] * 1.16], [q[0] - 1.8, q[1], q[2] * 1.16]], 'vein'); }
+  for (const e of [1, -1]) for (let y = 1; y < stops[0] - 2; y += 8) { const p = at(y)[e > 0 ? 2 : 5], q = at(y + 2.6)[e > 0 ? 2 : 5]; block(k, [[p[0] - 1.8, p[1], p[2] * 0.95], [p[0] - 0.9, p[1], p[2] * 0.95], [q[0] - 0.9, q[1], q[2] * 0.95], [q[0] - 1.8, q[1], q[2] * 0.95]], [[p[0] - 1.8, p[1], p[2] * 1.16], [p[0] - 0.9, p[1], p[2] * 1.16], [q[0] - 0.9, q[1], q[2] * 1.16], [q[0] - 1.8, q[1], q[2] * 1.16]], 'vein'); }
 };
 
 // ---------- the throat, its door and the heart ----------
@@ -214,20 +217,20 @@ export const NEST = [0, DOOR - 2.5, -4];
  * the near one by `roll`; `lost` (0 to 1): all adrift.
  */
 export function stands(i, { apart = 0, roll = 0, spin = 0, lost = 0, loose = {} }) {
-  const wide = i % 2, a = i * STEP + spin + (wide ? -roll : roll), u = ease(apart), tilt = Q.setFromAxisAngle(LEANS, wide ? 0.3 * u : -0.12 * u).clone(), go = u * (wide ? 33 : 6) + lost * (50 + 30 * hash(i, 3)) + (loose[i] ?? 0);
+  const wide = i % 2, a = i * STEP + spin + (wide ? -roll : roll), u = ease(apart), tilt = Q.setFromAxisAngle(LEANS, wide ? 0.3 * u : -0.12 * u).clone(), go = u * (wide ? 37 : 6) + lost * (50 + 30 * hash(i, 3)) + (loose[i] ?? 0);
   const at = V.set(Math.cos(a) * go, Math.sin(a) * go, lost * 40 * (hash(i, 8) - 0.5)).applyQuaternion(tilt).toArray();
   return { at, turn: tilt.multiply(new THREE.Quaternion().setFromAxisAngle(Z, a)).multiply(new THREE.Quaternion().setFromAxisAngle(LEANS, lost * (hash(i, 5) - 0.5) * 2)) };
 }
 const VERSIONS = {
   // Half and half: the warship's whole deck side is bare, and the living hull holds it from beneath and behind.
-  C1: { s: 0.76, half: 29, open: new Set([9, 0, 1, 2]), wide: [15, 13], sleeve: 1, stain: 0.05, lids: false, horns: false },
-  // Nearly all Bloom: a warship shows only in the well at the middle of each shell, and at the point of its bow.
-  C2: { s: 0.6, half: 17, open: DECK, wide: [9.5, 7], sleeve: 4, stain: 0.34, lids: true, horns: true },
+  C1: { s: 0.76, half: 29, open: new Set([9, 0, 1, 2]), wide: [15, 13], sleeve: 1, stain: 0.05, lids: false, horns: false, well: () => true },
+  // Nearly all Bloom: the Compact's three ships show in one long well each, with one great turret; the Hegemony's three only at the point of the bow.
+  C2: { s: 0.72, half: 17, open: DECK, wide: [9.5, 7], sleeve: 4, stain: 0.34, lids: true, horns: true, well: (side) => side === 'compact' },
 };
 /** What is meant: a warship is cut where the living hull covers it, so some of its shapes draw nothing at all. */
 const CUT = 'the part of the warship that lies in the living hull is left out', DROPPED = ['hull', 'plate', 'box', 'drum', 'bell', 'rod', 'other'];
-const allowed = (v) => [...Array.from({ length: N }, (_, i) => (v.horns && i % 2 ? ['deck'] : ['deck', 'bow']).flatMap((part) => DROPPED.map((shape) => ({ kind: 'flat', part: `${shape} of ${part}${i}`, why: CUT })))).flat(), ...['carried', 'loose'].map((kind) => ({ kind, part: 'heart', why: 'hangs in the light behind the door, on nothing' })), ...Array.from({ length: N }, (_, i) => ({ kind: 'carried', part: `arc${i}`, why: 'the ring breaks: its arcs fly on their own engines' })),
-  ...Array.from({ length: N }, (_, i) => { const next = (i + 1) % N, blade = `blade${i}`; return [[blade, `deck${i}`], [blade, `arc${i}`], [blade, `arc${next}`], [`arc${next}`, blade], [`deck${next}`, blade], [`arc${next}`, `bow${i}`], [`lid0${next}`, `bow${i}`], [`lid1${next}`, blade], [`blade${next}`, blade]].map(([part, into]) => ({ kind: 'cuts', part, into, why: 'the root of a bow or horn turns inside its own shell, and lies close along the next: for the build to clear' })); }).flat()];
+const allowed = (v) => [...Array.from({ length: N }, (_, i) => (!v.horns ? ['deck', 'bow'] : i % 2 ? ['deck'] : ['bow']).flatMap((part) => DROPPED.map((shape) => ({ kind: 'flat', part: `${shape} of ${part}${i}`, why: CUT })))).flat(), ...['carried', 'loose'].map((kind) => ({ kind, part: 'heart', why: 'hangs in the light behind the door, on nothing' })), ...Array.from({ length: N }, (_, i) => ({ kind: 'carried', part: `arc${i}`, why: 'the ring breaks: its arcs fly on their own engines' })),
+  ...Array.from({ length: N }, (_, i) => { const next = (i + 1) % N, blade = `blade${i}`; return [[blade, `deck${i}`], [blade, `arc${next}`], [`arc${next}`, blade], [`arc${next}`, `bow${i}`], [`gun${next}`, `bow${i}`], [`gun${next}`, blade]].map(([part, into]) => ({ kind: 'cuts', part, into, why: 'the root of a bow or horn turns inside its own shell, and lies close along the next: for the build to clear' })); }).flat()];
 const petals = () => Object.fromEntries(Array.from({ length: PETALS }, (_, j) => { const a = (j / PETALS) * TAU; return [`petal${j}`, { draw: petal, on: 'body', at: on(a, DOOR, -1.5), stood: [0, 0, a] }]; }));
 const made = (name, v) => ({
   name, allow: allowed(v), travel: { wake: [0, 1], door: [0, 1], unfold: [0, 1], apart: [0, 1] }, origin: true, unit: 10, radius: 60, paints: LOOK.paints,
@@ -237,8 +240,9 @@ const made = (name, v) => ({
       const side = KIND[i % 2];
       return [
         [`arc${i}`, { draw: shell(side, v), paints: grown(side) }],
-        [`deck${i}`, { draw: deck(side, v), paints: worn(side, v.stain), on: `arc${i}` }],
-        ...(v.lids ? [0, 1].map((n) => { const h = hingeOf(n); return [`lid${n}${i}`, { draw: (k) => k.turned((p) => p.map((x, c) => x - h[c]), () => lid(n, v.half)(k)), paints: grown(side), on: `arc${i}`, at: h }]; }) : []),
+        [`gun${i}`, { draw: grownGun, paints: grown(side), on: `arc${i}` }],
+        ...(v.well(side) ? [[`deck${i}`, { draw: deck(side, v), paints: worn(side, v.stain), on: `arc${i}` }]] : []),
+        ...(v.lids && v.well(side) ? [0, 1].map((n) => { const h = hingeOf(n); return [`lid${n}${i}`, { draw: (k) => k.turned((p) => p.map((x, c) => x - h[c]), () => lid(n, v.half)(k)), paints: grown(side), on: `arc${i}`, at: h }]; }) : []),
         [`blade${i}`, { draw: v.horns && side === 'compact' ? crescent : sleeved(side, v), paints: grown(side), on: `arc${i}`, at: on(BLADE.d * DEG, BLADE.r, BLADE.z), stood: [0, 0, BLADE.d * DEG] }],
         ...(v.horns && side === 'compact' ? [] : [[`bow${i}`, { draw: bow(side, v), paints: worn(side, v.stain), on: `blade${i}` }]]),
       ];
@@ -251,19 +255,20 @@ const made = (name, v) => ({
    * out as one; `apart`, `roll`, `lost`, `spin`: `stands`; `out`: arcs that are away; `husk`: its arcs alone, the heart gone out of them.
    */
   pose(s, p) {
-    const { wake = 0, door = 0, spin = 0, out = [], husk = false } = s;
+    const { wake = 0, guns = wake, door = 0, spin = 0, out = [], husk = false } = s;
     p.body.rotation.z = spin;
     p.body.visible = !husk;
     for (let i = 0; i < N; i++) {
       const arc = p[`arc${i}`], { at, turn } = stands(i, s), w = clamp(wake * 1.3 - (i % 3) * 0.1);
       arc.visible = !out.includes(i);
       arc.position.fromArray(at); arc.quaternion.copy(turn);
-      p[`deck${i}`].position.fromArray(UP).multiplyScalar(v.lids ? -7.5 * (1 - w) : 0);
-      if (v.lids) { p[`lid0${i}`].rotation.y = 1.75 * w; p[`lid1${i}`].rotation.y = -1.15 * w; }
+      p[`gun${i}`].position.z = v.lids ? 13 * (1 - Math.max(w, guns)) : 0;
+      if (p[`deck${i}`]) p[`deck${i}`].position.fromArray(UP).multiplyScalar(v.lids ? -7.5 * (1 - w) : 0);
+      if (p[`lid0${i}`]) { p[`lid0${i}`].rotation.y = 1.75 * w; p[`lid1${i}`].rotation.y = -1.15 * w; }
 const swing = swung(i, s);
       p[`blade${i}`].rotation.z = -swing; p[`blade${i}`].position.x = swing * SLIDE;
     }
-    for (let j = 0; j < PETALS; j++) { const u = clamp(door * 1.12 - (j % 2) * 0.1); p[`petal${j}`].rotation.y = u * 1.5; p[`petal${j}`].position.x = -4.2 * u; }
+    for (let j = 0; j < PETALS; j++) { const u = clamp(door * 1.12 - (j % 2) * 0.1); p[`petal${j}`].rotation.y = u * 1.72; p[`petal${j}`].position.x = -4.2 * u; }
     p.heart.position.set(NEST[0] * door, NEST[1] * door, mix(19, NEST[2], door));
     p.heart.rotation.y = door * Math.PI / 2;
     p.heart.scale.setScalar(mix(1, 0.42, door));
@@ -278,6 +283,7 @@ export const HEART_BARE = {
   pose({ grown = 1, spin = 0, thrown = 0, whirl = 0 }, p) {
     p.body.rotation.z = spin;
     p.collar.scale.setScalar(mix(0.86, 1, grown));
+    p.heart.scale.setScalar(mix(1, 1.45, grown));
     for (let j = 0; j < PETALS; j++) { p[`petal${j}`].rotation.y = 1.5 + grown * 1.22; p[`petal${j}`].scale.set(mix(1, 1.6, grown), mix(1, 0.62, grown), 1.15); p[`petal${j}`].position.x = mix(-4.2, 12, grown) + thrown * 90; if (thrown) p[`petal${j}`].rotation.set(0, Math.PI, whirl + j, 'YXZ'); }
   },
 };
@@ -287,7 +293,7 @@ export const LOOSE = Object.fromEntries(KIND.map((side) => {
   return [side, {
     name: `loose arc ${side}`, origin: true, unit: 10, radius: 40, paints: grown(side),
     pieces: {
-      arc: { draw: about(shell(side, v)) }, deck: { draw: about(deck(side, v)), paints: worn(side, v.stain), on: 'arc' }, lid0: { draw: (k) => { const h = hingeOf(0); k.turned((p) => p.map((x, c) => x - h[c]), () => lid(0, v.half)(k)); }, on: 'arc', at: hingeOf(0).map((x, c) => (c ? x : x - R)) },
+      arc: { draw: about(shell(side, v)) }, gun: { draw: about(grownGun), on: 'arc' }, deck: { draw: about(deck(side, v)), paints: worn(side, v.stain), on: 'arc' }, lid0: { draw: (k) => { const h = hingeOf(0); k.turned((p) => p.map((x, c) => x - h[c]), () => lid(0, v.half)(k)); }, on: 'arc', at: hingeOf(0).map((x, c) => (c ? x : x - R)) },
       lid1: { draw: (k) => { const h = hingeOf(1); k.turned((p) => p.map((x, c) => x - h[c]), () => lid(1, v.half)(k)); }, on: 'arc', at: hingeOf(1).map((x, c) => (c ? x : x - R)) },
       blade: { draw: side === 'compact' ? crescent : sleeved(side, v), on: 'arc', at: [at[0] - R, at[1], at[2]], stood: [0, 0, BLADE.d * DEG] }, ...(side === 'hegemony' && { bow: { draw: bow(side, v), paints: worn(side, v.stain), on: 'blade' } }),
     },
