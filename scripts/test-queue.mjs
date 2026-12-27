@@ -4,7 +4,7 @@
 //   npm run test:queue                                 wait for the turn, then run everything
 //   npm run test:queue -- --files tests/a.test.js ...  only those files, at once, no waiting
 //   npm run test:queue -- --wait --files ...           only those files, but in the queue
-//   npm run test:quick                                 (--quick) the files that take under three seconds, the new ones
+//   npm run test:quick                                 (--quick) the files that take under three seconds, the new ones,
 //                                                      shipshape and soundevents, never timing tests or bands: what a small slip
 //                                                      breaks, before a landing does. Four at once, one such run at a
 //                                                      time, in a queue of its own; first checks that the game loads
