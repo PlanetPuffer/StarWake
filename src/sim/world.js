@@ -186,6 +186,7 @@ import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './ra
 import { createOnAir } from './voices/onair.js';
 import { createVoyage } from './voyage.js';
 import { ROOM as STANDOFF_ROOM, clearOfShips, createStandoff, layStandoff, offLine, planStrikes, standoffMission } from './standoff.js';
+import { provoke } from './storystrikes.js';
 import { LEVEL as WATCH_LEVEL, ROAD, STANDS, THORNS, TOUGH as WATCH_TOUGH, createLastWatch, watchMission } from './lastwatch.js';
 import { LAYS, SLUG, NAMES as GUARD, PILOT as OLD_GUARD, SHIP as GUARD_SHIP, createPost, kitAt, postTakes, postTurns, shipOf as guardShip } from './oldguard.js';
 import { HULL_ROOM, HULL_TOUGH, clearOfHull, createWound, planWound, woundMission, woundStart } from './wound.js';
@@ -248,7 +249,7 @@ export const EVENT_TYPES = [
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',
   'distress', 'freighterSafe', 'freighterLost',
-  'tenderArrive', 'tenderDocked', 'beaconLit', 'droneMend', 'crewMend', 'twinBlast',
+  'tenderArrive', 'tenderDocked', 'beaconStall', 'beaconLit', 'woundTorn', 'droneMend', 'crewMend', 'twinBlast',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
   'holdPost', 'guardBeaten', 'guardFree', 'thornWind',
@@ -5959,7 +5960,7 @@ export function createSim({
     const baseShip = by === 'wing' && sim.baseFight !== null && sim.baseFight.ships.has(source); // one of the base's own ships: what it destroys pays nothing, as with its guns
     if (baseShip) by = null;
     if (groundFight && by === 'player') groundFight.mark(ship);
-    else if (standoff && ourFire(by)) standoff.provoke(ship);
+    else if ((beacon || wound || standoff) && ourFire(by)) provoke(ship, sim.time);
     else if (groundFight && by === null && source >= 0) amount *= groundFight.takes(ship, source); // your side's guns: they hit what you have shot harder
     if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
@@ -10934,7 +10935,7 @@ export function createSim({
 
   /**
    * The escort director (see escort.js): a quiet arrival, then, once the convoy has been under way FAIR_START (its fair
-   * start), each attack's groups come once the convoy is its `at` along, every GROUP_GAP while the field has room (fieldMax), each at a clear spot ahead of the convoy or off a
+   * start), each attack's groups come once the convoy is its `at` along (the beacon's by beacon.js `along`), every GROUP_GAP while the field has room (fieldMax), each at a clear spot ahead of the convoy or off a
    * flank, facing it, and jumping in. Once the convoy is gone (through or lost) no more come, and the sector is cleared
    * when the last attacker on the field is down: the objective's bonus in place of a boss's, or its deduction (see
    * objectives.js).
@@ -10950,9 +10951,9 @@ export function createSim({
     if (sim.phase !== 'escort') return;
     beacon?.step(dt);
     if (m.done) queue.length = 0;
-    while (!m.done && m.underway >= FAIR_START && sim.waveIndex < m.attacks.length && m.attacks[sim.waveIndex].at <= m.progress) {
+    while (!m.done && m.underway >= FAIR_START && sim.waveIndex < m.attacks.length && m.attacks[sim.waveIndex].at <= (beacon ? beacon.along() : m.progress)) {
       const a = m.attacks[sim.waveIndex];
-      for (const g of a.groups) queue.push({ ...g, wave: sim.waveIndex, from: a.from, ahead: a.ahead });
+      for (const g of a.groups) queue.push({ from: a.from, ahead: a.ahead, ...g, wave: sim.waveIndex });
       emit({ type: 'waveStart', index: sim.waveIndex, total: sim.waveTotal, ambush: false, elite: false, from: a.from });
       waveSaid(a.groups);
       sim.waveIndex++;
@@ -10961,12 +10962,16 @@ export function createSim({
     const next = queue[0];
     if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count)) {
       sim.spawnTimer = rng.range(...GROUP_GAP);
-      const spot = attackSpot(next.from, next.ahead);
+      const ways = beacon ? new Set([next.from, 'left', 'right', 'ahead']) : [next.from]; // the beacon's stands still at the end, so a world on that side would be in the way for good
+      let spot = null;
+      for (const from of ways) spot ??= attackSpot(from, next.ahead);
       if (spot) {
-        for (const e of spawnPlanned(next, spot, next.wave)) {
+        const came = spawnPlanned(next, spot, next.wave);
+        for (const e of came) {
           e.attacker = true;
           if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in on the convoy
         }
+        beacon?.sent(next, came);
         if (next.count <= 0) queue.shift();
       }
     }
@@ -11031,7 +11036,7 @@ export function createSim({
     wound?.step(dt);
     while (!m.done && sim.waveIndex < m.attacks.length && m.attacks[sim.waveIndex].at <= m.elapsed) {
       const a = m.attacks[sim.waveIndex];
-      for (const g of a.groups) queue.push({ ...g, wave: sim.waveIndex, bearing: a.bearing, range: a.range });
+      for (const g of a.groups) queue.push({ bearing: a.bearing, range: a.range, ...g, wave: sim.waveIndex });
       emit({ type: 'waveStart', index: sim.waveIndex, total: sim.waveTotal, ambush: false, elite: false, from: 'station' });
       waveSaid(a.groups);
       sim.waveIndex++;
@@ -11042,10 +11047,12 @@ export function createSim({
       sim.spawnTimer = rng.range(...GROUP_GAP);
       const spot = stationAttackSpot(next.bearing, next.range);
       if (spot) {
-        for (const e of spawnPlanned(next, spot, next.wave)) {
+        const came = spawnPlanned(next, spot, next.wave);
+        for (const e of came) {
           e.attacker = true;
           if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in on the station
         }
+        wound?.sent(next, came);
         if (next.count <= 0) queue.shift();
       }
     }

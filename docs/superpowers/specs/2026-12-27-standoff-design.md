@@ -12,6 +12,8 @@ makes a ship angrier, and its guns glow hotter. If one loses its temper, both fi
 two and a half minutes and both lower their guns and turn away.
 
 ## Minute by minute
+*(As first built. It was made harder on the owner's word: "Step 4" at the end has what comes now.)*
+
 | Time | What happens |
 |---|---|
 | Before | The warp ends 500 off the gap, side on: a ship at each edge of the view, a world between them. 12 quiet seconds, as a defend gives |
@@ -179,7 +181,7 @@ CHAPTERS_OUT); Tab + O reaches the sector after the living hull. Its numbers wer
 - **On the radio**, the chapter done: three lines a squadmate may say as a sector is cleared and one a rival may meet you with, in
   place of others. Nothing is added to ordinary sectors.
 
-**Won of 20, an average pilot / a weak one**, on fights not used to set the numbers (`standofffight`, 80 each alone, 40 with three
+**Won of 20 before step 4, an average pilot / a weak one**, on fights not used to set the numbers (`storyfight`, 80 each alone, 40 with three
 mates of the Compact, so a figure may be off by 1 alone and 2 with mates):
 
 | Ship | alone, 7 | alone, 12 | three mates, 7 | three mates, 12 |
@@ -216,3 +218,16 @@ How they fly and fire in `sim/twoguns.js`, where in `gen/shipkit/gunberth.js`, t
 - **A fault mended in every ship's hull shader:** an engine's fire flashed for one frame, very bright, where a triangle was seen as a sliver (its shade read from outside its bounds). The
   warships', the cruisers' and the swarm's have the same sum and are not mended (`docs/backlog.md`).
 - **Cost on High:** 5 draws. A fight with them firing 5.6 ms a frame, 5.5 without.
+
+### Step 4: made hard (branch `story-hard`)
+The owner, 27 December: "For the story missions We can make it hard. This is the story mode and it shouldn't be a simple match." New targets, wins of 20 alone:
+average 8 to 10, good 15 up, weak 2 to 4. They take the place of the 14 to 17 and 7 to 10 asked for in step 2, and the tests' ranges moved with them.
+
+- **What comes now**, five strikes: 0:12 four darts and a strafer at the near ship, a dart and the strafer after you; 0:45 a gunboat and three darts at the far one, two
+  rammers after you; 1:20 a gunboat and two darts at each, and a strafer after you; **1:38 a pack for you alone**, two gunboats, a strafer and two rammers; 1:55 **a frigate
+  for each ship**, a gunboat, three darts, two rammers after you.
+- **Two hunt you at once, not three**: with three the field filled round a pilot who did nothing, and the ships were spared.
+- **The temper** is 2,150 for 1,650, as more comes. **By sector** 0.15 of a dart a strike; **each mate** 5% more of the strikes, for 15%.
+- Doing nothing loses by 2:20 at the latest in the test, and the frigates' missiles alone are worth a fifth of a temper (nearly a third of the smaller one before).
+- **Won of 20, average / good / weak**: 11.1 / 17.8 / 0.9 alone (17.7 / 18.2 / 8.7 before) and 10.0 / 15.0 / 3.8 with three mates: an average pilot 1 more than asked, a weak one 1 fewer.
+  By ship and gun, and why the weak pilot was left there: the story design's "The first three missions made hard".
