@@ -16,7 +16,7 @@ const GOAL = 'FORE WORKS · SILENCE THE BATTERIES · 0 OF 2';
 const STEPS = ['✓ BATTERIES', '✓ FIRE CONTROL', 'HANGARS'];
 const CARDS = [
   { over: 'DREADNOUGHT', head: 'BEAM CHARGING' },
-  { head: 'LEVIATHAN CHARGING' },
+  { head: 'DREADNOUGHT BEAM CHARGING' },
   { head: 'SHIP DESTROYED', under: 'by a dreadnought' },
 ];
 

@@ -13,7 +13,7 @@ export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Creatures', ids: ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'] },
   { title: 'Satellites', ids: ['derelict', 'relay', 'tender'] },
   { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo', 'walkercore'] },
-  { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw'] },
+  { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw'] },
   { title: 'Capital ships', ids: ['meridian', 'bastion', 'hiveark'] },
   { title: 'Cruisers', ids: ['crescent'] },
 ]);
@@ -33,13 +33,17 @@ export function addCounts(a, b) {
 
 const isRecord = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
-/** A defeat record from whatever was saved: only `ids` (the known ones) with a whole count above 0. */
+/** Names a record was once kept under, by the name it goes on under: the Devilfish came in the Leviathan's place. */
+const RENAMED = Object.freeze({ devilfish: 'leviathan' });
+const count = (saved, id) => (Object.hasOwn(saved, id) && Number.isSafeInteger(saved[id]) && saved[id] > 0 ? saved[id] : 0);
+
+/** A defeat record from whatever was saved: only `ids` (the known ones) with a whole count above 0, an old name's added to its new one's. */
 export function mergeDefeats(saved, ids = ENCOUNTER_IDS) {
   const out = {};
   if (!isRecord(saved)) return out;
   for (const id of ids) {
-    const n = Object.hasOwn(saved, id) ? saved[id] : undefined;
-    if (Number.isSafeInteger(n) && n > 0) out[id] = n;
+    const n = count(saved, id) + (RENAMED[id] ? count(saved, RENAMED[id]) : 0);
+    if (n > 0) out[id] = n;
   }
   return out;
 }
