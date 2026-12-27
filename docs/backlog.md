@@ -2158,6 +2158,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A kit ship's parts give new small arrays for their poses every frame (`shipkit/motion.js` `set`): 18 raiders make about
   33 KB a frame, in 0.02 ms. Writing into kept vectors means changing every `move` of the kit, so it waits for a pass of its own.
+  The Starwake, with 28 moving parts, makes 2.3 KB a frame of it (the Gunship 2.0): the same code, looked at again with it and left for the same reason.
 - A frigate's missiles leave the sim's racks, up to a unit from the drawn ones; joining them needs what bolts have (`joinOf`).
 - The snare's stripe (`src/render/snare.js`) is still the Hegemony's old bronze.
 

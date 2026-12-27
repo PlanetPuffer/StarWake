@@ -122,7 +122,7 @@ function matesOf(run, play, levels) {
 /** One run banked into `progress`, reaching sector `reach` (picks and outcomes from `rng`): the progress after it, the names met, and each fight with named rivals (`fights`: `{ sector, duel, theirs, mates }`, the leader first). `levels`: your capital's, whose mates may be shot down (see above); null, none is. */
 export function fly(progress, rng, reach, play, squadron = () => [], levels = null) {
   const c = progress.war.campaign;
-  let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', progress.side, {}, lineFor(c, progress.side), castFor(c, progress.side), squadron(c), '', null, null, [], { broken: [], levels: levels ?? {} });
+  let run = createRun(rng.int(0, 2 ** 31), [], progress.ship, progress.side, {}, lineFor(c, progress.side), castFor(c, progress.side), squadron(c), '', null, null, [], { broken: [], levels: levels ?? {} });
   const names = new Set();
   const fights = [];
   let duels = 0, log_ = {};

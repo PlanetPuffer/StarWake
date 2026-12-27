@@ -7,7 +7,7 @@ import { createRng } from '../../src/core/rng.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { SIDE_ROLES, planSideShip } from '../../src/gen/sidekits.js';
 import { ownSide } from '../../src/sim/sides.js';
-import { wornPalette, pickPalette } from '../../src/gen/palettes.js';
+import { starwakePalette, wornPalette, pickPalette } from '../../src/gen/palettes.js';
 import { pickSidePalette } from '../../src/gen/sidepaints.js';
 import { createKit } from '../../src/gen/shipkit/kit.js';
 import { buildShipMesh } from '../../src/render/ships.js';
@@ -36,7 +36,7 @@ function drawn(model, draw) {
 /** `model` (check.js) as `{ object, set(state) }`: built the way the game builds it where it says how (`show`). */
 function build(model) {
   const { show } = model, still = (object) => ({ object, set() {} });
-  if (show?.kind === 'ship') return still(buildShipMesh(planShip(createRng(3), show.role, null, show.fitted), wornPalette(createRng(3), 'compact')));
+  if (show?.kind === 'ship') return still(buildShipMesh(planShip(createRng(3), show.role, null, show.fitted), show.role === 'starwake' ? starwakePalette('compact') : wornPalette(createRng(3), 'compact')));
   if (show?.kind === 'raider') {
     const { role, side } = show, sided = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const plan = sided ? planSideShip(createRng(2), role, side) : planShip(createRng(2), role);
