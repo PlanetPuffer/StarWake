@@ -1701,7 +1701,7 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
         }
         const kills = Math.max(1, Math.round(mine * ships)), gap = (work * hull) / ships / own;
         const combo = gap < COMBO_WINDOW ? Array.from({ length: kills }, (_, k) => Math.min(COMBO_MAX, k + 1)).reduce((a, b) => a + b, 0) / kills : 1;
-        const share = finale && w === planned.length - 1 ? FINALE_PAY : 1; // a boss-less sector's final wave (run.js FINALE_PAY)
+        const share = finale && w === planned.length - 1 && !ledByCrescent(s, territory, finale) ? FINALE_PAY : 1; // a boss-less sector's final wave (run.js FINALE_PAY)
         points += share * pay * (mine * combo + wings * (isSquadron(mix) || brood.length ? 1 : WING_SHARE)); // a brood's kills pay in full
       }
     }

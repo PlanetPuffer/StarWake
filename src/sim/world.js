@@ -5859,7 +5859,7 @@ export function createSim({
     const points = ship.woken
       ? POINTS[ship.role] * WAKE_SCORE // a woken wreck, at its share (it never carries a kit)
       : POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
-    return Math.round(finale && ship.wave === waves.length - 1 ? points * FINALE_PAY : points);
+    return Math.round(finale && !crescentDue && ship.wave === waves.length - 1 ? points * FINALE_PAY : points); // the Crescent's has none of the ships that share is for
   }
 
   /**
