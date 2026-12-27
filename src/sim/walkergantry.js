@@ -78,11 +78,15 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     _from.set(_p[0], _p[1], _p[2]);
     _way.set(_d[0], _d[1], _d[2]);
   }
+  /** Whether the beam is under the ground `d` out. */
+  const buried = (d) => _from.y + _way.y * d < io.ground(_from.x + _way.x * d, _from.z + _way.z * d);
   /** How far the beam gets, `far` at the most, before the ground stops it. */
   function reaches(far) {
-    for (let k = 1; k <= FEELS; k++) {
+    for (let k = 1, clear = 0; k <= FEELS; k++) {
       const d = far * (k / FEELS) ** 2; // nearer together near by
-      if (_from.y + _way.y * d < io.ground(_from.x + _way.x * d, _from.z + _way.z * d)) return d;
+      if (!buried(d)) { clear = d; continue; }
+      for (let deep = d; deep - clear > 2;) { const mid = (clear + deep) / 2; if (buried(mid)) deep = mid; else clear = mid; } // where it goes in, not somewhere under
+      return clear;
     }
     return far;
   }
