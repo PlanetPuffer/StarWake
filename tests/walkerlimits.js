@@ -37,17 +37,21 @@ export function heldHard(walker) {
 export function heldEverywhere(walker) {
   const places = []; // where, and how a failure names it
   for (const down of [false, true]) for (const [out, up] of [[420, 380], [600, 500], [300, 650], [525, 290], [690, 400], [700, 375], [1200, 80], [1100, 610]]) for (const side of [0, 1, 2, 3]) { // high, at the edge of its gun's lift, and as far off as any gun of yours reaches
-    if (!shootsFrom({ walker, out, up, round: (side * Math.PI) / 2 })) continue; // (behind a hill)
-    places.push({ out, up, side, down });
+    places.push({ out, up, side, down, hills: true });
   }
   for (const sector of [5, 8, 12]) for (const down of [false, true]) for (const [out, up] of [[30, 200], [150, 40], [150, 200], [400, 80], [800, 350]]) for (const side of [0, 1, 2, 3]) {
     if (sector !== 5 && out !== 150) continue; // (where it is quietest)
     places.push({ out, up, side, down, sector });
   }
-  const held = sample(`${walker}, held at`, places, ({ side, ...at }) => heldAt({ walker, round: (side * Math.PI) / 2, ...at }));
+  const held = sample(`${walker}, held at`, places, ({ side, hills, ...at }) => {
+    const round = (side * Math.PI) / 2;
+    if (hills && !shootsFrom({ walker, out: at.out, up: at.up, round })) return null; // (behind a hill)
+    return heldAt({ walker, round, ...at });
+  });
   test('no safe spot round it: circled anywhere without dodging, up or on its knees, it takes half a shield and hull a minute', () => {
     held().forEach((lost, i) => {
       const { out, up, side, down, sector } = places[i];
+      if (lost === null) return;
       assert.ok(lost >= 0.5, `${out} out, ${up} up, ${side * 90} degrees round${sector ? `, sector ${sector}` : ''}${down ? ', on its knees' : ''}: ${lost.toFixed(2)}`);
     });
   });
