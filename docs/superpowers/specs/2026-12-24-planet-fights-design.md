@@ -704,6 +704,8 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
   the time (rocky 35%, ice 27%, desert 25%, lava 23%).
 - **It is thin** (hull 30, no shield; the design gave it a strafer's 40 and 20): at sector 8 a wing needs six hits, now and then seven. A beacon's
   wing, you never firing, fells 82 of 288 at 30 (and at 26), 59 at the 34 it was first built with, and 97 at 22.
+- **Surfaces:** over 3,024 flights against main, every median by biome and by sector (time and damage) is within 6%; hulls emptied in all are
+  up 5% (1861 to 1956), mostly at sector 5.
 - **Stunned**, it drifts as any stunned ship does, and may meet the ground.
 - **Not dealt:** elite abilities, aces and pilots' ships leave it out, since those are met in space too.
 - **Its dust** (`src/render/grazerwake.js`): a plume from under either fan, thrown up behind it in the ground's own colour, spray off water and cinders off
