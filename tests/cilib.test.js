@@ -42,7 +42,7 @@ test('by the times there are, the shards run every test file from its first test
     else (ends[file] ??= []).push((part ?? '0-').split('-'));
   }
   for (const [file, l] of Object.entries(shares)) {
-    assert.deepEqual(l.sort(), Array.from(l, (_, i) => `${i + 1}/${l.length}`), file);
+    assert.deepEqual(l.sort((x, y) => parseInt(x) - parseInt(y)), Array.from(l, (_, i) => `${i + 1}/${l.length}`), file);
   }
   for (const file of sampled(files, times)) {
     assert.ok(shares[file], `${file}: asked of runs no shard flies`);
