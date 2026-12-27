@@ -115,7 +115,7 @@ export const SCENES = () => ({
     words: 'Hurt it badly and it dives early, steam and missiles covering it', seconds: 4.4,
     set: () => { meet(); held(300, 250, 90, () => fights() && w.stage === 'open' && w.clock > 15 && a.busy() === 0, 30); clear(); },
     fly: (u) => { steady(); stand(300, 250, 90); if (u > 0.08) hurt(w.core, 0.3); },
-    eye: (u) => on(-128 - 10 * u, 38 + 8 * u, 78 - 20 * u), at: (u) => on(0, 20 + 12 * u, 8),
+    eye: (u) => on(-104 - 26 * u, 34 + 8 * u, -176 + 12 * u), at: (u) => on(0, 22 + 16 * u, -46),
   },
   end: {
     words: 'Sunk: its back breaks, and the sea takes it', seconds: 11.2,
