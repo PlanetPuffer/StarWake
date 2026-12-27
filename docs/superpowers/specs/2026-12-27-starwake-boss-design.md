@@ -240,12 +240,12 @@ end. Both are drawn and written up in full in this file's first version (commit 
 
 Reached only by Tab+Right (again: its next stage) and by the shot, film and measuring tools; nothing of it is in any run. It does not attack.
 
-**Where things are.** `src/gen/warships/gate/`: `rig.js` where every piece stands in any state (`standGate`) and where each muzzle, horn, petal and warship is (`pointOf`), `gate.js` and
+**Where things are.** `src/gen/warships/gate/`: `rig.js` where every piece stands in any state (`standGate`) and where each muzzle, horn, petal and warship is (`POINTS`), `gate.js` and
 `ships.js` the shapes, near and far, `body.js` its hull and its 20 parts. `src/sim/`: `gatebody.js` stages, changes, gaps, mending and the dead ring; `gateflight.js` how it flies; `gatefight.js` its mind,
 empty but for its fires; `gateshapes.js` the fires' shapes, which the hits must read too. `src/render/`: `gateview.js`, `gatefire.js`.
 
 **Rulings.** Its role is `greatgate`, as `gate` is the way out of a sector. It has no seal at its marks (100, 86, 62, 38 and 16 in 100): it changes for ten seconds, and is hurt all the while. A hit on a part passes half
-to the hull; the eye and the heart never break and pass one and a half. A bow shot off takes its great guns with it. The dead ring takes none of the hull with it, and lies there as cover till the fight ends.
+to the hull; the eye and the heart never break and pass one and a half. A bow shot off takes its great guns with it, and they come back no sooner than it does. The dead ring takes none of the hull with it, and lies there as cover till the fight ends.
 
 **Its look** was held beside `design.jpg` and `attacks.jpg` from the same places (`npm run shot -- last-boss --gpu --sheet`; in motion `npm run film -- last-boss`). It is drawn in full to 3,500 off, so all across its sector
 (the far version was plain enough to see at 1,800, and drawing all of it costs 0.1 ms more). A gap burns red until its plates are over it. Unlike the pictures: its fires are one sheet
@@ -262,5 +262,5 @@ where those had two to six, so a little less deep, and the guns of its warships 
   fire from the very middle, by measure, and 0.3 s more**; without boost one must start nearer the wall. The fire is not narrowed. `FIRE.filled.warns` is still 2 s: step 2 measures it.
 
 **What step 2 needs** (stages 1 to 3's attacks): choose them in `gatefight.js` `gate`, never while `changing`; light a great fire by `lightFire`, and read its shape for what it burns; take its flight by `ai.fly.hold`; muzzles by
-`rig.js` `pointOf`, in its own frame (or, for what rode its ring, the dead ring's). The horns' bend for the cuts, and a lost horn's drift and flight home, are not there. A sector of 2,600 at least. **Step 3** (stages 4 and 5, balance): its hull of 9,000 and its parts' are first
+`rig.js` `POINTS`, each on a piece of `ai.stand`, in its own frame (or, for what rode its ring, the dead ring's). The horns' bend for the cuts, and a lost horn's drift and flight home, are not there. A sector of 2,600 at least. **Step 3** (stages 4 and 5, balance): its hull of 9,000 and its parts' are first
 guesses; the ring that lies dead is `ai.husk`. **Step 4** (the duel, the ending, chapter 5's sector): it dies with a plain blast, and its dead ring goes with it at once; both must stay for the duel.

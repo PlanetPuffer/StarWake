@@ -182,12 +182,10 @@ export function stepGateBody(boss, sim, dt, phases, io) {
   g.gaps.forEach((gap, n) => {
     if (gap.state !== 'gap') return;
     const bow = g.gaps[BOW_OF[n]];
-    if (bow && bow.state !== 'whole') { // great guns grow back on their bow, or not at all
-      if (bow.state === 'gone') gap.state = 'gone';
-      return;
-    }
+    if (bow?.state === 'gone') { gap.state = 'gone'; return; }
     gap.held = Math.max(0, gap.held - dt);
-    if (gap.held > 0 || (gap.shut += dt / GATE.closes) < 1) return;
+    if (gap.held <= 0) gap.shut = Math.min(1, gap.shut + dt / GATE.closes);
+    if (gap.shut < 1 || (bow && bow.state !== 'whole')) return; // (great guns wait for their bow)
     Object.assign(gap, { state: 'whole', shut: 0, mended: true });
     layPart(boss, io.regrow(boss, n, GATE.back));
     g.moved = true; // (what it covers, or bares, is told as the rest is laid: see under)

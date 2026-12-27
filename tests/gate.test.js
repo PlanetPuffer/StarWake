@@ -103,9 +103,7 @@ test('great guns shot off do not grow back while their bow is off', () => {
   pass(sim, 20);
   shootOff(sim, boss, partOn(boss, 'gatebow', 2));
   pass(sim, GATE.closes + 1, () => assert.ok(alive('gatebow') || !alive('gategun')));
-  assert.ok(alive('gatebow'));
-  pass(sim, GATE.closes);
-  assert.ok(alive('gategun'), 'on it again');
+  assert.ok(alive('gatebow') && alive('gategun'), 'both, as soon as it is there');
 });
 
 test('a hood grown back lies over its warship again', () => {

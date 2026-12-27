@@ -156,9 +156,3 @@ export const POINTS = Object.freeze({
   ...Object.fromEntries(HULLS.map((i) => { const h = HELD[HOLDS[i]]; return [`point${i}`, { on: `ship${i}`, at: [0, 2, -(h.root + 45) * h.s] }]; })), // …and a warship's
   eye: { on: 'body', at: [0, 0, 6] },
 });
-const _at = new Vector3();
-/** Point `name` of POINTS as `stand` has it, in the world's units and its own frame, into `out`. */
-export function pointOf(name, stand, out) {
-  const { on: piece, at } = POINTS[name];
-  return out.copy(_at.fromArray(at).applyMatrix4(stand[piece])).multiplyScalar(UNIT);
-}
