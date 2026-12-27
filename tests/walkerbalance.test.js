@@ -27,16 +27,15 @@ for (const sector of [5, 8, 12]) {
   });
 }
 
-test('every ship can bring it down', () => {
+test('any ship can bring it down: flown well, each wins at least half its fights', () => {
   for (const ship of SHIP_IDS) {
-    let won = false;
-    for (let turn = 0; turn < 8 && !won; turn++) won = fightWalker({ who: 'average', sector: 8, seed: GROUNDS.desert[turn % 6], turn, ship }).won;
-    assert.ok(won, `${ship}: none of 8`);
+    const won = share(flown('good', 8, 12, { ship }), 'won');
+    assert.ok(won >= 0.5, `${ship}: ${won}`);
   }
 });
 
 test('no safe spot round it: circled anywhere without dodging, up or on its knees, it takes half a shield and hull a minute', () => {
-  for (const down of [false, true]) for (const [out, up] of [[420, 380], [600, 500], [300, 650]]) for (const side of [0, 2]) { // as far and as high as it goes
+  for (const down of [false, true]) for (const [out, up] of [[420, 380], [600, 500], [300, 650], [525, 290], [690, 400], [700, 375], [1200, 80], [1100, 610]]) for (const side of [0, 2]) { // high, at the edge of its gun's lift, and as far off as any gun of yours reaches
     const lost = heldAt({ out, up, round: (side * Math.PI) / 2, down });
     assert.ok(lost >= 0.5, `${out} out, ${up} up, ${side * 90} degrees round${down ? ', on its knees' : ''}: ${lost.toFixed(2)}`);
   }

@@ -357,7 +357,7 @@ attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds
 `npm run film -- siegefight`. The keep and the gantry are drawn but do not fight yet, and no planet has one.
 
 - **What wakes it:** any hit of yours (a knee, the shut core, its hull), or coming within 250 of its middle. Your wing's fire does
-  nothing to it until then. With you 900 off for ten seconds it goes back to its work, hurt as it is.
+  nothing to it until then. With you 1500 off for ten seconds it goes back to its work, hurt as it is.
 - **Knees and core:** a knee is 160 and the core 720, both grown with the sector as every hull is. Any three knees, in any order, open the
   core; the fourth and on are neither needed nor paid for. It pays half of what the planet's middle boss would: two fifths with the first
   three knees, the rest with the core. One hull patch lies where it fell.
@@ -367,13 +367,14 @@ attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds
 
 - **The great shell** hits for 44 and bursts 30 wide (32 and 24 there): the real shell flies through real air, and at the spec's size a
   ship that never turned was missed too often.
-- **It fires its great gun only at what it can bring it to,** in height as well as round. Above that its missiles begin (the spec had them
-  only for a ship higher over its back than out to its side, within 450), and reach as far as its gun does, 1000: past 450, where its
-  turrets hardly reach, three pairs at once and fast enough to get there. Without that a ship could circle 150 out and 200 up for 0.29 of a
-  shield and hull a minute, and from 500 to 850 off and steeply over it could shoot it down unhurt.
+- **It reaches 1500, not 1000,** and forgets you there, not at 900: your rail reaches 1400, and from past 1000 it could be shot down for nothing.
+- **It fires its great gun only at what it can bring it to,** in height as well as round. Above that its missiles begin (the spec had
+  them only for a ship higher over its back than out to its side, within 450), and reach as far as its gun does: past 450, where its
+  turrets hardly reach, three pairs at once, fast enough to get there, and begun a little lower, where the shell passes under. Without that a ship could circle 150 out and 200 up for 0.29 of a
+  shield and hull a minute, and from 500 off and steeply over it could shoot it down unhurt.
 - **On its knees it drags itself round** at 9 degrees a second, so the core cannot be shot from behind for free.
-- **Its damage no longer grows as a boss's does.** Its attacks hit for 1.2 times what the table says at sector 5, and 0.02 more for
-  each sector after, to 25: 1.26 at 8, 1.34 at 12 (as a boss's they were 1.24, 1.38 and 1.54). Its hull still grows. As a boss's, with both
+- **Its damage no longer grows as a boss's does.** Its attacks hit for 1.04 times what the table says at sector 5, and 0.02 more for
+  each sector after, to 25: 1.1 at 8, 1.18 at 12 (as a boss's they were 1.24, 1.38 and 1.54). Its hull still grows. As a boss's, with both
   growing, it was too soft at 5 and too hard at 12 for the same pilots.
 - **No live walker on a planet where a dead one lies,** as the landmarks' note asks: about a third of the deserts that would have one have the
   dead one instead.
@@ -382,10 +383,10 @@ attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds
 
 | Sector | Never dodges: dies | Average: wins | Average, when it wins: lowest shield and hull (the middle fight) | Good: wins |
 |---|---|---|---|---|
-| 5 | 78% | 71% | 47% | 88% |
-| 8 | 90% | 72% | 40% | 86% |
-| 12 | 83% | 76% | 36% | 89% |
-| Limits | at least 75, 75, 67 | at least 60 | under 55 | at least 80 |
+| 5 | 93% | 76% | 41% | 91% |
+| 8 | 95% | 68% | 33% | 91% |
+| 12 | 91% | 80% | 40% | 86% |
+| Limits | at least 75, 75, 67 | 60 to 90 | under 55 | at least 80 |
 
 The limits are looser than the first proposal's own figures (lowest 30 to 36%, good pilots 97 to 100%): the real fight costs the average pilot
 a little less and the good one more, much of it in the ground and the walker's own legs, which that script left out.
@@ -394,20 +395,21 @@ In other ships and with other guns, an average pilot at sector 8, 48 fights each
 
 | Ship | Wins | Gun (starting ship) | Wins |
 |---|---|---|---|
-| Gunship, Switchblade | 85% | Needle gun | 94% |
-| Nightjar | 83% | Acid sprayer | 88% |
-| Interceptor | 79% | Rail, beam carbine | 81% |
-| Tendership, Grafter | 77% | Mass driver | 79% |
-| Shepherd | 56% | Ricochet | 77% |
-| Ironclad | 38% | Scatter | 73% |
-| Mattock | 31% | Arc caster | 71% |
+| Nightjar | 85% | Beam carbine | 92% |
+| Gunship, Switchblade | 81% | Rail, needle gun, acid sprayer | 88% |
+| Tendership | 79% | Scatter, mass driver | 81% |
+| Interceptor | 75% | Arc caster, ricochet | 79% |
+| Grafter | 71% | | |
+| Shepherd | 56% | | |
+| Ironclad | 54% | | |
+| Mattock | 38% | | |
 
 **Heavy ships find it hardest:** the hands fly every ship alike, in and away, and the slow ones cannot get off its line or away from its turrets
-in time. A good pilot wins 71% in the Mattock, 77% in the Ironclad and 94% in the Shepherd. No ship and no gun is shut out.
+in time. A good pilot wins 88% in the Mattock and the Ironclad and 94% in the Shepherd. No ship and no gun is shut out.
 
-With a wing called the average pilot won 81, 75 and 83% at 5, 8 and 12 (48 fights each). `tests/walkerbalance.test.js` holds the limits, and that
-a ship circling it, near, far, high or low (to 600 out and 650 up), standing or on its knees, loses at least half its shield and hull a
-minute. At the very end of its reach, 300 out and 800 up behind it as it stands, it is 0.31.
+With a wing called the average pilot won 77, 77 and 79% at 5, 8 and 12 (48 fights each). `tests/walkerbalance.test.js` holds the limits, and that
+a ship circling it, near, far, high or low (at the edge of its gun's lift too, and to 1200 out), standing or on its knees, loses at least half its shield and hull a
+minute. At 300 out and 800 up behind it as it stands it is about 0.3.
 Two faults of the hands themselves were mended first: they dived into the ground to leave its missiles, and did not see cliffs
 coming. The figures before are not to be compared with these.
 

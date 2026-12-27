@@ -17,7 +17,7 @@ const DEG = Math.PI / 180;
 /** How it goes about its beat: `speed` along it, `turn` at the most (radians a second), the place it makes for this far `ahead`; it stops to turn more than `off`. */
 export const WALK = Object.freeze({ speed: 9, turn: 20 * DEG, ahead: 45, off: 0.5 });
 /** It leaves you alone until you hit it or come within `near` of its middle; with you `far` off for `forgets` seconds it goes back to its work. */
-export const WAKES = Object.freeze({ near: 250, far: 900, forgets: 10 });
+export const WAKES = Object.freeze({ near: 250, far: 1500, forgets: 10 });
 /** At its work it fires over the horizon this often (seconds), its barrel raised so high (radians) for `lays` first, never with you within `aside` of the way it looks. */
 export const HORIZON = Object.freeze({ every: Object.freeze([17, 24]), lays: 3, high: 0.42, aside: 60 * DEG });
 /** What it pays, of what a boss of its sector's band does (see bosspay.js), and the share of that its first KNEES_TO_OPEN knees come to between them. */
@@ -25,7 +25,7 @@ const PAY = 0.5, KNEES = 0.4;
 /** Its whole pay in sector `s`, in credits. */
 export const walkerPay = (s) => Math.round(objectivePay(s) * PAY);
 /** What its attacks hit for in sector `s`, times ATTACKS' own damage: a little more each sector, less than a boss's, for its hull grows too. */
-export const walkerHits = (s) => 1.2 + 0.02 * (Math.max(5, Math.min(s, 25)) - 5);
+export const walkerHits = (s) => 1.04 + 0.02 * (Math.max(5, Math.min(s, 25)) - 5);
 const TURNS = [WALK.turn, 9 * DEG]; // it turns on you this fast, and drags itself round on its knees (radians a second)
 const TOLD = 5; // seconds after you arrive that you are told of it
 const CLEAR = 13;    // its barrel is held this far over the ground under it

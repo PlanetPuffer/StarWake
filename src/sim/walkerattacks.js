@@ -16,17 +16,17 @@ export const QUICKER = 0.2;
  *   its mark will be. Once `twice` knees are gone a second comes `again` later, its own line stopping for the last `stops`.
  * - `cone`: `to` off its mouth, `rounds` of the same barrel's, spread `spread` degrees each way, thickest in the middle.
  * - `guns`: two of its turrets, `shots` each, `every` so long. - `stamp`: a ring of dust `reach` round, below `low`.
- * - `missiles`: a pair at whoever is higher over it than its great gun lifts, as far off as that reaches: no place is out of reach of all
- *   of it. They fly as every enemy's do, or as fast as brings them there `within` so long;
- *   `beyond` that far, where little else of it reaches, `more` pairs, as much together as its shell.
+ * - `missiles`: a pair at whoever is higher over it than its great gun lifts, as far off as that reaches: no place a gun of yours reaches
+ *   it from is out of reach of all of it. They fly as every enemy's do, or as fast as brings them there `within` so long;
+ *   `beyond` that far, where its turrets hardly reach, `more` pairs together, and begun a little under the gun's lift (UNDER).
  * - `vents`: its core, once it is open: fire `reach` round for `lasts`.
  */
 export const ATTACKS = Object.freeze({
-  shell: Object.freeze({ from: 150, to: 1000, rest: 4.4, warn: 2.6, hold: 0.7, speed: 600, blast: 30, damage: 44, twice: 2, again: 0.9, stops: 0.4 }),
+  shell: Object.freeze({ from: 150, to: 1500, rest: 4.4, warn: 2.6, hold: 0.7, speed: 600, blast: 30, damage: 44, twice: 2, again: 0.9, stops: 0.4 }),
   cone: Object.freeze({ from: 0, to: 260, rest: 4, warn: 1.1, rounds: 16, spread: 9, speed: 320, size: 1.4, damage: 9 }),
   guns: Object.freeze({ to: 500, rest: 3, warn: 0.5, shots: 4, every: 0.14, speed: 240, spread: 1, damage: 6 }),
   stamp: Object.freeze({ to: 120, low: 95, rest: 6, warn: 1.3, reach: 150, speed: 130, damage: 24 }),
-  missiles: Object.freeze({ to: 1000, rest: 7, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 3 }),
+  missiles: Object.freeze({ to: 1500, rest: 7, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 3 }),
   vents: Object.freeze({ to: 240, rest: 7, warn: 1.3, reach: 85, lasts: 0.5, damage: 26 }),
 });
 /** Woken, each has this much of its rest behind it. */
@@ -35,6 +35,7 @@ const AIMS = 1.5, SWINGS = 2.6; // its great gun is laid, and its turrets swing,
 const SLAM = 0.16;             // a raised foot comes down in the last of its warning
 const PULLED = 0.35;           // one of its great gun's is begun with its mark this much further round than the gun reaches: it turns onto it
 const HIGHER = 0.05;           // …and this much higher
+const UNDER = 0.15;            // far off, its missiles begin this much under its great gun's lift: at the end of that its shell passes under you
 const STEEP = 0.75;            // one with no great gun sends its missiles at whoever is seen this steeply over it (radians)
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -66,10 +67,10 @@ export function createAttacks(w, io) {
   const off = (f) => f.position.distanceTo(body);
   /** How far round from its front `f` is. */
   const round = (f) => Math.abs(wrap(Math.atan2(-(f.position.x - body.x), -(f.position.z - body.z)) - gait.yaw));
-  /** Whether `f` is over all its great gun can be brought onto, or nearly. */
-  const above = (f) => Math.atan2(f.position.y - body.y, flat(f)) >= (great < 0 ? STEEP : plan.guns[great].lift + HIGHER);
+  /** How steeply over it `f` is (radians). */
+  const steep = (f) => Math.atan2(f.position.y - body.y, flat(f));
   /** Whether its great gun can be brought onto `f`, or nearly: before it, and no higher than its barrel lifts. */
-  const ahead = (f) => round(f) < plan.guns[great].arc + PULLED && !above(f);
+  const ahead = (f) => round(f) < plan.guns[great].arc + PULLED && steep(f) < plan.guns[great].lift + HIGHER;
   const over = (f) => f.position.y - io.ground(f.position.x, f.position.z);
   const MAY = {
     shell: (f) => off(f) >= ATTACKS.shell.from && off(f) <= ATTACKS.shell.to && ahead(f),
@@ -79,7 +80,7 @@ export function createAttacks(w, io) {
     },
     guns: (f) => off(f) <= ATTACKS.guns.to,
     stamp: (f) => flat(f) <= ATTACKS.stamp.to && over(f) <= ATTACKS.stamp.low,
-    missiles: (f) => off(f) <= ATTACKS.missiles.to && above(f),
+    missiles: (f) => off(f) <= ATTACKS.missiles.to && steep(f) >= (great < 0 ? STEEP : plan.guns[great].lift + (off(f) > ATTACKS.missiles.beyond ? -UNDER : HIGHER)),
     vents: (f) => f.position.distanceTo(core.flight.position) <= ATTACKS.vents.to,
   };
   const ANY = () => true;

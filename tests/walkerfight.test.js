@@ -74,7 +74,7 @@ test('a hit of yours turns it on you, on a part, on its shut core or its hull; s
   assert.equal(w.mode, 'work');
 });
 
-test('you 900 off for ten seconds, it goes back to its work, hurt as it is', () => {
+test('you out of its reach for ten seconds, it goes back to its work, hurt as it is', () => {
   const sim = ground(), { walker: w } = sim, away = by(sim, WAKES.far + 60, 0, 250);
   strike(sim, w.knees[0], 40);
   hold(sim, 1, far(sim));
