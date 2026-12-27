@@ -246,7 +246,7 @@ export const EVENT_TYPES = [
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
-  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'towerWarn', 'towerLeft', 'gunsLay', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
+  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'towerWarn', 'towerLeft', 'waveNext', 'gunsLay', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
 ];
 export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a sector adds (see sectormix.js). */
@@ -2482,7 +2482,7 @@ export function createSim({
       arms: vehicleArms(createRng(seed).fork('base arms')),
       open: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
       fly: (role, count) => sim.spawnGroup(role, undefined, count, undefined, undefined, { side: by }).map(theirs),
-    }, { seed, sector: curve, by, base: attack.base, from: attack.from, quiet: attack.quiet });
+    }, { seed, sector: curve, by, base: attack.base, size: attack.size, from: attack.from, quiet: attack.quiet });
   }
 
   /**

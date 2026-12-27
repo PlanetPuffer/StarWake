@@ -74,13 +74,13 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 /**
  * The vehicles of one attack: `list`, those alive, and what they do. `world`: `{ sim, drawn(kind) (one's `{ plan, paint }`), vehicle(hull, x, z, yaw, plan, paint) (one made), arms: { shell, light, lob,
  * flak } (a shot of `ship`'s from `from` the way `dir`, or in the time `flies`, by its numbers `st`) and `lead(from, mark, st, out)` (the way to where `mark` will be), clear(from, to, except) (whether nothing that stands
- * or the ground is between) }`, `rng` the fight's stream; `stalkers`: which loads, by their number, are one of those alone.
+ * or the ground is between) }`, `rng` the fight's stream; `stalkers`: which loads, by their number, are one of those alone; `squad(n)`: the three of any other.
  * `ground`, what they fight on: `ways`, `[{ from (the landing ground's id), points: [[x, z]], breach }]`; `lane(w, kind, i)`, the lane a `kind` drives of way number `w`, `i` of its squad: `{ way, points: [{ x, z }], breach (the
  * place on it where something may close it), hold (…where one that stays outside stops), left (leftOf's), rank (the same along the way's middle: of two on lanes beside each other, who is ahead) }`; `closes(way)`, what stands
  * across the way now, or null; `route(ax, az, bx, bz)`, the corners of the open ground's way from a to b, or null; `tall(x, z)`, whether what stands there is too high for a stalker to fall past; `marks`, `[{ e, kind }]`, all there is to shoot at, `kind` 'gun' for what may hit back; `jobOf(kind, n)`, the kinds of mark one of squad `n` makes for, in turn; `atGoal`, the same for one at the end of
  * its lane, the first what stands there, seen through any smoke; `reached(ship)`: one fires from there.
  */
-export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached }, rng, stalkers = new Set() }) {
+export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached }, rng, stalkers = new Set(), squad: threeOf = squadOf }) {
   const list = [];
   let squads = 0;
   const ground = (x, z) => sim.terrain.surfaceAt(x, z);
@@ -98,7 +98,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** The next squad (or a stalker alone), planned to ride down in a dropship: `{ n, all: [{ kind, plan, paint }] }`, `n` which it is. */
   function load(stalker = nextStalks()) {
     const n = squads++;
-    return { n, all: (stalker ? ['stalker'] : squadOf(n)).map((kind) => ({ kind, ...drawn(kind) })) };
+    return { n, all: (stalker ? ['stalker'] : threeOf(n)).map((kind) => ({ kind, ...drawn(kind) })) };
   }
   /** One of `load`'s made, at the start of its `lane`: the `i`th of squad `n`, to go by the first `exits` places out of dropship `from`. */
   function made({ kind, plan, paint }, lane, { n, i = 0, from = null, exits = 0 }) {

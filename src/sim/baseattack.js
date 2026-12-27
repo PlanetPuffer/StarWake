@@ -18,11 +18,39 @@ export const isBaseFight = (mix) => mix?.kind === BASE_MIX.kind;
 const NO_WARSHIP = new Set(['devilfish', 'ovarch', 'droneswarm']);
 const NAVIES = Object.keys(CAPITALS);
 
-/** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */
-export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 3 + Math.floor((s - 4) / 2)));
-export const DROPS_MOST = 5; // most of them land, each with three to fight: more than this and the tower goes
+/** The dropships an assault brings over sector `s` (its place on the curve). */
+const assaultDrops = (s) => Math.min(5, Math.max(1, 3 + Math.floor((s - 4) / 2))); // most of them land, each with three to fight
+/**
+ * The three sizes of attack (the ground war's design, section 13b). `drops(s)`: the dropships over sector `s`; `force`, what skipping it meets, and `pay`, of an assault's; `waves(n)`: how many
+ * waves `n` of them come in, the later ones the larger, a `breath` (s) before each but the first, which a wave comes to `lasts` (s) after its first dropship, or sooner with nothing of it left
+ * (waves.js); `next`: how long after a wave's first its others come, in turn (s); `fliers`: s between two groups of theirs, and whether they come in a breath too (`always`); `minutes`: about how
+ * long it takes, for its card. `light`: tanks and flak tanks alone, on two landing grounds.
+ */
+export const SIZES = Object.freeze({
+  raid: { name: 'Raid on', drops: (s) => Math.max(2, Math.ceil(assaultDrops(s) / 2)), force: 0.5, pay: 0.6, waves: (n) => (n < 3 ? 1 : 2), breath: 25, lasts: 45, next: [10, 20], fliers: [15, 20], always: true, light: true, minutes: 2 },
+  assault: { name: 'Assault on', drops: assaultDrops, force: 1, pay: 1, waves: () => 3, breath: 48, lasts: 52, next: [25, 35], fliers: [20, 30], minutes: 4 },
+  siege: { name: 'Siege of', drops: (s) => Math.min(9, 7 + Math.floor((s - 8) / 2)), force: 1.5, pay: 1.8, waves: (n) => (n < 9 ? 4 : 5), breath: 60, lasts: 52, next: [25, 35], fliers: [20, 30], minutes: 8 },
+});
+/** The dropships of an attack of `size` over sector `s`. */
+export const drops = (s, size = 'assault') => SIZES[size].drops(s);
+/** …and in waves, as waves.js takes them: a dropship a lot. */
+export function wavesOf(s, size) {
+  const n = drops(s, size), { next, waves } = SIZES[size], many = waves(n);
+  return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i ? next[i - 1] : 0 })));
+}
+/** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
+export const DROPS_MOST = 5;
 /** The force of an attack at `s`, what it breaks with nobody to meet it: it grows on where its dropships no longer do. */
-export const forceAt = (s) => 2 * Math.min(8, Math.max(1, 4 + Math.floor((s - 4) / 2)));
+export const forceAt = (s, size = 'assault') => 2 * Math.min(8, Math.max(1, 4 + Math.floor((s - 4) / 2))) * SIZES[size].force;
+/** The near landing grounds, by name, in an order drawn from `rng`: where an attack's waves come down first, in turn. */
+export function landingOrder(rng) {
+  const from = LANDINGS.filter(({ far }) => !far).map(({ id }) => id);
+  for (let i = from.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [from[i], from[j]] = [from[j], from[i]];
+  }
+  return from;
+}
 
 /**
  * The navy the sector just cleared, `done`, hurt so badly that it comes for your base, or null: the one whose warship `boss` was
@@ -65,11 +93,7 @@ const asBuilt = (_drawn) => GROUND;
  */
 export function attackCard({ seed, k, curve, by }) {
   const own = hashSeed(seed, 'base attack', k), rng = createRng(own), { kind, first } = asBuilt(drawKind(rng.fork('kind'), k));
-  const from = LANDINGS.map(({ id }) => id), order = rng.fork('landings');
-  for (let i = from.length - 1; i > 0; i--) {
-    const j = order.int(0, i);
-    [from[i], from[j]] = [from[j], from[i]];
-  }
+  const from = landingOrder(rng.fork('landings'));
   return {
     index: 'base', sectorSeed: seedFor('belt', own), environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null,
     leg: kind === 'ground' || first === 'ground' ? 'surface' : 'space', mix: BASE_MIX, territory: Object.freeze({ kind: 'open', sides: Object.freeze([by]) }),
