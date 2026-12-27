@@ -630,8 +630,6 @@ const SPOT_GRID = 40;          // ground spots are drawn from a grid this fine o
 const PROP_START_CLEAR = 150;  // props keep this far from the surface's start…
 export const SPOT_CLEAR = TARGET_FOOTPRINT + 30; // …and from each ground spot
 const MIMIC_BURIED = 0.4;      // a dormant mimic on the ground sits this share of its radius over it
-const DECK_HULL = 0.6;        // a target on a floating works has this share of its hull and shield: the works' own cells and tower stop half the shots at it
-const CLOUD_GAP = [11, 17];    // over a gas giant, whose works stand far apart, so that it takes longer to clear: fliers come this often instead
 const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this often (seconds) while the objective stands,
 const RADAR_GAP = 0.6;         // this share as long while a radar dish stands (several do not stack),
 const RADAR_SPREAD = 0.5;      // when ground guns' spread is this share of the raiders'
@@ -2281,7 +2279,6 @@ export function createSim({
     return dealSeats(seed, gasWorks.all.length, ground.roles, curve).flatMap(({ i, seat, role, guard }) => {
       const at = gasWorks.seatAt(i, seat, _v), e = sim.spawnGround(role, at.x, at.z, r.int(0, 0xffffffff), { required: !guard, objective: !guard, guard, floor: at.y });
       gasWorks.stand(e, i, seat, r.range(0, Math.PI * 2), e.plan.foot - GROUND_SINK);
-      if (!guard) for (const k of ['hull', 'hullMax', 'shield', 'shieldMax']) e.dmg[k] *= DECK_HULL;
       return guard ? [] : [e];
     });
   }
@@ -10966,7 +10963,7 @@ export function createSim({
     if (fieldMax - freeEnemies() < roomFor(nextFlier, packOf(nextFlier))) return;
     if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
     nextFlier = null;
-    sim.spawnTimer = (rng.range(...(sim.landing ? FLIER_GAP : overCloud ? CLOUD_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1)) / (sim.landing ? broodShare : 1);
+    sim.spawnTimer = (rng.range(...(sim.landing ? FLIER_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1)) / (sim.landing ? broodShare : 1);
   }
 
   /**

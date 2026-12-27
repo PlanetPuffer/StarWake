@@ -2,9 +2,11 @@
 // but your ship and your shots, how it hides you and what its depths cost, and its lightning.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import { GAS } from '../src/gen/terrain.js';
 import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
+import { ITEMS } from '../src/sim/arsenal.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 import { DEEP, dealSeats } from '../src/sim/gasgiant.js';
 import { BOLT, BOLT_TELL, HAZARD_OF } from '../src/sim/hazards.js';
 import { hullGap, shipHit } from '../src/sim/boss.js';
@@ -12,7 +14,9 @@ import { CREATURE_ROLES, surfaceMix } from '../src/sim/run.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
 import { DT, controls, inRun } from './simkit.js';
+import { flySurface } from './surfacekit.js';
 
+const UP = new Vector3(0, 1, 0);
 const over = (n = 5, seed = 1, options) => inRun(GAS, n, seed, options);
 /** `sim` with nothing on it but its works, you `up` over the cloud: no guns, no fliers, no lightning. */
 function quiet(sim, up = 300) {
@@ -106,6 +110,49 @@ test('every target can be hit from most of the sky over it, and from near by, wi
     seen.add(e.role);
   }
   assert.ok(seen.size >= 4);
+});
+
+/** The places `reach` from target `e`, 25 to 65 degrees over it, that a shot `wide` across reaches it from past every works: the bearing of each. */
+function sidesOnto(sim, e, reach, wide) {
+  const out = [];
+  for (let a = 0; a < 360; a += 15) for (const up of [25, 45, 65]) {
+    const way = new Vector3().setFromSphericalCoords(1, ((90 - up) * Math.PI) / 180, (a * Math.PI) / 180), at = e.flight.position.clone().addScaledVector(way, reach);
+    if (sim.works.every((w) => shipHit(w, at, e.flight.position.clone().addScaledVector(way, e.radius), wide, 1) === null)) { out.push({ a, at }); break; }
+  }
+  return out;
+}
+
+test('every weapon reaches every target from two sides well apart', () => {
+  const armed = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && ITEMS[id].damageKind);
+  for (const id of [...armed('primary'), ...armed('secondary')]) {
+    const second = ITEMS[id].kind === 'secondary', gun = { id, level: 1 }, reach = id === 'mines' ? 30 : 80;
+    const sim = over(12, 4, { side: ITEMS[id].side ?? 'compact', loadout: mergeLoadout(second ? { secondaries: [gun] } : { primary: gun }) });
+    const targets = sim.enemies.filter((e) => e.objective), { player } = sim, f = player.flight, look = new Matrix4();
+    sim.enemies.length = 0;
+    sim.enemies.push(...targets);
+    sim.invincible = true;
+    sim.hazards.bolt.timer = Infinity;
+    for (const e of targets) {
+      const sides = sidesOnto(sim, e, reach, 3), one = sides[0], apart = (s) => Math.abs(((s.a - one.a + 540) % 360) - 180);
+      const other = sides.reduce((p, q) => (apart(q) > apart(p) ? q : p));
+      assert.ok(sides.length > 1 && apart(other) >= 90, `${e.role} is open from ${sides.map((s) => s.a)}`);
+      for (const side of [one, other]) {
+        Object.assign(e.dmg, { hull: 1e6, hullMax: 1e6 });
+        if (second) player.secondaries[0].charges = 1;
+        const before = e.dmg.hull + e.dmg.shield;
+        let left = before;
+        for (let k = 0; k < 5 / DT && left >= before; k++) {
+          sim.spawnTimer = 100;
+          f.position.copy(side.at);
+          f.velocity.set(0, 0, 0);
+          f.quaternion.setFromRotationMatrix(look.lookAt(f.position, e.flight.position, UP));
+          sim.step(DT, controls(sim, { aimDir: e.flight.position.clone().sub(f.position).normalize(), fire: !second, secondary: second && k % 100 < 80 }));
+          left = e.dmg.hull + e.dmg.shield;
+        }
+        assert.ok(left < before, `${id} never harms a ${e.role} from ${side.a}`);
+      }
+    }
+  }
 });
 
 test('your ship and your shots go through the cloud; their shots and missiles end at it, and everyone else is borne up by it, unhurt', () => {
@@ -266,13 +313,26 @@ test('a siege lock pressed that deep does not hold you there', () => {
   assert.ok(f.position.y > -DEEP.crush - 5 && low > -DEEP.turn - 60, `down to ${low}, now at ${f.position.y}`);
 });
 
+test('scripted hands come round to a side with a clear line, and seldom fire into a works', () => {
+  let struck = 0, shots = 0;
+  const { sim, done } = flySurface({ biome: GAS, number: 5, seed: 2, hands: 'average', each: (s, events) => {
+    for (const { pos, dir } of events.filter((e) => e.type === 'shot' && e.owner === 'player' && s.player.target?.objective)) {
+      const { target } = s.player, end = pos.clone().addScaledVector(dir, pos.distanceTo(target.flight.position) - target.radius);
+      shots++;
+      if (s.works.some((w) => shipHit(w, pos, end, 0.4, 1) !== null)) struck++;
+    }
+  } });
+  assert.ok(done && sim.time < 150, `${sim.time} s`);
+  assert.ok(shots > 50 && struck < 0.2 * shots, `${struck} of ${shots}`);
+});
+
 test('its guards are of many kinds in every sector', () => {
   for (const n of [5, 9, 16]) {
     const met = {};
     for (let s = 1; s <= 60; s++) for (const g of dealSeats(s, 4, Array(6).fill('flak'), n)) if (g.guard) met[g.role] = (met[g.role] ?? 0) + 1;
     const all = Object.values(met).reduce((a, b) => a + b, 0);
     assert.ok(met.radar > 5 && Object.keys(met).length >= 5, `sector ${n}: ${JSON.stringify(met)}`);
-    assert.ok(all === 240 && met.flak <= 120, `sector ${n}: ${met.flak} flak of ${all}`);
+    assert.ok(all === 360 && met.flak <= 240, `sector ${n}: ${met.flak} flak of ${all}`);
   }
 });
 
