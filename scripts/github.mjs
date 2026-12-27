@@ -1,7 +1,7 @@
 // The local side of the GitHub runs, for scripts/remote.mjs, test-queue.mjs `--remote` and check-pr.mjs: `gh` as
 // PlanetPuffer, the pushed head of a branch, and finding, starting, waiting for and fetching workflow runs.
 import { execFileSync } from 'node:child_process';
-import { failuresOf, hasResults, suiteRun } from './ci-lib.mjs';
+import { failuresOf, hasResults, heldBack, suiteRun } from './ci-lib.mjs';
 
 const POLL_MS = 15000;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -56,6 +56,8 @@ export function github(root) {
       gh('workflow', 'run', 'tests.yml', '--ref', branch);
       return until(() => runs(`head_sha=${sha}&event=workflow_dispatch`).find((r) => !before.has(r.id)), 12);
     },
+    /** Why a measurement on `machines` must not start now, or null (see heldBack). */
+    heldBack: (machines) => heldBack(runs(''), (run) => api(`actions/runs/${run.id}/jobs?per_page=100`).jobs, machines),
     /** The dispatched run whose title carries `id`. */
     dispatched: (id) => until(() => runs('event=workflow_dispatch').find((r) => r.display_title.includes(id)), 12),
     /** Waits for `run` to complete, calling `each` whenever it looks; returns it as completed. */

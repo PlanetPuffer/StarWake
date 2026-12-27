@@ -4,10 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { PROP_CHUNK, createProps } from '../src/gen/props.js';
-import { createSim } from '../src/sim/world.js';
+import { CORNERS, alive, allFreed, drawnAt, free, landed, places, readsLittle, ring, soundBody } from './lifekit.js';
 import { TORNADO } from '../src/sim/hazards.js';
-import { checkModel } from '../scripts/studio/check.js';
-import { createPlanetLife } from '../src/render/planetlife/index.js';
 import { DEVILS, devilAt } from '../src/render/planetlife/devils.js';
 import { FALLS } from '../src/render/planetlife/falls.js';
 import { GEYSERS, spouting } from '../src/render/planetlife/geysers.js';
@@ -17,40 +15,8 @@ import { BEAST, TRACK } from '../src/render/planetlife/sandbeast.js';
 import { DRIFT } from '../src/render/planetlife/spindrift.js';
 
 const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), LANDS = ['rocky', 'ice', 'desert'];
-const landed = (biome, seed) => createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
-const ONE = new THREE.Color(1, 1, 1);
-
-/** The life over `sim`; `fly(x, y, z, vx, vz, seconds, dt, each)` flies there on, `each()` after every frame. */
-function alive(sim, { cut = null, strength = 1.7 } = {}) {
-  const root = new THREE.Group(), sun = new THREE.DirectionalLight(0xffffff, strength);
-  sun.position.set(600, 600, 200);
-  const life = createPlanetLife(sim, root, { ground: [], sun, clouds: { lit: ONE, shade: ONE }, stones: null, props: createProps(sim.terrain, sim.seed, sim.clearings), cut });
-  const ship = { position: new THREE.Vector3(), velocity: new THREE.Vector3() }, clock = { time: 0 };
-  const fly = (x, y, z, vx = 0, vz = 0, seconds = 1 / 60, dt = 1 / 60, each = () => {}) => { ship.velocity.set(vx, 0, vz); for (let t = 0; t < seconds; t += dt) { ship.position.set(x + vx * t, y, z + vz * t); clock.time += dt; life.update(clock.time, ship, 'high'); each(); } };
-  const drawn = (name) => root.getObjectByName(name);
-  fly(0, 5000, 0);
-  return { life, root, sun, ship, clock, fly, drawn, shown: (name) => drawn(name).userData.shown.filter(Boolean), herds: () => life.parts.find((p) => p.herds).herds.filter(Boolean) };
-}
-const CORNERS = [[-1000, -1000], [0, -1000], [1000, -1000], [1000, 0], [0, 0], [-1000, 0], [-1000, 1000], [0, 1000], [1000, 1000]];
-/** All of `names`' places on the planet, looked for from all over it in `order`, { name: [place, …] }. */
-function places(a, names, order = CORNERS) {
-  const all = Object.fromEntries(names.map((n) => [n, new Set()]));
-  for (const [x, z] of order) a.fly(x, 5000, z, 0, 0, 12, 1 / 60, () => { for (const n of names) for (const p of a.shown(n)) all[n].add(p); });
-  return Object.fromEntries(names.map((n) => [n, [...all[n]]]));
-}
-/** The ground at (x, z) as surface.js draws it: flat between its own corners. */
-function drawnAt(terrain, x, z) {
-  const a = Math.floor(x / 10) * 10, b = Math.floor(z / 10) * 10, u = (x - a) / 10, v = (z - b) / 10, h = (i, j) => terrain.heightAt(a + i * 10, b + j * 10);
-  return u + v < 1 ? h(0, 0) + u * (h(1, 0) - h(0, 0)) + v * (h(0, 1) - h(0, 0)) : h(1, 1) + (1 - u) * (h(0, 1) - h(1, 1)) + (1 - v) * (h(1, 0) - h(1, 1));
-}
-/** Fails if (x, z), `wide` round, is in what is solid between the heights `from` and `to`, or on a target's ground. */
-function free(sim, x, z, wide, from, to, say) {
-  for (const { pos, radius } of sim.obstacleGrid.queryBox(new THREE.Vector3(x - 80, from - 200, z - 80), new THREE.Vector3(x + 80, to + 200, z + 80), [])) if (pos.y - radius < to && pos.y + radius > from) assert.ok(Math.hypot(pos.x - x, pos.z - z) > radius + wide, `${say}: in what is solid`);
-  for (const p of sim.terrain.pads) assert.ok(Math.hypot(p.x - x, p.z - z) > p.radius + wide, `${say}: on a target's ground`);
-}
 /** Fails if a stone, a spike or a bush of any size to speak of stands within `wide` of (x, z). */
 const bare = (props, x, z, wide, say, fits = () => true) => { for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const p of props.chunk(Math.floor(x / PROP_CHUNK) + i, Math.floor(z / PROP_CHUNK) + j)) if (!p.big && p.size > 1.2 && fits(p)) assert.ok(Math.hypot(p.x - x, p.z - z) > p.size + wide, `${say}: a ${p.shape} in it`); };
-const ring = (x, z, r, n = 12) => Array.from({ length: n }, (_, k) => [x + Math.cos((k / n) * 2 * Math.PI) * r, z + Math.sin((k / n) * 2 * Math.PI) * r]);
 const found = Object.fromEntries(LANDS.map((biome) => [biome, SEEDS.map((seed) => { const sim = landed(biome, seed), a = alive(sim); return { seed, sim, a, props: createProps(sim.terrain, seed, sim.clearings), ...places(a, { rocky: ['falls', 'people of the land'], ice: ['people of the land', 'geysers'], desert: ['people of the land', 'dust devils'] }[biome]) }; })]));
 
 test('water comes from under higher ground, only ever runs down, over one great drop, and ends in a river or a pool that holds it', () => {
@@ -253,18 +219,7 @@ test('the same places from the same seed, whichever way you came', () => {
 });
 
 test('the land is read a little a frame, and nothing is made or read on Low', () => {
-  for (const biome of LANDS) {
-    const sim = landed(biome, SEEDS[2]), { heightAt } = sim.terrain, root = new THREE.Group(), sun = new THREE.DirectionalLight(0xffffff, 1.7), ship = { position: new THREE.Vector3(200, sim.terrain.mean + 90, 0), velocity: new THREE.Vector3(80, 0, 0) };
-    let reads = 0, most = 0;
-    sim.terrain.heightAt = (x, z) => { reads++; return heightAt(x, z); };
-    const life = createPlanetLife(sim, root, { ground: [], sun, clouds: { lit: ONE, shade: ONE }, stones: null, props: null, cut: null });
-    for (let t = 0; t < 2; t += 0.1) life.update(t, ship, 'low');
-    assert.equal(reads + root.children.length, 0);
-    for (let t = 2; t < 30; t += 1 / 60) { ship.position.x += 80 / 60; reads = 0; life.update(t, ship, 'high'); most = Math.max(most, reads); }
-    assert.ok(most < 200, `${biome}: ${most} heights in a frame`);
-    life.update(31, ship, 'low');
-    assert.ok(root.children.every((o) => !o.visible));
-  }
+  for (const biome of LANDS) readsLittle(landed(biome, SEEDS[2]), 200);
 });
 
 test('the aurora is only just there at noon and brighter as the sun goes, over the ice alone', () => {
@@ -274,21 +229,9 @@ test('the aurora is only just there at noon and brighter as the sun goes, over t
 });
 
 test('all it made is freed on leaving', () => {
-  for (const biome of LANDS) {
-    const { a } = found[biome][4], held = new Set(), freed = new Set(), note = (o) => { for (const x of [o.geometry, o.material]) if (x && !held.has(x)) { held.add(x); x.addEventListener('dispose', () => freed.add(x)); } };
-    a.root.traverse(note);
-    a.life.dispose();
-    assert.equal(freed.size, held.size, biome);
-    assert.equal(a.root.children.length, 0);
-  }
+  for (const biome of LANDS) allFreed(found[biome][4].a, biome);
 });
 
 test('every body is sound and in nobody\'s red or amber', () => {
-  const hsl = {}, c = new THREE.Color(), BODIES = { vent, sandBeast, ...Object.fromEntries(LANDS.flatMap((b) => [[`${b} house`, () => cottage(b)], [`${b} mill`, () => mill(b)]])) };
-  for (const [name, draw] of Object.entries(BODIES)) {
-    const g = draw(), k = name === 'sandBeast' ? 58 : 2, plain = new THREE.BufferGeometry().setAttribute('position', g.attributes.position.clone()).setIndex([...g.index.array]).scale(k, k, k), wrong = checkModel({ name, draw: (kit) => kit.other(plain, 'body') }).findings;
-    assert.deepEqual(wrong.filter((f) => !/no thickness/.test(f.what ?? f.text ?? JSON.stringify(f))), [], name);
-    const a = g.attributes.color.array;
-    for (let i = 0; i < a.length; i += 3) { c.setRGB(a[i], a[i + 1], a[i + 2]).getHSL(hsl, THREE.SRGBColorSpace); assert.ok(!((hsl.h < 0.14 || hsl.h > 0.94) && hsl.s > 0.62 && hsl.l > 0.32 && hsl.l < 0.9), `${name} ${c.getHexString()}`); }
-  }
+  for (const [name, draw] of Object.entries({ vent, sandBeast, ...Object.fromEntries(LANDS.flatMap((b) => [[`${b} house`, () => cottage(b)], [`${b} mill`, () => mill(b)]])) })) soundBody(name, draw, name === 'sandBeast' ? 58 : 2);
 });

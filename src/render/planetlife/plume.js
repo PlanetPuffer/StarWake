@@ -2,7 +2,7 @@
 // foot, torn by noise that climbs and turns round it, and soft where it is seen edge on, so that no edge of it shows from near by. In the light of the clouds.
 import * as THREE from 'three';
 import { radialFog } from '../fog.js';
-import { crowd, slowNoise } from './living.js';
+import { crowd, letGo, slowNoise } from './living.js';
 
 const ROUND = 14, UP = 12;
 const VERTEX = /* glsl */ `
@@ -48,6 +48,6 @@ export function createPlumes(shared, count, { colour, flare = 1.5, snake = 0, ri
     /** Column `i` on (x, y, z), `high`, `foot` and `top` wide, leaning (lx, lz) at its top; `solid`: 0, none of it. */
     set(i, x, y, z, high, foot, top, lx, lz, solid, luck) { told.set(i, x, y, z, high, foot, top, lx, lz, solid, luck, 0, 0); },
     send: told.send,
-    dispose() { g.dispose(); material.dispose(); },
+    dispose() { g.dispose(); letGo(material); },
   };
 }
