@@ -1,6 +1,6 @@
 // The ground war's pictures and their sheets, by the studio (no port, no save):
-//   node docs/mockups/ground-war/draw.mjs <out folder> [front,vehicles,siege,yard,...]
-// `front`, `vehicles` and `siege` each make the owner's sheet of that name (`<name>.jpg`); any scene of page.js by its own name, one picture.
+//   node docs/mockups/ground-war/draw.mjs <out folder> [front,vehicles,units-2,siege,yard,...]
+// `front`, `vehicles`, `units-2` (the second round of units) and `siege` each make the owner's sheet of that name (`<name>.jpg`); any scene of page.js by its own name, one picture.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,30 +24,41 @@ const SHEETS = {
     ['The command crawler, its flares and its guard', 560, ['crawler', '']],
     [null, 340, ['compact crawler', "The Compact's crawler"], ['cairn', 'Your own at Cairn']],
   ],
+  'units-2': [
+    ["The Compact's vehicles, drawn anew: no needles", 300, ['lineup', "The Hegemony's, then A, B, C, at one scale"]],
+    ['Three shapes: A is my pick', 215, ['A, light', 'A. Lift fans'], ['B, light', 'B. A ring'], ['C, light', 'C. Turtle back']],
+    [null, 215, ['A, heavy', 'A, heavy'], ['B, heavy', 'B, heavy'], ['C, heavy', 'C, heavy']],
+    ['A with its weapons, and its command crawler', 215, ['A with cannon', 'Cannon'], ['A with quick', 'Quick guns'], ['A with rack', 'Rockets'], ['A with wall', 'Shield']],
+    [null, 330, ['pale crawler', 'Command crawler'], ['garage 1', 'Garage, first level']],
+    ['The Garage at Cairn, last level: one on the lift', 540, ['garage 3', '']],
+    ['A new wave: their dropships land behind the line', 610, ['wave', '']],
+  ],
 };
-const GROUND = { yard: 'ice' };
-const here = dirname(fileURLToPath(import.meta.url)), [out, which = 'front,vehicles,siege'] = process.argv.slice(2);
+const GROUND = { yard: 'ice' }, AT_CAIRN = /^(cairn|garage)/;
+const here = dirname(fileURLToPath(import.meta.url)), [out, which = 'front,vehicles,units-2,siege'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const studio = await openStudio(join(here, 'design.js'), { size: [1280, 720], ratio: 2, extra: join(here, 'page.js') });
+const studio = await openStudio(join(here, 'units.js'), { size: [1280, 720], ratio: 2, extra: join(here, 'units-page.js') });
 let on = null;
 const picture = async (name, size) => {
   const ground = GROUND[name] ?? 'desert';
-  if (ground !== on && name !== 'cairn') await studio.ground(on = ground);
+  if (ground !== on && !AT_CAIRN.test(name)) await studio.ground(on = ground);
   return studio.tab.evaluate(([n, s]) => war(n, s), [name, size]);
 };
 try {
   await studio.tab.evaluate(() => { if (starwake.gfx.quality !== 'high') starwake.gfx.setQuality('high'); });
   for (const name of which.split(',')) {
     if (!SHEETS[name]) { writeFileSync(resolve(out, `${name}.jpg`), bytes(await picture(name, [WIDTH, 760]))); continue; }
-    const cells = [];
+    const cells = [], drawn = new Map(), wide = (row) => (WIDTH - GAP * (row.length - 1)) / row.length;
+    // Cairn's scenes last: once it stands there the page does not go back to a planet.
+    for (const last of [false, true]) for (const [, high, ...row] of SHEETS[name]) for (const [scene] of row) if (AT_CAIRN.test(scene) === last) drawn.set(scene, await picture(scene, [Math.round(wide(row)), high]));
     let y = 0;
     for (const [title, high, ...row] of SHEETS[name]) {
-      const w = (WIDTH - GAP * (row.length - 1)) / row.length;
-      if (title) { y += HEAD; }
+      const w = wide(row);
+      if (title) y += HEAD;
       for (const [i, [scene, label, words = []]] of row.entries()) {
         const x = i * (w + GAP);
-        cells.push({ x, y, w, h: high, url: await picture(scene, [Math.round(w), high]), ...(i === 0 && title && { title }), font: 34 });
-        for (const [a, b, says] of words) cells.push({ x: x + a * w, y, w: w * (1 - a), h: b * high, says, font: 30 });
+        cells.push({ x, y, w, h: high, url: drawn.get(scene), ...(i === 0 && title && { title }), font: 34 });
+        for (const [a, c, says] of words) cells.push({ x: x + a * w, y, w: w * (1 - a), h: c * high, says, font: 30 });
         if (label) cells.push({ x: x + 14, y, w, h: high, says: label, font: 32 });
       }
       y += high + GAP;
