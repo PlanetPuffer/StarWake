@@ -24,6 +24,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Vector3 } from 'three';
 import { HANDS, shooter } from '../handskit.js';
 import { DT, controls } from '../simkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const [part, ...argv] = process.argv.slice(2), opts = {}, rest = [];
 for (let i = 0; i < argv.length; i++) {

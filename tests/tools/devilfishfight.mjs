@@ -6,6 +6,9 @@
 // Each attack: how many a fight, how many of them hurt you, and the hull and shield they took a fight. `bump`: its hull or yours
 // flown into. `far`: the share of the fight it was more than 400 off you. `--gun`: your gun, for how a short one fares. `--gone`: those parts of it (by their joints: horn, wing, right, left; tail) are off from the first. A bolt's harm is put to the last attack that fired any.
 import { flyBoss } from '../bossquarrykit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2), option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
 const seeds = Number(option('--seeds', 6)), from = Number(option('--from', 1)), seconds = Number(option('--seconds', 300)), wing = Number(option('--wing', 0)), gone = option('--gone', '').split(',');

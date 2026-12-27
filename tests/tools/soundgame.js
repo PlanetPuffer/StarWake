@@ -2,49 +2,15 @@
 // of src/audio/sounds.js in each of its ways, the held ones, the band, and the design page's battle played by the game, as itself and over a raid's band.
 // `before`: another checkout's createAudio, to stand beside it.
 import { RUSH } from '../../src/audio/ambient.js';
-import { KINDS } from '../../src/audio/arrivals.js';
 import { SOUNDS } from '../../src/audio/sounds.js';
 import { BOSS_SCENES, LAST, MOODS, SCENES, SECTOR } from '../../src/audio/score.js';
-import { WEAPON_SOUNDS } from '../../src/audio/weapons.js';
 import { createRng } from '../../src/core/rng.js';
 import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
+import { WAYS } from '../soundways.js';
 import { SEED, TURNING, battleCues } from '../../docs/mockups/sound/src/items.js';
 import { createNow } from '../../docs/mockups/sound/src/now.js';
 import { createRender, yardstick } from '../../docs/mockups/sound/src/render.js';
 
-/** The ways each sound is asked for, by its label: its arguments. A sound not here is asked for with none. */
-const LEVELS = { 'level 1': [0], 'level 5': [1] };
-const WAYS = {
-  ...Object.fromEntries(Object.entries(WEAPON_SOUNDS).filter(([, { takes }]) => takes).map(([name]) => [name, LEVELS])),
-  twinShot: { blue: [0], amber: [1] }, stolenShot: { bolt: [false], slug: [true] }, tendrilCreak: { 'taking hold': [0], 'coming off': [0.95] },
-  foe: { energy: ['energy'], kinetic: ['kinetic'], explosive: ['explosive'], acid: ['acid'] },
-  acidGulp: Object.fromEntries(['single', 'fan', 'string', 'ring', 'curtain'].map((shape) => [shape, [shape]])),
-  hit: { shield: ['shield'], hull: ['light'], flesh: ['creature'], 'strong shield': ['shield', 'strong'], 'strong hull': ['light', 'strong'], weak: ['light', 'weak'], sealed: ['light', 'sealed'] },
-  hitYou: { shield: [true], hull: [false] },
-  explosion: { rock: [0.5], dart: [4], frigate: [12], boss: [66] },
-  killed: { one: [false], last: [true] },
-  tell: { short: [0.8], boss: [1.6] },
-  inbound: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'], rogue: ['rogue'] },
-  snared: { compact: ['compact'], hegemony: ['hegemony'], rogue: ['rogue'] },
-  stand: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'], rogue: ['rogue'] },
-  breach: { first: [0], link: [2] },
-  arrival: { ...Object.fromEntries(Object.keys(KINDS).map((kind) => [kind, [kind, 'hegemony']])), ...Object.fromEntries(['compact', 'rogue', 'bloom'].flatMap((side) => ['small', 'boss'].map((kind) => [`${kind} ${side}`, [kind, side]]))) },
-  departure: { ship: ['ship'], capital: ['capital'] },
-  boost: { on: [true], off: [false] },
-  lockTick: { starting: [0], landing: [1] }, lockWarn: { starting: [0], landing: [1] }, missileWarn: { far: [false], urgent: [true] },
-  gasLaid: { bolt: [1.5], arc: [0.95] }, boltStrikes: { bolt: [false], arc: [true] }, ringSpins: { surge: [3] }, satelliteSeeks: { far: [0.5], near: [0.1] }, satelliteAims: { far: [0.5], near: [0.9] }, hornsSwell: { chord: ['chord'], horns: ['horns'], satellites: ['satellites'] }, soundLeaves: { great: [true], satellites: [false] }, soundNears: { far: [0], near: [5] }, hullRings: { first: [1], sixth: [6] }, ghostRises: { strike: [1.2] }, ghostGathers: { jump: [0.7] },
-  swarmHum: Object.fromEntries(Object.entries({ all: [1, 1, 1], few: [0.2, 1, 1], bending: [1, 1, 1.5] }).map(([way, [share, from, to]]) => [way, [{ seconds: 1, share, from, to }]])),
-  wallLights: { tell: [1] }, spearDraws: { tell: [1.3] }, spearRoars: { opening: [true], on: [false] }, cageCloses: { wide: [0, false], shut: [1, true] }, burstDives: { by: [false], struck: [true] }, rackEmpties: { rack: [0.91] }, swarmStops: { one: [false], last: [true] },
-  glassNote: { thin: [1.4, false], thick: [1.8, true] }, glassShot: { thin: [false], thick: [true] }, boostTell: { tell: [1.5] }, lockingUp: { long: [5] }, orbsDrawn: { drawn: [1.5] }, beamLines: { steady: [0], wild: [9] }, furnaceRoar: { spit: [1.6] },
-  furnaceSwells: { pulse: [1.6] }, frameBlows: { full: [true], empty: [false] },
-  rayLights: { tell: [0.9, 3], torn: [0.9, -1] }, rayRolls: { tell: [1.2] }, rayOpens: { tell: [0.9] }, rayEye: { tell: [1.5, 0.8] }, rayCoils: { tell: [1.2] }, rayWings: { tell: [0.9] }, rayDives: { tell: [1.6, 1.6] }, rayBurns: { tell: [1] }, rayTightens: { tell: [2.2] }, rayWhets: { tell: [1] }, rayShears: { tell: [2.15] }, rayCalls: { tell: [2.6] },
-  jetsTell: { tell: [3.2] }, walkerLays: { tell: [2.6] }, wardenLamps: { tell: [0.5] }, walkerShutters: { tell: [1.1] }, walkerLifts: { tell: [1.3] }, walkerSwells: { tell: [1.3] }, walkerFinds: { tell: [1.3] }, walkerCrown: { tell: [1.5] }, walkerWinds: { tell: [1.7] }, walkerCharges: { tell: [2.5] }, walkerBelly: { tell: [1.4] }, walkerRacks: { tell: [1.5] }, walkerFalls: { fall: [2.8] },
-  gustTell: { tell: [1.5] }, boltTell: { tell: [1.8] }, groundTell: { rock: [1.5], geyser: [2] }, sacTell: { tell: [1.6] }, groan: { tell: [1.1] },
-  hail: { compact: ['compact'], hegemony: ['hegemony'] },
-  pickup: { hull: ['hull'], credits: ['credits'] },
-  levelUp: { 'to 2': [2], 'to 3': [3], 'to 4': [4], 'to 5': [5] },
-  rankUp: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'] },
-};
 const frames = (seconds, name, ...args) => Array.from({ length: seconds * 60 }, (_, i) => [i / 60, (h, t) => h.call(t, name, ...args)]);
 const HELD = { engine: ['setEngine', 0.6, false], boosting: ['setEngine', 1, true], wind: ['setWind', 0.8], comet: ['setWind', RUSH], burner: ['setBurner', 1], flare: ['setFlare', true], charge: ['setCharge', 1], carbine: ['setCarbine', 1], 'carbine level 5': ['setCarbine', 1, 1], snare: ['setSnare', 3], tunnel: ['setTunnel', true], chord: ['setChord', 0.5, false], 'chord, boosting': ['setChord', 1, true] };
 

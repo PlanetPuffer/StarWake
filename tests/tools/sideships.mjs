@@ -46,6 +46,9 @@ import { atLevel } from '../../src/sim/arsenal.js';
 import { PERK_CHOICES, figures } from '../sidebands.js';
 import { FLANK, TURRET_SOURCE } from '../../src/sim/batteries.js';
 import { RACK_SOURCE, STOLEN, TENDRIL } from '../../src/sim/rack.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const flag = (name, otherwise) => { const i = args.indexOf(`--${name}`); return i < 0 ? otherwise : args.splice(i, 2)[1]; };

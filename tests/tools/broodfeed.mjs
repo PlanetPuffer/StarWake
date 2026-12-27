@@ -16,6 +16,9 @@
 // two standard errors, so "+3 ±5" is no difference to tell).
 import { readFileSync } from 'node:fs';
 import { flySquadron } from '../handskit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);

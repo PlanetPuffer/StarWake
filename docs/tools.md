@@ -333,6 +333,11 @@ whole. Each tool's own header says more.
 - The pool of test slots (`scripts/test-slots.mjs`): one for every checkout on the machine, two fewer slots than cores (`STARWAKE_SLOTS`).
   `t`, `test:quick`, `test:queue` and check-pr take one a test file; a timing test has the pool to itself; a landing's (branch `land-<n>`) go
   first; a dead process's slot is taken back. A run waiting says who holds it. Plain `node --test` takes none.
+  A tool that flies fights takes one too, for each process that flies them (`await holdSlot()` at its top, or `fightSlot()` in what
+  spawns its `--one` children; a new such tool does the same); none on GitHub or under a test. A tool may hold for long, so once a
+  timing test has waited two minutes no further tool starts, while tests go on until the tools there are have ended.
+- `node scripts/check-pr.mjs <n>`'s line "clashes with open PRs": the other open PRs a merge with this one would conflict in, and the
+  files, leaving out those that conflict with main already.
 - `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that
   a test walks), the eight most telling, run on GitHub and waited for: before a landing. Without `--slow` they are only named.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the

@@ -11,6 +11,9 @@ import { createRng } from '../../src/core/rng.js';
 import { ALLY_KIT, planKit } from '../../src/sim/kits.js';
 import { squadronSim } from '../handskit.js';
 import { DT, controls } from '../simkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
