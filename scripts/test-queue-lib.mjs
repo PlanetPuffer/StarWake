@@ -22,7 +22,7 @@ export const isPerf = (file) => basename(file).endsWith('perf.test.js');
 /** A file the quick step leaves to the full suite whatever its time: a timing test or a difficulty band. */
 const notQuick = (file) => isPerf(file) || /^curve|bands\w*[-.]/.test(basename(file));
 /** The longest (seconds) a file may take, by scripts/test-times.json, to be part of the quick step. */
-const QUICK_SECONDS = 3;
+export const QUICK_SECONDS = 3;
 /** Longer than that and still run: what catches a slip nothing quicker does (a field given late, an event not listed, a sound that says it is over
  * when it is not, a role or structure of no class). */
 const ALWAYS = ['tests/shipshape.test.js', 'tests/soundevents.test.js', 'tests/mix.test.js', 'tests/matchups.test.js'];
@@ -81,6 +81,16 @@ export function enqueue(dir, info) {
     }
   } finally {
     rmSync(draft, { force: true });
+  }
+}
+
+/** Whether process `pid` is there. */
+export function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
   }
 }
 
@@ -152,7 +162,7 @@ export const said = (f) => `${f.name}${f.file ? ` (${f.file}${f.line ? `:${f.lin
 export function summaryLines({ commit, counts, failures, flaky = [], slow = [], twice = [], note, log, code }) {
   const head = [`commit ${commit}`, `${counts.tests} tests: ${counts.pass} pass, ${counts.fail} fail, ${counts.cancelled} cancelled, ${counts.skipped} skipped${note ? `; ${note}` : ''}`];
   if (flaky.length) head.push(clip(`flaky perf, failed in the run and passed alone: ${flaky.map(said).join('; ')}`, 300));
-  if (slow.length) head.push(clip(`slow, nothing of it checked here, left to the full suite: add its time to scripts/test-times.json: ${slow.join(', ')}`, 300));
+  if (slow.length) head.push(clip(`slow and new, nothing of it checked here, left to the full suite: ${slow.join(', ')}`, 300));
   if (twice.length) head.push(clip(`run twice, on another machine the second time: ${twice.join('; ')}`, 300));
   const tail = [`log ${log}`, `exit ${code}`];
   const room = MAX_LINES - head.length - tail.length;

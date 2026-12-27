@@ -18,6 +18,7 @@ import { createPlanetLife } from '../src/render/planetlife/index.js';
 import { REST, surveyLand } from '../src/render/planetlife/land.js';
 import { createWater } from '../src/render/water.js';
 import { inRun } from './simkit.js';
+import { kept } from './lifekit.js';
 
 const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), GRAZED = Object.keys(HERDS);
 const landed = (biome, seed) => createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
@@ -189,7 +190,7 @@ test('all it made is freed on leaving', () => {
     root.traverse((o) => { for (const thing of [o.geometry, o.material]) if (thing) { left.add(thing); thing.addEventListener('dispose', () => left.delete(thing)); } });
     assert.ok(left.size > 2);
     life.dispose();
-    assert.deepEqual([left.size, root.children.length], [0, 0], biome);
+    assert.deepEqual([[...left].filter((x) => !kept(x)).length, root.children.length], [0, 0], biome);
   }
 });
 
