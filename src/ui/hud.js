@@ -73,6 +73,9 @@ import { arriving } from '../sim/hyperspace.js';
 import { stationHealth } from '../sim/defend.js';
 import { scoreText, signedText } from './figures.js';
 
+const yours = (doing) => Boolean(doing) && !doing.who.wing;
+/** Whether a Devilfish (its mind `ai`) is at you: its attack from its sign on, the last shots of one, its ring of fire, its hold. */
+const rayAtYou = ({ act, over, noose, caught }) => (act?.mode !== 'set' && yours(act)) || yours(over) || yours(noose) || yours(caught);
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
  * tractor, lunging, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
@@ -84,7 +87,7 @@ export function dangerous(e) {
   return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance')) || menaces(e)
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'veilwing' && mode !== 'glide')
-    || (e.role === 'devilfish' && e.ai.act !== null && e.ai.act.mode !== 'set' && !e.ai.act.who.wing)
+    || (e.role === 'devilfish' && rayAtYou(e.ai))
     || (e.role === 'barbshell' && mode === 'tell') || (e.role === 'husk' && !e.claim.hauled);
 }
 

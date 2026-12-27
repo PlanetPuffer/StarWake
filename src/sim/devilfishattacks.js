@@ -10,7 +10,7 @@ import { segmentSphereHit } from './collision.js';
 
 const DEG = Math.PI / 180;
 /** Where a horn's beam leaves it: near its point, on its outer length (the right one's). */
-export const HORN_MUZZLE = Object.freeze([2.42, 0.04, -16.6]);
+const HORN_MUZZLE = Object.freeze([2.42, 0.04, -16.6]);
 /**
  * Each attack: `stage` it comes from, `tell` seconds of warning, `does` seconds of the attack itself, `fix` seconds into the warning
  * where its mark was headed is taken, `straight`: …as if they flew straight on; `up` whether you leave it over or under; `near`, `far` how far off it is begun, `face` how
@@ -45,7 +45,7 @@ const UP = new Vector3(0, 1, 0);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
 /** Point `p` of the drawing's right side that rides on joint `on`, on side `s` (1 right, -1 left), in the world, into `out`. */
-export function bodyPoint(ship, on, p, s, out) {
+function bodyPoint(ship, on, p, s, out) {
   return placeOf(s === 0 ? on : `${on} ${sideName(s)}`, _inv.set((s || 1) * p[0], p[1], p[2]), ship.ai.body, out).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 }
 const eyePoint = (ship, out) => bodyPoint(ship, 'head', EYE, 0, out);

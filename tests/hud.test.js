@@ -446,4 +446,5 @@ test('the hull\'s word reads ACID while a boss\'s acid is on you', async () => {
 test("the Devilfish's edge arrow warns from an attack's sign till it is done, if it is yours", () => {
   const you = {}, mate = { wing: true }, boss = (act) => ({ alive: true, role: 'devilfish', ai: { act } });
   for (const [act, warns] of [[null, false], [{ what: 'ripple', mode: 'set', who: you }, false], [{ what: 'ripple', mode: 'tell', who: you }, true], [{ what: 'drill', mode: 'do', who: you }, true], [{ what: 'drill', mode: 'tell', who: mate }, false]]) assert.equal(dangerous(boss(act)), warns, `${act?.what} ${act?.mode}`);
+  for (const still of ['over', 'noose', 'caught']) for (const who of [you, mate]) assert.equal(dangerous({ alive: true, role: 'devilfish', ai: { act: null, [still]: { who } } }), who === you, `${still}: it goes on after`);
 });

@@ -136,7 +136,7 @@ the Devilfish from the next time it is read.
 - The breach's bar of light was all you saw from the seat; its glow is gone and it is drawn at half the strength, a plain bar with the ray behind it.
 - `npm run shot -- devilfishattacks` finds each attack again (the balance had made it take others first); `npm run film -- devilfish`.
 - **A part shot off in the middle of what needs it ends that at once**, its warning or its fire: a tail gone stops the lance or the whip, both horns
-  the horns and the shears, both outer wings the noose. It used to go on from where the part had been.
+  the horns and the shears, both outer wings the noose while it is drawn (closed, its fire is laid, and burns on). It used to go on from where the part had been.
 - It comes in on the way it jumped, as the others do, and its edge arrow warns from an attack's sign till it is done.
 - After those fixes, 12 fights a row (`devilfishfight`, no wing): an average pilot brings it down in 81, 93, 89 and 86 s at sectors 5, 8, 10 and 12,
   47 of 48 times, and would have died in 2, 6, 6 and 8 of 12; a good one in 69 and 72 s at 5 and 10, and would have died in 0 and 1. Before them: 88,
