@@ -256,15 +256,15 @@ test('its lane warns you as a broadside\'s does, and its shell strikes you as on
   const { sim, bombard } = battle();
   charged(sim, bombard);
   for (const cap of sim.capitals) cap.volley = null;
-  const { from, to } = bombard.volley.shells[0], p = sim.player, spot = from.clone().lerp(to, 0.3);
+  const { from, to } = bombard.volley.shells[0], p = sim.player, stay = () => p.flight.position.lerpVectors(from, to, 0.3); // in it as it goes with the gun
   assert.equal(broadsideWarning(sim), '');
-  p.flight.position.copy(spot);
+  stay();
   assert.equal(broadsideWarning(sim), 'BROADSIDE');
   sim.invincible = false;
   let struck = false;
   fly(sim, GREAT_GUN.charge + 1, (e) => {
     if (e.type === 'shellStrike') struck = true;
-    p.flight.position.copy(spot);
+    stay();
     p.flight.velocity.set(0, 0, 0);
     return struck;
   });
