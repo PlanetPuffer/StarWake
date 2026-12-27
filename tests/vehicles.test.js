@@ -120,6 +120,20 @@ test('a gap nearer than the section before it is driven to instead', () => {
   assert.ok(Math.hypot(p.x, p.z) < TOWN_FOOT + 40, `in: ${Math.hypot(p.x, p.z).toFixed(0)}`);
 });
 
+test('two tanks of a squad turn to a gap one after the other, not into each other or the flak tank between them', () => {
+  for (const [way, gap, at] of [[0, 3, 20], [9, 6, 6]]) {
+    const { sim } = field({ base: { ...BASE_STATES.full, spots: {}, ships: [], walls: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 3 }])) } }), { from } = WAYS[way];
+    sim.baseFight.driven.load(false); // the second squad: with a flak tank
+    const squad = sim.baseFight.driven.setDown(from, LANDINGS.find(({ id }) => id === from), null, null, way);
+    run(sim, at);
+    sim.standing.find((s) => s.stand.at === `wall${gap}`).alive = false;
+    let deep = 0;
+    run(sim, 40, { each: () => { const [a, b, c] = squad.map(plotOf); deep = Math.max(deep, overlap(a, b), overlap(a, c), overlap(b, c)); } });
+    assert.ok(squad.some((v) => v.gone), 'it turns');
+    assert.ok(deep < 3, `${from}: ${deep.toFixed(1)} units into each other`); // (a tank is 12 wide: a corner may brush)
+  }
+});
+
 test('tanks shoot the wall before them, then what their squad came for; a siege gun shells what is behind the wall from outside', () => {
   const base = { ...BASE_STATES.fight, spots: Object.fromEntries(Object.entries(BASE_STATES.fight.spots).map(([k, s]) => [k, s])) };
   const { sim, squads } = field({ base, from: ['east', 'north', 'west'] }), hit = new Map();

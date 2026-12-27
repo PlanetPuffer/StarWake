@@ -220,7 +220,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     let first = lane.breach - GOES_IN[1];
     for (let i = first + 1; i <= lane.breach - GOES_IN[0]; i++) if (far(i) < far(first)) first = i;
     const to = lane.points[first], by = route(p.x, p.z, to.x, to.z);
-    if (!by || taken(v, by[1])) return;
+    if (!by || taken(v, by[1] ?? to)) return; // (one corner alone: it is on the square it goes to)
     v.lane = joined([{ x: p.x, z: p.z }, ...by.slice(1)], lane, first); // (the way's first corner is the square it stands on, and may lie behind it)
     v.next = 1;
     v.gone = true; // once is enough
