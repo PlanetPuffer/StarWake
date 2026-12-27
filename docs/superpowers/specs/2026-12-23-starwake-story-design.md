@@ -27,7 +27,7 @@ hull, the helpers are repair drones that grew, and the mountain is a great wreck
 |---|---|---|---|---|
 | 1. The long road | 2 | One people, one ship, a gate a year behind it | The first beacon | The gate key |
 | 2. The living hull | 4 | The hull was grown, and taught to mend | The wound | The wreck drones |
-| 3. The split | 6 | Both navies said the same words | Two halves | The shipwright's tag |
+| 3. The split | 6 | Both navies said the same words | The standoff | The two guns (a proposal) |
 | 4. The last watch | 8 | The war fed the hull, and it took us in | The last beacon | The old chart |
 | 5. Starwake | 10 | It is still looking for its crew | Starwake | The berth, and the ship |
 

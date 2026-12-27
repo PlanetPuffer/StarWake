@@ -2052,9 +2052,14 @@ export function createHud(root) {
 
       // A warship of the standoff's close to firing (see sim/standoff.js) and out of sight: an arrow at the edge.
       angryArrows.forEach((arrow, i) => {
-        const cap = sim.mission?.kind === 'standoff' && !sim.mission.won && p.alive ? sim.capitals[i] : null, near = cap?.anger >= WARNS[1] ? cap.marks : [];
-        let at = null; // the nearest of its hot guns: none shows, or no arrow
-        const on = near.length > 0 && near.every((gun) => !onScreen(at = projectToScreen(gun.flight.position, camera, width, height), width, height));
+        const cap = sim.mission?.kind === 'standoff' && !sim.mission.won && p.alive ? sim.capitals[i] : null;
+        let at = null, far = Infinity; // the nearest of its hot guns, with none of them in view
+        if (cap?.anger >= WARNS[1]) for (const { flight } of cap.marks) {
+          const s = projectToScreen(flight.position, camera, width, height), d = flight.position.distanceToSquared(p.flight.position);
+          if (onScreen(s, width, height)) { at = null; break; }
+          if (d < far) [at, far] = [s, d];
+        }
+        const on = at !== null;
         arrow.style.display = on ? '' : 'none';
         if (on) edgeArrow(arrow, at, cx, cy);
       });

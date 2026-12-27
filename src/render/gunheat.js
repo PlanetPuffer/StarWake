@@ -4,11 +4,11 @@
 // soft light over every muzzle, which is what you see from across the gap and on Low, where nothing blooms.
 import * as THREE from 'three';
 
-/** GLSL for the hull: how hot a vertex of a battery gets (`vHeat`, hottest at the muzzle, its house hardly at all), and its light. */
+/** GLSL for the hull: how hot a vertex of a battery gets (`vHeat`, hottest at the muzzle, its house hardly at all: by `position`, before the gun is turned), and its light. */
 export const HEAT_POSITION = `vHeat = 0.0;
   if ( uHeat > 0.0 && aGun > 0.5 ) {
     int hot = int( aGun - 0.5 ) / 2;
-    float far = dot( transformed - uGunPivot[ hot ], uGunFwd[ hot ] ) / 70.0;
+    float far = dot( position - uGunPivot[ hot ], uGunFwd[ hot ] ) / 70.0;
     vHeat = uHeat * ( mod( aGun, 2.0 ) < 0.5 ? clamp( 0.25 + 0.85 * far, 0.0, 1.0 ) : clamp( 0.1 + 0.4 * far, 0.0, 0.3 ) );
   }`;
 export const HEAT_GLOW = 'totalEmissiveRadiance += vec3( 2.6, 0.42, 0.05 ) * smoothstep( 0.02, 0.6, vHeat ) + vec3( 1.6, 1.5, 0.7 ) * smoothstep( 0.55, 1.0, vHeat );';

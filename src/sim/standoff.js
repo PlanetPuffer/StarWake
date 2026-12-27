@@ -7,7 +7,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { hullPoint } from './boss.js';
 import { CAPITAL_KEEP, bodyClearance } from './bodyclear.js';
-import { layBroadside } from './broadside.js';
+import { LANE_TIME, layBroadside } from './broadside.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { STAR_HEAT_RANGE } from '../gen/scene.js';
 import { capitalHull } from './capital.js';
@@ -17,6 +17,7 @@ import { mainGuns } from './mainguns.js';
 import { objectiveSizing } from './objectives.js';
 import { createScatter } from './scatter.js';
 import { waveScale, wingOf } from './sectormix.js';
+import { SIDE_IDS } from './sides.js';
 import { LINES, WHO } from './standofflines.js';
 
 /** Hold this long (s) and it is won. */
@@ -141,21 +142,22 @@ export function createStandoff(sim, { lay, caps, emit, flee, spawn }) {
   const m = sim.mission, scatter = createScatter(sim, flee), said = new Set(), away = [];
   const queue = []; // the groups due and not yet in
   const roles = new Map(); // what each rogue is, by its id: a shot outlives who fired it
-  const say = (what, about = null) => {
+  /** `what` is said, once a fight: `about` the ship whose officer a line may be, `first` the side that speaks before the other, `after` (s) from now, each `apart` from the last. */
+  const say = (what, { about = null, first = null, after = 0, apart = 3.2 } = {}) => {
     if (said.has(what)) return;
     said.add(what);
-    LINES[what].forEach(({ who, says }, i) => {
+    LINES[what].toSorted((a, b) => (b.who === first) - (a.who === first)).forEach(({ who, says }, i) => {
       const side = who === 'ship' ? about.side : who;
-      away.push({ at: sim.time + 3.2 * i, ev: { type: 'callout', what: 'standoff', name: WHO[side], text: says, side, officer: side !== 'rogue', foe: side === 'rogue' } });
+      away.push({ at: sim.time + after + apart * i, ev: { type: 'callout', what: 'standoff', name: WHO[side], text: says, side, officer: side !== 'rogue', foe: side === 'rogue' } });
     });
   };
   caps.forEach((cap, i) => {
     armHull(cap);
-    Object.assign(cap, { holding: true, anger: 0, unhit: Infinity, warned: 0 });
+    Object.assign(cap, { holding: true, closed: true, anger: 0, unhit: Infinity, warned: 0 });
     cap.struck = (shot) => { if (shot.owner === 'enemy' && shot.side === 'rogue') hit(cap, shot.damage * (STINGS[roles.get(shot.source)] ?? 1)); };
-    // What the rogues go for: its great guns, the ones nearest the other ship first.
-    cap.marks = mainGuns(cap.plan).filter((g) => g.section < 2).map((g) => ({
-      alive: true, ship: cap, side: cap.side,
+    // Its great guns: what the rogues go for, those that bear on the other ship (`fore`). Their missiles follow one by its ship's id.
+    cap.marks = mainGuns(cap.plan).map((g) => ({
+      alive: true, id: cap.id, ship: cap, side: cap.side, fore: g.section < 2,
       flight: { position: hullPoint(cap, g.pivot.clone().addScaledVector(g.up, 8), new Vector3()), quaternion: cap.flight.quaternion, velocity: STILL, off: g.up.clone().setLength(0.7).applyQuaternion(cap.flight.quaternion).add(lay.out) },
     }));
     const way = forwardOf(lay.ships[i].quaternion, new Vector3());
@@ -167,12 +169,12 @@ export function createStandoff(sim, { lay, caps, emit, flee, spawn }) {
     if (m.done) return;
     cap.unhit = 0;
     cap.anger = Math.min(1, cap.anger + damage / (ANGER.temper * sim.difficulty.damage));
-    say('hit', cap);
+    say('hit', { about: cap });
     WARNS.forEach((share, i) => {
       if (cap.anger < share || cap.warned > i) return;
       cap.warned = i + 1;
       emit({ type: 'standoffWarn', id: cap.id, side: cap.side, share });
-      say(i ? 'most' : 'half', cap);
+      say(i ? 'most' : 'half', { about: cap });
     });
     if (cap.anger >= 1) lose(cap);
   }
@@ -182,7 +184,7 @@ export function createStandoff(sim, { lay, caps, emit, flee, spawn }) {
     for (const c of caps) c.anger = 1;
     fire(cap);
     emit({ type: 'standoffLost', id: cap.id, side: cap.side, design: cap.design });
-    say('lost');
+    say('lost', { first: other(cap).side, after: LANE_TIME }); // as the first shells leave, whoever they are fired at first
   }
   function win() {
     Object.assign(m, { done: true, won: true, saved: 1, left: 0 });
@@ -200,12 +202,12 @@ export function createStandoff(sim, { lay, caps, emit, flee, spawn }) {
   function send(g) {
     const cap = g.to === 'hot' ? angrier() : g.to === 'cool' ? other(angrier()) : caps[g.to], { sign } = SHIPS[caps.indexOf(cap)];
     const from = new Vector3().addScaledVector(lay.along, sign * g.back).addScaledVector(lay.out, g.flank).addScaledVector(UP, g.rise).normalize();
-    const mark = cap.marks[0].flight.position, came = spawn(g.role, g.count, mark.clone().addScaledVector(from, g.range), mark);
+    const fore = cap.marks.filter((g) => g.fore), mark = fore[0].flight.position, came = spawn(g.role, g.count, mark.clone().addScaledVector(from, g.range), mark);
     came.forEach((e, i) => {
       e.attacker = true;
       roles.set(e.id, e.role);
       if (g.hunt-- > 0) return;
-      e.raids = [...cap.marks].sort((a, b) => a.flight.position.distanceTo(e.flight.position) - b.flight.position.distanceTo(e.flight.position))[i % Math.min(3, cap.marks.length)];
+      e.raids = fore.toSorted((a, b) => a.flight.position.distanceTo(e.flight.position) - b.flight.position.distanceTo(e.flight.position))[i % Math.min(3, fore.length)];
     });
     g.count -= came.length;
     return came.length > 0;
@@ -223,14 +225,18 @@ export function createStandoff(sim, { lay, caps, emit, flee, spawn }) {
         }
         return;
       }
-      if (m.elapsed === 0) { say('arrive'); if (sim.ship.side === 'bloom') say('bloom'); }
+      if (m.elapsed === 0) {
+        const { side } = sim.ship;
+        say('arrive', { first: side, apart: SIDE_IDS.includes(side) ? 3.2 : 0 }); // your own navy's officer first; both at once to anyone else
+        if (side === 'bloom') say('bloom', { after: 3.2 });
+      }
       m.elapsed += dt;
       m.left = Math.max(0, HOLD_TIME - m.elapsed);
       for (const c of caps) if ((c.unhit += dt) > ANGER.after) c.anger = Math.max(0, c.anger - ANGER.cools * dt);
       if (m.left === 0) return void win();
       while (m.strikes[m.next]?.at <= m.elapsed) {
         const { groups } = m.strikes[m.next++];
-        queue.push(...groups.map((g) => ({ ...g })));
+        for (const g of groups) queue[g.role === 'frigate' ? 'unshift' : 'push']({ ...g }); // with the field full, the frigate is the next one in
         const at = new Set(groups.map((g) => (typeof g.to === 'number' ? caps[g.to] : null)));
         emit({ type: 'standoffStrike', index: m.next - 1, total: m.strikes.length, side: at.size === 1 ? [...at][0]?.side ?? null : null });
         say('strike');
