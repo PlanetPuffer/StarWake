@@ -8,11 +8,11 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..'), read = (path) => readFileSync(join(root, path), 'utf8');
 const tools = read('docs/tools.md'), claude = read('CLAUDE.md');
 /** Parts of tools, not run by themselves. */
-const PARTS = ['gamepage', 'snarepage', 'soundpage', 'tuned'];
+const PARTS = ['checkout', 'gamepage', 'snarepage', 'soundpage', 'tuned'];
 
 test('every tool in tests/tools is described', () => {
   const names = readdirSync(join(root, 'tests/tools')).filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4));
-  const missing = names.filter((n) => !PARTS.includes(n) && !new RegExp(`\\b${n}\\b`).test(tools + claude));
+  const missing = names.filter((n) => !PARTS.includes(n) && !new RegExp(`tests/tools/${n}\\.mjs|npm run (remote -- |film -- )?${n}\\b`).test(tools + claude));
   assert.deepEqual(missing, [], 'add these to docs/tools.md, beside the tools of their subject');
 });
 

@@ -1,6 +1,9 @@
-// The pure parts of scripts/check-pr.mjs, covered by tests/checkpr.test.js.
-import { basename, posix } from 'node:path';
-import { QUICK_SECONDS, isPerf, lengthOf } from './test-queue-lib.mjs';
+// The parts of scripts/check-pr.mjs that tests/checkpr.test.js covers.
+import { spawn } from 'node:child_process';
+import { existsSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join, posix } from 'node:path';
+import { HEAP, QUICK_SECONDS, isPerf, lengthOf, parseEvents } from './test-queue-lib.mjs';
 
 export const MAX_LINES = 40;
 const WIDTH = 200;
@@ -136,8 +139,42 @@ export async function runWithin(files, run, { slots, until, now = Date.now }) {
   return { results, left };
 }
 
+/** Run one test `file` of the checkout `tree`: its counts and failing tests, or `stopped` when it was still running after `seconds`. */
+export async function runTest(tree, file, seconds) {
+  const cwd = realpathSync(tree), env = { ...process.env }, script = (name) => new URL(name, import.meta.url).href; // (real: test-limit.mjs knows a file by the path node runs it by)
+  delete env.NODE_TEST_CONTEXT;
+  const note = join(tmpdir(), `starwake-check-${process.pid}-${file.replace(/\W/g, '_')}`);
+  env.STARWAKE_UNTIMED = JSON.stringify({ files: [join(cwd, file)], seconds, note });
+  const child = spawn(process.execPath, [HEAP, `--import=${script('test-limit.mjs')}`, '--test', `--test-reporter=${script('test-reporter.mjs')}`,
+    '--test-reporter-destination=stdout', file], { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] });
+  const chunks = [], code = await new Promise((ok, fail) => {
+    child.stdout.on('data', (d) => chunks.push(d));
+    child.once('error', fail).once('close', ok);
+  });
+  const stopped = existsSync(note);
+  rmSync(note, { force: true });
+  if (stopped) return { file, stopped };
+  const { counts, failures } = parseEvents(Buffer.concat(chunks).toString());
+  if (code !== 0 && !failures.length) failures.push({ name: `exited ${code} with no failing test reported` });
+  return { file, counts, failures };
+}
+
+/** The test `files` by their short names after `why`, in at most three lines of the report, how many more there are at the end; none for none. */
+export function named(why, files) {
+  const lines = files.length ? [`${why}: ${files.length}:`] : [];
+  for (const [i, f] of files.entries()) {
+    const name = basename(f, '.test.js'), more = ` and ${files.length - i} more`;
+    if (lines.at(-1).length + name.length + more.length + 4 > WIDTH) {
+      if (lines.length === 3) return [...lines.slice(0, 2), lines[2] + more];
+      lines.push('  ');
+    }
+    lines[lines.length - 1] += ` ${name}`;
+  }
+  return lines;
+}
+
 /** The warning when a PR of these changed `paths` carries the tests' times beside work of its own, else none: every branch that did clashed with the next. */
-export const timesCarried = (paths) => (paths.includes('scripts/test-times.json') && paths.some((p) => /^(src|tests)\//.test(p))
+export const timesCarried = (paths) => (paths.includes('scripts/test-times.json') && paths.some((p) => p !== 'scripts/test-times.json' && !/^(docs|changes)\//.test(p))
   ? ['TAKE IT OUT: scripts/test-times.json is refreshed by a PR of its own (git checkout origin/main -- scripts/test-times.json)'] : []);
 
 /** The PR body's "Not checked" section or list, or else the lines that say something was not checked or seen. */

@@ -5,15 +5,14 @@
 // PR says it did not check, the GitHub suite's result for the head, and whether the branch's worktree here holds commits not pushed. It changes nothing on GitHub. The tests run in
 // the PR's own worktree when that is at its head and clean, else in a temporary one (`npm ci`, removed afterwards).
 // `gh` runs as PlanetPuffer.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
-import { areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report, runWithin, timesCarried, unpushed } from './check-pr-lib.mjs';
-import { HEAP, parseEvents } from './test-queue-lib.mjs';
+import { areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed } from './check-pr-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SLOTS = 3, MINUTES = 2, LIMIT = 60; // the related tests: side by side, how long more are begun, and the seconds one may take
@@ -38,26 +37,6 @@ function checkout(head) {
     throw e;
   }
   return { tree, done };
-}
-
-/** Run one test `file` in `tree`: its counts and failing tests, or `stopped` when it was still running after LIMIT. */
-async function runTest(tree, file) {
-  const env = { ...process.env }, script = (name) => pathToFileURL(join(root, 'scripts', name)).href;
-  delete env.NODE_TEST_CONTEXT;
-  const note = join(tmpdir(), `starwake-check-${process.pid}-${file.replace(/\W/g, '_')}`);
-  env.STARWAKE_UNTIMED = JSON.stringify({ files: [join(tree, file)], seconds: LIMIT, note });
-  const child = spawn(process.execPath, [HEAP, `--import=${script('test-limit.mjs')}`, '--test', `--test-reporter=${script('test-reporter.mjs')}`,
-    '--test-reporter-destination=stdout', file], { cwd: tree, env, stdio: ['ignore', 'pipe', 'ignore'] });
-  const chunks = [], code = await new Promise((ok, fail) => {
-    child.stdout.on('data', (d) => chunks.push(d));
-    child.once('error', fail).once('close', ok);
-  });
-  const stopped = existsSync(note);
-  rmSync(note, { force: true });
-  if (stopped) return { file, stopped };
-  const { counts, failures } = parseEvents(Buffer.concat(chunks).toString());
-  if (code !== 0 && !failures.length) failures.push({ name: `${file} exited ${code}` });
-  return { file, counts, failures };
 }
 
 const n = process.argv[2];
@@ -110,9 +89,8 @@ try {
   const changedTests = [...status].filter(([p, s]) => s !== 'D' && isTest(p)).map(([p]) => p);
   const times = JSON.parse(readFileSync(join(tree, 'scripts/test-times.json'), 'utf8'));
   const { run, slow } = relatedTests(sources, changed, changedTests, times);
-  const { results, left } = await runWithin(run, (f) => runTest(tree, f), { slots: SLOTS, until: Date.now() + MINUTES * 60000 });
+  const { results, left } = await runWithin(run, (f) => runTest(tree, f, LIMIT), { slots: SLOTS, until: Date.now() + MINUTES * 60000 });
   const ran = results.filter((r) => !r.stopped), sum = (k) => ran.reduce((all, r) => all + r.counts[k], 0);
-  const named = (why, files) => (files.length ? [`${why}: ${list(files)}`] : []);
   related = [`ran ${ran.length} of ${run.length + slow.length} files: ${sum('pass')} pass, ${sum('fail')} fail of ${sum('tests')}`,
     ...ran.flatMap((r) => r.failures.map((f) => `FAIL ${r.file.slice(6)}: ${f.name}`)),
     ...named(`not run, ${MINUTES} minutes were up`, left),

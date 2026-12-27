@@ -204,7 +204,7 @@ export function suiteRun(runs, sha) {
 export const MEASURE_JOBS = 8;
 export const RUN_JOBS = 4;
 const MEASURE_WORKFLOW = '.github/workflows/measure.yml';
-/** The machines a measurement's `run` takes: what its title says (measure.yml's run-name; one by an older remote.mjs does not, and took 5), or its sets left. */
+/** The machines a measurement's `run` takes: what its title says (measure.yml's run-name; one by an older measure.yml does not, and took 5), or its sets left. */
 const machinesOf = (run, jobs) => {
   const most = Number(/ x(\d+)$/.exec(run.display_title)?.[1] ?? 5), sets = jobs.filter((j) => j.name.startsWith('set '));
   return sets.length ? Math.min(most, sets.filter((j) => j.status !== 'completed').length) : most;
