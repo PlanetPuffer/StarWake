@@ -1,7 +1,7 @@
 // What the build map of your base says (the home-planet design's §3), apart from the page: the places on the map, the one
 // panel for what is picked, the words, and which place an arrow key goes to. Pure; ui/basemap.js draws it.
 import { LOTS, SECTIONS, SPOTS, sideOf } from '../gen/baseplan.js';
-import { BASE_NAME, BEACON_SHIPS, BUILDINGS, ON_SALE, SCHOOL, WORKSHOP_OFF, YARD_EVERY, allowed, allowsAt, countOf, fixAll, keysOf, movesFor, placeOf, thingAt, tryAct, yardWork } from '../sim/base.js';
+import { BASE_NAME, BEACON_SHIPS, BUILDINGS, DEFENCES, MEDICAL, SCHOOL, SHIP_PRICES, WORKSHOP_OFF, YARD_EVERY, allowed, allowsAt, countOf, fixAll, keysOf, movesFor, placeOf, thingAt, tryAct, yardWork } from '../sim/base.js';
 import { GUNS } from '../sim/baseguns.js';
 import { STAND_HULL } from '../sim/basestands.js';
 import { SIDES } from '../sim/sides.js';
@@ -80,7 +80,6 @@ function nextLine(t) {
   if (level > 3) return '';
   if (t.id === 'wall') return `Level ${ROMAN[level]}: ${scoreText(WALL_HULL[level - 1])} hull.`;
   if (t.id === 'tower') return `Level ${ROMAN[level]}: ${scoreText(TOWER_HULL[level - 1])} hull.`;
-  if (!ON_SALE.includes(t.id)) return '';
   if (Object.hasOwn(BUILDINGS, t.id)) return `Level ${ROMAN[level]}: ${givesAt(t.id, level)}.`;
   return level === 2 ? 'Level II: a quarter more hull, 15% more fire.' : 'Level III: half more hull, 30% more fire.';
 }
@@ -110,7 +109,7 @@ function defencesLine(base) {
 /** What may be bought for the empty place `at`, of what is sold. */
 function offers(progress, at) {
   const kind = placeOf(at);
-  return ON_SALE.filter((id) => id !== 'wall' && id !== 'tower').flatMap((id) => {
+  return [...Object.keys(kind === 'lot' ? BUILDINGS : DEFENCES)].flatMap((id) => {
     const r = tryAct(progress.base, { do: 'buy', at, id }, progress.credits);
     if (r.why?.zone || r.why?.built || (kind === 'lot') !== Object.hasOwn(BUILDINGS, id)) return [];
     return [{ id, name: THINGS[id][0], hits: hitsOf(id), line: Object.hasOwn(BUILDINGS, id) ? `${THINGS[id][1]} Level I: ${givesAt(id, 1)}.` : THINGS[id][1], ...button(progress, { do: 'buy', at, id }, 'Buy') }];
@@ -167,7 +166,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
       const mark = button(progress, { do: 'mark', at: pick }, base.yard.next === pick ? 'Unmark' : 'Yard: mend next');
       if (mark.ok) out.buttons.push({ ...mark, price: '' }); // (what stops it stops Fix too, and that says so)
     }
-  } else if (t.level < 3 && (ON_SALE.includes(t.id))) {
+  } else if (t.level < 3) {
     out.buttons = [button(progress, { do: 'improve', at: pick }, 'Improve')];
     out.then = nextLine(t);
   } else if (t.level >= 3) out.then = 'At its best.';

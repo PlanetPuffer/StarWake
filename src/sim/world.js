@@ -512,6 +512,7 @@ const BOSS_FAR = 750;
 const BOSS_TRIES = 24;         // spots tried in the cone, then random directions, when one has no room
 const _bossUp = new Vector3();
 const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
+const STANDING = Object.freeze({ flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) }); // what one that sets out from the ground leaves
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
 const NO_BODIES = Object.freeze([]);
 const isCreature = (role) => ROLE_STATS[role].creature === true; // a creature palette, not a raider's; floats on a surface
@@ -2331,10 +2332,10 @@ export function createSim({
         e.ai.power = DROPSHIP_FIRE * sim.difficulty.damage;
         return theirs(Object.assign(e, { ofLanding: true }));
       },
-      ship(spec, at, to) { // one of the base's own: in its paint, the same whoever you fly for
-        const w = addWingman({ ...spec, paint: BASE_SHIP_PAINT }, at), f = w.flight;
+      ship(spec, at, to, stands = false) { // one of the base's own: in its paint, the same whoever you fly for; warping in, or standing there
+        const w = addWingman({ ...spec, paint: BASE_SHIP_PAINT }, at, stands ? { out: to.clone().sub(at), cap: STANDING } : null), f = w.flight;
         lookRotation(at, to, f.quaternion);
-        forwardOf(f.quaternion, f.velocity).multiplyScalar(w.params.maxSpeed);
+        forwardOf(f.quaternion, f.velocity).multiplyScalar(stands ? 0 : w.params.maxSpeed);
         return Object.assign(w, { ofBase: true, class: 'light' });
       },
       drawn: (kind) => ({ plan: planVehicle(looks, by, kind), paint: { ...VEHICLE_PAINTS[by] } }),
@@ -3999,13 +4000,13 @@ export function createSim({
     const kit = spec.kit ?? null, mate = spec.pilot ?? null;
     const look = createRng(spec.look).fork('ship'); // the plan's draws, then the livery's, as playerLook's
     const own = mate ? pilotShip(spec.look, spec.ship, kit, sim.ship.side, true) : null; // a mate's, as a rival's is built
-    const built = own?.plan ?? (spec.built ? planSideShip(look, spec.built.role, spec.built.side) : planShip(look, spec.ship, null, kit && kitLoadout(kit)));
+    const built = own?.plan ?? (spec.built ? planSideShip(look, spec.built.role, spec.built.side) : planShip(look, spec.ship, null, spec.loadout ?? (kit && kitLoadout(kit))));
     const fused = sim.ship.side === 'bloom' && !spec.ofBase; // the Bloom's wing is your ships, fused (the creature expansion, §5)
     const plan = fused ? overgrow(built, createRng(spec.look).fork('overgrowth')) : built;
     const palette = spec.paint ? { ...spec.paint } : own?.palette ?? wornPalette(look, sim.ship.side, true); // your side's paint, the ally colour's lights and rim
     const shield = kit ? statsFor(kit.shield, kit.level) : null;
     const armour = mate ? mateArmour(mate.armour ?? 1) : 1; // what you have put into a mate's (see squadron.js)
-    const dmg = createDamageable(wingHull(mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : 1, shield, armour, spec.ofBase ? wingRefit(null) : undefined));
+    const dmg = createDamageable(wingHull(mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : spec.tough ?? 1, shield, armour, spec.ofBase ? wingRefit(null) : undefined));
     if (fused) fuse(dmg); // flesh over its hull, no shield, its toughness kept (see fusion.js); then what it carried
     if (spec.hull !== undefined) {
       dmg.hull = Math.min(spec.hull, dmg.hullMax);
@@ -11895,7 +11896,7 @@ export function createSim({
     const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt * (e.ai?.haste ?? 1), e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
-      if (arriving(w)) return holdCourse(w);
+      if (arriving(w) || w.led) return holdCourse(w); // (led: one of the base's ships, on its way to its strip or from it)
       if (w.stun > 0) return STUNNED; // limp, a rider on it (see take)
       if (w.lift) return liftControls(w);
       if (w.dock) return dockControls(w, sim);
@@ -11934,6 +11935,7 @@ export function createSim({
       keepInside(e, dt);
     });
     sim.wing.forEach((w, i) => {
+      if (w.led) return sim.baseFight.ships.lead(w, dt);
       (terrain ? stepAtmosphere : stepFlight)(w.flight, wingmenControls[i], w.params, dt);
       w.flight.boost = w.params.boostMax; // a wingman's boost never runs out, so it can always catch up
       pull(w, dt);

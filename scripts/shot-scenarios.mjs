@@ -5225,6 +5225,17 @@ export const SCENARIOS = {
       ];
     },
   },
+  baseships: {
+    describe: "Cairn's own ships",
+    steps: ({ side }) => {
+      const hidden = (yes) => ({ call: `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id).style.display = ${yes ? "'none'" : "''"}; return 'ok'; })()` });
+      const seen = (state, from, say) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot: `${from}-${state}`, say }];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, hidden(true),
+        ...seen('full', 'pads', 'pads'), ...seen('full', 'hangar', 'hangar'), ...seen('full', 'wide', 'wide'), ...seen('shipsburnt', 'pads', 'burnt'),
+      ];
+    },
+  },
   baseworks: {
     describe: "Cairn's Builders' yard, Gunnery school and Beacon and the tower's armour, for the owner (--gpu --fonts --sheet): each at its three levels close and from the seat, the Beacon's ships, what the yard mends in scaffolding, and the four in the shop",
     sheet: { columns: 3, kb: 1150 },
