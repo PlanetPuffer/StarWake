@@ -67,6 +67,8 @@ export function overCairn(state = 'full') {
   for (let t = 0; sw.takeoff?.phase !== 'air'; t++) { if (t > 60) throw new Error('never took off'); sw.advance(0.5); }
   taken();
 }
+/** `seconds` later for what only the view moves: Cairn's traffic, birds and water. */
+export const later = (seconds) => sw.view.frame(seconds, 1, f.quaternion);
 /** Boss `role` (maelstrom, stormfort, ghost, ...) ahead of you in space. */
 export function boss(role, { n = 12, ahead = 400, ...changes } = {}) {
   sector(n, { boss: role, ...changes });

@@ -65,7 +65,7 @@ there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" doc
 - *how hard, how long*: `clears`, `closecalls`, `squadmix`, `incursion`, `killtime`, `pieces`, `partkill`, `aceduel`, `duelfight`, `flightfight`, `wingshare`, `wingfire`, `aid`, `callhome`, `escorts`
 - *bosses*: `bossfights`, `fightsectors`, `ghostjumps`, `bossflight`, `bossquarry`, `swarmfight`, `stormfight`, `organfight`, `organways`, `picks`
 - *capitals and fleet battles*: `raid`, `raidband`, `finisher`, `fleetwar`, `improvedwins`, `crescentfight`, `readfight`, `coverlanded`, `battleparts`, `wreckcount`, `capitalclear`
-- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `basepace`, `nightfoes`, `planetload`, `walkerfight`
+- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `basepace`, `nightfoes`, `planetload`, `walkerfight`, `cairntraffic`
 - *guns, gear and ships*: `primaries`, `scatter`, `ricochet`, `missiles`, `mines`, `bloomgear`, `sideships`, `nightjar`, `switchblade`, `broodfeed`, `regrowth`, `broodmargins`
 - *events and flying*: `spaceevents`, `snarefight`, `wreckflight`, `starheat`
 - *story, radio, words*: `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`

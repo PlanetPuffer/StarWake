@@ -160,6 +160,9 @@ whole. Each tool's own header says more.
   costs the page's own code here and there, in processor instructions (which other programs hardly move) and matrices worked
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
   `--software --size 480x270 --ratio 1`, for the time).
+- `node tests/tools/cairntraffic.mjs [--states start,full] [--fit n] [--trails out.svg --at 0,250,640]`: the traffic over your base as it is laid
+  (`render/base/traffic.js`): how long each way takes, how many are in the air, rows at even gaps, what laying it costs; `--fit` finds when each craft
+  should begin; `--trails` draws every way over a minute from above. Run it after adding a craft or changing a way.
 - `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n]`: how long a planet takes to load in
   two builds, landing on the same planets in turn, by the landmark met, for a change to what a planet is made of (see that file).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]

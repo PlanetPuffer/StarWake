@@ -71,7 +71,7 @@ export function cutter(c) {
 /** A hauler, 21 long: a straw spine on four tall legs that stand over the crate it carries, a cab at its bow, a great fan at each corner. */
 export function hauler(c) {
   const { s } = c, { flat, coat } = TRADES[1];
-  s.box([2.6, 2, 17], [0, 5.2, -1], coat, { cut: 0.7, cap: flat }); s.box([5.6, 0.7, 8.6], [0, 4.6, 0], P.steel, { cut: 0.6 });
+  s.box([2.6, 2, 17], [0, 5.2, -1], coat, { cut: 0.7, cap: flat }); s.box([5.6, 0.7, 11.6], [0, 4.6, 0], P.steel, { cut: 0.6 });
   s.hull([[6.6, 1.5, 1.5, 0, 5.6], [8.4, 1.9, 1.7, 0, 5.4], [10.4, 1.1, 0.9, 0, 5]], (z, j) => (z > 8 && j > 0 && j < 6 ? GLASS : j === 3 ? flat : CREAM), { ends: [P.dark, GLASS] });
   s.box([3.4, 2.2, 3.4], [0, 5.4, -8.6], P.edge, { cut: 0.8, cap: flat }); s.box([0.4, 2.4, 2.2], [0, 7.4, -9.2], flat, { top: [1, 0.6], shift: [0, -0.5] });
   for (const e of [-1, 1]) for (const z of [-5.6, 5.6]) {
