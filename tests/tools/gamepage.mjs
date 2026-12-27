@@ -462,7 +462,7 @@ export const SCENES = {
       pos.x -= normal.z * 25; pos.z += normal.x * 25;
       s.lit = true; s.gate = { pos, normal, radius: 30, hole: false };
       s.drainEvents = () => { s.drainEvents = drain; return [{ type: 'gateOpen', pos, hole: false }, ...drain.call(s)]; };
-      const at = f.position.clone(), to = at.clone().add(on); ${LIGHTS} ${FACE('at', 'to')} }`,
+      const at = f.position.clone(), to = at.clone().add(on); for (let n = 0; n < 5; n++) ${FACE('at', 'to')} }`, // held there till it has fired
   cruisers: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(20); // a battle's two cruisers whole and in their places, both and both capitals in view, from the middle and above
     { const [a, b] = sw.sim.capitals.map((c) => c.flight.position), mid = a.clone().lerp(b, 0.5), off = b.clone().sub(a).normalize().cross({ x: 0, y: 1, z: 0 }).multiplyScalar(1150);
       ${FACE('mid.clone().add(off).add({ x: 0, y: 330, z: 0 })', 'mid.clone().add({ x: 0, y: 160, z: 0 })')} }`,
