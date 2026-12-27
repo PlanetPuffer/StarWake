@@ -6,6 +6,13 @@ import { KIND, SECTION, TAU, createSoup, paint } from '../../../src/render/base/
 import { hash } from '../../../src/render/base/parts.js';
 import { createShade } from '../../../src/render/base/shade.js';
 
+/** A soup whose boxes, where they stand clear of the ground, have an underside too. */
+function closedSoup() {
+  const s = createSoup(), { box } = s;
+  s.box = ([w, h, l], [x, y, z], p, o = {}) => { box([w, h, l], [x, y, z], p, o); if (y < 0.6) return; const a = w / 2, b = l / 2, c = Math.min(o.cut ?? 0, a * 0.9, b * 0.9); s.fan((c ? [[a, -b + c], [a - c, -b], [-a + c, -b], [-a, -b + c], [-a, b - c], [-a + c, b], [a - c, b], [a, b - c]] : [[a, -b], [-a, -b], [-a, b], [a, b]]).map(([u, v]) => [x + u, y, z + v]), p); };
+  return s;
+}
+const both = (c, at, yaw, draw, size = 1) => c.s.stand(at, yaw, () => c.glow.stand(at, yaw, draw, size), size);
 const mix = (a, b, t) => a + (b - a) * t, lamp = (r, g, b) => [r, g, b, KIND.light], pick = (list, k) => list[Math.floor(k * list.length) % list.length];
 const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b); return mix(mix(hash(i, j), hash(i + 1, j), p), mix(hash(i, j + 1), hash(i + 1, j + 1), p), q); };
 const PAINTS = {
@@ -16,8 +23,8 @@ const PAINTS = {
     mark: paint(0xe2601a, 'plate', 1.15), rim: lamp(2.5, 0.95, 0.24), room: paint(0xffa048, 'room'), glow: lamp(2.2, 1.0, 0.36), small: lamp(1.5, 0.95, 0.5), rock: paint(0xb5653f, 'rock'), scree: paint(0x9a5b3a, 'rock'), glass: paint(0xff9a4a, 'room', 0.7),
   },
   compact: {
-    wall: paint(0xdfe3e6, 'plate', 1.1), hull: paint(0xaab4bf, 'plate'), trim: paint(0xf6f8fa, 'plate', 1.15), dark: paint(0x3a4450, 'fine'), black: paint(0x161b22), steel: paint(0x8b98a6, 'fine'), windows: paint(0xe4e8ea, 'windows', 1.08), dusk: paint(0xa9b5c1, 'windows'),
-    flank: [paint(0xe9ebea, 'windows', 1.08), paint(0xd4dade, 'windows'), paint(0xe2dccf, 'windows'), paint(0xbfc9d2, 'windows')], shell: [paint(0xe9ebea, 'plate', 1.08), paint(0xd4dade, 'plate'), paint(0xe2dccf, 'plate'), paint(0xbfc9d2, 'plate')],
+    wall: paint(0xd6d8d6, 'plate'), hull: paint(0xaab4bf, 'plate'), trim: paint(0xf2f3f2, 'plate'), dark: paint(0x3a4450, 'fine'), black: paint(0x161b22), steel: paint(0x8b98a6, 'fine'), windows: paint(0xe4e8ea, 'windows', 1.08), dusk: paint(0xa9b5c1, 'windows'),
+    flank: [paint(0xe9ebea, 'windows', 1.08), paint(0xd4dade, 'windows'), paint(0xe2dccf, 'windows'), paint(0xbfc9d2, 'windows')], shell: [paint(0xe4e4df, 'plate'), paint(0xc3ccd4, 'plate'), paint(0xd9ccb4, 'plate'), paint(0xa3b1bf, 'plate')],
     roofs: [paint(0x8d99a5, 'fine'), paint(0xb9bfc3, 'fine'), paint(0xa79c8b, 'fine'), paint(0x74818e, 'fine')], street: paint(0xc2bdb2, 'deck'), yard: paint(0xaeaaa1, 'deck'), stone: paint(0xd2ccbf, 'deck'), face: paint(0xd8d6cf, 'plate'),
     mark: paint(0x1f66d0, 'plate', 1.15), rim: lamp(0.4, 1.1, 2.6), room: paint(0xa9d4ff, 'room'), glow: lamp(0.6, 1.2, 2.2), small: lamp(1.3, 1.25, 1.1), rock: paint(0xc08a5e, 'rock'), scree: paint(0xa97a54, 'rock'), glass: paint(0x7fbcff, 'room', 0.7),
   },
@@ -30,13 +37,13 @@ export const PLANS = {
     wall: [[-318, 44], [-214, -14], [-118, 22], [-36, -4], [64, 12], [134, 12], [220, -16], [318, 40]], gate: 5, big: [1, 3, 6], breach: 2,
     terraces: [[14, [[-262, 104], [-196, 74], [-122, 82], [-70, 64], [-14, 74], [44, 62], [92, 80], [168, 62], [228, 84], [266, 116]]], [34, [[-222, 170], [-168, 134], [-112, 142], [-78, 116], [-18, 130], [36, 114], [84, 136], [150, 126], [210, 160]]], [58, [[-104, 226], [-86, 190], [-46, 176], [-12, 188], [34, 174], [76, 192], [94, 224]]]], back: 330,
     streets: [[[99, 8], [92, 50], [48, 82], [64, 112], [34, 138], [0, 158], [-4, 194]], [[92, 50], [16, 44], [-90, 50], [-176, 46], [-236, 74]], [[92, 50], [160, 42], [232, 62]], [[64, 112], [112, 122], [190, 122], [236, 136]], [[48, 82], [-20, 96], [-90, 102], [-150, 112], [-232, 134]], [[0, 158], [-92, 160], [-170, 176]], [[0, 158], [72, 156], [142, 160], [196, 196]], [[-150, 112], [-128, 140], [-138, 200]]],
-    hall: [-6, 238], works: [-150, 208], barracks: [170, 92], fuel: [-206, 104], square: [6, 86, 15], pad: [158, 194, 24], depot: [-84, 88], mast: [108, 228], generator: [40, 372], towers: [[-150, 58, 40], [22, 56, 34], [246, 70, 44], [-210, 190, 30], [196, 238, 34, 'battery']],
+    hall: [-6, 238], works: [-150, 208], barracks: [170, 92], fuel: [-206, 104], square: [6, 86, 15], pad: [158, 194, 24], depot: [-84, 88], mast: [108, 228], generator: [-262, 262], towers: [[-150, 58, 40], [22, 56, 34], [246, 70, 44], [-210, 190, 30], [196, 238, 34, 'battery']],
   },
   compact: {
     wall: [[-318, 60], [-232, 4], [-140, 12], [-72, 12], [16, -20], [112, 10], [212, -10], [318, 52]], gate: 3, big: [1, 4, 6], breach: 5,
     terraces: [[10, [[-240, 128], [-190, 88], [-130, 66], [-66, 58], [0, 66], [66, 56], [132, 62], [196, 84], [240, 126]]], [27, [[-190, 186], [-160, 158], [-112, 120], [-56, 106], [8, 118], [64, 112], [92, 140], [124, 172], [192, 196]]], [46, [[-122, 232], [-98, 196], [-58, 168], [-8, 158], [40, 164], [70, 188], [84, 226]]], [62, [[-54, 246], [-42, 216], [-10, 200], [28, 208], [50, 244]]]], back: 336,
     streets: [[[-106, 6], [-100, 48], [-54, 78], [-66, 110], [-24, 134], [-30, 160], [-6, 182], [-2, 206]], [[-100, 48], [-180, 56], [-236, 98]], [[-100, 48], [-10, 44], [84, 38], [170, 54], [232, 92]], [[-54, 78], [22, 92], [92, 98], [104, 130], [150, 164], [206, 176]], [[-66, 110], [-122, 102], [-170, 146], [-176, 190]], [[-30, 160], [-86, 150], [-138, 184]], [[-24, 134], [50, 138], [92, 172]]],
-    hall: [-2, 246], works: [142, 230], barracks: [156, 110], fuel: [-192, 124], square: [-6, 86, 13], pad: [-150, 214, 24], depot: [54, 78], mast: [-92, 234], generator: [-30, 372], towers: [[-178, 58, 44], [62, 40, 40], [236, 66, 52], [-206, 214, 36], [92, 258, 40, 'battery']],
+    hall: [-2, 246], works: [142, 230], barracks: [156, 110], fuel: [-192, 124], square: [-6, 86, 13], pad: [-150, 214, 24], depot: [54, 78], mast: [-92, 234], generator: [264, 262], towers: [[-178, 58, 44], [62, 40, 40], [236, 66, 52], [-206, 214, 36], [92, 258, 40, 'battery']],
   },
 };
 const inside = (pts, x, z) => { let on = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [a, b] = pts[i], [c, d] = pts[j]; if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) on = !on; } return on; };
@@ -58,7 +65,8 @@ function cliffs(c, side, Q) {
   for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < rows[i].length - 1; j++) s.quad(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1], j > 5 || j % 2 ? Q.scree : Q.rock);
 }
 function terraces(c, side, Q) {
-  const { s } = c, plan = PLANS[side]; let low = 0;
+  const { s } = c, plan = PLANS[side], yard = [...plan.wall.slice(1, -1).map(([x, z]) => [x, z + 5]), [272, 60], [262, 150], [-262, 150], [-272, 60]]; let low = 0;
+  for (const f of THREE.ShapeUtils.triangulateShape(yard.map(([x, z]) => new THREE.Vector2(x, z)), [])) s.tri(...f.map((k) => [yard[k][0], 1.8, yard[k][1]]), Q.yard);
   for (const [n, t] of plan.terraces.entries()) {
     const [y, front] = t, all = shut(plan, t), top = all.map(([x, z]) => new THREE.Vector2(x, z));
     for (const f of THREE.ShapeUtils.triangulateShape(top, [])) s.tri(...f.map((k) => [all[k][0], y, all[k][1]]), n === plan.terraces.length - 1 ? Q.stone : Q.yard);
@@ -69,7 +77,7 @@ function terraces(c, side, Q) {
   }
   for (const [n, road] of plan.streets.entries()) for (let i = 1; i < road.length; i++) { // streets, climbing where a terrace steps
     const [a, b] = road[i - 1], [d, e] = road[i], long = Math.hypot(d - a, e - b), nx = (e - b) / long, nz = -(d - a) / long, w = n ? 5 : 7.5, steps = Math.max(2, Math.round(long / 5)), row = [];
-    for (let k = 0; k <= steps; k++) { const t = k / steps, x = mix(a, d, t), z = mix(b, e, t); let y = 0; for (let q = -3; q <= 3; q++) y += townHigh(side, x + (nz * -1) * q * 2.6, z + nx * q * 2.6) / 7; row.push([x, y + 0.35 + n * 0.02, z]); }
+    for (let k = 0; k <= steps; k++) { const t = k / steps, x = mix(a, d, t), z = mix(b, e, t); let y = 0; for (let q = -3; q <= 3; q++) y += townHigh(side, x + (nz * -1) * q * 2.6, z + nx * q * 2.6) / 7; row.push([x, Math.max(1.8, y) + 0.35 + n * 0.02, z]); }
     for (let k = 0; k < steps; k++) { const [p, q] = [row[k], row[k + 1]], at = (r, o, down = 0) => [r[0] + nx * o, r[1] - down, r[2] + nz * o]; s.quad(at(p, -w), at(p, w), at(q, w), at(q, -w), Q.street); for (const o of [-w, w]) s.quad(at(p, o), at(q, o), at(q, o, 9), at(p, o, 9), Q.face); }
   }
 }
@@ -84,26 +92,28 @@ function stretch(c, side, Q, i, down) {
   const skins = heg ? [Q.stone, Q.trim, Q.wall, Q.dusk, Q.hull, Q.trim, Q.wall, Q.trim, Q.steel, Q.street, Q.wall, Q.street, Q.stone] : [Q.stone, Q.wall, Q.wall, Q.wall, Q.dusk, Q.trim, Q.trim, Q.trim, Q.steel, Q.street, Q.wall, Q.stone];
   s.sweep(at, line, skins, { steps: Math.round(long / 12), ends: Q.dark });
   const n = Math.round(long / 15), step = long / n;
-  for (let k = 0; k < n; k++) { const q = at((k + 0.5) / n); s.stand([q.x, 0, q.z], yaw, () => {
-    if (heg) { s.box([4.4, 31, 8], [-step / 2, -9, 9.8], k % 2 ? Q.wall : Q.hull, { top: [0.74, 0.42], shift: [0, -1.6], cut: 0.8 }); s.box([step - 6.4, 10.4, 2], [0, 3.6, 12], k % 3 ? Q.wall : Q.hull, { cut: 1, top: [0.95, 0.6], shift: [0, -2.4] }); s.box([5.6, 3.4, 3.6], [0, 26.2, 7.4], Q.trim, { top: [0.9, 0.5], shift: [0, -0.8], cut: 0.3 }); }
+  for (let k = 0; k < n; k++) { const q = at((k + 0.5) / n); both(c, [q.x, 0, q.z], yaw, () => {
+    if (heg) { s.box([4.4, 31, 8], [-step / 2, -9, 9.8], k % 2 ? Q.wall : Q.hull, { top: [0.74, 0.42], shift: [0, -1.6], cut: 0.8 }); s.box([step - 6.4, 10.4, 2], [0, 3.6, 12], k % 3 ? Q.wall : Q.hull, { cut: 1, top: [0.95, 0.6], shift: [0, -2.4] }); if (hash(i * 7 + k, 41) > 0.2) s.box([5.6, 3.4, 3.6], [0, 26.2, 7.4], Q.trim, { top: [0.9, 0.5], shift: [0, -0.8], cut: 0.3 }); }
     else { s.box([1.7, 32, 5], [-step / 2, -6, 10.4], Q.trim, { top: [0.7, 0.4], shift: [0, -2.6], cut: 0.4 }); s.box([7, 2.8, 2.4], [0, 29.4, 7.2], Q.trim, { top: [0.86, 0.5], cut: 0.4 }); s.box([3, 9, 0.8], [0, 9, 9.7], Q.dark, { top: [0.7, 1], shift: [0, -0.6] }); }
     if (k % 3 === 1) { s.box([4.4, 3, 4], [1.4, 23, -2.6], Q.steel, { cut: 0.5 }); }
     if (k % 2) glow.box([2.6, 0.7, 0.4], [0, heg ? 15.4 : 17.6, heg ? 8.8 : 8.6], Q.small);
   }); }
+  for (let k = 0; k < 3; k++) { const q = at(hash(k, i + 90)); if (hash(k, i + 95) > 0.35) c.burns.push([q.x + nx * 11, 4 + 20 * hash(k, i + 91), q.z + nz * 11, 8 + 9 * hash(k, i + 92)]); } // hit before, and still standing
   if (!down) return;
-  // Broken open near its middle: a torn gap, stumps, and what it was made of lying down both sides.
-  const m = at(0.52), gap = 17;
-  const cut = (x, z) => { const t = (x - m.x) * dx + (z - m.z) * dz, r = Math.abs(t + 5 * (noise(z * 0.2, 3) - 0.5)); return r > gap + 13 ? 60 : 1 + 32 * Math.max(0, (r - gap * 0.6) / 18) ** 0.9 + 9 * (noise(x * 0.24, z * 0.24) - 0.5) * (r > 10 ? 1 : 0.3); };
+  // Down: a gap six tanks wide, stumps at its ends, and what it was made of lying in a ramp to both sides.
+  const m = at(0.44), gap = 30;
+  const cut = (x, z) => { const t = (x - m.x) * dx + (z - m.z) * dz, r = Math.abs(t + 6 * (noise(z * 0.2, 3) - 0.5)); return r > gap + 17 ? 60 : 1.5 + 30 * Math.max(0, (r - gap * 0.66) / 24) ** 1.2 + 9 * (noise(x * 0.24, z * 0.24) - 0.5) * (r > 16 ? 1 : 0.4); };
   s.wreck(from, cut); glow.wreck(lit, (x, z) => cut(x, z) - 6);
-  for (let k = 0; k < 17; k++) { const t = (hash(k, 31) - 0.5) * 2, o = (hash(k, 32) - 0.42) * 50; rubble(c, Q, [m.x + dx * t * 24 + nx * o, -1, m.z + dz * t * 27 + nz * o], 5 + 7 * hash(k, 33), (4 + 8 * hash(k, 34)) * (1 - Math.abs(o) / 44), k + 60); }
-  c.burns.push([m.x, 8, m.z, 38], [m.x - dx * 26, 18, m.z - dz * 26, 18], [m.x + dx * 26, 18, m.z + dz * 26, 18]); c.fires.push([m.x + dx * 17, 7, m.z + dz * 17, 9], [m.x - dx * 20 - nx * 14, 3, m.z - dz * 20 - nz * 14, 7]); c.smoke.push([m.x + dx * 14, 6, m.z + dz * 14, 1.2]);
+  for (let k = 0; k < 34; k++) { const t = (hash(k, 31) - 0.5) * 2, o = (hash(k, 32) - 0.4) * 66; if (Math.abs(t) < 0.24 && k % 3) continue; rubble(c, Q, [m.x + dx * t * 36 + nx * o, 0.4, m.z + dz * t * 36 + nz * o], 5 + 9 * hash(k, 33), (4 + 11 * hash(k, 34) * Math.abs(t)) * (1 - Math.abs(o) / 60), k + 60); }
+  c.burns.push([m.x, 8, m.z, 48], [m.x - dx * 44, 20, m.z - dz * 44, 26], [m.x + dx * 44, 20, m.z + dz * 44, 26]); c.fires.push([m.x + dx * 17, 7, m.z + dz * 17, 9], [m.x - dx * 20 - nx * 14, 3, m.z - dz * 20 - nz * 14, 7]); c.smoke.push([m.x + dx * 38, 8, m.z + dz * 38 + 8, 1.7], [m.x - dx * 40, 8, m.z - dz * 40, 1.1]);
 }
 /** A bastion on corner `i`: a great one carries a flak gun, a small one a field gun. */
-function bastion(c, side, Q, i) {
-  const { s, glow } = c, { wall, big } = PLANS[side], heg = side === 'hegemony', [x, z] = wall[i], great = big.includes(i), k = great ? 1.28 : 0.86, seg = heg ? 8 : 20, turn = heg ? Math.PI / 8 : 0;
+function bastion(c, side, Q, i, down = false) {
+  const { s, glow } = c, { wall, big } = PLANS[side], heg = side === 'hegemony', [x, z] = wall[i], great = big.includes(i), k = great ? 1.28 : 0.86, from = c.s.mark(), lit = c.glow.mark(), seg = heg ? 8 : 20, turn = heg ? Math.PI / 8 : 0;
   const line = (heg ? [[25, -16], [21, 3], [19.4, 4.6], [16.6, 18], [16.6, 21], [19.4, 23.6], [19.4, 30], [17.6, 33], [15.4, 33], [15, 29.4], [0.01, 29.4]] : [[24, -16], [18.6, 4], [16, 14], [14.8, 25], [14.8, 28], [17.4, 31], [17.8, 34], [16, 35.6], [14.6, 35.6], [14.2, 32], [0.01, 32]]).map(([r, y]) => [r * k, y + (great ? 7 : 0)]);
   s.lathe([x, 0, z], line, heg ? [Q.stone, Q.trim, Q.wall, Q.dusk, Q.hull, Q.wall, Q.trim, Q.steel, Q.dark, Q.street] : [Q.stone, Q.wall, Q.wall, Q.dusk, Q.trim, Q.trim, Q.trim, Q.steel, Q.steel, Q.street], { seg, turn });
-  const n = heg ? 8 : 10; for (let q = 0; q < n; q++) s.stand([x, 0, z], ((q + (heg ? 0.5 : 0)) / n) * TAU, () => { if (heg) { s.box([5.4, 34, 6], [0, -10, 19.4 * k], q % 2 ? Q.hull : Q.trim, { top: [0.7, 0.4], shift: [0, -2.4], cut: 0.8 }); if (q % 2) glow.box([4.4, 1, 0.5], [0, 21.4 + (great ? 7 : 0), 17.6 * k], Q.small); } else { s.box([1.6, 34 + (great ? 6 : 0), 5], [0, -4, 16.6 * k], Q.trim, { top: [0.6, 0.4], shift: [0, -1.6] }); glow.box([3, 0.7, 0.5], [3.4 * k, 26.4 + (great ? 7 : 0), 14 * k], Q.small); } });
+  const n = heg ? 8 : 10; for (let q = 0; q < n; q++) both(c, [x, 0, z], ((q + (heg ? 0.5 : 0)) / n) * TAU, () => { if (heg) { s.box([5.4, 34, 6], [0, -10, 19.4 * k], q % 2 ? Q.hull : Q.trim, { top: [0.7, 0.4], shift: [0, -2.4], cut: 0.8 }); if (q % 2) glow.box([4.4, 1, 0.5], [0, 21.4 + (great ? 7 : 0), 17.6 * k], Q.small); } else { s.box([1.6, 34 + (great ? 6 : 0), 5], [0, -4, 16.6 * k], Q.trim, { top: [0.6, 0.4], shift: [0, -1.6] }); glow.box([3, 0.7, 0.5], [3.4 * k, 26.4 + (great ? 7 : 0), 14 * k], Q.small); } });
+  if (down) { const cut = (a, b) => 5 + 25 * Math.max(0, Math.min(1, 0.5 - (a - x) / 30)) + 12 * (noise(a * 0.2, b * 0.2) - 0.5); s.wreck(from, cut); glow.wreck(lit, (a, b) => cut(a, b) - 5); for (let q = 0; q < 6; q++) rubble(c, Q, [x + 22 * (hash(q, 3) - 0.3), 0.4, z - 24 * hash(q, 4)], 6 + 6 * hash(q, 5), 4 + 5 * hash(q, 6), q + 20); c.burns.push([x, 18, z, 34]); return; }
   const top = (heg ? 29.4 : 32) + (great ? 7 : 0); c.guns.push({ id: great ? 'flak' : 'fieldgun', at: [x, top, z], yaw: Math.atan2(x * 0.3, -300), size: great ? 3.4 : 2.7 });
 }
 /** The gatehouse: two towers leaning over the way, a bridge of guns between, its doors, a ramp and a forework. */
@@ -115,20 +125,20 @@ function gatehouse(c, side, Q, open) {
       const X = k * (way + (half - way) / 2), w = half - way + 1;
       if (heg) {
         s.box([w + 4, 24, 46], [X, -10, 2], Q.hull, { top: [0.9, 0.86], cut: 5 }); s.box([w, 40, 40], [X, 10, 1], Q.wall, { top: [0.76, 0.62], cut: 5, shift: [k * -1.5, 1] }); s.box([w * 0.86, 7, 27], [X - k * 1.5, 49, 2], Q.dusk, { cut: 4 }); s.box([w * 0.98, 4, 31], [X - k * 1.5, 55.4, 2], Q.trim, { top: [0.86, 0.86], cut: 4, cap: Q.dark });
-        s.box([4, 44, 9], [k * (way + 1.4), 0, 20], Q.trim, { top: [0.8, 0.5], shift: [0, -4], cut: 0.8 }); s.box([w * 0.5, 22, 3], [X, 16, 20.4], Q.mark, { top: [0.72, 0.6], shift: [0, -5], cut: 1.4 }); s.box([3.4, 16, 6], [X + k * 1.4, 58, -4], Q.hull, { top: [0.4, 0.7], shift: [k * 2, 3] });
+        s.box([4, 44, 9], [k * (way + 1.4), 0, 20], Q.trim, { top: [0.8, 0.5], shift: [0, -4], cut: 0.8 }); s.box([w * 0.5, 22, 3], [X, 16, 20.4], Q.hull, { top: [0.72, 0.6], shift: [0, -5], cut: 1.4 }); s.box([3.4, 16, 6], [X + k * 1.4, 58, -4], Q.hull, { top: [0.4, 0.7], shift: [k * 2, 3] });
         for (const y of [18, 28]) glow.box([0.7, 5, 0.7], [k * (way - 0.4), y - 10, 22], Q.glow);
       } else {
-        s.stand([X, -12, 4], 0, () => sail(s, { w: w * 1.1, l: 62, h: 86, top: [0.42, 0.5], shift: [-k * 5, -9], slant: 26, skins: [[0.3, Q.wall], [0.34, Q.dark], [0.5, Q.wall], [0.53, Q.dark], [0.7, Q.wall], [0.76, Q.mark], [1, Q.trim]], lid: Q.steel }));
-        s.stand([k * (half + 1), -10, -4], 0, () => sail(s, { w: w * 0.7, l: 44, h: 58, top: [0.5, 0.5], shift: [-k * 3, -6], slant: 16, skins: [[0.5, Q.wall], [0.55, Q.dark], [0.9, Q.wall], [1, Q.trim]], lid: Q.steel }));
+        s.stand([X, -12, 2], 0, () => sail(s, { w: w * 1.14, l: 50, h: 76, top: [0.78, 0.7], shift: [-k * 1.5, -4], slant: 9, skins: [[0.3, Q.wall], [0.34, Q.dark], [0.5, Q.wall], [0.53, Q.dark], [1, Q.trim]], lid: Q.steel }));
+        s.stand([k * (half + 1), -10, -4], 0, () => sail(s, { w: w * 0.7, l: 40, h: 50, top: [0.8, 0.74], shift: [-k * 1, -3], slant: 6, skins: [[0.5, Q.wall], [0.55, Q.dark], [0.9, Q.wall], [1, Q.trim]], lid: Q.steel }));
         s.box([2.4, 34, 24], [k * (way + 1.4), 0, 4], Q.trim, { top: [0.8, 0.4], shift: [0, -4], cut: 0.6 }); glow.box([0.8, 14, 0.8], [k * (way - 0.2), 6, 17], Q.glow);
       }
-      if (!open) { s.box([way + 0.4, 21, 2.6], [k * way * 0.5, 0, 9], Q.dark, { cut: 0.3 }); for (const y of [2.6, 8.6, 14.6]) s.box([way - 2.4, 3.4, 1.4], [k * way * 0.5, y, 10.6], y === 8.6 ? Q.mark : Q.steel, { cut: 0.4 }); s.box([2, 21, 1.6], [k * way * 0.06, 0, 11], Q.steel); }
+      if (!open) { s.box([way + 0.4, 21, 2.6], [k * way * 0.5, 0, 9], Q.dark, { cut: 0.3 }); for (const y of [2.6, 8.6, 14.6]) s.box([way - 2.4, 3.4, 1.4], [k * way * 0.5, y, 10.6], y === 8.6 ? Q.trim : Q.steel, { cut: 0.4 }); s.box([2, 21, 1.6], [k * way * 0.06, 0, 11], Q.steel); }
       else { s.turned(([x, y, z]) => [x + k * (y * 0.25), y * 0.55, z + y * 0.7], () => s.box([way - 1, 17, 2], [k * way * 0.62, 0, 14], Q.dark, { cut: 0.4 })); }
       // The forework before it: two low arms of wall with a gun in the end of each.
       s.sweep((t) => ({ x: k * mix(way + 8, way + 15, t), y: 0, z: mix(22, 66, t), nx: k, nz: 0 }), [[6, -8], [4, 9], [3, 11], [-3, 11], [-4, 9], [-5, -8]], [Q.stone, Q.trim, Q.street, Q.trim, Q.face], { steps: 4, ends: Q.wall }); s.lathe([k * (way + 15), 0, 66], [[11, -8], [8.6, 10], [9.6, 12], [9.6, 15], [8, 16.6], [0.01, 16.6]], [Q.stone, Q.dusk, Q.trim, Q.wall, Q.street], { seg: heg ? 8 : 16 });
     }
-    if (heg) { s.box([way * 2 + 8, 15, 24], [0, 22, 2], Q.wall, { cut: 2, top: [1, 0.76], cap: Q.street }); s.box([way * 2 + 1, 3, 1.4], [0, 30.4, 13.6], Q.dusk); s.box([way * 1.5, 13, 4], [0, 23, 14], Q.trim, { cut: 2.4, top: [0.8, 0.6] }); s.box([way * 0.9, 8, 1.4], [0, 25.2, 16.4], Q.mark, { cut: 2, top: [0.7, 1] }); for (const x of [-9, -3, 3, 9]) s.box([3, 3.2, 3.4], [x, 36.6, 10], Q.trim, { top: [0.8, 0.6] }); glow.box([way * 1.9, 0.8, 0.6], [0, 21.4, 14.6], Q.rim); }
-    else { for (let j = 0; j < 10; j++) { const p = (j / 10) * Math.PI, q = ((j + 1) / 10) * Math.PI, e = (r, o) => [Math.cos(o) * r, 20 + Math.sin(o) * r * 0.62]; const [A, B, C, D] = [e(way + 1, p), e(way + 1, q), e(way + 7, q), e(way + 7, p)]; for (const z of [12, -8]) s.quad([...A, z], [...D, z], [...C, z], [...B, z], Q.trim); s.quad([...D, 12], [...D, -8], [...C, -8], [...C, 12], Q.wall); s.quad([...A, 12], [...B, 12], [...B, -8], [...A, -8], Q.dusk); } s.box([way * 2 + 2, 2.6, 15], [0, 33.6, 2], Q.trim, { top: [1, 0.8], cap: Q.street }); s.box([way * 1.7, 5, 9], [0, 36, 2], Q.dark, { cut: 3 }); s.box([way * 1.9, 1.6, 11], [0, 41, 1], Q.trim, { cut: 4 }); glow.box([way * 1.6, 0.8, 0.6], [0, 33.4, 12.4], Q.rim); }
+    if (heg) { s.box([way * 2 + 8, 15, 24], [0, 22, 2], Q.wall, { cut: 2, top: [1, 0.76], cap: Q.street }); s.box([way * 2 + 1, 3, 1.4], [0, 30.4, 13.6], Q.dusk); s.box([way * 1.5, 13, 4], [0, 23, 14], Q.trim, { cut: 2.4, top: [0.8, 0.6] }); s.box([way * 0.9, 8, 1.4], [0, 25.2, 16.4], Q.hull, { cut: 2, top: [0.7, 1] }); for (const x of [-9, -3, 3, 9]) s.box([3, 3.2, 3.4], [x, 36.6, 10], Q.trim, { top: [0.8, 0.6] }); glow.box([way * 1.9, 0.8, 0.6], [0, 21.4, 14.6], Q.small); }
+    else { for (let j = 0; j < 10; j++) { const p = (j / 10) * Math.PI, q = ((j + 1) / 10) * Math.PI, e = (r, o) => [Math.cos(o) * r, 20 + Math.sin(o) * r * 0.62]; const [A, B, C, D] = [e(way + 1, p), e(way + 1, q), e(way + 7, q), e(way + 7, p)]; for (const z of [12, -8]) s.quad([...A, z], [...D, z], [...C, z], [...B, z], Q.trim); s.quad([...D, 12], [...D, -8], [...C, -8], [...C, 12], Q.wall); s.quad([...A, 12], [...B, 12], [...B, -8], [...A, -8], Q.dusk); } s.box([way * 2 + 2, 2.6, 15], [0, 33.6, 2], Q.trim, { top: [1, 0.8], cap: Q.street }); s.box([way * 1.7, 5, 9], [0, 36, 2], Q.dark, { cut: 3 }); s.box([way * 1.9, 1.6, 11], [0, 41, 1], Q.trim, { cut: 4 }); glow.box([way * 1.6, 0.8, 0.6], [0, 33.4, 12.4], Q.small); }
     c.guns.push({ id: 'fieldgun', at: s.at([-way - 15, 16.6, 66]), yaw: Math.PI, size: 2.4 }, { id: 'fieldgun', at: s.at([way + 15, 16.6, 66]), yaw: Math.PI, size: 2.4 });
   }));
   if (open) { for (let k = 0; k < 9; k++) rubble(c, Q, [mid[0] + (hash(k, 71) - 0.5) * 30, 0, mid[1] + (hash(k, 72) - 0.6) * 44], 4 + 4 * hash(k, 73), 2 + 3 * hash(k, 74), k); c.burns.push([mid[0], 12, mid[1], 32]); c.fires.push([mid[0] + 8, 2, mid[1] - 12, 7]); }
@@ -145,10 +155,10 @@ function rubble(c, Q, [x, y, z], R, h, salt) {
   for (let k = 0; k < 9; k++) { const a = hash(k, salt) * TAU, d = R * (0.15 + 0.95 * hash(k, salt + 1)), lean = (hash(k, salt + 2) - 0.5) * 1.6, cs = Math.cos(lean), sn = Math.sin(lean); c.s.stand([x + Math.cos(a) * d, y + h * 0.75 * Math.max(0, 1 - d / R), z + Math.sin(a) * d], hash(k, salt + 3) * TAU, () => c.s.turned(([p, q, r]) => [p * cs - q * sn, p * sn + q * cs, r], () => c.s.box([2 + 6 * hash(k, salt + 4), 0.8 + 1.8 * hash(k, salt + 5), 1.6 + 3.4 * hash(k, salt + 6)], [0, -0.6, 0], [Q.wall, Q.hull, Q.steel, Q.stone, Q.dark][k % 5], { cut: 0.3 }))); }
 }
 
-// ---------- the Compact's own shape: a blade with two sharp ends, like a sail or a ship's fin ----------
-/** A blade standing at the origin, `w` across, `l` from end to end and `h` high; `top` its shares at the head, `shift` how far that stands off, `slant` how much higher its back end is; `skins` its paints from the foot up, one a band ([up to what share of h, paint]). */
+// ---------- the Compact's own shape: a ship's hull stood on end, round at both ends and heavy at the foot ----------
+/** A tower of it standing at the origin, `w` across, `l` from end to end and `h` high; `top` its shares at the head, `shift` how far that stands off, `slant` how much higher its back end is; `skins` its paints from the foot up, one a band ([up to what share of h, paint]). */
 function sail(s, { w, l, h, top = [0.5, 0.6], shift = [0, 0], slant = 0, skins, lid, bow = 1.6 }) {
-  const n = 7, ring = (t) => { const e = t ** bow, a = (w / 2) * mix(1, top[0], e), b = (l / 2) * mix(1, top[1], e), out = []; for (let i = 0; i <= n * 2; i++) { const q = i <= n ? -1 + (2 * i) / n : 3 - (2 * i) / n, k = Math.sign(q) * Math.abs(q) ** 0.86; out.push([shift[0] * e + (i <= n ? 1 : -1) * a * (1 - q * q) ** 0.9, t * h - (slant * (k + 1) * t * t) / 2, shift[1] * e + k * b]); } return out; };
+  const n = 7, ring = (t) => { const e = t ** bow, a = (w / 2) * mix(1, top[0], e), b = (l / 2) * mix(1, top[1], e), out = []; for (let i = 0; i <= n * 2; i++) { const q = i <= n ? -1 + (2 * i) / n : 3 - (2 * i) / n, k = Math.sign(q) * Math.abs(q) ** 0.7; out.push([shift[0] * e + (i <= n ? 1 : -1) * a * (1 - q * q) ** 0.5, t * h - (slant * (k + 1) * t * t) / 2, shift[1] * e + k * b]); } return out; };
   const cuts = [0]; for (const [t] of skins) { const from = cuts.at(-1), m = Math.max(1, Math.round((t - from) * 7)); for (let i = 1; i <= m; i++) cuts.push(mix(from, t, i / m)); }
   const rows = cuts.map(ring);
   for (let i = 0; i < rows.length - 1; i++) { const p = skins.find(([t]) => t >= cuts[i + 1] - 1e-6)[1]; for (let j = 0; j < rows[i].length - 1; j++) s.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j], p); }
@@ -171,12 +181,12 @@ const HOUSES = {
     (c, Q, w, h, l, n) => { const { s } = c; vault(s, w, h * 0.72, l * 1.1, 0, pick(Q.roofs, hash(n, 2)), Q.flank[1], Q.steel); s.box([w * 0.42, h * 0.4, 1], [0, 0, l * 0.55 + 0.4], Q.room); s.box([w * 0.7, 3, l * 0.8], [0, h * 0.68, 0], Q.windows, { cut: 0.5, top: [0.8, 0.95], cap: Q.steel }); },
   ],
   compact: [
-    (c, Q, w, h, l, n) => { const { s } = c, F = pick(Q.shell, hash(n, 1)); s.box([w + 2, 3, l + 2], [0, 0, 0], Q.stone, { cut: 5 }); let y = 2; for (let i = 0; i < 3 + (n % 3); i++) { const k = 1 - i * 0.1; s.stand([i * w * 0.05, y, -i * l * 0.06], 0, () => { s.box([w * 0.9 * k, 2.6, l * 0.88 * k], [0, 0, 0], hash(n, i) > 0.72 ? Q.room : Q.dark, { cut: 4.4 }); s.box([w * 1.08 * k, 2.8, l * 1.04 * k], [0, 2.4, 0], F, { cut: 5, top: [0.94, 0.94], cap: i % 2 ? Q.stone : pick(Q.roofs, hash(n, 2)) }); }); y += 5.2; } clutter(c, Q, w * 0.4, l * 0.4, y, 3, n); },
-    (c, Q, w, h, l, n) => { const { s } = c, H = h * 1.9, F = pick(Q.shell, hash(n, 1)); sail(s, { w: w * 0.62, l: l * 1.3, h: H, top: [0.62, 0.5], shift: [0, -l * 0.2], slant: H * 0.16, skins: [[0.3, F], [0.36, Q.dark], [0.6, F], [0.66, hash(n, 3) > 0.5 ? Q.room : Q.dark], [1, F]], lid: Q.roofs[0] }); s.box([w, 6, l * 0.7], [0, 0, 1], F, { cut: 4, cap: Q.stone }); s.box([w * 1.04, 0.9, l * 0.74], [0, 5.6, 1], Q.trim, { cut: 4, cap: Q.stone }); },
+    (c, Q, w, h, l, n) => { const { s } = c, F = pick(Q.shell, hash(n, 1)); s.box([w + 2, 3, l + 2], [0, 0, 0], Q.stone, { cut: 5 }); let y = 2; for (let i = 0; i < 3 + (n % 3); i++) { const k = 1 - i * 0.1; s.stand([i * w * 0.05, y, -i * l * 0.06], 0, () => { s.box([w * 0.94 * k, 2.6, l * 0.92 * k], [0, 0, 0], i === 1 ? Q.dark : hash(n, i) > 0.8 ? Q.room : Q.flank[(n + i) % 4], { cut: 4.4 }); s.box([w * 1.04 * k, 3.4, l * 1.02 * k], [0, 2, 0], F, { cut: 5, top: [0.94, 0.94], cap: i % 2 ? Q.stone : pick(Q.roofs, hash(n, 2)) }); }); y += 5.2; } clutter(c, Q, w * 0.4, l * 0.4, y, 3, n); },
+    (c, Q, w, h, l, n) => { const { s } = c, H = h * 1.6, F = pick(Q.shell, hash(n, 1)); sail(s, { w: w * 0.8, l: l * 1.2, h: H, top: [0.86, 0.8], shift: [0, -l * 0.06], slant: H * 0.07, skins: [[0.74, F], [0.8, hash(n, 3) > 0.5 ? Q.room : Q.dark], [1, F]], lid: Q.roofs[0] }); s.box([w, 6, l * 0.7], [0, 0, 1], F, { cut: 4, cap: Q.stone }); s.box([w * 1.04, 0.9, l * 0.74], [0, 5.6, 1], Q.trim, { cut: 4, cap: Q.stone }); },
     (c, Q, w, h, l, n) => { const { s } = c, m = 3, F = pick(Q.shell, hash(n, 1)); for (let i = 0; i < m; i++) { const u = (w * 1.24) / m, H = h * (0.8 + 0.7 * hash(n, i + 5)); s.stand([(i - (m - 1) / 2) * u, 0, (hash(n, i) - 0.5) * 3], 0, () => { s.box([u * 0.94, H, l * 0.9], [0, 0, 0], (n + i) % 3 ? F : pick(Q.flank, hash(n, i)), { cap: Q.roofs[1] }); vault(s, u * 0.98, 3, l * 0.94, H, pick(Q.roofs, hash(n, i % 2)), Q.dark); for (let v = 3.4; v < H - 2; v += 4.6) { s.box([u * 0.66, 1.9, 0.6], [0, v, l * 0.45], hash(n + i, v) > 0.78 ? Q.room : Q.dark); s.box([u * 0.86, 0.6, 2], [0, v - 0.8, l * 0.46], Q.trim); } }); } },
     (c, Q, w, h, l, n) => { const { s } = c, R = Math.min(w, l) * 0.56, F = pick(Q.shell, hash(n, 1)); s.lathe([0, 0, 0], [[R * 1.2, 0], [R * 1.2, 1.4], [R * 0.84, 1.5], [R * 0.84, h * 0.36], [R * 1.14, h * 0.38], [R * 1.1, h * 0.5], [R * 0.86, h * 0.52], [R * 0.86, h * 0.72], [R * 1.02, h * 0.74], [R * 0.98, h * 0.84], [R * 0.6, h * 0.9], [0.01, h * 0.94]], [Q.stone, Q.stone, Q.dark, Q.trim, F, F, n % 2 ? Q.room : Q.dark, Q.trim, F, Q.roofs[1], Q.roofs[1]], { seg: 20 }); for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU; s.box([0.9, h * 0.38, 0.9], [Math.cos(a) * R * 1.04, 0, Math.sin(a) * R * 1.04], Q.trim); } s.rod([R * 0.4, h * 0.8, 0], [R * 0.4, h * 1.5, 0], 0.3, Q.steel, 0.1, 4); },
     (c, Q, w, h, l, n) => { const { s } = c, F = pick(Q.shell, hash(n, 1)); s.box([w * 0.46, h * 1.35, l * 0.56], [-w * 0.26, 0, -l * 0.16], pick(Q.flank, hash(n, 3)), { cut: 2.6, top: [0.9, 0.9], cap: Q.roofs[1] }); s.box([w * 0.56, 1.6, l * 0.66], [-w * 0.26, h * 1.35 - 1, -l * 0.16], Q.trim, { cut: 3, cap: Q.roofs[1] }); s.box([w * 0.7, h * 0.62, l * 0.9], [w * 0.2, 0, 0], F, { cut: 1.4, cap: Q.stone }); for (let k = 0; k < 3; k++) s.box([w * 0.15, h * 0.4, 0.6], [w * (0 + k * 0.21), 0, l * 0.45], Q.dark, { top: [0.6, 1] }); s.box([w * 0.62, 0.7, l * 0.5], [w * 0.2, h * 0.62 + 2.6, l * 0.1], Q.roofs[2], { cut: 1 }); for (const e of [-1, 1]) for (const f of [-1, 1]) s.rod([w * (0.2 + e * 0.26), h * 0.6, l * (0.1 + f * 0.2)], [w * (0.2 + e * 0.26), h * 0.62 + 2.8, l * (0.1 + f * 0.2)], 0.25, Q.steel, 0.25, 4); },
-    (c, Q, w, h, l, n) => { const { s } = c, F = pick(Q.shell, hash(n, 1)); for (const [e, k] of [[-1, 1.35], [1, 0.95]]) s.stand([e * w * 0.28, 0, e * 1.4], 0, () => sail(s, { w: w * 0.5, l: l * 1.1, h: h * k, top: [0.8, 0.72], shift: [-e * 1.4, -1.6], slant: h * 0.2, skins: [[0.2, Q.dark], [0.5, F], [0.58, Q.dark], [0.8, F], [0.86, Q.dark], [1, Q.trim]], lid: Q.roofs[2] })); s.box([w * 0.7, h * 0.5, l * 0.3], [0, 0, -l * 0.1], Q.flank[1], { cap: Q.stone }); s.box([w * 0.8, 1, 3], [0, h * 0.44, l * 0.1], Q.trim); },
+    (c, Q, w, h, l, n) => { const { s } = c, F = pick(Q.shell, hash(n, 1)); for (const [e, k] of [[-1, 1.35], [1, 0.95]]) s.stand([e * w * 0.28, 0, e * 1.4], 0, () => sail(s, { w: w * 0.5, l: l * 1.1, h: h * k, top: [0.9, 0.84], shift: [-e * 0.6, -0.6], slant: h * 0.08, skins: [[0.24, Q.flank[n % 4]], [0.86, F], [1, Q.trim]], lid: Q.roofs[2] })); s.box([w * 0.7, h * 0.5, l * 0.3], [0, 0, -l * 0.1], Q.flank[1], { cap: Q.stone }); s.box([w * 0.8, 1, 3], [0, h * 0.44, l * 0.1], Q.trim); },
   ],
 };
 /** What is left of a house: its floors on two walls and a half, one side gone, its rubble in the street. */
@@ -203,7 +213,7 @@ const COUNTS = {
         field(c, Q, [22, 32], [e * 23, 28, -3]); s.box([13, 20, 20], [e * 21, 28, -6], Q.dusk, { cut: 4, top: [0.8, 0.8] }); s.box([14, 3, 21], [e * 21, 46, -6], Q.trim, { cut: 4, top: [0.86, 0.86], cap: Q.dark });
         s.turned(([x, y, z]) => [x, z + 26, y], () => s.hull([[0, 6, 11, e * 17, -6], [26, 5, 9, e * 19, -7], [52, 4, 7, e * 25, -6], [72, 2.8, 4.6, e * 24, -2], [92, 0.6, 1, e * 15, 5]], (z) => (z > 60 ? Q.mark : z > 48 ? Q.trim : Q.hull))); }
       s.box([36, 34, 34], [0, 26, -6], Q.wall, { cut: 6, top: [0.78, 0.78] }); s.box([27, 34, 26], [0, 58, -6], Q.windows, { cut: 5, top: [0.84, 0.84] }); s.box([4, 60, 3.4], [0, 27, 9.4], Q.trim, { top: [0.7, 0.6], shift: [0, -4.4] });
-      s.lathe([0, 88, -6], [[13, 0], [19, 6], [19.6, 11], [17, 13], [13, 14], [11, 20], [5, 24], [1.2, 27], [0.4, 48]], [Q.hull, Q.room, Q.trim, Q.steel, Q.wall, Q.mark, Q.steel, Q.steel], { seg: 8, turn: Math.PI / 8 }); glow.lathe([0, 101.6, -6], [[17.4, 0], [17.6, 0.9], [16, 1]], Q.rim, { seg: 8, turn: Math.PI / 8 });
+      s.lathe([0, 88, -6], [[13, 0], [19, 6], [19.6, 11], [17, 13], [13, 14], [11, 20], [5, 24], [1.2, 27], [0.4, 48]], [Q.hull, Q.room, Q.trim, Q.steel, Q.wall, Q.mark, Q.steel, Q.steel], { seg: 8, turn: Math.PI / 8 }); glow.lathe([0, 98.6, -6], [[19.4, 0], [19.8, 0.9], [18, 1.2]], Q.rim, { seg: 8, turn: Math.PI / 8 });
       s.box([19, 19, 5], [0, 2, 24], Q.dark, { cut: 3, top: [0.8, 0.8] }); s.box([13, 14.5, 1], [0, 3, 26.4], Q.room, { cut: 2, top: [0.76, 1] }); s.quad([-9, 0, 27], [9, 0, 27], [12, -8, 48], [-12, -8, 48], Q.street);
       for (const e of [-1, 1]) { s.rod([e * 29, 26, -24], [e * 29, 74, -24], 4, Q.hull, 3, 10); glow.lathe([e * 29, 73, -24], [[3.3, 0], [3.5, 1.2], [3, 1.4]], Q.rim, { seg: 10 }); c.smoke.push([...s.at([e * 29, 76, -24]), 0.5]); }
     },
@@ -211,7 +221,7 @@ const COUNTS = {
       const { s, glow } = c, X = 36; s.box([X * 2 + 6, 4, 50], [0, -3, 0], Q.stone, { cut: 3 }); s.box([X * 2, 15, 38], [0, 0, -2], Q.windows, { cut: 1.4 });
       for (let i = 0; i < 4; i++) { const x = -X + i * 14; for (const [z0, z1] of [[-21, 17]]) { s.quad([x, 15, z1], [x, 15, z0], [x + 10.4, 24, z0], [x + 10.4, 24, z1], Q.mark); s.quad([x + 10.4, 24, z1], [x + 10.4, 24, z0], [x + 14, 15, z0], [x + 14, 15, z1], Q.room); for (const z of [z0, z1]) s.tri([x, 15, z], [x + 14, 15, z], [x + 10.4, 24, z], Q.hull); } glow.box([0.8, 0.8, 37], [x + 10.4, 24, -2], Q.rim); }
       s.box([24, 34, 34], [X - 10, 0, -2], Q.hull, { cut: 3, top: [0.86, 0.9] }); field(c, Q, [18, 28], [X - 10, 34, -2]); s.box([14, 17, 2], [X - 10, 0, 16], Q.dark, { cut: 1.6 }); s.box([10.6, 14, 1], [X - 10, 0, 17.2], Q.glass, { cut: 1.2 }); glow.box([9, 0.5, 16], [X - 10, 0.3, 26], Q.glow);
-      for (const [k, [x, h]] of [[-30, 58], [-19, 72], [-8, 50]].entries()) { s.lathe([x, 0, -28], [[6.4, 0], [5, 10], [3.6, h - 4], [4.6, h - 3], [4.6, h], [3.4, h], [3.2, h - 3]], [Q.hull, k % 2 ? Q.shell[3] : Q.wall, Q.trim, Q.trim, Q.dark, Q.dark], { seg: 12 }); glow.lathe([x, h * 0.72, -28], [[4.4, 0], [4.4, 1], [4, 1.1]], Q.rim, { seg: 12 }); c.smoke.push([...s.at([x, h, -28]), 0.8]); for (let y = 14; y < h - 8; y += 12) s.lathe([x, y, -28], [[4.9, 0], [4.9, 1], [4.4, 1.2]], Q.steel, { seg: 12 }); }
+      for (const [k, [x, h]] of [[-30, 58], [-19, 72], [-8, 50]].entries()) { s.lathe([x, 0, -28], [[6.4, 0], [5, 10], [3.6, h - 4], [4.6, h - 3], [4.6, h], [3.4, h], [3.2, h - 3]], [Q.hull, k % 2 ? Q.shell[3] : Q.wall, Q.trim, Q.trim, Q.dark, Q.dark], { seg: 12 }); glow.lathe([x, h * 0.72, -28], [[3.9, 0], [4.4, 0.4], [4.4, 1], [3.6, 1.4]], Q.rim, { seg: 12 }); c.smoke.push([...s.at([x, h, -28]), 0.8]); for (let y = 14; y < h - 8; y += 12) s.lathe([x, y, -28], [[4.9, 0], [4.9, 1], [4.4, 1.2]], Q.steel, { seg: 12 }); }
       for (const [y, z] of [[8, 19], [11, 20.6]]) { s.rod([-X, y, z], [X - 24, y, z], 1.1, Q.steel, 1.1, 8); } for (let x = -X; x < 10; x += 9) s.rod([x, 0, 19.6], [x, 12, 19.6], 0.4, Q.dark, 0.4, 4); s.lathe([-X - 9, 0, 6], [[7, 0], [7, 14], [5, 18], [0.01, 19]], [Q.wall, Q.steel, Q.steel], { seg: 14 });
     },
     barracks(c, Q) { // a long low fort: five doors, two turrets, a yard before it
@@ -227,14 +237,17 @@ const COUNTS = {
     },
   },
   compact: {
-    hall(c, Q) { // a ship's three sails, no two of one height, about a stem of light, over a round arcade
-      const { s, glow } = c; s.lathe([0, -4, 0], [[48, 0], [46, 6], [38, 6.4], [36, 19], [41, 21], [41, 24], [37, 26], [28, 26.6], [27, 36], [31, 38], [31, 40.6], [24, 42], [9, 44], [7, 120], [5, 134], [0.4, 136]], [Q.stone, Q.stone, Q.dusk, Q.trim, Q.trim, Q.trim, Q.mark, Q.dark, Q.trim, Q.trim, Q.mark, Q.trim, Q.glass, Q.trim, Q.trim], { seg: 28 });
-      glow.lathe([0, 20.4, 0], [[41.4, 0], [41.6, 0.9], [40, 1]], Q.rim, { seg: 28 }); glow.lathe([0, 37, 0], [[31.2, 0], [31.4, 0.9], [30, 1]], Q.rim, { seg: 28 });
-      for (let k = 0; k < 18; k++) s.stand([0, 0, 0], (k / 18) * TAU, () => s.box([2, 17, 2.6], [0, 1, 38.4], Q.trim, { top: [0.8, 0.6] }));
-      for (const [a, H, w, l] of [[-0.5, 172, 17, 56], [1.9, 128, 15, 48], [3.9, 96, 14, 44]]) s.stand([0, 0, 0], a, () => glow.stand([0, 0, 0], a, () => {
-        s.stand([13, 30, 0], 0, () => glow.stand([13, 30, 0], 0, () => { const ring = sail(s, { w, l, h: H - 30, top: [0.24, 0.3], shift: [-7, -10], slant: H * 0.2, bow: 1.25, skins: [[0.12, Q.wall], [0.16, Q.dark], [0.34, Q.trim], [0.38, Q.dark], [0.6, Q.wall], [0.63, Q.dark], [0.8, Q.trim], [1, Q.mark]], lid: Q.trim }); for (let t = 0.16; t < 0.97; t += 0.09) { const [p, q] = [ring(t)[7], ring(t + 0.092)[7]], o = 0.45; glow.quad([p[0] - o, p[1], p[2] + 0.3], [p[0] + o, p[1], p[2] + 0.3], [q[0] + o, q[1], q[2] + 0.3], [q[0] - o, q[1], q[2] + 0.3], Q.rim); } })); }));
-      for (const y of [58, 84]) s.lathe([0, y, 0], [[13, 0], [14, 1], [14, 3], [8, 3.4]], [Q.trim, Q.dark, Q.trim], { seg: 18 });
-      s.box([15, 15, 7], [0, 2, 38], Q.trim, { cut: 3, top: [0.7, 0.8] }); s.box([9, 11, 1], [0, 2, 42], Q.room, { cut: 1.4, top: [0.6, 1] }); s.quad([-8, 2, 42], [8, 2, 42], [11, -8, 60], [-11, -8, 60], Q.street);
+    hall(c, Q) { // two great hulls stood on end, shoulder to shoulder, a wall of light between them, on a round arcade; two lower ones lean on them
+      const { s, glow } = c; s.lathe([0, -4, 0], [[56, 0], [54, 6], [46, 6.4], [44, 19], [49, 21], [49, 24.6], [45, 26.6], [36, 27.2], [35, 38], [38.6, 40], [38.6, 43], [33, 45], [0.01, 45.4]], [Q.stone, Q.stone, Q.dusk, Q.trim, Q.trim, Q.trim, Q.mark, Q.windows, Q.trim, Q.trim, Q.mark, Q.stone], { seg: 30 });
+      glow.lathe([0, 20.4, 0], [[49.3, 0], [49.6, 0.9], [48, 1]], Q.rim, { seg: 30 }); glow.lathe([0, 39, 0], [[38.8, 0], [39.1, 0.9], [37.6, 1]], Q.rim, { seg: 30 });
+      for (let k = 0; k < 20; k++) s.stand([0, 0, 0], (k / 20) * TAU, () => s.box([2.6, 17, 3], [0, 1, 46.4], Q.trim, { top: [0.8, 0.6] }));
+      for (const [x, z, w, l, H, k, d] of [[-15.5, -3, 29, 54, 118, 1, 0], [15.5, 2, 27, 48, 100, -1, 0], [-31, 5, 17, 32, 58, 1, 1], [31, 6, 17, 30, 46, -1, 1]]) both(c, [x, 38, z], 0, () => {
+        const ring = sail(s, { w, l, h: H, top: [0.8, 0.72], shift: [k * 1.6, -4], slant: H * 0.09, bow: 1.4, skins: d ? [[0.3, Q.wall], [0.36, Q.windows], [0.82, Q.hull], [1, Q.trim]] : [[0.2, Q.wall], [0.25, Q.dark], [0.45, Q.hull], [0.5, Q.windows], [0.74, Q.wall], [0.8, Q.dark], [1, Q.mark]], lid: Q.trim });
+        for (const e of [-1, 1]) s.box([w * 0.16, H * 0.62, 5], [e * w * 0.42, -4, l * 0.26], Q.trim, { top: [0.6, 0.4], shift: [-e * w * 0.03, -4], cut: 0.5 });
+        if (!d) { const top = ring(1); for (let i = 0; i < top.length - 1; i++) { const [p, q] = [top[i], top[i + 1]]; glow.quad(p, q, [q[0], q[1] - 1.4, q[2]].map((v, j) => (j === 1 ? v : v * 1.02)), [p[0], p[1] - 1.4, p[2]].map((v, j) => (j === 1 ? v : v * 1.02)), Q.rim); } }
+      });
+      s.box([9, 116, 30], [0, 30, -2], Q.glass, { top: [0.8, 0.7] }); for (const y of [62, 84, 106]) s.box([14, 3, 38], [0, y, -2], Q.trim, { cut: 3 });
+      s.box([20, 17, 8], [0, 2, 45], Q.trim, { cut: 3, top: [0.76, 0.8] }); s.box([11, 12, 1], [0, 2, 49.6], Q.room, { cut: 1.4, top: [0.7, 1] }); s.quad([-10, 2, 49], [10, 2, 49], [13, -8, 66], [-13, -8, 66], Q.street);
     },
     works(c, Q) { // three long halls of glass and two cooling towers
       const { s, glow } = c; s.box([84, 4, 54], [0, -3, 0], Q.stone, { cut: 6 });
@@ -262,18 +275,18 @@ const REACH = { hall: 54, works: 50, barracks: 48, fuel: 40 };
 function keep(c, side, Q) { // the inner wall along the last terraces' edge, its towers, its own gate where the street comes up
   const { s, glow } = c, plan = PLANS[side], [y, front] = plan.terraces[side === 'hegemony' ? 2 : 2], main = plan.streets[0], heg = side === 'hegemony';
   for (let i = 1; i < front.length; i++) { const [a, b] = front[i - 1], [d, e] = front[i], long = Math.hypot(d - a, e - b), nx = (e - b) / long, nz = -(d - a) / long, m = Math.ceil(long / 7); for (let k = 0; k < m; k++) { const t0 = k / m, t1 = (k + 1) / m; if (near(main, mix(a, d, (t0 + t1) / 2), mix(b, e, (t0 + t1) / 2)) < 11) continue; s.sweep((t) => ({ x: mix(a, d, mix(t0, t1, t)), y, z: mix(b, e, mix(t0, t1, t)), nx, nz }), [[4, -9], [2, 8], [3.4, 10], [3.4, 13], [1.6, 13], [1.4, 10.6], [-3, 10.6], [-3.4, 0]], [Q.wall, Q.trim, Q.trim, Q.steel, Q.steel, Q.street, Q.wall], { steps: 1, ends: Q.wall }); } }
-  for (const [i, [x, z]] of front.entries()) if (i % 2 === 0 || heg) { const h = 19 + 7 * hash(i, 3); s.lathe([x, y, z], heg ? [[8.6, -12], [6.6, 4], [6, h], [8, h + 2], [8, h + 5], [5, h + 8], [0.01, h + 9]] : [[8, -12], [5.4, 4], [4.6, h + 4], [6.4, h + 7], [6.4, h + 9], [5, h + 10.4], [0.01, h + 10.4]], heg ? [Q.wall, Q.dusk, Q.trim, Q.windows, Q.roofs[0], Q.steel] : [Q.wall, Q.wall, Q.dark, Q.trim, Q.trim, Q.stone], { seg: heg ? 8 : 14 }); }
+  for (const [i, [x, z]] of front.entries()) if (i % 2 === 0 || heg) { const h = 19 + 7 * hash(i, 3); s.lathe([x, y, z], heg ? [[8.6, -12], [6.6, 4], [6, h], [8, h + 2], [8, h + 5], [5, h + 8], [0.01, h + 9]] : [[8, -12], [5.4, 4], [4.6, h + 4], [6.4, h + 7], [6.4, h + 9], [5, h + 10.4], [0.01, h + 10.4]], heg ? [Q.wall, Q.hull, Q.trim, Q.dusk, Q.trim, Q.roofs[0]] : [Q.wall, Q.wall, Q.dark, Q.trim, Q.trim, Q.stone], { seg: heg ? 8 : 14 }); }
 }
 /** The houses, along each terrace's edge and in rows behind it, wherever no street, square or great building lies. */
 function houses(c, side, Q, hurt) {
   const plan = PLANS[side], heg = side === 'hegemony', list = HOUSES[side], put = [], free = (x, z, r) => plan.streets.every((road, i) => near(road, x, z) > r * 0.7 + (i ? 4 : 7)) && Object.entries(REACH).every(([id, R]) => Math.hypot(plan[id][0] - x, plan[id][1] - z) > R * 0.8 + r * 0.5) && Math.hypot(plan.square[0] - x, plan.square[1] - z) > plan.square[2] + r * 0.7 && Math.hypot(plan.pad[0] - x, plan.pad[1] - z) > plan.pad[2] + r * 0.7 && Math.hypot(plan.depot[0] - x, plan.depot[1] - z) > 26 + r * 0.5 && plan.towers.every(([a, b]) => Math.hypot(a - x, b - z) > 13 + r) && put.every((q) => Math.hypot(q.x - x, q.z - z) > (q.r + r) * 0.76);
   let n = 1;
-  const rows = [[0, plan.wall.slice(1, -1).map(([x]) => [x, 44]), [0, 14]], ...plan.terraces.slice(0, heg ? 2 : 3).map((t) => [t[0], t[1], [11, 25, 39, 53, 67]])];
+  const rows = [[0, [[-250, 58], [-120, 44], [0, 32], [120, 34], [250, 54]], [-6, 8, 22, 36]], ...plan.terraces.slice(0, heg ? 2 : 3).map((t) => [t[0], t[1], [11, 25, 39, 53, 67]])];
   for (const [y, front, insets] of rows) for (const inset of insets) for (const [x0, z0, yaw] of along(front, 12.5, inset)) {
-    n++; const x = x0 + (hash(n, 11) - 0.5) * 6, z = z0 + (hash(n, 12) - 0.5) * 6, k = 0.8 + 0.42 * hash(n, 10), w = (12 + 7 * hash(n, 13)) * k, l = (11 + 5 * hash(n, 14)) * k, r = Math.max(w, l) / 2;
-    if (townHigh(side, x, z) !== y || townHigh(side, x, z + 7) !== y || townHigh(side, x, z - 6) !== y || !free(x, z, r) || hash(n, 19) > 0.95 || z > 300) continue;
-    const h = (9 + 11 * hash(n, 15)) * (y === 0 ? 0.62 : 1), turn = yaw + (hash(n, 16) - 0.5) * 0.36 + (hash(n, 17) > 0.8 ? Math.PI / 2 : 0), broken = hurt(x, z, n);
-    put.push({ x, z, r }); c.s.stand([x, y - 0.5, z], turn, () => c.glow.stand([x, y - 0.5, z], turn, () => { if (broken > 0.62) ruin(c, Q, w, h * 1.1, l, n); else list[Math.floor(hash(n, 18) * list.length)](c, Q, w, h, l, n); }));
+    n++; const x = x0 + (hash(n, 11) - 0.5) * 6, z = z0 + (hash(n, 12) - 0.5) * 6, k = 0.8 + 0.42 * hash(n, 10), w = (12 + 7 * hash(n, 13)) * k * (y ? 1 : 0.84), l = (11 + 5 * hash(n, 14)) * k, r = Math.max(w, l) / 2;
+    if (townHigh(side, x, z) !== y || townHigh(side, x, z + 7) !== y || (y && townHigh(side, x, z - 6) !== y) || !free(x, z, r) || near(plan.wall, x, z) < 13 + r || hash(n, 19) > 0.95 || z > 300) continue;
+    const h = (7 + 15 * hash(n, 15) ** 1.6) * (y === 0 ? 0.62 : 1), turn = yaw + (hash(n, 16) - 0.5) * 0.36 + (hash(n, 17) > 0.8 ? Math.PI / 2 : 0), broken = hurt(x, z, n);
+    put.push({ x, z, r }); both(c, [x, y + (y ? -0.5 : 1.4), z], turn, () => { if (broken > 0.62) ruin(c, Q, w, h * 1.1, l, n); else list[Math.floor(hash(n, 18) * list.length)](c, Q, w, h, l, n); });
     if (broken > 0.8) { c.fires.push([x, y + h * 0.5, z, 8 + 4 * hash(n, 20)]); if (hash(n, 21) > 0.4) c.smoke.push([x, y + h * 0.7, z, 0.9]); } if (broken > 0.4) c.burns.push([x, y + h * 0.6, z, r * (0.8 + broken)]);
     if (hash(n, 22) > 0.55) { const a = turn, d = l / 2 + 2; c.glow.box([0.7, 0.7, 0.7], [x + Math.sin(a) * d, y + 5, z + Math.cos(a) * d], Q.small); }
   }
@@ -281,7 +294,7 @@ function houses(c, side, Q, hurt) {
 }
 function rest(c, side, Q) { // the square and its column, the landing place, the depot, the mast, what lies in the streets
   const { s, glow } = c, plan = PLANS[side], heg = side === 'hegemony', [qx, qz, qr] = plan.square, y = townHigh(side, qx, qz), [px, pz, pr] = plan.pad, py = townHigh(side, px, pz), [dx, dz] = plan.depot, dy = townHigh(side, dx, dz), [mx, mz] = plan.mast, my = townHigh(side, mx, mz);
-  s.lathe([qx, y, qz], [[qr, 0], [qr, 0.7], [0.01, 0.8]], [Q.stone, Q.stone], { seg: 18 }); s.lathe([qx, y + 0.6, qz], [[6, 0], [4.6, 2], [1.8, 3], [1.5, 17], [2.6, 18], [0.3, 25]], [Q.steel, Q.trim, Q.trim, Q.steel, Q.steel], { seg: 8 }); for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; glow.box([0.8, 0.8, 0.8], [qx + Math.cos(a) * qr * 0.86, y + 5, qz + Math.sin(a) * qr * 0.86], Q.small); s.rod([qx + Math.cos(a) * qr * 0.86, y, qz + Math.sin(a) * qr * 0.86], [qx + Math.cos(a) * qr * 0.86, y + 5, qz + Math.sin(a) * qr * 0.86], 0.25, Q.dark, 0.2, 4); }
+  s.lathe([qx, y, qz], [[qr, 0], [qr, 0.7], [0.01, 0.8]], [Q.stone, Q.stone], { seg: 18 }); s.lathe([qx, y + 0.6, qz], [[7, 0], [6, 2.4], [3.6, 3.4], [3, 14], [4, 15.4], [3, 18]], [Q.steel, Q.trim, Q.trim, Q.steel, Q.steel], { seg: 8 }); for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; glow.box([0.8, 0.8, 0.8], [qx + Math.cos(a) * qr * 0.86, y + 5, qz + Math.sin(a) * qr * 0.86], Q.small); s.rod([qx + Math.cos(a) * qr * 0.86, y, qz + Math.sin(a) * qr * 0.86], [qx + Math.cos(a) * qr * 0.86, y + 5, qz + Math.sin(a) * qr * 0.86], 0.25, Q.dark, 0.2, 4); }
   s.lathe([px, py - 3, pz], [[pr + 2, 0], [pr, 5], [pr - 1, 5.6], [0.01, 5.6]], [Q.hull, Q.trim, Q.street], { seg: 12 }); for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; glow.box([1.4, 0.5, 1.4], [px + Math.cos(a) * (pr - 3), py + 2.7, pz + Math.sin(a) * (pr - 3)], Q.small); } s.box([7, 11, 7], [px + pr + 3, py, pz + 4], Q.windows, { cut: 1.4, top: [0.8, 0.8] }); s.box([9, 4, 9], [px + pr + 3, py + 11, pz + 4], Q.room, { cut: 2, cap: Q.dark });
   c.ships.push({ at: [px, py + 2.6, pz], yaw: 2.4 });
   s.stand([dx, dy, dz], Math.PI, () => { s.box([44, 1.6, 34], [0, -0.8, 0], Q.street); for (const x of [-11, 11]) { vault(s, 19, 13, 28, 0, Q.roofs[heg ? 0 : 1], Q.shell[1], Q.steel); s.stand([x, 0, 0], 0, () => { vault(s, 19, 13, 28, 0, Q.roofs[heg ? 2 : 0], Q.shell[1], Q.steel); s.box([11, 9, 0.8], [0, 0, 14.4], Q.dark, { cut: 0.6 }); }); } for (let k = 0; k < 7; k++) s.box([4, 3.6, 4], [-18 + k * 5.6, 0, 20 + 3 * hash(k, 5)], Q.shell[k % 4], { cut: 0.4 }); });
@@ -289,16 +302,17 @@ function rest(c, side, Q) { // the square and its column, the landing place, the
   for (const [n, road] of plan.streets.entries()) for (let i = 1; i < road.length; i++) for (let t = 0.1; t < 1; t += 0.17) { const k = n * 97 + i * 13 + t * 50, x = mix(road[i - 1][0], road[i][0], t) + (hash(k, 1) - 0.5) * 8, z = mix(road[i - 1][1], road[i][1], t) + (hash(k, 2) - 0.5) * 8, v = townHigh(side, x, z); if (hash(k, 3) > 0.62) s.stand([x, v + 0.3, z], hash(k, 4) * 6, () => s.box([2 + 3 * hash(k, 5), 1.6 + 1.6 * hash(k, 6), 2.6], [0, 0, 0], [Q.shell[1], Q.steel, Q.shell[2], Q.dark][Math.floor(hash(k, 7) * 4)], { cut: 0.4 })); else if (hash(k, 3) < 0.13) rubble(c, Q, [x, v, z], 4, 2, k); }
 }
 /** The town of `side`: its shapes, `guns`, `fires`, `smoke` and `burns` (each a place in its own frame). `breached`: the wall and gate open, the streets behind burnt; `hurt`: how much of the town is down, 0 to 1. */
-export function drawTown(side, { breached = false, hurt = 0.25 } = {}) {
-  const Q = PAINTS[side], plan = PLANS[side], c = { land: createSoup(), s: createSoup(), glow: createSoup(), guns: [], burns: [], smoke: [], fires: [], ships: [] }, town = c.s, { wall } = plan, m = plan.breach, bx = (wall[m][0] + wall[m + 1][0]) / 2;
+export function drawTown(side, { breached = false, gate = false, hurt = 0.25 } = {}) {
+  const Q = PAINTS[side], plan = PLANS[side], c = { land: closedSoup(), s: closedSoup(), glow: closedSoup(), guns: [], burns: [], smoke: [], fires: [], ships: [] }, town = c.s, { wall } = plan, m = plan.breach, bx = (wall[m][0] + wall[m + 1][0]) / 2;
   c.s = c.land; cliffs(c, side, Q); terraces(c, side, Q); c.s = town;
   for (let i = 0; i < wall.length - 1; i++) if (i !== plan.gate - 1) stretch(c, side, Q, i, breached && i === m);
-  for (let i = 1; i < wall.length - 1; i++) if (i !== plan.gate - 1 && i !== plan.gate) bastion(c, side, Q, i);
-  gatehouse(c, side, Q, breached);
+  for (let i = 1; i < wall.length - 1; i++) if (i !== plan.gate - 1 && i !== plan.gate) bastion(c, side, Q, i, breached && i === m);
+  gatehouse(c, side, Q, gate);
   for (const [x, z, h, id] of plan.towers) gunTower(c, side, Q, [x, z], townHigh(side, x, z), h, id);
   const count = houses(c, side, Q, (x, z, n) => { const d = Math.hypot(x - bx, (z - 40) * 0.8); return breached ? hash(n, 51) * 0.62 + 0.62 * Math.max(0, 1 - d / 130) + (hash(n, 52) < hurt * 0.3 ? 0.4 : 0) : hash(n, 52) < hurt * 0.4 ? 0.7 + 0.3 * hash(n, 53) : 0; });
   keep(c, side, Q); rest(c, side, Q);
-  for (const id of Object.keys(REACH)) { const [x, z] = plan[id], y = townHigh(side, x, z), yaw = Math.PI + (id === 'hall' ? 0 : id === 'fuel' ? 0.2 : Math.atan2(x, 420) * -1); const size = id === 'hall' ? (side === 'compact' ? 0.74 : 0.9) : 1; c.s.stand([x, y, z], yaw, () => c.glow.stand([x, y, z], yaw, () => COUNTS[side][id](c, Q), size), size); }
+  { const [x, z] = plan.generator; for (const [w, h, y] of [[46, 90, -20], [36, 6, 68]]) c.s.box([w, h, w], [x, y, z], y < 0 ? Q.rock : Q.stone, { cut: w * 0.24, top: [0.84, 0.84] }); for (let k = 0; k < 4; k++) both(c, [x, 74, z], (k / 4) * TAU + 0.6, () => { c.s.box([3, 30, 5], [0, -4, 14], Q.trim, { top: [0.6, 0.5], shift: [0, -7], cut: 0.6 }); c.glow.box([1, 12, 0.6], [0, 6, 14.4], Q.rim, { shift: [0, -4] }); }); c.s.lathe([x, 74, z], [[9, 0], [7, 6], [5, 9], [5, 30], [7.6, 33], [0.01, 34]], [Q.wall, Q.trim, Q.glass, Q.trim, Q.mark], { seg: 16 }); }
+  for (const id of Object.keys(REACH)) { const [x, z] = plan[id], y = townHigh(side, x, z), yaw = Math.PI + (id === 'hall' ? 0 : id === 'fuel' ? 0.2 : Math.atan2(x, 420) * -1); const size = id === 'hall' ? (side === 'compact' ? 0.76 : 0.9) : 1; both(c, [x, y, z], yaw, () => COUNTS[side][id](c, Q), size); }
   c.houses = count; return c;
 }
 /** The town as geometries for the base's material: `land` and four quarters of what stands. */
@@ -308,7 +322,7 @@ export function buildTown(side, how) {
   return { ...c, geometry: [land, ...quarters], triangles: [land, ...quarters].reduce((n, g) => n + g.attributes.position.count / 3, 0) };
 }
 /** One of its pieces by itself, in plain triangles, for modelcheck. */
-const alone = (side, name, draw) => ({ name: `${side} ${name}`, ground: 0, palette: { body: 0x85878b }, draw(k) { const c = { s: createSoup(), glow: createSoup(), guns: [], burns: [], smoke: [], fires: [], ships: [] }; c.land = c.s; draw(c, PAINTS[side]); c.s.join(c.glow); k.other(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(c.s.pos, 3)), 'body'); } });
+const alone = (side, name, draw) => ({ name: `${side} ${name}`, ground: 0, palette: { body: 0x85878b }, draw(k) { const c = { s: closedSoup(), glow: closedSoup(), guns: [], burns: [], smoke: [], fires: [], ships: [] }; c.land = c.s; draw(c, PAINTS[side]); c.s.join(c.glow); k.other(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(c.s.pos, 3)), 'body'); } });
 export const MODELS = ['hegemony', 'compact'].flatMap((side) => [
   ...Object.entries(COUNTS[side]).map(([id, draw]) => alone(side, id, draw)), ...HOUSES[side].map((draw, i) => alone(side, `house ${i + 1}`, (c, Q) => draw(c, Q, 15, 15, 13, i + 3))),
   alone(side, 'gatehouse', (c, Q) => gatehouse(c, side, Q, false)), alone(side, 'bastion', (c, Q) => bastion(c, side, Q, 1)), alone(side, 'gun tower', (c, Q) => gunTower(c, side, Q, [0, 0], 0, 36)), alone(side, 'wall', (c, Q) => stretch(c, side, Q, 0, false)),

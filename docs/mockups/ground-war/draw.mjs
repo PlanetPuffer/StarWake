@@ -1,16 +1,21 @@
 // The ground war's pictures and their sheets, by the studio (no port, no save):
 //   node docs/mockups/ground-war/draw.mjs <out folder> [front,vehicles,siege,yard,...]
-// `front` and `vehicles` each make the owner's sheet of that name (`<name>.jpg`); any scene of page.js by its own name, one picture.
+// `front`, `vehicles` and `siege` each make the owner's sheet of that name (`<name>.jpg`); any scene of page.js by its own name, one picture.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStudio } from '../../../scripts/studio/open.mjs';
 import { bytes, writeSheet } from '../../../scripts/film/sheet.mjs';
 
-const WIDTH = 1400, HEAD = 58, GAP = 6;
+const WIDTH = 1400, HEAD = 50, GAP = 6;
 /** A sheet: rows of [title, high, [scene, label] ...], side by side. */
 const SHEETS = {
   front: [['The front line, 60 up', 860, ['front60', '']], ['The front line, 150 up', 860, ['front150', '']]],
+  siege: [
+    ['Their town: your army at the breach, 60 up', 520, ['siege60', '']], ['The same from 150 up', 520, ['siege150', '']],
+    ["The Compact's town, under attack", 420, ['pale150', '']], ['Your own town: their next wave lands behind their line', 420, ['held', '']],
+    ['The gate', 300, ['gate', '']], ['The wall, before and after', 280, ['whole', 'Before'], ['broken', 'After']],
+  ],
   vehicles: [
     ['Two hulls a side, a ring on each', 300, ['hegemony light', 'Hegemony light'], ['hegemony heavy', 'Hegemony heavy'], ['compact light', 'Compact light'], ['compact heavy', 'Compact heavy']],
     ['What goes on the ring, all at one scale', 330, ['attacker hegemony tank', '1. Cannon'], ['attacker hegemony flaktank', '2. Quick guns'], ['attacker hegemony siegegun', '3. Siege gun']],
@@ -21,7 +26,7 @@ const SHEETS = {
   ],
 };
 const GROUND = { yard: 'ice' };
-const here = dirname(fileURLToPath(import.meta.url)), [out, which = 'front,vehicles'] = process.argv.slice(2);
+const here = dirname(fileURLToPath(import.meta.url)), [out, which = 'front,vehicles,siege'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const studio = await openStudio(join(here, 'design.js'), { size: [1280, 720], ratio: 2, extra: join(here, 'page.js') });
 let on = null;

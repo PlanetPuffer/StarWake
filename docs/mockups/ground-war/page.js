@@ -55,9 +55,9 @@ function plume(foot, tall, wide, colour = SMOKE, alpha = 0.6) {
 function fire(u, v, size, up = 0) { blaze(place(u, v, up), size); }
 function blaze(p, size) {
   for (let i = 0; i < 7; i++) puff(p.clone().add(new THREE.Vector3((rnd() - 0.5) * size * 1.3, size * (0.5 + rnd() * 1.6), (rnd() - 0.5) * size * 1.3)), size * (0.9 + rnd() * 0.9), [0.05, 0.045, 0.04], 0.62);
-  for (let i = 0; i < 8; i++) { const h = rnd(); puff(p.clone().add(new THREE.Vector3((rnd() - 0.5) * size * 1.2 * (1 - h * 0.6), h * size * 1.1, (rnd() - 0.5) * size * 1.2 * (1 - h * 0.6))), size * (0.55 - 0.3 * h) * (0.7 + rnd() * 0.6), h < 0.35 ? [2.4, 1.15, 0.32] : [1.7, 0.42, 0.07], 0.7, true); }
+  puff(p.clone().setY(p.y + size * 0.4), size * 2, [0.7, 0.24, 0.05], 0.6, true); for (let i = 0; i < 12; i++) { const h = rnd(); puff(p.clone().add(new THREE.Vector3((rnd() - 0.5) * size * 1.2 * (1 - h * 0.6), h * size * 1.1, (rnd() - 0.5) * size * 1.2 * (1 - h * 0.6))), size * (1 - 0.6 * h) * (0.7 + rnd() * 0.6), h < 0.3 ? [1.5, 0.75, 0.2] : [1, 0.27, 0.05], 0.5, true); }
 }
-function burst(u, v, up, size = 14) { const p = place(u, v, up); for (let i = 0; i < 9; i++) puff(p.clone().add(new THREE.Vector3((rnd() - 0.5) * size, (rnd() - 0.5) * size, (rnd() - 0.5) * size)), size * (0.8 + rnd() * 0.6), [0.1, 0.095, 0.09], 0.7); puff(p, size * 0.55, [2, 1.1, 0.45], 0.8, true); }
+function burst(u, v, up, size = 14) { const p = place(u, v, up); for (let i = 0; i < 9; i++) puff(p.clone().add(new THREE.Vector3((rnd() - 0.5) * size, (rnd() - 0.5) * size, (rnd() - 0.5) * size)), size * (0.8 + rnd() * 0.6), [0.1, 0.095, 0.09], 0.7); if (rnd() < 0.36) puff(p, size * 0.5, [2, 1, 0.35], 0.8, true); }
 /** The dust behind a vehicle at (u, v) that drives the way `way` (1 ahead). */
 function dust(u, v, way, long = 60, size = 9) { const c = terrain().plan.biome === 'ice' ? [0.86, 0.9, 0.95] : [0.55, 0.41, 0.27]; for (let i = 0; i < 12; i++) { const t = i / 12; puff(place(u - way * (9 + long * t), v + (rnd() - 0.5) * 6 * (1 + t), 2 + 5 * t), size * (0.9 + 2.2 * t), c, 0.62 * (1 - t)); } }
 const boxes = new THREE.BoxGeometry(1, 1, 1);
@@ -105,6 +105,7 @@ const CELL = 3.4, DEEP = 5.5, FROM = 40;
 let WIDE = 300, bed = null; // `bed`: a town's own ground, { u: its gate, side, y }
 let dug = null, holes = [], cuts = [], roads = [];
 const noise = (x, y) => { const f = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5; return n - Math.floor(n); }, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b); return (f(i, j) * (1 - p) + f(i + 1, j) * p) * (1 - q) + (f(i, j + 1) * (1 - p) + f(i + 1, j + 1) * p) * q; };
+const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const crater = (u, v, r) => holes.push([u, v, r]);
 /** A zigzag trench from v0 to v1 at `u`; its parapet is higher toward the enemy (`way`). */
@@ -140,7 +141,7 @@ function dig(line, long) {
 /** How far the dug ground stands over the land at (u, v). */
 function heaped(u, v, bare = false) {
   if (!dug) return 0;
-  if (bed && !bare && u - bed.u > 6 && u - bed.u < 330 && Math.abs(v) < 262) { const y = townHigh(bed.side, -v, u - bed.u); if (y || u - bed.u > 22) return bed.y + y + 0.4 - high(u, v); }
+  if (bed && !bare && u - bed.u > 6 && u - bed.u < 330 && Math.abs(v) < 262) { const y = townHigh(bed.side, -v, u - bed.u); if (y || u - bed.u > 22) return bed.y + Math.max(1.8, y) + 0.4 - high(u, v); }
   const i = (u - FROM) / CELL, j = (v + WIDE) / CELL, a = Math.floor(i), b = Math.floor(j), at = (p, q) => dug.up[p * (dug.nv + 1) + q], x = i - a, y = j - b;
   return a < 0 || b < 0 || a >= dug.nu || b >= dug.nv ? 0 : (at(a, b) * (1 - x) + at(a + 1, b) * x) * (1 - y) + (at(a, b + 1) * (1 - x) + at(a + 1, b + 1) * x) * y;
 }
@@ -175,15 +176,13 @@ function settle() {
 
 // ---------- what goes off ----------
 /** Earth in the air: jets of clods out of one spot, drawn once and stood up wherever a shell goes in (four of them, so no two alike side by side). */
-const jets = [];
+const jets = [], JETS = [[0.34, 1, 0], [1.25, 0.62, 0.1], [0.6, 0.9, 0.42], [0.85, 0.78, -0.3]]; // [how wide it opens, how high, which way it leans]
 function jet(i) {
   if (jets[i]) return jets[i];
-  const c = document.createElement('canvas'), n = c.width = c.height = 512, g = c.getContext('2d'), r = seeded(40 + i * 7);
-  for (let k = 0; k < 74; k++) {
-    const lean = (r() + r() + r() - 1.5) * 1.15, far = (0.45 + r() * 0.55) * (1 - 0.42 * Math.abs(lean)), steps = 60;
-    for (let q = 0; q < steps; q++) { const t = (q / steps) * far, x = n / 2 + Math.sin(lean) * t * n * 0.95 + (r() - 0.5) * 10 * (0.4 + t), y = n * 0.97 - Math.cos(lean) * t * n * 0.93 + Math.abs(lean) * t * t * n * 0.22, w = (13 * (1 - q / steps) + 2) * (0.5 + r() * 0.9), l = 14 + r() * 44; g.fillStyle = `rgba(${l * 1.5 | 0},${l | 0},${l * 0.62 | 0},${0.5 + r() * 0.5})`; g.beginPath(); g.ellipse(x, y, w, w * (0.5 + r() * 0.6), r() * 3, 0, 7); g.fill(); }
-  }
-  for (let k = 0; k < 120; k++) { const a = (r() - 0.5) * 2.7, d = n * (0.35 + r() * 0.6), w = 1.5 + r() * 5; g.fillStyle = `rgba(${18 + r() * 30 | 0},${12 + r() * 18 | 0},10,1)`; g.fillRect(n / 2 + Math.sin(a) * d * 0.8, n * 0.97 - Math.cos(a) * d, w, w * 1.3); }
+  const c = document.createElement('canvas'), n = c.width = c.height = 512, g = c.getContext('2d'), r = seeded(40 + i * 7), [open, tall, lean] = JETS[i], blob = (x, y, w, l, a) => { const f = g.createRadialGradient(x, y, 0, x, y, w); f.addColorStop(0, `rgba(${l * 1.45 | 0},${l | 0},${l * 0.64 | 0},${a})`); f.addColorStop(0.55, `rgba(${l * 1.45 | 0},${l | 0},${l * 0.64 | 0},${a * 0.7})`); f.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = f; g.fillRect(x - w, y - w, w * 2, w * 2); };
+  const fly = (a, v, t) => [n / 2 + Math.sin(a) * v * t * n * 0.9, n * 0.98 - (Math.cos(a) * v * t * 1.75 - 0.95 * t * t * v) * n * 0.98 * tall];
+  for (let k = 0; k < 520; k++) { const a = lean + (r() + r() + r() - 1.5) * open, v = 0.35 + 0.65 * r(), t = r() ** 0.8, [x, y] = fly(a, v, t); blob(x, y, (30 - 19 * t) * (0.5 + r()), 16 + r() * 34 + 22 * t, 0.42 * (1 - 0.55 * t)); } // the body of it: soft, lighter where it thins
+  for (let k = 0; k < 420; k++) { const a = lean + (r() - 0.5) * open * 2.3, v = 0.5 + 0.6 * r(), t = 0.35 + 0.65 * r(), [x, y] = fly(a, v, t), w = 1 + r() ** 3 * 8; g.fillStyle = `rgba(${26 + r() * 40 | 0},${18 + r() * 24 | 0},${12 + r() * 10 | 0},${0.6 + r() * 0.4})`; g.save(); g.translate(x, y); g.rotate(r() * 6); g.fillRect(-w / 2, -w / 3, w, w * 0.66); g.restore(); } // clods
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (jets[i] = t);
 }
 let gone = 0;
@@ -210,7 +209,7 @@ const ahead = (u, v, up, way, far, climb = 0) => place(u, v, up).add(new THREE.V
 /** One shot down: burning, going in, its smoke behind it. */
 function falls(name, u, v, up, way, size = 1) { const nose = ahead(u, v, up, way, 0); wingOf(name, u, v, up, { way, pitch: -0.5, roll: 1.1, burn: 3 }); const from = ahead(u, v, up, way, -150 * size, 0.42); trail(from, nose, 9 * size, SMOKE, 0.75, -12, 46); for (let i = 0; i < 9; i++) puff(ahead(u, v, up, way, -i * 3 * size, 0.42), (9 - i * 0.6) * size, [2.8, 1.2 - i * 0.07, 0.3], 0.9, true); }
 /** A missile on its way from `a` to `b`. */
-function missile(a, b, t = 0.7, sag = -14) { const at = (q) => { const p = a.clone().lerp(b, q); p.y -= sag * 4 * q * (1 - q); return p; }; for (let i = 0; i < 40; i++) { const q = (i / 40) * t; puff(at(q), 2.4 + 4.5 * (1 - i / 40), [0.8, 0.78, 0.76], 0.5 * (0.3 + (0.7 * i) / 40)); } puff(at(t), 8, [3, 1.8, 0.8], 1, true); bar(at(t), at(t + 0.02), 0.9, 0.5); }
+function missile(a, b, t = 0.7, sag = -14) { const at = (q) => { const p = a.clone().lerp(b, q); p.y -= sag * 4 * q * (1 - q); return p; }; for (let i = 0; i < 110; i++) { const q = (i / 110) * t; puff(at(q).add(new THREE.Vector3((rnd() - 0.5) * 3, (rnd() - 0.5) * 3, (rnd() - 0.5) * 3)), (2.2 + 6 * (1 - i / 110)) * (0.6 + rnd() * 0.8), [0.62, 0.6, 0.58], 0.3 * (0.2 + (0.8 * i) / 110)); } puff(at(t), 8, [3, 1.8, 0.8], 1, true); bar(at(t), at(t + 0.02), 0.9, 0.5); }
 /** The sheet of light a shield vehicle at (u, v) going `way` holds up before it. */
 function sheet(u, v, way, colour, wide = 60, tall = 30, on = 16.6) {
   const n = 24, g = new THREE.BufferGeometry(), pos = [], uv = [], idx = [];
@@ -227,7 +226,7 @@ const noises = () => { if (noiseMap) return noiseMap; const { map, fragment } = 
 /** What a town wears: Cairn's skin; the Compact's lamps are cool. */
 const skins = {};
 const skinOf = (side) => (skins[side] ??= (() => { const m = skinMaterial(noises()), was = m.onBeforeCompile, now = (sh, a, b) => { if (!sh.fragmentShader.includes(a)) throw new Error(`the skin has no ${a}`); sh.fragmentShader = sh.fragmentShader.replace(a, b); };
-  m.onBeforeCompile = (sh) => { was(sh); now(sh, 'step(0.42 - 0.12 * uLamps', 'step(0.76'); now(sh, 'mix(lit, 0.58,', 'mix(lit, 0.24,'); now(sh, 'vec3(0.2, 0.27, 0.09), 0.85', 'vec3(0.5, 0.33, 0.19), 0.7'); if (side === 'compact') now(sh, 'vec3(1.0, 0.62, 0.3)', 'vec3(0.72, 0.84, 1.0)'); }; m.customProgramCacheKey = () => `town ${side}`; return m; })());
+  m.onBeforeCompile = (sh) => { was(sh); now(sh, 'step(0.42 - 0.12 * uLamps', 'step(0.84'); now(sh, 'mix(lit, 0.58,', 'mix(lit, 0.15,'); now(sh, ': vec2(8.5, 3.6);', ': k == 1.0 ? vec2(21.0, 9.5) : vec2(8.5, 3.6);'); now(sh, '// rain has run down it', 'c *= (1.0 - 0.34 * smoothstep(0.47, 0.72, fbm(m * vec2(0.33, 0.045), w * 0.33))) * (0.7 + 0.6 * fbm(vWorld.xz * 0.05 + vWorld.y * 0.06, W * 0.06));'); now(sh, 'vec3(0.2, 0.27, 0.09), 0.85', 'vec3(0.5, 0.33, 0.19), 0.7'); if (side === 'compact') now(sh, 'vec3(1.0, 0.62, 0.3)', 'vec3(0.72, 0.84, 1.0)'); }; m.customProgramCacheKey = () => `town ${side}`; return m; })());
 const built = {};
 let town = null;
 /** A point of the town's own frame in the world, `at` [x, y, z]. */
@@ -239,12 +238,12 @@ function settleTown(side, how) {
   for (const g of t.geometry) { if (!g.attributes.soot) sooted(g, t.burns.length ? t.burns : [[0, -999, 0, 1]]); const m = new THREE.Mesh(g, skinOf(side)); m.position.copy(at); m.rotation.y = Math.atan2(dir[0], dir[1]); m.castShadow = m.receiveShadow = true; extras.add(m); }
   for (const g of t.guns) things.push({ name: `${side} ${g.id}`, at: inTown(g.at).toArray(), yaw: facing(PI - g.yaw + PI)[0], state: { ...guns(rnd() * 0.8 - 0.4, 0.3 + rnd() * 0.5) }, scale: g.size });
   for (const f of t.fires) blaze(inTown(f), f[3]);
-  for (const [x, y, z, k] of t.smoke) plume(inTown([x, y, z]), 90 + 150 * k, 12 + 26 * k, k > 0.85 ? SMOKE : [0.2, 0.19, 0.18], k > 0.85 ? 0.62 : 0.4);
+  for (const [x, y, z, k] of t.smoke) plume(inTown([x, y, z]), 90 + 150 * k, 10 + 17 * k, k > 0.85 ? SMOKE : [0.2, 0.19, 0.18], k > 0.85 ? 0.62 : 0.4);
   town = t; return t;
 }
 /** A town whose gate stands at `W` under attack at its height: `att` at the breach and the gate, `def` on the walls and roofs, both in the air. `open`: whether the wall is breached; `calm`: the town and its ground alone. */
 function assault(att, def, W, { open = true, calm = false } = {}) {
-  const plan = PLANS[def], mine = att === 'compact' ? BLUE : ORANGE, its = def === 'compact' ? BLUE : ORANGE, on = (u, v, up = 5) => place(u, v, up), mid = (i) => [W + (plan.wall[i][1] + plan.wall[i + 1][1]) / 2, -(plan.wall[i][0] + plan.wall[i + 1][0]) / 2], [bu, bv] = mid(plan.breach), [gu, gv] = mid(plan.gate - 1), s = Math.sign(bv);
+  const plan = PLANS[def], mine = att === 'compact' ? BLUE : ORANGE, its = def === 'compact' ? BLUE : ORANGE, on = (u, v, up = 5) => place(u, v, up), mid = (i) => [W + (plan.wall[i][1] + plan.wall[i + 1][1]) / 2, -(plan.wall[i][0] + plan.wall[i + 1][0]) / 2], [bu, bv] = ((i) => [W + mix(plan.wall[i][1], plan.wall[i + 1][1], 0.44), -mix(plan.wall[i][0], plan.wall[i + 1][0], 0.44)])(plan.breach), [gu, gv] = mid(plan.gate - 1), s = Math.sign(bv);
   WIDE = 440; bed = { u: W, side: def, y: 0 }; { const list = []; for (let a = -130; a <= 60; a += 20) for (let v = -260; v <= 260; v += 26) list.push(high(W + a, v)); list.sort((a, b) => a - b); bed.y = list[Math.floor(list.length * 0.97)]; }
   // The outer belt: pits and trenches in two lines, yours of last night farther out; the worst of the ground before the breach.
   for (let i = 0; i < 90; i++) crater(W - 24 - (rnd() + rnd() * 0.7) * 190, i % 3 ? (rnd() - 0.5) * 600 : bv + (rnd() - 0.5) * 170, 4.5 + rnd() ** 2 * 14);
@@ -256,54 +255,53 @@ function assault(att, def, W, { open = true, calm = false } = {}) {
   for (const [u, a, b] of [[-70, -240, -150], [-74, -60, 60], [-68, 110, 236], [-140, -210, -90], [-146, -30, 90], [-138, 130, 240]]) { wire(W + u, a, b); wire(W + u + 7, a + 9, b - 12); }
   for (let i = 0; i < 40; i++) stake(place(W - 30 - rnd() * 280, (rnd() - 0.5) * 520), 0.5 + rnd() * 0.7, 2 + rnd() ** 2 * 9, 0.2);
   for (const [u, v, id, a] of [[-112, -214, 'bunker', 0.2], [-122, 34, 'bunker', -0.1], [-108, 214, 'bunker', -0.3]]) put(`${def} ${id}`, W + u, v, { way: PI + a }); for (const [u, v, id] of [[-92, -176, 'fieldgun'], [-104, 80, 'flak'], [-96, 168, 'fieldgun']]) put(`${def} ${id}`, W + u, v, { way: PI, scale: 2.8, up: -1, state: guns(rnd() - 0.5, id === 'flak' ? 0.8 : 0.1) });
-  { const p = inTown([plan.generator[0], townHigh(def, 0, 300) + 6, plan.generator[1] - 40]); things.push({ name: `${def} generator`, at: p.toArray(), yaw: 0, state: { burn: 0 }, scale: 3.6 }); }
+  { const a = inTown([plan.generator[0], 109, plan.generator[1]]), b = core.clone().add(a.clone().sub(core).setY(R * 0.62).normalize().multiplyScalar(R)); if (!calm) { rounds(a, b, [0.4, 1, 2.2], 1, a.distanceTo(b), 1.1, 0, [0.5, 0.5]); rounds(a, b, [0.2, 0.5, 1.1], 1, a.distanceTo(b), 3.4, 0, [0.5, 0.5]); puff(b, 34, [0.3, 0.7, 1.5], 0.7, true); puff(a, 20, [0.4, 0.9, 2], 0.8, true); } }
   if (!calm) { const m = createDome(core.toArray(), R); extras.add(m); }
   if (calm) return { bu, bv, gu, gv, core };
   // Yours: into the breach one behind another, a second lot at the gate, others down the line, the great guns behind.
   const go = (u, v, a, aim, target, kind = 'tank', state) => unit(att, kind, u, v, a, 1, { aim, target, state }), wall = (v, up = 20) => on(W - 4, v, up), way = (v, u) => Math.atan2(bv - v, bu - u);
-  if (open) { go(bu + 30, bv - s * 2, 0.2, 0.4, inTown([-bv + 34, 30, 96])); go(bu + 5, bv + s * 6, -0.12, -0.3, inTown([-bv - 30, 26, 110])); }
-  go(bu - 34, bv - s * 10, 0.2, 0, open ? inTown([-bv, 18, 90]) : wall(bv, 14)); go(bu - 52, bv + s * 14, -0.34, 0.2, wall(bv + s * 58, 26)); go(bu - 84, bv - s * 4, way(bv - s * 4, bu - 84), 0); go(bu - 112, bv - s * 30, way(bv - s * 30, bu - 112) + 0.2, -0.3, wall(bv - s * 60, 24)); go(bu - 150, bv + s * 12, -0.2, 0);
-  go(gu - 92, gv + 24, 0.1, 0, on(gu - 8, gv, 12)); go(gu - 118, gv - 22, 0.2, 0.1, on(gu - 6, gv - 8, 16)); go(gu - 150, gv + 60, -0.4, 0.2, wall(gv + 70, 22)); go(W - 196, gv + 6, 0.1, 0, null, 'flaktank', { turretPitch: 0.8 });
+  if (open) { go(bu + 40, bv - s * 12, -s * 0.3, 0.4, inTown([-bv + 34, 40, 110])); go(bu + 26, bv + s * 14, s * 0.2, -0.3, inTown([-bv - 30, 34, 120])); go(bu + 2, bv - s * 3, 0.1, 0); go(bu - 26, bv + s * 8, 0.1, 0.1, inTown([-bv, 24, 100])); }
+  go(bu - 52, bv - s * 6, 0.1, 0, open ? null : wall(bv, 14)); go(bu - 78, bv + s * 9, -0.14, 0); go(bu - 106, bv - s * 8, way(bv - s * 8, bu - 106), 0); go(bu - 96, bv + s * 52, -0.3, 0.2, wall(bv + s * 58, 26)); go(bu - 116, bv - s * 48, 0.4, -0.3, wall(bv - s * 60, 24));
+  go(gu - 92, gv + 24, 0.1, 0, on(gu - 8, gv, 12)); go(gu - 118, gv - 22, 0.2, 0.1, on(gu - 6, gv - 8, 16)); go(gu - 84, gv + 66, -0.4, 0.2, wall(gv + 70, 22)); go(W - 136, gv + 6, 0.1, 0, null, 'flaktank', { turretPitch: 0.8 });
   go(W - 150, s * 176, 0.3, -0.4, wall(s * 190, 30)); go(W - 214, bv - s * 60, 0, 0.5, null, 'flaktank', { turretPitch: 0.7 }); for (const [u, v] of [[-262, 24], [-280, -58]]) go(W + u, v, 0.05, 0, null, 'siegegun', { act: 1 });
   for (const [side, kind, u, v, a, roll] of [[att, 'tank', bu - 62, bv - s * 38, 0.9, 0.2], [att, 'tank', bu - 128, bv + s * 40, -0.4, -0.3], [att, 'flaktank', gu - 70, gv + 52, 1.3, 0.1], [att, 'tank', gu - 62, gv - 34, 0.4, 0.8], [def, 'tank', W - 70, 20, 2.6, 0], [def, 'siegegun', W - 142, -150, 3.6, 0.2], [att, 'siegegun', W - 180, 90, 0.4, 0], [def, 'tank', W - 118, 116, 4, 0.7]]) { put(`burnt ${side} ${kind}`, u, v, { way: a, tilts: true, up: -0.6 }); things.at(-1).roll = roll; }
   for (const [u, v, k] of [[bu - 62, bv - s * 38, 9], [gu - 62, gv - 34, 8], [W - 142, -150, 0], [W - 118, 116, 0]]) { if (k) fire(u, v, k); column(u, v, 110 + rnd() * 110, 20 + rnd() * 18, SMOKE, 0.6); }
   // Theirs: a last knot behind the breach, one lot come out by the flank; every gun on the walls and roofs at it.
   const hold = (x, z, a, aim, target, kind = 'tank') => unit(def, kind, W + z, -x, PI + a, -1, { aim, target }); hold(-bv + s * 14, 66, 0.2, 0, [bu + 30, bv, 5]); hold(-bv - s * 28, 58, -0.3, 0.1, [bu + 5, bv, 5]); hold(-gv, 44, 0.1, 0, null); unit(def, 'tank', W - 46, -s * 40, PI + 0.4, -1, { target: [bu - 112, bv - s * 30, 5] }); unit(def, 'tank', W - 58, -s * 4, PI + 0.2, -1, { target: [W - 150, bv, 6] }); unit(def, 'flaktank', W - 40, s * 206, PI - 0.3, -1, { state: { turretPitch: 0.8 } });
-  const marks = [[bu - 52, bv + s * 14, 5], [bu - 84, bv, 5], [gu - 92, gv + 24, 5], [gu - 118, gv - 22, 5], [W - 150, s * 176, 5], [bu - 112, bv - s * 30, 5], [gu - 150, gv + 60, 5]];
-  for (const [i, g] of t.guns.entries()) { const a = inTown([g.at[0], g.at[1] + 5, g.at[2]]); if (g.id === 'fieldgun' || i % 3 === 0) { flash(a.clone().add(new THREE.Vector3(-dir[0] * 9, 0, -dir[1] * 9)), its, 11); burstOf(a, on(...marks[i % marks.length]), its, 3, 0.75, [0.04, 0.4 + rnd() * 0.55], 9); } else burstOf(a, on(W - 130 - rnd() * 90, (rnd() - 0.5) * 380, 110 + rnd() * 70), its, 6, 0.6, [0.05, 0.95], 8); }
-  for (const [x, z, up] of [[-60, 100, 34], [40, 126, 44], [120, 70, 30], [-120, 90, 32]]) { const a = inTown([x, up, z]); flash(a, its, 7); burstOf(a, on(...marks[Math.floor(rnd() * marks.length)]), its, 4, 0.5, [0.08, 0.9], 10); }
+  const marks = [[bu - 52, bv + s * 14, 5], [bu - 84, bv, 5], [gu - 92, gv + 24, 5], [gu - 118, gv - 22, 5], [W - 150, s * 176, 5], [bu - 112, bv - s * 30, 5], [gu - 84, gv + 66, 5]];
+  for (const [i, g] of t.guns.entries()) { const a = inTown([g.at[0], g.at[1] + 5, g.at[2]]); if (g.id === 'battery') continue; if (g.id === 'fieldgun' || i % 2 === 0) { flash(a.clone().add(new THREE.Vector3(-dir[0] * 9, 0, -dir[1] * 9)), its, 11); burstOf(a, on(...marks[i % marks.length]), its, 3, 0.8, [0.05, 0.32 + rnd() * 0.3], 4); } else burstOf(a, on(W - 130 - rnd() * 90, (rnd() - 0.5) * 380, 110 + rnd() * 70), its, 6, 0.6, [0.05, 0.7], 5); }
+  for (const [x, k, m] of [[-bv + s * 78, 5, marks[1]], [-gv - 60, 4, marks[3]], [s * 6, 4, marks[5]]]) for (let i = 0; i < k; i++) { const a = on(W - 2, -(x + i * 7), 27); flash(a, its, 5); rounds(a, on(m[0], m[1] + (i - 2) * 4, 5), its, 1, 6, 0.6, 0, [0.35 + i * 0.05, 0.36 + i * 0.05]); }
   for (const [u, v, tv] of [[-262, 24, -60], [-280, -58, 40]]) { flash(on(W + u + 16, v, 16), mine, 14); }
   // Shells on the dome, in the streets, before the wall.
   const V = (x, y, z) => new THREE.Vector3(-dir[0] * z + dir[1] * x, y, -dir[1] * z - dir[0] * x); // x across, y up, z toward the attack
   for (const [x, y, z, q] of [[-0.35, 0.62, 0.7, 0.15], [0.3, 0.5, 0.8, 0.55], [0.05, 0.9, 0.42, 0.3], [0.62, 0.44, 0.62, 0.8], [-0.66, 0.5, 0.55, 0.65]]) ripple(core, R, V(x, y, z), q);
   rounds(on(W - 262, 24, 14), core.clone().add(V(-0.35, 0.62, 0.7).normalize().multiplyScalar(R)), mine, 3, 9, 1.6, 60, [0.3, 0.9]); rounds(on(W - 280, -58, 14), core.clone().add(V(0.05, 0.9, 0.42).normalize().multiplyScalar(R)), mine, 3, 9, 1.6, 70, [0.35, 0.95]);
-  for (const [u, v, k, q] of [[bu - 24, bv + s * 40, 1.3, 0.3], [bu - 98, bv + s * 24, 1.1, 0.5], [gu - 54, gv + 8, 1.2, 0.3], [W - 44, 10, 1.3, 0.5], [W - 128, gv + 90, 1, 0.25], [W - 176, bv - s * 14, 1.1, 0.45], [W - 30, s * 150, 1.2, 0.35], [W - 210, -20, 0.9, 0.55], [W - 96, -s * 190, 1.1, 0.4], [W - 236, s * 110, 1, 0.3], [W - 74, bv + s * 74, 1.2, 0.5], [W + 26, -30, 1.1, 0.4]]) spout(u, v, k, q);
-  bank(W - 60, bv, 150, 16); bank(W - 90, gv, 130, 14); bank(W - 200, 0, 260, 12);
+  for (const [u, v, k, q] of [[bu - 40, bv + s * 74, 1.2, 0.3], [bu - 130, bv + s * 34, 1.1, 0.5], [gu - 54, gv + 8, 1.2, 0.3], [W - 44, 10, 1.3, 0.5], [W - 128, gv + 90, 1, 0.25], [W - 186, bv - s * 60, 1.1, 0.45], [W - 30, s * 150, 1.2, 0.35], [W - 210, -20, 0.9, 0.55], [W - 96, -s * 190, 1.1, 0.4], [W - 236, s * 110, 1, 0.3], [W + 26, -30, 1.1, 0.4]]) spout(u, v, k, q);
+  bank(W - 90, gv, 130, 14); bank(W - 200, 0, 260, 12);
   // The air: strafers on the breach, bombers and their hunters over the roofs, a dogfight on each side, the big ones high, two going down.
   const sh = (name, side, u, v, up, o) => wingOf(`${name} ${side}`, W + u, v, up, o), shoot = (side, a, b, n = 6, w = 0.5) => burstOf(on(W + a[0], a[1], a[2]), on(W + b[0], b[1], b[2]), side === att ? mine : its, n, w, [0.08, 0.95], 5);
   sh('strafer', def, -40, bv + s * 14, 62, { way: PI + 0.2, pitch: -0.2, roll: 0.3 }); shoot(def, [-48, bv + s * 14, 60], [bu - W - 100, bv, 6], 7); sh('dart', att, -4, bv + s * 26, 78, { way: PI + 0.24, pitch: -0.14, roll: -0.4 }); shoot(att, [-10, bv + s * 26, 77], [-36, bv + s * 15, 64], 4);
-  sh('strafer', att, -120, gv + 40, 74, { way: -0.3, pitch: -0.12, roll: -0.4 }); shoot(att, [-112, gv + 38, 72], [-6, gv + 4, 40], 8, 0.6); sh('strafer', att, -150, gv + 64, 82, { way: -0.26, pitch: -0.1, roll: -0.2 }); for (let i = 0; i < 3; i++) bar(on(W - 104 + i * 9, gv + 38 - i * 2, 62 - i * 10), on(W - 101 + i * 9, gv + 38 - i * 2, 59 - i * 10), 1.1, 0.06);
+  sh('strafer', att, -120, gv + 40, 74, { way: -0.3, pitch: -0.12, roll: -0.4 }); shoot(att, [-112, gv + 38, 72], [-6, gv + 4, 40], 8, 0.6); sh('strafer', att, -150, gv + 64, 82, { way: -0.26, pitch: -0.1, roll: -0.2 }); for (let i = 0; i < 3; i++) bar(on(W - 104 + i * 9, gv + 38 - i * 2, 62 - i * 10), on(W - 101 + i * 9, gv + 38 - i * 2, 60 - i * 10), 0.7, 0.06);
   sh('gunboat', def, 30, -10, 118, { way: PI + 0.5, roll: 0.2 }); shoot(def, [22, -8, 115], [-150, bv, 8], 9, 0.8); sh('gunboat', att, -90, s * 120, 128, { way: 0.3, roll: -0.15 }); shoot(att, [-80, s * 118, 125], [60, s * 170, 60], 7, 0.7);
   sh('dart', def, -96, -20, 96, { way: PI * 0.62, roll: 1.1, pitch: 0.12 }); sh('dart', att, -124, -62, 88, { way: PI * 0.5, roll: 0.9, pitch: 0.18 }); shoot(att, [-124, -56, 89], [-98, -24, 97], 5, 0.4); sh('dart', def, 24, 150, 132, { way: 0.7, roll: -0.8, pitch: 0.3 }); sh('dart', att, -10, 124, 120, { way: 0.5, roll: -0.6, pitch: 0.24 }); shoot(att, [-4, 126, 121], [22, 148, 131], 3, 0.4);
   sh('rammer', def, -70, 70, 104, { way: PI - 0.4, roll: 0.5 }); sh('dart', def, -30, -150, 86, { way: PI + 0.4, roll: 0.6 }); sh('dart', def, -14, -170, 94, { way: PI + 0.34, roll: 0.5 }); sh('frigate', def, 160, -200, 190, { way: PI - 0.3 }); sh('frigate', att, -170, 150, 176, { way: 0.15 }); missile(on(W - 164, 146, 172), on(W - 10, 60, 30), 0.62, -20);
   falls(`gunboat ${def}`, W - 66, s * 10 - 40, 70, PI * 0.8, 1.2); falls(`strafer ${att}`, W + 40, -s * 120, 104, 0.5, 1.2); put(`lander ${def}`, W + 190, -230, { up: 150, way: PI + 0.5, state: { act: 0.4 } });
   for (const [u, v, up] of [[-60, 30, 120], [-30, 64, 134], [-100, -34, 112], [-118, 110, 124], [-10, -80, 128], [30, 40, 150], [-140, -80, 106], [-84, 160, 138], [10, 180, 116], [-20, -190, 122], [-160, 40, 132]]) burst(W + u, v, up, 9 + rnd() * 8);
-  flare(W - 40, -90, 150); flare(W + 60, 190, 176);
+  flare(W + 60, 190, 176);
   for (const [u, v, h, w] of [[W + 330, -430, 380, 80], [W + 420, 390, 420, 90], [W + 90, 460, 260, 52]]) column(u, v, h, w, SMOKE, 0.5);
   return { bu, bv, gu, gv, core };
 }
 
 /** A vehicle in the fight: side, kind, where, turned `a`, its army going `on` (1 away from you), firing at `target`; the lit panel on its back is its side's. */
 function unit(side, kind, u, v, a, on, { aim = 0, target = null, state, rounds: n = 4 } = {}) {
-  const pale = side === 'compact', c = pale ? BLUE : ORANGE; put(`attacker ${side} ${kind}`, u, v, { way: a, tilts: true, state: { ...guns(aim), ...state } }); dust(u, v, on, 46, 6);
-  const m = new THREE.Mesh(boxes, new THREE.MeshBasicMaterial({ color: new THREE.Color(...(pale ? [0.5, 1.2, 2.6] : [2.9, 0.75, 0.12])) })); m.position.copy(place(u, v, pale ? 5.6 : 6.2)); m.rotation.y = facing(a)[0]; m.scale.set(2.6, 0.25, 2.6); m.translateZ(5.6); extras.add(m);
+  const pale = side === 'compact', c = pale ? BLUE : ORANGE; put(`attacker ${side} ${kind}`, u, v, { way: a, tilts: true, scale: town ? 1.3 : 1, state: { ...guns(aim), ...state } }); dust(u, v, on, 46, 6);
+  const m = new THREE.Mesh(boxes, new THREE.MeshBasicMaterial({ color: new THREE.Color(...(pale ? [0.5, 1.2, 2.6] : [2.9, 0.75, 0.12])) })); m.position.copy(place(u, v, pale ? 5.6 : 6.2)); m.rotation.y = facing(a)[0]; m.scale.set(2.6, 0.25, 2.6); m.translateZ(5.6); if (town) { m.position.y += 1.7; m.scale.multiplyScalar(1.4); } extras.add(m);
   if (target) { const from = place(u + on * 11, v, 6); flash(from, c.map((x) => x * 0.6), 8); burstOf(from, target.isVector3 ? target : place(...target), c, n, 0.8, [0.12, 0.92], 7); }
 }
-/** A shell gone off on a dome: a ring of light that runs out over it, `t` of the way. */
+/** A shell gone off on a dome: its fire, and light that runs out over it in patches, `t` of the way. */
 function ripple(centre, R, way, t = 0.4) {
-  const w = way.clone().normalize(), at = centre.clone().add(w.clone().multiplyScalar(R)), a = (5 + 26 * t) / R, dim = 0.55 * (1.15 - t);
-  for (const [k, wide, by] of [[1, 0.012, 1], [0.62, 0.007, 0.5]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(R + 0.6, 48, 2, 0, Math.PI * 2, a * k, wide), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4 * dim * by, 1 * dim * by, 1.9 * dim * by), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.position.copy(centre); m.quaternion.setFromUnitVectors(lineUp, w); m.renderOrder = 9; extras.add(m); }
-  puff(at, 20 + 20 * t, [0.12, 0.26, 0.5], 0.5 * (1 - t), true); if (t < 0.4) { puff(at, 11, [2.6, 1.8, 1.1], 1, true); for (let i = 0; i < 6; i++) puff(at.clone().add(new THREE.Vector3((rnd() - 0.5) * 20, (rnd() - 0.5) * 20, (rnd() - 0.5) * 20)), 12 + rnd() * 10, [0.12, 0.11, 0.1], 0.6); }
+  const w = way.clone().normalize(), at = centre.clone().add(w.clone().multiplyScalar(R));
+  for (let i = 0; i < 7; i++) puff(at.clone().add(new THREE.Vector3((rnd() - 0.5) * 60 * (t + 0.3), (rnd() - 0.5) * 60 * (t + 0.3), (rnd() - 0.5) * 60 * (t + 0.3))).sub(centre).setLength(R + 1).add(centre), 16 + rnd() * 26, [0.14, 0.32, 0.62], 0.6 * (1 - t), true); if (t < 0.4) { puff(at, 11, [2.6, 1.8, 1.1], 1, true); for (let i = 0; i < 6; i++) puff(at.clone().add(new THREE.Vector3((rnd() - 0.5) * 20, (rnd() - 0.5) * 20, (rnd() - 0.5) * 20)), 12 + rnd() * 10, [0.12, 0.11, 0.1], 0.6); }
 }
 
 const HEAT = [1.7, 0.72, 0.2], COOL = [0.35, 0.85, 1.9];
@@ -375,11 +373,18 @@ function guarded(name, draw) { return { field: [560, 330], draw() { put(name, 33
 
 const SCENES = {
   /** (b) The siege: their iron town under your army from the seat at 60 up and from 150; the pale one; your own held; wall and gate from near, whole and broken. */
-  siege60: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470); return { you: [236, 4, 50, 0.3], eye: [196, 26, 60], look: [540, -6, 46], fov: 60, over: true }; } },
-  siege150: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470); return { you: [252, 44, 134, -0.3], eye: [214, 30, 150], look: [610, 0, 18], fov: 58, over: true }; } },
+  siege60: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470); return { you: [270, 12, 47, 0.3], eye: [232, 34, 60], look: [540, 26, 40], fov: 62, over: true }; } },
+  siege150: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470); return { you: [276, 24, 128, -0.3], eye: [238, 40, 150], look: [600, 16, 14], fov: 60, over: true }; } },
   pale60: { field: [1000, 700], draw() { assault('hegemony', 'compact', 470); return { eye: [206, 60, 62], look: [560, -14, 56], fov: 60, over: true }; } },
-  pale150: { field: [1000, 700], draw() { assault('hegemony', 'compact', 470); return { eye: [214, 0, 150], look: [610, 0, 24], fov: 58, over: true }; } },
-  held: { field: [1000, 700], draw() { assault('hegemony', 'compact', 470); return { eye: [650, 70, 128], look: [400, -50, 6], fov: 62, over: true }; } },
+  pale150: { field: [1000, 700], draw() { assault('hegemony', 'compact', 470); return { eye: [226, -60, 118], look: [600, 4, 52], fov: 64, over: true }; } },
+  held: { field: [1000, 700], draw() { assault('hegemony', 'compact', 470, { open: false }); put('walker siege', 262, -212, { way: PI + 0.2 });
+    // The next wave, set down behind their line: one down and unloading, one on its way.
+    put('lander hegemony', 206, 34, { up: 9, way: PI - 0.5, scale: 1.3, state: { act: 1 } }); for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, d = 24 + rnd() * 34; puff(place(206 + Math.cos(a) * d, 34 + Math.sin(a) * d, 4 + rnd() * 6), 22 + rnd() * 22, [0.5, 0.38, 0.26], 0.4); }
+    for (const [u, v, a] of [[250, 26, 0.1], [264, 50, -0.1], [244, 62, 0.2]]) unit('hegemony', 'tank', u, v, PI + a, -1); put('lander hegemony', 120, -60, { up: 92, way: PI - 0.2, scale: 1.3, state: { act: 0.3 } }); return { eye: [604, -168, 108], look: [396, -36, 10], fov: 66, over: true }; } },
+  gate: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470, { calm: true, open: false }); return { eye: [334, -40, 48], look: [482, -108, 26], fov: 62, over: true }; } },
+  whole: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470, { calm: true, open: false }); return { eye: [362, 128, 62], look: [500, 78, 14], fov: 56, over: true }; } },
+  broken: { field: [1000, 700], draw() { const { bu, bv } = assault('compact', 'hegemony', 470, { calm: true }); for (const [u, v, a] of [[bu + 12, bv - 5, 0.2], [bu - 26, bv + 7, -0.1], [bu - 58, bv + 2, 0.1]]) unit('compact', 'tank', u, v, a, 1); spout(bu - 20, bv + 46, 1, 0.4); column(bu + 30, bv + 34, 150, 30); return { eye: [362, 128, 62], look: [500, 78, 14], fov: 56, over: true }; } },
+  rough: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470, { calm: true }); return { eye: [560, 60, 84], look: [640, -20, 40], fov: 58, over: true }; } },
   /** (c) The walker yard from the seat, coming in at 45 up. */
   yard: { field: [900, 640], draw() {
     const it = 'hegemony', C = 420;
