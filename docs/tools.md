@@ -150,6 +150,10 @@ whole. Each tool's own header says more.
   shaded side, and how light it reads (`tones`), for a change to its hull, paint or light (see that file).
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
+- `node tests/tools/framesplit.mjs [--scenes a,b] [--ways everything,bloom,resolve,x1.5] [--html before=x.html,after=y.html] [--shots dir]`:
+  where the GPU's time in a High frame goes, and what leaving a part out or drawing fewer pixels takes off it, or how
+  two builds compare, each frame timed on the GPU itself, to some hundredths of a millisecond on a busy machine: before
+  changing anything to make a frame cheaper (see that file, which says what was found and what does not help).
 - `node tests/tools/drawcost.mjs --against <checkout, or origin's branch or commit> [--scenes a,b] [--rounds n]`: what drawing a frame
   costs the page's own code here and there, in processor instructions (which other programs hardly move) and matrices worked
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
