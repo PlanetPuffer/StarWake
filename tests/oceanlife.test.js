@@ -97,6 +97,7 @@ test('whales are few: one, or a group of three at most, every 8 to 12 seconds, t
   const [spout] = sim.hazards.spouts, before = known.size;
   a.fly(0, 60, 0, 1, 0, 60, 1 / 20, () => { for (const s of sim.hazards.spouts) Object.assign(s, { x: 150, z: -180 }); for (const g of a.whales.groups) if (g && !known.has(g)) { known.add(g); assert.ok(Math.hypot(g.x - spout.x, g.z - spout.z) >= 160); } });
   assert.ok(known.size > before);
+  assert.ok(REST.room >= 9.5 + 0.44 * WHALES.long[1], 'the way looked along is as wide as a group, fin to fin');
   assert.ok(WHALES.long[1] <= 27 && LEAP.high[1] <= 11 && REST.of[1] <= 3);
 });
 
@@ -217,6 +218,9 @@ test('your wake: over the sea, low and moving, nowhere else, and none left where
   const [x, z] = spot(true), [lx, lz] = spot(false);
   a.fly(x - 100, 12, z, 80, 0, 2);
   assert.ok(mesh.visible && hard() === 1);
+  const { uPart } = mesh.material.uniforms, parts = [];
+  a.fly(x - 100, 12, z, 80, 0, 1, 1 / 60, () => parts.push(uPart.value));
+  assert.ok(Math.min(...parts) < 0.15 && Math.max(...parts) > 0.85 && parts.every((p) => p >= 0 && p <= 1), 'it ages with the time, not by the beat');
   a.fly(x + 60, 800, z, 80, 0, 4);
   assert.ok(!mesh.visible, 'high up');
   a.fly(x - 100, LOW - 10, z, 80, 0, 1);
