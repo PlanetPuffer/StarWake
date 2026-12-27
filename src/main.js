@@ -82,7 +82,8 @@ import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
-import { canRedraw, fitRelic, graft, graftMoves, redraw } from './sim/storyrelics.js';
+import { graftMoves } from './sim/graft.js';
+import { canRedraw, fitRelic, graft, redraw } from './sim/storyrelics.js';
 import { BEACON_MIX, WOUND_MIX } from './sim/storycard.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
@@ -1269,7 +1270,7 @@ function redrawRoute() {
   showRoute(true);
 }
 
-/** The graft's one use: `move` (storyrelics.js graftMoves) takes a card's twist to another. */
+/** The graft's one use: `move` (graft.js graftMoves) takes a card's twist to another. */
 function moveTwist(move) {
   run = graft(run, move);
   deal(behind(), dealt.more);

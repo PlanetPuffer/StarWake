@@ -1,7 +1,7 @@
 // The story's second chapter: a recording found, its card, the living hull and its wound, the rogues that come to cut it up,
 // its drones at work and mending your ship, the wound shut and the light that runs out; then the drones in an ordinary wreck
 // field, before and after. For a change to any of them (src/sim/wound.js, src/render/livinghull.js, src/render/drones.js).
-import { engage, f, inShip, point, run, sector, sim, sw, v } from '../kit.js';
+import { f, inShip, point, run, sector, sim, sw, v } from '../kit.js';
 import { seedFor } from '../../../src/gen/scene.js';
 
 const KIT = { primary: 'pulse', secondaries: ['seeker'], shield: 'standard' };
@@ -30,19 +30,23 @@ const seat = (off, along, up, at = by(0, 0, 0)) => { f.position.copy(by(off, alo
 const heard = (count, done) => ({ heard: count, done, rank: 4, opened: 0, openedIn: 0, waiting: [] });
 
 let page = null;
-function warp(n, voyage) {
+function warp(n, voyage, seed = SEED) {
   away();
   inShip('wayfarer', { ...KIT, side: 'compact' });
-  sector(n, { sectorSeed: SEED, boss: null });
-  sw.run.voyage = voyage;
+  sector(n, { sectorSeed: seed, boss: null });
+  sw.run.voyage = { ...voyage, relic: voyage.done > 1 ? 'graft' : undefined };
+  sw.run.seed = seed;
   sw.warpToRoute();
   for (let i = 0; i < 100; i++) sw.advance(1 / 60);
   page = document.getElementById('route');
-  page.style.setProperty('--route-fade', '0s');
-  page.style.setProperty('--route-delay', '0s');
+  still();
   look(0);
 }
 function look(u) { Object.assign(page.style, { transformOrigin: '42% 0', transform: `translateY(${72 - 8 * u}px) scale(${0.88 + 0.4 * u})` }); }
+/** The page as it is once it has faded in. */
+function still() { for (const [name, t] of [['--route-fade', '0s'], ['--route-delay', '0s']]) page.style.setProperty(name, t); }
+/** The page nearer and nearer its shop, where the graft's button is. */
+function shop(u) { Object.assign(page.style, { transformOrigin: '100% 30%', transform: `translateY(${40 * (1 - u)}px) scale(${0.9 + 0.35 * u})` }); }
 function away() {
   if (sw.mode !== 'route') return;
   document.getElementById('route').style.transform = '';
@@ -59,7 +63,7 @@ function relay() {
   if (!sat) throw new Error('no recording here');
   run(2);
   clear();
-  f.position.copy(sat.pos).add(v(26, 8, 78));
+  f.position.copy(sat.pos).add(v(16, 5, 52));
   f.velocity.set(0, 0, 0);
   point(sat.pos);
 }
@@ -94,23 +98,36 @@ const go = (u, a, b, at) => { f.position.lerpVectors(a, b, u); f.velocity.copy(b
 
 export const SCENES = {
   recording: { words: 'Some old satellites hold a voice', seconds: 6, seat: true, set: relay, fly: (u) => { clear(); if (u > 0.3 && sat.alive) sim.projectiles.spawn({ pos: sat.pos.clone().add(v(0, sat.radius + 2, 0)), vel: v(0, -300, 0), damage: 1e5, owner: 'player', life: 1, radius: 1 }); } },
-  card: { words: 'Hear four, and a new place is on the map', seconds: 4, seat: true, set: () => { warp(3, heard(8, 1)); [...document.querySelectorAll('.route-dest')].find((b) => /wound|hull/i.test(b.textContent)).focus(); }, fly: (u) => look(ease(u)) },
-  hull: { words: 'A piece of the oldest ship, torn open and still alive', seconds: 7, set: () => { drift(0.02); seat(170, 40, 6); }, fly: quiet, eye: (u) => by(250 - 60 * u, 130 - 150 * u, 40 - 10 * u), at: () => by(0, 0, -6) },
-  drones: { words: 'Its drones shut the wound, plate by plate', seconds: 7, set: () => { drift(0.3); seat(300, 200, 60); }, fly: () => { quiet(); sim.mission.left = Math.max(60, sim.mission.left - 0.11); }, eye: (u) => by(78 - 16 * u, -44 + 26 * u, 12), at: (u) => by(14, -18 + 14 * u, 0) },
+  card: { words: 'Hear four, and a new place is on the map', seconds: 4, seat: true, top: 620, set: () => { warp(3, heard(8, 1)); [...document.querySelectorAll('.route-dest')].find((b) => /wound|hull/i.test(b.textContent)).focus(); }, fly: (u) => look(ease(u)) },
+  hull: { words: 'A piece of the oldest ship, torn open and still alive', seconds: 6, set: () => { drift(0.02); seat(170, 40, 6); }, fly: quiet, eye: (u) => by(250 - 60 * u, 130 - 150 * u, 40 - 10 * u), at: () => by(0, 0, -6) },
+  drones: { words: 'Its drones shut the wound, plate by plate', seconds: 6, set: () => { drift(0.3); seat(300, 200, 60); }, fly: () => { quiet(); sim.mission.left = Math.max(60, sim.mission.left - 0.11); }, eye: (u) => by(78 - 16 * u, -44 + 26 * u, 12), at: (u) => by(14, -18 + 14 * u, 0) },
   scrappers: {
-    words: 'Rogues have come to cut it up', seconds: 9, rigid: true,
+    words: 'Rogues have come to cut it up', seconds: 7,
     set: () => {
       drift(0.58);
       for (let i = 0; i < 400 && !(foe = sim.enemies.find((e) => e.alive && e.role === 'reaver')); i++) { quiet(); sim.mission.left = 60; run(0.25); seat(150, 90, 40); }
       if (!foe) throw new Error('no Reaver');
-      run(3.5);
-      whole();
+      run(4);
+      seat(330, 260, 120);
     },
-    fly: () => { whole(); const e = sim.enemies.filter((x) => x.alive && !x.mount).sort((a, b) => a.flight.position.distanceTo(f.position) - b.flight.position.distanceTo(f.position))[0]; if (e) engage(e); },
-    eye: () => { const p = foe.flight.position; return p.clone().add(p.clone().sub(by(0, 0, 0)).setLength(46)).add(v(0, 13, 0)); }, at: () => foe.flight.position.clone().lerp(by(0, 0, 0), 0.25),
+    fly: (u) => { // the Reaver along its torn side, two more behind it
+      whole();
+      const others = sim.enemies.filter((e) => e.alive && !e.mount && e !== foe).slice(0, 2);
+      [foe, ...others].forEach((e, i) => {
+        const at = (w) => by(148 + 8 * i - 14 * Math.sin(3 * w), 100 - 190 * w + 44 * i, 26 - 14 * i + 10 * Math.sin(5 * w + i)), way = at(u + 0.02).sub(at(u)).normalize();
+        e.flight.position.copy(at(u));
+        e.flight.velocity.copy(way).multiplyScalar(28);
+        e.flight.quaternion.setFromUnitVectors(v(0, 0, -1), way);
+      });
+    },
+    eye: (u) => by(192 - 6 * u, 112 - 150 * u, 42), at: (u) => by(70, 30 - 90 * u, 8),
   },
-  mended: { words: 'Fly close, and they mend you too', seconds: 7, seat: true, set: () => { drift(0.55); seat(120, 30, 4); sim.player.dmg.hull = 0.35 * sim.player.dmg.hullMax; sim.invincible = true; for (let i = 0; i < 24; i++) { run(0.25); quiet(); seat(120, 30, 4); } }, fly: () => { quiet(); seat(120, 30, 4); } },
-  shut: { words: 'The last plates close, and light runs out along every seam', seconds: 9, set: () => { drift(0.975); seat(400, 300, 0); }, fly: () => { whole(); clear(); }, eye: (u) => by(150 + 70 * ease(u), 50 - 90 * u, 26), at: () => by(0, 0, 0) },
-  shy: { words: 'Such drones work at every wreck. They used to scatter', seconds: 6, seat: true, set: () => field(1), fly: (u) => { clear(); go(Math.min(1, u * 1.25), beside(230, -60, 20), beside(75, -14, 8), hulk.at); } },
+  mended: { words: 'Fly close, and they mend you too', seconds: 6, seat: true, set: () => { drift(0.55); seat(120, 30, 4); sim.player.dmg.hull = 0.35 * sim.player.dmg.hullMax; sim.invincible = true; for (let i = 0; i < 24; i++) { run(0.25); quiet(); seat(120, 30, 4); } }, fly: () => { quiet(); seat(120, 30, 4); } },
+  shut: { words: 'The last plates close, and light runs out along every seam', seconds: 8, set: () => { drift(0.975); seat(400, 300, 0); }, fly: () => { whole(); clear(); }, eye: (u) => by(150 + 70 * ease(u), 50 - 90 * u, 26), at: () => by(0, 0, 0) },
+  shy: { words: 'Such drones work at every wreck. They used to scatter', seconds: 5, seat: true, set: () => field(1), fly: (u) => { clear(); go(Math.min(1, u * 1.25), beside(190, -50, 16), beside(75, -14, 8), hulk.at); } },
   tame: { words: 'Now they stay, and turn their lights to you', seconds: 6, seat: true, set: () => field(2), fly: (u) => { clear(); go(Math.min(1, u * 1.25), beside(150, -40, 14), beside(30, -7, 4), hulk.at); } },
+  graft: { words: "And you have the graft: once a run, move a sector's twist", seconds: 5, seat: true, top: 620, set: () => {
+    for (let n = 3; n < 40; n++) { warp(3 + (n % 5), heard(8, 2), 4000 + n); if (document.querySelector('.route-redraw')) break; }
+    document.querySelector('.route-redraw').focus(); shop(0);
+  }, fly: (u) => { shop(ease(Math.min(1, u * 2))); if (u > 0.6) document.querySelector('.route-redraw')?.click(); still(); } },
 };

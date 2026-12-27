@@ -475,6 +475,33 @@ and the gate key are its second half, below.
   story's card, a planet or battle overdue) and an attack on your base stay. It has no number key *(Ruling: none could be spared)*.
 - **The sound** as the first beacon fires is still a capital's departure; the others are heard only as the gate's chime.
 
+### PR 4: chapter 2, the wound
+
+The plan is `docs/superpowers/plans/2026-12-26-story-chapter-two.md`.
+
+- **A defend of one great ship** (`sim/wound.js`), in open space for every side and none, with no wing *(Ruling: every pilot
+  flies the same sector, as in chapter 1)*. The wound's 150 s are the mission's clock; the attackers are rogues in a defend's
+  own attacks, and the Reaver is in the last. The hull stands where a station would, solid, with no guns of its own.
+- **How hard**: the hull is HULL_TOUGH times a station, set by `tests/tools/escorts.mjs wound`, which flies it beside a defend.
+- **Its drones mend you too**: 1.2% of the hull a second for you and the wingmen you call, once 4 s have gone by unhit, within 90
+  of it *(Ruling: a reason to stay near, never enough to sit in while shot at)*.
+- **The end**: as the last plates close, light runs out along every seam, the rogues left jump away unpaid for, and the gate
+  opens. Winning is kept at once. **Losing it** takes nothing off your kill pay and the chapter waits: "There are others".
+- **The card** takes a card's place as the beacon's does, on every even sector from 4 while the chapter waits.
+- **The look** (`gen/shipkit/livinghull.js`): lapped plates with a tapering bow, a crest, a broken wing stub and a torn side whose 26
+  shutters close from both ends; bones and strands in its hold. Drawn with the kit in one draw, its light in another. The wound is
+  turned to the star, and away from where the first attack comes.
+- **The drones** (`render/drones.js`) are drawn and never in the sim, so nothing can aim at one, hit it or fly into it. Two draws,
+  them and their sparks *(Ruling: not one, since sparks add light and hulls do not)*. A crew is two gangs, each round one place, so
+  there is one to find by its sparks. They keep 150 from you, hiding behind their own wreck; once the chapter is done the sector is
+  told `tame`, and they stay and turn their lamps to you. Only the radio and what is drawn read `tame`.
+- **On the radio**: a named pilot beside you as the drones first mend them, the Reaver as it arrives if you fly alone, and three
+  lines on entering a wreck field and one of a rival's once they are tame, all in place of others. **Encounters**: the leech's entry
+  says what it was.
+- **The graft** has a button under the warp shop for every move there is, "Elite pack: from 1 to 2", gone once one is made. The run
+  keeps the sector and the two places, so the cards are dealt so however often they are asked for. The boss odds were drawn
+  before it and stay with their card.
+
 ### PR 7, step 1: the ship's model
 
 Drawn with the ship kit (`src/gen/shipkit/starwake.js`), so it is painted, hurt, wrecked and armed as every ship you fly is. Nothing

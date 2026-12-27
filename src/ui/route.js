@@ -43,7 +43,7 @@ function place(button, c, i, { k }) {
  * purchase; `update(dt)` each frame while it shows; `choose(i)` picks card `i` (a number key, see frontmapmodel.js
  * routeKey), which calls `onChoose(card, way)` once the cards can be chosen, `way` the map's with the card's own place on
  * it (mapplaces.js markOf); a click on an offer calls `onBuy(id)` then
- * too, or `onRefused()` where it can't be bought; with `key` the gate key's button is under the shop, and calls `onRedraw()`; with `moves` (storyrelics.js graftMoves) the graft's, one a move, each calling `onGraft(move)`; your base picked calls `onVisit()`, or under attack `onDefend(attack, way)`, and `again` puts the same up after it; `hide()` takes it down.
+ * too, or `onRefused()` where it can't be bought; with `key` the gate key's button is under the shop, and calls `onRedraw()`; with `moves` (graft.js graftMoves) the graft's, one a move, each calling `onGraft(move)`; your base picked calls `onVisit()`, or under attack `onDefend(attack, way)`, and `again` puts the same up after it; `hide()` takes it down.
  */
 export function createRouteScreen(root, { onChoose, onBuy, onVisit, onDefend, onRefused, onRedraw = () => {}, onGraft = () => {} }) {
   let state = null;
