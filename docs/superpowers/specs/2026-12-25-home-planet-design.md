@@ -1487,7 +1487,10 @@ The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base doe
 - **Left to the second PR:** one click to buy onto a spot, dragging from and to the panel, arrows over lit places only, Shift and an arrow for the line, the wider panel, the words of §12a's top line.
 - **Taking the guns down before a skipped attack** costs more to mend than leaving them (400 attacks each): everything built 6,200 against 1,900, a middle base 2,400 and 700, after a tenth run 1,300 and 550, the
   first small one 400 and 280. What skipping costs a base with nothing in store (`basepace.mjs`) is the same to the last figure.
-@@FLAK@@
+- **One gun everywhere** (`basefight.mjs --all <gun>`: 26 spots, field guns where it may not stand; nobody firing, seeds 1 to 24, won of 24 at sectors 8 and 12): the mixed base **21 and 22** (the same seeds
+  before this PR: 21 and 21), flak gun 6 and 3, pop-up gun 5 and 3, beam tower 1 and 0, field gun, siege mortar, rocket carrier, flak battery and point defence 0 and 0. The flak gun is as it was: no longer a doubt.
+- ***Open:* missile batteries everywhere win 24 and 24, more than the mixed base,** which §12a does not allow. They clear the sky and the wall's eight field guns the ground; before the store they had the eight
+  inside spots alone. With `GUNS.battery.fire` at 2 in place of 3 they win 23 and 23; at 1.5, 18 and 21, but the mixed base then 20 and 17: it leans on its own two. To settle before this is merged.
 
 ### Day and night
 
