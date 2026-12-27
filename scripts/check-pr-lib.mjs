@@ -316,7 +316,7 @@ function conflicts(git, a, b) {
 
 /**
  * One line: which of the `others` (`{ number, head }`) `head` conflicts with, and in which files, leaving out the files
- * in which either conflicts with `main` already. Files are named fewer a PR until the line holds every PR.
+ * in which either conflicts with `main` already.
  */
 export function clashes(git, main, head, others) {
   const mine = conflicts(git, main, head);
@@ -326,14 +326,12 @@ export function clashes(git, main, head, others) {
     const old = new Set([...mine, ...conflicts(git, main, o.head)]), files = met.filter((f) => !old.has(f));
     return files.length ? [{ number: o.number, files: files.map((f) => posix.basename(f)) }] : [];
   });
-  const line = (most) => `clashes with open PRs: ${found.map(({ number, files }) => `#${number} (${files.slice(0, most).join(', ')}${files.length > most ? ` +${files.length - most}` : ''})`).join(', ') || 'none'}`;
-  let most = Math.max(1, ...found.map((f) => f.files.length));
-  while (most > 1 && line(most).length > WIDTH) most -= 1;
-  return line(most);
+  const each = found.map(({ number, files }) => `#${number} (${files.join(', ')})`);
+  return `clashes with open PRs: ${each.join(', ') || 'none'}`;
 }
 
 /**
- * The report: the `head` lines, then each section (`[title, lines, keep]`; one line sits beside its title). At most
+ * The report: the `head` lines, whole, then each section (`[title, lines, keep]`; one line sits beside its title). At most
  * MAX_LINES: the longest sections are cut first, a `keep` one only after all the others, each saying how many lines it
  * left out.
  */
@@ -346,7 +344,7 @@ export function report({ head, sections }) {
     const most = keep ? kept : cap;
     const shown = lines.length > most ? [...lines.slice(0, most - 1), `... ${lines.length - most + 1} more`] : lines;
     return [`${title}:`, ...shown.map((l) => `  ${l}`)];
-  })].map((l) => (l.length > WIDTH ? `${l.slice(0, WIDTH - 3)}...` : l));
+  }).map((l) => (l.length > WIDTH ? `${l.slice(0, WIDTH - 3)}...` : l))];
   let out = build();
   while (out.length > MAX_LINES && (cap > 2 || kept > 2)) {
     if (cap > 2) cap -= 1;

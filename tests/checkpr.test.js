@@ -187,6 +187,8 @@ test('the open PRs a PR conflicts with are named with their files, but not for w
   const others = [{ number: 2, head: same }, { number: 3, head: apart }, { number: 4, head: third }];
   assert.equal(clashes(git, 'main', head, others), 'clashes with open PRs: #2 (a, b), #4 (c)');
   assert.equal(clashes(git, 'main', head, [others[1]]), 'clashes with open PRs: none');
+  const many = Array.from({ length: 12 }, (_, i) => ({ number: 100 + i, head: same })), line = clashes(git, 'main', head, many);
+  assert.deepEqual(report({ head: [line], sections: [] }), [line], 'every PR, however long the line');
   git('checkout', '-q', 'main');
   commit('main', { c: 'moved' }); // now this PR and the third conflict with main in c
   assert.equal(clashes(git, 'main', head, others), 'clashes with open PRs: #2 (a, b)');
