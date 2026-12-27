@@ -45,7 +45,7 @@ export function clap(t) {
   const fx = {}, it = clapping(t), me = pilot(meC, t, fx, 1.6), p = meC(t), c = at('body', [0, 0, 27], clapping(CLAP)), x = unit(sub(at('body', [1, 0, 27], it), at('body', [0, 0, 27], it))), z = unit(sub(at('body', [0, 0, 28], it), at('body', [0, 0, 27], it)));
   const ring = (r, n = 56) => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * 2 * Math.PI; return add(add(c, x, Math.sin(a) * r), z, Math.cos(a) * r); });
   const warn = ease(t, 0.5, 1.3) * (t < CLAP ? 1 : 0);
-  if (warn) { const [a, b] = ['handR', 'handL'].map((h) => at(h, HOLLOW, it)); line(fx, [a, b], 1 + 2 * warn, HOT, warn); fx.glow = [[a, 46 * warn, AMBER, 1], [b, 46 * warn, AMBER, 1]]; fx.sheet = [0.35, 0.65, 1].map((q) => ({ rows: ring(330 * q).map((v, i) => [v, ring(330 * q - 26)[i]]), hex: AMBER, k: 0.5 * warn })); }
+  if (warn) { const [a, b] = ['handR', 'handL'].map((h) => at(h, HOLLOW, it)); line(fx, [a, b], 1 + 2 * warn, HOT, warn); fx.glow = [[a, 46 * warn, AMBER, 1], [b, 46 * warn, AMBER, 1]]; fx.sheet = [0.35, 0.65, 1].map((q) => ({ rows: ring(290 * q).map((v, i) => [v, ring(290 * q - 26)[i]]), hex: AMBER, k: 0.5 * warn })); }
   if (t > CLAP) { const a = t - CLAP, r = 20 + 270 * (a < 1.2 ? a / 1.2 : Math.min(1, Math.max(0, 1 - (a - 1.35) / 1.0))), k = 1 - ease(a, 2.2, 2.4), out = ring(r); line(fx, out, 3.4, AMBER, 1.5 * k); fx.sheet = [{ rows: out.map((v, i) => [ring(Math.max(1, r - 60))[i], v]), hex: AMBER, k: 1.3 * k }]; burst(fx, c, a, 80, 4, 0.8); }
   return shot([thing(it), me], add(p, [6, 20, 66]), add(p, [0, 10, -260]), 62, fx, [TITLE, 'The clap: a flat ring rolls out from its hands, and back to them. Leave its plane']);
 }
@@ -53,7 +53,7 @@ export function clap(t) {
 // ---- the wheel: it spins with its arms out, and comes through you ----
 const rolls = way([[0, [-90, 60, -760]], [1.4, [-30, 20, -520]], [2.6, [0, 0, -230]], [3.2, [6, 0, -60]], [3.8, [10, 6, 130]], [4.8, [20, 40, 420]]]);
 const spin = (t) => 0.9 + 1.5 * Math.min(1.4, Math.max(0, t - 0.6)) + 0.75 * 0.8 * (1 - (1 - Math.min(1, Math.max(0, t - 2) / 0.8)) ** 2), wheeling = (t) => ({ ...facing(rolls(t), sub(rolls(t - 0.05), rolls(t + 0.05)), [0, 1, 0], { roll: spin(t) }), state: { ...flow([[0, READY], [0.9, WIDE], [4.0, WIDE], [4.8, SHUT]], t, KRAKEN3.base), heat: 0.7, beat: t * 4 } });
-const meW = way([[0, [0, 0, 0]], [1.6, [0, 0, -20]], [2.4, [54, 50, -34]], [3.1, [66, 66, -60]], [3.8, [60, 60, -90]], [4.8, [30, 50, -150]]]);
+const meW = way([[0, [0, 0, 0]], [1.3, [0, 0, -16]], [2.1, [26, 56, -30]], [2.8, [40, 98, -50]], [3.8, [38, 94, -90]], [4.8, [20, 80, -150]]]);
 export function wheel(t) {
   const fx = {}, it = wheeling(t), me = pilot(meW, t, fx, 1.5), p = meW(t), go = ease(t, 2.8, 3.8);
   for (const [k, q] of [['handR', [0, 0, 16]], ['handL', [0, 0, 16]], ['tipT', HEAD], ['tipB', HEAD]]) trail(fx, (u) => at(k, q, wheeling(u)), t, { long: 0.7, r: 2, from: 0.7 });

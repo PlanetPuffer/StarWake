@@ -94,7 +94,7 @@ export function tail(t) {
 
 // ---- its great move: it rolls on its side, and wings and horns shut round you as it goes by ----
 const comes = way([[0, [150, 130, -960]], [1.2, [60, 50, -640]], [2.2, [6, 8, -350]], [3.0, [0, 0, -100]], [3.7, [-10, -6, 130]], [5.2, [-60, 60, 560]]]), CLOSE = 2.98;
-const wrapping = (t) => ({ ...flown(comes, t, { bank: 0, roll: -1.45 * ease(t, 0.5, 1.7) }), state: { ...flow([[0, { ...FLY, flap: 0.2 }], [0.7, { ...FLY, flap: 0 }], [1.7, { ...FLY, ...WIDE, flap: 0, lift: 0.7 }], [2.5, { ...FLY, ...WIDE, flap: 0, lift: 0.7 }], [CLOSE + 0.05, { ...FLY, ...CLOSED, flap: 0, cup: 1 }], [3.7, { ...FLY, ...CLOSED, flap: 0, cup: 0.9 }], [4.8, FLY], [5.4, FLY]], t, RAY1.base), heat: 0.2 + 0.7 * ease(t, 0.6, 1.8) } });
+const wrapping = (t) => ({ ...flown(comes, t, { bank: 0, roll: 1.45 * ease(t, 0.5, 1.7) }), state: { ...flow([[0, { ...FLY, flap: 0.2 }], [0.7, { ...FLY, flap: 0 }], [1.7, { ...FLY, ...WIDE, flap: 0, lift: 0.7 }], [2.5, { ...FLY, ...WIDE, flap: 0, lift: 0.7 }], [CLOSE + 0.05, { ...FLY, ...CLOSED, flap: 0, cup: 1 }], [3.7, { ...FLY, ...CLOSED, flap: 0, cup: 0.9 }], [4.8, FLY], [5.4, FLY]], t, RAY1.base), heat: 0.2 + 0.7 * ease(t, 0.6, 1.8) } });
 const meW = way([[0, [0, 0, 0]], [1.5, [0, 0, -26]], [2.2, [30, 4, -40]], [3.0, [128, 10, -66]], [3.8, [170, 14, -110]], [5.2, [150, 20, -210]]]);
 export function wrap(t) {
   const fx = {}, it = wrapping(t), me = pilot(meW, t, fx, 1 + 1.5 * ease(t, 1.7, 2.3)), heat = ease(t, 0.7, 1.8) * (1 - ease(t, 3.2, 3.8));
