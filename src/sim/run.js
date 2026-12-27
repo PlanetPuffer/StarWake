@@ -854,6 +854,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     given: ship === GIVEN_SHIP, // the Starwake has flown in it, so its score is for a best of its own (see endRun)
     brood, // a Bloom pilot's creatures and their places, `{ members, slots }` (see brood.js), or null
     rack: ship === 'grafter' ? NONE : null, // the guns a Grafter has stolen this run, as it wears them (see rack.js), or null while none has flown
+    plates: null,  // what the Bastion bolted on the ship flown, as it wears it (see boltarmour.js), or null
     seeds: NONE, // the kinds of the seed pods collected, hatched as the run banks
     squadronsCleared: 0, // squadron sectors cleared (see sectormix.js), each a point of standing more
     incursionStanding: 0, // the standing its cleared Bloom incursions have earned at ×1, which INCURSION_PAY adds to
@@ -925,7 +926,7 @@ export const curveOf = (run) => run.sector - (run.curveLag ?? 0);
 export const curveAfter = (run) => curveOf(run) + (run.battle ? 0 : 1);
 
 /** What a run banks across a sector's legs besides its score (that is `sectorScore`): see foldLeg. */
-const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood', 'seeds', 'rack', 'voyage'];
+const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood', 'seeds', 'rack', 'plates', 'voyage'];
 
 /** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
 const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
@@ -1048,6 +1049,7 @@ export function advanceRun(flown, sim, card) {
     brood: settled(run.brood, sim, true),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],
     rack: sim.rack?.guns ?? run.rack ?? null,
+    plates: sim.player.plates,
     mastery: creditMastery(run, sim),
     planet: card.planet,
     spaceWaves: card.spaceWaves ?? null,
@@ -1140,6 +1142,7 @@ export function foldLeg(run, sim, leg) {
     brood: settled(run.brood, sim, false),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],
     rack: sim.rack?.guns ?? run.rack ?? null,
+    plates: sim.player.plates,
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -1209,6 +1212,7 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
       ...(run.fight && { fight: { ...run.fight, base: run.base } }),
       seeded: run.seeds.length > 0, // a run with a pod in hand finds no more
       rack: run.rack,
+      plates: run.plates,
       ...(voyage && { voyage }),
       ...(roadLit(run.voyage) && { lit: true }),
       ...(dronesTame(run.voyage) && { tame: true }),

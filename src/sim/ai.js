@@ -1073,7 +1073,7 @@ export function pickQuarry(ship, sim, spare = null) {
   };
   if (seen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * stung(ship, p, sim.time) * (rider ? RIDER_YOU : hunts(ship) ? PREY_YOU : QUARRY_YOU)];
   const guarding = sim.station?.alive || sim.freighters.some((f) => f.alive && f.convoy !== undefined);
-  for (const w of sim.wing) if (!w.brood?.shut) nearer(w, w.brood?.shy ?? (guarding ? QUARRY_GUARD : ship.presses ? w.pressShy ?? 1 : 1)); // a brood is small fry, a shut mimic a rock; `pressShy`: see baseships.js
+  for (const w of sim.wing) if (!w.brood?.shut && !w.hidden) nearer(w, w.brood?.shy ?? (guarding ? QUARRY_GUARD : ship.presses ? w.pressShy ?? 1 : 1)); // a brood is small fry, a shut mimic a rock; `pressShy`: see baseships.js
   for (const f of sim.freighters) nearer(f);
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
   if (ship.presses) nearer(ship.presses, 1, TOWER_REACH); // a dropship over your base, its squad gone (see basefight.js)

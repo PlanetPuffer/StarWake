@@ -19,7 +19,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 const sectorSim = (over = {}) => ({
   score: 1200, kills: 5, cleared: true, chips: 25, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP, // the stock Wayfarer, as createRun's ship
-  player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1, consumables: [], pick: 0, overcharge: 0 },
+  player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1, consumables: [], pick: 0, overcharge: 0, plates: null },
   ...over,
 });
 
@@ -326,8 +326,8 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false },
     radio: { heard: '', said: '', turns: {} },
     voyage: null,
-    brood: null, seeds: [], rack: null, home: null,
-    entry: { brood: null, seeds: [], rack: null, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false }, voyage: null },
+    brood: null, seeds: [], rack: null, plates: null, home: null,
+    entry: { brood: null, seeds: [], rack: null, plates: null, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false }, voyage: null },
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
@@ -701,7 +701,7 @@ test("sectorOptions builds a sector's legs from the run, on the sector's seed: a
     spaceWaves: 1, // a planet run made without its flow flies one wave
     consumables: [], pick: 0, pilots: null, squadron: [], hires: [], yours: null,
     radio: { heard: '', said: '', turns: {}, line: null, met: {}, squadron: [], lost: 0 },
-      brood: null, seeded: false, rack: null,
+      brood: null, seeded: false, rack: null, plates: null,
   });
   assert.deepEqual(sectorOptions(run, { biome: 'lava' }).surface, { biome: 'lava', ground: null });
   assert.equal(sectorOptions({ ...run, leg: 'orbit' }).surface, null);

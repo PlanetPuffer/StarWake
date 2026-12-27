@@ -13,6 +13,7 @@ import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { drawGun, fitGun } from '../gen/shipkit/guns.js';
 import { GROUND, drawGround, groundOf } from '../gen/shipkit/ground.js';
 import { arm } from '../gen/shipkit/arsenal.js';
+import { drawBolted } from '../gen/shipkit/boltplates.js';
 import { placesOn, spotsOn } from '../gen/shipkit/spots.js';
 import { KIT_DESIGNS } from '../gen/shipkit/fit.js';
 import { hardwareParts } from '../gen/hardware.js';
@@ -67,7 +68,7 @@ const grown = (plan) => plan.parts.some((p) => p.material === 'flesh');
 /** All that shapes a raider: its `role`, who built it, whether it has its role's other layout (raiders.js altOf) and whether the Bloom has grown over it. Its paint, its bounty's rings and its size are each ship's own. */
 export const raiderSpec = (role, side, { alt = false, growth = false } = {}) => ({ raider: role, side, alt, growth });
 
-/** All that shapes `plan`'s kit ship, as `{ id, primary, secondaries: [{ id, charges }], shield, modules, turrets, growth, bars, mounts }`; or a raider's (raiderSpec), `builder`'s if its plan does not say, `host` the role of what carries it. */
+/** All that shapes `plan`'s kit ship, as `{ id, primary, secondaries: [{ id, charges }], shield, modules, turrets, growth, bars, mounts, plated }`; or a raider's (raiderSpec), `builder`'s if its plan does not say, `host` the role of what carries it. */
 export function specOf(plan, builder = null, host = null) {
   const raider = raiderOf(plan, builder, host), gun = gunOf(plan);
   if (gun) return { ...raiderSpec(raider.role, raider.side, { growth: grown(plan) }), gun: fitGun(plan, gun) };
@@ -83,6 +84,7 @@ export function specOf(plan, builder = null, host = null) {
     bars: plan.parts.filter((p) => p.material === 'bar').length,
     // The Ironclad's turrets and the Grafter's knots stand at the plan's pivots, in the kit ship's own units.
     mounts: plan.pivots ? plan.pivots.map((p) => p.at.map((v) => Math.round((v / kitScale(plan)) * 50) / 50)) : null,
+    ...(plan.plated && { plated: true }), // wearing the Bastion's plates, or what is left of them (sim/boltarmour.js)
   };
 }
 
@@ -141,7 +143,7 @@ const seatsOf = (made) => [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x,
 /**
  * Builds `spec`'s ship, the fine one or the far one, a slice at a time; returns `{ geometry, flames, parts, ranges,
  * anchors, muzzles, act, mounts, flame, halo, band, night, wounds, woundUnit }`: `ranges` the triangles [from, to) of the hull and of each slot
- * (`primary`, `secondary-1`, `shield`, `module-1`…, `bars`), `anchors` where each slot's labels point, `muzzles(act)` where
+ * (`primary`, `secondary-1`, `shield`, `module-1`…, `plates`, `bars`), `anchors` where each slot's labels point, `muzzles(act)` where
  * its shots leave with its own motion at `act`, `act` where that rests, `mounts` where a raider's turrets stand, `halo` the
  * widest its glow stands far off, `wounds` where its hull may be wounded and `woundUnit` how big they are to the
  * Wayfarer's. A raider has no `ranges`, `anchors`, `act`, `band` or `night`.
@@ -209,6 +211,15 @@ function* buildFitted(spec, fine) {
   arm(k, made, spec, run);
   yield;
   hardware(k, made, spec, run);
+  if (spec.plated) {
+    yield;
+    const from = k.size();
+    for (const draw of drawBolted(k, spec.id, made)) { // over all it carries, a plate and its clamps at a time
+      draw();
+      yield;
+    }
+    ranges.plates = [[from, k.size()]];
+  }
   if (spec.bars > 0) run('bars', () => { for (let n = 0; n < spec.bars; n++) made.bar(n); });
   yield;
   const geometry = yield* k.finishSteps();
@@ -342,6 +353,9 @@ export function wantPilot(pilot) {
   want(spec, false);
   want(spec, true);
 }
+
+/** Ask for the ship of `plan` with the Bastion's plates on it (sim/boltarmour.js), ahead of the bay it is given them in. */
+export const wantPlated = (plan) => want(specOf({ ...plan, plated: true }), true);
 
 /** Ask for the raiders that `groups` (`{ role, side, host }`, or `{ vehicle, side }`, a kind that drives on your base, as sim/run.js planWaves gives them: `host` who built what the Bloom now flies) bring, built by `holder` where a group does not say, and the parts they carry; each in every layout its plan may have. */
 export function wantRaiders(groups, holder) {
