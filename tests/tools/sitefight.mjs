@@ -26,6 +26,7 @@ import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { createSim } from '../../src/sim/world.js';
 import { HANDS } from '../handskit.js';
 import { DT } from '../simkit.js';
+import { clearOfGround } from '../surfacekit.js';
 
 const CRASH = 1000; // a loss this great in a step is the ground's
 const PAST = 420, ABOUT = 130, CAP = 420, DEG = Math.PI / 180, UP = new Vector3(0, 1, 0), NEAR = 700;
@@ -101,9 +102,7 @@ function fly(biome, sector, seed, hands, how) {
       }
       if (turnTill > sim.time) want.copy(out);
     }
-    let low = Infinity; // how high it will be over the ground on its way
-    for (const t of [0, 0.4, 0.8, 1.3, 1.9]) low = Math.min(low, f.position.y + f.velocity.y * t - sim.terrain.surfaceAt(f.position.x + f.velocity.x * t, f.position.z + f.velocity.z * t));
-    if (low < 30) want.setY(Math.max(want.y, low < 12 ? 1.5 : 0.5)).normalize();
+    clearOfGround(sim, want);
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
     const off = forwardOf(f.quaternion, nose).angleTo(want), hull = p.dmg.hull, shield = p.dmg.shield, hulls = new Map(sim.enemies.map((e) => [e, e.dmg.hull]));
     for (const e of sim.enemies) if (e.alive && e.grounded && dist(e) < NEAR) tally(e.role).near += DT;
