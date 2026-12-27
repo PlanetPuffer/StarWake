@@ -9,7 +9,7 @@ const VERTEX = /* glsl */ `
 attribute vec4 aAt, aWay, aHow; uniform float uLifeTime, uFlare, uSnake; varying vec3 vOn; varying vec4 vOwn; varying float vFace; // its foot and height; how wide there and at the top, how far it leans; how solid, its luck
 #include <fog_pars_vertex>
 void main() {
-  float h = position.y, a = position.x * 6.2832, luck = aHow.y * 6.2832, r = mix(aWay.x, aWay.y, pow(h, uFlare));
+  float h = position.y, a = position.x * 6.2832, luck = aHow.y * 6.2832, r = mix(aWay.x, aWay.y, pow(max(h, 0.0), uFlare));
   vec3 out3 = vec3(cos(a), 0.0, sin(a)), p = aAt.xyz + vec3(0.0, h * aAt.w, 0.0) + vec3(aWay.z, 0.0, aWay.w) * h * h + out3 * r;
   p += uSnake * h * vec3(sin(h * 4.0 - uLifeTime * 1.3 + luck), 0.0, cos(h * 3.1 - uLifeTime * 1.1 + luck * 2.0));
   vec3 to = cameraPosition - p; vFace = abs(dot(out3.xz, normalize(to.xz + 1e-4))); vOn = vec3(position.xy, h * aAt.w); vOwn = vec4(aHow.x * smoothstep(5.0, 45.0, length(to)), aHow.y, 0.0, 0.0);

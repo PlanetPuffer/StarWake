@@ -20,13 +20,14 @@ export function createSandBeast({ terrain, seed, shared, fill, cut, fought, bars
   group.name = 'sand beast';
   group.add(mesh, puffs.mesh);
   const N = Math.ceil(TRACK.half / STEP);
-  let now = null, next = 6, seeking = null;
+  let now = null, next = 6, seeking = null, settles = 0;
 
   /** The sand along the way through (x, z) by `dir`, a height each STEP of it, smoothed to what its back can follow; or null where it could not go. A generator that yields as it reads the land. */
   function* lookAlong(x, z, dir) {
-    if (fought(x, z, BEAST.off) || foesFly({ x, z }, FOES) || spoutNear(x, z, SPOUT)) return null;
+    if (fought(x, z, BEAST.off)) return null;
     const c = Math.cos(dir), s = Math.sin(dir), reach = TRACK.half + BEAST.long[1] / 2, more = Math.ceil(BEAST.long[1] / 2 / STEP) + 2, raw = [], floor = (terrain.plan.liquid?.level ?? -Infinity) + 6;
-    if (settled.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + reach + BEAST.home)) return null;
+    const kept = () => foesFly({ x, z }, FOES) || spoutNear(x, z, SPOUT) || settled.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + reach + BEAST.home);
+    if (kept()) return null;
     const bars = barsNear(x, z, reach + TRACK.room, 20), stones = yield* thingsNear(x, z, reach);
     for (let i = -N - more; i <= N + more; i++) {
       const px = x + c * i * STEP, pz = z + s * i * STEP, y = terrain.heightAt(px, pz);
@@ -38,7 +39,7 @@ export function createSandBeast({ terrain, seed, shared, fill, cut, fought, bars
       yield 3;
     }
     const line = raw.map((_, i) => { let sum = 0, n = 0; for (let k = Math.max(0, i - 3); k <= Math.min(raw.length - 1, i + 3); k++) { sum += raw[k]; n++; } return sum / n; });
-    return line.every((y, i) => Math.abs(y - raw[i]) < TRACK.dune) ? { line, from: -(N + more) * STEP } : null;
+    return line.every((y, i) => Math.abs(y - raw[i]) < TRACK.dune) && !kept() ? { line, from: -(N + more) * STEP } : null;
   }
   /** The height of its line `d` along its way. */
   const at = ({ line, from }, d) => { const t = Math.min(line.length - 1.001, Math.max(0, (d - from) / STEP)), i = Math.floor(t); return line[i] + (line[i + 1] - line[i]) * (t - i); };
@@ -81,7 +82,8 @@ export function createSandBeast({ terrain, seed, shared, fill, cut, fought, bars
         if (step.done || step.value === REST) break;
         budget.left -= step.value;
       }
-      if (now && !go(dt)) { now = null; told.hide(0); told.send(); puffs.off(0); puffs.off(1); } // (its last dust settles by itself)
+      if (now && !go(dt)) { now = null; told.hide(0); told.send(); puffs.off(0); puffs.off(1); settles = 6; } // (its last dust settles by itself)
+      if (settles > 0 && (settles -= dt) <= 0) { puffs.off(2); puffs.off(3); }
       mesh.visible = Boolean(now);
       puffs.show();
     },

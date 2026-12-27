@@ -134,9 +134,9 @@ test('no geyser and no beast on a road, and no stream through a rock', () => {
 
 test('snow off a peak comes up by degrees, and none is drawn before any is found', () => {
   const a = alive(landed('rocky', SEEDS[0])), mesh = a.drawn('spindrift');
-  assert.equal(mesh.geometry.instanceCount, 0);
+  assert.ok(mesh.geometry.instanceCount === 1 && mesh.geometry.attributes.aHow.array[0] > 1e8, 'one that never comes up, for the warm-up');
   a.fly(300, 300, 300, 0, 0, 20, 1 / 60, () => {});
-  assert.ok(mesh.geometry.instanceCount > 0 && mesh.geometry.attributes.aHow.array[0] > 0 && /uLifeTime - aHow\.x/.test(mesh.material.vertexShader));
+  assert.ok(mesh.geometry.instanceCount > 0 && mesh.geometry.attributes.aHow.array[0] > 0 && mesh.geometry.attributes.aHow.array[0] < 1e3 && /uLifeTime - aHow\.x/.test(mesh.material.vertexShader));
 });
 
 test('birds are there soon after you land, for all that is looked for before them', () => {
