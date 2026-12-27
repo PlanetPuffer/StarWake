@@ -275,7 +275,7 @@ function surfaceRun() {
   sim.invincible = true;
   return sim;
 }
-/** The gaps the director draws after a group each time, over `times` groups (fliers cleared so each one fits). */
+/** The gaps the director draws after a group each time, over `times` groups (fliers cleared so each one fits); a pair of grazers is two groups' worth, so half of the one after it. */
 function gaps(sim, times) {
   const out = [];
   for (let i = 0; i < times; i++) {
@@ -283,7 +283,7 @@ function gaps(sim, times) {
     for (const e of sim.enemies) if (!e.grounded && !e.hidden) e.alive = false;
     sim.step(DT, controls(sim));
     sim.drainEvents();
-    if (sim.spawnTimer > 0) out.push(sim.spawnTimer);
+    if (sim.spawnTimer > 0) out.push(sim.spawnTimer / (sim.enemies.some((e) => e.alive && e.role === 'grazer') ? 2 : 1));
   }
   return out;
 }

@@ -120,7 +120,8 @@ function stageBoss(sim, id, variant, phase) {
 export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout, tuning }) {
   const section = pilot ? 'Pilots' : SECTION.get(id);
   if (!section) throw new Error(`unknown encounter '${id}'`);
-  const onGround = section === 'Ground';
+  const flies = id === 'grazer'; // the one ship met only over a planet
+  const onGround = section === 'Ground' || flies;
   const rocks = id === 'derelict' ? [{ pos: [0, 0, -DERELICT_AT], radius: SATELLITE_MIDDLE, satellite: variant.design }]
     : id === 'barbshell' ? [{ pos: [0, 0, -PERCH[0]], radius: PERCH[1] }] : [];
   // A type a side builds flies for the side it is staged for (its variant's), with what it guards, as that side's
@@ -143,7 +144,8 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
       const n = STRUCTURES[id].blast ? ROW : 1;
       const along = Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * ROW_GAP).sort((a, b) => Math.abs(a) - Math.abs(b));
       for (const x of along) sim.placeStructure(id, x, 0, 0);
-    } else {
+    } else if (flies) stageGroup(sim, id, variant);
+    else {
       sim.spawnGround(id, 0, 0, variant.look, { objective: false });
       (PATIENTS[id] ?? []).forEach((role, k) => {
         const { dmg } = sim.spawnGround(role, (2 * k - 1) * PATIENT_AT, 0, variant.look, { objective: false });

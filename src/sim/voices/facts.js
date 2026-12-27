@@ -177,7 +177,7 @@ export const FACTS = Object.freeze({
   left: ({ sim, enemy }) => bearing(sim, enemy).x <= -BEARING,
   right: ({ sim, enemy }) => bearing(sim, enemy).x >= BEARING,
   ahead: ({ sim, enemy }) => bearing(sim, enemy).z <= -BEARING,
-  fighter: roleIs('dart', 'strafer'),
+  fighter: roleIs('dart', 'strafer', 'grazer'),
   gunboatKill: roleIs('gunboat'),
   sniperKill: roleIs('sniper'),
   mineKill: roleIs('minelayer'),
