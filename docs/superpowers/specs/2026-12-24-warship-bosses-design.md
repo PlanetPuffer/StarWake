@@ -658,14 +658,14 @@ rest less, by its form's `last` (`boss.js`): 6.5 s from broadside to broadside a
 | … half upgraded | 61 → 62 | 86 → 89 | 86 → 86 |
 | … stock | 109 → 109 | 139 → 135 | 121 → 119 |
 | Fights won of 10, half of every hit landing: half upgraded | 10 → 10 | 9 → 9 | 6 → 7 |
-| … stock | 6 → 7 | 4 → 2 | 0 → 2 |
-| … the ten ships you can buy, stock, of 50 | 26 → 24 | 21 → 21 | 8 → 8 |
-| … the same with four times the seeds, of 200 | 94 → 93 | 77 → 79 | 24 → 35 |
-| Hull lost a minute in stage 2, a pilot 400 off who never dodges | 855 → 893 | 1106 → 1055 | 1271 → 1219 |
+| … stock | 6 → 7 | 4 → 2 | 0 → 0 |
+| … the ten ships you can buy, stock, of 50 | 26 → 25 | 21 → 21 | 8 → 7 |
+| … the same with four times the seeds, of 200 | 94 → 93 | 77 → 84 | 24 → 30 |
+| Hull lost a minute in stage 2, a pilot 400 off who never dodges | 855 → 891 | 1106 → 1055 | 1271 → 1219 |
 | … one 150 off | 810 → 862 | 1085 → 1099 | 1240 → 1263 |
-| … an ace | 0 → 0 | 0 → 0 | 0 → 0 |
+| … an ace | 0 → 0 | 0 → 0 | 0 → 2 |
 | … in stage 3, 400 off | 216 → 457 | 435 → 512 | 544 → 620 |
 
-It takes as long to beat, and is won as often. No band or limit moved. In its last stage, one who sits 400 off and never dodges now loses twice as much at sector 4 as before the roll; an ace still nothing.
+It takes as long to beat, and is won as often. No band or limit moved. In its last stage, one who sits 400 off and never dodges now loses twice as much at sector 4 as before the roll; an ace nothing there.
 
 **Left**: nothing of the Dreadnought's design.
