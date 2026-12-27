@@ -820,7 +820,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
     }
     case 'escort': {
       const m = sim.mission;
-      if (m.kind === 'beacon') return m.won ? 'THE BEACON IS LIT' : m.done ? 'TENDER LOST · CLEAR THE ROGUES' : m.docked ? `GUARD THE TENDER · REACTOR ${Math.round(100 * litShare(m))}%` : `GUARD THE TENDER · ${Math.round(100 * m.progress)}% OF THE WAY`;
+      if (m.kind === 'beacon') return m.won ? 'THE BEACON IS LIT' : m.done ? 'TENDER LOST · CLEAR THE ROGUES' : m.docked ? `GUARD THE TENDER · REACTOR ${m.stalled ? 'STOPPED AT ' : ''}${Math.round(100 * litShare(m))}%` : `GUARD THE TENDER · ${Math.round(100 * m.progress)}% OF THE WAY`;
       if (!m.done) return `ESCORT · ${m.saved}/${m.total} THROUGH · ${Math.round(100 * m.progress)}%`;
       return `${m.won ? `CONVOY THROUGH ${m.saved}/${m.total}` : 'CONVOY LOST'} · CLEAR THE ATTACKERS`;
     }

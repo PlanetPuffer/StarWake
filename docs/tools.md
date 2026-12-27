@@ -15,7 +15,7 @@ whole. Each tool's own header says more.
   an escort's convoy, the story's beacon tender, a station and the story's living hull get through, side by side, with you idle and with a stand-in who does a share of
   the model pilot's damage. For a change to either (see that file).
 - `node tests/tools/storyfight.mjs [--chapter 1|2|3] [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse,...|all]
-  [--sectors 5,8,12] [--mates 0] [--sides none] [--seeds 1-20] [--set tough=5,...] [--each] [--hits]`: how often the harness's hands win the
+  [--sectors 5,8,12] [--mates 0] [--sides none] [--seeds 1-20] [--set temper=2150,...] [--each] [--hits]`: how often the harness's hands win the
   story's first beacon, wound or standoff, by pilot, ship, gun, sector and side, how near it was, how long it took and how it was lost. For a change
   to any of the three (see that file).
 - `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,story,guns,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:

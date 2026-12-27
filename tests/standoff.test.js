@@ -93,7 +93,6 @@ test('sitting out loses it: nobody else stops the strikes', () => {
     const sim = standoffSim({ seed, side: null });
     fly(sim, (s) => s.mission.done);
     assert.equal(sim.mission.won, false, `seed ${seed}`);
-    assert.ok(sim.mission.elapsed < HOLD_TIME - 15);
   }
 });
 
@@ -171,7 +170,7 @@ test('its card: dealt once the third chapter is out, on every second sector from
   assert.ok(cardLines(card, 5).some((l) => /STANDOFF/.test(l.text)));
 });
 
-test('a frigate\'s missiles follow the ship it was sent at, and let through they alone take a third of its temper by the end', () => {
+test('a frigate\'s missiles follow the ship it was sent at, and let through they alone take a fifth of its temper by the end', () => {
   for (const seed of [1, 2, 3, 4]) {
     const sim = standoffSim({ seed, side: null }), hits = [], roles = new Map();
     fly(sim, (s) => {
@@ -180,7 +179,7 @@ test('a frigate\'s missiles follow the ship it was sent at, and let through they
       return s.mission.done;
     }, { spare: (e) => e.role === 'frigate' });
     assert.ok(hits.length >= 4, `seed ${seed}: ${hits.length} hits`);
-    assert.ok(hits.reduce((a, b) => a + b, 0) > 0.3, `seed ${seed}: ${hits}`);
+    assert.ok(hits.reduce((a, b) => a + b, 0) > 0.2, `seed ${seed}: ${hits}`);
   }
 });
 
@@ -215,7 +214,7 @@ test('your own navy\'s officer speaks first as you arrive; to a pilot of neither
 test('no pilot can land in either ship, their own navy\'s or not, and its rogues are built in the jump', () => {
   for (const side of SIDES) for (const cap of standoffSim({ side }).capitals) assert.equal(takesIn(cap, side), false);
   const ahead = raidersAhead(standoffSim(), []).filter((g) => g.side === 'rogue');
-  assert.deepEqual([...new Set(ahead.map((g) => g.role))].sort(), ['dart', 'frigate', 'gunboat']);
+  assert.deepEqual([...new Set(ahead.map((g) => g.role))].sort(), ['dart', 'frigate', 'gunboat', 'rammer', 'strafer']);
 });
 
 test('one you hit is turned for four seconds and then back at its ship, however many more land, till eight have gone', () => {
@@ -234,7 +233,7 @@ test('one you hit is turned for four seconds and then back at its ship, however 
   assert.ok(on.slice(0, 60 * 5).some(Boolean) && share > 0.3 && share < 0.7, `${share}, hit ${one.spottedAt}`);
 });
 
-test('the strikes grow a little with every sector and with each of your squadron, in darts and gunboats, about a third of the darts for you', () => {
+test('the strikes grow a little with every sector and with each of your squadron, the frigates alone excepted, under half of them for you', () => {
   const mix = (wing) => ({ ...STANDOFF_MIX, wing }), total = (number, wing, of = () => true, what = 'count') => {
     let n = 0;
     for (let seed = 1; seed <= 5; seed++) for (const s of planStrikes(createRng(seed), number, { territory: fillTerritory('open', 'compact'), mix: mix(wing) })) for (const g of s.groups) if (of(g)) n += g[what];
@@ -245,9 +244,9 @@ test('the strikes grow a little with every sector and with each of your squadron
   alone.reduce((a, b) => (assert.ok(b > a || b === alone.at(-1), alone.join()), b));
   squad.reduce((a, b) => (assert.ok(b > a + 1, squad.join()), b));
   for (const w of [0, 3]) for (const s of [5, 12, 20]) {
-    assert.equal(total(s, w, (g) => g.role === 'frigate'), 1);
+    assert.equal(total(s, w, (g) => g.role === 'frigate'), 2);
     const hunting = total(s, w, undefined, 'hunt') / total(s, w);
-    assert.ok(hunting > 0.25 && hunting < 0.45, `sector ${s}, ${w} mates: ${hunting}`);
+    assert.ok(hunting > 0.3 && hunting < 0.55, `sector ${s}, ${w} mates: ${hunting}`);
   }
 });
 

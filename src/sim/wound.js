@@ -11,7 +11,7 @@ import { createScatter } from './scatter.js';
 import { createHunt, planStoryStrikes } from './storystrikes.js';
 
 /** The hull's health as so many of a defend's station's, which has guns and a wing by it (tests/tools/escorts.mjs). */
-export const HULL_TOUGH = 2.4;
+export const HULL_TOUGH = 2.3;
 /** No rock or wreck of the field stands this near the hull's middle, so it drifts alone and you see it whole… */
 export const HULL_ROOM = 330;
 /** …from where you start, this far off its torn side… */
@@ -30,8 +30,8 @@ export const TORN_AT = Object.freeze([2 / 3, 1 / 3]), TEAR = 12;
 export const STRIKES = Object.freeze([
   { at: FAIR_START, groups: [{ role: 'dart', count: 4 }, { role: 'gunboat', count: 1 }, { role: 'dart', count: 2, hunt: 2 }] },
   { at: 38, groups: [{ role: 'gunboat', count: 1 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, turn: Math.PI }, { role: 'strafer', count: 1, hunt: 1, turn: Math.PI }, { role: 'dart', count: 2, turn: Math.PI }] },
-  { at: 68, groups: [{ role: 'reaver', count: 1 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, grows: 0.07, turn: 2 }, { role: 'frigate', count: 1, hunt: 1, turn: 2 }, { role: 'strafer', count: 1, hunt: 1, lead: true, turn: 2 }] },
-  { at: 98, groups: [{ role: 'frigate', count: 1 }, { role: 'frigate', count: 1, hunt: 1, turn: Math.PI }, { role: 'gunboat', count: 1 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, grows: 0.07, turn: Math.PI }, { role: 'strafer', count: 1, hunt: 1, turn: Math.PI }] },
+  { at: 68, groups: [{ role: 'reaver', count: 1 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, grows: 0.12, turn: 2 }, { role: 'frigate', count: 1, hunt: 1, turn: 2 }, { role: 'strafer', count: 1, hunt: 1, lead: true, turn: 2 }] },
+  { at: 98, groups: [{ role: 'frigate', count: 1 }, { role: 'frigate', count: 1, hunt: 1, turn: Math.PI }, { role: 'gunboat', count: 1 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, grows: 0.12, turn: Math.PI }, { role: 'strafer', count: 1, hunt: 1, turn: Math.PI }] },
   { at: 120, groups: [{ role: 'gunboat', count: 2, hunt: 2, lead: true, turn: 2 }, { role: 'dart', count: 3, turn: 2 }] },
 ]);
 /** The first sector its card is dealt in (storycard.js). */

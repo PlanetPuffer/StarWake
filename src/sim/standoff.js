@@ -39,7 +39,7 @@ const STINGS = Object.freeze({ dart: 1, gunboat: 0.6, frigate: 3 });
  * A rogue's hit angers the ship it lands on by its damage (as in the first sector), in its kind's share, over `temper`; that cools by `cools` a
  * second once it has gone `after` (s) unhit, so a bad start can be mended. An object so that tests/tools/storyfight.mjs can try others.
  */
-export const ANGER = { temper: 2150, cools: 0.003, after: 6 };
+export const ANGER = { temper: 2100, cools: 0.003, after: 6 };
 /** Its officer speaks as its anger passes each of these, once each. */
 export const WARNS = Object.freeze([0.5, 0.75]);
 
@@ -63,7 +63,7 @@ export const STRIKE_RANGE = Object.freeze([650, 780]);
  * waveScale's, which is for waves fought to the end: here a mate who shoots one down spares the ships its fire, as you
  * do.) An object, as ANGER.
  */
-export const GROWS = { from: 5, darts: 0.1, most: 3, mate: 0.15 };
+export const GROWS = { from: 5, darts: 0.15, most: 3, mate: 0.15 };
 
 /** Lost, the other ship answers the first this long after it, and each fires again every VOLLEY_EVERY (s). */
 export const ANSWERS = 1.4, VOLLEY_EVERY = 9;
