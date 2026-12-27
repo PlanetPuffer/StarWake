@@ -17,8 +17,8 @@ const joins = (role) => Array.from({ length: 20 }, (_, i) => i + 1).find((s) => 
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const hold = (sim) => () => controls(sim);
 
-/** Every role that can fly as a stage boss: every boss a sector draws, every boss the Encounters tab lists, and spawnBoss's default. */
-const BOSS_ROLES = [...new Set([...bossPool(Infinity), ...ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids, 'carrier'])];
+/** Every role that can fly as a stage boss: every boss a sector draws, every boss the Encounters tab lists, spawnBoss's default, and the story's last, which is in neither. */
+const BOSS_ROLES = [...new Set([...bossPool(Infinity), ...ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids, 'carrier', 'greatgate'])];
 
 /** The owner's bands (credits at ×1 for a boss's whole take), by the sectors each holds for. */
 const BANDS = [[[1, 2], 150, 250], [[4, 5], 400, 500], [[8], 700, 900]];

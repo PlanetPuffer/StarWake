@@ -227,13 +227,36 @@ each spoke, dark gaps between the petals), and a circle drawn for whole again: *
 **A, the Arrowhead:** six hulls side by side as one broad blade that flies passes over you. **B, the Citadel:** six ships on their sterns round a seventh, coming on end over
 end. Both are drawn and written up in full in this file's first version (commit `c2978dc4`).
 
-## Open with the owner
+## Settled with the owner
 
-1. Is this the Gate? *C1 is dropped: see its line above.*
-2. Any other of the sixteen to change, or to put in another stage? *The cuts are chosen, Let go is mended, the five stages are liked.*
-3. Is the Starwake itself, after the five stages, right? *Pick: yes.* It makes the ship yours by beating it and not by finding it.
-4. Lost in the duel, does the next try start at the Gate again? *Pick: yes*, as the hardest fight in the game; the softer way keeps the duel for you.
-5. Does your wing stay out of the duel? *Pick: yes*, and only there.
+- The Gate as it is drawn, its five stages and its sixteen attacks, "very difficult": 0, 2 to 3 and 10 wins in 20 stand as the target for now.
+- The duel with the Starwake comes after the five stages, as the very last part. Lost in it, you start again from the beginning. Your wing sits it out, and only that.
+- A horn **you** shot off drifts, then flies home, and can be shot on the way *(my reading of "for a bit": it drifts for 6 s)*. A warship it throws never comes back.
+- The barrel is hollow first (green: be inside), then filled (orange: be out), by turns.
 
-**Answered:** the hardness: "very difficult", so 0, 2 to 3 and 10 wins in 20 stand as the target for now. A horn or bow you shot off: "drift, then flies back for a bit", so it drifts for 6 s, flies home, and can be shot
-on its way, as designed *(my reading of "for a bit")*.
+## Built
+
+### Step 1: its body and its fires (in progress)
+
+Reached only by Tab+Right (again: its next stage) and by the shot, film and measuring tools; nothing of it is in any run. It does not attack.
+
+**Where things are.** `src/gen/warships/gate/`: `rig.js` where every piece stands in any state (`standGate`) and where each muzzle, horn, petal and warship is (`pointOf`), `gate.js` and
+`ships.js` the shapes, near and far, `body.js` its hull and its 20 parts. `src/sim/`: `gatebody.js` stages, changes, gaps, mending and the dead ring; `gateflight.js` how it flies; `gatefight.js` its mind,
+empty but for its fires; `gateshapes.js` the fires' shapes, which the hits must read too. `src/render/`: `gateview.js`, `gatefire.js`.
+
+**Rulings.** Its role is `greatgate`, as `gate` is the way out of a sector. It has no seal at its marks (100, 86, 62, 38 and 16 in 100): it changes for ten seconds, and is hurt all the while. A hit on a part passes half
+to the hull; the eye and the heart never break and pass one and a half. A bow shot off takes its great guns with it. The dead ring takes none of the hull with it, and lies there as cover till the fight ends.
+
+**Measured** (High and Low, 1728x1000 at ratio 2, ms a frame, best of 3): stages 1 to 5 filling the screen 6.2 to 6.9 and 1.4 to 1.7; close by its rim 6.4 and 1.4; the wall, the slot and both barrels 6.2 to 6.3 and 1.5 to 1.6.
+Its body is four draws and its lights one. 93,480 triangles near, 20,001 far.
+
+**Two risks for step 2, in numbers.**
+
+- *Hugging the hollow barrel's wall.* The hollow fire's inner edge is never nearer its middle than 291. The filled one's edge is 166 out as a rule, past 240 in one place in a hundred, 268 at the most while it stands, but its head is as
+  wide as 353 as it comes. So a ship at 270 to 290 is safe from both but for that head. *Pick: let the head's width burn, so that the wall is no place to sit.*
+- *Out of the middle in 2 s.* Turning square aside from full throttle, the slowest ship (the Mattock) is 66 aside after 2 s, or 159 on boost; the Wayfarer 85 and 205, the Interceptor 101 and 241. So from the middle, no ship is out of the
+  filled one without its boost, and the slowest is not out even with it. *Pick: warn for 3.2 s, or narrow it to 140.*
+
+**What step 2 needs** (stages 1 to 3's attacks): choose them in `gatefight.js` `gate`, never while `changing`; light a great fire by `lightFire`, and read its shape for what it burns; take its flight by `ai.fly.hold`; muzzles by
+`gatePoint`. The horns' bend for the cuts, and a lost horn's drift and flight home, are not there. A sector of 2,600 at least. **Step 3** (stages 4 and 5, balance): its hull of 9,000 and its parts' are first
+guesses; the ring that lies dead is `ai.husk`. **Step 4** (the duel, the ending, chapter 5's sector): it dies with a plain blast, and its dead ring goes with it at once; both must stay for the duel.
