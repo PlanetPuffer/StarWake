@@ -10,6 +10,7 @@
 //                        low turn over the city, then with Boost held on the strip; --way Boost for that one alone
 //   --card raid          only jumps by a card whose words or label hold this (raid, battle, nebula, planet, a boss by name…): the sector flown from goes up until one comes
 //   --ground             from a planet's ground, a biome further each jump, instead of from space
+//   --descent gas,ice    the way down through the atmosphere of a planet sector instead, to each of these grounds in turn, the first of a page told apart
 //   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
 //   --why                under each late frame, what the page's code was at: each function that held it for 3 ms or more, its callers first, and
 //                        the garbage collector; from a build with its functions' names in it (or --html's), so not for the figures themselves
@@ -25,9 +26,10 @@ import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { SEED, builtPage, launch, namedPage, openPage, toDock, wreckedPage } from './gamepage.mjs';
 import { snareAhead, throughGate } from './snarepage.mjs';
+import { planSector } from '../../src/gen/scene.js';
 
 function options(argv) {
-  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, visit: false, card: '', ground: false, trap: false, wreck: false, way: '', why: false };
+  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, visit: false, card: '', ground: false, trap: false, wreck: false, way: '', why: false, descent: [] };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--jumps') o.jumps = Number(value());
@@ -45,9 +47,20 @@ function options(argv) {
     else if (flag === '--why') o.why = true;
     else if (flag === '--card') o.card = value().toLowerCase();
     else if (flag === '--way') o.way = value();
+    else if (flag === '--descent') o.descent = value().split(',');
     else throw new Error(`unknown option ${flag}`);
   }
   return o;
+}
+
+const DESCENTS = 9; // the sector `--descent` goes down in
+/** The first sector seed from `from` whose planet sector goes down to `biome`. */
+function seedDownTo(biome, from) {
+  for (let seed = from; seed < from + 4000; seed++) {
+    const plan = planSector(seed, null, { descent: true, sector: DESCENTS });
+    if (plan.planets[plan.descent].type === biome) return seed;
+  }
+  throw new Error(`no sector goes down to ${biome}`);
 }
 
 /** Page code: every animation frame logged from now on, before the game's own work in it: `[its time, what the page's code took in the last, the jump's phase, the mode, the light on screen]`. */
@@ -146,6 +159,30 @@ try {
     await tab.evaluate((seed) => __shotReseed(seed), SEED); // the same run in every build, however many things each has made (three draws their ids from Math.random too)
     await launch(tab);
     if (quality === 'low') await tab.evaluate(() => starwake.gfx.setQuality('low'));
+    if (o.descent.length) {
+      for (const [j, biome] of o.descent.entries()) {
+        await tab.evaluate(([n, sectorSeed]) => {
+          starwake.jumpToSector(n, { planet: true, spaceWaves: 1, boss: null, battle: null, capital: null, territory: null, sectorSeed });
+          starwake.sim.invincible = true;
+          starwake.loop.setPaused(false);
+        }, [DESCENTS, seedDownTo(biome, 100 * (j + 1))]);
+        await tab.waitForTimeout(1500);
+        await tab.waitForFunction(() => { starwake.sim.killAllEnemies(); return starwake.sim.phase === 'descend'; }, null, { timeout: 60000 });
+        await tab.waitForTimeout(500);
+        await taken(tab);
+        const zero = await tab.evaluate(() => { // at its edge, falling in
+          const { sim } = starwake, planet = sim.plan.planets[sim.plan.descent], f = sim.player.flight, to = f.position.clone().set(...planet.pos).sub(f.position);
+          f.position.addScaledVector(to, 1 - (planet.radius * 1.02) / to.length());
+          f.velocity.copy(to).setLength(60);
+          return performance.now();
+        });
+        await tab.waitForFunction(() => starwake.sim.terrain, null, { timeout: 20000 });
+        await tab.waitForTimeout(4000);
+        report(`${j ? '' : 'FIRST '}down to ${await tab.evaluate(() => starwake.sim.terrain.plan.biome)}`, lengths(await taken(tab), zero).filter((f) => f.at + f.ms > 0), o.late);
+      }
+      await tab.context().close();
+      continue;
+    }
     if (o.trap) {
       for (let j = 0; j < o.jumps; j++) {
         await tab.evaluate(() => starwake.loop.setPaused(false));

@@ -264,6 +264,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
       if (b.category !== 'owed' && mayRank()) b.facts.add('ranked');
       if (sim.lit) b.facts.add('roadLit');
       if (sim.tame) b.facts.add('dronesTame');
+      if (sim.kept) b.facts.add('peaceKept');
       if (mayNotice(sim) && b.category !== 'owed') b.facts.add('starwake').add(b.category === 'score' || b.category === 'turned' ? 'knows' : 'starwake');
       talk = open(s, 'hail', b.facts, sets.map((x) => ({ ...x, names: { ...x.names, foe: nameOf(foe) } })), b.counts, b.names, s.lead && b.category !== 'own');
       if (talk && !talk.exchange) due('silence', () => !here(s) || Boolean(say(s, 'silence', b.facts, { counts: b.counts })), SILENCE_AFTER);

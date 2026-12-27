@@ -18,8 +18,8 @@ function steps(h, terrain, seconds, seed = 1) {
   return out;
 }
 
-test('every wild world has its hazard, and the city none', () => {
-  assert.deepEqual(HAZARD_OF, { desert: 'storm', lava: 'geyser', ice: 'gust', ocean: 'spout', rocky: 'rockfall' });
+test('every wild world and the gas giant have their hazard, and the city none', () => {
+  assert.deepEqual(HAZARD_OF, { desert: 'storm', lava: 'geyser', ice: 'gust', ocean: 'spout', rocky: 'rockfall', gas: 'lightning' });
   assert.equal(plan('city'), null);
   for (const biome of BIOMES) {
     const h = plan(biome);

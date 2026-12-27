@@ -36,7 +36,7 @@ Still to be asked:
 - **Targets** are 4 to 6 of a generator, a flak gun, a hive, a missile battery (from sector 3) and a beam tower (from 6), 6 to 10 in a city. Optional defences guard them.
 - **Fliers** are the same raiders and creatures space has at that sector, less the ones that make no sense there (`surfaceMix`; no creatures in a city, the Bloom's own over its planets). `directSurface` sends a group every 6 to 10 seconds, sooner while a radar stands, until the targets are down. At most eight enemies fly at once (a few more in a squadron, border or Bloom sector). Nothing in the air belongs to the planet.
 - Each biome has one landmark and most have one hazard. A third of the surfaces from sector 5 have a convoy; oceans never do.
-- A gas giant can be seen from space but not landed on.
+- A gas giant can be seen from space but not landed on (until step 14).
 
 ## 1. Mini-bosses
 
@@ -635,3 +635,45 @@ heat, a real fight over it.
 
 **Given up for the cost:** the cloud is drawn at 0.29 of the screen's width on High (0.36 on Low, with fewer steps), so its finest edges are
 soft, and softer still for a moment in a quick turn; the works take no shade from the cloud, and the lighters cast none on it.
+
+## Built: step 14, the gas giant's rules
+
+From sector 5, one planet in eight of the five wild kinds is a gas giant: its map symbol and route card say so. The draw comes after all the
+others, and a test holds every other planet to what it was. Rules in `src/sim/gasgiant.js`, lightning in `src/sim/hazards.js`.
+
+- **The works** are solid to ships, shots and steering, and sway. The sector's 4 to 6 targets stand on the decks' seats, shared out so that no
+  works has more than one more than another; up to six guards take the seats left over: another planet
+  has 6 to 9, but four works have 12 seats, and three have 9. Rocket carriers and repair rigs never come: they drive, and a deck has no room to.
+- **The cloud's level** is the ground for everything but you, your squadron's shots and your flares. An enemy's shots and missiles end in it, wrecks sink in it,
+  and squadmates steer above it as enemies do; one pushed under is lifted out unhurt.
+- **Down in it** as designed: 60 free, then the alarm and "Too deep. Climb." in the comms, 4 hull a second after two seconds, 12 below 160, turned up at 220.
+  The pressure goes past the shield. The settled picture alone did not tell up from down, so the light now comes from above: from 40 down
+  it is brighter over you and darker under.
+- **Hidden** in it, you are lost for good to missiles already on their way to you, as well as to guns and locks; their warnings end with them. A desert's
+  dust still does not shake off a missile in flight, as before.
+- **Lightning:** one bolt at a time, a rest of 4 to 8 seconds between. Half are laid where you are heading, within 40; the rest 90 to 420 round you. Your view's
+  own storms make way for it. A place within 150 of a works is never picked.
+- **Left out:** walkers, convoys, landmarks, props, hives, creatures, domes, weather, signs of war and points for low flight.
+- **Never** a city, an alien world, a planet the Bloom holds or fights for, or a Bloom pilot's own ground.
+- **For the sky fortress:** `sim.solidHulls` takes any thing with `hull` and `flight`; `createWorks(...).stand` carries a gun on a moving deck.
+
+**Difficulty**, scripted hands (`tests/tools/surfacefight.mjs`), 72 flights over it and 144 over rocky, ice and desert (8 seeds each) at sectors 5, 8 and 12. The
+hands used to fly straight at a target and fire into whatever stood before it; a works' tanks and tower stop half the shots from low down. They now
+do what anyone does who sees a tank in the way, on every planet: come round to the nearest side with a clear line, and leave by an open one.
+So the works need no easing: the targets' hulls and how often fliers come are another planet's.
+Each figure is from 12 flights over the gas giant and 24 over the others, a sector and hand.
+
+| Average hands, then good | Gas giant | Rocky, ice, desert |
+|---|---|---|
+| Time, median, sectors 5 / 8 / 12 | 75 / 87 / 97 s, then 47 / 69 / 69 | 100 / 130 / 118, then 66 / 92 / 85 |
+| Damage taken, mean | 278 / 311 / 261, then 145 / 209 / 191 | 456 / 428 / 468, then 245 / 261 / 327 |
+| Hulls emptied a flight | 0.33 / 0.33 / 0.08, then 0 / 0.08 / 0 | 0.38 / 0.46 / 0.29, then 0 / 0 / 0.13 |
+
+A pilot who never comes round, and keeps firing at the tanks (`--straight`), is slower and takes more: average hands 123 / 145 / 140 s, 400 / 442 / 467
+damage and 0.58 / 0.17 / 0.50 hulls. The hands pick their side by looking along the line exactly, never hide in the cloud and never turn out of a glow,
+so these figures say nothing of hiding, of the depths or of how easily a bolt is seen.
+
+**Cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 3: High 8.0 to 8.6 ms (8.6 in a fight with a bolt standing), Low 2.2 to 3.1.
+
+**The way down**, `jumpframes --descent gas,rocky,ice,ocean`, High: the worst frame going down to a gas giant is 200 to 270 ms, with the clouds of the passage over
+the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocean; none is lost once the clouds have cleared.

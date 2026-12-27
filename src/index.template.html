@@ -49,6 +49,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .lead { fill: none; stroke: var(--hud); stroke-width: 1.5; }
 /* An enemy's edge arrow in its side mark (see sidemarks.js; amber where it has none), outlined red while it is about to hurt you. */
 .hud-svg .arrow { color: var(--hull); fill: currentColor; opacity: 0.85; }
+.hud-svg .arrow-angry { color: #ff8a2a; stroke: var(--ink); stroke-width: 1.5; opacity: 1; }
 .hud-svg .arrow-danger { stroke: var(--danger); stroke-width: 2.5; stroke-linejoin: round; opacity: 1; }
 /* The one a squadmate has just warned you of, on your tail: pulsing amber here and on the radar. */
 .hud-svg .arrow-warned { fill: var(--hull); stroke: var(--ink); stroke-width: 1.5; opacity: 1; filter: drop-shadow(0 0 5px var(--hull)); animation: lock-blink 0.4s steps(2, jump-none) infinite; }
@@ -237,6 +238,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .news[data-tone="money"] { --edge: var(--hull); }
 .voice { box-sizing: border-box; max-width: 100%; padding: 0.15em 0.6em; border-left: 3px solid var(--ally); background: var(--plate); font: 500 max(13px, 0.95em)/1.35 var(--font-display); color: var(--ink); overflow-wrap: anywhere; }
 .voice.foe { border-left: 3px dashed var(--danger); }
+.voice.officer { border-left-color: var(--mark); }
 .voice-mark, .voice-name, .voice-star { color: var(--mark); }
 .voice.friend .voice-mark, .voice.friend .voice-name { color: var(--ally-word); }
 .voice-name { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
