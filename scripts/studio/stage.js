@@ -15,6 +15,8 @@ import { assembleKitShip, paintsOf } from '../../src/render/kitship.js';
 import { flamesOf } from '../../src/render/kitflames.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createGuard } from '../../src/render/capitalguards.js';
+import { buildCapitalMesh, setDoors } from '../../src/render/capital.js';
+import { CAPITAL_PLANS } from '../../src/gen/capitalplan.js';
 import { createWarship, flatOf } from '../../src/render/warship.js';
 import { posedWalker } from '../../src/render/walker.js';
 import { createWreckFire } from '../../src/render/wreckfire.js';
@@ -44,6 +46,11 @@ function build(model) {
     const plan = sided ? planSideShip(createRng(2), role, side) : planShip(createRng(2), role);
     const paint = role === 'oldguard' ? oldGuardPalette(!show.alt) : sided || role === 'dropship' ? pickSidePalette(createRng(3), side, role) : pickPalette(createRng(3), 'raider', role);
     return still(buildShipMesh(plan, paint, { builder: side, far: false }));
+  }
+  if (show?.kind === 'capital') { // its bays open
+    const plan = CAPITAL_PLANS[show.id], ship = buildCapitalMesh(plan, 'high');
+    setDoors(ship, plan.bays.map(() => 1));
+    return still(ship);
   }
   if (show?.kind === 'cruiser') return still(createCruiser(show.id).object);
   if (show?.kind === 'guard') return still(createGuard(show.side, show.id).object);
