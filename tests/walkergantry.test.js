@@ -29,7 +29,7 @@ function sweeps(sim, seconds, at, dodge = () => null) {
 }
 
 test('its beam sweeps across your path as high as you: level you are struck however you go sideways, over it or under it you are not', () => {
-  const place = (sim) => by(sim, 420, 0.2, 150), run = (at, dodge) => { const sim = gantry(); sim.walker.takes(sim.walker.core, 'player'); const start = place(sim); return sweeps(sim, 40, (t) => at(start, t), dodge); };
+  const place = (sim) => by(sim, 420, 0.2, 150), run = (at, dodge) => { const sim = gantry(); sim.invincible = true; sim.walker.takes(sim.walker.core, 'player'); const start = place(sim); return sweeps(sim, 40, (t) => at(start, t), dodge); };
   const share = (all) => all.filter((s) => s.met).length / all.length;
   const still = run((p) => p), aside = run((p) => p, (s, out) => new Vector3().crossVectors(UP, out).multiplyScalar(50 * s)), over = run((p) => p, (s) => UP.clone().multiplyScalar(50 * s)), under = run((p) => p, (s) => UP.clone().multiplyScalar(-50 * s));
   assert.ok(still.length >= 5, `${still.length} sweeps`);
@@ -115,6 +115,7 @@ test('its rockets are for whoever is before it: across their path they pass you,
 
 test('its missiles are for whoever its beam does not get to', () => {
   const sim = gantry(), { walker: w } = sim, events = (at) => { const now = hold(sim, 20, at); return [told(now, 'sweep').length > 0, told(now, 'missiles').length > 0]; };
+  sim.invincible = true;
   w.takes(w.core, 'player');
   assert.deepEqual(events(() => by(sim, 600, 0, 150)), [true, false]);
   hold(sim, 8, () => by(sim, 300, 0, 600));
