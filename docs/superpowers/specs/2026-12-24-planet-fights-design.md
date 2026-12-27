@@ -449,7 +449,7 @@ with quick flak and fast bolts the average Mattock won 6% while the starting shi
 **What was wrong before it was finished,** and the root of it: the guns did a quarter of its harm, and flak and missiles came however many were gone, so shooting guns out
 cost half a minute and bought nothing. Now they are what finds you, and each brings its legs nearer to breaking.
 
-**How hard it is,** by the siege gun's own scripted pilots, limits and kits (`tests/walkerkeepbalance.test.js`); average 96 fights a figure, the rest 48:
+**How hard it is,** by the siege gun's own scripted pilots, limits and kits (`tests/walkerkeepbalance.test.js`, `tests/walkerkeepplan.test.js`); average 96 fights a figure, the rest 48:
 
 | Sector | Never dodges: dies | Average: wins | Lowest, when it wins | Seconds | Good: wins | Lowest | Seconds |
 |---|---|---|---|---|---|---|---|

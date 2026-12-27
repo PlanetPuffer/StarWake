@@ -93,9 +93,11 @@ const STEEL = `
       }
       #include <opaque_fragment>`;
 
-/** A veil (`uVeil`): how far aft it has come (world units from the ship's middle), how much of what is under it is put out, how near you are. It takes the hull a panel at a time, a pale seam running with its edge… */
+const NO_BANDS = 1e3; // past any hull's ends
+/** A veil (`uVeil`): how far aft it has come (world units from the ship's middle), how much of what is under it is put out, how near you are. It takes the hull a panel at a time, a pale seam running with its edge. Two bands of its light, veiled or not, `uMeet` ahead of its middle and astern… */
 const VEIL_HEAD = `
 uniform vec3 uVeil;
+uniform float uMeet;
 float underVeil(vec3 at, out float seam) {
   vec3 cell = floor(at / vec3(5.0, 4.0, 7.0));
   float d = uVeil.x - (cell.z + 0.5) * 7.0 - hash3(cell + 3.0) * 15.0;
@@ -108,6 +110,8 @@ const VEIL = `
       vec3 shade = vec3(0.50, 0.58, 0.72) * (rim * (0.26 + 0.5 * uVeil.z) + 0.035 * glint + 0.03 * uVeil.z) + vec3(0.15, 0.168, 0.255) * seam;
       float thin = clamp(0.05 + 0.42 * rim + 0.25 * uVeil.z, 0.0, 0.6) * (1.0 - uVeil.y);
       outgoingLight = mix(outgoingLight + vec3(0.11, 0.123, 0.187) * seam, shade / max(thin, 0.05), veil);
+      float band = abs(abs(vAt.z) - uMeet);
+      outgoingLight += vec3(0.55, 0.78, 1.25) * (exp(-band * 0.9) + 0.22 * exp(-band * 0.2)) * (0.6 + 0.4 * step(0.5, hash3(floor(vAt / vec3(2.5, 2.0, 3.0)))));
       diffuseColor.a = mix(1.0, thin, veil);
       #include <opaque_fragment>`;
 
@@ -228,7 +232,7 @@ export function createWarship(design, { paints = {} } = {}) {
   object.scale.setScalar(unit);
   object.add(hull);
   if (design.engined !== false) object.add(flame);
-  const veiled = design.veil ? [new THREE.Mesh(shape.geometry, depthOf(u)), new THREE.Mesh(shape.geometry, materialOf(Object.assign(u, { uVeil: { value: new THREE.Vector3() } }), look, true))] : [];
+  const veiled = design.veil ? [new THREE.Mesh(shape.geometry, depthOf(u)), new THREE.Mesh(shape.geometry, materialOf(Object.assign(u, { uVeil: { value: new THREE.Vector3() }, uMeet: { value: NO_BANDS } }), look, true))] : [];
   veiled.forEach((m, i) => { m.visible = false; m.renderOrder = 0.5 + 0.5 * i; });
   if (veiled.length) { object.add(...veiled); flame.renderOrder = 2; } // after them, for its light to lie over what is seen through
 
@@ -270,12 +274,14 @@ export function createWarship(design, { paints = {} } = {}) {
     flying: state,
     /** Point `p` of what is drawn on its moving part `name` (world units, in its own frame), where that part has it, into `out`. */
     stood: (p, name, out) => moves.carry(out.fromArray(p).divideScalar(unit), shape.parts.findIndex((q) => q.name === name)).multiplyScalar(unit),
-    /** Its veil: come this far `aft` (world units from its middle; null: lifted), `out` how much of the last of it is put out (0 to 1: nothing at all is drawn), `near` how much more shows, for you are close. */
-    veil(aft, out = 0, near = 0) {
-      const on = aft !== null;
+    /** Its veil: come this far `aft` (world units from its middle; null: lifted), `out` how much of the last of it is put out (0 to 1: nothing at all is drawn), `near` how much more shows, for you are close; `meet`: two bands of its light so far from its middle, with no veil too (null: none). */
+    veil(aft, out = 0, near = 0, meet = null) {
+      const on = aft !== null || meet !== null;
       hull.visible = !on;
       for (const m of veiled) m.visible = on && out < 1;
-      if (on) u.uVeil.value.set(aft, out, near);
+      if (!on) return;
+      u.uVeil.value.set(aft ?? -NO_BANDS, out, near);
+      u.uMeet.value = meet ?? NO_BANDS;
     },
     throwOff(name) {
       const i = design.fittings.findIndex((f) => f.name === name), whole = u.uDial.value.map((d) => d.clone());

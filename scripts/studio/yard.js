@@ -55,10 +55,11 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
   const cam = gfx.camera;
   cam.clearViewOffset(); cam.position.copy(place.at(eye)); cam.up.set(0, 1, 0).applyQuaternion(place.turn); cam.lookAt(place.at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   starwake.view.redraw();
-  const { fog } = gfx.scene;
-  if (clear) gfx.scene.fog = null;
+  // No haze: the fog pushed out past everything, not taken off (the ground's life needs it in its program, groundlife.js).
+  const { fog } = gfx.scene, haze = fog && { near: fog.near, far: fog.far, density: fog.density };
+  if (clear && fog) Object.assign(fog, { near: 1e8, far: 2e8, density: 0 }); // (the surface's fog, or space's)
   gfx.render();
-  gfx.scene.fog = fog;
+  if (haze) Object.assign(fog, haze);
   const c = (shot.c ??= document.createElement('canvas')); c.width = w; c.height = h;
   const g = c.getContext('2d'), { width: W, height: H } = gfx.renderer.domElement, k = Math.min(W / w, H / h) / zoom;
   g.imageSmoothingQuality = 'high';

@@ -1,15 +1,18 @@
 // How a Ghost is drawn as it flies and hides (docs/superpowers/specs/2026-12-24-ghost-boss-design.md, §2 and §6), for
 // warshipview.js: what its rules have it do (sim/ghostfight.js) shown on its hull, its masts, doors and lamps, its veil,
-// the short lines its engines leave while it can be seen, and in the dark a wisp at each kick and the stars behind it bent.
+// the short lines its engines leave while it can be seen, in the dark a wisp at each kick and the stars behind it bent, and
+// before a jump the light of its veil running in from both ends, and a light where it will come out.
 import * as THREE from 'three';
 import { LINES } from '../gen/warships/ghost.js';
-import { FADE, GUN_TELL } from '../sim/ghostfight.js';
+import { FADE, GUN_TELL, JUMP } from '../sim/ghostfight.js';
 import { createExhaust } from './exhaust.js';
+import { createJumpLight } from './jumplight.js';
 
 const ENDS = 45;                 // its veil runs from this far ahead of its middle to this far behind it
 const CREEPS = [0.15, 1];        // when in its fade the veil sets out, and has come all the way…
 const GOES = [0.82, 1];          // …and when the last glimmer of it goes
 const LIFTS = 0.8;               // it draws off forward over the first this long of a strike
+const MEETS = [28, 0];           // before a jump its veil's lights run in from this far off its middle to here
 const ENGINES_OUT = 0.5;         // its lines stop, and its fires are out, this far into the fade
 const EDGE = [70, 50, 0.25];     // in the dark a faint edge of it shows from this near, at its most from here, this much of the veil
 const GLINT = [0.3, 0.18];       // so long after a shot lands in the dark, this much of it shows
@@ -28,7 +31,7 @@ export const glimpse = (far, since) => Math.max(EDGE[2] * ramp(far, EDGE[0], EDG
 
 /**
  * How its veil stands: `out.aft` how far it has come (null: none), `out.out` how much of the last of it is put out,
- * `out.near` how much more shows for being close. `far`: how far it is from you; `since`: how long since a shot landed.
+ * `out.near` how much more shows for being close, `out.meet` where its two lights are before a jump (null: none). `far`: how far it is from you; `since`: how long since a shot landed.
  */
 export function veilOf({ mode, t, lifts }, far, since, out = {}) {
   out.near = 0.1;
@@ -37,6 +40,7 @@ export function veilOf({ mode, t, lifts }, far, since, out = {}) {
   else if (mode === 'dark') Object.assign(out, { aft: 1e3, out: 1 - glimpse(far, since), near: 0.25 });
   else if (mode === 'strike' && lifts && t < LIFTS) out.aft = ENDS - 2 * ENDS * ramp(t, 0, LIFTS);
   else out.aft = null;
+  out.meet = mode === 'jump' ? MEETS[0] + (MEETS[1] - MEETS[0]) * Math.min(1, t / JUMP.tell) : null;
   return out;
 }
 
@@ -61,7 +65,7 @@ export function ghostDies(ship, t) {
 
 /** What one of them draws in `group` besides its hull: its lines, its wisps, and its veil. See the top of this file. */
 export function createGhostView(group) {
-  const seen = createExhaust(group, SEEN), wisps = createExhaust(group, WISP), veil = {};
+  const seen = createExhaust(group, SEEN), wisps = createExhaust(group, WISP), light = createJumpLight(group), veil = {};
   let dark = false, bend = 0; // whether nothing but a glimpse of it is there; how much the stars behind it are bent, 0 to 1: less the more of it shows
   /** Where the mouth of engine `i` of `view` is, in the world: null once it is shot off. */
   const mouth = (view, i) => (view.ship.fittings[`engine-${i + 1}`].gone ? null : view.ship.stood(LINES[i].at, LINES[i].rides, _p).applyQuaternion(view.mesh.quaternion).add(view.mesh.position));
@@ -71,7 +75,8 @@ export function createGhostView(group) {
       const { host, ship, mesh } = view, { ai } = host;
       const far = mesh.position.distanceTo(you), since = time - ai.struck;
       veilOf(ai, far, since, veil);
-      ship.veil(veil.aft, veil.out, veil.near);
+      ship.veil(veil.aft, veil.out, veil.near, veil.meet);
+      light.update(ai.jump.at, ai.mode === 'jump' ? ai.t / JUMP.tell : 0, time - ai.jump.landed);
       ship.fittings.brakes.open = ship.flying.brake;
       dark = ai.mode === 'dark' || (ai.mode === 'fade' && ai.t > ENGINES_OUT * FADE);
       ship.flame.visible = !dark;
@@ -96,6 +101,7 @@ export function createGhostView(group) {
     dispose() {
       seen.dispose();
       wisps.dispose();
+      light.dispose();
     },
   };
 }
