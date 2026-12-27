@@ -24,6 +24,7 @@ import { createCapitalFight } from './capitalfight.js';
 import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
 import { createGate } from './gate.js';
+import { beaconShapes, createFirstBeacon, createRoadBeacon } from './gatebeacon.js';
 import { createSnareView } from './snare.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
@@ -184,6 +185,8 @@ export function* buildView(sim, gfx, base = null) {
   yield;
   const gate = createGate();
   root.add(gate.object);
+  yield* beaconShapes();
+  const beacon = base && !sim.baseFight ? null : sim.mission?.kind === 'beacon' ? createFirstBeacon(sim, root, gate) : createRoadBeacon(sim, root);
   const snare = sim.snare ? createSnareView(sim, root) : null;
   if (snare) yield* snare.build();
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
@@ -231,7 +234,10 @@ export function* buildView(sim, gfx, base = null) {
     crewLook.handle(ev, sim.capitals);
     smoke?.handle(ev);
     switch (ev.type) {
-      case 'gateOpen': gate.show(sim.gate); break;
+      case 'gateOpen':
+        gate.show(sim.gate);
+        beacon?.open(ev, time);
+        break;
       case 'closeCall': closeRoll.kick(ev.side); break;
       case 'pickup': {
         const p = actors.meshOf(sim.player);
@@ -308,6 +314,7 @@ export function* buildView(sim, gfx, base = null) {
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
+    gfx.renderer.toneMappingExposure = beacon?.update(time) ?? 1; // the picture brightens a moment as the beacon fires
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
     pickups.sync(sim.pickups, time);
     lostPods.sync(sim.pods, time);
@@ -337,6 +344,7 @@ export function* buildView(sim, gfx, base = null) {
       world.update(time, camera, gfx.quality, hazards?.dust);
       spaceEvents.update(time, gfx.quality);
       gate.update(time);
+      beacon?.update(time);
       actors.draw(dt, camera, gfx.renderer.domElement.height);
     } else if (!alone) {
       alone = true;
@@ -363,6 +371,7 @@ export function* buildView(sim, gfx, base = null) {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
       yield* actors.read(gfx.quality);
+      beacon?.ready();
       early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST, true);
     },
     /** A city surface redrawn in the next palette (a debug key); nothing elsewhere. */
@@ -443,6 +452,7 @@ export function* buildView(sim, gfx, base = null) {
       smoke?.dispose();
       wake?.dispose();
       burners?.dispose();
+      beacon?.dispose();
       weather?.dispose();
       swatches.dispose();
       kit.userData.dispose();
