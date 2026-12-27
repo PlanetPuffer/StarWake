@@ -148,13 +148,13 @@ whole. Each tool's own header says more.
 - `node tests/tools/capitallook.mjs <out dir> [views] [tones] [--of bastion,meridian] [--shots side,shade] [--levels '{"bays":3}']`: a capital
   alone in the real game on the GPU, nothing before it: from the front, the side, behind, below, at a bay, over its middle and from its
   shaded side, and how light it reads (`tones`), for a change to its hull, paint or light (see that file).
-- `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
+- `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png[@x,y,w,h]> ...`: any shots (or a part of each) side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
 - `node tests/tools/framesplit.mjs [--scenes a,b] [--ways everything,bloom,resolve,x1.5] [--html before=x.html,after=y.html] [--shots dir]`:
   where the GPU's time in a High frame goes, and what leaving a part out or drawing fewer pixels takes off it, or how
   two builds compare, each frame timed on the GPU itself, to some hundredths of a millisecond on a busy machine: before
   changing anything to make a frame cheaper (see that file, which says what was found and what does not help).
-- `node tests/tools/lookpairs.mjs <out dir> --html now=a.html,new=b.html --scenes space,city [--turn 7] [--bare]`: the same moments
+- `node tests/tools/lookpairs.mjs <out dir> --html now=a.html,new=b.html --scenes space,city [--turn 7] [--bare] [--low]`: the same moments
   out of two builds as a dense display shows them, the browser's stretching with it, for a change to how many pixels are drawn or
   how edges are smoothed: pairs to give a reader who is not told which is which; `--turn`: a slow turn, for edges that crawl. Its
   film: `npm run film -- sharpness <out> --ratio 2 --html x.html`, one a build, laid side by side.
