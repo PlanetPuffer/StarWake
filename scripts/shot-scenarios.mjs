@@ -20,6 +20,7 @@ import { fillTerritory } from '../src/sim/territory.js';
 import * as palettes from '../src/gen/palettes.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { ITEMS } from '../src/sim/arsenal.js';
+import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
 import { planCity } from '../src/gen/city.js';
@@ -5036,10 +5037,11 @@ export const SCENARIOS = {
     },
   },
   'capital-own': {
-    describe: "the hangar's Capital tab with the upgrades only your side's ship has (none for the Hegemony yet): on offer, one bought, both, and short of credits",
+    describe: "the hangar's Capital tab with the upgrades only your side's ship has: on offer, one bought, all, and short of credits",
     steps: ({ side }) => {
-      const has = (own, credits, shot) => [{ click: '#dock-tab-shop' }, { call: `(() => { starwake.progress.capitals = ${JSON.stringify({ [side]: { broken: [], levels: { bays: 2, decks: 1 }, own } })}; starwake.progress.credits = ${credits}; return 'ok'; })()` }, { click: '#dock-tab-capital' }, { wait: 1200 }, { shot }];
-      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, ...has([], 24500, 'offered'), ...(side === 'compact' ? [{ click: '.cap-up.pullback .cap-buy' }, { wait: 600 }, { shot: 'one' }] : []), ...has(['shelter', 'pullback'], 4500, 'both'), ...has([], 4500, 'short')];
+      const own = OWN_UPGRADES[side], ship = side === 'bloom' ? { broken: [] } : { broken: [], levels: { bays: 2, decks: 1 } };
+      const has = (bought, credits, shot) => [{ click: '#dock-tab-shop' }, { call: `(() => { starwake.progress.capitals = ${JSON.stringify({ [side]: { ...ship, own: bought } })}; starwake.progress.credits = ${credits}; return 'ok'; })()` }, { click: '#dock-tab-capital' }, { wait: 1200 }, { shot }];
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, ...has([], 24500, 'offered'), { click: `.cap-up.${own.at(-1)} .cap-buy` }, { wait: 600 }, { shot: 'one' }, ...has(own, 4500, 'all'), ...has([], 4500, 'short')];
     },
   },
   'run-over': {
@@ -5229,6 +5231,27 @@ export const SCENARIOS = {
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }, { call: bare },
         ...['start', 'middle', 'full', 'broken'].flatMap((state) => ['strip', 'wide', 'wall'].flatMap((from) => seen(state, from))),
         ...['homes', 'hangar', 'power', 'workshop', 'radar', 'builders', 'gunnery', 'beacon', 'medical'].flatMap((id) => seen('yard3', id, id)),
+      ];
+    },
+  },
+  baseships: {
+    describe: "Cairn's defending ships, for the owner (--gpu --fonts --sheet): none, eight and sixteen of them from out over the drop and by the strip, those before the Hangar, broken ones, and the shop: all of them, and one's own page",
+    sheet: { columns: 3, kb: 1150 },
+    steps: ({ side }) => {
+      const hidden = (yes) => ({ call: `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id).style.display = ${yes ? "'none'" : "''"}; return 'ok'; })()` });
+      const seen = (state, from, say) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot: `${from}-${state}`, say }];
+      const press = (what) => ({ call: `(() => { const b = document.querySelector('${what}'); if (!b) return 'FAIL: no ${what}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const own = (what) => ({ call: `(() => { const p = starwake.progress; p.credits = 60000; Object.assign(p.base, ${what}); return 'ok'; })()` });
+      const states = [['ships0', 'None'], ['ships8', 'Eight'], ['full', 'Sixteen']];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        own(`{ lots: { l5: { id: 'hangar', level: 2 } }, ships: [{ ship: 'wayfarer', level: 1 }, { ship: 'interceptor', level: 2 }, { ship: 'gunship', level: 1, broken: true }] }`),
+        hidden(true), ...states.flatMap(([state, n]) => seen(state, 'wide', `${n}, from off the cliff`)), ...states.flatMap(([state, n]) => seen(state, 'pads', `${n}, by the strip`)),
+        ...seen('full', 'hangar', 'The other eight, at the Hangar'), ...seen('shipsburnt', 'pads', 'Broken ones, till they are fixed'),
+        hidden(false), { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: 'map', say: 'The build map' },
+        press('.bm-at[data-at="ship"]'), { wait: 100 }, { shot: 'shop', say: 'Their page in the shop', of: '.bm-panel', tall: 420 },
+        press('.bm-pick[data-row="nightjar"]'), { wait: 100 }, { shot: 'shop-row', say: 'One picked', of: '.bm-panel', tall: 420 },
+        press('.bm-go[data-go="ship1"]'), { wait: 100 }, { shot: 'shop-ship', say: "One ship's own page", of: '.bm-panel', tall: 420 },
       ];
     },
   },

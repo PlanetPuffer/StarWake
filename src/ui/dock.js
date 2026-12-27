@@ -1215,7 +1215,10 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const title = el('div', 'cap-title', view);
     el('h3', null, title, m.name);
     if (m.sub ?? m.note) el('p', null, title, m.sub ?? m.note);
-    if (!m.parts) return;
+    if (!m.parts) {
+      drawOwn(lay);
+      return;
+    }
     if (m.fixAll) capButton(view, 'Fix all', 'fix', 'all', m.fixAll).classList.add('all');
     const names = el('div', 'cap-parts', lay);
     for (const p of m.parts) {
@@ -1234,10 +1237,14 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     if (m.chosen.then) el('small', null, line, m.chosen.then);
     if (m.chosen.fix) capButton(told, 'Fix', 'fix', m.chosen.id, m.chosen.fix);
     if (m.chosen.improve) capButton(told, 'Improve', 'improve', m.chosen.id, m.chosen.improve);
-    if (m.own.length === 0) return;
-    const only = el('div', 'cap-own', lay);
-    el('h4', null, only, `Only the ${m.name} has these`);
-    for (const up of m.own) {
+    drawOwn(lay);
+  }
+
+  /** The upgrades only your side's ship has, a row under the rest of the tab (`lay`): each one's words, and its price or that it is yours. */
+  function drawOwn(lay) {
+    const { name, own } = capital, only = el('div', 'cap-own', lay);
+    el('h4', null, only, `Only the ${name} has ${own.length > 1 ? 'these' : 'this'}`);
+    for (const up of own) {
       const box = el('div', `cap-up ${up.id}`, only);
       el('strong', null, box, up.name);
       el('p', null, box, up.line).id = `cap-own-${up.id}`;
@@ -1537,7 +1544,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
         if (refocus) render();
         break;
       case 'buy-own':
-        refocus = `.cap-part.${capital.chosen.id}`; // its button is gone once it is yours
+        refocus = capital.chosen ? `.cap-part.${capital.chosen.id}` : '#dock-tab-capital'; // its button is gone once it is yours; the Hive-ark's has no parts
         onBuyOwn(d.part);
         if (refocus) render();
         break;

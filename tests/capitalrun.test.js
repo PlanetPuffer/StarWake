@@ -28,7 +28,7 @@ test("the run takes the state of its own side's ship at launch, and hands its se
   assert.deepEqual(sectorOptions(run).sector.yours, numbers('bays', 'decks'));
   assert.deepEqual(sectorOptions(launch(1)).sector.yours, WHOLE_PERKS);
   assert.equal(launch(1, null).home, null, 'no side, no ship');
-  assert.equal(launch(1, 'bloom').home, null, "the Hive-ark is not one of the navies'");
+  assert.deepEqual([launch(1, 'bloom').home, sectorOptions(launch(1, 'bloom')).sector.yours], [launchHome({ broken: [], levels: {} }), WHOLE_PERKS], 'the Hive-ark is always whole');
   assert.equal(sectorOptions(launch(1, null)).sector.yours, null);
 });
 
