@@ -39,6 +39,8 @@ import { createWalker } from './walkerfight.js';
 import { GRAZER, pairUp } from './grazer.js';
 import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
 import { hasWalker, planBeat, shapesFor } from '../gen/walkerpath.js';
+import { createDiver } from './diverfight.js';
+import { hasDiver, planLoop } from '../gen/diverloop.js';
 import { spheresOf } from '../gen/formations.js';
 import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
@@ -221,6 +223,7 @@ import {
 
 export const EVENT_TYPES = [
   'walker', // a planet's great walker's (walkerfight.js): `what` of it
+  'diver', // an ocean's diving warship's (diverfight.js), likewise
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
@@ -626,6 +629,7 @@ const WALKER_HERE = Object.freeze({
   keep: "Walking keep on the ground here. Not our target. There's pay in it if you want it.",
   gantry: "Gantry walker on the ground here. Not our target. There's pay in it if you want it.",
 });
+const DIVER_HERE = 'Warship out there, one of the diving kind. Leave it or sink it, it pays.';
 const SHELL_FUSE = 5, SHELL_SIZE = 3; // a great walker's shell bursts this near a ship, and is drawn this many times a flak shell's size
 const WALKER_CLEAR = 125;       // the props too big to step on keep this far off a great walker's beat
 const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre…
@@ -1298,6 +1302,7 @@ export function createSim({
     afloat: [],         // …and what else floats there, solid too (see gasfloats.js)
     dive: cloud === null ? null : createDive(), // …and how deep you are in its cloud, and how long (see stepDive)
     walker: null,       // on a surface, its great walker if it has one (see walkerfight.js)
+    diver: null,        // …or on an ocean its diving warship (see diverfight.js)
     convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
@@ -2118,6 +2123,8 @@ export function createSim({
   });
   // Cloaked, in a storm, in smoke or landing, the player is unseen: the enemies fly to sim.lastSeen and hold fire.
   Object.defineProperty(player, 'unseen', { get: () => player.alive && (player.cloaked || player.stormed || player.smoked || player.landing !== null) });
+  /** The planet's mini-boss, a great walker or a diving warship, or null: made, stepped, hit and paid for alike. */
+  const mini = () => sim.walker ?? sim.diver;
   /** The player is sheltered by a capital: from a bay's mouth until the launch, and for a launch's protection after it. */
   const sheltered = () => player.landing !== null || player.guard > 0;
   /** Nothing hurts the player: debug, or sheltered. */
@@ -2153,8 +2160,10 @@ export function createSim({
   }
   if (home) placeHomeGround(groundRng);
   else if (ground) placeGround(groundRng);
+  const holdsMini = terrain && (!bare || surface.walker) && !attack; // (the encounters show asks for one on a bare ground)
+  if (holdsMini) placeDiver();
   if (terrain && !bare && !attack) placeHazards();
-  if (terrain && (!bare || surface.walker) && !attack) placeWalker(); // (the encounters show asks for one on a bare ground)
+  if (holdsMini) placeWalker();
   if (terrain && !bare && !attack && !gasWorks) placeProps();
   if (ground && !home) placeWarden(); // (among what stands there)
   if (attack) sim.groundFight = sim.baseFight = placeBaseFight();
@@ -2417,10 +2426,10 @@ export function createSim({
     if (now === 'lamps') emit({ type: 'wardenLamps', id: e.id, pos: e.flight.position.clone(), delay: WARDEN.lamps });
   }
 
-  /** Whether a warden keeps a site here (see warden.js), and it, low beside one with its plough toward where you come from; either way no gunboat comes, but where a great walker goes they come as they did. */
+  /** Whether a warden keeps a site here (see warden.js), and it, low beside one with its plough toward where you come from; either way no gunboat comes, but where a great walker goes, or a diving warship, they come as they did. */
   function placeWarden() {
     const guarded = [...sites, ...districts.map((d) => ({ x: d.x, z: d.z, clear: districtClear(d) }))].filter((s) => Math.hypot(s.x, s.z) < plan.arena - WARDEN.leash / 2); // (a city's outer districts lie past the edge)
-    if (!sim.objective || curve < WARDENS_FROM || !guarded.length || overCloud || sim.walker || bloomHeld(sector.territory)) return;
+    if (!sim.objective || curve < WARDENS_FROM || !guarded.length || overCloud || mini() || bloomHeld(sector.territory)) return;
     sentried = true;
     if (!wardenRng.chance(WARDEN_ODDS)) return;
     const open = (p) => isClearSpawn(p, 0, WARDEN.low - 2) && !sim.clearings.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < c.r + WARDEN.room);
@@ -2741,16 +2750,33 @@ export function createSim({
    */
   function placeWalker() {
     const asked = surface.walker ?? null;
-    if (overCloud || !asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
+    if (asked === 'diver' || overCloud || !asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
     const targets = sim.enemies.filter((e) => e.required).map((e) => e.flight.position);
-    const side = raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue';
+    const side = miniSide();
     const beat = planBeat(terrain, seed, asked ? [asked] : shapesFor(seed, side, surface.biome), { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
     if (!beat) return;
     for (const p of beat.places) sim.clearings.push({ x: p.x, z: p.z, r: WALKER_CLEAR, tall: true });
+    sim.walker = createWalker(miniIo('walker', side, WALKER_HERE[beat.id]), beat, side);
+  }
+
+  /** An ocean's diving warship (see gen/diverloop.js), by the walkers' rules, or as `surface.walker` asks for one on any ocean. Placed before the hazard, whose waterspouts keep off its loop. */
+  function placeDiver() {
+    if (surface.walker !== 'diver' && (surface.walker || !ground || home || convoyPlan || bloomHeld(territory) || !hasDiver(seed, curve, surface.biome))) return;
+    const loop = planLoop(terrain, seed, { start: { x: 0, z: 0 }, targets: sim.enemies.filter((e) => e.required).map((e) => e.flight.position), clear: sim.clearings });
+    if (!loop) return;
+    for (const p of loop.places) sim.clearings.push({ x: p.x, z: p.z, r: WALKER_CLEAR, tall: true });
+    const side = miniSide();
+    sim.diver = createDiver(miniIo('diver', side, DIVER_HERE), loop, side);
+  }
+  /** Whose the planet's mini-boss is. */
+  function miniSide() { return raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue'; }
+
+  /** What mini-boss `kind` (`sim[kind]`, its events' type too) of `side` needs of the world: its parts, how it hurts, tells and pays; `here` is said once you have arrived. */
+  function miniIo(kind, side, here) {
     const still = new Vector3();
-    const id = nextId++, walkerRng = createRng(seed).fork('walker fight'), core = () => sim.walker.core;
+    const id = nextId++, walkerRng = createRng(seed).fork(`${kind} fight`), core = () => sim[kind].core;
     const shot = (st) => ({ owner: 'enemy', source: core().id, damage: st.damage * damageScale(core()) });
-    sim.walker = createWalker({
+    return {
       sim, terrain, id, rng: walkerRng,
       part(role, radius) {
         const e = addEnemy(role, still, new Quaternion(), 0, { fenced: true, body: { radius, foot: 0, parts: [], guns: [], engines: [], thrusters: [], mounts: [] }, paint: { ...DEFENCE_PAINTS[side] } });
@@ -2759,6 +2785,7 @@ export function createSim({
       },
       seen: () => visible(sim, core()),
       ground: terrain.surfaceAt,
+      wet: (x, z) => terrain.liquidAt(x, z) !== null,
       each: (fn) => stormIo.each(fn),
       radius: (ship) => stormIo.radius(ship),
       hurt: (ship, amount, at, from) => stormIo.damage(ship, amount, at, from, core()),
@@ -2767,16 +2794,16 @@ export function createSim({
         if (part.dmg.hull < 1e-6 * amount) destroy(part, by);
       },
       spread: (way, degrees, out) => spreadDirection(way, degrees, walkerRng, out),
-      bolt: (from, way, st) => sim.projectiles.spawn({ ...shot(st), pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life: (st.to * 1.2) / st.speed, radius: st.size ?? BOLT_RADIUS, kind: st.kind ?? 'bolt', clearOf: sim.walker.body }),
+      bolt: (from, way, st) => sim.projectiles.spawn({ ...shot(st), pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life: (st.to * 1.2) / st.speed, radius: st.size ?? BOLT_RADIUS, kind: st.kind ?? 'bolt', clearOf: sim[kind].body }),
       shell: (from, way, st, life) => sim.ordnance.spawn({ ...shot(st), kind: 'flak', pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life, blast: st.blast, fuse: SHELL_FUSE, size: st.size ?? SHELL_SIZE }),
       missile: (from, way, damage, who, speed, turn = ENEMY_MISSILE.turnRate) => sim.ordnance.spawn({ ...shot({ damage }), kind: 'missile', pos: from, vel: _w.copy(way).multiplyScalar(Math.max(speed, ENEMY_MISSILE.speed)), life: ENEMY_MISSILE.life, turnRate: turn, speed: Math.max(speed, ENEMY_MISSILE.speed), target: who, targetId: who.id }),
       ring: (at, radius, life) => emit({ type: 'flakMark', id: core().id, pos: at.clone(), radius, life }),
-      say: () => saySpace(WALKER_HERE[beat.id]),
-      tell: (what, pos, who, more) => emit({ type: 'walker', id, what, pos: pos.clone(), ...more, ...(who && who !== player ? meantFor(who) : null) }),
+      say: () => saySpace(here),
+      tell: (what, pos, who, more) => emit({ type: kind, id, what, pos: pos.clone(), ...more, ...(who && who !== player ? meantFor(who) : null) }),
       pay(points, ship, by) {
         sim.score += points;
         sim.killScore += points;
-        if (by === 'player' && ship.role === 'walkercore') {
+        if (by === 'player' && ship === core()) {
           sim.kills++;
           defeat(ship.role);
         }
@@ -2787,7 +2814,7 @@ export function createSim({
         ship.alive = false;
         emit({ type: 'despawn', id: ship.id });
       },
-    }, beat, side);
+    };
   }
 
   /**
@@ -4488,7 +4515,7 @@ export function createSim({
     if (sim.crescent && !arriving(sim.crescent) && !sim.crescent.apart) sim.solidHulls.push(sim.crescent);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
     if (sim.snare) sim.solidHulls.push(sim.snare);
-    if (sim.walker) sim.solidHulls.push(sim.walker.body);
+    if (mini()) sim.solidHulls.push(mini().body);
     if (sim.works) for (const w of sim.works) sim.solidHulls.push(w);
     for (const o of sim.afloat) if (o.alive) sim.solidHulls.push(o);
     if (deadShip) sim.solidHulls.push(deadShip);
@@ -4977,7 +5004,7 @@ export function createSim({
     if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + size + 20)) return false; // nor under a dome
     if (sim.snare && hullGap(sim.snare, p) < size + 20) return false; // nor inside the Snare
     if (deadShip && hullGap(deadShip, p) < size + FIELD_ROOM) return false; // nor in the dead ship
-    if (sim.walker && hullGap(sim.walker.body, p) < size + 40) return false; // nor in the great walker's legs
+    if (mini() && hullGap(mini().body, p) < size + 40) return false; // nor in the great walker's legs, or the warship
     if (sim.works?.some((w) => hullGap(w, p) < size + 40) || sim.afloat.some((o) => o.alive && hullGap(o, p) < size + 40)) return false; // nor in a floating works, or what floats round them
     if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + height + size;
     if (p.length() > plan.arena - 100 - size) return false;
@@ -5345,9 +5372,9 @@ export function createSim({
     }
     ship.alive = false;
     if (ship.pilot) downPilot(ship, blow, by, last);
-    if (sim.walker?.has(ship)) { // a great walker's part: no wreck of its own (see walkerfight.js)
+    if (mini()?.has(ship)) { // a mini-boss's part: no wreck of its own (see walkerfight.js, diverfight.js)
       emit({ type: 'despawn', id: ship.id });
-      sim.walker.down(ship, by);
+      mini().down(ship, by);
       return;
     }
     if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
@@ -5940,7 +5967,7 @@ export function createSim({
       hurt(ship.mount.under, amount, hitPos, fromDir, by, kind, source);
       return;
     }
-    if (sim.walker?.has(ship) && !sim.walker.takes(ship, by)) {
+    if (mini()?.has(ship) && !mini().takes(ship, by)) {
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: closedBy(sim, ship) ?? 'weak', cls: ship.class });
       return;
     }
@@ -6043,7 +6070,7 @@ export function createSim({
     if (guarded?.escorts) breakOff(guarded, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     if (sim.boss && sim.wing.length > 0 && (by === 'player' || by === 'wing') && (ship === sim.boss || ship.mount?.host === sim.boss)) noteHarm(sim.boss, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
-    if (sim.wing.length > 0 && (by === 'player' || by === 'wing') && sim.walker?.has(ship)) noteHarm(sim.walker.core, by === 'player' ? player.id : source, r.hullDamage, sim.time);
+    if (sim.wing.length > 0 && (by === 'player' || by === 'wing') && mini()?.has(ship)) noteHarm(mini().core, by === 'player' ? player.id : source, r.hullDamage, sim.time);
     const of = ship.mount?.host;
     if (of?.battle && of.hullBar) noteHarm(of, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time); // whom its extra wave goes for (see callWave)
     if (sim.waveCruiser && (of === sim.waveCruiser || ship === sim.waveCruiser) && (by === 'player' || by === 'wing')) noteHarm(sim.waveCruiser, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
@@ -6521,7 +6548,7 @@ export function createSim({
   function damageScale(ship) {
     if (ship?.ai?.power) return ship.ai.power; // a gun of your base's (see baseguns.js), or a dropship over it
     const role = (ship?.mount?.host ?? ship)?.role ?? '';
-    if (role === 'walkercore') return sim.walker.hits;
+    if (role === 'walkercore' || role === 'divercore') return mini().hits;
     return Object.hasOwn(BOSS_PHASES, role) ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
   }
 
@@ -11328,10 +11355,10 @@ export function createSim({
 
   /**
    * The surface director: while the objective stands, a group from the sector's mix (or a pair of grazers for a strafer) every SURFACE_GAP, once it fits
-   * under fieldMax, at a clear spot round the player (see findSpawnPoint). Without an objective, or while the great walker fights you, nothing.
+   * under fieldMax, at a clear spot round the player (see findSpawnPoint). Without an objective, or while its mini-boss fights you, nothing.
    */
   function directSurface(dt) {
-    if (!sim.objective || sim.objective.done || sim.walker?.mode === 'fight') return;
+    if (!sim.objective || sim.objective.done || mini()?.mode === 'fight') return;
     sim.spawnTimer -= dt;
     if (sim.spawnTimer > 0) return;
     if (sim.worksGuard && !nextFlier && fieldMax - freeEnemies() >= WORKS_GUARDS && sim.worksGuard.due()) { // (with room for one, another goes before them)
@@ -11361,7 +11388,7 @@ export function createSim({
 
   /**
    * How much room a gate at `p` has: the smallest margin by which it stays inside the boundary with room to spare,
-   * clear of a great walker's beat, of rocks, hulks (a wreck's too: they barely drift, see wreck.js HULK_DRAG), a standing moored enemy (a
+   * clear of a mini-boss's beat, of rocks, hulks (a wreck's too: they barely drift, see wreck.js HULK_DRAG), a standing moored enemy (a
    * hostile satellite), every capital's hull, the dead ship's and the sections of one broken up by GATE_CLEAR, and away from the
    * bodies' heat. A capital or a section is measured with as far as it may yet drift, so none drifts into the gate
    * after it opens: a capital downed spreads as it breaks up or drifts crippled (see capital.js capitalDrift), and a
@@ -11379,7 +11406,7 @@ export function createSim({
     for (const cap of sim.capitals) room = Math.min(room, hullGap(cap, p) - capitalDrift(cap) - reach);
     for (const c of sim.cruisers) if (!c.apart) room = Math.min(room, hullGap(c, p) - reach); // it lies where it is once the fight is done
     if (sim.crescent && !sim.crescent.apart) room = Math.min(room, hullGap(sim.crescent, p) - reach);
-    if (sim.walker) for (const b of sim.walker.beat.places) room = Math.min(room, Math.hypot(p.x - b.x, p.z - b.z) - sim.walker.body.radius - reach); // it walks on after the gate opens
+    if (mini()) for (const b of mini().beat.places) room = Math.min(room, Math.hypot(p.x - b.x, p.z - b.z) - mini().body.radius - reach); // it walks on after the gate opens
     if (sim.works) for (const w of sim.works) room = Math.min(room, hullGap(w, p) - WORKS_SWAY - reach);
     for (const o of sim.afloat) if (o.alive) room = Math.min(room, floatRoom(o, p) - reach); // a barge will be anywhere on its way
     if (deadShip) room = Math.min(room, hullGap(deadShip, p) - reach); // which puts it outside: no hall is that wide
@@ -12431,7 +12458,7 @@ export function createSim({
       keepInside(w, dt);
     });
     stepFreighters(dt);
-    sim.walker?.step(dt);
+    mini()?.step(dt);
     if (sim.convoy) driveConvoy(dt); // before the shots, so they meet the vehicles where they are now
     for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, terrain, GROUND_SINK, dt);
     stepDecoy(dt);

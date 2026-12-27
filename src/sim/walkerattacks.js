@@ -8,8 +8,9 @@ import { curveAhead, leadTarget, readTurn } from './ai.js';
 import { GREAT_GUN, greatGun } from './walkergreatgun.js';
 import { GANTRY, gantrysOwn } from './walkergantry.js';
 import { KEEP, keepsOwn } from './walkerkeep.js';
-import { markFor, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
+import { pickGunMark } from './bossquarry.js';
 import { hypot2 } from './hypot.js';
+import { createTurns } from './miniturns.js';
 
 const DEG = Math.PI / 180;
 /** Its rests go by this share faster for each of its parts broken, up to KNEES_TO_OPEN of them. */
@@ -52,7 +53,7 @@ const _from = new Vector3(), _way = new Vector3(), _to = new Vector3(), _at = [0
 export function createAttacks(w, io) {
   const ATTACK = ATTACKS[w.id], { sim } = io, { plan, gait, core } = w, great = plan.guns.findIndex((g) => g.kind === 'great'), body = w.body.flight.position;
   const turrets = plan.guns.map((g, i) => (g.kind === 'turret' ? i : -1)).filter((i) => i >= 0);
-  const rests = Object.fromEntries(Object.keys(ATTACK).map((k) => [k, 0])), lit = Object.fromEntries(Object.keys(ATTACK).map((k) => [k, -1])); // `lit`: seconds into its warning, -1 none
+  const MAY = {}, turns = createTurns(core, sim, ATTACK, MAY, io.tell), { rests, lit, begins, meant, done } = turns; // `lit`: seconds into its warning, -1 none
   const read = { turn: new Vector3(), seen: null }, eye = { ai: {}, flight: { position: body } }; // how you turn; its turrets' one eye
   const burst = { pair: [], left: 0, next: 0, who: null };
   const attacks = {
@@ -81,33 +82,12 @@ export function createAttacks(w, io) {
   /** How many of its turrets bear `at` so far round. */
   const bears = (at) => { let n = 0; for (const i of turrets) if (short(i, at) === 0) n++; return n; };
   const over = (f) => f.position.y - io.ground(f.position.x, f.position.z);
-  const MAY = {
+  Object.assign(MAY, {
     guns: (f) => off(f) <= ATTACK.guns.to && bears(round(f)) > 0,
     stamp: (f) => flat(f) <= ATTACK.stamp.to && over(f) <= ATTACK.stamp.low,
     missiles: (f) => off(f) <= ATTACK.missiles.to && steep(f) >= (great < 0 ? STEEP : plan.guns[great].lift + (off(f) > ATTACK.missiles.beyond ? -UNDER : HIGHER)),
     vents: (f) => f.position.distanceTo(core.flight.position) <= ATTACK.vents.to,
-  };
-  const ANY = () => true;
-
-  /** `name` rests for `dt`, and with somebody it may go for begins: whom, or null. */
-  function begins(name, dt, free = true) {
-    rests[name] = Math.max(0, rests[name] - dt * pace);
-    if (rests[name] > 0 || !free) return null;
-    const who = markFor(core, sim, name, { seen, may: MAY[name], squad: true });
-    if (!who) return null;
-    lit[name] = 0;
-    io.tell(name, who.flight.position, who, { warn: ATTACK[name].warn });
-    return who;
-  }
-  /** Whom `name`, under way, is for: null once they are gone or cloaked, and it goes off where it was laid. */
-  const meant = (name) => markFor(core, sim, name, { seen, may: ANY, held: true, squad: true });
-  /** `name` has gone off, and is seen `till` seconds more. */
-  function done(name, till = 0) {
-    if (till > 0) showsTill(core, name, sim.time + till);
-    rests[name] = restAfter(core, name, ATTACK[name].rest, sim.time, ATTACK[name].warn, pace);
-    spend(core, name);
-    lit[name] = -1;
-  }
+  });
 
   /** Dial `i` turned for `dt` to look at `to`, at most `fast` a second. */
   function lay(i, to, fast, dt) {
@@ -262,13 +242,13 @@ export function createAttacks(w, io) {
 
   /** It is woken. */
   function begin() {
-    for (const k of Object.keys(rests)) rests[k] = ATTACK[k].rest * (1 - READY);
+    turns.begin(READY);
   }
 
   /** `dt` of its fight, `broken` of its parts gone. */
   function step(dt, broken) {
-    pace = 1 + QUICKER * broken;
-    seen = io.seen();
+    pace = turns.pace = 1 + QUICKER * broken;
+    seen = turns.seen = io.seen();
     readTurn(read, seen ? sim.player.flight : NOBODY, dt);
     own.step(dt, broken);
     guns(dt);
@@ -282,10 +262,7 @@ export function createAttacks(w, io) {
 
   /** Over: it goes back to its work, or dies. What it has let go flies on. */
   function end() {
-    for (const k of Object.keys(lit)) {
-      lit[k] = -1;
-      spend(core, k);
-    }
+    turns.end();
     burst.pair.length = 0;
     attacks.ring = attacks.vent = attacks.prey = burst.who = null;
     own.end();
