@@ -818,7 +818,7 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 - **Numbers**: a dropship 1.75 times an ordinary one's hull; vehicles 150, 110, 110, all growing at the raiders' own rate. A tank's shell 20, a siege
   gun's 50 every 5 s (0.6 of that since `dropship-shields`). Fliers every 20 to 30 s, not 16 to 24. Smoke hides guns and buildings from vehicles too, never the tower.
 - **Your guns lay on what you shoot.** They turn to a dropship or vehicle you have hit before one nearer, and for 8 s do 0.65 of their damage to it, 0.05
-  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`; @SP@ and @BF@ since `dropship-shields`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
+  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`; 0.5 and 0.044 since `dropship-shields`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
   yet fall when nobody does. **Shown**: a broken ring in your side's colour round what they lay on, for as long as they do; the first time, the comms say
   `YOUR GUNS FIRE AT WHAT YOU HIT`.
 - **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, six
@@ -1182,6 +1182,28 @@ An attack defended leaves 910 to 1,050 credits more than one skipped with a yard
 
 **Frames** (`gpuframe`, High, ms, the best of 8, the wider top and now): over the wall 7.4, 7.4; View city 7.9, 7.9; in the streets 6.6, 6.6; over the drop 7.6, 7.7. The yard's
 scaffolding 7.4. The fight at its fullest with the Beacon's three ships 8.2 and 7.9 (8.3 and 8.3 on the wider top without them).
+
+### The dropships' shields, and a base that holds by itself (dropship-shields)
+
+The owner, 26 December 2026: "Can we have the drop ships have more shield? So it can at least have a chance at dropping lol." And, told the base won 22 of 24
+fights with nobody firing: "if all is bought, then we need to make it win 18-20 fights without me. There is a reason for the upgrades we are spending so much
+on, right?"
+
+**Built.** `sim/lander.js` `shieldFails`, `basefight.js`, `render/landershield.js` over `render/shieldshell.js` (the Storm Fort's bubble, its shell now shared).
+
+- **The shield** is 12 times an ordinary dropship's (`DROPSHIP_SHIELD`; it was 2.1). It never recharges, and fails for good when it is shot through or as the
+  hold begins to open: on the ground, tanks rolling out, its hull takes your shots at once. An EMP or a penetration missile strips it whole. **Shown**: a pale shell that ripples
+  where it is hit, thins, gutters where it was last hit under 45%, and tears away with a sound of its own (`shieldTears`). It costs 0.2 ms a frame on High.
+- **Fewer of them**: 3, 5, 5 at sectors 5, 8, 12 (`drops`, five at most), for most now land with three to fight each. A lot every 95 s.
+- **Their vehicles hit 0.6 as hard**; their hulls are as they were. Raid shells 12 a raid at every sector to 12.
+- **The force stays** (`forceAt`: 8, 12, 16), so what a skipped attack breaks is as it was. *(Ruling: by the dropship it would have cost a third less at 12.)*
+- **The base's guns**: 0.044 of their damage on what you have not hit (0.05 before), 0.5 on what you have (0.65), one number for every gun: the siege mortar's
+  own 0.3 is gone. The Gunnery school now counts in full on what you have not hit.
+- **Which of two vehicles is ahead** is told along the way they share (`rank`), not by whose lane is shorter: with walls that last longer two tanks touched where their
+  lanes close up, in 2 of 12 fights.
+- **Limits changed on the owner's word**: §4's table, for everything built alone. No other moved.
+
+@TABLES@
 
 ### Day and night
 

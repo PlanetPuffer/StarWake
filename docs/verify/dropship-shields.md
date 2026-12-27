@@ -9,3 +9,4 @@
 - [ ] Its shield stands out enough from your own domes beside it, at noon and at night.
 - [ ] An EMP or a penetration missile takes the whole shield at once: worth having, or too much?
 - [ ] More of them land than before, and an attack feels no longer and no harder than it did.
+- [ ] With everything built (`starwake.attackBase('full')`) and you flying far off, the base puts up a real fight alone: it wins about half the time.
