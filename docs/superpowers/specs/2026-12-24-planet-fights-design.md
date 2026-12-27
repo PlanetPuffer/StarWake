@@ -442,8 +442,8 @@ The hands and limits are shared too (`tests/walkerkit.js`, `tests/walkerlimits.j
   under it, or be where a gun is gone. It is for one of you from its warning till it stops, and it stops with its last gun.
 - **It walks ground of up to 18 degrees,** not the 25 proposed (the siege gun 20).
 
-**Departures from the table in section 1:** the guns hit for 12, not 6; the flak for 35 and warns longer (1.3 s, not 0.9); the missiles for 18, not 15, and
-reach 1500, not 900: your rail reaches 1400. The wheel is new. A longer warning with a heavier hit costs the slow ships less than a short one did:
+**Departures from the table in section 1:** the guns hit for 9, not 6; the flak for 30 and warns longer (1.3 s, not 0.9); the missiles for 25, not 15, but turn
+slower, and reach 1500, not 900: your rail reaches 1400. The wheel is new. A longer warning with a heavier hit costs the slow ships less than a short one did:
 with quick flak and fast bolts the average Mattock won 6% while the starting ship won 71%.
 
 **What was wrong before it was finished,** and the root of it: the guns did a quarter of its harm, and flak and missiles came however many were gone, so shooting guns out

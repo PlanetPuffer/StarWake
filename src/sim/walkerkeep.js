@@ -27,9 +27,9 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
  *   get over or under them, or be where a gun is gone.
  */
 export const KEEP = {
-  guns: { to: 650, rest: 2.4, warn: 0.5, shots: 5, every: 0.14, speed: 260, spread: 1, damage: 12, reads: true },
-  flak: { to: 1500, rest: 4.2, warn: 1.3, lays: 1.2, speed: 620, size: 1.7, blast: 30, damage: 35, twice: 2 },
-  salvo: { to: 1500, rest: 9, warn: 1.5, damage: 18, turn: 0.75, tight: 140, count: 3, most: 5, every: 0.14, within: 4.5 },
+  guns: { to: 650, rest: 2.4, warn: 0.5, shots: 5, every: 0.14, speed: 260, spread: 1, damage: 9, reads: true },
+  flak: { to: 1500, rest: 4.2, warn: 1.3, lays: 1.2, speed: 620, size: 1.7, blast: 30, damage: 30, twice: 2 },
+  salvo: { to: 1500, rest: 9, warn: 1.5, damage: 25, turn: 0.6, tight: 140, count: 3, most: 5, every: 0.14, within: 4.5 },
   wheel: { to: 520, rest: 6, warn: 1.7, hold: 0.5, sweep: 1.32, lasts: 3.2, every: 0.045, climbs: 0.3, speed: 320, size: 1.6, spread: 0.6, damage: 40 },
 };
 
