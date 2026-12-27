@@ -11,6 +11,9 @@
 // hull left on it after 400; when you would have fallen; and hull and shield, then hull, lost a minute. `--misses`: the share of attacks seen too late.
 import { averaged } from '../fightkit.js';
 import { WAYS, flyStorm, fromAllSides } from '../stormways.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const o = { pilots: 'ace,strafer', sectors: '5,8,12', rounds: '2', ways: '', misses: '0.34' };
 for (let i = 2; i < process.argv.length; i += 2) {

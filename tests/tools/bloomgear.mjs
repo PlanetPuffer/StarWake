@@ -14,6 +14,9 @@ import { SIDE_IDS } from '../../src/sim/sides.js';
 import { BORDER_FROM, fillTerritory } from '../../src/sim/territory.js';
 import { SOLO } from '../../src/sim/sectormix.js';
 import { BANDS, GEAR_FITS, LAST, STOCK, armedCost, bossSoak, cost, pilot, rankFor, sectorWaves } from '../curvekit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const over = JSON.parse(process.argv[2] ?? '{}');
 for (const [id, o] of Object.entries(over)) for (const [k, v] of Object.entries(o)) {

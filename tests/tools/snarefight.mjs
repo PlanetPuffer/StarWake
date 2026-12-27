@@ -12,6 +12,9 @@ import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { HANDS, squadronSim } from '../handskit.js';
 import { snareHand } from '../snarekit.js';
 import { DT } from '../simkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2), opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
 const list = (n, d) => opt(n, d).split(',');

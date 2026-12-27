@@ -538,6 +538,10 @@ export function createEffects(scene) {
     damageFlame(p, sz) {
       light.spawn(p, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, FIRE[Math.floor(Math.random() * FIRE.length)], sz * (0.6 + Math.random() * 0.7), 0.08 + Math.random() * 0.1, 2);
     },
+    /** A puff of black smoke going up from a wreck that burns on the ground, `sz` big. */
+    pyre(p, sz) {
+      smoke.spawn(p, off(2), 9 + Math.random() * 6, off(2), DAMAGE_SMOKE.black, sz * (0.7 + Math.random() * 0.6), 2.8, 0.35, 0, 2.2);
+    },
     /** A small pop on a damaged hull, `sz` across: a flash, a few hot sparks and a puff of smoke. */
     pop(p, sz) {
       light.spawn(p, 0, 0, 0, FLASH, sz * 3, 0.08, 0);

@@ -11,6 +11,7 @@
 // `--by`: what a fight cost them by the warship and by crashes. `--spots`: what a ship circling at each of 28 places loses in a minute, going with it, in whole
 // shields and hulls; `--gone`: with so many of its gun houses shot out. Long sets go on GitHub (scripts/remote.mjs).
 import { spawn } from 'node:child_process';
+import { holdSlot } from '../../scripts/test-slots.mjs';
 import { ATTACKS } from '../../src/sim/diverattacks.js';
 import { FLINCH } from '../../src/sim/diverfight.js';
 import { SEAS, fightDiver, heldAt } from '../diverkit.js';
@@ -41,6 +42,7 @@ async function flown(specs) {
   return shares.flat();
 }
 
+if (ONE || has('spots') || Number(opt('jobs', 1)) < 2) await holdSlot(); // (over several processes, each of them takes its own)
 if (ONE) console.log(JSON.stringify(ONE.map(fly)));
 else if (has('spots')) {
   for (const sector of list('sectors', '5').map(Number)) {

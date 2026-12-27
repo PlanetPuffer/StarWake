@@ -4,6 +4,9 @@
 //
 //   node tests/tools/grazerflight.mjs [--biomes rocky,ice,desert,lava,ocean,alien] [--planets 35] [--from 1] [--seconds 60]
 import { GRAZED, flyPair } from '../grazerkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };

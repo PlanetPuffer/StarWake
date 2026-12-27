@@ -10,6 +10,9 @@
 import { Vector3 } from 'three';
 import { createSim } from '../../src/sim/world.js';
 import { STAR_HEAT_RANGE } from '../../src/gen/scene.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const DT = 1 / 60;
 const [seeds = 24, seconds = 90] = process.argv.slice(2, 4).map(Number);

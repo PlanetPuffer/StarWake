@@ -13,6 +13,9 @@ import { DT, controls } from '../simkit.js';
 import { QUARRY_ROLES, QUARRY_YOU } from '../../src/sim/ai.js';
 import { fireKind } from '../../src/sim/sides.js';
 import { wingGrowth } from '../../src/sim/wing.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const at = process.argv.indexOf('--seeds'), seeds = at > 0 ? Number(process.argv[at + 1]) : 5;
 const SECONDS = 100;

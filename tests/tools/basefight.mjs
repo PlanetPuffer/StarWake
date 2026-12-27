@@ -21,6 +21,7 @@ import { SHIPS } from '../../src/sim/progress.js';
 import { BARE, BASES, FLAKS, usualAt, withMore } from '../basefightkit.js';
 import { flyBaseFight } from '../basepilots.js';
 import { tuned } from './tuned.mjs';
+import { fightSlot, holdSlot } from '../../scripts/test-slots.mjs';
 
 const root = resolve(import.meta.dirname, '../..'), GUNS = ['pulse', 'scatter', 'rail'];
 /** What each argument may be: refused, not guessed at. */
@@ -56,14 +57,23 @@ function report(row, all) {
   if (opts.each) for (const r of all) console.log(`      seed ${r.seed}: ${r.won ? 'won' : r.died ? `shot down by ${r.killer}` : r.fell ? 'fell' : 'undecided'} ${Math.round(r.seconds)} s, yours ${pc(r.yours)}, base ${pc(r.base)}, tower ${pc(r.tower)}, broken ${r.broken.join(' ')}`);
 }
 
-const one = (at, spec) => new Promise((done, fail) => {
-  const child = spawn(process.execPath, [join(at, 'tests/tools/basefight.mjs'), '--one', JSON.stringify(spec)], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, BASEFIGHT_ONE: '1' } });
-  let text = '';
-  child.stdout.on('data', (d) => { text += d; });
-  child.on('close', (code) => (code === 0 ? done(JSON.parse(text)) : fail(new Error(`${JSON.stringify(spec)} failed`))));
-});
+const one = async (at, spec) => {
+  const slot = await fightSlot();
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [join(at, 'tests/tools/basefight.mjs'), '--one', JSON.stringify(spec)], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...slot.env, BASEFIGHT_ONE: '1' } });
+    slot.child(child.pid);
+    let text = '';
+    child.stdout.on('data', (d) => { text += d; });
+    child.on('close', (code) => {
+      slot.release();
+      if (code === 0) done(JSON.parse(text));
+      else fail(new Error(`${JSON.stringify(spec)} failed`));
+    });
+  });
+};
 
 if (process.env.BASEFIGHT_ONE && !opts.one) throw new Error('a fight\'s own process starts no others');
+if (opts.one) await holdSlot();
 if (opts.one) {
   const spec = JSON.parse(opts.one);
   console.log(JSON.stringify(flyBaseFight({ ...spec, base: baseOf(spec), level: spec.level ?? undefined })));

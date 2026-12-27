@@ -18,6 +18,9 @@
 // curvekit.js WINGS takes.
 import { SHIPS } from '../../src/sim/progress.js';
 import { flySector } from '../wingskit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const argv = process.argv.slice(2), opts = {};
 for (let i = 0; i < argv.length; i += 2) opts[argv[i].slice(2)] = argv[i + 1];

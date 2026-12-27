@@ -303,8 +303,35 @@ export function unpushed(git, branch, head) {
   return ahead ? [`NOT PUSHED: the worktree of ${branch} is ${ahead} commit${ahead === 1 ? '' : 's'} ahead of the PR's head`] : [];
 }
 
+/** The files a merge of `a` and `b` would conflict in (`git` throws what it says with its exit status). */
+function conflicts(git, a, b) {
+  try {
+    git('merge-tree', '--write-tree', '--name-only', '--no-messages', a, b);
+    return [];
+  } catch (e) {
+    if (e.status !== 1) throw e;
+    return e.stdout.split('\n').slice(1).filter(Boolean); // after the tree's id
+  }
+}
+
 /**
- * The report: the `head` lines, then each section (`[title, lines, keep]`; one line sits beside its title). At most
+ * One line: which of the `others` (`{ number, head }`) `head` conflicts with, and in which files, leaving out the files
+ * in which either conflicts with `main` already.
+ */
+export function clashes(git, main, head, others) {
+  const mine = conflicts(git, main, head);
+  const found = others.flatMap((o) => {
+    const met = conflicts(git, head, o.head);
+    if (!met.length) return [];
+    const old = new Set([...mine, ...conflicts(git, main, o.head)]), files = met.filter((f) => !old.has(f));
+    return files.length ? [{ number: o.number, files: files.map((f) => posix.basename(f)) }] : [];
+  });
+  const each = found.map(({ number, files }) => `#${number} (${files.join(', ')})`);
+  return `clashes with open PRs: ${each.join(', ') || 'none'}`;
+}
+
+/**
+ * The report: the `head` lines, whole, then each section (`[title, lines, keep]`; one line sits beside its title). At most
  * MAX_LINES: the longest sections are cut first, a `keep` one only after all the others, each saying how many lines it
  * left out.
  */
@@ -317,7 +344,7 @@ export function report({ head, sections }) {
     const most = keep ? kept : cap;
     const shown = lines.length > most ? [...lines.slice(0, most - 1), `... ${lines.length - most + 1} more`] : lines;
     return [`${title}:`, ...shown.map((l) => `  ${l}`)];
-  })].map((l) => (l.length > WIDTH ? `${l.slice(0, WIDTH - 3)}...` : l));
+  }).map((l) => (l.length > WIDTH ? `${l.slice(0, WIDTH - 3)}...` : l))];
   let out = build();
   while (out.length > MAX_LINES && (cap > 2 || kept > 2)) {
     if (cap > 2) cap -= 1;
