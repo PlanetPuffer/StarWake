@@ -107,7 +107,7 @@ export function createConductor(audio) {
     if (sim !== of) [of, m] = [sim, fresh()];
     for (const ev of events) {
       if (ev.type === 'lastStand') m.stand = ev.id;
-      else if (ev.type === 'waveClear' || ev.type === 'reservesOut') audio.drumFill();
+      else if (ev.type === 'waveClear' || ev.type === 'reservesOut' || ev.type === 'extraWave') audio.drumFill();
     }
     const was = m.state;
     for (const e of sim.enemies) m.sides.set(e.id, e.side);
