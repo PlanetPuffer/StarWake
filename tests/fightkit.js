@@ -23,7 +23,7 @@ import { offTheSound } from './organkit.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ghost: 5, ovarch: 6, organ: 6, prism: 7, ironmaw: 8 });
+export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, devilfish: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ghost: 5, ovarch: 6, organ: 6, prism: 7, ironmaw: 8 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
@@ -574,29 +574,8 @@ export const PILOTS = {
   },
 };
 
-/** The sources a leviathan's damage is put to (see sourcesOf). */
-export const LEVIATHAN_SOURCES = Object.freeze(['bite', 'glob', 'body', 'cloud', 'other']);
-
 /** Whether `ev` is an acid glob bursting with the player in its blast. */
 const splashes = (ev, player) => ev.type === 'burst' && ev.kind === 'acid' && shipGap(player, ev.pos, HIT_SCALE) < ev.radius;
-
-/**
- * The sources of a step's losses against a leviathan, from its events: a bite, a glob (bursting on the player), a
- * body hit, any other hit (a spore); with no hit at all, the cloud (its acid drains, as a leech does, with no hit). A
- * step with a hit and the cloud both puts the cloud's drain to the hit, so the cloud is counted short, never long.
- */
-function sourcesOf(events, player) {
-  const out = new Set();
-  let hit = false;
-  for (const ev of events) {
-    if (ev.type === 'leviathanBite') out.add('bite');
-    else if (splashes(ev, player)) out.add('glob');
-    else if (ev.type === 'contact' && ev.role === 'coil') out.add('body');
-    else if (ev.type === 'playerHit') hit = true;
-  }
-  if (out.size === 0) out.add(hit ? 'other' : 'cloud');
-  return [...out];
-}
 
 /** The boss's live needlefins, each with the run it last nipped in (to count the nips a step makes). */
 const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.role === 'needlefin' && e.parent === boss.id).map((e) => [e, e.ai.nipped]));
@@ -606,10 +585,8 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * difficulty and in the form it flies there (its FIGHT_SECTORS one if not given), in a bare field: the boss's hull held at the top of the phase's band (so it never leaves
  * it), the player a stock Wayfarer, mortal, whose hull never runs out. `setup(sim, boss)` runs once first. Returns a
  * minute's worth: `taken` (damage before the shield) and `hull` (hull lost), and the hits of each kind (`beam`,
- * `missiles`, `bolts`) with the beam's `passes` (a Prism's are its line shots at them). Against a leviathan, also each of LEVIATHAN_SOURCES' damage taken,
- * hull lost and steps that hurt (`biteTaken`, `biteHull`, `biteHits`, …; a step put to two sources splits its loss).
- * Against a leviathan, too, its spits (`lobs`) and the globs that burst on the player (`splashed`), its `lunges` and its
- * `bites`; against any boss the seconds its acid was on them (`acid`). And the enemy's flak `shells` fired, with how many `landed` (burst with the player in their blast; not counted
+ * `missiles`, `bolts`) with the beam's `passes` (a Prism's are its line shots at them). And
+ * against any boss the seconds its acid was on them (`acid`). And the enemy's flak `shells` fired, with how many `landed` (burst with the player in their blast; not counted
  * among the bolts), and a carrier's side flares that struck them (`flared`). Against an ovarch, its globs fired (`lobs`) and those that `splashed` the player (an acid
  * burst with them in its blast), its jets (`streams`) with how many `crossed` them (hit them), its bursts (`walls`) with how
  * many struck them (`walled`), its shoals' nips (`fins`), and
@@ -620,7 +597,8 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * (`slammed`); none but the spits' bolts counted among the bolts. Against a maelstrom, the volleys of beams it lays
  * (`volleys`) and those that hit the player (`beamed`), and the orbs it flings (`flung`) with those that struck them
  * (`struck`); neither counted among the bolts. Against an Organ, the sounds meant for the player (`sounds`), those that struck them
- * (`sounded`) and what they took (`bitten`, all of it hull); not counted among the bolts. The boss's parts broken in
+ * (`sounded`) and what they took (`bitten`, all of it hull); not counted among the bolts. Against a Devilfish, the hull its lance took
+ * (`lanced`) and its body (`bodied`: its horns, its breach, its great move), and its noose and shears (`burned`). The boss's parts broken in
  * the fight (`broken`).
  */
 function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS[role]) {
@@ -636,10 +614,8 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
   setup(sim, boss);
   const tally = {
     taken: 0, hull: 0, broken: 0, flung: 0, struck: 0, sounds: 0, sounded: 0, bitten: 0, volleys: 0, beamed: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, flared: 0,
-    lobs: 0, splashed: 0, streams: 0, crossed: 0, walls: 0, walled: 0, fins: 0, cloud: 0, rails: 0, railed: 0, spits: 0, blades: 0, bladed: 0, slams: 0, slammed: 0, lunges: 0, bites: 0, acid: 0,
+    lobs: 0, splashed: 0, streams: 0, crossed: 0, walls: 0, walled: 0, fins: 0, cloud: 0, rails: 0, railed: 0, spits: 0, blades: 0, bladed: 0, slams: 0, slammed: 0, acid: 0, lanced: 0, bodied: 0, burned: 0,
   };
-  const bySource = role === 'leviathan';
-  if (bySource) for (const s of LEVIATHAN_SOURCES) tally[`${s}Taken`] = tally[`${s}Hull`] = tally[`${s}Hits`] = 0;
   const mind = {}; // the pilot's own, for this fight
   const beams = new Map(); // each beam the boss's bodies carry, as it stood last step: { mode, pass, burned }
   const jets = new Map(); // each line of the boss's, whether it has been counted as a hit
@@ -654,14 +630,6 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
     const taken = Math.max(0, before - d.hull - d.shield);
     tally.taken += taken;
     const events = sim.drainEvents();
-    if (bySource && taken > 0) {
-      const from = sourcesOf(events, sim.player);
-      for (const s of from) {
-        tally[`${s}Taken`] += taken / from.length;
-        tally[`${s}Hull`] += (hullBefore - d.hull) / from.length;
-        tally[`${s}Hits`]++;
-      }
-    }
     let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, flared = 0, splashed = 0, crossed = 0, railed = 0, struck = 0, bladed = 0, slammed = 0, beamed = 0, rung = 0;
     const rails = events.filter((ev) => ev.type === 'beam' && ev.heavy);
     const nips = [...nipped].filter(([e, run]) => e.ai.nipped !== run).length;
@@ -674,10 +642,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
       if (role === 'carrier' ? ev.type === 'flakMark' : ev.type === 'flakFire' && ev.owner === 'enemy') tally.shells++; // its own, not its reserve's elites'
       if (ev.type === 'burst' && ev.kind === 'flak' && (role !== 'carrier' || ev.by === boss.id) && shipGap(sim.player, ev.pos, HIT_SCALE) < ev.radius) landed++; // the pilots fire no flak
       if (ev.type === 'flareOut' && ev.soaked && role === 'carrier' && shipGap(sim.player, ev.pos, 1) < ITEMS.flares.base.touch + 2) flared++;
-      if (ev.type === 'spit' && ev.id === boss.id) tally.lobs++;
       if (splashes(ev, sim.player)) splashed++;
-      if (ev.type === 'leviathanLunge') tally.lunges++;
-      if (ev.type === 'leviathanBite') tally.bites++;
       if (ev.type === 'acidMark' && ev.id === boss.id) tally.lobs++;
       if (ev.type === 'debrisFling' && ev.id === boss.id) tally.flung++;
       if (ev.type === 'debrisStrike' && ev.id === boss.id) struck++;
@@ -687,6 +652,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
       if (ev.type === 'spew' && ev.id === boss.id) tally.spits++;
       if (ev.type === 'bladeThrow') tally.blades++;
       if (ev.type === 'bladeHit') bladed++;
+      if (ev.type === 'ray' && ev.what === 'hit' && !ev.mate) tally[ev.of === 'lance' ? 'lanced' : ['horns', 'breach', 'wrap'].includes(ev.of) ? 'bodied' : 'burned'] += before - d.hull - d.shield;
       if (ev.type === 'jawsSlam' && ev.id === boss.id) { tally.slams++; if (ev.hit) slammed++; }
     }
     if (!volley && role === 'maelstrom' && sim.lines.some((l) => l.struck.has(id))) { volley = true; tally.beamed++; beamed++; }

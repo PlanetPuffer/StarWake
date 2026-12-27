@@ -444,7 +444,7 @@ test("the pane's caption names the viewed ship and whether you fly it, own it or
 
 /** A bought ship's record, as buying it makes. */
 function shipRecordOf(id) {
-  const r = buy({ ...startingProgress(1), credits: 1e6, defeated: { carrier: 1, dreadnought: 1, leviathan: 1 } }, { kind: 'ship', id });
+  const r = buy({ ...startingProgress(1), credits: 1e6, defeated: { carrier: 1, dreadnought: 1, devilfish: 1 } }, { kind: 'ship', id });
   return r.progress.fleet[id];
 }
 

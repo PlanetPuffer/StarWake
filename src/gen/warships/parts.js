@@ -2,6 +2,7 @@
 // each a plan in the world's units about its own middle, as shipplan.js finishes it. None is drawn from these: a warship
 // is drawn whole (render/warship.js), and its fitting stands where the part does. So a gun's muzzles, and what they turn
 // about, are its drawing's own (dreadnought.js greatGun, fittings.js twinGun).
+import { rayPart } from './devilfish.js';
 import { part } from '../parts.js';
 import { CLAMP } from './maelstrom.js';
 import { GUN as MAEL_GUN, GUN_UNIT, HOUSE, PITCH } from './maelstromgun.js';
@@ -109,6 +110,7 @@ export const WARSHIP_PARTS = Object.freeze({
   organsat: organSat,
   organbay: organBay,
   stormrod: cased('stormrod', 53, ROD),
+  rayhorn: rayPart('rayhorn'), raywing: rayPart('raywing'), raytail: rayPart('raytail'),
   nose: cased('nose', 10, [9, 7, 9]), drive: cased('drive', 10, [8.5, 8.5, 6]), veilmast: cased('veilmast', 10, [2.6, 9, 9]), tailgun: cased('tailgun', 10, [8, 6, 9]),
   core: () => plan('core', 14, [part('core', 'box', [24, 24, 24], [0, 0, 0])]),
   bridge: () => plan('bridge', BRIDGE_ROUND, [part('bridge', 'box', [20, 20, 20], [0, 0, 0])]),

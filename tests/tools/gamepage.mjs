@@ -451,10 +451,10 @@ export const SCENES = {
     }
     sw.advance(0.2);
   }`),
-  acid: SPACE('belt', 6, `{ // a leviathan close ahead, its wake and two spits' worth of acid between you and round you
+  acid: SPACE('belt', 6, `{ // an Ovarch ahead, and two walls' worth of its acid between you and round you
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, fwd = new V(0, 0, -1).applyQuaternion(f.quaternion);
     s.invincible = true;
-    s.spawnBoss(f.position.clone().addScaledVector(fwd, 160), 'leviathan');
+    s.spawnBoss(f.position.clone().addScaledVector(fwd, 360), 'ovarch');
     sw.advance(4);
     const ahead = new V(0, 0, -1).applyQuaternion(f.quaternion);
     for (let k = 0; k < 24; k++) s.cloud.lay(f.position.clone().addScaledVector(ahead, 14 + 6 * k).add(new V(12 * Math.sin(k * 2), 8 * Math.cos(k * 3), 0)), 18);
@@ -467,7 +467,7 @@ export const SCENES = {
   boost: SPACE('belt', 1, `{ const s = sw.sim, f = s.player.flight; f.throttle = 1; for (let k = 0; k < 60; k++) { f.boost = s.playerParams.boostMax; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); sw.advance(1 / 60); } if (!f.boosting) throw new Error('not boosting'); }`), // the Wayfarer's flame at its longest, the widest of any
   ovarch: BOSS('ovarch', 290),
   ironmaw: BOSS('ironmaw', 260),
-  leviathan: BOSS('leviathan', 130),
+  devilfish: BOSS('devilfish', 330),
   maelstrom: BOSS('maelstrom', 420),
   maelstromnear: BOSS('maelstrom', 170), // close by: its hull and ball at their largest on screen
   maelstrombeams: `${BOSS('maelstrom', 420)} { // a volley of its last stage's burning, twelve beams or more

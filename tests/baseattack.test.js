@@ -43,7 +43,7 @@ test('a warship boss of a navy not yours, a capital crippled or a battle won bri
     assert.deepEqual(on(at(8, { side, mix: BATTLE_MIX, battle: { rival: by } }), over({ battleOver: 'won' })).wrath, { by, at: 10 });
   }
   const none = (run, sim) => assert.equal(on(run, sim).wrath, null);
-  for (const boss of Object.keys(BOSS_DRAW)) (['leviathan', 'ovarch', 'droneswarm'].includes(boss) ? none(at(5, { boss })) : assert.ok(on(at(5, { boss })).wrath, boss));
+  for (const boss of Object.keys(BOSS_DRAW)) (['devilfish', 'ovarch', 'droneswarm'].includes(boss) ? none(at(5, { boss })) : assert.ok(on(at(5, { boss })).wrath, boss));
   none(at(5, { boss: null }));                                     // no boss
   none(at(2));                                                     // too early
   none(at(5), over({ cleared: false }));                           // not cleared

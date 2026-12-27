@@ -72,7 +72,7 @@ test("a ship wears its own side's colour whoever looks at it, the Compact's flyi
     assert.ok(blue.ship === 'meridian' && bronze.ship === 'bastion');
     assert.ok(blue.x < bronze.x && !blue.back && bronze.back, `${side}: the Compact's on the left, looking right`);
   }
-  for (const boss of ['leviathan', 'ovarch']) assert.ok(symbolOf(card({ boss }), 'compact').pieces.every((p) => p.tone === 'bloom'), `${boss} is the Bloom's own`);
+  for (const boss of ['devilfish', 'ovarch']) assert.ok(symbolOf(card({ boss }), 'compact').pieces.every((p) => p.tone === 'bloom'), `${boss} is the Bloom's own`);
   for (const boss of Object.keys(BOSS_DRAW)) assert.ok(symbolOf(card({ boss }), 'compact').pieces.every((p) => p.tone !== 'you'));
 });
 

@@ -83,7 +83,7 @@ test("derelicts come from their own stream: a seed's rocks, hulks, bodies and cl
 
 import { Vector3 } from 'three';
 import { createSim, rockHp } from '../src/sim/world.js';
-import { DT, breakRock, controls } from './simkit.js';
+import { DT, breakRock, controls, landed } from './simkit.js';
 
 const derelicts = (sim) => sim.asteroids.filter((a) => a.satellite);
 
@@ -198,13 +198,13 @@ test("a body grinding through a derelict breaks it, and it leaves nothing: no dr
   const a = derelicts(sim)[0];
   const drops = () => sim.pickups.filter((p) => p.alive).length;
   const before = drops();
-  const coil = sim.spawnEnemy('coil', a.pos.clone()); // a leviathan's segment grinds the rocks it passes through
+  const boss = landed(sim.spawnBoss(a.pos.clone(), 'devilfish')); // a boss grinds what it passes through
   for (let i = 0; i < 5 && a.alive; i++) {
-    coil.flight.position.copy(a.pos);
-    coil.stun = 1e3;
+    boss.flight.position.copy(a.pos);
+    boss.stun = 1e3;
     sim.step(DT, controls(sim));
   }
-  assert.equal(a.alive, false, 'the coil did not break it');
+  assert.equal(a.alive, false, 'the boss did not break it');
   assert.equal(drops(), before);
   assert.equal(sim.defeated.derelict ?? 0, 0);
 });

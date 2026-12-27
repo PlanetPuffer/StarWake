@@ -261,7 +261,7 @@ test('a fall with rammers flies the same from one seed, bit for bit', () => {
   assert.deepEqual(fly(), fly());
 });
 
-/** The most a minute any phase of the pool's other bosses lands on each pilot at sector 8 (`swarmfight.mjs minute --boss …`, 32 seeds): the leviathan's, the leviathan's and the Arsenal's. */
+/** The most a minute any phase of the pool's other bosses lands on each pilot at sector 8 (`swarmfight.mjs minute --boss …`, 32 seeds): the old Leviathan's, the old Leviathan's and the Arsenal's. */
 const DEADLIEST = { still: 1942, straight: 1603, round: 2043 };
 
 test('it is more dangerous at each stage to one who never dodges, never more than the deadliest other boss, and within bounds for one who heeds it', () => {
