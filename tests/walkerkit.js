@@ -23,7 +23,7 @@ export const FIGHTERS = Object.freeze({
   good: Object.freeze({ hands: 'good', notice: 0.9, late: 0.3 }),
 });
 /** Their gear's level in sector `sector`. */
-const levelIn = (who, sector) => (who === 'good' ? 5 : sector >= 12 ? 4 : 3);
+export const levelIn = (who, sector) => (who === 'good' ? 5 : sector >= 12 ? 4 : 3);
 /** Seeds whose surfaces at sectors 5 to 18 have a siege gun. */
 export const GROUNDS = Object.freeze({ desert: [1, 2, 3, 4, 6, 7], ice: [1, 2, 3, 4, 6, 7] });
 

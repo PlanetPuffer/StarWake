@@ -1594,14 +1594,15 @@ function debugGasGiant() {
   buildSector({ biome: GAS });
 }
 
-/** Debug: this sector's surface with a great walker on it, whatever its lot; with one there already, the next shape. A ground that has no beat for it gives way to a desert, then to ice. */
+/** Debug: this sector's surface with a mini-boss on it, whatever its lot: on an ocean the diving warship, else a great walker; with one there already, the next. A ground that has no beat for it gives way to a desert, then to ice. */
 function debugWalker() {
   if (!sim.player.alive) return;
-  const ids = Object.keys(WALKERS), walker = ids[(ids.indexOf(sim.walker?.id) + 1) % ids.length], here = behind().terrain?.plan.biome ?? 'rocky';
+  const ids = [...Object.keys(WALKERS), 'diver'], here = behind().terrain?.plan.biome ?? 'rocky';
+  const walker = sim.diver ? ids[0] : sim.walker ? ids[ids.indexOf(sim.walker.id) + 1] : here === 'ocean' ? 'diver' : ids[0];
   run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
-  for (const biome of [here, 'desert', 'ice']) {
+  for (const biome of walker === 'diver' ? ['ocean'] : [here, 'desert', 'ice']) {
     buildSector({ biome, walker });
-    if (sim.walker) return;
+    if (sim.walker ?? sim.diver) return;
   }
 }
 
