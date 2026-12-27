@@ -10,8 +10,9 @@ import { OWN_WALKER, WALKERS } from './walkerplan.js';
 export const WALKER_FROM = 5;    // the first sector (its place on the curve) with one…
 export const WALKER_ODDS = 0.5;  // …on this share of the surfaces that have no convoy
 const GROUNDS = new Set(['rocky', 'desert', 'ice']);
-/** The shapes the lot is drawn from: the gantry does not fight yet, and its share goes to the others evenly. */
-export const DRAWN = Object.freeze(['siege', 'keep']);
+/** The shapes the lot is drawn from on `biome`, in the order they are tried in. No gantry on ice: pale on snow it looks like a film's walker. Its share there goes to the others evenly. */
+export const drawnOn = (biome) => (biome === 'ice' ? ICY : DRAWN);
+const DRAWN = Object.freeze(['siege', 'gantry', 'keep']), ICY = Object.freeze(DRAWN.filter((id) => id !== 'gantry'));
 const OWN = 0.5;                  // a side's own walker comes in this share of its meetings, the others in the rest evenly
 
 export const BEAT = Object.freeze({ least: 500, most: 900, near: 600, far: 1200, targets: 450 }); // its length; how far it is from where you arrive; from every required target
@@ -31,13 +32,13 @@ export function hasWalker(seed, sector, biome) {
   return sector >= WALKER_FROM && GROUNDS.has(biome) && createRng(seed).fork('walker').chance(WALKER_ODDS);
 }
 
-/** The shapes to look for a beat for in turn on `seed`'s surface, `side`'s: the one its lot falls to, then the rest. */
-export function shapesFor(seed, side) {
-  const all = Object.keys(WALKERS), share = (id) => (id === OWN_WALKER[side] ? OWN : (1 - OWN) / (all.length - 1));
-  const lost = all.filter((id) => !DRAWN.includes(id)).reduce((sum, id) => sum + share(id), 0) / DRAWN.length;
-  let lot = createRng(seed).fork('walker shape').next(), first = DRAWN.at(-1);
-  for (const id of DRAWN) if ((lot -= share(id) + lost) < 0) { first = id; break; }
-  return [first, ...DRAWN.filter((id) => id !== first)];
+/** The shapes to look for a beat for in turn on `seed`'s surface of `biome`, `side`'s: the one its lot falls to, then the rest. */
+export function shapesFor(seed, side, biome) {
+  const drawn = drawnOn(biome), all = Object.keys(WALKERS), share = (id) => (id === OWN_WALKER[side] ? OWN : (1 - OWN) / (all.length - 1));
+  const lost = all.filter((id) => !drawn.includes(id)).reduce((sum, id) => sum + share(id), 0) / drawn.length;
+  let lot = createRng(seed).fork('walker shape').next(), first = drawn.at(-1);
+  for (const id of drawn) if ((lot -= share(id) + lost) < 0) { first = id; break; }
+  return [first, ...drawn.filter((id) => id !== first)];
 }
 
 /** Where on `beat` it is `along` it, into `out`: { x, z }. */
@@ -74,6 +75,15 @@ function beatFor(terrain, r, id, { start, targets, clear }) {
     let off = 0;
     for (let k = 0; k < 4; k++) if (Math.abs(terrain.heightAt(x + (k % 2 ? 0 : k - 1) * SIDE, z + (k % 2 ? k - 2 : 0) * SIDE) - y) > steep * SIDE) off++;
     if (off > 2) return false;
+    for (let k = 0; k < (plan.ways ?? 1); k++) if (!holds(x, z, k === 0 ? yaw : yaw + (k * Math.PI) / plan.ways)) return false;
+    for (let k = 0; barrel && k < SWEEP; k++) { // whichever way it turns there, room for its gun
+      const a = (k / SWEEP) * 2 * Math.PI;
+      if (terrain.heightAt(x + Math.sin(a) * barrel, z + Math.cos(a) * barrel) > g.pos[1] - 16 + barrel * Math.tan(LIFT)) return false;
+    }
+    return true;
+  };
+  /** Whether the ground there holds its feet, looking `yaw`. */
+  const holds = (x, z, yaw) => {
     placeGait(g, terrain.surfaceAt, x, z, yaw);
     let xx = 0, zz = 0, gx = 0, gz = 0;
     const L = plan.legs, n = g.legs.length;
@@ -83,10 +93,6 @@ function beatFor(terrain, r, id, { start, targets, clear }) {
     for (let i = 0; i < n; i++) {
       const { foot, hip, ankle } = g.legs[i];
       if (terrain.liquidAt(foot[0], foot[2]) || hypot3(ankle[0] - hip[0], ankle[1] - hip[1], ankle[2] - hip[2]) > LONG * (L.thigh + L.shin)) return false;
-    }
-    for (let k = 0; barrel && k < SWEEP; k++) { // whichever way it turns there, room for its gun
-      const a = (k / SWEEP) * 2 * Math.PI;
-      if (terrain.heightAt(x + Math.sin(a) * barrel, z + Math.cos(a) * barrel) > g.pos[1] - 16 + barrel * Math.tan(LIFT)) return false;
     }
     return true;
   };

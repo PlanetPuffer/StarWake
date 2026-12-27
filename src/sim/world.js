@@ -2552,7 +2552,7 @@ export function createSim({
     if (!asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
     const targets = sim.enemies.filter((e) => e.required).map((e) => e.flight.position);
     const side = raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue';
-    const beat = planBeat(terrain, seed, asked ? [asked] : shapesFor(seed, side), { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
+    const beat = planBeat(terrain, seed, asked ? [asked] : shapesFor(seed, side, surface.biome), { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
     if (!beat) return;
     for (const p of beat.places) sim.clearings.push({ x: p.x, z: p.z, r: WALKER_CLEAR, tall: true });
     const still = new Vector3();

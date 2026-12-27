@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { DRAWN, shapesFor } from '../src/gen/walkerpath.js';
 import { WALKERS, legsBeside, planWalker } from '../src/gen/walkerplan.js';
 import { closedBy, hurtable } from '../src/sim/targeting.js';
 import { ATTACKS as ALL } from '../src/sim/walkerattacks.js';
@@ -297,17 +296,4 @@ test('at its work it fires over the horizon and never at you', () => {
   assert.equal(sim.walker.mode, 'work');
   assert.ok(told(events, 'horizon').length >= 2);
   assert.equal(sim.ordnance.activeCount + sim.projectiles.activeCount, 0);
-});
-
-test('which one comes: a side\'s own in half its meetings, the gantry\'s share to the others evenly while it does not fight, the Keep last of those tried', () => {
-  assert.deepEqual([...DRAWN], ['siege', 'keep']);
-  for (const [side, siege] of [['hegemony', 0.625], ['compact', 0.5], ['rogue', 0.375]]) {
-    let n = 0;
-    for (let seed = 1; seed <= 2000; seed++) {
-      const order = shapesFor(seed, side);
-      assert.equal(new Set(order).size, 2);
-      if (order[0] === 'siege') n++;
-    }
-    assert.ok(Math.abs(n / 2000 - siege) < 0.035, `${side}: the siege gun in ${n / 20}%`);
-  }
 });

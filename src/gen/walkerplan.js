@@ -13,7 +13,7 @@ const box = (center, half, yaw = 0) => ({ type: 'box', center, half, yaw });
 /** A cylinder standing on end. */
 const drum = (center, radius, half) => ({ type: 'cylinder', center, radius, half, upright: true });
 
-const KNEE_HULL = 160, CORE_HULL = 720, GUN_HULL = 60, BEAM_HULL = 90;
+const KNEE_HULL = 160, CORE_HULL = 720, GUN_HULL = 60;
 export const KNEES_TO_OPEN = 3; // this many knees gone, and the house over its core falls open
 
 /**
@@ -24,7 +24,7 @@ export const KNEES_TO_OPEN = 3; // this many knees gone, and the house over its 
  * - `gait`: `stride` a foot's step, `swing` the share of it that foot is in the air, `order` when each goes, `lift` how high, `rise` how fast the body rides up where the ground does.
  * - `stand` the body's middle over its feet; `low` on its knees; `wreck` dead; `belly` how far under its middle it reaches,
  *   `girth` how far out; `fall` how it lies dead (radians). `slope`: the steepest ground it walks on (degrees), `rides` how
- *   much higher than it stands it may have to ride on its beat, for the ground under a hip (walkergait.js).
+ *   much higher than it stands it may have to ride on its beat, for the ground under a hip (walkergait.js); `ways` how many ways round, over half a turn, its ground is tried: its feet are no ring, and stand elsewhere as it turns.
  * - `guns`: `at` the pivot, `mouths` from there with the gun level and ahead, `rest` the way it looks at rest, `arc` how far
  *   either side of that it turns, `dip` and `lift` how far down and up (radians). `dial`: the name render/walker.js moves it by.
  *   `hull`: it can be shot out, `size` round. `rail`: how far either way it slides along x. `under`: it hangs under its own bridge, and lifts no more than that along it (`liftOf`).
@@ -65,11 +65,11 @@ export const WALKERS = deepFreeze({
   },
   gantry: {
     id: 'gantry', name: 'Gantry', side: 'compact',
-    turns: [20, 11], far: null, stand: 116, low: 45, wreck: 17, belly: 14, girth: 56, slope: 15, rides: 20, fall: { pitch: 0.05, roll: -0.2 },
+    turns: [20, 11], far: null, stand: 116, low: 45, wreck: 17, belly: 14, girth: 56, slope: 15, rides: 10, ways: 8, fall: { pitch: 0.05, roll: -0.2 },
     legs: { hips: [[64, -4, -16], [-64, -4, -16], [64, -4, 16], [-64, -4, 16]], feet: [[86, -50], [-86, -50], [86, 50], [-86, 50]], thigh: 60, shin: 102, strut: 6, sole: 8, reach: 19, bulk: 1.15, knee: 11, tight: 2.3 },
-    gait: { stride: 38, swing: 0.22, order: [0, 0.5, 0.75, 0.25], lift: 14, rise: 14 },
+    gait: { stride: 38, swing: 0.22, order: [0, 0.5, 0.75, 0.25], lift: 14, rise: 22 },
     guns: [
-      { name: 'beam', kind: 'beam', at: [0, -29, 0], mouths: [[0, 0, -76]], rest: 0, arc: Math.PI, dip: 0.5, lift: 0.5, under: 0.1, rail: 30, hull: BEAM_HULL, size: 14 },
+      { name: 'beam', kind: 'beam', at: [0, -29, 0], mouths: [[0, 0, -76]], rest: 0, arc: Math.PI, dip: 0.5, lift: 0.5, under: 0.1, rail: 30, hull: GUN_HULL, size: 14 },
       ...[1, -1].map((s, i) => ({ name: `turret-${i + 1}`, kind: 'turret', at: [s * 63, 21, 0], mouths: [[-2.9, 5, -28], [2.9, 5, -28]], rest: -s * 0.6, arc: Math.PI, dip: 0.25, lift: 1.3, hull: GUN_HULL, size: 13 })),
     ],
     rockets: Array.from({ length: 10 }, (_, i) => [(i % 5) * 7.6 - 15.2, i < 5 ? 5.2 : -1.8, -15]),

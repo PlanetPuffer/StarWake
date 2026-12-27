@@ -12,7 +12,7 @@ const DEG = Math.PI / 180;
 const SWINGS = 2.6;    // its beam gun is laid this fast (radians a second)…
 const SLIDES = 2;      // …and runs along its rail this fast (halves of it a second)
 const HIGHER = 0.05, UNDER = 0.07; // its missiles begin this much over what its beam lifts to, and from far off this much under it
-const STEEP = 0.75;    // with its beam gone they are for whoever is seen this steeply over it (radians)
+const ROUND = 250, STEEP = 0.75; // with its beam gone they are for whoever is this far off, or seen this steeply over it (radians)
 const FEELS = 24;      // the beam feels for the ground this often along it
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -58,7 +58,7 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
 
   MAY.sweep = (f) => armed() && off(f) <= table.sweep.to && above(f) <= HIGHER && !hidden(pivot, f.position);
   // Whoever its beam does not get to; and with that gone, whoever its turrets do not.
-  MAY.missiles = (f) => off(f) <= table.missiles.to && (armed() ? above(f) >= (off(f) > table.missiles.beyond ? -UNDER : HIGHER) || hidden(pivot, f.position) : off(f) > table.missiles.beyond || steep(f) >= STEEP || bears(round(f)) === 0);
+  MAY.missiles = (f) => off(f) <= table.missiles.to && (armed() ? above(f) >= (off(f) > table.missiles.beyond ? -UNDER : HIGHER) || hidden(pivot, f.position) : off(f) > ROUND || steep(f) >= STEEP || bears(round(f)) === 0);
   MAY.curtain = (f) => under(f, table.curtain.near);
   MAY.rockets = (f) => off(f) <= table.rockets.to && Math.abs(round(f)) <= table.rockets.ahead && steep(f) <= table.rockets.ahead;
 

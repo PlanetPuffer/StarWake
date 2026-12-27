@@ -1,0 +1,143 @@
+// The gantry's fight (src/sim/walkergantry.js): its sweep, which is climbed over or dived under, its curtain, its rockets, and what its beam gun
+// and its turrets shot out are worth. What it shares with the others: walkerfight.test.js. How hard it is: walkergantrybalance.test.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { drawnOn, shapesFor } from '../src/gen/walkerpath.js';
+import { WALKERS, legsBeside } from '../src/gen/walkerplan.js';
+import { hurtable } from '../src/sim/targeting.js';
+import { ATTACKS as ALL } from '../src/sim/walkerattacks.js';
+import { DT } from './simkit.js';
+import { by, far, ground, hold, strike, told } from './walkerkit.js';
+
+const ATTACKS = ALL.gantry, UP = new Vector3(0, 1, 0);
+const gantry = (over) => ground({ walker: 'gantry', seed: 2, ...over });
+const alone = (sim, ...names) => { const { lit } = sim.walker.attacks, { table } = sim.walker.attacks; return Object.keys(table).filter((k) => !names.includes(k) && lit[k] >= 0); };
+/** Its part `ship` gone. */
+const gone = (sim, ship) => { sim.walker.down(Object.assign(ship, { alive: false }), 'player'); };
+/** Every sweep of its in `seconds`, you at `at(t)`, `dodge(since)` further once one's line has stopped so long: `{ met, way }`. */
+function sweeps(sim, seconds, at, dodge = () => null) {
+  const all = [], w = sim.walker, off = new Vector3();
+  let since = -1, last = null;
+  hold(sim, seconds, (t) => at(t).clone().add(since >= 0 ? dodge(since) ?? off : off), () => {
+    const { sweep, lines } = w.attacks;
+    if (lines[0]?.stopped || sweep) since = since < 0 ? 0 : since + DT; else since = -1;
+    if (sweep && sweep !== last) all.push(last = sweep);
+  });
+  return all.filter((s) => s !== w.attacks.sweep).map((s) => ({ met: s.met.includes(sim.player.id), way: s.way, second: s.second }));
+}
+
+test('its beam sweeps across your path as high as you: level you are struck however you go sideways, over it or under it you are not', () => {
+  const place = (sim) => by(sim, 420, 0.2, 150), run = (at, dodge) => { const sim = gantry(); sim.walker.takes(sim.walker.core, 'player'); const start = place(sim); return sweeps(sim, 40, (t) => at(start, t), dodge); };
+  const across = new Vector3(1, 0, 0);
+  const share = (all) => all.filter((s) => s.met).length / all.length;
+  const still = run((p) => p), aside = run((p) => p, (s) => across.clone().multiplyScalar(60 * s)), over = run((p) => p, (s) => UP.clone().multiplyScalar(50 * s)), under = run((p) => p, (s) => UP.clone().multiplyScalar(-50 * s));
+  assert.ok(still.length >= 5, `${still.length} sweeps`);
+  assert.equal(share(still), 1);
+  assert.equal(share(aside), 1, 'no going sideways takes you out of it');
+  assert.equal(share(over), 0);
+  assert.equal(share(under), 0);
+  assert.ok(new Set(still.map((s) => s.way)).size === 2, 'now one way, now the other');
+});
+
+test('its line stands to one side of you, follows you, and has stopped before the beam comes', () => {
+  const sim = gantry(), { walker: w } = sim, at = by(sim, 420, 0, 150);
+  w.takes(w.core, 'player');
+  let stood = null, beam = null, stopped = 0;
+  hold(sim, 20, () => at, () => {
+    const [l] = w.attacks.lines;
+    if (l?.stopped) { stopped += DT; stood ??= l.to.clone().sub(l.from).normalize(); }
+    if (w.attacks.sweep && !beam) beam = w.attacks.sweep.to.clone().sub(w.attacks.sweep.from).normalize();
+    return beam !== null;
+  });
+  assert.ok(Math.abs(stopped - ATTACKS.sweep.hold) < 0.1, `${stopped}`);
+  assert.ok(stood.angleTo(beam) < 0.06, 'it comes from where the line stood');
+  const you = at.clone().sub(w.body.flight.position).setY(0).normalize();
+  assert.ok(Math.abs(stood.clone().setY(0).normalize().angleTo(you) - ATTACKS.sweep.arc / 2) < 0.15);
+});
+
+test('with a knee gone it comes back the other way, after its line; whole it does not', () => {
+  const run = (knees) => { const sim = gantry(), at = by(sim, 420, 0, 150); for (let k = 0; k < knees; k++) gone(sim, sim.walker.knees[k]); sim.walker.takes(sim.walker.core, 'player'); return sweeps(sim, 30, () => at); };
+  assert.ok(run(0).every((s) => !s.second));
+  const hurt = run(1);
+  assert.ok(hurt.length >= 6);
+  hurt.slice(0, -1).forEach((s, i) => { if (!s.second) { assert.ok(hurt[i + 1].second); assert.equal(hurt[i + 1].way, -s.way); } });
+});
+
+test('its beam gun can be shot out: no more sweeps, half of both knees of the end it stands at, and its hatches for whoever is far off', () => {
+  const sim = gantry(), { walker: w } = sim, at = far(sim), beam = w.guns[0], whole = w.knees[0].dmg.hullMax;
+  w.takes(w.core, 'player');
+  hold(sim, 60, () => by(sim, 420, 0, 150), () => w.attacks.sweep !== null);
+  assert.ok(w.attacks.sweep && Math.abs(w.aim[0].run) > 0.5);
+  assert.ok(hurtable(sim, beam));
+  const end = legsBeside(WALKERS.gantry, 0, w.aim[0].run), score = sim.score;
+  gone(sim, beam);
+  assert.deepEqual(w.knees.map((k) => Math.round((100 * k.dmg.hull) / whole)), w.knees.map((_, i) => (end.includes(i) ? 50 : 100)));
+  assert.equal(WALKERS.gantry.legs.hips[end[0]][0], WALKERS.gantry.legs.hips[end[1]][0], 'both of one end');
+  assert.equal(sim.score, score, 'nothing for the gun');
+  const after = hold(sim, 40, at);
+  assert.ok(w.attacks.sweep === null && w.attacks.lines.length === 0);
+  assert.equal(told(after, 'sweep').length, 0);
+  assert.ok(told(after, 'missiles').length >= 3);
+  gone(sim, w.guns[1 + (WALKERS.gantry.legs.hips[end[0]][0] < 0 ? 1 : 0)]);
+  assert.equal(w.gait.broken, 2, 'and the turret over them brings that end down');
+});
+
+test('it needs none of that: three knees open it, and its turrets gone it has no bursts', () => {
+  const sim = gantry(), { walker: w } = sim;
+  for (const k of [0, 1, 2]) gone(sim, w.knees[k]);
+  assert.ok(w.open && w.guns.every((g) => g.alive));
+  const bare = gantry(), at = by(bare, 300, 0, 150);
+  gone(bare, bare.walker.guns[1]); gone(bare, bare.walker.guns[2]);
+  bare.walker.takes(bare.walker.core, 'player');
+  assert.equal(told(hold(bare, 20, () => at), 'guns').length, 0);
+});
+
+test('its curtain falls on whoever is under its belly, and on nobody beside it', () => {
+  const poured = (out) => {
+    const sim = gantry(), { walker: w } = sim;
+    w.takes(w.core, 'player');
+    let struck = false, fell = 0;
+    hold(sim, 30, () => by(sim, out, 0, 45), (now) => { fell += told(now, 'poured').length; if (w.attacks.curtain?.met.includes(sim.player.id)) struck = true; });
+    return { struck, fell };
+  };
+  assert.deepEqual([poured(0).struck, poured(60).struck], [true, false]);
+  assert.ok(poured(60).fell > 0, 'it shuts the way in, too');
+  assert.equal(poured(250).fell, 0);
+});
+
+test('its rockets are for whoever is before it: across their path they pass you, and behind it there are none', () => {
+  const sent = (round) => { const sim = gantry(), { walker: w } = sim, yaw = w.gait.yaw; w.takes(w.core, 'player'); return told(hold(sim, 12, () => { w.gait.yaw = yaw; return by(sim, 300, round, 130); }), 'fired').filter((e) => e.gun === 'rockets').length; };
+  assert.ok(sent(0) >= 10);
+  assert.equal(sent(Math.PI), 0);
+});
+
+test('its missiles are for whoever its beam does not get to', () => {
+  const sim = gantry(), { walker: w } = sim, events = (at) => { const now = hold(sim, 20, at); return [told(now, 'sweep').length > 0, told(now, 'missiles').length > 0]; };
+  w.takes(w.core, 'player');
+  assert.deepEqual(events(() => by(sim, 600, 0, 150)), [true, false]);
+  hold(sim, 8, () => by(sim, 300, 0, 600));
+  assert.deepEqual(events(() => by(sim, 300, 0, 600)), [false, true]);
+});
+
+test('calm again, or dead, nothing of its is left burning', () => {
+  const sim = gantry(), { walker: w } = sim;
+  w.takes(w.core, 'player');
+  hold(sim, 60, () => by(sim, 420, 0, 150), () => w.attacks.sweep !== null);
+  w.attacks.end();
+  assert.ok(w.attacks.sweep === null && w.attacks.curtain === null && w.attacks.lines.length === 0 && alone(sim).length === 0);
+});
+
+test('which one comes: a side\'s own in half its meetings, the others a quarter each; on ice never a gantry, its share the others\' evenly', () => {
+  assert.deepEqual([...drawnOn('ice')], ['siege', 'keep']);
+  const want = { desert: { hegemony: [0.5, 0.25, 0.25], compact: [0.25, 0.5, 0.25], rogue: [0.25, 0.25, 0.5] }, ice: { hegemony: [0.625, 0, 0.375], compact: [0.5, 0, 0.5], rogue: [0.375, 0, 0.625] } };
+  for (const [biome, sides] of Object.entries(want)) for (const [side, shares] of Object.entries(sides)) {
+    const n = { siege: 0, gantry: 0, keep: 0 };
+    for (let seed = 1; seed <= 2000; seed++) {
+      const order = shapesFor(seed, side, biome);
+      assert.equal(new Set(order).size, drawnOn(biome).length);
+      n[order[0]]++;
+    }
+    Object.values(n).forEach((k, i) => assert.ok(Math.abs(k / 2000 - shares[i]) < 0.035, `${side} on ${biome}: ${JSON.stringify(n)}`));
+  }
+});
