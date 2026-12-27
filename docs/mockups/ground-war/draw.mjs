@@ -19,11 +19,14 @@ const SHEETS = {
     ['The command crawler, its flares and its guard', 560, ['crawler', '']],
     [null, 340, ['compact crawler', "The Compact's crawler"], ['cairn', 'Your own at Cairn']],
   ],
+  refs: [['refs', 420, ['ref compact tank', ''], ['ref compact stalker', ''], ['ref compact lander', '']]],
+  pick: [['crawler', 460, ['pale crawler', ''], ['pale crawler, over', '']], ['mounts', 320, ...['cannon', 'rack', 'wall'].map((w) => [`pale A ${w}, seat`, ''])]],
+  rough: ['A', 'B', 'C'].map((id) => [`${id}`, 250, ...['cannon, seat', 'heavy, seat', 'cannon, over', 'heavy, side'].map((s) => [`pale ${id} ${s}`, ''])]),
 };
 const GROUND = { yard: 'ice' };
 const here = dirname(fileURLToPath(import.meta.url)), [out, which = 'front,vehicles'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const studio = await openStudio(join(here, 'design.js'), { size: [1280, 720], ratio: 2, extra: join(here, 'page.js') });
+const studio = await openStudio(join(here, 'units.js'), { size: [1280, 720], ratio: 2, extra: join(here, 'units-page.js') });
 let on = null;
 const picture = async (name, size) => {
   const ground = GROUND[name] ?? 'desert';

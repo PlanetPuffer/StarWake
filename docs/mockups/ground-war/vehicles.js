@@ -10,7 +10,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
 /** The game's own tank less its turret: the light hull and its ring. A turret is what turns about its foot (`turnsAt`). */
 const bare = (side) => (k) => { const { turnsAt: z } = ATTACKERS[`${side} tank`]; ATTACKERS[`${side} tank`].draw({ ...k, move: (at, ...rest) => (at[0] === 0 && near(at[2], z) ? -1 : k.move(at, ...rest)) }); };
 /** Only the turret of the game's `side kind`, to stand on something else. */
-function turretOf(side, kind, k) {
+export function turretOf(side, kind, k) {
   const { turnsAt: z, draw } = ATTACKERS[`${side} ${kind}`], w = { ...k };
   let live = false;
   for (const [name, f] of Object.entries(k)) if (typeof f === 'function') w[name] = (...a) => (live ? f(...a) : ['turned', 'place', 'detail', 'load', 'ride'].includes(name) ? a.at(-1)?.() : undefined);
@@ -200,14 +200,14 @@ export function hexPlate(k, at, [pitch, yaw], r = 3.6) {
 
 // ---------- the command crawlers ----------
 /** A ring of light on four spokes about the upright at z, for the masts. */
-function halo(b, z, y, r, wide = 0.9) {
+export function halo(b, z, y, r, wide = 0.9) {
   const { drum, stick } = b;
   drum([0, 0], [[y, r - wide, r - wide, 'lamp'], [y, r, r, 'lamp'], [y + 0.8, r, r, 'lamp'], [y + 0.8, r - wide, r - wide, 'lamp'], [y, r - wide, r - wide, 'lamp']], { seg: 24, both: false, stand: [0, z] });
   drum([0, 0], [[y - 0.3, r - 0.1, r - 0.1, 'dark'], [y - 0.3, r + 0.4, r + 0.4, 'dark'], [y + 1.1, r + 0.4, r + 0.4, 'dark'], [y + 1.1, r - 0.1, r - 0.1, 'dark'], [y - 0.3, r - 0.1, r - 0.1, 'dark']], { seg: 24, both: false, stand: [0, z] });
   for (let i = 0; i < 4; i++) { const a = (i / 4 + 0.125) * TAU; stick([0, y - 1.4, z], [Math.sin(a) * (r - 0.3), y + 0.3, z + Math.cos(a) * (r - 0.3)], 0.24, 'metal'); }
 }
 /** A flare rack on each flank at (x, y, z), six tubes leaning out: a part of its own, to be shot off. */
-function flares(b, [x, y, z], u = 1) {
+export function flares(b, [x, y, z], u = 1) {
   const { box, rod } = b;
   box([1.9 * u, 1.5 * u, 6 * u], [x, y, z], { rot: [0, 0, 0.5], cut: 0.3 * u, paint: 'dark', both: true }); box([1.4 * u, 0.5 * u, 6.4 * u], [x - 0.5 * u, y + 0.8 * u, z], { rot: [0, 0, 0.5], cut: 0.14 * u, paint: 'accent', both: true });
   for (let i = 0; i < 6; i++) { const q = z + (i - 2.5) * 0.95 * u; rod([x + 0.2 * u, y - 0.1 * u, q], [x + 1.7 * u, y + 0.8 * u, q], 0.36 * u, { both: true, seg: 8, paint: 'metal' }); rod([x + 1.6 * u, y + 0.74 * u, q], [x + 1.8 * u, y + 0.86 * u, q], 0.24 * u, { both: true, seg: 8, paint: 'lamp' }); }
