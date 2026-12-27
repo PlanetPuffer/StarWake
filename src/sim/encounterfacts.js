@@ -22,7 +22,6 @@ import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, ac
 import { ACE_DODGE } from './pilots.js';
 import { POINTS, rockHp, targetKinds } from './world.js';
 import { bossPay, capitalPay } from './bosspay.js';
-import { CLING } from './cloud.js';
 import { SEAL_TIME } from './staying.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
@@ -59,7 +58,6 @@ export function shareWords(x) {
   return words[x];
 }
 
-const COIL_PASS = shareWords(ROLE_STATS.coil.relay);
 
 /** The creatures that come with the Bloom's raider groups (see run.js planWaves), each from its first sector. */
 const WITH_RAIDERS = Object.freeze({ skimmer: BORDER_FROM, rider: RIDER_FROM });
@@ -283,10 +281,13 @@ const ENTRIES = {
     name: 'Arsenal', description: 'A stolen missile ship, with three frames of launch doors down each side, that passes you side-on like a warship. Five twin turrets fire at you as it goes, hardest between its waves of missiles. Off its bow, it fires rockets down a red lane. It steams past and comes about to show its other side, and its missiles hunt you from either. Hurt, it sends slow torpedoes. Nearly broken, what doors it has left jam open.',
     tip: 'Its hull is armoured while a frame of launch doors stands, and a frame can be hurt only while it is open. Its turrets can be broken at any time. A frame blown with missiles still in it tears far more off than an empty one. Boost across a wave, or shoot or flare it. Shoot a torpedo while it is still by the ship: it goes off in its own hull. Leave the red lane before the rockets come.',
   },
-  leviathan: {
-    name: 'Leviathan', description: `A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it. It charges where you are going, and close by it stops, draws itself up with its jaws alight, then lunges down one straight line. It spits four big globs of acid that burst across your path, and trails acid behind its head. The acid clings: it burns on for ${CLING.time} seconds once you are out, and your shield does not refill while it does. Its body hurts to fly into. With its nodes gone it is in a frenzy and lunges twice in a row. Nearly broken, it coils round you between charges.`,
-    tip: `Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes ${COIL_PASS} to the head. When it stops and its jaws light, turn square across its line and boost: it cannot turn with you. Save boost for that. Turn off the path of its globs, or shoot them far off, and stay out of its wake. Each node broken quickens it. When it starts to coil, break away early.`,
+  devilfish: {
+    name: 'Devilfish', description: "A great horned ray of the Bloom's that wheels round you and never stops: over your back, down and about, back beneath you and out again. Guns line the front of its wings, its horns shut on what it passes, and the eye at the end of its tail burns whoever sits behind it. Hurt, it comes up from under you and draws fire round you, and it rolls on its side to shut the whole of itself on you.",
+    tip: 'Its hull can be hurt from first to last, and nothing of it has to go first. Every attack shows on its body before it comes, and none needs your boost to get out of. Its two horns, its outer wings and its tail can each be shot off, and take their attacks with them. After its great move its joints stand open: hit it then.',
   },
+  rayhorn: { name: 'Horn', description: "One of a Devilfish's two." },
+  raywing: { name: 'Outer wing', description: "One of a Devilfish's two, four guns along the front of it. Without it, it turns wide that way." },
+  raytail: { name: 'Tail', description: "A Devilfish's, with an eye at the end of it." },
   stormfort: {
     name: 'Storm Fort', description: "A station that holds its ground: a ring that is a dynamo, three bridges, and a keep in its middle. Its spear guns fire darts on wires that shock you while one is in you. Its coils lay gas after you and send lightning down it, and let go slow balls of lightning. Hurt, it sends out rods that stand a live wall across your way. Nearly broken, its ring spins up and flings a surge out level with it. A bubble round it weakens what is fired from outside.",
     tip: "Its hull can be hurt from anywhere, through the bubble too, and each great coil lost weakens the bubble; the sixth bursts it. Move off the gas once it holds still. Pull a wire till it snaps, or shoot its gun. Go round a wall, or shoot a rod: all beyond it goes dead. Go over or under the surge. Under the bubble your fire does its full damage. The lane between ring and keep can be flown too, but arcs cross it, and if you stay under the bubble long a pulse throws you out: boost clear as the keep's coils light up, or let it.",
@@ -405,10 +406,8 @@ const ENTRIES = {
   rockets: { name: 'Rocket box', description: "One of two in an Arsenal's bow, a cheek each." },
   bridge: { name: 'Bridge', description: 'The glass of its bridge, bare once the last shutters drop. It never breaks: what you land on it hurts the hull half as much again.' },
   core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
-  coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },
   walkerknee: { name: 'Knee', description: `A joint of its legs, with a lit lamp. Any ${countWords(KNEES_TO_OPEN)} gone, in any order, bring it down and open its core. Each one gone, its attacks come closer together.` },
   walkergun: { name: 'Gun', description: `One of the Keep's five. Where none of them points, its flak and its missiles cannot find you either, until it has slowly turned. Shot out, a gun goes up with its shells and breaks half of each knee beside it: two side by side bring down the leg between. It pays nothing itself, and leaves a gap when all of them swing round.` },
-  node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },
 };
 
 /** An encounter's (or a part's) name alone, for a line drawn every frame: none of encounterFacts' work. */

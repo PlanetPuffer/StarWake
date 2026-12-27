@@ -4,10 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BOSS_PHASES } from '../src/sim/boss.js';
-import { CLING, GLOB_PUFF, LOB_PUFF } from '../src/sim/cloud.js';
+import { CLING, LOB_PUFF } from '../src/sim/cloud.js';
 import { ACID_FIRST, ACID_TELL, GLOB, JETS, MOST_GLOBS, mawLit, openIn, takes } from '../src/sim/ovarchfight.js';
+import { CLOUD_DPS } from '../src/sim/world.js';
 import { bossSim } from './bossquarrykit.js';
-import { DT, arena, controls, landed } from './simkit.js';
+import { DT, arena, controls, landed, shoot } from './simkit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
 
@@ -90,7 +91,7 @@ test('each shape sends its globs, each marked where it will burst, and bursts th
 });
 
 test('a lone glob leaves seven small puffs, a glob of a shape one, and it drains by the damage scale', () => {
-  for (const [name, puffs, size] of [['single', 7, LOB_PUFF], ['fan', 5, GLOB_PUFF]]) {
+  for (const [name, puffs, size] of [['single', 7, LOB_PUFF], ['fan', 5, GLOB.puff]]) {
     const { sim, boss } = acidArena();
     sim.player.flight.position.set(0, -400, 0);
     spit(sim, boss, name);
@@ -212,4 +213,46 @@ test('its acid lying about hurts a wingman in it', () => {
     sim.step(DT, controls(sim));
   }
   assert.ok(health() < had);
+});
+
+test('acid clings for 3 s once you are out of it, burning on at a third of the rate, and your shield does not start refilling while it does', () => {
+  assert.deepEqual([CLING.time, CLING.share], [3, 1 / 3]);
+  const { sim, boss } = acidArena();
+  boss.ai.next = Infinity;
+  sim.invincible = false;
+  const p = sim.player, rate = CLOUD_DPS * sim.difficulty.damage;
+  Object.assign(p.dmg, { shieldMax: 1000, shield: 500 });
+  sim.cloud.lay(p.flight.position, LOB_PUFF);
+  sim.step(DT, controls(sim));
+  assert.ok(Math.abs(500 - p.dmg.shield - rate * DT) < 1e-9, 'in it, its rate');
+  assert.equal(sim.drainEvents().filter((e) => e.type === 'playerHit').length, 0, 'no hit: acid');
+  sim.cloud.clear();
+  let clung = 0, at = 0;
+  for (let i = 1; i <= 8 / DT; i++) {
+    p.flight.position.set(0, 0, 900);
+    const was = p.dmg.shield;
+    sim.step(DT, controls(sim));
+    if (p.dmg.shield < was) { clung++; assert.ok(Math.abs(was - p.dmg.shield - (rate * DT) / 3) < 1e-9, 'a third of it'); }
+    if (p.dmg.shield > was && at === 0) at = i * DT;
+  }
+  assert.ok(Math.abs(clung * DT - CLING.time) < 2 * DT, `clung for ${(clung * DT).toFixed(2)} s`);
+  assert.ok(Math.abs(at - CLING.time - p.dmg.regenDelay) < 3 * DT, `the refill began ${at.toFixed(2)} s after leaving it`);
+});
+
+test("a shed's fresh skin takes the acid off you, and the boss's end does", () => {
+  const { sim, boss } = acidArena(), p = sim.player;
+  boss.ai.next = Infinity;
+  p.acid = CLING.time;
+  p.ability = { id: 'shed', active: 0 };
+  sim.step(DT, controls(sim));
+  assert.ok(p.acid > 0);
+  p.ability.active = 1;
+  sim.step(DT, controls(sim));
+  assert.equal(p.acid, 0);
+  Object.assign(p, { acid: CLING.time, ability: null });
+  for (const e of [...boss.parts, boss]) e.dmg.hull = 0.001;
+  shoot(sim, boss.flight.position.clone().add(new Vector3(0, 200, 0)), boss.flight.position, { damage: 1000 });
+  for (let i = 0; i < 60 && boss.alive; i++) sim.step(DT, controls(sim));
+  assert.equal(boss.alive, false);
+  assert.equal(p.acid, 0);
 });

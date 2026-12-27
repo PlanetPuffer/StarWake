@@ -27,7 +27,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 /** The sector its boss is fought in: late enough for every boss and a full mix of adds. */
 export const BENCH_SECTOR = 12;
 /** The bosses today's sectors can end in. */
-export const BENCH_BOSSES = Object.freeze(['carrier', 'dreadnought', 'leviathan', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']);
+export const BENCH_BOSSES = Object.freeze(['carrier', 'dreadnought', 'devilfish', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']);
 /**
  * The busiest boss sector by its step time (bench/step.mjs), when the budgets were set against it: the prism's. They are
  * held against that fight still, its lance up: see yardstick.

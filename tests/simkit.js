@@ -158,3 +158,15 @@ export function openDoors(boss) {
   if (boss.role === 'organ') boss.ai.bay.open = 1;
   return boss;
 }
+
+/** A Carrier come to its last stage and held still, its bridge bare: a part that never breaks and passes what it takes to the hull. `struck(damage)`: that much hull and shield a kinetic missile's worth on the bridge costs it. */
+export function bareBridge(sim) {
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), 'carrier')), bridge = boss.parts.find((p) => p.role === 'bridge');
+  for (const p of boss.parts) if (p !== bridge) p.alive = false;
+  boss.dmg.hull = 0.25 * boss.dmg.hullMax;
+  boss.stun = 1e6;
+  sim.updateBossPhase();
+  sim.step(DT, controls(sim));
+  const at = new Vector3().addScaledVector(bridge.hull ? bridge.hull.min.clone().add(bridge.hull.max).multiplyScalar(0.5) : new Vector3(), 1).applyQuaternion(bridge.flight.quaternion).add(bridge.flight.position);
+  return { boss, bridge, at, up: bridge.mount.up };
+}

@@ -1,5 +1,5 @@
 // Preallocated pool for the heavier things secondaries fire: homing missiles, flak
-// shells, smoke bombs, spore pods, mines, an ovarch's eggs, a leviathan's acid globs (flying straight) and an Ironmaw's thrown blades. Slots are reused; nothing is
+// shells, smoke bombs, spore pods, mines, an ovarch's eggs and its acid globs, and an Ironmaw's thrown blades. Slots are reused; nothing is
 // allocated per shot or per step. The pool only moves them (homing, a mine's chase, drag, arming, burning out); the
 // world does fusing and damage.
 import { Vector3 } from 'three';
@@ -49,7 +49,7 @@ export function createOrdnance(max = 160) {
     reach: 0, accel: 0, chase: 0, // what a mine hunts by, `speed` its most and its target whom it is after (see minehunt.js); 0: it lies still
     wall: false,  // one of a flak battery's ten, its burst drawn fainter
     quiet: false, // one of several shells fired as one, of which only the first is heard (a flak battery's)
-    puff: 0, // a leviathan's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
+    puff: 0, // an ovarch's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
     fall: 0, for: null, // a smoke bomb's: how hard it falls (units a second, each second), and whose it is (see smoke.js send)
     soft: false, // a shell that a shot brings down (a siege gun's: see vehicles.js)
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)

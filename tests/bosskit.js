@@ -39,7 +39,7 @@ export function samples(p, n = 5) {
  * An aim-and-fire pilot: at the nearest enemy, or in the boss stage at the boss's first standing guard, then its hull.
  * With a `close`, it flies off when that near what it fights, to come round again, so it never sits against a boss
  * that holds still (the ovarch). With `lead`, it aims at where its bolts will meet what it fights, as a player on the
- * lead marker does, so it hits a boss part that sweeps round it (the leviathan's coil).
+ * lead marker does, so it hits a boss part that sweeps round it (a Devilfish's tail).
  */
 export function pilot(sim, { close = 0, lead = false } = {}) {
   const p = sim.player.flight;
