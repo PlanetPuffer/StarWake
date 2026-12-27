@@ -295,6 +295,9 @@ test('the glows are drawn by night only; none in a fight, and on Low nothing is 
   assert.deepEqual(drawn({ ...BASE_STATES.full, fight: true }, 'high', 1), []);
   drawn(BASE_STATES.broken, 'high', 0);
   assert.notEqual(movers.geometry, geometry, 'not made again though it was broken');
+  const { geometry: small } = movers;
+  drawn({ ...BASE_STATES.broken, store: [{ id: 'flak', level: 3 }] }, 'high', 0);
+  assert.notEqual(movers.geometry, small, 'not made again though the store, and so the town, has grown');
   life.rest();
 });
 
