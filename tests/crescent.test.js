@@ -334,7 +334,7 @@ test('the comms say it has come, and only the first raider out', () => {
 test('its wave gives up the lead and the ships an incursion with no boss ends on besides: no more fly in it than in the same wave of a boss sector', () => {
   const territory = { kind: 'rival', sides: ['bloom'] }, count = (groups) => groups.reduce((n, g) => n + g.count, 0);
   for (const s of [CRESCENT_FROM, 7, 12]) for (let seed = 1; seed <= 12; seed++) {
-    const plan = (over) => planWaves(createRng(seed), s, null, { eliteRng: createRng(seed).fork('elites'), territory, mix: SOLO, you: 'compact', ...over });
+    const plan = (over) => planWaves(createRng(seed), s, null, { eliteRng: createRng(seed).fork('elites'), territory, mix: SOLO, you: 'compact', sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), ...over });
     const last = waveCount(s) - 1, its = plan({ finale: true, crescent: true })[last];
     assert.equal(count(its), count(plan({})[last]));
     assert.ok(its.every((g) => !g.lead));
