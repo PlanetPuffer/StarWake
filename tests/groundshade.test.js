@@ -18,7 +18,7 @@ function recorder() {
 }
 const block = (x, y, z, size = 40) => { const m = new THREE.Mesh(new THREE.BoxGeometry(size, 2 * y, size), new THREE.MeshLambertMaterial()); m.position.set(x, 0, z); return m; };
 const drawnBy = (r, act) => { const { drawn } = r.calls; act(); return r.calls.drawn - drawn; };
-const settle = (shade, eye) => { for (let k = 0; k < 400 && shade.owed; k++) shade.update(eye, 'high'); assert.equal(shade.owed, 0); };
+const settle = (shade, eye) => { shade.update(eye, 'high'); for (let k = 0; k < 400 && shade.owed; k++) shade.update(eye, 'high'); assert.equal(shade.owed, 0); };
 
 test('the tiles reach past all the ground that is seen, and no two in reach share a slot', () => {
   assert.ok(SPAN / 2 - TILE / 2 >= SURFACE.fog[1], 'the camera stands within half a tile of their middle');
@@ -36,7 +36,7 @@ test('on Low nothing is drawn or made, and the shader is told to look nothing up
   const shade = createGroundShade(LAND, SUN), r = recorder(), eye = new THREE.Vector3();
   shade.ready(r);
   shade.cast(block(0, 50, 0));
-  assert.equal(drawnBy(r, () => { shade.update(eye, 'low'); shade.ship(block(0, 1, 0), eye, new THREE.Quaternion()); shade.lines([[0, 0, 0, 1, 1, 1, 3]]); }), 0);
+  assert.equal(drawnBy(r, () => { shade.update(eye, 'low'); shade.ship(block(0, 1, 0), eye, new THREE.Quaternion()); shade.lines(new Float32Array([0, 0, 0, 1, 1, 1, 3]), 1); }), 0);
   assert.deepEqual([shade.uniforms.uTops.value, shade.uniforms.uShadeOn.value, shade.uniforms.uLinesIn.value.w], [null, 0, 0]);
 });
 
@@ -46,15 +46,34 @@ test('the land is drawn a few tiles a frame, once, and again only where somethin
   for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) lifts.push(shade.cast(block((i + 0.5) * TILE, 60, (j + 0.5) * TILE)));
   assert.ok(drawnBy(r, () => shade.update(eye, 'high')) <= 60, 'what is near, before it is seen');
   assert.ok(shade.owed > 0);
+  assert.equal(shade.uniforms.uShadeOn.value, 1);
   while (shade.owed) assert.ok(drawnBy(r, () => shade.update(eye, 'high')) <= 4);
   assert.equal(drawnBy(r, () => shade.update(eye, 'high')), 0, 'nothing has changed');
   assert.equal(drawnBy(r, () => shade.update(new THREE.Vector3(100, 0, 90), 'high')), 0, 'nor as you fly over it');
+  const lit = block(20, 60, 20);
+  let measured = 0;
+  lit.geometry.computeBoundingBox = function () { measured++; THREE.BoxGeometry.prototype.computeBoundingBox.call(this); };
+  shade.cast(lit)();
+  shade.update(eye, 'high');
+  assert.equal(measured, 0, 'what is gone before a frame has shown it was never there');
   lifts[55]();
   assert.equal(shade.owed, 1, 'one tile lost what stood on it');
   const again = drawnBy(r, () => settle(shade, eye));
   assert.ok(again >= 2 && again <= 10, `${again} drawn for one thing fallen`);
   assert.equal(r.autoClear, true);
   assert.equal(r.getRenderTarget(), null);
+});
+
+test('High turned off lets the pictures go, and turned on again draws them anew', () => {
+  const shade = createGroundShade(LAND, SUN), r = recorder(), eye = new THREE.Vector3();
+  let freed = 0;
+  shade.ready(r);
+  shade.cast(block(100, 60, 100));
+  settle(shade, eye);
+  shade.uniforms.uTops.value.addEventListener('dispose', () => freed++);
+  assert.equal(drawnBy(r, () => shade.update(eye, 'low')), 0);
+  assert.equal(freed, 1);
+  assert.ok(drawnBy(r, () => shade.update(eye, 'high')) > 0);
 });
 
 test('a lost context has all of it drawn again', () => {
@@ -78,6 +97,13 @@ test("your ship's shadow stays whole on its side, and is gone from high up", () 
   assert.ok(uAcross.value.w > 0.5);
   shade.ship(ship, new THREE.Vector3(0, 900, 0), new THREE.Quaternion());
   assert.equal(uAcross.value.w, 0);
+  const veiled = block(0, 1, 0, 4);
+  veiled.material.transparent = true;
+  shade.ship(veiled, at, new THREE.Quaternion());
+  assert.equal(uAcross.value.w, 0, 'a cloaked ship has none');
+  veiled.material.transparent = false;
+  shade.ship(veiled, at, new THREE.Quaternion());
+  assert.ok(uAcross.value.w > 0.5, 'and has one again once it is seen');
   shade.ship(ship, at, new THREE.Quaternion(), false);
   assert.equal(uAcross.value.w, 0, 'nor has a ship that is not there one');
 });
@@ -92,33 +118,75 @@ test('a material wears the shade once it is lit and fogged by distance, and one 
   assert.throws(() => shade.wear(radialFog(new THREE.MeshBasicMaterial())).onBeforeCompile({ uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader }), /nowhere to go/);
 });
 
-test('a target is drawn into the land until it falls; one that drives is laid as a line; what is built is drawn again when some of it falls', () => {
-  const gone = [], cast = [], shade = { cast: (o) => { cast.push(o); return () => gone.push(o); }, lines(l) { this.laid = l; }, ship() {} };
-  const target = (x) => ({ grounded: true, alive: true, hidden: false, plan: { radius: 10 }, flight: { position: new THREE.Vector3(x, 5, 0), quaternion: new THREE.Quaternion() }, mesh: block(x, 5, 0) });
-  const gun = target(0), truck = target(50), site = block(200, 9, 0), player = target(90), sim = { enemies: [gun, truck, { ...target(9), grounded: false }], player, walker: null };
-  const casters = createShadowCasters(sim, shade, (e) => e.mesh, [site]);
-  casters.sync('low');
-  assert.equal(cast.length, 0);
-  casters.sync('high');
-  casters.sync('high');
-  assert.deepEqual(cast, [site, gun.mesh, truck.mesh]);
+/** A shade that notes what is cast and taken away, and the lines laid. */
+const noted = () => { const it = { gone: [], cast: (o) => { it.now.push(o); return () => { it.gone.push(o); it.now.splice(it.now.indexOf(o), 1); }; }, now: [], lines(of, n) { it.laid = Array.from({ length: n }, (_, k) => [...of.slice(k * 7, k * 7 + 7)]); }, ship() {} }; return it; };
+const stood = (x, more = {}) => ({ role: 'flak', ai: {}, grounded: true, alive: true, hidden: false, plan: { radius: 10 }, flight: { position: new THREE.Vector3(x, 5, 0), quaternion: new THREE.Quaternion() }, mesh: block(x, 5, 0), ...more });
+const casters = (enemies, { walker = null, standing = [], shade = noted() } = {}) => ({ shade, sync: createShadowCasters({ enemies, player: stood(90), walker }, shade, (e) => e.mesh, standing).sync });
+
+test('a target is drawn into the land until it falls, and what is built again when some of it falls', () => {
+  const gun = stood(0), site = block(200, 9, 0), { shade, sync } = casters([gun, stood(9, { grounded: false })], { standing: [site] });
+  sync('low');
+  assert.equal(shade.now.length, 0);
+  sync('high');
+  sync('high');
+  assert.deepEqual(shade.now, [site, gun.mesh]);
   assert.equal(shade.laid.length, 0);
-  truck.flight.position.x += 3;
-  casters.sync('high');
-  assert.deepEqual(gone, [truck.mesh]);
-  assert.equal(shade.laid.length, 1);
-  assert.deepEqual([shade.laid[0][0], shade.laid[0][3]], [53, 53], 'along the way it faces');
   gun.alive = false;
   site.geometry = new THREE.BoxGeometry(1, 1, 1);
-  casters.sync('high');
-  assert.deepEqual(gone, [truck.mesh, site, gun.mesh]);
-  assert.equal(cast.length, 4);
+  sync('high');
+  assert.deepEqual([shade.now, shade.gone], [[site], [site, gun.mesh]]);
 });
 
+test('a vehicle is laid as a line while it drives, and is part of the land again once it has stood', () => {
+  const truck = stood(50), { shade, sync } = casters([truck]);
+  sync('high');
+  truck.flight.position.x += 3;
+  sync('high');
+  assert.deepEqual([shade.now, shade.laid.length], [[], 1]);
+  assert.deepEqual([shade.laid[0][0], shade.laid[0][3]], [53, 53], 'along the way it faces');
+  for (let k = 0; k < 100; k++) sync('high');
+  assert.deepEqual([shade.now, shade.laid.length], [[truck.mesh], 0]);
+});
+
+test('a pop-up gun has a shadow only while it stands', () => {
+  const gun = stood(0, { role: 'popup', ai: { up: 0 } }), { shade, sync } = casters([gun]);
+  sync('high');
+  assert.equal(shade.now.length, 0);
+  gun.ai.up = 1;
+  sync('high');
+  assert.deepEqual(shade.now, [gun.mesh]);
+  gun.ai.up = 0;
+  sync('high');
+  assert.deepEqual([shade.now, shade.laid.length], [[], 0]);
+});
+
+const leg = (x, z) => ({ hip: [x, 60, z], knee: [x * 2, 90, z], foot: [x * 3, 0, z] });
+const WALKER = { plan: { girth: 40 }, gait: { pos: [0, 60, 0], legs: [leg(20, -50), leg(-20, -50), leg(20, 50), leg(-20, 50)] } };
+
 test("a great walker's shadow is its body between its hips and two lines a leg", () => {
-  const leg = (x, z) => ({ hip: [x, 60, z], knee: [x * 2, 90, z], foot: [x * 3, 0, z] });
-  const lines = walkerLines({ plan: { girth: 40 }, gait: { legs: [leg(20, -50), leg(-20, -50), leg(20, 50), leg(-20, 50)] } });
-  assert.equal(lines.length, 9);
-  assert.deepEqual(lines[0].slice(0, 6), [0, 60, -50, 0, 60, 50]);
-  assert.ok(lines[0][6] > 20 && lines[1][6] < 10);
+  const lines = new Float32Array(24 * 7);
+  assert.equal(walkerLines(WALKER, lines), 9);
+  assert.deepEqual([...lines.slice(0, 6)], [0, 60, -50, 0, 60, 50]);
+  assert.deepEqual([...lines.slice(7, 13)], [20, 60, -50, 40, 90, -50]);
+  assert.deepEqual([...lines.slice(14, 20)], [40, 90, -50, 60, 0, -50]);
+  assert.ok(lines[6] > 20 && lines[13] < 10 && lines[20] === lines[13]);
+});
+
+test("its parts are no vehicles, and one that drives far off does not spread the lines' picture thin", () => {
+  const core = stood(0), near = stood(120), far = stood(900), { shade, sync } = casters([core, near, far], { walker: { ...WALKER, has: (e) => e === core } });
+  sync('high');
+  for (const e of [core, near, far]) e.flight.position.x += 2;
+  sync('high');
+  assert.equal(shade.laid.length, 10);
+  assert.equal(shade.laid[9][0], 122);
+});
+
+test("the lines' picture holds all of them, and moves by whole pixels", () => {
+  const shade = createGroundShade(LAND, SUN), r = recorder();
+  shade.ready(r);
+  shade.update(new THREE.Vector3(), 'high');
+  const at = (x) => { shade.lines(new Float32Array([x, 60, 0, x + 80, 60, 30, 20]), 1); return shade.uniforms.uLinesIn.value.clone(); }, a = at(0), b = at(7.3), px = (2 * a.z) / 256;
+  assert.equal(a.z, b.z);
+  for (const k of ['x', 'y']) assert.ok(Math.abs((b[k] - a[k]) / px - Math.round((b[k] - a[k]) / px)) < 1e-6);
+  assert.ok(a.z >= 40 && a.z <= 160);
 });

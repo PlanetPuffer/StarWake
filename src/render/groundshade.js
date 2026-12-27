@@ -18,13 +18,13 @@ const NONE = -1e4;             // nothing stands there
 export const REACH = 640;      // a shadow is no longer than this over the ground
 const SOFT = 0.07;             // how much steeper and shallower the sun's edges stand than its middle, as a share
 const HEIGHTS_A_FRAME = 2, TOPS_A_FRAME = 2, FIRST = 20; // tiles a frame; and in the first, before it is seen
-const LINES_PX = 256, ROUND = 14; // the picture of what moves, and the room round it for its soft edge
+const LINES_PX = 256, ROUND = 14, STEP = 40; // the picture of what moves, the room round it for its soft edge, and the steps it grows by
 const SHIP_PX = 128, SHIP_ROOM = 1.5; // your ship's outline, and how much more than it that takes in
 export const LINES = 24;       // the thick lines at once
 const FADES = 420;             // your ship's shadow is gone from this high…
 const GROWS = 80, MOST = 2.2;  // …and grows with every this much of it, to this many times its size: true, it would be a speck
 
-const DEEP = 0.95, DIM = 0.35; // how much of the sun a full shadow takes, and of the sky's light, which what throws it hides
+const DEEP = 0.95, DIM = 0.25; // how much of the sun a full shadow takes, and of the sky's light, which what throws it hides
 const SEEN = 1500;             // no shadow is looked up past this: the haze has it
 
 /** What reads the shade, for a shader with fog and no lights of its own (the sea's): `shadeAt(p, n)` where `shadeShows(p)`. */
@@ -39,7 +39,7 @@ bool shadeShows(vec3 p) { vec3 d = p - cameraPosition; return uShadeOn > 0.5 && 
 // How deep in the shade (0 to 1) the ground at p is, whose face looks along n.
 float shadeAt(vec3 p, vec3 n) {
   vec2 top = textureLod(uTops, (p.xz + n.xz * 2.5) / ${SPAN.toFixed(1)}, 0.0).rg;
-  float s = 1.0 - smoothstep(top.r - 1.3, top.g + 1.3, p.y - uShip.w);
+  float s = 1.0 - smoothstep(top.r - 2.0, top.g + 2.0, p.y - uShip.w);
   vec3 off = p - uShip.xyz;
   float over = -dot(off, uSunWay);
   if (over > 0.0 && uAcross.w > 0.0) {
@@ -81,7 +81,9 @@ void main() {
     if (uSun.w - rise * ${1 - SOFT} < dark) break; // nothing farther stands high enough
     t += 1.9 + t * 0.012;
   }
-  gl_FragColor = vec4(dark, dim, 0.0, 1.0);
+  // Both moved to no farther from what lies here than need be: from a deep shade to the light one pixel on, the edge then runs straight, not in teeth.
+  float here = textureLod(uHeights, at / ${SPAN.toFixed(1)}, 0.0).r;
+  gl_FragColor = vec4(vec2(dark, dim) - max(0.0, dark - here - 6.0) + max(0.0, here - 6.0 - dim), 0.0, 1.0);
 }`;
 
 // The thick lines as the sun sees them: how dark each makes what lies behind it, softer the farther that is; and how near the sun it is.
@@ -110,7 +112,7 @@ const wrap = (v) => ((v % TILES) + TILES) % TILES;
 export const slotOf = (i, j) => wrap(j) * TILES + wrap(i);
 
 const still = new THREE.Camera(), quad = new THREE.PlaneGeometry(2, 2);
-const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _box = new THREE.Box3(), _boxOf = new THREE.Box3(), _one = new THREE.Vector3(1, 1, 1);
+const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _box = new THREE.Box3(), _boxOf = new THREE.Box3(), _one = new THREE.Vector3(1, 1, 1);
 let kit = null; // the drawing's own materials, one set for the page: their programs stay compiled for the next planet
 function tools() {
   if (kit) return kit;
@@ -144,14 +146,14 @@ export function shadedBy(i, j, a, b, x, z) {
  * The shadows on `terrain`, its sun along `sunDir` (read as it stands when made). `wear(material)`, before its first use, puts
  * them on a lit material fogged by distance (fog.js). `cast(object)` has what stands there throw one from now on (in the world,
  * unmoving), and returns what takes it away again. `ready(renderer)`: from now on it can draw, all of it anew (a lost context).
- * `update(eye, quality)` each frame; `ship(mesh, position, quaternion, shown)` lays yours; `lines(list)` those of what moves:
- * `[ax, ay, az, bx, by, bz, half width]` each. `dispose()`.
+ * `update(eye, quality)` each frame; `ship(mesh, position, quaternion, shown)` lays yours; `lines(of, n)` those of what moves,
+ * all near together: `n` (LINES at most) times `ax, ay, az, bx, by, bz, half width` in `of`. `dispose()`.
  */
 export function createGroundShade(terrain, sunDir) {
   const flat = Math.hypot(sunDir.x, sunDir.z) || 1, way = { x: sunDir.x / flat, z: sunDir.z / flat }, rises = sunDir.y / flat;
   const side = new THREE.Vector3(-way.z, 0, way.x), up = new THREE.Vector3().crossVectors(sunDir, side);
   const tiles = Array.from({ length: TILES * TILES }, () => ({ i: NaN, j: NaN, heights: false, tops: false })); // `heights`, `tops`: to be drawn
-  const casts = new Map(); // its handle → the meshes and the box of each thing that throws one
+  const casts = new Set(), waiting = new Set(); // what throws one, with its meshes and its box; and what is still to be measured
   const uniforms = {
     uTops: { value: null }, uOutline: { value: null }, uShadeOn: { value: 0 }, uSunWay: { value: sunDir.clone() }, uSunSide: { value: side }, uSunUp: { value: up },
     uShip: { value: new THREE.Vector4(0, 0, 0, terrain.mean) }, uAlong: { value: new THREE.Vector4(1, 0, 0, 1) }, uAcross: { value: new THREE.Vector4(0, 0, 1, 0) },
@@ -161,6 +163,16 @@ export function createGroundShade(terrain, sunDir) {
   const stage = new THREE.Scene(), stand = []; // the meshes drawn from above, used over and over
   stage.matrixWorldAutoUpdate = false;
 
+  /** All of it to be drawn again. */
+  function anew() {
+    for (const t of tiles) { t.i = NaN; t.heights = t.tops = false; }
+    outlined = null;
+    first = true;
+  }
+  function free() {
+    if (made) for (const part of Object.values(made)) part.dispose();
+    made = null;
+  }
   /** The pictures, and what a tile of each is drawn in before it is laid in its place. */
   function make() {
     const big = (format) => Object.assign(new THREE.FramebufferTexture(PX * TILES, PX * TILES), { format, type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
@@ -192,7 +204,7 @@ export function createGroundShade(terrain, sunDir) {
   }
   function drawHeights(gl, tile) {
     const x = tile.i * TILE, z = tile.j * TILE, here = [], { heights, corner } = tools();
-    for (const { meshes, box } of casts.values()) if (on(box, tile)) for (const m of meshes) here.push([m, m.matrixWorld]);
+    for (const { meshes, box } of casts) if (on(box, tile)) for (const m of meshes) here.push([m, m.matrixWorld]);
     corner.value.set(x, terrain.mean, z);
     renderer.setRenderTarget(made.height);
     empty(gl);
@@ -222,8 +234,18 @@ export function createGroundShade(terrain, sunDir) {
     outline.uniforms.uRoom.value = room;
     renderer.setRenderTarget(made.outline);
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
+    if (!list.length) return; // cloaked: it has none, and is asked again
     drawAll(list, outline);
     outlined = mesh;
+  }
+  /** The drawing of what comes later drawn with once, for nothing, so that no fight waits for it to be compiled. */
+  function warm() {
+    const { lines, outline } = tools();
+    lines.uniforms.uCount.value = 0;
+    renderer.setRenderTarget(made.lines);
+    drawAll(whole, lines);
+    renderer.setRenderTarget(made.outline);
+    drawAll(whole, outline);
   }
   /** `draw()` with the renderer as it was before. */
   function aside(draw) {
@@ -242,6 +264,21 @@ export function createGroundShade(terrain, sunDir) {
     for (const t of tiles) if (on({ min, max }, t)) t.heights = true;
   }
 
+  /** What has come to throw one since the last frame measured, and its tiles marked: not before High is seen. */
+  function meet() {
+    for (const it of waiting) {
+      it.meshes = solids(it.object);
+      for (const m of it.meshes) {
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        it.box.union(_boxOf.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld));
+      }
+      if (it.box.isEmpty()) continue;
+      casts.add(it);
+      changed(it.box);
+    }
+    waiting.clear();
+  }
+
   /** The tiles round `eye`: those come into reach are empty until their ground is made. */
   function follow(gl, eye) {
     const i0 = Math.round(eye.x / TILE) - TILES / 2, j0 = Math.round(eye.z / TILE) - TILES / 2;
@@ -254,7 +291,7 @@ export function createGroundShade(terrain, sunDir) {
       lay(gl, made.tops, i, j);
       t.i = i; t.j = j;
       t.tops = false;
-      t.heights = [...casts.values()].some(({ box }) => on(box, t));
+      t.heights = [...casts].some(({ box }) => on(box, t));
     }
   }
 
@@ -285,31 +322,26 @@ export function createGroundShade(terrain, sunDir) {
       return material;
     },
     cast(object) {
-      const meshes = solids(object), box = new THREE.Box3(), handle = {};
-      for (const m of meshes) {
-        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-        box.union(_boxOf.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld));
-      }
-      if (box.isEmpty()) return () => {};
-      casts.set(handle, { meshes, box });
-      changed(box);
-      return () => { if (casts.delete(handle)) changed(box); };
+      const it = { object, meshes: null, box: new THREE.Box3() };
+      waiting.add(it);
+      return () => { if (!waiting.delete(it) && casts.delete(it)) changed(it.box); };
     },
     ready(r) {
       renderer = r;
-      if (made) { for (const t of tiles) t.i = NaN; outlined = null; first = true; }
+      anew();
     },
     update(eye, quality) {
       const seen = quality !== 'low' && renderer !== null;
       uniforms.uShadeOn.value = seen ? 1 : 0;
-      if (!seen) return;
+      if (!seen) { if (made) { free(); anew(); } return; }
       if (!made) make();
+      if (waiting.size) meet();
       const start = first, moved = Math.round(eye.x / TILE) !== this.i || Math.round(eye.z / TILE) !== this.j;
       if (!start && !moved && !tiles.some((t) => t.heights || t.tops)) return;
       first = false;
       this.i = Math.round(eye.x / TILE); this.j = Math.round(eye.z / TILE);
       aside((gl) => {
-        if (start) { renderer.initTexture(made.heights); renderer.initTexture(made.tops); }
+        if (start) { renderer.initTexture(made.heights); renderer.initTexture(made.tops); warm(); }
         if (start || moved) follow(gl, eye);
         for (let n = 0, t; n < (start ? FIRST : HEIGHTS_A_FRAME) && (t = nearest(eye, 'heights')); n++) drawHeights(gl, t);
         for (let n = 0, t; n < (start ? FIRST : TOPS_A_FRAME) && (t = nearest(eye, 'tops')); n++) drawTops(gl, t);
@@ -323,31 +355,34 @@ export function createGroundShade(terrain, sunDir) {
       const lean = _y.dot(sunDir), steep = Math.sign(lean || 1) * Math.max(0.22, Math.abs(lean)); // seen along its wings it is still this thick
       const over = p.y - terrain.surfaceAt(p.x, p.z);
       uShip.value.set(p.x, p.y, p.z, terrain.mean);
-      uAlong.value.set(..._v.copy(_z).addScaledVector(_y, -_z.dot(sunDir) / steep).toArray(), 0.5 / room / Math.min(MOST, 1 + over / GROWS));
-      uAcross.value.set(..._w.copy(_x).addScaledVector(_y, -_x.dot(sunDir) / steep).toArray(), mesh && shown ? Math.max(0, 1 - over / FADES) : 0);
+      _v.copy(_z).addScaledVector(_y, -_z.dot(sunDir) / steep);
+      uAlong.value.set(_v.x, _v.y, _v.z, 0.5 / room / Math.min(MOST, 1 + over / GROWS));
+      _v.copy(_x).addScaledVector(_y, -_x.dot(sunDir) / steep);
+      uAcross.value.set(_v.x, _v.y, _v.z, mesh && shown && outlined === mesh ? Math.max(0, 1 - over / FADES) : 0);
     },
-    lines(list) {
-      const { uLinesIn } = uniforms, n = Math.min(LINES, list.length);
+    lines(of, n) {
+      const { uLinesIn } = uniforms;
       uLinesIn.value.w = uniforms.uShadeOn.value === 0 || n === 0 ? 0 : 1;
       if (uLinesIn.value.w === 0) return;
       const { lines } = tools(), { uLines, uCount, uGround, uLinesIn: seen } = lines.uniforms;
       let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity, ground = Infinity;
       for (let k = 0; k < n; k++) for (let e = 0; e < 2; e++) {
-        const l = list[k], r = l[6] + ROUND;
-        _v.set(l[3 * e], l[3 * e + 1], l[3 * e + 2]);
-        const o = uLines.value[2 * k + e].set(_v.dot(side), _v.dot(up), _v.dot(sunDir), l[6]);
+        const at = k * 7, wide = of[at + 6], r = wide + ROUND;
+        _v.set(of[at + 3 * e], of[at + 3 * e + 1], of[at + 3 * e + 2]);
+        const o = uLines.value[2 * k + e].set(_v.dot(side), _v.dot(up), _v.dot(sunDir), wide);
         u0 = Math.min(u0, o.x - r); u1 = Math.max(u1, o.x + r); v0 = Math.min(v0, o.y - r); v1 = Math.max(v1, o.y + r); ground = Math.min(ground, o.z);
       }
-      uLinesIn.value.set((u0 + u1) / 2, (v0 + v1) / 2, Math.max(u1 - u0, v1 - v0) / 2, 1);
+      const half = Math.ceil(Math.max(u1 - u0, v1 - v0) / 2 / STEP + 0.05) * STEP, px = (2 * half) / LINES_PX; // whole pixels and few sizes: it moves without its edges crawling
+      uLinesIn.value.set(Math.round((u0 + u1) / 2 / px) * px, Math.round((v0 + v1) / 2 / px) * px, half, 1);
       seen.value.copy(uLinesIn.value);
       uCount.value = n;
       uGround.value = ground;
       aside(() => { renderer.setRenderTarget(made.lines); drawAll(whole, lines); });
     },
     dispose() {
-      if (made) for (const part of Object.values(made)) part.dispose();
+      free();
       casts.clear();
-      made = null;
+      waiting.clear();
     },
   };
 }

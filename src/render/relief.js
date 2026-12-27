@@ -159,7 +159,7 @@ vec3 thrownBack(vec3 colour, vec3 n, float share, float shade) {
   vec3 sun = directionalLights[0].direction * mat3(viewMatrix), w = n * mat3(viewMatrix);
   float dark = 1.0 - (1.0 - shade) * smoothstep(-0.05, 0.3, dot(w, sun));
   vec3 lean = normalize(w - 1.8 * bump); // the shade is soft: what leans in it is drawn steeper than it is
-  float sky = 0.95 + 1.1 * (lean.y - vDetailNormal.y) - 0.35 * shade * max(0.0, vDetailNormal.y), land = 0.5 - 0.5 * dot(lean.xz, normalize(sun.xz)) - 0.25 * lean.y;
+  float sky = 0.95 + 1.1 * (lean.y - vDetailNormal.y) - 0.28 * shade * max(0.0, vDetailNormal.y), land = 0.5 - 0.5 * dot(lean.xz, normalize(sun.xz)) - 0.25 * lean.y;
   return skyFill(colour, share * mix(1.0, sky, dark)) + colour * uLand * directionalLights[0].color * (dark * max(0.0, 1.5 * land - 0.2) * sun.y);
 #else
   return skyFill(colour, share);

@@ -2,43 +2,77 @@
 // convoy's vehicles and a great walker. What stands still is drawn into the land's own picture till it falls; what moves is laid as thick lines.
 import { Vector3 } from 'three';
 import { forwardOf } from '../sim/flight.js';
+import { LINES } from './groundshade.js';
 
-const STIRS = 0.5;  // a target that has moved this far since it was drawn into the land's picture is one that drives
+const STIRS = 0.5;  // a target that has moved this far since it was drawn into the land's picture is one that drives…
+const RESTS = 90;   // …and one that has stood still for this many frames is drawn into it again
 const LONG = 0.62, WIDE = 0.42; // a vehicle's half length and half width as a shadow, by its radius
 const LIMB = 6, BODY = 0.72;    // a walker's leg's half width, and its body's by its girth
+const TOGETHER = 220, SEEN = 1500; // the lines share one picture: a vehicle farther than this from the walker, or from the vehicle nearest you, has none; nor has a walker this far off
 
 const _f = new Vector3();
 
-/** The shadow lines of the great walker `it` (sim/walkerfight.js): its body between its hips, and each leg's thigh and shin. */
-export function walkerLines({ gait, plan }) {
-  const { legs } = gait, n = legs.length, between = (a, b) => [0, 1, 2].map((k) => (a.hip[k] + b.hip[k]) / 2);
-  return [[...between(legs[0], legs[1]), ...between(legs[n - 2], legs[n - 1]), plan.girth * BODY], ...legs.flatMap((l) => [[...l.hip, ...l.knee, LIMB], [...l.knee, ...l.foot, LIMB]])];
+/** The shadow lines of the great walker `it` (sim/walkerfight.js) written into `out`, as groundshade.js's `lines` reads them: its body between its hips, and each leg's thigh and shin. How many. */
+export function walkerLines({ gait: { legs }, plan }, out) {
+  const n = legs.length;
+  let at = 0;
+  for (let k = 0; k < 3; k++) { out[k] = (legs[0].hip[k] + legs[1].hip[k]) / 2; out[3 + k] = (legs[n - 2].hip[k] + legs[n - 1].hip[k]) / 2; }
+  out[6] = plan.girth * BODY;
+  for (const { hip, knee, foot } of legs) {
+    at += 7;
+    for (let k = 0; k < 3; k++) { out[at + k] = hip[k]; out[at + 3 + k] = out[at + 7 + k] = knee[k]; out[at + 10 + k] = foot[k]; }
+    out[at + 6] = out[at + 13] = LIMB;
+    at += 7;
+  }
+  return 1 + 2 * n;
 }
 
-/** The casters of `sim` on `shade`, `meshOf(ship)` its mesh as drawn, `standing` the meshes of what is built there, whose
- * shape is another once some of it falls: `sync(quality)` each frame, once the ships are placed. */
+/** Whether `e` stands over the ground now: a pop-up gun is under it but to fire. */
+const stands = (e) => e.role !== 'popup' || e.ai.up > 0.5;
+
+/**
+ * The casters of `sim` on `shade`, `meshOf(ship)` its mesh as drawn, `standing` the meshes of what is built there, whose
+ * shape is another once some of it falls: `sync(quality)` each frame, once the ships are placed.
+ */
 export function createShadowCasters(sim, shade, meshOf, standing = []) {
-  const cast = new Map(); // by ship, where it stood as it was drawn in and what takes it out; `lift` null: it drives
+  const known = new Map(); // by ship, where it last stood, for how many frames, and what takes it out of the land's picture (null: it is not in it)
   const built = standing.map((mesh) => ({ mesh, shape: null, lift: null }));
+  const lines = new Float32Array(LINES * 7), moving = [];
+  const off = (p, x, z) => Math.hypot(p.x - x, p.z - z);
+  /** The thick line of vehicle `e` as the `k`th. */
+  function vehicle({ flight: { position: p, quaternion: q }, plan: { radius } }, k) {
+    const at = k * 7, long = radius * LONG;
+    forwardOf(q, _f);
+    lines[at] = p.x - _f.x * long; lines[at + 1] = p.y - _f.y * long; lines[at + 2] = p.z - _f.z * long;
+    lines[at + 3] = p.x + _f.x * long; lines[at + 4] = p.y + _f.y * long; lines[at + 5] = p.z + _f.z * long;
+    lines[at + 6] = radius * WIDE;
+  }
+  /** Where `e` stands followed: in the land's picture while it is still, among the `moving` while it is not. */
+  function follow(e) {
+    const p = e.flight.position;
+    let k = known.get(e);
+    if (!k) known.set(e, k = { x: p.x, z: p.z, still: RESTS, lift: null });
+    if (off(p, k.x, k.z) > (k.lift ? STIRS : 0.01)) { k.x = p.x; k.z = p.z; k.still = 0; } else k.still++;
+    const settled = k.still >= RESTS, up = stands(e);
+    if (k.lift && (k.still === 0 || !up)) { k.lift(); k.lift = null; }
+    if (!k.lift && settled && up) { const mesh = meshOf(e); if (mesh) k.lift = shade.cast(mesh); }
+    if (!k.lift && !settled) moving.push(e);
+  }
   return {
     sync(quality) {
       if (quality === 'low') return;
+      const { walker } = sim, you = sim.player.flight.position;
       for (const b of built) if (b.mesh.geometry !== b.shape) { b.lift?.(); b.shape = b.mesh.geometry; b.lift = shade.cast(b.mesh); }
-      const lines = sim.walker ? walkerLines(sim.walker) : [];
-      for (const [e, { lift }] of cast) if (!e.alive) { lift?.(); cast.delete(e); }
-      for (const e of sim.enemies) {
-        if (!e.grounded || !e.alive || e.hidden) continue;
-        const { position: p, quaternion: q } = e.flight, known = cast.get(e);
-        if (!known) { const mesh = meshOf(e); if (mesh) cast.set(e, { x: p.x, z: p.z, lift: shade.cast(mesh) }); continue; }
-        if (known.lift && Math.hypot(p.x - known.x, p.z - known.z) > STIRS) { known.lift(); known.lift = null; }
-        if (known.lift) continue;
-        const long = e.plan.radius * LONG;
-        forwardOf(q, _f);
-        lines.push([p.x - _f.x * long, p.y - _f.y * long, p.z - _f.z * long, p.x + _f.x * long, p.y + _f.y * long, p.z + _f.z * long, e.plan.radius * WIDE]);
-      }
-      shade.lines(lines);
-      const mesh = meshOf(sim.player);
-      shade.ship(mesh, mesh?.position ?? sim.player.flight.position, mesh?.quaternion ?? sim.player.flight.quaternion, sim.player.alive && mesh?.visible !== false);
+      for (const [e, { lift }] of known) if (!e.alive) { lift?.(); known.delete(e); }
+      moving.length = 0;
+      for (const e of sim.enemies) if (e.grounded && e.alive && !e.hidden && !walker?.has(e)) follow(e);
+      let n = 0, mid = null;
+      if (walker && off(you, walker.gait.pos[0], walker.gait.pos[2]) < SEEN) { n = walkerLines(walker, lines); mid = { x: lines[0], z: lines[2] }; }
+      else for (const { flight: { position: p } } of moving) if (!mid || off(p, you.x, you.z) < off(mid, you.x, you.z)) mid = p;
+      for (const e of moving) if (n < LINES && off(e.flight.position, mid.x, mid.z) < TOGETHER) vehicle(e, n++);
+      shade.lines(lines, n);
+      const mesh = meshOf(sim.player), { position, quaternion } = mesh ?? sim.player.flight;
+      shade.ship(mesh, position, quaternion, sim.player.alive && mesh?.visible !== false);
     },
   };
 }
