@@ -37,7 +37,7 @@ const TAILED = 460, BEHIND = Math.cos(0.45); // somebody this near behind with t
 const BULK = 12, TALL = 18, BEND = 150; // it turns round a solid thing this big, or ground this far over it, no further off than this,
 const CLOSE = 45, HUGS = 2.6;   // this near by it, for this long (s),
 const WEAVE = 0.95, SWINGS = 0.9; // or else swings this far to either side (radians), a swing this long (s)
-const BEARS = 0.35, LOW = 0.21;  // it pops up at one no further round than this from its way (radians) as its lamps go out, and no lower under it (fall over run): its guns' reach (shipplan.js CRADLE_MOUNT)
+const BEARS = 0.35, LOW = 0.21;  // it pops up at one no further round than this from its way (radians) as its burst starts, and no lower under it (fall over run): its guns' reach (shipplan.js CRADLE_MOUNT)
 const SIGHT = 6;                // how closely it looks along the line to its quarry for ground in the way
 const ROOM = 11, SOLID = 900;   // it keeps this much off anything solid, before all else
 const OFF = 450;                // further off than this it comes on flat out
@@ -77,7 +77,7 @@ function follow(f, ground, to, speed) {
   }
 }
 
-/** Whether, popped up to `up` over the ground, its guns will bear on its quarry `t` as its lamps go out: the ground turns it no other way, and they are not under its chin. */
+/** Whether, popped up to `up` over the ground, its guns will bear on its quarry `t` as its burst starts: the ground turns it no other way, and they are not under its chin. */
 function bears(f, ai, t, ground, up) {
   const on = GRAZER.lamps, x = f.position.x + f.velocity.x * on, z = f.position.z + f.velocity.z * on, dx = t.position.x + t.velocity.x * on - x, dz = t.position.z + t.velocity.z * on - z;
   const to = headingOf(dx, dz), under = ground.surfaceAt(x, z) + up - t.position.y - t.velocity.y * on;

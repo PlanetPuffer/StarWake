@@ -148,7 +148,8 @@ test('its lamps flare at its nose from the moment it pops up, bigger as its burs
 
 test('popped up, it fires: hardly ever do its lamps warn of a burst its guns cannot bring to bear', () => {
   let pops = 0, dry = 0;
-  for (const [biome, seed] of [['ocean', 1], ['ice', 2], ['desert', 3], ['ice', 4]]) {
+  // Planets where it often fired nothing: rocky 4 without looking first whether its guns will bear, lava 3 and ice 3 with guns that tip less far.
+  for (const [biome, seed] of [['rocky', 4], ['lava', 3], ['ice', 3]]) {
     const shots = new Map();
     flyPair({ biome, seed, seconds: 45, each: (sim, pair, events) => {
       for (const e of pair) {
@@ -158,5 +159,5 @@ test('popped up, it fires: hardly ever do its lamps warn of a burst its guns can
       }
     } });
   }
-  assert.ok(pops > 12 && dry <= pops * 0.15, `${dry} of ${pops} fired nothing`);
+  assert.ok(pops > 15 && dry <= pops * 0.1, `${dry} of ${pops} fired nothing`);
 });
