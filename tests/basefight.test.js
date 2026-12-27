@@ -79,7 +79,7 @@ function waved(size, sector, { base = BASE_STATES.full, lives = 40, seed = 3 } =
 const coverOf = (sim, id, far = 380) => { const l = LANDINGS.find((o) => o.id === id); return sim.baseFight.guns.guns.filter(({ ship: { flight: { position: p } } }) => Math.hypot(p.x - l.x, p.z - l.z) < far).length; };
 test('it comes in waves as its size says, the first at 20 s, the rest of a wave behind on the quietest grounds but where the next begins; the comms tell of the next as the breath begins, and no flier comes in it', () => {
   for (const [size, sector] of [['assault', 2], ['assault', 5], ['assault', 8], ['siege', 8], ['siege', 12]]) {
-    const { sim, sent, told, fliers, most } = waved(size, sector), waves = wavesOf(sector, size), { breath } = SIZES[size], name = `${size} ${sector}`;
+    const { sim, sent, told, fliers, most } = waved(size, sector), waves = wavesOf(sector, size), { breath, next: [soon] } = SIZES[size], name = `${size} ${sector}`;
     assert.equal(sim.baseFight.over, 'won', name);
     assert.equal(sent.length, drops(sector, size));
     assert.ok(Math.abs(sent[0].t - 20) < 0.5, `${name}: the first at ${sent[0].t}`);
@@ -91,7 +91,7 @@ test('it comes in waves as its size says, the first at 20 s, the rest of a wave 
       i += lots.length;
       assert.equal(new Set(all.map((s) => s.on)).size, all.length, `${name}: two of a wave on one ground`);
       assert.ok(!LANDINGS.find((l) => l.id === all[0].on).far);
-      for (const s of all.slice(1)) assert.ok(s.t - all[0].t >= 24.9, `${name}: ${s.t - all[0].t} s after its first`);
+      for (const s of all.slice(1)) assert.ok(s.t - all[0].t >= soon - 0.1, `${name}: ${s.t - all[0].t} s after its first`);
       const next = sent[i]?.on, most = Math.max(...all.slice(1).map((s) => coverOf(sim, s.on))), left = LANDINGS.filter((l) => l.id !== next && !all.some((s) => s.on === l.id));
       assert.ok(all.every((s) => s.on !== next), `${name}: wave ${w + 2} begins where wave ${w + 1} came`);
       if (next && sim.baseFight.broken.every((at) => !/^[iwos]\d/.test(at))) for (const l of left) assert.ok(coverOf(sim, l.id) >= most, `${name}: ${l.id} was quieter`);
