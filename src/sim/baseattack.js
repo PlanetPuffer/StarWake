@@ -18,9 +18,8 @@ const NO_WARSHIP = new Set(['leviathan', 'ovarch', 'droneswarm']);
 const NAVIES = Object.keys(CAPITALS);
 
 /** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */
-const DROPS_STEP = 2;
-export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 3 + Math.floor((s - 4) / DROPS_STEP)));
-export const DROPS_MOST = 8;
+export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 3 + Math.floor((s - 4) / 2)));
+export const DROPS_MOST = 5; // most of them land, each with three to fight: more than this and the tower goes
 
 /**
  * The navy the sector just cleared, `done`, hurt so badly that it comes for your base, or null: the one whose warship `boss` was
@@ -84,7 +83,7 @@ export function knownOf(base, { by, drops: n, from }) {
 export const seenSooner = (base, wrath, k) => (wrath?.at === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);
 
 /** What a dropship and a vehicle weigh in an attack's force. */
-export const FORCE = Object.freeze({ dropship: 2, vehicle: 2 / 3 });
+export const FORCE = Object.freeze({ dropship: 2.5, vehicle: 2.5 / 3 });
 const BIG = new Set(['battery', 'flakbattery', 'rocketcarrier', 'beamtower', 'generator']);
 const BY_LEVEL = Object.freeze([0, 1, 1.25, 1.5]), ARMOUR = Object.freeze([0, 0, 2, 3]);
 const WALL = 0.25;       // a section's guard, a level

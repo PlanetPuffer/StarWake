@@ -27,22 +27,21 @@ export const DROPSHIP_FIRE = 0.6;
 /** They are armoured for an attack, the more as they are easier to hit: this many times the hull of one of those. */
 export const DROPSHIP_HULL = 2.1;
 /** And they come down in a shield, this many times one of those's, that never recharges and fails for good as they open (see lander.js shieldFails): most get to land, and are easy to hurt from then on. */
-export const DROPSHIP_SHIELD = 8;
+export const DROPSHIP_SHIELD = 13;
 /** You come out of the clouds here: past the drop, the town before you. */
 export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
 const FLIERS_EVERY = [20, 30];          // s between two groups of fliers: the dropships and what they set down are the fight
-const RAID_SHELLS = [12, 4];
 /**
  * As many raids as lots of dropships are sent at the base itself, each before a group of fliers that comes for you: how many `groups` each at sector
  * `s`, of which kinds, and what each group goes for, in turn. They drop a `load` of shells on it, shared over all of them, from within the `bomb`'s
  * `reach`: a shot brings one down, as a siege gun's. Then they fight as the others do; one that you hit turns on you a while (see ai.js).
  */
 export const RAIDS = Object.freeze({
-  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => Math.max(RAID_SHELLS[0], RAID_SHELLS[1] + s),
+  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => Math.max(12, s),
   bomb: { reach: 300, every: 4, damage: 60, blast: 20, flies: 2.2, lob: 8 },
 });
-const WAVE_GAP = 100;                  // s between two lots of dropships…
+const WAVE_GAP = 95;                  // s between two lots of dropships…
 const REST = 48;                       // …or this long after the last of the lot before is gone, if that is sooner
 const FALLING = 3;                     // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
