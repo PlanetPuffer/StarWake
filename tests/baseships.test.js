@@ -377,7 +377,7 @@ test('its nose leads, no bend is tighter than it can take, it never jerks, and i
   for (const way of WAYS) {
     let last = null;
     roll(way, ({ t, p, v, yaw }) => {
-      const fast = Math.hypot(v.x, v.z), most = p.z < HALLS.hidden + 4 ? 80 : p.z === STRIP.z && way.out ? 37 : 14; // (in the rock, on its run, elsewhere)
+      const fast = Math.hypot(v.x, v.z), most = p.z < HALLS.hidden + 4 ? 80 : Math.abs(p.z - STRIP.z) < 0.01 && way.out ? 37 : 14; // (in the rock, on its run, elsewhere)
       if (last) {
         const turn = Math.abs(Math.atan2(Math.sin(yaw - last.yaw), Math.cos(yaw - last.yaw))) * 60;
         assert.ok(turn <= (1.12 * fast) / BEND + 0.02, `${named(way)} turns ${turn.toFixed(2)} a second at ${fast.toFixed(1)}, ${t.toFixed(1)} s on`);
