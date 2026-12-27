@@ -690,3 +690,68 @@ and by 2 at 480.
 **A fully improved capital** (`improvedwins`, 1,152 battles a side): 8.9 more in 100 for the Compact (48.9 then 57.8%), 13.1 for the
 Hegemony (54.9 then 68.0%), give or take 2, within the owner's limits of 12 and 16. The first 384 alone had the Hegemony at 17.2, so the tool's
 whole number was flown.
+
+### Built: the extra wave (branch `losing-wave`)
+
+The owner agreed on 2026-12-26 to try something that answers a lead (*"yeah let's try that"*), healing having moved nothing. Plan:
+`docs/superpowers/plans/2026-12-26-losing-wave.md`.
+
+**The rule** (`src/sim/extrawave.js`), one for both capitals: once a battle, a capital whose hull bar is `CALL_BEHIND` (a third of a full one)
+behind the other's, not in the first minute and with more than `CALL_LEAST` (a fifth) of its own left, calls in more of its side's ships.
+Eight of them in the first battles (sector 7), one more every four sectors, ten at most: gunboats and frigates, and three or four strafers. They
+jump in behind their capital, so they have the whole battle to cross, and their hulls are `WAVE_HULL` (5) times a fleet ship's for it.
+
+**The mark.** How often either capital is ever that far behind, no wave built, sector 8, two mates (72 battles a side for strong, 144 average, 96
+weak; Compact / Hegemony pilots):
+
+| Behind by | strong: theirs | yours | average: theirs | yours | weak: theirs | yours |
+|---|---|---|---|---|---|---|
+| 0.15 | 78 / 100% | 0 / 0% | 10 / 10% | 31 / 12% | 1 / 0% | 47 / 26% |
+| 0.20 | 76 / 100% | 0 / 0% | 1 / 3% | 22 / 6% | 0 / 0% | 42 / 10% |
+| 0.25 | 76 / 99% | 0 / 0% | 0 / 1% | 11 / 1% | 0 / 0% | 23 / 2% |
+| 0.30 | 76 / 97% | 0 / 0% | 0 / 0% | 3 / 0% | 0 / 0% | 6 / 0% |
+| 0.35 | 51 / 96% | 0 / 0% | 0 / 0% | 1 / 0% | 0 / 0% | 2 / 0% |
+
+At 0.25, flown with the wave (96 battles a side strong, 240 the others), the weak Compact pilot won 52% where it had won 26: its own capital called
+in 24% of its battles and won 93% of those. At 0.30 the strong pilot won 62% for the Compact and 76% for the Hegemony, whose rival is almost always
+that far behind; a later mark is one a Bastion against a Compact pilot reaches less often, which brings the two together. Strong, 96 battles a side on the same
+seeds: 0.32, 66 / 73%; 0.34, 75 / 70%; `PIERCE` 8 at 0.30, 70 / 85%. So the mark is **0.33**, and `PIERCE` stays 10.
+
+**Rulings.**
+
+- **Their hits go through to the hull bar** (`PIERCE`, 10 times each one's strength, whatever was left of the part it lands on). Breaking parts alone cannot turn a battle: with
+  every gun and engine of the leader's down the two broadsides are only level again, and the lead stays. A bar's last point is never theirs to take.
+- **They go for the guns, not the cruiser**, which the fleet's own gunboats go for first.
+- **The fighters go for whoever has lately done their capital the most harm**: you, a squadmate, a named pilot or a ship of the fleet (`avenge`,
+  by the harm the bosses' rule keeps, `bossquarry.js`).
+- **The field holds no more ships than before**: they count among their fleet's, whose bays send no more until there is room again. Mostly the
+  fleets have thinned by the time anyone calls. In a full field a wave that is called waits, and neither side's bays fill what room comes free until it
+  is in (the review found a capital could otherwise die waiting).
+- **One hurt that gets home is mended and comes out as any of the fleet's.** So does its fire: only the wave as it came goes through to a hull.
+- **Said on the radio**, by a squadmate, else your side's control; nothing in the middle of the screen. The music's drum fill marks it.
+
+**What it does to who wins** (`fleetwar`, sector 8, two mates; Compact / Hegemony, the same battles with the wave and without: 192 a side strong (seeds
+20001 and 30001 on), 240 average, 120 weak):
+
+| | strong | average | weak |
+|---|---|---|---|
+| no wave | 95 / 100% | 43 / 50% | 24 / 33% |
+| **built** | 70 / 73% | 44 / 50% | 28 / 33% |
+| asked | about 70% | about half | as before |
+| built, turning on the wave (96) | 84 / 95% | | |
+| their capital calls | 83 / 99% | 0 / 0% | 0 / 0% |
+| mean length, no wave then built (minutes) | 6.5, 5.4 then 6.4, 5.2 | 7.0, 7.2 then 7.0, 7.2 | 6.3, 6.6 then 6.3, 6.6 |
+
+Chance alone moves a strong figure by 3 in 100, an average one by 3, a weak one by 4. Yours calls in 2% of an average Compact pilot's battles and 6% of a weak
+one's, and in none of a Hegemony pilot's.
+
+- **Turning on it is the right answer.** The strong pilot above flies on at their capital's parts whatever comes. One that goes for the wave while any of it
+  flies, its heavy ships first (`--answers`), wins 84 / 95% where the other wins 67 / 69% of the same 96 battles: about two thirds of what the wave took back
+  for the Compact, five sixths for the Hegemony.
+- **Pay.** The score a minute as the first bar falls is 19 / 27% higher for a strong pilot (the wave's ships are paid as any other's), but it wins less often. With
+  the least a win pays counted in (half of `battlePay`), a minute pays 4 / 8% more, and 7 / 8% more to one that turns on the wave.
+- **A fully improved capital is still worth its price** (`improvedwins`, 1,152 battles a side, average pilot): 7.5 more in 100 for the Compact (50.7 then
+  58.2%) and 12.6 for the Hegemony (55.1 then 67.7%), give or take 2, where the same seeds gave 8.9 and 13.1 without the wave (the healing's figures above).
+- **`tests/battlehands.test.js` "win rates by pilot" (then in `battlemodel.test.js`)** flew four seeds a side, set when a strong pilot won nearly all. It flies the first eight now, at the same
+  shares (strong 5 in 8, average 2 to 6): strong wins 11 of 16, average 6. At seven in ten luck alone would take such a sample under its share about one time in six, so a
+  later change to the fleet battle may trip it without having made strong play weaker: measure before touching the wave.

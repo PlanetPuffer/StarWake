@@ -461,6 +461,7 @@ export const ROLE_STATS = {
   spitter: { ...FLAK_STATS, class: 'creature', creature: true },
   burner: { class: 'structure', big: true, hull: 190, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // its fire is landingforce.js's
   walkerknee: { class: 'structure', big: true, hull: 160, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // a great walker's, and its core (see walkerfight.js, which stands them and fires for them)
+  walkergun: { class: 'structure', big: true, hull: 60, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   walkercore: { class: 'structure', big: true, hull: 720, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The ground defenses: each acts through `act` (see the world), so none fires bolts.
   fieldgun: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: FIELD_GUN.every, boltDamage: FIELD_GUN.damage, boltSpeed: FIELD_GUN.speed, boltRadius: 1.1, spread: 0.004, flight: FLIGHT_DEFAULTS }, // your base's alone (see baseguns.js)
@@ -2995,7 +2996,7 @@ const BEHAVIOURS = {
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
-  generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkercore: () => HOLD,
+  generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD,
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
   rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => (ship.friendly ? screen : smokegun)(ship, sim, dt, HELM), fieldgun: (ship, sim, dt) => fieldgun(ship, sim, dt, HELM),
@@ -3212,13 +3213,15 @@ function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = n
   e.spin.copy(f.spin);
   Object.assign(e, { throttle: f.throttle, boost: f.boost, boosting: f.boosting, boostLatch: f.boostLatch, refillTimer: f.refillTimer, knock: f.knock, knockMax: f.knockMax });
   let low = Infinity;
+  _escC.throttle = throttle;
   for (let t = ESCAPE_STEP; t <= wait + ESCAPE_TIME + 1e-9; t += ESCAPE_STEP) {
-    const steer = t <= wait + 1e-9 ? hold : steerTo(e, dir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank);
-    _escC.pitch = steer.pitch;
-    _escC.yaw = steer.yaw;
-    _escC.roll = steer.roll;
-    _escC.throttle = throttle;
-    _escC.boost = steer === hold && hold.boost;
+    const held = t <= wait + 1e-9;
+    if (held) {
+      _escC.pitch = hold.pitch;
+      _escC.yaw = hold.yaw;
+      _escC.roll = hold.roll;
+    } else steerTo(e, dir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank, _escC);
+    _escC.boost = held && hold.boost;
     fly(e, _escC, params, ESCAPE_STEP);
     const gap = e.position.y - terrain.surfaceAt(e.position.x, e.position.z) - ship.radius;
     if (gap < low) low = gap;

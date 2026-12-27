@@ -18,6 +18,7 @@ import { flightWant } from './playership.js';
 import { openPlates, wholeWings } from '../gen/shipkit/starwake.js';
 import { raidersAhead } from './raidersahead.js';
 import { landerLook } from './landerlook.js';
+import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
@@ -273,7 +274,7 @@ const LOOKS = {
   },
   vehicle(ship, mesh, t, now) {
     const { out, charge, shots } = ship.ai, since = now - ship.pivots[0].fired;
-    walkOn(mesh);
+    if (!ship.ai.walker) walkOn(mesh);
     mesh.userData.setAct(out);
     mesh.userData.setGlow(charge); // its coils light as its gun charges
     mesh.userData.setHeat(HOT * Math.max(0, 1 - since / COOLING)); // its muzzle glows after a shot
@@ -375,6 +376,7 @@ export function liveCreature(entry, now, stepDt, seed, kills = 0) {
 
 const JOIN = 12;       // a kit ship's bolt joins the sim's line this far from where it left
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
+const WALKER_FLASH = Object.freeze({ gun: 26, shell: 26, cone: 18, flak: 8, salvo: 7 }); // how big a great walker's guns go off, by the event's `gun` (its turrets as any turret does)
 const MAX_LINES = 80;  // aim lines and tethers (more than eight enemies can draw), and your ability's rings: a barrier's, or a bubble on you and four wingmen
 
 const _local = new THREE.Vector3();
@@ -394,14 +396,14 @@ function toLocal(flight, p) {
  * and returns the events, for whoever composes the actors to handle the rest; once the camera is placed, `draw(dt,
  * camera, heightPx)` turns what faces the camera to it (`heightPx` is the canvas's height in device pixels). Call
  * `beforeStep()` before every sim step. `poseOf(ship)` is where a ship is drawn, `meshOf(ship)` its mesh (or null),
- * `soloPlayer()` hides all but the player's ship, and `dispose()` takes everything away and frees it.
+ * `shade`, a planet's shadows, for what lies on its ground to wear (groundshade.js). `soloPlayer()` hides all but the player's ship, and `dispose()` takes everything away and frees it.
  */
-export function* buildActors(sim, root) {
+export function* buildActors(sim, root, shade = null) {
   const group = new THREE.Group();
   group.name = 'actors';
   root.add(group);
-  const sites = sim.terrain ? createSites(sim, group) : null;
-  const convoy = sim.terrain ? createConvoyView(sim, group) : null;
+  const sites = sim.terrain ? createSites(sim, group, shade) : null;
+  const convoy = sim.terrain ? createConvoyView(sim, group, shade) : null;
   const domes = sim.domes.length ? createDomes(sim, group, (ship) => ships.get(ship.id)?.mesh ?? null) : null;
   const effects = createEffects(group);
   const thrusters = createThrusters(group);
@@ -649,15 +651,17 @@ export function* buildActors(sim, root) {
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
   const droneSwarm = createDroneSwarmView(sim, group, effects, { meshOf: (ship) => ships.get(ship.id)?.mesh ?? null, ripple: (pos, radius) => ordnance.ripple(pos, radius) });
   group.add(fins.object);
+  const stalkers = sim.baseFight ? createStalkerLook(group, effects) : null;
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
   group.add(turrets.object);
   /** Who built `ship`: a fusion's host, and a part's what its own host's builder is. */
   const builderOf = (ship) => { const host = ship.mount?.host ?? ship; return host.fusion ?? host.side; };
   /** `ship`'s mesh: a kitted elite's, ace's or wingman's with its tell, a required ground target's or a radar's with its beacon; any but yours may be small on screen. */
   function meshFor(ship) {
-    const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, builder: builderOf(ship), seed: ship.id, mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
+    const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded || Boolean(ship.ai?.walker), far: ship !== sim.player, builder: builderOf(ship), seed: ship.id, mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
     if (ship.pieces?.lost > 0) mesh.userData.lose(ship.pieces.list.filter((p) => p.off).map((p) => p.name)); // one a rider has fused: grown over, not mended
     if (ship.lander?.off.size > 0) mesh.userData.lose(landerLook.gone(ship.lander));
+    if (ship.ai?.walker?.off.size > 0) mesh.userData.lose(stalkers.gone(ship));
     return mesh;
   }
   const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
@@ -734,8 +738,10 @@ export function* buildActors(sim, root) {
         effects.arrivalFlash(ev.pos, ev.radius);
         ordnance.ripple(ev.pos, ev.radius * RIPPLE_RADII);
         break;
+      case 'stalkerLeap': effects.debris(ev.pos, 5); break;
+      case 'stalkerLand': effects.debris(ev.pos, 9); break;
       case 'standDown': effects.debris(ev.pos, 9); effects.explosion(ev.pos, 6); break;
-      case 'landerTorn': { // a part shot off a dropship over your base: it falls away before its hull is drawn without it
+      case 'legTorn': case 'landerTorn': { // a part shot off a stalker or a dropship over your base: it falls away before its hull is drawn without it
         const entry = ships.get(ev.id);
         if (entry?.mesh.userData.version) {
           wreckage.tear(entry.ship, entry.mesh, ev);
@@ -931,10 +937,9 @@ export function* buildActors(sim, root) {
       case 'domeBack': domes?.back(ev); break;
       case 'domeDown': domes?.down(ev); break;
       case 'walker': // a great walker's guns going off (walkerview.js draws the rest of it)
-        if (ev.what === 'horizon' || ev.gun === 'shell') effects.greatMuzzle(ev.pos, ev.way, 26);
-        else if (ev.gun === 'cone') effects.greatMuzzle(ev.pos, ev.way, 18);
+        if (WALKER_FLASH[ev.gun] && (ev.what === 'fired' || ev.what === 'horizon')) effects.greatMuzzle(ev.pos, ev.way, WALKER_FLASH[ev.gun]);
         else if (ev.what === 'fired') effects.muzzle(null, ev.pos, muzzleColor('enemy', 'pulse'));
-        else if (ev.what === 'knee') effects.explosion(ev.pos, 3.5);
+        else if (ev.what === 'knee' || ev.what === 'gun') effects.explosion(ev.pos, ev.what === 'gun' ? 2.4 : 3.5);
         break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;
       default: break;
@@ -952,6 +957,8 @@ export function* buildActors(sim, root) {
     ships,
     poseOf,
     meshOf: (ship) => ships.get(ship.id)?.mesh ?? null,
+    /** What was built on the ground, a mesh each: made anew when some of it falls. */
+    standing: [...(sites?.standing ?? []), ...(convoy ? [convoy.standing] : [])],
     /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them, and as their kit hulls are built. Asked to hurry (`next(true)`, jump.js), it leaves the near ones, and the raiders still on their way, to be built in play. */
     *read(quality) {
       for (const ev of sim.drainEvents()) {
@@ -997,6 +1004,7 @@ export function* buildActors(sim, root) {
         burn(entry, stepDt, dt);
         if (ship.lander) landerLook.update(entry, dt, sim.terrain?.surfaceAt ?? null, effects);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
+        if (ship.ai?.walker) stalkers.update(entry, dt, time, sim.terrain?.surfaceAt ?? null);
         mesh.userData.setLit?.(!ship.hidden); // a command drone's lantern
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
@@ -1143,6 +1151,7 @@ export function* buildActors(sim, root) {
       organSound.dispose();
       organRing.dispose();
       effects.dispose();
+      stalkers?.dispose();
       root.remove(group);
       group.traverse((o) => {
         if (o.geometry) o.geometry.dispose();

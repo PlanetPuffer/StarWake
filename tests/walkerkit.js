@@ -1,7 +1,8 @@
-// A great walker fought by scripted hands on its own ground, for walkerfight.test.js and tools/walkerfight.mjs (not a test file):
+// A great walker fought by scripted hands on its own ground, for the walkers' tests and tools/walkerfight.mjs (not a test file):
 // the pilot dives at the knee nearest them, breaks off, comes round, and at the core once it is open. They fly as handskit.js's
 // hands do and answer the share of its warnings that they `notice`, `late` by so many seconds. The other fliers and the ground's
 // own guns are cleared away. Read the comparisons, not the seconds.
+import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { leadTarget } from '../src/sim/ai.js';
@@ -9,7 +10,6 @@ import { hullGap } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, trackIds } from '../src/sim/progress.js';
-import { ATTACKS } from '../src/sim/walkerattacks.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { HANDS } from './handskit.js';
@@ -42,8 +42,8 @@ export function walkerGround({ seed, sector = 8, biome = 'desert', walker = 'sie
 }
 
 const PAST = 420, ABOUT = 125, AWAY = 900;
-/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its own; `wing`: with a wing called. */
-export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, hits = null, wing = false, ...with_ }) {
+/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its own; `wing`: with a wing called; `plan`: so many of the Keep's guns, side by side, shot out before its knees, and the rest fought from the side of the first two. */
+export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, hits = null, wing = false, plan = 0, ...with_ }) {
   const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands];
   const sim = walkerGround({ seed, sector, level: levelIn(who, sector), ...with_ });
   if (!sim) return null;
@@ -57,8 +57,15 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
   const want = new Vector3(), rel = new Vector3(), side = new Vector3(), nose = new Vector3(), out = new Vector3(), flee = new Vector3();
   const aim = want.copy(start).sub(f.position).normalize().clone();
   f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), aim);
+  const guns = w.guns.filter(Boolean), first = [], quiet = new Vector3();
+  /** Whether their plan's guns are gone; `quiet` is then where the first two stood. */
+  const held = () => first.length > 0 && !first.some((g) => g.alive) && Boolean(quiet.copy(first[0].flight.position).add(first[1].flight.position).multiplyScalar(0.5));
+  /** How a knee is chosen: the nearest, or by a plan the nearest to where its guns are gone. */
+  const way = (k) => (held() ? k.flight.position.distanceTo(quiet) : dist(k));
   let foe = null, away = false, low = 1, woke = null, turn = null;
   const warned = []; // { name, at }: noticed, and answered from then on
+  /** When `name` is to be answered: at once, but the wheel as its guns stop rising with them, the flak as its ring is laid, and the crown's missiles as they leave it. */
+  const answered = (name) => { const T = w.attacks.table[name]; return name === 'wheel' ? T.warn - T.hold : name === 'salvo' ? T.warn : name === 'flak' ? T.warn - T.lays : 0; };
   const dist = (e) => e.flight.position.distanceTo(f.position);
   /** The way out of `name`, into `flee`, and how long it is flown. */
   const answer = (name) => {
@@ -74,19 +81,31 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
       return name === 'shell' ? 1.1 : 0.9;
     }
     rel.copy(f.position).sub(mid).setY(0).normalize();
-    if (name === 'stamp') flee.copy(nose).setY(0).normalize().setY(1.1).normalize();
+    if (name === 'flak') { // off the way they were turning, to whichever side takes them from its ring
+      side.crossVectors(nose, UP).normalize();
+      const turning = w.attacks.read.turn.dot(side);
+      flee.copy(nose).addScaledVector(side, turning > 0 ? -0.9 : 0.9).addScaledVector(UP, 0.3).normalize();
+      return 1.1;
+    }
+    if (name === 'stamp' || name === 'wheel') flee.copy(nose).setY(0).normalize().setY(1.1).normalize();
     else flee.copy(rel).setY(name === 'vents' ? 0.4 : 0).normalize(); // (the missiles: straight away from it, faster than they fly)
     return 1.4;
   };
   for (let i = 0; i < seconds / DT; i++) {
     if (!foe?.alive || (away && i % 45 === 0)) {
-      foe = w.open ? w.core : null;
-      if (!foe) for (const k of w.knees) if (k.alive && (!foe || dist(k) < dist(foe))) foe = k;
+      if (plan && !first.length && guns.length) { // the nearest, and on round from it the way its nearer neighbour lies
+        const n = guns.length, at = guns.indexOf(guns.reduce((a, b) => (dist(b) < dist(a) ? b : a))), on = dist(guns[(at + 1) % n]) < dist(guns.at(at - 1)) ? 1 : n - 1;
+        for (let k = 0; k < Math.min(plan, n); k++) first.push(guns[(at + k * on) % n]);
+      }
+      foe = first.find((g) => g.alive) ?? (w.open ? w.core : null);
+      if (!foe) for (const k of w.knees) if (k.alive && (!foe || way(k) < way(foe))) foe = k;
     }
     const d = dist(foe);
     if (d < ABOUT && !away) {
       away = true;
-      out.copy(foe.flight.position).sub(w.body.flight.position).setY(0).normalize().multiplyScalar(rng.range(0.4, 1.2)).add(rel.copy(f.velocity).setY(0).normalize()).normalize().setY(0.35).normalize();
+      const wide = rng.range(0.4, 1.2);
+      if (held()) out.copy(quiet).sub(w.body.flight.position).setY(0).normalize().setY(0.35).normalize(); // out over the side they have made quiet, and in again there
+      else out.copy(foe.flight.position).sub(w.body.flight.position).setY(0).normalize().multiplyScalar(wide).add(rel.copy(f.velocity).setY(0).normalize()).normalize().setY(0.35).normalize();
     } else if (d > PAST) away = false;
     if (away) want.copy(out);
     else {
@@ -96,8 +115,8 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
       const wave = (a, b, k) => (Math.sin(a * sim.time + phase[k]) + Math.sin(b * sim.time + phase[k + 1])) / 2;
       want.addScaledVector(side, Math.tan(wander * DEG * wave(1.7, 0.6, 0))).addScaledVector(UP, Math.tan(wander * DEG * wave(1.3, 0.8, 2))).normalize();
     }
-    while (warned.length && warned[0].at <= sim.time) {
-      const { name } = warned.shift(), long = answer(name);
+    for (let k = 0; k < warned.length; k++) if (warned[k].at <= sim.time) {
+      const { name } = warned.splice(k--, 1)[0], long = answer(name);
       if (f.position.y - sim.terrain.surfaceAt(f.position.x, f.position.z) < 110) flee.setY(Math.abs(flee.y) + 0.25).normalize(); // never at the ground
       turn = { way: flee.clone(), till: sim.time + long };
     }
@@ -112,13 +131,13 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
       break;
     }
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
-    const off = forwardOf(f.quaternion, nose).angleTo(want), hull = p.dmg.hull + p.dmg.shield, lit = { ...w.attacks.lit }, stopped = w.attacks.still();
+    const off = forwardOf(f.quaternion, nose).angleTo(want), hull = p.dmg.hull + p.dmg.shield, lit = { ...w.attacks.lit }, stopped = w.attacks.lines[0]?.stopped === true;
     const s = p.secondaries[p.selected], fire = !away && !turn && d < reach && off < cone * DEG;
     sim.step(DT, controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, boost: height > 18 && (Boolean(turn) || d > 600), fire, secondary: !away && d < reach && s && s.phase !== 'locked' }));
     if (w.mode === 'fight') woke ??= sim.time;
     // What begins now they notice, or not: the shell as its line stops.
-    for (const name of ['cone', 'stamp', 'missiles', 'vents']) if (lit[name] < 0 && w.attacks.lit[name] >= 0 && !w.core.ai.marks?.[name]?.on && rng.chance(notice)) warned.push({ name, at: sim.time + late });
-    if (!stopped && w.attacks.still() && !w.core.ai.marks?.shell?.on && rng.chance(notice)) warned.push({ name: 'shell', at: sim.time + Math.min(late, ATTACKS.shell.hold) * 0.6 });
+    for (const name of Object.keys(lit)) if (name !== 'guns' && name !== 'shell' && lit[name] < 0 && w.attacks.lit[name] >= 0 && !w.core.ai.marks?.[name]?.on && rng.chance(notice)) warned.push({ name, at: sim.time + answered(name) + late });
+    if (w.attacks.table.shell && !stopped && w.attacks.lines[0]?.stopped && !w.core.ai.marks?.shell?.on && rng.chance(notice)) warned.push({ name: 'shell', at: sim.time + Math.min(late, w.attacks.table.shell.hold) * 0.6 });
     const events = sim.drainEvents();
     see?.(sim, events);
     for (const e of events) if (e.type === 'playerHit') by.hits = (by.hits ?? 0) + 1;
@@ -131,16 +150,29 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
   return { won: !w.core.alive, died: !p.alive, time: sim.time - (woke ?? 0), low, by, sim };
 }
 
+/** Where heldAt circles (its middle): `out` from the walker of `sim`, `round` from its front, `up` over the ground. */
+function placeAt(sim, { out, round, up }) {
+  const { gait } = sim.walker, a = gait.yaw + round, x = gait.pos[0] - Math.sin(a) * out, z = gait.pos[2] - Math.cos(a) * out, high = sim.terrain.surfaceAt;
+  return new Vector3(x, Math.max(high(x, z), high(x + 30, z), high(x - 30, z)) + up, z);
+}
+/** Whether a gun of yours at that place has a straight shot, over the ground, at its core or any of its knees: from behind a hill neither hurts the other. */
+export function shootsFrom({ seed = 1, sector = 5, walker = 'siege', ...place }) {
+  const sim = walkerGround({ seed, sector, walker }), at = placeAt(sim, place), w = sim.walker, on = new Vector3();
+  return [w.core, ...w.knees].some(({ flight: { position: to } }) => {
+    for (let k = 0; k < 1; k += 0.004) if (on.lerpVectors(at, to, k).y < sim.terrain.surfaceAt(on.x, on.z)) return false;
+    return true;
+  });
+}
 /**
  * How much of a whole shield and hull a ship circling at one place loses in a minute there: `out` from its middle, `round` from
- * its front (radians), `up` over the ground, in a circle 40 round at 45 a second, never dodging. `down`: with it on its knees.
+ * its front (radians), `up` over the ground, in a circle 40 round at 45 a second, never dodging. `down`: with it on its knees; `guns`: these of its guns (by number) shot out.
  */
-export function heldAt({ out, round, up, down = false, seed = 1, sector = 5, seconds = 60 }) {
-  const sim = walkerGround({ seed, sector, level: 3 });
-  const w = sim.walker, p = sim.player, f = p.flight, { gait } = w, rest = { x: gait.pos[0], z: gait.pos[2] };
-  const all = p.dmg.hullMax + p.dmg.shieldMax, a = gait.yaw + round, x = rest.x - Math.sin(a) * out, z = rest.z - Math.cos(a) * out, y = Math.max(sim.terrain.surfaceAt(x, z), sim.terrain.surfaceAt(x + 30, z), sim.terrain.surfaceAt(x - 30, z)) + up;
+export function heldAt({ out, round, up, down = false, seed = 1, sector = 5, seconds = 60, walker = 'siege', guns = [] }) {
+  const sim = walkerGround({ seed, sector, level: 3, walker });
+  const w = sim.walker, p = sim.player, f = p.flight, all = p.dmg.hullMax + p.dmg.shieldMax, { x, y, z } = placeAt(sim, { out, round, up });
   let lost = 0;
   if (down) for (let k = 0; k < 3; k++) w.down(Object.assign(w.knees[k * 2], { alive: false }), 'player');
+  for (const i of guns) w.down(Object.assign(w.guns.filter(Boolean)[i], { alive: false }), 'player');
   const R = 40, V = 45;
   for (let t = -3; t < seconds; t += DT) {
     const c = (t * V) / R, dir = new Vector3(-Math.sin(c), 0, Math.cos(c));
@@ -159,3 +191,41 @@ export function heldAt({ out, round, up, down = false, seed = 1, sector = 5, sec
   }
   return lost / all;
 }
+
+// ---------- its fight taken apart: walkerfight.test.js, walkerkeep.test.js ----------
+
+/** A desert at sector `number` with walker `walker` on it, its fliers and ground guns cleared away unless `whole`. */
+export function ground({ seed = 1, number = 8, whole = false, walker = 'siege', ...over } = {}) {
+  const sim = createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 }, surface: { biome: 'desert', walker }, ...over });
+  assert.ok(sim.walker, 'no walker');
+  if (!whole) for (const e of [...sim.enemies]) if (!sim.walker.has(e) && !e.required) e.alive = false;
+  sim.drainEvents();
+  return sim;
+}
+/** `seconds` of the sim, you held at `at(t)` if given (no hit moves you); every event. */
+export function hold(sim, seconds, at = null, each = null) {
+  const events = [], p = sim.player.flight;
+  for (let t = 0; t < seconds; t += DT) {
+    if (at) { p.position.copy(at(t)); p.velocity.set(0, 0, 0); }
+    if (at) sim.player.dmg.hull = sim.player.dmg.hullMax;
+    sim.step(DT, controls(sim));
+    const now = sim.drainEvents();
+    events.push(...now);
+    if (each?.(now) === true) break;
+  }
+  return events;
+}
+/** Your hands off the ship. */
+hold.still = (sim) => controls(sim);
+export const told = (events, what) => events.filter((e) => e.type === 'walker' && e.what === what);
+/** A place `out` from its middle, `round` from its front (radians), `up` over the ground there. */
+export function by(sim, out, round = 0, up = 60) {
+  const { gait } = sim.walker, a = gait.yaw + round, x = gait.pos[0] - Math.sin(a) * out, z = gait.pos[2] - Math.cos(a) * out;
+  return new Vector3(x, sim.terrain.surfaceAt(x, z) + up, z);
+}
+/** One shot of yours, `damage`, on `part` from just off it. */
+export function strike(sim, part, damage) {
+  const at = part.flight.position, out = at.clone().sub(sim.walker.body.flight.position).setY(0).normalize().multiplyScalar(part.radius + 6).add(new Vector3(0, part.radius * 0.7 + 4, 0)).add(at);
+  sim.projectiles.spawn({ pos: out, vel: at.clone().sub(out).normalize().multiplyScalar(300), damage, owner: 'player', life: 0.3, radius: 0.6 });
+}
+export const far = (sim) => { const at = by(sim, 700, 0, 300); return () => at; };

@@ -74,9 +74,9 @@ export function raid({ n = 9 } = {}) {
   if (!sim.capitals.length) throw new Error('no capital came');
 }
 /** A fleet battle against the other navy. */
-export function battle({ n = 9 } = {}) {
+export function battle({ n = 9, ...changes } = {}) {
   const [side, rival] = navies();
-  sector(n, { territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, battle: { rival } });
+  sector(n, { territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, battle: { rival }, ...changes });
 }
 
 // ---------- time ----------
@@ -230,7 +230,7 @@ export function roll(scenes, rate) {
       const hud = c.seat && c.hud !== false;
       document.body.dataset.film = hud ? 'on' : c.hud || '';
       c.set();
-      Object.assign(words.style, hud ? { top: sw.sim.boss ? '92px' : '84px', bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD, a boss's bar on it)
+      Object.assign(words.style, hud ? { top: `${c.top ?? (sw.sim.boss ? 92 : 84)}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD, a boss's bar on it; a battle's bars are taller: its scene says `top`)
       sw.loop.setPaused(true);
       look(c, 0, true);
     },

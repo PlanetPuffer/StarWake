@@ -32,6 +32,36 @@ function at(keys, t) {
   return keys.at(-1)[1];
 }
 
+/**
+ * How one comes down whose dropship is shot from around it: it falls at `falls` units a second, each second, for `least` seconds or more, in which it unfolds (from `opens[0]` to
+ * `opens[1]`), lights its jets `lights` before they bite, and brakes at up to `brakes` to meet the ground at `meets` units a second; it goes no faster over it than `flies`.
+ */
+export const FALL = Object.freeze({ falls: 30, least: 1, opens: Object.freeze([0.15, 0.95]), lights: 0.25, brakes: 42, meets: 7, flies: 78 });
+/**
+ * The fall from `high` over where it is to land, going down at `down` already, `far` off over the ground: `{ long (s in all), burns (when its jets bite), down }`; null where it is too low,
+ * or too far off for how high it is, to brake in time.
+ */
+export function fallFrom(high, down, far) {
+  const { falls: g, brakes: a, meets: m, least, flies } = FALL, slow = 1.5 * far / flies; // (it eases to a stand over the last of it)
+  // Falling for t it goes down + g t; what is left it brakes over evenly. As hard as it can: the shortest it can take.
+  const A = (g + (g * g) / a) / 2, B = down * (1 + g / a), C = (down * down - m * m) / (2 * a) - high, root = B * B - 4 * A * C;
+  const t = root < 0 ? 0 : (Math.sqrt(root) - B) / (2 * A), long = Math.max(t + (down + g * t - m) / a, slow);
+  const burns = (high - ((down + m) * long) / 2) / ((down - m + g * long) / 2);
+  return high > 0 && burns >= least ? { long, burns, down } : null;
+}
+/** That `fall` `t` seconds in, into `out`: `up`, how high it still is over where it lands, and its dials as leapAt's (`lean`, its nose up). */
+export function fallAt(rig, { long, burns, down }, high, t, out) {
+  const { falls: g, meets: m, opens, lights } = FALL, on = Math.min(t, burns), most = down + g * burns, after = Math.max(0, Math.min(t, long) - burns), left = long - burns;
+  const lands = land + t - long, low = lands > land - 0.5 ? at(DIALS.low, lands) : 0, lit = Math.min(1, Math.max(0, (t - burns + lights) / lights));
+  out.low = low * (low > 0 ? rig.crouch : rig.push) * rig.size;
+  out.up = (t >= long ? 0 : high - down * on - (g * on * on) / 2 - most * after + ((most - m) * after * after) / (2 * left)) - out.low; // (stretched out to meet the ground)
+  out.tuck = 1 - ease(Math.min(1, Math.max(0, (t - opens[0]) / (opens[1] - opens[0]))));
+  out.jet = t > long ? at(DIALS.jet, lands) : lit;
+  out.burn = t > long ? at(DIALS.burn, lands) : lit * (1 - 0.35 * ease(Math.min(1, after / 0.8)) + 0.35 * ease(Math.min(1, Math.max(0, 1 - (long - t) / 0.9))));
+  out.lean = t < burns ? -0.3 * ease(on / burns) : 0.24 * ease(Math.min(1, after / 0.7)) * ease(Math.min(1, (long - Math.min(t, long)) / 0.6)) - 0.3 * (1 - ease(Math.min(1, after / 0.7)));
+  return out;
+}
+
 /** `out` to be filled by leapAt. */
 export const leaping = () => ({ along: LEAP.from, up: 0, low: 0, tuck: 0, jet: 0, burn: 0, lean: 0 });
 /**

@@ -1,12 +1,10 @@
 // The fleet battle's balance in the sim (the fleet battles design, §4 and "Built: PR 3"): the unaided battle, the
 // Compact's Meridian against the Hegemony's Bastion, is even whichever side you fly for and lasts about seven minutes;
-// players' win rates by how they fly, against the rival's squadron; your rank tilts it by no more than about a sixth. Whole
-// battles flown: the slowest tests of the suite, each battle a few seconds.
+// your rank tilts it by no more than about a sixth. Whole battles flown, each a few seconds. Players' win rates: battlehands.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { battleSector, capitalsOf, fly } from './battlekit.js';
-import { flyBattle } from './battlepilots.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6]; // one battle's margin swings by up to a tenth of a bar: the mean over six holds
 /** The most a battle is flown (s): past it, it dragged. */
@@ -51,26 +49,6 @@ test('unaided the battle is even either way round: whichever bar falls first, th
 
 test('unaided it lasts about seven minutes: six to nine', () => {
   for (const { length } of [...plain, ...hegemony]) assert.ok(length > 6 * 60 && length < 9 * 60, `${(length / 60).toFixed(1)} min`);
-});
-
-// Win rates by pilot (the fleet war design, §8): strong about 70%, average 50 to 55, weak 30, against the rival's named
-// squadron, over 24 battles a side each (tests/tools/fleetwar.mjs; the figures are in the spec's "Built"). The suite
-// flies a sample, the first seeds a side, and holds what a sample can: no walkover and none over at once, strong
-// play ahead of average and average of weak; what share weak hands win takes more battles to tell (tests/battleweak.test.js). Strong
-// play still wins every battle, over the band: the owner's to decide.
-const SAMPLE = [1, 2, 3, 4];
-
-test('win rates by pilot, a sample: strong wins, average about half of them, weak do worse, none in under three minutes', (t) => {
-  const run = (hands) => ['compact', 'hegemony'].flatMap((side) => SAMPLE.map((seed) => flyBattle({ hands, side, seed })));
-  const [strong, average, weak] = ['strong', 'average', 'weak'].map(run);
-  const won = (rs) => rs.filter((r) => r.margin > 0).length;
-  for (const [name, rs] of [['strong', strong], ['average', average], ['weak', weak]]) {
-    t.diagnostic(`${name} won ${won(rs)} of ${rs.length}: ${rs.map(said).join('; ')}`);
-    for (const r of rs) assert.ok(r.over && r.length > 3 * 60, `${name} in ${(r.length / 60).toFixed(1)} min`);
-  }
-  assert.ok(won(strong) >= 5, `strong won ${won(strong)} of 8`);
-  assert.ok(won(average) >= 2 && won(average) <= 6, `average won ${won(average)} of 8`);
-  assert.ok(mean(strong.map((r) => r.margin)) > mean(average.map((r) => r.margin)) && mean(average.map((r) => r.margin)) > mean(weak.map((r) => r.margin)));
 });
 
 // That the perks toughen your side's fleet is battlesim.test.js's; here only their bound. A Grand Marshal's tilt

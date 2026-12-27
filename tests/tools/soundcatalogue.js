@@ -23,7 +23,7 @@ import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
 import { WING_GUN } from '../../src/sim/wing.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing', 'cut'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -386,6 +386,11 @@ export function catalogue() {
     entry('Warnings', 'A siege gun’s great shell', 'Its gun follows you, stops, and fires down its line', 5.4, [[0, 'walkerLays', 2.6], [1.9, 'walkerStops'], [2.6, 'walkerShot']]),
     entry('Warnings', 'A siege gun’s cone', 'Close before it: its shutters open, and it fires wide', 2.4, [[0, 'walkerShutters', 1.1], [1.1, 'walkerCone']]),
     twice('Blasts and kills', 'Two of a great walker’s turrets', 'They fire together at you', 'walkerGuns'),
+    twice('Warnings', 'The Keep turning on you', 'You hit it, or came near it', 'walkerTolls'),
+    entry('Warnings', 'The Keep’s flak', 'A ring closes where you are going, and shells burst in it', 3, [[0, 'walkerFinds', 1.3], [1.3, 'walkerFlak']]),
+    entry('Warnings', 'The Keep’s missiles', 'Its crown opens, and three to five come round after you', 3.6, [[0, 'walkerCrown', 1.5], [1.5, 'walkerSends'], [1.64, 'walkerSends'], [1.78, 'walkerSends']]),
+    entry('Warnings', 'The Keep’s wheel', 'All its guns level together, then swing round firing', 5.6, [[0, 'walkerWinds', 1.7], ...Array.from({ length: 30 }, (_, i) => [1.7 + i * 0.1, 'walkerWheel'])]),
+    twice('Blasts and kills', 'One of the Keep’s guns', 'You shoot it out', 'walkerGunOut'),
     entry('Warnings', 'A great walker stamping', 'You are low near its feet: it draws one up and stamps', 3.4, [[0, 'walkerLifts', 1.3], [1.3, 'walkerStamps']]),
     twice('Warnings', 'A great walker’s hatches', 'You are over its back: two missiles are coming', 'walkerHatches'),
     entry('Warnings', 'A great walker’s core letting its fire out', 'You are near its open core', 3, [[0, 'walkerSwells', 1.3], [1.3, 'walkerVents']]),
@@ -402,6 +407,8 @@ export function catalogue() {
     twice('Capital ships', 'The Hive-ark arriving', 'The Hive-ark groans as it comes', 'lungeTell', CAPITAL_ARRIVAL),
     ...arrivals(),
     twice('Ships coming and going', 'A dropship coming down', 'A dropship glides in to land its troops', 'dropship'),
+    twice('Warnings', 'A stalker about to leap', 'It crouches before your wall and its jets light', 'jetsTell', 3.2),
+    twice('Ships coming and going', 'A stalker leaping your wall', 'Its jets kick it over', 'jetLeap'),
     twice('Ships coming and going', 'A ship jumping away', 'One of your wing, a freighter you guarded, a rescued pilot, a courier or a beaten fleet’s ship leaves', 'departure', 'ship'),
     twice('Capital ships', 'A capital ship jumping away', 'It leaves for hyperspace', 'departure', 'capital'),
     ...yourJump(),
