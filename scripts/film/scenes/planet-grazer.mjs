@@ -1,16 +1,23 @@
-// The grazers over a planet's ground, flying themselves: a pair over dunes and over ice, behind a ridge, one popping up as
-// you see it from your seat, one shot down from above.
+// The grazers over a planet's ground, flying themselves: a pair over dunes and over ice, one behind a ridge that comes up
+// over it, one popping up as you see it from your seat, one run for the hills with you behind it, one shot down from above.
 //
 //   npm run film -- planet-grazer <out> [--stills] [--only dunes,ice] [--seed 4242]
-import { engage, f, planet, point, sim, sw, tough, v } from '../kit.js';
+//   npm run film -- planet-grazer <out> --stills --close yes     (no film: each navy's and the rogues' near by, their dust, one hurt)
+import { engage, f, inShip, planet, point, sim, steer, sw, tough, v } from '../kit.js';
 
-const TURNS = 40, OUT = 480; // you go round this wide in so many seconds while the camera is with them
+const TURNS = 50, OUT = 480; // you go round this wide in so many seconds while the camera is with them
+const STEP = 1 / 20;         // while nobody looks, the game goes on by this much at a time
 let pair = [], look = null, at = null, clock = 0;
 
 const flat = (a) => { const l = Math.hypot(a.x, a.z) || 1; return v(a.x / l, 0, a.z / l); };
 const ground = (p) => sim.terrain.surfaceAt(p.x, p.z);
+const over = (p, least) => { p.y = Math.max(p.y, ground(p) + least); return p; };
+/** Whether the ground stands between `eye` and `p`. */
+const hidden = (eye, p) => { for (let k = 1; k < 24; k++) { const q = eye.clone().lerp(p, k / 24); if (ground(q) > q.y) return true; } return false; };
 /** Everybody but the pair held far off, their guns still. */
-const alone = () => { for (const e of sim.enemies) if (!e.grounded && !pair.includes(e)) { e.stun = 400; e.flight.position.set(9000, 3000, 9000); e.flight.velocity.set(0, 0, 0); } else if (e.grounded) e.stun = 400; };
+const alone = () => { for (const e of sim.enemies) if (e.grounded) e.stun = 400; else if (!pair.includes(e)) { e.stun = 400; e.flight.position.set(9000, 3000, 9000); e.flight.velocity.set(0, 0, 0); } };
+/** The two kept side by side and low. */
+const together = () => { pair[1].ai.side = pair[0].ai.side; for (const e of pair) if (e.ai.mode === 'graze') e.ai.timer = Math.max(e.ai.timer, 1.5); };
 /** You on your way round over the middle, `up` over what lies there. */
 function goRound(dt, up = 60) {
   clock += dt;
@@ -21,103 +28,210 @@ function goRound(dt, up = 60) {
   f.velocity.set(-Math.sin(a), 0, Math.cos(a)).multiplyScalar((OUT * 2 * Math.PI) / TURNS);
   point(f.position.clone().addScaledVector(f.velocity, 1));
 }
-/** Down on a `biome` with a pair of `side`'s, flown `wait` seconds: the first planet from `seed` on where `good()` then holds. */
-function down(biome, side, { seed, wait = 5, good = () => true, up = 60 }) {
-  for (let k = 0; k < 24; k++) {
-    planet(biome, { sectorSeed: seed + k, territory: side === 'rogue' ? { kind: 'open', sides: ['rogue'] } : { kind: 'rival', sides: [side] } });
-    clock = 0;
-    pair = [];
-    goRound(0, up);
-    for (let i = 0; i < 40 && !pair.length; i++) pair = [...sim.spawnGroup('grazer')];
-    if (!pair.length) continue;
-    for (const e of pair) tough(e, 50);
-    for (let t = 0; t < wait; t += 1 / 30) { goRound(1 / 30, up); alone(); sw.advance(1 / 30); }
-    if (pair.every((e) => e.alive) && good()) break;
-  }
+/** Down on a `biome` with a pair of `side`'s; false where none finds room. */
+function land(biome, side, sectorSeed, up = 60) {
+  inShip('wayfarer', { side: side === 'compact' ? 'hegemony' : 'compact' }); // no friend of theirs
+  planet(biome, { sectorSeed, territory: side === 'rogue' ? { kind: 'open', sides: ['rogue'] } : { kind: 'rival', sides: [side] } });
+  clock = 0;
+  pair = [];
   look = at = null;
+  goRound(0, up);
+  for (let i = 0; i < 40 && !pair.length; i++) pair = [...sim.spawnGroup('grazer')];
+  for (const e of pair) tough(e, 50);
+  return pair.length === 2;
 }
-/** With the pair: `back` behind them on their way, `up` over them, `off` to a side, never under the ground. */
-const withThem = (words, biome, side, { seed, seconds = 7, back = 34, up = 11, off = 0, ...more }) => ({
-  words, seconds, rigid: true, fov: 60,
-  set() { down(biome, side, { seed, ...more }); },
-  fly(u, dt = 1 / 60) { goRound(dt, more.up ?? 60); alone(); },
+/** On by `seconds`, `each` told of every step; `apart`: the pair as they please, else side by side and low. */
+const goOn = (seconds, { up = 60, apart = false, each = null } = {}) => { for (let t = 0; t < seconds; t += STEP) { goRound(STEP, up); alone(); if (!apart) together(); sw.advance(STEP); each?.(t); } };
+/** The second set down 30 to a side of the first and a little behind, going its way, if there is room. */
+function abreast() {
+  const [a, b] = pair.map((e) => e.flight), way = flat(a.velocity), up = a.position.y - ground(a.position);
+  b.position.copy(a.position).add(v(-way.z * 30 - way.x * 12, 0, way.x * 30 - way.z * 12));
+  b.position.y = ground(b.position) + Math.max(up, 17);
+  b.velocity.copy(a.velocity);
+  b.quaternion.copy(a.quaternion);
+  pair[1].ai.way = pair[0].ai.way;
+}
+/** Down with a pair flown `wait` seconds, side by side: the first planet from `seed` on where `good()` then holds, and through nearly all of the `after` seconds that follow. */
+function down(biome, side, { seed, wait = 6, after = 0, good = () => true }) {
+  for (let k = 0; k < 30; k++) {
+    if (!land(biome, side, seed + k)) continue;
+    goOn(wait);
+    if (after) { abreast(); goOn(1); }
+    let fits = pair.every((e) => e.alive) && good();
+    if (fits && after) {
+      let missed = 0;
+      goOn(after, { each: () => { if (!good()) missed++; } });
+      fits = missed * STEP < after * 0.12;
+      if (fits) { land(biome, side, seed + k); goOn(wait); abreast(); goOn(1); }
+    }
+    if (fits) { look = at = null; return; }
+  }
+  throw new Error(`no such pair over ${biome}`);
+}
+/**
+ * Down on the first planet from `seed` on where one of a pair, flown 40 s, pops up as `good(track, k)` likes it (`track`: where it
+ * was at each step, `k`: the step its lamps lit), and on to `lead` seconds before it does: that one, and what `good` said.
+ */
+function before(biome, side, { seed, lead, up = 60, good }) {
+  for (let k = 0; k < 30; k++) {
+    if (!land(biome, side, seed + k, up)) continue;
+    const tracks = [[], []], pops = [];
+    goOn(40, { up, apart: true, each: () => pair.forEach((e, i) => {
+      if (e.ai.mode === 'rise' && tracks[i].at(-1)?.mode === 'graze') pops.push([i, tracks[i].length]);
+      tracks[i].push({ p: e.flight.position.clone(), you: f.position.clone(), mode: e.ai.mode });
+    }) });
+    for (const [i, n] of pops) {
+      if (n * STEP < lead + 1 || n * STEP > 36) continue;
+      const found = good(tracks[i], n);
+      if (!found) continue;
+      land(biome, side, seed + k, up);
+      goOn(n * STEP - lead, { up, apart: true });
+      look = at = null;
+      return { one: pair[i], found };
+    }
+  }
+  throw new Error(`no such pop-up over ${biome}`);
+}
+/** Where the camera with the pair stands, and what it looks at. */
+function besideThem(back, up, off) {
+  const [a, b] = pair.map((e) => e.flight), mid = a.position.clone().lerp(b.position, 0.5), way = flat(a.velocity.clone().add(b.velocity));
+  return { want: over(mid.clone().addScaledVector(way, -back).add(v(-way.z * off, up, way.x * off)), 7), to: mid.addScaledVector(way, back > 0 ? 8 : -4) };
+}
+/** With the pair: `back` behind them on their way (under 0: before them), `up` over them, `off` to a side. */
+const withThem = (words, biome, side, { seed, seconds = 7, back = 26, up = 9, off = 0 }) => ({
+  words, seconds, rigid: true, fov: 58,
+  set() {
+    down(biome, side, { seed, after: seconds, good() { // both in the picture, nothing before them, and the camera not swung round
+      const { want, to } = besideThem(back, up, off), [a, b] = pair.map((e) => e.flight.position);
+      const steady = !look || want.distanceTo(look) < 14;
+      look = want;
+      return steady && [a, b].every((p) => p.distanceTo(want) < 80 && p.clone().sub(want).angleTo(to.clone().sub(want)) < 0.7 && !hidden(want, p)) && Math.abs(to.y - ground(to)) < 45;
+    } });
+  },
+  fly(u, dt = 1 / 60) { goRound(dt); alone(); together(); },
   eye() {
-    const [a, b] = pair.map((e) => e.flight), mid = a.position.clone().add(b.position).multiplyScalar(0.5), way = flat(a.velocity.clone().add(b.velocity));
-    const want = a.position.clone().lerp(b.position, 0.3).addScaledVector(way, -back).add(v(-way.z * off, up, way.x * off));
-    want.y = Math.max(want.y, ground(want) + 9);
-    look = look ? look.lerp(want, 0.09) : want;
-    look.y = Math.max(look.y, ground(look) + 6);
-    const to = a.position.clone().lerp(mid, 0.4).addScaledVector(way, 14);
-    at = at ? at.lerp(to, 0.2) : to;
+    const { want, to } = besideThem(back, up, off);
+    look = look ? over(look.lerp(want, 0.16), 6) : want;
+    at = at ? at.lerp(to, 0.3) : to;
     return look.clone();
   },
   at: () => at.clone(),
 });
-/** From your seat: straight on, low, one of them coming up over the ground before you. */
+/** From a place on the ground: one behind a ridge, that comes up over it. */
+const overRidge = (words, biome, side, { seed, seconds = 8 }) => {
+  let one = null, stand = null;
+  const n = (t) => Math.round(t / STEP);
+  /** The place near where it comes up from which the ground hides it before, and not after. */
+  const place = (track, k) => {
+    const top = track[k + n(1)].p, way = flat(track[k + n(1)].p.clone().sub(track[k].p));
+    for (const far of [45, 60, 80]) for (const turn of [0, 0.4, -0.4, 0.8, -0.8]) {
+      const eye_ = over(top.clone().addScaledVector(way.clone().applyAxisAngle(v(0, 1, 0), turn), far).setY(-1e4), 6);
+      let unseen = 0, seen = 0;
+      for (let j = k - n(2.5); j < k; j++) if (hidden(eye_, track[j].p)) unseen++;
+      for (let j = k + n(0.5); j < k + n(2); j++) if (!hidden(eye_, track[j].p)) seen++;
+      if (unseen > n(1.6) && seen > n(1.4)) return eye_;
+    }
+    return null;
+  };
+  return {
+    words, seconds, rigid: true, fov: 32,
+    set() { ({ one, found: stand } = before(biome, side, { seed, lead: 3, good: place })); },
+    fly(u, dt = 1 / 60) { goRound(dt); alone(); },
+    eye() { at = at ? at.lerp(one.flight.position, 0.12) : one.flight.position.clone(); return stand.clone(); },
+    at: () => at.clone(),
+  };
+};
+/** From your seat, your nose brought round to one of them as it comes up, then on at it. */
 const popsUp = (words, biome, side, { seed, seconds = 8 }) => {
-  let one = null, from, way;
+  let one = null, way = null;
   return {
     words, seconds, seat: true,
-    set() {
-      down(biome, side, { seed, wait: 3 });
-      for (let i = 0; i < 1800 && !one; i++) { // on to where one of them is about to come up
-        goRound(1 / 30);
-        alone();
-        sw.advance(1 / 30);
-        one = pair.find((e) => e.ai.mode === 'graze' && e.ai.timer < 0.9 && e.ai.timer > 0.2 && Math.hypot(e.flight.position.x - f.position.x, e.flight.position.z - f.position.z) < 380) ?? null;
-      }
-      one ??= pair[0];
-      from = f.position.clone();
-      way = flat(one.flight.position.clone().sub(from));
-      f.velocity.copy(way).multiplyScalar(60);
-      point(one.flight.position);
-      sw.advance(1 / 60);
-    },
+    set() { ({ one } = before(biome, side, { seed, lead: 2.5, up: 45, good: (track, k) => { const a = track[k + 12]; return a.p.distanceTo(a.you) < 200 && !hidden(a.you, a.p); } })); },
     fly(u, dt = 1 / 60) {
       alone();
       const to = one.flight.position;
-      way.lerp(flat(to.clone().sub(f.position)), 0.03).normalize();
-      f.position.addScaledVector(way, 25 * dt);
-      f.position.y = Math.max(f.position.y, ground(f.position) + 34);
-      f.velocity.copy(way).multiplyScalar(40);
-      const aim = f.position.clone().addScaledVector(way, 200);
-      aim.y = f.position.y + (to.y - f.position.y) * 0.4;
-      point(aim);
+      if (!way && one.ai.mode === 'graze') goRound(dt, 45);
+      else {
+        way ??= to.clone().sub(f.position).normalize();
+        if (to.clone().sub(f.position).dot(way) > 40) way.lerp(to.clone().sub(f.position).normalize(), 0.05).normalize();
+        f.velocity.copy(way).multiplyScalar(66);
+        over(f.position, 26);
+      }
+      at = at ? at.lerp(way && to.clone().sub(f.position).dot(way) < 40 ? f.position.clone().addScaledVector(way, 200) : to, 0.12) : to.clone();
+      point(at);
     },
   };
 };
-/** From your seat, down on one from above till it is shot down. */
-const shotDown = (words, biome, side, { seed, seconds = 9 }) => {
+/** From your seat, behind one that runs for the hills. */
+const runs = (words, biome, side, { seed, seconds = 7 }) => {
   let one = null;
+  return {
+    words, seconds, seat: true,
+    set() {
+      down(biome, side, { seed, wait: 5 });
+      [one] = pair;
+      over(f.position.copy(one.flight.position).addScaledVector(flat(one.flight.velocity), -110).add(v(0, 30, 0)), 25);
+      at = one.flight.position.clone();
+    },
+    fly() {
+      alone();
+      const to = one.flight.position, way = to.clone().sub(f.position), d = way.length();
+      f.velocity.copy(way).setLength(Math.max(60, Math.min(110, 95 + (d - 110) * 0.6)));
+      over(f.position, 22);
+      point(at.lerp(to, 0.2));
+    },
+  };
+};
+/** From your seat, down on them from above: one, then the other. */
+const shotDown = (words, biome, side, { seed, seconds = 9 }) => {
+  let one = null, down_ = 0; // frames since the last went down, looked at a while
   return {
     words, seconds, seat: true,
     set() {
       down(biome, side, { seed, wait: 4 });
       [one] = pair;
-      for (const e of pair) { e.dmg.hull = e.dmg.hullMax /= 50; }
-      tough(one, 2.2);
+      for (const e of pair) tough(e, 1 / 50);
       const way = flat(one.flight.velocity);
-      f.position.copy(one.flight.position).addScaledVector(way, -210).add(v(0, 120, 0));
+      f.position.copy(one.flight.position).addScaledVector(way, -100).add(v(0, 80, 0));
       f.velocity.copy(way).multiplyScalar(80);
       point(one.flight.position);
       sw.advance(1 / 60);
     },
     fly() {
       alone();
-      if (one.alive) engage(one);
-      else sw.input.fire = false;
-      f.position.y = Math.max(f.position.y, ground(f.position) + 45);
+      if (one.alive) { engage(one); at = one.flight.position.clone(); down_ = 0; } else if (++down_ < 70) { sw.input.fire = false; steer(at, 0.05); } else one = pair.find((e) => e.alive) ?? one;
+      over(f.position, 40);
     },
   };
 };
+/** Near by one of them, for a picture: its hull at `hull`. */
+const close = (words, biome, side, { seed, hull = 1, seconds = 3 }) => ({
+  words, seconds, rigid: true, fov: 40,
+  set() { down(biome, side, { seed }); pair[0].dmg.hull = pair[0].dmg.hullMax * hull; },
+  fly(u, dt = 1 / 60) { goRound(dt); alone(); together(); },
+  eye() {
+    const e = pair[0].flight, way = flat(e.velocity);
+    at = e.position.clone();
+    return over(at.clone().addScaledVector(way, 15).add(v(-way.z * 11, 7, way.x * 11)), 4);
+  },
+  at: () => at.clone(),
+});
 
 export const SCENES = (options) => {
-  const seed = Number(options.seed ?? 4242);
+  const seed = Number(options.seed ?? 4300), other = Number(options.seed ?? 4242);
+  if (options.close) return {
+    compact: close('Compact', 'desert', 'compact', { seed }),
+    hegemony: close('Hegemony', 'ice', 'hegemony', { seed }),
+    rogue: close('Rogue', 'alien', 'rogue', { seed }),
+    dust: withThem('Their dust', 'desert', 'hegemony', { seed, seconds: 3, back: -34, up: 10, off: 18 }),
+    hurt: close('Hurt', 'ice', 'compact', { seed, hull: 0.22 }),
+  };
   return {
-    dunes: withThem('Grazers: a pair, low over the dunes', 'desert', 'compact', { seed, seconds: 8 }),
-    ice: withThem('Over ice', 'ice', 'hegemony', { seed, seconds: 7, off: 12 }),
-    ridge: withThem('They keep the hills between you and them', 'rocky', 'rogue', { seed, seconds: 8, back: 46, up: 24, off: -20 }),
-    popup: popsUp('One pops up, lamps lit. One burst, and down again', 'desert', 'compact', { seed, seconds: 9 }),
-    above: shotDown('From above they have nowhere to go', 'ice', 'hegemony', { seed, seconds: 9 }),
+    dunes: withThem('Grazers. A pair, low over the dunes', 'desert', 'compact', { seed, seconds: 8, back: 30, up: 13, off: 26 }),
+    ice: withThem('Their fans throw up what lies under them', 'ice', 'hegemony', { seed, seconds: 7, back: -34, up: 10, off: 16 }),
+    ridge: overRidge('They keep the hills between you and them, then come up over the top', 'desert', 'rogue', { seed: other, seconds: 8 }),
+    popup: popsUp('Lamps lit: 0.6 seconds to turn away. One burst, and it hangs there', 'ice', 'hegemony', { seed, seconds: 8 }),
+    runs: runs('Behind one? It runs for the nearest rise', 'desert', 'hegemony', { seed: other, seconds: 7 }),
+    above: shotDown('Hit it from above', 'ocean', 'rogue', { seed: other, seconds: 9 }),
   };
 };

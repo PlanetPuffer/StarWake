@@ -2,8 +2,8 @@
 // of puffs, one from under each lift fan, of whatever lies there. The higher it is the thinner; none once it has popped up.
 import * as THREE from 'three';
 
-const WAKE = { from: 40, every: 0.055, out: 0.38, back: 1.5, size: [1.1, 2.4] }; // below this height it raises dust, so often; from this far to a side of it and behind, in its radii, as big at its highest and lowest
-const SPRAY = new THREE.Color(0xdfeaf2), CINDER = new THREE.Color(0xff8a3c), WHITE = new THREE.Color(0xffffff);
+const WAKE = { from: 40, every: 0.025, out: 0.38, back: 1.5, strew: 0.8, size: [0.6, 1.45] }; // below this height it raises dust, so often; from this far to a side of it and behind, strewn by so much, in its radii, as big at its highest and lowest
+const SPRAY = new THREE.Color(0xc4d8e2), CINDER = new THREE.Color(0xff8a3c), WHITE = new THREE.Color(0xffffff);
 const _at = new THREE.Vector3();
 
 /** What it throws up over `terrain` at (x, z): the ground's own colour, paler; spray off water, cinders off lava. */
@@ -21,9 +21,10 @@ export function grazerWake({ ship, own }, dt, terrain, effects) {
   own.puff = WAKE.every;
   const near = 1 - gap / WAKE.from, x = v.x / speed, z = v.z / speed, { radius: r } = ship;
   for (const s of [-1, 1]) {
-    _at.set(p.x - x * r * WAKE.back - z * s * r * WAKE.out, 0, p.z - z * r * WAKE.back + x * s * r * WAKE.out);
+    const back = r * WAKE.back + Math.random() * speed * WAKE.every, out = s * r * WAKE.out + (Math.random() - 0.5) * r * WAKE.strew;
+    _at.set(p.x - x * back - z * out, 0, p.z - z * back + x * out);
     const color = tintOf(terrain, own, _at.x, _at.z);
-    _at.y = terrain.surfaceAt(_at.x, _at.z) + 1.5;
-    effects.dustUp(_at, -z * s, x * s, 9, r * (WAKE.size[0] + (WAKE.size[1] - WAKE.size[0]) * near), color);
+    _at.y = terrain.surfaceAt(_at.x, _at.z) + 1;
+    effects.wakeUp(_at, -z * s, x * s, r * (WAKE.size[0] + (WAKE.size[1] - WAKE.size[0]) * near), color);
   }
 }

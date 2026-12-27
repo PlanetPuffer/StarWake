@@ -10976,7 +10976,10 @@ export function createSim({
       if (nextFlier === 'strafer' && grazes && grazerRng.chance(GRAZER_TURNS)) nextFlier = 'grazer';
     }
     if (fieldMax - freeEnemies() < roomFor(nextFlier, packOf(nextFlier))) return;
-    if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
+    if (sim.spawnGroup(nextFlier).length === 0) { // no clear spot this step; no ground for a pair of grazers: a strafer, as the draw said
+      if (nextFlier === 'grazer') nextFlier = 'strafer';
+      return;
+    }
     const turns = nextFlier === 'grazer' ? 2 : 1; // a pair stands for two groups of one
     nextFlier = null;
     sim.spawnTimer = (turns * rng.range(...(sim.landing ? FLIER_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1)) / (sim.landing ? broodShare : 1);

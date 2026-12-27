@@ -14,7 +14,7 @@ for (const biome of opt('biomes', GRAZED.join()).split(',')) for (const how of [
   const least = all.reduce((a, b) => (b.min < a.min ? b : a)), gaps = Float64Array.from(all.flatMap((r) => r.gaps)).sort(), at = (s) => gaps[Math.floor(gaps.length * s)].toFixed(0);
   const minutes = sum((r) => r.time) / 60;
   hit += sum((r) => r.lost) + (least.min <= 0 ? 1 : 0);
-  console.log(`${biome.padEnd(7)} ${how.padEnd(6)} ${planets} planets, ${minutes.toFixed(0)} ship-minutes: flew into the ground ${sum((r) => r.lost)}, least room ${least.min.toFixed(1)} (${least.at}), half the time under ${at(0.5)}, nine tenths under ${at(0.9)}, `
+  console.log(`${biome.padEnd(7)} ${how.padEnd(6)} ${planets} planets (${all.filter((r) => r.gaps.length === 0).length} with no ground for a pair), ${minutes.toFixed(0)} ship-minutes: flew into the ground ${sum((r) => r.lost)}, least room ${least.min.toFixed(1)} (${least.at}), half the time under ${at(0.5)}, nine tenths under ${at(0.9)}, `
     + `over 60 ${(100 * gaps.filter((g) => g > 60).length / gaps.length).toFixed(1)}%; hurt by rock or spout ${(sum((r) => r.scrapes) / minutes).toFixed(2)} steps a minute; pops ${(sum((r) => r.pops) / minutes).toFixed(1)} a minute, shots ${(sum((r) => r.shots) / (sum((r) => r.pops) || 1)).toFixed(1)} a pop; ran for a hill ${(100 * sum((r) => r.hid) / 60 / minutes).toFixed(0)}% of the time`);
 }
 process.exitCode = hit ? 1 : 0;

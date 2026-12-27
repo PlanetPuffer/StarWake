@@ -688,6 +688,10 @@ export function createEffects(scene) {
     dustUp(p, x, z, speed, sz, color) {
       smoke.spawn(p, x * speed + off(5), 7 + Math.random() * 16, z * speed + off(5), color, sz * (0.7 + Math.random() * 0.6), 1.1, 1.4, 0, 1.6);
     },
+    /** What lies on the ground raised at `p` by a fan passing low over it, out along (`x`, `z`), `sz` big: it hangs low and spreads. */
+    wakeUp(p, x, z, sz, color) {
+      smoke.spawn(p, x * 7 + off(6), 2 + Math.random() * 7, z * 7 + off(6), color, sz * (0.5 + Math.random() * 0.9), 0.7 + Math.random() * 0.8, 1.2, 0, 2.4);
+    },
     /** Fire let out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share. */
     ventFire(p, reach, seconds, dt) {
       const v = (reach * 1.3) / seconds;
