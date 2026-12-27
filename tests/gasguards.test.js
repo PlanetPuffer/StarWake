@@ -7,9 +7,10 @@ import { GAS } from '../src/gen/terrain.js';
 import { RACK } from '../src/gen/gasworks.js';
 import { hullGap } from '../src/sim/boss.js';
 import { RIDE } from '../src/sim/organwave.js';
-import { AVENGED, hurtOn } from '../src/sim/worksguard.js';
+import { ANVILS_OUT, AVENGED, WORKS_GUARDS, hurtOn } from '../src/sim/worksguard.js';
 import { POINTS } from '../src/sim/world.js';
 import { DT, controls, inRun } from './simkit.js';
+import { LANCE, lance } from './gaskit.js';
 import { surfaceSim } from './surfacekit.js';
 
 const over = (n = 8, seed = 1, options) => inRun(GAS, n, seed, options);
@@ -31,17 +32,16 @@ function on(sim, seconds, at = null) {
 /** Everything with a gun put to sleep, so only what a test is about moves. */
 const still = (sim) => { for (const e of sim.enemies) if (e.grounded) e.stun = Infinity; };
 
-test('every works has a full rack as you come; the first group to come is a guard off the one nearest you, down its rail and away', () => {
+test('every works has a full rack as you come; the first group to come is two guards off the one nearest you, down their rails and away', () => {
   for (const seed of [1, 4, 9]) {
     const sim = over(8, seed);
     still(sim);
     assert.equal(hung(sim), sim.works.length * RACK.hooks.length);
     const events = on(sim, 3.2), [g] = guards(sim);
-    assert.equal(guards(sim).length, 1);
-    assert.equal(g.role, 'anvil', 'the heavy one first');
+    assert.deepEqual(guards(sim).map((e) => e.role), ['anvil', 'fork'], 'the heavy one first');
     const p = sim.player.flight.position, near = sim.works.reduce((a, b) => (a.flight.position.distanceTo(p) <= b.flight.position.distanceTo(p) ? a : b));
     assert.equal(g.mount.host, near);
-    assert.equal(hung(sim), sim.works.length * RACK.hooks.length - 1);
+    assert.equal(hung(sim), sim.works.length * RACK.hooks.length - WORKS_GUARDS);
     assert.ok(events.some((e) => e.type === 'worksGuard' && e.what === 'wave'));
     assert.equal(g.side, sim.raiders);
     const top = g.flight.position.y;
@@ -82,7 +82,7 @@ test('one on its rail can be shot, and pays as a raider does', () => {
   assert.ok(POINTS.fork >= POINTS.dart && POINTS.anvil > POINTS.fork);
 });
 
-test('about half the groups that come are guards while any hang, one each, and the field is never over its size', () => {
+test('about half the groups that come are guards while any hang, two at a time, and the field is never over its size', () => {
   for (const seed of [3, 6]) {
     const sim = over(9, seed), seen = new Set(), groups = [];
     still(sim);
@@ -97,7 +97,7 @@ test('about half the groups that come are guards while any hang, one each, and t
     });
     const mine = groups.filter((g) => g.some((r) => r === 'fork' || r === 'anvil'));
     assert.ok(mine.length >= 2 && Math.abs(mine.length - groups.length / 2) <= 1, `${mine.length} of ${groups.length}`);
-    for (const g of mine) assert.equal(g.length, 1);
+    for (const g of mine) assert.equal(g.length, WORKS_GUARDS);
     assert.ok(most <= 8, `${most} at once`);
   }
 });
@@ -112,12 +112,55 @@ test('the works you hit first lets go all of its own, and the call is heard and 
   const events = on(sim, 0.2);
   assert.deepEqual(w.hung, [false, false, false]);
   assert.equal(guards(sim).filter((g) => g.mount?.host === w).length, 3);
-  assert.ok(sim.spawnTimer > wait + 15, 'they come on top of the fliers, not in their place');
+  assert.ok(sim.spawnTimer > wait + 7, 'they come on top of the fliers, not in their place');
   const calls = (list) => [list.filter((e) => e.type === 'worksGuard' && e.what === 'called').length, list.filter((e) => e.type === 'callout' && /guards/.test(e.text ?? '')).length];
   assert.deepEqual(calls(events), [1, 1]);
   shoot(sim, sim.works[0].targets[0], 1);
   assert.deepEqual(calls(on(sim, 3)), [0, 0]);
   assert.ok(sim.works[0].hung.every(Boolean));
+});
+
+test('no more than two Anvils come unasked at a time; Forks come in their place', () => {
+  const sim = over(12, 4), roles = [];
+  still(sim);
+  const seen = new Set();
+  on(sim, 60, () => {
+    for (const g of guards(sim)) if (!seen.has(g.id)) { seen.add(g.id); roles.push(g.role); }
+    for (const e of sim.enemies) if (!e.grounded && !e.mount && e.role !== 'anvil' && sim.time - (e.ai.born ??= sim.time) > 6) e.alive = false; // (all but the Anvils soon shot down)
+    return new Vector3(0, 400, 900);
+  });
+  assert.equal(roles.filter((r) => r === 'anvil').length, ANVILS_OUT);
+  assert.ok(roles.filter((r) => r === 'fork').length > 3, roles.join());
+});
+
+test('hit with the field full, the rack goes as places open, and still in place of the groups that waited', () => {
+  const sim = over(8, 5);
+  still(sim);
+  on(sim, 0.5);
+  for (let k = 0; k < 8; k++) sim.spawnGroup('strafer', new Vector3(k * 60 - 240, 700, 0), 1);
+  sim.spawnTimer = -30; // a group has waited for room this long
+  const w = sim.works.at(-1), fliers = () => sim.enemies.filter((e) => e.alive && !e.grounded), full = fliers().length; // (over its size)
+  shoot(sim, w.targets[0], 1);
+  on(sim, 0.5);
+  assert.ok(full >= 8 && w.hung.every(Boolean), 'they came with no room');
+  while (w.hung.every(Boolean)) { // one of them down at a time, till there is a place
+    fliers().find((e) => e.role === 'strafer').alive = false;
+    on(sim, 0.1);
+  }
+  assert.equal(w.hung.filter(Boolean).length, 2);
+  assert.ok(sim.spawnTimer > 0, `${sim.spawnTimer}`);
+  fliers().filter((e) => e.role === 'strafer').forEach((e) => { e.alive = false; });
+  on(sim, 0.2);
+  assert.ok(!w.hung.some(Boolean));
+});
+
+test('a Lance that stops on a works calls them too', () => {
+  const sim = over(8, 5, { loadout: LANCE }), w = sim.works[0];
+  still(sim);
+  lance(sim, w.flight.position);
+  on(sim, 0.1);
+  assert.equal(w.hurt.by, sim.player.id);
+  assert.ok(sim.worksGuard.called);
 });
 
 test('an Anvil stands off its works on the side whoever it is on is on, wherever they go', () => {

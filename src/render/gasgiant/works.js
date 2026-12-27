@@ -1,6 +1,6 @@
 // The gas giant's floating works and the quiet life round them: each a mesh of the ship kit's (gen/shipkit/gasworks.js) in the
 // kit's own material, swaying as gen/gasworks.js says; vapour let off by its cells and the gas burning at its stack; and the
-// lighters that go from one pad to another's. Nothing here is met by the sim.
+// lighters that go from one pad to another's. The works and the floats are the world's too (sim/gasgiant.js, sim/gasfloats.js); the lighters are only seen.
 //
 // To hang a target on one: `objects[i].add(mesh)` at one of gen/gasworks.js SEATS (times nothing: they are in the works' own
 // units, UNIT of the world's); what the sim needs is the same pose from `worksAt`, with no view.
@@ -61,7 +61,7 @@ function createRoute(r, plan) {
   };
 }
 
-/** The works of the gas giant of `seed`, its cloud's level at `level`, and what floats round them (`afloat`: see floats.js), its guards on their racks (`works`, the world's, each with its `hung`) in `side`'s paint: `{ object, objects, update(time), dispose() }`; the `sea` (cloudsea.js) is told where each stands, for its shade. */
+/** The works of the gas giant of `seed`, its cloud's level at `level`, and what floats round them (`afloat`: see floats.js), its guards on their racks (`works`, the world's, each with its `hung`) in the paint of the side `raiders`: `{ object, objects, update(time), dispose() }`; the `sea` (cloudsea.js) is told where each stands, for its shade. */
 export function createGasWorks(seed, level, { works, afloat, raiders }, { sea, lit, dark, wind }) {
   const object = new THREE.Group(), plan = planWorks(seed), r = createRng(seed).fork('gas works look');
   const { material, moves } = worksMaterial();

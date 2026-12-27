@@ -13,12 +13,13 @@ import { hullGap, hullOf, shipHit } from '../src/sim/boss.js';
 import { solidGap } from '../src/sim/solids.js';
 import { BOLT } from '../src/sim/hazards.js';
 import { DT, controls, inRun } from './simkit.js';
+import { LANCE, lance } from './gaskit.js';
 
 const KINDS = Object.keys(FLOAT_KINDS), SHOT = Object.keys(FLOAT_BALLS);
 const planned = (seed) => { const works = planWorks(seed); return { works, floats: planFloats(seed, works) }; };
 /** A gas giant in a run, quiet: no guns, fliers or lightning, you high over the middle. */
-function quiet(seed = 7, n = 8) {
-  const sim = inRun(GAS, n, seed);
+function quiet(seed = 7, n = 8, options) {
+  const sim = inRun(GAS, n, seed, options);
   sim.enemies.length = 0;
   sim.hazards.bolt.timer = Infinity;
   sim.objective = null;
@@ -156,7 +157,7 @@ test('buoys, balloons and barges are shot down, by you alone, for points; they f
   assert.ok(fallen(1) < fallen(2) && fallen(9) - fallen(8) < 63);
 });
 
-test('the rest never breaks, and a beam, a missile and a blast find what does', () => {
+test('the rest never breaks, and a missile and a blast find what does', () => {
   const sim = quiet();
   for (const kind of ['station', 'spentworks', 'flaretower']) assert.equal(one(sim, kind).structure, null);
   step(sim, 0.1);
@@ -169,6 +170,21 @@ test('the rest never breaks, and a beam, a missile and a blast find what does', 
   second.structure.hp = 1;
   hit(sim, second, 50, new Vector3(0, 4, 90));
   assert.ok(!second.structure.alive && (!ship.alive || ship.dmg.hull + ship.dmg.shield < whole), 'its blast hurt nobody by it');
+});
+
+test('a Lance hurts whichever it stops on, wherever on it that is', () => {
+  let hurt = 0, all = 0;
+  for (const kind of SHOT) for (const { at } of FLOAT_BALLS[kind]) for (let a = 0; a < 5; a++) {
+    const sim = quiet(7, 8, { loadout: LANCE }), o = one(sim, kind), was = o.structure.hp;
+    sim.solidHulls.length = 0;
+    sim.afloat.forEach((e) => { if (e !== o) e.alive = false; }); // (nothing else in the way)
+    const to = new Vector3().fromArray(at).multiplyScalar(UNIT).applyQuaternion(o.flight.quaternion).add(o.flight.position);
+    const beam = lance(sim, to, new Vector3(Math.sin(a * 1.26) * 150, 20, Math.cos(a * 1.26) * 150));
+    if (hullGap(o, beam.to) > 4) continue; // stopped by a works
+    all++;
+    if (o.structure.hp < was) hurt++;
+  }
+  assert.ok(all > 20 && hurt === all, `${hurt} of ${all}`);
 });
 
 test('no bolt is laid by the great ones that stand, nor does anything come, or the gate open, in one', () => {

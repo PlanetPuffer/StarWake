@@ -3,7 +3,7 @@
 The owner: "a few more things floating", and "the forks and anvil also act as a defense here".
 
 1. `src/gen/gasfloats.js`: what floats besides the works, as plain data: where (`planFloats(seed, works)`), how each hangs or moves
-   (`floatAt`), how a felled one falls (`fallAt`), its solids. Six kinds, 15 to 17 in all: way buoys and sounding balloons (shot down), a line of
+   (`floatAt`), how a felled one falls (`fallAt`), its solids. Six kinds, 10 to 16 in all: way buoys and sounding balloons (shot down), a line of
    gas barges (shot down, moving), a loading station, a spent works, flare towers (cover).
 2. `src/gen/shipkit/gasfloats.js`: their shapes, in the works' paints; `modelcheck` clean. Looks first, by stills.
 3. `src/render/gasgiant/floats.js`: one instanced draw a kind; the flames and the smoke of the fallen in the works' own gas shader.

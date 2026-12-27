@@ -51,8 +51,12 @@ export function createFloats(seed, works, level, { id, stand, only = null }) {
       turnOf(pose, flight.quaternion);
       if (dt > 0) flight.velocity.copy(flight.position).sub(was).divideScalar(dt);
       if (!s) continue;
-      FLOAT_BALLS[f.kind].forEach(({ at }, i) => s.spheres[i].pos.fromArray(at).multiplyScalar(UNIT).applyQuaternion(flight.quaternion).add(flight.position));
-      Object.assign(s, { x: flight.position.x, y: flight.position.y + STRUCTURES[f.kind].foot, z: flight.position.z, yaw: pose.yaw });
+      const balls = FLOAT_BALLS[f.kind];
+      for (let i = 0; i < balls.length; i++) s.spheres[i].pos.fromArray(balls[i].at).multiplyScalar(UNIT).applyQuaternion(flight.quaternion).add(flight.position);
+      s.x = flight.position.x;
+      s.y = flight.position.y + STRUCTURES[f.kind].foot;
+      s.z = flight.position.z;
+      s.yaw = pose.yaw;
     }
   }
   (only ?? planFloats(seed, works)).forEach(add);

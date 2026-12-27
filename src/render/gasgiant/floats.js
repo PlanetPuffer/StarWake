@@ -87,5 +87,6 @@ export function createFloats(all, level, material, gas) {
 export function floatsAlone(all, level) {
   const gas = gasMaterial(new THREE.Color(0.9, 0.84, 0.74), new THREE.Color(0.42, 0.33, 0.26));
   gas.uniforms.uDown.value.set(0, 1);
-  return createFloats(all, level, worksMaterial().material, gas);
+  const view = createFloats(all, level, worksMaterial().material, gas);
+  return { ...view, update(time) { gas.uniforms.uTime.value = time; view.update(time); } };
 }

@@ -758,13 +758,25 @@ The owner, on its film: a few more things floating, and the Organ's Forks and An
 - **What each is for:** buoys mark the lanes, balloons listen to the weather, barges carry the gas the works draw, towers burn off what is over,
   the spent works is cover. All are solid (`sim.solidHulls`), so shots stop on them and ships steer round. None stands by a works or in more than 2% of the lines to a target.
 - **Shot down** (`sim/gasfloats.js`): buoy 40 hull and 50 points, balloon 25 and 75, barge 90 and 100, its blast 45 within 55. They are structures, so every
-  weapon finds them; only your side's fire hurts them. They fall burning into the cloud in under nine seconds, solid no more.
-- **Lightning** strikes clear of the great ones that stand. Nothing arrives, and no gate opens, in any of them or on the barges' way.
-- **The guards** (`src/sim/worksguard.js`): a rack of a Fork, an Anvil and a Fork under every works' stern. Every other group of fliers is one guard off
-  the rack nearest you, while any hang. The first works hit lets go its whole rack at once, each in place of a later group, so as many come in all.
+  weapon of yours finds them, and a Lance hurts whichever it stops on; nobody else's fire does them harm. They fall burning into the cloud in under nine seconds, solid no more.
+- **Lightning** strikes clear of the great ones that stand. Nothing arrives in one, and no gate opens in one or on the barges' way.
+- **The guards** (`src/sim/worksguard.js`): a rack of a Fork, an Anvil and a Fork under every works' stern. Every other group of fliers is two guards off
+  the rack nearest you, while any hang (one by one they were a fifth less to fight than the fliers they stood for). The first works hit lets go all of
+  its own at once, or as fast as the field has room, each two in place of a later group. But for those, no Anvil comes while two fly.
 - **An Anvil** stands about 205 out from its works toward whoever it is on, and moves to its next standing works when its own has no target left. **A Fork** flies rounds from
   works to works, up to 24 seconds, till somebody comes within 420 or a works is hit; then it attacks as in the Organ's bay.
 - **Whom they go for:** whoever hurt their works or a guard of it in the last 6 seconds, you or a squadmate; else as a strafer chooses.
 - **The Organ's own** are as they were: `simtrace organ`, three fights of 150 seconds, the same to the last bit; so are the seven other planets.
 - **Field guide:** Guards is a new kind of its own (Fork, Anvil); the three that fall are under Ground.
 - **Cost:** `gpuframe`, best of 14, High: 8.3 to 8.4 ms, 8.0 to 8.2 and 8.4 to 8.6, before and after, from high, low and in the billows; in a fight 8.5 to 8.6.
+- **Difficulty**, scripted hands (`surfacefight --biomes gas`), 192 flights a side and hand, the same seeds, before and after:
+
+| Sectors 5 / 8 / 12 | Average hands | Good hands |
+|---|---|---|
+| Time, median, before | 63 / 85 / 94 s | 48 / 61 / 65 s |
+| after | 71 / 91 / 100 s | 49 / 60 / 68 s |
+| Damage taken, mean, before | 217 / 280 / 278 | 127 / 140 / 189 |
+| after | 205 / 227 / 264 | 134 / 133 / 171 |
+
+  Over all sectors average hands take 10% longer (give or take 3) and 10% less damage (6), good hands 5% longer (3) and 4% less damage (6). The other planets took 100 / 130 / 118 s
+  and 66 / 92 / 85 s at step 14. The hands never shoot at what floats, and never take cover.

@@ -28,7 +28,7 @@ import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmospher
 import { GAS, SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createFloats, floatRoom } from './gasfloats.js';
 import { createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
-import { createWorksGuard, hurtOn } from './worksguard.js';
+import { WORKS_GUARDS, createWorksGuard, hurtOn } from './worksguard.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, wallAt } from '../gen/baseplan.js';
 import { createProps, fieldChunks } from '../gen/props.js';
 import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, planSites, structureSpheres } from '../gen/sites.js';
@@ -2338,11 +2338,10 @@ export function createSim({
   /** The guards of a gas giant's works: their rails, and their call, as soon as anything that stands on a works, or the works itself, is hit by your side. */
   function stepWorksGuard(dt) {
     sim.worksGuard.step(dt);
-    if (sim.worksGuard.called) return;
-    const w = sim.works.find((o) => o.hurt.at > -Infinity);
-    if (!w) return;
-    const n = sim.worksGuard.call(w, fieldMax - freeEnemies());
-    for (let k = 0; k < n; k++) sim.spawnTimer += rng.range(...SURFACE_GAP); // each in place of a group that would have come
+    const w = sim.worksGuard.called ? null : sim.works.find((o) => o.hurt.at > -Infinity);
+    if (w) sim.worksGuard.call(w);
+    const n = sim.worksGuard.answer(fieldMax - freeEnemies());
+    if (n > 0) sim.spawnTimer = Math.max(0, sim.spawnTimer) + (n / WORKS_GUARDS) * rng.range(...SURFACE_GAP); // in place of the groups that would have come
   }
 
   /** What is told of warden `e` as it begins: that it comes up, and that its lamps are lit for a burst. */
@@ -5139,14 +5138,14 @@ export function createSim({
   }
 
   /**
-   * Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES.
+   * Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES (a works' guard still on its rail does).
    * A boss in several bodies has left `sim.enemies` (they are its parts) but still counts as the one flier it is.
    */
   function freeEnemies() {
     let n = sim.boss?.alive && sim.boss.split ? 1 : 0;
     let fins = 0;
     for (const e of sim.enemies) {
-      if (e.mount || e.onStrip || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet
+      if ((e.mount && !e.ai?.holds) || e.onStrip || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet
       if (e.role === 'needlefin') fins++;
       else n++;
     }
@@ -11139,7 +11138,7 @@ export function createSim({
     if (!sim.objective || sim.objective.done || sim.walker?.mode === 'fight') return;
     sim.spawnTimer -= dt;
     if (sim.spawnTimer > 0) return;
-    if (sim.worksGuard && !nextFlier && fieldMax - freeEnemies() >= 1 && sim.worksGuard.due()) {
+    if (sim.worksGuard && !nextFlier && fieldMax - freeEnemies() >= WORKS_GUARDS && sim.worksGuard.due()) {
       sim.worksGuard.send();
       sim.spawnTimer = rng.range(...SURFACE_GAP);
       return;
@@ -11412,17 +11411,18 @@ export function createSim({
       if (h !== null) reach = Math.min(reach, h);
     }
     const hull = capitalEntry(_from, _to, st.beamRadius);
-    let worn = null; // the hull it stops on, if that is one it wears down (a wave's cruiser's)
+    let worn = null, met = null; // the hull it stops on, if that is one it wears down (a wave's cruiser's); and whichever it is
     if (hull && hull.t < reach) {
       reach = hull.t;
-      worn = hull.cap;
+      worn = met = hull.cap;
     }
     const foes = foesOf(owner, firesFor(shooter));
     const stop = fireStop(owner, firesFor(shooter), _from, _to);
     if (stop && stop.t < reach) {
       stopAtDome(stop.dome, _from, _to, stop.t, _to, damage, owner);
-      worn = null;
+      worn = met = null;
     } else _to.lerp(_from, 1 - reach);
+    if (owner !== 'enemy' && sim.works?.includes(met)) hurtOn(met, shooter.id, sim.time);
     if (owner !== 'enemy') sim.swarm?.beam(_from, _to, damage, shooter.id);
     const hits = [];
     for (const e of foes) {
@@ -11435,7 +11435,7 @@ export function createSim({
     if (mine) {
       const rocks = [...asteroids, ...debris.pieces, ...fittings].filter((a) => a.alive && !inBall(a) && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
       for (const a of rocks) hurtRock(a, damage, true, kind);
-      const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(beam.from, beam.to, e.pos, e.radius + st.beamRadius) !== null));
+      const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && (s === met?.structure || s.spheres.some((e) => segmentSphereHit(beam.from, beam.to, e.pos, e.radius + st.beamRadius) !== null)));
       for (const s of burnt) markStructure(s, hurtStructure(s, damage, kind));
     }
     emit(beam);

@@ -8,8 +8,11 @@ import { RACK, UNIT } from '../gen/gasworks.js';
 import { createMount } from './boss.js';
 import { RIDE, ride } from './organwave.js';
 
-/** Every other group of the fliers is a guard, while any hangs. */
+/** Every other group of the fliers is of guards, while any hangs, this many together: about as many as another group is. */
 const TURNS = 2;
+export const WORKS_GUARDS = 2;
+/** No more Anvils come while this many fly, but off the works that is hit: they are slow, and would fill the sky by works nobody is at. */
+export const ANVILS_OUT = 2;
 /** An Anvil holds this far out from its works' middle toward whoever it is on, this far over the works, or over them where they are higher, but no higher than `most` over it. */
 const POST = Object.freeze({ out: 205, over: 35, most: 130 });
 /** A Fork's round: seconds of it at the most, how wide of a works and how high over it he goes, and that near he turns for the next; anybody this near him ends it. */
@@ -25,13 +28,18 @@ export function hurtOn(w, id, time) {
 
 /**
  * The guards of `works` (gasgiant.js createWorks `all`, each with its `hung`: whether each hook of its rack still holds one). `io`: `you`, a flight;
- * `guard(role, works, pos)` a new one hung at `pos` of its works; `emit(what, pos, more)`. `call(w)`: works `w` is hit, `send()`: the next
- * lets go; both return how many went. `due()`: the next group of fliers is one of these.
+ * `guard(role, works, pos)` a new one hung at `pos` of its works; `emit(what, pos, more)`. `due()`: the next group
+ * of fliers is of these, and `send()` lets it go. `call(w)`: works `w` is hit; `answer(room)` then lets go of all it has left, as fast as there is
+ * `room` for them, and returns how many went.
  */
 export function createWorksGuard(works, io) {
-  const riders = [];
-  let turn = 0, called = false;
-  const hangs = (w) => w.hung.some(Boolean);
+  const riders = [], anvils = [];
+  let turn = 0, called = null;
+  /** The hook of `w` whose guard goes next, the heaviest that may; -1 with none. */
+  const nextOf = (w) => {
+    const heavy = RACK.hooks.findIndex((h, k) => h.role === 'anvil' && w.hung[k]);
+    return heavy >= 0 && anvils.filter((g) => g.alive).length < ANVILS_OUT ? heavy : RACK.hooks.findIndex((h, k) => h.role !== 'anvil' && w.hung[k]);
+  };
   function letGo(w, k) {
     const { role, at } = RACK.hooks[k], pos = at.map((v) => v * UNIT), g = io.guard(role, w, pos);
     w.hung[k] = false;
@@ -40,31 +48,31 @@ export function createWorksGuard(works, io) {
     Object.assign(g.ai, { holds: w, ride: 0, rounds: role === 'fork' && !called ? ROUND.secs : 0, next: works.indexOf(w) });
     g.ai.way.set((Math.sign(at[0]) || 1) * RIDE.wide[role] * 0.6, -0.12, 1).normalize();
     riders.push(g);
+    if (role === 'anvil') anvils.push(g);
     io.emit('wave', g.flight.position.clone(), { id: w.id });
   }
+  /** One off the rack nearest you that has one to go. */
+  function sendOne() {
+    let best = null, bestD = Infinity;
+    for (const w of works) {
+      const d = nextOf(w) >= 0 ? w.flight.position.distanceToSquared(io.you.position) : Infinity;
+      if (d < bestD) [best, bestD] = [w, d];
+    }
+    if (best) letGo(best, nextOf(best));
+  }
   return {
-    get called() { return called; },
+    get called() { return called !== null; },
     did: [], // what they do that is heard, each step (ai.js anvilGuns)
-    due: () => turn++ % TURNS === 0 && works.some(hangs),
-    /** The heaviest left on the rack nearest you. */
-    send() {
-      let best = null, bestD = Infinity;
-      for (const w of works) {
-        const d = hangs(w) ? w.flight.position.distanceToSquared(io.you.position) : Infinity;
-        if (d < bestD) [best, bestD] = [w, d];
-      }
-      if (!best) return 0;
-      const heavy = RACK.hooks.findIndex((h, k) => h.role === 'anvil' && best.hung[k]);
-      letGo(best, heavy >= 0 ? heavy : best.hung.indexOf(true));
-      return 1;
-    },
-    /** The first of the works to be hit calls them: all of its own that there is `room` for, and no Fork flies rounds any more. */
-    call(w, room) {
-      if (called) return 0;
-      called = true;
-      let n = 0;
-      for (let k = 0; k < w.hung.length && n < room; k++) if (w.hung[k]) { letGo(w, k); n++; }
+    due: () => turn++ % TURNS === 0 && works.some((w) => nextOf(w) >= 0),
+    send() { for (let k = 0; k < WORKS_GUARDS; k++) sendOne(); },
+    /** The first of the works to be hit calls them, and no Fork flies rounds any more. */
+    call(w) {
+      called = w;
       io.emit('called', w.flight.position.clone(), { id: w.id });
+    },
+    answer(room) {
+      let n = 0;
+      for (let k = 0; called && k < called.hung.length && n < room; k++) if (called.hung[k]) { letGo(called, k); n++; }
       return n;
     },
     /** Those on their rails a step on. */
