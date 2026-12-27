@@ -637,6 +637,22 @@ ids; an older save has none and flies as before.
 - **The tools** `fleetwar.mjs` and `tests/battlepilots.js` fly a pilot on their own hull with `--mortal <share of each hit>` and buy these with
   `--own`. Until now a pilot there could not be shot down.
 
-**Measured**: being flown on GitHub as this is written (see the pull request).
+**Measured** (`fleetwar.mjs --mortal 1 --own ...`, sector 8, no orders, no other improvement; the same 96 battles for each figure, chance moves one by
+about 5 battles. A battle you are shot down in is not won. The scripted pilots never come home to mend, and buy nothing aboard)
+
+| Of 96 battles | Neither | Shelter | Pull-back | Both |
+|---|---|---|---|---|
+| Average pilot wins | 48 | 48 | 49 | 49 |
+| …is shot down / pulled back | 6 / 0 | 6 / 0 | 5 / 1 | 5 / 1 |
+| Weak pilot wins | 27 | 27 | 30 | 30 |
+| …is shot down / pulled back | 22 / 0 | 22 / 0 | 8 / 15 | 8 / 15 |
+
+- **Pull-back is worth 1 battle in 100 to an average pilot and 3 to a weak one**, who is lost in 8 battles in place of 22.
+- **It is seldom there at the end of a losing battle.** In the first 56 of the average pilot's battles, all four times they were lost every bay of the ship was
+  already broken, 4 to 6 minutes in with its hull bar at 11 to 36%. A bay repaired or mended brings it back.
+- **Shelter wins these pilots nothing**: they fight at the other ship, and are near their own with a shield to bring back 1 to 2% of the time. It
+  is for a pilot who falls back to it, and for a squadron sector, where the ship lies 450 ahead as you arrive; neither was measured.
+- **Nobody flying, everything bought** (all twelve improvements, three orders, three repairs; 6 battles): the same battles to the last figure with
+  these two and without, mean margin +0.030 (limit 0.25), 7.0 minutes at least (limit 5.5). Both act on you alone. No band was changed.
 
 **Not checked**: either of them by a person at the keyboard; whether 10,000 feels fair; the sounds, heard one after the other.
