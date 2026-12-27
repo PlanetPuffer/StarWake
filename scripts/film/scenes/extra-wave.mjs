@@ -11,9 +11,9 @@ function by(p, q, far, up, off = 0) {
   return p.clone().addScaledVector(to, far).add(v(-to.z, 0, to.x).multiplyScalar(off)).add(v(0, up, 0));
 }
 /** The battle on till `done()` (at most `most` seconds), you over your own capital and out of it. */
-function on(done, most) {
+const on = (done, most) => {
   for (let t = 0; t < most && !done(); t += 0.1) { f.position.copy(ours.flight.position).add(v(0, 230, 0)); f.velocity.set(0, 0, 0); sim.player.dmg.shield = sim.player.dmg.shieldMax; sw.advance(0.1); }
-}
+};
 /** A fleet battle 75 seconds in, under a clear sky, `cap`'s bar just short of the call. */
 function stage(behind) {
   battle({ sectorSeed: 4444 });
@@ -28,7 +28,7 @@ function stage(behind) {
 }
 const bars = (a, high, b, low) => { a.hullBar.hp = a.hullBar.max * high; b.hullBar.hp = b.hullBar.max * low; };
 /** `cap` falls the last of the way, and calls. */
-const call = (cap, other) => { if (!called) bars(other, 0.8, cap, 0.45); called = true; };
+const call = (cap, other) => { if (!called) bars(other, 0.8, cap, 0.44); called = true; };
 /** A bracket round each ship `cap` called, in `colour`. */
 const marked = (cap, colour) => overlay(() => {
   for (const e of wave(cap)) {

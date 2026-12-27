@@ -696,7 +696,7 @@ whole number was flown.
 The owner agreed on 2026-12-26 to try something that answers a lead (*"yeah let's try that"*), healing having moved nothing. Plan:
 `docs/superpowers/plans/2026-12-26-losing-wave.md`.
 
-**The rule** (`src/sim/extrawave.js`), one for both capitals: once a battle, a capital whose hull bar is `CALL_BEHIND` (three tenths of a full one)
+**The rule** (`src/sim/extrawave.js`), one for both capitals: once a battle, a capital whose hull bar is `CALL_BEHIND` (a third of a full one)
 behind the other's, not in the first minute and with more than `CALL_LEAST` (a fifth) of its own left, calls in more of its side's ships.
 Eight of them in the first battles (sector 7), one more every four sectors, ten at most: gunboats and frigates, and three or four strafers. They
 jump in behind their capital, so they have the whole battle to cross, and their hulls are `WAVE_HULL` (5) times a fleet ship's for it.

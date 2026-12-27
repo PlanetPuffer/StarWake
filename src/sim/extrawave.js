@@ -7,7 +7,7 @@
 import { BATTLE_FROM } from './battleroute.js';
 
 /** A capital calls once its bar is this far behind the other's (a share of a full one)… */
-export const CALL_BEHIND = 0.3;
+export const CALL_BEHIND = 0.33;
 /** …no sooner than this into the battle (s)… */
 export const CALL_AFTER = 60;
 /** …and with more than this of its own left: one nearly down calls nobody. */

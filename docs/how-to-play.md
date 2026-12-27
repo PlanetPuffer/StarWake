@@ -337,7 +337,7 @@ In a fleet battle the damaged parts of both capitals heal, slowly: one that noth
 back bit by bit, up to what it came into the battle with (a repaired part, up to what the repair gave it), and any hit that
 hurts it stops it. So finish what you start. A part that is destroyed stays destroyed, unless you pay for its repair.
 
-In a fleet battle a capital that falls three tenths of a hull bar behind calls for help, once: more of its side's ships jump in
+In a fleet battle a capital that falls a third of a hull bar behind calls for help, once: more of its side's ships jump in
 behind it. The gunboats and frigates among them do harm to the other capital's hull itself, so shoot those first if the call is
 the enemy's; the fighters go for whoever has lately hurt their capital the most. Your own capital does the same for you.
 
