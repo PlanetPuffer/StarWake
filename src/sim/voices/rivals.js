@@ -6,6 +6,7 @@
 //
 // `{me}` is the speaker, `{who}` your pilot it concerns, `{n}` a count in words (`count` names which), `{ago}` how long
 // since, `{place}` a front or a sector (of your downing them; `{there}` and `{since}` of their downing you).
+import { STARWAKE } from './starwake.js';
 
 const asLine = (line) => (typeof line === 'string' ? { text: line } : line);
 const needs = (facts, line) => ({ ...asLine(line), needs: facts.split(' ') });
@@ -24,6 +25,7 @@ const ranked = (facts, ...lines) => lines.map((line) => needs(`ranked ${facts}`,
  */
 const call = (priority, chance, wait, more = {}) => Object.freeze({ priority, odds: 1, chance, wait, small: false, answers: null, ...more });
 export const RIVAL_CALLS = Object.freeze({
+  capitalWarns: call(2, 1 / 2, 20), // their capital ship, of the Starwake (as your own does: radio.js capitalSees)
   hail: call(2.25, 1, 3),
   ward: call(2, 1, 20),
   silence: call(1, 1 / 3, 5, { answers: 'hail' }),
@@ -54,7 +56,12 @@ export const RIVAL_CALLS = Object.freeze({
 });
 
 export const RIVAL_LINES = Object.freeze({
+  capitalWarns: { any: STARWAKE.theirCapital },
   hail: {
+    any: [
+      ...STARWAKE.stranger.map((line) => needs('starwake own', line)),
+      ...STARWAKE.known.map((line) => needs('starwake knows', line)),
+    ],
     compact: [
       ...ranked('own',
         'Grand Marshal. I have been told to take no chances with you.',
@@ -398,7 +405,7 @@ export const RIVAL_FACTS = Object.freeze([
   'own', 'isRookie', 'score', 'youShot', 'youShotOnce', 'youShotMany', 'youShotAt', 'youShotAgo', 'bySlugs', 'byBeam', 'byBlast',
   'theyShot', 'theyShotAt', 'theyShotAgo', 'oneEach', 'mateGotThem', 'mateGotThemAt', 'mateGotThemAway', 'gotMate', 'abroad',
   'killedMate', 'killedFriend', 'alone', 'turned', 'turnedMany', 'outMany', 'shot', 'burned', 'thirdFall', 'friendOwed',
-  'ranked', 'owed', 'owedAt', 'downed', 'away', 'hurt', 'staying', 'swornYou', 'swornMate', 'settled', 'nemesis', 'nemesisOnce', 'nemesisTwice', 'oldFriend', 'leads', 'leadsAlone',
+  'starwake', 'knows', 'ranked', 'owed', 'owedAt', 'downed', 'away', 'hurt', 'staying', 'swornYou', 'swornMate', 'settled', 'nemesis', 'nemesisOnce', 'nemesisTwice', 'oldFriend', 'leads', 'leadsAlone',
 ]);
 
 /** A turn of the speaker's (the rival or the ace) or your pilot's, `after` seconds after the one before. */
