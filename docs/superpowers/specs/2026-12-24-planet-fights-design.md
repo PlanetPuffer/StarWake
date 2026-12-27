@@ -180,6 +180,7 @@ Alien worlds should have an animal rather than a machine: something as large as 
 
 - **The airfield has a reserve.** *(Owner: 10 to 20 at most. The rest is a proposal.)* Ten fighters at sector 4, one more each sector, twenty from sector 14. Darts, strafers and grazers all come from its strip, one off the count for each ship. When the count is spent, no more come from it or from anywhere: only the heavier raiders and the creatures still arrive from the haze.
 - **Destroy it early and the rest are lost with it.** That is the choice: hit it first, through its scramble, and the sky stays half empty; or leave it and fight them all.
+- **It has anti-air guns.** *(Owner, 27 December, on the film of it: "The airfield look good. Make it have some anti air defenses.")* Two at sector 4, up to four later; what was built is under "Built: step 7".
 - **How you see what is left:** a rail of lamps over the shed mouths, one lamp a fighter, each going dark as its fighter leaves (`airfield.jpg`: 5 of 12). In the comms, once each: "Field's half empty.", "That's the last of them. Field's dry.", and if you destroy it with some left, "Strip's gone. Six still on it." No new gauge.
 - **When it is dry it is still a target**: it still has to be destroyed, for the same pay. *(Proposal)*
 - **What it does to the number of ships.** Groups are drawn as today, at today's pace; a turn that draws a fighter with none left passes empty. So a surface can never see more ships than today, whatever you do. By arithmetic (a group every 8 s, half of them darts and strafers, 1.6 ships a group, as in belt space; nothing held back by the limit in the air), on a surface that takes two and a half minutes:
@@ -813,20 +814,36 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 - **Grazers fly in pairs off it too.** With one place or one ship left, that one is a strafer.
 - **Its end:** ships still under its roof are counted among those lost; those already on the strip get away. It goes in nine blasts over 3 s, its
   tower comes down, and it burns.
+- **Its guns:** a flak battery and a pop-up gun from sector 4, a second pop-up from 9, a second battery from 12, that is some sectors before either
+  stands at other sites (7 and 5). Those two of the game's ground guns because they are anti-air, give the clearest warnings there are (ten rings where
+  the shells will burst, a barrel that comes up out of its lids and glints) and go for squadmates as well as you. The plain flak gun
+  goes for nobody but you, and the rocket carrier drives.
+- **Where they stand:** in a row on mounts joined to the deck, along the strip's far side from the sheds, in the field's paint; the ground is levelled under them.
+  They see nobody, and fire nothing, past their own field, so whoever is low behind the sheds is safe from all of them. Nor do they fire near one of
+  their fighters on its way, so for the while a scramble lasts they mostly hold back from anybody right over the strip.
+- **Whom they go for:** you, about one attack in four a wingman in reach, and the wing alone when you are out of it. Your wingmen's fire does ground targets no harm in this
+  game, so whoever hurts the field is always you.
+- **They are worth shooting, never needed:** each pays what it pays elsewhere and none is a target. When the field goes, those left go with it, for no pay.
 - **Its look:** ribbed vaults for the Hegemony, smooth shells for the Compact, patched halls and a scaffold tower for the rogues. Its doors stand
   half up while it has ships and shut once it is dry.
 - **How the figures are read:** `surfacefight --airfield none|first|last`, the same planets without one, with it gone for first, and left for last.
 
 | Median time (s) and damage taken | Without one | Gone for first | Left for last |
 |---|---|---|---|
-| Average hands, sector 5 (14 planets) | 110, 553 | 112, 504 | 99, 507 |
-| Average hands, sector 8 (30) | 126, 493 | 155, 375 | 130, 339 |
-| Average hands, sector 12 (30) | 114, 345 | 136, 429 | 117, 390 |
-| Average hands, all 74 | 120, 442 | 130, 429 | 124, 416 |
-| Good hands, all 74 | 84, 320 | 86, 187 | 82, 215 |
+| Average hands, sector 5 (47 planets) | 99, 249 | 82, 246 | 84, 193 |
+| Average hands, sector 8 (72) | 126, 387 | 128, 377 | 126, 344 |
+| Average hands, sector 12 (72) | 130, 444 | 145, 494 | 129, 418 |
+| Average hands, all 191 | 120, 361 | 130, 363 | 120, 343 |
+| Good hands, sector 5 (47) | 70, 104 | 60, 84 | 58, 158 |
+| Good hands, sector 8 (72) | 87, 164 | 86, 173 | 85, 176 |
+| Good hands, sector 12 (72) | 87, 280 | 96, 257 | 88, 280 |
+| Good hands, all 191 | 83, 194 | 85, 171 | 79, 198 |
 
-- **First flights, a small sample**, flown before two small fixes (grazers paired, the scramble kept until there is room). In all, time is within 10% either way and
-  damage no higher. By sector it is not settled: average hands who go for it first took 23% longer at sector 8 and 19% at 12, and 24% more
-  damage at 12. A larger sample on the final code was asked for (24 planets a cell) and is still to be read.
-- **Neither way stands out:** the two land about the same damage. Left for last it still had 9 of its ships on average when it fell: these hands clear a planet in
-  about two minutes, before a reserve runs dry.
+- **Read on seeds 111 to 134**, 24 for each of the three grounds, the planets an airfield fits on. Nothing was set by them. **Nothing was given back for the
+  guns**: before them the field was at or a little under a planet without one (average hands who went for it first: 93 s and 267, 119 and 399, 149 and
+  399 at sectors 5, 8 and 12, against 110 and 356, 118 and 438, 144 and 419), and they fit in that room.
+- **The two cells past the aim** (10% in time, 15% in damage) are chance as far as can be told. Average hands who go first at sector 12 took 12% longer; with the
+  72 planets of seeds 11 to 34, flown just before the ground under the mounts was levelled, it is 7% over 144. Good hands who leave it for last at sector 5 took more by
+  the median and 10% less by the mean (168 against 187).
+- **By the mean** damage swings more: average hands who go first took 15% more over all, and 3% more with those other planets (387).
+- **Both ways pay:** going first loses them some 12 ships of its reserve on average, leaving it for last some 9.
