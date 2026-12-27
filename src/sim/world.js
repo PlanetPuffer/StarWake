@@ -219,7 +219,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
-  'pulledBack', 'sheltered', 'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
+  'pulledBack', 'sheltered', 'foundryIdle', 'veiled', 'falseOrder', 'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'organ', 'ray', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
@@ -1149,6 +1149,7 @@ export function createSim({
   const raidFighterRng = createRng(seed).fork('capital fighters'); // a capital raid's fighters' looks, so they shift no other draw
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
+  let waveSize = 0; // how many it had as it began
   let duel = null;      // a squadron duel's flying (see duelfight.js), else null
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
   const broods = [];    // spores to hatch at the end of the step: { ship, role, count, sent, at } (see hatch)
@@ -2048,7 +2049,7 @@ export function createSim({
   const untouchable = () => sim.invincible || sheltered() || sim.baseFight?.over === 'fell'; // (your tower down, the run is over)
   /** No hit lands on the player: untouchable, or out of phase after a blink (see abilities.js phased). */
   const unhit = () => untouchable() || phased(player.ability);
-  const capitalOwn = createOwn(sim, sim.yours.own, { emit, leap, board: comeIn });
+  const capitalOwn = createOwn(sim, sim.yours.own, seed, { emit, leap, board: comeIn, deliver });
   armLoadout(sector?.hull ?? null, sector?.slot ?? 0);
   if (terrain) {
     const f = player.flight;
@@ -6190,7 +6191,7 @@ export function createSim({
 
   /**
    * A consumable of `id` delivered straight to the player (see supply), with no pickup to chase, since a guaranteed
-   * drop must never fade in a hard fight: `from` the sector's boss (`'boss'`), a saved freighter (`'freighter'`) or a dead ship's crate with the pool full (`'crate'`).
+   * drop must never fade in a hard fight: `from` the sector's boss (`'boss'`), a saved freighter (`'freighter'`) or a dead ship's crate with the pool full (`'crate'`), or your ship's foundry (`'foundry'`, capitalown.js).
    */
   function deliver(id, from) {
     emit({ type: 'supply', id, stowed: supply(id), from });
@@ -6549,7 +6550,7 @@ export function createSim({
         const free = kitFree(e);
         let held = false, answered = false;
         if (s.use === 'lock' || s.use === 'paint') {
-          const rule = able && inSight(e, prey, SEEK_RANGE, SEEK_CONE);
+          const rule = able && inSight(e, prey, SEEK_RANGE, SEEK_CONE) && !capitalOwn.veils(prey);
           if (s.phase !== 'idle' && !rule) resetSecondary(s);
           const ready = s.phase === 'locked' || (s.phase === 'painting' && s.painted.length > 0 && s.paintT <= 0);
           held = rule && (s.phase !== 'idle' || (free && s.charges > 0)) && !(ready && free);
@@ -9792,6 +9793,7 @@ export function createSim({
     if (l.phase === 'glide' && l.t >= GLIDE_TIME) {
       l.phase = 'aboard';
       emit({ type: 'landed', capital: cap.id });
+      capitalOwn.landed();
     }
   }
 
@@ -10432,6 +10434,7 @@ export function createSim({
       queue.push(extraGroup(hostileRng, roleMix(curve, fieldOf(plan.environment)), queue)); // never a Bloom pilot's own creature
       flashCallers();
     }
+    waveSize = queue.length;
     const ambush = index === 0 && twist === 'ambush';
     if (ambush || trapped) sim.firstContact = false;
     const last = index === waves.length - 1;
@@ -10612,8 +10615,10 @@ export function createSim({
     if (sim.phase !== 'wave') return;
     if (sim.snare && holdSnare()) return;
     sim.spawnTimer -= dt;
-    const next = queue[0];
-    if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count) + (next.flight?.length ?? 0)) {
+    const next = queue[0], due = next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count) + (next.flight?.length ?? 0);
+    const late = due ? capitalOwn.falseOrder(queue.length, waveSize, waves.slice(sim.waveIndex + 1)) : 0;
+    if (late > 0) sim.spawnTimer = late;
+    else if (due) {
       const ambush = sim.waveIndex === 0 && (twist === 'ambush' || trapped); // a trap's wave comes as an ambush does
       sim.spawnTimer = ambush ? AMBUSH_GAP : rng.range(...(sim.calls ? RELAY_GAP : GROUP_GAP));
       if (sim.calls) flashCallers();
@@ -12206,6 +12211,7 @@ export function createSim({
     soakBolts();
     collideBolts();
     pullMissiles(); // before the pool homes, so a missile turns the step it comes in range
+    capitalOwn.veil(); // …and one near your ark turns for nobody of yours
     sim.ordnance.step(dt, expireOrdnance);
     stepBarrier(sim.ordnance);
     soakOrdnance();
