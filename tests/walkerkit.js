@@ -150,14 +150,26 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
   return { won: !w.core.alive, died: !p.alive, time: sim.time - (woke ?? 0), low, by, sim };
 }
 
+/** Where heldAt circles (its middle): `out` from the walker of `sim`, `round` from its front, `up` over the ground. */
+function placeAt(sim, { out, round, up }) {
+  const { gait } = sim.walker, a = gait.yaw + round, x = gait.pos[0] - Math.sin(a) * out, z = gait.pos[2] - Math.cos(a) * out, high = sim.terrain.surfaceAt;
+  return new Vector3(x, Math.max(high(x, z), high(x + 30, z), high(x - 30, z)) + up, z);
+}
+/** Whether a gun of yours at that place has a straight shot, over the ground, at its core or any of its knees: from behind a hill neither hurts the other. */
+export function shootsFrom({ seed = 1, sector = 5, walker = 'siege', ...place }) {
+  const sim = walkerGround({ seed, sector, walker }), at = placeAt(sim, place), w = sim.walker, on = new Vector3();
+  return [w.core, ...w.knees].some(({ flight: { position: to } }) => {
+    for (let k = 0; k < 1; k += 0.004) if (on.lerpVectors(at, to, k).y < sim.terrain.surfaceAt(on.x, on.z)) return false;
+    return true;
+  });
+}
 /**
  * How much of a whole shield and hull a ship circling at one place loses in a minute there: `out` from its middle, `round` from
  * its front (radians), `up` over the ground, in a circle 40 round at 45 a second, never dodging. `down`: with it on its knees; `guns`: these of its guns (by number) shot out.
  */
 export function heldAt({ out, round, up, down = false, seed = 1, sector = 5, seconds = 60, walker = 'siege', guns = [] }) {
   const sim = walkerGround({ seed, sector, level: 3, walker });
-  const w = sim.walker, p = sim.player, f = p.flight, { gait } = w, rest = { x: gait.pos[0], z: gait.pos[2] };
-  const all = p.dmg.hullMax + p.dmg.shieldMax, a = gait.yaw + round, x = rest.x - Math.sin(a) * out, z = rest.z - Math.cos(a) * out, y = Math.max(sim.terrain.surfaceAt(x, z), sim.terrain.surfaceAt(x + 30, z), sim.terrain.surfaceAt(x - 30, z)) + up;
+  const w = sim.walker, p = sim.player, f = p.flight, all = p.dmg.hullMax + p.dmg.shieldMax, { x, y, z } = placeAt(sim, { out, round, up });
   let lost = 0;
   if (down) for (let k = 0; k < 3; k++) w.down(Object.assign(w.knees[k * 2], { alive: false }), 'player');
   for (const i of guns) w.down(Object.assign(w.guns.filter(Boolean)[i], { alive: false }), 'player');

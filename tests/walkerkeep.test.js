@@ -38,6 +38,7 @@ test('a gun shot out pays nothing itself and goes up with its store: half of eac
   const [a, b] = facts.beside[0], half = share();
   for (let k = 0; k < 5; k++) assert.equal(half[k], k === a || k === b ? 50 : 100);
   assert.equal(sim.score, score, 'nothing for the gun');
+  assert.deepEqual(told(events, 'gun').map((e) => e.blind), [false], 'one gone, some gun still bears everywhere');
   out(1);
   const between = facts.beside[0].find((k) => facts.beside[1].includes(k));
   assert.equal(w.knees[between].alive, false);
@@ -46,7 +47,7 @@ test('a gun shot out pays nothing itself and goes up with its store: half of eac
   assert.equal(closedBy(sim, w.core), 'sealed');
   for (const i of [2, 3]) out(i);
   assert.ok(w.open, 'four of them side by side are a way to its core too');
-  assert.equal(told(events, 'gun').length, 4);
+  assert.deepEqual(told(events, 'gun').map((e) => e.blind), [false, true, false, false], 'told once that a side is blind');
   assert.equal(told(events, 'knee').length, 3);
   assert.equal(sim.score - score, Math.round(10 * walkerPay(8) * 0.4));
   out(4);

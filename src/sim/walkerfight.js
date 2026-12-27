@@ -86,7 +86,7 @@ export function createWalker(world, beat, side) {
   w.core = world.part(coreAt.role, coreAt.radius);
   w.attacks = createAttacks(w, { ...world, now: () => sim.time });
   let least = 0, felt = 0; // how high its barrel must be held
-  let away = 0, paid = 0, told = false, next = world.rng.range(...HORIZON.every);
+  let away = 0, paid = 0, told = false, sided = false, next = world.rng.range(...HORIZON.every);
   body.struck = (shot) => { if (shot.owner === 'player') wake(); }; // its hull hit
   const each = w.knees[0].dmg.hullMax;
   w.opensAt = w.core.dmg.hullMax / (w.core.dmg.hullMax + KNEES_TO_OPEN * each);
@@ -182,7 +182,9 @@ export function createWalker(world, beat, side) {
     const whole = 10 * walkerPay(sim.sector), knee = w.knees.indexOf(ship), at = ship.flight.position;
     if (w.guns.includes(ship)) {
       const gun = w.guns.indexOf(ship);
-      world.tell('gun', at, null, { gun: plan.guns[gun].name });
+      const blind = !sided && w.attacks.blind();
+      if (blind) sided = true;
+      world.tell('gun', at, null, { gun: plan.guns[gun].name, blind });
       for (const leg of facts.beside[gun]) if (w.knees[leg].alive) world.strain(w.knees[leg], each * STORE, by);
       return;
     }

@@ -10,7 +10,7 @@ import { hypot3 } from './hypot.js';
 const SWINGS = 3;       // its flak is laid this fast (radians a second)
 const LOW = -0.4;       // it goes for nobody seen further under it than this (radians)
 const MINDS = 5;        // so long with fewer than two of its guns on you, and it begins to turn
-const LOOK = 0.05;      // it feels round for its good guns in steps of this
+const LOOK = 0.05;      // it feels round itself in steps of this
 const OUT = 0.75;       // its missiles leave its crown leaning out this much
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -24,13 +24,13 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
  *   get over or under them, or be where a gun is gone.
  */
 export const KEEP = {
-  guns: { to: 650, rest: 2.4, warn: 0.5, shots: 5, every: 0.14, speed: 260, spread: 1, damage: 14, reads: true },
+  guns: { to: 650, rest: 2.4, warn: 0.5, shots: 5, every: 0.14, speed: 260, spread: 1, damage: 12, reads: true },
   flak: { to: 1500, rest: 4.2, warn: 1.3, lays: 1.2, speed: 620, size: 1.7, blast: 30, damage: 35, twice: 2 },
-  salvo: { to: 1500, rest: 9, warn: 1.5, damage: 17, turn: 0.75, tight: 140, count: 3, most: 5, every: 0.14, within: 4.5 },
-  wheel: { to: 520, rest: 9, warn: 1.7, hold: 0.5, sweep: 1.32, lasts: 3.2, every: 0.045, climbs: 0.3, speed: 320, size: 1.6, spread: 0.6, damage: 24 },
+  salvo: { to: 1500, rest: 9, warn: 1.5, damage: 18, turn: 0.75, tight: 140, count: 3, most: 5, every: 0.14, within: 4.5 },
+  wheel: { to: 520, rest: 9, warn: 1.7, hold: 0.5, sweep: 1.32, lasts: 3.2, every: 0.045, climbs: 0.3, speed: 320, size: 1.6, spread: 0.6, damage: 40 },
 };
 
-/** What works them for walker `w`, of walkerattacks.js createAttacks' `kit`. `attacks.salvo` is the share of its missiles gone, `attacks.wheel` its fire under way: `{ t, way }`. */
+/** What works them for walker `w`, of walkerattacks.js createAttacks' `kit`. `attacks.salvo` is the share of its missiles gone, `attacks.wheel` its fire under way: `{ t, way }`, `attacks.blind()` whether it has a side with no gun. */
 export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, meant, done, lay, mouth, soon, round, steep, off, bears, from: _from, way: _way, to: _to }) {
   const { plan, gait } = w, gun = plan.guns.findIndex((g) => g.kind === 'flak'), marks = [new Vector3(), new Vector3()], up = [0, 0, 0], high = new Vector3();
   const beams = turrets.map(() => ({ from: new Vector3(), to: new Vector3(), t: 0, stopped: false }));
@@ -38,6 +38,8 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
   let bursts = 0, tubes = 0, due = 0, shots = 0, side = 1, pitch = 0, quiet = 0;
   attacks.salvo = 0;
   attacks.wheel = null;
+  /** Whether there is a way round it now where no gun of its bears. */
+  attacks.blind = () => { for (let a = 0; a < 2 * Math.PI; a += LOOK) if (bears(a) === 0) return true; return false; };
   /** Whether any of its guns bears on `f`: they find its crown's and its flak's marks, but with none left its flak looks out for itself. */
   const finds = (f) => bears(round(f)) > 0;
   MAY.flak = (f) => off(f) <= table.flak.to && steep(f) >= LOW && (finds(f) || standing() === 0);
