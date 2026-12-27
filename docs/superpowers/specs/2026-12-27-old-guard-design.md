@@ -205,4 +205,25 @@ Hold the post (6 s, again after 14). **No mines** (so arrival line 13 needs anot
   him; his star slows his turning, but not a climb away from the ground. His name stands clear of his hull (`hud.js`).
 - In the last watch itself he does not come. Without the lamp the sim is the same, step for step (`simtrace`).
 
-@@MEASURED@@
+## Measured
+
+- **Runs** (`storygifts --gifts none,lamp`: once a run, but sure to come, the same seeds with and without him). The limit is counted as the share of
+  sectors won, at most 5 points more, by the coordinating session's ruling.
+
+  | Hands | Runs a side | Sectors won without him | With him | Points | Of the kills in the sectors he came to |
+  |---|---|---|---|---|---|
+  | average | 240 | 340 of 580, 58.6% | 366 of 606, 60.4% | +1.8 | 3% his |
+  | good | 120 | 561 of 659, 85.1% | 582 of 676, 86.1% | +0.9 | 1% his |
+
+  The limit is 5 points. He came in 103 of the 240 average runs and 58 of the 120 good ones: in the rest the last blow came from over a quarter of
+  the hull. Counted as sectors won a run it is 1.42 to 1.53 for average hands, and 4.68 to 4.85 for good.
+
+- **Bosses** (`guardboss`, he there from the first shot, 11 loadouts, 3 seeds): the Swarm 7.4% sooner, the Ghost 5.2%, every other 4% or less; the limit is 10%.
+- **Over planets**: 100 of them, his whole minute on each, never into the ground.
+- **A player who never fires**: he fires neither his gun nor his missiles; his flares may still strike a creature that comes at you.
+
+So his guns are as they were built: nothing had to be weakened.
+
+## Not checked
+
+How it feels in the hand (`docs/verify/story-guard.md`), and he in an attack on Cairn.
