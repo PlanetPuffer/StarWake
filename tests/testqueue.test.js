@@ -129,7 +129,7 @@ test('a test file that never ends fails by name, and the run does not hang', (t)
   assert.match(out, /FAIL stuck\.test\.mjs killed: over the 0\.02 minute limit/);
 });
 
-test('the quick files: under three seconds, the unknown, shipshape and soundevents; never a timing test or a band', () => {
+test('the quick files: under three seconds, the unknown, shipshape and the like (ALWAYS); never a timing test or a band', () => {
   const names = ['a.test.js', 'slow.test.js', 'parts.test.js', 'new.test.js', 'shipshape.test.js', 'soundevents.test.js', 'perf.test.js', 'cityperf.test.js', 'band.test.js', 'curve.test.js', 'broodbands-open.test.js', 'basebands.test.js', 'basebandsfull.test.js', 'long.test.js', 'kit.js'];
   const times = { 'tests/a.test.js': 2.9, 'tests/slow.test.js': 3, 'tests/parts.test.js': [[0, 1], [3, 1]], 'tests/long.test.js': [[0, 2], [5, 2]], 'tests/shipshape.test.js': 9, 'tests/soundevents.test.js': 8, 'tests/perf.test.js': 1, 'tests/band.test.js': 0.4, 'tests/broodbands-open.test.js': 1 };
   assert.deepEqual(quickFiles(names, times), ['tests/a.test.js', 'tests/band.test.js', 'tests/new.test.js', 'tests/parts.test.js', 'tests/shipshape.test.js', 'tests/soundevents.test.js']);
@@ -175,7 +175,7 @@ test('--quick stops a new file that runs long, names it, and does not fail for i
   const r = quick(t, 'export const a = 1;', '.', 60000, { files: { 'long.test.js': long }, env: { STARWAKE_UNTIMED_SECONDS: '2' } });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^1 tests: 1 pass, 0 fail, 0 cancelled/m);
-  assert.match(r.stdout, /^slow, nothing of it checked here, left to the full suite: add its time to scripts\/test-times\.json: tests\/long\.test\.js$/m);
+  assert.match(r.stdout, /^slow and new, nothing of it checked here, left to the full suite: tests\/long\.test\.js$/m);
 });
 
 test('--quick still fails for a new file that fails in time', (t) => {

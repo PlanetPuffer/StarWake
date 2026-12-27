@@ -1,0 +1,168 @@
+// The Devilfish's ten attacks (docs/superpowers/specs/2026-12-27-devilfish-boss-design.md, §3): each hits whoever does nothing about
+// it and misses whoever takes its way out, from every side; what a part shot off takes from them; which it takes, and when.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
+import { messageFor } from '../src/ui/messages.js';
+import { DT, controls } from './simkit.js';
+
+const stageOf = (what) => (what === 'wrap' ? 3 : RAY[what].stage);
+/** Its hold is another test's. */
+const plain = (what) => (what === 'horns' ? { holds: false } : {});
+const BODY = { horns: 30, lance: 40, breach: 40, noose: 24, shears: 30, wrap: 70 };
+
+for (const what of Object.keys(RAY)) {
+  test(`the ${what}: it hits whoever holds their course, and misses whoever takes the way out, from every side and with no boost`, () => {
+    SIDES.forEach((at, i) => {
+      for (const throttle of [0, 0.7]) {
+        const go = (out) => attacked(ray({ at, stage: stageOf(what), seed: 5 + i }), what, { throttle, out, extra: plain(what) });
+        const held = go(false), gone = go(true), from = `from side ${i} at throttle ${throttle}`;
+        assert.ok(held.began !== null, `${from}: it never came`);
+        assert.ok(held.landed, `${from}: whoever holds their course is hit`);
+        assert.ok(held.warned >= RAY[what].tell - 2 * DT, `${from}: harm ${held.warned?.toFixed(2)} s after its warning began, never before ${RAY[what].tell}`);
+        if (BODY[what]) assert.equal(held.hits, 1, `${from}: once`);
+        assert.ok(!gone.landed, `${from}: ${gone.lost.toFixed(0)} lost, taking the way out`);
+      }
+    });
+  });
+}
+
+test('the ripple: beside where you are one gun stays dark, and its lane is clear', () => {
+  for (const seed of [5, 6, 7, 8]) {
+    let into = null;
+    const kit = ray({ seed, at: SIDES[0] });
+    const fly = (e) => { // a step aside into the dark lane, as you see it, over the time its bolts take
+      if (e.act.ghost && !into) into = e.sim.player.flight.position.clone().sub(e.boss.flight.position).cross({ x: 0, y: 1, z: 0 }).normalize().multiplyScalar(RAY.ripple.aside * e.act.gap[0]);
+      if (into && e.act.t < 0.5 && e.act.mode === 'do') e.sim.player.flight.position.copy(e.act.ghost.position).add(into);
+    };
+    const lit = attacked(ray({ seed, at: SIDES[0] }), 'ripple', { watch({ boss, act }) {
+      if (act.mode === 'tell' && act.t > 0.88) assert.equal(boss.ai.lit.ports.filter((k) => k > 0.3).length, 6, 'six of the seven are lit');
+    } });
+    assert.ok(lit.lost >= 20, 'the lanes beside it are not clear');
+    assert.equal(attacked(kit, 'ripple', { watch: fly }).lost, 0, `seed ${seed}: in the dark gun's lane`);
+  }
+});
+
+test('a wing shot off takes its guns: a ripple of three with none dark; both gone, no noose; both horns, no horns or shears; the tail, no lance or whip', () => {
+  const kit = ray({ stage: 3 });
+  without(kit.boss, ['wing right']);
+  let most = 0;
+  const cut = attacked(kit, 'ripple', { extra: { side: 1, twice: false }, watch({ boss, act }) { if (act.mode === 'tell') most = Math.max(most, boss.ai.lit.ports.filter((k) => k > 0.3).length); } });
+  assert.equal(most, 3);
+  assert.equal(cut.events.filter((e) => e.what === 'gun').length, 3);
+  const taken = (gone) => {
+    const { sim, boss } = ray({ stage: 3, seed: 9 }), all = new Set();
+    without(boss, gone);
+    boss.dmg.hull = boss.dmg.hullMax;
+    for (let t = 0; t < 150; t += DT) {
+      sim.step(DT, controls(sim, { throttle: 0.5 }));
+      if (boss.ai.act) all.add(boss.ai.act.what);
+      if (boss.ai.act?.mode === 'set') boss.ai.act.t += DT; // it gives up sooner: we want many
+    }
+    return all;
+  };
+  const none = taken([]);
+  assert.ok(none.size >= 7, `whole, it has many: ${[...none].join(', ')}`);
+  for (const [gone, lost] of [[['wing right', 'wing left'], ['noose']], [['horn right', 'horn left'], ['horns', 'shears']], [['tail'], ['lance', 'whip']]]) {
+    const has = taken(gone);
+    for (const what of lost) assert.ok(!has.has(what), `without its ${gone.join(' and ')} no ${what}`);
+    assert.ok(has.size >= 4, `and still ${[...has].join(', ')}`);
+  }
+});
+
+test('it never does the same twice running, nor either of its last two, and has new ones each stage; its great move opens the second', () => {
+  for (const [stage, only] of [[1, ['ripple', 'drill', 'horns', 'whip', 'lance']], [2, null], [3, null]]) {
+    const { sim, boss } = ray({ stage, seed: 3 }), order = [];
+    boss.ai.wrapped = stage !== 2;
+    let last = null;
+    for (let t = 0; t < 180; t += DT) {
+      sim.step(DT, controls(sim, { throttle: 0.5 }));
+      const { act } = boss.ai;
+      if (act && act !== last && act.mode !== 'set') { order.push(act.what); last = act; }
+    }
+    assert.ok(order.length >= 12, `stage ${stage}: ${order.length} in three minutes`);
+    order.forEach((what, i) => assert.ok(!order.slice(Math.max(0, i - 2), i).includes(what), `stage ${stage}: ${order.slice(Math.max(0, i - 2), i + 1).join(', ')}`));
+    if (only) for (const what of order) assert.ok(only.includes(what), `stage ${stage}: ${what}`);
+    if (stage === 2) assert.ok(order.slice(0, 4).includes('wrap'), `its great move comes early in its second stage: ${order.slice(0, 4).join(', ')}`);
+    if (stage === 3) assert.ok(order.includes('shears'));
+  }
+});
+
+test('its horns can hold you: boosting frees you, so does enough shot off a horn, and it lets go by itself', () => {
+  const held = (does, hands) => {
+    const kit = ray({ stage: 2 });
+    let from = null, till = null;
+    const r = attacked(kit, 'horns', { extra: { holds: true }, hands, watch({ sim, boss, t }) {
+      if (boss.ai.caught && from === null) from = t;
+      if (!boss.ai.caught && from !== null && till === null) till = t;
+      if (boss.ai.caught) does?.(sim, boss, t - from);
+    } });
+    return { ...r, kit, time: till - from };
+  };
+  const left = held();
+  assert.ok(Math.abs(left.time - 3) < 0.1, `let go after ${left.time.toFixed(2)} s`);
+  const boosted = held(null, (boss) => ({ boost: Boolean(boss.ai.caught) }));
+  assert.ok(boosted.time < 1, `boosting: ${boosted.time.toFixed(2)} s`);
+  const shot = held((sim, boss, t) => { if (t > 0.5) partOf(boss, 'horn left').dmg.hull = Math.min(partOf(boss, 'horn left').dmg.hull, partOf(boss, 'horn left').dmg.hullMax - 60); });
+  assert.ok(shot.time < 0.7, `60 off a horn: ${shot.time.toFixed(2)} s`);
+  assert.ok(left.lost > 12 && left.lost < 45, `held all the while: ${left.lost.toFixed(0)}`);
+});
+
+test('after its great move its joints stand open, and what lands on its hull does half as much again', () => {
+  const took = [0, 2].map((open) => {
+    const { sim, boss } = ray({ stage: 3 });
+    boss.ai.rest = Infinity;
+    sim.step(DT, controls(sim));
+    boss.ai.open = open;
+    const at = boss.flight.position, from = new Vector3(0, 90, 0).applyQuaternion(boss.flight.quaternion).add(at), was = boss.dmg.hull;
+    sim.projectiles.spawn({ pos: from, vel: at.clone().sub(from).normalize().multiplyScalar(2400).add(boss.flight.velocity), damage: 4, owner: 'player', life: 0.2, radius: 0.6 });
+    for (let k = 0; k < 6; k++) sim.step(DT, controls(sim));
+    return was - boss.dmg.hull;
+  });
+  assert.ok(took[0] > 0 && Math.abs(took[1] / took[0] - RAY.wrap.takes) < 0.01, took.join(' and '));
+});
+
+test('only its great move and its hold are said in the centre; the rest in the comms, and once', () => {
+  const { sim, boss } = ray(), say = (what, more) => messageFor({ type: 'ray', id: boss.id, what, pos: boss.flight.position, ...more }, sim);
+  for (const what of Object.keys(RAY)) {
+    const said = say(what, { first: true });
+    assert.equal(Boolean(said.centre), what === 'wrap', what);
+    if (what !== 'wrap') { assert.ok(said.news); assert.equal(say(what), null, `${what} again`); }
+  }
+  assert.ok(say('held').centre);
+  assert.ok(Object.keys(WAYS_OUT).every((what) => RAY[what]));
+});
+
+test('its great move opens the second stage whatever it was getting into place for as that began', () => {
+  const setting = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const { sim, boss } = ray({ stage: 1, seed }), order = [];
+    boss.ai.wrapped = false;
+    let last = null;
+    const fly = (seconds, done) => { for (let t = 0; t < seconds && !done?.(); t += DT) { sim.step(DT, controls(sim, { throttle: 0.5 })); const { act } = boss.ai; if (boss.phase === 2 && act && act !== last && act.mode !== 'set') { order.push(act.what); last = act; } } };
+    fly(4 + 3 * seed);
+    fly(30, () => boss.ai.act?.mode === 'set');
+    setting.add(boss.ai.act.what);
+    boss.phase = 2;
+    fly(45, () => order.includes('wrap'));
+    assert.ok(order.includes('wrap') && order.length <= 4, `seed ${seed}: ${order.join(', ')}`);
+  }
+  assert.ok(setting.size >= 2, [...setting].join());
+});
+
+test('a part shot off as it warns, or as it does it, ends what needs it: that is worth your fire', () => {
+  for (const [what, gone] of [['lance', ['tail']], ['whip', ['tail']], ['shears', ['horn right', 'horn left']], ['horns', ['horn right', 'horn left']], ['noose', ['wing right', 'wing left']]]) for (const when of ['tell', 'do']) {
+    const kit = ray({ stage: 3 });
+    let cut = null;
+    const { events } = attacked(kit, what, { throttle: 0.4, watch({ boss, act, t }) { if (cut === null && act.mode === when && act.t > 0.2) { without(boss, gone); cut = t; } } });
+    assert.ok(cut !== null, `${what}: it came to its ${when}`);
+    assert.deepEqual(events.filter((e) => e.t > cut + 0.05 && ['gun', 'beam', 'cut', 'snap', 'closed', 'tight', 'hit'].includes(e.what)).map((e) => e.what), [], `${what}, its ${gone.join(' and ')} gone in its ${when}`);
+    assert.equal(kit.boss.ai.noose, null);
+  }
+  const { boss, sim } = ray({ stage: 3 });
+  boss.ai.next = 'whip'; // put off for a short one
+  without(boss, ['tail']);
+  boss.ai.rest = 0;
+  for (let t = 0; t < 10; t += DT) { sim.step(DT, controls(sim)); assert.notEqual(boss.ai.act?.what, 'whip'); }
+});

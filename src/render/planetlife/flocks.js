@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FLIERS } from './beasts.js';
 import { createHomes, createSlots, surveyLand } from './land.js';
-import { crowd, living } from './living.js';
+import { crowd, letGo, living } from './living.js';
 
 /** Per planet: flocks near you, of how many; how wide a bird is; its ring; how high over all that stands under it, least and most; its speed; `down`: the share of flocks that sit until you come, where there is open ground. */
 export const FLOCKS = Object.freeze({
@@ -71,7 +71,7 @@ const WINGS = /* glsl */ `mat3 turn = standing(); float up = aHow.x, busy = aHow
 const BELLS = /* glsl */ `float luck = aHow.w, pulse = sin(uLifeTime * (1.1 + 0.5 * luck) + luck * 40.0); vec3 local = position; local.xz *= 1.0 - 0.2 * limb.y * pulse; local.y += 0.05 * pulse;
   local.xz += limb.z * 0.16 * vec2(sin(uLifeTime * 0.9 + limb.z * 3.0 + luck * 20.0), cos(uLifeTime * 0.7 + limb.z * 2.5 + luck * 9.0)); vec3 objectNormal = normal; vec3 transformed = aAt.xyz + local * aAt.w;`;
 
-export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, topsNear, foesFly }) {
+export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, topsNear, takenNear, foesFly }) {
   const { biome } = terrain.plan, kind = FLOCKS[biome], geometry = FLIERS[biome](), told = crowd(geometry, kind.flocks * kind.of), half = Math.ceil((flockReach(kind) + SHIFT + 12) / 10) * 10, level = terrain.plan.liquid?.level ?? -Infinity;
   const material = living(shared, { name: kind.bells ? 'bells' : 'birds', fill, place: kind.bells ? BELLS : WINGS, glow: kind.bells ? 'totalEmissiveRadiance += vColor.rgb * 0.2;' : '' });
   const mesh = new THREE.Mesh(geometry, material);
@@ -80,7 +80,8 @@ export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, to
   const homes = createHomes(terrain, seed, 'flock', {
     cell: kind.bells ? APART_BELLS : APART, fought: (x, z) => fought(x, z, OFF), round: 70, tries: 8, likely: (x, z, y, rough) => rough,
     *settle({ x, z, rng }) {
-      const land = yield* surveyLand(terrain, x, z, { half, bars: barsNear(x, z, half * Math.SQRT2, 12), steep: 0.45, dry: 1.5, keep: 10, shift: SHIFT }), tops = topsNear(x, z, half * Math.SQRT2);
+      const taken = yield* takenNear(x, z, half * Math.SQRT2), land = yield* surveyLand(terrain, x, z, { half, bars: [...barsNear(x, z, half * Math.SQRT2, 12), ...taken], steep: 0.45, dry: 1.5, keep: 10, shift: SHIFT });
+      const tops = [...topsNear(x, z, half * Math.SQRT2), ...taken.map((b) => [b.x, b.z, b.to])];
       if (fought(land.mid.x, land.mid.z, OFF)) return null;
       for (let k = 0; k < land.heights.length; k++) tops.push([land.x0 + (k % land.n) * 10, land.z0 + Math.floor(k / land.n) * 10, Math.max(level, land.heights[k])]);
       const flock = createFlock(land, tops, kind, rng);
@@ -91,9 +92,9 @@ export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, to
   const slots = createSlots(homes, kind.flocks, kind.bells ? SEEN_BELLS : SEEN, (i, home) => { flocks[i] = home.flock; size[i] = 1; away[i] = 0; }, (i) => { flocks[i] = null; for (let k = 0; k < kind.of; k++) told.hide(i * kind.of + k); });
   return {
     object: mesh, flocks,
-    update(dt, ship, steps) {
+    update(dt, ship, budget) {
       const time = shared.uLifeTime.value;
-      slots.follow(dt, ship, steps);
+      slots.follow(dt, ship, budget);
       mesh.visible = flocks.some(Boolean);
       if (!mesh.visible) return;
       flocks.forEach((flock, i) => {
@@ -113,6 +114,6 @@ export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, to
       });
       told.send();
     },
-    dispose() { geometry.dispose(); material.dispose(); },
+    dispose() { geometry.dispose(); letGo(material); },
   };
 }

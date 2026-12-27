@@ -2,10 +2,13 @@
 // covered by tests/cilib.test.js: which test files run where and in which shard, the all-of-it-passed check, the
 // measurement command's arguments, and which workflow run answers for a commit.
 import { basename } from 'node:path';
-import { isPerf } from './test-queue-lib.mjs';
+import { isPerf, lengthOf } from './test-queue-lib.mjs';
 
-/** The suite's jobs on GitHub, and the test files each runs at once (a public runner has 4 cores and 16 GB). */
-export const SHARDS = 10;
+/**
+ * The suite's jobs on GitHub, and the test files each runs at once (a public runner has 4 cores and 16 GB). A free account
+ * runs 20 jobs at once: 16 leave room for measurements (`npm run remote`), and a second suite waits for the first.
+ */
+export const SHARDS = 16;
 export const SLOTS = 4;
 /** Tools in tests/tools that cannot run on a runner: they time this machine or need its GPU, need a second checkout
  * (simtrace), or are no tool to run (gamepage). */
@@ -20,31 +23,37 @@ export function where(names) {
 }
 
 /**
- * A test file longer than this (seconds) is run in parts (scripts/test-part.mjs), each a stretch of its tests, as
- * neighbours often share what they work out. It is about what a shard takes: shorter parts would only work more out twice.
+ * A test file longer than this (seconds) is run in pieces: its samples in shares where they are most of it (tests/sample.js),
+ * else parts, each a stretch of its tests (scripts/test-part.mjs), as neighbours often share what they work out.
  */
-export const PART_SECONDS = 360;
+export const PART_SECONDS = 240;
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 /**
- * What `files` are run in, as `[{ piece, seconds }]` by `times` (scripts/test-times.json: a file's seconds, or for a long
- * one `[[first test, seconds], ...]` of its parts). A part is named `<file>#<first>-<next part's first>`, the last one
- * with no end, so tests added since are in it. A file never timed counts as the median.
+ * What the shards run of `files`, as `[{ piece, seconds }]` by `times` (scripts/test-times.json: a file's seconds, or for a long
+ * one `[[first test, seconds], ...]` of its parts, or `{ flown: seconds }` for one of samples). A part is named
+ * `<file>#<first>-<next part's first>`, the last one with no end, so tests added since are in it; a share of the samples
+ * `<file>~<which>/<of how many>`. A file never timed counts as the median.
  */
 function timed(files, times) {
-  const known = Object.values(times).map((t) => (Array.isArray(t) ? sum(t.map(([, s]) => s)) : t)).sort((a, b) => a - b);
+  const known = Object.values(times).map(lengthOf).sort((a, b) => a - b);
   const median = known[Math.floor(known.length / 2)] ?? 1;
-  return files.flatMap((f) => (Array.isArray(times[f])
-    ? times[f].map(([from, seconds], i, all) => ({ piece: `${f}#${i ? from : 0}-${all[i + 1]?.[0] ?? ''}`, seconds }))
-    : [{ piece: f, seconds: times[f] ?? median }]));
+  return files.flatMap((f) => {
+    const t = times[f] ?? median, shares = Math.ceil(t.flown / PART_SECONDS);
+    if (t.flown) return Array.from({ length: shares }, (_, i) => ({ piece: `${f}~${i + 1}/${shares}`, seconds: t.flown / shares }));
+    return Array.isArray(t) ? t.map(([from, seconds], i, all) => ({ piece: `${f}#${i ? from : 0}-${all[i + 1]?.[0] ?? ''}`, seconds })) : [{ piece: f, seconds: t }];
+  });
 }
 
-/** The names of what `files` are run in: each file, or the parts of a long one. */
+/** The names of what the shards run of `files`: each file, or the parts or shares of a long one. */
 export const pieces = (files, times) => timed(files, times).map((p) => p.piece);
 
-/** A piece's file and its part (`<first>-<end>`, undefined for a whole file). */
-export const pieceOf = (piece) => { const [file, part] = piece.split('#'); return { file, part }; };
+/** Of `files`, those whose samples the shards fly in shares: the last job runs each once more, whole, to ask its tests of all the runs. */
+export const sampled = (files, times) => files.filter((f) => times[f]?.flown);
+
+/** A piece's file, its part (`<first>-<end>`) and its share (`<which>/<of how many>`), undefined where it has none. */
+export const pieceOf = (piece) => { const [, file, part, share] = /^([^#~]*)(?:#(.*)|~(.*))?$/.exec(piece); return { file, part, share }; };
 
 /**
  * The `pieces` of `files` in `shards` lists: the longest first, each to the least loaded place (`slots` run at once in a
@@ -74,6 +83,12 @@ export function stretches(took, n) {
   return within(high);
 }
 
+/** The shards' `results` piece by piece, less those stopped by the time limit that have another: the one run in their place. */
+export function standing(results) {
+  const all = results.flatMap((s) => s.files);
+  return all.filter((r) => !(r.stopped && all.some((other) => other !== r && other.file === r.file)));
+}
+
 /**
  * The times for scripts/test-times.json (see `timed`) from runs' results (each run its shards' `{ files }`): of each file,
  * the run that is the median in length. What a file does before its tests, each of its parts does again; a long file is
@@ -83,38 +98,50 @@ export function timesOf(runs) {
   const seen = {}, tenth = (s) => Math.round(s * 10) / 10;
   for (const shards of runs) {
     const run = {};
-    for (const { file: piece, seconds, took } of shards.flatMap((s) => s.files)) {
-      const { file, part } = pieceOf(piece);
-      (run[file] ??= []).push({ from: parseInt(part ?? '0', 10), seconds, took });
-    }
-    for (const [file, parts] of Object.entries(run)) {
-      const took = parts.sort((a, b) => a.from - b.from).flatMap((p) => p.took), before = (sum(parts.map((p) => p.seconds)) - sum(took)) / parts.length;
-      (seen[file] ??= []).push({ seconds: before + sum(took), before, took });
+    for (const { file: piece, stopped, ...r } of standing(shards)) if (!stopped) (run[pieceOf(piece).file] ??= []).push({ ...pieceOf(piece), ...r });
+    for (const [file, all] of Object.entries(run)) {
+      const shares = all.filter((p) => p.share), parts = shares.length ? shares : all.sort((a, b) => parseInt(a.part ?? 0, 10) - parseInt(b.part ?? 0, 10)); // (shares: not the file as it was asked)
+      const took = parts.flatMap((p) => p.took), before = (sum(parts.map((p) => p.seconds)) - sum(took)) / parts.length;
+      (seen[file] ??= []).push({ seconds: shares.length ? sum(parts.map((p) => p.seconds)) : before + sum(took), before, took, flown: sum(parts.map((p) => p.flown ?? 0)) });
     }
   }
   return Object.fromEntries(Object.entries(seen).map(([file, l]) => {
-    const { seconds, before, took } = l.sort((a, b) => a.seconds - b.seconds)[Math.floor(l.length / 2)];
+    const { seconds, before, took, flown } = l.sort((a, b) => a.seconds - b.seconds)[Math.floor(l.length / 2)];
+    if (seconds <= PART_SECONDS) return [file, tenth(seconds)];
+    if (flown > seconds * 0.8) return [file, { flown: tenth(seconds) }];
     const parts = stretches(took, Math.ceil(seconds / PART_SECONDS)).map(([from, s]) => [from, tenth(before + s)]);
     return [file, parts.length > 1 && Math.max(...parts.map(([, s]) => s)) < seconds * 0.75 ? parts : tenth(seconds)];
   }));
 }
 
 /**
- * The shards' results (`{ files: [{ file, counts, failures }] }` each) as one `{ counts, failures }`. A piece of
- * `expected` that no shard ran is a failure by name.
+ * Of the pieces `expected` of the shards, what the last job runs once more, on its own machine: those `stopped` by the time
+ * limit, and those `lost`, of which nothing came back as their machine or its results went. A piece that failed is neither, nor
+ * is one of `failed`: the pieces of a shard that named a failure, one of which it may be. When over a quarter is lost it is
+ * no one machine, and nothing of it is run. What is lost and not run fails by name.
+ */
+export function repeats(expected, results, failed = []) {
+  const all = standing(results), lost = expected.filter((p) => !all.some((r) => r.file === p));
+  return { stopped: expected.filter((p) => all.some((r) => r.file === p && r.stopped)), lost: lost.length > expected.length / 4 ? [] : lost.filter((p) => !failed.includes(p)) };
+}
+
+/**
+ * The shards' results (`{ files: [{ file, counts, failures }] }` each) as one `{ counts, failures, twice }`. A piece of
+ * `expected` that no shard ran is a failure by name; `twice` says what was run once more, and why (`again`).
  */
 export function gather(expected, results) {
   const counts = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0 };
-  const failures = [];
+  const failures = [], twice = [];
   const ran = new Set();
-  for (const r of results.flatMap((s) => s.files)) {
+  for (const r of standing(results)) {
     ran.add(r.file);
     for (const k of Object.keys(counts)) counts[k] += r.counts[k];
     failures.push(...r.failures);
+    if (r.again) twice.push(`${r.file} (${r.again})`);
   }
   const missing = expected.filter((f) => !ran.has(f));
   if (missing.length) failures.unshift({ name: `${missing.length} test file${missing.length === 1 ? '' : 's'} run by no shard: ${missing.join(', ')}` });
-  return { counts, failures };
+  return { counts, failures, twice };
 }
 
 /** `name` if it is a tool of `available` (the names in tests/tools) that can run remotely; throws saying why not. */
@@ -172,6 +199,58 @@ export function suiteRun(runs, sha) {
   const mine = runs.filter((r) => r.path === SUITE_WORKFLOW && r.head_sha === sha).sort((a, b) => b.id - a.id);
   return mine.find((r) => r.status !== 'completed') ?? mine.find((r) => r.conclusion === 'success' || r.conclusion === 'failure' || r.conclusion === 'timed_out') ?? null;
 }
+
+/** The machines all measurements (`npm run remote`) take at once, and those one run does: the rest is a landing's to start on. */
+export const MEASURE_JOBS = 8;
+export const RUN_JOBS = 4;
+const MEASURE_WORKFLOW = '.github/workflows/measure.yml';
+/** The machines a measurement's `run` takes: what its title says (measure.yml's run-name; one by an older measure.yml does not, and took 5), or its sets left. */
+const machinesOf = (run, jobs) => {
+  const most = Number(/ x(\d+)$/.exec(run.display_title)?.[1] ?? 5), sets = jobs.filter((j) => j.name.startsWith('set '));
+  return sets.length ? Math.min(most, sets.filter((j) => j.status !== 'completed').length) : most;
+};
+
+/**
+ * Why a measurement on `wanted` machines must not start now, or null: a suite has shards that wait for a machine, or the
+ * measurements there are leave too few. `runs` as the API gives them, `jobsOf(run)` a run's jobs.
+ */
+export function heldBack(runs, jobsOf, wanted) {
+  const going = runs.filter((r) => r.status !== 'completed');
+  for (const run of going.filter((r) => r.path === SUITE_WORKFLOW)) {
+    const shards = jobsOf(run).filter((j) => j.name.startsWith('shard ')), begun = shards.filter((j) => j.status === 'in_progress' || j.status === 'completed').length;
+    if (!shards.length || begun < shards.length) return `the suite on ${run.head_branch} has ${shards.length ? `${begun} of ${shards.length}` : 'none of its'} machines`;
+  }
+  const others = going.filter((r) => r.path === MEASURE_WORKFLOW), taken = sum(others.map((r) => machinesOf(r, jobsOf(r))));
+  return taken + wanted > MEASURE_JOBS ? `${others.length === 1 ? 'a measurement has' : `${others.length} measurements have`} ${taken} of the ${MEASURE_JOBS} machines for them` : null;
+}
+
+/** How long a measurement waits for its turn at most; after that it starts, on one machine. */
+export const TURN_MINUTES = 20;
+/**
+ * Waits until a measurement may start: true, or false when `until` (ms) has passed and it goes ahead out of turn. `ahead()`: the
+ * tickets before it in the queue on this machine, the only thing all but the first in line look at; `held()`: heldBack, by GitHub.
+ */
+export async function myTurn({ ahead, held, say, until, now = Date.now, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
+  for (let said = null; ;) {
+    const before = ahead();
+    let why;
+    try {
+      why = before.length ? `${before.length} asked for before this one (${before[0].branch})` : held();
+    } catch (e) {
+      why = `GitHub did not answer (${e.message.split('\n')[0]})`;
+    }
+    if (!why) return true;
+    if (now() >= until) {
+      say(`has waited long enough, so starts on one machine; it waited for this: ${why}`);
+      return false;
+    }
+    if (why !== said) say(`waits to start, at most ${Math.ceil((until - now()) / 60000)} minutes more: ${said = why}`);
+    await sleep(before.length ? 5000 : 30000);
+  }
+}
+
+/** The tests that failed in a job, by its `annotations` (scripts/ci-suite.mjs makes one of each; GitHub keeps ten a step). */
+export const failuresOf = (annotations) => annotations.filter((a) => a.annotation_level === 'failure' && a.title === 'FAIL').map((a) => a.message);
 
 /** Whether a run's `artifacts` still hold results (they expire after a few days). */
 export const hasResults = (artifacts) => artifacts.some((a) => !a.expired);

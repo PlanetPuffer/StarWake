@@ -315,6 +315,43 @@ average scripted pilot, five minutes at most. "Near" is within 900 of the ship. 
   drifting satellites too, which are yours to shoot.
 - **Pay** is set in the build, small beside what the sector pays: about a tenth of it, never over a fifth.
 
+# Upgrades of its own: Shelter and Pull-back (the Compact's; designed and built 2026-12-27)
+
+Only the Meridian can have these ("Added by the owner", above). 10,000 credits each, bought once, for good, in the tab, either first.
+They belong to no part of the ship: a broken part puts neither to sleep. The Hegemony's two and the Bloom's two come later as
+entries in the same list (`src/sim/capitalstate.js` `OWN_UPGRADES`, and their words in `src/ui/capitalmodel.js`); until then those
+sides' tabs show nothing of it.
+
+**Shelter** *(Ruling)*
+- **Near** is within **500** of your capital's hull, anywhere round it. A battle's two capitals start 1,800 apart, so it reaches a
+  little over a quarter of the way: the space where you guard your ship, not the space where you attack the other.
+- There your shield comes back **twice as fast**: the wait after a hit runs twice as fast, and so does the recharge.
+- **It does not add to Steady supply** (a fifth more while a module runs): the better of the two counts. What sets a shield's own
+  numbers (its make, Ablative, Quick seals, an ion storm's half) counts as ever, and Shelter doubles that, so twice is the most there is.
+- **The shield only.** A ship with none gets nothing. A hull that mends by itself, or a Bloom pilot's flesh, goes on as it did.
+- **It needs the ship, not its bays**: it goes with the ship as it falls, is lost or jumps out, and is not there while it is still
+  jumping in. Aboard counts as near.
+- The first time in a sector it has work to do the comms say so, with the sound of a repair done. Your wing gets none of it.
+
+**Pull-back** *(Ruling)*
+- **Once a sector**, which in a fleet battle is once a battle. A hit that would destroy you does not: you are in the bay's mouth a
+  moment later, gliding in, with **15%** of your hull and whatever shield the hit left (none, nearly always).
+- **Any hit, however big, and whatever dealt it**: a shot, a ram, a crash, a star's heat, a capital's shell.
+- **From anywhere in the sector**, to the nearest bay that works. With every bay broken, or the ship fallen, lost, gone, closed to you or
+  still jumping in, it does not work and is not spent: you are shot down as without it.
+- **It is a landing**: it counts as one for prices, you repair, rearm and launch as after any, and the bay clears you out after a
+  minute. What had hold of you lets go, as at any landing.
+- **Never two for one hit.** Second wind (the shield refills at a fifth of the hull) answers a hit you live through, Pull-back one you do
+  not. The hit that pulls you back sets off no Second wind and calls no squadron mate to your side; both are still there: Second wind for the next hit, a mate once you have repaired, as they come when
+  your hull falls under a third.
+- The drones that mend your ship from a wreck, and the capital's own, save nobody from a hit. They are as they were.
+- **You alone**: a squadron mate is shot down as before (the ward is theirs).
+- **No death is counted**, in the run, the war's record or a rival pilot's deeds. The hull damage is real, so a flawless sector is over.
+- It shows as your ship's jump flash where you were and at the bay, with the jump's sound, then the landing as always, and one line in the comms.
+
+**In the tab** *(Ruling)*: under the chosen part's line, one row, **Only this ship has these**: each one's name, what it does and when,
+and its price, or `Yours`. A side with none has no row.
+
 # Built
 
 ## PR 1, damage and the tab (2026-12-24)
@@ -583,3 +620,39 @@ The rows without orders were measured before the drones left the batteries alone
 - **The tug** brings home 2 to 5 wrecks a sector, for a tenth of the sector's own pay on average and a fifth at most.
 
 **Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 10,000 more a part feels fair.
+
+## PR 6, the Compact's Shelter and Pull-back (2026-12-27)
+As "Upgrades of its own" has it. What each side is sold and its price are in `src/sim/capitalstate.js` (`OWN_UPGRADES`, `buyOwn`), what the
+two do in a sector in `src/sim/capitalown.js`, their words in `src/ui/capitalmodel.js`. In the save they are `capitals[side].own`, a list of
+ids; an older save has none and flies as before.
+
+**Rulings while building**
+- **You come in at the bay's mouth**, not along the whole way there: your ship's jump flash where you were and where you are, then the
+  two-second glide of any landing.
+- **It is said as you come in**, not at the hit. A hit in the very step you fly through the warp gate leaves you alive in the warp, with nothing said.
+- **Past the arena's edge** the order to turn back ends with it.
+- **Sounds**: the phase jump's for Pull-back, the repair's for Shelter. Nothing new is drawn on the ship.
+- **For whoever builds the Hegemony's**: a Siege lock holds you to its place while it runs, and a landing does not end it. No matter
+  here, as only the Hegemony has that ability.
+- **The tools** `fleetwar.mjs` and `tests/battlepilots.js` fly a pilot on their own hull with `--mortal <share of each hit>` and buy these with
+  `--own`. Until now a pilot there could not be shot down.
+
+**Measured** (`fleetwar.mjs --mortal 1 --own ...`, sector 8, no orders, no other improvement; the same 96 battles for each figure, chance moves one by
+about 5 battles. A battle you are shot down in is not won. The scripted pilots never come home to mend, and buy nothing aboard)
+
+| Of 96 battles | Neither | Shelter | Pull-back | Both |
+|---|---|---|---|---|
+| Average pilot wins | 48 | 48 | 49 | 49 |
+| …is shot down / pulled back | 6 / 0 | 6 / 0 | 5 / 1 | 5 / 1 |
+| Weak pilot wins | 27 | 27 | 30 | 30 |
+| …is shot down / pulled back | 22 / 0 | 22 / 0 | 8 / 15 | 8 / 15 |
+
+- **Pull-back is worth 1 battle in 100 to an average pilot and 3 to a weak one**, who is lost in 8 battles in place of 22.
+- **It is seldom there at the end of a losing battle.** In the first 56 of the average pilot's battles, all four times they were lost every bay of the ship was
+  already broken, 4 to 6 minutes in with its hull bar at 11 to 36%. A bay repaired or mended brings it back.
+- **Shelter wins these pilots nothing**: they fight at the other ship, and are near their own with a shield to bring back 1 to 2% of the time. It
+  is for a pilot who falls back to it, and for a squadron sector, where the ship lies 450 ahead as you arrive; neither was measured.
+- **Nobody flying, everything bought** (all twelve improvements, three orders, three repairs; 6 battles): the same battles to the last figure with
+  these two and without, mean margin +0.030 (limit 0.25), 7.0 minutes at least (limit 5.5). Both act on you alone. No band was changed.
+
+**Not checked**: either of them by a person at the keyboard; whether 10,000 feels fair; the sounds, heard one after the other.

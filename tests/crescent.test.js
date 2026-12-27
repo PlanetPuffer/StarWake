@@ -8,8 +8,9 @@ import { DYING } from '../src/gen/cruiserplan.js';
 import { MOUTHS, UNIT } from '../src/gen/warships/crescent.js';
 import { hullGap, hullPoint, shipHit } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
-import { AT_ONCE, CRESCENT_FROM, IN_ALL, IN_THE_GATE, LINE, PASSAGE, RING, bringsFor } from '../src/sim/crescent.js';
+import { AT_ONCE, CRESCENT_FROM, IN_ALL, IN_THE_GATE, LINE, PASSAGE, bringsFor } from '../src/sim/crescent.js';
 import { CRUISER_PACE } from '../src/sim/cruiser.js';
+import { RING } from '../src/sim/ring.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { createRng } from '../src/core/rng.js';
@@ -36,6 +37,7 @@ function here({ bare = false, seed = 3, side = null } = {}) {
   const c = sim.callCrescent(new Vector3(0, 0, -1));
   assert.ok(c);
   run(sim, CAPITAL_ARRIVAL + 0.1);
+  c.charge.next = c.pack.next = Infinity; // it neither charges nor bears any: crescentcharge.test.js has those
   if (bare) for (const l of c.lines) if (l.wreck) harm(sim, l.wreck.husk, 1e6);
   if (bare) run(sim, 0.1);
   return { sim, c };
@@ -55,10 +57,10 @@ function kill(sim, c, at, role = 'strafer') {
   return c.wrecks.find((w) => w.of === e.id);
 }
 
-test('it jumps in with two wrecks on its lines, four winches, two spitters and a gate that is shut', () => {
+test('it jumps in with two wrecks on its lines, four winches, six spitters, two peaks, two engines to shoot at and a gate that is shut', () => {
   const { c } = here();
   assert.equal(c.vital.length, 4);
-  assert.deepEqual(c.parts.map((p) => p.role).sort(), ['linewinch', 'linewinch', 'linewinch', 'linewinch', 'pdturret', 'pdturret', 'sterngate']);
+  assert.deepEqual(c.parts.map((p) => p.role).sort(), [...Array(4).fill('linewinch'), ...Array(6).fill('pdturret'), 'hornpeak', 'hornpeak', 'sterndrive', 'sterndrive', 'sterngate'].sort());
   assert.equal(c.lines.filter((l) => l.wreck).length, 2);
   assert.equal(closedBy({ domes: [] }, c.gate), 'shut');
 });
@@ -336,7 +338,7 @@ test('its wave gives up the lead and the ships an incursion with no boss ends on
   let its = 0, plain = 0;
   for (const s of [CRESCENT_FROM, 7, 12]) for (let seed = 1; seed <= 12; seed++) {
     const plan = (over) => planWaves(createRng(seed), s, null, { eliteRng: createRng(seed).fork('elites'), territory, mix: SOLO, you: 'compact', sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), ...over });
-    const last = waveCount(s) - 1, led = plan({ finale: true, crescent: true })[last];
+    const last = waveCount(s) - 1, led = plan({ finale: true, cruiser: 'crescent' })[last];
     its += count(led);
     plain += count(plan({})[last]);
     assert.ok(led.every((g) => !g.lead));

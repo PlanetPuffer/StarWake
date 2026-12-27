@@ -15,6 +15,8 @@ import { FACING_AWAY, facing, sound } from './targeting.js';
 import { forwardOf, throttleFor } from './flight.js';
 import { bodily, hullGap, hullPoint } from './boss.js';
 import { warned } from './bossquarry.js';
+import { inLane } from './broadside.js';
+import { inTheWay } from './crescentcharge.js';
 import { wayOutOf } from './organfront.js';
 import { massFoe } from './droneswarm.js';
 import { planKit } from './kits.js';
@@ -631,7 +633,7 @@ function keepApart(w, sim, out) {
  * The big ships' bulk, for a wingman to fly round as it does a rock: each freighter (a distress call's, a convoy's)
  * by its radius; a defend's station by its hull's reach; the boss's hull out to its reach (its radius, with no hull) while it has a body (see boss.js bodily),
  * and each part a ship is pushed out of too (a body of a boss in several by its hull or its
- * radius, a leviathan's coil by its radius). Never `w`, the ship that asks (the rescue shuttle flies as a freighter: see rescue.js). Empty with none.
+ * radius). Never `w`, the ship that asks (the rescue shuttle flies as a freighter: see rescue.js). Empty with none.
  */
 export function bulk(sim, w = null) {
   _bulk.length = 0;
@@ -643,7 +645,7 @@ export function bulk(sim, w = null) {
   for (const p of b.parts) {
     if (!p.alive) continue;
     if (p.hull) _bulk.push({ pos: p.flight.position, radius: p.hull.reach });
-    else if (p.role === 'coil' || b.split?.bodies.includes(p)) _bulk.push({ pos: p.flight.position, radius: p.radius });
+    else if (b.split?.bodies.includes(p)) _bulk.push({ pos: p.flight.position, radius: p.radius });
   }
   return _bulk;
 }
@@ -809,11 +811,13 @@ export const createDodge = (pace = 1, ways = DODGE) => ({ lined: 0, left: 0, res
 /**
  * Who has `w` in their sights: for a rival, an ace or a mate turned against you, you, with them as your target and your
  * lead on them within their dodge's `cone`; for a mate of yours, the first enemy hunting them (ai.js sideQuarry) within JINK_RANGE
- * with its nose within DODGE.cone of them, or a boss whose attack under way is for them (see bossquarry.js warned). Else null.
+ * with its nose within DODGE.cone of them, or a boss whose attack under way is for them (see bossquarry.js warned), or a wave's cruiser whose charge or lane they are in the way of. Else null.
  */
 function linedUpBy(w, sim) {
   const p = sim.player;
   if (!(w.wing && w.side === p.side)) return p.alive && p.target === w && p.leadAngle <= w.flying.dodge.ways.cone ? p : null;
+  const c = sim.waveCruiser;
+  if (c?.alive && (warned(c, w, sim.time) || (c === sim.crescent ? inTheWay(c, w.flight.position) : inLane(sim.cruisers, w.flight.position, w.radius)))) return c;
   for (const e of sim.enemies) {
     if (!fair(e)) continue;
     if (warned(e, w, sim.time)) return e;
@@ -828,7 +832,7 @@ function linedUpBy(w, sim) {
 function fireFrom(w, sim) {
   const p = sim.player;
   if (!(w.wing && w.side === p.side)) return p.alive ? p.flight.position : sim.lastSeen;
-  const e = sim.enemies.find((x) => x.id === w.flying.dodge.by && x.alive);
+  const { by } = w.flying.dodge, e = sim.waveCruiser?.alive && sim.waveCruiser.id === by ? sim.waveCruiser : sim.enemies.find((x) => x.id === by && x.alive);
   return e ? e.flight.position : _b.copy(w.flight.position).addScaledVector(forwardOf(w.flight.quaternion, _fwd), 1);
 }
 

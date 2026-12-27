@@ -17,6 +17,7 @@ import { wingGrowth } from '../src/sim/wing.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { QUARRY_ROLES, pickQuarry, rideable } from '../src/sim/ai.js';
 import { createRng } from '../src/core/rng.js';
+import { flyDefend, idle } from './escortkit.js';
 import { DT, controls, run } from './simkit.js';
 import { pilot } from './curvekit.js';
 import { phaseLabel, rosterRows } from '../src/ui/hud.js';
@@ -45,13 +46,6 @@ function sink(sim, damage = 1e7) {
   sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -400, 0), damage, owner: 'enemy', life: 1, radius: 0.6, source: -1, side: null });
   sim.step(DT, controls(sim));
   return sim.drainEvents();
-}
-
-/** Your controls parked out of the fight: far above the station, still, nothing pressed. */
-function idle(sim) {
-  sim.player.flight.position.set(0, 1500, 0);
-  sim.player.flight.velocity.set(0, 0, 0);
-  return controls(sim);
 }
 
 test('a defend sector has no waves and no boss: a station of your side, in your side\'s look, beside you, its health grown with the sector', () => {
@@ -334,32 +328,6 @@ test('the wing guards the station: wingmen with no fight keep near it, not you',
   }
 });
 
-/**
- * Fly `sim`'s defend to its end with you idle out of the fight, or, with `defender` (a pilot from curvekit.js), as a
- * stand-in defender: every DEFEND_TICK the attacker nearest the station takes the pilot's model damage per second
- * times DEFEND_SHARE (on target that share of the time), in its kind. Returns whether it was won.
- */
-function flyDefend(sim, defender = null) {
-  let next = DEFEND_TICK;
-  for (let i = 0; i < 60 * (DEFEND_TIME + 5) && !sim.mission.done; i++) {
-    next -= DT;
-    if (defender && next <= 0) {
-      next = DEFEND_TICK;
-      const at = sim.station.flight.position;
-      const e = sim.enemies.filter((x) => x.alive && x.attacker && x.arrival <= 0).sort((a, b) => a.flight.position.distanceTo(at) - b.flight.position.distanceTo(at))[0];
-      if (e) {
-        sim.projectiles.spawn({
-          pos: e.flight.position.clone().add(new Vector3(0, e.radius + 2, 0)), vel: new Vector3(0, -400, 0), damage: defender.dps * DEFEND_TICK * DEFEND_SHARE,
-          owner: 'player', life: 1, radius: 0.6, source: -1, side: null, damageKind: defender.kind,
-        });
-      }
-    }
-    sim.step(DT, idle(sim));
-    sim.drainEvents();
-  }
-  return sim.mission.won === true;
-}
-const DEFEND_TICK = 0.25, DEFEND_SHARE = 0.5;
 /** The runs the anti-goals are measured over: both sides, sectors 4, 8 and 12, seeds 1 to 4. */
 const RUNS = ['compact', 'hegemony'].flatMap((side) => [4, 8, 12].flatMap((number) => [1, 2, 3, 4].map((seed) => ({ side, number, seed }))));
 

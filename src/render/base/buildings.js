@@ -1,7 +1,7 @@
 // The nine buildings a pilot can put on the yard's lots, each at its three levels and told by its outline alone: round
 // garden towers, great arches, a ring of blades, a sawtooth hall, a dish, tall cranes, a row of round targets, a slim
 // lantern, a low round-cornered hall with its pad. And what the town fills itself with between them.
-import { L, P, berth, dish, hang, hash, jib, litter, mast, within } from './parts.js';
+import { L, P, dish, hang, hash, jib, litter, mast, within } from './parts.js';
 import { SECTION, TAU } from './soup.js';
 
 /** The lot's own stand, [w, l] across, its corners marked; `lid` its floor. */
@@ -27,8 +27,8 @@ function roundHouse(c, [x, z], R, n) {
   return y + 7;
 }
 const hallOf = (c, [w, h, l], at) => { c.s.box([w, h, l], at, P.white, { cut: 1.4, top: [0.97, 0.94], cap: P.floor }); c.s.box([w + 0.5, 1, l + 0.5], [at[0], at[1] + h - 2.2, at[2]], P.edge, { cut: 1.4, top: [0.99, 0.99] }); };
-/** One great open arch, lit inside, `k` its size, `decks` of berths in it, `ships` in its mouth: [id, x, z, deck]. */
-function arch(c, at, k, decks, ships) {
+/** One great open arch, lit inside, `k` its size, `decks` of berths in it. */
+function arch(c, at, k, decks) {
   const { s, glow } = c, size = (p) => p.map((v) => v * k);
   within(c, at, 0, () => s.turned(size, () => glow.turned(size, () => {
     s.hull([[-19, 18.5, 17, 0, 1], [-17, 21, 21, 0, 1], [10, 22, 23.5, 0, 1], [16, 23, 25, 0, 1]], (z, j) => (z > 11 ? P.rose : j === 0 || j === 5 ? P.dusk : j === 3 ? P.white : P.shell), { section: SECTION.hall, ends: [P.shell, null], open: true });
@@ -42,7 +42,6 @@ function arch(c, at, k, decks, ships) {
       const y = 1.4 + (d * 6.6) / k, w = d === 0 ? 34 : 30; if (d) s.box([w, 1, 15], [0, y - 1, 1.5], P.edge, { cap: P.deck }); s.box([w - 3, 4.6 / k, 0.6], [0, y + 0.6, -5.6], P.room);
       for (let q = -1; q <= 1; q++) if (k > 0.6 || q) s.box([1, 6 / k, 4], [q * w * 0.25, y, -3.6], P.steel);
     }
-    for (const [id, x, z, d = 0] of ships) berth(c, id, [x / k, 1.4 + (d * 6.6) / k, z / k]);
   })));
 }
 
@@ -52,13 +51,13 @@ export const BUILDINGS = {
     const set = [[[[-6, 0], 8.4, 2], [[11, 5], 6.4, 1]], [[[-9, -3], 8.6, 5], [[9, -6], 7.2, 3], [[3, 10], 6.6, 2]], [[[-10, -5], 9, 8], [[8, -9], 7.8, 6], [[15, 6], 6.4, 4], [[1, 9], 7, 3], [[-16, 11], 5.6, 2]]][lv - 1];
     set.forEach(([at, R, n], i) => { const y = roundHouse(c, at, R, n); if (lv > 1 && !i) mast(c, [at[0], y, at[1]], 9); });
   },
-  hangar(c, lv) { // one arch, then two, then a great one between them with a flight deck over it; ships in every mouth
+  hangar(c, lv) { // one arch, then two, then a great one between them with a flight deck over it; what stands in it is yours (parked.js)
     const { s, glow } = c; plinth(c, 54, 44);
-    if (lv === 1) arch(c, [-3, 2, -4], 0.66, 2, [['interceptor', 0, 9]]);
-    if (lv === 2) { arch(c, [-12, 2, -4], 0.62, 2, [['interceptor', 0, 9]]); arch(c, [15, 2, -5], 0.5, 1, [['gunship', 0, 8]]); }
+    if (lv === 1) arch(c, [-3, 2, -4], 0.66, 2);
+    if (lv === 2) { arch(c, [-12, 2, -4], 0.62, 2); arch(c, [15, 2, -5], 0.5, 1); }
     if (lv === 3) {
-      arch(c, [-17, 2, 0], 0.46, 1, []); arch(c, [18, 2, 0], 0.42, 1, []); arch(c, [0, 2, -5], 0.98, 3, [['gunship', 0, 14], ['wayfarer', -8, 5, 1], ['interceptor', 0, 5, 1], ['wayfarer', 8, 5, 1]]);
-      for (const x of [-9, 9]) s.box([2.4, 27, 4], [x, 2, -20], P.white, { cut: 0.5 }); s.box([34, 2, 19], [0, 28, -13], P.white, { cut: 3, cap: P.deck }); s.box([35, 0.9, 20], [0, 28.4, -13], P.rose, { cut: 3, cap: P.deck }); for (const x of [-8, 8]) { s.lathe([x, 29.5, -12], [[5, 0], [5.8, 0]], P.edge, { seg: 20 }); if (x < 0) berth(c, 'nightjar', [x, 29.4, -12]); } for (const x of [-15, -5, 5, 15]) glow.box([0.7, 0.5, 0.7], [x, 29.4, -4.2], L.lamp);
+      arch(c, [-17, 2, 0], 0.46, 1); arch(c, [18, 2, 0], 0.42, 1); arch(c, [0, 2, -5], 0.98, 3);
+      for (const x of [-9, 9]) s.box([2.4, 27, 4], [x, 2, -20], P.white, { cut: 0.5 }); s.box([34, 2, 19], [0, 28, -13], P.white, { cut: 3, cap: P.deck }); s.box([35, 0.9, 20], [0, 28.4, -13], P.rose, { cut: 3, cap: P.deck }); for (const x of [-8, 8]) s.lathe([x, 29.5, -12], [[5, 0], [5.8, 0]], P.edge, { seg: 20 }); for (const x of [-15, -5, 5, 15]) glow.box([0.7, 0.5, 0.7], [x, 29.4, -4.2], L.lamp);
     }
     const [x, z, h] = [[19, -13, 13], [2.5, -15, 22], [-22, -17, 34]][lv - 1]; // its control tower
     s.box([7, h, 7], [x, 3, z], P.white, { top: [0.7, 0.7], cut: 1.4 }); s.box([10, 4.4, 9], [x, 2 + h, z], P.windows, { top: [1.14, 1.14], cut: 2 }); s.box([12, 1.1, 11], [x, 6.4 + h, z], P.rose, { cut: 2, cap: P.floor }); mast(c, [x, 7.4 + h, z], 10);
@@ -141,7 +140,7 @@ export const BUILDINGS = {
     for (let k = 0; k < floors; k++) pill(w - k * 7, 9.6 - k * 1.7, 3 + k * 6.2, [[1.04, 0], [1.04, 1.2], [0.96, 1.4], [0.96, 4.4], [1.08, 4.6], [1.08, 6], [0.98, 6.6], [0.5, 6.6], [0.01, 6.6]], [P.white, P.edge, P.room, P.edge, P.white, P.edge, ...Array(2).fill(k === floors - 1 ? P.fine : P.green)]);
     s.stand([mid, 3.4 + floors * 6.2, -3], 0.8, () => { for (const [k, ink] of [[1, P.rose], [-1, P.deck]]) { s.box([5, 0.7, 5], [0, 0, k * 2.5], ink); s.lathe([0, 0, k * 5], [[2.5, 0], [2.5, 0.7], [0.01, 0.7]], ink, { seg: 16 }); } }); // its sign, a capsule: never a cross, which the law keeps for the Red Cross
     const R = [7.4, 8.6, 9.6][lv - 1], px = 23.4 - R, py = lv > 1 ? 9 : 6; s.lathe([px, 3, 6], [[R * 0.5, 0], [R * 0.5, py - 4], [R, py - 2.4], [R, py - 1], [R * 0.94, py - 0.8], [0.01, py - 0.8]], [P.shell, P.steel, P.edge, P.edge, P.deck], { seg: 20 }); s.lathe([px, 2.4 + py, 6], [[R * 0.6, 0], [R * 0.72, 0]], P.rose, { seg: 20 }); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; glow.box([0.7, 0.4, 0.7], [px + Math.cos(a) * R * 0.9, 2.2 + py, 6 + Math.sin(a) * R * 0.9], L.pale); }
-    if (lv > 1) s.box([w * 0.3, 1, 3.4], [px - R, 1 + py, 2], P.edge); if (lv > 2) berth(c, 'tendership', [px, 2.4 + py, 6]);
+    if (lv > 1) s.box([w * 0.3, 1, 3.4], [px - R, 1 + py, 2], P.edge);
   },
 };
 /** How high each stands at its three levels. */

@@ -1,16 +1,16 @@
 // The attack on your base (src/sim/basefight.js) flown to its end many times over, by the hands and for the bases the home-planet
 // design's §4 sets limits for; `tests/basebands.test.js` holds them. The hands and the bases: tests/basepilots.js, tests/basefightkit.js.
 //
-//   node tests/tools/basefight.mjs [--hands idle,away,weak,average,good] [--bases start,small,tenth,third,usual,full] [--sectors 5,8,12]
-//     [--seeds 1-16] [--ships all|a,b] [--guns pulse,scatter,rail] [--level 1-5] [--plus none,flak:3,beamtower:2:3] [--jobs n] [--each]
+//   node tests/tools/basefight.mjs [--hands idle,away,weak,average,good] [--bases start,walled,small,tenth,third,usual,bare,full,flaks] [--sectors 5,8,12]
+//     [--seeds 1-16] [--ships all|a,b] [--guns pulse,scatter,rail] [--level 1-5] [--wing] [--plus none,flak:3,beamtower:2:3] [--jobs n] [--each]
 //     [--set '{"baseguns.js":{"BASE_FIRE":0.7}}']
 //
 // `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
-// pilot has by that sector. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
-// gun, `--level 1` them stock. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth.
+// pilot has by that sector; `walled`: the free guns behind a wall at I (a gun on the wall needs its section: `--plus` puts none where there is none); `bare`: everything built but its ships; `flaks`: everything built, with a flak gun on every spot. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
+// gun, `--level 1` them stock; `--wing` brings them a beacon's wing. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth.
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: fights won, pilots shot down, towers that fell (by the rule for one
 // shot down too), the middle won fight's length; the shares of the force destroyed by you and by the base; things broken in a fight and what
-// skipping it breaks on average; the fliers that came and who shot them down; hull and shield lost a minute. Then who shot the pilots down, and
+// skipping it breaks on average; the dropships that landed and opened, and of those shot down before it how far down they were and by whom; the fliers that came and who shot them down; hull and shield lost a minute. Then who shot the pilots down, and
 // what broke most. `--each`: a line a fight too. One takes 2 to 15 s, `--jobs` (6) at once, each in a process of its own.
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
@@ -18,25 +18,25 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { thingAt } from '../../src/sim/base.js';
 import { SHIPS } from '../../src/sim/progress.js';
-import { BASES, usualAt, withMore } from '../basefightkit.js';
+import { BARE, BASES, FLAKS, usualAt, withMore } from '../basefightkit.js';
 import { flyBaseFight } from '../basepilots.js';
 import { tuned } from './tuned.mjs';
 
 const root = resolve(import.meta.dirname, '../..'), GUNS = ['pulse', 'scatter', 'rail'];
 /** What each argument may be: refused, not guessed at. */
 const KNOWN = {
-  hands: /^((idle|away|weak|average|good)(,|$))+$/, bases: /^((start|small|tenth|third|usual|full)(,|$))+$/, sectors: /^(([5-9]|1\d)(,|$))+$/, seeds: /^\d+-\d+$/, ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/,
+  hands: /^((idle|away|weak|average|good)(,|$))+$/, bases: /^((start|walled|small|tenth|third|usual|bare|full|flaks)(,|$))+$/, sectors: /^(([5-9]|1\d)(,|$))+$/, seeds: /^\d+-\d+$/, ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/,
   level: /^[1-5]$/, plus: /^((none|[a-z]+(:[1-9](:[1-3])?)?)(,|$))+$/, jobs: /^([1-9]|1[0-6])$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
 };
 const opts = {}, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--each') { opts.each = true; continue; }
+  if (args[i] === '--each' || args[i] === '--wing') { opts[args[i].slice(2)] = true; continue; }
   const name = args[i].slice(2), value = args[++i];
   if (!args[i - 1].startsWith('--') || !Object.hasOwn(KNOWN, name) || !KNOWN[name].test(value ?? '')) throw new Error(`not understood: ${args[i - 1]} ${value ?? ''}`);
   opts[name] = value;
 }
 const baseOf = ({ base, sector, plus }) => {
-  const [id, n = '1', level = '1'] = plus.split(':'), b = base === 'usual' ? usualAt(sector) : BASES[base];
+  const [id, n = '1', level = '1'] = plus.split(':'), b = base === 'usual' ? usualAt(sector) : base === 'flaks' ? FLAKS : base === 'bare' ? BARE : BASES[base];
   return plus === 'none' ? b : withMore(b, id, Number(n), Number(level));
 };
 
@@ -50,6 +50,8 @@ function report(row, all) {
   const name = [row.hands.padEnd(7), `sector ${row.sector}`.padEnd(9), row.base.padEnd(5), ...(row.plus === 'none' ? [] : [`+${row.plus}`]), ...(row.hull === 'wayfarer' && row.gun === 'pulse' && !row.level ? [] : [row.hull, row.gun, row.level ? `L${row.level}` : ''])].join(' ');
   console.log(`${name}  won ${String(won.length).padStart(2)} of ${all.length} (${pc(won.length / all.length)})  died ${pc(all.filter((r) => r.died).length / all.length)}  tower fell ${pc(all.filter((r) => r.fell).length / all.length)}  lost either ${pc(all.filter((r) => r.fell || r.died).length / all.length)}  won in ${won.length ? `${Math.round(middle(won.map((r) => r.seconds)))} s (most ${Math.round(Math.max(...won.map((r) => r.seconds)))})` : '-'}, others ${won.length < all.length ? `${Math.round(middle(all.filter((r) => !r.won).map((r) => r.seconds)))} s` : '-'}`);
   console.log(`    force: yours ${pc(mean(all.map((r) => r.yours)))}, base ${pc(mean(all.map((r) => r.base)))}, in 5 min ${pc(mean(all.map((r) => r.early)))} (won: ${pc(mean(won.map((r) => r.yours)))}, ${pc(mean(won.map((r) => r.base)))})  tower left ${pc(mean(all.map((r) => r.tower)))}  broken ${mean(all.map((r) => r.broken.length)).toFixed(1)} (won: ${mean(won.map((r) => r.broken.length)).toFixed(1)}), skipped ${all[0].skipped.toFixed(1)}: ${most(things, all.length)}`);
+  const drops = all.flatMap((r) => r.drops), met = drops.filter((d) => d.opened || d.by), lost = met.filter((d) => !d.opened);
+  console.log(`    dropships ${(drops.length / all.length).toFixed(1)}: opened ${pc(met.filter((d) => d.opened).length / met.length)}, the rest shot down ${pc(mean(lost.map((d) => d.at)))} of the way: ${most(lost.map((d) => d.by), all.length)}`);
   console.log(`    fliers ${mean(all.map((r) => r.fliers.came)).toFixed(0)}: yours ${mean(all.map((r) => r.fliers.yours)).toFixed(1)}, base ${mean(all.map((r) => r.fliers.base)).toFixed(1)}  lost a minute ${Math.round(mean(all.map((r) => r.taken)))}${all.some((r) => r.died) ? `  shot down by: ${most(all.filter((r) => r.died).map((r) => r.killer), all.length)}` : ''}`);
   if (opts.each) for (const r of all) console.log(`      seed ${r.seed}: ${r.won ? 'won' : r.died ? `shot down by ${r.killer}` : r.fell ? 'fell' : 'undecided'} ${Math.round(r.seconds)} s, yours ${pc(r.yours)}, base ${pc(r.base)}, tower ${pc(r.tower)}, broken ${r.broken.join(' ')}`);
 }
@@ -71,7 +73,7 @@ if (opts.one) {
   if (hulls.some((id) => !SHIPS[id])) throw new Error(`no ship ${hulls.find((id) => !SHIPS[id])}`);
   if (to < from) throw new Error(`--seeds ${opts.seeds}`);
   const rows = list('hands', 'idle,away,weak,average,good').flatMap((hands) => list('bases', 'usual,full').flatMap((base) => list('sectors', '5,8,12').map(Number).flatMap((sector) =>
-    list('plus', 'none').flatMap((plus) => hulls.flatMap((hull) => list('guns', GUNS[0]).map((gun) => ({ hands, base, sector, plus, hull, gun, level })))))));
+    list('plus', 'none').flatMap((plus) => hulls.flatMap((hull) => list('guns', GUNS[0]).map((gun) => ({ hands, base, sector, plus, hull, gun, level, wing: Boolean(opts.wing) })))))));
   for (const row of rows) baseOf(row); // one with no room for it fails here, before any is flown
   const at = opts.set ? tuned(JSON.parse(opts.set)) : root, fights = rows.flatMap((row) => Array.from({ length: to - from + 1 }, (_, i) => ({ row, seed: from + i })));
   let next = 0;

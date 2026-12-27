@@ -1,6 +1,6 @@
 // The living things drawn as animals: the Brood's kinds (skimmer, veilwing, needlefin, mimic, jelly), yours and wild
 // (a wild needlefin of a shoal is a fin, see needlefins.js, and a wild mimic is its plan's parts), and the wild leech,
-// rider, barbshell and leviathan (its head, each length of its body and each node a ship of its own): a body of muscle,
+// rider, and barbshell: a body of muscle,
 // membrane wings or fins on bone ribs, a shell, a jaw or a bell, lit veins and eyes, one mesh and one draw call a
 // creature, in the Bloom's flesh (see flesh.js). It moves on the GPU: wingbeats rippling back along the membrane, a tail that follows the turn,
 // a flinch, a swallow. A brood's creature shows its stage: a hatchling slight and plain, a grown one marked, an elder
@@ -13,7 +13,7 @@ import { BLANCH, SKIN_NORMAL, SKIN_PARS, cells, noise } from './flesh.js';
 /** The roles drawn as animals when they are your brood's… */
 export const BROOD_CREATURES = Object.freeze(['skimmer', 'veilwing', 'needlefin', 'jelly', 'mimic']);
 /** …and when they are wild: a wild mimic is a rock. */
-export const CREATURES = Object.freeze(['skimmer', 'veilwing', 'needlefin', 'jelly', 'leech', 'rider', 'barbshell', 'leviathan', 'coil', 'node']);
+export const CREATURES = Object.freeze(['skimmer', 'veilwing', 'needlefin', 'jelly', 'leech', 'rider', 'barbshell']);
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { clamp, lerp, smoothstep, degToRad } = THREE.MathUtils, TAU = 2 * Math.PI;
@@ -44,9 +44,6 @@ const GAITS = {
   leech: { flap: 0, wave: 0.17, beat: 4, ripple: 4.5, root: 2, shrink: 0.08, shine: [0.5, 1.9] },
   rider: { flap: 0, wave: 0.03, beat: 2, ripple: 2, root: 2, shrink: 0.08, shine: [0.7, 1.7] },
   barbshell: { flap: 0, wave: 0, beat: 1, ripple: 0, root: 2, shrink: 0.05, stiff: true, shine: [0.35, 2] },
-  leviathan: { flap: 0, wave: 0, beat: 1, ripple: 0, root: 2, stiff: true, shine: [0.5, 1.6] },
-  coil: { flap: 0, wave: 0, beat: 1, ripple: 0, root: 2, stiff: true, shine: [0.8, 0.8] },
-  node: { flap: 0, wave: 0, beat: 1, ripple: 0, root: 2, stiff: true, shine: [0.9, 1.3] },
 };
 /** How fast `kind` beats at rest, radians a second. */
 export const beatOf = (kind) => GAITS[kind].beat;
@@ -423,58 +420,6 @@ const plate = (nu, nv, at, tones, flip) => sheet(nu, nv, at, (u, v, p, c) => {
   return 0;
 }, flip);
 
-/** The leviathan's head (its body is `coil`s behind it): a long toothed skull under a crown of horns and torn skin. */
-function leviathan(tones) {
-  const skull = [[-1, 0.1, 0.07, 0.02], [-0.92, 0.17, 0.17, 0.05], [-0.7, 0.19, 0.13, 0.05], [-0.35, 0.29, 0.2, 0.05], [-0.05, 0.46, 0.4, 0.08], [0.25, 0.5, 0.5, 0.35], [0.6, 0.55, 0.55, 0.5], [0.8, 0.5, 0.48, 0.45]];
-  const jaw = [[-0.96, 0.06, 0.02, 0.05, -0.08], [-0.85, 0.15, 0.03, 0.12, -0.09], [-0.4, 0.22, 0.03, 0.13, -0.1], [0.0, 0.38, 0.03, 0.22, -0.1], [0.4, 0.42, 0.05, 0.38, -0.08], [0.55, 0.2, 0.05, 0.2, -0.1]];
-  const lip = along(skull), low = along(jaw), parts = [trunk(skull, tones, { nu: 30, nv: 34, rings: 4, lumps: 0.03 })], lower = [trunk(jaw, tones, { nu: 22, nv: 18, rings: 3, lumps: 0.02 })];
-  parts.push(bead(V(0, -0.02, 0.02), 0.3, 0.1, 0.3, tones.body, -1.5, 10)); // what burns in its throat
-  parts.push(...mirror((s) => {
-    const own = [];
-    for (let i = 0; i < 9; i++) { // its teeth, the front ones fangs
-      const z = -0.93 + i * 0.1, w = lip(z)[0] * 0.9, l = i === 1 ? 0.24 : 0.11 + 0.05 * Math.sin(i * 2.4);
-      own.push(cord([V(s * w, -0.02, z), V(s * w * 1.04, -0.02 - l * 0.6, z + 0.01), V(s * w * 0.96, -0.02 - l, z + 0.05)], 0.026, tones.pale, { tip: 0.05, sides: 4, segments: 4 }));
-      const z2 = z + 0.05, w2 = low(z2)[0] * 0.92, l2 = i === 0 ? 0.2 : 0.09 + 0.04 * Math.sin(i * 3.1);
-      if (i < 8) lower.push(cord([V(s * w2, -0.09, z2), V(s * w2 * 1.1, -0.09 + l2 * 0.6, z2), V(s * w2 * 1.05, -0.09 + l2, z2 + 0.04)], 0.024, tones.pale, { tip: 0.05, sides: 4, segments: 4 }));
-    }
-    own.push(cord([V(s * 0.12, 0.17, -0.8), V(s * 0.24, 0.23, -0.4), V(s * 0.4, 0.36, -0.08), V(s * 0.44, 0.46, 0.2)], 0.05, tones.pale, { tip: 0.9, sides: 6, segments: 12 })); // its brow
-    own.push(bead(V(s * 0.35, 0.2, -0.16), 0.055, 0.045, 0.085, tones.body, 1, 10), bead(V(s * 0.43, 0.1, -0.02), 0.03, 0.028, 0.045, tones.body, 1, 8));
-    for (const z of [0.22, 0.34, 0.46]) own.push(cord([V(s * 0.46, 0.22, z), V(s * 0.535, 0.02, z + 0.03), V(s * 0.47, -0.2, z)], 0.017, tones.body, { glow: -0.5, sides: 4, segments: 8, tip: 0.6 })); // gills
-    for (const [deg, l] of [[78, 1], [52, 0.92], [26, 0.86], [0, 0.72], [-26, 0.6]]) { // its crown
-      const a = degToRad(deg), d = (r, z) => V(s * Math.cos(a) * r, Math.sin(a) * r, z);
-      own.push(cord([d(0.42, 0.26), d(0.42 + 0.22 * l, 0.42), d(0.48 + 0.27 * l, 0.62 + 0.08 * l)], 0.062 * (0.6 + 0.4 * l), tones.pale, { tip: 0.06, sides: 6, segments: 8 }));
-    }
-    lower.push(cord([V(s * 0.07, -0.2, -0.78), V(s * 0.16, -0.42, -0.6), V(s * 0.13, -0.5, -0.25)], 0.02, tones.mark, { tip: 0.1 })); // barbels
-    return own;
-  }));
-  for (const [z, h] of [[-0.55, 0.06], [-0.3, 0.09], [-0.05, 0.12]]) parts.push(cord([V(0, lip(z)[1] * 0.9, z), V(0, lip(z)[1] + h, z + 0.08), V(0, lip(z)[1] + h, z + 0.2)], 0.04, tones.pale, { tip: 0.08, segments: 5 }));
-  const frill = (u, v, out) => { const a = lerp(degToRad(-30), degToRad(210), u), hold = Math.abs(Math.sin(u * 9 * Math.PI)), r = 0.42 + (0.36 - 0.12 * hold) * v; out.set(Math.cos(a) * r, Math.sin(a) * r, 0.24 + 0.42 * v - 0.06 * hold * v); };
-  parts.push(sheet(54, 6, frill, (u, v, p, c) => { c.copy(tones.skin).lerp(tones.mark, 0.7 * smoothstep(v, 0.5, 1)).lerp(tones.dark, 0.6 * Math.pow(Math.abs(Math.cos(u * 27 * Math.PI)), 8)); flesh(c, u * 6, v, 0.2, 0.6); return 0; }));
-  return [...half(-1, lower), ...parts];
-}
-
-/** One length of the leviathan: a barrel of muscle under two lapped plates of bone, a spine, a fin a side, a line of lights. */
-function coil(tones) {
-  const parts = [trunk([[-0.78, 0.62, 0.6, 0.58], [-0.45, 0.76, 0.7, 0.66], [0.2, 0.74, 0.68, 0.64], [0.78, 0.58, 0.56, 0.54]], tones, { nu: 20, nv: 12, rings: 3, lumps: 0.07 })];
-  for (const [z0, z1, r] of [[-0.72, 0.0, 0.7], [-0.16, 0.62, 0.72]]) parts.push(plate(14, 6, (u, v, out) => {
-    const a = lerp(degToRad(22), degToRad(158), u), over = Math.abs(u - 0.5) * 2, k = r + 0.13 * v + 0.05 * Math.pow(1 - over, 3);
-    out.set(Math.cos(a) * k * 1.04, Math.sin(a) * k * 0.98, lerp(z0, z1, v) - 0.16 * over * over * v);
-  }, tones, true));
-  parts.push(cord([V(0, 0.72, 0.1), V(0, 0.88, 0.24), V(0, 0.93, 0.36)], 0.09, tones.pale, { tip: 0.06, sides: 6, segments: 6 }));
-  parts.push(...mirror((s) => [
-    sheet(12, 5, (u, v, out) => out.set(s * (0.62 + 0.36 * u * (1 - 0.3 * v)), -0.22 - 0.16 * u, lerp(-0.42 + 0.5 * u, 0.34 + 0.16 * u - 0.1 * Math.abs(Math.sin(u * 3 * Math.PI)), v)), (u, v, p, c) => { c.copy(tones.skin).lerp(tones.pale, 0.8 * (1 - smoothstep(v, 0, 0.15))).lerp(tones.mark, 0.6 * u); flesh(c, u, v, 0.18, 0.6); return 0; }),
-    ...[-0.42, 0, 0.42].map((z) => bead(V(s * 0.72, 0.0, z), 0.035, 0.05, 0.085, tones.body, -1.1, 6)),
-  ]));
-  return parts;
-}
-
-/** What you shoot along its back: a lit sac held in a claw of bone. */
-function node(tones) {
-  const parts = [bead(V(0, 0.12, 0), 0.62, 0.66, 0.62, tones.body, -1.7, 14), bead(V(0, -0.55, 0), 0.8, 0.3, 0.8, tones.skin, 0, 12)];
-  for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6, d = (r, y) => V(Math.sin(a) * r, y, Math.cos(a) * r); parts.push(cord([d(0.7, -0.55), d(0.82, 0.05), d(0.5, 0.68), d(0.22, 0.8)], 0.11, tones.pale, { tip: 0.12, sides: 6, segments: 9 })); }
-  return parts;
-}
-
 /** A lamprey: all mouth, a funnel ringed with teeth, and a finned tail behind it. */
 function leech(tones) {
   const body = [[-0.86, 0.45, 0.45, 0.45], [-0.62, 0.3, 0.3, 0.3], [-0.25, 0.33, 0.33, 0.31], [0.25, 0.23, 0.24, 0.22], [0.7, 0.1, 0.13, 0.12], [1, 0.012, 0.03, 0.03]], parts = [trunk(body, tones, { nu: 20, nv: 34, rings: 11, lumps: 0.13 })];
@@ -531,7 +476,7 @@ function barbshell(tones) {
   return parts;
 }
 
-const BUILDERS = { skimmer, veilwing, needlefin, mimic, jelly, leech, rider, barbshell, leviathan, coil, node };
+const BUILDERS = { skimmer, veilwing, needlefin, mimic, jelly, leech, rider, barbshell };
 
 /** A repeatable draw in [0, 1) from `seed`. */
 function draws(seed) {
@@ -545,7 +490,7 @@ function draws(seed) {
 }
 
 const VARIANTS = 3; // how many different individuals of a kind, stage and palette there are…
-const ONE = new Set(['leech', 'rider', 'barbshell', 'leviathan', 'coil', 'node']); // …but of these, which are drawn at the size they were shaped, bone pale on them
+const ONE = new Set(['leech', 'rider', 'barbshell']); // …but of these, which are drawn at the size they were shaped, bone pale on them
 const variantsOf = (kind) => (ONE.has(kind) ? 1 : VARIANTS);
 const built = new Map(); // their geometries, built once each and shared (a few kinds, stages and palettes: bounded)
 
@@ -735,7 +680,7 @@ export function animalHandle(material, kind, { own, rim, group }) {
       uShape.value.y = open;
       uShine.value.y = 0.1 + 0.9 * open; // shut, its seams are dark
     },
-    /** Swing its hinged part `angle` (radians) open: a barbshell's upper valve, a leviathan's jaw. */
+    /** Swing its hinged part `angle` (radians) open: a barbshell's upper valve. */
     setLid(angle) {
       uShape.value.y = 2 * angle;
     },

@@ -36,7 +36,7 @@ Still to be asked:
 - **Targets** are 4 to 6 of a generator, a flak gun, a hive, a missile battery (from sector 3) and a beam tower (from 6), 6 to 10 in a city. Optional defences guard them.
 - **Fliers** are the same raiders and creatures space has at that sector, less the ones that make no sense there (`surfaceMix`; no creatures in a city, the Bloom's own over its planets). `directSurface` sends a group every 6 to 10 seconds, sooner while a radar stands, until the targets are down. At most eight enemies fly at once (a few more in a squadron, border or Bloom sector). Nothing in the air belongs to the planet.
 - Each biome has one landmark and most have one hazard. A third of the surfaces from sector 5 have a convoy; oceans never do.
-- A gas giant can be seen from space but not landed on.
+- A gas giant can be seen from space but not landed on (until step 14).
 
 ## 1. Mini-bosses
 
@@ -193,7 +193,7 @@ Alien worlds should have an animal rather than a machine: something as large as 
 - Its reserve lasts about 80 seconds at sector 5 and two and a half minutes at sector 14. A scramble comes once. It only brings two groups forward: the next two turns pass empty, and it never goes past the limit in the air. In fields where fewer of the ships are fighters (a nebula, four in ten) the reserve lasts longer and saves you less.
 - Where no flat place fits its strip (170 by 60), the target stays a generator.
 - Grazers and wardens count toward the most that may fly. Your wingmen hunt both.
-- A grazer turns for the nearest rise when you get behind it, and keeps the hill between you. It flies by looking 2 seconds ahead along the ground, and must never hit a hill. That is the part to prove first.
+- A grazer turns hard round the nearest rise when you get behind it. *(As built: see "Built: steps 4 and 5". The design had it keep the hill between you, which the ground does not allow.)* It flies by looking a few seconds ahead along the ground, and must never hit a hill. That is the part to prove first.
 - The airfield's and the fortress's fighters are the game's darts and strafers in whatever look they have by then. The plain wedge in the pictures stands in for them.
 - If the pieces rule of the enemy looks design is agreed, the warden joins it: a lift engine shot off halves how fast it turns, as a lost engine does there.
 - The swap happens where a surface's fliers are planned, not in `surfaceMix`, which a Bloom pilot's own ground and its difficulty bands also read.
@@ -607,3 +607,110 @@ The owner: "redraw the old landmarks". The arcology and the swallowed wreck are 
 - **Solids** hold the distances of the others (`tests/relics.test.js` now holds both). Each is one draw, the arcology of 15,000 triangles and 1,700 solids, the ship of 23,000 and 1,200.
 
 **Frame cost**, M2 Pro, 1728 by 1000 at double density, close by each, best of 5, the same planet with the old drawing and the new, other builds running: High 6.9 / 6.9 (arcology) and 6.3 / 6.5 (ship), Low 1.9 / 1.9 and 1.4 / 1.5. Draw calls from 168 to 165 and 110 to 110. Landing, `tests/tools/planetload.mjs` on ten planets of each kind: the arcology's median 1 ms sooner, the ship's 3 ms sooner.
+
+## Built: step 13, the gas giant's look
+
+A debug planet: `Tab` + `Enter`. No run has one, and a test holds every other planet to what it was. `src/sim/world.js` is untouched.
+`npm run shot -- gasgiant`, `npm run film -- gas-giant`.
+
+- **The sea** is a real volume, not a floor: each pixel looks into the cloud and gathers its light, so there are billows, valleys, towers up to
+  about 520 over the level, and a dive goes in and out by degrees. It is worked out at under a third of the screen's width and kept from
+  frame to frame. Loose cloud 70 to 330 up streams against the billows. The works shade the cloud under them.
+- **Storms** glow inside it, mostly the way you look, 750 to 2,900 off. Light only.
+- **The works:** four (on one seed in a hundred, three), 560 to 860 from one to the next, decks 150 to 205 over the level: a well, a still or a quay, slowly swaying, with vapour, a
+  flare, and three lighters going from pad to pad.
+- **For step 14** (`src/gen/gasworks.js`, plain data for the sim and the view alike, in units of `UNIT` = 10): `planWorks(seed)` says where they stand,
+  `worksAt(work, time, out)` how each hangs at a moment, `SEATS` are three flat empty rounds on every deck for targets and guards, and
+  `solidsOf(top)` is what a ship or a shot strikes, in world units, ready for `hullOf({ solids })`; both are carried by the pose `worksAt` gives. Rails,
+  struts, the crane's hook and the like are left out of it. In the view a target is a child of that works' own object. Heights in `planWorks` are over `terrain.mean`, the cloud's level.
+- **What step 14 must change:** the ground now lies 2,400 under the level, only so that nothing is struck.
+  The level is `terrain.cloud`, which the height on the HUD already reads.
+- **Its programs compile as it is first drawn**, and are made again each time: from a jump that is a late frame, which step 14 must warm (see `gfx.compile`).
+- **Bolts that harm** want a new place in `createStorms` (`src/render/gasgiant/world.js`): today's are the view's own and the sim knows nothing of them.
+
+**Cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 7 with other builds running: High 7.6 to 7.9 ms in its four views (high over it,
+low with your guns firing, skimming it, inside it) against 6.3 over the ocean, of the 12 allowed; Low 2.0 to 3.0 against 1.4. It misses the
+aim of costing no more than the ocean by 1.3 to 1.6. Loading takes about half the ocean's time (170 ms against 350, busy machine). Not measured:
+heat, a real fight over it.
+
+**Given up for the cost:** the cloud is drawn at 0.29 of the screen's width on High (0.36 on Low, with fewer steps), so its finest edges are
+soft, and softer still for a moment in a quick turn; the works take no shade from the cloud, and the lighters cast none on it.
+
+## Built: step 14, the gas giant's rules
+
+From sector 5, one planet in eight of the five wild kinds is a gas giant: its map symbol and route card say so. The draw comes after all the
+others, and a test holds every other planet to what it was. Rules in `src/sim/gasgiant.js`, lightning in `src/sim/hazards.js`.
+
+- **The works** are solid to ships, shots and steering, and sway. The sector's 4 to 6 targets stand on the decks' seats, shared out so that no
+  works has more than one more than another; up to six guards take the seats left over: another planet
+  has 6 to 9, but four works have 12 seats, and three have 9. Rocket carriers and repair rigs never come: they drive, and a deck has no room to.
+- **The cloud's level** is the ground for everything but you, your squadron's shots and your flares. An enemy's shots and missiles end in it, wrecks sink in it,
+  and squadmates steer above it as enemies do; one pushed under is lifted out unhurt.
+- **Down in it** as designed: 60 free, then the alarm and "Too deep. Climb." in the comms, 4 hull a second after two seconds, 12 below 160, turned up at 220.
+  The pressure goes past the shield. The settled picture alone did not tell up from down, so the light now comes from above: from 40 down
+  it is brighter over you and darker under.
+- **Hidden** in it, you are lost for good to missiles already on their way to you, as well as to guns and locks; their warnings end with them. A desert's
+  dust still does not shake off a missile in flight, as before.
+- **Lightning:** one bolt at a time, a rest of 4 to 8 seconds between. Half are laid where you are heading, within 40; the rest 90 to 420 round you. Your view's
+  own storms make way for it. A place within 150 of a works is never picked.
+- **Left out:** walkers, convoys, landmarks, props, hives, creatures, domes, weather, signs of war and points for low flight.
+- **Never** a city, an alien world, a planet the Bloom holds or fights for, or a Bloom pilot's own ground.
+- **For the sky fortress:** `sim.solidHulls` takes any thing with `hull` and `flight`; `createWorks(...).stand` carries a gun on a moving deck.
+
+**Difficulty**, scripted hands (`tests/tools/surfacefight.mjs`), 72 flights over it and 144 over rocky, ice and desert (8 seeds each) at sectors 5, 8 and 12. The
+hands used to fly straight at a target and fire into whatever stood before it; a works' tanks and tower stop half the shots from low down. They now
+do what anyone does who sees a tank in the way, on every planet: come round to the nearest side with a clear line, and leave by an open one.
+So the works need no easing: the targets' hulls and how often fliers come are another planet's.
+Each figure is from 12 flights over the gas giant and 24 over the others, a sector and hand.
+
+| Average hands, then good | Gas giant | Rocky, ice, desert |
+|---|---|---|
+| Time, median, sectors 5 / 8 / 12 | 75 / 87 / 97 s, then 47 / 69 / 69 | 100 / 130 / 118, then 66 / 92 / 85 |
+| Damage taken, mean | 278 / 311 / 261, then 145 / 209 / 191 | 456 / 428 / 468, then 245 / 261 / 327 |
+| Hulls emptied a flight | 0.33 / 0.33 / 0.08, then 0 / 0.08 / 0 | 0.38 / 0.46 / 0.29, then 0 / 0 / 0.13 |
+
+A pilot who never comes round, and keeps firing at the tanks (`--straight`), is slower and takes more: average hands 123 / 145 / 140 s, 400 / 442 / 467
+damage and 0.58 / 0.17 / 0.50 hulls. The hands pick their side by looking along the line exactly, never hide in the cloud and never turn out of a glow,
+so these figures say nothing of hiding, of the depths or of how easily a bolt is seen.
+
+**Cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 3: High 8.0 to 8.6 ms (8.6 in a fight with a bolt standing), Low 2.2 to 3.1.
+
+**The way down**, `jumpframes --descent gas,rocky,ice,ocean`, High: the worst frame going down to a gas giant is 200 to 270 ms, with the clouds of the passage over
+the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocean; none is lost once the clouds have cleared.
+
+## Built: steps 4 and 5, the surface tool and the grazer
+
+- **The tool:** `tests/tools/surfacefight.mjs` flies whole surfaces with scripted hands. A surface with a great walker is passed over (they are
+  optional, and `walkerfight.mjs` has them).
+- **How it flies** (`src/sim/grazer.js`): 13 over the ground, up to 36 as it pops up. It weighs ten headings seven times a second along the ground
+  3.6 s ahead, and holds its nose for the steepest climb on the way it took. The pull-up every flier has is behind that,
+  and follows its turn, not only the straight line. `tests/tools/grazerflight.mjs` proves it on many planets.
+- **Half the strafers:** one strafer's turn in three becomes a pair, and the next group then waits twice as long: half the ships,
+  never more than before.
+- **Where it comes in:** each of the pair needs open ground round it and before it, and up to 12 places are looked at for one behind a
+  rise, so that they do not appear in plain sight. Where none has room, the turn's strafer comes after all.
+- **It pops up where it will see you:** over the ground, from its burst's first shot to its last. Before, a quarter of its shots at a ship
+  40 over a rocky world went into a hill. And only where its guns will bear: one pop-up in five used to light its lamps and fire nothing, now one in eleven (a
+  quarter on rocky worlds, where the ground turns it away). For that its two guns tip 38 degrees down, where they had 15, and turn 19 either way.
+- **It hangs there after its burst** (1.2 s, lamps dark, still coming on), and keeps to 72 unless it has been left 450 behind (then 95). At 95
+  throughout, dropping at once, a beacon's wing shot down 5 of 96 with the player never firing; now 82 of 288.
+- **It does not hide behind hills**, as the design had it do. Two ways were tried: weighing its turns by whether the ground stands between it and
+  its quarry, and looking for a place behind a rise to come in by. The relief does not allow it: of the places 150 to 450 off that
+  it could fly to without touching a hill, the ground hides from a ship 40 over it 40% on rocky worlds, 13% on desert, 5% on ice and 2% on lava
+  (from 100 over it: 27, 11, 0 and 0). Its way in was hidden 50, 16, 12 and 3% of the time without trying, and at best 61, 30, 18% trying (rocky, desert, ice), for a
+  third fewer pop-ups. So nothing in the game says that it hides.
+- **Chased**, by you or one of your wing, it turns hard round the nearest solid thing or ground that stands over it, or swings from side to
+  side where there is none, until its next burst is due, when it comes round at who it goes for; at the same 72: faster, the wing shot down 8 of 96. A chaser that turns 1.3 radians a second has it in their sights 28% of
+  the time (rocky 35%, ice 27%, desert 25%, lava 23%).
+- **It is thin** (hull 30, no shield; the design gave it a strafer's 40 and 20): at sector 8 a wing needs six hits, now and then seven. A beacon's
+  wing, you never firing, fells 82 of 288 at 30 (and at 26), 59 at the 34 it was first built with, and 97 at 22.
+- **Surfaces:** over 3,024 flights against main, every median by biome and by sector (time and damage) is within 6%; hulls emptied in all are
+  up 5% (1861 to 1956), mostly at sector 5.
+- **Stunned**, it drifts as any stunned ship does, and may meet the ground.
+- **Not dealt:** elite abilities, aces and pilots' ships leave it out, since those are met in space too.
+- **Its dust** (`src/render/grazerwake.js`): a plume from under either fan, thrown up behind it in the ground's own colour, spray off water and cinders off
+  lava, thicker the lower and the faster it flies.
+- **Its warning:** its lamps flare at its nose, growing for 0.6 s and through its burst (lit paint alone could not be seen from 60 off), and its edge arrow, off your screen, turns to the danger mark while its lamps are lit for you.
+- **Its look** (`src/gen/shipkit/grazer.js`): the design's shape (stub wings bent down, two lift fans, the engine on a tall tail), with a gun on
+  each cheek in place of the chin, so that they show from above.
+- **Its sound:** the game's own warning tone for the 0.6 s its lamps burn, and a strafer's shots.

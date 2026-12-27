@@ -10,7 +10,7 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 /** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins, a marking's paint, a kill bar's, the overdrive's fins, and the skin grown over the Starwake and the light that runs in it. */
 export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein', 'mark', 'bar', 'heat', 'skin', 'fibre'];
 export const PARTS = 28; // the most moving parts a ship has
-export const DEEP = 4;   // the most parts that ride one on another, that one included: as far as render/kitmoves.js follows them
+export const DEEP = 5;   // the most parts that ride one on another, that one included: as far as render/kitmoves.js follows them
 const CREASE = 0.5; // faces that meet at more than this (radians) meet in an edge
 const CHUNK = 2500; // the triangles creased between two of finishSteps's yields
 const SLICE = 3 * 1500; // the corners shaded between two of finishSteps's yields, in numbers of `position`
@@ -55,10 +55,12 @@ export function createKit({ fine = true } = {}) {
   let even = false, grain = 1; // whether that keeps its two sides each other's mirror image, and how big its paint is laid on (see `measured`)
   let hides = null; // what lies in something else, as `without` was told
   let sides = 1; // the share of a drum's sides drawn now (see `coarser`)
+  let mirror = false; // whether that is a mirror image, its triangles wound the other way (see `mirrored`)
   let round = 0; // the round of a rack what is drawn now is, 0 none (see `load`)
   const slotOf = (name) => { const n = SLOTS.indexOf(name); if (n < 0) throw new Error(`no paint "${name}"`); return n; };
 
   const tri = (a, b, c, slot, uv, hot = null, part = on) => {
+    if (mirror) [b, c, uv, hot] = [c, b, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]]];
     if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-9) return;
     const p = here ? [...here(a), ...here(b), ...here(c)] : [...a, ...b, ...c];
     if (hides?.(p.slice(0, 3), p.slice(3, 6), p.slice(6))) return;
@@ -341,6 +343,12 @@ export function createKit({ fine = true } = {}) {
     draw();
     [here, even] = [out, was];
   }
+  /** `draw()` as its mirror image, left for right: a side piece that moves by itself, so it is no twin of the other side's (see `move`; nothing in it may be drawn on `both` sides). */
+  function mirrored(draw) {
+    mirror = !mirror;
+    turned(([x, y, z]) => [-x, y, z], draw);
+    mirror = !mirror;
+  }
   /** `draw()`, a whole ship, in measures of its own: `unit` of them to one of the kit's, and `lift` of them the height the kit's own 0 is at. Its two sides stay each other's mirror image. */
   function measured(unit, lift, draw) {
     here = ([x, y, z]) => [x / unit, (y - lift) / unit, z / unit];
@@ -415,7 +423,7 @@ export function createKit({ fine = true } = {}) {
   const detail = (draw) => { if (fine) draw(); };
   const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
   const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, drape, other }).map(([name, draw]) => [name, piece(draw)]));
-  return { fine, ...pieces, place, turned, measured, coarser, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
+  return { fine, ...pieces, place, turned, mirrored, measured, coarser, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */
