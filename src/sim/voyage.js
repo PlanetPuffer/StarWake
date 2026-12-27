@@ -64,6 +64,9 @@ export const chapterOpen = (n, { rank, done }, out = CHAPTERS_OUT) => n <= out &
 /** The chapter whose sector waits to be flown (1 the first): the one open and heard to its last recording, or null. */
 export const chapterDue = (voyage, out = CHAPTERS_OUT) => (voyage && voyage.heard >= EACH * (voyage.done + 1) && chapterOpen(voyage.done + 1, voyage, out) ? voyage.done + 1 : null);
 
+/** Whether the road is lit again in `voyage`: the first chapter done. */
+export const roadLit = (voyage) => (voyage?.done ?? 0) >= 1;
+
 /** The recording that comes next (its place in RECORDINGS), or null while its chapter is not open. */
 export function nextRecording({ heard, done, rank }, out = CHAPTERS_OUT) {
   return heard < RECORDINGS.length && chapterOpen(Math.floor(heard / EACH) + 1, { rank, done }, out) ? heard : null;

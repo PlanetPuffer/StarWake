@@ -261,3 +261,11 @@ test('a pilot with no story to hear has nothing of it in the sector', () => {
   const heardAll = { ...createRun(5, [], 'wayfarer', 'compact', {}, null, [], [], '', null, null, [], undefined, voyageFor(progressAt(400, { heard: CHAPTERS_OUT * EACH }))), sector: 6 };
   assert.equal('voyage' in sectorOptions(heardAll).sector, false);
 });
+
+test('the first chapter done, every sector is told the road is lit, and from the next one on the run it is done in', () => {
+  const run = (done) => createRun(5, [], 'wayfarer', 'compact', {}, null, [], [], '', null, null, [], undefined, voyageFor(progressAt(400, { heard: EACH, done })));
+  assert.equal('lit' in sectorOptions(createRun(5)).sector, false);
+  assert.equal('lit' in sectorOptions(run(0)).sector, false);
+  assert.equal(sectorOptions(run(1)).sector.lit, true);
+  assert.equal(sectorOptions({ ...run(0), voyage: { ...run(0).voyage, done: 1 } }).sector.lit, true);
+});

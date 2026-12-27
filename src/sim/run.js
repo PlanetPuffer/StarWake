@@ -24,7 +24,7 @@ import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, m
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { offerBeacon } from './beacon.js';
-import { bankVoyage, launchVoyage, voyageAfter, voyageHere } from './voyage.js';
+import { bankVoyage, launchVoyage, roadLit, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
@@ -1141,7 +1141,8 @@ export function foldLeg(run, sim, leg) {
  * `biome` in its place, debug). Its `pilots` (see pilotsFor): the cast but those downed this run, the rivals
  * among them not met yet (`due`) and whether its forced flight has flown; null when the run meets none. Its `squadron`: the run's mates but those downed this
  * run (see squadron.js; the world flies them in a squadron sector), its `hires` those who may still be hired (see
- * createRun). Its `radio`: see airOf. Its `voyage`, where the story has something in it: see voyage.js voyageHere.
+ * createRun). Its `radio`: see airOf. Its `voyage`, where the story has something in it: see voyage.js voyageHere;
+ * `lit`, with the story's first chapter done: the gates' beacons burn (drawn only).
  */
 export function sectorOptions(run, { biome = null } = {}) {
   const seed = run.sectorSeed, voyage = voyageHere(run);
@@ -1171,6 +1172,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       seeded: run.seeds.length > 0, // a run with a pod in hand finds no more
       rack: run.rack,
       ...(voyage && { voyage }),
+      ...(roadLit(run.voyage) && { lit: true }),
     },
     surface,
   };

@@ -5,7 +5,7 @@
 // War tab shows it, and the warp screen (route.js) with the choices of the route and the way you came.
 import { hashSeed } from '../core/rng.js';
 import { mapSummary, zoneOf } from './frontmapmodel.js';
-import { LEFT, along, dotsOf, homeAt, homesOn, land, legsOf, lineOn, markOf, meets, placesOf, shoreOf, spotsFor, wayOver, youAt } from './mapplaces.js';
+import { LEFT, OLD_ROAD, along, dotsOf, homeAt, homesOn, land, legsOf, lineOn, markOf, meets, placesOf, shoreOf, spotsFor, wayOver, youAt } from './mapplaces.js';
 import { SHAPES } from './mapshapes.js';
 import { TONES, WORLDS, symbolOf } from './mapsymbols.js';
 
@@ -143,6 +143,9 @@ function draw(parent, w, h, view, ship) {
   ground(0, 0, GROUNDS.compact.near, 'compact');
   ground(-lane, 0, GROUNDS.compact.far, 'compact');
   ground(lane, w, GROUNDS.hegemony.far, 'hegemony');
+  // The Starwake's old road, under all that has come since: the one line the war does not move.
+  const [from, ...bends] = OLD_ROAD.map(([x, y]) => `${n1(x * w)} ${n1(y * h)}`);
+  node('path', { class: 'war-map-road', d: `M${from}C${bends.join(' ')}`, fill: 'none', stroke: '#ffc98a', 'stroke-width': 3 * k, opacity: 0.24 }, svg);
   // Its ends are under the two strips, short of the map's edges.
   const line = (at, attrs) => node('path', { d: pathOf(down.slice(1, -1).map((y) => [at(y), y])), fill: 'none', stroke: INK, ...attrs }, svg);
   if (was) line(was, { class: 'war-map-was', 'stroke-width': 1.5, 'stroke-dasharray': '3 6', opacity: 0.5 });
