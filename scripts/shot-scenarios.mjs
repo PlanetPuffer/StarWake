@@ -6009,6 +6009,25 @@ export const SCENARIOS = {
       { shot: 'arrival' },
     ],
   },
+  'gate-beacon': {
+    describe: 'the gate beacon beside an ordinary gate as it opens (a boss-less sector 5): dead, then lit as it fires and burning on, under a dark, a bright and a red sky, and over every open ground and a city',
+    steps: ({ side }) => {
+      const story = (done) => `voyage: { ...starwake.run.voyage, heard: 4, done: ${done} }`;
+      const opens = { call: `(() => { const sw = starwake; for (let i = 0; i < 150 && !sw.sim.gate; i++) { sw.sim.killAllEnemies(); sw.advance(2); } return sw.sim.gate ? 'ok' : 'FAIL: no gate, ' + sw.sim.phase; })()` };
+      const seen = (name, done) => (done ? [FRAMES(66), { shot: `${name}-fires` }, FRAMES(240), { shot: `${name}-burns` }] : [FRAMES(66), { shot: `${name}-dead` }]);
+      return [
+        ...launchRun(side, 5), ...invincible,
+        ...Object.entries(SKIES).flatMap(([sky, seed]) => (sky === 'dark' ? [0, 1] : [1]).flatMap((done) => [
+          { call: JUMP(5, `{ boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seed}, ${story(done)} }`, `starwake.sim.lit === ${done === 1}`) },
+          opens, ...seen(sky, done),
+        ])),
+        ...[...OPEN_BIOMES, 'city'].flatMap((biome) => [
+          { call: JUMP(5, `{ boss: null, twist: null, battle: null, capital: null, ${story(1)} }`, 'starwake.sim.lit') },
+          ...SURFACE(biome), { call: TARGETS_DOWN }, opens, ...seen(biome, 1).slice(2),
+        ]),
+      ];
+    },
+  },
   'surface-gate': {
     describe: "a boss-less sector's surface (L): the ground targets down, the sector clear, its gate open over the ground",
     steps: ({ side, sector }) => [

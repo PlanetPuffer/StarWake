@@ -18,28 +18,28 @@ const GLOW = new THREE.Color(1, 0.77, 0.47), HEART = new THREE.Color(1, 0.95, 0.
 /**
  * The first beacon's columns: its own, then the two that answer from down the road. `ahead` and `aside` is where each
  * stands, from the tower along the road and to its right; `high` half its length; `wide` the light round it; `after` the
- * seconds from the beacon's firing to its own. `flare` is how much wider they are as they fire, `burn` how bright after it.
+ * seconds from the beacon's firing to its own. `flare` is how much wider they are as they fire, `burn` how bright after it, `lights` how bright the tower's own are.
  */
 const FIRST = {
-  flare: 7, burn: 1, columns: [
+  flare: 7, burn: 1, lights: 1, columns: [
     { ahead: 0, aside: 0, high: 4200, wide: 46, after: 0 },
     { ahead: 7200, aside: -2400, high: 3400, wide: 125, after: 2.6 },
     { ahead: 8800, aside: 4300, high: 3000, wide: 120, after: 4.4 },
   ],
 };
 /** The column of the beacon beside any other gate: a sixth as long, thin, and soon a low light the stars show through. */
-const ROAD = { flare: 2.5, burn: 0.4, columns: [{ ahead: 0, aside: 0, high: 700, wide: 22, after: 0 }] };
+const ROAD = { flare: 2.5, burn: 0.35, lights: 0.45, columns: [{ ahead: 0, aside: 0, high: 700, wide: 22, after: 0 }] };
 const RISE = 0.7, FLASH = 1.6; // seconds a column takes to reach its ends, and the flare round it to die down
 
-const lightsMaterial = () => new THREE.ShaderMaterial({
-  uniforms: { uLit: { value: 0 }, uTime: { value: 0 }, uGlow: { value: GLOW }, uHeart: { value: HEART } },
+const lightsMaterial = (bright) => new THREE.ShaderMaterial({
+  uniforms: { uBright: { value: bright }, uLit: { value: 0 }, uTime: { value: 0 }, uGlow: { value: GLOW }, uHeart: { value: HEART } },
   vertexShader: `attribute float round; varying float vRing;
     void main() { vRing = round; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform float uLit, uTime; uniform vec3 uGlow, uHeart; varying float vRing;
+  fragmentShader: `uniform float uLit, uTime, uBright; uniform vec3 uGlow, uHeart; varying float vRing;
     void main() {
       float on = clamp(uLit - vRing + 1.0, 0.0, 1.0);
       float fresh = on * (1.0 - clamp(uLit - vRing, 0.0, 1.0)) * step(0.001, on); // the ring being lit burns whiter, and stirs
-      vec3 c = mix(vec3(0.045, 0.04, 0.035), mix(uGlow * 2.1, uHeart * (2.7 + 0.5 * sin(uTime * 19.0)), fresh), on);
+      vec3 c = mix(vec3(0.045, 0.04, 0.035), uBright * mix(uGlow * 2.1, uHeart * (2.7 + 0.5 * sin(uTime * 19.0)), fresh), on);
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -107,7 +107,7 @@ export function createGateBeacon(look = FIRST) {
   const object = new THREE.Group(), wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3());
   const tower = assembleKitShip(shapes.tower, { palette: { ...tenderPalette(), rim: null }, radius: 1, flame: 0, wounds });
   tower.pose(restState(), 0, 0);
-  const lights = new THREE.Mesh(shapes.lights, lightsMaterial()), columns = columnsMesh(look);
+  const lights = new THREE.Mesh(shapes.lights, lightsMaterial(look.lights)), columns = columnsMesh(look);
   object.name = 'gate beacon';
   object.add(tower.object, lights, columns);
   return {
