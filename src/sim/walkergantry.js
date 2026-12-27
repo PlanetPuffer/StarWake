@@ -13,6 +13,7 @@ const SWINGS = 2.6;    // its beam gun is laid this fast (radians a second)…
 const SLIDES = 2;      // …and runs along its rail this fast (halves of it a second)
 const HIGHER = 0.05, UNDER = 0.07; // its missiles begin this much over what its beam lifts to, and from far off this much under it
 const ROUND = 250, STEEP = 0.75; // with its beam gone they are for whoever is this far off, or seen this steeply over it (radians)
+const FEEL = [25, 50, 76], CLEAR = 6; // its lance keeps this far off the ground, felt so far out along it
 const FEELS = 24;      // the beam feels for the ground this often along it
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -24,11 +25,11 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow.
  */
 export const GANTRY = {
-  sweep: { to: 1500, rest: 3.2, warn: 2, hold: 1.4, arc: 1.3, lasts: 1.1, half: 9, climbs: 4, damage: 85, more: 2, again: 1.7, stops: 1.4 },
+  sweep: { to: 1500, rest: 3.2, warn: 2, hold: 1.4, arc: 1.3, lasts: 1.1, half: 9, climbs: 4, damage: 90, more: 2, again: 1.7, stops: 1.4 },
   curtain: { near: 90, rest: 5, warn: 1.4, lasts: 1.2, wide: 14, damage: 34 },
-  guns: { to: 400, rest: 3, warn: 0.5, shots: 4, every: 0.12, speed: 260, spread: 1.4, damage: 5, reads: true },
-  rockets: { to: 420, rest: 3.6, warn: 1, every: 0.05, ahead: 1, apart: 3, speed: 260, size: 2, damage: 12 },
-  missiles: { to: 1500, rest: 8, warn: 1.2, damage: 13, within: 4.5, beyond: 400, more: 3 },
+  guns: { to: 400, rest: 3, warn: 0.5, shots: 4, every: 0.12, speed: 260, spread: 1.4, damage: 4.5, reads: true },
+  rockets: { to: 420, rest: 3.6, warn: 1, every: 0.05, ahead: 1, apart: 3, speed: 260, size: 2, damage: 15 },
+  missiles: { to: 1500, rest: 8, warn: 1.2, damage: 12.5, within: 4.5, beyond: 400, more: 3 },
 };
 
 /**
@@ -70,6 +71,7 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     _aim.run = dial.run;
     aimAt(gait, beam, _p, _aim);
     dial.yaw = wrap(dial.yaw + clamp(wrap(_aim.yaw - dial.yaw), -by, by));
+    for (const d of FEEL) _aim.pitch = Math.max(_aim.pitch, Math.min(liftOf(beam, _aim.yaw), Math.atan2(io.ground(pivot.x - Math.sin(yaw) * d, pivot.z - Math.cos(yaw) * d) + CLEAR - pivot.y, d))); // on its knees its lance is held off the ground
     dial.pitch += clamp(_aim.pitch - dial.pitch, -by, by);
     mouthOf(gait, beam, dial, 0, _p, _d);
     _from.set(_p[0], _p[1], _p[2]);
