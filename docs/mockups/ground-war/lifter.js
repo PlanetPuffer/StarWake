@@ -23,7 +23,7 @@ function spine(b) {
   courses(b, h, 0.04, 0.96, runs(-100, 122, 11)); courses(b, h, 1.05, 1.95, runs(-102, 120, 9, 4)); courses(b, h, 2.05, 2.95, runs(-98, 118, 10, 3)); courses(b, h, 3.05, 3.95, runs(-96, 112, 7, 9)); courses(b, h, 4.05, 4.9, runs(-92, 104, 6, 2));
   for (const z of [-52, 48]) hull([[z - 6, 31.6, 26.6, 26.6, 0, 36], [z - 4.6, 33.4, 28.4, 28, 0, 36], [z + 4.6, 33.4, 28.4, 28, 0, 36], [z + 6, 31.6, 26.6, 26.6, 0, 36]], { section: OUT, steps: 1, ends: ['dark', 'dark'], paint: (z1, s) => (Math.abs(s) > 5 ? 'dark' : 'accent') });
   detail(() => { for (const z of [-84, -30, 0, 26, 70]) { bl([5, 1.6, 9], [9, 61.8, z], { paint: z % 4 ? 'patch' : 'dark', cut: 0.5 }); vent([9, 5], [29.6, 40, z], { rot: [0, -Math.PI / 2, 0], slats: 4, deep: 0.8 }); } });
-  row([31.2, 30, -92], [31.2, 30, 100], 17, [0.8, 1.5, 3.2], 'lamp');
+  row([29.4, 32, -56], [29.4, 32, 66], 17, [0.8, 1.5, 3.2], 'lamp');
   // Along its belly: the trough its load is drawn up into, lit, and the three winches either side.
   bl([34, 2, 150], [0, 9.4, 0], { paint: 'soot' }); pair((s) => { slab(b, [[-78, 10], [-78, -2], [-70, -6], [70, -6], [78, -2], [78, 10]], s * 19, s * 23, { paint: 'patch', ends: ['body', 'dark'] }); });
   bl([1.2, 1.6, 140], [18.2, 2, 0], { paint: 'lamp' });
@@ -59,7 +59,7 @@ function lifts4(b) {
     bl([25, 20, 2], [PODS, y, z - 37], { paint: 'accent' }); bl([21, 16, 2.4], [PODS, y, z - 37.4], { paint: 'soot' }); for (const q of [-7.8, -2.6, 2.6, 7.8]) bl([2, 16.6, 3], [PODS + q, y, z - 38], { paint: 'patch' }); bl([21, 2.4, 3.4], [PODS, y, z - 38.2], { paint: 'body' }); vent([20, 16], [PODS, y, z + 37.6], { rot: [0, Math.PI, 0], slats: 4, deep: 2, frame: 'metal' });
     // What it stands on in the air: two hot mouths under each.
     for (const q of [-15, 13]) { box([33, 7, 24], [PODS, 19.6, z + q], { cut: 2, paint: 'metal' }); vent([27, 18], [PODS, 15.8, z + q], { rot: [-Math.PI / 2, 0, 0], slats: 5, deep: 2.4, frame: 'dark' }); }
-    rod([PODS, 60, z - 14], [PODS, 68, z - 13], 5, { both: true, seg: 12, paint: 'dark' }); rod([PODS, 67.6, z - 13], [PODS, 69, z - 12.8], 5.8, { both: true, seg: 12, paint: 'accent' }); row([PODS + 20.8, 41, z - 26], [PODS + 21.6, 41, z + 18], 5, [0.8, 1.8, 4], 'lamp');
+    rod([PODS, 60, z - 14], [PODS, 68, z - 13], 5, { both: true, seg: 12, paint: 'dark' }); rod([PODS, 67.6, z - 13], [PODS, 69, z - 12.8], 5.8, { both: true, seg: 12, paint: 'accent' }); row([PODS + 19.4, 42, z - 24], [PODS + 20.2, 42, z + 16], 5, [0.8, 1.8, 4], 'lamp');
   }
 }
 /** The four claws that hold its load by the hoop: an arm down out of the trough's side, an outer and an inner fang that open (`act`). */
@@ -67,13 +67,13 @@ function claws(b) {
   const { move, rod, box } = b;
   for (const [x, z] of CLAWS) for (const s of [1, -1]) {
     rod([s * 24, 8, z], [s * 34, 8, z], 8, { both: false, seg: 14, paint: 'accent' }); rod([s * 33.6, 8, z], [s * 34.8, 8, z], 4.4, { both: false, seg: 12, paint: 'dark' });
-    beam(b, [[s * 28, 9, z], [s * (x + 9), -6, z], [s * (x + 3), D + 3, z]], [[15, 11], [15, 12], [12, 9]], { paint: 'dark', side: [0, 0, 1] }); beam(b, [[s * 34, 14, z], [s * (x + 15), -5, z], [s * (x + 9), D + 10, z]], [[8, 3], [9, 4], [7, 3]], { paint: 'patch', side: [0, 0, 1] });
+    beam(b, [[s * 28, 9, z], [s * (x + 9), -6, z], [s * (x + 3), D + 3, z]], [[15, 11], [15, 12], [12, 9]], { paint: 'patch', side: [0, 0, 1] }); beam(b, [[s * 34, 14, z], [s * (x + 15), -5, z], [s * (x + 9), D + 10, z]], [[8, 3], [9, 4], [7, 3]], { paint: 'patch', side: [0, 0, 1] });
     rod([s * (x + 13), -6, z - 8.4], [s * (x + 13), -6, z + 8.4], 4, { both: false, seg: 12, paint: 'accent' }); for (const q of [6, -6]) rod([s * 22, 2, z + q], [s * (x - 2), D + 12, z + q], 1.7, { both: false, seg: 8, paint: 'metal' });
     box([12, 7, 17], [s * (x + 1), D, z], { both: false, paint: 'dark', cut: 1.6 });
     for (const [e, long] of [[1, 24], [-1, 20]]) move([s * (x + e * 5), D - 1, z], posed((turn, _, st) => { turn[2] = s * e * 0.72 * ease(st.act, 0.2, 0.7); }), () => {
       const X = (q) => s * (x + e * q);
       rod([X(5), D - 1, z - 8.6], [X(5), D - 1, z + 8.6], 3.6, { both: false, seg: 12, paint: 'accent' });
-      beam(b, [[X(5), D - 1, z], [X(14), D - 9, z], [X(12), D - 1 - long, z], [X(4), D - 7 - long, z]], [[13, 7], [12, 7], [9, 6], [4, 2.6]], { paint: 'dark', side: [0, 0, 1], ends: ['dark', 'patch'] });
+      beam(b, [[X(5), D - 1, z], [X(14), D - 9, z], [X(12), D - 1 - long, z], [X(4), D - 7 - long, z]], [[13, 7], [12, 7], [9, 6], [4, 2.6]], { paint: 'patch', side: [0, 0, 1], ends: ['dark', 'patch'] });
       beam(b, [[X(16), D - 6, z], [X(17.4), D - 12, z], [X(15.4), D - long, z]], [[6, 2], [6, 2.4], [4, 1.6]], { paint: 'accent', side: [0, 0, 1] });
     });
   }
@@ -83,7 +83,7 @@ function works(b) {
   const { hull, box, bl, rod, row, detail } = b;
   const low = hull([[62, 15, 1, 3, 0, 62], [67, 19, 10, 3, 0, 62], [96, 19, 11, 3, 0, 62], [103, 13, 5, 3, 0, 62]], { section: 'belt', paint: 'patch' }); b.plate(low, [70, 92], [0.1, 1.8], { rise: 1, both: true });
   box([25, 11, 22], [0, 78, 80], { both: false, cut: 3, nose: [0.92, 0.9] }); box([29, 3, 25], [0, 85, 80], { both: false, cut: 1, paint: 'accent' });
-  bl([23, 3.2, 1.6], [0, 79.4, 68.6], { paint: 'lamp', both: false }); row([12.8, 79.4, 72], [12.8, 79.4, 88], 4, [0.9, 3, 2.8], 'lamp');
+  bl([23, 3.2, 1.6], [0, 79.4, 68.6], { paint: 'lamp', both: false }); row([12.4, 79.4, 74], [12.4, 79.4, 88], 4, [0.9, 3, 2.8], 'lamp');
   for (const z of [97, 107]) { rod([8, 60, z], [8, 84 - (z - 97) * 0.5, z + 3], 4, { both: true, seg: 12, paint: 'dark' }); rod([8, 81 - (z - 97) * 0.5, z + 2.7], [8, 85 - (z - 97) * 0.5, z + 3.2], 4.8, { both: true, seg: 12, paint: 'accent' }); }
   detail(() => { rod([0, 86, 84], [0, 112, 87], 0.8, { both: false, paint: 'metal', seg: 5 }); bl([12, 0.8, 1], [0, 104, 86], { paint: 'metal', both: false }); bl([1.6, 1.6, 1.6], [0, 112.6, 87], { paint: 'lamp', both: false }); });
   for (const z of [-74, 30]) { rod([0, 59, z], [0, 64, z], 9, { both: false, seg: 18, paint: 'dark' }); tracker(b, [0, 64, z], 6, [0.7, 0.6]); }
@@ -128,7 +128,7 @@ function roof(b) {
   const h = hull([[-100, 6, 3, 3, 0, 47], [-92, 13, 8, 6, 0, 48], [-60, 19, 14, 9, 0, 49], [40, 20, 16, 9, 0, 49], [76, 15, 11, 8, 0, 48], [96, 8, 6, 5, 0, 47]], { section: SHELL, steps: 1, paint: 'dark', ends: ['patch', 'dark'] });
   courses(b, h, 0.04, 0.96, runs(-88, 90, 8, 3)); courses(b, h, 1.05, 1.95, runs(-90, 88, 6, 4)); courses(b, h, 2.05, 2.95, runs(-92, 86, 7, 3));
   bl([25, 3.4, 2.4], [0, 53, -93.4], { paint: 'lamp', both: false, rot: [0.3, 0, 0] }); plate(h, [-84, -78], [-2.9, 2.9], { rise: 1.8, paint: 'accent' }); plate(h, [28, 36], [-2.9, 2.9], { rise: 2, paint: 'accent' });
-  box([17, 9, 30], [0, 68, 8], { both: false, cut: 3, nose: [0.7, 0.6], tail: [0.8, 0.8] }); bl([14, 2.6, 1.4], [0, 69, -7.4], { paint: 'lamp', both: false }); row([8.8, 69, -2], [8.8, 69, 18], 4, [0.8, 2.4, 3], 'lamp');
+  box([17, 9, 30], [0, 68, 8], { both: false, cut: 3, nose: [0.7, 0.6], tail: [0.8, 0.8] }); bl([11.6, 2.6, 2], [0, 68.4, -7], { paint: 'lamp', both: false }); row([7.9, 68, 0], [7.9, 68, 17], 4, [0.8, 2.4, 3], 'lamp');
   detail(() => { rod([0, 72, 14], [0, 94, 18], 0.8, { both: false, paint: 'metal', seg: 5 }); rod([5, 72, 20], [7, 84, 23], 0.6, { both: true, paint: 'metal', seg: 5 }); });
   for (const z of [-48, 60]) { rod([0, 60, z], [0, 65 - (z > 0 ? 3 : 0), z], 8.4, { both: false, seg: 18, paint: 'dark' }); tracker(b, [0, 65 - (z > 0 ? 3 : 0), z], 5.4, [0.6, 0.6]); }
 }
@@ -148,4 +148,4 @@ export const LIFTERS = {
 };
 const ship = (...parts) => (k) => k.measured(UNIT, 0, () => { const b = bench(k); for (const p of parts) p(b); });
 export const MODELS = [['hegemony', ship(spine, head, lifts4, claws, works)], ['compact', ship(twins, fans, roof, yoke)]]
-  .map(([side, draw]) => ({ name: `lifter ${side}`, draw, unit: UNIT, origin: true, palette: DROPSHIP_PAINTS[side], travel: { act: [0, 1], spin: [0, 1] } }));
+  .map(([side, draw]) => ({ name: `lifter ${side}`, draw, unit: UNIT, origin: true, palette: DROPSHIP_PAINTS[side], travel: { act: [0, 1], spin: [0, 1] }, ...(side === 'compact' && { allow: [{ kind: 'loose', part: 'moving part 10', why: 'its yoke, let down on cables which the scene draws' }] }) }));

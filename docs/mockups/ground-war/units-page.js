@@ -74,14 +74,13 @@ SCENES.wave = { field: [900, 480], draw() {
 for (const [name, what, r] of [['light', 'light', 18], ['heavy', 'heavy', 18]]) SCENES[`compact ${name}`] = view(`pale ${what}`, r);
 for (const what of ['cannon', 'quick', 'siege', 'rack']) SCENES[`compact with ${what}`] = view(`pale ${what}`, 14);
 SCENES['compact with wall'] = { field: [560, 330], draw() { put('pale wall', 330, 0, { way: PI - 0.5, tilts: true, state: { act: 1, ...guns() } }); sheet(330, 0, -1, [0.35, 0.85, 1.9], 34, 22); return { eye: [262, -26, 36], look: [324, 1, 8], fov: 30, clear: true, over: true }; } };
-// ---------- the Compact's command crawler, three shapes ----------
+// ---------- the two command crawlers ----------
 SCENES['crawlers'] = { field: [620, 420], draw() {
-  ['hegemony crawler', 'pale crawler A', 'pale crawler B', 'pale crawler C'].forEach((name, i) => { put(name, 356, -108 + i * 72, { way: PI - 0.6 + (i - 1.5) * 0.17, state: guns(0.1) }); put(i ? 'pale cannon' : 'attacker hegemony tank', 304, -112 + i * 72, { way: PI - 0.6 + (i - 1.5) * 0.17, tilts: true, state: guns() }); });
-  return { eye: [-60, 0, 170], look: [326, -10, 6], fov: 24, clear: true, over: true };
+  ['hegemony crawler', 'pale crawler'].forEach((name, i) => { const way = PI - 0.6 + (i - 0.5) * 0.2; put(name, 356, -46 + i * 92, { way, tilts: true, state: guns(0.1) }); put(i ? 'pale cannon' : 'attacker hegemony tank', 304, -52 + i * 88, { way, tilts: true, state: guns() }); });
+  return { eye: [-60, 0, 170], look: [334, -2, 8], fov: 19, clear: true, over: true };
 } };
-SCENES['crawler at work'] = crawler('compact', 'pale crawler A', 'pale cannon', 'pale quick', 'pale wall', [0.35, 0.85, 1.9], BLUE);
+SCENES['pale crawler high'] = view('pale crawler', 42, { up: 0.46, lift: 0.2, state: { turretYaw: 0.12, turretPitch: 0.1 } });
+SCENES['pale crawler low'] = view('pale crawler', 36, { up: 0.17, way: 0.95, lift: 0.3, state: { turretYaw: 0.12, turretPitch: 0.12 } });
+SCENES['pale crawler astern'] = view('pale crawler', 40, { up: 0.45, way: 2.5, lift: 0.1, state: { turretYaw: 0.12, turretPitch: 0.3 } });
+SCENES['crawler at work'] = crawler('compact', 'pale crawler', 'pale cannon', 'pale quick', 'pale wall', [0.35, 0.85, 1.9], BLUE);
 SCENES['iron crawler high'] = view('hegemony crawler', 56, { up: 0.42, lift: 0.24, state: { turretYaw: 0.12, turretPitch: 0.2 } });
-for (const id of 'ABC') {
-  SCENES[`crawler ${id} high`] = view(`pale crawler ${id}`, 44, { up: 0.5, lift: 0.1, state: { turretYaw: 0.12, turretPitch: 0.1 } });
-  SCENES[`crawler ${id} low`] = view(`pale crawler ${id}`, 38, { up: 0.17, way: 0.95, lift: 0.3, state: { turretYaw: 0.12, turretPitch: 0.12 } });
-}
