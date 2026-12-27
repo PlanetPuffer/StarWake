@@ -9,7 +9,8 @@ import { bytes, writeSheet } from '../../../scripts/film/sheet.mjs';
 
 const WIDTH = 1400, HEAD = 58;
 const PICTURES = {
-  front: { ground: 'desert', high: 690, title: 'The front line, from your seat: your blue army, theirs, their walker' },
+  front60: { ground: 'desert', high: 760, title: 'The front line, 60 up' },
+  front150: { ground: 'desert', high: 760, title: 'The front line, 150 up' },
   siege: { ground: 'desert', high: 540, title: 'The siege: break the wall, then the town behind it' },
   yard: { ground: 'ice', high: 580, title: 'The walker yard, coming in low: one walker asleep, one half built' },
   units: { ground: 'desert', high: 380, title: 'New units beside a tank' },

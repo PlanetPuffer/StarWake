@@ -4,6 +4,7 @@ import { VEHICLE_PAINTS } from '../../../src/gen/palettes.js';
 import { GROUND } from '../../../src/gen/shipkit/ground.js';
 import { WORKS } from '../../../src/gen/shipkit/works.js';
 import { TAU, block, door, hoop, lamp, loft, ngon, pipe, rect, round, run, rungs, slab, stack, stand } from '../../../src/gen/shipkit/groundparts.js';
+import { VEHICLES } from './vehicles.js';
 import { MODELS as BUILT } from '../../../scripts/studio/kitmodels.js';
 
 /** A tracked or wheeled pod's side: a belt round `n` wheels from z0 to z1, `h` high, from x0 to x1. */
@@ -37,33 +38,6 @@ function mast(k) {
   block(k, [0.4, 5.6, 3.6], [0, 12.5, 2.4], { paint: 'accent' });
   stack(k, [[21.6, ngon(8, 1.6)], [22.2, ngon(8, 2)], [25, ngon(8, 2)], [25.8, ngon(8, 1.2)]], { paint: (b) => (b === 1 ? 'lamp' : 'dark'), ends: ['dark', 'dark'] });
 }
-function shieldTruck(k) {
-  for (const s of [-1, 1]) { track(k, s * 2.6, s * 4.4, -9.4, -1.2, 2.9, 3); track(k, s * 2.6, s * 4.4, 0.6, 9.6, 2.9, 3); }
-  loft(k, [[-9.6, rect(4.6, 2, 0.5, 0, 3)], [-8, rect(6.2, 3.2, 0.7, 0, 3.4)], [9, rect(6.2, 2.4, 0.5, 0, 3.1)], [9.8, rect(5, 1.8, 0.4, 0, 3)]], { paint: 'body', ends: ['dark', 'dark'] });
-  block(k, [6, 3, 4.4], [0, 4.4, -6.4], { paint: 'body', top: [0.82, 0.72], cut: 0.4, shift: [0, 0.5] }); lamp(k, [4.6, 0.55, 0.4], [0, 5.9, -8.25]);
-  block(k, [7.6, 0.6, 11], [0, 4.4, 3.4], { paint: 'patch' });
-  ride(k, 'generator', [0, 4.7, 4.2], 1.05);
-  for (const s of [-1, 1]) { block(k, [1.2, 2.4, 4], [s * 3.5, 4.8, -0.6], { paint: 'accent', cut: 0.2 }); run(k, [[s * 3.2, 5.2, 1], [s * 3, 5.2, 7.8], [0, 5.2, 9]], 0.3, { paint: 'metal' }); }
-}
-function crawler(k) {
-  for (const s of [-1, 1]) for (const [a, b] of [[-25, -8.5], [-7, 8], [9.5, 25]]) track(k, s * 8.4, s * 13.4, a, b, 6.4, 5);
-  loft(k, [[-25, rect(12, 4, 1, 0, 8)], [-21, rect(18, 7, 1.4, 0, 9)], [21, rect(18, 6.4, 1.2, 0, 8.6)], [25, rect(13, 4.4, 1, 0, 8.2)]], { paint: 'body', ends: ['dark', 'dark'] });
-  slab(k, [[-28.5, 3.4], [-24, 1.6], [-21, 9], [-23.5, 11.4]], -9.6, 9.6, { paint: 'body', ends: ['patch', 'patch'] });
-  for (const x of [-7.2, -3.6, 0, 3.6, 7.2]) slab(k, [[-29.6, 2.6], [-25, 0.8], [-22.5, 11.6], [-24.4, 12]], x - 0.7, x + 0.7, { paint: Math.abs(x) === 3.6 ? 'accent' : 'dark', ends: ['dark', 'dark'] });
-  for (const x of [-5.4, 5.4]) { block(k, [3.4, 1.6, 1.4], [x, 11.2, -22.4], { paint: 'dark' }); lamp(k, [2.6, 0.8, 0.5], [x, 11.6, -23.2]); }
-  block(k, [16, 4.4, 34], [0, 11.8, 1.5], { paint: 'dark', top: [0.9, 0.94], cut: 0.6 });
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { block(k, [1.6, 3.4, 5.6], [s * 7.9, 12.2, -10 + i * 7.6], { paint: i % 2 ? 'patch' : 'body', top: [0.6, 0.9], shift: [-s * 0.4, 0] }); lamp(k, [0.4, 0.6, 3], [s * 8.8, 10.3, -10 + i * 7.6]); }
-  // The bridge: a stepped house aft, its windows lit all round, and the ring that beats.
-  block(k, [12, 6, 13], [0, 16, 7], { paint: 'body', top: [0.86, 0.84], cut: 0.6 });
-  stack(k, [[21.8, rect(10.6, 10, 2, 0, 7)], [23.6, rect(11.6, 11, 2.2, 0, 7)]], { paint: 'lamp', ends: ['dark', 'dark'] });
-  stack(k, [[23.5, rect(12.8, 12.2, 2.4, 0, 7)], [24.6, rect(12.8, 12.2, 2.4, 0, 7)], [25.6, rect(9, 8.4, 1.6, 0, 7)]], { paint: (b) => (b ? 'patch' : 'dark'), ends: ['dark', 'body'] });
-  k.place([0, 0, 7], 1, () => { for (const [y, r] of [[31, 5.4], [36, 3.8]]) { hoop(k, 16, r, r - 0.9, y, y + 0.9, 'lamp'); for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; pipe(k, [0, y - 0.6, 0], [Math.sin(a) * r * 0.9, y + 0.3, Math.cos(a) * r * 0.9], 0.22, { paint: 'metal' }); } } pipe(k, [0, 25, 0], [0, 44, 0], 0.7, { r1: 0.25, n: 6, paint: 'metal' }); lamp(k, [1, 1, 1], [0, 44, 0]); });
-  for (const [x, z, h] of [[-5.6, 13.4, 19], [5.6, 13.4, 16], [-7.4, -4, 12], [7.4, -2, 12]]) { pipe(k, [x, 15, z], [x * 1.25, 15 + h, z + 2], 0.3, { r1: 0.1, n: 5, paint: 'metal' }); }
-  ride(k, 'flak', [0, 15.6, -10.5], 1.75);
-  ride(k, 'radar', [0, 15.8, 17.6], 0.95);
-  back(k, 16.1, -1.6, 5, 5);
-}
-
 // ---------- the walled town ----------
 function wall(k) {
   slab(k, [[-8, -4], [-5.4, 15.5], [-4.6, 18], [3.6, 18], [4.6, 14], [8, -4]], -48, 48, { paint: 'body', ends: ['dark', 'dark'] });
@@ -126,7 +100,7 @@ function crane(k) {
   rungs(k, [-49, 4, -16], 40, 2.2, 2.4, Math.PI / 2);
 }
 
-const DRAWN = { bunker, mast, 'shield truck': shieldTruck, crawler, wall, tower, gate, hall, barracks, depot, 'yard hall': yardHall, crane };
+const DRAWN = { bunker, mast, wall, tower, gate, hall, barracks, depot, 'yard hall': yardHall, crane };
 const makes = (side) => {
   const palette = VEHICLE_PAINTS[side];
   return [
@@ -135,5 +109,8 @@ const makes = (side) => {
     ...['flak', 'battery', 'radar', 'generator', 'rocketcarrier', 'fieldgun'].map((id) => ({ name: `${side} ${id}`, draw: GROUND[id].draw, ground: 0, palette, paints: { flesh: 0x8d8778 } })),
   ];
 };
-const WANTED = /^(attacker|lander|walker (siege|keep|gantry)( body)?$|defence rocketcarrier)/;
-export const MODELS = [...BUILT.filter(({ name }) => WANTED.test(name)).map((m) => (m.name.startsWith('attacker ') ? { ...m, palette: VEHICLE_PAINTS[m.name.split(' ')[1]] } : m)), ...makes('compact'), ...makes('hegemony')];
+const WANTED = /^(attacker|lander|walker (siege|keep|gantry)( body)?$|defence rocketcarrier|(dart|strafer|gunboat|frigate|sniper|rammer) (compact|hegemony)$)/;
+/** A burnt-out one: black all over, nothing lit. */
+const BURNT = Object.freeze({ body: 0x2b2826, accent: 0x3a2a20, patch: 0x211f1e, dark: 0x161514, glow: 0x0a0908, charge: 0x0a0908, give: 0, rim: null, finish: 'clean', glare: 0.1 });
+const wrecks = () => BUILT.filter(({ name }) => /^attacker (compact|hegemony) (tank|siegegun|flaktank)$/.test(name)).map((m) => ({ ...m, name: m.name.replace('attacker', 'burnt'), palette: BURNT, paints: { lamp: 0x0a0908, vein: 0x0a0908, fire: 0x0a0908 } }));
+export const MODELS = [...BUILT.filter(({ name }) => WANTED.test(name)).map((m) => (m.name.startsWith('attacker ') ? { ...m, palette: VEHICLE_PAINTS[m.name.split(' ')[1]] } : m)), ...makes('compact'), ...makes('hegemony'), ...wrecks(), ...VEHICLES];
