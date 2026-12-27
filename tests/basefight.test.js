@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LANDINGS } from '../src/gen/baseplan.js';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { fall, keysOf, thingAt } from '../src/sim/base.js';
+import { DEFENCES, fall, keysOf, thingAt } from '../src/sim/base.js';
 import { breaks, drawBroken, drops, guardOf } from '../src/sim/baseattack.js';
 import { FLIERS_MOST, ON_TOWER, RAIDS, VEHICLES_MOST, leftAtTower, towerFire } from '../src/sim/basefight.js';
 import { SPOTTED_FOR } from '../src/sim/baseguns.js';
@@ -18,7 +18,7 @@ import { messageFor } from '../src/ui/messages.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { summaryModel } from '../src/ui/summarymodel.js';
 import { DT, controls } from './simkit.js';
-import { baseSim, baseWith } from './basefightkit.js';
+import { BASES, baseSim, baseWith, withMore } from './basefightkit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 function fly(sim, seconds, { until = () => false, each = () => {} } = {}) {
@@ -310,4 +310,14 @@ test('the raiders of one group drop its load between them, and no shell more', (
     const spent = [...dropped.values()].filter((n) => n === most).length;
     assert.ok(spent >= 3, `sector ${sector}: ${spent} groups dropped all their ${most}`);
   }
+});
+
+test('a defence added for a measure stands where the shop would let it: on the wall only over a section', () => {
+  for (const id of Object.keys(DEFENCES)) {
+    const more = withMore(BASES.walled, id, 3), added = Object.keys(more.spots).filter((at) => !BASES.walled.spots[at]);
+    assert.equal(added.length, 3);
+    assert.equal(baseSim({ base: more, quiet: true }).baseFight.guns.guns.length, 5, `${id}: all of them stand`);
+  }
+  assert.throws(() => withMore(BASES.start, 'beamtower', 1), /no room/);
+  assert.deepEqual(Object.keys(withMore(BASES.start, 'fieldgun', 3).spots).filter((at) => at.startsWith('w')), []);
 });

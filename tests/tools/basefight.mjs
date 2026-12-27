@@ -1,12 +1,12 @@
 // The attack on your base (src/sim/basefight.js) flown to its end many times over, by the hands and for the bases the home-planet
 // design's §4 sets limits for; `tests/basebands.test.js` holds them. The hands and the bases: tests/basepilots.js, tests/basefightkit.js.
 //
-//   node tests/tools/basefight.mjs [--hands idle,away,weak,average,good] [--bases start,small,tenth,third,usual,full,flaks] [--sectors 5,8,12]
+//   node tests/tools/basefight.mjs [--hands idle,away,weak,average,good] [--bases start,walled,small,tenth,third,usual,bare,full,flaks] [--sectors 5,8,12]
 //     [--seeds 1-16] [--ships all|a,b] [--guns pulse,scatter,rail] [--level 1-5] [--wing] [--plus none,flak:3,beamtower:2:3] [--jobs n] [--each]
 //     [--set '{"baseguns.js":{"BASE_FIRE":0.7}}']
 //
 // `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
-// pilot has by that sector; `flaks`: everything built, with a flak gun on every spot. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
+// pilot has by that sector; `walled`: the free guns behind a wall at I (a gun on the wall needs its section: `--plus` puts none where there is none); `bare`: everything built but its ships; `flaks`: everything built, with a flak gun on every spot. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
 // gun, `--level 1` them stock; `--wing` brings them a beacon's wing. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth.
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: fights won, pilots shot down, towers that fell (by the rule for one
 // shot down too), the middle won fight's length; the shares of the force destroyed by you and by the base; things broken in a fight and what
@@ -18,14 +18,14 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { thingAt } from '../../src/sim/base.js';
 import { SHIPS } from '../../src/sim/progress.js';
-import { BASES, FLAKS, usualAt, withMore } from '../basefightkit.js';
+import { BARE, BASES, FLAKS, usualAt, withMore } from '../basefightkit.js';
 import { flyBaseFight } from '../basepilots.js';
 import { tuned } from './tuned.mjs';
 
 const root = resolve(import.meta.dirname, '../..'), GUNS = ['pulse', 'scatter', 'rail'];
 /** What each argument may be: refused, not guessed at. */
 const KNOWN = {
-  hands: /^((idle|away|weak|average|good)(,|$))+$/, bases: /^((start|small|tenth|third|usual|full|flaks)(,|$))+$/, sectors: /^(([5-9]|1\d)(,|$))+$/, seeds: /^\d+-\d+$/, ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/,
+  hands: /^((idle|away|weak|average|good)(,|$))+$/, bases: /^((start|walled|small|tenth|third|usual|bare|full|flaks)(,|$))+$/, sectors: /^(([5-9]|1\d)(,|$))+$/, seeds: /^\d+-\d+$/, ships: /^[a-z,]+$/, guns: /^((pulse|scatter|rail)(,|$))+$/,
   level: /^[1-5]$/, plus: /^((none|[a-z]+(:[1-9](:[1-3])?)?)(,|$))+$/, jobs: /^([1-9]|1[0-6])$/, set: /^\{.*\}$/, one: /^\{.*\}$/,
 };
 const opts = {}, args = process.argv.slice(2);
@@ -36,7 +36,7 @@ for (let i = 0; i < args.length; i++) {
   opts[name] = value;
 }
 const baseOf = ({ base, sector, plus }) => {
-  const [id, n = '1', level = '1'] = plus.split(':'), b = base === 'usual' ? usualAt(sector) : base === 'flaks' ? FLAKS : BASES[base];
+  const [id, n = '1', level = '1'] = plus.split(':'), b = base === 'usual' ? usualAt(sector) : base === 'flaks' ? FLAKS : base === 'bare' ? BARE : BASES[base];
   return plus === 'none' ? b : withMore(b, id, Number(n), Number(level));
 };
 
