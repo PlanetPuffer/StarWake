@@ -32,8 +32,8 @@ export function createWalkerView(sim, group, sun, effects) {
   /** A rocket's flame and its smoke, just behind it. */
   const trail = (b) => {
     if (b.kind !== 'rocket' || b.source !== it.core.id) return;
-    effects.flame(at.copy(b.vel).normalize().multiplyScalar(-6 - Math.random() * 4).add(b.pos), CUT, 1.8, 0.1);
-    effects.smoke(at, 3);
+    effects.flame(at.copy(b.vel).normalize().multiplyScalar(-6 - Math.random() * 4).add(b.pos), CUT, 2.8, 0.12);
+    effects.smoke(at, 4);
   };
   /** What it throws up: its stamp's dust, its core's fire, the dust as it comes down (its guns' fire is drawn from their events: actors.js). */
   function throwUp(dt) {
