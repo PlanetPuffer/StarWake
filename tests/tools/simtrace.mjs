@@ -137,6 +137,14 @@ const shattering = (k, seed) => {
   sim.updateBossPhase();
   return sim;
 };
+// The dreadnought's first form, which bench's sector is past, taken to each of its stages.
+for (const number of [1, 3]) for (const [stage, share] of [[1, 1], [2, 0.65], [3, 0.3]]) add(`first dreadnought ${number} stage ${stage}`, (k, seed) => {
+  const sim = k.simkit.arena({}, {}, seed, { sector: { number, boss: 'dreadnought' } }), V = sim.player.flight.position.constructor;
+  const b = k.simkit.landed(sim.spawnBoss(new V(0, 0, -700), 'dreadnought'));
+  b.dmg.hull = share * b.dmg.hullMax;
+  sim.updateBossPhase();
+  return sim;
+});
 add('boss prism apart', shattering);
 add('boss prism losing ships', (k, seed) => {
   const sim = shattering(k, seed);

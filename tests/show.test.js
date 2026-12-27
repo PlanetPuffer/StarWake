@@ -60,6 +60,7 @@ const ownShips = (id, show) => show.staged.ships.filter((e) => e.role === id || 
  */
 function isAct(ev, own) {
   if (ev.type === 'spawn') return own.some((e) => e.id === ev.ship.parent);
+  if (ev.type === 'walker') return ev.what === 'fired';
   if (!ACTS.has(ev.type) || ev.owner === 'player') return false;
   if (ev.type === 'storm' && (ev.what === 'inside' || ev.what === 'coil')) return false; // done to it, not by it
   if (own.some((e) => e.id === ev.id)) return true;

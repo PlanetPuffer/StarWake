@@ -6,6 +6,7 @@ import { forwardOf, upOf } from './flight.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { markable } from './ai.js';
 import { bodily } from './boss.js';
+import { closedBy } from './targeting.js';
 import { guardsNow } from './stages.js';
 
 export const OPENING = 3;        // seconds the stand-in holds fire while it closes, so an opening reads
@@ -19,6 +20,7 @@ const LOW = 25;                  // over a surface it climbs when this near the 
 const LOOK_AHEAD = [1, 2];
 const CLIMB = 0.5;               // …aiming at least this far up
 const CRUISE = 90;               // past a ground target it climbs back to this height over the ground
+const OVER = 130;                // …and this much higher past a great walker, turning that much further from it, clear of its body
 const SECONDARY_EVERY = 5;       // seconds: the selected secondary is held this long into each cycle…
 const SECONDARY_HOLD = 1.6;      // …and let go, so a lock fires
 const SECONDARY_CONE = 0.9;
@@ -51,7 +53,7 @@ export function targetOf({ sim, staged }) {
   const launched = near(sim.enemies.filter((e) => e.alive && !staged.ships.includes(e) && e.flight.position.distanceTo(p) < LAUNCHED_NEAR));
   if (launched) return launched;
   if (sim.boss) return guardsNow(sim.boss).find((x) => !x.hidden) ?? (bodily(sim.boss) ? sim.boss : near(sim.boss.parts.filter(markable)));
-  return near([...staged.ships.filter((e) => e.alive), ...staged.structures.filter((s) => s.alive), ...staged.rocks.filter((r) => r.alive && r.satellite)]);
+  return near([...staged.ships.filter((e) => e.alive && closedBy(sim, e) !== 'sealed'), ...staged.structures.filter((s) => s.alive), ...staged.rocks.filter((r) => r.alive && r.satellite)]);
 }
 
 /** The stand-in's controls this step in `show` (`{ sim, staged }`). */
@@ -70,11 +72,11 @@ export function showControls(show) {
     if (sim.terrain && (target.grounded || target.kind)) {
       // A pass over a ground target: in at it, firing; past it inside PASS[0] and out to PASS[1], climbing back to
       // CRUISE over the ground; then round and in again.
-      const flat = Math.hypot(at.x - f.position.x, at.z - f.position.z);
-      if (inbound ? flat >= PASS[0] : flat >= PASS[1]) aimDir = toward.clone();
+      const over = sim.walker ? OVER : 0, flat = Math.hypot(at.x - f.position.x, at.z - f.position.z);
+      if (flat >= (inbound ? PASS[0] : PASS[1]) + over) aimDir = toward.clone();
       else {
         aimDir = along.clone().setY(0).normalize();
-        aimDir.y = clamp((CRUISE - clearanceOf(sim, f)) / CRUISE, -CLIMB / 2, CLIMB);
+        aimDir.y = clamp((CRUISE + over - clearanceOf(sim, f)) / CRUISE, -CLIMB / 2, CLIMB);
       }
     } else {
       // Kept between the gap's ends: on the way in, it breaks off sideways (its course without the part toward the

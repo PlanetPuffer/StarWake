@@ -2066,6 +2066,50 @@ const FIND_LANDMARK = (biome, kind) => ({ call: `(() => {
   }
   return 'FAIL: no ${kind} in 40 seeds';
 })()` });
+/** Your ship held `far` from the great walker's middle and `up` over its feet, `turn` degrees round from its front, looking at a point `high` up it. */
+const BY_WALKER = (turn, far, up, high) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
+  if (!sim.walker) return 'FAIL: no walker';
+  for (let k = 0; k < 40; k++) {
+    const { pos, yaw } = sim.walker.gait, foot = sim.terrain.surfaceAt(pos[0], pos[2]), a = yaw + (${turn} * Math.PI) / 180, x = pos[0] - Math.sin(a) * ${far}, z = pos[2] - Math.cos(a) * ${far};
+    for (const e of sim.enemies) if (e.alive && !e.grounded) e.alive = false;
+    f.position.set(x, Math.max(foot + ${up}, sim.terrain.surfaceAt(x, z) + 25), z);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, new V(pos[0], foot + ${high}, pos[2]), new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+  gfx.render();
+  return sim.walker.id + ' on ' + sim.terrain.plan.biome;
+})()` });
+/** The great walker fought: `strike` done to it first (a list of knees to shoot out, or 'core'), then your ship held as BY_WALKER holds it till `sees` (of its attacks `a`, the walker `w`) is so, or `wait` seconds. */
+const WALKER_FIGHT = (strike, sees, turn, far, up, high, wait = 25) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, w = sim.walker, p = sim.player, f = p.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
+  if (!w) return 'FAIL: no walker';
+  w.takes(w.core, 'player');
+  const shoot = (part) => { // a shell of yours from just off it, enough for whatever is left of it
+    const at = part.flight.position, out = at.clone().sub(w.body.flight.position).setY(0).normalize().multiplyScalar(part.radius + 6).add(new V(0, part.radius * 0.7 + 4, 0)).add(at);
+    sim.projectiles.spawn({ pos: out, vel: at.clone().sub(out).normalize().multiplyScalar(300), damage: 1e5, owner: 'player', life: 0.3, radius: 0.6 });
+  };
+  for (const part of ${strike === 'core' ? '[w.core]' : `${JSON.stringify(strike)}.map((k) => w.knees[k])`}) if (part.alive) shoot(part);
+  let t = 0;
+  for (; t < ${wait}; t += 1 / 60) {
+    const { pos, yaw } = w.gait, foot = sim.terrain.surfaceAt(pos[0], pos[2]), a = yaw + (${turn} * Math.PI) / 180, x = pos[0] - Math.sin(a) * ${far}, z = pos[2] - Math.cos(a) * ${far};
+    for (const e of sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
+    p.dmg.hull = p.dmg.hullMax;
+    f.position.set(x, Math.max(foot + ${up}, sim.terrain.surfaceAt(x, z) + 12), z);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, new V(pos[0], foot + ${high}, pos[2]), new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+    const a2 = w.attacks;
+    if (t > 0.5 && ((a, w) => ${sees})(a2, w)) break;
+  }
+  sw.view.redraw();
+  gfx.render();
+  return t < ${wait} ? 'seen at ' + t.toFixed(1) : 'FAIL: never seen';
+})()` });
 /** Your ship held `far` from the landmark and `up` over the ground, `turn` degrees round it from the sun (`front`: from its own front), facing `high` up it. */
 const BY_LANDMARK = (turn, far, up, high, front = false) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, l = sim.landmark, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
@@ -5381,7 +5425,7 @@ export const SCENARIOS = {
     },
   },
   encounters: {
-    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, three ground defences' and the three buildings' previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
+    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, three ground defences', the three buildings' and the great walker's previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
     steps: ({ side }) => {
       const open = (id, page) => [
         { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${page}"]'); if (!b) return 'FAIL: no page ${page}'; b.click(); const t = document.querySelector('.enc-tile[data-id="${id}"]'); if (!t) return 'FAIL: no tile ${id}'; t.click(); return 'ok'; })()` },
@@ -5389,11 +5433,12 @@ export const SCENARIOS = {
       ];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
-        { call: `(() => { for (const id of ['meridian', 'bastion', 'carrier', 'dreadnought', 'flak', 'battery', 'beamtower', 'tank', 'mast', 'silo']) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
+        { call: `(() => { for (const id of ['meridian', 'bastion', 'carrier', 'dreadnought', 'flak', 'battery', 'beamtower', 'tank', 'mast', 'silo', 'walkercore']) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
         { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 },
         ...open('meridian', 'capital-ships'), { wait: SETTLE_CAPITAL }, { shot: 'meridian' },
         ...open('bastion', 'capital-ships'), { wait: SETTLE_CAPITAL }, { shot: 'bastion' },
         ...['flak', 'battery', 'beamtower', 'tank', 'mast', 'silo'].flatMap((id) => [...open(id, 'ground'), { shot: id }]),
+        ...open('walkercore', 'ground'), { shot: 'walkercore' }, { wait: 9000 }, { shot: 'walkercore-fighting' },
         ...['compact', 'hegemony'].flatMap((navy) => [
           { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${navy}-pilots"]'); if (!b) return 'FAIL: no pilots page'; b.click(); return document.querySelector('.enc-page :is(.enc-tile, .dock-note)') ? 'ok' : 'FAIL: an empty pilots page'; })()` },
           { settle: 6 }, { wait: 4000 }, { shot: `${navy}-pilots` },
@@ -6272,6 +6317,29 @@ export const SCENARIOS = {
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
     },
   },
+  walker: {
+    describe: 'a great walker on its beat: from afar, near by, close in and from its flank (BIOMES=desert,ice,rocky, WALKERS=siege,keep,gantry; add --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...(process.env.WALKERS?.split(',') ?? ['siege']).flatMap((id) => (process.env.BIOMES?.split(',') ?? ['desert']).flatMap((biome) => [
+        ...SURFACE(biome), { key: 'Tab+Backquote', until: `starwake.sim.walker?.id === '${id}'`, max: 4 }, CALM, { settle: 1 },
+        ...[['afar', 40, 760, 130, 110], ['near', -35, 330, 120, 80], ['close', 25, 190, 60, 70], ['flank', 95, 240, 90, 70]].flatMap(([name, ...v]) => [BY_WALKER(...v), { shot: `${id}-${biome}-${name}` }]),
+      ])),
+    ],
+  },
+  walkerfight: {
+    describe: 'the siege gun fighting: its line on you, its shot, its cone, its stamp, its missiles, knees out, its core open and its fire, and its fall (BIOMES as walker; add --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...SURFACE(process.env.BIOMES ?? 'desert'), { key: 'Tab+Backquote', until: "starwake.sim.walker?.id === 'siege'", max: 4 }, CALM, { settle: 1 },
+      ...[
+        ['line', [], 'a.lines[0] && a.lines[0].t < 1.2', 4, 420, 90, 90], ['stopped', [], 'a.still()', 4, 420, 90, 90], ['shot', [], 'starwake.sim.time - w.kicked < 0.12 && starwake.sim.time > w.kicked', 25, 330, 120, 80],
+        ['cone', [], 'a.lit.cone > 0.8', 8, 200, 80, 80], ['stamp', [], 'a.ring && a.ring.r > 60', 60, 118, 45, 60], ['hatches', [], 'a.lit.missiles > 0.8', 200, 130, 260, 80, 40],
+        ['knee', [0], 'w.gait.legs[0].fold > 0.9', 30, 260, 90, 60], ['open', [3, 4], 'w.open && w.gait.legs[4].fold >= 1 && w.attacks.lit.vents < 0', 150, 210, 110, 45], ['vent', [], 'a.vent', 150, 170, 80, 45, 60],
+        ['falling', 'core', 'w.gait.dying > 1.6', 40, 300, 110, 45], ['down', [], 'w.settled', 40, 300, 110, 30],
+      ].flatMap(([name, ...v]) => [WALKER_FIGHT(...v), { shot: name }]),
+    ],
+    },
   grounds: {
     describe: 'every planet from the pilot\'s seat, the same places every run: out of the clouds, at fighting height, low, into the sun and by a target (GROUNDS=desert,ice for some, VIEWS=low,fight for some; add --gpu)',
     steps: ({ side, sector }) => {

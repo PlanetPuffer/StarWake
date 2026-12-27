@@ -226,7 +226,7 @@ third of the last gun that can still fire) is a flak shell; it replaces that she
 
 | Attack | Stage | How often: 1 to 3 / 4 to 7 / 8 on | Damage | How you see it | Your answer |
 |---|---|---|---|---|---|
-| Rolling broadside, 3 shells a gun, 640 a second | all | 6 / 7 / 8 s; 1 s sooner in stage 2, 2 s later in stage 3; past 650 off, as much longer as you are farther | 7.5 / 6 / 6 a shell | Above | Turn as the barrels stop |
+| Rolling broadside, 3 shells a gun, 640 a second | all | 6 / 7 / 8 s; 1 s sooner in stage 2, 2 s later in stage 3 (0.5 s sooner at 4 to 7, 1 s later from 8: PR 7); past 650 off, as much longer as you are farther | 7.5 / 6 / 6 a shell | Above | Turn as the barrels stop |
 | Missiles, one a standing rack | 2 | Every 9 s | Today's | The racks' lids glow 1 s; they go straight up first | Flares, or lead them round |
 | Small turrets, 70 hull, not guards | all | 0.63 / 0.72 / 1 s each; a third sooner in stage 2, half in stage 3 | 6 a bolt | Bolts | Keep moving, or break them. They cover above and below |
 | The beam | 3 only | 4 s of rest, 2 of charge, two passes of 3: about every 12 s (today's last pattern) | 45, today's | The core lights ring by ring for 2 s, a thin line shows, then 3 s of sweep | Turn square across the line and hold, or boost |
@@ -361,7 +361,7 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
 | 4 | **The Dreadnought's new hull**, parts, solids, course, lying side-on | no |
 | 5 | **The Dreadnought's fight**: rolling broadside and its shells, racks, the beam last | yes |
 | 6 | **Breaking**: wounds, slabs, deck and prow as falling pieces, the break-up | a little: it says what fell |
-| 7 | **From sector 4**: escorts, keel mines, the roll | yes, the escorts |
+| 7 | **From sector 4**: the roll *(escorts and keel mines are the Carrier's alone)* | no |
 
 - The bands of these two move in 3 and 5, with each fight; 2 and 4 keep today's fight, retuned to stay in today's band.
 - 1 before all. 2 and 3 can go beside 4, but 3 and 5 not at once.
@@ -513,7 +513,7 @@ picture costs next to nothing, and the Arsenal's near view went from 8.3 to 5.9.
 **Its coming**: its shape is built in the kit's queue as the other kit bosses' are, from the moment it is said to be on its way (`wantBoss`'s moment, 4 s ahead), what it breaks into with it, and is
 drawn once very small before it is met. At sector 1 and then 8, in two sessions, no frame came late between the warning and three seconds after it arrived, and its death sorts nothing out.
 
-**Left**: the roll (PR 7); the mockup's code, which the Carrier's hull still needs and takes with it when it is built.
+**Left**: the roll (PR 7, below); the mockup's code, which the Carrier's hull still needs and takes with it when it is built.
 
 ## The broadside's flak shell, and the leviathan's wake
 
@@ -625,3 +625,47 @@ word of 25 December on the craft standing on its deck.
   sector 4 by the hull's way round).
 - **Test pilot:** the one that turns off each flak ring now stops boosting 0.35 s before the burst: at 1.8 s between shells a
   pilot who boosts the whole ring has no boost for the next. The limit (no shell lands on it) is as it was.
+
+## PR 7: the Dreadnought's roll
+
+From sector 4 on, in its second stage, it rolls to bring the gun row nearer you to bear: up with you over it, down with you under it, at most 20° at
+4° a second, taken up and left off over a second. **Escorts and keel mines, on PR 7's line, are not built for it**: the owner did not approve escorts for this
+ship, and §6 gives it neither.
+
+- **It is the helm's roll** (`ROLL` and `ownRoll` in `sim/dreadnought.js`), so the one hull turns: its guns, racks, solids, wounds, what falls off it, its marks and its picture go with it.
+- *(My call)* **It rolls only as far as brings you well into that row's arc**: from 55° over the row or 25° under it (its guns lift 75° and dip 45°), and the whole 20° from 75° and 45°.
+- *(My call)* **Off its side it tips you its deck or its belly**, whichever is less, till the small turrets there are 4° into their arc (5 to 15° over). Held level, a
+  pilot off its side lies between the arcs of the two above and the two below, and none reached them; its old banking gave them turns. The turrets gone, it does not.
+- *(My call)* **A row it has brought to you warns as it settles**, rested or not, with its whole 1.2 s of warning: once each time it comes from level, more than 8° over; one firing already as it settles does not fire twice.
+- *(My call)* **It rolls after you only where that row, all the way over, would have you in its arc**: not off its bow or its stern, not far under its keel, and not right
+  over its racks, 10 to 30 either side of its middle, where neither row could. Cross to its other side and it rolls the other way. A row with no gun left is not brought up: breaking the row is a way in. One it cannot see it does not roll after.
+- *(My call)* **In its last stage it rolls level and stays level**, and its beam does not start to charge until it is. From 20° over that takes 6 s, and that stage begins with its hull sealed for 5.
+- **Before this it was not level**: like any ship it heels into its turns, up to 50° and at 12° a second, and flown round it turns nearly all the time. It still does in its first stage and at
+  sectors 1 to 3. So its second stage can begin with it farther over than 20°, still rolling: it takes that up without a jolt and is back within 20° in about 8 s. From sector 4 its second and third stages now have the roll instead, so there it leans less than it did, but at you.
+- **Its jets**: a nozzle at four places along each gun deck's edge. Down one edge and up the other they fire as it rolls, and only then.
+- **The room over its deck stays upright** (`course.js` aboard), so a pilot over the racks is not taken to be in its way because it rolled.
+
+**Its last stage's rest** *(my call)*. As first built the roll made the fight easier: 38, 27 and 11 of 50 won where it had been 26, 21 and 8. The great guns fired as often as before. It was
+its small turrets: with the old banking gone and the ship held level for its beam, in its last stage 0.4 (sector 4) and 0.2 (sector 8) of its four bore on you at a time, where 1.7 had, and
+with nothing breaking the lull your shield won back 20% more a minute. The tip off its side mends that in stage 2. In the last stage it cannot: its beam rests 4 s, too short to roll over and be level again. So there its great guns
+rest less, by its form's `last` (`boss.js`): 6.5 s from broadside to broadside at sectors 4 to 7 (9 before), 9 from 8 on (10 before). Sectors 1 to 3 keep their 8.
+
+**Before → now** (medians of five fights; the wins of ten, or five a ship):
+
+| | Sector 4 | 8 | 12 |
+|---|---|---|---|
+| Seconds to kill it, ten full kits | 53 to 70 → 53 to 71 | 72 to 90 → 71 to 90 | 73 to 101 → 71 to 101 |
+| … half upgraded | 61 → 62 | 86 → 89 | 86 → 86 |
+| … stock | 109 → 109 | 139 → 135 | 121 → 119 |
+| Fights won of 10, half of every hit landing: half upgraded | 10 → 10 | 9 → 9 | 6 → 7 |
+| … stock | 6 → 7 | 4 → 2 | 0 → 0 |
+| … the ten ships you can buy, stock, of 50 | 26 → 25 | 21 → 21 | 8 → 7 |
+| … the same with four times the seeds, of 200 | 94 → 93 | 77 → 84 | 24 → 30 |
+| Hull lost a minute in stage 2, a pilot 400 off who never dodges | 855 → 891 | 1106 → 1055 | 1271 → 1219 |
+| … one 150 off | 810 → 862 | 1085 → 1099 | 1240 → 1263 |
+| … an ace | 0 → 0 | 0 → 0 | 0 → 2 |
+| … in stage 3, 400 off | 216 → 457 | 435 → 512 | 544 → 620 |
+
+It takes as long to beat, and is won as often. No band or limit moved. In its last stage, one who sits 400 off and never dodges now loses twice as much at sector 4 as before the roll; an ace nothing there.
+
+**Left**: nothing of the Dreadnought's design.

@@ -114,7 +114,7 @@ export const BEAM_LOOKS = {
 };
 const THIN_BEAM = 0.14;     // the stolen Lance beside a whole beam
 const WARN_RING = new THREE.Color(2.4, 0.45, 0.2); // where a carrier's flak will burst: danger red
-const WALL_RING = new THREE.Color(1.3, 0.3, 0.13); // …and where a flak battery's will, ten at once: dimmer, so their glow does not fill the screen as you pass
+const WALL_RING = new THREE.Color(1.3, 0.3, 0.13); // …and where a flak battery's will, ten at once, or a great walker's shell: dimmer, so their glow does not fill the screen as you pass
 const WALL_THINS = 9;                                      // …and thinning from this many radii of you in
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
@@ -405,10 +405,11 @@ export function createOrdnanceView(scene, effects, max) {
       mesh.material.opacity = 1 - share * share;
       mesh.visible = true;
     },
-    /** Where a carrier's or a Dreadnought's flak shell will burst in `life` seconds, out to `radius`: that ring, and one closing on it from within as the shell comes. */
-    flakMark(pos, radius, life) {
-      ring(pos, radius, WARN_RING, life, 'held');
-      ring(pos, radius * 0.97, WARN_RING, life, 'steady');
+    /** Where a carrier's or a Dreadnought's flak shell will burst in `life` seconds, out to `radius`: that ring, and one closing on it from within as the shell comes; `dim`, for a great walker's, which goes off all round you. */
+    flakMark(pos, radius, life, dim = false) {
+      const color = dim ? WALL_RING : WARN_RING;
+      ring(pos, radius, color, life, 'held');
+      ring(pos, radius * 0.97, color, life, 'steady');
     },
     /** One of the ten places a flak battery's shells will burst in `life` seconds, out to `radius`; gone if `off()`. */
     wallMark(pos, radius, life, off) {

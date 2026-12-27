@@ -2166,7 +2166,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The digging wheel reaches 244 from its middle, so it crowds the ruins a little: 39 rocky surfaces of 42 that should have ruins have them
   from sector 6, where 40 had (see PR B of the overlays above for the root fix).
-- A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.
 
 ## The Dreadnought (dreadnought-hull)
 
@@ -2238,3 +2237,10 @@ it), and add new deferred findings here in the PR that defers them.
 - **The take-off can weave in a hollow at the edge of the land.** Held nose down and outward for a minute, some 1,190 from the tower at a bearing of -40 degrees, the ship turns back and
   forth between two hills (13 to 20 times) instead of settling on a way round. `takeoff.test.js` ("past the land no aim is turned home") allows 12 and starts from one place; started
   10 to 30 further along it failed on main as well. It needs `homeward` to keep its side when a hill turns it, not another start.
+
+## The siege walker (walker-models)
+
+- A step of its fight makes some 3 to 6 KB of small garbage, spread over a dozen places (its hull's boxes, the ground under its barrel, whom each
+  attack is for), none of it worth pooling alone. The largest, asking four to ten times a step whether it sees you, is gone.
+- Heavy ships do worst against it in the scripted hands (the Mattock, the Ironclad): the hands fly every ship alike, a pass and away. See
+  whether a person finds the same before giving them more.

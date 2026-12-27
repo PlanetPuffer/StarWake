@@ -1159,13 +1159,14 @@ export function foldLeg(run, sim, leg) {
  * createRun). Its `radio`: see airOf. Its `voyage`, where the story has something in it: see voyage.js voyageHere;
  * `lit`, with the story's first chapter done: the gates' beacons burn (drawn only).
  */
-export function sectorOptions(run, { biome = null } = {}) {
+export function sectorOptions(run, { biome = null, walker = null } = {}) {
   const seed = run.sectorSeed, voyage = voyageHere(run);
   let surface = run.fight ? { biome: 'base' } : null;
   if (!run.fight && run.planet && run.leg === 'surface') {
     const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
+    if (walker) surface.walker = walker;
   }
   return {
     seed,
