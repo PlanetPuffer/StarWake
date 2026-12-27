@@ -191,9 +191,9 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     }
   }
 
-  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, order = null, watch = null, misses = null }) {
+  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, order = null, watch = null, misses = null, amos = null }) {
     const { level, side, loadout, ship } = typeof name === 'object' ? name : LOADOUTS[name] ?? LIGHTER[name];
-    const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side, ship), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
+    const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side, ship), loadout: L.mergeLoadout(loadout), raiders: 'rogue', ...(amos !== null && { sector: { lamp: { came: !amos, armed: true, said: [], sure: true } } }) });
     const scale = run.difficulty(sector);
     sim.difficulty = { ...scale, damage: scale.damage * share };
     sim.curve = sector; // a boss's own attacks grow with it
@@ -241,6 +241,12 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       const out = misses !== null && boss.role === 'organ' ? offTheSound(sim, boss, mind, dt, { hears: HEARS, stays: STAYS, misses, seed }) : null;
       if (out && gap < clear) out.add(offHull(boss, f.position, _to)).normalize();
       if (first < 0 && fire && !come && !out) first = t;
+      if (amos && first >= 0 && !sim.guardHelp.carried.lamp.came) { // he is called as the fight begins, by a hull that is low for that step alone
+        const whole = d.hull;
+        d.hull = 0.2 * d.hullMax;
+        sim.guardHelp.step(0);
+        d.hull = whole;
+      }
       const before = d.hull + d.shield;
       sim.step(dt, {
         aimDir: out ?? (away ? round(f, _aim, mind.side) : _aim), aimUp: flight.upOf(f.quaternion, _to), throttle: out || away || come || gap > hold ? 1 : -1, boost: come,
