@@ -133,13 +133,28 @@ const BENT_READ = `vec4 seen = texture2D( tDiffuse, vUv );
 			}
 			gl_FragColor = vec4(seen.rgb, 1.0);`; // the canvas is laid on the page by its alpha
 const ADD_LIGHT = 'gl_FragColor.rgb += texture2D( tLight, vUv ).rgb;';
+// Drawn with fewer pixels than the display has, the picture is stretched over them by the browser, which softens it a little:
+// each pixel is set off from the four beside it by as much. What they hold is light, which may be a thousand times
+// brighter at one than at the next: it is weighed as the tone mapping shows it, near enough, and never set off past the
+// darkest and the lightest of the five, so no light gets a ring and no edge a rim.
+const SHARPEN = /* glsl */ `
+			if (uSharp.z > 0.0) {
+				vec2 t = uSharp.xy; // a pixel
+				vec3 c = SHOWN(gl_FragColor.rgb), n = SHOWN(texture2D(tDiffuse, vUv + vec2(0.0, t.y)).rgb), s = SHOWN(texture2D(tDiffuse, vUv - vec2(0.0, t.y)).rgb);
+				vec3 e = SHOWN(texture2D(tDiffuse, vUv + vec2(t.x, 0.0)).rgb), w = SHOWN(texture2D(tDiffuse, vUv - vec2(t.x, 0.0)).rgb);
+				vec3 least = min(c, min(min(n, s), min(e, w))), most = max(c, max(max(n, s), max(e, w)));
+				c = clamp(c + uSharp.z * (4.0 * c - n - s - e - w), least, most);
+				gl_FragColor.rgb = c * c / max(1.0 - c * c, 1e-4);
+			}`;
+
+const SHARP = 0.12;
 
 /** three's output pass (tone mapping, then the screen's colour space) adding `light`, the bloom's, to what it reads, bent as BEND says. */
 function createOutput(light) {
   const output = new OutputPass();
-  Object.assign(output.uniforms, { tLight: { value: light }, ...BEND });
-  output.material.fragmentShader = patch(output.material.fragmentShader, OUTPUT_READ, `${BENT_READ}\n\t\t\t${ADD_LIGHT}`, 'output')
-    .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;\n\t\tuniform float uBend;\n\t\tuniform float uBendTime;');
+  Object.assign(output.uniforms, { tLight: { value: light }, uSharp: { value: new THREE.Vector3() }, ...BEND });
+  output.material.fragmentShader = patch(output.material.fragmentShader, OUTPUT_READ, `${BENT_READ}${SHARPEN}\n\t\t\t${ADD_LIGHT}`, 'output')
+    .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;\n\t\tuniform float uBend;\n\t\tuniform float uBendTime;\n\t\tuniform vec3 uSharp;\n\t\t#define SHOWN(light) sqrt(max(light, 0.0) / (1.0 + max(light, 0.0)))');
   output.renderToScreen = true;
   return output;
 }
@@ -152,9 +167,11 @@ export function createHighFrame() {
   const output = createOutput(bloom.light);
   return {
     target,
-    setSize(width, height) {
+    setSize(width, height, glow = 1) {
+      target.samples = width * height > 0 && glow > 1 ? 2 : 4;
       target.setSize(width, height);
-      bloom.setSize(width, height);
+      bloom.setSize(Math.round(width * glow), Math.round(height * glow));
+      output.uniforms.uSharp.value.set(1 / width, 1 / height, glow > 1 ? SHARP : 0);
     },
     render(renderer, scene, camera) {
       renderer.setRenderTarget(target);

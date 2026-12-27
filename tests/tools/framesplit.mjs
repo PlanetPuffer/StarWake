@@ -6,12 +6,14 @@
 // of its frames in ms, and what its least takes off the whole's: the least is the one to trust, the middle shows how busy the
 // machine was.
 //
-//   --scenes a,b   the scenes (default the six below)     --ways a,b     only these of its ways (default all)
+//   --scenes a,b   the scenes (default the six below)     --ways a,b     only these of its ways (default all), a+b: both at once
 //   --rounds N     rounds (default 20)                    --frames N     frames of each a round (default 6)
 //   --ratio N      device pixel ratio (default 2)         --size WxH     the window (default 1728x1000)
 //   --shots dir    also save the frame each way, as PNGs
 //   --html f       another build's dist/starwake.html     --what         also print what stands in the scene, by its part of
 //                                                                        the view, with the draws and triangles of each
+//   --more f.js    page code that adds ways of your own to `split.ways`, by `split.reshade(test, edit)`: the materials of
+//                  the objects `test` picks with their fragment shader through `edit`, to find what in a shader costs
 //   --html a=f,b=g builds compared, for ways: what each after the first takes off the first's frame
 //
 // Parts overlap (what one hides the next shows), so they do not add up to the whole. The chip's speed follows what else
@@ -20,7 +22,7 @@
 // Found with it (December 2026, M2 Pro, `space` at ratio 2, 5.7 ms): the scene's 4 samples of half floats cost 3.0 of it, 1.9
 // of that their resolve, which reads them all back; what is in the scene 0.3; the output 0.6. invalidateFramebuffer, of the
 // samples, their depth or what they are resolved into, takes nothing off: Chrome resolves in a pass of its own, after they are stored.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
@@ -41,6 +43,14 @@ const PAGE = `(() => {
     gfx.scene.traverse((o) => { if (o.material && o.layers.mask && test(o)) { hidden.push([o, o.layers.mask]); o.layers.mask = 0; } });
     return () => { for (const [o, m] of hidden) o.layers.mask = m; };
   };
+  // What a kind of shading costs over a plain lit surface in its place: every material \`test\` picks, shaded plainly.
+  const plain = (test) => () => {
+    const was = [], made = new Map();
+    const stand = (m) => { if (!made.has(m)) { const p = new m.constructor(); p.copy(m); p.defines = p.constructor === m.constructor && m.isMeshStandardMaterial ? { STANDARD: '' } : undefined; p.onBeforeCompile = () => {}; p.customProgramCacheKey = () => 'plain'; p.map = p.bumpMap = null; made.set(m, p); } return made.get(m); };
+    gfx.scene.traverse((o) => { if (o.isMesh && [o.material].flat().some((m) => m.isMeshLambertMaterial || m.isMeshStandardMaterial) && test(o)) { was.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(stand) : stand(o.material); } });
+    return () => { for (const [o, m] of was) o.material = m; for (const p of made.values()) p.dispose(); };
+  };
+  const key = (o) => first(o).customProgramCacheKey?.() ?? '';
   const first = (o) => [o.material].flat()[0];
   const skip = (test) => () => { S.skip = test; return () => { S.skip = null; }; };
   const samples = (n) => () => { const t = S.target, was = t.samples; t.dispose(); t.samples = n; return () => { t.dispose(); t.samples = was; }; };
@@ -56,17 +66,30 @@ const PAGE = `(() => {
     seethrough: hide((o) => first(o).transparent),
     solid: hide((o) => !first(o).transparent),
     everything: hide(() => true),
+    ground: plain((o) => /groundDetail/.test(key(o)) && !o.isInstancedMesh), props: plain((o) => o.isInstancedMesh), hulls: plain((o) => first(o).isMeshStandardMaterial), surfaces: plain(() => true),
     points: hide((o) => o.isPoints), instanced: hide((o) => o.isInstancedMesh),
     bloom: skip((q) => q < 12),
     bright: skip((q) => q === 0), blur1: skip((q) => q === 1 || q === 2), blur2: skip((q) => q === 3 || q === 4), blur3to5: skip((q) => q >= 5 && q <= 10), sum: skip((q) => q === 11), output: skip((q) => q === 12),
     samples2: samples(2), samples1: samples(0),
-    'x1.75': ratio(1.75), 'x1.6': ratio(1.6), 'x1.5': ratio(1.5), x1: ratio(1),
+    'x1.85': ratio(1.85), 'x1.75': ratio(1.75), 'x1.6': ratio(1.6), 'x1.5': ratio(1.5), x1: ratio(1),
     resolve: wrap('blitFramebuffer', () => () => {}),
     nothing: () => () => {},
   };
+  S.key = key;
+  S.reshade = (test, edit, name = edit.toString()) => () => {
+    const was = new Map();
+    gfx.scene.traverse((o) => { if (o.isMesh && test(o)) for (const m of [o.material].flat()) if (!was.has(m)) was.set(m, [m.onBeforeCompile, m.customProgramCacheKey]); });
+    for (const [m, [before, own]] of was) {
+      m.onBeforeCompile = (shader, renderer) => { before.call(m, shader, renderer); shader.fragmentShader = edit(shader.fragmentShader); };
+      m.customProgramCacheKey = () => own.call(m) + name;
+      m.needsUpdate = true;
+    }
+    return () => { for (const [m, [before, own]] of was) { m.onBeforeCompile = before; m.customProgramCacheKey = own; m.needsUpdate = true; } };
+  };
+  S.go = (way) => { const undos = way.split('+').map((w) => S.ways[w]()); return () => { for (const undo of undos.reverse()) undo(); }; };
   const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), pixel = new Uint8Array(4);
   S.time = async (way, frames) => {
-    const undo = way && S.ways[way](), asked = [], ms = [];
+    const undo = way && S.go(way), asked = [], ms = [];
     try {
       gfx.render(); // what changed is made anew
       for (let i = 0; i < frames; i++) {
@@ -85,7 +108,7 @@ const PAGE = `(() => {
     if (gl.getParameter(timer.GPU_DISJOINT_EXT)) return []; // the chip's clock broke off: none of these count
     return ms;
   };
-  S.shoot = (way) => { const undo = way && S.ways[way](); S.shooting = true; try { gfx.render(); return r.domElement.toDataURL('image/png'); } finally { S.shooting = false; undo?.(); } };
+  S.shoot = (way) => { const undo = way && S.go(way); S.shooting = true; try { gfx.render(); return r.domElement.toDataURL('image/png'); } finally { S.shooting = false; undo?.(); } };
   S.what = () => {
     const out = {}, { info } = r;
     const count = (label, objects) => {
@@ -103,7 +126,7 @@ const PAGE = `(() => {
   };
 })()`;
 
-const o = { scenes: ['space', 'battle', 'fullbattle', 'rocky', 'city', 'homeground'], ways: null, rounds: 20, frames: 6, ratio: 2, size: [1728, 1000], html: null, what: false, shots: null };
+const o = { scenes: ['space', 'battle', 'fullbattle', 'rocky', 'city', 'homeground'], ways: null, rounds: 20, frames: 6, ratio: 2, size: [1728, 1000], html: null, more: null, what: false, shots: null };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
@@ -113,6 +136,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (flag === '--size') o.size = value().split('x').map(Number);
   else if (flag === '--html') o.html = value().split(',').map((h) => h.split('=')).map(([name, file]) => (file ? [name, file] : ['', name]));
   else if (flag === '--shots') { o.shots = resolve(value()); mkdirSync(o.shots, { recursive: true }); }
+  else if (flag === '--more') o.more = readFileSync(value(), 'utf8');
   else if (flag === '--what') o.what = true;
   else throw new Error(`unknown option ${flag}`);
 }
@@ -126,11 +150,12 @@ try {
   for (const [name, file] of o.html ?? [['', builtPage()]]) {
     tabs[name] = await openGame(browser, file, o);
     await tabs[name].evaluate(PAGE);
+    if (o.more) await tabs[name].evaluate(o.more);
   }
   const [tab, ...others] = Object.values(tabs);
   const whole = others.length ? Object.keys(tabs)[0] : 'whole';
   const ways = others.length ? Object.keys(tabs).slice(1) : o.ways ?? await tab.evaluate(() => Object.keys(split.ways));
-  if (!others.length) known(ways, await tab.evaluate(() => Object.keys(split.ways)), 'way');
+  if (!others.length) known(ways.flatMap((w) => w.split('+')), await tab.evaluate(() => Object.keys(split.ways)), 'way');
   console.log(`ms of GPU a High frame, ${o.size.join('x')} at ${o.ratio}x, ${o.rounds} rounds`);
   for (const scene of o.scenes) {
     for (const t of Object.values(tabs)) {
