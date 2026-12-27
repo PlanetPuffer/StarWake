@@ -333,7 +333,11 @@ panel puts forward the repair worth most: `0` buys it, `-` shows the next. What 
 batteries or its coolant), fire control, a pair of bays or an engine takes its crews 25 to 40 seconds, goes on after you
 launch, and comes back at half its hull; a patch gives 2% of the hull bar at once. Until they are done the part stands
 weak and does nothing, and if the enemy breaks it again the repair is lost and half its price comes back. Three a battle,
-one at a time, the second at half as much again and the third at twice the price. The rival never repairs.
+one at a time, the second at half as much again and the third at twice the price. The rival buys none.
+
+In a fleet battle the damaged parts of both capitals heal, slowly: one that nothing has hit for 20 seconds gets its hull
+back bit by bit, up to what it came into the battle with (a repaired part, up to what the repair gave it), and any hit that
+hurts it stops it. So finish what you start. A part that is destroyed stays destroyed, unless you pay for its repair.
 
 What is broken of your capital when a battle is decided stays broken after it. So does one part of it if your run ends in a
 sector where it stands, before you clear it. The dock's **Capital** tab shows it: bays (one order fewer a sector), defences, engines (it joins
@@ -442,6 +446,11 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
 - **Homes** say how many defences you may have. The **Power station** allows beam towers and shield domes, the **Workshop** repair
   rigs and cheaper fixing, and the **Radar station** tells you more of an attack before it comes: how many, where they land, and at
   level III a sector sooner. **Armour** for the tower is bought on the tower itself.
+- The **Builders' yard** mends what is broken for nothing, one thing every 3, 2 or 1 sectors you clear, the cheapest first. `N` on
+  the build map marks what it mends next; the map says when, and it stands in scaffolding till then.
+- The **Gunnery school** makes your base's guns fire 8, 16 or 25% faster. The **Beacon** brings 1, 2 or 3 friendly ships, once an
+  attack, as the tower falls under half: they fight what flies, by themselves, and take no place in your wing.
+- **Broken buildings give nothing till they are mended.** With Homes broken you keep every defence, but can add none.
 - **Hurt a navy badly and it comes for Cairn**: down one of its warship bosses, cripple its capital or win a fleet battle against
   it, from sector 3 on. It needs a sector to gather, never comes before sector 5, and leaves you 6 sectors' quiet after. The Bloom
   does not come, nor does anyone while nothing you bought is standing.
