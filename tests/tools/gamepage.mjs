@@ -107,6 +107,23 @@ const STORM = (kind, at, to) => SURFACE('desert', 0, `{
   const s = sw.sim.hazards.${kind}[0], { mean } = sw.sim.terrain, c = Math.cos(s.heading), n = Math.sin(s.heading), out = s.radius * 0.625 + 60;
   ${FACE(at, to)}
 }`);
+/** Page code: a desert's airfield, seen over its strip with a fighter on it; or, `down`, burning, `down` seconds after it went. */
+const FIELD = (down = 0) => SURFACE('desert', 0, `{
+  for (let k = 0; k < 6 && !sw.sim.airfield; k++) {
+    for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'ArrowLeft'], ['keyup', 'ArrowLeft'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+    sw.advance(0.05);
+  }
+  const s = sw.sim, d = s.airfield, f = s.player.flight, V = f.position.constructor, { x, z, level, yaw } = d.site.at, c = Math.cos(yaw), n = Math.sin(yaw), at = (px, py, pz) => new V(x + px * c + pz * n, level + 5 + py, z - px * n + pz * c);
+  if (${down}) s.projectiles.spawn({ pos: d.e.flight.position.clone().add(new V(0, 30, 0)), vel: new V(0, -420, 0), damage: 1e7, owner: 'player', life: 1, radius: 0.6 });
+  for (let k = 0; k < 900 && !(${down} ? d.down > ${down} : s.enemies.some((e) => e.onStrip && e.flight.velocity.length() > 45)); k++) {
+    const eye = at(70, 26, 40), to = at(-12, 6, 16);
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new sw.gfx.camera.matrix.constructor().lookAt(eye, to, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+}`);
 /** Page code: great walker `id` in its fight on a desert, `knees` of its knees out, your ship `far` from its middle looking at it, `up` over that, till `sees` of its attacks `a` is so. */
 const WALKER = (id, knees, far, sees = 'true', up = 25) => SURFACE('desert', 0, `{
   for (let k = 0; k < 4 && sw.sim.walker?.id !== '${id}'; k++) {
@@ -754,6 +771,9 @@ export const SCENES = {
       sw.advance(1 / 60);
     }
   }`),
+  airfield: FIELD(), // a planet's airfield close to, its lamps and sheds lit, one running down its strip…
+  airfieldgoes: FIELD(1.5), // …its blasts one over another…
+  airfieldburns: FIELD(8), // …and what is left of it burning
   cloudout: SMOKED(24), // a smoke gun's cloud filling the view from outside it…
   cloudin: SMOKED(0), // …from its middle…
   cloudless: SMOKED(24, false), // …and the first view without it

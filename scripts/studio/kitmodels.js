@@ -171,7 +171,7 @@ const ALL = [
   { name: 'gas lighter', draw: drawLighter },
   ...Object.entries(FLOATS).map(([kind, draw]) => ({ name: `gas ${kind}`, draw })),
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
-  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id] && !ATTACKERS[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] })),
+  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id] && !ATTACKERS[id]).map(([id, { draw, field }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] ?? (field ? (id.endsWith('falls') ? { falls: [0, 1] } : { left: [0, 20], door0: [0, 1], door1: [0, 1], door2: [0, 1], clock: [0, 6] }) : undefined) })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
   ...Object.entries(ATTACKERS).map(([id, { draw, laid, kind, side }]) => ({ name: `attacker ${id}`, draw, ground: 0, allow: RUNS_IN[id],
     travel: { turretYaw: kind === 'siegegun' ? [0, 0] : [-3.1, 3.1], turretPitch: laid, ...(kind === 'flaktank' && { jab: [0, 1] }), ...(kind === 'stalker' && { jab: [0, 1], walk: [0, 6], stride: [0, 1], jet: [0, 1] }) } })),

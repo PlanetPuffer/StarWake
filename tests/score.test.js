@@ -41,6 +41,7 @@ test('the scoring events are known', () => {
   assert.deepEqual(POINTS, {
     aegis: 350,
     aegisring: 100,
+    airfield: 300,
     anvil: 300,
     arsenal: 2500,
     barbshell: 220,

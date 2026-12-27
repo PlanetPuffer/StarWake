@@ -479,6 +479,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 42, minSpeed: 8, accel: 16, pitchRate: 0.5, yawRate: 0.9, rollRate: 0.8, alignRate: 1.4 },
   },
   // Ground targets never fly (the world sets them on the ground).
+  airfield: { class: 'structure', big: true, hull: 320, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // (its fighters and the guns beside it are its attack: see airfield.js)
   generator: { class: 'structure', big: true, hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   flak: FLAK_STATS,
   spitter: { ...FLAK_STATS, class: 'creature', creature: true },
@@ -2873,7 +2874,7 @@ const BEHAVIOURS = {
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
-  generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD,
+  generator: () => HOLD, airfield: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD,
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
   rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => (ship.friendly ? screen : smokegun)(ship, sim, dt, HELM), fieldgun: (ship, sim, dt) => fieldgun(ship, sim, dt, HELM),

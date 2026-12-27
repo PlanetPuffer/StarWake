@@ -46,7 +46,7 @@ function play(show, seconds, each = () => {}) {
 }
 
 /** The acts: events an encounter's weapons, launches and contacts send. */
-const ACTS = new Set([
+const ACTS = new Set(['airfieldScramble',
   'shot', 'snipe', 'beam', 'beamCharge', 'prismLance', 'crystals', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acidVolley', 'acidJets',
   'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
   'chew', 'spew', 'storm', 'ray', 'weld', 'smokeFire', 'swarm', // the Swarm's change of shape: its drones are no ships

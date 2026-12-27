@@ -426,6 +426,16 @@ burn any ship, ice's gusts shove your ship sideways, the ocean's waterspouts
 wander the sea and throw whatever touches them, and a rocky world's cliffs near
 you puff dust before dropping boulders.
 
+From sector 4 about half the rocky, desert and icy planets have an **airfield**
+among their targets: a raised strip with three sheds and a control tower. Every
+dart, strafer and grazer on that planet comes off its strip, out of a reserve of
+ten ships in sector 4 and one more each sector up to twenty, and the lamps over
+its sheds show how many it has left. Hit it or come close and it sends up two
+groups at once. Its own guns, flak batteries and pop-up guns, stand along the
+strip and cannot fire through its sheds: come in low from behind them, or shoot
+the guns off first. Destroy it early and the rest are lost with it, or leave it until
+it runs dry: it is a target either way.
+
 From sector 5 a planet may be a **city**: paved plains cut by avenues, blocks of
 towers, slab blocks, raked blades, gates and towers on legs you can fly under,
 low halls and civic domes with lit windows, open plazas, and
@@ -492,7 +502,7 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
 
 Debug keys, in flight (hold `Tab` for those written `Tab+`): `I` invincible, `Tab+1` / `Tab+2` / `Tab+3` spawn a dart
 pack / strafer / rammer ahead, `Tab+4` to `Tab+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+Down` a pair of grazers, `Tab+Up` a warden, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` / `Tab+S` a
+missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+Down` a pair of grazers, `Tab+Up` a warden, `Tab+Left` a surface with an airfield, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` / `Tab+S` a
 carrier / a dreadnought / a leviathan / an ovarch / a Storm Fort / a Ghost, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card that is no incursion), `Tab+N` rebuild this sector as the next
