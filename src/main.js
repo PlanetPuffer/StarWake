@@ -112,7 +112,7 @@ const TELL = { least: 0.5 }; // a creature's warning, at least this
 const FULL = { least: 1 }; // at full however far, from its side: a big attack's warning, a capital breaking up or jumping away
 const SPAWN_AHEAD = 150;
 const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far beyond it
-const BOSS_AHEAD_DEBUG = 350;
+const BOSS_AHEAD_DEBUG = 350, GATE_AHEAD_DEBUG = 1500; // the Gate is over a thousand across
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 const PIECE_BLAST = 2; // the blast an engine or a gun goes with, less than any ship's own (audio.explosion)
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
@@ -1555,9 +1555,16 @@ function callCruiserAhead() {
 function spawnBossAhead(role) {
   const p = sim.player;
   if (!p.alive) return;
-  const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(BOSS_AHEAD_DEBUG).add(p.flight.position);
+  const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(role === 'greatgate' ? GATE_AHEAD_DEBUG : BOSS_AHEAD_DEBUG).add(p.flight.position);
   if (sim.spawnBoss(at, role)) return;
   hud.debug(sim.terrain ? 'BOSSES STAY IN SPACE' : sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${sim.fieldMax}`);
+}
+
+/** Debug: the Gate ahead; with one here already, its hull worn to its next stage's mark. */
+function gateAhead() {
+  const { boss } = sim;
+  if (boss?.role !== 'greatgate') { spawnBossAhead('greatgate'); return; }
+  if (boss.ai.change === null && boss.arrival === 0) sim.wearGate(boss.phase + 1);
 }
 
 /**
@@ -1879,6 +1886,7 @@ const DEBUG_COMMANDS = {
   invincible: debugInvincible,
   spawn: spawnAhead,
   boss: spawnBossAhead,
+  gate: gateAhead,
   rider: riderAhead,
   wake: wakeAhead,
   reaver: reaverAhead,

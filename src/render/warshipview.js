@@ -66,7 +66,8 @@ const range = ([lo, hi]) => lo + Math.random() * (hi - lo);
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _way = new THREE.Vector3();
 
 /** What a part's place on a warship answers to, as a drawn ship does: it draws nothing of its own. */
-const PLACE = Object.freeze({ setEngines() {}, setGlow() {}, setPivot() {}, setPivotGlow() {}, setBrace() {}, setHeat() {}, setCloak() {}, dispose() {} });
+/** What is asked of anything drawn whole. */
+export const PLACE = Object.freeze({ setEngines() {}, setGlow() {}, setPivot() {}, setPivotGlow() {}, setBrace() {}, setHeat() {}, setCloak() {}, dispose() {} });
 /** The place of a warship's part, for a shield's flash or a gun's to sit on. */
 export function warshipPart() {
   const pose = new THREE.Object3D();

@@ -121,7 +121,7 @@ export function losePart(boss, part) {
   gap.state = first && !boss.ai.husk && p.root ? 'gap' : 'gone';
   gap.shut = gap.held = 0;
   boss.ai.moved = true;
-  return first ? TEARS[p.role] : 0;
+  return first && !boss.ai.husk ? TEARS[p.role] : 0; // (what dies with its ring is torn off nothing)
 }
 /** The middle of gap `n` of it, in the world, into `out`. */
 export function gapAt(boss, n, out) {
@@ -148,14 +148,15 @@ const mark = (boss, phases) => phases[(boss.phase ?? 1) - 1].at * boss.dmg.hullM
 /** Its ring dead where it is: a thing of its own, which nothing hurts. */
 function letGoRing(boss, io) {
   const g = boss.ai, f = boss.flight;
-  for (const part of [...boss.parts]) if (part.alive && RING.has(part.role)) io.fell(part);
+  const bare = g.gaps.map((gap) => gap.state !== 'whole'); // what was off it already: the rest lies dead on its arcs
   for (const p of PARTS) if (RING.has(p.role)) g.gaps[p.n].state = 'gone';
   const hull = hullFor(RINGED);
   g.husk = {
-    id: io.newId(), role: 'husk of the gate', side: boss.side, alive: true, friendly: false, arrival: 0, radius: boss.radius, plan: { radius: boss.radius }, hull, dmg: null, mount: null,
+    id: io.newId(), role: 'husk of the gate', side: boss.side, alive: true, friendly: false, arrival: 0, radius: boss.radius, plan: { radius: boss.radius }, hull, dmg: null, mount: null, bare,
     flight: { position: f.position.clone(), velocity: f.velocity.clone().setLength(GATE.drift), quaternion: f.quaternion.clone() },
   };
   boss.hull = hullFor(OWN);
+  for (const part of [...boss.parts]) if (part.alive && RING.has(part.role)) io.fell(part); // (it tears nothing off the hull: see losePart)
 }
 
 /** Its body a step on: its change from one stage to the next, its wheels, its gaps and its hull, which mend. `phases`: BOSS_PHASES' of it. */

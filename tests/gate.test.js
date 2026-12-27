@@ -75,7 +75,7 @@ test('any hit counts on its hull, in every stage: half of one on a part', () => 
   const { sim, boss } = gateFight();
   pass(sim, 0.1);
   for (let stage = 1; stage <= 5; stage++) {
-    if (stage > 1) { bring(sim, boss, stage); still(boss); }
+    if (stage > 1) { bring(sim, boss, stage); still(boss); pass(sim, 0.1); }
     assert.ok(hit(sim, boss, ...lineTo(boss, boss)) > 0, `its hull, in stage ${stage}`);
     const part = boss.parts.find((p) => p.alive && !isShut(p) && p.role === (stage < 5 ? 'gatehorn' : 'gatepetal'));
     const was = part.dmg.hull, took = hit(sim, boss, ...lineTo(boss, part));
@@ -108,10 +108,11 @@ test('a part shot off leaves a gap, softer, that closes; the part comes back at 
   assert.equal(gap.state, 'gap');
   const soft = hit(sim, boss, at.clone().multiplyScalar(2.2), at), hard = hit(sim, boss, ...lineTo(boss, boss));
   near(soft / hard, GATE.soft, 0.02);
-  const shut = gap.shut;
-  pass(sim, GATE.held - 0.6);
+  hit(sim, boss, at.clone().multiplyScalar(2.2), at);
+  const { shut } = gap;
+  pass(sim, GATE.held - 1.5);
   assert.equal(gap.shut, shut, 'a hit holds it open');
-  pass(sim, GATE.closes + 1.5);
+  pass(sim, GATE.closes + GATE.held);
   assert.equal(gap.state, 'whole');
   const back = boss.parts[n];
   assert.notEqual(back, horn);
@@ -155,6 +156,7 @@ test('its ring dead, its arcs lie where they were and its heart goes on; they st
   const { sim, boss } = gateFight();
   bring(sim, boss, 5);
   const { husk } = boss.ai;
+  assert.ok(boss.dmg.hull / boss.dmg.hullMax > BOSS_PHASES.greatgate[4].at - 0.01, 'its ring takes none of its hull with it');
   assert.ok(husk && sim.solidHulls.includes(husk));
   for (const p of boss.parts) assert.equal(p.alive, ['gatepetal', 'gateeye', 'gateheart'].includes(p.role), p.role);
   assert.equal(isShut(partOn(boss, 'gateheart', 'heart')), false);

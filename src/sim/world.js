@@ -103,8 +103,9 @@ import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { bearsDown, jointsOpen, RAY, stepRay } from './devilfishattacks.js';
 import { RAY_TEARS, standRay } from './devilfishfight.js';
 import { flyRay } from './devilfishflight.js';
-import { gapTakes, layGate, losePart, stepGateBody } from './gatebody.js';
+import { GATE, gapTakes, layGate, losePart, stepGateBody } from './gatebody.js';
 import { flyGate } from './gateflight.js';
+import { lightFire } from './gatefight.js';
 import { startBurst, stepBurst, BURST } from './ovarch.js';
 import { GLOB, stepAcid } from './ovarchfight.js';
 import { CRYSTALS, RAM, boosting, breakOff as breakOffPrism, charging, ofPrism, rejoined, stepPrism, struckGlowing } from './prismfight.js';
@@ -1777,6 +1778,21 @@ export function createSim({
       if (sim.phase !== 'battle' || battle.over) return;
       const bar = battle.ours.cap.hullBar;
       bar.hp = Math.min(bar.hp, BROADSIDE_DAMAGE);
+    },
+    /** The Gate here worn to the mark of each stage up to `stage` (debug, shots, films and tests); `through`: with each change gone through at once. */
+    wearGate(stage, through = false) {
+      const { boss } = sim, phases = BOSS_PHASES.greatgate;
+      if (boss?.role !== 'greatgate') return;
+      for (let s = boss.phase + 1; s <= Math.min(stage, phases.length); s++) {
+        boss.dmg.hull = Math.min(boss.dmg.hull, phases[s - 1].at * boss.dmg.hullMax);
+        updatePhase(boss);
+        if (through) stepGateBody(boss, sim, GATE.change, phases, gateIo);
+      }
+      if (through) layGate(boss);
+    },
+    /** The Gate's fire `kind` (gateshapes.js FIRE) lit, `t` seconds on (shots, films): it is only seen, as what it does is not built. */
+    lightGate(kind, t = 0) {
+      if (sim.boss?.role === 'greatgate') lightFire(sim.boss, kind, t);
     },
     killAllEnemies() {
       raze((e) => !e.friendly);

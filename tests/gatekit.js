@@ -19,6 +19,7 @@ export function gateFight({ seed = 5, off = new Vector3(0, 0, -2000), flies = fa
 export function still(boss) {
   boss.flight.velocity.set(0, 0, 0);
   boss.flight.quaternion.identity();
+  boss.ai.wheels = 0;
   boss.ai.fly.hold = { way: new Vector3(0, 0, -1), face: new Vector3(0, 0, -1), pace: 0, spin: 0 };
 }
 /** You, held at `p` in its frame. */
@@ -30,8 +31,8 @@ export const pass = (sim, seconds, each = () => {}) => { for (let t = 0; t < sec
 /** Your shot of `damage` at it from `from` to `to`, both in its frame, flown out: how much of its hull it took. */
 export function hit(sim, boss, from, to, damage = 10) {
   const was = boss.dmg.hull, at = (p) => p.clone().applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
-  boss.dmg.staying.heat = 0;
-  boss.dmg.staying.spare = DEEP;
+  Object.assign(boss.dmg.staying, { heat: 0, spare: DEEP });
+  boss.ai.hitAt = sim.time; // it mends nothing while it flies
   shoot(sim, at(from), at(to), { damage, hold: sim.player.flight.position.clone() });
   return was - boss.dmg.hull;
 }
@@ -49,7 +50,7 @@ export const partOn = (boss, role, i) => boss.parts.find((p) => p.role === role 
 export function lineTo(boss, part) {
   const o = boss.flight.position, mid = part.flight.position.clone().sub(o), ways = [];
   for (let a = 0; a < 26; a++) { const y = 1 - (2 * a + 1) / 26, r = Math.sqrt(1 - y * y), q = a * 2.4; ways.push(new Vector3(r * Math.cos(q), y, r * Math.sin(q))); }
-  const first = (from, to) => [boss, ...boss.parts.filter((p) => p.alive && !isShut(p))].map((s) => [s, shipHit(s, from, to, 0.6, 1)]).filter(([, t]) => t !== null).sort((a, b) => a[1] - b[1])[0]?.[0];
+  const first = (from, to) => [boss, ...(boss.ai.husk ? [boss.ai.husk] : []), ...boss.parts.filter((p) => p.alive && !isShut(p))].map((s) => [s, shipHit(s, from, to, 0.6, 1)]).filter(([, t]) => t !== null).sort((a, b) => a[1] - b[1])[0]?.[0];
   const aims = part.hull ? part.hull.solids.map((s) => s.center.clone().applyQuaternion(part.flight.quaternion).add(part.flight.position).sub(o)) : [mid];
   for (const at of aims) for (const way of ways) {
     const from = at.clone().addScaledVector(way, 700);
