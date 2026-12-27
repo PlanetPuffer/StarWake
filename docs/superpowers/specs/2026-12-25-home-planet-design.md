@@ -937,7 +937,7 @@ Not built: the tower's two armours are bought and count, but are not drawn.
 
 The owner, 26 December: "Can we have D for hegemony and E for Compact? And have the stalker as a fourth vehicle"; "Can we have the flak gun
 also shoot ground as well?"; "The drop ships look kinda bad too. Can we enhance it?" The stalker and the dropships' own new models are builds of
-their own: the stalker is drawn (`shipkit/stalkers.js`) and does not come yet; the dropship has its new size and still its old model.
+their own: the stalkers are finished models that do not come yet (below); the dropship has its new size and still its old model.
 
 **Built.** Six models in the ship kit: the Hegemony's `shipkit/breakers.js` (tracks, a ram, big turrets), the Compact's `shipkit/lances.js` (they
 hover), their common parts in `vehicleparts.js`, all named in `vehicles.js`. Each is planned as big as it is drawn (`shipplan.js` `planVehicle`), its shots leave
@@ -952,8 +952,8 @@ Rulings:
   within 380. A shell every 1.2 s that hurts all within 14 of its burst: about 3 each at level I, 42 on what you have hit yourself (`damage` 8, then `GUNS.flak.fire` and `baseFire`). It is weaker against one tank than the field gun and worth something against three. It leaves
   as steeply as it must to pass over the wall, from the yard or the strip. Its barrels come down to 11 degrees under level, on a mount of its own
   (`planBaseFlak`): flak guns elsewhere, and the Bloom's spitters, are as they were. The flak battery and the missile battery stay for the air alone.
-- **An attack's dropship is 45 big** (`basefight.js` `DROPSHIP_RADIUS`; 21 to 23 on a Bloom pilot's ground, where `simtrace` finds nothing changed), and is hit on its hold, its
-  engines and its tail, not in a ball round it (`planAttackDropship`: a new model brings its own boxes and the length of its legs). Its hull is 2.1 times
+- **An attack's dropship is 45 big** (now `shipplan.js` `LANDER_RADIUS`: see "The dropships in the fight"; 21 to 23 on a Bloom pilot's ground, where `simtrace` finds nothing changed), and is hit on its hold, its
+  engines, not in a ball round it. Its hull is 2.1 times
   one of those, not 1.75: twice as big, it is hit more. The three landing grounds are level for its length (`baseplan.js` `topAt`); its three
   vehicles stand under it as it sets them down.
 - **Shot down, a vehicle lies where it was hit** (`fallen.js` `LIES`): the three largest pieces of its own hull, black, on the ground, burning and smoking for 26 s, so gone before
@@ -984,6 +984,56 @@ Rulings:
 - **Cost**: 4,840 to 6,718 triangles near, 2,128 to 2,902 far. `gpuframe` on High at the fight's fullest: 7.3 ms from over the strip, 8.5 from over the town (main 7.4, 8.6). Seen from
   the side away from the sun on the pale landing ground: 4 to 14% near black, L* 44 to 60, 14 to 21 off the ground's own tone (a convoy's floor is 15: the Compact's tank and
   siege gun are at it).
+
+### The dropships in the fight
+
+**Built.** An attack's dropships are `planLander` (`gen/shipplan.js`: radius 45, foot 17), worn and lit as big ships are, solid by their own hull, flying or landed; the older dropship is the Bloom
+pilot's landing force's alone. `sim/lander.js` is what one is in the fight: `ship.lander` holds how far it is open (`act`), its `cargo` and the parts shot `off` it.
+
+- **Landing** (`sim/dropships.js`, given a `stand`): `glide`, `settle`, `unload`, `shut`, `lift`. It comes in from any side its air is clear, as every dropship does, and turns over the last 6 s of its
+  glide and the first 4 of its descent to stand along the way its load will drive; opens over 1.5 s standing, and shuts when the last of them is clear, not after a set time: about 15 s on the ground for the Hegemony's (one behind another), 9.5 for the Compact's (abreast). The Bloom pilot's is as it was.
+- **The load** (`sim/vehicles.js`) drives out of it down its ramp, in turn, and does not fire till it is out.
+- **Parts** come off when the hits near one add up to its share of the hull (`HOLDS`: a gun 0.12, a fan 0.18, an engine 0.22, the jaw 0.3, the deck 0.4). A gun off is silent; the Hegemony's roof gun
+  does not fire low ahead over its open jaw. The Compact's deck shot off before its load is out takes the load with it, paid as if destroyed (`spill`), and the dropship lifts and fights on.
+  An engine or fan off slows it by a fifth (each) as it comes down, lifts and fights; coming down and lifting it hangs 0.16 rad low on that side, level on its legs (`limp`).
+- **Shot down** it breaks in its own three pieces (`cuts`), falls, and lies burning on the ground (`render/fallen.js`); its landing, and any wreck's fall to the ground, are heard.
+- **Why it turns**: at first each came in straight along its load's way, which is always from beyond the landing ground: out of reach of the base's guns and of whoever stays by the base (mean 505 to 1,062
+  off the pilot, against 398 to 698), and half as many were shot down before they landed. A good pilot in a stock ship then won 72 of 100 at sector 5 where the old dropship gave 91 (120 fights each). From any
+  side again: 90.6, shot down 4.6 (480 fights; the old one 91 and 5). How long the load is safe in the hold is worth nothing there that shows (76 with it out at once).
+- **A frigate sent at the base** kept 300 to 450 off what it was after, and its shells reach 300: most were never dropped. It now keeps 150 to 250 off (`FRIGATE_BOMBS`). At sector 5, with the old dropship,
+  that moved no figure (240 fights: 90 won of 100 for 89); the base with its two free guns alone at 12 is won about 4 times fewer in 100 for it (288 fights: 48 and 52).
+- **The Compact's hold is solid as it flies** (`solids.room`), empty or loaded, till its deck is off: every gun is laid on a ship's middle, and that was the open air between its hulls, so about one level
+  shot in eight went through it, and the load, drawn there, was never hit. That was what made the base with its two free guns alone so much harder at 12: against the Compact it was won 23 times in 100
+  for the old dropship's 54, against the Hegemony as often as ever (142 fights each). Now 48 of 100 in all, 49 on main (288 fights each).
+- **`DROPSHIP_FIRE` stays 0.6**: with the yard, school, Beacon and `ON_TOWER.alone` 6 the base alone, everything built, destroys 53% at sector 8 (96 fights; 49 at 0.7; the limit is 55), 35% at 12.
+
+| Won, with the usual base | 5 | 8 | 12 |
+|---|---|---|---|
+| Weak; average; good (32 fights each) | 97; 100; 100% | 94; 100; 100% | 97; 100; 100% |
+| Good, every stock ship with each first gun (264 fights; without the Starwake 240) | 89%; 88% | | |
+
+- **What a step costs**: whoever leaves the base, and the raiders after you, fly past the 1,440 out the ground was kept to, where each height was worked out anew, up to 300 a step: it is now kept, as it is asked for, to
+  2,400 (`baseground.js`; the arena ends at 2,000). `baseperf` holds the dearest of eight attacks to the limit it held one seed's to: how much is up as one fills is chance, and seed 3 no longer fills.
+- **What a dropship's end costs**: a loaded one shot down took one frame of 50 to 57 ms in the browser, its deck shot off 26 to 30. A cut hull now costs a quarter of what it did (`cutMesh`: the corners by one matrix a
+  part), for every ship; the load is cut one vehicle a frame, and falls away by itself. Now 16 to 25 and 6 to 16.
+
+### The stalkers, the fourth vehicle: models only
+
+The owner, 26 December: "have the stalker as a fourth vehicle (use the current one for hegemony and make one for compact)"; of three drawings for the Compact's, "Let's do H
+for the stalker"; on how it passes the wall, "jet leap". It comes alone in a dropship; the guns can hit it in the air.
+
+**Built** (nothing spawns one yet): both in `shipkit/stalkers.js`, so `planVehicle(rng, 'compact', 'stalker')` plans one as it does a tank. Their legs are `shipkit/legs.js`: a foot that is
+down stays on its spot of ground whatever the speed, in a straight line. The leap is numbers, `shipkit/stalkerleap.js` `leapAt(rig, t, out, rise)`: 4.9 s from standing still 27 outside the wall to standing 27
+inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 18-high wall.
+
+- **Dials** beside the other vehicles': `walk` (units), `stride` (0 to 1, how high feet lift), `low` (units sunk; less than 0, risen), `tuck` (folded), `jet` (jets swung down). The body is drawn
+  where it stands: whoever walks it, or stands it folded, lowers it by `sunk(rig, state)` for its feet to be on the ground, and adds `dips` to `low` for the bob of its walk;
+  `leapAt`'s `up` has that taken off already. The view's `walkOn` (`actors.js`) counts every unit its mesh moves as walked: a stalker's `walk` must leave out its leap and its bob.
+- **The Hegemony's** is the one there was, its turret raised 0.6 and its hips 0.25 further out, so its guns go round over its knees.
+- **The Compact's** is drawing H, with the light gun every tank has added on a bridge over its breech, and its two jets lying back along its flanks till it leaps.
+- **Folded for the dropship**: the Hegemony's 11.8 wide, 11.4 high, 15.8 long in a hold 17.2 by 12.6 by 54; the Compact's 12.1 by 12.6 by 21.8 on a deck 38.2 by 25 with 14.8 over it.
+- **No leg or gun is shot off**, as no other vehicle's is. Shot down, it lies burnt as they do.
+- **Cost**: 6,546 and 7,822 triangles near, 2,856 and 3,414 far (their tanks 6,444 and 4,840 near, 2,190 and 2,128 far); one comes alone.
 
 ### The top wider: more room for the ground battle
 

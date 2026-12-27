@@ -23,7 +23,7 @@ The trial, its pictures and prices were drawn on the branch `planets-life` (`doc
 | # | Build | State |
 |---|---|---|
 | 1 | The ground moves; herds and flocks on every planet, the alien giants and bells among them; the high trails | **Built** (below) |
-| 2 | The ocean: surf, whales, villages, boats, palms, your wake | to build |
+| 2 | The ocean: surf, whales, villages, boats, palms, your wake | **Built** (below) |
 | 3 | The rest: waterfalls, snow off the peaks and villages (rocky, desert, ice); the beast in the sand, dust devils, geysers, the aurora; the alien cups, the lava's fountains and lake beasts, the city's liners | to build |
 
 A new part is a function on the list `PARTS` in `src/render/planetlife/index.js` that gives `{ object, update(dt, ship, steps), dispose() }`; it touches no other.
@@ -64,3 +64,35 @@ The high trails are a third fainter than the trial's and their heads do not shin
 lava 6.0, 6.1; ocean 7.3, 7.6; city 7.5, 7.8; alien 6.3, 6.7. One to five draws more. Low is level, with the same draws. The processor walks it all in about 0.1 ms a frame.
 
 **How many are met.** Of the homes in reach, 1.1 to 1.4 herds are shown on the average (0.6 on the lava, 2.4 giants) and 1.6 flocks: long stretches are empty, as asked.
+
+## Built: the ocean (build 2)
+
+Surf round every island, clear shallows and white horses (`water.js`, `shore.js`); whales (`whales.js`); villages on stilts and their boats (`seafolk.js`); palms (`palms.js`); your wake
+(`shore.js`). All of it on the ocean alone: a river on another planet is water too, and has none.
+
+**Where things may be.** `afloat` (`land.js`) is the rule of the sea: so much water under a thing and all round it, and nothing solid, no target's ground and nothing kept clear within its reach.
+
+- **A whale's whole way is looked along before it comes,** every 8 of it and 15 to either side, 23 for a group: 32 of water for a leap, 17 for a group that lies there. Its way keeps 160 from
+  a target's ground, out of the villages and the boats' rounds, and 160 from a waterspout. Where no such way is found in three tries none comes, and it tries again 0.4 s later. None comes within 220 of a flying foe.
+- **A village** has water 1.6 to 13 deep under every house, the bed under one falling 6.5 at most, and every length of walk over water. It is 170 from a target's ground. Where four houses cannot be had so, there is none.
+- **A boat** sails one round for good, all of it 5 deep and 9 clear either side. A wreck that comes down in it later is looked for every two seconds, and the boat is gone while it lies there.
+- **A palm** stands 2.5 to 26 over the sea, on ground gentler than about 33 degrees, clear of all that is solid.
+
+The tests walk the whales, the boats, the houses and the palms that are shown, on the game's own planets and on seas strewn with rocks.
+
+| | Trial | Built |
+|---|---|---|
+| Whales | one, or three together, every 4 s or so; up to 12 at once | one, or two or three together, every 8 to 12 s; up to 6 at once |
+| A whale | 62 long, leaping 36 high | 22 to 27 long, leaping 8 to 11 high |
+| Villages | up to 5, of up to 14 houses, a hall 30 by 14 | 2 or 3 an ocean on the average (some have none), 2 shown at once, of 4 to 7 houses, a hall 11 by 8 |
+| Boats | up to 7 a village, 14 to 21 long | 2 a village at most, 8 to 9.5 long |
+| Palms | 15 to 27 high, 9 tries a square of 72 to 720 off | 8 to 13 high, 4 tries a square of 60 to 520 off: some dozens near you |
+| Your wake | 78 wide at its end | 60 wide, fainter |
+
+**Rulings.** Whales are not kept off by what grows in shallow water, for they are never in it. Houses are not re-looked at once laid, and a waterspout may wander through a village: the sim does not
+know of it, and to keep spouts away would change the fight. Lamps are a pale white and shine nearly three times as much with no sun as at noon. The trial's rows of lit places close to a rock were what the owner
+asked about: a village now keeps clear of every rock. White horses are drawn only from some way off; close by they looked like scraps of paper.
+
+**What it costs** (GPU milliseconds a frame on High, main, then this; best of 7 at a load of 8, the budget 12): the ocean 7.6, 7.7; low by a village with everything in sight (`gpuframe`'s new `shallows`) 7.5, 7.7.
+5 to 7 draws more. Low: 1.6, 1.6 and 1.7, 1.6, with the same draws. The processor: 0.02 ms a frame on the average. The sea's depth (300 by 300 points) is read three rows a frame, 0.4 ms, for the first hundred frames, and then
+the surf comes up over 1.5 s. A planet took 6 to 16 ms longer to load, of some 330, on a busy machine.

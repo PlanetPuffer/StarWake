@@ -14,7 +14,7 @@ test('the base alone, nobody firing: in five minutes everything built destroys a
     atLeast(all, (r) => r.fell, 1);
     atMost(all, (r) => r.seconds, 390);
   }
-  atMost(flown('away', BASES.small, [5], 2), (r) => r.early, 0.3);
+  atMost(flown('away', BASES.small, [5], 16), (r) => r.early, 0.3); // (what comes is drawn by the seed: two say nothing)
 });
 
 test('a weak pilot with the usual base wins (70 in 100 at sectors 5 and 8, 60 at 12), and a fight won costs him one and a half to three things, fewer than skipping it', () => {

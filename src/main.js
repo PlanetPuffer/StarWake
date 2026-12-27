@@ -113,6 +113,7 @@ const PIECE_BLAST = 2; // the blast an engine or a gun goes with, less than any 
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
 const OPEN_GUNS = 0.3; // how much further levelled your guns sound with a Switchblade's wings open
+const LANDS = 5, CRASHES = 0.7; // how big a blast is heard as a dropship sets down over your base, and, of a wreck's size, as one falls to the ground
 const LOCK_SHAKE = { time: 0.16, amount: 0.5 }; // s, and of a full shake: the view as those wings lock
 const CREAK_EVERY = 0.13; // seconds between the creaks of a Grafter's tendril while it pulls
 const SKY_UP = new Vector3(0, 1, 0);
@@ -627,6 +628,8 @@ function route(ev, cleared, arrivals) {
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
     case 'dropship': audio.dropship(); break;
+    case 'dropshipDown': audio.explosion(LANDS, heard(ev.pos, { level: 0.6 })); break;
+    case 'landerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
     case 'gustTell': audio.gustTell(tellSeconds(ev)); break; // the wind, all round you
@@ -744,6 +747,8 @@ function frame(dt, alpha, interval = null) {
   if (mode === 'route') routeScreen.update(dt);
   const cleared = events.some((e) => e.type === 'waveClear'), arrivals = hearArrivals(events, sim);
   for (const ev of events) route(ev, cleared, arrivals);
+  for (const { pos, size } of view.struck) audio.explosion(size * CRASHES, heard(pos)); // a wreck comes down on the ground
+  view.struck.length = 0; // each heard once, though a frame draws no wreck
   runTimers();
   const p = sim.player;
   const boosting = p.alive && p.flight.boosting;
@@ -1564,14 +1569,15 @@ function debugWalker() {
  * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
  * yours; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
  */
-function debugBaseFight(how = 'fight') {
+function debugBaseFight(how = 'fight', who = null) {
   if (!sim.player.alive || !base) return;
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
-  const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = run.side === 'compact' ? 'hegemony' : 'compact';
+  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, sim, 'surface');
+  const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   visit = null;
   base.show(state);
   base.settle(FIGHT_START);
-  show(createSim({ tuning, ...runShip(run), ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state } } }), null, base);
+  const own = runShip(run);
+  show(createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state } } }), null, base);
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }
@@ -2136,8 +2142,8 @@ window.starwake = {
     frame(0, 1);
     return true;
   },
-  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES. */
-  attackBase(how) { debugBaseFight(how); return Boolean(sim.baseFight); },
+  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`. */
+  attackBase(how, by) { debugBaseFight(how, by); return Boolean(sim.baseFight); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
   anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 } }; return Boolean(run.base); },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */

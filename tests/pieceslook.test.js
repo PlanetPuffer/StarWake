@@ -141,9 +141,9 @@ test('one a rider fuses is grown over with what it had lost still gone', () => {
   assert.ok(it.ship.fusion && !rider.alive, `fused: ${rider.latch?.host.role}, ${rider.ai.riding}`);
   const mesh = it.actors.meshOf(it.ship);
   assert.notEqual(mesh, first, 'drawn anew');
-  const { onPart, paintOf } = hullOf(mesh).userData, on = onPart('engine'), other = onPart('engine-left'), n = hullOf(mesh).geometry.attributes.position.count / 3, c = new THREE.Color();
+  const { geometry, userData: { paintOf } } = hullOf(mesh), on = mesh.userData.piece(['engine']), other = mesh.userData.piece(['engine-left']), n = geometry.attributes.position.count / 3, c = new THREE.Color();
   let gone = 0, stands = 0;
-  for (let t = 0; t < n; t++) if (paintOf(t, c)) { gone += Number(on(t)); stands += Number(other(t)); }
+  for (let t = 0; t < n; t++) if (paintOf(t, c)) { gone += Number(on(geometry, t)); stands += Number(other(geometry, t)); }
   assert.equal(gone, 0);
   assert.ok(stands > 0);
 });
