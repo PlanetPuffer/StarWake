@@ -128,6 +128,9 @@ test('lost: the lanes light two seconds before a shell leaves, the other answers
   for (let i = 0; i < 14 / DT && sim.phase !== 'gate'; i++) { sim.step(DT, controls(sim)); for (const e of sim.drainEvents()) heard.push({ ...e, t: sim.time - t0 }); }
   const fired = typed(heard, 'broadside');
   assert.deepEqual(fired.slice(0, 2).map((e) => e.id), [b.id, a.id]);
+  const cried = typed(heard, 'callout').filter((e) => /^They fired/.test(e.text));
+  assert.deepEqual(cried.map((e) => e.side), [a.side, b.side], 'the ship fired at first');
+  assert.ok(cried[0].t >= LANE_TIME - 2 * DT, 'and not before');
   assert.ok(fired[0].t >= LANE_TIME - 2 * DT && fired[1].t >= ANSWERS + LANE_TIME - 2 * DT);
   assert.equal(sim.phase, 'gate');
   assert.ok(sim.player.alive);
@@ -180,6 +183,15 @@ test('a frigate\'s missiles follow the ship it was sent at, and let through they
     assert.ok(hits.length >= 4, `seed ${seed}: ${hits.length} hits`);
     assert.ok(hits.reduce((a, b) => a + b, 0) > 0.3, `seed ${seed}: ${hits}`);
   }
+});
+
+test('with the field full, the frigate is the next one in', () => {
+  const sim = standoffSim({ number: 20, side: null }), calm = (s) => { for (const c of s.capitals) c.anger = 0; }, frigate = () => sim.enemies.some((e) => e.role === 'frigate');
+  fly(sim, (s) => (calm(s), s.mission.elapsed > 118));
+  assert.equal(frigate(), false, 'full');
+  for (const e of sim.enemies.filter((x) => x.attacker).slice(0, 1)) e.alive = false;
+  fly(sim, (s) => (calm(s), frigate()), { seconds: 5 });
+  assert.ok(frigate());
 });
 
 test('a hit angers by who fired it as well as by its damage: a gunboat less than a dart, a frigate three times as much', () => {
@@ -244,6 +256,8 @@ test('its card brings only the mates still fit: one shot down in the sector just
   const mates = matesAt('compact', 'regular', 3), run = { ...createRun(12, [], 'wayfarer', 'compact', {}, 0, [], mates), sector: 4, route: Array(3).fill(0) };
   const wing = (log) => offerStory(routeCards(run), { run, k: 5, voyage: { heard: 12, done: 2, rank: 6 }, out: 3, mates: fitMates(run, log).length }).find((c) => c.mix.kind === 'standoff').mix.wing;
   assert.deepEqual([wing({}), wing({ [mates[0].id]: { downed: true } })], [3, 2]);
+  // The route's own cards say so too, once the chapter is in the game.
+  if (CHAPTERS_OUT >= 3) assert.equal(routeCards(run, undefined, { [mates[0].id]: { downed: true } }, run.home, { heard: 12, done: 2, rank: 6 }).find((c) => c.mix.kind === 'standoff').mix.wing, 2);
 });
 
 test('your squadron flies it with you, all of them named, and brings bigger strikes', () => {

@@ -163,13 +163,13 @@ CHAPTERS_OUT); Tab + O reaches the sector after the living hull. Its numbers wer
   back to its ship. *(Ruling: a rogue turns on you for 4 s in every 8 at most, whoever hits it. No rule is for one ship.)*
 - **The frigate's missiles never followed anything** (the review found it): the great guns the rogues are sent at had no number of their
   own, so a missile lost them at once and hit only by luck. They follow now, and everything was measured again. *(Ruling: with
-  that, a missile counts three times over, not six, a gunboat's shot six tenths, and it all goes over a longer temper that cools at
-  half the speed. Of the 360 rules of anger tried on the same fights, these came nearest to what was asked.)*
+  that, a missile counts three times over where step 1 had six, a gunboat's shot six tenths for a half, over a temper of 1,650 for
+  1,150, which cools at half step 1's speed. Of the 360 rules of anger tried on the same fights, these came nearest to what was asked.)*
 - **By sector**: a whole dart more a strike at sectors 8 and 11 took a weak pilot from 6 wins of 20 to 3. It now grows a little each sector.
 - **With a squadron**: a mate shoots rogues down as you do, so each brings 15% more of the strikes over what a mate adds anywhere
   else. The frigate still comes alone.
-- **Room for 15 rogues at once** alone and 19 with a squadron (13 and 14 before): with less, a pilot who did nothing filled the field and was spared the rest.
-  With it full the frigate is the next one in.
+- **Room for 15 rogues at once** alone and 19 with a squadron (13 and 14 before): with less, a pilot who did nothing filled the field
+  with less harm to the ships. When it is full the frigate is the next one in.
 - **From the review, besides**: your own navy's officer speaks first as you arrive, and to anyone else both speak at once; "They fired!" comes
   with the first shells, from the ship they are fired at; every gun glows, however it is turned; the card counts no mate shot down in the
   sector before; gunboats and frigate are built in the jump. *(Ruling: neither ship takes you aboard, your own navy's either.)*
