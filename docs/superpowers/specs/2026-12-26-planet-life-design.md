@@ -149,7 +149,7 @@ The cups (`cups.js`), the fountains and the plated beast of the lava lakes (`lav
   lakes alone, and never glows past the bloom's threshold.**
 - **The plated beast** has shields along its back, a horned head and a heavy tail. Its whole way is looked along first, as the whales' is: lava 1.5 deep under it, 13 to either side, all along, no rock, no fountain, 150 from a target's
   ground, 220 from a flying foe. The lake hides all that is under its face, so it comes from there and goes back there.
-- **Liners and airships** go round for good, each on its own closed round over the avenues, so that none is ever seen to come or go. A round is looked along whole first: 5 clear all round the ship of every building and dome,
+- *(Since 27 December 2026 the sim's traffic, to be shot down and on Low too: "Built: traffic you can shoot down" in `2026-12-07-city-look-design.md`.)* **Liners and airships** go round for good, each on its own closed round over the avenues, so that none is ever seen to come or go. A round is looked along whole first: 5 clear all round the ship of every building and dome,
   and 60 from a target's ground. They are white, blunt and slow, with their cargo on deck, and nothing on them is red.
 - **Banners** fly on the roofs of buildings 38 to 100 high (higher ones carry masts of their own), on a round one off its middle, where its lit board stands.
 

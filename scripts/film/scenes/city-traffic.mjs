@@ -59,8 +59,14 @@ export const SCENES = (options) => {
   let watched, stand, foe;
   const busy = {
     words: 'Over a city: hundreds of craft, going about their business', seconds: 6, seat: true, hud: false,
-    set() { city(seed); const m = mark('hauler', { far: 120, up: 22, off: 14, near: 220 }); stand = m.from; const { way } = where(m.c); watched = (t) => stand.clone().addScaledVector(way, 34 * t); run(0.1); },
-    fly(u) { quiet(); ride(watched, u * 6); }, eye: () => tail(15, 5), at: () => ahead(80),
+    set() { // close behind a hauler and a little over it, where the most others are
+      city(seed);
+      const { c } = mark('hauler', { far: 34, up: 9, off: 5, near: 170 }), { way } = where(c);
+      stand = where(c).at.addScaledVector(way, -34).add(v(0, 9, 0));
+      watched = (t) => stand.clone().addScaledVector(way, (c.speed + 5) * t);
+      run(0.1);
+    },
+    fly(u) { quiet(); ride(watched, u * 6); }, eye: () => tail(13, 4), at: () => ahead(60),
   };
   const fall = (words, kind, { seconds, far, up, hurt, turn = 0.9 }) => ({
     words, seconds, hud: false,
@@ -93,19 +99,35 @@ export const SCENES = (options) => {
   });
   return {
     busy,
-    car: hunt('Your guns hit any of them: a car comes apart, and what is left of it falls to the street', 'car', { seconds: 6, seed, far: 95, up: 12, off: 5 }),
+    car: hunt('Your guns hit any of them: a car comes apart, and what is left of it falls to the street', 'car', { seconds: 6, seed, far: 64, up: 8, off: 3 }),
     liner: fall('A freight liner takes more: it smokes, noses over, breaks in two and comes down on the city', 'liner', { seconds: 11, far: 95, up: 22, hurt: 14 }),
-    missile: hunt('A missile into a lane takes what is by it, and the rest shy away', 'car', {
-      seconds: 8, seed, far: 130, up: 16, off: 6, wait: 99,
-      after(c, t) { steer(where(c, sim.time + 0.55).at, 0.4); if (t > 1 && t < 1.1 && c.gone === Infinity) { const from = f.position.clone().add(v(0, -2, 0)), to = where(c, sim.time + 0.75).at; sim.ordnance.spawn({ kind: 'missile', pos: from, vel: to.sub(from).setLength(180), damage: 60, life: 4, turnRate: 0, target: null, owner: 'player', source: sim.player.id }); } },
-    }),
+    missile: {
+      words: 'A missile into a lane takes what is by it, and the rest shy away', seconds: 7, hud: false,
+      set() { // from beside the lane where the most of them are together
+        city(seed);
+        const { c, from } = mark('hauler', { far: -26, up: 9, off: 40, soon: 1.6, near: 60 });
+        watched = c; stand = from; foe = null;
+        f.position.set(0, 900, 0);
+      },
+      fly(u) {
+        quiet(); f.position.copy(stand).add(v(0, 30, 0)); f.velocity.set(0, 0, 0); sw.input.fire = false;
+        if (u * 7 < 0.9 || foe) return;
+        const { at, way } = where(watched, sim.time + 0.7), out = at.clone().addScaledVector(way, -120).add(v(0, 26, 0));
+        foe = sim.ordnance.spawn({ kind: 'missile', pos: out, vel: at.clone().sub(out).divideScalar(0.7), damage: 60, life: 4, turnRate: 0, target: null, owner: 'player', source: sim.player.id });
+        where(watched);
+      },
+      eye: () => stand,
+      at: () => { const c = watched; return where(c, Math.min(sim.time, c.gone)).at; },
+    },
     airship: fall('An airship', 'airship', { seconds: 9, far: 75, up: 14, hurt: 12, turn: 2.4 }),
     fight: {
       words: 'And in a fight: nothing takes them for a target', seconds: 11, seat: true,
       set() {
         inShip('interceptor'); planet('city', { sectorSeed: seed });
-        for (let k = 0; k < 1200 && !(foe = sim.enemies.find((e) => e.alive && !e.grounded && e.flight.position.length() < 900 && !e.arrival)); k++) sw.advance(0.1);
-        if (!foe) throw new Error('nobody came to fight');
+        // Held low over the busiest avenue till they come down to you.
+        const { from } = mark('hauler', { far: 30, up: 45, off: 0, near: 200 }), low = (e) => e.alive && !e.grounded && !(e.arrival > 0) && e.flight.position.y < from.y + 60 && e.flight.position.distanceTo(from) < 420;
+        for (let k = 0; k < 1800 && !(foe = sim.enemies.find(low)); k++) { f.position.copy(from); f.velocity.set(0, 0, 0); sw.advance(0.1); }
+        if (!foe) throw new Error('nobody came down to fight');
         const way = foe.flight.velocity.clone().setY(0).normalize();
         f.position.copy(foe.flight.position).addScaledVector(way, -150).add(v(0, 15, 0));
         f.position.y = Math.max(f.position.y, top(f.position.x, f.position.z) + 25);

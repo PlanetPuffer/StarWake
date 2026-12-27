@@ -285,13 +285,13 @@ export function createCityTraffic(sim, { emit, ram }) {
       return false;
     },
     /**
-     * Ordnance `o`'s step. Where it goes off, or null: on a craft that still stands, and, with nothing it flies at, on the first it meets.
-     * One on its way to an enemy goes on through what it breaks.
+     * Ordnance `o`'s step. Where it goes off, or null: on a craft that still stands, or, a missile with nothing it
+     * flies at, on the first it meets. One on its way to an enemy, or a shell to where it was laid, goes on through what it breaks.
      */
     takeShot(o) {
       for (const { craft, t } of crossed(o.prev, o.pos, 1)) {
         const at = between(o.prev, o.pos, t), stands = harm(craft, o.damage, o.owner, at);
-        if (stands || o.target === null) return { ...at };
+        if (stands || (o.kind === 'missile' && o.target === null)) return { ...at };
       }
       return null;
     },
