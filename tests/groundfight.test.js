@@ -11,7 +11,7 @@ import { baseSim } from './basefightkit.js';
 import { DT } from './simkit.js';
 
 test('the vehicles know nothing of your base', () => {
-  for (const file of ['vehicles.js', 'spotted.js']) assert.deepEqual([...readFileSync(new URL(`../src/sim/${file}`, import.meta.url), 'utf8').matchAll(/from '(.*base.*)'/g)].map(([, from]) => from), [], file);
+  for (const file of ['vehicles.js', 'stalkers.js', 'spotted.js']) assert.deepEqual([...readFileSync(new URL(`../src/sim/${file}`, import.meta.url), 'utf8').matchAll(/from '(.*base.*)'/g)].map(([, from]) => from), [], file);
 });
 
 test('over your base it is the fight there that runs the ground fight, and elsewhere nobody does', () => {
@@ -26,14 +26,16 @@ function plain() {
   return createSim(sectorOptions(run, { biome: 'desert' }));
 }
 
-test('on open ground a squad drives the lanes it is given, stops where something closes them, and shoots at what it is told to', () => {
-  const sim = plain(), looks = createRng(3), shots = [], reached = new Set();
-  const stand = (z) => sim.spawnGround('popup', 0, z, 1, { objective: false, side: 'compact' });
-  const goal = stand(-260), door = stand(-120), shot = (kind) => (ship, from, at) => shots.push({ kind, ship, near: [goal, door].find((e) => (kind === 'lob' ? at.distanceTo(e.flight.position) < 1 : e.flight.position.clone().sub(from).normalize().dot(at) > 0.999)) });
-  const way = { from: 'road', points: [[0, 0], [0, -120], [0, -240]], breach: 1 };
-  const lane = (_, kind, i) => { // straight on beside each other, a point every 6; a siege gun stays 60 short of the door
-    const points = Array.from({ length: 41 }, (_, n) => ({ x: kind === 'tank' ? 16 * i - 8 : -24, z: -6 * n })), left = leftOf(points);
-    return { way, points, breach: 20, hold: 10, left, rank: left };
+/**
+ * A squad's field on `sim`'s ground, `ways` over it (each `{ points, breach, x }`, its lanes straight on beside `x`, a point every 6, a siege gun's place 60 short of the door),
+ * `goal` what they are for: `{ field, shots, reached, drive(seconds), at() (where each is) }`.
+ */
+function fieldOn(sim, ways, { goal, closes }) {
+  const looks = createRng(3), shots = [], reached = new Set(), marks = [{ e: goal, kind: 'post' }];
+  const shot = (kind) => (ship, from, at) => shots.push({ kind, ship, from: from.clone(), at: at.clone() });
+  const lane = (w, kind, i) => {
+    const points = Array.from({ length: 41 }, (_, n) => ({ x: ways[w].x + (kind === 'tank' ? 16 * i - 8 : -24), z: -6 * n })), left = leftOf(points);
+    return { way: ways[w], points, breach: 20, hold: 10, left, rank: left };
   };
   const field = createVehicles({
     sim, emit() {}, spent() {}, clear: () => true, drawn: (kind) => ({ plan: planVehicle(looks, 'hegemony', kind), paint: null }),
@@ -41,20 +43,41 @@ test('on open ground a squad drives the lanes it is given, stops where something
     arms: { lead: (from, mark, st, out) => out.copy(mark.flight.position).sub(from).normalize(), shell: shot('shell'), light() {}, flak() {}, lob: shot('lob') },
   }, {
     rng: createRng(1), ground: {
-      ways: [way], lane, closes: () => (door.alive ? door : null), marks: [{ e: door, kind: 'door' }, { e: goal, kind: 'post' }], jobOf: () => ['post'], atGoal: ['post'], reached: (ship) => reached.add(ship),
+      ways, lane, closes, marks, route: (ax, az, bx, bz) => [{ x: ax, z: az }, { x: bx, z: bz }], tall: () => false, jobOf: () => ['post'], atGoal: ['post'], reached: (ship) => reached.add(ship),
     },
   });
-  const drive = (seconds) => { for (let i = 0; i < seconds / DT; i++) { field.step(DT); sim.time += DT; } }, { list } = field, z = () => list.map((v) => Math.round(v.ship.flight.position.z));
+  const drive = (seconds) => { for (let i = 0; i < seconds / DT; i++) { field.step(DT); sim.time += DT; } };
+  return { field, shots, reached, drive, at: () => field.list.map((v) => [v.ship.flight.position.x, v.ship.flight.position.z].map(Math.round)) };
+}
+const stand = (sim, x, z) => sim.spawnGround('popup', x, z, 1, { objective: false, side: 'compact' });
+const at = (shot, e) => (shot.kind === 'lob' ? shot.at.distanceTo(e.flight.position) < 1 : e.flight.position.clone().sub(shot.from).normalize().dot(shot.at) > 0.999);
+
+test('on open ground a squad drives the lanes it is given, stops where something closes them, and shoots at what it is told to', () => {
+  const sim = plain(), goal = stand(sim, 0, -260), door = stand(sim, 0, -120), way = { from: 'road', x: 0, points: [[0, 0], [0, -120], [0, -240]], breach: 1 };
+  const { field, shots, reached, drive, at: where } = fieldOn(sim, [way], { goal, closes: () => (door.alive ? door : null) });
   field.setDown('road', { x: 0, z: 0 });
-  assert.deepEqual(list.map((v) => [v.kind, v.ship.dmg.hull > 0]), [['tank', true], ['tank', true], ['siegegun', true]]);
+  assert.deepEqual(field.list.map((v) => v.kind), ['tank', 'tank', 'siegegun']);
   drive(40);
-  assert.deepEqual([z()[0] > -120 && z()[0] < -90, z()[1] > -120 && z()[1] < -66, z()[2] >= -60], [true, true, true], `they stop at the door, and the siege gun where its lane says: ${z()}`);
-  assert.ok(shots.some((s) => s.kind === 'shell') && shots.filter((s) => s.kind === 'shell').every((s) => s.near === door), 'the tanks fire at what shuts them out');
-  assert.ok(shots.some((s) => s.kind === 'lob') && shots.filter((s) => s.kind === 'lob').every((s) => s.near === goal), 'the siege gun at what its squad is for');
+  const z = where().map(([, q]) => q);
+  assert.deepEqual([z[0] > -120 && z[0] < -90, z[1] > -120 && z[1] < -66, z[2] >= -60], [true, true, true], `they stop at the door, and the siege gun where its lane says: ${z}`);
+  const of = (kind) => shots.filter((s) => s.kind === kind);
+  assert.ok(of('shell').length > 0 && of('shell').every((s) => at(s, door)), 'the tanks fire at what shuts them out');
+  assert.ok(of('lob').length > 0 && of('lob').every((s) => at(s, goal)), 'the siege gun at what its squad is for');
   door.alive = false;
   shots.length = 0;
   drive(40);
-  assert.deepEqual([z()[0], z()[1]], [-240, -240], 'on to the end of their lanes');
-  assert.deepEqual([...reached], [list[0].ship, list[1].ship]);
-  assert.ok(shots.every((s) => s.near === goal));
+  assert.deepEqual(where().slice(0, 2), [[-8, -240], [8, -240]], 'on to the end of their lanes');
+  assert.deepEqual([...reached], field.list.slice(0, 2).map((v) => v.ship));
+  assert.ok(shots.length > 0 && shots.every((s) => at(s, goal)));
+});
+
+test('and turns to another way in that opens nearer, by the route it is given', () => {
+  const sim = plain(), goal = stand(sim, 60, -260), doors = [stand(sim, 0, -120), stand(sim, 100, -120)];
+  const ways = [{ from: 'road', x: 0, points: [[0, 0], [0, -120], [0, -240]], breach: 1 }, { from: 'road', x: 60, points: [[0, 0], [60, -60], [60, -120], [60, -240]], breach: 2 }];
+  const { field, drive, at: where } = fieldOn(sim, ways, { goal, closes: (way) => { const door = doors[ways.indexOf(way)]; return door.alive ? door : null; } });
+  field.setDown('road', { x: 0, z: 0 }, null, null, 0);
+  drive(2);
+  doors[1].alive = false;
+  drive(60);
+  assert.deepEqual(where().slice(0, 2), [[52, -240], [68, -240]]);
 });

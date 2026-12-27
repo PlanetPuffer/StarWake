@@ -77,15 +77,15 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
  * or the ground is between) }`, `rng` the fight's stream; `stalkers`: which loads, by their number, are one of those alone.
  * `ground`, what they fight on: `ways`, `[{ from (the landing ground's id), points: [[x, z]], breach }]`; `lane(w, kind, i)`, the lane a `kind` drives of way number `w`, `i` of its squad: `{ way, points: [{ x, z }], breach (the
  * place on it where something may close it), hold (…where one that stays outside stops), left (leftOf's), rank (the same along the way's middle: of two on lanes beside each other, who is ahead) }`; `closes(way)`, what stands
- * across the way now, or null; `marks`, `[{ e, kind }]`, all there is to shoot at, `kind` 'gun' for what may hit back; `jobOf(kind, n)`, the kinds of mark one of squad `n` makes for, in turn; `atGoal`, the same for one at the end of
+ * across the way now, or null; `route(ax, az, bx, bz)`, the corners of the open ground's way from a to b, or null; `tall(x, z)`, whether what stands there is too high for a stalker to fall past; `marks`, `[{ e, kind }]`, all there is to shoot at, `kind` 'gun' for what may hit back; `jobOf(kind, n)`, the kinds of mark one of squad `n` makes for, in turn; `atGoal`, the same for one at the end of
  * its lane, the first what stands there, seen through any smoke; `reached(ship)`: one fires from there.
  */
-export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, marks, jobOf, atGoal, reached }, rng, stalkers = new Set() }) {
+export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached }, rng, stalkers = new Set() }) {
   const list = [];
   let squads = 0;
   const ground = (x, z) => sim.terrain.surfaceAt(x, z);
   const whole = (lane) => closes(lane.way);
-  const walkers = createStalkers({ emit, ground, surface: (x, z) => (sim.terrain.air ?? sim.terrain).surfaceAt(x, z), list, spent, wallGone: (v) => !whole(v.lane), onward(v) { const { left, breach } = v.lane; v.next = left.findIndex((d) => d < left[breach] + LEAP.to - 1); } });
+  const walkers = createStalkers({ emit, ground, surface: (x, z) => (sim.terrain.air ?? sim.terrain).surfaceAt(x, z), tall, list, spent, wallGone: (v) => !whole(v.lane), onward(v) { const { left, breach } = v.lane; v.next = left.findIndex((d) => d < left[breach] + LEAP.to - 1); } });
 
   /** Whether the next load is a stalker. */
   const nextStalks = () => stalkers.has(squads);
@@ -209,7 +209,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const lane = laneFor(best, v.kind, v.i), far = (i) => hypot2(lane.points[i].x - p.x, lane.points[i].z - p.z);
     let first = lane.breach - GOES_IN[1];
     for (let i = first + 1; i <= lane.breach - GOES_IN[0]; i++) if (far(i) < far(first)) first = i;
-    const to = lane.points[first], by = sim.terrain.wayTo(p.x, p.z, to.x, to.z);
+    const to = lane.points[first], by = route(p.x, p.z, to.x, to.z);
     if (!by) return;
     v.lane = joined([{ x: p.x, z: p.z }, ...by.slice(1)], lane, first); // (the way's first corner is the square it stands on, and may lie behind it)
     v.next = 1;

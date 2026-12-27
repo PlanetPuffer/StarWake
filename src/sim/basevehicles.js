@@ -87,12 +87,14 @@ export function laneFor(w, kind, i) {
 
 // ---------- in the fight ----------
 
+const SPIRE = 45; // units: how wide of the tower's spire a stalker comes down, which is no part of the ground as it is flown over (basestands.js createTops)
 /** Your base as createVehicles' `ground`: its `guns` (createBaseGuns'), and what stands in `sim.standing` as the fight begins. */
 export function baseGround(sim, guns) {
   return {
     ways: WAYS, lane: laneFor, atGoal: JOBS[0],
     marks: [...guns.guns.map(({ ship }) => ({ e: ship, kind: 'gun' })), ...sim.standing.map((s) => ({ e: s, kind: s.stand.kind }))],
     closes: (way) => sim.standing.find((s) => s.stand.at === `wall${way.section}`) ?? null,
+    route: sim.terrain.wayTo, tall: (x, z) => Math.hypot(x, z) < SPIRE,
     jobOf: (kind, n) => (kind === 'siegegun' ? SHELLS : kind === 'stalker' ? HUNTS : JOBS[n % 3]),
     reached(ship) { ship.atTower ??= sim.time; },
   };
