@@ -70,9 +70,12 @@ whole. Each tool's own header says more.
   an Organ's sound, but for that share it never notices). The limits: `tests/bosstime.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
-- `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n] [--aims horns|hull]`: how long the Devilfish
+- `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n] [--aims horns|hull] [--dodge] [--brief]`: how long the Devilfish
   lasts, whether you would have died, how many of each of its attacks come, land and what they take, and in how many of the fights that reach its
-  stage each comes at all, for a change to its attacks or its mind; `--aims`: what going for its horns first is worth (see that file).
+  stage each comes at all, for a change to its attacks or its mind; `--aims`: what going for its horns first is worth;
+  `--dodge`: hands that take the way out of what they see coming, as a person would, where the bare hands never do (see that file).
+- `node tests/tools/devilfishways.mjs <attack> ['{"fix":0.8}' ...]`: whether an attack of the Devilfish's still has its way out, from every
+  side, with figures of `RAY` changed as you give them: how late, fast or wide it can be made (see that file).
 - `node tests/tools/devilfishminute.mjs [--pilots strafer,ace] [--seeds 18] [--from 1] [--stages 1,2,3]`: what a minute of each of its stages costs
   the scripted pilots of its harness (`tests/devilfishfight.test.js` flies six seeds, which jump about), and how it spends that minute (see that file).
 - `node tests/tools/devilfishseen.mjs [--hands average,good] [--sector 10] [--seeds n] [--stage 3]`: what you see from the seat of each of the

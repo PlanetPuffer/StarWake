@@ -6,7 +6,10 @@ import { Quaternion, Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
 import { flyRay } from '../src/sim/devilfishflight.js';
 import { begin } from '../src/sim/devilfishmind.js';
+import { STUDS } from '../src/gen/warships/devilfishrig.js';
+import { SEEKERS, lampPoint, webOf } from '../src/sim/devilfishattacks.js';
 import { RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
+import { incomingMissiles } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
 
@@ -270,4 +273,88 @@ test('a part shot off as it warns, or as it does it, ends what needs it: that is
   without(boss, ['tail']);
   boss.ai.rest = 0;
   for (let t = 0; t < 10; t += DT) { sim.step(DT, controls(sim)); assert.notEqual(boss.ai.act?.what, 'whip'); }
+});
+
+test('between its shutting horns the lamps join pair by pair from the root, and whoever is in there is burned, though no horn touches them', () => {
+  const joined = [], kit = ray({ at: SIDES[0] });
+  const { lost, events } = attacked(kit, 'horns', { extra: { holds: false }, watch({ boss }) { const web = webOf(boss); if (web && web.k === 1) joined.push(web.lit); } });
+  assert.ok(joined.every((n, i) => i === 0 || n >= joined[i - 1]) && joined[0] <= 1 && joined.at(-1) === STUDS.length && new Set(joined).size >= 6, joined.join(' '));
+  assert.ok(lost > 0 && events.filter((e) => e.what === 'hit').length === 1);
+  // One who comes in only once they have shut is burned while the web holds, and not after; nor ever with a horn gone.
+  const late = (after, gone = [], x = 0) => {
+    const held = ray({ at: SIDES[0] });
+    without(held.boss, gone);
+    return attacked(held, 'horns', { extra: { holds: false }, watch({ sim, boss, act }) {
+      const p = sim.player.flight.position;
+      if (act.mode !== 'do') return;
+      if (act.t < after) p.copy(boss.flight.position).add(new Vector3(0, 300, 0));
+      else p.copy(new Vector3(x, 0, -120).applyQuaternion(boss.flight.quaternion).add(boss.flight.position));
+    } }).lost;
+  };
+  assert.ok(late(0.5) > 0, 'in the web while it burns');
+  assert.equal(late(0.5, [], 60), 0, 'beside the shut horns');
+  assert.equal(late(RAY.horns.burns + 0.12), 0, 'once it is out');
+  assert.equal(late(0.5, ['horn right']), 0, 'with a horn gone there is no web');
+});
+
+test('its lamps light in pairs as its horns open, in their order from the root, and it has one down each horn for every strand', () => {
+  for (const { at: [x, , z] } of STUDS) assert.ok(x > 1.5 && z < -6, `${x}, ${z}`);
+  const { boss } = ray(), left = new Vector3(), right = new Vector3(), across = STUDS.map((_, i) => lampPoint(boss, 1, i, right).distanceTo(lampPoint(boss, -1, i, left)));
+  assert.ok(across.every((d) => d > 20 && d < 60), across.map((d) => d.toFixed(0)).join(' '));
+});
+
+test('the noose closes before one who does nothing is out of it, and in under four seconds', () => {
+  for (const throttle of [0, 0.7, 1]) SIDES.forEach((at, i) => {
+    const { events, landed } = attacked(ray({ at, stage: 2, seed: 5 + i }), 'noose', { throttle }), begun = events.find((e) => e.what === 'noose').t, closed = events.find((e) => e.what === 'closed')?.t;
+    assert.ok(landed && closed - begun - RAY.noose.tell < 4, `from side ${i} at ${throttle}: ${(closed - begun - RAY.noose.tell).toFixed(2)} s, ${landed ? 'closed on them' : 'never hurt them'}`);
+  });
+});
+
+test('whoever the noose is for out of the ring, it breaks off that moment: its fire dies and hurts nobody, and it is on to the next at once', () => {
+  for (const [when, out] of [['as it is drawn', 1.2], ['as it draws tight', null]]) {
+    const { sim, boss } = ray({ at: SIDES[0], stage: 2 }), { ai } = boss, p = sim.player.flight.position;
+    ai.rest = Infinity;
+    sim.step(DT, controls(sim));
+    begin(boss, 'noose', sim.player, 2);
+    const fly = (seconds, done) => { let t = 0; for (; t < seconds && !done(); t += DT) { ai.last = ai.act?.what === 'noose' ? ['lance', 'whip', 'cross', 'ripple', 'shears'] : ai.last; sim.step(DT, controls(sim)); } return t; };
+    fly(20, () => ai.noose && (out === null ? ai.noose.shut !== null && ai.noose.shut > 0.2 : ai.act.t > out));
+    assert.ok(ai.noose, when);
+    p.y += 90;
+    sim.step(DT, controls(sim));
+    sim.step(DT, controls(sim));
+    assert.ok(ai.noose.dies !== null && ai.act?.what !== 'noose', `${when}: broken off`);
+    p.y -= 90; // back in it: it is dying
+    const hull = sim.player.dmg.hull, gone = fly(1, () => ai.noose === null);
+    assert.ok(gone <= RAY.noose.dies + 2 * DT, `${when}: dead in ${gone.toFixed(2)} s`);
+    assert.equal(sim.player.dmg.hull, hull);
+    if (out !== null) assert.ok(ai.rest <= 0.2 || ai.act, `${when}: it rests ${ai.rest.toFixed(2)} s`);
+  }
+});
+
+test('its missiles: two to four from its wings now and then, by its stage, never more than four about; they follow, the usual warning tells of them, and a shot brings one down', () => {
+  for (const [stage, most] of [[1, 2], [2, 3], [3, 4]]) {
+    const { sim, boss } = ray({ stage, at: SIDES[0] }), { ai } = boss, salvos = [];
+    ai.seeks = 0;
+    let about = 0, last = -9;
+    for (let t = 0; t < 100; t += DT) {
+      sim.step(DT, controls(sim, { throttle: 0.5 }));
+      let n = 0;
+      sim.ordnance.forEachActive((o) => { if (o.kind === 'missile') { n++; assert.ok(o.grown && o.source === boss.id && o.owner === 'enemy'); } });
+      about = Math.max(about, n);
+      for (const e of sim.drainEvents()) if (e.type === 'missile') { if (t - last > 2) salvos.push(0); salvos[salvos.length - 1]++; last = t; }
+    }
+    assert.ok(salvos.length >= 3 && salvos.length <= 8, `stage ${stage}: ${salvos.length} times in 100 s`);
+    assert.ok(salvos.every((n) => n >= 2 && n <= most) && about <= SEEKERS.most, `stage ${stage}: ${salvos.join(', ')}, ${about} about`);
+  }
+  const { sim, boss } = ray({ at: SIDES[0] });
+  boss.ai.seeks = 0;
+  boss.ai.rest = Infinity;
+  const flying = () => { const out = []; sim.ordnance.forEachActive((o) => { if (o.kind === 'missile') out.push(o); }); return out; };
+  for (let t = 0; t < 5 && flying().length < 2; t += DT) sim.step(DT, controls(sim));
+  const [one] = flying();
+  assert.ok(incomingMissiles(sim).some((m) => m.missile === one), 'told by the usual warning');
+  sim.projectiles.spawn({ pos: one.pos.clone().addScaledVector(one.vel, 0.02), vel: one.vel.clone().multiplyScalar(-1), damage: 4, owner: 'player', life: 0.3, radius: 0.6 });
+  const { serial } = one;
+  for (let k = 0; k < 8; k++) sim.step(DT, controls(sim));
+  assert.ok(!one.active || one.serial !== serial, 'shot down');
 });

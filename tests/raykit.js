@@ -15,6 +15,7 @@ export function ray({ seed = 5, at = new Vector3(0, 0, -500), stage = 1, options
   const boss = landed(sim.spawnBoss(at.clone().add(sim.player.flight.position), 'devilfish'));
   boss.phase = stage;
   boss.ai.wrapped = true;
+  boss.ai.seeks = Infinity; // its missiles are another test's
   Object.assign(sim.player.dmg, { hull: DEEP, hullMax: DEEP, shield: 0, shieldMax: 0, shieldRegen: 0 });
   return { sim, boss };
 }
@@ -31,9 +32,12 @@ const square = (sim, boss, up) => {
   return up ? new Vector3(0, up, 0).addScaledVector(to, -up * to.y).normalize() : to.cross(UP).normalize();
 };
 
+/** The way up or down out of an attack that takes its aim afresh for each volley: the other way after each, for it is laid on where you were going. */
+const turnabout = (what) => (sim, boss, act) => square(sim, boss, act?.mode === 'do' && RAY[what].again.filter((at) => act.t > at).length % 2 ? -1 : 1);
+
 /** The way out of each: `(sim, boss, act)` the way to fly, as long as its throttle, or null to fly on; asked from 0.3 s into its warning, or once its place is fixed. */
 export const WAYS_OUT = {
-  ripple: (sim, boss) => square(sim, boss, 1),
+  ripple: turnabout('ripple'),
   drill: (sim, boss, act) => { // to the middle of the turn as it comes to you, and on with it
     if (!act?.ghost) return null;
     const { aside, drift, speed } = RAY.drill, side = (act.across?.clone() ?? square(sim, boss, 0)).multiplyScalar(act.side), p = sim.player.flight.position;
@@ -44,7 +48,7 @@ export const WAYS_OUT = {
   horns: (sim, boss) => square(sim, boss, -1),
   lance: (sim, boss, act) => (act?.mode === 'do' || act?.t > RAY.lance.fix ? square(sim, boss, 1) : null),
   whip: (sim, boss) => square(sim, boss, 1),
-  cross: (sim, boss) => square(sim, boss, 1),
+  cross: (sim, boss, act) => square(sim, boss, [1, 0, -1][act?.mode === 'do' ? RAY.cross.again.filter((at) => act.t > at).length : 0]), // over the first, aside of the one that stands, under the last
   breach: (sim, boss, act) => (act?.mode === 'do' ? act.lean.clone().multiplyScalar(act.lean.dot(sim.player.flight.velocity) < 0 ? -1 : 1) : null),
   noose: () => new Vector3(0, 1, 0),
   shears: (sim, boss) => square(sim, boss, 1),

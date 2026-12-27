@@ -31,7 +31,6 @@ const WAKE_SPACING = 3, WAKE_SIZE = 0.9, WAKE_LIFE = 0.45; // a hunting mine's f
 const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) per this many units flown
 const MORTAR_SHELL = 2.4; // a siege mortar's shell is drawn this many times a flak shell's size
 const TRACER_SPACING = 2.5; // a flak shell's
-const MISSILE_GLOW = new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3);
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
 const ALLY = new THREE.Color(ALLY_COLOR);
 const LEAP_RIMS = { player: new THREE.Color(0x6000d8), enemy: new THREE.Color(0xd00014), wing: new THREE.Color(0x0050d0) };
@@ -105,6 +104,11 @@ function bladeGeometry() {
 }
 /** The hot puff along a missile's trail, either side's: its flame, which the radar's missile blips wear too. */
 export const MISSILE_FLAME = new THREE.Color(1.0, 0.6, 0.3);
+// A missile's body, the glow at its tail and its flame; `grown`: a Devilfish's, in its plum and its green.
+const MISSILE_LOOKS = {
+  plain: { body: new THREE.Color(0x8d949b), glow: new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3), flame: MISSILE_FLAME },
+  grown: { body: new THREE.Color(0xa85a86), glow: new THREE.Color(0xb6f258).multiplyScalar(3), flame: new THREE.Color(0xb6f258).multiplyScalar(1.6) },
+};
 // Beams by owner: the player's lance blue-white, a sniper's red, an elite wingman's lance azure.
 export const BEAM_LOOKS = {
   player: { core: new THREE.Color(1.6, 1.8, 2.2), glow: new THREE.Color(0.25, 0.7, 1.4), flare: new THREE.Color(0.8, 1.3, 2.2) },
@@ -236,8 +240,10 @@ export function lampBlink(time, index, hunting) {
 
 /** `max` is the sim's ordnance pool size, so every live missile, shell or mine has an instance. */
 export function createOrdnanceView(scene, effects, max) {
-  const missiles = instanced(missileGeometry(), new THREE.MeshStandardMaterial({ color: 0x8d949b, roughness: 0.45, metalness: 0.65 }), scene, max, 'missile');
-  const tails = instanced(new THREE.SphereGeometry(0.32, 8, 6), additive(MISSILE_GLOW, 1), scene, max, 'missileTail');
+  const missiles = instanced(missileGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.65 }), scene, max, 'missile');
+  missiles.setColorAt(0, MISSILE_LOOKS.plain.body); // as the mines': the colour buffers from the start
+  const tails = instanced(new THREE.SphereGeometry(0.32, 8, 6), additive(new THREE.Color(1, 1, 1), 1), scene, max, 'missileTail');
+  tails.setColorAt(0, MISSILE_LOOKS.plain.glow);
   const shells = instanced(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), scene, max, 'shell');
   shells.setColorAt(0, FLAK); // as the mines': the colour buffer from the start
   const mines = instanced(mineGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), scene, max, 'mine');
@@ -321,6 +327,10 @@ export function createOrdnanceView(scene, effects, max) {
   const puff = (p) => {
     effects.smoke(p, 0.75);
     effects.flame(p, MISSILE_FLAME, 0.9);
+  };
+  const grownPuff = (p) => {
+    effects.smoke(p, 0.75);
+    effects.flame(p, MISSILE_LOOKS.grown.flame, 0.9);
   };
   const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
   const chargeTracer = (p) => effects.flame(p, CHARGE, 0.7, 0.22); // an Ironclad's broadside's
@@ -491,11 +501,14 @@ export function createOrdnanceView(scene, effects, max) {
         follow(o);
         if (o.kind === 'missile') {
           if (o.ball) return; // lightning, not a missile (stormlight.js)
+          const tone = o.grown ? MISSILE_LOOKS.grown : MISSILE_LOOKS.plain;
           missiles.setMatrixAt(nm, m);
+          missiles.setColorAt(nm, tone.body);
+          tails.setColorAt(nm, tone.glow);
           m.compose(tail.copy(o.pos).addScaledVector(d, -0.85 * o.size), q, s.setScalar(o.size));
           tails.setMatrixAt(nm++, m);
           if (o.ribbon) ribbons.follow(o);
-          else carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], puff);
+          else carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], o.grown ? grownPuff : puff);
         } else {
           const charge = o.source === TURRET_SOURCE;
           shells.setColorAt(ns, charge ? CHARGE : FLAK);
