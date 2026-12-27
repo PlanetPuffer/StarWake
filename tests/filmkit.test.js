@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { load, parse } from '../scripts/film/film.mjs';
-import { layout } from '../scripts/studio/round.mjs';
+import { laidOut, layout, sceneAt } from '../scripts/studio/round.mjs';
 
 const scenes = fileURLToPath(new URL('../scripts/film/scenes', import.meta.url)), OPTS = { guns: 'popup,flakbattery', near: true };
-const BUILTIN = new Set(['if', 'for', 'while', 'switch', 'return', 'function', 'catch', 'Math', 'Array', 'Object', 'Boolean', 'Number', 'Error', 'set', 'fly', 'eye', 'at']);
+const BUILTIN = new Set(['if', 'for', 'while', 'switch', 'return', 'function', 'catch', 'Math', 'Array', 'Object', 'Boolean', 'Number', 'Error', 'Set', 'set', 'fly', 'eye', 'at']);
 
 for (const file of readdirSync(scenes).filter((f) => f.endsWith('.mjs'))) {
   test(`${file} loads, its scenes are whole, and it names only what it has`, async () => {
@@ -42,4 +42,17 @@ test("a round's sheet is no taller than twice its width, with a picture for each
   assert.ok(height <= 2800, `${height}`);
   assert.equal(cells.length, 6 * 2 + 2 + 6);
   assert.ok(cells.every((c) => c.y + c.h <= height && c.x + c.w <= 1400 && c.shot.things.length));
+});
+
+test('a finished model\'s sheet: its own rows of pictures, side by side and one under another; its scene moves from key to key', () => {
+  const shot = { label: 'x', model: 'm', state: { boost: 1 }, eye: [0, 5, 9] };
+  const { cells, height } = laidOut({ rows: [{ height: 300, shots: [shot] }, { title: 'Two', height: 200, shots: [shot, { ...shot, things: [{ model: 'a', at: [1, 0, 0] }, { model: 'b', at: [2, 0, 0], state: { boost: 0 } }] }] }] });
+  assert.equal(cells.length, 3);
+  assert.ok(cells[1].y >= 300 && cells[2].x >= cells[1].x + cells[1].w && cells[2].x + cells[2].w <= 1400 && height >= cells[2].y + 200);
+  assert.deepEqual(cells[2].shot.things.map((t) => [t.name, t.state.boost]), [['a', 1], ['b', 0]]);
+  const scene = { model: 'm', seconds: 4, eye: [[0, 0, 10], [4, 0, 10]], keys: [[1, { boost: 0 }], [3, { boost: 1, brake: 1 }]] };
+  assert.equal(sceneAt(scene, 0).things[0].state.boost, 0);
+  const mid = sceneAt(scene, 2);
+  assert.deepEqual([mid.things[0].state.boost, mid.things[0].state.brake, mid.eye[0]], [0.5, 0.5, 2]);
+  assert.equal(sceneAt(scene, 3.9).things[0].state.boost, 1);
 });

@@ -6,6 +6,7 @@
 // A line never states what is not so: one with a detail of the fight in it `needs` that fact (facts.js), and is offered
 // only while it holds ('!' before a fact: while it does not). `{who}` is the mate down, `{foe}` a rival, `{n}` a count
 // in words. Rivals' lines are in rivals.js.
+import { STARWAKE } from './starwake.js';
 
 const asLine = (line) => (typeof line === 'string' ? { text: line } : line);
 /** `line`, offered only while each of `facts` (names of facts.js FACTS, spaced) holds. */
@@ -14,8 +15,11 @@ const needs = (facts, line) => ({ ...asLine(line), needs: facts.split(' ') });
 const wry = (line) => ({ ...asLine(line), wry: true });
 
 export const LINES = Object.freeze({
+  mending: { any: STARWAKE.mending },
+  capitalSees: { any: STARWAKE.yourCapital },
   arrive: {
     any: [
+      ...STARWAKE.arrive.map((line) => needs('starwake', line)),
       needs('!firstRun', 'On your wing. Same as ever.'), 'Formed up. Tell me where it hurts.', "With you, lead. Engine's warm, hands are steady.",
       needs('quiet', 'In position. Nice and dull so far.'), needs('yourHullSound', 'Good to see that hull in one piece.'), 'Settled in. You pick the first one.',
       wry("Radio check. No need to answer, lead. You won't."),

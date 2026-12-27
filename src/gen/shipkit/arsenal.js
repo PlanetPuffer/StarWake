@@ -207,7 +207,7 @@ export const SEATS = {
  * Puts `loadout` ({ primary, secondaries: [{ id, charges } or null, …] }, its open slots only) on a ship drawn in `k`: its primary at every
  * gun seat (`guns`: { at: its mouth, u, on, seat }), each open slot's secondary at that slot's seat (`secondary`: { at, u, dir, on,
  * pair, seat }: `pair` the same weapon both sides, sharing its charges out; `on`, for either, the moving part it rides; `seat`
- * which of SEATS holds it, `none` where the ship itself has a bay for it, `foot` how deep that reaches, `flare` how far a well's flanks slope out, `low` the share of their height its walls keep, and `run` how far they run out before and behind).
+ * which of SEATS holds it, `none` where the ship itself has a bay for it, `foot` how deep that reaches, `flare` how far a well's flanks slope out, `low` the share of their height its walls keep, and `run` how far they run out before and behind; `sides`, the share of its sides a round thing in it is drawn with).
  * `hold(k, id, side or rack)`, on a gun or a slot, draws the weapon and what holds it instead, for a ship that takes it in in a way of its own.
  * `run(slot, draw)` is called round each group of them, 'primary' and then 'secondary-1' on, for whoever keeps each one's triangles.
  */
@@ -224,7 +224,7 @@ export function arm(k, { guns, secondary }, loadout, run = (slot, draw) => draw(
       const kind = seat.seat ?? 'well', held = WELL[item?.id ?? 'bare'], put = () => k.place([x * s, y, z], seat.u, () => {
         if (seat.hold) return seat.hold(k, item?.id ?? 'bare', rack);
         SEATS[kind]?.(k, held, { foot: seat.foot, flare: seat.flare, low: seat.low, run: seat.run });
-        k.place([0, kind === 'well' ? -(held.sink ?? SINK) : 0, 0], 1, () => (item ? SECONDARIES[item.id](k, rack) : bare(k)));
+        k.place([0, kind === 'well' ? -(held.sink ?? SINK) : 0, 0], 1, () => k.coarser(seat.sides ?? 1, () => (item ? SECONDARIES[item.id](k, rack) : bare(k))));
       }, seat.dir ?? 1);
       seated(seat.on, x * s < 0, put);
     });

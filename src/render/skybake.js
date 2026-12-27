@@ -147,7 +147,7 @@ const programs = new Map(); // by its shader, the first material drawn with it, 
 const plane = new THREE.PlaneGeometry(2, 2), eye = new THREE.Camera();
 
 /** Draw `fragmentShader` with `uniforms` over all of `target`, once. */
-function drawOnce(renderer, target, fragmentShader, uniforms) {
+export function drawOnce(renderer, target, fragmentShader, uniforms) {
   if (!programs.has(fragmentShader)) {
     const own = Object.fromEntries(Object.keys(uniforms).map((k) => [k, { value: null }]));
     programs.set(fragmentShader, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms: own, depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
