@@ -28,13 +28,14 @@ warship bosses are): one mesh, 17 moving parts, about 26,000 triangles.
 
 It is always flying, and always round whoever it goes for (you, but for an attack that is a squadmate's). A round, about 14 s:
 
-1. **The turn:** banked, its back to you, from 330 out drawing in to 230, a good half circle.
+1. **The turn:** banked, its back to you, from 420 out drawing in to 320, a good half circle.
 2. **Over:** across you, 62 over your back.
 3. **Down:** on past, below your level, and about.
 4. **Under:** back beneath you, 62 under, and up and out into the next turn, the other way round.
 
-170 a second over what you fly, 110 at its tightest, never under 90. Its wings beat, faster the harder it works. To fire ahead it comes round
-onto you and comes on; it is never still and never turns on the spot. It flies by a rule of its own (`devilfishflight.js`): a heading that
+170 a second over what you fly, 110 at its tightest, never under 90. Its wings beat, faster the harder it works. For an attack that is a
+shape (ripple, whip, cross, noose, shears) it swings out to 430 or so, comes round ahead of you, turns its face to you and slips on across you as it does it, so
+that you see the whole of it; then it sweeps back in. It is never still and never turns on the spot. It flies by a rule of its own (`devilfishflight.js`): a heading that
 turns so fast and no faster, and a roll that follows the turn. It keeps clear of rocks and bodies as any ship does.
 
 | What it lost | How it flies |
@@ -50,16 +51,16 @@ Stages at 100, 60 and 30% of its hull. Harm is before the sector's scale (1.46 a
 
 | Attack | Stage | You see | It does | You do | With the part gone |
 |---|---|---|---|---|---|
-| **Ripple** | 1 | a wing lifts, its guns light from the root out, one stays dark: 0.9 s | seven guns in that order over 0.5 s, 7 bolts each: a sheet of lanes 34 apart, 360 fast, reach 900, 13 each. Stage 2: the other wing 1.6 s later | the dark gun's lane, at most 30 from you; or over or under | outer wing: three guns, none dark, clear beyond them |
-| **Drill** | 1 | 700 off or more it lines up and starts to roll, six guns lit: 1.2 s | at you at 170, rolling 80° a second, both wings firing 2.4 s: two lanes that turn round a middle laid 60 to one side of you and drifting on that way at 40; 380 fast, 15 each | go with the middle, or outside its tips | outer wing: that lane is half as wide |
-| **Horns** | 1 | at a close pass they swing wide, inner edges lit: 0.9 s | shut in 0.3 s: level, 240 across, 30 thick, to 180 ahead: 95, thrown 60. Stage 2: it may hold instead: 12, then 12 a second, 3 s at most | over or under. Held: boost, or 60 of damage into that horn, from anyone | one: half as wide, no hold. Both: none |
+| **Ripple** | 1 | a wing lifts, its guns light from the root out, one stays dark: 0.9 s | seven guns in that order over 0.5 s, 7 bolts each: a sheet of lanes 34 apart, 430 fast, reach 900, 18 each. Stage 2: the other wing 1.6 s later | the dark gun's lane, at most 30 from you; or over or under | outer wing: three guns, none dark, clear beyond them |
+| **Drill** | 1 | 640 off or more it lines up and starts to roll, six guns lit: 1.3 s | at you at 170, rolling 80° a second, both wings firing 2.4 s: two lanes that turn round a middle laid 60 to one side of you and drifting on that way at 40; 380 fast, 18 each | go with the middle, or outside its tips | outer wing: that lane is half as wide |
+| **Horns** | 1 | 370 to 540 off, coming at you, they swing wide, inner edges lit: 1.3 s | shut in 0.3 s: level, 240 across, 30 thick, to 180 ahead: 95, thrown 60. Stage 2: it may hold instead: 12, then 12 a second, 3 s at most | over or under. Held: boost, or 60 of damage into that horn, from anyone | one: half as wide, no hold. Both: none |
 | **Lance** | 1 | whoever sits in the 40° behind its tail, 120 to 900 off, for 0.7 s: the fins spread, light runs to the eye, a thin line follows them 1.5 s, still for the last 0.8 | one beam down that line, 0.6 s, 9 thick, reach 900: 90. Stage 3: it sweeps once, level, 15° in 0.8 s | aside once the line is still; of a sweep, over or under | tail: none |
-| **Whip** | 1 | horns shut, its eye gathers, the tail rises over its back; at one beside or behind it, it stays low: 1.2 s | lashes for 1.8 s: a flat ribbon that weaves 140 from bend to bend, 330 fast, 18 a bolt | over or under | tail: none |
-| **Cross** | 2 | both wings forward, all guns lit: 0.9 s | each wing fires across to your other side; the two walls meet at you as one with holes 48 wide; three times, 1 s apart, the holes half a step on. 390 fast, 15 each | from hole to hole, or over | outer wing: that side is open past 150 |
+| **Whip** | 1 | horns shut, its eye gathers, the tail rises over its back: 1.2 s | lashes for 1.8 s: a flat ribbon that weaves 140 from bend to bend, 400 fast, 20 a bolt | over or under | tail: none |
+| **Cross** | 2 | both wings forward, all guns lit: 0.9 s | each wing fires across to your other side; the two walls meet at you as one with holes 48 wide; three times, 1 s apart, the holes half a step on. 440 fast, 18 each | from hole to hole, or over | outer wing: that side is open past 150 |
 | **Breach** | 2 | it dives under you, an amber light on your belly: 1.6 s; then the place is fixed and a bar of light lies across it, 1.6 s to rise | straight up through that place: 100, thrown 80 | across the bar of light | both horns: 140 across for 240, 65 |
-| **Noose** | 2 | a wing tip burns: 1 s | once round where you will be, 180 out at 240, drawing a line of fire 32 high; closed, it draws tight in 2.2 s: 60 | over or under at any time, or out of the mouth | both outer wings: none |
+| **Noose** | 2 | a wing tip burns: 1 s | once round where you will be, 300 out, level, drawing at 230 a line of fire 32 high; closed, it draws tight in 2.2 s: 60 | over or under at any time, or out of the mouth | both outer wings: none |
 | **Shears** | 3 | horns wide, a thin line from each: 1 s | a beam from each, 9 thick, reach 900, 35° out either side; they shut in 1.8 s where you were: 80 | over or under | a horn: one beam. Both: none |
-| **Wrap** | once at 60%, then stage 3 | from 440 to 1,200 off it rolls on its side, everything lit: 2.6 s, **the one attack said in the middle of the screen** | at 280, steering no more for the last 1.5 s; horns and wings shut on the place you were: 140. Then 3 s straight with its joints open: half as much again to its hull | out over its back, 40 | each horn or wing gone is a gap |
+| **Wrap** | once at 60%, then stage 3 | from 560 (460 at the least) to 1,200 off it rolls on its side, everything lit: 2.6 s, **the one attack said in the middle of the screen** | at 280, steering no more for the last 1.5 s; horns and wings shut on the place you were: 140. Then 3 s straight with its joints open: half as much again to its hull | out over its back, 40 | each horn or wing gone is a gap |
 
 **Never a fixed round.** Free to attack, it scores those it has: how soon it can begin each from where it flies now, the part whole, how
 long since each was used; its last two are out, so it never does the same twice running. The next one's sign may begin as the last shots
@@ -143,3 +144,22 @@ the Devilfish from the next time it is read.
   91, 91 and 94 s, 2, 5, 9 and 9; 64 and 69 s, 0 and 1.
 - Main's Crescent came while this was built, and two of its things are near two of this one's: its peaks fire two beams that meet ahead of it (here the
   shears, from the horns, which sweep shut), and it lies open to more harm after its charge (here its joints, after the great move).
+
+**Its attacks seen from the seat** (the owner, 27 December: "The devil fish doesn't seem to show the attacks it did in the previous film you
+showed me that I approved?"; "update the mechanic so it flies further out and does some of those attacks").
+
+- **The cause.** They were all there, but it began them at 190 to 270, came straight at you, and was overhead or upon you by the time it fired. In the
+  approved film it stood 450 to 600 off with its face to you and slid across. Now it does: `slipBy` in `devilfishflight.js` lets its nose stand up to 1.25 rad
+  off the way it goes, so it can face you, wings level, and still never stop. `holds` in `RAY` marks the attacks it does this for.
+- **It comes round ahead of you** for these and the drill, and waits for you to look, 0.4 s at the most: one who will not look is not let off.
+- In a nebula's gas, where a ship 480 off is hardly seen, it stands off at 0.72 of that.
+- The whip is always over its back now, and its last shots leave it with its tail still up and its face to you (the tail used to drop a second early).
+- Its lit guns have a glow at their mouths (`raylight.js`), read from far off. Its look is not changed.
+- The noose is flown at 300 and burns at 230, and goes along level with you: it used to climb with one who was already climbing out of it.
+- **To keep the fight as hard at those distances:** bolts faster (ripple 360 to 430, whip 330 to 400, cross 390 to 440) and a little heavier (ripple 13 to 18, whip 18
+  to 20, cross 15 to 18, drill 15 to 18). The horns warn 1.3 s, not 0.9, as they come from farther. One it holds is carried at its own pace (it used to run away with them at 300).
+- **The harness's ace was taught three things**, its bands untouched: over or under, it takes the way it is already going; it leaves a breach by the side of
+  the bar it is headed for; it keeps its boost till there is a way to take. The way outs themselves are tested with no boost, from every side, as before.
+- `node tests/tools/devilfishseen.mjs` measures what is seen, and `tests/devilfishseen.test.js` holds it.
+- Still by nature: the horns, the breach and the great move fill the view as they land, and the noose is a ring round you. Few drills come (about one fight in three):
+  whoever chases it takes away the room it needs.

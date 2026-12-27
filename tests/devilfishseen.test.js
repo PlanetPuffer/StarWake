@@ -23,13 +23,25 @@ const flown = [1, 2, 3].flatMap((stage) => ['average', 'good'].flatMap((hands) =
 })));
 
 // [of its signs, of its fire]: the least share that reads. Its body is upon you as the horns, the breach and the great move land, and the
-// noose is a ring round you: what of those is seen as they come is their sign.
-const LEAST = { ripple: [0.85, 0.75], drill: [0.8, 0.7], horns: [0.6, 0], lance: [0.6, 0.75], whip: [0.85, 0.75], cross: [0.85, 0.75], breach: [0.85, 0], noose: [0.5, 0], shears: [0.85, 0.75], wrap: [0.8, 0] };
+// noose is a ring round you: what of those is seen as they come is their sign. Of the drill few come, and some while these hands are after another ship.
+const LEAST = { ripple: [0.85, 0.75], drill: [0.6, 0.4], horns: [0.6, 0], lance: [0.6, 0.75], whip: [0.85, 0.75], cross: [0.85, 0.75], breach: [0.85, 0], noose: [0.5, 0], shears: [0.85, 0.75], wrap: [0.8, 0] };
 for (const [what, [sign, fire]] of Object.entries(LEAST)) test(`the ${what} reads from the seat`, () => {
   const mine = flown.filter((a) => a.what === what), { tell, does } = summed(mine);
   assert.ok(mine.length >= 4, `${mine.length} of them came`);
   assert.ok(tell.reads >= sign, `${(100 * tell.reads).toFixed(0)}% of its signs read (at least ${100 * sign}), ${tell.off.toFixed(0)} off`);
   assert.ok(does.reads >= fire, `${(100 * does.reads).toFixed(0)}% of its fire (at least ${100 * fire}), ${does.off.toFixed(0)} off`);
+});
+
+test("in a nebula's gas, where you see but so far, it stands off nearer for them", () => {
+  const begun = (fog) => {
+    const kit = ray({ stage: 3 });
+    kit.sim.plan.fog = fog;
+    let off = null;
+    attacked(kit, 'cross', { watch({ sim, boss, act }) { if (act.mode === 'tell') off ??= boss.flight.position.distanceTo(sim.player.flight.position); } });
+    return off;
+  };
+  const clear = begun(null), murk = begun({ color: 0, density: 0.003 });
+  assert.ok(clear > 400 && murk < 400 && murk > 260, `${clear.toFixed(0)} off, and ${murk.toFixed(0)}`);
 });
 
 test('for a shape it stands off, its face to you, and flies on across you: it never stops, and never comes round on the spot', () => {

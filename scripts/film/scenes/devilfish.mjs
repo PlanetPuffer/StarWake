@@ -1,18 +1,21 @@
-// The Devilfish (docs/superpowers/specs/2026-12-27-devilfish-boss-design.md): it comes in, most of its attacks from the pilot's
-// seat, each with its warning and the way out flown as you would fly it (no boost), its parts shot off, and its end.
+// The Devilfish (docs/superpowers/specs/2026-12-27-devilfish-boss-design.md): its ten attacks by name, each its sign, its fire and the
+// way out of it flown as you would fly it, from the pilot's seat or from behind and beside you where that shows its shape best; and a wing shot off.
 //
 //   npm run film -- devilfish <out>
 import { boss, f, inShip, nose, point, say, sim, steer, sw, v } from '../kit.js';
 
-const SEED = 9; // a nebula, few rocks
-const SHORT = ['ripple', 'whip', 'cross', 'shears'];
+const SEED = 10; // clear space, a mild star
+const SHAPES = ['ripple', 'whip', 'cross', 'shears', 'noose'];
+const UP = () => v(0, 1, 0);
 let b, t, way, from;
 const at = () => b.flight.position;
 const its = (x, y, z) => v(x, y, z).applyQuaternion(b.flight.quaternion).add(at());
+const toIt = () => at().clone().sub(f.position).normalize();
 /** A heavy round of yours into `p`, from where you are. */
 const heavy = (p, damage) => { const dir = p.clone().sub(f.position).normalize(); sim.projectiles.spawn({ pos: p.clone().addScaledVector(dir, -120), vel: dir.multiplyScalar(900).add(b.flight.velocity), damage, owner: 'player', life: 1, radius: 3 }); };
-/** Nobody else comes. */
+/** Nobody else comes, and it does nothing else. */
 const alone = () => { for (const e of sim.enemies) if (e !== b && e.mount?.host !== b) e.alive = false; };
+const only = () => { alone(); Object.assign(b.ai, { last: Object.keys(b.ai.used), rest: Math.max(b.ai.rest, 1) }); };
 
 /** It is in, in its stage `phase`, `ahead` of you in open space. */
 function meet({ phase = 3, ahead = 420 } = {}) {
@@ -20,11 +23,12 @@ function meet({ phase = 3, ahead = 420 } = {}) {
   boss('devilfish', { n: 10, ahead, sectorSeed: SEED });
   b = sim.boss;
   sim.waveIndex = sim.waveTotal;
+  for (const rock of sim.asteroids) if (rock.pos.distanceTo(f.position) < 1500) rock.pos.y -= 4000; // nothing between you and it
   for (const e of [b, ...b.parts]) e.arrival = 0;
   alone();
   b.phase = phase;
   b.ai.wrapped = true;
-  Object.assign(b.ai, { rest: 1e9 });
+  b.ai.rest = 1e9;
   point(at());
   f.velocity.copy(nose()).multiplyScalar(45);
   t = 0; way = null; from = null;
@@ -33,82 +37,79 @@ function meet({ phase = 3, ahead = 420 } = {}) {
 function on(to, ease, throttle = 0.6, fires = true) {
   f.throttle = throttle;
   steer(to, ease);
-  sw.input.fire = fires && b.alive && nose().angleTo(at().clone().sub(f.position)) < 0.14;
+  sw.input.fire = fires && b.alive && nose().angleTo(toIt()) < 0.14;
 }
-/** Flown on till its warning of `what` begins: the scene opens as it does. */
-function until(what, more) {
+/** Flown on till `ready` seconds into its warning of `what`, no more of it than that: the scene opens there. */
+function until(what, more = {}) {
   meet(more);
   const { ai } = b;
   for (let k = 0; k < 900; k++) {
-    if (ai.act?.what === what && ai.act.mode !== 'set') return;
+    if (ai.act?.what === what && ai.act.mode !== 'set') return more.as?.(ai.act);
     alone();
     if (what === 'lance') { // you are on its tail
       ai.last = [];
-      f.position.copy(its(0, 12, 260));
+      f.position.copy(its(0, 12, 300));
       f.velocity.copy(b.flight.velocity);
       point(at());
     } else {
-      ai.last = ['lance', ...SHORT.filter((w) => w !== what)];
+      ai.last = ['lance', ...SHAPES.filter((w) => w !== what)];
       if (!ai.act || (ai.act.what !== what && ai.act.mode === 'set')) Object.assign(ai, { act: null, next: what, rest: 0 });
-      on(at(), 0.12, 0.5);
+      on(at(), 0.12, 0.3, false);
     }
     sw.advance(1 / 20);
   }
   throw new Error(`no ${what}`);
 }
-/** Over or under its fire: `up` 1 or -1, still half looking at it. */
-const climb = (up) => () => at().clone().sub(f.position).normalize().multiplyScalar(0.9).add(v(0, up, 0)).multiplyScalar(300).add(f.position);
-/** One attack from the seat: you keep your nose on it, `sees` seconds in you take `out`, for `for` seconds, then turn on it again. */
-const seat = (what, words, seconds, out, { sees = 0.4, lasts = 1.1, then = '', more } = {}) => ({
-  words, seconds, seat: true, set: () => until(what, more),
+const ahead = (dir, near = 1.8) => toIt().multiplyScalar(near).add(dir).multiplyScalar(300).add(f.position);
+/** The ways out: over or under, still half looking at it; and across, to your right or left. */
+const climb = (up) => () => ahead(v(0, up, 0));
+const aside = (side, near = 1.4) => () => { way ??= toIt().cross(UP()).normalize().multiplyScalar(side); return ahead(way, near); };
+const outBack = () => UP().applyQuaternion(b.flight.quaternion).multiplyScalar(300).add(f.position);
+/** The camera behind you and a little over, looking past you at it. */
+const shoulder = (back, up, side = 0) => ({
+  eye: () => { const d = toIt(), r = d.clone().cross(UP()).normalize(); return f.position.clone().addScaledVector(d, -back).addScaledVector(r, side).add(v(0, up, 0)); },
+  at: () => f.position.clone().lerp(at(), 0.6),
+});
+/** One attack: you keep your nose on it, `sees` seconds in you take `out`, for `lasts` seconds, then turn on it again. From the seat, or as `view` (eye, at) has it. */
+const attack = (what, words, seconds, out, { sees = 0.5, lasts = 1.1, more, view = null, then = '', throttle = 0.35, top } = {}) => ({
+  words, seconds, top, ...(view ? { rigid: true, ...view } : { seat: true }), set: () => until(what, more),
   fly() {
     t += 1 / 60;
-    alone();
-    Object.assign(b.ai, { last: Object.keys(b.ai.used), rest: Math.max(b.ai.rest, 1) });
+    only();
     if (then && t > sees + lasts) say(then);
     if (t > sees && t < sees + lasts) on(out(), 0.14, 1, false);
-    else on(at(), t < sees ? 0.1 : 0.14, 0.6);
+    else on(at(), 0.12, throttle);
   },
 });
-/** Out through its back, or across `side` of the way to it. */
-const across = (side) => () => { way ??= at().clone().sub(f.position).normalize().cross(v(0, 1, 0)).multiplyScalar(side); return way.clone().multiplyScalar(260).add(at().clone().sub(f.position).normalize().multiplyScalar(150)).add(f.position); };
-const outBack = () => v(0, 1, 0).applyQuaternion(b.flight.quaternion).multiplyScalar(300).add(f.position);
+/** The dark gun's lane, beside you. */
+const darkLane = () => { const { act } = b.ai; way ??= toIt().cross(UP()).normalize().multiplyScalar(act?.gap?.[0] ?? 1); return ahead(way, 1.4); };
 
 export const SCENES = {
   comes: {
-    words: 'THE DEVILFISH', seconds: 5, rigid: true, set: () => { meet({ phase: 1, ahead: 620 }); f.velocity.set(0, 0, 0); from = its(190, 60, -420); },
-    fly() { t += 1 / 60; alone(); on(at(), 0.1, 0.1, false); },
+    words: 'THE DEVILFISH', seconds: 3.4, rigid: true, set: () => { meet({ phase: 1, ahead: 620 }); f.velocity.set(0, 0, 0); from = its(190, 60, -420); },
+    fly() { t += 1 / 60; only(); on(at(), 0.1, 0.1, false); },
     eye: () => from, at,
   },
-  ripple: seat('ripple', 'Its guns light one by one. One stays dark: climb, or fly its lane', 4.6, climb(1), { more: { phase: 1 } }),
-  horns: seat('horns', 'Horns wide: get over or under before they shut', 3.6, climb(-1), { sees: 0.3, lasts: 1, more: { phase: 1 } }),
-  lance: seat('lance', 'Sit on its tail, and its tail finds you. Break when the line stops', 4.4, across(1), { sees: 0.8, lasts: 1.1, more: { phase: 2 } }),
-  cross: seat('cross', 'Both wings at once: three walls, with holes in them', 5, climb(1), { more: { phase: 2 } }),
-  breach: seat('breach', 'A light on your belly, then a bar of it: it is coming up through there', 4.6, across(1), { sees: 1.7, lasts: 1.3, more: { phase: 2 } }),
+  ripple: attack('ripple', 'THE RIPPLE: its guns light and fire from root to tip. One stays dark: go there', 5, darkLane, { sees: 0.6, lasts: 0.8, more: { phase: 2, as: (act) => { act.twice = true; } } }),
+  drill: attack('drill', 'THE DRILL: it rolls as it fires. Go with the middle of the turn', 5, () => aside(b.ai.act?.side ?? 1, 1.6)(), { sees: 0.7, lasts: 2.8, more: { phase: 1, ahead: 700 }, view: shoulder(70, 20) }),
+  horns: attack('horns', 'THE HORNS: they swing wide, and shut. Go under', 3.8, climb(-1), { sees: 0.4, lasts: 1.8, more: { phase: 1, as: (act) => { act.holds = false; } }, view: shoulder(120, 130, 40) }),
+  lance: attack('lance', 'THE TAIL: behind it, the eye finds you. Late in the fight its beam sweeps: go over it', 4.4, climb(1), { sees: 0.8, lasts: 1.7, more: { phase: 3 }, view: shoulder(80, 46, 30), throttle: 0.8 }),
+  whip: attack('whip', 'THE WHIP: its tail lashes over its back, and the fire weaves. Go over it', 4.8, climb(1), { sees: 0.9, lasts: 1.4, more: { phase: 1 } }),
+  cross: attack('cross', 'THE CROSS: two walls go through each other. Slip from hole to hole, or go over', 5, climb(1), { sees: 1.5, lasts: 1.3, more: { phase: 2 } }),
+  breach: attack('breach', 'THE BREACH: a light under you, then a bar of it. Get off it', 4.6, aside(1, 0), { sees: 1.6, lasts: 1.5, more: { phase: 2 }, view: { eye: () => { from ??= f.position.clone().add(v(230, 80, 260)); return from; }, at: () => f.position.clone().lerp(at(), b.ai.act?.what === 'breach' && b.ai.act.mode === 'do' ? 0.3 : 0.1) } }),
   noose: {
-    words: 'A wing tip burns a ring round you, and it draws tight: climb out of it', seconds: 8.4, rigid: true, set: () => until('noose', { phase: 2 }),
-    fly() { t += 1 / 60; alone(); b.ai.rest = 1; on(t > 6.2 ? climb(1)() : nose().setY(0).multiplyScalar(300).add(f.position), 0.1, t > 6.2 ? 1 : 0.4, false); },
-    eye: () => f.position.clone().add(v(90, 210, 400)), at: () => f.position.clone().add(v(0, -20, 0)),
+    words: 'THE NOOSE: it draws fire round you, then pulls it tight. Climb or dive', seconds: 8.4, rigid: true, set: () => until('noose', { phase: 2 }),
+    fly() { t += 1 / 60; only(); on(t > 7 ? climb(1)() : nose().setY(0).multiplyScalar(300).add(f.position), 0.1, t > 7 ? 1 : 0.3, false); },
+    eye: () => f.position.clone().add(v(120, 330, 470)), at: () => f.position.clone().add(v(0, -20, 0)),
   },
-  parts: {
-    words: 'Horns, wings and tail come off, in any order, and take their attacks with them', seconds: 5.4, rigid: true, set: () => { meet({ phase: 2, ahead: 330 }); sw.advance(1); },
+  shears: attack('shears', 'THE SHEARS: a beam from each horn, closing on you. Climb or dive', 4.4, climb(1), { sees: 1.2, lasts: 1.3 }),
+  wrap: attack('wrap', 'ITS GREAT MOVE: it rolls on its side and shuts round you. Get out over its back', 6, outBack, { sees: 2.7, lasts: 1.5, then: 'Then its joints stand open: hit it', top: 236 }),
+  wing: {
+    words: 'SHOOT A WING OFF: fewer guns, and it turns wide that way', seconds: 4, rigid: true, set: () => { meet({ phase: 2, ahead: 330 }); sw.advance(1); },
     fly() {
-      t += 1 / 60; alone(); b.ai.rest = 9; on(at(), 0.1, 0.4);
-      const order = ['wing right', 'horn left', 'tail'], n = Math.floor((t - 0.8) / 1.4);
-      if (n >= 0 && n < 3 && way !== n) { way = n; const p = b.parts.find((q) => q.mount.joint === order[n]); p.dmg.hull = 1; p.dmg.shield = 0; heavy(p.flight.position, 60); }
+      t += 1 / 60; only(); b.ai.rest = 9; on(at(), 0.1, 0.4);
+      if (t > 1 && !way) { way = true; const p = b.parts.find((q) => q.mount.joint === 'wing right'); p.dmg.hull = 1; p.dmg.shield = 0; heavy(p.flight.position, 60); }
     },
     eye: () => its(190, 130, -270), at,
-  },
-  shears: seat('shears', 'Nearly broken: a beam from each horn, shutting on you', 4.4, climb(1), { sees: 0.45, lasts: 1.3 }),
-  wrap: seat('wrap', '', 6.6, outBack, { sees: 2.7, lasts: 1.5, then: 'Its joints stand open: hit it now' }),
-  ends: {
-    words: 'And its end', seconds: 6.5, rigid: true, set: () => { meet({ phase: 3, ahead: 330 }); sw.advance(1); },
-    fly() {
-      t += 1 / 60; alone();
-      if (b.alive) b.ai.rest = 9;
-      on(at(), 0.1, 0.2);
-      if (t > 1 && !way) { way = true; b.dmg.hull = 1; b.dmg.shield = 0; heavy(at(), 400); }
-    },
-    eye: () => { from ??= its(250, 130, -280); return from.lerp(at().clone().add(v(260, 130, 260)), 0.004); }, at,
   },
 };

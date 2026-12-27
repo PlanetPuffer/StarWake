@@ -14,3 +14,6 @@ In flight, **Tab+-** brings one in (not on a planet); its stages come at 60 and 
 - [ ] Shoot its tail off while the line is on you: the beam never comes. Does that feel like yours to have done?
 - [ ] Its end: its body folds in on itself and it comes to pieces at its joints. Is it enough of an end for a boss this size?
 - [ ] Does High stay smooth in its last stage with the squadron round it?
+- [ ] It swings out and faces you for the ripple, whip, cross, noose and shears: is the whole ship and the whole pattern on your screen, and does it still feel like a hunter, not a gun platform?
+- [ ] In a nebula it stands nearer for them: do you see it well enough there?
+- [ ] With a scatter gun: does it come back in soon enough?
