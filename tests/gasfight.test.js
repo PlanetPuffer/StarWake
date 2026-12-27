@@ -13,6 +13,7 @@ import { hullGap, shipHit } from '../src/sim/boss.js';
 import { CREATURE_ROLES, surfaceMix } from '../src/sim/run.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
+import { incomingMissiles } from '../src/ui/hud.js';
 import { DT, controls, inRun } from './simkit.js';
 import { flySurface } from './surfacekit.js';
 
@@ -189,6 +190,45 @@ test('in the cloud you are unseen and hold no target, your shield waits, and the
   events.push(...fly(sim, 3, () => ({ throttle: 1, boost: true, aimDir: new Vector3(0, 0, -1) })));
   assert.ok(!events.some((ev) => ev.type === 'lowFlight') && sim.score === score);
   assert.ok(!sim.player.unseen && dmg.shield > 10);
+});
+
+test('missiles and locks on you lose you as you go into the cloud, warnings and all, and do not find you again', () => {
+  const sim = quiet(over(8, 2)), f = sim.player.flight;
+  const missile = (x) => sim.ordnance.spawn({
+    kind: 'missile', pos: new Vector3(x, 120, 260), vel: new Vector3(0, -10, -120), speed: 120, turnRate: 3, life: 9, damage: 20, owner: 'enemy', target: sim.player, targetId: sim.player.id, source: -1,
+  });
+  sim.enemies.length = 0;
+  f.position.set(0, 60, 0);
+  const all = [missile(-30), missile(30)];
+  sim.step(DT, controls(sim));
+  assert.equal(incomingMissiles(sim).length, 2, 'over the cloud they are after you');
+  const { dmg } = sim.player, before = dmg.hull + dmg.shield;
+  held(sim, 25, DT);
+  assert.equal(incomingMissiles(sim).length, 0, 'the warning stands on in the cloud');
+  assert.ok(all.every((o) => o.target === null));
+  held(sim, 25, 1);
+  f.position.y = 60;
+  sim.step(DT, controls(sim));
+  assert.equal(incomingMissiles(sim).length, 0);
+  assert.equal(dmg.hull + dmg.shield, before);
+});
+
+test('an enemy that is locking you lets go as you dive', () => {
+  const sim = quiet(over(8, 2)), f = sim.player.flight;
+  sim.invincible = true;
+  const e = sim.spawnGround('battery', 0, -300, 1, { guard: true, floor: 200 });
+  let locked = 0;
+  for (let k = 0; k < 20 / DT && !locked; k++) {
+    f.position.set(0, 230, 0);
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    locked = incomingMissiles(sim).length + sim.lockingPlayer.length;
+  }
+  assert.ok(locked && e.alive, 'it never went for you');
+  held(sim, 25, 0.5);
+  assert.deepEqual([sim.lockingPlayer.length, incomingMissiles(sim).length], [0, 0]);
+  held(sim, 25, 12);
+  assert.equal(incomingMissiles(sim).length, 0, 'it fires on you where you hide');
 });
 
 test('a dip costs nothing; deeper the alarm sounds at once and the comms say it; two seconds on the hull goes, 4 a second, 12 below 160', () => {

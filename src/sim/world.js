@@ -680,6 +680,7 @@ const _fwd = new Vector3();
 const _from = new Vector3();
 const _to = new Vector3();
 const _c = new Vector3();
+const _lost = []; // the missiles that lose you in the cloud this step
 const _ground = new Vector3(); // groundHit's own: it is called with the other scratch vectors in hand
 const _mid = new Vector3();
 const _right = new Vector3();
@@ -11952,6 +11953,7 @@ export function createSim({
     if (sim.boss) countFighters(sim.boss);
     if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null, player.flight.velocity)) emit(ev);
     player.stormed = stormy(player.flight.position);
+    if (cloud !== null && player.stormed) for (const o of sim.ordnance.homingOn(player, _lost)) o.target = null; // a missile already on its way loses you in a gas giant's cloud, for good (in a desert's dust it does not)
     if (sim.smoke) stepClouds(dt);
     if (sim.trail) stepWake(dt);
     const ridden = hostsOf(sim.enemies, 'leech'); // a ship a leech rides (see latch.js) boosts to shake it off, and one a Tether holds to break free, unless stunned (a rider's host is limp, then the Bloom's)

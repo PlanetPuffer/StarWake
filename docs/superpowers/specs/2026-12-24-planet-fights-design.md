@@ -648,6 +648,8 @@ others, and a test holds every other planet to what it was. Rules in `src/sim/ga
 - **Down in it** as designed: 60 free, then the alarm and "Too deep. Climb." in the comms, 4 hull a second after two seconds, 12 below 160, turned up at 220.
   The pressure goes past the shield. The settled picture alone did not tell up from down, so the light now comes from above: from 40 down
   it is brighter over you and darker under.
+- **Hidden** in it, you are lost for good to missiles already on their way to you, as well as to guns and locks; their warnings end with them. A desert's
+  dust still does not shake off a missile in flight, as before.
 - **Lightning:** one bolt at a time, a rest of 4 to 8 seconds between. Half are laid where you are heading, within 40; the rest 90 to 420 round you. Your view's
   own storms make way for it. A place within 150 of a works is never picked.
 - **Left out:** walkers, convoys, landmarks, props, hives, creatures, domes, weather, signs of war and points for low flight.
