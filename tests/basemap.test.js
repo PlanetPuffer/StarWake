@@ -573,3 +573,24 @@ test('a rig that the strip’s cutting shuts off from the town says so', () => {
   const line = (at) => baseMapModel({ ...mergeProgress(null, 7), base: { ...newBase(), spots: { [at]: { id: 'repairrig', level: 1 } } } }, { pick: at }).panel.line;
   assert.deepEqual(['s1', 's2', 's3', 's4', 'i1'].map((at) => /only what stands by the strip/.test(line(at))), [true, true, true, false, false]);
 });
+
+test('a move given up leaves the focus on the thing it was of, wherever the arrows had gone; the store’s list takes it too', () => {
+  const s = opened(0, { base: { ...newBase(), spots: { ...newBase().spots, s4: { id: 'mortar', level: 1 } } } }), at = () => document.activeElement.getAttribute('data-at');
+  for (const end of [() => s.key('Escape'), () => { s.at('l1').focus(); s.press(); }]) {
+    s.at('s1').focus();
+    s.key('m');
+    s.key('ArrowLeft');
+    end();
+    assert.equal(at(), 's1');
+  }
+  s.clickOn(s.at('s4'));
+  s.clickOn(s.q('.bm-open[data-go="store"]'));
+  s.key('t');
+  assert.deepEqual([at(), s.acts], [null, []]);
+});
+
+test('alike in the store is alike in all: what was given, how it broke and what the yard has next stand on lines of their own', () => {
+  const base = { ...newBase(), lots: { l1: { id: 'builders', level: 1 } }, store: store(['flak', 2, { free: true }], ['flak', 2], ['popup', 1, { broken: true }], ['popup', 1, { broken: true }], ['popup', 1, { broken: 'fell' }]), yard: { cleared: 0, next: 'store3' } };
+  const { things } = baseMapModel({ ...mergeProgress(null, 7), credits: 9999, base }).panel.parts.find((p) => p.title === 'In store');
+  assert.deepEqual(things.map((t) => [t.at, t.name, t.price]), [['store0', 'Flak gun II, given', undefined], ['store1', 'Flak gun II', undefined], ['store2', 'Pop-up gun I, broken', '125'], ['store3', 'Pop-up gun I, broken, mended next', '125'], ['store4', 'Pop-up gun I, broken', '63']]);
+});

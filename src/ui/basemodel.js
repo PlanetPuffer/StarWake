@@ -127,18 +127,17 @@ function roomLine(base) {
 /** How many ships are on duty, of the places there are for them. */
 const dutyLine = (base) => `${onDuty(base).length} of ${dutyPlaces(base)}`;
 
-/** What is in the store that `fits` (all, unless given), alike ones (kind, level, whole or broken) as one: `{ at, id, name, t }`, `at` the first of them that can be sold. */
+/** What is in the store that `fits` (all, unless given), alike ones as one: `{ at, id, name }`, `at` the first of them. Alike: of a kind and level, whole or broken the same way, bought or given, and marked for the yard or not. */
 function inStore(base, fits = () => true) {
-  const alike = new Map();
+  const alike = new Map(), kinds = Object.keys(DEFENCES);
   base.store.forEach((t, i) => {
     if (!fits(t)) return;
-    const key = `${t.id} ${t.level} ${t.broken ?? ''}`, at = `store${i}`, g = alike.get(key);
-    if (!g) alike.set(key, { at, t, n: 1 });
-    else Object.assign(g, { n: g.n + 1 }, sellsFor(base, g.at) === null && { at });
+    const at = `store${i}`, next = base.yard.next === at, key = [t.id, t.level, t.broken, t.free, next].join(), g = alike.get(key);
+    if (g) g.n++;
+    else alike.set(key, { at, t, n: 1, next });
   });
-  const kinds = Object.keys(DEFENCES);
   return [...alike.values()].sort((a, b) => kinds.indexOf(a.t.id) - kinds.indexOf(b.t.id) || b.t.level - a.t.level)
-    .map(({ at, t, n }) => ({ at, id: t.id, t, name: `${THINGS[t.id][0]} ${ROMAN[t.level]}${n > 1 ? ` ×${n}` : ''}${t.broken ? ', broken' : ''}` }));
+    .map(({ at, t, n, next }) => ({ at, id: t.id, name: [`${THINGS[t.id][0]} ${ROMAN[t.level]}${n > 1 ? ` ×${n}` : ''}`, t.free && 'given', t.broken && 'broken', next && 'mended next'].filter(Boolean).join(', ') }));
 }
 
 /** What may be bought for the place `at`, or into the store, of what is sold: rows, each with its price, or why not. */
