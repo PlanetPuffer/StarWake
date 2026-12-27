@@ -1194,14 +1194,19 @@ on, right?"
 - **The shield** is 12 times an ordinary dropship's (`DROPSHIP_SHIELD`; it was 2.1). It never recharges, and fails for good when it is shot through or as the
   hold begins to open: on the ground, tanks rolling out, its hull takes your shots at once. An EMP or a penetration missile strips it whole. **Shown**: a pale shell that ripples
   where it is hit, thins, gutters where it was last hit under 45%, and tears away with a sound of its own (`shieldTears`). It costs 0.2 ms a frame on High.
-- **Fewer of them**: 3, 5, 5 at sectors 5, 8, 12 (`drops`, five at most), for most now land with three to fight each. A lot every 95 s.
+- **Fewer of them**: 3, 5, 5 at sectors 5, 8, 12 (`drops`, five at most), for most now land with three to fight each. A lot every 95 s, or 60 (48 before) after the last
+  of the lot before is gone.
 - **Their vehicles hit 0.6 as hard**; their hulls are as they were. Raid shells 12 a raid at every sector to 12.
 - **The force stays** (`forceAt`: 8, 12, 16), so what a skipped attack breaks is as it was. *(Ruling: by the dropship it would have cost a third less at 12.)*
 - **The base's guns**: 0.045 of their damage on what you have not hit (0.05 before), 0.45 on what you have (0.65), one number for every gun: the siege mortar's
   own 0.3 is gone. The Gunnery school now counts in full on what you have not hit.
+- **Flak is not the answer to everything**: on the ground its shell does 5, not 8. A flak gun at III on every one of the 26 spots, all else built and nobody firing, had won
+  13 and 5 of 24 at 8 and 12 beside the mixed base's 14 and 11, with three times as much broken; the table has it as it is now.
+- **A stalker's hull** is 1,000, not 720: it now comes out of a dropship on the ground, a whole walk from the wall, where it used to fall near it.
 - **Which of two vehicles is ahead** is told along the way they share (`rank`), not by whose lane is shorter: with walls that last longer two tanks touched where their
   lanes close up, in 2 of 12 fights.
-- **Limits changed on the owner's word**: §4's table, for everything built alone. No other moved.
+- **Limits changed on the owner's word**: §4's table, for everything built and no other base: alone it may now hold; with an average pilot its share of the force has no
+  ceiling, and the pilot's no floor (they were 52% and 40%). *(Ruling of the coordinating session: the second follows from the first.)*
 
 @TABLES@
 

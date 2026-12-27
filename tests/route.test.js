@@ -102,7 +102,7 @@ test('under attack your base wears the attacker\'s colours and reads Defend: wha
   const { from } = attack.fight, landing = `landing ${from[0]}, then ${from[1]}, then ${from[2]}`;
   for (const [level, more] of [[0, ''], [1, ' · 5 dropships'], [2, ` · 5 dropships, ${landing}`]]) assert.equal(all(up(level).root, 'route-attack')[0].textContent, `The Hegemony is coming for Cairn${more}`);
   const { dests, screen, visits, chosen, root } = up(2);
-  assert.match(dests[2].getAttribute('aria-label'), new RegExp(`^3 Defend Cairn, Hegemony attack: HEGEMONY ATTACKS YOUR BASE · 6 DROPSHIPS, ${landing.toUpperCase()} · 563 CREDITS TO HOLD IT · ITS TOWER FALLS, THE RUN IS OVER · GO ELSEWHERE AND IT FIGHTS ALONE`));
+  assert.match(dests[2].getAttribute('aria-label'), new RegExp(`^3 Defend Cairn, Hegemony attack: HEGEMONY ATTACKS YOUR BASE · 5 DROPSHIPS, ${landing.toUpperCase()} · 563 CREDITS TO HOLD IT · ITS TOWER FALLS, THE RUN IS OVER · GO ELSEWHERE AND IT FIGHTS ALONE`));
   dests[2].dispatch('focus');
   assert.equal(all(root, 'route-line').length, 5);
   screen.choose(2);
