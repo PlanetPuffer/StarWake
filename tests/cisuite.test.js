@@ -53,5 +53,5 @@ test('what the time limit stopped or a lost machine took is run once more and na
   annotations = [{ annotation_level: 'failure', title: 'FAIL', message: 'boom' }];
   lose('tests/bad.test.js', 'tests/badthenstuck.test.js');
   const gone = await run('finish', 'ci-results');
-  assert.deepEqual([gone.code, failsOf(gone)], [1, ['FAIL 2 test files run by no shard: tests/bad.test.js, tests/badthenstuck.test.js']], gone.text);
+  assert.deepEqual([gone.code, failsOf(gone)], [1, ['FAIL 2 test files run by no shard: tests/bad.test.js, tests/badthenstuck.test.js', 'FAIL tidies badly (tests/cleanup.test.js:4)']], gone.text);
 });
