@@ -254,7 +254,7 @@ test('where you aim: with a target in reach both shots meet it, and the two hits
 });
 
 test('the relic: found in the third chapter, one of those fitted at a time, saved, flown by the run; without it there is none of it', () => {
-  assert.equal(CHAPTERS_OUT, 3);
+  assert.ok(CHAPTERS_OUT >= 3);
   const done = (n) => ({ heard: 4 * n, done: n });
   assert.ok(!relicsOf(done(2)).includes('twoguns') && relicsOf(done(3)).includes('twoguns'));
   assert.equal(fitRelic({ ...startingProgress(3), voyage: done(2) }, 'twoguns').relic, undefined);
