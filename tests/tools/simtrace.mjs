@@ -1,8 +1,8 @@
 // Proof that a change to the sim changes nothing that happens in it: the same fights flown in this checkout and in
 // another, step for step, compared after every step (every ship's position, turn, speed, hull and shield, every drone
 // and shot in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
-//   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,...]
-// --ignore: event fields left out of the comparison, for a change that tells the sim's events more.
+//   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,type,...]
+// --ignore: event fields, or all events of a type, left out of the comparison, for a change that tells the sim's events more.
 // The six attacks on Cairn fly 200 s each whatever --seconds says, or no vehicle of theirs drives.
 // The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
 // prints a line a scenario and exits 1 if any differs; a filter runs those whose name holds it, so parts can run at
@@ -22,7 +22,7 @@ const SEEDS = flag('--seeds', 3), SECONDS = flag('--seconds', 40);
 const ignoreAt = args.indexOf('--ignore');
 const ignored = new Set(ignoreAt < 0 ? [] : args.splice(ignoreAt, 2)[1].split(','));
 const [other, filter = ''] = args;
-if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,...]');
+if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,type,...]');
 
 /** The sim, kits and pilot of the checkout at `root`. */
 async function load(root) {
@@ -265,7 +265,7 @@ for (const [name, make, least] of SCENARIOS) {
     for (let i = 0; i < Math.max(SECONDS, least) / here.simkit.DT; i++) {
       const [a, b] = sims.map((sim, j) => {
         sim.step(kits[j].simkit.DT, (sim.benchPilot ?? kits[j].bosskit.pilot)(sim));
-        const evs = sim.drainEvents(), got = evs.map((ev) => `event ${written(ev)}`);
+        const evs = sim.drainEvents().filter((ev) => !ignored.has(ev.type)), got = evs.map((ev) => `event ${written(ev)}`);
         events += j === 0 ? got.length : 0;
         landed += evs.filter((ev) => ev.type === 'landed').length;
         return [...state(sim), ...got];
