@@ -253,7 +253,7 @@ const COUNTS = {
     },
     works(c, Q) { // three long halls of glass and two cooling towers
       const { s, glow } = c; s.box([84, 4, 54], [0, -3, 0], Q.stone, { cut: 6 });
-      for (let i = 0; i < 3; i++) s.stand([-26 + i * 19, 0, 2], 0, () => { vault(s, 17, 17 + (i === 1 ? 5 : 0), 44, 0, (_, j) => (j === 1 || j === 5 ? Q.glass : j === 0 || j === 6 ? Q.windows : Q.mark), Q.trim, Q.trim); s.box([8, 10, 0.8], [0, 0, 22.8], Q.room, { cut: 1.6, top: [0.7, 1] }); for (const e of [-1, 1]) glow.box([0.8, 0.8, 43], [e * 7.4, 14 + (i === 1 ? 4 : 0), 0], Q.rim); });
+      for (let i = 0; i < 3; i++) s.stand([-26 + i * 19, 0, 2], 0, () => { vault(s, 17, 17 + (i === 1 ? 5 : 0), 44, 0, (_, j) => (j === 1 || j === 5 ? Q.glass : j === 0 || j === 6 ? Q.windows : Q.mark), Q.trim, Q.trim); s.box([8, 10, 1], [0, 0, 22.2], Q.room, { cut: 1.6, top: [0.7, 1] }); for (const e of [-1, 1]) glow.box([0.8, 0.8, 43], [e * (i === 1 ? 6.6 : 7.4), 14 + (i === 1 ? 4 : 0), 0], Q.rim); });
       for (const [x, z, h] of [[34, -12, 48], [34, 13, 40]]) { s.lathe([x, 0, z], [[12, 0], [9, h * 0.34], [7, h * 0.66], [7.4, h * 0.86], [9, h], [8, h], [6.4, h * 0.86]], [Q.wall, Q.wall, Q.trim, Q.mark, Q.trim, Q.dark], { seg: 22 }); glow.lathe([x, h - 0.6, z], [[9.2, 0], [9.4, 0.9], [8.4, 1]], Q.rim, { seg: 22 }); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; s.rod([x + Math.cos(a) * 13, 0, z + Math.sin(a) * 13], [x + Math.cos(a) * 9.6, h * 0.34, z + Math.sin(a) * 9.6], 0.5, Q.trim, 0.4, 5); } c.smoke.push([...s.at([x, h, z]), 0.5]); }
       beacon(c, Q, [-7, 22, 0], 32); s.rod([19, 9, -12], [-30, 9, -18], 1.2, Q.steel, 1.2, 8); s.rod([19, 12, -12], [-26, 12, -18], 0.9, Q.steel, 0.9, 8);
     },
