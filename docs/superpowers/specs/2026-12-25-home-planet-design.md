@@ -1040,6 +1040,7 @@ inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 
 
 - **When**: one in an attack from sector 7, two from 10 (`STALKERS_FROM`), drawn on a stream of its own, never among the first two loads nor two running. It comes alone,
   folded, in a dropship that would bring three vehicles, and counts as three: in the pay, in what is left of an attack you leave, and among the twelve that drive at once.
+- **Its numbers**: hull 720 (a tank has 150, and it comes in place of three vehicles), speed 10 (a tank 9). At 340 and 8.5, as first built, a usual base with nobody helping it broke all of twelve set down before they leapt; now 7 of 12 leap.
 - **Out**: it unfolds in 1.6 s where it stands in the hold, then walks out as the others drive. It takes a way that nobody of theirs is on, when there is one, and the middle of
   it, or as near as its legs have room. Its pace comes and goes over 0.7 s.
 - **At a whole section** it stands 27 out. If nobody of theirs is where it would land it crouches, and holds that, jets lit, for 2.2 s inside the leap's own 4.9: 3.2 s from the first sign of it to
@@ -1048,12 +1049,30 @@ inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 
   Its light gun fires on; its great guns wait. Domes and shields stop its shots and yours as they do for any vehicle; no vehicle is stopped by a dome.
 - **Shot down there** it falls the way it was going and lies burning. It harms nothing where it lands, as no wreck over the base does *(Ruling: the best answer to it must not cost you)*.
 - **Inside** it goes for the guns in its reach, then the tower, walking its way at half pace while it fires on a gun. At the tower's foot it does as a tank.
-- **Legs** *(the models' section said none; the brief asked for it)*: a leg takes the hits whose line passes through it, and comes off at a fifth of the hull. One off: 0.55 of its pace, and it still leaps. Two: it
+- **Legs** *(the models' section said none; the brief asked for it)*: a leg takes the hits whose line passes through it, and comes off at 28% of the hull. One off: 0.55 of its pace, and it still leaps. Two: it
   lies where it is, fires on, at the wall too, and burns out: a whole hull lasts 30 s, paid to whoever took the second leg. Without that it held up all who came behind it.
 - **Feet**: drawn, a foot that is down stays on its spot of ground however the body turns over it (`stepGait`); the leap and the bob are no part of its walk.
 - **Said and heard**: `THEY'RE COMING OVER THE WALL` in the comms for the first of an attack only; its jets whine up through the crouch, roar as it goes, and it lands with a thud.
 
-BALANCE
+**Balance**, before and after (`basefight`, the same 32 seeds a row; 16 with nobody fighting). At sector 5, where none comes, every row is the same to the figure.
+
+| Pilot, base | Sector 8: won | Broken | Sector 12: won | Broken |
+|---|---|---|---|---|
+| weak, usual | 30, 30 of 32 | 2.4, 2.7 | 31, 30 of 32 | 2.9, 3.0 |
+| average, usual | 32, 32 | 1.4, 1.4 | 32, 32 | 1.7, 1.7 |
+| good, usual | 32, 32 | 1.0, 1.0 | 32, 32 | 1.3, 1.3 |
+| weak, full | 32, 32 | 0.4, 0.4 | 31, 31 | 0.9, 0.9 |
+| average, full | 31, 31 | 0.4, 0.4 | 32, 32 | 0.7, 0.8 |
+| good, full | 32, 32 | 0.2, 0.2 | 32, 32 | 0.8, 0.8 |
+| weak, as it starts | 3, 3 | 2.8, 2.8 | 0, 0 | 2.9, 2.9 |
+| average, as it starts | 29, 28 | 1.4, 1.4 | 13, 14 | 2.5, 2.5 |
+| good, as it starts | 32, 32 | 1.1, 1.1 | 31, 31 | 1.7, 1.7 |
+| nobody, full: the base's share of them | 55%, 53% | 2.4, 2.9 | 35%, 34% | 2.6, 2.4 |
+| nobody, usual: the same | 14%, 14% | 2.6, 2.6 | 22%, 21% | 4.2, 4.1 |
+
+- **One load alone, nobody answering** (six fights each): a stalker breaks 0.8 things on a usual base at 8 (three vehicles 0.2), 0.7 at 12 (0.7), 0.7 on a full one at 12 (0).
+- **Few are met** (`stalkerseen`, eight fights a row, usual base): an average or good pilot, and the base, shoot nearly all of them down in their dropships, and none leapt in those 32 fights; a weak pilot saw one
+  leap in eight fights at either sector. To see more of them is a choice about the dropships, or how many come, not about the stalker.
 
 ### The top wider: more room for the ground battle
 

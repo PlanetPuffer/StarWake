@@ -8,5 +8,5 @@ or `'compact'`, Tab+A): one or two of its later dropships bring one.
 - [ ] The leap clears the wall and lands with a thud; the comms say `THEY'RE COMING OVER THE WALL` for the first of an attack alone.
 - [ ] In the air your missile and flak batteries fire at it, your field guns do not.
 - [ ] Shot down in the air it falls inside or outside, the way it was going, and burns where it comes down.
-- [ ] Shoot at a leg: it falls off, the stalker limps and hangs to that side; a second, and it lies and fires on.
+- [ ] Shoot at a leg: it falls off, the stalker limps and hangs to that side; a second, and it lies, fires on and burns out within half a minute.
 - [ ] Break the wall while it crouches: it stands up and walks through.
