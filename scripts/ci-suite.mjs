@@ -53,10 +53,10 @@ async function runPiece(piece, out, given = null) {
   for (const path of [events, flown, note, runs]) rmSync(path, { force: true });
   got.failures = got.failures.map((f) => ({ ...f, file: f.file ? relative(root, f.file) : file }));
   if (limit) got.failures.push(...failed.filter((name) => !got.failures.some((f) => f.name === name)).map((name) => ({ name, file }))); // the kill took its own word of them
-  if (code !== 0 && !got.failures.length) got.failures.push({ name: `${basename(piece)} ${limit ? 'killed: over the time limit' : signal ? `ended by ${signal}` : `exited ${code}`} with no failing test reported`, file });
+  if (code !== 0 && !got.failures.length) got.failures.push({ name: `${basename(file)}${piece.slice(file.length)} ${limit ? 'killed: over the time limit' : signal ? `ended by ${signal}` : `exited ${code}`} with no failing test reported`, file });
   const text = `\n=== ${piece}: ${seconds} s, exit ${code} ===\n${Buffer.concat(chunks)}`;
   console.log(got.failures.length ? text : `${piece}: ${seconds} s, ${share ? `${all.length} flown` : `${got.counts.pass} pass`}`);
-  const stopped = limit && code !== 0 && !failed.length;
+  const stopped = limit && got.failures.length > 0 && got.failures.every((f) => f.name.startsWith(basename(file))); // the kill is named for the file
   return { result: { file: piece, seconds, ...got, flown: all.reduce((sum, r) => sum + r.seconds, 0), ...(share && { runs: all }), ...(stopped && { stopped }) }, text };
 }
 
@@ -87,9 +87,16 @@ async function shard(i, n) {
 async function failedShards() {
   const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN } = process.env;
   const api = async (path) => {
-    const got = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/${path}`, { headers: { authorization: `Bearer ${GITHUB_TOKEN}` } });
-    if (!got.ok) throw new Error(`${path}: ${got.status}`);
-    return got.json();
+    for (let tries = 1; ; tries++) {
+      try {
+        const got = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/${path}`, { headers: { authorization: `Bearer ${GITHUB_TOKEN}` } });
+        if (!got.ok) throw new Error(`${path}: ${got.status}`);
+        return await got.json();
+      } catch (e) {
+        if (tries === 5) throw e;
+        await new Promise((ok) => setTimeout(ok, tries * 2000));
+      }
+    }
   };
   const shares = split(files(), times()), failed = [];
   for (const { id, name } of (await api(`actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100`)).jobs) {
@@ -103,7 +110,9 @@ async function failedShards() {
 async function finish(dir) {
   mkdirSync(dir, { recursive: true });
   const expected = pieces(files(), times()), last = sampled(files(), times());
-  const { stopped, lost } = repeats(expected, results(dir), await failedShards()), into = { i: 0, out: join(dir, 'shard-0') };
+  let { stopped, lost } = repeats(expected, results(dir));
+  if (lost.length) ({ lost } = repeats(expected, results(dir), await failedShards()));
+  const into = { i: 0, out: join(dir, 'shard-0') };
   const done = await runAll(stopped, { ...into, slots: 1, more: { again: 'over the time limit', stopped: false } });
   await runAll(lost, { ...into, done, more: { again: 'its machine was lost', stopped: false } });
   const runs = standing(results(dir)).filter((r) => r.runs);

@@ -113,8 +113,8 @@ async function results(hub, started, say) {
     const files = where(readdirSync(join(root, 'tests'))).remote, times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8'));
     const got = gather([...pieces(files, times), ...sampled(files, times)], read('json').map((t) => JSON.parse(t)));
     if (!got.failures.length) got.failures.push(...run.failed.map((name) => ({ name }))); // named by a shard whose results were then lost
-    if (got.failures.length) say(['GitHub has failed; only the timing tests here may still be running', ...got.failures.map((f) => `FAIL ${said(f)}`)].join('\n'));
     if (run.conclusion !== 'success' && !got.failures.length) got.failures.push({ name: `the GitHub run ended ${run.conclusion}` });
+    if (got.failures.length) say(['GitHub has failed; only the timing tests here may still be running', ...got.failures.map((f) => `FAIL ${said(f)}`)].join('\n'));
     return { ...got, note: `GitHub run ${run.id} ${run.conclusion}`, text: `${run.html_url}\n${read('log').join('')}` };
   } finally {
     rmSync(dir, { recursive: true, force: true });

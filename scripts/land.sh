@@ -57,26 +57,34 @@ fit() {
   done
 }
 
-# (Not local, as the trap reads them after `main` has ended: the branch and worktree it makes, and what it has made so far.)
-name='' tree='' made='' pushed='' running=''
+# (Not local, as the traps read them: the branch and worktree it makes, what it has made so far, what runs and what is merged.)
+name='' tree='' made='' pushed='' running='' merged=''
 tidy() {
   [ -z "$made" ] || { git worktree remove --force "$tree" 2>/dev/null || true; git branch -qD "$name" 2>/dev/null || true; }
   [ -z "$pushed" ] || git push -q origin --delete "$name" 2>/dev/null || true
 }
 trap tidy EXIT
 # Runs a command in the worktree, in the background, as bash hears a signal only between two commands or in a `wait`.
-within() { (cd "$tree" && exec "$@") & running=$!; wait "$running"; }
+within() {
+  local code=0
+  (cd "$tree" && exec "$@") & running=$!
+  wait "$running" || code=$?
+  running=''
+  return "$code"
+}
 # Ends what runs, then this, exit $1; `tidy` is not cut short by a second signal.
 stop() {
   trap '' INT TERM HUP
-  echo 'land: stopped, nothing more is merged' >&2
+  local run
   [ -z "$running" ] || { kill -TERM "$running" && wait "$running"; } 2>/dev/null || true
+  [ -z "$pushed" ] || for run in $(ghp run list --branch "$name" --json databaseId,status --jq '.[]|select(.status!="completed").databaseId' 2>/dev/null); do ghp run cancel "$run" >/dev/null 2>&1 || true; done
+  echo "land: stopped.${merged:+ On main now:$merged}" >&2 || true
   exit "$1"
 }
 trap 'stop 129' HUP; trap 'stop 130' INT; trap 'stop 143' TERM
 
 main() {
-  local root here n i mergeable branch oid from combined tested why merged='' heads=() dry='' bad=0
+  local root here n i mergeable branch oid from combined tested why heads=() dry='' bad=0
   [ "${1:-}" != --dry ] || { dry=1; shift; }
   [ $# -gt 0 ] || refuse 'usage: scripts/land.sh [--dry] <n> [<n> ...]'
   for n in "$@"; do [[ "$n" =~ ^[0-9]+$ ]] || refuse "$n is no PR number"; done
