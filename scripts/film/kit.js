@@ -227,9 +227,9 @@ export function roll(scenes, rate) {
       if (airless) clearAir(false);
       sw.input.fire = false;
       say(c.words ?? '');
-      Object.assign(words.style, c.seat ? { top: '84px', bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (from your seat, over the ship's own bars)
       document.body.dataset.film = c.seat ? 'on' : c.hud ?? '';
       c.set();
+      Object.assign(words.style, c.seat ? { top: sw.sim.boss ? '92px' : '84px', bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD, a boss's bar on it)
       sw.loop.setPaused(true);
       look(c, 0, true);
     },
