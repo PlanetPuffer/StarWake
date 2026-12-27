@@ -604,10 +604,17 @@ The owner: "The bombards shot, has lines that doesn't align with the ship from w
 the muzzle would be as it fired, while the ship went on: up to 170 units off its gun leading a wave, 44 in the fleet
 battle. Rulings:
 
-- **A Bombard stands to fire** (`GREAT_GUN.brake`, `braking` in cruiser.js). A lane that lies still and starts at the muzzle
-  needs a muzzle that lies still. Over the 4 s before its breech opens it slows to nothing; it moves off once the shot has gone,
-  been spoiled or its breech is broken. In the fleet battle it also turns onto its next shot's line in those 4 s (`layGun`), so
-  its barrel lies along the lane as it lights.
+- **Leading a wave it stands to fire** (`SIEGE.brake`, `braking` in cruiserwave.js). It makes 28 a second and you are what it
+  shoots at, so a lane you can dodge fairly has to lie still, and one that also starts at the muzzle needs a muzzle that lies
+  still. Over the 4 s before its breech opens it slows to nothing; it moves off once the shot has gone, been spoiled or its
+  breech is broken.
+- **In a fleet battle it goes on** (`holdLane` in cruiser.js), at its fleet's 3 to 6 a second. The far end of its lane, the spot on the
+  enemy's hull, lies still from the moment it lights; the near end goes with the muzzle and comes, as the shot leaves, to
+  where the lane was laid before. So the lane swings by under two degrees in 6 s, slower than any ship flies. Between shots the
+  gun already lies on its next spot, so the barrel is along the lane as it lights.
+- **Standing was tried there first and changed the war.** Over 40 seeds, each side, nobody flying (80 battles), a Bombard that stands loses
+  1,403 hull to the enemy's breakers and raiders where it lost 1,066, and its breech falls in 41 battles for 26. Going on it
+  loses 996, and its breech falls in 22: as before the fix, within chance. Who wins, the length and the ships sent out are the same in all three.
 - `tests/cruiserclear.test.js` asks that a cruiser never stands still for 3 s: a stand to fire is not counted
   (`cruiserclearkit.js`), as the Crescent's spent lie is not.
 - **The capitals' broadsides are as they were.** Their lanes too are laid from where each gun will be, so as one lights it

@@ -144,7 +144,7 @@ async function doStep(page, step, ctx) {
     await page.waitForTimeout(150); // the DOM's own transitions
     const file = join(ctx.out, step.shot === ctx.scenario ? `${ctx.scenario}.png` : `${ctx.scenario}-${step.shot}.png`);
     const box = step.of ? await page.locator(step.of).first().boundingBox() : null;
-    const png = await page.screenshot({ path: file, ...(box && { clip: { x: box.x, y: box.y, width: box.width, height: step.tall ?? box.height } }) });
+    const png = await page.screenshot({ path: file, timeout: 3 * BOOT_TIMEOUT, ...(box && { clip: { x: box.x, y: box.y, width: box.width, height: step.tall ?? box.height } }) });
     const stats = await checkPng(page, png);
     if (stats.blank) throw new Error(`${file} is blank or black (mean ${stats.mean.toFixed(1)}, spread ${stats.spread.toFixed(1)}); WebGL did not draw`);
     ctx.shots.push(file);
