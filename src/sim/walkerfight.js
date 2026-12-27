@@ -26,8 +26,8 @@ const PAY = 0.5, KNEES = 0.4;
 export const STORE = 0.5;
 /** Its whole pay in sector `s`, in credits. */
 export const walkerPay = (s) => Math.round(objectivePay(s) * PAY);
-/** A gantry hits as hard from sector 5 as at 8: more of what it does can be got out of than of the others', so who never dodges was let off lightly at 5. */
-const HITS_FROM = { gantry: 8 };
+/** A gantry hits as hard from sector 5 as at 11: more of what it does can be got out of than of the others', so who never dodges was let off lightly at 5. */
+const HITS_FROM = { gantry: 11 };
 /** What walker `id`'s attacks hit for in sector `s`, times ATTACKS' own damage: a little more each sector, less than a boss's, for its hull grows too. */
 export const walkerHits = (s, id) => 1.04 + 0.02 * (Math.max(HITS_FROM[id] ?? 5, Math.min(s, 25)) - 5);
 const TOLD = 5; // seconds after you arrive that you are told of it

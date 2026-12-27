@@ -9,7 +9,7 @@ import { hurtable } from '../src/sim/targeting.js';
 import { ATTACKS as ALL } from '../src/sim/walkerattacks.js';
 import { HORIZON, walkerHits } from '../src/sim/walkerfight.js';
 import { DT } from './simkit.js';
-import { by, far, ground, hold, strike, told } from './walkerkit.js';
+import { GROUNDS, by, far, fightWalker, ground, hold, strike, told } from './walkerkit.js';
 
 const ATTACKS = ALL.gantry, UP = new Vector3(0, 1, 0);
 const gantry = (over) => ground({ walker: 'gantry', seed: 2, ...over });
@@ -207,10 +207,17 @@ test('once the first has left, one who gets behind it, or dies, turns none of th
   }
 });
 
-test('it hits as hard at sector 5 as at 8, and harder from there on; the others grow from 5', () => {
-  const [five, eight, twelve] = [5, 8, 12].map((number) => gantry({ number }).walker.hits);
-  assert.ok(five === eight && twelve > eight, `${five}, ${eight}, ${twelve}`);
-  for (const id of ['siege', 'keep']) assert.ok(walkerHits(5, id) < walkerHits(8, id) && walkerHits(8, id) === eight);
+test('it hits as hard at sector 5 as at 11, and harder from there on; the others grow from 5', () => {
+  const [five, eleven, twelve] = [5, 11, 12].map((number) => gantry({ number }).walker.hits);
+  assert.ok(five === eleven && twelve > eleven, `${five}, ${eleven}, ${twelve}`);
+  for (const id of ['siege', 'keep']) assert.ok(walkerHits(5, id) < walkerHits(8, id) && walkerHits(11, id) === eleven);
+});
+
+test('the scripted pilots turn about over the ground, not into it, however steep the dive they turn out of', () => {
+  for (const go of [2071, 2027, 2005]) { // each was flown into the ground by a pilot nearly whole
+    const { by } = fightWalker({ who: 'good', sector: 8, biome: 'rocky', seed: GROUNDS.rocky[go % 6], turn: go, walker: 'gantry', plan: 2 });
+    assert.ok(!(by.crash > 100), `fight ${go}: ${by.crash}`);
+  }
 });
 
 test('its beam gun shot out, at any place on its rail, breaks both knees of one end, and fires no more over the horizon', () => {
