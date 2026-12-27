@@ -242,10 +242,13 @@ whole. Each tool's own header says more.
   [--walker siege|keep] [--plan 2] | --spots [--down]`: a planet's great walker fought by scripted pilots: won, died, the lowest a middle won fight got to and how long; `--spots`: what
   a ship held circling at each of 28 places round it loses in a minute, standing or (`--down`) on its knees, for "no safe spot"; `--hits`: its damage scale, to try another; `--wing`: with a wing called; `--plan`: so many of the Keep's guns shot out first. For any change to
   `src/sim/walker*.js`.
-- `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--rows] [--read <file>] [--against <file>] [--by]`:
-  whole ordinary planet surfaces flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
-  and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
-  one) and keep each median within 10%; many seeds by `npm run remote`.
+- `node tests/tools/wardenflight.mjs [--biomes rocky,ice,...] [--planets 20] [--from 1] [--seconds 60] [--sector 8]`: wardens on many
+  planets with somebody passing round them: on how many one keeps a site, how many wait where the ground hides them, the least room
+  under one, how far it goes from its site, what it fires. For any change to `src/sim/warden.js`, a planet's ground or its sites.
+- `node tests/tools/wardenfight.mjs [--how chase,round,over] [--guns pulse,scatter] [--second seeker] [--hands average,good] [--sector 8] [--seeds 8] [--try hull=80,turn=0.3]`:
+  one warden fought alone by a scripted hand that flies straight at it, round it or over it: how long it lasts and what it lands; `--shots`: the share of
+  its bolts that land on somebody who flies straight and who turns, by distance (`--role gunboat` for another's); `--wing`: what a beacon's wing does to it. For any change to its numbers.
+- `npm run film -- planet-warden <out folder>`: a warden waiting, rising, its plough struck, gone over, felled, and the other two sides', 48 s.
 - `node tests/tools/grazerflight.mjs [--biomes rocky,ice,...] [--planets 35] [--from 1] [--seconds 60]`: pairs of grazers flown over many planets,
   with somebody passing over and with somebody on their tail: how many flew into the ground (it fails on one), the least room under them, how
   low they keep, how often they pop up and fire. For any change to `src/sim/grazer.js`, the pull-up or a planet's ground.
