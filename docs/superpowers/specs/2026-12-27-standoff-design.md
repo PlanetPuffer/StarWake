@@ -3,8 +3,8 @@
 *(Owner, 27 December 2026, of its picture and film: "Yeah standoff mission is a yes.")* The mission is approved and built (see "Built" at
 the end); its relic, the two guns, is still a proposal. *(Owner, 27 December 2026, of the couriers: "I don't like chapter 3
 at all not gonna lie. Can't imagine how it will be designed.")* It takes the place of "The split"'s sector in
-`2026-12-23-starwake-story-design.md` and of the two couriers in `2026-12-23-starwake-story-words.md`. Pictures: `npm run film -- standoff <out>` (40 s) and `node docs/mockups/standoff/sheet.mjs <out.jpg>`, of the game's own Meridian and
-Bastion. Put on for them: where the ships lie, the heat in the guns, the rogues' flight.
+`2026-12-23-starwake-story-design.md` and of the two couriers in `2026-12-23-starwake-story-words.md`. Its film, of the game itself:
+`npm run film -- standoff <out>` (59 s).
 
 Two capital ships, one of each navy, lie nose to nose with their guns on each other, about to make peace. Rogues who live off the
 war strike at both, so that each blames the other. Neither ship dares move. You fly in the gap and shoot the rogues down. Each hit

@@ -15,7 +15,7 @@ whole. Each tool's own header says more.
   an escort's convoy, the story's beacon tender, a station and the story's living hull get through, side by side, with you idle and with a stand-in who does a share of
   the model pilot's damage. For a change to either (see that file).
 - `node tests/tools/standofffight.mjs [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse] [--sectors 5,8,12] [--mates 0]
-  [--sides none] [--seeds 1-20] [--temper n]`: how often the harness's hands hold the peace in the story's standoff, by pilot, ship, sector and
+  [--sides none] [--seeds 1-20] [--temper n] [--hits]`: how often the harness's hands hold the peace in the story's standoff, by pilot, ship, sector and
   side, how angry the ships got and when it was lost. For a change to its strikes or its anger (see that file).
 - `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:
   what the story's gifts (the lit gate's 5%, the wreck drones) are worth over a run: sectors won with and without them on the same
@@ -258,8 +258,8 @@ whole. Each tool's own header says more.
   it lasts and how many gun-seconds of the ring it meets, low and high, for two ships; for a change to the yard's hulls, shutters or what sees you.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base
   stand out from what is round them at each hour, beside noon, fliers and vehicles, for a change to the hours' light or to how an enemy is lit (see that file).
-- `npm run film -- standoff <out folder>`: a proposal for the story's third chapter, two capital ships nose to nose with their guns heating, 40 s;
-  its sheet is `node docs/mockups/standoff/sheet.mjs <out.jpg>`.
+- `npm run film -- standoff <out folder>`: the story's third chapter, 59 s: the two warships as you arrive, a strike beaten, their guns heating,
+  one held just short of firing, both standing down and turning away; then the peace lost.
 - `npm run film -- basefight <out folder>` (was `basefilm`): the attack on your base on the ground, a film of 56 s with
   captions: the way in, dropships on two sides, your guns, a raid, the wall, a tank at the tower, the win, the fall.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
