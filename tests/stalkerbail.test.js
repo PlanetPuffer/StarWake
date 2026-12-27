@@ -3,12 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { LEVEL, offWall } from '../src/gen/baseplan.js';
-import { FALL, fallAt, fallFrom, leaping } from '../src/gen/shipkit/stalkerleap.js';
+import { FALL, WHEN, fallAt, fallFrom, leaping } from '../src/gen/shipkit/stalkerleap.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { drops } from '../src/sim/baseattack.js';
 import { shipHit } from '../src/sim/boss.js';
-import { BAIL, COUNTS } from '../src/sim/stalkers.js';
+import { GLIDE_TIME } from '../src/sim/dropships.js';
+import { BAIL, COUNTS, CROUCHED } from '../src/sim/stalkers.js';
 import { DT, controls } from './simkit.js';
+import { landerLook } from '../src/render/landerlook.js';
 import { baseSim, baseWith } from './basefightkit.js';
 
 const WALLS = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 3 }])), OTHER = { hegemony: 'compact', compact: 'hegemony' }, SECTOR = 8;
@@ -36,6 +38,13 @@ function shoot(sim, ship, share = 0.01) {
   for (let i = 0; i < 20 && ship.alive; i++) events.push(...step(sim));
   assert.ok(!ship.alive, 'shot down');
   return events;
+}
+/** `k`'s dropship comes in over the town instead, `t` seconds into its glide. */
+function overTown(k, t) {
+  k.from.set(k.spot.x, 0, k.spot.z).setLength(Math.hypot(k.spot.x, k.spot.z) - 900);
+  k.t = t;
+  const p = k.ship.flight.position, y = p.y;
+  p.lerpVectors(k.spot, k.from, (1 - t / GLIDE_TIME) ** 1.6).setY(y); // there already: it did not fly there in a step
 }
 const walkerOf = (sim) => sim.baseFight.vehicles.find((v) => v.walker);
 
@@ -93,11 +102,9 @@ test('one that would come down near a wall that stands lands right before it, wa
   let seen = 0;
   for (const by of ['hegemony', 'compact']) for (const t of [9, 11]) {
     const { sim, k, ship } = loaded({ by, at: 1 }), said = [], own = (type) => said.filter((e) => e.type === type).length;
-    const out = new Vector3(k.spot.x, 0, k.spot.z).normalize(); // it comes in over the town
-    k.from.set(k.spot.x, 0, k.spot.z).addScaledVector(out, -900);
-    k.t = t;
+    overTown(k, t);
     step(sim);
-    shoot(sim, ship);
+    said.push(...shoot(sim, ship)); // (it is warned of as it gets out)
     const v = walkerOf(sim), section = v.lane.way.section, wall = sim.standing.find((s) => s.stand.at === `wall${section}`);
     if (!v.fall.springs) continue;
     seen++;
@@ -109,7 +116,7 @@ test('one that would come down near a wall that stands lands right before it, wa
     }
     assert.deepEqual([own('stalkerJets'), own('stalkerCrouch'), own('stalkerLeap'), own('stalkerLand')], [1, 1, 1, 2]);
     const told = said.find((e) => e.type === 'stalkerCrouch').seconds;
-    assert.ok(Math.abs(warned - told) < 0.1 && warned > 1.4, `told ${told} s before, and ${warned}`);
+    assert.ok(Math.abs(warned - told) < 0.1 && warned > WHEN.go + CROUCHED - 0.1, `told ${told} s before, and ${warned}`);
     assert.ok(inAir > 2.5 && v.lane.left[v.next] < v.lane.left[v.lane.breach], 'inside');
   }
   assert.ok(seen >= 2, `${seen} came down by a wall`);
@@ -127,6 +134,43 @@ test('hit very hard its ship goes and a leg with it; three vehicles are lost wit
   shoot(three.sim, three.ship);
   assert.equal(three.sim.baseFight.vehicles.length, 0);
   assert.equal(three.sim.baseFight.worth(three.ship), 4 / all);
+});
+
+test("a deck shot off the Compact's lets its stalker go, and all of it is paid once", () => {
+  const { sim, k, ship } = loaded({ by: 'compact' }), all = drops(SECTOR) * 4, lost = sim.baseFight.spill(ship), v = walkerOf(sim);
+  assert.ok(ship.alive && v.fall && ship.lander.freed && k.squad.includes(v));
+  assert.equal(v.walker.off.size, 0);
+  assert.ok(Math.abs(lost + sim.baseFight.worth(ship) + sim.baseFight.worth(v.ship) - 4 / all) < 1e-9);
+});
+
+test('stunned as it falls it comes down all the same; with two legs off it lies where it lands; and it walks where the wall it was to spring over has gone', () => {
+  for (const what of ['stun', 'legs', 'wall']) {
+    const { sim, k, ship } = loaded({ at: 1 });
+    overTown(k, 9);
+    step(sim);
+    shoot(sim, ship);
+    const v = walkerOf(sim), said = [];
+    assert.ok(v.fall.springs, 'it means to spring');
+    if (what === 'stun') v.ship.stun = 30;
+    if (what === 'legs') v.walker.off.add(0).add(1);
+    if (what === 'wall') sim.standing.find((s) => s.stand.at === `wall${v.lane.way.section}`).alive = false;
+    for (let i = 0; i < 14 / DT; i++) said.push(...step(sim).map((e) => e.type));
+    assert.ok(!v.fall && !v.walker.air, `${what}: down`);
+    assert.equal(said.includes('stalkerLeap'), false, what);
+    if (what === 'wall') assert.ok(v.next > 2, 'it walks on');
+    if (what === 'legs') assert.ok(v.ship.dmg.hull < BAIL.hull * v.ship.dmg.hullMax, 'it burns out');
+  }
+});
+
+test('a stalker that got out is drawn as itself alone: none of what its ship held falls as wreckage; what is lost with its ship does', () => {
+  for (const [stalker, falls] of [[true, 0], [false, 3]]) {
+    const { sim, ship } = loaded({ stalker });
+    shoot(sim, ship);
+    let fell = 0, gone = 0;
+    const meshes = [1, 2, 3].map(() => ({ userData: { dispose: () => gone++ } })), load = { userData: { meshes } }, entry = { ship, mesh: { remove() {} }, own: { load } };
+    landerLook.spill(entry, () => fell++);
+    assert.deepEqual([fell, gone, entry.own.load], [falls, 3 - falls, null]);
+  }
 });
 
 test('too low to brake, it is lost with its ship', () => {

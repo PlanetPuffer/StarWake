@@ -96,12 +96,12 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
   /** The ship of landing `k` is shot down loaded, or the deck its load rides on off it: a stalker gets out (see vehicles.js bailOut). How many vehicles' worth went with it. */
   function unload(k) {
     const { lander } = k.ship, got = driven.bailOut(k.ship, lander.cargo);
-    lander.cargo = null;
+    Object.assign(lander, { cargo: null, freed: got !== null }); // (`freed`: for the view, nothing of its load falls with it)
     Object.assign(k, { out: true, squad: got ? [got] : [] });
     return SQUAD - (got?.counts ?? 0);
   }
   /** Whether landing `k` has nothing left standing or to come. */
-  const spent = (k) => k.phase === 'down' || (k.phase === 'landed' && !k.ship.alive && alone(k));
+  const spent = (k) => k.phase === 'landed' && !k.ship.alive && alone(k);
   /** A dropship with none of its squad left comes in over the town and fires on the tower (see ai.js pickQuarry): what is left of them never just waits. */
   function press(k) {
     const { ship } = k;
