@@ -180,8 +180,8 @@ import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './ra
 import { createOnAir } from './voices/onair.js';
 import { createVoyage } from './voyage.js';
 import { ROOM as STANDOFF_ROOM, clearOfShips, createStandoff, layStandoff, offLine, planStrikes, standoffMission } from './standoff.js';
-import { LEVEL as WATCH_LEVEL, ROAD, STANDS, TOUGH as WATCH_TOUGH, createLastWatch, watchMission } from './lastwatch.js';
-import { NAMES as GUARD, PILOT as OLD_GUARD, SHIP as GUARD_SHIP, createPost, kitAt, postTakes, postTurns, shipOf as guardShip } from './oldguard.js';
+import { LEVEL as WATCH_LEVEL, ROAD, STANDS, THORNS, TOUGH as WATCH_TOUGH, createLastWatch, watchMission } from './lastwatch.js';
+import { LAYS, SLUG, NAMES as GUARD, PILOT as OLD_GUARD, SHIP as GUARD_SHIP, createPost, kitAt, postTakes, postTurns, shipOf as guardShip } from './oldguard.js';
 import { HULL_ROOM, HULL_TOUGH, clearOfHull, createWound, planWound, woundMission, woundStart } from './wound.js';
 import { createWreckCrews } from './wreckcrews.js';
 import { gateMends } from './litgate.js';
@@ -243,7 +243,7 @@ export const EVENT_TYPES = [
   'tenderArrive', 'tenderDocked', 'beaconLit', 'droneMend', 'crewMend', 'twinBlast',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
-  'holdPost', 'guardBeaten', 'guardFree',
+  'holdPost', 'guardBeaten', 'guardFree', 'thornWind',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
   'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'towerWarn', 'towerLeft', 'gunsLay', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
 ];
@@ -1912,7 +1912,7 @@ export function createSim({
         if (terrain) at.y = Math.max(at.y, position.y) + WING_DROP * (i + 1);
         if (isClearSpawn(at)) break;
       }
-      return addGuard(at, WATCH_LEVEL(curve));
+      return addGuard(at, WATCH_LEVEL);
     },
   });
   if (sector?.twoGuns) sim.twoGuns = createTwoGuns(sim, berthOf(player.plan), {
@@ -5850,6 +5850,7 @@ export function createSim({
       const takes = postTakes(ship, vel, fromDir ?? shooterPos(by, source)?.clone().sub(ship.flight.position) ?? null);
       amount *= takes;
       if (takes < 1 && ship.wing) sim.guardHelp?.struck();
+      else if (takes < 1 && by === 'player') lastWatch.met();
     }
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
     const { groundFight } = sim;
@@ -6468,7 +6469,7 @@ export function createSim({
     const stray = e.wing ? (e.flying ? e.flying.fly.spread - 1 : 0) : null;
     const shot = kitShot(e.kit.primary, tuning, dps, overdriving(e) ? e.kit.module.stats.rateMul : 1, stray), { every } = e.kit.plan;
     if (every) { // his own gun's rate, and as much harm in the same time (see oldguard.js)
-      shot.damage *= every / shot.period;
+      shot.damage *= (every / shot.period) * (e.kit.plan.harm ?? 1);
       shot.period = every;
     }
     return shot;
@@ -8388,6 +8389,8 @@ export function createSim({
     const stats = ROLE_STATS[ship.role];
     const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1) * (ship.flying?.fly.spread ?? 1);
     spreadDirection(k >= 0 ? barrel(ship, k, _n) : forwardOf(f.quaternion, _n), spread, ship.draws ?? rng, _n); // a brought ship's on its own stream (see bring)
+    const laid = shot && ship.kit.laid;
+    if (laid && _w.copy(laid).sub(_v).angleTo(_n) < ship.kit.plan.lays) _n.copy(_w).normalize();
     let fired;
     const flak = ship.role === 'broadside' ? takeShell(ship, sim.time) : null;
     if (flak) fired = fireBroadsideFlak(ship, _v, _n, flak);
@@ -8402,6 +8405,16 @@ export function createSim({
       if (fired) emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind: voiceOf(ship), pos: _v.clone(), dir: _n.clone() });
     }
     if (fired && k >= 0) ship.pivots[k].fired = sim.time;
+  }
+
+  /** Enemy `e`'s rails alight for `left` seconds before its slug; one who lays his gun (oldguard.js LAYS) picks now where you will be by then, by how you fly now. */
+  function lightRails(e, left) {
+    e.kit.glint = left;
+    if (e.kit.plan.lays) {
+      const t = preyShip(e, sim)?.flight;
+      e.kit.laid = t ? t.position.clone().addScaledVector(t.velocity, left) : null;
+    }
+    emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
   }
 
   /**
@@ -10973,13 +10986,13 @@ export function createSim({
 
   /** The old guard at his post before the last beacon, half grown over, and the last watch's own part of the sim (see lastwatch.js, oldguard.js). */
   function standWatch() {
-    const { route } = sim.mission, level = WATCH_LEVEL(curve);
+    const { route } = sim.mission, level = WATCH_LEVEL;
     const at = route.end.clone().addScaledVector(route.dir, -STANDS), way = lookRotation(at, route.start, new Quaternion());
-    const foe = seatRival({ ...OLD_GUARD, kit: kitAt(level) }, { shipId: GUARD_SHIP, look: 0, ...guardShip(true) }, WATCH_TOUGH, at, way);
+    const foe = seatRival({ ...OLD_GUARD, kit: { ...kitAt(level), lays: LAYS, harm: SLUG } }, { shipId: GUARD_SHIP, look: 0, ...guardShip(true) }, WATCH_TOUGH, at, way);
     foe.dmg.regenRate = 0; // it stays shot away: whatever you fly and fire, what you have done to him is done
     foe.flying.dodge = null; // lined up he does not jink, as other pilots do: his star is his answer (jinking too, a slow ship or a gun to be held on him could not beat him)
     Object.assign(foe, { guarding: createPost(), nature: { asks: false, calls: false } }); // he asks for no quarter and calls nobody out
-    return createLastWatch(sim, foe, { emit, free: () => {
+    return createLastWatch(sim, foe, { emit, light: (left) => lightRails(foe, left), thorns: () => throwThorns(foe), free: () => {
       const pos = foe.flight.position.clone(), facing = foe.flight.quaternion.clone();
       foe.alive = false;
       emit({ type: 'despawn', id: foe.id });
@@ -10988,6 +11001,19 @@ export function createSim({
       w.flight.velocity.set(0, 0, 0);
       emit({ type: 'guardFree', id: w.id, pos });
     } });
+  }
+
+  /** The living hull on old guard `foe` throws its thorns at where you will be, from his grown side (see lastwatch.js THORNS). */
+  function throwThorns(foe) {
+    const { position, quaternion, velocity } = foe.flight, t = player.flight, { count, fan, speed, harm } = THORNS;
+    const from = rightOf(quaternion, new Vector3()).multiplyScalar(-foe.radius * 0.6).add(position);
+    const aim = (leadTarget(from, t.position, t.velocity, speed, new Vector3()) ?? t.position.clone()).sub(from).normalize();
+    const across = upOf(quaternion, new Vector3()).cross(aim).normalize(), dir = new Vector3();
+    for (let i = 0; i < count; i++) {
+      dir.copy(aim).applyAxisAngle(_v.copy(across).cross(aim), (i - (count - 1) / 2) * fan).multiplyScalar(speed);
+      sim.projectiles.spawn({ pos: from, vel: dir, damage: harm * damageScale(foe), owner: 'enemy', life: BARB_LIFE, radius: BARB_RADIUS, kind: 'barb', damageKind: 'acid', source: foe.id, side: firesFor(foe) });
+    }
+    emit({ type: 'shot', owner: 'enemy', id: foe.id, kind: 'barb', pos: from, dir: aim });
   }
 
   /** The old guard, come in, at `at` and yours: beside your wing and none of it (`guard`), his kit at `level`. */
@@ -12328,8 +12354,7 @@ export function createSim({
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, gun); // a rail slug, its glint over
       if (trigger(e, fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt * (e.ai?.haste ?? 1))) { // a rail's next glint waits for its slug
         if (kit?.primary?.id === 'rail' && !gunGone(e, e.gunIndex % e.plan.guns.length)) {
-          kit.glint = kit.plan.glint ?? RAIL_GLINT;
-          emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
+          lightRails(e, kit.plan.glint ?? RAIL_GLINT);
         } else {
           fireEnemy(e, gun);
           if (ROLE_STATS[e.role].twin) fireEnemy(e, gun); // and its other barrel with it

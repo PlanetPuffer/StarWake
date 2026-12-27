@@ -1,17 +1,18 @@
-// The last watch's duel (src/sim/lastwatch.js): how long the old guard stands against a plain pilot, and what he lands on them, by
-// ship and by gun, for tuning him; tests/watchduel.test.js holds the terms.
+// The last watch's duel (src/sim/lastwatch.js), for tuning the old guard: how many of `--seeds` fights (20) a weak, an average and a good hand
+// (tests/watchkit.js WATCH_HANDS) win with their own hull, half improved (`--level 3`), in each of `--sectors`, how long it lasts and what he lands;
+// with `--each ships` or `guns`, that for each of those. `--gun 1`: the gun's level alone. tests/watchduel.test.js holds the terms.
 //
-//   node tests/tools/watchduel.mjs [ships|guns|sectors] [--level 1|3|5] [--seeds N] [--sector N]
+//   node tests/tools/watchduel.mjs [--hands weak,average,good] [--sectors 8] [--each ships|guns] [--level 1-5] [--gun 1-5] [--seeds N]
 import { ITEMS } from '../../src/sim/arsenal.js';
 import { SHIPS } from '../../src/sim/progress.js';
-import { watchDuel } from '../watchkit.js';
+import { WATCH_HANDS, watchFight } from '../watchkit.js';
 
-const args = process.argv.slice(2), option = (name, or) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : or);
-const level = option('--level', 3), number = option('--sector', 7), seeds = Array.from({ length: option('--seeds', 6) }, (_, i) => i + 1);
-const rows = args[0] === 'guns' ? Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'primary').map((primary) => [primary, { primary }])
-  : args[0] === 'sectors' ? [6, 8, 10, 12, 15].map((n) => [`sector ${n}`, { number: n }]) : Object.keys(SHIPS).map((ship) => [ship, { ship }]);
-const mid = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
-for (const [name, of] of rows) {
-  const got = seeds.map((seed) => watchDuel({ level, number, seed, ...of })), won = got.map((g) => g.won ?? Infinity);
-  console.log(`${name}: ${mid(won).toFixed(0)} s (${won.map((w) => w.toFixed(0)).join(' ')}), he lands ${mid(got.map((g) => g.lands)).toFixed(1)} a second, ${mid(got.map((g) => g.share)).toFixed(1)} of all you have`);
+const args = process.argv.slice(2), word = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
+const n = +word('--seeds', 20), level = +word('--level', 3), gunLevel = +word('--gun', level), each = word('--each', null);
+const whose = each === 'ships' ? Object.keys(SHIPS).map((ship) => ({ ship })) : each === 'guns' ? Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'primary').map((primary) => ({ primary })) : [{}];
+const mid = (list) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1].toFixed(0) : '-');
+for (const number of word('--sectors', '8').split(',').map(Number)) for (const hands of word('--hands', Object.keys(WATCH_HANDS).join()).split(',')) for (const of of whose) {
+  const got = Array.from({ length: n }, (_, i) => watchFight({ level, gunLevel, number, hands, seed: i + 1, ...of })), won = got.filter((g) => g.won), died = got.filter((g) => g.died);
+  const does = (k) => (got.reduce((s, g) => s + (g.took[k] ?? 0) / g.seconds, 0) / n).toFixed(1), left = (100 * died.reduce((s, g) => s + g.his, 0)) / Math.max(1, died.length);
+  console.log(`sector ${number} ${[hands, ...Object.values(of)].join(' ')}: won ${won.length} of ${n}, out of time ${n - won.length - died.length}; won in ${mid(won.map((g) => g.seconds))} s, lost in ${mid(died.map((g) => g.seconds))} s with ${left.toFixed(0)}% of him left; he does ${does('big')} a second by great blows, ${does('small')} by small ones, of your ${got[0].yours.toFixed(0)}`);
 }

@@ -20,6 +20,10 @@ export const SHIP = FLIES;
 
 /** His rail driver fires once in so long (s), its rails alight for so long before each slug; and each of his swarms puts so many small missiles into one target. */
 export const GUN = Object.freeze({ every: 1.6, glint: 0.6 }), SWARM_EACH = 5;
+/** Against you he lays his gun as its rails light: at where you will be once it fires if you fly on as you do, and it turns this far off his nose for it (radians). A break in that time is a miss. */
+export const LAYS = 0.25;
+/** …and each does this share of what it would. */
+export const SLUG = 0.95;
 /** What he carries, every item at `level`: nobody can change it, and it is for sale nowhere. */
 export const kitAt = (level) => Object.freeze({ primary: 'rail', secondaries: Object.freeze(['swarm']), module: 'flares', shield: 'standard', level, every: GUN.every, glint: GUN.glint, each: SWARM_EACH });
 

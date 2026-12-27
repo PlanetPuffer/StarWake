@@ -1,22 +1,31 @@
-// The last watch's duel, flown (tests/watchkit.js): in any ship and with any gun he can be beaten alone, and he is a fight. By tests/tools/watchduel.mjs.
+// The last watch's duel, flown (tests/watchkit.js): a hard fight, won by how you fly it and not by what you fly. By tests/tools/watchduel.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { SHIPS } from '../src/sim/progress.js';
-import { watchDuel } from './watchkit.js';
+import { watchFight } from './watchkit.js';
 
 const guns = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'primary');
-/** This pilot fires one gun and holds their course: they never dodge, boost, or use anything else they carry, so half as much again as they have is still a fair fight. */
-const FAIR = 1.5;
-/** As you first fly a ship or a gun, and half improved. */
-const levels = (each) => [1, 3].forEach(each);
-const beaten = (name, of) => levels((level) => test(`${name}, at level ${level}: he is beaten alone, in a fair fight`, () => {
-  const { won, share } = watchDuel({ level, seed: 2, ...of });
-  assert.ok(won !== null && won > 10 && share < FAIR, `${won?.toFixed(0)} s, ${share.toFixed(2)} of a hull and shield`);
-}));
-for (const ship of Object.keys(SHIPS)) beaten(ship, { ship });
-for (const primary of guns) beaten(primary, { primary });
+const fights = (n, of) => Array.from({ length: n }, (_, i) => watchFight({ number: 8, seed: i + 1, ...of }));
+const won = (list) => list.filter((f) => f.won).length;
+const middle = (list) => list.map((f) => f.seconds).sort((a, b) => a - b)[list.length >> 1];
 
-test('one who never fires does not beat him', () => {
-  assert.equal(watchDuel({ level: 3, fire: false, seconds: 60 }).won, null);
+/** Of 20 fights, half improved: how many each hand wins, by the owner's word that a story sector is hard. */
+const TERMS = { good: [13, 16], average: [6, 8], weak: [0, 3] };
+for (const [hands, [least, most]] of Object.entries(TERMS)) test(`${hands} hands win ${least} to ${most} of 20`, () => {
+  const got = fights(60, { hands }), n = won(got) / 3;
+  assert.ok(n >= least && n <= most, `${n.toFixed(1)} of 20`);
+  assert.ok(got.every((f) => f.won || f.died), 'decided, and never a wait');
+  if (hands !== 'good') return;
+  const t = middle(got.filter((f) => f.won));
+  assert.ok(t >= 60 && t <= 150, `won in ${t.toFixed(0)} s`);
+});
+
+for (const ship of Object.keys(SHIPS)) test(`${ship}: a good pilot can beat him in it`, () => {
+  const n = won(fights(8, { hands: 'good', ship }));
+  assert.ok(n >= 2, `${n} of 8`);
+});
+for (const primary of guns) test(`${primary}: a good pilot can beat him with it, half improved or as first fitted`, () => {
+  const n = [3, 1].map((gunLevel) => won(fights(8, { hands: 'good', primary, gunLevel })));
+  assert.ok(n[0] >= 2 && n[1] >= 1, `${n} of 8`);
 });

@@ -160,8 +160,8 @@ test('his flares meet missiles that are after you', () => {
   const missiles = (lamp) => {
     const { sim } = lamp ? brought() : lampSim({ voyage: { relic: null } });
     sim.invincible = true;
-    if (lamp) fly(sim, 1);
     const p = sim.player.flight, from = p.position.clone().add(new Vector3(0, 0, 260).applyQuaternion(p.quaternion));
+    if (lamp) sim.helper.flight.position.copy(p.position).add(new Vector3(60, 0, 0));
     for (let i = 0; i < 3; i++) sim.ordnance.spawn({ kind: 'missile', pos: from.clone().add(new Vector3(8 * i, 0, 0)), vel: p.position.clone().sub(from).setLength(150), damage: 20, owner: 'enemy', side: 'rogue', life: 8, speed: 150, turnRate: 2, radius: 1, target: sim.player, targetId: sim.player.id, source: -1 });
     const events = fly(sim, 6);
     return { thrown: typed(events, 'flares').filter((e) => e.owner === 'wing').length, met: typed(events, 'ordnanceHit').filter((e) => e.targetId === null).length };

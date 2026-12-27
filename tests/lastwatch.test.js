@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { AFTER, LINES, ROAD, STANDS } from '../src/sim/lastwatch.js';
+import { AFTER, ANSWERS, LINES, ROAD, STAGES, STANDS, THORNS } from '../src/sim/lastwatch.js';
 import { GUN, POST, SWARM_EACH, createPost, postTakes, stepPost } from '../src/sim/oldguard.js';
 import { advanceRun, createRun, routeCards } from '../src/sim/run.js';
 import { WATCH_MIX, offerStory } from '../src/sim/storycard.js';
@@ -25,10 +25,11 @@ function fly(sim, until, { seconds = 60, each = () => {} } = {}) {
   }
   return events;
 }
-/** A blow of yours that is the end of anyone, from over him. */
+/** The last blow of yours he can take, from over him. */
 function beat(sim) {
-  const { flight, radius } = guard(sim);
-  sim.projectiles.spawn({ pos: flight.position.clone().add(new Vector3(0, radius + 3, 0)), vel: new Vector3(0, -420, 0).add(flight.velocity), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  const { flight, radius, dmg } = guard(sim);
+  Object.assign(dmg, { hull: 1, shield: 0 });
+  sim.projectiles.spawn({ pos: flight.position.clone().add(new Vector3(0, radius + 3, 0)), vel: new Vector3(0, -420, 0).add(flight.velocity), damage: 100, owner: 'player', life: 1, radius: 0.6 });
   return fly(sim, (s) => s.mission.done, { seconds: 1 });
 }
 
@@ -121,6 +122,77 @@ test('his star takes three quarters of what meets it, from the front alone, for 
   assert.equal(postTakes(ship, null, new Vector3(1, 0, 0.1)), 1, 'from beside');
   ship.guarding.open = 0;
   assert.equal(postTakes(ship, new Vector3(0, 0, 1), null), 1);
+});
+
+/** You `off` from him in his own frame (he looks along -z), going at `vel` in the world, for `seconds`; what happened, each event with when. */
+function held(sim, off, seconds, { vel = null, hurt = null } = {}) {
+  const him = guard(sim), out = [];
+  for (let t = 0; t < seconds; t += DT) {
+    const p = sim.player.flight;
+    p.position.copy(him.flight.position).add(new Vector3(...off).applyQuaternion(him.flight.quaternion));
+    if (vel) p.velocity.copy(vel);
+    if (hurt) him.dmg.hull = hurt * him.dmg.hullMax, him.dmg.shield = 0;
+    sim.step(DT, controls(sim));
+    for (const e of sim.drainEvents()) out.push({ ...e, at: sim.time });
+  }
+  return out;
+}
+const his = (sim, events, type) => events.filter((e) => e.type === type && e.id === guard(sim).id);
+
+test('he lays his gun as its rails light, at where you will be if you fly on: his slug goes there, and a break leaves it behind', () => {
+  const off = (breaks) => {
+    const sim = watchSim(), him = guard(sim), p = sim.player.flight;
+    fly(sim, () => sim.time > 6.1);
+    p.position.copy(him.flight.position).add(new Vector3(0, 0, -220).applyQuaternion(him.flight.quaternion));
+    const across = new Vector3(1, 0, 0).applyQuaternion(him.flight.quaternion);
+    let lit = false;
+    for (let t = 0; t < 8; t += DT) {
+      sim.step(DT, controls(sim, { aimDir: lit && breaks ? across.clone().negate() : across.clone(), throttle: 1, boost: lit && breaks }));
+      for (const e of sim.drainEvents()) {
+        if (e.id !== him.id) continue;
+        if (e.type === 'glint') lit = true;
+        if (e.type !== 'shot' || e.weapon !== 'rail') continue;
+        const to = p.position.clone().sub(e.pos);
+        return to.projectOnPlane(e.dir).length(); // how far by it goes
+      }
+    }
+    return null;
+  };
+  const on = off(false), broken = off(true);
+  assert.ok(on !== null && broken !== null && broken > on + 5, `${on} by one who flies on, ${broken} by one who breaks`);
+});
+
+test('the living hull on him wakes as he is hurt: near him it glows, then throws its thorns, and not before, nor at one far off', () => {
+  const quiet = watchSim(), hurt = watchSim(), far = watchSim();
+  assert.equal(his(quiet, held(quiet, [-120, 0, 40], 12), 'thornWind').length, 0);
+  const events = held(hurt, [-120, 0, 40], 12, { hurt: 0.7 }), winds = his(hurt, events, 'thornWind'), thrown = his(hurt, events, 'shot').filter((e) => e.kind === 'barb');
+  assert.ok(winds.length >= 2 && thrown.length >= winds.length - 1);
+  thrown.forEach((e, i) => assert.ok(Math.abs(e.at - winds[i].at - THORNS.wind) < 2 * DT));
+  assert.equal(his(far, held(far, [0, 0, THORNS.near + 60], 12, { hurt: 0.7 }), 'thornWind').length, 0);
+});
+
+test('nearly beaten he presses you: a second slug on the heels of each, its rails alight before it too', () => {
+  const sim = watchSim(), events = held(sim, [0, 0, -200], 20, { hurt: 0.3 }), slugs = his(sim, events, 'shot').filter((e) => e.weapon === 'rail'), lit = his(sim, events, 'glint');
+  assert.ok(slugs.length >= 6 && lit.length >= slugs.length);
+  const gaps = slugs.slice(1).map((e, i) => e.at - slugs[i].at);
+  assert.ok(gaps.filter((g) => Math.abs(g - STAGES.again) < 2 * DT).length >= 2, gaps.map((g) => g.toFixed(2)).join());
+});
+
+test('a shot at his star he answers with a slug; one round it he does not', () => {
+  const answers = (side) => {
+    const sim = watchSim(), him = guard(sim);
+    fly(sim, () => sim.time > 8);
+    him.guarding.left = POST.lasts;
+    him.guarding.open = 1;
+    him.kit.glint = 0;
+    const nose = new Vector3(0, 0, side).applyQuaternion(him.flight.quaternion), from = him.flight.position.clone().addScaledVector(nose, him.radius + 4);
+    sim.player.flight.position.copy(from).addScaledVector(nose, 500);
+    sim.projectiles.spawn({ pos: from, vel: nose.multiplyScalar(-400).add(him.flight.velocity), damage: 5, owner: 'player', life: 1, radius: 0.6 });
+    return fly(sim, () => false, { seconds: 0.1 }).filter((e) => e.type === 'glint' && e.id === him.id).length;
+  };
+  assert.equal(answers(-1), 1);
+  assert.equal(answers(1), 0);
+  assert.ok(ANSWERS.light >= 0.4, 'time to break from it');
 });
 
 test('the same sector goes the same way', () => {
