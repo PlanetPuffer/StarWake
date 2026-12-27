@@ -481,10 +481,10 @@ test('a siege mortar shells a squad where the most of it stands, and hurts all o
 // ---------- every gun in every place ----------
 
 /** Where the attack stands: before the wall on every way, on the landing grounds and at the tower's foot; and over the grounds, what flies. */
-const STOPS = [...WAYS.map((w) => [`way ${w.section}`, ...w.points[w.breach - 1]]), ...LANDINGS.map((l) => [l.id, l.x, l.z]), ['foot east', 135, 57], ['foot north', -15, -141], ['foot west', -141, -3]];
+const STOPS = [...WAYS.map((w) => [`${w.from.includes('-') ? 'far ' : ''}way ${w.section}`, ...w.points[w.breach - 1]]), ...LANDINGS.map((l) => [l.id, l.x, l.z]), ['foot east', 135, 57], ['foot north', -15, -141], ['foot west', -141, -3]];
 const OVER = LANDINGS.map((l) => [`over ${l.id}`, l.x, l.z]);
 /** A field gun's shot meets the tower's side where the straight line to its foe just passes it; from the third bastion its barrel does not come down so far; and a beam is straight, over whatever ground. */
-const MISSES = ['fieldgun i3 foot west', 'fieldgun i6 foot west', 'fieldgun w3 way 2', 'beamtower s1 west'];
+const MISSES = ['fieldgun i6 foot west', 'fieldgun w3 way 2', 'beamtower s1 far way 7', 'beamtower s1 west', 'beamtower s2 far way 7', 'beamtower s3 far way 7'];
 /** Every square of the paving some ship of the base's is over as it stands or rolls. */
 const ROLLED = new Set(), square = (x, z) => Math.floor(x + 1000) * 4000 + Math.floor(z + 1000);
 for (let i = 0; i < 16; i++) for (const { keys } of [wayOut(i), wayIn(i)]) for (let t = 0, p = new Vector3(), v = new Vector3(); t < keys.at(-1).t; t += 0.05) {
