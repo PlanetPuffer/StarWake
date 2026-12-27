@@ -22,14 +22,15 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  * - `sweep`: a thin line follows where it will begin, `arc` / 2 to one side of its mark and as high as it, and stops for the last `hold`; then the beam, `half` thick each way, crosses `arc`
  *   (radians) in `lasts`, rising and dipping after its mark no faster than `climbs` a second. For each knee gone, up to `more`, it comes back the other way, `again` after it last began, that line stopping for the last `stops`.
  * - `curtain`: for whoever is `near` its belly and under it: fire from all of the belly to the ground, `wide` each way across, for `lasts`.
+ * - `missiles`: every walker's, light while its beam is there to reach you; that shot out, each hits as hard as `alone`.
  * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow.
  */
 export const GANTRY = {
-  sweep: { to: 1500, rest: 2.8, warn: 2, hold: 1.4, arc: 1.3, lasts: 1.1, half: 6, climbs: 6, damage: 115, more: 2, again: 1.7, stops: 1.4 },
+  sweep: { to: 1500, rest: 2.8, warn: 2.5, hold: 1.9, arc: 1.3, lasts: 1.1, half: 6, climbs: 6, damage: 105, more: 2, again: 2.1, stops: 1.8 },
   curtain: { near: 90, rest: 5, warn: 1.4, lasts: 1.2, wide: 14, damage: 34 },
   guns: { to: 400, rest: 3, warn: 0.5, shots: 4, every: 0.12, speed: 260, spread: 1.4, damage: 4, reads: true },
-  rockets: { to: 420, rest: 3.6, warn: 1, every: 0.05, ahead: 1, apart: 3, speed: 190, size: 2, damage: 18 },
-  missiles: { to: 1500, rest: 8, warn: 1.2, damage: 10, within: 4.5, beyond: 400, more: 3 },
+  rockets: { to: 420, rest: 3.6, warn: 1.5, every: 0.05, ahead: 1, apart: 3, speed: 190, size: 2, damage: 38 },
+  missiles: { to: 1500, rest: 8, warn: 1.2, damage: 4, alone: 10, within: 4.5, beyond: 400, more: 3 },
 };
 
 /**
@@ -222,6 +223,7 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
       hangs();
       look(Math.atan2(-(p.x - pivot.x), -(p.z - pivot.z)), Math.atan2(p.y - pivot.y, hypot2(p.x - pivot.x, p.z - pivot.z)), (SWINGS / 3) * dt);
     },
+    missile: (M) => (armed() ? M.damage : M.alone),
     mark: () => (lit.sweep >= 0 && meant('sweep')) || null,
     still: () => attacks.sweep !== null || attacks.lines[0]?.stopped === true,
     end() {

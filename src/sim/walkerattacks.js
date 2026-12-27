@@ -16,8 +16,8 @@ const DEG = Math.PI / 180;
 export const QUICKER = 0.2;
 /** What only one of them does, by walker: its attacks' table and what works them, given createAttacks' `kit`. */
 const OWN = { siege: { table: GREAT_GUN, make: greatGun }, keep: { table: KEEP, make: keepsOwn }, gantry: { table: GANTRY, make: gantrysOwn } };
-/** What a body's own part says where it has nothing of its own: `step(dt, broken)` it, `follow(dt)` whom it is turned to, `mark()` whom its own attacks under way are for, `off(f)` how far round it must turn for `f`, `haste()` how many times its own pace it turns at, `still()` that it may not now, `busy()` that its turrets are not free, `end()` it. */
-const PLAIN = { step() {}, follow() {}, mark: () => null, haste: () => 1, still: () => false, busy: () => false, end() {} };
+/** What a body's own part says where it has nothing of its own: `step(dt, broken)` it, `follow(dt)` whom it is turned to, `mark()` whom its own attacks under way are for, `off(f)` how far round it must turn for `f`, `missile(M)` how hard one of its missiles hits, `haste()` how many times its own pace it turns at, `still()` that it may not now, `busy()` that its turrets are not free, `end()` it. */
+const PLAIN = { missile: (M) => M.damage, step() {}, follow() {}, mark: () => null, haste: () => 1, still: () => false, busy: () => false, end() {} };
 const SHARED = {
   stamp: { to: 120, low: 95, rest: 6, warn: 1.3, reach: 150, speed: 130, damage: 24 },
   missiles: { to: 1500, rest: 7, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 3 },
@@ -230,7 +230,7 @@ export function createAttacks(w, io) {
       for (let k = 0; k < pairs; k++) for (const [x, y, z] of plan.hatches) {
         _from.set(body.x + m[0] * x + m[1] * y + m[2] * z, body.y + m[3] * x + m[4] * y + m[5] * z, body.z + m[6] * x + m[7] * y + m[8] * z);
         _way.set(m[1], m[4], m[7]);
-        io.missile(_from.addScaledVector(_way, 6 + 12 * k), _way, M.damage, who, far / M.within);
+        io.missile(_from.addScaledVector(_way, 6 + 12 * k), _way, own.missile(M), who, far / M.within);
       }
       io.tell('fired', _from, null, { gun: 'missiles', way: _way.clone() });
     }
