@@ -28,7 +28,7 @@ export const SCENES = {
   },
   opens: {
     words: 'It holds till it lands, and fails as the jaw opens', seconds: 12, cut: true, set: () => { land('hegemony', 'settle', 1.5); k.ship.dmg.shield *= 0.5; }, fly: (u) => { wait(); shots(u, 0.03, 0.02, -170, 40, -60); },
-    eye: (u) => about(-78 + 24 * u, 6 + 10 * u, -104 - 6 * u), at: () => about(0, -4, -20 * Math.min(1, 0.2)),
+    eye: (u) => about(-78 + 24 * u, 6 + 10 * u, -104 - 6 * u), at: () => about(0, -4, -4),
   },
   compact: {
     words: "The Compact's too: hit it now, with its load just out", seconds: 7, cut: true, set: () => { land('compact', 'settle', 3); k.ship.dmg.shield *= 0.7; }, fly: () => wait(),

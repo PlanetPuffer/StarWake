@@ -261,7 +261,7 @@ nothing, and a poor base would be the clever one)*. Hull and damage scale as eve
 
 | Sector (past 14 the pay goes on, the dropships stay 8) | 5 | 6 | 8 | 10 | 12 | 14 |
 |---|---|---|---|---|---|---|
-| Dropships, `min(8, 3 + ⌊(s − 4) / 2⌋)` | 3 | 4 | 5 | 6 | 7 | 8 |
+| Dropships, `min(8, 3 + ⌊(s − 4) / 2⌋)`; as built, `min(5, 4 + ⌊(s − 4) / 2⌋)` (§13) | 3 | 4 | 5 | 6 | 7 | 8 |
 | Vehicles, three each | 9 | 12 | 15 | 18 | 21 | 24 |
 | Won, `battlePay` (credits) | 750 | 950 | 1,350 | 1,750 | 2,150 | 2,550 |
 
@@ -809,7 +809,7 @@ Measured: `gpuframe` on High, everything built, eight fliers and three dropships
 Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicles.js`, `baseguns.js` and `groundcrew.js`.
 
 - **Bigger**: a dropship more at every sector, `min(8, 4 + ⌊(s − 4) / 2⌋)`: 4, 6, 8 at 5, 8, 12 (§4's split of "both" is one more too);
-  3, 5, 5 since `dropship-shields`. The first comes 20 s after you, a lot every 95 s (100 before), or 48 s after the last is gone. **Two that come together land on different grounds.**
+  4, 5, 5 since `dropship-shields`. The first comes 20 s after you, a lot every 95 s (100 before), or 48 s after the last is gone. **Two that come together land on different grounds.**
 - **Raids on the base itself** (`RAIDS`): as many raids as there are lots of dropships, a group of fliers each (two from sector 7), one after another
   from the start and ahead of the groups that come for you, go for the tower, a gun and a building in turn. So at 12 the last lots come with none.
   Each raid drops 12 shells between them of 60, as a siege gun's: a shot, yours or point defence's, brings one down,
@@ -1155,7 +1155,7 @@ The wall, the streets and the fight were read before the review's fixes; after t
 - **The school** hurries a gun's mind and barrel; not the repair rig or the dome generator. It added nothing against what you had not hit yourself;
   since `dropship-shields`, and the owner's word that everything built should hold by itself, it does.
 - **The Beacon's ships** are the base's own (`sim/baseships.js`), in no place of the wing, and pay nothing: 1, 2, 3 by level, not 2, 3, 4. A dropship
-  takes of their fire what it takes of the base's guns': most once you have hit it, next to nothing till then.
+  takes of their fire what it takes of the base's guns': most once you have hit it, less till then.
 - **An enemy left alone at the tower** does it twice the harm it did (`ON_TOWER.alone` 3 to 6). At 3, with all the above, everything built destroyed 64% of
   the force alone at sector 8; the limit is 55%. Their ships' fire at 0.3 of a wingman's gave 63%; no Beacon at all 55%, no school at all 61%: what they buy the base is time,
   more than kills. At 4, 4.5 and 5 it was 60, 57 and 52%. So the works' own figures stayed.
@@ -1194,7 +1194,7 @@ on, right?"
 - **The shield** is 12 times an ordinary dropship's (`DROPSHIP_SHIELD`; it was 2.1). It never recharges, and fails for good when it is shot through or as the
   hold begins to open: on the ground, tanks rolling out, its hull takes your shots at once. An EMP or a penetration missile strips it whole. **Shown**: a pale shell that ripples
   where it is hit, thins, gutters where it was last hit under 45%, and tears away with a sound of its own (`shieldTears`). It costs 0.2 ms a frame on High.
-- **Fewer of them**: 3, 5, 5 at sectors 5, 8, 12 (`drops`, five at most), for most now land with three to fight each. A lot every 95 s.
+- **Fewer of them**: 4, 5, 5 at sectors 5, 8, 12 (`drops`, five at most), for most now land with three to fight each. A lot every 95 s.
 - **Their vehicles hit 0.6 as hard**; their hulls are as they were. Raid shells 12 a raid at every sector to 12.
 - **The force stays** (`forceAt`: 8, 12, 16), so what a skipped attack breaks is as it was. *(Ruling: by the dropship it would have cost a third less at 12.)*
 - **The base's guns**: 0.044 of their damage on what you have not hit (0.05 before), 0.5 on what you have (0.65), one number for every gun: the siege mortar's

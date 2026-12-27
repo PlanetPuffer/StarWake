@@ -182,7 +182,7 @@ function shoot(sim, ship, share) {
   sim.projectiles.spawn({ pos: at, vel: new Vector3(0, -900, 0), damage: share * ship.dmg.shieldMax, life: 0.3, radius: 1, owner: 'player' });
   return fly(sim, 0.2);
 }
-const failed = (events) => events.filter((e) => e.type === 'landerShield').map(({ id, opens }) => ({ id, opens }));
+const failed = (events) => events.filter((e) => e.type === 'landerShield').map((e) => e.id);
 
 for (const [side, by] of NAVIES) {
   test(`${by}: it comes down in a shield that holds against the guns of a usual base, fails as it opens, and is gone for good`, () => {
@@ -193,7 +193,7 @@ for (const [side, by] of NAVIES) {
     assert.equal(dmg.hull, dmg.hullMax);
     assert.deepEqual(failed(events), []);
     const after = fly(sim, 12, { until: () => !ship.alive });
-    assert.deepEqual(failed(after), [{ id: ship.id, opens: true }]);
+    assert.deepEqual(failed(after), [ship.id]);
     assert.deepEqual([lander.shielded, dmg.shield, dmg.shieldMax], [false, 0, 0]);
   });
 }
@@ -205,7 +205,7 @@ test('its shield shot through in the air fails there, once: what you took off it
   assert.ok(left > 0 && left < dmg.shieldMax, `${left} of ${dmg.shieldMax}`);
   fly(sim, 6);
   assert.equal(dmg.shield, left, 'it does not recharge');
-  assert.deepEqual(failed(shoot(sim, ship, 0.7)), [{ id: ship.id, opens: false }]);
+  assert.deepEqual(failed(shoot(sim, ship, 0.7)), [ship.id]);
   assert.ok(ship.alive && !lander.shielded && dmg.hull < dmg.hullMax);
   assert.deepEqual(failed(fly(sim, 40)), []);
   assert.equal(dmg.shield, 0);
@@ -214,7 +214,7 @@ test('its shield shot through in the air fails there, once: what you took off it
 test('what strips a shield whole opens it at once', () => {
   const { sim, ship } = first('compact', 'hegemony', 'glide');
   ship.dmg.shield = 0; // as an EMP or a penetration missile leaves it
-  assert.deepEqual(failed(fly(sim, 0.1)), [{ id: ship.id, opens: false }]);
+  assert.deepEqual(failed(fly(sim, 0.1)), [ship.id]);
 });
 
 test('it is told of as it sets down, once', () => {

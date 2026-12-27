@@ -18,7 +18,7 @@ const NO_WARSHIP = new Set(['leviathan', 'ovarch', 'droneswarm']);
 const NAVIES = Object.keys(CAPITALS);
 
 /** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */
-export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 3 + Math.floor((s - 4) / 2)));
+export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 4 + Math.floor((s - 4) / 2)));
 export const DROPS_MOST = 5; // most of them land, each with three to fight: more than this and the tower goes
 /** The force of an attack at `s`, what it breaks with nobody to meet it: it grows on where its dropships no longer do. */
 export const forceAt = (s) => 2 * Math.min(8, Math.max(1, 4 + Math.floor((s - 4) / 2)));

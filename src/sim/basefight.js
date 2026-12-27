@@ -22,7 +22,7 @@ export const FLIERS_MOST = 8;
 /** The most vehicles that drive at once, a stalker counted as the three it comes for: a dropship with no room for its three waits. */
 export const VEHICLES_MOST = 12;
 const SQUAD = 3;
-/** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: up to eight of them stay to fight here. */
+/** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: those that have landed stay to fight here. */
 export const DROPSHIP_FIRE = 0.6;
 /** They are armoured for an attack, the more as they are easier to hit: this many times the hull of one of those. */
 export const DROPSHIP_HULL = 2.1;
@@ -268,7 +268,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
       for (const e of fliers) if (e.raid) bomb(e, dt);
       for (const k of landings) {
         carriers.step(k, dt);
-        if (k.ship.alive && shieldFails(k.ship)) emit({ type: 'landerShield', id: k.ship.id, pos: k.ship.flight.position.clone(), opens: k.phase === 'unload' });
+        if (k.ship.alive && shieldFails(k.ship)) emit({ type: 'landerShield', id: k.ship.id, pos: k.ship.flight.position.clone() });
         press(k);
       }
       if (over) return;
