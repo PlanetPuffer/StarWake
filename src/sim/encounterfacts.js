@@ -26,6 +26,7 @@ import { SEAL_TIME } from './staying.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
 import { AT_ONCE, CRESCENT_FROM, IN_ALL } from './crescent.js';
+import { THORNS } from '../gen/warships/crescent.js';
 import { ROOT_TIME } from './hiveark.js';
 import { RAIDED, CAPITAL_RAID_FROM, REPAIR_TIME } from './capitalraid.js';
 import { DOOR_HOLD } from './capitaldoors.js';
@@ -332,8 +333,8 @@ const ENTRIES = {
     tip: 'Keep your guns on the socket as the sac bursts: the root is there at once, and gone soon after. A gland and a knot never grow back.',
   },
   crescent: {
-    name: 'Crescent', description: `The Bloom's cruiser, ${Math.round(CRESCENT_PLAN.length)} long. It goes slowly round the middle of the sector and hauls in what has died near it: a line from one of its four winches to each wreck. A wreck goes in at its bow and right through it, and comes out of the gate at its stern a raider awake, against you: ${countWords(AT_ONCE)} alive at once, ${countWords(IN_ALL)} in all. Two spitters guard its stern.`,
-    tip: 'Shoot its winches off, or its hull, or go after what it hauls: a wreck shot on its line is gone for good. Lids lift one after another down its flank before the gate opens: be there, and what flies out takes twice the harm till it is clear.',
+    name: 'Crescent', description: `The Bloom's cruiser, ${Math.round(CRESCENT_PLAN.length)} long. It goes slowly round the middle of the sector and hauls in what has died near it: a line from one of its four winches to each wreck. A wreck goes in at its bow and right through it, and comes out of the gate at its stern a raider awake, against you: ${countWords(AT_ONCE)} alive at once, ${countWords(IN_ALL)} in all. It has ${countWords(CRESCENT_PLAN.parts.filter((p) => p.kind === 'spit').length)} spitters that turn on whoever is near, two or three of them wherever you are. And its horns throw thorns: the inner edge of one lights from root to tip, holds a moment, and ${countWords(THORNS[0].length)} go at you in a flat row.`,
+    tip: 'Shoot its winches off, or its hull, or go after what it hauls: a wreck shot on its line is gone for good. Two spitters shot off one flank open that side. When a horn is lit to its tip, turn out of the row\'s plane; a horn with both its winches off throws nothing. Lids lift one after another down its flank before the gate opens: be there, and what flies out takes twice the harm till it is clear.',
   },
   ironmaw: {
     name: 'Ironmaw', description: 'The biggest thing out here: a mining engine with a railgun on its back. It never stands: it trudges round you, its front on you, and every so often its engines roar and it hauls in at you. Its capacitor banks light one by one down its spine as its rail charges; with the last lit it locks onto where you will be, its line showing, and fires one huge shot that nearly kills. Shock machines ride its flanks and back, pulsing waves that hurt and shove you and set off missiles early; it launches them to hunt you, more as it is hurt. A blade launcher on each flank spins a blade up in its mouth, then throws three, straight, to where you will be, from a rack of nine it feeds up again between bursts. When you are before its bow, the two halves part: its intake pulls you, rocks, wreckage and drops into the furnace inside, then it spits them back molten, harder for what it has chewed; the drops it took spill out again when it dies. Nearly broken, the halves become jaws: they swing wide, glowing, then slam shut on whatever is between them.',
@@ -597,7 +598,7 @@ const planOf = (id) => CAPITAL_PLANS[id] ?? planRole(createRng(0), id, buildersO
  */
 /** What a design calls, and says of, a part it shares with others, where theirs is not true of it. */
 const PARTS_OF = Object.freeze({
-  crescent: Object.freeze({ pdturret: { name: 'Spitter', description: 'One of the two small acid guns over and under its stern. It fires at whoever is near, or is hurting the ship.' } }),
+  crescent: Object.freeze({ pdturret: { name: 'Spitter', description: 'One of its six small acid guns: one over its stern and one under it, and two on the flanks of each horn. It turns on whoever is near, or is hurting the ship.' } }),
   hiveark: Object.freeze({
     pdturret: { name: 'Spitter', description: "One of the Hive-ark's rooted acid guns. It goes dark with its section's nerve knot." },
     emitter: { name: 'Veil gland', description: 'One of the pair that keeps the membrane over a section. While one stands, the sacs, nerve knot and spitters there take no damage.' },

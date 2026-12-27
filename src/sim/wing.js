@@ -814,6 +814,7 @@ export const createDodge = (pace = 1, ways = DODGE) => ({ lined: 0, left: 0, res
 function linedUpBy(w, sim) {
   const p = sim.player;
   if (!(w.wing && w.side === p.side)) return p.alive && p.target === w && p.leadAngle <= w.flying.dodge.ways.cone ? p : null;
+  if (sim.crescent?.alive && warned(sim.crescent, w, sim.time)) return sim.crescent;
   for (const e of sim.enemies) {
     if (!fair(e)) continue;
     if (warned(e, w, sim.time)) return e;
@@ -828,7 +829,7 @@ function linedUpBy(w, sim) {
 function fireFrom(w, sim) {
   const p = sim.player;
   if (!(w.wing && w.side === p.side)) return p.alive ? p.flight.position : sim.lastSeen;
-  const e = sim.enemies.find((x) => x.id === w.flying.dodge.by && x.alive);
+  const { by } = w.flying.dodge, e = sim.crescent?.alive && sim.crescent.id === by ? sim.crescent : sim.enemies.find((x) => x.id === by && x.alive);
   return e ? e.flight.position : _b.copy(w.flight.position).addScaledVector(forwardOf(w.flight.quaternion, _fwd), 1);
 }
 
