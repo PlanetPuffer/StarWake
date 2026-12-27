@@ -110,11 +110,11 @@ export function capitalSector({ seed = 7, capital = true, design = 'meridian' } 
   return sim;
 }
 
-/** A belt sector as capitalSector's, with the Crescent at work in it (unless `crescent` is false): wrecks on its lines, raiders out of its gate, the fight round its hull. */
-export function crescentSector({ seed = 7, crescent = true } = {}) {
+/** A belt sector as capitalSector's, with the cruiser `design` that leads a wave at work in it (null: none), the fight round its hull: the Crescent with wrecks on its lines and raiders out of its gate, a navy's with its own guns, lamps or shot. */
+export function cruiserSector(design, { seed = 7 } = {}) {
   const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0 } });
   sim.invincible = true;
-  const c = crescent && sim.callCrescent(new Vector3(0, 0, -1));
+  const from = new Vector3(0, 0, -1), c = design && (design === 'crescent' ? sim.callCrescent(from) : sim.callCruiser(design, from));
   for (let i = 0; i < 12 / DT; i++) {
     if (c) sim.player.flight.position.copy(c.flight.position).addScaledVector(c.flight.position, 0.4); // by it
     sim.step(DT, pilot(sim));

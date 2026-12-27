@@ -8,8 +8,9 @@ import { DYING } from '../src/gen/cruiserplan.js';
 import { MOUTHS, UNIT } from '../src/gen/warships/crescent.js';
 import { hullGap, hullPoint, shipHit } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
-import { AT_ONCE, CRESCENT_FROM, IN_ALL, IN_THE_GATE, LINE, PASSAGE, RING, bringsFor } from '../src/sim/crescent.js';
+import { AT_ONCE, CRESCENT_FROM, IN_ALL, IN_THE_GATE, LINE, PASSAGE, bringsFor } from '../src/sim/crescent.js';
 import { CRUISER_PACE } from '../src/sim/cruiser.js';
+import { RING } from '../src/sim/ring.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { createRng } from '../src/core/rng.js';
@@ -337,7 +338,7 @@ test('its wave gives up the lead and the ships an incursion with no boss ends on
   let its = 0, plain = 0;
   for (const s of [CRESCENT_FROM, 7, 12]) for (let seed = 1; seed <= 12; seed++) {
     const plan = (over) => planWaves(createRng(seed), s, null, { eliteRng: createRng(seed).fork('elites'), territory, mix: SOLO, you: 'compact', sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), ...over });
-    const last = waveCount(s) - 1, led = plan({ finale: true, crescent: true })[last];
+    const last = waveCount(s) - 1, led = plan({ finale: true, cruiser: 'crescent' })[last];
     its += count(led);
     plain += count(plan({})[last]);
     assert.ok(led.every((g) => !g.lead));
