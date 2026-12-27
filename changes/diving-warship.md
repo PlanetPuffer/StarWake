@@ -1,7 +1,10 @@
 ### Added
 
-- **A warship that dives, on the ocean planets.** From sector 5 one ocean in two has a long low warship out at sea. It is never your
-  target and leaves you alone until you hit it or fly close: sink it for half of what a boss pays, or leave it. Under the water nothing
-  reaches it while it sends up missiles and throws columns of water where you are heading; then the sea boils, it comes up with every gun
-  firing, and at last two long lids lift off its glowing vents. Hit them then, and be clear when the steam comes. It has a page in the
-  field guide.
+- **A diving warship on ocean planets.** From sector 5, one ocean in two has a great warship sailing among its islands, about its own war: a ram bow, a tall tower, two
+  twin gun houses, in the Hegemony's, the Compact's or the rogues' colours. Leave it, or sink it for good pay.
+- **It fights from under the sea.** Hit it and it goes down, where nothing reaches it: only its masts show, with its dark hull below them. Missiles break the surface through
+  white rings, and spouts of water burst up where you are heading.
+- **It has to come up to breathe.** The sea boils white, it breaks out with water pouring off its sides, and both gun houses swing round on you. Then two long lids lift off its burning
+  vents: hit them there, and be clear of the steam as they shut.
+- **It is worn down before your eyes:** a gun house shot out burns on its deck, its hull opens, and at the end its back breaks and the sea takes both halves.
+- **Eighteen sounds of its own,** dull and low from under the water and sharp in the air, with a ping while it hunts you from below.

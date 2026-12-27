@@ -719,7 +719,10 @@ How it goes (`tests/tools/diverfight.mjs`; share won, the middle win's lowest sh
   houses with mass, lids that lift on arms over ribbed, burning vents, hydroplanes and a stern fin, five missile doors, layered plates, a number, salt and rust at the waterline. Every gun, mast and door is where
   the sim has it. The Hegemony's has horns and teeth, the Compact's a dome and a tail, the rogues' spikes and funnels. About 12,500 triangles near, 9,500 far.
 - **The sea is most of it** (`src/render/diverwater.js`: one sheet over the water and four spouts, no more): its dark hull seen through the water where your eye would have it, its masts' white wake, the boil where it
-  will rise, water running off its flanks, a white ring before each missile, the sea dark and swelling before a spout, and at the end oil and foam.
-- **It is worn down before your eyes** (`src/render/diverview.js`): a gun house gone is a burning wreck; its hull opens at three quarters, a half and a quarter. Sunk, its back breaks and both ends rise, burning, and go under.
+  will rise (wide, and white a second or so before the sim's own boil, so that it is plain from 600 off well before the ship is), water running off its flanks, a white ring before each missile, the sea dark and swelling before a spout, and at the end oil and foam.
+- **It is worn down before your eyes** (`src/render/diverview.js`): a gun house gone is a burning wreck; its hull opens at three quarters, a half and a quarter. Sunk, its back breaks and both ends rise, burning, and go under, its dark shape
+  below with them.
+- **No spray or steam of it is cut square by the sea:** smoke thins out as it comes down to the water (`effects.seaAt`, set only where a warship is), so its steam is one billow.
+- **Its film:** `npm run film -- diverfight <out>`, 59 s.
 - **Its sounds** (`src/audio/diver.js`, when in `diverear.js`): eighteen. What comes from under the sea is low and dull, what is in the air sharp. It pings while it hunts you from below, never over the boil.
 - **Cost:** 6.9 to 7.6 ms a frame on High with it filling the view, 1.8 to 2.4 on Low (the Keep: 6.3 and 1.6).
