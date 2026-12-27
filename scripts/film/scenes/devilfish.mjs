@@ -2,8 +2,9 @@
 // seat, each with its warning and the way out flown as you would fly it (no boost), its parts shot off, and its end.
 //
 //   npm run film -- devilfish <out>
-import { boss, f, inShip, nose, point, sim, steer, sw, v } from '../kit.js';
+import { boss, f, inShip, nose, point, say, sim, steer, sw, v } from '../kit.js';
 
+const SEED = 9; // a nebula, few rocks
 const SHORT = ['ripple', 'whip', 'cross', 'shears'];
 let b, t, way, from;
 const at = () => b.flight.position;
@@ -16,7 +17,7 @@ const alone = () => { for (const e of sim.enemies) if (e !== b && e.mount?.host 
 /** It is in, in its stage `phase`, `ahead` of you in open space. */
 function meet({ phase = 3, ahead = 420 } = {}) {
   inShip('wayfarer', { primary: 'pulse' });
-  boss('devilfish', { n: 10, ahead, sectorSeed: 77 });
+  boss('devilfish', { n: 10, ahead, sectorSeed: SEED });
   b = sim.boss;
   sim.waveIndex = sim.waveTotal;
   for (const e of [b, ...b.parts]) e.arrival = 0;
@@ -56,16 +57,17 @@ function until(what, more) {
   throw new Error(`no ${what}`);
 }
 /** Over or under its fire: `up` 1 or -1, still half looking at it. */
-const climb = (up) => () => at().clone().sub(f.position).normalize().multiplyScalar(0.55).add(v(0, up, 0)).multiplyScalar(300).add(f.position);
+const climb = (up) => () => at().clone().sub(f.position).normalize().multiplyScalar(0.9).add(v(0, up, 0)).multiplyScalar(300).add(f.position);
 /** One attack from the seat: you keep your nose on it, `sees` seconds in you take `out`, for `for` seconds, then turn on it again. */
-const seat = (what, words, seconds, out, { sees = 0.4, lasts = 1.8, more } = {}) => ({
+const seat = (what, words, seconds, out, { sees = 0.4, lasts = 1.1, then = '', more } = {}) => ({
   words, seconds, seat: true, set: () => until(what, more),
   fly() {
     t += 1 / 60;
     alone();
     Object.assign(b.ai, { last: Object.keys(b.ai.used), rest: Math.max(b.ai.rest, 1) });
-    if (t > sees && t < sees + lasts) on(out(), 0.16, 1, false);
-    else on(at(), t < sees ? 0.1 : 0.05, 0.6);
+    if (then && t > sees + lasts) say(then);
+    if (t > sees && t < sees + lasts) on(out(), 0.14, 1, false);
+    else on(at(), t < sees ? 0.1 : 0.14, 0.6);
   },
 });
 /** Out through its back, or across `side` of the way to it. */
@@ -79,14 +81,10 @@ export const SCENES = {
     eye: () => from, at,
   },
   ripple: seat('ripple', 'Its guns light one by one. One stays dark: climb, or fly its lane', 4.6, climb(1), { more: { phase: 1 } }),
-  horns: seat('horns', 'Horns wide: get over or under before they shut', 3.6, climb(-1), { sees: 0.3, lasts: 1.2, more: { phase: 1 } }),
-  lance: seat('lance', 'Sit on its tail, and its tail finds you. Break when the line stops', 4.4, climb(1), { sees: 0.85, lasts: 1.6, more: { phase: 2 } }),
+  horns: seat('horns', 'Horns wide: get over or under before they shut', 3.6, climb(-1), { sees: 0.3, lasts: 1, more: { phase: 1 } }),
+  lance: seat('lance', 'Sit on its tail, and its tail finds you. Break when the line stops', 4.4, across(1), { sees: 0.8, lasts: 1.1, more: { phase: 2 } }),
   cross: seat('cross', 'Both wings at once: three walls, with holes in them', 5, climb(1), { more: { phase: 2 } }),
-  breach: {
-    words: 'It dives under you. The bar of light is where it comes up: cross it', seconds: 5.6, rigid: true, set: () => until('breach', { phase: 2 }),
-    fly() { t += 1 / 60; alone(); b.ai.rest = 1; on(t > 1.7 ? across(1)() : nose().multiplyScalar(300).add(f.position), 0.1, 1, false); },
-    eye: () => { from ??= f.position.clone().add(v(230, 60, 190)); return from.clone().addScaledVector(f.velocity, 0.4); }, at: () => f.position.clone().add(v(0, -20, 0)),
-  },
+  breach: seat('breach', 'A light on your belly, then a bar of it: it is coming up through there', 4.6, across(1), { sees: 1.7, lasts: 1.3, more: { phase: 2 } }),
   noose: {
     words: 'A wing tip burns a ring round you, and it draws tight: climb out of it', seconds: 7.5, rigid: true, set: () => until('noose', { phase: 2 }),
     fly() { t += 1 / 60; alone(); b.ai.rest = 1; on(t > 5 ? climb(1)() : nose().setY(0).multiplyScalar(300).add(f.position), 0.1, t > 5 ? 1 : 0.4, false); },
@@ -101,8 +99,8 @@ export const SCENES = {
     },
     eye: () => its(190, 130, -270), at,
   },
-  shears: seat('shears', 'Nearly broken: a beam from each horn, shutting on you', 4.4, climb(1), { sees: 0.45, lasts: 2 }),
-  wrap: seat('wrap', 'All of it lit: it means to shut on you whole. Out over its back', 6.4, outBack, { sees: 2.75, lasts: 1.5 }),
+  shears: seat('shears', 'Nearly broken: a beam from each horn, shutting on you', 4.4, climb(1), { sees: 0.45, lasts: 1.3 }),
+  wrap: seat('wrap', '', 6.6, outBack, { sees: 2.7, lasts: 1.5, then: 'Its joints stand open: hit it now' }),
   ends: {
     words: 'And its end', seconds: 6.5, rigid: true, set: () => { meet({ phase: 3, ahead: 330 }); sw.advance(1); },
     fly() {

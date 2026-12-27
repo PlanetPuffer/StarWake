@@ -175,10 +175,8 @@ export function createRayLight(scene) {
           const half = boss.ai.lost.hornR && boss.ai.lost.hornL ? spec.bare : spec.half, k = 0.6 + 0.4 * Math.sin(time * 26);
           _from.copy(act.place).addScaledVector(act.bar, -half);
           _to.copy(act.place).addScaledVector(act.bar, half);
-          lines.add(_from, _to, _tone.copy(AMBER).multiplyScalar(0.9 + 0.5 * k), 1.6, 30);
-          lines.add(_from, _to, _tone.copy(HOT).multiplyScalar(1.2 + 0.5 * k), 0.6, 30);
-          glow(act.place, 18, AMBER, 0.8);
-          glow(act.place, 7, HOT, 1.1);
+          lines.add(_from, _to, _tone.copy(AMBER).multiplyScalar(0.45 + 0.25 * k), 1.6, 60); // (you are upon it: any brighter and it is all you see)
+          lines.add(_from, _to, _tone.copy(HOT).multiplyScalar(0.7 + 0.3 * k), 0.5, 60);
           break;
         }
         case 'noose': {
