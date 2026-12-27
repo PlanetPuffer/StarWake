@@ -14,12 +14,14 @@ const LIGHT = { W: 5.6, L: 8.5, D: 3.35, r: 1.9, u: 1 }, HEAVY = { W: 7.8, L: 13
 /** A folded body through `rows` ([share of L, of W, how full], bow to stern), from `under` to `top`. */
 const folded = (b, { W, L, z0 = 0, under, top, rows, o = {} }) => { const mid = under + (top - under) * 0.42; return b.hull(rows.map(([q, w, t]) => [z0 + q * L, W * w, (top - mid) * t, (mid - under) * (0.4 + 0.6 * t), 0, mid]), { section: FOLD, steps: 1, ends: ['dark', 'dark'], paint: (z, s) => (Math.abs(s) > 3.6 ? 'dark' : 'body'), ...o }); };
 /** The ring that takes a weapon, its light round it. */
-const ring = (b, { D, r }) => b.drum([0, 0], [[D - 0.7, r * 1.2, r * 1.2, 'dark'], [D, r * 1.14, r * 1.14, 'metal'], [D + 0.06, r * 0.96, r * 0.96, 'lamp'], [D + 0.12, r * 0.9, r * 0.9, 'lamp'], [D + 0.12, 0.001, 0.001, 'soot']], { seg: 24, both: false, stand: [0, RING] });
-/** A round lift fan in its shroud, looked down into: blades over blue light. */
+const ring = (b, { D, r }) => b.drum([0, 0], [[D - 0.7, r * 1.2, r * 1.2, 'dark'], [D, r * 1.14, r * 1.14, 'metal'], [D + 0.06, r * 1.0, r * 1.0, 'lamp'], [D + 0.1, r * 0.9, r * 0.9, 'dark'], [D + 0.02, r * 0.86, r * 0.86, 'soot'], [D + 0.02, r * 0.5, r * 0.5, 'metal'], [D + 0.16, r * 0.42, r * 0.42, 'dark'], [D + 0.16, 0.001, 0.001, 'dark']], { seg: 24, both: false, stand: [0, RING] });
+/** A lift fan sunk in a square shoulder of armour, looked down into: blades over blue light; more of it under its foot. */
 function fan(b, x, z, r, h, u) {
-  b.drum([x, 0], [[0.62 * u, 0.001, 0.001, 'vein'], [0.62 * u, r * 0.72, r * 0.72, 'vein'], [0.5 * u, r * 0.76, r * 0.76, 'dark'], [0.5 * u, r * 0.9, r * 0.9, 'dark'], [0.95 * u, r, r, 'dark'], [1.2 * u, r * 1.05, r * 1.05, 'body'], [h * 0.8, r * 1.05, r * 1.05, 'body'], [h, r * 0.94, r * 0.94, 'patch'], [h, r * 0.78, r * 0.78, 'dark'], [h * 0.62, r * 0.72, r * 0.72, 'vein'], [h * 0.6, 0.001, 0.001, 'vein']], { seg: 22, both: true, stand: [0, z] });
-  for (let i = 0; i < 4; i++) b.bl([r * 1.5, 0.16 * u, r * 0.26], [x, h * 0.8, z], { rot: [0, (i * TAU) / 8 + 0.2, 0], paint: 'dark' });
-  b.drum([x, 0], [[h * 0.6, r * 0.24, r * 0.24, 'patch'], [h * 0.94, r * 0.24, r * 0.24, 'patch'], [h * 1.02, r * 0.12, r * 0.12, 'accent'], [h * 1.02, 0.001, 0.001, 'accent']], { seg: 10, both: true, stand: [0, z] });
+  b.box([r * 2.3, h - 0.9 * u, r * 2.7], [x, (h + 0.9 * u) / 2, z], { cut: 0.42 * u, nose: [0.84, 0.72], tail: [0.86, 0.78], drop: [-0.12 * u, -0.06 * u] }); b.bl([r * 1.7, 0.5 * u, r * 2.0], [x, 0.8 * u, z], { paint: 'dark' }); b.bl([r * 1.3, 0.14 * u, r * 1.6], [x, 0.52 * u, z], { paint: 'vein' });
+  b.box([0.5 * u, h * 0.42, r * 1.7], [x + r * 1.14, h * 0.56, z], { paint: 'patch', cut: 0.16 * u }); b.bl([0.16 * u, 0.2 * u, r * 0.9], [x + r * 1.14 + 0.26 * u, h * 0.6, z], { paint: 'lamp' });
+  b.drum([x, 0], [[h - 0.3 * u, r * 0.98, r * 0.98, 'dark'], [h + 0.12 * u, r * 0.96, r * 0.96, 'patch'], [h + 0.12 * u, r * 0.8, r * 0.8, 'dark'], [h - 0.02 * u, r * 0.78, r * 0.78, 'vein'], [h - 0.02 * u, 0.001, 0.001, 'vein']], { seg: 22, both: true, stand: [0, z] });
+  for (let i = 0; i < 4; i++) b.bl([r * 1.56, 0.1 * u, r * 0.3], [x, h + 0.03 * u, z], { rot: [0, (i * TAU) / 8 + 0.2, 0], paint: 'dark' });
+  b.drum([x, 0], [[h - 0.05 * u, r * 0.24, r * 0.24, 'patch'], [h + 0.16 * u, r * 0.2, r * 0.2, 'accent'], [h + 0.16 * u, 0.001, 0.001, 'accent']], { seg: 10, both: true, stand: [0, z] });
 }
 /** A wide slot across the stern with its fire in it. */
 const sternSlot = (b, w, y, z, u) => b.vent([w, 0.7 * u], [0, y, z], { rot: [0, Math.PI, 0], slats: 0, deep: 0.5, frame: 'metal', both: false });
@@ -30,8 +32,8 @@ function shield(k, S) {
   const h = folded(b, { W, L, under: 0.9 * u, top: D, rows: [[-1, 0.34, 0.42], [-0.95, 0.44, 0.66], [-0.6, 0.72, 0.94], [-0.18, 0.98, 1], [0.5, 1, 1], [0.86, 0.84, 0.9], [1, 0.66, 0.6]] });
   b.plate(h, [-L * 0.93, -L * 0.62], [0, 1.9], { rise: 0.12, lift: 0.12, both: true, slant: 0.4 }); b.plate(h, [-L * 0.56, -L * 0.42], [0, 2.9], { rise: 0.1, lift: 0.1, both: true, paint: 'accent' });
   b.plate(h, [-L * 0.36, L * 0.04], [1.2, 2.9], { rise: 0.12, lift: 0.12, both: true, slant: 0.5, paint: 'patch' }); b.plate(h, [L * 0.62, L * 0.84], [0, 1.9], { rise: 0.12, both: true, paint: 'patch' });
-  const r = 2.1 * u;
-  for (const z of [-0.56, 0.7]) { fan(b, W * 0.86, z * L, r, D * 0.96, u); b.box([W * 0.52, D * 0.44, r * 1.7], [W * 0.56, D * 0.56, z * L], { cut: 0.34 * u }); }
+  const r = 1.8 * u;
+  for (const z of [-0.52, 0.72]) { fan(b, W * 0.74, z * L, r, D * 0.94, u); b.box([W * 0.52, D * 0.44, r * 1.7], [W * 0.52, D * 0.56, z * L], { cut: 0.34 * u }); }
   // Its eyes: a band of glass across the bow, a brow over it.
   b.box([W * 0.56, 0.46 * u, 0.5 * u], [0, D * 0.62, -L * 0.985], { both: false, paint: 'lamp', cut: 0.1 }); b.box([W * 0.7, 0.36 * u, 1.3 * u], [0, D * 0.79, -L * 0.93], { both: false, paint: 'accent', cut: 0.12 });
   for (const q of [-0.05, 0.2]) b.bl([0.3 * u, 0.36 * u, L * 0.2], [W * 0.95, D * 0.45, q * L], { paint: 'lamp' });
@@ -123,7 +125,7 @@ function quick(k, e, z = RING) {
     move([0, y, z], lifts(0, 0.5), () => {
       rod([1.0, y, z], [2.6, y, z], 0.8, { both: true, seg: 12, paint: 'dark' });
       box([3.9, 1.5, 3.6], [3.9, y, z - 0.4], { cut: 0.36, nose: [0.96, 0.8], tail: [0.8, 0.7] }); box([4.05, 1.62, 0.7], [3.9, y, z - 1.4], { cut: 0.36, paint: 'accent' }); box([3.6, 1.2, 1.4], [3.9, y, z - 2.7], { cut: 0.3, paint: 'dark' });
-      for (let i = 0; i < 5; i++) barrel([2.42 + i * 0.74, y], z - 7.2, z - 3.1, [[0, 0.33, 'accent'], [0.16, 0.33, 'dark'], [0.18, 0.25, 'metal'], [1, 0.25, 'metal']], 0.15, { seg: 8, deep: 0.4 });
+      for (let i = 0; i < 5; i++) barrel([2.42 + i * 0.74, y], z - 5.9, z - 3.1, [[0, 0.35, 'accent'], [0.24, 0.35, 'dark'], [0.26, 0.3, 'metal'], [1, 0.3, 'metal']], 0.18, { seg: 8, deep: 0.4 });
       bl([3.0, 0.2, 0.4], [3.9, y + 0.78, z + 0.5], { paint: 'lamp' });
     });
   });
@@ -150,21 +152,21 @@ function wallArms(k, e) {
   box([9.0, 1.2, 2.6], [0, y - 0.9, -3.6], { both: false, paint: 'dark', cut: 0.3 }); box([3.0, 1.0, 4], [0, y - 1.0, -1.6], { both: false, paint: 'patch', cut: 0.2 });
   move([4.2, y, -4.0], posed((turn, _, s) => { turn[1] = -2.45 * (1 - ease(s.act)); }), () => {
     const q0 = -4.0, a = Math.atan2(SHEET.x - 4.2, -(SHEET.z - q0)), l = Math.hypot(SHEET.x - 4.2, SHEET.z - q0), at = (t, up = y) => [4.2 + (SHEET.x - 4.2) * t, up, q0 + (SHEET.z - q0) * t];
-    rod([4.2, y - 1.1, q0], [4.2, y + 1.0, q0], 1.25, { both: true, seg: 14, paint: 'accent' });
-    rod(at(0.04), at(0.96), 0.95, { r1: 0.8, both: true, seg: 12, paint: 'body' }); for (const t of [0.3, 0.62]) rod(at(t), at(t + 0.09), 1.12, { both: true, seg: 12, paint: 'dark' }); bl([0.5, 0.3, l * 0.24], at(0.49, y + 0.92), { rot: [0, -a, 0], paint: 'accent' });
+    rod([4.2, y - 1.1, q0], [4.2, y + 1.1, q0], 1.5, { both: true, seg: 14, paint: 'accent' });
+    box([1.9, 1.7, l], at(0.5), { rot: [0, -a, 0], cut: 0.4, both: true }); for (const t of [0.3, 0.66]) box([2.2, 2.0, 1.3], at(t), { rot: [0, -a, 0], paint: 'dark', cut: 0.3, both: true }); bl([0.5, 0.3, l * 0.24], at(0.49, y + 0.92), { rot: [0, -a, 0], paint: 'accent' });
     const [px, , pz] = at(1);
-    drum([px, 0], [[lo - 0.5, 0.8, 0.8, 'accent'], [lo + 0.4, 1.25, 1.25, 'body'], [lo + 1.6, 1.25, 1.25, 'dark'], [lo + 1.7, 0.8, 0.8, 'vein'], [hi - 1.7, 0.8, 0.8, 'vein'], [hi - 1.6, 1.25, 1.25, 'body'], [hi - 0.4, 1.25, 1.25, 'accent'], [hi + 0.4, 0.7, 0.7, 'accent'], [hi + 0.4, 0.001, 0.001, 'dark']], { seg: 14, both: true, stand: [0, pz] });
-    box([0.7, hi - lo - 2, 0.7], [px + 0.9, (hi + lo) / 2, pz + 0.3], { paint: 'patch', cut: 0.16, both: true });
+    box([1.7, hi - lo + 0.6, 3.4], [px, (hi + lo) / 2, pz + 0.7], { cut: 0.4, nose: [0.7, 1], both: true }); box([1.9, 1.5, 3.7], [px, lo + 0.5, pz + 0.7], { paint: 'dark', cut: 0.3, both: true }); box([1.9, 1.5, 3.7], [px, hi - 0.6, pz + 0.7], { paint: 'accent', cut: 0.3, both: true });
+    bl([0.9, hi - lo - 3, 0.3], [px, (hi + lo) / 2, pz - 1.02], { paint: 'vein' });
   });
   hose([[2.6, y - 1.8, -1.2], [3.3, y - 0.7, -2.2], [3.6, y - 0.6, -3.4]], 0.2, { paint: 'metal' });
 }
 /** The command crawler: the light hull's shape three times as long, on six fans, a house on its back and one broad mast with two rings of light. */
 function crawler(k) {
-  const b = bench(k), { plate, box, bl, vent, row, rod, stick } = b, W = 13.5, L = 32, D = 9.6, u = 2.6;
+  const b = bench(k), { plate, box, bl, vent, row, rod } = b, W = 13.5, L = 32, D = 9.6, u = 2.6;
   const h = folded(b, { W, L, under: 2.4, top: D, rows: [[-1, 0.36, 0.42], [-0.95, 0.48, 0.66], [-0.66, 0.78, 0.94], [-0.3, 0.98, 1], [0.6, 1, 1], [0.9, 0.86, 0.9], [1, 0.7, 0.6]] });
   plate(h, [-L * 0.93, -L * 0.72], [0, 1.9], { rise: 0.3, lift: 0.3, both: true, slant: 1 }); plate(h, [-L * 0.3, -L * 0.22], [0, 2.9], { rise: 0.24, lift: 0.24, both: true, paint: 'accent' });
   for (const [z, p] of [[-0.18, 'patch'], [0.14, 'body'], [0.46, 'patch']]) plate(h, [L * z, L * (z + 0.28)], [1.2, 2.9], { rise: 0.3, lift: 0.3, both: true, slant: 1.2, paint: p });
-  for (const z of [-0.62, 0.08, 0.76]) fan(b, W * 0.98, z * L, 5.2, D * 0.94, u);
+  for (const z of [-0.62, 0.08, 0.76]) fan(b, W * 0.94, z * L, 5.0, D * 0.9, u);
   box([W * 0.62, 1.2, 1.3], [0, D * 0.62, -L * 0.985], { both: false, paint: 'lamp', cut: 0.3 }); box([W * 0.76, 1, 3.6], [0, D * 0.8, -L * 0.93], { both: false, paint: 'accent', cut: 0.34 });
   sternSlot(b, W * 0.9, D * 0.55, L + 0.1, u);
   // The house: two broad steps with a band of glass round the upper, a light gun at either shoulder.
@@ -175,11 +177,10 @@ function crawler(k) {
   box([8.4, 1.3, 0.8], [0, D + 5.8, -1.5], { both: false, paint: 'lamp', cut: 0.2 }); for (const z of [2.4, 5.6, 8.8]) bl([0.5, 1.3, 2.2], [6.0, D + 5.5, z], { paint: 'lamp' });
   for (const x of [6.6, -6.6]) { rod([x, D + 2, 12], [x, D + 5, 12], 1.7, { seg: 14, both: false, paint: 'dark' }); tracker(b, [x, D + 5.2, 12], 2.1, [0.7, 0.7]); }
   // Its mast: a broad blade cut square, lit up its edge.
-  const y0 = D + 7, m = [[0, 3.6, 1.7], [9, 2.9, 1.4], [20, 2.2, 1.1], [27, 1.9, 1.0]];
+  const y0 = D + 7, m = [[0, 5.6, 2.8], [6, 4.8, 2.4], [14, 4.0, 2.1], [19, 3.8, 2.0]];
   for (let i = 1; i < m.length; i++) { const [p, a, w] = m[i - 1], [q, c, v] = m[i]; bl([2 * w, q - p, 2 * a], [0, y0 + (p + q) / 2, 8], { both: false, paint: i === 2 ? 'patch' : 'body', top: [v / w, c / a] }); }
-  box([3, 1.6, 4.6], [0, y0 + 27.4, 8], { both: false, paint: 'accent', cut: 0.4 }); row([0, y0 + 3, 4.6], [0, y0 + 24, 5.7], 7, [0.9, 1.4, 0.5], 'lamp', { both: false });
-  halo(b, 8, y0 + 14, 7, 1.4); halo(b, 8, y0 + 22, 4.8, 1.2);
-  for (const x of [3.6]) stick([x, D + 8, 12], [x, D + 16, 12.6], 0.4, 'metal', 0.3); stick([-3.6, D + 8, 12], [-3.6, D + 13, 12.4], 0.4, 'metal', 0.3);
+  box([5.4, 2, 9], [0, y0 + 19.6, 8], { both: false, paint: 'accent', cut: 0.4 }); row([0, y0 + 2.6, 2.7], [0, y0 + 17, 4.0], 6, [1.6, 1.3, 0.6], 'lamp', { both: false });
+  halo(b, 8, y0 + 10, 9.4, 1.8); halo(b, 8, y0 + 15.4, 7.2, 1.5);
   vent([8, 3], [0, D + 4.5, 15.5], { rot: [Math.PI / 2, 0, 0], slats: 5, deep: 0.5, both: false });
   flares(b, [8.4, D + 0.6, 22], 1.25);
   rod([0, D - 1, -13], [0, D + 1.4, -13], 4.4, { seg: 24, paint: 'metal' });

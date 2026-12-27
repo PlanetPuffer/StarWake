@@ -446,4 +446,4 @@ window.war = (name, size, aside = {}) => {
   return window.yard.shot({ things, eye: see(cam.eye), look: see(cam.look), fov: cam.fov, clear: cam.clear, near: cairn ? cam.near ?? [[20, 0], 220] : null }, size);
 };
 /** For more scenes beside these (units-page.js). */
-export { SCENES, BLUE, HEAT, ORANGE, PI, SMOKE, burst, burstOf, column, drive, dust, fire, flash, extras, facing, guns, noises, place, puff, put, rounds, sheet, spout, things, trail, wingOf };
+export { SCENES, BLUE, bank, crater, dig, stake, trap, trench, wire, HEAT, ORANGE, PI, SMOKE, burst, burstOf, column, drive, dust, fire, flash, extras, facing, guns, noises, place, puff, put, rounds, sheet, spout, things, trail, wingOf };
