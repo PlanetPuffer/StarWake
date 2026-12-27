@@ -1301,6 +1301,8 @@ The owner on the film of PR 9, 27 December: "For the ships we by at the strip vi
   each lot and a turn on the spot in the building. The Hangar itself is the works over the halls; no ship stands in or before it any more, and with it broken nothing changes for them. The town's
   ways over the wall, the move out of a broken Hangar and its two tests are gone.
 - **It takes no longer:** from its place to the strip 4.4 s from a pad (6.7 before) and 3.4 from a hall (25 before), and 3 to 5 s more to the strip's end.
+- **The base is as strong as before:** everything built, nobody firing, 20.3 of 24 at sector 8 and 20.0 at 12 (20.3 and 19.3 before; 96 fights each, seeds 501 to 596; as many differ by some 0.9 by chance).
+  An average pilot does 46% of it himself at 8 and 36% at 12 (43 and 39 before; 48 fights each, seeds 501 to 548; 41 over the two together, his floor 40). No number of a gun or a ship was changed for it.
 - The crew's two landing plates (the traffic's `crew` and `hands`) lie behind the east apron now.
 
 
