@@ -799,3 +799,20 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
   may not end it; not tried. These hands almost never fight a warden, so it fires for as long as they are near.
 - **Sites:** `sitefight`, 144 flights a sector, at 4 a bolt: sector 5 cleared in 301 then 297 s with 687 then 686 taken; sector 8 in 340 then 341 s
   with 1,048 then 1,042.
+
+## Built: step 7, the airfield
+
+- **What it is** (`src/sim/airfield.js`): as section 2 has it. The floating one over the gas giant is left, another build is changing that planet.
+- **Where it stands** (`src/gen/airfieldplan.js`): level ground 170 by 64, clear of the other sites and 480 from the start, with 240 of open ground off its
+  ramp. A place fits on nearly every rocky, desert and icy planet, and half of those have one. It takes the place of one generator; all
+  else stands as it would. With a convoy it needs two fixed targets besides, so in sectors 5 and 6 a planet has one or the other.
+- **How they leave:** out of one of three sheds once its door is up, or, for a strafer, off the apron where one stands. Round, down the strip, up the
+  ramp, and 240 on at 13 over the ground, 7 to 12 s in all. Then they fly by themselves. Until then they can be shot and cannot shoot. No two are nearer
+  than 9 to each other.
+- **Its scramble waits for room.** With as many in the air as may fly, it keeps it for when three more may.
+- **Grazers fly in pairs off it too.** With one place or one ship left, that one is a strafer.
+- **Its end:** ships still under its roof are counted among those lost; those already on the strip get away. It goes in nine blasts over 3 s, its
+  tower comes down, and it burns.
+- **Its look:** ribbed vaults for the Hegemony, smooth shells for the Compact, patched halls and a scaffold tower for the rogues. Its doors stand
+  half up while it has ships and shut once it is dry.
+- **How the figures are read:** `surfacefight --airfield none|first|last`, the same planets without one, with it gone for first, and left for last.
