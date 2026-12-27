@@ -98,8 +98,6 @@ const NONE = 'the sound design gives it none';
 const HEARD = 'what it does is heard: the shots, hits and blasts of it';
 const CRUISERS = "the cruisers' sounds are build 3 of their design";
 
-const CRESCENT = "the Crescent's sounds come with its comms";
-
 /** Event type to why it makes no sound. */
 export const QUIET = Object.freeze({
   despawn: BOOKKEEPING, asteroidSpawn: BOOKKEEPING, boundary: SHOWN,
@@ -110,8 +108,7 @@ export const QUIET = Object.freeze({
   bladeHit: 'the hurt it does is heard as a hit on you', playerDestroyed: 'its explosion is heard', contact: HEARD, boostRefill: 'the kill that refills it is heard; the HUD shows the bar',
   drop: 'heard when it is picked up', bounty: 'the kill that paid it is heard',
   trailMend: WAKE, trailShake: WAKE,
-  lampBurn: CRUISERS, cruiserCharge: CRUISERS, shotSpoiled: CRUISERS, cruiserDown: CRUISERS, cruiserOut: CRUISERS,
-  crescentIn: CRESCENT, lineThrown: CRESCENT, lineHeld: CRESCENT, lineLost: CRESCENT, cradleShut: CRESCENT, raiderOut: CRESCENT, raiderClear: CRESCENT,
+  lampBurn: CRUISERS, cruiserCharge: CRUISERS, shotSpoiled: CRUISERS, cruiserOut: CRUISERS,
   arcBurst: ASKED, blink: ASKED, clamp: ASKED, aegis: ASKED, siegeLock: ASKED, riderLaunch: ASKED, wreckRaised: ASKED, shoalCall: ASKED, regrow: ASKED, acidGout: ASKED, shedSkin: ASKED,
   calledGone: 'what your ability brought scatters or lets go: it jumps nowhere', shoalRun: "a shoal turning in on its prey, seen; it jumps nowhere",
   wingLeaving: 'the HUD says it; its jump away is heard (wingOut)', allyRetreat: 'the radio says it; its docking is heard (allyDocked)', vehicleEscaped: SHOWN,

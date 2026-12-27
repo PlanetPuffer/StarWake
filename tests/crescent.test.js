@@ -14,6 +14,9 @@ import { closedBy } from '../src/sim/targeting.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createSim } from '../src/sim/world.js';
+import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
+import { dangerous, targetLine, wakingWrecks } from '../src/ui/hud.js';
+import { messageFor } from '../src/ui/messages.js';
 import { DT, arena, controls, openSpace, shoot as fire } from './simkit.js';
 
 const step = (sim) => { sim.step(DT, controls(sim)); return sim.drainEvents(); };
@@ -304,4 +307,24 @@ test("a squadmate's wreck is hauled as any other, and wakes as what it flew, aga
   assert.ok(raider, 'it comes out');
   assert.equal(raider.plan.radius, plan.radius);
   assert.ok(raider.woken && !raider.friendly && !raider.wing);
+});
+
+test('the HUD: a wreck on its line is said to be hauled and counts no seconds, and the ship is a mark on the radar', () => {
+  const { sim, c } = here();
+  const { husk } = c.lines.find((l) => l.wreck).wreck;
+  assert.equal(targetLine(husk, sim), 'WRECK · BEING HAULED');
+  assert.deepEqual(wakingWrecks(sim), []);
+  assert.equal(dangerous(husk), false);
+  const out = createBlips(), n = radarBlips(sim, sim.player.flight, [], out);
+  assert.ok(out.slice(0, n).some((b) => b.shape === 'diamond' && b.pinned === (c.flight.position.distanceTo(sim.player.flight.position) > 800)));
+});
+
+test('the comms say it has come, and only the first raider out', () => {
+  const sim = openSpace(arena({}, {}, 3));
+  sim.callCrescent(new Vector3(0, 0, -1));
+  const events = run(sim, 60).map((e) => [e.type, messageFor(e, sim)]);
+  const said = (type) => events.filter(([t, m]) => t === type && m).map(([, m]) => Object.keys(m).join());
+  assert.deepEqual(said('crescentIn'), ['news']);
+  assert.ok(events.filter(([t]) => t === 'raiderOut').length > 1);
+  assert.deepEqual(said('raiderOut'), ['news']);
 });

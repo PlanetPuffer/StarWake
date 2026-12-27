@@ -4120,6 +4120,7 @@ export function createSim({
       h.claim.hauled = true;
       return h;
     },
+    defeat: (design) => defeat(design),
     drop(h) {
       h.alive = false;
       emit({ type: 'despawn', id: h.id });

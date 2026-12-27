@@ -180,8 +180,8 @@ test('every entry of every page, at every variant, acts within 20 s, and nothing
       if (!show.ended) events.push(...play(show, SHOW_LOOP - 20));
       assert.ok(show.sim.player.alive, `${id} ${variant.key}: the stand-in died`);
       if (DIES.has(id)) continue;
-      const docked = new Set(events.filter((e) => e.type === 'fighterDocked').map((e) => e.id)); // a capital's fighter gone aboard its bay, to launch again: not dead
-      const dead = [...start.ships.filter((e) => !e.alive && !docked.has(e.id)).map((e) => e.role), ...start.structures.filter((s) => !s.alive).map((s) => s.kind)];
+      const docked = new Set(events.filter((e) => e.type === 'fighterDocked').map((e) => e.id)); // a capital's fighter gone aboard its bay, to launch again: not dead; nor is a wreck gone through the Crescent
+      const dead = [...start.ships.filter((e) => !e.alive && !docked.has(e.id) && !e.claim?.hauled).map((e) => e.role), ...start.structures.filter((s) => !s.alive).map((s) => s.kind)];
       assert.deepEqual(dead, [], `${id} ${variant.key}: died in its show`);
     }
   }

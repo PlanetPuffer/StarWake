@@ -73,7 +73,7 @@ function lieAt(at, normal, out) {
 /**
  * The Crescent of a sector, kept in `world.sim.crescent`. `world`: `{ sim, seed, emit, newId(), addPart(host, plan, mount,
  * place), withdraw(part), destroy(ship, by), grind(c), blast(pos, harm), bodies, claim(wreck), drop(husk),
- * hatch(wreck, pos, quaternion, velocity) }`: `claim` has the Bloom's growth take hold of `wreck` and gives the husk
+ * hatch(wreck, pos, quaternion, velocity), defeat(design) }`: `claim` has the Bloom's growth take hold of `wreck` and gives the husk
  * that stands for it, `drop` puts such a husk away, and `hatch` brings the raider a wreck wakes as into the fight.
  */
 export function createCrescents(world) {
@@ -374,6 +374,7 @@ export function createCrescents(world) {
       c.load = null;
     }
     strip(c, by);
+    if (by === 'player') world.defeat(c.design);
     emit({ type: 'cruiserDown', id: c.id, design: c.design, side: c.side, by, pos: c.flight.position.clone() });
   }
 
