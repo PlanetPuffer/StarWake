@@ -11,8 +11,8 @@ import { fillTerritory } from '../src/sim/territory.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { DUEL_HANDS } from './duelkit.js';
-import { matesAt, shooter, squadronSim } from './handskit.js';
-import { DT, controls } from './simkit.js';
+import { shooter, squadronSim } from './handskit.js';
+import { DT, controls, landed } from './simkit.js';
 
 const UP = new Vector3(0, 1, 0);
 const LOOKS = [0, 0.4, 0.8, 1.3, 1.9], NEAR = 30, CLOSE = 12; // they look along their way so far ahead (s), climb from ground nearer than this, and hard from this near
@@ -20,20 +20,21 @@ const DIVE = 120, OUT = 350;            // they pull out of a dive on a ground t
 const TURN = 8, ROUND = 420;            // then fight the fliers within ROUND for up to this long, if there are any, and dive again
 const POOL = 1e6;                       // held over their own hull, so that no hit ends the flight
 
-/** The sim of a `biome` surface at sector `number`, seed `seed`, in open space or `held` a rival's ('rival1'); `wing` mates beside you. */
-export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = 0, ...over }) {
-  const level = DUEL_HANDS[hands]?.level ?? 3, item = (id) => ({ id, level }), mates = wing ? matesAt(side, 'regular', wing, seed) : [];
+/** The sim of a `biome` surface at sector `number`, seed `seed`, in open space or `held` a rival's ('rival1'); `wing`: with a beacon's wing beside you, the only one there is over a planet. */
+export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = false, ...over }) {
+  const level = DUEL_HANDS[hands]?.level ?? 3, item = (id) => ({ id, level });
   let sectorSeed = seed * 7919 + number;
   while (hasWalker(sectorSeed, number, biome)) sectorSeed += 104729;
   const run = {
-    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], mates), sector: number, sectorSeed, boss: null, planet: true, leg: 'surface', spaceWaves: 0,
+    ...createRun(seed, [], 'wayfarer', side, {}, 0, []), sector: number, sectorSeed, boss: null, planet: true, leg: 'surface', spaceWaves: 0,
     twist: null, capital: null, battle: null, territory: held ? fillTerritory(held, side, side === 'hegemony' ? 'compact' : 'hegemony') : null,
-    mix: wing ? { kind: 'squadron', role: 'attack', wing } : { kind: 'solo' },
+    mix: { kind: 'solo' },
   };
   const sim = createSim({
     ...sectorOptions(run, { biome }), ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
     loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }), ...over,
   });
+  if (wing) landed(sim.callWing({ elite: false }));
   return sim;
 }
 

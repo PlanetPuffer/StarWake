@@ -5,9 +5,9 @@
 // median within 10%. What flies in is counted from the sim itself. The great walkers are left out (walkerfight.mjs).
 //
 //   node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes rocky,ice,desert,lava,ocean,city,alien]
-//     [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--side compact] [--wing 0] [--rows] [--by]
+//     [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--side compact] [--wing] [--rows] [--by]
 //
-// `--held`: a rival's space, its navy flying in place of rogues; `--wing`: that many regulars beside you; `--rows`: a line of
+// `--held`: a rival's space, its navy flying in place of rogues; `--wing`: a beacon's wing beside you; `--rows`: a line of
 // JSON a flight (`--read <file>` prints the medians of rows flown before, `--against <file>` sets others beside them and the
 // change); `--by`: what each role landed. Long: a flight takes 1 to 4 s here, so many seeds go to `npm run remote -- surfacefight ...`.
 import { readFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ import { flySurface } from '../surfacekit.js';
 const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };
 const list = (name, fallback) => opt(name, fallback).split(',');
-const seeds = Number(opt('seeds', 12)), from = Number(opt('from', 1)), wing = Number(opt('wing', 0)), rowsOnly = args.includes('--rows'), showBy = args.includes('--by');
+const seeds = Number(opt('seeds', 12)), from = Number(opt('from', 1)), wing = args.includes('--wing'), rowsOnly = args.includes('--rows'), showBy = args.includes('--by');
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b), n = s.length; return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : 0; };
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
 const total = (o) => Object.values(o).reduce((a, b) => a + b, 0);

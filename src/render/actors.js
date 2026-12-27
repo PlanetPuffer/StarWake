@@ -17,6 +17,7 @@ import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
 import { openPlates, wholeWings } from '../gen/shipkit/starwake.js';
 import { raidersAhead } from './raidersahead.js';
+import { grazerWake } from './grazerwake.js';
 import { landerLook } from './landerlook.js';
 import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
@@ -1003,6 +1004,7 @@ export function* buildActors(sim, root, shade = null) {
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
         if (ship.lander) landerLook.update(entry, dt, sim.terrain?.surfaceAt ?? null, effects);
+        if (ship.role === 'grazer') grazerWake(entry, dt, sim.terrain, effects);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
         if (ship.ai?.walker) stalkers.update(entry, dt, time, sim.terrain?.surfaceAt ?? null);
         mesh.userData.setLit?.(!ship.hidden); // a command drone's lantern

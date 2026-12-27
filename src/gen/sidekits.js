@@ -239,8 +239,8 @@ function grazerFrame(r, kit) {
     part('tail', 'chamfer', [0.16, 1.3, 1], [0, H / 2 + 0.55, L * 0.36], { material: 'accent' }),
     eye(0.24, [0, H * 0.3, front - 0.01]),
   );
-  const at = [0, -H / 2 - 0.12, front + 0.9], guns = [];
-  for (const x of [-0.24, 0.24]) guns.push(cannon(parts, [x, at[1], at[2] - 0.2], 0.9, 0.06, { mirror: false, rings: 1, pivot: 0 }));
+  const at = [0, -0.1, -1.05], guns = []; // (as they are drawn: shipkit/grazer.js CRADLE)
+  for (const x of [-0.72, 0.72]) guns.push(cannon(parts, [x, at[1], at[2] - 0.75], 1.2, 0.06, { mirror: false, rings: 1, pivot: 0 }));
   const engine = kit.engine(parts, [0, H / 2 + 1.25, L / 2 + 0.05], 0.28, 0.9, { mirror: false });
   return { parts, hull, engines: [engine], guns, pivots: [{ ...CRADLE_MOUNT, at, guns: [0, 1] }] };
 }
