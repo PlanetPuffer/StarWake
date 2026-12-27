@@ -229,7 +229,9 @@ function ownRoll(ship, sim, dt, c, { ROLE_STATS, target, visible }) {
   roll.rate ??= roll.was === null ? 0 : (lean - roll.was) / dt;
   const climb = forwardOf(q, _nose).y, about = (Math.sin(lean) * c.pitch * flight.pitchRate - Math.cos(lean) * c.yaw * flight.yawRate) / Math.sqrt(Math.max(0.1, 1 - climb * climb));
   const turned = climb * about; // how fast its turn rolls it, its nose up or down
+  if (stage > 2 || !visible(sim, ship)) roll.brings = false;
   const left = (stage === 2 && visible(sim, ship) ? rollFor(ship, target(sim).position) : 0) - lean;
+  if (!roll.brings) roll.settled = false;
   if (roll.brings && !roll.settled && Math.abs(left) < ROLL.level) { // the row it brought to you warns as it settles, rested or not, unless it is firing already
     const row = ship.ai.broadsides[roll.side > 0 ? 'right' : 'left'];
     roll.settled = true;
@@ -248,7 +250,7 @@ function rollFor(ship, at) {
   if (roll.side !== 0 && !rowReaches(ship, roll.side, x, y, z, ROLL.slack)) roll.side = 0;
   if (roll.side === 0) {
     const near = x < 0 ? -1 : 1;
-    roll.brings = roll.settled = false;
+    roll.brings = false;
     if (!rowReaches(ship, near, x, y, z, 0)) return 0;
     roll.side = near;
   }
@@ -266,9 +268,10 @@ function withTurrets(ship, up, x, y) {
   for (const pair of [1, -1]) {
     const gun = ship.parts.find((p) => p.alive && p.role === 'turret' && p.mount.offset.y * pair > 0);
     if (!gun) continue;
-    const edge = Math.atan2(y - gun.mount.offset.y, roll.side * x) - pair * ROLL.clear, to = pair * Math.min(pair * up, pair * edge); // rolled so far, one is `clear` past the plane their arc ends at
+    const edge = Math.atan2(y - gun.mount.offset.y, roll.side * x); // rolled so far, one is on the plane their arc ends at
+    const to = Math.max(-ROLL.most, Math.min(ROLL.most, pair * Math.min(pair * up, pair * edge - ROLL.clear)));
     const cost = Math.abs(to - up) - (pair === held ? ROLL.slack : 0);
-    if (Math.abs(to) > ROLL.most || cost >= least) continue;
+    if (pair * (edge - to) <= 0 || cost >= least) continue; // out of their arc however far over, or the farther way
     best = to;
     least = cost;
     roll.pair = pair;

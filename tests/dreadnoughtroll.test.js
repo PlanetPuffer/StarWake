@@ -99,6 +99,8 @@ test('its small turrets gone, off its side it lies level; one pair gone, it tips
   for (const p of half.boss.parts) if (p.role === 'turret' && p.mount.up.y > 0) p.alive = false;
   half.fly(8, ABEAM);
   assert.ok(leanOf(half.boss) > 8, `${leanOf(half.boss).toFixed(1)}`);
+  half.fly(8, [380, 67, 0]);
+  assert.ok(leanOf(half.boss) > 19, `as far as it goes, where that is enough: ${leanOf(half.boss).toFixed(1)}`);
 });
 
 test('it does not roll after one no gun of the row could reach however far over: off its bow or its stern, or low between its rows', () => {
@@ -167,6 +169,32 @@ test('the row it brings to you warns as it settles, rested or not, with its whol
   firing.fly(5, OVER, () => froms.add(row.from));
   froms.delete(Infinity);
   assert.equal(froms.size, 1, 'one firing already does not fire again at once');
+});
+
+test('gone level and come again that row warns again; brought up and its last stage coming in, or you lost, it does not warn as it levels', () => {
+  const again = fight(), { boss, fly } = again, b = boss.ai.broadsides.right;
+  fly(8, OVER);
+  fly(8, ABOVE);
+  assert.ok(Math.abs(leanOf(boss)) < 1.5);
+  b.rest = 60;
+  fly(8, OVER);
+  assert.ok(b.rest < 10, `come again: ${b.rest.toFixed(1)} s of rest`);
+  for (const [name, change, held] of [['last stage', (w) => inPhase(w.boss, 3), () => {}], ['lost', () => {}, (w) => { w.sim.player.cloaked = true; }]]) {
+    const w = fight(), row = w.boss.ai.broadsides.right;
+    w.fly(3, OVER);
+    change(w);
+    row.rest = 60;
+    w.fly(6, OVER, () => held(w));
+    assert.ok(Math.abs(leanOf(w.boss)) < 1.5, name);
+    assert.ok(row.rest > 50, `${name}: ${row.rest.toFixed(1)} s of rest`);
+  }
+});
+
+test('between its deck and its belly it keeps to one: you drifting a little up and down there do not rock it', () => {
+  const { boss, fly } = fight(), sides = new Set();
+  fly(8, [380, -10, 0]);
+  for (let i = 0; i < 6; i++) fly(1, [380, i % 2 ? -4 : -18, 0], () => sides.add(boss.ai.roll.pair));
+  assert.equal(sides.size, 1);
 });
 
 test('all that is on it and all that is hit of it goes with it: each gun and rack where the hull has it, and the near edge of the deck met higher up', () => {
