@@ -4,8 +4,9 @@
 // recording, and when what it says is heard. The words are voyagewords.js's. A sector reads it only for the comms and
 // what is drawn: nothing in a fight does, and it draws from streams of its own. (story.js is the rivals' and their oaths'.)
 import { createRng, hashSeed } from '../core/rng.js';
+import { relicFitted } from './storyrelics.js';
 import { standingRank } from './sides.js';
-import { CHAPTERS, RECORDINGS } from './voyagewords.js';
+import { CHAPTERS, NOTES, RECORDINGS } from './voyagewords.js';
 
 /**
  * How many chapters are in the game, from the first: the one switch. One not out has no recordings, and the log says
@@ -55,11 +56,23 @@ export function voyageRank({ standing, mastery }) {
   return standingRank(Math.max(flown, ...Object.values(standing).map((s) => s.points)));
 }
 
-/** What a run takes of the story at launch from `progress`: what you have heard, and your rank. */
-export const voyageFor = (progress) => ({ ...progress.voyage, rank: voyageRank(progress) });
+/** What a run takes of the story at launch from `progress`: what you have heard, your rank, and the relic fitted (storyrelics.js), if any. */
+export function voyageFor(progress) {
+  const relic = relicFitted(progress);
+  return { ...progress.voyage, rank: voyageRank(progress), ...(relic && { relic }) };
+}
 
 /** Whether chapter `n` is open at `rank` with `done` chapters done: out, your rank enough and the one before it done. */
 export const chapterOpen = (n, { rank, done }, out = CHAPTERS_OUT) => n <= out && rank >= rankFor(n) && done >= n - 1;
+
+/** The chapter whose sector waits to be flown (1 the first): the one open and heard to its last recording, or null. */
+export const chapterDue = (voyage, out = CHAPTERS_OUT) => (voyage && voyage.heard >= EACH * (voyage.done + 1) && chapterOpen(voyage.done + 1, voyage, out) ? voyage.done + 1 : null);
+
+/** Whether the road is lit again in `voyage`: the first chapter done. */
+export const roadLit = (voyage) => (voyage?.done ?? 0) >= 1;
+
+/** What Encounters says besides of `id`, as far as the story is known in `voyage`: a line each, in order. */
+export const storyNotes = (id, voyage) => (NOTES[id] ?? []).filter((n) => (voyage?.heard ?? 0) >= n.heard && (voyage?.done ?? 0) >= n.done).map((n) => n.text);
 
 /** The recording that comes next (its place in RECORDINGS), or null while its chapter is not open. */
 export function nextRecording({ heard, done, rank }, out = CHAPTERS_OUT) {
@@ -82,9 +95,13 @@ export function voyageHere(run) {
   return holds !== null || waiting.length > 0 ? { holds, waiting } : null;
 }
 
-/** The run's story after what `sim` did with it. */
-export function voyageAfter({ voyage, sector }, sim) {
-  const now = sim.voyage;
+/** The kind of mission that is each chapter's sector, the first at index 0. */
+const SECTORS = ['beacon'];
+
+/** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after. */
+export function voyageAfter({ voyage: had, sector }, sim) {
+  const now = sim.voyage, due = chapterDue(had);
+  const voyage = due !== null && sim.mission?.won === true && sim.mission.kind === SECTORS[due - 1] ? { ...had, done: due } : had;
   if (!voyage || !now) return voyage ?? null;
   const next = { ...voyage, waiting: [...now.waiting] };
   return now.opened ? { ...next, heard: voyage.heard + 1, opened: voyage.opened + 1, openedIn: sector } : next;
