@@ -620,3 +620,23 @@ The rows without orders were measured before the drones left the batteries alone
 - **The tug** brings home 2 to 5 wrecks a sector, for a tenth of the sector's own pay on average and a fifth at most.
 
 **Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 10,000 more a part feels fair.
+
+## PR 6, the Compact's Shelter and Pull-back (2026-12-27)
+As "Upgrades of its own" has it. What each side is sold and its price are in `src/sim/capitalstate.js` (`OWN_UPGRADES`, `buyOwn`), what the
+two do in a sector in `src/sim/capitalown.js`, their words in `src/ui/capitalmodel.js`. In the save they are `capitals[side].own`, a list of
+ids; an older save has none and flies as before.
+
+**Rulings while building**
+- **You come in at the bay's mouth**, not along the whole way there: your ship's jump flash where you were and where you are, then the
+  two-second glide of any landing.
+- **It is said as you come in**, not at the hit. A hit in the very step you fly through the warp gate leaves you alive in the warp, with nothing said.
+- **Past the arena's edge** the order to turn back ends with it.
+- **Sounds**: the phase jump's for Pull-back, the repair's for Shelter. Nothing new is drawn on the ship.
+- **For whoever builds the Hegemony's**: a Siege lock holds you to its place while it runs, and a landing does not end it. No matter
+  here, as only the Hegemony has that ability.
+- **The tools** `fleetwar.mjs` and `tests/battlepilots.js` fly a pilot on their own hull with `--mortal <share of each hit>` and buy these with
+  `--own`. Until now a pilot there could not be shot down.
+
+**Measured**: being flown on GitHub as this is written (see the pull request).
+
+**Not checked**: either of them by a person at the keyboard; whether 10,000 feels fair; the sounds, heard one after the other.
