@@ -35,6 +35,7 @@ import { OVARCH } from '../../src/gen/warships/ovarch.js';
 import { MAELSTROM } from '../../src/gen/warships/maelstrom.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { DEVILFISH } from '../../src/gen/warships/devilfish.js';
+import { GATE } from '../../src/gen/warships/gate/gate.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
 import { COMMAND_UNIT, DRONE_UNIT, LAUNCH_SHIP, SWARM_PAINT, SWARM_PAINTS, drawCommand, drawDrone } from '../../src/gen/warships/swarm.js';
@@ -143,7 +144,17 @@ const RUNS_IN = {
 };
 const LOWS = Object.fromEntries(['hegemony', 'compact'].map((side) => { const { push, crouch, size } = ATTACKERS[`${side} stalker`].rig; return [side, [-push * size, 1.1 * crouch * size]]; }));
 const STILL = { turretYaw: [0, 0], turretPitch: [0, 0] };
-
+/** The Gate: what is left out of its swallowed ships, and what of it hangs or flies on nothing. */
+const GATE_MEANT = [
+  ...[0, 2, 4].flatMap((i) => [
+    ...[['ship', ['hull', 'plate', 'box', 'drum', 'other', ...(i === 2 ? [] : ['rod'])]], ['bow', ['hull', 'plate', 'box', 'drum', 'rod', 'other']], ['bow light', ['rod', 'other']], ['sheath', i === 4 ? ['rod', 'other'] : ['rod']]].flatMap(([of, shapes]) => shapes.map((shape) => ({ kind: 'flat', part: `${shape} of ship${i} ${of} ${i}`, why: 'what of the warship lies in the living hull, or on the other side of its cut, is left out' }))),
+  ]),
+  ...['03', '41', '42', '43'].map((m) => ({ kind: 'carried', part: `hood${m} hood ${m}`, why: 'the hoods run out along each other, each from under the last' })),
+  ...['carried', 'loose'].map((kind) => ({ kind, part: 'heart heart', why: 'hangs in the light behind the door, on nothing' })),
+  ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: 'carried', part: `arc${i} arc ${i % 2 ? 'horned' : 'held'}`, why: 'the ring breaks: its arcs fly on their own engines' })),
+  { kind: 'loose', part: 'coat coat', why: 'a speck in the middle of the hole till it grows' }, { kind: 'cuts', part: 'coat coat', into: 'body throat', why: 'its coat grows out of the throat' },
+  ...[0, 1, 2, 3, 4, 5].flatMap((j) => { const petal = `petal${j} petal ${j % 2 ? 'plum' : 'bone'}`; return [{ kind: 'cuts', part: 'coat coat', into: petal, why: 'a blade stands in the coat' }, { kind: 'carried', part: petal, why: 'grown into a blade, it stands in the coat' }]; }),
+];
 const ALL = [
   ...DESIGNS.map((id) => yours(id)),
   ...STARWAKES,
@@ -199,6 +210,7 @@ const ALL = [
   ...['compact', 'hegemony'].flatMap((side) => [['drone', drawDrone, DRONE_UNIT], ['command drone', drawCommand, COMMAND_UNIT]].map(([name, draw, unit]) => ({ name: `${name} ${side}`, draw, unit, paints: { ...SWARM_PAINT, ...SWARM_PAINTS[side] } }))),
   { name: 'launchship', warship: LAUNCH_SHIP, show: { kind: 'warship', id: 'launchship' } },
   { name: 'devilfish', warship: DEVILFISH, show: { kind: 'warship', id: 'devilfish' } },
+  { ...GATE, allow: GATE_MEANT },
   { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
   ...Object.entries(WALKER_DESIGNS).flatMap(([id, { body, leg }]) => [{ name: `walker ${id}`, walker: id, ground: 0, size: WALKER_ROOM[id] }, { name: `walker ${id} body`, warship: body }, { name: `walker ${id} leg`, warship: leg }]),
   ...Object.entries(DIVERS).map(([side, warship]) => ({ name: `diver ${side}`, warship })),
