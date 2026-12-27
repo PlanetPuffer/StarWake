@@ -14,7 +14,7 @@ import { fireKind } from './sides.js';
  * thorns, `speed` fast and `life` s in flight, each for `damage` (times the sector's), `radius` big, come together at `wide` across where their mark will be. `from`: seconds
  * after it has come before the first.
  */
-export const THORN = Object.freeze({ every: 7, light: 0.9, hold: 0.35, reach: 500, speed: 210, life: 3.5, damage: 7, radius: 1, wide: 44, from: 4 });
+export const THORN = Object.freeze({ every: 5.5, light: 0.9, hold: 0.35, reach: 500, speed: 210, life: 3.5, damage: 7, radius: 1, wide: 44, from: 4 });
 /** How long its warning is, seconds. */
 export const THORN_TELL = THORN.light + THORN.hold;
 const LOOKS = 0.25;  // it looks for a mark this often once it is ready (seconds)
@@ -88,6 +88,7 @@ export function stepThorns(c, { sim, emit, seen }, dt) {
     const from = hullPoint(c, _from.fromArray(p), _from).clone(), vel = toward(c, s.horn, i, s.aim, _to).clone().sub(from).setLength(THORN.speed);
     if (sim.projectiles.spawn({ pos: from, vel, damage: THORN.damage * sim.difficulty.damage, owner: 'enemy', life: THORN.life, radius: THORN.radius, kind: 'thorn', damageKind: fireKind(c.side, c.role), source: c.id, side: c.side })) thrown++;
   });
+  if (thrown === 0) return void rest(c, sim, LOOKS * 4); // they got behind the ship itself: its light goes out
   s.last = s.horn;
   s.thrown = sim.time;
   emit({ type: 'thornsThrown', id: c.id, horn: s.horn, thrown, pos: hullPoint(c, MIDDLES[s.horn], new Vector3()), ...(s.at !== sim.player && { mate: s.at.id }) });
