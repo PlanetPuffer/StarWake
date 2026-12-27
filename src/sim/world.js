@@ -5655,7 +5655,8 @@ export function createSim({
     if (lighting && ship.freighter && sim.mission.fired !== null) return; // the beacon is lit: nothing takes its tender any more
     if (ship.stand?.kind === 'tower') amount *= towerFire(attackers.get(source), sim.time);
     if (by === 'wing' && sim.baseFight?.ships.has(source)) by = null; // one of the base's own ships: as its guns, it does the most to what you have shot, and pays nothing
-    if ((sim.baseFight && by === 'player') || (standoff && ourFire(by))) ship.spottedAt = sim.time;
+    if (sim.baseFight && by === 'player') ship.spottedAt = sim.time;
+    else if (standoff && ourFire(by)) standoff.provoke(ship);
     else if (ship.ofLanding && by === null && source >= 0) amount *= baseFire(ship, sim.time, sim.enemies.find((e) => e.id === source)); // a dropship or a vehicle that attacks your base: a gun of the base's hits what you have shot harder
     if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone

@@ -37,7 +37,7 @@ const STINGS = Object.freeze({ dart: 1, gunboat: 0.5, frigate: 6 });
  * A rogue's hit angers the ship it lands on by its damage (as in the first sector), in its kind's share, over `temper`; that cools by `cools` a
  * second once it has gone `after` (s) unhit, so a bad start can be mended. An object so that tests/tools/standofffight.mjs can try others.
  */
-export const ANGER = { temper: 1150, cools: 0.006, after: 6 };
+export const ANGER = { temper: 1150, cools: 0.006, after: 6, again: 10 };
 /** Its officer speaks as its anger passes each of these, once each. */
 export const WARNS = Object.freeze([0.5, 0.75]);
 
@@ -238,6 +238,8 @@ export function createStandoff(sim, { lay, caps, emit, flee, spawn }) {
       return { way: cap.leaves, pace: forwardOf(cap.flight.quaternion, _way).angleTo(cap.leaves) > AWAY - TURNED ? EASES : 1 };
     },
     settles: () => m.done && m.over >= GATE_AFTER,
+    /** One of you hit `rogue`: it turns on whoever is near (ai.js RAID_TURNS), then goes back to its ship until `again` (s) after that hit, however many more land. */
+    provoke: (rogue) => { if (!(sim.time - rogue.spottedAt < ANGER.again)) rogue.spottedAt = sim.time; },
     /** Debug: won now. */
     finish: () => { if (!m.done) win(); },
   };
