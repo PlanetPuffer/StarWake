@@ -67,7 +67,7 @@ function holderText({ kind, sides }) {
  */
 function holderLines(territory, mix) {
   if (isObjective(mix)) {
-    const kind = { kind: 'objective', text: `${holderText(territory)} · ${mix.kind.toUpperCase()}` };
+    const kind = { kind: 'objective', text: `${holderText(territory)} · ${mix.kind === 'lastwatch' ? 'LAST WATCH' : mix.kind.toUpperCase()}` };
     const wing = mix.kind === 'intercept' || mix.kind === 'standoff' ? `${mix.wing} ${mix.wing === 1 ? 'WINGMAN FLIES' : 'WINGMEN FLY'} WITH YOU` : `${mix.wing} WINGMEN GUARD THE ${CHARGE[mix.kind]}`;
     return mix.wing > 0 ? [kind, { kind: 'wing', text: wing }] : [kind];
   }
@@ -113,7 +113,7 @@ function incursionLines(card, aligned) {
 }
 
 /** What each objective puts at stake (and an escort's or a defend's wing guards), as a card says it. */
-const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER', beacon: 'TENDER', wound: 'LIVING HULL', standoff: 'PEACE' };
+const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER', beacon: 'TENDER', wound: 'LIVING HULL', standoff: 'PEACE', lastwatch: 'LAST BEACON' };
 
 /**
  * What a card's sector ends in: its boss and what it pays (see bosspay.js bossPay), or with none (the boss odds design,

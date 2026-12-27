@@ -326,12 +326,12 @@ export const ROLE_STATS = {
   // The Devilfish: a great horned ray that wheels round you and never stops (see devilfishfight.js); its horns, its outer wings
   // and its tail can be shot off it, and guard nothing. It flies by a rule of its own (devilfishflight.js), and `flight` says how fast.
   devilfish: {
-    class: 'creature', big: true, hull: 1650, shield: 0, fireInterval: Infinity, knee: 0.015, creature: true,
+    class: 'creature', big: true, hull: 1780, shield: 0, fireInterval: Infinity, knee: 0.015, creature: true,
     holds: true, // it is flown clear of the bodies' pull
     arrives: Object.freeze({ near: 700, far: 900, room: 260 }), // the whole of it in view
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 170, minSpeed: 90, accel: 90, boostSpeed: 280, boostMax: 1000, boostMinStart: 1, pitchRate: 1, yawRate: 1, rollRate: 2.4, alignRate: 4 },
   },
-  rayhorn: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  rayhorn: { class: 'creature', big: true, hull: 240, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   raywing: { class: 'creature', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   raytail: { class: 'creature', big: true, hull: 100, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Storm Fort: a ring round a keep that holds its ground, turning (see stormfortfight.js); its great coils (its
@@ -1015,15 +1015,23 @@ const takesQuarry = (ship) => QUARRY_SET.has(ship.role) || hunts(ship);
  * What, other than you, `ship` goes for: a live decoy within its reach, for a raider role that takes a quarry and is
  * not on your side (a hunting creature is not drawn by it, nor a ship of yours), whatever else is near (an override, not a rival in the pick: the pick and a
  * raid's hold run on beneath it, so all comes back as it was once the decoy ends or `ship` leaves its reach); else the
+ * old guard while he holds the post for you, if it was after you (see turnsOnGuard); else the
  * ship its quarry is (a wingman, the distress call's freighter, a rival), while that lives and shows. Null when it goes
  * for you or has no quarry.
  */
 export function sideQuarry(ship, sim) {
   const d = sim.decoy;
   if (d?.alive && QUARRY_SET.has(ship.role) && !ship.friendly && d.flight.position.distanceTo(ship.flight.position) < d.reach) return d; // yours fools only your foes
-  const q = hold(ship)?.quarry;
+  const q = hold(ship)?.quarry, g = sim.helper;
+  if (g !== null && g.guarding.left > 0 && turnsOnGuard(ship, g, q, sim)) return g;
   return q && q !== sim.player && q.alive && !q.hidden ? q : null;
 }
+
+/** Of the roles that take a quarry, those too big for the old guard to draw off you. */
+const HEAVY = new Set(['warden', 'frigate', 'reaver']);
+/** Whether small enemy `ship`, that was after you (its quarry `q`), turns on the old guard `g` as he holds the post near it (see guardhelp.js): never a boss, nor one you have terms with. */
+const turnsOnGuard = (ship, g, q, sim) => (!q || q === sim.player) && takesQuarry(ship) && !HEAVY.has(ship.role) && !ship.friendly && !ship.terms && !ship.latch
+  && g.alive && hostile(ship.side, g.side) && ship.flight.position.distanceTo(g.flight.position) < g.guarding.draws;
 
 /** What holds `ship`'s quarry: its shoal's, for a needlefin (a shoal hunts as one), else its own AI state. */
 const hold = (ship) => ship.ai?.shoal ?? ship.ai;
@@ -1120,9 +1128,9 @@ function foeOf(ship, sim, id) {
  * Whether rider `rider` may take `ship` (see the world's stepCreatures): any ship of a side hostile to the Bloom that a
  * quarry may be (see pickQuarry: never a boss, its parts, a capital or its parts, a ground site, a creature or a
  * fusion, which are fenced or the Bloom's), but never a freighter (a distress call's or an escort's convoy: it flies
- * its own course, with no guns to turn) or a defend's station (a structure), nor a ship another rider holds. A named pilot it takes as any ship. You it may ride, never take.
+ * its own course, with no guns to turn) or a defend's station (a structure), nor the old guard, nor a ship another rider holds. A named pilot it takes as any ship. You it may ride, never take.
  */
-export const rideable = (ship, sim, rider) => !ship.freighter && !ship.station && !sim.enemies.some((e) => e !== rider && e.alive && e.role === 'rider' && e.latch?.host === ship);
+export const rideable = (ship, sim, rider) => !ship.freighter && !ship.station && !ship.guard && !sim.enemies.some((e) => e !== rider && e.alive && e.role === 'rider' && e.latch?.host === ship);
 
 /**
  * An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when the ship other than you it is on is

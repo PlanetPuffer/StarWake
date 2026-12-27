@@ -1,0 +1,4 @@
+### Added
+
+- **The story's fourth chapter: the last watch.** Four recordings to find, and a sector on the route from sector 6 where the old guard still keeps the last beacon. You fight him alone, one on one, in any ship and with any gun. It is a hard fight. He aims his slow rail gun where you are going, so break away as its rails light. His ship's four blades open to a star that stops most of what comes from in front, and a shot at it he answers. Hurt, the living hull on him throws thorns (a green light swells first), and near the end he presses you.
+- **The old guard's lamp.** Beaten, he gives you his lamp to fit in the dock. When you are badly hurt he may come to help you, once a run. He jumps in ahead of you, where you see him, and flies at your side: he holds the post for you, fires on what you fight, throws his flares at missiles that are after you, and leaves after a minute.

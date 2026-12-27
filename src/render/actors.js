@@ -19,6 +19,7 @@ import { BOLTED } from '../gen/shipkit/kit.js';
 import { openPlates, wholeWings } from '../gen/shipkit/starwake.js';
 import { raidersAhead } from './raidersahead.js';
 import { grazerLamps, grazerWake } from './grazerwake.js';
+import { thornLight } from './thornlight.js';
 import { wardenSigns } from './wardenwash.js';
 import { landerLook } from './landerlook.js';
 import { createLanderShields } from './landershield.js';
@@ -180,6 +181,7 @@ function heave(ship, mesh, t) {
 /** How a brood's creature is drawn: at its stage, in your own light (see ships.js buildShipMesh). */
 const broodLook = (ship) => (ship.brood ? { stage: ship.brood.stage, own: true } : undefined);
 
+const THORN_BLAZE = 9; // how bright the living hull on the old guard burns as its thorns are due
 /**
  * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
  * offset per ship so they do not beat together.
@@ -224,6 +226,9 @@ const LOOKS = {
   scavenger(ship, mesh, t) { // its maw burns hotter for what it has chewed, and it fattens with its hoard
     mesh.scale.setScalar(hoardSwell(ship));
     mesh.userData.setHeat(mawHeat(ship, t));
+  },
+  rival(ship, mesh, t) { // the living hull on the old guard blazes as its thorns are due (see lastwatch.js)
+    if (ship.guarding) mesh.userData.setHeat(ship.guarding.glows * (THORN_BLAZE + 2 * Math.sin(t * 34)));
   },
   launcher(ship, mesh) { // its rack of nine as it empties, the blade in its mouth from its spin-up through its burst, its lamps out while jammed
     const { ai } = ship;
@@ -920,6 +925,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'regrow': ordnance.acidBurst(ev.pos, 14); break; // your Regrow: a ring of the Bloom's green, flesh knitting over you
       case 'acidGout': effects.acidStream(ev.pos, ev.dir, ev.reach); effects.acid(ev.pos, ev.dir, ev.reach, SPIT_GOUT); break; // your acid spit, out to its reach in its cone
       case 'burning': if (!ships.get(ev.id)?.ship.hidden) effects.acid(ev.pos, FUME_UP, ev.radius * 1.5, Math.PI, FUME_DROPS); break; // a ship your spit burns, fuming
+      case 'guardFree': effects.debris(ev.pos, 5); break; // the living hull falls off the old guard
       case 'shedSkin': effects.debris(ev.pos, 4); break; // your Shed: the old skin torn away (the husk is drawn as the decoy: see decoy.js)
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
       case 'empWind': { // an elite's EMP: its ring is drawn from the elite's wind (see eliteLook)
@@ -1032,6 +1038,7 @@ export function* buildActors(sim, root, shade = null) {
           grazerWake(entry, dt, sim.terrain, effects);
           grazerLamps(entry, dt, effects);
         }
+        if (ship.guarding) thornLight(entry, dt, effects);
         if (ship.role === 'warden') wardenSigns(entry, dt, sim.terrain, effects);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
         if (ship.ai?.walker) stalkers.update(entry, dt, time, sim.terrain?.surfaceAt ?? null);

@@ -94,6 +94,9 @@ const turns = (house, barrels, { ring = true, dips = false } = {}) => {
 
 /** What is meant to stand free, or to pass into what it rides: by model, each part by the name the check gives it, and why. */
 const MEANT = {
+  // What the living hull left on, or has of, his left blades is drawn on those alone; the blade itself, and its hinge, are counted with the right one.
+  'oldguard rogue': [{ kind: 'carried', part: 'moving part 16 (hinge -0.42, 0.19, -0.1)', why: 'the weld on his upper left blade' }],
+  'oldguard rogue other layout': ['16 (hinge -0.42, 0.19, -0.1)', '17 (hinge -0.44, -0.11, -0.1)'].map((n) => ({ kind: 'carried', part: `moving part ${n}`, why: 'the living hull on his left blades' })),
   'turret pd compact': turns(-0.42, 1.69), 'turret pd hegemony': turns(-0.42, 1.69),
   'turret heavy compact': turns(1.37, 3.92, { ring: false, dips: true }), 'turret heavy hegemony': turns(1.37, 3.92, { dips: true }),
   'creature spitter': [
