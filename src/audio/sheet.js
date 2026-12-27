@@ -100,7 +100,7 @@ export const SHEET = Object.freeze({
   shieldDown: 1.15,
   shellWarn: 1,
   sacTell: 1,
-  lungeTell: 1.1,
+  groan: 1.1,
   siren: 1.2,
   hail: 1.1,
   recording: 1,

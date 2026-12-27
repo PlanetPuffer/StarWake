@@ -29,7 +29,6 @@ import { BREATH } from './sim/maelstromfight.js';
 import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
-import { LUNGE } from './sim/lunge.js';
 import { createSim } from './sim/world.js';
 import { WALKERS } from './gen/walkerplan.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
@@ -532,7 +531,7 @@ function route(ev, cleared, arrivals) {
     case 'capitalCrippled': audio.explosion(3, heard(ev.pos)); break;
     case 'finisherOpen': audio.stand(sim.capitals.find((c) => c.id === ev.id)?.side); break; // its core laid open
     case 'shellTorn': audio.explosion(2, heard(ev.pos)); break;
-    case 'capitalRaid': if (ev.design === 'hiveark') audio.lungeTell(CAPITAL_ARRIVAL); break; // the Hive-ark groans as it comes
+    case 'capitalRaid': if (ev.design === 'hiveark') audio.groan(CAPITAL_ARRIVAL); break; // the Hive-ark groans as it comes
     case 'rootExposed': audio.sacBurst(heard(ev.pos)); break;
     case 'rootBurned': case 'sacRegrown': audio.spray(0, heard(ev.pos, AFAR)); break;
     case 'broadside': { // its guns, from where it lies
@@ -553,7 +552,7 @@ function route(ev, cleared, arrivals) {
     case 'bossSeal': audio.bossSeal(heard(sim.boss?.hidden ? gfx.camera.position : ev.pos, AFAR)); break; // its hull takes nothing for a while: the bar says SEALED and for how long. In the dark it is heard all round you
     case 'beamCharge': case 'gunsLaid': case 'railCharge': case 'railLock':
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
-    case 'leviathanCharge': case 'snipe': case 'flakWall': case 'smokeMark': case 'ramTell':
+    case 'snipe': case 'flakWall': case 'smokeMark': case 'ramTell':
       if (ev.friendly || ev.mate) break; // your fleet's own Aegis taking aim is no warning of yours, nor a boss's attack on a wingman
       audio.tell(tellSeconds(ev, sim.enemies.find((e) => e.id === ev.id)), heard(ev.pos, FULL)); break;
     case 'bossShatter': audio.explosion(2, heard(ev.pos)); break;
@@ -584,7 +583,6 @@ function route(ev, cleared, arrivals) {
     case 'scramble': case 'clutch': audio.droneLaunch(heard(ev.pos, AFAR)); break;
     case 'bayFlare': audio.siren(heard(ev.pos, FULL)); break;
     case 'birth': audio.explosion(0.4, heard(ev.pos)); break; // its sac bursts
-    case 'spit': audio.breach(0, heard(ev.pos)); break; // a leviathan's spit
     case 'acidVolley': audio.acidGulp(ev.name, heard(ev.pos, TELL)); break; // the Ovarch's, a gulp of its own for each shape
     case 'acidJets': audio.acidJets(heard(ev.pos, TELL)); break;
     case 'maelstrom': // its breath: the arms' gears, the orbs drawn in, its lines and its beams
@@ -619,9 +617,6 @@ function route(ev, cleared, arrivals) {
     case 'mimicWake': audio.explosion(0.4, heard(ev.pos)); break;
     case 'sacTell': audio.sacTell(BURST.tell, heard(ev.pos, TELL)); break;
     case 'sacBurst': audio.sacBurst(heard(ev.pos, TELL)); break;
-    case 'lungeTell': if (!ev.mate) audio.lungeTell(LUNGE.tell, heard(ev.pos, TELL)); break;
-    case 'leviathanLunge': audio.explosion(0.5, heard(ev.pos)); break;
-    case 'leviathanBite': audio.explosion(0.35, heard(ev.pos)); break;
     case 'domeHit':
       audio.hit('shield', null, heard(ev.pos, { level: 0.5 }));
       if (ev.owner === 'player' && !domeTaught) { // once a run: the two ways through, and where its generator is

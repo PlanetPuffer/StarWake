@@ -166,8 +166,8 @@ export const SOUNDS = Object.freeze({
     k.tone('sawtooth', 90, 520, t, seconds, 0.09, out);
     k.tone('sine', 180, 1040, t, seconds, 0.08, out);
     k.burst(t, seconds, 0.04, 'bandpass', 300, 2400, out); } },
-  /** A leviathan poised to lunge: a growl rising through the `seconds` of its tell, the strike at its top. */
-  lungeTell: { bus: 'warn', takes: 1, dur: (seconds) => seconds * 1.07, duck: 'warn', play(k, t, out, seconds) {
+  /** A great living thing gathering itself: a growl rising through `seconds`, what it does at its top. */
+  groan: { bus: 'warn', takes: 1, dur: (seconds) => seconds * 1.07, duck: 'warn', play(k, t, out, seconds) {
     const step = seconds / 6;
     for (let i = 0; i < 6; i++) { // each tone dies away, so it climbs in steps, louder each time
       const f = 110 * 1.4 ** i, loud = 0.04 + 0.012 * i;

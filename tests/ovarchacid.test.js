@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BOSS_PHASES } from '../src/sim/boss.js';
-import { CLING, GLOB_PUFF, LOB_PUFF } from '../src/sim/cloud.js';
+import { CLING, LOB_PUFF } from '../src/sim/cloud.js';
 import { ACID_FIRST, ACID_TELL, GLOB, JETS, MOST_GLOBS, mawLit, openIn, takes } from '../src/sim/ovarchfight.js';
 import { bossSim } from './bossquarrykit.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -90,7 +90,7 @@ test('each shape sends its globs, each marked where it will burst, and bursts th
 });
 
 test('a lone glob leaves seven small puffs, a glob of a shape one, and it drains by the damage scale', () => {
-  for (const [name, puffs, size] of [['single', 7, LOB_PUFF], ['fan', 5, GLOB_PUFF]]) {
+  for (const [name, puffs, size] of [['single', 7, LOB_PUFF], ['fan', 5, GLOB.puff]]) {
     const { sim, boss } = acidArena();
     sim.player.flight.position.set(0, -400, 0);
     spit(sim, boss, name);

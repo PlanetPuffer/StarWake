@@ -64,8 +64,8 @@ export const sound = (e) => targetable(e) && !(e.jam > 0);
 /** Whether your side's weapons may take `e`: sound, and under no dome. */
 export const hurtable = (sim, e) => sound(e) && !unopened(sim, e) && !domed(sim, e);
 
-/** Whether part `e` faces `from` (a world point); what does not ride a host does, as does a body's segment, which has no face. */
-export const facing = (e, from) => !riding(e) || e.mount.kind === 'coil' || e.mount.up.dot(_face.copy(from).sub(e.flight.position)) > 0;
+/** Whether part `e` faces `from` (a world point); what does not ride a host does, as does a part that bends with its host's body (a Devilfish's), which has no face. */
+export const facing = (e, from) => !riding(e) || Boolean(e.mount.joint) || e.mount.up.dot(_face.copy(from).sub(e.flight.position)) > 0;
 const _face = new Vector3();
 
 /** A big enemy's part or a ground target: what reach and crossing your aim are judged by, as a ship in flight is not. */
