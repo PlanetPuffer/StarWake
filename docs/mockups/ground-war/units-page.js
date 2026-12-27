@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { LEVEL } from '../../../src/gen/baseplan.js';
 import { burn as sooted, skinMaterial } from '../../../src/render/base/skin.js';
 import { LIFT, bayAt, buildGarage } from './garage.js';
-import { BLUE, ORANGE, PI, SCENES, SMOKE, bank, burst, burstOf, column, crater, dig, dust, extras, fire, flash, guns, noises, place, puff, put, rounds, sheet, spout, trail, trap, trench, wingOf, wire } from './page.js';
+import { BLUE, ORANGE, PI, SCENES, SMOKE, bank, burst, burstOf, column, crater, crawler, dig, dust, extras, fire, flash, guns, noises, place, puff, put, rounds, sheet, spout, trail, trap, trench, wingOf, wire } from './page.js';
 
 /** `name` by itself, so that `r` units fill half the height, seen from `up` (radians over the ground) with its nose turned `way` from you. */
 const view = (name, r, { up = 0.41, way = 0.68, lift = 0.24, state = { act: 1, shields: 1, charge: 0 } } = {}) => ({ field: [560, 330], draw() {
@@ -36,8 +36,8 @@ function garage(lv, { bays, out, lift, eye, look, fov = 40 }) {
     return { eye: at(eye), look: at(look), fov, clear: true, over: true, near: [[LOT[0] - 420, LOT[1] + 10], 110] };
   } };
 }
-SCENES['garage 1'] = garage(1, { bays: [['pale A cannon', 1, 0]], out: [['pale A rack', -10, 32, -0.8]], lift: null, eye: [-38, 28, 78], look: [5, 7, 8] });
-SCENES['garage 3'] = garage(3, { bays: [['pale A cannon', 0, 1], ['pale A rack', 1, 1], ['pale A quick', 1, 0]], out: [['pale A wall', -4, 28, -0.7], ['pale A cannon', -20, 50, -1.25]], lift: 'pale A rack', eye: [-24, 52, 126], look: [5, 7, 20] });
+SCENES['garage 1'] = garage(1, { bays: [['pale cannon', 1, 0]], out: [['pale rack', -10, 32, -0.8]], lift: null, eye: [-38, 28, 78], look: [5, 7, 8] });
+SCENES['garage 3'] = garage(3, { bays: [['pale cannon', 0, 1], ['pale rack', 1, 1], ['pale quick', 1, 0]], out: [['pale wall', -4, 28, -0.7], ['pale cannon', -20, 50, -1.25]], lift: 'pale rack', eye: [-24, 52, 126], look: [5, 7, 20] });
 
 // ---------- a wave coming ----------
 /** The second wave: the first one's wrecks before you, the new one rolling up behind its wall of light, its dropships setting the rest down behind it, out of the worst fire. */
@@ -54,7 +54,7 @@ SCENES.wave = { field: [900, 480], draw() {
   for (const [u, v, a, roll] of [[262, -16, 2.6, 0.2], [274, 74, 3.9, -0.2], [250, -92, 3.4, 0]]) put('burnt pale', u, v, { way: a, tilts: true, up: roll ? 0.4 : 0 });
   for (const [u, v, s] of [[262, -16, 7], [274, 74, 9], [250, -92, 7]]) { fire(u, v, s); column(u, v, 70 + r() * 60, 15, SMOKE, 0.5); }
   // The new wave, not in rows.
-  const come = (what, u, v, a, aim, hit, state) => { put(`pale A ${what}`, u, v, { way: PI + a, tilts: true, state: { ...guns(aim), ...state } }); dust(u + 8, v, -1, 70, 11); if (hit) { const m = on(u - 13, v, 5); flash(m, BLUE.map((x) => x * 0.6), 8); burstOf(m, on(...hit), BLUE, 3, 0.7, [0.1 + r() * 0.3, 0.5 + r() * 0.4], 10); } };
+  const come = (what, u, v, a, aim, hit, state) => { put(`pale ${what}`, u, v, { way: PI + a, tilts: true, state: { ...guns(aim), ...state } }); dust(u + 8, v, -1, 70, 11); if (hit) { const m = on(u - 13, v, 5); flash(m, BLUE.map((x) => x * 0.6), 8); burstOf(m, on(...hit), BLUE, 3, 0.7, [0.1 + r() * 0.3, 0.5 + r() * 0.4], 10); } };
   come('wall', 318, -8, 0.04, 0, null, { act: 1 }); sheet(318, -8, -1, [0.35, 0.85, 1.9], 58, 26); for (const v of [-20, 6]) flash(on(300, v, 12), ORANGE, 8);
   come('cannon', 350, -34, 0.08, 0, null); come('cannon', 356, 12, -0.12, 0, null); come('cannon', 322, -78, 0.2, 0.05, [222, -40, 6]); come('cannon', 330, 62, -0.15, 0, [222, 40, 6]); come('cannon', 362, 102, -0.3, 0.1, [228, 60, 6]); come('quick', 388, 44, 0.1, 0.4, null, { turretPitch: 0.7 }); come('rack', 398, -66, 0.05, 0, null, { act: 1 }); come('cannon', 420, 0, 0.1, 0, null); come('cannon', 388, 84, -0.2, 0, [230, 44, 6]); come('quick', 372, -92, 0.15, 0.2, null, { turretPitch: 0.6 }); come('cannon', 372, -128, 0.25, 0, [208, -70, 6]);
   for (let i = 0; i < 5; i++) { const a = on(392, -66 + i, 14), b = on(190 + r() * 60, -80 + r() * 150, 4), t = [0.2, 0.31, 0.36, 0.58, 0.8][i], at = (q) => { const p = a.clone().lerp(b, q); p.y += 260 * q * (1 - q); return p; }; for (let k = 0; k < 14; k++) puff(at((t * k) / 14), 3 + (1 - k / 14) * 5, [0.72, 0.7, 0.68], 0.4); puff(at(t), 4, [0.6, 1.4, 3], 1, true); }
@@ -71,13 +71,17 @@ SCENES.wave = { field: [900, 480], draw() {
   return { eye: [134, -14, 62], look: [330, 2, 10], fov: 47, over: true };
 } };
 
-/** The Hegemony's and the three shapes at one scale: the light ones before, the heavy ones behind. */
-SCENES.lineup = { field: [560, 330], draw() {
-  ['attacker hegemony tank', 'pale A cannon', 'pale B cannon', 'pale C cannon'].forEach((name, i) => put(name, 316, -46 + i * 30, { way: PI - 0.62, tilts: true, state: guns() }));
-  ['hegemony heavy', 'pale A heavy', 'pale B heavy', 'pale C heavy'].forEach((name, i) => put(name, 350, -52 + i * 36, { way: PI - 0.62, tilts: true, state: guns() }));
-  return { eye: [226, 0, 52], look: [336, 1, 3], fov: 46, clear: true, over: true };
+for (const [name, what, r] of [['light', 'light', 18], ['heavy', 'heavy', 18]]) SCENES[`compact ${name}`] = view(`pale ${what}`, r);
+for (const what of ['cannon', 'quick', 'rack']) SCENES[`compact with ${what}`] = view(`pale ${what}`, 12.5);
+SCENES['compact with wall'] = { field: [560, 330], draw() { put('pale wall', 330, 0, { way: PI - 0.5, tilts: true, state: { act: 1, ...guns() } }); sheet(330, 0, -1, [0.35, 0.85, 1.9], 34, 22); return { eye: [262, -26, 36], look: [324, 1, 8], fov: 30, clear: true, over: true }; } };
+// ---------- the Compact's command crawler, three shapes ----------
+SCENES['crawlers'] = { field: [620, 420], draw() {
+  ['hegemony crawler', 'pale crawler A', 'pale crawler B', 'pale crawler C'].forEach((name, i) => { put(name, 356, -108 + i * 72, { way: PI - 0.6 + (i - 1.5) * 0.17, state: guns(0.1) }); put(i ? 'pale cannon' : 'attacker hegemony tank', 304, -112 + i * 72, { way: PI - 0.6 + (i - 1.5) * 0.17, tilts: true, state: guns() }); });
+  return { eye: [-60, 0, 170], look: [326, -10, 6], fov: 24, clear: true, over: true };
 } };
-for (const id of 'ABC') for (const [name, what, r, state] of [['light', 'cannon', 11.5], ['heavy', 'heavy', 15.5]]) SCENES[`${id}, ${name}`] = view(`pale ${id} ${what}`, r, state && { state });
-for (const what of ['cannon', 'quick', 'rack']) SCENES[`A with ${what}`] = view(`pale A ${what}`, 12.5);
-SCENES['A with wall'] = { field: [560, 330], draw() { put('pale A wall', 330, 0, { way: PI - 0.5, tilts: true, state: { act: 1, ...guns() } }); sheet(330, 0, -1, [0.35, 0.85, 1.9], 34, 22); return { eye: [262, -26, 36], look: [324, 1, 8], fov: 30, clear: true, over: true }; } };
-SCENES['pale crawler'] = view('pale crawler', 56, { lift: 0.36, state: { act: 1, turretPitch: 0.45, turretYaw: 0 } });
+SCENES['crawler at work'] = crawler('compact', 'pale crawler A', 'pale cannon', 'pale quick', 'pale wall', [0.35, 0.85, 1.9], BLUE);
+SCENES['iron crawler high'] = view('hegemony crawler', 48, { up: 0.42, lift: 0.34, state: { turretYaw: 0.12, turretPitch: 0.2 } });
+for (const id of 'ABC') {
+  SCENES[`crawler ${id} high`] = view(`pale crawler ${id}`, 44, { up: 0.5, lift: 0.1, state: { turretYaw: 0.12, turretPitch: 0.1 } });
+  SCENES[`crawler ${id} low`] = view(`pale crawler ${id}`, 38, { up: 0.17, way: 0.95, lift: 0.3, state: { turretYaw: 0.12, turretPitch: 0.12 } });
+}

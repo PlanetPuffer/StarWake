@@ -310,7 +310,7 @@ function ripple(centre, R, way, t = 0.4) {
   m.position.copy(centre); m.quaternion.setFromUnitVectors(lineUp, w); m.renderOrder = 9; extras.add(m); puff(at, 30, [0.2, 0.45, 0.9], 0.5 * (1 - t), true); if (t < 0.4) { puff(at, 11, [2.6, 1.8, 1.1], 1, true); for (let i = 0; i < 6; i++) puff(at.clone().add(new THREE.Vector3((rnd() - 0.5) * 20, (rnd() - 0.5) * 20, (rnd() - 0.5) * 20)), 12 + rnd() * 10, [0.12, 0.11, 0.1], 0.6); }
 }
 
-const HEAT = [1.7, 0.72, 0.2], COOL = [0.35, 0.85, 1.9];
+const HEAT = [1.7, 0.72, 0.2];
 
 /** The battle at 3:00: 12 vehicles a side that truly fight, the crawler, 8 and 6 ships; the far columns, far guns and far fliers are only drawn. */
 function battlefield() {
@@ -373,10 +373,20 @@ function battlefield() {
 /** One vehicle by itself, so that `r` units fill half the height. */
 function solo(name, r, state = { act: 1 }) { return { field: [560, 330], draw() { put(name, 330, 0, { way: PI - 0.68, state: { ...guns(), ...state } }); const far = r * 3.5; return { eye: [330 - far * 0.92, 0, far * 0.4], look: [330, 0, r * 0.26], fov: 24, clear: true, over: true }; } }; }
 /** A glow close round a vehicle at (u, v). */
-function shell(u, v, r) { const p = place(u, v, 3), m = createDome([p.x, p.y, p.z], r); m.scale.y *= 0.72; extras.add(m); }
 /** A shield vehicle at work, three tanks behind it. */
 function guarded(name, draw) { return { field: [560, 330], draw() { put(name, 330, 0, { way: PI, tilts: true, state: { act: 1, ...guns() } }); for (const [u, v] of [[366, -19], [370, 14], [352, 34]]) put('attacker hegemony tank', u, v, { way: PI, tilts: true, state: guns() }); draw(); return { eye: [256, -78, 58], look: [343, 2, 8], fov: 29, clear: true, over: true }; } }; }
 
+/** The crawler, its flares and guns at work against missiles, its guard about it. */
+const crawler = (it, name, tank, flaktank, shield, heat, shot) => ({ field: [560, 330], draw() {
+  const C = 330;
+  put(name, C, 0, { way: PI + 0.55, tilts: true, state: guns(-0.5, 0.7) }); put(shield, C - 30, 66, { way: PI, tilts: true, state: { act: 1 } }); sheet(C - 30, 66, -1, heat, 56, 28);
+  put(tank, C + 8, 92, { way: PI - 0.2, tilts: true, state: guns(0.2) }); put(flaktank, C - 22, -54, { way: PI + 0.2, tilts: true, state: guns(-0.5, 0.8) }); put(tank, C + 36, -80, { way: PI + 0.2, tilts: true });
+  // Six flares off either flank, each falling on its smoke; one missile gone for them, one through.
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const u = C + 6 + i * 5, a = place(u, s * 14, 20), b = place(u - 14 + i * 12, s * (44 + i * 9), 46 + i * 11 - s * 6); trail(a, b, 3.6, [0.82, 0.79, 0.75], 0.6, -7, 22); puff(b, 4.6, [3.4, 2.4, 1.4], 1, true); puff(b, 15, [1, 0.5, 0.18], 0.7, true); }
+  missile(place(150, 40, 92), place(C - 6, 62, 58), 0.94, -6); burst(C - 6, 62, 58, 12); missile(place(140, -70, 100), place(C, -4, 26), 0.8, -8); burstOf(place(C - 14, 6, 27), place(C - 90, -34, 62), shot, 9, 0.5, [0.05, 0.95], 5); burst(C - 96, -40, 66, 8); burst(C - 80, -20, 74, 8);
+  wingOf(`dart ${it}`, C + 44, -40, 74, { way: PI + 0.5, roll: 0.6 }); wingOf(`dart ${it}`, C + 70, -10, 82, { way: PI + 0.4, roll: 0.5 });
+  return { eye: [186, -44, 58], look: [C + 2, 12, 28], fov: 41, clear: true, over: true };
+} });
 const SCENES = {
   /** (a) The front line as it is meant: from the seat at 60 up over your own trenches, and at 150. */
   front60: { field: [900, 520], draw() { battlefield(); return { you: [164, -22, 52, 0.3], eye: [126, 2, 60], look: [330, 6, 16], fov: 60, over: true }; } },
@@ -411,23 +421,10 @@ const SCENES = {
     return { you: [44, 13, 43, 0.1], eye: [6, -6, 50], look: [C, 2, 38], fov: 52 };
   } },
   // ---------- the vehicles, each on a clear patch, all of a row at one scale ----------
-  ...Object.fromEntries([['hegemony light', 20], ['hegemony heavy', 20], ['compact light', 20], ['compact heavy', 20]].map(([name, r]) => [name, solo(name, r)])),
+  ...Object.fromEntries([['hegemony light', 20], ['hegemony heavy', 20]].map(([name, r]) => [name, solo(name, r)])),
   ...Object.fromEntries([['attacker hegemony tank', 23], ['attacker hegemony flaktank', 23], ['attacker hegemony siegegun', 23], ['rocket rack', 23], ['great rockets', 23], ['arc gun', 23]].map(([name, r]) => [name, solo(name, r, { act: 1, shields: 1, charge: 1, ...guns(0.12, name.includes('flak') ? 0.5 : 0.1) })])),
   'shield sheet': guarded('shield sheet', () => { sheet(330, 0, -1, HEAT, 60, 30); for (const [v, up] of [[-9, 9], [7, 13], [16, 7]]) { flash(place(312, v, up), BLUE, 9); burstOf(place(236, v * 3 - 20, up + 8), place(312, v, up), BLUE, 3, 0.7, [0.3, 0.9], 2); } }),
-  'shield links': guarded('shield links', () => { for (const [i, u, v] of [[0, 366, -19], [1, 370, 14], [2, 352, 34]]) { const [x, y] = [[0, 14], [2.4, 11.6], [-2.4, 11.6]][i], a = place(329, x, y), b = place(u, v, 6); for (let k = 0; k < 2; k++) rounds(a, b, [2.4, 1.1, 0.35], 1, a.distanceTo(b), k ? 0.35 : 0.9, 0, [0.5, 0.5]); shell(u, v, 10); } }),
-  'shield plates': guarded('shield plates', () => { for (const [u, v, up, w] of [[340, -34, 24, 0.7], [326, -22, 30, 0.5], [346, 30, 26, -0.7]]) { put('plate', u, v, { way: w, up }); flash(place(u - 4, v, up), BLUE, 8); burstOf(place(u - 80, v * 2.4, up + 26), place(u - 4, v, up), BLUE, 3, 0.7, [0.3, 0.9], 2); } }),
-  /** The crawler, its flares and guns at work against missiles, its guard about it. */
-  crawler: { field: [560, 330], draw() {
-    const it = 'hegemony', C = 330;
-    put('hegemony crawler', C, 0, { way: PI + 0.55, tilts: true, state: guns(-0.5, 0.7) }); put('shield sheet', C - 34, 74, { way: PI, tilts: true, state: { act: 1 } }); sheet(C - 34, 74, -1, HEAT, 56, 28);
-    put(`attacker ${it} tank`, C + 8, 92, { way: PI - 0.2, tilts: true, state: guns(0.2) }); put(`attacker ${it} flaktank`, C - 22, -54, { way: PI + 0.2, tilts: true, state: guns(-0.5, 0.8) }); put(`attacker ${it} tank`, C + 36, -80, { way: PI + 0.2, tilts: true });
-    // Six flares off either flank, each falling on its smoke; one missile gone for them, one through.
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const u = C + 6 + i * 5, a = place(u, s * 14, 20), b = place(u - 14 + i * 12, s * (44 + i * 9), 46 + i * 11 - s * 6); trail(a, b, 3.6, [0.82, 0.79, 0.75], 0.6, -7, 22); puff(b, 4.6, [3.4, 2.4, 1.4], 1, true); puff(b, 15, [1, 0.5, 0.18], 0.7, true); }
-    missile(place(150, 40, 92), place(C - 6, 62, 58), 0.94, -6); burst(C - 6, 62, 58, 12); missile(place(140, -70, 100), place(C, -4, 26), 0.8, -8); burstOf(place(C - 14, 6, 27), place(C - 90, -34, 62), ORANGE, 9, 0.5, [0.05, 0.95], 5); burst(C - 96, -40, 66, 8); burst(C - 80, -20, 74, 8);
-    wingOf(`dart ${it}`, C + 44, -40, 74, { way: PI + 0.5, roll: 0.6 }); wingOf(`dart ${it}`, C + 70, -10, 82, { way: PI + 0.4, roll: 0.5 });
-    return { eye: [186, -44, 58], look: [C + 2, 12, 28], fov: 41, clear: true, over: true };
-  } },
-  'compact crawler': solo('compact crawler', 52, { act: 1, ...guns(-0.4, 0.4) }),
+  crawler: crawler('hegemony', 'hegemony crawler', 'attacker hegemony tank', 'attacker hegemony flaktank', 'shield sheet', HEAT, ORANGE),
   /** Yours at Cairn: on the ground outside the wall, firing on what a dropship has set down. */
   cairn: { cairn: true, draw() {
     const me = 'compact', it = 'hegemony';
@@ -476,4 +473,4 @@ window.warCost = async (rounds = 12) => {
 };
 
 /** For more scenes beside these (units-page.js). */
-export { SCENES, BLUE, bank, crater, dig, stake, trap, trench, wire, HEAT, ORANGE, PI, SMOKE, burst, burstOf, column, drive, dust, fire, flash, extras, facing, guns, noises, place, puff, put, rounds, sheet, spout, things, trail, wingOf };
+export { SCENES, BLUE, bank, crater, crawler, dig, stake, trap, trench, wire, HEAT, ORANGE, PI, SMOKE, burst, burstOf, column, drive, dust, fire, flash, extras, facing, guns, noises, place, puff, put, rounds, sheet, spout, things, trail, wingOf };

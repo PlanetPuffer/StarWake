@@ -1,10 +1,10 @@
-// The ground war's vehicles, for its pictures only (docs/superpowers/specs/2026-12-26-ground-war-design.md, section 7): each navy's two platforms, a light
-// hull (the game's own, as built) and a heavy one, a ring on each, what stands on the ring, the three ways a shield vehicle could be, and the
-// two command crawlers. Lengths are the game's; -z is the front. The Hegemony's has every mount; the Compact's has those the game has.
+// The Hegemony's new ground vehicles, for the ground war's pictures only (docs/superpowers/specs/2026-12-26-ground-war-design.md, section 7): its light hull
+// (the game's own, as built) and a heavy one, a ring on each, what stands on the ring, and its command crawler. Lengths are the game's; -z is the front.
+// The Compact's are in compact.js and crawlers.js.
 import { VEHICLE_PAINTS } from '../../../src/gen/palettes.js';
 import { ATTACKERS } from '../../../src/gen/shipkit/vehicles.js';
-import { TAU, ngon, slab, stack } from '../../../src/gen/shipkit/groundparts.js';
-import { bench, dish, ease, lifts, posed, tracker, yaws } from '../../../src/gen/shipkit/vehicleparts.js';
+import { TAU, ngon, slab, stack, stand } from '../../../src/gen/shipkit/groundparts.js';
+import { bench, ease, lifts, posed, tracker, yaws } from '../../../src/gen/shipkit/vehicleparts.js';
 
 const near = (a, b) => Math.abs(a - b) < 1e-6;
 /** The game's own tank less its turret: the light hull and its ring. A turret is what turns about its foot (`turnsAt`). */
@@ -59,31 +59,6 @@ function heavyHegemony(k) {
 }
 
 // ---------- the Compact's heavy hull: two blades joined over open air ----------
-const C = { z: 1.4, y: 4.6, x: 6.1 };
-function heavyCompact(k) {
-  const b = bench(k), { hull, plate, box, bl, vent, rod, drum, row, detail, hose, wing, fin } = b, X = C.x;
-  const h = hull([[-15.4, 0.06, 0.1, 0.16, X - 0.9, 1.7], [-12.4, 0.8, 0.6, 0.7, X - 0.5, 1.85], [-6, 1.55, 1.15, 1.15, X, 2.1], [2, 1.75, 1.35, 1.25, X, 2.25], [8.6, 1.5, 1.2, 1.0, X, 2.4], [11.2, 0.95, 0.75, 0.65, X, 2.55]],
-    { section: 'fold', smooth: true, steps: 3, both: true, ends: ['dark', 'dark'], cuts: [-13.2], paint: (z, s) => (z < -13.2 ? 'accent' : s > 3.2 ? 'dark' : 'body') });
-  for (const [z, p] of [[[-11.6, -8.8], 'body'], [[-8.6, -6.6], 'patch'], [[4.4, 6.4], 'patch'], [[6.6, 8.2], 'accent']]) plate(h, z, [0, 2.4], { rise: 0.1, lift: 0.1, both: true, slant: 0.5, paint: p });
-  bl([0.34, 0.2, 14.5], [X, 0.98, -1.6], { paint: 'lamp', rot: [-0.02, 0, 0] }); bl([0.24, 0.42, 5.2], [X + 1.62, 2.2, 0.6], { paint: 'patch' }); bl([0.22, 0.16, 2.4], [X - 0.2, 2.96, -8.6], { paint: 'lamp', rot: [0.1, 0.06, 0] });
-  // The bridge between them, a low blade of its own, and the four arms that carry it.
-  const m = hull([[-9.4, 0.08, 0.1, 0.12, 0, 2.7], [-6.4, 1.5, 0.6, 0.5, 0, 2.8], [-1.5, 3.1, 1.1, 0.8, 0, 2.95], [5.0, 3.1, 1.15, 0.8, 0, 3.0], [8.8, 1.6, 0.8, 0.6, 0, 3.1], [10, 0.9, 0.5, 0.4, 0, 3.2]], { section: 'fold', smooth: true, steps: 3, ends: ['dark', 'dark'], cuts: [-8.2], paint: (z, s) => (z < -8.2 ? 'accent' : s > 3.2 ? 'dark' : 'body') });
-  plate(m, [-6.2, -3.6], [0, 2.4], { rise: 0.1, lift: 0.1, both: true, slant: 0.5 }); plate(m, [6.2, 8.2], [0, 2.4], { rise: 0.1, both: true, paint: 'patch' });
-  wing([[1.4, 2.8, -7.0, -2.4, 0.9], [X - 0.6, 2.3, -8.6, -5.0, 0.5]], { paint: 'body' }); wing([[2.2, 3.0, 2.0, 7.6, 0.95], [X - 0.6, 2.5, 3.8, 8.0, 0.55]], { paint: 'body' });
-  bl([2.6, 0.14, 0.5], [3.7, 3.02, -6.2], { paint: 'accent', rot: [0, -0.32, -0.12] }); bl([2.2, 0.14, 0.5], [3.9, 3.32, 4.6], { paint: 'accent', rot: [0, -0.24, -0.12] });
-  drum([0, 0], [[3.6, 3.2, 3.2, 'dark'], [4.35, 3.1, 3.1, 'metal'], [4.4, 2.8, 2.8, 'lamp'], [4.46, 2.8, 2.8, 'lamp'], [4.46, 0.001, 0.001, 'soot']], { seg: 24, both: false, stand: [0, C.z] });
-  // Tall swept fins at the stern of either blade, a small one before them, and the engines.
-  fin([[0, -2.6], [4.6, 1.4], [5.4, 3.8], [3.6, 3.0], [0, 2.2]], 0.34, [X + 0.3, 3.2, 7.2], 0.34, { paint: 'body', edge: 'accent' }); fin([[0, -1.4], [1.9, 0.5], [2.0, 1.6], [0, 1.2]], 0.24, [X + 0.5, 3.2, 1.0], 0.6, { paint: 'accent' });
-  
-  drum([X, 2.55], [[10.4, 1.0, 0.85, 'dark'], [11.6, 1.05, 0.9, 'metal'], [12.0, 0.9, 0.78, 'metal'], [12.0, 0.78, 0.66, 'soot']], { seg: 12, both: true }); drum([X, 2.55], [[12.0, 0.78, 0.66, 'soot'], [11.2, 0.7, 0.58, 'fire', 0.5], [11.2, 0.001, 0.001, 'fire', 0.9]], { seg: 12, both: true });
-  vent([1.8, 0.5], [0, 3.25, 10.05], { rot: [0, Math.PI, 0], slats: 0, deep: 0.5, frame: 'metal' }); vent([1.4, 0.5], [X, 3.72, 5.4], { rot: [Math.PI / 2, 0, 0], slats: 4, deep: 0.16 });
-  for (const z of [-3.4, -1.2]) { box([1.1, 0.7, 1.9], [X, 3.5, z], { nose: [0.8, 0.5], tail: [0.8, 0.4], cut: 0.16, paint: 'patch' }); }
-  rod([3.6, 3.3, -1.4], [3.6, 3.3, 1.4], 0.5, { both: true, seg: 8, paint: 'patch' }); rod([3.6, 3.3, -0.3], [3.6, 3.3, 0.3], 0.55, { both: true, seg: 8, paint: 'accent' });
-  row([0, 3.42, -6.0], [0, 3.72, -4.0], 3, [0.34, 0.24, 0.28], 'lamp', { both: false }); hose([[2.4, 3.9, 5.6], [3.6, 3.6, 6.2], [5.0, 3.3, 5.8]], 0.12, { paint: 'metal' });
-  detail(() => row([X + 1.2, 2.3, -7.0], [X + 1.5, 2.35, -3.8], 5, [0.5, 0.24, 0.5], 'dark'));
-}
-
-// ---------- what stands on the ring ----------
 /** Twelve small rockets in a frame that stands up over the stern (`act`), on the light hull. */
 function rocketRack(k) {
   bare('hegemony')(k);
@@ -146,13 +121,13 @@ function arcGun(k) {
 }
 
 // ---------- the shield vehicle, three ways ----------
-/** What all three have on the ring: a drum of coils, its core lit. */
+/** What it has on the ring: a drum of coils, its core lit. */
 function shieldCore(b, y0, high) {
   const { drum, vent, bl } = b, Z = H.z;
   drum([0, 0], [[y0, 3.1, 3.1, 'metal'], [y0 + 0.6, 3.2, 3.2, 'body'], [y0 + 1.2, 2.5, 2.5, 'dark'], [y0 + 1.3, 1.7, 1.7, 'vein'], [y0 + high - 0.7, 1.7, 1.7, 'vein'], [y0 + high - 0.6, 2.4, 2.4, 'body'], [y0 + high, 2.0, 2.0, 'accent'], [y0 + high + 0.3, 0.6, 0.6, 'lamp'], [y0 + high + 0.8, 0.01, 0.01, 'lamp']], { seg: 16, both: false, stand: [0, Z] });
   for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.5; bl([0.5, high - 1, 0.7], [Math.sin(a) * 2.15, y0 + high / 2 + 0.1, Z + Math.cos(a) * 2.15], { both: false, rot: [0, a, 0], paint: i % 2 ? 'patch' : 'accent' }); }
 }
-/** (A) Two long arms swung out ahead (`act`) that hold an upright sheet of light; page.js draws the sheet from post to post. */
+/** Two long arms swung out ahead (`act`) that hold an upright sheet of light; page.js draws the sheet from post to post. */
 export const SHEET = { x: 10.6, z: -16.6, y: [5.9, 16.2] };
 function shieldSheet(k) {
   heavyHegemony(k);
@@ -172,46 +147,14 @@ function shieldSheet(k) {
   });
   hose([[1.6, 6.6, -1.4], [3.0, 7.4, -2.4], [3.6, 7.2, -4.0]], 0.2, { paint: 'metal' });
 }
-/** (B) Three lenses on a tall stalk, each with a beam to a vehicle near it. */
-export const LENSES = [[0, 14.0], [2.4, 11.6], [-2.4, 11.6]];
-function shieldLinks(k) {
-  heavyHegemony(k);
-  const b = bench(k), { box, bl, rod, drum, stick } = b, Z = H.z;
-  shieldCore(b, 5.1, 3.6);
-  rod([0, 8.6, Z], [0, 14.0, Z], 0.7, { seg: 10, paint: 'dark' }); box([5.4, 0.7, 0.9], [0, 11.6, Z], { both: false, paint: 'patch', cut: 0.15 });
-  for (const [x, y] of LENSES) { stick([x, y, Z + 1.2], [x, y, Z - 0.8], 1.35, 'body', 1.1, 12); stick([x, y, Z - 0.7], [x, y, Z - 1.1], 0.95, 'vein', 0.6, 12); stick([x, y - 1.6, Z], [x, y + 1.6, Z], 0.4, 'accent', 0.4, 8); }
-  for (const x of [4.0]) { box([1.1, 3.0, 5.0], [x, 6.2, Z + 0.4], { paint: 'body', cut: 0.3, both: true }); bl([0.3, 1.6, 3.4], [x + 0.62, 6.4, Z + 0.4], { paint: 'vein' }); }
-}
-/** (C) Four plates on a rack; it throws them up where shots come from. */
-function shieldPlates(k) {
-  heavyHegemony(k);
-  const b = bench(k), { box, rod } = b, Z = H.z;
-  shieldCore(b, 5.1, 3.0);
-    for (const s of [-1, 1]) for (const q of [-3.4, 4.6]) { rod([s * 1.2, 7.0, Z + q * 0.2], [s * 5.9, 8.4, Z + q], 0.4, { seg: 6, paint: 'metal', both: false }); hexPlate(k, [s * 6.0, 8.4, Z + q], [0, s * Math.PI / 2, 0]); }
-}
-/** One thrown plate, `r` across its half, facing the way `turn` has it: its rim solid, its middle lit. */
-export function hexPlate(k, at, [pitch, yaw], r = 3.6) {
-  const [cy, sy] = [Math.cos(yaw), Math.sin(yaw)], [cx, sx] = [Math.cos(pitch), Math.sin(pitch)];
-  k.turned(([px, py, pz]) => { const [x, y, z] = [px, pz, -py], y1 = y * cx - z * sx, z1 = y * sx + z * cx; return [at[0] + x * cy + z1 * sy, at[1] + y1, at[2] - x * sy + z1 * cy]; }, () => {
-    stack(k, [[-0.3, ngon(6, r * 0.9)], [0, ngon(6, r)], [0.3, ngon(6, r * 0.9)], [0.3, ngon(6, r * 0.74)]], { paint: (b) => (b === 2 ? 'accent' : 'patch'), ends: ['dark', 'vein'] });
-    for (const a of [0, 1, 2]) { const t = (a / 3) * TAU; stack(k, [[0.28, ngon(4, 0.5).map(([x, z]) => [x + Math.sin(t) * r * 0.5, z + Math.cos(t) * r * 0.5])], [0.62, ngon(4, 0.3).map(([x, z]) => [x + Math.sin(t) * r * 0.5, z + Math.cos(t) * r * 0.5])]], { paint: 'accent', ends: [null, 'lamp'] }); }
-  });
-}
-
-// ---------- the command crawlers ----------
-/** A ring of light on four spokes about the upright at z, for the masts. */
-export function halo(b, z, y, r, wide = 0.9) {
-  const { drum, stick } = b;
-  drum([0, 0], [[y, r - wide, r - wide, 'lamp'], [y, r, r, 'lamp'], [y + 0.8, r, r, 'lamp'], [y + 0.8, r - wide, r - wide, 'lamp'], [y, r - wide, r - wide, 'lamp']], { seg: 24, both: false, stand: [0, z] });
-  drum([0, 0], [[y - 0.3, r - 0.1, r - 0.1, 'dark'], [y - 0.3, r + 0.4, r + 0.4, 'dark'], [y + 1.1, r + 0.4, r + 0.4, 'dark'], [y + 1.1, r - 0.1, r - 0.1, 'dark'], [y - 0.3, r - 0.1, r - 0.1, 'dark']], { seg: 24, both: false, stand: [0, z] });
-  for (let i = 0; i < 4; i++) { const a = (i / 4 + 0.125) * TAU; stick([0, y - 1.4, z], [Math.sin(a) * (r - 0.3), y + 0.3, z + Math.cos(a) * (r - 0.3)], 0.24, 'metal'); }
-}
 /** A flare rack on each flank at (x, y, z), six tubes leaning out: a part of its own, to be shot off. */
 export function flares(b, [x, y, z], u = 1) {
   const { box, rod } = b;
   box([1.9 * u, 1.5 * u, 6 * u], [x, y, z], { rot: [0, 0, 0.5], cut: 0.3 * u, paint: 'dark', both: true }); box([1.4 * u, 0.5 * u, 6.4 * u], [x - 0.5 * u, y + 0.8 * u, z], { rot: [0, 0, 0.5], cut: 0.14 * u, paint: 'accent', both: true });
   for (let i = 0; i < 6; i++) { const q = z + (i - 2.5) * 0.95 * u; rod([x + 0.2 * u, y - 0.1 * u, q], [x + 1.7 * u, y + 0.8 * u, q], 0.36 * u, { both: true, seg: 8, paint: 'metal' }); rod([x + 1.6 * u, y + 0.74 * u, q], [x + 1.8 * u, y + 0.86 * u, q], 0.24 * u, { both: true, seg: 8, paint: 'lamp' }); }
 }
+/** One of its slabs of sensors, on both sides: a dark plate leant back against the bridge, a rim of armour, two thin lines of light. */
+const cells = (b, [x, y, z], turn) => { for (const s of [1, -1]) stand(b, [s * x, y, z], [-0.34, -s * turn, 0], () => { b.box([6.4, 5.6, 1], [0, 0, 0], { both: false, paint: 'patch', cut: 0.4 }); b.bl([5.4, 4.6, 0.4], [0, 0, -0.5], { paint: 'dark', both: false }); for (const v of [-1.3, 1.3]) b.bl([4.6, 0.34, 0.3], [0, v, -0.76], { paint: 'lamp', both: false }); }); };
 function crawlerHegemony(k) {
   const b = bench(k), { hull, plate, box, bl, pair, vent, rod, drum, row, detail, hose, stick } = b, u = 2.1, X = 11.2;
   for (const z of [-20.5, -4.6, 11.4]) { pod(b, X, z, u, z === -4.6); rod([5, 4.6, z], [X - 1.5, 4.4, z], 1.7, { both: true, seg: 10 }); }
@@ -236,51 +179,20 @@ function crawlerHegemony(k) {
   stack(b, [[22.5, ngon(8, 7.3, 1.05, 1)], [23.7, ngon(8, 7.3, 1.05, 1)], [25.3, ngon(8, 4.8, 1.05, 1)]].map(([y, l]) => [y, l.map(([x, z]) => [x, z + 4.8])]), { paint: (i) => (i ? 'body' : 'accent'), ends: ['dark', 'patch'] });
   detail(() => { for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * TAU; bl([0.7, 1.9, 0.5], [Math.sin(a) * 6.45, 21.8, 4.8 - Math.cos(a) * 6.15], { both: false, rot: [0, -a, 0], paint: 'dark' }); } });
   for (const x of [7.4]) { tracker(b, [x, 20.5, 3.6], 2.1); tracker(b, [-x, 20.5, 3.6], 2.1); }
-  // Its masts: the great one with two rings that beat, a leaning aerial at each corner of the house, a dish.
-  rod([0, 25, 6], [0, 45, 6], 0.8, { seg: 10, r1: 0.3, paint: 'metal' }); for (const y of [29, 37]) rod([0, y - 0.8, 6], [0, y + 0.8, 6], 1.3, { seg: 10, paint: 'dark' }); halo(b, 6, 31.5, 6.4, 1.1); halo(b, 6, 38.5, 4.2); rod([0, 44.6, 6], [0, 46, 6], 0.7, { seg: 8, paint: 'lamp' });
-  for (const [x, z, y] of [[5.2, 9, 38], [6.0, 14.6, 33]]) { stick([x, 15.4, z], [x * 1.3, y, z + 2.4], 0.34, 'metal', 0.12); stick([-x, 15.4, z], [-x * 1.3, y - 3, z + 2.4], 0.34, 'metal', 0.12); }
-  dish(b, [-4.6, 28.2, 9.8], 2.6, 4.6);
+  // Its ears: four slabs of sensors laid back against it at its corners, a stump of armour between them; no mast.
+  box([7, 4.4, 7.4], [0, 27, 5.4], { both: false, cut: 0.9, nose: [0.8, 0.8] }); box([7.6, 0.8, 4], [0, 29.4, 5.6], { both: false, paint: 'accent', cut: 0.2 }); bl([4.6, 1, 0.4], [0, 27.4, 1.6], { paint: 'lamp', both: false });
+  for (const [z, turn] of [[2.4, 0.95], [9, 2.2]]) cells(b, [5.2, 27.2, z], turn);
   hose([[6.6, 14.8, -7.6], [6.2, 15.4, -4], [6.4, 15.6, 0.4]], 0.4, { paint: 'metal' }); row([-5.4, 14.7, -20.2], [5.4, 14.7, -20.2], 5, [1.1, 0.4, 0.7], 'lamp', { both: false });
   flares(b, [7.8, 15.6, 13.4], 1.25);
   rod([0, 13.5, -13.4], [0, 15.1, -13.4], 5.2, { seg: 20, paint: 'metal' });
   k.place([0, 9.4, -14.6], 1.6, () => turretOf('hegemony', 'flaktank', k));
 }
-function crawlerCompact(k) {
-  const b = bench(k), { hull, plate, box, bl, vent, rod, drum, row, detail, wing, fin, stick } = b, X = 13.6;
-  // Three blades: a great one in the middle, one at either side on swept arms.
-  const m = hull([[-34, 0.1, 0.2, 0.3, 0, 5.2], [-28, 2.6, 1.6, 1.5, 0, 5.6], [-16, 5.8, 3.6, 2.8, 0, 6.2], [4, 7.4, 4.6, 3.4, 0, 6.6], [20, 6.6, 4.4, 3, 0, 7], [27, 3.6, 2.6, 2, 0, 7.4]], { section: 'fold', smooth: true, steps: 4, ends: ['dark', 'dark'], cuts: [-29.5], paint: (z, s) => (z < -29.5 ? 'accent' : s > 3.2 ? 'dark' : 'body') });
-  for (const [z, p] of [[[-26, -20], 'body'], [[-19.4, -14], 'patch'], [[-13.4, -8], 'body'], [[14, 18.4], 'patch'], [[19, 23], 'body']]) plate(m, z, [0, 2.4], { rise: 0.24, lift: 0.24, both: true, slant: 1.2, paint: p });
-  const s = hull([[-27, 0.1, 0.2, 0.4, X - 1.6, 3.6], [-20, 1.7, 1.4, 1.5, X - 0.6, 3.9], [-4, 2.7, 2.2, 2.2, X, 4.4], [12, 2.5, 2.1, 2, X, 4.8], [22, 1.5, 1.3, 1.2, X, 5.2]], { section: 'fold', smooth: true, steps: 3, both: true, ends: ['dark', 'dark'], cuts: [-22.4], paint: (z, q) => (z < -22.4 ? 'accent' : q > 3.2 ? 'dark' : 'body') });
-  plate(s, [-17, -9], [0, 2.4], { rise: 0.2, lift: 0.2, both: true, slant: 1, paint: 'patch' }); plate(s, [8, 14], [0, 2.4], { rise: 0.2, both: true, slant: 1 }); plate(s, [14.6, 18], [0, 2.4], { rise: 0.2, both: true, slant: 1, paint: 'accent' });
-  bl([1.4, 0.8, 26], [X, 2.4, -1], { paint: 'lamp', rot: [-0.025, 0, 0] }); bl([0.4, 0.8, 11], [X + 2.6, 4.4, 1], { paint: 'patch' }); row([X + 1.5, 4.0, -12], [X + 2.2, 4.3, -5], 6, [1.1, 0.5, 0.9], 'lamp');
-  wing([[4.6, 6.6, -13, -4, 1.8], [X - 1, 4.8, -16, -9, 1.0]], { paint: 'body' }); wing([[6, 7, 4, 16, 2], [X - 1, 5.2, 7, 16, 1.1]], { paint: 'body' }); bl([6, 0.3, 1], [8.6, 7.0, -10.6], { paint: 'accent', rot: [0, -0.3, -0.18] });
-  fin([[0, -5], [9, 3], [10.6, 7.6], [7, 6], [0, 4.4]], 0.7, [X + 0.4, 6.4, 15], 0.4, { paint: 'body', edge: 'accent' }); fin([[0, -2.4], [3.6, 1], [3.8, 3], [0, 2.4]], 0.4, [X + 0.6, 6.2, 3], 0.6, { paint: 'accent' });
-  drum([X, 5.2], [[21, 1.7, 1.5, 'dark'], [23.6, 1.8, 1.6, 'metal'], [24.4, 1.5, 1.3, 'soot']], { seg: 12, both: true }); drum([X, 5.2], [[24.4, 1.5, 1.3, 'soot'], [22.8, 1.2, 1, 'fire', 0.5], [22.8, 0.001, 0.001, 'fire', 0.9]], { seg: 12, both: true });
-  vent([5.6, 1.4], [0, 7.6, 27.1], { rot: [0, Math.PI, 0], slats: 0, deep: 1.2, frame: 'metal' });
-  // The bridge, a long low glasshouse stepped into the hull's back, a light gun at either shoulder.
-  const c = hull([[-12, 0.6, 0.4, 0.8, 0, 11], [-8, 3.2, 2.2, 1.4, 0, 11.2], [2, 4.6, 3.8, 1.8, 0, 11.4], [14, 4, 3.6, 1.8, 0, 11.6], [20, 1.6, 1.6, 1.4, 0, 11.6]], { section: 'fold', smooth: true, steps: 3, ends: ['dark', 'dark'] });
-  plate(c, [-1, 3.4], [0, 2.4], { rise: 0.2, both: true, slant: 0.8, paint: 'patch' }); plate(c, [8, 12], [0, 2.4], { rise: 0.2, both: true, slant: 0.8 });
-  for (let i = 0; i < 4; i++) bl([0.24, 1.0, 1.7], [3.1 + i * 0.36, 12.6 + i * 0.22, -5.2 + i * 2.5], { paint: 'lamp', rot: [0, -0.18, 0.5] }); bl([2.4, 0.5, 0.3], [0, 12.9, -9.4], { both: false, paint: 'lamp', rot: [-0.6, 0, 0] });
-  for (const x of [6.4, -6.4]) { rod([x, 9.4, 9], [x, 11.6, 9], 1.5, { seg: 12, both: false, paint: 'dark' }); tracker(b, [x, 11.8, 9], 2.0, [0.6, 0.6]); }
-  // Its sail: one tall swept fin that carries the rings and feels for everything on the field.
-  fin([[0, -7], [16, 3], [27, 8.6], [28, 11.4], [17, 10.4], [0, 7]], 1.3, [0, 14.4, 8], 0, { both: false, paint: 'body', edge: 'accent' }); fin([[3, -2], [15, 5], [21, 8], [15, 7.6], [3, 4]], 1.6, [0, 14.4, 8], 0, { both: false, paint: 'patch' });
-  row([0.86, 22, 9.6], [0.86, 36, 15.6], 6, [0.3, 1.2, 0.6], 'lamp'); halo(b, 14.6, 30, 6.6, 1.1); halo(b, 17.4, 37.6, 4.2);
-  for (const [x, y] of [[1.6, 34], [2.8, 28]]) for (const q of [-1, 1]) stick([q * x, 12.6, 14], [q * x * 2.6, y, 20], 0.32, 'metal', 0.1);
-  detail(() => { box([1.8, 0.8, 4], [2.4, 11.2, -13], { cut: 0.2, paint: 'dark', both: true }); });
-  flares(b, [5.4, 11.2, 17.5], 1.1);
-  rod([0, 8.6, -17.6], [0, 10.4, -17.6], 3.9, { seg: 22, paint: 'metal' });
-  k.place([0, 5.4, -20], 1.5, () => turretOf('compact', 'flaktank', k));
-}
-
 const DRAWN = {
-  'hegemony light': bare('hegemony'), 'compact light': bare('compact'), 'hegemony heavy': heavyHegemony, 'compact heavy': heavyCompact,
-  'rocket rack': rocketRack, 'great rockets': greatRockets, 'arc gun': arcGun, 'shield sheet': shieldSheet, 'shield links': shieldLinks, 'shield plates': shieldPlates,
-  'hegemony crawler': crawlerHegemony, 'compact crawler': crawlerCompact,
-  plate: (k) => hexPlate(k, [0, 0, 0], [0, 0, 0], 4.2),
+  'hegemony light': bare('hegemony'), 'hegemony heavy': heavyHegemony,
+  'rocket rack': rocketRack, 'great rockets': greatRockets, 'arc gun': arcGun, 'shield sheet': shieldSheet,
+  'hegemony crawler': crawlerHegemony,
 };
-/** Which of them are the Compact's; the rest are the Hegemony's. */
-const sideOf = (name) => (name.startsWith('compact') ? 'compact' : 'hegemony');
 // (The crawler's flak gun is the flak tank's, stood on it: its barrels do not turn in these pictures.)
 const AIMS = { 'rocket rack': { turretYaw: [-3.1, 3.1] }, 'arc gun': { turretYaw: [-3.1, 3.1], turretPitch: [-0.05, 0.5] } };
-export const VEHICLES = Object.entries(DRAWN).map(([name, draw]) => ({ name, draw, ground: name === 'plate' ? undefined : 0, palette: VEHICLE_PAINTS[sideOf(name)], paints: { vein: VEHICLE_PAINTS[sideOf(name)].charge }, travel: { turretYaw: [0, 0], turretPitch: [0, 0], spin: [0, 0], ...AIMS[name] } }));
+export const VEHICLES = Object.entries(DRAWN).map(([name, draw]) => ({ name, draw, ground: 0, palette: VEHICLE_PAINTS.hegemony, paints: { vein: VEHICLE_PAINTS.hegemony.charge }, travel: { turretYaw: [0, 0], turretPitch: [0, 0], spin: [0, 0], ...AIMS[name] } }));
 export { VEHICLES as MODELS };

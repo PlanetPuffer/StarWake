@@ -1,6 +1,6 @@
 // The ground war's pictures and their sheets, by the studio (no port, no save):
-//   node docs/mockups/ground-war/draw.mjs <out folder> [front,vehicles,units-2,siege,yard,...]
-// `front`, `vehicles`, `units-2` (the second round of units) and `siege` each make the owner's sheet of that name (`<name>.jpg`); any scene of page.js by its own name, one picture.
+//   node docs/mockups/ground-war/draw.mjs <out folder> [front,vehicles,units-2,crawler-2,siege,yard,...]
+// `front`, `vehicles`, `units-2` (the Compact's, the Garage, a wave), `crawler-2` and `siege` each make the owner's sheet of that name (`<name>.jpg`); any scene of page.js by its own name, one picture.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,21 +20,24 @@ const SHEETS = {
     ['Two hulls a side, a ring on each', 300, ['hegemony light', 'Hegemony light'], ['hegemony heavy', 'Hegemony heavy'], ['compact light', 'Compact light'], ['compact heavy', 'Compact heavy']],
     ['What goes on the ring, all at one scale', 330, ['attacker hegemony tank', '1. Cannon'], ['attacker hegemony flaktank', '2. Quick guns'], ['attacker hegemony siegegun', '3. Siege gun']],
     [null, 330, ['rocket rack', '4. Rocket rack'], ['great rockets', '5. Great rockets'], ['arc gun', '6. Arc gun']],
-    ['The shield vehicle: A is my pick', 350, ['shield sheet', 'A. A wall of light'], ['shield links', 'B. Linked shields'], ['shield plates', 'C. Thrown plates']],
+    ['The shield vehicle: a wall of light', 420, ['shield sheet', '']],
     ['The command crawler, its flares and its guard', 560, ['crawler', '']],
-    [null, 340, ['compact crawler', "The Compact's crawler"], ['cairn', 'Your own at Cairn']],
+    [null, 340, ['crawler A high', "The Compact's crawler"], ['cairn', 'Your own at Cairn']],
+  ],
+  'crawler-2': [
+    ["The Compact's command crawler: A is my pick", 330, ['crawler A high', 'A. Long guns'], ['crawler B high', 'B. One great gun'], ['crawler C high', 'C. Citadel']],
+    ['The same three from near the ground', 250, ['crawler A low', 'A'], ['crawler B low', 'B'], ['crawler C low', 'C']],
+    ['Each behind a tank of its own side, at one scale', 540, ['crawlers', '', [[0.08, 0.9, 'Hegemony'], [0.36, 0.9, 'A'], [0.6, 0.9, 'B'], [0.85, 0.9, 'C']]]],
+    ['A under fire: its flares, its guns, its guard', 560, ['crawler at work', '', [[0.78, 0.98, 'Shield vehicle']]]],
+    ["The Hegemony's, its mast gone as well", 480, ['iron crawler high', '']],
   ],
   'units-2': [
-    ["The Compact's vehicles, drawn anew: no needles", 300, ['lineup', "The Hegemony's, then A, B, C, at one scale"]],
-    ['Three shapes: A is my pick', 215, ['A, light', 'A. Lift fans'], ['B, light', 'B. A ring'], ['C, light', 'C. Turtle back']],
-    [null, 215, ['A, heavy', 'A, heavy'], ['B, heavy', 'B, heavy'], ['C, heavy', 'C, heavy']],
-    ['A with its weapons, and its command crawler', 215, ['A with cannon', 'Cannon'], ['A with quick', 'Quick guns'], ['A with rack', 'Rockets'], ['A with wall', 'Shield']],
-    [null, 330, ['pale crawler', 'Command crawler'], ['garage 1', 'Garage, first level']],
+    ["The Compact's hull, with its weapons", 215, ['compact with cannon', 'Cannon'], ['compact with quick', 'Quick guns'], ['compact with rack', 'Rockets'], ['compact with wall', 'Shield']],
     ['The Garage at Cairn, last level: one on the lift', 540, ['garage 3', '']],
     ['A new wave: their dropships land behind the line', 610, ['wave', '']],
   ],
 };
-const GROUND = { yard: 'ice' }, AT_CAIRN = /^(cairn|garage)/;
+const GROUND = { yard: 'ice' }, AT_CAIRN = /^(cairn|garage|drop)/;
 const here = dirname(fileURLToPath(import.meta.url)), [out, which = 'front,vehicles,units-2,siege'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const studio = await openStudio(join(here, 'units.js'), { size: [1280, 720], ratio: 2, extra: join(here, 'units-page.js') });
