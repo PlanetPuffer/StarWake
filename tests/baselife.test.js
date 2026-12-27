@@ -2,12 +2,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { bare } from '../src/gen/baseplan.js';
+import { BASE_PLAN, CARTWAYS, CLIFF, STRIP, bare, brink, topAt } from '../src/gen/baseplan.js';
+import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
-import { moversOf } from '../src/render/base/life.js';
+import { createLife, landings, moversOf } from '../src/render/base/life.js';
+import { createPlants } from '../src/render/base/plants.js';
 import { createShade } from '../src/render/base/shade.js';
 
+const plants = createPlants(createTerrain(BASE_PLAN));
 const sites = new Map(); // a piece drawn once for all the states that share it
 /** `state` as it stands: its triangles' points, piece by piece, and what moves over it. */
 function stood(state) {
@@ -16,7 +19,10 @@ function stood(state) {
   for (const [, p] of pieces) shade.add(p);
   const m = moversOf(state, shade.top);
   m.finish();
-  return { pieces, m };
+  plants.terraces(shade.top, landings(shade.top));
+  const trees = [], [near, , , , town] = plants.group.children, at = new THREE.Matrix4(), size = new THREE.Vector3(), foot = new THREE.Vector3(), q = new THREE.Quaternion();
+  for (const mesh of [near, town]) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, at); at.decompose(foot, q, size); trees.push([...foot.toArray(), size.x, size.y]); }
+  return { pieces, m, trees, top: shade.top };
 }
 const PEACE = Object.entries(BASE_STATES).filter(([, s]) => !s.fight);
 
@@ -24,7 +30,7 @@ test('nothing that moves goes through anything that stands, whatever has been bu
   const { floor, round } = Math, key = (x, y, z) => (floor(x) + 1024) * 4194304 + (floor(y) + 512) * 2048 + floor(z) + 1024, turn = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3();
   const all = [];
   for (const [name, state] of PEACE) {
-    const { pieces, m } = stood(state), taken = new Map(), columns = new Set();
+    const { pieces, m, trees } = stood(state), taken = new Map(), columns = new Set();
     m.list.forEach((mover, row) => {
       const { pos } = m.shapes.get(mover.name).soup, points = [];
       for (let t = 0; t < pos.length; t += 9) for (const [a, b, c] of [[1, 0, 0], [0.5, 0.5, 0], [1 / 3, 1 / 3, 1 / 3]]) points.push([0, 1, 2].map((i) => 0.94 * (pos[t + i] * a + pos[t + 3 + i] * b + pos[t + 6 + i] * c)));
@@ -47,7 +53,67 @@ test('nothing that moves goes through anything that stands, whatever has been bu
         if (by) { const w = `${by} in the ${piece} at ${round(x / 10) * 10}, ${round(y / 10) * 10}, ${round(z / 10) * 10}`; hit.set(w, (hit.get(w) ?? 0) + 1); }
       }
     }
+    for (const [x, y, z, wide, tall] of trees) for (let a = -wide; a <= wide; a += 0.8) for (let b = -wide; b <= wide; b += 0.8) if (Math.hypot(a, b) < wide * 0.9) for (let h = Math.hypot(a, b) < 1 ? 0 : tall * 0.6; h < tall * 1.1; h += 0.8) {
+      const by = taken.get(key(x + a, y + h, z + b));
+      if (by) { const w = `${by} in a tree at ${round(x)}, ${round(y)}, ${round(z)}`; hit.set(w, (hit.get(w) ?? 0) + 1); }
+    }
     all.push(...[...hit].map(([w, n]) => `${name}: ${w} (${n})`));
   }
   assert.deepEqual(all, []);
+});
+
+test('carts keep their distance for good, on the ground and off the edge', () => {
+  const { m } = stood(BASE_STATES.full), carts = m.list.map((l, row) => [l, row]).filter(([l]) => l.name.startsWith('cart') && l.period > 100);
+  assert.ok(carts.length >= 14, `${carts.length} carts`);
+  const [a, b] = CARTWAYS.map((_, w) => carts.find(([l], i) => i === (w ? carts.length - 1 : 0))[0].period), all = 60 * 60; // an hour
+  assert.notEqual(a, b);
+  let least = Infinity, off = 0;
+  for (let t = 0; t < all; t += 1.7) {
+    const at = carts.map(([, row]) => m.at(row, t));
+    for (let i = 0; i < at.length; i++) { off = Math.max(off, Math.abs(at[i][1] - topAt(at[i][0], at[i][2]))); for (let j = 0; j < i; j++) least = Math.min(least, Math.hypot(at[i][0] - at[j][0], at[i][2] - at[j][2])); }
+  }
+  assert.ok(least > 14, `two carts ${least.toFixed(1)} apart`);
+  assert.ok(off < 0.8, `${off.toFixed(2)} off the ground`);
+});
+
+test('nothing that moves crosses the strip where ships run, nor the way in from the drop', () => {
+  for (const [name, state] of PEACE) {
+    const { m } = stood(state);
+    m.list.forEach(({ name: what, period }, row) => {
+      for (let i = 0; i < 500; i++) {
+        const [x, y, z] = m.at(row, (i / 500) * period);
+        assert.ok(!(x > 200 && Math.abs(z - STRIP.z) < 40), `${name}: ${what} at ${x.toFixed()}, ${y.toFixed()}, ${z.toFixed()}`);
+      }
+    });
+  }
+});
+
+test('its places in the picture are the way it was given, to half a unit', () => {
+  const { m } = stood(BASE_STATES.full);
+  m.list.forEach((l, row) => { for (let i = 0; i < 700; i++) { const u = i / 700, p = m.at(row, (u - l.phase) * l.period), q = l.way(u).at; assert.ok(Math.hypot(...p.map((v, k) => v - q[k])) < 0.5, `${l.name} at ${u}: ${p} is not ${q}`); } });
+});
+
+test('five draws at most, the glows by night only; none in a fight, and on Low nothing is made till it is High', () => {
+  const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, top = stood(BASE_STATES.full).top, fog = new THREE.Color();
+  const drawn = (state, quality, lamps) => { life.show(state, [[0, 210, 0, 1, '#ffffff', 0]], top, quality); life.update(1, eye, quality, lamps, fog, 900); return life.object.visible ? life.object.children.filter((o) => o.visible).map((o) => o.name) : []; };
+  const movers = life.object.children.find((o) => o.name === 'movers');
+  assert.deepEqual(drawn(BASE_STATES.full, 'low', 0), []);
+  assert.equal(movers.geometry.attributes.position, undefined, 'made on Low');
+  const day = drawn(BASE_STATES.full, 'high', 0);
+  assert.ok(day.includes('movers') && !day.includes('glows'), String(day));
+  const { geometry } = movers;
+  assert.ok(geometry.attributes.position.count / 3 < 16000, `${geometry.attributes.position.count / 3} triangles`);
+  const night = drawn(BASE_STATES.full, 'high', 1);
+  assert.ok(night.includes('glows') && night.length <= 5, String(night));
+  assert.equal(movers.geometry, geometry, 'made again though nothing changed');
+  assert.deepEqual(drawn({ ...BASE_STATES.full, fight: true }, 'high', 1), []);
+  drawn(BASE_STATES.broken, 'high', 0);
+  assert.notEqual(movers.geometry, geometry, 'not made again though it was broken');
+  life.rest();
+});
+
+test('fire carts come out to what is broken, and stay in when nothing is', () => {
+  const fire = (state) => stood(state).m.list.filter((l) => l.name === 'fire cart').length;
+  assert.ok(fire(BASE_STATES.broken) >= 1);
+  assert.equal(fire(BASE_STATES.full), 0);
 });

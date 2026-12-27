@@ -6,7 +6,7 @@ import { mix, mix3 } from './parts.js';
 import { skinMaterial } from './skin.js';
 import { TAU, createSoup } from './soup.js';
 
-export const KEYS = 128;
+export const KEYS = 256;
 const WIDE = KEYS * 2 + 1;
 export const ease = (t) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
 
@@ -108,7 +108,8 @@ export function road(points) {
 export function round(points) {
   const legs = points.map((p, i) => Math.hypot(...p.map((v, k) => points[(i + 1) % points.length][k] - v))), all = legs.reduce((a, b) => a + b, 0);
   const at = (u) => { let d = (((u % 1) + 1) % 1) * all, i = 0; while (d > legs[i] && i < legs.length - 1) d -= legs[i++]; return mix3(points[i], points[(i + 1) % points.length], d / legs[i]); };
-  return (u) => { const [yaw, up] = headed(at(u - 0.005), at(u + 0.005)); return { at: at(u), yaw, pitch: -up }; };
+  const near = 2 / all, turned = (u) => mix3(mix3(at(u - near), at(u + near), 0.5), at(u), 0.4); // no corner is turned on the spot
+  return (u) => { const [yaw, up] = headed(at(u - 0.005), at(u + 0.005)); return { at: turned(u), yaw, pitch: -up }; };
 }
 /** A hop from `a` to `b` and back by way of `cruise` over both: up, across, down, and `rest` of its round on the ground at each, where it turns. */
 export function hop(a, b, cruise, { rest = 0.14 } = {}) {

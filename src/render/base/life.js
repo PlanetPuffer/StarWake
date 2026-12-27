@@ -39,21 +39,27 @@ function landing(top, [x, z]) {
   return null;
 }
 /** Between what each shuttle goes: ledges of the town, the lift's bridge, the open rock by the strip and east of the wall. */
-const TRIPS = [[ledge(90, 60), BRIDGE], [ledge(30, 60), [260, 155]], [ledge(12, 112), [12, 362]], [ledge(120, 86), [-130, 335]], [ledge(156, 112), ledge(240, 86)], [ledge(318, 112), ledge(282, 60)]];
+const TRIPS = [[ledge(90, 60), BRIDGE], [ledge(30, 60), [260, 155]], [ledge(12, 112), [148, 338]], [ledge(120, 86), [-130, 335]], [ledge(156, 112), ledge(240, 86)], [ledge(318, 112), ledge(282, 60)]];
 const OVER = 8, CLIMB = 75; // how far over all in its way a shuttle flies, and the most it climbs for that
+/** Where each shuttle comes down over `top`, and how high it flies between: { a, b, high }, null for one that finds no place. */
+const trips = (top) => TRIPS.map(([from, to]) => {
+  const a = landing(top, from), b = landing(top, to);
+  if (!a || !b) return null;
+  let high = Math.max(a[1], b[1]);
+  const long = Math.hypot(b[0] - a[0], b[2] - a[2]), nx = (b[2] - a[2]) / long, nz = -(b[0] - a[0]) / long;
+  for (let d = 0; d <= long; d += 1) for (let e = -5; e <= 5; e += 1) high = Math.max(high, top(a[0] + ((b[0] - a[0]) * d) / long + nx * e, a[2] + ((b[2] - a[2]) * d) / long + nz * e));
+  return high - Math.min(a[1], b[1]) > CLIMB ? null : { a, b, high: high + OVER, long };
+});
+/** The places shuttles come down on: [x, y, z]; no tree is planted there. */
+export const landings = (top) => trips(top).flatMap((t) => (t ? [t.a, t.b] : []));
 function shuttles(m, top) {
-  TRIPS.forEach(([from, to], i) => {
-    const a = landing(top, from), b = landing(top, to);
-    if (!a || !b) return;
-    let high = Math.max(a[1], b[1]);
-    const long = Math.hypot(b[0] - a[0], b[2] - a[2]), nx = (b[2] - a[2]) / long, nz = -(b[0] - a[0]) / long;
-    for (let d = 0; d <= long; d += 1) for (let e = -5; e <= 5; e += 1) high = Math.max(high, top(a[0] + ((b[0] - a[0]) * d) / long + nx * e, a[2] + ((b[2] - a[2]) * d) / long + nz * e));
-    if (high - Math.min(a[1], b[1]) > CLIMB) return;
+  trips(top).forEach((t, i) => {
+    if (!t) return;
     m.shape(`shuttle ${i % 3}`, shuttle(i % 3));
-    m.add(`shuttle ${i % 3}`, hop(a, b, high + OVER), { period: 26 + long / 9, phase: (i * 0.37) % 1, size: 1.2 });
+    m.add(`shuttle ${i % 3}`, hop(t.a, t.b, t.high), { period: 26 + t.long / 9, phase: (i * 0.37) % 1, size: 1.2 });
   });
 }
-const CARTS = [5, 8], EVERY = 23; // on each way, and the seconds between two
+const CARTS = [7, 11], EVERY = 16.5; // on each way, and the seconds between two
 /** Round the two ways inside the wall, all one way round. */
 function carts(m) {
   let k = 0;
@@ -61,7 +67,7 @@ function carts(m) {
     const way = round(points.map((p) => onGround(...p)));
     let south = 0; // the share of it at which it passes south of the tower, where the two are one: the carts of one come by there halfway between the other's
     for (let u = 0; u < 1; u += 0.002) if (way(u).at[2] > 0 && Math.abs(way(u).at[0]) < Math.abs(way(south).at[0]) + 1e3 * (way(south).at[2] <= 0)) south = u;
-    for (let i = 0; i < CARTS[w]; i++, k++) { m.shape(`cart ${k % 6}`, cart(k % 6)); m.add(`cart ${k % 6}`, way, { period: EVERY * CARTS[w], phase: south + (i + 0.5 * w) / CARTS[w], size: 1.05 }); }
+    for (let i = 0; i < CARTS[w]; i++, k++) { m.shape(`cart ${k % 6}`, cart(k % 6)); m.add(`cart ${k % 6}`, way, { period: EVERY * CARTS[w], phase: south + (i + 0.5 * w) / CARTS[w], size: 1.15 }); }
   });
 }
 const people = (m) => COATS.forEach((coat, k) => m.shape(`hand ${k}`, hand(coat)));
@@ -75,7 +81,7 @@ function crew(m, pads) {
   jobs.forEach(([a, b, coat], i) => m.add(`hand ${coat}`, road([[...spot(a), 0], [...spot(b), 0.2], [...spot(b), 0.5], [...spot(a), 0.7], [...spot(a), 1]]), { period: 13 + 3 * i, phase: i * 0.29, step: 8, size: 0.72 }));
   m.add('cart 0', () => ({ at: onGround(-9.5, 304), yaw: 0.05 }), { size: 0.85 });
   // On the open rock between the pads and the lift, held a while at either end.
-  const LONG = 102, ring = round(Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * TAU; return onGround(-42 + 20 * Math.cos(a), 348 + 10.5 * Math.sin(a), 0.2); }));
+  const LONG = 88, ring = round(Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * TAU, p = 18 * Math.cos(a), q = 9 * Math.sin(a); return onGround(-60 + p * 0.955 - q * 0.296, 341 + p * 0.296 + q * 0.955, 0.2); }));
   const tow = (behind) => (u) => ring(0.5 * ease(u / 0.36) + 0.5 * ease((u - 0.5) / 0.36) - behind / LONG);
   m.add('tug', tow(0), { period: 74, size: 0.8 }); m.add('plane', tow(9), { period: 74, size: 0.8 });
 }
@@ -119,27 +125,32 @@ export function createLife(noise) {
   const falls = water(noise, light), birds = flock([-60, LEVEL - 24, 470], 95, BIRDS, light), skin = movingSkin(noise, { uTime: light.uTime, uWays: light.uWays });
   const moving = Object.assign(new THREE.Mesh(new THREE.BufferGeometry(), skin), { name: 'movers', frustumCulled: false, receiveShadow: true });
   const glow = Object.assign(new THREE.Points(new THREE.BufferGeometry(), glowSkin(light)), { name: 'glows', frustumCulled: false, renderOrder: 9 });
-  let key = null, still = true;
+  let key = null, still = true, make = null; // make: what is owed since the base last changed, on Low till it is High again
   object.add(moving, falls, birds, glow);
   object.visible = false;
   return {
     object,
-    /** As the base stands now: `lamps` those that stand on it, `top` as in moversOf. In a fight all of it is under cover. */
-    show(state, lamps, top) {
+    /** As the base stands now: `lamps` those that stand on it, `top` as in moversOf. In a fight all of it is under cover; on Low none of it is made. */
+    show(state, lamps, top, quality) {
       still = Boolean(state.fight);
       const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.pads]);
       if (still || now === key) return;
       key = now;
-      light.uWays.value?.dispose();
-      const m = moversOf(state, top), { geometry, ways } = m.finish();
-      light.uWays.value = ways;
-      const all = [...lamps.map((l) => [...l, -1]), ...m.list.flatMap(({ name }, row) => m.shapes.get(name).lamps.map((l) => [...l, row]))];
-      for (const [o, g] of [[moving, geometry], [glow, glowsOf(all)]]) { o.geometry.dispose(); o.geometry = g; }
+      make = () => {
+        make = null;
+        light.uWays.value?.dispose();
+        const m = moversOf(state, top), { geometry, ways } = m.finish();
+        light.uWays.value = ways;
+        const all = [...lamps.map((l) => [...l, -1]), ...m.list.flatMap(({ name }, row) => m.shapes.get(name).lamps.map((l) => [...l, row]))];
+        for (const [o, g] of [[moving, geometry], [glow, glowsOf(all)]]) { o.geometry.dispose(); o.geometry = g; }
+      };
+      if (quality !== 'low') make();
     },
     /** Each frame drawn: `lamps` 0 by day to 1 by night, `fog` its colour, `tall` the picture's height in pixels. */
     update(time, { position }, quality, lamps, fog, tall) {
       object.visible = !still && quality !== 'low';
       if (!object.visible) return;
+      make?.();
       const { uTime, uShip, uWas } = light, gone = Math.min(0.1, Math.max(0, time - uTime.value));
       uTime.value = time; light.uDusk.value = lamps; light.uTall.value = tall;
       light.uFogTone.value.copy(fog);

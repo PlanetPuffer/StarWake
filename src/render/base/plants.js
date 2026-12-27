@@ -67,7 +67,7 @@ function tuftShape() {
 const one = (r, x, y, z, size) => ({ x, y: y - 0.2, z, size, turn: r.range(-0.5, 0.5), tall: r.range(0.75, 1.1), hue: HUES[Math.min(6, Math.floor((f(x, z, 80, 2) + 0.55) * 5.4 + r.range(0, 1.2)))] ?? HUES[0], shade: r.range(0.8, 1.15) });
 const NEAR = 330, GRASS = 170, STEP = 12; // whole trees and grass are drawn this near the eye; chosen anew once it has moved this far
 
-/** The green over `terrain`, the base's land. `update(eye, quality)` each frame; `terraces(top)` plants the town's, where `top(x, z)`, the highest thing there, is level. */
+/** The green over `terrain`, the base's land. `update(eye, quality)` each frame; `terraces(top, kept)` plants the town's, where `top(x, z)`, the highest thing there, is level. */
 export function createPlants(terrain) {
   const r = createRng(12).fork('plants'), near = [], far = [], tufts = [], up = new THREE.Vector3();
   const angle = () => { for (;;) { const a = r.range(0, TAU); if (r.range(0, 700) < brink(a)) return a; } }; // a way out over the top, oftener where it reaches further: 700 is past all of it
@@ -95,11 +95,12 @@ export function createPlants(terrain) {
   const within = (p, reach) => (t) => (t.x - p.x) ** 2 + (t.y - p.y) ** 2 + (t.z - p.z) ** 2 < reach * reach;
   return {
     group,
-    terraces(top) {
+    /** `kept`: places [x, y, z] left clear of them. */
+    terraces(top, kept) {
       const q = createRng(12).fork('terraces'), list = [];
       for (let i = 0; i < 1400 && list.length < 80; i++) {
         const a = q.range(0, TAU), d = 40 + 100 * Math.sqrt(q.range(0, 1)), x = Math.cos(a) * d, z = Math.sin(a) * d, y = top(x, z);
-        if (y < 235 && [[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].every(([p, k]) => Math.abs(top(x + p, z + k) - y) < 0.12)) list.push(one(q, x, y, z, q.range(3.4, 6)));
+        if (y < 235 && kept.every((p) => Math.hypot(x - p[0], z - p[2]) > 12) && [[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].every(([p, k]) => Math.abs(top(x + p, z + k) - y) < 0.12)) list.push(one(q, x, y, z, q.range(3.4, 6)));
       }
       if (town) { group.remove(town); town.material.dispose(); town.dispose(); }
       group.add((town = instanced(shapes[0], list)));
