@@ -29,7 +29,7 @@ const SMALL = [[0.4, [34, -105, -20], 4], [1.3, [38, 72, 42], 4.5], [2.2, [42, 2
 const DRAG = 1 / 15;                  // its pieces' way slows, as the other cruisers'
 const DEPTH = 0.35;                   // a dead ship's own light, faded to this
 
-const Z = new THREE.Vector3(0, 0, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _s = new THREE.Vector3(), _way = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3();
+const Z = new THREE.Vector3(0, 0, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _s = new THREE.Vector3(), _way = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3(), _from = new THREE.Vector3(), _end = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
 
 /** `sim`'s Crescent under `root`, its fire lit by the star at `sun`. `sync(dt, alpha, eye, quality)` each frame. */
@@ -144,7 +144,7 @@ export function createCrescentView(sim, root, effects, sun) {
 
   function haul(alpha, dt, eye) {
     const { c, ship } = d;
-    for (const id of [...wrecks.keys()]) if (!c.wrecks.some((w) => w.id === id)) drop(id);
+    for (const id of wrecks.keys()) if (!c.wrecks.some((w) => w.id === id)) drop(id);
     for (const w of c.wrecks) {
       const s = wrecks.get(w.id) ?? wreckOf(w), line = c.lines.find((l) => l.wreck === w);
       s.mesh.position.copy(w.pos).addScaledVector(line || c.load?.wreck === w ? c.flight.velocity : w.vel, (alpha - 1) / 60);
@@ -166,7 +166,7 @@ export function createCrescentView(sim, root, effects, sun) {
       _a.copy(line.mouth).applyQuaternion(ship.object.quaternion).add(ship.object.position);
       const out = line.state === 'out' ? Math.min(1, line.t / LINE.out) : 1;
       _b.copy(s.mesh.position).sub(_a).multiplyScalar(out).add(_a);
-      const from = _a.clone(), end = _b.clone();
+      const from = _from.copy(_a), end = _end.copy(_b);
       tube(from, end, LINE_WIDE, LINE_FAR, GREEN, 0.8, eye);
       if (out === 1) {
         for (let i = 0; i < DOTS; i++) { // light runs up it to the ship
@@ -228,7 +228,7 @@ export function createCrescentView(sim, root, effects, sun) {
       }
     },
     dispose() {
-      for (const id of [...wrecks.keys()]) drop(id);
+      for (const id of wrecks.keys()) drop(id);
       d?.ship.dispose();
       fire?.dispose();
       for (const m of [tubes, lights]) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose(); }

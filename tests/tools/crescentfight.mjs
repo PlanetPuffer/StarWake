@@ -5,7 +5,7 @@
 // it the same wave as it was, led by an elite: run both side by side.
 //   node tests/tools/crescentfight.mjs [--sides none,compact,hegemony] [--sectors 3,6,10] [--hands weak,average,good,full]
 //     [--wing 0] [--seeds 24] [--whole] (every wave of the sector, not the last alone) [--alone] (the ship by itself)
-//     [--hull 1] (its hull and its winches' times this) [--taken] (what each pilot took a fight, by what dealt it)
+//     [--at hull] (they fire at the ship's own hull and nothing else) [--hull 1] (its hull and its winches' times this) [--taken] (what each pilot took a fight, by what dealt it)
 import { Vector3 } from 'three';
 import { rightOf } from '../../src/sim/flight.js';
 import { hullGap, shipHit } from '../../src/sim/boss.js';
@@ -19,7 +19,7 @@ import { createSim } from '../../src/sim/world.js';
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
 const list = (name, value) => opt(name, value).split(',');
-const SEEDS = +opt('seeds', 24), WING = +opt('wing', 0), WHOLE = args.includes('--whole'), ALONE = args.includes('--alone'), TAKEN = args.includes('--taken'), HULL = +opt('hull', 1);
+const SEEDS = +opt('seeds', 24), WING = +opt('wing', 0), WHOLE = args.includes('--whole'), ALONE = args.includes('--alone'), TAKEN = args.includes('--taken'), AT_HULL = opt('at', '') === 'hull', HULL = +opt('hull', 1);
 const CAP = 900; // sim seconds a fight is given
 const PILOTS = {
   weak: { ...HANDS.average, level: 1, wander: 2, lag: 0.16, reach: 500 }, average: HANDS.average, good: HANDS.good,
@@ -30,9 +30,11 @@ const CLEAR = 45, LOOK = 1.6, AWAY = 2; // a hand turns off a hull it would come
 /** `pilot` with its eyes open: it does not fly into the big ship it is shooting at. */
 function clearOf(pilot) {
   const ahead = new Vector3(), off = new Vector3();
-  let away = 0;
+  let away = 0, hull = null;
   return (sim) => {
-    const c = sim.crescent, f = sim.player.flight, does = pilot(sim);
+    const c = sim.crescent, f = sim.player.flight;
+    if (AT_HULL && c?.alive) hull ??= { alive: true, role: 'gunboat', flight: c.flight, radius: c.radius, dmg: c.dmg };
+    const does = pilot(hull && c.alive ? Object.create(sim, { enemies: { value: [hull] } }) : sim);
     away -= DT;
     if (!c?.hull || c.apart) return does;
     ahead.copy(f.position).addScaledVector(f.velocity, LOOK);
@@ -66,6 +68,7 @@ function fly(side, number, hands, seed) {
     }
     const before = p.dmg.hull + p.dmg.shield, roles = TAKEN && new Map(sim.enemies.map((e) => [e.id, e.role]));
     sim.hurtYou.by = -1;
+    const standing = sim.crescent?.vital.filter((v) => v.alive).length ?? 0;
     sim.step(DT, pilot(sim));
     const hurt = before - p.dmg.hull - p.dmg.shield;
     if (TAKEN && hurt > 1e-6) {
@@ -83,7 +86,7 @@ function fly(side, number, hands, seed) {
       if (ev.type === 'raiderOut') r.out++;
       if (ev.type === 'lineThrown') r.thrown++;
       if (ev.type === 'wakeStop' && c?.alive) r.saved++;
-      if (ev.type === 'cruiserDown') Object.assign(r, { down: sim.time, by: c.vital.some((v) => v.alive) ? 'hull' : ev.by === null ? 'none' : 'parts', at: r.out });
+      if (ev.type === 'cruiserDown') Object.assign(r, { down: sim.time, by: standing > 1 ? 'hull' : 'parts', at: r.out });
     }
     if (c?.alive) r.hullLeft = c.dmg.hull / c.dmg.hullMax;
   }

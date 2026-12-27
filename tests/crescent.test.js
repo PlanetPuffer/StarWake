@@ -13,7 +13,7 @@ import { CRUISER_PACE } from '../src/sim/cruiser.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { createRng } from '../src/core/rng.js';
-import { FINALE_SCALE, planWaves, waveCount } from '../src/sim/run.js';
+import { CRESCENT_WAVE, FINALE_SCALE, planWaves, waveCount } from '../src/sim/run.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createSim } from '../src/sim/world.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
@@ -331,13 +331,41 @@ test('the comms say it has come, and only the first raider out', () => {
   assert.deepEqual(said('raiderOut'), ['news']);
 });
 
-test('its wave gives up the lead and the ships an incursion with no boss ends on besides: no more fly in it than in the same wave of a boss sector', () => {
+test('its wave gives up the lead and the ships an incursion with no boss ends on besides: it is CRESCENT_WAVE of the same wave of a boss sector', () => {
   const territory = { kind: 'rival', sides: ['bloom'] }, count = (groups) => groups.reduce((n, g) => n + g.count, 0);
   for (const s of [CRESCENT_FROM, 7, 12]) for (let seed = 1; seed <= 12; seed++) {
     const plan = (over) => planWaves(createRng(seed), s, null, { eliteRng: createRng(seed).fork('elites'), territory, mix: SOLO, you: 'compact', sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), ...over });
     const last = waveCount(s) - 1, its = plan({ finale: true, crescent: true })[last];
-    assert.equal(count(its), count(plan({})[last]));
+    assert.ok(Math.abs(count(its) - CRESCENT_WAVE * count(plan({})[last])) <= 3, 'but for its rounding');
     assert.ok(its.every((g) => !g.lead));
     assert.ok(count(plan({ finale: true })[last]) >= count(its), `the same wave without it is up to ${FINALE_SCALE} times the size`);
   }
+});
+
+test('it comes in clear of every body, though it is called from behind one', () => {
+  let met = 0;
+  for (const environment of ['belt', 'nebula', 'wrecks']) for (let seed = 1; seed <= 8; seed++) {
+    const at = (n) => arena({}, {}, seed, { environment }).bodies[n]?.pos.clone(), bodies = arena({}, {}, seed, { environment }).bodies.length;
+    for (let n = 0; n < bodies; n++) {
+      const sim = arena({}, {}, seed, { environment }), c = sim.callCrescent(at(n));
+      if (c === null) continue;
+      met++;
+      for (const b of sim.bodies) assert.ok(hullGap(c, b.pos) > b.harm, `${environment} ${seed}: ${hullGap(c, b.pos) - b.harm} clear of a body`);
+    }
+  }
+  assert.ok(met > 8);
+});
+
+test('a raider still in the gate holds its fire: it is flown by the ship until it is clear', () => {
+  const { sim, c } = here();
+  const inside = new Set(), at = new Vector3();
+  let fired = 0;
+  for (let i = 0; i < 60 / DT; i++) {
+    sim.player.flight.position.copy(hullPoint(c, at.set(0, 0, 420), new Vector3())); // astern of it, in every raider's way
+    const e = c.load?.raider;
+    if (e?.alive && e.onStrip) inside.add(e.id);
+    for (const ev of step(sim)) if (ev.type === 'shot' && e?.onStrip && ev.id === e.id) fired++;
+  }
+  assert.ok(inside.size >= 1);
+  assert.equal(fired, 0);
 });

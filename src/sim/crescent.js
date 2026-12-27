@@ -44,6 +44,7 @@ const EASE = 0.2, SETTLE = 0.5; // as the other cruisers make for their places
 const NOSE_OUT = 7.6;          // a raider is in the world from here on along the ship (the drawing's units): its nose is through the gate
 const DONE = CLEAR_Z + 3;      // …and here its gate has shut behind it
 const IS_OPEN = 0.5;           // the gate can be hit this far open
+const WAYS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, Math.PI]; // how far round from the way it is called it may come instead
 const TILTS = [0, 0.35, -0.35, 0.7, -0.7, 1.2, -1.2, Math.PI / 2];
 
 /** Where each winch's wreck waits its turn, inside the curve (the ship's own frame). */
@@ -100,6 +101,26 @@ export function createCrescents(world) {
     return best;
   }
 
+  /** Where it comes in, COMES_IN out: along `from`, or the nearest way to it that keeps clear of every body to its ring, else the clearest. */
+  function wayIn(from) {
+    const out = from.clone().normalize(), way = new Vector3(), normal = new Vector3();
+    let best = null, room = -Infinity;
+    for (const turn of WAYS) {
+      way.copy(out).applyAxisAngle(UP, turn);
+      normal.copy(UP).addScaledVector(way, -way.y);
+      if (normal.lengthSq() < 1e-4) normal.set(1, 0, 0);
+      normal.normalize();
+      let least = CAPITAL_KEEP;
+      for (const far of [COMES_IN, (COMES_IN + RING) / 2, RING]) {
+        _b.copy(way).multiplyScalar(far);
+        least = Math.min(least, bodyClearance(shut, _b, lieAt(_b, normal, _q), bodies, CAPITAL_KEEP));
+      }
+      if (least > room + 1e-6) [best, room] = [way.clone(), least];
+      if (room >= CAPITAL_KEEP) break;
+    }
+    return best.multiplyScalar(COMES_IN);
+  }
+
   /** A wreck of what `as` says, with the hull, paint and look it had, adrift at `pos`. */
   function wreck({ of = null, as, plan, palette, look, radius }, pos, quaternion, vel) {
     const c = sim.crescent, w = {
@@ -115,7 +136,7 @@ export function createCrescents(world) {
     return w;
   }
 
-  /** It jumps in `COMES_IN` out along `from` (a direction from the middle), of wave `wave` (null: of none), with `brings` wrecks (what `wreck` takes) on its lines. Null with one here. */
+  /** It jumps in `COMES_IN` out along `from` (a direction from the middle; see wayIn), of wave `wave` (null: of none), with `brings` wrecks (what `wreck` takes) on its lines. Null with one here. */
   function stand(from, { wave = null, brings = [], palette }) {
     if (sim.crescent) return null;
     const plan = CRESCENT_PLAN, c = {
@@ -133,7 +154,7 @@ export function createCrescents(world) {
       role: 'crescent', class: ROLE_STATS.crescent.class, fenced: false, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
     };
-    c.flight.position.copy(from).setLength(COMES_IN);
+    c.flight.position.copy(wayIn(from));
     c.normal = wayRound(c.flight.position);
     lieAt(c.flight.position, c.normal, c.flight.quaternion);
     sim.crescent = c;

@@ -1300,8 +1300,8 @@ const wokenOf = (plans, raiders, wakes) => sumOf(plans, `woken ${raiders} ${wake
 /**
  * Over `plans` (their wrecks waking where `wakes`), against `kind`, its raiders `raiders`: each wave's `{ soak, slots }`
  * (and its place in its sector, `at`, with `left` to come)
- * (every claim's growth shot at; the Crescent a row of its own before its wave's, broken in any order but no ship of
- * the field: beside it are the AT_ONCE raiders it keeps), their `total` soak, and `worked`, the groups' alone summed group by group (as the
+ * (every claim's growth shot at; the Crescent a row of its own before its wave's: no ship of the field, and the model's pilot
+ * breaks it last, as the flown hands do (tools/crescentfight.mjs), with the AT_ONCE raiders it keeps beside it), their `total` soak, and `worked`, the groups' alone summed group by group (as the
  * wing's and the cover's work always was).
  */
 const soaksOf = (plans, kind, raiders, wakes, you = null, edge = 1) => sumOf(plans, `soak ${kind} ${raiders} ${wakes} ${you} ${edge}`, () => {
@@ -1689,7 +1689,8 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
     for (let seed = 0; seed < SEEDS; seed++) {
       const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
       const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale, crescent: ledByCrescent(s, territory, finale), you, weight: 1 + broodWave(brood) });
-      for (const [w, groups] of planned.entries()) {
+      const met = ledByCrescent(s, territory, finale) ? withCrescent([{ waves: planned }], you)[0].waves : planned;
+      for (const [w, groups] of met.entries()) {
         let pay = 0, ships = 0, work = 0;
         for (const g of groups) {
           for (const [role, n, rank] of shipsOf(g)) {
