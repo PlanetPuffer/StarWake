@@ -5397,7 +5397,7 @@ export const SCENARIOS = {
         hidden(false), { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: 'map', say: 'The build map' },
         press('.bm-at[data-at="ship"]'), { wait: 100 }, { shot: 'shop', say: 'Their page in the shop', of: '.bm-panel', tall: 420 },
         press('.bm-pick[data-row="nightjar"]'), { wait: 100 }, { shot: 'shop-row', say: 'One picked', of: '.bm-panel', tall: 420 },
-        press('.bm-go[data-go="ship1"]'), { wait: 100 }, { shot: 'shop-ship', say: "One ship's own page", of: '.bm-panel', tall: 420 },
+        press('.bm-pick[data-go="ship1"]'), { wait: 100 }, { shot: 'shop-ship', say: "One ship opened", of: '.bm-panel', tall: 420 },
       ];
     },
   },
@@ -5581,21 +5581,37 @@ export const SCENARIOS = {
     },
   },
   'cairn-store': {
-    describe: "the hangar's Cairn tab with things in the store: the store with nothing picked, one of its things and where it may go, a free spot of the wall and a taken one inside, and the ships' line with one of its ships",
+    describe: "the hangar's Cairn tab, the store (as docs/mockups/base-store/store.jpg has it): a free spot of the wall, a gun of the store in hand, the ships' line with one open, the store itself, something just bought, a sale asked, a drag under way (timed) and 40 things in store",
     steps: ({ side }) => {
-      const tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const tap = (selector, more = '') => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; ${more}b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const point = (x, y) => ({ call: `(() => { document.querySelector('.bm').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: ${x}, clientY: ${y} })); return 'ok'; })()` });
+      const gun = (id, level = 1, more = {}) => ({ id, level, ...more });
       const base = {
-        lots: { l1: { id: 'homes', level: 1 }, l3: { id: 'hangar', level: 1 }, l5: { id: 'power', level: 1 } }, walls: { 1: { level: 2 }, 2: { level: 1 }, 3: { level: 1 } },
-        spots: { s1: { id: 'flak', level: 2, free: true }, s3: { id: 'flak', level: 1, free: true }, i2: { id: 'mortar', level: 2 }, i4: { id: 'battery', level: 1 }, w1: { id: 'fieldgun', level: 1 }, o1: { id: 'popup', level: 1 }, o4: { id: 'rocketcarrier', level: 1 } },
-        store: [{ id: 'fieldgun', level: 2 }, { id: 'fieldgun', level: 2 }, { id: 'beamtower', level: 1 }, { id: 'flak', level: 1, broken: true }, { id: 'popup', level: 3 }],
-        ships: ['interceptor', 'gunship', 'wayfarer', 'nightjar', 'mattock', 'gunship'].map((ship, look) => ({ ship, level: 1 + (look % 3), look, ...(look === 1 && { broken: true }) })),
+        lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'radar', level: 1 }, l3: { id: 'hangar', level: 2 }, l5: { id: 'power', level: 1 }, l6: { id: 'workshop', level: 1 } },
+        walls: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: n < 3 ? 2 : 1 }])),
+        spots: { i2: gun('mortar', 2), w2: gun('fieldgun'), w4: gun('beamtower'), w7: gun('fieldgun'), o1: gun('popup'), o4: gun('rocketcarrier'), i5: gun('battery', 2), s1: gun('flak', 2), s3: gun('flak') },
+        store: [gun('fieldgun', 3), gun('fieldgun'), gun('fieldgun'), gun('pointdef', 2), gun('smokegun'), gun('rocketcarrier', 2), gun('flakbattery', 1, { broken: true })],
+        ships: [['nightjar', 3], ['nightjar', 2], ['gunship', 3], ['interceptor', 2], ['interceptor', 1], ['wayfarer', 2], ['gunship', 1, true], ['wayfarer', 1], ['wayfarer', 1], ['mattock', 1], ['interceptor', 1]]
+          .map(([ship, level, broken], look) => ({ ship, level, look, ...(broken && { broken }) })),
       };
+      const forty = Object.keys({ flak: 0, fieldgun: 0, popup: 0, pointdef: 0, smokegun: 0, mortar: 0, repairrig: 0, rocketcarrier: 0, battery: 0, flakbattery: 0, beamtower: 0, generator: 0 })
+        .flatMap((id) => [gun(id), gun(id, 2), gun(id, 3), gun(id, 1, { broken: true })]).slice(0, 40);
+      const set = (what) => ({ call: `(() => { const p = starwake.progress; p.credits = 6000; Object.assign(p.base, ${JSON.stringify(what)}); return 'ok'; })()` });
       return [
-        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
-        { call: `(() => { const p = starwake.progress; p.credits = 6000; Object.assign(p.base, ${JSON.stringify(base)}); return 'ok'; })()` },
-        { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: '1-store' },
-        tap('.bm-go[data-go="store0"]'), { shot: '2-thing' }, tap('.bm-panel .bm-do[data-do*="place"]'), { shot: '3-where' }, tap('.bm-at[data-at="i2"]'), { shot: '4-changed' },
-        tap('.bm-at[data-at="w2"]'), { shot: '5-wall-spot' }, tap('.bm-at[data-at="ship"]'), { shot: '6-ships' }, tap('.bm-go[data-go="ship2"]'), { shot: '7-ship' },
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, set(base),
+        { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 },
+        tap('.bm-at[data-at="w6"]'), { wait: 100 }, { shot: '1-wall-spot' },
+        tap('.bm-open[data-go="store"]'), point(690, 280), tap('.bm-pick[data-go="store0"]'), { wait: 100 }, { shot: '2-in-hand' },
+        tap('.bm-open[data-go="ship"]'), tap('.bm-pick[data-go="ship3"]'), { wait: 100 }, { shot: '3-ships' },
+        tap('.bm-open[data-go="store"]'), { wait: 100 }, { shot: '4-store' },
+        tap('.bm-pick[data-row="fieldgun"] ~ .bm-do'), { wait: 100 }, { shot: '5-bought' },
+        tap('.bm-panel .bm-do[data-do*="salvage"]'), { wait: 100 }, { shot: '6-sell-asked' },
+        tap('.bm-open[data-go="store"]'), tap('.bm-at[data-at="s1"]'), { wait: 100 }, { shot: '7-taken-spot' },
+        set({ store: forty }), tap('.bm-open[data-go="store"]'), { wait: 100 }, { shot: '8-forty' },
+        // The panel's redraw with 40 things in store: a press and what it draws, the page laid out again. §12a asks under 8 ms.
+        { call: `(() => { const press = (q) => document.querySelector(q).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })), worst = {}; const time = (name, q) => { const at = performance.now(); press(q); document.querySelector('.bm-panel').scrollHeight; (worst[name] ??= []).push(performance.now() - at); };
+          for (let i = 0; i < 40; i++) { time('store', '.bm-open[data-go="store"]'); time('row told', '.bm-pick[data-row="flak"]'); time('in hand', '.bm-pick[data-go="store0"]'); time('spot', '.bm-at[data-at="i1"]'); }
+          return 'ok, ' + Object.entries(worst).map(([n, t]) => (t.sort((a, b) => a - b), n + ' median ' + t[20].toFixed(1) + ' ms, worst ' + t.at(-1).toFixed(1))).join('; '); })()` },
       ];
     },
   },
