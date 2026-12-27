@@ -10,7 +10,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run build`: builds `dist/starwake.html`.
 - `node serve.mjs`: serves the build (`PORT=<n>` to pick the port).
 - `node --test tests/<file>.test.js`: one test file. Use targeted files while working.
-- `npm run test:quick`: the test files that take seconds, the new ones, shipshape and soundevents (no timing tests or bands): run it
+- `npm run test:quick`: the test files that take seconds, the new ones (stopped at 30 s), shipshape and soundevents (no timing tests or bands): run it
   before you open a PR. `scripts/land.sh` runs it first too.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
   across every worktree on this machine, first come first served: **the way to run it on this
@@ -20,7 +20,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run test:queue -- --remote`: the full suite on GitHub (`.github/workflows/tests.yml`, about 7 minutes) for your
   pushed head, all but the timing tests, which then run here in the queue; the same ten lines. Commit and push first.
   `--fresh` starts a new run instead of reading the one there is. A push starts none, and a build need not ask for one:
-- `scripts/land.sh <n> [<n> ...]`: **every PR goes through the full suite here, on its way into main.** The coordinating session
+- `scripts/land.sh [--dry] <n> ...` (`--dry`: only whether they can merge and fit together): **every PR goes through the full suite here, on its way into main.** The coordinating session
   runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes.
   A build hands over with its touched tests and the timing tests its change bears on green (`--files`). GitHub runs two
   suites at a time, so one asked for early keeps finished work waiting. The split over GitHub's jobs is by
@@ -64,8 +64,8 @@ there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" doc
 
 - *how hard, how long*: `clears`, `closecalls`, `squadmix`, `incursion`, `killtime`, `pieces`, `partkill`, `aceduel`, `duelfight`, `flightfight`, `wingshare`, `wingfire`, `aid`, `callhome`, `escorts`
 - *bosses*: `bossfights`, `fightsectors`, `ghostjumps`, `bossflight`, `bossquarry`, `swarmfight`, `stormfight`, `organfight`, `organways`, `picks`
-- *capitals and fleet battles*: `raid`, `raidband`, `finisher`, `fleetwar`, `improvedwins`, `readfight`, `coverlanded`, `battleparts`, `wreckcount`, `capitalclear`
-- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `basepace`, `nightfoes`, `placelight`, `planetload`, `walkerfight`
+- *capitals and fleet battles*: `raid`, `raidband`, `finisher`, `fleetwar`, `improvedwins`, `crescentfight`, `readfight`, `coverlanded`, `battleparts`, `wreckcount`, `capitalclear`
+- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `basepace`, `nightfoes`, `planetload`, `walkerfight`
 - *guns, gear and ships*: `primaries`, `scatter`, `ricochet`, `missiles`, `mines`, `bloomgear`, `sideships`, `nightjar`, `switchblade`, `broodfeed`, `regrowth`, `broodmargins`
 - *events and flying*: `spaceevents`, `snarefight`, `wreckflight`, `starheat`
 - *story, radio, words*: `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`
@@ -192,6 +192,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
 when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
-Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ) and = (the Swarm). Tab works
+Tab+Z, Tab+H, Tab+Backspace (the Crescent), Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ) and = (the Swarm). Tab works
 in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits and Shift+B shows your base in the middle, full, broken, then as it starts. `src/input/debugkeys.js` is
 the full list; `warpToRoute()`, `jumpToSector(n)` and `settleJump()` (the jump under way over at once) are hooks for `npm run shot`.

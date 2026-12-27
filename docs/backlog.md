@@ -2244,3 +2244,9 @@ it), and add new deferred findings here in the PR that defers them.
   attack is for), none of it worth pooling alone. The largest, asking four to ten times a step whether it sees you, is gone.
 - Heavy ships do worst against it in the scripted hands (the Mattock, the Ironclad): the hands fly every ship alike, a pass and away. See
   whether a person finds the same before giving them more.
+
+## The Keep (walker-keep)
+
+- A step of its fight makes 1 to 3 KB of garbage more than one of the siege walker's, and up to 100 KB more while its wheel of fire's bolts are in the air: every
+  bolt over a planet asks how high the ground under it is each step, and that (`terrain.js`, `noise.js`) makes some 0.6 KB a time. Any storm of bolts on a planet does the
+  same. A height that makes no garbage would mend all of them.

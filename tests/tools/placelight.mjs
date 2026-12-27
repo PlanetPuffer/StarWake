@@ -7,9 +7,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
-import { SCENES, openGame, setScene } from './gamepage.mjs';
+import { IDS_APART, SCENES, openGame, setScene } from './gamepage.mjs';
 
-const o = { out: process.argv[2], planets: ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien'], ratio: 1, size: [1280, 740], html: [] };
+const o = { out: process.argv[2], planets: ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien'], ratio: 1, size: [1280, 740], html: [], scripts: [IDS_APART] };
 const PLACES = 5;
 const argv = process.argv.slice(3);
 for (let i = 0; i < argv.length; i++) {

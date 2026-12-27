@@ -597,3 +597,11 @@ test('a boss\'s attack on a squadmate puts nothing in the middle, of any kind: o
     assert.deepEqual([board.turns, board.news.map((l) => l.text)], [[], [`${what} ON KITE`]]);
   }
 });
+
+test("a great walker's words: the Keep's own as it turns on you, and a side of it gone blind", () => {
+  const said = (ev) => messageFor({ type: 'walker', ...ev }, simOf())?.news?.text;
+  assert.match(said({ what: 'woken', walker: 'siege' }), /KNEES FIRST/);
+  assert.match(said({ what: 'woken', walker: 'keep' }), /KNEES, OR ITS GUNS/);
+  assert.match(said({ what: 'gun', blind: true }), /BLIND/);
+  assert.equal(said({ what: 'gun', blind: false }), undefined);
+});

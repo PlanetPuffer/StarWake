@@ -28,8 +28,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { chromium } from 'playwright-core';
-import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
+import { LIMIT, keeper, startChrome, within } from '../../scripts/chrome.mjs';
 import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
 
 /** Page code: animation frames `hz` times a second, each stamped with its refresh; one that comes late waits for the next. */
@@ -173,8 +172,9 @@ function cpuJoules(pids) {
 /** One screen of the build in `file`, `{ frames, asked, gpu, watts, main, page, chrome, cpuwatts }` a second, in a browser of its own. */
 async function read(file, name, quality, limit, o) {
   const screen = SCREENS[name];
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: [...chromeArgs({ gpu: true }), ...(o.sound ? ['--disable-audio-output'] : [])] });
-  try {
+  // A Chrome that stalls or crashes is ended and the reading taken again in a fresh one (scripts/chrome.mjs).
+  const camera = keeper((browser) => browser, () => startChrome({ args: o.sound ? ['--disable-audio-output'] : [] }));
+  const measure = async (browser) => {
     const saved = { ...screen.saved, frameRate: limit, ...(o.sound && { volume: { music: 1, effects: 1, off: false }, muted: false }) }; // `muted`: a build from before the two volumes
     const scripts = [DISPLAY(o.hz), COUNT, `for (const [k, v] of Object.entries(${JSON.stringify(saved)})) localStorage.setItem('starwake:' + k, JSON.stringify(v));`];
     const tab = await openPage(browser, file, { ...o, scripts, passes: true });
@@ -198,8 +198,11 @@ async function read(file, name, quality, limit, o) {
     const drawn = (await Promise.all([gpuWatts(o.seconds), tab.waitForTimeout(o.seconds * 1000)]))[0];
     const b = await sample(), seconds = (b.t - a.t) / 1000;
     return { ...Object.fromEntries(Object.keys(b).map((k) => [k, (b[k] - a[k]) / seconds])), watts: drawn, load: loadavg()[0] };
+  };
+  try {
+    return await camera.use(`${name} ${quality} ${limit}`, (browser) => within(LIMIT.set + o.seconds, 'a reading', measure(browser)));
   } finally {
-    await browser.close();
+    await camera.end();
   }
 }
 

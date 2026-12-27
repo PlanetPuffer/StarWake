@@ -399,3 +399,53 @@ are counted apart and stay at three. A squadron sector sells two at most whateve
   fewer, so the cheapest two with the bombers come to 0.52 at sector 8, 0.48 at sector 9 and 0.35 at sector 16, at the highest rank's discount. No
   price was changed, and the owner retired the floor (24 December): two orders a battle is the brake now.
 - **Not measured:** the improved ship's three orders with a scripted pilot.
+
+## Build 4: the Crescent, in Bloom incursions (`crescent`, 2026-12-26)
+
+**The Trawler is built as the Crescent**, the owner's pick of the Bloom cruisers ("C for cruiser but revise it so it comes out the back after
+conversion"). Where this page and `docs/mockups/bloom-cruiser/README.md` differ, that page is what was built. **Tab+Backspace** brings one in;
+`npm run shot -- crescent-seat`, `npm run film -- crescent <out>`.
+
+| File | What it holds |
+|---|---|
+| `src/gen/crescentplan.js`, `src/gen/warships/crescent*.js` | Its plan (parts, solids, hull) and its model |
+| `src/sim/crescent.js` | The rules of its fight: where it comes and goes, the lines, the passage, the gate, breaking up. `sim.crescent` |
+| `src/render/crescentview.js`, `src/audio/crescent.js` | What is drawn and heard of it |
+| `tests/crescent.test.js`, `tests/tools/crescentfight.mjs` | Each rule flown, every weapon against every part; its wave flown by scripted pilots |
+
+**The numbers settled:**
+
+- **Four raiders, not six, and a wave seven tenths its size** (`IN_ALL` in `crescent.js`, `CRESCENT_WAVE` in `run.js`), with no elite lead and none of the
+  ships a boss-less last wave adds. With six and the wave at its plain size, an incursion's step into a boss-less sector came to 1.28 to 1.32
+  where 1.23 is allowed. Now it is 1.16 at most, and that sector weighs what it did before the Crescent (attrition 1.78, 1.81 and 1.89 of the
+  reference against 1.80, 1.83 and 1.90). No band was moved.
+- **The wrecks it brings are light**, strafers and darts. With a gunboat first among them a weak pilot won 17 fights in 100 at sector 3, where 83
+  won the wave as it was.
+- **Hull 1,700, a winch 190.** By its winches or by its hull alone it takes an average pilot about the same time: 69 s and 77 s at sector 6, with nothing
+  else about; a good one 42 s and 48 s.
+- **A haul 12 s, as designed.** An average pilot meets two raiders with nothing else about, and three to four in its wave, which is
+  over the two or three aimed at: they leave the ship itself till last.
+- **From sector 3**, where an average pilot wins it as often as the wave before it.
+- **Pay:** each ship of the wave its full points, as it has none of the extra ones the last wave's lower share is for; the four winches 150 each,
+  whatever breaks it. A boss sector still pays more.
+
+**The wave flown** (`crescentfight`, the last wave alone, no squad, 60 fights a cell; won in 100 with the Crescent, and as the wave was before it):
+
+| Pilot | Sector 3, Compact | Hegemony | Sector 6, Compact | Hegemony | Sector 10, Compact | Hegemony |
+|---|---|---|---|---|---|---|
+| Weak | 87 (77) | 88 (65) | 62 (37) | 58 (35) | 57 (38) | 58 (30) |
+| Average | 98 (97) | 93 (87) | 92 (82) | 92 (70) | 90 (82) | 83 (70) |
+| Good | 98 (100) | 100 (100) | 100 (97) | 100 (97) | 100 (98) | 98 (90) |
+| Everything bought | 100 (98) | 100 (100) | 95 (92) | 97 (93) | 98 (90) | 98 (90) |
+
+It takes an average pilot 82 to 242 s (67 to 257 before). **So the wave is somewhat easier than the one it replaces**, most for a weak pilot: the
+difficulty model, which holds the bands, weighs the two alike, and the flown fights put the Crescent lower. With a squad of three an average pilot won all
+of 96 (91 before). Raiders met before it broke: 2.8 to 3.7.
+
+**What the model assumes:** the pilot breaks it last, after the wave's ships, as the flown hands do. Reckoned the other way, with the whole field on a pilot who
+goes for it first, the step would be 1.45 to 1.49. The flown fights are why the kinder reckoning stands.
+
+**What it costs to run:** 6.3 ms a frame on High with a full field about it, 1.3 on Low (the fleet battle's two cruisers with their capitals, in the
+same run: 6.7 and 2.0; budget 12). In the step it adds 0.02 ms to a sector's 0.04, a tenth of the busiest boss's fight.
+
+**It comes in clear of every body**, a little round from the way it is called where one lies there; a raider in its gate holds its fire until it is clear.

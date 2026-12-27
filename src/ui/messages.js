@@ -119,12 +119,18 @@ const turn = (rank, tone, head, under, more) => ({ key: head, rank, tone, head, 
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
 /** What a great walker's attack on a wingman is told as, and what of it is news to you. */
-const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', missiles: 'MISSILES', vents: 'ITS CORE' });
+const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', flak: 'FLAK', salvo: 'MISSILES', wheel: 'ALL ITS GUNS', missiles: 'MISSILES', vents: 'ITS CORE' });
 const WALKER_SAYS = Object.freeze({
   woken: ['plain', "IT'S TURNED ON YOU · KNEES FIRST"],
+  wokenKeep: ['plain', "IT'S TURNED ON YOU · KNEES, OR ITS GUNS"],
+  blind: ['good', "THAT SIDE'S BLIND · IT MUST TURN"],
   open: ['good', 'ITS CORE IS OPEN'],
   calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
 });
+const walkerSays = (ev) => {
+  const said = WALKER_SAYS[ev.what === 'woken' && ev.walker === 'keep' ? 'wokenKeep' : ev.what === 'gun' && ev.blind ? 'blind' : ev.what];
+  return said ? { news: news(...said) } : null;
+};
 /** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
 const onMate = (ev, sim, what) => {
   const callsign = sim.wing.find((w) => w.id === ev.mate)?.callsign;
@@ -685,7 +691,7 @@ export function messageFor(ev, sim) {
       return ev.what === 'volley' && ev.mate ? onMate(ev, sim, 'BEAM') : null;
     case 'walker': // a planet's great walker; that it is there is said on the radio
       if (ev.mate) return WALKER_ON[ev.what] ? onMate(ev, sim, WALKER_ON[ev.what]) : null;
-      return WALKER_SAYS[ev.what] ? { news: news(...WALKER_SAYS[ev.what]) } : null;
+      return walkerSays(ev);
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
@@ -729,6 +735,9 @@ export function messageFor(ev, sim) {
       const text = wakeText(ev);
       return text === null ? null : { news: news(ev.type === 'wakeStop' ? 'good' : 'bad', text) };
     }
+    case 'crescentIn': return { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
+    case 'raiderOut': return ev.first ? { news: news('bad', "THE DEAD COME OUT AT ITS STERN · HIT THEM IN THE GATE") } : null;
+    case 'cruiserDown': return ev.design === 'crescent' ? { news: news('good', 'THE CRESCENT IS BREAKING UP', { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
     case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
     case 'dropship': return { news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
