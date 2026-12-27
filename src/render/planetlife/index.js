@@ -21,12 +21,12 @@ const FILL = 0.25;      // the sky's share in the shade where the ground has non
 const STONE = 1.2;       // a stone or a spike bigger than this is gone round…
 const STONES_NEAR = 45; // …by a herd it lies this near
 const LOW = 300, HIGH = 1200; // what stands on the land is looked for from this far under it to this far over
-const PARTS = [createHerds, createFlocks, createTrails], SEA = [createShore, createSeaFolk, createPalms, createWhales]; // (what only a planet with a sea has)
+const PARTS = [createHerds, createFlocks, createTrails], SEA = [createShore, createSeaFolk, createPalms, createWhales]; // (what only the ocean has: a river on another planet is water too)
 
 /**
  * The life of `sim`'s planet under `root`. `ground`: the materials its ground, what grows on it and its buildings wear, before their first use;
  * `sun`: its sunlight, read each frame as it stands (the hour may move it), `clouds`: { lit, shade }, the clouds' colours likewise; `stones`:
- * the loose stones drawn (litter.js), an InstancedMesh, or null; `props`: what is strewn on it (gen/props.js), or null; `cut`: the road's cutting (convoy.js), or null; `water`: its sea (water.js), or null.
+ * the loose stones drawn (litter.js), an InstancedMesh, or null; `props`: what is strewn on it (gen/props.js), or null; `cut`: the road's cutting (convoy.js), or null; `water`: its water (water.js), or null.
  */
 export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props, cut, water = null }) {
   const { terrain, seed } = sim, { biome } = terrain.plan, found = [];
@@ -74,7 +74,7 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props
     const herds = HERDS[biome], dusty = herds?.dust !== undefined;
     puffs = dusty ? createPuffs(shared, herds.herds, { colour: herds.dust }) : null;
     const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, fought, barsNear, topsNear, thingsNear, looseStones, foesFly, spoutNear, water, settled: [] }; // (`settled`: where people of the sea live and sail, { x, z, r } each)
-    parts = [...PARTS, ...(water ? SEA : [])].map((part) => part(given)).filter(Boolean);
+    parts = [...PARTS, ...(biome === 'ocean' ? SEA : [])].map((part) => part(given)).filter(Boolean);
     root.add(...parts.map((p) => p.object), ...(puffs ? [puffs.mesh] : []));
   }
   const life = {
@@ -91,7 +91,7 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props
       const ship = { x: p.x, y: p.y, z: p.z, vx: v.x, vz: v.z };
       for (const part of parts) part.update(dt, ship, Math.ceil(STEPS / 2));
       puffs?.show();
-      if (first) for (const { object } of [...parts, ...(puffs ? [{ object: puffs.mesh }] : [])]) object.visible = true; // the view's warm-up (warmup.js) draws only what shows
+      if (first) for (const { object } of [...parts, ...(puffs ? [{ object: puffs.mesh }] : [])]) object.traverse((o) => { o.visible = true; }); // the view's warm-up (warmup.js) draws only what shows
     },
     dispose() {
       if (!parts) return;

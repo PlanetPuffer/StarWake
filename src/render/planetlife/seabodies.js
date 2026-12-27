@@ -28,7 +28,7 @@ export function boat() {
   return b.finish(2);
 }
 
-export const HOUSE = Object.freeze({ wide: 2.8, long: 4.2, porch: 1.3, tall: 7, piles: 17 }); // half its width and length, the deck round it, how high its ridge is, how deep its piles go
+export const HOUSE = Object.freeze({ wide: 2.8, long: 4.2, porch: 1.3, tall: 7, piles: 20 }); // half its width and length, the deck round it, how high its ridge is, how deep its piles go
 const WALL = 0x8a6a4a, TRIM = 0xe8dcc0, ROOF = 0xffffff, LAMP = [0, 0, 0, 1]; // (a roof is white here: each house has a thatch of its own)
 /** A house on its deck (y 0) and piles, under a steep roof that flares at the eaves. Limb: 1, its roof; how far along its banner; 1, its banner and mast; 1, a lit window or lamp. */
 export function house() {

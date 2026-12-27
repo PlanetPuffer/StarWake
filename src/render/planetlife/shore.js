@@ -11,11 +11,11 @@ export const LOW = 46;           // no wake from higher than this
 const JUMPED = 60;               // you were put elsewhere: no wake leads there
 const FULL = 24, FAST = 70;      // all of it from this low, at this speed
 const VERTEX = /* glsl */ `
-uniform vec4 uWake[${POINTS}]; varying vec4 vAt;
+uniform vec4 uWake[${POINTS}]; uniform float uPart; varying vec4 vAt;
 void main() {
   int i = int(position.y + 0.5), a = max(0, i - 1), b = min(${POINTS - 1}, i + 1);
   vec4 w = uWake[i]; vec2 d = uWake[a].xz - uWake[b].xz; d /= max(length(d), 0.01);
-  float age = position.y / ${POINTS - 1}.0, up = step(1.5, abs(position.x)) * smoothstep(0.02, 0.2, age) * (1.0 - smoothstep(0.2, 0.55, age)), x = clamp(position.x, -1.0, 1.0); // (its outermost edges stand up: sheets of spray)
+  float age = (position.y - (i > ${AHEAD} ? 1.0 - uPart : 0.0)) / ${POINTS - 1}.0, /* by the time, not by the beat */ up = step(1.5, abs(position.x)) * smoothstep(0.02, 0.2, age) * (1.0 - smoothstep(0.2, 0.55, age)), x = clamp(position.x, -1.0, 1.0); // (its outermost edges stand up: sheets of spray)
   vec3 p = w.xyz + vec3(-d.y, 0.0, d.x) * (x * (4.0 + 26.0 * pow(max(age, 0.0), 0.7)) + sign(x) * up * 5.0) + vec3(0.0, up * 6.5 * w.w, 0.0);
   vAt = vec4(position.x, age, w.w, dot(p.xz, vec2(0.7, 0.3)));
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -54,7 +54,7 @@ export function createShore({ terrain, shared, water }) {
   geometry.setIndex(index);
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-    uniforms: { uSlow: { value: slowNoise() }, uWake: { value: points }, uLit: shared.uLit },
+    uniforms: { uSlow: { value: slowNoise() }, uWake: { value: points }, uPart: { value: 0 }, uLit: shared.uLit },
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'your wake';
@@ -71,6 +71,7 @@ export function createShore({ terrain, shared, water }) {
       const speed = Math.hypot(ship.vx, ship.vz) || 1, over = ship.y - level, hard = over > 0 ? Math.min(1, Math.max(0, (LOW - over) / (LOW - FULL))) * Math.min(1, speed / FAST) : 0;
       if (Math.hypot(ship.x - last.x, ship.z - last.z) > JUMPED) for (const p of points) p.set(ship.x, level, ship.z, 0);
       if ((since += dt) > BEAT) { since = 0; for (let i = POINTS - 1; i > AHEAD; i--) points[i].copy(points[i - 1]); }
+      material.uniforms.uPart.value = since / BEAT;
       for (let i = 0; i <= AHEAD; i++) { const d = (AHEAD - i) * LEAD, x = ship.x + (ship.vx / speed) * d, z = ship.z + (ship.vz / speed) * d; points[i].set(x, level + 0.4, z, torn(x, z, hard)); }
       mesh.visible = points.some((p) => p.w > 0);
     },

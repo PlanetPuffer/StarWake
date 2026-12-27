@@ -7,12 +7,12 @@ import { crowd, living } from './living.js';
 import { createPuffs } from './puffs.js';
 import { whale } from './seabodies.js';
 
-/** How long they are; seconds from one whale, or group, to the next; how far off; how wide a way each needs to either side; how far from a target's ground. */
-export const WHALES = Object.freeze({ long: [22, 27], calf: 0.6, every: [8, 12], far: [120, 330], room: 15, off: 160 });
-/** A leap: how high the middle of it comes, half of its way over the water, its speed, how far under it comes from and goes to, and how much sea it needs. */
-export const LEAP = Object.freeze({ high: [8, 11], half: [18, 21], speed: 21, under: 17, deep: 32 });
-/** Lying there: how many, how fast, for how long, how much of that they take to come up or go down, how far under they come from, how low they lie, how much sea they need. */
-export const REST = Object.freeze({ of: [2, 3], speed: 3.5, lasts: 14, rise: 3.5, under: 11, lie: 1.3, deep: 17 });
+/** How long they are; seconds from one whale, or group, to the next; how far off; how far from a target's ground. */
+export const WHALES = Object.freeze({ long: [22, 27], calf: 0.6, every: [8, 12], far: [120, 330], off: 160 });
+/** A leap: how high the middle of it comes, half of its way over the water, its speed, how far under it comes from and goes to, how deep the sea must be and how far to either side it must be clear. */
+export const LEAP = Object.freeze({ high: [8, 11], half: [18, 21], speed: 21, under: 17, deep: 32, room: 15 });
+/** Lying there: how many, how fast, for how long, how much of that they take to come up or go down, how far under they come from, how low they lie, and the sea they need, fin to fin of the outermost. */
+export const REST = Object.freeze({ of: [2, 3], speed: 3.5, lasts: 14, rise: 3.5, under: 11, lie: 1.3, deep: 17, room: 23 });
 const GROUPS = 2, EACH = 3;             // at most so many at once, of so many
 const FOES = 220, SPOUT = 160;          // none comes up this near a flying foe, or a waterspout
 const TRIES = 3, AGAIN = 0.4;           // places looked at at once, and how soon again when none will do
@@ -41,13 +41,13 @@ export function createWhales({ terrain, seed, shared, fill, fought, barsNear, fo
   group.userData.groups = groups; // (for the films)
   let next = 3, leaps = rng.next() < 0.5;
 
-  /** Whether all of the way through (x, z) along `dir`, `half` each way, is open sea `deep` down, far from the fight and from all else there. */
-  function clear(x, z, dir, half, deep) {
+  /** Whether all of the way through (x, z) along `dir`, `half` each way, is open sea `deep` down and `room` to either side, far from the fight and from all else there. */
+  function clear(x, z, dir, half, { deep, room }) {
     if (fought(x, z, WHALES.off) || foesFly({ x, z }, FOES) || spoutNear(x, z, SPOUT)) return false;
-    const reach = half + WHALES.room;
+    const reach = half + room;
     if (settled.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + reach) || groups.some((g) => g && Math.hypot(g.x - x, g.z - z) < g.reach + reach + 30)) return false;
     const bars = barsNear(x, z, reach, 40), c = Math.cos(dir), s = Math.sin(dir);
-    for (let d = -half; d <= half; d += 8) if (!afloat(terrain, x + c * d, z + s * d, { wide: WHALES.room, deep, bars })) return false;
+    for (let d = -half; d <= half; d += 8) if (!afloat(terrain, x + c * d, z + s * d, { wide: room, deep, bars })) return false;
     return true;
   }
   /** The next to come up, before you to one side or the other and going across your way. */
@@ -58,7 +58,7 @@ export function createWhales({ terrain, seed, shared, fill, fought, barsNear, fo
       const ahead = Math.atan2(ship.vz, ship.vx) + rng.range(-0.75, 0.75), far = rng.range(...WHALES.far), x = ship.x + ship.vx * 1.5 + Math.cos(ahead) * far, z = ship.z + ship.vz * 1.5 + Math.sin(ahead) * far;
       const dir = ahead + (rng.next() < 0.5 ? 1 : -1) * rng.range(1.1, 1.9), high = rng.range(...LEAP.high), half = rng.range(...LEAP.half), long = rng.range(...WHALES.long);
       const goes = leaps ? half * Math.sqrt(1 + LEAP.under / high) : (REST.speed * REST.lasts) / 2, reach = goes + long / 2 + (leaps ? 0 : 12);
-      if (!clear(x, z, dir, reach, leaps ? LEAP.deep : REST.deep)) continue;
+      if (!clear(x, z, dir, reach, leaps ? LEAP : REST)) continue;
       const of = leaps ? 1 : rng.int(...REST.of);
       groups[i] = { leaps, x, z, dir, reach, high, half, goes, s: -goes, t: 0, up: false, down: false, whales: Array.from({ length: of }, (_, k) => ({
         long: long * (k === 0 ? 1 : k === 2 ? WHALES.calf : rng.range(0.85, 1)), side: k === 0 ? 0 : (k === 1 ? 1 : -1) * rng.range(8, 9.5), back: k * rng.range(3, 6), luck: rng.next(), breath: rng.range(REST.rise, REST.rise + 3), beat: rng.range(0, 6) })) };

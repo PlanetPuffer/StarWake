@@ -14,6 +14,7 @@ export const BOATS = Object.freeze({ of: 2, long: [8, 9.5], round: [38, 105], sp
 const SEEN = { reach: 1150, fade: 200 }, DECK = 3.4;   // …and how high over the sea they live
 const ROOM = Math.hypot(HOUSE.wide + HOUSE.porch, HOUSE.long + HOUSE.porch), HALL = 1.35, WALK = [2, 26], STEP = 4; // how far round its middle a house reaches, how much bigger the hall is, how long a walk may be, how closely one is looked along
 const QUICK = 4;                                         // an ocean's heights are quick to read (its land is two layers of noise): so many times as many of them a frame
+const LOOK = 0.5, CLOSE = 4, GOES = 1;                   // a boat's round is looked along again this often, in turn, for a wreck come down within so much of it; how long the boat is in going then
 const THATCH = [0xc9a35c, 0xb88a4a, 0xd8bc7c].map((c) => new THREE.Color(c)), HOUSES = VILLAGES.near * VILLAGES.houses[1], FLEET = VILLAGES.near * BOATS.of;
 const NOON = 1.7;                                        // the sun's strength at noon, as surface.js makes it
 const LIT = 'varying float vLamp;', GLOW = 'totalEmissiveRadiance += vec3(0.95, 0.92, 0.76) * vLamp * uLamps;';
@@ -134,6 +135,16 @@ export function createSeaFolk({ terrain, seed, shared, sun, fill, fought, barsNe
     for (let k = 0; k < BOATS.of; k++) { boats.told.hide(i * BOATS.of + k); foam.told.set(i * BOATS.of + k, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); }
     for (const kind of Object.values(kinds)) kind.told.send();
   });
+  const afloatNow = new Array(FLEET).fill(1); // how much of each boat there is: none while something has fallen in its way
+  let since = 0, turn = 0;
+  /** The next boat's round looked along for what has come down there since it was laid. */
+  function lookOut() {
+    turn = (turn + 1) % FLEET;
+    const r = shown[Math.floor(turn / BOATS.of)]?.rounds[turn % BOATS.of];
+    if (!r) return;
+    const bars = barsNear(r.x, r.z, r.r + 20, 14).filter((b) => !(b.from > level || b.to < level - BOATS.deep));
+    r.shut = bars.some((b) => Math.abs(Math.hypot(b.x - r.x, b.z - r.z) - r.r) < b.r + CLOSE);
+  }
   /** What stands still, told anew only as it grows. */
   function build({ houses: all, walks: ways }, i, big) {
     all.forEach((h, k) => houses.told.set(i * most + k, h.x, level + DECK * big, h.z, h.size * big, Math.cos(h.dir), 0, Math.sin(h.dir), k === 0 ? 1 : 0, h.roof.r, h.roof.g, h.roof.b, 0));
@@ -149,14 +160,17 @@ export function createSeaFolk({ terrain, seed, shared, sun, fill, fought, barsNe
       if (!group.visible) return;
       uLamps.value = 1.15 - 0.75 * Math.min(1, (Math.max(sun.color.r, sun.color.g, sun.color.b) * sun.intensity) / NOON);
       const time = shared.uLifeTime.value;
+      if ((since += dt) > LOOK) { since = 0; lookOut(); }
       shown.forEach((village, i) => {
         if (!village) return;
         const big = slots.size[i];
         if (big !== size[i]) build(village, i, (size[i] = big));
         village.rounds.forEach((r, k) => {
-          const b = sailing(r, time), long = r.long * big;
-          boats.told.set(i * BOATS.of + k, b.x, level + long * 0.02, b.z, long, b.fx, 0, b.fz, 0, r.from, 0, 0, 0);
-          foam.told.set(i * BOATS.of + k, r.x, level + 0.3, r.z, r.r, b.a, r.way, long, 0, 0, 0, 0, 0);
+          const n = i * BOATS.of + k, b = sailing(r, time);
+          afloatNow[n] = Math.min(1, Math.max(0, afloatNow[n] + (r.shut ? -dt : dt) / GOES));
+          const long = r.long * big * afloatNow[n];
+          boats.told.set(n, b.x, level + long * 0.02, b.z, long, b.fx, 0, b.fz, 0, r.from, 0, 0, 0);
+          foam.told.set(n, r.x, level + 0.3, r.z, r.r, b.a, r.way, long, 0, 0, 0, 0, 0);
         });
       });
       boats.told.send();

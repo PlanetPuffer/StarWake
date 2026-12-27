@@ -61,7 +61,7 @@ test('whales swim in deep water alone: never aground, through a rock, a target\'
         for (let k = 0; k < at.aAt.count; k++) {
           const [px, py, pz, long] = at.aAt.array.slice(k * 4, k * 4 + 4), [fx, fy, fz] = at.aWay.array.slice(k * 4, k * 4 + 3), l = Math.hypot(fx, fy, fz);
           if (!long) continue;
-          for (const q of [-0.6, -0.3, 0, 0.3, 0.5]) for (const side of [-0.3, 0, 0.3]) { // nose to flukes, fin to fin, bent as its shader bends it
+          for (const q of [-0.6, -0.3, 0, 0.3, 0.5]) for (const side of [-0.44, 0, 0.44]) { // nose to flukes, fin to fin, bent as its shader bends it
             const down = 0.5 * at.aHow.array[k * 4] * long * q * q * long, flat = Math.hypot(fx, fz) / l, wx = px + (fx / l) * q * long - fz * side * long + (fx / l) * (fy / l) * down / flat, wy = py + (fy / l) * q * long - down * flat, wz = pz + (fz / l) * q * long + fx * side * long + (fz / l) * (fy / l) * down / flat, say = `${seed} ${q}`;
             assert.ok(wy - 0.13 * long > terrain.heightAt(wx, wz), `${say}: aground`);
             free(sim, wx, wz, 0, wy - 3, wy + 3, say);
@@ -73,6 +73,7 @@ test('whales swim in deep water alone: never aground, through a rock, a target\'
         }
       });
     }
+    for (const g of known) for (const p of terrain.pads) assert.ok(Math.hypot(p.x - g.x, p.z - g.z) >= p.radius + WHALES.off, `${seed}: by a target`);
     assert.ok(level === 0 && known.size > 8, `${seed}: ${known.size} whales or groups in three minutes`);
   }
   assert.ok(leaps > 20 && rests > 20, `${leaps} leaps, ${rests} groups lying there`);
@@ -90,8 +91,12 @@ test('whales are few: one, or a group of three at most, every 8 to 12 seconds, t
   assert.ok(came.length > 10 && came.length <= 180 / 8 + 1);
   const foe = sim.enemies[0], old = known.size;
   Object.assign(foe, { alive: true, grounded: false, hidden: false });
-  a.fly(0, 60, 0, 1, 0, 40, 1 / 20, () => { foe.flight.position.copy(a.ship.position).add(new THREE.Vector3(200, 0, 0)); for (const g of a.whales.groups) if (g && !known.has(g)) { known.add(g); assert.ok(Math.hypot(g.x - foe.flight.position.x, g.z - foe.flight.position.z) >= 220); } });
-  assert.ok(known.size >= old);
+  a.fly(0, 60, 0, 1, 0, 40, 1 / 20, () => { foe.flight.position.copy(a.ship.position).add(new THREE.Vector3(100, 0, 220)); for (const g of a.whales.groups) if (g && !known.has(g)) { known.add(g); assert.ok(Math.hypot(g.x - foe.flight.position.x, g.z - foe.flight.position.z) >= 220); } });
+  assert.ok(known.size > old, 'they still come farther off');
+  foe.alive = false; // nor where a waterspout stands
+  const [spout] = sim.hazards.spouts, before = known.size;
+  a.fly(0, 60, 0, 1, 0, 60, 1 / 20, () => { for (const s of sim.hazards.spouts) Object.assign(s, { x: 150, z: -180 }); for (const g of a.whales.groups) if (g && !known.has(g)) { known.add(g); assert.ok(Math.hypot(g.x - spout.x, g.z - spout.z) >= 160); } });
+  assert.ok(known.size > before);
   assert.ok(WHALES.long[1] <= 27 && LEAP.high[1] <= 11 && REST.of[1] <= 3);
 });
 
@@ -126,7 +131,7 @@ test('villages stand over their own shallows: no house or walk on land, a steep,
         const c = Math.cos(h.dir), s = Math.sin(h.dir), depths = [];
         for (const [x, z] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([p, q]) => [p * (HOUSE.wide + HOUSE.porch) * h.size, q * (HOUSE.long + HOUSE.porch) * h.size])) { const px = h.x + c * z - s * x, pz = h.z + s * z + c * x; depths.push(-terrain.heightAt(px, pz)); free(sim, px, pz, 0.5, 0, 14, `${seed} a house`); }
         assert.ok(Math.min(...depths) > 1, `${seed}: a house on land (${depths.map((d) => d.toFixed(1))})`);
-        assert.ok(Math.max(...depths) < HOUSE.piles * 0.85 - 3.4 + 4 && Math.max(...depths) - Math.min(...depths) < 7, `${seed}: a house on a steep`);
+        assert.ok(Math.max(...depths) < HOUSE.piles * h.size - 3.4 && Math.max(...depths) - Math.min(...depths) < 7, `${seed}: a house on a steep, or its piles short of the bed`);
         for (const o of v.houses) assert.ok(o === h || Math.hypot(o.x - h.x, o.z - h.z) > 12, `${seed}: a house in a house`);
       }
       for (const w of v.walks) for (let q = 0; q <= w.long; q += 1) { const x = w.x + Math.cos(w.dir) * q, z = w.z + Math.sin(w.dir) * q; assert.ok(terrain.heightAt(x, z) < 1, `${seed}: a walk into land`); free(sim, x, z, 1, 0, 6, `${seed} a walk`); }
@@ -143,6 +148,35 @@ test('villages stand over their own shallows: no house or walk on land, a steep,
   }
   assert.ok(among > 0, 'some among rocks too');
   assert.ok(met >= SEEDS.length && met <= SEEDS.length * 5 && boats > met / 2, `${met} villages and ${boats} boats on ${SEEDS.length} oceans`);
+});
+
+test('whoever leaves is gone from what is drawn: a whale while another still swims, a village and its boats as another takes its place', () => {
+  const sim = landed(39595), a = alive(sim), of = (name) => a.root.getObjectByName(name), at = (mesh) => mesh.geometry.attributes.aAt.array, shownOf = (mesh) => Array.from({ length: at(mesh).length / 4 }, (_, k) => at(mesh)[k * 4 + 3]).filter((s) => s > 0).length;
+  const [whale3] = of('whales').children, check = () => assert.equal(shownOf(whale3), a.whales.groups.reduce((s, g) => s + (g?.whales.length ?? 0), 0));
+  for (let k = 0; k < 40; k++) a.fly(Math.cos(k) * 600, 60, Math.sin(k) * 600, 50, 0, 5, 1 / 20, check);
+  const all = villages(a), there = () => { const now = a.folk.shown.filter(Boolean), count = (key) => now.reduce((s, v) => s + v[key].length, 0), n = (name) => shownOf(of(name)); assert.deepEqual([n('houses'), n('walks'), n('boats')], [count('houses'), count('walks'), count('rounds')]); };
+  assert.ok(all.length > 1);
+  for (const v of [...all, ...all]) { a.fly(v.x + 120, 90, v.z, 0, 0, 2); there(); }
+  const wakes = of('wakes').geometry.attributes.aWay.array;
+  assert.equal(Array.from({ length: wakes.length / 4 }, (_, k) => wakes[k * 4 + 2]).filter((s) => s > 0).length, shownOf(of('boats')));
+});
+
+test('a boat is gone while a wreck lies in its round, and back once that is cleared', () => {
+  const sim = landed(7919), a = alive(sim), v = villages(a).find((o) => o.rounds.length), [r] = v.rounds, real = sim.obstacleGrid.queryBox.bind(sim.obstacleGrid), boats = a.root.getObjectByName('boats').geometry.attributes.aAt.array, slot = () => a.folk.shown.indexOf(v) * BOATS.of;
+  const near = (seconds) => a.fly(v.x + 150, 90, v.z, 0, 0, seconds);
+  near(4);
+  assert.ok(boats[slot() * 4 + 3] >= BOATS.long[0]);
+  sim.obstacleGrid.queryBox = (lo, hi, out) => { real(lo, hi, out); out.push({ pos: new THREE.Vector3(r.x + r.r, 0, r.z), radius: 8 }); };
+  near(5);
+  assert.equal(boats[slot() * 4 + 3], 0);
+  sim.obstacleGrid.queryBox = real;
+  near(5);
+  assert.ok(boats[slot() * 4 + 3] >= BOATS.long[0]);
+});
+
+test('the warm-up draws all of it: nothing is hidden after the first frame', () => {
+  const { root } = alive(landed(7919));
+  root.traverse((o) => assert.ok(o.visible, o.name));
 });
 
 test('a boat keeps to the round it was given, bow first', () => {
@@ -214,8 +248,10 @@ test('the surf comes up once the sea\'s depth is known, read a little a frame; o
   assert.ok(uShore.value === 1 && uFine.value === 1);
 });
 
-test('only a planet with a sea has it', () => {
-  for (const biome of ['lava', 'rocky']) { const sim = landed(7919, biome), root = new THREE.Group(), life = createPlanetLife(sim, root, { ground: [], sun: new THREE.DirectionalLight(), clouds: { lit: ONE, shade: HALF }, stones: null, props: null, cut: null }); life.update(0, { position: new THREE.Vector3(), velocity: new THREE.Vector3() }, 'high'); assert.ok(!root.getObjectByName('whales') && !root.getObjectByName('palms')); }
+test('only the ocean has it, not a planet with a river', () => {
+  let rivers = 0;
+  for (const biome of ['lava', 'rocky', 'desert', 'ice']) for (const seed of SEEDS) { const sim = landed(seed, biome), { liquid } = sim.terrain.plan, water = liquid?.kind === 'water' ? createWater({ horizon: ONE, sunDir: ONE, sunColor: ONE }) : null, root = new THREE.Group(), life = createPlanetLife(sim, root, { ground: [], sun: new THREE.DirectionalLight(), clouds: { lit: ONE, shade: HALF }, stones: null, props: null, cut: null, water }); if (water) rivers++; life.update(0, { position: new THREE.Vector3(), velocity: new THREE.Vector3() }, 'high'); assert.ok(!root.getObjectByName('whales') && !root.getObjectByName('palms') && !root.getObjectByName('your wake')); }
+  assert.ok(rivers > 2, `${rivers} rivers`);
 });
 
 test('lamps shine more as the sun goes, and all it made is freed on leaving', () => {
