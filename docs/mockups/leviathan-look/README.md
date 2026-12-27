@@ -3,20 +3,101 @@
 The owner, 26 December 2026: "let's do the update the leviathan. Honestly it looks very wormy and the attacks are so simple".
 Drawings and fights on paper; nothing in the game is changed.
 
-**State:** the third round, **D1, D2 and E2, to pick from**, is what follows. The first round (A, B, C) and the second (D, E) are answered, and kept under it.
+**State:** the fourth round, **one design, the Ray**, is what follows. The third (D1, D2, E2), the second (D, E) and the first (A, B, C) are answered, and kept under it.
+
+| File | What |
+|---|---|
+| `ray4.js` | the fourth round's Ray, in pieces |
+| `ray4-scenes.js` | how it moves and its ten attacks, by the second: the film's scenes and the sheet's pictures |
+| `fourth-film.mjs` | the film, 60 s: `npm run round -- <file> <out> --film`, or `--stills` first |
+| `ray4-sheet.mjs`, `fourth-line-up.mjs`, and `ray4-sheet.jpg`, `fourth-line-up.jpg` | the sheet as sent; the first Ray, D1 and this one at one scale |
+| `outlines4.mjs`, `outlines4.png` | it in black beside the first Ray, D1 and the insects: `node tests/tools/quicklook.mjs <file> <out.png>` |
+| `check4.mjs` | it for `modelcheck`, through every move it makes |
+| `fx.js` | what burns in the pictures: now with the game's own bolts and its beam (`bolt`, `lance`) |
+| the rest | rounds one to three (their own tables are under rounds three and two) |
+
+# The fourth round
+
+The owner on round three: "I like the new Ray D1 with its attacks. Can we use more of the original Rays design? For its tail, we can make it so it's a ranged attack instead of a cut a tail attack? Same for its wings, no more detaching and reattaching."
+
+## The look: the first Ray, carried further
+
+| From the first Ray | How it stands now |
+|---|---|
+| long slim horns | **longer and still slim**, two lengths a side that lap, turning level from a root sunk in the hull. Open, they bend as a bow does; there is no elbow and no drum. The first's long gun is let into the inner side of each |
+| wings with a row of guns along the front | the same wing in three, the same seven guns a side, each with a lit mouth: they light before they fire |
+| lapped red feathers behind | 16 real feathers a wing, each lapping the next, and a swept red point at each tip |
+| the long tail with its finned head | one length more, so that it reaches over its back; its head is a **lit eye between three red fins that spread before it fires** |
+| red keel, pale plates, vents | kept; the small hatches, the bomb wells and the pipes are gone, so it stays calm |
+
+From D1: horns that open and shut, the wheel, large plates, two arms and no more. **Its size:** 445 across and 520 long with its tail (the first: 424 and 461; D1: 537 and 554). 18 pieces, 26,600 triangles (D1: 17,000; round two's D: 43,500). `modelcheck` is clean through its six moves, and it reads
+light enough under the three skies (its paint is lighter than the first Ray's, which was too dark for the check).
+
+**Is it an insect?** (`outlines4.png`.) No: from above, shut, half open and wide, it is a horned ray. A horn is a twentieth as thick as its wings are wide, the wings run into the hull with no waist, and there is nothing under it. D1's two fat jaws, the last thing left of the beetle, are gone.
+
+**What comes off:** a wing tip, an outer wing, the outer length of a horn or the whole horn, the tail. Each leaves a red joint or a dark stump, and is gone for good.
+
+**The other reading** (last picture of the line-up): horns as short as the first's, and its darker paint. Nearer the first still, but the horns then reach nobody and the red goes brown in the dark skies. The pick is the long horns.
+
+## D1's ten, one by one
+
+| D1's | Now |
+|---|---|
+| the drill | **kept**; it fires from the row of guns |
+| the wing cut, an edge that flew off | **gone.** In its place **the ripple**: the guns fire from root to tip |
+| the horns | **kept**, slimmer and wider: they shut from 260 across |
+| the spear, a stab | **changed: the lance**, a beam from the tail's eye at whoever is behind, near or far |
+| the dart, the tail's head that broke off, hunted and was fetched | **gone.** In its place **the whip**: the tail over its back, and a stream of fire that weaves |
+| the drinking wing | **gone**: what it drank came back as wing cuts, and a wing that only soaks is no attack. In its place **the cross**, both wings at once |
+| the breach | **kept** |
+| the noose | **kept**: a line of fire in its wake; nothing leaves it and nothing is fetched |
+| the spindle, a bar thrown from the horns | **changed: the shears**, a beam from each horn, closing |
+| the wrap, its great move | **kept** |
+
+## How it moves: the wheel
+
+D1's, as it was: one long banked turn round you, 330 out and drawing in; up over your back, wings nearly brushing you, down in front and below, and away to turn again. 170 a second, 110 at the tightest; about 14 s a round. It goes by close twice a round, once over you and once under. Never still, and it beats its wings as it flies. To fire its guns it turns its nose to you in the turn and comes on, 90 a second at the slowest.
+
+## Its ten attacks
+
+What held for all three of the third round holds here ("What holds for all three", below): stages at 100, 60 and 30%, hull about 3,000, first guesses at sector 8, warnings on its body and in the comms, never a fixed round, one attack at a time in stage 1. A stock ship not boosting, starting level, does 20 units in 0.8 s, 30 in 1.0 s, 40 in 1.2 s; **no way out needs a boost.**
+
+| Attack | From stage | Kind | You see, for how long | What it does | The way out | If a part is gone |
+|---|---|---|---|---|---|---|
+| **The ripple** (mid) | 1, every 7 s | a wall with a hole | a wing lifts and its guns light from root to tip, all but one: 0.9 s | they fire in that order, 0.5 s from root to tip, seven bolts each: a sheet of lanes 34 apart, 330 fast, reach 700, 4 each. From stage 2 the other wing answers 1.6 s later | the dark gun's lane: a hole 68 wide, at most 30 from where you are. Or over or under: the sheet is 8 thick | outer wing gone: three guns, and none dark: outside them is clear |
+| **The drill** (far) | 1, every 12 s | fire that turns | it lines up 1,000 off and starts to roll, six guns lit: 1.2 s | comes at 170, rolling 80 degrees a second, both wings firing 2.4 s: two lanes that turn like a screw, 85 to 165 out from a middle laid 60 to one side of you, which drifts on that way, 40 a second. 380 fast, 4 each | go with the middle as it drifts; it stops firing about 360 off, 1.6 s away. Or outside its tips | outer wing gone: that lane is half as wide |
+| **The horns** (close) | 1, at each close pass, about every 7 s | a strike, then a grab | the horns swing wide, their inner edges lit: 0.9 s | shut in 0.3 s: level, 260 across at the points, 30 thick, to 200 before it: 30, thrown 60. **From stage 2 it may hold on instead:** 12, then 6 a second, 3 s at most | under or over: 30. Held: boost, or 60 into that horn from anyone | one horn: half as wide, and no hold. None: neither |
+| **The lance** (behind, 120 to 900 off) | 1, on who sits in the 40 degrees behind its tail for 0.7 s | a beam | the fins spread, light runs in to the eye, a thin line follows you: 1.5 s, still for the last 0.8 | one beam down that line, 0.6 s, 9 thick, reach 900: 40. **From stage 3 it sweeps** once, level, 15 degrees in 0.8 s | break aside once the line holds still: 20. When it sweeps, under or over: 20 | tail gone: its back is safe |
+| **The whip** (mid to far, before it) | 1, every 14 s | fire that weaves | the tail comes over its back, fins spread, its eye gathering: 1.2 s | lashes from side to side for 1.8 s, and its fire weaves as it comes: a flat ribbon 200 from bend to bend, 300 fast, reach 900, 4 each | over or under the ribbon: 20 | tail gone: none |
+| **The cross** (mid) | 2, every 15 s | three walls | both wings come forward, all the guns lit: 0.9 s | each wing fires across to the other side of you, so the two walls go through each other; at you they are one, holes 48 wide. Three times, 1 s apart, the holes half a step on each time. 320 fast, 4 each | from hole to hole: 24 to the side in the second between. Or over it: 20 | outer wing gone: that side is open beyond 150 |
+| **The breach** (from below) | 2, every 20 s | from under you | it dives away under you, lit all the way and marked at the edge of your view; an amber light grows on your belly, white as the place is fixed: 1.6 s, then 1.6 s more as it rises | straight up through that place, horns open: 40, thrown 80 | across the bar of light, 40. It goes by belly first: a good shot | no horns: 60 wide, 25 |
+| **The noose** (its wake) | 2, every 22 s | shapes the space | one wing tip burns: 1 s | it goes once round where you will be, 180 out, at 230, drawing a line of fire 32 high; as it closes the ring it draws tight in 2.2 s: 24 | up or down over the line, at any time: 25; or out by the mouth before it shuts (5 s) | both tips gone: none |
+| **The shears** (mid to far) | 3, every 18 s | two beams that close | the horns swing wide and a thin line runs from each: 1 s | a beam from each, 9 thick, reach 900, 35 degrees out to either side; they close in 1.8 s and meet where you are: 30 | their plane is fixed as they light: over or under, 20 | a horn gone: one beam, and the other side is open |
+| **The wrap** (its great move, the only one said in the middle of the screen) | once at 60%, then stage 3, every 24 s | all of it | from 900 off it rolls on its side, horns and wings wide, every gun and edge lit: 2.4 s | comes at 280, steers no more for the last 500 (1.8 s), and as it goes by horns and wings shut on the place you were: 70. Then it flies straight for 3 s with its joints open: half as much again | out over its back, the red side: 40. Not under its belly: that is the way the wings shut | each horn or wing gone is a gap for good |
+
+**What reaches where.** Behind it: the lance. Far: the drill, the whip, the lance. Between: the ripple, the cross, the shears. Close: the horns, the wrap. From under you: the breach. The fire that shuts one way out (flat: whip, shears, horns, a level ripple) never overlaps another of its kind in stage 3.
+**Who it goes for:** the lance whoever is behind it, the horns whoever it passes; the ripple, the whip and the cross you, one in four a squadmate, by the shared rule (`bossquarry.js`); the wrap always you.
+**What breaks:** each outer wing (260): it turns wide that way, so the wheel has a slow side. Each horn (240). The tail (200): no lance and no whip. **Both horns gone:** it no longer comes close, and wheels wider with more ripples. **Both outer wings gone:** no cross and no noose; it stops wheeling and comes straight, again and again, horns first.
+**How it dies.** In the wheel: one wing stops beating, the turn tightens to a spin, and it winds in on itself down the line it drew.
+**Cut first if it is too much:** the hold, the shears.
+
+**Kept apart from the other bosses when built.** The Dreadnought's, the Prism's and the Maelstrom's long beams come from a gun ahead or turn round a ship; the lance fires only backwards and is a single stroke, and the shears are two that shut like scissors. The Ghost's wall with a gap is one wall that comes on; the ripple runs along a wing, and its hole is seen on the wing first.
+
+**What the film shows otherwise than the table.** It is quicker, to fit: the Ray flies 200 to 400, your ship boosts in most of the ways out, the lance's line holds still 0.65 s, the cross's walls are 0.85 s apart, the drill's middle does not drift, the noose is 250 out. The pictures have a lamp by the camera, brighter than the game's sky. Nothing in it has been flown or measured.
+
+**Doubts.** Three of its ten (whip, shears, horns) are left the same way, up or down; if that feels samey, bank the whip and the shears as the ripple is banked. The wheel keeps you turning, and some will tire of it. Its paint has to be lighter than the first Ray's to be seen under the dark skies: the red is nearer scarlet than wine.
+
+# The third round
 
 | File | What |
 |---|---|
 | `d1-ray.js`, `d2-ray.js`, `e2-kraken.js` | the third round's three, in pieces |
-| `d1-scenes.js`, `d2-scenes.js`, `e2-scenes.js` | how each moves, and its attacks, by the second; the film's scenes and the sheets' pictures |
+| `d1-scenes.js`, `d2-scenes.js`, `e2-scenes.js` | how each moves, and its attacks, by the second |
 | `flying.js` | a body on a path, banked by its turn; the camera at your shoulder; lines, crescents, bolts |
-| `third-film.mjs` | the film, 95 s: `npm run round -- <file> <out> --film`, or `--stills` first |
+| `third-film.mjs` | the film, 95 s |
 | `d1-sheet.mjs`, `d2-sheet.mjs`, `e2-sheet.mjs` (with `look3.js`), and their `.jpg` | the sheets as sent |
-| `outlines.mjs`, `insects.js`, `outlines.png` | the three in black beside a cockroach, a stag beetle and a scorpion: `node tests/tools/quicklook.mjs <file> <out.png>` |
+| `outlines.mjs`, `insects.js`, `outlines.png` | the three in black beside a cockroach, a stag beetle and a scorpion |
 | `check3.mjs` | the three for `modelcheck`, each through every move it makes |
-| the rest | rounds one and two (their own table is under round two) |
-
-# The third round
 
 ## What changed, and why
 

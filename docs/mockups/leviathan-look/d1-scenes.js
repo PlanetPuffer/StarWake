@@ -14,8 +14,8 @@ export const SHUT = { open: 0, bend: 0 }, ARMED = { open: 0.75, bend: 0.1 }, WID
 const FLY = { ...SHUT, flap: 0.3, burn: 2, heat: 0.15 };
 
 // ---- its way of moving: one long banked wheel, in, over your back and out below ----
-const me0 = (t) => [6 * Math.sin(t * 0.9), 4 * Math.sin(t * 0.7), -46 * t];
-const wheel = about(me0, way([[0, [430, 90, -640]], [1.1, [150, 50, -470]], [2.1, [-190, 10, -330]], [3.0, [-330, 0, -70]], [3.9, [-210, 30, 200]], [4.7, [40, 40, 250]], [5.5, [220, 80, 90]], [6.2, [150, 150, -70]], [6.8, [0, 150, -130]], [7.4, [-90, 60, -170]], [8.1, [-40, -60, -280]], [9.2, [160, -60, -560]]]));
+export const me0 = (t) => [6 * Math.sin(t * 0.9), 4 * Math.sin(t * 0.7), -46 * t];
+export const wheel = about(me0, way([[0, [430, 90, -640]], [1.1, [150, 50, -470]], [2.1, [-190, 10, -330]], [3.0, [-330, 0, -70]], [3.9, [-210, 30, 200]], [4.7, [40, 40, 250]], [5.5, [220, 80, 90]], [6.2, [150, 150, -70]], [6.8, [0, 150, -130]], [7.4, [-90, 60, -170]], [8.1, [-40, -60, -280]], [9.2, [160, -60, -560]]]));
 const wheeling = (t) => ({ ...flown(wheel, t, { bank: 0.008 }), state: { ...FLY, beat: t * 2.2, lift: 0.25 * Math.sin(t * 1.3), openR: 0.35 * ease(t, 4.8, 5.8) * (1 - ease(t, 6.6, 7.6)), openL: 0.35 * ease(t, 4.8, 5.8) * (1 - ease(t, 6.6, 7.6)) } });
 const wings = (fx, of, t, o) => { for (const s of ['R', 'L']) trail(fx, (q) => tip(of(q), s), t, o); };
 export function moves(t) {
