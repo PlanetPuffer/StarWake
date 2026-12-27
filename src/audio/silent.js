@@ -57,8 +57,8 @@ export const SILENT_SOUNDS = Object.freeze({
     k.tone('thump', 96, 30, t, 0.9, 0.42, out);
     for (const [at, len, g] of [[0.16, 0.8, 0.3], [0.6, 0.9, 0.2], [1.15, 1.2, 0.13]]) k.burst(t + at, len, g, 'lowpass', 240, 70, out, { deep: true, a: len * 0.25 }); } },
   /** Too deep in a gas giant's cloud, once a second while you are: two flat calls, the hull groaning under them. */
-  tooDeep: { bus: 'warn', takes: 1, dur: 0.75, gap: 0.5, play(k, t, out) {
-    for (const at of [0, 0.24]) k.buzz('square', 392, 370, 1.5, 0.6, t + at, 0.17, 0.07, out, { a: 0.008 });
+  tooDeep: { bus: 'warn', takes: 0, dur: 0.75, gap: 0.5, play(k, t, out) {
+    for (const at of [0, 0.24]) k.buzz('square', 392, 370, 1.5, 0.6, t + at, 0.17, 0.13, out, { a: 0.008 });
     k.tone('triangle', 74, 58, t + 0.1, 0.6, 0.16, out, { a: 0.12 }); } },
   /** The ground about to open, `seconds` ahead of it: a rumble with stones in it. */
   groundTell: { bus: 'warn', takes: 1, dur: (seconds) => seconds, play(k, t, out, seconds) {

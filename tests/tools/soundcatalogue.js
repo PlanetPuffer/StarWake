@@ -14,7 +14,7 @@ import { JUMP } from '../../src/render/jumpbeats.js';
 import { ABILITY_IDS, ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS } from '../../src/sim/arsenal.js';
 import { FLANK } from '../../src/sim/batteries.js';
 import { CAPITAL_ARRIVAL } from '../../src/sim/capital.js';
-import { GEYSER_TELL, GUST_TELL } from '../../src/sim/hazards.js';
+import { BOLT_TELL, GEYSER_TELL, GUST_TELL } from '../../src/sim/hazards.js';
 import { LUNGE } from '../../src/sim/lunge.js';
 import { SWARM } from '../../src/sim/droneswarm.js';
 import { BURST } from '../../src/sim/ovarch.js';
@@ -153,6 +153,9 @@ const warnings = () => [
   twice('Warnings', 'A Prism locking together', 'Its three ships fly together', 'lockingUp', 5),
   twice('Warnings', 'A gust coming', 'On a planet with strong winds: air climbing, and the gust as it stops', 'gustTell', GUST_TELL),
   twice('Warnings', 'The ground about to open', 'On a planet: a fire vent near you is about to burst, or rocks near you are about to fall', 'groundTell', GEYSER_TELL),
+  twice('Warnings', 'A bolt gathering', 'Over a gas giant: the cloud glows where lightning is about to stand', 'boltTell', BOLT_TELL),
+  twice('Warnings', 'A bolt striking', 'Over a gas giant: that lightning', 'boltStrike'),
+  twice('Warnings', 'Too deep', 'Deep in a gas giant’s cloud, once a second: climb', 'tooDeep'),
   twice('Warnings', 'You lose a ship of your own side', 'A squadmate or a ship you guard is lost', 'lost'),
   twice('Warnings', 'A boss sealing its hull', 'A boss’s hull seals for a while', 'bossSeal'),
   twice('Warnings', 'The gate opens', 'The gate opens, or an objective is done', 'gateChime'),

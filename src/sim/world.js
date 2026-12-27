@@ -218,7 +218,7 @@ export const EVENT_TYPES = [
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'closeCall', 'wreckGunWakes', 'pieceOff',
-  'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
+  'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'boltTell', 'bolt', 'tooDeep', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'dropshipDown', 'landerTorn', 'legTorn', 'stalkerBail', 'stalkerJets', 'stalkerCrouch', 'stalkerLeap', 'stalkerLand', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
@@ -2037,13 +2037,13 @@ export function createSim({
     f.throttle = START_THROTTLE;
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
   }
-  const works = cloud === null ? null : createWorks(seed, cloud, () => nextId++);
-  if (works) sim.works = works.all;
+  const gasWorks = cloud === null ? null : createWorks(seed, cloud, () => nextId++);
+  if (gasWorks) sim.works = gasWorks.all;
   if (home) placeHomeGround(groundRng);
   else if (ground) placeGround(groundRng);
   if (terrain && !bare && !attack) placeHazards();
   if (terrain && (!bare || surface.walker) && !attack) placeWalker(); // (the encounters show asks for one on a bare ground)
-  if (terrain && !bare && !attack && !works) placeProps();
+  if (terrain && !bare && !attack && !gasWorks) placeProps();
   if (attack) sim.baseFight = placeBaseFight();
   const wreckInside = deadShip && createWreckInside(sim, deadShip, {
     id: () => nextId++, rng: createRng(seed).fork('dead ship guns'), radius: BOLT_RADIUS, spread: spreadDirection, emit,
@@ -2259,7 +2259,7 @@ export function createSim({
     }
     for (const site of sites) for (const g of site.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false, guard: true });
     targets.push(...placeDistricts(r));
-    if (works) targets.push(...placeOnWorks(r));
+    if (gasWorks) targets.push(...placeOnWorks(r));
     placeStructures();
     if (convoyPlan) targets.push(...placeConvoy(convoyPlan));
     const spots = groundSpots(r, ground.mimics);
@@ -2276,9 +2276,9 @@ export function createSim({
 
   /** Over a gas giant: the targets (returned) and their guards on the decks of its works, which carry them from now on. */
   function placeOnWorks(r) {
-    return dealSeats(seed, works.all.length, ground.roles, curve).flatMap(({ i, seat, role, guard }) => {
-      const at = works.seatAt(i, seat, _v), e = sim.spawnGround(role, at.x, at.z, r.int(0, 0xffffffff), { required: !guard, objective: !guard, guard, floor: at.y });
-      works.stand(e, i, seat, r.range(0, Math.PI * 2), e.plan.foot - GROUND_SINK);
+    return dealSeats(seed, gasWorks.all.length, ground.roles, curve).flatMap(({ i, seat, role, guard }) => {
+      const at = gasWorks.seatAt(i, seat, _v), e = sim.spawnGround(role, at.x, at.z, r.int(0, 0xffffffff), { required: !guard, objective: !guard, guard, floor: at.y });
+      gasWorks.stand(e, i, seat, r.range(0, Math.PI * 2), e.plan.foot - GROUND_SINK);
       return guard ? [] : [e];
     });
   }
@@ -11935,7 +11935,7 @@ export function createSim({
     }
 
     stepArrivals(dt); // first, so a ship takes its part on the step its arrival is up
-    works?.step(sim.time);
+    gasWorks?.step(sim.time);
     crescents.step(dt);
     stepCapitals(dt);
     guards?.step(dt);
