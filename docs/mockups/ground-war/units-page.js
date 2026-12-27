@@ -11,10 +11,6 @@ const view = (name, r, { up = 0.41, way = 0.68, lift = 0.24, state = { act: 1, s
   const far = r * 3.6;
   return { eye: [330 - far * Math.cos(up), 0, far * Math.sin(up)], look: [330, 0, r * lift], fov: 24, clear: true, over: true };
 } });
-const WAYS = { seat: {}, over: { up: 1.35, way: 0.5 }, side: { up: 0.12, way: PI / 2 } };
-for (const id of 'ABC') for (const what of ['light', 'heavy', 'cannon', 'rack', 'quick', 'wall']) for (const [from, how] of Object.entries(WAYS)) SCENES[`pale ${id} ${what}, ${from}`] = view(`pale ${id} ${what}`, 17, how);
-for (const [name, r] of [['compact tank', 17], ['compact stalker', 24], ['compact lander', 40]]) SCENES[`ref ${name}`] = view(name === 'compact lander' ? 'lander compact' : `attacker ${name}`, r);
-SCENES['pale crawler, over'] = view('pale crawler', 46, WAYS.over);
 
 // ---------- the Garage, by the west gate ----------
 const LOT = [-254, -58], LOOKS = (70 * Math.PI) / 180, ORIGIN = [322, -34]; // (a scene at Cairn counts from there)
@@ -35,7 +31,7 @@ function garage(lv, { bays, out, lift, eye, look, fov = 40 }) {
     const stand = (name, at, turn = 0, state) => { const [a, b, up] = inside(at), way = Math.atan2(Math.cos(LOOKS + turn), Math.sin(LOOKS + turn)); put(name, a, b, { way, up, state: { act: 0, ...guns(), ...state } }); };
     for (const [name, i, f, state] of bays) stand(name, bayAt(lv, i, f), 0, state);
     for (const [name, x, z, turn, state] of out) stand(name, [x, 0.4, z], turn, state);
-    if (lift) { const [x, y, z] = LIFT.at(lv); stand(lift, [x, y + LIFT.up, z], 0.5, { turretYaw: 0.5 }); for (const e of [-1, 1]) { const [a, b, up] = inside([x + e * 5, y + LIFT.up + 4.4, z + 3]), p = place(a, b, up); puff(p, 1.8, [3.2, 2.8, 2.2], 1, true); puff(p, 6, [0.6, 0.42, 0.26], 0.4, true); for (let i = 0; i < 16; i++) puff(p.clone().add(new THREE.Vector3((Math.sin(i * 7.1)) * 3, -i * 0.32, Math.cos(i * 5.3) * 3)), 0.7, [3, 2, 0.8], 1, true); } }
+    if (lift) { const [x, y, z] = LIFT.at(lv); stand(lift, [x, y + LIFT.up, z], 0.5, { turretYaw: 0.5 }); for (const e of [-1, 1]) { const [a, b, up] = inside([x + e * 5, y + LIFT.up + 4.4, z + 3]), p = place(a, b, up); puff(p, 1.1, [3.2, 2.6, 1.8], 1, true); puff(p, 3.5, [0.5, 0.32, 0.16], 0.35, true); for (let i = 0; i < 16; i++) puff(p.clone().add(new THREE.Vector3((Math.sin(i * 7.1)) * 3, -i * 0.32, Math.cos(i * 5.3) * 3)), 0.7, [3, 2, 0.8], 1, true); } }
     const at = (p) => { const [a, b, up] = inside(p); return [a, b, up]; };
     return { eye: at(eye), look: at(look), fov, clear: true, over: true, near: [[LOT[0] - 420, LOT[1] + 10], 110] };
   } };
@@ -67,7 +63,7 @@ SCENES.wave = { field: [900, 480], draw() {
   put('lander compact', 450, -66, { up: 20, scale: 4, way: PI + 0.2, state: { act: 1 } }); come('cannon', 408, -76, 0.2, 0, null); come('quick', 402, -48, 0.1, 0, null);
   put('lander compact', 470, 74, { up: 30, scale: 4, way: PI - 0.15, state: { act: 0.6 } }); for (const [a, b] of [[-14, -14], [-14, 14], [14, -14], [14, 14]]) { trail(on(470 + a * 2, 74 + b * 2.4, 22), on(470 + a * 2, 74 + b * 2.4, 3), 10, [0.5, 1.1, 2.2], 0.5, 0, 9); }
   for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 20 + r() * 46; puff(on(456 + Math.cos(a) * d * 1.3, 74 + Math.sin(a) * d, 5 + r() * 9), 20 + r() * 22, [0.56, 0.43, 0.3], 0.34); }
-  put('lander compact', 640, -6, { up: 92, scale: 4, way: PI + 0.1, state: { act: 0, burn: 14 } }); wingOf('dart compact', 620, -90, 120, { way: PI + 0.1 }); wingOf('dart compact', 640, 60, 132, { way: PI - 0.1, roll: 0.3 });
+  put('lander compact', 640, -6, { up: 66, scale: 4, way: PI + 0.1, state: { act: 0, burn: 14 } }); wingOf('dart compact', 620, -90, 120, { way: PI + 0.1 }); wingOf('dart compact', 640, 60, 132, { way: PI - 0.1, roll: 0.3 });
   wingOf('strafer compact', 300, 130, 74, { way: PI + 0.4, roll: 0.4, pitch: -0.12 }); wingOf('dart hegemony', 260, 150, 82, { way: PI * 1.75, roll: 0.6 }); burstOf(on(268, 144, 82), on(298, 131, 75), ORANGE, 5, 0.5, [0.1, 0.9], 3);
   for (const [u, v, s, t] of [[236, -78, 1, 0.35], [244, 22, 0.8, 0.5], [286, 30, 1.2, 0.3], [232, 104, 1, 0.4], [290, -120, 1.1, 0.5]]) spout(u, v, s, t);
   for (const [u, v, up] of [[330, 40, 96], [360, -30, 120], [420, 90, 128]]) burst(u, v, up, 12); burstOf(on(204, -58, 9), on(330, 40, 96), ORANGE, 7, 0.6, [0.05, 0.95], 6);
@@ -78,10 +74,10 @@ SCENES.wave = { field: [900, 480], draw() {
 /** The Hegemony's and the three shapes at one scale: the light ones before, the heavy ones behind. */
 SCENES.lineup = { field: [560, 330], draw() {
   ['attacker hegemony tank', 'pale A cannon', 'pale B cannon', 'pale C cannon'].forEach((name, i) => put(name, 316, -46 + i * 30, { way: PI - 0.62, tilts: true, state: guns() }));
-  ['hegemony heavy', 'pale A wall', 'pale B wall', 'pale C wall'].forEach((name, i) => put(name, 350, -52 + i * 36, { way: PI - 0.62, tilts: true, state: guns() }));
-  return { eye: [226, 0, 52], look: [338, 1, 7], fov: 50, clear: true, over: true };
+  ['hegemony heavy', 'pale A heavy', 'pale B heavy', 'pale C heavy'].forEach((name, i) => put(name, 350, -52 + i * 36, { way: PI - 0.62, tilts: true, state: guns() }));
+  return { eye: [226, 0, 52], look: [336, 1, 3], fov: 46, clear: true, over: true };
 } };
-for (const id of 'ABC') for (const [name, what, r, state] of [['light', 'cannon', 11.5], ['heavy', 'wall', 18, { act: 0 }]]) SCENES[`${id}, ${name}`] = view(`pale ${id} ${what}`, r, state && { state, lift: 0.36 });
+for (const id of 'ABC') for (const [name, what, r, state] of [['light', 'cannon', 11.5], ['heavy', 'heavy', 15.5]]) SCENES[`${id}, ${name}`] = view(`pale ${id} ${what}`, r, state && { state });
 for (const what of ['cannon', 'quick', 'rack']) SCENES[`A with ${what}`] = view(`pale A ${what}`, 12.5);
 SCENES['A with wall'] = { field: [560, 330], draw() { put('pale A wall', 330, 0, { way: PI - 0.5, tilts: true, state: { act: 1, ...guns() } }); sheet(330, 0, -1, [0.35, 0.85, 1.9], 34, 22); return { eye: [262, -26, 36], look: [324, 1, 8], fov: 30, clear: true, over: true }; } };
 SCENES['pale crawler'] = view('pale crawler', 56, { lift: 0.36, state: { act: 1, turretPitch: 0.45, turretYaw: 0 } });

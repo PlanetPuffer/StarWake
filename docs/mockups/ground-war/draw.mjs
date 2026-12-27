@@ -19,7 +19,6 @@ const SHEETS = {
     ['The command crawler, its flares and its guard', 560, ['crawler', '']],
     [null, 340, ['compact crawler', "The Compact's crawler"], ['cairn', 'Your own at Cairn']],
   ],
-  refs: [['refs', 420, ['ref compact tank', ''], ['ref compact stalker', ''], ['ref compact lander', '']]],
   'units-2': [
     ["The Compact's vehicles, drawn anew: no needles", 300, ['lineup', "The Hegemony's, then A, B, C, at one scale"]],
     ['Three shapes: A is my pick', 215, ['A, light', 'A. Lift fans'], ['B, light', 'B. A ring'], ['C, light', 'C. Turtle back']],
