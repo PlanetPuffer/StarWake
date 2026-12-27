@@ -7,14 +7,14 @@ import { DRIVE, ENGINES, HOLDS, N, NEST, PETALS, R, bowPoint, mouthOf, on as rin
 
 const Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3();
 /** Point `p` of the thing `o` ({ at, yaw, pitch, roll }) in the world, `p` in the world's units from its middle. */
-const on = (o, p) => V.fromArray(p).applyQuaternion(Q.setFromEuler(E.set(o.pitch ?? 0, o.yaw ?? 0, o.roll ?? 0, 'YXZ'))).toArray().map((v, i) => v + o.at[i]);
+export const on = (o, p) => V.fromArray(p).applyQuaternion(Q.setFromEuler(E.set(o.pitch ?? 0, o.yaw ?? 0, o.roll ?? 0, 'YXZ'))).toArray().map((v, i) => v + o.at[i]);
 const facing = (o, p) => sub(on(o, p), o.at);
-const flicker = (t, i = 0) => 0.88 + 0.12 * Math.sin(t * 31 + i * 2.3) * Math.sin(t * 17 + i);
+export const flicker = (t, i = 0) => 0.88 + 0.12 * Math.sin(t * 31 + i * 2.3) * Math.sin(t * 17 + i);
 /** Turned to fly along `d`, leaning `roll`. */
-const heading = (d, roll = 0) => { const [x, y, z] = unit(d); return { yaw: Math.atan2(-x, -z), pitch: Math.asin(y), roll }; };
-const yours = (at, d, roll = 0) => ({ model: 'your ship', at, ...heading(d, roll) });
+export const heading = (d, roll = 0) => { const [x, y, z] = unit(d); return { yaw: Math.atan2(-x, -z), pitch: Math.asin(y), roll }; };
+export const yours = (at, d, roll = 0) => ({ model: 'your ship', at, ...heading(d, roll) });
 /** A fighter's engine light, so a speck of a ship is seen. */
-const lit = (fx, o, hex = COLD, k = 1) => { if (k < 0.5) return; const b = on(o, [0, 0, 5]); put(fx, 'glow', [b, 3.6 * k, hex, 0.9]); put(fx, 'flame', [b, facing(o, [0, 0, 1]), 1.1, 15 * k, hex, 1.1]); };
+export const lit = (fx, o, hex = COLD, k = 1) => { if (k < 0.5) return; const b = on(o, [0, 0, 5]); put(fx, 'glow', [b, 3.6 * k, hex, 0.55 * Math.min(1, k)]); put(fx, 'flame', [b, facing(o, [0, 0, 1]), 0.9 * Math.min(1.2, k), 15 * k, hex, 0.45]); };
 /** The Starwake at `o`, its wake laid along the places it has been, `was(age)`. */
 function starwake(things, fx, o, state, was = null, burn = 1) {
   things.push({ model: 'starwake no side', ...o, state: { speed: 0.6, burn: 30 * burn, ...state } });
@@ -24,15 +24,15 @@ function starwake(things, fx, o, state, was = null, burn = 1) {
     put(fx, 'curtain', { rows, hex: WARM, k: 1.3 });
   }
 }
-const DEG = Math.PI / 180, RED = 0xff4a30, LIME = 0xb6f258, GREEN = 0x86e04a, MINE = 0xb8ffb0;
+export const DEG = Math.PI / 180, RED = 0xff4a30, LIME = 0xb6f258, GREEN = 0x86e04a, MINE = 0xb8ffb0;
 /** Point `p` of arc `i` (its own drawing's measures) in the world, the ring at `o` in state `s`. */
-const ofArc = (o, s, i, p) => { const { at, turn } = stands(i, s); return on(o, V.fromArray(p).applyQuaternion(turn).toArray().map((v, c) => (v + at[c]) * 10)); };
+export const ofArc = (o, s, i, p) => { const { at, turn } = stands(i, s); return on(o, V.fromArray(p).applyQuaternion(turn).toArray().map((v, c) => (v + at[c]) * 10)); };
 /** The point `(d, r, z)` of an arc, `d` in degrees round it. */
-const arcAt = ([d, r, z]) => ringPoint(d * DEG, r, z);
+export const arcAt = ([d, r, z]) => ringPoint(d * DEG, r, z);
 /** What a warship's guns throw, by whose it was; a horn's are the Bloom's. */
-const shotOf = (i) => (HOLDS[i] === 'bastion' ? RUST : HOLDS[i] ? COLD : LIME);
+export const shotOf = (i) => (HOLDS[i] === 'bastion' ? RUST : HOLDS[i] ? COLD : LIME);
 /** What burns on arc `i`: its veins, a slow beat that runs round the ring; its gun's mouth; its engine on the rim and, behind, its great drive. `at(p)`: a point of the arc in the world. */
-function arcLight(fx, at, t, i, { light = 1, wake = 1, burn = 1, long = 230 }) {
+export function arcLight(fx, at, t, i, { light = 1, wake = 1, burn = 1, long = 230 }) {
   for (const d of [-20, 14]) { const beat = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.6 - (i * 60 + d) * DEG * 2)) ** 3; put(fx, 'glow', [at(arcAt([d, R - 11, -9])), 95, RED, 0.3 * light * beat], [at(arcAt([d, R + 2, 13])), 80, RED, 0.2 * light * beat]); }
   put(fx, 'glow', [at(arcAt(mouthOf(i))), 26 * Math.max(0.01, wake), LIME, 0.4 * light * wake]);
   if (burn <= 0) return;
@@ -41,7 +41,7 @@ function arcLight(fx, at, t, i, { light = 1, wake = 1, burn = 1, long = 230 }) {
   if (HOLDS[i]) { const [r, z, w] = DRIVE, p = at(arcAt([0, r, z])), way = sub(at(arcAt([0, r, z + 1])), p); put(fx, 'flame', [p, way, w * 8, w * 34 * burn * flicker(t, i), GREEN, 0.75 * Math.min(1, burn)]); put(fx, 'glow', [p, w * 11, GREEN, 0.22 * Math.min(1, burn)]); }
 }
 /** The Gate at `o` in state `s` (gate.js), with its light: `light` its seams, `burn` its engines, `heart` its gold. */
-function gate(things, fx, o, s, { t, light = 1, burn = 1, heart = 1, model = 'Gate' }) {
+export function gate(things, fx, o, s, { t, light = 1, burn = 1, heart = 1, model = 'Gate' }) {
   things.push({ model, ...o, state: s });
   for (let i = 0; i < N; i++) if (!s.out?.includes(i)) arcLight(fx, (p) => ofArc(o, s, i, p), t, i, { light, wake: s.wake ?? 0, burn });
   if (s.husk) return o;
@@ -56,29 +56,29 @@ function gate(things, fx, o, s, { t, light = 1, burn = 1, heart = 1, model = 'Ga
   put(fx, 'glow', [at, mix(120, 90, open), WARM, 0.7 * heart * flicker(t)], [at, 30, 0xffffff, 0.5 * heart]);
   // Threads from arc to arc of a wheel, once the ring is broken.
   const u = s.apart ?? 0;
-  if (u > 0.2) for (let i = 0; i < N; i++) { const j = (i + 2) % N; if (s.out?.includes(i) || s.out?.includes(j)) continue; const a = ofArc(o, s, i, ringPoint(33 * DEG, R - 2, 0)), b = ofArc(o, s, j, ringPoint(-34 * DEG, R - 2, 0)), m = add(o.at, sub(lerp(a, b, 0.5), o.at), 1.13); for (const q of [0, 1, 2, 3, 4, 5]) { const c = (v) => lerp(lerp(a, m, v), lerp(m, b, v), v); put(fx, 'line', [c(q / 6), c((q + 1) / 6), 6, RED, 1.2 * u]); } }
+  if (u > 0.2 && !s.torn) for (let i = 0; i < N; i++) { const j = (i + 2) % N; if (s.out?.includes(i) || s.out?.includes(j)) continue; const a = ofArc(o, s, i, ringPoint(33 * DEG, R - 2, 0)), b = ofArc(o, s, j, ringPoint(-34 * DEG, R - 2, 0)), m = add(o.at, sub(lerp(a, b, 0.5), o.at), 1.13); for (const q of [0, 1, 2, 3, 4, 5]) { const c = (v) => lerp(lerp(a, m, v), lerp(m, b, v), v); put(fx, 'line', [c(q / 6), c((q + 1) / 6), 6, RED, 1.2 * u]); } }
   return o;
 }
 /** The heart, bare, at `o`: `grown` its armour, and its gold. */
-function heart(things, fx, o, s, { t, burn = 1, light = 1 }) {
+export function heart(things, fx, o, s, { t, burn = 1, light = 1 }) {
   things.push({ model: 'the heart', ...o, state: s });
   const back = facing(o, [0, 0, 1]), at = on(o, [0, 0, -20]);
   put(fx, 'glow', [at, 400 * light, WARM, 1.1 * light * flicker(t)], [at, 150, WARM, 1.2 * light], [at, 100, 0xffffff, 1.1 * light]);
   for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + (s.spin ?? 0), p = on(o, [Math.cos(a) * 345, Math.sin(a) * 345, 90]); put(fx, 'glow', [on(o, [Math.cos(a) * 360, Math.sin(a) * 360, -90]), 90, RED, 0.4]); if (burn > 0) { put(fx, 'flame', [p, back, 34, 300 * burn * flicker(t, i), GREEN, 0.9]); put(fx, 'glow', [p, 80, GREEN, 0.5]); } }
 }
 /** A small gate at `p` facing `d`, `open` 0 to 1: a grown thing with a green light in it. */
-function smallGate(things, fx, p, d, open, t, i = 0) {
+export function smallGate(things, fx, p, d, open, t, i = 0) {
   if (open <= 0) return;
   things.push({ model: 'small gate', at: p, ...heading(d, t * 0.8 + i), scale: 0.85 * ease(open) });
   put(fx, 'glow', [p, 85 * open, GREEN, 0.55 * open], [p, 34 * open, LIME, 0.6 * open]);
   const o = { at: p, ...heading(d) }; put(fx, 'curtain', { rows: [0.05, 1].map((k, q) => Array.from({ length: 19 }, (_, j) => [...on(o, [Math.cos((j / 18) * TAU) * 42 * k * open, Math.sin((j / 18) * TAU) * 42 * k * open, 0]), q ? 0.7 : 0.2])), hex: GREEN, k: 0.55 });
 }
 /** Your own fire from `me` at `to`. */
-const mine = (fx, me, to, t, t0, n = 24) => shots(fx, add(me.at, facing(me, [0, 0, -12])), to, t, { t0, n, gap: 0.12, speed: 900, wide: 1.6, long: 26, hex: MINE, flash: 6 });
+export const mine = (fx, me, to, t, t0, n = 24) => shots(fx, add(me.at, facing(me, [0, 0, -12])), to, t, { t0, n, gap: 0.12, speed: 900, wide: 1.6, long: 26, hex: MINE, flash: 6 });
 /** A shell that flies from `a` to `b` in `long` seconds from `t0`, and bursts there. */
 function shell(fx, a, b, t, t0, long, size, salt = 0) { const u = (t - t0) / long; if (u > 0 && u < 1) put(fx, 'bolt', [lerp(a, b, u), sub(b, a), 7, 46, RUST, 1.5]); if (u > 0 && t - t0 < 0.1) put(fx, 'glow', [a, 70, RUST, 1.8]); burst(fx, b, t - t0 - long, size, salt, RUST, 0.8); }
 /** The point of arc `i`'s bow, and the way it points. */
-const bowOf = (o, s, i) => { const p = ofArc(o, s, i, bowPoint(i, s)), q = ofArc(o, s, i, bowPoint(i, s, 6)); return [p, unit(sub(p, q))]; };
+export const bowOf = (o, s, i) => { const p = ofArc(o, s, i, bowPoint(i, s)), q = ofArc(o, s, i, bowPoint(i, s, 6)); return [p, unit(sub(p, q))]; };
 
 /** The five stages, still. */
 export const STAGES = [{ spin: 1.9 }, { spin: 1.9, wake: 1, door: 1 }, { spin: 1.9, wake: 1, door: 1, unfold: 1 }, { spin: 1.9, wake: 1, apart: 1, roll: 0.12 }, { heart: true, grown: 1, spin: 0.2 }];
@@ -223,9 +223,10 @@ export const SCENES = {
   /** Stage `t`, 1 to 5, as in `STAGES`. */
   stage(t, things, fx) { const { heart: bare, ...s } = STAGES[t - 1], o = { at: [0, 0, 0], yaw: Math.PI }; if (bare) heart(things, fx, o, s, { t: 1, burn: 0.7 }); else gate(things, fx, o, s, { t: 1, light: s.wake ? 1.1 : 0.5, burn: s.wake ? 0.6 : 0.3, heart: s.wake ? 1 : 0.25 }); return {}; },
 };
-/** What rides on the set: scene `scene` at second `time`. */
-export const SET = {
+/** What the round shows: an empty model on which scene `scene` of `scenes` rides at second `time`. */
+export const setOf = (scenes) => ({
   name: 'set', origin: true, unit: 1, pieces: { all: { object: () => new THREE.Group() } }, pose() {},
-  load({ scene, time = 0, at }) { const things = [], fx = {}; SCENES[scene](at ?? time, things, fx); return [...things, { model: 'fx', at: [0, 0, 0], state: { fx } }]; },
-};
-export const camera = (scene) => ({ eye: (t) => SCENES[scene](t, [], {}).eye, look: (t) => SCENES[scene](t, [], {}).look });
+  load({ scene, time = 0, at }) { const things = [], fx = { time: at ?? time }; scenes[scene](at ?? time, things, fx); return [...things, { model: 'fx', at: [0, 0, 0], state: { fx } }]; },
+});
+/** The eye of a scene, second by second. */
+export const cameraOf = (scene) => ({ eye: (t) => scene(t, [], {}).eye, look: (t) => scene(t, [], {}).look, up: (t) => scene(t, [], {}).up ?? [0, 1, 0] });

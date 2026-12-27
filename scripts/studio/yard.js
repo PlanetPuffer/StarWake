@@ -39,9 +39,9 @@ function shape({ scene, renderer, camera }) {
  * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
  * `words` ([title, line]) at its foot. `clear`: with no haze. `near` ([x, z], half): the sun's shadows drawn fine about there. `blasts` ([{ at, size }])
  * go off now, and all that have burn on by `step` seconds. `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in
- * that one's drawing.
+ * that one's drawing. `up` is the way up in the picture.
  */
-function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0, clear = false, outline = false, lights = [] }, [w, h]) {
+function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0, clear = false, outline = false, lights = [], up = [0, 1, 0] }, [w, h]) {
   const { gfx } = starwake, place = stage(), stood = [], used = new Map();
   for (const m of shown) gfx.scene.remove(m.holder);
   shown.clear();
@@ -76,7 +76,7 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
     gfx.renderer.shadowMap.needsUpdate = true;
   }
   const cam = gfx.camera;
-  cam.clearViewOffset(); cam.position.copy(place.at(eye)); cam.up.set(0, 1, 0).applyQuaternion(place.turn); cam.lookAt(place.at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  cam.clearViewOffset(); cam.position.copy(place.at(eye)); cam.up.fromArray(up).applyQuaternion(place.turn); cam.lookAt(place.at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   for (const b of blasts) starwake.view.effects.explosion(place.at(b.at), b.size);
   if (step) starwake.view.effects.update(step, gfx.renderer.domElement.height, cam);
   starwake.view.redraw();

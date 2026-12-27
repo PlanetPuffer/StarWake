@@ -282,15 +282,16 @@ export const GATE = {
   pieces: { body: { draw: throat }, ...Object.assign({}, ...Array.from({ length: N }, (_, i) => arcPieces(i))), ...petals(), heart: { draw: heart, paints: HEART, on: 'body' } },
   /**
    * `wake`: the hoods drawn back off the warships, horns and guns up; `door`: 0 shut, 1 its petals back and the heart in the rim; `unfold`: horns and ships swung
-   * right out; `apart`, `roll`, `lost`, `spin`: `stands`; `out`: arcs that are away; `husk`: its arcs alone, the heart gone out of them.
+   * right out; `apart`, `roll`, `lost`, `spin`: `stands`; `out`: arcs that are away; `thrown`: horns that are; `husk`: its arcs alone, the heart gone out of them.
    */
   pose(s, p) {
-    const { door = 0, spin = 0, out = [], husk = false } = s;
+    const { door = 0, spin = 0, out = [], thrown = [], husk = false } = s;
     p.body.rotation.z = spin;
     p.body.visible = !husk;
     for (let i = 0; i < N; i++) {
       const { at, turn } = stands(i, s), a = p[`arc${i}`];
       a.visible = !out.includes(i);
+      if (!HOLDS[i]) p[`horn${i}`].visible = !thrown.includes(i);
       a.position.fromArray(at); a.quaternion.copy(turn);
       poseArc(p, i, s);
     }
@@ -314,6 +315,10 @@ export const HEART_BARE = {
 };
 /** The arc of the Compact's great ship loose of the ring, drawn about its own middle, its bow to +y: awake. */
 export const LOOSE = { name: 'loose arc', allow: meant(2, 0), origin: true, unit: 10, radius: 40, paints: BLOOM, pieces: arcPieces(2, R, 0), pose(_, p) { poseArc(p, 2, { wake: 1, unfold: 0.45 }, 0); } };
+/** Where a horn's middle is on the line it grows along. */
+export const HORN_MID = along(33).slice(0, 3);
+/** A horn loose of the ring, drawn about its middle, flat in x and y. */
+export const LOOSE_HORN = { name: 'loose horn', origin: true, unit: 10, radius: 34, paints: BLOOM, pieces: { body: { draw: (k) => k.turned((p) => p.map((v, c) => v - HORN_MID[c]), () => crescent(k)) } }, pose() {} };
 /** Where the point of arc `i`'s bow or horn is, in the arc's own frame, as in state `s`; `short` of it: a place back along it. */
 export const bowPoint = (i, s, short = 0) => {
   const held = HELD[HOLDS[i]], root = held ? SHIP : HORNED, [u, v, w] = held ? [3, (held.root + 45) * held.s - short, -2] : along(HORN + 6 - short), a = root.d * DEG - swung(i, s), [x, y, z] = on(root.d * DEG, root.r + slid(i, s), root.z);

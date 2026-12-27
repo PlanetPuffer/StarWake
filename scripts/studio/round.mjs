@@ -37,9 +37,9 @@
 //     scenes: [{ words: ['Boost', 'its plates lift in turn'], model: 'starwake', eye: [[0, 5, 22], [4, 5, 21]], look: [0, 0, 0], fov: 60, keys: [[0, {…}], [1.2, {…}]], seconds: 3 }],
 //   };
 //
-// `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two; either may be a function of the second); `things` ([{ model, at }])
+// `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two; either may be a function of the second, as may `up`, the way up in the picture); `things` ([{ model, at }])
 // in place of `model` stands several, at one scale; a shot with `outline: true` is their shape alone, black on a pale sky, and one with `picture` (a JPEG's path, cut to the
-// cell's shape already) is that picture; `keys` are the states it moves through, by the second. What a model's `load`
+// cell's shape already) is that picture; a row's `font` is how large its labels are; `keys` are the states it moves through, by the second. What a model's `load`
 // gives rides in it here too. A shot's `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in that one's drawing. `blasts` ([[second, place, size]]) are the game's own explosions. `--stills` draws three pictures of
 // each scene on one sheet, to look at before filming.
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -107,22 +107,22 @@ function stood({ things, model, state = {} }, models) {
 export function laidOut({ rows }, models = []) {
   const cells = [];
   let y = 0;
-  for (const { title, height, shots } of rows) {
+  for (const { title, height, shots, font } of rows) {
     if (title) y += HEAD;
     const w = Math.floor((WIDTH - GAP * (shots.length - 1)) / shots.length);
-    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, ...(s.picture ? { url: `data:image/jpeg;base64,${readFileSync(s.picture).toString('base64')}` } : { shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1, outline: s.outline ?? false, lights: s.lights ?? [] } }) }));
+    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, font, ...(s.picture ? { url: `data:image/jpeg;base64,${readFileSync(s.picture).toString('base64')}` } : { shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1, outline: s.outline ?? false, lights: s.lights ?? [], up: s.up } }) }));
     y += height + GAP;
   }
   return { cells, height: y };
 }
 /** A finished model's scene `t` seconds in. */
-export function sceneAt({ keys, eye, look = [0, 0, 0], fov = 50, words, seconds, blasts = [], ...of }, t, models = []) {
+export function sceneAt({ keys, eye, look = [0, 0, 0], up = [0, 1, 0], fov = 50, words, seconds, blasts = [], ...of }, t, models = []) {
   const i = Math.max(0, keys.findLastIndex(([from]) => from <= t)), [from, a] = keys[i], [to, b] = keys[i + 1] ?? keys[i], u = to > from ? Math.max(0, (t - from) / (to - from)) : 0, state = { ...a, time: t };
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (typeof (a[k] ?? b[k]) === 'number') state[k] = (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * u; // (a list, such as what is shot off, stays as the key before has it)
   const going = ([from, to]) => from.map((v, k) => v + (to[k] - v) * (t / seconds));
   const due = blasts.filter(([at]) => Math.round(at * FPS) === Math.round(t * FPS)).map(([, at, size]) => ({ at, size }));
   const place = (p) => (typeof p === 'function' ? p(t) : Array.isArray(p[0]) ? going(p) : p);
-  return { things: stood({ ...of, state }, models), blasts: due, step: 1 / FPS, eye: place(eye), look: place(look), fov, words };
+  return { things: stood({ ...of, state }, models), blasts: due, step: 1 / FPS, eye: place(eye), look: place(look), up: place(up), fov, words };
 }
 
 /** Three pictures of each scene of a finished model, a row to a scene. */

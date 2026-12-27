@@ -5,11 +5,11 @@
 import { MODELS as BUILT } from '../starwake-built/design.js';
 import { FX } from './fx.js';
 import { GATE, HEART_BARE, LOOSE, SMALL } from './gate.js';
-import { SCENES, SET, STAGES, camera } from './scenes.js';
+import { SCENES, STAGES, cameraOf, setOf } from './scenes.js';
 
-export const MODELS = [SET, FX, GATE, HEART_BARE, SMALL, LOOSE, BUILT.find((m) => m.name === 'starwake no side')];
+export const MODELS = [setOf(SCENES), FX, GATE, HEART_BARE, SMALL, LOOSE, BUILT.find((m) => m.name === 'starwake no side')];
 
-const film = (title, line, scene, seconds, fov = 58) => ({ words: [title, line], model: 'set', seconds, fov, ...camera(scene), keys: [[0, { scene }]] });
+const film = (title, line, scene, seconds, fov = 58) => ({ words: [title, line], model: 'set', seconds, fov, ...cameraOf(SCENES[scene]), keys: [[0, { scene }]] });
 const shot = (label, scene, eye, look, fov, at = 1) => ({ label, model: 'set', state: { scene, at }, eye, look, fov });
 /** A picture out of the film. */
 const from = (label, scene, at, fov = 58) => { const { eye, look } = SCENES[scene](at, [], {}); return shot(label, scene, eye, look, fov, at); };
