@@ -23,7 +23,7 @@ export function compactHalf(k, s) {
   petals(k, s, [ENGINE, 0, 1.4], 0.42);
   // The gun: a white breech house that swells out of the body, and its chamber's plug.
   k.hull([[-0.55, 0.2, 0.22, 0.22, s * GUN, 0], [-0.2, 0.32, 0.34, 0.34, s * GUN, 0], [0.75, 0.33, 0.35, 0.35, s * GUN, 0], [1.02, 0.27, 0.28, 0.28, s * GUN, 0]], { section: ROUND, smooth: true, steps: 1, cuts: [0.5, 0.66], paint: (z) => (z > 0.5 && z < 0.66 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
-  brick(k, [0.5, 0.3, 0.9], [s * 0.66, 0, 0.35], 'dark');
+  k.hull([[-0.75, 0.16, 0.12, 0.12, s * 0.62, 0], [-0.2, 0.3, 0.3, 0.28, s * 0.66, 0], [0.75, 0.3, 0.32, 0.3, s * 0.66, 0], [1.14, 0.26, 0.2, 0.2, s * 0.68, 0]], { section: ROUND, paint: 'body', ends: ['body', 'dark'] }); // hull between them, so that they are one
   breech(k, s, [GUN, 0, 1.02], 0.24);
   // The coils that throw the shot, bare to your ship, the charge burning down their middle.
   k.rod([s * GUN, 0, -0.5], [s * GUN, 0, -1.72], 0.15, { paint: 'lamp', seg: 10 });
@@ -79,7 +79,7 @@ export function hegemonyHalf(k, s) {
   for (let i = 0; i < 4; i++) brick(k, [0.06, 0.62, 0.09], [s * (ENGINE + 0.46), 0, -0.55 + 0.19 * i], 'dark');
   // The breech house, a square block, and its plug.
   k.hull([[-0.6, 0.24, 0.24, 0.24, s * GUN, 0], [-0.35, 0.33, 0.36, 0.36, s * GUN, 0], [0.8, 0.33, 0.36, 0.36, s * GUN, 0], [1.0, 0.28, 0.3, 0.3, s * GUN, 0]], { section: 'block', cuts: [0.42, 0.62], paint: (z) => (z > 0.42 && z < 0.62 ? 'accent' : 'patch'), ends: ['dark', 'dark'] });
-  brick(k, [0.5, 0.36, 0.9], [s * 0.66, 0, 0.35], 'dark');
+  k.hull([[-0.7, 0.2, 0.16, 0.16, s * 0.64, 0], [-0.3, 0.3, 0.34, 0.34, s * 0.66, 0], [0.8, 0.3, 0.34, 0.34, s * 0.66, 0], [1.14, 0.26, 0.24, 0.24, s * 0.68, 0]], { section: 'block', paint: 'body', ends: ['body', 'dark'] }); // hull between them, so that they are one
   breech(k, s, [GUN, 0, 1], 0.25, { ring: 'square', lugs: 4 });
   // Bare to your ship: two buffers that take the kick, over and under the hot tube, in a cage of slabs.
   k.rod([s * GUN, 0, -0.5], [s * GUN, 0, -1.72], 0.15, { paint: 'lamp', seg: 8 });

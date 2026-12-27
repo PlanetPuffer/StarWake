@@ -1,4 +1,4 @@
-// What the three pairs of guns share (pairs in halves.js, hawks.js and revolvers.js): pieces the ship kit has no word for, drawn into it. Forward is -z.
+// What the three pairs of guns share (pairs in halves.js, hawks.js and stars.js): pieces the ship kit has no word for, drawn into it. Forward is -z.
 // `s` is the side of your ship a gun keeps to, -1 the left (the Compact's) and 1 the right (the Hegemony's): every x here is
 // measured out from your ship and put down on that side.
 // The dials (shipkit/motion.js): `act` 0 folded to 1 out and fighting, `kick` the shot's recoil, `charge` 1 as a shot's heat
@@ -93,7 +93,7 @@ export function petals(k, s, [x, y, z], r, { n = 9, long = r * 0.95, paints = ['
 export function slabs(k, s, [x, y, z], w, h, { long = 0.42, paints = ['patch', 'dark'], open = 0.5 } = {}) {
   const X = s * x;
   k.coarser(0.99, () => k.bell([X, y, z + long * 0.62], w * 0.82, h * 0.82, { ...NONE, still: true, throat: true, depth: 0.42, ring: 'square' }));
-  k.drum([X, y], [[z - 0.1, w * 0.72, h * 0.72, 'dark'], [z - 0.1, w * 0.9, h * 0.9, 'dark'], [z + long * 0.56, w * 0.86, h * 0.86, 'dark'], [z + long * 0.56, w * 0.7, h * 0.7, 'dark']], { ...NONE, ring: 'square' });
+  k.drum([X, y], [[z - 0.1, w * 0.72, h * 0.72, 'dark'], [z - 0.1, w * 0.9, h * 0.9, 'dark'], [z + long * 0.58, w * 0.86, h * 0.86, 'dark'], [z + long * 0.58, w * 0.68, h * 0.68, 'dark']], { ...NONE, ring: 'square' });
   k.move([X, y, z], (st) => ({ turn: [-0.12 * st.pitch, 0.12 * st.yaw, 0], flare: (open * (0.35 * st.act + 0.65 * st.boost)) / long }), () => {
     for (const [nx, ny] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const at = (o, c, zz) => [X + nx * w * o + ny * w * c, y + ny * h * o + nx * h * c, zz], row = (zz, o, c) => [at(o, -c, zz), at(o, c, zz), at(o - 0.14, c, zz), at(o - 0.14, -c, zz), at(o, -c, zz)];
@@ -103,7 +103,7 @@ export function slabs(k, s, [x, y, z], w, h, { long = 0.42, paints = ['patch', '
 }
 
 /** What slides back to open the gun's chamber as the heat is let out, a locked plug `r` wide: drawn at the breech's back face z. */
-export function breech(k, s, [x, y, z], r, { ring = 'round', lugs = 6, paint = 'metal' } = {}) {
+export function breech(k, s, [x, y, z], r, { ring = 'round', lugs = 4, paint = 'metal' } = {}) {
   k.rod([s * x, y, z - 0.5], [s * x, y, z + 0.02], r * 0.66, { paint: 'lamp', seg: 10 }); // the chamber, burning
   k.move([s * x, y, z], (st) => ({ turn: [0, 0, s * 0.8 * ease(st.charge * 2)], slide: [0, 0, 0.3 * ease(st.charge * 1.4 - 0.3) + 0.1 * st.kick] }), () => {
     k.drum([s * x, y], [[z - 0.42, 0.001, 0.001, 'dark'], [z - 0.42, r * 0.8, r * 0.8, 'dark'], [z + 0.03, r * 0.8, r * 0.8, 'dark'], [z + 0.03, r, r, paint], [z + 0.16, r, r, paint], [z + 0.2, r * 0.82, r * 0.82, 'dark'], [z + 0.12, r * 0.56, r * 0.56, 'lamp'], [z + 0.12, r * 0.24, r * 0.24, 'dark'], [z + 0.24, 0.001, 0.001, 'dark']], { ...NONE, seg: 12, ring });
