@@ -10,6 +10,8 @@ import { RAY, TURN_LASTS, gunsOf, whipSwing } from './devilfishattacks.js';
 
 /** The seconds it flies its wheel between attacks, by its stage; and before its first. */
 const RESTS = [0.2, 0.15, 0.2], FIRST = 2.5;
+/** …and so much longer for each outer wing it has lost: it is slower to come about. */
+const LAME = 1.2;
 /** It gives up getting into place after this long, and takes another. */
 const PATIENCE = 8;
 /** Getting into place for so long, it does one of its short ones on the way if it stands right for it. */
@@ -96,6 +98,7 @@ const lasts = (act, spec = RAY[act.what]) => (act.what === 'ripple' && act.twice
 /** What it is on now, over: it rests, as long as this one's being a wingman's or yours has it. */
 function finish(ship, sim, stage, { rest = RESTS[stage - 1], used = true } = {}) {
   const { ai } = ship, { what } = ai.act;
+  rest += LAME * (ai.lost.wingR + ai.lost.wingL);
   ai.rest = what === 'lance' ? Math.max(ai.rest, 0.8) : restAfter(ship, what, rest, sim.time);
   if (what !== 'lance') spend(ship, what);
   ai.used[what] = ai.count;

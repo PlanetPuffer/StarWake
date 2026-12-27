@@ -45,16 +45,16 @@ function fight(role, phase, curve, ring, seconds = 40) {
     for (const e of sim.enemies) if (e !== boss && e.mount?.host !== boss) e.alive = false; // every hit is the boss's own
     const before = d.hull;
     sim.step(DT, controls(sim, { aimDir, aimUp: upOf(p.quaternion, new Vector3()), throttle: 1 }));
-    sim.drainEvents();
-    if (before > d.hull && !(role === 'devilfish' && touching(boss, sim.player))) losses.push(before - d.hull);
+    const told = sim.drainEvents().some((e) => e.type === 'ray' && (e.what === 'hit' || e.what === 'held'));
+    if (before > d.hull && (told || !touching(boss, sim.player))) losses.push(before - d.hull);
     sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') shots.set(b, [own(b.source), b.damage]); });
     sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.damage > 0) shots.set(`${o.index}:${o.serial}`, [own(o.source), o.damage]); });
   }
   return { sim, boss, losses, shots: [...shots.values()] };
 }
 
-/** Whether `boss`'s hull or a part's is at `ship`: a Devilfish flies by whoever circles it, and its touch is no attack of its own. */
-const touching = (boss, ship) => [boss, ...boss.parts].some((e) => e.alive && shipGap(e, ship.flight.position, 1) < ship.radius + 8);
+/** Whether `boss` is a Devilfish whose hull or a part's is at `ship`: it flies by whoever circles it, and a bump is no attack of its own (what of it hits by body is told; its bolts are held to by the shots). */
+const touching = (boss, ship) => boss.role === 'devilfish' && [boss, ...boss.parts].some((e) => e.alive && shipGap(e, ship.flight.position, 1) < ship.radius + 8);
 
 /** How far out it is circled, where not 220 and 320: farther round a wider hull. */
 const RINGS = { carrier: [320, 420], dreadnought: [300, 340], stormfort: [300, 420], organ: [400, 520], prism: [420, 560] };

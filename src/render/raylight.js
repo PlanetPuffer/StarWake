@@ -166,8 +166,9 @@ export function createRayLight(scene) {
           break;
         case 'breach': {
           if (doing && t > spec.rises) break;
-          if (!doing) { // under you still, wherever you go
-            _a.copy(poseOf(act.who).position).y -= 7;
+          if (!doing) { // on your belly still, however you lie and wherever you go
+            const { position, quaternion } = poseOf(act.who);
+            _a.set(0, -7, 0).applyQuaternion(quaternion).add(position);
             glow(_a, 11 + 7 * telling, AMBER, 1.1 * telling);
             break;
           }

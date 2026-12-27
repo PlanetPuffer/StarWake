@@ -54,16 +54,16 @@ Stages at 100, 60 and 30% of its hull. Harm is before the sector's scale. A stoc
 | **Drill** | 1 | 1,000 off it lines up and starts to roll, six guns lit: 1.2 s | at you at 170, rolling 80° a second, both wings firing 2.4 s: two lanes that turn round a middle laid 60 to one side of you and drifting on that way at 40; 380 fast, 4 each | go with the middle, or outside its tips | outer wing: that lane is half as wide |
 | **Horns** | 1 | at a close pass they swing wide, inner edges lit: 0.9 s | shut in 0.3 s: level, 240 across, 30 thick, to 180 ahead: 30, thrown 60. Stage 2: it may hold instead: 12, then 6 a second, 3 s at most | over or under. Held: boost, or 60 of damage into that horn, from anyone | one: half as wide, no hold. Both: none |
 | **Lance** | 1 | whoever sits in the 40° behind its tail, 120 to 900 off, for 0.7 s: the fins spread, light runs to the eye, a thin line follows them 1.5 s, still for the last 0.8 | one beam down that line, 0.6 s, 9 thick, reach 900: 40. Stage 3: it sweeps once, level, 15° in 0.8 s | aside once the line is still; of a sweep, over or under | tail: none |
-| **Whip** | 1 | horns shut, the tail rises, its eye gathers: 1.2 s | lashes for 1.8 s: a flat ribbon that weaves 200 from bend to bend, 300 fast, reach 900, 4 a bolt | over or under | tail: none |
+| **Whip** | 1 | horns shut, its eye gathers, the tail rises over its back; at one beside or behind it, it stays low: 1.2 s | lashes for 1.8 s: a flat ribbon that weaves 140 from bend to bend, 330 fast, 7 a bolt | over or under | tail: none |
 | **Cross** | 2 | both wings forward, all guns lit: 0.9 s | each wing fires across to your other side; the two walls meet at you as one with holes 48 wide; three times, 1 s apart, the holes half a step on. 320 fast, 4 each | from hole to hole, or over | outer wing: that side is open past 150 |
 | **Breach** | 2 | it dives under you, an amber light on your belly, white as the place is fixed: 1.6 s, then 1.6 s to rise | straight up through that place: 40, thrown 80 | across the bar of light | both horns: narrower, 25 |
 | **Noose** | 2 | a wing tip burns: 1 s | once round where you will be, 180 out at 230, drawing a line of fire 32 high; closed, it draws tight in 2.2 s: 24 | over or under at any time, or out of the mouth | both outer wings: none |
 | **Shears** | 3 | horns wide, a thin line from each: 1 s | a beam from each, 9 thick, reach 900, 35° out either side; they shut in 1.8 s where you were: 30 | over or under | a horn: one beam. Both: none |
 | **Wrap** | once at 60%, then stage 3 | from 900 off it rolls on its side, everything lit: 2.4 s, **the one attack said in the middle of the screen** | at 280, steering no more for the last 500 (1.8 s); horns and wings shut on the place you were: 70. Then 3 s straight with its joints open: half as much again to its hull | out over its back, 40 | each horn or wing gone is a gap |
 
-**Never a fixed round.** Free to attack, it scores those it has: the right distance and side, the part whole, how long since each was
-used; its last two are out, so it never does the same twice running. One at a time in stage 1; in stage 3 a second may start while a first ends, never two you leave the
-same way (whip, shears, horns, a level ripple).
+**Never a fixed round.** Free to attack, it scores those it has: how soon it can begin each from where it flies now, the part whole, how
+long since each was used; its last two are out, so it never does the same twice running. The next one's sign may begin as the last shots
+of a volley go (0.4 s before they are out, 0.6 and 0.7 by its stage), so no two do their harm at once.
 
 **Who they are for** (`bossquarry.js`): the lance whoever is behind it; the horns whoever it passes; the ripple, whip, cross, drill, breach
 and noose you, one in four a squadmate; the shears and the wrap you. Anyone in the way of any is hurt. Sitting far off brings the drill,
@@ -78,7 +78,7 @@ the whip, the shears and the wrap, as hard as near; sitting behind brings the la
 | the tail | `raytail` | 100 | no lance, no whip |
 
 Any order, or none: they guard nothing, and its hull can be hurt by any gun from first to last. A part lost tears a share off the hull.
-Hull 1,480, knee and free share as the Leviathan's to start from, then measured: the Leviathan's bands hold for it, and none is loosened.
+Its hull is 1,650 and its knee 0.015 (the Leviathan's 1,480 and 0.0232), a part tears off 4%: the Leviathan's bands hold for it, and none is loosened.
 
 **How it dies.** In the wheel: one wing stops beating, the turn tightens to a spin, and it winds in on itself and breaks.
 
@@ -106,3 +106,16 @@ the Devilfish from the next time it is read.
 - The noose is flown at 240 and burns at 180, a round in about 5.5 s. The great move takes who is within 24 over its back or 50 under it.
 - What its body does is its attack's harm alone: the bump of its hull is left out while its horns, its breach or its great move are at you.
 - Its harness is `tests/devilfishfight.test.js`, to the Leviathan's bands.
+
+**Its balance** (step 3). `RAY` holds the figures as they stand; where the table above differs, `RAY` is right.
+
+- It began an attack every 10 to 13 s, two thirds of its time spent getting into place. It now takes what it stands right for, does a short
+  one (whip, ripple, cross, shears) on its way to a great one, gives up after 8 s, and flies on for the next as a volley's last shots go:
+  one every 6 to 7 s.
+- The ripple, the whip and the cross are laid on where you are headed late in their sign (0.6 to 0.8 s in, flying straight on), not early:
+  they missed a pilot who had done nothing about them. The way out of each is the same and is tested from every side.
+- The great move is fixed 1.5 s before it shuts (it was 1.8), shuts at its mouth and not at its middle, and its body still comes with both horns off.
+- The lance takes 90 where it took 105, and the rest more, so no one attack is the fight.
+- Whoever lies against its hull for half a second is thrown clear, over or under it: it used to push them on before it for good.
+- Each outer wing lost, it rests 1.2 s longer after each attack; its tail gone, it attacks a third less and does two thirds of the harm.
+- The breach's light is on your belly however you lie, and the words speak of the bar of light, which is where it comes through.
