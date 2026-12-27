@@ -4,11 +4,12 @@
 //   npm run test:queue                                 wait for the turn, then run everything
 //   npm run test:queue -- --files tests/a.test.js ...  only those files, at once, no waiting
 //   npm run test:queue -- --wait --files ...           only those files, but in the queue
+//   npm run t -- <file or pattern> ... [node --test options]   (--t) those files, at once; every failure in full
 //   npm run test:quick                                 (--quick) the files that take under three seconds, the new ones,
 //                                                      and ALWAYS (test-queue-lib.mjs), never timing tests or bands: what a small slip
 //                                                      breaks, before a landing does. Four at once, one such run at a
-//                                                      time, in a queue of its own; first checks that the game loads. A
-//                                                      new one still running after 30 s is stopped and named, no failure
+//                                                      time, in a queue of its own (a landing's waits for none); first
+//                                                      checks that the game loads. A new one still running after 30 s is stopped and named, no failure
 //   npm run test:queue -- --remote [--fresh]           the suite on GitHub for the pushed head (the run there is, or one
 //                                                      started now; --fresh: a new one), and while it runs only the files
 //                                                      that stay local (timing tests) here, in the queue
@@ -18,16 +19,19 @@
 // waits for goes to stderr. Ctrl+C or a kill gives the turn up; a turn held by a process that is gone is taken over.
 // It runs the suite of the checkout it is called in, which need not be the one this script is in. A test process gets an
 // 8 GB heap; a file that runs out of it, or runs past STARWAKE_TEST_FILE_MINUTES (default 30), fails by name.
-// The queue and the logs are in git's common directory (STARWAKE_QUEUE_DIR overrides it); STARWAKE_TEST_CONCURRENCY
-// sets how many test files run at once (default: four fewer than the cores).
+// Every test file takes a slot of the machine's pool before it runs (test-slots.mjs), and timing tests have it to
+// themselves. The queue, the pool and the logs are in git's common directory (STARWAKE_QUEUE_DIR overrides it);
+// STARWAKE_TEST_CONCURRENCY sets how many files one run starts at once (default: four fewer than the cores; `t`: as
+// many as the pool).
 import { execFileSync, spawn } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeSync } from 'node:fs';
 import { availableParallelism, tmpdir, uptime } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gather, pieces, sampled, where } from './ci-lib.mjs';
 import { github } from './github.mjs';
-import { HEAP, UNTIMED_SECONDS, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, pidAlive, quickFiles, said, setChild, summaryLines, ticketsAhead, untimed } from './test-queue-lib.mjs';
+import { HEAP, SLOW_SECONDS, UNTIMED_SECONDS, enqueue, fileMinutes, finish, fullLines, isPerf, lengthOf, parseEvents, partition, picked, pidAlive, quickFiles, said, setChild, summaryLines, ticketsAhead, untimed } from './test-queue-lib.mjs';
+import { acquire, isLanding, poolEnv, runsAlone, sharedDir, waitLine, watchWait } from './test-slots.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
 const script = (name) => pathToFileURL(join(scripts, name)).href;
@@ -37,6 +41,8 @@ const POLL_MS = 3000;
 const KEPT_LOGS = 30;
 
 const args = process.argv.slice(2);
+const one = args[0] === '--t';
+if (one) args.shift();
 const quick = args.length === 1 && args[0] === '--quick';
 if (quick) args.shift();
 const remote = args[0] === '--remote';
@@ -53,14 +59,28 @@ if (quick) {
   onTrust = untimed(files, times).map((f) => join(root, f));
 }
 if (args[0] === '--files') named = args.slice(1).map((f) => resolve(process.cwd(), f));
-if ((args.length && !named) || named?.length === 0 || named?.some((f) => !existsSync(f)) || (remote && (wait || named))) {
+let options = []; // for node --test
+if (one) {
+  try {
+    const got = picked(args, readdirSync(join(root, 'tests')), (f) => existsSync(resolve(f)) && statSync(resolve(f)).isFile());
+    options = got.options;
+    named = got.files.map((f) => (existsSync(resolve(f)) ? resolve(f) : join(root, f)));
+  } catch (e) {
+    console.error(`t: ${e.message}\nusage: npm run t -- <test file or pattern> ... [node --test options]`);
+    process.exit(2);
+  }
+  const times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8'));
+  const long = named.map((f) => relative(root, f)).filter((f) => f in times && lengthOf(times[f]) > SLOW_SECONDS);
+  if (long.length) console.error(`t: slow here (${long.map((f) => `${f} about ${Math.round(lengthOf(times[f]) / 60)} min`).join(', ')}). GitHub runs them for a pushed branch: npm run remote -- testfiles --branch <branch> -- ${long.join(' ')}`);
+} else if ((args.length && !named) || named?.length === 0 || named?.some((f) => !existsSync(f)) || (remote && (wait || named))) {
   console.error('usage: npm run test:queue [-- [--wait] --files <test file> ... | --remote [--fresh] | --quick]   (the files must exist)');
   process.exit(2);
 }
 
-const queues = process.env.STARWAKE_QUEUE_DIR || join(resolve(root, git('rev-parse', '--git-common-dir')), 'starwake-test-queue');
+const queues = sharedDir(root);
 const queue = quick ? join(queues, 'quick') : queues; // its own turns: it never waits behind a full run
 const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
+const pool = JSON.parse(poolEnv(root, branch));
 const commit = () => `${git('rev-parse', '--short', 'HEAD')} on ${branch}${git('status', '--porcelain') ? ' with uncommitted changes' : ''}`;
 
 let ticket = null;
@@ -140,7 +160,7 @@ const giveUp = (e) => {
 const there = remote ? await onGitHub().catch(giveUp) : null;
 const far = there?.done.catch((e) => ({ error: e })); // read once the files here have been run, which is meanwhile
 
-if (!named || wait) {
+if (!named || (wait && !(quick && isLanding(branch)))) {
   ticket = enqueue(queue, { pid: process.pid, branch, worktree: root });
   const env = { pidAlive, bootedAt: Date.now() - uptime() * 1000 - 60000 };
   let said = '';
@@ -163,8 +183,10 @@ const asked = Number(process.env.STARWAKE_TEST_CONCURRENCY) || Math.max(2, avail
 const concurrency = quick ? Math.min(4, asked) : asked;
 console.error(`test:queue running ${at}; log ${log}`);
 
+const sayWait = (line) => console.error(`test:queue ${line}`);
+
 /** One `node --test` run of `files`, `n` at a time, into the log; resolves with its parsed results. */
-async function run(title, files, n) {
+async function run(title, files, n, since) {
   writeSync(fd, `\n=== ${title}: ${files.length} files, ${n} at a time ===\n`);
   const events = `${log}.events`;
   const env = { ...process.env };
@@ -172,20 +194,34 @@ async function run(title, files, n) {
   const note = `${log}.slow`;
   delete env.STARWAKE_UNTIMED;
   if (onTrust.length) env.STARWAKE_UNTIMED = JSON.stringify({ files: onTrust, seconds: Number(process.env.STARWAKE_UNTIMED_SECONDS) || UNTIMED_SECONDS, note });
+  env.STARWAKE_POOL = JSON.stringify({ ...pool, since });
+  // A timing file on its own: the pool is taken here, so that its wait is said and is no part of the runner's time.
+  let release = null;
+  if (files.length === 1 && runsAlone(files[0]) && env.STARWAKE_IN_SLOT !== pool.dir) {
+    let line = '';
+    release = await acquire(pool, { what: title, branch, landing: pool.landing, runner: process.pid, alone: true },
+      { since, onWait: (all) => (line !== (line = waitLine(all, pool.size)) ? sayWait(line) : null) });
+    env.STARWAKE_IN_SLOT = pool.dir;
+  }
   const code = await new Promise((ok, fail) => {
+    // While files of this run wait for a slot the runner is not hung, however long they wait.
+    const unwatch = watchWait(pool, process.pid, sayWait, { look: (mine) => mine.some((r) => !r.held) && hung.refresh() });
     child = spawn(process.execPath, [HEAP, `--import=${script('test-limit.mjs')}`, '--test', `--test-concurrency=${n}`,
       '--test-reporter=spec', '--test-reporter-destination=stdout',
-      `--test-reporter=${script('test-reporter.mjs')}`, `--test-reporter-destination=${events}`, ...files], { cwd: root, env, stdio: ['ignore', fd, fd] });
+      `--test-reporter=${script('test-reporter.mjs')}`, `--test-reporter-destination=${events}`, ...options, ...files], { cwd: root, env, stdio: ['ignore', fd, fd] });
+    release?.child(child.pid);
     // The files have their own limit; this is for a runner that hangs itself (a pipe held open by a stray process).
     const hung = setTimeout(() => child.kill('SIGKILL'), 3 * fileMinutes() * 60000);
     child.once('error', fail);
     child.once('exit', (c) => {
       clearTimeout(hung);
+      unwatch();
       ok(c ?? 1);
     });
     if (ticket !== null) setChild(queue, ticket, child.pid);
   });
   child = null;
+  release?.();
   const result = parseEvents(existsSync(events) ? readFileSync(events, 'utf8') : '');
   rmSync(events, { force: true });
   const stopped = existsSync(note) ? readFileSync(note, 'utf8').split('\n').filter(Boolean) : [];
@@ -210,8 +246,14 @@ let twice = [];
 /** Run a part; its failing timing tests get one more run, their file alone. True when nothing is left failing. */
 async function part(title, files, n) {
   if (!files.length) return true; // node --test with no file would go looking for some
-  const r = await run(title, files, n);
-  for (const k of Object.keys(counts)) counts[k] += r.counts[k];
+  // Timing files go one run each: the pool is free between them, for a landing.
+  // (`since`: each then waits as long as the part has; for any other file the pool is first come first served.)
+  const timing = n === 1 && files.every(runsAlone), since = timing ? Date.now() : undefined, r = { failures: [] };
+  for (const some of timing ? files.map((f) => [f]) : [files]) {
+    const got = await run(some.length === files.length ? title : `${title} ${some[0]}`, some, n, since);
+    for (const k of Object.keys(counts)) counts[k] += got.counts[k];
+    r.failures.push(...got.failures);
+  }
   const again = new Map();
   for (const file of new Set(r.failures.filter((f) => f.file && isPerf(f.file)).map((f) => f.file))) {
     again.set(file, await run(`${file} again, alone`, [file], 1));
@@ -236,6 +278,10 @@ if (there) {
   failures.push(...got.failures);
   twice = got.twice;
   note = `${got.note}${moved ? `; the checkout changed meanwhile, so the local files ran on ${moved}` : ''}${whole ? '' : '; timing part not run'}`;
+} else if (one) {
+  const names = (f) => relative(root, f), alone = named.filter(runsAlone);
+  await part('files', named.filter((f) => !alone.includes(f)).map(names), Number(process.env.STARWAKE_TEST_CONCURRENCY) || pool.size);
+  await part('timing', alone.map(names), 1);
 } else if (named) {
   await part(quick ? 'quick files' : 'named files', named, concurrency);
 } else {
@@ -246,5 +292,5 @@ if (there) {
 closeSync(fd);
 release();
 const code = failures.length ? 1 : 0;
-console.log(summaryLines({ commit: at, counts, failures, flaky, slow, twice, note, log, code }).join('\n'));
+console.log((one ? fullLines : summaryLines)({ commit: at, counts, failures, flaky, slow, twice, note, log, code }).join('\n'));
 process.exitCode = code;
