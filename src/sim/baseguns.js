@@ -58,7 +58,7 @@ const OVERHEAD = Math.cos((70 * Math.PI) / 180);
 /** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it; `straight`: its shots would meet the tower if it stood between; `fire`: what its shots are worth, 1 unless given; `fliers`: a flier counts as this many times as far off: it keeps them off you before it helps with a dropship. The rest have no foe of their own. */
 export const GUNS = Object.freeze({
   flak: { air: true, ground: true, reach: 650, low: FLAK_GROUND.reach, airFirst: true, fire: 8, fliers: 0.35, up: OVERHEAD, straight: true },
-  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true, fire: 11 },
+  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true, fire: 17 },
   popup: { air: true, ground: true, reach: POPUP.reach, straight: true, fire: 12, fliers: 0.35 },
   mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near, fire: 6 },
   rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, fire: 20 },
