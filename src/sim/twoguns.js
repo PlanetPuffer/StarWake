@@ -11,8 +11,8 @@ import { MOUTH } from '../gen/shipkit/twoguns.js';
 export const TWO_GUNS = { // not frozen: tests/tools/storygifts.mjs tries other numbers
   every: 0.5,    // seconds between their shots, taken in turn
   reach: 450,    // the furthest they fire at anything
-  shot: 0.02,    // a shot's harm, as a share of what your main gun does in a second if every shot lands
-  blast: 0.2,    // …and a blast's
+  shot: 0.005,   // a shot's harm, as a share of what your main gun does in a second if every shot lands
+  blast: 0.045,  // …and a blast's
   marked: 3,     // seconds a hit marks what it hit
   wait: 4,       // seconds from one blast to the next at the least
   wide: 10,      // how far from its middle a blast reaches
@@ -45,7 +45,7 @@ const LATE = 0.13;                 // seconds it is late in a turn, a lean or a 
 const FAR = [0.5, 1.2, 1];         // …and the most that takes it off its place: out or in, up or down, along
 const WIDE = 0.42, TUCK = 0.26;    // a turn throws the outer gun this far out for each radian a second, and tucks the inner in so far…
 const WIDE_MOST = 0.8, TUCK_MOST = 0.28; // …and no more
-const BANK = 0.2, LEAN = 0.16;     // it banks into a turn, and follows a lean late
+const BANK = 0.15, LEAN = 0.16;     // it banks into a turn, and follows a lean late
 const SIDEWAYS = 1.05, INWARD = 0.34, UPWARD = 0.55; // how far its barrel may turn from straight ahead: out, in over your bow, and up or down…
 const LEADS = 0.15;                // …and only so far out with nobody to look at, following your stick into a turn
 const STEADY = 0.12;               // it fires only with its barrel this near its aim
@@ -156,7 +156,7 @@ export function createTwoGuns(sim, berth, io) {
         const outer = s * turn > 0, swing = outer ? Math.min(WIDE_MOST, WIDE * Math.abs(turn)) : -Math.min(TUCK_MOST, TUCK * Math.abs(turn));
         const lateX = soft((y * lean - z * turn) * LATE, FAR[0]), lateY = soft((z * nose - x * lean) * LATE - 0.5 * nose * free, FAR[1]), lateZ = soft((x * turn - y * nose) * LATE, FAR[2]);
         const inward = s * lateX < 0 ? 0.3 : 1; // (what would bring it in on your hull is let through less)
-        const aside = -s * g.yaw * (g.yaw * s < 0 ? 1.8 : -0.9); // turned aside, it moves out for its tail or its barrel, which come in
+        const aside = -s * g.yaw * (g.yaw * s < 0 ? 1.8 : -0.9) + 0.9 * Math.max(0, Math.abs(g.roll) - 0.25); // turned aside or rolled, it moves out for its tail, its barrel or its bow, which come in
         const at = sim.time + 40 * n, idle = free * (1 - shed);
         x += (s * (swing * wide + aside) + lateX * inward) * free + s * idle * (0.05 + 0.05 * Math.sin(0.71 * at));
         y += lateY * free + idle * (0.12 * Math.sin(0.93 * at) + 0.05 * Math.sin(2.3 * at));

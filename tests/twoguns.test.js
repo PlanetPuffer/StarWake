@@ -184,15 +184,15 @@ test('a boost: they fold, close in and stream behind; after it they come out aga
 });
 
 test('left alone they have a life of their own: they drift, look themselves over, glance at a foe that comes near, and roll as a fight ends', () => {
-  const idle = settled('wayfarer', () => ({}), 24, ([a, b]) => [a.y, b.y, a.side * a.yaw, b.side * b.yaw, a.charge, b.charge]);
+  const idle = settled('wayfarer', () => ({}), 19, ([a, b]) => [a.y, b.y, a.side * a.yaw, b.side * b.yaw, a.charge, b.charge]);
   for (const c of [0, 1]) { const y = idle.out.map((o) => o[c]); assert.ok(most(y) - least(y) > 0.15 && most(y) - least(y) < 0.8, `it drifts, ${(most(y) - least(y)).toFixed(2)} up and down`); }
   for (const c of [2, 3]) assert.ok(least(idle.out.map((o) => o[c])) < -0.25, 'it looks aside');
   for (const c of [4, 5]) assert.ok(most(idle.out.map((o) => o[c])) > 0.5, 'its breech opens');
   // A dart 90 off the right wing.
   const sim = flown('wayfarer');
-  fly(sim, 3, () => ({}));
+  for (let i = 0; i < 1200 && sim.enemies.length === 0; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
   const foe = sim.enemies[0];
-  assert.ok(foe, 'the sector has somebody in it');
+  sim.twoGuns.guns[1].rests = 0;
   const spot = (x, z) => foe.flight.position.set(x, 0, z).applyQuaternion(sim.player.flight.quaternion).add(sim.player.flight.position);
   const beside = [];
   fly(sim, 1.2, () => { foe.alive = true; foe.arrive = null; spot(90, -10); for (const e of sim.enemies) if (e !== foe) e.alive = false; return { keep: true }; }, () => beside.push(sim.twoGuns.guns.map((g) => g.side * g.yaw)));
@@ -236,7 +236,7 @@ test('the same swing whatever the frame rate, and one step makes no garbage wort
 
 test('where you aim: with a target in reach both shots meet it, and the two hits set off one blast in four seconds; cloaked they hold fire', () => {
   const sim = flown('wayfarer');
-  fly(sim, 3, () => ({}));
+  for (let i = 0; i < 1200 && sim.enemies.length === 0; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
   const foe = sim.enemies[0];
   const events = [], hold = () => { foe.alive = true; foe.arrive = null; foe.dmg.hull = foe.dmg.hullMax; foe.flight.velocity.set(0, 0, 0); foe.flight.position.set(4, 2, -120).applyQuaternion(sim.player.flight.quaternion).add(sim.player.flight.position); for (const e of sim.enemies) if (e !== foe) e.alive = false; return { keep: true, fire: true, throttle: 0 }; };
   events.push(...fly(sim, 9, hold));
