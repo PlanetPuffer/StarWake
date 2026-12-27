@@ -371,7 +371,7 @@ and ships destroy, the Beacon's among them, counts for the win and pays nothing,
 
 **If you are shot down, end the run or close the page while defending** *(Ruling, or dying would be a way to save the tower)*:
 with the tower under half its hull, it falls (§6). At half or more it stands, and what is left of the enemy fights on without you:
-§5 with `F` 2 for each dropship still loaded or to come, ⅔ for each vehicle alive and 2 for a cruiser still standing (its gun
+§5 with `F` shared evenly over its dropships, for each still loaded or to come, a third of that for each vehicle alive and 2 for a cruiser still standing (its gun
 fires on), never more than the whole attack skipped, added to what is broken already. `F` 0, only fliers left, breaks nothing
 more. The pause screen says `Leave now and the tower falls` as it does for a battle (`leavingLoses`).
 
@@ -401,7 +401,7 @@ built may hold alone; every smaller base still needs its pilot, and only what th
 *(Owner)* The base fights by itself; its tower cannot fall. Settled the moment another card is taken (`baseattack.js`
 `settleAlone`), from the attack's own fork, so the same run always gives the same result.
 
-- **Force** `F` is twice the dropships. **Guard** `G` is the sum of what stands: a small defence 1, a big one (missile and flak
+- **Force** `F` (`forceAt`) is 8, 12, 16 at sectors 5, 8, 12, 16 at most: twice the dropships there were before they came shielded and fewer. **Guard** `G` is the sum of what stands: a small defence 1, a big one (missile and flak
   batteries, rocket carrier, beam tower, dome) 2, each 1.25 and 1.5 times at levels II and III; a wall section 0.25 a level; a
   ship 1.5, by level too, but only the eight best; Beacon and Medical bay 1 a level, tower armour 2 and 3 at II and III. The
   Gunnery school makes the defences' sum 1.08, 1.16, 1.25 times as much.
@@ -808,17 +808,17 @@ Measured: `gpuframe` on High, everything built, eight fliers and three dropships
 
 Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicles.js`, `baseguns.js` and `groundcrew.js`.
 
-- **Bigger**: a dropship more at every sector, `min(8, 4 + ⌊(s − 4) / 2⌋)`: 4, 6, 8 at 5, 8, 12 (§4's split of "both" is one more too).
-  The first comes 20 s after you, a lot every 100 s, or 48 s after the last is gone. **Two that come together land on different grounds.**
+- **Bigger**: a dropship more at every sector, `min(8, 4 + ⌊(s − 4) / 2⌋)`: 4, 6, 8 at 5, 8, 12 (§4's split of "both" is one more too);
+  3, 5, 5 since `dropship-shields`. The first comes 20 s after you, a lot every 95 s (100 before), or 48 s after the last is gone. **Two that come together land on different grounds.**
 - **Raids on the base itself** (`RAIDS`): as many raids as there are lots of dropships, a group of fliers each (two from sector 7), one after another
   from the start and ahead of the groups that come for you, go for the tower, a gun and a building in turn. So at 12 the last lots come with none.
-  Each raid drops 12 shells between them (16 at 12) of 60, as a siege gun's: a shot, yours or point defence's, brings one down,
+  Each raid drops 12 shells between them of 60, as a siege gun's: a shot, yours or point defence's, brings one down,
   a dome stops it, smoke spoils its aim. Then they fight as the others do. One you hit turns on you for 4 s. They are what a fight costs whoever
   flies it: an average pilot shoots nearly every dropship down before it lands, so nothing a squad does ever reached him.
 - **Numbers**: a dropship 1.75 times an ordinary one's hull; vehicles 150, 110, 110, all growing at the raiders' own rate. A tank's shell 20, a siege
-  gun's 50 every 5 s. Fliers every 20 to 30 s, not 16 to 24. Smoke hides guns and buildings from vehicles too, never the tower.
+  gun's 50 every 5 s (0.6 of that since `dropship-shields`). Fliers every 20 to 30 s, not 16 to 24. Smoke hides guns and buildings from vehicles too, never the tower.
 - **Your guns lay on what you shoot.** They turn to a dropship or vehicle you have hit before one nearer, and for 8 s do 0.65 of their damage to it, 0.05
-  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
+  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`; @SP@ and @BF@ since `dropship-shields`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
   yet fall when nobody does. **Shown**: a broken ring in your side's colour round what they lay on, for as long as they do; the first time, the comms say
   `YOUR GUNS FIRE AT WHAT YOU HIT`.
 - **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, six
@@ -827,8 +827,8 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 - **Your repair rig mends the tower too** *(Ruling of the coordinating session: §2 said never)*: a repair gives it 8% of its hull over 5 s, hit or not,
   once it is under four fifths (`BASE_REPAIR`), and never past whole. The rig goes to the worst hurt thing, but to the tower first when that is under
   half. It works from the foot of the terraces, so only from the yard, and not from spot `i3`, whose way out between the houses is too narrow.
-- **Your siege mortar** aims where the most of a squad would be in its blast of 36, and does 0.3 of its damage to those you have not hit
-  (`SIEGE.share`; any other gun 0.05). With the tower between it lobs high over it: its shells used to burst on the spire.
+- **Your siege mortar** aims where the most of a squad would be in its blast of 36, and did 0.3 of its damage to those you have not hit (any other gun
+  0.05; since `dropship-shields` it is as any other gun). With the tower between it lobs high over it: its shells used to burst on the spire.
 - **A hit on the tower keeps its worth when whoever fired it has been shot down meanwhile.** Once the fight is won nothing of the base breaks.
 - **Defences changed**: your repair rig reaches 320, waits 1 s and mends twice as fast; your point defence fires every 1.2 s, not 0.35 (it stopped every
   shell); rocket carriers hit 1.4 times as hard.
@@ -1152,8 +1152,8 @@ The wall, the streets and the fight were read before the review's fixes; after t
 
 - **The yard steps at the gate**, so a visit shows what it mended; the sector you hold the base in counts as one. What a skipped attack
   breaks waits for the next. The cheapest goes first unless one is marked; a mark that cannot be mended yet waits. It mends armour too.
-- **The school** hurries a gun's mind and barrel; not the repair rig or the dome generator. It adds nothing against what you have not hit yourself
-  (`baseFire` over `haste`), so it makes your own fighting worth more, never the base's alone.
+- **The school** hurries a gun's mind and barrel; not the repair rig or the dome generator. It added nothing against what you had not hit yourself;
+  since `dropship-shields`, and the owner's word that everything built should hold by itself, it does.
 - **The Beacon's ships** are the base's own (`sim/baseships.js`), in no place of the wing, and pay nothing: 1, 2, 3 by level, not 2, 3, 4. A dropship
   takes of their fire what it takes of the base's guns': most once you have hit it, next to nothing till then.
 - **An enemy left alone at the tower** does it twice the harm it did (`ON_TOWER.alone` 3 to 6). At 3, with all the above, everything built destroyed 64% of

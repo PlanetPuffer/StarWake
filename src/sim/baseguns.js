@@ -22,11 +22,11 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
  * (their armour is made for it), so that only a base with everything built holds alone, about half the time without its ships (the owner's rule: the
  * design's §4, tests/basebandsweak.test.js); and this much for SPOTTED_FOR seconds after you hit it: they lay on what you shoot. A flier takes it whole.
  */
-export const BASE_FIRE = 0.012;
+export const BASE_FIRE = 0.04;
 export const SPOTTED_FIRE = 0.4;
 export const SPOTTED_FOR = 8;
-/** Of one hit by `gun` on `e`: a siege mortar's shell on what is on the ground does `SIEGE.share` whoever has hit them. */
-export const baseFire = (e, now, gun = null) => (isSpotted(e, now) ? SPOTTED_FIRE : gun?.role === 'mortar' && e.grounded ? SIEGE.share : BASE_FIRE);
+/** What a hit on `e` by one of your base's guns or ships is worth. */
+export const baseFire = (e, now) => (isSpotted(e, now) ? SPOTTED_FIRE : BASE_FIRE);
 const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by you: `spottedAt` undefined, and no time is near it)
 /** Whether your base's guns lay on `e` now, a dropship or a vehicle of the attack that you hit a moment ago: what the HUD marks. */
 export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(e, now);
@@ -41,8 +41,8 @@ const YOURS_FOR = 1;
 
 /** A field gun: one straight shot `every` so often (s) at what is on the ground. */
 export const FIELD_GUN = Object.freeze({ reach: 380, every: 3, damage: 32, speed: 420 });
-/** A siege mortar on your side lobs a shell `every` so often (s), which flies at `speed` over the ground, for `least` seconds at least, up over the straight line by `lob` for each second of it, or by `over` where the tower stands between. It is for a squad as it gathers, and reaches every landing ground from anywhere in the yard: it takes whom the most of theirs stand within its `blast` of, and does `share` of its damage to those you have not hit. */
-export const SIEGE = Object.freeze({ reach: 830, near: 60, every: 6, damage: 45, share: 0.08, blast: 36, speed: 150, least: 2, lob: 28, over: 300 });
+/** A siege mortar on your side lobs a shell `every` so often (s), which flies at `speed` over the ground, for `least` seconds at least, up over the straight line by `lob` for each second of it, or by `over` where the tower stands between. It is for a squad as it gathers, and reaches every landing ground from anywhere in the yard: it takes whom the most of theirs stand within its `blast` of. */
+export const SIEGE = Object.freeze({ reach: 830, near: 60, every: 6, damage: 45, blast: 36, speed: 150, least: 2, lob: 28, over: 300 });
 /** What is shelled asks for smoke for this long after a hit (s); its cloud's middle hangs this far over it. */
 const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.most;
 
