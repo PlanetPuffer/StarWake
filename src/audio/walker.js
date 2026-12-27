@@ -69,6 +69,40 @@ export const WALKER_SOUNDS = Object.freeze({
   walkerWheel: { bus: 'guns', takes: 0, dur: 0.14, gap: 0.05, play(k, t, out) {
     k.tone('thump', 240, 96, t, 0.12, 0.17, out, { slide: 0.05 });
     k.burst(t, 0.1, 0.11, 'bandpass', 2300, 900, out, { q: 0.9 }); } },
+  /** The gantry turns on you: its beam gun's carriage thrown over from one end of its rail to the other, and its motors' chord. */
+  walkerRails: { bus: 'warn', takes: 0, dur: 2.1, duck: 'warn', hold: 1, play(k, t, out) {
+    k.burst(t, 0.9, 0.12, 'bandpass', 380, 1300, out, { q: 5, a: 0.5 });
+    k.clang(150, t + 0.92, 0.5, 0.16, out);
+    k.tone('thump', 84, 34, t + 0.92, 0.4, 0.3, out, { slide: 0.16 });
+    for (const [f, v] of [[110, 0.09], [165, 0.07], [233, 0.05]]) k.buzz('sawtooth', f, f, 1.008, 0.6, t + 0.95, 1.1, v, out, { a: 0.08 }); } },
+  /** Its beam gun charging: a lamp a step along its rail, and a note under them that climbs until the beam. */
+  walkerCharges: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold: 0.8, play(k, t, out, seconds) {
+    k.buzz('sawtooth', 65, 262, 1.01, 0.8, t, seconds, 0.09, out, { a: seconds * 0.85 });
+    k.tone('sine', 520, 1560, t, seconds, 0.05, out, { a: seconds * 0.85 });
+    for (let i = 0; i < 6; i++) k.tone('triangle', 620 + 90 * i, 620 + 90 * i, t + (seconds * i) / 6, 0.09, 0.07, out); } },
+  /** The beam going across: a crack, and a tearing roar for as long as it burns. */
+  walkerSweeps: { bus: 'guns', takes: 0, dur: 1.7, play(k, t, out) {
+    k.tone('thump', 120, 30, t, 0.6, 0.45, out, { slide: 0.2 });
+    k.burst(t, 0.1, 0.34, 'bandpass', 2600, 900, out, { q: 0.7 });
+    k.buzz('sawtooth', 148, 82, 1.02, 0.9, t, 1.25, 0.2, out, { a: 0.03 });
+    k.burst(t + 0.02, 1.6, 0.2, 'bandpass', 1500, 380, out, { q: 0.7, a: 0.04 }); } },
+  /** The mouths of its belly lighting one after another over you, and what is behind them. */
+  walkerBelly: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold: 0.6, play(k, t, out, seconds) {
+    for (let i = 0; i < 9; i++) k.clang(250 + 24 * i, t + (seconds * 0.8 * i) / 9, 0.1, 0.06, out);
+    k.burst(t, seconds, 0.12, 'lowpass', 160, 900, out, { a: seconds * 0.85 }); } },
+  /** Its curtain: fire falling in a sheet, and beating on the ground. */
+  walkerPours: { bus: 'blasts', takes: 0, dur: 1.7, play(k, t, out) {
+    k.burst(t, 1.7, 0.3, 'lowpass', 1500, 260, out, { a: 0.08 });
+    k.burst(t + 0.05, 1.3, 0.12, 'bandpass', 2400, 1100, out, { q: 0.8, a: 0.1 });
+    for (let i = 0; i < 5; i++) k.tone('thump', 90, 42, t + 0.1 + i * 0.2, 0.24, 0.16, out, { slide: 0.1 }); } },
+  /** The doors of its rack up, and ten noses lit. */
+  walkerRacks: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold: 0.4, play(k, t, out, seconds) {
+    for (const at of [0, 0.14]) k.clang(300, t + at, 0.2, 0.09, out);
+    for (let i = 0; i < 5; i++) k.tone('square', 980, 980, t + seconds * (0.4 + 0.143 * i), 0.04, 0.03, out); } },
+  /** One rocket of the ten. */
+  walkerRocket: { bus: 'guns', takes: 0, dur: 0.5, gap: 0.04, play(k, t, out) {
+    k.tone('thump', 170, 70, t, 0.12, 0.14, out, { slide: 0.06 });
+    k.burst(t, 0.5, 0.13, 'bandpass', 1900, 700, out, { q: 0.9, a: 0.01 }); } },
   /** One of its guns shot out: its rounds going up on the pier under it. */
   walkerGunOut: { bus: 'blasts', takes: 0, dur: 0.92, play(k, t, out) {
     k.tone('thump', 120, 40, t, 0.4, 0.34, out, { slide: 0.16 });

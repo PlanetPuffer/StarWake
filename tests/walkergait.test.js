@@ -177,7 +177,7 @@ test('each side has a walker of its own, and each plan holds what the sim needs'
   assert.deepEqual(OWN_WALKER, { hegemony: 'siege', rogue: 'keep', compact: 'gantry' });
   for (const w of every) {
     const p = planWalker(w.id);
-    assert.equal(p.targets.length, w.legs.hips.length + 1 + (w.id === 'keep' ? 5 : 0));
+    assert.equal(p.targets.length, w.legs.hips.length + 1 + ({ keep: 5, gantry: 3 }[w.id] ?? 0));
     assert.equal(p.targets.at(-1).hull, 720);
     for (const t of p.targets) assert.equal(t.hull, ROLE_STATS[t.role].hull);
     assert.ok(p.solids.every((s) => makeSolid(s).extent > 0));

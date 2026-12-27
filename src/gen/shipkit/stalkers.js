@@ -206,13 +206,13 @@ const sized = (p) => p.map((v) => v * SIZE), light = trackerAt(LANCE.light, LANC
 /** Where a pack's throats are as it is swung down, and which way they burn. */
 const [sin, cos] = [Math.sin(PACK.down), Math.cos(PACK.down)], throats = PACK.throats.flatMap((q) => sides([PACK.at[0], PACK.at[1] + q * cos - PACK.long * sin, PACK.at[2] + q * sin + PACK.long * cos]));
 /**
- * Each navy's: its drawing, where its guns hinge and fire from, how high its middle stands (`foot`), and what the others have not: its `rig` (legs.js) and
+ * Each navy's: its drawing, where its guns hinge and fire from, how high its middle stands (`foot`), the radius its size goes by (`reach`), and what the others have not: its `rig` (legs.js) and
  * its `jets`, the mouths they burn from once swung down, each `r` round, their fire going out along `way`.
  */
 export const STALKERS = Object.freeze({
-  hegemony: { draw: breaker, turns: TURRET.foot[2], gun: TURRET.gun, muzzles: sides([TURRET.out, TURRET.gun[1], TURRET.tip]), light: trackerAt(TURRET.light, TURRET.lightSize), foot: 4.6, rig: BREAKER, jets: { at: throats, r: 0.34, way: [0, -sin, cos] } },
+  hegemony: { draw: breaker, turns: TURRET.foot[2], gun: TURRET.gun, muzzles: sides([TURRET.out, TURRET.gun[1], TURRET.tip]), light: trackerAt(TURRET.light, TURRET.lightSize), foot: 4.6, reach: 8.6, rig: BREAKER, jets: { at: throats, r: 0.34, way: [0, -sin, cos] } },
   compact: {
     draw: strider, plates: LANCE.coils, turns: LANCE.foot[2] * SIZE, gun: sized(LANCE.gun), muzzles: [sized([0, LANCE.gun[1], LANCE.tip])],
-    light: { at: sized(light.at), hinge: light.hinge * SIZE, muzzles: light.muzzles.map(sized) }, foot: 4.8, rig: STRIDER, jets: { at: sides(sized([POD.at[0], POD.at[1] - POD.mouth, POD.at[2]])), r: 0.9 * POD.r * SIZE, way: [0, -1, 0] },
+    light: { at: sized(light.at), hinge: light.hinge * SIZE, muzzles: light.muzzles.map(sized) }, foot: 4.8, reach: 8.6, rig: STRIDER, jets: { at: sides(sized([POD.at[0], POD.at[1] - POD.mouth, POD.at[2]])), r: 0.9 * POD.r * SIZE, way: [0, -1, 0] },
   },
 });

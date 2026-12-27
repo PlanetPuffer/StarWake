@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { LINE, LINES, SHADE_GLSL, SPAN, TILES, createGroundShade, openSky, shadedBy, slotOf } from '../src/render/groundshade.js';
 import { createShadowCasters, walkerLines } from '../src/render/shadowcasters.js';
-import { DRAWN } from '../src/gen/walkerpath.js';
 import { WALKERS } from '../src/gen/walkerplan.js';
 import { RELIEF } from '../src/render/relief.js';
 import { createSurfaceWorld } from '../src/render/surface.js';
@@ -257,10 +256,15 @@ test("a great walker's shadow is its body between its hips and two lines a leg",
 });
 
 test('every walker the game draws has its whole body in its shadow, a tower to its top and as it leans', () => {
-  for (const id of DRAWN) {
+  for (const id of Object.keys(WALKERS)) {
     const make = WALKERS[id], lines = new Float32Array(LINES * LINE), leant = 0.4, m = [Math.cos(leant), -Math.sin(leant), 0, Math.sin(leant), Math.cos(leant), 0, 0, 0, 1];
     const legs = make.legs.hips.map(([x, y, z], i) => ({ hip: [x, y + make.stand, z], knee: [x, 90, z], foot: [make.legs.feet[i][0], 0, make.legs.feet[i][1]] }));
     assert.ok(walkerLines({ plan: make, gait: { pos: [0, make.stand, 0], m, legs } }, lines) <= LINES);
+    if (make.long) {
+      const ends = [lines[3] - lines[0], lines[4] - lines[1], lines[5] - lines[2]], far = make.legs.hips.map((h) => Math.abs(h[0]));
+      assert.ok(Math.hypot(...ends) / 2 + lines[6] >= Math.max(...far) && Math.abs(ends[2]) < 1e-6, `${id}: its shadow is as long as its bridge`);
+      assert.ok(Math.abs(ends[1] / ends[0] - Math.tan(leant)) < 1e-5, `${id}: it leans as it does`);
+    }
     if (!make.crest) continue;
     const tip = Math.hypot(lines[3], lines[4] - make.stand) + lines[6];
     assert.ok(Math.abs(tip - make.crest) < 1e-3, `${id}: its shadow goes ${tip.toFixed(0)} up it, its crown ${make.crest}`);

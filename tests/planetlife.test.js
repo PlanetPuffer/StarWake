@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BIOMES } from '../src/gen/terrain.js';
+import { createRng } from '../src/core/rng.js';
 import { createSim } from '../src/sim/world.js';
 import { checkModel } from '../scripts/studio/check.js';
 import { CONVOYS, convoyKind } from '../src/gen/convoys.js';
@@ -16,6 +17,7 @@ import { GROUND_LIFE, groundLife } from '../src/render/planetlife/groundlife.js'
 import { HERDS } from '../src/render/planetlife/herds.js';
 import { createPlanetLife } from '../src/render/planetlife/index.js';
 import { REST, surveyLand } from '../src/render/planetlife/land.js';
+import { createHerd } from '../src/render/planetlife/roam.js';
 import { createWater } from '../src/render/water.js';
 import { inRun } from './simkit.js';
 import { kept } from './lifekit.js';
@@ -71,6 +73,18 @@ for (const biome of GRAZED) {
     assert.ok(seen > 5000, `${biome}: herds were met (${seen})`);
   });
 }
+
+/** Pairs of `beasts` with less than `share` of a body between their middles. */
+const inside = (beasts, share) => beasts.flatMap((p, i) => beasts.slice(0, i).filter((q) => Math.hypot(p.x - q.x, p.z - q.z) < share * Math.min(p.long, q.long))).length;
+
+test('a herd whose middle lies at the tip of its ground is made with every beast on a place of its own', () => {
+  for (const biome of GRAZED.filter((b) => !HERDS[b].gap)) for (let seed = 1; seed <= 24; seed++) {
+    const roomAt = (x, z) => Math.max(0, Math.min(z + 2, (z < 14 ? 9 : 44) - Math.abs(x), 60 - z)), openAt = (x, z) => roomAt(x, z) > 0; // a neck, open ground beyond it, nothing behind
+    const { beasts } = createHerd({ mid: { x: 0, y: 0, z: 0 }, openAt, roomAt }, HERDS[biome], createRng(seed));
+    assert.ok(beasts.every((b) => openAt(b.x, b.z)), `${biome} ${seed}: on open ground`);
+    assert.equal(inside(beasts, 0.6), 0, `${biome} ${seed}: in one another with ground to spare`);
+  }
+});
 
 test('a herd is drawn standing on the ground as it is drawn, and runs from you', () => {
   const sim = landed('rocky', 7919), { herds, fly, root } = alive(sim), herd = herds()[0], { mid } = herd.land, before = herd.beasts.map((b) => ({ x: b.x, z: b.z }));

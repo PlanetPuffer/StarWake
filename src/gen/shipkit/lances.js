@@ -2,10 +2,10 @@
 // long low blade of a hull held off the ground between two outrigger blades, swept fins, and weapons of two split rails with
 // the charge running between them. Numbers are game units; its belly is about 1 off the ground.
 import { TAU } from './groundparts.js';
-import { bench, ease, lifts, posed, tracker, trackerAt, yaws } from './vehicleparts.js';
+import { ease, lifts, posed, tracker, trackerAt, yaws } from './vehicleparts.js';
 
 const RIGGER = 4.3; // its outriggers' middle, off its own
-/** The hull all three have, forward of `back`: the blade, its outriggers, fins and engines. */
+/** Their light hull, which any of the mounts below stands on, forward of `back`: the blade, its outriggers, fins and engines. */
 function body(b, back = 7) {
   const { bl, vent, row, hull, wing, fin, plate, drum, hose, box, rod } = b, X = RIGGER;
   const h = hull([[-9.6, 0.06, 0.08, 0.12, 0, 1.75], [-7.2, 0.75, 0.4, 0.42, 0, 1.85], [-3, 1.75, 0.8, 0.75, 0, 2.0], [2, 2.15, 1.0, 0.85, 0, 2.1], [back - 1.6, 1.75, 0.9, 0.7, 0, 2.2], [back, 0.9, 0.5, 0.45, 0, 2.35]],
@@ -38,9 +38,8 @@ const rail = ({ hull }, x, y, m, z, w, h) => hull([[m, 0.05, 0.1, 0.16, x + w * 
   { section: 'fold', both: true, cuts: [m + 2.2], paint: (q) => (q < m + 2.2 ? 'accent' : 'body'), ends: ['metal', 'dark'] });
 
 const TANK = { foot: [0, 3.4, 1.4], gun: [0, 4.1, -1.6], tip: -13.2, light: [0, 5.5, 2.2], lightSize: 1.25 };
-function tank(k) {
-  const b = bench(k), { hull, bl, box, move, plate, fin, drum, vent, row, barrel, detail } = b, y = 4.0;
-  body(b);
+function tank(b) {
+  const { hull, bl, box, move, plate, fin, drum, vent, row, barrel, detail } = b, y = 4.0;
   drum([0, 0], [[2.9, 2.0, 2.0, 'dark'], [3.42, 1.9, 1.9, 'metal'], [3.46, 1.7, 1.7, 'lamp'], [3.52, 1.7, 1.7, 'lamp'], [3.52, 0.001, 0.001, 'soot']], { seg: 18, both: false, stand: [0, 1.4] });
   move(TANK.foot, yaws(0), () => {
     const h = hull([[-3.6, 0.9, 0.25, 0.35, 0, y], [-1.2, 2.6, 1.05, 0.5, 0, y], [2.6, 3.5, 1.35, 0.5, 0, y + 0.05], [5.0, 2.4, 0.85, 0.35, 0, y + 0.2], [6.2, 0.8, 0.3, 0.15, 0, y + 0.4]], { section: 'fold', smooth: true, steps: 3, ends: ['dark', 'dark'] });
@@ -64,9 +63,8 @@ function tank(k) {
 }
 
 const SIEGE = { hinge: [0, 4.0, 4.6], lift: 0.62, out: 6.2, tip: -10.6, coils: 8 };
-function siegegun(k) {
-  const b = bench(k), { bl, box, move, rod, load, hull, vent, wing, hose, detail, drum, fin, row } = b, [, y, z] = SIEGE.hinge;
-  body(b, 7.6);
+function siegegun(b) {
+  const { bl, box, move, rod, load, hull, vent, wing, hose, detail, drum, fin, row } = b, [, y, z] = SIEGE.hinge;
   box([0.6, 2.0, 2.6], [1.35, 3.4, 4.6], { cut: 0.2, nose: [0.9, 0.5] }); rod([1.6, y, z], [1.98, y, z], 0.62, { both: true, seg: 10, paint: 'accent' }); vent([1.0, 0.4], [1.66, 3.0, 4.5], { rot: [0, -Math.PI / 2, 0], slats: 2 });
   // Four sickles, swung down off the outriggers into the ground.
   for (const [q, f] of [[-3.8, -1], [4.0, 1]]) move([4.7, 2.0, q], posed((turn, _, s) => { turn[2] = 2.0 * (1 - ease(s.act, 0, 0.4)); }), () => {
@@ -98,9 +96,8 @@ function siegegun(k) {
 const FLAK = { gun: [0, 5.1, 1.6], lean: 0.34, barrels: 5 };
 /** Barrel `i` of a wing of five, spread like a hand: where it leaves the wing (`x, y`), its breech `back`, and how far out and down it runs a unit. */
 const finger = (i) => { const t = i / (FLAK.barrels - 1), u = 0.6 + t * 3.4; return { x: 1.7 + u * Math.cos(FLAK.lean), y: 5.25 + u * Math.sin(FLAK.lean), back: -0.5 + t * 1.7, out: 0.06 * i, up: 0.025 * i }; };
-function flaktank(k) {
-  const b = bench(k), { bl, box, move, rod, drum, barrel, hull, plate, row, sheet, stick, turned } = b, y = 5.0, [, , Z] = FLAK.gun, lean = { both: true, rot: [0, 0, FLAK.lean], pivot: [1.7, y + 0.25, 0] };
-  body(b);
+function flaktank(b) {
+  const { bl, box, move, rod, drum, barrel, hull, plate, row, sheet, stick, turned } = b, y = 5.0, [, , Z] = FLAK.gun, lean = { both: true, rot: [0, 0, FLAK.lean], pivot: [1.7, y + 0.25, 0] };
   drum([0, 0], [[2.8, 2.9, 2.9, 'dark'], [3.2, 2.8, 2.8, 'metal'], [3.22, 1.6, 1.6, 'soot'], [3.22, 0.001, 0.001, 'soot']], { seg: 20, both: false, stand: [0, Z] });
   move([0, 3.2, Z], yaws(0), () => {
     // Its shells stand in a wheel round the foot of the turret, and turn into the guns.
@@ -132,9 +129,12 @@ function flaktank(k) {
   });
 }
 
-/** Each kind's drawing, and where its guns hinge and fire from (vehicles.js). */
+/** Their hulls and the mounts on them, as breakers.js has the Hegemony's. */
 export const LANCES = Object.freeze({
-  tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
-  siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip - SIEGE.out, plates: SIEGE.coils },
-  flaktank: { draw: flaktank, abreast: 2, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: Array.from({ length: FLAK.barrels }, (_, i) => finger(i)).flatMap((f) => [1, -1].map((s) => [s * (f.x + 5.4 * f.out), f.y + 5.4 * f.up, f.back - 5.4])) },
+  hulls: { light: { draw: body, foot: 3.0, reach: 8.6 } },
+  mounts: {
+    tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
+    siegegun: { back: 7.6, draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip - SIEGE.out, plates: SIEGE.coils },
+    flaktank: { draw: flaktank, abreast: 2, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: Array.from({ length: FLAK.barrels }, (_, i) => finger(i)).flatMap((f) => [1, -1].map((s) => [s * (f.x + 5.4 * f.out), f.y + 5.4 * f.up, f.back - 5.4])) },
+  },
 });
