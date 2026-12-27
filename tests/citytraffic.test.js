@@ -29,7 +29,10 @@ const high = (sim, skip = 0) => sim.traffic.craft.filter((c) => c.kind === 'car'
 /** A bolt put just before craft `c`, on its way through it. */
 function bolt(sim, c, { damage = 10, owner = 'player' } = {}) {
   const p = place(sim, c), dir = new Vector3(0, -1, 0);
-  return sim.projectiles.spawn({ pos: new Vector3(p.x, p.y + 12, p.z), vel: dir.multiplyScalar(600), damage, owner, life: 1, radius: 0.3, source: owner === 'player' ? sim.player.id : -1 });
+  sim.projectiles.spawn({ pos: new Vector3(p.x, p.y + 12, p.z), vel: dir.multiplyScalar(600), damage, owner, life: 1, radius: 0.3, source: owner === 'player' ? sim.player.id : -1 });
+  let last = null;
+  sim.projectiles.forEachActive((b) => { if (!last || b.serial > 0) last = b; });
+  return last;
 }
 const told = (events, what) => events.filter((e) => e.type === 'traffic' && e.what === what);
 
@@ -52,17 +55,20 @@ test('your bolt breaks a car and goes on; a hauler falls; a liner takes many and
   assert.equal(told(events, 'break').length, 1);
   assert.equal(told(events, 'break')[0].index, car.index);
   assert.ok(b.active, 'the bolt was spent on a car');
-  assert.ok(car.gone < Infinity && car.fall === null);
+  assert.ok(car.gone < Infinity && car.fall.lasts > 0);
   const hauler = pick(sim, 'hauler');
   bolt(sim, hauler, { damage: 20 });
-  assert.equal(told(steps(sim, 3), 'down')[0].index, hauler.index);
+  assert.equal(told(steps(sim, 3), 'break')[0].index, hauler.index);
   assert.ok(hauler.fall.lasts > 0);
   const liner = pick(sim, 'liner'), first = bolt(sim, liner, { damage: 50 });
   assert.equal(told(steps(sim, 4), 'hit').length, 1);
   assert.ok(!first.active, 'it went on through a liner that still flies');
-  assert.ok(liner.smokes && liner.gone === Infinity);
+  assert.ok(sim.traffic.smoking.includes(liner) && liner.gone === Infinity);
   for (let i = 0; i < 2; i++) { bolt(sim, liner, { damage: 50 }); steps(sim, 4); }
   assert.ok(liner.gone < Infinity && liner.fall.halves.length === 2);
+  const after = steps(sim, 60 * 12).filter((e) => e.index === liner.index);
+  assert.deepEqual(after.filter((e) => e.type === 'traffic').map((e) => e.what), ['split', 'land', 'land']);
+  assert.equal(sim.traffic.falling.length + sim.traffic.smoking.length, 0);
 });
 
 test('what falls comes down on the ground or on something solid, and through nothing on its way', () => {
@@ -84,12 +90,12 @@ test('what falls comes down on the ground or on something solid, and through not
 });
 
 test('a missile with nothing to fly at goes off in the lane and takes what is by it; one after an enemy goes on through a car; a beam and a blast break it too', () => {
-  const sim = quiet(), send = (c, target) => { const p = place(sim, c); return sim.ordnance.spawn({ kind: 'missile', pos: new Vector3(p.x, p.y + 10, p.z), vel: new Vector3(0, -200, 0), damage: 40, life: 3, turnRate: 0, target, owner: 'player', source: sim.player.id }); };
-  const car = pick(sim, 'car'), o = send(car, null), ev = steps(sim, 8);
+  const sim = quiet(), send = (c) => { const p = place(sim, c); return sim.ordnance.spawn({ kind: 'missile', pos: new Vector3(p.x, p.y + 10, p.z), vel: new Vector3(0, -200, 0), damage: 40, life: 3, turnRate: 0, target: null, owner: 'player', source: sim.player.id }); };
+  const car = pick(sim, 'car'), o = send(car), ev = steps(sim, 8);
   assert.ok(!o.active && car.gone < Infinity && ev.some((e) => e.type === 'ordnanceHit'));
-  const next = high(sim, 1), aim = { alive: true, flight: { position: new Vector3(0, -5000, 0), velocity: new Vector3() } }, on = send(next, aim);
-  steps(sim, 5);
-  assert.ok(on.active && next.gone < Infinity, 'a missile on its way to an enemy was spent on a car');
+  const next = high(sim, 1), at = place(sim, next);
+  const spent = sim.traffic.takeShot({ prev: new Vector3(at.x, at.y + 9, at.z), pos: new Vector3(at.x, at.y - 9, at.z), damage: 40, owner: 'player', target: sim.player });
+  assert.ok(spent === null && next.gone < Infinity, 'a missile on its way to an enemy was spent on a car');
   const far = pick(sim, 'hauler'), p = place(sim, far), left = sim.traffic.craft.filter((c) => c.gone < Infinity).length;
   sim.traffic.blast(p, 30, 60, 'player');
   assert.ok(far.gone < Infinity);

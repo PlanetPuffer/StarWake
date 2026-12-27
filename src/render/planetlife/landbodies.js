@@ -10,7 +10,7 @@ export const FOOTING = 4, MILL = Object.freeze({ hub: 10.5, sail: 5.2, out: 3.3,
 const ROOF = 0xffffff, LOOK = { rocky: { wall: 0xb4a68c, trim: 0xe6dfcc, foot: 0x7c766c, wood: 0x6a5240, sail: 0xf2ead6 }, ice: { wall: 0x7a5e4a, trim: 0xd4c2a6, foot: 0xe4eef6, wood: 0x5c4636, sail: 0xe6eef4 }, desert: { wall: 0xc49468, trim: 0xead6b4, foot: 0xae8058, wood: 0x74543c, sail: 0xf4ead4 } };
 const CLOTH = 0x2f8f9c, lit = { back: 0xfff6dc, move: () => LAMP };
 
-const PLACE = /* glsl */ `mat3 turn = standing(); vLamp = limb.w; vec3 local = position, way = normal;
+export const PLACE = /* glsl */ `mat3 turn = standing(); vLamp = limb.w; vec3 local = position, way = normal;
   if (limb.z > 3.5) local.x += limb.y * 0.8 * sin(uLifeTime * 3.0 - limb.y * 6.0);
   else if (limb.z > 2.5) local.x += limb.y * 0.05 * sin(aWay.w - position.z * 5.0);
   else if (limb.z > 1.5) { float a = uLifeTime * 0.55 + aHow.w, c = cos(a), s = sin(a); mat2 spun = mat2(c, s, -s, c); vec2 hub = vec2(0.0, ${MILL.hub.toFixed(1)}); local.xy = spun * (local.xy - hub) + hub; way.xy = spun * way.xy; }

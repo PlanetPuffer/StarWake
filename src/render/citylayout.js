@@ -45,7 +45,7 @@ function planLights(sim, plan, keeps, r) {
     }
   }
   if (sim.landmark) {
-    const [x, y, z, radius] = sim.landmark.spheres.map((s) => [...at(s.pos), s.radius]).reduce((a, b) => (b[1] + b[3] > a[1] + a[3] ? b : a));
+    const [x, y, z, radius] = sim.landmark.spheres.map((s) => [...(Array.isArray(s.pos) ? s.pos : [s.pos.x, s.pos.y, s.pos.z]), s.radius]).reduce((a, b) => (b[1] + b[3] > a[1] + a[3] ? b : a));
     add('strobe', x, y + radius + 1, z);
   }
   for (const line of sim.rails?.lines ?? []) {

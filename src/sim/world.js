@@ -12239,7 +12239,7 @@ export function createSim({
     detonateRammers();
     if (sim.domes.length) stepDomes(dt); // before the push off them: one back this step stands round no one of yours
     if (player.alive && !player.landing) collideTerrain(player, dt);
-    if (player.alive && !arriving(player)) sim.traffic?.step(player);
+    sim.traffic?.step(player.alive && !player.landing && !arriving(player) ? player : null);
     stepContact();
     stepRam();
     if (terrain && cloud === null) stepLowFlight(dt); // (no ground to fly low over)

@@ -47,9 +47,7 @@ export function lavaBeast() {
 }
 
 const HULL = 0xd8dcd6, KEEL = 0x5e7078, TRIM = 0x2f8f9c, PANE = 0xfff6dc, CARGO = [0x4c8f8a, 0xd8cfae, 0x5f7f9c, 0xf0eee4, 0x7c8f5c, 0x9a94b4];
-/** Half its length and width, its height over its middle and depth under it, as it is drawn. */
-export const LINER = Object.freeze({ long: 31, wide: 9.5, up: 8.5, down: 6 }), AIRSHIP = Object.freeze({ long: 17, wide: 6.6, up: 7, down: 8 });
-/** A freight liner: a round-nosed hull with its cargo stacked on deck, a glazed bridge forward, two big quiet engines on short arms, a tail with its line's colour. */
+/** A freight liner (its size: LINER, gen/citytraffic.js): a round-nosed hull with its cargo stacked on deck, a glazed bridge forward, two big quiet engines on short arms, a tail with its line's colour. */
 export function liner() {
   const b = body(), z = [-29, -26, -18, 8, 20, 27, 30, 31], r = [[2.2, 1.6], [3.8, 2.8], [4.9, 3.6], [4.9, 3.6], [4.7, 3.5], [3.9, 3], [2.6, 2], [0.9, 0.7]];
   b.tube(z.map((v, i) => [0, [0.8, 0.4, 0, 0, 0, -0.3, -0.8, -1][i], v]), r, { sides: 14, back: HULL, belly: KEEL });
@@ -71,7 +69,7 @@ export function liner() {
   b.box([0, 7.6, -28], [8.4, 0.4, 2.2], { back: HULL, belly: KEEL });
   return b.finish();
 }
-/** An airship for the view: a ribbed envelope in its owner's colour, a long glazed cabin under it, four round fins, two fans and ribbons behind. */
+/** An airship for the view (AIRSHIP): a ribbed envelope in its owner's colour, a long glazed cabin under it, four round fins, two fans and ribbons behind. */
 export function airship() {
   const b = body(), z = [-17, -15.4, -12, -7, 0, 7, 12, 15.4, 17], r = [0.3, 1.7, 3.5, 5, 5.6, 5.2, 4, 2.1, 0.3];
   b.tube(z.map((v) => [0, 1.4, v]), r, { sides: 16, back: 0xffffff, belly: 0xf2efe6, move: (p) => [Math.abs(p.z) < 12.5 ? 1 : 0, 0, 0, 0] });

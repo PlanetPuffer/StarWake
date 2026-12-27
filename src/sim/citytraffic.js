@@ -9,9 +9,9 @@
 // The plan is made the first time anyone asks, always from the city as it was built.
 import { along, lengthOf, planTraffic, shuttleAt, smooth, trafficGround, VARIANT } from '../gen/citytraffic.js';
 
-/** What each kind takes: `hp`; where it is met, `[how far ahead of its middle, radius]` each; what flying into it costs you; and, for what does not go to pieces at once, how fast it falls. */
+/** What each kind takes: `hp`; where it is met, `[how far ahead of its middle, radius]` each; what flying into it costs you; how fast what is left of it falls; and whether that breaks in two on its way down. */
 export const CRAFT_KINDS = Object.freeze({
-  car: { hp: 1, met: [[0, 3.2]], ram: 4 },
+  car: { hp: 1, met: [[0, 3.2]], ram: 4, falls: 26 },
   hauler: { hp: 14, met: [[0, 3.8]], ram: 7, falls: 22 },
   shuttle: { hp: 60, met: [[-3.5, 5], [3.5, 4.5]], ram: 14, falls: 17 },
   liner: { hp: 150, met: [[-23, 7], [-11.5, 7.5], [0, 7.5], [11.5, 7.5], [23, 6]], ram: 22, falls: 13, halves: true },
@@ -20,6 +20,7 @@ export const CRAFT_KINDS = Object.freeze({
 export const PAYS = Object.freeze({ each: 10, first: 12 }); // points, for your first few alone
 export const MISSILE_SPLASH = 18; // what a missile that goes off on a craft takes with it
 const SMOKES = 0.7;               // a big one trails smoke from this share of its hull on
+const SPLITS = 0.62;              // …and breaks in two this far through its fall
 
 /** How the others take fright: how long it takes them to swing out, how long they stay out and how long they take to come back; from how far; how far along, up and across they go at most. The shader flies the same (citylife.js). */
 export const SHY = Object.freeze({ out: 0.6, hold: 3, back: 3.5, reach: 75, ahead: 24, behind: 16, up: 7, across: 3 });
@@ -35,7 +36,8 @@ export const shyness = (t) => (t <= 0 ? 0 : smooth(0, SHY.out, t) * (1 - smooth(
 
 /**
  * The traffic of `sim`'s city. `emit`: the sim's events; `ram(amount, dir)`: your ship's hurt by what it flew into, `dir` toward it.
- * It tells what happens as `traffic` events: `what` is 'break' (gone to pieces), 'down' (it falls: see the craft's `fall`) or 'hit'.
+ * It tells what happens as `traffic` events: `what` is 'hit', 'break' (it is done for, and falls: see the craft's `fall`), 'split' (a big one, in two half way
+ * down) or 'land' (what fell is down).
  */
 export function createCityTraffic(sim, { emit, ram }) {
   const ground = trafficGround(sim), { terrain } = sim;
@@ -72,11 +74,11 @@ export function createCityTraffic(sim, { emit, ram }) {
         })));
       }
       const w = wayOf.get(key), { hp } = CRAFT_KINDS[kind];
-      const one = { ...c, index, kind, round, shuttle, long, way: w, hp, gone: Infinity, fall: null, smokes: false, shy: { from: NEVER, along: 0, up: 0, across: 0 }, slip: { from: NEVER, was: 0, to: 0 } };
+      const one = { ...c, index, kind, round, shuttle, long, way: w, hp, gone: Infinity, fall: null, shy: { from: NEVER, along: 0, up: 0, across: 0 }, slip: { from: NEVER, was: 0, to: 0 } };
       w.craft.push(one);
       return one;
     });
-    return { lanes, shuttles, rounds, craft: all, cells, low, high };
+    return { lanes, shuttles, rounds, small: all.slice(0, small.length), craft: all, cells, low, high };
   }
   const made = () => (planned ??= plan());
 
@@ -195,21 +197,31 @@ export function createCityTraffic(sim, { emit, ram }) {
     });
   }
 
-  const changed = [];
+  const changed = [], falling = [], smoking = [];
+  /** What is falling comes down, or breaks in two on its way. */
+  function land() {
+    for (let i = falling.length - 1; i >= 0; i--) {
+      const { craft, fall } = falling[i];
+      if (sim.time < fall.from + fall.lasts) continue;
+      falling.splice(i, 1);
+      if (fall.halves) for (const half of fall.halves) falling.push({ craft, fall: half });
+      emit({ type: 'traffic', what: fall.halves ? 'split' : 'land', index: craft.index, kind: craft.kind, pos: fall.halves ? fallen(fall, fall.from + fall.lasts, { x: 0, y: 0, z: 0 }) : { ...fall.at }, vel: null, points: 0 });
+    }
+  }
   /** `c` is lost to `by`: to pieces, or down. */
   function lose(c, by) {
     whereIs(c, sim.time, _p);
     const kind = CRAFT_KINDS[c.kind], pos = { x: _p.x, y: _p.y, z: _p.z }, speed = c.round ? c.round.speed : c.shuttle ? 30 : c.speed;
     const vel = { x: _p.ax * speed, y: _p.ay * speed, z: _p.az * speed };
     c.gone = sim.time;
-    if (kind.falls) {
-      c.fall = fallFrom(pos, vel, kind.falls);
-      if (kind.halves) { // it breaks in two half way down, and its halves come down apart
-        const at = sim.time + 0.62 * c.fall.lasts, p = fallen(c.fall, at, { x: 0, y: 0, z: 0 }), vy = -kind.falls * (at - sim.time);
-        c.fall.lasts = at - sim.time;
-        c.fall.halves = [1, -1].map((s) => fallFrom(p, { x: vel.x + _p.ax * 7 * s, y: vy, z: vel.z + _p.az * 7 * s }, kind.falls, at));
-      }
+    if (smoking.includes(c)) smoking.splice(smoking.indexOf(c), 1);
+    c.fall = fallFrom(pos, vel, kind.falls);
+    if (kind.halves) { // it breaks in two on its way, and its halves come down apart
+      const at = sim.time + SPLITS * c.fall.lasts, p = fallen(c.fall, at, { x: 0, y: 0, z: 0 }), vy = -kind.falls * (at - sim.time);
+      c.fall.lasts = at - sim.time;
+      c.fall.halves = [1, -1].map((s) => fallFrom(p, { x: vel.x + _p.ax * 7 * s, y: vy, z: vel.z + _p.az * 7 * s }, kind.falls, at));
     }
+    falling.push({ craft: c, fall: c.fall });
     changed.push(c.index);
     let points = 0;
     if (by === 'player' && paid < PAYS.first) {
@@ -217,7 +229,7 @@ export function createCityTraffic(sim, { emit, ram }) {
       points = PAYS.each;
       sim.score += points;
     }
-    emit({ type: 'traffic', what: kind.falls ? 'down' : 'break', index: c.index, kind: c.kind, pos, vel, points });
+    emit({ type: 'traffic', what: 'break', index: c.index, kind: c.kind, pos, vel, points });
     closeUp(c);
     frighten(pos);
   }
@@ -228,9 +240,7 @@ export function createCityTraffic(sim, { emit, ram }) {
       lose(c, by);
       return false;
     }
-    const smoked = c.smokes;
-    c.smokes = c.hp <= SMOKES * CRAFT_KINDS[c.kind].hp;
-    if (c.smokes !== smoked) changed.push(c.index);
+    if (c.hp <= SMOKES * CRAFT_KINDS[c.kind].hp && !smoking.includes(c)) smoking.push(c);
     emit({ type: 'traffic', what: 'hit', index: c.index, kind: c.kind, pos: { x: at.x, y: at.y, z: at.z }, vel: null, points: 0 });
     return true;
   }
@@ -255,6 +265,8 @@ export function createCityTraffic(sim, { emit, ram }) {
     get craft() { return made().craft; },
     /** The craft something has happened to, by `index`, one after another as it did: a drawing keeps its place in it. */
     changed,
+    /** What is on its way down now, `{ craft, fall }` each, and the big ones that trail smoke, still flying. */
+    falling, smoking,
     whereIs, fallFrom,
     /** Bolt `b`'s step, as far as `limit` of it: it breaks what it can and goes on. Returns whether it stopped on one that still stands. */
     takeBolt(b, limit) {
@@ -283,8 +295,10 @@ export function createCityTraffic(sim, { emit, ram }) {
     },
     /** A blast at `at`, falling off as it does for a ship. */
     blast,
-    /** Your ship's step: what you fly into breaks and hurts you, and what you are about to swerves. */
+    /** A step: what falls lands; with your ship among the traffic (`player`, or null), what it flies into breaks and hurts it, and what it is about to swerves. */
     step(player) {
+      if (falling.length) land();
+      if (!player) return;
       const { position: p, velocity: v } = player.flight, own = player.radius * 0.8;
       eachNear(p.x, p.y, p.z, p.x, p.y, p.z, DODGE.reach, (c) => {
         whereIs(c, sim.time, _p);
