@@ -15,6 +15,14 @@ export const SEED = 7, SECTOR = 9;
 const SPACE = (environment, seconds, then = '') => `
   if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)} })) throw new Error('no sector');
   sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
+/** Page code: navy's cruiser `design` here for `till` (seconds, and what may end them), the ships of a last wave called about it. */
+const NAVY_WAVE = (design, side, till) => `${SPACE('belt', 1)} {
+    const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCruiser('${design}', new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
+    const on = (seconds, ended = () => false) => { for (let i = 0; i < seconds * 10 && !ended(); i++) sw.advance(0.1); };
+    on(${till});
+    for (const [role, n, ...p] of [['gunboat', 3, -120, 60, -40], ['frigate', 2, -140, 20, 80], ['strafer', 4, -160, -40, 60], ['dart', 6, -200, 40, 0]]) s.spawnGroup(role, at(...p), n, undefined, undefined, { side: '${side}' });
+    sw.advance(0.5);
+    ${FACE('at(-420, 60, -60)', 'at(0, 0, 0)')} }`;
 /** Page code: inside a solar flare as it burns, looking along it from off its middle, the dearest place to see it from; or the same view of the same moment without it. */
 const FLARE = (there) => {
   const look = FACE('mid.clone().add(new V(0, 60, 0))', 'mid.clone().addScaledVector(e.dir, 300).add(new V(60, 60, 40))');
@@ -511,6 +519,8 @@ export const SCENES = {
     const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCrescent(new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
     sw.advance(14); s.spawnGroup('gunboat', at(-120, 60, -40), 3, undefined, undefined, { side: 'hegemony' }); s.spawnGroup('strafer', at(-160, -40, 60), 4, undefined, undefined, { side: 'hegemony' });
     ${FACE('at(-420, 60, -60)', 'at(0, 0, 0)')} }`,
+  vigilwave: NAVY_WAVE('vigil', 'compact', '14'), // a navy's cruiser with a full last wave about it, side on from 420: the Vigil's six lamps lit on its ships…
+  bombardwave: NAVY_WAVE('bombard', 'hegemony', '30, () => c.volley && c.volley.t > 5'), // …and the Bombard, its breech open and its lane lying still past you
   crescentcharge: `${SPACE('belt', 1)} { // …and in mid-charge, both its beams meeting, from abeam of them (a build without the charge draws it going round)
     const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCrescent(new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
     s.invincible = true; sw.advance(8); const ahead = at(-600, 30, -60); if (c.charge) { c.thorns.next = c.pack.next = Infinity; c.charge.next = 0; }
