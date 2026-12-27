@@ -241,6 +241,12 @@ const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: 
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('dart', p.clone().add({ x: 40, y: 60, z: 0 }), undefined, 5, { side: k.ship.side });
       s.spawnEnemy('dropship', p.add({ x: -60, y: 20, z: 0 }), undefined, 5, { side: k.ship.side });
       ${FACE(eye, at)} }`;
+/** Page code: the first dropship of an attack on a full base from near by, just before it sets down. */
+const COMES_DOWN = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
+    { const s = sw.sim, f = s.player.flight, [k] = [0].map(() => { for (let t = 0; t < 300 && !(s.baseFight.landings[0]?.phase === 'glide' && s.baseFight.landings[0].t > 18); t++) { f.position.set(0, 700, 0); f.velocity.set(0, 0, 0); sw.advance(0.25); } return s.baseFight.landings[0]; });
+      if (!k?.ship.alive) throw new Error('no dropship');
+      const p = k.ship.flight.position;
+      ${FACE('{ x: p.x + 80, y: p.y + 25, z: p.z + 80 }', '{ x: p.x, y: p.y, z: p.z }')} }`;
 /** Page code: the story's first beacon and its dead gate ahead, `fired` with its column filling the picture and the far ones answering, or dark. */
 const BEACON = (fired) => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'beacon', wing: 0 } })) throw new Error('no sector');
     { const s = sw.sim, m = s.mission, p = m.place.foot, d = m.route.dir, t = s.freighters[0], quiet = () => { for (const e of s.enemies) if (!e.mount) e.alive = false; t.dmg.hull = t.dmg.hullMax; };
@@ -256,6 +262,12 @@ const WOUND = (whole) => `if (!sw.jumpToSector(6, { planet: false, twist: null, 
       if (${whole} && !m.won) throw new Error('the wound is not shut');
       for (const e of s.enemies) if (!e.mount) e.alive = false;
       ${FACE('h.position.clone().addScaledVector(out, 170).add(new V(0, 40, 0))', 'h.position')} }`;
+/** Page code: the standoff from its gap, both ships close to firing and a strike in (`fires`: both firing). */
+const STANDOFF = (fires) => `if (!sw.jumpToSector(6, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'standoff', wing: 0 } })) throw new Error('no sector');
+    { const s = sw.sim, [a, b] = s.capitals, V = a.flight.position.constructor, mid = a.flight.position.clone().add(b.flight.position).multiplyScalar(0.5), out = b.flight.position.clone().sub(a.flight.position).setY(0).normalize().cross(new V(0, 1, 0));
+      s.invincible = true; sw.advance(20); a.anger = b.anger = 0.95;
+      if (${fires}) { b.struck({ owner: 'enemy', side: 'rogue', damage: 1e6 }); ${FACE('mid.clone().addScaledVector(out, 480).add(new V(0, 40, 0))', 'mid')}; sw.advance(2.6); if (!b.volley) throw new Error('nothing fired'); }
+      ${FACE('mid.clone().addScaledVector(out, 480).add(new V(0, 40, 0))', 'mid')} }`;
 /** Page code: a wreck field, the wreck drones fitted, beside a wreck with its crew at your hull. */
 const MENDERS = `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: ${seedFor('wrecks', 4242)}, mix: { kind: 'solo', wing: 0 }, voyage: { ...sw.run.voyage, heard: 8, done: 2, relic: 'wreckdrones' } })) throw new Error('no sector');
     { const s = sw.sim, f = s.player.flight, [ball] = s.derelictHulks[0].spheres, at = ball.pos.clone().add({ x: 0, y: ball.radius + 45, z: 30 });
@@ -293,6 +305,8 @@ export const SCENES = {
   beacondark: BEACON(false), // the same before it is lit
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
+  standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them
+  standofffires: STANDOFF(true),
   gate: GATE(), // an ordinary sector's gate open and lit, filling the picture
   menders: MENDERS, // a wreck close by, its drones at your hull
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
@@ -437,10 +451,10 @@ export const SCENES = {
     }
     sw.advance(0.2);
   }`),
-  acid: SPACE('belt', 6, `{ // a leviathan close ahead, its wake and two spits' worth of acid between you and round you
+  acid: SPACE('belt', 6, `{ // an Ovarch ahead, and two walls' worth of its acid between you and round you
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, fwd = new V(0, 0, -1).applyQuaternion(f.quaternion);
     s.invincible = true;
-    s.spawnBoss(f.position.clone().addScaledVector(fwd, 160), 'leviathan');
+    s.spawnBoss(f.position.clone().addScaledVector(fwd, 360), 'ovarch');
     sw.advance(4);
     const ahead = new V(0, 0, -1).applyQuaternion(f.quaternion);
     for (let k = 0; k < 24; k++) s.cloud.lay(f.position.clone().addScaledVector(ahead, 14 + 6 * k).add(new V(12 * Math.sin(k * 2), 8 * Math.cos(k * 3), 0)), 18);
@@ -453,7 +467,7 @@ export const SCENES = {
   boost: SPACE('belt', 1, `{ const s = sw.sim, f = s.player.flight; f.throttle = 1; for (let k = 0; k < 60; k++) { f.boost = s.playerParams.boostMax; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); sw.advance(1 / 60); } if (!f.boosting) throw new Error('not boosting'); }`), // the Wayfarer's flame at its longest, the widest of any
   ovarch: BOSS('ovarch', 290),
   ironmaw: BOSS('ironmaw', 260),
-  leviathan: BOSS('leviathan', 130),
+  devilfish: BOSS('devilfish', 330),
   maelstrom: BOSS('maelstrom', 420),
   maelstromnear: BOSS('maelstrom', 170), // close by: its hull and ball at their largest on screen
   maelstrombeams: `${BOSS('maelstrom', 420)} { // a volley of its last stage's burning, twelve beams or more
@@ -684,6 +698,7 @@ export const SCENES = {
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
   ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }'], ['basestalker', '{ x: w.x + 45, y: w.y + 25, z: w.z + 45 }', 'w']].map(([name, eye, at]) => [name, ATTACKED(eye, at)])), // attacked with everything built, all of it firing; and a stalker from near by
+  basedropship: COMES_DOWN,
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 

@@ -443,6 +443,6 @@ test('a siege mortar shells a squad where the most of it stands, and hurts all o
   const held = [lone, ...squad.map((ship) => ({ ship, at: ship.flight.position.clone() }))];
   run(sim, held, 14);
   const lost = squad.map((e) => 1e6 - e.dmg.hull);
-  assert.ok(lost.every((l) => l > SIEGE.damage * SIEGE.share), `each of the squad: ${lost.map(Math.round)}`);
+  assert.ok(lost.every((l) => l > SIEGE.damage * BASE_FIRE), `each of the squad: ${lost.map(Math.round)}`);
   assert.equal(lone.ship.dmg.hull, 1e6);
 });

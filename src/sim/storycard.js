@@ -18,16 +18,16 @@ const leastMissed = (c) => (c.capital || c.battle ? 4 : c.planet ? 3 : isObjecti
 
 /**
  * Sector `k`'s route `cards` for `run`, one of them the story's while a chapter waits for its sector (`voyage`: the story as
- * the sector just flown left it, `out` chapters in the game): on every second draw from that chapter's first, never the only card. Its space is
+ * the sector just flown left it, `out` chapters in the game, `mates` of the squadron fit to fly): on every second draw from that chapter's first, never the only card. Its space is
  * nobody's. Which card is picked on a stream of its own, so nothing else drawn shifts.
  */
-export function offerStory(cards, { run, k, voyage, out = CHAPTERS_OUT }) {
+export function offerStory(cards, { run, k, voyage, mates = 0, out = CHAPTERS_OUT }) {
   const card = CARDS[(chapterDue(voyage, out) ?? 0) - 1];
   if (!card || k < card.from || (k - card.from) % 2 !== 0 || cards.length < 2) return cards;
   const least = Math.min(...cards.map(leastMissed));
   const taken = createRng(hashSeed(run.seed, card.stream, k, run.route.join('.'))).pick(cards.filter((c) => leastMissed(c) === least));
-  const mates = card.squad ? (run.war?.squadron ?? []).filter((m) => !run.war.met?.[m.id]?.downed).length : 0;
+  const wing = Math.min(card.squad ?? 0, mates);
   return cards.map((c) => (c !== taken ? c : {
-    ...c, mix: mates ? Object.freeze({ ...card.mix, wing: Math.min(card.squad, mates) }) : card.mix, territory: fillTerritory('open', run.side), planet: false, biome: null, spaceWaves: null, boss: null, twist: null, capital: null, battle: null,
+    ...c, mix: wing ? Object.freeze({ ...card.mix, wing }) : card.mix, territory: fillTerritory('open', run.side), planet: false, biome: null, spaceWaves: null, boss: null, twist: null, capital: null, battle: null,
   }));
 }

@@ -70,11 +70,14 @@ import { soundFor } from '../sim/organfront.js';
 import { inBubble } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { arriving } from '../sim/hyperspace.js';
-import { lunging } from '../sim/lunge.js';
 import { stationHealth } from '../sim/defend.js';
+import { SHIPS as STANDOFF_SHIPS, WARNS } from '../sim/standoff.js';
 import { woundClosed } from '../sim/wound.js';
 import { scoreText, signedText } from './figures.js';
 
+const yours = (doing) => Boolean(doing) && !doing.who.wing;
+/** Whether a Devilfish (its mind `ai`) is at you: its attack from its sign on, the last shots of one, its ring of fire, its hold. */
+const rayAtYou = ({ act, over, noose, caught }) => (act?.mode !== 'set' && yours(act)) || yours(over) || yours(noose) || yours(caught);
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
  * tractor, lunging, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
@@ -85,7 +88,8 @@ export function dangerous(e) {
   const { mode } = e.ai;
   return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance')) || menaces(e)
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
-    || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && (mode === 'charge' || lunging(e.ai)) && !mateOf(e, 'strike')) || (e.role === 'veilwing' && mode !== 'glide')
+    || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'veilwing' && mode !== 'glide')
+    || (e.role === 'devilfish' && rayAtYou(e.ai))
     || (e.role === 'barbshell' && mode === 'tell') || (e.role === 'husk' && !e.claim.hauled);
 }
 
@@ -481,7 +485,7 @@ function voiceNode(line) {
     el('span', 'voice-text', node, line.text);
     return node;
   }
-  node.className = `voice ${line.foe ? 'foe' : 'friend'}${line.echo ? ' echo' : ''}`;
+  node.className = `voice ${line.officer ? 'officer' : line.foe ? 'foe' : 'friend'}${line.echo ? ' echo' : ''}`;
   node.style.setProperty('--mark', line.css);
   el('span', 'voice-mark', node, `${SHAPE_GLYPHS[line.shape]} `);
   el('span', 'voice-name', node, line.name);
@@ -831,6 +835,10 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       if (m.done) return `${m.won ? 'COURIER DOWN' : 'COURIER ESCAPED'} · CLEAR THE ESCORT`;
       return `INTERCEPT · ${clock(m.left)}${m.charging ? ' · CHARGING ITS JUMP' : ''} · COURIER ${Math.round(100 * healthOf(sim.courier))}%`;
     }
+    case 'standoff': {
+      const m = sim.mission;
+      return m.won ? 'THEY STAND DOWN' : m.done ? 'THE PEACE IS LOST · GET CLEAR' : `STANDOFF · ${clock(m.left)} · KEEP THE ROGUES OFF`;
+    }
     case 'gate': return sim.gate?.breakOff ? 'LEAVE BY THE BREAK OFF HOLE' : sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
     case 'descend': return `DESCEND · ${homeGround(sim.territory, sim.ship.side) ? 'DEFEND THE NESTS' : 'DESTROY THE GROUND TARGETS'}`;
     case 'surface': {
@@ -1043,7 +1051,7 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
 /**
  * The boss health bar while a boss lives, or an intercept's courier (else null): its name, its hull and shield as shares of their maximums,
  * whether a guard (see stages.js) still armours it, whether heavy fire has hardened
- * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), whether it is a leviathan in its frenzy, the hull shares its bar is marked at, where its phases
+ * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), the hull shares its bar is marked at, where its phases
  * change, and while it is split into its ships (see shatter.js) the share of its fuse left (null while it is whole, or once
  * it can never be again). A boss in several bodies reads hardened or sealed only when every live one is (each says so
  * for itself on the bracket).
@@ -1052,15 +1060,15 @@ export function bossBar(sim) {
   const b = sim.boss, c = sim.courier;
   if (sim.baseFight && sim.baseFight.over !== 'won') { // your base's tower
     const n = sim.baseFight.ships.ships.length; // the base's own ships are one count here, and no rows of yours
-    return { name: `CAIRN TOWER${n > 0 ? ` · ${n} ${n === 1 ? 'SHIP' : 'SHIPS'}` : ''}`, ours: true, hull: sim.baseFight.towerShare(), shield: 0, armored: false, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [0.5], fuse: null };
+    return { name: `CAIRN TOWER${n > 0 ? ` · ${n} ${n === 1 ? 'SHIP' : 'SHIPS'}` : ''}`, ours: true, hull: sim.baseFight.towerShare(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [0.5], fuse: null };
   }
   if (!b?.alive && c?.alive) { // an intercept's courier (see intercept.js) is marked in the boss's place
     const d = c.dmg;
-    return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [], fuse: null };
+    return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [], fuse: null };
   }
   const { walker } = sim;
   if (!b?.alive && walker?.mode === 'fight') { // a great walker, while it is on you: what is left to get through, marked where its core opens
-    return { name: walker.plan.name.toUpperCase(), hull: walker.left(), shield: 0, armored: false, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [walker.opensAt], fuse: null };
+    return { name: walker.plan.name.toUpperCase(), hull: walker.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [walker.opensAt], fuse: null };
   }
   if (!b?.alive) return null;
   const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;
@@ -1071,17 +1079,16 @@ export function bossBar(sim) {
     armored: isGuarded(b) && !(b.role === 'stormfort' && inBubble(b, sim.player.flight.position)), // under its bubble all your fire lands
     hardened: bodies ? bodies.every((x) => x.dmg.staying?.hard) : d.staying.hard, // in bodies, they are all there is to hit
     sealed: bodies ? Math.min(...bodies.map((x) => x.dmg.staying?.seal ?? 0)) : d.staying.seal,
-    frenzied: b.role === 'leviathan' && b.ai.frenzied,
     veiled: goneDark(b),
     marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
     fuse: Number.isFinite(b.split?.timer) ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
   };
 }
 
-/** What a boss's bar (`bar`, from bossBar) says after its name: ARMORED, FRENZIED (a leviathan with no nodes left), and HARDENED or, over it, SEALED and its whole seconds left; '' for none. */
+/** What a boss's bar (`bar`, from bossBar) says after its name: ARMORED, and HARDENED or, over it, SEALED and its whole seconds left; '' for none. */
 export function bossTags(bar) {
   const braced = bar.sealed > 0 ? `SEALED ${Math.ceil(bar.sealed)}` : bar.hardened ? 'HARDENED' : '';
-  return [bar.armored ? 'ARMORED' : '', bar.frenzied ? 'FRENZIED' : '', braced].filter(Boolean).join(' · ');
+  return [bar.armored ? 'ARMORED' : '', braced].filter(Boolean).join(' · ');
 }
 
 /**
@@ -1334,6 +1341,7 @@ export function createHud(root) {
   const gateLabel = svg('text', {}, gateMark);
   // The bay you are heading for on your side's capital (see bayLine): a bracket on its mouth, red when too fast.
   const bayMark = svg('rect', { class: 'bay-mark', x: -14, y: -14, width: 28, height: 28 }, overlay);
+  const angryArrows = STANDOFF_SHIPS.map(() => svg('polygon', { class: 'arrow arrow-angry', points: '0,-11 8,8 0,4 -8,8' }, overlay)); // the standoff's ships, close to firing
   const gateArrow = svg('polygon', { class: 'arrow arrow-gate', points: '0,-11 8,8 0,4 -8,8' }, overlay);
   const planetMark = svg('g', { class: 'planet-mark' }, overlay);
   svg('circle', { r: 12 }, planetMark);
@@ -2043,6 +2051,20 @@ export function createHud(root) {
       }
       for (let i = shown; i < arrows.length; i++) arrows[i].style.display = 'none';
       for (let i = scanned; i < scanMarks.length; i++) scanMarks[i].style.display = 'none';
+
+      // A warship of the standoff's close to firing (see sim/standoff.js) and out of sight: an arrow at the edge.
+      angryArrows.forEach((arrow, i) => {
+        const cap = sim.mission?.kind === 'standoff' && !sim.mission.won && p.alive ? sim.capitals[i] : null;
+        let at = null, far = Infinity; // the nearest of its hot guns, with none of them in view
+        if (cap?.anger >= WARNS[1]) for (const { flight } of cap.marks) {
+          const s = projectToScreen(flight.position, camera, width, height), d = flight.position.distanceToSquared(p.flight.position);
+          if (onScreen(s, width, height)) { at = null; break; }
+          if (d < far) [at, far] = [s, d];
+        }
+        const on = at !== null;
+        arrow.style.display = on ? '' : 'none';
+        if (on) edgeArrow(arrow, at, cx, cy);
+      });
 
       // The open gate: a marker with its distance while it is in view, an edge arrow while it is not.
       const gateOn = sim.gate !== null && p.alive; // a warp hole open in a fight too

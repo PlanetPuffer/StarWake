@@ -7,7 +7,7 @@ import { statsFor } from '../src/sim/arsenal.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { CLOUD_DPS, EVENT_TYPES } from '../src/sim/world.js';
-import { WAKE_PUFF } from '../src/sim/cloud.js';
+import { LOB_PUFF } from '../src/sim/cloud.js';
 import { sideQuarry } from '../src/sim/ai.js';
 import { createAbility } from '../src/sim/abilities.js';
 import { multiplier } from '../src/sim/matchups.js';
@@ -145,7 +145,7 @@ test("a shed's fresh skin takes no drain while it runs: an acid cloud eats at yo
   d.shield = d.shieldMax = 0;
   d.flesh = d.fleshMax = 0;
   const inCloud = () => {
-    sim.cloud.lay(sim.player.flight.position.clone(), WAKE_PUFF);
+    sim.cloud.lay(sim.player.flight.position.clone(), LOB_PUFF);
     return controls(sim);
   };
   run(sim, 3 * DT, press(sim, 1));

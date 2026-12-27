@@ -61,7 +61,7 @@ export const LIGHTER = Object.freeze({
 });
 
 /** The first of sectors 1, 4, 8 and 12 each boss can come at (see run.js BOSS_FROM), but the Organ's own first: where it is measured, and at 12. */
-export const SURVEY_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 4, arsenal: 4, stormfort: 4, maelstrom: 8, ghost: 8, ovarch: 8, prism: 8, ironmaw: 8, droneswarm: 8, organ: 6 });
+export const SURVEY_FROM = Object.freeze({ carrier: 1, dreadnought: 1, devilfish: 4, arsenal: 4, stormfort: 4, maelstrom: 8, ghost: 8, ovarch: 8, prism: 8, ironmaw: 8, droneswarm: 8, organ: 6 });
 
 /** Every order of shooting down the ships of `roles`. */
 export const killOrders = (roles) => (roles.length < 2 ? [[...roles]] : roles.flatMap((r) => killOrders(roles.filter((x) => x !== r)).map((rest) => [r, ...rest])));
@@ -141,7 +141,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   /** How squarely `part` looks at `from`: the cosine of the line to it off its outward way. */
   const facing = (part, from) => _to.copy(from).sub(part.flight.position).normalize().dot(part.mount.up);
 
-  /** Whether to fly round the hull to where `part` faces it: one slow to turn, facing away (a leviathan brings its own round). */
+  /** Whether to fly round the hull to where `part` faces it: one slow to turn, facing away (a Devilfish brings its own round). */
   const turnedAway = (boss, part, f, coming) => part !== boss && part.mount?.up && !part.mount.free && ai.ROLE_STATS[boss.role].flight.yawRate < SLOW_TURN
     && facing(part, f.position) < (coming ? FACED_OWN[boss.role] ?? FACED : FACING_OWN[boss.role] ?? FACING);
 
