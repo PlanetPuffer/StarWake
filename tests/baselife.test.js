@@ -38,7 +38,7 @@ const LOAD = /^(freight|ammunition|parts|people)$/, inAir = (name) => !/^cart/.t
 const aloft = ({ here, goes }, k) => here(k) && goes(k);
 const domesOn = (...ids) => ({ ...BASE_STATES.full, spots: { ...Object.fromEntries(Object.entries(BASE_STATES.full.spots).filter(([, s]) => s.id !== 'generator')), ...Object.fromEntries(ids.map((id) => [id, { id: 'generator', level: 1 }])) } });
 /** `full` with all its places taken by `kinds` in turn, its Hangar (on l5) broken, and the ship `mends` of them mended. */
-const parkedBy = (kinds, mends) => ({ ...BASE_STATES.full, ships: BASE_STATES.full.ships.map((_, i) => ({ ship: kinds[i % kinds.length], level: 3, ...(i === mends && { broken: true, mending: true }) })), lots: { ...BASE_STATES.full.lots, l5: { ...BASE_STATES.full.lots.l5, broken: true } } });
+const parkedBy = (kinds, mends) => ({ ...BASE_STATES.full, ships: BASE_STATES.full.ships.map((s, i) => ({ ...s, ship: kinds[i % kinds.length], level: 3, ...(i === mends && { broken: true, mending: true }) })), lots: { ...BASE_STATES.full.lots, l5: { ...BASE_STATES.full.lots.l5, broken: true } } });
 /** Bases at peace, and `full` with its domes on other spots, which cover other places to land. */
 const PEACE = [...Object.entries(BASE_STATES).filter(([, s]) => !s.fight), ...[['i1', 'i2'], ['i3'], ['i4', 'i7'], ['i5', 'i6'], ['i6', 'i8']].map((ids) => [`domes on ${ids}`, domesOn(...ids)]),
   ['long and broad ships', parkedBy(['mattock', 'switchblade', 'ironclad'])], ['one mended by the crew', parkedBy(['switchblade', 'ironclad', 'mattock'], 5)]];
@@ -278,6 +278,9 @@ test('the glows are drawn by night only; none in a fight, and on Low nothing is 
   assert.deepEqual(drawn({ ...BASE_STATES.full, fight: true }, 'high', 1), []);
   drawn(BASE_STATES.broken, 'high', 0);
   assert.notEqual(movers.geometry, geometry, 'not made again though it was broken');
+  const { geometry: small } = movers;
+  drawn({ ...BASE_STATES.broken, store: [{ id: 'flak', level: 3 }] }, 'high', 0);
+  assert.notEqual(movers.geometry, small, 'not made again though the store, and so the town, has grown');
   life.rest();
 });
 

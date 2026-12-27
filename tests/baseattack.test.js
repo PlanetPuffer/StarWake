@@ -3,15 +3,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { ATTACK_FROM, drawBroken, drops, drawKind, guardOf, knownOf, seenSooner, settleAlone } from '../src/sim/baseattack.js';
-import { QUIET, breakAt, brokenIn, fall, keysOf, mergeBase, newBase, placeOf, thingAt, tryAct } from '../src/sim/base.js';
+import { ATTACK_FROM, drawBroken, drops, drawKind, forceAt, guardOf, knownOf, seenSooner, settleAlone, worthTaking } from '../src/sim/baseattack.js';
+import { DEFENCES, QUIET, breakAt, brokenIn, fall, fixAll, keysOf, mergeBase, newBase, onDuty, placeOf, thingAt, tryAct } from '../src/sim/base.js';
 import { STAND_HULL, standsOf } from '../src/sim/basestands.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, createRun, endRun, heldToTell, isOrdinary, leavingLoses, mergeSummary, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
-import { baseWith } from './basefightkit.js';
+import { baseSim, baseWith } from './basefightkit.js';
 import { BASES, LENGTHS, PILOTS, pace, skippedAt, withYard, worthOf } from './basepacekit.js';
 
 const NAVY = { compact: 'hegemony', hegemony: 'compact', bloom: 'compact', null: 'hegemony' };
@@ -332,11 +332,11 @@ test('with a yard or without, going and winning leaves you better off than skipp
   }
 });
 
-test('the defending ships guard it: the best eight that are whole, by level; they break three times as readily, and never more than half of what does', () => {
-  const ship = (level, broken) => ({ ship: 'wayfarer', level, ...(broken && { broken: true }) }), at = (ships) => guardOf({ ...newBase(), ships }) - guardOf(newBase());
+test('the defending ships guard it: the first eight on duty, those who would fly first, by level; they break three times as readily, and never more than half of what does', () => {
+  const ship = (level, broken) => ({ ship: 'wayfarer', level, ...(broken && { broken: true }) }), hangar = { id: 'hangar', level: 3 }, at = (ships) => guardOf({ ...newBase(), lots: { l4: hangar }, ships }) - guardOf(newBase());
   assert.deepEqual([at([ship(1)]), at([ship(2), ship(3)]), at([ship(3, true)])], [1.5, 1.5 * 1.25 + 1.5 * 1.5, 0]);
-  assert.equal(at([...Array(8).fill(ship(1)), ...Array(8).fill(ship(3))]), 8 * 1.5 * 1.5, 'no more than fly at once, the best of them');
-  const base = { ...baseWith({}), lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'power', level: 1 }, l3: { id: 'radar', level: 1 } }, ships: Array.from({ length: 16 }, (_, i) => ship(i < 8 ? 3 : 1)) };
+  assert.equal(at([...Array(8).fill(ship(1)), ...Array(8).fill(ship(3))]), 8 * 1.5, 'no more than fly at once, the first of the line');
+  const base = { ...baseWith({}), lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'power', level: 1 }, l3: { id: 'radar', level: 1 }, l4: hangar }, ships: Array.from({ length: 16 }, (_, i) => ship(i < 8 ? 3 : 1)) };
   let ships = 0, all = 0;
   for (let seed = 1; seed <= 200; seed++) {
     const keys = drawBroken(base, 4, createRng(seed)), hit = keys.filter((k) => placeOf(k) === 'ship');
@@ -345,4 +345,41 @@ test('the defending ships guard it: the best eight that are whole, by level; the
     all += keys.length;
   }
   assert.ok(ships > 0.35 * all, `${ships} of ${all}`);
+});
+
+test('an attack never reaches the store nor the reserve, and what comes goes by neither; but owning them brings one', () => {
+  const stored = Array.from({ length: 12 }, (_, i) => ({ id: Object.keys(DEFENCES)[i], level: 3 }));
+  const four = { ...USUAL, ships: Array.from({ length: 4 }, (_, i) => ({ ship: 'wayfarer', level: 1, look: i })) }; // …which the Hangar has places for
+  const rich = { ...four, ships: [...four.ships, ...Array.from({ length: 5 }, (_, i) => ({ ship: 'ironclad', level: 3, look: 4 + i }))], store: stored }, duty = onDuty(rich);
+  assert.equal(duty.length, 4);
+  assert.equal(guardOf(rich), guardOf(four));
+  for (let seed = 1; seed <= 400; seed++) {
+    const { base } = settleAlone(rich, { by: 'compact', force: 16, seed });
+    assert.deepEqual(base.store, stored);
+    assert.ok(base.ships.every((s, i) => !s.broken || duty.includes(`ship${i}`)), `seed ${seed}`);
+  }
+  for (let seed = 0; seed < 20; seed++) {
+    const [a, b] = [rich, four].map((base) => atWarp(on(at(4 + (seed % 8), { seed, base })), over()).attack);
+    assert.ok(a);
+    assert.deepEqual(a, b, 'card for card');
+  }
+  assert.ok(worthTaking({ ...newBase(), spots: {}, store: [{ id: 'flak', level: 1 }] }), 'an empty base with a store is still attacked');
+});
+
+test('on a base with everything built, taking the guns down before a skipped attack costs more to mend than leaving them', () => {
+  const cost = (base) => { let all = 0; for (let seed = 1; seed <= 400; seed++) all += fixAll(settleAlone(base, { by: 'compact', force: forceAt(12), seed }).base).cost; return all / 400; };
+  const away = { ...BASES.full, spots: {}, store: Object.values(BASES.full.spots) };
+  assert.ok(cost(away) > 1.5 * cost(BASES.full), `${cost(away)} and ${cost(BASES.full)}`);
+});
+
+test('a fight left with those on duty shot down breaks none in reserve, who never flew: neither as the tower falls nor by what is left of the attack', () => {
+  const base = { ...baseWith({}), lots: { l1: { id: 'hangar', level: 1 } }, ships: Array.from({ length: 10 }, (_, look) => ({ ship: 'wayfarer', level: 1, look })) };
+  for (const share of [0.2, 0.9]) for (let seed = 1; seed <= 12; seed++) {
+    const sim = baseSim({ seed, sector: 12, base }), { dmg } = sim.baseFight.stands.tower;
+    sim.baseFight.broken.push('ship0', 'ship1', 'ship2', ...(share < 0.5 ? ['ship3'] : []));
+    dmg.hull = dmg.hullMax * share;
+    const end = sim.baseFight.settle();
+    assert.equal(end.fell, share < 0.5);
+    assert.ok(end.base.ships.slice(4).every((s) => !s.broken), `seed ${seed}, tower at ${share}: ${end.base.ships.map((s) => s.broken ?? '-')}`);
+  }
 });

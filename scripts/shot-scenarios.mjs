@@ -5356,7 +5356,7 @@ export const SCENARIOS = {
       const states = [['ships0', 'None'], ['ships8', 'Eight'], ['full', 'Sixteen']];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
-        own(`{ lots: { l5: { id: 'hangar', level: 2 } }, ships: [{ ship: 'wayfarer', level: 1 }, { ship: 'interceptor', level: 2 }, { ship: 'gunship', level: 1, broken: true }] }`),
+        own(`{ lots: { l5: { id: 'hangar', level: 2 } }, ships: [{ ship: 'wayfarer', level: 1, look: 0 }, { ship: 'interceptor', level: 2, look: 1 }, { ship: 'gunship', level: 1, look: 2, broken: true }] }`),
         hidden(true), ...states.flatMap(([state, n]) => seen(state, 'wide', `${n}, from off the cliff`)), ...states.flatMap(([state, n]) => seen(state, 'pads', `${n}, by the strip`)),
         ...seen('full', 'halls', "The other eight, in the Hangar's halls"), ...seen('shipsburnt', 'pads', 'Broken ones, till they are fixed'),
         hidden(false), { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: 'map', say: 'The build map' },
@@ -5542,6 +5542,25 @@ export const SCENARIOS = {
         { call: `(() => { const p = starwake.progress.base; p.spots.i6.broken = true; p.walls[2].broken = true; p.spots.w2.broken = true; return 'ok'; })()` },
         spot('l1'), spot('i6'), { shot: 'broken' }, tap('.bm-panel .bm-do[data-do*="salvage"]'), { shot: 'salvage' },
         { click: '.dock-view' }, { wait: 5000 }, { shot: 'city' },
+      ];
+    },
+  },
+  'cairn-store': {
+    describe: "the hangar's Cairn tab with things in the store: the store with nothing picked, one of its things and where it may go, a free spot of the wall and a taken one inside, and the ships' line with one of its ships",
+    steps: ({ side }) => {
+      const tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const base = {
+        lots: { l1: { id: 'homes', level: 1 }, l3: { id: 'hangar', level: 1 }, l5: { id: 'power', level: 1 } }, walls: { 1: { level: 2 }, 2: { level: 1 }, 3: { level: 1 } },
+        spots: { s1: { id: 'flak', level: 2, free: true }, s3: { id: 'flak', level: 1, free: true }, i2: { id: 'mortar', level: 2 }, i4: { id: 'battery', level: 1 }, w1: { id: 'fieldgun', level: 1 }, o1: { id: 'popup', level: 1 }, o4: { id: 'rocketcarrier', level: 1 } },
+        store: [{ id: 'fieldgun', level: 2 }, { id: 'fieldgun', level: 2 }, { id: 'beamtower', level: 1 }, { id: 'flak', level: 1, broken: true }, { id: 'popup', level: 3 }],
+        ships: ['interceptor', 'gunship', 'wayfarer', 'nightjar', 'mattock', 'gunship'].map((ship, look) => ({ ship, level: 1 + (look % 3), look, ...(look === 1 && { broken: true }) })),
+      };
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        { call: `(() => { const p = starwake.progress; p.credits = 6000; Object.assign(p.base, ${JSON.stringify(base)}); return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: '1-store' },
+        tap('.bm-go[data-go="store0"]'), { shot: '2-thing' }, tap('.bm-panel .bm-do[data-do*="place"]'), { shot: '3-where' }, tap('.bm-at[data-at="i2"]'), { shot: '4-changed' },
+        tap('.bm-at[data-at="w2"]'), { shot: '5-wall-spot' }, tap('.bm-at[data-at="ship"]'), { shot: '6-ships' }, tap('.bm-go[data-go="ship2"]'), { shot: '7-ship' },
       ];
     },
   },

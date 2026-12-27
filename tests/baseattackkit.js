@@ -36,7 +36,7 @@ export function fullAttack({ baseSim, baseWith, DT, controls, SPOTS }, seed) {
  * the first squads come ashore and through the wall, then the base's guns turn to whom he hits.
  */
 export const TRACED = Object.freeze({
-  seconds: 200, fights: 75, attacks: [['compact', 'hegemony'], ['hegemony', 'compact']].flatMap(([side, by]) => [5, 8, 12].map((sector) => Object.freeze({ side, by, sector }))),
+  seconds: 200, fights: 100, attacks: [['compact', 'hegemony'], ['hegemony', 'compact']].flatMap(([side, by]) => [5, 8, 12].map((sector) => Object.freeze({ side, by, sector }))),
 });
 /**
  * One of those by its `seed`, the average hands at the stick (`sim.benchPilot`): on the base a pilot usually has four sectors before, two ships at
@@ -47,7 +47,7 @@ export function tracedAttack({ baseSim, usualAt, HANDS, defender, mergeLoadout, 
   const hands = HANDS.average, { level } = hands, base = usualAt(sector - 4), id = 'wayfarer', start = startingProgress(seed);
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [id]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(id).map((t) => [t, level])) } } }, id);
   const loadout = mergeLoadout({ primary: { id: 'pulse', level }, secondaries: [{ id: 'seeker', level }], shield: { id: 'standard', level }, modules: [] });
-  const sim = baseSim({ seed, sector, side, by, ship, loadout, base: { ...base, ships: base.ships?.length ? base.ships : [{ ship: 'wayfarer', level: 1 }, { ship: 'interceptor', level: 1 }] } });
+  const sim = baseSim({ seed, sector, side, by, ship, loadout, base: { ...base, ships: base.ships?.length ? base.ships : [{ ship: 'wayfarer', level: 1, look: 0 }, { ship: 'interceptor', level: 1, look: 1 }] } });
   for (const { stand, dmg } of sim.standing) if (stand.kind === 'wall') dmg.hull /= 4;
   const fly = defender(hands, seed);
   sim.benchPilot = (s) => { const c = fly(s); return s.time < TRACED.fights ? { ...c, fire: false, secondary: false } : c; };
