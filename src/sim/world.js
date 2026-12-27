@@ -141,6 +141,7 @@ import {
 import { WHOLE_PERKS, brokenBy, readyShip } from './capitalstate.js';
 import { createGuards } from './capitalguard.js';
 import { createCrew } from './capitalcrew.js';
+import { createOwn } from './capitalown.js';
 import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
@@ -219,7 +220,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
-  'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
+  'pulledBack', 'sheltered', 'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'organ', 'ray', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
@@ -2050,6 +2051,7 @@ export function createSim({
   const untouchable = () => sim.invincible || sheltered() || sim.baseFight?.over === 'fell'; // (your tower down, the run is over)
   /** No hit lands on the player: untouchable, or out of phase after a blink (see abilities.js phased). */
   const unhit = () => untouchable() || phased(player.ability);
+  const capitalOwn = createOwn(sim, sim.yours.own, { emit, leap, board: comeIn });
   armLoadout(sector?.hull ?? null, sector?.slot ?? 0);
   if (terrain) {
     const f = player.flight;
@@ -2859,7 +2861,7 @@ export function createSim({
     if (dark) emit({ type: 'cloak', on: dark === 'start' });
     if (dark === 'start' && ship.cloak.vanish) vanish();
     player.cloaked = player.alive && (player.dark?.active > 0 || player.modules.some((m) => m.id === 'cloak' && m.active > 0));
-    player.dmg.regenRate = player.regenRate * (player.modules.some((m) => m.active > 0) ? ship.modules.steady : 1) * (wreckInside?.slow ? INSIDE_REGEN : 1);
+    player.dmg.regenRate = player.regenRate * Math.max(capitalOwn.recharge(), player.modules.some((m) => m.active > 0) ? ship.modules.steady : 1) * (wreckInside?.slow ? INSIDE_REGEN : 1);
   }
 
   const flareStreams = []; // presses still releasing their flares: { shooter, st, owner, left, sent, next }
@@ -5869,7 +5871,8 @@ export function createSim({
     struckGlowing(ship, amount);
     const passed = pastShield ? dealt : soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield);
+    let r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield);
+    if (ship === player) r = capitalOwn.spare(r);
     ship.hurtAt = sim.time;
     if (ship.lander && r.destroyed) ship.lander.blow = passed / ship.dmg.hullMax; // (how hard: see stalkers.js BAIL)
     if (ship.lander && hitPos && r.hullDamage > 0 && !r.destroyed) tearLander(ship, hitPos, r.hullDamage, by);
@@ -6039,7 +6042,7 @@ export function createSim({
       return;
     }
     if (!player.alive || unhit() || (skin && drainProof(player.ability))) return; // a shed's fresh skin takes none
-    const r = applyDamage(player.dmg, soakBubble(player, amount * braced()));
+    const r = capitalOwn.spare(applyDamage(player.dmg, soakBubble(player, amount * braced())));
     afterPlayerDamage(r);
     if (r.destroyed) destroy(player, null);
   }
@@ -6048,13 +6051,14 @@ export function createSim({
    * What any damage to the player sets off: the flawless run ends with hull damage; a broken shield may fire the nova;
    * the hull falling to the ship's second wind, the first time in the sector, refills the shield (Second wind), and a
    * shield refilled so is not announced down, though the hit broke it. Your squadron says so as the hull falls under
-   * LAST_HULL (radio.js), whatever took it there, or one of them comes for you (aid.js).
+   * LAST_HULL (radio.js), whatever took it there, or one of them comes for you (aid.js). A hit your capital pulls you
+   * back from (capitalown.js) sets off neither: one rescue a hit.
    */
   function afterPlayerDamage(r) {
     if (r.hullDamage > 0 || r.fleshDamage > 0) sim.flawless = false; // flesh is hull (a Bloom pilot's, see sides.js)
     const d = player.dmg, thin = LAST_HULL * d.hullMax;
-    if (d.hull < thin && d.hull + r.hullDamage >= thin && !d.dead && !aid.lastHull()) callout('lastHull', voices());
-    const secondWind = r.hullDamage > 0 && !d.dead && d.hull <= sim.ship.secondWind * d.hullMax && !player.perkUses.secondWind;
+    if (!r.pulled && d.hull < thin && d.hull + r.hullDamage >= thin && !d.dead && !aid.lastHull()) callout('lastHull', voices());
+    const secondWind = r.hullDamage > 0 && !r.pulled && !d.dead && d.hull <= sim.ship.secondWind * d.hullMax && !player.perkUses.secondWind;
     if (secondWind) {
       player.perkUses.secondWind = true;
       d.shield = d.shieldMax;
@@ -9768,13 +9772,19 @@ export function createSim({
         emit({ type: 'bayRefused', capital: cap.id });
         return;
       }
-      player.landing = startGlide(cap, bay, f, player.radius, rel.length());
-      sim.landings++;
-      cancelHolds();
-      for (const e of sim.enemies) if (e.alive && e.latch?.host === player) shed(e); // a leech or a rider on yours only
-      emit({ type: 'landing', capital: cap.id });
+      comeIn(cap, bay, rel.length());
       return;
     }
+  }
+
+  /** You are in bay `bay` of `cap`'s mouth, at `speed` against it: the glide in, the sector's count of landings and what lets go of you. */
+  function comeIn(cap, bay, speed) {
+    player.landing = startGlide(cap, bay, player.flight, player.radius, speed);
+    player.outside = false; // pulled back from past the edge
+    sim.landings++;
+    cancelHolds();
+    for (const e of sim.enemies) if (e.alive && e.latch?.host === player) shed(e); // a leech or a rider on yours only
+    emit({ type: 'landing', capital: cap.id });
   }
 
   /**
@@ -12046,6 +12056,7 @@ export function createSim({
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
     player.guard = Math.max(0, player.guard - dt);
+    capitalOwn.step(dt);
     if (player.landing && !holdsAboard(player.landing.cap, sim.ship.side)) flingOut(true); // a capital fallen (its bar down) throws you out
     const opening = sim.opening !== null;
     if (opening) stepOpening(controls, dt);

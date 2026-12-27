@@ -9,6 +9,7 @@ import { mergeSummary } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { FLARE_THROWS } from '../src/sim/capitalflares.js';
 import { DECOY_THROWS } from '../src/sim/capitalguard.js';
+import { SHELTER_RATE } from '../src/sim/capitalown.js';
 import { TOUGHER } from '../src/sim/capitalstate.js';
 
 const flying = (side, broken = [], credits = 5000, levels = {}) => ({ ...startingProgress(1), side, credits, capitals: { [side]: { broken, levels } } });
@@ -87,4 +88,12 @@ test("the run's end names what is broken in one line, and nothing for a whole sh
   const saved = mergeSummary({ sector: 3, score: 100, best: 200, capital: { design: 'meridian', broken: ['bays', 'defences'] } });
   assert.equal(summaryModel(saved).capital, 'Meridian: bays and defences broken');
   assert.equal(summaryModel(mergeSummary({ sector: 3, score: 100, best: 200 })).capital, null);
+});
+
+test("the upgrades only the Compact's ship has: words, price and whether they are bought; the Hegemony's has none", () => {
+  const m = capitalTab({ ...flying('compact', ['bays'], 12000), capitals: { compact: { broken: ['bays'], own: ['shelter'] } } }, null);
+  assert.deepEqual(m.own.map((u) => [u.id, u.name, u.buy]), [['shelter', 'Shelter', null], ['pullback', 'Pull-back', { price: 10000, afford: true }]]);
+  assert.match(m.own[0].line, new RegExp({ 2: 'twice as fast' }[SHELTER_RATE]), 'the number it has');
+  assert.equal(capitalTab(flying('compact'), null).own[1].buy.afford, false);
+  assert.deepEqual(capitalTab(flying('hegemony'), null).own, []);
 });
