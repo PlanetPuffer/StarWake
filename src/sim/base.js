@@ -130,8 +130,8 @@ export const allowsAt = (id, level) => Object.fromEntries(Object.entries(LIMITS)
 export const dutyPlaces = (base) => LIMITS.ships[1][Object.values(base.lots).find((t) => t.id === 'hangar')?.level ?? 0];
 /** The keys of the ships on duty, in the order they take off: the first whole ones in the line. Whole ones past them are in reserve. */
 export const onDuty = (base) => shipKeys(base).filter((at) => !keptAt(base, at).broken).slice(0, dutyPlaces(base));
-/** What an attack may reach: all that stands, and who is on duty. Never the store or the reserve. */
-export const standingOf = (base) => [...placed(base), ...onDuty(base)];
+/** What an attack may reach: all that stands, and the ships of `duty`. Never the store or the reserve: for what is done to a base in the course of an attack, `duty` is who was on duty as it began. */
+export const standingOf = (base, duty = onDuty(base)) => [...placed(base), ...duty];
 /** Which of the line stand at which berth (gen/baseberths.js), `{ i, berth }`: those on duty in turn, then the broken on what berths are left. */
 export function berthsOf(base) {
   const broken = shipKeys(base).filter((at) => keptAt(base, at).broken);
@@ -361,9 +361,9 @@ export function breakAt(base, at) {
   return placeOf(at) === 'wall' ? breakAt(next, `w${at.slice(4)}`) : next;
 }
 
-/** The tower has fallen to `by`: all that still stood, and every ship on duty, is broken and marked so, and quiet follows. */
-export function fall(base, by) {
-  const now = standingOf(base).reduce((b, at) => {
+/** The tower has fallen to `by`: all that still stood, and every ship of `duty` (see standingOf), is broken and marked so, and quiet follows. */
+export function fall(base, by, duty) {
+  const now = standingOf(base, duty).reduce((b, at) => {
     const t = thingAt(b, at);
     return t.broken ? b : put(b, at, record(at, t, { broken: 'fell' }));
   }, base);
@@ -438,16 +438,16 @@ export function mergeBase(saved) {
     if (mayStand(at, t) && built(at) && !thingAt(base, at)) stand(at, t);
     else homeless.push(t);
   }
+  for (const saved of Array.isArray(src.store) ? src.store : []) {
+    const t = Object.hasOwn(DEFENCES, saved?.id) && thing(saved);
+    if (t) base = put(base, 'store', t);
+  }
   for (const t of homeless) {
     const building = Object.hasOwn(BUILDINGS, t.id);
     const to = (building ? LOT_IDS : Object.keys(SPOT_AT)).find((at) => !thingAt(base, at) && mayStand(at, t) && (building || !noSection(base, at)));
     if (to) stand(to, t);
     else if (building) paidBack += t.broken ? salvageOf(t) : paidFor(t);
     else base = put(base, 'store', t);
-  }
-  for (const saved of Array.isArray(src.store) ? src.store : []) {
-    const t = Object.hasOwn(DEFENCES, saved?.id) && thing(saved);
-    if (t) base = put(base, 'store', t);
   }
 
   for (const s of Array.isArray(src.ships) ? src.ships : []) {

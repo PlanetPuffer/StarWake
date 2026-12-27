@@ -498,7 +498,9 @@ test('an old save loses nothing: read once it has a store and its ships’ numbe
 test('a save’s defence that can stand nowhere goes into the store, and one over a limit stays standing', () => {
   const spots = Object.fromEntries(Object.keys(SPOT_AT).filter((at) => SPOT_AT[at].zone === 'inside').map((at) => [at, { id: 'mortar', level: 1 }]));
   const walled = mergeBase({ spots: { ...spots, o1: { id: 'generator', level: 2, broken: true } }, store: [{ id: 'flak', level: 3 }, { id: 'homes', level: 1 }, null, { id: 'flak', level: 7 }] });
-  assert.deepEqual([walled.base.store, walled.paidBack], [[{ id: 'generator', level: 2, broken: true }, { id: 'flak', level: 3 }], 0]);
+  assert.deepEqual([walled.base.store, walled.paidBack], [[{ id: 'flak', level: 3 }, { id: 'generator', level: 2, broken: true }], 0]);
+  const marked = mergeBase({ spots: { w1: { id: 'flak', level: 1 }, ...spots, ...Object.fromEntries(Object.keys(SPOT_AT).filter((at) => /^[os]/.test(at)).map((at) => [at, { id: 'mortar', level: 1 }])) }, store: [{ id: 'popup', level: 1, broken: true }], yard: { cleared: 0, next: 'store0' } }).base;
+  assert.deepEqual([marked.store.map((t) => t.id), marked.yard.next], [['popup', 'flak'], 'store0'], 'what comes to it goes behind what was there');
   for (const lots of [{}, { l1: { id: 'homes', level: 3, broken: true } }]) {
     const { base } = mergeBase({ ...BASES.full, lots });
     assert.deepEqual([Object.keys(base.spots).length, base.store, base.ships.length], [26, [], 16]);

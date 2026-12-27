@@ -11,7 +11,7 @@ import { BOSS_DRAW, advanceRun, atWarp, attackBeside, createRun, endRun, heldToT
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
-import { baseWith } from './basefightkit.js';
+import { baseSim, baseWith } from './basefightkit.js';
 import { BASES, LENGTHS, PILOTS, pace, skippedAt, withYard, worthOf } from './basepacekit.js';
 
 const NAVY = { compact: 'hegemony', hegemony: 'compact', bloom: 'compact', null: 'hegemony' };
@@ -368,4 +368,16 @@ test('on a base with everything built, taking the guns down before a skipped att
   const cost = (base) => { let all = 0; for (let seed = 1; seed <= 400; seed++) all += fixAll(settleAlone(base, { by: 'compact', force: forceAt(12), seed }).base).cost; return all / 400; };
   const away = { ...BASES.full, spots: {}, store: Object.values(BASES.full.spots) };
   assert.ok(cost(away) > 1.5 * cost(BASES.full), `${cost(away)} and ${cost(BASES.full)}`);
+});
+
+test('a fight left with those on duty shot down breaks none in reserve, who never flew: neither as the tower falls nor by what is left of the attack', () => {
+  const base = { ...baseWith({}), lots: { l1: { id: 'hangar', level: 1 } }, ships: Array.from({ length: 10 }, (_, look) => ({ ship: 'wayfarer', level: 1, look })) };
+  for (const share of [0.2, 0.9]) for (let seed = 1; seed <= 12; seed++) {
+    const sim = baseSim({ seed, sector: 12, base }), { dmg } = sim.baseFight.stands.tower;
+    sim.baseFight.broken.push('ship0', 'ship1', 'ship2', ...(share < 0.5 ? ['ship3'] : []));
+    dmg.hull = dmg.hullMax * share;
+    const end = sim.baseFight.settle();
+    assert.equal(end.fell, share < 0.5);
+    assert.ok(end.base.ships.slice(4).every((s) => !s.broken), `seed ${seed}, tower at ${share}: ${end.base.ships.map((s) => s.broken ?? '-')}`);
+  }
 });

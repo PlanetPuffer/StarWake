@@ -110,12 +110,15 @@ export function foeOf(ship, sim) {
 
 // ---------- what four of them do on your side ----------
 
-/** Lays gun `ship`'s barrel up over foe `q` on the ground, whom a shot at `speed` will meet, by `rise(from, to)` of the way there; returns how far it is off that. */
-function layOver(ship, q, speed, rise, dt) {
+/** Where gun `ship`'s shot leaves from (`_from`), and where at `speed` it will meet foe `q` on the ground (`_to`). */
+function reckon(ship, q, speed) {
   pivotPoint(ship, 0, _from);
   _to.copy(q.flight.velocity).multiplyScalar(_from.distanceTo(q.flight.position) / speed).add(q.flight.position);
+}
+/** Lays gun `ship`'s barrel from there up over the straight line to that, by `rise` of the way there; returns how far it is off that. */
+function layOver(ship, rise, dt) {
   _way.copy(_to).sub(_from);
-  _way.y += hypot2(_way.x, _way.z) * rise(_from, _to);
+  _way.y += hypot2(_way.x, _way.z) * rise;
   turnPivot(ship, 0, _way.normalize(), dt);
   return reachLeft(ship, 0, _way);
 }
@@ -128,8 +131,9 @@ export function fieldgun(ship, sim, dt, helm) {
     Object.assign(ai, { over: q, overAt: sim.time + LOOK });
     ai.rise = groundRise(pivotPoint(ship, 0, _from), q.flight.position, sim.terrain);
   }
-  const left = ai.rise > 0 ? layOver(ship, q, FIELD_GUN.speed, () => ai.rise, dt) : helm.track(ship, sim, dt, q.flight);
-  return left < helm.ON_AIM ? helm.FIRE : helm.HOLD;
+  if (!(ai.rise > 0)) return helm.track(ship, sim, dt, q.flight) < helm.ON_AIM ? helm.FIRE : helm.HOLD;
+  reckon(ship, q, FIELD_GUN.speed);
+  return layOver(ship, ai.rise, dt) < helm.ON_AIM ? helm.FIRE : helm.HOLD;
 }
 /** How far up over the straight line from `from` to `to` a field gun's shot leaves, a share of the way there, to pass over the ground between; 0 where that is clear of it. */
 function groundRise(from, to, terrain) {
@@ -160,7 +164,8 @@ export function flakLow(ship, sim, dt, helm) {
   const ai = ship.ai, q = ai.quarry;
   ai.timer = Math.max(0, (ai.timer ?? 0) - dt);
   if (!q.alive || !helm.visible(sim, ship)) return helm.HOLD;
-  const left = layOver(ship, q, FLAK_GROUND.speed, riseOver, dt);
+  reckon(ship, q, FLAK_GROUND.speed);
+  const left = layOver(ship, riseOver(_from, _to), dt);
   if (ai.timer > 0 || left > ON_AIM) return helm.HOLD;
   ai.timer = FLAK_GROUND.every;
   return { ...helm.HOLD, act: 'flakLow' };

@@ -91,14 +91,14 @@ const WALL = 0.25;       // a section's guard, a level
 const SHIP = 1.5;        // a defending ship's, by its level too: of those that would fly first alone
 const OUTER = 3;         // how many times as likely what stands outside, by the strip or on the wall breaks as what is inside, and a ship
 
-/** The ships of `base` that would fly against an attack, by their keys: the first on duty, as many as fly at once. */
-const flown = (base) => onDuty(base).slice(0, UP_MOST);
-const standing = (base, ships) => [...standingOf(base).filter((at) => at !== 'tower' && placeOf(at) !== 'ship'), ...ships].filter((at) => !thingAt(base, at).broken);
+/** The ships that would fly against what is left of an attack on `base`, by their keys: the first whole ones of `duty`, as many as fly at once. */
+const flown = (base, duty) => duty.filter((at) => !thingAt(base, at).broken).slice(0, UP_MOST);
+const standing = (base, ships) => standingOf(base, ships).filter((at) => at !== 'tower').filter((at) => !thingAt(base, at).broken);
 
-/** What stands guard at `base`: its whole defences by size and level, its ships, its wall, its Beacon and Medical bay, and its tower's armour. */
-export function guardOf(base) {
+/** What stands guard at `base`: its whole defences by size and level, its ships, its wall, its Beacon and Medical bay, and its tower's armour. `duty`: who was on duty as the attack began (see base.js standingOf). */
+export function guardOf(base, duty = onDuty(base)) {
   let guns = 0, rest = ARMOUR[base.tower?.broken ? 0 : base.tower?.level ?? 1] ?? 0;
-  for (const at of standing(base, flown(base))) {
+  for (const at of standing(base, flown(base, duty))) {
     const { id, level = 1 } = thingAt(base, at);
     if (Object.hasOwn(DEFENCES, id)) guns += (BIG.has(id) ? 2 : 1) * BY_LEVEL[level];
     else if (placeOf(at) === 'ship') rest += SHIP * BY_LEVEL[level];
@@ -114,9 +114,9 @@ export const breaks = (force, guard) => (force > 0 ? (force * force) / (force + 
 /** Whether what stands at `at` is inside the wall. */
 const inside = (at) => at[0] === 'i' || at[0] === 'l'; // (a ship's key is neither)
 
-/** The keys of `n` things of `base` broken, drawn from `rng`, at most half of what stands, and ships at most half of them: a gun that goes down with its section is one of them, and goes alone where it is the last. */
-export function drawBroken(base, n, rng) {
-  const ships = flown(base), all = standing(base, ships).length, most = Math.min(Math.floor(n) + (rng.next() < n % 1 ? 1 : 0), Math.ceil(all / 2)), keys = [];
+/** The keys of `n` things of `base` broken, drawn from `rng`, at most half of what stands, and ships at most half of them: a gun that goes down with its section is one of them, and goes alone where it is the last. `duty` as for guardOf. */
+export function drawBroken(base, n, rng, duty = onDuty(base)) {
+  const ships = flown(base, duty), all = standing(base, ships).length, most = Math.min(Math.floor(n) + (rng.next() < n % 1 ? 1 : 0), Math.ceil(all / 2)), keys = [];
   let now = base, downed = Math.ceil(most / 2); // …how many more of them may be ships
   while (keys.length < most) {
     const left = standing(now, downed > 0 ? ships : []);

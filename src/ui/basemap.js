@@ -160,6 +160,8 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
   /** The button on screen matching `selector`, focused. */
   const focus = (selector) => root.querySelector(selector)?.focus({ preventScroll: true });
   const focusAt = (key) => focus(`.bm-at[data-at="${key}"]`);
+  /** The focus on what is picked: its place on the map, or in the panel for a thing in the store, which has none. */
+  const focusPick = () => (placeOf(pick) === 'store' ? (panelButtons()[0] ?? root).focus({ preventScroll: true }) : focusAt(at));
   const inPanel = () => root.querySelector('.bm-panel')?.contains(document.activeElement);
   const shown = () => model.panel.parts.flatMap((p) => p.rows ?? []);
   const panelButtons = () => root.querySelector('.bm-panel').querySelectorAll('button');
@@ -324,6 +326,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     move = null;
     if (!ok) {
       redraw();
+      focusPick();
       return;
     }
     choose(key);
@@ -354,9 +357,10 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
         redraw();
       }
     } else if (go !== null) {
+      move = null;
       choose(go);
       redraw();
-      focusAt(at);
+      focusPick();
     } else if (move) drop(key);
     else {
       choose(key);
@@ -394,8 +398,8 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (e.key === 'Escape') {
       took();
       if (ask) ask = null;
-      else if (move) move = null;
-      else if (inPanel() && pick) { focusAt(at); return; }
+      else if (move) { move = null; redraw(); focusPick(); return; }
+      else if (inPanel() && pick && placeOf(pick) !== 'store') { focusAt(at); return; }
       else if (pick) choose(null);
       else { onLeave(); return; }
       redraw();
@@ -432,7 +436,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     const letter = { KeyM: 'move', KeyF: 'fix', KeyS: 'salvage', KeyT: 'down', KeyN: 'mark' }[e.code];
     if (!letter) return;
     took(); // M is the sound elsewhere
-    const target = key ?? pick;
+    const target = key === 'ship' && placeOf(pick) === 'ship' ? pick : key ?? pick; // (the ships have one place between them)
     if (!target || readOnly || e.repeat) return;
     if (letter === 'move') {
       if (!startMove(target)) onRefused();

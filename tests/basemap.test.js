@@ -531,3 +531,45 @@ test('mid-run the store and the line show, with nothing to press', () => {
   assert.match(s.text(), /In store\s*Flak gun I, broken\s*Siege mortar I /);
   for (const go of ['store0', 'ship', 'ship2']) { s.clickOn(s.q(`[data-go="${go}"]`)); assert.equal(s.q('.bm-panel').querySelectorAll('.bm-do').length, 0, go); s.key('Escape'); s.key('Escape'); if (go === 'ship') s.clickOn(s.at('ship')); }
 });
+
+test('a letter does its work on what the panel shows: a thing in the store or a ship, not the gun the map’s focus was on', () => {
+  const lots = { l1: { id: 'builders', level: 1 } }, ship = (look, more) => ({ ship: 'wayfarer', level: 1, look, ...more });
+  const s = opened(5000, { base: breakAt({ ...newBase(), lots, store: store(['mortar'], ['popup', 1, { broken: true }]), ships: [ship(0), ship(1, { broken: true })] }, 's1') });
+  const open = (go) => s.clickOn(s.q(`.bm-go[data-go="${go}"]`));
+  open('store0');
+  s.key('m');
+  assert.match(s.text(), /^Place the Siege mortar/);
+  s.key('Escape');
+  s.key('t');
+  assert.deepEqual(s.acts, [], 'it is down already, and what stands at s1 stays');
+  s.key('s');
+  assert.match(s.text(), /Sell for\s*150\?/);
+  s.key('s');
+  assert.deepEqual(s.acts.splice(0), [{ do: 'salvage', at: 'store0' }]);
+  open('store0');
+  s.key('n');
+  assert.deepEqual([s.acts.splice(0), s.progress.base.yard.next], [[{ do: 'mark', at: 'store0' }], 'store0'], 'the yard may be set to it');
+  s.key('f');
+  assert.deepEqual(s.acts.splice(0), [{ do: 'fix', at: 'store0' }]);
+  s.key('Escape');
+  assert.match(s.text(), /^1 thing is broken|^2 things are broken/, 'Esc goes back to the store');
+  s.clickOn(s.at('ship'));
+  open('ship1');
+  s.key('f');
+  assert.deepEqual(s.acts, [{ do: 'fix', at: 'ship1' }]);
+});
+
+test('the figures along the top open their lists in the middle of a move too, which is then over', () => {
+  const s = opened();
+  s.at('s1').focus();
+  s.key('m');
+  s.clickOn(s.q('.bm-open[data-go="ship"]'));
+  assert.match(s.text(), /^Defending ships/);
+  s.clickOn(s.at('s2'));
+  assert.deepEqual(s.acts, []);
+});
+
+test('a rig that the strip’s cutting shuts off from the town says so', () => {
+  const line = (at) => baseMapModel({ ...mergeProgress(null, 7), base: { ...newBase(), spots: { [at]: { id: 'repairrig', level: 1 } } } }, { pick: at }).panel.line;
+  assert.deepEqual(['s1', 's2', 's3', 's4', 'i1'].map((at) => /only what stands by the strip/.test(line(at))), [true, true, true, false, false]);
+});

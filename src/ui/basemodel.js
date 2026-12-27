@@ -27,7 +27,7 @@ export const THINGS = Object.freeze({
   beamtower: ['Beam tower', 'The longest, hardest single shot.'],
   generator: ['Shield dome', 'Covers a third of the town until worn down.'],
   homes: ['Homes', 'More room for defences, and the town grows.'],
-  hangar: ['Hangar', 'Room for defending ships.'],
+  hangar: ['Hangar', 'More defending ships on duty.'],
   power: ['Power station', 'Powers beam towers and shield domes.'],
   workshop: ['Workshop', 'Repair rigs, and cheaper fixing.'],
   radar: ['Radar station', 'Says more of an attack before it comes.'],
@@ -44,6 +44,9 @@ const { wall: WALL_HULL, tower: TOWER_HULL } = STAND_HULL, ROMAN = Object.freeze
 const SHIPS_LINE = `They take off from your strip when Cairn is attacked, ${UP_MOST} at a time.`;
 /** Where the defending ships are on the map: south of the pads they stand on. */
 const SHIPS_AT = Object.freeze([-46, 366]);
+
+/** The spots a rig cannot leave for the town: the strip's cutting lies between. */
+const CUT_OFF = new Set(['s1', 's2', 's3']);
 
 /** The name of a thing of your base by its id, a ship's too. */
 export const thingName = (id) => (Object.hasOwn(SHIP_PRICES, id) ? SHIPS[id].name : THINGS[id][0]);
@@ -83,7 +86,7 @@ function givesAt(id, level) {
   if (id === 'beacon') return BEACON_SHIPS[level] === 1 ? '1 ship' : `${BEACON_SHIPS[level]} ships`;
   if (id === 'medical') return `after ${MEDICAL[level]} s`;
   const { defences, ships, beamtower, generator, repairrig } = allowsAt(id, level);
-  if (id === 'hangar') return `${ships} defending ships`;
+  if (id === 'hangar') return `${ships} ships on duty`;
   if (id === 'homes') return `${defences} defences`;
   if (id === 'power') return `${counted(beamtower, 'beam tower', 'beam towers')}, ${counted(generator, 'shield dome', 'shield domes')}`;
   return id === 'workshop' ? `${counted(repairrig, 'repair rig', 'repair rigs')}, fixing ${WORKSHOP_OFF[level]}% cheaper` : RADAR_TELLS[level];
@@ -129,7 +132,7 @@ function inStore(base, fits = () => true) {
   const alike = new Map();
   base.store.forEach((t, i) => {
     if (!fits(t)) return;
-    const key = `${t.id} ${t.level} ${Boolean(t.broken)}`, at = `store${i}`, g = alike.get(key);
+    const key = `${t.id} ${t.level} ${t.broken ?? ''}`, at = `store${i}`, g = alike.get(key);
     if (!g) alike.set(key, { at, t, n: 1 });
     else Object.assign(g, { n: g.n + 1 }, sellsFor(base, g.at) === null && { at });
   });
@@ -191,6 +194,12 @@ function shipParts(progress, readOnly) {
 /** What there is for place `at`, free or taken: of the store, then on sale. */
 const forPlace = (progress, at) => parts({ title: 'In store', rows: placeOf(at) === 'spot' ? fromStore(progress, at) : [] }, { title: 'For sale', rows: offers(progress, at) });
 
+/** The button that sets the yard on the broken thing at `at`, or takes the mark off it: none with no yard, or where what stops it stops Fix too, which says so. */
+function markButton(progress, at) {
+  const mark = button(progress, { do: 'mark', at }, progress.base.yard.next === at ? 'Unmark' : 'Yard: mend next');
+  return mark.ok ? [mark] : [];
+}
+
 /** What to do with what is picked in the store: put it up, better it, sell it. */
 function storeButtons(progress, at, ask) {
   const { base } = progress, t = thingAt(base, at), sells = sellsFor(base, at);
@@ -198,7 +207,7 @@ function storeButtons(progress, at, ask) {
   const place = { act: { do: 'place', at }, label: 'Place', price: '', short: false, ok: movesFor(base, at).length > 0, why: '' };
   if (!place.ok) place.why = spot ? whyText(spot.why) : '';
   return [
-    ...(t.broken ? [button(progress, { do: 'fix', at }, 'Fix')] : [place, ...(t.level < 3 ? [button(progress, { do: 'improve', at }, 'Improve')] : [])]),
+    ...(t.broken ? [button(progress, { do: 'fix', at }, 'Fix'), ...markButton(progress, at)] : [place, ...(t.level < 3 ? [button(progress, { do: 'improve', at }, 'Improve')] : [])]),
     ...(sells === null ? [] : [{ ...button(progress, { do: 'salvage', at }, ask === at ? 'Sell for' : 'Sell'), asked: ask === at }]),
   ];
 }
@@ -253,7 +262,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
     };
   }
   const out = {
-    ...panel, title: nameOf(base, pick), hits: hitsOf(t.id), line: kind === 'ship' ? shipLine(t.id) : THINGS[t.id][1],
+    ...panel, title: nameOf(base, pick), hits: hitsOf(t.id), line: kind === 'ship' ? shipLine(t.id) : `${THINGS[t.id][1]}${t.id === 'repairrig' && CUT_OFF.has(pick) ? ' From here: only what stands by the strip.' : ''}`,
     sub: [t.broken && 'Broken', `Level ${ROMAN[t.level]}`, kind === 'store' ? 'In store' : kind === 'ship' && !t.broken ? dutyOf(base, pick) : zoneOf(pick)].filter(Boolean).join(' · '),
     parts: kind === 'ship' ? [{ title: '', things: [{ at: 'ship', id: 'hangar', name: 'All defending ships', broken: false }] }] : [],
   };
@@ -262,11 +271,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
   else if (t.broken) {
     const fix = button(progress, { do: 'fix', at: pick }, 'Fix'), salvage = button(progress, { do: 'salvage', at: pick }, 'Salvage');
     if (ask === pick) Object.assign(salvage, { label: 'Salvage for', asked: true });
-    out.buttons = [fix, salvage];
-    if (yardWork(base)) {
-      const mark = button(progress, { do: 'mark', at: pick }, base.yard.next === pick ? 'Unmark' : 'Yard: mend next');
-      if (mark.ok) out.buttons.push(mark); // (what stops it stops Fix too, and that says so)
-    }
+    out.buttons = [fix, salvage, ...markButton(progress, pick)];
   } else {
     if (t.level < 3) out.buttons = [button(progress, { do: 'improve', at: pick }, 'Improve')];
     if (kind === 'ship') out.buttons.push(...lineActs(progress, pick));
