@@ -276,5 +276,6 @@ test('Encounters says what the road left behind as you learn it, and nothing bef
   const said = (id, heard, done) => storyNotes(id, { heard, done }).length;
   assert.deepEqual([said('derelict', 0, 0), said('derelict', 1, 0), said('derelict', EACH, 1)], [0, 1, 2]);
   assert.deepEqual([said('maelstrom', EACH, 0), said('maelstrom', EACH, 1), said('dart', EACH, 1)], [0, 1, 0]);
+  assert.deepEqual([said('leech', 2 * EACH, 1), said('leech', 2 * EACH, 2)], [0, 1]);
   assert.deepEqual(storyNotes('derelict', undefined), [], 'a save from before the story');
 });

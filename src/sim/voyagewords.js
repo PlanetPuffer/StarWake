@@ -66,5 +66,6 @@ export const NOTES = Object.freeze({
     { heard: 1, done: 0, text: 'Some are relays the Starwake left along its road, and still hold a voice.' },
     { heard: 1, done: 1, text: 'They stand between its gates. A gate stays shut while there is fighting near it.' },
   ],
+  leech: [{ heard: 1, done: 2, text: 'It clings to a hull as a repair drone does. It was one, and grew wild.' }],
   maelstrom: [{ heard: 1, done: 1, text: 'The ball in its arms is a gate engine, still running.' }],
 });

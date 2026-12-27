@@ -184,3 +184,23 @@ test('it is won about as a defend is, for every side: lost with you idle, won wi
     assert.ok(held >= 5, `defended won ${held}`);
   }
 });
+
+test('flown alone, the Reaver says what the drones do; with a named mate mended, they do', () => {
+  const alone = woundSim({ side: null }), heard = [];
+  for (; !alone.mission.done; alone.step(DT, idle(alone)), heard.push(...typed(alone.drainEvents(), 'callout').map((e) => e.text))) {
+    alone.station.dmg.hull = alone.station.dmg.hullMax;
+    for (const e of alone.enemies) if (e.role !== 'reaver' && !e.mount) e.alive = false;
+  }
+  assert.ok(heard.includes("They won't touch that one. Why won't they touch that one?"));
+  const sim = woundSim(), [mate] = sim.callWing({ elite: false });
+  Object.assign(mate, { pilot: { id: 'kite', callsign: 'KITE', habit: 'wingmate', traits: { nerve: 0.5, aggression: 0.5 }, seed: 5, side: 'compact' }, mate: { id: 'kite', kills: 0 }, flying: { habit: 'stubborn' } });
+  mate.dmg.hull = mate.dmg.hullMax / 2;
+  const said = [];
+  for (let t = 0; t < 20; t += DT) {
+    for (const e of sim.enemies) e.alive = false;
+    mate.flight.position.copy(sim.station.flight.position).setY(140);
+    sim.step(DT, idle(sim));
+    said.push(...typed(sim.drainEvents(), 'callout'));
+  }
+  assert.ok(said.some((l) => l.text === "They're not attacking us. One of them just welded my wing."), said.map((l) => l.text).join('; '));
+});

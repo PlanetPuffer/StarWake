@@ -1,10 +1,11 @@
-// The Starwake's relics (src/sim/storyrelics.js) and the first of them, the gate key: what is saved of them, what a run takes,
-// and the route's cards redrawn once a run.
+// The Starwake's relics (src/sim/storyrelics.js) and the first two, the gate key and the graft: what is saved of them, what a run
+// takes, and the route's cards redrawn, or a twist moved, once a run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BEACON_MIX } from '../src/sim/storycard.js';
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
-import { canRedraw, fitRelic, redraw, relicsOf } from '../src/sim/storyrelics.js';
+import { isObjective } from '../src/sim/objectives.js';
+import { canRedraw, fitRelic, graft, graftMoves, redraw, relicsOf } from '../src/sim/storyrelics.js';
 import { advanceRun, createRun, routeCards } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
 import { bankVoyage, voyageFor } from '../src/sim/voyage.js';
@@ -62,6 +63,27 @@ test('the same odds: over many runs a redrawn deal has as many planets, twists a
   const sum = [[0, 0, 0, 0], [0, 0, 0, 0]];
   for (let seed = 1; seed <= 1200; seed++) [keyed(seed, 5), redraw(keyed(seed, 5))].forEach((run, i) => count(routeCards(run)).forEach((n, j) => { sum[i][j] += n; }));
   sum[0].forEach((n, j) => assert.ok(Math.abs(n - sum[1][j]) < 4 * Math.sqrt(2 * n), `${sum[0]} against ${sum[1]}`));
+});
+
+const grafting = (seed, sector = 4) => runFrom(fitRelic(with1({ heard: 8, done: 2 }), 'graft'), seed, sector);
+
+test('the graft moves a twist between plain sectors only, once a run, and the rest of the deal stays as it was', () => {
+  let made = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const run = grafting(seed), was = routeCards(run), moves = graftMoves(run, was);
+    assert.deepEqual(graftMoves(keyed(seed), was), [], 'not with the key');
+    for (const { from, to, twist } of moves) {
+      for (const c of [was[from], was[to]]) assert.ok(!c.planet && !c.capital && !c.battle && !c.mix.duel && !isObjective(c.mix));
+      assert.deepEqual([was[from].twist, was[to].twist], [twist, null]);
+      const done = JSON.parse(JSON.stringify(graft(run, { from, to }))), now = routeCards(done);
+      now.forEach((c, i) => assert.equal(dealt([c]), dealt([{ ...was[i], twist: i === to ? twist : i === from ? null : was[i].twist }])));
+      assert.deepEqual(graftMoves(done, now), [], 'spent');
+      const on = { ...done, sector: 5, route: [...done.route, 1] };
+      assert.equal(dealt(routeCards(on)), dealt(routeCards({ ...on, voyage: { ...on.voyage, grafted: undefined } })), 'the sector after deals as ever');
+      made += 1;
+    }
+  }
+  assert.ok(made > 30, `${made} moves in 300 deals`);
 });
 
 test("a redraw never loses you the story's own card", () => {

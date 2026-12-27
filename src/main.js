@@ -82,7 +82,7 @@ import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
-import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
+import { canRedraw, fitRelic, graft, graftMoves, redraw } from './sim/storyrelics.js';
 import { BEACON_MIX, WOUND_MIX } from './sim/storycard.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
@@ -1269,10 +1269,18 @@ function redrawRoute() {
   showRoute(true);
 }
 
+/** The graft's one use: `move` (storyrelics.js graftMoves) takes a card's twist to another. */
+function moveTwist(move) {
+  run = graft(run, move);
+  deal(behind(), dealt.more);
+  audio.fit();
+  showRoute(true);
+}
+
 /** What was dealt at this warp on screen, `again` after a visit. */
 function showRoute(again = false) {
   const sector = run.sector + 1, yours = baseOf(run, progress), card = dealt.attack ? defendCard(dealt.attack, yours) : BASE_CARD;
-  routeScreen.show(dealt.cards, card, warningOf({ card, base: yours, wrath: run.wrath, sector }), sector, warpShop(run, behind(), progress), dealt.map, run.ship, again, canRedraw(run));
+  routeScreen.show(dealt.cards, card, warningOf({ card, base: yours, wrath: run.wrath, sector }), sector, warpShop(run, behind(), progress), dealt.map, run.ship, again, canRedraw(run), graftMoves(run, dealt.cards));
 }
 
 let defence = null; // the attack you are about to meet, `{ card, flown }` (see takeRoute), while the build map is up before it
@@ -1867,7 +1875,7 @@ const bay = createBay(document.getElementById('landing-bay'), {
   onRefused: soundRefused, onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onMend: mendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
 });
 
-const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onVisit: visitBase, onDefend: readyBase, onRefused: soundRefused, onRedraw: redrawRoute });
+const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onVisit: visitBase, onDefend: readyBase, onRefused: soundRefused, onRedraw: redrawRoute, onGraft: moveTwist });
 
 const visitScreen = createBaseVisit(document.getElementById('visit'), { onAct: actAtBase, onRefused: soundRefused, onLeave: () => (defence ? backToChoices() : leaveBase()), onGo: goDefend });
 

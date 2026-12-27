@@ -357,6 +357,8 @@ export function* buildView(sim, gfx, base = null) {
       spaceEvents.update(time, gfx.quality);
       gate.update(time);
       beacon?.update(time);
+      hullLight?.update(time);
+      drones?.sync(time, dt, camera);
       actors.draw(dt, camera, gfx.renderer.domElement.height);
     } else if (!alone) {
       alone = true;
