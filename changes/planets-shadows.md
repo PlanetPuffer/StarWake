@@ -1,7 +1,7 @@
 ### Added
 
-- **The planets have shadows, on High.** Hills, mesas, rocks and the buildings of a site darken the ground behind them, on all six
-  wild planets and over the sea. Your ship has its own on the ground, which draws away from you as you climb, and the great walkers,
+- **The planets have shadows, on High.** Hills, mesas, rocks and the buildings of a site darken the ground behind them, on rocky,
+  icy, desert and ocean planets and over the sea; lava and alien ground is too dark to show any. Your ship has its own on the ground, which draws away from you as you climb, and the great walkers,
   convoys and ground targets have theirs. The shade is open shade, in the light of each planet's own sky, and no planet is darker for it.
   Cities and Low are as they were.
 

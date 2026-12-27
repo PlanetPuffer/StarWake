@@ -1,8 +1,8 @@
-// The shadows on the six wild planets, each flown low where most of them lie across the way, the same way every time, and a great walker:
+// The shadows on the four wild planets light enough to show them, each flown low where most of them lie across the way, the same way every time, and the great walkers:
 //   npm run film -- docs/mockups/planets-touch-up/shadows.mjs <out> [--html <build> --words Before]   (another build, to set beside it)
 import { ahead, f, planet, ride, sim, sw, tail, v, walker } from '../../../scripts/film/kit.js';
 
-const SPEED = 120, SECONDS = 6.5, LONG = SPEED * SECONDS, N = 200, CELL = 20, SIDE = 200, HALF = (CELL * SIDE) / 2;
+const SPEED = 120, SECONDS = 8, STANDS = 6.5, LONG = SPEED * SECONDS, N = 200, CELL = 20, SIDE = 200, HALF = (CELL * SIDE) / 2;
 let way = null;
 /** What stands over every place, and whether it lies in a shadow, on a grid of the whole sector. */
 function shades() {
@@ -51,14 +51,17 @@ const flight = (words, biome, low, seed) => ({
   fly: (u) => { quiet(); ride(way, u * SECONDS); },
   eye: () => tail(16, 7), at: () => ahead(45).add(v(0, -6, 0)),
 });
-const GROUNDS = { desert: [18, 10], rocky: [20, 8], ice: [18, 1], ocean: [20, 8], lava: [18, 10], alien: [20, 8] };
+/** The great walker `id` on its way, seen `far` off and `up`, the eye going round it. */
+const stands = (id, words, far, up) => ({
+  words, seconds: STANDS, rigid: true, fov: 60,
+  set: () => { walker('desert', { id }); sw.advance(1 / 60); },
+  fly: () => { const p = sim.walker.gait.pos, a = sim.terrain.plan.sunAzimuth + 2; f.position.set(p[0] + Math.sin(a) * 700, sim.terrain.surfaceAt(p[0], p[2]) + 330, p[2] + Math.cos(a) * 700); f.velocity.set(0, 0, 0); },
+  eye: (u) => { const p = sim.walker.gait.pos, a = sim.terrain.plan.sunAzimuth + 1.9 + u * 0.7; return v(p[0] + Math.sin(a) * far, p[1] + up, p[2] + Math.cos(a) * far); },
+  at: () => { const p = sim.walker.gait.pos; return v(p[0], p[1] - 30, p[2]); },
+});
+const GROUNDS = { desert: [18, 10], rocky: [20, 8], ice: [18, 1], ocean: [20, 8] };
 export const SCENES = ({ words = '' }) => ({
   ...Object.fromEntries(Object.entries(GROUNDS).map(([biome, [low, seed]]) => [biome, flight(`${biome[0].toUpperCase()}${biome.slice(1)}${words && `: ${words.toLowerCase()}`}`, biome, low, seed)])),
-  walker: {
-    words: `A great walker${words && `: ${words.toLowerCase()}`}`, seconds: SECONDS, rigid: true, fov: 60,
-    set: () => { walker('desert'); sw.advance(1 / 60); },
-    fly: () => { const p = sim.walker.gait.pos, a = sim.terrain.plan.sunAzimuth + 2; f.position.set(p[0] + Math.sin(a) * 700, sim.terrain.surfaceAt(p[0], p[2]) + 330, p[2] + Math.cos(a) * 700); f.velocity.set(0, 0, 0); },
-    eye: (u) => { const p = sim.walker.gait.pos, a = sim.terrain.plan.sunAzimuth + 1.9 + u * 0.7; return v(p[0] + Math.sin(a) * 250, p[1] + 70, p[2] + Math.cos(a) * 250); },
-    at: () => { const p = sim.walker.gait.pos; return v(p[0], p[1] - 30, p[2]); },
-  },
+  siege: stands('siege', `A siege gun${words && `: ${words.toLowerCase()}`}`, 250, 70),
+  keep: stands('keep', `The Keep${words && `: ${words.toLowerCase()}`}`, 330, 90),
 });

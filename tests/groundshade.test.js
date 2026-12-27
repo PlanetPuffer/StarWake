@@ -2,8 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { LINE, SHADE_GLSL, SPAN, TILES, createGroundShade, openSky, shadedBy, slotOf } from '../src/render/groundshade.js';
+import { LINE, LINES, SHADE_GLSL, SPAN, TILES, createGroundShade, openSky, shadedBy, slotOf } from '../src/render/groundshade.js';
 import { createShadowCasters, walkerLines } from '../src/render/shadowcasters.js';
+import { DRAWN } from '../src/gen/walkerpath.js';
+import { WALKERS } from '../src/gen/walkerplan.js';
 import { RELIEF } from '../src/render/relief.js';
 import { createSurfaceWorld } from '../src/render/surface.js';
 import { createSim } from '../src/sim/world.js';
@@ -252,6 +254,19 @@ test("a great walker's shadow is its body between its hips and two lines a leg",
   assert.deepEqual([...lines.slice(LINE, LINE + 6)], [20, 60, -50, 40, 90, -50]);
   assert.deepEqual([...lines.slice(2 * LINE, 2 * LINE + 6)], [40, 90, -50, 60, 0, -50]);
   assert.ok(lines[6] > 20 && lines[LINE + 6] < 10 && lines[2 * LINE + 6] === lines[LINE + 6]);
+});
+
+test('every walker the game draws has its whole body in its shadow, a tower to its top and as it leans', () => {
+  for (const id of DRAWN) {
+    const make = WALKERS[id], lines = new Float32Array(LINES * LINE), leant = 0.4, m = [Math.cos(leant), -Math.sin(leant), 0, Math.sin(leant), Math.cos(leant), 0, 0, 0, 1];
+    const legs = make.legs.hips.map(([x, y, z], i) => ({ hip: [x, y + make.stand, z], knee: [x, 90, z], foot: [make.legs.feet[i][0], 0, make.legs.feet[i][1]] }));
+    assert.ok(walkerLines({ plan: make, gait: { pos: [0, make.stand, 0], m, legs } }, lines) <= LINES);
+    const drums = make.body.filter((s) => s.type === 'cylinder');
+    if (!drums.length) continue;
+    const top = Math.max(...drums.map((d) => d.center[1] + d.half));
+    assert.ok(Math.abs(lines[4] + lines[6] - (make.stand + top)) < 0.25 * top, `${id}: its shadow stands ${(lines[4] + lines[6]).toFixed(0)} high, it ${make.stand + top}`);
+    assert.ok(Math.abs((lines[3] - lines[0]) / (lines[4] - lines[1]) + Math.tan(leant)) < 1e-5, `${id}: its shadow leans as it does`);
+  }
 });
 
 test("its parts are no vehicles, and one that drives far off does not spread the lines' picture thin", () => {

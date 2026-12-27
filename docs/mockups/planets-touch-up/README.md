@@ -10,7 +10,7 @@ the plan as it was agreed, with the trial's figures; the trial itself is `origin
 - `2-before-and-after.jpg`: the same places before and after, six planets.
 - `3-built.jpg`: all seven grounds before and after, as built.
 - `4-shadows.jpg`: the shadows, before and after, from the pilot's seat.
-- `shadows.mjs`: the shadows, a planet at a time, and a great walker (`npm run film -- docs/mockups/planets-touch-up/shadows.mjs <out>`; the same options).
+- `shadows.mjs`: the shadows, a planet at a time, and the great walkers (`npm run film -- docs/mockups/planets-touch-up/shadows.mjs <out>`; the same options).
 - `film.mjs`: every ground flown low and up to a target (`npm run film -- docs/mockups/planets-touch-up/film.mjs <out>`; `--html <build> --words Today` for another build).
 - `npm run shot -- grounds --gpu` takes every planet from the same five places (`GROUNDS=rocky,ice`, `VIEWS=low,fight` for some).
 
@@ -127,7 +127,7 @@ more to load.
   long at the most (none here is longer but the highest peaks' under the lowest sun).
 - **Your ship's** is its own outline laid down along the sun, true in place, but it grows with height (to 2.2 times at 100 up) and fades out by 420:
   true in size it would be a speck. With the sun high or before you it falls under or behind you, out of sight, as it would.
-- **Walkers and vehicles on the move** are thick lines in a small picture of their own, drawn each frame; a vehicle that has stood a second and a half is
+- **Walkers and vehicles on the move** (a siege gun's long body, the Keep's tower as it leans) are thick lines in a small picture of their own, drawn each frame; a vehicle that has stood a second and a half is
   part of the land again, and one more than 220 from the walker, or from the vehicle nearest you, has none, or the picture would go coarse. Read by every pixel in turn they cost
   1.1 ms beside a walker, this way 0.4. Ground targets and buildings stand in the land's picture until they fall.
 - **On the sea too** (island, stack and ship), which the plan did not ask: it is most of what you see on an ocean.
@@ -135,15 +135,25 @@ more to load.
   loose life's own shadows (`planetlife/herds.js`) stay as they are.
 - **The light in the shade.** The sky's alone, the same on every face, was one flat colour. Now the sky is most on what looks
   up, and the sunlit land round about lights what looks away from the sun, each stone and bed taking its own share. A shadow takes the sun
-  and gives open sky for it: 0.2 of what the sun gives level ground (desert 0.26, ice 0.3, rocky 0.32), in white light tinted halfway to the
+  and gives open sky for it: 0.2 of what the sun gives level ground (rocky 0.28, ice 0.3, desert 0.34), in white light tinted halfway to the
   planet's sky (`RELIEF`'s `shade`, `openSky`). None of the sky's light is taken. What is sunlit is 5% brighter for it (ice 8%), so that no planet is darker on the whole.
 - **A convoy's shadow on ice is light** (0.4 of a full one, standing or driving): its paint stands out from snow by little, and a full shadow hid it.
 - **A moving sun, later:** only the second picture knows the sun. Its tiles would be drawn again in turn, nearest first, as the sun
   moves; the heights stay. `sunDir` is read as the shade is made, so it would need a way to say it has moved, and your ship's shadow a dusk to fade by.
 - **On Low** nothing is drawn, measured or kept: turned off in flight, High's pictures go.
 
-@@COST@@
-Loading (`planetload`, medians a landmark, three runs on a very busy machine): lava about 20 ms more (-2 to 35), the others -18 to 54, where main against
-itself gave -37 to 37. The 30 ms allowed is likely met, not proven: to be timed again on a quiet machine.
+**Lava and alien ground have none**: they are so dark that nobody could tell the two pictures apart. They look as they did, to the pixel.
 
-@@LIT@@
+Milliseconds of GPU a frame on High, main and this (`framesplit`, least of 8 to 10 rounds by turns, ranges over the runs), what this adds: rocky 0.10 to 0.13, ice 0.17, desert 0.10 to
+0.22, a full site 0.18 to 0.23, beside a siege gun 0.09 to 0.17, beside the Keep 0.13; lava and alien 0 to 0.3 less, ocean 0.65 to 0.75 less. It was 0.4 to 0.7 more. What went:
+the numbers a pixel worked out for your ship's outline and the light in the shade, a distance asked for nothing, noise worked out where it could not show (snow far under its line, ripples
+too fine to see, cracks where there are none, streets on wild ground), and the bed of the deep sea, now one smooth colour as it already nearly was. A tile takes about 0.1 to draw.
+
+Loading (`planetload`, six landings a planet, on a very busy machine): medians a landmark -7 to 28 ms more, but for three single pairs (57, 90, 111), where
+main against itself had given -37 to 37. The 30 ms allowed is likely met, not proven: to be timed again on a quiet machine.
+
+How light each planet is, beside main (`placelight`, five places each, mean and median lightness): rocky 24.4 to 26.4 and 19.1 to 21.5, ice 67.5 to 68.6
+and 70.9 to 71.4, desert 49.7 to 51.5 and 55.5 to 55.2, ocean 54.0 to 54.7 and 55.9 to 57.1; lava and alien the same to the last tenth.
+
+`groundlit` passes on every ground. It took a convoy away and left its shadow, so it held the convoy against its own shadow (5 to 6 on ice, where 15 is asked): it
+now takes the shadow away too (17 to 18 on ice), and also gives what is seen close round a target, shadow and all (15 to 18 on ice, main 16 to 18).

@@ -13,12 +13,29 @@ const TOGETHER = 220, SEEN = 1500; // the lines share one picture: a vehicle far
 
 const _f = new Vector3();
 
-/** The shadow lines of the great walker `it` (sim/walkerfight.js) written into `out`, as groundshade.js's `lines` reads them: its body between its hips, and each leg's thigh and shin. How many. */
-export function walkerLines({ gait: { legs }, plan }, out) {
+/** The tower a walker `plan`ned so has over its hips, of the drums it is built of: from what height in its body's frame to what, and its half width; null: a long low body has none. */
+function towerOf({ body = [] }) {
+  const drums = body.filter((s) => s.type === 'cylinder');
+  if (!drums.length) return null;
+  const wide = drums.reduce((sum, d) => sum + d.radius, 0) / drums.length;
+  return { from: Math.min(...drums.map((d) => d.center[1] - d.half)) + wide, to: Math.max(...drums.map((d) => d.center[1] + d.half)) - wide / 2, wide };
+}
+const towers = new WeakMap(); // by plan
+
+/**
+ * The shadow lines of the great walker `it` (sim/walkerfight.js) written into `out`, as groundshade.js's `lines` reads them: its tower as it leans, or
+ * its long body between its hips; and each leg's thigh and shin. How many.
+ */
+export function walkerLines({ gait: { legs, pos, m }, plan }, out) {
   const n = legs.length;
+  if (!towers.has(plan)) towers.set(plan, towerOf(plan));
+  const tower = towers.get(plan);
   let at = 0;
-  for (let k = 0; k < 3; k++) { out[k] = (legs[0].hip[k] + legs[1].hip[k]) / 2; out[3 + k] = (legs[n - 2].hip[k] + legs[n - 1].hip[k]) / 2; }
-  out[6] = plan.girth * BODY;
+  for (let k = 0; k < 3; k++) {
+    out[k] = tower ? pos[k] + m[3 * k + 1] * tower.from : (legs[0].hip[k] + legs[1].hip[k]) / 2;
+    out[3 + k] = tower ? pos[k] + m[3 * k + 1] * tower.to : (legs[n - 2].hip[k] + legs[n - 1].hip[k]) / 2;
+  }
+  out[6] = tower ? tower.wide : plan.girth * BODY;
   out[7] = DARK;
   for (const { hip, knee, foot } of legs) {
     at += LINE;
