@@ -449,7 +449,48 @@ with quick flak and fast bolts the average Mattock won 6% while the starting shi
 **What was wrong before it was finished,** and the root of it: the guns did a quarter of its harm, and flak and missiles came however many were gone, so shooting guns out
 cost half a minute and bought nothing. Now they are what finds you, and each brings its legs nearer to breaking.
 
-@@FIGURES@@
+**How hard it is,** by the siege gun's own scripted pilots, limits and kits (`tests/walkerkeepbalance.test.js`); average 96 fights a figure, the rest 48:
+
+| Sector | Never dodges: dies | Average: wins | Lowest, when it wins | Seconds | Good: wins | Lowest | Seconds |
+|---|---|---|---|---|---|---|---|
+| 5 | 85% | 86% | 41% | 63 | 98% | 50% | 65 |
+| 8 | 92% | 80% | 35% | 78 | 98% | 47% | 71 |
+| 12 | 83% | 84% | 40% | 62 | 96% | 43% | 80 |
+
+**Two guns side by side first, then the knees from that side** (the average pilot came out 24% lower and half a minute later for it before):
+
+| Sector | Average: wins | Lowest | Seconds | Good: wins | Lowest | Seconds |
+|---|---|---|---|---|---|---|
+| 5 | 97% | 61% | 52 | 100% | 65% | 54 |
+| 8 | 90% | 56% | 60 | 98% | 64% | 52 |
+| 12 | 98% | 61% | 52 | 100% | 43% | 70 |
+
+Four guns first is no better than two (92% at 8, 65 s). With a wing called the average pilot wins 81, 73 and 81%.
+
+An average pilot at sector 8, straight for the knees, 48 fights each:
+
+| Ship | Wins | Gun (starting ship) | Wins |
+|---|---|---|---|
+| Nightjar | 92% | Arc caster | 96% |
+| Gunship | 88% | Ricochet | 94% |
+| Interceptor, Switchblade | 85% | Acid sprayer | 88% |
+| Tendership | 81% | Needle gun | 81% |
+| Grafter | 77% | Rail | 77% |
+| Shepherd | 60% | Scatter, mass driver | 75% |
+| Ironclad | 48% (83% guns first) | Beam carbine | 67% |
+| Mattock | 38% (69% guns first) | | |
+
+**No safe spot:** of 13 kinds of place round it, 30 to 1,200 out, whole or on its knees, each that a gun of yours has a shot from costs a ship that never dodges at least half its shield
+and hull a minute. The place 1,200 out and 80 up that read 0.00 lies behind a hill 71 high: neither can hit the other there, and the test now passes over such places. From far off its missiles had been too fast to turn onto anyone who circled; that
+was real, and is mended (`tight`). In the middle of the side made quiet the first ten seconds cost nothing and a minute costs more than half. One who flies exactly as fast round it as it
+turns, close in (140 out at 60), stays out of its guns, but not out of its wheel.
+
+**The siege gun is as it was:** the same 24 fights end the same to the last digit on this code and on the code before it, flown by the same hands. The hands learned to hold more than one
+warning at once, so its figures over 96 fights moved a little: average 77, 76, 84% (78, 75, 84 before), good 92, 88, 88% (96, 85, 88).
+
+**Left alone it changes nothing** (`siteclear` on rock, ice and desert: the same as main). **Costs:** on High 9.9 ms of GPU a frame with it standing and its flak going off before you, 7.3 on its knees, against 6.4 for the desert
+alone and 6.1 and 8.1 for the siege gun (the limit is 12); on Low 2.2 and 1.8 (`gpuframe --scenes keep,keepdown`). A step of its fight makes 1 to 3 KB more
+garbage than the siege gun's; while the wheel's bolts fly, up to 100 KB, as any storm of bolts over a planet does (`docs/backlog.md`).
 
 ## Built: steps 8 and 9, new clouds and signs of war
 

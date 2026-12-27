@@ -34,6 +34,8 @@ test('whole, two of its guns fire at you wherever you are round it, and it turns
 test('a gun shot out pays nothing itself and goes up with its store: half of each knee beside it, so two side by side bring down the leg between', () => {
   const sim = keep(), { walker: w } = sim, at = far(sim), score = sim.score, facts = planWalker('keep'), whole = w.knees[0].dmg.hullMax, events = [];
   const share = () => w.knees.map((k) => (k.alive ? Math.round((100 * k.dmg.hull) / whole) : 0)), out = (i) => { assert.ok(hurtable(sim, guns(w)[i])); strike(sim, guns(w)[i], 1e5); events.push(...hold(sim, 0.4, at)); };
+  w.knees[facts.beside[0][0]].breach.left = 60; // (whatever would make your own fire do more)
+  w.knees[facts.beside[0][0]].breach.factor = 1.3;
   out(0);
   const [a, b] = facts.beside[0], half = share();
   for (let k = 0; k < 5; k++) assert.equal(half[k], k === a || k === b ? 50 : 100);
@@ -94,7 +96,7 @@ test('no side is quiet for good: one who weaves across the middle of it, or flie
     return told(hold(sim, 60, (t) => { way ||= Math.sign(wrap(w.gait.yaw - yaw)); return at(t, way, start.clone().sub(mid)).add(mid); }), 'guns').length;
   };
   assert.ok(bursts((t, way, from) => from.add(new Vector3(Math.cos(t * 1.1) * 40, 0, Math.sin(t * 1.1) * 40))) > 5, 'weaving');
-  assert.ok(bursts((t, way, from) => from.applyAxisAngle(new Vector3(0, 1, 0), (way * Math.max(0, t - 5) * 80) / 350)) > 3, 'ahead of it, at 80');
+  for (const speed of [30, 60]) assert.ok(bursts((t, way, from) => from.applyAxisAngle(new Vector3(0, 1, 0), (way * Math.min(speed / 350, 0.07) * Math.max(0, t - 5)))) > 3, `as fast round as it turns at first, up to ${speed}`);
 });
 
 test('its mark is its mark till its wheel stops, it stops with its last gun, and it forgets a quiet side once it is calm', () => {
@@ -112,13 +114,14 @@ test('its mark is its mark till its wheel stops, it stops with its last gun, and
   assert.ok(wheels > 5 && on.some(Boolean) && on.some((mate) => !mate), `${wheels} wheels, some at each of you`);
   hold(sim, 40, () => at, () => w.attacks.wheel !== null);
   for (const g of guns(w)) if (g.alive) w.down(Object.assign(g, { alive: false }), 'player');
+  hold(sim, 3 * DT, () => at);
+  assert.equal(w.attacks.wheel, null, 'at once');
   const after = hold(sim, 4, () => at);
-  assert.equal(w.attacks.wheel, null);
   assert.ok(told(after, 'fired').filter((e) => e.gun === 'wheel').length === 0, 'no fire from guns that are gone');
 
   const back = keep(), side = (unarm(back, [0, 1]), by(back, 400, between(0, 1), 110));
   hold(back, 9, () => side);
-  hold(back, 14, () => by(back, 1500, 0, 300));
+  hold(back, 14, () => by(back, 1500, between(0, 1), 300)); // (on that side still)
   assert.equal(back.walker.mode, 'work');
   const { gait } = back.walker, here = by(back, 400, between(0, 1), 110), yaw = gait.yaw;
   back.walker.takes(back.walker.core, 'player');
@@ -273,6 +276,17 @@ test('every attack of its shows itself for its whole warning, and it has one for
     for (const warned of falls[k]) assert.ok(warned >= ATTACKS[k].warn - 3 * DT, `${k} shows itself ${warned}`);
   }
   assert.ok(came.far.has('flak') && came.far.has('salvo') && came.mid.has('wheel') && came.near.has('stamp') && came.top.has('missiles'));
+});
+
+test('calm again, its flak is lowered, and has not wound round after you', () => {
+  const sim = keep(), { walker: w } = sim, flak = w.aim[w.plan.guns.findIndex((g) => g.kind === 'flak')];
+  w.takes(w.core, 'player');
+  hold(sim, 40, (t) => by(sim, 420, t * 0.4, 200)); // more than twice round it
+  assert.ok(Math.abs(flak.yaw) <= Math.PI + 0.1, `${flak.yaw}`);
+  assert.ok(flak.pitch > 0.1);
+  hold(sim, 18, () => by(sim, 1500, 0, 300));
+  assert.equal(w.mode, 'work');
+  assert.ok(Math.abs(flak.pitch) < 1e-6 && Math.abs(flak.yaw) < 1e-6, `${flak.pitch} ${flak.yaw}`);
 });
 
 test('at its work it fires over the horizon and never at you', () => {

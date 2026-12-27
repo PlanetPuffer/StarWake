@@ -10,7 +10,7 @@ import { hypot3 } from './hypot.js';
 const SWINGS = 3;       // its flak is laid this fast (radians a second)
 const LOW = -0.4;       // it goes for nobody seen further under it than this (radians)
 const MINDS = 5;        // so long with fewer than two of its guns on you, and it begins to turn
-const HURRY = 15;       // …and this long after that to hurry: by its own pace again every FASTER seconds, FASTEST times it at the most, so that no side is quiet for good
+const HURRY = 15;       // …and this long after that to hurry: by its own pace again every FASTER seconds, FASTEST times it at the most, so that it finds all but one who keeps exact pace ahead of it, close in
 const FASTER = 4, FASTEST = 6;
 const LOOK = 0.05;      // it feels round itself in steps of this
 const OUT = 0.75;       // its missiles leave its crown leaning out this much
@@ -122,6 +122,10 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
     }
     if (!going) {
       const who = meant('wheel');
+      if (standing() === 0) { // the last of them shot out as they wound up
+        attacks.lines.length = 0;
+        return void done('wheel');
+      }
       lit.wheel += dt;
       if (who && lit.wheel < S.warn - S.hold) pitch = over(who, 0);
       swing(-S.sweep / 2, dt, SWINGS);
