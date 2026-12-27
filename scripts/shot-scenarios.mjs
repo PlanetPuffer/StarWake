@@ -1635,7 +1635,7 @@ const LIT_HELPERS = `(() => {
     return flat;
   };
   window.__lit = {
-    reset() { while (kept.length) { const [o, key, was] = kept.pop(); o[key] = was; } starwake.view.redraw(); },
+    reset() { const took = kept.some(([, key]) => key === 'hidden'); while (kept.length) { const [o, key, was] = kept.pop(); o[key] = was; } if (took) this.settle(); else starwake.view.redraw(); },
     bare(ships) {
       for (const g of meshes(ships)) g.traverse((m) => {
         if (m.isSprite || /^(glow|engine|vein|pivot\\d+|sac)$/.test(m.material?.name)) set(m, 'visible', false);
@@ -1643,7 +1643,9 @@ const LIT_HELPERS = `(() => {
       });
       starwake.view.redraw();
     },
-    none(ships) { for (const g of meshes(ships)) set(g, 'visible', false); starwake.view.redraw(); },
+    // The ground as it is without them: their shadows gone too, and drawn anew (a few frames, a tile each), or a target would be held against its own.
+    none(ships) { for (const g of meshes(ships)) set(g, 'visible', false); for (const e of ships) set(e, 'hidden', true); this.settle(); },
+    settle() { for (let k = 0; k < 60; k++) starwake.view.redraw(); },
     mask(ships) {
       let flat = null;
       for (const g of meshes(ships)) g.traverse((m) => { if (m.material?.name === 'glow') flat ??= m.material.clone(); });
@@ -6469,7 +6471,7 @@ export const SCENARIOS = {
       ]);
       return [
         ...launchRun(side, from), ...invincible, { call: LIT_HELPERS },
-        ...[...LIT_GROUNDS, 'alien'].flatMap((ground) => [
+        ...(process.env.GROUNDS?.split(',') ?? [...LIT_GROUNDS, 'alien']).flatMap((ground) => [
           { call: FIND_CONVOY(from, { biome: ground }) }, CALM, { settle: 6 },
           ...(ground === 'alien' ? sighted(ground, 'brood', sacsPick) : sweep(ground, LIT_PAINTS(ground), convoyPick)), ...fixed(ground),
         ]),

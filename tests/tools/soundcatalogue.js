@@ -23,7 +23,7 @@ import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
 import { WING_GUN } from '../../src/sim/wing.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing', 'cut'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -410,6 +410,8 @@ export function catalogue() {
     twice('Capital ships', 'The Hive-ark arriving', 'The Hive-ark groans as it comes', 'lungeTell', CAPITAL_ARRIVAL),
     ...arrivals(),
     twice('Ships coming and going', 'A dropship coming down', 'A dropship glides in to land its troops', 'dropship'),
+    twice('Warnings', 'A stalker about to leap', 'It crouches before your wall and its jets light', 'jetsTell', 3.2),
+    twice('Ships coming and going', 'A stalker leaping your wall', 'Its jets kick it over', 'jetLeap'),
     twice('Ships coming and going', 'A ship jumping away', 'One of your wing, a freighter you guarded, a rescued pilot, a courier or a beaten fleet’s ship leaves', 'departure', 'ship'),
     twice('Capital ships', 'A capital ship jumping away', 'It leaves for hyperspace', 'departure', 'capital'),
     ...yourJump(),
