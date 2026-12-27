@@ -64,7 +64,7 @@ export function rides(state) {
     if (haul < 0.97 && !inside) list.push(line(MOUTHS[1], MOUTHS[1].map((v, i) => lerp(v, at[i], Math.min(1, thrown)))));
   }
   if (others) for (const [n, { winch, way }] of WAITING.entries()) {
-    const free = winch === 0 ? loose : 0, p = along(way, drift).map((v, i) => v + free * [2.2, 1.6, -3.5][i]);
+    const free = winch === 0 ? loose : 0, p = along(way, drift).map((v, i) => v + free * [1.6, -0.8, -3][i]);
     list.push({ model: 'gunboat wreck', at: p, yaw: 1.4 * n + 0.6 + time * 0.06 * (n % 2 ? 1 : -1) + free * 2.5, pitch: 0.4 - 0.5 * n + free * 1.5 });
     if (!free) list.push(line(MOUTHS[winch], p));
   }

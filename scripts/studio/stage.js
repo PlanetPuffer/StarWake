@@ -47,12 +47,19 @@ function build(model) {
   if (show?.kind === 'cruiser') return still(createCruiser(show.id).object);
   if (show?.kind === 'guard') return still(createGuard(show.side, show.id).object);
   if (model.warship) {
-    const ship = createWarship(model.warship);
+    let ship = createWarship(model.warship);
     const sites = new Set(model.warship.fittings.filter((f) => f.wound).map((f) => f.name));
     let hurt = new Set(), pieces = null;
     const object = new THREE.Group().add(ship.object);
     // A number under a fitting's own name opens it alone, one under `heat <name>` lights it; what is in the list `gone` is shot off, its wound burning.
     const set = (state = {}) => {
+      if (pieces && !(state.broken > 0)) { // whole again: a ship come apart does not mend, so another
+        ship.dispose();
+        ship = createWarship(model.warship);
+        object.add(ship.object);
+        pieces = null;
+        hurt = new Set();
+      }
       const { open = 0, turretYaw = 0, turretPitch = 0, gone = false, heat = 0 } = state, lost = new Set(Array.isArray(gone) ? gone.filter((n) => sites.has(n)) : []);
       for (const name of hurt) if (!lost.has(name)) ship.mend(name);
       for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open: state[name] ?? open, heat: state[`heat ${name}`] ?? heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) });
@@ -60,7 +67,7 @@ function build(model) {
       hurt = lost;
       ship.pose();
       if (!(state.broken > 0)) return;
-      // Come apart these seconds ago, each piece drifting as `model.drift` says ({ way, spin }, units and radians a second). It does not mend.
+      // Come apart these seconds ago, each piece drifting as `model.drift` says ({ way, spin }, units and radians a second).
       if (!pieces) object.add(...(pieces = ship.breakUp()).map((p) => p.object));
       pieces.forEach((p, i) => {
         const { way, spin } = model.drift[i], axis = new THREE.Vector3(...spin), rate = axis.length();

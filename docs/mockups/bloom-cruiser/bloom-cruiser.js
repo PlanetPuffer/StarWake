@@ -8,7 +8,6 @@ const cruiser = { name: 'crescent', warship: CRESCENT, origin: true, drift: DRIF
 export const MODELS = [
   { ...cruiser, load: rides },
   { ...cruiser, name: 'crescent bare' }, // for the line of ships
-  { ...cruiser, name: 'crescent falling' }, // breaks up, and stays so
   ...RIDERS,
   { name: 'vigil', show: { kind: 'cruiser', id: 'vigil' } }, { name: 'bombard', show: { kind: 'cruiser', id: 'bombard' } }, { name: 'ovarch', warship: OVARCH },
 ];
@@ -37,7 +36,7 @@ export const ROUND = {
       shot('3. Red light runs aft with it', [9, 0.9, 2.2], [0, 0.1, 3.1], 36, inside(3.0)),
       shot('4. Out at the gate, awake', [4.6, 1.5, 17.5], [0.5, 0, 10.4], 34, inside(13)),
     ] },
-    { height: 460, shots: [shot('Hurt: two winches and a spitter gone', [13, 6, -24], [0, 0.4, -0.5], 40, { gone: ['winch-1', 'winch-3', 'spit-1'] }), shot('Its gate shot off', [9, 4, 21], [0, 0.4, 6], 38, { gone: ['gate'] }), { label: 'It breaks in three', model: 'crescent falling', state: { gone: WINCHES, broken: 5 }, eye: at(29, 7, -14), look: at(0, 0, 0), fov: 46 }] },
+    { height: 460, shots: [shot('Hurt: two winches and a spitter gone', [13, 6, -24], [0, 0.4, -0.5], 40, { gone: ['winch-1', 'winch-3', 'spit-1'] }), shot('Its gate shot off', [9, 4, 21], [0, 0.4, 6], 38, { gone: ['gate'] }), { label: 'It breaks in three', model: 'crescent', state: { others: 0, gone: WINCHES, broken: 5 }, eye: at(29, 7, -14), look: at(0, 0, 0), fov: 46 }] },
     { height: 330, shots: [{ label: 'At one scale: the Vigil, the Bombard, the Ovarch, the Crescent', things: [{ model: 'vigil', at: [0, 0, 640] }, { model: 'bombard', at: [0, 0, 250] }, { model: 'ovarch', at: [0, 0, -60] }, { model: 'crescent bare', at: [0, 0, -380] }].map((t) => ({ ...t, yaw: 0.35 })), state: LIT, eye: [2500, 160, 100], look: [0, 0, 100], fov: 19 }] },
   ],
   scenes: [
@@ -45,8 +44,8 @@ export const ROUND = {
     { words: ['It throws a line', 'one from each of four winches, to any wreck in reach'], model: 'crescent', seconds: 4.6, eye: [at(14, 6, -22), at(12.5, 5, -20)], look: at(1.5, -1.6, -5.4), fov: 50, keys: run(4.6, (t) => ({ others: 1, drift: 0.45, throw: Math.max(0.02, ease(t, 0.6, 2.2)), haul: ease(t, 2.4, 6.5) })) },
     { words: ['It draws the wreck in', 'the others wait on their lines: you can shoot them there'], model: 'crescent', seconds: 6.6, eye: [at(12, 4.5, -17), at(9.5, 3, -12)], look: [at(0.6, -2.1, -1.4), at(0.4, -1.7, 0.2)], fov: 48, keys: run(6.6, (t) => ({ others: 1, drift: 0.5 + t * 0.03, throw: 1, haul: 0.38 + 0.62 * ease(t, 0, 4.2), cradle: ease(t, 0, 1.4) * (1 - ease(t, 4.5, 5.9)) })) },
     { words: ['Shut in, it goes aft', 'plates lift over red light as it passes'], model: 'crescent', seconds: 7.4, eye: [at(10.5, 1.4, -2.5), at(10.5, 1.0, 5.2)], look: [at(0, -1.6, 3.2), at(0, -1.6, 5.4)], fov: 46, keys: run(7.4, (t) => ({ others: 0, ...inside(HELD[2] + ease(t, 0.4, 10) * 12.6) })) },
-    { words: ['The gate opens, and a raider flies out awake', 'meet it there: the gate can be shot off while it is open'], model: 'crescent', seconds: 6.4, eye: [at(5.6, 2, 16), at(6.4, 2.4, 20)], look: [at(0, -1.1, 8.4), at(0.8, -0.3, 11.5)], fov: 48, keys: run(6.4, (t) => ({ others: 0, ...inside(5.4 + t * 1.25 + Math.max(0, t - 3.4) ** 2 * 0.7) })) },
+    { words: ['The gate opens, and a raider flies out awake', 'meet it there: the gate can be shot off while it is open'], model: 'crescent', seconds: 7, eye: [at(4.4, 1.2, 15.5), at(4.8, 0.5, 20)], look: [at(-0.4, -0.7, 8.6), at(0.6, -0.1, 12.5)], fov: 50, keys: run(7, (t) => ({ others: 0, ...inside(5.4 + t * 1.5 + Math.max(0, t - 3.8) ** 2 * 0.45) })) },
     { words: ['Shoot a winch off', 'its line drops, and the wreck on it goes free'], model: 'crescent', seconds: 5.4, eye: [at(9, 7, -21), at(8, 6.4, -19)], look: at(0.6, 0.4, -3.6), fov: 50, blasts: [[1.0, SHOTS_AT, 1.2], [1.35, SHOTS_AT, 1.6], [1.7, SHOTS_AT, 4]], keys: run(5.4, (t) => ({ others: 1, drift: 0.62, ...(t >= 1.7 && { gone: ['winch-1'], loose: Math.max(0.001, (t - 1.7) * 0.3) }) })) },
-    { words: ['All four gone, and it breaks up', 'three blasts along it for a warning, then both horns come away'], model: 'crescent falling', seconds: 8, eye: [at(23, 5, -16), at(28, 7, -15)], look: at(0, -1.6, 0.4), fov: 46, blasts: [[0.4, at(1.6, -5, -1), 4], [1.3, at(1.8, 3.4, 2), 4.5], [2.2, at(2, 1, 6), 5.5], [3, at(1.5, 3.2, 2.4), 9], [3, at(1.5, -3.2, 2.4), 9]], keys: run(8, (t) => ({ gone: WINCHES, broken: Math.max(0, t - 3) })) },
+    { words: ['All four gone, and it breaks up', 'three blasts along it for a warning, then both horns come away'], model: 'crescent', seconds: 8, eye: [at(23, 5, -16), at(28, 7, -15)], look: at(0, -1.6, 0.4), fov: 46, blasts: [[0.4, at(1.6, -5, -1), 4], [1.3, at(1.8, 3.4, 2), 4.5], [2.2, at(2, 1, 6), 5.5], [3, at(1.5, 3.2, 2.4), 9], [3, at(1.5, -3.2, 2.4), 9]], keys: run(8, (t) => ({ others: 0, gone: WINCHES, broken: Math.max(0, t - 3) })) },
   ],
 };
