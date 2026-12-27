@@ -29,8 +29,8 @@ export const LINE = Object.freeze({ reach: 700, gap: 1.2, out: 1.2, haul: 9, int
 export const PASSAGE = Object.freeze({ shut: 1, aft: 3, gate: 2.9 });
 /** At most this many of its raiders alive at once, and this many in all. */
 export const AT_ONCE = 2, IN_ALL = 4;
-/** It comes with wrecks already on its lines, these in turn: as many as its wave (of `wakeable` ships that could wake) leaves it short of, two at the least. Most of what flies there is the Bloom's own, which never wakes. */
-export const BRINGS = Object.freeze(['gunboat', 'strafer', 'dart', 'strafer']);
+/** It comes with wrecks already on its lines, these in turn: as many as its wave (of `wakeable` ships that could wake) leaves it short of, two at the least. Most of what flies there is the Bloom's own, which never wakes. Light ones: a gunboat among them, a weak pilot at sector 3 won 17 in 100, where 83 won the wave before. */
+export const BRINGS = Object.freeze(['strafer', 'dart', 'strafer', 'dart']);
 export const bringsFor = (wakeable) => BRINGS.slice(0, Math.max(2, Math.min(BRINGS.length, IN_ALL - wakeable)));
 /** Fire does this many times its damage to a raider still in the gate: it has half its hull till it is clear. */
 export const IN_THE_GATE = 2;

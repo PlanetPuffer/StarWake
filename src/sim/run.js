@@ -688,7 +688,7 @@ export const FINALE_SCALE = 1.25;
  * The wave the Crescent leads is this share of its size (in place of FINALE_SCALE, and of its lead): the ship's winches, its
  * spitters and what it wakes are the rest of it, so that a boss-less incursion weighs what the bands allow.
  */
-export const CRESCENT_WAVE = 0.6;
+export const CRESCENT_WAVE = 0.7;
 /**
  * What each kill in a boss-less sector's final wave pays, as a share of its points: a normal wave's worth, so the ships
  * the final wave adds (FINALE_SCALE's extra) earn nothing more, and its lead pays as a plain ship (see world.js
