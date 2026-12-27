@@ -1,6 +1,6 @@
 // The paving the base's own ships roll on (gen/baseplan.js APRONS, HALLS): two aprons south of the strip with the pads in them, and the Hangar's
 // halls in the rock north of it. The lines painted on it are the very ways the ships take (gen/baseberths.js).
-import { ON_PADS, berthOf, wayIn, wayOut } from '../../gen/baseberths.js';
+import { ON_PADS, wayIn, wayOut } from '../../gen/baseberths.js';
 import { APRONS, HALLS, LEVEL, PADS, STRIP, STRIP_DECK, TAXI_BACK, TAXI_HALF, TAXI_SOUTH, pavedAt } from '../../gen/baseplan.js';
 import { L, P, hang, within } from './parts.js';
 
@@ -35,10 +35,13 @@ function lamps({ glow }, [ax, az], [bx, bz], apart = 8) {
   const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / apart));
   for (let k = 0; k <= n; k++) { const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n; glow.box([0.6, 0.35, 0.6], [x, pavedAt(z), z], L.lamp); }
 }
-/** The line down the middle of the ways to and from berth `i`, in sight from its place to the strip's edge. */
+/** The line down the middle of the ways to and from berth `i`, from its place to the strip's edge. */
 function middle(c, i) {
-  const ways = [wayOut(i), wayIn(i)].map(({ keys }) => keys.map(({ p }) => [p.x, p.z]).filter(([, z]) => Math.abs(z - STRIP.z) > 1 && z > HALLS.hidden));
-  for (const way of ways) for (let k = 2; k < way.length; k += 2) if (Math.hypot(way[k][0] - way[k - 2][0], way[k][1] - way[k - 2][1]) < 6) band(c, way[k - 2], way[k], 0.34, P.edge);
+  for (const { keys } of [wayOut(i), wayIn(i)]) {
+    const way = keys.filter(({ p }) => Math.abs(p.z - STRIP.z) > EDGE - 3 && p.z > HALLS.hidden);
+    let from = way[0];
+    for (let k = 1; k < way.length; k++) if (k === way.length - 1 || way[k].p.distanceTo(way[k + 1].p) > 6 || Math.abs(Math.sin(way[k + 1].yaw - from.yaw)) > 0.01) { if (way[k].p.distanceTo(way[k - 1].p) < 6) band(c, [from.p.x, from.p.z], [way[k].p.x, way[k].p.z], 0.34, P.edge); from = way[k]; }
+  }
 }
 
 /** An apron: down to the strip before its pads, round behind them, and the way in at its side. */
@@ -58,9 +61,9 @@ function pad(c, [x, z]) {
   });
 }
 
-/** A mouth in the rock from `x0` to `x1` along it, `wide` and `tall`, its room as far as `back`; `closed`: what its far end is painted. */
-function mouth(c, x0, x1, [wide, tall], back, closed, inside, light) {
-  const { s, glow } = c, Z = HALLS.mouth, H = LEVEL + 6 - STRIP_DECK, m = (x0 + x1) / 2, w = wide / 2, cut = 1.7, at = ([x, y], z = Z) => [x, STRIP_DECK + y, z];
+/** A mouth in the rock from `x0` to `x1` along it, `wide` and `tall`, its room as far as what is hidden; `closed`: what its far end is painted; `light`: lit, the way on from it left dark. */
+function mouth(c, x0, x1, [wide, tall], closed, inside, light) {
+  const { s, glow } = c, Z = HALLS.mouth, back = HALLS.hidden, H = LEVEL + 6 - STRIP_DECK, m = (x0 + x1) / 2, w = wide / 2, cut = 1.7, at = ([x, y], z = Z) => [x, STRIP_DECK + y, z];
   const hole = [[m - w, 0], [m + w, 0], [m + w, tall - cut], [m + w - cut, tall], [m - w + cut, tall], [m - w, tall - cut]], face = [[x0, 0], [x1, 0], [x1, tall - cut], [x1, H], [x0, H], [x0, tall - cut]];
   const out = (k) => ([x, y]) => [m + (x - m) * (1 + k / w), y > 0 ? y + k : 0];
   for (let j = 1; j < 6; j++) {
@@ -80,16 +83,16 @@ function mouth(c, x0, x1, [wide, tall], back, closed, inside, light) {
 export function taxiways(c) {
   for (const one of APRONS) apron(c, one);
   for (const at of PADS) pad(c, at);
-  const { s } = c, H = LEVEL + 6, Z = HALLS.mouth, sill = 0.5;
-  for (const [[a, b], back] of [[GATE, HALLS.back + 6], [[HALLS.from, HALLS_TO], HALLS.hidden]]) {
-    floor(c, [a, back], [b, NORTH]);
+  const { s } = c, H = LEVEL + 6, Z = HALLS.mouth;
+  for (const [a, b] of FRONTS) {
+    floor(c, [a, HALLS.hidden], [b, NORTH]);
     s.quad([a, H, Z], [b, H, Z], [b, H, Z - 9], [a, H, Z - 9], P.rock); s.quad([a, H, Z - 9], [b, H, Z - 9], [b, LEVEL - 3, Z - 22], [a, LEVEL - 3, Z - 22], P.rock);
     for (const [q, k] of [[a, 1], [b, -1]]) s.quad(...[[q, STRIP_DECK - 1, Z + 1], [q, H, Z], [q, H, Z - 9], [q, STRIP_DECK - 1, Z - 20]].map(([x, y, z]) => [x - k * 0.05, y, z]), P.rock);
     hang(c, [a, H, Z], [b, H, Z], 5, 0.4);
   }
-  mouth(c, ...GATE, [10.4, 6.6], HALLS.back + 6, P.black, P.dark, false);
-  for (const e of [-1, 1]) c.glow.box([0.7, 3.4, 0.3], [HALLS.lane + e * 5.5, STRIP_DECK + 1.2, Z + sill], L.rose);
-  for (let k = 0; k < HALLS.many; k++) { const x = HALLS.from + HALLS.apart * k; mouth(c, x, x + HALLS.apart, [10, 6.6], HALLS.hidden, P.room, P.shell, true); c.glow.box([3, 0.5, 0.4], [x + HALLS.apart / 2, STRIP_DECK + 8.2, Z + sill], L.lamp); }
+  mouth(c, ...GATE, [10.4, 6.6], P.black, P.dark, false);
+  for (const e of [-1, 1]) c.glow.box([0.7, 3.4, 0.3], [HALLS.lane + e * 5.5, STRIP_DECK + 1.2, Z + 0.5], L.rose);
+  for (let k = 0; k < HALLS.many; k++) { const x = HALLS.from + HALLS.apart * k; mouth(c, x, x + HALLS.apart, [10, 6.6], P.room, P.shell, true); c.glow.box([3, 0.5, 0.4], [x + HALLS.apart / 2, STRIP_DECK + 8.2, Z + 0.5], L.lamp); }
   floor(c, [HALLS_TO, Z], [HALLS_TO + 6, NORTH]);
-  for (let i = 0; i < 2 * ON_PADS && berthOf(i); i++) middle(c, i);
+  for (let i = 0; i < ON_PADS + HALLS.many; i++) middle(c, i);
 }

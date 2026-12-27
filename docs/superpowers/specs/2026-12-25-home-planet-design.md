@@ -1240,7 +1240,7 @@ on, right?"
 
 `sim/baseships.js` (the roster), `gen/baseberths.js` (where each stands, and its ways), `render/base/parked.js` (how they stand), `ui/basemodel.js`, `ui/basemap.js`.
 
-- **Where they are.** The first eight stand on the pads by the strip, two a pad; the rest in and before the Hangar, wherever its lot is. Each is drawn as its own kind and level, lamps for the level;
+- **Where they are.** The first eight stand on the pads by the strip, two a pad; the rest in the Hangar's halls beside it (in and before the Hangar till base-taxi, below). Each is drawn as its own kind and level, lamps for the level;
   one broken stands burnt, smoking, with scaffolding while the yard is on it. All of them are two draws.
 - **In the fight** they roll off the strip one after another, eight up at most, the rest in turn as others fall or come home. One badly hurt comes round over the drop, lands on the strip, goes back to its
   place, is mended there with sparks off it, and goes up again. With a Medical bay one shot down flies again, once.
@@ -1259,7 +1259,7 @@ on, right?"
 - **What a gun is worth** is asked of 48 fights each in `tests/basebandsships.test.js`, not 12, the limits as they were: over 12, two beam towers left the tower at 0.28 where none did too; over 48, at 0.43 against 0.24.
 - **They wear out:** 0.45 of a wingman's hull of their kind (`BASE_SHIP_HULL`), so that they come home to be mended and those that wait have their turn. At full hull none was ever lost and the base held 21 to 23 of 24.
 - **The strip is shared:** with several hurt at once a landing and a take-off take turns.
-- **The Hangar broken in the fight**, its ships stand before it, and set out from there. **The base held**, none of its ships is lost any more.
+- **The base held**, none of its ships is lost any more.
 - **In the shop** they have one place on the build map, south of the pads: those owned, those on sale, a page each. Each says it hits air, as each defence says what it hits.
 - **A skipped attack:** the best eight guard, and are at most half of what breaks.
 
@@ -1283,6 +1283,27 @@ An average pilot behind a whole wall at I with the free two guns, 48 fights each
 | sector 12 | 9.5 | 15.5 | 13.5 | 18.0 | 17.5 |
 
 The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base does 13, 36 and 48% of the force (48 fights each), 32% over the three (35 at most).
+
+### The ships roll to the strip (base-taxi)
+
+The owner on the film of PR 9, 27 December: "For the ships we by at the strip video, I don't like how to ships have to hop from their spot onto the strip."
+`gen/baseberths.js` (the ways), `gen/baseplan.js` (`APRONS`, `HALLS`, `pavedAt`), `render/base/taxiways.js` (the paving), `sim/baseships.js` `lead`.
+
+- **On the ground the whole way.** A ship leaves its place nose first, goes down a paved slope, turns onto the strip on a bend of 14, runs along it and lifts off where the rock ends. Home, it meets the strip as
+  before, brakes from 40 to 14, turns off it, goes round behind the pads and comes onto its own from the back, so that it stands ready to go: no turn on the spot, none backwards. No bend is under 7 of radius
+  (a ship is some 6 long). Its heading is where it goes, by the way it is worked out, so it cannot slide.
+- **How it stands is unchanged:** a hand's breadth over its deck, as every ship in the game stands. On its gear it leans out of a bend, dips by the nose as it brakes and settles as it stops.
+- **The plan is changed at the root** *(Ruling)*: two of the four pads stood behind the others, with rocks between all of them and the strip. They stand side by side now in two paved aprons, open down to the strip
+  before them, a way in at the side and round behind. The ground under them is levelled, the strip's kerb is open where they cross it, the rocks are gone there. Lamps along the edges; each painted line is
+  the very way a ship takes.
+- **The Hangar's eight stand in halls under the wall** *(Ruling)*, eight lit mouths in the strip's north side, across from the pads; one that comes home goes in at their gate, left of them, and comes to its place through the rock. No road
+  could truly go from the Hangar: it may be bought on any of nine lots, some behind the tower, and from there a ship would cross the carts' road, a gate and the enemy's own ways. A lift in it would need a hole in the ground of
+  each lot and a turn on the spot in the building. The Hangar itself is the works over the halls; no ship stands in or before it any more, and with it broken nothing changes for them. The town's
+  ways over the wall, the move out of a broken Hangar and its two tests are gone.
+- **It takes no longer:** from its place to the strip 4.4 s from a pad (6.7 before) and 3.4 from a hall (25 before), and 3 to 5 s more to the strip's end.
+- The crew's two landing plates (the traffic's `crew` and `hands`) lie behind the east apron now.
+
+MEASURES
 
 ### Day and night
 
