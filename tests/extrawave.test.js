@@ -94,11 +94,11 @@ test('it waits for room for all of them', () => {
 
 test("the wave's heavy ships' hits go through to the hull bar, never its last point; a fleet ship's do not", () => {
   const b = bar(0.5);
-  pierce(b, 10, 'compact');
-  assert.equal(b.hp, 3500 - 10 * PIERCE.compact);
-  pierce(b, 1e6, 'hegemony');
+  pierce(b, 10);
+  assert.equal(b.hp, 3500 - 10 * PIERCE);
+  pierce(b, 1e6);
   assert.equal(b.hp, 1);
-  pierce(b, 10, 'bloom');
+  pierce(b, 10);
   assert.equal(b.hp, 1);
 
   const { sim, ours, theirs } = late();

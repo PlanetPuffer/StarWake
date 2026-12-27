@@ -13,13 +13,10 @@ export const CALL_AFTER = 60;
 /** …and with more than this of its own left: one nearly down calls nobody. */
 export const CALL_LEAST = 0.2;
 
-/**
- * What a hit of its heavy ships does to a part, it does this many times over to the bar of the capital that carries it, by
- * the side that calls: a Bastion's guns stop more of a wave than a Meridian's, and a pilot flying from one leads by more.
- */
-export const PIERCE = Object.freeze({ compact: 14, hegemony: 6 });
+/** What a hit of its heavy ships does to a part, it does this many times over to the bar of the capital that carries it. */
+export const PIERCE = 10;
 /** Its ships' hulls and shields are this many times a fleet ship's: they cross the whole battle to get there. */
-export const WAVE_HULL = 3;
+export const WAVE_HULL = 5;
 /** They jump in this far behind their capital, from the other, and this far over it… */
 export const WAVE_BEHIND = 300;
 export const WAVE_OVER = 200;
@@ -43,7 +40,7 @@ export function calls(mine, theirs, since) {
   return since >= CALL_AFTER && left > CALL_LEAST && theirs.hp / theirs.max - left >= CALL_BEHIND;
 }
 
-/** A hit of `amount` by one of `side`'s wave's heavy ships on a part of the capital with hull bar `bar` goes through to it: never its last point, which is its foe's broadsides' to take. */
-export function pierce(bar, amount, side) {
-  bar.hp = Math.min(bar.hp, Math.max(1, bar.hp - amount * (PIERCE[side] ?? PIERCE.compact)));
+/** A hit of `amount` by one of a wave's heavy ships on a part of the capital with hull bar `bar` goes through to it: never its last point, which is its foe's broadsides' to take. */
+export function pierce(bar, amount) {
+  bar.hp = Math.min(bar.hp, Math.max(1, bar.hp - amount * PIERCE));
 }

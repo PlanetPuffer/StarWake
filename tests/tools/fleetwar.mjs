@@ -22,8 +22,8 @@
 // yours was gone at the end and which of its four parts that breaks (capitalstate.js), battles won and lost apart; `--healed` the
 // hull points a battle that each capital's parts healed (partsheal.js), by role; `--leads` how the lead runs: for each
 // of LEADS, how many battles have either side that far behind (a share of a bar) after the first minute with its own bar
-// still over a quarter, when it first is (the median), what both bars are then, and how often that side won after all; `--raw` each battle's own line, its bars every
-// BARS_EVERY; `--levels` what yours is improved to. `--set` tries numbers: exported constants of `src/sim`
+// still over a quarter, when it first is (the median), what both bars are then, and how often that side won after all; `--raw` each battle's own line: its margin, length, when each side called
+// its extra wave (extrawave.js) and what each took off the other's bar, and both bars every BARS_EVERY; `--levels` what yours is improved to. `--set` tries numbers: exported constants of `src/sim`
 // by file, in a copy.
 // `idle` does nothing in the battle a pilot flies (two mates, the rival squadron), which `unaided` is not: put a pilot
 // beside it, never beside `unaided`, to see what flying is worth. `--mates 0` and `--no-rivals` leave out either squadron. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
@@ -82,7 +82,7 @@ function report({ hands, side, name, way }, all) {
     const rs = all.filter((r) => r.called[who] !== null);
     return `${who} in ${Math.round((100 * rs.length) / all.length)}% at ${(mean(rs.map((r) => r.called[who])) / 60).toFixed(1)} min, ${Math.round(mean(rs.map((r) => r.pierced[who])))} off the other's bar, won after ${Math.round((100 * rs.filter((r) => (who === 'ours') === r.margin > 0).length) / Math.max(1, rs.length))}%`;
   }).join('; ')}; mean length ${mean(minutes).toFixed(2)} min`);
-  if (opts.raw) for (const r of all) console.log(`#${JSON.stringify([hands, side, r.seed, Number(r.margin.toFixed(4)), Math.round(r.length), r.called, r.bars.map((b) => b.map((x) => Math.round(x * 1000)))])}`);
+  if (opts.raw) for (const r of all) console.log(`#${JSON.stringify([hands, side, r.seed, Number(r.margin.toFixed(4)), Math.round(r.length), { ...r.called, took: [Math.round(r.pierced.ours), Math.round(r.pierced.theirs)] }, r.bars.map((b) => b.map((x) => Math.round(x * 1000)))])}`);
   if (opts.leads) for (const [who, sign] of [['you', 1], ['they', -1]]) for (const mark of LEADS) {
     const firsts = all.map((r) => ({ r, i: r.bars.findIndex(([a, b], k) => k * BARS_EVERY >= 60 && Math.min(a, b) > 0.25 && sign * (b - a) >= mark) })).filter(({ i }) => i >= 0);
     const mid = (xs) => xs.sort((a, b) => a - b)[xs.length >> 1] ?? 0, at = (k) => mean(firsts.map(({ r, i }) => r.bars[i][k])).toFixed(2);

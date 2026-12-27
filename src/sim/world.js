@@ -5464,7 +5464,7 @@ export function createSim({
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
-    if (ship.mount?.host.hullBar && battle?.ships.get(source)?.extra) pierce(ship.mount.host.hullBar, amount, battle.ships.get(source).side);
+    if (ship.mount?.host.hullBar && battle?.ships.get(source)?.extra) pierce(ship.mount.host.hullBar, amount);
     if (ship.mount?.host.battle && by === 'player' && !finisher && !ship.mount.host.flagship) amount *= YOUR_FIRE;
     if (ship.mount?.host.battle && battle.squad?.strikers.has(source)) amount *= STRIKER_FIRE;
     const { task } = ship.mount?.host ?? ship; // a fleet ship's own part (an Aegis's ring) is hit as it is
