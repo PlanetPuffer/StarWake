@@ -21,7 +21,7 @@ export const SHY = 150, SHY_FOR = 3;
 const MENDERS = 3, MENDED = 2; // come from the wound to a ship of yours, and the ships they come to at once
 const COME = 4;                // of a wreck's crew come to yours
 const SIZE = 1.5, AT_SHIP = 0.36; // of the kit's drone, 3 long; and how much of it at a ship's hull
-const WELD = 2, AT_WELD = 0.26; // a spark at a wreck, and at a ship
+const WELD = 2, AT_WELD = 0.31; // a spark at a wreck, and at a ship
 const STAND = 2.2;             // off what it works on
 const JOB = 6;                 // spots a gang does round one place
 const LIT = 1, DARK = 0.12, HAILS = 1.3; // its lamps at work, hidden, and turned to you
@@ -147,7 +147,7 @@ export function createDrones(sim, root, drawnAt) {
   }
 
   /** The `k`th drone's `n`th place at a ship `r` big, in the ship's own measures, into `into`: its own quarter of it, two each side, over the wing and clear of what the pilot reads. */
-  const berth = (r, k, n, into) => into.set((k % 2 ? -1 : 1) * r * ((k < 2 ? 0.7 : 0.98) + 0.16 * rand(k, n)), r * (0.3 + 0.12 * rand(k, n + 0.3)), r * ((k < 2 ? -0.5 : 0.55) + 0.3 * (rand(k, n + 0.6) - 0.5)));
+  const berth = (r, k, n, into) => into.set((k % 2 ? -1 : 1) * r * ((k < 2 ? 0.68 : 0.86) + 0.16 * rand(k, n)), r * (0.3 + 0.12 * rand(k, n + 0.3)), r * ((k < 2 ? -0.5 : 0.55) + 0.3 * (rand(k, n + 0.6) - 0.5)));
   /** Where the `k`th drone at a ship `radius` big, drawn at `at`, is: into `_eye`, and what it faces there into `_hull`. At its berth for most of its turn, then over to the next. Whether it is at work. */
   function over(at, radius, k, time) {
     const t = time / SHIFT + k * 0.37, n = Math.floor(t), go = ease((t - n - 0.72) / 0.28), r = radius * 0.75 + 1;
@@ -159,7 +159,7 @@ export function createDrones(sim, root, drawnAt) {
     return go === 0;
   }
   /** How hard the `k`th sparks at a ship's hull. */
-  const welds = (k, time) => (fract(time * 0.9 + k * 0.37) < 0.6 ? 0.4 + 0.6 * rand(k, Math.floor(time * 24)) : 0);
+  const welds = (k, time) => (fract(time * 0.9 + k * 0.37) < 0.72 ? 0.4 + 0.6 * rand(k, Math.floor(time * 24)) : 0);
 
   /** Drone `d`, the `k`th of its crew, `share` of the way from its work to your ship drawn at `at`, in a low arc, its nose the way it goes until it is there. Whether it is at work there. */
   function comes(d, k, at, share, time) {
