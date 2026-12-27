@@ -144,6 +144,7 @@ function solids(object) {
 
 /** Whether tile (i, j)'s shade may change with what stands on tile (a, b), the way to the sun over the ground being (x, z). */
 export function shadedBy(i, j, a, b, x, z) {
+  if (Math.abs(a - i) <= 1 && Math.abs(b - j) <= 1) return true; // next to it: the land ABOUT a place is looked at too, over the border
   // The box round the tile, drawn out toward the sun.
   const lowI = i + Math.min(0, (x * REACH) / TILE), highI = i + Math.max(0, (x * REACH) / TILE), lowJ = j + Math.min(0, (z * REACH) / TILE), highJ = j + Math.max(0, (z * REACH) / TILE);
   if (a <= lowI - 1 || a >= highI + 1 || b <= lowJ - 1 || b >= highJ + 1) return false;

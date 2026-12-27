@@ -25,11 +25,13 @@ test('the tiles reach past all the ground that is seen, and no two in reach shar
   assert.equal(new Set(Array.from({ length: TILES * TILES }, (_, k) => slotOf((k % TILES) - 7, Math.floor(k / TILES) - 3))).size, TILES * TILES);
 });
 
-test('a tile is shaded by what lies toward the sun of it, and by nothing beside or behind it', () => {
+test('a tile is shaded by what lies toward the sun of it, by the edge of each tile next to it, and by nothing else', () => {
   assert.ok(shadedBy(0, 0, 0, 0, 1, 0) && shadedBy(0, 0, 1, 0, 1, 0) && shadedBy(0, 0, 2, 0, 1, 0));
-  assert.ok(!shadedBy(0, 0, -1, 0, 1, 0) && !shadedBy(0, 0, 4, 0, 1, 0) && !shadedBy(0, 0, 1, 1, 1, 0));
+  assert.ok(!shadedBy(0, 0, 4, 0, 1, 0) && !shadedBy(0, 0, 2, 1, 1, 0));
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) assert.ok(shadedBy(0, 0, a, b, 1, 0), 'a wall just over the border is looked at');
+  assert.ok(!shadedBy(0, 0, -2, 0, 1, 0) && !shadedBy(0, 0, 0, 2, 1, 0));
   const d = Math.SQRT1_2;
-  assert.ok(shadedBy(5, 5, 4, 4, -d, -d) && shadedBy(5, 5, 4, 5, -d, -d) && !shadedBy(5, 5, 3, 5, -d, -d) && !shadedBy(5, 5, 6, 6, -d, -d));
+  assert.ok(shadedBy(5, 5, 4, 4, -d, -d) && shadedBy(5, 5, 4, 5, -d, -d) && !shadedBy(5, 5, 3, 5, -d, -d) && !shadedBy(5, 5, 7, 7, -d, -d));
 });
 
 test('on Low nothing is drawn or made, and the shader is told to look nothing up', () => {
@@ -59,7 +61,7 @@ test('the land is drawn a few tiles a frame, once, and again only where somethin
   lifts[55]();
   assert.equal(shade.owed, 1, 'one tile lost what stood on it');
   const again = drawnBy(r, () => settle(shade, eye));
-  assert.ok(again >= 2 && again <= 10, `${again} drawn for one thing fallen`);
+  assert.equal(again, 11, 'for one thing fallen: its tile\'s heights, and the shade of the nine round it and of one farther from the sun');
   assert.equal(r.autoClear, true);
   assert.equal(r.getRenderTarget(), null);
 });
