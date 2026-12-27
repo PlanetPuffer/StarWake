@@ -66,6 +66,7 @@ const PAGE = `(() => {
     dropdepth: wrap('blitFramebuffer', (blit) => (...a) => { gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); blit(...a); }),
     dropboth: wrap('blitFramebuffer', (blit) => (...a) => { gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); blit(...a); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); }),
     smallframe: small(() => [S.target]), smallbloom: small(() => [...glow]), smallall: small(() => [S.target, ...glow]),
+    nodepth: () => { const t = S.target; t.dispose(); t.depthBuffer = false; return () => { t.dispose(); t.depthBuffer = true; }; },
     nothing: () => () => {},
   };
   const pixel = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);

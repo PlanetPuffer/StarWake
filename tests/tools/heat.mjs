@@ -1,7 +1,8 @@
 // What a second of the game costs, screen by screen, on a display of a given rate: `npm run heat` (or `node
 // tests/tools/heat.mjs`) plays the built game in a headless Chrome on the real GPU and prints, for each second, the frames
 // drawn, the GPU's milliseconds, the watts it draws (the whole machine's: close other things that draw), and the CPU's:
-// the page's main thread, all of the page's process, and Chrome's GPU process (what the page's drawing costs the CPU).
+// the page's main thread, all of the page's process, Chrome's GPU process (what the page's drawing costs the CPU), and the
+// watts the CPU spends on those two processes alone (what else runs hardly moves these: trust them before its milliseconds).
 // macOS only (the GPU's time is what the kernel counts for Chrome's GPU process).
 //
 //   --scenes a,b        only these (--list names them)            --quality high,low   the qualities (default high)
@@ -131,19 +132,30 @@ function options(argv) {
   return o;
 }
 
-/** The watts the graphics chip draws over `seconds` (see gpuwatts.c, built the first time), NaN where it cannot be read. */
-async function gpuWatts(seconds) {
-  if (watts === undefined) {
-    const dir = mkdtempSync(join(tmpdir(), 'starwake-heat-')), built = join(dir, 'gpuwatts');
+const readers = {}; // each reader's program, built the first time; null: it would not build
+function built(name, ...libraries) {
+  if (readers[name] === undefined) {
+    const dir = mkdtempSync(join(tmpdir(), 'starwake-heat-')), program = join(dir, name);
     process.on('exit', () => rmSync(dir, { recursive: true }));
-    spawnSync('cc', [join(root, 'tests/tools/gpuwatts.c'), '-o', built, '-framework', 'CoreFoundation', '-lIOReport']);
-    watts = existsSync(built) ? built : null;
+    spawnSync('cc', [join(root, `tests/tools/${name}.c`), '-o', program, ...libraries]);
+    readers[name] = existsSync(program) ? program : null;
   }
-  return watts ? promisify(execFile)(watts, [String(seconds)]).then((r) => Number(r.stdout), () => NaN) : NaN;
+  return readers[name];
 }
-let watts; // the built reader; null: it would not build
 
-/** One screen of the build in `file`, `{ frames, asked, gpu, watts, main, page, chrome }` a second, in a browser of its own. */
+/** The watts the graphics chip draws over `seconds` (see gpuwatts.c), NaN where it cannot be read. */
+async function gpuWatts(seconds) {
+  const reader = built('gpuwatts', '-framework', 'CoreFoundation', '-lIOReport');
+  return reader ? promisify(execFile)(reader, [String(seconds)]).then((r) => Number(r.stdout), () => NaN) : NaN;
+}
+
+/** The joules the CPU has spent on the processes `pids` so far (see cpujoules.c), NaN where it cannot be read. */
+function cpuJoules(pids) {
+  const reader = built('cpujoules'), lines = reader ? spawnSync(reader, pids.map(String), { encoding: 'utf8' }).stdout.trim().split('\n') : [];
+  return lines.length === pids.length ? lines.reduce((sum, line) => sum + Number(line.split(' ')[0]) / 1e9, 0) : NaN;
+}
+
+/** One screen of the build in `file`, `{ frames, asked, gpu, watts, main, page, chrome, cpuwatts }` a second, in a browser of its own. */
 async function read(file, name, quality, limit, o) {
   const screen = SCREENS[name];
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: [...chromeArgs({ gpu: true }), ...(o.sound ? ['--disable-audio-output'] : [])] });
@@ -164,7 +176,7 @@ async function read(file, name, quality, limit, o) {
         t: performance.now(), ...(await tab.evaluate(() => ({ frames: __frames.game + __frames.preview, asked: window.__asked ?? 0 }))),
         main: metrics.find((m) => m.name === 'TaskDuration').value * 1000,
         page: processInfo.filter((p) => p.type === 'renderer').reduce((sum, p) => sum + p.cpuTime, 0) * 1000,
-        chrome: gpu.cpuTime * 1000, gpu: gpuMs(gpu.id),
+        chrome: gpu.cpuTime * 1000, gpu: gpuMs(gpu.id), cpuwatts: cpuJoules([gpu, ...processInfo.filter((p) => p.type === 'renderer')].map((p) => p.id)),
       };
     };
     const a = await sample();
@@ -176,20 +188,20 @@ async function read(file, name, quality, limit, o) {
   }
 }
 
-const COLUMNS = ['frames', 'asked', 'gpu', 'watts', 'main', 'page', 'chrome', 'load'];
+const COLUMNS = ['frames', 'asked', 'gpu', 'watts', 'main', 'page', 'chrome', 'cpuwatts', 'load'];
 const o = options(process.argv.slice(2));
 if (process.platform !== 'darwin') throw new Error('macOS only: it reads the GPU time the kernel counts');
 o.html ??= [['now', builtPage()]];
 console.log(`a second on a ${o.hz} Hz display, ${o.size.join('x')} at ${o.ratio}x, the least of ${o.rounds} (watts: the middle, load: the most); ms but for the frames and the animation frames asked for`);
-console.log(['screen'.padEnd(13), 'build'.padEnd(24), ...COLUMNS.map((c) => c.padStart(8))].join(''));
+console.log(['screen'.padEnd(13), 'build'.padEnd(24), ...COLUMNS.map((c) => c.padStart(c.length > 7 ? 10 : 8))].join(''));
 for (const scene of o.scenes) {
   const rows = o.html.flatMap(([name, file]) => o.quality.flatMap((q) => o.limit.map((l) => ({ label: `${name} ${q} ${l}`, args: [file, scene, q, l, o], readings: [] }))));
   for (let r = 0; r < o.rounds; r++) for (const row of rows) row.readings.push(await read(...row.args));
   for (const { label, readings } of rows) {
     const reading = COLUMNS.map((c) => {
       const list = readings.map((x) => x[c]).sort((a, b) => a - b);
-      return list[c === 'watts' ? list.length >> 1 : c === 'load' ? list.length - 1 : 0];
+      return list[c.endsWith('watts') ? list.length >> 1 : c === 'load' ? list.length - 1 : 0];
     });
-    console.log([scene.padEnd(13), label.padEnd(24), ...reading.map((v, i) => v.toFixed(i < 2 ? 0 : 1).padStart(8))].join(''));
+    console.log([scene.padEnd(13), label.padEnd(24), ...reading.map((v, i) => v.toFixed(i < 2 ? 0 : COLUMNS[i] === 'cpuwatts' ? 2 : 1).padStart(COLUMNS[i].length > 7 ? 10 : 8))].join(''));
   }
 }

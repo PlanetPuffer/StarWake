@@ -10,16 +10,26 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 // steps of a 64th (blue a 32nd), under what the screen's own 255 can show.
 const SMALL = { format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' }, WHOLE = { format: THREE.RGBAFormat, internalFormat: null };
 
-// A number is cut down to the step under it as it is written, half a step's loss on the whole: a share of it, put back here,
-// as light goes through a dozen buffers on its way through the bloom.
-const EVEN = 'vec3(1.0054, 1.0054, 1.0108)';
+// The GPU cuts a number down to the step under it as it writes one. Half a step more first (6 bits are kept, of blue 5, of
+// a float's 23) makes that the nearest: cut down, your base's rails fell under what glows, and light lost a tenth on its
+// way through the bloom. Zero stays zero.
+const NEAREST = 'gl_FragColor.rgb = uintBitsToFloat( floatBitsToUint( gl_FragColor.rgb ) + uvec3( 0x10000u, 0x10000u, 0x20000u ) );';
+// Nothing is tone mapped as it is drawn into this frame, and whatever is drawn anywhere else is.
+THREE.ShaderChunk.colorspace_fragment += `\n#ifndef TONE_MAPPING\n\t${NEAREST}\n#endif`;
+
+/** `material`, a whole screen's, writing the nearest step. */
+function nearest(material) {
+  const end = material.fragmentShader.lastIndexOf('}');
+  material.fragmentShader = `${material.fragmentShader.slice(0, end)}\t${NEAREST}\n}`;
+  return material;
+}
 
 /** The bloom's luminance threshold: light above it glows over its surroundings (see UnrealBloomPass). */
 export const BLOOM_THRESHOLD = 0.72;
 
 /** `source` with `anchor` replaced by `text`; throws when it is missing, so a three upgrade fails loudly. */
 function patch(source, anchor, text, what) {
-  if (!source.includes(anchor)) throw new Error(`three's ${what} no longer reads as expected`);
+  if (!source.includes(anchor)) throw new Error(`three's ${what} no longer reads its texel as expected`);
   return source.replace(anchor, text);
 }
 
@@ -38,7 +48,6 @@ export function guardBloom(bloom) {
   return bloom;
 }
 
-const BLUR_WRITE = 'vec4(diffuseSum/weightSum, 1.0)';
 const WIDE = 7;    // three's blurs of this many texels or more: its narrower ones are left alone, so a shot or an engine glows as it did…
 const TAILS = 1.6; // …and these have this many times as many, so that each has all but died away at its end
 
@@ -70,14 +79,15 @@ class Bloom extends UnrealBloomPass {
       target.depthBuffer = false; // whole screens, nothing to hide
       Object.assign(target.texture, SMALL);
     }
+    nearest(this.materialHighPassFilter);
+    nearest(this.compositeMaterial);
   }
 
   /** three's constructor makes its blurs with this, by this name; the shader divides by the weights' sum. */
   getSeperableBlurMaterial(radius) {
     const weights = radius < WIDE ? null : blurWeights(radius), blur = super.getSeperableBlurMaterial(weights?.length ?? radius);
     if (weights) blur.uniforms.gaussianCoefficients.value = weights;
-    blur.fragmentShader = patch(blur.fragmentShader, BLUR_WRITE, `vec4(diffuseSum/weightSum * ${EVEN}, 1.0)`, 'blur');
-    return blur;
+    return nearest(blur);
   }
 
   get light() { return this.renderTargetsHorizontal[0].texture; }
@@ -130,7 +140,7 @@ const BENT_READ = `vec4 seen = texture2D( tDiffuse, vUv );
 				if (bent.a < 0.99) seen = bent; // never what stands before the front, or beside it
 			}
 			gl_FragColor = vec4(seen.rgb, 1.0);`; // the canvas is laid on the page by its alpha
-const ADD_LIGHT = `gl_FragColor.rgb += texture2D( tLight, vUv ).rgb * uLight * ${EVEN};`;
+const ADD_LIGHT = 'gl_FragColor.rgb += texture2D( tLight, vUv ).rgb * uLight;';
 
 /** three's output pass (tone mapping, then the screen's colour space) adding `bloom`'s light to what it reads, bent as BEND says. */
 function createOutput(bloom) {

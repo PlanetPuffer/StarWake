@@ -64,6 +64,14 @@ test('its buffers hold 4 bytes a pixel, and the scene\'s an alpha only while a f
   assert.ok(made === 2 && small(target));
 });
 
+test('what is written there is the nearest step to it, never the one under: a light a hair over what glows still glows', () => {
+  const NEAREST = /uintBitsToFloat\( floatBitsToUint\( gl_FragColor\.rgb \) \+ uvec3\( 0x10000u, 0x10000u, 0x20000u \) \);/;
+  assert.match(THREE.ShaderChunk.colorspace_fragment, new RegExp(`#ifndef TONE_MAPPING\\s+gl_FragColor\\.rgb = ${NEAREST.source}\\s+#endif`), 'what is drawn in the scene, and nothing tone mapped');
+  const quads = drawn().draws.map((d) => d.material).filter(Boolean);
+  for (const m of quads.slice(0, -1)) assert.match(m.fragmentShader, new RegExp(`${NEAREST.source}\\s*\\}$`), 'the last thing each of the bloom\'s does');
+  assert.doesNotMatch(quads.at(-1).fragmentShader, NEAREST, 'the canvas has steps of its own');
+});
+
 test('the light is added as strongly as three\'s own composite weighs it', () => {
   const { uniforms } = drawn().draws.at(-1).material;
   assert.ok(Math.abs(uniforms.uLight.value - 0.85 * 3) < 1e-9, 'its strength, and its five blurs weighed 3 together');

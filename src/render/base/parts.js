@@ -15,7 +15,7 @@ export const P = {
   room: paint(0xffb468, 'room'), cool: paint(0xffd9b0, 'room', 0.8), garden: paint(0xb4d08c, 'room', 0.42),
 };
 const lamp = (r, g, b) => [r, g, b, KIND.light];
-export const L = { heart: lamp(2.0, 1.12, 0.62), gold: lamp(1.9, 1.2, 0.62), rail: lamp(1.14, 0.64, 0.33), lamp: lamp(1.3, 1.02, 0.74), rose: lamp(1.5, 0.5, 0.85), pale: lamp(1.25, 1.1, 1.0) };
+export const L = { heart: lamp(2.0, 1.12, 0.62), gold: lamp(1.9, 1.2, 0.62), rail: lamp(1.14, 0.64, 0.32), lamp: lamp(1.3, 1.02, 0.74), rose: lamp(1.5, 0.5, 0.85), pale: lamp(1.25, 1.1, 1.0) };
 
 /** What a piece of the base is drawn into: its shapes, its lights and its hanging green, and what else it asks for: defences, ships, soot, smoke and fires. */
 export function createSite() {
