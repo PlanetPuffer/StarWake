@@ -7,6 +7,7 @@ import { broodRoom } from './broodshop.js';
 import { BOUGHT, SEEDS, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
+import { GAS } from '../gen/terrain.js';
 import { GIVEN_SHIP, SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
 import { PLAYABLE_SIDES, SIDE_IDS, SIM_SIDES, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
@@ -25,7 +26,7 @@ import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { offerStory } from './storycard.js';
 import { crewsMend } from './storyrelics.js';
-import { bankVoyage, dronesTame, launchVoyage, roadLit, voyageAfter, voyageHere } from './voyage.js';
+import { bankVoyage, dronesTame, launchVoyage, peaceKept, roadLit, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
@@ -201,7 +202,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, 
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses, odds));
   const placed = keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log));
-  return offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage });
+  return offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage, mates: fitMates(run, log).length });
 }
 
 /**
@@ -295,7 +296,7 @@ function offerBattle(run, k, route, cards, count, lost) {
 }
 
 /** The run's mates still fit: those it launched with but the ones downed, `log` the sector just flown's pilot log. */
-const fitMates = (run, log = {}) => {
+export const fitMates = (run, log = {}) => {
   const met = foldMet(run.war.met ?? {}, log);
   return (run.war.squadron ?? NONE).filter((m) => !met[m.id]?.downed);
 };
@@ -569,11 +570,16 @@ export const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES
 /**
  * Sector `s`'s role odds on a surface of `biome` in `environment`: its field's, with no mix shift (the shift is the
  * space waves': on a surface the creatures it grows may not come, and their room would go to the heavies), and none
- * of its creatures in a city, which has nothing alive, nor for a pilot flying for the Bloom (`you`), whose creatures
- * they are (so there they sum to less than 1).
+ * of its creatures in a city or over a gas giant, which have nothing alive, nor for a pilot flying for the Bloom (`you`), whose creatures
+ * they are (so there they sum to less than 1; over a gas giant, with no hills to break a heavy ship's sight, darts take their room).
  */
-export const surfaceMix = (s, environment, biome, territory = null, you = null) => (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
-  .filter(([role]) => (biome !== 'city' && you !== 'bloom') || !CREATURE_ROLES.has(role));
+export function surfaceMix(s, environment, biome, territory = null, you = null) {
+  const mix = (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
+    .filter(([role]) => (biome !== 'city' && biome !== GAS && you !== 'bloom') || !CREATURE_ROLES.has(role));
+  if (biome !== GAS) return mix;
+  const left = 1 - mix.reduce((n, [, p]) => n + p, 0);
+  return mix.map(([role, p]) => [role, role === 'dart' ? p + left : p]);
+}
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
 export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
@@ -1198,6 +1204,7 @@ export function sectorOptions(run, { biome = null, walker = null } = {}) {
       ...(voyage && { voyage }),
       ...(roadLit(run.voyage) && { lit: true }),
       ...(dronesTame(run.voyage) && { tame: true }),
+      ...(peaceKept(run.voyage) && { kept: true }),
       ...(crewsMend(run.voyage) && { mends: true }),
       ...(run.voyage?.said && { said: run.voyage.said }),
     },

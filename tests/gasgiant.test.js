@@ -1,5 +1,5 @@
-// The gas giant (render/gasgiant/, gen/gasworks.js): a debug planet. No planet of a run is one, every other planet is as it
-// was, its cloud is flown through freely, and its works are laid out so that targets can be stood on them.
+// The gas giant (gen/terrain.js, gen/gasworks.js): which planets of a run are one, every other as it was before there were any, and
+// its works, laid out so that targets can be stood on them. What happens over it is in gasfight.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -11,43 +11,48 @@ import { drawWorks } from '../src/gen/shipkit/gasworks.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { hullOf } from '../src/sim/boss.js';
 import { solidGap } from '../src/sim/solids.js';
-import { createSim } from '../src/sim/world.js';
-import { controls } from './simkit.js';
 import { debugCommand } from '../src/input/debugkeys.js';
 
-/** A digest of the seven planets of 12 seeds: what each is planned as, and its ground. */
-function planets() {
+/** A digest of the seven kinds of ground of 12 seeds: what each is planned as, and its height. */
+function grounds() {
   const h = createHash('sha1');
   for (const biome of BIOMES) for (let s = 1; s <= 12; s++) {
     const plan = planSurface(s * 7919, biome), t = createTerrain(plan);
     h.update(JSON.stringify(plan));
     for (let i = 0; i < 40; i++) h.update(t.surfaceAt(Math.sin(i * 2.4) * i * 45, Math.cos(i * 2.4) * i * 45).toFixed(6));
   }
-  for (let s = 1; s <= 300; s++) h.update(JSON.stringify(planSector(s * 104729, null, { descent: true, sector: 9 }).planets ?? null));
   return h.digest('hex');
 }
 
-test('no planet of a run is a gas giant to land on, and every other planet is as it was before there was one', () => {
-  assert.ok(!BIOMES.includes(GAS) && !WILDS.includes(GAS));
-  for (let b = BIOMES[0], k = 0; k < 20; k++, b = nextBiome(b, 9)) assert.notEqual(b, GAS);
-  assert.equal(planets(), '47c2fb4924347937ee4b42ece968a9013e1ec884');
+/** The planets of 1200 planet sectors number `sector`: how many are of each kind to land on, and a digest of all of them, less the kind of those turned to gas giants. */
+function planets(sector, alien = false) {
+  const h = createHash('sha1'), kinds = {};
+  for (let s = 1; s <= 1200; s++) {
+    const { planets: all, descent, ...rest } = planSector(s * 104729, null, { descent: true, sector, alien });
+    const { type, colors, ground, ...place } = all[descent];
+    kinds[type] = (kinds[type] ?? 0) + 1;
+    if (type !== GAS) Object.assign(place, { type, colors, ground });
+    h.update(JSON.stringify([all.map((p, i) => (i === descent ? Object.entries(place).sort(([a], [b]) => (a < b ? -1 : 1)) : p)), descent, rest.star, rest.asteroids.length]));
+  }
+  return { kinds, digest: h.digest('hex') };
+}
+
+test('from sector 5 one in eight of the wild planets is a gas giant, never a city or an alien world, and nothing else of any sector moves', () => {
+  assert.ok(!BIOMES.includes(GAS) && !WILDS.includes(GAS), 'a gas giant is no ground to build on');
+  assert.equal(grounds(), 'ac60d130c7415dbb994f57fcd26c43d0eaa21707');
+  for (const [sector, digest] of [[4, '6ddf7dd3fba71160e4237af4e7a4a0af92f6d67a'], [9, 'bd0e5eee17fdece932a1e1c93d392a82c10addd1']]) {
+    const now = planets(sector), wild = WILDS.reduce((n, k) => n + now.kinds[k], 0), gas = now.kinds[GAS] ?? 0;
+    assert.equal(now.digest, digest, `the planets of sector ${sector} that are no gas giants moved`);
+    if (sector < 5) assert.equal(gas, 0);
+    else assert.ok(Math.abs(gas / (wild + gas) - 1 / 8) < 0.03, `${gas} of ${wild + gas}`);
+  }
+  assert.deepEqual(Object.keys(planets(9, true).kinds), ['alien'], 'the Bloom\'s own ground is never one');
 });
 
 test('Tab+Enter brings you over it, and L goes on to a planet of the sector', () => {
   assert.deepEqual(debugCommand({ code: 'Enter' }, 'playing', true), ['gasGiant']);
   assert.equal(debugCommand({ code: 'Enter' }, 'playing', false), null);
   assert.equal(nextBiome(GAS, 9), BIOMES[0]);
-});
-
-test('its cloud is flown through freely: down past the deepest the design lets you, unhurt, and nothing comes', () => {
-  const sim = createSim({ seed: 7, surface: { biome: GAS }, bare: {} }), f = sim.player.flight, { mean } = sim.terrain;
-  f.position.set(0, mean + 250, 0);
-  const { shield, hull } = sim.player.dmg;
-  let low = Infinity;
-  for (let k = 0; k < 60 * 16; k++) { sim.step(1 / 60, controls(sim, { aimDir: new Vector3(0, -1, 0) })); low = Math.min(low, f.position.y); }
-  assert.ok(low < mean - 220 && low > mean - 1200, `as low as ${low}`);
-  assert.deepEqual([sim.player.dmg.shield, sim.player.dmg.hull], [shield, hull]);
-  assert.equal(sim.enemies.length, 0);
 });
 
 test('its works: three or four a planet, the same for a seed, each within 900 of the last and none nearer another than 500', () => {

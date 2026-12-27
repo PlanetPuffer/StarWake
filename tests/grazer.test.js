@@ -50,8 +50,8 @@ test('about half the strafers of a surface are grazers from sector 3, always two
   assert.ok(n.grazer / (n.grazer + n.strafer) > 0.3 && n.grazer / (n.grazer + n.strafer) < 0.7, `${n.grazer} grazers, ${n.strafer} strafers`);
 });
 
-test('none before sector 3, over a city, over ground the Bloom holds, or for a Bloom pilot\'s own ground', () => {
-  for (const over of [{ biome: 'desert', number: 2 }, { biome: 'city', number: 8 }, { biome: 'desert', number: 8, held: 'incursion' }, { biome: 'alien', number: 8, side: 'bloom', held: 'yours' }]) {
+test('none before sector 3, over a city, over a gas giant, over ground the Bloom holds, or for a Bloom pilot\'s own ground', () => {
+  for (const over of [{ biome: 'desert', number: 2 }, { biome: 'city', number: 8 }, { biome: 'gas', number: 8 }, { biome: 'desert', number: 8, held: 'incursion' }, { biome: 'alien', number: 8, side: 'bloom', held: 'yours' }]) {
     const n = total(over, [1, 2, 3]);
     assert.equal(n.grazer ?? 0, 0, JSON.stringify(over));
   }
