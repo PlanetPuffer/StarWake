@@ -17,9 +17,9 @@ function arc(from, to, wide, back, front) {
 
 /** A spitter fires this far under the plate it stands on (a cosine: some 12 degrees), where the hull leaves it a line. */
 const LOW = -0.2;
-const HULLS = Object.freeze({ winch: 190, spit: 45, gate: 120 });
+const HULLS = Object.freeze({ winch: 190, spit: 45, gate: 120, peak: 70, drive: 100 });
 /** The sim's role for each kind of part (sim/ai.js ROLE_STATS): its spitters are small guns as its capital's are. */
-export const PART_ROLES = Object.freeze({ winch: 'linewinch', spit: 'pdturret', gate: 'sterngate' });
+export const PART_ROLES = Object.freeze({ winch: 'linewinch', spit: 'pdturret', gate: 'sterngate', peak: 'hornpeak', drive: 'sterndrive' });
 
 const parts = CRESCENT.fittings.filter((f) => HULLS[f.kind] || f.name === 'gate').map((f) => {
   const kind = f.name === 'gate' ? 'gate' : f.kind;

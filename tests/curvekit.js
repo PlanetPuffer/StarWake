@@ -45,6 +45,8 @@ import { FLIER_GAP, WAVE_GAP, planLanding } from '../src/sim/landingforce.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { CRESCENT_PLAN } from '../src/gen/crescentplan.js';
 import { AT_ONCE, BRINGS, CRESCENT_FROM, IN_ALL } from '../src/sim/crescent.js';
+import { PACK as BORNE_PACK } from '../src/sim/crescentbrood.js';
+import { CHARGE } from '../src/sim/crescentcharge.js';
 import { THORN, THORN_TELL } from '../src/sim/crescentthorns.js';
 import { THORNS } from '../src/gen/warships/crescent.js';
 import { BATTERY, BAY, COOLANT, EMITTER, NODE, RAIDED, SCRAMBLE, TURRET, scrambleOf } from '../src/sim/capitalraid.js';
@@ -424,6 +426,10 @@ const at = (damage, every, lands) => (damage / every) * LANDS[lands];
 const mid = ([lo, hi]) => (lo + hi) / 2;
 /** How many of the Crescent's six spitters bear on a place 140 to 250 off its hull, the mean all round it (tests/crescentguns.test.js holds it to this). */
 export const SPITS_BEAR = 2.3;
+/** The packs a Crescent bears in a fight, as an average pilot meets them at sector 6 (tools/crescentfight.mjs). */
+const BORNE = 4;
+/** Seconds a charge takes of it, from its first turning to the end of its rest, and from one to the next with its hull half gone. */
+const CHARGE_TAKES = 4 + CHARGE.wind + 4 + CHARGE.spent, CHARGE_CYCLE = CHARGE_TAKES + (CHARGE.every + CHARGE.hurt) / 2;
 const CRESCENT_PARTS = (kind) => CRESCENT_PLAN.parts.filter((p) => p.kind === kind).length;
 /** A dart's break-off and a strafer's attack run, as the model takes them: each ends early most times (see ai.js). */
 const DART_BREAK = 4;  // up to BREAK_TIME 8, most end once it is out past its range
@@ -466,7 +472,9 @@ export const THREAT = Object.freeze({
   flak: at(BOLT, ROLE_STATS.flak.fireInterval, 'bolt'), // a beachhead's, held on the player as if they never left its cone
   // The Crescent's (see shipsOf): its share of the fire of the spitters that bear on a place near it, as if you never left them, and of its thorns, a row each time one is due
   // (`barb`'s share of nine is near two: the strict side, for a row closes on one place and seldom lands more than one).
-  linewinch: (at(BOLT * SPITS_BEAR, CRESCENT_PLAN.fireEvery.pdturret, 'bolt') + at(THORN.damage * THORNS[0].length, THORN.every + THORN_TELL, 'barb')) / CRESCENT_PARTS('winch'),
+  // Both hold off while it charges and lies spent, CHARGE_TAKES of every so many seconds; a charge's beams are counted as a beam's, once a run (a third of those at a hand that never dodges land).
+  linewinch: ((at(BOLT * SPITS_BEAR, CRESCENT_PLAN.fireEvery.pdturret, 'bolt') + at(THORN.damage * THORNS[0].length, THORN.every + THORN_TELL, 'barb')) * (1 - CHARGE_TAKES / CHARGE_CYCLE)
+    + at(CHARGE.beam, CHARGE_CYCLE, 'beam')) / CRESCENT_PARTS('winch'),
   burner: 0, // it burns the ground, never you
   rider: 0, // it deals nothing: on you it takes your gun's (see RIDER_GUN), on another ship it takes the ship
 });
@@ -1065,7 +1073,7 @@ const AREA = new Set(['jelly']);
  */
 function shipsOf(g) {
   if (g.wake) return [[g.role, g.count, false]]; // a woken wreck rises alone, plain
-  if (g.role === 'crescent') return [['linewinch', CRESCENT_PARTS('winch'), false]]; // what breaks it soonest
+  if (g.role === 'crescent') return [['linewinch', CRESCENT_PARTS('winch'), false], ['skimmer', BORNE_PACK.alive, false]]; // what breaks it soonest, and a pack of its own beside it (the rest of what it bears: see groupCost)
   const ships = g.role === 'needlefin' ? [['needlefin', SHOAL_SIZE, false]] : [[g.role, g.count, g.elite === true]];
   if (g.lead) ships.splice(0, 1, [g.role, 1, true], [g.role, g.count - 1, false]);
   if (ROLE_STATS[g.role].brood) ships.push([ROLE_STATS[g.role].brood, BROOD * g.count, false]);
@@ -1104,6 +1112,7 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
     if (ORDNANCE_ROLES.has(role)) ordnance += dps;
     if (QUARRY_ROLES.includes(role)) quarry += dps;
   }
+  if (g.role === 'crescent') work += (BORNE - 1) * BORNE_PACK.pack * soak('skimmer', hullOf(false), kind, 'bloom', null, env, edge);
   return { soak: work, threat, byKind, bolts, ordnance, quarry, ridden, slots: g.wake ? g.count : slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
 }
 

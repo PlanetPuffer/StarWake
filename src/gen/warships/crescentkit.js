@@ -154,6 +154,24 @@ export function thorn(k, foot, way, long) {
   k.rod(to(0.62), to(1), 0.09, { r1: 0.012, seg: 6, paint: 'metal' });
 }
 
+/**
+ * Peak `name` at `at`, the end of a horn, its beam's throat along `n`, `r` its size: four claws of bone round a lit eye that comes to a point. It
+ * lights with its dial. Shot off, a burst collar is left.
+ */
+export function peak(k, rig, name, at, n, r) {
+  const over = [0, n[2], -n[1]];
+  stood(k, at, n, over, r, () => ringed(k, [[-1.9, 0.55, 'patch'], [-0.7, 0.95, 'accent'], [-0.15, 1.02, 'metal'], [-0.1, 0.8, 'dark'], [-0.3, 0.62, 'soot'], [-0.3, 0.01, 'soot']], 12));
+  rig.act(name, {}, () => stood(k, at, n, over, r, () => {
+    ringed(k, [[-0.35, 0.6, 'lamp'], [0.1, 0.66, 'lamp'], [0.5, 0.42, 'lamp'], [1.0, 0.02, 'lamp']], 10);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + 0.4, p = (rr, y, d) => [Math.cos(a + d) * rr, y, Math.sin(a + d) * rr];
+      block(k, [p(1.06, -0.4, -0.36), p(1.06, -0.4, 0.36), p(0.78, -0.4, 0.4), p(0.78, -0.4, -0.4)], [p(1.2, 0.6, -0.2), p(1.2, 0.6, 0.2), p(0.98, 0.6, 0.22), p(0.98, 0.6, -0.22)], 'body');
+      k.rod(p(1.08, 0.55, 0), p(0.62, 1.55, 0), 0.17, { r1: 0.03, seg: 5, paint: 'metal' });
+    }
+  }));
+  rig.act(name, { when: 'gone' }, () => stood(k, at, n, over, r, () => torn(k, face([0, -0.25, 0], [1, 0, 0], [0, 0, -1]), { L: 1.7, H: 1.7, D: 0.5, salt: at[1] })));
+}
+
 /** A living engine at [x, y], its mouth at `z`, `r` its size: a ribbed horn, blades grown round its lip. */
 export function horn(k, [x, y, z], r, long = 2.2) {
   const t = (f) => z - long * f * r;
