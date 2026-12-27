@@ -13,12 +13,12 @@ const TOGETHER = 220, SEEN = 1500; // the lines share one picture: a vehicle far
 
 const _f = new Vector3();
 
-/** The tower a walker `plan`ned so has over its hips, of the drums it is built of: from what height in its body's frame to what, and its half width; null: a long low body has none. */
-function towerOf({ body = [] }) {
+/** The tower a walker `plan`ned so has over its hips, from the foot of its drums up to its `crest`: from what height in its body's frame to what, and its half width; null: without a crest it is a long low body. */
+function towerOf({ body = [], crest }) {
+  if (!crest) return null;
   const drums = body.filter((s) => s.type === 'cylinder');
-  if (!drums.length) return null;
   const wide = drums.reduce((sum, d) => sum + d.radius, 0) / drums.length;
-  return { from: Math.min(...drums.map((d) => d.center[1] - d.half)) + wide, to: Math.max(...drums.map((d) => d.center[1] + d.half)) - wide / 2, wide };
+  return { from: Math.min(...drums.map((d) => d.center[1] - d.half)) + wide, to: crest - wide, wide };
 }
 const towers = new WeakMap(); // by plan
 

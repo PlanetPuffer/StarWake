@@ -261,10 +261,9 @@ test('every walker the game draws has its whole body in its shadow, a tower to i
     const make = WALKERS[id], lines = new Float32Array(LINES * LINE), leant = 0.4, m = [Math.cos(leant), -Math.sin(leant), 0, Math.sin(leant), Math.cos(leant), 0, 0, 0, 1];
     const legs = make.legs.hips.map(([x, y, z], i) => ({ hip: [x, y + make.stand, z], knee: [x, 90, z], foot: [make.legs.feet[i][0], 0, make.legs.feet[i][1]] }));
     assert.ok(walkerLines({ plan: make, gait: { pos: [0, make.stand, 0], m, legs } }, lines) <= LINES);
-    const drums = make.body.filter((s) => s.type === 'cylinder');
-    if (!drums.length) continue;
-    const top = Math.max(...drums.map((d) => d.center[1] + d.half));
-    assert.ok(Math.abs(lines[4] + lines[6] - (make.stand + top)) < 0.25 * top, `${id}: its shadow stands ${(lines[4] + lines[6]).toFixed(0)} high, it ${make.stand + top}`);
+    if (!make.crest) continue;
+    const tip = Math.hypot(lines[3], lines[4] - make.stand) + lines[6];
+    assert.ok(Math.abs(tip - make.crest) < 1e-3, `${id}: its shadow goes ${tip.toFixed(0)} up it, its crown ${make.crest}`);
     assert.ok(Math.abs((lines[3] - lines[0]) / (lines[4] - lines[1]) + Math.tan(leant)) < 1e-5, `${id}: its shadow leans as it does`);
   }
 });
