@@ -1,13 +1,21 @@
 // The Gunnery school and the Beacon in a fight over your base, and the base's own ships (src/sim/baseships.js): when they
-// come, that none of them is of your wing, whom they go for, and that what they destroy pays nothing.
+// come, that none of them is of your wing, whom they go for, and that what they destroy pays nothing; and those bought, on
+// the strip and off it (src/gen/baseberths.js), never more than eight up, mended, lost, and sent up again by the Medical bay.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BASE_SHIP_PAINT } from '../src/gen/palettes.js';
 import { messageFor } from '../src/ui/messages.js';
-import { BEACON_SHIPS, SCHOOL, newBase } from '../src/sim/base.js';
+import { inOneGo } from '../src/core/steps.js';
+import { ON_PADS, berthOf, onWay, wayIn, wayOut } from '../src/gen/baseberths.js';
+import { BASE_PLAN, LEVEL, LOTS, STRIP, bare } from '../src/gen/baseplan.js';
+import { createTerrain } from '../src/gen/terrain.js';
+import { drawPiece, piecesOf } from '../src/render/base/build.js';
+import { BASE_STATES } from '../src/render/base/showing.js';
+import { buildSolids } from '../src/sim/basesolids.js';
+import { BEACON_SHIPS, MEDICAL, SCHOOL, newBase } from '../src/sim/base.js';
 import { guardOf } from '../src/sim/baseattack.js';
-import { BASE_SHIP_FIRE, KEEPS } from '../src/sim/baseships.js';
+import { BASE_SHIP_FIRE, KEEPS, UP_MOST } from '../src/sim/baseships.js';
 import { MAX_WING, WING_GUN } from '../src/sim/wing.js';
 import { createRun, foldLeg } from '../src/sim/run.js';
 import { bossBar, rosterRows } from '../src/ui/hud.js';
@@ -86,7 +94,7 @@ test('they go for a dropship far out, every third keeps by the tower, and with n
   }
   assert.ok(away > 520, `one went ${Math.round(away)} out`);
   assert.ok(ships.filter((w) => !w.keeps).every((w) => w.mind.foe === e));
-  fly(sim, 1, () => { e.flight.position.set(KEEPS - 50, 420, 0); });
+  fly(sim, 4, () => { e.flight.position.set(KEEPS - 50, 420, 0); });
   assert.ok(ships.every((w) => w.mind.foe === e), 'near enough for the one that keeps');
   assert.ok(e.dmg.hull < 1e6 || e.dmg.shield < e.dmg.shieldMax, 'and they hit it');
 });
@@ -167,4 +175,119 @@ test('and a point defence of it shoots down that many more, no more', () => {
   const [plain, schooled] = [downed(0), downed(3)];
   assert.ok(plain > 20, `${plain} shot down`);
   assert.ok(Math.abs(schooled / plain - 1.25) < 0.08, `${schooled} of ${plain}`);
+});
+
+// ---------- those bought ----------
+
+const KINDS = ['interceptor', 'gunship', 'wayfarer', 'mattock', 'nightjar', 'shepherd'];
+const owned = (n, more = {}) => ({ ...baseWith({}), lots: { l5: { id: 'hangar', level: 3 }, ...more }, ships: Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i % 3) })) });
+const upNow = (sim) => sim.wing.filter((w) => w.ofBase && w.alive);
+const free = (sim) => upNow(sim).filter((w) => !w.led);
+const kill = (w) => { w.dmg.hull = 0; w.alive = false; };
+
+test('the ships bought roll off the strip one after another till eight are up; the rest stand at their berths, and nothing can hit those', () => {
+  const sim = baseSim({ base: owned(16), quiet: true }), { stands } = sim.baseFight.ships;
+  let most = 0, near = Infinity;
+  const rolled = new Set();
+  fly(sim, 45, () => {
+    const up = upNow(sim);
+    most = Math.max(most, up.length);
+    assert.equal(stands.filter(Boolean).length, 16 - up.length, 'one that is up leaves its place');
+    for (const w of up) {
+      if (w.led && Math.abs(w.flight.position.z - STRIP.z) < 1 && w.flight.position.y < LEVEL - 5) rolled.add(w.id);
+      for (const o of up) if (o !== w && (o.led || w.led)) near = Math.min(near, o.flight.position.distanceTo(w.flight.position));
+    }
+  });
+  assert.equal(most, UP_MOST);
+  assert.equal(free(sim).length, UP_MOST, 'all eight in the air inside 45 s');
+  assert.equal(rolled.size, UP_MOST, 'each of them down the strip');
+  assert.ok(near > 9, `two of them ${near.toFixed(1)} apart on their way`);
+  assert.deepEqual(stands, Array.from({ length: 16 }, (_, i) => i >= UP_MOST));
+  assert.equal(sim.wing.length, UP_MOST, 'those that wait are no ships of the fight');
+});
+
+test('as they fall the next go up, till all sixteen have had their turn, and those lost are broken', () => {
+  const sim = baseSim({ base: owned(16), quiet: true }), seen = new Set(), fight = sim.baseFight;
+  for (let n = 0; n < 16; n++) {
+    let waited = 0;
+    while (free(sim).length === 0 && waited++ < 60) fly(sim, 1);
+    for (const w of upNow(sim)) seen.add(w.beat);
+    assert.ok(upNow(sim).length <= UP_MOST);
+    kill(free(sim)[0]);
+    fly(sim, 0.1);
+  }
+  assert.equal(seen.size, 16);
+  assert.deepEqual([...fight.broken].sort(), Array.from({ length: 16 }, (_, i) => `ship${i}`).sort());
+  assert.ok(!fight.ships.stands.some(Boolean));
+  const { base, broken } = fight.settle();
+  assert.equal(broken, 16);
+  assert.ok(base.ships.every((s) => s.broken === true));
+});
+
+test('one badly hurt comes home to the strip, is mended at its berth, and goes up again whole', () => {
+  const sim = baseSim({ base: owned(1), quiet: true });
+  while (free(sim).length === 0) fly(sim, 1);
+  const [w] = upNow(sim);
+  w.dmg.hull = 0.3 * w.dmg.hullMax;
+  let down = false, still = 0;
+  fly(sim, 60, () => { if (w.alive && w.led && w.flight.position.y < LEVEL - 5) down = true; if (sim.baseFight.ships.stands[0]) still++; });
+  assert.ok(down && !w.alive, 'down on the strip and gone in');
+  assert.ok(still > 5 * 60, `it stood there ${(still / 60).toFixed(1)} s`);
+  fly(sim, 20);
+  assert.equal(upNow(sim).length, 1);
+  assert.equal(upNow(sim)[0].dmg.hull, upNow(sim)[0].dmg.hullMax);
+  assert.deepEqual(sim.baseFight.broken, []);
+});
+
+test('the Medical bay sends one shot down up again, once a fight, after 60, 45 or 30 s; broken, it sends none', () => {
+  for (const level of [1, 2, 3]) {
+    const sim = baseSim({ base: owned(1, { l1: { id: 'medical', level } }), quiet: true });
+    fly(sim, 12);
+    kill(free(sim)[0]);
+    fly(sim, MEDICAL[level] - 1);
+    assert.deepEqual([upNow(sim).length, sim.baseFight.ships.stands[0], sim.baseFight.settle().broken], [0, false, 0], 'on its way, and not broken');
+    fly(sim, 14);
+    kill(free(sim)[0]);
+    fly(sim, 0.1);
+    assert.deepEqual(sim.baseFight.broken, ['ship0'], 'once');
+  }
+  const sim = baseSim({ base: owned(1, { l1: { id: 'medical', level: 3 } }), quiet: true });
+  fly(sim, 12);
+  kill(free(sim)[0]);
+  fly(sim, 5);
+  sim.baseFight.broken.push('l1');
+  fly(sim, 0.1);
+  assert.deepEqual(sim.baseFight.broken, ['l1', 'ship0']);
+});
+
+test('a ship broken before stays where it stands; a higher level is tougher and hits harder; each kind has its own hull', () => {
+  const base = owned(4);
+  base.ships = [{ ship: 'wayfarer', level: 1, broken: true }, { ship: 'wayfarer', level: 1 }, { ship: 'wayfarer', level: 3 }, { ship: 'gunship', level: 1 }];
+  const sim = baseSim({ base, quiet: true });
+  fly(sim, 25);
+  const [plain, best, heavy] = upNow(sim).sort((a, b) => a.beat - b.beat);
+  assert.equal(upNow(sim).length, 3);
+  assert.equal(sim.baseFight.ships.stands[0], true);
+  assert.ok(Math.abs(best.dmg.hullMax / plain.dmg.hullMax - 1.5) < 1e-9 && Math.abs(best.gun.damage / plain.gun.damage - 1.3) < 1e-9);
+  assert.ok(heavy.dmg.hullMax > plain.dmg.hullMax);
+});
+
+test('every way from a berth to the air and back is clear of all that can stand there, wherever the Hangar is', () => {
+  const terrain = createTerrain(BASE_PLAN), kinds = Object.values(BASE_STATES.full.lots), hangar = kinds.find((t) => t.id === 'hangar'), p = new Vector3(), v = new Vector3();
+  for (const on of [0, 3, 5, 6, 8]) {
+    const others = kinds.filter((t) => t !== hangar), lots = Object.fromEntries(LOTS.map((l, k) => [l.id, k === on ? hangar : others.shift()])), state = { ...BASE_STATES.full, lots };
+    const solid = inOneGo(buildSolids(terrain, Object.entries(piecesOf(state)).map(([name, part]) => Float32Array.from(drawPiece(name, part, bare).s.pos))));
+    for (let i = on ? ON_PADS : 0; i < 16; i++) for (const { keys } of [wayOut(i, lots), wayIn(i, lots)]) {
+      const [x, y, z] = berthOf(i, lots).at;
+      let met = 0;
+      for (let t = 0; t < keys.at(-1).t; t += 0.05) {
+        onWay(keys, t, p, v);
+        const strip = Math.abs(p.z - STRIP.z) < 9 && p.y < LEVEL - 4;
+        const home = Math.hypot(p.x - x, p.z - z) < (i < ON_PADS ? 6 : p.y < y + 4 ? 19 : 12); // by its own berth, low over its deck
+        if (!strip && !home && !solid.clear(p.x, p.y, p.z)) met++;
+        assert.ok(v.length() < 112, `${v.length()} a second`);
+      }
+      assert.ok(met <= 1, `ship ${i}, the Hangar on ${LOTS[on].id}: ${met} places too near something`); // (the cells are 2.5 wide)
+    }
+  }
 });

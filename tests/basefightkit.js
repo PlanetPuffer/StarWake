@@ -33,28 +33,30 @@ export function baseSim({ seed = 1, sector = 8, side = 'compact', by = 'hegemony
 // ---------- the bases the fight is measured with ----------
 
 /** A base of `lots` (`{ building: level }`), walls all round at `wall`, the tower at `tower`, and `guns` as baseWith's, any at `level`, beside the free two. */
-function built({ lots = {}, wall = 1, tower = null, level = 1, guns }) {
+function built({ lots = {}, wall = 1, tower = null, level = 1, guns, ships = [] }) {
   const base = baseWith(Object.fromEntries(Object.entries(guns).map(([at, g]) => [at, [g].flat().length > 1 ? g : [g, level]])), { wall });
   Object.keys(lots).forEach((id, i) => { base.lots[LOTS[i].id] = { id, level: lots[id] }; });
   if (tower) base.tower = { level: tower };
+  base.ships = ships.map((ship) => ({ ship, level }));
   return base;
 }
 
 /**
  * What the home-planet design's §4 table names: `start`, the two free guns alone; `small`, Homes I with the free guns and four more, what a
- * pilot has by sector 5; `tenth`, §2's after a tenth run (its ships come later); `third`, all that Homes II allow, some of it improved, behind a
- * wall at II; `full`, everything: twenty-six defences of all twelve kinds, the wall, the tower and the buildings at III.
+ * pilot has by sector 5; `tenth`, §2's after a tenth run, two ships with it; `third`, all that Homes II allow, some of it improved, behind a
+ * wall at II, and four ships; `full`, everything: twenty-six defences of all twelve kinds, sixteen ships, the wall, the tower and the buildings at III.
  */
 export const BASES = Object.freeze({
   start: newBase(),
   small: built({ lots: { homes: 1 }, guns: { w3: 'fieldgun', w5: 'fieldgun', o6: 'popup', i4: 'mortar' } }),
-  tenth: built({ lots: { homes: 2, radar: 1, workshop: 1, power: 1, builders: 1 }, guns: { w3: 'fieldgun', w5: 'fieldgun', w8: 'fieldgun', o4: 'popup', w7: 'pointdef', i4: 'mortar', i7: 'battery', i1: 'generator' } }),
+  tenth: built({ lots: { homes: 2, radar: 1, workshop: 1, power: 1, builders: 1 }, guns: { w3: 'fieldgun', w5: 'fieldgun', w8: 'fieldgun', o4: 'popup', w7: 'pointdef', i4: 'mortar', i7: 'battery', i1: 'generator' }, ships: ['wayfarer', 'interceptor'] }),
   third: built({
-    lots: { homes: 2, radar: 2, workshop: 2, power: 1, builders: 1, hangar: 1 }, wall: 2,
+    lots: { homes: 2, radar: 2, workshop: 2, power: 1, builders: 1, hangar: 1 }, wall: 2, ships: ['wayfarer', 'interceptor', 'gunship', 'nightjar'],
     guns: { w2: ['fieldgun', 2], w4: ['fieldgun', 2], w6: 'fieldgun', w8: ['fieldgun', 2], w3: 'beamtower', w7: 'beamtower', w5: 'pointdef', o4: 'popup', o3: 'rocketcarrier', o6: 'popup', i1: 'generator', i3: 'mortar', i4: 'battery', i6: 'repairrig', i7: 'flakbattery', s2: 'smokegun' },
   }),
   full: built({
     lots: { homes: 3, hangar: 3, power: 3, workshop: 3, radar: 3, builders: 3, gunnery: 3, beacon: 3, medical: 3 }, wall: 3, tower: 3, level: 3,
+    ships: Array.from({ length: 16 }, (_, i) => ['interceptor', 'gunship', 'wayfarer', 'mattock', 'nightjar', 'tendership'][i % 6]),
     guns: {
       s1: 'flak', s2: 'pointdef', s3: 'flak', s4: 'smokegun', i1: 'generator', i2: 'generator', i3: 'flakbattery', i4: 'mortar', i5: 'generator', i6: 'repairrig', i7: 'battery', i8: 'battery',
       w1: 'fieldgun', w2: 'beamtower', w3: 'beamtower', w4: 'beamtower', w5: 'beamtower', w6: 'beamtower', w7: 'beamtower', w8: 'fieldgun', o1: 'fieldgun', o2: 'rocketcarrier', o3: 'popup', o4: 'fieldgun', o5: 'rocketcarrier', o6: 'repairrig',

@@ -15,15 +15,17 @@ const IN_HANGAR = [[-15, 3.4, 16.5], [-5, 3.4, 16.5], [5, 3.4, 16.5], [15, 3.4, 
 /** With the Hangar broken or gone they stand before it, clear of what fell. */
 const BEFORE_HANGAR = [-21, -15, -9, -3, 3, 9, 15, 21].map((x, i) => [x, 1.5, i % 2 ? 26 : 19]);
 const OVER = 9;                // a ship crosses the rocks by the strip this high over the ground
-const JOIN = [-170, 120];      // where along the strip one may come to it from the town, with room left to lift off
+const JOINS = [-100, -15, 45, 120]; // where along the strip one may come to it from the town: between its bridges, with room left to lift off
 const OUTSIDE = 28;            // from the wall, on the way round it
-const HIGH = LEVEL + 50;       // over the town's roofs
-/** Where one coming home turns in (far out in line with the strip) and where it starts down; it meets the strip at `down`. */
-export const HOME_LINE = Object.freeze({ turn: Object.freeze([-520, LEVEL + 78, STRIP.z]), glide: Object.freeze([-262, LEVEL + 24, STRIP.z]), down: Object.freeze([-178, STRIP_DECK + UP, STRIP.z]), speed: 52 });
+const OPEN = 18.5;              // this far out from the middle of its lot a ship is clear of the Hangar's roof
+const HIGH = LEVEL + 60;       // over the town's roofs and the Hangar's own mast
+const OVER_STRIP = LEVEL + 25; // …and over the strip as one from the town comes straight down on it: its far wall is taller than the ground
+/** By where one comes home: past the drop and `round` in line with the strip, and to where it starts down; it meets the strip at `down`. */
+export const HOME_LINE = Object.freeze({ round: Object.freeze([[-390, LEVEL + 96, 430], [-505, LEVEL + 88, 352], [-440, LEVEL + 70, 280]].map(Object.freeze)), glide: Object.freeze([-270, LEVEL + 41, STRIP.z]), down: Object.freeze([-140, STRIP_DECK + UP, STRIP.z]), speed: 40 });
 const DECK = STRIP_DECK + UP, STRIPWARD = Math.PI, EAST = Math.PI / 2; // (yaw 0 looks along +z, away from the strip as the pads see it)
-const TAXI = 14, ROLL = 95, RUN = 125, LIFTS = 1.5;
+const TAXI = 14, ROLL = 95, RUN = 125, LIFTS = 1.5, APART = 45;
 
-/** Where ship `i` of the base's list stands: `{ at: [x, y, z], yaw }`, `lots` the base's own (by lot id). */
+/** Where ship `i` of the base's list stands: `{ at: [x, y, z], yaw, to }` (`to`: how far before it is open sky, of one in the Hangar), `lots` the base's own (by lot id). */
 export function berthOf(i, lots) {
   if (i < ON_PADS) {
     const [x, z] = PADS[i % PADS.length];
@@ -32,7 +34,7 @@ export function berthOf(i, lots) {
   const [id, hangar] = Object.entries(lots).find(([, t]) => t.id === 'hangar') ?? [];
   const lot = LOTS.find((l) => l.id === id) ?? LOTS[4], [across, up, out] = (hangar && !hangar.broken ? IN_HANGAR : BEFORE_HANGAR)[i - ON_PADS];
   const s = Math.sin(lot.yaw), c = Math.cos(lot.yaw);
-  return { at: [lot.x + across * c + out * s, LEVEL + up + UP, lot.z - across * s + out * c], yaw: lot.yaw };
+  return { at: [lot.x + across * c + out * s, LEVEL + up + UP, lot.z - across * s + out * c], yaw: lot.yaw, to: Math.max(0, OPEN - out) };
 }
 
 /** A way flown by the clock: `keys` of `{ t, p, v, yaw }`, the place, the velocity and the heading at each time. */
@@ -46,11 +48,11 @@ function byClock(places) {
 
 /** From the town over the wall and round outside it to where the way meets the strip: the places on it, `at` the berth's first. */
 function overTheWall([x, , z]) {
-  const a = Math.atan2(z, x), first = Math.atan2(STRIP.z, JOIN[1]), last = Math.atan2(STRIP.z, JOIN[0]);
-  const from = a < -Math.PI / 2 ? a + 2 * Math.PI : a, to = Math.min(last, Math.max(first, from)), n = Math.ceil(Math.abs(to - from) / 0.3), out = [];
+  const a = Math.atan2(z, x), from = a < -Math.PI / 2 ? a + 2 * Math.PI : a;
+  const to = JOINS.map((j) => Math.atan2(STRIP.z, j)).reduce((best, t) => (Math.abs(t - from) < Math.abs(best - from) ? t : best)), n = Math.ceil(Math.abs(to - from) / 0.3), out = [];
   for (let k = 0; k <= n; k++) {
     const b = from + ((to - from) * k) / Math.max(1, n), r = wallAt(Math.atan2(Math.sin(b), Math.cos(b))) + OUTSIDE;
-    out.push([Math.cos(b) * r, k === n && n > 0 ? LEVEL + 26 : HIGH, Math.sin(b) * r]);
+    out.push([Math.cos(b) * r, k === n && n > 0 ? LEVEL + 32 : HIGH, Math.sin(b) * r]);
   }
   return { round: out, join: STRIP.z / Math.tan(to) };
 }
@@ -59,30 +61,36 @@ const dir = (a, b) => { const d = b.map((v, k) => v - a[k]), l = Math.hypot(...d
 const facing = (v) => Math.atan2(v[0], v[2]);
 
 /**
- * The way from berth `i` to the air, `{ keys, strip, rolls }`: from the time `strip` on it needs the strip to itself (till then it may be held
- * where it is, all but still), and from `rolls` on it is on its run, and the next may set out. Its last key is where it flies by itself.
+ * The way from berth `i` to the air, `{ keys, join, down }`: it is on the strip at `join` along it from the time `down` on, its run begun. Its
+ * last key is where it flies by itself.
  */
 export function wayOut(i, lots) {
-  const { at: [x, y, z], yaw } = berthOf(i, lots), places = [{ p: [x, y, z], v: [0, 0, 0], yaw }];
-  let join = x + 13, strip = 0;
+  const { at: [x, y, z], yaw, to: ahead } = berthOf(i, lots), places = [{ p: [x, y, z], v: [0, 0, 0], yaw }];
+  let join = x + 13;
   if (i < ON_PADS) {
     const high = y + OVER;
     places.push({ p: [x, high, z - 4], v: [0, 1.5, -9], yaw: STRIPWARD, takes: 1.7 }, { p: [x + 1, high - 1, STRIP.z + 17], v: [2, -3, -TAXI], yaw: STRIPWARD - 0.35 });
   } else {
     const { round, join: to } = overTheWall([x, y, z]), s = Math.sin(yaw), c = Math.cos(yaw);
-    places.push({ p: [x + s * 5, y + 2, z + c * 5], v: [s * 7, 2, c * 7], yaw, takes: 1.6 }, { p: [x + s * 22, HIGH - 14, z + c * 22], v: [s * 9, 20, c * 9], yaw, takes: 3.4 });
+    places.push({ p: [x + s * ahead, y + 3.4, z + c * ahead], v: [s * 2, 5, c * 2], yaw, takes: 1 + ahead * 0.14 }, { p: [x + s * (ahead + 5), HIGH - 14, z + c * (ahead + 5)], v: [s * 8, 16, c * 8], yaw, takes: 3 });
     round.forEach((p, k) => {
       const next = round[k + 1], d = next ? dir(places.at(-1).p, next) : [0, -0.5, 1], fast = next ? 40 : 3;
       places.push({ p, v: d.map((v) => v * fast), yaw: next ? facing(d) : 0, takes: next ? undefined : Math.max(2.4, Math.hypot(...p.map((v, j) => v - places.at(-1).p[j])) / 21) });
     });
-    strip = places.length - 1;
-    join = to + 14;
+    places.push({ p: [to, OVER_STRIP, STRIP.z - 2], v: [2, -5, 2], yaw: 0.6, takes: 2.6 });
+    join = to + 10;
   }
-  const from = i < ON_PADS ? 2.6 : 3.4; // s from there to the strip
+  const from = 2.6; // s from there to the strip
   places.push({ p: [join, DECK, STRIP.z], v: [TAXI + 2, 0, 0], yaw: EAST, takes: from });
   places.push({ p: [join + RUN, DECK, STRIP.z], v: [ROLL, 0, 0], yaw: EAST }, { p: [join + RUN + ROLL * LIFTS, DECK + 24, STRIP.z], v: [ROLL + 8, 30, 0], yaw: EAST, takes: LIFTS });
   const keys = byClock(places);
-  return { keys, strip: keys[strip].t, rolls: keys.at(-3).t + 0.8 };
+  return { keys, join, down: keys.at(-3).t };
+}
+
+/** Seconds after `before` is down on the strip that one on the way `after` may be: by then the first is well past where the second comes to it. */
+export function runsClear(before, after) {
+  const past = Math.max(0, after.join - before.join) + APART, a = (ROLL ** 2 - (TAXI + 2) ** 2) / (2 * RUN);
+  return (Math.sqrt((TAXI + 2) ** 2 + 2 * a * past) - TAXI - 2) / a + 1.6; // (it comes over the strip that long before it is down)
 }
 
 /**
@@ -90,7 +98,7 @@ export function wayOut(i, lots) {
  * before, from wherever a ship is as it is taken in, is glideIn's.
  */
 export function wayIn(i, lots) {
-  const { at: [x, y, z], yaw } = berthOf(i, lots), { down, speed } = HOME_LINE, places = [{ p: down, v: [speed, 0, 0], yaw: EAST }];
+  const { at: [x, y, z], yaw, to: ahead } = berthOf(i, lots), { down, speed } = HOME_LINE, places = [{ p: down, v: [speed, 0, 0], yaw: EAST }];
   let clear;
   if (i < ON_PADS) {
     const high = y + OVER;
@@ -101,13 +109,14 @@ export function wayIn(i, lots) {
     const { round, join } = overTheWall([x, y, z]), s = Math.sin(yaw), c = Math.cos(yaw);
     round.reverse();
     places.push({ p: [Math.max(down[0] + 45, join - 14), DECK, STRIP.z], v: [TAXI, 0, 0], yaw: EAST });
+    places.push({ p: [places.at(-1).p[0] + 6, OVER_STRIP, STRIP.z - 2], v: [2, 8, -5], yaw: 2.4, takes: 3 });
     round.forEach((p, k) => {
-      const next = round[k + 1] ?? [x + s * 24, HIGH - 14, z + c * 24], d = dir(places.at(-1).p, next), fast = k === 0 ? 14 : 40;
-      places.push({ p, v: d.map((v) => v * fast), yaw: facing(d), takes: k === 0 ? 3.6 : undefined });
+      const next = round[k + 1] ?? [x + s * (ahead + 5), HIGH - 14, z + c * (ahead + 5)], d = dir(places.at(-1).p, next), fast = k === 0 ? 14 : 40;
+      places.push({ p, v: d.map((v) => v * fast), yaw: facing(d), takes: k === 0 ? 2.6 : undefined });
     });
     clear = 2;
-    places.push({ p: [x + s * 24, HIGH - 14, z + c * 24], v: [-s * 5, -16, -c * 5], yaw: yaw + Math.PI }, { p: [x + s * 7, y + 3, z + c * 7], v: [-s * 5, -2, -c * 5], yaw: yaw + Math.PI, takes: 4 });
-    places.push({ p: [x, y, z], v: [0, 0, 0], yaw, takes: 2.6 });
+    places.push({ p: [x + s * (ahead + 5), HIGH - 14, z + c * (ahead + 5)], v: [-s * 3, -14, -c * 3], yaw: yaw + Math.PI }, { p: [x + s * ahead, y + 3.4, z + c * ahead], v: [-s * 2, -3, -c * 2], yaw: yaw + Math.PI, takes: 4 });
+    places.push({ p: [x, y, z], v: [0, 0, 0], yaw, takes: 1.6 + ahead * 0.14 });
   }
   const keys = byClock(places);
   return { keys, clear: keys[clear].t };

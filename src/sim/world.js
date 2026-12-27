@@ -12038,7 +12038,7 @@ export function createSim({
     stepRam();
     if (terrain) stepLowFlight(dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
-    for (const w of sim.wing) if (w.alive) collideTerrain(w, dt);
+    for (const w of sim.wing) if (w.alive && !w.led) collideTerrain(w, dt); // (one of the base's on its strip is let be: its way is laid clear of what stands)
     for (const f of sim.freighters) if (f.alive) collideTerrain(f, dt);
     for (const e of sim.enemies) if (e.alive && e.role === 'coil') grind(e); // a leviathan's body breaks the rocks it passes through
     if (sim.hazards) weather(dt);
