@@ -1,6 +1,6 @@
 // An assault on Cairn from its first wave to its last (src/sim/waves.js, basefight.js), and what a siege brings: for a
 // change to when the waves come, how many or where.
-import { attackBase, engage, eye, f, fight, follow, from, keep, nose, park, past, point, steer, tough, until, v } from '../kit.js';
+import { attackBase, engage, eye, f, fight, follow, from, keep, nose, past, point, steer, tough, until, v } from '../kit.js';
 
 let one, two, tank;
 const live = () => fight.landings.filter((k) => k.ship.alive);
@@ -46,9 +46,19 @@ export const SCENES = {
     set: () => { [, two] = wave(1, ([, b]) => b?.squad); tank = two.squad.at(-1); for (const x of two.squad) tough(x.ship, 3); from(tank.ship.flight.position, 280, 90, 50); eye.copy(f.position).add(v(0, 20, 60)); },
     fly: () => (tank.ship.alive ? engage(tank.ship) : steer(v(0, 420, 0), 0.4)), eye: () => follow(20, 8), at: () => f.position.clone().lerp(tank.ship.flight.position, 0.4),
   },
+  third: {
+    words: 'The third is the last. Drive it off, and Cairn stands', seconds: 7,
+    set: () => {
+      wave(2, (all) => all.length > 1 && all.every((k) => k.squad));
+      tank = fight.vehicles.find((x) => x.kind === 'tank');
+      for (const e of [...live().map((k) => k.ship), ...fight.vehicles.map((x) => x.ship)]) if (e !== tank.ship) e.alive = false;
+      from(tank.ship.flight.position, 230, 80, 40); eye.copy(f.position).add(v(0, 20, 60));
+    },
+    fly: () => (tank.ship.alive ? engage(tank.ship) : steer(v(0, 420, 0), 0.5)), eye: () => follow(20, 8), at: () => (tank.ship.alive ? f.position.clone().lerp(tank.ship.flight.position, 0.45) : v(0, 270, 0)),
+  },
   siege: {
-    words: 'A siege, from sector 8: four or five waves, up to three dropships in each', seconds: 9,
-    set: () => { [one, two] = wave(3, (all) => all.length >= 2 && near(all[1], 400), { size: 'siege', how: 'full' }); park(); },
-    eye: (u) => v(-60 + 120 * u, 360, 330 - 40 * u), at: () => one.ship.flight.position.clone().lerp(two.ship.flight.position, 0.5).setY(270),
+    words: 'A siege, from sector 8: five waves, nine dropships', seconds: 7, cut: true,
+    set: () => { [one, two] = wave(3, (all) => all.length >= 2 && near(all[1], 400), { size: 'siege', how: 'full' }); },
+    eye: (u) => past(...(u < 0.5 ? [one, two] : [two, one]).map((k) => k.ship.flight.position), 80 - 14 * u, 30 + 8 * u, 24), at: (u) => (u < 0.5 ? one : two).ship.flight.position.clone().lerp(v(0, 235, 0), 0.22),
   },
 };

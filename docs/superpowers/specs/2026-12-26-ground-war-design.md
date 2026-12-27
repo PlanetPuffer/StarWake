@@ -926,3 +926,28 @@ The five rows of section 12 marked 1. Nothing seen or felt is changed: every sce
 - **`sim.groundFight`** beside `sim.baseFight`, for now the same thing. Besides the list in section 12 it answers `fell(ship)` and `step(dt)`, `holds(ship)` (is it of what is fought over), `solid`, `mark(ship)` (a hit of yours) and `takes(ship, source)` (what a hit of your side's guns is worth: since `base-ships` one of the base's own ships does another share than a gun, so the world asks for the share and not for a file).
 - **Who still asks `sim.baseFight`:** the tower's bar and the ships beside it, `leavingLoses`, the siege mortar's way over the tower, the taxiing ships and whose kill it was, "nothing hurts you once the tower is down", `clearBase`; and, against the table, `messages.js` (it says CAIRN), `view.js` (Cairn's own scene) and `main.js` (the debug key that attacks it).
 - **For the battle's PRs:** `hud.js` `attackLeft` says DEFEND CAIRN, `run.js` puts what `settle` gives under `base`, and a dropship or vehicle is known by `ofLanding`.
+
+### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
+
+- **`src/sim/waves.js`** is section 3d's rule alone: a list of waves, each of lots, handed `first`, `lasts`, `breath` and `share`, and who calls it says how much of theirs still stands and whether there is room.
+  A wave never ends while a lot of it is still to come, and one that is due but has no room is no breath. Cairn's hands it `share` 0: a wave ends with nothing of it left, or `lasts` after its first dropship. So the
+  48 seconds after the last is gone or 100 after it came are one rule: `lasts` 52, `breath` 48. The front line hands it a third, 75 and 15 to 25.
+- **The first dropship of a wave** comes down on the three near grounds in turn; the others 25 and 35 seconds after it, each on the ground with the fewest standing guns within 380 of those left, chosen as the breath begins, so
+  that the comms tell the truth. A near ground may be the quietest one; never the one the next wave begins on, so that each wave comes from another side than the last. A raid takes the first two of its order in turn, 10 seconds apart.
+- **Radar II** tells, before the fight, where the first of each wave lands, and in the breath every ground of the next wave. More it cannot know: the quietest is chosen by what stands then.
+- **The far grounds stand further in than planned**: north-east (324, -463) and north-west (-212, -524), 310 off the wall, not 345: at the planned places the bare ground hung over the brink. Their ways do not join the
+  near ones': where two joined, squads of both at a whole wall drove into each other. Each has a breach of its own, 258, -115 in section 4 and -274, -99 in section 7. `vehicles.test.js` drives them as it does the others.
+- **A tank turns to an open way in only when that is 30 nearer than its own** (`WORTH`): with two about as far, one turned across its squad as it set out.
+- **No fliers in the breath**, but in a raid. Two raids of theirs on the base go with each wave from sector 7, one before it: as many in an assault as before.
+- **At most five dropships stand or fly at once** (`DROPS_MOST`), not three: that is how it was before, for those that have landed stay and press the tower. No more than three are ever on their way down. A wave waits for room for them
+  as for its vehicles. The step is measured at a siege's fullest (`baseperf.test.js`), within its limit as it was.
+- **How many come.** Section 13a's table (4, 6 and 8 at sectors 5, 8 and 12) is from before the dropships' shields, when their number was cut. An assault keeps what came since: 3, 5 and 5, in three waves. A raid has half, rounded up: 2,
+  3 and 3. A siege has 9 from sector 8 on, in five waves (1, 2, 2, 2, 2). The force a skipped attack is reckoned by is the table's still (8, 12 and 16; a raid half, a siege half as much again): what skipping breaks is 13b's table.
+- **The card** says `Raid on Cairn`, `Assault on Cairn` or `Siege of Cairn` under your base on the map, and then who, about how many minutes and what it pays (0.6, 1 and 1.8 of what a fleet battle does).
+- **Anger waits.** `run.wrath` is `{ by, at }`, `at` the first sector it may come at; `run.due` the sector it does come at, drawn at the warp into the one before; `base.quiet` is `QUIET` (6) after the tower's fall alone and `BETWEEN` (2)
+  after any other attack, `base.last` the last size. With nothing you own standing it is not offered, and waits. A save from before has no `last`, so its next attack is a raid.
+- **How often** (`basepace.mjs`, 800 runs a row): 0.8 attacks a run for those that end at sector 4 to 10 and 2.0 at 8 to 14; with the line pushed 1.0 and 2.2. Every one skipped and mended by the usual base: 5.6% and 10.0% of what
+  the runs earn, pushed 7.7% and 11.9%; with everything built, at 8 to 14 and pushed, 14.8%, just under the 15 it is held to (`baseattack.test.js`).
+- **`simtrace`** (one seed, 20 s): against the branch it was made from only the attacks on Cairn and "your base" differ, as meant; the rest is the same to the last bit. It keeps no baseline: it compares two checkouts, so what is on main
+  is the next one's.
+@@BALANCE@@
