@@ -205,10 +205,10 @@ whole. Each tool's own header says more.
   than one as built, each side, against the owner's limit of 12 in 100, flown on GitHub, for a change to its improvements or to the fleet
   battle (see that file).
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
-  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--dodge] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers,repairs,fix-open] [--way with,attack,cover]
+  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--dodge] [--answers] [--leads] [--raw] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers,repairs,fix-open] [--way with,attack,cover]
   [--ours '{"hull":0.75,"only":["bay"]}'] [--theirs '<json>'] [--hurt] [--healed] [--levels '{"bays":2}']`: whole fleet battles flown by nobody or by the fleet war's three
   scripted pilots: won, margin, length, score, ships out by half minute, wrecks by minute and what each side's commander sent
-  when, the hull its parts healed (`--healed`), with ships and repairs bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`) or improved (`--levels`), for tuning a battle or an order's price (see that file);
+  when, the hull its parts healed (`--healed`), how far behind either side falls and how often it wins after all (`--leads`), each battle's own line with its extra waves and both bars (`--raw`), a pilot that turns on the rival's extra wave (`--answers`), with ships and repairs bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`) or improved (`--levels`), for tuning a battle or an order's price (see that file);
   `tests/battlemodel.test.js` stays the authority.
 - `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>] [--takes] [--layers]
   [--pictures <dir>] [--budget] [--press] [--live]`: every sound of the game, and of the sound design's page, measured in
@@ -227,9 +227,9 @@ whole. Each tool's own header says more.
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
 - `node tests/tools/walkerfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 1] [--biomes desert,ice] [--ships a,b] [--guns a,b] [--by] [--hits n] [--wing]
-  | --spots [--down]`: a planet's great walker fought by scripted pilots: won, died, the lowest a middle won fight got to and how long; `--spots`: what
-  a ship held circling at each of 20 places round it loses in a minute, standing or (`--down`) on its knees, for "no safe spot"; `--hits`: its damage scale, to try another; `--wing`: with a wing called. For any change to
-  `src/sim/walkerattacks.js` or `walkerfight.js`.
+  [--walker siege|keep] [--plan 2] | --spots [--down]`: a planet's great walker fought by scripted pilots: won, died, the lowest a middle won fight got to and how long; `--spots`: what
+  a ship held circling at each of 28 places round it loses in a minute, standing or (`--down`) on its knees, for "no safe spot"; `--hits`: its damage scale, to try another; `--wing`: with a wing called; `--plan`: so many of the Keep's guns shot out first. For any change to
+  `src/sim/walker*.js`.
 - `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed] [--flit] [--leave <role>]`: what a
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.

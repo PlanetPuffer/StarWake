@@ -354,7 +354,7 @@ Tab+` (above Tab) brings one to the ground you are on, each press the next shape
 
 `src/sim/walkerfight.js` is its fight (its work, what wakes it, its knees and core, its pay, its fall), `src/sim/walkerattacks.js` its six
 attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds. Tab+` (above Tab), then shoot it; `npm run shot -- walkerfight`,
-`npm run film -- siegefight`. The keep and the gantry are drawn but do not fight yet, and no planet has one.
+`npm run film -- siegefight`. The keep fights since step 3; the gantry is drawn but does not fight yet, and no planet has one.
 
 - **What wakes it:** any hit of yours (a knee, the shut core, its hull), or coming within 250 of its middle. Your wing's fire does
   nothing to it until then. With you 900 off for ten seconds, and none of your
@@ -418,6 +418,79 @@ coming. The figures before are not to be compared with these.
 **Costs:** on High at double density 7.0 ms of GPU a frame with it standing and fighting before you, 7.6 on its knees and burning, against 7.0
 for the desert without it (the limit is 12); on Low 1.8 and 1.9, against 1.6. A step of its fight makes 3 to 6 KB of small garbage
 (`docs/backlog.md`). `simtrace` without a walker: 105 scenarios of 105 the same as main.
+
+## Built: step 3, the Keep fights
+
+`src/sim/walkerkeep.js` is what only the Keep does, `walkergreatgun.js` what only the siege gun does, and `walkerattacks.js` what both do.
+The hands and limits are shared too (`tests/walkerkit.js`, `tests/walkerlimits.js`). Tab+` until it is the Keep; `npm run shot -- keepfight`,
+`npm run film -- keepfight`. Which one comes is as proposed, the gantry's share going to the other two evenly until it is built.
+
+- **Five guns, two on you wherever you go,** in bursts led round the turn you are in. Each can be shot out (60 of hull, grown as the rest).
+- **Its guns are its eyes.** Its flak and its crown's missiles go for nobody that no gun of its bears on. With none left, its flak looks out
+  for itself; its crown does not.
+- **A gun shot out goes up with its shells** and breaks half of a whole knee off each of the two knees beside it. Two side by side bring down the leg
+  between, and leave a side with no gun. The gun pays nothing; the knee pays as any knee does.
+- **That side is held for a while, not for good.** The tower does not begin to turn until you have been out of its guns for 5 seconds, then turns 4
+  degrees a second (3 on its knees; the table's 7 and 5 were too quick to be worth two guns), the way it began: some 13 seconds before one gun finds
+  you again and 30 before two do. If you are still ahead of it after 20 seconds it hurries, to 24 degrees a second at the most. The comms say it once:
+  THAT SIDE'S BLIND · IT MUST TURN.
+- **Flak** (to 1500): its ring stands 1.2 seconds before the shells leave, where you will be if you fly on as you do. With two knees gone a second ring stands where you
+  would be if you flew straight.
+- **Its crown** (to 1500): three missiles and one more a knee, five at most. They turn slowly, but never wider than 140, however fast they had to be
+  to reach you far off.
+- **The wheel of fire,** from the first knee gone: every gun swings round at once, at your height, and rises and dips after you slowly. Get over or
+  under it, or be where a gun is gone. It is for one of you from its warning till it stops, and it stops with its last gun.
+- **It walks ground of up to 18 degrees,** not the 25 proposed (the siege gun 20).
+
+**Departures from the table in section 1:** the guns hit for 9, not 6; the flak for 30 and warns longer (1.3 s, not 0.9); the missiles for 25, not 15, but turn
+slower, and reach 1500, not 900: your rail reaches 1400. The wheel is new. A longer warning with a heavier hit costs the slow ships less than a short one did:
+with quick flak and fast bolts the average Mattock won 6% while the starting ship won 71%.
+
+**What was wrong before it was finished,** and the root of it: the guns did a quarter of its harm, and flak and missiles came however many were gone, so shooting guns out
+cost half a minute and bought nothing. Now they are what finds you, and each brings its legs nearer to breaking.
+
+**How hard it is,** by the siege gun's own scripted pilots, limits and kits (`tests/walkerkeepbalance.test.js`, `tests/walkerkeepplan.test.js`); average 96 fights a figure, the rest 48:
+
+| Sector | Never dodges: dies | Average: wins | Lowest, when it wins | Seconds | Good: wins | Lowest | Seconds |
+|---|---|---|---|---|---|---|---|
+| 5 | 85% | 86% | 41% | 63 | 98% | 50% | 65 |
+| 8 | 92% | 80% | 35% | 78 | 98% | 47% | 71 |
+| 12 | 83% | 84% | 40% | 62 | 96% | 43% | 80 |
+
+**Two guns side by side first, then the knees from that side** (the average pilot came out 24% lower and half a minute later for it before):
+
+| Sector | Average: wins | Lowest | Seconds | Good: wins | Lowest | Seconds |
+|---|---|---|---|---|---|---|
+| 5 | 97% | 61% | 52 | 100% | 65% | 54 |
+| 8 | 90% | 56% | 60 | 98% | 64% | 52 |
+| 12 | 98% | 61% | 52 | 100% | 43% | 70 |
+
+Four guns first is no better than two (92% at 8, 65 s). With a wing called the average pilot wins 81, 73 and 81%.
+
+An average pilot at sector 8, straight for the knees, 48 fights each:
+
+| Ship | Wins | Gun (starting ship) | Wins |
+|---|---|---|---|
+| Nightjar | 92% | Arc caster | 96% |
+| Gunship | 88% | Ricochet | 94% |
+| Interceptor, Switchblade | 85% | Acid sprayer | 88% |
+| Tendership | 81% | Needle gun | 81% |
+| Grafter | 77% | Rail | 77% |
+| Shepherd | 60% | Scatter, mass driver | 75% |
+| Ironclad | 48% (83% guns first) | Beam carbine | 67% |
+| Mattock | 38% (69% guns first) | | |
+
+**No safe spot:** of 13 kinds of place round it, 30 to 1,200 out, whole or on its knees, each that a gun of yours has a shot from costs a ship that never dodges at least half its shield
+and hull a minute. The place 1,200 out and 80 up that read 0.00 lies behind a hill 71 high: neither can hit the other there, and the test now passes over such places. From far off its missiles had been too fast to turn onto anyone who circled; that
+was real, and is mended (`tight`). In the middle of the side made quiet the first ten seconds cost nothing and a minute costs more than half. One who flies exactly as fast round it as it
+turns, close in (140 out at 60), stays out of its guns, but not out of its wheel.
+
+**The siege gun is as it was:** the same 24 fights end the same to the last digit on this code and on the code before it, flown by the same hands. The hands learned to hold more than one
+warning at once, so its figures over 96 fights moved a little: average 77, 76, 84% (78, 75, 84 before), good 92, 88, 88% (96, 85, 88).
+
+**Left alone it changes nothing** (`siteclear` on rock, ice and desert: the same as main). **Costs:** on High 9.9 ms of GPU a frame with it standing and its flak going off before you, 7.3 on its knees, against 6.4 for the desert
+alone and 6.1 and 8.1 for the siege gun (the limit is 12); on Low 2.2 and 1.8 (`gpuframe --scenes keep,keepdown`). A step of its fight makes 1 to 3 KB more
+garbage than the siege gun's; while the wheel's bolts fly, up to 100 KB, as any storm of bolts over a planet does (`docs/backlog.md`).
 
 ## Built: steps 8 and 9, new clouds and signs of war
 

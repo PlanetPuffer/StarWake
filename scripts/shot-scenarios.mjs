@@ -2083,7 +2083,7 @@ const BY_WALKER = (turn, far, up, high) => ({ call: `(() => {
   gfx.render();
   return sim.walker.id + ' on ' + sim.terrain.plan.biome;
 })()` });
-/** The great walker fought: `strike` done to it first (a list of knees to shoot out, or 'core'), then your ship held as BY_WALKER holds it till `sees` (of its attacks `a`, the walker `w`) is so, or `wait` seconds. */
+/** The great walker fought: `strike` done to it first (a list of knees to shoot out, its guns from 10 on, or 'core'), then your ship held as BY_WALKER holds it till `sees` (of its attacks `a`, the walker `w`) is so, or `wait` seconds. */
 const WALKER_FIGHT = (strike, sees, turn, far, up, high, wait = 25) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, w = sim.walker, p = sim.player, f = p.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
   if (!w) return 'FAIL: no walker';
@@ -2092,7 +2092,8 @@ const WALKER_FIGHT = (strike, sees, turn, far, up, high, wait = 25) => ({ call: 
     const at = part.flight.position, out = at.clone().sub(w.body.flight.position).setY(0).normalize().multiplyScalar(part.radius + 6).add(new V(0, part.radius * 0.7 + 4, 0)).add(at);
     sim.projectiles.spawn({ pos: out, vel: at.clone().sub(out).normalize().multiplyScalar(300), damage: 1e5, owner: 'player', life: 0.3, radius: 0.6 });
   };
-  for (const part of ${strike === 'core' ? '[w.core]' : `${JSON.stringify(strike)}.map((k) => w.knees[k])`}) if (part.alive) shoot(part);
+  for (const part of ${strike === 'core' ? '[w.core]' : `${JSON.stringify(strike)}
+    .map((k) => (k < 10 ? w.knees[k] : w.guns[k - 10]))`}) if (part.alive) shoot(part);
   let t = 0;
   for (; t < ${wait}; t += 1 / 60) {
     const { pos, yaw } = w.gait, foot = sim.terrain.surfaceAt(pos[0], pos[2]), a = yaw + (${turn} * Math.PI) / 180, x = pos[0] - Math.sin(a) * ${far}, z = pos[2] - Math.cos(a) * ${far};
@@ -6340,6 +6341,19 @@ export const SCENARIOS = {
       ].flatMap(([name, ...v]) => [WALKER_FIGHT(...v), { shot: name }]),
     ],
     },
+  keepfight: {
+    describe: "the Keep fighting: two of its guns on you, its flak and its ring, its crown's missiles, a gun out, its wheel's lines and its wheel, knees out, its core open and its fire, and its fall (BIOMES as walker; add --gpu)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...SURFACE(process.env.BIOMES ?? 'ice'), { key: 'Tab+Backquote', until: "starwake.sim.walker?.id === 'keep'", max: 4 }, CALM, { settle: 1 },
+      ...[
+        ['guns', [], 'a.pair.length > 1 && a.lit.guns > 0.8', 20, 230, 110, 80], ['flak', [], 'a.lit.flak > 0.6', 60, 300, 130, 90], ['crown', [], 'a.salvo > 0.5 && a.salvo < 1', 100, 300, 160, 130], ['missiles', [], 'a.salvo === 1', 100, 420, 200, 120],
+        ['gun', [10, 11], 'starwake.sim.time > 0', -100, 200, 100, 70, 2.5], ['lines', [0], 'a.lit.wheel > 1.4', -40, 380, 150, 80, 60], ['wheel', [], 'a.wheel && a.wheel.t > 1.6', -40, 420, 230, 60, 60],
+        ['open', [2, 3], 'w.open && w.gait.legs[3].fold >= 1 && a.lit.vents < 0', 150, 230, 130, 70], ['vent', [], 'a.vent', 150, 190, 130, 90, 60],
+        ['falling', 'core', 'w.gait.dying > 1.9', 40, 320, 110, 60], ['down', [], 'w.settled', 40, 320, 130, 30],
+      ].flatMap(([name, ...v]) => [WALKER_FIGHT(...v), { shot: name }]),
+    ],
+  },
   grounds: {
     describe: 'every planet from the pilot\'s seat, the same places every run: out of the clouds, at fighting height, low, into the sun and by a target (GROUNDS=desert,ice for some, VIEWS=low,fight for some; add --gpu)',
     steps: ({ side, sector }) => {
