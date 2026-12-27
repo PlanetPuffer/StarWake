@@ -18,7 +18,7 @@ const WHOLE = ROUND.under + ROUND.guns + ROUND.open;
 /** It sails so fast. */
 export const SAILS = 14;
 /** Its vents hurt by `share` of their whole hull in one opening, it shuts them there and then, with its whole warning, and dives; and lies under `sooner` seconds less for it. */
-export const FLINCH = { share: 0.22, sooner: 2.5 };
+export const FLINCH = { share: 0.15, sooner: 2.5 };
 const LIDS = 0.8;            // they take so long to open, or shut
 const HIDDEN = 0.6;          // it is under once it is this much of the way down
 const TIPS = 0.09;           // it goes down, and comes up, this much by the bow (radians)

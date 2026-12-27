@@ -727,21 +727,21 @@ pay, its end), `src/sim/diverattacks.js` its five attacks. How an attack rests, 
 - **What wakes it** is a hit of yours while it is up, or coming within 250 while it is up. Your wing's fire does nothing to it before. Under the water nothing reaches it: `UNDER WATER` on the dashed
   bracket; its core with the lids shut is `SEALED`, as a walker's is.
 - **Pay** as proposed: a fifth with each gun house, the rest with the core, half a middle boss in all, and one hull patch.
-- **Hurt badly, it dives early** (the owner, 27 December: "Make sure there's some difficulty to it"; before this the good pilot never lost). When its vents lose SHARE of their whole hull in one opening it shuts them
-  there and then: its steam with its whole warning, and as it goes a salvo out of its deck, COVER missiles more than its usual, at whoever they may, not only at one high over it. What its guns have begun they
+- **Hurt badly, it dives early** (the owner, 27 December: "Make sure there's some difficulty to it"; before this the good pilot never lost). When its vents lose 15% of their whole hull in one opening it shuts them
+  there and then: its steam with its whole warning, and as it goes a salvo out of its deck, six missiles more than its usual, at whoever they may, not only at one high over it. What its guns have begun they
   finish first. It is back up 2.5 seconds sooner, its boil as long as ever. Said once, in the comms: "YOU HURT IT · IT DIVES EARLY, FIRING". So the better you hit it, the more it answers.
 
 **Departures from section 1,** most of them the walkers' own findings:
 
-- **Its missiles and shells reach 1500, not 650 and 1000:** your rail reaches 1400. Past 600 three missiles more come, as fast as brings them there.
-- **The spout** is 34 wide and hits for 26 (26 and 22 there), and rests 2 seconds; **the shells** warn 1.5 seconds, not 1.2, fly at 600, burst 22 wide and hit for 15 (13 at first; a tenth of them were fired from under the sea as it dived, and with those gone an average pilot won 90 in a hundred). At the spec's
+- **Its missiles and shells reach 1500, not 650 and 1000:** your rail reaches 1400. Past 600 four missiles more come, as fast as brings them there.
+- **The spout** is 34 wide and hits for 26 (26 and 22 there), and rests 2 seconds; **the shells** warn 1.5 seconds, not 1.2, fly at 600, burst 22 wide and hit for 13. At the spec's
   sizes a ship circling 400 out or more lost less than half its shield and hull a minute, and four in ten who never dodge won. Its missiles rest 6 seconds, not 5: they did two thirds of its harm.
 - **Both gun houses gone, its missiles come while it is up too,** at whoever is past its small guns' reach: else nothing would.
 - **Nothing is begun that could not be ended:** no shells or small guns in the last two seconds before it dives, no spout warned of where there is no water to throw, no steam if it was
   woken too late to show it whole.
 - **Its damage grows as the walkers' does,** not as a boss's.
-- **Its missiles hit for 11 and its small guns for 5** (9 and 6 at first): a middling pilot won 90, 83 and 91% of 96 fights, past the limit of 90 at sector 12. The small guns are what beats the big slow Mattock
-  (with none it won all of 36 fights, with them 31%), so it gained by the change what the missiles took.
+- **Its missiles hit for 10 and its small guns for 3.5** (9 and 6 there). They and its shells were 11, 5 and 15 before it dived early: that fell on everybody the same, the early dive falls most on
+  who hits it best. The small guns are what beats the big slow Mattock (with none it won all of 36 fights, with them at 5, 31%).
 
 How it goes (`tests/tools/diverfight.mjs`; share won, the middle win's lowest shield and hull, the middle fight's seconds; pulse; its gun houses between its open vents):
 
@@ -767,7 +767,7 @@ With the shells at 13, before that last step, the average Wayfarer won 90, 80 an
 - **It is worn down before your eyes** (`src/render/diverview.js`): a gun house gone is a burning wreck; its hull opens at three quarters, a half and a quarter. Sunk, its back breaks and both ends rise, burning, and go under, its dark shape
   below with them.
 - **No spray or steam of it is cut square by the sea:** smoke thins out as it comes down to the water (`effects.seaAt`, set only where a warship is), so its steam is one billow.
-- **Its film:** `npm run film -- diverfight <out>`, 59 s.
+- **Its film:** `npm run film -- diverfight <out>`, 53 s.
 - **Its sounds** (`src/audio/diver.js`, when in `diverear.js`): eighteen. What comes from under the sea is low and dull, what is in the air sharp. It pings while it hunts you from below, never over the boil.
 - **Cost:** 7.0 to 7.6 ms a frame on High with it filling the view, 1.7 to 2.4 on Low (the Keep: 6.3 and 1.6). Its shape takes a quarter of a second to build, so it is built a slice
   at a time in the space over its ocean (`wantDiver`): the way down to a session's first warship had stopped for 550 ms, against 333 with none, and stops for 367.
