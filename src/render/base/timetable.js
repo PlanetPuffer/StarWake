@@ -181,17 +181,26 @@ export const second = (lead, { late, gap, by: [aside, up, ahead] }) => {
   });
 };
 const STAYS = 26, GOES = 4, SHIFT = 13; // keys what was set down stands there once its carrier has gone, those it takes to be stowed under the plate, and those to go from its carrier to a place beside it
-/**
- * What `craft` carries on those of its trips that say so ({ carry }): set down where it lands (`down(place)`: [x, y, z] if that is not under it), stowed there once the craft
- * has gone, and up again at the next place before it comes. Keys as a craft's, `stowed` those it is under the plate or on its way there.
- */
-export function load({ keys, trips }, down, tall) {
-  const on = new Set(trips.flatMap((t) => (t.carry ? t.keys.map((k) => k.at) : []))), far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), out = [...keys], first = keys.findIndex((p, k) => on.has(p.at) && !on.has(keys[(k + 1) % ROUND].at));
-  const at = (k) => keys[(k + ROUND) % ROUND], under = (p, f) => ({ ...p, at: [p.at[0], p.at[1] - tall * ease(f), p.at[2]], pitch: 0, roll: 0, size: f < 1 ? p.size : 0, stowed: f > 0 });
-  for (let k = first; k < first + ROUND;) { // from where a trip with it ends to where the next begins
+/** The times `craft` is without its load, by its trips that say they have it ({ carry }): from key `k`, where one ends at `p`, to `end`, where the next begins at `q`. */
+function* without({ keys, trips }) {
+  const on = new Set(trips.flatMap((t) => (t.carry ? t.keys.map((k) => k.at) : []))), at = (k) => keys[(k + ROUND) % ROUND], first = keys.findIndex((p, k) => on.has(p.at) && !on.has(at(k + 1).at));
+  for (let k = first; k < first + ROUND;) {
     let end = k + 1;
     while (!on.has(at(end).at)) end++;
-    const p = at(k), q = at(end), there = down(p), rest = there ? { ...p, at: there } : p;
+    yield { k, end, p: at(k), q: at(end), at };
+    k = end;
+    while (on.has(at(k + 1).at)) k++;
+  }
+}
+/**
+ * What `craft` carries: set down where it lands (`down(place)`: [x, y, z] if that is not under it), stowed there once the craft
+ * has gone, and up again at the next place before it comes. Keys as a craft's, `stowed` those it is under the plate or on its way there.
+ */
+export function load(craft, down, tall) {
+  const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), out = [...craft.keys];
+  const under = (p, f) => ({ ...p, at: [p.at[0], p.at[1] - tall * ease(f), p.at[2]], pitch: 0, roll: 0, size: f < 1 ? p.size : 0, stowed: f > 0 });
+  for (const { k, end, p, q, at } of without(craft)) {
+    const there = down(p), rest = there ? { ...p, at: there } : p;
     let leaves = k, comes = end;
     while (leaves < end && far(at(leaves).at, p.at) < 1) leaves++;
     while (comes > leaves && far(at(comes - 1).at, q.at) < 1) comes--;
@@ -204,8 +213,20 @@ export function load({ keys, trips }, down, tall) {
       }
       out[(i + ROUND) % ROUND] = key;
     }
-    k = end;
-    while (on.has(at(k + 1).at)) k++;
+  }
+  return out;
+}
+const PACE = 2; // how far people walk in a key
+/** The people `craft` brings: out of it where it lands and in at the `door` of that stop of its round, out at the next one's in time to be aboard; unseen inside. */
+export function people(craft) {
+  const out = craft.keys.map((k) => ({ ...k, size: 0 }));
+  for (const { k, end, p, q, at: on } of without(craft)) for (const [from, way] of [[p, 1], [q, -1]]) {
+    const { at, door } = craft.round.find((o) => Math.hypot(o.at[0] - from.at[0], o.at[2] - from.at[2]) < 1) ?? {};
+    if (!door) continue;
+    let when = way > 0 ? k : end; // it lands, or it is off
+    while (way < 0 && Math.hypot(...on(when + 1).at.map((v, i) => v - q.at[i])) < 0.1) when++;
+    const long = Math.hypot(door[0] - at[0], door[2] - at[2]), last = Math.ceil(long / PACE), yaw = Math.atan2(door[0] - at[0], door[2] - at[2]) + (way < 0 ? Math.PI : 0);
+    for (let n = 0; n <= last; n++) { const f = Math.min(1, n / last); out[(when + way * n + ROUND) % ROUND] = { at: at.map((v, i) => v + (door[i] - v) * f), yaw, pitch: 0, roll: 0, size: n && n < last ? 1 : 0, stowed: true }; }
   }
   return out;
 }

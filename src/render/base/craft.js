@@ -63,8 +63,15 @@ export function freighter(c) {
   s.box([4.4, 2, 2.6], [0, 4.6, -10], CREAM, { cut: 0.7, top: [0.8, 0.8], cap: TEAL }); s.box([0.5, 3.4, 3], [0, 6.2, -10.6], TEAL, { top: [1, 0.6], shift: [0, -0.5] });
   s.box([1.4, 0.5, 0.4], [0, 2.4, 13.5], LIT.white); c.lamp([0, 2.6, 14.2], 7, HEAD); c.lamp([0, 9.8, -11.4], 6, TAIL, 0.45);
 }
-/** Its freight, as it lies on its bed: two long boxes, one behind the other. */
-export function freight(c) { for (const e of [-1, 1]) crate(c, [0, BED, e * 3.3], [4.6, 2.9, 6.2], e + 2); }
+/** Its freight, as it lies on its bed: two long boxes, one behind the other, hung from a frame whose four fans lift it over to the stack and back. */
+export function freight(c) {
+  const { s } = c, top = BED + 3.2;
+  for (const e of [-1, 1]) {
+    crate(c, [0, BED, e * 3.3], [4.6, 2.9, 6.2], e + 2); s.box([0.45, 0.5, 13], [e * 1.7, top - 0.2, 0], P.steel);
+    for (const z of [-5.2, 5.2]) s.lathe([e * 1.7, top + 0.7, z], [[1.05, 0.5], [1.05, -0.5], [1.55, -0.5], [1.55, 0.5]], [P.dark, P.rose, P.edge], { seg: 6 });
+  }
+  s.box([3.8, 0.5, 0.6], [0, top - 0.1, 0], P.steel); s.box([0.6, 0.5, 0.6], [0, top + 0.4, 0], LIT.amber);
+}
 /** What a hauler brings a gun: a rack of six shells standing in a straw box, tall and pale, their noses bright. */
 export function ammunition({ s }) {
   s.box([4.4, 1.7, 8.6], [0, 0, 0], TRADES[1].coat, { cap: P.dark }); for (const z of [-3.4, 3.4]) s.box([4.7, 0.6, 0.7], [0, 0.7, z], P.dark);
@@ -150,6 +157,11 @@ export const hand = (coat) => ({ s, limb }) => {
   for (const e of [-1, 1]) { limb(e * 0.42, 0.95, () => s.box([0.26, 0.95, 0.3], [e * 0.17, 0, 0], P.dark)); limb(e * -0.3, 1.6, () => s.box([0.16, 0.7, 0.2], [e * 0.4, 0.9, 0], coat)); }
   s.box([0.66, 0.8, 0.4], [0, 0.85, 0], coat, { top: [0.82, 0.9] }); s.box([0.32, 0.36, 0.34], [0, 1.63, 0], FACE, { cut: 0.08 }); s.box([0.4, 0.14, 0.44], [0, 1.95, 0], P.edge, { cut: 0.08 });
 };
+/** Three who came or go together, on foot, plainer than a crew: there are many. */
+export const party = ({ s, limb }) => [[-0.8, 0.9], [0.7, 0.4], [-0.3, -1.2]].forEach(([x, z], i) => s.stand([x, 0, z], 0, () => {
+  for (const e of [-1, 1]) limb(e * 0.42, 0.95, () => s.box([0.28, 0.95, 0.3], [e * 0.17, 0, 0], P.dark));
+  s.box([0.86, 0.85, 0.46], [0, 0.85, 0], COATS[[1, 2, 3][i]], { top: [0.7, 0.8] }); s.box([0.36, 0.4, 0.36], [0, 1.66, 0], FACE);
+}));
 /** What a crew has about a ship that stands along z: steps, crates, a drum, its hose, two lamps on poles. */
 export function gear(c) {
   const { s } = c;

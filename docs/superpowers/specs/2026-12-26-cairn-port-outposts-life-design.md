@@ -336,11 +336,11 @@ Where it differs from the drawing, and why:
   44 skiffs and six ferries evenly along two closed lanes. The lanes are gone.
 - **Each craft has one errand, and goes nowhere but between things that stand** *(the owner on the second: "make sure they have a goal, or go to our existing buildings in some way. They can be coming from outposts too")*.
   The errands (`errands` in `traffic.js`), read from what the base has:
-  - **freight:** two freighters come down from space to the lift, swing their boxes over onto its bridge and go up empty;
+  - **freight:** two freighters come down from space to the lift, whose boxes lift off on a frame with fans of its own, are put down on its bridge, and which go up empty;
   - **ammunition:** a hauler takes a rack of shells from the lift to the guns by the strip and outside, another to those inside, sets it down on the gun's plate and leaves without it;
   - **parts:** a hauler takes an engine and plates from the Workshop to the Hangar; without a Workshop from the lift, without a Hangar to the crew by the strip; and while the Builders' yard mends something, from the yard to that;
-  - **people:** shuttles between the Homes, the houses, the strip's crew and the tower, one for each, five at most;
-  - **visitors:** three skiffs from space to the tower's lower terraces and back;
+  - **people:** shuttles between the Homes, the houses, the strip's crew and the tower, one for each, five at most: three people walk out to it and in at a door by the tower;
+  - **visitors:** three skiffs from space to the tower's lower terraces, whose people walk in there too;
   - **patrol:** a pair rolls off the strip one after the other, goes out over the drop, comes back from the north west and lands on it.
 - **What is not bought, or is broken, is nobody's errand**, nor what stands under a shield dome (no craft flies through one) or under a crane; while the tower is hurt no people or visitors come. A gun on the wall has no plate: it is fed from its bastion. With a dome over the strip's inland end (on i2 or i3) the patrol stays away.
 - **Landing plates:** each lot, each spot but the wall's and each group of houses has a plate beside it (`PLATES` in `gen/baseplan.js`), drawn while it is in use, clear of all that may ever stand there and of each other. i3 and l7 share one: there is no room for two.

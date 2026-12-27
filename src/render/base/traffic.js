@@ -1,10 +1,10 @@
 // What flies and drives about Cairn at peace, and why (the timetable, timetable.js, says when). Each craft has one errand and keeps to it, between
 // things that stand there: freight from space to the lift, ammunition from the lift to the guns, parts to the ships, people between the houses and
 // the tower and from space to it, a pair on patrol from the strip. What is not bought, or is broken, is nobody's errand.
-import { CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, LOT_HALF, PLATES, SPOTS, STRIP, STRIP_DECK, TOWN_FOOT, grownBy, offWay, plateSize, topAt } from '../../gen/baseplan.js';
+import { CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, LOT_HALF, PADS, PLATES, SPOTS, STRIP, STRIP_DECK, TOWN_FOOT, grownBy, offWay, plateSize, topAt } from '../../gen/baseplan.js';
 import { BRIDGE, berthBy, stackBy } from './cliff.js';
-import { BED, ammunition, cart, cutter, freight, freighter, hauler, pad, parts, shuttle, skiff } from './craft.js';
-import { BEAT, ROUND, ROWS, lay, load, placed, wayFrom } from './timetable.js';
+import { BED, ammunition, cart, cutter, freight, freighter, hauler, pad, parts, party, shuttle, skiff } from './craft.js';
+import { BEAT, ROUND, ROWS, lay, load, people, placed, wayFrom } from './timetable.js';
 import { TAU } from './soup.js';
 const DEG = Math.PI / 180, AWAY = 1850; // how far off, in cloud and haze, a craft is gone from sight
 const polar = (deg, r) => [Math.cos(deg * DEG) * r, Math.sin(deg * DEG) * r];
@@ -29,6 +29,22 @@ const THINGS = [
   ...LOTS.map(({ id, x, z, yaw }) => ({ id, off: (p, q) => { const c = Math.cos(yaw), s = Math.sin(yaw), u = (p - x) * c - (q - z) * s, v = (p - x) * s + (q - z) * c; return Math.hypot(Math.max(0, Math.abs(u) - LOT_HALF[0]), Math.max(0, Math.abs(v) - LOT_HALF[1])); } })),
   ...FILL.map(({ x, z }, i) => ({ id: `fill${i}`, off: (p, q) => Math.hypot(p - x, q - z) - 18 })),
 ];
+/** The middle of each that people come from. */
+const CENTRES = Object.fromEntries([...LOTS.map((l) => [l.id, [l.x, l.z]]), ...FILL.map((f, i) => [`fill${i}`, [f.x, f.z]]), ['hands', PADS[1]]]);
+/** Where people who land at `at` go in: the first wall towards `to`, or a little to a side of it. */
+function doorBy(at, [p, q], top) {
+  const long = Math.min(34, Math.hypot(p - at[0], q - at[2])), way = Math.atan2(q - at[2], p - at[0]);
+  let door;
+  for (const aside of [0, 0.2, -0.2, 0.4, -0.4]) {
+    const on = (d) => [at[0] + Math.cos(way + aside) * d, at[2] + Math.sin(way + aside) * d];
+    let d = 7, y = at[1], high = y;
+    for (; d < long; d += 0.5) { high = Math.max(topAt(...on(d)), top(...on(d))); if (Math.abs(high - y) > 1.4) break; y = high; }
+    const [x, z] = on(d + 0.5), found = [x, y, z];
+    if (high > y) return found;
+    door ??= found;
+  }
+  return door;
+}
 /** Whether a tree or a rock `w` across the half may be at (x, z): on no plate, nor where a craft comes down to one. */
 export const offPlates = (x, z, w) => Object.entries(PLATES).every(([id, p]) => Math.hypot(x - p[0], z - p[1]) > plateSize(id) + 9 + w);
 /** The landing places on the town's terraces at the tower's foot, by bearing and how far out: for shuttles, and lower down for skiffs. */
@@ -86,6 +102,7 @@ const SHUTTLE = { fast: 19, slope: 0.8, room: 7, size: 1.6, soft: 5, high: 48, a
  */
 export function errands(state, top) {
   const there = standing(state, top), pads = towerPads(state, top), out = [], tower = (at) => ({ name: 'the tower', by: 'tower', at, plate: 7 }), nearest = (list, [x, , z]) => list.sort((a, b) => Math.hypot(a[0] - x, a[2] - z) - Math.hypot(b[0] - x, b[2] - z)).shift();
+  const by = (at, to) => ({ door: doorBy(at, to, top) });
   const lift = { name: 'the lift', by: 'lift', ...BRIDGE, brief: 16 }, carry = (o) => ({ ...o, carry: true });
   if ([-190, -135, -80, -20, 40, 110].every((x) => open(domesOf(state), [x, STRIP.z], 10))) out.push({ ...SKIFF, what: 'cutter', size: 1.7, fast: 56, room: 13, high: 120, from: 0, errand: 'patrol from the strip and back to it', pair: { late: 2, gap: 34, by: [-27, 5, 22] }, round: [runway, { ...space(215, 160), leaves: space(48) }], via: [[[175, 400]], [[-740, -160], [-640, 190]]] });
   for (const [e, deg, back] of [[1, 70, 58], [-1, 142, 128]]) out.push({ ...FREIGHTER, from: e > 0 ? 40 : 520, errand: 'freight from space to the lift', load: 'freight', side: e, round: [{ ...lift, ...berthBy(e) }, { ...carry(space(back)), leaves: space(deg) }] });
@@ -98,9 +115,9 @@ export function errands(state, top) {
   if (ships) out.push({ ...HAULER, from: 760, errand: `parts from ${source.name} to ${ships.name}`, load: 'parts', round: [{ ...ships, wait: 4 }, carry(source)] });
   for (const [i, home] of [there.crew('hands'), there.works('homes'), ...there.houses()].filter(Boolean).slice(0, 5).entries()) {
     const at = nearest(pads.shuttle, home.at);
-    if (at) out.push({ ...SHUTTLE, what: `shuttle ${i % 3}`, from: 90 + i * 210, errand: `people between ${home.name} and the tower`, round: [home, tower(at)] });
+    if (at) out.push({ ...SHUTTLE, what: `shuttle ${i % 3}`, from: 90 + i * 210, errand: `people between ${home.name} and the tower`, load: 'people', round: [{ ...carry(home), ...by(home.at, CENTRES[home.by]), wait: 9 }, { ...tower(at), ...by(at, [0, 0]), wait: 5 }] });
   }
-  for (const [i, [deg, back]] of [[112, 84], [152, 97], [66, 124]].entries()) if (pads.skiff[i]) out.push({ ...SKIFF, what: `skiff ${i}`, from: 170 + i * 330, errand: 'visitors from space to the tower', round: [tower(pads.skiff[i]), { ...space(back), leaves: space(deg) }] });
+  for (const [i, [deg, back]] of [[112, 84], [152, 97], [66, 124]].entries()) if (pads.skiff[i]) out.push({ ...SKIFF, what: `skiff ${i}`, from: 170 + i * 330, errand: 'visitors from space to the tower', load: 'people', round: [{ ...tower(pads.skiff[i]), ...by(pads.skiff[i], [0, 0]), wait: 6 }, { ...carry(space(back)), leaves: space(deg) }] });
   return out;
 }
 const WIDE = 456, CELL = 6, SIDE = (2 * WIDE) / CELL; // what the base stands on, and the squares it is looked at in
@@ -207,7 +224,8 @@ export function traffic(m, sky) {
   for (const craft of sky) {
     const [kind, k] = craft.what.split(' ');
     add(craft.what, DRAWN[kind](Number(k)), craft);
-    if (craft.load) { const [x, y, z] = craft.side ? stackBy(craft.side) : []; add(craft.load, LOADS[craft.load], { ...craft, keys: load(craft, () => (craft.side ? [x, y - BED * craft.size, z] : null), STOWED) }); }
+    if (craft.load === 'people') { m.shape('people', party); m.add('people', placed({ ...craft, keys: people(craft) }), { period: ROUND * BEAT, rows: ROWS, step: 8, size: 0.9 }); }
+    else if (craft.load) { const [x, y, z] = craft.side ? stackBy(craft.side) : []; add(craft.load, LOADS[craft.load], { ...craft, keys: load(craft, () => (craft.side ? [x, y - BED * craft.size, z] : null), STOWED) }); }
     for (const { plate, at } of craft.round) if (plate && !laid.has(String(at))) { laid.add(String(at)); m.shape(`plate ${plate}`, pad(plate)); m.add(`plate ${plate}`, () => ({ at: [at[0], at[1] - 0.1, at[2]] })); }
   }
 }

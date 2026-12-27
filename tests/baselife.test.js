@@ -31,7 +31,7 @@ function standing(state) {
 }
 /** Those of `m` that go by the timetable, `kind` of them: { what, at(k), here(k), goes(k) } at `k` keys into the round, at any share of one. */
 const flying = (m, kind = () => true) => m.list.flatMap(({ name, rows, way }, n) => (rows === 4 && kind(name) ? [{ what: name, at: (k) => m.at(n, k * BEAT), here: (k) => way((Math.floor(k) % ROUND) / ROUND).size > 0, goes: (k) => apart(way((Math.floor(k) % ROUND) / ROUND).at, way(((Math.floor(k) + 1) % ROUND) / ROUND).at) > 0.01 }] : []));
-const LOAD = /^(freight|ammunition|parts)$/, inAir = (name) => !/^cart/.test(name) && !LOAD.test(name), apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+const LOAD = /^(freight|ammunition|parts|people)$/, inAir = (name) => !/^cart/.test(name) && !LOAD.test(name), apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 /** Whether it is on its way at `k`, not standing and not gone. */
 const aloft = ({ here, goes }, k) => here(k) && goes(k);
 const domesOn = (...ids) => ({ ...BASE_STATES.full, spots: { ...Object.fromEntries(Object.entries(BASE_STATES.full.spots).filter(([, s]) => s.id !== 'generator')), ...Object.fromEntries(ids.map((id) => [id, { id: 'generator', level: 1 }])) } });
@@ -137,8 +137,8 @@ test('every craft comes down on the ground or a roof, never under it, and a cart
 
 test('what a craft brings goes with it to where it is for and stays there: it leaves without', () => {
   for (const [name, state] of PEACE) {
-    const { m: { list }, top } = stood(state), rows = list.map((l, n) => [l, n]).filter(([l]) => LOAD.test(l.name));
-    assert.equal(rows.length, errands(state, top).filter((f) => f.load).length);
+    const { m: { list }, top } = stood(state), rows = list.map((l, n) => [l, n]).filter(([l]) => LOAD.test(l.name) && l.name !== 'people');
+    assert.equal(rows.length, errands(state, top).filter((f) => f.load && f.load !== 'people').length);
     for (const [load, n] of rows) {
       const craft = list[n - 1], [with_, without] = [new Set(), new Set()];
       let carried = 0, empty = 0;
@@ -163,6 +163,27 @@ function servedAt(by, x, z, state, reach) {
   if (/^fill/.test(by)) return grownBy(state) >= FILL[by.slice(4)].from && near(FILL[by.slice(4)], 19);
   return Boolean(whole) && near([...LOTS, ...SPOTS].find((o) => o.id === by), /^l/.test(by) ? 35 : 13);
 }
+test('people step out of what stands on its plate and walk in at a door, over the ground, and come out in time for the next', () => {
+  for (const [name, state] of PEACE) {
+    const { m: { list }, top } = stood(state), rows = list.map((l, n) => [l, list[n - 1]]).filter(([l]) => l.name === 'people'), carry = errands(state, top).filter((f) => f.load === 'people');
+    assert.equal(rows.length, carry.length); assert.ok(state.tower.hurt || rows.length > 3, `${name}: ${rows.length}`);
+    for (const [walk, craft] of rows) {
+      let on = 0;
+      for (let k = 0; k < ROUND; k++) {
+        const [w, w2, c] = [walk.way(k / ROUND), walk.way(((k + 1) % ROUND) / ROUND), craft.way(k / ROUND)];
+        if (!w.size) continue;
+        on++;
+        if (!w2.size || !walk.way(((k + ROUND - 1) % ROUND) / ROUND).size) continue; // in the door, or under the craft
+        const [x, y, z] = w.at, from = Math.hypot(x - c.at[0], z - c.at[2]);
+        assert.ok(Math.abs(y - Math.max(topAt(x, z), top(x, z))) < 1.6, `${name}: ${craft.name}'s people at ${w.at.map(Math.round)}, ${(y - Math.max(topAt(x, z), top(x, z))).toFixed(1)} off the ground`);
+        assert.ok(from > 5 || Math.abs(c.at[1] - y) < 2, `${name}: under ${craft.name} in the air`);
+        assert.ok(apart(w.at, w2.at) < 2.3, `${name}: they run`);
+      }
+      assert.ok(on > 10, `${name}: ${craft.name}'s people are seen for ${on} keys`);
+    }
+  }
+});
+
 test('every stop is at something that stands, as the base starts, grows and is broken: none on bare ground', () => {
   const cases = PEACE.map(([name, state]) => [name, state, stood(state).top]), { full, middle } = BASE_STATES;
   for (const [name, state] of Object.entries({ full, middle })) for (const kind of ['lots', 'spots']) for (const id of Object.keys(state[kind])) cases.push([`${name}, ${id} broken`, { ...state, [kind]: { ...state[kind], [id]: { ...state[kind][id], broken: true } } }, stood(state).top]);
