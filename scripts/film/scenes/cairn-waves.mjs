@@ -22,18 +22,18 @@ const wallOf = (x) => { const p = x.lane.points[x.lane.breach]; return v(p.x, 21
 
 export const SCENES = {
   first: {
-    words: 'An assault comes in three waves. The first: one dropship', seconds: 7.5,
+    words: 'An assault comes in three waves. The first: two dropships', seconds: 7.5,
     set: () => { [one] = wave(0, ([k]) => k && near(k)); },
     eye: (u) => behind(one, 95 - 20 * u, 34, 30 - 12 * u), at: () => one.ship.flight.position.clone().lerp(v(0, 235, 0), 0.25),
   },
   wall: {
-    words: 'Its squad makes for the wall', seconds: 7,
+    words: 'Their squads make for the wall', seconds: 7,
     set: () => { wave(0, () => fight.vehicles.some((x) => x.kind === 'tank' && x.ship.flight.position.distanceTo(wallOf(x)) < 60)); tank = fight.vehicles.find((x) => x.kind === 'tank' && x.ship.flight.position.distanceTo(wallOf(x)) < 60); for (const x of fight.vehicles) tough(x.ship, 8); from(tank.ship.flight.position, 250, 90, 60); eye.copy(f.position).add(v(0, 20, 60)); },
     fly: () => engage(tank.ship), eye: () => follow(20, 8), at: () => f.position.clone().lerp(tank.ship.flight.position, 0.42),
   },
   breath: {
     words: 'Then a breath, and word of the next', seconds: 7, hud: 'comms',
-    set: () => { wave(0, ([k]) => k?.squad); for (const e of [...live().map((k) => k.ship), ...fight.vehicles.map((x) => x.ship), ...fight.fliers]) e.alive = false; f.position.set(120, 380, 420); point(v(60, 300, -200)); f.velocity.copy(nose()).multiplyScalar(45); eye.copy(f.position).add(v(0, 14, 46)); },
+    set: () => { wave(0, ([, k]) => k?.squad); for (const e of [...live().map((k) => k.ship), ...fight.vehicles.map((x) => x.ship), ...fight.fliers]) e.alive = false; f.position.set(120, 380, 420); point(v(60, 300, -200)); f.velocity.copy(nose()).multiplyScalar(45); eye.copy(f.position).add(v(0, 14, 46)); },
     fly: () => steer(v(60, 330, -500), 0.3), eye: () => follow(16, 7), at: () => f.position.clone().addScaledVector(nose(), 80),
   },
   second: {

@@ -1,6 +1,6 @@
 ## Attacks on Cairn in waves, in three sizes (ground-waves)
 
-- [ ] Tab+A in flight from sector 8 on (an assault on a usual base): one dropship, then two waves of two. As each breath begins the comms say "SECOND WAVE", and
+- [ ] Tab+A in flight from sector 8 on (an assault on a usual base): three waves of two dropships. As each breath begins the comms say "SECOND WAVE", and
   nothing new comes for a while, fliers included; the breath feels like a rest and not like a stop.
 - [ ] `starwake.attackBase('full', null, 'raid')` in the console: over in about two minutes, fliers all the while.
 - [ ] `starwake.attackBase('full', null, 'siege')`: long, each wave from another side than the last; it still plays smoothly on High with five

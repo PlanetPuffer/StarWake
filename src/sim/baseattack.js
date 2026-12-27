@@ -30,7 +30,7 @@ const assaultDrops = (s) => (s < SIEGE_FROM ? Math.max(1, 3 + Math.floor((s - 4)
  * wave's first its others come, in turn; `fliers`: between two groups of theirs.
  */
 export const PACE = Object.freeze({
-  raid: { lasts: 45, breath: 25, next: [10, 20], fliers: [15, 20] }, assault: { lasts: 52, breath: 48, next: [25, 35], fliers: [20, 30] }, siege: { lasts: 40, breath: 60, next: [15, 22], fliers: [15, 22] },
+  raid: { lasts: 45, breath: 25, next: [10, 20], fliers: [15, 20] }, assault: { lasts: 45, breath: 48, next: [19, 27], fliers: [18, 25] }, siege: { lasts: 40, breath: 60, next: [15, 22], fliers: [15, 22] },
 });
 /** A siege's dropships, in whatever sector. */
 export const SIEGE_DROPS = 9;
