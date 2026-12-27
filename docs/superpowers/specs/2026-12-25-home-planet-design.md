@@ -5,6 +5,9 @@ owner. The look is chosen *(Owner)*: **carved into the rock**, look 2 of the `ho
 code it is the **base**; the player reads **Cairn**, kept in one constant (`BASE_NAME` in `sim/base.js`), never written out.
 `run.home`, `sim.home`, `homeGround` and `homeOf` already mean your capital, a Bloom pilot's ground and what a wing guards.
 
+The trade port, the outposts on four hills round it and the life of the city are designed beside this, with PRs of their own:
+`2026-12-26-cairn-port-outposts-life-design.md`.
+
 *(Owner)* "a home planet ... not on a side ... TONS of upgrades ... defense units (against air and ground), repair units, housing,
 walls around the city, ships that defense for us ... dropper ships from the enemy, dropping off ground attack units ... sometimes
 compact will attack us out of vengeance ... During a run, we can go to it anytime to spend our credits ... make sure we have
@@ -120,7 +123,7 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
 | Defending ships | Wayfarer, Interceptor 1,500; Gunship, Tendership 2,000; Nightjar, Mattock 2,500; your side's own 3,000 | one ship and pilot of the base's; levels II and III are a better pilot and armour |
 
 A ship is offered as the hangar lists it (`listedShips`); you need not own one yourself, and may have several of a kind. None of
-it earns credits *(Owner)*.
+it earns credits *(Owner)*, but for the trade port, which the owner added on 26 December (the design named at the top).
 
 - **At most 8 of the base's ships fly at once** *(Ruling: the frame, and §4's limits)*. The rest wait under cover, where nothing
   hits them, and go up as others fall or come home to be mended; one the Medical bay sends up again counts within the 8. One shot

@@ -1,4 +1,4 @@
-// What the scenes of a great walker's fight are set up with (scenes/siegefight.mjs, scenes/keepfight.mjs): a walker met, woken and
+// What the scenes of a great walker's fight are set up with (scenes/siegefight.mjs, keepfight.mjs, gantryfight.mjs): a walker met, woken and
 // hurt, and your ship set against it.
 import { f, nose, point, sim, steer, sw, v, walker } from './kit.js';
 

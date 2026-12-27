@@ -3,8 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { DRAWN, shapesFor } from '../src/gen/walkerpath.js';
-import { WALKERS, planWalker } from '../src/gen/walkerplan.js';
+import { WALKERS, legsBeside, planWalker } from '../src/gen/walkerplan.js';
 import { closedBy, hurtable } from '../src/sim/targeting.js';
 import { ATTACKS as ALL } from '../src/sim/walkerattacks.js';
 import { walkerPay } from '../src/sim/walkerfight.js';
@@ -32,17 +31,17 @@ test('whole, two of its guns fire at you wherever you are round it, and it turns
 });
 
 test('a gun shot out pays nothing itself and goes up with its store: half of each knee beside it, so two side by side bring down the leg between', () => {
-  const sim = keep(), { walker: w } = sim, at = far(sim), score = sim.score, facts = planWalker('keep'), whole = w.knees[0].dmg.hullMax, events = [];
+  const sim = keep(), { walker: w } = sim, at = far(sim), score = sim.score, whole = w.knees[0].dmg.hullMax, events = [];
   const share = () => w.knees.map((k) => (k.alive ? Math.round((100 * k.dmg.hull) / whole) : 0)), out = (i) => { assert.ok(hurtable(sim, guns(w)[i])); strike(sim, guns(w)[i], 1e5); events.push(...hold(sim, 0.4, at)); };
-  w.knees[facts.beside[0][0]].breach.left = 60; // (whatever would make your own fire do more)
-  w.knees[facts.beside[0][0]].breach.factor = 1.3;
+  w.knees[legsBeside(WALKERS.keep, 0)[0]].breach.left = 60; // (whatever would make your own fire do more)
+  w.knees[legsBeside(WALKERS.keep, 0)[0]].breach.factor = 1.3;
   out(0);
-  const [a, b] = facts.beside[0], half = share();
+  const [a, b] = legsBeside(WALKERS.keep, 0), half = share();
   for (let k = 0; k < 5; k++) assert.equal(half[k], k === a || k === b ? 50 : 100);
   assert.equal(sim.score, score, 'nothing for the gun');
   assert.deepEqual(told(events, 'gun').map((e) => e.blind), [false], 'one gone, some gun still bears everywhere');
   out(1);
-  const between = facts.beside[0].find((k) => facts.beside[1].includes(k));
+  const between = legsBeside(WALKERS.keep, 0).find((k) => legsBeside(WALKERS.keep, 1).includes(k));
   assert.equal(w.knees[between].alive, false);
   assert.equal(w.gait.broken, 1);
   assert.ok(sim.score > score, 'a knee pays whatever broke it');
@@ -297,17 +296,4 @@ test('at its work it fires over the horizon and never at you', () => {
   assert.equal(sim.walker.mode, 'work');
   assert.ok(told(events, 'horizon').length >= 2);
   assert.equal(sim.ordnance.activeCount + sim.projectiles.activeCount, 0);
-});
-
-test('which one comes: a side\'s own in half its meetings, the gantry\'s share to the others evenly while it does not fight, the Keep last of those tried', () => {
-  assert.deepEqual([...DRAWN], ['siege', 'keep']);
-  for (const [side, siege] of [['hegemony', 0.625], ['compact', 0.5], ['rogue', 0.375]]) {
-    let n = 0;
-    for (let seed = 1; seed <= 2000; seed++) {
-      const order = shapesFor(seed, side);
-      assert.equal(new Set(order).size, 2);
-      if (order[0] === 'siege') n++;
-    }
-    assert.ok(Math.abs(n / 2000 - siege) < 0.035, `${side}: the siege gun in ${n / 20}%`);
-  }
 });

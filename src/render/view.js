@@ -364,6 +364,7 @@ export function* buildView(sim, gfx, base = null) {
     mesh.position.copy(player.flight.position).addScaledVector(heading, jump.pull);
     mesh.quaternion.copy(player.flight.quaternion);
     mesh.userData.setEngines(FLAME.boost);
+    actors.tow(dt);
     if (!jump.calm) boostT += (1 - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
     updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov, sim.ship.id);
     if (base && gone < LEAVE_TIME) stillCamera((gone += dt) / LEAVE_TIME);
@@ -440,7 +441,7 @@ export function* buildView(sim, gfx, base = null) {
     setWarp() {
       warping = true;
       forwardOf(sim.player.flight.quaternion, heading);
-      overTunnel(actors.meshOf(sim.player));
+      for (const o of actors.yours()) overTunnel(o);
     },
     /**
      * `aimQuaternion` is the player's aim frame: the camera looks along it, shaken by `shake` (0 to 1). `jump` is how a
