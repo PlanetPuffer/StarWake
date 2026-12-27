@@ -33,7 +33,7 @@ const _dir = new Vector3();
 const _axis = new Vector3();
 
 // These two, `inFrame` and `turn`, asked for at every step of every ship and of every way out one over ground looks for, are three.js's own sums with what is
-// always nought left out: the same numbers to the last bit, at a third of the cost.
+// always nought left out: the same numbers to the last bit (but for the sign of a nought), at a third less of the cost.
 export function forwardOf({ x, y, z, w }, out) {
   const p = -2 * y, q = 2 * x;
   return out.set(w * p - z * q, w * q + z * p, x * q - 1 - y * p);

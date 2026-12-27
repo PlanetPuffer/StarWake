@@ -129,6 +129,33 @@ test('hit very hard its ship goes and a leg with it; three vehicles are lost wit
   assert.equal(three.sim.baseFight.worth(three.ship), 4 / all);
 });
 
+test("a deck shot off the Compact's lets its stalker go, and all of it is paid once", () => {
+  const { sim, k, ship } = loaded({ by: 'compact' }), all = drops(SECTOR) * 4, lost = sim.baseFight.spill(ship), v = walkerOf(sim);
+  assert.ok(ship.alive && v.fall && ship.lander.freed && k.squad.includes(v));
+  assert.equal(v.walker.off.size, 0);
+  assert.ok(Math.abs(lost + sim.baseFight.worth(ship) + sim.baseFight.worth(v.ship) - 4 / all) < 1e-9);
+});
+
+test('stunned as it falls it comes down all the same; with two legs off it lies where it lands; and it walks where the wall it was to spring over has gone', () => {
+  for (const what of ['stun', 'legs', 'wall']) {
+    const { sim, k, ship } = loaded({ at: 1 }), out = new Vector3(k.spot.x, 0, k.spot.z).normalize();
+    k.from.set(k.spot.x, 0, k.spot.z).addScaledVector(out, -900);
+    k.t = 9;
+    step(sim);
+    shoot(sim, ship);
+    const v = walkerOf(sim), said = [];
+    assert.ok(v.fall.springs, 'it means to spring');
+    if (what === 'stun') v.ship.stun = 30;
+    if (what === 'legs') v.walker.off.add(0).add(1);
+    if (what === 'wall') sim.standing.find((s) => s.stand.at === `wall${v.lane.way.section}`).alive = false;
+    for (let i = 0; i < 14 / DT; i++) said.push(...step(sim).map((e) => e.type));
+    assert.ok(!v.fall && !v.walker.air, `${what}: down`);
+    assert.equal(said.includes('stalkerLeap'), false, what);
+    if (what === 'wall') assert.ok(v.next > 2, 'it walks on');
+    if (what === 'legs') assert.ok(v.ship.dmg.hull < BAIL.hull * v.ship.dmg.hullMax, 'it burns out');
+  }
+});
+
 test('too low to brake, it is lost with its ship', () => {
   const { sim, k, ship } = loaded({ at: 19 });
   while (!(k.phase === 'settle' && k.t > 3.6)) step(sim);
