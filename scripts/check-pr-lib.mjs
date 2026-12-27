@@ -1,6 +1,9 @@
-// The pure parts of scripts/check-pr.mjs, covered by tests/checkpr.test.js.
-import { basename, posix } from 'node:path';
-import { isPerf } from './test-queue-lib.mjs';
+// The parts of scripts/check-pr.mjs that tests/checkpr.test.js covers.
+import { spawn } from 'node:child_process';
+import { existsSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join, posix } from 'node:path';
+import { HEAP, QUICK_SECONDS, isPerf, lengthOf, parseEvents } from './test-queue-lib.mjs';
 
 export const MAX_LINES = 40;
 const WIDTH = 200;
@@ -107,20 +110,72 @@ const imports = (source, dir) => [...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(
   .map((m) => posix.normalize(posix.join(dir, m[1])));
 const isSlow = (file) => isPerf(file) || /^tests\/curve[^/]*\.test\.js$/.test(file);
 
+/** The longest (seconds) a related test may take, by scripts/test-times.json, to be run here. */
+const RELATED_SECONDS = 40;
+
 /**
- * The tests to run for a change: every changed test file, then up to `cap` of those of `sources` (`{path: text}`) that
- * import a changed file, the ones importing most of them and least else first. The curve and timing tests take minutes
- * and are only named (`slow`).
+ * The tests to run for a change, in order: of the changed test files (`changedTests`) and those of `sources` (`{path: text}`)
+ * that import a changed file, first the short ones (as in the quick step), then the changed, then the nearest: a changed file
+ * counts for less the more tests import it. Those that `times` puts over RELATED_SECONDS, the curves and the timing tests
+ * are only named (`slow`).
  */
-export function relatedTests(sources, changed, changedTests, cap) {
-  const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f)).map(([f, text]) => {
-    const all = imports(text, posix.dirname(f));
-    return { f, hits: all.filter((i) => changed.includes(i)).length, all: all.length };
-  }).filter((t) => t.hits).sort((a, b) => b.hits - a.hits || a.all - b.all || a.f.localeCompare(b.f));
-  const found = importers.map((t) => t.f);
-  const quick = found.filter((f) => !isSlow(f));
-  return { run: [...changedTests.filter((f) => !isSlow(f)), ...quick.slice(0, cap)], capped: Math.max(0, quick.length - cap), slow: [...changedTests, ...found].filter(isSlow) };
+export function relatedTests(sources, changed, changedTests, times) {
+  const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f))
+    .map(([f, text]) => ({ f, hits: new Set(imports(text, posix.dirname(f)).filter((i) => changed.includes(i))) })).filter((t) => t.hits.size);
+  const near = ({ hits }) => [...hits].reduce((sum, i) => sum + 1 / importers.filter((t) => t.hits.has(i)).length, 0);
+  const short = (f) => f in times && lengthOf(times[f]) < QUICK_SECONDS;
+  const found = [...changedTests.map((f) => ({ f, near: Infinity })), ...importers.map((t) => ({ f: t.f, near: near(t) }))]
+    .sort((a, b) => short(b.f) - short(a.f) || (a.near === b.near ? a.f.localeCompare(b.f) : b.near - a.near)).map((t) => t.f);
+  const slow = found.filter((f) => isSlow(f) || (f in times && lengthOf(times[f]) > RELATED_SECONDS));
+  return { run: found.filter((f) => !slow.includes(f)), slow };
 }
+
+/** `run(file)` for each of `files` in order, `slots` side by side, none begun after `until` (ms): `{ results, left }`. */
+export async function runWithin(files, run, { slots, until, now = Date.now }) {
+  const left = [...files], results = [];
+  await Promise.all(Array.from({ length: slots }, async () => {
+    while (left.length && now() < until) results.push(await run(left.shift()));
+  }));
+  return { results, left };
+}
+
+/** Run one test `file` of the checkout `tree`: its counts and failing tests, or `stopped` when it was still running after `seconds`. */
+export async function runTest(tree, file, seconds) {
+  const cwd = realpathSync(tree), env = { ...process.env }, script = (name) => new URL(name, import.meta.url).href; // (real: test-limit.mjs knows a file by the path node runs it by)
+  delete env.NODE_TEST_CONTEXT;
+  const note = join(tmpdir(), `starwake-check-${process.pid}-${file.replace(/\W/g, '_')}`);
+  env.STARWAKE_UNTIMED = JSON.stringify({ files: [join(cwd, file)], seconds, note });
+  const child = spawn(process.execPath, [HEAP, `--import=${script('test-limit.mjs')}`, '--test', `--test-reporter=${script('test-reporter.mjs')}`,
+    '--test-reporter-destination=stdout', file], { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] });
+  const chunks = [], code = await new Promise((ok, fail) => {
+    child.stdout.on('data', (d) => chunks.push(d));
+    child.once('error', fail).once('close', ok);
+  });
+  const stopped = existsSync(note);
+  rmSync(note, { force: true });
+  if (stopped) return { file, stopped };
+  const { counts, failures } = parseEvents(Buffer.concat(chunks).toString());
+  if (code !== 0 && !failures.length) failures.push({ name: `exited ${code} with no failing test reported` });
+  return { file, counts, failures };
+}
+
+/** The test `files` by their short names after `why`, in at most three lines of the report, how many more there are at the end; none for none. */
+export function named(why, files) {
+  const lines = files.length ? [`${why}: ${files.length}:`] : [];
+  for (const [i, f] of files.entries()) {
+    const name = basename(f, '.test.js'), more = ` and ${files.length - i} more`;
+    if (lines.at(-1).length + name.length + more.length + 4 > WIDTH) {
+      if (lines.length === 3) return [...lines.slice(0, 2), lines[2] + more];
+      lines.push('  ');
+    }
+    lines[lines.length - 1] += ` ${name}`;
+  }
+  return lines;
+}
+
+/** The warning when a PR of these changed `paths` carries the tests' times beside work of its own, else none: every branch that did clashed with the next. */
+export const timesCarried = (paths) => (paths.includes('scripts/test-times.json') && paths.some((p) => p !== 'scripts/test-times.json' && !/^(docs|changes)\//.test(p))
+  ? ['TAKE IT OUT: scripts/test-times.json is refreshed by a PR of its own (git checkout origin/main -- scripts/test-times.json)'] : []);
 
 /** The PR body's "Not checked" section or list, or else the lines that say something was not checked or seen. */
 export function notChecked(body) {

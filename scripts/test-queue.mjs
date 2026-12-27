@@ -27,7 +27,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gather, pieces, sampled, where } from './ci-lib.mjs';
 import { github } from './github.mjs';
-import { HEAP, UNTIMED_SECONDS, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, quickFiles, said, setChild, summaryLines, ticketsAhead, untimed } from './test-queue-lib.mjs';
+import { HEAP, UNTIMED_SECONDS, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, pidAlive, quickFiles, said, setChild, summaryLines, ticketsAhead, untimed } from './test-queue-lib.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
 const script = (name) => pathToFileURL(join(scripts, name)).href;
@@ -35,15 +35,6 @@ const root = resolve(execFileSync('git', ['rev-parse', '--show-toplevel'], { enc
 const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
 const POLL_MS = 3000;
 const KEPT_LOGS = 30;
-
-const pidAlive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return e.code === 'EPERM';
-  }
-};
 
 const args = process.argv.slice(2);
 const quick = args.length === 1 && args[0] === '--quick';
