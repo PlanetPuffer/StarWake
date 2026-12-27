@@ -31,7 +31,7 @@ import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, T
 import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '../gen/convoys.js';
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { createWalker } from './walkerfight.js';
-import { DRAWN, hasWalker, planBeat } from '../gen/walkerpath.js';
+import { hasWalker, planBeat, shapesFor } from '../gen/walkerpath.js';
 import { spheresOf } from '../gen/formations.js';
 import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
@@ -152,6 +152,7 @@ import { ARRIVE_OUT, HOME_TIME, SQUADRON_AT, SQUADRON_MOST, STRIKER_FIRE, create
 import {
   FLEET_OUT, FLEET_OUT_MOST, HEAVY, createTask, createWar, fleetGroups, groupGap, loseShare, onDuty, postOf, rejoin, stepTasks, wasHit,
 } from './fleetjobs.js';
+import { WAVE_BEHIND, WAVE_HULL, WAVE_OVER, WAVE_SPREAD, calls, pierce, waveFor } from './extrawave.js';
 import { LOOK_EVERY, THINK_EVERY, TURNING_POINT, broke, createCommander, order, viewOf, watch } from './commander.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
@@ -208,7 +209,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'organ', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'swarm', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'shellTorn', 'shellFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'lockingUp', 'bossFuse', 'maelstrom', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst', 'prismLance', 'facets', 'crystals', 'boost', 'ramTell', 'covering',
+  'snipe', 'bossWarning', 'bossArrive', 'swarm', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'extraWave', 'finisherOpen', 'shellTorn', 'shellFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'lockingUp', 'bossFuse', 'maelstrom', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst', 'prismLance', 'facets', 'crystals', 'boost', 'ramTell', 'covering',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeSpin', 'bladeThrow', 'bladeHit', 'bowOpen', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -607,7 +608,7 @@ const STAND_SINK = 1;          // a district's stand's foot sits this far under 
 /** What you are told on the radio soon after you arrive where one walks. */
 const WALKER_HERE = Object.freeze({
   siege: "Siege walker on the ground here. Not our target. There's pay in it if you want it.",
-  keep: "Walking fort on the ground here. Not our target. There's pay in it if you want it.",
+  keep: "Walking keep on the ground here. Not our target. There's pay in it if you want it.",
   gantry: "Gantry walker on the ground here. Not our target. There's pay in it if you want it.",
 });
 const SHELL_FUSE = 5, SHELL_SIZE = 3; // a great walker's shell bursts this near a ship, and is drawn this many times a flak shell's size
@@ -994,7 +995,7 @@ export function createSim({
       // A host's:
       parts: undefined, phase: undefined, debris: undefined,
       // A fleet's and a bay's:
-      carrier: undefined, escort: undefined, onStrip: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined,
+      carrier: undefined, escort: undefined, onStrip: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined, extra: undefined,
       bought: undefined, lift: undefined, order: undefined, stayOut: undefined,
       // A capital's part's:
       burnt: undefined, growing: undefined, mending: undefined, sound: undefined, healing: undefined, of: undefined,
@@ -2565,10 +2566,11 @@ export function createSim({
     const asked = surface.walker ?? null;
     if (!asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
     const targets = sim.enemies.filter((e) => e.required).map((e) => e.flight.position);
-    const beat = planBeat(terrain, seed, asked ? [asked] : DRAWN, { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
+    const side = raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue';
+    const beat = planBeat(terrain, seed, asked ? [asked] : shapesFor(seed, side), { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
     if (!beat) return;
     for (const p of beat.places) sim.clearings.push({ x: p.x, z: p.z, r: WALKER_CLEAR, tall: true });
-    const still = new Vector3(), side = raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue';
+    const still = new Vector3();
     const id = nextId++, walkerRng = createRng(seed).fork('walker fight'), core = () => sim.walker.core;
     const shot = (st) => ({ owner: 'enemy', source: core().id, damage: st.damage * damageScale(core()) });
     sim.walker = createWalker({
@@ -2583,10 +2585,14 @@ export function createSim({
       each: (fn) => stormIo.each(fn),
       radius: (ship) => stormIo.radius(ship),
       hurt: (ship, amount, at, from) => stormIo.damage(ship, amount, at, from, core()),
+      strain(part, amount, by) {
+        part.dmg.hull = Math.max(0, part.dmg.hull - amount);
+        if (part.dmg.hull < 1e-6 * amount) destroy(part, by);
+      },
       spread: (way, degrees, out) => spreadDirection(way, degrees, walkerRng, out),
       bolt: (from, way, st) => sim.projectiles.spawn({ ...shot(st), pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life: (st.to * 1.2) / st.speed, radius: st.size ?? BOLT_RADIUS, clearOf: sim.walker.body }),
-      shell: (from, way, st, life) => sim.ordnance.spawn({ ...shot(st), kind: 'flak', pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life, blast: st.blast, fuse: SHELL_FUSE, size: SHELL_SIZE }),
-      missile: (from, way, damage, who, speed) => sim.ordnance.spawn({ ...shot({ damage }), kind: 'missile', pos: from, vel: _w.copy(way).multiplyScalar(Math.max(speed, ENEMY_MISSILE.speed)), life: ENEMY_MISSILE.life, turnRate: ENEMY_MISSILE.turnRate, speed: Math.max(speed, ENEMY_MISSILE.speed), target: who, targetId: who.id }),
+      shell: (from, way, st, life) => sim.ordnance.spawn({ ...shot(st), kind: 'flak', pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life, blast: st.blast, fuse: SHELL_FUSE, size: st.size ?? SHELL_SIZE }),
+      missile: (from, way, damage, who, speed, turn = ENEMY_MISSILE.turnRate) => sim.ordnance.spawn({ ...shot({ damage }), kind: 'missile', pos: from, vel: _w.copy(way).multiplyScalar(Math.max(speed, ENEMY_MISSILE.speed)), life: ENEMY_MISSILE.life, turnRate: turn, speed: Math.max(speed, ENEMY_MISSILE.speed), target: who, targetId: who.id }),
       ring: (at, radius, life) => emit({ type: 'flakMark', id: core().id, pos: at.clone(), radius, life }),
       say: () => saySpace(WALKER_HERE[beat.id]),
       tell: (what, pos, who, more) => emit({ type: 'walker', id, what, pos: pos.clone(), ...more, ...(who && who !== player ? meantFor(who) : null) }),
@@ -5659,6 +5665,7 @@ export function createSim({
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
+    if (ship.mount?.host.hullBar && battle?.ships.get(source)?.extra) pierce(ship.mount.host.hullBar, amount);
     if (ship.mount?.host.battle && by === 'player' && !finisher && !ship.mount.host.flagship) amount *= YOUR_FIRE;
     if (ship.mount?.host.battle && battle.squad?.strikers.has(source)) amount *= STRIKER_FIRE;
     const { task } = ship.mount?.host ?? ship; // a fleet ship's own part (an Aegis's ring) is hit as it is
@@ -5716,6 +5723,7 @@ export function createSim({
     if (sim.boss && sim.wing.length > 0 && (by === 'player' || by === 'wing') && (ship === sim.boss || ship.mount?.host === sim.boss)) noteHarm(sim.boss, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
     if (sim.wing.length > 0 && (by === 'player' || by === 'wing') && sim.walker?.has(ship)) noteHarm(sim.walker.core, by === 'player' ? player.id : source, r.hullDamage, sim.time);
     const of = ship.mount?.host;
+    if (of?.battle && of.hullBar) noteHarm(of, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time); // whom its extra wave goes for (see callWave)
     if (sim.crescent && (of === sim.crescent || ship === sim.crescent) && (by === 'player' || by === 'wing')) noteHarm(sim.crescent, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
     if (of?.split?.bodies.includes(ship)) { // a body's hit is its boss's
       if (by === 'wing') noteHarm(ship, source, r.hullDamage, sim.time); // which of them your wing is on (see prismfight.js toCover)
@@ -6609,13 +6617,13 @@ export function createSim({
    * see fieldMax), each fitted by `fit` as it comes out (a battle's, see fitFor). A capital raid has one, which calls
    * its own out (see stepScramble), a fleet battle one a side: `hangar`, its reserve, the groups aboard yet to leave,
    * `leaving`, the one leaving a bay now, `gap`, the seconds till the next may (see stepLaunches), its `commander`,
-   * who picks it, and whether its last twelve have begun to leave (`reserves`). Its fighters under repair are `stowed` (a
+   * who picks it, whether its last twelve have begun to leave (`reserves`), whether its extra wave is `called` and its ships while they are `due` (see callWave). Its fighters under repair are `stowed` (a
    * raid's stay so till called), those lost with a bay `lost`, those docked so far `docked`, and those flying `out` (as of
    * its step).
    */
   function createFleet(cap, groups, { most = Infinity, fit = null, commander = null } = {}) {
     const fleet = {
-      cap, hangar: groups, leaving: null, gap: 0, stowed: [], lost: 0, docked: 0, most, fit, commander, reserves: false, out: 0,
+      cap, hangar: groups, leaving: null, gap: 0, stowed: [], lost: 0, docked: 0, most, fit, commander, reserves: false, called: false, due: null, out: 0,
       bays: cap.parts.filter((p) => p.role === BAY).map((part) => ({ part })),
     };
     fleets.push(fleet);
@@ -7254,6 +7262,36 @@ export function createSim({
   }
 
   /**
+   * The capital of `fleet`, far enough behind `foe` (see extrawave.js calls), calls in its extra wave, once a battle: more
+   * of its side's ships, each fitted as its fleet's are and counted among those out (its bays send no more till there is
+   * room again), jump in behind it. In a full field they are `due`: neither side's bays fill what room comes free (see
+   * fieldRoomLeft) till it holds them all. One that docks hurt comes out again as any of the fleet's. The comms say it.
+   */
+  function callWave(fleet, foe) {
+    const cap = fleet.cap;
+    if (!fleet.called && calls(cap.hullBar, foe.hullBar, sim.time)) [fleet.called, fleet.due] = [true, waveFor(sim.sector ?? 1)];
+    if (!fleet.due || fieldRoomLeft() < 0) return;
+    const wave = fleet.due;
+    fleet.due = null;
+    const pos = cap.flight.position, along = forwardOf(cap.flight.quaternion, new Vector3());
+    const from = pos.clone().sub(foe.flight.position).setLength(WAVE_BEHIND).add(pos);
+    from.y += WAVE_OVER;
+    wave.forEach((s, i) => {
+      const at = from.clone().addScaledVector(along, (i - (wave.length - 1) / 2) * WAVE_SPREAD);
+      const e = sim.spawnEnemy(s.role, at, lookRotation(at, foe.flight.position, new Quaternion()), battleRng.int(0, 0xffffffff), { side: cap.side });
+      if (!e) return;
+      e.carrier = cap.id;
+      e.elite = false;
+      e.extra = true;
+      fleet.fit(e, { ...s, lead: false, elite: false, look: e.look });
+      toughen(e, WAVE_HULL);
+      warpIn(e);
+    });
+    emit({ type: 'extraWave', capital: cap.id, count: wave.length });
+    saySpace(fleet === battle.ours ? 'Our capital has called for help. More of ours are jumping in.' : 'Their capital called for help. Those ships go for our hull.');
+  }
+
+  /**
    * The battle a step on, once its fleets have: each capital's guns follow the tug of war (see battle.js gunScale); a
    * capital broken up takes its parts with it, unscored; the first bar down to TURNING_POINT is the battle's turning
    * point, when each side may have more out at once; every fleet ship's task is stepped (see fleetjobs.js stepTasks), and
@@ -7283,6 +7321,10 @@ export function createSim({
       }
     }
     if ([a, b].some((cap) => cap.hullBar.hp <= TURNING_POINT * cap.hullBar.max)) battle.ours.most = battle.theirs.most = FLEET_OUT_MOST;
+    if (fight && !battle.over) {
+      callWave(battle.ours, b);
+      callWave(battle.theirs, a);
+    } else battle.ours.due = battle.theirs.due = null; // decided: no room is kept for a wave that has not come
     cruisers.step(dt);
     muster();
     stepTasks(battle.war, sim.time, player, openPart);
@@ -7609,7 +7651,7 @@ export function createSim({
     }
     if ((fleet.gap -= dt) > 1e-9) return;
     fleet.gap = 0;
-    const standing = fleet.bays.filter((b) => works(b.part)), room = Math.min(fleet.most - fleet.out, fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f), 0));
+    const standing = fleet.bays.filter((b) => works(b.part)), room = Math.min(fleet.most - fleet.out, fieldRoomLeft());
     if (standing.length === 0) return;
     const out = outFor(fleet), { commander, cap } = fleet;
     const sent = order(commander, sim.time, fleet.hangar, out, room, standing.length);
@@ -7651,6 +7693,8 @@ export function createSim({
 
   /** The ships of `fleet`'s group leaving now that are still in its bay: the field keeps room for them. */
   const leaving = (fleet) => fleet.leaving?.ships.length ?? 0;
+  /** How many more ships a battle's field holds, room kept for those leaving a bay and for an extra wave that is due. */
+  const fieldRoomLeft = () => fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f) + (f.due?.length ?? 0), 0);
 
   /**
    * Fighter `ship` of `fleet`'s (its `role` and `look`, and in a battle its job's: see fleetjobs.js JOBS) leaves bay part
