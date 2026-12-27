@@ -32,13 +32,14 @@ export const DROPSHIP_SHIELD = 8;
 export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
 const FLIERS_EVERY = [20, 30];          // s between two groups of fliers: the dropships and what they set down are the fight
+const RAID_SHELLS = [12, 4];
 /**
  * As many raids as lots of dropships are sent at the base itself, each before a group of fliers that comes for you: how many `groups` each at sector
  * `s`, of which kinds, and what each group goes for, in turn. They drop a `load` of shells on it, shared over all of them, from within the `bomb`'s
  * `reach`: a shot brings one down, as a siege gun's. Then they fight as the others do; one that you hit turns on you a while (see ai.js).
  */
 export const RAIDS = Object.freeze({
-  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => Math.max(12, 4 + s),
+  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => Math.max(RAID_SHELLS[0], RAID_SHELLS[1] + s),
   bomb: { reach: 300, every: 4, damage: 60, blast: 20, flies: 2.2, lob: 8 },
 });
 const WAVE_GAP = 100;                  // s between two lots of dropships…
