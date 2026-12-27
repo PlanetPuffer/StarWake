@@ -143,7 +143,7 @@ The cups (`cups.js`), the fountains and the plated beast of the lava lakes (`lav
 `worldbodies.js`. What stands in squares round you, palms and cups and banners, is one piece now (`strewn.js`).
 
 - **The cups** stand in clumps on the gentler swells, open and softly lit from within. As you come low they shut and go dark some 26 to 76 before you, one after another, along the whole way you flew in the last two
-  seconds or so, and open again behind you. They stand on ground gentler than about 31 degrees, clear of all that is solid, 40 from a target's ground.
+  seconds or so, and open again behind you. They stand on ground gentler than about 31 degrees, clear of all that is solid, 40 from a target's ground, on the ground as it is drawn (the palms of the ocean too, now: a few hung over it).
 - **A fountain** is a heap of the lake that boils up for 8 seconds and throws clots: brightest where you look into them, dull at the rim, with a crust that breaks up as they cool. All of it falls back into the lake: 30 all round
   its foot is lava, and nothing solid stands within 10 of what it throws. **The planet's real geysers burn you, on dry land, 180 high, in a column a good 14 wide; a fountain is 18 to 26 high, wider than it is high, in the
   lakes alone, and never glows past the bloom's threshold.**
@@ -151,7 +151,7 @@ The cups (`cups.js`), the fountains and the plated beast of the lava lakes (`lav
   ground, 220 from a flying foe. The lake hides all that is under its face, so it comes from there and goes back there.
 - **Liners and airships** go round for good, each on its own closed round over the avenues, so that none is ever seen to come or go. A round is looked along whole first: 5 clear all round the ship of every building and dome,
   and 60 from a target's ground. They are white, blunt and slow, with their cargo on deck, and nothing on them is red.
-- **Banners** fly on the roofs of buildings 38 to 100 high (higher ones carry masts of their own).
+- **Banners** fly on the roofs of buildings 38 to 100 high (higher ones carry masts of their own), on a round one off its middle, where its lit board stands.
 
 The tests walk the very cups, fountains, beasts and rounds that are shown.
 
@@ -159,15 +159,18 @@ The tests walk the very cups, fountains, beasts and rounds that are shown.
 |---|---|---|
 | Cups | 7 tries a square of 72 to 620 off, 9 to 24 high | 6 tries a square of 60 to 500 off, 5.5 to 10 high: some 160 near you, in clumps |
 | Fountains | 3 near you, some 80 high, every 8 s, soft balls of light | 2, 18 to 26 high, 8 s of every 15 to 24, of solid clots; 8 to 15 a planet |
-| Lava beasts | up to 4 at once, every 4.5 s, 84 long, leaping 17 high | one at a time, 23 to 29 long, lying low, some 40 s apart |
+| Lava beasts | up to 4 at once, every 4.5 s, 84 long, leaping 17 high | one at a time, 23 to 29 long, lying low, some 45 s apart |
 | Liners | 12, 90 to 170 long, 250 and more over the ground, 30 a second | up to 5, 62 long, 95 to 210 over it, 11 a second |
 | Airships | none | up to 3, 34 long, 70 to 150 over the ground |
-| Banners | none | about 20 near you |
+| Banners | none | some 18 near you, 2 to 43 |
 
 **Rulings.** The cups' light is a pale lilac: the Bloom's own is green, the veins' a mint, a shot's red or amber. A herd is not told of the fountains: it keeps 38 over the lava, and they are in it. A giant walks through the cups, as it does through all that grows.
 The airships and the banners are more than the trial had: the city was its weakest planet, and what flies slowly in plain colours is taken for nobody's warship.
 
-COST
+**What it costs** (GPU milliseconds a frame on High, main, then this; best of 7, two runs at a load of 14 to 45, the budget 12): alien 5.8, 5.8 and 6.1, 6.4; lava 5.8, 5.9 and 6.1, 6.0; city 7.7, 7.8 and 7.8, 7.8; and with
+it all in sight (`gpuframe`'s new `cups`, `lavalake`, `liners`) 6.0, 6.0 and 6.3, 6.3; 5.2, 5.3 and 6.1, 6.0; 6.3, 6.3 and 6.9, 7.0. 1 to 3 draws more. Low is level, with the same draws.
+Loading: 1 to 10 ms more in the middle of 27 planets, 24 at most, on a busy machine. **Build 3a's last head** was measured with it: rocky 6.1, 6.1; ice 6.3 to 6.5, 6.2 to 6.6; desert 6.9 to 7.0, 6.7 to 6.9; by the villages 6.0 to 6.3, 6.0 to 6.3; 6.5, 6.4; 6.8 to
+6.9, 6.8 to 6.9. Its loads, with 28 planets instead of two samples each: 0 to 8 ms more in the middle (rocky with the dish 5, desert with the ring 8), the most 27, and one of 76 that fell to the machine.
 
 **Left out.** Smoke over a fountain (it muddied it, and was one more draw). The trial's sand off the mesas, and its plants on other planets. Nothing was tried of what its paper called too dear: shoals, valley mist, falls of lava, ash lightning.
 The lakes themselves are still one flat colour, which is now the plainest thing on the lava planet: a crust drifting on them would be the ground's work, not this one's.

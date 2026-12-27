@@ -78,21 +78,21 @@ function beside(words, kind, { seconds, seed, off, up, from = -120, speed = 45 }
     eye: () => tail(15, 5), at: () => ahead(60),
   };
 }
-const through = (name, o) => (seconds) => past(thickest(name), { seconds, ...o }), to = (name, o) => (seconds) => past(shown(name), { seconds, ...o });
+const through = (name, { wide, ...o }) => (seconds) => past(thickest(name, wide), { seconds, ...o }), to = (name, o) => (seconds) => past(shown(name), { seconds, ...o });
 
 export const SCENES = (options) => {
   const seed = Number(options.seed ?? 4242), seat = (scene) => ({ ...scene, seat: true, hud: false }), o = { seed, settled: 10 };
   return {
-    cups: seat(over('Alien: the cups shut as you come', 'alien', through('cups', { up: 15, share: 0.55, speed: 55 }), { ...o, seconds: 6 })),
+    cups: seat(over('Alien: the cups shut as you come', 'alien', through('cups', { up: 24, share: 0.95, speed: 34, wide: 110 }), { ...o, seconds: 7 })),
     high: seat(over('From 300 up', 'alien', through('cups', { up: 300, share: 0.7 }), { ...o, seconds: 3 })),
-    cupshigh: seat(over('From 100 up', 'alien', through('cups', { up: 100, share: 0.7 }), { ...o, seconds: 4 })),
+    cupshigh: seat(over('From 100 up', 'alien', through('cups', { up: 100, share: 0.7 }), { ...o, seconds: 3 })),
     fountain: spouting(seat(over('Lava: a fountain in a lake', 'lava', to('fountains', { up: 16, off: 34, share: 1.05, speed: 34 }), { ...o, seconds: 6 })), 0.6),
     beast: beast('What lives in the lava', { seed, seconds: 6, up: 14 }),
-    lavahigh: spouting(seat(over('From 100 up', 'lava', to('fountains', { up: 100, off: 60, share: 0.8, speed: 70 }), { ...o, seconds: 4 })), 1.2),
-    liner: beside('City: a freight liner', 'liners', { seed, seconds: 6, off: 40, up: 7, from: -135, speed: 34 }),
+    lavahigh: spouting(seat(over('From 100 up', 'lava', to('fountains', { up: 100, off: 60, share: 0.8, speed: 70 }), { ...o, seconds: 3 })), 1.2),
+    liner: beside('City: a freight liner', 'liners', { seed, seconds: 5, off: 40, up: 7, from: -130, speed: 38 }),
     airship: beside('An airship', 'airships', { seed, seconds: 5, off: 40, up: 4, from: -125, speed: 30 }),
     banners: seat(over('Banners on the roofs', 'city', through('banners', { up: 14, off: 16, share: 0.9, speed: 50 }), { ...o, seconds: 5 })),
-    lavafight: battle('In a fight', 'lava', { seed, by: () => shown('fountains'), wait: 12 }),
-    alienfight: battle('In a fight', 'alien', { seed, by: () => thickest('cups'), wait: 12, seconds: 6 }),
+    lavafight: battle('In a fight', 'lava', { seed, by: () => shown('fountains'), wait: 12, seconds: 5 }),
+    alienfight: battle('In a fight', 'alien', { seed, by: () => thickest('cups'), wait: 12, seconds: 5 }),
   };
 };
