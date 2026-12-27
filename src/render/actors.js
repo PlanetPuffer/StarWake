@@ -22,7 +22,7 @@ import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { createLash } from './lash.js';
-import { createWarshipViews, isWarship, onWarship, warshipPart } from './warshipview.js';
+import { createWarshipViews, isWarship, onWarship, rollLevels, warshipPart } from './warshipview.js';
 import { createStormLight } from './stormlight.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
@@ -51,7 +51,7 @@ import { createBurstWalls } from './burstwall.js';
 import { lungeTell } from '../sim/lunge.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createDebrisView } from './debris.js';
-import { abilityLines, createLines, lineShotLines, raiderLines } from './lines.js';
+import { abilityLines, createLines, lineShotLines, raiderLines, walkerLines } from './lines.js';
 import { createOrganSound } from './organsound.js';
 import { createOrganRing } from './organring.js';
 import { createDarkBeams } from './darkbeams.js';
@@ -510,7 +510,8 @@ export function* buildActors(sim, root) {
       return;
     }
     shipMotion(entry.prevQuat, f.quaternion, jets.prevVel, f.velocity, stepDt, _omega, _push);
-    if (ship.role === 'organ') bankLevels(_omega.y, time, jets.targets, ship.ai.loud ? sim.time - ship.ai.sounded : Infinity); // its banks steady it, look only
+    if (ship.role === 'dreadnought') rollLevels(ship, jets.targets); // its jets roll it, and do nothing in its turns
+    else if (ship.role === 'organ') bankLevels(_omega.y, time, jets.targets, ship.ai.loud ? sim.time - ship.ai.sounded : Infinity); // its banks steady it, look only
     else jetLevels(ship.plan.thrusters, ship.radius, _omega, _push, jets.targets);
     easeLevels(jets.levels, jets.targets, dt);
     thrusters.add(mesh, ship.plan.thrusters, jets.levels, ship.id, time);
@@ -676,10 +677,10 @@ export function* buildActors(sim, root) {
     const mesh = isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : ship.role === 'commanddrone' ? commandDroneMesh(ship.side) : meshFor(ship);
     group.add(mesh);
     ships.set(ship.id, {
-      ship, mesh, whole: isWarship(ship) || onWarship(ship), // drawn as a warship (warshipview.js), which shows its own hurt and has no jets
+      ship, mesh, whole: isWarship(ship) || onWarship(ship), // drawn as a warship (warshipview.js), which shows its own hurt
       prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(),
       prevArrival: ship.arrival, streak: null, carry: 0, // its hyperspace arrival as last stepped, and its streak's last point
-      jets: isWarship(ship) && ship.role !== 'organ' ? null : jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
+      jets: isWarship(ship) && !['organ', 'dreadnought'].includes(ship.role) ? null : jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
     });
   }
   /**
@@ -845,7 +846,7 @@ export function* buildActors(sim, root) {
       case 'frameBlow': ordnance.frameBlow(ev.pos, ev.out, ev.full, ev.rounds); break;
       case 'rocketLane': ordnance.rocketLane(ev.pos, ev.dir, ev.length, ev.width, ev.life); break;
       case 'flakFire': case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
-      case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life); break;
+      case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life, ev.id === sim.walker?.core.id); break; // (a walker's is so wide that you are always in it)
       case 'flakWall': {
         const gun = sim.enemies.find((e) => e.id === ev.id), wall = gun?.ai.laid;
         const off = () => !wall.fired && (!gun.alive || gun.id !== ev.id || gun.ai.laid !== wall); // it died, or lost its shot, before it fired
@@ -866,7 +867,7 @@ export function* buildActors(sim, root) {
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
-        else if (ev.wall) { // (its gun may have been destroyed since it fired)
+        else if (ev.wall || (ev.kind === 'flak' && ev.by === sim.walker?.core.id)) { // (its gun may have been destroyed since it fired)
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);
         } else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
@@ -925,6 +926,12 @@ export function* buildActors(sim, root) {
       case 'domeBreak': domes?.broke(ev); break;
       case 'domeBack': domes?.back(ev); break;
       case 'domeDown': domes?.down(ev); break;
+      case 'walker': // a great walker's guns going off (walkerview.js draws the rest of it)
+        if (ev.what === 'horizon' || ev.gun === 'shell') effects.greatMuzzle(ev.pos, ev.way, 26);
+        else if (ev.gun === 'cone') effects.greatMuzzle(ev.pos, ev.way, 18);
+        else if (ev.what === 'fired') effects.muzzle(null, ev.pos, muzzleColor('enemy', 'pulse'));
+        else if (ev.what === 'knee') effects.explosion(ev.pos, 3.5);
+        break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;
       default: break;
     }
@@ -1054,6 +1061,7 @@ export function* buildActors(sim, root) {
       raiderLines(lines, sim, poseOf, time);
       abilityLines(lines, sim, poseOf);
       lineShotLines(lines, sim.lines, time);
+      walkerLines(lines, sim.walker);
       lines.end();
       beams.sync(sim.lines, time);
       effects.syncBolts(sim.projectiles, joinOf);

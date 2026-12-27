@@ -31,6 +31,7 @@ import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
 import { LUNGE } from './sim/lunge.js';
 import { createSim } from './sim/world.js';
+import { WALKERS } from './gen/walkerplan.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { GIVEN_SHIP, SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
@@ -67,6 +68,7 @@ import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
 import { createGroaning, windOn } from './audio/ambient.js';
 import { createGhostEar } from './audio/ghostear.js';
+import { createWalkerEar } from './audio/walkerear.js';
 import { createOrganEar } from './audio/organear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
@@ -144,7 +146,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -363,10 +365,10 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
 /**
  * The current sector of `r`, a run (its leg, in a planet sector), in the run's ship with the run's own loadout of it,
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
- * (debug).
+ * and `walker` puts that great walker on it (debug).
  */
-function sectorSim(r, { biome } = {}) {
-  return createSim({ tuning, ...runShip(r), ...sectorOptions(r, { biome }) });
+function sectorSim(r, { biome, walker } = {}) {
+  return createSim({ tuning, ...runShip(r), ...sectorOptions(r, { biome, walker }) });
 }
 
 /** Build the run's current sector and show it at once. */
@@ -655,6 +657,7 @@ function route(ev, cleared, arrivals) {
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
     case 'organ': hearOrgan.told(ev, sim); break; // an Organ's: audio/organear.js
+    case 'walker': hearWalker.told(ev); break; // a great walker's: audio/walkerear.js
     case 'ghost': hearGhost.told(ev); break; // a Ghost's: audio/ghostear.js
     case 'swarm': hearSwarm.told(ev); break; // the Swarm's: audio/swarmear.js
     case 'klaxon': audio.doorsOpen(heard(ev.pos)); break; // from the side that opens
@@ -758,6 +761,7 @@ function frame(dt, alpha, interval = null) {
   hearStorm.listen(sim);
   hearOrgan.listen(sim);
   hearGhost.listen(sim);
+  hearWalker.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
@@ -1550,6 +1554,17 @@ function debugSurface() {
   buildSector({ biome });
 }
 
+/** Debug: this sector's surface with a great walker on it, whatever its lot; with one there already, the next shape. A ground that has no beat for it gives way to a desert, then to ice. */
+function debugWalker() {
+  if (!sim.player.alive) return;
+  const ids = Object.keys(WALKERS), walker = ids[(ids.indexOf(sim.walker?.id) + 1) % ids.length], here = sim.terrain?.plan.biome ?? 'rocky';
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
+  for (const biome of [here, 'desert', 'ice']) {
+    buildSector({ biome, walker });
+    if (sim.walker) return;
+  }
+}
+
 /**
  * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
  * yours; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
@@ -1813,6 +1828,7 @@ const DEBUG_COMMANDS = {
   territory: debugTerritory,
   arena: debugArena,
   surface: debugSurface,
+  walker: debugWalker,
   baseFight: debugBaseFight,
   look: () => view.nextLook(),
   credits: debugCredits,
