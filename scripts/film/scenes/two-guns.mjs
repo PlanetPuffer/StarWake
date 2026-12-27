@@ -98,4 +98,3 @@ export const SCENES = {
     eye: () => by(7, 11, 27), at: () => by(0, 0, 0), up, fov: 46, rigid: true,
   },
 };
-export const FILM = Object.keys(SCENES);

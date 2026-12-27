@@ -27,7 +27,7 @@ export const CHAPTERS = Object.freeze([
   ], page('For whoever looks after the hull next',
     'Talk to it. It does not understand, but it heals better near voices. Never cut it when you are angry. Take the old drones apart every year, or there will be too many.',
     'There is one thing I never managed to teach it. It cannot tell us from the ship. When a pipe breaks, it mends the pipe. When you break your arm, it will try to mend that too. Be patient with it. It thinks we are part of the ship.')),
-  chapter('The split', 'We split over who should have it. That was the start of the war.', "The shipwright's tag", [
+  chapter('The split', 'We split over who should have it. That was the start of the war.', 'Two guns', [
     recording(241, 'A speaker for the council', 'We have arrived. There is ground here, and more worlds beyond.', 'Everyone is asking one question. Whose is the ship now?'),
     recording(246, 'A shipwright', 'The council took the law books. We took the yards and the tools.', 'We kept that ship flying. It should be ours.'),
     recording(249, 'A judge', 'The yards want to cut it open and learn how it grows.', 'It carried every one of us. You do not do that to it.'),

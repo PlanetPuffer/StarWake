@@ -6,6 +6,7 @@ import { addLightOnly } from './addedlight.js';
 import * as THREE from 'three';
 import { buildShipMesh } from './ships.js';
 import { PREVIEW_FLAME } from './flames.js';
+import { joinedGuns } from './twoguns.js';
 import { get, kitScale, specOf } from './kitbuild.js';
 import { assembleKitShip } from './kitship.js';
 import { restState } from '../gen/shipkit/motion.js';
@@ -199,7 +200,7 @@ function blankPreview(canvas) {
 }
 
 /**
- * The preview: `show(plan, palette)` sets the ship; `play(make)` a show in its place (`make(compile, bake)` stages it: `{
+ * The preview: `show(plan, palette, { guns })` sets the ship, with the two guns (twoguns.js) at its tail where they fly with it; `play(make)` a show in its place (`make(compile, bake)` stages it: `{
  * scene, camera, frame(dt, width, height), dispose() }`, see show.js, calling `compile(scene, camera)` to ready its
  * shaders whenever it stages, and `bake(draw)` to have `draw(renderer)` draw a picture it reads; the preview draws its scene through its camera, frames it each animation frame with the
  * canvas's size in device pixels, disposes of it when it is replaced, and stages it afresh when a lost context comes
@@ -303,13 +304,14 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
   return {
     get status() { return context.lost ? 'lost' : 'ready'; },
     canvas,
-    show(plan, palette) {
+    show(plan, palette, { guns = false } = {}) {
       make = null;
       build = (v) => {
         radius = plan.radius;
         if (v === 'blueprint') return blueprintGroup(plan, palette);
         const ship = buildShipMesh(plan, palette);
         ship.userData.setEngines(PREVIEW_FLAME);
+        if (guns) ship.add(joinedGuns(plan));
         return ship;
       };
       rebuild();

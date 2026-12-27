@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { FLIGHT_DEFAULTS } from '../sim/flight.js';
 import { createKit } from '../gen/shipkit/kit.js';
+import { berthOf } from '../gen/shipkit/gunberth.js';
 import { restState } from '../gen/shipkit/motion.js';
 import { FLAME, GUN_PAINT, LIGHT, MIDDLE, UNIT, drawHalf } from '../gen/shipkit/twoguns.js';
 import { easeFlame, flameLength } from './flames.js';
@@ -41,20 +42,37 @@ const ease = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 -
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _turn = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color();
 const ACROSS = new THREE.Vector3(1, 0, 0), ALONG = new THREE.Vector3(0, 0, 1);
 
+/** Gun `i`'s own ship, its middle on its holder's. */
+function drawnGun(i) {
+  const v = assembleKitShip(built[i], { palette: GUN_PAINT[i], radius: 2, flame: FLAME, wounds: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] });
+  const holder = new THREE.Group();
+  v.object.scale.setScalar(UNIT);
+  v.object.position.set(-(i * 2 - 1) * MIDDLE[0], 0, 0);
+  holder.add(v.object);
+  holder.name = `two guns ${i}`;
+  return { ...v, holder, state: restState() };
+}
+
+/** The two, joined over the tail of a ship of `plan` as it stands in the hangar. */
+export function joinedGuns(plan) {
+  for (const _ of twoGunShapes());
+  const [x, y, z] = berthOf(plan).joined, pair = new THREE.Group();
+  for (const i of [0, 1]) {
+    const v = drawnGun(i);
+    v.holder.position.set((i * 2 - 1) * x, y, z);
+    v.pose(v.state, 0);
+    pair.add(v.holder);
+  }
+  pair.name = 'two guns';
+  return pair;
+}
+
 /** `sim`'s guns in `scene`; `drawnAt(ship)`: where a ship is drawn now. */
 export function createTwoGunsView(sim, scene, effects, drawnAt) {
   for (const _ of twoGunShapes()); // (built by the loading before this, else now)
   const { guns, marks } = sim.twoGuns;
-  const views = built.map((shape, i) => {
-    const v = assembleKitShip(shape, { palette: GUN_PAINT[i], radius: 2, flame: FLAME, wounds: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] });
-    const holder = new THREE.Group();
-    v.object.scale.setScalar(UNIT);
-    v.object.position.set(-guns[i].side * MIDDLE[0], 0, 0);
-    holder.add(v.object);
-    holder.name = `two guns ${i}`;
-    scene.add(holder);
-    return { ...v, holder, state: restState() };
-  });
+  const views = guns.map((_, i) => drawnGun(i));
+  for (const v of views) scene.add(v.holder);
   const rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1, THICK, 5, 40, Math.PI), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }), RINGS);
   rings.setColorAt(0, WHITE);
   rings.frustumCulled = false;
