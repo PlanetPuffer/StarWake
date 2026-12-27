@@ -7,14 +7,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flyBattle } from './battlepilots.js';
+import { sample } from './sample.js';
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const said = (r) => `${(r.length / 60).toFixed(2)} min, margin ${r.margin.toFixed(3)}`;
 const SAMPLE = [1, 2, 3, 4, 5, 6, 7, 8];
+const flown = ['strong', 'average', 'weak'].map((hands) => sample(hands, ['compact', 'hegemony'].flatMap((side) => SAMPLE.map((seed) => ({ side, seed }))), ({ side, seed }) => {
+  const { margin, over, length } = flyBattle({ hands, side, seed });
+  return { margin, over, length };
+}));
 
 test('win rates by pilot, a sample: strong wins, average about half of them, weak do worse, none in under three minutes', (t) => {
-  const run = (hands) => ['compact', 'hegemony'].flatMap((side) => SAMPLE.map((seed) => flyBattle({ hands, side, seed })));
-  const [strong, average, weak] = ['strong', 'average', 'weak'].map(run);
+  const [strong, average, weak] = flown.map((runs) => runs());
   const won = (rs) => rs.filter((r) => r.margin > 0).length;
   for (const [name, rs] of [['strong', strong], ['average', average], ['weak', weak]]) {
     t.diagnostic(`${name} won ${won(rs)} of ${rs.length}: ${rs.map(said).join('; ')}`);
