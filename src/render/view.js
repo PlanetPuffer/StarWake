@@ -392,6 +392,7 @@ export function* buildView(sim, gfx, base = null) {
       if (sim.crescentDue) crescent.ready();
       yield* actors.read(gfx.quality);
       beacon?.ready();
+      gate.ready();
       early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST, true);
     },
     /** A city surface redrawn in the next palette (a debug key); nothing elsewhere. */

@@ -20,14 +20,16 @@ function away(w, at) {
 
 /**
  * The crews of `sim`'s wrecks: `at`, the place in `sim.derelictHulks` of the wreck whose crew is with you or on its way,
- * or null; `out[w]`, how far each is from its wreck to you, 0 to 1; `given[w]`, the share of your hull it has mended. The first time in a run that one is at your hull it
+ * or null; `out[w]`, how far each is from its wreck to you, 0 to 1; `given[w]`, the share of your hull it has mended. `before`: what those crews gave
+ * in the sector's legs already flown (`gave()` then), by their wreck's seed: a leg has a sim of its own. The first time in a run that one is at your hull it
  * says so (`emit` a `crewMend`). Stepped with the world; one crew comes at a time.
  */
-export function createWreckCrews(sim, { emit }) {
-  const wrecks = sim.derelictHulks, out = wrecks.map(() => 0), given = wrecks.map(() => 0), hull = createMending(sim.player);
+export function createWreckCrews(sim, { emit, before = {} }) {
+  const wrecks = sim.derelictHulks, out = wrecks.map(() => 0), given = wrecks.map((w) => before[w.seed] ?? 0), hull = createMending(sim.player);
   const fresh = (w) => given[w] < MOST - 1e-9;
   const crews = {
     at: null, out, given,
+    gave: () => ({ ...before, ...Object.fromEntries(wrecks.map((w, i) => [w.seed, given[i]])) }),
     step(dt) {
       const { player } = sim, { dmg } = player, you = player.flight.position;
       const calm = hull.calm(dt) && player.alive && !player.landing && dmg.hull < dmg.hullMax;
@@ -36,7 +38,9 @@ export function createWreckCrews(sim, { emit }) {
         let near = CALL;
         for (let w = 0; w < wrecks.length; w++) {
           const far = fresh(w) ? away(wrecks[w], you) : Infinity;
-          if (far <= near) [crews.at, near] = [w, far];
+          if (far > near) continue;
+          crews.at = w;
+          near = far;
         }
       }
       for (let w = 0; w < out.length; w++) out[w] = Math.min(1, Math.max(0, out[w] + (w === crews.at ? dt : -dt) / FLY));

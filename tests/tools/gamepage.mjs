@@ -251,7 +251,8 @@ const WOUND = (whole) => `if (!sw.jumpToSector(6, { planet: false, twist: null, 
 /** Page code: a wreck field, the wreck drones fitted, beside a wreck with its crew at your hull. */
 const MENDERS = `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: ${seedFor('wrecks', 4242)}, mix: { kind: 'solo', wing: 0 }, voyage: { ...sw.run.voyage, heard: 8, done: 2, relic: 'wreckdrones' } })) throw new Error('no sector');
     { const s = sw.sim, f = s.player.flight, [ball] = s.derelictHulks[0].spheres, at = ball.pos.clone().add({ x: 0, y: ball.radius + 45, z: 30 });
-      for (let i = 0; i < 70; i++) { for (const e of s.enemies) e.alive = false; s.player.dmg.hull = 0.4 * s.player.dmg.hullMax; f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(0.1); }
+      s.player.dmg.hull = 0.4 * s.player.dmg.hullMax;
+      for (let i = 0; i < 70; i++) { for (const e of s.enemies) e.alive = false; f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(0.1); }
       if (s.wreckCrews.out[s.wreckCrews.at] !== 1) throw new Error('no drones came');
       ${FACE('at', 'ball.pos')} }`;
 /** Page code: a fleet battle past its turning point, both fleets at their fullest, from between the capitals. */

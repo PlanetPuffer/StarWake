@@ -1,5 +1,6 @@
 // A lit gate (src/sim/litgate.js): with the story's first chapter done, flying through it mends 5% of your hull, once,
-// whatever you fly; and which gates are lit.
+// whatever you fly; and which gates are lit. (That a warp hole,
+// a duel's way out and a jump trap's tear are not is held where those open: battlefall, duelsim and snare.test.js.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -65,6 +66,11 @@ test('one gate mends once, however often you come near it, and never over the wh
   assert.ok(sim.player.dmg.hull / sim.player.dmg.hullMax <= 0.55 + 1e-9);
   near(through(sim).at(-1), 0.55);
   near(through(opened(runOf(), 0.98).sim).at(-1), 1);
+  const by = opened(runOf(), 1).sim;
+  by.player.flight.position.copy(by.gate.pos).addScaledVector(by.gate.normal, 35);
+  by.step(DT, controls(by));
+  by.player.dmg.hull = 0.5 * by.player.dmg.hullMax;
+  near(through(by).at(-1), 0.55); // near it whole, hurt after: none of it is lost
 });
 
 test('before the chapter a gate is as it was: not lit, and it mends nothing', () => {
@@ -73,7 +79,7 @@ test('before the chapter a gate is as it was: not lit, and it mends nothing', ()
   near(through(sim).at(-1), 0.5);
 });
 
-test('the shield and a wingman get none of it, and every ship gets the same share of its own hull', () => {
+test('the shield gets none of it, and every ship gets the same share of its own hull', () => {
   for (const ship of ['wayfarer', 'starwake']) {
     const { sim } = opened(runOf(1, { ship })), { shield } = sim.player.dmg;
     sim.player.dmg.mend = null; // the Starwake's own mending aside

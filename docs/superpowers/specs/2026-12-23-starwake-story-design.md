@@ -516,8 +516,9 @@ light is good. Also make it so user gains a small hull repair 5% of total hull."
   and a run is never saved mid-way (a reload ends it), so it cannot be had twice.
 - **The wreck drones** (`sim/wreckcrews.js`), the second relic: hurt, unhit for 4 s and within 150 of a wreck, four of its crew leave
   it, take 2 s to reach you and mend 1.2% of the hull a second, as at the wound (`sim/mending.js`, shared). They follow you to 260
-  from the wreck. A hit sends them back, and they may come again. One crew mends 15% of the hull a sector, then stays home; one
-  crew comes at a time. Hull only.
+  from the wreck. A hit sends them back, and they may come again. One crew mends 15% of the hull a sector, all its
+  legs together, then stays home; one crew comes at a time. Hull only.
+- **Drones at a hull are smaller than at a wreck**, at the living hull too, so that they hide neither your ship nor the crosshair.
 - **You alone are mended** *(Ruling: a crew has one ship's worth to give, and sharing it out would need a rule on the screen)*.
 - **What tells you**: the drones and their sparks on your hull, the hull bar climbing, and one line in the comms the first time in
   a run; the gate's is a second line under "Warp gate open", the first time you are hurt as one opens. The run remembers what was said.

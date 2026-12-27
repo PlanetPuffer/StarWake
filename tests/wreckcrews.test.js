@@ -7,7 +7,7 @@ import { seedFor } from '../src/gen/scene.js';
 import { applyDamage } from '../src/sim/damage.js';
 import { MEND_AFTER, MEND_RATE } from '../src/sim/mending.js';
 import { mergeProgress, shipStats, startingProgress } from '../src/sim/progress.js';
-import { advanceRun, createRun, routeCards, sectorOptions } from '../src/sim/run.js';
+import { advanceRun, createRun, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
 import { fitRelic } from '../src/sim/storyrelics.js';
 import { bankVoyage, voyageFor } from '../src/sim/voyage.js';
 import { createSim } from '../src/sim/world.js';
@@ -117,6 +117,34 @@ test('one crew mends so much of your hull a sector and no more, hits between or 
   assert.ok(Math.abs(hullOf(sim) - 0.18 - 2 * MOST) < 1e-6);
 });
 
+test('it is so much a sector and not a leg: down to a planet and up again, or out of a jump trap, a spent crew stays home', () => {
+  const run = fieldRun('wreckdrones', 7, { planet: true, leg: 'space', spaceWaves: 1, boss: 'carrier' }), sim = simOf(run), near = beside(sim, 0, 40);
+  for (const d of sim.derelictHulks.slice(1)) for (const s of d.spheres) s.pos.y += 9000;
+  hurt(sim, 0.2);
+  stay(sim, near, 30);
+  const { seed } = sim.derelictHulks[0], down = foldLeg(run, sim, 'surface'), ground = simOf(down);
+  assert.ok(ground.terrain);
+  assert.equal(ground.wreckCrews, null, 'none on the ground');
+  for (const back of [foldLeg(down, ground, 'orbit'), foldLeg(run, sim, 'space')]) {
+    const { wreckCrews, derelictHulks } = simOf(back), w = derelictHulks.findIndex((d) => d.seed === seed);
+    assert.ok(Math.abs(wreckCrews.given[w] - MOST) < 1e-6);
+    assert.ok(wreckCrews.given.every((g, i) => i === w || g === 0));
+  }
+  assert.equal(advanceRun(run, sim, routeCards(run)[0]).carry, null, 'the next sector starts afresh');
+});
+
+test('lost, or aboard a capital, nobody is mended', () => {
+  for (const set of [(sim) => { sim.player.alive = false; }, (sim) => { sim.player.landing = {}; }]) {
+    const sim = simOf(fieldRun());
+    sim.player.flight.position.copy(beside(sim, 0, 60));
+    hurt(sim, 0.4);
+    set(sim);
+    for (let t = 0; t < MEND_AFTER + FLY + 2; t += DT) sim.wreckCrews.step(DT);
+    assert.equal(sim.wreckCrews.at, null);
+    assert.equal(hullOf(sim), 0.4);
+  }
+});
+
 test('a whole hull calls nobody, and a hull never goes over whole', () => {
   const sim = simOf(fieldRun()), near = beside(sim, 0, 60);
   stay(sim, near, MEND_AFTER + 2);
@@ -158,7 +186,7 @@ test('without the relic a sector has no crews, and the fight is the same step fo
   assert.equal(flown('wreckdrones'), flown(null));
 });
 
-test('a planet\'s ground has none, and a sector without wrecks has none', () => {
+test('a sector without wrecks has none', () => {
   assert.equal(simOf(fieldRun('wreckdrones', 7, { sectorSeed: seedFor('belt', 7) })).wreckCrews, null);
 });
 

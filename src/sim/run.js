@@ -1144,6 +1144,7 @@ export function foldLeg(run, sim, leg) {
         job: w.job, called: w.called, built: w.built, gun: w.gun, // a called side fighter's (see abilities.js CALLS)
         pilot: w.mate ? trusting(w.mate, sim.pilotLog) : null, // a squadron mate's who they are (see squadron.js)
       })),
+      ...(crewsMend(run.voyage) && { crews: sim.wreckCrews?.gave() ?? run.carry?.crews }), // the ground has none, and the orbit after it remembers
       ...(sim.snare && { survivors: sim.survivors() }), // a jump trap's fighters left alive, waiting in the sector
       // A spore call whose creatures were all shot down is over.
       beacon: sim.beacon && !(sim.beacon.spore && !sim.wing.some((w) => w.spore && w.alive)) ? { ...sim.beacon } : null,

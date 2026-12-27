@@ -1259,7 +1259,7 @@ export const LINES = Object.freeze({
       everyoneHome: [wry("Everyone's home. Write that down somewhere."),
         wry('Nobody missing. I had a speech ready, too.'),
       ],
-      roadLit: ["Every gate has its light. I never thought I'd see that.", "Nobody in my family ever saw a gate light. I've written home.",
+      roadLit: ["Every gate has its light. I never thought I'd see that.", "Nobody in my family ever saw a gate lit. I've written home.",
         wry('Follow the ring of light home. Even I can manage that.'),
       ],
     },

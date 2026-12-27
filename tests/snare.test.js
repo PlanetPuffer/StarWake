@@ -43,8 +43,10 @@ test('a claw broken loses its talon; with the third the tear is the warp gate, w
   assert.ok(sim.snare.hull.solids.length < solids);
   assert.equal(sim.gate, null);
   for (const part of sim.snare.parts) part.alive = false;
+  sim.lit = true;
   step();
   assert.equal(sim.phase, 'gate');
+  assert.ok(!sim.gate.lit, 'a tear is no gate of the road (litgate.js)');
   assert.ok(sim.gate.pos.distanceTo(tearPoint(sim.snare)) < 1e-6);
   assert.ok(events.some((e) => e.type === 'gateOpen' && e.snare));
   sim.player.flight.position.copy(sim.gate.pos).addScaledVector(sim.gate.normal, 30);

@@ -54,11 +54,13 @@ export function createGate() {
   object.visible = false;
 
   let hole = false, from = null; // when the light set off round it, or null with none
+  let unseen = null; // drawn once too small to see, before it is ever shown (see ready): whether that drawing is still to come, or null
+  ring.frustumCulled = false;    // or that drawing would leave it out
   const paintSpokes = (color, bright) => { for (const m of spokes.children) m.material.color.copy(color).multiplyScalar(bright); };
   /** The struts the light has gone by, warm from now on. */
   function warmSpokes() {
-    for (const [i, m] of spokes.children.entries()) {
-      const a = Math.PI / 2 - (i / SPOKES) * TAU - spokes.rotation.z, at = a / TAU - Math.floor(a / TAU); // clockwise from the top, as the ring's
+    for (let i = 0; i < SPOKES; i++) {
+      const m = spokes.children[i], a = Math.PI / 2 - (i / SPOKES) * TAU - spokes.rotation.z, at = a / TAU - Math.floor(a / TAU); // clockwise from the top, as the ring's
       if (at < round.value) m.material.color.copy(WARM).multiplyScalar(1.7);
     }
   }
@@ -68,9 +70,16 @@ export function createGate() {
     object.quaternion.setFromUnitVectors(Z, gate.normal);
     object.scale.setScalar((gate.radius ?? RING) / RING);
     object.visible = true;
+    unseen = null;
   }
   return {
     object,
+    /** Its sector is being made ready behind another's picture (see warmup.js): the next drawing is that one's, so that it opens without a frame lost. */
+    ready() {
+      if (object.visible) return; // one that stands dead is drawn as it is
+      unseen = object.visible = true;
+      object.scale.setScalar(1e-6);
+    },
     /** A gate that stands dead at `gate` ({ pos, normal }): its ring and struts dark, nothing in it. */
     stand(gate) {
       ring.material.color.copy(DEAD);
@@ -94,6 +103,11 @@ export function createGate() {
       place(gate);
     },
     update(time) {
+      if (unseen !== null) {
+        object.visible = unseen;
+        unseen = unseen ? false : null;
+        return;
+      }
       if (!object.visible || !disc.visible) return;
       spokes.rotation.z = time * 0.4;
       disc.material.opacity = hole ? 0.3 + 0.12 * Math.sin(time * 5) : 0.12 + 0.06 * Math.sin(time * 2.2);
