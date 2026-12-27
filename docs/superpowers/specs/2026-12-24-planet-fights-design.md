@@ -816,3 +816,17 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 - **Its look:** ribbed vaults for the Hegemony, smooth shells for the Compact, patched halls and a scaffold tower for the rogues. Its doors stand
   half up while it has ships and shut once it is dry.
 - **How the figures are read:** `surfacefight --airfield none|first|last`, the same planets without one, with it gone for first, and left for last.
+
+| Median time (s) and damage taken | Without one | Gone for first | Left for last |
+|---|---|---|---|
+| Average hands, sector 5 (14 planets) | 110, 553 | 112, 504 | 99, 507 |
+| Average hands, sector 8 (30) | 126, 493 | 155, 375 | 130, 339 |
+| Average hands, sector 12 (30) | 114, 345 | 136, 429 | 117, 390 |
+| Average hands, all 74 | 120, 442 | 130, 429 | 124, 416 |
+| Good hands, all 74 | 84, 320 | 86, 187 | 82, 215 |
+
+- **First flights, a small sample**, flown before two small fixes (grazers paired, the scramble kept until there is room). In all, time is within 10% either way and
+  damage no higher. By sector it is not settled: average hands who go for it first took 23% longer at sector 8 and 19% at 12, and 24% more
+  damage at 12. A larger sample on the final code was asked for (24 planets a cell) and is still to be read.
+- **Neither way stands out:** the two land about the same damage. Left for last it still had 9 of its ships on average when it fell: these hands clear a planet in
+  about two minutes, before a reserve runs dry.
