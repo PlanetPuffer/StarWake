@@ -80,8 +80,8 @@ export function ammunition({ s }) {
 /** Parts for a ship: an engine's bell on its cradle, and a wing's plate leaning by it. */
 export function parts({ s }) {
   s.box([4.4, 0.6, 8.6], [0, 0, 0], P.steel); for (const z of [-2.6, 1.4]) s.box([3, 1, 0.7], [0, 0.6, z], P.rose);
-  s.hull([[-3.8, 1.7, 1.7, 0, 2.3], [-1.6, 0.9, 0.9, 0, 2.3], [-1, 1.3, 1.3, 0, 2.3], [2.4, 1.3, 1.3, 0, 2.3]], (z) => (z < -1.6 ? P.steel : z < -1 ? P.dark : P.white), { ends: [P.dark, P.edge] });
-  s.box([3.2, 0.3, 1.4], [0, 0.6, 3.6], P.rose); for (const e of [-1, 1]) s.box([0.3, 2.6, 6], [e * 1.95, 0.6, 0.2], P.white, { top: [1, 0.6], shift: [0, -0.6] });
+  s.hull([[-3.8, 1.7, 1.7, 0, 2.3], [-1.6, 0.9, 0.9, 0, 2.3], [-1, 1.3, 1.3, 0, 2.3], [2.4, 1.3, 1.3, 0, 2.3]], (z) => (z < -1.6 ? P.steel : z < -1 ? P.dark : TRADES[0].flat), { ends: [P.dark, P.edge] });
+  s.box([3.2, 0.3, 1.4], [0, 0.6, 3.6], P.rose); for (const e of [-1, 1]) s.box([0.3, 2.6, 6], [e * 1.95, 0.6, 0.2], P.rose, { top: [1, 0.6], shift: [0, -0.6] });
 }
 /** A landing plate, 1 across the half, a ring and a mark on it and a lamp at each quarter: its foot is deep in what it lies on. */
 export const pad = (r) => (c) => {
