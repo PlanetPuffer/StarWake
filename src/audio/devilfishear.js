@@ -11,7 +11,7 @@ export function createDevilfishEar(audio, heard) {
   const at = (ev) => heard(ev.pos, { least: ev.mate ? 0 : LEAST, of: ev.id }); // (shot down in it, it is heard no more)
   const sign = (sound) => (ev) => audio[sound](RAY[ev.what].tell, at(ev)), done = (sound) => (ev) => audio[sound](at(ev));
   const HEARD = {
-    ripple: (ev) => audio.rayLights(RAY.ripple.tell, ev.dark, at(ev)), drill: sign('rayRolls'), horns: sign('rayOpens'), whip: sign('rayCoils'), cross: sign('rayWings'),
+    ripple: (ev) => audio.rayLights(RAY.ripple.tell, ev.dark, at(ev)), drill: sign('rayRolls'), horns: sign('rayOpens'), again: (ev) => audio.rayOpens(RAY.horns.tell, at(ev)), whip: sign('rayCoils'), cross: sign('rayWings'),
     noose: sign('rayBurns'), shears: sign('rayWhets'), wrap: sign('rayCalls'),
     lance: (ev) => audio.rayEye(RAY.lance.tell, RAY.lance.tell - RAY.lance.fix, at(ev)),
     breach: (ev) => audio.rayDives(RAY.breach.tell, RAY.breach.rises, at(ev)),

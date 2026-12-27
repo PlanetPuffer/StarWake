@@ -52,7 +52,7 @@ export const heeder = (hands) => (seed) => {
   const fly = shooter(HANDS[hands], seed), rng = createRng(seed).fork('heeds'), { sees, late, after, strays } = HEEDS[hands], stray = new Vector3();
   let act = null, notes = false, way = null, until = 0;
   const known = [];
-  return (sim) => {
+  const flies = (sim) => {
     const { boss, player } = sim, shoots = fly(sim), ai = boss?.role === 'devilfish' && boss.alive ? boss.ai : null;
     if (!ai) return shoots;
     if (ai.caught?.who === player) return { ...shoots, throttle: 1, boost: canBoost(sim) };
@@ -69,6 +69,8 @@ export const heeder = (hands) => (seed) => {
     if (!way || sim.time > until) return shoots;
     return controls(sim, { aimDir: way.clone().normalize(), throttle: Math.min(1, way.length()), boost: (act.what === 'wrap' || act.what === 'horns') && canBoost(sim) });
   };
+  flies.notes = () => notes; // whether they saw the one that comes at them now
+  return flies;
 };
 /** Whether `ship` is clear over or under its ring of fire. */
 const outOf = (noose, ship) => noose !== null && Math.abs(ship.flight.position.y - noose.at.y) > RAY.noose.high + 25;

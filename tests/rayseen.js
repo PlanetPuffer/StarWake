@@ -31,7 +31,7 @@ function signOf(ship, act) {
   const horns = [1, -1].filter((s) => !(s > 0 ? lost.hornR : lost.hornL)).map((s) => ['fore', POINT, s, false]);
   switch (act.what) {
     case 'ripple': return guns(act.mode === 'do' && act.t > RAY.ripple.second - 0.4 ? -act.side : act.side);
-    case 'drill': return [...guns(1, GUNS.length - 3), ...guns(-1, GUNS.length - 3)];
+    case 'drill': return [1, -1].flatMap((s) => guns(s, gunsOf(ship, s) - (gunsOf(ship, s) < GUNS.length ? 1 : RAY.drill.guns))); // (of a torn wing, the one it has left lit)
     case 'cross': return [...guns(1), ...guns(-1)];
     case 'horns': case 'shears': return horns;
     case 'lance': case 'whip': return [['head', EYE, 0, false]];

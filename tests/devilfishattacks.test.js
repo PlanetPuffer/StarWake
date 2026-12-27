@@ -286,7 +286,7 @@ test('between its shutting horns the lamps join pair by pair from the root, and 
   const late = (after, gone = [], x = 0) => {
     const held = ray({ at: SIDES[0] });
     without(held.boss, gone);
-    return attacked(held, 'horns', { extra: { holds: false }, watch({ sim, boss, act }) {
+    return attacked(held, 'horns', { extra: { holds: false, snaps: 1 }, watch({ sim, boss, act }) {
       const p = sim.player.flight.position;
       if (act.mode !== 'do') return;
       if (act.t < after) p.copy(boss.flight.position).add(new Vector3(0, 300, 0));
@@ -297,6 +297,33 @@ test('between its shutting horns the lamps join pair by pair from the root, and 
   assert.equal(late(0.5, [], 60), 0, 'beside the shut horns');
   assert.equal(late(RAY.horns.burns + 0.12), 0, 'once it is out');
   assert.equal(late(0.5, ['horn right']), 0, 'with a horn gone there is no web');
+});
+
+test('its horns shut on nobody open again and come on, two or three times, each with its whole sign; the way out, taken each time, is out of them all; once they have someone, or with a horn gone, no more', () => {
+  const flown = (at, seed, how, extra = {}, gone = []) => {
+    const kit = ray({ at, seed }), snaps = [];
+    without(kit.boss, gone);
+    const r = attacked(kit, 'horns', { ...how, extra: { holds: false, ...extra } });
+    let sign = null;
+    for (const e of r.events) {
+      if (e.what === 'horns' || e.what === 'again') sign = e.t;
+      if (e.what === 'snap') snaps.push(e.t - sign);
+    }
+    return { ...r, snaps };
+  };
+  const many = new Set();
+  for (const throttle of [0, 0.7]) SIDES.forEach((at, i) => {
+    for (const snaps of [2, 3]) {
+      const out = flown(at, 5 + i, { throttle, out: true }, { snaps }), from = `${snaps} from side ${i} at throttle ${throttle}`;
+      assert.equal(out.snaps.length, snaps, from);
+      assert.equal(out.lost, 0, from);
+      assert.ok(out.snaps.every((t) => t >= RAY.horns.tell + RAY.horns.shuts - 3 * DT), `${from}: ${out.snaps.map((t) => t.toFixed(2))}`);
+    }
+    many.add(flown(at, 5 + i, { throttle, out: true }).snaps.length);
+    assert.equal(flown(at, 5 + i, { throttle }).snaps.length, 1, `side ${i}: it has you`);
+  });
+  assert.deepEqual([...many].sort(), [2, 3]);
+  assert.equal(flown(SIDES[0], 5, { out: true }, {}, ['horn left']).snaps.length, 1, 'with a horn gone');
 });
 
 test('its lamps light in pairs as its horns open, in their order from the root, and it has one down each horn for every strand', () => {
@@ -350,6 +377,21 @@ test('…and the sign of its next comes soon after, whether it got them or not',
   for (const when of [1.2, null]) {
     const out = middle({ when }), got = middle({ when, hurt: true });
     assert.ok(out <= 3 && out <= got + 0.5, `${when === null ? 'as it draws tight' : 'as it is drawn'}: ${out.toFixed(1)} s, and ${got.toFixed(1)} after one it hurt`);
+  }
+});
+
+test('a drill it had picked as the ring drew tight it drops when that breaks off, for what it stands nearest to', () => {
+  for (const put of [false, true]) {
+    const { sim, boss } = ray({ at: SIDES[0], stage: 2 }), { ai } = boss, p = sim.player.flight.position;
+    ai.rest = Infinity;
+    sim.step(DT, controls(sim));
+    begin(boss, 'noose', sim.player, 2);
+    for (let t = 0; t < 20 && !(ai.noose?.shut > 0.1); t += DT) sim.step(DT, controls(sim));
+    begin(boss, 'drill', sim.player, 2);
+    if (put) { begin(boss, 'whip', sim.player, 2); ai.next = 'drill'; } // put off for a short one
+    p.y += 90;
+    for (let k = 0; k < 3; k++) sim.step(DT, controls(sim));
+    assert.ok(ai.act && ai.act.what !== 'drill' && ai.next !== 'drill', `${ai.act?.what}, then ${ai.next}`);
   }
 });
 

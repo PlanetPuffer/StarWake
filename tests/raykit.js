@@ -47,7 +47,7 @@ export const WAYS_OUT = {
     const short = aside + drift * Math.max(0, came) - p.clone().sub(act.ghost.position).dot(side);
     return (short > 0 ? side.multiplyScalar(0.8) : side.multiplyScalar(0.05)).addScaledVector(act.ghost.velocity, 1 / FULL); // and on as they were: the middle goes on with them
   },
-  horns: (sim, boss) => square(sim, boss, -1),
+  horns: (sim, boss, act) => square(sim, boss, act?.missed % 2 ? 1 : -1), // the other way as it comes on again
   lance: (sim, boss, act) => (act?.mode === 'do' || act?.t > RAY.lance.fix ? square(sim, boss, 1) : null),
   whip: (sim, boss) => square(sim, boss, 1),
   cross: (sim, boss, act) => square(sim, boss, [1, 0, -1][act?.mode === 'do' ? RAY.cross.again.filter((at) => act.t > at).length : 0]), // over the first, aside of the one that stands, under the last
@@ -95,7 +95,7 @@ export function attacked({ sim, boss }, what, { throttle = 0, out = false, extra
   Object.assign(act, extra);
   let warnedAt = null, harmed = null, after = 0, last = player.dmg.hull, way = null;
   for (let t = 0; t < seconds && after < 4; t += DT) {
-    const on = ai.act === act, telling = warnedAt !== null && t - warnedAt > 0.3;
+    const on = ai.act === act, telling = warnedAt !== null && t - warnedAt > 0.3 && !(on && act.missed && act.mode === 'tell' && act.t < 0.3);
     if (out && telling && (on || !way)) way = WAYS_OUT[what](sim, boss, on ? act : null) ?? way;
     if (ai.act !== act) Object.assign(ai, { quit: 0, rest: Infinity }); // (what comes next is another test's)
     sim.step(DT, controls(sim, { throttle: way ? Math.min(1, way.length()) : throttle, ...(way && { aimDir: way.clone().normalize() }), ...hands?.(boss) }));

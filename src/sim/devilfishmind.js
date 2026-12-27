@@ -100,6 +100,7 @@ export function begin(ship, what, who, stage) {
   const act = { what, who, mode: 'set', t: 0, side, ghost: null, place: null, out: false, swung: 0 };
   if (what === 'ripple') Object.assign(act, { twice: stage > 1, dark: [ai.draws.int(2, 4), ai.draws.int(2, 4)], gap: [side, ai.draws.next() < 0.5 ? -1 : 1] });
   if (what === 'horns') act.holds = stage > 1 && !(ai.lost.hornR || ai.lost.hornL) && ai.draws.next() < 0.45;
+  if (what === 'horns') Object.assign(act, { snaps: ai.lost.hornR || ai.lost.hornL ? 1 : ai.draws.int(...RAY.horns.snaps[stage - 1]), missed: 0, struck: new Set() });
   if (what === 'lance') act.sweeps = stage > 2;
   ai.act = act;
   return act;
@@ -204,7 +205,7 @@ function wayBy(ship, what, q) {
   return -_right.z * along.x + _right.x * along.z < 0 ? -1 : 1;
 }
 /** How far point `at` is off the nose of flight `q`, in radians; and whether that is before them. */
-const offNose = (at, q) => forwardOf(q.quaternion, _up).angleTo(_right.copy(at).sub(q.position)), inView = (at, q) => offNose(at, q) < SEEN;
+const offNose = (at, q) => forwardOf(q.quaternion, _up).angleTo(_right.copy(at).sub(q.position)), inView = (at, q, within = SEEN) => offNose(at, q) < within;
 
 /** Get into place for `act` at flight `q`: true once it is there. */
 function getThere(ship, act, q, dt) {
@@ -224,7 +225,11 @@ function getThere(ship, act, q, dt) {
     Object.assign(fly, { turn: 1.5, haste: 1.6 });
     return _fwd.angleTo(_to) < spec.face;
   }
-  if (d >= near && d <= spec.far && _fwd.angleTo(_to) < spec.face) return true;
+  const waits = act.what === 'drill' && act.waits > 0;
+  if (d >= (waits ? near - TURNS : near) && d <= spec.far && _fwd.angleTo(_to) < (waits ? 2 : 1) * spec.face) { // (as it waits to be looked at it comes a little nearer, and its nose is a moment coming back to them)
+    if (act.what === 'drill' && !inView(f.position, q)) slipBy(ship, q, d, act.goes ??= wayBy(ship, act.what, q), PACE.tight); // round to where they look, its face to them
+    return true;
+  }
   if (d < 300 && _way.copy(f.velocity).sub(q.velocity).angleTo(_to) < 0.7) { // it is coming right at you: on past, first
     act.out = d < near;
     comeAt(ship, q);
@@ -283,13 +288,18 @@ function flyIt(ship, act, q, dt, turn, helm) {
     }
     case 'horns': {
       const left = Math.max(0.05, spec.tell + spec.shuts - (doing ? spec.tell : 0) - act.t);
-      if (act.t > spec.burns && doing) { // on past them, the other way from where they went
+      if (act.t > spec.burns && doing && !bites(ship, act)) { // on past them, the other way from where they went
         go(fly, _way.copy(f.velocity).sub(q.velocity).setY(0).normalize().setY(q.position.y > f.position.y ? -0.55 : 0.55), PACE.wheel, q);
+        break;
+      }
+      if (act.missed || (doing && bites(ship, act))) { // so near, it keeps off them and slips on round them, its horns to them, for the next
+        slipBy(ship, at, spec.keeps, act.side, PACE.tight);
+        Object.assign(fly, { haste: 3, turn: 1.6, lean: UP, face: fly.toward.copy(at.position).sub(f.position).normalize() });
         break;
       }
       _way.copy(at.position).sub(f.position);
       const away = _way.length();
-      go(fly, _way, Math.min(280, Math.max(60, (away - spec.stands) / left)), at);
+      go(fly, _way, Math.min(280, Math.max(60, (away - (act.snaps > 1 ? spec.keeps : spec.stands)) / left)), at);
       Object.assign(fly, { haste: 3, turn: 1.6, lean: UP, face: fly.toward.copy(_way).normalize() });
       break;
     }
@@ -350,6 +360,17 @@ function letGo(ship, act, q, turn, helm) {
   shift(act, 'do');
 }
 
+/** Whether its horns, shut on nobody, open again and come on: whole, and with a snap of this attack's left. */
+const bites = ({ ai }, act) => act.missed + 1 < act.snaps && act.struck.size === 0 && !ai.caught && !ai.lost.hornR && !ai.lost.hornL && act.who.alive;
+/** …they do: the whole of its sign from the beginning, its aim taken afresh in it. */
+function biteAgain(ship, sim, act) {
+  const spec = RAY.horns;
+  shift(act, 'tell');
+  Object.assign(act, { missed: act.missed + 1, shut: false, ghost: null });
+  ship.ai.did.push({ what: 'again', who: act.who });
+  pointsAt(sim, ship, 'horns', act.who, sim.time + spec.tell + spec.does);
+}
+
 /** One of its short ones begun on its way to a great one, which it goes on with after: whether it was. */
 function fill(ship, sim, stage, q) {
   const { ai } = ship;
@@ -378,7 +399,7 @@ function goOn(ship, sim, act, dt, stage, helm) {
   }
   aimOn(act, sim, turn, dt);
   if (act.mode === 'set') {
-    const placed = getThere(ship, act, q, dt), there = placed && (CLOSE.has(act.what) || inView(ship.flight.position, q) || (act.waits = (act.waits ?? 0) + dt) > WAITS);
+    const placed = getThere(ship, act, q, dt), there = placed && (CLOSE.has(act.what) || inView(ship.flight.position, q, spec.looks) || (act.waits = (act.waits ?? 0) + dt) > (act.what === 'drill' ? 2 * WAITS : WAITS));
     if (there && !(ai.quit && ship.flight.velocity.distanceTo(q.velocity) > QUIT_FLIES.under) && !(ai.over && lasts(ai.over) - ai.over.t > LAPS[stage - 1])) warn(ship, sim, act);
     else if (!placed && !UNBROKEN.has(act.what) && !act.again && act.t > FILL_AFTER && fill(ship, sim, stage, q)) return;
     else if (act.t > PATIENCE || !act.who.alive) {
@@ -414,6 +435,10 @@ function goOn(ship, sim, act, dt, stage, helm) {
     return;
   }
   const upon = act.what === 'drill' && q.position.distanceTo(ship.flight.position) < spec.passes; // so near, its two lanes leave no middle: on over them, and to the next
+  if (act.what === 'horns' && act.t >= spec.does && bites(ship, act)) {
+    biteAgain(ship, sim, act);
+    return;
+  }
   if (upon || act.t >= lasts(act) - (spec.trails ?? 0)) {
     if (spec.trails) { // its last shots go as it flies on for the next
       ai.over = act;
@@ -445,8 +470,12 @@ export function think(ship, sim, dt, q, stage, seen, helm) {
     if (ai.over.t >= lasts(ai.over) || !whole(ship, ai.over.what)) ai.over = null;
   }
   ai.fly.face = null;
-  if (ai.quit) { // its noose broken off: no rest
-    if (ai.quit === RAY.noose.quits) ai.rest = 0;
+  if (ai.quit) { // its noose broken off: no rest, and no drill it had picked meanwhile, the slowest to line up
+    if (ai.quit === RAY.noose.quits) {
+      if (ai.act?.what === 'drill' && ai.act.mode === 'set') finish(ship, sim, stage, { used: false });
+      if (ai.next === 'drill') ai.next = null;
+      ai.rest = 0;
+    }
     ai.quit = ai.act && ai.act.mode !== 'set' && ai.act.what !== 'noose' ? 0 : Math.max(0, ai.quit - dt); // (over as its next sign begins)
   }
   if (!ai.act) {
