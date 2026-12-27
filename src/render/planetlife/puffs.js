@@ -1,5 +1,5 @@
-// Dust, as soft puffs in one draw: sources (`slot()`), each with its share of the puffs. A puff's place is worked out in the shader from its
-// source's numbers and the time, so a frame sets a few numbers a source and nothing else.
+// Dust, as soft puffs in one draw: sources, each with its share of the puffs. A puff's place is worked out in the shader from its
+// source's numbers and the time, so a frame sets a few numbers a source and nothing else. A source may be a burst instead: water thrown up once, falling back.
 import * as THREE from 'three';
 import { slowNoise } from './living.js';
 
@@ -12,10 +12,12 @@ varying vec2 vUv, vLuck; varying vec4 vTint; varying float vUp;
 vec4 told(int k) { return texelFetch(uSources, ivec2(k, int(aPuff.x + 0.5)), 0); }
 float own(float n) { return fract(sin(n * 91.17) * 43758.5453); }
 void main() {
-  vec4 at = told(0), go = told(1), look = told(2), tint = told(3); // place, spread; way, life; size from, to; colour, how solid
-  float life = go.w * (0.7 + 0.6 * aPuff.w), t = uLifeTime / life + aPuff.y, age = fract(t), turn = floor(t);
+  vec4 at = told(0), go = told(1), look = told(2), tint = told(3); // place, spread; way (a burst's: how fast it spreads, and rises), life; size from, to, a burst's weight and when it began; colour, how solid
+  bool burst = look.z > 0.0;
+  float life = go.w * (0.7 + 0.6 * aPuff.w), t = burst ? clamp((uLifeTime - look.w) / life, 0.0, 1.0) : uLifeTime / life + aPuff.y, age = burst ? t : fract(t), turn = burst ? look.w : floor(t);
   float a = own(aPuff.z * 7.0 + turn) * 6.2832, d = sqrt(own(aPuff.w * 5.0 + turn + 0.3)), mine = own(aPuff.z * 3.0 + turn * 1.7);
-  vec3 p = at.xyz + vec3(cos(a) * d, 0.0, sin(a) * d) * at.w + go.xyz * age * life * (0.55 + 0.9 * mine);
+  vec3 out3 = vec3(cos(a) * d, 0.0, sin(a) * d), p = at.xyz + out3 * at.w + (burst ? out3 * go.x + vec3(0.0, go.y, 0.0) : go.xyz) * age * life * (0.55 + 0.9 * mine);
+  if (burst) p.y = max(p.y - 0.5 * look.z * age * age * life * life, at.y);
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   float solid = tint.a * smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.35, 1.0, age)) * smoothstep(6.0, 60.0, length(mvPosition.xyz)); // never a wall of it before your eyes
   vUv = position.xy + 0.5; vLuck = aPuff.zw; vUp = position.y; vTint = vec4(tint.rgb, solid);
@@ -63,6 +65,12 @@ export function createPuffs(shared, sources, { colour, rise = 3, life = 2.4, siz
       const k = i * ROW * 4;
       data[k] = x; data[k + 1] = y; data[k + 2] = z; data[k + 3] = spread;
       data[k + 15] = solid;
+      map.needsUpdate = true;
+    },
+    /** Source `i` thrown up once from (x, y, z), now: `spread` wide, going out at `fan` and up at `up`, falling by `fall`, gone in `life`. `off(i)` once it is. */
+    burst(i, x, y, z, { spread, fan, up, fall, life: lasts, size: [from, to], solid }) {
+      data.set([x, y, z, spread, fan, up, 0, lasts, from, to, fall, shared.uLifeTime.value], i * ROW * 4);
+      data[(i + 1) * ROW * 4 - 1] = solid;
       map.needsUpdate = true;
     },
     off(i) { if (data[(i + 1) * ROW * 4 - 1] > 0) { data[(i + 1) * ROW * 4 - 1] = 0; map.needsUpdate = true; } },
