@@ -346,6 +346,7 @@
 "tests/landingrefit.test.js":2.3,
 "tests/landingswap.test.js":1.3,
 "tests/landingtimer.test.js":4.3,
+"tests/landlife.test.js":24,
 "tests/landmarks.test.js":118.6,
 "tests/lash.test.js":1.9,
 "tests/launchdoors.test.js":0.3,
