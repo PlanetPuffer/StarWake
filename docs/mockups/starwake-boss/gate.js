@@ -18,7 +18,7 @@ const BLOOM = { ...LOOK.paints, body: 0x969092, mark: 0x7b7376, metal: 0xb2a89c,
 
 /**
  * One plate of its armour on a surface `S(d, q, up)`: its tail at `d0`, its head `long` further on, `wide` across the middle `q`. Its head lies on the flesh,
- * its tail stands `tall` off it with a thick ivory lip, blunt-pointed. `inner`: a second plate on it, as the Crescent's have; `salt`: which of two bones; `plum`: a dark one between them.
+ * its tail stands `tall` off it with a thick ivory lip, blunt-pointed. `inner`: a second plate on it, as the Crescent's have, or 2 of them; `salt`: which of two bones; `plum`: a dark one between them.
  */
 function scute(k, S, d0, long, q, wide, { tall = 2, thick = 0.9, inner = false, salt = 0, point = 0.09, lift = 0, tail = 0.74, plum = false } = {}) {
   const half = wide / 2, bow = 0.2 * tall, body = plum ? 'patch' : hash(salt, long) > 0.62 ? 'mark' : 'body';
@@ -27,11 +27,12 @@ function scute(k, S, d0, long, q, wide, { tall = 2, thick = 0.9, inner = false, 
     return [...us.map((u) => place(u, top(u))), ...us.toReversed().map((u) => place(u, Math.max(lift - 0.4, top(u) - thick)))];
   });
   solid(k, rows, { paint: (i, j) => (j < 3 ? (i === 2 ? 'metal' : body) : j === 3 || j === 7 ? 'patch' : i ? 'flesh' : null), ends: [null, 'patch'] });
-  if (inner) { const p = (v, u) => S(d0 + long * v, q + u * half, lift + mix(1, 0.4, v) * tall + bow); solid(k, [[0.8, 0.6], [0.27, 0.7]].map(([v, w]) => [[-w, 0], [w, 0], [w * 0.8, 1], [-w * 0.8, 1]].map(([u, h]) => { const a = p(v, u), b = S(d0 + long * v, q + u * half, lift + mix(1, 0.4, v) * tall + bow + 0.75); return h ? b : a; })), { paint: (i, j) => (j === 2 ? body : plum ? 'accent' : 'metal'), ends: ['metal', 'metal'] }); }
+  const at = (v, u, up) => S(d0 + long * v, q + u * half, lift + mix(1, 0.4, v) * tall + bow + up);
+  for (const [a, b, c, d] of !inner ? [] : inner === 2 ? [[0.8, 0.6, 0.57, 0.68], [0.49, 0.68, 0.26, 0.7]] : [[0.8, 0.6, 0.27, 0.7]]) solid(k, [[a, b], [c, d]].map(([v, w]) => [at(v, -w, 0), at(v, w, 0), at(v, w * 0.84, 0.75), at(v, -w * 0.84, 0.75)]), { paint: (i, j) => (j === 2 ? body : plum ? 'accent' : 'metal'), ends: ['metal', 'metal'] });
 }
 /** A line of light in the flesh of `S` along `q`, from `d1` back to `d0`, in lengths with dark between. */
 const lit = (k, S, q, d0, d1, step, { up = 0.5, w = 3, paint = 'vein', share = 0.75 } = {}) => {
-  for (let d = d0; d < d1 - step * 0.4; d += step) { if (hash(d * 1.3, q) > share) continue; const e = d + step * 0.8; block(k, [S(d, q - w, -0.4), S(d, q + w, -0.4), S(e, q + w * 0.7, -0.4), S(e, q - w * 0.7, -0.4)], [S(d, q - w * 0.6, up), S(d, q + w * 0.6, up), S(e, q + w * 0.4, up), S(e, q - w * 0.4, up)], paint); }
+  for (let d = d0; d < d1 - step * 0.4; d += step) { if (hash(d * 1.3, q) > share) continue; const e = d + step * 0.8; block(k, [S(d, q - w, -0.9), S(d, q + w, -0.9), S(e, q + w * 0.7, -0.9), S(e, q - w * 0.7, -0.9)], [S(d, q - w * 0.6, up), S(d, q + w * 0.6, up), S(e, q + w * 0.4, up), S(e, q - w * 0.4, up)], paint); }
 };
 /** A cluster of growths on `S` round (d, q): pods in cups of bone, the greatest in the middle, some with light in their mouths. `spread` [along, round]. */
 function pods(k, S, d, q, r, { n = 5, spread = [6, 26], light = 'vein' } = {}) {
@@ -85,7 +86,7 @@ const arc = (i) => (k) => {
   for (let j = 0; j < 6; j++) { const d = -27 + j * 11; for (const [q0, q1] of [[-62, -30], [-30, 2], [2, 34]]) { const cut = (q) => [ring(d - 1.7, q, -0.4), ring(d + 1.7, q, -0.4), ring(d + 1, q, 1.2), ring(d - 1, q, 1.2)]; block(k, cut(q0), cut(q1), 'metal'); } }
   for (const q of [-44, -14, 16]) lit(k, ring, q, -25, 30, 11, { up: 0.6, w: 5, share: 0.8 });
   // Growths, where the arcs meet.
-  if (!held) { pods(k, ring, -28.5, -126, 4, { n: 5, spread: [5.6, 21] }); }
+  if (!held) { pods(k, ring, -28.5, -126, 4, { n: 5, spread: [5.6, 21], light: 'flesh' }); }
   else pods(k, ring, 25, -66, 3.8, { n: 5, spread: [5.4, 20], light: 'lamp' });
   back(k, i, held);
   // The engine that rolls it, under its tail.
@@ -106,9 +107,11 @@ function back(k, i, held) {
     for (let m = 0; m < rings; m++) for (let j = 0; j < 5; j++) scute(k, (z, q, up) => pod(z1 - w * 0.4 - (z - 8), q, up), 8 + (m * long) / rings, (long / rings) * 1.25, j * 72 + m * 36, 62, { tall: 0.22 * w, thick: 0.13 * w, salt: j + m * 5, inner: m === 0 });
     k.place([r, 0, 0], 1, () => horn(k, [0, 0, z1], w * 0.86, 2.2));
   } else {
-    // The horn's root: three limbs of flesh and bone that hold it, over the ring's back to the hole; and the blade.
-    for (const [q, to] of [[-20, -30], [-10, -8], [0, 16]]) { const line = [[HORNED.d + (q + 10) * 0.3, 18, 5], [mix(HORNED.d, to, 0.5), 62, 3.6], [to, 112, 2.6], [to + 2, 158, 1.4]]; for (let j = 0; j < 3; j++) { const [a, b] = [line[j], line[j + 1]]; k.rod(ring(a[0], a[1], 2.2), ring(b[0], b[1], 2.2), a[2], { r1: b[2], seg: 6, paint: 'accent' }); } }
-    for (const [d, q, long, w] of [[-24, 74, 27, 9], [-4, 78, 19, 7]]) for (const [f0, f1, p0, p1, paint] of [[0, 0.5, 1, 0.72, 'body'], [0.46, 1, 0.66, 0.08, 'metal']]) { const cut = (f, p) => { const m = d - 13 * f ** 1.4, z = mix(9, 9 + long, f), r = R + 5 - 5 * f, e = (a, t) => on((m + a) * DEG, r + t, z), t = 1.5 * p + 0.2; return [e(-w * p * 0.5, 0), e(0, t), e(w * p * 0.9, 0), e(0, -t)]; }; block(k, cut(f0, p0), cut(f1, p1), paint); }
+    // The horn's root: a shoulder of flesh over the ring's back to the hole, under three broad plates.
+    const S = (t, u, up) => ring(mix(6, HORNED.d - 2, t) + u * mix(0.62, 1, t), mix(164, 26, t), 1.6 + 3.4 * Math.sin(Math.PI * clamp(0.15 + t * 0.7)) + up);
+    solid(k, [0, 0.34, 0.67, 1].map((t) => [[-13, -1.6], [-9, 0], [9, 0], [13, -1.6], [13, -6], [-13, -6]].map(([u, up]) => S(t, u, up))), { paint: () => 'accent', ends: ['patch', 'patch'] });
+    for (const [t, long, w] of [[0.62, 0.42, 25], [0.31, 0.42, 23], [0, 0.42, 20]]) scute(k, S, t, long, 0, w, { tall: 2.4, thick: 1.2, salt: t * 10, inner: true });
+    for (const [d, q, long, w] of [[-20, 74, 26, 12]]) for (const [f0, f1, p0, p1, paint] of [[0, 0.5, 1, 0.72, 'body'], [0.46, 1, 0.66, 0.08, 'metal']]) { const cut = (f, p) => { const m = d - 13 * f ** 1.4, z = mix(9, 9 + long, f), r = R + 5 - 5 * f, e = (a, t) => on((m + a) * DEG, r + t, z), t = 2.6 * p + 0.3; return [e(-w * p * 0.5, 0), e(0, t), e(w * p * 0.9, 0), e(0, -t)]; }; block(k, cut(f0, p0), cut(f1, p1), paint); }
     pods(k, ring, 24, 100, 3.4, { n: 4, spread: [5, 24], light: 'lamp' });
   }
   k.engines.length = fires;
@@ -129,7 +132,7 @@ const SHIP = { d: -32, r: R + 5, z: -10 };
 const NOD = 0.12;
 const HELD = {
   talon: { name: 'talon', s: 0.76, root: 53, buried: 40, up: 22.7 * 0.76, shut: [1, 0.98, 0.78, 0.56], lines: [[34, -6, 0.6], [34, -20, 1.35], [30, 4, 2.4]] },
-  bastion: { name: 'bastion', s: 0.7, root: 54, buried: 42, up: 22 * 0.7, shut: [1, 1.04, 1, 0.96], lines: [[32, 2, 0.6], [20, -16, 1.35], [32, -4, 2.5]] },
+  bastion: { name: 'bastion', s: 0.7, root: 54, buried: 42, up: 22 * 0.7, shut: [1, 1.02, 0.98, 0.86], lines: [[32, 2, 0.6], [20, -16, 1.35], [32, -4, 2.5]] },
   last: { name: 'talon', s: 0.76, root: 53, buried: 6, up: 22.7 * 0.76, shut: [1, 0.98, 0.78, 0.56], lines: [[4, -30, 0.8], [4, -34, 2.2]] },
 };
 /** A warship's own frame on its arc: x to starboard, y off its deck, z astern. */
@@ -147,20 +150,25 @@ const grip = (h) => aboard(h, (k) => {
 const sheath = (h) => (k) => {
   const w = 19 * h.s, S = (z, q, up) => { const a = q * DEG, t = clamp((z + 9) / 17), g = mix(0.3, 0.95, t ** 0.6); return [Math.cos(a) * (w * g + up), 1.2 + Math.sin(a) * (w * 0.92 * g + up), -z]; };
   solid(k, [-9, -6, 0, 12].map((z) => Array.from({ length: 12 }, (_, j) => S(z, j * 30, -1.2))), { paint: (_, j) => (j % 2 ? 'accent' : 'patch'), ends: ['flesh', 'flesh'] });
+  for (let j = 0; j < 4; j++) { const q = 38 + j * 90; k.rod(S(-10, q, -2), S(4, q, 3.4), 1.7, { r1: 1.1, seg: 5, paint: 'metal' }); }
   if (h === HELD.last) solid(k, [7, 20, 37].map((z, m) => Array.from({ length: 10 }, (_, j) => { const a = (j / 10) * TAU, g = [0.8, 0.72, 0.56][m] * w; return [Math.cos(a) * g, Math.sin(a) * g, -z]; })), { paint: (_, j) => (j % 2 ? 'accent' : 'patch'), ends: ['flesh', 'flesh'] }); // all that is left of its stern half
   for (let j = 0; j < 7; j++) scute(k, (z, q, up) => S(-z, q, up), -9, 16, j * 51.4 + 12, 48, { tall: 2, thick: 1.3, salt: j, inner: true });
 };
 const HOODS = 4;
-/** Hood `n` of a sheath, from the root: a collar of five lapped plates open beneath, drawn in astern, whose tails reach over the ship; drawn about its own middle. */
+/** Each hood of a sheath, from the root: how long, how far forward its middle is when shut, how many plates it is laid in, how much narrower it is at its lip. */
+const HOOD = [{ long: 22, mid: -2.5, plates: 3, lip: 1 }, { long: 20, mid: -22, plates: 4, lip: 1 }, { long: 18, mid: -39.5, plates: 5, lip: 0.96 }, { long: 27, mid: -59.5, plates: 3, lip: 0.74 }];
+/** Hood `n` of a sheath, from the root: a collar of lapped plates open beneath, drawn in astern, whose tails reach over the ship; drawn about its own middle. */
 const hood = (h, n) => (k) => {
-  const long = 20, w = 20.5 * h.s, S = (z, q, up) => { const a = q * DEG, t = clamp((z + long / 2) / long), g = mix(n ? 0.9 : 0.62, 1, clamp(t * 1.6)); return [Math.cos(a) * (w * g + up), -1 + Math.sin(a) * ((a > 0 && a < Math.PI ? h.up + 2.4 : 14 * h.s) * g + up), -z]; };
+  const { long, lip } = HOOD[n], plates = h === HELD.last ? [4, 3, 4, 4][n] : HOOD[n].plates, w = 20.5 * h.s, S = (z, q, up) => { const a = q * DEG, t = clamp((z + long / 2) / long), g = mix(n ? 0.9 : 0.62, 1, clamp(t * 1.6)) * mix(1, lip, t * t); return [Math.cos(a) * (w * g + up), -1 + Math.sin(a) * ((a > 0 && a < Math.PI ? h.up + 2.4 : 14 * h.s) * g + up), -z]; };
   const from = -32, to = 212, seg = 8, line = (z) => { const arch = (up) => Array.from({ length: seg + 1 }, (_, j) => S(z, mix(from, to, j / seg), up)); return [...arch(-0.3), ...arch(-1.3).toReversed()]; };
   solid(k, [line(-long / 2), line(long / 2 - 1.5)], { paint: (_, j) => (j < seg ? (j % 2 ? 'accent' : 'patch') : 'flesh'), ends: ['patch', 'patch'] });
-  for (let j = 0; j < 5; j++) scute(k, (z, q, up) => S(-z, q, up), -long / 2 - 1, long + 1.5, mix(from + 20, to - 20, j / 4), 48, { tall: 2.2, thick: 1.3, salt: n * 5 + j, inner: true, plum: j % 2 === 1 });
-  for (const q of [40, 90, 140]) lit(k, S, q + (n % 2 ? 26 : -26), -long / 2 + 5, long / 2 - 1, 5, { up: 0.9, w: 2.2, share: 0.8 });
+  const wide = (to - from) / plates;
+  for (let j = 0; j < plates; j++) scute(k, (z, q, up) => S(-z, q, up), -long / 2 - 1, long + 1.5, from + (j + 0.5) * wide, wide * 0.9, { tall: 2.2, thick: 1.4, salt: n * 5 + j, inner: plates > 3 ? 1 : 2, plum: h === HELD.last ? (n + j) % 3 === 0 : plates > 3 && j % 2 === 1, point: plates > 3 ? 0.06 : 0.12 });
+  for (let j = 1; j < plates; j++) lit(k, S, from + j * wide, -long / 2 + 5, long / 2 - 1, 5, { up: 0.9, w: 2.2, share: 0.8 });
+  if (h === HELD.last && n === 1) pods(k, S, 0, 62, 3.4, { n: 5, spread: [6, 24], light: 'vein' });
 };
 /** How hood `n` stands: `open` 0 out over the bow, 1 drawn back on the root: how far along the ship, how large, and how far drawn together. */
-const hoodAt = (h, n, open) => { const u = clamp(open * 1.4 - (HOODS - 1 - n) * 0.13); return { z: mix(-1.5 - n * 20.4, 0.5 - n * (h === HELD.last ? 9 : 2.7), ease(u)), long: mix(1, h === HELD.last ? 0.8 : 0.58, ease(u)), g: mix(h.shut[n], 1.1 - n * 0.04, ease(u)) }; };
+const hoodAt = (h, n, open) => { const u = clamp(open * 1.4 - (HOODS - 1 - n) * 0.13), last = h === HELD.last; return { z: mix(HOOD[n].mid, 0.5 - n * (last ? 7 : 1.3), ease(u)), long: mix(1, (last ? 17 : 12) / HOOD[n].long, ease(u)), g: mix(h.shut[n], last ? 1.2 - n * 0.07 : n === 3 ? 1.2 : 0.97, ease(u)) }; };
 
 // ---------- the horns ----------
 
@@ -177,7 +185,7 @@ const crescent = (k) => {
   const stops = [-4, 6, 20, 34, 48, 60];
   solid(k, stops.map((s) => Array.from({ length: 10 }, (_, j) => horned(s, j * 36 + 18))), { paint: (_, j) => (j % 2 ? 'accent' : 'patch'), ends: ['patch', 'metal'] });
   // Lapped plates to its point, greater and fewer than the ring's: one along its edge, one to each side, a seam of light in its hollow.
-  const n = 7; for (let i = n - 1; i >= 0; i--) { const s = -4 + i * 8.6, t = i / n; for (const [q, wide] of [[0, 78], [-78, 74], [78, 74]]) scute(k, horned, s, 13.5, q, wide, { tall: mix(2.6, 0.9, t), thick: mix(1.3, 0.6, t), salt: i * 3 + q, inner: i < 4 && q !== 0, plum: q === 78 || (q === -78 && i % 3 === 1) }); }
+  const n = 7; for (let i = n - 1; i >= 0; i--) { const s = -4 + i * 8.6, t = i / n; for (const [q, wide] of [[0, 78], [-78, 74], [78, 74]]) scute(k, horned, s, 13.5, q, wide, { tall: mix(2.6, 0.9, t), thick: mix(1.3, 0.6, t), salt: i * 3 + q, inner: i < 4 && q !== 0, plum: q === 78 }); }
   lit(k, horned, 180, 2, 52, 7, { up: 1.1, w: 12, share: 0.9 });
   for (const q of [-135, 135]) lit(k, horned, q, 4, 40, 8, { up: 0.5, w: 7, share: 0.6 });
   k.rod(along(56).slice(0, 3), along(HORN + 7).slice(0, 3), 1.5, { r1: 0.12, seg: 6, paint: 'metal' });
@@ -202,10 +210,11 @@ const throat = (k) => {
 const petal = (k) => {
   const half = Math.tan(Math.PI / PETALS), bulge = (x) => -8.5 * Math.sin((clamp(x, 0, DOOR) / DOOR) * 1.5) ** 1.2, wide = (x) => Math.max(0.35, (DOOR - 0.6 - x) * half), S = (d, q, up) => { const x = 25.6 - d; return [-x, q * wide(x), bulge(x) - 0.6 * (1 - q * q) * clamp(d / 12) - up]; };
   solid(k, [25.6, 17, 8.5, 0].map((x) => [-1, -0.33, 0.33, 1, 1, 0.33, -0.33, -1].map((q, j) => S(25.6 - x, q, j < 4 ? 0.2 : -1.3))), { paint: (_, j) => (j === 1 ? 'accent' : 'patch'), ends: ['patch', 'patch'] });
-  for (const [d, long, w, tall] of [[15, 10.4, 1.78, 2.2], [7.2, 10.4, 1.7, 1.9], [0.2, 9, 1.5, 1.3]]) scute(k, S, d, long, 0, w, { tall, thick: 1, inner: d > 1, salt: d, tail: d > 1 ? 0.74 : 0.12 });
+  for (const [d, long, w, tall] of [[14, 11.4, 1.8, 2.6], [5.6, 11, 1.66, 2.6], [0.2, 7, 1.3, 3.4]]) scute(k, S, d, long, 0, w, { tall, thick: 1, inner: d > 1, salt: d, tail: d > 1 ? 0.74 : 0.12 });
+  for (const e of [1, -1]) block(k, [S(2, e * 0.55, 0), S(2, e * 0.95, 0), S(13, e * 0.97, 0), S(13, e * 0.86, 0)], [S(2, e * 0.6, 1.1), S(2, e * 0.9, 1.1), S(13, e * 0.95, 1.1), S(13, e * 0.9, 1.1)], 'vein');
   for (const [d0, d1, q] of [[13, 23, 0], [15, 23, 0.55], [15, 23, -0.55]]) { const b = (d, e, up) => { const [X, Y, Z] = S(d, q, 0); return [X, Y + e * (0.3 + d * 0.045), Z + up]; }; block(k, [b(d0, -1, 1), b(d0, 1, 1), b(d1, 1, 1), b(d1, -1, 1)], [b(d0, -1, 1.8), b(d0, 1, 1.8), b(d1, 1, 1.8), b(d1, -1, 1.8)], 'vein'); }
 };
-const HEART = { ...BLOOM, body: 0xb9ad9f, vein: 0xffc070, lamp: 0xffe0a8 };
+const HEART = { ...BLOOM, body: 0xb9ad9f, vein: 0xe0a060, lamp: 0xc98f55 };
 /** The heart: a cocoon of ivory ribs round a gold light. */
 const heart = (k) => k.place([0, 0, 0], 2, () => {
   k.drum([0, 0], [[-8.4, 0.9, 0.9, 'lamp'], [-3.6, 2.5, 2.5, 'lamp'], [0, 3.3, 3.3, 'lamp'], [3.6, 2.4, 2.4, 'lamp'], [8.4, 1.1, 1.1, 'lamp']], { seg: 10, both: false });
@@ -219,9 +228,11 @@ const arms = (k) => { for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + TA
 const collar = (k) => {
   const S = (d, q, up = 0) => { const a = q * DEG; return on(d * DEG, DOOR + 7 + Math.cos(a) * (6.6 + up), 1 + Math.sin(a) * (8.4 + up)); };
   solid(k, Array.from({ length: 25 }, (_, n) => Array.from({ length: 10 }, (_, j) => S(n * 15, j * 36 + 18))), { paint: (n, j) => (hash(n, j) > 0.6 ? 'accent' : 'patch'), ends: [null, null] });
-  for (let i = 0; i < 12; i++) { scute(k, S, i * 30, 37, -62, 74, { tall: 2.8, thick: 1.2, salt: i, inner: i % 2 === 0 }); scute(k, S, i * 30 + 12, 36, 14, 60, { tall: 2.6, thick: 1.2, salt: i + 20 }); scute(k, S, i * 30 + 8, 34, 92, 60, { tall: 2, salt: i + 40 }); }
-  for (let i = 0; i < 18; i++) scute(k, S, i * 20 + 4, 25, -134, 46, { tall: 1.6, salt: i + 60 });
-  for (let i = 0; i < 6; i++) lit(k, S, -106, i * 60 + 6, i * 60 + 50, 8, { up: 1.2, w: 4, share: 0.9 });
+  // Six great shells, one behind each blade, the lesser between them; plum ones round the outside; small ones to the hole.
+  for (let i = 0; i < 6; i++) { scute(k, S, i * 60, 46, -58, 84, { tall: 4.6, thick: 1.6, salt: i, inner: true }); scute(k, S, i * 60 + 34, 34, -58, 62, { tall: 2.2, thick: 1.1, salt: i + 9, plum: true }); }
+  for (let i = 0; i < 12; i++) { scute(k, S, i * 30 + 12, 36, 14, 56, { tall: 2.6, thick: 1.2, salt: i + 20, plum: i % 2 === 0 }); scute(k, S, i * 30 + 8, 34, 92, 56, { tall: 2, salt: i + 40 }); }
+  for (let i = 0; i < 18; i++) scute(k, S, i * 20 + 4, 25, -136, 40, { tall: 1.5, salt: i + 60, plum: i % 3 === 1 });
+  for (let i = 0; i < 6; i++) lit(k, S, -111, i * 60 + 4, i * 60 + 54, 8, { up: 1.4, w: 5, share: 0.95 });
 };
 
 // ---------- the whole ----------
@@ -240,7 +251,7 @@ export function stands(i, { apart = 0, roll = 0, spin = 0, lost = 0, loose = {} 
   const at = V.set(Math.cos(a) * go, Math.sin(a) * go, lost * 40 * (hash(i, 8) - 0.5)).applyQuaternion(tilt).toArray();
   return { at, turn: tilt.multiply(new THREE.Quaternion().setFromAxisAngle(Z, a)).multiply(new THREE.Quaternion().setFromAxisAngle(LEANS, lost * (hash(i, 5) - 0.5) * 2)) };
 }
-const petals = () => Object.fromEntries(Array.from({ length: PETALS }, (_, j) => { const a = (j / PETALS) * TAU; return [`petal${j}`, { draw: petal, on: 'body', at: on(a, DOOR, -1.5), stood: [0, 0, a] }]; }));
+const petals = () => Object.fromEntries(Array.from({ length: PETALS }, (_, j) => { const a = (j / PETALS) * TAU; return [`petal${j}`, { draw: petal, ...(j % 2 && { paints: { ...BLOOM, body: 0x6a4568, mark: 0x5e3b5e } }), on: 'body', at: on(a, DOOR, -1.5), stood: [0, 0, a] }]; }));
 /** What arc `i` is made of, by name, its middle `r0` out from where it is drawn. */
 const arcPieces = (i, r0 = 0, n = i) => {
   const about = (draw) => (r0 ? (k) => k.turned(([x, y, z]) => [x - r0, y, z], () => draw(k)) : draw), root = ({ d, r, z }) => { const [x, y, c] = on(d * DEG, r, z); return [x - r0, y, c]; }, held = HELD[HOLDS[i]];

@@ -36,7 +36,7 @@ export function warship(k, name, { s = 1, root = 0, buried = 90 } = {}) {
     const m = [0, 1, 2].map((i) => (a[i] + b[i] + c[i]) / 3); // nor what lies deep in it, under its plates
     if ((name !== 'bastion' || Math.abs(m[2]) > 9) && Math.hypot(m[0], m[1]) < side(m[2], Math.atan2(m[1], m[0])) - 2.4) return true;
     const n = cross(sub(b, a), sub(c, a)), area = Math.hypot(...n) / 2;
-    return area < (m[1] < -1 && n[1] < 0 ? 0.6 : 0.11);
+    return area < (m[1] < -1 && n[1] < 0 ? 0.7 : 0.13);
   }, () => k.turned(there, () => k.coarser(0.5, () => run(hull(dead(k, 0.26))))));
   for (const g of mains) {
     if (g.up[1] < 0 || g.at[2] > buried - 4) continue;
