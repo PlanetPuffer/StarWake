@@ -7,12 +7,13 @@ import { Vector3 } from 'three';
 import { BASE_SHIP_PAINT } from '../src/gen/palettes.js';
 import { messageFor } from '../src/ui/messages.js';
 import { BEND, HOME_LINE, UP, berthOf, onWay, wayIn, wayOut } from '../src/gen/baseberths.js';
-import { APRONS, HALLS, LEVEL, STRIP, STRIP_END, TAXI_SOUTH, bare, pavedAt } from '../src/gen/baseplan.js';
+import { APRONS, HALLS, LEVEL, SPOTS, STRIP, STRIP_END, TAXI_SOUTH, bare, pavedAt } from '../src/gen/baseplan.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
-import { BEACON_SHIPS, MEDICAL, SCHOOL, newBase } from '../src/sim/base.js';
+import { BEACON_SHIPS, MEDICAL, SCHOOL, ZONES, baseAct, breakAt, newBase } from '../src/sim/base.js';
 import { guardOf } from '../src/sim/baseattack.js';
 import { BASE_SHIP_FIRE, KEEPS, PRESS_SHY, SHIP_ON_FORCE, UP_MOST } from '../src/sim/baseships.js';
+import { mergeProgress } from '../src/sim/progress.js';
 import { pickQuarry } from '../src/sim/ai.js';
 import { MAX_WING, WING_GUN } from '../src/sim/wing.js';
 import { createRun, foldLeg } from '../src/sim/run.js';
@@ -392,9 +393,12 @@ test('its nose leads, no bend is tighter than it can take, it never jerks, and i
 
 test('nothing that can stand there is in its way, whatever has been built, nor another that stands at its place', () => {
   const p = new Vector3(), v = new Vector3(), cell = (x, z) => (Math.floor(x) + 1024) * 2048 + Math.floor(z) + 1024;
-  for (const name of ['full', 'broken', 'yard3']) {
+  const { full } = BASE_STATES, by = full.spots.s1, strip = SPOTS.filter((spot) => spot.zone === 'strip').map(({ id }) => id);
+  const every = Object.fromEntries(ZONES.strip.map((id) => [`${id} by the strip`, { ...full, spots: { ...full.spots, ...Object.fromEntries(strip.map((at) => [at, { ...by, id, level: 3 }])) } }])); // (whatever the store has may stand there)
+  for (const [name, state] of Object.entries({ full, broken: BASE_STATES.broken, yard3: BASE_STATES.yard3, ...every })) {
     const taken = new Set(); // every square something stands in as high as a ship is there, over its paving
-    for (const [piece, part] of Object.entries(piecesOf(BASE_STATES[name]))) {
+    for (const [piece, part] of Object.entries(piecesOf(state))) {
+      if (Object.hasOwn(every, name) && piece !== 'outside') continue; // (the rest is as in `full`)
       const site = drawPiece(piece, part, bare);
       for (const { pos } of [site.s, site.vines, site.glow]) for (let i = 0; i < pos.length; i += 9) {
         const [a, b, c] = [0, 3, 6].map((k) => [pos[i + k], pos[i + k + 1], pos[i + k + 2]]);
@@ -403,7 +407,7 @@ test('nothing that can stand there is in its way, whatever has been built, nor a
         for (let j = 0; j <= n; j++) for (let k = 0; j + k <= n; k++) { const [x, y, z] = a.map((q, d) => q + ((b[d] - q) * j + (c[d] - q) * k) / n), up = y - pavedAt(z); if (up > 0.6 && up < 3) taken.add(cell(x, z)); }
       }
     }
-    assert.ok(taken.size > 1000);
+    assert.ok(taken.size > (Object.hasOwn(every, name) ? 50 : 1000), `${name}: ${taken.size}`);
     for (const way of WAYS) for (let t = 0; t < (way.rolls[1]); t += 0.06) {
       const yaw = onWay(way.keys, t, p, v), s = Math.sin(yaw), c = Math.cos(yaw);
       for (let i = 0; i < 16; i++) if (i !== way.i) { const [x, , z] = berthOf(i).at; assert.ok(Math.hypot(p.x - x, p.z - z) > 7.9, `${named(way)}: ${Math.hypot(p.x - x, p.z - z).toFixed(1)} from ship ${i}`); }
@@ -447,10 +451,10 @@ test('in the fight it goes just so: it leans a little on its gear as it brakes a
 });
 
 test('one of the halls that comes home is nobody\'s mark while it is in the rock, and is seen again in its hall', () => {
-  const base = owned(9);
-  for (const s of base.ships.slice(0, 8)) s.broken = true;
-  const sim = baseSim({ base, quiet: true });
-  till(sim, 1);
+  const sim = baseSim({ base: owned(9), quiet: true });
+  till(sim, 8);
+  for (const w of free(sim)) kill(w);
+  till(sim, 1); // the ninth on duty, whose place is the first of the halls
   const [w] = upNow(sim), foe = { role: 'gunboat', side: 'hegemony', alive: true, ai: {}, flight: { position: new Vector3() } };
   sim.player.flight.position.set(0, 3000, 0);
   w.dmg.hull = 0.3 * w.dmg.hullMax;
@@ -463,4 +467,16 @@ test('one of the halls that comes home is nobody\'s mark while it is in the rock
     if (inRock) under++; else if (under) after++;
   });
   assert.ok(under > 30 && after > 30, `${under} steps in the rock, ${after} in its hall`);
+});
+
+test('ships bought through the store go out from a pad or a hall of their own, by their place on duty and not in the line', () => {
+  let p = { ...mergeProgress(null, 7), credits: 1e9, base: { ...newBase(), lots: { l5: { id: 'hangar', level: 3 } } } };
+  for (let i = 0; i < 20; i++) p = baseAct(p, { do: 'buy', at: 'ship', id: ['wayfarer', 'gunship'][i % 2] }).progress;
+  assert.equal(p.base.ships.length, 20);
+  for (const i of [0, 5, 9]) p = { ...p, base: breakAt(p.base, `ship${i}`) }; // so the seventeenth to the nineteenth step up, and have the places on duty after the rest
+  const sim = baseSim({ base: p.base, quiet: true }), from = new Map(), up = new Set();
+  fly(sim, 200, () => { for (const w of upNow(sim)) { if (!up.has(w)) { up.add(w); from.set((w.look - 7001) / 13, w.flight.position.clone()); } if (!w.taxi) kill(w); } });
+  const duty = Array.from({ length: 19 }, (_, i) => i).filter((i) => ![0, 5, 9].includes(i));
+  assert.deepEqual([...from.keys()], duty, 'the sixteen on duty, in turn');
+  duty.forEach((i, n) => assert.ok(from.get(i).distanceTo(new Vector3(...berthOf(n).at)) < 1, `ship ${i} sets out from place ${n}`));
 });

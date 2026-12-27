@@ -121,6 +121,14 @@ test('the strip runs from the yard out over the drop', () => {
   assert.ok(land.heightAt(B.STRIP_END + 120, B.STRIP.z) < 90);
 });
 
+test('no place for a gun or a building lies on the strip, its aprons and their slopes, or before the halls, nor may anything drive there', () => {
+  const paved = (x, z, by) => B.onApron(x, z, by) || (x < B.STRIP_END && B.offStrip(x, z) < B.STRIP.half + 4 + by) || (z > B.HALLS.mouth - by && z < B.STRIP.z && x > B.HALLS.lane - 6 - by && x < B.HALLS.from + B.HALLS.apart * B.HALLS.many + by);
+  for (const s of B.SPOTS) assert.ok(!paved(s.x, s.z, s.r), `${s.id} stands on the paving`);
+  for (const l of B.LOTS) assert.ok(!paved(l.x, l.z, Math.hypot(...B.LOT_HALF)), `${l.id} stands on the paving`);
+  for (const [x, z] of B.PADS) for (let q = B.STRIP.z; q < B.TAXI_SOUTH; q += 2) assert.ok(!B.drivable(x, q, 0), `something may drive over the way from the pad at ${x}`);
+  for (const { from, to } of B.APRONS) for (let x = from + 1; x < to; x += 2) assert.ok(!B.drivable(x, B.TAXI_BACK, 0) && B.drivable(x, B.TAXI_SOUTH + 8, 5), `${x}: shut on the way behind the pads, open to a rig behind that`);
+});
+
 test('the fixed plan is a surface like any other, and is never drawn as one', () => {
   const t = createTerrain(B.BASE_PLAN);
   assert.equal(t.heightAt(900, -300), B.BASE_PLAN.land(900, -300));

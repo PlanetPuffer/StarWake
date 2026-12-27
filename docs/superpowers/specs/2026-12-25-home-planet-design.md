@@ -1482,7 +1482,7 @@ The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base doe
 - **Field gun:** `groundRise` looks along the ground twice a second and the shot leaves up over it (`projectiles.js` has a `fall`); where the ground is clear it flies as it did. By the strip it now hits
   13 of 13 of what it takes (2 before), outside 37 of 37, inside 45 of 47, on the wall 43 of 44.
 - **Rocket carrier:** `straight`; it hits all it takes, from every spot, and leaves a quarter to a third of what is in its reach to others.
-- **What drives round the pads** *(Ruling, not the design's)*: each ship on a pad is shut to it by 7, not each pad by 14. The pads as wholes shut the one way along the strip: a rig at s1 then reached nothing at all.
+- **What drives by the strip** *(Ruling)* keeps off the aprons whole, pads, slopes and the ways ships roll on, and goes round behind them (see base-taxi). As long as pads stood one behind the other that shut the only way along the strip, and each ship's own place alone was shut.
 - **Misses left**, named in `tests/baseguns.test.js`: a field gun at i3 and i6 at the tower's west foot (its shot grazes the tower), at w3 at the stop right under it, a beam tower at s1 at the west ground (a
   beam is straight). A smoke gun outside and point defence in its new places against real shelling are still not tried.
 - **On today's screen:** with nothing picked the panel is the store and what is sold into it; a spot lists `In store`, then `For sale`; `Take down` (T), `Sell` (S), `Place`; the ships in three parts, each
@@ -1529,6 +1529,15 @@ The owner on the film of PR 9, 27 December: "For the ships we by at the strip vi
 - **The base is as strong as before:** everything built, nobody firing, 20.3 of 24 at sector 8 and 20.0 at 12 (20.3 and 19.3 before; 96 fights each, seeds 501 to 596; as many differ by some 0.9 by chance).
   An average pilot does 46% of it himself at 8 and 36% at 12 (43 and 39 before; 48 fights each, seeds 501 to 548; 41 over the two together, his floor 40). No number of a gun or a ship was changed for it.
 - The crew's two landing plates (the traffic's `crew` and `hands`) lie behind the east apron now.
+
+### The store and the rolling ships together (base-store, after base-taxi)
+
+- **A ship's pad or hall goes by its place on duty**, the burnt ones on what is left: twenty bought, sixteen have one, and one that steps up from the reserve sets out from its own.
+- **No place of the store lies on the strip, an apron, its slope or before the halls**, and none of the eleven things that may stand by the strip reaches into a ship's way, sixteen ships out and home.
+- **No gun fires through ships as they roll.** Every gun from every spot at every place it was tried on (§12a's, on the ground and over the landing grounds): what passes over their ways passes at least
+  4.4 over the paving, a ship being under 3 tall; the lowest is a field gun at s2 (`tests/baseguns.test.js` holds 3.5). *Not looked at:* a flier low over the strip itself.
+- **`simtrace`'s attacks on Cairn** are asked of a navy's three together, not each, whether a wall falls and guns follow a hit: in one fight that is chance. The three had all four at every start of the pilot's tried
+  (ten, 50 to 140 s), so the fixture has its first numbers again (100 s, the walls worn to a quarter).
 
 
 ### Day and night

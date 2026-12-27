@@ -6,11 +6,12 @@ import { Vector3 } from 'three';
 import { DT, controls } from './simkit.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 import { DEFENCES, SPOT_AT, ZONES } from '../src/sim/base.js';
-import { ON_PADS, berthOf } from '../src/gen/baseberths.js';
-import { BASTION, DOME_REACH, LANDINGS, LEVEL, SPOTS, WAYS, offWall } from '../src/gen/baseplan.js';
+import { onWay, wayIn, wayOut } from '../src/gen/baseberths.js';
+import { APRONS, BASTION, DOME_REACH, HALLS, LANDINGS, LEVEL, SPOTS, TAXI_SOUTH, WAYS, offWall, pavedAt } from '../src/gen/baseplan.js';
 import { BASE_REPAIR, REPAIR } from '../src/sim/groundcrew.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { BASE_FIRE, FLAK_GROUND, GUNS, LAY_MOST, LEVEL_FIRE, LEVEL_HULL, SIEGE, SPOTTED_FIRE, foeOf as pickFoe } from '../src/sim/baseguns.js';
+import { gunPoint } from '../src/sim/pivots.js';
 import { SPOTTED_FOR } from '../src/sim/spotted.js';
 
 /** The spot these tests stand a defence of `id` on, clear of where they put the rest. */
@@ -484,7 +485,23 @@ const STOPS = [...WAYS.map((w) => [`way ${w.section}`, ...w.points[w.breach - 1]
 const OVER = LANDINGS.map((l) => [`over ${l.id}`, l.x, l.z]);
 /** A field gun's shot meets the tower's side where the straight line to its foe just passes it; from the third bastion its barrel does not come down so far; and a beam is straight, over whatever ground. */
 const MISSES = ['fieldgun i3 foot west', 'fieldgun i6 foot west', 'fieldgun w3 way 2', 'beamtower s1 west'];
-/** Gun `id` alone at spot `at`: whom of those it takes, and whether it hurt them within 14 s. */
+/** Every square of the paving some ship of the base's is over as it stands or rolls. */
+const ROLLED = new Set(), square = (x, z) => Math.floor(x + 1000) * 4000 + Math.floor(z + 1000);
+for (let i = 0; i < 16; i++) for (const { keys } of [wayOut(i), wayIn(i)]) for (let t = 0, p = new Vector3(), v = new Vector3(); t < keys.at(-1).t; t += 0.05) {
+  onWay(keys, t, p, v);
+  if (p.z > HALLS.hidden && p.y - pavedAt(p.z) < 3) for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) if (a * a + b * b < 17) ROLLED.add(square(p.x + a, p.z + b));
+}
+const ROLLS = 3.5; // over its paving: the top of a ship that stands or rolls there, and room
+const _shot = new Vector3(), _muzzle = new Vector3();
+/** How low over that paving what `gun` has in the air passes, its beam to `foe` with it; Infinity off it. */
+function lowest(sim, gun, foe) {
+  let low = Infinity;
+  const at = ({ x, y, z }) => { if (ROLLED.has(square(x, z))) low = Math.min(low, y - pavedAt(z)); };
+  for (const pool of [sim.projectiles, sim.ordnance]) pool.forEachActive((b) => { for (let k = 0; k < 6; k++) at(_shot.copy(b.vel).multiplyScalar((-DT * k) / 6).add(b.pos)); });
+  if (gun.role === 'beamtower') for (let k = 0; k < 250; k++) at(_shot.copy(gunPoint(gun, 0, _muzzle)).lerp(foe.flight.position, k / 250));
+  return low;
+}
+/** Gun `id` alone at spot `at`: whom of those it takes, whether it hurt them within 14 s, and how `low` over the ways of the base's own ships it fired. */
 function reachOf(id, at) {
   const sim = baseSim({ quiet: true, base: baseWith({ [at]: id }, { free: false, wall: 3 }) }), gun = gunAt(sim, at), g = GUNS[id], you = { ship: sim.player, at: new Vector3(0, 900, 0) }, out = [];
   for (const [list, air] of [[STOPS, false], [OVER, true]]) for (const [name, x, z] of air ? (g.air ? list : []) : g.ground ? list : []) {
@@ -493,8 +510,9 @@ function reachOf(id, at) {
       gun.ai.quarry = null;
       run(sim, [foe, you], 1.2);
       const took = gun.ai.quarry === foe.ship;
-      for (let t = 0; took && t < 14 && foe.ship.dmg.hull === 1e6; t += 0.2) run(sim, [foe, you], 0.2);
-      out.push({ name: `${id} ${at} ${name}`, took, hit: foe.ship.dmg.hull < 1e6 });
+      let low = Infinity;
+      for (let t = 0; took && t < 14 && foe.ship.dmg.hull === 1e6; t += 0.2) run(sim, [foe, you], 0.2, () => { low = Math.min(low, lowest(sim, gun, foe.ship)); });
+      out.push({ name: `${id} ${at} ${name}`, took, low, hit: foe.ship.dmg.hull < 1e6 });
     }
     foe.ship.alive = false;
     run(sim, [you], 1.5);
@@ -502,18 +520,19 @@ function reachOf(id, at) {
   return out;
 }
 
-test('every gun, from every spot it may stand on, hits whom it takes: over the ground between, and never at the tower', () => {
-  const missed = [], idle = [];
+test('every gun, from every spot it may stand on, hits whom it takes: over the ground between, never at the tower, and over the ships that roll below', () => {
+  const missed = [], idle = [], through = [];
   for (const id of Object.keys(GUNS)) for (const { id: at, zone } of SPOTS.filter((s) => ZONES[s.zone].includes(id))) {
     const all = reachOf(id, at), took = all.filter((r) => r.took);
     missed.push(...took.filter((r) => !r.hit).map((r) => r.name));
+    through.push(...all.filter((r) => r.low < ROLLS).map((r) => `${r.name} ${r.low.toFixed(1)}`));
     if (all.length > 0 && took.length === 0) idle.push(`${id} ${at}`);
     if (['fieldgun', 'rocketcarrier'].includes(id) && zone === 'strip') assert.ok(took.length > 0, `${id} ${at} takes some of ${all.length}`);
   }
-  assert.deepEqual([missed, idle], [MISSES, []]);
+  assert.deepEqual([missed, idle, through], [MISSES, [], []]);
 });
 
-test('nothing of yours drives through the ships on their pads, and a rig still gets by between them', () => {
+test('nothing of yours drives over the aprons, where ships stand and roll, and a rig still gets by behind them', () => {
   for (const [id, at] of [['repairrig', 's1'], ['repairrig', 's2'], ['rocketcarrier', 's1'], ['rocketcarrier', 's2']]) {
     const sim = baseSim({ quiet: true, base: baseWith({ [at]: id, s4: 'fieldgun', s3: id === 'repairrig' ? 'fieldgun' : 'flak' }, { free: false }) }), gun = gunAt(sim, at), hurt = gunAt(sim, 's3');
     if (id === 'repairrig') hurt.dmg.hull = hurt.dmg.hullMax * 0.5;
@@ -522,10 +541,10 @@ test('nothing of yours drives through the ships on their pads, and a rig still g
     run(sim, [foe, { ship: sim.player, at: new Vector3(0, 900, 0) }], 40, () => {
       const { x, z } = gun.flight.position;
       went = Math.max(went, gun.flight.position.distanceTo(from));
-      for (let i = 0; i < ON_PADS; i++) { const [px, , pz] = berthOf(i).at; near = Math.min(near, Math.hypot(x - px, z - pz)); }
+near = Math.min(near, ...APRONS.map(({ from, to }) => Math.hypot(Math.max(0, from - x, x - to), Math.max(0, z - TAXI_SOUTH))));
     });
     assert.ok(went > 8, `the ${id} at ${at} drives: ${went}`);
-    assert.ok(near > 11, `the ${id} at ${at} comes within ${near} of a ship`);
+    assert.ok(near > 5, `the ${id} at ${at} comes within ${near} of an apron`);
     if (id === 'repairrig') assert.ok(hurt.dmg.hull > hurt.dmg.hullMax * 0.6, `from ${at} it mends the gun at s3`);
   }
 });
