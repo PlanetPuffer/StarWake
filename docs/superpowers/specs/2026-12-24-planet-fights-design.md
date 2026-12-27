@@ -842,7 +842,7 @@ How it goes (`tests/tools/diverfight.mjs`; share won, the middle win's lowest sh
 | Good, Ironclad | 89%, 43%, 58 s | 85%, 40%, 62 s | 73%, 37%, 67 s | 96, 92, 89% |
 | Good, Wayfarer, its vents alone |  | 96%, 42%, 77 s |  |  |
 
-384 fights a sector for the Wayfarer and the average Mattock at 8, 192 else, none of them part of the tuning; "before", share won in the same fights,
+384 fights a sector for the Wayfarer and the average Mattock at 8, 192 else, none of them part of the tuning; "before", share won in the same fights (of those who never dodge, in 96 others),
 is without the early dive, its missiles at 11, small guns at 5 and shells at 15.
 
 - **The good pilot loses 2 to 5 fights in a hundred, not the 5 to 10 asked for.** What would take more of them takes it from the heavy ships first: they are hit by every missile of the
