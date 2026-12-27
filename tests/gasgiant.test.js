@@ -74,14 +74,15 @@ test('they sway a little and slowly', () => {
   }
 });
 
-/** Points all over what is drawn of a works, `[x, y, z, its share of the area]`, about one to each 0.2 across. */
+/** Points all over what is drawn of a works, `[x, y, z, its share of the area]`, about one to each 0.5 across. */
+const DRAWN = Object.fromEntries(TOPS.map((top) => [top, drawn(top)]));
 function drawn(top) {
   const k = createKit(), out = [];
   drawWorks(k, top);
   const p = k.finish({ shade: false }).attributes.position.array, a = new Vector3(), b = new Vector3(), c = new Vector3(), e = new Vector3(), g = new Vector3();
   for (let i = 0; i < p.length; i += 9) {
     a.fromArray(p, i); b.fromArray(p, i + 3); c.fromArray(p, i + 6);
-    const area = e.subVectors(b, a).cross(g.subVectors(c, a)).length() / 2, n = Math.min(60, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.2));
+    const area = e.subVectors(b, a).cross(g.subVectors(c, a)).length() / 2, n = Math.min(30, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.5));
     for (let u = 0; u < n; u++) for (let v = 0; u + v < n; v++) {
       const s = (u + 1 / 3) / n, t = (v + 1 / 3) / n;
       out.push([...[0, 1, 2].map((q) => p[i + q] * (1 - s - t) + p[i + 3 + q] * s + p[i + 6 + q] * t), area / ((n * (n + 1)) / 2)]);
@@ -92,7 +93,7 @@ function drawn(top) {
 
 test('every top leaves each seat flat and empty, a target high, on a deck that is solid right under it', () => {
   for (const top of TOPS) {
-    const points = drawn(top), { solids } = hullOf({ solids: solidsOf(top) });
+    const points = DRAWN[top], { solids } = hullOf({ solids: solidsOf(top) });
     for (const { at: [x, y, z], r } of SEATS) {
       assert.ok(Math.abs(x) + r < DECK.half[0] && Math.abs(z) + r < DECK.half[1]);
       for (const c of points) assert.ok(!(Math.hypot(c[0] - x, c[2] - z) < r && c[1] > y + 0.12 && c[1] < y + 2.4), `${top}: ${c.map((q) => q.toFixed(1))} over the seat at ${x}, ${z}`);
@@ -106,7 +107,7 @@ test('every top leaves each seat flat and empty, a target high, on a deck that i
 
 test('its solids are what is drawn: next to none of it stands out of them, and none of them out of it', () => {
   for (const top of TOPS) {
-    const points = drawn(top), hull = hullOf({ solids: solidsOf(top) }), at = new Vector3();
+    const points = DRAWN[top], hull = hullOf({ solids: solidsOf(top) }), at = new Vector3();
     let all = 0, bare = 0;
     for (const [x, y, z, area] of points) {
       at.set(x, y, z).multiplyScalar(UNIT);

@@ -1317,7 +1317,7 @@ function backToChoices() {
 function visitBase() {
   releaseControls();
   routeScreen.hide();
-  visit ??= { left: sim };
+  visit ??= { left: behind() };
   jumpOff('visit', makeVisit(), comeIn);
 }
 
@@ -1596,7 +1596,7 @@ function debugGasGiant() {
 /** Debug: this sector's surface with a great walker on it, whatever its lot; with one there already, the next shape. A ground that has no beat for it gives way to a desert, then to ice. */
 function debugWalker() {
   if (!sim.player.alive) return;
-  const ids = Object.keys(WALKERS), walker = ids[(ids.indexOf(sim.walker?.id) + 1) % ids.length], here = sim.terrain?.plan.biome ?? 'rocky';
+  const ids = Object.keys(WALKERS), walker = ids[(ids.indexOf(sim.walker?.id) + 1) % ids.length], here = behind().terrain?.plan.biome ?? 'rocky';
   run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   for (const biome of [here, 'desert', 'ice']) {
     buildSector({ biome, walker });
