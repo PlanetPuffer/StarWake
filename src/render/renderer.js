@@ -1,5 +1,5 @@
 // WebGL renderer, scene and camera. Quality 'high' draws through highframe.js (bloom, at up to 2x); 'low' drops bloom
-// and renders at 1x (lowframe.js).
+// and renders at 1x, or a little more where fewer frames pay for it (lowframe.js; see gfx.setSpare).
 import { addLightOnly } from './addedlight.js';
 import * as THREE from 'three';
 import { createBakes } from './cubebake.js';
@@ -13,8 +13,12 @@ export const VIEW_NEAR = 0.5;
 
 const WARM = 32; // pixels a side of what a warming draw fills (see gfx.warm)
 
-export function computePixelRatio(dpr, quality) {
-  return quality === 'low' ? 1 : Math.min(dpr, 2);
+/** The most pixels to a point Low draws where it has frames to spare. */
+export const SPARE_RATIO = 1.4;
+
+/** The pixels drawn to a point of the window on a display of `dpr`; `spare`: see gfx.setSpare. */
+export function computePixelRatio(dpr, quality, spare = false) {
+  return quality === 'low' ? (spare ? Math.max(1, Math.min(dpr, SPARE_RATIO)) : 1) : Math.min(dpr, 2);
 }
 
 export function createRenderer(canvas, { quality = 'high' } = {}) {
@@ -45,6 +49,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
   const readiness = createReadiness(renderer.getContext(), () => renderer.info.programs);
   let sized = false; // set once a resize has applied a real window size
   let renders = 0;
+  let spare = false; // see setSpare
   let gpuTimer = null; // only while the frame probe is on
   const gfx = {
     renderer, camera, quality,
@@ -111,14 +116,21 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       gfx.resize();
       gfx.compile(); // the other quality draws into another target, which needs its own programs
     },
+    /** Whether Low draws fewer frames here than High would (see platform/loop.js COOL_RATE): what that saves pays for a sharper picture. */
+    setSpare(is) {
+      if (is === spare) return;
+      spare = is;
+      if (gfx.quality === 'low') gfx.resize();
+    },
     resize() {
       const w = window.innerWidth, h = window.innerHeight;
       // A window without a size yet (a page booted in the background) would make the aspect NaN, and
       // everything projected through the camera with it; keep the last real size until a resize brings one.
       if (w === 0 || h === 0) return;
-      const ratio = computePixelRatio(window.devicePixelRatio || 1, gfx.quality);
+      const dpr = window.devicePixelRatio || 1, ratio = computePixelRatio(dpr, gfx.quality, spare);
       renderer.setPixelRatio(ratio);
       renderer.setSize(w, h, false);
+      frames.low.sharpen(ratio > 1 && ratio < dpr);
       for (const frame of Object.values(frames)) frame.setSize(renderer.domElement.width, renderer.domElement.height); // one not drawn yet takes no memory
       camera.aspect = w / h;
       camera.updateProjectionMatrix();

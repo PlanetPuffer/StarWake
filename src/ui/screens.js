@@ -173,9 +173,9 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
       if (root.contains(document.activeElement)) document.activeElement.blur();
     },
     setQuality(q) {
-      quality.textContent = `Quality: ${q === 'low' ? 'Low' : 'High'}`;
+      quality.textContent = `Quality: ${q === 'low' ? 'Low, runs cool' : 'High'}`;
     },
-    /** The frame rate setting (see platform/loop.js frameRateOf). */
+    /** The frame rate: 'display', or the frames a second it comes to. */
     setFrameRate(r) {
       frameRate.textContent = `Frame rate: ${r === 'display' ? 'Display' : r}`;
     },
