@@ -600,6 +600,7 @@ export function messageFor(ev, sim) {
     case 'decoysOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW DECOYS') } : null;
     case 'flaresOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW FLARES') } : null;
     case 'dronesMended': return ev.first ? { news: news('good', `OUR DRONES MENDED A ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
+    case 'rivalHeals': return { news: news('plain', 'THEIR CREWS MEND DAMAGED PARTS') };
     case 'salvaged': return ev.first ? { news: news('money', `OUR TUG BROUGHT IN A WRECK · +${ev.credits} CREDITS`) } : { kit: pickupNote({ kind: 'credits', credits: ev.credits }) }; // then as a chip is
     case 'repairDone': return { news: news('good', ev.kind === 'hull' ? 'OUR HULL IS PATCHED' : `OUR ${repairName(ev).toUpperCase()} REPAIRED`) };
     case 'repairLost': return { news: news('bad', `REPAIR LOST · OUR ${repairName(ev).toUpperCase()}${creditsBack(ev.amount)}`) };
