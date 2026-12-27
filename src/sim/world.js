@@ -5894,7 +5894,7 @@ export function createSim({
       const was = layersOf(keeper), ringed = shielded(ship);
       hurt(keeper, amount, null, fromDir, by, kind, source);
       const worn = layersOf(keeper) < was;
-      if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: ringed && worn, effect: worn ? null : 'weak' });
+      if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: ringed && worn, effect: worn ? null : 'weak', cls: ship.class });
       return;
     }
     if (ship.role === 'clamp') amount *= clampTakes(ship);
