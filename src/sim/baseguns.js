@@ -24,7 +24,7 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
  * holds alone, about half the time without its ships (the owner's rule: the design's §4, tests/basebandsweak.test.js and basebandsships.test.js); and SPOTTED_FIRE for a while after you hit it: they lay on what you shoot (spotted.js). A flier takes it whole.
  */
 export const BASE_FIRE = 0.0192;
-export const SPOTTED_FIRE = 0.345;
+export const SPOTTED_FIRE = 0.3;
 /** One you have hit counts as this much of its distance to a gun that picks a foe: they turn to it. */
 const SPOTTED_NEAR = 0.25;
 /** …as long as fewer than this many others are on it: the rest of a great base's guns stay on whatever is nearest to them (it, too, once it is that), and leave you more of your part. */
