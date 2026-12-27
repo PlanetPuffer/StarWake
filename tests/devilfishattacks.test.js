@@ -133,3 +133,36 @@ test('only its great move and its hold are said in the centre; the rest in the c
   assert.ok(say('held').centre);
   assert.ok(Object.keys(WAYS_OUT).every((what) => RAY[what]));
 });
+
+test('its great move opens the second stage whatever it was getting into place for as that began', () => {
+  const setting = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const { sim, boss } = ray({ stage: 1, seed }), order = [];
+    boss.ai.wrapped = false;
+    let last = null;
+    const fly = (seconds, done) => { for (let t = 0; t < seconds && !done?.(); t += DT) { sim.step(DT, controls(sim, { throttle: 0.5 })); const { act } = boss.ai; if (boss.phase === 2 && act && act !== last && act.mode !== 'set') { order.push(act.what); last = act; } } };
+    fly(4 + 3 * seed);
+    fly(30, () => boss.ai.act?.mode === 'set');
+    setting.add(boss.ai.act.what);
+    boss.phase = 2;
+    fly(45, () => order.includes('wrap'));
+    assert.ok(order.includes('wrap') && order.length <= 4, `seed ${seed}: ${order.join(', ')}`);
+  }
+  assert.ok(setting.size >= 2, [...setting].join());
+});
+
+test('a part shot off as it warns, or as it does it, ends what needs it: that is worth your fire', () => {
+  for (const [what, gone] of [['lance', ['tail']], ['whip', ['tail']], ['shears', ['horn right', 'horn left']], ['horns', ['horn right', 'horn left']], ['noose', ['wing right', 'wing left']]]) for (const when of ['tell', 'do']) {
+    const kit = ray({ stage: 3 });
+    let cut = null;
+    const { events } = attacked(kit, what, { throttle: 0.4, watch({ boss, act, t }) { if (cut === null && act.mode === when && act.t > 0.2) { without(boss, gone); cut = t; } } });
+    assert.ok(cut !== null, `${what}: it came to its ${when}`);
+    assert.deepEqual(events.filter((e) => e.t > cut + 0.05 && ['gun', 'beam', 'cut', 'snap', 'closed', 'tight', 'hit'].includes(e.what)).map((e) => e.what), [], `${what}, its ${gone.join(' and ')} gone in its ${when}`);
+    assert.equal(kit.boss.ai.noose, null);
+  }
+  const { boss, sim } = ray({ stage: 3 });
+  boss.ai.next = 'whip'; // put off for a short one
+  without(boss, ['tail']);
+  boss.ai.rest = 0;
+  for (let t = 0; t < 10; t += DT) { sim.step(DT, controls(sim)); assert.notEqual(boss.ai.act?.what, 'whip'); }
+});

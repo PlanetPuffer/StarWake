@@ -31,6 +31,15 @@ test('every attack has a warning of its own, over as the attack begins, loud eno
   assert.equal(new Set(signs).size, signs.length);
 });
 
+test("the ripple's notes leave out the gun that is dark, whichever it is; a torn wing has but three", () => {
+  const notes = (dark) => { const at = []; SOUNDS.rayLights.play({ tone: (type, f) => { if (type === 'triangle') at.push(Math.round(7 * Math.log2(f / 392))); } }, 0, null, 0.9, dark); return at; };
+  assert.deepEqual([2, 3, 4, -1].map(notes), [[0, 1, 3, 4, 5, 6], [0, 1, 2, 4, 5, 6], [0, 1, 2, 3, 5, 6], [0, 1, 2]]);
+  for (let seed = 1; seed <= 4; seed++) {
+    const { events, act } = attacked(ray({ seed }), 'ripple');
+    assert.equal(events.find((e) => e.what === 'ripple').dark, act.dark[0]);
+  }
+});
+
 test('all it does is heard, but its letting go and its hits, which your ship tells', () => {
   const heard = new Set(), dumb = new Set();
   for (const what of Object.keys(RAY)) for (const seed of [1, 2, 3]) { // (it holds what it catches less than half the time)

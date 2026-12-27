@@ -14,6 +14,7 @@ import { messageFor } from '../src/ui/messages.js';
 import { bossFight } from './benchkit.js';
 import { pilot } from './bosskit.js';
 import { bossSim, flyBoss } from './bossquarrykit.js';
+import { RAY } from '../src/sim/devilfishattacks.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 const BOSSES = ['carrier', 'dreadnought', 'devilfish', 'maelstrom', 'ovarch', 'prism', 'ironmaw', 'arsenal', 'stormfort'];
@@ -558,4 +559,22 @@ test("an Ironmaw's blades go for you, and sometimes for a squadmate, whom the co
   assert.ok(spins.every(([e]) => e.first === (e === yours[0] ? true : undefined)), 'said once, at the first burst meant for you');
   assert.ok(mates.length > 0 && mates.length < spins.length, `${mates.length} of ${spins.length}`);
   for (const [, said] of mates) assert.match(said.news.text, /^BLADES ON /);
+});
+
+test("the Devilfish's horns shut on a wingman in their way, though they are for you, and may keep one of its own", () => {
+  const { sim, w, b } = oneMate('devilfish'), had = health(w), fwd = new Vector3(0, 0, -120).applyQuaternion(b.flight.quaternion);
+  const horns = (who, holds) => { b.ai.act = { what: 'horns', who, mode: 'do', t: RAY.horns.shuts - 0.001, side: 1, ghost: { position: who.flight.position.clone(), velocity: new Vector3(), turn: new Vector3() }, holds }; };
+  horns(sim.player, false);
+  w.flight.position.copy(b.flight.position).add(fwd);
+  sim.step(DT, controls(sim));
+  assert.ok(sim.drainEvents().some((e) => e.type === 'ray' && e.what === 'hit' && e.mate === w.id));
+  assert.ok(health(w) < had);
+  w.dmg.hull = w.dmg.hullMax;
+  horns(w, true);
+  w.flight.position.copy(b.flight.position).add(fwd.set(0, 0, -120).applyQuaternion(b.flight.quaternion));
+  sim.step(DT, controls(sim));
+  assert.equal(b.ai.caught?.who, w);
+  w.alive = false; // lost in its hold
+  for (let k = 0; k < 60; k++) sim.step(DT, controls(sim));
+  assert.equal(b.ai.caught, null);
 });

@@ -40,19 +40,18 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const ease = (t, a, b) => { const u = clamp01((t - a) / (b - a)); return u * u * (3 - 2 * u); };
 
 /** What its mind keeps of its attacks. */
-export const createAttacks = () => ({ act: null, over: null, noose: null, caught: null, open: 0, rest: FIRST, last: [], used: {}, count: 0, next: null, spent: 0, wrapped: false, told: new Set(), sway: null, quick: 1, behind: new Map(), rides: new Map(), draws: null });
+export const createAttacks = () => ({ act: null, over: null, noose: null, caught: null, open: 0, rest: FIRST, last: [], used: {}, count: 0, next: null, spent: 0, wrapped: false, told: new Set(), sway: null, quick: 1, owes: false, behind: new Map(), rides: new Map(), draws: null });
 
-/** Whether its body can still do `what` at all. */
-function able({ ai }, what) {
-  const { lost } = ai;
+/** Whether what is left of its body can still do `what`. */
+function whole({ ai: { lost } }, what) {
   if (what === 'horns' || what === 'shears') return !(lost.hornR && lost.hornL);
   if (what === 'whip' || what === 'lance') return !lost.tail;
-  if (what === 'noose') return !(lost.wingR && lost.wingL) && !ai.noose;
+  if (what === 'noose') return !(lost.wingR && lost.wingL);
   return true;
 }
 
 /** Whether it may do `what` now: it can, it did neither of its last two, and it is not left the way its noose is. */
-const free = (ship, what, stage) => LIKES[what][stage - 1] > 0 && !ship.ai.last.includes(what) && able(ship, what) && !(ship.ai.noose && RAY[what].up);
+const free = (ship, what, stage) => LIKES[what][stage - 1] > 0 && !ship.ai.last.includes(what) && whole(ship, what) && !(ship.ai.noose && RAY[what].up);
 
 /** How near it may begin `what` at one `to` off, itself headed `fwd`, `t` seconds after it set about it. */
 const nearest = (what, fwd, to, t = 0) => (t > KEPT_AT ? RAY[what].least : null) ?? RAY[what].near + (RAY[what].tail ?? 0) * Math.max(0, -Math.cos(fwd.angleTo(to)));
@@ -69,7 +68,8 @@ function soon(ship, what, q) {
 /** The attack it takes next at flight `q`. */
 function choose(ship, stage, q) {
   const { ai } = ship, far = q.position.distanceTo(ship.flight.position);
-  if (ai.next) return ai.next;
+  if (ai.owes) return 'wrap';
+  if (ai.next && whole(ship, ai.next)) return ai.next;
   let best = null, most = 0;
   for (const what of Object.keys(LIKES)) {
     if (!free(ship, what, stage)) continue;
@@ -114,7 +114,8 @@ function finish(ship, sim, stage, { rest = RESTS[stage - 1], used = true } = {})
 function warn(ship, sim, act) {
   shift(act, 'tell');
   act.ahead = forwardOf(ship.flight.quaternion, _fwd).angleTo(_to.copy(act.who.flight.position).sub(ship.flight.position)) < AHEAD;
-  ship.ai.did.push({ what: act.what, who: act.who });
+  ship.ai.did.push({ what: act.what, who: act.who, ...(act.what === 'ripple' && { more: { dark: gunsOf(ship, act.side) < 7 ? -1 : act.dark[0] } }) });
+  if (act.what === 'wrap') ship.ai.owes = false;
   const spec = RAY[act.what];
   if (act.what === 'lance' || act.what === 'horns') pointsAt(sim, ship, act.what, act.who, sim.time + spec.tell + spec.does);
   else holdMark(ship, act.what, sim.time);
@@ -139,7 +140,8 @@ function atItsTail(ship, sim, dt) {
   const { ai, flight: f } = ship, spec = RAY.lance;
   let best = null;
   forwardOf(f.quaternion, _fwd);
-  for (const s of [sim.player, ...sim.wing]) {
+  for (let i = -1; i < sim.wing.length; i++) {
+    const s = i < 0 ? sim.player : sim.wing[i];
     const d = _to.copy(s.flight.position).sub(f.position).length();
     const there = s.alive && !s.unseen && d > spec.near && d < spec.far && -_to.dot(_fwd) > Math.cos(spec.cone) * d;
     const t = there ? (ai.behind.get(s.id) ?? 0) + dt : 0;
@@ -225,7 +227,6 @@ function flyIt(ship, act, q, dt, turn, helm) {
       _way.add(_right).y += doing ? 90 * ease(act.t, 0.8, 2.2) : 0; // over whoever is there, by the time it is
       go(fly, _way, Math.min(PACE.wheel, Math.max(60, (_way.length() - spec.ends) / Math.max(0.3, spec.does + (doing ? 0 : spec.tell) - act.t))), at);
       const by = spec.spin * ((doing ? spec.tell : 0) + act.t);
-      rightOf(f.quaternion, _right);
       _right.copy(_way).cross(UP).normalize();
       fly.turn = 2;
       fly.lean = act.lean ??= new Vector3();
@@ -316,13 +317,18 @@ function putOff(ship) {
 function goOn(ship, sim, act, dt, stage, helm) {
   const { ai } = ship, spec = RAY[act.what], q = act.who.flight, turn = act.who === sim.player ? ai.turn : sim.zero;
   act.t += dt;
+  if (!whole(ship, act.what)) { // what does it was shot off it
+    if (act.what === 'noose') ai.noose = null;
+    showsTill(ship, act.what, sim.time);
+    finish(ship, sim, stage, { used: act.mode !== 'set' });
+    return;
+  }
   if (act.ghost) flyOn(act.ghost, dt);
   if (act.mode === 'set') {
     const there = getThere(ship, act, q, dt);
     if (there && !(ai.over && lasts(ai.over) - ai.over.t > LAPS[stage - 1])) warn(ship, sim, act);
     else if (!there && !FILLS.includes(act.what) && act.t > FILL_AFTER && fill(ship, sim, stage, q)) return;
     else if (act.t > PATIENCE || !act.who.alive) {
-      if (act.owed) ai.next = act.what;
       finish(ship, sim, stage, { rest: 0.3, used: false });
     }
     return;
@@ -361,8 +367,8 @@ export function think(ship, sim, dt, q, stage, seen, helm) {
   const { ai } = ship;
   ai.draws ??= sim.bossDraws.fork(`ray ${ship.id}`);
   ai.open = Math.max(0, ai.open - dt);
-  if (stage > 1 && !ai.wrapped) [ai.next, ai.wrapped] = ['wrap', true]; // its great move opens its second stage
-  const tail = able(ship, 'lance') && (!ai.act || ai.act.mode === 'set') && !ai.last.includes('lance') ? atItsTail(ship, sim, dt) : null;
+  if (stage > 1 && !ai.wrapped) ai.owes = ai.wrapped = true; // its great move opens its second stage
+  const tail = whole(ship, 'lance') && (!ai.act || ai.act.mode === 'set') && !ai.last.includes('lance') ? atItsTail(ship, sim, dt) : null;
   if (tail) {
     if (ai.act) putOff(ship);
     warn(ship, sim, begin(ship, 'lance', tail, stage));
@@ -370,7 +376,7 @@ export function think(ship, sim, dt, q, stage, seen, helm) {
   if (ai.over) {
     ai.over.t += dt;
     if (ai.over.ghost) flyOn(ai.over.ghost, dt);
-    if (ai.over.t >= lasts(ai.over)) ai.over = null;
+    if (ai.over.t >= lasts(ai.over) || !whole(ship, ai.over.what)) ai.over = null;
   }
   if (!ai.act) {
     wheel(ship, q, dt);
@@ -380,8 +386,7 @@ export function think(ship, sim, dt, q, stage, seen, helm) {
       const who = what && markFor(ship, sim, what, { seen, may: (f) => f.position.distanceTo(ship.flight.position) < REACH, ...(YOURS.has(what) && { share: 0 }) });
       if (who) {
         begin(ship, what, who, stage);
-        ai.act.owed = what === 'wrap' && what === ai.next;
-        ai.act.t = ai.spent; // what it put off it has been at so long already
+        if (what === ai.next) ai.act.t = ai.spent; // what it put off it has been at so long already
         ai.next = null;
         ai.spent = 0;
       } else ai.rest = 0.5;

@@ -281,7 +281,7 @@ function devilfish() {
   const { ripple, drill, horns, lance, whip, cross, breach, noose, shears, wrap } = RAY;
   const one = (name, when, seconds, cues) => entry('The Devilfish', name, when, seconds, cues), each = (from, n, gap, sound) => Array.from({ length: n }, (_, i) => [from + i * gap, sound]);
   return [
-    one('Ripple', 'A wing’s guns light one by one and stay dark at one, then fire in that order', 2.4, [[0, 'rayLights', ripple.tell], ...each(ripple.tell, 6, ripple.step, 'rayGun')]),
+    one('Ripple', 'A wing’s guns light one by one and stay dark at one, then fire in that order', 2.4, [[0, 'rayLights', ripple.tell, 3], ...each(ripple.tell, 6, ripple.step, 'rayGun')]),
     one('Drill', 'It rolls in at you, both wings firing', 4.2, [[0, 'rayRolls', drill.tell], ...each(drill.tell, 10, 0.24, 'rayGun')]),
     one('Horns', 'Its horns swing wide, and shut on you', 2.4, [[0, 'rayOpens', horns.tell], [horns.tell + horns.shuts, 'raySnaps']]),
     one('Held', 'Its horns have hold of you', 2, [[0, 'raySnaps'], [0, 'rayHolds']]),

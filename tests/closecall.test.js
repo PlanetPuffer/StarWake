@@ -298,3 +298,16 @@ test("the Snare is a hull, at its joints too: it counts by your speed, as a capi
   const calls = fly(sim, 1.8, { speed });
   assert.deepEqual(calls.map((c) => c.kind), ['hull']);
 });
+
+test("flying into the Devilfish's body is a touch, though it pushes you off at its full size", () => {
+  const sim = flying(), f = sim.player.flight;
+  sim.invincible = true;
+  const boss = sim.spawnBoss(off(sim, 600, 0), 'devilfish');
+  boss.arrival = 0;
+  const at = boss.flight.position.clone(), lies = boss.flight.quaternion.clone();
+  const held = () => { boss.flight.position.copy(at); boss.flight.quaternion.copy(lies); boss.flight.velocity.set(0, 0, 0); Object.assign(boss.ai, { rest: 1e9, act: null }); };
+  for (let i = 0; i < 30; i++) { held(); sim.step(DT, controls(sim)); }
+  sim.drainEvents();
+  f.position.copy(at).addScaledVector(forwardOf(f.quaternion, new Vector3()), -60);
+  assert.deepEqual(fly(sim, 0.9, { each: held }).filter((c) => c.kind === 'ship'), []);
+});

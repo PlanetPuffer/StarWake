@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
+import { forwardOf } from '../src/sim/flight.js';
+import { arriving } from '../src/sim/hyperspace.js';
 import { mergeProgress, ownsShip, startingProgress } from '../src/sim/progress.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { isGuarded } from '../src/sim/stages.js';
@@ -98,4 +100,13 @@ test("a save of the Leviathan's goes on under the Devilfish: its kills, by side 
   assert.equal(mergeProgress(p, 1).defeated.devilfish, 3, 'and once only');
   const owned = mergeProgress({ ...startingProgress(1), defeated: { leviathan: 1 }, fleet: { mattock: {} } }, 1);
   assert.equal(ownsShip(owned, 'mattock'), Boolean(owned.fleet.mattock));
+});
+
+test('it comes in straight, the way it jumped in, whichever way that is', () => {
+  for (const at of [[700, 0, 0], [-700, 0, 0], [0, 0, 700], [0, 0, -700]]) {
+    const sim = openSpace(arena({}, {}, 5)), boss = sim.spawnBoss(new Vector3(...at).add(sim.player.flight.position), 'devilfish'), was = forwardOf(boss.flight.quaternion, new Vector3());
+    assert.ok(arriving(boss));
+    while (arriving(boss)) sim.step(DT, controls(sim));
+    assert.ok(forwardOf(boss.flight.quaternion, new Vector3()).angleTo(was) < 0.06, `from ${at}`);
+  }
 });

@@ -32,7 +32,7 @@ export function turnToward(v, to, most) {
 }
 
 /** What it wants of its flight, and where it is in the wheel: `leg` (turn, over, down, under, away or in), for how long, which `side` it goes round, how far it has `swept` of this turn. */
-export const createFlight = () => ({ way: new Vector3(0, 0, -1), pace: PACE.wheel, haste: 1, turn: 1, lean: null, leg: 'turn', t: 0, side: 1, swept: 0, under: false, bank: 0, sway: 0 });
+export const createFlight = () => ({ way: new Vector3(0, 0, -1), pace: PACE.wheel, haste: 1, turn: 1, lean: null, leg: 'turn', t: 0, side: 1, swept: 0, under: false, bank: 0 });
 
 /** Fly boss `ship` a step on, by what it wants. */
 export function flyRay(ship, dt) {

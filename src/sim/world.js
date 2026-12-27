@@ -11874,7 +11874,7 @@ export function createSim({
     crew.forEach((e, i) => {
       if (anchored(e)) return;
       const fly = terrain && !isCreature(e.role) ? stepAtmosphere : stepFlight; // creatures float
-      if (e.role === 'devilfish') flyRay(e, dt); // by a rule of its own
+      if (e.role === 'devilfish' && !arriving(e)) flyRay(e, dt); // by a rule of its own
       else fly(e.flight, enemyControls[i], flightOf(e), dt);
       pull(e, dt);
       keepInside(e, dt);

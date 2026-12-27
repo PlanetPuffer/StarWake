@@ -71,7 +71,7 @@ the whip, the shears and the wrap, as hard as near; sitting behind brings the la
 
 # 4. Parts
 
-| Part | Role | Strength, of a hull of 1,480 | Lost |
+| Part | Role | Strength, of a hull of 1,650 | Lost |
 |---|---|---|---|
 | each horn | `rayhorn` | 120 | see the tables; a dark stump |
 | each outer wing, four guns | `raywing` | 130 | see the tables; a red joint, and it turns wide that way |
@@ -80,7 +80,7 @@ the whip, the shears and the wrap, as hard as near; sitting behind brings the la
 Any order, or none: they guard nothing, and its hull can be hurt by any gun from first to last. A part lost tears a share off the hull.
 Its hull is 1,650 and its knee 0.015 (the Leviathan's 1,480 and 0.0232), a part tears off 4%: the Leviathan's bands hold for it, and none is loosened.
 
-**How it dies.** In the wheel: one wing stops beating, the turn tightens to a spin, and it winds in on itself and breaks.
+**How it dies.** Its body folds in on itself, its horns apart, and it comes to pieces at its joints.
 
 # 5. What goes, what stays
 
@@ -98,12 +98,12 @@ the Devilfish from the next time it is read.
 `raylight.js` draws the fire that is no bolt). What the build settled:
 
 - One attack at a time: it sets itself up, warns, does it. The noose alone burns on while the next begins. None twice running, nor either of
-  the last two; the great move opens stages 2 and 3. The lance comes at whoever has been behind it for 0.7 s, whatever it was setting up,
+  the last two; the great move opens stage 2 (owed till it is done, whatever came between), and is one among the rest in stage 3. The lance comes at whoever has been behind it for 0.7 s, whatever it was setting up,
   and it goes on with that after.
 - Any of them may be a squadmate's but the shears and the great move, which are yours.
 - The drill: six guns at your distance from the middle, so inside the turn is clear; the turn drifts across you at 40, and its middle is the way out.
 - The horns hold: 3 s at most (a squadmate 1.5), let go by 0.3 s of boost or 60 done to a horn.
-- The noose is flown at 240 and burns at 180, a round in about 5.5 s. The great move takes who is within 24 over its back or 50 under it.
+- The noose is flown at 240 and burns at 180, a round in about 5.5 s. The great move takes who is within 24 over its back or 32 under it.
 - What its body does is its attack's harm alone: the bump of its hull is left out while its horns, its breach or its great move are at you.
 - Its harness is `tests/devilfishfight.test.js`, to the Leviathan's bands.
 
@@ -131,7 +131,10 @@ the Devilfish from the next time it is read.
   shears 400, both at one ahead of it, so it would have to fly clear of a pilot who follows it. That is another attack, not a choice of when. The
   lance is what one behind it meets.
 - **Twenty sounds of its own** (`src/audio/devilfish.js`): a sign for each attack, as long as its warning, no two alike in shape, and what each then
-  does; the ripple's six notes leave out the dark gun's, the lance's climb stops when its line does, the breach's call sinks and comes up. A sign for a
+  does; the ripple's six notes leave out the dark gun's, whichever it is, the lance's climb stops when its line does, the breach's call sinks and comes up. A sign for a
   wingman is only as loud as it is near. Its death ends any still sounding.
 - The breach's bar of light was all you saw from the seat; its glow is gone and it is drawn at half the strength, a plain bar with the ray behind it.
 - `npm run shot -- devilfishattacks` finds each attack again (the balance had made it take others first); `npm run film -- devilfish`.
+- **A part shot off in the middle of what needs it ends that at once**, its warning or its fire: a tail gone stops the lance or the whip, both horns
+  the horns and the shears, both outer wings the noose. It used to go on from where the part had been.
+- It comes in on the way it jumped, as the others do, and its edge arrow warns from an attack's sign till it is done.

@@ -3,9 +3,10 @@
 // `seconds` of its warning and comes to its top as the attack does.
 
 export const DEVILFISH_SOUNDS = Object.freeze({
-  /** Ripple: a wing's guns lighting root to tip, a note to each, and one left out: the dark one. */
-  rayLights: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold: 0.4, play(k, t, out, seconds) {
-    for (const i of [0, 1, 2, 4, 5, 6]) {
+  /** Ripple: a wing's guns lighting root to tip, a note to each, and one left out: the `dark` one's (-1: the wing is torn, and has its first three). */
+  rayLights: { bus: 'warn', takes: 2, dur: (seconds, dark) => (dark < 0 ? 0.27 * seconds + 0.13 : seconds), duck: 'warn', hold: 0.4, play(k, t, out, seconds, dark) {
+    for (let i = 0; i < (dark < 0 ? 3 : 7); i++) {
+      if (i === dark) continue;
       const f = 392 * 2 ** (i / 7);
       k.tone('triangle', f, f, t + (seconds * i) / 7.5, 0.12, 0.09, out);
       k.tone('sine', f * 2, f * 2, t + (seconds * i) / 7.5, 0.09, 0.04, out);

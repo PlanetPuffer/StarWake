@@ -22,7 +22,7 @@ export const RAY = Object.freeze({
   horns: { body: true, stage: 1, tell: 0.9, does: 0.5, fix: 0.1, up: true, near: 190, far: 420, face: 0.65, shuts: 0.3, half: 120, thick: 15, ahead: 180, damage: 95, shove: 60, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
   lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 90, sweep: 15 * DEG, sweeps: 0.8 },
   whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.8, straight: true, up: true, near: 340, tail: 80, far: 660, face: Math.PI, trails: 1.2, every: 0.03, beat: 5, bend: 70, high: 5, speed: 330, reach: 1000, damage: 18 },
-  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.6, straight: true, up: true, near: 340, far: 800, face: 0.8, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, holds: 240, speed: 390, reach: 900, damage: 15, open: 150 },
+  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.6, straight: true, up: true, near: 340, far: 800, face: 0.8, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, holds: 240, speed: 390, reach: 900, damage: 15 },
   breach: { body: true, stage: 2, tell: 1.6, does: 2, rises: 1.6, under: 620, half: 120, bare: 70, thick: 17, damage: 110, weak: 65, shove: 80 },
   noose: { stage: 2, tell: 1, does: 9, up: true, near: 170, far: 420, radius: 180, flies: 240, pace: 296, high: 16, damage: 60, tight: 2.2, least: 1, thick: 3 },
   shears: { stage: 3, tell: 1, does: 2.15, fix: 0.3, up: true, near: 400, far: 850, face: 0.7, wide: 35 * DEG, past: 8 * DEG, shuts: 1.8, width: 4.5, reach: 900, damage: 80 },

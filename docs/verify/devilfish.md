@@ -11,5 +11,6 @@ In flight, **Tab+-** brings one in (not on a planet); its stages come at 60 and 
 - [ ] Its great move, "CLOSING ON YOU": is there time to get out over its back?
 - [ ] Shoot off a wing, a horn, the tail: is it plainly a different fight after?
 - [ ] By ear: ten signs, each its own. Which can you tell with it behind you? Is any too loud, or lost in a fight?
-- [ ] Its end: one wing stops and it winds in on itself.
+- [ ] Shoot its tail off while the line is on you: the beam never comes. Does that feel like yours to have done?
+- [ ] Its end: its body folds in on itself and it comes to pieces at its joints. Is it enough of an end for a boss this size?
 - [ ] Does High stay smooth in its last stage with the squadron round it?
