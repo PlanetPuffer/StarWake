@@ -658,6 +658,6 @@ ship, and §6 gives it neither.
 | … an ace | 0 → 0 | 0 → 0 | 0 → 0 |
 | … in stage 3, 400 off | 216 → 308 | 435 → 437 | 544 → 535 |
 
-It takes as long to beat as it did, and is won a little more often: the roll that replaced its banking brings a row up at you less far. Close in, who never moves loses 6 to 11% more in its second stage. No band or limit moved.
+It takes as long to beat as it did, and is won a little more often, most likely because the roll that replaced its banking brings a row up at you less far. Close in, who never moves loses 6 to 11% more in its second stage. No band or limit moved.
 
 **Left**: nothing of the Dreadnought's design.
