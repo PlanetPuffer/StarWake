@@ -2,7 +2,7 @@
 // where one comes, what each does there, whom it goes for, and every way of stopping it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { CRUISER_PLANS, DYING } from '../src/gen/cruiserplan.js';
 import { createRng } from '../src/core/rng.js';
 import { hullGap, hullPoint, shipHit } from '../src/sim/boss.js';
@@ -292,6 +292,29 @@ test('far off is no refuge: the shot reaches across the sector and the Vigil com
   const { sim: other, c: vigil } = here('vigil');
   run(other, 60, () => place(other.player, far));
   assert.ok(vigil.flight.position.distanceTo(far) < BURN.line.reach);
+});
+
+test('your own capital in its sector: neither runs into it, and the Bombard\'s shot stops at its hull', () => {
+  for (const design of DESIGNS) {
+    const { sim, c } = here(design), at = new Vector3(0, 0, 0).add(c.flight.position).multiplyScalar(0.45); // between you and it
+    sim.warpCapital(at, new Quaternion(), design === 'vigil' ? 'bastion' : 'meridian', { side: design === 'vigil' ? 'hegemony' : 'compact', arrived: true });
+    const cap = sim.capitals[0], from = design === 'vigil' ? null : c.plan.muzzle;
+    assert.ok(cap, 'one of yours');
+    let near = Infinity, shut = 0, through = 0;
+    run(sim, 60, () => {
+      cap.flight.position.copy(at);
+      place(sim.player, new Vector3(0, 0, 0));
+      if (c.alive && !c.arrival) near = Math.min(near, hullGap(cap, c.flight.position) - c.radius);
+      const s = from && c.volley?.shells[0];
+      if (!s?.from || s.state !== 'laid') return;
+      const met = shipHit(cap, s.from, s.from.clone().addScaledVector(s.to.clone().sub(s.from).normalize(), SIEGE.reach), 0, 1);
+      if (met === null) return;
+      shut++;
+      if (s.from.distanceTo(s.to) > met * SIEGE.reach + 1) through++;
+    });
+    assert.ok(near > 0, `${design}: ${near.toFixed(0)} off`);
+    if (from) assert.ok(shut > 60 && through === 0, `${through} of ${shut}`);
+  }
 });
 
 test('on the map as a boss is, and in the comms: it has come, its first charge, its end', () => {

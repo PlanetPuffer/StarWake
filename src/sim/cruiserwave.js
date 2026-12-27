@@ -176,13 +176,14 @@ export function createWaveCruiser(world) {
     f.quaternion.rotateTowards(_q, SIEGE.swing * dt);
   }
 
-  /** The lane of `c`'s shot laid as its gun lies: from where its muzzle will be as it fires, to SIEGE.reach, or the first body in it. */
+  /** The lane of `c`'s shot laid as its gun lies: from where its muzzle will be as it fires, to SIEGE.reach, or the first body or capital's hull in it. */
   function lay(c) {
     const f = c.flight, v = c.volley, [s] = v.shells;
     _a.fromArray(c.plan.muzzle).applyQuaternion(f.quaternion).add(f.position).addScaledVector(f.velocity, Math.max(0, s.at - v.t));
     _b.set(0, 0, -1).applyQuaternion(f.quaternion).multiplyScalar(SIEGE.reach).add(_a);
     let k = 1;
     for (const b of bodies) k = Math.min(k, segmentSphereHit(_a, _b, b.pos, b.radius) ?? 1);
+    for (const cap of sim.capitals) k = Math.min(k, shipHit(cap, _a, _b, 0, 1) ?? 1);
     layLane(v, _a, _b.lerpVectors(_a, _b, k));
   }
 
