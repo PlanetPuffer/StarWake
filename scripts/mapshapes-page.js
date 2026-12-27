@@ -5,10 +5,11 @@ import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { drawBeacon } from '../src/gen/shipkit/beacon.js';
+import { drawLivingHull } from '../src/gen/shipkit/livinghull.js';
 import { buildKitShip } from '../src/render/kitship.js';
 import { planShip, planStation } from '../src/gen/shipplan.js';
 import { planRole } from '../src/gen/sidekits.js';
-import { tenderPalette, wornPalette } from '../src/gen/palettes.js';
+import { hullPalette, tenderPalette, wornPalette } from '../src/gen/palettes.js';
 import { createActors } from '../src/render/actors.js';
 import { createCapitalView } from '../src/render/capitalview.js';
 import { createWarship } from '../src/render/warship.js';
@@ -95,6 +96,7 @@ const BEST = {
   stormfort: { view: ABOVE }, ghost: { view: ABOVE }, devilfish: { view: ABOVE },
 };
 /** The gate beacon: its tower alone. */
+const livingHull = () => { const k = createKit(); drawLivingHull(k); return settle(buildKitShip(k, { palette: hullPalette(), radius: 1, flame: 0 }).object); };
 const gateBeacon = () => { const k = createKit(); drawBeacon(k); return settle(buildKitShip(k, { palette: { ...tenderPalette(), rim: null }, radius: 1, flame: 0 }).object); };
 const STATIONS = { compact: QUARTER, hegemony: SIDE };
 /** Every shape: what builds it and its best view, its side where none is said. */
@@ -109,6 +111,7 @@ export const SHAPES = {
   ...Object.fromEntries(['compact', 'hegemony'].map((side) => [`station-${side}`, { make: () => mesh(planStation(createRng(5), side), side), view: STATIONS[side] }])),
   freighter: { make: () => mesh(planShip(createRng(5), 'freighter')), view: ABOVE },
   gatebeacon: { make: gateBeacon, view: SIDE },
+  livinghull: { make: livingHull, view: FRONT },
   creature: { make: () => mesh(planShip(createRng(5), 'veilwing')), view: ABOVE },
   drone: { make: drone, view: QUARTER },
 };

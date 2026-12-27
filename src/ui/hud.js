@@ -71,6 +71,7 @@ import { inBubble } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { arriving } from '../sim/hyperspace.js';
 import { stationHealth } from '../sim/defend.js';
+import { woundClosed } from '../sim/wound.js';
 import { scoreText, signedText } from './figures.js';
 
 const yours = (doing) => Boolean(doing) && !doing.who.wing;
@@ -274,7 +275,7 @@ export function declutter(boxes) {
 /** The roster's name for a distress call's freighter; a convoy's are numbered after it (FREIGHTER 1 to 3). */
 export const FREIGHTER_NAME = 'FREIGHTER', TENDER_NAME = 'TENDER';
 /** The roster's name for a defend's station. */
-export const STATION_NAME = 'STATION';
+export const STATION_NAME = 'STATION', HULL_NAME = 'LIVING HULL';
 /** The rescue shuttle's (see sim/rescue.js), and what it says of it, by its pod's state. */
 export const SHUTTLE_NAME = 'SHUTTLE';
 const SHUTTLE_SAYS = Object.freeze({ called: 'GOING OUT', aboard: 'COMING HOME' });
@@ -303,7 +304,7 @@ export function objectiveShips(sim, out) {
 /** What ship `s`, one of objectiveShips, is called: the roster's name for it, a convoy's numbered by its lane. */
 export function objectiveName(sim, s) {
   if (s === sim.courier) return COURIER_NAME;
-  if (s === sim.station) return STATION_NAME;
+  if (s === sim.station) return sim.mission.kind === 'wound' ? HULL_NAME : STATION_NAME;
   if (s.shuttle) return SHUTTLE_NAME;
   if (sim.mission?.kind === 'beacon') return TENDER_NAME;
   return s.convoy === undefined ? FREIGHTER_NAME : CONVOY_NAMES[s.convoy];
@@ -824,6 +825,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
     }
     case 'defend': {
       const m = sim.mission;
+      if (m.kind === 'wound') return m.won ? 'THE WOUND IS CLOSED' : m.done ? 'HULL LOST · CLEAR THE ROGUES' : `WOUND ${Math.round(100 * woundClosed(m))}% CLOSED · HULL ${Math.round(100 * stationHealth(sim.station))}%`;
       if (!m.done) return `DEFEND · ${clock(m.left)} · STATION ${Math.round(100 * stationHealth(sim.station))}%`;
       return `${m.won ? 'STATION HELD' : 'STATION LOST'} · CLEAR THE ATTACKERS`;
     }

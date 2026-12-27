@@ -1663,7 +1663,7 @@ export const strippable = (h) => h.alive && !h.stripped && h.side !== 'bloom';
  */
 function wreckOf(ship, sim) {
   const { strip, plating } = ROLE_STATS[ship.role], held = ship.ai.wreck, pos = ship.flight.position;
-  if (standingPlates(ship) >= plating.most) return null;
+  if (ship.attacker || standingPlates(ship) >= plating.most) return null; // one that came for what you guard goes for that
   if (held && strippable(held)) return held;
   let best = null, bestD = strip.range;
   const nearer = (h) => {

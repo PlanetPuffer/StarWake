@@ -73,6 +73,11 @@ export const starwakePalette = (side) => ({ ...STARWAKE[side ?? 'none'], ...WORN
 /** The beacon tender's (shipkit/beacon.js): the core's old cream worn thin over grey, its lamps amber, and the ally's rim. It is nobody's. */
 export const tenderPalette = () => ({ body: 0xdcd5c2, accent: 0xb8863a, patch: 0xa2a6ad, glow: 0xffc980, dark: 0x3b4047, rim: ALLY_COLOR, ...WORN_FINISH });
 
+/** The living hull's (shipkit/livinghull.js): the Starwake's own pale plates, older, over bone grey, amber in the seams. It is nobody's. */
+export const hullPalette = () => ({ body: 0xe6dfcd, accent: 0x5d8f95, patch: 0xa9aaa8, glow: 0xffc27a, dark: 0x24272c, ...WORN_FINISH });
+/** Its repair drones' (shipkit/repairdrone.js): clean white and one service orange, at the hull and at every wreck. They are nobody's. */
+export const dronePalette = () => ({ body: 0xf1eee6, accent: 0xe27a22, patch: 0x9fa6ad, glow: 0xffd9a0, dark: 0x24272c, ...WORN_FINISH });
+
 /** Side `side`'s marking paint (its dress's): a Colonel's own marking, and each squadron mate's. Null for none. */
 export const markPaint = (side) => DRESS[side]?.mark ?? null;
 
