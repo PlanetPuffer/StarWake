@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { CRUISER_PLANS, DYING } from '../src/gen/cruiserplan.js';
 import { createRng } from '../src/core/rng.js';
-import { hullGap, hullPoint } from '../src/sim/boss.js';
+import { hullGap, hullPoint, shipHit } from '../src/sim/boss.js';
 import { LANE_RADIUS, LANE_TIME } from '../src/sim/broadside.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { GREAT_GUN, LAMP, isSmallGun } from '../src/sim/cruiser.js';
@@ -17,6 +17,7 @@ import { createSim } from '../src/sim/world.js';
 import { broadsideWarning, targetLine } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
+import { TWINS_BEAR } from './curvekit.js';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
@@ -202,6 +203,29 @@ test('a quarter of its breech gone as it charges spoils the shot; a ram gone mak
   shoot(sim, breech);
   assert.ok(c.alive);
   assert.ok(!run(sim, 60).some((e) => e.type === 'cruiserCharge' || e.type === 'shellAway'));
+});
+
+test('no side of it is bare: its twin guns, and the lamps of a Vigil, that bear on one who stays near it', (t) => {
+  const n = 48;
+  for (const design of DESIGNS) {
+    let guns = 0, bare = 0, dark = 0;
+    for (let i = 0; i < n; i++) {
+      const { sim, c } = here(design), y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), way = new Vector3(r * Math.cos(i * 2.39996), y, r * Math.sin(i * 2.39996)), at = new Vector3();
+      const hold = () => { place(sim.player, at.copy(c.flight.position).addScaledVector(way, 300)); sim.player.flight.velocity.copy(c.flight.velocity); };
+      c.wait = c.next = Infinity;
+      run(sim, 14, hold);
+      hold();
+      const to = sim.player.flight.position;
+      const sees = (p) => { const off = to.clone().sub(p.flight.position); return off.dot(p.mount.up) > p.mount.cone * off.length() && shipHit(c, p.flight.position.clone().addScaledVector(p.mount.up, p.radius), to, 0.5, 1) === null; };
+      const bear = c.parts.filter((p) => isSmallGun(p) && sees(p)).length;
+      guns += bear;
+      bare += bear === 0;
+      dark += c.lamps.length > 0 && !c.lamps.some((l) => sees(l.part));
+    }
+    t.diagnostic(`${design}: ${(guns / n).toFixed(2)} guns on a place, none on ${bare} of ${n}; no lamp on ${dark}`);
+    assert.ok(Math.abs(guns / n - TWINS_BEAR[design]) < 0.15);
+    assert.ok(bare / n < 0.1 && dark / n < 0.1);
+  }
 });
 
 test('both go for your squadmates too', () => {

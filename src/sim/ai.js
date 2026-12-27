@@ -278,8 +278,8 @@ export const ROLE_STATS = {
   // A cruiser's (see cruiser.js; its small guns are its capital's turrets): the Vigil's lamp gun, and the Bombard's breech and
   // recoil rams. Its plan says how much hull each has.
   lampgun: { class: 'armoured', big: true, hull: 125, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  breech: { class: 'structure', big: true, hull: 525, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  recoilram: { class: 'structure', big: true, hull: 260, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  breech: { class: 'structure', big: true, hull: 630, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  recoilram: { class: 'structure', big: true, hull: 310, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Crescent's (see crescent.js): a winch that throws a line, and the gate at its stern.
   linewinch: { class: 'armoured', big: true, hull: 190, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // …and a navy's as it leads a wave (see cruiserwave.js), as the Crescent below.

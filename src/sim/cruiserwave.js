@@ -22,25 +22,27 @@ import { createDamageable, loseHull } from './damage.js';
 import { upOf } from './flight.js';
 import { arriving } from './hyperspace.js';
 import { addLine } from './lineshot.js';
-import { RING, lieAt, wayIn, wayRound } from './ring.js';
+import { lieAt, wayIn, wayRound } from './ring.js';
 import { bloomHeld } from './territory.js';
 
 /** A navy's leads a wave from this sector on. */
 export const NAVY_FROM = 3;
 /**
  * The Bombard's great gun in a wave: a shot every `every` s (the first `first` s after it is here), for `harm` before the
- * sector's scale, down a lane `reach` long. It goes its way round side on, its breech in plain view, at `pace`, and from
+ * sector's scale, down a lane `reach` long. It goes its way round the middle, `ring` from it, side on at `pace`, its deck rolled to you (`lean`: a tangent; over one, right over for one under it), and from
  * `turns` s before its breech opens swings its gun after its mark at `swing` radians a second.
  */
-export const SIEGE = Object.freeze({ every: GREAT_GUN.every, first: 14, harm: 40, turns: 6, swing: 0.24, reach: 2200, pace: 16 });
+export const SIEGE = Object.freeze({ every: 15, first: 13, harm: 50, ring: 480, turns: 6, swing: 0.24, lean: 1.5, reach: 2200, pace: 16 });
 /** What a lamp's light leaves of a hit on the ship it covers, one of its wave within LAMP.reach. */
-export const COVER = Object.freeze({ takes: 0.6 });
+export const COVER = Object.freeze({ takes: 0.7 });
 /** A free lamp's burn: one from the ship every `gap` s, a lamp's own every `every`, the first `first` s after it is here, down a line as lineshot.js has it. */
-export const BURN = Object.freeze({ gap: 2.4, every: 5, first: 6, line: Object.freeze({ follow: 0.9, hold: 0.4, burn: 0, width: 1.5, damage: 8, reach: 900 }) });
+export const BURN = Object.freeze({ gap: 3, every: 6, first: 6, line: Object.freeze({ follow: 0.9, hold: 0.4, burn: 0, width: 1.5, damage: 7, reach: 900 }) });
 /** The Vigil keeps this far from who it is after, at `pace`, coming round at `turn` radians a second, its top leant to them (`lean`: a tangent). */
-export const CHASE = Object.freeze({ off: 330, pace: 34, turn: 0.2, lean: 0.8 });
+export const CHASE = Object.freeze({ off: 420, pace: 28, turn: 0.2, lean: 0.8 });
+/** Its parts that count have this share of the hull they have in a battle, where a fleet shoots at them. */
+export const TOUGH = Object.freeze({ vigil: 0.8, bombard: 0.45 });
 /** Its own hull before the sector's scale: any shot of yours on it counts, as on the Crescent's. Each part that counts takes its share of it when it goes, so with all of them off it is broken too. */
-export const HULL = Object.freeze({ vigil: 1700, bombard: 1900 });
+export const HULL = Object.freeze({ vigil: 1500, bombard: 1300 });
 /** Its small guns aim this far under their own decks (a mount's cone): the Bombard's mark lies ahead of it, not over it. */
 export const GUN_CONE = -0.35;
 const EASE = 0.2, SETTLE = 0.5; // as the other cruisers make for their places
@@ -87,6 +89,7 @@ export function createWaveCruiser(world) {
     else lieAt(c.flight.position, c.normal, c.flight.quaternion);
     armCruiser(world, c, rng, { cone: GUN_CONE });
     for (const p of c.parts) p.wave = wave;
+    for (const p of c.vital) p.dmg.hull = p.dmg.hullMax *= TOUGH[design];
     for (const l of c.lamps) l.on = null; // the ship it covers
     sim.waveCruiser = c;
     sim.cruisers.push(c);
@@ -140,15 +143,16 @@ export function createWaveCruiser(world) {
     f.quaternion.rotateTowards(_q, turn * dt);
   }
 
-  /** The Bombard: round the middle at RING, side on; its gun swung after its mark as a shot is near, but while its lane lies still. */
+  /** The Bombard: round the middle, side on; its gun swung after its mark as a shot is near, but while its lane lies still. */
   function bear(c, dt) {
     const f = c.flight, v = c.volley, laid = v?.shells[0].state === 'laid';
     if (laid && !v.swings) return; // on as it goes: its lane is laid from where it will be
-    const r = Math.max(1, f.position.length()), inward = Math.max(-0.9 * SIEGE.pace, Math.min(0.9 * SIEGE.pace, (RING - r) * EASE));
+    const r = Math.max(1, f.position.length()), inward = Math.max(-0.9 * SIEGE.pace, Math.min(0.9 * SIEGE.pace, (SIEGE.ring - r) * EASE));
     _want.crossVectors(c.normal, f.position).normalize().multiplyScalar(Math.sqrt(SIEGE.pace ** 2 - inward * inward)).addScaledVector(f.position, inward / r);
     f.velocity.lerp(_want, Math.min(1, SETTLE * dt));
     if (!v?.swings && !(c.wait <= GREAT_GUN.charge + SIEGE.turns && breechOf(c).alive)) {
-      f.quaternion.rotateTowards(lieAt(_b.copy(f.position).addScaledVector(f.velocity, dt), c.normal, _q), SIEGE.swing * dt);
+      _up.copy(quarry()).sub(f.position).normalize().multiplyScalar(SIEGE.lean).add(c.normal); // its deck, its guns and its breech, rolled to you
+      f.quaternion.rotateTowards(_q.setFromRotationMatrix(_m.lookAt(_a.set(0, 0, 0), f.velocity, _up)), SIEGE.swing * dt);
       return;
     }
     const mark = v?.swings ? v.foe : null, to = mark ? _to.copy(mark.flight.position).addScaledVector(mark.flight.velocity, LANE_TIME + mark.flight.position.distanceTo(f.position) / 600) : _to.copy(quarry());
