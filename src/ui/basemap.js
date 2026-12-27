@@ -2,7 +2,7 @@
 // and one panel for what is picked. What it says is ui/basemodel.js; what a click or a key does to the save is handed out
 // (`onAct`), and the map is drawn again from the save that comes back. Mouse and keys.
 import { LANDINGS, PADS, SECTIONS, STRIP, STRIP_END, WALL, brink } from '../gen/baseplan.js';
-import { BASE_NAME, movesFor, placeOf, thingAt } from '../sim/base.js';
+import { BASE_NAME, SHIP_PRICES, movesFor, placeOf, thingAt } from '../sim/base.js';
 import { VIEW, baseMapModel, nearest } from './basemodel.js';
 import { scoreText } from './figures.js';
 
@@ -38,7 +38,9 @@ export const SIGNS = Object.freeze({
   medical: ['M-10 4A5 5 0 0 1 -5 -1H5A5 5 0 0 1 10 4V9H-10Z', 'M-1.8 -10H1.8V-7.4H4.4V-3.8H1.8V-1.2H-1.8V-3.8H-4.4V-7.4H-1.8Z'],
   wall: ['M-12 7V-3H-8V-7H-3V-3H3V-7H8V-3H12V7Z', ''],
   tower: ['M0 -12C6 -5 6 5 3 10H-3C-6 5 -6 -5 0 -12Z', disc(0, -1, 2.8)],
+  ship: ['M0 -11L3 -1L11 4V8L2 5.6L0 10L-2 5.6L-11 8V4L-3 -1Z', 'M0 -6L1.6 1L0 3L-1.6 1Z'],
 });
+const signOf = (id) => SIGNS[Object.hasOwn(SHIP_PRICES, id) ? 'ship' : id];
 
 const node = (tag, attrs, to) => {
   const e = document.createElementNS(NS, tag);
@@ -100,8 +102,8 @@ function walls(to, list) {
 /** The sign of `id` drawn in `svg`, broken greyed. */
 function sign(svg, id, broken, transform = '') {
   const g = node('g', { transform }, svg);
-  node('path', { d: SIGNS[id][0], fill: broken ? '#5d5664' : ROSE }, g);
-  node('path', { d: SIGNS[id][1], fill: broken ? '#8f8794' : INK }, g);
+  node('path', { d: signOf(id)[0], fill: broken ? '#5d5664' : ROSE }, g);
+  node('path', { d: signOf(id)[1], fill: broken ? '#8f8794' : INK }, g);
 }
 /** The marks beside what a defence hits: a vehicle and a ship. */
 const MARKS = Object.freeze({ vehicle: 'M-10 2H10L8 8H-8ZM-6 -4H3V2H-6ZM3 -2H11V0H3Z', ship: 'M0 -10L3 -1L10 4V7L2 5L0 9L-2 5L-10 7V4L-3 -1Z' });
@@ -125,8 +127,9 @@ function spotButton(parent, p, tabbed) {
   if (p.kind === 'wall' || !p.id) return;
   const svg = node('svg', { viewBox: '-16 -16 32 32', 'aria-hidden': 'true' }, b);
   if (p.kind !== 'tower') sign(svg, p.id, p.broken, `translate(0 -3) scale(${p.kind === 'lot' ? 1 : 0.9})`);
+  if (p.kind === 'ship') node('text', { x: 0, y: 14, class: 'bm-count' }, svg).textContent = p.count;
   if (p.broken) node('path', { d: 'M-4 -15L3 -5L-4 2L4 15', fill: 'none', stroke: RED, 'stroke-width': 2.6 }, svg);
-  else for (let i = 0; i < p.level; i++) node('circle', { cx: (i - (p.level - 1) / 2) * 5.4, cy: 11, r: 2.1, fill: GOLD }, svg);
+  else if (p.kind !== 'ship') for (let i = 0; i < p.level; i++) node('circle', { cx: (i - (p.level - 1) / 2) * 5.4, cy: 11, r: 2.1, fill: GOLD }, svg);
 }
 
 /** A button doing `b` (see basemodel.js), its price after its words; why not in its place when it cannot be. */
@@ -165,6 +168,18 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     return null;
   };
 
+  /** Lines that each go to a thing, with its Fix beside it. */
+  function list(side, things) {
+    for (const t of things) {
+      const box = make('div', 'bm-item', side);
+      const b = make('button', 'bm-go', box);
+      b.setAttribute('data-go', t.at);
+      icon(b, t.id, t.broken);
+      make('span', null, b, t.name);
+      if (t.act) actButton(box, t);
+    }
+  }
+
   function draw() {
     model = baseMapModel(progress, ui(), { readOnly, foe: visit?.foe });
     const { top, places, walls: sections, panel } = model;
@@ -176,6 +191,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       make('b', 'bm-credits', make('span', null, head, 'Credits'), scoreText(progress.credits));
     }
     make('b', null, make('span', null, head, 'Defences'), top.defences);
+    make('b', null, make('span', null, head, 'Ships'), top.ships);
     if (top.yard) make('b', 'bm-yard', make('span', null, head, 'Yard'), top.yard);
     if (visit?.hull) actButton(head, visit.hull, 'mend');
     if (top.fixAll) actButton(head, top.fixAll, 'all');
@@ -189,6 +205,8 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (panel.hits) hitsTag(side, panel.hits);
     if (panel.sub) make('p', 'bm-sub', side, panel.sub);
     if (panel.line) make('p', 'bm-line', side, panel.line);
+    if (!panel.buttons.length) list(side, panel.list);
+    if (panel.list.length && panel.rows.length) make('p', 'bm-sub bm-sale', side, 'For sale');
     for (const r of panel.rows) {
       const box = make('div', `bm-row${r.id === row ? ' on' : ''}${r.ok ? '' : ' no'}`, side);
       const b = make('button', 'bm-pick', box);
@@ -204,18 +222,11 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       }
     }
     side.querySelector('.bm-row.on')?.scrollIntoView?.({ block: 'nearest' }); // the list is longer than a short window
-    for (const t of panel.broken) {
-      const box = make('div', 'bm-broken', side);
-      const b = make('button', 'bm-go', box);
-      b.setAttribute('data-go', t.at);
-      icon(b, t.id);
-      make('span', null, b, t.name);
-      if (t.act) actButton(box, t);
-    }
     if (panel.buttons.length) {
       const acts = make('div', 'bm-acts', side);
       panel.buttons.forEach((b) => actButton(acts, b, b.act.do === 'fix' || b.act.do === 'buy' || b.act.do === 'improve' ? 'main' : ''));
     }
+    if (panel.buttons.length) list(side, panel.list);
     if (panel.then) make('p', 'bm-then', side, panel.then);
     if (panel.note) make('p', 'bm-note', side, panel.note);
     if (visit) actButton(side, { act: { do: visit.foe ? 'go' : 'leave' }, label: visit.foe ? 'Go' : 'Take off', price: '', ok: true }, 'main leave');
@@ -246,7 +257,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
 
   function choose(key) {
     pick = key;
-    at = key ?? at;
+    at = placeOf(key) === 'ship' ? 'ship' : key ?? at; // (they have one place on the map between them)
     row = null;
     ask = null;
   }
@@ -268,7 +279,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       return;
     }
     ask = null;
-    if (act.do === 'salvage') pick = null;
+    if (act.do === 'salvage') pick = placeOf(act.at) === 'ship' ? 'ship' : null;
     row = null;
     const before = progress;
     onAct(act); // the dock is drawn again from the new save (see draw)
@@ -328,7 +339,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     } else if (go !== null) {
       choose(go);
       redraw();
-      focusAt(go);
+      focusAt(at);
     } else if (move) drop(key);
     else {
       choose(key);

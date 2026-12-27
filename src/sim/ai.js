@@ -22,7 +22,7 @@ import { createOvarch, ovarch } from './ovarchfight.js';
 import { ORBS, createMaelstrom, maelstrom } from './maelstromfight.js';
 import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit, stageOf } from './boss.js';
 import { carryBeam, chargeBeam, createBeam, stepBeam } from './beam.js';
-import { harmer, holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
+import { harmer, holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend, stung } from './bossquarry.js';
 import { hullAvoidance } from './capital.js';
 import { open, silenced, works } from './capitalraid.js';
 import { ridersOn } from './latch.js';
@@ -41,6 +41,7 @@ import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier 
 import { breakOff, createIronmaw, createLauncher, ironmaw, launcher } from './ironmawfight.js';
 import { veiled } from './smoke.js';
 import { createGrazer, grazer, grazerGuns, grazerWay, spoilBurst } from './grazer.js';
+import { createWarden, spoilGuns, warden, wardenGuns } from './warden.js';
 import { FIELD_GUN, fieldgun, flakLow, screen, siege } from './baseguns.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, smokeGunState, smokegun, spoilSmoke, spoilWall } from './groundguns.js';
 
@@ -157,6 +158,12 @@ export const ROLE_STATS = {
   gunboat: {
     class: 'armoured', hull: 140, shield: 60, fireInterval: 0.35,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 50, minSpeed: 10, pitchRate: 0.9, yawRate: 0.8, rollRate: 1.2, alignRate: 1.5 },
+  },
+  // Met only over a planet, where it keeps one site (see warden.js): a gunboat's fire in bursts from behind a plough that
+  // stops what comes from ahead, so less hull; its long guns shoot truer, and land on whoever flies straight. It hovers (`hovers`: it flies the space step over a planet, with no stall).
+  warden: {
+    class: 'armoured', hull: 100, shield: 20, fireInterval: 0.14, boltDamage: 1.5, boltSpeed: 300, spread: 1, hovers: true,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 50, minSpeed: 0, accel: 30, pitchRate: 0.35, yawRate: 0.35, rollRate: 0.8, alignRate: 1.5 },
   },
   // The Aegis (the Compact's alone, see sides.js OWN_SIDE): a frigate whose ring (`aegisring`, a breakable part) wards
   // the ships of its side within its `ward`'s reach while it stands, and whose beam `lance` fires along its spine.
@@ -981,7 +988,7 @@ export const QUARRY_STATION = QUARRY_YOU;
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'frigate', 'reaver', 'tether', 'dropship', 'rival', 'fork', 'anvil']);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'warden', 'frigate', 'reaver', 'tether', 'dropship', 'rival', 'fork', 'anvil']);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
  * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
@@ -1040,6 +1047,7 @@ export const leftToYou = (e) => Boolean(e.ace) && !e.friendly;
  * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. An
  * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. A rider takes only a
  * ship it may (see rideable). With no one else out, the player or null. Draws nothing.
+ * One that keeps note of who hurts it (a warden: see the world's hurt) counts them as nearer (bossquarry.js stung).
  * `spare`: a ship it is kept off (a flight's two on you: see squad.js). A rival with a score to settle goes for whoever
  * they are sworn to before all that, while they show (see swornFoe).
  */
@@ -1059,12 +1067,12 @@ export function pickQuarry(ship, sim, spare = null) {
   let best = null, bestD = Infinity;
   const nearer = (w, weight = 1, pad = 0) => {
     if (!w?.alive || arriving(w) || !hostile(ship.side, w.side) || !watched(w) || (rider && !rideable(w, sim, ship))) return;
-    const d = Math.max(0, w.flight.position.distanceTo(pos) - pad) * weight;
+    const d = Math.max(0, w.flight.position.distanceTo(pos) - pad) * weight * stung(ship, w, sim.time);
     if (d < bestD) [best, bestD] = [w, d];
   };
-  if (seen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * (rider ? RIDER_YOU : hunts(ship) ? PREY_YOU : QUARRY_YOU)];
+  if (seen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * stung(ship, p, sim.time) * (rider ? RIDER_YOU : hunts(ship) ? PREY_YOU : QUARRY_YOU)];
   const guarding = sim.station?.alive || sim.freighters.some((f) => f.alive && f.convoy !== undefined);
-  for (const w of sim.wing) if (!w.brood?.shut) nearer(w, w.brood?.shy ?? (guarding ? QUARRY_GUARD : 1)); // a brood is small fry, a shut mimic a rock
+  for (const w of sim.wing) if (!w.brood?.shut) nearer(w, w.brood?.shy ?? (guarding ? QUARRY_GUARD : ship.presses ? w.pressShy ?? 1 : 1)); // a brood is small fry, a shut mimic a rock; `pressShy`: see baseships.js
   for (const f of sim.freighters) nearer(f);
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
   if (ship.presses) nearer(ship.presses, 1, TOWER_REACH); // a dropship over your base, its squad gone (see basefight.js)
@@ -1724,8 +1732,8 @@ function dropshipGuns(ship, sim, dt) {
   return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, _spire);
 }
 
-/** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's and a dropship's domes, a Reaver's turret, a grazer's cradle. */
-const GUNS = { grazer: (ship, sim, dt) => grazerGuns(ship, sim, dt, HELM, quarry(ship, sim)), gunboat: gunboatGuns, anvil: anvilGuns, dropship: dropshipGuns, reaver: reaverGuns };
+/** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's and a dropship's domes, a Reaver's turret, a grazer's cradle, a warden's turret. */
+const GUNS = { warden: (ship, sim, dt) => wardenGuns(ship, sim, dt, HELM, quarry(ship, sim)), grazer: (ship, sim, dt) => grazerGuns(ship, sim, dt, HELM, quarry(ship, sim)), gunboat: gunboatGuns, anvil: anvilGuns, dropship: dropshipGuns, reaver: reaverGuns };
 
 /**
  * Whether `ship` fires its guns this step, for a role in GUNS, else null (its controls' `fire` stands). The world asks
@@ -2770,6 +2778,7 @@ function roleState(role, rng) {
   if (role === 'reaver') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()), wreck: null }; // `wreck`: what it strips (see wreckOf)
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(...STRAFER_ORBIT), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   if (role === 'grazer') return createGrazer(rng);
+  if (role === 'warden') return createWarden(rng);
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'aegis') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), warding: false };
   if (role === 'tether') return { mode: 'move', timer: TETHER_FIRST, charge: 0, mark: null, held: null, hold: 0, strain: 0 }; // what it aims at, holds, and for how long; how long it has been boosted against
@@ -2834,7 +2843,7 @@ function roleState(role, rng) {
 const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, avoidance, boltSpeed, clearOf, curveAhead, draws: drawsOf, flyCourse, jawsClock, lance, hangOff, ON_AIM, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
 const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
-  dart, strafer, grazer: (ship, sim, dt) => grazer(ship, sim, dt, HELM, quarry(ship, sim)), rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
+  dart, strafer, grazer: (ship, sim, dt) => grazer(ship, sim, dt, HELM, quarry(ship, sim)), rammer, sniper, minelayer, courier, frigate, shielder, gunboat, warden: (ship, sim, dt) => warden(ship, sim, dt, HELM, quarry(ship, sim)), aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD, hornpeak: () => HOLD, sterndrive: () => HOLD,
   devilfish: (ship, sim, dt) => devilfish(ship, sim, dt, HELM), rayhorn: () => HOLD, raywing: () => HOLD, raytail: () => HOLD,
@@ -2884,6 +2893,7 @@ const INTERRUPTS = {
   repairrig: giveUpRepair,
   smokegun: spoilSmoke,
   grazer: spoilBurst,
+  warden: spoilGuns,
   launcher: breakOff,
 };
 
@@ -2944,6 +2954,7 @@ export function aiControls(ship, sim, dt, dodge = null) {
   if (dodge) dodge(ship, sim, c, dt);
   if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;
   const stats = ROLE_STATS[ship.role];
+  if (stats.hovers) return c; // it holds itself off the ground (warden.js)
   if (ship.role === 'grazer') return pullUp(ship, sim, c, { params: stats.flight, goal: { position: ship.flight.position, reach: 0, floor: LOW_CLEARANCE }, way: grazerWay(ship, _way) }); // it keeps its own height over the ground (grazer.js): only its way out is watched here
   return pullUp(ship, sim, c, { params: stats.flight, goal: goalOf(ship, sim), floats: stats.creature === true });
 }

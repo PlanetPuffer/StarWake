@@ -7,14 +7,14 @@
 //   lots   { l1: { id: 'homes', level: 1, broken, mending }, … }   by lot; `mending`: in scaffolding
 //   walls  { 3: { level: 1, broken }, … }   by section; a missing one is a low bank
 //   tower  { hurt }   burnt and in scaffolding
-//   pads   how many of the four pads by the strip have a ship on them
+//   ships  [{ ship: 'gunship', level: 2, broken, mending }, …]   its own ships, each at its berth (gen/baseberths.js)
 //   dark   the share of the windows gone dark, 0 to 1
 //   shields  whether its domes are up
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { HOME } from '../gen/homesystem.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, SPOTS, STANDS, STAND_X, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
-import { BASE_SHIP_PAINT, DEFENCE_PAINTS } from '../gen/palettes.js';
+import { DEFENCE_PAINTS } from '../gen/palettes.js';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { planShip } from '../gen/shipplan.js';
 import { createTerrain } from '../gen/terrain.js';
@@ -27,7 +27,7 @@ import { createHours } from './base/hours.js';
 import { LAMPS, burn, createNoise, skinMaterial } from './base/skin.js';
 import { createDome, createSmoke } from './base/smoke.js';
 import { createMist, createSky } from './base/sky.js';
-import { createSoup, paint } from './base/soup.js';
+import { berthsIn, createParked } from './base/parked.js';
 import { buildShipMesh } from './ships.js';
 import { inOneGo } from '../core/steps.js';
 import { newBase, sceneOf } from '../sim/base.js';
@@ -42,16 +42,6 @@ export const ON_STRIP = Object.freeze({ position: Object.freeze([STAND_X, STANDS
 export const STRIP_VIEW = Object.freeze({ eye: [262, STRIP_DECK + 14, STRIP.z + 6], look: [318, STRIP_DECK - 4, STRIP.z - 1], fov: 66 });
 
 const PAINT = DEFENCE_PAINTS.base;
-const WHOLE = 200; // units: how near a standing ship is drawn whole
-
-/** A ship far off: its hull, wings and fin in two dozen triangles. */
-function plainShip() {
-  const s = createSoup(), white = paint(BASE_SHIP_PAINT.body), rose = paint(PAINT.accent), dark = paint(0x3a3632);
-  s.hull([[-3, 0.9, 0.7], [0.6, 0.8, 0.7], [3.4, 0.15, 0.15]], (z) => (z > 1.4 ? rose : white), { ends: [dark, null] });
-  for (const k of [-1, 1]) s.fan([[k * 0.6, 0, 1], [k * 3, 0, -1.4], [k * 3, 0, -2.6], [k * 0.6, 0, -2.4]], white);
-  s.fan([[0, 0.5, -0.6], [0, 1.9, -2.6], [0, 0.5, -2.8]], rose);
-  return s.coloured(0.5);
-}
 
 const BAND = 1.6e6;
 const SINK = 120, LEAN = 0.3; // units and radians: how far the tower goes down and over as it falls
@@ -150,13 +140,13 @@ export function* buildBase(gfx, clock) {
   }
 
   const pieces = new Map(); // by name: { key, site, points, meshes }: what it was drawn from, what else it asks for (build.js), its triangles, and them drawn
-  const works = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture)), farShape = plainShip(), farPaint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const works = new THREE.Group(), own = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture));
   top.receiveShadow = true;
-  object.add(works, top);
+  object.add(works, own, top);
   const skin = skinMaterial(noise.map.texture);
-  let ships = [], shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
+  let parked = null, stood = null, shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
 
-  const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); if (m.geometry !== farShape) m.geometry?.dispose(); if (m.material !== farPaint) m.material?.dispose(); });
+  const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); m.geometry?.dispose(); m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
 
   function* build(state) {
@@ -200,7 +190,7 @@ export function* buildBase(gfx, clock) {
     picture.heights.needsUpdate = true;
 
     yield;
-    // What stands on it that is the game's own: defences, ships at rest, smoke, light and domes.
+    // What stands on it that is the game's own: defences, smoke, light and domes; and the ships at their berths.
     clear(works);
     works.clear();
     const { heart } = pieces.get('tower').site;
@@ -216,15 +206,17 @@ export function* buildBase(gfx, clock) {
       works.add(gun);
       yield;
     }
-    ships = all('ships').map(({ id, at, yaw }) => {
-      const near = buildShipMesh(planShip(createRng(3), id), BASE_SHIP_PAINT), far = new THREE.Mesh(farShape, farPaint);
-      near.position.set(at[0], at[1] + 1.5, at[2]);
-      near.rotation.y = yaw + Math.PI;
-      far.position.set(at[0], at[1] + 1.1, at[2]);
-      far.rotation.y = yaw;
-      works.add(near, far);
-      return { near, far };
-    });
+    const berths = JSON.stringify(berthsIn(state));
+    if (berths !== parked?.of) {
+      const made = yield* createParked(state);
+      clear(own);
+      own.clear();
+      parked = { ...made, of: berths };
+      if (state.fight && stood) parked.only(stood); // (those that fly are not drawn at their berths too)
+      if (parked.meshes.length) own.add(...parked.meshes);
+      yield;
+    }
+    else parked.only(state.ships.map(() => true));
     if (state.shields) for (const { id, x, z } of SPOTS) if (state.spots[id]?.id === 'generator' && !state.spots[id].broken) works.add(createDome([x, LEVEL, z], DOME_REACH));
   }
 
@@ -273,6 +265,11 @@ export function* buildBase(gfx, clock) {
       heartLight.visible = down < 0.15;
       cast = true;
     },
+    /** Of its own ships only those stand there that `stands` says, by their place in the list, till it is shown anew. */
+    standing(stands) {
+      parked.only(stood = stands);
+      cast = true;
+    },
     show(state) { inOneGo(this.showing(state)); },
     showing(state) {
       finish();
@@ -282,14 +279,13 @@ export function* buildBase(gfx, clock) {
     finish,
     solids() {
       finish(); // what is solid is what was bought, though it was still being stood
-      return buildSolids(terrain, [...pieces.values()].map((p) => p.points), [...pieces.values()].flatMap(({ site }) => [...site.guns.map(({ x, y, z }) => [x, y, z, 5]), ...site.ships.map(({ at: [x, y, z] }) => [x, y, z, 4])]));
+      return buildSolids(terrain, [...pieces.values()].map((p) => p.points), [...pieces.values()].flatMap(({ site }) => site.guns.map(({ x, y, z }) => [x, y, z, 5])).concat(berthsIn(shown).map(({ berth: { at: [x, y, z] } }) => [x, y - 1, z, 4])));
     },
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
       for (const { meshes } of pieces.values()) for (const m of meshes) m.renderOrder = order(m, camera);
       top.renderOrder = HIDES;
       plants.update(camera.position, quality);
-      for (const { near, far } of ships) { near.visible = near.position.distanceTo(camera.position) < WHOLE; far.visible = !near.visible; }
       relight();
       world.update(time, camera, quality);
     },

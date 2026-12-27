@@ -2253,3 +2253,9 @@ it), and add new deferred findings here in the PR that defers them.
 - An engine's fire can flash for one frame where a triangle is seen as a sliver: its `vLit` is read from outside its bounds and squared. Mended in `kitship.js` (`shade`, held
   to 0 to 1); `warship.js`, `cruiser.js` and `swarmlook.js` do the same sum and are not.
 - `crescent-charge` and `crescent-guns` (films) set `sw.input.boost`, which nothing reads: a film boosts by `key('Space', true)`.
+
+## Cairn's own ships (base-ships)
+
+- With eight hurt at once the last waits some three minutes to land: one takes off between two that land, and one from the Hangar is 25 s on its way to the strip.
+- Two squads from one landing ground that take the same way through a whole wall: the second's tanks stand behind the first's at the tower's foot for as long as those live, with nothing to do. Older than the
+  ships (`tests/vehicles.test.js`, whole wall, seeds 16 and 40, squads 48 s apart, a tower that cannot fall); not looked for in a real fight, where they are 95 s apart.
