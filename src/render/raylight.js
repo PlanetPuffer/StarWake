@@ -1,14 +1,15 @@
 // What a Devilfish's attacks look like off its body (docs/superpowers/specs/2026-12-27-devilfish-boss-design.md, §3), from the sim's own
 // state (sim/devilfishattacks.js): its burning beams (its tail's, its horns'), the lines that show where they will go, the light
-// drawn into the eye of its tail, the light under you before it breaches and the bar where it will come through, and its noose, a
+// at the mouths of its wings' guns, that drawn into the eye of its tail, the light under you before it breaches and the bar where it will come through, and its noose, a
 // wall of fire. Its guns' bolts are the game's own (effects.js); what is lit on it is devilfishview.js's.
 import * as THREE from 'three';
 import { EYE, placeOf } from '../gen/warships/devilfishrig.js';
-import { RAY, lanceLine, shearLine, hornMuzzle, tipPoint } from '../sim/devilfishattacks.js';
+import { RAY, gunsOf, hornMuzzle, lanceLine, portPoint, shearLine, tipPoint } from '../sim/devilfishattacks.js';
 import { burner } from '../sim/devilfishmind.js';
 
 const FIRE = new THREE.Color(0xff6a3a), AMBER = new THREE.Color(0xff9a3c), HOT = new THREE.Color(0xffd9a0);
-const BEAMS = 3, GLOWS = 12, SPARKS = 14, ROUND = 96;
+const BEAMS = 3, GLOWS = 40, SPARKS = 14, ROUND = 96;
+const MOUTH = 13;        // how wide a lit gun's glow is
 const DRAWN = 0.9;       // a beam is drawn this share of its half-width…
 const LIGHTS = 0.08, DIES = 0.12; // …and comes on, and goes, over this long
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -124,7 +125,7 @@ export function createRayLight(scene) {
       if (nGlows > 0) at.needsUpdate = tone.needsUpdate = true;
     },
     draw(boss, time, pose, poseOf, lines) {
-      const { act, noose } = boss.ai, it = { ai: boss.ai, flight: pose }; // it as it is drawn, between the sim's steps
+      const { act, noose, lit } = boss.ai, it = { ai: boss.ai, flight: pose }; // it as it is drawn, between the sim's steps
       if (noose) {
         const u = wall.material.uniforms, spec = RAY.noose;
         wall.visible = true;
@@ -132,6 +133,13 @@ export function createRayLight(scene) {
         u.uRing.value.set(noose.radius, spec.high * 1.35, 0, 0);
         u.uDrawn.value.set(noose.from, noose.side, noose.swept);
         u.uShow.value = noose.shut === null ? 1 : 1 + 0.5 * clamp01(noose.shut / spec.tight);
+      }
+      for (let s = 1; s >= -1; s -= 2) for (let i = gunsOf(boss, s) - 1; i >= 0; i--) { // each of its guns as it lights: which, and in what order, is read from far off
+        const k = lit.ports[s > 0 ? i : i + 7];
+        if (k < 0.02) continue;
+        portPoint(it, s, i, _from);
+        glow(_from, MOUTH * (0.7 + 0.6 * k), AMBER, 1.1 * k);
+        glow(_from, 0.4 * MOUTH, HOT, 1.6 * k);
       }
       if (!act || act.mode === 'set') return;
       const spec = RAY[act.what], doing = act.mode === 'do', { t } = act, telling = doing ? 1 : ease(t, 0, 0.8 * spec.tell);

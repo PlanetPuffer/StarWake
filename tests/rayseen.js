@@ -1,8 +1,8 @@
 // What a pilot sees of a Devilfish's attacks from the seat (not a test file itself): read by tests/devilfishseen.test.js and
 // tests/tools/devilfishseen.mjs. The eye is the chase camera's (src/render/camera.js) down your nose, on a wide window. At each
-// step of an attack of its at you: how much of its body is on the screen, how much of the width that takes, how far off it is, how much of what is
+// step of an attack of its at you: how much of its body is on the screen, how wide that is, corner to corner, in the screen's width, how far off it is, how much of what is
 // lit on it for this one you see (guns lit on a wing you see from behind are not), and how much of its fire on the way to you.
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Box2, PerspectiveCamera, Vector2, Vector3 } from 'three';
 import { BASE_FOV, createChaseRig, updateChaseCamera } from '../src/render/camera.js';
 import { EYE, GUNS, POINT, PORTS, WINGTIP, placeOf } from '../src/gen/warships/devilfishrig.js';
 import { burner } from '../src/sim/devilfishmind.js';
@@ -14,7 +14,7 @@ export const ASPECT = 16 / 9;
 export const READS = Object.freeze({ body: 0.6, sign: 0.6, least: 0.1, most: 0.85 });
 const NOSE = [0, 0, -9];
 
-const camera = new PerspectiveCamera(BASE_FOV, ASPECT, 0.1, 1e5), _p = new Vector3(), _to = new Vector3(), _fwd = new Vector3();
+const camera = new PerspectiveCamera(BASE_FOV, ASPECT, 0.1, 1e5), _p = new Vector3(), _to = new Vector3(), _fwd = new Vector3(), _box = new Box2(), _flat = new Vector2();
 
 /** Point `p` of the drawing's, on joint `on`, in the world. */
 const bodyAt = (ship, on, p, s, out) => placeOf(s === 0 ? on : `${on} ${s > 0 ? 'right' : 'left'}`, _to.set((s || 1) * p[0], p[1], p[2]), ship.ai.body, out).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
@@ -55,12 +55,13 @@ function bodyPoints(ship) {
 /** One look at `ship` with attack `act` from the eye as it stands: { off, body, wide, sign, fire (null: none in the air) }. */
 function look(sim, ship, act) {
   const you = sim.player.flight.position, points = bodyPoints(ship);
-  let seen = 0, lo = Infinity, hi = -Infinity;
+  let seen = 0;
+  const box = _box.makeEmpty();
   for (const [on, p, s] of points) {
     const at = s === 0 && on === 'in' ? _p.fromArray(p).multiplyScalar(10).applyQuaternion(ship.flight.quaternion).add(ship.flight.position) : bodyAt(ship, on, p, s, _p);
     const q = onScreen(at);
     if (inside(q)) seen++;
-    if (q) { lo = Math.min(lo, q.x); hi = Math.max(hi, q.x); }
+    if (q) box.expandByPoint(_flat.set(q.x, q.y / ASPECT));
   }
   const sign = signOf(ship, act), front = _fwd.set(0, 0, -1).applyQuaternion(ship.flight.quaternion).dot(_to.copy(camera.position).sub(ship.flight.position)) > 0;
   const lit = sign ? sign.filter(([on, p, s, before]) => (!before || front) && inside(onScreen(bodyAt(ship, on, p, s, _p)))).length / sign.length : 1;
@@ -70,7 +71,7 @@ function look(sim, ship, act) {
     bolts++;
     if (inside(onScreen(_p.copy(b.pos)))) there++;
   });
-  return { off: ship.flight.position.distanceTo(you), body: seen / points.length, wide: hi > lo ? (hi - lo) / 2 : 0, sign: lit, fire: bolts ? there / bolts : null };
+  return { off: ship.flight.position.distanceTo(you), body: seen / points.length, wide: box.isEmpty() ? 0 : box.getSize(_flat).length() / 2, sign: lit, fire: bolts ? there / bolts : null };
 }
 export const reads = (s) => s.body >= READS.body && s.sign >= READS.sign && s.wide >= READS.least && s.wide <= READS.most;
 

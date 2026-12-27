@@ -23,12 +23,18 @@ const sitter = (sim) => controls(sim);
 /** Whether the player's boost would go on (or stays on): held down while drained, it would latch off. */
 const canBoost = (sim) => sim.player.flight.boosting || sim.player.flight.boost >= TUNING_DEFAULTS.boostMinStart;
 
+const UP = new Vector3(0, 1, 0), _up = new Vector3();
+const BOTH = { horns: () => true, wrap: (act) => act.mode === 'do' }; // out of these by either side, once they are let go or seen
 const SEEN = 0.3; // the ace is this long into a warning before it does anything about it
 /** The ace reads every warning and takes the way out of it, boosting out of its hold and off the great ones; else it circles as the strafer does. */
 function ace(sim, boss, mind) {
   const { act, caught, noose } = boss.ai;
   if (caught?.who === sim.player) return controls(sim, { throttle: 1, boost: canBoost(sim) });
   if (act && act.mode !== 'set' && act.who === sim.player && (act.mode === 'do' || act.t > SEEN)) {
+    if (BOTH[act.what]?.(act) && act.exit === undefined) { // it boosts out of these, and on the way it is going already if either will do
+      const going = sim.player.flight.velocity.dot(act.what === 'horns' ? UP : _up.set(0, 1, 0).applyQuaternion(boss.flight.quaternion));
+      if (Math.abs(going) > 20) act.exit = Math.sign(going);
+    }
     const way = WAYS_OUT[act.what](sim, boss, act);
     if (way) mind.way = way;
     mind.until = sim.time + 1.6; // what it fired is still on its way
