@@ -570,7 +570,7 @@ const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
  * - Rider: one ship of the field (its average size, as the clamp's) is taken for the ride: silenced on you, and its
  *   fire turned on the field, RIDDEN_FIRE of what one slot of the field lands on you a second, untyped (its own kind,
  *   as mixed as the field's).
- * - Wake: a woken ship fights for you for its run: WOKEN_FIRE of one slot's fire, untyped. A use always finds a wreck
+ * - Raise: a woken ship fights for you for its run: WOKEN_FIRE of one slot's fire, untyped. A use always finds a wreck
  *   (a fight leaves them every few seconds).
  * - Shoal: its `count` skimmers for its run, each landing what a skimmer lands on a moving ship (THREAT.skimmer) at
  *   the sector's damage multiplier (theirs grows as every enemy's does), acid.

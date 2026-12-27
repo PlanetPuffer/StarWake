@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { load, parse } from '../scripts/film/film.mjs';
-import { lasts, layout, moment } from '../scripts/studio/round.mjs';
+import { laidOut, layout, sceneAt } from '../scripts/studio/round.mjs';
 
 const scenes = fileURLToPath(new URL('../scripts/film/scenes', import.meta.url)), OPTS = { guns: 'popup,flakbattery', near: true };
-const BUILTIN = new Set(['if', 'for', 'while', 'switch', 'return', 'function', 'catch', 'Math', 'Array', 'Object', 'Boolean', 'Number', 'Error', 'set', 'fly', 'eye', 'at']);
+const BUILTIN = new Set(['if', 'for', 'while', 'switch', 'return', 'function', 'catch', 'Math', 'Array', 'Object', 'Boolean', 'Number', 'Error', 'Set', 'set', 'fly', 'eye', 'at']);
 
 for (const file of readdirSync(scenes).filter((f) => f.endsWith('.mjs'))) {
   test(`${file} loads, its scenes are whole, and it names only what it has`, async () => {
@@ -44,23 +44,23 @@ test("a round's sheet is no taller than twice its width, with a picture for each
   assert.ok(cells.every((c) => c.y + c.h <= height && c.x + c.w <= 1400 && c.shot.things.length));
 });
 
-test("a round's design may say its own poses, rows, views and film", () => {
-  const MODELS = [{ name: 'ship' }], sizes = { ship: { x: 30, y: 20, z: 80 } };
-  const poses = [{ label: 'Far', seat: 800, zoom: 1 }, { label: 'Side', from: [1, 0, 0], wide: 2, look: [0, 0, -9] }, { label: 'Above', from: [0, 1, 0.1] }];
-  const ROUND = { seat: null, rows: [1, 2], strip: 300, line: 'All of them', choices: [{ title: 'A', models: [{ model: 'ship', label: '' }] }], poses: { ship: poses } };
-  const { cells } = layout({ ROUND, MODELS }, sizes, 0), [far, side, , all] = cells;
-  assert.deepEqual(cells.map((c) => c.says), ['Far', 'Side', 'Above', '']);
-  assert.equal(all.title, 'All of them');
-  assert.equal(all.h, 300);
-  const away = ({ eye, look }) => Math.hypot(...eye.map((v, i) => v - look[i]));
-  assert.ok(Math.abs(away(far.shot) - 800) < 1e-6 && far.shot.zoom === 1);
-  assert.equal(side.shot.look[2], -9);
-  const film = [{ label: 'In', hold: 1, move: 2, from: [1, 0, 0], state: { haul: 0 } }, { label: 'Out', hold: 0, from: [0, 0, 1], state: { haul: 1 } }];
-  assert.ok(Math.abs(lasts(film) - 3.6) < 1e-9);
-  const at = (t) => moment(MODELS, sizes, 'ship', film, 0, t, 3.6);
-  assert.equal(at(0.5).things[0].state.haul, 0);
-  assert.equal(at(2).things[0].state.haul, 0.5);
-  assert.equal(at(3.5).things[0].state.haul, 1);
-  assert.deepEqual([at(1.5).label, at(3).label], ['In', 'Out']);
-  assert.ok(at(3.5).eye[2] > 50 && Math.abs(at(3.5).eye[0]) < 1e-6);
+test('a finished model\'s sheet: its own rows of pictures, side by side and one under another; its scene moves from key to key', () => {
+  const shot = { label: 'x', model: 'm', state: { boost: 1 }, eye: [0, 5, 9] };
+  const { cells, height } = laidOut({ rows: [{ height: 300, shots: [shot] }, { title: 'Two', height: 200, shots: [shot, { ...shot, things: [{ model: 'a', at: [1, 0, 0] }, { model: 'b', at: [2, 0, 0], state: { boost: 0 } }] }] }] });
+  assert.equal(cells.length, 3);
+  assert.ok(cells[1].y >= 300 && cells[2].x >= cells[1].x + cells[1].w && cells[2].x + cells[2].w <= 1400 && height >= cells[2].y + 200);
+  assert.deepEqual(cells[2].shot.things.map((t) => [t.name, t.state.boost]), [['a', 1], ['b', 0]]);
+  const scene = { model: 'm', seconds: 4, eye: [[0, 0, 10], [4, 0, 10]], keys: [[1, { boost: 0 }], [3, { boost: 1, brake: 1 }]] };
+  assert.equal(sceneAt(scene, 0).things[0].state.boost, 0);
+  const mid = sceneAt(scene, 2);
+  assert.deepEqual([mid.things[0].state.boost, mid.things[0].state.brake, mid.eye[0]], [0.5, 0.5, 2]);
+  assert.equal(sceneAt(scene, 3.9).things[0].state.boost, 1);
+  // A list among its state stays as the last key has it; its look may move too; what a model carries rides in it; a blast goes off in one frame only.
+  const models = [{ name: 'm', load: ({ boost }) => [{ model: 'rider', at: [boost, 0, 0] }] }];
+  const lost = { model: 'm', seconds: 4, eye: [[0, 0, 10], [4, 0, 10]], look: [[0, 0, 0], [0, 2, 0]], blasts: [[1, [0, 1, 0], 3]], keys: [[0, { boost: 0 }], [2, { boost: 1, gone: ['arm'] }], [4, { boost: 1, gone: ['arm', 'leg'] }]] };
+  const [host, rider] = sceneAt(lost, 1, models).things;
+  assert.deepEqual([host.state.gone, rider.name, rider.on, rider.at[0]], [undefined, 'rider', 0, 0.5]);
+  assert.deepEqual([sceneAt(lost, 3, models).things[0].state.gone, sceneAt(lost, 2, models).look], [['arm'], [0, 1, 0]]);
+  const going = Array.from({ length: 120 }, (_, i) => sceneAt(lost, i / 30, models)).filter((f) => f.blasts.length);
+  assert.deepEqual(going.map((f) => f.blasts), [[{ at: [0, 1, 0], size: 3 }]]);
 });

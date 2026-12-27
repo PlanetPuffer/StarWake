@@ -22,9 +22,10 @@ const size = (name) => { const m = window.studio.made(name); return { x: m.size.
 /**
  * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, scale (one, or one an axis), state, on: the index of the one it rides in, `at` then
  * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
- * `words` ([title, line]) at its foot. `near` ([x, z], half): the sun's shadows drawn fine about there.
+ * `words` ([title, line]) at its foot. `near` ([x, z], half): the sun's shadows drawn fine about there. `blasts` ([{ at, size }])
+ * go off now, and all that have burn on by `step` seconds.
  */
-function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null }, [w, h]) {
+function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0 }, [w, h]) {
   const { gfx } = starwake, place = stage(), stood = [], used = new Map();
   for (const m of shown) gfx.scene.remove(m.holder);
   shown.clear();
@@ -50,6 +51,8 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
   }
   const cam = gfx.camera;
   cam.clearViewOffset(); cam.position.copy(place.at(eye)); cam.up.set(0, 1, 0).applyQuaternion(place.turn); cam.lookAt(place.at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  for (const b of blasts) starwake.view.effects.explosion(place.at(b.at), b.size);
+  if (step) starwake.view.effects.update(step, gfx.renderer.domElement.height, cam);
   starwake.view.redraw();
   gfx.render();
   const c = (shot.c ??= document.createElement('canvas')); c.width = w; c.height = h;

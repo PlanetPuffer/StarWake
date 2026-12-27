@@ -7,7 +7,7 @@ import { createRng } from '../../src/core/rng.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { SIDE_ROLES, planSideShip } from '../../src/gen/sidekits.js';
 import { ownSide } from '../../src/sim/sides.js';
-import { wornPalette, pickPalette } from '../../src/gen/palettes.js';
+import { starwakePalette, wornPalette, pickPalette } from '../../src/gen/palettes.js';
 import { pickSidePalette } from '../../src/gen/sidepaints.js';
 import { createKit } from '../../src/gen/shipkit/kit.js';
 import { buildShipMesh } from '../../src/render/ships.js';
@@ -37,7 +37,7 @@ function drawn(model, draw) {
 /** `model` (check.js) as `{ object, set(state) }`: built the way the game builds it where it says how (`show`). */
 function build(model) {
   const { show } = model, still = (object) => ({ object, set() {} });
-  if (show?.kind === 'ship') return still(buildShipMesh(planShip(createRng(3), show.role, null, show.fitted), wornPalette(createRng(3), 'compact')));
+  if (show?.kind === 'ship') return still(buildShipMesh(planShip(createRng(3), show.role, null, show.fitted), show.role === 'starwake' ? starwakePalette('compact') : wornPalette(createRng(3), 'compact')));
   if (show?.kind === 'raider') {
     const { role, side } = show, sided = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const plan = sided ? planSideShip(createRng(2), role, side) : planShip(createRng(2), role);
@@ -49,7 +49,8 @@ function build(model) {
   if (model.warship) {
     const ship = createWarship(model.warship);
     const sites = new Set(model.warship.fittings.filter((f) => f.wound).map((f) => f.name));
-    let hurt = new Set();
+    let hurt = new Set(), pieces = null;
+    const object = new THREE.Group().add(ship.object);
     // A number under a fitting's own name opens it alone, one under `heat <name>` lights it; what is in the list `gone` is shot off, its wound burning.
     const set = (state = {}) => {
       const { open = 0, turretYaw = 0, turretPitch = 0, gone = false, heat = 0 } = state, lost = new Set(Array.isArray(gone) ? gone.filter((n) => sites.has(n)) : []);
@@ -58,10 +59,26 @@ function build(model) {
       for (const name of lost) if (!hurt.has(name)) ship.hurt(name);
       hurt = lost;
       ship.pose();
+      if (!(state.broken > 0)) return;
+      // Come apart these seconds ago, each piece drifting as `model.drift` says ({ way, spin }, units and radians a second). It does not mend.
+      if (!pieces) object.add(...(pieces = ship.breakUp()).map((p) => p.object));
+      pieces.forEach((p, i) => {
+        const { way, spin } = model.drift[i], axis = new THREE.Vector3(...spin), rate = axis.length();
+        p.object.position.copy(p.at).addScaledVector(new THREE.Vector3(...way), state.broken);
+        p.object.quaternion.setFromAxisAngle(axis.normalize(), rate * state.broken);
+      });
     };
     /** Its fires as they burn where it now stands, long alight. */
-    const fires = () => { if (!ship.fires.length) return []; ship.object.updateWorldMatrix(true, false); for (const f of ship.fires) f.age = 10; ship.update(0); return ship.fires; };
-    return { object: ship.object, set, fires };
+    const fires = () => {
+      if (!ship.fires.length) return [];
+      ship.object.updateWorldMatrix(true, false);
+      for (const f of ship.fires) f.age = 10;
+      ship.update(0);
+      const at = object.getWorldQuaternion(new THREE.Quaternion());
+      for (const { stand } of pieces ?? []) { stand.position.applyMatrix4(object.matrixWorld); stand.quaternion.premultiply(at); }
+      return ship.fires;
+    };
+    return { object, set, fires };
   }
   if (model.pieces) {
     const object = new THREE.Group(), hinges = {};
@@ -89,7 +106,7 @@ function build(model) {
 
 /**
  * The model named `name`: `{ holder, set, radius, size, triangles, draws }`, built once. `holder`'s middle is the model's
- * (for one that stands on the ground, the ground under its middle), in the world's units (`unit` of them to one of its drawing's).
+ * (for one that stands on the ground, the ground under its middle; with `origin`, where it was drawn from), in the world's units (`unit` of them to one of its drawing's).
  * Another `key` builds it again, to stand it twice in one picture.
  */
 function made(name, key = name) {
@@ -112,6 +129,7 @@ function made(name, key = name) {
   });
   const middle = box.getCenter(new THREE.Vector3());
   if (model.ground !== undefined) middle.y = model.ground * (model.unit ?? 1);
+  if (model.origin) middle.set(0, 0, 0);
   scaled.position.sub(middle);
   const size = box.getSize(new THREE.Vector3());
   built.set(key, { model, holder, set, fires, middle, size, radius: size.length() / 2, lift: model.ground === undefined ? 0 : size.y / 2, triangles: Math.round(triangles), draws });

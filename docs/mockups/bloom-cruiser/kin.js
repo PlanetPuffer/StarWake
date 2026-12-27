@@ -1,5 +1,5 @@
-// What the three shapes for the Bloom's cruiser share (bloom-cruiser.js): the Ovarch's paints and light, lapped armour
-// over any run of outlines, the winch that throws its lines, the spitter, the ribbed engine horn and the marks of a loss.
+// What the Bloom's cruiser is made of (crescent.js): the Ovarch's paints and light, lapped armour over any run of outlines,
+// the winch that throws its lines, the spitter, the ribbed engine horn, the command house.
 // Lengths are the kit's; forward is -z, up +y.
 import * as THREE from 'three';
 import { hash, torn, face } from '../../../src/gen/warships/fittings.js';
@@ -160,12 +160,3 @@ export function house(k, [x, y, z], s) {
 
 /** What burns where a fitting was, in the world's units. */
 export const burns = (unit, at, out, r, long, smoke = 0) => ({ at: at.map((v) => v * unit), out, r, long, smoke });
-/** A ship to draw: `winches` and `spits` ([at, n]), `more` other fittings by name (each with a wound or none), `cuts` where it breaks. */
-export function ship({ id, name, unit, length, winches, spits, size, more = {}, cuts, draw }) {
-  const world = (v) => v.map((x) => x * unit), part = (kind) => ([at, n], i) => ({ name: `${kind}-${i + 1}`, kind, at: world(at), normal: n, size: world([size, size]), wound: burns(unit, at, n, kind === 'winch' ? 13 : 8, 26, kind === 'winch' ? 110 : 0) });
-  return {
-    id, name, unit, length: length * unit, cuts: cuts.map((z) => z * unit), scars: [], look: LOOK, draw,
-    fittings: [...winches.map(part('winch')), ...spits.map(part('spit')), ...Object.entries(more).map(([n, f]) => ({ name: n, kind: 'gear', at: world(f.at), normal: f.n, size: world([1, 1]), wound: f.r ? burns(unit, f.at, f.n, f.r, 34, 150) : null })),
-      ...cuts.map((z, i) => ({ name: `break-${i + 1}`, kind: 'break', at: [0, 0, z * unit], normal: [0, 1, 0], size: world([3, 3]), wound: burns(unit, [0, 0, z], [0, 1, 0], 20, 40, 200) }))],
-  };
-}
