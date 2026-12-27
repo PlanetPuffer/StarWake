@@ -224,6 +224,8 @@ export function createTerrain(plan, pads = []) {
       return out.set(-dx, 2 * EPS, -dz).normalize();
     },
     mean,
+    /** The level of a gas giant's sea of cloud, or null: over one, heights are counted from it. */
+    cloud: plan.biome === GAS ? mean : null,
     ceiling: mean + SURFACE.ceiling,
   };
 }

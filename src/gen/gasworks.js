@@ -25,7 +25,7 @@ export const SOLIDS = Object.freeze([
 
 /** The tops there are, one to a works (see gen/shipkit/gasworks.js): a well's derrick, a still's columns, a quay's tower. */
 export const TOPS = Object.freeze(['well', 'still', 'quay']);
-const APART = [560, 860], UP = [150, 205], NEAR = 330; // from each to the last; the deck over the cloud's level; none this near where you come in
+export const APART = [560, 860], UP = [150, 205], NEAR = 330; // from each to the last; the deck over the cloud's level; none this near where you come in
 const TURNS = 60; // tries for a place
 
 /** The works of planet `seed`: `[{ x, y, z, yaw, top, phase, scale }]`, `y` over the cloud's level, four of them, 500 to 900 from the next. */

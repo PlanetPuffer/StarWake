@@ -59,20 +59,22 @@ ${WEAR_GLSL}
 void main() {
   float r = length(vUv);
   if (r >= 1.0) discard;
-  float round = 1.0 - r * r, n = noise3(vec3(vUv * 1.7 + vSeed, uTime * 0.35 + vSeed)) * 0.65 + noise3(vec3(vUv * 4.1 - vSeed, uTime * 0.6)) * 0.35;
+  float cover = 0.0, much = 0.0, round = 1.0 - r * r, n = noise3(vec3(vUv * 1.7 + vSeed, uTime * 0.35 + vSeed)) * 0.65 + noise3(vec3(vUv * 4.1 - vSeed, uTime * 0.6)) * 0.35;
   if (vKind < 0.5) {
     float a = smoothstep(0.25, 0.95, round * 0.75 + n * 0.55 - 0.08) * round * (1.0 - vAge) * smoothstep(0.0, 0.08, vAge) * 0.62;
     vec3 c = mix(uShade, uLit, clamp(0.45 + 0.5 * vUv.y + 0.4 * (n - 0.5), 0.0, 1.0));
-    gl_FragColor = vec4(c * a, a);
+    gl_FragColor = vec4(c, 1.0); cover = a; much = a;
   } else if (vKind < 1.5) {
     float a = round * round * (0.55 + 0.9 * n) * (1.0 - vAge);
-    gl_FragColor = vec4(mix(vec3(1.0, 0.72, 0.36), vec3(0.9, 0.3, 0.08), vAge) * a * 2.6, 0.0);
-  } else gl_FragColor = vec4(vec3(1.0, 0.55, 0.24) * pow(round, 3.0) * 0.32 * (0.85 + 0.3 * noise3(vec3(uTime * 7.0, vSeed, 0.0))), 0.0);
+    gl_FragColor = vec4(mix(vec3(1.0, 0.72, 0.36), vec3(0.9, 0.3, 0.08), vAge) * 2.6, 1.0); much = a;
+  } else { gl_FragColor = vec4(1.0, 0.55, 0.24, 1.0); much = round * round * round * 0.32 * (0.85 + 0.3 * noise3(vec3(uTime * 7.0, vSeed, 0.0))); }
   #ifdef USE_FOG
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * gl_FragColor.a, smoothstep(fogNear, fogFar, vFogDepth));
+  float haze = smoothstep(fogNear, fogFar, vFogDepth);
+  if (cover > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, haze); else much *= 1.0 - haze;
   #endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * much, cover);
 }`;
 
 /** The gas over one works: vapour from its cells' vents, and the flame and the glow at its stack. All of it by the time alone, in one draw. */
@@ -163,13 +165,13 @@ export function createGasWorks(seed, level, { sea, lit, dark, wind }) {
     object, objects, plan,
     update(time) {
       gas.uniforms.uTime.value = time;
-      plan.forEach((w, i) => {
-        worksAt(w, time, pose);
+      for (let i = 0; i < plan.length; i++) {
+        worksAt(plan[i], time, pose);
         const g = objects[i];
         g.position.set(pose.x, level + pose.y, pose.z);
         g.rotation.set(pose.pitch, pose.yaw, pose.roll);
         sea.works[i]?.set(pose.x, level + pose.y, pose.z, 125);
-      });
+      }
       for (const { g, route } of lighters) {
         route(time, g);
         g.position.y += level;

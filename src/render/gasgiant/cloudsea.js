@@ -9,8 +9,8 @@ import { RISE, TILE, createSeaBake } from './bake.js';
 
 export const BOLTS = 3;    // the lightnings it can glow from at once
 export const SHADERS = 4;  // the works whose shade falls on it
-/** Of the frame's height, how much the march has, and its most steps: by quality. */
-const DETAIL = Object.freeze({ high: Object.freeze({ scale: 1 / 3, steps: 84 }), low: Object.freeze({ scale: 0.4, steps: 52 }) });
+/** Of the frame's height, how much the march has, its most steps and how long they are: by quality. */
+const DETAIL = Object.freeze({ high: Object.freeze({ scale: 0.29, steps: 78, stride: 1 }), low: Object.freeze({ scale: 0.36, steps: 48, stride: 1.4 }) });
 const KEPT = 0.9;          // of what the last frames saw, how much a frame keeps
 const LEAP = 60;           // the camera gone further than this in a frame has cut: nothing is kept
 const FAR = 5600;          // where it ends in haze
@@ -29,7 +29,7 @@ uniform mat4 uToWorld;
 uniform vec3 uEye, uSunDir, uSunLight, uSkyLight, uDeep, uUmber, uCream, uHaze;
 uniform vec2 uDrift;
 uniform vec4 uBolt[${BOLTS}], uWorks[${SHADERS}];
-uniform float uLevel, uTime, uShift;
+uniform float uLevel, uTime, uShift, uLit;
 uniform vec2 uFog;
 
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -57,7 +57,9 @@ float loose(vec3 p) {
   float band = smoothstep(${LOOSE[0].toFixed(1)}, ${(LOOSE[0] + 60).toFixed(1)}, p.y) * (1.0 - smoothstep(${(LOOSE[1] - 130).toFixed(1)}, ${LOOSE[1].toFixed(1)}, p.y));
   if (band <= 0.0) return 0.0;
   vec3 q = (p - vec3(uDrift.x * 2.6, 0.0, uDrift.y * 2.6)) * vec3(1.0, 2.1, 1.0) / 940.0;
-  float n = texture(uNoise, q).b, m = texture(uNoise, q * 4.3).r;
+  float n = texture(uNoise, q).b;
+  if (n < 0.44) return 0.0; // whatever its grain
+  float m = texture(uNoise, q * 4.3).r;
   return smoothstep(0.66, 0.86, n * 0.82 + m * 0.3 * band) * band;
 }
 void reached(float cover, float t, inout vec3 depths) { depths = min(depths, vec3(cover > 0.2 ? t : 1e4, cover > 0.5 ? t : 1e4, cover > 0.8 ? t : 1e4)); }
@@ -77,15 +79,15 @@ void main() {
     if (t >= end || left < 0.015) break;
     vec3 p = eye + way * t;
     vec4 m = texture(uMap, p.xz / ${TILE.toFixed(1)} + 0.5);
-    float fineStep = 5.0 + t * 0.0125, over = p.y - m.r;
+    float fineStep = STRIDE * (6.0 + t * 0.0135), over = p.y - m.r;
     if (over > 96.0) { // clear of it: on in long steps, short among the loose cloud
-      last = clamp((over - 60.0) * 0.62, fineStep, 34.0 + t * 0.05);
+      last = clamp((over - 60.0) * 0.62, fineStep, STRIDE * (34.0 + t * 0.05));
       float w = p.y < ${LOOSE[1].toFixed(1)} && t < 3000.0 ? loose(p) : 0.0;
       if (w > 0.0) {
         last = min(last, 26.0 + t * 0.012);
         float a = (1.0 - exp(-w * 0.012 * last)) * smoothstep(20.0, 120.0, t);
         vec3 c = mix(uUmber, uCream, 0.72) * (uSunLight * glow * 0.8 * (1.0 - 0.4 * w) + uSkyLight);
-        float haze = 1.0 - exp(-pow(t / uFog.x, 1.6));
+        float haze = 1.0 - exp(-pow(max(t / uFog.x, 0.0), 1.6));
         light += left * a * mix(c, uHaze, haze);
         at += left * a * t; sum += left * a;
         left *= 1.0 - a;
@@ -107,13 +109,13 @@ void main() {
         float o = thick(s, texture(uMap, s.xz / ${TILE.toFixed(1)} + 0.5).r, 0.0, beyond, still);
         sun *= mix(1.0, exp(-max(0.0, beyond + 14.0) * 0.026), 0.9);
       }
-      for (int k = 0; k < ${SHADERS}; k++) { vec3 o = p + vec3(0.0, uLevel, 0.0) - uWorks[k].xyz; float down = dot(o, uSunDir); if (down < 0.0) { vec3 off = o - uSunDir * down; sun *= 1.0 - 0.62 * (1.0 - smoothstep(uWorks[k].w * 0.45, uWorks[k].w, length(off))) * exp(down / 700.0); } }
+      if (sun > 0.0 && t < 2200.0) for (int k = 0; k < ${SHADERS}; k++) { vec3 o = p + vec3(0.0, uLevel, 0.0) - uWorks[k].xyz; float down = dot(o, uSunDir); if (down < 0.0) { vec3 off = o - uSunDir * down; sun *= 1.0 - 0.62 * (1.0 - smoothstep(uWorks[k].w * 0.45, uWorks[k].w, length(off))) * exp(down / 700.0); } }
       float open = m.a * (1.0 - 0.72 * lie);
       vec3 tone = mix(uUmber, uCream, m.b);
       // In the thick of it what is left is the day let down through it, thinner the deeper, and light and dark as it is thin and thick.
       vec3 c = tone * (uSunLight * sun * glow + uSkyLight * open + uDeep * exp(min(0.0, p.y - 20.0) / 150.0) * (1.5 - 1.05 * knot));
-      for (int k = 0; k < ${BOLTS}; k++) if (uBolt[k].w > 0.0) { vec3 o = p - uBolt[k].xyz; float r2 = dot(o, o); c += vec3(1.0, 0.93, 0.86) * uBolt[k].w * exp(-r2 / 68000.0) * (0.5 + 1.6 * exp(-r2 / 7000.0)); }
-      float haze = 1.0 - exp(-pow(t / uFog.x, 1.6));
+      if (uLit > 0.0) for (int k = 0; k < ${BOLTS}; k++) if (uBolt[k].w > 0.0) { vec3 o = p - uBolt[k].xyz; float r2 = dot(o, o); c += vec3(1.0, 0.93, 0.86) * uBolt[k].w * exp(-r2 / 68000.0) * (0.5 + 1.6 * exp(-r2 / 7000.0)); }
+      float haze = 1.0 - exp(-pow(max(t / uFog.x, 0.0), 1.6));
       c = mix(c, uHaze * (1.0 + 0.5 * pow(max(sunward, 0.0), 5.0)), haze);
       light += left * a * c;
       at += left * a * t; sum += left * a;
@@ -158,6 +160,9 @@ void main() {
       seenFar = mix(away, texture2D(tWasFar, was), uKept * 0.8);
     }
   }
+  // A number that is none would be kept for good.
+  if (any(equal(floatBitsToUint(seen) & uvec4(0x7f800000u), uvec4(0x7f800000u)))) seen = vec4(0.0);
+  if (any(equal(floatBitsToUint(seenFar) & uvec4(0x7f800000u), uvec4(0x7f800000u)))) seenFar = vec4(5000.0);
   gl_FragColor = seen;
   oFar = seenFar;
 }`;
@@ -180,11 +185,10 @@ void main() {
   vec4 far4 = uToWorld * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
   float z = max(d * dot(normalize(far4.xyz / far4.w - uEye), uAhead), uNearFar.x * 1.01);
   gl_FragDepth = clamp((uNearFar.y / (uNearFar.y - uNearFar.x)) * (1.0 - uNearFar.x / z), 0.0, 0.99999);
-  gl_FragColor = c;
-  #ifdef TONE_MAPPING
-  gl_FragColor.rgb = toneMapping(gl_FragColor.rgb / max(c.a, 1e-3)) * c.a;
-  #endif
+  gl_FragColor = vec4(c.rgb / c.a, 1.0); // as thick cloud is seen; then as much of it as there is
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb, 1.0) * c.a;
 }`;
 
 // The same worn by a solid thing's own material, smoothly: how much of the cloud lies before it, laid over it there.
@@ -216,10 +220,10 @@ export function createCloudSea({ level, sunDir, tones, wind, seed, fog }) {
   const march = {
     uMap: { value: bake.map }, uNoise: { value: bake.noise }, uToWorld: toWorld, uEye: eye, uSunDir: { value: sunDir },
     uSunLight: { value: tones.sun }, uSkyLight: { value: tones.sky }, uDeep: { value: tones.deep }, uUmber: { value: tones.umber }, uCream: { value: tones.cream }, uHaze: { value: tones.haze },
-    uDrift: { value: new THREE.Vector2() }, uBolt: { value: bolts }, uWorks: { value: works }, uLevel: { value: level }, uTime: { value: 0 }, uShift: shift, uFog: { value: new THREE.Vector2(fog, 0) },
+    uDrift: { value: new THREE.Vector2() }, uBolt: { value: bolts }, uWorks: { value: works }, uLevel: { value: level }, uTime: { value: 0 }, uLit: { value: 0 }, uShift: shift, uFog: { value: new THREE.Vector2(fog, 0) },
   };
   const whole = (fragmentShader, uniforms, more) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: SCREEN.replaceAll('varying', 'out'), fragmentShader: `${more ?? ''}layout(location = 0) out highp vec4 oLight;\n#define gl_FragColor oLight\n${fragmentShader.replaceAll('varying', 'in').replaceAll('texture2D', 'texture')}`, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
-  const marches = Object.fromEntries(Object.entries(DETAIL).map(([q, { steps }]) => [q, whole(MARCH.replace('STEPS', String(steps)), march)]));
+  const marches = Object.fromEntries(Object.entries(DETAIL).map(([q, { steps, stride }]) => [q, whole(MARCH.replace('STEPS', String(steps)).replaceAll('STRIDE', stride.toFixed(2)), march)]));
   const settle = whole(SETTLE, { tNow: { value: null }, tFar: { value: null }, tWas: { value: null }, tWasFar: { value: null }, uToWorld: toWorld, uWasClip: { value: new THREE.Matrix4() }, uEye: eye, uTexel: texel, uKept: { value: 0 } });
   const now = pair(), kept = [pair(), pair()];
   const screen = new FullScreenQuad(settle);
@@ -229,6 +233,8 @@ export function createCloudSea({ level, sunDir, tones, wind, seed, fog }) {
     uniforms: { tCloud: { value: null }, tFar: { value: null }, uToWorld: toWorld, uEye: eye, uAhead: { value: new THREE.Vector3() }, uNearFar: { value: new THREE.Vector2() }, uShift: shift },
   });
   const object = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), laid);
+  object.name = 'sea of cloud';
+  object.userData.bolts = bolts; // for whoever films a flash
   object.frustumCulled = false;
   object.renderOrder = -5; // after all that is solid, before all else that is see-through
 
@@ -249,8 +255,11 @@ export function createCloudSea({ level, sunDir, tones, wind, seed, fog }) {
       return material;
     },
     bake: (renderer) => { bake.bake(renderer); wasEye.y = 1e9; },
+    /** After this frame's `bolts` are set. */
     update(time) {
       march.uTime.value = time;
+      march.uLit.value = 0;
+      for (const b of bolts) march.uLit.value = Math.max(march.uLit.value, b.w);
       march.uDrift.value.set(-wind.x * time, -wind.y * time);
     },
     draw(renderer, camera, quality) {
@@ -258,7 +267,7 @@ export function createCloudSea({ level, sunDir, tones, wind, seed, fog }) {
       if (target) size.set(target.width, target.height); else renderer.getDrawingBufferSize(size);
       const w = Math.max(1, Math.round(size.x * scale)), h = Math.max(1, Math.round(size.y * scale));
       const fresh = now.width !== w || now.height !== h;
-      if (fresh) for (const t of [now, ...kept]) t.setSize(w, h);
+      if (fresh) { now.setSize(w, h); kept[0].setSize(w, h); kept[1].setSize(w, h); }
       texel.value.set(1 / w, 1 / h);
       eye.value.setFromMatrixPosition(camera.matrixWorld);
       toWorld.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);

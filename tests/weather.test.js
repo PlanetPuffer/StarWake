@@ -17,10 +17,10 @@ const { createSim } = await import('../src/sim/world.js');
 const terrainOf = (biome, seed = 5) => createTerrain(planSurface(seed, biome));
 
 test('every biome has its own mote, with every value in range', () => {
-  assert.deepEqual(Object.keys(WEATHER).sort(), [...BIOMES].sort());
+  assert.deepEqual(Object.keys(WEATHER).sort(), [...BIOMES, GAS].sort());
   assert.deepEqual(Object.fromEntries(BIOMES.map((b) => [b, WEATHER[b].mote])),
     { rocky: 'dust', ice: 'snow', desert: 'sand', lava: 'embers', ocean: 'spray', city: 'drizzle', alien: 'spores' });
-  for (const b of BIOMES) {
+  for (const b of [...BIOMES, GAS]) {
     const w = WEATHER[b];
     assert.ok(Number.isInteger(w.count) && w.count >= 200 && w.count <= 2000, `${b} count ${w.count}`);
     assert.ok(w.box >= 80 && w.box <= 300, `${b} box ${w.box}`);

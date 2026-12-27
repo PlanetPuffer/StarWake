@@ -1607,7 +1607,7 @@ const CONVOY_SHOTS = [
   { call: LOOK_ALONG_ROAD(SHELTER_DOOR, 120, 60) }, { shot: 'shelter' },
 ];
 
-/** Over the gas giant (Tab+I), in your seat at `from` with your nose to `to` ([x, over the level, z] each), two thirds of a second there. */
+/** Over the gas giant (Tab+Enter), in your seat at `from` with your nose to `to` ([x, over the level, z] each), two thirds of a second there. */
 const GAS_SEAT = (from, to) => `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, up = sim.terrain.mean;
   const at = new V(${from[0]}, up + ${from[1]}, ${from[2]}), way = new V(${to[0]}, up + ${to[1]}, ${to[2]}).sub(at).normalize(), yaw = Math.atan2(-way.x, -way.z), pitch = Math.asin(way.y);
@@ -1615,7 +1615,7 @@ const GAS_SEAT = (from, to) => `(() => {
   for (let k = 0; k < 40; k++) { f.position.copy(at).addScaledVector(way, k * 0.9 - 36); f.velocity.copy(way).multiplyScalar(54); sw.aim.reset(f.quaternion); sw.advance(1 / 60); }
   sw.view.redraw();
 })()`;
-const GAS_KEY = [{ key: 'Tab+KeyI', until: "starwake.sim.terrain?.plan.biome === 'gas'", max: 2 }];
+const GAS_KEY = [{ key: 'Tab+Enter', until: "starwake.sim.terrain?.plan.biome === 'gas'", max: 2 }];
 /** L until the surface's biome is `biome` and (if `test`, a page expression over `sim`) it holds. */
 const SURFACE = (biome, test = 'true') => [
   { key: 'KeyL', until: `starwake.sim.terrain?.plan.biome === '${biome}' && ((sim) => ${test})(starwake.sim)`, max: 14 },

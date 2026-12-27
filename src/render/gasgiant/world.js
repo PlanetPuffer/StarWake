@@ -21,10 +21,10 @@ uniform float uTime;
 ${NOISE_GLSL}
 void main() {
   vec3 d = normalize(vDir);
-  float up = clamp(d.y, 0.0, 1.0), s = max(dot(d, uSunDir), 0.0);
-  vec3 c = mix(uZenith, uHorizon, pow(1.0 - up, 3.4));
+  float up = clamp(d.y, 0.0, 1.0), s = dot(d, uSunDir);
+  vec3 c = mix(uZenith, uHorizon, pow(max(1.0 - up, 0.0), 3.4));
   // The ring of haze at the edge, brightest under the sun; and combed streaks high up, faint.
-  c += uHorizon * 0.16 * exp(-abs(d.y - 0.02) * 26.0) * (0.5 + 1.2 * s * s);
+  c += uHorizon * 0.16 * exp(-abs(d.y - 0.02) * 26.0) * (0.5 + 1.2 * max(s, 0.0) * max(s, 0.0));
   float bands = snoise(vec3(d.x * 1.3 + uTime * 0.0006, d.y * 9.0, d.z * 1.3)) * 0.6 + snoise(vec3(d.x * 3.1, d.y * 21.0, d.z * 3.1 - uTime * 0.001)) * 0.4;
   c *= 1.0 + 0.1 * bands * smoothstep(0.03, 0.2, d.y) * (1.0 - 0.7 * up);
   float m = dot(d, uMoon);
@@ -36,7 +36,7 @@ void main() {
     float lit = smoothstep(-0.05, 0.5, dot(n, uSunDir));
     c = mix(c, c * 0.82 + vec3(0.62, 0.57, 0.5) * lit * (0.62 + 0.3 * seas) * 0.85, disc);
   }
-  c += uSun * (0.16 * pow(s, 14.0) + 0.35 * pow(s, 160.0) + 3.2 * smoothstep(0.99925, 0.9996, s));
+  c += uSun * (0.16 * pow(max(s, 0.0), 14.0) + 0.35 * pow(max(s, 0.0), 160.0) + 3.2 * smoothstep(0.99925, 0.9996, s));
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -49,7 +49,8 @@ function createStorms(seed) {
   const r = createRng(seed).fork('gas storms');
   const all = Array.from({ length: BOLTS }, () => ({ at: 0, x: 0, y: 0, z: 0, power: 0, beats: [0, 0, 0] }));
   return (time, bolts, eye) => {
-    all.forEach((b, i) => {
+    for (let i = 0; i < BOLTS; i++) {
+      const b = all[i];
       let t = time - b.at;
       if (t > 1.6) { // the next: somewhere else, deep in the sea, mostly far off
         const a = r.range(0, Math.PI * 2), d = i === 0 ? r.range(500, 1100) : r.range(1300, 2900);
@@ -65,7 +66,7 @@ function createStorms(seed) {
         for (const beat of b.beats) if (t > beat) k += Math.exp((beat - t) * 9);
       }
       bolts[i].set(b.x, b.y, b.z, b.power * k);
-    });
+    }
   };
 }
 
@@ -107,9 +108,9 @@ export function createGasWorld(sim, root, scene, gfx) {
     update(time, camera) {
       sky.position.copy(camera.position);
       sky.material.uniforms.uTime.value = time;
-      sea.update(time);
       works.update(time);
       storms(time, sea.bolts, camera.position);
+      sea.update(time);
     },
     dispose() {
       forget();
