@@ -361,7 +361,7 @@ mines. Much better. Ensure the bosses or anything that uses the mines get the sa
 7. Pieces shot off gunboats and frigates (`2026-12-23-enemy-looks-design.md`, step 3), and the drawing flaws the model check lists.
 
 **The ground war** (`2026-12-26-ground-war-design.md`): designed and drawn, nothing built, no start named yet. 22 PRs, in the order of its section 14; PR 16, attacks on Cairn in waves and three sizes, stands on none of the others and may come first.
-Open with the owner: how the walker yard and the siege keep a pilot from just gunning the objective, and how often attacks come (its section 16). The store for what you own beyond your places is a design still to be written.
+Open with the owner: how the walker yard and the siege keep a pilot from just gunning the objective, how often attacks come, whether a full base should hold sieges alone too, and what is built first (its section 16). The store for what you own beyond your places is a design still to be written.
 
 **Not approved to build.** Each needs a new yes.
 
