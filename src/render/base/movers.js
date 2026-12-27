@@ -2,6 +2,7 @@
 // place, turn and size, played round and round), and its corners read it in the vertex shader. A frame hands over the time alone.
 // Its lamps are drawn by the same picture (air.js).
 import * as THREE from 'three';
+import { inOneGo } from '../../core/steps.js';
 import { mix, mix3 } from './parts.js';
 import { skinMaterial } from './skin.js';
 import { TAU, createSoup } from './soup.js';
@@ -42,9 +43,10 @@ export function movingSkin(noise, uniforms) {
   return material;
 }
 
-/** A crowd of movers: `shape(name, draw)` once for each look, `add(name, way, …)` each of them, then `finish()`. */
+const shapes = new Map(); // every look, drawn once for good: a name is one drawing
+/** A crowd of movers: `shape(name, draw)` for each look, `add(name, way, …)` each of them, then `finish()`, or `finishing()` in steps. */
 export function createMovers() {
-  const shapes = new Map(), list = [];
+  const list = [];
   let data = null;
   return {
     list, shapes,
@@ -69,14 +71,23 @@ export function createMovers() {
       return [0, 1, 2].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f ** 3));
     },
     /** { geometry, ways }: all of them as one, and the picture of their ways. */
-    finish() {
+    finish() { return inOneGo(this.finishing()); },
+    *finishing() {
       data = new Float32Array(WIDE * 4 * list.length);
       let n = 0;
-      list.forEach((m, row) => {
-        n += shapes.get(m.name).swing.length;
-        for (let i = 0; i < KEYS; i++) { const { at, yaw = 0, pitch = 0, roll = 0 } = m.way(i / KEYS); data.set([...at, m.size, yaw, pitch, roll, 0], (row * WIDE + i * 2) * 4); }
+      const first = new Map(); // of all on one way, the row that worked it out
+      for (const [row, m] of list.entries()) {
+        const shape = shapes.get(m.name);
+        if (!shape.geometry) { shape.geometry = shape.soup.finish(0.6); yield; }
+        n += shape.swing.length;
+        const like = first.get(m.way) ?? row, o = row * WIDE * 4;
+        first.set(m.way, like);
+        if (like < row) data.copyWithin(o, like * WIDE * 4, (like * WIDE + KEYS * 2) * 4);
+        else for (let i = 0; i < KEYS; i++) { const { at, yaw = 0, pitch = 0, roll = 0 } = m.way(i / KEYS); data.set([...at, m.size, yaw, pitch, roll, 0], o + i * 8); }
+        for (let i = 0; i < KEYS; i++) data[o + i * 8 + 3] = m.size;
         data.set([m.period, m.phase, m.step, 0], (row * WIDE + KEYS * 2) * 4);
-      });
+        if (like === row) yield;
+      }
       const ways = new THREE.DataTexture(data, WIDE, list.length, THREE.RGBAFormat, THREE.FloatType), geometry = new THREE.BufferGeometry();
       ways.needsUpdate = true;
       for (const [key, Kind, size] of [['position', Float32Array, 3], ['normal', Int8Array, 4], ['ink', Uint16Array, 4], ['metre', Float32Array, 2], ['way', Float32Array, 2]]) {
@@ -85,11 +96,12 @@ export function createMovers() {
         list.forEach(({ name }, row) => {
           const shape = shapes.get(name);
           if (key === 'way') { for (const k of shape.swing) { out[at++] = row; out[at++] = k; } return; }
-          const { array } = (shape.geometry ??= shape.soup.finish(0.6)).attributes[key];
+          const { array } = shape.geometry.attributes[key];
           out.set(array, at);
           at += array.length;
         });
         geometry.setAttribute(key, new THREE.BufferAttribute(out, size, Kind !== Float32Array));
+        yield;
       }
       return { geometry, ways };
     },
@@ -104,12 +116,17 @@ export function road(points) {
   const heading = (u) => { for (const d of [0.012, 0.03, 0.08, 0.2, 0.4]) { const [p, q] = [at(Math.max(0, u - d * 0.3)), at(Math.min(1, u + d))]; if (Math.hypot(q[0] - p[0], q[2] - p[2]) > 0.4) return headed(p, q)[0]; } return headed(points.at(-2), points.at(-1))[0]; };
   return (u) => ({ at: at(u), yaw: heading(u) });
 }
-/** Round a closed line of [x, y, z], at one speed. */
-export function round(points) {
+/** Round a closed line of [x, y, z], at one speed, its corners taken `soft` before and after them. */
+export function round(points, soft = 2) {
   const legs = points.map((p, i) => Math.hypot(...p.map((v, k) => points[(i + 1) % points.length][k] - v))), all = legs.reduce((a, b) => a + b, 0);
   const at = (u) => { let d = (((u % 1) + 1) % 1) * all, i = 0; while (d > legs[i] && i < legs.length - 1) d -= legs[i++]; return mix3(points[i], points[(i + 1) % points.length], d / legs[i]); };
-  const near = 2 / all, turned = (u) => mix3(mix3(at(u - near), at(u + near), 0.5), at(u), 0.4); // no corner is turned on the spot
+  const near = soft / all, turned = (u) => mix3(mix3(at(u - near), at(u + near), 0.5), at(u), 0.4); // no corner is turned on the spot
   return (u) => { const [yaw, up] = headed(at(u - 0.005), at(u + 0.005)); return { at: turned(u), yaw, pitch: -up }; };
+}
+/** Along an air lane, a closed line of many [x, y, z], leaning into its turns. */
+export function flown(points) {
+  const way = round(points, 9);
+  return (u) => { const p = way(u), turn = way(u + 0.004).yaw - way(u - 0.004).yaw; return { ...p, roll: -2.2 * Math.asin(Math.sin(turn)) }; };
 }
 /** A hop from `a` to `b` and back by way of `cruise` over both: up, across, down, and `rest` of its round on the ground at each, where it turns. */
 export function hop(a, b, cruise, { rest = 0.14 } = {}) {

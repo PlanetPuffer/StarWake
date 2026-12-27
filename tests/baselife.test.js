@@ -2,22 +2,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BASE_PLAN, CARTWAYS, CLIFF, STRIP, bare, brink, topAt } from '../src/gen/baseplan.js';
+import { inOneGo } from '../src/core/steps.js';
+import { BASE_PLAN, CARTWAYS, DOME_REACH, LEVEL, SPOTS, STRIP, bare, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
-import { createLife, landings, moversOf } from '../src/render/base/life.js';
+import { createLife, gathering, landings } from '../src/render/base/life.js';
 import { createPlants } from '../src/render/base/plants.js';
 import { createShade } from '../src/render/base/shade.js';
 
 const plants = createPlants(createTerrain(BASE_PLAN));
 const sites = new Map(); // a piece drawn once for all the states that share it
+const done = new Map(); // …and each state once for all the tests
+function stood(state) { if (!done.has(state)) done.set(state, standing(state)); return done.get(state); }
 /** `state` as it stands: its triangles' points, piece by piece, and what moves over it. */
-function stood(state) {
+function standing(state) {
   const pieces = Object.entries(piecesOf(state)).map(([name, part]) => { const key = name + JSON.stringify(part); if (!sites.has(key)) { const { s, vines } = drawPiece(name, part, bare); s.join(vines); sites.set(key, Float32Array.from(s.pos)); } return [name, sites.get(key)]; });
   const shade = createShade();
   for (const [, p] of pieces) shade.add(p);
-  const m = moversOf(state, shade.top);
+  const m = inOneGo(gathering(state, shade.top));
   m.finish();
   plants.terraces(shade.top, landings(shade.top));
   const trees = [], [near, , , , town] = plants.group.children, at = new THREE.Matrix4(), size = new THREE.Vector3(), foot = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -30,14 +33,16 @@ test('nothing that moves goes through anything that stands, whatever has been bu
   const { floor, round } = Math, key = (x, y, z) => (floor(x) + 1024) * 4194304 + (floor(y) + 512) * 2048 + floor(z) + 1024, turn = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3();
   const all = [];
   for (const [name, state] of PEACE) {
-    const { pieces, m, trees } = stood(state), taken = new Map(), columns = new Set();
+    const { pieces, m, trees } = stood(state), taken = new Map(), columns = new Set(), gone = new Map();
     m.list.forEach((mover, row) => {
+      if (gone.get(mover.way)?.has(mover.name)) return; // another of its look goes the same way
+      gone.set(mover.way, (gone.get(mover.way) ?? new Set()).add(mover.name));
       const { pos } = m.shapes.get(mover.name).soup, points = [];
       for (let t = 0; t < pos.length; t += 9) for (const [a, b, c] of [[1, 0, 0], [0.5, 0.5, 0], [1 / 3, 1 / 3, 1 / 3]]) points.push([0, 1, 2].map((i) => 0.94 * (pos[t + i] * a + pos[t + 3 + i] * b + pos[t + 6 + i] * c)));
       const seen = new Set(), solid = points.filter((q) => { const k = key(q[0] * 2, q[1] * 2, q[2] * 2); return q[1] > 0.9 && !seen.has(k) && seen.add(k); });
       for (let i = 0; i < 400; i++) {
-        const { yaw = 0, pitch = 0 } = mover.way(i / 400), at = m.at(row, (i / 400 - mover.phase) * mover.period);
-        turn.set(pitch, yaw, 0);
+        const { yaw = 0, pitch = 0, roll = 0 } = mover.way(i / 400), at = m.at(row, (i / 400 - mover.phase) * mover.period);
+        turn.set(pitch, yaw, roll);
         for (const q of solid) { p.fromArray(q).multiplyScalar(mover.size).applyEuler(turn); const [x, y, z] = [p.x + at[0], p.y + at[1], p.z + at[2]]; taken.set(key(x, y, z), mover.name); columns.add(floor(x / 8) * 4096 + floor(z / 8)); }
       }
     });
@@ -88,6 +93,19 @@ test('nothing that moves crosses the strip where ships run, nor the way in from 
   }
 });
 
+test('the air lanes keep clear of the shuttles, of each other and of the domes', () => {
+  for (const name of ['start', 'full']) {
+    const state = BASE_STATES[name], { m } = stood(state), rows = m.list.map((l, row) => [l, row]), one = (kind) => rows.find(([l]) => l.name.startsWith(kind));
+    const line = ([l, row]) => Array.from({ length: 900 }, (_, i) => m.at(row, (i / 900) * l.period)), gap = (a, b) => Math.min(...a.map((p) => Math.min(...b.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])))));
+    const lanes = [line(one('skiff')), line(one('ferry'))], hops = rows.filter(([l]) => l.name.startsWith('shuttle')).map(line);
+    assert.ok(gap(...lanes) > 16, `${name}: the lanes ${gap(...lanes).toFixed(1)} apart`);
+    for (const lane of lanes) {
+      for (const h of hops) assert.ok(gap(lane, h) > 12, `${name}: a shuttle ${gap(lane, h).toFixed(1)} off a lane`);
+      for (const { id, x, z } of SPOTS) if (state.spots[id]?.id === 'generator') for (const p of lane) assert.ok(Math.hypot(p[0] - x, p[1] - LEVEL, p[2] - z) > DOME_REACH + 6, `${name}: in the dome at ${p.map(Math.round)}`);
+    }
+  }
+});
+
 test('its places in the picture are the way it was given, to half a unit', () => {
   const { m } = stood(BASE_STATES.full);
   m.list.forEach((l, row) => { for (let i = 0; i < 700; i++) { const u = i / 700, p = m.at(row, (u - l.phase) * l.period), q = l.way(u).at; assert.ok(Math.hypot(...p.map((v, k) => v - q[k])) < 0.5, `${l.name} at ${u}: ${p} is not ${q}`); } });
@@ -95,7 +113,7 @@ test('its places in the picture are the way it was given, to half a unit', () =>
 
 test('five draws at most, the glows by night only; none in a fight, and on Low nothing is made till it is High', () => {
   const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, top = stood(BASE_STATES.full).top, fog = new THREE.Color();
-  const drawn = (state, quality, lamps) => { life.show(state, [[0, 210, 0, 1, '#ffffff', 0]], top, quality); life.update(1, eye, quality, lamps, fog, 900); return life.object.visible ? life.object.children.filter((o) => o.visible).map((o) => o.name) : []; };
+  const drawn = (state, quality, lamps) => { inOneGo(life.showing(state, [[0, 210, 0, 1, '#ffffff', 0]], top, quality)); life.update(1, eye, quality, lamps, fog, 900); return life.object.visible ? life.object.children.filter((o) => o.visible).map((o) => o.name) : []; };
   const movers = life.object.children.find((o) => o.name === 'movers');
   assert.deepEqual(drawn(BASE_STATES.full, 'low', 0), []);
   assert.equal(movers.geometry.attributes.position, undefined, 'made on Low');

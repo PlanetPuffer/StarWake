@@ -206,7 +206,7 @@ export function* buildBase(gfx, clock) {
     plants.terraces(shade.top, landings(shade.top));
     picture.heights.needsUpdate = true;
     yield;
-    life.show(state, all('lamps'), shade.top, gfx.quality);
+    yield* life.showing(state, all('lamps'), shade.top, gfx.quality);
     yield;
     // What stands on it that is the game's own: defences, ships at rest, smoke, light and domes.
     clear(works);

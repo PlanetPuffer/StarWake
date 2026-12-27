@@ -1,17 +1,19 @@
 // The life of Cairn (docs/superpowers/specs/2026-12-26-cairn-port-outposts-life-design.md, §5): what moves there while it is at peace, and
-// where. Shuttles hop between its terraces, carts go round inside the wall, the lift and the waterfall by the strip never stop, a crew works
+// where. Skiffs and ferries fly its two air lanes, shuttles hop between its terraces, carts go round inside the wall, the lift and the waterfall by the strip never stop, a crew works
 // at the pads, birds; and while something is broken, the yard's own at the dearest of it. Four draws, all moved in their shaders. Nothing of it
 // is solid, a target or on the radar, none of it is there in a fight or on Low, and it never asks for a frame.
 import * as THREE from 'three';
-import { CARTWAYS, LEVEL, LOTS, PADS, SECTIONS, SPOTS, sideOf, topAt } from '../../gen/baseplan.js';
+import { CARTWAYS, DOME_REACH, LEVEL, LOTS, PADS, SECTIONS, SPOTS, sideOf, topAt } from '../../gen/baseplan.js';
+import { inOneGo } from '../../core/steps.js';
 import { worth } from '../../sim/base.js';
 import { flock, glowSkin, glowsOf } from './air.js';
 import { BRIDGE, CARS, water } from './cliff.js';
-import { COATS, cart, fireCart, gear, hand, liftCar, plane, shuttle, tug } from './craft.js';
-import { createMovers, ease, hop, movingSkin, road, round } from './movers.js';
+import { COATS, cart, ferry, fireCart, gear, hand, liftCar, plane, shuttle, skiff, tug } from './craft.js';
+import { createMovers, ease, flown, hop, movingSkin, road, round } from './movers.js';
 import { TAU } from './soup.js';
 
-const DEG = Math.PI / 180, BIRDS = 90;
+const DEG = Math.PI / 180, BIRDS = 110;
+const FLOCKS = [[-60, LEVEL - 24, 470, 95], [500, LEVEL + 12, 335, 62]]; // by the lift and the falls, and past the end of the strip, where a take-off goes by
 const onGround = (x, z, up = 0.3) => [x, topAt(x, z) + up, z];
 const ledge = (deg, r) => [Math.cos(deg * DEG) * r, Math.sin(deg * DEG) * r];
 
@@ -52,11 +54,50 @@ const trips = (top) => TRIPS.map(([from, to]) => {
 });
 /** The places shuttles come down on: [x, y, z]; no tree is planted there. */
 export const landings = (top) => trips(top).flatMap((t) => (t ? [t.a, t.b] : []));
-function shuttles(m, top) {
-  trips(top).forEach((t, i) => {
+function shuttles(m, ways) {
+  ways.forEach((t, i) => {
     if (!t) return;
     m.shape(`shuttle ${i % 3}`, shuttle(i % 3));
     m.add(`shuttle ${i % 3}`, hop(t.a, t.b, t.high), { period: 26 + t.long / 9, phase: (i * 0.37) % 1, size: 1.2 });
+  });
+}
+/** Round the tower from bearing `a` to `b`, `r` off it and never further south than `south`: [x, z]. */
+const arc = (a, b, r, south = r) => Array.from({ length: 40 }, (_, i) => ledge(a + ((b - a) * i) / 39, r)).map(([x, z]) => [x, z > 0 ? (z * Math.min(r, south)) / r : z]);
+/**
+ * The air lanes: what is seen of the town's life from far off. One comes in from over the drop beyond the strip, goes round the tower and out
+ * again; the other goes round over the wall, the other way about. `low`: the least they fly over the ground; `every`: units between two.
+ */
+export const LANES = [
+  { way: [...arc(8, 332, 104), [150, -92], [240, -150], [420, -190], [860, -180], [960, -150], [985, -90], [950, -30], [860, -10], [420, -40], [240, -58], [150, -30]], low: 62, speed: 30, every: 84, ferries: 0 },
+  { way: arc(0, -351, 238, 222), low: 88, speed: 19, every: 74, ferries: 6 },
+];
+/** The line of each lane over `state`: [x, y, z] some 8 apart, over all that stands or flies in its way. */
+function lanes(state, top, ways) {
+  const flat = [], { spots } = state, domes = SPOTS.filter(({ id }) => spots[id]?.id === 'generator' && !spots[id].broken);
+  const over = (x, z) => {
+    let y = 0;
+    for (let a = -9; a <= 9; a += 3) for (let b = -9; b <= 9; b += 3) y = Math.max(y, top(x + a, z + b) + 13);
+    for (const d of domes) y = Math.max(y, LEVEL + Math.sqrt(Math.max(0, (DOME_REACH + 10) ** 2 - (x - d.x) ** 2 - (z - d.z) ** 2)));
+    for (const t of ways) if (t) { const [ex, ez] = [t.b[0] - t.a[0], t.b[2] - t.a[2]], k = Math.min(1, Math.max(0, ((x - t.a[0]) * ex + (z - t.a[2]) * ez) / t.long ** 2)); if (Math.hypot(x - t.a[0] - k * ex, z - t.a[2] - k * ez) < 16) y = Math.max(y, t.high + 14); }
+    for (const [p, q, r] of flat) if (Math.hypot(p - x, r - z) < 26) y = Math.max(y, q + 20);
+    return y;
+  };
+  return LANES.map(({ way, low }) => {
+    const line = new THREE.CatmullRomCurve3(way.map(([x, z]) => new THREE.Vector3(x, 0, z)), true), n = Math.round(line.getLength() / 8), at = line.getSpacedPoints(n).slice(0, n);
+    const of = (list, i) => list[(i + n) % n], floor = at.map(({ x, z }) => Math.max(LEVEL + low, over(x, z)));
+    let y = floor.map((_, i) => { let most = 0; for (let d = -9; d <= 9; d++) most = Math.max(most, of(floor, i + d)); return most; });
+    for (let k = 0; k < 2; k++) y = y.map((_, i) => { let all = 0; for (let d = -4; d <= 4; d++) all += of(y, i + d); return all / 9; }); // (no lower than any of its floor: it was widened by more)
+    const points = at.map(({ x, z }, i) => [x, y[i], z]);
+    flat.push(...points);
+    return points;
+  });
+}
+function traffic(m, state, top, ways) {
+  for (let k = 0; k < 3; k++) m.shape(`skiff ${k}`, skiff(k));
+  m.shape('ferry', ferry);
+  lanes(state, top, ways).forEach((points, w) => {
+    const { every, speed, ferries } = LANES[w], way = flown(points), long = points.length * 8, n = Math.round(long / every);
+    for (let i = 0; i < n; i++) { const big = Math.floor(((i + 1) * ferries) / n) > Math.floor((i * ferries) / n); m.add(big ? 'ferry' : `skiff ${[0, 1, 0, 2, 1][i % 5]}`, way, { period: long / speed, phase: i / n, size: big ? 1.5 : 2 }); }
   });
 }
 const CARTS = [7, 11], EVERY = 16.5; // on each way, and the seconds between two
@@ -109,12 +150,17 @@ function mending(m, state, top) {
     [[[-3.4, 4.6], [-4.2, 4.4], 3], [[3.6, 4.4], [4.4, -1], 1], [[0.4, 6], [1.4, 5.8], 3], [[-4, -1], [-3.4, 3], 4]].forEach(([a, b, coat], i) => m.add(`hand ${coat}`, road([[...by(a), 0], [...by(b), 0.3], [...by(b), 0.5], [...by(a), 0.8], [...by(a), 1]]), { period: 9 + 2 * i, phase: i * 0.3, step: 9 }));
   }
 }
-/** All that moves over the base as `state` has it, `top` the highest thing at each place. */
-export function moversOf(state, top) {
+/** All that moves over the base as `state` has it, `top` the highest thing at each place; in steps, as a purchase is stood (base.js). */
+export function* gathering(state, top) {
   const m = createMovers();
   m.shape('lift car', liftCar);
   CARS.forEach((way) => m.add('lift car', way, { period: 38 }));
-  carts(m); shuttles(m, top); crew(m, state.pads); mending(m, state, top);
+  carts(m); yield;
+  const ways = trips(top); yield;
+  shuttles(m, ways); yield;
+  traffic(m, state, top, ways); yield;
+  crew(m, state.pads); yield;
+  mending(m, state, top); yield;
   return m;
 }
 
@@ -122,35 +168,35 @@ export function moversOf(state, top) {
 export function createLife(noise) {
   const object = new THREE.Group(), at = (value) => ({ value });
   const light = { uTime: at(0), uWays: at(null), uDusk: at(0), uTall: at(1), uFogTone: at(new THREE.Color()), uShip: at(new THREE.Vector3(0, -999, 0)), uWas: at(new THREE.Vector3(0, -999, 0)) };
-  const falls = water(noise, light), birds = flock([-60, LEVEL - 24, 470], 95, BIRDS, light), skin = movingSkin(noise, { uTime: light.uTime, uWays: light.uWays });
+  const falls = water(noise, light), birds = flock(FLOCKS, BIRDS, light), skin = movingSkin(noise, { uTime: light.uTime, uWays: light.uWays });
   const moving = Object.assign(new THREE.Mesh(new THREE.BufferGeometry(), skin), { name: 'movers', frustumCulled: false, receiveShadow: true });
   const glow = Object.assign(new THREE.Points(new THREE.BufferGeometry(), glowSkin(light)), { name: 'glows', frustumCulled: false, renderOrder: 9 });
-  let key = null, still = true, make = null; // make: what is owed since the base last changed, on Low till it is High again
+  let key = null, still = true, owed = null; // owed: what is to be made since the base last changed, on Low till it is High again
   object.add(moving, falls, birds, glow);
   object.visible = false;
   return {
     object,
-    /** As the base stands now: `lamps` those that stand on it, `top` as in moversOf. In a fight all of it is under cover; on Low none of it is made. */
-    show(state, lamps, top, quality) {
+    /** As the base stands now: `lamps` those that stand on it, `top` as in gathering. In steps. In a fight all of it is under cover; on Low none of it is made. */
+    *showing(state, lamps, top, quality) {
       still = Boolean(state.fight);
       const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.pads]);
       if (still || now === key) return;
       key = now;
-      make = () => {
-        make = null;
+      const make = function* () {
+        const m = yield* gathering(state, top), { geometry, ways } = yield* m.finishing();
         light.uWays.value?.dispose();
-        const m = moversOf(state, top), { geometry, ways } = m.finish();
         light.uWays.value = ways;
         const all = [...lamps.map((l) => [...l, -1]), ...m.list.flatMap(({ name }, row) => m.shapes.get(name).lamps.map((l) => [...l, row]))];
         for (const [o, g] of [[moving, geometry], [glow, glowsOf(all)]]) { o.geometry.dispose(); o.geometry = g; }
       };
-      if (quality !== 'low') make();
+      owed = quality === 'low' ? make : null;
+      if (!owed) yield* make();
     },
     /** Each frame drawn: `lamps` 0 by day to 1 by night, `fog` its colour, `tall` the picture's height in pixels. */
     update(time, { position }, quality, lamps, fog, tall) {
       object.visible = !still && quality !== 'low';
       if (!object.visible) return;
-      make?.();
+      if (owed) { inOneGo(owed()); owed = null; }
       const { uTime, uShip, uWas } = light, gone = Math.min(0.1, Math.max(0, time - uTime.value));
       uTime.value = time; light.uDusk.value = lamps; light.uTall.value = tall;
       light.uFogTone.value.copy(fog);

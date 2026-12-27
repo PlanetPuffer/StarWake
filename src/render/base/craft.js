@@ -6,6 +6,8 @@ import { KIND, SECTION, paint } from './soup.js';
 const lamp = (r, g, b) => [r, g, b, KIND.light];
 /** Lamps, all under the bloom's threshold by day. */
 export const LIT = { warm: lamp(0.95, 0.66, 0.4), white: lamp(0.85, 0.82, 0.74), green: lamp(0.3, 0.85, 0.5), jet: lamp(0.95, 0.74, 0.5), amber: lamp(1.0, 0.6, 0.12) };
+/** What traffic shows by night, stronger than a lamp that stands: white before and amber behind, to be told from the lit town far off. */
+const HEAD = [1.5, 1.35, 1.05], TAIL = [1.7, 0.85, 0.2];
 const TRADES = [0x3d8f80, 0xc9a04a, 0x7566ad].map((hex) => ({ coat: paint(hex, 'plate', 1.02), flat: paint(hex) }));
 const PALE = paint(0xe9e0cd, 'plate', 1.04), GLASS = paint(0x2c4150), FACE = paint(0x9b6e55);
 /** What a crew wears, by who they are. */
@@ -23,7 +25,7 @@ export const shuttle = (k) => (c) => {
   s.hull([[-3.6, 0.8, 0.7, 0, 1.7], [-2.6, 1.35, 1.15, 0, 1.7], [1.6, 1.4, 1.2, 0, 1.7], [3.4, 0.9, 0.7, 0, 1.4], [4.1, 0.3, 0.25, 0, 1.2]], (z, j) => (z < -2.6 ? flat : (j === 1 || j === 5 || (z > 1.6 && j > 1 && j < 5)) ? GLASS : j === 3 ? flat : belly), { ends: [P.dark, P.shell] });
   for (const e of [-1, 1]) {
     for (const z of [-2.5, 2.1]) {
-      s.lathe([e * 2.7, 1.5, z], [[0.7, 0], [0.75, -0.25], [1.05, -0.3], [1.05, 0.3], [0.75, 0.3], [0.7, 0]], [P.dark, flat, flat, P.edge, P.dark], { seg: 8 });
+      s.lathe([e * 2.7, 1.5, z], [[0.72, 0.28], [0.72, -0.28], [1.05, -0.28], [1.05, 0.28], [0.72, 0.28]], [P.dark, flat, flat, P.edge], { seg: 5 });
       s.rod([e * 1, 1.7, z], [e * 2, 1.5, z], 0.2, P.steel, 0.2, 4);
     }
     s.box([0.2, 0.5, 3.4], [e * 1.1, 0, -0.4], P.steel);
@@ -32,6 +34,32 @@ export const shuttle = (k) => (c) => {
   s.box([0.7, 0.3, 0.3], [0, 1, 3.95], LIT.white); s.box([0.5, 0.4, 0.3], [0, 2.7, -2], LIT.warm);
   c.lamp([0, 1, 4.4], 5, LIT.white); c.lamp([0, 3, -2], 4, LIT.warm);
 };
+/** A skiff of the town's air lanes, 9 long: one plain tone, to be told far off, a glazed bow and a lifting pod on each side. */
+export const skiff = (k) => (c) => {
+  const { s } = c, flat = [P.edge, TRADES[1].flat, TRADES[0].flat][k];
+  s.hull([[-4.4, 0.7, 0.6, 0, 1.3], [-2.6, 1.4, 1.1, 0, 1.3], [1.4, 1.4, 1.1, 0, 1.3], [4.5, 0.4, 0.35, 0, 1]], (z, j) => (z > 1.4 && j > 1 && j < 5 ? GLASS : j > 5 || j < 1 ? P.edge : flat), { ends: [P.dark, flat] });
+  for (const e of [-1, 1]) {
+    s.box([1.1, 0.5, 5], [e * 2.5, 0.9, -1], flat, { top: [0.6, 0.8] }); s.box([1.6, 0.25, 1.4], [e * 1.6, 1.1, -1], P.steel);
+  }
+  s.box([0.3, 1.3, 1.6], [0, 2.1, -3], flat, { top: [1, 0.5], shift: [0, -0.4] }); s.box([0.7, 0.3, 0.3], [0, 1, 4.6], LIT.white);
+  c.lamp([0, 1.1, 5], 10, HEAD); c.lamp([0, 1.2, -4], 10, TAIL);
+};
+/** The town's ferry, 27 long: two rows of windows in a cream hull with sea green shoulders, a fan on an arm at each corner. */
+export function ferry(c) {
+  const { s } = c, TEAL = TRADES[0].flat, HALF = [[-13, 1.6, 1.3], [-11, 3.1, 2.5], [8, 3.2, 2.6], [11.6, 2.4, 1.9], [13.6, 0.9, 0.7]];
+  s.hull(HALF.map(([z, w, h]) => [z, w, h, 0, 3.2]), (z, j) => (j === 1 || j === 5 || (z > 8 && z < 11.7 && j > 0 && j < 6) ? GLASS : j === 2 || j === 4 ? TEAL : P.edge), { ends: [P.dark, P.edge] });
+  for (const e of [-1, 1]) {
+    for (let k = 0; k < 4; k++) s.box([0.3, 0.9, 2.2], [e * 3.05, 3.1, -9 + k * 4.4], LIT.warm); // lit windows along the glass
+    for (const z of [-8, 6.6]) {
+      s.lathe([e * 6, 3.6, z], [[1.55, 0.6], [1.55, -0.6], [2.3, -0.6], [2.3, 0.6], [1.55, 0.6]], [P.dark, TEAL, TEAL, P.edge], { seg: 7 });
+      s.box([2.6, 0.6, 1], [e * 3.6, 3.4, z], P.steel);
+    }
+    for (const z of [-7, 0, 7]) c.lamp([e * 3.6, 4, z], 7, LIT.warm);
+    s.box([0.8, 0.4, 0.4], [e * 6, 4.2, 6.6], LIT.white); s.box([0.8, 0.4, 0.4], [e * 6, 4.2, -8], LIT.warm);
+  }
+  s.box([5.9, 0.5, 19], [0, 1.1, -1.4], TEAL, { cut: 1.4 }); s.box([3, 1.1, 15], [0, 5.3, -2.4], P.shell, { cut: 0.8, cap: TEAL }); s.box([0.5, 3, 3], [0, 5, -10.6], TEAL, { top: [1, 0.6], shift: [0, -0.5] });
+  s.box([1.4, 0.5, 0.4], [0, 3, 13.5], LIT.white); c.lamp([0, 3.2, 14.2], 11, HEAD); c.lamp([0, 6, -12], 11, TAIL);
+}
 /** A small plane, 9 long: a high straight wing, twin booms, a round nose. */
 export function plane({ s }) {
   const { flat } = TRADES[1];
@@ -54,8 +82,8 @@ export const cart = (k) => (c) => {
   if (k % 3 === 0) crate(c, [0, 1.1, -0.9], [2, 1.7, 3.2], k + 1);
   else for (const z of [-2, -0.4]) { if (k % 3 === 1) s.box([1.8, 1.1, 1.3], [0, 1.1, z], P.green, { cut: 0.3 }); else s.lathe([0, 1.1, z], [[0.75, 0], [0.75, 1.5], [0.01, 1.7]], TRADES[2].coat, { seg: 7 }); }
   wheels(s, 1.2, [-1.9, 1.9]);
-  for (const e of [-1, 1]) { s.box([0.6, 0.4, 0.2], [e * 0.7, 0.7, 2.94], LIT.white); s.box([0.5, 0.3, 0.2], [e * 0.8, 0.8, -2.94], LIT.warm); c.lamp([e * 0.7, 0.9, 3.2], 4.5, LIT.white); }
-  c.lamp([0, 0.95, -3.2], 3.2, LIT.warm);
+  for (const e of [-1, 1]) { s.box([0.6, 0.4, 0.2], [e * 0.7, 0.7, 2.94], LIT.white); s.box([0.5, 0.3, 0.2], [e * 0.8, 0.8, -2.94], LIT.warm); }
+  c.lamp([0, 0.95, 3.3], 8, HEAD); c.lamp([0, 0.95, -3.3], 8, TAIL); // one before, one behind: far off two run into one
 };
 /** The yard's cart after an attack: a tank of water, an amber lamp going round on its cab. */
 export function fireCart(c) {
