@@ -353,6 +353,11 @@ In a fleet battle a capital that falls a third of a hull bar behind calls for he
 behind it. The gunboats and frigates among them do harm to the other capital's hull itself, so shoot those first if the call is
 the enemy's; the fighters go for whoever has lately hurt their capital the most. Your own capital does the same for you.
 
+For the Hegemony the **Bolt-on armour** (10,000 credits, in the Capital tab, for good) puts armour plates on your ship each
+time you leave the Bastion's bay: six, or four on the Switchblade and the Shepherd. What gets past your shield hits the nearest plate
+first. A plate takes hits worth 8% of your hull (12% where there are four), then breaks off, and the rest of a bigger hit goes through.
+Heat, lava and drains go past them. Land and launch again for a whole set. Without the Bastion you keep those you have until they are shot off.
+
 What is broken of your capital when a battle is decided stays broken after it. So does one part of it if your run ends in a
 sector where it stands, before you clear it. The dock's **Capital** tab shows it: bays (one order fewer a sector), defences, engines (it joins
 you less often) and decks (repair and rearm aboard cost half as much again). A part costs 800 credits to fix, or **Fix all**

@@ -126,6 +126,15 @@ export const FIGHT_SOUNDS = Object.freeze({
     if (effect === 'strong') HITS.strong.play(k, t, out);
   } },
   hitYou: { bus: 'hits', takes: 1, sure: true, dur: (shield) => (shield ? HITS.you : HITS.yourHull).dur, play: (k, t, out, shield) => (shield ? HITS.you : HITS.yourHull).play(k, t, out) },
+  /** A hit on you that a plate bolted over your hull takes: iron, dull, and no thud of your own. */
+  plateHit: { bus: 'hits', takes: 0, sure: true, dur: 0.26, play(k, t, out) {
+    k.clang(205 * k.about(0.03), t, 0.24, 0.1, out); k.tone('triangle', 205, 168, t, 0.1, 0.16, out);
+    k.burst(t, 0.03, 0.14, 'bandpass', 1500, 700, out); } },
+  /** A plate shot off you: its clamp cracks, and the iron rings as it turns away. */
+  plateOff: { bus: 'hits', takes: 0, sure: true, dur: 0.77, play(k, t, out) {
+    k.burst(t, 0.05, 0.3, 'bandpass', 2100, 900, out, { q: 1.4 });
+    k.clang(262 * k.about(0.02), t, 0.75, 0.13, out);
+    [0.17, 0.31, 0.42].forEach((d, i) => k.clang(392, t + d, 0.12, 0.05 - i * 0.012, out)); } },
   /** A boom and a crackle of debris; `size` the radius of what blew up. */
   explosion: { bus: 'blasts', takes: 1, dur: blastTime, duck: (size) => (size > BIG ? { kind: 'big', wait: 0, hold: 1.2 } : null), play: blast },
   killed: { bus: 'hits', takes: 1, sure: true, dur: (last) => (last ? 0.7 : 0.25), gap: STEP, play: killed },

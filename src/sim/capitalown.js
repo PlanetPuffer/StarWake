@@ -1,12 +1,13 @@
 // What the upgrades only one side's capital can have do in a sector (docs/superpowers/specs/2026-12-23-capital-tab-design.md,
 // "Upgrades of its own"; what each side is sold: capitalstate.js OWN_UPGRADES). The Compact's: Shelter, your shield comes back
 // faster near the ship; Pull-back, once a sector, a hit that would destroy you leaves you in its bay instead. The Hegemony's:
-// Foundry, a free item as you land. The Bloom's: Veil, near it enemy missiles lose you and your brood; Old codes, once a
+// Foundry, a free item as you land; Bolt-on armour, plates on your ship as you leave its bay (boltarmour.js). The Bloom's: Veil, near it enemy missiles lose you and your brood; Old codes, once a
 // sector a false order holds the enemy's next group back. They belong to no part of a ship, so nothing broken puts them to
 // sleep. The world asks here as you are hit, as you land, as a group is due and each step; only Foundry draws, from a stream of its own.
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { CONSUMABLE_IDS } from './arsenal.js';
+import { onPlates, placeOf, wholeSet } from './boltarmour.js';
 import { hullGap, hullPoint, nearHull } from './boss.js';
 import { carryRefusal } from './consumables.js';
 import { bayOpen, depthOf, docksOf, holdsAboard, takesIn } from './landing.js';
@@ -66,6 +67,12 @@ export function foundryItem(carry, caps, rng) {
   return fits.length > 0 ? rng.pick(fits) : null;
 }
 
+/** `player` with the plates `left` on (boltarmour.js), drawn with them; `left` null: none. */
+export function wear(player, left) {
+  player.plates = left;
+  if (left) player.plan = { ...player.plan, plated: true };
+}
+
 /**
  * What your capital has of `own` (whether each of OWN_UPGRADES: capitalstate.js capitalPerks) in `sim`, `seed`ed. `world`: `{ emit,
  * leap(ship, to), board(cap, bay, speed), deliver(id, from) }`: your ship jumped to a point at once, taken into a bay there,
@@ -93,7 +100,32 @@ export function createOwn(sim, own, seed, { emit, leap, board, deliver }) {
     emit({ type: 'veiled', capital: sim.home.cap.id, pos: o.pos.clone(), first: t === sim.player && !veiled });
     veiled ||= t === sim.player; // a creature's, you far off, is not yours to be told of
   };
+  let struck = { at: null, from: null, plate: false }; // where the blow landing now meets you, or whence, and whether a plate took any of it
+  /** What of a blow of `amount` on your hull its plates let through; one shot off falls away. */
+  const catches = (amount) => {
+    const { player } = sim, { through, off } = onPlates(player, sim.ship.id, amount, struck.at, struck.from);
+    struck.plate = true;
+    if (off >= 0) {
+      const [x, z] = placeOf(sim.ship.id, player.radius, off), at = new Vector3(x, 0, z);
+      emit({ type: 'plateOff', id: player.id, plate: off, at, pos: at.clone().applyQuaternion(player.flight.quaternion).add(player.flight.position) });
+    }
+    return through;
+  };
   return {
+    /** You are on the deck, or change ship there: its crews clamp a whole set of plates on the ship you fly. Whether they had any to put on. */
+    bolt() {
+      const { player } = sim;
+      if (!own.armour || player.plates?.every((l) => l === 1)) return false;
+      wear(player, wholeSet(sim.ship.id));
+      return true;
+    },
+    /** What stands before your hull as a blow lands `at` a point of you or comes `from` a way (damage.js `catches`), or null: no plate is left, or it is no blow but `burns` or drains. */
+    plated(at, from, burns) {
+      struck = { at, from, plate: false };
+      return !burns && (at || from) && sim.player.plates?.some((l) => l > 0) ? catches : null;
+    },
+    /** Whether a plate took any of the last blow. */
+    get onPlate() { return struck.plate; },
     /** How many times as fast your shield recharges where you are. */
     recharge: () => (near ? SHELTER_RATE : 1),
     /**

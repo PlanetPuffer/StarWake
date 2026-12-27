@@ -250,7 +250,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
     flak: () => audio.flak(), shellWarn: () => audio.shellWarn(), mine: () => audio.mineDrop(), wake: () => audio.mineArm(), emp: () => audio.emp(),
     shieldHit: () => audio.hit('shield'), hullHit: () => audio.hit('light'), fleshHit: () => audio.hit('creature'), explosion: () => audio.explosion(1),
     strongShieldHit: () => audio.hit('shield', 'strong'), weakHit: () => audio.hit('light', 'weak'), strongHullHit: () => audio.hit('light', 'strong'),
-    sealedHullHit: () => audio.hit('armoured', 'sealed'), youShield: () => audio.hitYou(true), youHull: () => audio.hitYou(false), kill: () => audio.killed(false), bossSeal: () => audio.bossSeal(),
+    sealedHullHit: () => audio.hit('armoured', 'sealed'), youShield: () => audio.hitYou(true), youHull: () => audio.hitYou(false), youPlate: () => audio.plateHit(), plateOff: () => audio.plateOff(), kill: () => audio.killed(false), bossSeal: () => audio.bossSeal(),
     broadside: () => audio.broadside(), shells: () => audio.broadsideHit(), section: () => audio.section(), capital: () => audio.capitalBreaks(), lost: () => audio.lost(), refused: () => audio.refused(),
     buy: () => audio.buy(), fit: () => audio.fit(), level2: () => audio.levelUp(2), level5: () => audio.levelUp(5), ship: () => audio.shipBought(), rank: () => audio.rankUp('compact'), order: () => audio.order(), mend: () => audio.mend(), arm: () => audio.arm(),
     inbound: () => audio.inbound('compact'), stand: () => audio.stand('compact'), snared: () => audio.snared('compact'), tell: () => audio.tell(1),
