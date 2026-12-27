@@ -18,6 +18,9 @@ const scene = (words, seconds, points, { back = 17, up = 5, fov = 70, wait = 0, 
     words, seconds, rigid: true, fov, hud: false,
     set() {
       gasGiant({ sectorSeed: SEED });
+      sim.enemies.length = 0; // the place alone: no guns, no fliers, no bolt
+      sim.objective = null;
+      sim.hazards.bolt.timer = Infinity;
       way = through(points(planWorks(sim.seed)), seconds);
       for (let t = 0; t < wait; t += 0.05) { ride(way, 0); sw.advance(0.05); }
       before?.(() => { ride(way, 0); sw.advance(1 / 30); });
