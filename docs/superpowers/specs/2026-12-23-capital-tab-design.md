@@ -374,6 +374,7 @@ still being drawn: until it is built the Bastion's row has one, "Only the Bastio
 - An enemy missile after you there **loses you for good** and flies on straight: one already in the air as you come near, and one just fired,
   before it has turned at all. They still fire, and at where you are: one can hit you if you sit still.
 - An elite that carries lock-on missiles **does not begin to lock** on you there, so it warns of none and fires none; a lock under way is lost.
+  (An elite missile frigate fires without a lock: its missile loses you as any.)
 - **Your brood too**, each creature by where it is itself.
 - **Missiles only**, whatever fires them, a boss included. Mines that hunt, shells and beams are as ever. Your own missiles, your
   brood's and the ark's are untouched.
@@ -699,3 +700,17 @@ about 5 battles. A battle you are shot down in is not won. The scripted pilots n
   these two and without, mean margin +0.030 (limit 0.25), 7.0 minutes at least (limit 5.5). Both act on you alone. No band was changed.
 
 **Not checked**: either of them by a person at the keyboard; whether 10,000 feels fair; the sounds, heard one after the other.
+
+## PR 7, Foundry, Veil and Old codes (2026-12-27)
+As "Upgrades of its own: Foundry, Veil and Old codes" has it: `src/sim/capitalown.js` for what they do, `OWN_UPGRADES` for whose they are.
+
+**Rulings while building**
+- **A Bloom pilot's run holds its ark's record** as a navy's run does (`run.home`), and the save keeps what it was sold (`capitals.bloom.own`).
+  Nothing of it is ever broken, whatever is in a save or however a run ends.
+- **Sounds**: the supply's own for Foundry, a cloak for Veil's first missile, a command drone's three radio ticks for Old codes. Nothing
+  new is drawn: a missile that loses you gives the sparks one gives in the Starwake's wake.
+- **`tests/tools/homeown.mjs`** flies the ark's home sectors with and without its two; `fleetwar.mjs --own foundry` the Bastion's battles.
+
+@@MEASURED
+
+**Not checked**: any of the three by a person at the keyboard; whether 10,000 feels fair for each; the sounds, heard in a fight.

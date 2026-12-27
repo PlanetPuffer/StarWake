@@ -9,7 +9,7 @@ import { mergeSummary } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { FLARE_THROWS } from '../src/sim/capitalflares.js';
 import { DECOY_THROWS } from '../src/sim/capitalguard.js';
-import { CODES_LATE, FOUNDRY_EVERY, SHELTER_RATE } from '../src/sim/capitalown.js';
+import { CODES_LATE, FOUNDRY_EVERY, FOUNDRY_MOST, SHELTER_RATE } from '../src/sim/capitalown.js';
 import { TOUGHER } from '../src/sim/capitalstate.js';
 
 const flying = (side, broken = [], credits = 5000, levels = {}) => ({ ...startingProgress(1), side, credits, capitals: { [side]: { broken, levels } } });
@@ -99,6 +99,6 @@ test("the upgrades only the Compact's ship has: words, price and whether they ar
   assert.equal(capitalTab(flying('compact'), null).own[1].buy.afford, false);
   const [foundry, ...more] = capitalTab(flying('hegemony'), null).own;
   assert.deepEqual([foundry.id, foundry.name, more], ['foundry', 'Foundry', []]);
-  assert.ok(foundry.line.includes(`${FOUNDRY_EVERY} seconds`));
+  assert.ok(foundry.line.includes(`${FOUNDRY_EVERY} seconds`) && foundry.line.includes(`${{ 3: 'three' }[FOUNDRY_MOST]} a sector`));
   assert.ok(capitalTab(flying('bloom'), null).own[1].line.includes(`${CODES_LATE} seconds`));
 });

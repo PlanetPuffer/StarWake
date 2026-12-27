@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { CONSUMABLE_IDS } from '../src/sim/arsenal.js';
 import { hullGap } from '../src/sim/boss.js';
-import { CODES_LATE, FOUNDRY_EVERY, VEIL_REACH, createOwn, foundryItem } from '../src/sim/capitalown.js';
+import { CODES_LATE, FOUNDRY_EVERY, FOUNDRY_MOST, VEIL_REACH, createOwn, foundryItem } from '../src/sim/capitalown.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { createRun, endRun, sectorOptions } from '../src/sim/run.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -61,6 +61,7 @@ test('Foundry: one item a landing, free, the next only once it has had its time;
     run(sim, FOUNDRY_EVERY, () => controls(sim));
     sim.player.consumables[0].count = 0;
     land(sim);
+    assert.equal(sim.player.consumables[0].count, i === 0 ? FOUNDRY_MOST - 2 : 0, 'the third, and then none');
   }
   assert.equal(sim.player.consumables[0].count, 0, 'three in a sector, and no more however long you wait');
   const full = bastion([[A, 99], [B, 99], [C, 99]]);
