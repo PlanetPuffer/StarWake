@@ -14,7 +14,8 @@ const { DIVER } = await import('../src/gen/diverplan.js');
 const { FLANKS } = await import('../src/gen/divers/hull.js');
 const { DIVERS } = await import('../src/gen/divers/index.js');
 const { hasDiver } = await import('../src/gen/diverloop.js');
-const { peek, pending } = await import('../src/render/kitbuild.js');
+const { RAIDER_ROLES, buildersFor } = await import('../src/gen/shipkit/raiders.js');
+const { get, peek, pending, raiderSpec, use } = await import('../src/render/kitbuild.js');
 const { createActors } = await import('../src/render/actors.js');
 const { createDiverView, diverShapes, wantDiver } = await import('../src/render/diverview.js');
 const { diverLines } = await import('../src/render/shadowcasters.js');
@@ -121,6 +122,16 @@ test('its shape is built a slice at a time before it is shown, so that no frame 
   assert.ok(slices > 10, `${slices} slices`);
   assert.ok(peek({ warship: DIVERS.compact }, true) && peek({ warship: DIVERS.compact.far }, true));
   assert.equal(diverShapes('compact').next().done, true);
+});
+
+test('it is done building with so many other ships in use that none more is kept', () => {
+  const inUse = [];
+  for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) for (const fine of [false, true]) if (inUse.length < 66) { const ship = get(raiderSpec(role, side), fine); use(ship); inUse.push(ship); }
+  assert.equal(inUse.length, 66);
+  let slices = 0;
+  for (const _ of diverShapes('hegemony')) if (++slices > 2000) break;
+  assert.ok(slices < 2000, 'it never ended');
+  for (const ship of inUse) use(ship, -1);
 });
 
 test('over an ocean that may have one its shape is asked for in the space above it, and over none is', () => {

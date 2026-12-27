@@ -157,6 +157,17 @@ test('every attack shows itself for its whole warning, however many gun houses a
   assert.ok(Math.abs(gap[0] / gap[1] - (1 + QUICKER)) < 0.06, `${gap[0]} and ${gap[1]}`);
 });
 
+test('a salvo ends when whom it was for is gone', () => {
+  const sim = emptySea(), w = sim.diver, at = beside(sim, 420);
+  until(sim, up, at);
+  w.takes(w.core, 'player');
+  until(sim, under, at);
+  const events = until(sim, () => sim.ordnance.activeCount > 0, at);
+  sim.player.alive = false;
+  for (let t = 0; t < 1; t += DT) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); }
+  assert.equal(told(events, 'fired').filter((e) => e.gun === 'missiles').length, 1);
+});
+
 test('one more missile for each gun house gone', () => {
   for (const gone of [0, 1, 2]) {
     const sim = emptySea(), w = sim.diver, at = beside(sim, 420);

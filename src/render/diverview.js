@@ -9,7 +9,7 @@ import { DIVER } from '../gen/diverplan.js';
 import { CUT, DIVERS, SCARS } from '../gen/divers/index.js';
 import { ROUND, SINKS } from '../sim/diverfight.js';
 import { createDiverWater } from './diverwater.js';
-import { buildSlices, peek, want } from './kitbuild.js';
+import { buildSlices, pending, want } from './kitbuild.js';
 import { createWarship } from './warship.js';
 import { createWreckFire } from './wreckfire.js';
 
@@ -41,9 +41,8 @@ export function wantDiver(sim) {
 
 /** `side`'s warship built a slice at a time, ahead of its view: a generator that yields between them, for it takes a quarter of a second. */
 export function* diverShapes(side) {
-  const shapes = shapesOf(side);
-  for (const shape of shapes) want(shape, true);
-  for (; !shapes.every((shape) => peek(shape, true)); yield) buildSlices(SLICE);
+  for (const shape of shapesOf(side)) want(shape, true);
+  for (; pending() > 0; yield) buildSlices(SLICE);
 }
 
 /** The warship of `sim` under `group`, lit by the sun at `sun`, `effects` the picture's: `sync(dt, time, quality, eye)` each frame, `eye` the camera's place; `dispose()`. */

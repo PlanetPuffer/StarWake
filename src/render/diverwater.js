@@ -60,9 +60,10 @@ const SHEET_FRAGMENT = /* glsl */ `
     vec2 slant = (vAt - vEye.xz) / max(vEye.y, 1.0) * min(uDepth, 1.0) * SINK;
     float shift = length(slant), far = max(shift - 60.0, 0.0); // past 60 it leans on toward you less and less, or low and far off it would lie off the sheet
     vec2 low = vAt + slant / max(shift, 1e-3) * (min(shift, 60.0) + 40.0 * (1.0 - exp(-far / 40.0)));
-    blur += 0.02 * far;
+    blur = min(blur + 0.02 * far, 2.0);
     float lt = clamp(abs(low.y) / 119.0, 0.0, 1.0), sunk = abs(low.x) + (wide - 0.5) * 9.0 * blur - 17.0 * (1.0 - lt * lt * lt);
     float dark = (1.0 - smoothstep(-1.0 - 3.0 * blur, 3.0 + 5.0 * blur, sunk)) * step(abs(low.y), 119.0) * smoothstep(0.02, 0.45, uDepth);
+    dark *= 1.0 - smoothstep(${(SHEET.wide * 0.75).toFixed(1)}, ${SHEET.wide.toFixed(1)}, abs(vAt.x));
     // Its back broken, that comes apart where it broke, and is lost to sight as its halves go down.
     dark *= smoothstep(0.0, 7.0, abs(low.y - CUT + (wide - 0.5) * 26.0) - 41.0 * uBroke + 7.0) * (1.0 - smoothstep(0.3, 0.85, uBroke));
     float c = 0.0, from = z + 112.0, along = max(from, 0.0);
