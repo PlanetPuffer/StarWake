@@ -1,0 +1,8 @@
+### Changed
+
+- **The Devilfish wears the Bloom's colours.** Pale bone plates, plum feathers and fins, and green light, fire and all. Its warnings are pink, so you can tell them from its fire.
+- **Its horns snap shut on a web of light.** The lamps down their inner sides light in pairs as they open, and join across as they shut: whoever is between them is hurt. Shoot a horn off and there is no web.
+- **It launches missiles.** Two to four from its wings now and then, whatever else it is doing. They follow you; shoot them down, or use flares or a decoy.
+- **Its ring of fire closes in about three seconds**, too fast to drift out of. Get out of it and it gives up at once, and comes on with its next attack.
+- **It is harder to dodge.** It aims again between volleys, its fire is faster and follows you a little, and each hit takes a bit less hull. Every attack still has a way out by flying, and no warning is shorter.
+- **Its warnings are easier to see**, above all those of its horns and of its two closing beams.

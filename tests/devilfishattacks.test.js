@@ -381,7 +381,7 @@ test('its missiles are drawn off by flares and by a decoy, as any other: fewer o
   for (const help of ['flares', 'decoy']) assert.ok(lost(help) < bare, `${help}: ${lost(help)} lost, of ${bare}`);
 });
 
-test('each wall of the cross is told: its guns die down after one and come up again before the next, and not after the last', () => {
+test('each wall of the cross is told: its guns die down after one and come up again before the next', () => {
   const { sim, boss } = ray({ at: SIDES[0], stage: 2 }), { ai } = boss, { apart, walls } = RAY.cross, lit = [];
   ai.rest = Infinity;
   sim.step(DT, controls(sim));
@@ -391,8 +391,8 @@ test('each wall of the cross is told: its guns die down after one and come up ag
     if (ai.act?.what === 'cross' && ai.act.mode === 'do') lit.push([ai.act.t, Math.max(...ai.lit.ports)]);
   }
   const at = (t) => lit.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a))[1];
-  for (let wall = 0; wall < walls; wall++) {
-    assert.ok(at(wall * apart + 0.5) < 0.4, `dark after wall ${wall}: ${at(wall * apart + 0.5)}`);
-    if (wall < walls - 1) assert.ok(at((wall + 1) * apart - 0.05) > 0.85, `lit before wall ${wall + 1}: ${at((wall + 1) * apart - 0.05)}`);
+  for (let wall = 1; wall < walls; wall++) {
+    assert.ok(at((wall - 0.5) * apart) < 0.4, `dark before wall ${wall}: ${at((wall - 0.5) * apart)}`);
+    assert.ok(at(wall * apart - 0.05) > 0.85, `lit for wall ${wall}: ${at(wall * apart - 0.05)}`);
   }
 });

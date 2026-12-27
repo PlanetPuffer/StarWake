@@ -252,7 +252,7 @@ const _web = { lit: 0, k: 0 };
 export function webOf({ ai: { act, caught, lost } }) {
   const spec = RAY.horns;
   if (lost.hornR || lost.hornL || (!caught && (act?.what !== 'horns' || act.mode !== 'do'))) return null;
-  if (caught) Object.assign(_web, { lit: STUDS.length, k: 0.55 });
+  if (caught) Object.assign(_web, { lit: STUDS.length, k: 0.16 }); // (low: you look along it from inside)
   else Object.assign(_web, { lit: Math.ceil(STUDS.length * clamp01((act.t - spec.joins) / (spec.shuts - spec.joins))), k: 1 - clamp01((act.t - spec.burns) / 0.1) });
   return _web;
 }
