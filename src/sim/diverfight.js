@@ -33,14 +33,14 @@ const _e = new Euler(0, 0, 0, 'YXZ'), _v = new Vector3(), _way = new Vector3();
 
 /**
  * The warship of `loop` (gen/diverloop.js planLoop) on `side`. `world` as walkerfight.js createWalker's, and `wet(x, z)`, whether there is water there. `beat` is its
- * loop, by the walkers' name; `houses` and `core` its parts, `aim` and `turrets` how its houses and its small guns are laid ({ yaw, pitch }), `clock` where it is in its
+ * loop, by the walkers' name; `houses` and `core` its parts, `aim` and `turrets` how its houses and its small guns are laid ({ yaw, pitch }), `place` where on its loop it is, and which way ({ x, z, yaw }), `clock` where it is in its
  * round, `stage` that by name (`under`, `guns`, `open`), `depth` how far down it is, 0 to 1, `under` that nothing reaches it, `lids` how far open, 0 to 1. `mode`: at `work`, in a `fight`, or `dead`.
  */
 export function createDiver(world, loop, side) {
   const { sim, terrain } = world, water = terrain.plan.liquid.level, place = { x: 0, z: 0, yaw: 0, pace: 1 };
   const body = { id: world.id, role: 'diver', side, alive: true, friendly: false, arrival: 0, radius: DIVER.radius, plan: { radius: DIVER.radius }, hull: hullOf(DIVER), dmg: null, mount: null, flight: { position: new Vector3(), velocity: new Vector3(), quaternion: new Quaternion() } };
   const w = {
-    side, plan: DIVER, beat: loop, water, body, around: loop.from, clock: ROUND.under - ROUND.rises, stage: 'under', depth: 1, lids: 0, gone: 0,
+    side, plan: DIVER, beat: loop, water, body, place, around: loop.from, clock: ROUND.under - ROUND.rises, stage: 'under', depth: 1, lids: 0, gone: 0,
     aim: DIVER.houses.map((g) => ({ yaw: g.rest, pitch: 0 })), turrets: DIVER.small.map((g) => ({ yaw: g.rest, pitch: 0 })), kicked: DIVER.houses.map(() => -Infinity),
     houses: DIVER.houses.map((g) => world.part('divergun', g.size)), core: world.part('divercore', DIVER.core.radius),
     attacks: null, step, has, takes, down, left: () => Math.max(0, w.core.dmg.hull) / w.core.dmg.hullMax,

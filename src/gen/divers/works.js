@@ -61,8 +61,8 @@ function masts(k) {
   const [eye, glass, pipeOf] = DIVER.masts.map(units);
   // A blade of a mast from `z0` at its foot, raked back to stand under its head at z.
   const post = (x, z, z0, y0, y1, w, d, paint = 'dark') => solid(k, [[y0, 1, z0], [y1, 0.62, z]].map(([y, s, at]) => [[x, y, at - d * s], [x + w * s, y, at - d * 0.2 * s], [x + w * 0.6 * s, y, at + d * s], [x - w * 0.6 * s, y, at + d * s], [x - w * s, y, at - d * 0.2 * s]]), { paint, ends: [null, 'metal'] });
-  post(eye[0], eye[2] - 0.12, eye[2] - 0.32, 3.95, 5.05, 0.13, 0.36, 'patch');
-  post(eye[0], eye[2], eye[2] - 0.16, 4.9, 6.22, 0.07, 0.19);
+  post(eye[0], eye[2] - 0.12, eye[2] - 0.32, 3.95, 5.05, 0.1, 0.3, 'patch');
+  post(eye[0], eye[2], eye[2] - 0.16, 4.9, 6.22, 0.055, 0.16);
   for (const [y, w, z] of [[5.35, 0.4, -0.1], [5.7, 0.28, -0.06]]) solid(k, [[[-w, y, eye[2] + z + 0.1], [0, y, eye[2] + z - 0.06], [w, y, eye[2] + z + 0.1], [0, y, eye[2] + z + 0.12]], [[-w, y + 0.05, eye[2] + z + 0.1], [0, y + 0.05, eye[2] + z - 0.06], [w, y + 0.05, eye[2] + z + 0.1], [0, y + 0.05, eye[2] + z + 0.12]]], { paint: 'metal', ends: ['metal', 'metal'] });
   joint(k, [eye[0], 6.2, eye[2]], (s) => { SWEEP.turn[1] = s.sweep; return SWEEP; }, () => {
     stack(k, [[6.18, ngon(8, 0.12)], [6.28, ngon(8, 0.16)]].map(([y, l]) => [y, l.map(([a, b]) => [a + eye[0], b + eye[2]])]), { paint: 'metal', ends: ['dark', 'dark'] });
@@ -70,11 +70,11 @@ function masts(k) {
     block(k, [0.7, 0.05, 0.03], [0, 6.4, eye[2] - 0.09], { paint: 'vein' });
   });
   block(k, [0.05, 0.12, 0.05], [eye[0], 6.52, eye[2]], { paint: 'dark' });
-  post(glass[0], glass[2], glass[2] - 0.22, 3.95, 5.6, 0.085, 0.2);
+  post(glass[0], glass[2], glass[2] - 0.22, 3.95, 5.6, 0.06, 0.16);
   pipe(k, [glass[0], 5.55, glass[2]], [glass[0], 5.8, glass[2]], 0.09, { n: 8, paint: 'metal' });
   block(k, [0.24, 0.24, 0.34], [glass[0], 5.76, glass[2]], { paint: 'dark', top: [0.8, 0.8] });
   block(k, [0.15, 0.1, 0.05], [glass[0], 5.83, glass[2] - 0.17], { paint: 'lamp' });
-  post(pipeOf[0], pipeOf[2], pipeOf[2] + 0.02, 3.6, 5.35, 0.12, 0.25, 'patch');
+  post(pipeOf[0], pipeOf[2], pipeOf[2] + 0.02, 3.6, 5.35, 0.09, 0.2, 'patch');
   solid(k, [[[pipeOf[0] - 0.13, 5.3, pipeOf[2] - 0.2], [pipeOf[0] + 0.13, 5.3, pipeOf[2] - 0.2], [pipeOf[0] + 0.1, 5.62, pipeOf[2] - 0.12], [pipeOf[0] - 0.1, 5.62, pipeOf[2] - 0.12]], [[pipeOf[0] - 0.14, 5.3, pipeOf[2] + 0.34], [pipeOf[0] + 0.14, 5.3, pipeOf[2] + 0.34], [pipeOf[0] + 0.1, 5.7, pipeOf[2] + 0.3], [pipeOf[0] - 0.1, 5.7, pipeOf[2] + 0.3]]], { paint: 'accent', ends: ['dark', 'soot'] });
 }
 

@@ -149,6 +149,7 @@ const DAMAGE_SMOKE = {
 const HOT = FIRE.slice(0, 2);
 const EMBERS = FIRE.slice(1);
 const SMOKES = [SMOKE];
+const WHITE_WATER = new THREE.Color(0.47, 0.54, 0.6); // white water, and steam
 const SHARDS = [SHARD];
 const DUSTS = [DUST], BLOWN = new THREE.Color(0.62, 0.56, 0.46), _puff = new THREE.Vector3();
 const arcColors = [null]; // arcSpark's and bounceSpark's: a burst picks from a list
@@ -689,6 +690,18 @@ export function createEffects(scene) {
     /** Dust of `color` thrown up at `p` and out along (`x`, `z`) at `speed`, `sz` big. */
     dustUp(p, x, z, speed, sz, color) {
       smoke.spawn(p, x * speed + off(5), 7 + Math.random() * 16, z * speed + off(5), color, sz * (0.7 + Math.random() * 0.6), 1.1, 1.4, 0, 1.6);
+    },
+    /** A puff of white water at `p` on its way (`x`, `y`, `z`), `sz` big, for `l` seconds. */
+    spray(p, x, y, z, sz, l) {
+      smoke.spawn(p, x, y, z, WHITE_WATER, sz, l, 1.6, 0, 1.3);
+    },
+    /** Steam blown out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share. */
+    steamOut(p, reach, seconds, dt) {
+      const v = (reach * 1.35) / seconds;
+      for (let i = 0; i < 420 * dt; i++) {
+        const z = Math.random() * 1.2 - 0.2, a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.max(0, 1 - z * z));
+        smoke.spawn(p, r * Math.cos(a) * v, z * v, r * Math.sin(a) * v, WHITE_WATER, 15 + Math.random() * 12, 1.5, 0.9, 0, 2);
+      }
     },
     /** Fire let out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share. */
     ventFire(p, reach, seconds, dt) {

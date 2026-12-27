@@ -109,3 +109,11 @@ function stern(k, look) {
   }
   look.stern?.(k);
 }
+
+/** Where water runs off it, for the picture (render/diverwater.js): strips of rows of points from its deck's edge down each flank to the sea, and down its tower. */
+export const FLANKS = Object.freeze((() => {
+  const zs = [-10.2, -9.4, -8.4, -7.3, -6.2, -4.6, -3, -1, 1, 3, 4.6, 6, 7.4, 8.4, 9.4, 10.2], at = (z, i) => { const b = Math.max(1, KEYS.findIndex((k) => k[0] >= z)), [p, q] = [KEYS[b - 1], KEYS[b]], t = (z - p[0]) / (q[0] - p[0]); return p[i] + (q[i] - p[i]) * t; };
+  const flank = (s) => [[0.5, 1, 0.05], [0.68, 0.84, 0.12], [1, 0.13, 0.2], [1.03, null, 0.24]].map(([w, up, off]) => zs.map((z) => [s * (at(z, 1) * w + off), up === null ? -0.3 : at(z, 5) + at(z, 2) * up + 0.04, z]));
+  const side = (s) => [[0.63, 2.74], [0.72, 1.46], [1.0, 1.2]].map(([x, y], i) => [-2.0, -1.4, -0.8, -0.2].map((z) => [s * x, y, z - 0.25 + (i ? 0 : 0.2)]));
+  return SIDES.flatMap((s) => [flank(s), side(s)]);
+})());
