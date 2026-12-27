@@ -48,8 +48,8 @@ function lance(fx, a, b, r, k, t) { if (k <= 0) return; (fx.lance ??= []).push([
 const aim = (fx, a, b, k) => (fx.beam ??= []).push([a, b, 0.35, FIRE, 0.6 * k]);
 /** Your own wake, where you are seen from far off. */
 const mine = (fx, me, t, k = 0.8) => trail(fx, me, t, { hex: 0x5fc0ff, r: 0.7 * k, k, long: 0.7 });
-/** `me` for the camera: it rises and sinks only `k` as much, so that a way out is seen. */
-const calm = (me, k = 0.2) => (t) => { const [x, y, z] = me(t); return [x, y * k, z]; };
+/** `me` for the camera: it rises and sinks only `k` as much (`side`: and moves aside so), so that a way out is seen. */
+const calm = (me, k = 0.2, side = 1) => (t) => { const [x, y, z] = me(t); return [x * side, y * k, z]; };
 const wakes = (fx, of, t, o) => { for (const s of SIDES) trail(fx, (q) => tip(of(q), s), t, { r: 0.8, k: 0.6, ...o }); };
 
 // ---- its way of moving: D1's wheel, in, over your back and out below ----
@@ -107,29 +107,29 @@ export function cross(t) {
   const fx = {}, it = crossing(t), me = pilot(meX, t, fx, 1.1), p = [0, 0, meX(t)[2]], eye = add(p, [0, 84, 120]); mine(fx, meX, t, 0.4);
   for (const s of SIDES) PORTS.forEach((_, i) => { const next = CROSS.find(([c]) => t < c + 0.2)?.[0]; mouth(fx, port(it, s, i), next ? 0.6 * ease(t, next - 0.55, next) : 0, 8); });
   fly(fx, CROSSED, t, eye, { speed: 320 });
-  return shot([thing(it), me], eye, add(p, [0, 6, -250]), 58, fx, ['The cross', 'Two walls go through each other. Slip from hole to hole']);
+  return shot([thing(it), me], eye, add(p, [0, -22, -250]), 58, fx, ['The cross', 'Two walls go through each other. Slip from hole to hole']);
 }
 
 // ---- 4, the tail's lance: who sits behind it is shot at from afar ----
 const lead = way([[0, [70, -34, -300]], [1.4, [44, -30, -420]], [2.8, [10, -26, -560]], [4.0, [-20, -10, -680]], [5.6, [-70, 40, -830]]]), LANCES = [{ aim: 0.35, hold: 1.1, fire: 1.75, end: 2.35 }, { aim: 2.7, hold: 3.1, fire: 3.7, end: 4.9 }];
-const meT = way([[0, [0, 0, 0]], [1.2, [0, 0, -76]], [1.75, [22, 6, -112]], [2.3, [70, 14, -150]], [3.0, [64, 8, -206]], [3.6, [52, 2, -256]], [4.2, [44, -56, -300]], [5.6, [30, -84, -400]]]);
+const meT = way([[0, [0, 0, 0]], [1.2, [0, 0, -76]], [1.75, [22, 6, -112]], [2.3, [70, 14, -150]], [3.0, [64, 8, -206]], [3.6, [52, 2, -256]], [4.1, [92, 44, -286]], [5.6, [170, 60, -370]]]);
 const aimed = (t) => { const s = LANCES[t < 2.5 ? 0 : 1]; return Math.min(t, s.hold); };
 const leading = (t) => { const it = flown(lead, t, { bank: 0, roll: 0.16 * Math.sin(t * 1.2) }), on = Math.max(ease(t, 0.3, 1.0) * (1 - ease(t, 2.3, 2.7)), ease(t, 2.7, 3.2) * (1 - ease(t, 4.9, 5.3))); return { ...it, state: { ...FLY, flap: 0.3, beat: t * 2, spread: on, sway: 0.25 * Math.sin(t * 1.4) * (1 - on), cock: 0.05 * on } }; };
 export function tail(t) {
-  const fx = {}, it = leading(t), me = pilot(meT, t, fx, 1.5), cam = shoulder(calm(meT, 0.3), (q) => add(leading(q).at, [30, 10, 0]), t, { back: 112, up: 74 }), from = eyeOf(it);
+  const fx = {}, it = leading(t), me = pilot(meT, t, fx, 1.5), cam = shoulder(calm(meT, 0.3, 0.4), (q) => add(leading(q).at, [30, 10, 0]), t, { back: 112, up: 74 }), from = eyeOf(it);
   for (const [n, s] of LANCES.entries()) {
     if (t < s.aim || t > s.end + 0.2) continue;
     const fixed = meT(aimed(t) + 0.1), turn = n ? lerp(0.17, -0.17, clamp((t - s.fire) / (s.end - s.fire))) : 0, d = unit(sub(fixed, from)), dir = unit([d[0] * Math.cos(turn) + d[2] * Math.sin(turn), d[1], d[2] * Math.cos(turn) - d[0] * Math.sin(turn)]), to = add(from, dir, 900);
     if (t < s.fire) { gather(fx, it, ease(t, s.aim, s.fire), t); aim(fx, from, to, t < s.hold ? 0.35 : 1); } else lance(fx, from, to, 4, 1 - ease(t, s.end, s.end + 0.18), t);
   }
   yours(fx, meT, (f) => leading(f + 0.4).at, 0, 1.2, t);
-  return shot([thing(it), me], cam.eye, cam.look, 60, fx, t < 2.6 ? ['The tail', 'Behind it, the eye finds you. When the line holds still, break'] : ['The tail', 'Later it sweeps: go under']);
+  return shot([thing(it), me], cam.eye, cam.look, 60, fx, t < 2.6 ? ['The tail', 'Behind it, the eye finds you. When the line holds still, break'] : ['The tail', 'Later it sweeps: go over it']);
 }
 
 // ---- 5, the whip: the tail over its back, and a stream that weaves ----
 const facingYou = way([[0, [-230, 50, -640]], [1.3, [-90, 30, -560]], [2.8, [90, 40, -470]], [4.0, [170, 90, -330]], [5.2, [150, 170, -80]]]);
 const meH = way([[0, [0, 0, 0]], [1.6, [0, 0, -30]], [2.3, [4, 6, -42]], [3.0, [4, 40, -58]], [4.0, [-4, 58, -90]], [5.2, [-20, 60, -150]]]);
-const swing = (t) => Math.sin((t - 1.25) * 8.2), over = (t) => ease(t, 0.1, 0.95) * (1 - ease(t, 3.1, 3.9));
+const swing = (t) => Math.sin((t - 1.25) * 8.2), over = (t) => ease(t, 0.1, 0.95) * (1 - ease(t, 4.1, 4.9));
 const whipping = (t) => ({ ...facing(facingYou(t), unit(sub(meH(t), facingYou(t))), [0.12, 1, 0]), state: { ...FLY, flap: 0.2, beat: t * 2, lift: 0.25 * over(t), cock: over(t), spread: over(t), sway: 0.75 * swing(t) * ease(t, 1, 1.3) * (1 - ease(t, 3, 3.4)) } });
 const WHIP = [];
 for (let t = 1.25; t < 3.05; t += 0.045) { const it = whipping(t), from = eyeOf(it), d = unit(sub([4, 0, -52], from)), a = 0.2 * swing(t); WHIP.push({ t, from, dir: unit([d[0] * Math.cos(a) + d[2] * Math.sin(a), d[1], d[2] * Math.cos(a) - d[0] * Math.sin(a)]) }); }
@@ -143,25 +143,26 @@ export function whip(t) {
 
 // ---- 6, the horns: close, they swing wide and shut ----
 const pass = way([[0, [130, 70, -560]], [1.2, [40, 22, -330]], [2.0, [4, 4, -170]], [2.7, [-10, 4, 10]], [3.4, [-60, 40, 190]], [4.4, [-190, 120, 380]]]), SNAP = 2.12;
-const meG = way([[0, [0, 0, 0]], [1.1, [0, 0, -14]], [1.7, [2, -12, -22]], [2.3, [4, -50, -30]], [3.2, [0, -62, -50]], [4.2, [-10, -56, -80]]]);
+const meG = way([[0, [0, 0, 0]], [1.1, [0, 0, -14]], [1.7, [2, -12, -22]], [2.3, [6, -50, -34]], [3.2, [30, -70, -110]], [4.2, [70, -60, -220]]]);
 const snapping = (t) => ({ ...flown(pass, t, { bank: 0.003 }), state: { ...flow([[0, FLY], [0.5, FLY], [1.3, { ...FLY, ...WIDE, flap: 0.1 }], [SNAP - 0.18, { ...FLY, ...WIDE, flap: 0.1 }], [SNAP + 0.1, { ...FLY, ...CLOSED, flap: 0.1 }], [2.9, { ...FLY, ...CLOSED }], [3.8, FLY], [4.6, FLY]], t, RAY4.base), heat: 0.2 + 0.6 * ease(t, 0.6, 1.3) } });
 const INNER = { horn: [[-0.9, 0, -1.4], [-0.7, 0.05, -3], [-0.45, 0.05, -4.4]], fore: [[-0.85, 0, -1.6], [-0.82, 0, -3.2], [-0.76, 0, -5], [-0.98, -0.06, -7.8]] };
 const edge = (it, side) => Object.entries(INNER).flatMap(([key, list]) => list.map((p) => at(key + side, p, it)));
 const hot = (fx, it, k) => { if (k > 0) for (const s of SIDES) { const pts = edge(it, s); line(fx, pts, 0.7 + 0.8 * k, AMBER, 1.1 * k); pts.forEach((p) => glow(fx, p, 13, AMBER, 0.5 * k)); glow(fx, pts.at(-1), 9, HOT, 1.1 * k); } };
 export function horns(t) {
-  const fx = {}, it = snapping(t), me = pilot(meG, t, fx, 1.4), p = meG(t), look = add(p, [0, lerp(24, 60, ease(t, 1.2, 2.2)), -200]);
+  const fx = {}, it = snapping(t), me = pilot(meG, t, fx, 1.4), e = ease(t, 0.5, 2);
+  mine(fx, meG, t);
   hot(fx, it, ease(t, 0.7, 1.3) * (1 - ease(t, 2.6, 3.2)));
   if (t > SNAP + 0.06) burst(fx, mix3(at('foreR', POINT[1], snapping(SNAP + 0.1)), at('foreL', POINT[1], snapping(SNAP + 0.1)), 0.5), t - SNAP - 0.06, 20, 6, 0.6);
   yours(fx, meG, (f) => snapping(f + 0.3).at, 0, 1.2, t);
-  return shot([thing(it), me], add(p, [22, lerp(44, 78, ease(t, 1.4, 2.2)), lerp(80, 160, ease(t, 0.8, 2))]), look, 64, fx, ['The horns', 'Close, they open and shut. Go under']);
+  return shot([thing(it), me], [lerp(22, 150, e), lerp(44, 40, e), lerp(80, 210, e)], [lerp(0, 0, e), lerp(24, -6, e), lerp(-200, -70, e)], 62, fx, ['The horns', 'Close, they open and shut. Go under']);
 }
 
 // ---- 7, the shears: a beam from each horn, closing ----
 const hold = way([[0, [-150, 60, -640]], [1.3, [-40, 34, -540]], [2.8, [30, 40, -460]], [4.0, [70, 100, -350]], [5.2, [40, 190, -110]]]), CUT = [1.25, 3.05];
-const meS = way([[0, [0, 0, 0]], [1.5, [0, 0, -26]], [2.2, [0, 22, -40]], [3.0, [2, 50, -58]], [4.0, [0, 60, -90]], [5.2, [-10, 60, -140]]]);
+const meS = way([[0, [0, 0, 0]], [1.5, [0, 0, -26]], [2.2, [0, 22, -40]], [3.0, [2, 50, -58]], [3.6, [50, 60, -76]], [5.2, [170, 84, -130]]]);
 const shearing = (t) => ({ ...facing(hold(t), unit(sub(meS(Math.min(t, 1.9)), hold(t))), [0.05, 1, 0]), state: { ...FLY, flap: 0.2, beat: t * 2, ...flow([[0, SHUT], [0.3, SHUT], [1.15, WIDE], [CUT[0] + 0.1, WIDE], [CUT[1], { open: 0.12, bend: 0.1 }], [3.7, SHUT], [5.2, SHUT]], t, RAY4.base) } });
 export function shears(t) {
-  const fx = {}, it = shearing(t), me = pilot(meS, t, fx, 1.3), cam = shoulder(calm(meS), hold, t, { back: 104, up: 60 }), k = ease(t, CUT[0] - 0.05, CUT[0] + 0.1) * (1 - ease(t, CUT[1] + 0.35, CUT[1] + 0.55)), u = ease(t, CUT[0] + 0.1, CUT[1]);
+  const fx = {}, it = shearing(t), me = pilot(meS, t, fx, 1.3), cam = shoulder(calm(meS, 0.2, 0.2), hold, t, { back: 104, up: 60 }), k = ease(t, CUT[0] - 0.05, CUT[0] + 0.1) * (1 - ease(t, CUT[1] + 0.35, CUT[1] + 0.55)), u = ease(t, CUT[0] + 0.1, CUT[1]);
   mine(fx, meS, t, 0.4);
   const f = unit(sub([0, 0, meS(CUT[1])[2]], it.at));
   for (const s of SIDES) {
@@ -198,7 +199,7 @@ export function noose(t) {
     pts.forEach((p, i) => { if (i % 2) { const u = (t * 1.3 + i * 0.37) % 1, d = ray(i, 2); (fx.beam ??= []).push([add(p, d, 26 * u), add(p, d, 26 * u + 4), 0.45, AMBER, 1.3 * k * (1 - u)]); } });
   }
   if (t > NOOSE.tight) burst(fx, ringAt(0, 0), t - NOOSE.tight, 80, 3);
-  const near = ease(t, 2.8, 4.4); mine(fx, meN, t);
+  const near = ease(t, 2.8, 4.4); mine(fx, meN, t, 1.4);
   return { ...shot([thing(it), me], [120 - 22 * t, lerp(280, 190, near), lerp(290, 160, near)], [0, 10 + 14 * t, -80], 50, fx, ['The noose', 'It draws fire round you, then pulls it tight. Climb or dive']), fill: 0.15 };
 }
 
@@ -224,7 +225,7 @@ export function part(t) {
 // ---- 10, its great move: it rolls on its side, and wings and horns shut round you as it goes by ----
 const comes = way([[0, [150, 130, -960]], [1.2, [60, 50, -640]], [2.2, [6, 8, -350]], [3.0, [0, 0, -100]], [3.7, [-10, -6, 130]], [5.2, [-60, 60, 560]]]), CLOSE = 2.98;
 const wrapping = (t) => ({ ...flown(comes, t, { bank: 0, roll: 1.45 * ease(t, 0.5, 1.7) }), state: { ...flow([[0, { ...FLY, flap: 0.2 }], [0.7, { ...FLY, flap: 0 }], [1.7, { ...FLY, ...WIDE, flap: 0, lift: 0.7 }], [2.5, { ...FLY, ...WIDE, flap: 0, lift: 0.7 }], [CLOSE + 0.05, { ...FLY, ...CLOSED, flap: 0, cup: 1 }], [3.7, { ...FLY, ...CLOSED, flap: 0, cup: 0.9 }], [4.8, FLY], [5.4, FLY]], t, RAY4.base), heat: 0.2 + 0.7 * ease(t, 0.6, 1.8), spread: ease(t, 0.7, 1.6) } });
-const meW = way([[0, [0, 0, 0]], [1.5, [0, 0, -26]], [2.2, [30, 4, -40]], [3.0, [128, 10, -66]], [3.8, [170, 14, -110]], [5.2, [150, 20, -210]]]);
+const meW = way([[0, [0, 0, 0]], [1.3, [0, 0, -26]], [1.9, [40, 4, -36]], [2.5, [128, 12, -50]], [3.4, [190, 20, -90]], [5.2, [230, 30, -240]]]);
 export function wrap(t) {
   const fx = {}, it = wrapping(t), me = pilot(meW, t, fx, 1 + 1.5 * ease(t, 1.7, 2.3)), k = ease(t, 0.7, 1.8) * (1 - ease(t, 3.2, 3.8));
   hot(fx, it, k); for (const s of SIDES) PORTS.forEach((_, i) => mouth(fx, port(it, s, i), 0.8 * k));
@@ -234,5 +235,5 @@ export function wrap(t) {
   const e = ease(t, 1.5, 2.8);
   return shot([thing(it), me], [lerp(6, 240, e), lerp(26, 150, e), lerp(66, 250, e)], [lerp(0, 30, e), lerp(10, 0, e), lerp(-300, -60, e)], 62, fx, ['Its great move', 'It rolls on its side and shuts round you. Get out over its back']);
 }
-export const SCENES4 = [['it flies', 7.2, moves], ['from outside', 3.2, movesOut], ['the ripple', 5, ripple], ['the drill', 4.2, drill], ['the horns', 2.5, horns], ['the lance', 5.4, tail], ['the whip', 4.8, whip], ['the cross', 4.6, cross], ['the breach', 4.1, breach], ['the noose', 5, noose], ['the shears', 4.7, shears], ['the wrap', 5, wrap], ['a wing off', 4, part]];
+export const SCENES4 = [['it flies', 7.2, moves], ['from outside', 3.2, movesOut], ['the ripple', 5, ripple], ['the drill', 4.2, drill], ['the horns', 2.9, horns], ['the lance', 5.3, tail], ['the whip', 4.8, whip], ['the cross', 4.6, cross], ['the breach', 4.1, breach], ['the noose', 5, noose], ['the shears', 4.7, shears], ['the wrap', 5, wrap], ['a wing off', 4, part]];
 export const MODELS4 = [RAY4, LOOSE];
