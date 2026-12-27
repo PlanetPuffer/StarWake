@@ -25,7 +25,7 @@ const STARTS = 0.7;          // s from standing to its full pace, and back
 const RISES = 1.4;           // of a crouch, a second: what it gets up by when it does not leap after all
 const ROOM = 22;             // units: nobody of theirs may stand this near where it comes down
 /** Of its hull, what a leg takes of the hits whose way goes through it before it comes off; with one off it goes at `limps` of its pace and hangs to that side by `hangs` (radians); with `lies` off it lies where it is, and fires on. */
-export const LEGS = Object.freeze({ holds: 0.2, limps: 0.55, hangs: 0.07, lies: 2 });
+export const LEGS = Object.freeze({ holds: 0.28, limps: 0.55, hangs: 0.07, lies: 2 });
 const THICK = 1.7;           // units either side of a leg's bones a shot's way still meets it
 const FLAT = 1.35;           // of a crouch: how low it lies
 const BURNS = 30;            // s a whole hull lasts one that lies: those behind it are not held up for good, nor you to hunt it down

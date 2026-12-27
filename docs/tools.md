@@ -223,6 +223,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--plus none,flak:3]`: the attack on your base flown to its
   end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, the base's share and what more of a
   defence is worth (see that file); for any number of that fight. Many fights: `npm run remote -- basefight`.
+- `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,
+  crouches and leaps your wall in that fight, and how long it lives; for a change to when they come or their numbers.
 - `node tests/tools/basepace.mjs [--runs 600]`: how often your base is attacked, by pilot and length of run, what a skipped attack breaks and
   what fixing it costs against the pay of defending, and what ten runs of skipping cost; for a change to what brings one or to any price of
   the base. The model is `tests/basepacekit.js`.

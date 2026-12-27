@@ -172,7 +172,7 @@ test('two leap no lower and land clear of each other and of whoever is there', (
   assert.ok(Math.hypot(o.ship.flight.position.x, o.ship.flight.position.z) < 200, 'both are in');
 });
 
-test('its numbers', () => { const { hull, speed } = VEHICLES.stalker; assert.ok(hull > 2 * VEHICLES.tank.hull && speed < VEHICLES.tank.speed); });
+test('its numbers', () => { const { hull, speed } = VEHICLES.stalker; assert.ok(hull > 2 * VEHICLES.tank.hull && speed < 1.2 * VEHICLES.tank.speed); });
 
 test('drawn, a foot that is down stays on its spot of ground however it goes and turns, before its leap and after, and the others step', () => {
   for (const by of ['hegemony', 'compact']) {

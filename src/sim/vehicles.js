@@ -22,7 +22,7 @@ export const VEHICLES = Object.freeze({
   tank: { hull: 150, speed: 9, reach: 200, every: 2.5, damage: 20, shot: 220, light: { reach: 250, every: 0.8, damage: 3.5, shot: 260, spread: 1.6 } },
   siegegun: { hull: 110, speed: 7, reach: 420, every: 5, damage: 50, blast: 20, lit: 2, shot: 95, flies: 2.6, lob: 26 },
   flaktank: { hull: 110, speed: 9, reach: 450, burst: 6, apart: 0.3, rest: [2.6, 4], damage: 6, blast: 16, fuse: 14, shot: 260, spread: 2.2 },
-  stalker: { hull: 340, speed: 8.5, reach: 200, every: 1.6, damage: 26, shot: 220, light: { reach: 250, every: 0.8, damage: 3.5, shot: 260, spread: 1.6 } },
+  stalker: { hull: 720, speed: 10, reach: 200, every: 1.6, damage: 26, shot: 220, light: { reach: 250, every: 0.8, damage: 3.5, shot: 260, spread: 1.6 } },
 });
 /** Squad `n`'s three: two tanks, and a siege gun or a flak tank in turn. */
 const abreast = (places) => places[0][2] === places[1][2];
@@ -46,7 +46,7 @@ const ONWARD = 3;          // …or, driven out of a dropship, so many places pa
 const PLACES = [0, 2, 1];  // a squad's places in a dropship, where three stand abreast in it: its siege gun or flak tank between its tanks
 const CLEAR = 13;          // units past its ramp's end one's middle is before the dropship may shut behind it
 const DROPS = 22, TIPS = 2.5; // how fast one falls to the ground whose ramp is gone from under it (units a second), and how fast it noses down one (radians a second)
-const TURN = 1.4, STRIDES_ROUND = 0.9; // radians a second; a stalker, on its legs
+const TURN = 1.4, STRIDES_ROUND = 1.1; // radians a second; a stalker, on its legs
 const WIDE = { room: 3, ahead: 9 }; // units more one leaves beside it and ahead where either is a stalker: its legs stand out, and it takes a stride to stop
 /** A siege gun turns its hull to within this of what it shells (radians), then digs in and lifts its barrel, and folds up again before it drives (s). The first of it is out of the 2 s its coils light in. */
 const TRUE = 0.1, DIGS = 1.2, FOLDS = 0.8;
