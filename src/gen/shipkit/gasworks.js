@@ -1,22 +1,21 @@
 // The floating works of a gas giant, drawn into a kit: a deck on a keel, slung between four gas cells, and a pipe that goes
 // down into the cloud; on the deck one of three tops. ../gasworks.js has what of it is flat and solid. A unit is ten of the world's.
 import { CELL, DECK, PAD, PIPE } from '../gasworks.js';
-import { ngon, rect, stack } from './groundparts.js';
+import { TAU, ngon, rect, stack } from './groundparts.js';
 
-const TAU = Math.PI * 2;
-const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+export const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
+export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const [HW, HL] = DECK.half;
 
 /** An upright drum at (x, z): `rows` [height, radius, the paint of the band over it]. */
-const upright = (k, x, z, rows, seg = 24) => k.drum([x, 0], rows.map(([y, r, paint]) => [y, r, r, paint]), { both: false, seg, stand: [0, z] });
+export const upright = (k, x, z, rows, seg = 24) => k.drum([x, 0], rows.map(([y, r, paint]) => [y, r, r, paint]), { both: false, seg, stand: [0, z] });
 /** A square beam from `a` to `b`. */
-function beam(k, a, b, w, h = w, o = {}) {
+export function beam(k, a, b, w, h = w, o = {}) {
   const d = b.map((v, i) => v - a[i]), l = Math.hypot(...d);
   k.box([w, h, l], mix(a, b, 0.5), { rot: [Math.atan2(-d[1], d[2]), Math.asin(d[0] / l), 0], both: false, paint: 'body', cut: 0, ...o });
 }
 /** A lattice tower at (0, 0) from y0 to y1, its legs `w0` and then `w1` from the middle: `n` bays. */
-function lattice(k, y0, y1, w0, w1, n, r, paint = 'accent') {
+export function lattice(k, y0, y1, w0, w1, n, r, paint = 'accent') {
   const at = (i, t) => { const w = w0 + (w1 - w0) * t, s = [[1, 1], [-1, 1], [-1, -1], [1, -1]][i % 4]; return [s[0] * w, y0 + (y1 - y0) * t, s[1] * w]; };
   each(4, (i) => {
     k.rod(at(i, 0), at(i, 1), r, { seg: 6, paint });
@@ -24,7 +23,7 @@ function lattice(k, y0, y1, w0, w1, n, r, paint = 'accent') {
   });
 }
 /** A rail round `pts`. */
-function rail(k, pts, both = false) {
+export function rail(k, pts, both = false) {
   for (let i = 0; i < pts.length - 1; i++) {
     const [a, b] = [pts[i], pts[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.1));
     for (const y of [0.42, 0.22]) k.rod([a[0], a[1] + y, a[2]], [b[0], b[1] + y, b[2]], 0.035, { seg: 4, paint: 'metal', both });
@@ -32,7 +31,7 @@ function rail(k, pts, both = false) {
   }
 }
 /** A row of lit windows from `a` to `b`, facing out along x (`side` 1 or -1) or along z. */
-const windows = (k, a, b, n, along) => each(n, (i) => { const p = mix(a, b, n > 1 ? i / (n - 1) : 0.5); k.box(along === 'z' ? [0.08, 0.26, 0.34] : [0.34, 0.26, 0.08], p, { paint: 'lamp', cut: 0, both: false }); });
+export const windows = (k, a, b, n, along) => each(n, (i) => { const p = mix(a, b, n > 1 ? i / (n - 1) : 0.5); k.box(along === 'z' ? [0.08, 0.26, 0.34] : [0.34, 0.26, 0.08], p, { paint: 'lamp', cut: 0, both: false }); });
 
 /** Its deck on a keel, the four cells in their cradles, the pad out in front, the pipe: every works' own. */
 function frame(k) {

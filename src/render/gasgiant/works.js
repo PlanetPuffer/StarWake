@@ -12,13 +12,14 @@ import { createKit } from '../../gen/shipkit/kit.js';
 import { createMoves, restState } from '../../gen/shipkit/motion.js';
 import { WEAR_GLSL } from '../glsl.js';
 import { paintsOf, shipMaterial } from '../kitship.js';
+import { createFloats } from './floats.js';
 
 const PAINT = { body: 0x7d776e, accent: 0x8a4a40, patch: 0xc2b494, dark: 0x3a3a3c, engine: 0xffb464, glow: 0xffd9a0 }; // iron grey, brick, sand
 const LIGHTERS = 3;
 const TRIP = { speed: 46, wait: [7, 16], arch: 46, over: 1.1 }; // units a second; seconds at a pad; how high it swings over; how far over the pad it hangs, in the works' units
 
 const shapes = new Map(); // by name, kept: every gas giant's are the same
-function shapeOf(name, draw) {
+export function shapeOf(name, draw) {
   if (!shapes.has(name)) {
     const k = createKit();
     draw(k);
@@ -78,16 +79,10 @@ void main() {
   gl_FragColor = vec4(gl_FragColor.rgb * much, cover) * vNear;
 }`;
 
-/** The gas over one works: vapour from its cells' vents, and the flame and the glow at its stack. All of it by the time alone, in one draw. */
-function gasGeometry(r) {
-  const at = [], how = [], add = (p, ...h) => { at.push(...p); how.push(...h); };
-  for (const x of [-1, 1]) for (const z of [-1, 1]) {
-    if (r.chance(0.3)) continue; // some hold theirs in
-    const n = 7, every = 1 / r.range(9, 15);
-    for (let i = 0; i < n; i++) add([x * CELL.at[0], CELL.at[1] + CELL.r + 0.9, z * CELL.at[2]], (i + r.range(-0.25, 0.25) + 1) / n, r.range(0.55, 0.85), 0, every);
-  }
-  for (let i = 0; i < 9; i++) add(FLARE, i / 9, r.range(0.42, 0.62), 1, 1.5);
-  add(FLARE, 0.5, 2.6, 2, 0);
+/** What the gas is made of, in one draw: `fill(add)` puts each quad there is, `add(its place, its phase, its size, its kind, how often it comes)`. */
+export function puffs(fill) {
+  const at = [], how = [];
+  fill((p, ...h) => { at.push(...p); how.push(...h); });
   const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
   g.setAttribute('aAt', new THREE.InstancedBufferAttribute(Float32Array.from(at), 3));
   g.setAttribute('aHow', new THREE.InstancedBufferAttribute(Float32Array.from(how), 4));
@@ -95,6 +90,22 @@ function gasGeometry(r) {
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 0), 26);
   return g;
 }
+/** A puff of vapour, off `p`, and a flame of `n` quads standing at `p`, `size` times a works'. */
+export const puffAt = (add, p, phase, size, every) => add(p, phase, size, 0, every);
+export function flameAt(add, p, n, size) {
+  for (let i = 0; i < n; i++) add(p, i / n, (0.42 + 0.2 * ((i * 0.618) % 1)) * size, 1, 1.5);
+  add(p, 0.5, 2.6 * size, 2, 0);
+}
+/** The gas over one works: vapour from its cells' vents, and the flame and the glow at its stack. All of it by the time alone. */
+const gasGeometry = (r) => puffs((add) => {
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    if (r.chance(0.3)) continue; // some hold theirs in
+    const n = 7, every = 1 / r.range(9, 15);
+    for (let i = 0; i < n; i++) puffAt(add, [x * CELL.at[0], CELL.at[1] + CELL.r + 0.9, z * CELL.at[2]], (i + r.range(-0.25, 0.25) + 1) / n, r.range(0.55, 0.85), every);
+  }
+  for (let i = 0; i < 9; i++) add(FLARE, i / 9, r.range(0.42, 0.62), 1, 1.5);
+  add(FLARE, 0.5, 2.6, 2, 0);
+});
 
 const smooth = (t) => t * t * (3 - 2 * t);
 /** A lighter's round: pad to pad over the works of `plan`, never the same one twice running: `at(time, out)` its place, its turn and how hard it burns. */
@@ -128,8 +139,8 @@ function createRoute(r, plan) {
   };
 }
 
-/** The works of the gas giant of `seed`, its cloud's level at `level`: `{ object, objects, update(time), dispose() }`; the `sea` (cloudsea.js) is told where each stands, for its shade. */
-export function createGasWorks(seed, level, { sea, lit, dark, wind }) {
+/** The works of the gas giant of `seed`, its cloud's level at `level`, and what floats round them (`afloat`: see floats.js): `{ object, objects, update(time), dispose() }`; the `sea` (cloudsea.js) is told where each stands, for its shade. */
+export function createGasWorks(seed, level, afloat, { sea, lit, dark, wind }) {
   const object = new THREE.Group(), plan = planWorks(seed), r = createRng(seed).fork('gas works look');
   const moves = createMoves([]);
   moves.set(restState());
@@ -162,10 +173,14 @@ export function createGasWorks(seed, level, { sea, lit, dark, wind }) {
     object.add(g);
     return { g, route };
   });
+  const floats = createFloats(afloat, level, material, gas), away = new THREE.Vector2(wind.x, wind.y).normalize();
+  for (const g of floats.object.children) if (g.material === gas) g.onBeforeRender = () => { gas.uniforms.uDown.value.copy(away); gas.uniformsNeedUpdate = true; };
+  object.add(floats.object);
   return {
     object, objects,
     update(time) {
       gas.uniforms.uTime.value = time;
+      floats.update(time);
       for (let i = 0; i < plan.length; i++) {
         worksAt(plan[i], time, pose);
         const g = objects[i];
@@ -180,6 +195,7 @@ export function createGasWorks(seed, level, { sea, lit, dark, wind }) {
     },
     dispose() {
       for (const g of objects) g.children[1].geometry.dispose();
+      floats.dispose();
       material.dispose();
       gas.dispose();
     },
