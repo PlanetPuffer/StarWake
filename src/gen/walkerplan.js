@@ -13,7 +13,7 @@ const box = (center, half, yaw = 0) => ({ type: 'box', center, half, yaw });
 /** A cylinder standing on end. */
 const drum = (center, radius, half) => ({ type: 'cylinder', center, radius, half, upright: true });
 
-const KNEE_HULL = 160, CORE_HULL = 720, GUN_HULL = 80;
+const KNEE_HULL = 160, CORE_HULL = 720, GUN_HULL = 60;
 export const KNEES_TO_OPEN = 3; // this many knees gone, and the house over its core falls open
 
 /**

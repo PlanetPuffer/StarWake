@@ -42,8 +42,8 @@ export function walkerGround({ seed, sector = 8, biome = 'desert', walker = 'sie
 }
 
 const PAST = 420, ABOUT = 125, AWAY = 900;
-/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its own; `wing`: with a wing called. */
-export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, hits = null, wing = false, ...with_ }) {
+/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its own; `wing`: with a wing called; `plan`: 'guns' shoots out the two of the Keep's guns side by side nearest them before its knees, and then goes for the knees on that side. */
+export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, hits = null, wing = false, plan = null, ...with_ }) {
   const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands];
   const sim = walkerGround({ seed, sector, level: levelIn(who, sector), ...with_ });
   if (!sim) return null;
@@ -57,10 +57,13 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
   const want = new Vector3(), rel = new Vector3(), side = new Vector3(), nose = new Vector3(), out = new Vector3(), flee = new Vector3();
   const aim = want.copy(start).sub(f.position).normalize().clone();
   f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), aim);
+  const guns = w.guns.filter(Boolean), first = [], quiet = new Vector3();
+  /** How a knee is chosen: the nearest, or by a plan the nearest to where its guns are gone. */
+  const way = (k) => (first.length ? k.flight.position.distanceTo(quiet.copy(first[0].flight.position).add(first[1].flight.position).multiplyScalar(0.5)) : dist(k));
   let foe = null, away = false, low = 1, woke = null, turn = null;
   const warned = []; // { name, at }: noticed, and answered from then on
-  /** When `name` is to be answered: at once, but the wheel as its guns stop rising with them, and the crown's missiles as they leave it. */
-  const answered = (name) => { const T = w.attacks.table[name]; return name === 'wheel' ? T.warn - T.hold : name === 'salvo' ? T.warn : 0; };
+  /** When `name` is to be answered: at once, but the wheel as its guns stop rising with them, the flak as its ring is laid, and the crown's missiles as they leave it. */
+  const answered = (name) => { const T = w.attacks.table[name]; return name === 'wheel' ? T.warn - T.hold : name === 'salvo' ? T.warn : name === 'flak' ? T.warn - T.lays : 0; };
   const dist = (e) => e.flight.position.distanceTo(f.position);
   /** The way out of `name`, into `flee`, and how long it is flown. */
   const answer = (name) => {
@@ -88,8 +91,12 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
   };
   for (let i = 0; i < seconds / DT; i++) {
     if (!foe?.alive || (away && i % 45 === 0)) {
-      foe = w.open ? w.core : null;
-      if (!foe) for (const k of w.knees) if (k.alive && (!foe || dist(k) < dist(foe))) foe = k;
+      if (plan === 'guns' && !first.length && guns.length) { // the nearest, and the nearer of those beside it
+        const at = guns.indexOf(guns.reduce((a, b) => (dist(b) < dist(a) ? b : a))), beside = [guns[(at + 1) % guns.length], guns.at(at - 1)];
+        first.push(guns[at], dist(beside[0]) < dist(beside[1]) ? beside[0] : beside[1]);
+      }
+      foe = first.find((g) => g.alive) ?? (w.open ? w.core : null);
+      if (!foe) for (const k of w.knees) if (k.alive && (!foe || way(k) < way(foe))) foe = k;
     }
     const d = dist(foe);
     if (d < ABOUT && !away) {

@@ -46,7 +46,7 @@ const _from = new Vector3(), _way = new Vector3(), _to = new Vector3(), _at = [0
 
 /**
  * The attacks of walker `w`. `io` is the world's: `{ sim, seen(), ground(x, z), each(fn), radius(ship), spread(way, degrees, out), hurt(ship, damage, at, from), bolt(from, way, spec),
- * shell(from, way, spec, life), missile(from, way, damage, who, speed) no slower than any, ring(at, radius, life), tell(what, pos, who, more), now() }`: the sim's time.
+ * shell(from, way, spec, life), missile(from, way, damage, who, speed, turn) no slower than any, ring(at, radius, life), tell(what, pos, who, more), now() }`: the sim's time.
  */
 export function createAttacks(w, io) {
   const ATTACK = ATTACKS[w.id], { sim } = io, { plan, gait, core } = w, great = plan.guns.findIndex((g) => g.kind === 'great'), body = w.body.flight.position;

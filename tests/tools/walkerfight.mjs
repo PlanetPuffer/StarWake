@@ -2,12 +2,12 @@
 // safe spot round it:
 //
 //   node tests/tools/walkerfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 0] [--biomes desert,ice]
-//     [--ships wayfarer,gunship] [--guns pulse,rail] [--seconds 300] [--by] [--hits 1.4] [--wing] [--walker keep]
+//     [--ships wayfarer,gunship] [--guns pulse,rail] [--seconds 300] [--by] [--hits 1.4] [--wing] [--walker keep] [--plan guns]
 //   node tests/tools/walkerfight.mjs --spots [--sectors 5] [--down] [--walker keep]
 //
 // The first flies scripted pilots at it (tests/walkerkit.js) and prints, a line for each kind of pilot, ship, gun and sector: the
 // share they won, died in, and neither within `--seconds`; the middle win's lowest shield and hull; the middle fight's seconds.
-// `--walker`: which (the siege gun). `--hits`: its damage's scale tried in place of its own (walkerfight.js walkerHits). `--wing`: with a wing called. `--by`: what a fight cost them by the walker and by crashes. `--spots`: what a ship circling at each of 20 places loses in a
+// `--walker`: which (the siege gun). `--plan guns`: two of the Keep's guns shot out first. `--hits`: its damage's scale tried in place of its own (walkerfight.js walkerHits). `--wing`: with a wing called. `--by`: what a fight cost them by the walker and by crashes. `--spots`: what a ship circling at each of 20 places loses in a
 // minute, in whole shields and hulls, standing or (`--down`) on its knees. Long sets go on GitHub: `npm run remote -- walkerfight`.
 import { GROUNDS, fightWalker, heldAt } from '../walkerkit.js';
 
@@ -30,7 +30,7 @@ if (has('spots')) {
     const runs = [];
     for (let i = from; i < from + fights; i++) {
       const biome = biomes[i % biomes.length], seeds = GROUNDS[biome], n = Math.floor(i / biomes.length);
-      const r = fightWalker({ who, sector, biome, seed: seeds[n % seeds.length], turn: n, ship, primary, walker, seconds: Number(opt('seconds', 300)), hits: Number(opt('hits', 0)), wing: has('wing') });
+      const r = fightWalker({ who, sector, biome, seed: seeds[n % seeds.length], turn: n, ship, primary, walker, seconds: Number(opt('seconds', 300)), hits: Number(opt('hits', 0)), wing: has('wing'), plan: opt('plan', null) });
       if (r) runs.push(r);
     }
     const won = runs.filter((r) => r.won);

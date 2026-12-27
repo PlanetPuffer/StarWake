@@ -14,17 +14,18 @@ const OUT = 0.75;       // its missiles leave its crown leaning out this much
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /**
- * - `flak`: a ring stands where its mark will be if it flies on as it does, and shells burst there `blast` wide as it closes; once `twice` knees are gone a
+ * - `flak`: `lays` before it fires a ring stands where its mark will be if it flies on as it does, and shells burst there `blast` wide as it closes; once `twice` knees are gone a
  *   second stands where it would be if it flew straight.
- * - `salvo`: `count` missiles from its crown, one more for each knee gone, `most` at the most, one every `every`; as fast as brings them there `within` so long.
+ * - `salvo`: `count` missiles from its crown, one more for each knee gone, `most` at the most, one every `every`; no quicker to turn (`turn`) than a ship flown hard, as fast as brings them there `within` so long.
  * - `wheel`, once a knee is gone: its guns lit and laid as high as its mark, a red line from each, their height stopped for the last `hold`; then every one it still has fires as it
- *   swings, `sweep` round in `lasts`, one way or the other, so that the five between them go right round: get over or under it, or be where a gun is gone.
+ *   swings, `sweep` round in `lasts`, one way or the other, so that the five between them go right round. They rise and dip after you, but only `climbs` a second (radians):
+ *   get over or under them, or be where a gun is gone.
  */
 export const KEEP = {
   guns: { to: 650, rest: 2.6, warn: 0.5, shots: 5, every: 0.14, speed: 240, spread: 1, damage: 8, reads: true },
-  flak: { to: 950, rest: 4.2, warn: 0.9, speed: 620, size: 1.7, blast: 26, damage: 12, twice: 2 },
-  salvo: { to: 1500, rest: 9, warn: 1.5, damage: 11, count: 3, most: 5, every: 0.14, within: 4.5 },
-  wheel: { to: 520, rest: 13, warn: 1.7, hold: 0.5, sweep: 1.32, lasts: 3, every: 0.1, speed: 230, size: 1.3, spread: 0.6, damage: 10 },
+  flak: { to: 950, rest: 4.2, warn: 1, lays: 0.9, speed: 620, size: 1.7, blast: 30, damage: 20, twice: 2 },
+  salvo: { to: 1500, rest: 9, warn: 1.5, damage: 8, turn: 0.9, count: 3, most: 5, every: 0.14, within: 4.5 },
+  wheel: { to: 520, rest: 13, warn: 1.7, hold: 0.5, sweep: 1.32, lasts: 3.2, every: 0.09, climbs: 0.3, speed: 240, size: 1.3, spread: 0.6, damage: 14 },
 };
 
 /** What works them for walker `w`, of walkerattacks.js createAttacks' `kit`. `attacks.salvo` is the share of its missiles gone, `attacks.wheel` its fire under way: `{ t, way }`. */
@@ -45,21 +46,24 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
   function flak(dt) {
     const F = table.flak;
     if (lit.flak < 0) {
-      const who = begins('flak', dt);
-      if (!who) return;
-      const t = F.warn + off(who.flight) / F.speed;
+      bursts = 0;
+      return void begins('flak', dt);
+    }
+    const who = meant('flak');
+    lit.flak += dt;
+    if (bursts === 0) {
+      if (lit.flak < F.warn - F.lays) return;
+      if (!who) return done('flak');
+      const t = F.lays + off(who.flight) / F.speed;
       marks[0].copy(soon(who, t));
       marks[1].copy(who.flight.position).addScaledVector(who.flight.velocity, t);
       bursts = gait.broken >= F.twice ? 2 : 1;
       for (let k = 0; k < bursts; k++) {
         marks[k].y = Math.max(marks[k].y, io.ground(marks[k].x, marks[k].z) + 4);
         mouth(gun, k * 2);
-        io.ring(marks[k], F.blast, F.warn + _from.distanceTo(marks[k]) / F.speed);
+        io.ring(marks[k], F.blast, F.lays + _from.distanceTo(marks[k]) / F.speed);
       }
-      return;
     }
-    meant('flak');
-    lit.flak += dt;
     lay(gun, marks[0], SWINGS, dt);
     if (lit.flak < F.warn) return;
     for (let k = 0; k < bursts; k++) {
@@ -78,7 +82,7 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
     tubes = (tubes + 1) % plan.missiles.length;
     const u = (a[0] / l) * OUT, v = (a[2] / l) * OUT;
     _way.set(m[0] * u + m[1] + m[2] * v, m[3] * u + m[4] + m[5] * v, m[6] * u + m[7] + m[8] * v).normalize();
-    io.missile(_from.set(x, y, z).addScaledVector(_way, 6), _way, S.damage, who, off(who.flight) / S.within);
+    io.missile(_from.set(x, y, z).addScaledVector(_way, 6), _way, S.damage, who, off(who.flight) / S.within, S.turn);
     io.tell('fired', _from, null, { gun: 'salvo', way: _way.clone() });
   }
   function salvo(dt) {
@@ -110,7 +114,7 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
     if (!going) {
       const who = meant('wheel');
       lit.wheel += dt;
-      if (who && lit.wheel < S.warn - S.hold) pitch = steep(who.flight);
+      if (who && lit.wheel < S.warn - S.hold) pitch = over(who, 0);
       swing(-S.sweep / 2, dt, SWINGS);
       attacks.lines.length = 0;
       if (lit.wheel < S.warn) {
@@ -130,10 +134,11 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
       return;
     }
     going.t += dt;
+    const who = meant('wheel');
+    if (who) pitch += clamp(over(who, off(who.flight) / S.speed) - pitch, -S.climbs * dt, S.climbs * dt);
     swing(S.sweep * (going.t / S.lasts - 0.5), dt, Infinity);
     for (; due <= going.t && due < S.lasts; due += S.every) {
-      const n = Math.round(due / S.every) % 2;
-      for (const i of turrets) if (w.guns[i].alive) {
+      for (const i of turrets) if (w.guns[i].alive) for (let n = 0; n < 2; n++) {
         mouth(i, n);
         io.bolt(_from, io.spread(_way, S.spread, _to), S);
       }
@@ -141,6 +146,8 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
     }
     if (going.t >= S.lasts) attacks.wheel = null;
   }
+  /** How steeply over it `who` will be in `t` seconds (radians). */
+  const over = (who, t) => steep(t > 0 ? { position: soon(who, t) } : who.flight);
   /** Every gun it has turned `by` from its rest, the way the wheel goes, and as high as it is to fire. */
   function swing(by, dt, fast) {
     for (const i of turrets) {
