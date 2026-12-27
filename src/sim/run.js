@@ -46,6 +46,11 @@ export const PLANET_FROM = 3;      // planet sectors start at this sector…
  * for one, the next group twice as long in coming, so half its strafers and never more ships (see the world's directSurface).
  */
 export const GRAZERS_FROM = 3, GRAZER_TURNS = 1 / 3;
+/**
+ * A warden (warden.js) keeps one site of a surface from this sector, on this share of planets; whether it does or not, the
+ * turns that draw a gunboat pass empty there: about as many come as did gunboats, never more ships (see the world's planFliers).
+ */
+export const WARDENS_FROM = 5, WARDEN_ODDS = 0.6;
 const PLANET_ODDS = 1 / 3;  // …each one with these odds, never two in a row
 /**
  * The top of the curve: past this sector waves stop growing, enemies' damage stops and their hull grows more slowly;

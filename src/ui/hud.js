@@ -80,7 +80,7 @@ const yours = (doing) => Boolean(doing) && !doing.who.wing;
 const rayAtYou = ({ act, over, noose, caught }) => (act?.mode !== 'set' && yours(act)) || yours(over) || yours(noose) || yours(caught);
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
- * tractor, lunging, popping up at you with its lamps lit, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
+ * tractor, lunging, its lamps lit for a burst at you, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
  * wreck, which rises as a fusion unless shot first (see wake.js). A boss's attack on a wingman (see bossquarry.js) is
  * no danger of yours.
  */
@@ -89,7 +89,7 @@ export function dangerous(e) {
   return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance')) || menaces(e)
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'veilwing' && mode !== 'glide')
-    || (e.role === 'devilfish' && rayAtYou(e.ai)) || (e.role === 'grazer' && e.ai.charge > 0 && (e.ai.quarry?.role ?? 'player') === 'player')
+    || (e.role === 'devilfish' && rayAtYou(e.ai)) || ((e.role === 'grazer' || e.role === 'warden') && e.ai.charge > 0 && (e.ai.quarry?.role ?? 'player') === 'player')
     || (e.role === 'barbshell' && mode === 'tell') || (e.role === 'husk' && !e.claim.hauled);
 }
 

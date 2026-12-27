@@ -693,6 +693,21 @@ export const SCENES = {
       sw.advance(1 / 60);
     }
   }`),
+  warden: SURFACE('ice', 0, `{ // a warden up before you, you in its dust, its lamps lit (a gunboat where a build has none)
+    const s = sw.sim, f = s.player.flight, at = f.position.clone().set(120, 0, 60);
+    for (const e of s.enemies) e.alive = false;
+    at.y = s.terrain.surfaceAt(at.x, at.z) + 24;
+    let e = null;
+    for (const role of ['warden', 'gunboat']) if (!e) try { e = s.spawnEnemy(role, at.clone()); } catch { e = null; }
+    for (let k = 0; k < 400 && !(k > 240 && !(e.ai.mode === 'rest')); k++) {
+      f.position.copy(e.flight.position).add(at.clone().set(-38, 9, 12));
+      f.position.y = Math.max(f.position.y, s.terrain.surfaceAt(f.position.x, f.position.z) + 12);
+      f.velocity.set(0, 0, 0);
+      f.quaternion.setFromRotationMatrix(new sw.gfx.camera.matrix.constructor().lookAt(f.position, e.flight.position, at.clone().set(0, 1, 0)));
+      sw.aim.reset(f.quaternion);
+      sw.advance(1 / 60);
+    }
+  }`),
   cloudout: SMOKED(24), // a smoke gun's cloud filling the view from outside it…
   cloudin: SMOKED(0), // …from its middle…
   cloudless: SMOKED(24, false), // …and the first view without it

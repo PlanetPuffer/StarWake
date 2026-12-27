@@ -16,7 +16,7 @@ import { bossStats } from './stages.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, GRAZERS_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
+import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, GRAZERS_FROM, WARDENS_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, aceSecondaries } from './kits.js';
 import { ACE_DODGE } from './pilots.js';
@@ -115,6 +115,10 @@ const ENTRIES = {
   gunboat: {
     name: 'Gunboat', description: 'A heavy raider that holds station off your side, its turrets firing at you whichever way it faces.',
     tip: 'Strip the shield with energy, then use explosives on the armour. Its engines and turrets can be shot off: with an engine gone it turns at half its rate, and a turret gone is silent.',
+  },
+  warden: {
+    name: 'Warden', description: 'A heavy raider met only over planets. It keeps one site: it waits low beside it, comes up when you are within 500 or shoot it, and never goes more than 260 from it. The plough on its bow stops every shot from ahead.',
+    tip: 'Come at it from the side, from above or from behind, or let a wingman draw its plough away from you. It turns slowly, and half as fast with a lift engine shot off. Its lamps light half a second before each burst.',
   },
   buzzsaw: {
     name: 'Buzzsaw', description: 'A small machine with a spinning saw on its nose. It circles in on you, then dashes: touch the saw and it grinds you for as long as you stay on it.',
@@ -530,6 +534,7 @@ function foundOf(id, section) {
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
   if (section === 'Ground') return groundPlaces(id);
   if (id === 'grazer') return { from: GRAZERS_FROM, places: ['Every planet but the cities, the gas giants and those the Bloom holds, in place of half the strafers'] };
+  if (id === 'warden') return { from: WARDENS_FROM, places: ['Beside one site on about six planets in ten, in place of the gunboats; not on a planet a great walker walks, the gas giants or the planets the Bloom holds'] };
   if (id === 'courier') return { from: OBJECTIVE_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or a border it holds, that side's", "In open space, a rogue's"] };
   if (id === 'reaver') {
     return { from: REAVER_FROM, places: [`With a rogue raid: ${shareWords(REAVER_OPEN_ODDS)} of open space's raids, ${shareWords(REAVER_ODDS)} of the rest`, 'The whole raid: it and its two escorts, in place of the plain rogues'] };

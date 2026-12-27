@@ -406,6 +406,8 @@ export function catalogue() {
     twice('Warnings', 'A Ghost overshooting you', 'You shook it off, and it goes by you', 'ghostPasses'),
     twice('Blasts and kills', 'A Ghost forced out of the dark', 'You hit it hard enough while it cannot be seen', 'ghostForced'),
     twice('Blasts and kills', 'A Ghost’s end', 'You shoot it down', 'ghostEnds'),
+    twice('Warnings', 'A warden coming up', 'You come within 500 of one, or shoot it, on a planet', 'wardenRises'),
+    entry('Warnings', 'A warden’s lamps', 'Half a second before each of its bursts', 2.2, [[0, 'wardenLamps', 0.5], [1.4, 'wardenLamps', 0.5]]),
     run('World', 'A great walker walking', 'Its feet come down near you, on a planet', 5, 1.1, 'walkerStep'),
     twice('Warnings', 'A great walker turning on you', 'You hit it, or came near it', 'walkerWakes'),
     entry('Warnings', 'A siege gun’s great shell', 'Its gun follows you, stops, and fires down its line', 5.4, [[0, 'walkerLays', 2.6], [1.9, 'walkerStops'], [2.6, 'walkerShot']]),
