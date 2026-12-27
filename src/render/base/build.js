@@ -3,7 +3,7 @@
 // bought. Each piece is drawn from the part of the base's state it shows, and from nothing else, so what is unchanged is kept
 // (see render/base.js).
 import { createRng } from '../../core/rng.js';
-import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPANS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
+import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
 import { lift, spout } from './cliff.js';
 import { L, P, berth, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
@@ -163,7 +163,7 @@ function town(c, level, reach) {
   for (let step = Math.max(0, cut - 1); step < 3; step++) for (let k = 0; k < 7 - step; k++) { if (step < cut && k % 3) continue; const a = ((k + hash(k, step) * 0.6) / (7 - step)) * TAU, R = [107, 81, 56][step]; within(c, [Math.cos(a) * R, rings[step], Math.sin(a) * R], Math.PI / 2 - a, () => (k % 2 || step < cut ? TOWN.house(c) : TOWN.vault(c))); }
   // Bridges from ledge to ledge and out to the wall's walk.
   const over = (a0, R0, y0, a1, R1, y1) => bridge(c, [Math.cos(a0) * R0, LEVEL + y0, Math.sin(a0) * R0], [Math.cos(a1) * R1, LEVEL + y1, Math.sin(a1) * R1]);
-  if (level > 2) for (const [from, to] of SPANS) if (reach(to)) { const q = (to / 180) * Math.PI; over((from / 180) * Math.PI, 114, 15.6, q, wallAt(q) - 3, 14.6); }
+  if (level > 2) for (const [from, to] of [[43, 43.5], [97, 97], [172, 174]]) if (reach(to)) { const q = (to / 180) * Math.PI; over((from / 180) * Math.PI, 114, 15.6, q, wallAt(q) - 3, 14.6); }
   if (level > 1) { over(0.72, 64, 45.6, 1.0, 104, 16.4); over(1.9, 64, 45.6, 1.62, 112, 16.4); }
   over(1.35, 40, 57.6, 1.3, 78, 32);
 }

@@ -14,9 +14,9 @@ const slow = (a, b) => (u) => a.map((p, i) => p + (b[i] - p) * u);
 
 export const SCENES = {
   freight: follow('A freighter from space sets its freight down at the lift', 12, 169, 176, [-58, 203, 426], slow([80, 46, 66], [44, 34, 46])),
-  shells: follow('A hauler takes shells from the lift to a gun by the strip', 15, 131, 130, [-87, 201, 376], slow([34, 24, 52], [22, 20, 48])),
-  empty: follow('and leaves without them', 4, 157.5, 155, [-19, 194, 318], slow([30, 24, 48], [40, 34, 56])),
-  people: follow('A shuttle brings people from the houses to the tower', 15, 93, 92, [75, 200, -155], slow([40, 26, -34], [52, 24, -30])),
+  shells: follow('A hauler takes shells from the lift to a gun by the strip', 13.5, 132, 131, [-87, 201, 376], slow([34, 24, 52], [22, 20, 48])),
+  empty: follow('and leaves without them', 3.5, 157.5, 155, [-20, 198, 342], slow([30, 24, 48], [40, 34, 56])),
+  people: follow('A shuttle brings people from the houses to the tower', 15, 93, 92, [75, 200, -157], slow([40, 26, -34], [52, 24, -30])),
   patrol: follow('The patrol leaves from the strip', 6.5, 106, 105, [-80, 191, 268], slow([66, 30, 36], [50, 30, 66])),
   wide: { words: 'The city at work', seconds: 8.5, rigid: true, fov: 58, set: () => base(12, 275), fly: AWAY, eye: (u) => v(50 - 50 * u, 290, 520 - 20 * u), at: () => v(-60, 215, 200) },
 };

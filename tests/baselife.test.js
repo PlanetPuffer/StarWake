@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { inOneGo } from '../src/core/steps.js';
-import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, PADS, SPOTS, STRIP, STRIP_DECK, bare, grownBy, offWay, topAt } from '../src/gen/baseplan.js';
+import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, PADS, PLATES, SPOTS, STRIP, STRIP_DECK, bare, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
@@ -159,7 +159,7 @@ function servedAt(by, x, z, state, reach) {
   if (by === 'town') return Math.hypot(x, z) < 156;
   if (by === 'lift') return near({ x: -86, z: 374 }, 40);
   if (by === 'strip') return x > STRIP.from && x < 0 && z === STRIP.z;
-  if (/^pad/.test(by)) return near({ x: PADS[by[3]][0], z: PADS[by[3]][1] }, 14);
+  if (by === 'crew' || by === 'hands') return near({ x: PADS[1][0], z: PADS[1][1] }, 14);
   if (/^fill/.test(by)) return grownBy(state) >= FILL[by.slice(4)].from && near(FILL[by.slice(4)], 19);
   return Boolean(whole) && near([...LOTS, ...SPOTS].find((o) => o.id === by), /^l/.test(by) ? 35 : 13);
 }
@@ -174,6 +174,22 @@ test('every stop is at something that stands, as the base starts, grows and is b
     for (const s of f.round) assert.ok(s.gone ? Math.hypot(s.at[0], s.at[2]) > 1700 : servedAt(s.by, s.at[0], s.at[2], state, 42), `${name}: ${f.what} (${f.errand}) at ${s.name}, ${s.at.map(Math.round)}`);
   }
   assert.ok(words.size >= 6, [...words].join('; '));
+});
+
+test('whatever is bought, and wherever it is put, is somebody\'s errand; and the plates lie clear of each other', () => {
+  const { top } = stood(BASE_STATES.start), none = { lots: {}, spots: {}, walls: {}, tower: {}, pads: 0 }, goes = (state, words, by) => errands(state, top).some((f) => words.test(f.errand) && f.round.some((s) => s.by === by));
+  for (const { id } of LOTS) {
+    for (const [what, words] of [['homes', /people between the Homes and the tower/], ['hangar', /parts from the lift to the Hangar/]]) assert.ok(goes({ ...none, lots: { [id]: { id: what, level: 1 } } }, words, id), `${what} on ${id}`);
+    const other = id === 'l1' ? 'l5' : 'l1';
+    assert.ok(goes({ ...none, lots: { [id]: { id: 'workshop', level: 1 }, [other]: { id: 'hangar', level: 1 } } }, /parts from the Workshop to the Hangar/, id), `a Workshop on ${id}`);
+    for (const { id: next } of LOTS) if (next !== id) {
+      const [parts] = errands({ ...none, lots: { [id]: { id: 'builders', level: 1 }, [next]: { id: 'medical', level: 1, broken: true, mending: true } } }, top).filter((f) => /being mended/.test(f.errand)), [a, b] = parts.round.map((s) => s.at);
+      assert.ok(Math.hypot(a[0] - b[0], a[2] - b[2]) > 60, `a hop from ${id} to ${next}`);
+    }
+  }
+  for (const { id, zone } of SPOTS) if (zone !== 'wall') assert.ok(goes({ ...none, spots: { [id]: { id: 'mortar', level: 1 } } }, /ammunition/, id), `a gun on ${id}`);
+  const list = Object.entries(PLATES);
+  for (const [a, p] of list) for (const [b, q] of list) if (a < b && `${a} ${b}` !== 'i3 l7') assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > plateSize(a) + plateSize(b) + 1, `${a} on ${b}`);
 });
 
 test('and it waits nowhere but at its stops', () => {

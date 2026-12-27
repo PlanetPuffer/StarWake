@@ -1,7 +1,7 @@
 // What flies and drives about Cairn at peace, and why (the timetable, timetable.js, says when). Each craft has one errand and keeps to it, between
 // things that stand there: freight from space to the lift, ammunition from the lift to the guns, parts to the ships, people between the houses and
 // the tower and from space to it, a pair on patrol from the strip. What is not bought, or is broken, is nobody's errand.
-import { CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, LOT_HALF, PADS, SPANS, SPOTS, STRIP, STRIP_DECK, TOWN_FOOT, WALL, grownBy, inWall, offStrip, offWall, offWay, topAt } from '../../gen/baseplan.js';
+import { CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, LOT_HALF, PLATES, SPOTS, STRIP, STRIP_DECK, TOWN_FOOT, grownBy, offWay, plateSize, topAt } from '../../gen/baseplan.js';
 import { BRIDGE, berthBy, stackBy } from './cliff.js';
 import { BED, ammunition, cart, cutter, freight, freighter, hauler, pad, parts, shuttle, skiff } from './craft.js';
 import { BEAT, ROUND, ROWS, lay, load, placed, wayFrom } from './timetable.js';
@@ -23,38 +23,14 @@ export function level(top, [x, z], r, rough = 0.9) {
 export const offWays = ([x, z], by) => CARTWAYS.every((way) => offWay(way, x, z) > by);
 
 // ---------- where they come down ----------
-const turned = (x, z, yaw) => [x * Math.cos(yaw) - z * Math.sin(yaw), x * Math.sin(yaw) + z * Math.cos(yaw)];
-/** Everything that may stand on Cairn off the town's terraces, by its id: { id, x, z, off(x, z): how far a place is from its walls }. */
+/** Everything that may stand on Cairn off the town's terraces, for the carts: { id, off(x, z): how far a place is from its walls }. */
 const THINGS = [
-  ...SPOTS.map(({ id, x, z, r, zone }) => ({ id, x, z, zone, off: (p, q) => Math.hypot(p - x, q - z) - (zone === 'wall' ? 22 : r) })), // (a bastion's foot is wider than its spot)
-  ...LOTS.map(({ id, x, z, yaw }) => ({ id, x, z, off: (p, q) => { const [u, v] = turned(p - x, q - z, yaw); return Math.hypot(Math.max(0, Math.abs(u) - LOT_HALF[0]), Math.max(0, Math.abs(v) - LOT_HALF[1])); } })),
-  ...FILL.map(({ x, z }, i) => ({ id: `fill${i}`, x, z, off: (p, q) => Math.hypot(p - x, q - z) - 18 })),
-  ...PADS.map(([x, z], i) => ({ id: `pad${i}`, x, z, off: (p, q) => Math.hypot(p - x, q - z) - 14 })),
+  ...SPOTS.map(({ id, x, z, r }) => ({ id, off: (p, q) => Math.hypot(p - x, q - z) - r })),
+  ...LOTS.map(({ id, x, z, yaw }) => ({ id, off: (p, q) => { const c = Math.cos(yaw), s = Math.sin(yaw), u = (p - x) * c - (q - z) * s, v = (p - x) * s + (q - z) * c; return Math.hypot(Math.max(0, Math.abs(u) - LOT_HALF[0]), Math.max(0, Math.abs(v) - LOT_HALF[1])); } })),
+  ...FILL.map(({ x, z }, i) => ({ id: `fill${i}`, off: (p, q) => Math.hypot(p - x, q - z) - 18 })),
 ];
-const TUG = [-60, 341, 27]; // where it tows its plane (life.js)
-/** The room each size of landing plate takes: a shuttle's or a skiff's, a hauler's. */
-const PLATES = { small: 8, large: 12.5 };
-const FAR = 32; // the furthest a plate's edge may be from what it is for
-/** The place for a plate `r` wide by `thing`, as near as may be, clear of all that may ever stand or drive there and plainly nearest to it, on ground as level as is found: [x, z]; null if there is none. */
-function beside(thing, r) {
-  let best = null, least = FAR;
-  for (let d = 4; d < 64; d += 2) for (let a = 0; a < 48; a++) {
-    const x = thing.x + Math.cos((a / 48) * TAU) * (r + d + 8), z = thing.z + Math.sin((a / 48) * TAU) * (r + d + 8), off = thing.off(x, z) - r;
-    if (off < 1.5 || off >= least || Math.hypot(x, z) < TOWN_FOOT + 2 + r || offWall(x, z) < 12 + r || !offWays([x, z], r + 3) || (x > STRIP.from - 50 && x < 400 && offStrip(x, z) < 33 + r) || Math.hypot(x - TUG[0], z - TUG[1]) < TUG[2] + r) continue;
-    if (inWall(x, z) && SPANS.some(([, deg]) => { const [u, v] = polar(deg, 1); return x * u + z * v > 0 && Math.abs(x * v - z * u) < r + 5; })) continue; // (under a bridge)
-    if (inWall(x, z) !== inWall(thing.x, thing.z) && thing.zone !== 'wall') continue;
-    const other = Math.min(...THINGS.map((o) => (o === thing ? Infinity : o.off(x, z) - r)));
-    if (other < 1.5) continue;
-    const heights = inWall(x, z) ? [0] : Array.from({ length: 12 }, (_, i) => topAt(x + Math.cos((i / 12) * TAU) * r, z + Math.sin((i / 12) * TAU) * r)), cost = off + 2 * Math.max(0, off + 8 - other) + 7 * Math.max(0, Math.max(...heights) - Math.min(...heights) - 1.5);
-    if (cost < least) { least = cost; best = [x, z]; }
-  }
-  return best;
-}
-/** By size and id: where a craft comes down by each thing, the same whatever is bought. */
-let plates = null;
-const platesOf = () => (plates ??= Object.fromEntries(Object.entries(PLATES).map(([size, r]) => [size, Object.fromEntries(THINGS.map((t) => [t.id, beside(t, r)]))])));
 /** Whether a tree or a rock `w` across the half may be at (x, z): on no plate, nor where a craft comes down to one. */
-export const offPlates = (x, z, w) => Object.entries(platesOf()).every(([size, by]) => Object.values(by).every((p) => !p || Math.hypot(x - p[0], z - p[1]) > PLATES[size] + 9 + w));
+export const offPlates = (x, z, w) => Object.entries(PLATES).every(([id, p]) => Math.hypot(x - p[0], z - p[1]) > plateSize(id) + 9 + w);
 /** The landing places on the town's terraces at the tower's foot, by bearing and how far out: for shuttles, and lower down for skiffs. */
 const LEDGES = { shuttle: [90, 32, 282, 150, 215, 340].map((deg) => polar(deg, 54)), skiff: [180, 225, 135, 285, 75, 330].map((deg) => polar(deg, 78)) };
 const domesOf = ({ spots }) => SPOTS.filter(({ id }) => spots[id]?.id === 'generator' && !spots[id].broken);
@@ -74,25 +50,24 @@ export const landings = (state, top) => Object.values(towerPads(state, top)).fla
 
 // ---------- the errands ----------
 const GUNS = { flak: 'flak gun', fieldgun: 'field gun', popup: 'pop-up gun', pointdef: 'missile stopper', smokegun: 'smoke gun', mortar: 'mortar', rocketcarrier: 'rocket carrier', battery: 'battery', flakbattery: 'flak battery' };
-const HOUSES = { homes: 'the Homes' }, WORKS = { workshop: 'the Workshop', hangar: 'the Hangar', builders: "the Builders' yard" };
+const WORKS = { homes: 'the Homes', workshop: 'the Workshop', hangar: 'the Hangar', builders: "the Builders' yard" };
 /**
  * A place outside the town that an errand may begin or end at. `space(deg)`: the way in, over the drop, on that bearing. An outpost's strip is to be one
  * more, { name, by, at, yaw, run, landed } as `runway` here: an errand that names it flies there, and nothing else need know.
  */
 const space = (deg, up = 330) => ({ name: 'space', at: [polar(deg, AWAY)[0], LEVEL + up, polar(deg, AWAY)[1]], gone: true });
 const runway = { name: 'the strip', by: 'strip', at: [-80, STRIP_DECK + 0.3, STRIP.z], yaw: Math.PI / 2, run: 70, landed: 42 };
-/** All that stands of `state`, off the terraces and clear of its domes: `at(id, size)`: the place by it, or null. */
-function standing(state) {
+/** All that stands of `state`, off the terraces, clear of its domes and of what hangs over its plate (a crane, by `top`): `at(id, size)`: the place by it, or null. */
+function standing(state, top) {
   const { lots, spots } = state, domes = domesOf(state), whole = (list) => Object.entries(list).filter(([, t]) => t && !t.broken);
-  const at = (id, size, name) => { const p = platesOf()[size][id]; return p && open(domes, p, PLATES[size]) ? { name, by: id, at: [p[0], plateHigh(p, PLATES[size]), p[1]], plate: size } : null; };
-  const lot = (kind, size, names) => { const found = whole(lots).find(([, t]) => t.id === kind); return found ? at(found[0], size, names[kind]) : null; };
+  const at = (id, name) => { const p = PLATES[id], r = plateSize(id); return p && open(domes, p, r) && level(top, p, r, 6) !== null ? { name, by: id, at: [p[0], plateHigh(p, r), p[1]], plate: r } : null; };
   const owned = grownBy(state);
   return {
-    works: (kind) => lot(kind, 'large', WORKS),
-    mended: () => { const found = [...Object.entries(lots), ...Object.entries(spots)].find(([, t]) => t?.broken && t.mending); return found ? at(found[0], 'large', 'what is being mended') : null; },
-    guns: (zones) => SPOTS.filter(({ id, zone }) => zones.includes(zone) && GUNS[spots[id]?.id] && !spots[id].broken).sort((a, b) => zones.indexOf(a.zone) - zones.indexOf(b.zone)).map(({ id }) => at(id, 'large', `the ${GUNS[spots[id].id]} at ${id}`)).filter(Boolean),
-    houses: () => [lot('homes', 'small', HOUSES), ...FILL.map(({ what, from }, i) => (what === 'houses' && owned >= from ? at(`fill${i}`, 'small', 'the houses') : null))].filter(Boolean),
-    crew: (size) => at(size === 'large' ? 'pad1' : 'pad0', size, 'the crew by the strip'),
+    works: (kind) => { const found = whole(lots).find(([, t]) => t.id === kind); return found ? at(found[0], WORKS[kind]) : null; },
+    mended: () => { const found = [...Object.entries(lots), ...Object.entries(spots)].find(([, t]) => t?.broken && t.mending); return found ? at(found[0], 'what is being mended') : null; },
+    guns: (zones) => SPOTS.filter(({ id, zone }) => zones.includes(zone) && GUNS[spots[id]?.id] && !spots[id].broken).sort((a, b) => zones.indexOf(a.zone) - zones.indexOf(b.zone)).map(({ id }) => at(id, `the ${GUNS[spots[id].id]} at ${id}`)).filter(Boolean),
+    houses: () => [...FILL.map(({ what, from }, i) => (what === 'houses' && owned >= from ? at(`fill${i}`, 'the houses') : null))].filter(Boolean),
+    crew: (id) => at(id, 'the crew by the strip'),
   };
 }
 /** How high a plate `r` wide lies at [x, z]: over the highest ground under it. */
@@ -110,17 +85,18 @@ const SHUTTLE = { fast: 19, slope: 0.8, room: 7, size: 1.6, soft: 5, high: 48, a
  * there for ('tower', 'lift', 'strip' too), at, … }, or `gone`; `carry`: with its load on from there }. None goes to what does not stand.
  */
 export function errands(state, top) {
-  const there = standing(state), pads = towerPads(state, top), out = [], tower = (at) => ({ name: 'the tower', by: 'tower', at, plate: 'small' }), nearest = (list, [x, , z]) => list.sort((a, b) => Math.hypot(a[0] - x, a[2] - z) - Math.hypot(b[0] - x, b[2] - z)).shift();
+  const there = standing(state, top), pads = towerPads(state, top), out = [], tower = (at) => ({ name: 'the tower', by: 'tower', at, plate: 7 }), nearest = (list, [x, , z]) => list.sort((a, b) => Math.hypot(a[0] - x, a[2] - z) - Math.hypot(b[0] - x, b[2] - z)).shift();
   const lift = { name: 'the lift', by: 'lift', ...BRIDGE, brief: 16 }, carry = (o) => ({ ...o, carry: true });
   if ([-190, -135, -80, -20, 40, 110].every((x) => open(domesOf(state), [x, STRIP.z], 10))) out.push({ ...SKIFF, what: 'cutter', size: 1.7, fast: 56, room: 13, high: 120, from: 0, errand: 'patrol from the strip and back to it', pair: { late: 2, gap: 34, by: [-27, 5, 22] }, round: [runway, { ...space(215, 160), leaves: space(48) }], via: [[[175, 400]], [[-740, -160], [-640, 190]]] });
   for (const [e, deg, back] of [[1, 70, 58], [-1, 142, 128]]) out.push({ ...FREIGHTER, from: e > 0 ? 40 : 520, errand: 'freight from space to the lift', load: 'freight', side: e, round: [{ ...lift, ...berthBy(e) }, { ...carry(space(back)), leaves: space(deg) }] });
-  for (const [zones, from] of [[['strip', 'outside'], 130], [['inside', 'wall'], 430]]) { // the lift between any two guns
+  for (const [zones, from] of [[['strip', 'outside'], 130], [['inside'], 430]]) { // the lift between any two guns
     const guns = there.guns(zones).slice(0, 3);
     if (guns.length) out.push({ ...HAULER, from, errand: 'ammunition from the lift to the guns', load: 'ammunition', round: guns.flatMap((gun) => [{ ...gun, wait: 4 }, carry(lift)]) });
   }
-  const mended = there.works('builders') && there.mended(), source = (mended ? there.works('builders') : there.works('workshop')) ?? lift, ships = mended ?? there.works('hangar') ?? there.crew('large');
+  const mended = there.works('builders') && there.mended(), ships = mended ?? there.works('hangar') ?? there.crew('crew'), shop = there.works(mended ? 'builders' : 'workshop');
+  const source = shop && ships && Math.hypot(shop.at[0] - ships.at[0], shop.at[2] - ships.at[2]) > 60 ? shop : lift; // (next door it is wheeled over)
   if (ships) out.push({ ...HAULER, from: 760, errand: `parts from ${source.name} to ${ships.name}`, load: 'parts', round: [{ ...ships, wait: 4 }, carry(source)] });
-  for (const [i, home] of [there.crew('small'), ...there.houses().slice(0, 4)].filter(Boolean).entries()) {
+  for (const [i, home] of [there.crew('hands'), there.works('homes'), ...there.houses()].filter(Boolean).slice(0, 5).entries()) {
     const at = nearest(pads.shuttle, home.at);
     if (at) out.push({ ...SHUTTLE, what: `shuttle ${i % 3}`, from: 90 + i * 210, errand: `people between ${home.name} and the tower`, round: [home, tower(at)] });
   }
@@ -190,16 +166,16 @@ function bays({ long, at }, doors, top) {
   }
   return out;
 }
-/** What of `state` a cart at [x, z], clear of it, stands at the door of, by id, or null: a building, a gun, houses, or the town's own terraces. */
-const doorsOf = ({ lots, spots, ...state }) => {
+/** What of `state` a cart at [x, z], clear of it, stands at the door of, by id, or null: a building, a gun, houses, or with `town` the town's own terraces. */
+const doorsOf = ({ lots, spots, ...state }, town) => {
   const owned = grownBy({ lots, spots, ...state }), up = THINGS.filter(({ id }) => (/^fill/.test(id) ? owned >= FILL[id.slice(4)].from : (lots[id] ?? spots[id]) && !(lots[id] ?? spots[id]).broken));
-  return ([x, z]) => (up.some((o) => o.off(x, z) < 8) ? null : up.find((o) => o.off(x, z) < DOOR)?.id ?? (Math.hypot(x, z) < TOWN_FOOT + 10 ? 'town' : null));
+  return ([x, z]) => (up.some((o) => o.off(x, z) < 8) ? null : up.find((o) => o.off(x, z) < DOOR)?.id ?? (town && Math.hypot(x, z) < TOWN_FOOT + 10 ? 'town' : null));
 };
 const DOOR = 16;
 function* driven(state, top) {
-  const high = (x, z) => topAt(x, z) + 0.3, doors = doorsOf(state);
+  const high = (x, z) => topAt(x, z) + 0.3;
   for (const [w, begins] of CARTS.entries()) {
-    const { long, at } = road(CARTWAYS[w]), all = bays({ long, at }, doors, top), many = Math.min(begins.length, Math.floor(all.length / 2));
+    const { long, at } = road(CARTWAYS[w]), all = bays({ long, at }, doorsOf(state, w === 0), top), many = Math.min(begins.length, Math.floor(all.length / 2));
     for (const [n, from] of begins.slice(0, many).entries()) { // each its own doors, all the way round
       const mine = all.filter((_, i) => i % many === n).slice(0, 5), aside = (d, { d: at_, side }) => side * Math.max(0, 1 - Math.abs(d - at_) / KERB), end = (o) => { const [x, z] = at(o.d, o.side); return { at: [x, high(x, z), z], by: o.by }; };
       const trips = mine.map((a, i) => {
@@ -232,6 +208,6 @@ export function traffic(m, sky) {
     const [kind, k] = craft.what.split(' ');
     add(craft.what, DRAWN[kind](Number(k)), craft);
     if (craft.load) { const [x, y, z] = craft.side ? stackBy(craft.side) : []; add(craft.load, LOADS[craft.load], { ...craft, keys: load(craft, () => (craft.side ? [x, y - BED * craft.size, z] : null), STOWED) }); }
-    for (const { plate, at } of craft.round) if (plate && !laid.has(String(at))) { laid.add(String(at)); m.shape(`plate ${plate}`, pad(PLATES[plate])); m.add(`plate ${plate}`, () => ({ at: [at[0], at[1] - 0.1, at[2]] })); }
+    for (const { plate, at } of craft.round) if (plate && !laid.has(String(at))) { laid.add(String(at)); m.shape(`plate ${plate}`, pad(plate)); m.add(`plate ${plate}`, () => ({ at: [at[0], at[1] - 0.1, at[2]] })); }
   }
 }

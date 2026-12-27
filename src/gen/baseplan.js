@@ -128,13 +128,25 @@ export const CARTWAYS = Object.freeze([
   [[144, 3], [141, 13], [137, 22], [122, 48], [106, 70], [82, 94], [60, 112], [45, 121], [28, 128], [-15, 130], [-67, 124], [-90, 112], [-108, 100], [-113, 92], [-129, 60], [-140, 32], [-141, 20], [-135, -3], [-122, -43], [-107, -75], [-100, -87], [-94, -93], [-77, -103], [-25, -124], [0, -130], [26, -133], [49, -130], [82, -120], [92, -114], [103, -103], [128, -69], [136, -55], [139, -42], [143, -22]],
   [[239, 0], [242, 28], [240, 38], [232, 50], [210, 67], [204, 69], [182, 66], [169, 68], [142, 79], [79, 99], [72, 103], [49, 119], [32, 127], [11, 130], [-14, 130], [-33, 129], [-65, 124], [-73, 122], [-112, 102], [-126, 97], [-141, 95], [-149, 96], [-169, 112], [-176, 114], [-186, 111], [-195, 105], [-221, 83], [-225.4, 77.6], [-226.8, 71], [-226, 37], [-230, 12], [-230, 4], [-227, -21], [-221, -37], [-219, -45], [-218, -55], [-219, -64], [-220, -70], [-219, -76], [-210, -92], [-193, -113], [-179, -124], [-171, -133], [-170, -139], [-170, -151], [-167, -158], [-119, -197], [-109, -202], [-99, -204], [-55, -210], [-13, -213], [13, -212], [35, -207], [65, -197], [91, -195], [101, -193], [134, -179], [146, -172], [153, -164], [157, -156], [160, -148], [162, -140], [162, -134], [160, -128], [147, -118], [144, -106], [146, -94], [158, -55], [166, -46], [173, -43], [187, -46], [201, -52], [207, -51], [212, -49], [220, -42], [231, -24], [236, -14]],
 ].map((way) => Object.freeze(way)));
-/** The bridges from the town to the wall: the bearings each begins and ends on. */
-export const SPANS = Object.freeze([[43, 43.5], [97, 97], [172, 174]]);
 /** The four pads by the strip where the base's own ships stand: [x, z]. */
 export const PADS = Object.freeze([[-98, 306], [6, 306], [-98, 332], [6, 332]]);
 /** What the town fills itself with between them, and from how many levels of building owned. */
 export const FILL = Object.freeze([[174, 0.72, 'houses', 0], [274.5, 0.7, 'greenhouse', 6], [123, 0.73, 'market', 3], [199.5, 0.72, 'garden', 4], [43.5, 0.86, 'houses', 0], [298.5, 0.78, 'houses', 7], [-9, 0.86, 'garden', 9], [224.5, 0.74, 'greenhouse', 11], [-35, 0.88, 'houses', 14], [249.5, 0.76, 'market', 17], [147.5, 0.88, 'houses', 20]]
   .map(([d, k, what, from]) => { const [x, z] = inYard(d, k); return Object.freeze({ x, z, yaw: Math.atan2(x, z), what, from }); }));
+/**
+ * Where a craft comes down by each thing that may be bought, by its id (`fill0`: the first of FILL; `crew` and `hands`: the crew at the strip's second pad): the
+ * nearest place clear of all that may ever stand or drive there, for a plate `plateSize` across the half. i3 and l7 share the one place there is. A gun on the wall has none: it is fed from its bastion.
+ */
+export const PLATES = Object.freeze({
+  i1: [251, 53], i2: [41, 190], i3: [-88, 185], i4: [-185, -20], i5: [-149, -106], i6: [-102, -142], i7: [-32, -164], i8: [51, -155],
+  o1: [351, 48], o2: [316, -112], o3: [180, -268], o4: [-36, -306], o5: [-376, -122], o6: [-360, 142],
+  s1: [-170, 332], s2: [-20, 342], s3: [82, 322], s4: [-248, 210],
+  l1: [84, -136], l2: [175, -109], l3: [157, 24], l4: [222, 105], l5: [134, 180], l6: [57, 147], l7: [-88, 185], l8: [-166, 162], l9: [-161, 38],
+  fill0: [-192, 4], fill4: [193, 148], fill5: [75, -157], fill8: [173, -146], fill10: [-215, 105], crew: [32, 316], hands: [-18, 310],
+});
+/** Half a plate: a hauler's, and a shuttle's by the houses and the crew. */
+const PLATE_HALF = Object.freeze({ large: 12.5, small: 8 });
+export const plateSize = (id) => (/^(fill|hands)/.test(id) ? PLATE_HALF.small : PLATE_HALF.large);
 /** Every level bought of what is owned in `state` (`{ lots, walls, spots }`), the two guns given aside: what the town grows by. */
 export const grownBy = ({ lots, walls, spots }) => [lots, walls, spots].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0);
 /** The middle of the gate in side `i`. */
