@@ -136,7 +136,7 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
     if (turn) want.copy(turn.way);
     let height = Infinity; // they see the ground and its cliffs coming
     for (let t = 0; t < 4; t += 0.25) height = Math.min(height, f.position.y + f.velocity.y * t - sim.terrain.surfaceAt(f.position.x + f.velocity.x * t, f.position.z + f.velocity.z * t));
-    if (walker === 'gantry' && f.position.y - sim.terrain.surfaceAt(f.position.x, f.position.z) < 400 && aim.dot(want) < -0.3) want.setY(Math.max(want.y, 0) + 0.4 + (Math.hypot(want.x, want.z) * Math.max(0, -aim.y)) / Math.max(0.1, Math.hypot(aim.x, aim.z))).normalize(); // turning about, up through it and not down into the ground: higher the steeper they dive (past some 70 degrees they still go under) (the siege gun's and the Keep's figures are of hands without this; with it an average pilot wins 91% against the Keep at 5)
+    if (walker === 'gantry' && f.position.y - sim.terrain.surfaceAt(f.position.x, f.position.z) < 400 && aim.dot(want) < -0.3) want.setY(Math.max(want.y, 0) + 0.4 + (Math.hypot(want.x, want.z) * Math.max(0, -aim.y)) / Math.max(0.1, Math.hypot(aim.x, aim.z))).normalize(); // turning about, up through it and not down into the ground: higher the steeper they dive (out of the steepest, and at times from less, they still go under: it goes by their aim, which is round before the nose) (the siege gun's and the Keep's figures are of hands without this; with it an average pilot wins 91% against the Keep at 5)
     if (height < 45) want.setY(Math.max(want.y, height < 18 ? 1.8 : 0.7)).normalize();
     for (const t of [0.35, 0.7, 1.1, 1.5]) { // nor into it
       if (hullGap(w.body, rel.copy(f.position).addScaledVector(f.velocity, t)) > 14) continue;

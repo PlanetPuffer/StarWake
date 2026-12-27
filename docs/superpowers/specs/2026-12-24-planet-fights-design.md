@@ -512,7 +512,7 @@ garbage than the siege gun's; while the wheel's bolts fly, up to 100 KB, as any 
 **The scripted pilots** (`tests/walkerkit.js`) do two things for the gantry alone. They turn about upward when they are low, for they flew into the ground under it; given to all it would put the average pilot at 91 to 94% against the siege gun and the Keep, over
 the limit of 90, so those two are measured without it. And they answer the rockets as they leave.
 Turning about upward was at first not enough out of a steep dive: over the ground was then the longer way round, and they went under, at boost, away from its missiles. Of the good pilots lost with the beam gun shot out first, three in four
-had flown into the ground, most of them nearly whole. They now look the higher the steeper they dive. Past some 70 degrees they still go under, and a few in a hundred still hit the ground.
+had flown into the ground, most of them nearly whole. They now look the higher the steeper they dive. Out of the steepest dives, and at times from less, they still go under (it goes by their aim, which is round before the nose), and a few in a hundred still hit the ground.
 
 **How the numbers were settled.** Two limits pull against each other: of those who never dodge three in four must die at sector 5, and an average pilot in the slow Mattock must win a third at sector 8. What raises the first without costing the second
 is what only a dodge avoids, and what gives a slow ship time to dodge: rockets slower and closer together (150 a second, 2.2 degrees), a slimmer beam that takes longer to cross. What costs the second without helping the first is harm nobody can turn from:
@@ -529,20 +529,18 @@ shot out also half breaks both knees at that end.
 
 **Its beam** burns the ground where it goes in: the fire had been drawn up to 118 under it.
 
-**How hard** (scripted pilots, pulse gun and seeker, 384 fights a row, seeds from 3000):
+**How hard** (scripted pilots, pulse gun and seeker, 1,152 fights a figure: 384 each from seeds 2000, 3000 and 4000, for 384 alone swing by 7 in 100):
 
 | Sector | Never dodges: dies | Average: wins | Good: wins |
 |---|---|---|---|
-| 5 | 70% | 81% | 92% |
-| 8 | 82% | 74% | 90% |
-| 12 | 73% | 79% | 85% |
+| 5 | 78% | 82% | 94% |
+| 8 | 85% | 78% | 90% |
+| 12 | 75% | 85% | 90% |
 | Limits | at least 75, 75, 67 | 60 to 90 | at least 80 |
 
-In the Mattock at 8 an average pilot wins 36% and a good one 68%. Its beam gun first at 8: average 84% (74 straight), good 85% (90 straight).
-
-**Open, not settled:** on these seeds two figures miss. Those who never dodge die 70% at sector 5, not 75 (72% with its sweep at 128 damage in place of
-118, the one step tried, which is not taken), and a good pilot who shoots the beam gun out first wins 0.05 less than one who goes straight, not 0.03.
-The tests, on their own seeds, pass.
+In the Mattock at 8 an average pilot wins 36% (a third at least) and a good one 72% (half). Its beam gun first at 8: average 90% (78 straight), good 95% (90% straight).
+Harder hits hardly touch the average Wayfarer (its shield comes back between passes), but cost the Mattock, which has no more to give. The balance test flies 128 fights of each pilot and 256 of the average one: over its first 64
+the average pilot won 92% at sector 5, over 256 85%.
 
 **The shadow** a walker lays on the ground: a bridge now has its own length (`long` in `src/gen/walkerplan.js`); laid between its hips it was a blot under its middle.
 
