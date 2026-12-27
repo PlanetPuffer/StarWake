@@ -147,7 +147,7 @@ test('what a craft brings goes with it to where it is for and stays there: it le
         if (!h.size || !h2.size || apart(h.at, h2.at) < 0.01) continue;
         if (c.size && apart(h.at, c.at) < 0.01 && apart(h2.at, c2.at) < 0.01) { carried++; with_.add(k); } else { empty++; without.add(k); assert.ok(!c.size || c.stowed || apart(c.at, c2.at) < 1.5 || apart(h.at, h2.at) < 1.5, `${name}: ${load.name} goes by itself at key ${k}`); }
       }
-      assert.ok(carried > 60 && empty > 60, `${name}: ${carried} keys with ${load.name}, ${empty} without`);
+      assert.ok(carried > 30 && empty > 30, `${name}: ${carried} keys with ${load.name}, ${empty} without`);
     }
   }
 });

@@ -137,14 +137,15 @@ function clear(sky, craft, k, [px, py, pz], [qx, qy, qz]) {
 }
 /**
  * Lays `craft` ({ room, drives, from, trips }) into `sky`, all laid before it: `trips` its ways in turn ({ keys, wait, gone }: `wait` its share of the time
- * spent standing, before that way, or `brief`: so many keys and no more). `from`: the key it should begin at. `pair`: one more goes with it (`second`). Each laid has its `keys`; false if it finds no room in the whole round.
+ * spent standing, before that way, or `brief`: so many keys and no more). `from`: the key it should begin at. `pair`: one more goes with it (`second`). Each laid has its `keys`; false if it finds no room in the whole round. In steps.
  */
-export function lay(sky, craft) {
+export function* lay(sky, craft) {
   const { trips } = craft, flying = trips.reduce((n, { keys }) => n + keys.length, 0), fixed = trips.reduce((n, { brief = 0 }) => n + brief, 0), idle = Math.floor((ROUND - flying - fixed) * 0.55), share = trips.reduce((n, { wait, brief }) => n + (brief ? 0 : wait), 0);
   if (idle < trips.length * 4) return false;
   const ways = trips.map(({ keys, gone }, i) => (gone ? keys : turned(keys, trips.at(i - 1).keys.at(-1).yaw, craft.drives ? 0 : OFF))), waits = trips.map(({ wait, brief }) => brief ?? Math.floor((idle * wait) / share)), extra = ROUND - flying - waits.reduce((n, w) => n + w, 0);
   const stands = trips.map(({ gone }, i) => ({ ...ways[i][0], yaw: trips.at(i - 1).keys.at(-1).yaw, pitch: 0, roll: 0, size: gone ? 0 : 1 }));
-  for (let turn = 0; turn < ROUND; turn += 7) {
+  for (let turn = 0; turn < ROUND; turn += 13) {
+    if (turn % 4 === 0) yield;
     const keys = new Array(ROUND), begin = craft.from + turn;
     let k = begin, spare = extra;
     const wait = (i, n) => { const p = stands[i]; for (; n > 0; n--, k++) { if (p.size && !clear(sky, craft, k % ROUND, p.at, p.at)) return false; keys[k % ROUND] = p; } return true; };
@@ -172,7 +173,7 @@ export const placed = (craft) => (u) => craft.keys[Math.round(u * ROUND) % ROUND
 export const second = (lead, { late, gap, by: [aside, up, ahead] }) => {
   const low = Math.min(...lead.map(({ at, size }) => (size ? at[1] : Infinity)));
   return lead.map((_, n) => {
-    const k = (n - late + ROUND) % ROUND, p = lead[k], w = (TAU * k) / ROUND, air = ease((p.at[1] - low - 14) / 50), x = air * aside * (1 + 0.3 * Math.sin(w * 23)), z = -gap + air * (gap + ahead * (1 + 0.4 * Math.sin(w * 31 + 1))), y = air * (up + 3 * Math.sin(w * 27 + 2));
+    const k = (n - late + ROUND) % ROUND, p = lead[k], w = (TAU * k) / ROUND, air = ease((p.at[1] - low - 8) / 90), x = air * aside * (1 + 0.3 * Math.sin(w * 23)), z = -gap + air * (gap + ahead * (1 + 0.4 * Math.sin(w * 31 + 1))), y = air * (up + 3 * Math.sin(w * 27 + 2));
     let c = 0, s = 0;
     for (let i = -3; i <= 3; i++) { const q = lead[(k + i + ROUND) % ROUND]; if (Math.hypot(q.at[0] - p.at[0], q.at[2] - p.at[2]) < 400) { c += Math.cos(q.yaw); s += Math.sin(q.yaw); } } // (not across the jump while it is gone)
     const long = Math.hypot(c, s) || 1;

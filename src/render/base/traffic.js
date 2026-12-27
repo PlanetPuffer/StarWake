@@ -35,7 +35,7 @@ const TUG = [-60, 341, 27]; // where it tows its plane (life.js)
 /** The room each size of landing plate takes: a shuttle's or a skiff's, a hauler's. */
 const PLATES = { small: 8, large: 12.5 };
 const FAR = 32; // the furthest a plate's edge may be from what it is for
-/** The place for a plate `r` wide by `thing`, as near as may be, clear of all that may ever stand or drive there, on ground as level as is found: [x, z]; null if there is none. */
+/** The place for a plate `r` wide by `thing`, as near as may be, clear of all that may ever stand or drive there and plainly nearest to it, on ground as level as is found: [x, z]; null if there is none. */
 function beside(thing, r) {
   let best = null, least = FAR;
   for (let d = 4; d < 64; d += 2) for (let a = 0; a < 48; a++) {
@@ -43,8 +43,9 @@ function beside(thing, r) {
     if (off < 1.5 || off >= least || Math.hypot(x, z) < TOWN_FOOT + 2 + r || offWall(x, z) < 12 + r || !offWays([x, z], r + 3) || (x > STRIP.from - 50 && x < 400 && offStrip(x, z) < 33 + r) || Math.hypot(x - TUG[0], z - TUG[1]) < TUG[2] + r) continue;
     if (inWall(x, z) && SPANS.some(([, deg]) => { const [u, v] = polar(deg, 1); return x * u + z * v > 0 && Math.abs(x * v - z * u) < r + 5; })) continue; // (under a bridge)
     if (inWall(x, z) !== inWall(thing.x, thing.z) && thing.zone !== 'wall') continue;
-    if (THINGS.some((o) => o !== thing && o.off(x, z) < r + 1.5)) continue;
-    const heights = inWall(x, z) ? [0] : Array.from({ length: 12 }, (_, i) => topAt(x + Math.cos((i / 12) * TAU) * r, z + Math.sin((i / 12) * TAU) * r)), cost = off + 7 * Math.max(0, Math.max(...heights) - Math.min(...heights) - 1.5);
+    const other = Math.min(...THINGS.map((o) => (o === thing ? Infinity : o.off(x, z) - r)));
+    if (other < 1.5) continue;
+    const heights = inWall(x, z) ? [0] : Array.from({ length: 12 }, (_, i) => topAt(x + Math.cos((i / 12) * TAU) * r, z + Math.sin((i / 12) * TAU) * r)), cost = off + 2 * Math.max(0, off + 8 - other) + 7 * Math.max(0, Math.max(...heights) - Math.min(...heights) - 1.5);
     if (cost < least) { least = cost; best = [x, z]; }
   }
   return best;
@@ -217,7 +218,7 @@ export function* timetable(state, top) {
   const sky = [];
   for (const crowd of [flown(state, top), driven(state, top)]) for (const craft of crowd) {
     // It goes its round as often as its `times`, the waits of no two alike; once less where that leaves it no room among the others.
-    for (let n = craft?.times ?? 0; n > 0; n--) if (lay(sky, { ...craft, trips: Array.from({ length: n }, (_, k) => craft.rounds[k % craft.rounds.length].map((t, i) => ({ ...t, wait: t.wait * (0.7 + 0.2 * ((k * 2 + i) % 4)) }))).flat() })) break;
+    for (let n = craft?.times ?? 0; n > 0; n--) if (yield* lay(sky, { ...craft, trips: Array.from({ length: n }, (_, k) => craft.rounds[k % craft.rounds.length].map((t, i) => ({ ...t, wait: t.wait * (0.7 + 0.2 * ((k * 2 + i) % 4)) }))).flat() })) break;
     yield;
   }
   return sky;
