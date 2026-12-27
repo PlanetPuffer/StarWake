@@ -20,6 +20,7 @@ import { fillTerritory } from '../src/sim/territory.js';
 import * as palettes from '../src/gen/palettes.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { ITEMS } from '../src/sim/arsenal.js';
+import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
 import { planCity } from '../src/gen/city.js';
@@ -5059,6 +5060,14 @@ export const SCENARIOS = {
           return 'opened';
         })()` }, { wait: 1200 }, { shot: 'from-run-over' },
       ];
+    },
+  },
+  'capital-own': {
+    describe: "the hangar's Capital tab with the upgrades only your side's ship has: on offer, one bought, all, and short of credits",
+    steps: ({ side }) => {
+      const own = OWN_UPGRADES[side], ship = side === 'bloom' ? { broken: [] } : { broken: [], levels: { bays: 2, decks: 1 } };
+      const has = (bought, credits, shot) => [{ click: '#dock-tab-shop' }, { call: `(() => { starwake.progress.capitals = ${JSON.stringify({ [side]: { ...ship, own: bought } })}; starwake.progress.credits = ${credits}; return 'ok'; })()` }, { click: '#dock-tab-capital' }, { wait: 1200 }, { shot }];
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, ...has([], 24500, 'offered'), { click: `.cap-up.${own.at(-1)} .cap-buy` }, { wait: 600 }, { shot: 'one' }, ...has(own, 4500, 'all'), ...has([], 4500, 'short')];
     },
   },
   'run-over': {

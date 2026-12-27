@@ -16,7 +16,7 @@ import { bossStats } from './stages.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
+import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, GRAZERS_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, aceSecondaries } from './kits.js';
 import { ACE_DODGE } from './pilots.js';
@@ -71,6 +71,10 @@ const ENTRIES = {
   strafer: {
     name: 'Strafer', description: 'A shielded fighter that circles you and fires in bursts.',
     tip: 'Energy strips its shield fast; kinetic rounds glance off it.',
+  },
+  grazer: {
+    name: 'Grazer', description: 'Met only over a planet, and always in a pair. They skim the ground, pop up one at a time with their lamps lit, fire one burst, hang there a moment and drop again. Chased, they turn hard round the nearest rise.',
+    tip: 'Look for the dust they raise and hit them from above. When the lamps light you have half a second to turn.',
   },
   rammer: {
     name: 'Rammer', description: 'Unarmed, and built to crash into you: it charges at full boost.',
@@ -533,6 +537,7 @@ function foundOf(id, section) {
   if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
   if (section === 'Ground') return groundPlaces(id);
+  if (id === 'grazer') return { from: GRAZERS_FROM, places: ['Every planet but the cities, the gas giants and those the Bloom holds, in place of half the strafers'] };
   if (id === 'courier') return { from: OBJECTIVE_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or a border it holds, that side's", "In open space, a rogue's"] };
   if (id === 'reaver') {
     return { from: REAVER_FROM, places: [`With a rogue raid: ${shareWords(REAVER_OPEN_ODDS)} of open space's raids, ${shareWords(REAVER_ODDS)} of the rest`, 'The whole raid: it and its two escorts, in place of the plain rogues'] };

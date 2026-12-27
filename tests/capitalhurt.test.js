@@ -103,6 +103,6 @@ test('a battle left with your bar the further down is settled as a lost one, rea
   assert.equal(battleEnd(sim), null, 'both bars full');
   ours.hullBar.hp = 0.5 * ours.hullBar.max;
   assert.equal(battleEnd(sim), 'lost');
-  assert.deepEqual(homeAfter(home, { rival: 'hegemony' }, sim), { broken: ALL, hit: ALL, lost: true, levels: {} });
+  assert.deepEqual(homeAfter(home, { rival: 'hegemony' }, sim), { broken: ALL, hit: ALL, lost: true, levels: {}, own: [] });
   assert.equal(sim.battleOver, null, 'the sim itself is not told');
 });

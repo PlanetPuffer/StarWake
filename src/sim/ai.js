@@ -40,6 +40,7 @@ import { createPrismMind, flyPrism } from './prismfight.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
 import { breakOff, createIronmaw, createLauncher, ironmaw, launcher } from './ironmawfight.js';
 import { veiled } from './smoke.js';
+import { createGrazer, grazer, grazerGuns, grazerWay, spoilBurst } from './grazer.js';
 import { FIELD_GUN, fieldgun, flakLow, screen, siege } from './baseguns.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, smokeGunState, smokegun, spoilSmoke, spoilWall } from './groundguns.js';
 
@@ -119,6 +120,12 @@ export const ROLE_STATS = {
   strafer: {
     class: 'light', hull: 40, shield: 20, fireInterval: 0.12,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 95, minSpeed: 20, pitchRate: 1.9, yawRate: 1.8, rollRate: 2.4, alignRate: 2.5 },
+  },
+  // Met only over a planet, in a pair (see grazer.js): a strafer's speed and burst, quicker on its controls, to follow the
+  // ground, and thin: no shield, and a clean burst from above ends it.
+  grazer: {
+    class: 'light', hull: 30, shield: 0, fireInterval: 0.12,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 95, minSpeed: 20, pitchRate: 2.6, yawRate: 2.2, rollRate: 3.4, alignRate: 4 },
   },
   rammer: {
     class: 'light', hull: 25, shield: 0, fireInterval: Infinity,
@@ -976,7 +983,7 @@ export const QUARRY_STATION = QUARRY_YOU;
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate', 'reaver', 'tether', 'dropship', 'rival', 'fork', 'anvil']);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'grazer', 'rammer', 'gunboat', 'frigate', 'reaver', 'tether', 'dropship', 'rival', 'fork', 'anvil']);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
  * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
@@ -1719,8 +1726,8 @@ function dropshipGuns(ship, sim, dt) {
   return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, _spire);
 }
 
-/** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's and a dropship's domes, a Reaver's turret. */
-const GUNS = { gunboat: gunboatGuns, anvil: anvilGuns, dropship: dropshipGuns, reaver: reaverGuns };
+/** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's and a dropship's domes, a Reaver's turret, a grazer's cradle. */
+const GUNS = { grazer: (ship, sim, dt) => grazerGuns(ship, sim, dt, HELM, quarry(ship, sim)), gunboat: gunboatGuns, anvil: anvilGuns, dropship: dropshipGuns, reaver: reaverGuns };
 
 /**
  * Whether `ship` fires its guns this step, for a role in GUNS, else null (its controls' `fire` stands). The world asks
@@ -2764,6 +2771,7 @@ function roleState(role, rng) {
   if (role === 'dart' || role === 'skimmer') return { mode: 'attack', timer: 0, rearm: 0, side: 1, guard: null, flank: 0 }; // `guard`: the ship it escorts (see escort)
   if (role === 'reaver') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()), wreck: null }; // `wreck`: what it strips (see wreckOf)
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(...STRAFER_ORBIT), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
+  if (role === 'grazer') return createGrazer(rng);
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'aegis') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), warding: false };
   if (role === 'tether') return { mode: 'move', timer: TETHER_FIRST, charge: 0, mark: null, held: null, hold: 0, strain: 0 }; // what it aims at, holds, and for how long; how long it has been boosted against
@@ -2825,10 +2833,10 @@ function roleState(role, rng) {
 }
 
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
-const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, avoidance, boltSpeed, clearOf, curveAhead, flyCourse, jawsClock, lance, hangOff, ON_AIM, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
+const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, avoidance, boltSpeed, clearOf, curveAhead, draws: drawsOf, flyCourse, jawsClock, lance, hangOff, ON_AIM, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
 const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
+  dart, strafer, grazer: (ship, sim, dt) => grazer(ship, sim, dt, HELM, quarry(ship, sim)), rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD, hornpeak: () => HOLD, sterndrive: () => HOLD,
   devilfish: (ship, sim, dt) => devilfish(ship, sim, dt, HELM), rayhorn: () => HOLD, raywing: () => HOLD, raytail: () => HOLD,
@@ -2877,6 +2885,7 @@ const INTERRUPTS = {
   rocketcarrier: packUp,
   repairrig: giveUpRepair,
   smokegun: spoilSmoke,
+  grazer: spoilBurst,
   launcher: breakOff,
 };
 
@@ -2937,6 +2946,7 @@ export function aiControls(ship, sim, dt, dodge = null) {
   if (dodge) dodge(ship, sim, c, dt);
   if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;
   const stats = ROLE_STATS[ship.role];
+  if (ship.role === 'grazer') return pullUp(ship, sim, c, { params: stats.flight, goal: { position: ship.flight.position, reach: 0, floor: LOW_CLEARANCE }, way: grazerWay(ship, _way) }); // it keeps its own height over the ground (grazer.js): only its way out is watched here
   return pullUp(ship, sim, c, { params: stats.flight, goal: goalOf(ship, sim), floats: stats.creature === true });
 }
 
@@ -2949,10 +2959,10 @@ export function aiControls(ship, sim, dt, dodge = null) {
  * flight numbers `params`. So that a ship can still reach a `goal` low over the ground (`{ position, reach, floor }`,
  * or null: an enemy's from goalOf, a wingman's its fight or its spot), `clear` is CLEARANCE or the goal's own height
  * over the ground, whichever is lower, though never under the goal's floor, and a path that meets the goal ends there.
- * Whatever its goal, it keeps a way out (see mustEscape): when it would have none, it climbs out now, its boost let go,
- * and holds that climb (its `climbOut`) for ESCAPE_HOLD before it looks again; one found holds for ESCAPE_REST while the air ahead is clear.
+ * Whatever its goal, it keeps a way out (see mustEscape): when it would have none, it climbs out now, its boost let go
+ * (along the level `way` it is turning onto, for one that has chosen one: see grazer.js), and holds that climb (its `climbOut`) for ESCAPE_HOLD before it looks again; one found holds for ESCAPE_REST while the air ahead is clear.
  */
-export function pullUp(ship, sim, c, { params, goal, floats = false }) {
+export function pullUp(ship, sim, c, { params, goal, floats = false, way = null }) {
   const f = ship.flight, terrain = sim.terrain.air ?? sim.terrain; // over your base, its houses and wall too (see basestands.js)
   const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
   const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
@@ -2967,7 +2977,7 @@ export function pullUp(ship, sim, c, { params, goal, floats = false }) {
   if (sim.time < out.until) return { ...c, ...steerTo(f, out.dir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle, boost: false };
   const found = sim.time < out.found && low > f.velocity.length() * CLEAR_FOR;
   if (!found && (low < reach || (ahead < LOOK_AHEAD && pathLow(ship, terrain, LOOK_AHEAD, _escAt) < reach))) {
-    if (mustEscape(ship, sim, c, params, floats, throttle)) {
+    if (mustEscape(ship, sim, c, params, floats, throttle, way)) {
       out.until = sim.time + ESCAPE_HOLD; // held a moment, so it never flickers between its course and its climb
       out.dir.copy(_escDir);
       return { ...c, ...steerTo(f, _escDir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle, boost: false };
@@ -3016,12 +3026,15 @@ const _escC = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false };
  * climb, a steeper one (ESCAPE_STEEP, for a wall) and one turned out from the slope it would meet: the one that keeps
  * the most over the surface.
  */
-function mustEscape(ship, sim, c, params, floats, throttle) {
+function mustEscape(ship, sim, c, params, floats, throttle, way) {
   const f = ship.flight, terrain = sim.terrain.air ?? sim.terrain;
   const now = f.position.y - terrain.surfaceAt(f.position.x, f.position.z) - ship.radius;
-  forwardOf(f.quaternion, _escWay);
-  upOf(f.quaternion, _escTry);
-  _escWay.addScaledVector(_escTry, -_escWay.y).setY(0); // the heading its nose sweeps toward as it pitches up
+  if (way) _escWay.copy(way);
+  else {
+    forwardOf(f.quaternion, _escWay);
+    upOf(f.quaternion, _escTry);
+    _escWay.addScaledVector(_escTry, -_escWay.y).setY(0); // the heading its nose sweeps toward as it pitches up
+  }
   if (_escWay.lengthSq() < 1e-4) return false; // a climb on its back whose nose and belly cancel: it is climbing already
   _escWay.normalize();
   const floor = Math.min(LOW_CLEARANCE + ESCAPE_MARGIN, now - ESCAPE_SINK);

@@ -664,6 +664,10 @@ export function messageFor(ev, sim) {
     case 'decoysOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW DECOYS') } : null;
     case 'flaresOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW FLARES') } : null;
     case 'crewMend': return { news: news('good', 'THE WRECK\'S DRONES ARE MENDING YOUR HULL') };
+    case 'pulledBack': return { news: news('bad', 'SHOT DOWN · OUR CAPITAL PULLED YOU INTO ITS BAY') };
+    case 'veiled': return ev.first ? { news: news('good', 'NEAR OUR ARK · THEIR MISSILES LOSE YOU') } : null;
+    case 'falseOrder': return { news: news('good', `OLD CODES · A FALSE ORDER HOLDS THEIR NEXT GROUP FOR ${ev.seconds} S`) };
+    case 'sheltered': return { news: news('good', 'NEAR OUR CAPITAL · YOUR SHIELD COMES BACK FASTER') };
     case 'dronesMended': return ev.first ? { news: news('good', `OUR DRONES MENDED A ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
     case 'rivalHeals': return { news: news('plain', 'THEIR CREWS MEND DAMAGED PARTS') };
     case 'salvaged': return ev.first ? { news: news('money', `OUR TUG BROUGHT IN A WRECK · +${ev.credits} CREDITS`) } : { kit: pickupNote({ kind: 'credits', credits: ev.credits }) }; // then as a chip is
@@ -818,7 +822,8 @@ export function messageFor(ev, sim) {
       if (ev.hole && sim.duel) return null; // lost with no room astern all duel long: the comms have said the way out is open
       return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { turn: turn(SMALL, 'plain', 'WARP GATE OPEN', ev.mends ? 'Its light mends your hull' : undefined) };
     case 'pickup': return { kit: pickupNote(ev, sim.ship?.side) };
-    case 'supply': return { kit: supplyNote(ev.id, ev.stowed, sim.ship?.side) };
+    case 'supply': return { kit: supplyNote(ev.id, ev.stowed, sim.ship?.side), ...(ev.from === 'foundry' && { news: news('good', `FOUNDRY · A FREE ${itemFor(ev.id, sim.ship?.side).name.toUpperCase()}`) }) };
+    case 'foundryIdle': return { news: news('plain', ev.why === 'full' ? 'FOUNDRY · YOU CARRY ALL YOU CAN' : ev.why === 'spent' ? 'FOUNDRY · NOTHING MORE THIS SECTOR' : `FOUNDRY · THE NEXT ITEM IS READY IN ${ev.wait} S`) };
     case 'distress': return { news: news('bad', distressText(ev), { ends: true }) };
     case 'freighterSafe': return { news: news('good', distressText(ev), { ends: true }) };
     case 'freighterLost': return { news: news('bad', ev.tender ? beaconText(ev) : ev.left === null ? distressText(ev) : escortText(ev), { ends: true }) }; // a convoy's says how many are left
