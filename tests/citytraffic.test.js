@@ -144,15 +144,24 @@ test('flying into one breaks it and costs you a little; it swerves from you firs
   for (let i = 0; i < 60 * 4; i++) { sim.enemies.length = 0; sim.step(DT, idle(sim)); }
   sim.drainEvents();
   sim.enemies.length = 0;
-  const c = pick(sim, 'car', 4), p = place(sim, c), f = sim.player.flight, all = () => sim.player.dmg.shield + sim.player.dmg.hull, before = all();
-  f.position.set(p.x, p.y, p.z);
-  sim.step(DT, idle(sim));
-  assert.equal(told(sim.drainEvents(), 'break').length, 1);
+  const c = pick(sim, 'car', 4), f = sim.player.flight, all = () => sim.player.dmg.shield + sim.player.dmg.hull, before = all();
+  const into = [];
+  for (let i = 0; i < 7 && !into.length; i++) { // (what is near you is looked for every few steps)
+    const { x, y, z } = place(sim, c);
+    f.position.set(x, y, z);
+    f.velocity.set(0, 0, 0);
+    sim.enemies.length = 0;
+    sim.step(DT, idle(sim));
+    into.push(...told(sim.drainEvents(), 'break'));
+  }
+  assert.deepEqual(into.map((e) => [e.index, e.points]), [[c.index, 0]]);
   assert.ok(before - all() > 0 && before - all() < 12, `${before - all()}`);
   const other = pick(sim, 'car', 9), q = place(sim, other);
-  f.position.set(q.x + q.ax * 50, q.y, q.z + q.az * 50);
-  f.velocity.set(-q.ax * 60, 0, -q.az * 60);
-  sim.step(DT, idle(sim));
+  for (let i = 0; i < 7 && other.shy.from < 0; i++) {
+    f.position.set(q.x + q.ax * 50, q.y, q.z + q.az * 50);
+    f.velocity.set(-q.ax * 60, 0, -q.az * 60);
+    sim.step(DT, idle(sim));
+  }
   assert.equal(other.shy.from, sim.time);
 });
 

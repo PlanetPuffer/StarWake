@@ -26,7 +26,7 @@ const SPLITS = 0.62;              // …and breaks in two this far through its f
 export const SHY = Object.freeze({ out: 0.6, hold: 3, back: 3.5, reach: 75, ahead: 24, behind: 16, up: 7, across: 3 });
 /** How the gap one leaves closes: the craft behind it make up a share of it each, over `takes` seconds. The lane has one fewer for good. */
 export const CLOSES = Object.freeze({ takes: 45, shares: [0.4, 0.2] });
-const DODGE = { reach: 55, miss: 15 }; // …and one swerves from your ship, this near and on its way to pass this close
+const DODGE = { reach: 55, miss: 15, every: 6, more: 30 }; // …and one swerves from your ship, this near and on its way to pass this close; what is that near is looked for every so many steps, that much farther off
 const CELL = 160, PAD = 26;            // the squares the ways are found by, and how far off its way a craft may be met
 const KINDS = ['car', 'hauler', 'shuttle'];
 const NEVER = -1e9;
@@ -42,7 +42,8 @@ export const shyness = (t) => (t <= 0 ? 0 : smooth(0, SHY.out, t) * (1 - smooth(
 export function createCityTraffic(sim, { emit, ram }) {
   const ground = trafficGround(sim), { terrain } = sim;
   let planned = null, paid = 0, stamp = 0;
-  const met = [], _p = {}, _q = {}, _a = { x: 0, y: 0, z: 0 };
+  let look = 0; // steps till what is near your ship is looked for again
+  const met = [], near = [], _p = {}, _q = {}, _a = { x: 0, y: 0, z: 0 };
 
   function plan() {
     const { lanes, shuttles, craft: small, rounds } = planTraffic(ground);
@@ -50,7 +51,7 @@ export function createCityTraffic(sim, { emit, ram }) {
     let low = Infinity, high = -Infinity;
     /** The way `points` ([x, y, z] each, no more than a square apart) follow, found by the squares it passes. */
     const way = (points) => {
-      const w = { craft: [], low: Infinity, high: -Infinity, stamp: 0 }, seen = new Set();
+      const w = { craft: [], low: Infinity, high: -Infinity, stamp: 0, line: null }, seen = new Set();
       for (const [x, y, z] of points) {
         w.low = Math.min(w.low, y - PAD);
         w.high = Math.max(w.high, y + PAD);
@@ -74,6 +75,10 @@ export function createCityTraffic(sim, { emit, ram }) {
         })));
       }
       const w = wayOf.get(key), { hp } = CRAFT_KINDS[kind];
+      if (!round && !shuttle) { // a lane is straight: over the ground, how far off it (x, z) is
+        const dx = c.b[0] - c.a[0], dz = c.b[2] - c.a[2], flat = Math.hypot(dx, dz);
+        w.line ??= [-dz / flat, dx / flat, (c.a[0] * dz - c.a[2] * dx) / flat];
+      }
       const one = { ...c, index, kind, round, shuttle, long, way: w, hp, gone: Infinity, fall: null, shy: { from: NEVER, along: 0, up: 0, across: 0 }, slip: { from: NEVER, was: 0, to: 0 } };
       w.craft.push(one);
       return one;
@@ -118,7 +123,7 @@ export function createCityTraffic(sim, { emit, ram }) {
     if (top < low || bottom > high) return;
     const i0 = Math.floor((Math.min(ax, bx) - pad) / CELL), i1 = Math.floor((Math.max(ax, bx) + pad) / CELL);
     const j0 = Math.floor((Math.min(az, bz) - pad) / CELL), j1 = Math.floor((Math.max(az, bz) + pad) / CELL);
-    const one = i0 === i1 && j0 === j1;
+    const one = i0 === i1 && j0 === j1, mx = (ax + bx) / 2, mz = (az + bz) / 2, wide = Math.abs(ax - bx) / 2 + Math.abs(az - bz) / 2 + pad + PAD;
     stamp++;
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const list = cells.get(i * 4096 + j);
@@ -126,6 +131,7 @@ export function createCityTraffic(sim, { emit, ram }) {
       for (const w of list) {
         if (top < w.low || bottom > w.high || (!one && w.stamp === stamp)) continue;
         w.stamp = stamp;
+        if (w.line && Math.abs(w.line[0] * mx + w.line[1] * mz + w.line[2]) > wide) continue;
         for (const c of w.craft) if (c.gone === Infinity) visit(c);
       }
     }
@@ -298,25 +304,38 @@ export function createCityTraffic(sim, { emit, ram }) {
     /** A step: what falls lands; with your ship among the traffic (`player`, or null), what it flies into breaks and hurts it, and what it is about to swerves. */
     step(player) {
       if (falling.length) land();
-      if (!player) return;
+      if (!player) {
+        look = 0;
+        return;
+      }
       const { position: p, velocity: v } = player.flight, own = player.radius * 0.8;
-      eachNear(p.x, p.y, p.z, p.x, p.y, p.z, DODGE.reach, (c) => {
+      if (--look <= 0) {
+        look = DODGE.every;
+        near.length = 0;
+        const { x, y, z } = p, far = DODGE.reach + DODGE.more;
+        eachNear(x, y, z, x, y, z, far, (c) => {
+          whereIs(c, sim.time, _p);
+          if (c.round || (_p.x - x) ** 2 + (_p.y - y) ** 2 + (_p.z - z) ** 2 < far * far) near.push(c);
+        });
+      }
+      for (const c of near) {
+        if (c.gone < Infinity) continue;
         whereIs(c, sim.time, _p);
-        if (_p.size < 0.5) return;
+        if (_p.size < 0.5) continue;
         const { met: spheres, ram: cost } = CRAFT_KINDS[c.kind];
         for (const [on, r] of spheres) {
           const x = _p.x + _p.ax * on - p.x, y = _p.y + _p.ay * on - p.y, z = _p.z + _p.az * on - p.z, d = Math.hypot(x, y, z);
           if (d >= own + r * 0.8) continue;
           rammed.push([c, cost, { x: x / (d || 1), y: y / (d || 1), z: z / (d || 1) }]);
-          return;
+          break;
         }
-        if (c.round || c.shuttle) return;
+        if (c.round || c.shuttle) continue;
         const x = _p.x - p.x, y = _p.y - p.y, z = _p.z - p.z, vx = v.x - _p.ax * c.speed, vy = v.y - _p.ay * c.speed, vz = v.z - _p.az * c.speed;
         const closing = x * vx + y * vy + z * vz, v2 = vx * vx + vy * vy + vz * vz;
-        if (closing <= 0 || x * x + y * y + z * z > DODGE.reach ** 2) return;
+        if (closing <= 0 || x * x + y * y + z * z > DODGE.reach ** 2) continue;
         const k = closing / v2;
         if (Math.hypot(x - vx * k, y - vy * k, z - vz * k) < DODGE.miss) fright(c, p, 0);
-      });
+      }
       for (const [c, cost, dir] of rammed) {
         lose(c, null);
         ram(cost, dir);
