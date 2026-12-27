@@ -160,7 +160,10 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
   /** The button on screen matching `selector`, focused. */
   const focus = (selector) => root.querySelector(selector)?.focus({ preventScroll: true });
   const focusAt = (key) => focus(`.bm-at[data-at="${key}"]`);
+  /** The focus on what is picked: its place on the map, or in the panel for the store and what is in it, which have none. */
+  const focusPick = () => (pick && placeOf(pick) !== 'store' ? focusAt(at) : (panelButtons()[0] ?? root).focus({ preventScroll: true }));
   const inPanel = () => root.querySelector('.bm-panel')?.contains(document.activeElement);
+  const shown = () => model.panel.parts.flatMap((p) => p.rows ?? []);
   const panelButtons = () => root.querySelector('.bm-panel').querySelectorAll('button');
   /** `e`, or what holds it, that has one of `names`; null outside the map. */
   const holding = (e, names) => {
@@ -191,7 +194,11 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       make('b', 'bm-credits', make('span', null, head, 'Credits'), scoreText(progress.credits));
     }
     make('b', null, make('span', null, head, 'Defences'), top.defences);
-    make('b', null, make('span', null, head, 'Ships'), top.ships);
+    for (const [go, name, figure] of [['ship', 'Ships', top.ships], ['store', 'Store', top.store]]) { // each opens its list
+      const b = make('button', 'bm-open', head, name);
+      b.setAttribute('data-go', go);
+      make('b', null, b, figure);
+    }
     if (top.yard) make('b', 'bm-yard', make('span', null, head, 'Yard'), top.yard);
     if (visit?.hull) actButton(head, visit.hull, 'mend');
     if (top.fixAll) actButton(head, top.fixAll, 'all');
@@ -205,31 +212,37 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (panel.hits) hitsTag(side, panel.hits);
     if (panel.sub) make('p', 'bm-sub', side, panel.sub);
     if (panel.line) make('p', 'bm-line', side, panel.line);
-    if (!panel.buttons.length) list(side, panel.list);
-    if (panel.list.length && panel.rows.length) make('p', 'bm-sub bm-sale', side, 'For sale');
-    for (const r of panel.rows) {
-      const box = make('div', `bm-row${r.id === row ? ' on' : ''}${r.ok ? '' : ' no'}`, side);
+    if (panel.buttons.length) {
+      const acts = make('div', 'bm-acts', side);
+      panel.buttons.forEach((b, i) => actButton(acts, b, i === 0 && ['fix', 'buy', 'improve', 'place'].includes(b.act.do) ? 'main' : ''));
+    }
+    if (panel.then) make('p', 'bm-then', side, panel.then);
+    for (const part of panel.parts) {
+      if (part.title) make('p', 'bm-sub bm-part', side, part.title);
+      list(side, part.things ?? []);
+      rows(side, part.rows ?? []);
+    }
+    side.querySelector('.bm-row.on')?.scrollIntoView?.({ block: 'nearest' }); // the list is longer than a short window
+    if (panel.note) make('p', 'bm-note', side, panel.note);
+    if (visit) actButton(side, { act: { do: visit.foe ? 'go' : 'leave' }, label: visit.foe ? 'Go' : 'Take off', price: '', ok: true }, 'main leave');
+  }
+
+  /** What may be had for the place picked, or the store: a row each, the one clicked open under it. */
+  function rows(side, all) {
+    for (const r of all) {
+      const box = make('div', `bm-row${r.key === row ? ' on' : ''}${r.ok ? '' : ' no'}`, side);
       const b = make('button', 'bm-pick', box);
-      b.setAttribute('data-row', r.id);
-      b.setAttribute('aria-expanded', String(r.id === row));
+      b.setAttribute('data-row', r.key);
+      b.setAttribute('aria-expanded', String(r.key === row));
       icon(b, r.id);
       const name = make('span', null, b, r.name);
       if (r.hits) hitsTag(name, r.hits);
-      make('em', null, b, r.ok ? r.price : r.why);
-      if (r.id === row) {
+      make('em', null, b, r.ok ? r.price || r.label : r.why);
+      if (r.key === row) {
         make('p', null, box, r.line);
         actButton(box, r, 'main');
       }
     }
-    side.querySelector('.bm-row.on')?.scrollIntoView?.({ block: 'nearest' }); // the list is longer than a short window
-    if (panel.buttons.length) {
-      const acts = make('div', 'bm-acts', side);
-      panel.buttons.forEach((b) => actButton(acts, b, b.act.do === 'fix' || b.act.do === 'buy' || b.act.do === 'improve' ? 'main' : ''));
-    }
-    if (panel.buttons.length) list(side, panel.list);
-    if (panel.then) make('p', 'bm-then', side, panel.then);
-    if (panel.note) make('p', 'bm-note', side, panel.note);
-    if (visit) actButton(side, { act: { do: visit.foe ? 'go' : 'leave' }, label: visit.foe ? 'Go' : 'Take off', price: '', ok: true }, 'main leave');
   }
 
   /** Where the focus is, noted while what holds it is still on screen. */
@@ -256,8 +269,8 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
   }
 
   function choose(key) {
-    pick = key;
-    at = placeOf(key) === 'ship' ? 'ship' : key ?? at; // (they have one place on the map between them)
+    pick = key === 'store' ? null : key; // (the store is what the panel shows with nothing picked)
+    if (key && placeOf(key) !== 'store') at = placeOf(key) === 'ship' ? 'ship' : key; // (the ships have one place on the map between them, the store none)
     row = null;
     ask = null;
   }
@@ -273,6 +286,10 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       return;
     }
     if (readOnly) return;
+    if (act.do === 'place') {
+      startMove(act.at);
+      return;
+    }
     if (act.do === 'salvage' && ask !== act.at) {
       ask = act.at;
       redraw();
@@ -280,6 +297,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     }
     ask = null;
     if (act.do === 'salvage') pick = placeOf(act.at) === 'ship' ? 'ship' : null;
+    if (act.do === 'line' && pick === act.at) pick = `ship${act.to}`;
     row = null;
     const before = progress;
     onAct(act); // the dock is drawn again from the new save (see draw)
@@ -296,8 +314,9 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (readOnly || !movesFor(progress.base, key).length) return false;
     choose(key);
     move = key;
+    if (placeOf(key) === 'store') [at] = movesFor(progress.base, key);
     redraw();
-    focusAt(key);
+    focusAt(at);
     return true;
   }
 
@@ -306,7 +325,9 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     const from = move, ok = movesFor(progress.base, from).includes(key);
     move = null;
     if (!ok) {
+      choose(from);
       redraw();
+      focusPick();
       return;
     }
     choose(key);
@@ -328,7 +349,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       if (!(e.detail > 1) && !refused(b)) perform(JSON.parse(act));
     } else if (line !== null) {
       if (keyed) { // Enter buys what the arrows chose
-        const r = model.panel.rows.find((x) => x.id === line);
+        const r = shown().find((x) => x.key === line);
         row = line;
         if (r.ok) perform(r.act);
         else { if (r.short) onRefused(); redraw(); }
@@ -337,9 +358,10 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
         redraw();
       }
     } else if (go !== null) {
+      move = null;
       choose(go);
       redraw();
-      focusAt(at);
+      focusPick();
     } else if (move) drop(key);
     else {
       choose(key);
@@ -377,8 +399,8 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (e.key === 'Escape') {
       took();
       if (ask) ask = null;
-      else if (move) move = null;
-      else if (inPanel() && pick) { focusAt(at); return; }
+      else if (move) { choose(move); move = null; redraw(); focusPick(); return; }
+      else if (inPanel() && pick && placeOf(pick) !== 'store') { focusAt(at); return; }
       else if (pick) choose(null);
       else { onLeave(); return; }
       redraw();
@@ -400,11 +422,9 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
         next.focus({ preventScroll: true });
         return;
       }
-      const list = [...panelButtons()], i = list.indexOf(here);
-      const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
-      const rows = model.panel.rows.length ? list.filter((b) => b.getAttribute('data-row') !== null) : list;
-      const from = model.panel.rows.length ? model.panel.rows.findIndex((r) => r.id === (here.getAttribute('data-row') ?? row)) : i;
-      const next = rows[Math.min(rows.length - 1, Math.max(0, from + step))];
+      const list = [...panelButtons()].filter((b) => b.parentElement.querySelector('.bm-pick') === null || b.getAttribute('data-row') !== null); // (not the button in an open row)
+      const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1, open = holding(here, ['data-row']) ?? here.parentElement.querySelector('.bm-pick') ?? here;
+      const next = list[Math.min(list.length - 1, Math.max(0, list.findIndex((b) => b === open) + step))];
       if (!next) return;
       if (next.getAttribute('data-row') === null) next.focus({ preventScroll: true });
       else {
@@ -414,19 +434,23 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       }
       return;
     }
-    const letter = { KeyM: 'move', KeyF: 'fix', KeyS: 'salvage', KeyN: 'mark' }[e.code];
+    const letter = { KeyM: 'move', KeyF: 'fix', KeyS: 'salvage', KeyT: 'down', KeyN: 'mark' }[e.code];
     if (!letter) return;
     took(); // M is the sound elsewhere
-    const target = key ?? pick;
+    const target = key === 'ship' && placeOf(pick) === 'ship' ? pick : key ?? pick; // (the ships have one place between them)
     if (!target || readOnly || e.repeat) return;
     if (letter === 'move') {
       if (!startMove(target)) onRefused();
       return;
     }
-    if (move || !thingAt(progress.base, target)?.broken) return;
+    const does = (act) => (letter === 'down' ? act.do === 'move' && act.to === 'store' : act.do === letter), acts = move ? [] : baseMapModel(progress, { pick: target, ask }, { readOnly }).panel.buttons;
+    const b = acts.find((x) => does(x.act));
+    if (!b) {
+      if (!move && thingAt(progress.base, target)?.broken) onRefused();
+      return;
+    }
     if (pick !== target) { choose(target); redraw(); focusAt(target); }
-    const b = model.panel.buttons.find((x) => x.act.do === letter);
-    if (b?.ok) perform(b.act);
+    if (b.ok) perform(b.act);
     else onRefused();
   });
 

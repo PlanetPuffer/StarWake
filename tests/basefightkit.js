@@ -1,7 +1,7 @@
 // A fight over your base for the tests (see src/sim/basefight.js).
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
-import { ZONES, newBase } from '../src/sim/base.js';
+import { ZONES, allowed, newBase } from '../src/sim/base.js';
 import { LOTS, SPOTS } from '../src/gen/baseplan.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { createSim } from '../src/sim/world.js';
@@ -37,7 +37,7 @@ function built({ lots = {}, wall = 1, tower = null, level = 1, guns, ships = [] 
   const base = baseWith(Object.fromEntries(Object.entries(guns).map(([at, g]) => [at, [g].flat().length > 1 ? g : [g, level]])), { wall });
   Object.keys(lots).forEach((id, i) => { base.lots[LOTS[i].id] = { id, level: lots[id] }; });
   if (tower) base.tower = { level: tower };
-  base.ships = ships.map((ship) => ({ ship, level }));
+  base.ships = ships.map((ship, look) => ({ ship, level, look }));
   return base;
 }
 
@@ -66,8 +66,15 @@ export const BASES = Object.freeze({
 });
 /** Everything built but its ships. */
 export const BARE = { ...BASES.full, ships: [] };
-/** Everything built, and a flak gun at III on every spot: one gun is not to be the answer to everything (tests/basebandsfull.test.js). */
-export const FLAKS = { ...BASES.full, spots: Object.fromEntries(SPOTS.map(({ id }) => [id, { id: 'flak', level: 3 }])) };
+/**
+ * `base` with gun `id` at III on every spot, as many as may stand there: field guns where it may not, on the wall or past a limit of its own. One gun is not to be the
+ * answer to everything (tests/basebandsfull.test.js, basebandsships.test.js).
+ */
+export function allOf(id, base = BASES.full) {
+  let left = LIMITED.includes(id) ? allowed(base, id) : Infinity;
+  return { ...base, spots: Object.fromEntries(SPOTS.map((s) => [s.id, { id: ZONES[s.zone].includes(id) && left-- > 0 ? id : 'fieldgun', level: 3 }])) };
+}
+const LIMITED = Object.freeze(['beamtower', 'generator', 'repairrig']);
 /** The base a pilot who has come as far as `sector` usually has. */
 export const usualAt = (sector) => BASES[sector < 7 ? 'small' : sector < 11 ? 'tenth' : 'third'];
 

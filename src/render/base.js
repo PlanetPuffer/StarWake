@@ -7,7 +7,8 @@
 //   lots   { l1: { id: 'homes', level: 1, broken, mending }, … }   by lot; `mending`: in scaffolding
 //   walls  { 3: { level: 1, broken }, … }   by section; a missing one is a low bank
 //   tower  { hurt }   burnt and in scaffolding
-//   ships  [{ ship: 'gunship', level: 2, broken, mending }, …]   its own ships, each at its berth (gen/baseberths.js)
+//   store  [{ id: 'flak', level: 1 }, …]   its defences that do not stand: the town grows by them too
+//   ships  [{ ship: 'gunship', level: 2, look: 4, i: 1, berth: 0, broken, mending }, …]   its own ships that have a berth (gen/baseberths.js), `i` their place in the line, `look` what they are drawn by
 //   dark   the share of the windows gone dark, 0 to 1
 //   shields  whether its domes are up
 import * as THREE from 'three';
@@ -227,7 +228,7 @@ export function* buildBase(gfx, clock) {
       if (parked.meshes.length) own.add(...parked.meshes);
       yield;
     }
-    else parked.only(state.ships.map(() => true));
+    else parked.only();
     if (state.shields) for (const { id, x, z } of SPOTS) if (state.spots[id]?.id === 'generator' && !state.spots[id].broken) works.add(createDome([x, LEVEL, z], DOME_REACH));
   }
 
@@ -276,7 +277,7 @@ export function* buildBase(gfx, clock) {
       heartLight.visible = down < 0.15;
       cast = true;
     },
-    /** Of its own ships only those stand there that `stands` says, by their place in the list, till it is shown anew. */
+    /** Of its own ships only those stand there that `stands` says, by their place in the line, till it is shown anew. */
     standing(stands) {
       parked.only(stood = stands);
       cast = true;

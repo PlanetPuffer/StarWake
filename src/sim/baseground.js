@@ -76,8 +76,8 @@ function layLanes() {
     return end < 0 ? null : [here.get(part[end]), end];
   }
   const straight = ([ax, az], [bx, bz]) => {
-    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 3);
-    for (let i = 1; i < n; i++) {
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az)); // looked at every unit, every third first: whoever drives it is refused one that cuts a corner
+    for (let first = 1; first <= 3; first++) for (let i = first; i < n; i += 3) {
       const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
       if (!drivable(x, z, LANE_ROOM) || SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < BY_GUN)) return false;
     }

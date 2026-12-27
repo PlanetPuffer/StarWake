@@ -462,20 +462,25 @@ required targets.
 Cairn tab or on a visit between two sectors (it is the last number on the warp map).
 
 - **Each defence that shoots says what it hits**, beside its name: ground, air or both; point defence stops shells and missiles.
-- **Homes** say how many defences you may have. The **Power station** allows beam towers and shield domes, the **Workshop** repair
+- **Own as many defences as you like.** What does not stand is in the **store**: click `Store` along the top of the build map, or pick nothing, to see it and to buy into it. Any defence goes
+  on any spot, but for two rules: the wall takes flak guns, field guns, point defence and beam towers alone, and a shield dome's generator stays inside. Put one on a taken spot and
+  the gun there goes into the store. Placing and taking down cost nothing (`M` moves, `T` takes down, `S` sells). An attack never reaches the store. What is broken stays broken in
+  there till you fix it, and anything in it sells for a quarter of what it cost.
+- **Homes** say how many defences may stand. The **Power station** allows beam towers and shield domes, the **Workshop** repair
   rigs and cheaper fixing, and the **Radar station** tells you more of an attack before it comes: how many, where they land, and at
   level III a sector sooner. **Armour** for the tower is bought on the tower itself.
 - The **Builders' yard** mends what is broken for nothing, one thing every 3, 2 or 1 sectors you clear, the cheapest first. `N` on
   the build map marks what it mends next; the map says when, and it stands in scaffolding till then.
 - The **Gunnery school** makes your base's guns fire 8, 16 or 25% faster. The **Beacon** brings 1, 2 or 3 friendly ships, once an
   attack, as the tower falls under half: they fight what flies, by themselves, and take no place in your wing.
-- **Defending ships** are bought at one place on the build map, by the strip: two of them, 4, 8 or 16 with a **Hangar**. They stand there and in the Hangar's halls across the strip, and
-  in an attack roll out and take off by themselves, eight at a time, for whatever flies. One badly hurt lands to be mended and goes up again; one shot down is broken till you fix it,
+- **Defending ships** are bought at one place on the build map, by the strip, as many as you like. The first two of their line are on duty, 4, 8 or 16 with a **Hangar**; the rest are in
+  reserve, where nothing hits them, and step up as one on duty is broken. Set the line on each ship's page. Those on duty stand by the strip and in the Hangar's halls across it, and
+  in an attack roll out and take off by themselves in that order, eight at a time, for whatever flies. One badly hurt lands to be mended and goes up again; one shot down is broken till you fix it,
   but a **Medical bay** sends it up once more.
-- **Broken buildings give nothing till they are mended.** With Homes broken you keep every defence, but can add none.
+- **Broken buildings give nothing till they are mended.** With Homes broken every defence stays up, and can be changed one for one, but no more go up.
 - **Hurt a navy badly and it comes for Cairn**: down one of its warship bosses, cripple its capital or win a fleet battle against
   it, from sector 3 on. It needs a sector to gather, never comes before sector 5, and leaves you 6 sectors' quiet after. The Bloom
-  does not come, nor does anyone while nothing you bought is standing.
+  does not come, nor does anyone while you own nothing whole that you bought.
 - **The warp map warns you.** Choose `Defend Cairn` and its build map opens first, to build, mend and move things; `Go` flies you
   there, as your next sector. Shoot down the dropships before they land, then what they set down. Beat them all and you are paid
   as for a fleet battle.
