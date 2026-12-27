@@ -26,7 +26,8 @@ export const CROUCHED = 2.2;
  * at least. It counts, and pays, as so much of a whole one (`counts`).
  */
 export const BAIL = Object.freeze({ out: 150, drifts: 2.5, springs: 260, hull: 0.4, hard: 0.15, counts: 0.5 });
-const SPRUNG = { after: 0.3, at: 0.55 }; // s after its landing, crouched from the blow, it is as far into its leap as this
+const SPRUNG = { after: 0.3, at: 0.55 }; // s after its landing, crouched from the blow, it is as far into its leap as this…
+const SPRINGS = SPRUNG.after + WHEN.go - SPRUNG.at; // …and so goes up so long after it
 const CLEARS = 8, SPIRE = 45; // units it comes down clear of whatever it falls past, and how wide of the tower's spire
 const AT = WHEN.go - 0.2;    // …held here in its leap, as low as it goes
 const TURNS = 2.5;           // s one that falls turns in, from how its ship lay to how it lands
@@ -167,10 +168,7 @@ export function createStalkers({ emit, ground, surface, list, wallGone, onward, 
     const k = Math.min(1, l.t / Math.min(l.long, TURNS)), turned = k * k * (3 - 2 * k);
     f.quaternion.setFromAxisAngle(UP, v.yaw).multiply(_q.setFromAxisAngle(RIGHT, w.lean)).multiply(_q.setFromAxisAngle(NOSE, w.hang));
     f.quaternion.slerpQuaternions(l.from, _q.copy(f.quaternion), turned);
-    if (!lit && w.burn > 0) {
-      emit({ type: 'stalkerJets', id: ship.id, pos: p.clone() });
-      if (l.springs && !wallGone(v)) warn(ship, l.long - l.t + SPRUNG.after + WHEN.go - SPRUNG.at);
-    }
+    if (!lit && w.burn > 0) emit({ type: 'stalkerJets', id: ship.id, pos: p.clone() });
     if (w.air && l.t >= l.long) {
       w.air = ship.landing = false;
       ship.grounded = true;
@@ -187,7 +185,7 @@ export function createStalkers({ emit, ground, surface, list, wallGone, onward, 
     /** The fall of a stalker of `plan` out of dropship `ship` down to `to`, or null where it is too low or too far off to brake, somebody of theirs is there, or something stands in its way. `springs`: it goes over the wall from there. */
     fallTo({ flight: { position: p, velocity: s, quaternion } }, to, plan, springs = false) {
       const y = ground(to.x, to.z), high = p.y - y - plan.foot, far = Math.hypot(to.x - p.x, to.z - p.z), how = fallFrom(high, Math.max(0, -s.y), far);
-      if (!how || !clearOf(to.x, to.z) || (springs && how.long + SPRUNG.after + WHEN.go - SPRUNG.at < WHEN.go + CROUCHED)) return null; // (nobody goes over the wall with less warning than a crouch gives)
+      if (!how || !clearOf(to.x, to.z) || (springs && how.long + SPRINGS < WHEN.go + CROUCHED)) return null; // (nobody goes over the wall with less warning than a crouch gives)
       const slow = Math.min(1, (3 * far) / (Math.hypot(s.x, s.z) * how.long + 1e-6)), l = { ...how, t: 0, x: p.x, z: p.z, vx: s.x * slow, vz: s.z * slow, to, y, high, springs, from: quaternion.clone(), dials: leaping() }; // (never past it and back)
       for (let i = 1; i < 16; i++) {
         const t = (how.long * i) / 16, { x, z } = along(l, t, _at), low = y + fallAt(ATTACKERS[plan.design].rig, l, high, t, l.dials).up;
@@ -207,6 +205,7 @@ export function createStalkers({ emit, ground, surface, list, wallGone, onward, 
       flight.velocity.copy(ship.flight.velocity);
       if (!ship.alive && ship.lander.blow >= BAIL.hard) w.off.add(v.ship.id % v.rig.legs.length);
       emit({ type: 'stalkerBail', id: v.ship.id, pos: flight.position.clone(), first: bails++ === 0 });
+      if (l.springs && !wallGone(v)) warn(v.ship, l.long + SPRINGS);
     },
     /** Stalker `v` stands before the section its way goes through: it means to go over. */
     over: (v) => over(v, false),
