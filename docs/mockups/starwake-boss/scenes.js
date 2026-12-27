@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { TAU, clamp, ease, hash, mix } from './blocks.js';
 import { COLD, RUST, WARM, add, burst, lerp, put, shots, sub, unit } from './fx.js';
-import { MOUTHS, N, NEST, PETALS, R, STEP, bowPoint, on as ringPoint, stands } from './gate.js';
+import { ENGINES, MOUTHS, N, NEST, PETALS, R, STEP, bowPoint, on as ringPoint, stands } from './gate.js';
 
 const Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3();
 /** Point `p` of the thing `o` ({ at, yaw, pitch, roll }) in the world, `p` in the world's units from its middle. */
@@ -29,10 +29,10 @@ const DEG = Math.PI / 180, RED = 0xff4a30, LIME = 0xb6f258, GREEN = 0x86e04a, MI
 const ofArc = (o, s, i, p) => { const { at, turn } = stands(i, s); return on(o, V.fromArray(p).applyQuaternion(turn).toArray().map((v, c) => (v + at[c]) * 10)); };
 /** What burns on an arc: its seams, its well, its three engines. `at(p)`: a point of the arc in the world. */
 function arcLight(fx, at, t, i, { light = 1, wake = 1, burn = 1, long = 230 }) {
-  for (const d of [-22, 0, 22]) { put(fx, 'glow', [at(ringPoint(d * DEG, R - 11, -4)), 90, RED, 0.42 * light * flicker(t, i + d)]); put(fx, 'glow', [at(ringPoint(d * DEG, R + 11, -6)), 70, RED, 0.3 * light]); }
-  if (wake > 0) put(fx, 'glow', [at(ringPoint(0, R + 5, -13)), 170 * wake, 0xff7040, 0.4 * light * wake * flicker(t, i)]);
-  for (const [d, r, z] of MOUTHS) put(fx, 'glow', [at(ringPoint(d * DEG, r, z)), 26, LIME, 0.7 * light]);
-  if (burn > 0) for (const [r, z, w] of [[R - 1.2, 11.2, 30], [R - 9, 5.5, 25], [R + 8.4, 8, 25]]) { const a = -34 * DEG, q = [Math.cos(a) * r + Math.sin(a) * 2.8, Math.sin(a) * r - Math.cos(a) * 2.8, z], p = at(q), d = sub(at([q[0] + Math.sin(a), q[1] - Math.cos(a), z]), p); put(fx, 'flame', [p, d, w * 1.1, long * burn * flicker(t, i + r), GREEN, 0.9 * Math.min(1, burn)]); put(fx, 'glow', [p, w * 2.4, GREEN, 0.7 * Math.min(1, burn)]); }
+  for (const d of [-22, 0, 22]) { put(fx, 'glow', [at(ringPoint(d * DEG, R - 11, -4)), 80, RED, 0.2 * light * flicker(t, i + d)]); put(fx, 'glow', [at(ringPoint(d * DEG, R + 11, -6)), 60, RED, 0.14 * light]); }
+  if (wake > 0) put(fx, 'glow', [at(ringPoint(0, R + 5, -13)), 150 * wake, 0xff7040, 0.2 * light * wake * flicker(t, i)]);
+  for (const [d, r, z] of MOUTHS) put(fx, 'glow', [at(ringPoint(d * DEG, r, z)), 34, LIME, 0.8 * light]);
+  if (burn > 0) for (const [r, z, wide] of ENGINES) { const w = wide * 8, a = -34 * DEG, q = [Math.cos(a) * r + Math.sin(a) * 2.8, Math.sin(a) * r - Math.cos(a) * 2.8, z], p = at(q), d = sub(at([q[0] + Math.sin(a), q[1] - Math.cos(a), z]), p); put(fx, 'flame', [p, d, w * 1.1, long * burn * flicker(t, i + r), GREEN, 0.9 * Math.min(1, burn)]); put(fx, 'glow', [p, w * 2.4, GREEN, 0.7 * Math.min(1, burn)]); }
 }
 /** The Gate at `o` in state `s` (gate.js), with its light: `light` its seams, `burn` its engines, `heart` its gold. */
 function gate(things, fx, o, s, { t, light = 1, burn = 1, heart = 1, model = 'C2' }) {
@@ -40,17 +40,18 @@ function gate(things, fx, o, s, { t, light = 1, burn = 1, heart = 1, model = 'C2
   for (let i = 0; i < N; i++) if (!s.out?.includes(i)) arcLight(fx, (p) => ofArc(o, s, i, p), t, i, { light, wake: s.wake ?? 0, burn });
   if (s.husk) return o;
   const open = clamp(s.door ?? 0), roll = s.spin ?? 0, local = (r, a, z) => on(o, [Math.cos(a) * r, Math.sin(a) * r, z]);
-  // The road through it: a mist of its own green, brighter to the rim, and its rings going away behind.
+  // The road through it: its own green light, drawn in to a point far behind the door.
   if (open > 0.05) {
-    put(fx, 'curtain', { rows: [0.2, 0.62, 1].map((r, q) => Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * TAU; return [...local(r * 225, a, 30), [0.02, 0.07, 0.34][q] * (0.8 + 0.2 * Math.sin(a * 4 + t * 3))]; })), hex: GREEN, k: 0.75 * open * light });
-    for (let q = 1; q < 4; q++) for (let i = 0; i < 24; i++) put(fx, 'line', [local(225 / (1 + q * 0.4), (i / 24) * TAU, 260 + q * 40), local(225 / (1 + q * 0.4), ((i + 1) / 24) * TAU, 260 + q * 40), 1.8, GREEN, (0.5 * open * light) / q]);
+    const deep = [[228, 20, 0.3], [205, 80, 0.12], [165, 150, 0.16], [110, 215, 0.24], [50, 265, 0.3], [6, 285, 0.2]];
+    put(fx, 'curtain', { rows: deep.map(([r, z, lit]) => Array.from({ length: 37 }, (_, i) => { const a = (i / 36) * TAU; return [...local(r, a, z), lit * (0.62 + 0.38 * Math.sin(a * 6 + z * 0.012 - t * 2.4))]; })), hex: GREEN, k: 0.8 * open * light });
+    put(fx, 'glow', [local(0, 0, 250), 130, LIME, 0.45 * open * light]);
   }
-  for (let i = 0; i < 8; i++) put(fx, 'glow', [local(255, (i / 8) * TAU + roll, -20), 70, RED, 0.35 * light]);
+  for (let i = 0; i < 8; i++) put(fx, 'glow', [local(255, (i / 8) * TAU + roll, -20), 60, RED, 0.16 * light]);
   const h = V.fromArray(NEST).multiplyScalar(open).applyAxisAngle(new THREE.Vector3(0, 0, 1), roll).toArray().map((v) => v * 10), at = on(o, [h[0], h[1], mix(-30, h[2] - 40, open)]);
   put(fx, 'glow', [at, mix(120, 105, open), WARM, 1.1 * heart * flicker(t)], [at, 34, 0xffffff, 0.9 * heart]);
   // Threads from arc to arc of a wheel, once the ring is broken.
   const u = s.apart ?? 0;
-  if (u > 0.2) for (let i = 0; i < N; i++) { const j = (i + 2) % N; if (s.out?.includes(i) || s.out?.includes(j)) continue; const a = ofArc(o, s, i, ringPoint(33 * DEG, R - 2, 0)), b = ofArc(o, s, j, ringPoint(-34 * DEG, R - 2, 0)), m = add(o.at, sub(lerp(a, b, 0.5), o.at), 1.13); for (const q of [0, 1, 2, 3, 4, 5]) { const c = (v) => lerp(lerp(a, m, v), lerp(m, b, v), v); put(fx, 'line', [c(q / 6), c((q + 1) / 6), 3.4, RED, 1.3 * u]); } }
+  if (u > 0.2) for (let i = 0; i < N; i++) { const j = (i + 2) % N; if (s.out?.includes(i) || s.out?.includes(j)) continue; const a = ofArc(o, s, i, ringPoint(33 * DEG, R - 2, 0)), b = ofArc(o, s, j, ringPoint(-34 * DEG, R - 2, 0)), m = add(o.at, sub(lerp(a, b, 0.5), o.at), 1.13); for (const q of [0, 1, 2, 3, 4, 5]) { const c = (v) => lerp(lerp(a, m, v), lerp(m, b, v), v); put(fx, 'line', [c(q / 6), c((q + 1) / 6), 6, RED, 1.2 * u]); } }
   return o;
 }
 /** The heart, bare, at `o`: `grown` its armour, and its gold. */
@@ -72,15 +73,15 @@ const mine = (fx, me, to, t, t0, n = 24) => shots(fx, add(me.at, facing(me, [0, 
 /** A shell that flies from `a` to `b` in `long` seconds from `t0`, and bursts there. */
 function shell(fx, a, b, t, t0, long, size, salt = 0) { const u = (t - t0) / long; if (u > 0 && u < 1) put(fx, 'bolt', [lerp(a, b, u), sub(b, a), 7, 46, RUST, 1.5]); if (u > 0 && t - t0 < 0.1) put(fx, 'glow', [a, 70, RUST, 1.8]); burst(fx, b, t - t0 - long, size, salt, RUST, 0.8); }
 /** The point of arc `i`'s bow, and the way it points. */
-const bowOf = (o, s, i, open) => { const p = ofArc(o, s, i, bowPoint(open)), q = ofArc(o, s, i, bowPoint(open, 10)); return [p, unit(sub(p, q))]; };
+const bowOf = (o, s, i) => { const p = ofArc(o, s, i, bowPoint(i, s)), q = ofArc(o, s, i, bowPoint(i, s, 6)); return [p, unit(sub(p, q))]; };
 
 /** Every scene: `(t) => { eye, look }`, what stands in it put in `things`, what burns in `fx`. */
 export const SCENES = {
   // ---- 1. Asleep ----
-  sleeps(t, things, fx) { // one shut ring of armour, hardly lit; you come up on it, and it opens its eyes: twelve guns, one closing ring of bolts
+  sleeps(t, things, fx) { // one shut ring of armour, hardly lit; you come up on it, and it opens its eyes: six guns, one closing ring of bolts
     const s = { spin: 0.16 * t }, o = { at: [-30, 60, -1050 + 60 * t], yaw: Math.PI + 0.42 - 0.07 * t, pitch: 0.08 }, me = yours([150 - 60 * t, -70 - 10 * t, 520 - 60 * t], [-0.25, 0.04, -1], 0.4 * Math.cos(t * 1.3)), g = clamp((t - 1.5) / 0.8) * (t < 3.6 ? 1 : 0);
     gate(things, fx, o, s, { t, light: 0.45 + 0.5 * g, burn: 0.35, heart: 0.25 });
-    for (let i = 0; i < N; i++) for (const [d, r, z] of MOUTHS) { const p = ofArc(o, s, i, ringPoint(d * DEG, r, z)); if (g) put(fx, 'glow', [p, 60 * g, LIME, 1.5 * g]); for (const at of [2.35, 3.0]) shots(fx, p, [20, -90, 330], t, { t0: at, n: 1, speed: 620, hex: LIME, wide: 7, long: 80, flash: 70, reach: Math.hypot(...sub(p, [20, -90, 330])) }); }
+    for (let i = 0; i < N; i++) for (const [d, r, z] of MOUTHS) { const p = ofArc(o, s, i, ringPoint(d * DEG, r, z)); if (g) put(fx, 'glow', [p, 60 * g, LIME, 1.5 * g]); for (const at of [2.35, 3.0]) shots(fx, p, [20, -70, 170], t, { t0: at, n: 1, speed: 620, hex: LIME, wide: 7, long: 80, flash: 70, reach: Math.hypot(...sub(p, [20, -70, 170])) }); }
     things.push(me); lit(fx, me); mine(fx, me, on(o, [0, 300, 0]), t, 1.4);
     return { eye: add(me.at, [14, 28, 104]), look: [-30, 50, -500] };
   },
@@ -96,7 +97,7 @@ export const SCENES = {
     const u = ease((t - 0.3) / 1.5), s = { spin: 0.2 + 0.24 * t, wake: u, door: ease((t - 0.7) / 1.2) }, o = { at: [30, 30, -330], yaw: Math.PI + 0.45 - 0.09 * t, pitch: 0.05 }, me = yours([-150 + 60 * t, -90, 700 - 30 * t], [0.3, 0.12, -1], -0.35);
     gate(things, fx, o, s, { t, light: 0.5 + 0.8 * u, burn: 0.4 + 0.6 * u, heart: u });
     things.push(me); lit(fx, me); mine(fx, me, on(o, [0, -300, 0]), t, 1.2, 28);
-    for (let i = 0; i < N; i++) { const gun = ofArc(o, s, i, ringPoint(6 * DEG, R + 13, -17)), at = 2.3 + ((i * 5) % N) * 0.28; if (i % 2 === 0) shots(fx, gun, add(me.at, [30, 10, 0]), t, { t0: at, n: 5, gap: 0.09, speed: 1100, hex: COLD, wide: 3, long: 60, flash: 60, reach: Math.hypot(...sub(gun, me.at)) - 60 }); else { const to = add(me.at, [(i - 3) * 110, 90 - i * 20, -260]); shell(fx, gun, to, t, at, 0.75, 120, i); } }
+    for (let i = 0; i < N; i++) { const gun = ofArc(o, s, i, ringPoint(6 * DEG, R + 13, -17)), at = 2.3 + ((i * 5) % N) * 0.28; if (i % 2) shots(fx, gun, add(me.at, [30, 10, 0]), t, { t0: at, n: 5, gap: 0.09, speed: 1100, hex: COLD, wide: 3, long: 60, flash: 60, reach: Math.hypot(...sub(gun, me.at)) - 60 }); else { const to = add(me.at, [(i - 3) * 110, 90 - i * 20, -260]); shell(fx, gun, to, t, at, 0.75, 120, i); } }
     return { eye: add(me.at, [16, 30, 112]), look: [-40, 0, -260] };
   },
   road(t, things, fx) { // small gates grow open round you, and its shells come out of them
@@ -122,7 +123,7 @@ export const SCENES = {
     const u = ease((t - 0.3) / 1.4), s = { spin: 0.3 + 0.2 * Math.min(t, 2.6), wake: 1, door: 1, unfold: u }, o = { at: [0, -10, -260], yaw: Math.PI + 0.3, pitch: -0.26 };
     gate(things, fx, o, s, { t, light: 1.1 });
     for (let i = 0; i < N; i++) {
-      const [p, d] = bowOf(o, s, i, u), at = 3 + i * 0.12, g = clamp((t - 1.7) / 1.1) * (t < at ? 1 : 0), hex = i % 2 ? RUST : COLD;
+      const [p, d] = bowOf(o, s, i), at = 3 + i * 0.12, g = clamp((t - 1.7) / 1.1) * (t < at ? 1 : 0), hex = i % 2 ? LIME : RUST;
       if (g) { put(fx, 'glow', [p, 95 * g, hex, 1.7 * g]); put(fx, 'line', [p, add(p, d, 560 * g), 1.4, hex, 0.8 * g]); }
       shots(fx, p, add(p, d), t, { t0: at, n: 3, gap: 0.22, speed: 900, hex, wide: 15, long: 170, flash: 170, reach: 1300 });
     }
@@ -130,9 +131,9 @@ export const SCENES = {
     return { eye: [-190 + 45 * t, 210, 1480], look: [0, 0, -180] };
   },
   cartwheel(t, things, fx) { // on its edge, its bows for spokes, it rolls straight through where you are
-    const z = mix(-1700, 520, clamp(t / 4.8) ** 1.1), o = { at: [-330, 70, z], yaw: Math.PI / 2 + 0.42, pitch: 0, roll: 0 }, s = { spin: -t * 1.5, wake: 0.6, door: 1, unfold: 1 }, me = yours([mix(-150, 230, ease((t - 1.1) / 1.9)), -40, 420 - 30 * t], [0.75, 0.05, -1], -0.9 * ease((t - 1) / 0.8) * (1 - ease((t - 3) / 1)));
+    const z = mix(-1700, 340, clamp(t / 4.8) ** 1.05), o = { at: [-420, 80, z], yaw: Math.PI / 2 + 0.72, pitch: 0, roll: 0 }, s = { spin: -t * 1.5, wake: 0.6, door: 1, unfold: 1 }, me = yours([mix(-150, 230, ease((t - 1.1) / 1.9)), -40, 420 - 30 * t], [0.75, 0.05, -1], -0.9 * ease((t - 1) / 0.8) * (1 - ease((t - 3) / 1)));
     gate(things, fx, o, s, { t, light: 1.1, burn: 0.7 }); things.push(me); lit(fx, me);
-    for (let i = 0; i < N; i++) { const [p] = bowOf(o, s, i, 1); put(fx, 'glow', [p, 60, i % 2 ? RUST : COLD, 1]); }
+    for (let i = 0; i < N; i++) { const [p] = bowOf(o, s, i); put(fx, 'glow', [p, 60, i % 2 ? LIME : RUST, 1]); }
     return { eye: add(me.at, [10, 30, 118]), look: add(lerp(me.at, [-160, 60, -500], 0.55), [0, 20, -260]) };
   },
   wall(t, things, fx) { // a wall of bursts between you and it, with one round door in it
@@ -155,9 +156,9 @@ export const SCENES = {
     gate(things, fx, o, s, { t, burn: 0.45 });
     if (age > 0) {
       const from = [20, 330, -1300], along = (v) => lerp(lerp(from, [-320, 260, -640], v), lerp([-320, 260, -640], [-620, 110, 520], v), v), u = clamp(age / 4) ** 1.25, d = unit(sub(along(u + 0.02), along(u - 0.02))), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 2.5 + 0.12 * age)), e = new THREE.Euler().setFromQuaternion(q, 'YXZ'), a = { at: along(u), yaw: e.y, pitch: e.x, roll: e.z };
-      things.push({ model: 'loose arc hegemony', ...a });
+      things.push({ model: 'loose arc compact', ...a });
       arcLight(fx, (p) => on(a, [(p[0] - R) * 10, p[1] * 10, p[2] * 10]), t, 3, { light: 1.1, wake: 1, burn: 0.9, long: 260 });
-      for (const y of [-60, 40, 120]) shots(fx, on(a, [130, y, -170]), add(me.at, [10, 5, 0]), t, { t0: 1.7 + (y + 60) / 400, n: 5, gap: 0.26, speed: 900, hex: RUST, wide: 5, long: 60, flash: 60, reach: 1100 });
+      for (const y of [-60, 40, 120]) shots(fx, on(a, [130, y, -170]), add(me.at, [10, 5, 0]), t, { t0: 1.7 + (y + 60) / 400, n: 5, gap: 0.26, speed: 900, hex: COLD, wide: 5, long: 60, flash: 60, reach: 1100 });
       mine(fx, me, add(a.at, [0, 0, 60]), t, 1.4, 22);
     }
     things.push(me); lit(fx, me);
@@ -172,7 +173,7 @@ export const SCENES = {
     const me = yours([-150 + 30 * t, -50, 640], [0.2, 0.1, -1], 0.9 * ease((t - 2.8) / 0.6)); things.push(me); lit(fx, me, COLD, 1.4);
     return { eye: [-230 + 20 * t, 90, 1000], look: [0, 0, mix(-500, -200, ease((t - 2.6) / 1.4))] };
   },
-  petals(t, things, fx) { // its eight petals fly off it in a flat star, and come home
+  petals(t, things, fx) { // its six petals fly off it in a flat star, and come home
     const out = Math.sin(clamp((t - 0.8) / 3) * Math.PI), o = { at: [40, 130, -1150 + 60 * t], yaw: Math.PI + 0.3, pitch: -0.5 }, s = { grown: 1, spin: 0.7 * t, thrown: out * 0.5, whirl: 7 * t };
     heart(things, fx, o, s, { t, burn: 0.8, light: 1.05 });
     for (let i = 0; i < PETALS; i++) { const a = (i / PETALS) * TAU + s.spin, r = 420 + out * 450; for (let q = 0; q < 5 * out; q++) { const b = a - q * 0.05, w = r - q * 14; put(fx, 'glow', [on(o, [Math.cos(b) * w, Math.sin(b) * w, 0]), 60 - q * 8, RED, 0.7 - q * 0.12]); } }
@@ -212,6 +213,7 @@ export const SCENES = {
   first(t, things, fx) { const o = { at: [0, 0, 0], yaw: Math.PI }; things.push({ model: 'first gate', ...o, state: { spin: 0.35 } }); return {}; },
   half(t, things, fx) { gate(things, fx, { at: [0, 0, 0], yaw: Math.PI }, { spin: 0.35, wake: 1, door: 1 }, { t: 1, model: 'C1', burn: 0.7 }); return {}; },
   nearly(t, things, fx) { gate(things, fx, { at: [0, 0, 0], yaw: Math.PI }, { spin: 0.35, wake: 0.42, door: 1 }, { t: 1, burn: 0.7, light: 0.8 }); return {}; },
+  back(t, things, fx) { gate(things, fx, { at: [0, 0, 0], yaw: 0.35 }, { spin: 0.35, wake: 1, door: 1 }, { t: 1, burn: 0.45 }); return {}; },
   whole(t, things, fx) { gate(things, fx, { at: [0, 0, 0], yaw: Math.PI }, { spin: 0.35, wake: 1, door: 1 }, { t: 1, burn: 0.7 }); return {}; },
   stage1(t, things, fx) { gate(things, fx, { at: [0, 0, 0], yaw: Math.PI }, { spin: 0.2 }, { t: 1, light: 0.45, burn: 0.35, heart: 0.25 }); return {}; },
   stage2(t, things, fx) { SCENES.whole(t, things, fx); return {}; },

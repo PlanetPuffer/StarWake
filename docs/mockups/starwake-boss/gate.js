@@ -1,13 +1,13 @@
 // The Gate, the story's last boss, second round: one ring that has swallowed the warships of both navies. Six great shells
 // of the Bloom's lapped armour, each standing over the next one's front; a warship bent round the ring inside each, its
-// decks and guns coming up out of it and its bow leaving it as a tooth; a throat lit red, with a door of eight petals; and
+// decks and guns coming up out of it and its bow leaving it as a tooth; a throat lit red, with a door of six petals; and
 // the heart, a cocoon with a small ship in it. Two versions: C1 half metal, C2 nearly all Bloom.
 // Kit lengths, 10 world units to one. The ring lies across z, its face to -z; its bows lead toward +angle.
 import * as THREE from 'three';
 import { LOOK, block, faces, horn, lames, solid } from '../../../src/gen/warships/crescentkit.js';
 import { PAINTS, TAU, clamp, ease, gun, hash, mix, ship } from './blocks.js';
 
-export const N = 6, R = 41, STEP = TAU / N, DOOR = 27, PETALS = 8;
+export const N = 6, R = 41, STEP = TAU / N, DOOR = 27, PETALS = 6;
 const DEG = Math.PI / 180;
 /** A place `r` out and `z` deep on the ring, `q` radians round from the arc's middle. */
 export const on = (q, r, z) => [Math.cos(q) * r, Math.sin(q) * r, z];
@@ -19,7 +19,7 @@ const OUTLINE = [[0.12, -1], [0.72, -0.82], [1, -0.28], [1, 0.32], [0.62, 0.9], 
 /** The deck's side of it: the faces a warship comes up through. */
 const DECK = new Set([9, 0, 1]);
 /** Half its width and depth at `d` degrees round its arc: heavy at its lip aft, slim where it goes in under the next. */
-const girth = (d) => { const t = clamp((d + 34) / 70); return [mix(12.4, 8.2, ease(t)), mix(13, 9, ease(t))]; };
+const girth = (d) => { const t = clamp((d + 34) / 70); return [mix(13.6, 7.4, t), mix(14.4, 8, t)]; };
 const ringAt = (g = 1) => (d) => { const [w, h] = girth(d); return OUTLINE.map(([u, v]) => on(d * DEG, R + u * w * g, v * h * g)); };
 const outline = ringAt();
 /** Which way a deck faces: out and to the front. */
@@ -27,12 +27,13 @@ const LEAN = 0.62, UP = [Math.sin(LEAN), 0, -Math.cos(LEAN)];
 
 // ---------- the warships in it ----------
 
-const KIND = ['compact', 'hegemony'], HULL = { compact: 'talon', hegemony: 'bastion' };
+/** By turns: the near arcs hold the Hegemony's ships, whose bows still show; the far ones the Compact's, whose bows are grown over into horns. */
+const KIND = ['hegemony', 'compact'], HULL = { compact: 'talon', hegemony: 'bastion' };
 const tint = (hex, to, t) => new THREE.Color(hex).lerp(new THREE.Color(to), t).getHex();
 /** A navy's paints with the living hull's red and green for its lights; `stain`: how far the Bloom has dulled them. */
 const worn = (side, stain) => ({ ...Object.fromEntries(Object.entries(PAINTS[side]).map(([slot, hex]) => [slot, tint(hex, 0x5a4450, stain)])), vein: LOOK.paints.vein, lamp: PAINTS[side].lamp, fire: PAINTS[side].fire, flesh: 0xa9a08c, skin: 0x50394a, fibre: LOOK.paints.vein });
 /** The Bloom's paints on a shell, with two slots for the plates of the navy's it has kept: `mark` its hull, `skin` its stripe. */
-const grown = (side) => ({ ...LOOK.paints, body: 0x968e82, metal: 0xa89c86, mark: tint(PAINTS[side].body, 0x6a5a5c, 0.25), skin: tint(PAINTS[side].accent, 0x5a4450, 0.15) });
+const grown = (side) => ({ ...LOOK.paints, body: 0xa0978a, metal: 0xb3a78f, patch: 0x57395a, accent: 0x763d6c, mark: tint(PAINTS[side].body, 0x5a4450, 0.42), skin: tint(PAINTS[side].accent, 0x5a4450, 0.4) });
 
 /** `draw` bent round the ring: a ship's length along it, bow to +angle, its deck facing `UP`, `lift` off the middle line; only what lies from `from` to `to` degrees, over `floor` and between the well's sides (`wide`) is kept. */
 function bent(k, { s, lift, from, to, floor, middle = 0, wide }, draw) {
@@ -58,14 +59,12 @@ function root(k, points, r, paint = 'skin') { for (let i = 0; i < points.length 
 
 /** The warship of one arc: what of its decks stands over the living hull, and its great guns. */
 const deck = (side, { s, half, wide }) => (k) => {
-  bent(k, { s, wide, lift: side === 'compact' ? 6.4 : 5.6, from: -half - 1, to: half + 1, floor: 7.4, middle: side === 'compact' ? 6 : 3 }, () => k.coarser(0.5, () => ship(k, HULL[side], [0, 0, 0], [], 1)));
-  const [a, b] = side === 'compact' ? [13.4, 12.8] : [12.6, 12.6];
-  decked(k, half - 9, a, -1, 1.5, 0.5, () => gun(k, [0, 0, 0], [], 1, { n: 3, long: 10, up: 0.16 }));
-  decked(k, -half + 6, b, -2.5, 1.35, -0.35, () => gun(k, [0, 0, 0], [], 1, { n: 3, long: 10, up: 0.2 }));
+  bent(k, { s, wide, lift: side === 'compact' ? 6.4 : 5.6, from: -half - 1, to: half - 1, floor: 7.4, middle: side === 'compact' ? 6 : 3 }, () => k.coarser(0.5, () => ship(k, HULL[side], [0, 0, 0], [], 1)));
+  decked(k, half - 13, side === 'compact' ? 13.6 : 12.8, -1.5, 2.1, 0.32, () => gun(k, [0, 0, 0], [], 1, { n: 3, long: 10.5, up: 0.14 }));
   // Roots of the living hull laid over its plates.
-  for (let i = 0; i < 4; i++) {
-    const d = -half + 4 + i * ((2 * half - 6) / 3), p = (u, f) => { const h = 13 + 1.4 * Math.sin(f * 3 + i), w = u; return on((d + f * 5 - 2) * DEG, R + h * Math.sin(LEAN) + w * Math.cos(LEAN), -h * Math.cos(LEAN) + w * Math.sin(LEAN)); };
-    root(k, i % 2 ? [p(-11, 0), p(-6, 0.5), p(-2, 0.8)] : [p(11, 0), p(6, 0.6), p(1, 1)], 1.15);
+  for (let i = 0; i < 2; i++) {
+    const d = -half + 3 + i * 7, p = (u, f) => { const h = 13 + 1.4 * Math.sin(f * 3 + i), w = u; return on((d + f * 5 - 2) * DEG, R + h * Math.sin(LEAN) + w * Math.cos(LEAN), -h * Math.cos(LEAN) + w * Math.sin(LEAN)); };
+    root(k, i % 2 ? [p(-11, 0), p(-6, 0.5), p(-1, 0.9)] : [p(11, 0), p(6, 0.6), p(0, 1)], 1.7);
   }
 };
 
@@ -73,6 +72,8 @@ const deck = (side, { s, half, wide }) => (k) => {
 
 const STOPS = [-33, -17, 0, 17, 32];
 /** One arc of the living hull: its lapped armour, the well a warship comes up out of, its engines and its own guns. */
+/** The engines under a shell's lip: how far out, how deep, how wide. */
+export const ENGINES = [[R - 1.6, 11.4, 5], [R + 9.6, 5.8, 4]];
 const shell = (side, { half, open }) => (k) => {
   // The well's floor lies deep in it, the warship's hull over it.
   const well = (d) => outline(d).map((p, j) => (open.has(j) && open.has((j + 9) % 10) ? p.map((v, c) => mix(on(d * DEG, R, 0)[c], v, 0.62)) : p));
@@ -83,15 +84,14 @@ const shell = (side, { half, open }) => (k) => {
   }
   // Plates of the ship it has swallowed, showing where its own have not grown over them.
   const at = ringAt(1.045);
-  for (let i = 0; i < 16; i++) {
-    const d = -30 + hash(i, 3) * 56, j = [2, 3, 4, 5, 7, 8][Math.floor(hash(i, 7) * 6)], w = 5 + hash(i, 5) * 4, [a, b] = [at(d), at(d + w)], cut = (p, q, t) => p.map((v, c) => mix(v, q[c], t)), u = 0.12 + hash(i, 9) * 0.3, v = u + 0.45, j1 = (j + 1) % 10;
+  for (let i = 0; i < 6; i++) {
+    const d = -28 + i * 9, j = [2, 3, 4, 5, 7, 8][Math.floor(hash(i, 7) * 6)], w = 7 + hash(i, 5) * 4, [a, b] = [at(d), at(d + w)], cut = (p, q, t) => p.map((v, c) => mix(v, q[c], t)), u = 0.12 + hash(i, 9) * 0.3, v = u + 0.45, j1 = (j + 1) % 10;
     const low = [cut(a[j], a[j1], u), cut(a[j], a[j1], v), cut(b[j], b[j1], v), cut(b[j], b[j1], u)], high = low.map((p) => { const f = 1 + 0.75 / Math.hypot(...p.map((x, c) => x - on(d * DEG, R, 0)[c])), m = on((d + w / 2) * DEG, R, 0); return p.map((x, c) => m[c] + (x - m[c]) * f); });
-    block(k, low, high, i % 4 === 0 ? 'skin' : 'mark');
+    block(k, low, high, i === 2 ? 'skin' : 'mark');
   }
   // Light in the seams: along the well, and down the flanks.
   const lip = ringAt(0.99), run = (j, t, from, to, wide, paint) => { for (let d = from; d < to; d += 4) { if (hash(d, j * 3 + t) < 0.22) continue; const [a, b] = [lip(d), lip(d + 2.9)], p = (r, f) => r[j].map((x, c) => mix(x, r[(j + 1) % 10][c], f)), m = on((d + 1.4) * DEG, R, 0), up = (q, f) => q.map((x, c) => m[c] + (x - m[c]) * f); const low = [p(a, t), p(a, t + wide), p(b, t + wide), p(b, t)]; block(k, low.map((q) => up(q, 0.98)), low.map((q) => up(q, 1.115)), paint); } };
   run(2, 0.42, -31, 30, 0.12, 'vein');
-  run(7, 0.4, -31, 30, 0.14, 'vein');
   run(4, 0.44, -28, 26, 0.1, 'vein');
   // Its two ends, seen when the ring breaks: red light behind ivory frames.
   for (const [d, way] of [[-33, -1], [32, 1]]) {
@@ -100,17 +100,19 @@ const shell = (side, { half, open }) => (k) => {
     for (const [u, wide] of [[-0.45, 0.09], [0, 0.09], [0.45, 0.09]]) { const [w, h] = girth(d), p = (x, z, e) => on((d + way * e) * DEG, R + x * w, z * h); block(k, [p(u - wide, -0.84, 0.3), p(u + wide, -0.84, 0.3), p(u + wide, 0.84, 0.3), p(u - wide, 0.84, 0.3)], [p(u - wide * 0.6, -0.76, 1.8), p(u + wide * 0.6, -0.76, 1.8), p(u + wide * 0.6, 0.76, 1.8), p(u - wide * 0.6, 0.76, 1.8)], 'metal'); }
   }
   // Engines under its lip, burning back over the next arc.
-  const fires = k.engines.length, [w, h] = girth(-33);
-  for (const [u, v, r] of [[-0.1, 0.86, 3.7], [-0.72, 0.42, 3.1], [0.68, 0.62, 3.1]]) { const a = -34 * DEG, r0 = R + u * w, c = Math.cos(a), s = Math.sin(a); k.turned(([x, y, z]) => { const X = r0 + x, Y = -z; return [X * c - Y * s, X * s + Y * c, v * h + y]; }, () => horn(k, [0, 0, 2.5], r, 2.6)); }
+  const fires = k.engines.length;
+  for (const [r0, z0, r] of ENGINES) { const a = -34 * DEG, c = Math.cos(a), s = Math.sin(a); k.turned(([x, y, z]) => { const X = r0 + x, Y = -z; return [X * c - Y * s, X * s + Y * c, z0 + y]; }, () => horn(k, [0, 0, 2.5], r, 2.4)); }
+  // A keel of plates standing off its outer edge, taller toward its lip.
+  for (let d = -27; d < 24; d += 10) { const o = (g) => outline(d + g), m = (p, q, f) => p.map((v, c) => mix(v, q[c], f)), [a, b] = [o(0), o(8.5)], tall = mix(5.2, 2.2, (d + 27) / 50), foot = (p, e) => m(p[2], p[3], 0.5 + e), up = (p, e) => { const q = foot(p, e), f = 1 + tall / Math.hypot(q[0], q[1]); return [q[0] * f, q[1] * f, q[2]]; }; block(k, [foot(a, -0.22), foot(a, 0.22), foot(b, 0.22), foot(b, -0.22)], [up(a, -0.08), up(a, 0.08), m(foot(b, 0.1), up(b, 0.1), 0.25), m(foot(b, -0.1), up(b, -0.1), 0.25)], 'metal'); }
   k.engines.length = fires;
   // Its own great gun, grown out of the inner shoulder: a ribbed barrel to the front, green in its mouth.
-  for (const [d, r, z, s] of [[-24, R - 9.6, -8.5, 1], [22, R - 5.8, -7, 0.72]]) k.turned(([x, y, z0]) => { const a = d * DEG, X = r + x * s, Y = y * s; return [X * Math.cos(a) - Y * Math.sin(a), X * Math.sin(a) + Y * Math.cos(a), z + z0 * s]; }, () => {
+  for (const [d, r, z, s] of [[-22, R - 11, -9, 1.5]]) k.turned(([x, y, z0]) => { const a = d * DEG, X = r + x * s, Y = y * s; return [X * Math.cos(a) - Y * Math.sin(a), X * Math.sin(a) + Y * Math.cos(a), z + z0 * s]; }, () => {
     k.drum([0, 0], [[-13, 1.0, 1.0, 'lamp'], [-13, 1.5, 1.5, 'metal'], [-12, 1.9, 1.9, 'dark'], [-11.6, 1.3, 1.3, 'dark'], [-8.6, 1.5, 1.5, 'metal'], [-8.2, 2.3, 2.3, 'metal'], [-7.2, 2.4, 2.4, 'accent'], [-6.8, 1.9, 1.9, 'accent'], [-3.6, 2.4, 2.4, 'metal'], [-3.2, 3.4, 3.4, 'patch'], [2.5, 4.4, 4.4, 'patch']], { seg: 10, both: false });
     for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; k.rod([Math.cos(a) * 3.9, Math.sin(a) * 3.9, 0], [Math.cos(a) * 1.9, Math.sin(a) * 1.9, -9.5], 0.7, { r1: 0.25, seg: 5, paint: 'metal' }); }
   });
 };
 /** Where an arc's grown guns have their mouths, from the ring's middle: [degrees round, out, deep]. */
-export const MOUTHS = [[-24, R - 9.6, -21.5], [22, R - 5.8, -16.4]];
+export const MOUTHS = [[-22, R - 11, -28.5]];
 
 /** A lid over the well, `n` 0 the inner one and 1 the outer: two leaves that meet along the deck. */
 const LIDS = [{ hinge: 9, faces: [[9, 0], [0, 0.55]] }, { hinge: 2, faces: [[0, 0.55], [1, 0], [2, 0]] }];
@@ -121,8 +123,8 @@ const lidRing = (n, half) => (d) => {
 const lid = (n, half) => (k) => {
   const stops = [half + 3, half / 3, -half / 3, -half - 3], at = lidRing(n, half), faced = LIDS[n].faces.length - 1;
   for (let i = 0; i < 3; i++) solid(k, [stops[i], mix(stops[i + 1], stops[i], 0.02), stops[i + 1] - (i < 2 ? 1.5 : 0)].map((d, m) => at(d).map((p) => { const c = on(d * DEG, R, 0), g = [0.975, 1.02, 1.0][m]; return p.map((x, q) => c[q] + (x - c[q]) * g); })), {
-    paint: (m, j) => (j === faced + 1 + (n ? 0 : 0) ? 'flesh' : m ? 'metal' : 'patch'), ends: ['patch', 'patch'],
-    armour: (m, j) => (m ? null : j < faced ? { paint: hash(i * 3 + j, n) > 0.8 ? 'mark' : 'body', rise: 0.6, gap: 0.3, slope: 0.25, cut: 1 } : j > faced && j < 2 * faced + 1 ? { paint: 'vein', rise: 0.12, gap: 0.9, cut: 2 } : null),
+    paint: (m, j) => (j > faced && j <= 2 * faced ? 'accent' : m ? 'metal' : 'patch'), ends: ['patch', 'patch'],
+    armour: (m, j) => (m ? null : j < faced ? { paint: hash(i * 3 + j, n) > 0.8 ? 'mark' : 'body', rise: 0.6, gap: 0.3, slope: 0.25, cut: 1 } : j > faced && j < 2 * faced + 1 ? { paint: 'vein', rise: 0.15, gap: 1.7, cut: 2 } : null),
   });
 };
 /** The line a lid turns about: its hinge at the middle of the arc. */
@@ -131,14 +133,29 @@ const hingeOf = (n) => { const [x, , z] = ringAt(1.06)(0)[LIDS[n].hinge]; return
 // ---------- the bows ----------
 
 /** Where the plates of a bow's sleeve meet, along it. */
-const SLEEVE = [-4, 5, 13, 20, 26];
-const BLADE = { d: 21, r: R + 4.5, z: -3.5, out: 0.2 };
+const SLEEVE = [-3, 5, 13, 20, 26];
+const BLADE = { d: 27, r: R + 6, z: -2.5 };
 /** How far a bow slides out of its shell as it swings. */
-const SLIDE = 5;
+const SLIDE = 4.5;
+/** How far the bow or horn of arc `i` stands swung out (radians): shut, a little once it wakes, right out unfolded; and clear of the arcs that go past as the ring breaks. */
+export const swung = (i, { wake = 0, unfold = 0, apart = 0 }) => (i % 2 ? 0.02 : 0.2) + Math.max((i % 2 ? 0.42 : 0.24) * wake * (1 - 0.6 * apart), (i % 2 ? 1.2 : 1.05) * unfold, i % 2 ? 0 : 0.95 * Math.sin(Math.PI * clamp(apart * 1.05)) ** 0.5);
 /** A bow, leaving its shell: along +y from its root, the warship's own... */
 const bow = (side, { sleeve }) => (k) => {
   const s = side === 'compact' ? 0.72 : 0.6, back = side === 'compact' ? 2 : 6;
   k.without((...t) => t.every((p) => p[1] < SLEEVE[sleeve] - 3), () => k.turned(([x, y, z]) => [y * s, (back - z) * s + (side === 'compact' ? 3 : 7), -x * s], () => k.coarser(0.5, () => ship(k, HULL[side], [0, 0, 0], [], 1))));
+};
+/** The line a horn grows along, `s` from its root: round with the ring, then out of it, and forward. Its place and its way. */
+const HORN = 60;
+const LINE = [[0, 0, 0, 0]];
+for (let s = 1; s <= HORN + 8; s++) { const [x, y, , a] = LINE[s - 1]; LINE.push([x - Math.sin(a), y + Math.cos(a), -11 * (s / HORN) ** 2, a + (1 / 50) * (1 - 0.75 * (s / HORN))]); }
+const along = (s) => { if (s <= 0) return [0, s, 0, 0]; const i = Math.min(LINE.length - 2, Math.floor(s)); return LINE[i].map((v, c) => mix(v, LINE[i + 1][c], s - i)); };
+/** A horn: a bow the living hull has grown right over, lapped plates to a point, as the Crescent's are. */
+const crescent = (k) => {
+  const at = (s) => { const [x, y, z, a] = along(s), t = clamp((s + 4) / (HORN + 4)), w = mix(12.5, 1, t ** 1.25), h = mix(10.5, 0.9, t ** 1.1); return [[0.16, 1], [0.8, 0.5], [1, -0.1], [0.5, -0.9], [-0.5, -0.9], [-1, -0.1], [-0.8, 0.5], [-0.16, 1]].map(([p, q]) => [x + Math.cos(a) * q * h, y + Math.sin(a) * q * h, z + p * w]); }, middle = (s) => along(s).slice(0, 3);
+  lames(k, at, [57, 47, 36, 25, 13, 4, -3], { lap: 2.2, cut: 1, about: middle, under: (j) => j === 2 || j === 4, swells: [0.93, 1.09, 1.04], rise: 0.45, salt: 5, ends: ['metal', 'patch'] });
+  k.rod(middle(55), middle(HORN + 7), 1.6, { r1: 0.12, seg: 6, paint: 'metal' });
+  for (const e of [2, 5]) for (let s = 6; s < 50; s += 5) { const p = at(s)[e], q = at(s + 3.2)[e], m = middle(s + 1.6), out = (v, f, u) => v.map((x, c) => m[c] + (x - m[c]) * f + (c === 0 ? u : 0)), n = 0.9 - s * 0.01; block(k, [out(p, 0.96, -n), out(p, 0.96, n), out(q, 0.96, n), out(q, 0.96, -n)], [out(p, 1.13, -n), out(p, 1.13, n), out(q, 1.13, n), out(q, 1.13, -n)], 'vein'); }
+  for (let s = 0; s < 44; s += 9) { const p = at(s)[0], q = at(s + 9)[0], up = 3.2 * (1 - s / 60), a = along(s)[3], z = (v) => along(v)[2]; block(k, [[p[0] - 0.8, p[1], z(s) - 1], [p[0] - 0.8, p[1], z(s) + 1], [q[0] - 0.8, q[1], z(s + 9) + 0.7], [q[0] - 0.8, q[1], z(s + 9) - 0.7]], [[p[0] + up * Math.cos(a), p[1] + 2, z(s) - 0.35], [p[0] + up * Math.cos(a), p[1] + 2, z(s) + 0.35], [q[0] + 0.6, q[1], z(s + 9) + 0.3], [q[0] + 0.6, q[1], z(s + 9) - 0.3]], 'metal'); }
 };
 /** ...and the living hull's plates over the rest of it. */
 const sleeved = (side, { sleeve }) => (k) => {
@@ -161,30 +178,29 @@ const throat = (k) => {
   }
   for (let i = 0; i < 12; i++) { const q = ((i + 0.5) / 12) * TAU, p = (r, z, e) => on(q + e / r, r, z); block(k, [p(DOOR + 1, -6, -3.4), p(DOOR + 1, -6, 3.4), p(DOOR + 5.6, -4, 3), p(DOOR + 5.6, -4, -3)], [p(DOOR + 1.6, -9, -2.2), p(DOOR + 1.6, -9, 2.2), p(DOOR + 4.4, -8, 2), p(DOOR + 4.4, -8, -2)], i % 3 ? 'body' : 'metal'); }
 };
-/** A petal of the door, its hinge at 0, lying toward -x: lapped plates to a point, red within. */
+/** A petal of the door, its hinge at 0, lying toward -x: three lapped plates that bulge forward to a blunt point, light along its edges and within. */
 const petal = (k) => {
-  const half = Math.tan(Math.PI / PETALS), at = (x) => { const w = Math.max(0.35, (DOOR - x) * half * 0.985), t = 1 - x / DOOR, rise = 0.6 + 2.2 * t; return [[0.12, -rise - 1.3], [0.72, -rise * 0.7 - 0.9], [1, -0.5], [0.94, 1], [-0.94, 1], [-1, -0.5], [-0.72, -rise * 0.7 - 0.9], [-0.12, -rise - 1.3]].map(([a, z]) => [-x, a * w, z]); };
-  lames(k, at, [25.6, 17, 8.5, 0], { lap: 1.1, cut: 1, about: (x) => [-x, 0, 0], under: (j) => j === 1 || j === 5 || j === 2 || j === 4, swells: [0.96, 1.05, 1.02], rise: 0.4, salt: 3, ends: ['metal', 'patch'] });
-  for (const e of [1, -1]) block(k, [[-1, e * DOOR * half * 0.93, -0.5], [-1, e * DOOR * half * 0.99, -0.5], [-24, e * 1.6, -0.5], [-24, e * 0.9, -0.5]], [[-1, e * DOOR * half * 0.93, -1.5], [-1, e * DOOR * half * 0.99, -1.5], [-24, e * 1.6, -1.6], [-24, e * 0.9, -1.6]], 'vein');
-  k.rod([-1, 0, -5.2], [-22, 0, -2.6], 0.9, { r1: 0.4, seg: 5, paint: 'metal' });
-  for (const [x0, x1, y] of [[3, 11, 0], [13, 19, 0], [3.5, 9, 5.2], [3.5, 9, -5.2]]) block(k, [[-x0, y - 1.1, 0.9], [-x0, y + 1.1, 0.9], [-x1, y * 0.62 + 0.7, 0.9], [-x1, y * 0.62 - 0.7, 0.9]], [[-x0, y - 1.1, 1.5], [-x0, y + 1.1, 1.5], [-x1, y * 0.62 + 0.7, 1.5], [-x1, y * 0.62 - 0.7, 1.5]], 'vein');
+  const half = Math.tan(Math.PI / PETALS), bulge = (x) => -8.5 * Math.sin((Math.max(0, x) / DOOR) * 1.5) ** 1.2, at = (x) => { const w = Math.max(0.5, (DOOR - x) * half * 0.97), z = bulge(Math.max(0, x)), thick = 1 + 1.6 * (1 - x / DOOR); return [[0.1, -thick - 1.4], [0.94, -0.7], [1, 0.2], [0.9, 1.2], [-0.9, 1.2], [-1, 0.2], [-0.94, -0.7], [-0.1, -thick - 1.4]].map(([a, c]) => [-x, a * w, z + c]); };
+  lames(k, at, [25.4, 17.5, 9, 0], { lap: 1.5, cut: 1, about: (x) => [-x, 0, bulge(x)], swells: [0.95, 1.07, 1.03], rise: 0.4, salt: 3, ends: ['metal', 'patch'] });
+  for (const e of [1, -1]) for (const [x0, x1] of [[1.5, 8], [10.5, 16.5], [18.5, 23]]) { const p = (x, f, c) => [-x, e * (DOOR - x) * half * f, bulge(x) + c]; block(k, [p(x0, 0.95, -0.4), p(x0, 1.0, -0.4), p(x1, 1.0, -0.4), p(x1, 0.95, -0.4)], [p(x0, 0.95, -1.9), p(x0, 0.99, -1.9), p(x1, 0.99, -1.9), p(x1, 0.95, -1.9)], 'vein'); }
+  for (const [x0, x1, y] of [[3, 11, 0], [3.5, 9.5, 7.5], [3.5, 9.5, -7.5]]) block(k, [[-x0, y - 1.1, bulge(x0) + 1.1], [-x0, y + 1.1, bulge(x0) + 1.1], [-x1, y * 0.62 + 0.7, bulge(x1) + 1.1], [-x1, y * 0.62 - 0.7, bulge(x1) + 1.1]], [[-x0, y - 1.1, bulge(x0) + 1.7], [-x0, y + 1.1, bulge(x0) + 1.7], [-x1, y * 0.62 + 0.7, bulge(x1) + 1.7], [-x1, y * 0.62 - 0.7, bulge(x1) + 1.7]], 'vein');
 };
 const HEART = { ...LOOK.paints, body: 0xb9ad9f, vein: 0xffc070, lamp: 0xffe0a8 };
 /** The heart: a cocoon of ivory ribs round a gold light. */
 const heart = (k) => k.place([0, 0, 0], 2, () => {
-  k.drum([0, 0], [[-5.6, 0.4, 0.4, 'lamp'], [-3.6, 2.5, 2.5, 'lamp'], [0, 3.3, 3.3, 'lamp'], [3.6, 2.4, 2.4, 'lamp'], [6, 0.4, 0.4, 'lamp']], { seg: 10, both: false });
+  k.drum([0, 0], [[-8.4, 0.9, 0.9, 'lamp'], [-3.6, 2.5, 2.5, 'lamp'], [0, 3.3, 3.3, 'lamp'], [3.6, 2.4, 2.4, 'lamp'], [8.4, 1.1, 1.1, 'lamp']], { seg: 10, both: false });
   for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, p = (r, z, t = 0) => [Math.cos(a + t) * r, Math.sin(a + t) * r, z], line = [p(0.8, -8.5), p(3.4, -4.6, 0.12), p(4.5, 0, 0.25), p(3.5, 4.8, 0.4), p(1, 8.5, 0.55)]; for (let j = 0; j < 4; j++) k.rod(line[j], line[j + 1], [0.35, 0.8, 0.8, 0.6][j], { r1: [0.8, 0.8, 0.6, 0.3][j], seg: 5, paint: i % 2 ? 'metal' : 'body' }); }
   for (const z of [-3.4, 3.4]) k.drum([0, 0], [[z - 0.6, 3.7, 3.7, 'patch'], [z - 0.4, 4.3, 4.3, 'accent'], [z + 0.4, 4.3, 4.3, 'patch'], [z + 0.6, 3.7, 3.7, 'patch'], [z - 0.6, 3.7, 3.7, 'patch']], { seg: 16, both: false });
 });
 /** What holds it in the throat, once the door is gone from round it: three grown arms, lit along them. */
 const arms = (k) => { for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + TAU / 4 + 0.2, p = (r, t, z) => [Math.cos(a + t) * r, Math.sin(a + t) * r, z], line = [p(DOOR + 1.5, 0, 2), p(20, 0.12, 4), p(13, 0.3, 3), p(7, 0.5, 1)]; for (let j = 0; j < 3; j++) { k.rod(line[j], line[j + 1], [6, 4.4, 3.6][j], { r1: [4.4, 3.6, 3][j], seg: 6, paint: j % 2 ? 'accent' : 'patch' }); k.rod(line[j].map((v, c) => v - (c === 2 ? [5.6, 4.1, 3.3][j] : 0)), line[j + 1].map((v, c) => v - (c === 2 ? [4.1, 3.3, 2.7][j] : 0)), 0.5, { seg: 5, paint: 'vein' }); } } };
 
-/** The armour the throat grows for itself when the ring is gone: eight lapped shells, a petal's hinge between each two. */
+/** The armour the throat grows for itself when the ring is gone: six lapped shells, a petal's hinge between each two. */
 const collar = (k) => {
   for (let i = 0; i < PETALS; i++) {
-    const a = ((i + 0.5) / PETALS) * 360, at = (d) => { const t = clamp((d - a) / 47), w = mix(8.4, 5, t), h = mix(10, 7, t); return OUTLINE.map(([u, v]) => on(d * DEG, DOOR + 7.4 + u * w, 1 + v * h)); };
-    lames(k, at, [a + 47, a + 23, a], { lap: 2, about: (d) => on(d * DEG, DOOR + 7.4, 1), under: (j) => j === 3 || j === 6 || j === 8, swells: [0.94, 1.08, 1.03], cut: 1, rise: 0.45, salt: i, ends: ['patch', 'patch'] });
-    for (let d = a + 4; d < a + 40; d += 5) { const p = (r, z, e) => on((d + e) * DEG, r, z); block(k, [p(DOOR + 9, -9, 0), p(DOOR + 11, -9, 0), p(DOOR + 11, -9, 3.2), p(DOOR + 9, -9, 3.2)], [p(DOOR + 9, -10.6, 0), p(DOOR + 11, -10.6, 0), p(DOOR + 11, -10.6, 3.2), p(DOOR + 9, -10.6, 3.2)], 'vein'); }
+    const a = ((i + 0.5) / PETALS) * 360, at = (d) => { const t = clamp((d - a) / 62), w = mix(8.4, 5, t), h = mix(10, 7, t); return OUTLINE.map(([u, v]) => on(d * DEG, DOOR + 7.4 + u * w, 1 + v * h)); };
+    lames(k, at, [a + 62, a + 31, a], { lap: 2, about: (d) => on(d * DEG, DOOR + 7.4, 1), under: (j) => j === 3 || j === 6 || j === 8, swells: [0.94, 1.08, 1.03], cut: 1, rise: 0.45, salt: i, ends: ['patch', 'patch'] });
+    for (let d = a + 6; d < a + 52; d += 9) { const [o, q] = [at(d), at(d + 5)], p = (row, f, up) => row[0].map((v, c) => mix(v, row[1][c], f) - (c === 2 ? up : 0)); block(k, [p(o, 0.1, -0.6), p(o, 0.4, -0.6), p(q, 0.4, -0.6), p(q, 0.1, -0.6)], [p(o, 0.1, 1.5), p(o, 0.4, 1.5), p(q, 0.4, 1.5), p(q, 0.1, 1.5)], 'vein'); }
   }
 };
 
@@ -192,28 +208,29 @@ const collar = (k) => {
 
 const Z = new THREE.Vector3(0, 0, 1), LEANS = new THREE.Vector3(0.9, 0.44, 0), V = new THREE.Vector3(), Q = new THREE.Quaternion();
 /** Where the heart lies in the throat's rim when the door is open. */
-export const NEST = [0, DOOR + 0.5, -4];
+export const NEST = [0, DOOR - 2.5, -4];
 /**
  * How arc `i` stands: { turn, at }. With the ring `apart` (0 to 1) every other arc goes out to a wider wheel, which leans over and turns against
  * the near one by `roll`; `lost` (0 to 1): all adrift.
  */
 export function stands(i, { apart = 0, roll = 0, spin = 0, lost = 0, loose = {} }) {
-  const wide = i % 2, a = i * STEP + spin + (wide ? -roll : roll), u = ease(apart), tilt = Q.setFromAxisAngle(LEANS, wide ? 0.3 * u : -0.12 * u).clone(), go = u * (wide ? 34 : 7) + lost * (50 + 30 * hash(i, 3)) + (loose[i] ?? 0);
+  const wide = i % 2, a = i * STEP + spin + (wide ? -roll : roll), u = ease(apart), tilt = Q.setFromAxisAngle(LEANS, wide ? 0.3 * u : -0.12 * u).clone(), go = u * (wide ? 33 : 6) + lost * (50 + 30 * hash(i, 3)) + (loose[i] ?? 0);
   const at = V.set(Math.cos(a) * go, Math.sin(a) * go, lost * 40 * (hash(i, 8) - 0.5)).applyQuaternion(tilt).toArray();
   return { at, turn: tilt.multiply(new THREE.Quaternion().setFromAxisAngle(Z, a)).multiply(new THREE.Quaternion().setFromAxisAngle(LEANS, lost * (hash(i, 5) - 0.5) * 2)) };
 }
 const VERSIONS = {
   // Half and half: the warship's whole deck side is bare, and the living hull holds it from beneath and behind.
-  C1: { s: 0.76, half: 29, open: new Set([9, 0, 1, 2]), wide: [15, 13], sleeve: 1, stain: 0.05, lids: false },
+  C1: { s: 0.76, half: 29, open: new Set([9, 0, 1, 2]), wide: [15, 13], sleeve: 1, stain: 0.05, lids: false, horns: false },
   // Nearly all Bloom: a warship shows only in the well at the middle of each shell, and at the point of its bow.
-  C2: { s: 0.6, half: 17, open: DECK, wide: [9.5, 7], sleeve: 4, stain: 0.22, lids: true },
+  C2: { s: 0.6, half: 17, open: DECK, wide: [9.5, 7], sleeve: 4, stain: 0.34, lids: true, horns: true },
 };
 /** What is meant: a warship is cut where the living hull covers it, so some of its shapes draw nothing at all. */
 const CUT = 'the part of the warship that lies in the living hull is left out', DROPPED = ['hull', 'plate', 'box', 'drum', 'bell', 'rod', 'other'];
-const allow = [...Array.from({ length: N }, (_, i) => ['deck', 'bow'].flatMap((part) => DROPPED.map((shape) => ({ kind: 'flat', part: `${shape} of ${part}${i}`, why: CUT })))).flat(), { kind: 'carried', part: 'heart', why: 'hangs in the light behind the door, on nothing' }, ...Array.from({ length: N }, (_, i) => ({ kind: 'carried', part: `arc${i}`, why: 'the ring breaks: its arcs fly on their own engines' }))];
+const allowed = (v) => [...Array.from({ length: N }, (_, i) => (v.horns && i % 2 ? ['deck'] : ['deck', 'bow']).flatMap((part) => DROPPED.map((shape) => ({ kind: 'flat', part: `${shape} of ${part}${i}`, why: CUT })))).flat(), ...['carried', 'loose'].map((kind) => ({ kind, part: 'heart', why: 'hangs in the light behind the door, on nothing' })), ...Array.from({ length: N }, (_, i) => ({ kind: 'carried', part: `arc${i}`, why: 'the ring breaks: its arcs fly on their own engines' })),
+  ...Array.from({ length: N }, (_, i) => { const next = (i + 1) % N, blade = `blade${i}`; return [[blade, `deck${i}`], [blade, `arc${i}`], [blade, `arc${next}`], [`arc${next}`, blade], [`deck${next}`, blade], [`arc${next}`, `bow${i}`], [`lid0${next}`, `bow${i}`], [`lid1${next}`, blade], [`blade${next}`, blade]].map(([part, into]) => ({ kind: 'cuts', part, into, why: 'the root of a bow or horn turns inside its own shell, and lies close along the next: for the build to clear' })); }).flat()];
 const petals = () => Object.fromEntries(Array.from({ length: PETALS }, (_, j) => { const a = (j / PETALS) * TAU; return [`petal${j}`, { draw: petal, on: 'body', at: on(a, DOOR, -1.5), stood: [0, 0, a] }]; }));
 const made = (name, v) => ({
-  name, allow, travel: { wake: [0, 1], door: [0, 1], unfold: [0, 1], apart: [0, 1] }, origin: true, unit: 10, radius: 60, paints: LOOK.paints,
+  name, allow: allowed(v), travel: { wake: [0, 1], door: [0, 1], unfold: [0, 1], apart: [0, 1] }, origin: true, unit: 10, radius: 60, paints: LOOK.paints,
   pieces: {
     body: { draw: throat },
     ...Object.fromEntries(Array.from({ length: N }, (_, i) => {
@@ -222,8 +239,8 @@ const made = (name, v) => ({
         [`arc${i}`, { draw: shell(side, v), paints: grown(side) }],
         [`deck${i}`, { draw: deck(side, v), paints: worn(side, v.stain), on: `arc${i}` }],
         ...(v.lids ? [0, 1].map((n) => { const h = hingeOf(n); return [`lid${n}${i}`, { draw: (k) => k.turned((p) => p.map((x, c) => x - h[c]), () => lid(n, v.half)(k)), paints: grown(side), on: `arc${i}`, at: h }]; }) : []),
-        [`blade${i}`, { draw: sleeved(side, v), paints: grown(side), on: `arc${i}`, at: on(BLADE.d * DEG, BLADE.r, BLADE.z), stood: [0, 0, BLADE.d * DEG] }],
-        [`bow${i}`, { draw: bow(side, v), paints: worn(side, v.stain), on: `blade${i}` }],
+        [`blade${i}`, { draw: v.horns && side === 'compact' ? crescent : sleeved(side, v), paints: grown(side), on: `arc${i}`, at: on(BLADE.d * DEG, BLADE.r, BLADE.z), stood: [0, 0, BLADE.d * DEG] }],
+        ...(v.horns && side === 'compact' ? [] : [[`bow${i}`, { draw: bow(side, v), paints: worn(side, v.stain), on: `blade${i}` }]]),
       ];
     }).flat()),
     ...petals(),
@@ -234,7 +251,7 @@ const made = (name, v) => ({
    * out as one; `apart`, `roll`, `lost`, `spin`: `stands`; `out`: arcs that are away; `husk`: its arcs alone, the heart gone out of them.
    */
   pose(s, p) {
-    const { wake = 0, door = 0, unfold = 0, spin = 0, out = [], husk = false } = s;
+    const { wake = 0, door = 0, spin = 0, out = [], husk = false } = s;
     p.body.rotation.z = spin;
     p.body.visible = !husk;
     for (let i = 0; i < N; i++) {
@@ -243,9 +260,8 @@ const made = (name, v) => ({
       arc.position.fromArray(at); arc.quaternion.copy(turn);
       p[`deck${i}`].position.fromArray(UP).multiplyScalar(v.lids ? -7.5 * (1 - w) : 0);
       if (v.lids) { p[`lid0${i}`].rotation.y = 1.75 * w; p[`lid1${i}`].rotation.y = -1.15 * w; }
-      // As the ring breaks, a bow of the near wheel swings clear of the arc that goes out past it.
-      const swing = Math.max(unfold, i % 2 ? 0 : Math.sin(Math.PI * clamp((s.apart ?? 0) * 1.05)) ** 0.5);
-      p[`blade${i}`].rotation.z = -BLADE.out - swing * 1.02; p[`blade${i}`].position.x = swing * SLIDE;
+const swing = swung(i, s);
+      p[`blade${i}`].rotation.z = -swing; p[`blade${i}`].position.x = swing * SLIDE;
     }
     for (let j = 0; j < PETALS; j++) { const u = clamp(door * 1.12 - (j % 2) * 0.1); p[`petal${j}`].rotation.y = u * 1.5; p[`petal${j}`].position.x = -4.2 * u; }
     p.heart.position.set(NEST[0] * door, NEST[1] * door, mix(19, NEST[2], door));
@@ -256,13 +272,13 @@ const made = (name, v) => ({
 export const C1 = made('C1', VERSIONS.C1), C2 = made('C2', VERSIONS.C2);
 /** What is left when the ring is gone: the throat in armour it has grown for itself, the door thrown wide behind it, the heart bare on three arms. */
 export const HEART_BARE = {
-  name: 'the heart', origin: true, unit: 10, radius: 45, paints: LOOK.paints, travel: { grown: [0, 1] },
-  pieces: { body: { draw: throat }, ...petals(), arms: { draw: arms, on: 'body' }, collar: { draw: collar, on: 'body' }, heart: { draw: heart, paints: HEART, on: 'body' } },
-  /** `grown`: 0 as the door stood, 1 its petals thrown back and its armour grown; `thrown`: its petals gone out from it, whirling (`whirl`); `spin`. */
+  name: 'the heart', allow: [{ kind: 'cuts', part: 'collar', into: 'body', why: 'its coat grows out of the throat' }, ...Array.from({ length: PETALS }, (_, j) => [['cuts', `petal${j}`, 'body'], ['cuts', 'arms', `petal${j}`], ['cuts', 'collar', `petal${j}`], ['carried', `petal${j}`]].map(([kind, part, into]) => ({ kind, part, into, why: 'a petal\'s root turns in the throat, and stands in the coat once it is grown' }))).flat()], origin: true, unit: 10, radius: 45, paints: LOOK.paints, travel: { grown: [0, 1] },
+  pieces: { body: { draw: throat }, ...petals(), arms: { draw: arms, on: 'body' }, collar: { draw: collar, on: 'body' }, heart: { draw: heart, paints: HEART, on: 'arms' } },
+  /** `grown`: 0 as the door stood, 1 its petals thrown wide, grown out into long blades, and its armour grown; `thrown`: its petals gone out from it, whirling (`whirl`); `spin`. */
   pose({ grown = 1, spin = 0, thrown = 0, whirl = 0 }, p) {
     p.body.rotation.z = spin;
     p.collar.scale.setScalar(mix(0.86, 1, grown));
-    for (let j = 0; j < PETALS; j++) { p[`petal${j}`].rotation.y = 1.5 + grown * 1.2; p[`petal${j}`].position.x = mix(-4.2, 15, grown) + thrown * 90; if (thrown) p[`petal${j}`].rotation.set(0, Math.PI, whirl + j, 'YXZ'); }
+    for (let j = 0; j < PETALS; j++) { p[`petal${j}`].rotation.y = 1.5 + grown * 1.22; p[`petal${j}`].scale.set(mix(1, 1.6, grown), mix(1, 0.62, grown), 1.15); p[`petal${j}`].position.x = mix(-4.2, 12, grown) + thrown * 90; if (thrown) p[`petal${j}`].rotation.set(0, Math.PI, whirl + j, 'YXZ'); }
   },
 };
 /** One arc loose of the ring, drawn about its own middle, its bow to +y: open, its guns up. */
@@ -273,13 +289,16 @@ export const LOOSE = Object.fromEntries(KIND.map((side) => {
     pieces: {
       arc: { draw: about(shell(side, v)) }, deck: { draw: about(deck(side, v)), paints: worn(side, v.stain), on: 'arc' }, lid0: { draw: (k) => { const h = hingeOf(0); k.turned((p) => p.map((x, c) => x - h[c]), () => lid(0, v.half)(k)); }, on: 'arc', at: hingeOf(0).map((x, c) => (c ? x : x - R)) },
       lid1: { draw: (k) => { const h = hingeOf(1); k.turned((p) => p.map((x, c) => x - h[c]), () => lid(1, v.half)(k)); }, on: 'arc', at: hingeOf(1).map((x, c) => (c ? x : x - R)) },
-      blade: { draw: sleeved(side, v), on: 'arc', at: [at[0] - R, at[1], at[2]], stood: [0, 0, BLADE.d * DEG] }, bow: { draw: bow(side, v), paints: worn(side, v.stain), on: 'blade' },
+      blade: { draw: side === 'compact' ? crescent : sleeved(side, v), on: 'arc', at: [at[0] - R, at[1], at[2]], stood: [0, 0, BLADE.d * DEG] }, ...(side === 'hegemony' && { bow: { draw: bow(side, v), paints: worn(side, v.stain), on: 'blade' } }),
     },
-    pose(_, p) { p.lid0.rotation.y = 1.75; p.lid1.rotation.y = -1.15; p.blade.rotation.z = -BLADE.out; },
+    pose(_, p) { p.lid0.rotation.y = 1.75; p.lid1.rotation.y = -1.15; p.blade.rotation.z = -0.35; },
   }];
 }));
-/** Where the point of arc `i`'s bow is, in the arc's own frame, swung out `unfold`. */
-export const bowPoint = (unfold = 0, long = 37) => { const a = BLADE.d * DEG - BLADE.out - unfold * 1.02, [x, y, z] = on(BLADE.d * DEG, BLADE.r, BLADE.z); return [x - Math.sin(a) * long + Math.cos(BLADE.d * DEG) * unfold * SLIDE, y + Math.cos(a) * long + Math.sin(BLADE.d * DEG) * unfold * SLIDE, z]; };
+/** Where the point of arc `i`'s bow or horn is, in the arc's own frame, swung out as in state `s`; `short` of it: a place back along it. */
+export const bowPoint = (i, s, short = 0) => {
+  const swing = swung(i, s), [u, v, w] = i % 2 ? along(HORN + 6 - short) : [0, 37 - short, 0], a = BLADE.d * DEG - swing, [x, y, z] = on(BLADE.d * DEG, BLADE.r + swing * SLIDE, BLADE.z);
+  return [x + Math.cos(a) * u - Math.sin(a) * v, y + Math.sin(a) * u + Math.cos(a) * v, z + w];
+};
 /** A small gate, 14 across: five lapped shells round a green light, red in their seams. It can be shot shut. */
 export const SMALL = {
   name: 'small gate', origin: true, unit: 10, radius: 9, paints: LOOK.paints, pieces: { body: { draw: (k) => {
