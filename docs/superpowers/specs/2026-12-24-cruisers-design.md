@@ -528,3 +528,24 @@ Ironclad 92 and 82 (80, 93).
 161), good 59 to 112 (64 to 102). Its brood adds 1 to 41. It runs 0.9 to 4.3 times a fight and lands 0.2 to 1.6 of them.
 
 **Drawn** (`gpuframe`, High, ratio 2): the Crescent at work 5.6 ms (5.7 before); in mid-charge 5.3 to 5.4 with its beams, 5.2 to 5.5 without. Low 1.3 to 1.4.
+
+## Build 7: a navy's cruiser in a rival's sector (`rival-cruiser-wave`, 2026-12-27)
+
+The owner, asked and answered again on 26 December: "the cruisers are designed to show up along fleet battles AND outside fleet battles too
+right?" Question 3's yes. The plan is `docs/superpowers/plans/2026-12-27-rival-cruiser-wave.md`.
+
+### What each does in a wave
+
+There is no capital here to shell and there are no missiles of a fleet's to burn. Each keeps its parts, its guns and its warnings:
+
+- **The Bombard shells you.** It stands off, 700 from the middle, and swings its whole length after its mark: you, or one time in four a
+  squadmate. Its breech opens for 6 s: for the first 4 its lane follows them, for the last 2 it lies still, then the shot goes the length of the
+  sector. Whoever of your side is within 10 of it is hit; rocks in it are broken; a planet stops it. The answers are §3's: a quarter of the breech
+  spoils the shot, each ram makes it later, and out of the lane is out of harm. Close in, it cannot turn fast enough to follow you, and its
+  four twin guns are what you face.
+- **The Vigil covers its wave.** Each lamp lights one ship of its wave within 600, which takes less of every hit while it is lit (the shield drone's
+  ward, its line and its words). A lamp with nobody to cover burns whoever it is after: a thin line follows them, holds still, then burns.
+  So with its ships about it, it shields them; as they fall it turns on you. It keeps no distance: it comes after you, slowly.
+- **Neither ever touches a missile of yours.** A lamp's cover slows every weapon alike and stops none.
+- **Any order wins.** Break the cruiser first and its ships are bare; kill the ships first and the Vigil's six lamps are free. Sitting far off, the
+  Bombard's shot still comes, the Vigil still follows, and the wave does not end while it stands.
