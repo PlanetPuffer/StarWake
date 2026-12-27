@@ -1244,12 +1244,14 @@ on, right?"
 - **They are there for what flies.** *(Ruling)* A dropship or vehicle takes a hundredth of their fire (`SHIP_ON_FORCE`), and no more when you have hit it: with the guns' own share, eight ships
   swarmed whatever the pilot shot at and left him 35 to 38% of the force, under his floor of 40. A flier takes 0.15 of a wingman's (`BASE_SHIP_FIRE`; 0.75 was the plan's).
 - **What they are worth to a base nobody flies for is the tower.** Without them a dropship whose squad is gone, circling over the town, took three quarters of its hull (0.74 a fight at 8 and at 12, 6 fights each);
-  with them, under a quarter (0.22): it takes whatever is nearest, and eight ships about it were nearer. So one of those bought counts as 1.25 times as far off to it (`PRESS_SHY`); one the Beacon
-  brings, as the tower falls, as any ship. At 2 the base held 14 times of 24 at sector 8 where at 1 it held 21 or 22 (20 fights each).
-- **Everything built, nobody firing** (the owner's 18 to 20 of 24), over 96 fights at each sector, seeds 401 to 496: 21.0 of 24 at 8 and 19.3 at 12; without its ships 10.5 and 11.8 (10 to 14).
-  *Open:* 8 is one fight over. Runs of 48 fights differ by one and a half by chance, of 24 by two.
-- **At most four guns turn to what you hit** (`LAY_MOST`), the rest see to what is near them: with some twenty of them on your target you had 32% of the force at 12. *Open:* an average pilot over everything
-  built does 42% of it himself at 8 and 37% at 12 (48 fights each; his floor: 40).
+  with them, under a quarter (0.22): it takes whatever is nearest, and eight ships about it were nearer. So one of those bought counts as 1.33 times as far off to it (`PRESS_SHY`); one the Beacon
+  brings, as the tower falls, as any ship. At 2 the base held 14 times of 24 at sector 8 where at 1 it held 21 or 22 (20 fights each); at 1.45 18.8 at 8 and 18.5 at 12 (96 fights each).
+  *Known:* so what they do for such a base is draw fire. They go for the nearest that flies, a dropship too, whose hull they hardly mark: some three fifths of their time with nobody firing. Sent at the other
+  fliers first, the base held 10 of 24 at 8 and 12 at 12 (24 fights each), as without any ships, and six times the harm to dropships did not mend it (10.5 and 13.5, 16 fights each). So it stays.
+- **Everything built, nobody firing** (the owner's 18 to 20 of 24), over 96 fights at each sector, seeds 501 to 596: 20.3 of 24 at 8 and 19.3 at 12; without its ships 10.5 and 11.8 (10 to 14; seeds 401 to 496).
+  Runs of 48 fights differ by one and a half by chance, of 24 by two.
+- **At most four guns turn to what you hit** (`LAY_MOST`), the rest stay on what is nearest to them, it too once it is that: with some twenty of them on your target you had 32% of the force at 12.
+  @@SHARE@@
 - **They wear out:** 0.45 of a wingman's hull of their kind (`BASE_SHIP_HULL`), so that they come home to be mended and those that wait have their turn. At full hull none was ever lost and the base held 21 to 23 of 24.
 - **The strip is shared:** with several hurt at once a landing and a take-off take turns.
 - **The Hangar broken in the fight**, its ships stand before it, and set out from there. **The base held**, none of its ships is lost any more.
@@ -1266,16 +1268,16 @@ what guns on the wall are measured beside. That one lone field gun made it worse
 - **A field gun's hit does a quarter more** (`fire` 14, 11 before) and a flak gun's at the ground too (`FLAK_GROUND.damage` 6.3, 5 before): three field guns gave a pilot one and a half fights of 24 at 12. At 17 a flak gun was
   worth a seventh of one against a tank; it is held to a fifth at least.
 - **What the base does by itself keeps pace with the sector:** `BASE_FIRE` is 0.0192 times what the sector makes of the attackers' hulls (0.033 at 8, 0.038 at 12: 0.029 to 0.037 at each were flown; it was 0.045 at every one), so that everything
-  built but its ships wins about half at 8 and at 12 alike. On what you have hit it is 0.36 (`SPOTTED_FIRE`, 0.45 before): with the ships up his own share of the force had gone under 40%.
+  built but its ships wins about half at 8 and at 12 alike. On what you have hit it is 0.33 (`SPOTTED_FIRE`, 0.45 before): with the ships up his own share of the force had gone under 40%.
 
-An average pilot behind a whole wall at I with the free two guns, 32 fights each, seeds 101 to 132, fights won of 24:
+An average pilot behind a whole wall at I with the free two guns, 48 fights each, seeds 501 to 548, fights won of 24:
 
 | more guns | none | 3 field guns | 2 beam towers | 3 pop-ups | 3 flak guns |
 |---|---|---|---|---|---|
-| sector 8 | 18.0 | 19.5 | 21.8 | 23.3 | 19.5 |
-| sector 12 | 12.0 | 17.3 | 18.0 | 17.3 | 19.5 |
+| sector 8 | 17.0 | 20.0 | 20.0 | 23.0 | 21.5 |
+| sector 12 | 11.0 | 16.0 | 15.5 | 16.5 | 19.5 |
 
-The usual base, an average pilot, sectors 5, 8 and 12: all 48 won, the base does 19, 34 and 47% of the force (16 fights each). *Open:* over the 24 fights of `tests/basebands.test.js` it does 36%, and 35 is the most it may.
+The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base does 13, 32 and 47% of the force (48 fights each), 31% over the three (35 at most).
 
 ### Day and night
 

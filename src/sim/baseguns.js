@@ -33,7 +33,7 @@ export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(
 /** One you have hit counts as this much of its distance to a gun that picks a foe: they turn to it. */
 const SPOTTED_NEAR = 0.25;
 /** …as long as fewer than this many others are on it: the rest of a great base's guns stay on whatever is nearest to them (it, too, once it is that), and leave you more of your part. */
-export const LAY_MOST = 4;
+export const LAY_MOST = 2;
 /** To a gun that hits the ground too, a dropship still in its shield is this many times as far off: nearly all of what is spent on that shield is lost as it lands (see lander.js shieldFails). */
 const SHIELDED_FAR = 6;
 /** To a gun that is for what flies first, what is on the ground is this much farther. */
