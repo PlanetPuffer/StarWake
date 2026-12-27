@@ -35,7 +35,7 @@ const FALLS = 22;                  // a dropship shot down in the air falls this
 const STOOD = 1, LEVELS = 1.2;     // …one this near it as it was shot stood there already (units); it rights itself this fast as it falls (a second)
 const STILL = 4;                   // slower than this as it fell (u/s), its smoke streams up instead of behind it
 
-const UP = new THREE.Vector3(0, 1, 0), _turn = new THREE.Quaternion(), _p = new THREE.Vector3(), _axis = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0), _turn = new THREE.Quaternion(), _p = new THREE.Vector3(), _axis = new THREE.Vector3(), _stands = new THREE.Matrix4();
 
 /** Of some corners of `geometry` drawn by lot, the one `score` rates least. */
 function corner(geometry, score) {
@@ -51,12 +51,22 @@ function corner(geometry, score) {
 const range = ([lo, hi]) => lo + Math.random() * (hi - lo);
 const between = ([lo, hi], k) => lo + (hi - lo) * k;
 
+/** `geometry` moved up or down till its lowest corner is at `y`. */
+function lower(geometry, y) {
+  const { array } = geometry.attributes.position;
+  let least = Infinity;
+  for (let i = 1; i < array.length; i += 3) least = Math.min(least, array[i]);
+  for (let i = 1; i < array.length; i += 3) array[i] += y - least;
+}
+
 /** How near each corner of `geometry` is to a hearth, 1 at one to 0 away from all, as its `heat` (see burnt.js). */
 function heated(geometry, hearths, reach) {
   const at = geometry.attributes.position, heat = new Float32Array(at.count);
   for (let i = 0; i < at.count; i++) {
+    let near = Infinity;
     _p.fromBufferAttribute(at, i);
-    for (const h of hearths) heat[i] = Math.max(heat[i], Math.exp(-h.distanceToSquared(_p) / reach ** 2));
+    for (let k = 0; k < hearths.length; k++) near = Math.min(near, hearths[k].distanceToSquared(_p));
+    heat[i] = Math.exp(-near / reach ** 2);
   }
   geometry.setAttribute('heat', new THREE.BufferAttribute(heat, 1));
 }
@@ -113,11 +123,9 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
       const kept = [...pieces].sort((a, b) => b.reach - a.reach).slice(0, Math.round(between(PIECES, big)));
       if (!kept.length) return pieces; // nothing of it was drawn
       for (const { geometry: g, center } of kept) {
-        g.applyQuaternion(_turn.setFromAxisAngle(_axis.randomDirection(), range(lies === null ? ASKEW : LIES.askew)));
-        g.translate(...center.toArray().map((v) => v * (1 + (lies === null ? GAP : LIES.gap))));
-        if (lies === null) continue;
-        g.computeBoundingBox();
-        g.translate(0, -lies - g.boundingBox.min.y, 0); // each down on the ground
+        const by = 1 + (lies === null ? GAP : LIES.gap);
+        g.applyMatrix4(_stands.makeRotationFromQuaternion(_turn.setFromAxisAngle(_axis.randomDirection(), range(lies === null ? ASKEW : LIES.askew))).setPosition(center.x * by, center.y * by, center.z * by));
+        if (lies !== null) lower(g, -lies);
       }
       const hearths = kept.map(({ geometry: g }) => corner(g, (p) => p.lengthSq())); // where it broke: each chunk's corner nearest the ship's middle
       const geometry = mergeGeometries(kept.map((p) => p.geometry));

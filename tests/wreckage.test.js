@@ -17,8 +17,9 @@ const { createDamageLook } = await import('../src/render/damagelook.js');
 const { createActors } = await import('../src/render/actors.js');
 const { cutPlan } = await import('../src/sim/wreck.js');
 const { createRng } = await import('../src/core/rng.js');
+const { planVehicle } = await import('../src/gen/shipplan.js');
 const { planBuilt } = await import('./shipkit.js');
-const { broodPaint, pickPalette } = await import('../src/gen/palettes.js');
+const { VEHICLE_PAINTS, broodPaint, pickPalette } = await import('../src/gen/palettes.js');
 const { arena, DT, controls } = await import('./simkit.js');
 
 const SUN = new THREE.Vector3(0, 0, 9000);
@@ -243,4 +244,32 @@ test('a dropship shot down in the air strikes the ground once, wherever it comes
   }
   assert.equal(falls(new THREE.Vector3(0, ground(0, 0) + 17, 0), new THREE.Vector3()).times, 0);
   fallen.dispose();
+});
+
+test('what a dropship carried falls away one by one, a cut a frame, each let go of once cut', () => {
+  const group = new THREE.Group(), wrecks = createWreckage(group, createEffects(group), SUN), at = new THREE.Vector3(30, 200, -40);
+  const flight = { position: at, quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7), velocity: new THREE.Vector3(12, 0, 0) }, ship = new THREE.Group();
+  ship.position.copy(at);
+  ship.quaternion.copy(flight.quaternion);
+  group.add(ship);
+  let gone = 0;
+  const load = [-13, 0, 13].map((x) => {
+    const mesh = buildShipMesh(planVehicle(createRng(1), 'compact', 'tank'), { ...VEHICLE_PAINTS.compact }, { ground: true }), { dispose } = mesh.userData;
+    mesh.userData.dispose = () => { gone++; dispose(); };
+    mesh.position.set(x, -8, 1.6);
+    ship.add(mesh);
+    return mesh;
+  });
+  ship.updateMatrixWorld(true);
+  const stood = load.map((m) => m.getWorldPosition(new THREE.Vector3()));
+  for (const m of load) wrecks.spill({ flight }, m, 2);
+  group.remove(ship);
+  assert.equal(group.children.filter((o) => load.includes(o)).length, 3, 'drawn till they are cut');
+  for (let n = 1; n <= 3; n++) {
+    wrecks.update(DT, null);
+    assert.equal(wrecks.visual, n);
+    assert.equal(gone, n);
+  }
+  group.children.filter((o) => o.name === 'chunk').forEach((c, i) => assert.ok(c.position.distanceTo(stood[i]) < 5, `${i}: from where it stood`));
+  wrecks.dispose();
 });

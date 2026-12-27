@@ -73,10 +73,10 @@ function partSamples(part) {
 /** The index of the seed nearest `p` (the first of a tie). */
 export function nearestSeed(seeds, p) {
   let best = 0, bestD = Infinity;
-  seeds.forEach((s, k) => {
-    const d = s.distanceToSquared(p);
+  for (let k = 0; k < seeds.length; k++) {
+    const d = seeds[k].distanceToSquared(p);
     if (d < bestD) { bestD = d; best = k; }
-  });
+  }
   return best;
 }
 

@@ -97,6 +97,7 @@ const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's co
 const FRAME_BLAST = 3;   // a frame of launch doors has its own blow besides (ribbons.js)
 const COMMAND_BLAST = 5; // a command drone's while another lives: small enough to see its drones' lights go out round it
 const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
+const LOAD_PUFF = 2; // the smoke a vehicle trails that falls out of a dropship shot down with it aboard
 const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall and burn, seen, not hidden in a flash as wide as it is
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
@@ -779,7 +780,10 @@ export function* buildActors(sim, root) {
         }
         if (entry?.whole && !entry.ship.mount.host.alive) break; // it goes with its ship, whose own blasts these are
         if (entry?.whole) warships.lost(entry.ship);
-        else if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away
+        else if (entry) { // cut from its mesh before its despawn takes it away
+          if (entry.ship.lander) landerLook.spill(entry, (drawn) => wreckage.spill(entry.ship, drawn, LOAD_PUFF));
+          wreckage.break(entry, ev);
+        }
         if (ev.torn) { // no fireball to hide the gun coming in (lash.js)
           effects.sparks(ev.pos, false, 'strong');
           effects.debris(ev.pos, ev.size * 0.4);

@@ -35,6 +35,8 @@ const range = ([lo, hi]) => lo + Math.random() * (hi - lo);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _mid = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _color = new THREE.Color(), _paint = new THREE.Color();
+/** `v` into `list` from `i` on: three's own toArray, called with plain arrays elsewhere, takes half of all a cut costs. */
+const put = (v, list, i) => { list[i] = v.x; list[i + 1] = v.y; list[i + 2] = v.z; };
 const NONE = 255; // a triangle that goes to no cell
 
 /** `o`'s matrix in the frame of `root` (an ancestor), from their local matrices, however stale their world ones are. */
@@ -54,6 +56,33 @@ function hullPart(o, root) {
   return true;
 }
 
+/** How the corners of `o`, whose matrix in the ship's frame is `frame`, stand in that frame: `place(c, out)`, corner `c`, and `face(c, out)`, its normal (of no set length). */
+function standsOf({ geometry: { attributes: { position, normal, part } }, userData: { standAt, standing } }, frame) {
+  const turn = new THREE.Matrix3().getNormalMatrix(frame), whole = { at: frame, turn }, by = new Map(); // by moving part: its matrices; null for one that flares, whose corners are carried each by itself
+  const stand = (c) => {
+    if (!standAt) return whole;
+    const k = part.getX(c);
+    let s = by.get(k);
+    if (s === undefined) {
+      const m = standing(k);
+      by.set(k, s = m && { at: new THREE.Matrix4().multiplyMatrices(frame, m), turn: new THREE.Matrix3().setFromMatrix4(m).premultiply(turn) });
+    }
+    return s;
+  };
+  return {
+    place(c, out) {
+      const s = stand(c);
+      out.fromBufferAttribute(position, c);
+      return s ? out.applyMatrix4(s.at) : standAt(c, out).applyMatrix4(frame);
+    },
+    face(c, out) {
+      const s = stand(c);
+      out.fromBufferAttribute(normal, c);
+      return s ? out.applyMatrix3(s.turn) : standAt(c, out.add(_b.fromBufferAttribute(position, c))).sub(standAt(c, _b)).applyMatrix3(turn);
+    },
+  };
+}
+
 /**
  * The hull of ship mesh `root` cut into `cells` (each `{ seed, center }` in the ship's frame): per cell, a geometry of
  * every hull triangle (where its moving part stands, on a kit ship) whose centroid is nearest its seed, in the ship's frame less the cell's centre, coloured from
@@ -65,23 +94,18 @@ export function cutMesh(root, cells, scorch = SCORCH, only = null) {
   root.traverse((o) => {
     if (!hullPart(o, root)) return;
     const m = frameMatrix(o, root, new THREE.Matrix4());
-    parts.push({ geometry: o.geometry, matrix: m, order: m.determinant() < 0 ? [0, 2, 1] : [0, 1, 2], normal: new THREE.Matrix3().getNormalMatrix(m), color: o.material.color, paintOf: o.userData.paintOf, standAt: o.userData.standAt });
+    parts.push({ geometry: o.geometry, order: m.determinant() < 0 ? [0, 2, 1] : [0, 1, 2], color: o.material.color, paintOf: o.userData.paintOf, ...standsOf(o, m) });
   });
   const triangles = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const corner = (g, t, k) => (g.index ? g.index.getX(t * 3 + k) : t * 3 + k);
-  /** Corner `c` of a part, in the ship's frame. */
-  const stood = ({ geometry, matrix, standAt }, c, out) => { out.fromBufferAttribute(geometry.attributes.position, c); return (standAt ? standAt(c, out) : out).applyMatrix4(matrix); };
   // Which cell each triangle goes to, counted first so each cell's buffers are made once at their size.
   const owners = parts.map((part) => {
-    const { geometry: g, paintOf } = part;
+    const { geometry: g, paintOf, place } = part;
     const out = new Uint8Array(triangles(g)).fill(NONE);
     for (let t = 0; t < out.length; t++) {
-      if (paintOf && !paintOf(t, _color)) continue; // nothing is drawn of it
       if (only && !only(g, t)) continue;
-      stood(part, corner(g, t, 0), _a);
-      stood(part, corner(g, t, 1), _b);
-      stood(part, corner(g, t, 2), _c);
-      out[t] = nearestSeed(seeds, _mid.copy(_a).add(_b).add(_c).divideScalar(3));
+      if (paintOf && !paintOf(t, _color)) continue; // nothing is drawn of it
+      out[t] = cells.length === 1 ? 0 : nearestSeed(seeds, _mid.copy(place(corner(g, t, 0), _a)).add(place(corner(g, t, 1), _b)).add(place(corner(g, t, 2), _c)).divideScalar(3));
     }
     return out;
   });
@@ -90,7 +114,7 @@ export function cutMesh(root, cells, scorch = SCORCH, only = null) {
   const out = counts.map((n) => (n ? { pos: new Float32Array(n * 9), normal: new Float32Array(n * 9), color: new Float32Array(n * 9), at: 0 } : null));
   const scorched = (color) => _color.setRGB(Math.min(1, color.r), Math.min(1, color.g), Math.min(1, color.b)).multiplyScalar(scorch);
   parts.forEach((part, i) => {
-    const { geometry: g, order, normal, color, paintOf, standAt } = part, p = g.attributes.position, nm = g.attributes.normal;
+    const { geometry: g, order, color, paintOf, place, face } = part, hasNormals = Boolean(g.attributes.normal);
     if (!paintOf) scorched(color); // one colour a material, or a colour a triangle
     owners[i].forEach((k, t) => {
       if (k === NONE) return;
@@ -98,13 +122,8 @@ export function cutMesh(root, cells, scorch = SCORCH, only = null) {
       const b = out[k], center = cells[k].center, shade = range(SCORCH_SPREAD);
       for (let v = 0; v < 3; v++) {
         const c = corner(g, t, order[v]), at = b.at + v * 3;
-        stood(part, c, _a);
-        if (nm) {
-          _n.fromBufferAttribute(nm, c);
-          if (standAt) standAt(c, _n.add(_b.fromBufferAttribute(p, c))).sub(standAt(c, _b)); // turned as its part is
-          _n.applyMatrix3(normal).normalize().toArray(b.normal, at);
-        }
-        _a.sub(center).toArray(b.pos, at);
+        if (hasNormals) put(face(c, _n).normalize(), b.normal, at);
+        put(place(c, _a).sub(center), b.pos, at);
         b.color[at] = _color.r * shade; b.color[at + 1] = _color.g * shade; b.color[at + 2] = _color.b * shade;
       }
       b.at += 9;
@@ -135,6 +154,7 @@ export function createWreckage(group, effects, sun, warships) {
   swatch.visible = false;
   group.add(swatch);
   const visual = []; // oldest first
+  const waiting = []; // what a dropship carried, still to be cut: one a frame, as three at once lose one
   const hulks = [];
   const fallen = createFallen(group, sun, warships);
 
@@ -142,6 +162,11 @@ export function createWreckage(group, effects, sun, warships) {
     const [chunk] = list.splice(i, 1);
     group.remove(chunk.mesh);
     chunk.mesh.geometry.dispose();
+  }
+
+  function letGo(drawn) {
+    group.remove(drawn);
+    drawn.userData.dispose();
   }
 
   /** A puff off chunk `c` at `at`: smoke off a machine, ichor off a creature. */
@@ -154,15 +179,16 @@ export function createWreckage(group, effects, sun, warships) {
   const spinAxis = () => new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
   const _turn = new THREE.Quaternion(), _none = new THREE.Vector3();
 
-  /** `geometry`, cut from `drawn`, flies off `ship` as one chunk from `pos`, outward from where it was, `from` in its frame. */
-  function off(ship, [geometry], drawn, { from, pos, size }) {
+  /** How what stood at `from` in `ship`'s frame flies off it: outward from there, and on as it flew. */
+  const outward = (ship, from) => from.clone().setY(0).normalize().multiplyScalar(range(KICK)).applyQuaternion(ship.flight.quaternion).add(ship.flight.velocity);
+  /** `geometry`, cut from `drawn`, flies off as one chunk from `pos` at `vel`. */
+  function off([geometry], drawn, { vel, pos, size }) {
     if (!geometry) return;
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'chunk';
     drawn.getWorldQuaternion(mesh.quaternion);
     mesh.position.copy(pos);
     group.add(mesh);
-    const vel = from.clone().setY(0).normalize().multiplyScalar(range(KICK)).applyQuaternion(ship.flight.quaternion).add(ship.flight.velocity);
     fling(mesh, vel, size, false, TORN_LIFE, range(SPIN) * 0.6);
   }
 
@@ -175,11 +201,13 @@ export function createWreckage(group, effects, sun, warships) {
     raise: fallen.raise,
     /** The parts `takes` of `ship`'s mesh `drawn` fly off it, shot off at `pos`, `from` in its own frame. */
     tear(ship, drawn, { takes, from, pos, size }) {
-      off(ship, cutMesh(drawn, [{ seed: from, center: from }], SCORCH, drawn.userData.piece(takes)), drawn, { from, pos, size });
+      off(cutMesh(drawn, [{ seed: from, center: from }], SCORCH, drawn.userData.piece(takes)), drawn, { vel: outward(ship, from), pos, size });
     },
-    /** What rode on `ship`, drawn as `drawn` in its frame, falls away with what it stood on. */
+    /** What rode on `ship`, drawn as `drawn` in its frame, falls away from it: `drawn` is this one's from here on, to be let go of once it is cut. */
     spill(ship, drawn, size) {
-      off(ship, cutMesh(drawn, [{ seed: _none, center: _none }]), drawn, { from: drawn.position, pos: drawn.getWorldPosition(new THREE.Vector3()), size });
+      const vel = outward(ship, drawn.position);
+      group.attach(drawn);
+      waiting.push({ drawn, vel, size });
     },
     break(entry, ev) {
       const w = ev.wreck, flesh = entry.ship.palette.finish === 'flesh';
@@ -216,6 +244,12 @@ export function createWreckage(group, effects, sun, warships) {
     },
     update(dt, ground, capitals = [], quality = 'high') {
       fallen.update(dt, capitals, quality, ground);
+      for (const { drawn, vel } of waiting) drawn.position.addScaledVector(vel, dt);
+      if (waiting.length) {
+        const { drawn, vel, size } = waiting.shift();
+        off(cutMesh(drawn, [{ seed: _none, center: _none }]), drawn, { vel, pos: drawn.position, size });
+        letGo(drawn);
+      }
       for (const { pos, size } of fallen.struck) { effects.explosion(pos, size * STRIKES); effects.debris(pos, size * 0.6); }
       for (let i = visual.length - 1; i >= 0; i--) {
         const c = visual[i];
@@ -259,6 +293,7 @@ export function createWreckage(group, effects, sun, warships) {
     },
     dispose() {
       while (visual.length) drop(visual, 0);
+      while (waiting.length) letGo(waiting.pop().drawn);
       while (hulks.length) drop(hulks, 0);
       fallen.dispose();
       group.remove(swatch);
