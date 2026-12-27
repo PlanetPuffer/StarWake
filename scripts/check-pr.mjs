@@ -4,8 +4,8 @@
 // lines), lines added that must not be public (home and scratch paths, email addresses), changed tests whose numbers
 // against a limit moved, the changelog fragment and checklist line, tests added and changed, the quick test files that relate to it run (three at a time, two minutes, the slow ones named), the few longer
 // files left out that read an exported name the PR changes (`--slow`: run those on GitHub, `npm run remote -- testfiles`,
-// and wait; where the PR changes how a planet's surface is laid out, every test file that makes one runs, the slow ones
-// named first and run by `--slow`), what the
+// and wait, or none where they are so many that the whole suite is sooner done; where the PR changes how a planet's surface
+// is laid out, every quick test file that makes one runs, and the slow ones are named first), what the
 // PR says it did not check, the GitHub suite's result for the head, and whether the branch's worktree here holds commits not pushed. It changes nothing on GitHub. The tests run in
 // the PR's own worktree when that is at its head and clean, else in a temporary one (`npm ci`, removed afterwards).
 // `gh` runs as PlanetPuffer.
@@ -124,7 +124,7 @@ try {
 const first = telling.slice(0, TELLING);
 const far = [...new Set([...grounds, ...first.map((t) => t.file)])].filter((f) => !runsAlone(f)); // a timing test times the machine it is on: not on GitHub
 let bears = [
-  ...named('makes a surface, too slow for here (--slow runs all of them)', grounds.filter((f) => !runsAlone(f))),
+  ...named('makes a surface, too slow for here (--slow, or the whole suite on GitHub)', grounds.filter((f) => !runsAlone(f))),
   ...named('makes a surface, timing: run it here, npm run t', grounds.filter(runsAlone)),
   ...first.filter((t) => !grounds.includes(t.file)).map((t) => `${t.file.slice(6, -8)} (${runsAlone(t.file) ? 'timing: run it here, npm run t' : t.seconds ? `${t.seconds} s` : 'new'}): ${t.why}`),
   ...(telling.length > first.length ? [`and ${telling.length - first.length} more that read a changed name`] : []),

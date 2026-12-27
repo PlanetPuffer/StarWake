@@ -299,6 +299,8 @@ export async function runTest(tree, file, seconds) {
   return { file, counts, failures };
 }
 
+/** Past so many, `--slow` runs none: a job each, four at a time, they take longer than the whole suite does on its sixteen machines. */
+const SLOW_MOST = 12;
 /**
  * Run `files` on GitHub for the pushed `branch` (`npm run remote -- testfiles`, from the checkout `root`) and wait: a line
  * for the outcome, the failing tests, and where the whole output is.
@@ -306,6 +308,7 @@ export async function runTest(tree, file, seconds) {
 export function slowRun(root, branch, head, files, run = spawnSync) {
   const pushed = run('git', ['-C', root, 'ls-remote', 'origin', `refs/heads/${branch}`], { encoding: 'utf8' }).stdout.split('\t')[0];
   if (pushed !== head) return [`--slow: origin/${branch} is not the PR's head: nothing run`];
+  if (files.length > SLOW_MOST) return [`--slow: ${files.length} files, longer than the whole suite: nothing run; in its checkout, npm run test:queue -- --remote`];
   const got = run(process.execPath, [join(root, 'scripts/remote.mjs'), 'testfiles', '--branch', branch, ...files.flatMap((f) => ['--', f])], // a job each
     { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
   const log = join(tmpdir(), `starwake-check-slow-${process.pid}.log`);

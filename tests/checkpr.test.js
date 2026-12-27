@@ -162,7 +162,8 @@ test('--slow runs the named files on GitHub only for the pushed head, and says w
     return args.includes('ls-remote') ? { stdout: 'abc\trefs/heads/b\n' } : { stdout, status };
   };
   assert.match(slowRun('.', 'b', 'def', ['tests/x.test.js'], run('', 0))[0], /not the PR's head/);
-  assert.equal(ran.length, 1);
+  assert.match(slowRun('.', 'b', 'abc', Array(13).fill('tests/x.test.js'), run('', 1))[0], /13 files.*nothing run.*test:queue -- --remote/);
+  assert.ok(ran.every((args) => args.includes('ls-remote')), 'neither ran a file');
   const got = slowRun('.', 'b', 'abc', ['tests/x.test.js'], run('✔ fine (1ms)\n  ✖ it breaks (3.5ms)\n✖ failing tests:\n✖ it breaks (3.5ms)\n', 1));
   assert.match(got[0], /^on GitHub: FAILED \(exit 1\)/);
   assert.deepEqual(ran.at(-1).slice(-4), ['--branch', 'b', '--', 'tests/x.test.js']);
