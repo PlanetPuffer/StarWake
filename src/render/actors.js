@@ -51,6 +51,7 @@ import { createBurstWalls } from './burstwall.js';
 import { lungeTell } from '../sim/lunge.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createDebrisView } from './debris.js';
+import { gantryLines } from './gantrylines.js';
 import { abilityLines, createLines, lineShotLines, raiderLines, walkerLines } from './lines.js';
 import { createOrganSound } from './organsound.js';
 import { createOrganRing } from './organring.js';
@@ -375,7 +376,7 @@ export function liveCreature(entry, now, stepDt, seed, kills = 0) {
 
 const JOIN = 12;       // a kit ship's bolt joins the sim's line this far from where it left
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
-const WALKER_FLASH = Object.freeze({ gun: 26, shell: 26, cone: 18, flak: 8, salvo: 7 }); // how big a great walker's guns go off, by the event's `gun` (its turrets as any turret does)
+const WALKER_FLASH = Object.freeze({ gun: 26, shell: 26, cone: 18, flak: 8, salvo: 7, beam: 18, sweep: 18, rockets: 7 }); // how big a great walker's guns go off, by the event's `gun` (its turrets as any turret does)
 const MAX_LINES = 80;  // aim lines and tethers (more than eight enemies can draw), and your ability's rings: a barrier's, or a bubble on you and four wingmen
 
 const _local = new THREE.Vector3();
@@ -1066,6 +1067,7 @@ export function* buildActors(sim, root) {
       abilityLines(lines, sim, poseOf);
       lineShotLines(lines, sim.lines, time);
       walkerLines(lines, sim.walker);
+      gantryLines(lines, sim);
       lines.end();
       beams.sync(sim.lines, time);
       effects.syncBolts(sim.projectiles, joinOf);

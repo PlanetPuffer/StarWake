@@ -65,7 +65,7 @@ export const WALKERS = deepFreeze({
   },
   gantry: {
     id: 'gantry', name: 'Gantry', side: 'compact',
-    turns: [24, 12], far: null, stand: 116, low: 58, wreck: 17, belly: 14, girth: 56, slope: 15, rides: 10, ways: 8, fall: { pitch: 0.05, roll: -0.2 },
+    turns: [24, 12], far: 'beam', stand: 116, low: 58, wreck: 17, belly: 14, girth: 56, slope: 15, rides: 10, ways: 8, fall: { pitch: 0.05, roll: -0.2 },
     legs: { hips: [[64, -4, -16], [-64, -4, -16], [64, -4, 16], [-64, -4, 16]], feet: [[86, -50], [-86, -50], [86, 50], [-86, 50]], thigh: 60, shin: 102, strut: 6, sole: 8, reach: 19, bulk: 1.15, knee: 11, tight: 2.3 },
     gait: { stride: 38, swing: 0.22, order: [0, 0.5, 0.75, 0.25], lift: 14, rise: 22 },
     guns: [

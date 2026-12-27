@@ -8,10 +8,10 @@ import { gunLocal } from '../sim/pivots.js';
 import { RAIL, ROLE_STATS } from '../sim/ai.js';
 import { BEAMS } from '../sim/boss.js';
 
-const AIM = new THREE.Color(1.6, 0.18, 0.12);
+export const AIM = new THREE.Color(1.6, 0.18, 0.12);
 const TETHER = new THREE.Color(0.25, 0.6, 1.4);
-const BEAM_GLOW = new THREE.Color(1.8, 0.45, 0.1);
-const BEAM_CORE = new THREE.Color(2.4, 1.7, 1.2);
+export const BEAM_GLOW = new THREE.Color(1.8, 0.45, 0.1);
+export const BEAM_CORE = new THREE.Color(2.4, 1.7, 1.2);
 const AIM_WIDTH = 0.12;
 const TETHER_WIDTH = 0.07;
 const CLAMP = new THREE.Color(1.6, 0.9, 0.25);

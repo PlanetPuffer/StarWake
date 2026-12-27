@@ -7,6 +7,7 @@ import { drawnOn, shapesFor } from '../src/gen/walkerpath.js';
 import { WALKERS, legsBeside } from '../src/gen/walkerplan.js';
 import { hurtable } from '../src/sim/targeting.js';
 import { ATTACKS as ALL } from '../src/sim/walkerattacks.js';
+import { HORIZON } from '../src/sim/walkerfight.js';
 import { DT } from './simkit.js';
 import { by, far, ground, hold, strike, told } from './walkerkit.js';
 
@@ -140,4 +141,18 @@ test('which one comes: a side\'s own in half its meetings, the others a quarter 
     }
     Object.values(n).forEach((k, i) => assert.ok(Math.abs(k / 2000 - shares[i]) < 0.035, `${side} on ${biome}: ${JSON.stringify(n)}`));
   }
+});
+
+test('at its work its beam goes over the horizon, and never at you', () => {
+  const sim = gantry(), w = sim.walker, wide = Math.cos(HORIZON.aside), away = new Vector3();
+  const at = (t) => by(sim, 420, Math.floor(t / 20) * 1.6, 90);
+  const events = hold(sim, 100, at, (now) => {
+    for (const e of told(now, 'horizon')) {
+      assert.equal(e.gun, 'beam');
+      away.copy(sim.player.flight.position).sub(w.body.flight.position).setY(0).normalize();
+      assert.ok(e.way.y > 0.25 && new Vector3(e.way.x, 0, e.way.z).normalize().dot(away) < wide, 'up, and not your way');
+    }
+  });
+  assert.equal(w.mode, 'work');
+  assert.ok(told(events, 'horizon').length >= 2);
 });
