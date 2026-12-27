@@ -6,7 +6,7 @@ Tab+` (the key above Tab) on a rocky or desert planet brings a great walker to t
 - [ ] Shoot a knee: it turns on you. The red line beside you, and the dashes that run from it: is it plain which way the beam will go, and how high?
 - [ ] When the line stops, climb or dive. Is there time, in a light ship and in a heavy one?
 - [ ] Break a knee: the beam comes back the other way. Is it clear that it will?
-- [ ] Its rockets: they hit hardest of all it has. Do you hear and see the rack open in time to turn across them?
+- [ ] Its rockets, in turn with the beam. Do you hear and see the rack open in time to turn across them?
 - [ ] Fly under its belly: is the red box plain, and the fire?
 - [ ] Shoot out its beam gun. Do you see the knees at that end give, and is the fight different after?
 - [ ] Three knees gone, its core, and its fall, from near and from far.
