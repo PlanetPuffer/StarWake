@@ -47,16 +47,20 @@ export const SCENES = {
   anvil: { words: 'An Anvil stands between its works and you', seconds: 8,
     set() {
       calm(); works(); w.hurt.by = sim.player.id; w.hurt.at = sim.time;
-      const at = out(-520, 60, -330);
+      const at = out(-520, -20, -330);
       start(at, w.flight.position, 20);
       for (let k = 0; k < 800; k++) { f.position.copy(at); sw.advance(1 / 30); for (const e of guards('fork')) e.flight.position.y = Math.max(e.flight.position.y, 60); }
       it = guards('anvil')[0];
-      const p = it.flight.position, off = at.clone().sub(w.flight.position).setLength(120);
-      start(p.clone().add(off).add(v(0, 24, 0)), p, 5);
       it.dmg.hull = it.dmg.hullMax *= 1.6;
+      seat = at.clone().sub(w.flight.position).setY(0).normalize();
+      start(it.flight.position.clone().addScaledVector(seat, 130), it.flight.position, 30);
     },
-    fly() { if (it?.alive) { engage(it); f.throttle = 0; } else { sw.input.fire = false; f.throttle = 0.6; steer(w.flight.position.clone().add(v(0, 60, 0)), 0.05); } },
-    eye: () => { const p = it.flight.position, o = f.position.clone().sub(p).setLength(24); return f.position.clone().add(o).add(v(-o.z * 0.35, 9, o.x * 0.35)); }, at: () => it.flight.position.clone().add(v(0, -6, 0)), rigid: true, fov: 42 },
+    fly(u) { // held out before it, going slowly to one side, so that its works stays behind it
+      const p = it.flight.position, to = p.clone().addScaledVector(seat, 82 - 20 * u).add(v(-seat.z * 30 * (u - 0.5), 8, seat.x * 30 * (u - 0.5)));
+      if (it.alive) { f.position.lerp(to, 0.08); f.velocity.set(0, 0, 0); point(p); }
+      f.throttle = 0; sw.input.fire = it.alive && u > 0.15;
+    },
+    eye: () => f.position.clone().addScaledVector(seat, 20).add(v(-seat.z * 14, 9, seat.x * 14)), at: () => it.flight.position.clone().lerp(w.flight.position, 0.3), rigid: true, fov: 46 },
   forks: { words: 'Forks fly rounds between the works, and dive past you', seconds: 7, seat: true,
     set() {
       calm(); works(); w.hurt.by = sim.player.id; w.hurt.at = sim.time;
