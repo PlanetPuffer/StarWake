@@ -56,7 +56,7 @@ import { createBaseTerrain } from './baseground.js';
 import { DROPS_MOST } from './baseattack.js';
 import { tear, tornFrom } from './lander.js';
 import { tearLeg } from './stalkers.js';
-import { baseThink } from './baseships.js';
+import { SHIP_ON_FORCE, baseThink } from './baseships.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_SHIELD, FIGHT_START, createBaseFight, towerFire } from './basefight.js';
 import { FLAK_GROUND, SIEGE, baseFire, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
@@ -5646,9 +5646,10 @@ export function createSim({
     if (ship.friendly && ship.class === 'structure' && sim.baseFight?.over === 'won') return; // your base is held: nothing of it breaks any more
     if (lighting && ship.freighter && sim.mission.fired !== null) return; // the beacon is lit: nothing takes its tender any more
     if (ship.stand?.kind === 'tower') amount *= towerFire(attackers.get(source), sim.time);
-    if (by === 'wing' && sim.baseFight?.ships.has(source)) by = null; // one of the base's own ships: as its guns, it does the most to what you have shot, and pays nothing
+    const baseShip = by === 'wing' && sim.baseFight !== null && sim.baseFight.ships.has(source); // one of the base's own ships: what it destroys pays nothing, as with its guns
+    if (baseShip) by = null;
     if (sim.baseFight && by === 'player') ship.spottedAt = sim.time;
-    else if (ship.ofLanding && by === null && source >= 0) amount *= baseFire(ship, sim.time); // a dropship or a vehicle that attacks your base: a gun of the base's hits what you have shot harder
+    else if (ship.ofLanding && by === null && source >= 0) amount *= baseShip ? SHIP_ON_FORCE : baseFire(ship, sim.time); // a dropship or a vehicle that attacks your base: a gun of the base's hits what you have shot harder
     if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
     if (covered(ship)) {

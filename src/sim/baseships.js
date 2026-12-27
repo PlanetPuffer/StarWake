@@ -13,11 +13,13 @@ import { SHIPS } from './progress.js';
 import { CROWD, SWITCH, WING_GUN, fair } from './wing.js';
 import { hypot2 } from './hypot.js';
 
+/** What a shot of theirs does, of a wingman's: the one number for all the base's ships, a flier takes it whole. */
+export const BASE_SHIP_FIRE = 0.5;
 /**
- * What a shot of theirs does, of a wingman's: the one number for all the base's ships. A dropship takes of it what it takes of the base's guns' (baseguns.js
- * baseFire): most while you are shooting it too, less while you are not.
+ * What of that a dropship or a vehicle of the attack takes, whether you shoot at it too or not: they are there for what flies. The base's guns lay on what
+ * you have hit (baseguns.js baseFire); eight ships doing so as well would leave you little of the force.
  */
-export const BASE_SHIP_FIRE = 0.75;
+export const SHIP_ON_FORCE = 0.03;
 /** Every third of them never goes further than this from the tower. */
 export const KEEPS = 500;
 /** How many of those bought fly at once. */

@@ -15,7 +15,7 @@ import { BASE_STATES } from '../src/render/base/showing.js';
 import { buildSolids } from '../src/sim/basesolids.js';
 import { BEACON_SHIPS, MEDICAL, SCHOOL, newBase } from '../src/sim/base.js';
 import { guardOf } from '../src/sim/baseattack.js';
-import { BASE_SHIP_FIRE, KEEPS, UP_MOST } from '../src/sim/baseships.js';
+import { BASE_SHIP_FIRE, KEEPS, SHIP_ON_FORCE, UP_MOST } from '../src/sim/baseships.js';
 import { MAX_WING, WING_GUN } from '../src/sim/wing.js';
 import { createRun, foldLeg } from '../src/sim/run.js';
 import { bossBar, rosterRows } from '../src/ui/hud.js';
@@ -128,6 +128,24 @@ test('their fire is one share of a wingman\'s, and what they destroy pays nothin
   fly(sim, 0.2);
   assert.ok(!e.alive);
   assert.deepEqual([sim.score, sim.kills], [score, kills]);
+});
+
+test('on a dropship they do their own small part, no more while you shoot at it too: what you have hit is yours and the guns\'', () => {
+  const lost = (hitFirst) => {
+    const sim = baseSim({ base: lit(1), quiet: true });
+    hit(sim, 0.4);
+    fly(sim, 3);
+    const [w] = sim.baseFight.ships.ships, [e] = sim.spawnGroup('gunboat', undefined, 1, undefined, undefined, { side: 'hegemony' });
+    e.ofLanding = true;
+    if (hitFirst) e.spottedAt = sim.time;
+    const all = () => e.dmg.hull + e.dmg.shield, was = all();
+    sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 12, 0)), vel: new Vector3(0, -600, 0), damage: 100, owner: 'wing', source: w.id, life: 1, radius: 3 });
+    for (const o of sim.baseFight.ships.ships) o.gun = { ...o.gun, damage: 0 };
+    fly(sim, 0.1);
+    return was - all();
+  };
+  assert.ok(Math.abs(lost(false) - 100 * SHIP_ON_FORCE) < 1e-6, `${lost(false)}`);
+  assert.ok(Math.abs(lost(true) - 100 * SHIP_ON_FORCE) < 1e-6, `${lost(true)}`);
 });
 
 test('the school makes the base\'s guns fire 8, 16 and 25% faster by one factor, till it breaks; a skipped attack counts the same', () => {

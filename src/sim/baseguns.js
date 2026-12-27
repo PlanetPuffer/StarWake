@@ -22,10 +22,10 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
  * (their armour is made for it), so that only a base with everything built holds alone, about half the time without its ships (the owner's rule: the
  * design's §4, tests/basebandsweak.test.js); and this much for SPOTTED_FOR seconds after you hit it: they lay on what you shoot. A flier takes it whole.
  */
-export const BASE_FIRE = 0.045;
+export const BASE_FIRE = 0.034;
 export const SPOTTED_FIRE = 0.45;
 export const SPOTTED_FOR = 8;
-/** What a hit on `e` by one of your base's guns or ships is worth. */
+/** What a hit on `e` by one of your base's guns is worth. */
 export const baseFire = (e, now) => (isSpotted(e, now) ? SPOTTED_FIRE : BASE_FIRE);
 const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by you: `spottedAt` undefined, and no time is near it)
 /** Whether your base's guns lay on `e` now, a dropship or a vehicle of the attack that you hit a moment ago: what the HUD marks. */
