@@ -165,8 +165,8 @@ for (const number of [4, 8, 12]) {
       let r = flights(of);
       assert.ok(r.spawned > 60, `${who}: ${r.spawned} came`);
       none(r);
-      // Under a hundred ships are too few to tell 1 in 60 (about what it is) from 1 in 20: over the limit, eight flights not seen yet are judged by it.
-      if (r.walls > r.spawned * WALLS) none((r = flights(of, [3, 4, 5, 6, 7, 8, 9, 10])));
+      // Under a hundred ships are too few to tell 1 in 60 (about what it is) from 1 in 20: over the limit, eight more flights are judged by it with them.
+      if (r.walls > r.spawned * WALLS) none((r = flights(of, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])));
       assert.ok(r.walls <= r.spawned * WALLS, `${who}: ${r.walls} of ${r.spawned} died on its walls`);
     }
   });

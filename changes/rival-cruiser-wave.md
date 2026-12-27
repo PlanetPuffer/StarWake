@@ -11,6 +11,6 @@
 ### Fixed
 
 - **The Crescent no longer flies through a dead ship.** In a sector with one adrift it went into the wreck's hull on most of its rounds.
-  It goes round it now, and does not charge at you through it.
+  It goes round it now.
 - **The Crescent no longer stops beside a planet or a star.** One in its way as it came back from a charge could hold it still for
   minutes. It goes round what is in its way.

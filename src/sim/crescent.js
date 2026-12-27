@@ -209,6 +209,7 @@ export function createCrescents(world) {
     const f = c.flight, { charge: s } = c;
     if (s.back === true) {
       c.normal = wayRound(shut, clearOf, f.position, new Vector3(0, 0, -1).applyQuaternion(f.quaternion));
+      c.rounds = null;
       s.back = 'turning';
     }
     const r = f.position.length(), inward = Math.max(-0.9 * pace, Math.min(0.9 * pace, (RING - r) * EASE));

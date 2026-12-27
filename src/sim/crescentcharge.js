@@ -73,7 +73,7 @@ export function inTheWay(c, pos, within = Infinity) {
   return wait + Math.max(0, -_a.z - BEAM.ahead) / (CHARGE.speed * paceOf(c)) <= within;
 }
 
-/** Whether nothing it cannot break lies between it and `CHARGE.past` past `at`: no body's harm, no other great hull. */
+/** Whether nothing it cannot break lies between it and `CHARGE.past` past `at`: nothing it keeps clear of (`clearOf`), no other great hull. */
 function open(c, at, { sim, clearOf }) {
   const from = c.flight.position, to = _b.copy(at).sub(from).setLength(at.distanceTo(from) + CHARGE.past + 60).add(from);
   if (to.length() > FAR && to.length() > from.length()) return false;
