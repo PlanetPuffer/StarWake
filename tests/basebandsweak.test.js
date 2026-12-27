@@ -7,11 +7,9 @@ import { atLeast, atMost, flown, share } from './basepilots.js';
 // upgrades we are spending so much on, right?" (of 24). Its ships bring it there; without them, as here, it wins about half. Till then everything
 // built had to be lost by who sat out (9 in 10), to destroy 55% of the force at most and to lose its tower inside about six minutes.
 test('everything built but its ships holds alone about half the time (10 to 14 of 24), at sectors 8 and 12', () => {
-  for (const sector of [8, 12]) {
-    const all = flown('away', BASES.full, [sector], 10);
-    atLeast(all, (r) => r.won, 0.3);
-    atMost(all, (r) => r.won, 0.7);
-  }
+  const all = flown('away', BASES.full, [8, 12], 16);
+  atLeast(all, (r) => r.won, 0.3);
+  atMost(all, (r) => r.won, 0.7);
 });
 
 test('the usual base is lost by who sits out, at 8 and 12 (9 in 10), its tower inside about six minutes', () => {

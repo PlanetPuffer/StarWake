@@ -384,7 +384,7 @@ more. The pause screen says `Leave now and the tower falls` as it does for a bat
 | Homes I, the free guns and four more, pilot not firing | destroys at most 30% of the force |
 | The two free guns only, sector 5, average pilot | wins at least 65 in 100 |
 | A base usual for the sector: weak, average, good | 50, 80, 95 in 100 at least |
-| Everything built, average | wins at least 90 in 100 *(it was: at most 95, and at least 40% of the force the pilot's own)* |
+| Everything built, average | wins at least 90 in 100 *(it was: at most 95)*, and at least 40% of the force is the pilot's own |
 | Each stock ship with each first gun, good pilot, usual base | wins at least 80 in 100 |
 | An average pilot's fight breaks, on average | no more than skipping it breaks, or one thing where that is less: going has its pay on top |
 
@@ -1201,14 +1201,34 @@ on, right?"
 - **The base's guns**: 0.045 of their damage on what you have not hit (0.05 before), 0.45 on what you have (0.65), one number for every gun: the siege mortar's
   own 0.3 is gone. The Gunnery school now counts in full on what you have not hit.
 - **Flak is not the answer to everything**: on the ground its shell does 5, not 8. A flak gun at III on every one of the 26 spots, all else built and nobody firing, had won
-  13 and 5 of 24 at 8 and 12 beside the mixed base's 14 and 11, with three times as much broken; the table has it as it is now.
+  13 and 5 of 24 at 8 and 12 beside the mixed base's 14 and 11; now 4 and 0 of 32 beside 16 and 14.
 - **A stalker's hull** is 1,000, not 720: it now comes out of a dropship on the ground, a whole walk from the wall, where it used to fall near it.
 - **Which of two vehicles is ahead** is told along the way they share (`rank`), not by whose lane is shorter: with walls that last longer two tanks touched where their
   lanes close up, in 2 of 12 fights.
 - **Limits changed on the owner's word**: §4's table, for everything built and no other base: alone it may now hold; with an average pilot its share of the force has no
-  ceiling, and the pilot's no floor (they were 52% and 40%). *(Ruling of the coordinating session: the second follows from the first.)*
+  ceiling (it was 52%); his own floor of 40% still holds, at 42%. *(Ruling of the coordinating session: the second follows from the first.)*
 
-@TABLES@
+**Balance** (`basefight`, 32 fights a cell, before and now; sectors 5, 8, 12):
+
+| Pilot, base | Won, of 32: before | Now | Things broken: before | Now | Dropships landed: before | Now |
+|---|---|---|---|---|---|---|
+| weak, usual | 31, 30, 29 | 31, 28, 28 | 1.8, 2.7, 3.6 | 3.3, 3.2, 2.6 | 17, 36, 31% | 74, 93, 90% |
+| average, usual | 32, 32, 32 | 32, 32, 32 | 0.6, 1.4, 1.8 | 0.9, 1.9, 1.5 | 5, 6, 13% | 44, 61, 67% |
+| good, usual | 32, 32, 32 | 32, 32, 32 | 0.3, 0.9, 1.3 | 0.6, 1.6, 0.9 | 0, 0, 2% | 15, 24, 33% |
+| weak, the two free guns | 28, 1, 0 | 29, 0, 0 | 0.5, 2.9, 2.9 | 1.3, 2.9, 2.8 | 22, 49, 62% | 76, 98, 100% |
+| average, the two free guns | 31, 28, 10 | 31, 28, 8 | 0.4, 1.4, 2.7 | 0.4, 1.8, 2.2 | 4, 14, 28% | 40, 72, 93% |
+| average, everything | 32, 32, 32 | 32, 32, 32 | 0.1, 0.4, 0.7 | 0.2, 0.5, 0.4 | 2, 4, 6% | 29, 41, 48% |
+| nobody, usual | 0, 0, 0 | 0, 0, 0 | | | | |
+| nobody, everything but the ships | 13, 0, 0 | 32, 16, 14 | | | | |
+| nobody, flak at III on all 26 spots | | 31, 4, 0 | | | | |
+| good, every stock ship and first gun, of 132 | 120, 119 | 112, 117 | | | 33, 47% | 97, 98% |
+
+- **What a gun is worth**, added to the two free ones, an average pilot at 12, won of 32, before and now: none 13, 8; two missile batteries 24, 24; two rocket carriers 16, 28; two
+  mortars 20, 22; two flak 13, 19; three pop-ups 15, 19; three field guns 14, 12; three beam towers 12, 8 (they reach little on their own). At 8 the free guns win 28 already, and field guns,
+  mortars or flak alone beside them made it 20 to 24 (not explained). The whole usual base takes the pilot from 8 to 32 at 12.
+- **What his ship takes a minute**, average, at 12: 147 with the free guns, 42 with the usual base, 30 with everything (71, 22, 18 before).
+- **Stalkers over the wall** (`stalkerseen`, fights of 24 in which one leapt; sectors 8, 12): weak 8, 10 before and 15, 15 now; average 9, 11 and 6, 7; good 4, 4 and 3, 4. Leaps a fight,
+  all three pilots together: 0.70 before, 0.85 now.
 
 ### Day and night
 
