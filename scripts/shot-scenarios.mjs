@@ -6357,7 +6357,7 @@ export const SCENARIOS = {
       ]);
       return [
         ...launchRun(side, from), ...invincible, { call: LIT_HELPERS },
-        ...[...LIT_GROUNDS, 'alien'].flatMap((ground) => [
+        ...(process.env.GROUNDS?.split(',') ?? [...LIT_GROUNDS, 'alien']).flatMap((ground) => [
           { call: FIND_CONVOY(from, { biome: ground }) }, CALM, { settle: 6 },
           ...(ground === 'alien' ? sighted(ground, 'brood', sacsPick) : sweep(ground, LIT_PAINTS(ground), convoyPick)), ...fixed(ground),
         ]),

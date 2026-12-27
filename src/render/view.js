@@ -437,6 +437,7 @@ export function* buildView(sim, gfx, base = null) {
         hazards?.update(0, time, camera, gfx.quality);
         smoke?.update(0, time, camera, gfx.quality);
         burners?.update(time);
+        casters?.sync(gfx.quality);
         world.update(time, camera, gfx.quality, hazards?.dust);
         world.bend?.(actors.bends);
         deadShip?.sync(camera, gfx.quality, time);

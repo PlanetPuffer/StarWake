@@ -2,10 +2,11 @@
 // convoy's vehicles and a great walker. What stands still is drawn into the land's own picture till it falls; what moves is laid as thick lines.
 import { Vector3 } from 'three';
 import { forwardOf } from '../sim/flight.js';
-import { LINES } from './groundshade.js';
+import { LINE, LINES } from './groundshade.js';
 
 const STIRS = 0.5;  // a target that has moved this far since it was drawn into the land's picture is one that drives…
 const RESTS = 90;   // …and one that has stood still for this many frames is drawn into it again
+const DARK = 0.92, PALE = Object.freeze({ ice: 0.4 }); // how dark a line is; and a convoy's on a ground whose paint stands out from it by little: a full one would hide it
 const LONG = 0.62, WIDE = 0.42; // a vehicle's half length and half width as a shadow, by its radius
 const LIMB = 6, BODY = 0.72;    // a walker's leg's half width, and its body's by its girth
 const TOGETHER = 220, SEEN = 1500; // the lines share one picture: a vehicle farther than this from the walker, or from the vehicle nearest you, has none; nor has a walker this far off
@@ -18,11 +19,13 @@ export function walkerLines({ gait: { legs }, plan }, out) {
   let at = 0;
   for (let k = 0; k < 3; k++) { out[k] = (legs[0].hip[k] + legs[1].hip[k]) / 2; out[3 + k] = (legs[n - 2].hip[k] + legs[n - 1].hip[k]) / 2; }
   out[6] = plan.girth * BODY;
+  out[7] = DARK;
   for (const { hip, knee, foot } of legs) {
-    at += 7;
-    for (let k = 0; k < 3; k++) { out[at + k] = hip[k]; out[at + 3 + k] = out[at + 7 + k] = knee[k]; out[at + 10 + k] = foot[k]; }
-    out[at + 6] = out[at + 13] = LIMB;
-    at += 7;
+    at += LINE;
+    for (let k = 0; k < 3; k++) { out[at + k] = hip[k]; out[at + 3 + k] = out[at + LINE + k] = knee[k]; out[at + LINE + 3 + k] = foot[k]; }
+    out[at + 6] = out[at + LINE + 6] = LIMB;
+    out[at + 7] = out[at + LINE + 7] = DARK;
+    at += LINE;
   }
   return 1 + 2 * n;
 }
@@ -37,15 +40,18 @@ const stands = (e) => e.role !== 'popup' || e.ai.up > 0.5;
 export function createShadowCasters(sim, shade, meshOf, standing = []) {
   const known = new Map(); // by ship, where it last stood, for how many frames, and what takes it out of the land's picture (null: it is not in it)
   const built = standing.map((mesh) => ({ mesh, shape: null, lift: null }));
-  const lines = new Float32Array(LINES * 7), moving = [];
+  const lines = new Float32Array(LINES * LINE), moving = [], pale = PALE[sim.terrain?.plan.biome] ?? DARK;
+  const inConvoy = (e) => sim.convoy?.ships.includes(e) || e === sim.convoy?.gun;
   const off = (p, x, z) => Math.hypot(p.x - x, p.z - z);
   /** The thick line of vehicle `e` as the `k`th. */
-  function vehicle({ flight: { position: p, quaternion: q }, plan: { radius } }, k) {
-    const at = k * 7, long = radius * LONG;
+  function vehicle(e, k) {
+    const { flight: { position: p, quaternion: q }, plan: { radius } } = e;
+    const at = k * LINE, long = radius * LONG;
     forwardOf(q, _f);
     lines[at] = p.x - _f.x * long; lines[at + 1] = p.y - _f.y * long; lines[at + 2] = p.z - _f.z * long;
     lines[at + 3] = p.x + _f.x * long; lines[at + 4] = p.y + _f.y * long; lines[at + 5] = p.z + _f.z * long;
     lines[at + 6] = radius * WIDE;
+    lines[at + 7] = inConvoy(e) ? pale : DARK;
   }
   /** Where `e` stands followed: in the land's picture while it is still, among the `moving` while it is not. */
   function follow(e) {
@@ -53,7 +59,7 @@ export function createShadowCasters(sim, shade, meshOf, standing = []) {
     let k = known.get(e);
     if (!k) known.set(e, k = { x: p.x, z: p.z, still: RESTS, lift: null });
     if (off(p, k.x, k.z) > (k.lift ? STIRS : 0.01)) { k.x = p.x; k.z = p.z; k.still = 0; } else k.still++;
-    const settled = k.still >= RESTS, up = stands(e);
+    const settled = k.still >= RESTS && !(pale < DARK && inConvoy(e)), up = stands(e);
     if (k.lift && (k.still === 0 || !up)) { k.lift(); k.lift = null; }
     if (!k.lift && settled && up) { const mesh = meshOf(e); if (mesh) k.lift = shade.cast(mesh); }
     if (!k.lift && !settled) moving.push(e);

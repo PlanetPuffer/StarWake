@@ -21,7 +21,7 @@ const FIRST = 28;               // tiles of each picture drawn in the first fram
 const ABOUT = 3.8, ROOM = 9;   // how far round a place its land is looked at, and how far over and under that a shade is told apart
 const LINES_PX = 256, ROUND = 14, STEP = 40; // the picture of what moves, the room round it for its soft edge, and the steps it grows by
 const SHIP_PX = 128, SHIP_ROOM = 1.5; // your ship's outline, and how much more than it that takes in
-export const LINES = 24;       // the thick lines at once
+export const LINES = 24, LINE = 8; // the thick lines at once, and the numbers of each
 const FADES = 420;             // your ship's shadow is gone from this high…
 const GROWS = 80, MOST = 2.2;  // …and grows with every this much of it, to this many times its size: true, it would be a speck
 
@@ -103,7 +103,7 @@ void main() {
 // The thick lines as the sun sees them: how dark each makes what lies behind it, softer the farther that is; and how near the sun it is.
 const LINES_FRAGMENT = /* glsl */ `
 varying vec2 vUv;
-uniform vec4 uLines[${LINES * 2}]; // an end each: its place across the sun's way and along it, and the line's half width
+uniform vec4 uLines[${LINES * 2}]; // an end each: its place across the sun's way and along it; then the line's half width, at the other how dark it is
 uniform vec4 uLinesIn;
 uniform int uCount;
 uniform float uGround; // where the ground under them lies on the sun's way
@@ -114,7 +114,7 @@ void main() {
     vec4 a = uLines[2 * i], b = uLines[2 * i + 1];
     vec2 d = b.xy - a.xy;
     float k = clamp(dot(q - a.xy, d) / max(dot(d, d), 1e-3), 0.0, 1.0), up = mix(a.z, b.z, k), soft = 1.2 + 0.05 * max(up - uGround, 0.0);
-    float dark = 0.92 * (1.0 - smoothstep(a.w - soft, a.w + soft, distance(q, a.xy + k * d)));
+    float dark = b.w * (1.0 - smoothstep(a.w - soft, a.w + soft, distance(q, a.xy + k * d)));
     if (dark > 0.0) near = max(near, up + a.w);
     s = max(s, dark);
   }
@@ -162,7 +162,7 @@ export function shadedBy(i, j, a, b, x, z) {
  * them on a lit material fogged by distance (fog.js). `cast(object)` has what stands there throw one from now on (in the world,
  * unmoving), and returns what takes it away again. `ready(renderer)`: from now on it can draw, all of it anew (a lost context).
  * `update(eye, quality)` each frame; `ship(mesh, position, quaternion, shown)` lays yours; `lines(of, n)` those of what moves,
- * all near together: `n` (LINES at most) times `ax, ay, az, bx, by, bz, half width` in `of`. `dispose()`.
+ * all near together: `n` (LINES at most) times `ax, ay, az, bx, by, bz, half width, how dark` (0 to 1) in `of`. `dispose()`.
  */
 export function createGroundShade(terrain, sunDir, light = {}) {
   const flat = Math.hypot(sunDir.x, sunDir.z) || 1, way = { x: sunDir.x / flat, z: sunDir.z / flat }, rises = sunDir.y / flat;
@@ -389,9 +389,9 @@ export function createGroundShade(terrain, sunDir, light = {}) {
       const { lines } = tools(), { uLines, uCount, uGround, uLinesIn: seen } = lines.uniforms;
       let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity, ground = Infinity;
       for (let k = 0; k < n; k++) for (let e = 0; e < 2; e++) {
-        const at = k * 7, wide = of[at + 6], r = wide + ROUND;
+        const at = k * LINE, wide = of[at + 6], r = wide + ROUND;
         _v.set(of[at + 3 * e], of[at + 3 * e + 1], of[at + 3 * e + 2]);
-        const o = uLines.value[2 * k + e].set(_v.dot(side), _v.dot(up), _v.dot(sunDir), wide);
+        const o = uLines.value[2 * k + e].set(_v.dot(side), _v.dot(up), _v.dot(sunDir), of[at + 6 + e]);
         u0 = Math.min(u0, o.x - r); u1 = Math.max(u1, o.x + r); v0 = Math.min(v0, o.y - r); v1 = Math.max(v1, o.y + r); ground = Math.min(ground, o.z);
       }
       const half = Math.ceil(Math.max(u1 - u0, v1 - v0) / 2 / STEP + 0.05) * STEP, px = (2 * half) / LINES_PX; // whole pixels and few sizes: it moves without its edges crawling

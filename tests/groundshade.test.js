@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SHADE_GLSL, SPAN, TILES, createGroundShade, openSky, shadedBy, slotOf } from '../src/render/groundshade.js';
+import { LINE, SHADE_GLSL, SPAN, TILES, createGroundShade, openSky, shadedBy, slotOf } from '../src/render/groundshade.js';
 import { createShadowCasters, walkerLines } from '../src/render/shadowcasters.js';
 import { RELIEF } from '../src/render/relief.js';
 import { radialFog } from '../src/render/fog.js';
@@ -39,7 +39,7 @@ test('on Low nothing is drawn or made, and the shader is told to look nothing up
   const shade = createGroundShade(LAND, SUN), r = recorder(), eye = new THREE.Vector3();
   shade.ready(r);
   shade.cast(block(0, 50, 0));
-  assert.equal(drawnBy(r, () => { shade.update(eye, 'low'); shade.ship(block(0, 1, 0), eye, new THREE.Quaternion()); shade.lines(new Float32Array([0, 0, 0, 1, 1, 1, 3]), 1); }), 0);
+  assert.equal(drawnBy(r, () => { shade.update(eye, 'low'); shade.ship(block(0, 1, 0), eye, new THREE.Quaternion()); shade.lines(new Float32Array([0, 0, 0, 1, 1, 1, 3, 1]), 1); }), 0);
   assert.deepEqual([shade.uniforms.uTops.value, shade.uniforms.uShadeOn.value, shade.uniforms.uLinesIn.value.w], [null, 0, 0]);
 });
 
@@ -123,9 +123,9 @@ test('a material wears the shade once it is lit and fogged by distance, and one 
 });
 
 /** A shade that notes what is cast and taken away, and the lines laid. */
-const noted = () => { const it = { gone: [], cast: (o) => { it.now.push(o); return () => { it.gone.push(o); it.now.splice(it.now.indexOf(o), 1); }; }, now: [], lines(of, n) { it.laid = Array.from({ length: n }, (_, k) => [...of.slice(k * 7, k * 7 + 7)]); }, ship() {} }; return it; };
+const noted = () => { const it = { gone: [], cast: (o) => { it.now.push(o); return () => { it.gone.push(o); it.now.splice(it.now.indexOf(o), 1); }; }, now: [], lines(of, n) { it.laid = Array.from({ length: n }, (_, k) => [...of.slice(k * LINE, (k + 1) * LINE)]); }, ship() {} }; return it; };
 const stood = (x, more = {}) => ({ role: 'flak', ai: {}, grounded: true, alive: true, hidden: false, plan: { radius: 10 }, flight: { position: new THREE.Vector3(x, 5, 0), quaternion: new THREE.Quaternion() }, mesh: block(x, 5, 0), ...more });
-const casters = (enemies, { walker = null, standing = [], shade = noted() } = {}) => ({ shade, sync: createShadowCasters({ enemies, player: stood(90), walker }, shade, (e) => e.mesh, standing).sync });
+const casters = (enemies, { walker = null, standing = [], shade = noted(), convoy = null, biome = 'rocky' } = {}) => ({ shade, sync: createShadowCasters({ enemies, player: stood(90), walker, convoy, terrain: { plan: { biome } } }, shade, (e) => e.mesh, standing).sync });
 
 /** How light `c` looks. */
 const bright = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -185,6 +185,15 @@ test('a vehicle under its shelter has no shadow, and has one again when it is ou
   assert.equal(shade.now.length + shade.laid.length, 1);
 });
 
+test("on ice a convoy's shadow is light, standing too, and a gun's as dark as anywhere", () => {
+  const truck = stood(0), gun = stood(60), on = (biome) => { const it = casters([truck, gun], { convoy: { ships: [truck], gun: null }, biome }); it.sync('high'); return it.shade; };
+  assert.deepEqual(on('rocky').now, [truck.mesh, gun.mesh]);
+  const { now, laid } = on('ice');
+  assert.deepEqual(now, [gun.mesh]);
+  assert.equal(laid.length, 1);
+  assert.ok(laid[0][LINE - 1] > 0.2 && laid[0][LINE - 1] < 0.6);
+});
+
 test('a pop-up gun has a shadow only while it stands', () => {
   const gun = stood(0, { role: 'popup', ai: { up: 0 } }), { shade, sync } = casters([gun]);
   sync('high');
@@ -201,12 +210,12 @@ const leg = (x, z) => ({ hip: [x, 60, z], knee: [x * 2, 90, z], foot: [x * 3, 0,
 const WALKER = { plan: { girth: 40 }, gait: { pos: [0, 60, 0], legs: [leg(20, -50), leg(-20, -50), leg(20, 50), leg(-20, 50)] } };
 
 test("a great walker's shadow is its body between its hips and two lines a leg", () => {
-  const lines = new Float32Array(24 * 7);
+  const lines = new Float32Array(24 * LINE);
   assert.equal(walkerLines(WALKER, lines), 9);
   assert.deepEqual([...lines.slice(0, 6)], [0, 60, -50, 0, 60, 50]);
-  assert.deepEqual([...lines.slice(7, 13)], [20, 60, -50, 40, 90, -50]);
-  assert.deepEqual([...lines.slice(14, 20)], [40, 90, -50, 60, 0, -50]);
-  assert.ok(lines[6] > 20 && lines[13] < 10 && lines[20] === lines[13]);
+  assert.deepEqual([...lines.slice(LINE, LINE + 6)], [20, 60, -50, 40, 90, -50]);
+  assert.deepEqual([...lines.slice(2 * LINE, 2 * LINE + 6)], [40, 90, -50, 60, 0, -50]);
+  assert.ok(lines[6] > 20 && lines[LINE + 6] < 10 && lines[2 * LINE + 6] === lines[LINE + 6]);
 });
 
 test("its parts are no vehicles, and one that drives far off does not spread the lines' picture thin", () => {
@@ -222,7 +231,7 @@ test("the lines' picture holds all of them, and moves by whole pixels", () => {
   const shade = createGroundShade(LAND, SUN), r = recorder();
   shade.ready(r);
   shade.update(new THREE.Vector3(), 'high');
-  const at = (x) => { shade.lines(new Float32Array([x, 60, 0, x + 80, 60, 30, 20]), 1); return shade.uniforms.uLinesIn.value.clone(); }, a = at(0), b = at(7.3), px = (2 * a.z) / 256;
+  const at = (x) => { shade.lines(new Float32Array([x, 60, 0, x + 80, 60, 30, 20, 1]), 1); return shade.uniforms.uLinesIn.value.clone(); }, a = at(0), b = at(7.3), px = (2 * a.z) / 256;
   assert.equal(a.z, b.z);
   for (const k of ['x', 'y']) assert.ok(Math.abs((b[k] - a[k]) / px - Math.round((b[k] - a[k]) / px)) < 1e-6);
   assert.ok(a.z >= 40 && a.z <= 160);
