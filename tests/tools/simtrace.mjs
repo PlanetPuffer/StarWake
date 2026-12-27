@@ -138,7 +138,7 @@ add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky
 for (const environment of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
   add(`sector ${environment}`, (k, seed) => k.world.createSim({ seed, environment, sector: { number: 12, boss: null, hull: null, score: 0, slot: 0 } }));
 }
-for (const boss of ['carrier', 'dreadnought', 'devilfish', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']) {
+for (const boss of ['carrier', 'dreadnought', 'devilfish', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism', 'organ']) {
   add(`boss ${boss}`, (k, seed) => k.bench.bossFight(boss, { seed }));
 }
 // The prism taken to where it parts, which no 40 s fight comes to: three ships that lock again and part again (give it

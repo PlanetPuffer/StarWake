@@ -800,6 +800,41 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 - **Sites:** `sitefight`, 144 flights a sector, at 4 a bolt: sector 5 cleared in 301 then 297 s with 687 then 686 taken; sector 8 in 340 then 341 s
   with 1,048 then 1,042.
 
+## Built: more over the gas giant, and its guards
+
+The owner, on its film: a few more things floating, and the Organ's Forks and Anvils as a defence there too.
+
+- **What floats** (`src/gen/gasfloats.js`; drawn in `src/gen/shipkit/gasfloats.js`, in the works' paint; 10 to 16 a planet): up to five way buoys, three
+  sounding balloons, four gas barges in a line, two flare towers, one loading station, one spent works. The barges go round by a works, the station
+  and another works at 13 a second at most, and stop ten seconds at each; about one planet in a hundred has no room for their way, and none.
+- **What each is for:** buoys mark the lanes, balloons listen to the weather, barges carry the gas the works draw, towers burn off what is over,
+  the spent works is cover. All are solid (`sim.solidHulls`), so shots stop on them and ships steer round. None stands by a works or in more than 2% of the lines to a target.
+- **Shot down** (`sim/gasfloats.js`): buoy 40 hull and 50 points, balloon 25 and 75, barge 90 and 100, its blast 45 within 55. They are structures, so every
+  weapon of yours finds them, and a Lance hurts whichever it stops on; nobody else's fire does them harm. They fall burning into the cloud in under nine seconds, solid no more.
+- **Lightning** strikes clear of the great ones that stand. Nothing arrives in one, and no gate opens in one or on the barges' way.
+- **The guards** (`src/sim/worksguard.js`): a rack of a Fork, an Anvil and a Fork under every works' stern. Every other group of fliers is two guards off
+  the rack nearest you, while any hang (one by one they were a fifth less to fight than the fliers they stood for). The first works hit lets go all of
+  its own at once, or as fast as the field has room, in place of one later group. But for those, no Anvil comes while two fly. In a sky with no room for two, another group goes before them. None come
+  once the last target is down.
+- **An Anvil** stands about 205 out from its works toward whoever it is on, and moves to its next standing works when its own has no target left. **A Fork** flies rounds from
+  works to works, up to 24 seconds, till somebody comes within 420 or a works is hit; then it attacks as in the Organ's bay.
+- **Whom they go for:** whoever hurt their works or a guard of it in the last 6 seconds, you or a squadmate; else as a strafer chooses.
+- **The Organ's own** are as they were: `simtrace organ`, three fights of 150 seconds, the same to the last bit; so are the seven other planets.
+- **Field guide:** Guards is a new kind of its own (Fork, Anvil); the three that fall are under Ground.
+- **Cost:** `gpuframe`, best of 14, High: 8.3 to 8.4 ms, 8.0 to 8.2 and 8.4 to 8.6, before and after, from high, low and in the billows; in a fight 8.5 to 8.6.
+- **Difficulty**, scripted hands (`surfacefight --biomes gas`), 192 flights a side and hand, the same seeds, before and after. The size and timing of the
+  groups were chosen on other seeds, out of five ways tried:
+
+| Sectors 5 / 8 / 12 | Average hands | Good hands |
+|---|---|---|
+| Time, median, before | 67 / 86 / 94 s | 47 / 59 / 68 s |
+| after | 67 / 90 / 103 s | 49 / 57 / 70 s |
+| Damage taken, mean, before | 211 / 284 / 342 | 122 / 147 / 199 |
+| after | 180 / 272 / 295 | 134 / 144 / 171 |
+
+  Over all sectors average hands take 3% longer (standard error 3) and 11% less damage (6), good hands 4% longer (3) and 4% less damage (6): a little lighter, if
+  anything. The other planets took 100 / 130 / 118 s and 66 / 92 / 85 s at step 14. The hands never shoot at what floats, and never take cover.
+
 ## Built: step 11, the diving warship
 
 `src/gen/diverplan.js` is its shape as numbers, `src/gen/diverloop.js` which ocean has one and the loop it sails, `src/sim/diverfight.js` its round (what wakes it, its parts, its

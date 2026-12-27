@@ -136,7 +136,7 @@ test('mid-run the tab counts the run so far with the banked record, which it is 
 test('the page rail: a button per page, grouped by who they are to you, the one shown pressed, each controlling the page and saying how much of it is met', () => {
   const { root, pageTab, page } = openDock();
   const tabs = root.querySelectorAll('.enc-page-tab');
-  assert.deepEqual(tabs.map((b) => b.dataset.page), ['compact', 'hegemony', 'rogue', 'bloom', 'compact-pilots', 'hegemony-pilots', 'satellites', 'ground', 'bosses', 'capital-ships', 'cruisers']);
+  assert.deepEqual(tabs.map((b) => b.dataset.page), ['compact', 'hegemony', 'rogue', 'bloom', 'compact-pilots', 'hegemony-pilots', 'satellites', 'ground', 'guards', 'bosses', 'capital-ships', 'cruisers']);
   assert.deepEqual(root.querySelectorAll('.enc-group').map((h) => h.textContent), ['You fight', 'Pilots', 'Big game'], 'unaligned: no side of yours');
   assert.ok(tabs.every((b) => b.tagName === 'BUTTON' && b.getAttribute('aria-controls') === root.querySelector('.enc-page').id));
   assert.equal(root.querySelector('.enc-rail').getAttribute('aria-label'), 'Encounter pages');

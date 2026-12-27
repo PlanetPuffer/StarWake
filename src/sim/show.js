@@ -11,6 +11,7 @@ import { designLooks } from './encountervariants.js';
 import { BOSS_PHASES } from './boss.js';
 import { planKit } from './kits.js';
 import { ROW_GAP, STRUCTURES } from '../gen/sites.js';
+import { GAS } from '../gen/terrain.js';
 import { SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { OPENING, showControls } from './showpilot.js';
@@ -129,7 +130,7 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   const side = pilot ? pilot.side : CRUISER_PLANS[id]?.side ?? variant.side;
   const sim = createSim({
     seed: pilot ? hashSeed('encounter show', 'pilot', pilot.id) : hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: side && ship.side === side ? { ...ship, side: null } : ship,
-    ...(onGround ? { surface: { biome: id === 'divercore' ? 'ocean' : GROUND, ...(id === 'walkercore' || id === 'divercore' ? { walker: variant.design } : {}) } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
+    ...(onGround ? { surface: { biome: id === 'divercore' ? 'ocean' : STRUCTURES[id]?.afloat ? GAS : GROUND, ...(id === 'walkercore' || id === 'divercore' ? { walker: variant.design } : {}) } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
   });
   let bossFloor = null;
   const mini = sim.walker ?? sim.diver;
@@ -139,7 +140,8 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   } else if (onGround) {
     const level = sim.terrain.surfaceAt(0, 0);
     sim.player.flight.position.set(0, level + RUN_IN[0], RUN_IN[1]);
-    if (Object.hasOwn(STRUCTURES, id)) {
+    if (STRUCTURES[id]?.afloat) sim.placeFloat(id, 0, 0);
+    else if (Object.hasOwn(STRUCTURES, id)) {
       // What goes up stands in a row, to go up in its chain, placed from its middle out so its site opens on the
       // levelled centre.
       const n = STRUCTURES[id].blast ? ROW : 1;

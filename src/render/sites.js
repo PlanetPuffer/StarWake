@@ -193,7 +193,8 @@ export function createSites(sim, root, shade = null) {
   return {
     standing: meshes,
     remove(id) {
-      stale.add(sim.structures[id].site);
+      const { site } = sim.structures[id];
+      if (site !== null) stale.add(site); // (what floats is drawn by gasgiant/floats.js)
     },
     sync(time = 0) {
       lights.uLamp.value = (NEST_LAMP + NEST_BREATH * Math.sin(time * 2)) / LAMP_UNIT;

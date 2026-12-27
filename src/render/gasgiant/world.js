@@ -103,7 +103,7 @@ export function createGasWorld(sim, root, scene, gfx) {
   });
   root.add(sea.object);
   const forget = gfx.bake(sea.bake);
-  const works = createGasWorks(plan.seed, mean, { sea, lit: new THREE.Color(cream).multiplyScalar(0.95), dark: new THREE.Color(umber).multiplyScalar(1.1), wind: new THREE.Vector2(Math.cos(plan.wind), Math.sin(plan.wind)) });
+  const works = createGasWorks(plan.seed, mean, sim, { sea, lit: new THREE.Color(cream).multiplyScalar(0.95), dark: new THREE.Color(umber).multiplyScalar(1.1), wind: new THREE.Vector2(Math.cos(plan.wind), Math.sin(plan.wind)) });
   root.add(works.object);
   const storms = createStorms(plan.seed), ahead = new THREE.Vector3();
   const lightning = sim.hazards ? createLightning(sim.hazards, mean) : null; // none over a bare one
