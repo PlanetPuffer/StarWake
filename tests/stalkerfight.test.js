@@ -247,13 +247,13 @@ test('a stalker takes a way in that nobody of theirs is on, when there is one', 
 });
 
 test('burnt out, it fires no more: no shot after its own end', () => {
-  for (let k = 0; k < 40; k++) {
-    const { sim, ship, walker } = field({ seed: k + 1 });
-    run(sim, 14 + k * 0.05);
-    walker.off.add(0).add(1);
-    ship.dmg.hull = ship.dmg.hullMax * 0.08;
-    const said = run(sim, 6, { until: () => !ship.alive }), end = said.findIndex((e) => e.type === 'explode' && e.id === ship.id);
-    assert.ok(end >= 0);
-    assert.ok(!said.slice(end).some((e) => e.type === 'shot' && e.id === ship.id), `run ${k}`);
-  }
+  const { sim, v, ship, walker } = field();
+  run(sim, 25);
+  walker.off.add(0).add(1);
+  run(sim, 20, { until: () => ship.ai.shots > 1, each: () => mend(sim) });
+  Object.assign(v, { wait: 0 });
+  ship.dmg.hull = 1e-3; // its last step, with its gun laid on the wall and loaded
+  const said = run(sim, DT), end = said.findIndex((e) => e.type === 'explode' && e.id === ship.id);
+  assert.ok(end >= 0 && !ship.alive);
+  assert.ok(!said.some((e) => e.type === 'shot' && e.id === ship.id));
 });
