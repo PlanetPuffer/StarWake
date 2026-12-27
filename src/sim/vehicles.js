@@ -58,7 +58,7 @@ const GATHERS = 1.1;       // s: a tank's coils light over the last of its reloa
 
 // ---------- the lanes, laid out once ----------
 
-const RAM = 10.5, SWINGS = 24; // units: a tank's ram ahead of its middle, and how far off the wall a siege gun has room to turn round
+const RAM = 10.5, SWINGS = 29; // units: a tank's ram ahead of its middle, and how far off the wall a siege gun has room to turn round
 const BREACH_UP = 4; // units up a wall a tank shoots it where its way goes through
 const STEP = 6, HALF = 7, LEGS_OUT = [9.6, 9.1, 8.7, 8.2, 7.7], NARROW = 5, WALL_NEAR = 24, LEAN = 0.6; // units between a lane's points, a vehicle's half width with room to spare, and a stalker's across its feet; its most off the middle by the wall; how fast a lane may leave the middle
 const TAKEN = [...SPOTS.map(({ x, z, r }) => [x, z, r]), ...LOTS.map(({ x, z }) => [x, z, 27]), ...FILL.map(({ x, z }) => [x, z, 15])];
