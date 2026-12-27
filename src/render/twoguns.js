@@ -127,7 +127,7 @@ export function createTwoGunsView(sim, scene, effects, drawnAt) {
     tow(dt) {
       const { player } = sim;
       sim.twoGuns.towed = true;
-      sim.twoGuns.step(dt, NO_HANDS, player.primary.shot);
+      if (dt > 0) sim.twoGuns.step(dt, NO_HANDS, player.primary.shot); // (the first frame after a pause has no time in it)
       view.update(1, dt, opacity);
       stood.copy(player.flight.position);
       follow();

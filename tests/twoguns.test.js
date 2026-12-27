@@ -286,7 +286,7 @@ test('drawn, they go where your ship is drawn: dropping in behind its place, hid
   ship.visible = true;
   for (let i = 1; i <= 90; i++) {
     ship.position.copy(f.position).add(new Vector3(0, 0, -5 * i).applyQuaternion(f.quaternion));
-    view.tow(DT);
+    view.tow(i === 20 ? 0 : DT); // (a frame with no time in it: the first after a pause)
     if (i % 2) view.draw(camera);
   }
   assert.equal(sim.twoGuns.joined, 1);
