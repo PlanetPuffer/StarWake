@@ -59,10 +59,10 @@ test('the ripple is laid along the level turn you fly, never more steeply up as 
   assert.equal(laid.y, 0);
 });
 
-test('the drill, before one who flies right at it, never turns its tail to them; and so near that its lanes leave no way between them it holds its fire', () => {
+test('the drill, before one who flies right at it, never turns its tail to them; and so near that its lanes leave no way between them it is over', () => {
   for (const at of [new Vector3(0, 0, -700), new Vector3(500, 40, -500), new Vector3(-500, -40, 500)]) {
     const kit = ray({ at }), { player, projectiles } = kit.sim, to = new Vector3();
-    let near = 0, fired = 0, late = 0, faced = 1, most = 0;
+    let near = Infinity, fired = 0, faced = 1, most = 0;
     attacked(kit, 'drill', { throttle: 1, hands: (boss) => ({ aimDir: boss.flight.position.clone().sub(player.flight.position).normalize(), boost: true }), watch({ boss, act }) {
       if (act.mode !== 'do' || boss.ai.act !== act) return;
       const off = to.copy(player.flight.position).sub(boss.flight.position).length();
@@ -70,12 +70,12 @@ test('the drill, before one who flies right at it, never turns its tail to them;
       projectiles.forEachActive((b) => { if (b.kind === 'quill') newest = Math.max(newest, b.life); });
       most = Math.max(most, newest);
       if (off >= RAY.drill.passes) faced = Math.min(faced, forwardOf(boss.flight.quaternion, new Vector3()).dot(to) / off);
-      if (off < RAY.drill.passes - 10) near++;
-      if (newest > most - 1.5 * DT) { if (off < RAY.drill.passes - 10) late++; else fired++; }
+      near = Math.min(near, off);
+      if (newest > most - 1.5 * DT) fired++;
     } });
     assert.ok(faced > 0.4, `its nose ${faced.toFixed(2)} toward them at the least`);
-    assert.ok(fired > 5 && near > 5, `it fired in ${fired} steps from farther off, and was nearer for ${near}`);
-    assert.equal(late, 0, `it fired in ${late} of those`);
+    assert.ok(fired > 5 && near > RAY.drill.passes - 10 && near < RAY.drill.passes + 60, `it fired in ${fired} steps, down to ${near.toFixed(0)} off`);
+    assert.notEqual(kit.boss.ai.act?.what, 'drill');
   }
 });
 

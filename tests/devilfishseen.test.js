@@ -14,8 +14,8 @@ const SHAPES = Object.keys(RAY).filter((what) => RAY[what].holds);
 /** The share of `attacks` whose sign, and it with it, is on the screen within half a second of its beginning. */
 const begins = (attacks) => attacks.filter((a) => a.tell.slice(0, 10).some((s) => s.body >= READS.body && s.sign >= READS.sign)).length / attacks.length;
 
-/** All its attacks at you in some fights, held in each stage (more of them in the last, where its shears come but now and then). */
-const flown = [1, 2, 3].flatMap((stage) => ['average', 'good'].flatMap((hands) => [1, 2, 3, 4, 5, 6, ...(stage === 3 ? [7, 8, 9, 10, 11, 12] : [])].flatMap((seed) => {
+/** All its attacks at you in some fights, held in each stage (more of them in the last, where its shears come but now and then; enough that a share near its limit is not one seed's luck). */
+const flown = [1, 2, 3].flatMap((stage) => ['average', 'good'].flatMap((hands) => Array.from({ length: stage === 3 ? 20 : 12 }, (_, i) => i + 1).flatMap((seed) => {
   const eye = seenBy();
   flyBoss({ boss: 'devilfish', number: 10, wing: 0, mates: 0, tier: 'regular', hands, seed, roster: seed, seconds: 75, level: 5, watch(sim) {
     const b = sim.boss;

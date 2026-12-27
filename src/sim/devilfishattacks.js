@@ -17,22 +17,22 @@ const HORN_MUZZLE = Object.freeze([2.42, 0.04, -16.6]);
  * nearly ahead of it its mark must be (radians); `least`: …once it has tried for a while; `room`: how much farther out it goes, to come about in; `holds`: it is a shape, for which it slips by its mark, its face to them, about so far off; `again`: seconds into it at which their mark is taken afresh, for the next of its volleys; `follows`: …and its aim goes after them all the while, so fast (units a second); `trails`: it flies on for its next this long before its last shots are out; `body`: it is its own body that hits you; and what it does.
  */
 export const RAY = Object.freeze({
-  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.8, again: [1.5], follows: 40, level: true, up: true, near: 380, far: 760, face: 0.6, holds: 420, trails: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 480, reach: 900, damage: 11, second: 1.6 },
-  drill: { stage: 1, tell: 1.3, does: 2.4, fix: 0.6, up: false, near: 680, least: 640, far: 1250, room: 200, face: 0.45, ends: 330, passes: 280, every: 0.05, guns: 3, apart: 30, speed: 430, reach: 1300, damage: 15, radius: 5, spin: 120 * DEG, aside: 60, drift: 60 },
-  horns: { body: true, stage: 1, tell: 1.3, does: 0.8, fix: 0.35, up: true, near: 460, far: 640, room: 40, face: 0.55, shuts: 0.3, half: 120, thick: 20, ahead: 180, stands: 125, joins: 0.08, burns: 0.7, damage: 76, shove: 60, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
+  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.8, again: [1.5], follows: 40, level: true, up: true, near: 420, far: 760, face: 0.6, holds: 460, trails: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 480, reach: 900, damage: 11, second: 1.6 },
+  drill: { stage: 1, tell: 1.3, does: 2.4, fix: 0.6, up: false, near: 680, least: 640, far: 1250, room: 200, face: 0.45, ends: 420, passes: 280, every: 0.05, guns: 3, apart: 30, speed: 430, reach: 1300, damage: 15, radius: 5, spin: 120 * DEG, aside: 60, drift: 60 },
+  horns: { body: true, stage: 1, tell: 1.3, does: 0.8, fix: 0.35, up: true, near: 430, far: 600, room: 40, face: 0.55, shuts: 0.3, half: 120, thick: 20, ahead: 180, stands: 125, joins: 0.08, burns: 0.7, damage: 76, shove: 60, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
   lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 70, sweep: 15 * DEG, sweeps: 0.8 },
   whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.9, follows: 60, straight: true, up: true, near: 380, far: 760, face: 0.6, holds: 420, trails: 1.2, every: 0.03, beat: 5, bend: 70, high: 5, speed: 440, reach: 1000, damage: 15 },
-  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.65, again: [0.6, 1.6], follows: 45, straight: true, up: true, near: 380, far: 800, face: 0.6, holds: 420, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, passes: 240, speed: 500, reach: 900, damage: 15 },
+  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.65, again: [0.6, 1.6], follows: 45, straight: true, up: true, near: 420, far: 800, face: 0.6, holds: 460, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, passes: 240, speed: 500, reach: 900, damage: 15 },
   breach: { body: true, stage: 2, tell: 1.6, does: 2, rises: 1.6, under: 620, half: 120, bare: 70, thick: 17, damage: 85, weak: 60, shove: 80 },
-  noose: { stage: 2, tell: 1, does: 9, up: true, near: 380, far: 760, face: 0.6, holds: 420, radius: 230, flies: 300, pace: 620, high: 22, follows: 55, damage: 50, tight: 1.3, least: 1, thick: 3, clear: 10, dies: 0.35 },
-  shears: { stage: 2, tell: 1, does: 1.95, fix: 0.35, follows: 35, up: true, near: 440, far: 850, face: 0.6, holds: 500, wide: 35 * DEG, past: 8 * DEG, shuts: 1.6, width: 4.5, reach: 900, damage: 70 },
+  noose: { stage: 2, tell: 1, does: 9, up: true, near: 420, far: 760, face: 0.6, holds: 460, radius: 230, flies: 300, pace: 620, high: 22, follows: 55, damage: 50, tight: 1.3, least: 1, thick: 3, clear: 10, dies: 0.35 },
+  shears: { stage: 2, tell: 1, does: 1.7, fix: 0.35, follows: 35, up: true, near: 440, far: 850, face: 0.6, holds: 470, wide: 35 * DEG, past: 8 * DEG, shuts: 1.4, width: 4.5, reach: 900, damage: 70 },
   wrap: { body: true, stage: 2, tell: 2.6, does: 1.8, up: false, near: 560, least: 460, far: 1200, room: 40, face: 1.2, pace: 280, blind: 480, half: 200, prow: 30, inner: 90, over: 24, under: 32, mouth: 110, long: 130, damage: 130, opens: 3, passes: 1.2, takes: 1.5 },
 });
 /**
  * Its missiles, let go now and then whatever else it is at: `count` of them by its stage, one every `apart` seconds, from its wings by turns, `every` so many seconds (a range, by its stage) at whoever
  * is `near` to `far` off; and no more while `most` of its are flying. Like any other's they follow, are told by the usual warning, and are lost to flares, decoys and a shot.
  */
-export const SEEKERS = Object.freeze({ count: [2, 3, 4], every: [[18, 23], [17, 22], [16, 21]], first: 8, apart: 0.22, near: 220, far: 1000, most: 4, splay: 0.5, speed: 150, turnRate: 1.1, life: 8, damage: 6 });
+export const SEEKERS = Object.freeze({ count: [2, 3, 4], every: [[18, 23], [17, 22], [12, 16]], first: 8, apart: 0.22, near: 220, far: 1000, most: 4, splay: 0.5, speed: 150, turnRate: 1.1, life: 8, damage: 6 });
 /** The radius of what its guns fire. */
 const BOLT = 3;
 
@@ -109,7 +109,6 @@ const ATTACKS = {
   drill(ship, act, dt, io) {
     const spec = RAY.drill, { ghost } = act;
     if (Math.floor(act.t / spec.every) === Math.floor((act.t - dt) / spec.every)) return;
-    if (ship.flight.position.distanceTo(act.who.flight.position) < spec.passes) return; // upon them: so near, its two lanes leave no middle
     act.across ??= acrossTo(ship.flight.position, ghost.position, new Vector3()); // the way its middle drifts, whichever way it flies itself
     _right.copy(act.across).multiplyScalar(act.side * (spec.aside + spec.drift * act.t));
     const line = _up.copy(ghost.position).add(_right).sub(ship.flight.position).normalize();
