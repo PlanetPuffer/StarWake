@@ -4,14 +4,16 @@
 import { engage, f, inShip, point, run, sector, sim, slow, sw, tough, v } from '../kit.js';
 
 const STORY = { heard: 12, done: 3, rank: 6, opened: 0, openedIn: 0, waiting: [], relic: 'twoguns' };
-let foe = null;
+const SKY = 5; // a sector with a dark, cool sky, against which both read
+let foe = null, mid, along, side;
+const off = (a, up, o) => mid.clone().addScaledVector(along, a).add(v(0, up, 0)).addScaledVector(side, o), still = () => { f.position.copy(off(0, 40, 560)); f.velocity.set(0, 0, 0); f.throttle = 0; };
 const clear = () => { for (const e of sim.enemies) if (e !== foe) e.alive = false; };
 /** A place in your ship's own frame. */
 const by = (x, y, z) => v(x, y, z).applyQuaternion(f.quaternion).add(f.position);
 /** Your ship `id` in open space, the guns out, nobody about; `seconds` into it. */
 function out(id, seconds = 4, modules = []) {
   inShip(id, { modules });
-  sector(6, { sectorSeed: 4242, mix: { kind: 'solo', wing: 0 }, voyage: STORY });
+  sector(6, { sectorSeed: SKY, mix: { kind: 'solo', wing: 0 }, voyage: STORY });
   sw.input.fire = sw.input.boost = false;
   slow(1);
   foe = sim.enemies.find((e) => !e.mount);
@@ -21,6 +23,7 @@ function out(id, seconds = 4, modules = []) {
 }
 /** The one enemy there is, `far` ahead of you and still; or too far off to matter. */
 function hold(far, right = 8, up = 6) { Object.assign(foe, { alive: true, arrive: null, stun: 99 }); foe.flight.velocity.set(0, 0, 0); foe.flight.position.copy(by(right, up, -far)); }
+const up = () => v(0, 1, 0).applyQuaternion(f.quaternion);
 const away = () => hold(4000);
 /** Asks the ship to stand turned from where it is by `yaw`, `pitch` and `roll` radians. */
 const stick = (yaw, pitch = 0, roll = 0) => { const q = f.quaternion.clone(), t = q.clone(); for (const [axis, a] of [[v(0, 1, 0), yaw], [v(1, 0, 0), pitch], [v(0, 0, 1), roll]]) q.multiply(t.setFromAxisAngle(axis, a)); sw.aim.reset(q); };
@@ -28,18 +31,23 @@ const drone = () => { const m = sim.player.modules.find((o) => o.id === 'drone')
 
 export const SCENES = {
   parting: {
-    words: 'Hold the peace, and each warship gives you a gun', seconds: 4.5,
+    words: 'Hold the peace between two warships, and each gives you a gun', seconds: 5,
     set: () => {
       inShip('wayfarer');
       sector(6, { sectorSeed: 4421, boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'standoff', wing: 0 } });
+      const [m, b] = sim.capitals.map((c) => c.flight.position);
+      mid = m.clone().add(b).multiplyScalar(0.5);
+      along = b.clone().sub(m).setY(0).normalize();
+      side = along.clone().cross(v(0, 1, 0));
+      if (side.dot(f.position.clone().sub(mid)) < 0) side.negate();
       sim.mission.next = 99;
-      run(4);
+      still();
+      run(8);
       sim.mission.elapsed = 149.9;
-      run(9);
+      run(10);
     },
-    fly: () => { f.velocity.set(0, 0, 0); f.throttle = 0; for (const e of sim.enemies) if (e.attacker) e.alive = false; },
-    eye: (u) => { const [m, b] = sim.capitals.map((c) => c.flight.position); const mid = m.clone().add(b).multiplyScalar(0.5); return mid.add(v(500 - 60 * u, 190, 1150)); },
-    at: () => { const [m, b] = sim.capitals.map((c) => c.flight.position); return m.clone().add(b).multiplyScalar(0.5); }, fov: 56, rigid: true,
+    fly: () => { still(); for (let i = 0; i < 4; i++) sw.advance(1 / 60); },
+    eye: (u) => off(-60 + 60 * u, 190 + 130 * u, 1050 + 330 * u), at: () => mid, fov: 60, rigid: true,
   },
   joined: {
     words: 'They ride joined over your tail to land and to jump, and come out as you fly', seconds: 4.5,
@@ -49,17 +57,17 @@ export const SCENES = {
   lean: {
     words: 'Lean, and they follow late and swing', seconds: 4.5, set: () => out('gunship'),
     fly: (u) => { clear(); away(); f.throttle = 0.5; const t = u * 4.5; stick(0, 0, t > 0.5 && t < 1.2 ? 1.3 : t > 2.2 && t < 3.3 ? -1.4 : 0); },
-    eye: () => by(0, 2.6, 11), at: () => by(0, 0, -6), fov: 48, rigid: true,
+    eye: () => by(0, 3, 13), at: () => by(0, 0.2, 0), fov: 48, rigid: true,
   },
   turn: {
     words: 'Turn, and the outer one runs wide while the inner one tucks in', seconds: 5, set: () => out('gunship'),
     fly: (u) => { clear(); away(); f.throttle = 0.6; const t = u * 5; stick(t > 0.4 && t < 2 ? 0.9 : t > 2.5 && t < 4.4 ? -0.9 : 0); },
-    eye: () => by(0, 6.5, 9), at: () => by(0, 0, -1.5), fov: 50, rigid: true,
+    eye: () => by(0, 9, 11), at: () => by(0, 0, 0), fov: 46, rigid: true,
   },
   shot: {
     words: 'A shot: it kicks back, the split opens, light runs along it, and it settles', seconds: 5,
     set: () => { out('gunship'); hold(130); slow(0.45); }, fly: () => { clear(); hold(130, 0, 4); f.throttle = 0; point(foe.flight.position); sw.input.fire = true; },
-    eye: (u) => by(-1.2 - 0.6 * u, 1.9, 5.2), at: () => by(-3.7, -0.1, -1.2), fov: 44, rigid: true,
+    eye: (u) => by(-1.9 - 0.9 * u, 1.7, 5.4), at: () => by(-3.9, -0.5, -0.6), up, fov: 46, rigid: true,
   },
   blast: {
     words: 'They fire where you aim. Both on one enemy: the blast', seconds: 6, seat: true, top: 150,
@@ -87,7 +95,7 @@ export const SCENES = {
   starwake: {
     words: 'The Starwake, the widest, its drone out too', seconds: 5, set: () => out('starwake', 4, ['drone']),
     fly: (u) => { clear(); away(); drone(); f.throttle = 0.6; stick(u > 0.45 && u < 0.85 ? 0.8 : 0, 0, u > 0.1 && u < 0.3 ? 1 : 0); },
-    eye: () => by(6, 9, 21), at: () => by(0, 0, -1), fov: 50, rigid: true,
+    eye: () => by(7, 11, 27), at: () => by(0, 0, 0), up, fov: 46, rigid: true,
   },
 };
 export const FILM = Object.keys(SCENES);

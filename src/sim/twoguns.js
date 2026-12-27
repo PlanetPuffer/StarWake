@@ -46,7 +46,8 @@ const FAR = [0.5, 1.2, 1];         // …and the most that takes it off its plac
 const WIDE = 0.42, TUCK = 0.26;    // a turn throws the outer gun this far out for each radian a second, and tucks the inner in so far…
 const WIDE_MOST = 0.8, TUCK_MOST = 0.28; // …and no more
 const BANK = 0.2, LEAN = 0.16;     // it banks into a turn, and follows a lean late
-const SIDEWAYS = 1.05, INWARD = 0.34, UPWARD = 0.55; // how far its barrel may turn from straight ahead: out, in over your bow, and up or down
+const SIDEWAYS = 1.05, INWARD = 0.34, UPWARD = 0.55; // how far its barrel may turn from straight ahead: out, in over your bow, and up or down…
+const LEADS = 0.15;                // …and only so far out with nobody to look at, following your stick into a turn
 const STEADY = 0.12;               // it fires only with its barrel this near its aim
 // A shot.
 const KICK = 5.2, FLIP = 1.6;      // how hard it is thrown back, and its muzzle up
@@ -140,10 +141,9 @@ export function createTwoGuns(sim, berth, io) {
       if (fought > over && sim.time - fought > QUIET) over = sim.time;
       const rolls = sim.time - over < FLOURISH ? (sim.time - over) / FLOURISH : 1;
 
-      // What they aim at: your target, led, while it is in reach; else where your own guns point.
+      // What they aim at: your target, led, while it is in reach; else where your own guns point (and with those at rest, where you steer).
       const t = player.target, held = t?.alive && io.fair(t) && !player.cloaked && t.flight.position.distanceTo(f.position) - t.radius <= Math.min(TWO_GUNS.reach, shot.speed * shot.life);
-      _aim.copy(controls.aimDir);
-      if (_aim.lengthSq() < 1e-9) _aim.set(0, 0, -1).applyQuaternion(f.quaternion);
+      _aim.set(0, 0, -1).applyQuaternion(f.quaternion);
 
       cool = Math.max(0, cool - dt);
       let away = null;
@@ -173,10 +173,10 @@ export function createTwoGuns(sim, berth, io) {
           const glance = g.looks && sim.time < g.until && g.looks.alive && !fires;
           if (glance) _dir.copy(g.looks.flight.position).sub(g.pos);
           else if (held && io.lead(_v, t, shot.speed, _to)) _dir.copy(_to).sub(_v);
-          else _dir.copy(_aim).multiplyScalar(io.apart).add(f.position).sub(_v);
+          else _dir.copy(fires || controls.aimDir.lengthSq() < 1e-9 ? _aim : controls.aimDir).multiplyScalar(io.apart).add(f.position).sub(_v);
           _to.copy(_dir).applyQuaternion(_q.copy(f.quaternion).invert());
           const wantYaw = Math.atan2(-_to.x, -_to.z), wantPitch = Math.atan2(_to.y, Math.hypot(_to.x, _to.z));
-          yaw = s * Math.min(INWARD, Math.max(-SIDEWAYS, s * wantYaw)); // (to the left is over your bow for the right one)
+          yaw = s * Math.min(INWARD, Math.max(glance || held ? -SIDEWAYS : -LEADS, s * wantYaw)); // (to the left is over your bow for the right one)
           pitch = clamp(wantPitch, UPWARD);
           sure = !glance && Math.abs(yaw - wantYaw) < 1e-6 && Math.abs(pitch - wantPitch) < 1e-6;
           yaw = (yaw - turn * 0.1) * free * (1 - 0.8 * shed);

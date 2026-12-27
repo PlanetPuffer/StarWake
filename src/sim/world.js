@@ -1893,7 +1893,7 @@ export function createSim({
   if (sector?.twoGuns) sim.twoGuns = createTwoGuns(sim, berthOf(player.plan), {
     apart: CONVERGE_RANGE, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
     lead: (from, ship, speed, out) => leadTarget(from, ship.flight.position, _rel.copy(ship.flight.velocity).sub(player.flight.velocity), speed, out),
-    fair: (ship) => !yoursToAnswer(sim, ship), foe: (e) => targetable(e) && !e.friendly && !yoursToAnswer(sim, e),
+    fair: (ship) => !yoursToAnswer(sim, ship), foe: (e) => targetable(e) && !arriving(e) && !e.friendly && !yoursToAnswer(sim, e),
     fire(i, from, dir, damage) {
       const shot = player.primary.shot;
       _w.copy(dir).multiplyScalar(shot.speed).add(player.flight.velocity);

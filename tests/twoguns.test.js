@@ -185,7 +185,7 @@ test('a boost: they fold, close in and stream behind; after it they come out aga
 
 test('left alone they have a life of their own: they drift, look themselves over, glance at a foe that comes near, and roll as a fight ends', () => {
   const idle = settled('wayfarer', () => ({}), 24, ([a, b]) => [a.y, b.y, a.side * a.yaw, b.side * b.yaw, a.charge, b.charge]);
-  for (const c of [0, 1]) { const y = idle.out.map((o) => o[c]); assert.ok(most(y) - least(y) > 0.15 && most(y) - least(y) < 0.8, 'it drifts'); }
+  for (const c of [0, 1]) { const y = idle.out.map((o) => o[c]); assert.ok(most(y) - least(y) > 0.15 && most(y) - least(y) < 0.8, `it drifts, ${(most(y) - least(y)).toFixed(2)} up and down`); }
   for (const c of [2, 3]) assert.ok(least(idle.out.map((o) => o[c])) < -0.25, 'it looks aside');
   for (const c of [4, 5]) assert.ok(most(idle.out.map((o) => o[c])) > 0.5, 'its breech opens');
   // A dart 90 off the right wing.
@@ -235,8 +235,9 @@ test('the same swing whatever the frame rate, and one step makes no garbage wort
 });
 
 test('where you aim: with a target in reach both shots meet it, and the two hits set off one blast in four seconds; cloaked they hold fire', () => {
-  const sim = flown('wayfarer'), foe = sim.enemies[0];
+  const sim = flown('wayfarer');
   fly(sim, 3, () => ({}));
+  const foe = sim.enemies[0];
   const events = [], hold = () => { foe.alive = true; foe.arrive = null; foe.dmg.hull = foe.dmg.hullMax; foe.flight.velocity.set(0, 0, 0); foe.flight.position.set(4, 2, -120).applyQuaternion(sim.player.flight.quaternion).add(sim.player.flight.position); for (const e of sim.enemies) if (e !== foe) e.alive = false; return { keep: true, fire: true, throttle: 0 }; };
   events.push(...fly(sim, 9, hold));
   const blasts = events.filter((e) => e.type === 'twinBlast');
