@@ -26,7 +26,7 @@ const PARTS = [createHerds, createFlocks, createTrails], SEA = [createShore, cre
 /**
  * The life of `sim`'s planet under `root`. `ground`: the materials its ground, what grows on it and its buildings wear, before their first use;
  * `sun`: its sunlight, read each frame as it stands (the hour may move it), `clouds`: { lit, shade }, the clouds' colours likewise; `stones`:
- * the loose stones drawn (litter.js), an InstancedMesh, or null; `props`: what is strewn on it (gen/props.js), or null; `cut`: the road's cutting (convoy.js), or null; `water`: its water (water.js), or null.
+ * the loose stones drawn (litter.js), an InstancedMesh, or null; `props`: what is strewn on it (gen/props.js), or null; `cut`: the road's cutting (convoy.js), or null; `water`: its water (water.js), or null (an ocean always has it).
  */
 export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props, cut, water = null }) {
   const { terrain, seed } = sim, { biome } = terrain.plan, found = [];

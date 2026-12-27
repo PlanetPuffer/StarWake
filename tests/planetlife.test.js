@@ -16,6 +16,7 @@ import { GROUND_LIFE, groundLife } from '../src/render/planetlife/groundlife.js'
 import { HERDS } from '../src/render/planetlife/herds.js';
 import { createPlanetLife } from '../src/render/planetlife/index.js';
 import { REST, surveyLand } from '../src/render/planetlife/land.js';
+import { createWater } from '../src/render/water.js';
 import { inRun } from './simkit.js';
 
 const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), GRAZED = Object.keys(HERDS);
@@ -23,9 +24,9 @@ const landed = (biome, seed) => createSim({ seed, environment: 'belt', surface: 
 
 /** The life over `sim`, flown round by `fly(x, y, z, vx, vz, seconds)`. */
 function alive(sim, { cut = null, stones = null, props = null, ground = [], quality = 'high', at = [0, 0], strength = 1.7 } = {}) {
-  const root = new THREE.Group(), sun = new THREE.DirectionalLight(0xffffff, strength);
+  const root = new THREE.Group(), sun = new THREE.DirectionalLight(0xffffff, strength), white = new THREE.Color(1, 1, 1), water = sim.terrain.plan.biome === 'ocean' ? createWater({ horizon: white, sunDir: sun.position, sunColor: white }) : null;
   sun.position.set(600, 600, 200);
-  const life = createPlanetLife(sim, root, { ground, sun, clouds: { lit: new THREE.Color(1, 1, 1), shade: new THREE.Color(0.5, 0.5, 0.5) }, stones, props, cut });
+  const life = createPlanetLife(sim, root, { ground, sun, clouds: { lit: new THREE.Color(1, 1, 1), shade: new THREE.Color(0.5, 0.5, 0.5) }, stones, props, cut, water });
   const ship = { position: new THREE.Vector3(), velocity: new THREE.Vector3() };
   let time = 0;
   const fly = (x, y, z, vx = 0, vz = 0, seconds = 1 / 60, dt = 1 / 60) => { ship.velocity.set(vx, 0, vz); for (let t = 0; t < seconds; t += dt) { ship.position.set(x + vx * t, y, z + vz * t); time += dt; life.update(time, ship, quality); } };
