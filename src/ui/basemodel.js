@@ -127,12 +127,12 @@ function roomLine(base) {
 /** How many ships are on duty, of the places there are for them. */
 const dutyLine = (base) => `${onDuty(base).length} of ${dutyPlaces(base)}`;
 
-/** What is in the store that `fits` (all, unless given), alike ones as one: `{ at, id, name }`, `at` the first of them. Alike: of a kind and level, whole or broken the same way, bought or given, and marked for the yard or not. */
+/** What is in the store that `fits` (all, unless given), alike ones as one: `{ at, id, name }`, `at` the first of them. Alike: of a kind and level, whole or broken the same way, bought or given, and what the yard is on alone. */
 function inStore(base, fits = () => true) {
-  const alike = new Map(), kinds = Object.keys(DEFENCES);
+  const alike = new Map(), kinds = Object.keys(DEFENCES), mends = yardWork(base)?.at;
   base.store.forEach((t, i) => {
     if (!fits(t)) return;
-    const at = `store${i}`, next = base.yard.next === at, key = [t.id, t.level, t.broken, t.free, next].join(), g = alike.get(key);
+    const at = `store${i}`, next = mends === at, key = [t.id, t.level, t.broken, t.free, next].join(), g = alike.get(key);
     if (g) g.n++;
     else alike.set(key, { at, t, n: 1, next });
   });

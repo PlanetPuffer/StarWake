@@ -594,3 +594,11 @@ test('alike in the store is alike in all: what was given, how it broke and what 
   const { things } = baseMapModel({ ...mergeProgress(null, 7), credits: 9999, base }).panel.parts.find((p) => p.title === 'In store');
   assert.deepEqual(things.map((t) => [t.at, t.name, t.price]), [['store0', 'Flak gun II, given', undefined], ['store1', 'Flak gun II', undefined], ['store2', 'Pop-up gun I, broken', '125'], ['store3', 'Pop-up gun I, broken, mended next', '125'], ['store4', 'Pop-up gun I, broken', '63']]);
 });
+
+test('the store says `mended next` of what the yard is on, marked or not, and of nothing while the yard is broken', () => {
+  const next = (yard, builders = {}) => baseMapModel({ ...mergeProgress(null, 7), credits: 9999, base: { ...newBase(), lots: { l1: { id: 'builders', level: 1, ...builders } }, store: store(['popup', 1, { broken: true }], ['flak', 1, { broken: true }]), yard: { cleared: 0, next: yard } } })
+    .panel.parts.find((p) => p.title === 'In store').things.filter((t) => t.name.endsWith('mended next')).map((t) => t.at);
+  assert.deepEqual([next('store0'), next('store1')], [['store0'], ['store1']]);
+  assert.equal(next(null).length, 1, 'the cheapest, with none marked');
+  assert.deepEqual(next('store0', { broken: true }), []);
+});
