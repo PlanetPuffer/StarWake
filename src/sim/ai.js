@@ -30,7 +30,7 @@ import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
 import { LUNGE, clearRun, leaveLunge, lunging, stopsAt } from './lunge.js';
 import { createCourse, roomAlong, stepCourse } from './course.js';
-import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun, sideOn } from './dreadnought.js';
+import { SALVO_FIRST, SHELL_GAP, createBroadsides, createRoll, dreadnought, greatGun, sideOn } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { createOrgan, createSat, organ } from './organfight.js';
@@ -2906,7 +2906,7 @@ function roleState(role, rng) {
   if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), flak: FLAK_FIRST, gun: 0, mark: new Vector3(), flares: 0, reserve: 0, stood: false, veered: false, escorted: false, mines: 0 };
   if (role === 'dreadnought') {
     return {
-      axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST, broadsides: createBroadsides(),
+      axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST, broadsides: createBroadsides(), roll: createRoll(),
       emitter: new Vector3(), // where its beam's emitter was a step ago
       course: createCourse(), veered: false, // off its leg to lie side-on or to close (see dreadnought.js)
     };
