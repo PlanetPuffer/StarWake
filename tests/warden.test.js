@@ -133,3 +133,45 @@ test('a stun loses it its burst', () => {
   assert.equal(shots.length, 0);
   assert.equal(one.ai.mode, 'rest');
 });
+
+test('thrown up by a whirlwind it is back at its post within 15 seconds, off the ground all the way, and rises for nobody', () => {
+  for (const biome of ['desert', 'ocean']) for (const seed of [1, 9]) {
+    const { sim, one } = wardenSim({ biome, seed }), p = one.flight.position, spout = sim.hazards.spouts[0];
+    const far = off(one, 900);
+    watch(sim, one, 1, far);
+    Object.assign(spout, { x: p.x + 15, z: p.z, vx: 0, vz: 0, timer: 99 });
+    let top = 0, least = Infinity, thrown = 0;
+    flyOn(sim, 15, far, (events) => {
+      if (events.some((e) => e.type === 'spout') && !thrown++) Object.assign(spout, { x: 1e5, z: 1e5 }); // it wanders on
+      [top, least] = [Math.max(top, up(sim, one)), Math.min(least, up(sim, one))];
+    });
+    assert.ok(thrown >= 1 && top > 100, `${biome}: thrown ${top.toFixed(0)} up`);
+    assert.ok(least > one.radius * 0.4, `${biome}: ${least.toFixed(1)} over the ground at the least`);
+    assert.ok(up(sim, one) < 22 && flat(p, one.ai.post) < 12, `${biome}: ${up(sim, one).toFixed(0)} up, ${flat(p, one.ai.post).toFixed(0)} from its post`);
+    assert.equal(one.ai.up, false, `${biome}: not a pilot's doing`);
+    assert.equal(one.harm?.size ?? 0, 0);
+  }
+});
+
+test('its shots land on one who flies straight past at the distance it fights from, and mostly miss one who turns', () => {
+  const landed = (weave) => {
+    const { sim, one } = wardenSim({ biome: 'ice' }), d = sim.player.dmg;
+    let shots = 0, hits = 0, a = 0;
+    sim.invincible = false;
+    for (const from of [0, 2.1, 4.2]) {
+      const across = new Vector3(-Math.sin(from), 0, Math.cos(from)), at = one.flight.position.clone().add(new Vector3(Math.cos(from) * 280, 35, Math.sin(from) * 280)).addScaledVector(across, -210);
+      flyOn(sim, 7, (t) => {
+        if (weave) a = 0.6 * Math.cos(Math.PI * t);
+        const vel = across.clone().applyAxisAngle(new Vector3(0, 1, 0), a).multiplyScalar(60);
+        return { at: at.addScaledVector(vel, 1 / 60), vel };
+      }, (events) => {
+        [d.hull, d.shield] = [d.hullMax, d.shieldMax];
+        for (const e of events) { if (e.type === 'shot' && e.id === one.id) shots++; if (e.type === 'hit' && e.targetId === sim.player.id) hits++; }
+      });
+    }
+    return hits / shots;
+  };
+  const straight = landed(false), turning = landed(true);
+  assert.ok(straight > 0.25, `straight: ${straight.toFixed(2)}`);
+  assert.ok(turning < straight / 2, `turning: ${turning.toFixed(2)}`);
+});

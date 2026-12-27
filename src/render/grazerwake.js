@@ -42,12 +42,16 @@ export function grazerWake({ ship, own }, dt, terrain, effects) {
 
 /** `entry`'s grazer this frame, `dt` on: its lamps' flare, brighter to the moment it fires. */
 export function grazerLamps({ ship, mesh, own }, dt, effects) {
-  if (ship.ai.charge > 0) flareLamps(own, _at.set(0, 0, -ship.radius * LAMPS.ahead).applyQuaternion(mesh.quaternion).add(mesh.position), ship.ai.charge, dt, effects);
+  if (ship.ai.charge > 0 && lampsDue(own, dt)) flareLamp(_at.set(0, 0, -ship.radius * LAMPS.ahead).applyQuaternion(mesh.quaternion).add(mesh.position), ship.ai.charge, effects);
 }
 
-/** The flare of a ship's lamps at `at`, `charge` (0 to 1) of it, `dt` on; `own`: its actor's own numbers. */
-export function flareLamps(own, at, charge, dt, effects) {
-  if ((own.lamp = (own.lamp ?? 0) - dt) > 0) return;
+/** Whether a ship's lamps flare again, `dt` on; `own`: its actor's own numbers. */
+export function lampsDue(own, dt) {
+  if ((own.lamp = (own.lamp ?? 0) - dt) > 0) return false;
   own.lamp = LAMPS.every;
-  effects.lamp(at, LAMPS.size[0] + (LAMPS.size[1] - LAMPS.size[0]) * charge, LAMPS.color, LAMPS.heart, LAMPS.burns);
+  return true;
+}
+/** A lamp's flare at `at`, `charge` (0 to 1) of it, its least and most `size`. */
+export function flareLamp(at, charge, effects, size = LAMPS.size) {
+  effects.lamp(at, size[0] + (size[1] - size[0]) * charge, LAMPS.color, LAMPS.heart, LAMPS.burns);
 }

@@ -1,21 +1,17 @@
 // What tells you of a warden (sim/warden.js) once it is up: the ground its lift engines blow out from under it in a ring, of
-// whatever lies there, thicker the lower it hangs; and the lamps on its turret, which flare from half a second before each
-// burst until the burst is fired. While it waits it raises nothing.
+// whatever lies there, thicker the lower it hangs; and a lamp on either tip of its plough, small, so that the plough is seen
+// between them, which flare from half a second before each burst until the burst is fired. While it waits it raises nothing.
 import * as THREE from 'three';
-import { DECK } from '../gen/shipkit/warden.js';
-import { flareLamps, shadesOf } from './grazerwake.js';
+import { flareLamp, lampsDue, shadesOf } from './grazerwake.js';
 
 const WASH = { from: 46, every: 0.045, puffs: 2, out: [10, 26], rim: 0.75, lift: 5, size: 0.8, thick: 0.35 }; // below this height, so often, so many puffs, blown out this fast at the highest and the lowest, from this far out in its radii
-const LAMP_AT = [0, DECK.at[1] + 0.9, DECK.at[2] - 1.4], DRAWN = 10; // on the brow of its turret house, in the units it is drawn in (its radius is DRAWN of them)
-const UP = new THREE.Vector3(0, 1, 0), _at = new THREE.Vector3(), _tint = new THREE.Color();
+const TIPS = [[7.4, 1.9, -4.6], [-7.4, 1.9, -4.6]], LAMP = [1.4, 2.6], DRAWN = 10; // the plough's upper corners, in the units it is drawn in (its radius is DRAWN of them), and how big its lamps flare
+const _at = new THREE.Vector3(), _tint = new THREE.Color();
 
 /** `entry`'s warden this frame, `dt` on, over `terrain` (null: none). */
 export function wardenSigns({ ship, mesh, own }, dt, terrain, effects) {
-  const { ai } = ship, k = ship.radius / DRAWN;
-  if (ai.charge > 0) {
-    _at.set(LAMP_AT[0], LAMP_AT[1], LAMP_AT[2] - DECK.at[2]).applyAxisAngle(UP, ship.pivots[0].yaw);
-    flareLamps(own, _at.setZ(_at.z + DECK.at[2]).multiplyScalar(k).applyQuaternion(mesh.quaternion).add(mesh.position), ai.charge, dt, effects);
-  }
+  const { ai } = ship;
+  if (ai.charge > 0 && lampsDue(own, dt)) for (const at of TIPS) flareLamp(_at.fromArray(at).multiplyScalar(ship.radius / DRAWN).applyQuaternion(mesh.quaternion).add(mesh.position), ai.charge, effects, LAMP);
   if (!terrain || !ai.up || (own.puff = (own.puff ?? 0) - dt) > 0) return;
   const p = ship.flight.position, gap = p.y - ship.radius * 0.4 - terrain.surfaceAt(p.x, p.z), near = 1 - gap / WASH.from;
   if (near <= 0) return;

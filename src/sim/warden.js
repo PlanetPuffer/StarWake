@@ -26,7 +26,9 @@ export const PLOUGH = Math.PI / 4;
 const EDGE = 25;                // it turns its way along its leash this far short of the end of it
 const WEAVES = 0.5, SWING = 9;  // it does not stand still: it swings this far either side of the line to its quarry (radians), there and back in so long (s)
 const EASE = 0.7;               // it closes on where it would be at this share of what is left, a second
-const CLIMB = 24, SINK = 14;    // and goes up and down no faster than this (u/s)
+const CLIMB = 24, SINK = 14;    // and goes up and down no faster than this (u/s),
+const HIGH = 20;                // from this far over where it would be,
+const DROPS = 0.7;              // thrown high by a whirlwind, it comes down as fast as it can still stop from at this share of its acceleration
 const REACHES = [0, 0.6, 1.3, 2.2]; // it looks at the ground it will be over this many seconds on,
 const ROUND = 11;               // and this far round it at each
 const TIPS = 0.26;              // it dips or lifts its nose no further than this at who it goes for (radians)
@@ -103,7 +105,7 @@ function foeWithin(ship, sim, range) {
 }
 
 /** `want` (a level velocity) turned off whatever is solid and near, and given the climb that keeps `gap` over the ground now and on that way, or as near `level` as it may wait, where that is lower. */
-function hold(ship, sim, ground, want, gap, level = Infinity) {
+function hold(ship, sim, ground, want, gap, accel, level = Infinity) {
   const { position: p } = ship.flight;
   _near.length = 0;
   sim.obstacleGrid?.query(p, ship.radius + 60, _near);
@@ -123,7 +125,8 @@ function hold(ship, sim, ground, want, gap, level = Infinity) {
   }
   const under = topAt(ground, p.x, p.z) + WARDEN.low * 0.9, short = Math.max(need - p.y - 6, 0);
   want.multiplyScalar(1 / (1 + short * 0.2)); // it does not run at a slope it has yet to climb
-  want.y = Math.max(-SINK, Math.min(CLIMB, (Math.max(need, under) - p.y) * 1.4));
+  const over = Math.max(need, under) - p.y;
+  want.y = Math.max(-Math.sqrt(SINK * SINK + 2 * DROPS * accel * Math.max(0, -over - HIGH)), Math.min(CLIMB, over * 1.4));
   return want;
 }
 
@@ -138,11 +141,11 @@ export function warden(ship, sim, dt, helm, t) {
   if (ai.up !== ai.left > 0) Object.assign(ai, { up: ai.left > 0, mode: ai.left > 0 ? 'rest' : 'wait', timer: WARDEN.rest, charge: 0, lift: 0 });
   ai.swing += (dt * 2 * Math.PI) / SWING;
   if (!ai.up) {
-    _want.set(ai.post.x - p.x, 0, ai.post.z - p.z).multiplyScalar(EASE).clampLength(0, params.maxSpeed * 0.6);
+    _want.set(ai.post.x - p.x, 0, ai.post.z - p.z).multiplyScalar(EASE).clampLength(0, params.maxSpeed);
     const { face } = ai;
     if (face) _way.set(face.x - p.x, 0, face.z - p.z).normalize();
     else _way.set(0, 0, -1).applyQuaternion(f.quaternion).setY(0).normalize();
-    hold(ship, sim, ground, _want, WARDEN.low);
+    hold(ship, sim, ground, _want, WARDEN.low, params.accel);
   } else {
     // Between its site and them, out toward them, swinging from side to side of that line.
     const { site } = ai, dx = t.position.x - site.x, dz = t.position.z - site.z, far = Math.hypot(dx, dz), a = Math.atan2(dz, dx) + WEAVES * Math.sin(ai.swing);
@@ -150,7 +153,7 @@ export function warden(ship, sim, dt, helm, t) {
     _want.set(site.x + Math.cos(a) * out - p.x, 0, site.z + Math.sin(a) * out - p.z).multiplyScalar(EASE).clampLength(0, params.maxSpeed);
     if ((ai.look -= dt) <= 0) [ai.look, ai.clear] = [LOOKS, clearLine(ground, p, t.position, 5)];
     ai.lift = Math.max(0, Math.min(LIFTS, ai.lift + (ai.clear ? -0.3 : 1) * LIFTING * dt));
-    hold(ship, sim, ground, _want, WARDEN.high + ai.lift, t.position.y + ai.lift + LAYS * Math.hypot(t.position.x - p.x, t.position.z - p.z));
+    hold(ship, sim, ground, _want, WARDEN.high + ai.lift, params.accel, t.position.y + ai.lift + LAYS * Math.hypot(t.position.x - p.x, t.position.z - p.z));
     _way.copy(t.position).sub(p);
     if (_way.lengthSq() < 1) _way.set(0, 0, -1).applyQuaternion(f.quaternion);
     _way.normalize();

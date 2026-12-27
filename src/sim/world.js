@@ -1156,7 +1156,7 @@ export function createSim({
   const broods = [];    // spores to hatch at the end of the step: { ship, role, count, sent, at } (see hatch)
   let fliers = [];      // on a surface in a run: the sector's mix that arrives by air (its mimics lie on the ground)
   let grazes = false; // whether grazers fly here in place of half its strafers (see planFliers)
-  let sentried = false; // whether the gunboats' turns pass empty here, a warden standing for them (see placeWarden)
+  let sentried = false; // whether the gunboats' turns pass empty here, wardens standing for them (see placeWarden)
   let nextFlier = null; // the role of the surface director's next group, waiting for room
   // The arena's home, what strays turn back to: its middle (over it, on a surface). You start there, in an escort
   // beside the convoy's lead, facing along its route, in a defend beside the station, toward the first attack, or in an
@@ -2307,7 +2307,7 @@ export function createSim({
     });
   }
 
-  /** Whether a warden keeps a site here (see warden.js), and it, low beside one with its plough toward where you come from; where no place by the site fits, or a great walker goes, the gunboats come as they did. */
+  /** Whether a warden keeps a site here (see warden.js), and it, low beside one with its plough toward where you come from; either way no gunboat comes, but where a great walker goes they come as they did. */
   function placeWarden() {
     const guarded = [...sites, ...districts.map((d) => ({ x: d.x, z: d.z, clear: districtClear(d) }))];
     if (!sim.objective || curve < WARDENS_FROM || !guarded.length || overCloud || sim.walker || bloomHeld(sector.territory)) return;
@@ -2315,7 +2315,7 @@ export function createSim({
     if (!wardenRng.chance(WARDEN_ODDS)) return;
     const site = wardenRng.pick(guarded), open = (p) => isClearSpawn(p, 0, WARDEN.low - 2) && !sim.clearings.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < c.r + WARDEN.room);
     const at = postBy(site, startPoint, terrain, open, wardenRng);
-    if (!(sentried = at !== null)) return;
+    if (!at) return; // no place by it fits
     const e = addEnemy('warden', new Vector3(at.x, at.y, at.z), lookRotation(at, _v.copy(startPoint).setY(at.y), new Quaternion()), wardenRng.int(0, 0xffffffff), { draws: wardenRng });
     stationWarden(e, site, at, startPoint);
     e.flight.velocity.set(0, 0, 0);
