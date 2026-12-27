@@ -2253,5 +2253,4 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Cairn's own ships (base-ships)
 
-- A ship already taxiing back into the Hangar as that breaks still ends its way at its old place in it, and is then seen standing before it.
 - With eight hurt at once the last waits some three minutes to land: one takes off between two that land, and one from the Hangar is 25 s on its way to the strip.

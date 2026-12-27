@@ -5,7 +5,7 @@
 // their own: they take no place of your wing, answer none of your calls, and what they destroy pays nothing, as with the
 // base's guns. How they fly is a wingman's (wing.js wingControls); whom they go for is baseThink here.
 import { Quaternion, Vector3 } from 'three';
-import { HOME_LINE, berthOf, glideIn, onWay, runsClear, wayIn, wayOut } from '../gen/baseberths.js';
+import { HOME_LINE, ON_PADS, berthOf, glideIn, onWay, runsClear, wayAnew, wayIn, wayOut } from '../gen/baseberths.js';
 import { LEVEL } from '../gen/baseplan.js';
 import { MEDICAL, levelLeft } from './base.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
@@ -169,7 +169,10 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
   /** The Hangar broken in the fight, those of it stand before it from then on, as the scene has them (gen/baseberths.js). */
   function moveOut() {
     lots = { ...lots, [hangar]: { ...lots[hangar], broken: true } };
-    for (const o of own) Object.assign(o, { berth: berthOf(o.i, lots), out: wayOut(o.i, lots) });
+    for (const o of own) {
+      Object.assign(o, { berth: berthOf(o.i, lots), out: wayOut(o.i, lots) });
+      if (o.at === 'in' && o.i >= ON_PADS) o.way = { ...o.way, keys: wayAnew(o.way.keys, o.t, { p: o.w.flight.position, v: o.w.flight.velocity, yaw: o.yaw }, o.i, lots) };
+    }
   }
 
   /** What each of them does next. */

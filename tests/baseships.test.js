@@ -310,6 +310,25 @@ test('with the Hangar broken in the fight those in it stand before it, where the
   assert.ok(seen > 0);
 });
 
+test('the Hangar broken while one taxies back to it, that one goes to its new place before it, by an unbroken way, however far it had come', () => {
+  for (const left of [9, 4, 1, 0.3]) {
+    const base = { ...owned(9), lots: { l5: { id: 'hangar', level: 3 } } };
+    for (const s of base.ships.slice(0, 8)) s.broken = true;
+    const sim = baseSim({ base, quiet: true }), fight = sim.baseFight, to = new Vector3(...berthOf(8, { l5: { id: 'hangar', level: 3, broken: true } }).at), last = new Vector3();
+    till(sim, 1);
+    const [w] = upNow(sim);
+    w.dmg.hull = 0.3 * w.dmg.hullMax;
+    for (let n = 0; n < 9000 && !(w.taxi && w.taxi.way.keys.at(-1).t - w.taxi.t < left); n++) fly(sim, 1 / 60);
+    assert.ok(w.alive && w.taxi, 'on its way in');
+    fight.broken.push('l5');
+    last.copy(w.flight.position);
+    let far = 0;
+    fly(sim, 25, () => { if (w.alive) { far = Math.max(far, w.flight.position.distanceTo(last)); last.copy(w.flight.position); } });
+    assert.ok(!w.alive && last.distanceTo(to) < 0.5, `${left} s from its place: it stopped ${last.distanceTo(to).toFixed(1)} from where it stands`);
+    assert.ok(far < 1, `${left} s from its place: ${far.toFixed(2)} in one step`);
+  }
+});
+
 test('the Medical bay sends one shot down up again, once a fight, after 60, 45 or 30 s; broken, it sends none', () => {
   for (const level of [1, 2, 3]) {
     const sim = baseSim({ base: owned(1, { l1: { id: 'medical', level } }), quiet: true });

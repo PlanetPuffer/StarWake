@@ -24,6 +24,7 @@ const OVER_STRIP = LEVEL + 25; // …and over the strip as one from the town com
 export const HOME_LINE = Object.freeze({ round: Object.freeze([[-390, LEVEL + 96, 430], [-505, LEVEL + 88, 352], [-440, LEVEL + 70, 280]].map(Object.freeze)), glide: Object.freeze([-270, LEVEL + 41, STRIP.z]), down: Object.freeze([-140, STRIP_DECK + UP, STRIP.z]), speed: 40 });
 const DECK = STRIP_DECK + UP, STRIPWARD = Math.PI, EAST = Math.PI / 2; // (yaw 0 looks along +z, away from the strip as the pads see it)
 const TAXI = 14, ROLL = 95, RUN = 125, LIFTS = 1.5, APART = 45;
+const DOWN = 12; // the slowest one is taken on a way laid anew, its two ends' speeds together
 
 /** Where ship `i` of the base's list stands: `{ at: [x, y, z], yaw, to }` (`to`: how far before it is open sky, of one in the Hangar), `lots` the base's own (by lot id). */
 export function berthOf(i, lots) {
@@ -120,6 +121,17 @@ export function wayIn(i, lots) {
   }
   const keys = byClock(places);
   return { keys, clear: keys[clear].t };
+}
+
+/** The way home `keys` from time `t` on, there at `p`, `v` and `yaw`, to where berth `i` is by `lots` now: the Hangar broke meanwhile. */
+export function wayAnew(keys, t, { p, v, yaw }, i, lots) {
+  const over = keys.length - 3, next = keys.findIndex((k) => k.t > t), ends = wayIn(i, lots).keys.slice(-3); // (over its place, down before it, on it)
+  const out = next < over ? keys.slice(0, over) : [{ t, p: p.clone(), v: v.clone(), yaw }];
+  for (const k of next > over ? ends.slice(1) : ends) {
+    const { t: from, p: at, v: fast } = out.at(-1);
+    out.push({ ...k, t: from + Math.max(1.6, (2 * k.p.distanceTo(at)) / Math.max(DOWN, k.v.length() + fast.length())) });
+  }
+  return out;
 }
 
 /** The way from place `p` at velocity `v` down to the strip: its keys, ending as wayIn begins. */
