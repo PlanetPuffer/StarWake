@@ -230,6 +230,8 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     broken,
     /** The vehicles that still drive. */
     vehicles, driven, by, dropsLeft, towerShare,
+    /** Which of its waves is on, or comes after the breath, from 0. */
+    get wave() { return waves.wave; },
     /** 'won' with every dropship and vehicle of theirs destroyed, 'fell' as the tower goes down, or null. */
     get over() { return over; },
     /** How far the tower has come down, 0 to 1. */
