@@ -1,18 +1,19 @@
 // What a step of a fleet battle's sim goes on, and what a change to it saves. For making the step cheaper:
-//   node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion] [--seeds 7,1] [--steps 1200] [--top 25]
+//   node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base] [--seeds 7,1] [--steps 1200] [--top 25]
 //     the dearest functions (their own share, and with what they call), what allocates, and how much there is of each
 //     thing in the fight (ships, parts, bolts, rocks, solids);
 //   node tests/tools/stepcost.mjs --against <checkout, or origin's branch or commit> [--fight bought] [--rounds 8] [--chunks 20]
 //     the fight timed here and there in turn, each chunk of steps the least of its rounds, beside the prism's fight
 //     (the yardstick of tests/fleetperf.test.js): the ratio to it in both. A branch or a commit is fetched and checked out for it.
 // `bought` is fleetperf.test.js's battle with everything bought out; `meridian` and `bastion` capitalperf.test.js's
-// boss's fight in a squadron sector with your side's capital. Shares and counts can be read on a loaded machine;
+// boss's fight in a squadron sector with your side's capital; `base` baseperf.test.js's attack on your base. Shares and counts can be read on a loaded machine;
 // times cannot: run those on GitHub (`npm run remote -- stepcost --branch b -- --against <sha>`) or on a quiet one.
 // A comparison means nothing unless the two behave alike: run tests/tools/simtrace.mjs first.
 import { Session } from 'node:inspector/promises';
 import { loadavg } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { fullAttack } from '../baseattackkit.js';
 import { checkout } from './checkout.mjs';
 
 const args = process.argv.slice(2);
@@ -26,11 +27,15 @@ const AGAINST = flag('--against', null);
 if (args.length) throw new Error(`not understood: ${args.join(' ')}`);
 const here = resolve(import.meta.dirname, '../..');
 
+/** No attack on your base to time: that seed's is not among baseperf.test.js's in one of the two. */
+class NeverFills extends Error {}
+
 /** The checkout at `root`: `make(fight, seed)` builds a fight, `steps(sim, n)` flies it `n` steps. */
 async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
-  const [bench, { DT }, { flying }, { sendOrders }, { pilot }, { work }] = await Promise.all(
+  const [bench, { DT, controls }, { flying }, { sendOrders }, { pilot }, { work }] = await Promise.all(
     ['tests/benchkit.js', 'tests/simkit.js', 'tests/battlekit.js', 'tests/battlepilots.js', 'tests/bosskit.js', 'src/sim/work.js'].map(m));
+  const base = FIGHT === 'base' ? await m('tests/basefightkit.js') : null, { SPOTS } = base ? await m('src/gen/baseplan.js') : {}; // (a checkout from before it has none)
   const steps = (sim, n) => {
     for (let i = 0; i < n; i++) {
       sim.step(DT, (sim.benchPilot ?? pilot)(sim));
@@ -41,6 +46,11 @@ async function load(root) {
     if (fight === 'prism') return bench.yardstick?.() ?? bench.bossFight(bench.BUSIEST_BOSS); // (a checkout from before the yardstick: the fight itself)
     if (fight === 'battle') return bench.fleetBattle({ seed });
     if (fight === 'meridian' || fight === 'bastion') return bench.yourSquadron({ seed, side: fight === 'meridian' ? 'compact' : 'hegemony', boss: true });
+    if (fight === 'base') {
+      const sim = fullAttack({ baseSim: base.baseSim, baseWith: base.baseWith, DT, controls, SPOTS }, seed);
+      if (!sim) throw new NeverFills(`the attack of seed ${seed} never fills in ${root === here ? 'this checkout' : 'the other'}`);
+      return sim;
+    }
     if (fight !== 'bought') throw new Error(`no fight ${fight}`);
     const sim = bench.fleetBattle({ seed, ship: flying('compact', 3), levels: { bays: 2 } });
     sendOrders(sim, ['elite', 'fighters', 'bombers'], 'attack');
@@ -118,10 +128,15 @@ async function compare() {
   const base = checkout(AGAINST);
   try {
     const kits = [await load(base.root), await load(here)];
-    for (const seed of SEEDS) {
+    seeds: for (const seed of SEEDS) {
       const runs = kits.flatMap((kit) => [FIGHT, 'prism'].map((fight) => ({ kit, fight, least: new Array(CHUNKS).fill(Infinity) })));
       for (let r = -1; r < ROUNDS; r++) { // the first round warms them up, and counts only where it is the least
-        const sims = runs.map(({ kit, fight }) => kit.make(fight, seed));
+        let sims;
+        try { sims = runs.map(({ kit, fight }) => kit.make(fight, seed)); } catch (e) {
+          if (!(e instanceof NeverFills)) throw e;
+          console.log(e.message);
+          continue seeds;
+        }
         for (let c = 0; c < CHUNKS; c++) for (const k of r % 2 ? [0, 1, 2, 3] : [3, 2, 1, 0]) runs[k].least[c] = Math.min(runs[k].least[c], runs[k].kit.time(sims[k], 30) / 30);
       }
       const [was, prismWas, now, prismNow] = runs.map(({ kit, least }) => kit.median(least));
