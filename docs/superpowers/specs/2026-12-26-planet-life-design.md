@@ -162,14 +162,14 @@ The tests walk the very cups, fountains, beasts and rounds that are shown.
 | Lava beasts | up to 4 at once, every 4.5 s, 84 long, leaping 17 high | one at a time, 23 to 29 long, lying low, some 45 s apart |
 | Liners | 12, 90 to 170 long, 250 and more over the ground, 30 a second | up to 5, 62 long, 95 to 210 over it, 11 a second |
 | Airships | none | up to 3, 34 long, 70 to 150 over the ground |
-| Banners | none | some 18 near you, 2 to 43 |
+| Banners | none | some 15 near you, 2 to 41 |
 
 **Rulings.** The cups' light is a pale lilac: the Bloom's own is green, the veins' a mint, a shot's red or amber. A herd is not told of the fountains: it keeps 38 over the lava, and they are in it. A giant walks through the cups, as it does through all that grows.
 The airships and the banners are more than the trial had: the city was its weakest planet, and what flies slowly in plain colours is taken for nobody's warship.
 
-**What it costs** (GPU milliseconds a frame on High, main, then this; best of 7, two runs at a load of 14 to 45, the budget 12): alien 5.8, 5.8 and 6.1, 6.4; lava 5.8, 5.9 and 6.1, 6.0; city 7.7, 7.8 and 7.8, 7.8; and with
-it all in sight (`gpuframe`'s new `cups`, `lavalake`, `liners`) 6.0, 6.0 and 6.3, 6.3; 5.2, 5.3 and 6.1, 6.0; 6.3, 6.3 and 6.9, 7.0. 1 to 3 draws more. Low is level, with the same draws.
-Loading: 1 to 10 ms more in the middle of 27 planets, 24 at most, on a busy machine. **Build 3a's last head** was measured with it: rocky 6.1, 6.1; ice 6.3 to 6.5, 6.2 to 6.6; desert 6.9 to 7.0, 6.7 to 6.9; by the villages 6.0 to 6.3, 6.0 to 6.3; 6.5, 6.4; 6.8 to
+**What it costs** (GPU milliseconds a frame on High, main, then this; best of 7, three runs at a load of 14 to 45, the last of the last head, the budget 12): alien 5.8, 5.8, then 6.1, 6.4, then 6.5, 6.5; lava 5.8, 5.9, then 6.1, 6.0, then 6.1, 6.1; city 7.7, 7.8, then 7.8, 7.8, then 7.9, 7.9; and with
+it all in sight (`gpuframe`'s new `cups`, `lavalake`, `liners`) level within 0.1 in all three (cups 6.0 to 6.4, the lakes 5.2 to 6.2, liners 6.3 to 7.0). 1 to 3 draws more. Low is level, with the same draws.
+Loading: 1 to 10 ms more in the middle of 27 planets, 24 at most, on a busy machine. **Build 3a's last head** was measured with it (two runs; a first one, under a load of 34 with some frames at twice the time, had this 0.4 dearer on ice and by the village on rocky, and is left out): rocky 6.1, 6.1; ice 6.3 to 6.5, 6.2 to 6.6; desert 6.9 to 7.0, 6.7 to 6.9; by the villages 6.0 to 6.3, 6.0 to 6.3; 6.5, 6.4; 6.8 to
 6.9, 6.8 to 6.9. Its loads, with 28 planets instead of two samples each: 0 to 8 ms more in the middle (rocky with the dish 5, desert with the ring 8), the most 27, and one of 76 that fell to the machine.
 
 **Left out.** Smoke over a fountain (it muddied it, and was one more draw). The trial's sand off the mesas, and its plants on other planets. Nothing was tried of what its paper called too dear: shoals, valley mist, falls of lava, ash lightning.
