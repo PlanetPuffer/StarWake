@@ -5,6 +5,8 @@ import { Vector3 } from 'three';
 
 const STEPS = 700;                             // a foot of it this near you is heard
 const YOURS = Object.freeze({ least: 0.35 });  // how loud, at the least, a warning of something meant for you is
+const WOKEN = Object.freeze({ siege: 'walkerWakes', keep: 'walkerTolls', gantry: 'walkerRails' }); // each turning on you…
+const OVER = Object.freeze({ gun: 'walkerShot', flak: 'walkerFlak', beam: 'walkerSweeps' });        // …and its gun over the horizon
 
 /** `heard` is createHearing's. `told(ev)`: a 'walker' event heard; `listen(sim)`, every frame. */
 export function createWalkerEar(audio, heard) {
@@ -18,10 +20,12 @@ export function createWalkerEar(audio, heard) {
     flak: (ev) => audio.walkerFlak(heard(ev.pos)),
     salvo: (ev) => audio.walkerSends(heard(ev.pos)),
     wheel: (ev) => audio.walkerWheel(heard(ev.pos)),
+    sweep: (ev) => audio.walkerSweeps(heard(ev.pos)),
+    rockets: (ev) => audio.walkerRocket(heard(ev.pos)),
   };
   const HEARD = {
-    woken: (ev) => audio[ev.walker === 'keep' ? 'walkerTolls' : 'walkerWakes'](heard(ev.pos, YOURS)),
-    horizon: (ev) => audio[ev.gun === 'flak' ? 'walkerFlak' : 'walkerShot'](heard(ev.pos)),
+    woken: (ev) => audio[WOKEN[ev.walker]](heard(ev.pos, YOURS)),
+    horizon: (ev) => audio[OVER[ev.gun]](heard(ev.pos)),
     shell: (ev) => audio.walkerLays(ev.warn, warned(ev)),
     cone: (ev) => audio.walkerShutters(ev.warn, warned(ev)),
     stamp: (ev) => audio.walkerLifts(ev.warn, warned(ev)),
@@ -29,6 +33,10 @@ export function createWalkerEar(audio, heard) {
     flak: (ev) => audio.walkerFinds(ev.warn, warned(ev)),
     salvo: (ev) => audio.walkerCrown(ev.warn, warned(ev)),
     wheel: (ev) => audio.walkerWinds(ev.warn, warned(ev)),
+    sweep: (ev) => audio.walkerCharges(ev.warn, warned(ev)),
+    curtain: (ev) => audio.walkerBelly(ev.warn, warned(ev)),
+    rockets: (ev) => audio.walkerRacks(ev.warn, warned(ev)),
+    poured: (ev) => audio.walkerPours(heard(ev.pos)),
     vents: (ev) => audio.walkerSwells(ev.warn, warned(ev)),
     fired: (ev) => FIRED[ev.gun]?.(ev),
     stamped: (ev) => audio.walkerStamps(heard(ev.pos)),
