@@ -42,11 +42,10 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
   const giant = biome === 'alien', geometry = GRAZERS[biome](), count = kind.herds * kind.of, told = crowd(geometry, count), group = new THREE.Group(), keep = kind.long[1] * 0.5 + 7;
   const place = `mat3 turn = standing(); vec3 local = stepped(position, ${giant ? '1.0' : '0.0'});`;
   const material = living(shared, {
-    name: giant ? 'giant' : 'beast', fill, pars: giant ? `${STEP_GLSL}\nvarying float vAlong;` : STEP_GLSL,
+    name: giant ? 'giant' : 'beast', fill, both: giant ? 'varying float vAlong;' : '', pars: STEP_GLSL,
     place: `${place} ${giant ? 'vAlong = position.z;' : ''} vec3 objectNormal = turn * normal; vec3 transformed = aAt.xyz + turn * local * aAt.w;`,
     glow: giant ? 'totalEmissiveRadiance += vColor.rgb * vColor.g * smoothstep(0.35, 0.6, vColor.g) * (0.5 + 0.25 * sin(uLifeTime * 0.9 + vAlong * 9.0));' : '',
   });
-  if (giant) { const lit = material.onBeforeCompile; material.onBeforeCompile = (s) => { lit(s); s.fragmentShader = `varying float vAlong;\n${s.fragmentShader}`; }; }
   const beasts = new THREE.Mesh(geometry, material);
   const dark = radialFog(new THREE.MeshBasicMaterial({ color: 0x06080c, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), fogged = dark.onBeforeCompile, lay = { value: new THREE.Vector2() };
   dark.onBeforeCompile = (s) => {

@@ -92,9 +92,20 @@ export function* surveyLand(terrain, x, z, { half, bars = [], cut = null, steep 
 }
 
 /**
+ * Whether what reaches `wide` round (x, z) and `deep` under the sea's surface has only water there. `bars`: as surveyLand's, `to` their tops;
+ * what hangs over it or lies under it is no bar.
+ */
+export function afloat(terrain, x, z, { wide, deep, bars }) {
+  const { level } = terrain.plan.liquid;
+  if (terrain.heightAt(x, z) > level - deep) return false;
+  for (let k = 0; k < 8; k++) if (terrain.heightAt(x + Math.cos(k * 0.785) * wide, z + Math.sin(k * 0.785) * wide) > level - deep) return false;
+  return bars.every((b) => b.from > level || b.to < level - deep || Math.hypot(b.x - x, b.z - z) > b.r + wide);
+}
+
+/**
  * The homes of one kind of life, the same for a seed: the land in squares of `cell`, at most one home in each, tried at the likeliest of a
  * few places (`likely(x, z, y, rough)`: a cost, or null for not at all; `rough` how much the ground rises or falls within `round`)
- * none where there may be a fight (`fought(x, z)`), and made of it by `*settle({ x, z, rng })`, which may refuse (null).
+ * none where there may be a fight (`fought(x, z)`), and made of it by `*settle({ x, z, rng })`, which may refuse (null) and yields as it reads the land: how many heights, or nothing for one, or REST.
  * `near(x, z, n, reach, steps)`: the `n` nearest known within `reach`, nearest first, looking on for up to `steps` heights into the squares not yet looked at.
  */
 export function createHomes(terrain, seed, name, { cell, fought, round, tries = 8, likely, settle }) {

@@ -36,13 +36,13 @@ export function body() {
         for (let i = 0; i + 1 < a.length; i++) index.push(...(face ? [a[i], b[i], a[i + 1], a[i + 1], b[i], b[i + 1]] : [a[i], a[i + 1], b[i], a[i + 1], b[i + 1], b[i]]));
       }
     },
-    /** It, made 1 long along `axis` (0 across, 2 nose to tail). */
-    finish(axis) {
+    /** It, made 1 long along `axis` (0 across, 2 nose to tail), or with none as large as it was drawn. */
+    finish(axis = null) {
       const g = new THREE.InstancedBufferGeometry();
       for (const [name, of, size] of [['position', pos, 3], ['color', col, 3], ['limb', limb, 4]]) g.setAttribute(name, new THREE.Float32BufferAttribute(of, size));
       g.setIndex(index);
       g.computeBoundingBox();
-      const long = g.boundingBox.max.getComponent(axis) - g.boundingBox.min.getComponent(axis);
+      const long = axis === null ? 1 : g.boundingBox.max.getComponent(axis) - g.boundingBox.min.getComponent(axis);
       g.scale(1 / long, 1 / long, 1 / long);
       g.computeVertexNormals();
       return g;
@@ -76,17 +76,19 @@ mat3 standing() { vec3 f = normalize(aWay.xyz + vec3(0.0, 0.0, 1e-5)), s = norma
 /**
  * A lit material for a crowd: its `place` lines write `objectNormal` and `transformed`, in the world, from `position`, `normal` and the
  * crowd's numbers. `fill`: the share of the open sky's light that reaches its shaded side, as the ground's (relief.js); all of its light is the
- * scene's own. `glow`: fragment lines that may add to `totalEmissiveRadiance`. `shared`: the uniforms all life reads.
+ * scene's own. `glow`: fragment lines that may add to `totalEmissiveRadiance` or change `diffuseColor`. `shared`: the uniforms all life reads;
+ * `uniforms`: its own; `both`: what is declared to both its shaders.
  */
-export function living(shared, { name, fill, pars = '', place, glow = '' }) {
+export function living(shared, { name, fill, uniforms = {}, both = '', pars = '', place, glow = '' }) {
   const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), fogged = material.onBeforeCompile;
   material.onBeforeCompile = (shader) => {
     fogged(shader);
     shader.uniforms.uLifeTime = shared.uLifeTime;
     shader.uniforms.uFillShare = { value: fill };
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${CROWD_GLSL}\n${pars}`)
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${CROWD_GLSL}\n${both}\n${pars}`)
       .replace('#include <beginnormal_vertex>', place).replace('#include <begin_vertex>', '');
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `uniform float uFillShare, uLifeTime;\n${FILL_GLSL}\nvoid main() {`)
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `uniform float uFillShare, uLifeTime;\n${both}\n${FILL_GLSL}\nvoid main() {`)
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += skyFill(diffuseColor.rgb, uFillShare);\n${glow}`);
   };
   material.customProgramCacheKey = () => `life ${name}`;
