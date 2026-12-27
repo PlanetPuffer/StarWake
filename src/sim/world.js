@@ -6443,7 +6443,7 @@ export function createSim({
    * see fieldMax), each fitted by `fit` as it comes out (a battle's, see fitFor). A capital raid has one, which calls
    * its own out (see stepScramble), a fleet battle one a side: `hangar`, its reserve, the groups aboard yet to leave,
    * `leaving`, the one leaving a bay now, `gap`, the seconds till the next may (see stepLaunches), its `commander`,
-   * who picks it, whether its last twelve have begun to leave (`reserves`) whether its extra wave is `called` and its ships while they are `due` (see callWave). Its fighters under repair are `stowed` (a
+   * who picks it, whether its last twelve have begun to leave (`reserves`), whether its extra wave is `called` and its ships while they are `due` (see callWave). Its fighters under repair are `stowed` (a
    * raid's stay so till called), those lost with a bay `lost`, those docked so far `docked`, and those flying `out` (as of
    * its step).
    */
@@ -7150,7 +7150,7 @@ export function createSim({
     if (fight && !battle.over) {
       callWave(battle.ours, b);
       callWave(battle.theirs, a);
-    }
+    } else battle.ours.due = battle.theirs.due = null; // decided: no room is kept for a wave that has not come
     cruisers.step(dt);
     muster();
     stepTasks(battle.war, sim.time, player, openPart);

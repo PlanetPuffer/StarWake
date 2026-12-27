@@ -58,7 +58,7 @@ test('unaided it lasts about seven minutes: six to nine', () => {
 // flies a sample, the first seeds a side, and holds what a sample can: no walkover and none over at once, strong
 // play ahead of average and average of weak; what share weak hands win takes more battles to tell (tests/battleweak.test.js). Strong
 // play wins about seven in ten since the capital far behind calls an extra wave (extrawave.js), so it is flown over eight seeds:
-// over four, luck alone took it under five in eight about one time in five.
+// luck alone would still take a rate of seven in ten under five in eight about one time in six (at three in four, one in twelve).
 const SAMPLE = [1, 2, 3, 4, 5, 6, 7, 8];
 
 test('win rates by pilot, a sample: strong wins, average about half of them, weak do worse, none in under three minutes', (t) => {
