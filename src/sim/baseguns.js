@@ -22,7 +22,7 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
  * (their armour is made for it), times what the sector makes of their hulls, so that it is as strong at every sector: only a base with everything built
  * holds alone, about half the time without its ships (the owner's rule: the design's §4, tests/basebandsweak.test.js and basebandsships.test.js); and this much for SPOTTED_FOR seconds after you hit it: they lay on what you shoot. A flier takes it whole.
  */
-export const BASE_FIRE = 0.0187;
+export const BASE_FIRE = 0.0192;
 export const SPOTTED_FIRE = 0.36;
 export const SPOTTED_FOR = 8;
 /** What a hit on `e` by one of your base's guns is worth, their hulls `tough` times what they are at first. */
@@ -32,6 +32,8 @@ const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by
 export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(e, now);
 /** One you have hit counts as this much of its distance to a gun that picks a foe: they turn to it. */
 const SPOTTED_NEAR = 0.25;
+/** …as long as fewer than this many others are on it: the rest of a great base's guns see to what else comes, and leave you your part. */
+export const LAY_MOST = 4;
 /** To a gun that hits the ground too, a dropship still in its shield is this many times as far off: nearly all of what is spent on that shield is lost as it lands (see lander.js shieldFails). */
 const SHIELDED_FAR = 6;
 /** To a gun that is for what flies first, what is on the ground is this much farther. */
@@ -54,13 +56,11 @@ const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.mo
  */
 export const FLAK_GROUND = Object.freeze({ reach: 380, every: 1.2, damage: 6.3, blast: 14, fuse: 5, speed: 200, over: 0.12, clear: 5, most: 1.4 });
 
-/** What a field gun's shot is worth to what is on the ground (GUNS.fieldgun.fire). */
-export const FIELD_FIRE = 14;
 const OVERHEAD = Math.cos((70 * Math.PI) / 180);
 /** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it; `straight`: its shots would meet the tower if it stood between; `fire`: what its shots are worth, 1 unless given; `fliers`: a flier counts as this many times as far off: it keeps them off you before it helps with a dropship. The rest have no foe of their own. */
 export const GUNS = Object.freeze({
   flak: { air: true, ground: true, reach: 650, low: FLAK_GROUND.reach, airFirst: true, fire: 8, fliers: 0.35, up: OVERHEAD, straight: true },
-  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true, fire: FIELD_FIRE },
+  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true, fire: 14 },
   popup: { air: true, ground: true, reach: POPUP.reach, straight: true, fire: 12, fliers: 0.35 },
   mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near, fire: 6 },
   rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, fire: 20 },
@@ -88,6 +88,9 @@ function mayTake(ship, e) {
 /** How many of theirs on the ground a siege mortar's shell at `e` would reach. */
 const crowd = (e, sim) => sim.enemies.reduce((n, o) => n + (o.alive && o.ofLanding && o.grounded && o.flight.position.distanceTo(e.flight.position) < SIEGE.blast ? 1 : 0), 0) || 1;
 
+/** How many of the base's guns but `ship` are on `e`. */
+const laid = (e, ship, sim) => sim.baseFight.guns.guns.reduce((n, g) => n + (g.ship !== ship && g.ship.alive && g.ship.ai.quarry === e ? 1 : 0), 0);
+
 /**
  * Whom gun `ship` is on: the nearest foe it may take, one you have hit first (a siege mortar: where the most of them are), but the one it is on while it is about to fire at them or while you
  * are shooting them. Null with none.
@@ -99,7 +102,7 @@ export function foeOf(ship, sim) {
   let best = null, bestD = Infinity;
   for (const e of sim.enemies) {
     if (!mayTake(ship, e)) continue;
-    const d = (_rel.length() * (ground && !airFirst && e.lander?.shielded ? SHIELDED_FAR : 1) * (spotted(e, sim.time) ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers)) / (ship.role === 'mortar' ? crowd(e, sim) ** 2 : 1) + (airFirst && e.grounded ? AFTER : 0);
+    const d = (_rel.length() * (ground && !airFirst && e.lander?.shielded ? SHIELDED_FAR : 1) * (spotted(e, sim.time) && laid(e, ship, sim) < LAY_MOST ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers)) / (ship.role === 'mortar' ? crowd(e, sim) ** 2 : 1) + (airFirst && e.grounded ? AFTER : 0);
     if (d < bestD && !(tower && shipHit(tower, ship.flight.position, e.flight.position, 0, 1) !== null)) [best, bestD] = [e, d];
   }
   return best;
