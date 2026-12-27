@@ -204,7 +204,7 @@ test('the gate opens with it unhurt, and clearing every target never wakes it', 
 
 test('it fights the squadron too: some of its big attacks are for a wingman', () => {
   const mates = new Set();
-  for (const seed of [4, 5]) {
+  for (const seed of [4, 5, 6, 8]) {
     const sim = emptySea({ seed }), at = beside(sim, 450, 1.5, 130);
     until(sim, up, at);
     sim.callWing();
