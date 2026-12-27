@@ -9,7 +9,7 @@ import { DEFENCES, ZONES } from '../src/sim/base.js';
 import { BASTION, DOME_REACH, LANDINGS, LEVEL, SPOTS, offWall } from '../src/gen/baseplan.js';
 import { BASE_REPAIR, REPAIR } from '../src/sim/groundcrew.js';
 import { closedBy } from '../src/sim/targeting.js';
-import { BASE_FIRE, FLAK_GROUND, GUNS, LEVEL_FIRE, LEVEL_HULL, SIEGE, SPOTTED_FIRE, SPOTTED_FOR, foeOf } from '../src/sim/baseguns.js';
+import { BASE_FIRE, FLAK_GROUND, GUNS, LAY_MOST, LEVEL_FIRE, LEVEL_HULL, SIEGE, SPOTTED_FIRE, SPOTTED_FOR, foeOf } from '../src/sim/baseguns.js';
 
 /** The first spot a defence of `id` may stand on, clear of where the tests put the rest. */
 const spotFor = (id) => ({ wall: 'w4', inside: 'i4', outside: 'o2', strip: 's2' })[Object.keys(ZONES).find((z) => ZONES[z].includes(id))];
@@ -180,6 +180,18 @@ test('a gun turns to the dropship or vehicle you have hit before one nearer', ()
   assert.equal(foeOf(gun, sim), far.ship);
   far.ship.spottedAt = sim.time - SPOTTED_FOR - 0.1;
   assert.equal(foeOf(gun, sim), near.ship);
+});
+
+test('at most so many guns turn to what you have hit: the rest of a great base stay on what is near', () => {
+  const guns = Object.fromEntries(SPOTS.filter((p) => p.zone === 'inside').map((p) => [p.id, 'battery'])), sim = baseSim({ quiet: true, base: baseWith(guns, { free: false }) });
+  const [far, near] = [-330, -290].map((z) => foeAt(sim, 'hegemony', true, 0, z, 300).ship), all = sim.baseFight.guns.guns.map((g) => g.ship);
+  far.ofLanding = near.ofLanding = true;
+  const look = () => { for (const g of all) g.ai.quarry = null; for (const g of all) g.ai.quarry = foeOf(g, sim); return all.filter((g) => g.ai.quarry === far).length; };
+  assert.ok(all.length > LAY_MOST && all.every((g) => [far, near].every((e) => e.flight.position.distanceTo(g.flight.position) < GUNS.battery.reach)));
+  assert.equal(look(), 0);
+  far.spottedAt = sim.time;
+  assert.equal(look(), LAY_MOST);
+  assert.equal(all.filter((g) => foeOf(g, sim) === far).length, LAY_MOST, 'and those that turned to it stay');
 });
 
 test('a flak gun is for what flies and the dropships first, and for a vehicle when there is none', () => {

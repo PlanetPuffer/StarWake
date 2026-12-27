@@ -15,7 +15,8 @@ import { BASE_STATES } from '../src/render/base/showing.js';
 import { buildSolids } from '../src/sim/basesolids.js';
 import { BEACON_SHIPS, MEDICAL, SCHOOL, newBase } from '../src/sim/base.js';
 import { guardOf } from '../src/sim/baseattack.js';
-import { BASE_SHIP_FIRE, KEEPS, SHIP_ON_FORCE, UP_MOST } from '../src/sim/baseships.js';
+import { BASE_SHIP_FIRE, KEEPS, PRESS_SHY, SHIP_ON_FORCE, UP_MOST } from '../src/sim/baseships.js';
+import { pickQuarry } from '../src/sim/ai.js';
 import { MAX_WING, WING_GUN } from '../src/sim/wing.js';
 import { createRun, foldLeg } from '../src/sim/run.js';
 import { bossBar, rosterRows } from '../src/ui/hud.js';
@@ -260,6 +261,24 @@ test('one badly hurt comes home to the strip, is mended at its berth, and goes u
   assert.equal(upNow(sim).length, 1);
   assert.equal(upNow(sim)[0].dmg.hull, upNow(sim)[0].dmg.hullMax);
   assert.deepEqual(sim.baseFight.broken, []);
+});
+
+test('a dropship that has come for the tower minds one of those bought less than it is near, and one the Beacon brings as any ship', () => {
+  const sim = baseSim({ base: owned(1), quiet: true }), { tower } = sim.baseFight.stands, one = { role: 'dropship', side: 'hegemony', alive: true, ai: {}, presses: tower, flight: { position: new Vector3(0, tower.flight.position.y, 230) } };
+  till(sim, 1);
+  sim.player.flight.position.set(0, 3000, 0);
+  const [w] = upNow(sim), away = (d) => w.flight.position.copy(one.flight.position).add(new Vector3(0, 0, d));
+  assert.equal(w.pressShy, PRESS_SHY);
+  away(95); // the tower's foot is 100 off
+  assert.equal(pickQuarry(one, sim), tower);
+  away(100 / PRESS_SHY - 5);
+  assert.equal(pickQuarry(one, sim), w);
+  sim.baseFight.ships.call(1);
+  const brought = upNow(sim).find((o) => o !== w);
+  away(500);
+  brought.arrival = 0;
+  brought.flight.position.copy(one.flight.position).add(new Vector3(0, 0, 95));
+  assert.equal(pickQuarry(one, sim), brought);
 });
 
 test('one takes off between two that land: with many hurt at once the strip is shared', () => {
