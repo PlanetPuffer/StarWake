@@ -6,7 +6,7 @@ import { about, bolts, crescent, ease, facing, flown, glowing, lerp, line, shot,
 import { clamp, rig } from './shapes.js';
 import { mix3, pilot, sub, unit, way } from './shots.js';
 
-export const TITLE = 'D1. The Ray, its horns are its arms';
+const TITLE = 'D1. The Ray, its horns are its arms';
 const at = rig(RAY1), thing = (o) => ({ name: RAY1.name, ...o });
 const edge = (it, side) => EDGE1.map(([key, p]) => at(key + side, p, it));
 const TIP = SPAN.at(-1).map((v, i) => v - (HINGES[1][i] ?? 0)).slice(0, 3), tip = (it, side) => at(`out${side}`, [TIP[0], TIP[1], SPAN.at(-1)[3] - HINGES[1][2]], it);
@@ -78,7 +78,7 @@ export function breach(t) {
 }
 
 // ---- the tail: a spear at who sits behind it; cracked, its head comes after you ----
-const lead = way([[0, [10, 26, -250]], [1.5, [0, 30, -330]], [2.6, [-80, 40, -470]], [3.8, [-280, 60, -560]], [5, [-460, 100, -520]]]);
+const lead = way([[0, [30, 26, -190]], [1.3, [0, 30, -310]], [2.6, [-80, 40, -470]], [3.8, [-280, 60, -560]], [5, [-460, 100, -520]]]);
 const leading = (t) => ({ ...flown(lead, t, { bank: 0.006 }), state: flow([[0, FLY], [0.4, FLY], [1.1, { ...FLY, cock: 1, sway: 0.7 }], [1.32, { ...FLY, cock: -0.1, sway: -1 }], [1.9, FLY], [5, FLY]], t, RAY1.base) });
 const OFF = 1.3, meT = way([[0, [0, 0, 0]], [1.3, [0, 0, -60]], [2.2, [60, 10, -100]], [3.1, [90, 30, -190]], [4.0, [30, 40, -270]], [5, [-60, 50, -350]]]);
 const off = at('tail2', [0, 0, 16], leading(OFF)), dart = way([[OFF, off], [1.9, [10, 40, -230]], [2.5, [-50, 44, -120]], [3.0, [-60, 30, -110]], [3.5, [0, 36, -210]], [3.9, [50, 42, -300]], [4.4, [40, 44, -360]]]), HIT = 4.0;
@@ -103,5 +103,5 @@ export function wrap(t) {
   const p = meW(t), look = add(p, [lerp(0, -110, ease(t, 2.2, 3.2)), 18, lerp(-260, 60, ease(t, 2.6, 3.9))]);
   return shot([thing(it), me], add(p, [lerp(6, 120, ease(t, 2.0, 3.2)), 24 + 26 * ease(t, 2, 3), lerp(66, 90, ease(t, 2, 3))]), look, 64, fx, [TITLE, 'Its great move: it shuts round you as it goes by. Get out of its plane']);
 }
-export const SCENES1 = [['D1: how it moves', 7.3, moves], ['D1: from outside', 4, movesOut], ['the drill', 4.7, drill], ['the wing cut', 5, wingCut], ['the noose', 5.2, noose], ['the breach', 4.2, breach], ['the tail', 4.7, tail], ['the wrap', 5, wrap]];
+export const SCENES1 = [['D1: how it moves', 7.3, moves], ['D1: from outside', 3.4, movesOut], ['the drill', 4.4, drill], ['the wing cut', 5, wingCut], ['the noose', 4.8, noose], ['the breach', 4.2, breach], ['the tail', 4.7, tail], ['the wrap', 4.6, wrap]];
 export const MODELS1 = [RAY1, DART];

@@ -8,14 +8,14 @@ import { hash } from '../../../src/gen/shipkit/growparts.js';
 import { rig } from './shapes.js';
 import { mix3, pilot, sub, unit, way } from './shots.js';
 
-export const TITLE = 'E2. The Kraken';
+const TITLE = 'E2. The Kraken';
 const at = rig(KRAKEN3), thing = (o) => ({ name: KRAKEN3.name, ...o });
 const both = (crush, long, more) => ({ crushR: CRUSH[crush], crushL: CRUSH[crush], longT: LONG[long], longB: LONG[long], wave: 0.3, heat: 0.35, burn: 0.8, ...more });
 const SHUT = both('shut', 'shut'), GLIDE = both('shut', 'shut', { crushR: [0.3, 0, 0.35, 0], crushL: [0.3, 0, 0.35, 0], longT: [0.3, 0, 0.25], longB: [0.3, 0, 0.25] }), READY = both('ready', 'ready'), WIDE = both('wide', 'wide');
 const wash = (fx, p, dir, age, size = 1) => { for (let i = 0; i < 16; i++) { const u = age - i * 0.035; if (u > 0 && u < 0.9) (fx.glow ??= []).push([add(p, dir, (10 + 230 * u) * size), (15 + 56 * u) * size, i % 2 ? AMBER : HOT, 0.4 * (1 - u / 0.9)]); } };
 
 // ---- its way of moving: a pulse, a glide with its arms opening, a pulse; a turn over its own length, arms sweeping ----
-const PULSES = [0.3, 1.7, 3.1, 5.6], far = (t) => { let s = 40 * t; for (const p of PULSES) if (t > p) s += 250 * (1 - Math.exp(-(t - p) * 2.4)); return s; }; // how far along its way
+const PULSES = [0.3, 1.7, 3.1, 5.6], far = (t) => { let s = 85 * t; for (const p of PULSES) if (t > p) s += 185 * (1 - Math.exp(-(t - p) * 2.4)); return s; }; // how far along its way
 const me0 = (t) => [4 * Math.sin(t * 0.8), 3 * Math.sin(t * 0.7), -46 * t];
 const swim = way([[0, [-430, 60, -430]], [250, [-190, 20, -380]], [500, [60, 0, -330]], [760, [270, 40, -170]], [960, [250, 90, 40]], [1130, [120, 60, 150]], [1300, [-60, 30, 60]], [1560, [-260, 60, -140]]]);
 const swims = about(me0, (t) => swim(far(t)));
@@ -38,7 +38,7 @@ export function movesOut(t) {
 }
 
 // ---- the clap: a flat ring of force from between its hands ----
-const drift = way([[0, [40, 30, -500]], [2, [0, 14, -400]], [3.2, [-20, 10, -360]], [4.8, [-90, 30, -330]]]), CLAP = 2.05;
+const drift = way([[0, [180, 60, -520]], [2, [20, 14, -400]], [3.2, [-70, 6, -352]], [4.8, [-200, 30, -310]]]), CLAP = 2.05;
 const TILT = 0.42, clapping = (t) => ({ ...facing(drift(t), [0.1, 0.02, -1], [Math.sin(TILT), Math.cos(TILT), 0]), state: { ...flow([[0, READY], [0.4, READY], [1.4, both('wide', 'back', { heat: 0.9 })], [1.75, both('wide', 'back', { heat: 1 })], [CLAP, both('clap', 'back', { heat: 1 })], [2.7, both('clap', 'ready')], [3.8, READY], [5, READY]], t, KRAKEN3.base), beat: t * 4 } });
 const meC = way([[0, [0, 0, 0]], [1.5, [0, 0, -10]], [2.3, [-10, 18, -26]], [3.0, [-34, 74, -46]], [4.8, [-40, 70, -110]]]);
 export function clap(t) {
@@ -46,23 +46,23 @@ export function clap(t) {
   const ring = (r, n = 56) => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * 2 * Math.PI; return add(add(c, x, Math.sin(a) * r), z, Math.cos(a) * r); });
   const warn = ease(t, 0.5, 1.3) * (t < CLAP ? 1 : 0);
   if (warn) { const [a, b] = ['handR', 'handL'].map((h) => at(h, HOLLOW, it)); line(fx, [a, b], 1 + 2 * warn, HOT, warn); fx.glow = [[a, 46 * warn, AMBER, 1], [b, 46 * warn, AMBER, 1]]; fx.sheet = [0.35, 0.65, 1].map((q) => ({ rows: ring(330 * q).map((v, i) => [v, ring(330 * q - 26)[i]]), hex: AMBER, k: 0.5 * warn })); }
-  if (t > CLAP) { const a = t - CLAP, r = 30 + 300 * a, k = 1 - ease(a, 1.6, 2.2), out = ring(r); line(fx, out, 3.4, AMBER, 1.5 * k); fx.sheet = [{ rows: out.map((v, i) => [ring(Math.max(1, r - 60))[i], v]), hex: AMBER, k: 1.3 * k }]; burst(fx, c, a, 80, 4, 0.8); }
-  return shot([thing(it), me], add(p, [6, 20, 66]), add(p, [0, 10, -260]), 62, fx, [TITLE, 'The clap: a ring of force rolls out flat, in the plane its hands met. Leave it']);
+  if (t > CLAP) { const a = t - CLAP, r = 20 + 270 * (a < 1.2 ? a / 1.2 : Math.min(1, Math.max(0, 1 - (a - 1.35) / 1.0))), k = 1 - ease(a, 2.2, 2.4), out = ring(r); line(fx, out, 3.4, AMBER, 1.5 * k); fx.sheet = [{ rows: out.map((v, i) => [ring(Math.max(1, r - 60))[i], v]), hex: AMBER, k: 1.3 * k }]; burst(fx, c, a, 80, 4, 0.8); }
+  return shot([thing(it), me], add(p, [6, 20, 66]), add(p, [0, 10, -260]), 62, fx, [TITLE, 'The clap: a flat ring rolls out from its hands, and back to them. Leave its plane']);
 }
 
 // ---- the wheel: it spins with its arms out, and comes through you ----
 const rolls = way([[0, [-90, 60, -760]], [1.4, [-30, 20, -520]], [2.6, [0, 0, -230]], [3.2, [6, 0, -60]], [3.8, [10, 6, 130]], [4.8, [20, 40, 420]]]);
-const spin = (t) => 0.9 + 1.5 * Math.max(0, t - 0.6), wheeling = (t) => ({ ...facing(rolls(t), sub(rolls(t - 0.05), rolls(t + 0.05)), [0, 1, 0], { roll: spin(t) }), state: { ...flow([[0, READY], [0.9, WIDE], [4.0, WIDE], [4.8, SHUT]], t, KRAKEN3.base), heat: 0.7, beat: t * 4 } });
+const spin = (t) => 0.9 + 1.5 * Math.min(1.4, Math.max(0, t - 0.6)) + 0.75 * 0.8 * (1 - (1 - Math.min(1, Math.max(0, t - 2) / 0.8)) ** 2), wheeling = (t) => ({ ...facing(rolls(t), sub(rolls(t - 0.05), rolls(t + 0.05)), [0, 1, 0], { roll: spin(t) }), state: { ...flow([[0, READY], [0.9, WIDE], [4.0, WIDE], [4.8, SHUT]], t, KRAKEN3.base), heat: 0.7, beat: t * 4 } });
 const meW = way([[0, [0, 0, 0]], [1.6, [0, 0, -20]], [2.4, [54, 50, -34]], [3.1, [66, 66, -60]], [3.8, [60, 60, -90]], [4.8, [30, 50, -150]]]);
 export function wheel(t) {
   const fx = {}, it = wheeling(t), me = pilot(meW, t, fx, 1.5), p = meW(t), go = ease(t, 2.8, 3.8);
   for (const [k, q] of [['handR', [0, 0, 16]], ['handL', [0, 0, 16]], ['tipT', HEAD], ['tipB', HEAD]]) trail(fx, (u) => at(k, q, wheeling(u)), t, { long: 0.7, r: 2, from: 0.7 });
   yours(fx, meW, (f) => wheeling(f + 0.5).at, 0.4, 2.3, t);
-  return shot([thing(it), me], add(p, [lerp(6, 30, go), lerp(20, 34, go), lerp(66, 120, go)]), add(p, [lerp(0, -30, go), 6, -260]), 64, fx, [TITLE, 'The wheel: arms out, it turns as it comes. Go through between two of them']);
+  return shot([thing(it), me], add(p, [lerp(6, 30, go), lerp(20, 34, go), lerp(66, 120, go)]), add(p, [lerp(0, -30, go), 6, -260]), 64, fx, [TITLE, 'The wheel: arms out, it turns as it comes, then holds. Go between two of them']);
 }
 
 // ---- the thrown hand: on its own jet, after you ----
-const holds = way([[0, [120, 40, -480]], [2, [60, 30, -400]], [4.8, [-80, 60, -430]]]), LET = 1.1, BACK = 4.1;
+const holds = way([[0, [220, 40, -520]], [2, [60, 30, -400]], [4.8, [-160, 80, -480]]]), LET = 1.1, BACK = 4.1;
 const letting = (t) => ({ ...facing(holds(t), [-0.25, 0.03, -1], [0.1, 1, 0]), state: { ...flow([[0, READY], [0.8, both('ready', 'ready', { crushL: [1.2, 0, 1.4, 0], heat: 0.9 })], [LET, both('ready', 'ready', { crushL: CRUSH.reach })], [2, READY], [5, READY]], t, KRAKEN3.base), beat: t * 4, lost: t > LET ? ['handL'] : [] } });
 const hand0 = at('handL', [-1.6, 0, 8], { ...letting(LET), state: { ...letting(LET).state, lost: [] } });
 const hunts = way([[LET, hand0], [1.8, [30, 34, -260]], [2.5, [-30, 20, -170]], [3.1, [-100, 30, -150]], [3.7, [-90, 50, -280]], [BACK, [-20, 50, -340]], [4.9, [60, 60, -380]]]);
@@ -76,7 +76,7 @@ export function thrownHand(t) {
 }
 
 // ---- its great move: the closing, on the run ----
-const chase = way([[0, [40, 90, -640]], [1.3, [10, 30, -420]], [2.4, [0, 0, -270]], [3.2, [0, 0, -210]], [4.0, [0, 20, -300]], [5.2, [60, 90, -620]]]), GRIP = 3.15;
+const chase = way([[0, [40, 90, -640]], [1.3, [10, 30, -420]], [2.4, [16, 0, -280]], [3.2, [-30, 0, -215]], [4.0, [-110, 30, -190]], [5.2, [-340, 120, -300]]]), GRIP = 3.15;
 const closing = (t) => ({ ...facing(chase(t), [0, 0.02, -1], [0.2, 1, 0], { roll: 0.35 * t }), state: { ...flow([[0, SHUT], [0.5, READY], [1.4, both('wide', 'wide', { heat: 1 })], [2.2, both('wide', 'wide', { heat: 1 })], [GRIP, both('hug', 'hug', { heat: 1 })], [3.8, both('hug', 'hug', { heat: 1 })], [4.4, SHUT], [5.4, SHUT]], t, KRAKEN3.base), beat: t * 4 } });
 const meG = way([[0, [0, 0, 0]], [1.6, [0, 0, -20]], [2.4, [40, 36, -34]], [3.1, [120, 104, -56]], [4, [150, 130, -100]], [5.2, [150, 130, -190]]]);
 export function theClosing(t) {
@@ -86,13 +86,14 @@ export function theClosing(t) {
   if (t > 4.2) wash(fx, mouth, unit(sub(out, mouth)), t - 4.2, 1.3);
   return shot([thing(it), me], add(p, [lerp(6, 60, ease(t, 2, 3.2)), 24 + 20 * ease(t, 2, 3), lerp(66, 130, ease(t, 2, 3.2))]), add(p, [lerp(0, -110, ease(t, 2.1, 3.2)), lerp(10, -50, ease(t, 2.1, 3.2)), -200]), 64, fx, [TITLE, 'Its great move: four arms close, and it breathes fire between them. Out by a gap']);
 }
-// ---- on the sheet, not in the film: the hooks, and the ink ----
-const stands = (t) => ({ ...facing([10 - 6 * t, 20, -330 + 12 * t], [0, 0.02, -1], [0.1, 1, 0], { roll: 1.2 }), state: { ...both('ready', 'ready', { longT: [0.62, 0, 0.12], longB: [0.62, 0, 0.12], heat: 0.6 }) } });
-const meK = way([[0, [0, 0, 0]], [2, [0, 0, -40]], [2.6, [10, 26, -60]], [4, [30, 60, -120]]]);
-export function hooks(t) {
-  const fx = {}, it = stands(t), me = pilot(meK, t, fx, 1.5), p = meK(t), back = ease(t, 1.4, 3);
-  for (const [k, m] of [['tipT', 1], ['tipB', -1]]) { const a = at(k, HEAD, it), b = [p[0] + (120 - 70 * back) * Math.sign(a[0] - p[0] || m), p[1] + 6 * m, p[2] + 150 - 90 * back]; const pts = Array.from({ length: 15 }, (_, i) => { const u = i / 14; return add(mix3(a, b, u), [Math.sin(u * Math.PI) * 46 * Math.sign(b[0] - p[0]), 0, 0]); }); (fx.line ??= []).push(...pts.slice(1).map((q, i) => [pts[i], q, 1.6])); fx.glow = [...(fx.glow ?? []), [b, 26, AMBER, 1]]; (fx.beam ??= []).push([b, add(b, unit(sub(p, b)), 18), 3.4, AMBER, 1.2]); }
-  return shot([thing(it), me], add(p, [90, 130, 330]), add(p, [0, 10, -100]), 58, fx, null);
+// ---- on the sheet, not in the film: the long reach, and the ink ----
+const REACH = [0.2, 0, -0.16], CURL = [0.62, 0, 1.45];
+const reaches = (t) => ({ ...facing([60 - 40 * t, 10 + 10 * t, -330 + 30 * t], [0, 0.02, -1], [0.1, 1, 0], { roll: 1.3 }), state: { ...flow([[0, READY], [0.8, both('wide', 'ready', { longT: [0.75, 0, -0.1], longB: [0.75, 0, -0.1] })], [1.5, both('wide', 'ready', { longT: REACH, longB: REACH })], [2.6, both('wide', 'ready', { longT: CURL, longB: CURL, heat: 0.8 })], [4, READY]], t, KRAKEN3.base) } });
+const meK = way([[0, [0, 0, 30]], [1.6, [-6, 0, -30]], [2.4, [-30, 44, -60]], [4, [-40, 90, -140]]]);
+export function reach(t) { // the long arms go by you, one each side, and come back from behind
+  const fx = {}, it = reaches(t), me = pilot(meK, t, fx, 1.5), p = meK(t);
+  for (const k of ['tipT', 'tipB']) { trail(fx, (q) => at(k, HEAD, reaches(q)), t, { long: 0.8, from: 0.8, r: 1.8 }); fx.glow.push([at(k, HEAD, it), 30, AMBER, 0.8]); }
+  return shot([thing(it), me], add(p, [150, 190, 170]), add(p, [0, -10, -110]), 60, fx, null);
 }
 const darts = way([[0, [-260, 40, -260]], [1, [-60, 20, -300]], [2, [150, 20, -360]], [4, [460, 60, -480]]]), meI = way([[0, [0, 0, 0]], [2, [0, 30, -70]], [4, [0, 60, -160]]]);
 export function ink(t) { // a cloud left along its way; what is shot into it burns

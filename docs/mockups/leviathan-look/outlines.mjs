@@ -1,5 +1,5 @@
 // The third round's three as black outlines, beside an insect's:
-//   node tests/tools/quicklook.mjs docs/mockups/leviathan-look/outlines.mjs <out.png> 300
+//   node tests/tools/quicklook.mjs docs/mockups/leviathan-look/outlines.mjs <out.png> 260
 // A row each: from above shut, from above open, three quarters open at 300, the front open at 300, three quarters and front at 800; then the insects.
 import { RAY1 } from './d1-ray.js';
 import { RAY2B } from './d2-ray.js';

@@ -5,7 +5,7 @@ import { O, PAINTS, boss, engines, fine, hull, wide } from './d1-ray.js';
 
 export const H = [6.9, 0, -2.6];
 /** The blade shut, and the wing behind it: [x, y, leading z, trailing z, thickness]. */
-export const BLADE = [[7.2, 0, -5.4, 0.3, 2.3], [12, 0.1, -5.0, 0.9, 1.9], [17.4, 0.2, -2.7, 2.9, 1.35], [22.6, 0.2, 1.5, 5.8, 0.85], [27, 0.1, 6.6, 9.1, 0.42], [30.6, 0, 12.6, 13.1, 0.1]];
+const BLADE = [[7.2, 0, -5.4, 0.3, 2.3], [12, 0.1, -5.0, 0.9, 1.9], [17.4, 0.2, -2.7, 2.9, 1.35], [22.6, 0.2, 1.5, 5.8, 0.85], [27, 0.1, 6.6, 9.1, 0.42], [30.6, 0, 12.6, 13.1, 0.1]];
 const WING = [[4.6, 0, 0.6, 11.6, 1.9], [12, 0.1, 1.1, 9.8, 1.5], [17.4, 0.2, 3.2, 9.2, 1.0], [22.6, 0.2, 6.1, 10.4, 0.62], [27, 0.1, 9.4, 12.6, 0.3], [29, 0.03, 12, 13.6, 0.1]];
 const HINGES = [[4.6, 0, 5], [17.4, 0.2, 6]], WAY = fine(BLADE), BACK = fine(WING);
 
@@ -35,14 +35,13 @@ for (const [side, m] of [['R', 1], ['L', -1]]) Object.assign(pieces, {
 });
 /**
  * `open` its blades, 0 shut in the wings to 1 closed before its head (0.45: straight out to the sides and forward);
- * `openR`, `openL` one side's more. `lift`, `flap`, `beat` its wings, blades and all; `fold` the wings behind the blades drawn
- * down and back. `lost` pieces gone, by name.
+ * `openR`, `openL` one side's more. `lift`, `flap`, `beat` its wings, blades and all. `lost` pieces gone, by name.
  */
-function pose({ open = 0, openR = 0, openL = 0, flap = 0, beat = 0, lift = 0, liftR = 0, liftL = 0, fold = 0, lost = [] }, p) {
+function pose({ open = 0, openR = 0, openL = 0, flap = 0, beat = 0, lift = 0, liftR = 0, liftL = 0, lost = [] }, p) {
   for (const [s, o, l] of [['R', openR, liftR], ['L', openL, liftL]]) {
     const up = 0.03 + 0.14 * Math.sin(beat) * flap + 0.3 * (lift + l), out = Math.min(1, (open + o) * 4), late = 0.3 * Math.sin(beat - 0.8) * flap;
-    p[`in${s}`].rotation.set(0, 0, up - 0.25 * fold);
-    p[`out${s}`].rotation.set(0, 0, (0.2 * lift + late) * out - 0.4 * fold);
+    p[`in${s}`].rotation.set(0, 0, up);
+    p[`out${s}`].rotation.set(0, 0, (0.2 * lift + late) * out);
     p[`blade${s}`].rotation.set(0, 2.22 * (open + o), up * (1 - out * 0.8), 'YXZ');
   }
   for (const name of lost) p[name].visible = false;

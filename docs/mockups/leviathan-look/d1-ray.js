@@ -11,7 +11,6 @@ export function boss(k, [x, y, z], r, high, { cap = 'body', ring = 'metal' } = {
   for (const s of [1, -1]) {
     k.rod([x, y + s * high * 0.86, z], [x, y + s * high, z], r * 1.04, { r1: r * 0.96, seg: 20, paint: ring, both: false });
     k.rod([x, y + s * high * 0.98, z], [x, y + s * (high + 0.16 * r), z], r * 0.8, { r1: r * 0.66, seg: 20, paint: cap, both: false });
-    
   }
 }
 /** The hull both Rays share, from `nose` back: two great plates a side on its back and two on its belly, one red keel. */
@@ -133,7 +132,7 @@ function pose({ open = 0, bend = 0, openR = 0, openL = 0, bendR = 0, bendL = 0, 
   p.spear.position.z = 11 * thrust;
   for (const name of lost) p[name].visible = false;
 }
-export const PAINTS = { body: 0xb9b09c, accent: 0x8a3a34, patch: 0x958d7c, dark: 0x2c292b, metal: 0x74746f, glass: 0x140d08, soot: 0x08080a, fire: 0xffb050, lamp: 0xffb050, flesh: 0x74323c, vein: 0xffa040, mark: 0x7d3b38, heat: 0xffa040 };
+export const PAINTS = { body: 0xeee4cc, accent: 0xb44a40, patch: 0xd2c8b2, dark: 0x3c383a, metal: 0x8c8c86, glass: 0x140d08, soot: 0x08080a, fire: 0xffb050, lamp: 0xffb050, flesh: 0x74323c, vein: 0xffa040, mark: 0x7d3b38, heat: 0xffa040 };
 export const RAY1 = {
   name: 'D1, the Ray, its horns its arms', pieces, pose, unit: 10, origin: true, moving: true, radius: 60, flame: 9, wound: 2.4, base: { flap: 0.3, beat: 0.6, burn: 1.6, heat: 0.12 },
   palette: EMBER, travel: { open: [0, 1], bend: [0, 1], lift: [-0.8, 1], thrust: [0, 1] }, paints: PAINTS,

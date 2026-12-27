@@ -3,7 +3,7 @@
 //
 //   node tests/tools/quicklook.mjs <looks file> <out.png> [cell width]
 //
-// The looks file exports `LOOKS = { cols, cells: [cell] }`. A cell is `{ model, state, from: [x, y, z], up, black }`, the
+// The looks file exports `LOOKS = { cols, cells: [cell], tall }` (`tall`: a cell's height by its width). A cell is `{ model, state, from: [x, y, z], up, black }`, the
 // model seen from that side, filling the cell; or, with `off` (world units), as it is seen from that far off, the cell the
 // whole height of the game's screen (56 degrees), so that two of them compare. `yaw`, `pitch`, `roll` turn it. Or
 // `{ outline: [[[x, y], ...], ...] }`: flat shapes (-1 to 1) in black, to set beside it. What a piece moves inside itself

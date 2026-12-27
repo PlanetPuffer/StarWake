@@ -3,14 +3,14 @@
 import * as THREE from 'three';
 import { AMBER, HOT, add } from './fx.js';
 import { clamp, ease, lerp } from './shapes.js';
-import { heading, len, sub, unit, view as lit } from './shots.js';
+import { len, sub, unit, view as lit } from './shots.js';
 
-export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const M = new THREE.Matrix4(), T = new THREE.Matrix4(), EUL = new THREE.Euler();
 /** `{ at, yaw, pitch, roll }` of what looks along `f` with its back to `u`, turned `turn` about its own upright and `roll` about its length. */
-export function facing(at, f, u, { turn = 0, roll = 0, tip = 0 } = {}) {
+export function facing(at, f, u, { turn = 0, roll = 0 } = {}) {
   const z = unit(f).map((v) => -v), x = unit(cross(u, z)), y = cross(z, x);
-  M.makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z)).multiply(T.makeRotationFromEuler(EUL.set(tip, turn, roll, 'YXZ')));
+  M.makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z)).multiply(T.makeRotationFromEuler(EUL.set(0, turn, roll, 'YXZ')));
   EUL.setFromRotationMatrix(M, 'YXZ');
   return { at, yaw: EUL.y, pitch: EUL.x, roll: EUL.z };
 }
@@ -21,15 +21,15 @@ export function flown(path, t, { bank = 0.012, ...own } = {}) {
 }
 /** `path` as `me` sees it: a way told by where you are. */
 export const about = (me, path) => (t) => add(me(t), path(t));
-export const FILL = 1.5;
+const FILL = 0.7;
 export const shot = (things, eye, look, fov, fx, words) => lit(things, eye, look, fov, fx, { fill: FILL, words });
 /** Over your shoulder, turned to `mark(t)` as a pilot turns; `keep` how steep it will look; a little of the turn still to come. */
-export function shoulder(me, mark, t, { back = 62, up = 17, keep = 0.55, lag = 0.25, raise = 0 } = {}) {
+export function shoulder(me, mark, t, { back = 62, up = 17, keep = 0.55, lag = 0.25 } = {}) {
   const at = me(t);
   let d = [0, 0, 0];
   for (let i = -3; i <= 3; i++) d = add(d, unit(sub(mark(t - lag + i * 0.09), at)));
   d = unit(d); d = unit([d[0], clamp(d[1], -keep, keep) * 0.8, d[2]]);
-  return { eye: add(add(at, d, -back), [0, up, 0]), look: add(add(at, d, 300), [0, 6 + raise, 0]) };
+  return { eye: add(add(at, d, -back), [0, up, 0]), look: add(add(at, d, 300), [0, 6, 0]) };
 }
 /** A line of light through `pts`, fading toward its first point if `fade`. */
 export function line(fx, pts, r, hex = AMBER, k = 1, fade = false) { for (let i = 0; i < pts.length - 1; i++) (fx.beam ??= []).push([pts[i], pts[i + 1], r, hex, k * (fade ? (i + 1) / pts.length : 1)]); }
@@ -68,4 +68,4 @@ export function yours(fx, me, mark, t0, t1, t, step = 0.12) {
     if (a > time && a < time + 0.16) (fx.glow ??= []).push([mark(f), 13, 0xbfe6ff, 1.1 * (1 - (a - time) / 0.16)]);
   }
 }
-export { ease, heading, lerp };
+export { ease, lerp };

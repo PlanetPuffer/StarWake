@@ -13,7 +13,7 @@ function clad(k, at, a, b, { rise = 0.16, paint = 'body', n = 6 } = {}) {
   for (const m of [1, -1]) lay(k, at, [[a + 0.2, 3.7 * m], [b - 0.2, 3.7 * m], [b - 0.2, 6.9 * m], [a + 0.2, 6.9 * m]], { ...o, nv: 4, rise: rise * 0.7 });
 }
 const tube = (k, keys, o = {}) => k.hull(keys, { section: ROUND, smooth: true, steps: 5, both: false, paint: 'dark', ends: ['dark', 'dark'], ...o }).at;
-export const SHOULDER = [6.0, 0, 6.0], LINE = [0, 2.7, 6.2], CR = 9, PA = 10;
+const SHOULDER = [6.0, 0, 6.0], LINE = [0, 2.7, 6.2], CR = 9, PA = 10;
 
 function body(k) {
   const at = k.hull([[-25, 0.15, 0.12, 0.12], [-21, 2.4, 1.2, 1.05], [-14, 5.4, 2.7, 2.2], [-6, 7.6, 3.7, 3.0], [0, 7.9, 3.9, 3.2], [4.5, 7.0, 3.5, 3.0], [7.4, 5.0, 2.8, 2.5]], { section: ROUND, smooth: true, steps: 5, paint: 'dark', ends: ['dark', 'dark'] }).at;
@@ -94,7 +94,7 @@ function pose({ crush = CRUSH.shut, crushR = crush, crushL = crush, long = LONG.
 export const KRAKEN3 = {
   name: 'E2, the Kraken', pieces, pose, unit: 10, origin: true, moving: true, radius: 60, flame: 10, wound: 2.6, base: { crush: CRUSH.shut, long: LONG.shut, wave: 0.2, beat: 0.6, burn: 1.4, heat: 0.3 },
   palette: EMBER,
-  paints: { body: 0x8d9f98, accent: 0xa8552f, patch: 0x70807b, dark: 0x23292b, metal: 0x6d7877, glass: 0x0a1118, soot: 0x07080a, fire: 0xffb050, lamp: 0xffb050, flesh: 0x5a3a2e, vein: 0xffa040, mark: 0xa8552f, heat: 0xff9a3c },
+  paints: { body: 0xb4c8c0, accent: 0xc4663a, patch: 0x96a8a2, dark: 0x343c3f, metal: 0x86928f, glass: 0x0a1118, soot: 0x07080a, fire: 0xffb050, lamp: 0xffb050, flesh: 0x5a3a2e, vein: 0xffa040, mark: 0xa8552f, heat: 0xff9a3c },
 };
 /** The middle of a hand's hollow, in the piece `hand`; the head of a long arm, in the piece `tip`. */
 export const HOLLOW = [PALM + 1, 0, 8], HEAD = [0, 0, 18.4];

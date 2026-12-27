@@ -6,7 +6,7 @@ import { about, crescent, ease, facing, flown, glowing, lerp, line, shot, should
 import { rig } from './shapes.js';
 import { mix3, pilot, sub, unit, way } from './shots.js';
 
-export const TITLE = 'D2. The Ray, its wings are its arms';
+const TITLE = 'D2. The Ray, its wings are its arms';
 const at = rig(RAY2B), thing = (o) => ({ name: RAY2B.name, ...o }), edge = (it, side) => EDGE2.map((p) => at(`blade${side}`, p, it)), tip = (it, side) => at(`blade${side}`, EDGE2.at(-1), it);
 export const SPREAD = 0.42, REACH = 0.72; // its blades straight out to the sides; reaching
 const FLY = { open: 0, flap: 0.3, burn: 2, heat: 0.15 };
