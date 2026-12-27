@@ -28,8 +28,8 @@ export const LINE = Object.freeze({ reach: 700, gap: 1.2, out: 1.2, haul: 9, int
 /** The cradle takes `shut` s to close on one, which is then `aft` s in the passage and `gate` s going out past the gate's petals. */
 export const PASSAGE = Object.freeze({ shut: 1, aft: 3, gate: 2.9 });
 /** At most this many of its raiders alive at once, and this many in all. */
-export const AT_ONCE = 2, IN_ALL = 6;
-/** It comes with wrecks already on its lines, these in turn: as many as its wave (of `wakeable` ships that could wake) leaves it short of, two at the least. Of a hundred such waves ten have none, and half three or fewer: most of what flies there is the Bloom's own, which never wakes. */
+export const AT_ONCE = 2, IN_ALL = 4;
+/** It comes with wrecks already on its lines, these in turn: as many as its wave (of `wakeable` ships that could wake) leaves it short of, two at the least. Most of what flies there is the Bloom's own, which never wakes. */
 export const BRINGS = Object.freeze(['gunboat', 'strafer', 'dart', 'strafer']);
 export const bringsFor = (wakeable) => BRINGS.slice(0, Math.max(2, Math.min(BRINGS.length, IN_ALL - wakeable)));
 /** Fire does this many times its damage to a raider still in the gate: it has half its hull till it is clear. */

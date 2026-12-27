@@ -98,7 +98,7 @@ test('a wreck too far off is left alone', () => {
   assert.ok(!events.some((e) => e.type === 'lineThrown'));
 });
 
-test('never more than two of its raiders at once, nor six in all', () => {
+test('never more than two of its raiders at once, nor four in all', () => {
   const { sim, c } = here();
   let most = 0;
   run(sim, 170, (t) => {
@@ -108,7 +108,7 @@ test('never more than two of its raiders at once, nor six in all', () => {
     if (alive.length === AT_ONCE && !alive[0].onStrip && t % 9 < DT) { harm(sim, alive[0], 1e6); }
   });
   assert.equal(most, AT_ONCE);
-  assert.ok(c.out > 3 && c.out <= IN_ALL, `${c.out} woken`);
+  assert.ok(c.out > 2 && c.out <= IN_ALL, `${c.out} woken`);
 });
 
 test('a wreck shot on its line is gone for good', () => {
@@ -226,7 +226,7 @@ test('it leads the last wave of a Bloom incursion with no boss, in place of an e
   assert.ok(sim.cleared);
 });
 test('it brings more of its own where its wave has little to wake: four with none, never under two', () => {
-  assert.deepEqual([0, 2, 3, 5, 12].map((n) => bringsFor(n).length), [4, 4, 3, 2, 2]);
+  assert.deepEqual([0, 2, 3, 5, 12].map((n) => bringsFor(n).length), [4, 2, 2, 2, 2]);
 });
 test('no sector but such a one brings it, and none before CRESCENT_FROM', () => {
   assert.ok(!incursion({ number: CRESCENT_FROM - 1 }).crescent);

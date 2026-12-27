@@ -54,7 +54,7 @@ false })`), but `render/warship.js` never asks for it: worth adding only if `gpu
 Marks as in the design: *(Proposal)* for the owner to like or not. The numbers of its §2 and §3 stand unless said here.
 
 - **What it hauls**: a wreck within 700, one a winch, 12 s from first hold to the cradle. One at a time goes through, in 4 s: 1 for the cradle
-  to shut, 3 for the passage. The rest wait on their lines. At most two of its raiders alive at once, six in all.
+  to shut, 3 for the passage. The rest wait on their lines. At most two of its raiders alive at once, four in all *(settled in the build: six was too much for an incursion's last wave)*.
 - **A wreck shut inside is safe from you. Those waiting on lines are not**: shoot one and it is gone for good. *(Proposal)*
 - **A winch off** (190 each): its line drops and the wreck on it drifts free, never to be hauled again by another winch. Fewer winches, fewer
   lines. **All four off and it breaks up**, whatever is inside with it.
