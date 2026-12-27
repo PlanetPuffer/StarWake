@@ -2,7 +2,7 @@
 // and the route's cards redrawn once a run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BEACON_MIX } from '../src/sim/beaconcard.js';
+import { BEACON_MIX } from '../src/sim/storycard.js';
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { canRedraw, fitRelic, redraw, relicsOf } from '../src/sim/storyrelics.js';
 import { advanceRun, createRun, routeCards } from '../src/sim/run.js';

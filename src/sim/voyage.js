@@ -12,7 +12,7 @@ import { CHAPTERS, NOTES, RECORDINGS } from './voyagewords.js';
  * How many chapters are in the game, from the first: the one switch. One not out has no recordings, and the log says
  * nothing of it. A build that adds a chapter's sector turns it (the design's build plan).
  */
-export const CHAPTERS_OUT = 1;
+export const CHAPTERS_OUT = 2;
 /** Recordings a chapter. */
 export const EACH = 4;
 /** The rank that opens chapter `n` (1 the first): 2, 4, 6, 8, 10. */
@@ -70,6 +70,8 @@ export const chapterDue = (voyage, out = CHAPTERS_OUT) => (voyage && voyage.hear
 
 /** Whether the road is lit again in `voyage`: the first chapter done. */
 export const roadLit = (voyage) => (voyage?.done ?? 0) >= 1;
+/** Whether the repair drones know you for a friend in `voyage`: the second done, the living hull's wound shut. */
+export const dronesTame = (voyage) => (voyage?.done ?? 0) >= 2;
 
 /** What Encounters says besides of `id`, as far as the story is known in `voyage`: a line each, in order. */
 export const storyNotes = (id, voyage) => (NOTES[id] ?? []).filter((n) => (voyage?.heard ?? 0) >= n.heard && (voyage?.done ?? 0) >= n.done).map((n) => n.text);
@@ -96,7 +98,7 @@ export function voyageHere(run) {
 }
 
 /** The kind of mission that is each chapter's sector, the first at index 0. */
-const SECTORS = ['beacon'];
+const SECTORS = ['beacon', 'wound'];
 
 /** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after. */
 export function voyageAfter({ voyage: had, sector }, sim) {

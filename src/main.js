@@ -83,7 +83,7 @@ import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
-import { BEACON_MIX } from './sim/beaconcard.js';
+import { BEACON_MIX, WOUND_MIX } from './sim/storycard.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -1661,13 +1661,14 @@ function debugCapitalRaid() {
  * Debug: this sector again from its space leg, as the run entered it, as an objective sector (no twist, no planet, no
  * capital raid, no fleet battle: an objective card never has them, see objectives.js), in turn: an escort in your
  * first rival's space, then one with its wing, then a defend in your space attacked by that rival (with its wing, as
- * its card always brings one), then an intercept in that rival's space (solo), then the story's first beacon, then as it was drawn but solo; says
- * which. A pilot of the Bloom or of no side has the beacon alone. Once the ship is destroyed it does nothing (see debugRebuild).
+ * its card always brings one), then an intercept in that rival's space (solo), then the story's first beacon and its living hull, then as it was drawn but solo; says
+ * which. A pilot of the Bloom or of no side has the story's alone. Once the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugObjective() {
   if (!sim.player.alive) return;
   const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side), all = SIDE_IDS.includes(run.side);
-  const next = kind === 'beacon' ? null
+  const next = kind === 'wound' ? null
+    : kind === 'beacon' ? { mix: WOUND_MIX, territory: fillTerritory('open', run.side), says: 'THE LIVING HULL' }
     : kind === 'intercept' || !all ? { mix: BEACON_MIX, territory: fillTerritory('open', run.side), says: 'THE FIRST BEACON' }
     : kind === 'defend' ? { mix: { kind: 'intercept', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'INTERCEPT' }
       : kind !== 'escort' ? { mix: { kind: 'escort', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'ESCORT' }

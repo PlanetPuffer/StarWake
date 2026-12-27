@@ -3,10 +3,11 @@
 // LIGHT_TIME, and it fires: the sector is won and the gate opens beside it. Rogues come for the tender all the way, the
 // last of them as it docks. It is an escort of one (escort.js), and all of its own is here: the plan, where the beacon
 // and its gate stand, and what happens once the tender is there. The world flies and hurts the tender on the convoy's
-// chassis; the frame settles it (objectives.js). Whether the chapter waits for it is voyage.js's, its card on the route beaconcard.js's.
+// chassis; the frame settles it (objectives.js). Whether the chapter waits for it is voyage.js's, its card on the route storycard.js's.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { BERTH } from '../gen/beaconplan.js';
 import { planEscort } from './escort.js';
+import { createScatter } from './scatter.js';
 
 /** The tender's way, from an edge of the sector to the beacon's foot: shorter than a convoy's, as the lighting takes its time after it. */
 export const BEACON_ROUTE = 2100;
@@ -18,8 +19,8 @@ export const DOCK_TIME = 4;
 export const LIGHT_TIME = 30;
 /** The gate stands this far to the right of the tower: both past the field's rocks and wrecks. */
 export const BESIDE_GATE = 78;
-/** The beacon lit, those still after the tender jump away one by one, this far apart; the gate opens this long after it fires. */
-export const FLEE_GAP = 0.35, GATE_AFTER = 3;
+/** The beacon lit, those still after the tender jump away (scatter.js); the gate opens this long after it fires. */
+export const GATE_AFTER = 3;
 
 /**
  * The sector `s` as planEscort plans an escort (from `rng`, `held` its space, mix and veterans), but one tender's look
@@ -61,7 +62,7 @@ const _from = new Vector3();
  */
 export function createBeacon(sim, { emit, flee }) {
   const m = sim.mission, { dock } = m.place;
-  let gap = 0;
+  const scatter = createScatter(sim, flee);
   return {
     /** The tender `f` has come to its berth, or is held in it: true, and the world leaves its flight alone. */
     holds(f, dt) {
@@ -82,11 +83,7 @@ export function createBeacon(sim, { emit, flee }) {
     step(dt) {
       if (m.fired !== null) {
         m.fired += dt;
-        gap -= dt;
-        if (gap > 0) return;
-        const next = sim.enemies.find((e) => e.alive && e.attacker);
-        if (next) flee(next);
-        gap = FLEE_GAP;
+        scatter(dt);
       } else if (!m.done && m.docked >= DOCK_TIME && sim.player.alive) {
         m.lit += dt;
         if (m.lit < LIGHT_TIME) return;
