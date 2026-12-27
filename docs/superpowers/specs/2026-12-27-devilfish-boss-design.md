@@ -138,3 +138,8 @@ the Devilfish from the next time it is read.
 - **A part shot off in the middle of what needs it ends that at once**, its warning or its fire: a tail gone stops the lance or the whip, both horns
   the horns and the shears, both outer wings the noose. It used to go on from where the part had been.
 - It comes in on the way it jumped, as the others do, and its edge arrow warns from an attack's sign till it is done.
+- After those fixes, 12 fights a row (`devilfishfight`, no wing): an average pilot brings it down in 81, 93, 89 and 86 s at sectors 5, 8, 10 and 12,
+  47 of 48 times, and would have died in 2, 6, 6 and 8 of 12; a good one in 69 and 72 s at 5 and 10, and would have died in 0 and 1. Before them: 88,
+  91, 91 and 94 s, 2, 5, 9 and 9; 64 and 69 s, 0 and 1.
+- Main's Crescent came while this was built, and two of its things are near two of this one's: its peaks fire two beams that meet ahead of it (here the
+  shears, from the horns, which sweep shut), and it lies open to more harm after its charge (here its joints, after the great move).

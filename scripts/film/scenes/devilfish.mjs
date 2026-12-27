@@ -86,9 +86,9 @@ export const SCENES = {
   cross: seat('cross', 'Both wings at once: three walls, with holes in them', 5, climb(1), { more: { phase: 2 } }),
   breach: seat('breach', 'A light on your belly, then a bar of it: it is coming up through there', 4.6, across(1), { sees: 1.7, lasts: 1.3, more: { phase: 2 } }),
   noose: {
-    words: 'A wing tip burns a ring round you, and it draws tight: climb out of it', seconds: 7.5, rigid: true, set: () => until('noose', { phase: 2 }),
-    fly() { t += 1 / 60; alone(); b.ai.rest = 1; on(t > 5 ? climb(1)() : nose().setY(0).multiplyScalar(300).add(f.position), 0.1, t > 5 ? 1 : 0.4, false); },
-    eye: () => f.position.clone().add(v(120, 330, 330)), at: () => f.position,
+    words: 'A wing tip burns a ring round you, and it draws tight: climb out of it', seconds: 8.4, rigid: true, set: () => until('noose', { phase: 2 }),
+    fly() { t += 1 / 60; alone(); b.ai.rest = 1; on(t > 6.2 ? climb(1)() : nose().setY(0).multiplyScalar(300).add(f.position), 0.1, t > 6.2 ? 1 : 0.4, false); },
+    eye: () => f.position.clone().add(v(90, 210, 400)), at: () => f.position.clone().add(v(0, -20, 0)),
   },
   parts: {
     words: 'Horns, wings and tail come off, in any order, and take their attacks with them', seconds: 5.4, rigid: true, set: () => { meet({ phase: 2, ahead: 330 }); sw.advance(1); },
