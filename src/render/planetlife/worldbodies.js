@@ -46,7 +46,7 @@ export function lavaBeast() {
   return b.finish(2);
 }
 
-const HULL = 0xeef0ea, KEEL = 0x5e7078, TRIM = 0x2f8f9c, PANE = 0xfff6dc, CARGO = [0x4c8f8a, 0xd8cfae, 0x5f7f9c, 0xf0eee4, 0x7c8f5c, 0x9a94b4];
+const HULL = 0xd8dcd6, KEEL = 0x5e7078, TRIM = 0x2f8f9c, PANE = 0xfff6dc, CARGO = [0x4c8f8a, 0xd8cfae, 0x5f7f9c, 0xf0eee4, 0x7c8f5c, 0x9a94b4];
 /** Half its length and width, its height over its middle and depth under it, as it is drawn. */
 export const LINER = Object.freeze({ long: 31, wide: 9.5, up: 8.5, down: 6 }), AIRSHIP = Object.freeze({ long: 17, wide: 6.6, up: 7, down: 8 });
 /** A freight liner: a round-nosed hull with its cargo stacked on deck, a glazed bridge forward, two big quiet engines on short arms, a tail with its line's colour. */
@@ -58,7 +58,7 @@ export function liner() {
     for (let k = 0; k < 9; k++) b.box([s * 5, 0.25, -17 + k * 3.2], [0.16, 0.42, 1.1], { back: PANE, move: lit });
     b.box([s * 5.4, -1.2, -17], [4.4, 0.9, 5], { back: KEEL });
     b.tube([[s * 7.5, -1.2, -24.5], [s * 7.5, -1.2, -23.5], [s * 7.5, -1.2, -17], [s * 7.5, -1.2, -11.5], [s * 7.5, -1.2, -10.6], [s * 7.5, -1.2, -11.2]], [1.15, 1.6, 2, 1.95, 1.6, 0.9], { sides: 12, back: [KEEL, HULL, HULL, TRIM, TRIM, 0x24343a], belly: [KEEL, KEEL, KEEL, TRIM, TRIM, 0x24343a] });
-    b.tube([[s * 7.5, -1.2, -24.4], [s * 7.5, -1.2, -25.2]], [0.95, 0.5], { sides: 10, back: 0xd6ecff, move: lit });
+    b.tube([[s * 7.5, -1.2, -24.4], [s * 7.5, -1.2, -25.2]], [0.95, 0.5], { sides: 10, back: 0xd6ecff, move: () => [0, 0, 0, 0.45] });
   }
   for (let row = 0; row < 7; row++) for (const s of [-1, 1]) { // the cargo, some of it two high
     const two = (row * 5 + (s > 0 ? 3 : 0)) % 4 !== 0, at = -15.6 + row * 3.9;

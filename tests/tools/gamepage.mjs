@@ -567,6 +567,10 @@ export const SCENES = {
   rockyfolk: SURFACE('rocky', 0, FACE('{ x: -650, y: 82, z: 1250 }', '{ x: -550, y: 45, z: 1260 }').repeat(12)),
   icefolk: SURFACE('ice', 0, FACE('{ x: -690, y: 74, z: 990 }', '{ x: -640, y: 45, z: 1120 }').repeat(12)),
   desertfolk: SURFACE('desert', 0, FACE('{ x: -840, y: 52, z: -390 }', '{ x: -770, y: 22, z: -280 }').repeat(12)),
+  // …of the other three: in a stand of the alien cups, by a fountain in a lake of lava as it goes, among a city's liners and banners
+  cups: SURFACE('alien', 0, FACE('{ x: -165, y: 62, z: 20 }', '{ x: -262, y: 30, z: 79 }').repeat(8)),
+  lavalake: SURFACE('lava', 0, FACE('{ x: -520, y: 42, z: 100 }', '{ x: -607, y: 18, z: 145 }').repeat(6)),
+  liners: SURFACE('city', 0, FACE('{ x: -250, y: 165, z: 330 }', '{ x: -320, y: 140, z: 560 }').repeat(12)),
   clouds: SURFACE('ocean', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 430, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 430, z: 60 }')), // level with the clouds, their dearest
   smoke: SURFACE('lava', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 820, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 420, z: 60 }')), // over a planet's most clouds, looking down through them
   ring: LANDMARK('desert', 'ring', 31676, 200, 110, 110), // by each landmark drawn with the ship kit, filling the view

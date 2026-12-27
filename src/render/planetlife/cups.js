@@ -22,7 +22,7 @@ const PLACE = /* glsl */ `float far = length(aAt.xz - uShip.xz), size = aAt.w * 
 
 export function createCups({ terrain, seed, shared, fill, fought, barsNear }) {
   const { wind } = terrain.plan, noise = createNoise3D(createRng(seed).fork('cups')), up = new THREE.Vector3(), uShip = { value: new THREE.Vector3() }, uWent = { value: new THREE.Vector3(0, 1e5, 0) };
-  const material = living(shared, { name: 'cup', fill, uniforms: { uShip, uWent, uAir: { value: new THREE.Vector2(Math.cos(wind), Math.sin(wind)) } }, both: 'varying float vLit;', pars: 'uniform vec3 uShip, uWent; uniform vec2 uAir;', place: PLACE, glow: 'totalEmissiveRadiance += diffuseColor.rgb * vLit * 0.6;' });
+  const material = living(shared, { name: 'cup', fill, uniforms: { uShip, uWent, uAir: { value: new THREE.Vector2(Math.cos(wind), Math.sin(wind)) } }, both: 'varying float vLit;', pars: 'uniform vec3 uShip, uWent; uniform vec2 uAir;', place: PLACE, glow: 'totalEmissiveRadiance += diffuseColor.rgb * vLit * 0.52;' });
   material.side = THREE.FrontSide; // (a petal is lit within and dark without)
   function grow(i, j) {
     const r = createRng(hashSeed(seed, 'cups', i, j)), cups = [];

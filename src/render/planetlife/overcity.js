@@ -14,9 +14,9 @@ export const ROUNDS = Object.freeze({
   liners: { of: 5, high: [95, 210], blocks: [3, 8], speed: 11, clear: 5, off: 60 },
   airships: { of: 3, high: [70, 150], blocks: [2, 4], speed: 5, clear: 5, off: 60 },
 });
-/** On roofs at least `over` the ground, `share` of them, `size` of what is drawn (12 high, 10 long), out to `reach`. */
-export const BANNERS = Object.freeze({ over: 38, share: 0.34, size: [0.75, 1.15], reach: 640, off: 20 });
-const TURN = 70, STEP = 12, MIDDLE = 900, TRIES = 60; // a round's corners; how finely it is looked along; how far out its middle may be; how many are tried for all of them
+/** On roofs `over` the ground (higher ones carry masts of their own, citydetail.js), `share` of them, `size` of what is drawn (12 high, 10 long), out to `reach`. */
+export const BANNERS = Object.freeze({ over: [38, 100], share: 0.42, size: [1.1, 1.6], reach: 640, off: 20 });
+const TURN = 70, STEP = 12, MIDDLE = 900, TRIES = 120; // a round's corners; how finely it is looked along; how far out its middle may be; how many are tried for all of them
 const HUES = [0x9cd4de, 0xf4f0e2, 0xb4c6f0, 0xd2e4b8, 0xd6c8f2, 0xa6dcd0].map((c) => new THREE.Color(c));
 const ROOFS = new Set(['tower', 'twin tower', 'stilt tower', 'slab block', 'stepped tower']); // (flat, and lived under)
 
@@ -87,7 +87,7 @@ export function createBanners({ terrain, seed, shared, fill, fought, chunk }) {
   function grow(i, j) {
     const r = createRng(hashSeed(seed, 'banners', i, j)), out = [];
     for (const p of chunk(i, j)) {
-      if (!ROOFS.has(p.kind) || p.height < over) continue;
+      if (!ROOFS.has(p.kind) || p.height < over[0] || p.height > over[1]) continue;
       const mine = r.next(), big = r.next(), hue = HUES[r.int(0, HUES.length - 1)];
       if (mine < share && !fought(p.x, p.z, off)) out.push({ x: p.x, y: p.y + p.height, z: p.z, size: size[0] + (size[1] - size[0]) * big, turn, how: [hue.r, hue.g, hue.b, 0] });
     }

@@ -15,7 +15,7 @@ const thickest = (name, wide = 70) => {
 /** `scene`, begun when the fountain it flies to has been going `at` seconds. */
 const spouting = (scene, at) => ({ ...scene, set() { scene.set(); const i = drawn('fountains').userData.shown.findIndex(Boolean), how = () => drawn('fountains').children[0].material.uniforms.uHow.value[i].x; let was = how(); for (let k = 0; k < 2000 && !(was <= at && how() > at); k++) { was = how(); scene.fly(0); sw.advance(0.05); } } });
 /** Flown over the lakes until the beast has just come up before you, then `seconds` of it. */
-function beast(words, { seconds, seed, up, speed = 55, by = 1.4 }) {
+function beast(words, { seconds, seed, up, speed = 25, by = 2 }) {
   let at, c, s;
   const path = (t) => v(at.x + c * speed * t, at.y, at.z + s * speed * t);
   return {
@@ -31,7 +31,7 @@ function beast(words, { seconds, seed, up, speed = 55, by = 1.4 }) {
           if (!b || b.t > 0.4) continue;
           let best = null; // the way past it from which nothing stands before it
           for (let i = 0; i < 48; i++) {
-            const a = (i / 48) * 2 * Math.PI, x = b.x - Math.cos(a) * 185 - Math.sin(a) * 26, z = b.z - Math.sin(a) * 185 + Math.cos(a) * 26, high = Math.max(...Array.from({ length: 50 }, (_, n) => top(x + Math.cos(a) * n * 8, z + Math.sin(a) * n * 8)));
+            const a = (i / 48) * 2 * Math.PI, x = b.x - Math.cos(a) * 135 - Math.sin(a) * 30, z = b.z - Math.sin(a) * 135 + Math.cos(a) * 30, high = Math.max(...Array.from({ length: 50 }, (_, n) => top(x + Math.cos(a) * n * 8, z + Math.sin(a) * n * 8)));
             if (!best || high < best.high) best = { high, a, x, z };
           }
           if (best.high > sim.terrain.plan.liquid.level + 26) continue;
@@ -84,14 +84,15 @@ export const SCENES = (options) => {
   const seed = Number(options.seed ?? 4242), seat = (scene) => ({ ...scene, seat: true, hud: false }), o = { seed, settled: 10 };
   return {
     cups: seat(over('Alien: the cups shut as you come', 'alien', through('cups', { up: 15, share: 0.55, speed: 55 }), { ...o, seconds: 6 })),
+    high: seat(over('From 300 up', 'alien', through('cups', { up: 300, share: 0.7 }), { ...o, seconds: 3 })),
     cupshigh: seat(over('From 100 up', 'alien', through('cups', { up: 100, share: 0.7 }), { ...o, seconds: 4 })),
-    fountain: spouting(seat(over('Lava: a fountain in a lake', 'lava', to('fountains', { up: 24, off: 30, share: 1.05, speed: 40 }), { ...o, seconds: 6 })), 0.6),
-    beast: beast('What lives in the lava', { seed, seconds: 7, up: 16 }),
+    fountain: spouting(seat(over('Lava: a fountain in a lake', 'lava', to('fountains', { up: 16, off: 34, share: 1.05, speed: 34 }), { ...o, seconds: 6 })), 0.6),
+    beast: beast('What lives in the lava', { seed, seconds: 6, up: 14 }),
     lavahigh: spouting(seat(over('From 100 up', 'lava', to('fountains', { up: 100, off: 60, share: 0.8, speed: 70 }), { ...o, seconds: 4 })), 1.2),
-    liner: beside('City: a freight liner', 'liners', { seed, seconds: 6, off: 42, up: 6 }),
-    airship: beside('An airship', 'airships', { seed, seconds: 5, off: 32, up: 3, from: -90, speed: 32 }),
-    banners: seat(over('Banners on the roofs', 'city', through('banners', { up: 18, off: 14, share: 0.7, speed: 65 }), { ...o, seconds: 5 })),
-    cityhigh: seat(over('From 300 up', 'city', through('banners', { up: 300, share: 0.7 }), { ...o, seconds: 4 })),
+    liner: beside('City: a freight liner', 'liners', { seed, seconds: 6, off: 40, up: 7, from: -135, speed: 34 }),
+    airship: beside('An airship', 'airships', { seed, seconds: 5, off: 40, up: 4, from: -125, speed: 30 }),
+    banners: seat(over('Banners on the roofs', 'city', through('banners', { up: 14, off: 16, share: 0.9, speed: 50 }), { ...o, seconds: 5 })),
+    
     lavafight: battle('In a fight', 'lava', { seed, by: () => shown('fountains'), wait: 12 }),
     alienfight: battle('In a fight', 'alien', { seed, by: () => thickest('cups'), wait: 12, seconds: 6 }),
   };

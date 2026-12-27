@@ -149,7 +149,7 @@ test('banners fly on the roofs of what is lived in, over the streets', () => {
     for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) for (const p of props.chunk(i, j)) if (p.big) roofs.set(`${p.x.toFixed(1)},${p.z.toFixed(1)},${(p.y + p.height).toFixed(1)}`, p);
     assert.ok(all.length <= 90);
     seen += all.length;
-    for (const [x, y, z, size] of all) { const p = roofs.get(`${x.toFixed(1)},${z.toFixed(1)},${y.toFixed(1)}`); assert.ok(p && p.height >= BANNERS.over && /tower|slab/.test(p.kind) && size <= BANNERS.size[1], `${seed}: ${x},${y},${z}`); }
+    for (const [x, y, z, size] of all) { const p = roofs.get(`${x.toFixed(1)},${z.toFixed(1)},${y.toFixed(1)}`); assert.ok(p && p.height >= BANNERS.over[0] && p.height <= BANNERS.over[1] && /tower|slab/.test(p.kind) && size <= BANNERS.size[1], `${seed}: ${x},${y},${z}`); }
   }
   assert.ok(seen / 5 > 8, `${seen / 5} at once`);
 });
