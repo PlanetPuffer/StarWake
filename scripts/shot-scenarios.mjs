@@ -1607,6 +1607,15 @@ const CONVOY_SHOTS = [
   { call: LOOK_ALONG_ROAD(SHELTER_DOOR, 120, 60) }, { shot: 'shelter' },
 ];
 
+/** Over the gas giant (Tab+Enter), in your seat at `from` with your nose to `to` ([x, over the level, z] each), two thirds of a second there. */
+const GAS_SEAT = (from, to) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, up = sim.terrain.mean;
+  const at = new V(${from[0]}, up + ${from[1]}, ${from[2]}), way = new V(${to[0]}, up + ${to[1]}, ${to[2]}).sub(at).normalize(), yaw = Math.atan2(-way.x, -way.z), pitch = Math.asin(way.y);
+  f.quaternion.setFromAxisAngle(new V(0, 1, 0), yaw).multiply(f.quaternion.clone().setFromAxisAngle(new V(1, 0, 0), pitch));
+  for (let k = 0; k < 40; k++) { f.position.copy(at).addScaledVector(way, k * 0.9 - 36); f.velocity.copy(way).multiplyScalar(54); sw.aim.reset(f.quaternion); sw.advance(1 / 60); }
+  sw.view.redraw();
+})()`;
+const GAS_KEY = [{ key: 'Tab+Enter', until: "starwake.sim.terrain?.plan.biome === 'gas'", max: 2 }];
 /** L until the surface's biome is `biome` and (if `test`, a page expression over `sim`) it holds. */
 const SURFACE = (biome, test = 'true') => [
   { key: 'KeyL', until: `starwake.sim.terrain?.plan.biome === '${biome}' && ((sim) => ${test})(starwake.sim)`, max: 14 },
@@ -3177,6 +3186,8 @@ const CRESCENT_FIELD = (n) => [
   })()` },
 ];
 const CRESCENT_DO = (body, seconds = 0) => ({ call: `(() => { const sw = starwake, sim = sw.sim, c = window.__c, V = sim.player.flight.position.constructor, local = (p) => new V(...p).applyQuaternion(c.flight.quaternion).add(c.flight.position); const on = (s, till = () => false, at = null) => { for (let i = 0; i < s * 60 && !till(); i++) { if (at) { sim.player.flight.position.copy(local(at)); sim.player.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); } }; ${body}; on(${seconds}); return 'ok'; })()` });
+/** You held still ahead of it, your nose on it, till `till` of its charge; it goes for you at once if none is under way. */
+const CRESCENT_CHARGE = (till) => CRESCENT_DO(`if (!c.charge.phase) { c.charge.next = 0; window.__at = local([-640, 30, -60]); } const f = sim.player.flight, M = sw.gfx.camera.matrix.constructor; for (let i = 0; i < 400 && !(${till}); i++) { if (c.charge.phase !== 'run' || c.charge.t < 0.6) f.position.copy(window.__at); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, c.flight.position, new V(0, 1, 0))); sw.aim?.reset?.(f.quaternion); sw.advance(0.1); }`);
 /** You at `eye` by the ship (its own frame), your nose on `at` (its frame, or 'wreck': the first on a line), the fight run on a blink there with the HUD. */
 const CRESCENT_SEAT = (eye, at) => ({ call: `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, c = window.__c, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, local = (p) => new V(...p).applyQuaternion(c.flight.quaternion).add(c.flight.position);
@@ -4571,6 +4582,18 @@ export const SCENARIOS = {
       CRESCENT_DO('on(15, () => sim.time - Math.max(...c.thorns.thrown) > 0.3 && sim.time - Math.max(...c.thorns.thrown) < 0.4, [-260, 60, -90])'), ...CRESCENT_EYE('4-thrown', [-60, 190, -330], [-90, 20, -60]),
       ...CRESCENT_EYE('5-spitter', [-100, 110, -60], [-30, 100, 0], 40),
       CRESCENT_DO('for (const n of [4, 6]) { const p = c.parts.find((q) => q.of === `spit-${n}`); sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: "player", life: 1, radius: 0.6 }); }', 2), ...CRESCENT_EYE('6-side-opened', [-230, 60, -120], [0, 0, 0]),
+    ],
+  },
+  'crescent-charge': {
+    describe: "the Crescent's own pack coming out of its stern and its charge: the turn, the light run up both horns, both beams from the seat and from abeam, spent with its flanks and gate open, and the beam left with a peak off",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, ...CRESCENT_FIELD(6),
+      CRESCENT_DO('for (const p of c.parts) if (p.role === "pdturret") p.stun = 1e9; c.thorns.next = c.charge.next = 1e9; c.pack.next = 0; for (let i = 0; i < 400 && c.pack.t < 1.4; i++) { for (const w of c.wrecks) if (w.husk) w.husk.alive = false; else w.left = 0; for (const e of sim.enemies) if (e.alive && e !== c && !e.mount && !e.borne && e.role !== "husk") e.alive = false; sim.player.flight.position.copy(local([-420, 60, 200])); sw.advance(0.1); } if (c.pack.t < 0) return `FAIL: no pack: ${JSON.stringify([c.pack.next, c.pack.idle, !!c.load, c.lines.map((l) => l.state)])}`;'), ...CRESCENT_EYE('1-pack', [-130, 90, 380], [0, 0, 170]),
+      CRESCENT_CHARGE(`c.charge.phase === 'wind' && c.charge.t > 1.5`), ...CRESCENT_EYE('2-peaks', [-200, 40, -360], [0, 10, -70]),
+      CRESCENT_CHARGE(`c.charge.phase === 'run' && c.charge.t > 0.5`), { shot: '3-seat' }, ...CRESCENT_EYE('4-beams', [-420, 150, -330], [0, 0, -190]),
+      CRESCENT_CHARGE(`c.charge.phase === 'spent' && c.charge.t > 1.8`), ...CRESCENT_EYE('5-spent', [-240, 110, 330], [0, 10, 60]),
+      CRESCENT_DO('const p = c.parts.find((q) => q.of === "peak-1"); sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, 20), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: "player", life: 1, radius: 0.6 }); c.charge.next = 1e9; for (let i = 0; i < 120 && c.charge.phase; i++) sw.advance(0.1);'),
+      CRESCENT_CHARGE(`c.charge.phase === 'run' && c.charge.t > 0.5`), ...CRESCENT_EYE('6-one-beam', [-420, 150, -330], [0, 0, -190]),
     ],
   },
   'crescent-guide': {
@@ -6439,6 +6462,17 @@ export const SCENARIOS = {
         ...launchRun(side, Math.max(sector, 9)), ...invincible,
         ...biomes.flatMap((biome) => [...SURFACE(biome), CALM, { settle: 1 }, ...shots(biome, ''), QUALITY('low'), ...shots(biome, '-low'), QUALITY('high')]),
       ];
+    },
+  },
+  gasgiant: {
+    describe: 'the gas giant: high over its sea of cloud, towards the sun and away, low over the billows, half in them, down inside and out again; High and then Low (use --gpu)',
+    steps: ({ side, sector }) => {
+      const views = [
+        ['high', [0, 420, 300], [-200, 60, -900]], ['away', [0, 260, 0], [700, 160, 700]], ['low', [200, 95, 500], [-300, 70, -900]],
+        ['half', [0, 5, 0], [-600, 10, -500]], ['inside', [300, -90, 0], [-600, -80, -500]],
+      ];
+      const shots = (as) => views.flatMap(([name, from, to]) => [{ call: GAS_SEAT(from, to) }, { shot: `${name}${as}` }]);
+      return [...launchRun(side, Math.max(sector, 9)), ...invincible, ...GAS_KEY, { settle: 1 }, ...shots(''), QUALITY('low'), ...shots('-low'), QUALITY('high')];
     },
   },
   defences: {

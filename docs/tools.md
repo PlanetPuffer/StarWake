@@ -162,11 +162,17 @@ whole. Each tool's own header says more.
   costs the page's own code here and there, in processor instructions (which other programs hardly move) and matrices worked
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
   `--software --size 480x270 --ratio 1`, for the time).
+<<<<<<< HEAD
 - `node tests/tools/cairntraffic.mjs [--states start,full] [--when] [--trails out.svg --at 0,250,640]`: the traffic over your base as it is laid
   (`render/base/traffic.js`): each craft's errand in words, its stops, how long each way takes, how many are in the air, rows at even gaps, the sharpest turn, the nearest to the tower, what laying it costs (`full:i2+i7`: with the domes on those spots);
   `--when` says when each sets off and lands; `--trails` draws every way over a minute from above, the buildings named. Run it after adding or changing an errand.
 - `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n]`: how long a planet takes to load in
   two builds, landing on the same planets in turn, by the landmark met, for a change to what a planet is made of (see that file).
+=======
+- `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n] [--each]`: how long a planet takes to load in
+  two builds, landing on the same planets in turn, by the landmark met (`--each`: planet by planet, best of 4), for a change to what a planet is made of (see that file). `--gas`: the ocean
+  beside the gas giant.
+>>>>>>> origin/main
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
   [--ground] [--launch] [--visit] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, or the
   take-off (hands off, low over the city, Boost held; `--way Boost` that alone; two builds flown in turn), or in a visit to your base (`--visit`, each with an ordinary jump after it), `--why` with what our code was at, how late and in which part of it, for
@@ -240,6 +246,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed] [--flit] [--leave <role>]`: what a
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
+- `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
@@ -290,7 +297,7 @@ whole. Each tool's own header says more.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
 - `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's machines (`scripts/test-times.json`), afresh from the results of
-  landing runs, five or so as machines differ by twice (`gh run download <run> -D <dir>`, kept three days). A file over four minutes is run in
+  landing runs, five or so as machines differ by twice (`gh run download <run> -D <dir>`, kept three days), in a PR of its own: no other changes it. A file over four minutes is run in
   parts, cut between its tests; one whose time goes on samples (`tests/sample.js`: battles by seed, asked of as a whole) has
   its runs flown in shares and its tests asked once, of all of them. One new test that is long: make it a sample, or several tests.
 - `node tests/tools/battleparts.mjs [--side hegemony,compact] [--hands unaided,average] [--seeds n] [--from n] [--jobs n] [--buy ... --way ... --rank n]`: where a fleet battle's

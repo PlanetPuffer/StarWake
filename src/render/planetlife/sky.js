@@ -1,7 +1,7 @@
 // High over everything: ships going by with their white trails, far over the ceiling and the clouds, a ribbon each and always broad side to you; and over the ice an aurora.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { daylight, slowNoise } from './living.js';
+import { daylight, letGo, slowNoise } from './living.js';
 
 const SOLID = { rocky: 0.4, ocean: 0.5, desert: 0.36, ice: 0.5, lava: 0.2, alien: 0.24, city: 0.4 }; // faint: a bright line over a fight is somebody's shot
 const SHIPS = 3, STEPS = 40;
@@ -41,7 +41,7 @@ export function createTrails({ terrain, seed, shared }) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2.8; // over the far war (-3), under the clouds (-2)
-  return { object: mesh, update() {}, dispose() { geometry.dispose(); material.dispose(); } };
+  return { object: mesh, update() {}, dispose() { geometry.dispose(); letGo(material); } };
 }
 
 const FOLDS = 160, FAINT = 0.16, BRIGHT = 0.75; // …how strong an aurora is at noon, and with no sun at all
@@ -74,5 +74,5 @@ void main() {
   mesh.name = 'aurora';
   mesh.frustumCulled = false;
   mesh.renderOrder = -2.9; // over the far war (-3), under the trails and the clouds
-  return { object: mesh, update() { uStrong.value = BRIGHT + (FAINT - BRIGHT) * daylight(sun); }, dispose() { geometry.dispose(); material.dispose(); } };
+  return { object: mesh, update() { uStrong.value = BRIGHT + (FAINT - BRIGHT) * daylight(sun); }, dispose() { geometry.dispose(); letGo(material); } };
 }

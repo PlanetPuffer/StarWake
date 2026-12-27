@@ -175,7 +175,7 @@ test('--quick stops a new file that runs long, names it, and does not fail for i
   const r = quick(t, 'export const a = 1;', '.', 60000, { files: { 'long.test.js': long }, env: { STARWAKE_UNTIMED_SECONDS: '2' } });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^1 tests: 1 pass, 0 fail, 0 cancelled/m);
-  assert.match(r.stdout, /^slow, nothing of it checked here, left to the full suite: add its time to scripts\/test-times\.json: tests\/long\.test\.js$/m);
+  assert.match(r.stdout, /^slow and new, nothing of it checked here, left to the full suite: tests\/long\.test\.js$/m);
 });
 
 test('--quick still fails for a new file that fails in time', (t) => {

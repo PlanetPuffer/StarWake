@@ -484,3 +484,47 @@ hauls and wakes stays. It had two fixed spitters, of which 0.5 to 0.7 bore on a 
 **Harm from the ship itself, a fight** (its spitters, and now its thorns 2 to 11 of it): weak 178 to 292 (79 to 156 before), average 98 to 161 (42 to 75),
 good 64 to 102 (26 to 46): about twice what it was. The scripted pilots keep 250 to 400 off and the thorns seldom reach them there;
 they are for whoever sits by its winches.
+
+## Build 6: the Crescent's own brood, and its charge (`crescent-charge`, 2026-12-26)
+
+The owner: "If no wrecks are nearby, make it so it creates the bloom creatures straight from its back - pack of 3 at a time. Also make it have this
+sequence where it turns to face us, both peaks shoot a beam together and it goes for us." `npm run shot -- crescent-charge`,
+`npm run film -- crescent-charge <out>`; the plan is `docs/superpowers/plans/2026-12-26-crescent-charge.md`.
+
+| File | What it holds |
+|---|---|
+| `src/sim/crescentbrood.js` | The pack's rules (`PACK`) |
+| `src/sim/crescentcharge.js` | The charge's rules (`CHARGE`, `BEAM`): the turn, the wind-up, the run, the spent spell, what burns |
+| `src/gen/warships/crescent.js`, `src/gen/crescentplan.js` | Its two peaks and two engines as parts that come off, the light's path up each horn |
+| `src/render/crescentbeams.js`, `crescentview.js`, `src/audio/crescent.js` | The beams, the horns lighting, the gate and lids; six sounds |
+| `tests/crescentcharge.test.js` | Every rule below |
+
+- **The brood:** five seconds with no wreck in reach or on a line, and the gate glows and parts for 1.6 s; three skimmers come out 0.55 s apart. A pack
+  every 28 s, never while any of its brood live, nor while ships of the wave have still to come in. In the gate they take double. The first two packs pay a woken wreck's share, those after nothing
+  at all: no credits, no combo, no drops. The gate shot off ends it. All of them die with the ship.
+- **The charge:** the first 16 s after it comes, then every 38 s down to 20 as its hull goes, never under 14. Its mark is 240 to 820 off, with no body or
+  great hull between. It swings at 0.42 a second (its spitters still firing; past 9 s it gives up), winds up for 1.8 s, and runs at 115.
+- **The beams** leave the peaks and meet 430 ahead. Each is 6 wide and does 12, the point 15 wide, the hull 16, at most one of them each 0.7 s. They
+  are fixed to the ship, which turns 0.035 a second at most as it runs, and not at all after who is out of its way. A cruise aside as the horns are
+  lit, or a boost 0.4 s into the run from 640 off, takes nothing.
+- **Spent:** six seconds adrift, flank lids and gate open, spitters quiet, and all that lands on it does double.
+- **Shot off:** a peak is a beam less, both a charge without beams; an engine is a quarter off its pace. Each takes twice its own hull off the ship.
+- **What made room:** each spitter fires every 3.2 s (2.6 before). Its wave and every band stand as they were.
+- **The middle of the screen** says BREAK ASIDE only with it 2.4 s from you or less.
+
+**The wave flown** (`crescentfight`, 60 fights a cell; won in 100, Build 5's in brackets). The scripted pilots never dodge a charge:
+
+| Pilot | Sector 3, Compact | Hegemony | Sector 6, Compact | Hegemony | Sector 10, Compact | Hegemony |
+|---|---|---|---|---|---|---|
+| Weak | 88 (83) | 87 (85) | 75 (62) | 60 (60) | 63 (65) | 57 (58) |
+| Average | 100 (98) | 98 (95) | 95 (92) | 85 (88) | 92 (93) | 90 (88) |
+| Good | 100 (100) | 100 (100) | 98 (100) | 100 (100) | 98 (100) | 100 (100) |
+
+**By ship**, an average pilot at sector 6, Compact and Hegemony (60 fights; 30 before): Interceptor 97 and 97 (97, 97), Gunship 95 and 83 (80, 77),
+Tendership 88 and 92 (77, 90), Nightjar 98 and 98 (97, 97), Mattock 87 and 73 (57, 73), Switchblade 95 and 98 (87, 97), Shepherd 95 and 95 (87, 97),
+Ironclad 92 and 82 (80, 93).
+
+**Harm from the ship itself, a fight** (spitters, thorns and the charge, 13 to 80 of it): weak 208 to 326 (178 to 292 before), average 105 to 213 (98 to
+161), good 59 to 112 (64 to 102). Its brood adds 1 to 41. It runs 0.9 to 4.3 times a fight and lands 0.2 to 1.6 of them.
+
+**Drawn** (`gpuframe`, High, ratio 2): the Crescent at work 5.6 ms (5.7 before); in mid-charge 5.3 to 5.4 with its beams, 5.2 to 5.5 without. Low 1.3 to 1.4.
