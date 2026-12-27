@@ -2,6 +2,7 @@
 // no card can be chosen and nothing bought until the cards have faded in (so a click or key held over from the gate
 // does nothing).
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { GAS } from '../gen/terrain.js';
 import { BOSS_NAMES, CAPITAL_NAMES } from './hud.js';
 import { TWISTS, bountyFor } from '../sim/twists.js';
 import { SIDES } from '../sim/sides.js';
@@ -160,7 +161,7 @@ export function cardLines(card, sector, aligned = true) {
   return [
     ...(card.battle ? battleLines(card.territory, card.battle) : bloomHeld(card.territory) ? incursionLines(card, aligned) : holderLines(card.territory, card.mix)),
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
-    ...(card.planet ? [{ kind: 'planet', text: `${card.biome === 'alien' && isSquadron(card.mix) && card.mix.wing === 0 ? 'YOUR GROUND · DEFEND THE NESTS' : `PLANET · ${card.biome.toUpperCase()}`}${openingText(card.spaceWaves)}` }] : []),
+    ...(card.planet ? [{ kind: 'planet', text: `${card.biome === 'alien' && isSquadron(card.mix) && card.mix.wing === 0 ? 'YOUR GROUND · DEFEND THE NESTS' : `PLANET · ${card.biome === GAS ? 'GAS GIANT' : card.biome.toUpperCase()}`}${openingText(card.spaceWaves)}` }] : []),
     bossLine(card, sector),
     ...(card.twist ? [{ kind: 'twist', text: TWISTS[card.twist].name }] : []),
     ...(reward ? [reward] : []),

@@ -240,6 +240,13 @@ export function createCloudSea({ level, sunDir, tones, wind, seed, fog }) {
   object.frustumCulled = false;
   object.renderOrder = -5; // after all that is solid, before all else that is see-through
 
+  // Never seen: what it is worked out with, in the scene so that a view compiles it with the rest, before it is first drawn.
+  for (const material of [...Object.values(marches), settle]) {
+    const swatch = new THREE.Mesh(object.geometry, material);
+    swatch.visible = false;
+    object.add(swatch);
+  }
+
   const wasClip = new THREE.Matrix4(), wasEye = new THREE.Vector3(0, 1e9, 0), size = new THREE.Vector2();
   const seen = { uSeaLight: laid.uniforms.tCloud, uSeaFar: laid.uniforms.tFar, uSeaFrame: { value: size } };
   let turn = 0, frames = 0;

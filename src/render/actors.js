@@ -413,6 +413,7 @@ export function* buildActors(sim, root, shade = null) {
   const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
   let late = 0; // how far behind the sim this frame is drawn (s)
   const stormlight = createStormLight(group); // what a Storm Fort throws
+  const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   yield;
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
@@ -1078,7 +1079,7 @@ export function* buildActors(sim, root, shade = null) {
       beams.sync(sim.lines, time);
       effects.syncBolts(sim.projectiles, joinOf);
       drawStrikes();
-      wreckage.update(dt, sim.terrain?.surfaceAt ?? null, sim.capitals, quality); // on a surface the chunks fall to the ground
+      wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time, sim.boss);
       spores.sync(sim.spores, time);

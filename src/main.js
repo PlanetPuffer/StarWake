@@ -187,8 +187,7 @@ let takeoff = null; // the flight at your base under way, or null (see takeOff a
  * reads or ends the run goes by it (`behind`).
  */
 let visit = null;
-let aside = null; // the run's own sim while a debug look that is none of the run's is on screen (see debugGasGiant)
-const behind = () => visit?.left ?? aside ?? sim;
+const behind = () => visit?.left ?? sim;
 let dealt = null; // what the warp's screen has up: { cards, more, attack, map } (see deal), kept for after a visit
 let cairnTold = false; // the run has been told of the quick way in
 
@@ -272,7 +271,6 @@ function saveLoadouts() {
 function show(next, made = null, place = null) {
   const last = view;
   sim = next;
-  aside = null;
   timers = [];
   passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
   aim.reset(sim.player.flight.quaternion);
@@ -655,6 +653,8 @@ function route(ev, cleared, arrivals) {
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
     case 'gustTell': audio.gustTell(tellSeconds(ev)); break; // the wind, all round you
+    case 'boltTell': audio.boltTell(tellSeconds(ev), heard(ev.pos)); break;
+    case 'tooDeep': audio.tooDeep(); break;
     case 'geyserTell': case 'rockTell': audio.groundTell(tellSeconds(ev), heard(ev.pos)); break; // from where it will open or fall: none far off is a warning of yours
     case 'atmosphere':
       // Heat, shake and cloud, and under full cover the next leg: the surface going down, the orbit coming up.
@@ -720,6 +720,7 @@ function route(ev, cleared, arrivals) {
     case 'mineArm': case 'mineWake': audio.mineArm(heard(ev.pos)); break; // one after you is then warned of where a missile is, as MINE
     case 'emp': audio.emp(ev.owner === 'player' ? gunLevel('emp') : 0, from(ev)); break;
     case 'geyser': audio.explosion(0.7, heard(ev.pos)); break;
+    case 'bolt': audio.boltStrike(heard(ev.pos)); break;
     case 'rockfall': case 'rockLand': audio.explosion(0.35, heard(ev.pos)); break; // boulders loosed and landing
     case 'wings': // a Switchblade's: folding, opening, and home
       if (ev.move === 'fold') audio.wingsFold();
@@ -1584,19 +1585,11 @@ function debugSurface() {
   buildSector({ biome });
 }
 
-const GAS_START = 250; // units over the sea of cloud's level you come in at
-/**
- * Debug: over the gas giant, which no run meets yet: its look alone (render/gasgiant/), with nothing of a sector in it, and nothing
- * of it in the run, which goes on from the sim it left. L goes on to this sector's planet, N to the next sector.
- */
+/** Debug: this sector's surface leg over a gas giant, whatever its planet is; L goes on to the next kind of ground. */
 function debugGasGiant() {
   if (!sim.player.alive) return;
-  const left = behind(), over = createSim({ seed: run.sectorSeed, tuning, ...runShip(run), surface: { biome: GAS }, bare: {} });
-  over.player.flight.position.y = over.terrain.mean + GAS_START;
-  show(over);
-  aside = left;
-  hud.clear();
-  hud.debug('GAS GIANT');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  buildSector({ biome: GAS });
 }
 
 /** Debug: this sector's surface with a great walker on it, whatever its lot; with one there already, the next shape. A ground that has no beat for it gives way to a desert, then to ice. */
