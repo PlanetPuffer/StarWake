@@ -818,7 +818,7 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 - **Numbers**: a dropship 1.75 times an ordinary one's hull; vehicles 150, 110, 110, all growing at the raiders' own rate. A tank's shell 20, a siege
   gun's 50 every 5 s (0.6 of that since `dropship-shields`). Fliers every 20 to 30 s, not 16 to 24. Smoke hides guns and buildings from vehicles too, never the tower.
 - **Your guns lay on what you shoot.** They turn to a dropship or vehicle you have hit before one nearer, and for 8 s do 0.65 of their damage to it, 0.05
-  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`; 0.45 and 0.045 since `dropship-shields`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
+  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`; 0.45 and 0.045 since `dropship-shields`, and see PR 9); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
   yet fall when nobody does. **Shown**: a broken ring in your side's colour round what they lay on, for as long as they do; the first time, the comms say
   `YOUR GUNS FIRE AT WHAT YOU HIT`.
 - **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, six
@@ -1241,8 +1241,12 @@ on, right?"
   one broken stands burnt, smoking, with scaffolding while the yard is on it. All of them are two draws.
 - **In the fight** they roll off the strip one after another, eight up at most, the rest in turn as others fall or come home. One badly hurt comes round over the drop, lands on the strip, goes back to its
   place, is mended there with sparks off it, and goes up again. With a Medical bay one shot down flies again, once.
-- **They are there for what flies.** *(Ruling)* A dropship or vehicle takes `SHIP_ON_FORCE` of their fire, and no more when you have hit it: with the guns' share, eight ships swarmed whatever the
-  pilot shot at and left him 35 to 38% of the force, under his floor of 40.
+- **They are there for what flies.** *(Ruling)* A dropship or vehicle takes a hundredth of their fire (`SHIP_ON_FORCE`), and no more when you have hit it: with the guns' own share, eight ships
+  swarmed whatever the pilot shot at and left him 35 to 38% of the force, under his floor of 40. A flier takes a quarter of a wingman's (`BASE_SHIP_FIRE`; 0.75 was the plan's). What they do most for the
+  base is to draw the attack's fliers off it.
+- **They wear out:** 0.6 of a wingman's hull of their kind (`BASE_SHIP_HULL`), so that they come home to be mended and those that wait have their turn. At full hull none was ever lost and the base held 21 to 23 of 24.
+- **The strip is shared:** with several hurt at once a landing and a take-off take turns.
+- **The Hangar broken in the fight**, its ships stand before it, and set out from there. **The base held**, none of its ships is lost any more.
 - **In the shop** they have one place on the build map, south of the pads: those owned, those on sale, a page each. Each says it hits air, as each defence says what it hits.
 - **A skipped attack:** the best eight guard, and are at most half of what breaks.
 
@@ -1253,7 +1257,8 @@ what guns on the wall are measured beside. That one lone field gun made it worse
 - **A gun that hits both ground and air spent itself on dropships' shields**, nearly all of which is lost as the shield fails on landing. A dropship in its shield now counts as six times as far off to a
   beam tower or a pop-up (`SHIELDED_FAR`); a flak gun still takes what flies first.
 - **A beam tower did too little for 1,400**: two gave an average pilot at 12 three and a half fights of 24, three flak guns at a third of the price six and a half. It burns twice as hard.
-- `BASE_FIRE` went from 0.045 to 0.034 for that, so that everything built but its ships still wins about half by itself.
+- **What the base does by itself keeps pace with the sector:** `BASE_FIRE` is 0.0192 times what the sector makes of the attackers' hulls (0.033 at 8, 0.038 at 12; it was 0.045 at every one), so that everything
+  built but its ships wins about half at 8 and at 12 alike. On what you have hit it is 0.36 (`SPOTTED_FIRE`, 0.45 before): with the ships up his own share of the force had gone under 40%.
 
 @@TABLES@@
 
