@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BASES, usualAt } from './basefightkit.js';
-import { atLeast, atMost, flown, lengthOf, share } from './basepilots.js';
+import { atLeast, atMost, flown, flownSample, lengthOf, share } from './basepilots.js';
 
 test('the two free guns alone, sector 5: an average pilot wins (65 in 100)', () => {
   atLeast(flown('average', BASES.start, [5], 8), (r) => r.won, 0.65);
@@ -15,10 +15,11 @@ test('the base usual for the sector, 5, 8 and 12: a good pilot wins (95 in 100)'
   atLeast(flown('good', usualAt, [5, 8, 12], 4), (r) => r.won, 0.9);
 });
 
-const by = [5, 8, 12].map((sector) => flown('average', usualAt, [sector], 8)), all = by.flat(), won = all.filter((r) => r.won);
+// The base's part of one fight is anything from none to four fifths, so that it is asked of 48 fights a sector (by chance alone some 0.02 off; 8 a sector are 0.05 off).
+const usual = [5, 8, 12].map((sector) => flownSample(`usual at ${sector}`, 'average', usualAt(sector), [sector], 48));
 
 test('an average pilot with the usual base wins (90 in 100), in 2.5 minutes at least at sector 5 and 3 to 5 at 8 and 12, the base doing its part (15 to 30% over the three)', () => {
-  const [five, eight, twelve] = by.map(lengthOf);
+  const by = usual.map((fights) => fights()), all = by.flat(), won = all.filter((r) => r.won), [five, eight, twelve] = by.map(lengthOf);
   atLeast(all, (r) => r.won, 0.85);
   atLeast(won, (r) => r.base, 0.1);
   atMost(won, (r) => r.base, 0.35);
@@ -26,7 +27,7 @@ test('an average pilot with the usual base wins (90 in 100), in 2.5 minutes at l
 });
 
 test('and it costs him something at 8 and 12: one to two things broken, fewer than skipping it breaks, and the tower at 50 to 85% of its hull', () => {
-  const late = by.slice(1).flat().filter((r) => r.won);
+  const by = usual.map((fights) => fights()), late = by.slice(1).flat().filter((r) => r.won);
   atLeast(late, (r) => r.broken.length, 0.6);
   atMost(late, (r) => r.broken.length, 2.6);
   for (const one of by) atMost(one, (r) => r.broken.length, share(one, (r) => r.skipped));

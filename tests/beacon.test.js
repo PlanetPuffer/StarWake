@@ -11,9 +11,8 @@ import { arrivalGoal } from '../src/ui/messages.js';
 import { phaseLabel, rosterRows } from '../src/ui/hud.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { fillTerritory } from '../src/sim/territory.js';
-import { BEACON_ROUTE, DOCK_TIME, LIGHT_TIME, planBeacon } from '../src/sim/beacon.js';
+import { BEACON_ROUTE, DOCK_TIME, LIGHT_TIME } from '../src/sim/beacon.js';
 import { BEACON_MIX } from '../src/sim/storycard.js';
-import { createRng } from '../src/core/rng.js';
 import { OBJECTIVES, isObjective, objectiveCard } from '../src/sim/objectives.js';
 import { SPECIAL_KINDS } from '../src/sim/sectormix.js';
 import { pilot } from './curvekit.js';
@@ -45,15 +44,6 @@ function fly(sim, until, { seconds = 200, clear = true } = {}) {
   return events;
 }
 
-test('its plan is an escort\'s, of one, its last attack held until the tender docks', () => {
-  const plan = planBeacon(createRng(4).fork('convoy'), 6, { territory: fillTerritory('open', null), mix: BEACON_MIX });
-  assert.equal(plan.looks.length, 1);
-  assert.equal(plan.attacks[0].at, 0);
-  assert.equal(plan.attacks.at(-1).at, 1);
-  assert.ok(['left', 'right'].includes(plan.attacks.at(-1).from));
-  assert.ok(plan.attacks.slice(1).every((a, i) => a.at > plan.attacks[i].at), 'one after another');
-});
-
 test('it is an objective in open space that no draw of the mix ever deals', () => {
   assert.ok(isObjective(BEACON_MIX));
   assert.ok(!SPECIAL_KINDS.some(([id]) => id === 'beacon'));
@@ -70,11 +60,11 @@ for (const side of SIDES) test(`flying for ${side ?? 'no one'}: the tender cross
   const { place } = sim.mission;
   for (const o of [...sim.asteroids, ...sim.hulks]) assert.ok(o.pos.distanceTo(place.foot) - o.radius >= 95 && o.pos.distanceTo(place.gate.pos) - o.radius >= 95, 'nothing drifts in the way');
   fly(sim, (s) => s.mission.progress > 0.98);
-  assert.equal(sim.waveIndex, sim.waveTotal - 1, 'one attack still to come');
+  assert.equal(sim.waveIndex, sim.waveTotal - 2, 'two attacks still to come');
   const way = fly(sim, (s) => s.mission.docked > 0);
   assert.equal(typed(way, 'tenderDocked').length, 1);
   assert.ok(sim.time > 60 && sim.time < BEACON_ROUTE / 25 + 30, `docked after ${sim.time.toFixed(0)} s`);
-  assert.equal(sim.waveIndex, sim.waveTotal, 'the last comes as it docks');
+  assert.equal(sim.waveIndex, sim.waveTotal - 1, 'the next comes as it docks');
   const began = sim.time, lit = fly(sim, (s) => s.mission.fired !== null);
   assert.ok(Math.abs(sim.time - began - DOCK_TIME - LIGHT_TIME) < 0.5, `lit after ${(sim.time - began).toFixed(1)} s`);
   assert.equal(typed(lit, 'beaconLit').length, 1);
@@ -89,6 +79,9 @@ for (const side of SIDES) test(`flying for ${side ?? 'no one'}: the tender cross
 test('once it is lit those left jump away, unpaid for, and the gate does not wait on them', () => {
   const sim = beaconSim();
   fly(sim, (s) => s.mission.docked > 0);
+  fly(sim, (s) => s.mission.lit > LIGHT_TIME - 0.5);
+  assert.equal(sim.waveIndex, sim.waveTotal, 'and the last as its lights climb');
+  for (const e of sim.spawnGroup('dart', tenderOf(sim).flight.position.clone().setY(900), 3, undefined, undefined, { side: 'rogue' })) e.attacker = true;
   fly(sim, (s) => s.mission.fired !== null, { clear: false });
   const left = sim.enemies.filter((e) => e.alive).length, kills = sim.kills;
   assert.ok(left > 0, 'some are still there');

@@ -4,7 +4,7 @@
 // radar, none of it is there in a fight or on Low, and it never asks for a frame.
 import * as THREE from 'three';
 import { ON_PADS } from '../../gen/baseberths.js';
-import { LEVEL, LOTS, PADS, SECTIONS, SPOTS, sideOf, topAt } from '../../gen/baseplan.js';
+import { LEVEL, LOTS, PADS, SECTIONS, SPOTS, grownBy, sideOf, topAt } from '../../gen/baseplan.js';
 import { inOneGo } from '../../core/steps.js';
 import { worth } from '../../sim/base.js';
 import { flock, glowSkin, glowsOf } from './air.js';
@@ -87,7 +87,7 @@ export function createLife(noise) {
     /** As the base stands now: `lamps` those that stand on it, `top` as in gathering. In steps. In a fight all of it is under cover; on Low none of it is made. */
     *showing(state, lamps, top, quality) {
       still = Boolean(state.fight);
-      const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.ships]);
+      const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.ships, grownBy(state)]);
       if (still || now === key) return;
       key = now;
       const make = function* () {

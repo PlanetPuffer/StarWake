@@ -42,6 +42,8 @@ export const offStrip = (x, z) => Math.hypot(Math.max(0, STRIP.from - x), z - ST
 export const PAVED = STRIP_DECK + 1.9, TAXI_HALF = 4.5, TAXI_BACK = 322, TAXI_SOUTH = TAXI_BACK + TAXI_HALF;
 export const APRONS = Object.freeze([[-130, -87.5, -77, []], [-26, 16.5, 27, [[2, 338, 9], [34, 342, 13.5]]]].map(([from, pads, lane, by]) => Object.freeze({ from, pads, lane, to: lane + TAXI_HALF, by })));
 export const apronAt = (x) => APRONS.find(({ from, to }) => x > from && x < to);
+/** Whether (x, z) is within `by` of an apron's paving, or between it and the strip. */
+export const onApron = (x, z, by = 0) => z > STRIP.z && APRONS.some(({ from, to }) => Math.hypot(Math.max(0, from - x, x - to), Math.max(0, z - TAXI_SOUTH)) <= by);
 const SLOPE = Object.freeze([STRIP.z + STRIP.half + 4, STRIP.z + STRIP.half + 20]); // from the strip's edge up to the pads
 /** How high the paving lies at z, on an apron, on the strip or before the halls. */
 export const pavedAt = (z) => mix(STRIP_DECK, PAVED, Math.min(1, Math.max(0, (z - SLOPE[0]) / (SLOPE[1] - SLOPE[0]))));
@@ -172,8 +174,8 @@ export const PLATES = Object.freeze({
 /** Half a plate: a hauler's, and a shuttle's by the houses and the crew. */
 const PLATE_HALF = Object.freeze({ large: 12.5, small: 8 });
 export const plateSize = (id) => (/^(fill|hands)/.test(id) ? PLATE_HALF.small : PLATE_HALF.large);
-/** Every level bought of what is owned in `state` (`{ lots, walls, spots }`), the two guns given aside: what the town grows by. */
-export const grownBy = ({ lots, walls, spots }) => [lots, walls, spots].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0);
+/** Every level bought of what is owned in `state` (`{ lots, walls, spots, store }`, the store none unless given), the two guns given aside: what the town grows by. */
+export const grownBy = ({ lots, walls, spots, store = [] }) => [lots, walls, spots, store].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0);
 /** The middle of the gate in side `i`. */
 export const gateAt = (i) => { const [a, b] = sideOf(i); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
 /** How far out the town's lowest terrace reaches: a vehicle that comes this near is at the tower's foot. */
@@ -209,16 +211,17 @@ const TAKEN = Object.freeze([...LANDINGS.map(({ x, z, r }) => [x, z, r + 14]), .
 /** Whether a thing `w` across the half may grow or lie at (x, z) on the plateau's top: nothing stands there, bought or yet to be, or drives by. */
 export function bare(x, z, w) {
   if (x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) return false;
-  if (z > STRIP.z && z < TAXI_SOUTH + 2 + w && APRONS.some(({ from, to }) => x > from - 2 - w && x < to + 2 + w)) return false;
+  if (onApron(x, z, 2 + w)) return false;
   if (x * x + z * z < (TOWN_FOOT + 4 + w) ** 2) return false;
   for (const [p, q, r] of TAKEN) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
   return offWall(x, z) > 13 + w && !onWay(x, z, LANE + w);
 }
 
 const SHUT = Object.freeze([...WALL.map(([x, z]) => [x, z, 22]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 20])]);
-/** Whether something `w` across the half that drives may be at (x, z): on the plateau, and not in the strip's cutting, the town, the wall or its banks, a lot or what fills the town. */
+/** Whether something `w` across the half that drives may be at (x, z): on the plateau, and not in the strip's cutting, the town, the wall or its banks, a lot, what fills the town or the aprons its ships stand and roll on: by the strip it goes round behind them. */
 export function drivable(x, z, w) {
   if ((x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) || x * x + z * z < (TOWN_FOOT + w) ** 2) return false;
+  if (onApron(x, z, w)) return false;
   for (const [p, q, r] of SHUT) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
   return offWall(x, z) > 11 + w && Math.hypot(x, z) < brink(Math.atan2(z, x)) - 20 - w; // (the brink last: its noise costs the most)
 }
