@@ -729,6 +729,9 @@ export function messageFor(ev, sim) {
       const text = wakeText(ev);
       return text === null ? null : { news: news(ev.type === 'wakeStop' ? 'good' : 'bad', text) };
     }
+    case 'crescentIn': return { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
+    case 'raiderOut': return ev.first ? { news: news('bad', "THE DEAD COME OUT AT ITS STERN · HIT THEM IN THE GATE") } : null;
+    case 'cruiserDown': return ev.design === 'crescent' ? { news: news('good', 'THE CRESCENT IS BREAKING UP', { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
     case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
     case 'dropship': return { news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };

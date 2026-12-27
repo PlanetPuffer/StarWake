@@ -26,6 +26,20 @@ const Z = new THREE.Vector3(0, 0, 1);
 const _at = new THREE.Vector3(), _to = new THREE.Vector3(), _way = new THREE.Vector3(), _s = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
 
+/** The jump in of cruiser `d` (`c` the sim's, `prevArrival` as last stepped), drawn: its `object`, standing where it will be, slid back along its way with a streak behind it, and a flash as it is here. */
+export function slideIn(d, object, alpha, effects) {
+  const { c } = d, left = d.prevArrival + (c.arrival - d.prevArrival) * alpha, back = capitalSlide(left, c.plan.length);
+  if (back > 0) {
+    object.position.addScaledVector(_way.set(0, 0, 1).applyQuaternion(object.quaternion), back);
+    _at.copy(_way).multiplyScalar(c.plan.length / 2).add(object.position);
+    if (d.streak) d.carry = effects.arrivalStreak(d.streak, _at, STREAK, d.carry, left / CAPITAL_ARRIVAL);
+    (d.streak ??= new THREE.Vector3()).copy(_at);
+  } else if (d.streak) {
+    d.streak = null;
+    effects.arrivalFlash(object.position, FLASH);
+  }
+}
+
 /** `sim`'s cruisers under `root`, stood through `cruisers` (cruiser.js createCruisers), which draws them. `lit` counts the beams drawn. */
 export function createCruiserFight(sim, root, effects, cruisers) {
   const drawn = new Map(); // by id: the sim's `c`, its `ship`, and what moves it
@@ -70,16 +84,7 @@ export function createCruiserFight(sim, root, effects, cruisers) {
     const { c, ship } = d, { object, state } = ship, f = c.flight;
     object.position.lerpVectors(d.prevPos, f.position, alpha);
     object.quaternion.slerpQuaternions(d.prevQuat, f.quaternion, alpha);
-    const left = d.prevArrival + (c.arrival - d.prevArrival) * alpha, back = capitalSlide(left, c.plan.length);
-    if (back > 0) {
-      object.position.addScaledVector(_way.set(0, 0, 1).applyQuaternion(object.quaternion), back);
-      _at.copy(_way).multiplyScalar(c.plan.length / 2).add(object.position);
-      if (d.streak) d.carry = effects.arrivalStreak(d.streak, _at, STREAK, d.carry, left / CAPITAL_ARRIVAL);
-      (d.streak ??= new THREE.Vector3()).copy(_at);
-    } else if (d.streak) {
-      d.streak = null;
-      effects.arrivalFlash(object.position, FLASH);
-    }
+    slideIn(d, object, alpha, effects);
     for (const p of c.parts) if (!p.alive && (c.alive || c.vital.includes(p))) ship.hurt(p.of); // its small guns go down with it, whole
     if (!c.alive) return;
     d.guns.forEach(({ part }, i) => {

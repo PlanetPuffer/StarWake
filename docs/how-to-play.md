@@ -472,7 +472,7 @@ enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in n
 environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Tab+C` +1,000 credits (between runs, in the hangar: `Shift+C`), `Tab+R` fill the consumables
-carry (what is left banks with the run), `Tab+B` call a beacon wing without
+carry (what is left banks with the run), `Tab+Backspace` bring in the Crescent, the Bloom's cruiser, `Tab+B` call a beacon wing without
 spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now, `Tab+P` the solar flare or
 comet of this sector (with neither, a flare in a star corona, a comet elsewhere). Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
