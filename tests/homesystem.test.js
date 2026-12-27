@@ -2,12 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { Color, Matrix4, Vector3 } from 'three';
+import { Color, DirectionalLight, Matrix4, Vector3 } from 'three';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createDayClock } from '../src/core/dayclock.js';
 import { LEVEL, brink } from '../src/gen/baseplan.js';
 import { HOME, RINGS, fromBase, hourAt, sunAt } from '../src/gen/homesystem.js';
-import { SHADOW, SHADOW_MID } from '../src/render/base/daylight.js';
+import { SHADOW, SHADOW_MID, createDaylight } from '../src/render/base/daylight.js';
 import { createHours } from '../src/render/base/hours.js';
 import { BELOW, SPACE_OVER, spaceOver } from '../src/sim/takeoff.js';
 import { createSim } from '../src/sim/world.js';
@@ -85,6 +85,24 @@ test("by day the light is the plan's own, by night it is never dark, and it goes
   }
 });
 
+test('as the day goes by the shadows are drawn again a few frames apart, never far behind the sun', () => {
+  const shadowMap = {}, sun = new DirectionalLight(), hours = createHours(day), daylight = createDaylight(sun), clock = createDayClock();
+  const now = new Vector3(), mid = new Vector3(...SHADOW_MID);
+  for (const hour of [7, 9, 12, 17]) {
+    clock.set(hour, true);
+    let drawn = 0, behind = 0;
+    for (let i = 0; i < 120; i++) {
+      clock.pass(1 / 60);
+      shadowMap.needsUpdate = false;
+      const l = hours.at(clock.hour);
+      daylight.update({ shadowMap }, l);
+      if (shadowMap.needsUpdate) drawn++;
+      behind = Math.max(behind, now.copy(sun.position).sub(mid).normalize().angleTo(l.way));
+    }
+    assert.ok(drawn >= 30 && drawn <= 60, `${drawn} of 120 frames at ${hour}`); // 15 to 30 a second: fewer and each jump shows
+    assert.ok(behind < 2.5e-4, `${behind} rad behind at ${hour}`); // the end of a shadow 200 long moves by 0.05: a sixth of what a point of the picture covers
+  }
+});
 test('the picture of the shadows takes in all of the top at every hour', () => {
   const hours = createHours(day), mid = new Vector3(...SHADOW_MID), up = new Vector3(0, 1, 0), p = new Vector3(), most = [0, 0], deep = [Infinity, 0];
   for (let h = 0; h < 24; h += 0.25) {

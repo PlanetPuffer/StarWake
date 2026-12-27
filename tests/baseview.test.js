@@ -161,7 +161,7 @@ test('the light and its shadows go with the hour, and while that stands still no
   assert.equal(drawn(12), true, 'what casts was just made');
   const noon = [sun().intensity, base.fog.color.getHex()];
   assert.equal(drawn(12), false, 'the hangar: the hour stands still');
-  assert.equal(drawn(12.002), true, 'a frame later in play');
+  assert.equal(drawn(12.002), true, 'some frames later in play');
   assert.equal(drawn(0), true);
   assert.ok(sun().intensity < noon[0] / 2 && sun().intensity > 0 && base.fog.color.getHex() !== noon[1], 'moonlight');
   assert.deepEqual(base.foes, { dark: 1, pale: 1 });
