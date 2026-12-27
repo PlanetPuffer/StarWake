@@ -40,6 +40,16 @@ test('its fight is heard: each warning as long as it is, each shot, its line sto
   const fight = heard(sim, 20), count = (what, gun) => fight.events.filter((e) => e.what === what && (!gun || e.gun === gun)).length;
   for (const [name, n] of [['walkerLays', count('shell')], ['walkerShot', count('fired', 'shell')], ['walkerShutters', count('cone')], ['walkerCone', count('fired', 'cone')], ['walkerGuns', count('fired', 'guns')]]) assert.equal(fight.named(name).length, n, name);
   assert.ok(count('shell') > 0 && count('fired', 'guns') > 0);
-  assert.equal(fight.named('walkerLays')[0][1], ATTACKS.shell.warn);
+  assert.equal(fight.named('walkerLays')[0][1], ATTACKS.siege.shell.warn);
   assert.ok(fight.named('walkerStops').length >= count('shell') - 1, 'the time to turn away is heard');
+});
+
+test('the Keep is heard as itself: its bell, its flak finding you, its crown, its guns winding up and swinging, one of them out', () => {
+  const sim = walkerGround({ seed: 2, sector: 8, walker: 'keep' }), { walker: w } = sim, K = ATTACKS.keep;
+  w.takes(w.core, 'player');
+  for (const part of [w.knees[1], w.guns.find(Boolean)]) w.down(Object.assign(part, { alive: false }), 'player');
+  const fight = heard(sim, 30), count = (what, gun) => fight.events.filter((e) => e.what === what && (!gun || e.gun === gun)).length;
+  for (const [name, n] of [['walkerTolls', count('woken')], ['walkerWakes', 0], ['walkerFinds', count('flak')], ['walkerFlak', count('fired', 'flak')], ['walkerCrown', count('salvo')], ['walkerSends', count('fired', 'salvo')], ['walkerWinds', count('wheel')], ['walkerWheel', count('fired', 'wheel')], ['walkerGunOut', 1]]) assert.equal(fight.named(name).length, n, name);
+  assert.ok(count('woken') === 1 && count('fired', 'salvo') > 3 && count('fired', 'wheel') >= 30, 'all of it came');
+  for (const [name, k] of [['walkerFinds', 'flak'], ['walkerCrown', 'salvo'], ['walkerWinds', 'wheel']]) assert.equal(fight.named(name)[0][1], K[k].warn, name);
 });
