@@ -36,7 +36,7 @@ test('every role has a class, and every breakable structure', () => {
   for (const [cls, roles] of Object.entries(want)) for (const role of roles) assert.equal(ROLE_STATS[role].class, cls, role);
   for (const c of Object.keys(want)) assert.ok(CLASSES.includes(c));
   assert.deepEqual(Object.fromEntries(Object.keys(STRUCTURES).map((k) => [k, structureClass(k)])),
-    { tank: 'structure', pod: 'creature', mast: 'structure', silo: 'structure', wall: null, bunker: null, spire: null });
+    { tank: 'structure', pod: 'creature', mast: 'structure', silo: 'structure', wall: null, bunker: null, spire: null, waybuoy: 'structure', balloon: 'structure', gasbarge: 'structure' });
 });
 
 test('the table', () => {

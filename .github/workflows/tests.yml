@@ -34,7 +34,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22.4.0
+          node-version: 22.23.5 # not below: on 22.4.0 a test file that had passed hung as it ended, once in some 14 runs of imports.test.js (0 in 160 here); the same V8 as 22.4.0, 12.4
       - run: npm ci --no-audit --no-fund
       - run: node scripts/ci-suite.mjs shard "$SHARD" "$SHARDS"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -58,7 +58,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22.4.0
+          node-version: 22.23.5 # not below: on 22.4.0 a test file that had passed hung as it ended, once in some 14 runs of imports.test.js (0 in 160 here); the same V8 as 22.4.0, 12.4
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: shard-[1-9]* # not its own, of an earlier attempt

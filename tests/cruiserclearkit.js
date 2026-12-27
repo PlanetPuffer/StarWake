@@ -4,6 +4,8 @@
 import { Vector3 } from 'three';
 import { hullGap, shipHit } from '../src/sim/boss.js';
 import { isSpent } from '../src/sim/crescentcharge.js';
+import { GREAT_GUN } from '../src/sim/cruiser.js';
+import { braking } from '../src/sim/cruiserwave.js';
 import { DT, controls } from './simkit.js';
 import { wreckSim } from './wreckkit.js';
 
@@ -45,7 +47,7 @@ export const WAYS = {
 /**
  * `design` called into a sector with a dead ship in it (`wreck` false: the same without) from the way of `from` ('wreck': the wreck's; 'away': the other; 'nose'), you flying
  * `way` for `seconds`. `{ gap (the least from its whole hull to the wreck's: Infinity if ever 300 off), body (to a body's harm), still (the longest it
- * stood, but for a Crescent that lies spent), lit (its lanes and its lamps' lines), through (those that went on past a wall of the wreck), stopped (those that ended on one), hits, off (how far from you, at the mean) }`, or null with no planet to fly round.
+ * stood, but for a Crescent that lies spent or a Bombard that stops to fire), lit (its lanes and its lamps' lines), through (those that went on past a wall of the wreck), stopped (those that ended on one), hits, off (how far from you, at the mean) }`, or null with no planet to fly round.
  */
 export function flyClear({ design, way = 'through', seed = 1, seconds = 120, from = 'wreck', wreck = true, number = 8 }) {
   const { sim, ship } = wreckSim({ side: design === 'bombard' ? 'hegemony' : 'compact', slot: 'rival1', number, environment: ['belt', 'corona'][seed % 2], seed, wreck });
@@ -61,6 +63,7 @@ export function flyClear({ design, way = 'through', seed = 1, seconds = 120, fro
   const c = design === 'crescent' ? sim.callCrescent(calls[from]) : sim.callCruiser(design, calls[from]);
   const out = { gap: Infinity, body: Infinity, still: 0, lit: 0, through: 0, stopped: 0, hits: 0, off: 0 }, was = new Vector3(), p = new Vector3(), met = new Set();
   let places = null, hull = null, still = 0, n = 0;
+  const firing = () => design === 'bombard' && (c.volley?.shells[0].state === 'laid' || (c.wait > GREAT_GUN.charge && braking(c) < 1)); // a breech open, or a shot near
   for (let i = 0; i < seconds / DT; i++) {
     const here = fly(i * DT), going = fly((i + 1) * DT).sub(here).divideScalar(DT);
     f.position.copy(here);
@@ -72,7 +75,7 @@ export function flyClear({ design, way = 'through', seed = 1, seconds = 120, fro
     f.velocity.copy(going);
     for (const e of sim.drainEvents()) if (e.type === 'shellStrike') out.hits++;
     if (c.arrival > 0) continue;
-    if (n++ > 0) still = c.flight.position.distanceTo(was) < 0.5 * DT && !(c.charge && isSpent(c)) ? still + DT : 0;
+    if (n++ > 0) still = c.flight.position.distanceTo(was) < 0.5 * DT && !(c.charge && isSpent(c)) && !firing() ? still + DT : 0;
     out.still = Math.max(out.still, still);
     was.copy(c.flight.position);
     out.off += was.distanceTo(here);
