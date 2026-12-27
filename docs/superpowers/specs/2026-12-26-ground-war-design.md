@@ -1,7 +1,7 @@
 # The ground war
 
 2026-12-26. Design only: nothing in the game changes with this document, and nothing is built before the owner says yes. The pictures are the
-game's own renderer, models and ground: `docs/mockups/ground-war/ground-war.jpg`. Each choice is marked *(Owner)* (said by the owner), *(Ruling)*
+game's own renderer, models and ground (as it is, not yet eased), with rough models of what is new: `docs/mockups/ground-war/ground-war.jpg`, drawn by `draw.mjs` beside it. Each choice is marked *(Owner)* (said by the owner), *(Ruling)*
 (follows from their earlier words or from the code) or *(Proposal)* (mine, open until the owner has seen it).
 
 *(Owner)* "Another thing we wanna spec up is why we have walkers on these planets. They seem rather out of place now that I'm thinking about it. Can
