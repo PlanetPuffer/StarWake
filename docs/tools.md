@@ -112,7 +112,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/mapfit.mjs [WxH ...] [--five] [--runs n]`: how a warp's choices and the last three sectors flown fit on the war map, for the
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
-- `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]`: **every film of the game**, from a
+- `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html] [--ratio 2]`: **every film of the game**, from a
   file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
   way up in the picture). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
@@ -154,6 +154,11 @@ whole. Each tool's own header says more.
   where the GPU's time in a High frame goes, and what leaving a part out or drawing fewer pixels takes off it, or how
   two builds compare, each frame timed on the GPU itself, to some hundredths of a millisecond on a busy machine: before
   changing anything to make a frame cheaper (see that file, which says what was found and what does not help).
+- `node tests/tools/lookpairs.mjs <out dir> --html now=a.html,new=b.html --scenes space,city [--turn 7] [--bare]`: the same moments
+  out of two builds as a dense display shows them, the browser's stretching with it, for a change to how many pixels are drawn or
+  how edges are smoothed: pairs to give a reader who is not told which is which; `--turn`: a slow turn, for edges that crawl. Its
+  film: `npm run film -- sharpness <out> --ratio 2 --html x.html`, one a build, laid side by side.
+- `node tests/tools/cpuprofile.mjs [--scenes a,b] [--top 25]`: where the page's CPU time goes in a running scene, function by function.
 - `node tests/tools/drawcost.mjs --against <checkout, or origin's branch or commit> [--scenes a,b] [--rounds n]`: what drawing a frame
   costs the page's own code here and there, in processor instructions (which other programs hardly move) and matrices worked
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with

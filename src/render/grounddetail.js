@@ -129,6 +129,9 @@ const SCORCHES = landings(Infinity); // the most burners' fires a Bloom pilot's 
 const SCORCH_FRAGMENT_PARS = /* glsl */ `
 uniform vec4 uScorch[${SCORCHES}]; // each fire's middle, how far it has burnt, and how hot its edge is
 vec3 scorched(vec3 col, vec3 p) {
+  float reach = -1.0; // how far inside the widest any fire's edge can stand
+  for (int k = 0; k < ${SCORCHES}; k++) if (uScorch[k].z > 0.0) reach = max(reach, uScorch[k].z - length(p.xz - uScorch[k].xy) + 12.5);
+  if (reach <= 0.0) return col; // no noise worked out where nothing burns
   float burnt = 0.0, ember = 0.0, ragged = 16.0 * (dnoise(p * 0.11) - 0.5) + 5.0 * (dnoise(p * 0.45) - 0.5);
   for (int k = 0; k < ${SCORCHES}; k++) {
     if (uScorch[k].z <= 0.0) continue;
@@ -254,6 +257,8 @@ vec3 cityLot(vec3 col, vec2 id, vec2 q) {
   return col * mix(1.0, shade, inside) * (1.0 + 0.12 * kerb);
 }
 
+const float FOAM = 1.05; // the furthest from the waterline its foam comes
+
 // The ground's colour base at world point p with normal n, with its detail.
 vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
   footprint = length(fwidth(p)); // taken before any branch: derivatives inside one are undefined
@@ -279,15 +284,17 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     col = mix(col, vec3(0.94, 0.96, 1.0), uSnow.y * smoothstep(line, line + 8.0, p.y) * smoothstep(0.7, 0.85, n.y));
   }
   if (uShore.z > 0.0) col *= 1.0 - uShore.z * (1.0 - smoothstep(uShore.x, uShore.x + uShore.y, p.y));
-  if (uSea.z > 0.0) {
+  float under = uSea.x - p.y;
+  if (uSea.z > 0.0 && under > -FOAM) {
     // Under the water the seabed turns to the shallows' colour, then to the deep's by uSea.y down; at the waterline
     // a band of foam breathes.
-    float under = uSea.x - p.y;
     col = mix(col, uSeaShallow, 0.75 * smoothstep(0.0, 1.5, under));
     col = mix(col, uSeaDeep, smoothstep(1.5, uSea.y, under));
-    float swell = sin(uTime * 1.3 + dnoise(p * 0.15) * 6.2832);
-    float band = 1.0 - smoothstep(0.0, 0.8, abs(p.y - uSea.x - 0.25 * swell));
-    col = mix(col, vec3(0.92, 0.96, 0.98), uSea.z * band * (0.55 + 0.45 * swell) * smoothstep(0.3, 0.7, dnoise(p * 0.3)) * fade(4.0));
+    if (under < FOAM && footprint < 2.0) {
+      float swell = sin(uTime * 1.3 + dnoise(p * 0.15) * 6.2832);
+      float band = 1.0 - smoothstep(0.0, 0.8, abs(p.y - uSea.x - 0.25 * swell));
+      col = mix(col, vec3(0.92, 0.96, 0.98), uSea.z * band * (0.55 + 0.45 * swell) * smoothstep(0.3, 0.7, dnoise(p * 0.3)) * fade(4.0));
+    }
   }
   if (uCrust.z > 0.0) {
     // A crack is a thin band of the noise; where a pixel would cover more than the band, the band widens to the
@@ -319,7 +326,7 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     float asphalt = max(road.x, road.y);
     vec2 id = floor(p.xz / uStreet.x);
     col = mix(cityLot(col, id, p.xz - (id + 0.5) * uStreet.x), col, max(open, asphalt));
-    col = mix(col, vec3(0.2, 0.2, 0.22) * (0.9 + 0.2 * dnoise(p * 0.3)), asphalt);
+    if (asphalt > 0.0) col = mix(col, vec3(0.2, 0.2, 0.22) * (0.9 + 0.2 * dnoise(p * 0.3)), asphalt);
     vec2 dash = step(0.5, fract(p.zx / 12.0)) * (1.0 - smoothstep(0.35, 0.35 + edge, off)) * (1.0 - vec2(road.y, road.x)) * (1.0 - open);
     col = mix(col, vec3(0.85, 0.8, 0.55), max(dash.x, dash.y) * fade(6.0));
     // Crossings: stripes over each avenue just short of where it meets another.
@@ -354,8 +361,9 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     }
   }
 #ifndef WILD
-  float grain = (dnoise(p / 12.0) - 0.5) * fade(12.0);
-  if (uFine > 0.5) grain += (dnoise(p / 2.0) - 0.5) * fade(2.0);
+  float grain = 0.0; // none where a pixel covers half of it: fade is 0 there
+  if (footprint < 6.0) grain += (dnoise(p / 12.0) - 0.5) * fade(12.0);
+  if (uFine > 0.5 && footprint < 1.0) grain += (dnoise(p / 2.0) - 0.5) * fade(2.0);
   col *= 1.0 + uGrain * grain;
 #endif
   return col;

@@ -1,4 +1,4 @@
-// WebGL renderer, scene and camera. Quality 'high' draws through highframe.js (bloom, at up to 2x); 'low' drops bloom
+// WebGL renderer, scene and camera. Quality 'high' draws through highframe.js (bloom, at up to MOST_POINTS); 'low' drops bloom
 // and renders at 1x (lowframe.js).
 import { addLightOnly } from './addedlight.js';
 import * as THREE from 'three';
@@ -13,8 +13,12 @@ export const VIEW_NEAR = 0.5;
 
 const WARM = 32; // pixels a side of what a warming draw fills (see gfx.warm)
 
+/** The most pixels a point of the window is drawn with each way: on a display of 2, High's output sharpens what that leaves out (highframe.js). */
+export const MOST_POINTS = 1.75;
+const SHOWN_POINTS = 2; // the densest display High is drawn for
+
 export function computePixelRatio(dpr, quality) {
-  return quality === 'low' ? 1 : Math.min(dpr, 2);
+  return quality === 'low' ? 1 : Math.min(dpr, MOST_POINTS);
 }
 
 export function createRenderer(canvas, { quality = 'high' } = {}) {
@@ -116,10 +120,11 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       // A window without a size yet (a page booted in the background) would make the aspect NaN, and
       // everything projected through the camera with it; keep the last real size until a resize brings one.
       if (w === 0 || h === 0) return;
-      const ratio = computePixelRatio(window.devicePixelRatio || 1, gfx.quality);
+      const dpr = window.devicePixelRatio || 1, ratio = computePixelRatio(dpr, gfx.quality), { domElement } = renderer;
       renderer.setPixelRatio(ratio);
       renderer.setSize(w, h, false);
-      for (const frame of Object.values(frames)) frame.setSize(renderer.domElement.width, renderer.domElement.height); // one not drawn yet takes no memory
+      frames.low.setSize(domElement.width, domElement.height); // one not drawn yet takes no memory
+      frames.high.setSize(domElement.width, domElement.height, ratio, Math.max(ratio, Math.min(dpr, SHOWN_POINTS)));
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       sized = true;
