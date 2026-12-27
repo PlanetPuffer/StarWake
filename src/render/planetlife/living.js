@@ -95,6 +95,14 @@ export function living(shared, { name, fill, uniforms = {}, both = '', pars = ''
   return material;
 }
 
+const NOON = 1.7; // the sun's strength at noon, as surface.js makes it
+/** How much of noon's light `sun` gives as it stands, 0 to 1. */
+export const daylight = (sun) => Math.min(1, (Math.max(sun.color.r, sun.color.g, sun.color.b) * sun.intensity) / NOON);
+
+/** A village's lamps, for `living`: pale white, set by its place lines' `vLamp` and shining more as the light goes (`uLamps`: lamplight). */
+export const LAMPS = Object.freeze({ both: 'varying float vLamp; uniform float uLamps;', glow: 'totalEmissiveRadiance += vec3(0.95, 0.92, 0.76) * vLamp * uLamps;' });
+export const lamplight = (sun) => 1.15 - 0.75 * daylight(sun);
+
 let slow = null;
 /** Noise that tiles, 0 to 1, coarse in red and finer in green: one picture for the page, made the first time a planet wants it. */
 export function slowNoise() {
