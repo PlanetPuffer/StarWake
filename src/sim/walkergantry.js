@@ -12,6 +12,7 @@ const DEG = Math.PI / 180;
 const SWINGS = 2.6;    // its beam gun is laid this fast (radians a second)…
 const SLIDES = 2;      // …and runs along its rail this fast (halves of it a second)
 const HIGHER = 0.05, UNDER = 0.07; // its missiles begin this much over what its beam lifts to, and from far off this much under it
+const STEEP = 0.75;    // with its beam gone they are for whoever is seen this steeply over it (radians)
 const FEELS = 24;      // the beam feels for the ground this often along it
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -23,18 +24,18 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow.
  */
 export const GANTRY = {
-  sweep: { to: 1500, rest: 4.6, warn: 1.6, hold: 0.45, arc: 1.3, lasts: 1.1, half: 8, climbs: 25, damage: 52, twice: 1, again: 1.5, stops: 0.45 },
+  sweep: { to: 1500, rest: 3.4, warn: 1.6, hold: 0.85, arc: 1.3, lasts: 1.1, half: 8, climbs: 8, damage: 52, twice: 1, again: 1.5, stops: 0.85 },
   curtain: { near: 90, rest: 5, warn: 1.4, lasts: 1.2, wide: 14, damage: 34 },
-  guns: { to: 550, rest: 2.8, warn: 0.5, shots: 6, every: 0.1, speed: 260, spread: 1, damage: 6, reads: true },
-  rockets: { to: 500, rest: 3.6, warn: 1, every: 0.05, ahead: 1, apart: 2.6, speed: 260, size: 2, damage: 14 },
-  missiles: { to: 1500, rest: 10, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 2 },
+  guns: { to: 400, rest: 3, warn: 0.5, shots: 4, every: 0.12, speed: 260, spread: 1.4, damage: 6, reads: true },
+  rockets: { to: 420, rest: 3.6, warn: 1, every: 0.05, ahead: 1, apart: 3, speed: 260, size: 2, damage: 14 },
+  missiles: { to: 1500, rest: 8, warn: 1.2, damage: 10, within: 4.5, beyond: 400, more: 3 },
 };
 
 /**
  * What works them for walker `w`, of walkerattacks.js createAttacks' `kit`. `attacks.lines` are where its sweeps will begin (`way` 1 to its left), `attacks.sweep` the beam under way:
  * `{ from, to, t, way }`, `attacks.curtain` its belly's fire: `{ t }`, `attacks.rockets` the share of its rockets gone.
  */
-export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, done, soon, round, steep, off, from: _from, way: _way, to: _to }) {
+export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, done, soon, round, steep, off, bears, from: _from, way: _way, to: _to }) {
   const { plan, gait } = w, gun = plan.guns.findIndex((g) => g.kind === 'beam'), beam = plan.guns[gun], dial = w.aim[gun];
   const _p = [0, 0, 0], _d = [0, 0, 0], _aim = { yaw: 0, pitch: 0, run: 0 }, pivot = new Vector3(), up = new Vector3(), across = new Vector3();
   const rack = { left: 0, next: 0, who: null };
@@ -56,7 +57,8 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
   const under = (f, wide) => { within(f); return across.y < plan.curtain.y && Math.abs(across.z) <= wide && across.x >= plan.curtain.from - 8 && across.x <= plan.curtain.to + 8; };
 
   MAY.sweep = (f) => armed() && off(f) <= table.sweep.to && above(f) <= HIGHER && !hidden(pivot, f.position);
-  MAY.missiles = (f) => off(f) <= table.missiles.to && (!armed() || above(f) >= (off(f) > table.missiles.beyond ? -UNDER : HIGHER) || hidden(pivot, f.position)); // whoever its beam does not get to
+  // Whoever its beam does not get to; and with that gone, whoever its turrets do not.
+  MAY.missiles = (f) => off(f) <= table.missiles.to && (armed() ? above(f) >= (off(f) > table.missiles.beyond ? -UNDER : HIGHER) || hidden(pivot, f.position) : off(f) > table.missiles.beyond || steep(f) >= STEEP || bears(round(f)) === 0);
   MAY.curtain = (f) => under(f, table.curtain.near);
   MAY.rockets = (f) => off(f) <= table.rockets.to && Math.abs(round(f)) <= table.rockets.ahead && steep(f) <= table.rockets.ahead;
 
