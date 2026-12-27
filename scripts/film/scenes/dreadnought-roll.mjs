@@ -29,36 +29,42 @@ function mark(share) {
   sim.projectiles.spawn({ pos: ship.flight.position.clone().add(v(0, 0, 0.5)), vel: v(0, 0, -60), damage: 500, owner: 'player', life: 1, radius: 0.6 });
   run(0.2);
 }
-/** It in its second stage, you out abeam of it, and `over` seconds more held over its near gun row. */
+/** It in its second stage by a bright star, you out abeam of it on the side in the light, and `over` seconds more held over its gun row there. */
 function second(over = 0) {
-  boss('dreadnought', { n: 8, ahead: 500 });
+  boss('dreadnought', { n: 8, ahead: 500, sectorSeed: 29 });
   ship = sim.boss;
-  for (let t = 0; t < 6; t += 0.1) { hold([420, 30, 0], [0, 0, 0]); sw.advance(0.1); }
+  level();
+  lit = Math.sign(v(...sim.plan.star.pos).sub(ship.flight.position).dot(right));
+  for (let t = 0; t < 6; t += 0.1) { hold(ABEAM(), [0, 0, 0]); quiet(); sw.advance(0.1); }
   mark(0.65);
-  for (let t = 0; t < 7; t += 0.1) { hold([420, 30, 0], [0, 0, 0]); ship.ai.broadsides.right.rest = 3; sw.advance(0.1); }
-  for (let t = 0; t < over; t += 0.1) { hold(OVER, RACKS); sw.advance(0.1); }
+  for (let t = 0; t < 7; t += 0.1) { hold(ABEAM(), [0, 0, 0]); quiet(); rests(3); sw.advance(0.1); }
+  for (let t = 0; t < over; t += 0.1) { hold(OVER(), RACKS()); quiet(); rests(3); sw.advance(0.1); }
 }
-const OVER = [50, 190, 60], RACKS = [0, 36, -30];
+let lit; // 1: its right side is the one in the light, -1: its left
+const ABEAM = () => [lit * 420, 90, 0], OVER = () => [lit * 50, 190, 60], RACKS = () => [0, 36, -30];
+const rests = (seconds) => { for (const side of ['right', 'left']) ship.ai.broadsides[side].rest = seconds; };
 const quiet = () => { ship.ai.salvo = Math.max(ship.ai.salvo, 3); };
+/** You flying up over its row in the light, from astern to its bow, your nose down on its deck ahead. */
+const along = (u) => { const aft = 210 - 200 * u; hold([lit * 62, 140, aft], [lit * 14, 30, aft - 150]); };
 
 export const SCENES = {
   outside: {
     seconds: 7.5, rigid: true, words: 'Fly over its guns, and it rolls to bring them up at you', set: () => second(),
-    fly: () => { quiet(); ship.ai.broadsides.right.rest = 3; hold(OVER, RACKS); },
-    eye: () => by(110, 85, -255), at: () => by(5, 22, 0),
+    fly: () => { quiet(); rests(3); hold(OVER(), RACKS()); },
+    eye: () => by(lit * 170, 55, -270), at: () => by(0, -25, -40),
   },
   seat: {
-    seconds: 7.5, seat: true, words: 'The same from your seat, over its missile racks', set: () => { second(); hold(OVER, RACKS); run(0.3); },
-    fly: () => { quiet(); ship.ai.broadsides.right.rest = 3; hold(OVER, RACKS); },
+    seconds: 8.5, seat: true, words: 'The same from your seat, flying up over its deck', set: () => { second(); along(0); run(0.3); },
+    fly: (u) => { quiet(); rests(3); along(u); },
   },
   fires: {
-    seconds: 6, rigid: true, words: 'Stay there, and the whole row fires', set: () => { second(7); ship.ai.broadsides.right.rest = 0.5; },
-    fly: () => { quiet(); hold(OVER, RACKS); },
-    eye: () => by(190, 70, -190), at: () => by(35, 60, 10),
+    seconds: 5.5, rigid: true, words: 'Stay there, and the whole row fires', set: () => { second(8); rests(0.6); },
+    fly: () => { quiet(); hold(OVER(), RACKS()); },
+    eye: () => by(lit * 230, 95, -150), at: () => by(lit * 20, 25, 10),
   },
   beam: {
     seconds: 8, rigid: true, words: 'It rolls level again, and only then charges its beam', set: () => { second(7); mark(0.3); ship.ai.beam.timer = 3; },
-    fly: () => hold([90, 60, -480], [0, 0, -200]),
-    eye: () => by(120, 60, -370), at: () => by(0, 5, -130),
+    fly: () => hold([lit * 90, 60, -480], [0, 0, -200]),
+    eye: () => by(lit * 190, 60, -330), at: () => by(0, -25, -90),
   },
 };

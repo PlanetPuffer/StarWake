@@ -9,7 +9,7 @@
 // come from: past NEAR_REACH they rest the longer between broadsides the farther off you are, and their shells are
 // longer on the way. Its racks throw missiles in its second
 // stage, and its beam comes out in its last. From sector 4 on (its form `rolls`) it rolls in its second stage, to bring
-// the gun row nearer you to bear on you over it or under it (see ownRoll), and level again before its beam. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
+// the gun row nearer you to bear on you over it or under it, or its small turrets on you off its side (see ownRoll), and level again before its beam. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
 // What any ship flies and aims by is ai.js's, which hands it to each (its HELM): that file imports this one.
 import { Quaternion, Vector3 } from 'three';
 import { SEAT, phaseOf, stageOf } from './boss.js';
@@ -45,8 +45,9 @@ const DEG = Math.PI / 180;
  * second (a faster one, of the turn it was in as its roll became its own, at `stop`). The row nearer you comes up with
  * you more than `over` over it, and goes down with you more than `under` under it, by as much as you are past that: well
  * inside its guns' arcs, 75° up and 45° down. Off its side its small turrets, two on its deck and two under its belly, reach
- * you only from over the one or under the other: it tips you the nearer of them, till you are `clear` into their arc. Only a row that all the way over would bear on you comes, and it stays till
- * you are `slack` out of its arc there. Its beam waits until it is `level`.
+ * you only from over the one or under the other: it tips you the nearer of them, till you are `clear` into their arc. Only
+ * a row that all the way over would bear on you comes, and it stays till you are `slack` out of its arc there; come over, it
+ * warns at once. Its beam waits until it is `level`.
  */
 export const ROLL = Object.freeze({ most: 20 * DEG, rate: 4 * DEG, ease: 4 * DEG, stop: 12 * DEG, over: 55 * DEG, under: 25 * DEG, clear: 4 * DEG, slack: 8 * DEG, level: 1 * DEG });
 
@@ -208,7 +209,7 @@ export function dreadnought(ship, sim, dt, helm) {
 /** Whether its beam is out: in its last stage alone. */
 const beamOut = (phase) => Number.isFinite(phase.cooldown);
 
-/** Its roll's state: which row it brings to bear (`side`: 1 its right, -1 its left, 0 neither) and which small turrets (`pair`: 1 its deck's, -1 its belly's, 0 neither), whether that row has come over to you and fired for it (`settled`), how fast it rolls (`rate`, radians a second, + its right side coming up) and how far over it is (`lean`): null and 0 while its helm banks it into its turns, as any ship's does, with `was` how far over that had it a step ago. */
+/** Its roll's state: which row it brings to bear (`side`: 1 its right, -1 its left, 0 neither) and which small turrets (`pair`: 1 its deck's, -1 its belly's, 0 neither), whether that row comes over to you (`brings`) and has, and warned as it did (`settled`), how fast it rolls (`rate`, radians a second, + its right side coming up) and how far over it is (`lean`): null and 0 while its helm banks it into its turns, as any ship's does, with `was` how far over that had it a step ago. */
 export const createRoll = () => ({ side: 0, pair: 0, brings: false, settled: false, rate: null, lean: 0, was: null });
 
 /**
@@ -229,9 +230,10 @@ function ownRoll(ship, sim, dt, c, { ROLE_STATS, target, visible }) {
   const climb = forwardOf(q, _nose).y, about = (Math.sin(lean) * c.pitch * flight.pitchRate - Math.cos(lean) * c.yaw * flight.yawRate) / Math.sqrt(Math.max(0.1, 1 - climb * climb));
   const turned = climb * about; // how fast its turn rolls it, its nose up or down
   const left = (stage === 2 && visible(sim, ship) ? rollFor(ship, target(sim).position) : 0) - lean;
-  if (roll.brings && !roll.settled && Math.abs(left) < ROLL.level) { // the row it brought to you warns as it settles, rested or not
+  if (roll.brings && !roll.settled && Math.abs(left) < ROLL.level) { // the row it brought to you warns as it settles, rested or not, unless it is firing already
+    const row = ship.ai.broadsides[roll.side > 0 ? 'right' : 'left'];
     roll.settled = true;
-    ship.ai.broadsides[roll.side > 0 ? 'right' : 'left'].rest = 0;
+    if (row.from === Infinity) row.rest = 0;
   }
   const wants = Math.sign(left) * Math.min(ROLL.rate, Math.sqrt(2 * ROLL.ease * Math.abs(left)), Math.abs(left) / dt); // no faster than it can leave off in what is left
   const most = (Math.abs(roll.rate) > ROLL.rate ? ROLL.stop : ROLL.ease) * dt;

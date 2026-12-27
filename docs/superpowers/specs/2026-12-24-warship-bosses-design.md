@@ -226,7 +226,7 @@ third of the last gun that can still fire) is a flak shell; it replaces that she
 
 | Attack | Stage | How often: 1 to 3 / 4 to 7 / 8 on | Damage | How you see it | Your answer |
 |---|---|---|---|---|---|
-| Rolling broadside, 3 shells a gun, 640 a second | all | 6 / 7 / 8 s; 1 s sooner in stage 2, 2 s later in stage 3; past 650 off, as much longer as you are farther | 7.5 / 6 / 6 a shell | Above | Turn as the barrels stop |
+| Rolling broadside, 3 shells a gun, 640 a second | all | 6 / 7 / 8 s; 1 s sooner in stage 2, 2 s later in stage 3 (0.5 s sooner at 4 to 7, 1 s later from 8: PR 7); past 650 off, as much longer as you are farther | 7.5 / 6 / 6 a shell | Above | Turn as the barrels stop |
 | Missiles, one a standing rack | 2 | Every 9 s | Today's | The racks' lids glow 1 s; they go straight up first | Flares, or lead them round |
 | Small turrets, 70 hull, not guards | all | 0.63 / 0.72 / 1 s each; a third sooner in stage 2, half in stage 3 | 6 a bolt | Bolts | Keep moving, or break them. They cover above and below |
 | The beam | 3 only | 4 s of rest, 2 of charge, two passes of 3: about every 12 s (today's last pattern) | 45, today's | The core lights ring by ring for 2 s, a thin line shows, then 3 s of sweep | Turn square across the line and hold, or boost |
@@ -634,7 +634,9 @@ ship, and §6 gives it neither.
 
 - **It is the helm's roll** (`ROLL` and `ownRoll` in `sim/dreadnought.js`), so the one hull turns: its guns, racks, solids, wounds, what falls off it, its marks and its picture go with it.
 - *(My call)* **It rolls only as far as brings you well into that row's arc**: from 55° over the row or 25° under it (its guns lift 75° and dip 45°), and the whole 20° from 75° and 45°.
-  Level with you off its side, it does not hide its racks from you there.
+- *(My call)* **Off its side it tips you its deck or its belly**, whichever is less, till the small turrets there are 4° into their arc (5 to 15° over). Held level, a
+  pilot off its side lies between the arcs of the two above and the two below, and none reached them; its old banking gave them turns. The turrets gone, it does not.
+- *(My call)* **A row it has brought to you warns as it settles**, rested or not, with its whole 1.2 s of warning, once each time it comes; one firing already as it settles does not fire twice.
 - *(My call)* **It rolls after you only where that row, all the way over, would have you in its arc**: not off its bow or its stern, not far under its keel, and not right
   over its racks, 10 to 30 either side of its middle, where neither row could. Cross to its other side and it rolls the other way. A row with no gun left is not brought up: breaking the row is a way in. One it cannot see it does not roll after.
 - *(My call)* **In its last stage it rolls level and stays level**, and its beam does not start to charge until it is. From 20° over that takes 6 s, and that stage begins with its hull sealed for 5.

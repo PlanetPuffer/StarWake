@@ -215,7 +215,7 @@ export function roll(scenes, rate) {
       if (airless) clearAir(false);
       sw.input.fire = false;
       say(c.words ?? '');
-      Object.assign(words.style, c.seat ? { top: '40px', bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD)
+      Object.assign(words.style, c.seat ? { top: '64px', bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD)
       document.body.dataset.film = c.seat ? 'on' : c.hud ?? '';
       c.set();
       sw.loop.setPaused(true);

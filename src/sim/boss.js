@@ -127,8 +127,8 @@ export const BOSS_FORMS = {
   ],
   dreadnought: [
     dreadnoughtForm({ from: 1, fit: 1, knee: 0.014, free: 0.01, guard: 110, shell: 7.5, every: 6, small: 0.7, last: 2 }),
-    dreadnoughtForm({ from: 4, fit: 2, knee: 0.008, free: 0.0075, guard: 110, shell: 6, every: 7, small: 0.8, last: 2, rolls: true }),
-    dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1, last: 2, rolls: true }),
+    dreadnoughtForm({ from: 4, fit: 2, knee: 0.008, free: 0.0075, guard: 110, shell: 6, every: 7, small: 0.8, last: -0.5, rolls: true }),
+    dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1, last: 1, rolls: true }),
   ],
   organ: [{ from: 1, fit: 1, hull: 2000, knee: 0.02, free: 0.006, parts: {} }, { from: 8, fit: 1, hull: 4000, knee: 0.019, free: 0.003, parts: {} }, { from: 12, fit: 1, hull: 3600, knee: 0.018, free: 0.0035, parts: {} }], // one hull; no part of it is a guard
 };

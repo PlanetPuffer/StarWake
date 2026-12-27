@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BOSS_FORMS, shipGap, shipHit } from '../src/sim/boss.js';
 import { aboard } from '../src/sim/course.js';
-import { ROLL } from '../src/sim/dreadnought.js';
+import { ROLL, WARN } from '../src/sim/dreadnought.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { rollLevels } from '../src/render/warshipview.js';
 import { DT, arena, controls, inPhase, landed } from './simkit.js';
@@ -144,6 +144,29 @@ test('staying over a gun row is not safe: level, none of its great guns reaches 
   fly(25, OVER, (events) => { shells += events.filter((e) => (e.type === 'shot' || e.type === 'flakMark') && ids.has(e.id)).length; });
   assert.ok(bearing() >= 2, `${bearing()} bear`);
   assert.ok(shells >= 12, `${shells} shells`);
+});
+
+test('the row it brings to you warns as it settles, rested or not, with its whole warning, and once for each time it comes', () => {
+  const { sim, boss, fly } = fight(), b = boss.ai.broadsides.right, warned = [];
+  let from = Infinity, settled = null;
+  const watch = () => {
+    if (b.from !== from && b.from < Infinity) warned.push({ at: sim.time, tells: b.from - sim.time });
+    from = b.from;
+    if (settled === null && leanOf(boss) > 18.9) settled = sim.time;
+  };
+  fly(3, OVER);
+  b.rest = 60; // long yet
+  fly(7, OVER, watch);
+  assert.equal(warned.length, 1, `it warned ${warned.length} times`);
+  assert.ok(warned[0].at - settled < 1, `${(warned[0].at - settled).toFixed(2)} s after it was over`);
+  assert.ok(Math.abs(warned[0].tells - WARN) < 2 * DT, `${warned[0].tells.toFixed(2)} s of warning`);
+  assert.ok(b.rest > 1, `then it rests as it did: ${b.rest.toFixed(1)} s`);
+  const firing = fight(), row = firing.boss.ai.broadsides.right, froms = new Set();
+  firing.fly(4, OVER);
+  row.rest = 0; // it fires on the way over, and is firing as it settles
+  firing.fly(5, OVER, () => froms.add(row.from));
+  froms.delete(Infinity);
+  assert.equal(froms.size, 1, 'one firing already does not fire again at once');
 });
 
 test('all that is on it and all that is hit of it goes with it: each gun and rack where the hull has it, and the near edge of the deck met higher up', () => {
