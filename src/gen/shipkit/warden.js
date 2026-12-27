@@ -5,7 +5,7 @@
 import { accentBand, engine, spar, truss, wanted } from './raiderparts.js';
 
 /** Where its turret turns and its guns are hinged, how far out each lies and how far on its mouth is: the sim's pivot and mouths are read off these (raiders.js). */
-export const DECK = Object.freeze({ at: [0, 3.2, -2.1], out: 0.62, long: 7.4 });
+export const DECK = Object.freeze({ at: [0, 3.4, -2.1], out: 0.62, long: 7.4 });
 /** Its lift engines, the right side's: the middle of each, by the name it comes off by. */
 export const LIFTS = Object.freeze({ lift: [4.7, -0.1, -0.7], 'lift-aft': [4.55, -0.1, 4.5] });
 const OUT = 0.9; // its barrels stand this far back in their house as it waits
@@ -120,7 +120,7 @@ function compact(k) {
     roundLift(k, s, at, 2.1);
   });
   // Its turret: a turned dome on a swelling of the deck, two sleeved barrels.
-  k.drum([0, 0], [[-0.2, 1.75, 2.1, 'body'], [0.35, 1.62, 1.8, 'dark'], [0.5, 1.5, 1.6, 'soot'], [0.5, 0.01, 0.01, 'soot']], { seg: 24, both: false, stand: [2.0, DECK.at[2]] });
+  k.drum([0, 0], [[-0.2, 1.75, 2.1, 'body'], [0.35, 1.62, 1.8, 'dark'], [0.5, 1.5, 1.6, 'soot'], [0.5, 0.01, 0.01, 'soot']], { seg: 24, both: false, stand: [2.2, DECK.at[2]] });
   guns(k, (y, z) => {
     const d = k.hull([[z - 1.55, 0.85, 0.3, 0.45, 0, y - 0.1], [z - 1.0, 1.35, 0.62, 0.62, 0, y - 0.05], [z + 0.3, 1.5, 0.75, 0.62, 0, y - 0.05], [z + 1.5, 1.1, 0.5, 0.5, 0, y - 0.1], [z + 2.5, 0.35, 0.16, 0.2, 0, y - 0.2]], { section: 'round', smooth: true, steps: 3, both: false, ends: ['dark', 'dark'] });
     accentBand(k, d, z + 0.5, 0.3);
@@ -170,8 +170,8 @@ function hegemony(k) {
     k.box([0.3, 0.8, 1.9], [at[0] + s * (name === 'lift' ? 2.0 : 1.86), at[1] + 0.1, at[2] + 0.5], { paint: 'patch', both: false, cut: 0.1 });
   });
   // Its turret: a stepped house of slabs, two square-sleeved barrels.
-  k.box([3.5, 0.9, 3.6], [0, 2.0, DECK.at[2] + 0.1], { both: false, cut: 0.4, nose: [0.86, 0.9] });
-  k.drum([0, 0], [[0, 1.45, 1.45, 'dark'], [0.16, 1.42, 1.42, 'soot'], [0.16, 0.01, 0.01, 'soot']], { seg: 20, both: false, stand: [2.5, DECK.at[2]] });
+  k.box([3.5, 1.1, 3.6], [0, 2.1, DECK.at[2] + 0.1], { both: false, cut: 0.4, nose: [0.86, 0.9] });
+  k.drum([0, 0], [[0, 1.45, 1.45, 'dark'], [0.16, 1.42, 1.42, 'soot'], [0.16, 0.01, 0.01, 'soot']], { seg: 20, both: false, stand: [2.7, DECK.at[2]] });
   guns(k, (y, z) => {
     k.box([2.9, 1.15, 3.1], [0, y, z + 0.25], { both: false, cut: 0.26, nose: [0.78, 0.7], tail: [0.86, 0.8] });
     k.box([2.96, 0.3, 0.9], [0, y + 0.44, z + 0.5], { paint: 'accent', both: false, cut: 0.08 });
@@ -227,8 +227,8 @@ function rogue(k) {
     else squareLift(k, s, at, [3.7, 4.2], { paint: s > 0 ? 'body' : 'patch', shoulder: 'body' });
   });
   // Its turret: one house, a long gun off a cruiser beside one in a jacket.
-  k.box([3.3, 1.0, 3.4], [0, 1.95, DECK.at[2]], { paint: 'dark', both: false, cut: 0.3 });
-  k.drum([0, 0], [[0, 1.45, 1.45, 'metal'], [0.2, 1.42, 1.42, 'soot'], [0.2, 0.01, 0.01, 'soot']], { seg: 14, both: false, stand: [2.5, DECK.at[2]] });
+  k.box([3.3, 1.2, 3.4], [0, 2.05, DECK.at[2]], { paint: 'dark', both: false, cut: 0.3 });
+  k.drum([0, 0], [[0, 1.45, 1.45, 'metal'], [0.2, 1.42, 1.42, 'soot'], [0.2, 0.01, 0.01, 'soot']], { seg: 14, both: false, stand: [2.7, DECK.at[2]] });
   guns(k, (y, z) => {
     k.box([2.5, 1.2, 2.9], [0, y, z + 0.2], { both: false, cut: 0.2, nose: [0.86, 0.74] });
     k.box([0.4, 0.9, 1.9], [1.42, y, z], { paint: 'patch', both: false, cut: 0.1, rot: [0, 0, 0.1] });

@@ -380,7 +380,7 @@ function wardenFrame(r, kit) {
     part('lift', 'ring', [4, 4, 1.7], [4.55, -0.1, 4.5], { mirror: true, rot: [Math.PI / 2, 0, 0], material: 'dark' }),
   );
   kit.tower(parts, { z: 3.6, w: 1.7, l: 2.4, top: H / 2, eyes: 3 });
-  const at = [0, 3.2, -2.1], guns = []; // (as it is drawn: shipkit/warden.js DECK)
+  const at = [0, 3.4, -2.1], guns = []; // (as it is drawn: shipkit/warden.js DECK)
   parts.push(part('turret', 'chamfer', [2.8, 1.2, 3], at, { pivot: 0 }));
   for (const x of [-0.62, 0.62]) guns.push(cannon(parts, [x, at[1], at[2] - 3.7], 7.4, 0.2, { mirror: false, rings: 1, pivot: 0 }));
   const engine = kit.engine(parts, [1, 0, 8], 0.7, 1.4);
