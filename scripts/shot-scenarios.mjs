@@ -6025,8 +6025,8 @@ export const SCENARIOS = {
         stage(2), ...see('2-awake', off(far[1])),
         ...see('2-whole', [540, 480, 1580], { look: [-20, -10, 0], fov: 56 }), ...see('2-side', [1180, 510, 1030], { look: [40, 10, 0], fov: 57, spin: 0.7 }), ...see('2-behind', [480, 320, 1450], { fov: 52, yaw: 0, spin: 0.35 }),
         ...see('2-near', [330, 200, 420], { look: [250, 200, 0], fov: 60 }), ...see('2-guns', [120, 140, 260], { of: 'gategun 0', fov: 60 }), ...see('2-guns-compact', [120, 80, 260], { of: 'gategun 2', fov: 60 }), ...see('2-in-the-door', [0, 0, 330], { look: [0, 0, 0], fov: 60 }), ...see('2-far', [1300, 1300, 6000], { fov: 22 }),
-...see('2-gaps', off(far[1]), { then: LAST_BOSS_LOSES('gatehorn 1', 'gatehorn 3', 'gatepetal 0', 'gategun 0'), on: 2 }), // new growth closing over what was shot off
-        ...see('2-gaps-near', [-250, 420, 520], { look: [-250, 330, 0], fov: 60, then: 'boss.ai.gaps.forEach((g) => { if (g.state === "gap") g.shut = 0.6; })' }),
+...see('2-gaps', [540, 480, 1580], { then: LAST_BOSS_LOSES('gatehorn 1', 'gatehorn 3', 'gatepetal 0', 'gategun 0'), on: 2 }), // new growth closing over what was shot off
+        ...[0.05, 0.5, 0.95].flatMap((shut) => see(`2-gap-${100 * shut}`, [520, 160, 60], { of: "gatehorn 1", fov: 60, then: `boss.ai.gaps.forEach((g) => { if (g.state === 'gap') g.shut = ${shut}; })` })),
         stage(3), ...see('3-unfolded', off(far[2])),
         ...see('wall', [190, 120, 900], { ...fire('wall', 2.35), fov: 70 }), ...see('slot', [0, 0, 1300], { ...fire('slot', 3.2), fov: 70 }), ...see('hollow', [20, 20, 1250], { ...fire('hollow', 2.6), fov: 70 }), ...see('filled', [380, 90, 900], { ...fire('filled', 3.4), look: [0, 40, 200], fov: 70 }),
         stage(4), ...see('4-broken', off(far[3])),

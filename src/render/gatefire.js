@@ -1,10 +1,12 @@
 // The Gate's great fires as drawn (their shapes: sim/gateshapes.js): each a sheet or two of a fixed grid, laid anew every frame into the
 // same numbers, and burning by a picture of noise that is scrolled over it twice. No place on the screen is under more than two of
 // them for one fire, a sheet thins out within NEAR of the eye, and nothing is made once it stands. A fire is lit by naming it in
-// the Gate's `ai.fire`.
+// the Gate's `ai.fire`. Its sparks, and the light where it comes from, are one more draw for all of them.
 import * as THREE from 'three';
-import { SHEETS } from '../sim/gateshapes.js';
+import { FIRE, SHEETS, barrelMid, barrelReach, slotAt } from '../sim/gateshapes.js';
 import { createRng } from '../core/rng.js';
+import { clamp, ease } from '../gen/warships/gate/rig.js';
+import { glowTexture } from './textures.js';
 
 const NEAR = 60;        // a sheet is seen through this near to the eye
 const SIZE = 256;       // the noise's width in pixels
@@ -41,9 +43,9 @@ const FRAGMENT = `
 uniform sampler2D map; uniform vec3 hue; uniform float time, core; varying float vHeat, vNear; varying vec2 vFlow; varying vec3 vAt, vOut;
 void main() {
   float slow = texture2D(map, vec2(vFlow.x - time * 0.9, vFlow.y)).r, fine = texture2D(map, vec2(vFlow.x * 3.0 - time * 2.7 + slow * 0.3, vFlow.y * 3.0)).g;
-  float lit = vHeat * max(0.0, 1.7 * slow + 1.1 * fine - 0.62);
-  lit += core * exp(-vFlow.x * 1.1) * vHeat * pow(clamp(dot(normalize(vOut), -normalize(vAt)), 0.0, 1.0), 2.0) * (0.3 + slow); // white-hot by its mouth
-  vec3 c = hue * pow(clamp(lit, 0.0, 1.5), 1.7) * 0.62 + mix(hue, vec3(1.0, 0.95, 0.8), 0.35) * pow(max(lit - 0.9, 0.0), 2.0) * 1.1;
+  float lit = max(0.0, vHeat * (0.52 + 2.0 * (slow - 0.47) + 1.5 * (fine - 0.47)));
+  lit += core * vHeat * pow(clamp(dot(normalize(vOut), -normalize(vAt)), 0.0, 1.0), 3.0) * (0.3 + slow) * (0.35 + 0.65 * exp(-vFlow.x * 0.9)); // white-hot down its middle, the most by its mouth
+  vec3 c = hue * pow(clamp(lit, 0.0, 1.6), 1.5) * 0.85 + mix(hue, vec3(1.0, 0.95, 0.8), 0.45) * pow(max(lit - 0.68, 0.0), 2.0) * 1.1;
   gl_FragColor = vec4(c * vNear, 1.0);
 }`;
 
@@ -75,19 +77,100 @@ function sheetOf(spec, map, hue) {
   };
 }
 
+// ---------- its sparks ----------
+
+const MOTES = 560;      // sparks and glows of every fire at once, at most
+const GOLD = new THREE.Color(0xffa840), LIME = new THREE.Color(0xb6f258), WHITE = new THREE.Color(0xfff0d0), ORANGE = new THREE.Color(HUES.filled);
+/** Chance's own table: number `k` of spark `i`, the same every time. */
+const CHANCE = (() => { const rng = createRng(43); return Float32Array.from({ length: 4096 }, () => rng.range(0, 1)); })();
+const chance = (i, k) => CHANCE[(i * 13 + k * 977) & 4095];
+
+const _o = [0, 0, 0, 0, 0, 0], _m = [0, 0], _r = [0, 0], _s = {};
+/** `n` sparks thrown off sheet `sheet` as it streams, `rate` of its length a second, as far as `out` off it. */
+function strewn(put, sheet, t, n, rate, out, hue, k) {
+  for (let i = 0; i < n; i++) {
+    sheet.lay(chance(i, 1), (chance(i, 2) + t * rate * (0.6 + 0.8 * chance(i, 3))) % 1, t, _o);
+    if (_o[3] > 0) put(_o[0] + (chance(i, 4) - 0.5) * out, _o[1] + (chance(i, 5) - 0.5) * out, _o[2] + (chance(i, 6) - 0.2) * out, 3 + 3 * chance(i, 7), hue, k * (0.5 + 0.5 * Math.sin(t * 9 + i) ** 2));
+  }
+}
+/** What flies off each fire at second `t` of it, and burns where it comes from: `put(x, y, z, half its width, colour, how bright)`, in the fire's own frame. */
+const SPARKS = {
+  wall(put, t) { strewn(put, SHEETS.wall[0], t, 240, 0.25, 110, GOLD, 3); },
+  hollow(put, t) { strewn(put, SHEETS.hollow[0], t, 170, 0.7, 60, LIME, 2.4); },
+  filled(put, t) {
+    const f = FIRE.filled, full = ease(t / (f.warns - 0.25)) * (1 - ease((t - f.warns - f.comes - f.stands) / 0.4)), flicker = 0.88 + 0.12 * Math.sin(t * 31) * Math.sin(t * 17);
+    put(0, 0, -240, 460 * full, ORANGE, 1.5 * full * flicker); // the hole fills with light before it burns, and spills over
+    put(0, 0, -240, 190 * full, WHITE, 0.9 * full);
+    if (full > 0) for (let i = 0; i < 90; i++) {
+      const v = (chance(i, 2) + t * (0.5 + 0.4 * chance(i, 3))) % 1, a = chance(i, 5) * 2 * Math.PI, r = 150 * chance(i, 4);
+      barrelMid(1500 * v, t + f.sways, _m);
+      put(_m[0] + Math.cos(a) * r, _m[1] + Math.sin(a) * r, -1500 * v, 2.4 + 2.4 * chance(i, 6), GOLD, 3.6 * full * (1 - v));
+    }
+    strewn(put, SHEETS.filled[0], t, 170, 0.8, 90, GOLD, 3.4);
+    barrelReach('filled', t, _r);
+    if (_r[1] > 0 && _r[1] < f.long) { barrelMid(_r[1], t + f.sways, _m); put(_m[0], _m[1], -_r[1], 420, ORANGE, 0.8); } // its head
+  },
+  slot(put, t) { // the bursts its floor and its ceiling are made of, each a place of its own, over and over
+    const f = FIRE.slot, s = slotAt(t, _s), long = 0.62, k = 1 - ease((t - f.ends + 0.4) / 0.4), c = Math.cos(s.roll), q = Math.sin(s.roll);
+    for (let i = 0; i < 90; i++) {
+      const start = f.warns + 0.55 * chance(i, 1), n = Math.floor((t - start) / long);
+      if (n < 0) continue;
+      const v = (t - start) / long - n, size = 62 + 46 * chance(i, n + 2), side = i % 2 ? 1 : -1, x = (chance(i, n + 20) * 2 - 1) * 900, y = side * (s.high + size * 0.55 + 20 * chance(i, n + 8)), z = -(f.from + f.long * chance(i, n + 50) * s.laid);
+      const X = x * c - y * q, Y = x * q + y * c;
+      put(X, Y, z, size * (0.5 + 0.8 * v), i % 5 ? ORANGE : GOLD, 0.9 * k * (1 - v) ** 1.3);
+      put(X, Y, z, size * 0.26, WHITE, 1.8 * k * clamp(1 - v * 2.6));
+      for (let e = 0; e < 4; e++) { const far = size * 1.3 * Math.sqrt(v), a = chance(i, n + e) * 2 * Math.PI, u = chance(e, i) * 2 - 1, w = Math.sqrt(1 - u * u); put(X + Math.cos(a) * w * far, Y + Math.sin(a) * w * far, z + u * far, 2.7, GOLD, 3.8 * k * (1 - v)); }
+    }
+  },
+};
+const MOTE_VERTEX = `
+attribute vec4 at; attribute vec3 hue; varying vec2 vAt; varying vec3 vHue;
+void main() { // at: its middle, and half its width; never drawn under a pixel or two, but dimmer
+  vec4 mid = modelViewMatrix * vec4(at.xyz, 1.0);
+  float least = 0.0009 * -mid.z, wide = max(at.w, least);
+  vAt = position.xy; vHue = hue * min(1.0, at.w / least + 0.2) * smoothstep(4.0, ${NEAR.toFixed(1)}, length(mid.xyz));
+  mid.xy += position.xy * wide;
+  gl_Position = projectionMatrix * mid;
+}`;
+const MOTE_FRAGMENT = 'uniform sampler2D map; varying vec2 vAt; varying vec3 vHue; void main() { gl_FragColor = vec4(vHue * texture2D(map, vAt * 0.5 + 0.5).a, 1.0); }';
+function createMotes() {
+  const geometry = new THREE.InstancedBufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)).setIndex([0, 1, 2, 0, 2, 3]);
+  const at = new THREE.InstancedBufferAttribute(new Float32Array(MOTES * 4), 4).setUsage(THREE.DynamicDrawUsage), hue = new THREE.InstancedBufferAttribute(new Float32Array(MOTES * 3), 3).setUsage(THREE.DynamicDrawUsage), _v = new THREE.Vector3();
+  geometry.setAttribute('at', at).setAttribute('hue', hue);
+  const material = new THREE.ShaderMaterial({ uniforms: { map: { value: glowTexture() } }, vertexShader: MOTE_VERTEX, fragmentShader: MOTE_FRAGMENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const mesh = Object.assign(new THREE.Mesh(geometry, material), { frustumCulled: false, renderOrder: 4, visible: false });
+  let n = 0, fire = null;
+  const put = (x, y, z, wide, colour, k) => {
+    if (n === MOTES || k <= 0.01 || wide <= 0) return;
+    _v.set(x, y, z).applyQuaternion(fire.turn).add(fire.at);
+    at.setXYZW(n, _v.x, _v.y, _v.z, wide);
+    hue.setXYZ(n++, colour.r * k, colour.g * k, colour.b * k);
+  };
+  return {
+    mesh,
+    begin() { n = 0; },
+    of(f, t) { fire = f; SPARKS[f.kind](put, t); },
+    end() { geometry.instanceCount = n; mesh.visible = n > 0; if (n) at.needsUpdate = hue.needsUpdate = true; },
+    dispose() { geometry.dispose(); material.dispose(); },
+  };
+}
+
 /** The Gate's fires, in `group`'s frame, which is the world's. */
 export function createGateFire(group) {
   const map = grain(), pools = Object.fromEntries(Object.entries(SHEETS).map(([kind, specs]) => [kind, Array.from({ length: AT_ONCE }, () => specs.map((s) => sheetOf(s, map, HUES[kind])))])), used = {};
   const all = Object.values(pools).flat(2);
-  for (const s of all) group.add(s.mesh);
+  const motes = createMotes();
+  for (const s of [...all, motes]) group.add(s.mesh);
   return {
     /** This frame's: `fires`, each `{ kind, t, at, turn }`, drawn `late` seconds before the sim's own time. */
     draw(fires, late) {
       for (const k in pools) used[k] = 0;
       for (const s of all) s.mesh.visible = false;
-      for (const { kind, t, at, turn } of fires) {
-        const set = pools[kind][used[kind]++];
+      motes.begin();
+      for (const f of fires) {
+        const { kind, t, at, turn } = f, set = pools[kind][used[kind]++];
         if (!set || t - late <= 0) continue;
+        motes.of(f, t - late);
         for (const s of set) {
           s.lay(t - late);
           s.mesh.position.copy(at);
@@ -95,7 +178,8 @@ export function createGateFire(group) {
           s.mesh.visible = true;
         }
       }
+      motes.end();
     },
-    dispose() { for (const s of all) { group.remove(s.mesh); s.dispose(); } map.dispose(); },
+    dispose() { for (const s of [...all, motes]) { group.remove(s.mesh); s.dispose(); } map.dispose(); },
   };
 }

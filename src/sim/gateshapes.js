@@ -79,7 +79,7 @@ export const SHEETS = Object.freeze({
     const f = FIRE.wall, w = wallAt(t, _wall), a = w.open + f.open + u * (TAU - 2 * f.open), r = mix(f.hole, w.wide, v);
     const lip = Math.min(1, Math.min(u, 1 - u) * (TAU - 2 * f.open) * r / 26); // bright and sharp along the slice
     out[0] = Math.cos(a) * r; out[1] = Math.sin(a) * r; out[2] = -w.ahead - 14 * Math.sin(v * 9 - t * 5);
-    out[3] = (v === 1 || !w.burns ? 0 : 1) * (0.8 + 0.35 * v + 0.25 * (1 - lip));
+    out[3] = (v === 1 || !w.burns ? 0 : 1) * (0.8 + 0.35 * v + 1.1 * (1 - lip));
     out[4] = r / 330; out[5] = (a - w.open) * 1.2;
   } }],
   slot: [1, -1].map((side) => ({ cols: 33, rows: 28, core: 0, lay(u, v, t, out) {

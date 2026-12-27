@@ -266,6 +266,13 @@ export function createGateView(group, effects) {
     l.begin();
     f.begin();
     if (!ai.husk) arcLights(time);
+    ai.gaps.forEach((gap, k) => { // an open gap burns, less and less as it closes
+      const { root, role } = PARTS[k], left = 1 - gap.shut, wide = role === 'gatepetal' ? 60 : 110;
+      if (gap.state !== 'gap') return;
+      placed(root.on, root.at);
+      l.put(_p, wide * (0.6 + 0.4 * left), HUE.red, 1.3 * left * (0.75 + 0.25 * Math.sin(time * 5 + k)));
+      l.put(_p, wide * 0.4 * left, HUE.gold, 1.1 * left);
+    });
     road.set(time, 1.15 * open);
     l.put(_p.set(0, 0, 250), 260, HUE.green, 0.8 * open); // its eye
     l.put(_p.set(0, 0, 230), 70, HUE.pale, 1.1 * open);
