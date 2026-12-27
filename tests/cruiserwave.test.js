@@ -190,19 +190,20 @@ test('the Bombard\'s lane follows its mark, lies still, and its shot hits whoeve
     const { sim, c } = here('bombard'), p = sim.player;
     for (const g of c.parts.filter(isSmallGun)) shoot(sim, g);
     sim.invincible = false;
-    let still = null, warned = 0, early = 0;
+    let still = null, warned = 0, early = 0, set = 0;
     const events = run(sim, SIEGE.first + 6, () => {
       place(p, new Vector3(0, leaves && still ? LANE_RADIUS + p.radius + 6 : 0, 0));
       const v = c.volley, s = v?.shells[0];
       if (v?.swings && broadsideWarning(sim)) early++;
       if (s?.state === 'laid' && !v.swings) {
+        if (!still) set++;
         still ??= s.to.clone();
         assert.ok(s.to.distanceTo(still) < 1e-9, 'it lies still');
         if (broadsideWarning(sim)) warned++;
       }
     });
-    const [open, set, away] = ['cruiserCharge', 'laneSet', 'shellAway'].map((type) => events.filter((e) => e.type === type));
-    assert.ok(open.length === 1 && set.length === 1 && away.length === 1);
+    const [open, away] = ['cruiserCharge', 'shellAway'].map((type) => events.filter((e) => e.type === type));
+    assert.ok(open.length === 1 && set === 1 && away.length === 1);
     assert.equal(early, 0, 'nothing in the middle of the screen while it only follows');
     assert.ok(warned > 0 && (leaves || warned >= LANE_TIME / DT - 2));
     assert.equal(events.filter((e) => e.type === 'shellStrike').length, leaves ? 0 : 1);
@@ -265,11 +266,12 @@ test('both go for your squadmates too', () => {
   }
 });
 
-test('its shot hits every one of yours in the lane, once each, whoever it was for, and none of its own', () => {
+for (const capital of [false, true]) test(`its shot hits every one of yours in the lane, once each, whoever it was for, and none of its own${capital ? ', your capital there too' : ''}`, () => {
   const { sim, c } = here('bombard', { wing: 1 }), [mate] = sim.wing, own = raider(sim, c, new Vector3(0, 0, 60)), took = [0, 0, 0];
+  if (capital) sim.warpCapital(c.flight.position.clone().multiplyScalar(-4), new Quaternion(), 'meridian', { side: 'compact', arrived: true });
   for (const g of c.parts.filter(isSmallGun)) shoot(sim, g);
   sim.invincible = false;
-  run(sim, SIEGE.first + 8, () => {
+  const events = run(sim, SIEGE.first + 8, () => {
     [sim.player, mate, own].forEach((s, i) => {
       const max = s.dmg.hullMax + s.dmg.shieldMax, has = s.dmg.hull + s.dmg.shield;
       if (c.shots > 0 && max - has > 20) took[i]++;
@@ -281,6 +283,29 @@ test('its shot hits every one of yours in the lane, once each, whoever it was fo
   });
   assert.equal(c.shots, 1);
   assert.deepEqual(took, [1, 1, 0]);
+  assert.equal(events.filter((e) => e.type === 'shellStrike').length, 1, 'you, once');
+});
+
+test('a breech broken as it charges ends that shot for whoever it was for', () => {
+  const { sim, c } = here('bombard', { wing: 1 }), breech = c.parts.find((p) => p.role === 'breech');
+  breech.dmg.hull = breech.dmg.hullMax * 0.2; // less left than spoils a shot
+  run(sim, SIEGE.first, () => !c.volley);
+  assert.ok(c.ai.marks.siege.held);
+  shoot(sim, breech);
+  assert.ok(!breech.alive && c.alive && !c.volley);
+  assert.equal(c.ai.marks.siege.held, false, 'nobody is warned of it still');
+});
+
+test('the comms tell you of the first on you, though a squadmate had one before', () => {
+  let after = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { sim } = here('vigil', { wing: 3, seed });
+    const turns = run(sim, 40).filter((e) => e.type === 'lampTurns'), yours = turns.filter((e) => e.mate === undefined);
+    if (!yours.length) continue;
+    assert.deepEqual(yours.map((e) => e.first), yours.map((_, i) => i === 0), `seed ${seed}`);
+    if (turns[0].mate !== undefined) after++;
+  }
+  assert.ok(after > 0, 'one of them went for a squadmate first');
 });
 
 test('far off is no refuge: the shot reaches across the sector and the Vigil comes after you', () => {

@@ -327,7 +327,7 @@ rams and the ship breaks up. Stay out of the lane, as of a broadside's. The smal
 broken. The enemy's gunboats go for your cruiser before your capital. A new one comes with your next battle.
 
 From sector 3 a cruiser also leads the last wave of its navy's own space where that sector has no boss (never against a pilot of
-the Bloom's). It comes after you, or whichever squadmate is hurting it most. The **Vigil's** lamps light the ships of its wave, which
+the Bloom's). It comes after you, and its attacks go for you or, now and then, a squadmate. The **Vigil's** lamps light the ships of its wave, which
 take less harm while they are lit, and a lamp with nobody to cover follows you with a thin line, holds it still and burns down it:
 turn as it holds. The **Bombard** shells you down a lane that swings after you and then lies still: get out of it, or hurt the
 glowing breech. Here each has a hull of its own as well as its parts: wear it down, or break the parts, in any order.

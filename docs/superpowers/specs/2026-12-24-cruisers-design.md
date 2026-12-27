@@ -538,8 +538,8 @@ right?" Question 3's yes. The plan is `docs/superpowers/plans/2026-12-27-rival-c
 
 There is no capital here to shell and there are no missiles of a fleet's to burn. Each keeps its parts, its guns and its warnings:
 
-- **The Bombard shells you.** It comes after its mark till it is 380 off, then goes round them side on, its deck rolled to them. From 6 s
-  before a shot it swings its whole length after them: you, or one time in four a squadmate. Its breech opens for 6 s: for the first 4 its lane follows them, for the last 2 it lies still, then the shot goes the length of the
+- **The Bombard shells you.** It comes after you till it is 380 off, then goes round you side on, its deck rolled to you. From 6 s
+  before its breech opens it swings its whole length after its mark: you, or one time in four a squadmate. Its breech opens for 6 s: for the first 4 its lane follows them, for the last 2 it lies still, then the shot goes the length of the
   sector. Whoever of your side is within 10 of it is hit; rocks in it are broken; a planet stops it. The answers are §3's: a quarter of the breech
   spoils the shot, each ram makes it later, and out of the lane is out of harm. Close in, it cannot turn fast enough to follow you, and its
   four twin guns are what you face.

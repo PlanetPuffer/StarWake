@@ -9,7 +9,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { CRUISER_OF, CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { createRng } from '../core/rng.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, holdClear } from './bodyclear.js';
-import { hullGap, hullPoint, shipHit } from './boss.js';
+import { hullGap, shipHit } from './boss.js';
 import { fairGame, holdMark, markFor, restAfter, showsTill, spend } from './bossquarry.js';
 import { LANE_RADIUS, LANE_TIME, lanePoint, layLane, openShot, shellAt, shellMeets, stepVolley } from './broadside.js';
 import { CAPITAL_ARRIVAL, CAPITAL_GRIND } from './capital.js';
@@ -84,7 +84,7 @@ export function createWaveCruiser(world) {
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: design, class: ROLE_STATS[design].class, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
-      next: BURN.first, seen: false, turned: false,      // seconds to its lamps' next burn; whether its first charge and its first burn have been told
+      next: BURN.first, seen: false, turned: false,      // seconds to its lamps' next burn; whether its first charge and its first burn on you have been told
     });
     c.wait = SIEGE.first;
     c.flight.position.copy(wayIn(c.hull, bodies, from));
@@ -212,7 +212,7 @@ export function createWaveCruiser(world) {
           c.volley.great = c.volley.swings = true;
           c.hit = new Set();
           emit({ type: 'cruiserCharge', id: c.id, side: c.side, leads: true, first: !c.seen, ...(mark !== sim.player && { mate: mark.id }), pos: breech.flight.position.clone(), time: c.wait });
-          c.seen = true;
+          if (mark === sim.player) c.seen = true;
         } else c.wait = GREAT_GUN.charge;
       }
     }
@@ -221,12 +221,10 @@ export function createWaveCruiser(world) {
     const [shell] = v.shells;
     if (v.swings && up) {
       if (v.foe.alive) lay(c);
-      if (shell.at - v.t <= LANE_TIME + 1e-9) {
-        v.swings = false; // from here it lies still
-        emit({ type: 'laneSet', id: c.id, pos: shell.from.clone() });
-      }
+      if (shell.at - v.t <= LANE_TIME + 1e-9) v.swings = false; // from here it lies still
     }
     c.volley = stepVolley(c, dt, { off: shell.state === 'laid' && !up, damage: 0, emit, land() {} });
+    if (laid && !c.volley) spend(c, 'siege'); // its breech gone, and the shot with it
     if (laid && shell.state !== 'laid') {
       c.shots++;
       c.wait = restAfter(c, 'siege', waitOf(c, SIEGE.every), sim.time, GREAT_GUN.charge);
@@ -275,7 +273,7 @@ export function createWaveCruiser(world) {
     holdMark(c, 'burn', sim.time);
     showsTill(c, 'burn', sim.time + follow + hold);
     emit({ type: 'lampTurns', id: c.id, first: !c.turned, ...(mark !== sim.player && { mate: mark.id }), pos: l.part.flight.position.clone(), time: follow + hold });
-    c.turned = true;
+    if (mark === sim.player) c.turned = true;
     c.next = restAfter(c, 'burn', BURN.gap, sim.time, 0, 1, BURN.gap / 2);
     spend(c, 'burn');
   }
