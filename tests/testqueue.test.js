@@ -136,7 +136,7 @@ test('the quick files: under three seconds, the unknown, shipshape and soundeven
 });
 
 /** `--quick` in a repository of its own, holding `main` as the game and one test, while a full run has the queue (and, `turn` being 'quick', another quick run has its own). */
-function quick(t, main, turn = '.', timeout = 60000) {
+function quick(t, main, turn = '.', timeout = 60000, { files = {}, env = {} } = {}) {
   const repo = temp(t), queue = join(temp(t), 'q');
   execFileSync('git', ['-C', repo, 'init', '-q']);
   execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'first', '--allow-empty']);
@@ -144,9 +144,10 @@ function quick(t, main, turn = '.', timeout = 60000) {
   mkdirSync(join(repo, 'src'));
   writeFileSync(join(repo, 'src', 'main.js'), main);
   writeFileSync(join(repo, 'tests', 'only.test.js'), 'require("node:test")("the only one", () => {});');
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(repo, 'tests', name), text);
   enqueue(join(queue, turn), { pid: process.pid, branch: 'other', worktree: repo });
   // The timeout: a quick run waiting behind the full suite's ticket would never end.
-  return spawnSync(process.execPath, [join(root, 'scripts/test-queue.mjs'), '--quick'], { cwd: repo, encoding: 'utf8', timeout, env: { ...process.env, STARWAKE_QUEUE_DIR: queue, STARWAKE_TEST_CONCURRENCY: '16' } });
+  return spawnSync(process.execPath, [join(root, 'scripts/test-queue.mjs'), '--quick'], { cwd: repo, encoding: 'utf8', timeout, env: { ...process.env, STARWAKE_QUEUE_DIR: queue, STARWAKE_TEST_CONCURRENCY: '16', ...env } });
 }
 
 test('--quick runs without waiting behind the full suite', (t) => {
@@ -167,4 +168,18 @@ test('--quick says why the game does not load, and runs nothing', (t) => {
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /does not load[^]*"a" has already been declared \(src\/main\.js:2\)/);
   assert.doesNotMatch(r.stdout, /tests:/);
+});
+
+test('--quick stops a new file that runs long, names it, and does not fail for it', (t) => {
+  const long = 'require("node:test")("for ever", () => new Promise((ok) => setTimeout(ok, 60000)));';
+  const r = quick(t, 'export const a = 1;', '.', 60000, { files: { 'long.test.js': long }, env: { STARWAKE_UNTIMED_SECONDS: '2' } });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^1 tests: 1 pass, 0 fail, 0 cancelled/m);
+  assert.match(r.stdout, /^slow, nothing of it checked here, left to the full suite: add its time to scripts\/test-times\.json: tests\/long\.test\.js$/m);
+});
+
+test('--quick still fails for a new file that fails in time', (t) => {
+  const r = quick(t, 'export const a = 1;', '.', 60000, { files: { 'bad.test.js': 'require("node:test")("broken", () => { throw new Error("no"); });' } });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /^FAIL broken/m);
 });

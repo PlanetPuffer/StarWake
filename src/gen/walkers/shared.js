@@ -19,7 +19,7 @@ const LIT = { lamp: 0xff9a2e, fire: 0xfff0d8 }; // (`fire` is the core white hot
 export const WALKER_PAINTS = Object.freeze({
   hegemony: { body: 0xa39b92, accent: 0xb04a3c, patch: 0x857f78, dark: 0x4a4b52, metal: 0x989693, flesh: 0x9a8f7c, vein: 0xffc88a, soot: 0x0a0a0b, ...LIT }, // iron, oxblood, sand
   compact: { body: 0xaaaca6, accent: 0x3f5f8e, patch: 0x858a8c, dark: 0x353c47, metal: 0x7f868c, flesh: 0xc9c4b4, vein: 0xbfe2ff, soot: 0x0a0b0d, ...LIT },  // pale stone, slate blue
-  rogue: { body: 0x858069, accent: 0xc8982f, patch: 0x676456, dark: 0x383a38, metal: 0x827f78, flesh: 0x7c4a32, vein: 0xffb070, soot: 0x090909, ...LIT }, // soot, hazard yellow, rust
+  rogue: { body: 0x99937a, accent: 0xd09c2c, patch: 0x767262, dark: 0x3e403e, metal: 0x8a8780, flesh: 0x7c4a32, vein: 0xffb070, soot: 0x090909, ...LIT }, // soot, hazard yellow, rust
 });
 export const LOOK = Object.freeze({ fill: 0.42, window: 1.1, lamp: 1.6, flame: { color: 0xff8a40, long: 1, radius: 1, burn: 0 }, worn: 1, grain: 1.6 });
 

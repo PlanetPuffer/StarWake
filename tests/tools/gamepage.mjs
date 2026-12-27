@@ -92,12 +92,14 @@ const STORM = (kind, at, to) => SURFACE('desert', 0, `{
   const s = sw.sim.hazards.${kind}[0], { mean } = sw.sim.terrain, c = Math.cos(s.heading), n = Math.sin(s.heading), out = s.radius * 0.625 + 60;
   ${FACE(at, to)}
 }`);
-/** Page code: a siege gun in its fight on a desert, `knees` of its knees out, your ship `far` from its middle looking at it. */
-const SIEGE = (knees, far) => SURFACE('desert', 0, `{
-  for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
-  sw.advance(0.05);
+/** Page code: great walker `id` in its fight on a desert, `knees` of its knees out, your ship `far` from its middle looking at it. */
+const WALKER = (id, knees, far) => SURFACE('desert', 0, `{
+  for (let k = 0; k < 4 && sw.sim.walker?.id !== '${id}'; k++) {
+    for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+    sw.advance(0.05);
+  }
   const w = sw.sim.walker, V = sw.sim.player.flight.position.constructor;
-  if (w?.id !== 'siege') throw new Error('no siege gun');
+  if (w?.id !== '${id}') throw new Error('no ${id}');
   sw.sim.invincible = true;
   for (const e of sw.sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
   w.takes(w.core, 'player');
@@ -484,6 +486,10 @@ export const SCENES = {
   cruisers: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(20); // a battle's two cruisers whole and in their places, both and both capitals in view, from the middle and above
     { const [a, b] = sw.sim.capitals.map((c) => c.flight.position), mid = a.clone().lerp(b, 0.5), off = b.clone().sub(a).normalize().cross({ x: 0, y: 1, z: 0 }).multiplyScalar(1150);
       ${FACE('mid.clone().add(off).add({ x: 0, y: 330, z: 0 })', 'mid.clone().add({ x: 0, y: 160, z: 0 })')} }`,
+  crescent: `${SPACE('belt', 1)} { // the Bloom's cruiser at work, wrecks on its lines and a raider out, side on from 420 with a full field about it
+    const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCrescent(new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
+    sw.advance(14); s.spawnGroup('gunboat', at(-120, 60, -40), 3, undefined, undefined, { side: 'hegemony' }); s.spawnGroup('strafer', at(-160, -40, 60), 4, undefined, undefined, { side: 'hegemony' });
+    ${FACE('at(-420, 60, -60)', 'at(0, 0, 0)')} }`,
   spectacle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // a full battle's last twelve big wrecks burning between the capitals, and both broadsides' lanes about to fire, from among them
     { const s = sw.sim, [a, b] = s.capitals, V = a.flight.position.constructor;
       for (let i = 0; i < 12; i++) {
@@ -564,8 +570,10 @@ export const SCENES = {
   smoke: SURFACE('lava', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 820, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 420, z: 60 }')), // over a planet's most clouds, looking down through them
   ring: LANDMARK('desert', 'ring', 31676, 200, 110, 110), // by each landmark drawn with the ship kit, filling the view
   walker: LANDMARK('desert', 'walker', 23757, 120, 50, 20),
-  siegegun: SIEGE([], 190),            // a live one fighting you, filling the view
-  siegedown: SIEGE([0, 2, 4], 150),    // …and on its knees, burning, its core open
+  siegegun: WALKER('siege', [], 190),            // a live one fighting you, filling the view
+  siegedown: WALKER('siege', [0, 2, 4], 150),    // …and on its knees, burning, its core open
+  keep: WALKER('keep', [], 210),       // the Keep the same, every gun of it
+  keepdown: WALKER('keep', [0, 2, 3], 170), // …and on its knees
   warship: LANDMARK('ocean', 'warship', 31676, 150, 55, 45),
   needles: LANDMARK('ocean', 'needles', 23757, 170, 120, 130),
   dish: LANDMARK('rocky', 'dish', 31676, 190, 190, 60),

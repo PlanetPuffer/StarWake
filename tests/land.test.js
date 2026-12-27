@@ -65,7 +65,7 @@ function setup(t, files) {
     writeFileSync(join(fake, 'bin', name), text);
     chmodSync(join(fake, 'bin', name), 0o755);
   }
-  const run = (env = {}) => spawnSync('bash', [script, ...files.map((_, i) => `${i + 1}`)], { cwd: main, encoding: 'utf8', env: { ...process.env, PATH: `${join(fake, 'bin')}:${process.env.PATH}`, FAKE: fake, LAND_WAIT: '0', ...env } });
+  const run = (env = {}, ...args) => spawnSync('bash', [script, ...args, ...files.map((_, i) => `${i + 1}`)], { cwd: main, encoding: 'utf8', env: { ...process.env, PATH: `${join(fake, 'bin')}:${process.env.PATH}`, FAKE: fake, LAND_WAIT: '0', ...env } });
   const log = () => git(main, 'ls-remote', 'origin', 'main') && git(join(fake, 'origin.git'), 'log', '--format=%s', 'main').split('\n');
   const tidy = () => {
     assert.ok(!existsSync(join(fake, 'StarWake-land-1-2')), 'its worktree is gone');
@@ -114,7 +114,7 @@ test('land leaves alone a branch of its name that it did not make', { skip }, (t
 
 const MOVE_MAIN = 'git clone -q "$FAKE/origin.git" "$FAKE/other" && cd "$FAKE/other" && echo z > z && git add z && git -c user.name=t -c user.email=t@t commit -qm moved && git push -q origin main';
 for (const [what, files, env, message, log = ['first']] of [
-  ['two that do not fit together', [['a.txt', 'one\n'], ['a.txt', 'two\n']], {}, /PR #2 does not fit onto main with those before it: a\.txt/],
+  ['two that do not fit together', [['a.txt', 'one\n'], ['a.txt', 'two\n']], {}, /PR #2 does not fit with PR #1: a\.txt/],
   ['the quick tests failed', TWO, { FAKE_QUICK: '1' }, /the quick tests failed on land-1-2/],
   ['the suite failed', TWO, { FAKE_SUITE: '1' }, /the suite failed on land-1-2/],
   ['one could not be merged after the other', TWO, { FAKE_DURING: 'echo loose > "$FAKE/tree2/loose"' }, /tree2 is not clean[^]*PR #2 cannot be merged: nothing was/],
@@ -130,3 +130,22 @@ for (const [what, files, env, message, log = ['first']] of [
     s.tidy();
   });
 }
+
+test('land --dry says each can merge and that they fit, and makes, runs and merges nothing', { skip }, (t) => {
+  const s = setup(t, TWO), r = s.run({}, '--dry');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /PR #1 can merge\nPR #2 can merge\nland: they fit onto main/);
+  assert.ok(!existsSync(join(s.fake, 'tested')));
+  assert.deepEqual(s.log(), ['first']);
+  s.tidy();
+});
+
+test('land --dry names the pair that clashes, past one that does not, and what cannot merge', { skip }, (t) => {
+  const s = setup(t, [['a.txt', 'one\n'], ['c.txt', 'two\n'], ['a.txt', 'three\n']]);
+  writeFileSync(join(s.fake, 'tree2', 'loose'), '');
+  const r = s.run({}, '--dry');
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /PR #2 cannot be merged/);
+  assert.match(r.stderr, /PR #3 does not fit with PR #1: a\.txt/);
+  assert.deepEqual(s.log(), ['first']);
+});
