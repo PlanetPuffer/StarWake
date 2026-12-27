@@ -846,4 +846,4 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
   72 planets of seeds 11 to 34, flown just before the ground under the mounts was levelled, it is 7% over 144. Good hands who leave it for last at sector 5 took more by
   the median and 10% less by the mean (168 against 187).
 - **By the mean** damage swings more: average hands who go first took 15% more over all, and 3% more with those other planets (387).
-- **Both ways pay:** going first loses them some 12 ships of its reserve on average, leaving it for last some 9.
+- **Both ways pay:** destroyed first, the field takes some 12 unflown ships with it on average; left for last, some 9.
