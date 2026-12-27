@@ -30,12 +30,12 @@ export const GROUNDS = Object.freeze({ desert: [1, 2, 3, 4, 6, 7], ice: [1, 2, 3
 /** The two biomes walker `id` is fought on: a gantry never comes on ice. */
 export const biomesOf = (id) => (id === 'gantry' ? ['desert', 'rocky'] : ['desert', 'ice']);
 
-/** A `biome` surface in sector `sector` with walker `walker` on it and nothing else that fights; flown in `ship` with `primary` and `secondary` at `level`. */
-export function walkerGround({ seed, sector = 8, biome = 'desert', walker = 'siege', level = 3, primary = 'pulse', secondary = 'seeker', ship = 'wayfarer', side = null, whole = false }) {
-  const stats = shipStats({ ship, shipSeed: 0, fleet: { [ship]: { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, 1])), secondarySlots: 1, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
+/** A `biome` surface in sector `sector` with walker `walker` on it and nothing else that fights; flown in `ship` with `primary` and `launchers`, its secondaries, at `level`. */
+export function walkerGround({ seed, sector = 8, biome = 'desert', walker = 'siege', level = 3, primary = 'pulse', launchers = ['seeker'], ship = 'wayfarer', side = null, whole = false }) {
+  const stats = shipStats({ ship, shipSeed: 0, fleet: { [ship]: { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, 1])), secondarySlots: launchers.length, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
   const sim = createSim({
     seed, environment: 'belt', surface: { biome, walker }, ship: stats, sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, hull: null, score: 0, slot: 0 },
-    loadout: mergeLoadout({ primary: { id: primary, level }, secondaries: secondary ? [{ id: secondary, level }] : [], shield: { id: 'standard', level }, modules: [] }),
+    loadout: mergeLoadout({ primary: { id: primary, level }, secondarySlots: launchers.length, secondaries: launchers.map((id) => ({ id, level })), shield: { id: 'standard', level }, modules: [] }),
   });
   if (!sim.walker) return null;
   if (!whole) for (const e of sim.enemies) if (!sim.walker.has(e)) e.alive = false;
@@ -43,6 +43,9 @@ export function walkerGround({ seed, sector = 8, biome = 'desert', walker = 'sie
   sim.drainEvents();
   return sim;
 }
+
+/** Whether secondary `s`, held, is let go now: locked, painted all it can, or charged; one that only clicks, a step after each press. */
+const letGo = (s) => (s.use === 'lock' ? s.phase === 'locked' : s.use === 'paint' ? s.painted.length > 0 && (s.painted.length >= s.stats.targets || s.paintT === 0) : s.use === 'charge' ? s.chargeT >= s.stats.chargeTime : s.wasHeld);
 
 const PAST = 420, ABOUT = 125, AWAY = 900;
 /** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its own; `wing`: with a wing called; `plan`: so many of the Keep's guns, side by side, shot out before its knees, and the rest fought from the side of the first two; of the gantry's 1 its beam gun, then its knees most hurt first, 2 the turret at the end that brought low too. */
@@ -142,8 +145,8 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
     }
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
     const off = forwardOf(f.quaternion, nose).angleTo(want), hull = p.dmg.hull + p.dmg.shield, lit = { ...w.attacks.lit }, stopped = w.attacks.lines[0]?.stopped === true;
-    const s = p.secondaries[p.selected], fire = !away && !turn && d < reach && off < cone * DEG;
-    sim.step(DT, controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, boost: height > 18 && (Boolean(turn) || d > 600), fire, secondary: !away && d < reach && s && s.phase !== 'locked' }));
+    const s = p.secondaries[p.selected], loaded = s && !s.charges ? p.secondaries.findIndex((o) => o.charges > 0) : -1, fire = !away && !turn && d < reach && off < cone * DEG;
+    sim.step(DT, controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, boost: height > 18 && (Boolean(turn) || d > 600), fire, secondary: !away && d < reach && s && loaded < 0 && !letGo(s), select: loaded < 0 ? null : loaded })); // (an empty launcher for one that is loaded)
     if (w.mode === 'fight') woke ??= sim.time;
     // What begins now they notice, or not: the shell as its line stops.
     for (const name of Object.keys(lit)) if (name !== 'guns' && name !== 'shell' && name !== 'sweep' && lit[name] < 0 && w.attacks.lit[name] >= 0 && !w.core.ai.marks?.[name]?.on && rng.chance(notice)) warned.push({ name, at: sim.time + answered(name) + late });
