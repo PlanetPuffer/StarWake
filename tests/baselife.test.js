@@ -164,12 +164,10 @@ test('nothing that moves crosses the strip where ships run, nor the way in from 
   }
 });
 
-test('no craft turns on the spot in the air', () => {
-  for (const [name, state] of PEACE) for (const c of flying(stood(state).m, inAir)) for (let k = 0; k < ROUND; k++) {
-    const [p, q, r] = [0, 1, 2].map((n) => c.at(k + n)), a = [q[0] - p[0], q[2] - p[2]], b = [r[0] - q[0], r[2] - q[2]];
-    if (![0, 1, 2, 3].every((n) => c.here(k + n)) || Math.min(Math.hypot(...a), Math.hypot(...b)) < 6) continue; // it stands, goes straight up or is gone
-    const turn = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
-    assert.ok(turn < 1.2, `${name}: ${c.what} turns ${turn.toFixed(2)} at ${q.map(Math.round)}`);
+test('no craft swings about in the air', () => {
+  for (const [name, state] of PEACE) for (const { name: what, rows, way } of stood(state).m.list) if (rows === 4 && inAir(what)) for (let k = 0; k < ROUND; k++) {
+    const [p, q] = [way(k / ROUND), way(((k + 1) % ROUND) / ROUND)], turn = Math.abs(Math.atan2(Math.sin(q.yaw - p.yaw), Math.cos(q.yaw - p.yaw)));
+    assert.ok(!p.size || !q.size || turn < 1, `${name}: ${what} turns ${turn.toFixed(2)} at ${p.at.map(Math.round)}`);
   }
 });
 

@@ -68,7 +68,7 @@ function smoothed(points, wide) {
 }
 /**
  * A way from place `a` to `b` ({ at, gone, yaw: how it stands there, either way about }), a key every BEAT: { at, yaw, pitch, roll, size } each. `high`: how high it is flown, `over(x, z)` the
- * least it may be there; it goes round the `domes` where that is a way to fly, else over them, and always round the `tower`, never where `barred(x, z)`; `fast` units a second, `slope` its climb; `ground(x, z)`, for what drives, the height of its road instead.
+ * least it may be there; it goes round the `domes` where that is a way to fly, with no sharp turn and nowhere `barred(x, z)`, else over them, and always round the `tower`; `fast` units a second, `slope` its climb; `ground(x, z)`, for what drives, the height of its road instead.
  */
 export function wayFrom(a, b, { fast, slope = 0.5, high, via = [], over, domes = [], tower, barred, ground = null, soft = 5 }) {
   const flat = ground ? [a.at, ...via, b.at].map((p) => [p[0], p.at(-1)]) : [[...domes, tower], [tower]].map((discs) => bent(a.at, b.at, via, discs)).find((l, i) => i || flies(l, barred)), n = flat.length - 1;

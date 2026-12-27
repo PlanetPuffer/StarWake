@@ -1,7 +1,7 @@
 // What flies and drives about Cairn at peace, and where it goes (the timetable, timetable.js, says when). No lane, no row and nothing round
 // and round: a ferry comes in along the cliff to the lift's bridge, haulers set crates down in the yard, skiffs and shuttles go from roof to field
 // to far top, pairs and a plane pass over from cloud to cloud, carts go from door to door.
-import { CARTWAYS, DOME_REACH, LEVEL, SPOTS, offWay, topAt } from '../../gen/baseplan.js';
+import { CARTWAYS, DOME_REACH, LEVEL, SPOTS, STRIP, offWay, topAt } from '../../gen/baseplan.js';
 import { BRIDGE, berthBy } from './cliff.js';
 import { cart, crate, cutter, ferry, hauler, plane, shuttle, skiff } from './craft.js';
 import { BEAT, ROUND, ROWS, beside, lay, placed, wayFrom } from './timetable.js';
@@ -111,7 +111,7 @@ function* flown(state, top) {
   };
   yield null;
   for (const f of FLIGHTS) {
-    const least = over(f.room > 20 ? f.room : Math.max(8, f.room)), round = { domes: domes.map(({ x, z }) => [x, z, DOME_REACH + 12]), tower: [0, 0, f.pair ? 60 + f.room : 60], barred: (x, z) => x > 180 && Math.abs(z - 268) < 60 };
+    const least = over(f.room > 20 ? f.room : Math.max(8, f.room)), round = { domes: domes.map(({ x, z }) => [x, z, DOME_REACH + 12]), tower: [0, 0, f.pair ? 60 + f.room : 60], barred: (x, z) => x > 180 && Math.abs(z - STRIP.z) < 60 };
     // Its round laid twice, not quite alike: it goes them by turns.
     const rounds = [0, 1].map((turn) => f.round.map(([where, wait, high, ...rest], i) => {
       const next = f.round[(i + 1) % f.round.length][0], y = LEVEL + high * (1 + 0.16 * turn), aside = [turn * 34 * Math.sin(i * 2.4 + f.from), turn * 34 * Math.cos(i * 2.4 + f.from)];

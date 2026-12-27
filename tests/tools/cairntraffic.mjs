@@ -24,9 +24,9 @@ const goes = (keys, k) => keys[k].size > 0 && far(keys[k].at, keys[(k + 1) % ROU
 function flown(all) {
   let turn = 0, mast = 999, strip = 0;
   for (const keys of all) for (let k = 0; k < ROUND; k++) {
-    const four = [0, 1, 2, 3].map((n) => keys[(k + n) % ROUND]), [[px, , pz], [x, y, z], [qx, , qz]] = four.map((p) => p.at), a = [x - px, z - pz], b = [qx - x, qz - z];
-    if (!four.every((p) => p.size > 0)) continue;
-    if (Math.min(Math.hypot(...a), Math.hypot(...b)) >= 6) turn = Math.max(turn, Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])));
+    const p = keys[k], q = keys[(k + 1) % ROUND], [x, y, z] = p.at;
+    if (!p.size || !q.size) continue;
+    turn = Math.max(turn, Math.abs(Math.atan2(Math.sin(q.yaw - p.yaw), Math.cos(q.yaw - p.yaw))));
     if (y > 300) mast = Math.min(mast, Math.hypot(x, z));
     if (x > 200 && Math.abs(z - 268) < 40) strip++;
   }
