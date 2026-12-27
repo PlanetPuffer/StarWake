@@ -27,13 +27,14 @@ const list = (name, value) => opt(name, value).split(',');
 const [first, last] = opt('seeds', '1-20').split('-').map(Number), MATES = +opt('mates', 0), PRIMARY = opt('primary', 'pulse');
 for (const k of Object.keys(ANGER)) ANGER[k] = +opt(k, ANGER[k]);
 
-/** The sector, for `hull` in the gear of `level`, `side` (null: nobody) and `mates` regulars of theirs. */
+/** The sector, for `hull` in the gear of `level`, `side` (null: nobody) and `mates` regulars of theirs (only a navy has a squadron). */
 function sectorOf({ hull, level, side, number, seed, mates }) {
+  const crew = side && side !== 'bloom' ? mates : 0;
   const item = (id) => ({ id, level }), start = startingProgress(seed), tracks = Object.fromEntries(trackIds(hull).map((t) => [t, level]));
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks } } }, hull);
   const run = {
-    ...createRun(seed, [], hull, side, {}, 0, [], side && mates ? matesAt(side, 'regular', mates, seed) : []), sector: number, planet: false, twist: null, boss: null, capital: null, battle: null,
-    territory: fillTerritory('open', side), mix: { ...STANDOFF_MIX, wing: side ? mates : 0 },
+    ...createRun(seed, [], hull, side, {}, 0, [], crew ? matesAt(side, 'regular', mates, seed) : []), sector: number, planet: false, twist: null, boss: null, capital: null, battle: null,
+    territory: fillTerritory('open', side), mix: { ...STANDOFF_MIX, wing: crew },
   };
   return createSim({ ...sectorOptions(run), ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item(PRIMARY), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
 }
