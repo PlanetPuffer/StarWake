@@ -327,17 +327,24 @@ A and C make a patch version's worth each, B, D and E a minor one.
 ### A, the city moves (`cairn-moves`)
 
 Moves by day and night: two lift cars at the cliff, two falls of water, six shuttles between the town's ledges, the lift and the open rock,
-18 carts on two ways, seven crew round a small plane by the strip, a tug towing another, 90 birds; and by what is broken, the yard's cart and four hands
+18 carts on two ways, seven crew round a small plane by the strip, a tug towing another, 110 birds in two flocks; **two air lanes**, some 50 skiffs and six ferries; and by what is broken, the yard's cart and four hands
 at each of the two dearest things. Every way is worked out once into a picture (`src/render/base/movers.js`); a frame hands over only the time.
 Four draws: the movers, the water, the birds, and the lamps' glow by night.
 
 Where it differs from the drawing, and why:
 
+- **The air lanes are new.** From 60, 150 and 400 up and in View city nothing of the drawing could be made out: a shuttle was some ten pixels long, a
+  cart five. One lane comes in over the drop beyond the strip, goes round the tower and out again, seen from the strip as you start; the other goes round
+  over the wall the other way about. A skiff is 18 long, a ferry 40, slow, evenly spaced, cream, straw and sea green, so none is taken for a foe. Each lane is laid
+  over all that stands, over the domes and the shuttles' ways, and over the other lane, for whatever has been bought. Neither crosses the strip's line.
+- **What moves carries stronger lamps** than what stands: white before, amber behind, so that at night the lanes and the carts' ways read as traffic.
+- **Half the birds** fly past the strip's end, where a take-off goes by.
+- **The carts' road stays on Low**, where no carts are: it is a laid way like the others in the ground's one picture, which both share.
 - **The carts have ways of their own** (`CARTWAYS`): those drawn went through houses, building sites and the wall. All go one way round, so none meet.
 - **No people in the streets**, as the owner said. Crew are at the strip, and at what is broken.
 - **The lift stands further out** (66 from the brink, not 50): the rock below reaches 64.
 - **Six shuttles** go between places in the city, as there is no port yet. The port's place on the cliff is left to B.
-- **Fewer and smaller birds**, and no water from the fire carts.
+- **Smaller birds**, and no water from the fire carts.
 - **In an attack all of it is gone** but the lift itself and its bridge. The alarm, the running for cover and the coming back are C's.
 - **On Low nothing of it is made or drawn**, the lift and the spout among it. The carts' road is painted on both.
 - The lift is no target in an attack, and shots pass through it: B's, with the port's own stands.

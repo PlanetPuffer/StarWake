@@ -16,11 +16,11 @@ export const glowSkin = ({ uTime, uWays, uDusk, uTall }) => new THREE.ShaderMate
   vertexShader: `${WAY}
     attribute vec3 tone; attribute vec2 how; uniform float uDusk, uTall; varying vec3 vTone;
     void main() {
-      vec3 at = position;
-      if (way.x >= 0.0) { vec3 p; mat3 t; float s, b; wayAt(p, t, s, b); at = t * (at * s) + p; }
+      vec3 at = position; bool goes = way.x >= 0.0;
+      if (goes) { vec3 p; mat3 t; float s, b; wayAt(p, t, s, b); at = t * (at * s) + p; }
       vec4 v = viewMatrix * vec4(at, 1.0); float beat = how.y > 0.0 ? pow(max(0.0, 0.5 + 0.5 * cos(uTime * 6.2832 * how.y + position.z)), 6.0) * 1.7 : 1.0;
       gl_Position = projectionMatrix * v; gl_Position.z -= 0.004 * gl_Position.w; // over the lamp it is the glow of
-      float s = how.x * uTall * projectionMatrix[1][1] / gl_Position.w; gl_PointSize = clamp(s, 3.0, 220.0);
+      float s = how.x * (goes ? 1.0 + length(v.xyz) / 700.0 : 1.0) * uTall * projectionMatrix[1][1] / gl_Position.w; gl_PointSize = clamp(s, 3.0, 220.0); // (what moves is held larger far off, to be followed from there)
       vTone = tone * beat * 0.42 * uDusk * exp(-length(v.xyz) / 2600.0) * min(1.0, s / 3.0);
     }`,
   fragmentShader: `varying vec3 vTone; void main() { float r = 2.0 * length(gl_PointCoord - 0.5); float k = max(0.0, 1.0 - r); gl_FragColor = vec4(vTone * (0.7 * pow(k, 2.4) + 1.6 * pow(k, 10.0)), 1.0); ${OUT} }`,
