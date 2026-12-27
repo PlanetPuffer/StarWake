@@ -12,6 +12,13 @@ export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien
  */
 export const WILDS = BIOMES.filter((b) => b !== 'city' && b !== 'alien');
 
+/**
+ * The gas giant (see render/gasgiant/): not one of BIOMES, so no planet of a run is one yet; a debug key flies over it. Its
+ * works and its sea of cloud are only drawn: what the sim takes for ground lies GAS_DEEP under the sea's level, out of the way.
+ */
+export const GAS = 'gas';
+export const GAS_DEEP = 2400;
+
 /** The arena: a square `half` from the centre each way, a ceiling this far above the mean ground, the fog's range. */
 export const SURFACE = Object.freeze({ half: 2000, ceiling: 900, fog: [450, 1600] });
 
@@ -61,6 +68,13 @@ const BIOME = {
     ground: [[0x4a2a5e, 0x2e5a3a, 0x281a34], [0x3a2450, 0x355e2c, 0x1e1428], [0x52305a, 0x24503e, 0x2a1830]],
     // Dusk skies of the Bloom's own colours: violet over violet, deep green over green, deep green over violet.
     skies: [[0x221a46, 0x7e5a9a], [0x183622, 0x4e8a6c], [0x183428, 0x7e5c9c]],
+    liquid: null,
+  },
+  // A gas giant (GAS): no ground at all but the sea of cloud, whose level its mean is. Tones: umber, the belts between, cream.
+  gas: {
+    mean: 0,
+    ground: [[0x8a5a44, 0xc79a70, 0xf0dcb8]],
+    skies: [[0x5b4a58, 0xd8b48a]],
     liquid: null,
   },
 };
@@ -172,6 +186,7 @@ export function createTerrain(plan, pads = []) {
     city(x, z) { // broad plains of gentle relief, built on
       return 30 + 18 * f(n1, x, z, 900, 3) + 6 * f(n2, x, z, 250, 2);
     },
+    gas: () => BIOME.gas.mean - GAS_DEEP,
     alien(x, z) { // living ground: broad swells, folded on the high ground into soft ridges like grown tissue
       const swell = smooth(-0.4, 0.6, f(n1, x, z, 700, 4));
       const fold = 1 - Math.abs(f(n2, x, z, 260, 4));

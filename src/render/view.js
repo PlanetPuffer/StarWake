@@ -36,6 +36,8 @@ import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, drawIn, openBehind, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
 import { createSurfaceWorld, sunDirection } from './surface.js';
+import { createGasWorld } from './gasgiant/world.js';
+import { GAS } from '../gen/terrain.js';
 import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
 import { createHazards } from './hazards.js';
@@ -156,7 +158,7 @@ export function* buildView(sim, gfx, base = null) {
   const root = new THREE.Group();
   scene.add(root);
 
-  const world = base ? standIn(base, root, scene) : sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
+  const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
   const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
@@ -176,7 +178,7 @@ export function* buildView(sim, gfx, base = null) {
     else wake?.hide();
   };
   if (sim.smoke && sim.enemies.some((e) => e.role === 'smokegun')) yield* smoke.ready();
-  passOver(scene, actors.ships);
+  passOver(scene, actors.ships, world.before);
   yield;
   const capitals = createCapitals(sim, root, effects), guards = createCapitalGuards(root), crewLook = createCrewLook(root, effects);
   if (sim.yours.crew.drones) readyCrew(sim.ship.side, ['drone']);

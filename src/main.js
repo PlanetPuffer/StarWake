@@ -32,6 +32,7 @@ import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
 import { LUNGE } from './sim/lunge.js';
 import { createSim } from './sim/world.js';
 import { WALKERS } from './gen/walkerplan.js';
+import { GAS } from './gen/terrain.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { GIVEN_SHIP, SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
@@ -1570,6 +1571,21 @@ function debugSurface() {
   buildSector({ biome });
 }
 
+const GAS_START = 250; // units over the sea of cloud's level you come in at
+/**
+ * Debug: over the gas giant, which no run meets yet: its look alone (render/gasgiant/), with nothing of a sector in it. L goes
+ * on to this sector's planet, N to the next sector.
+ */
+function debugGasGiant() {
+  if (!sim.player.alive) return;
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
+  const over = createSim({ seed: run.sectorSeed, tuning, ...runShip(run), surface: { biome: GAS }, bare: {} });
+  over.player.flight.position.y = over.terrain.mean + GAS_START;
+  show(over);
+  hud.clear();
+  hud.debug('GAS GIANT');
+}
+
 /** Debug: this sector's surface with a great walker on it, whatever its lot; with one there already, the next shape. A ground that has no beat for it gives way to a desert, then to ice. */
 function debugWalker() {
   if (!sim.player.alive) return;
@@ -1845,6 +1861,7 @@ const DEBUG_COMMANDS = {
   territory: debugTerritory,
   arena: debugArena,
   surface: debugSurface,
+  gasGiant: debugGasGiant,
   walker: debugWalker,
   baseFight: debugBaseFight,
   look: () => view.nextLook(),
