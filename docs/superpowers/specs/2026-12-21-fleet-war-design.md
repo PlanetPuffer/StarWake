@@ -690,3 +690,38 @@ and by 2 at 480.
 **A fully improved capital** (`improvedwins`, 1,152 battles a side): 8.9 more in 100 for the Compact (48.9 then 57.8%), 13.1 for the
 Hegemony (54.9 then 68.0%), give or take 2, within the owner's limits of 12 and 16. The first 384 alone had the Hegemony at 17.2, so the tool's
 whole number was flown.
+
+### Built: the extra wave (branch `losing-wave`)
+
+The owner agreed on 2026-12-26 to try something that answers a lead (*"yeah let's try that"*), healing having moved nothing. Plan:
+`docs/superpowers/plans/2026-12-26-losing-wave.md`.
+
+**The rule** (`src/sim/extrawave.js`), one for both capitals: once a battle, a capital whose hull bar is `CALL_BEHIND` (a quarter of a full one)
+behind the other's, not in the first minute and with more than `CALL_LEAST` (a fifth) of its own left, calls in more of its side's ships.
+Eight of them in the first battles (sector 7), one more every four sectors, ten at most: gunboats and frigates, and three or four strafers. They
+jump in behind their capital, so they have the whole battle to cross, and their hulls are `WAVE_HULL` (5) times a fleet ship's for it.
+
+**The mark.** How often either capital is ever that far behind, no wave built, sector 8, two mates (72 battles a side for strong, 144 average, 96
+weak; Compact / Hegemony pilots):
+
+| Behind by | strong: theirs | yours | average: theirs | yours | weak: theirs | yours |
+|---|---|---|---|---|---|---|
+| 0.15 | 78 / 100% | 0 / 0% | 10 / 10% | 31 / 12% | 1 / 0% | 47 / 26% |
+| 0.20 | 76 / 100% | 0 / 0% | 1 / 3% | 22 / 6% | 0 / 0% | 42 / 10% |
+| **0.25** | 76 / 99% | 0 / 0% | 0 / 1% | 11 / 1% | 0 / 0% | 23 / 2% |
+| 0.30 | 76 / 97% | 0 / 0% | 0 / 0% | 3 / 0% | 0 / 0% | 6 / 0% |
+| 0.35 | 51 / 96% | 0 / 0% | 0 / 0% | 1 / 0% | 0 / 0% | 2 / 0% |
+
+A strong pilot's rival first passes a quarter at 3.9 / 3.3 minutes of about 5.7.
+
+**Rulings.**
+
+- **Their hits go through to the hull bar** (`PIERCE`, 10 times what each does to the part it lands on). Breaking parts alone cannot turn a battle: with
+  every gun and engine of the leader's down the two broadsides are only level again, and the lead stays. A bar's last point is never theirs to take.
+- **They go for the guns, not the cruiser**, which the fleet's own gunboats go for first.
+- **The fighters go for whoever has lately done their capital the most harm**: you, a squadmate, a named pilot or a ship of the fleet (`avenge`,
+  by the harm the bosses' rule keeps, `bossquarry.js`).
+- **The field holds no more ships than before**: they wait for room for all of them, and count among their fleet's, whose bays send no more
+  until there is room again. By the time anyone calls the fleets have thinned.
+- **One hurt that gets home is mended and comes out as any of the fleet's.** So does its fire: only the wave as it came goes through to a hull.
+- **Said on the radio**, by a squadmate, else your side's control; nothing in the middle of the screen. The music's drum fill marks it.
