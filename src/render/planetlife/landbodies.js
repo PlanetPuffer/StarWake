@@ -1,6 +1,6 @@
 // The houses and mills of the people on land, as large as they are, on a footing that goes into the ground: slate roofs on the rocky planets, long
 // low halls half in the snow on the ice, domes and awnings in the desert. Four numbers a corner tell their one shader what it does. Limb: 1, its roof; how far along
-// its banner; 1, a house's banner and mast, 2, a mill's sails, turning, 3, the beast in the sand, swaying by the second number; 1, lit.
+// its banner; 1, a house's banner and mast, 2, a mill's sails, turning, 3, the beast in the sand, swaying by the second number, 4, what streams behind an airship; 1, lit.
 import { LAMPS, body, living } from './living.js';
 import { LAMP, upper } from './seabodies.js';
 
@@ -11,11 +11,12 @@ const ROOF = 0xffffff, LOOK = { rocky: { wall: 0xb4a68c, trim: 0xe6dfcc, foot: 0
 const CLOTH = 0x2f8f9c, lit = { back: 0xfff6dc, move: () => LAMP };
 
 const PLACE = /* glsl */ `mat3 turn = standing(); vLamp = limb.w; vec3 local = position, way = normal;
-  if (limb.z > 2.5) local.x += limb.y * 0.05 * sin(aWay.w - position.z * 5.0);
+  if (limb.z > 3.5) local.x += limb.y * 0.8 * sin(uLifeTime * 3.0 - limb.y * 6.0);
+  else if (limb.z > 2.5) local.x += limb.y * 0.05 * sin(aWay.w - position.z * 5.0);
   else if (limb.z > 1.5) { float a = uLifeTime * 0.55 + aHow.w, c = cos(a), s = sin(a); mat2 spun = mat2(c, s, -s, c); vec2 hub = vec2(0.0, ${MILL.hub.toFixed(1)}); local.xy = spun * (local.xy - hub) + hub; way.xy = spun * way.xy; }
   else if (limb.z > 0.5) { local *= aWay.w; local.z += limb.y * sin(uLifeTime * 3.0 - limb.y * 6.0); }
   vec3 objectNormal = turn * way; vec3 transformed = aAt.xyz + turn * local * aAt.w; if (limb.x > 0.5) vColor.rgb *= aHow.xyz;`;
-/** What houses, mills, geysers' mouths and the beast in the sand wear: one shader, so that a planet has one to make. aWay's last: 1, it flies its banner, or how far round its tail's beat is; aHow: its roof's colour, and how far round its sails are. */
+/** What houses, mills, geysers' mouths, the beast in the sand and a city's airships, liners and banners wear: one shader, so that a planet has one to make. aWay's last: 1, it flies its banner (its size), or how far round its tail's beat is; aHow: its roof's colour, and how far round its sails are. */
 export const landMaterial = (shared, fill, uLamps = { value: 0 }) => living(shared, { name: 'land body', fill, uniforms: { uLamps }, place: PLACE, ...LAMPS });
 
 /** A band of `sides` round (x, z) from each [radius, y] to the next. */

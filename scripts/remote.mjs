@@ -3,13 +3,18 @@
 //
 //   npm run remote -- fleetwar --branch my-branch -- --seeds 8 --from 1 -- --seeds 8 --from 9
 //
+// It starts when it is its turn: a suite's shards get GitHub's machines first, then the measurements asked for on this
+// machine in their order, as many at once as fit on MEASURE_JOBS machines (scripts/ci-lib.mjs). It says what it waits for,
+// asks GitHub every half minute, and after TURN_MINUTES starts all the same, on one machine.
+//
 // A tool's `--src` must be a folder of the branch; a file a tool writes (a picture, a track) stays on the runner.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, uptime } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { REMOTE_USAGE, checkTool, parseRemote } from './ci-lib.mjs';
+import { REMOTE_USAGE, RUN_JOBS, TURN_MINUTES, checkTool, myTurn, parseRemote } from './ci-lib.mjs';
 import { github } from './github.mjs';
+import { enqueue, finish, pidAlive, ticketsAhead } from './test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
@@ -27,9 +32,15 @@ const hub = github(root);
 const sha = hub.pushed(o.branch);
 if (o.branch === git('rev-parse', '--abbrev-ref', 'HEAD') && git('rev-parse', 'HEAD') !== sha) say(`origin/${o.branch} is not your HEAD: measuring what is pushed, ${sha.slice(0, 7)}`);
 
+const queue = join(process.env.STARWAKE_QUEUE_DIR || join(resolve(root, git('rev-parse', '--git-common-dir')), 'starwake-test-queue'), 'measure');
+const ticket = enqueue(queue, { pid: process.pid, branch: o.branch, worktree: root }), env = { pidAlive, bootedAt: Date.now() - uptime() * 1000 - 60000 };
+const most = Math.min(RUN_JOBS, o.sets.length);
+const inTurn = await myTurn({ ahead: () => ticketsAhead(queue, ticket, env), held: () => hub.heldBack(most), say, until: Date.now() + TURN_MINUTES * 60000 });
+
 const id = `${Date.now().toString(36)}-${process.pid}`;
-hub.gh('workflow', 'run', 'measure.yml', '--ref', o.workflowRef, '-f', `tool=${o.tool}`, '-f', `sha=${sha}`, '-f', `argsets=${JSON.stringify(o.sets)}`, '-f', `id=${id}`);
+hub.gh('workflow', 'run', 'measure.yml', '--ref', o.workflowRef, '-f', `tool=${o.tool}`, '-f', `sha=${sha}`, '-f', `argsets=${JSON.stringify(o.sets)}`, '-f', `id=${id}`, '-f', `machines=${inTurn ? most : 1}`);
 let run = await hub.dispatched(id);
+finish(queue, ticket); // the next one can see it now
 if (!run) throw new Error('the run did not appear: see the Actions tab');
 run = await hub.wait(run, say);
 
