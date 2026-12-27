@@ -101,7 +101,7 @@ export function berthIn({ points, fires }) {
   // As near as they may be, level with the wing's tip or under it, a little back of the middle, where they are seen past it.
   const out = best(grid(steps(-0.6, 0.6, 6), steps(0.05 * tail, 0.55 * tail, 6)), (y, z) => pastDrone(clearOut(points, ROOM.open, y, z, AIR), ROOM.open, y, z), (x, y, z) => x + 0.6 * Math.abs(y - Math.min(0, 0.4 * tip)) + 0.3 * Math.abs(z - 0.33 * tail));
   // Close in and well back, but no nearer than `out` was far.
-  const stream = best(grid(steps(-0.6, 0.6, 6), steps(out[2] + 1.1, out[2] + 2, 4)), (y, z) => Math.min(out[0], pastDrone(clearOut(all, ROOM.folded, y, z, CLOSE), ROOM.folded, y, z)), (x, y, z) => x + 0.35 * Math.abs(y - out[1]) - 0.4 * (z - out[2]));
+  const stream = best(grid(steps(-0.6, 0.6, 6), steps(out[2] + 1.8, out[2] + 3, 4)), (y, z) => Math.min(out[0], pastDrone(clearOut(all, ROOM.folded, y, z, CLOSE), ROOM.folded, y, z)), (x, y, z) => x + 0.35 * Math.abs(y - out[1]) - 0.4 * (z - out[2]));
   // Over the tail, as low as it clears it: the two as one, a ring as wide as both.
   const lies = (y, z) => {
     let up = -Infinity;

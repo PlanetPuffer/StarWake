@@ -1,7 +1,7 @@
 // The two guns, the relic of the story's third chapter, beside your ship: got as the two warships part, coming out as you launch, leaning, turning,
 // firing, setting off their blast, boosting, left alone, and with the wingman drone out on three ships unlike each other. For a change to how
 // they fly, look or stand (src/sim/twoguns.js, src/gen/shipkit/gunberth.js, src/render/twoguns.js).
-import { engage, f, inShip, point, run, sector, sim, slow, sw, tough, v } from '../kit.js';
+import { engage, f, inShip, key, point, run, sector, sim, slow, sw, tough, v } from '../kit.js';
 
 const STORY = { heard: 12, done: 3, rank: 6, opened: 0, openedIn: 0, waiting: [], relic: 'twoguns' };
 const SKY = 5; // a sector with a dark, cool sky, against which both read
@@ -14,7 +14,8 @@ const by = (x, y, z) => v(x, y, z).applyQuaternion(f.quaternion).add(f.position)
 function out(id, seconds = 4, modules = []) {
   inShip(id, { modules });
   sector(6, { sectorSeed: SKY, mix: { kind: 'solo', wing: 0 }, voyage: STORY });
-  sw.input.fire = sw.input.boost = false;
+  sw.input.fire = false;
+  key('Space', false);
   slow(1);
   foe = sim.enemies.find((e) => !e.mount);
   if (!foe) throw new Error('nobody to fire at');
@@ -74,8 +75,8 @@ export const SCENES = {
     set: () => { out('gunship'); hold(95); }, fly: () => { clear(); hold(95, 0, 0); f.throttle = 0; engage(foe); sw.input.fire = true; },
   },
   boost: {
-    words: 'Boost, and they fold, close in and stream behind you', seconds: 4, set: () => out('ironclad'),
-    fly: (u) => { clear(); away(); f.throttle = 1; sw.input.boost = u > 0.18 && u < 0.72; }, eye: () => by(7.5, 2.8, 8.5), at: () => by(0, 0, 0.5), fov: 48, rigid: true,
+    words: 'Boost, and they fold, close in and stream behind you', seconds: 4, set: () => out('gunship'),
+    fly: (u) => { clear(); away(); f.throttle = 1; f.boost = 100; key('Space', u > 0.22 && u < 0.7); }, eye: () => by(3.5, 8, 11), at: () => by(0, 0, 1.5), up, fov: 46, rigid: true,
   },
   life: {
     words: 'Left alone they drift, look themselves over, and glance at whoever comes near', seconds: 5.5,
@@ -89,7 +90,7 @@ export const SCENES = {
   },
   blades: {
     words: 'The Switchblade, its drone out: they give its blades room, and close in as it folds', seconds: 5,
-    set: () => out('switchblade', 4, ['drone']), fly: (u) => { clear(); away(); drone(); f.throttle = u < 0.35 || u > 0.8 ? 0.4 : 1; sw.input.boost = u > 0.38 && u < 0.7; },
+    set: () => out('switchblade', 4, ['drone']), fly: (u) => { clear(); away(); drone(); f.throttle = u < 0.35 || u > 0.8 ? 0.4 : 1; key('Space', u > 0.38 && u < 0.7); },
     eye: () => by(5, 7.5, 13), at: () => by(1.4, 0.6, 1.5), fov: 48, rigid: true,
   },
   starwake: {
