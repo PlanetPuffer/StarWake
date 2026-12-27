@@ -5,3 +5,4 @@
   It comes back the other way for each knee you have broken, twice at the most. Ten rockets leave its brow at whoever is before it, in turn with the beam, and a curtain of fire falls from its belly on
   whoever is under it.
 - **Its beam gun can be shot out,** low, from before or behind it. The beam comes no more, and both knees at the end it had slid to are half broken. Or leave it, and go straight for any three knees.
+- Fixed: in a herd on narrow ground, several animals could stand on the very same spot.

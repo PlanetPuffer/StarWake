@@ -4,6 +4,8 @@
 const TURN = { walk: 1.1, run: 3 };          // how fast it turns, radians a second
 const AFRAID = { near: 210, over: 150 };     // how near you are, across and above, when it runs
 const TRAIL = 5;                             // a line's path is kept in steps of this
+const BODY = 0.55;                           // two nearer than this share of both their lengths are too close
+const PLACES = 160;                          // a place in the herd is looked for at this many spots, from the one meant for it out
 const SHOVE = 5;                             // how fast two too close push apart, in units a second
 const EDGE = 26;                             // this near an edge it begins to turn along it
 
@@ -40,6 +42,19 @@ export function createHerd(land, kind, rng, things = []) {
   }
   if (kind.gap) for (let k = 0; k < Math.ceil((kind.of * kind.gap * 1.2) / TRAIL); k++) { trail.unshift({ x: lead.x, z: lead.z }); for (let s = 0; s < 5; s++) stroll(lead, TRAIL / 5, things, kind.long[1]); }
   const back = (far) => trail[Math.min(trail.length - 1, Math.round(far / TRAIL))];
+  /** A beast's place in a drift, from the herd's middle: the one meant for it, or else the nearest to it on open ground and a body clear of those `placed`; on ground too narrow for that, the one with most room. */
+  function placeOf(mx, mz, long, placed) {
+    let best = { sx: 0, sz: 0 }, most = -Infinity;
+    for (let t = 0; t < PLACES; t++) {
+      const a = t * 2.39996, d = kind.spread * 1.5 * Math.sqrt(t / PLACES), sx = mx + Math.cos(a) * d, sz = mz + Math.sin(a) * d;
+      if (!stands(lead.x + sx, lead.z + sz, things, long)) continue;
+      const clear = placed.reduce((least, o) => Math.min(least, Math.hypot(o.sx - sx, o.sz - sz) - (o.long + long) * BODY), 0);
+      if (clear > most) { most = clear; best = { sx, sz }; }
+      if (clear === 0) break;
+    }
+    return best;
+  }
+  const placed = [];
   const beasts = Array.from({ length: kind.of }, (_, i) => {
     const long = rng.range(...kind.long) * (kind.young && i > 0 && rng.next() < kind.young ? 0.62 : 1), luck = rng.next();
     if (kind.gap) {
@@ -48,9 +63,8 @@ export function createHerd(land, kind, rng, things = []) {
     }
     // Round the middle, as wide as there is room for.
     const a = i * 2.39996, d = kind.spread * Math.sqrt(i / kind.of) * rng.range(0.8, 1.2);
-    let sx = Math.cos(a) * d * 1.3, sz = Math.sin(a) * d * 0.9;
-    for (let t = 0; t < 12 && !stands(lead.x + sx, lead.z + sz, things, long); t++) { sx *= 0.85; sz *= 0.85; }
-    if (!land.openAt(lead.x + sx, lead.z + sz)) sx = sz = 0;
+    const { sx, sz } = placeOf(Math.cos(a) * d * 1.3, Math.sin(a) * d * 0.9, long, placed);
+    placed.push({ sx, sz, long });
     return { x: lead.x + sx, z: lead.z + sz, sx, sz, dir: rng.range(-Math.PI, Math.PI), long, luck, going: false, speed: 0, gone: luck * 50, fear: 0, turn: 0 };
   });
 
@@ -86,7 +100,7 @@ export function createHerd(land, kind, rng, things = []) {
           const w = Math.hypot(wx, wz) || 1;
           wx /= w; wz /= w;
           for (const o of beasts) if (o !== b) { // never through one another
-            const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz) || 1, apart = (b.long + o.long) * 0.55;
+            const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz) || 1, apart = (b.long + o.long) * BODY;
             if (d >= apart) continue;
             const k = (1.6 * (apart - d)) / apart / d;
             wx += dx * k; wz += dz * k; want = Math.max(want, kind.walk * 0.8);
