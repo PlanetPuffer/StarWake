@@ -181,11 +181,28 @@ Hold the post (6 s, again after 14). **No mines** (so arrival line 13 needs anot
 - *Who he is and his star:* `src/sim/oldguard.js`. A shot that meets the star, within 66 degrees of his nose, does him a quarter of its harm; he turns at half his rate behind it.
 - *The sector:* `src/sim/lastwatch.js`, on the route from sector 6 as `lastwatch`, "The last watch": the last beacon, dark, and he before it. He says his
   orders, fires after 6 s, or once you do. Beaten he does not die: her voice, "Coming in.", the hull lets go of him, he gives you his lamp and the beacon fires.
-- *His numbers:* a veteran rival's hull and shield by the Gunship's numbers, times 0.85, **and his shield does not come back in the duel**. With it coming back (and 1.15 times) a plain
-  pilot had not beaten him in 150 s in six of eleven ships and with six guns of nine; without, every ship and gun wins (`tests/tools/watchduel.mjs`, half upgraded: a median of
-  27 to 87 s by ship, 30 to 87 s by gun). His slug does 62 every 1.6 s in sector 7, his swarm five missiles.
-- The lamp (`lamp` in `storyrelics.js`) is given and can be fitted. **It does nothing yet:** part 2 brings him.
+- *The duel is hard,* by the owner's word that a story sector should be no simple match, and by how he fights, not by a long health bar. Of 20 fights in
+  sector 8, half improved, a good hand wins about 15, an average one 7, a weak one 1; a win takes about 80 s (`tests/tools/watchduel.mjs`; `tests/watchduel.test.js` holds
+  13 to 16, 6 to 8 and 0 to 3, and that a good hand can win in every ship and with every gun, a gun as first fitted too). Those are the coordinating session's figures.
+  - He aims as his rails light, at where you will be a quarter of a second on: break as they light and he misses.
+  - A shot that meets his star he answers with a slug, its rails alight for half a second. Fly round it.
+  - Under four fifths of his hull and shield the living hull on his left wakes: near him, a green light swells on that side for 0.8 s, then seven thorns fly.
+  - Under 0.45 he presses you: a second slug 0.4 s after each, and his star again after 8 s.
+  - His hull hardens under heavy fire as a boss's does (`staying.js`), so a great gun makes no short fight and a poor one no hopeless one. He does not dodge as a
+    rival does: he left the line whenever he was aimed at, and a slow ship or a steady beam never beat him.
+  - His hull and shield are a veteran rival's by the Gunship's numbers, times 0.9, and his shield does not come back.
+- The lamp (`lamp` in `storyrelics.js`) is given and can be fitted: part 2 is what it does.
+
+**Part 2, his help (built; its limits still to be measured in full).**
+
+- *When:* `src/sim/guardhelp.js`. The lamp fitted, your hull **under a quarter** (the owner's, not a third): one in two, once a run, he jumps in behind you and
+  stays 60 s. The chance is there again only once you have been mended over half.
+- *What he does:* `guardianThink` in `wing.js`. He backs up what you fight, holds the post between you and the worst after you, and throws his flares at missiles
+  after **you**. What sees his star turns on him (`turnsOnGuard` in `ai.js`); the heavy ships do not. Once you have hit nothing for 8 s he holds his fire and only guards you.
+- *What he says:* `guardlines.js`, no line twice till all are said; line 13 is about his flares. Driven off he leaves and is never lost.
+- In the last watch itself he does not come. Without the lamp the sim is the same, step for step (`simtrace`).
 
 ## Not done
 
-Part 2: the helping (section 3), his lines, and the limits on what his help is worth.
+Whether the limits of section 3 hold with him coming every time (`storygifts.mjs --gifts none,lamp` for whole runs and his share of the kills); a boss's time; a look at him beside you and
+over a planet.
