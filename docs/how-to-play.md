@@ -469,8 +469,8 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
 - The **Gunnery school** makes your base's guns fire 8, 16 or 25% faster. The **Beacon** brings 1, 2 or 3 friendly ships, once an
   attack, as the tower falls under half: they fight what flies, by themselves, and take no place in your wing.
 - **Defending ships** are bought at one place on the build map, by the strip, as many as you like. The first two of their line are on duty, 4, 8 or 16 with a **Hangar**; the rest are in
-  reserve, where nothing hits them, and step up as one on duty is broken. Set the line on each ship's page. Those on duty stand by the strip and at the Hangar, and
-  in an attack take off by themselves in that order, eight at a time, for whatever flies. One badly hurt lands to be mended and goes up again; one shot down is broken till you fix it,
+  reserve, where nothing hits them, and step up as one on duty is broken. Set the line on each ship's page. Those on duty stand by the strip and in the Hangar's halls across it, and
+  in an attack roll out and take off by themselves in that order, eight at a time, for whatever flies. One badly hurt lands to be mended and goes up again; one shot down is broken till you fix it,
   but a **Medical bay** sends it up once more.
 - **Broken buildings give nothing till they are mended.** With Homes broken every defence stays up, and can be changed one for one, but no more go up.
 - **Hurt a navy badly and it comes for Cairn**: down one of its warship bosses, cripple its capital or win a fleet battle against

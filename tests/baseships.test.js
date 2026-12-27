@@ -6,13 +6,10 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BASE_SHIP_PAINT } from '../src/gen/palettes.js';
 import { messageFor } from '../src/ui/messages.js';
-import { inOneGo } from '../src/core/steps.js';
-import { ON_PADS, berthOf, onWay, wayIn, wayOut } from '../src/gen/baseberths.js';
-import { BASE_PLAN, LEVEL, LOTS, STRIP, bare } from '../src/gen/baseplan.js';
-import { createTerrain } from '../src/gen/terrain.js';
+import { BEND, HOME_LINE, UP, berthOf, onWay, wayIn, wayOut } from '../src/gen/baseberths.js';
+import { APRONS, HALLS, LEVEL, STRIP, STRIP_END, TAXI_SOUTH, bare, pavedAt } from '../src/gen/baseplan.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
-import { buildSolids } from '../src/sim/basesolids.js';
 import { BEACON_SHIPS, MEDICAL, SCHOOL, newBase } from '../src/sim/base.js';
 import { guardOf } from '../src/sim/baseattack.js';
 import { BASE_SHIP_FIRE, KEEPS, PRESS_SHY, SHIP_ON_FORCE, UP_MOST } from '../src/sim/baseships.js';
@@ -252,7 +249,7 @@ test('one badly hurt comes home to the strip, is mended at its berth, and goes u
   w.dmg.hull = 0.3 * w.dmg.hullMax;
   let down = false, still = 0, welds = 0;
   fly(sim, 60, () => {
-    for (const e of sim.drainEvents()) if (e.type === 'weld' && e.pos.distanceTo(new Vector3(...berthOf(0, {}).at)) < 6) welds++;
+    for (const e of sim.drainEvents()) if (e.type === 'weld' && e.pos.distanceTo(new Vector3(...berthOf(0).at)) < 6) welds++;
     if (w.alive && w.taxi && w.flight.position.y < LEVEL - 5) down = true; if (sim.baseFight.ships.stands[0]) still++; });
   assert.ok(down && !w.alive, 'down on the strip and gone in');
   assert.ok(still > 5 * 60, `it stood there ${(still / 60).toFixed(1)} s`);
@@ -298,7 +295,7 @@ test('one takes off between two that land: with many hurt at once the strip is s
   });
   assert.equal(landed, 8, `all eight came down: ${landed}`);
   assert.ok(went >= 8 && most <= 2, `${went} went up, never more than ${most} down before the next`);
-  assert.ok(last < 210, `the last was in after ${Math.round(last)} s: an empty strip is not kept for one still over the town`);
+  assert.ok(last < 210, `the last was in after ${Math.round(last)} s`);
   assert.ok(near > 9, `two of them ${near.toFixed(1)} apart on their way`);
 });
 
@@ -316,38 +313,6 @@ test('the base held, nothing of it breaks any more: none of its ships is lost, w
   fly(sim, 0.2);
   assert.ok(w.alive && w.dmg.hull === had, `${w.dmg.hull} of ${had}`);
   assert.equal(fight.broken.length, was);
-});
-
-test('with the Hangar broken in the fight those in it stand before it, where the picture has them, and set out from there', () => {
-  const base = { ...owned(16), lots: { l5: { id: 'hangar', level: 3 } } }, sim = baseSim({ base, quiet: true }), fight = sim.baseFight;
-  fly(sim, 1);
-  fight.broken.push('l5');
-  fly(sim, 40);
-  for (const w of free(sim)) kill(w);
-  let seen = 0;
-  fly(sim, 60, () => { for (const w of upNow(sim)) if (w.beat >= ON_PADS && w.taxi && w.taxi.t < 0.05) { seen++; assert.ok(w.flight.position.distanceTo(new Vector3(...berthOf(w.beat, { l5: { id: 'hangar', level: 3, broken: true } }).at)) < 3, `ship ${w.beat}`); } });
-  assert.ok(seen > 0);
-});
-
-test('the Hangar broken while one taxies back to it, that one goes to its new place before it, by an unbroken way, however far it had come', () => {
-  for (const left of [9, 4, 1, 0.3]) {
-    const base = { ...owned(9), lots: { l5: { id: 'hangar', level: 3 } } };
-    const sim = baseSim({ base, quiet: true }), fight = sim.baseFight, to = new Vector3(...berthOf(8, { l5: { id: 'hangar', level: 3, broken: true } }).at), last = new Vector3();
-    till(sim, 8);
-    for (const w of free(sim)) kill(w);
-    till(sim, 1); // the ninth, whose berth is in the Hangar
-    const [w] = upNow(sim);
-    w.dmg.hull = 0.3 * w.dmg.hullMax;
-    for (let n = 0; n < 9000 && !(w.taxi && w.taxi.way.keys.at(-1).t - w.taxi.t < left); n++) fly(sim, 1 / 60);
-    assert.ok(w.alive && w.taxi, 'on its way in');
-    assert.equal(w.beat, 8);
-    fight.broken.push('l5');
-    last.copy(w.flight.position);
-    let far = 0;
-    fly(sim, 25, () => { if (w.alive) { far = Math.max(far, w.flight.position.distanceTo(last)); last.copy(w.flight.position); } });
-    assert.ok(!w.alive && last.distanceTo(to) < 0.5, `${left} s from its place: it stopped ${last.distanceTo(to).toFixed(1)} from where it stands`);
-    assert.ok(far < 1, `${left} s from its place: ${far.toFixed(2)} in one step`);
-  }
 });
 
 test('the Medical bay sends one shot down up again, once a fight, after 60, 45 or 30 s; broken, it sends none', () => {
@@ -383,22 +348,67 @@ test('a ship broken before stays where it stands; a higher level is tougher and 
   assert.ok(heavy.dmg.hullMax > plain.dmg.hullMax);
 });
 
-test('every way from a berth to the air and back is clear of all that can stand there, wherever the Hangar is', () => {
-  const terrain = createTerrain(BASE_PLAN), kinds = Object.values(BASE_STATES.full.lots), hangar = kinds.find((t) => t.id === 'hangar'), p = new Vector3(), v = new Vector3();
-  for (const on of [0, 3, 5, 6, 8]) {
-    const others = kinds.filter((t) => t !== hangar), lots = Object.fromEntries(LOTS.map((l, k) => [l.id, k === on ? hangar : others.shift()])), state = { ...BASE_STATES.full, lots };
-    const solid = inOneGo(buildSolids(terrain, Object.entries(piecesOf(state)).map(([name, part]) => Float32Array.from(drawPiece(name, part, bare).s.pos))));
-    for (let i = on ? ON_PADS : 0; i < 16; i++) for (const { keys } of [wayOut(i, lots), wayIn(i, lots)]) {
-      const [x, y, z] = berthOf(i, lots).at;
-      let met = 0;
-      for (let t = 0; t < keys.at(-1).t; t += 0.05) {
-        onWay(keys, t, p, v);
-        const strip = Math.abs(p.z - STRIP.z) < 9 && p.y < LEVEL - 4;
-        const home = Math.hypot(p.x - x, p.z - z) < (i < ON_PADS ? 6 : p.y < y + 4 ? 19 : 12); // by its own berth, low over its deck
-        if (!strip && !home && !solid.clear(p.x, p.y, p.z)) met++;
-        assert.ok(v.length() < 112, `${v.length()} a second`);
+// ---------- on its wheels, from its place to the end of the strip and back ----------
+
+/** The ways of all sixteen, `{ i, out, keys, rolls: [from, to] }`: when each is on the ground. */
+const WAYS = Array.from({ length: 16 }, (_, i) => i).flatMap((i) => { const out = wayOut(i), home = wayIn(i); return [{ i, out: true, keys: out.keys, rolls: [0, out.lifts] }, { i, out: false, keys: home.keys, rolls: [0, home.keys.at(-1).t] }]; });
+/** Each step of a way while it rolls: `see({ t, p, v, yaw })`. */
+const roll = ({ keys, rolls }, see) => { const p = new Vector3(), v = new Vector3(); for (let t = rolls[0]; t < rolls[1]; t += 1 / 60) see({ t, p, v, yaw: onWay(keys, t, p, v) }); };
+const named = ({ i, out }) => `ship ${i} ${out ? 'out' : 'home'}`, HALF = 3.9; // half the widest of them
+/** Whether (x, z) is paved: an apron, the strip and what lies between it and the halls, a hall, or in the rock behind them. */
+const paved = (x, z) => APRONS.some(({ from, to }) => x > from && x < to && z > STRIP.z && z < TAXI_SOUTH) || (Math.abs(z - STRIP.z) <= STRIP.half + 4 && x > STRIP.from && x < STRIP_END) || (z < STRIP.z && z > HALLS.back - HALF - 0.1 && ((x > HALLS.from && x < HALLS.from + HALLS.apart * HALLS.many + 6) || Math.abs(x - HALLS.lane) < 6 || z < HALLS.hidden + 2));
+
+test('a ship rolls the whole way from its place to the end of the strip, and back to it: on paving, never a hop', () => {
+  for (const way of WAYS) {
+    let wide = 0;
+    roll(way, ({ t, p, yaw }) => {
+      assert.ok(Math.abs(p.y - pavedAt(p.z) - UP) < 0.12, `${named(way)}: ${(p.y - pavedAt(p.z)).toFixed(2)} over its paving ${t.toFixed(1)} s on`);
+      for (const k of [-HALF, 0, HALF]) if (!paved(p.x + Math.cos(yaw) * k, p.z - Math.sin(yaw) * k)) wide++;
+    });
+    assert.ok(wide === 0, `${named(way)}: off the paving at ${wide} steps`);
+    assert.ok(way.keys[0].p.distanceTo(new Vector3(...(way.out ? berthOf(way.i).at : HOME_LINE.down))) < 0.01);
+    if (!way.out) assert.ok(way.keys.at(-1).p.distanceTo(new Vector3(...berthOf(way.i).at)) < 0.01, `${named(way)} ends in its place`);
+    const lifts = way.out && way.keys.at(-2).p;
+    if (lifts) assert.ok(lifts.x > STRIP_END - 110 && lifts.x < STRIP_END, `it lifts off at ${lifts.x.toFixed()}, the strip ends at ${STRIP_END}`);
+  }
+});
+
+test('its nose leads, no bend is tighter than it can take, it never jerks, and it comes to stand as it leaves', () => {
+  for (const way of WAYS) {
+    let last = null;
+    roll(way, ({ t, p, v, yaw }) => {
+      const fast = Math.hypot(v.x, v.z), most = p.z < HALLS.hidden + 4 ? 80 : Math.abs(p.z - STRIP.z) < 0.01 && way.out ? 37 : 14; // (in the rock, on its run, elsewhere)
+      if (last) {
+        const turn = Math.abs(Math.atan2(Math.sin(yaw - last.yaw), Math.cos(yaw - last.yaw))) * 60;
+        assert.ok(turn <= (1.12 * fast) / BEND + 0.02, `${named(way)} turns ${turn.toFixed(2)} a second at ${fast.toFixed(1)}, ${t.toFixed(1)} s on`);
+        if (most === last.most) assert.ok(Math.abs(fast - last.fast) * 60 < most, `${named(way)}: ${((fast - last.fast) * 60).toFixed()} at ${t.toFixed(2)} s`);
       }
-      assert.ok(met <= 1, `ship ${i}, the Hangar on ${LOTS[on].id}: ${met} places too near something`); // (the cells are 2.5 wide)
+      last = { yaw, fast, most };
+    });
+    const { yaw } = berthOf(way.i), stands = way.out ? way.keys[0] : way.keys.at(-1);
+    assert.ok(Math.abs(Math.sin((stands.yaw - yaw) / 2)) < 1e-6 && stands.v.length() < 1e-9, `${named(way)} stands ${stands.yaw}, not ${yaw}`);
+  }
+});
+
+test('nothing that can stand there is in its way, whatever has been built, nor another that stands at its place', () => {
+  const p = new Vector3(), v = new Vector3(), cell = (x, z) => (Math.floor(x) + 1024) * 2048 + Math.floor(z) + 1024;
+  for (const name of ['full', 'broken', 'yard3']) {
+    const taken = new Set(); // every square something stands in as high as a ship is there, over its paving
+    for (const [piece, part] of Object.entries(piecesOf(BASE_STATES[name]))) {
+      const site = drawPiece(piece, part, bare);
+      for (const { pos } of [site.s, site.vines, site.glow]) for (let i = 0; i < pos.length; i += 9) {
+        const [a, b, c] = [0, 3, 6].map((k) => [pos[i + k], pos[i + k + 1], pos[i + k + 2]]);
+        if (Math.max(a[2], b[2], c[2]) < HALLS.back || Math.min(a[2], b[2], c[2]) > TAXI_SOUTH || Math.min(a[1], b[1], c[1]) > LEVEL || Math.max(a[0], b[0], c[0]) < -145) continue;
+        const n = Math.ceil(Math.max(Math.hypot(...a.map((q, k) => q - b[k])), Math.hypot(...a.map((q, k) => q - c[k]))) / 0.7) + 1;
+        for (let j = 0; j <= n; j++) for (let k = 0; j + k <= n; k++) { const [x, y, z] = a.map((q, d) => q + ((b[d] - q) * j + (c[d] - q) * k) / n), up = y - pavedAt(z); if (up > 0.6 && up < 3) taken.add(cell(x, z)); }
+      }
+    }
+    assert.ok(taken.size > 1000);
+    for (const way of WAYS) for (let t = 0; t < (way.rolls[1]); t += 0.06) {
+      const yaw = onWay(way.keys, t, p, v), s = Math.sin(yaw), c = Math.cos(yaw);
+      for (let i = 0; i < 16; i++) if (i !== way.i) { const [x, , z] = berthOf(i).at; assert.ok(Math.hypot(p.x - x, p.z - z) > 7.9, `${named(way)}: ${Math.hypot(p.x - x, p.z - z).toFixed(1)} from ship ${i}`); }
+      if (!way.out && p.z < HALLS.z - 1) continue; // (in the rock)
+      for (let a = -3.5; a <= 3.5; a++) for (let b = -3.5; b <= 3.5; b++) assert.ok(!taken.has(cell(p.x + c * a + s * b, p.z - s * a + c * b)), `${name}: ${named(way)} in something at ${[p.x + c * a + s * b, p.z - s * a + c * b].map(Math.round)}, ${t.toFixed(1)} s on`);
     }
   }
 });
@@ -409,4 +419,48 @@ test('they go up in the line’s order; of twenty owned the sixteen on duty may 
   fly(sim, 300, () => { for (const w of upNow(sim)) { if (!order.includes(w)) order.push(w); if (!w.taxi) kill(w); } });
   assert.deepEqual(order.map((w) => w.look), [19, ...Array.from({ length: 15 }, (_, i) => i)].map((n) => 7001 + 13 * n), 'each as itself, wherever it stands in the line');
   assert.deepEqual(sim.baseFight.broken, Array.from({ length: 16 }, (_, i) => `ship${i}`));
+});
+
+test('in the fight it goes just so: it leans a little on its gear as it brakes and bends, and no step of it is a leap', () => {
+  const sim = baseSim({ base: owned(9), quiet: true }), up = new Vector3(), last = new Map();
+  let leans = 0, dips = 0, stopped = 0, hurt = false;
+  fly(sim, 75, () => {
+    if (!hurt && free(sim).length === 8) { hurt = true; for (const w of free(sim)) w.dmg.hull = 0.3 * w.dmg.hullMax; }
+    for (const w of upNow(sim)) {
+      const { position: p, quaternion: q } = w.flight, was = last.get(w.id), rolls = w.taxi && (w.taxi.at === 'in' ? w.taxi.t > w.taxi.way.down : w.taxi.t < w.taxi.way.lifts);
+      if (rolls) {
+        up.set(0, 1, 0).applyQuaternion(q);
+        const tilt = Math.acos(Math.min(1, up.y));
+        assert.ok(tilt < 0.24, `it lies over ${tilt.toFixed(2)}`);
+        const v = w.flight.velocity, fast = Math.hypot(v.x, v.z), nose = new Vector3(0, 0, -1).applyQuaternion(q);
+        if (fast > 1 && w.taxi.t > (w.taxi.at === 'in' ? w.taxi.way.down + 0.5 : 0)) assert.ok(Math.abs(nose.x * v.z - nose.z * v.x) / fast < 0.06, `ship ${w.beat} slides: its nose ${nose.toArray().map((n) => n.toFixed(2))}, its way ${v.toArray().map((n) => n.toFixed(1))}`);
+        if (w.taxi.at === 'in' && w.taxi.t > w.taxi.way.keys.at(-1).t + 0.7) stopped = Math.max(stopped, tilt);
+        leans = Math.max(leans, tilt);
+        if (w.taxi.at === 'in') dips = Math.min(dips, w.taxi.nod ?? 0);
+        if (was) assert.ok(was.p.distanceTo(p) < 2 && was.q.angleTo(q) < 0.06, `ship ${w.beat}: ${was.p.distanceTo(p).toFixed(2)} and ${was.q.angleTo(q).toFixed(3)} in one step`);
+      }
+      last.set(w.id, { p: p.clone(), q: q.clone() });
+    }
+  });
+  assert.ok(hurt && leans > 0.03 && dips < -0.02, `leans ${leans.toFixed(3)}, dips ${dips.toFixed(3)}`);
+  assert.ok(stopped < 0.012, `it stands ${stopped.toFixed(3)} off level as it is parked`);
+});
+
+test('one of the halls that comes home is nobody\'s mark while it is in the rock, and is seen again in its hall', () => {
+  const base = owned(9);
+  for (const s of base.ships.slice(0, 8)) s.broken = true;
+  const sim = baseSim({ base, quiet: true });
+  till(sim, 1);
+  const [w] = upNow(sim), foe = { role: 'gunboat', side: 'hegemony', alive: true, ai: {}, flight: { position: new Vector3() } };
+  sim.player.flight.position.set(0, 3000, 0);
+  w.dmg.hull = 0.3 * w.dmg.hullMax;
+  let under = 0, after = 0;
+  fly(sim, 80, () => {
+    if (!w.alive || !w.taxi) return;
+    foe.flight.position.copy(w.flight.position);
+    const inRock = w.flight.position.z < HALLS.hidden;
+    assert.equal(pickQuarry(foe, sim) === w, !inRock);
+    if (inRock) under++; else if (under) after++;
+  });
+  assert.ok(under > 30 && after > 30, `${under} steps in the rock, ${after} in its hall`);
 });

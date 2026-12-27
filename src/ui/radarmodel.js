@@ -93,7 +93,7 @@ export function radarBlips(sim, me, incoming, out) {
     if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : mark.color, false, e.hidden, (!own && Boolean(e.kit)) || left, left || e === sim.aid?.warned?.ship)) return n;
   }
   for (const w of sim.wing) {
-    if (!w.alive) continue;
+    if (!w.alive || w.hidden) continue;
     const { shape, color } = markOf(w, sim);
     if (!add(w.flight.position, shape, color, false)) return n;
   }

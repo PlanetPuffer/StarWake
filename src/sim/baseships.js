@@ -1,12 +1,12 @@
 // The base's own ships over it (the home-planet design's §2): the Beacon's, that come once an attack by themselves, and those
-// bought, that stand by the strip and in the Hangar. Eight of these fly at once: they roll down the strip and lift off it one after another as the
+// bought, that stand by the strip and in the Hangar's halls beside it. Eight of these fly at once: they roll down the strip and lift off it one after another as the
 // attack begins, the rest go up in turn as others fall or come home, and one badly hurt lands on it to be mended. They fly
 // among the ships of your side (`sim.wing`), so whatever meets one of those meets them, but marked `ofBase`, on a roster of
 // their own: they take no place of your wing, answer none of your calls, and what they destroy pays nothing, as with the
 // base's guns. How they fly is a wingman's (wing.js wingControls); whom they go for is baseThink here.
 import { Quaternion, Vector3 } from 'three';
-import { HOME_LINE, ON_PADS, berthOf, glideIn, onWay, runsClear, wayAnew, wayIn, wayOut } from '../gen/baseberths.js';
-import { LEVEL } from '../gen/baseplan.js';
+import { HOME_LINE, berthOf, glideIn, onWay, runsClear, wayIn, wayOut } from '../gen/baseberths.js';
+import { HALLS, LEVEL } from '../gen/baseplan.js';
 import { MEDICAL, berthsOf, levelLeft, onDuty } from './base.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
 import { SHIPS } from './progress.js';
@@ -56,8 +56,10 @@ const TEMPER = Object.freeze({ spot: 'above', roam: Infinity, repick: 0, linger:
 const BETWEEN = 1.2;            // s at least between two that set out
 const TURNS_IN = 60, OVER_IT = 34; // how near a ship coming home is to the places of HOME_LINE as it goes on from them
 const TURN = 3;                 // rad/s at most, on its way
+const SETTLES = 0.8;            // s it is given to come level on its gear at its berth
+const LEVELLED = Object.freeze({ bank: 0, nod: 0, sway: 0 });
+const LEANS = 0.0045, NODS = 0.08, SPRING = 60, DAMPS = 8; // how far it leans on its gear, radians for each unit/s² across or along, at most so far along; and how that is sprung
 const WELDS = 0.6;              // s between two sprays of sparks off one that is mended at its berth
-const LANDS = 15;              // s before one that set out is down on the strip that another may still begin to land on it: that takes about 13
 const CLEARS = 4;               // s after one is down on the strip for its run that it is off it
 /** What it makes for home by, as an ally does for a capital's bay (wing.js dockControls): a home that stands still. */
 const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) });
@@ -111,13 +113,12 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
   // `i`: its place in the line, its key in the save; `n`: its place on duty, whose berth it has.
   const own = onDuty(base).map((key, n) => {
     const i = Number(key.slice(4)), { ship: id, level, look } = base.ships[i];
-    return { i, n, id, level, look, at: 'stands', left: 0, again: false, w: null, way: null, t: 0, set: 0, berth: berthOf(n, base.lots), out: wayOut(n, base.lots) };
+    return { i, n, id, level, look, at: 'stands', left: 0, again: false, w: null, way: null, t: 0, set: 0, berth: berthOf(n), out: wayOut(n) };
   });
-  const [hangar] = Object.entries(base.lots).find(([, t]) => t.id === 'hangar' && !t.broken) ?? [];
   const turn = [...own];        // those that stand whole, whoever goes next first
   const stands = base.ships.map(() => false); // what is seen at its berth, by its place in the line: all that have one, at first
   for (const { i } of berthsOf(base)) stands[i] = true;
-  let lots = base.lots, changed = 0, strip = null, last = null, now = 0, landed = false; // who comes down on the strip, and has it to itself; who set out last; s; whether the strip's last use was a landing
+  let changed = 0, strip = null, last = null, now = 0, landed = false; // who comes down on the strip, and has it to itself; who set out last; s; whether the strip's last use was a landing
   const seen = (o, yes) => { stands[o.i] = yes; changed++; };
   const bay = () => levelLeft(base, 'medical', broken);
 
@@ -136,7 +137,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     _to.set(Math.sin(yaw), 0, Math.cos(yaw)).add(_at);
     o.w = enrol(ship({ ship: o.id, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: BASE_SHIP_HULL * SHIPS[o.id].hull * TOUGH[o.level - 1], ofBase: true }, _at, _to, true), o.n);
     o.w.pressShy = PRESS_SHY;
-    Object.assign(o, { at: 'sent', t: 0, set: now, way: o.out });
+    Object.assign(o, { at: 'sent', t: 0, set: now, way: o.out, yaw, flat: 0, ...LEVELLED });
     last = o;
     landed = false;
     o.w.taxi = o;
@@ -145,9 +146,9 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
   /** Down on the strip, `o` goes back to its berth. */
   function land(o) {
     const { position, velocity, quaternion } = o.w.flight, f = _to.copy(AHEAD).applyQuaternion(quaternion);
-    const down = glideIn(position, velocity, Math.atan2(f.x, f.z)), rest = wayIn(o.n, lots), from = down[1].t;
-    o.way = { keys: [down[0], ...rest.keys.map((k) => ({ ...k, t: k.t + from }))], clear: from + rest.clear };
-    Object.assign(o, { at: 'in', t: 0 });
+    const down = glideIn(position, velocity, Math.atan2(f.x, f.z)), rest = wayIn(o.n), from = down[1].t;
+    o.way = { keys: [down[0], ...rest.keys.map((k) => ({ ...k, t: k.t + from }))], down: from, clear: from + rest.clear };
+    Object.assign(o, { at: 'in', t: 0, yaw: down[0].yaw, flat: Math.hypot(velocity.x, velocity.z), ...LEVELLED });
     o.w.dock = null;
     o.w.taxi = o;
     strip = o;
@@ -177,22 +178,12 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
   }
   const flies = (o) => o.at === 'sent' || o.at === 'up' || o.at === 'home' || o.at === 'in';
 
-  /** The Hangar broken in the fight, those of it stand before it from then on, as the scene has them (gen/baseberths.js). */
-  function moveOut() {
-    lots = { ...lots, [hangar]: { ...lots[hangar], broken: true } };
-    for (const o of own) {
-      Object.assign(o, { berth: berthOf(o.n, lots), out: wayOut(o.n, lots) });
-      if (o.at === 'in' && o.n >= ON_PADS) o.way = { ...o.way, keys: wayAnew(o.way.keys, o.t, { p: o.w.flight.position, v: o.w.flight.velocity, yaw: o.yaw }, o.n, lots) };
-    }
-  }
-
   /** What each of them does next. */
   function stepOwn(dt, over) {
-    if (hangar && !lots[hangar].broken && broken.includes(hangar)) moveOut();
     let up = 0, waits = false; // …whether one that comes home waits for the strip: they and those that set out take turns on it
     now += dt;
     for (const o of own) if (flies(o)) up++;
-    const goes = !over && turn.length > 0 && up < UP_MOST, down = last === null ? -Infinity : last.set + last.out.down, busy = now > down - LANDS && now < down + CLEARS; // …and whether one that set out has it, or soon will
+    const goes = !over && turn.length > 0 && up < UP_MOST, down = last === null ? -Infinity : last.set + last.out.down, busy = now < down + CLEARS; // …and whether one that set out has it, or soon will
     for (const o of own) {
       if (o.w && !o.w.alive) lose(o);
       if (o.at === 'bay' && bay() === 0) lose(o);
@@ -246,18 +237,23 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     lead(w, dt) {
       const o = w.taxi, { flight: f } = w;
       o.t += dt;
-      const yaw = onWay(o.way.keys, o.t, f.position, f.velocity), flat = Math.hypot(f.velocity.x, f.velocity.z);
-      const pitch = flat > 30 ? Math.atan2(f.velocity.y, flat) : 0, round = o.yaw === undefined ? 0 : Math.atan2(Math.sin(yaw - o.yaw), Math.cos(yaw - o.yaw)) / dt;
+      const yaw = onWay(o.way.keys, o.t, f.position, f.velocity), flat = Math.hypot(f.velocity.x, f.velocity.z), rolls = o.at === 'in' ? o.t > o.way.down : o.t < o.way.lifts;
+      const round = Math.atan2(Math.sin(yaw - o.yaw), Math.cos(yaw - o.yaw)) / dt, gathers = (flat - o.flat) / dt;
       o.yaw = yaw;
-      o.bank = (o.bank ?? 0) + (Math.min(0.5, Math.max(-0.5, round * Math.min(1, flat / 40) * 0.5)) - (o.bank ?? 0)) * Math.min(1, dt * 4);
-      _q.setFromAxisAngle(_to.set(0, 1, 0), yaw + Math.PI).multiply(_turn.setFromAxisAngle(_to.set(1, 0, 0), pitch)).multiply(_turn.setFromAxisAngle(_to.set(0, 0, 1), o.bank));
+      o.flat = flat;
+      o.bank += (Math.min(0.5, Math.max(-0.5, rolls ? -round * flat * LEANS : round * Math.min(1, flat / 40) * 0.5)) - o.bank) * Math.min(1, dt * 4);
+      const nods = rolls ? Math.min(NODS, Math.max(-NODS, gathers * LEANS)) : 0; // on its gear, sprung: down by the nose as it brakes, up as it gathers way, and it settles as it stops
+      o.sway += ((nods - o.nod) * SPRING - o.sway * DAMPS) * dt;
+      o.nod += o.sway * dt;
+      _q.setFromAxisAngle(_to.set(0, 1, 0), yaw + Math.PI).multiply(_turn.setFromAxisAngle(_to.set(1, 0, 0), (flat > 1 ? Math.atan2(f.velocity.y, flat) : 0) + o.nod)).multiply(_turn.setFromAxisAngle(_to.set(0, 0, 1), o.bank));
       f.quaternion.rotateTowards(_q, TURN * dt);
       f.throttle = o.at === 'sent' && o.t > o.way.down ? 1 : 0.3;
       if (o.at === 'in' && strip === o && o.t >= o.way.clear) strip = null;
-      if (o.t < o.way.keys.at(-1).t) return;
+      w.hidden = o.at === 'in' && f.position.z < HALLS.hidden; // in the rock, between their gate and its hall, nobody sees it
+      if (o.t < o.way.keys.at(-1).t + (o.at === 'in' ? SETTLES : 0)) return;
       if (o.at === 'in') park(o);
       else {
-        Object.assign(o, { at: 'up', way: null, yaw: undefined, bank: 0 });
+        Object.assign(o, { at: 'up', way: null });
         w.taxi = null;
       }
     },

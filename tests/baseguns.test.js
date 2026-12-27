@@ -522,7 +522,7 @@ test('nothing of yours drives through the ships on their pads, and a rig still g
     run(sim, [foe, { ship: sim.player, at: new Vector3(0, 900, 0) }], 40, () => {
       const { x, z } = gun.flight.position;
       went = Math.max(went, gun.flight.position.distanceTo(from));
-      for (let i = 0; i < ON_PADS; i++) { const [px, , pz] = berthOf(i, {}).at; near = Math.min(near, Math.hypot(x - px, z - pz)); }
+      for (let i = 0; i < ON_PADS; i++) { const [px, , pz] = berthOf(i).at; near = Math.min(near, Math.hypot(x - px, z - pz)); }
     });
     assert.ok(went > 8, `the ${id} at ${at} drives: ${went}`);
     assert.ok(near > 11, `the ${id} at ${at} comes within ${near} of a ship`);

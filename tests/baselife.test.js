@@ -6,7 +6,7 @@ import { inOneGo } from '../src/core/steps.js';
 import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, PADS, PLATES, SPOTS, STRIP, STRIP_DECK, bare, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
-import { berthsIn, createParked } from '../src/render/base/parked.js';
+import { createParked } from '../src/render/base/parked.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { createLife, gathering } from '../src/render/base/life.js';
 import { createPlants } from '../src/render/base/plants.js';
@@ -79,23 +79,6 @@ test('nothing that moves goes through anything that stands, whatever has been bu
     all.push(...[...hit].map(([w, n]) => `${name}: ${w} (${n})`));
   }
   assert.deepEqual(all, []);
-});
-
-test('wherever the Hangar stands, whole, broken or mended, nothing lands on, walks into or drives through the ships that stand there', () => {
-  for (const { id } of LOTS) for (const how of [{}, { broken: true }, { broken: true, mending: true }]) {
-    const { full } = BASE_STATES, state = { ...full, ships: full.ships.map((s) => ({ ...s, level: 3 })), lots: { ...full.lots, l5: full.lots[id], [id]: { id: 'hangar', level: 3, ...how } } };
-    const { m } = standing(state), at = berthsIn(state).map(({ berth }) => berth.at);
-    m.list.forEach((mover, row) => {
-      if (mover.name === 'stores') return; // (laid between their tails and the pad's edge: the test above has them)
-      const { pos } = m.shapes.get(mover.name).soup, half = [0, 2].map((k) => pos.reduce((far, v, i) => (i % 3 === k ? Math.max(far, Math.abs(v)) : far), 0) * mover.size), all = mover.rows === 4 ? ROUND * 2 : 200, by = 3.6 + 0.9 * Math.min(...half);
-      for (let i = 0; i < all; i++) {
-        const { size = 1, stowed } = mover.way(mover.rows === 4 ? Math.floor(i / 2) / ROUND : i / all);
-        if (!size || stowed) continue;
-        const [x, y, z] = m.at(row, (i / all - mover.phase) * mover.period);
-        for (const [p, q, r] of at) if (Math.abs(y - q) < 6) assert.ok(Math.hypot(x - p, z - r) > by, `${JSON.stringify(how)} on ${id}: ${mover.name} at ${[x, y, z].map(Math.round)} by the ship at ${[p, q, r].map(Math.round)}`);
-      }
-    });
-  }
 });
 
 test('all of it flies and drives, no two ever near each other', () => {
