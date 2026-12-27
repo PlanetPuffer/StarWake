@@ -59,7 +59,7 @@ export const GHOST_TEARS = 0.025;
  * nothing hits it for `phased`. It is `soft` then, its guns shut for `guns`; `leaves` is all the boost it has, and none comes
  * back for `dry`, nor by a trick for `spent`; it does not fade for `veil`. The next is `every` later, and a dark later, at least. Each engine it has lost leaves its tank smaller, so that takes it longer to fill.
  */
-export const JUMP = { share: 0.05, steady: 3, needs: 50, tell: 0.7, breaks: 0.08, stun: 1.2, far: [200, 300], near: 90, spots: [[1.3, 0.1, 150], [0.6, 0.15, 135], [1.5, -0.1, 180], [0.9, 0.25, 140], [0.3, 0.3, 130]], speed: 50, phased: 0.25, soft: 1.5, guns: 1.2, leaves: 5, dry: 2, spent: 4, veil: 5, every: 19 };
+export const JUMP = { share: 0.05, steady: 3, needs: 50, tell: 0.7, breaks: 0.08, stun: 1.2, far: [200, 300], near: 90, spots: [[1.3, 0.1, 150], [0.6, 0.15, 135], [1.5, -0.1, 180], [0.9, 0.25, 140], [1.1, 0.2, 200], [0.4, 0.3, 190]], speed: 50, phased: 0.25, soft: 1.5, guns: 1.2, leaves: 5, dry: 2, spent: 4, veil: 5, every: 19 };
 const SLOTS = { count: 6, long: 0.5 }; // the fire it has taken lately, by the half second
 const LOSES = 0.13;            // each engine gone: this share of its speed, boost and turn
 const HUNT = { close: 75, most: 8, boost: 330, keeps: 25 }; // it passes them this near, or runs after so long; it boosts from farther off than this; behind them and near, it flies this much slower than they do

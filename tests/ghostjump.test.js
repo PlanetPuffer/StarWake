@@ -103,7 +103,7 @@ test('each engine gone leaves its tank smaller, and takes it longer to have enou
 });
 
 test('pinned, it keeps its boost for a jump and slips aside no more', () => {
-  const { sim, boss } = running({ soft: 5 }), { ai } = boss;
+  const { sim, boss } = running({ soft: 3.5 }), { ai } = boss;
   let dodge = 0;
   under(sim, boss, 1.3 * FULL, 6, (es, t) => {
     if (t <= 3) dodge = ai.dodge;
