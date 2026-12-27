@@ -43,7 +43,7 @@ void main() {
   float slow = texture2D(map, vec2(vFlow.x - time * 0.9, vFlow.y)).r, fine = texture2D(map, vec2(vFlow.x * 3.0 - time * 2.7 + slow * 0.3, vFlow.y * 3.0)).g;
   float lit = vHeat * max(0.0, 1.7 * slow + 1.1 * fine - 0.62);
   lit += core * exp(-vFlow.x * 1.1) * vHeat * pow(clamp(dot(normalize(vOut), -normalize(vAt)), 0.0, 1.0), 2.0) * (0.3 + slow); // white-hot by its mouth
-  vec3 c = hue * pow(min(lit, 1.5), 1.7) * 0.62 + mix(hue, vec3(1.0, 0.95, 0.8), 0.35) * pow(max(lit - 0.9, 0.0), 2.0) * 1.1;
+  vec3 c = hue * pow(clamp(lit, 0.0, 1.5), 1.7) * 0.62 + mix(hue, vec3(1.0, 0.95, 0.8), 0.35) * pow(max(lit - 0.9, 0.0), 2.0) * 1.1;
   gl_FragColor = vec4(c * vNear, 1.0);
 }`;
 

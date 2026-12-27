@@ -124,6 +124,24 @@ test('a part shot off leaves a gap, softer, that closes; the part comes back at 
   assert.equal(boss.parts.length, PARTS.length);
 });
 
+test('each of its parts pays once: not again grown back, nor what is lost already when its ring dies', () => {
+  const { sim, boss } = gateFight();
+  sim.combo = 1;
+  const kills = [], step = sim.step;
+  sim.step = (...a) => { step(...a); kills.push(...sim.drainEvents().filter((e) => e.type === 'kill')); };
+  const paid = (part) => { const n = kills.length; shootOff(sim, boss, part); pass(sim, 0.05); return kills.slice(n).reduce((sum, k) => sum + k.points, 0); };
+  pass(sim, 0.1);
+  const horn = partOn(boss, 'gatehorn', 3), n = boss.parts.indexOf(horn);
+  assert.ok(paid(horn) > 0);
+  pass(sim, GATE.closes + 1);
+  assert.equal(paid(boss.parts[n]), 0, 'grown back');
+  assert.ok(paid(partOn(boss, 'gatehood', 2)) > 0);
+  const lost = kills.length;
+  bring(sim, boss, 5);
+  const withRing = kills.slice(lost).filter((k) => k.points > 0).map((k) => k.role).sort();
+  assert.deepEqual(withRing, ['gatebow', 'gatebow', 'gatebow', 'gategun', 'gategun', 'gategun', 'gatehood', 'gatehood', 'gatehorn', 'gatehorn'], 'the rest of its ring, each once');
+});
+
 test('hoods shot off asleep bare the warship under them, and a bow takes its great guns with it', () => {
   const { sim, boss } = gateFight();
   pass(sim, 0.1);
