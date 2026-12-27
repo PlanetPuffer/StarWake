@@ -65,11 +65,11 @@ export const WALKERS = deepFreeze({
   },
   gantry: {
     id: 'gantry', name: 'Gantry', side: 'compact',
-    turns: [20, 11], far: null, stand: 116, low: 45, wreck: 17, belly: 14, girth: 56, slope: 15, rides: 10, ways: 8, fall: { pitch: 0.05, roll: -0.2 },
+    turns: [24, 12], far: null, stand: 116, low: 52, wreck: 17, belly: 14, girth: 56, slope: 15, rides: 10, ways: 8, fall: { pitch: 0.05, roll: -0.2 },
     legs: { hips: [[64, -4, -16], [-64, -4, -16], [64, -4, 16], [-64, -4, 16]], feet: [[86, -50], [-86, -50], [86, 50], [-86, 50]], thigh: 60, shin: 102, strut: 6, sole: 8, reach: 19, bulk: 1.15, knee: 11, tight: 2.3 },
     gait: { stride: 38, swing: 0.22, order: [0, 0.5, 0.75, 0.25], lift: 14, rise: 22 },
     guns: [
-      { name: 'beam', kind: 'beam', at: [0, -29, 0], mouths: [[0, 0, -76]], rest: 0, arc: Math.PI, dip: 0.5, lift: 0.5, under: 0.1, rail: 30, hull: GUN_HULL, size: 14 },
+      { name: 'beam', kind: 'beam', at: [0, -40, 0], mouths: [[0, 0, -76]], rest: 0, arc: Math.PI, dip: 0.5, lift: 0.8, under: 0.1, rail: 30, hull: GUN_HULL, size: 14 },
       ...[1, -1].map((s, i) => ({ name: `turret-${i + 1}`, kind: 'turret', at: [s * 63, 21, 0], mouths: [[-2.9, 5, -28], [2.9, 5, -28]], rest: -s * 0.6, arc: Math.PI, dip: 0.25, lift: 1.3, hull: GUN_HULL, size: 13 })),
     ],
     rockets: Array.from({ length: 10 }, (_, i) => [(i % 5) * 7.6 - 15.2, i < 5 ? 5.2 : -1.8, -15]),

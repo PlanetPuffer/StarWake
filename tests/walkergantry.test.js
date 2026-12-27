@@ -19,19 +19,18 @@ const gone = (sim, ship) => { sim.walker.down(Object.assign(ship, { alive: false
 function sweeps(sim, seconds, at, dodge = () => null) {
   const all = [], w = sim.walker, off = new Vector3();
   let since = -1, last = null;
-  hold(sim, seconds, (t) => at(t).clone().add(since >= 0 ? dodge(since) ?? off : off), () => {
+  hold(sim, seconds, (t) => at(t).clone().add(since >= 0 ? dodge(since, at(t).clone().sub(w.body.flight.position).setY(0).normalize()) ?? off : off), () => {
     const { sweep, lines } = w.attacks;
     if (lines[0]?.stopped || sweep) since = since < 0 ? 0 : since + DT; else since = -1;
     if (sweep && sweep !== last) all.push(last = sweep);
   });
-  return all.filter((s) => s !== w.attacks.sweep).map((s) => ({ met: s.met.includes(sim.player.id), way: s.way, second: s.second }));
+  return all.filter((s) => s !== w.attacks.sweep).map((s) => ({ met: s.met.includes(sim.player.id), way: s.way, n: s.n }));
 }
 
 test('its beam sweeps across your path as high as you: level you are struck however you go sideways, over it or under it you are not', () => {
   const place = (sim) => by(sim, 420, 0.2, 150), run = (at, dodge) => { const sim = gantry(); sim.walker.takes(sim.walker.core, 'player'); const start = place(sim); return sweeps(sim, 40, (t) => at(start, t), dodge); };
-  const across = new Vector3(1, 0, 0);
   const share = (all) => all.filter((s) => s.met).length / all.length;
-  const still = run((p) => p), aside = run((p) => p, (s) => across.clone().multiplyScalar(60 * s)), over = run((p) => p, (s) => UP.clone().multiplyScalar(50 * s)), under = run((p) => p, (s) => UP.clone().multiplyScalar(-50 * s));
+  const still = run((p) => p), aside = run((p) => p, (s, out) => new Vector3().crossVectors(UP, out).multiplyScalar(50 * s)), over = run((p) => p, (s) => UP.clone().multiplyScalar(50 * s)), under = run((p) => p, (s) => UP.clone().multiplyScalar(-50 * s));
   assert.ok(still.length >= 5, `${still.length} sweeps`);
   assert.equal(share(still), 1);
   assert.equal(share(aside), 1, 'no going sideways takes you out of it');
@@ -56,12 +55,13 @@ test('its line stands to one side of you, follows you, and has stopped before th
   assert.ok(Math.abs(stood.clone().setY(0).normalize().angleTo(you) - ATTACKS.sweep.arc / 2) < 0.15);
 });
 
-test('with a knee gone it comes back the other way, after its line; whole it does not', () => {
+test('for each knee gone, up to two, it comes back once more the other way, after its line; whole it does not', () => {
   const run = (knees) => { const sim = gantry(), at = by(sim, 420, 0, 150); for (let k = 0; k < knees; k++) gone(sim, sim.walker.knees[k]); sim.walker.takes(sim.walker.core, 'player'); return sweeps(sim, 30, () => at); };
-  assert.ok(run(0).every((s) => !s.second));
-  const hurt = run(1);
-  assert.ok(hurt.length >= 6);
-  hurt.slice(0, -1).forEach((s, i) => { if (!s.second) { assert.ok(hurt[i + 1].second); assert.equal(hurt[i + 1].way, -s.way); } });
+  for (const knees of [0, 1, 2]) {
+    const all = run(knees);
+    assert.equal(Math.max(...all.map((s) => s.n)), knees);
+    all.forEach((s, i) => { if (s.n && i) { assert.equal(all[i - 1].n, s.n - 1); assert.equal(all[i - 1].way, -s.way); } });
+  }
 });
 
 test('its beam gun can be shot out: no more sweeps, half of both knees of the end it stands at, and its hatches for whoever is far off', () => {

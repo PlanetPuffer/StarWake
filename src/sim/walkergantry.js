@@ -19,16 +19,16 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
  * - `sweep`: a thin line follows where it will begin, `arc` / 2 to one side of its mark and as high as it, and stops for the last `hold`; then the beam, `half` thick each way, crosses `arc`
- *   (radians) in `lasts`, rising and dipping after its mark no faster than `climbs` a second. Once `twice` knees are gone it comes back the other way, `again` after it began, that line stopping for the last `stops`.
+ *   (radians) in `lasts`, rising and dipping after its mark no faster than `climbs` a second. For each knee gone, up to `more`, it comes back the other way, `again` after it last began, that line stopping for the last `stops`.
  * - `curtain`: for whoever is `near` its belly and under it: fire from all of the belly to the ground, `wide` each way across, for `lasts`.
  * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow.
  */
 export const GANTRY = {
-  sweep: { to: 1500, rest: 3.4, warn: 1.6, hold: 0.85, arc: 1.3, lasts: 1.1, half: 8, climbs: 8, damage: 52, twice: 1, again: 1.5, stops: 0.85 },
+  sweep: { to: 1500, rest: 3.4, warn: 1.6, hold: 1, arc: 1.3, lasts: 1.1, half: 9, climbs: 4, damage: 56, more: 2, again: 1.5, stops: 1 },
   curtain: { near: 90, rest: 5, warn: 1.4, lasts: 1.2, wide: 14, damage: 34 },
-  guns: { to: 400, rest: 3, warn: 0.5, shots: 4, every: 0.12, speed: 260, spread: 1.4, damage: 6, reads: true },
-  rockets: { to: 420, rest: 3.6, warn: 1, every: 0.05, ahead: 1, apart: 3, speed: 260, size: 2, damage: 14 },
-  missiles: { to: 1500, rest: 8, warn: 1.2, damage: 10, within: 4.5, beyond: 400, more: 3 },
+  guns: { to: 400, rest: 3, warn: 0.5, shots: 4, every: 0.12, speed: 260, spread: 1.4, damage: 5, reads: true },
+  rockets: { to: 420, rest: 3.6, warn: 1, every: 0.05, ahead: 1, apart: 3, speed: 260, size: 2, damage: 12 },
+  missiles: { to: 1500, rest: 8, warn: 1.2, damage: 11, within: 4.5, beyond: 400, more: 3 },
 };
 
 /**
@@ -83,7 +83,7 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     }
     return far;
   }
-  const line = (t, stops, way) => attacks.lines.push({ from: new Vector3(), to: new Vector3(), t, stops, way, yaw: 0, pitch: 0, stopped: false });
+  const line = (t, stops, way, n = 0) => attacks.lines.push({ from: new Vector3(), to: new Vector3(), t, stops, way, n, yaw: 0, pitch: 0, stopped: false });
 
   /** Line `l`, `dt` nearer its beam: it stands where that will begin for its mark to be in the middle of it. */
   function follows(l, who, dt) {
@@ -151,13 +151,10 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     if (l) draws(l);
     if (l && l.t <= 0) {
       attacks.lines.length = 0;
-      attacks.sweep = { from: new Vector3().copy(l.from), to: new Vector3().copy(l.to), t: 0, way: l.way, yaw: l.yaw, pitch: l.pitch, run: dial.run, second: Boolean(l.second), seen: new Map(), met: [] };
+      attacks.sweep = { from: new Vector3().copy(l.from), to: new Vector3().copy(l.to), t: 0, way: l.way, yaw: l.yaw, pitch: l.pitch, run: dial.run, n: l.n, seen: new Map(), met: [] };
       w.kicked = io.now();
       io.tell('fired', l.from, null, { gun: 'sweep', way: _way.clone() });
-      if (!l.second && gait.broken >= S.twice) {
-        line(S.again, S.stops, -l.way);
-        attacks.lines[0].second = true;
-      }
+      if (l.n < Math.min(S.more, gait.broken)) line(S.again, S.stops, -l.way, l.n + 1);
     } else if (!l && !attacks.sweep) done('sweep');
   }
 
