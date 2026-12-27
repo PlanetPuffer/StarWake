@@ -38,7 +38,7 @@ function ace(sim, boss, mind) {
     const way = WAYS_OUT[act.what](sim, boss, act);
     if (way) mind.way = way;
     mind.until = sim.time + 1.6; // what it fired is still on its way
-    mind.hard = act.what === 'wrap' || act.what === 'breach' || act.what === 'horns';
+    mind.hard = Boolean(way) && (act.what === 'wrap' || act.what === 'breach' || act.what === 'horns'); // (its boost is kept till there is a way to take)
   } else if (noose?.who === sim.player) [mind.way, mind.until] = [new Vector3(0, 1, 0), sim.time + 0.2];
   if (mind.way && sim.time < (mind.until ?? 0)) return controls(sim, { aimDir: mind.way.clone().normalize(), throttle: Math.min(1, mind.way.length()), boost: mind.hard && canBoost(sim) });
   mind.way = null;

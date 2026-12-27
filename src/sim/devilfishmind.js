@@ -9,13 +9,15 @@ import { PACE, circle, circleOn, comeAt, go, passOn, slipBy, wheel } from './dev
 import { RAY, TURN_LASTS, gunsOf, whipSwing } from './devilfishattacks.js';
 
 /** The seconds it flies its wheel between attacks, by its stage; and before its first. */
-const RESTS = [0.2, 0.15, 0.2], FIRST = 2.5;
+const RESTS = [0.1, 0.1, 0.2], FIRST = 2.5;
 /** …and so much longer for each outer wing it has lost: it is slower to come about. */
 const LAME = 1.2;
 /** It gives up getting into place after this long, and takes another. */
 const PATIENCE = 8;
 /** Getting into place for so long, it does one of its short ones on the way if it stands right for it. */
 const FILLS = ['shears', 'cross', 'whip', 'ripple'], FILL_AFTER = 0.6;
+/** …but not on its way to one of those, nor to the drill, which begins farthest out: put off, it would hardly ever come. */
+const UNBROKEN = new Set([...FILLS, 'drill']);
 /** One who keeps at its tail it cannot fly clear of: after so long it makes do with less room, where an attack has a `least`. */
 const KEPT_AT = 2.5;
 /** The next one's sign may begin this long before the last shots of a volley are out, by its stage: always less than the sign lasts. */
@@ -23,12 +25,13 @@ const LAPS = [0.4, 0.6, 0.7];
 /** On its way out for a shape it turns its face to them this far short of where it stands off. */
 const TURNS = 120, GIVES = 40;
 /** Standing off for a shape, it comes round ahead of whoever it is for, within this of their nose (radians: well inside the window), before its sign begins; so long at most, for one who will not look. */
-const SEEN = 0.6, WAITS = 0.8;
+const CLOSE = new Set(['horns', 'lance', 'breach', 'wrap']); // (these come at them, from wherever it is)
+const SEEN = 0.6, WAITS = 0.4;
 /** An attack it stands right for is worth more to it than one it must fly to: half as much for each this many seconds of the way. */
 const HASTE = 1.5;
 /** How dear each is to it, by its stage. */
 const LIKES = {
-  ripple: [1, 0.8, 0.6], drill: [1.2, 1.4, 1.2], horns: [2.6, 1.8, 1.4], whip: [1, 0.9, 0.7], cross: [0, 1.5, 1.2], breach: [0, 2, 1.7], noose: [0, 1.8, 1.6], shears: [0, 0, 1.8], wrap: [0, 0, 1],
+  ripple: [1, 0.8, 0.6], drill: [0.8, 0.9, 0.8], horns: [1.8, 1.8, 1.4], whip: [1, 0.9, 0.7], cross: [0, 1.5, 1.2], breach: [0, 1.6, 1.4], noose: [0, 1.8, 1.6], shears: [0, 0, 1.8], wrap: [0, 0, 1],
 };
 /** Those it takes from far off, for whoever keeps away from it. */
 const AFAR = new Set(['drill', 'whip', 'shears', 'wrap']), FAR = 520;
@@ -187,7 +190,7 @@ function getThere(ship, act, q, dt) {
     return false;
   }
   if (act.out || d < near) { // away, and about
-    act.out = d < near + (spec.holds ? 0 : 40); // (it goes on out as it comes about)
+    act.out = d < near + (spec.room ?? 0); // (it goes on out as it comes about, but they may be after it)
     _way.copy(f.velocity).sub(q.velocity).normalize().addScaledVector(_to.normalize(), -0.9);
     if (_way.lengthSq() < 0.01) rightOf(f.quaternion, _way);
     _way.y *= 0.5;
@@ -329,9 +332,9 @@ function goOn(ship, sim, act, dt, stage, helm) {
   }
   if (act.ghost) flyOn(act.ghost, dt);
   if (act.mode === 'set') {
-    const placed = getThere(ship, act, q, dt), there = placed && (!RAY[act.what].holds || inView(ship.flight, q) || (act.waits = (act.waits ?? 0) + dt) > WAITS);
+    const placed = getThere(ship, act, q, dt), there = placed && (CLOSE.has(act.what) || inView(ship.flight, q) || (act.waits = (act.waits ?? 0) + dt) > WAITS);
     if (there && !(ai.over && lasts(ai.over) - ai.over.t > LAPS[stage - 1])) warn(ship, sim, act);
-    else if (!placed && !FILLS.includes(act.what) && !act.again && act.t > FILL_AFTER && fill(ship, sim, stage, q)) return;
+    else if (!placed && !UNBROKEN.has(act.what) && !act.again && act.t > FILL_AFTER && fill(ship, sim, stage, q)) return;
     else if (act.t > PATIENCE || !act.who.alive) {
       finish(ship, sim, stage, { rest: 0.3, used: false });
     }

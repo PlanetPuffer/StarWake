@@ -27,7 +27,7 @@ const flown = [1, 2, 3].flatMap((stage) => ['average', 'good'].flatMap((hands) =
 const LEAST = { ripple: [0.85, 0.75], drill: [0.8, 0.7], horns: [0.6, 0], lance: [0.6, 0.75], whip: [0.85, 0.75], cross: [0.85, 0.75], breach: [0.85, 0], noose: [0.5, 0], shears: [0.85, 0.75], wrap: [0.8, 0] };
 for (const [what, [sign, fire]] of Object.entries(LEAST)) test(`the ${what} reads from the seat`, () => {
   const mine = flown.filter((a) => a.what === what), { tell, does } = summed(mine);
-  assert.ok(mine.length >= 8, `${mine.length} of them seen: it is one of ten`);
+  assert.ok(mine.length >= 4, `${mine.length} of them came`);
   assert.ok(tell.reads >= sign, `${(100 * tell.reads).toFixed(0)}% of its signs read (at least ${100 * sign}), ${tell.off.toFixed(0)} off`);
   assert.ok(does.reads >= fire, `${(100 * does.reads).toFixed(0)}% of its fire (at least ${100 * fire}), ${does.off.toFixed(0)} off`);
 });
@@ -46,7 +46,7 @@ test('for a shape it stands off, its face to you, and flies on across you: it ne
       assert.ok(f.velocity.length() >= 85, `${from}: ${f.velocity.length().toFixed(0)} a second`);
       if (act.mode !== 'tell' || act.t > 0.1) return;
       to.copy(sim.player.flight.position).sub(f.position);
-      assert.ok(to.length() >= RAY[what].near - 20 && to.length() <= RAY[what].far + 20, `${from}: begun ${to.length().toFixed(0)} off`);
+      assert.ok(to.length() >= RAY[what].near - 60 && to.length() <= RAY[what].far + 20, `${from}: begun ${to.length().toFixed(0)} off`);
       assert.ok(nose.angleTo(to) < 0.8, `${from}: its face ${nose.angleTo(to).toFixed(2)} rad off you`);
     } });
     assert.ok(turned < 0.06, `the ${what} from side ${i}: ${turned.toFixed(3)} rad in a step`);

@@ -14,6 +14,7 @@ const ROLL = 2.4;             // …and rolls
 const SLIP = 1.25;            // its nose stands at most this far off the way it goes (radians), as it slips by with its face to you…
 const SLIPS = 1.7, FACES = 1.5; // …comes to that and goes back in 1 / this seconds, and turns so fast (radians a second) after whoever it faces
 const LOST_WING = 2 / 3;      // the share of its turn left to the side of an outer wing it has lost
+const NODS = 3;             // …and it never comes round faster than this
 /** The wheel: how far out a turn begins and ends, the way round it goes, how far over and under them it passes, how far past it flies, and how far on it stays level till. */
 export const WHEEL = Object.freeze({ out: [420, 320], round: 3, longest: 9, pass: 62, past: 430, clear: 170, dive: 0.42, level: 380, far: 760 });
 /** …with both horns gone, when it keeps off. */
@@ -37,13 +38,15 @@ export function turnToward(v, to, most) {
 /** What it wants of its flight (`face`: whom its nose is to, a unit way, or null: the way it goes; `faced`, `slip`: how it stands to that), and where it is in the wheel: `leg` (turn, over, down, under, away or in), for how long, which `side` it goes round, how far it has `swept` of this turn. */
 export const createFlight = () => ({ way: new Vector3(0, 0, -1), pace: PACE.wheel, haste: 1, turn: 1, lean: null, face: null, toward: new Vector3(), faced: new Vector3(), tilt: new Vector3(), slip: 0, leg: 'turn', t: 0, side: 1, swept: 0, under: false, bank: 0 });
 
-/** Where its nose points this step, into _nose: the way it goes, `_h`, or off that toward whom it faces. */
-function noseOf(fly, dt) {
-  _nose.copy(_h);
+/** Where its nose points this step, into _nose: from where it did, no faster than NODS, to the way it goes, `_h`, or off that toward whom it faces. */
+function noseOf({ flight, ai: { fly } }, dt) {
   if (fly.face && fly.slip === 0) fly.faced.copy(_h);
   if (fly.face) turnToward(fly.faced, fly.face, FACES * dt);
   fly.slip = clamp(fly.slip + (fly.face ? SLIPS : -SLIPS) * dt, 0, 1);
+  _nose.copy(_h);
   if (fly.slip > 0) turnToward(_nose, fly.faced, Math.min(SLIP, _h.angleTo(fly.faced)) * fly.slip * fly.slip * (3 - 2 * fly.slip));
+  turnToward(forwardOf(flight.quaternion, _was), _nose, NODS * dt);
+  _nose.copy(_was);
 }
 
 /** Fly boss `ship` a step on, by what it wants. */
@@ -60,7 +63,7 @@ export function flyRay(ship, dt) {
   fly.bank += (_pull.dot(right) - fly.bank) * Math.min(1, 4 * dt);
   _up.set(0, 1, 0).applyQuaternion(f.quaternion);
   const lean = fly.lean ?? _way.copy(UP).addScaledVector(_pull, 2.6);
-  noseOf(fly, dt);
+  noseOf(ship, dt);
   _to.copy(lean).addScaledVector(_nose, -lean.dot(_nose));
   _up.addScaledVector(_nose, -_up.dot(_nose));
   if (_up.lengthSq() < 1e-8) _up.crossVectors(right, _nose);
