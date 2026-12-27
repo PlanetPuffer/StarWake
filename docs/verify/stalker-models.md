@@ -10,3 +10,5 @@
 - [ ] Listen: a thud as one sets down, a heavier one as a wreck strikes the ground.
 - [ ] Shoot the Compact's deck off before it is down: the vehicles go with it.
 - [ ] Shoot one down in the air: it falls, burns and lies there; nothing hides it in a white flash.
+- [ ] Shoot one down with its load aboard: the three vehicles fall out of it, burning, and the game does not hitch.
+- [ ] A shot at the middle of the Compact's as it flies hits it, though there is open air above its load.

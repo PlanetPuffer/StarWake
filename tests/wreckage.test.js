@@ -21,6 +21,9 @@ const { planVehicle } = await import('../src/gen/shipplan.js');
 const { planBuilt } = await import('./shipkit.js');
 const { VEHICLE_PAINTS, broodPaint, pickPalette } = await import('../src/gen/palettes.js');
 const { arena, DT, controls } = await import('./simkit.js');
+const { buildSlices } = await import('../src/render/kitbuild.js');
+const { baseSim, baseWith } = await import('./basefightkit.js');
+const { tornFrom } = await import('../src/sim/lander.js');
 
 const SUN = new THREE.Vector3(0, 0, 9000);
 
@@ -272,4 +275,21 @@ test('what a dropship carried falls away one by one, a cut a frame, each let go 
   }
   group.children.filter((o) => o.name === 'chunk').forEach((c, i) => assert.ok(c.position.distanceTo(stood[i]) < 5, `${i}: from where it stood`));
   wrecks.dispose();
+});
+
+test("a dropship's deck shot off, and it shot down in the same frame: its wreck is without the deck that fell", () => {
+  const sim = baseSim({ side: 'hegemony', by: 'compact', base: baseWith({}, { free: false }) }), actors = createActors(sim, new THREE.Group()), { landings } = sim.baseFight, step = () => { sim.player.flight.position.set(0, 800, 0); sim.step(DT, controls(sim)); };
+  for (let i = 0; i < 80 / DT && landings[0]?.phase !== 'glide'; i++) step();
+  const { ship } = landings[0], camera = new THREE.PerspectiveCamera();
+  actors.sync(DT, 1, 0);
+  const mesh = actors.meshOf(ship), hull = [], c = new THREE.Color();
+  camera.position.copy(ship.flight.position).add(new THREE.Vector3(0, 0, 90));
+  for (let i = 0; i < 1000 && mesh.userData.version !== 'near'; i++) { buildSlices(0); mesh.userData.lod(camera, 1000); }
+  mesh.children[0].children.forEach((v) => v.traverseVisible((o) => { if (o.isMesh && o.userData.paintOf) hull.push(o); }));
+  const deck = hull.map((o) => { const on = mesh.userData.piece(['deck']); return Array.from({ length: o.geometry.attributes.position.count / 3 }, (_, t) => t).filter((t) => on(o.geometry, t)); });
+  const drawn = () => hull.reduce((n, o, i) => n + deck[i].filter((t) => o.userData.paintOf(t, c)).length, 0);
+  assert.ok(drawn() > 100);
+  sim.drainEvents = () => [{ type: 'landerTorn', id: ship.id, part: 'deck', ...tornFrom(ship, 'deck') }];
+  actors.read('high').next(); // told, and no frame drawn since
+  assert.equal(drawn(), 0);
 });

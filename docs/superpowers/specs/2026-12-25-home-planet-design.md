@@ -1001,8 +1001,21 @@ pilot's landing force's alone. `sim/lander.js` is what one is in the fight: `shi
   off the pilot, against 398 to 698), and half as many were shot down before they landed. A good pilot in a stock ship then won 72 of 100 at sector 5 where the old dropship gave 91 (120 fights each). From any
   side again: 90.6, shot down 4.6 (480 fights; the old one 91 and 5). How long the load is safe in the hold is worth nothing there that shows (76 with it out at once).
 - **A frigate sent at the base** kept 300 to 450 off what it was after, and its shells reach 300: most were never dropped. It now keeps 150 to 250 off (`FRIGATE_BOMBS`). At sector 5, with the old dropship,
-  that moved no figure (240 fights: 90 won of 100 for 89); at 12 the base with its two free guns alone is a little harder to hold (33 of 100 for 39, 64 fights each: chance may be all of it).
-  That base at 12 was at 53 with the old dropship; no limit is set for it.
+  that moved no figure (240 fights: 90 won of 100 for 89); the base with its two free guns alone at 12 is won about 4 times fewer in 100 for it (288 fights: 48 and 52).
+- **The Compact's hold is solid as it flies** (`solids.room`), empty or loaded, till its deck is off: every gun is laid on a ship's middle, and that was the open air between its hulls, so about one level
+  shot in eight went through it, and the load, drawn there, was never hit. That was what made the base with its two free guns alone so much harder at 12: against the Compact it was won 23 times in 100
+  for the old dropship's 54, against the Hegemony as often as ever (142 fights each). Now 48 of 100 in all, 49 on main (288 fights each).
+- **`DROPSHIP_FIRE` stays 0.6**: with the yard, school, Beacon and `ON_TOWER.alone` 6 the base alone, everything built, destroys 53% at sector 8 (96 fights; 49 at 0.7; the limit is 55), 35% at 12.
+
+| Won, with the usual base | 5 | 8 | 12 |
+|---|---|---|---|
+| Weak; average; good (32 fights each) | 97; 100; 100% | 94; 100; 100% | 97; 100; 100% |
+| Good, every stock ship with each first gun (264 fights; without the Starwake 240) | 89%; 88% | | |
+
+- **What a step costs**: whoever leaves the base, and the raiders after you, fly past the 1,440 out the ground was kept to, where each height was worked out anew, up to 300 a step: it is now kept, as it is asked for, to
+  2,400 (`baseground.js`; the arena ends at 2,000). `baseperf` holds the dearest of eight attacks to the limit it held one seed's to: how much is up as one fills is chance, and seed 3 no longer fills.
+- **What a dropship's end costs**: a loaded one shot down took one frame of 50 to 57 ms in the browser, its deck shot off 26 to 30. A cut hull now costs a quarter of what it did (`cutMesh`: the corners by one matrix a
+  part), for every ship; the load is cut one vehicle a frame, and falls away by itself. Now 16 to 25 and 6 to 16.
 
 ### The stalkers, the fourth vehicle: models only
 

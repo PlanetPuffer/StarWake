@@ -15,3 +15,4 @@
 ### Fixed
 
 - A frigate sent to bomb your base now comes close enough to drop its shells; it used to circle just out of reach.
+- A ship breaking apart, or losing a piece, no longer holds the game up for a moment.
