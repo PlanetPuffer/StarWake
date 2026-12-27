@@ -5351,6 +5351,25 @@ export const SCENARIOS = {
       ];
     },
   },
+  guardhelp: {
+    describe: "the old guard come to help you, from your seat: as he comes in, beside you with nobody about, in the fight, his star up for you, and leaving; in space and over a planet",
+    sheet: { columns: 5, kb: 700 },
+    steps: ({ side }) => {
+      const at = (changes) => ({ call: `(() => { const sw = starwake; sw.progress.voyage = { heard: 16, done: 4, rank: 8, opened: 0, openedIn: 0, waiting: [] }; sw.progress.relic = 'lamp'; sw.run.voyage = { ...sw.progress.voyage, relic: 'lamp' }; if (!sw.jumpToSector(7, { twist: null, battle: null, capital: null, boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'solo', wing: 0 }, voyage: sw.run.voyage, ${changes} })) return 'FAIL: no sector'; return sw.sim.guardHelp ? 'ok' : 'FAIL: no lamp'; })()` });
+      const come = { call: `(() => { const sw = starwake, s = sw.sim, d = s.player.dmg; s.invincible = true; s.player.flight.throttle = 0.5; for (let i = 0; i < 2000 && !s.guardHelp.carried.lamp.came; i++) { d.hull = d.hullMax * (i % 2 ? 0.2 : 0.6); sw.advance(1 / 60); } for (let i = 0; i < 300 && !s.helper; i++) sw.advance(1 / 60); return s.helper ? 'ok' : 'FAIL: he does not come'; })()` };
+      const each = (more, n) => ({ call: `(() => { const sw = starwake, s = sw.sim, p = s.player, w = s.helper; for (let i = 0; i < ${n}; i++) { ${more}; sw.advance(1 / 60); } return 'ok'; })()` });
+      const alone = 'for (const e of s.enemies) e.alive = false', foe = 's.enemies.find((e) => e.alive && !e.arrive)';
+      const all = (name) => [
+        come, FRAMES(20), { shot: `${name}-1-comes` }, FRAMES(50), { shot: `${name}-2-in` }, each(alone, 400), { shot: `${name}-3-beside` },
+        { call: `(() => { const sw = starwake, s = sw.sim; for (let i = 0; i < 6000 && !${foe}; i++) sw.advance(1 / 60); return ${foe} ? 'ok' : 'FAIL: nobody'; })()` },
+        each(`const e = ${foe}; if (e) { s.guardHelp.youHit(); s.hurtYou.by = e.id; s.hurtYou.at = s.time; p.target = e; } if (!i) w.guarding.wait = 0; if (w) s.hurtYou.at = s.time`, 150), { shot: `${name}-4-post` }, FRAMES(300), { shot: `${name}-5-fight` },
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(6), at('planet: false, sectorSeed: 5'), FRAMES(120), ...all('space'),
+        at('planet: true, sectorSeed: 9'), { call: `(() => { for (let i = 0; i < 12 && starwake.sim.terrain?.plan.biome !== 'rocky'; i++) { for (const on of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(on, { code: 'KeyL' })); starwake.advance(1 / 60); } return starwake.sim.guardHelp && starwake.sim.terrain ? 'ok' : 'FAIL: no lamp over a planet'; })()` }, FRAMES(120), ...all('planet'),
+      ];
+    },
+  },
   lastwatch: {
     describe: "the story's fourth sector (--gpu): as you arrive, the old guard before you, his star, his missiles away, beaten, and come in with the beacon lit",
     steps: ({ side }) => {

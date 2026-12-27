@@ -2232,7 +2232,8 @@ export function createHud(root) {
         mark.style.display = seen ? '' : 'none';
         arrow.style.display = !seen && at.distanceTo(me.position) < ALLY_ARROW_RANGE ? '' : 'none';
         if (seen) {
-          const top = s.y - 6 - bracketSize(at.distanceTo(camera.position)) / 2, far = at.distanceTo(me.position);
+          const away = at.distanceTo(camera.position), hull = (w.radius * height) / (2 * Math.tan((camera.fov * Math.PI) / 360) * away); // over the ship as it is seen, however near
+          const top = s.y - 6 - Math.max(bracketSize(away) / 2, hull), far = at.distanceTo(me.position);
           setAttr(mark, 'transform', `translate(${s.x},${top})`);
           const said = wingLabel(w, far, sim.aid?.guard?.w === w);
           setText(label, said.taken ? `${said.callsign} TAKEN` : said.lost ? `${said.callsign} LOST` : said.callsign);

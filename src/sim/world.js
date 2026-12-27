@@ -173,7 +173,7 @@ import {
 } from './distress.js';
 import {
   DODGE, DODGE_GREEN, ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createFlying, createMind, dockControls, dodgeControls, foeOf, hasPrey, homeOf, huntable, nerveGone, planWing, rivalThink, think,
-  wingControls, wingGrowth, wingShip,
+  wingControls, wingGrowth, wingShip, bulk,
 } from './wing.js';
 import { broodWave, createSeedDrops } from './brood.js';
 import { createBroodWing, sporeWing } from './broodwing.js';
@@ -429,6 +429,9 @@ const BOMBER_LIFT_RADIUS = 6;     // a gunboat's or a frigate's
 const SHUTTLE_SHIP = 'wayfarer';  // the rescue shuttle flies as a wingman in this ship does
 const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
+const GUARD_PACE = 1.25;          // the old guard flies at least this many times as fast as you can without a boost, to hold his place beside you
+const GUARD_RUN = 240;            // the old guard comes in over a planet with the ground this far ahead of him under him
+const GUARD_ROOM = 40;            // the old guard comes in this far clear of any great hull
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
 const FREIGHTER_TURNS = [0, 25, -25, 50, -50]; // a freighter's spot is turned this many degrees from straight off your side…
 const ROUTE_TRIES = 12;               // an escort's route is turned this many times at most…
@@ -1911,13 +1914,25 @@ export function createSim({
     rng: createRng(seed).fork(`old guard ${sector?.stage ?? ''}`), emit, send: warpOut,
     mayCome: () => player.alive && !player.landing && !sim.opening && !sim.cleared && !duel && !aid.guard && !wreckInside?.slow && !sim.enemies.some((e) => e.alive && e.terms === 'single'),
     bring: () => {
-      const { position, quaternion } = player.flight, at = new Vector3(), up = upOf(quaternion, new Vector3());
-      for (let i = 0; i < 6; i++) { // behind you, down from the sky over a planet; higher where that is not clear
-        at.copy(position).addScaledVector(forwardOf(quaternion, _v), -GUARD_HELP.behind).addScaledVector(up, i * 60);
-        if (terrain) at.y = Math.max(at.y, position.y) + WING_DROP * (i + 1);
-        if (isClearSpawn(at)) break;
+      const { position } = player.flight, at = new Vector3(), [across, high, ahead] = GUARD_HELP.off, quaternion = player.flight.quaternion.clone();
+      if (terrain) { // level, however you dive: he has the ground under him before he can steer
+        const way = forwardOf(quaternion, new Vector3()).addScaledVector(upOf(quaternion, _v), -forwardOf(quaternion, _w).y).setY(0);
+        if (way.lengthSq() > 1e-4) lookRotation(at.set(0, 0, 0), way, quaternion);
       }
-      return addGuard(at, WATCH_LEVEL);
+      const hulls = bulk(sim), room = () => isClearSpawn(at) && hulls.every((h) => h.pos.distanceTo(at) > h.radius + GUARD_ROOM) && sim.solidHulls.every((h) => hullGap(h, at) > GUARD_ROOM);
+      for (let i = 0; i < 12; i++) { // on your right, else your left, and higher each time neither has room for him
+        at.set(i % 2 ? -across : across, high, -ahead).applyQuaternion(quaternion).add(position);
+        at.y += WING_DROP * (i >> 1);
+        if (terrain) for (let far = 0; far <= GUARD_RUN; far += 30) { // over all the ground he flies on over as he comes out of his jump
+          forwardOf(quaternion, _w).multiplyScalar(far).add(at);
+          at.y = Math.max(at.y, position.y, terrain.surfaceAt(_w.x, _w.z) + SPAWN_HEIGHT + 1);
+        }
+        if (room()) break;
+      }
+      const w = addGuard(at, WATCH_LEVEL);
+      w.flight.quaternion.copy(quaternion);
+      forwardOf(quaternion, w.flight.velocity).multiplyScalar(player.flight.velocity.length());
+      return w;
     },
   });
   if (sector?.twoGuns) sim.twoGuns = createTwoGuns(sim, berthOf(player.plan), {
@@ -4151,7 +4166,11 @@ export function createSim({
       bought: spec.bought === true, lift: null, // bought aboard (see bayorders.js), and its way out of the bay as it lifts off
     });
     const place = sim.roll.findIndex((o) => o.spec === spec); // out of a bay again, it keeps its place
-    if (spec.guard) w.guard = true, w.guarding = createPost(); // the old guard: nobody's to order, and on no roll
+    if (spec.guard) { // the old guard: nobody's to order, and on no roll; whatever you fly he keeps up with it
+      w.guard = true;
+      w.guarding = createPost();
+      w.params = { ...params, maxSpeed: Math.max(params.maxSpeed, GUARD_PACE * playerParams.maxSpeed) };
+    }
     else if (spec.ofBase) w.ofBase = true; // none of your roll
     else if (place < 0) sim.roll.push(w);
     else sim.roll[place] = w;
@@ -6734,7 +6753,7 @@ export function createSim({
       const kit = w.kit;
       if (!w.alive || !kit || arriving(w) || w.stun > 0) continue; // a wingman a rider holds limp uses nothing
       kit.cool = Math.max(0, kit.cool - dt);
-      const foe = foeOf(w);
+      const foe = w.quiet ? null : foeOf(w); // (the old guard, while you hit nothing: see guardhelp.js)
       stepKitModule(w, foe, dt);
       for (const s of kit.secondaries) {
         const free = kitFree(w) && s.charges > 0;
@@ -12243,7 +12262,7 @@ export function createSim({
     const clock = e.erratic ? dt * e.erratic.pace : dt; // a fusion's mind at its pace, as aiControls runs one
     if (lastWatch?.foe === e && sim.mission.done) return STUNNED; // beaten, he lies to
     rivalThink(e, sim, clock);
-    const c = e.guarding ? postTurns(e, wingControls(e, sim, clock)) : wingControls(e, sim, clock);
+    const c = e.guarding ? postTurns(e, wingControls(e, sim, clock), sim.time) : wingControls(e, sim, clock);
     return e.erratic ? erraticControls(e.erratic, c, dt) : c;
   }
 

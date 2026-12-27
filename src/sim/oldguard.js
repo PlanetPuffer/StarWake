@@ -61,8 +61,9 @@ export function postTakes(ship, vel, from) {
   return _to.lengthSq() > 1e-12 && _to.angleTo(_nose.set(0, 0, -1).applyQuaternion(ship.flight.quaternion)) < POST.round ? POST.takes : 1;
 }
 
-/** His controls `c`, turning slower while his star stands. */
-export function postTurns(ship, c) {
+/** His controls `c` at `time`, turning slower while his star stands; not while he climbs away from the ground (ai.js pullUp), which takes all he has. */
+export function postTurns(ship, c, time) {
+  if (time < ship.climbOut.until) return c;
   const by = 1 - (1 - POST.turns) * ship.guarding.open;
   return by === 1 ? c : { ...c, pitch: c.pitch * by, yaw: c.yaw * by };
 }

@@ -10,10 +10,10 @@ import { NAMES, POST, stepPost } from './oldguard.js';
 
 /**
  * Your hull under `hurt` of itself he comes with `odds`; if not, the chance is there again once it has been back over `mended`. He is with you `after`
- * seconds later, `behind` you, for `stays`; he fires on nobody while you have hit nothing for `quiet`; he says something beside you by `speaks`
+ * seconds later, for `stays`, coming in where you see him, `off` your nose to one side of it (across, up, ahead); he fires on nobody while you have hit nothing for `quiet`; he says something beside you by `speaks`
  * at the latest; and leaving he flies off for `goes` before he jumps.
  */
-export const HELP = Object.freeze({ hurt: 0.25, mended: 0.5, odds: 0.5, after: 2, behind: 300, stays: 60, quiet: 8, speaks: 30, goes: 3 });
+export const HELP = Object.freeze({ hurt: 0.25, mended: 0.5, odds: 0.5, after: 2, off: Object.freeze([24, 9, 55]), stays: 60, quiet: 8, speaks: 30, goes: 3 });
 /** How much tougher he is than an elite wingman, hull and shield. */
 export const GUARD_TOUGH = 1.5;
 
@@ -22,7 +22,7 @@ export const lampOf = (voyage) => ({ came: voyage.lamp?.came === true, armed: vo
 
 /**
  * The lamp in `sim`, `state` lampOf's (`sure`: he comes whenever the chance is there). `rng` is its own; `emit` an event;
- * `mayCome()` whether the world lets him; `bring()` puts him behind you, jumping in, and returns him; `send(w)` jumps him away.
+ * `mayCome()` whether the world lets him; `bring()` puts him before you, jumping in, and returns him; `send(w)` jumps him away.
  */
 export function createGuardHelp(sim, { came, armed, said, sure = false }, { rng, emit, mayCome, bring, send }) {
   const p = sim.player, told = new Set(cleanSaid(said)), talk = rng.fork('words');

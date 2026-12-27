@@ -57,7 +57,7 @@ function foe(sim, role, at) {
 }
 const youHit = (sim) => sim.guardHelp.youHit();
 
-test('your hull under a quarter he comes after two seconds, three hundred behind you, says so in the comms and is nobody\'s wingman', () => {
+test('your hull under a quarter he comes after two seconds, coming in where you see him, says so in the comms and is nobody\'s wingman', () => {
   const { sim } = lampSim();
   hull(sim, 0.3);
   fly(sim, 4);
@@ -67,7 +67,7 @@ test('your hull under a quarter he comes after two seconds, three hundred behind
   const events = fly(sim, 0.2), w = sim.helper;
   assert.ok(w.guard && w.plan.design === 'oldguard-free');
   const off = w.flight.position.clone().sub(sim.player.flight.position), nose = new Vector3(0, 0, -1).applyQuaternion(sim.player.flight.quaternion);
-  assert.ok(Math.abs(off.length() - HELP.behind) < 30 && off.dot(nose) < 0, `${off.length()}`);
+  assert.ok(off.length() < 110 && off.angleTo(nose) < 0.5, `${off.length()} off, ${off.angleTo(nose)} round`);
   assert.equal(said(events).length, 1);
   const line = typed(events, 'callout')[0];
   assert.equal(line.name, 'Amos Hale');
@@ -111,6 +111,32 @@ test('once a run: the run carries that he came, a chance spent and what he has s
   assert.deepEqual(banked, { heard: 16, done: 4, amos: next.amos });
   assert.deepEqual(mergeVoyage(JSON.parse(JSON.stringify(banked))), banked);
   assert.deepEqual(lampOf(banked), { came: false, armed: true, said: next.amos });
+});
+
+test('he flies near you, before you, while there is nobody to fight; and holding the post he stands between you and whom he holds it against', () => {
+  const { sim, w } = brought();
+  const off = new Vector3(), nose = new Vector3();
+  const near = (s) => { off.subVectors(s.helper.flight.position, s.player.flight.position); return [off.length(), off.angleTo(nose.set(0, 0, -1).applyQuaternion(s.player.flight.quaternion))]; };
+  let worst = [0, 0];
+  fly(sim, 6);
+  fly(sim, 6, { each: () => { const n = near(sim); worst = worst.map((x, i) => Math.max(x, n[i])); } });
+  assert.ok(worst[0] < 100 && worst[1] < 1.1, `at most ${worst[0].toFixed(0)} off and ${worst[1].toFixed(2)} round`);
+  const e = foe(sim, 'strafer', [0, 40, -320]), at = e.flight.position.clone();
+  Object.assign(sim.hurtYou, { by: e.id, at: sim.time });
+  sim.player.target = e;
+  w.guarding.wait = 0;
+  let stood = 0, held = 0;
+  fly(sim, 9, { each: () => {
+    e.flight.position.copy(at);
+    e.dmg.hull = e.dmg.hullMax;
+    youHit(sim);
+    sim.hurtYou.at = sim.time;
+    if (w.guarding.left <= 0 || w.guarding.left > POST.lasts - 2.5) return;
+    held++;
+    const you = sim.player.flight.position, line = at.clone().sub(you), along = w.flight.position.clone().sub(you).dot(line) / line.lengthSq();
+    if (along > 0 && along < 1 && w.flight.position.distanceTo(you) < 160) stood++;
+  } });
+  assert.ok(held > 0 && stood > 0.8 * held, `between them ${stood} of ${held} steps`);
 });
 
 test('without the lamp fitted there is nothing of him', () => {
