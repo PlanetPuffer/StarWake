@@ -1,8 +1,7 @@
-// The second chapter's machine and creature (the story design, "The wound, in 2"), drawn with the ships' kit at their size
-// in the world. The living hull: a shard of the Starwake's own flank, plated in lapped scales that it grew, over ribs and
+// The second chapter's living hull (the story design, "The wound, in 2"), drawn with the ships' kit at its size in the world: a shard of the Starwake's own flank, plated in lapped scales that it grew, over ribs and
 // decks its other side shows; torn open, and shut again plate by plate as `act` goes from 0 to 1. Its seams are a drawing of
 // their own (drawHullSeams), each piece carrying how far it lies from the wound, so light can run out along them
-// (render/livinghull.js). And the repair drone, nose -z, which grew on it.
+// (render/livinghull.js). Its repair drones are a drawing of their own (repairdrone.js).
 import { BOW, HULL_HALF, PAIRS, TEAR, bowAt, pairAt, pairShut, skinAt, wingAt, woundAt } from '../hullplan.js';
 import { beam, curve, hash, shell } from './growparts.js';
 import { ngon, solid } from './groundparts.js';
@@ -209,28 +208,5 @@ export function drawHullSeams(k) {
   for (const s of [1, -1]) for (let i = 0; i < 30; i++) { // a line of it round the rim
     const at = (t) => { const u = TEAR * (2 * t - 1), [a, b] = woundAt(u); return [u, (s > 0 ? b : a) + s * 0.055, 3.35]; };
     piece([at(i / 30), at((i + 0.5) / 30), at((i + 0.92) / 30)], 0.7);
-  }
-}
-
-/**
- * The repair drone: it grew, so it is a creature's shape in a machine's stuff. A lapped shell over its back, a blunt head
- * with one lamp, four jointed arms, the front two with tools, and a small jet. `act`: its arms reach.
- */
-export function drawDrone(k) {
-  for (const [i, [z, w, h, l]] of [[0.62, 0.56, 0.4, 1.3], [0.02, 0.74, 0.54, 1.15], [-0.62, 0.6, 0.46, 1.1]].entries()) { // three plates, each over the one behind it
-    const grid = [0, 0.5, 1].map((t) => [-1, -0.6, 0, 0.6, 1].map((s) => [s * w * (0.62 + 0.38 * t ** 0.7) * (i ? 1 : 1.15 - 0.5 * t), h * (1 - s * s) ** 0.5 * (0.72 + 0.34 * t) - 0.06 + 0.05 * (2 - i), z - l / 2 + l * t * (1 + 0.16 * (1 - s * s))]));
-    shell(k, grid, [0, -0.4, z], 0.1, { paint: i === 1 ? 'body' : i ? 'body' : 'patch', edge: 'skin', inner: 'dark' });
-  }
-  for (const z of [-0.02, 0.62]) solid(k, [z - 0.05, z + 0.05].map((q) => ngon(8, 0.52).map(([x, y]) => [x, y * 0.8, q])), { paint: 'lamp', ends: ['lamp', 'lamp'] }); // light in its seams
-  solid(k, [[-1.05, 0.2], [-0.5, 0.42], [0.5, 0.4], [1.25, 0.14]].map(([z, r]) => ngon(6, r).map(([x, y]) => [x, y * 0.8 - 0.06, z])), { paint: 'dark', ends: ['dark', 'dark'] });
-  solid(k, [[-1.46, 0.13], [-1.26, 0.27], [-0.96, 0.3]].map(([z, r]) => ngon(6, r).map(([x, y]) => [x, y, z])), { paint: 'metal', ends: ['lamp', 'dark'] });
-  for (const s of [1, -1]) {
-    shell(k, [0, 1].map((t) => [0, 1].map((q) => [s * (0.3 + 0.55 * q), 0.1 + 0.28 * q, 0.95 + 0.85 * q + 0.5 * t * (1 - 0.5 * q)])), [0, -2, 1.4], 0.06, { paint: 'body', edge: 'skin', inner: 'patch' }); // two fins astern
-    for (const fore of [1, 0]) {
-      const z = fore ? -0.6 : 0.3, hip = [s * 0.4, -0.12, z], elbow = [s * (fore ? 1.15 : 1.2), 0.3, z + (fore ? -0.5 : 0.4)], wrist = [s * (fore ? 0.95 : 1.15), -0.35, z + (fore ? -1.5 : 0.95)], tip = [s * (fore ? 0.4 : 0.95), -0.7, z + (fore ? -2.1 : 1.2)];
-      beam(k, [hip, elbow], [[0.2, 0.2], [0.13, 0.13]], { n: 5, paint: 'metal' });
-      beam(k, [elbow, wrist], [[0.13, 0.2], [0.09, 0.11]], { n: 5, paint: 'body' });
-      beam(k, [wrist, tip], [[0.1, 0.1], [0.03, 0.03]], { n: 5, paint: 'metal' });
-    }
   }
 }

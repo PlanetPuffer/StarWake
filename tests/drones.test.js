@@ -9,6 +9,8 @@ import { createRun, sectorOptions } from '../src/sim/run.js';
 import { WOUND_MIX } from '../src/sim/storycard.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { createSim } from '../src/sim/world.js';
+import { createKit } from '../src/gen/shipkit/kit.js';
+import { DRONE_TRIS, drawDrone, dronePoise } from '../src/gen/shipkit/repairdrone.js';
 import { AT_WOUND, CREW, MOST, SHY, createDrones, wreckSpot } from '../src/render/drones.js';
 import { DT, controls } from './simkit.js';
 
@@ -96,5 +98,45 @@ test("at the wound twenty work on the hull and a few come to a ship it mends; wi
   sim.mission.mending.length = 0;
   watch(sim, drones, you, 6, 9);
   assert.ok(own.slice(0, AT_WOUND).every((d) => d.pos.distanceTo(hull) > 200));
+  drones.dispose();
+});
+
+test('a drone costs no more than the first one did, and has the four parts each of them turns for itself', () => {
+  const kit = createKit();
+  drawDrone(kit);
+  const tris = kit.finish().attributes.position.count / 3;
+  assert.ok(tris <= DRONE_TRIS, `${tris} triangles`);
+  assert.equal(kit.parts.length, 4);
+  for (const s of [{ brake: 0, act: 0 }, { brake: 1, act: 1 }, { brake: 0.4, act: 0.7 }]) {
+    assert.deepEqual(kit.parts.map((p) => p.pose(s).turn[0]), dronePoise(2.6 * s.brake, 2.6 * s.brake, 1 - s.act), 'its drawing and the game turn the same parts the same way');
+  }
+});
+
+test("its thrusters blow astern as it sets off and ahead as it brakes, and at your ship it keeps off what the pilot reads", () => {
+  const sim = fieldSim(7, true), drones = createDrones(sim, new THREE.Scene(), drawnAt), f = sim.player.flight;
+  sim.wreckCrews = { out: sim.plan.wrecks.map(() => 0) };
+  const w = sim.plan.wrecks[0], share = (s) => { sim.wreckCrews.out[0] = s; };
+  f.position.fromArray(w.pieces[0].centers[0]).add(new THREE.Vector3(0, 110, 0));
+  let t = 0, first = 0, last = 0;
+  const step = (n) => { for (let i = 0; i < n; i++, t += 1 / 60) drones.sync(t, 1 / 60, camera); };
+  step(30);
+  const one = drones.drones[0];
+  for (let i = 0; i <= 180; i++) {
+    share(i / 180);
+    step(1);
+    if (i > 40 && i < 75) first = Math.max(first, Math.abs(one.swung));
+    if (i > 110 && i < 165) last = Math.max(last, Math.abs(one.swung));
+  }
+  assert.ok(first < 1.2, `astern as it sets off: ${first}`);
+  assert.ok(last > 1.9, `ahead as it brakes: ${last}`);
+  const local = new THREE.Vector3();
+  for (let i = 0; i < 1200; i++) {
+    step(1);
+    for (const d of drones.drones.slice(0, 4)) {
+      local.copy(d.pos).sub(f.position).applyQuaternion(f.quaternion.clone().invert());
+      assert.ok(Math.abs(local.x) > sim.player.radius * 0.75, `${local.x} to its side`);
+      assert.ok(local.y > 0, `${local.y} over it`);
+    }
+  }
   drones.dispose();
 });
