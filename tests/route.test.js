@@ -222,3 +222,19 @@ test("the front's caption shows under the title, the warp shop beside the map", 
   const body = all(root, 'route-body')[0];
   assert.deepEqual(body.children.map((c) => c.className), ['route-front', 'route-shop']);
 });
+
+test('the gate key has a button under the shop only while it can be used, which waits for the cards as they do', () => {
+  const root = new FakeElement('div');
+  let redrawn = 0;
+  const screen = createRouteScreen(root, { onChoose() {}, onBuy() {}, onVisit() {}, onDefend() {}, onRefused() {}, onRedraw: () => { redrawn += 1; } });
+  const cards = [card(0), card(1)];
+  screen.show(cards, BASE_CARD, null, 3, shop({}), MAP, 'wayfarer', false, true);
+  const [button] = all(root, 'route-redraw');
+  button.dispatch('click');
+  assert.equal(redrawn, 0, 'not before they have faded in');
+  screen.update(ROUTE_DELAY);
+  button.dispatch('click');
+  assert.equal(redrawn, 1);
+  screen.show(cards, BASE_CARD, null, 3, shop({}), MAP, 'wayfarer', true);
+  assert.equal(all(root, 'route-redraw').length, 0);
+});
