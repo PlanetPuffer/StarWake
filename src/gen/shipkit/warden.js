@@ -197,7 +197,7 @@ function rogue(k) {
   plates.forEach(([x0, x1, z, paint, hi, lo], i) => {
     const cut = (x) => ({ x: -x, z: z + (x - x0) * 0.5, lo, hi });
     blade(k, [cut(x1), cut(x0)], { bends: 2, dish: -0.05, foot: 0.6, lip: -0.35, thick: 0.6, paint });
-    if (i === 2) for (const [a, b] of [[0.5, 0.95], [1.4, 1.85], [2.2, 2.6]]) { const c = [cut(x0 + b), cut(x0 + a)].map((q, n) => ({ ...q, x: q.x, lo: lo + 0.35, hi: hi - 0.35, z: q.z - 0.06 + n * 0 })); blade(k, c, { bends: 2, dish: -0.05, foot: 0.52, lip: -0.3, thick: 0.1, paint: 'accent', edge: 'accent', back: 'accent', ends: ['accent', 'accent'] }); }
+    if (i === 2) for (const [a, b] of [[0.5, 0.95], [1.4, 1.85], [2.2, 2.6]]) { const c = [cut(x0 + b), cut(x0 + a)].map((q) => ({ ...q, lo: lo + 0.35, hi: hi - 0.35, z: q.z - 0.06 })); blade(k, c, { bends: 2, dish: -0.05, foot: 0.52, lip: -0.3, thick: 0.1, paint: 'accent', edge: 'accent', back: 'accent', ends: ['accent', 'accent'] }); }
     k.detail(() => { for (const f of [0.12, 0.88]) for (const y of [0.7, 0.3]) { const c = cut(x0 + f * (x1 - x0)); k.box([0.26, 0.26, 0.3], [c.x, lo + (hi - lo) * y, c.z - 0.1 + (0.6 - y) * 0.6], { paint: 'dark', both: false, cut: 0.05, rot: [0, 0.46, 0] }); } });
   });
   k.box([0.5, 5.2, 1.3], [0, -0.2, -8.35], { paint: 'dark', both: false, cut: 0.12 });

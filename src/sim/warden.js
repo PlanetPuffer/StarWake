@@ -28,8 +28,10 @@ const WEAVES = 0.5, SWING = 9;  // it does not stand still: it swings this far e
 const EASE = 0.7;               // it closes on where it would be at this share of what is left, a second
 const CLIMB = 24, SINK = 14;    // and goes up and down no faster than this (u/s),
 const HIGH = 20;                // from this far over where it would be,
-const DROPS = 0.7;              // thrown high by a whirlwind, it comes down as fast as it can still stop from at this share of its acceleration
-const REACHES = [0, 0.6, 1.3, 2.2]; // it looks at the ground it will be over this many seconds on,
+const DROPS = 0.7;              // thrown high by a whirlwind, it comes down as fast as it can still stop from at this share of its acceleration (and so nears the end of its leash)
+const REACHES = [0, 0.4, 0.8, 1.3, 2.2]; // it looks at the ground it will be over this many seconds on the way it would go,
+const GOING = [0.35, 0.75];     // and on the way it still goes, which it cannot leave at once,
+const LAG = 0.3;                // (it takes so long to begin a climb)
 const ROUND = 11;               // and this far round it at each
 const TIPS = 0.26;              // it dips or lifts its nose no further than this at who it goes for (radians)
 const HEEL = 0.2;               // and leans this far into a turn
@@ -128,10 +130,12 @@ function hold(ship, sim, ground, want, gap, accel, level = Infinity) {
     want.z += (z / flat) * back;
   }
   let need = -Infinity;
-  for (const s of REACHES) {
-    const top = topAt(ground, p.x + want.x * s, p.z + want.z * s);
-    need = Math.max(need, Math.max(top + Math.min(gap, WARDEN.low + 4), Math.min(level, top + gap)) - CLIMB * 0.6 * s);
-  }
+  const look = (way, s) => {
+    const top = topAt(ground, p.x + way.x * s, p.z + way.z * s);
+    need = Math.max(need, Math.max(top + Math.min(gap, WARDEN.low + 4), Math.min(level, top + gap)) - CLIMB * 0.6 * Math.max(0, s - LAG));
+  };
+  for (const s of REACHES) look(want, s);
+  for (const s of GOING) look(ship.flight.velocity, s);
   const under = topAt(ground, p.x, p.z) + WARDEN.low * 0.9, short = Math.max(need - p.y - 6, 0);
   want.multiplyScalar(1 / (1 + short * 0.2)); // it does not run at a slope it has yet to climb
   const over = Math.max(need, under) - p.y;
@@ -143,7 +147,7 @@ function hold(ship, sim, ground, want, gap, accel, level = Infinity) {
 export function warden(ship, sim, dt, helm, t) {
   const f = ship.flight, ai = ship.ai, params = ship.pieces?.flight ?? helm.ROLE_STATS.warden.flight, p = f.position;
   if (!ai.post) stationWarden(ship, p, p, null);
-  const ground = groundOf(sim, p.y - WARDEN.high);
+  const ground = groundOf(sim, (ai.plain ??= p.y - WARDEN.low));
   // Awake or not.
   if (foeWithin(ship, sim, ai.up ? WARDEN.leaves : WARDEN.wakes) || harmed(ship, sim.time) > 0.5) ai.left = WARDEN.calm;
   else ai.left = Math.max(0, ai.left - dt);
@@ -169,7 +173,7 @@ export function warden(ship, sim, dt, helm, t) {
     fight(ship, sim, dt, helm, t);
   }
   // Nor over the end of its leash, whatever it goes round.
-  const ox = p.x - ai.site.x, oz = p.z - ai.site.z, off = Math.hypot(ox, oz), outward = off > 1 ? (_want.x * ox + _want.z * oz) / off : 0, most = (WARDEN.leash - 5 - off) * 1.5;
+  const ox = p.x - ai.site.x, oz = p.z - ai.site.z, off = Math.hypot(ox, oz), outward = off > 1 ? (_want.x * ox + _want.z * oz) / off : 0, rope = WARDEN.leash - 5 - off, most = rope > 0 ? Math.sqrt(2 * DROPS * params.accel * rope) : rope * 1.5;
   if (outward > most) {
     _want.x -= (ox / off) * (outward - most);
     _want.z -= (oz / off) * (outward - most);
@@ -184,7 +188,7 @@ function fight(ship, sim, dt, helm, t) {
   ai.timer -= dt;
   if (ai.mode === 'rest') {
     ai.charge = 0;
-    if (ai.timer > 0 || !ai.clear || !(ai.turned < FACES) || !helm.visible(sim, ship) || t.position.distanceTo(ship.flight.position) > WARDEN.reach) return;
+    if (ship.disarmed || ai.timer > 0 || !ai.clear || !(ai.turned < FACES) || !helm.visible(sim, ship) || t.position.distanceTo(ship.flight.position) > WARDEN.reach) return;
     Object.assign(ai, { mode: 'lamps', timer: WARDEN.lamps, quarryT: WARDEN.lamps + WARDEN.burst });
   } else if (ai.timer <= 0) Object.assign(ai, ai.mode === 'lamps' ? { mode: 'burst', timer: WARDEN.burst } : { mode: 'rest', timer: WARDEN.rest });
   ai.charge = ai.mode === 'lamps' ? 1 - Math.max(0, ai.timer) / WARDEN.lamps : ai.mode === 'burst' ? 1 : 0;

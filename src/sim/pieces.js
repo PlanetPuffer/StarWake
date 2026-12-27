@@ -92,7 +92,7 @@ function limping(ship) {
 export const gunGone = (ship, g) => ship.pieces?.lost > 0 && ship.pieces.list.some((p) => p.off && p.guns.includes(g));
 
 /** Whether `ship` has a gun left to fire, or to be torn off (rack.js): any ship, till its pieces say otherwise. */
-export const gunStands = (ship) => !(ship.pieces?.lost > 0) || ship.pieces.list.some((p) => p.does === 'gun' && !p.off);
+export const gunStands = (ship) => !(ship.pieces?.lost > 0) || ship.pieces.list.some((p) => p.does === 'gun' && !p.off) || !ship.pieces.list.some((p) => p.does === 'gun');
 
 /** Whether `ship`'s launch passes in silence: each with all its racks gone, and with one gone every other that is its kit's, which leaves the ship as one. */
 export function launchPasses(ship, kitted) {

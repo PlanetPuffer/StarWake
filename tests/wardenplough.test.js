@@ -7,6 +7,7 @@ import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 import { LIFTS } from '../src/gen/shipkit/warden.js';
 import { PIECES } from '../src/sim/pieces.js';
 import { ROLE_STATS, flightOf } from '../src/sim/ai.js';
+import { gunOn } from '../src/sim/rack.js';
 import { flyOn, put, wardenSim } from './wardenkit.js';
 
 const left = (e) => e.dmg.hull + e.dmg.shield;
@@ -72,4 +73,36 @@ test('a lift engine is where it is drawn, and one shot off halves how fast it tu
   assert.deepEqual(lost.map((e) => [e.piece, e.does]), [['lift', 'engine']]);
   assert.ok(one.alive);
   assert.equal(flightOf(one).yawRate, yawRate / 2);
+});
+
+test('a penetration missile its plough stops neither strips its shield nor breaches it; one from behind does both', () => {
+  for (const [side, through] of [[0, false], [3.1, true]]) {
+    const { sim, one, at } = held(), shield = one.dmg.shield, out = way(one, side);
+    sim.ordnance.spawn({ kind: 'missile', owner: 'player', pos: at.clone().addScaledVector(out, 60), vel: out.clone().multiplyScalar(-200), damage: 5, life: 2, source: sim.player.id, breachFactor: 1.5, breachTime: 5, chain: { links: 1, reach: 50, factor: 1.2, time: 2 } });
+    flyOn(sim, 0.6, null, () => { one.flight.position.copy(at); one.flight.velocity.set(0, 0, 0); one.flight.quaternion.identity(); });
+    assert.equal(one.dmg.shield < shield, through, `shield, from ${side}`);
+    assert.equal(one.breach.left > 0, through, `breach, from ${side}`);
+  }
+});
+
+test('a blast before its plough does it nothing, one behind it hurts it', () => {
+  for (const [side, hurts] of [[0, false], [3.1, true]]) {
+    const { sim, one, at } = held(), whole = left(one);
+    sim.ordnance.spawn({ kind: 'mine', owner: 'player', pos: at.clone().addScaledVector(way(one, side), 30), vel: new Vector3(), damage: 30, blast: 60, fuse: 40, arm: 0, life: 5, source: sim.player.id });
+    flyOn(sim, 1, null, () => { one.flight.position.copy(at); one.flight.velocity.set(0, 0, 0); one.flight.quaternion.identity(); });
+    assert.equal(left(one) < whole, hurts, `from ${side}`);
+  }
+});
+
+test('with a lift engine off its gun can still be torn off it, and torn off, it lights no lamps', () => {
+  const { sim, one } = wardenSim();
+  assert.equal(gunOn(one), 'cannon');
+  one.pieces.list[0].off = true;
+  one.pieces.lost = 1;
+  assert.equal(gunOn(one), 'cannon');
+  one.disarmed = true;
+  const told = [], at = one.flight.position.clone().add(new Vector3(250, 30, 0));
+  flyOn(sim, 8, () => ({ at, vel: new Vector3(), look: one.flight.position }), (events) => told.push(...events.filter((e) => e.type === 'wardenLamps')));
+  assert.ok(one.ai.up);
+  assert.equal(told.length, 0);
 });

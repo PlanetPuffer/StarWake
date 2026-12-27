@@ -2318,13 +2318,14 @@ export function createSim({
 
   /** Whether a warden keeps a site here (see warden.js), and it, low beside one with its plough toward where you come from; either way no gunboat comes, but where a great walker goes they come as they did. */
   function placeWarden() {
-    const guarded = [...sites, ...districts.map((d) => ({ x: d.x, z: d.z, clear: districtClear(d) }))];
+    const guarded = [...sites, ...districts.map((d) => ({ x: d.x, z: d.z, clear: districtClear(d) }))].filter((s) => Math.hypot(s.x, s.z) < plan.arena - WARDEN.leash / 2); // (a city's outer districts lie past the edge)
     if (!sim.objective || curve < WARDENS_FROM || !guarded.length || overCloud || sim.walker || bloomHeld(sector.territory)) return;
     sentried = true;
     if (!wardenRng.chance(WARDEN_ODDS)) return;
-    const site = wardenRng.pick(guarded), open = (p) => isClearSpawn(p, 0, WARDEN.low - 2) && !sim.clearings.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < c.r + WARDEN.room);
-    const at = postBy(site, startPoint, terrain, open, wardenRng);
-    if (!at) return; // no place by it fits
+    const open = (p) => isClearSpawn(p, 0, WARDEN.low - 2) && !sim.clearings.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < c.r + WARDEN.room);
+    let site = null, at = null;
+    while (!at && guarded.length) [site] = guarded.splice(wardenRng.int(0, guarded.length - 1), 1), at = postBy(site, startPoint, terrain, open, wardenRng); // the first where a place by it fits
+    if (!at) return;
     const e = addEnemy('warden', new Vector3(at.x, at.y, at.z), lookRotation(at, _v.copy(startPoint).setY(at.y), new Quaternion()), wardenRng.int(0, 0xffffffff), { draws: wardenRng });
     stationWarden(e, site, at, startPoint);
     e.flight.velocity.set(0, 0, 0);
@@ -11917,9 +11918,11 @@ export function createSim({
     emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone(), ...(o.salvo && { salvo: true }) });
     sim.ordnance.kill(o);
     const at = _v.clone(), factor = o.breachFactor, time = o.breachTime, chain = o.chain, keeper = keeperIn(e); // its own hit lands first, unboosted by its breach
-    if (chain) stripShield(bodyOf(e));
+    const stopped = e.role === 'warden' && ploughStops(e, o.vel); // a plough takes the breach and the stripping too
+    if (chain && !stopped) stripShield(bodyOf(e));
     hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source, 1, false, o.vel);
     if (o.owner !== 'player' && (!o.side || hostile(o.side, player.side))) pack.blast(at, DRONE.splash); // its own blast, small
+    if (stopped) return true;
     breachTarget(keeper ?? bodyOf(e), factor, time, at); // a segment's hit breaches its head, a closed part's what kept it so
     if (chain) chainBreach(keeper ?? bodyOf(e), chain);
     return true;
