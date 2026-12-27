@@ -691,7 +691,7 @@ export const FINALE_SCALE = 1.25;
  */
 export const CRESCENT_WAVE = 0.65;
 /** …and the wave a navy's cruiser leads (see cruiserwave.js), by its design. */
-export const CRUISER_WAVE = Object.freeze({ crescent: CRESCENT_WAVE, vigil: 0.75, bombard: 0.9 });
+export const CRUISER_WAVE = Object.freeze({ crescent: CRESCENT_WAVE, vigil: 0.8, bombard: 0.9 });
 /**
  * What each kill in a boss-less sector's final wave pays, as a share of its points: a normal wave's worth, so the ships
  * the final wave adds (FINALE_SCALE's extra) earn nothing more, and its lead pays as a plain ship (see world.js

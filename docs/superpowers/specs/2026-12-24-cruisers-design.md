@@ -561,7 +561,7 @@ There is no capital here to shell and there are no missiles of a fleet's to burn
 - **It is built for a fleet to shoot at**, so its parts have less hull in a wave (`TOUGH`: 0.8 of a battle's, 0.5), and pay less (`PAYS`: 600 in
   all, the Crescent's figure, whichever way it is broken). Its ships pay in full, as the Crescent's do: a last wave's lower share is for the
   ships that wave adds, and this one adds none. So the wave pays about what it did.
-- **What its wave is.** No elite lead; the Vigil's is 0.75 of the size a wave has, the Bombard's 0.9 (`run.js` CRUISER_WAVE).
+- **What its wave is.** No elite lead; the Vigil's is 0.8 of the size a wave has, the Bombard's 0.9 (`run.js` CRUISER_WAVE).
 - **Rulings on the way.** The Bombard first went round the middle of the sector: the pilots fought half the wave out of its guns' reach, and
   sitting far off paid. It now goes round its mark. Bow on, it hid its breech behind its own length: it lies side on. The Vigil leans its deck, or
   its keel, to its mark, or one plane round it met no gun.
