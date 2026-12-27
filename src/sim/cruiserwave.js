@@ -30,9 +30,12 @@ export const NAVY_FROM = 4;
 /**
  * The Bombard's great gun in a wave: a shot every `every` s (the first `first` s after it is here), for `harm` before the
  * sector's scale, down a lane `reach` long. It goes its way after its mark at `pace` till it is `off` from them, then round them, side on, its deck rolled to you (`lean`: a tangent; over one, right over for one under it), and from
- * `turns` s before its breech opens swings its gun after its mark at `swing` radians a second.
+ * `turns` s before its breech opens swings its gun after its mark at `swing` radians a second; over the last `brake` of them it slows
+ * to a stand, and lies so till the shot has gone, so that its lane starts at its muzzle and lies still.
  */
-export const SIEGE = Object.freeze({ every: 15, first: 13, harm: 60, off: 380, turns: 6, swing: 0.24, lean: 1.5, reach: 2200, pace: 28 });
+export const SIEGE = Object.freeze({ every: 15, first: 13, harm: 60, off: 380, turns: 6, swing: 0.24, lean: 1.5, reach: 2200, pace: 28, brake: 4 });
+/** The share of its pace Bombard `c`, leading a wave, may make, its next shot near: none from the moment its breech opens. */
+export const braking = (c) => (breechOf(c).alive && !c.unmarked ? Math.min(1, Math.max(0, (c.wait - GREAT_GUN.charge) / SIEGE.brake)) : 1);
 /** What a lamp's light leaves of a hit on the ship it covers, one of its wave within LAMP.reach. */
 export const COVER = Object.freeze({ takes: 0.7 });
 /** A free lamp's burn: one from the ship every `gap` s, a lamp's own every `every`, the first `first` s after it is here, down a line as lineshot.js has it. */
@@ -157,28 +160,31 @@ export function createWaveCruiser(world) {
     f.quaternion.rotateTowards(_q, CHASE.turn * dt);
   }
 
-  /** The Bombard: after its quarry, side on to them; its gun swung after its mark as a shot is near, but while its lane lies still. */
+  /** The Bombard: after its quarry, side on to them; near a shot it slows to a stand and its gun swings after its mark, but while its lane lies still. */
   function bear(c, dt) {
     const f = c.flight, v = c.volley, laid = v?.shells[0].state === 'laid';
-    if (laid && !v.swings) return; // on as it goes: its lane is laid from where it will be
-    follow(c, SIEGE, dt);
+    if (laid) f.velocity.set(0, 0, 0); // it stands to fire
+    else {
+      follow(c, SIEGE, dt);
+      f.velocity.clampLength(0, braking(c) * SIEGE.pace);
+    }
+    if (laid && !v.swings) return;
     if (!v?.swings && !(c.wait <= GREAT_GUN.charge + SIEGE.turns && breechOf(c).alive)) {
       _up.copy(quarry()).sub(f.position).normalize().multiplyScalar(SIEGE.lean).add(c.normal); // its deck, its guns and its breech, rolled to you
       f.quaternion.rotateTowards(_q.setFromRotationMatrix(_m.lookAt(_a.set(0, 0, 0), f.velocity, _up)), SIEGE.swing * dt);
       return;
     }
     const mark = v?.swings ? v.foe : null, to = mark ? _to.copy(mark.flight.position).addScaledVector(mark.flight.velocity, LANE_TIME + mark.flight.position.distanceTo(f.position) / 600) : _to.copy(quarry());
-    _from.set(0, c.plan.muzzle[1], 0).applyQuaternion(f.quaternion).add(f.position); // its barrel runs over its middle…
-    if (v?.swings) _from.addScaledVector(f.velocity, v.shells[0].at - v.t); // …from where it will be as it fires
+    _from.set(0, c.plan.muzzle[1], 0).applyQuaternion(f.quaternion).add(f.position); // its barrel runs over its middle
     _up.copy(upOf(f.quaternion, _up)).multiplyScalar(20).add(c.normal); // upright, by and by
     _q.setFromRotationMatrix(_m.lookAt(_from, to, _up));
     f.quaternion.rotateTowards(_q, SIEGE.swing * dt);
   }
 
-  /** The lane of `c`'s shot laid as its gun lies: from where its muzzle will be as it fires, to SIEGE.reach, or the first body or great hull in it. */
+  /** The lane of `c`'s shot laid as its gun lies: from its muzzle, to SIEGE.reach, or the first body or great hull in it. */
   function lay(c) {
-    const f = c.flight, v = c.volley, [s] = v.shells;
-    _a.fromArray(c.plan.muzzle).applyQuaternion(f.quaternion).add(f.position).addScaledVector(f.velocity, Math.max(0, s.at - v.t));
+    const f = c.flight, v = c.volley;
+    _a.fromArray(c.plan.muzzle).applyQuaternion(f.quaternion).add(f.position);
     _b.set(0, 0, -1).applyQuaternion(f.quaternion).multiplyScalar(SIEGE.reach).add(_a);
     let k = 1;
     for (const b of bodies) k = Math.min(k, segmentSphereHit(_a, _b, b.pos, b.radius) ?? 1);
@@ -203,7 +209,10 @@ export function createWaveCruiser(world) {
       c.wait -= dt;
       if (!c.volley && c.wait <= GREAT_GUN.charge + 1e-9) {
         const mark = markFor(c, sim, 'siege', { seen: world.sees(c), may: anywhere, squad: true });
-        if (mark) {
+        if (mark && c.unmarked) { // found again: it stops to fire, as for any shot
+          c.unmarked = false;
+          c.wait = GREAT_GUN.charge + SIEGE.brake;
+        } else if (mark) {
           holdMark(c, 'siege', sim.time);
           c.wait = GREAT_GUN.charge;
           c.whole = breech.dmg.hull;
@@ -212,7 +221,10 @@ export function createWaveCruiser(world) {
           c.hit = new Set();
           emit({ type: 'cruiserCharge', id: c.id, side: c.side, leads: true, first: !c.seen, ...(mark !== sim.player && { mate: mark.id }), pos: breech.flight.position.clone(), time: c.wait });
           if (mark === sim.player) c.seen = true;
-        } else c.wait = GREAT_GUN.charge;
+        } else {
+          c.wait = GREAT_GUN.charge;
+          c.unmarked = true; // nobody to fire at: it goes on after them
+        }
       }
     }
     const v = c.volley;

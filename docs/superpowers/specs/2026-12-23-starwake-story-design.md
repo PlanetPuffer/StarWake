@@ -439,7 +439,7 @@ and the gate key are its second half, below.
 - **An escort of one** (`sim/beacon.js`). The route is 2,100 long, a convoy's 2,800, since docking (4 s) and the reactor (30 s)
   come after it: about two minutes in all. It is in open space whoever holds the front, so its attackers are always rogues,
   and no wing comes with it *(Ruling: every pilot flies the same sector)*.
-- **The last attack** comes as the tender docks. As the beacon fires the rogues left jump away one by one, unpaid for, and 3 s
+- **The last attack** came as the tender docks (since made harder: "The first three missions made hard", below). As the beacon fires the rogues left jump away one by one, unpaid for, and 3 s
   after it the gate opens where it stood dead *(Ruling: the moment is not to be spent hunting stragglers)*.
 - **The card** takes the place of another on every odd sector from 3 while the chapter waits: an objective's first, so no
   draw is all objectives, then a plain sector's, a squadron's, a planet's, and a great battle's only where there is no other.
@@ -477,8 +477,8 @@ The plan is `docs/superpowers/plans/2026-12-26-story-chapter-two.md`.
 
 - **A defend of one great ship** (`sim/wound.js`), in open space for every side and none, with no wing *(Ruling: every pilot
   flies the same sector, as in chapter 1)*. The wound's 150 s are the mission's clock; the attackers are rogues in a defend's
-  own attacks, and the Reaver is in the last. The hull stands where a station would, solid, with no guns of its own.
-- **How hard**: the hull is HULL_TOUGH times a station, set by `tests/tools/escorts.mjs wound`, which flies it beside a defend.
+  own attacks, and the Reaver was in the last (since made harder, below). The hull stands where a station would, solid, with no guns of its own.
+- **How hard**: the hull is HULL_TOUGH times a station, first set by `tests/tools/escorts.mjs wound`, which flies it beside a defend.
 - **Its drones mend you too**: 1.2% of the hull a second for you and the wingmen you call, once 4 s have gone by unhit, within 90
   of it *(Ruling: a reason to stay near, never enough to sit in while shot at)*.
 - **The end**: as the last plates close, light runs out along every seam, the rogues left jump away unpaid for, and the gate
@@ -603,3 +603,38 @@ its chord `setChord` (`audio.js`), its lines `src/sim/voices/starwake.js`. The f
 - **A missile is lost only where it meets the light.** One that crosses it right behind you flies on straight and may still hit; turn,
   so that it crosses further back.
 - **What its moving parts allocate** (2.3 KB a frame) is the code all kit ships share, every part's `move`: in `docs/backlog.md`.
+
+### The first three missions made hard (branch `story-hard`)
+The owner, 27 December: "For the story missions We can make it hard. This is the story mode and it shouldn't be a simple match." The plan, with the targets set
+from that, is `docs/superpowers/plans/2026-12-27-story-hard.md`. The standoff's part is in its own design, "Step 4". No new looks.
+
+- **What was wrong**: the first beacon was won by doing nothing in 9 fights of 20, and the standoff by an average pilot in 18.
+- **Written, not drawn** (`sim/storystrikes.js`): each strike is written out, from more than one side. Of each group some **hunt you**, three at once at
+  most, and the rest are sent at what you guard and stay on it. One you hit turns on you for 4 s in every 8 at most. Cloaked, you are let go.
+  Some groups grow a little by sector, for six sectors.
+- **The first beacon**: five strikes. The second is from both sides; the third is the turn, a frigate across the road and strafers, one an elite, and rammers
+  after you; the fourth comes as the tender docks, the fifth from the other side as the lights climb. **The reactor stops** while the tender has been
+  hit in the last 1.2 s *(Ruling: you are not to sit out the last 30 s)*. A side with a world or star in it is swapped for a clear one, for with
+  the tender standing still those strikes never came, in one fight of five.
+- **The living hull**: five strikes, the **Reaver at 68 s** with more from the other side, two frigates at 98 s and two gunboats after you at 120 s.
+  At two thirds and at one third of the hull's health the rogues **cut the wound open again**, 12 s of the drones' work each, so a hull badly guarded has to
+  be held for up to 24 s longer.
+- **What losing costs** is as before: nothing off your pay, and the card comes again two sectors on. Being shot down ends the run, as anywhere.
+
+| Wins of 20, alone (average / good / weak) | before | now | asked | doing nothing, before / now |
+|---|---|---|---|---|
+| First beacon, sectors 3, 5, 9 | 12.0 / 15.7 / 8.0 | **14.7 / 19.8 / 6.2** | 12-14 / 17 up / 4-7 | 9.0 / 0 |
+| Living hull, sectors 4, 6, 10 | 11.0 / 16.3 / 1.7 | **12.7 / 19.3 / 6.2** | 10-12 / 16 up / 3-6 | 0.7 / 0 |
+| Standoff, sectors 5, 7, 11 | 17.7 / 18.2 / 8.7 | **11.1 / 17.8 / 0.9** | 8-10 / 15 up / 2-4 | 0 / 0 |
+| Standoff with three mates | not flown like this | **10.0 / 15.0 / 3.8** | no easier than alone by over 3 | - / 0 |
+
+Wayfarer with pulse blasters, `storyfight`. Now: 120 fights a figure (seeds 501-540), the standoff's 240 (401-440 too), none of them used to set the numbers. Before:
+60 fights a figure (seeds 1-20), the standoff's 120. A figure of 120 fights is good to about 1 in 20.
+
+**Where it misses what was asked**: the average pilot wins about 1 in 20 more than asked in all three, and a weak one 1 of 20 in the standoff, not 2 to 4. There a
+weak pilot holds out hardly longer than one who does nothing (both lose at about 2:10 to 2:20), so what lets him win lets idling win: four sets of strikes and tempers from 2,100 to 2,350 showed it.
+**The first two are not harder for an average pilot by wins alone**: before, he already lost 8 or 9 of 20. What changed is why: the first beacon was won
+by doing nothing in 9 of 20, and a good pilot lost 4 of 20 whatever he did. Now flying well wins and nothing else does.
+
+**Any ship, any gun**, a good pilot, of 20: every ship wins 19 or 20 in the first beacon and 18 to 20 in the living hull, every main gun 18 to 20 in both. In the standoff the ships win 15
+to 19 (Mattock and Ironclad 15) and the guns 17 to 19. An average pilot wins least in the Mattock (8, 5 and 3 of 20) and the Ironclad (9, 6 and 5).

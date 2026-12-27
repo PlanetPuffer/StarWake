@@ -136,7 +136,7 @@ test('mid-run the tab counts the run so far with the banked record, which it is 
 test('the page rail: a button per page, grouped by who they are to you, the one shown pressed, each controlling the page and saying how much of it is met', () => {
   const { root, pageTab, page } = openDock();
   const tabs = root.querySelectorAll('.enc-page-tab');
-  assert.deepEqual(tabs.map((b) => b.dataset.page), ['compact', 'hegemony', 'rogue', 'bloom', 'compact-pilots', 'hegemony-pilots', 'satellites', 'ground', 'bosses', 'capital-ships', 'cruisers']);
+  assert.deepEqual(tabs.map((b) => b.dataset.page), ['compact', 'hegemony', 'rogue', 'bloom', 'compact-pilots', 'hegemony-pilots', 'satellites', 'ground', 'guards', 'bosses', 'capital-ships', 'cruisers']);
   assert.deepEqual(root.querySelectorAll('.enc-group').map((h) => h.textContent), ['You fight', 'Pilots', 'Big game'], 'unaligned: no side of yours');
   assert.ok(tabs.every((b) => b.tagName === 'BUTTON' && b.getAttribute('aria-controls') === root.querySelector('.enc-page').id));
   assert.equal(root.querySelector('.enc-rail').getAttribute('aria-label'), 'Encounter pages');
@@ -872,7 +872,7 @@ test('the Capital tab names the ship and its four parts; the chosen one says wha
   all('.cap-part')[1].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-pressed')), ['false', 'true', 'false', 'false']);
   assert.equal(told().textContent, 'DefencesTwo shield plates stand out beside it and stop enemy fire until they break.Improve 5,000');
-  assert.equal(all('.cap-buy').length, 2, 'and the one only it has');
+  assert.equal(all('.cap-buy').length, 3, 'and the two only it has');
   all('.cap-part')[3].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-describedby')), [null, null, null, told().querySelector('p').id], 'its line is not read out with it');
 });
@@ -898,7 +898,7 @@ test('a broken part is fixed for its price from the line under the ship, and kee
 test('Fix all fixes everything at once', () => {
   const { q, all, states, credits } = openCapital({ side: 'hegemony', broken: ['engines', 'decks'] });
   q('.cap-buy.all').click();
-  assert.deepEqual([credits(), all('.cap-buy').length, q('.cap-buy').textContent], [3400, 2, 'Improve 5,000']);
+  assert.deepEqual([credits(), all('.cap-buy').length, q('.cap-buy').textContent], [3400, 3, 'Improve 5,000']);
   assert.ok(states().every((s) => s.endsWith('Whole')));
 });
 
@@ -933,8 +933,8 @@ test('the upgrades only this ship has: a row of their own, each with its words a
   q('.cap-up.shelter').querySelector('.cap-buy').click();
   assert.deepEqual([credits(), fixed], [5000, ['refused']], 'short of it');
   const bastion = openCapital({ side: 'hegemony' });
-  assert.equal(bastion.q('.cap-own').querySelector('h4').textContent, 'Only the Bastion has this');
-  assert.equal(bastion.all('.cap-up').length, 1);
+  assert.equal(bastion.q('.cap-own').querySelector('h4').textContent, 'Only the Bastion has these');
+  assert.deepEqual(bastion.all('.cap-up').map((b) => b.textContent), ['FoundryEach landing gives you one free item you have room for, 90 seconds apart, three a sector.Buy 10,000', 'Bolt-on armourYou leave its bay in plates that take the first hits.Buy 10,000']);
   const ark = openCapital({ side: 'bloom', credits: 10000 });
   assert.equal(ark.q('.cap-own').querySelector('h4').textContent, 'Only the Hive-ark has these');
   ark.q('.cap-up.veil').querySelector('.cap-buy').click();
@@ -966,9 +966,9 @@ const openLog = (points, voyage, more = {}) => {
 
 test('the Log says a chapter not reached by its rank alone, and one reached by what you have found', () => {
   const none = openLog(10, { heard: 0, done: 0 });
-  assert.deepEqual([none.rail(), none.shown()], [['Rank 2', 'Rank 4', 'Rank 6'], '']);
+  assert.deepEqual([none.rail(), none.shown()], [['Rank 2', 'Rank 4', 'Rank 6', 'Rank 8'], '']);
   const some = openLog(30, { heard: 2, done: 0 });
-  assert.deepEqual(some.rail(), ['The long road2/4', 'Rank 4', 'Rank 6']);
+  assert.deepEqual(some.rail(), ['The long road2/4', 'Rank 4', 'Rank 6', 'Rank 8']);
   assert.deepEqual(some.heads(), ['Year 1 \u00b7 The captain', 'Year 9 \u00b7 The captain']);
   assert.match(some.shown(), /An amber light on a dead satellite is a recording/);
   assert.doesNotMatch(some.shown(), /We all came here on one ship/);

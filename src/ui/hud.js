@@ -335,7 +335,7 @@ export function rosterRows(sim) {
     kit: kitLine(s), chips: kitChips(s), tag: s.mate ? s.mate.tier.toUpperCase() : s.kit ? 'ELITE' : null, // the mate's record: a fused mate has no pilot
     taken: Boolean(s.taken), lost: Boolean(s.fusion), name: mateName(s),
   });
-  const rows = sim.wing.filter((w) => w.alive && !w.ofBase).map((w) => row(w, w.callsign, w.beacon ? left : aidWord(w, sim) ?? (goingIn(w, sim) ? GOING_IN : null)));
+  const rows = sim.wing.filter((w) => w.alive && !w.ofBase && !w.guard).map((w) => row(w, w.callsign, w.beacon ? left : aidWord(w, sim) ?? (goingIn(w, sim) ? GOING_IN : null)));
   for (const f of sim.freighters) {
     if (!f.alive) continue;
     if (f.shuttle) rows.push(row(f, SHUTTLE_NAME, SHUTTLE_SAYS[f.shuttle.state]));
@@ -660,7 +660,7 @@ export function aceName(ace, sim) {
 }
 
 /** Why a thing cannot be hurt, or what to know of one that can, in a few words (see targeting.js). */
-const WHY_WORDS = Object.freeze({ shield: 'SHIELDED', door: 'DOOR SHUT', shut: 'SHUT', jammed: 'JAMMED', domed: 'DOMED', sealed: 'SEALED', far: 'TOO FAR',
+const WHY_WORDS = Object.freeze({ shield: 'SHIELDED', door: 'DOOR SHUT', shut: 'SHUT', jammed: 'JAMMED', domed: 'DOMED', sealed: 'SEALED', under: 'UNDER WATER', far: 'TOO FAR',
   own: 'BEHIND THE HULL', hull: 'BEHIND THE HULL', cover: 'BEHIND COVER' });
 
 /** What to break to open a fleet battle's shut part (the fleet war design §2). */
@@ -820,7 +820,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
     }
     case 'escort': {
       const m = sim.mission;
-      if (m.kind === 'beacon') return m.won ? 'THE BEACON IS LIT' : m.done ? 'TENDER LOST · CLEAR THE ROGUES' : m.docked ? `GUARD THE TENDER · REACTOR ${Math.round(100 * litShare(m))}%` : `GUARD THE TENDER · ${Math.round(100 * m.progress)}% OF THE WAY`;
+      if (m.kind === 'beacon') return m.won ? 'THE BEACON IS LIT' : m.done ? 'TENDER LOST · CLEAR THE ROGUES' : m.docked ? `GUARD THE TENDER · REACTOR ${m.stalled ? 'STOPPED AT ' : ''}${Math.round(100 * litShare(m))}%` : `GUARD THE TENDER · ${Math.round(100 * m.progress)}% OF THE WAY`;
       if (!m.done) return `ESCORT · ${m.saved}/${m.total} THROUGH · ${Math.round(100 * m.progress)}%`;
       return `${m.won ? `CONVOY THROUGH ${m.saved}/${m.total}` : 'CONVOY LOST'} · CLEAR THE ATTACKERS`;
     }
@@ -838,6 +838,10 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
     case 'standoff': {
       const m = sim.mission;
       return m.won ? 'THEY STAND DOWN' : m.done ? 'THE PEACE IS LOST · GET CLEAR' : `STANDOFF · ${clock(m.left)} · KEEP THE ROGUES OFF`;
+    }
+    case 'lastwatch': {
+      const m = sim.mission;
+      return m.fired !== null ? 'THE BEACON IS LIT' : m.freed ? 'HE HAS COME IN' : m.done ? 'HE HOLDS HIS FIRE' : (sim.enemies.some((e) => e.guarding?.open > 0.5) ? 'HE HOLDS THE POST · FLY ROUND HIM' : 'BEAT THE OLD GUARD');
     }
     case 'gate': return sim.gate?.breakOff ? 'LEAVE BY THE BREAK OFF HOLE' : sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
     case 'descend': return `DESCEND · ${homeGround(sim.territory, sim.ship.side) ? 'DEFEND THE NESTS' : groundGoal(biomeBelow(sim))}`;
@@ -1070,6 +1074,7 @@ export function bossBar(sim) {
   if (!b?.alive && walker?.mode === 'fight') { // a great walker, while it is on you: what is left to get through, marked where its core opens
     return { name: walker.plan.name.toUpperCase(), hull: walker.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [walker.opensAt], fuse: null };
   }
+  if (!b?.alive && sim.diver?.mode === 'fight') return { name: sim.diver.plan.name.toUpperCase(), hull: sim.diver.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [], fuse: null };
   if (!b?.alive) return null;
   const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;
   return {
@@ -2228,7 +2233,8 @@ export function createHud(root) {
         mark.style.display = seen ? '' : 'none';
         arrow.style.display = !seen && at.distanceTo(me.position) < ALLY_ARROW_RANGE ? '' : 'none';
         if (seen) {
-          const top = s.y - 6 - bracketSize(at.distanceTo(camera.position)) / 2, far = at.distanceTo(me.position);
+          const away = at.distanceTo(camera.position), hull = (w.radius * height) / (2 * Math.tan((camera.fov * Math.PI) / 360) * away); // over the ship as it is seen, however near
+          const top = s.y - 6 - Math.max(bracketSize(away) / 2, hull), far = at.distanceTo(me.position);
           setAttr(mark, 'transform', `translate(${s.x},${top})`);
           const said = wingLabel(w, far, sim.aid?.guard?.w === w);
           setText(label, said.taken ? `${said.callsign} TAKEN` : said.lost ? `${said.callsign} LOST` : said.callsign);

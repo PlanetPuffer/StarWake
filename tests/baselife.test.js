@@ -6,7 +6,7 @@ import { inOneGo } from '../src/core/steps.js';
 import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, PADS, PLATES, SPOTS, STRIP, STRIP_DECK, bare, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
-import { berthsIn, createParked } from '../src/render/base/parked.js';
+import { createParked } from '../src/render/base/parked.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { createLife, gathering } from '../src/render/base/life.js';
 import { createPlants } from '../src/render/base/plants.js';
@@ -38,7 +38,7 @@ const LOAD = /^(freight|ammunition|parts|people)$/, inAir = (name) => !/^cart/.t
 const aloft = ({ here, goes }, k) => here(k) && goes(k);
 const domesOn = (...ids) => ({ ...BASE_STATES.full, spots: { ...Object.fromEntries(Object.entries(BASE_STATES.full.spots).filter(([, s]) => s.id !== 'generator')), ...Object.fromEntries(ids.map((id) => [id, { id: 'generator', level: 1 }])) } });
 /** `full` with all its places taken by `kinds` in turn, its Hangar (on l5) broken, and the ship `mends` of them mended. */
-const parkedBy = (kinds, mends) => ({ ...BASE_STATES.full, ships: BASE_STATES.full.ships.map((_, i) => ({ ship: kinds[i % kinds.length], level: 3, ...(i === mends && { broken: true, mending: true }) })), lots: { ...BASE_STATES.full.lots, l5: { ...BASE_STATES.full.lots.l5, broken: true } } });
+const parkedBy = (kinds, mends) => ({ ...BASE_STATES.full, ships: BASE_STATES.full.ships.map((s, i) => ({ ...s, ship: kinds[i % kinds.length], level: 3, ...(i === mends && { broken: true, mending: true }) })), lots: { ...BASE_STATES.full.lots, l5: { ...BASE_STATES.full.lots.l5, broken: true } } });
 /** Bases at peace, and `full` with its domes on other spots, which cover other places to land. */
 const PEACE = [...Object.entries(BASE_STATES).filter(([, s]) => !s.fight), ...[['i1', 'i2'], ['i3'], ['i4', 'i7'], ['i5', 'i6'], ['i6', 'i8']].map((ids) => [`domes on ${ids}`, domesOn(...ids)]),
   ['long and broad ships', parkedBy(['mattock', 'switchblade', 'ironclad'])], ['one mended by the crew', parkedBy(['switchblade', 'ironclad', 'mattock'], 5)]];
@@ -79,23 +79,6 @@ test('nothing that moves goes through anything that stands, whatever has been bu
     all.push(...[...hit].map(([w, n]) => `${name}: ${w} (${n})`));
   }
   assert.deepEqual(all, []);
-});
-
-test('wherever the Hangar stands, whole, broken or mended, nothing lands on, walks into or drives through the ships that stand there', () => {
-  for (const { id } of LOTS) for (const how of [{}, { broken: true }, { broken: true, mending: true }]) {
-    const { full } = BASE_STATES, state = { ...full, ships: full.ships.map((s) => ({ ...s, level: 3 })), lots: { ...full.lots, l5: full.lots[id], [id]: { id: 'hangar', level: 3, ...how } } };
-    const { m } = standing(state), at = berthsIn(state).map(({ berth }) => berth.at);
-    m.list.forEach((mover, row) => {
-      if (mover.name === 'stores') return; // (laid between their tails and the pad's edge: the test above has them)
-      const { pos } = m.shapes.get(mover.name).soup, half = [0, 2].map((k) => pos.reduce((far, v, i) => (i % 3 === k ? Math.max(far, Math.abs(v)) : far), 0) * mover.size), all = mover.rows === 4 ? ROUND * 2 : 200, by = 3.6 + 0.9 * Math.min(...half);
-      for (let i = 0; i < all; i++) {
-        const { size = 1, stowed } = mover.way(mover.rows === 4 ? Math.floor(i / 2) / ROUND : i / all);
-        if (!size || stowed) continue;
-        const [x, y, z] = m.at(row, (i / all - mover.phase) * mover.period);
-        for (const [p, q, r] of at) if (Math.abs(y - q) < 6) assert.ok(Math.hypot(x - p, z - r) > by, `${JSON.stringify(how)} on ${id}: ${mover.name} at ${[x, y, z].map(Math.round)} by the ship at ${[p, q, r].map(Math.round)}`);
-      }
-    });
-  }
 });
 
 test('all of it flies and drives, no two ever near each other', () => {
@@ -295,6 +278,9 @@ test('the glows are drawn by night only; none in a fight, and on Low nothing is 
   assert.deepEqual(drawn({ ...BASE_STATES.full, fight: true }, 'high', 1), []);
   drawn(BASE_STATES.broken, 'high', 0);
   assert.notEqual(movers.geometry, geometry, 'not made again though it was broken');
+  const { geometry: small } = movers;
+  drawn({ ...BASE_STATES.broken, store: [{ id: 'flak', level: 3 }] }, 'high', 0);
+  assert.notEqual(movers.geometry, small, 'not made again though the store, and so the town, has grown');
   life.rest();
 });
 

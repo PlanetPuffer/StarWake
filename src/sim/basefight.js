@@ -5,7 +5,7 @@
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
-import { BEACON_SHIPS, breakAt, fall, levelLeft, thingAt } from './base.js';
+import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty, thingAt } from './base.js';
 import { breaks, drawBroken, drops, forceAt, guardOf } from './baseattack.js';
 import { BASE_FIRE, SPOTTED_FIRE, createBaseGuns } from './baseguns.js';
 import { SHIP_ON_FORCE, createBaseShips } from './baseships.js';
@@ -249,13 +249,13 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
      * under half its hull, and otherwise what is left of them breaks what it would alone (see baseattack.js), never more than the whole attack would have.
      */
     settle() {
-      const now = broken.reduce(breakAt, base);
-      if (over === 'fell' || (over === null && towerShare() < 0.5)) return { by, fell: true, broken: broken.length, base: fall(now, by) };
+      const now = broken.reduce(breakAt, base), duty = onDuty(base); // (the reserve steps up for the next attack, not in this one)
+      if (over === 'fell' || (over === null && towerShare() < 0.5)) return { by, fell: true, broken: broken.length, base: fall(now, by, duty) };
       if (over === 'won' || quiet) return { by, fell: false, broken: broken.length, base: now };
       let left = waves.slice(wave).reduce((n, k) => n + k, 0);
       for (const k of landings) if (k.ship.alive && !k.out) left++;
-      const alone = Math.min(breaks((force * (left + load() / SQUAD)) / drops(sector), guardOf(now)), breaks(force, guardOf(base)));
-      const more = drawBroken(now, alone, createRng(seed).fork('base left'));
+      const alone = Math.min(breaks((force * (left + load() / SQUAD)) / drops(sector), guardOf(now, duty)), breaks(force, guardOf(base)));
+      const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty);
       return { by, fell: false, broken: broken.length + more.length, base: more.reduce(breakAt, now) };
     },
     step(dt) {

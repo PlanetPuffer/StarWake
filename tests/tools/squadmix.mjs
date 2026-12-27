@@ -21,6 +21,9 @@ import { CAPITALS } from '../../src/sim/capitalraid.js';
 import { OBJECTIVES, OBJECTIVE_FROM } from '../../src/sim/objectives.js';
 import { SOLO, SQUADRON_WING } from '../../src/sim/sectormix.js';
 import { MATE_LEVEL } from '../../src/sim/squadron.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const [side, capArg, kindsArg] = process.argv.slice(2);
 const capital = capArg === '1';

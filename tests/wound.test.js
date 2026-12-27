@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { PAIRS, pairShut } from '../src/gen/hullplan.js';
 import { applyDamage } from '../src/sim/damage.js';
-import { DEFEND_TIME, planDefend } from '../src/sim/defend.js';
+import { DEFEND_TIME } from '../src/sim/defend.js';
 import { OBJECTIVES, isObjective, objectiveCard } from '../src/sim/objectives.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../src/sim/run.js';
@@ -44,11 +44,9 @@ function fly(sim, until, { seconds = 200, clear = true } = {}) {
   return events;
 }
 
-test('its plan is a defend\'s, the Reaver with the last attack, and no draw of the mix ever deals it', () => {
-  const held = { territory: fillTerritory('open', null), mix: WOUND_MIX }, plan = planWound(createRng(4).fork('station'), 6, held), plain = planDefend(createRng(4).fork('station'), 6, held);
-  assert.deepEqual(plan.attacks.slice(0, -1), plain.attacks.slice(0, -1));
-  assert.deepEqual(plan.attacks.at(-1).groups.slice(0, -1), plain.attacks.at(-1).groups);
-  assert.equal(plan.attacks.at(-1).groups.at(-1).role, 'reaver');
+test('the Reaver comes in the middle of it, with more to come after, and no draw of the mix ever deals the sector', () => {
+  const { attacks } = planWound(createRng(4).fork('station'), 6), reaver = attacks.findIndex((a) => a.groups.some((g) => g.role === 'reaver'));
+  assert.ok(reaver > 0 && reaver < attacks.length - 1, `attack ${reaver} of ${attacks.length}`);
   assert.ok(isObjective(WOUND_MIX));
   assert.ok(!SPECIAL_KINDS.some(([id]) => id === 'wound'));
   assert.equal(OBJECTIVES.wound.share, 0);

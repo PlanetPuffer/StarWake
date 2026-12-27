@@ -57,6 +57,7 @@ import { keyText, mergeBindings, pressAction, setBindings } from './input/bindin
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createDayClock } from './core/dayclock.js';
+import { CRAFT_KINDS } from './sim/citytraffic.js';
 import { FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, worthSaving, writeAll } from './platform/savefmt.js';
@@ -70,6 +71,7 @@ import { createHearing } from './audio/hearing.js';
 import { createGroaning, windOn } from './audio/ambient.js';
 import { createGhostEar } from './audio/ghostear.js';
 import { createWalkerEar } from './audio/walkerear.js';
+import { createDiverEar } from './audio/diverear.js';
 import { createDevilfishEar } from './audio/devilfishear.js';
 import { createOrganEar } from './audio/organear.js';
 import { createStormEar } from './audio/stormear.js';
@@ -85,7 +87,7 @@ import { alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
-import { BEACON_MIX, STANDOFF_MIX, WOUND_MIX } from './sim/storycard.js';
+import { BEACON_MIX, STANDOFF_MIX, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -149,7 +151,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -484,7 +486,8 @@ function route(ev, cleared, arrivals) {
     case 'arc': audio.arcLeap(heard(ev.from)); break;
     case 'ricochet': audio.ricochet(heard(ev.pos)); break;
     case 'hit':
-      if (ev.targetId === sim.player.id) audio.hitYou(ev.shield);
+      if (ev.targetId === sim.player.id && ev.plate) audio.plateHit();
+      else if (ev.targetId === sim.player.id) audio.hitYou(ev.shield);
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
@@ -503,6 +506,7 @@ function route(ev, cleared, arrivals) {
     case 'wardenLamps': audio.wardenLamps(ev.delay, heard(ev.pos)); break; // its lamps lit, its burst due
     case 'strikeMark': audio.tell(ev.delay, { level: 0.6 }); break; // your own mortars' mark
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
+    case 'traffic': if (ev.what !== 'hit') audio.explosion(CRAFT_KINDS[ev.kind].halves ? 3 : 1, heard(ev.pos)); break; // a craft over a city: it breaks, it lands
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
     case 'boostRefill': hud.boostRefill(); break;
     case 'closeCall': if (ev.back > 0) hud.boostRefill(); audio.closeCall({ level: 1, near: 1, side: ev.side }); break;
@@ -520,6 +524,7 @@ function route(ev, cleared, arrivals) {
       passage = null;
       after(SUMMARY_DELAY, finishRun);
       break;
+    case 'plateOff': audio.plateOff(); break;
     case 'pieceOff': audio.explosion(PIECE_BLAST, heard(ev.pos)); audio.hit('armoured', 'strong', heard(ev.pos)); break; // an engine or a gun shot off a ship
     case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break; // a wreck torn apart
     case 'spawn': case 'warpIn': case 'capitalIn': case 'cruiserIn': case 'bossFuse': { // ships coming in: all at once are heard as one
@@ -532,7 +537,9 @@ function route(ev, cleared, arrivals) {
     case 'beaconLit': audio.departure('capital', heard(ev.pos, FULL)); break; // as deep as a capital's leaving, until it has a sound of its own
     case 'standoffWarn': if (ev.share >= 0.75) audio.stand(ev.side); break; // close to firing: its navy's alarm
     case 'standoffLost': audio.lost(); audio.tell(LANE_TIME, { level: 1 }); break; // the peace is gone, and two seconds till the shells
-    case 'standoffWon': audio.mend(); break;
+    case 'standoffWon': case 'guardFree': audio.mend(); break;
+    case 'thornWind': audio.thornsLit(heard(ev.pos, TELL)); break; // the living hull on him lights to throw its thorns
+    case 'holdPost': audio.bowDraw(heard(ev.pos, FULL)); break; // his blades open to a star
     case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
@@ -692,9 +699,11 @@ function route(ev, cleared, arrivals) {
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
-    case 'organ': hearOrgan.told(ev, sim); break; // an Organ's: audio/organear.js
+    case 'organ': // an Organ's: audio/organear.js
+    case 'worksGuard': hearOrgan.told(ev, sim); break; // and the same guards' over a gas giant
     case 'ray': hearRay.told(ev); break; // a Devilfish's: audio/devilfishear.js
     case 'walker': hearWalker.told(ev); break; // a great walker's: audio/walkerear.js
+    case 'diver': hearDiver.told(ev); break; // an ocean's diving warship's: audio/diverear.js
     case 'ghost': hearGhost.told(ev); break; // a Ghost's: audio/ghostear.js
     case 'swarm': hearSwarm.told(ev); break; // the Swarm's: audio/swarmear.js
     case 'klaxon': audio.doorsOpen(heard(ev.pos)); break; // from the side that opens
@@ -801,6 +810,7 @@ function frame(dt, alpha, interval = null) {
   hearOrgan.listen(sim);
   hearGhost.listen(sim);
   hearWalker.listen(sim);
+  hearDiver.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
@@ -1608,14 +1618,15 @@ function debugGasGiant() {
   buildSector({ biome: GAS });
 }
 
-/** Debug: this sector's surface with a great walker on it, whatever its lot; with one there already, the next shape. A ground that has no beat for it gives way to a desert, then to ice. */
+/** Debug: this sector's surface with a mini-boss on it, whatever its lot: on an ocean the diving warship, else a great walker; with one there already, the next. A ground that has no beat for it gives way to a desert, then to ice. */
 function debugWalker() {
   if (!sim.player.alive) return;
-  const ids = Object.keys(WALKERS), walker = ids[(ids.indexOf(sim.walker?.id) + 1) % ids.length], here = behind().terrain?.plan.biome ?? 'rocky';
+  const ids = [...Object.keys(WALKERS), 'diver'], here = behind().terrain?.plan.biome ?? 'rocky';
+  const walker = sim.diver ? ids[0] : sim.walker ? ids[ids.indexOf(sim.walker.id) + 1] : here === 'ocean' ? 'diver' : ids[0];
   run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
-  for (const biome of [here, 'desert', 'ice']) {
+  for (const biome of walker === 'diver' ? ['ocean'] : [here, 'desert', 'ice']) {
     buildSector({ biome, walker });
-    if (sim.walker) return;
+    if (sim.walker ?? sim.diver) return;
   }
 }
 
@@ -1705,7 +1716,8 @@ function debugCapitalRaid() {
 function debugObjective() {
   if (!sim.player.alive) return;
   const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side), all = SIDE_IDS.includes(run.side);
-  const next = kind === 'standoff' ? null
+  const next = kind === 'lastwatch' ? null
+    : kind === 'standoff' ? { mix: WATCH_MIX, territory: fillTerritory('open', run.side), says: 'THE LAST WATCH' }
     : kind === 'wound' ? { mix: STANDOFF_MIX, territory: fillTerritory('open', run.side), says: 'THE STANDOFF' }
     : kind === 'beacon' ? { mix: WOUND_MIX, territory: fillTerritory('open', run.side), says: 'THE LIVING HULL' }
     : kind === 'intercept' || !all ? { mix: BEACON_MIX, territory: fillTerritory('open', run.side), says: 'THE FIRST BEACON' }

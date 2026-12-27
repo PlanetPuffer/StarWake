@@ -131,7 +131,7 @@ export const QUIET = Object.freeze({
   groupAway: "a fleet's bays send ships all battle long: only your wing's are heard", fighterRetreat: "one of a fleet's, all battle long",
   arrived: 'its jump in is heard (warpIn)', capitalArrived: 'its jump in is heard (capitalIn)', bossArrive: 'its jump in is heard (warpIn), its tune before (bossWarning)',
   eliteArrive: 'its jump in is heard (warpIn)', aceArrive: 'its jump in is heard (warpIn)', pilotArrive: 'its jump in is heard (warpIn)',
-  reaverArrive: 'its jump in is heard (warpIn)', standoffStrike: 'their jumps in are heard (warpIn)', rogueRaid: 'their jumps in are heard (warpIn)', courierArrive: 'its jump in is heard (warpIn)', convoyArrive: 'its jump in is heard (warpIn)', tenderArrive: 'its jump in is heard (warpIn)', tenderDocked: SHOWN, crewMend: SHOWN, droneMend: 'seen, and spoken of on the radio',
+  reaverArrive: 'its jump in is heard (warpIn)', standoffStrike: 'their jumps in are heard (warpIn)', guardBeaten: 'he falls silent, and the voices say it', rogueRaid: 'their jumps in are heard (warpIn)', courierArrive: 'its jump in is heard (warpIn)', convoyArrive: 'its jump in is heard (warpIn)', tenderArrive: 'its jump in is heard (warpIn)', tenderDocked: SHOWN, crewMend: SHOWN, droneMend: 'seen, and spoken of on the radio',
   refit: "a refit is heard as you pick it (fit), a change of ship as you make it (shipBought); another ship's is its fusing", orderAway: 'the order was heard as you gave it, and the HUD says it', podAboard: SPOKEN,
   fighterDocked: "one of the fleet's, all battle long: only your wing's docking is heard", fightersLost: 'the bay they were in is heard blowing up; the HUD says how many', repairLost: SHOWN, repairStopped: SHOWN,
   landing: NONE, landed: NONE, launch: NONE, bayClear: SHOWN, orderRefunded: SHOWN, reservesOut: FILL, extraWave: FILL, enemyAnswers: SPOKEN, rivalHeals: SPOKEN,
@@ -148,5 +148,5 @@ export const QUIET = Object.freeze({
   gust: 'the wind is heard rising with it', spout: 'the hurt it does is heard as a hit',
   structureDown: 'its explosion is heard', beachhead: HEARD, lowFlight: NONE, descent: SHOWN,
   droneDown: "one of your pack, which builds it again; the HUD's count says it", wakeStop: 'its husk blowing up is heard',
-  stationWarn: SPOKEN, stationHeld: SPOKEN, towerWarn: SPOKEN, towerLeft: SPOKEN, gunsLay: SPOKEN, stalkerBail: SPOKEN, baseShips: SPOKEN, baseBroken: 'its explosion is heard', baseFell: 'the run-over screen comes with its own sound',
+  stationWarn: SPOKEN, beaconStall: SPOKEN, woundTorn: SPOKEN, stationHeld: SPOKEN, towerWarn: SPOKEN, towerLeft: SPOKEN, gunsLay: SPOKEN, stalkerBail: SPOKEN, baseShips: SPOKEN, baseBroken: 'its explosion is heard', baseFell: 'the run-over screen comes with its own sound',
 });

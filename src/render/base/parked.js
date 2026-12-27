@@ -1,4 +1,4 @@
-// The base's own ships as they stand at home: every one bought, as its own kind and level, at its berth (gen/baseberths.js),
+// The base's own ships as they stand at home: those on duty and the broken, each as its own kind and level, at its berth (gen/baseberths.js),
 // and what is broken burnt. Each is the kit ship it flies as, at rest, so nothing changes as it sets out; all that are whole
 // are one draw, all that are burnt another, and one that is up is left out of it by its triangles.
 import * as THREE from 'three';
@@ -16,9 +16,9 @@ const BURNT_PAINT = Object.freeze({ ...BASE_SHIP_PAINT, body: 0x4a4340, patch: 0
 const LIES = Object.freeze({ roll: 0.2, pitch: -0.07, sinks: 0.55, scorched: 1 });
 const KEEPS = ['position', 'normal', 'uv', 'slot', 'edge', 'lit'];
 
-/** `ship` of `level` at place `i` of the list as triangles standing about the origin at its size in the world, `{ position, normal, uv, slot, edge, lit }`. */
-function standing(ship, level, i) {
-  const { look, loadout } = drawnAs(i, level), plan = planShip(createRng(look).fork('ship'), ship, null, loadout), built = get(specOf(plan), false);
+/** `ship` of `level`, its own number `look`, as triangles standing about the origin at its size in the world, `{ position, normal, uv, slot, edge, lit }`. */
+function standing(ship, level, number) {
+  const { look, loadout } = drawnAs(number, level), plan = planShip(createRng(look).fork('ship'), ship, null, loadout), built = get(specOf(plan), false);
   const { attributes } = built.geometry, n = attributes.position.count, moves = createMoves(built.parts), out = {};
   moves.set(restState(built.act));
   for (const k of KEEPS) out[k] = Float32Array.from(attributes[k].array);
@@ -38,11 +38,11 @@ function standing(ship, level, i) {
   return out;
 }
 
-/** One draw of all `list` (`{ i, ship, level, berth }`), in `paint`, a step for each. */
+/** One draw of all `list` (`{ i, look, ship, level, berth }`), in `paint`, a step for each. */
 function* drawn(list, paint, burnt) {
   const made = [];
-  for (const { i, ship, level } of list) {
-    made.push(standing(ship, level, i));
+  for (const { look, ship, level } of list) {
+    made.push(standing(ship, level, look));
     yield;
   }
   const counts = made.map((m) => m.position.length / 3), all = counts.reduce((a, b) => a + b, 0);
@@ -50,10 +50,10 @@ function* drawn(list, paint, burnt) {
   for (const k of KEEPS) {
     const size = made[0][k].length / counts[0], out = new Float32Array(all * size);
     let from = 0;
-    list.forEach(({ i, berth: { at, yaw } }, j) => {
-      const of = made[j][k], lean = burnt ? LIES.roll * (i % 2 ? 1 : -1) : 0;
+    list.forEach(({ look, berth: { at, yaw } }, j) => {
+      const of = made[j][k], lean = burnt ? LIES.roll * (look % 2 ? 1 : -1) : 0;
       if (k === 'position' || k === 'normal') {
-        move.makeRotationFromEuler(new THREE.Euler(burnt ? LIES.pitch : 0, yaw + Math.PI + (burnt ? 0.16 * ((i * 7) % 5 - 2) : 0), lean, 'YXZ')).setPosition(at[0], at[1] - (burnt ? LIES.sinks : 0), at[2]);
+        move.makeRotationFromEuler(new THREE.Euler(burnt ? LIES.pitch : 0, yaw + Math.PI + (burnt ? 0.16 * ((look * 7) % 5 - 2) : 0), lean, 'YXZ')).setPosition(at[0], at[1] - (burnt ? LIES.sinks : 0), at[2]);
         turn.getNormalMatrix(move);
         for (let q = 0; q < of.length; q += 3) (k === 'position' ? v.fromArray(of, q).applyMatrix4(move) : v.fromArray(of, q).applyMatrix3(turn)).toArray(out, from + q);
       } else out.set(of, from);
@@ -70,23 +70,23 @@ function* drawn(list, paint, burnt) {
   if (burnt) Object.assign(u, { uHurt: { value: LIES.scorched }, uLamp: { value: 0 }, uFire: { value: 0 }, uFill: { value: 0.04 } });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = mesh.receiveShadow = true;
-  /** Only those are drawn that `stands` says stand there, by their place in the list. */
-  const only = (stands) => {
+  /** Only those are drawn that `stands` says stand there, by their place in the line; with none, all. */
+  const only = (stands = null) => {
     let n = 0, from = 0;
     list.forEach(({ i }, j) => {
-      if (stands[i]) for (let q = 0; q < counts[j]; q++) index.array[n++] = from + q;
+      if (!stands || stands[i]) for (let q = 0; q < counts[j]; q++) index.array[n++] = from + q;
       from += counts[j];
     });
     index.needsUpdate = true;
     geometry.setDrawRange(0, n);
     mesh.visible = n > 0;
   };
-  only(list.reduce((all, { i }) => { all[i] = true; return all; }, []));
+  only();
   return { mesh, only };
 }
 
-/** The ships of a base's state (render/base.js: `ships`, `lots`), each with its place `i` in the list and its `berth`. */
-export const berthsIn = ({ ships, lots }) => ships.map((s, i) => ({ ...s, i, berth: berthOf(i, lots) }));
+/** The ships of a base's state (render/base.js: `ships`), each with where its `berth` is. */
+export const berthsIn = ({ ships }) => ships.map((s) => ({ ...s, berth: berthOf(s.berth) }));
 /** Those ships as they stand there: `{ meshes, only(stands) }`, a step for each. */
 export function* createParked(state) {
   const all = berthsIn(state), whole = all.filter((s) => !s.broken), burnt = all.filter((s) => s.broken), parts = [];

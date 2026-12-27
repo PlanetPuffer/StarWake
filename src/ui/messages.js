@@ -142,6 +142,13 @@ const walkerSays = (ev) => {
   const said = WALKER_SAYS[ev.what === 'woken' ? WALKER_WOKEN[ev.walker] ?? 'woken' : ev.what === 'gun' ? (ev.blind ? 'blind' : ev.gun === 'beam' && 'beamless') : ev.what];
   return said ? { news: news(...said) } : null;
 };
+/** The same of a diving warship's. */
+const DIVER_ON = Object.freeze({ missiles: 'MISSILES', spout: 'A SPOUT', shells: 'BIG GUNS' });
+const DIVER_SAYS = Object.freeze({
+  woken: ['plain', "IT'S TURNED ON YOU · HIT ITS VENTS WHEN THEY OPEN"],
+  calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
+  flinch: ['plain', 'YOU HURT IT · IT DIVES EARLY, FIRING'],
+});
 /** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
 const onMate = (ev, sim, what) => {
   const callsign = sim.wing.find((w) => w.id === ev.mate)?.callsign;
@@ -366,7 +373,7 @@ export function arrivalMessage(sim, opens = false) {
   if (sim.snare) return { news: news('bad', 'SNARED · BREAK ITS THREE CLAWS') };
   const where = whereText(sim);
   const role = isSquadron(sim.mix) && !sim.duel ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
-  const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon', 'wound', 'standoff'].includes(sim.mission?.kind) ? sim.mission.kind.toUpperCase() : null;
+  const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon', 'wound', 'standoff', 'lastwatch'].includes(sim.mission?.kind) ? (sim.mission.kind === 'lastwatch' ? 'THE LAST WATCH' : sim.mission.kind.toUpperCase()) : null;
   // `opens`: a fleet battle or a capital raid, whose own opening line says where it is (one line, not two).
   const head = opens ? undefined : sim.duel ? turn(SMALL, 'plain', 'SQUADRON DUEL', 'Break them before they break you') : kind ? turn(SMALL, 'plain', kind, where) : turn(SMALL, 'plain', `SECTOR ${sim.sector}`, placeLabel(sim));
   const lines = [];
@@ -384,8 +391,8 @@ export const takeoffMessage = (part) => ({ news: news('plain', {
 }[part]) });
 /** …and to anyone whose base has \`n\` things broken. */
 export const hurtMessage = (n) => ({ news: news('bad', `CAIRN IS HURT · ${n} BROKEN`) });
-/** What the first beacon's sector says (see beacon.js): the tender in its berth, the beacon lit, or the tender lost, which costs nothing. */
-export const beaconText = ({ type }) => (type === 'tenderDocked' ? 'THE TENDER IS IN · HOLD THEM OFF WHILE IT STARTS' : type === 'beaconLit' ? 'THE BEACON IS LIT' : 'THE TENDER IS LOST · THERE ARE OTHERS');
+/** What the first beacon's sector says (see beacon.js): the tender in its berth, the reactor held by fire, the beacon lit, or the tender lost, which costs nothing. */
+export const beaconText = ({ type }) => (type === 'tenderDocked' ? 'THE TENDER IS IN · HOLD THEM OFF WHILE IT STARTS' : type === 'beaconStall' ? 'THE REACTOR STOPS UNDER FIRE · GET THEM OFF THE TENDER' : type === 'beaconLit' ? 'THE BEACON IS LIT' : 'THE TENDER IS LOST · THERE ARE OTHERS');
 
 /** How an attack on it that you skipped ended (`held`, see run.js), said in the sector after. */
 export const heldMessage = ({ by, broken }) => ({ news: news(broken ? 'bad' : 'good', `CAIRN HELD OFF THE ${shortName(by).toUpperCase()} · ${broken || 'NOTHING'} BROKEN`) });
@@ -402,6 +409,7 @@ export function arrivalGoal(sim) {
   if (kind === 'beacon') return 'GUARD THE TENDER UNTIL THE BEACON FIRES';
   if (kind === 'wound') return 'KEEP THE SCRAPPERS OFF UNTIL THE WOUND CLOSES';
   if (kind === 'standoff') return 'KEEP THE ROGUES OFF BOTH SHIPS';
+  if (kind === 'lastwatch') return 'BEAT THE OLD GUARD';
   if (kind === 'defend') return `HOLD THE STATION ${clock(DEFEND_TIME)}`;
   if (kind === 'intercept') return `STOP THE COURIER · ${clock(INTERCEPT_TIME)}`; // short: the courier's bar is beside it
   const n = sim.waveTotal - (sim.firstWave ?? 0); // after a jump trap, its first wave is behind you
@@ -444,6 +452,7 @@ function clearedBy(ev) {
   if (o?.kind === 'intercept') return o.won ? 'COURIER DOWN' : 'COURIER ESCAPED';
   if (o?.kind === 'escort') return o.won ? `ESCORT WON · ${o.saved}/${o.total} THROUGH` : 'ESCORT LOST';
   if (o?.kind === 'wound') return o.won ? 'THE HULL IS WHOLE' : 'THE HULL IS LOST';
+  if (o?.kind === 'lastwatch') return 'HE HAS COME IN';
   if (o?.kind === 'standoff') return o.won ? 'NOBODY FIRED' : 'THE WAR GOES ON';
   if (o?.kind === 'beacon') return o.won ? 'THE ROAD IS OPEN' : 'THE BEACON STAYS DARK';
   if (o?.kind === 'defend') return !o.won ? 'STATION LOST' : o.saved < o.total ? `STATION HELD · ${o.saved}/${o.total} STANDING` : 'STATION HELD';
@@ -733,6 +742,9 @@ export function messageFor(ev, sim) {
     case 'walker': // a planet's great walker; that it is there is said on the radio
       if (ev.mate) return WALKER_ON[ev.what] ? onMate(ev, sim, WALKER_ON[ev.what]) : null;
       return walkerSays(ev);
+    case 'diver': // an ocean's diving warship, likewise
+      if (ev.mate) return DIVER_ON[ev.what] ? onMate(ev, sim, DIVER_ON[ev.what]) : null;
+      return DIVER_SAYS[ev.what] && ev.first !== false ? { news: news(...DIVER_SAYS[ev.what]) } : null;
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
@@ -822,6 +834,8 @@ export function messageFor(ev, sim) {
     case 'freighterSafe': return { news: news('good', distressText(ev), { ends: true }) };
     case 'freighterLost': return { news: news('bad', ev.tender ? beaconText(ev) : ev.left === null ? distressText(ev) : escortText(ev), { ends: true }) }; // a convoy's says how many are left
     case 'tenderDocked': return { news: news('plain', beaconText(ev)) };
+    case 'beaconStall': return { news: news('bad', beaconText(ev)) };
+    case 'woundTorn': return { news: news('bad', 'THEY CUT THE WOUND OPEN AGAIN · KEEP THEM OFF THE HULL') };
     case 'beaconLit': return { news: news('good', beaconText(ev), { ends: true }) };
     case 'convoySafe': return { news: news('good', escortText(ev)) };
     case 'convoyThrough': return { news: news('good', escortText(ev), { ends: true }) };

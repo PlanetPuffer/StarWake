@@ -15,6 +15,9 @@ import { aceOf, duel } from '../rivalkit.js';
 import { cost, groupCost, pilot, sectorWaves } from '../curvekit.js';
 import { difficulty, waveCount } from '../../src/sim/run.js';
 import { aceHull } from '../../src/sim/world.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : or);

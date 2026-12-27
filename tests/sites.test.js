@@ -273,6 +273,7 @@ test('guards never displace targets, pieces or flak', () => {
 
 test("a structure's spheres fill its footprint and height, and the destructible kinds pay", () => {
   for (const [kind, k] of Object.entries(STRUCTURES)) {
+    if (k.afloat) continue; // (no site's: gasfloats.test.js)
     const spheres = structureSpheres({ kind, x: 10, z: -20, yaw: 0.7 }, 5);
     assert.ok(spheres.length > 0, kind);
     const top = Math.max(...spheres.map((s) => s.pos[1] + s.radius)), reach = Math.max(...spheres.map((s) => Math.hypot(s.pos[0] - 10, s.pos[2] + 20) + s.radius));
@@ -312,7 +313,7 @@ test('in a run, every required target stands at its site and counts, and the opt
   for (const [biome, seed] of [['rocky', 1], ['ocean', 2], ['ice', 3], ['lava', 4], ['desert', 5]]) {
     const sim = inRun(biome, 9, seed), where = `${biome} seed ${seed}`;
     assert.equal(sim.convoy, null, where);
-    const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective && !e.relay && !sim.walker?.has(e));
+    const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective && !e.relay && !(sim.walker ?? sim.diver)?.has(e));
     assert.equal(sim.sites.length, 3, where);
     assert.equal(required.length, 6, where);
     assert.deepEqual(sim.objective, { total: 6, left: 6, done: false, escaped: 0, bonus: 0, deduction: 0 }, where);

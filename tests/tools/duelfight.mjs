@@ -4,6 +4,9 @@
 import { parseArgs } from 'node:util';
 import { DUEL } from '../../src/sim/duel.js';
 import { DUEL_HANDS, DUEL_ROSTERS, fightDuel } from '../duelkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const { values: v } = parseArgs({ options: {
   n: { type: 'string', default: '24' }, from: { type: 'string', default: '1' }, side: { type: 'string' }, hands: { type: 'string' },

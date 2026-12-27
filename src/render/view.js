@@ -28,6 +28,7 @@ import { beaconShapes, createFirstBeacon } from './firstbeacon.js';
 import { createDrones, droneShapes } from './drones.js';
 import { createHullLight, hullShapes } from './livinghull.js';
 import { createSnareView } from './snare.js';
+import { createDiverView, diverShapes } from './diverview.js';
 import { createWalkerView } from './walkerview.js';
 import { createShadowCasters } from './shadowcasters.js';
 import { createDeadShipView } from './deadship.js';
@@ -193,9 +194,11 @@ export function* buildView(sim, gfx, base = null) {
   const gate = createGate();
   root.add(gate.object);
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
+  if (sim.diver) yield* diverShapes(sim.diver.side);
+  const diver = sim.diver ? createDiverView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
   const casters = world.shade ? createShadowCasters(sim, world.shade, actors.meshOf, actors.standing) : null;
   if (landmark) world.shade?.cast(landmark.object);
-  const lighting = sim.mission?.kind === 'beacon';
+  const lighting = Boolean(sim.mission?.place); // the first beacon's sector, or the last's
   if (lighting) yield* beaconShapes();
   const beacon = lighting ? createFirstBeacon(sim, root, gate) : null;
   yield* droneShapes();
@@ -334,6 +337,7 @@ export function* buildView(sim, gfx, base = null) {
     drawWake(alpha);
     burners?.update(time);
     walker?.sync(dt, time, gfx.quality, camera.position);
+    diver?.sync(dt, time, gfx.quality, camera.position);
     casters?.sync(gfx.quality);
     world.update(time, camera, gfx.quality, hazards?.dust, alpha);
     casters?.lay(gfx.quality);
@@ -494,6 +498,7 @@ export function* buildView(sim, gfx, base = null) {
       wake?.dispose();
       burners?.dispose();
       walker?.dispose();
+      diver?.dispose();
       beacon?.dispose();
       drones?.dispose();
       hullLight?.dispose();

@@ -12,6 +12,8 @@ import { LOOKS, cityLook } from './palettes.js';
 import { BUILDING_SHAPES } from '../gen/formations.js';
 import { createWater } from './water.js';
 import { createCityLife } from './citylife.js';
+import { FIXED_DT } from '../platform/loop.js';
+import { createCityLiners } from './cityliners.js';
 import { filmed, radialFog } from './fog.js';
 import { createCloudSheet, createHighCloud } from './skybake.js';
 import { CLOUDS, SKY_GLSL, cloudTones, createSkyClouds } from './skyclouds.js';
@@ -41,7 +43,7 @@ const FOG_NEAR = { alien: 800, base: 700 }, FOG_FAR = { base: 2150 };
 export const surfaceFog = (biome) => [FOG_NEAR[biome] ?? SURFACE.fog[0], FOG_FAR[biome] ?? SURFACE.fog[1]];
 
 // Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
-const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], base: [0, 40], city: [-20, 30], alien: [-34, 66] };
+const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], base: [0, 40], city: [-20, 30], alien: [-34, 66], gas: [-30, 10] }; // (a gas giant's cloud, in the encounters show alone)
 const LAVA = 0xff5a1a;
 
 /** The air inside a wall of dust (see storm.js): the fog's and the sky's colour at the horizon, and the sky's overhead. */
@@ -229,7 +231,8 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const stands = sim.stands?.length ? new THREE.Mesh(standsOf(), buildingMaterial) : null;
   if (stands) root.add(stands);
   let life = look ? createCityLife(sim, look) : null;
-  if (life) root.add(life.object);
+  const liners = life ? createCityLiners(sim, sun) : null;
+  if (life) root.add(life.object, liners.object);
   detail.setDusk(look?.dusk ?? 0); // a city's street lamps light the road at dusk
   const cut = sim.convoy ? roadCutting(sim.convoy.plan, terrain) : null;
   /** A small prop (nothing hits one) on the ground as `cut` draws it. */
@@ -382,14 +385,18 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       }
       return look;
     },
-    update(time, camera, quality, dust = 0) {
+    update(time, camera, quality, dust = 0, alpha = 1) {
       detail.setQuality(quality);
       detail.setTime(time);
       detail.burn();
       water?.setQuality(quality);
       water?.setTime(time);
       buildingMaterial.userData.windows.uTime.value = time;
-      life?.update(time, sim.player.flight.position, quality);
+      if (life) {
+        const seen = sim.time - (1 - alpha) * FIXED_DT; // as its ships are drawn, between two steps
+        life.update(time, seen, quality);
+        liners.update(time, seen);
+      }
       wild?.update(time, sim.player.flight, quality);
       const p = camera.position;
       want(p.x, p.z);
@@ -430,6 +437,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       ruins?.geometry.dispose();
       stands?.geometry.dispose();
       life?.dispose();
+      liners?.dispose();
       litter?.dispose();
       wild?.dispose();
       shade?.dispose();

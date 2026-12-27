@@ -47,7 +47,7 @@ export function tracedAttack({ baseSim, usualAt, HANDS, defender, mergeLoadout, 
   const hands = HANDS.average, { level } = hands, base = usualAt(sector - 4), id = 'wayfarer', start = startingProgress(seed);
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [id]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(id).map((t) => [t, level])) } } }, id);
   const loadout = mergeLoadout({ primary: { id: 'pulse', level }, secondaries: [{ id: 'seeker', level }], shield: { id: 'standard', level }, modules: [] });
-  const sim = baseSim({ seed, sector, side, by, ship, loadout, base: { ...base, ships: base.ships?.length ? base.ships : [{ ship: 'wayfarer', level: 1 }, { ship: 'interceptor', level: 1 }] } });
+  const sim = baseSim({ seed, sector, side, by, ship, loadout, base: { ...base, ships: base.ships?.length ? base.ships : [{ ship: 'wayfarer', level: 1, look: 0 }, { ship: 'interceptor', level: 1, look: 1 }] } });
   for (const { stand, dmg } of sim.standing) if (stand.kind === 'wall') dmg.hull /= 4;
   const fly = defender(hands, seed);
   sim.benchPilot = (s) => { const c = fly(s); return s.time < TRACED.fights ? { ...c, fire: false, secondary: false } : c; };

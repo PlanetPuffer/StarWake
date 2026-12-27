@@ -2,9 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { createKit, PARTS } from '../src/gen/shipkit/kit.js';
+import { createKit, PARTS, STOCKS } from '../src/gen/shipkit/kit.js';
 import { createMoves, easeState, restState } from '../src/gen/shipkit/motion.js';
-import { MAX_SECONDARY_SLOTS } from '../src/sim/loadout.js';
 
 const ASKED = { pitch: 1, yaw: -1, roll: 1, speed: 1, boost: 1, brake: 1, act: 1, kick: 0.5, spin: 2 };
 const run = (hz, seconds, calm) => { const s = restState(); for (let i = 0; i < Math.round(hz * seconds); i++) easeState(s, ASKED, 1 / hz, calm); return s; };
@@ -75,10 +74,10 @@ test('a named part comes off and goes back on', () => {
   assert.deepEqual(on(), [-1, -1]);
 });
 
-test('there is a part for each the kit may draw, and a rack for each slot a ship may open', () => {
+test('there is a part for each the kit may draw, a rack for each slot a ship may open, and a place for each plate bolted on it', () => {
   const { moves } = twinned();
   assert.equal(moves.uniforms.uAt.value.length, PARTS);
-  assert.equal(moves.uniforms.uStock.value.length, MAX_SECONDARY_SLOTS);
+  assert.equal(moves.uniforms.uStock.value.length, STOCKS);
   moves.stock(1, 2);
   assert.equal(moves.uniforms.uStock.value[1], 2);
 });

@@ -1,7 +1,7 @@
 // The encounters: the enemies and breakable structures the dock's Encounters tab lists, and the record of how many
 // of each you have destroyed. A defeat is a player kill, a structure brought down or a derelict satellite your fire
 // broke open; a boss counts when the boss
-// itself dies (its parts are described in its entry, never counted on their own), a great walker when its core does, a capital ship when your fire
+// itself dies (its parts are described in its entry, never counted on their own), a great walker or a diving warship when its core does, a capital ship when your fire
 // breaks the part that cripples it (see capitalraid.js), and a cruiser when you break it, in a wave
 // or a fleet battle (see cruiser.js, crescent.js).
 
@@ -13,7 +13,8 @@ export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Machines', ids: ['pulsedrone', 'scavenger', 'buzzsaw'] },
   { title: 'Creatures', ids: ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'] },
   { title: 'Satellites', ids: ['derelict', 'relay', 'tender'] },
-  { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo', 'walkercore'] },
+  { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo', 'waybuoy', 'balloon', 'gasbarge', 'walkercore', 'divercore'] },
+  { title: 'Guards', ids: ['fork', 'anvil'] }, // an Organ's, and a gas giant's works'
   { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw'] },
   { title: 'Capital ships', ids: ['meridian', 'bastion', 'hiveark'] },
   { title: 'Cruisers', ids: ['crescent', 'vigil', 'bombard'] },

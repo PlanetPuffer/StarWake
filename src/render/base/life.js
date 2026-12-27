@@ -4,7 +4,7 @@
 // radar, none of it is there in a fight or on Low, and it never asks for a frame.
 import * as THREE from 'three';
 import { ON_PADS } from '../../gen/baseberths.js';
-import { LEVEL, LOTS, PADS, SECTIONS, SPOTS, sideOf, topAt } from '../../gen/baseplan.js';
+import { LEVEL, LOTS, PADS, SECTIONS, SPOTS, grownBy, sideOf, topAt } from '../../gen/baseplan.js';
 import { inOneGo } from '../../core/steps.js';
 import { worth } from '../../sim/base.js';
 import { flock, glowSkin, glowsOf } from './air.js';
@@ -12,7 +12,7 @@ import { CARS, water } from './cliff.js';
 import { COATS, cart, fireCart, gear, hand, liftCar, plane, stores, tug } from './craft.js';
 import { createMovers, ease, movingSkin, road, round } from './movers.js';
 import { TAU } from './soup.js';
-import { SHIP_OUT, level, offShips, offWays, timetable, traffic } from './traffic.js';
+import { level, offWays, timetable, traffic } from './traffic.js';
 
 const DEG = Math.PI / 180, BIRDS = 110;
 const FLOCKS = [[-60, LEVEL - 24, 470, 95], [500, LEVEL + 12, 335, 62]]; // by the lift and the falls, and past the end of the strip, where a take-off goes by
@@ -31,7 +31,7 @@ function crew(m, { ships }) {
     m.shape('stores', stores); m.add('stores', () => ({ at: [x, y, z] }));
     work(([a, b]) => [x + a, y, z + b], [[[-3.6, 5.1], [-5.4, 4.9], 1], [[0.6, 5.1], [5, 4.9], 2], [[-5, -4.9], [-3.8, -5.1], 0], [[5.2, -4.9], [3, -5.2], 1], [[7.6, 5], [6.4, 4.9], 3], [[-9.8, -1], [-9.8, 2.4], 2], [[-0.9, -5.2], [0.6, -5.2], 0]]);
   }
-  m.add('cart 0', () => ({ at: onGround(-9.5, 304), yaw: 0.05 }), { size: 0.85 });
+  m.add('cart 0', () => ({ at: onGround(19.5, 306), yaw: 0.05 }), { size: 0.85 });
   // On the open rock between the pads and the lift: from stand to stand, and a long wait at each.
   const LONG = 88, ROUND = 611, line = round(Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * TAU, p = 18 * Math.cos(a), q = 9 * Math.sin(a); return onGround(-60 + p * 0.955 - q * 0.296, 341 + p * 0.296 + q * 0.955, 0.2); }));
   const MOVES = [[31, 0.36], [142, 0.19], [297, 0.45]], tow = (behind) => (u) => line(MOVES.reduce((d, [from, far]) => d + far * ease((u * ROUND - from) / (far * 62)), 0) - behind / LONG); // [when, how much of the line]
@@ -46,14 +46,13 @@ function broken({ tower, lots, spots, walls }) {
   for (const { id, sides } of SECTIONS) if (walls[id]?.broken) out.push([worth({ id: 'wall', level: walls[id].level }), ...mid(sides[0]), 16]);
   return out.sort((a, b) => b[0] - a[0]).map(([, ...at]) => at);
 }
-/** The yard's cart and four of its hands by each of the two dearest things broken, on level ground off the carts' way and clear of the ships that stand there. */
+/** The yard's cart and four of its hands by each of the two dearest things broken, on level ground off the carts' way. */
 function mending(m, state, top) {
-  const off = offShips(state);
   people(m); m.shape('fire cart', fireCart);
   for (const [x, z, wide] of broken(state).slice(0, 2)) {
     let at = null;
     for (let d = wide + 6; d < wide + 40 && !at; d += 4) for (let k = 0; k < 24 && !at; k++) { // on the south side first, where it is seen
-      const a = 90 * DEG + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 15 * DEG, p = [x + Math.cos(a) * d, z + Math.sin(a) * d], y = offWays(p, 9) && off(p) > 7 + SHIP_OUT ? level(top, p, 7) : null;
+      const a = 90 * DEG + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 15 * DEG, p = [x + Math.cos(a) * d, z + Math.sin(a) * d], y = offWays(p, 9) ? level(top, p, 7) : null;
       if (y !== null && Math.abs(y - topAt(...p)) < 1) at = [p[0], y, p[1]];
     }
     if (!at) continue;
@@ -88,7 +87,7 @@ export function createLife(noise) {
     /** As the base stands now: `lamps` those that stand on it, `top` as in gathering. In steps. In a fight all of it is under cover; on Low none of it is made. */
     *showing(state, lamps, top, quality) {
       still = Boolean(state.fight);
-      const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.ships]);
+      const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.ships, grownBy(state)]);
       if (still || now === key) return;
       key = now;
       const make = function* () {

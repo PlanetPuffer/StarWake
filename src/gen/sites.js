@@ -136,6 +136,10 @@ export const STRUCTURES = Object.freeze({
   wall: { hp: Infinity, points: 0, radius: 15, height: 9, blast: null },
   bunker: { hp: Infinity, points: 0, radius: 9, height: 6, blast: null },
   spire: { hp: Infinity, points: 0, radius: 4, height: 40, blast: null },
+  // Over a gas giant, floating (gen/gasfloats.js): no site's. `foot`: how far its lowest point hangs under its middle.
+  waybuoy: { class: 'structure', afloat: true, hp: 40, points: 50, radius: 12, height: 80, foot: -14, blast: null },
+  balloon: { class: 'structure', afloat: true, hp: 25, points: 75, radius: 23, height: 86, foot: -7, blast: null },
+  gasbarge: { class: 'structure', afloat: true, hp: 90, points: 100, radius: 32, height: 40, foot: -10, blast: { radius: 55, damage: 45, damageKind: 'explosive' } },
 });
 export const ROW_GAP = 12; // a row's tanks (or a cluster's pods) stand this far apart, close enough for one to set off the next
 

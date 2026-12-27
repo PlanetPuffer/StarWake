@@ -136,14 +136,19 @@ export function layLast(cap, foe, marks) {
   }), true);
 }
 
+/** Where a shot from `from` at `foe`, leaving `at` seconds from now, is to land: the point of its centreline `along` from its middle, into `out`; the foe as it will then be is left in `_mark`. */
+export function shotMark(from, foe, at, along, out) {
+  return hullPoint(ahead(foe, at + from.distanceTo(foe.flight.position) / SHELL_SPEED, _mark), out.set(0, 0, along), out);
+}
+
 /**
  * One shot from the point `from` at `foe`, laid now to leave `at` seconds from now (a cruiser's great gun: see cruiser.js):
  * a volley of one, straight at the point of its centreline `along` from its middle, stopping where it first meets the hull.
  */
 export function layShot(from, foe, { at, along = 0 }) {
-  const mark = ahead(foe, at + from.distanceTo(foe.flight.position) / SHELL_SPEED, _mark), to = hullPoint(mark, _aim.set(0, 0, along), new Vector3());
-  to.lerpVectors(from, to, shipHit(mark, from, to, 0, 1) ?? 1);
-  return volleyOf(foe, [{ gun: -1, from: from.clone(), mid: from.clone().lerp(to, 0.5), to, local: toLocal(mark, to, new Vector3()), at, travel: from.distanceTo(to) / SHELL_SPEED, state: 'laid', damage: 0 }]);
+  const to = shotMark(from, foe, at, along, new Vector3());
+  to.lerpVectors(from, to, shipHit(_mark, from, to, 0, 1) ?? 1);
+  return volleyOf(foe, [{ gun: -1, from: from.clone(), mid: from.clone().lerp(to, 0.5), to, local: toLocal(_mark, to, new Vector3()), at, travel: from.distanceTo(to) / SHELL_SPEED, state: 'laid', damage: 0 }]);
 }
 
 /**

@@ -60,7 +60,7 @@ const ownShips = (id, show) => show.staged.ships.filter((e) => e.role === id || 
  */
 function isAct(ev, own) {
   if (ev.type === 'spawn') return own.some((e) => e.id === ev.ship.parent);
-  if (ev.type === 'walker') return ev.what === 'fired';
+  if (ev.type === 'walker' || ev.type === 'diver') return ev.what === 'fired';
   if (!ACTS.has(ev.type) || ev.owner === 'player') return false;
   if (ev.type === 'storm' && (ev.what === 'inside' || ev.what === 'coil')) return false; // done to it, not by it
   if (own.some((e) => e.id === ev.id)) return true;
@@ -68,12 +68,12 @@ function isAct(ev, own) {
   return ev.owner === 'enemy' && Boolean(at) && own.some((e) => e.flight.position.distanceTo(at) < e.radius + SOURCE_NEAR);
 }
 /** The encounters with no weapon: their act is to be hit (a 'hit' on them, or hp lost). */
-const UNARMED = new Set(['generator', 'radar', 'relay', 'mast', 'silo', 'truck', 'railcar', 'crawler', 'burner']); // a convoy's vehicles: their gun rides apart
+const UNARMED = new Set(['generator', 'radar', 'relay', 'mast', 'silo', 'truck', 'railcar', 'crawler', 'burner', 'waybuoy', 'balloon']); // a convoy's vehicles: their gun rides apart
 /**
  * The encounters whose act is to die: a rammer's blast, spores popping or withering, a row going up, a derelict
  * cracking, a rider consumed as the ship it holds becomes the Bloom's.
  */
-const DIES = new Set(['rammer', 'spore', 'tank', 'pod', 'derelict', 'rider']);
+const DIES = new Set(['rammer', 'spore', 'tank', 'pod', 'gasbarge', 'derelict', 'rider']);
 
 test('every entry of every page, at every variant (and every phase of a boss), stages in its design', () => {
   for (const [id, side] of ENTRIES) {

@@ -1419,41 +1419,21 @@ const LOOK = (eye, at) => `(() => {
   return 'looking from ' + [e.x, e.y, e.z].map(Math.round) + ' at ' + [c.x, c.y, c.z].map(Math.round);
 })()`;
 
-/**
- * A city craft of `variant` (0 a car, 1 a hauler, 2 a shuttle) seen from close by: where its shader has it half a
- * second on (the steps LOOK takes), its traffic read off the scene.
- */
-const CRAFT_CLOSE = (variant) => `(() => {
-  const mesh = starwake.gfx.scene.getObjectByName('city traffic');
-  if (!mesh) return 'no traffic';
-  const { aFrom, aTo, aMove } = mesh.geometry.attributes;
-  const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+/** The city craft of `kind` nearest the middle, seen from close by: where the sim has it half a second on (the steps LOOK takes). */
+const CRAFT_CLOSE = (kind) => `(() => {
+  const { traffic } = starwake.sim;
   let best = null;
-  // A shuttle waits on its pad a while between ways, so the view is run on until one of the kind is out.
+  // A shuttle waits on its pad a while between ways, so the city is run on until one of the kind is out.
   for (let tries = 0; tries < 60 && !best; tries++) {
-    if (tries) starwake.view.frame(1, 1, starwake.sim.player.flight.quaternion);
-    const t = mesh.material.userData.uniforms.uTime.value + 0.5;
-    for (let i = 0; i < mesh.count; i++) {
-      if (aMove.getZ(i) !== ${variant}) continue;
-      const a = [aFrom.getX(i), aFrom.getY(i), aFrom.getZ(i)], b = [aTo.getX(i), aTo.getY(i), aTo.getZ(i)], d = b.map((v, k) => v - a[k]);
-      let p, span = Math.hypot(...d);
-      if (${variant} === 2) {
-        const u = Math.min(1, Math.max(0, ((t * aMove.getY(i) + aMove.getX(i)) % 1 - 0.15) / 0.85));
-        if (u < 0.1 || u > 0.9) continue;
-        const rise = smooth(0, 0.45, u), out = Math.max(0, (u - 0.3) / 0.7) ** 1.5;
-        p = [a[0] + d[0] * out, a[1] + d[1] * rise, a[2] + d[2] * out];
-      } else {
-        const s = (aMove.getX(i) + t * aMove.getY(i)) % span;
-        if (s < 30 || s > span - 30) continue;
-        p = a.map((v, k) => v + (d[k] * s) / span);
-      }
-      const score = Math.hypot(p[0], p[2]);
-      if (!best || score < best.score) best = { p, score, yaw: Math.atan2(d[2], d[0]) };
+    if (tries) starwake.advance(1);
+    for (const c of traffic.craft) {
+      const p = c.kind === '${kind}' && c.gone === Infinity && traffic.whereIs(c, starwake.sim.time + 0.5, {});
+      if (p && p.size > 0.99 && (!best || Math.hypot(p.x, p.z) < Math.hypot(best.x, best.z))) best = p;
     }
   }
-  if (!best) return 'FAIL: no craft of ${variant} out';
-  const [x, y, z] = best.p, c = Math.cos(best.yaw), s = Math.sin(best.yaw), k = ${variant} === 2 ? 2.2 : 1;
-  const eye = { x: x + (c * 13 - s * 11) * k, y: y + 6 * k, z: z + (s * 13 + c * 11) * k }, at = { x, y, z };
+  if (!best) return 'FAIL: no ${kind} out';
+  const { x, y, z, ax, az } = best, k = '${kind}' === 'shuttle' ? 2.2 : 1;
+  const eye = { x: x + (ax * 13 - az * 11) * k, y: y + 6 * k, z: z + (az * 13 + ax * 11) * k }, at = { x, y, z };
   return ${LOOK('eye', 'at')};
 })()`;
 
@@ -1614,6 +1594,28 @@ const GAS_SEAT = (from, to) => `(() => {
   const at = new V(${from[0]}, up + ${from[1]}, ${from[2]}), way = new V(${to[0]}, up + ${to[1]}, ${to[2]}).sub(at).normalize(), yaw = Math.atan2(-way.x, -way.z), pitch = Math.asin(way.y);
   f.quaternion.setFromAxisAngle(new V(0, 1, 0), yaw).multiply(f.quaternion.clone().setFromAxisAngle(new V(1, 0, 0), pitch));
   for (let k = 0; k < 40; k++) { f.position.copy(at).addScaledVector(way, k * 0.9 - 36); f.velocity.copy(way).multiplyScalar(54); sw.aim.reset(f.quaternion); sw.advance(1 / 60); }
+  sw.view.redraw();
+})()`;
+/** The first float of `kind` over the gas giant (gen/gasfloats.js), or its works `kind` (a number), from `far` off, `up` over its middle, `round` radians round from the sun's side. */
+const GAS_LOOK = (kind, far, up, round = 0.6) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, a = sim.terrain.plan.sunAzimuth + ${round};
+  const on = ${typeof kind === 'number' ? `sim.works[${kind}]` : `sim.afloat.find((o) => o.f.kind === '${kind}')`};
+  for (let k = 0; k < 40; k++) {
+    const at = on.flight.position.clone().add(new V(0, ${kind === 'balloon' ? 45 : kind === 'flaretower' ? 120 : kind === 'station' ? 15 : 10}, 0)), way = new V(-Math.sin(a) * ${far}, -${up}, -Math.cos(a) * ${far}).normalize();
+    f.quaternion.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-way.x, -way.z)).multiply(f.quaternion.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(way.y)));
+    f.position.copy(at).addScaledVector(way, -${far} + k * 0.3 - 12);
+    f.velocity.copy(way).multiplyScalar(18); sw.aim.reset(f.quaternion); sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+})()`;
+/** The rack under the stern of the first works, its guards on it, from `far` off. */
+const GAS_STERN = (far) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor;
+  for (let k = 0; k < 20; k++) {
+    const w = sim.works[0].flight, at = new V(0, -30, 80).applyQuaternion(w.quaternion).add(w.position), way = new V(-0.45, 0.1, -1).applyQuaternion(w.quaternion).normalize();
+    f.quaternion.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-way.x, -way.z)).multiply(f.quaternion.clone().setFromAxisAngle(new V(1, 0, 0), Math.asin(way.y)));
+    f.position.copy(at).addScaledVector(way, -${far}); f.velocity.copy(way).multiplyScalar(18); sw.aim.reset(f.quaternion); sw.advance(1 / 60);
+  }
   sw.view.redraw();
 })()`;
 const GAS_KEY = [{ key: 'Tab+Enter', until: "starwake.sim.terrain?.plan.biome === 'gas'", max: 2 }];
@@ -2089,6 +2091,32 @@ const BY_WALKER = (turn, far, up, high) => ({ call: `(() => {
   sw.view.redraw();
   gfx.render();
   return sim.walker.id + ' on ' + sim.terrain.plan.biome;
+})()` });
+/** The diving warship fought: your ship held `far` from its middle and `up` over the sea, `turn` degrees round from its bow, looking at a point `high` over its deck and drifting its way, till `sees` (of its attacks `a`, the warship `w`, the `sim`) is so; `strike`, one of its parts ('fore', 'aft' or 'core'), shot out as soon as it can be. */
+const DIVER_FIGHT = (sees, turn, far, up, high, strike = null, wait = 60) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, w = sim.diver, p = sim.player, f = p.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
+  if (!w) return 'FAIL: no warship';
+  const part = { fore: w.houses[0], aft: w.houses[1], core: w.core }['${strike}'];
+  let t = 0;
+  for (; t < ${wait}; t += 1 / 60) {
+    const { position: at } = w.body.flight, { yaw } = w.place, a = yaw + (${turn} * Math.PI) / 180, x = at.x - Math.sin(a) * ${far}, z = at.z - Math.cos(a) * ${far};
+    if (w.mode === 'work' && !w.under) w.takes(w.core, 'player');
+    if (part?.alive && !w.under && (part !== w.core || w.open)) {
+      const to = part.flight.position, from = to.clone().add(new V(0, part.radius + 8, 0));
+      sim.projectiles.spawn({ pos: from, vel: new V(0, -300, 0), damage: 1e5, owner: 'player', life: 0.3, radius: 0.6 });
+    }
+    for (const e of sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
+    p.dmg.hull = p.dmg.hullMax;
+    f.position.set(x, Math.max(w.water + ${up}, sim.terrain.surfaceAt(x, z) + 12), z);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, new V(at.x, w.water + ${high}, at.z), new V(0, 1, 0)));
+    f.velocity.set(0, 0, -80).applyQuaternion(f.quaternion);
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+    if (t > 0.5 && ((a, w) => ${sees})(w.attacks, w)) break;
+  }
+  sw.view.redraw();
+  gfx.render();
+  return w.side + ', ' + w.mode + ', ' + w.stage + ' after ' + t.toFixed(1) + ' s';
 })()` });
 /** The great walker fought: `strike` done to it first (a list of knees to shoot out, its guns from 10 on, or 'core'), then your ship held as BY_WALKER holds it till `sees` (of its attacks `a`, the walker `w`) is so, or `wait` seconds. */
 const WALKER_FIGHT = (strike, sees, turn, far, up, high, wait = 25) => ({ call: `(() => {
@@ -3235,6 +3263,13 @@ const CRUISER_EYE = (of, eye, at, fov = 50) => ({ call: `(() => {
   sw.view.redraw();
   return 'ok';
 })()` });
+/** The battle's Bombard about to fire: its lane from its side, just lit, then 0.7 s from its shot. */
+const BOMBARD_BATTLE_SHOTS = [
+  { call: `(() => { const { bombard } = window.__of; bombard.wait = 10; for (let i = 0; i < 258; i++) starwake.advance(1 / 60); return bombard.volley ? 'lit' : 'FAIL: not charging'; })()` },
+  CRUISER_EYE('bombard', [420, 60, -170], [0, 0, -170], 60), { shot: 'bombard-lit' },
+  { call: `(() => { for (let i = 0; i < 300; i++) starwake.advance(1 / 60); return window.__of.bombard.volley ? 'about to fire' : 'FAIL: no shot'; })()` },
+  CRUISER_EYE('bombard', [420, 60, -170], [0, 0, -170], 60), { shot: 'bombard-about-to-fire' },
+];
 /** The two navies' cruisers at work in a battle: in their places, the lamps' beams, the great gun's glow and shot, and one coming apart. */
 const CRUISER_BATTLE_SHOTS = (side, n) => {
   const theirs = side === 'compact' ? 'bombard' : 'vigil';
@@ -3244,7 +3279,6 @@ const CRUISER_BATTLE_SHOTS = (side, n) => {
     for (let i = 0; i < 40 && !vigil.lamps.some((l) => l.shot); i++) sw.advance(1 / 60);
     return vigil.lamps.filter((l) => l.shot).length + ' lit';`);
   const ahead = (seconds) => step(`for (let i = 0; i < ${Math.round(seconds * 60)}; i++) sw.advance(1 / 60); return 'ok';`); // drawn on as it goes, so its blasts come and clear
-  const charge = step(`bombard.wait = 6; for (let i = 0; i < 318; i++) sw.advance(1 / 60); return bombard.volley ? 'charging' : 'FAIL: not charging';`);
   const fire = step(`for (let i = 0; i < 90 && bombard.volley?.shells[0].state !== 'away'; i++) sw.advance(1 / 60); for (let i = 0; i < 8; i++) sw.advance(1 / 60); return bombard.volley ? 'away' : 'FAIL: no shot';`);
   const kill = step(`for (const p of [...${theirs}.vital]) { sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 6), vel: p.mount.up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 }); sw.advance(1 / 30); } return ${theirs}.alive ? 'FAIL: it stands' : 'broken';`);
   const near = [[330, 110, -190], [0, 20, 0], 45];
@@ -3254,12 +3288,33 @@ const CRUISER_BATTLE_SHOTS = (side, n) => {
     CRUISER_EYE('between', [-1250, 520, 330], [0, 160, 0], 50), { shot: 'in-station-from-yours' },
     missiles, ahead(0.3), CRUISER_EYE('vigil', [150, 95, -330], [0, 40, -60], 55), { shot: 'vigil-beams' },
     ahead(0.15), CRUISER_EYE('vigil', [150, 95, -330], [0, 40, -60], 55), { shot: 'vigil-burns' },
-    charge, CRUISER_EYE('bombard', [95, 120, 150], [0, 0, -60], 55), { shot: 'bombard-glow' },
+    ...BOMBARD_BATTLE_SHOTS,
+    CRUISER_EYE('bombard', [95, 120, 150], [0, 0, -60], 55), { shot: 'bombard-glow' },
     CRUISER_EYE('bombard', [150, 90, 420], [0, -30, -400], 60), { shot: 'bombard-lane' },
     fire, CRUISER_EYE('bombard', [150, 60, -330], [0, 0, -120], 60), { shot: 'bombard-shot' },
     kill, ahead(1.4), CRUISER_EYE(theirs, ...near), { shot: 'dying' },
     ahead(1.7), CRUISER_EYE(theirs, ...near), { shot: 'breaks' },
     ahead(5), CRUISER_EYE(theirs, ...near), { shot: 'apart' },
+  ];
+};
+
+/** A Bombard leading a wave, alone before you: its lane seen from your seat, from its side and from behind it, as it swings, lies still and fires. */
+const BOMBARD_GUN_SHOTS = () => {
+  const run = (body) => ({ call: `(() => { const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, c = sim.waveCruiser;
+    const its = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
+    const clear = () => { for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk') e.alive = false; };
+    const frames = (till) => { for (let i = 0; i < 720 && !till(); i++) { clear(); f.position.copy(window.__stood); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new (sw.gfx.camera.matrix.constructor)().lookAt(f.position, c.flight.position, new V(0, 1, 0))); sw.advance(1 / 60); } };
+    ${body} })()` });
+  const look = (name, eye, at, fov = 55) => [run(`const cam = sw.gfx.camera; cam.position.copy(its(${eye})); cam.up.set(0, 1, 0); cam.lookAt(its(${at})); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); sw.view.redraw(); return 'ok';`), { shot: name }];
+  const moment = (name) => [{ shot: `${name}-seat` }, ...look(`${name}-side`, '620, 60, -270', '0, 0, -270'), ...look(`${name}-behind`, '40, 80, 330', '0, 0, -500')];
+  return [
+    { call: `(() => { const sw = starwake, sim = sw.sim, V = sim.player.flight.position.constructor; sim.killAllEnemies(); const c = sim.callCruiser('bombard', new V(0, 0, -1)); if (!c) return 'FAIL: none';
+      const clear = () => { for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk') e.alive = false; };
+      window.__stood = new V(0, 0, 0); for (let i = 0; i < 360; i++) { clear(); sw.advance(1 / 60); }
+      window.__stood.set(-160, 60, -430).applyQuaternion(c.flight.quaternion).add(c.flight.position); c.wait = 7; return 'here'; })()` },
+    run(`frames(() => c.volley?.t > 1.5); return c.volley ? 'swinging' : 'FAIL: no shot';`), ...moment('swinging'),
+    run(`frames(() => c.volley?.t > 5); return c.volley && !c.volley.swings ? 'still' : 'FAIL: not still';`), ...moment('still'),
+    run(`frames(() => c.volley?.shells[0].state === 'away'); frames(((n) => () => n-- <= 0)(6)); return c.volley ? 'away' : 'FAIL: no shot';`), ...moment('firing'),
   ];
 };
 
@@ -4605,6 +4660,14 @@ export const SCENARIOS = {
     describe: "the cruisers at work in a fleet battle: both in their places, the Vigil's lamps lighting and burning missiles, the Bombard's breech, lane and shot, and the rival's dying, breaking and apart (--side compact|hegemony; --sector 8)",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...CRUISER_BATTLE_SHOTS(side, sector)],
   },
+  'bombard-battle': {
+    describe: "a fleet battle's Bombard and the lane of its great shot, from its side, as it lights and just before it fires (--side compact|hegemony; --sector 8)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...CRUISER_BATTLE(side, sector, 5), QUALITY('low'), ...BOMBARD_BATTLE_SHOTS],
+  },
+  'bombard-gun': {
+    describe: "a Bombard leading a wave and the lane of its great shot, from your seat, its side and behind it, as it swings, lies still and fires (--side compact)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, QUALITY('high'), ...BOMBARD_GUN_SHOTS()],
+  },
   'battle-wrecks': {
     describe: 'the big ships a fleet battle leaves burning where they fell, near, from the usual distance and far, on a dark sky and with the star behind them, High and Low (--side compact|hegemony; --sector 8)',
     steps: (o) => [...launchRun(o.side, o.sector), ...invincible, ...FALLEN_SHOTS(o, 'dark', 'high'), ...FALLEN_SHOTS(o, 'bright', 'high'), ...FALLEN_SHOTS(o, 'dark', 'low'), ...FALLEN_SHOTS(o, 'bright', 'low')],
@@ -5283,7 +5346,7 @@ export const SCENARIOS = {
     },
   },
   baseships: {
-    describe: "Cairn's defending ships, for the owner (--gpu --fonts --sheet): none, eight and sixteen of them from out over the drop and by the strip, those before the Hangar, broken ones, and the shop: all of them, and one's own page",
+    describe: "Cairn's defending ships, for the owner (--gpu --fonts --sheet): none, eight and sixteen of them from out over the drop and by the strip, those in the Hangar's halls, broken ones, and the shop: all of them, and one's own page",
     sheet: { columns: 3, kb: 1150 },
     steps: ({ side }) => {
       const hidden = (yes) => ({ call: `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id).style.display = ${yes ? "'none'" : "''"}; return 'ok'; })()` });
@@ -5293,9 +5356,9 @@ export const SCENARIOS = {
       const states = [['ships0', 'None'], ['ships8', 'Eight'], ['full', 'Sixteen']];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
-        own(`{ lots: { l5: { id: 'hangar', level: 2 } }, ships: [{ ship: 'wayfarer', level: 1 }, { ship: 'interceptor', level: 2 }, { ship: 'gunship', level: 1, broken: true }] }`),
+        own(`{ lots: { l5: { id: 'hangar', level: 2 } }, ships: [{ ship: 'wayfarer', level: 1, look: 0 }, { ship: 'interceptor', level: 2, look: 1 }, { ship: 'gunship', level: 1, look: 2, broken: true }] }`),
         hidden(true), ...states.flatMap(([state, n]) => seen(state, 'wide', `${n}, from off the cliff`)), ...states.flatMap(([state, n]) => seen(state, 'pads', `${n}, by the strip`)),
-        ...seen('full', 'hangar', 'The other eight, at the Hangar'), ...seen('shipsburnt', 'pads', 'Broken ones, till they are fixed'),
+        ...seen('full', 'halls', "The other eight, in the Hangar's halls"), ...seen('shipsburnt', 'pads', 'Broken ones, till they are fixed'),
         hidden(false), { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: 'map', say: 'The build map' },
         press('.bm-at[data-at="ship"]'), { wait: 100 }, { shot: 'shop', say: 'Their page in the shop', of: '.bm-panel', tall: 420 },
         press('.bm-pick[data-row="nightjar"]'), { wait: 100 }, { shot: 'shop-row', say: 'One picked', of: '.bm-panel', tall: 420 },
@@ -5368,6 +5431,41 @@ export const SCENARIOS = {
         from([330, 420, 420], ours), FRAMES(24), from([330, 420, 420], ours), { shot: '2-coming' }, FRAMES(70), from([330, 420, 420], ours), { shot: '3-here' }, FRAMES(180), from([330, 420, 420], ours), { shot: '4-at-work' },
         { call: `(() => { const sw = starwake, w = sw.sim.baseFight.ships.ships[0], f = sw.sim.player.flight; f.position.copy(w.flight.position).add({ x: 26, y: 9, z: 26 }); return 'ok'; })()` }, 
         { call: `(() => { const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, w = sw.sim.baseFight.ships.ships[0]; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, w.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); f.velocity.copy(w.flight.velocity); sw.advance(1 / 60); return 'ok'; })()` }, { shot: '5-one-close' },
+      ];
+    },
+  },
+  guardhelp: {
+    describe: "the old guard come to help you, from your seat: as he comes in, beside you with nobody about, in the fight, his star up for you, and leaving; in space and over a planet",
+    sheet: { columns: 5, kb: 700 },
+    steps: ({ side }) => {
+      const at = (changes) => ({ call: `(() => { const sw = starwake; sw.progress.voyage = { heard: 16, done: 4, rank: 8, opened: 0, openedIn: 0, waiting: [] }; sw.progress.relic = 'lamp'; sw.run.voyage = { ...sw.progress.voyage, relic: 'lamp' }; if (!sw.jumpToSector(7, { twist: null, battle: null, capital: null, boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'solo', wing: 0 }, voyage: sw.run.voyage, ${changes} })) return 'FAIL: no sector'; return sw.sim.guardHelp ? 'ok' : 'FAIL: no lamp'; })()` });
+      const come = { call: `(() => { const sw = starwake, s = sw.sim, d = s.player.dmg; s.invincible = true; s.player.flight.throttle = 0.5; for (let i = 0; i < 2000 && !s.guardHelp.carried.lamp.came; i++) { d.hull = d.hullMax * (i % 2 ? 0.2 : 0.6); sw.advance(1 / 60); } for (let i = 0; i < 300 && !s.helper; i++) sw.advance(1 / 60); return s.helper ? 'ok' : 'FAIL: he does not come'; })()` };
+      const each = (more, n) => ({ call: `(() => { const sw = starwake, s = sw.sim, p = s.player, w = s.helper; for (let i = 0; i < ${n}; i++) { ${more}; sw.advance(1 / 60); } return 'ok'; })()` });
+      const alone = 'for (const e of s.enemies) e.alive = false', foe = 's.enemies.find((e) => e.alive && !e.arrive)';
+      const all = (name) => [
+        come, FRAMES(20), { shot: `${name}-1-comes` }, FRAMES(50), { shot: `${name}-2-in` }, each(alone, 400), { shot: `${name}-3-beside` },
+        { call: `(() => { const sw = starwake, s = sw.sim; for (let i = 0; i < 6000 && !${foe}; i++) sw.advance(1 / 60); return ${foe} ? 'ok' : 'FAIL: nobody'; })()` },
+        each(`const e = ${foe}; if (e) { s.guardHelp.youHit(); s.hurtYou.by = e.id; s.hurtYou.at = s.time; p.target = e; } if (!i) w.guarding.wait = 0; if (w) s.hurtYou.at = s.time`, 150), { shot: `${name}-4-post` }, FRAMES(300), { shot: `${name}-5-fight` },
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(6), at('planet: false, sectorSeed: 5'), FRAMES(120), ...all('space'),
+        at('planet: true, sectorSeed: 9'), { call: `(() => { for (let i = 0; i < 12 && starwake.sim.terrain?.plan.biome !== 'rocky'; i++) { for (const on of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(on, { code: 'KeyL' })); starwake.advance(1 / 60); } return starwake.sim.guardHelp && starwake.sim.terrain ? 'ok' : 'FAIL: no lamp over a planet'; })()` }, FRAMES(120), ...all('planet'),
+      ];
+    },
+  },
+  lastwatch: {
+    describe: "the story's fourth sector (--gpu): as you arrive, the old guard before you, his star, his missiles away, beaten, and come in with the beacon lit",
+    steps: ({ side }) => {
+      const open = { call: `(() => { const sw = starwake; if (!sw.jumpToSector(7, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'lastwatch', wing: 0 } })) return 'FAIL: no sector'; sw.sim.invincible = true; return 'ok'; })()` };
+      const by = (r, u, a, more = '') => ({ call: `(() => { const sw = starwake, s = sw.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard') ?? s.wing.find((w) => w.guard), f = s.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+        ${more}; f.position.copy(new V(${r}, ${u}, ${-a}).applyQuaternion(e.flight.quaternion).add(e.flight.position)); f.velocity.set(0, 0, 0); f.throttle = 0; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, e.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(6), open, FRAMES(200), { shot: '1-arrive' },
+        by(9, 5, 24), { shot: '2-near' }, by(0, 3, 22, 'e.guarding.left = 6; e.guarding.open = 1'), FRAMES(3), by(4, 3, 22), { shot: '3-star' }, by(-10, 6, -22), { shot: '4-behind' },
+        FRAMES(500), { shot: '5-fight' }, by(10, 5, 26, 'e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * 0.3'), FRAMES(3), by(-10, 5, 26), { shot: '6-hurt' },
+        by(-12, 4, 20), { call: `(() => { const sw = starwake, s = sw.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard'); for (let i = 0; i < 900 && !(e.guarding.glows > 0.8); i++) sw.advance(1 / 60); return e.guarding.glows > 0.8 ? 'ok' : 'FAIL: no thorns'; })()` }, by(-12, 4, 20), { shot: '6b-thorns' },
+        { call: `(() => { const s = starwake.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard'); s.projectiles.spawn({ pos: e.flight.position.clone().add({ x: 0, y: 7, z: 0 }), vel: e.flight.velocity.clone().add({ x: 0, y: -420, z: 0 }), damage: 1e6, owner: 'player', life: 1, radius: 0.6 }); return 'ok'; })()` },
+        FRAMES(200), by(-10, 5, 26), { shot: '7-voice' }, FRAMES(420), by(-10, 5, 26), { shot: '8-free' }, FRAMES(180), { shot: '9-lit' },
       ];
     },
   },
@@ -5444,6 +5542,25 @@ export const SCENARIOS = {
         { call: `(() => { const p = starwake.progress.base; p.spots.i6.broken = true; p.walls[2].broken = true; p.spots.w2.broken = true; return 'ok'; })()` },
         spot('l1'), spot('i6'), { shot: 'broken' }, tap('.bm-panel .bm-do[data-do*="salvage"]'), { shot: 'salvage' },
         { click: '.dock-view' }, { wait: 5000 }, { shot: 'city' },
+      ];
+    },
+  },
+  'cairn-store': {
+    describe: "the hangar's Cairn tab with things in the store: the store with nothing picked, one of its things and where it may go, a free spot of the wall and a taken one inside, and the ships' line with one of its ships",
+    steps: ({ side }) => {
+      const tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const base = {
+        lots: { l1: { id: 'homes', level: 1 }, l3: { id: 'hangar', level: 1 }, l5: { id: 'power', level: 1 } }, walls: { 1: { level: 2 }, 2: { level: 1 }, 3: { level: 1 } },
+        spots: { s1: { id: 'flak', level: 2, free: true }, s3: { id: 'flak', level: 1, free: true }, i2: { id: 'mortar', level: 2 }, i4: { id: 'battery', level: 1 }, w1: { id: 'fieldgun', level: 1 }, o1: { id: 'popup', level: 1 }, o4: { id: 'rocketcarrier', level: 1 } },
+        store: [{ id: 'fieldgun', level: 2 }, { id: 'fieldgun', level: 2 }, { id: 'beamtower', level: 1 }, { id: 'flak', level: 1, broken: true }, { id: 'popup', level: 3 }],
+        ships: ['interceptor', 'gunship', 'wayfarer', 'nightjar', 'mattock', 'gunship'].map((ship, look) => ({ ship, level: 1 + (look % 3), look, ...(look === 1 && { broken: true }) })),
+      };
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        { call: `(() => { const p = starwake.progress; p.credits = 6000; Object.assign(p.base, ${JSON.stringify(base)}); return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: '1-store' },
+        tap('.bm-go[data-go="store0"]'), { shot: '2-thing' }, tap('.bm-panel .bm-do[data-do*="place"]'), { shot: '3-where' }, tap('.bm-at[data-at="i2"]'), { shot: '4-changed' },
+        tap('.bm-at[data-at="w2"]'), { shot: '5-wall-spot' }, tap('.bm-at[data-at="ship"]'), { shot: '6-ships' }, tap('.bm-go[data-go="ship2"]'), { shot: '7-ship' },
       ];
     },
   },
@@ -6511,6 +6628,18 @@ export const SCENARIOS = {
       ].flatMap(([name, ...v]) => [WALKER_FIGHT(...v), { shot: name }]),
     ],
     },
+  diverfight: {
+    describe: "the diving warship: under water, its missiles, a spout, coming up, its guns, its vents open, its steam, a gun house gone, and its end (add --gpu)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...SURFACE('ocean'), { key: 'Tab+Backquote', until: 'starwake.sim.diver', max: 4 }, CALM, { settle: 1 },
+      ...[
+        ['under', 'w.stage === "under" && w.clock > 4', 60, 260, 90, 10], ['rings', 'a.lit.missiles > 0.8 && w.under', 60, 260, 90, 0], ['spout', 'a.spouts[0] && a.spouts[0].t < 0.35 && a.spouts[0].t > 0', 40, 330, 90, 0], ['column', 'a.spouts[0] && a.spouts[0].t < -0.3', 40, 330, 90, 0],
+        ['rising', 'w.stage === "under" && w.clock > 6 && w.depth < 0.45', 60, 230, 70, 10], ['guns', 'w.stage === "guns" && sim.time - Math.max(...w.kicked) < 0.1', 70, 230, 70, 10], ['vents', 'w.stage === "open" && w.lids >= 1 && w.clock > 16', 110, 170, 90, 14], ['steam', 'a.steam && a.steam.t > 0.35', 110, 260, 100, 14],
+        ['house', 'w.stage === "guns" && w.clock > 9', 40, 200, 80, 10, 'fore'], ['breaking', 'w.mode === "dead" && sim.time - w.sunkAt > 3.5', 80, 260, 80, 0, 'core'], ['sinking', 'w.mode === "dead" && sim.time - w.sunkAt > 7', 80, 260, 80, 0], ['oil', 'w.settled', 80, 300, 110, 0],
+      ].flatMap(([name, ...v]) => [DIVER_FIGHT(...v), { shot: name }]),
+    ],
+  },
   keepfight: {
     describe: "the Keep fighting: two of its guns on you, its flak and its ring, its crown's missiles, a gun out, its wheel's lines and its wheel, knees out, its core open and its fire, and its fall (BIOMES as walker; add --gpu)",
     steps: ({ side, sector }) => [
@@ -6606,6 +6735,16 @@ export const SCENARIOS = {
       const shots = (as) => views.flatMap(([name, from, to]) => [{ call: GAS_SEAT(from, to) }, { shot: `${name}${as}` }]);
       return [...launchRun(side, Math.max(sector, 9)), ...invincible, ...GAS_KEY, { settle: 1 }, ...shots(''), QUALITY('low'), ...shots('-low'), QUALITY('high')];
     },
+  },
+  gasfloats: {
+    describe: 'what floats over the gas giant besides its works, each kind from 200 and from 600 off, and the whole view (use --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 9)), ...invincible, ...GAS_KEY, { call: '(() => { starwake.sim.enemies.length = 0; starwake.sim.objective = null; starwake.sim.hazards.bolt.timer = 1e9; })()' }, { settle: 1 },
+      ...['waybuoy', 'balloon', 'gasbarge', 'station', 'spentworks', 'flaretower'].flatMap((kind) => [
+        { call: GAS_LOOK(kind, kind === 'waybuoy' ? 110 : 200, 40) }, { shot: `${kind}-near` }, { call: GAS_LOOK(kind, 600, 110, 1.5) }, { shot: `${kind}-far` }]),
+      { call: GAS_SEAT([0, 420, 300], [-200, 60, -900]) }, { shot: 'whole' }, { call: GAS_SEAT([0, 260, 0], [700, 160, 700]) }, { shot: 'whole-away' },
+      { call: GAS_STERN(110) }, { shot: 'rack-near' }, { call: GAS_STERN(260) }, { shot: 'rack' },
+    ],
   },
   defences: {
     describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down, the wall of a flak battery, the volley of a rocket carrier and a repair rig at work (BIOME=desert for another ground; sector 9 up)',
@@ -6799,9 +6938,9 @@ export const SCENARIOS = {
         ...view('street', ...street),
         ...view('works', ground(works.x + 170, works.z + 220, 95), ground(works.x, works.z, 40)),
         ...view('spaceport', ground(port.x + 180, port.z + 230, 110), ground(port.x, port.z, 20)),
-        { call: CRAFT_CLOSE(0) }, { shot: 'car' },
-        { call: CRAFT_CLOSE(1) }, { shot: 'hauler' },
-        { call: CRAFT_CLOSE(2) }, { shot: 'shuttle' },
+        { call: CRAFT_CLOSE('car') }, { shot: 'car' },
+        { call: CRAFT_CLOSE('hauler') }, { shot: 'hauler' },
+        { call: CRAFT_CLOSE('shuttle') }, { shot: 'shuttle' },
         ...[1, 2, 3, 4, 5, 6].flatMap((n) => view(`move-${n}`, ground(road + 75, D.z + 190, 70), ground(road, D.z + 100, 32))), // over a thoroughfare
       ];
     },

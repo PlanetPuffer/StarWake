@@ -772,7 +772,7 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 - **What it is** (`src/sim/warden.js`): one on six planets in ten from sector 5, at a site drawn from those there; where no open place by it fits,
   another site's is tried. It waits 11 over the ground, behind a rise where one hides it from where you come, comes up at 500 (or shot at from
   further), stands about 210 off whoever it goes for, between them and its site, and goes back down once they are 700 off for 8 seconds.
-- **No gunboats from sector 5, warden or not.** A turn that draws one passes empty, as section 2 has it. A planet a great walker walks, the gas giant
+- **No gunboats from sector 5, warden or not.** A turn that draws one passes empty, as section 2 has it. A planet a great walker walks or a diving warship sails, the gas giant
   and what the Bloom holds have no warden and keep what they had.
 - **Hull 100 and shield 20**, not 120 and 40: with a gunboat's fight in mind an average hand needed twice as long. Flown alone at sector 8 by a scripted average hand with
   pulse blasters and seekers, from its first shot to the fall (the middle of 24): 8 seconds going round it, 8 going over it, 43 flying straight at it
@@ -799,3 +799,103 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
   may not end it; not tried. These hands almost never fight a warden, so it fires for as long as they are near.
 - **Sites:** `sitefight`, 144 flights a sector, at 4 a bolt: sector 5 cleared in 301 then 297 s with 687 then 686 taken; sector 8 in 340 then 341 s
   with 1,048 then 1,042.
+
+## Built: more over the gas giant, and its guards
+
+The owner, on its film: a few more things floating, and the Organ's Forks and Anvils as a defence there too.
+
+- **What floats** (`src/gen/gasfloats.js`; drawn in `src/gen/shipkit/gasfloats.js`, in the works' paint; 10 to 16 a planet): up to five way buoys, three
+  sounding balloons, four gas barges in a line, two flare towers, one loading station, one spent works. The barges go round by a works, the station
+  and another works at 13 a second at most, and stop ten seconds at each; about one planet in a hundred has no room for their way, and none.
+- **What each is for:** buoys mark the lanes, balloons listen to the weather, barges carry the gas the works draw, towers burn off what is over,
+  the spent works is cover. All are solid (`sim.solidHulls`), so shots stop on them and ships steer round. None stands by a works or in more than 2% of the lines to a target.
+- **Shot down** (`sim/gasfloats.js`): buoy 40 hull and 50 points, balloon 25 and 75, barge 90 and 100, its blast 45 within 55. They are structures, so every
+  weapon of yours finds them, and a Lance hurts whichever it stops on; nobody else's fire does them harm. They fall burning into the cloud in under nine seconds, solid no more.
+- **Lightning** strikes clear of the great ones that stand. Nothing arrives in one, and no gate opens in one or on the barges' way.
+- **The guards** (`src/sim/worksguard.js`): a rack of a Fork, an Anvil and a Fork under every works' stern. Every other group of fliers is two guards off
+  the rack nearest you, while any hang (one by one they were a fifth less to fight than the fliers they stood for). The first works hit lets go all of
+  its own at once, or as fast as the field has room, in place of one later group. But for those, no Anvil comes while two fly. In a sky with no room for two, another group goes before them. None come
+  once the last target is down.
+- **An Anvil** stands about 205 out from its works toward whoever it is on, and moves to its next standing works when its own has no target left. **A Fork** flies rounds from
+  works to works, up to 24 seconds, till somebody comes within 420 or a works is hit; then it attacks as in the Organ's bay.
+- **Whom they go for:** whoever hurt their works or a guard of it in the last 6 seconds, you or a squadmate; else as a strafer chooses.
+- **The Organ's own** are as they were: `simtrace organ`, three fights of 150 seconds, the same to the last bit; so are the seven other planets.
+- **Field guide:** Guards is a new kind of its own (Fork, Anvil); the three that fall are under Ground.
+- **Cost:** `gpuframe`, best of 14, High: 8.3 to 8.4 ms, 8.0 to 8.2 and 8.4 to 8.6, before and after, from high, low and in the billows; in a fight 8.5 to 8.6.
+- **Difficulty**, scripted hands (`surfacefight --biomes gas`), 192 flights a side and hand, the same seeds, before and after. The size and timing of the
+  groups were chosen on other seeds, out of five ways tried:
+
+| Sectors 5 / 8 / 12 | Average hands | Good hands |
+|---|---|---|
+| Time, median, before | 67 / 86 / 94 s | 47 / 59 / 68 s |
+| after | 67 / 90 / 103 s | 49 / 57 / 70 s |
+| Damage taken, mean, before | 211 / 284 / 342 | 122 / 147 / 199 |
+| after | 180 / 272 / 295 | 134 / 144 / 171 |
+
+  Over all sectors average hands take 3% longer (standard error 3) and 11% less damage (6), good hands 4% longer (3) and 4% less damage (6): a little lighter, if
+  anything. The other planets took 100 / 130 / 118 s and 66 / 92 / 85 s at step 14. The hands never shoot at what floats, and never take cover.
+
+## Built: step 11, the diving warship
+
+`src/gen/diverplan.js` is its shape as numbers, `src/gen/diverloop.js` which ocean has one and the loop it sails, `src/sim/diverfight.js` its round (what wakes it, its parts, its
+pay, its end), `src/sim/diverattacks.js` its five attacks. How an attack rests, picks its mark and shows itself was taken out of the walkers' code into
+`src/sim/miniturns.js`, which both now use, as both use what the world makes for them (`miniIo` in `world.js`). Tab+` over an ocean brings it.
+
+- **When and where:** rather under one ocean in two from sector 5 (134 of 300). A third of the seas have no loop for it, so its lot is 0.65, not a half. The loop is an oval, nowhere bent tighter
+  than 110 round (it would turn on the spot), over a floor 66 down under all its length, 100 off any land, 450 off every target, its nearest place 600 to 1200 from where you arrive.
+- **Its round goes on whether it fights or not:** 8 seconds under, the last 2.5 in a boil, 5 with its guns, 9 with its lids open. Its vents are open to you then with both gun houses standing.
+- **What wakes it** is a hit of yours while it is up, or coming within 250 while it is up. Your wing's fire does nothing to it before. Under the water nothing reaches it: `UNDER WATER` on the dashed
+  bracket; its core with the lids shut is `SEALED`, as a walker's is.
+- **Pay** as proposed: a fifth with each gun house, the rest with the core, half a middle boss in all, and one hull patch.
+- **Hurt badly, it dives early** (the owner, 27 December: "Make sure there's some difficulty to it"; before this the good pilot never lost). When its vents lose 15% of their whole hull in one opening it shuts them
+  there and then: its steam with its whole warning, and as it goes a salvo out of its deck, six missiles more than its usual, at whoever they may, not only at one high over it. What its guns have begun they
+  finish first. It is back up 2.5 seconds sooner, its boil as long as ever. Said once, in the comms: "YOU HURT IT · IT DIVES EARLY, FIRING". So the better you hit it, the more it answers.
+
+**Departures from section 1,** most of them the walkers' own findings:
+
+- **Its missiles and shells reach 1500, not 650 and 1000:** your rail reaches 1400. Past 600 four missiles more come, as fast as brings them there.
+- **The spout** is 34 wide and hits for 26 (26 and 22 there), and rests 2 seconds; **the shells** warn 1.5 seconds, not 1.2, fly at 600, burst 22 wide and hit for 13. At the spec's
+  sizes a ship circling 400 out or more lost less than half its shield and hull a minute, and four in ten who never dodge won. Its missiles rest 6 seconds, not 5: they did two thirds of its harm.
+- **Both gun houses gone, its missiles come while it is up too,** at whoever is past its small guns' reach: else nothing would.
+- **Nothing is begun that could not be ended:** no shells or small guns in the last two seconds before it dives, no spout warned of where there is no water to throw, no steam if it was
+  woken too late to show it whole.
+- **Its damage grows as the walkers' does,** not as a boss's.
+- **Its missiles hit for 10 and its small guns for 3.5** (9 and 6 there). They and its shells were 11, 5 and 15 before it dived early: that fell on everybody the same, the early dive falls most on
+  who hits it best. The small guns are what beats the big slow Mattock (with none it won all of 36 fights, with them at 5, 31%).
+
+How it goes (`tests/tools/diverfight.mjs`; share won, the middle win's lowest shield and hull, the middle fight's seconds; pulse; its gun houses between its open vents):
+
+| Pilot, ship | Sector 5 | Sector 8 | Sector 12 | Before |
+| --- | --- | --- | --- | --- |
+| Average, Wayfarer | 79%, 36%, 105 s | 70%, 33%, 108 s | 74%, 34%, 93 s | 83, 73, 83% |
+| Good, Wayfarer | 98%, 55%, 66 s | 98%, 52%, 74 s | 95%, 48%, 80 s | 99, 99, 98% |
+| Never dodges, Wayfarer: dies | 98% | 99% | 99% | 98, 99, 99% |
+| Average, Gunship | 78%, 35%, 91 s | 68%, 34%, 90 s | 74%, 30%, 82 s | 83, 76, 85% |
+| Average, Mattock | 45%, 27%, 72 s | 34%, 28%, 69 s | 38%, 25%, 60 s | 65, 40, 53% |
+| Good, Mattock | 90%, 50%, 56 s | 80%, 42%, 60 s | 72%, 35%, 65 s | 97, 94, 90% |
+| Average, Ironclad | 35%, 23%, 64 s | 23%, 21%, 62 s | 35%, 23%, 62 s | 52, 39, 43% |
+| Good, Ironclad | 89%, 43%, 58 s | 85%, 40%, 62 s | 73%, 37%, 67 s | 96, 92, 89% |
+| Good, Wayfarer, its vents alone |  | 96%, 42%, 77 s |  |  |
+
+384 fights a sector for the Wayfarer and the average Mattock at 8, 192 else, none of them part of the tuning; "before", share won in the same fights (of those who never dodge, in 96 others),
+is without the early dive, its missiles at 11, small guns at 5 and shells at 15.
+
+- **The good pilot loses 2 to 5 fights in a hundred, not the 5 to 10 asked for.** What would take more of them takes it from the heavy ships first: they are hit by every missile of the
+  covering salvo, light ones shake most of them off. With four missiles more in it, not six, the good pilot wins 99, 99 and 97%, the average one 86, 78 and 82%, the average Ironclad 48, 35 and 42% and Mattock 43% at 8.
+- **No warden keeps a site where it sails** (`placeWarden`, as where a great walker walks), and gunboats come as they did. Two in three of its oceans would have had one too. Flown to the last target by
+  hands that leave the warship alone (64 flights with both, 64 with it alone), the time is the same, 33 to 81 s, and the mean damage taken 3 to 27% more; but one that turns on you beside the other is two fights at once.
+
+**Its look** (`src/gen/divers/`: hull, works, and the three sides' in `index.js`; the sheet is `npm run round -- docs/mockups/diving-warship/diver.js <out>`):
+
+- **The approved picture's ship, drawn as a warship to come, not a grey submarine:** long and low with a ram bow and one sweeping edge line, a raked tower in three tiers with lit slits, two gun
+  houses with mass, lids that lift on arms over ribbed, burning vents, hydroplanes and a stern fin, five missile doors, layered plates, a number, salt and rust at the waterline. Every gun, mast and door is where
+  the sim has it. The Hegemony's has horns and teeth, the Compact's a dome and a tail, the rogues' spikes and funnels. About 12,500 triangles near, 9,500 far.
+- **The sea is most of it** (`src/render/diverwater.js`: one sheet over the water and four spouts, no more): its dark hull seen through the water where your eye would have it, its masts' white wake, the boil where it
+  will rise (wide, and white a second or so before the sim's own boil, so that it is plain from 600 off well before the ship is), water running off its flanks, a white ring before each missile, the sea dark and swelling before a spout, its steam's reach torn up white on the water, and at the end oil and foam.
+- **It is worn down before your eyes** (`src/render/diverview.js`): a gun house gone is a burning wreck; its hull opens at three quarters, a half and a quarter. Sunk, its back breaks and both ends rise, burning, and go under, its dark shape
+  below with them.
+- **No spray or steam of it is cut square by the sea:** smoke thins out as it comes down to the water (`effects.seaAt`, set only where a warship is), so its steam is one billow.
+- **Its film:** `npm run film -- diverfight <out>`, 53 s.
+- **Its sounds** (`src/audio/diver.js`, when in `diverear.js`): eighteen. What comes from under the sea is low and dull, what is in the air sharp. It pings while it hunts you from below, never over the boil.
+- **Cost:** 7.0 to 7.6 ms a frame on High with it filling the view, 1.7 to 2.4 on Low (the Keep: 6.3 and 1.6). Its shape takes a quarter of a second to build, so it is built a slice
+  at a time in the space over its ocean (`wantDiver`): the way down to a session's first warship had stopped for 550 ms, against 333 with none, and stops for 367.

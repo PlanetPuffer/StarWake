@@ -8,7 +8,7 @@ import { GROUNDS, biomesOf, fightWalker, heldAt, shootsFrom } from './walkerkit.
 
 const FIGHTS = 32;
 /** The owner's: it must be hard. Of those who never dodge at least this share die, by sector; an average pilot wins at least `wins` and at most `most`, having fallen under `low` in the middle win; a good one wins at least `good`. */
-const LIMITS = { dies: { 5: 0.75, 8: 0.75, 12: 0.67 }, wins: 0.6, most: 0.9, low: 0.55, good: 0.8 };
+export const LIMITS = { dies: { 5: 0.75, 8: 0.75, 12: 0.67 }, wins: 0.6, most: 0.9, low: 0.55, good: 0.8 };
 export const middle = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 /** `n` fights of `who` against `walker` in sector `sector` on every ground in turn, a sample (sample.js); `more` as fightWalker's. */
 export const flown = (walker, who, sector, n = FIGHTS, more = {}) => sample(`${walker}, ${who}, ${sector}, ${JSON.stringify(more)}`, Array.from({ length: n }, (_, i) => i), (i) => {

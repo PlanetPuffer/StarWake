@@ -206,7 +206,7 @@ test('the light and its shadows go with the hour, and while that stands still no
 });
 
 test('every ship bought stands at its berth, all in two draws at most, and one that is up is left out of them', () => {
-  const lots = { l5: { id: 'hangar', level: 3 } }, ships = Array.from({ length: 16 }, (_, i) => ({ ship: ['wayfarer', 'gunship', 'interceptor', 'nightjar'][i % 4], level: 1 + (i % 3), ...(i % 5 === 0 && { broken: true }) }));
+  const lots = { l5: { id: 'hangar', level: 3 } }, ships = Array.from({ length: 16 }, (_, i) => ({ ship: ['wayfarer', 'gunship', 'interceptor', 'nightjar'][i % 4], level: 1 + (i % 3), look: i, i, berth: i, ...(i % 5 === 0 && { broken: true }) }));
   const none = inOneGo(createParked({ ships: [], lots }));
   assert.equal(none.meshes.length, 0);
   const parked = inOneGo(createParked({ ships, lots })), drawn = () => parked.meshes.reduce((n, m) => n + (m.visible ? m.geometry.drawRange.count === Infinity ? m.geometry.index.count : Math.min(m.geometry.index.count, m.geometry.drawRange.count) : 0), 0);
@@ -218,20 +218,20 @@ test('every ship bought stands at its berth, all in two draws at most, and one t
   };
   parked.only(stands);
   const all = drawn();
-  berthsIn({ ships, lots }).forEach((b, i) => assert.equal(parked.meshes.filter((m) => near(m, b.at ?? berthOf(i, lots).at)).length, 1, `ship ${i} stands`));
+  berthsIn({ ships }).forEach((b, i) => assert.equal(parked.meshes.filter((m) => near(m, b.berth.at)).length, 1, `ship ${i} stands`));
   stands[3] = false;
   parked.only(stands);
-  assert.ok(drawn() < all && !parked.meshes.some((m) => near(m, berthOf(3, lots).at)), 'its place is empty');
+  assert.ok(drawn() < all && !parked.meshes.some((m) => near(m, berthOf(3).at)), 'its place is empty');
   stands[3] = true;
   parked.only(stands);
   assert.equal(drawn(), all);
 });
 
-test('drawn anew in a fight, as the Hangar breaks, the ships that fly are at no berth for a frame either, and no step makes more than one of them', () => {
-  const lots = { l5: { id: 'hangar', level: 3 } }, state = { ...BASE_STATES.fight, lots, fight: true, ships: Array.from({ length: 12 }, () => ({ ship: 'wayfarer', level: 1 })) };
+test('drawn anew in a fight, as one of them breaks, the ships that fly are at no berth for a frame either, and no step makes more than one of them', () => {
+  const lots = { l5: { id: 'hangar', level: 3 } }, state = { ...BASE_STATES.fight, lots, fight: true, ships: Array.from({ length: 12 }, (_, i) => ({ ship: 'wayfarer', level: 1, look: i, i, berth: i })) };
   const base = inOneGo(buildBase(stubGfx().gfx, createDayClock())), stands = state.ships.map((_, i) => i > 7);
   base.show(state);
-  const [x, y, z] = berthOf(0, lots).at, shipAt = () => {
+  const [x, y, z] = berthOf(0).at, shipAt = () => {
     let found = false;
     base.object.traverse((m) => {
       const p = m.geometry?.attributes.position, index = m.geometry?.attributes.slot && m.geometry.index; // (a ship's alone have slots)
@@ -243,6 +243,6 @@ test('drawn anew in a fight, as the Hangar breaks, the ships that fly are at no 
   base.standing(stands);
   assert.ok(!shipAt());
   let steps = 0;
-  for (const _ of base.showing({ ...state, lots: { l5: { ...lots.l5, broken: true } } })) { steps++; assert.ok(!shipAt(), `step ${steps}`); }
+  for (const _ of base.showing({ ...state, ships: state.ships.map((s, i) => (i === 9 ? { ...s, broken: true } : s)) })) { steps++; assert.ok(!shipAt(), `step ${steps}`); }
   assert.ok(steps >= state.ships.length, `${steps} steps`);
 });

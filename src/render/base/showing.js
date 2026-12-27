@@ -11,7 +11,7 @@ const zone = (letter, ids) => Object.fromEntries(ids.flatMap((id, i) => (id ? [[
 const spots = (inside, wall, outside, strip) => ({ ...zone('i', inside), ...zone('w', wall), ...zone('o', outside), ...zone('s', strip) });
 
 /** `n` of the base's own ships, every kind and level among them, those at `broken` burnt. */
-const fleet = (n, ...broken) => Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i * 2) % 3, ...(broken.includes(i) && { broken: true }) }));
+const fleet = (n, ...broken) => Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i * 2) % 3, look: i, i, berth: i, ...(broken.includes(i) && { broken: true }) }));
 const KINDS = ['interceptor', 'gunship', 'wayfarer', 'mattock', 'nightjar', 'shepherd', 'tendership', 'ironclad', 'switchblade'];
 const FULL = {
   ships: fleet(16),
@@ -45,7 +45,7 @@ export const BASE_STATES = Object.freeze({
   ships0: { ...FULL, ships: [] }, ships8: { ...FULL, ships: fleet(8) }, shipsburnt: { ...FULL, ships: fleet(16, 1, 4, 11) },
   // Attacked (sim/basefight.js), with what a pilot some ten runs in has bought: `fight`, its defences the fight's own to draw.
   fight: {
-    ships: [],
+    store: [], ships: [],
     lots: lots({ homes: 2, power: 1, hangar: 1, workshop: 2, radar: 1, builders: 1 }), walls: walls([2, 2, 2, 2, 2, 2, 2, 2]), tower: {}, fight: true,
     spots: spots(['generator', 'smokegun', 'mortar', null, 'battery', 'repairrig', 'flakbattery'], ['flak', 'fieldgun', 'pointdef', 'fieldgun', 'beamtower', null, 'fieldgun', 'flak'], ['popup', null, 'rocketcarrier', null, 'fieldgun'], ['flak', 'flak', 'flak', null]),
   },
@@ -68,6 +68,7 @@ export const BASE_VIEWS = Object.freeze({
   low: { eye: [190, LEVEL + 24, 70], look: [120, LEVEL + 34, -60], fov: 70 },
   drop: { eye: [560, 300, 430], look: [0, 250, 60], fov: 70 },
   pads: { eye: [38, LEVEL + 24, 372], look: [-40, LEVEL - 14, 310], fov: 48 }, // the ships that stand by the strip
+  halls: { eye: [34, LEVEL + 9, 316], look: [-14, LEVEL - 4, 250], fov: 56 }, // …and those in the Hangar's halls
   cityfar: cityFar(),
   ...Object.fromEntries(LOTS.map(({ x, z, yaw }, i) => [ORDER[i], { eye: [x + Math.sin(yaw + 0.3) * 78, LEVEL + 45, z + Math.cos(yaw + 0.3) * 78], look: [x, LEVEL + 17, z], fov: 48 }])),
 });

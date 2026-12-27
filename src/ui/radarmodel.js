@@ -85,7 +85,7 @@ export function radarBlips(sim, me, incoming, out) {
   if (courier && !add(courier.flight.position, 'diamond', courier.palette.glow, true)) return n;
   for (const { missile } of incoming) if (!add(missile.pos, 'homing', null, true)) return n;
   for (const e of sim.enemies) {
-    if (!e.alive || riding(e) || e.role === 'walkerknee' || e.role === 'walkergun' || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
+    if (!e.alive || riding(e) || e.role === 'walkerknee' || e.role === 'walkergun' || e.role === 'divergun' || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
     const mark = markOf(e, sim);
     const left = leftAtTower(e, sim.time);
     const own = mark === null; // the boss's part or ship, or a ground target: in its flame (a dome's generator in the dome's colour)
@@ -93,7 +93,7 @@ export function radarBlips(sim, me, incoming, out) {
     if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : mark.color, false, e.hidden, (!own && Boolean(e.kit)) || left, left || e === sim.aid?.warned?.ship)) return n;
   }
   for (const w of sim.wing) {
-    if (!w.alive) continue;
+    if (!w.alive || w.hidden) continue;
     const { shape, color } = markOf(w, sim);
     if (!add(w.flight.position, shape, color, false)) return n;
   }
