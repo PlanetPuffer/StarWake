@@ -930,7 +930,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'diver': // a diving warship's likewise (diverview.js)
         if (DIVER_FLASH[ev.gun] && (ev.what === 'fired' || ev.what === 'horizon')) effects.greatMuzzle(ev.pos, ev.way, DIVER_FLASH[ev.gun]);
         else if (ev.what === 'fired' && ev.gun === 'guns') effects.muzzle(null, ev.pos, muzzleColor('enemy', 'pulse'));
-        else if (ev.what === 'fired') for (let i = 0; i < 9; i++) effects.spray(ev.pos, (Math.random() - 0.5) * 16, 14 + 5 * i, (Math.random() - 0.5) * 16, ev.wet ? 9 : 5, 0.9);
+        else if (ev.what === 'fired') for (let i = 0; i < 16; i++) effects.spray(ev.pos, (Math.random() - 0.5) * 18, 6 + 3.4 * i, (Math.random() - 0.5) * 18, (ev.wet ? 8 : 4) * (0.7 + 0.7 * Math.random()), 0.6 + 0.6 * Math.random());
         else if (ev.what === 'gun') effects.explosion(ev.pos, 3.4);
         break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;

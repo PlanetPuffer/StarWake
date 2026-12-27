@@ -45,7 +45,8 @@ test('it is drawn where the sim has it, its guns as they are laid, the water abo
     const { fittings: fit } = view.ship, { lit } = sim.diver.attacks;
     DIVER.houses.forEach((g, i) => assert.equal(fit[g.name].yaw, sim.diver.aim[i].yaw));
     if (sim.diver.depth === 1) { seen.down = true; assert.ok(sea.depth === 1 && sea.pour < 0.01 && view.ship.fires.length === 0); }
-    if (sea.boil > 0.9 && sim.diver.depth > 0.4) seen.boil = true; // before it is up
+    if (sea.boil > 0.4 && sim.diver.depth === 1) seen.boil = true; // before it stirs
+    if (sim.diver.stage !== 'under') assert.ok(sea.boil < 1);
     if (sea.pour === 1 && sim.diver.depth < 0.1) seen.pour = true;
     if (sea.ring > 0.8) { seen.rings = true; assert.ok(sim.diver.under && lit.missiles > 0); }
     if (columns.some((c) => c.mesh.visible && c.t > 0)) seen.swell = true;
@@ -94,6 +95,20 @@ test('sunk by your own shot, its back breaks and both halves go under, and oil a
   for (const [half, top] of [[bow, DIVER.masts[0]], [bow, [0, 5, -117]], [stern, [0, 31, 114]]]) { const y = half.children[0].localToWorld(new Vector3(...top).divideScalar(10)).y - sim.diver.water; assert.ok(y < 0, `${top}: ${y}`); }
   view.dispose();
   assert.equal(halves().length, 0);
+});
+
+test('its dark shape under the water breaks with its back, and is gone before its halves are', () => {
+  const sim = emptySea(), at = beside(sim, 330), { view, held, step } = shown(sim), { sea } = view.water;
+  until(sim, () => sim.diver.stage === 'guns' && !sim.diver.under, at);
+  strike(sim, sim.diver.houses[0], 1);
+  until(sim, () => sim.diver.open, at);
+  strike(sim, sim.diver.core, 1e5);
+  while (sim.diver.core.alive) held(at);
+  assert.equal(sea.broke, 0);
+  let was = 0;
+  while (sim.time < sim.diver.sunkAt + SINKS.lasts - 2) { step(); assert.ok(sea.broke >= was); was = sea.broke; }
+  assert.equal(was, 1);
+  view.dispose();
 });
 
 test('drawn each frame it makes next to no garbage', () => {
