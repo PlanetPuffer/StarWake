@@ -57,7 +57,7 @@ export const BUILDINGS = {
     if (lv === 2) { arch(c, [-12, 2, -4], 0.62, 2); arch(c, [15, 2, -5], 0.5, 1); }
     if (lv === 3) {
       arch(c, [-17, 2, 0], 0.46, 1); arch(c, [18, 2, 0], 0.42, 1); arch(c, [0, 2, -5], 0.98, 3);
-      for (const x of [-9, 9]) s.box([2.4, 27, 4], [x, 2, -20], P.white, { cut: 0.5 }); s.box([34, 2, 19], [0, 28, -13], P.white, { cut: 3, cap: P.deck }); s.box([35, 0.9, 20], [0, 28.4, -13], P.rose, { cut: 3, cap: P.deck }); for (const x of [-8, 8]) { s.lathe([x, 29.5, -12], [[5, 0], [5.8, 0]], P.edge, { seg: 20 }); } for (const x of [-15, -5, 5, 15]) glow.box([0.7, 0.5, 0.7], [x, 29.4, -4.2], L.lamp);
+      for (const x of [-9, 9]) s.box([2.4, 27, 4], [x, 2, -20], P.white, { cut: 0.5 }); s.box([34, 2, 19], [0, 28, -13], P.white, { cut: 3, cap: P.deck }); s.box([35, 0.9, 20], [0, 28.4, -13], P.rose, { cut: 3, cap: P.deck }); for (const x of [-8, 8]) s.lathe([x, 29.5, -12], [[5, 0], [5.8, 0]], P.edge, { seg: 20 }); for (const x of [-15, -5, 5, 15]) glow.box([0.7, 0.5, 0.7], [x, 29.4, -4.2], L.lamp);
     }
     const [x, z, h] = [[19, -13, 13], [2.5, -15, 22], [-22, -17, 34]][lv - 1]; // its control tower
     s.box([7, h, 7], [x, 3, z], P.white, { top: [0.7, 0.7], cut: 1.4 }); s.box([10, 4.4, 9], [x, 2 + h, z], P.windows, { top: [1.14, 1.14], cut: 2 }); s.box([12, 1.1, 11], [x, 6.4 + h, z], P.rose, { cut: 2, cap: P.floor }); mast(c, [x, 7.4 + h, z], 10);

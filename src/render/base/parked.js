@@ -85,8 +85,9 @@ function* drawn(list, paint, burnt) {
   return { mesh, only };
 }
 
-/** The ships of a base's state (render/base.js: `ships`, `lots`) at their berths: `{ meshes, only(stands) }`, a step for each ship; `berths`: where each is. */
+/** The ships of a base's state (render/base.js: `ships`, `lots`), each with its place `i` in the list and its `berth`. */
 export const berthsIn = ({ ships, lots }) => ships.map((s, i) => ({ ...s, i, berth: berthOf(i, lots) }));
+/** Those ships as they stand there: `{ meshes, only(stands) }`, a step for each. */
 export function* createParked(state) {
   const all = berthsIn(state), whole = all.filter((s) => !s.broken), burnt = all.filter((s) => s.broken), parts = [];
   if (whole.length > 0) parts.push(yield* drawn(whole, BASE_SHIP_PAINT, false));
