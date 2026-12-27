@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { LANDER_RADIUS, OVARCH_GROWN, ROLE_RADIUS, planBaseFlak, planLander, planShip, planStation, planVehicle } from '../gen/shipplan.js';
-import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, markPaint, pickPalette, tenderPalette, wornPalette } from '../gen/palettes.js';
+import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, markPaint, pickPalette, hullPalette, tenderPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { growthPlan, overgrow } from '../gen/fusion.js';
@@ -170,6 +170,9 @@ import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from '
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
 import { createVoyage } from './voyage.js';
+import { HULL_ROOM, HULL_TOUGH, clearOfHull, createWound, planWound, woundMission, woundStart } from './wound.js';
+import { createWreckCrews } from './wreckcrews.js';
+import { gateMends } from './litgate.js';
 import { NO_AID, createAid } from './aid.js';
 import { answeredRoom, createOrders, extraShips, liftControls } from './bayorders.js';
 import { createRepairs } from './battlerepairs.js';
@@ -223,7 +226,7 @@ export const EVENT_TYPES = [
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',
   'distress', 'freighterSafe', 'freighterLost',
-  'tenderArrive', 'tenderDocked', 'beaconLit',
+  'tenderArrive', 'tenderDocked', 'beaconLit', 'droneMend', 'crewMend',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
   'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'towerWarn', 'towerLeft', 'gunsLay', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
@@ -787,9 +790,10 @@ export function createSim({
     descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage', arena: sector?.arena,
     alien: alienWorld(sector?.territory ?? null, ship.side),
   });
+  const wounded = sector?.mix?.kind === 'wound' && !sector.stage; // the story's living hull drifts here (wound.js)
   const deadShip = sector?.deadShip ? layDeadShip(seed, planned0) : null; // a dead ship adrift in it (see deadship.js)
   const guide = deadShip && createWreckGuide(deadShip); // how ships find their way through it
-  const plan = trapped ? clearField(planned0) : deadShip ? clearRound(planned0, deadShip) : planned0;
+  const plan = trapped ? clearField(planned0) : deadShip ? clearRound(planned0, deadShip) : wounded ? clearOfHull(planned0) : planned0;
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
@@ -838,10 +842,11 @@ export function createSim({
   };
   const air = { ...NO_AIR, ...sector?.radio }; // what the run brings the radio (run.js airOf)
 
-  // A defend sector (see defend.js): its station stands at the arena's middle, in a clearing of STATION_ROOM.
-  const defending = Boolean(sector) && !terrain && stage === null && sector.mix?.kind === 'defend';
+  // A defend sector (see defend.js): its station stands at the arena's middle, in a clearing of STATION_ROOM. The story's
+  // living hull (wound.js) is defended likewise, in a wider one.
+  const defending = wounded || (Boolean(sector) && !terrain && stage === null && sector.mix?.kind === 'defend');
   /** Whether a planned rock or derelict at `pos` of `radius` is left in the sector: none in a defend's clearing. */
-  const kept = ({ pos, radius }) => !defending || Math.hypot(...pos) - radius >= STATION_ROOM;
+  const kept = ({ pos, radius }) => !defending || Math.hypot(...pos) - radius >= (wounded ? HULL_ROOM : STATION_ROOM);
   // The field's rocks, then its derelict satellites (see gen/satellites.js): rocks with a `satellite` design and no variant.
   // A bare field's are its own, each turning slowly about the up axis.
   const asteroids = terrain ? [] : (bare
@@ -1052,7 +1057,7 @@ export function createSim({
     kind: 'escort', total: CONVOY_SIZE, saved: 0, lost: 0, done: false, won: null, route, progress: 0, underway: 0, attacks: escort.attacks,
   });
   // A defend sector (see defend.js): its plan, from its own stream, or null. Its attackers are its waves; it has no boss.
-  const defend = defending ? planDefend(createRng(seed).fork('station'), curve, { territory, mix, veterans }) : null;
+  const defend = defending ? (wounded ? planWound : planDefend)(createRng(seed).fork('station'), curve, { territory, mix, veterans }) : null;
   const stationAt = defend ? new Vector3() : null; // where the station stands: the arena's middle (see `kept`)
   // An intercept sector (see intercept.js): its plan, from its own stream, or null. Its attackers are its waves; it has
   // no boss. Its courier flies `courierRoute`, a line through the arena's middle clear of the bodies' heat.
@@ -1154,8 +1159,9 @@ export function createSim({
   // intercept START_OFF off the middle of the courier's route on its left, facing where it warps in.
   const startPoint = attack ? new Vector3(...FIGHT_START) : terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
   const offCourier = courierRoute ? courierRoute.start.clone().add(courierRoute.end).multiplyScalar(0.5).addScaledVector(courierRoute.across, -START_OFF) : null;
-  const facing = route ? route.dir : defend ? routeAt(defend.heading).dir : courierRoute ? courierRoute.start.clone().sub(offCourier).normalize() : null; // the first attack's bearing, as a route's heading
-  const youStart = route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : defend ? stationAt.clone().addScaledVector(facing, BY_STATION) : offCourier ?? startPoint;
+  const drift = wounded ? woundStart(stationAt, defend.heading, plan.star.pos) : null;
+  const facing = route ? route.dir : drift ? drift.facing : defend ? routeAt(defend.heading).dir : courierRoute ? courierRoute.start.clone().sub(offCourier).normalize() : null; // the first attack's bearing, as a route's heading
+  const youStart = route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : drift ? drift.pos : defend ? stationAt.clone().addScaledVector(facing, BY_STATION) : offCourier ?? startPoint;
   const startHeading = facing ? lookRotation(youStart, youStart.clone().add(facing), new Quaternion()) : new Quaternion();
   const armed = sector?.carry?.loadout ?? loadout; // a later leg of a planet sector goes on with the sector's (see takeCarry)
   const yourLook = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
@@ -1203,8 +1209,8 @@ export function createSim({
     // done, won, left (seconds on the timer), elapsed (seconds since the sector opened), warned (the lowest share of its
     // health it has warned at), attacks }`; an intercept's `{ kind, total (1: the courier), saved (1 once it is
     // destroyed), done, won, left (seconds until it jumps), elapsed, charging (it is at its warp point), route, attacks }`;
-    // the story's first beacon's, see beacon.js beaconMission.
-    mission: escorted ? escorted : defend ? {
+    // the story's first beacon's, see beacon.js beaconMission, and its living hull's, wound.js woundMission.
+    mission: escorted ? escorted : wounded ? woundMission(defend.attacks) : defend ? {
       kind: 'defend', total: STATION_STEPS, saved: 0, done: false, won: null, left: DEFEND_TIME, elapsed: 0, warned: 1, attacks: defend.attacks,
     } : interception ? {
       kind: 'intercept', total: 1, saved: 0, done: false, won: null, left: INTERCEPT_TIME, elapsed: 0, charging: false, route: courierRoute, attacks: interception.attacks,
@@ -1241,7 +1247,10 @@ export function createSim({
     waveIndex: 0,
     waveTotal: escort ? escort.attacks.length : defend ? defend.attacks.length : interception ? interception.attacks.length : waves.length,
     duel: null,         // a squadron duel's state (see duelfight.js createDuelFight), else null
-    lit: sector?.lit === true, // the old road's beacons are lit (voyage.js roadLit): what is drawn beside the gate (render/gatebeacon.js), and nothing in the fight
+    tame: sector?.tame === true, // the repair drones at the wrecks know you (voyage.js dronesTame): drawn (render/drones.js) and spoken of, and nothing in the fight
+    lit: sector?.lit === true, // the story's first beacon is lit (voyage.js roadLit): so is every gate of the road, which mends you as you pass (litgate.js)
+    said: [...(sector?.said ?? [])], // what the comms have told of the story's gifts this run: 'gate', 'crew' (voyage.js voyageAfter)
+    wreckCrews: null, // the wrecks' drones as they come to mend you (see wreckcrews.js); null without that relic, or with no wreck here
     gate: null,         // { pos, normal, radius, hole } once the boss is down; a warp hole (`hole`) once a fleet battle is lost (see directBattle)
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's, the landmark's and the
@@ -1762,7 +1771,7 @@ export function createSim({
         compactEnemies();
         return;
       }
-      if (sim.mission?.kind === 'defend') { // the time run out now, the station standing, and its attackers gone
+      if (sim.mission?.kind === 'defend' || wounded) { // the time run out now, the station standing, and its attackers gone
         if (!sim.mission.done) holdStation();
         raze((e) => e.attacker === true);
         compactEnemies();
@@ -2076,7 +2085,8 @@ export function createSim({
     const came = squadronArrival(wingOf(mix), true, sim.home ? { carrier: sim.home.cap.id } : {});
     if (sim.home) sim.home.count = came.length;
   }
-  const beacon = lighting ? createBeacon(sim, { emit, flee }) : null;
+  const beacon = lighting ? createBeacon(sim, { emit, flee }) : null, wound = wounded ? createWound(sim, { emit, flee }) : null;
+  if (sector?.mends && derelictHulks.length > 0) sim.wreckCrews = createWreckCrews(sim, { emit, before: sector.carry?.crews });
   if (escort) arriveConvoy(); // and an escort's convoy beside you
   if (interception) arriveCourier(); // and an intercept's courier at its route's start
 
@@ -4445,15 +4455,15 @@ export function createSim({
    * turned to face the first attack. Its hull and shield are grown with the sector as a wingman's are (see wing.js
    * wingGrowth), its shield recharging (a defend has no twist, so no ion storm slows it). It never moves and is never landed on; ships are
    * pushed out of its hull (see collideTerrain). Its light turrets are its plan's turret mounts, their first shots
-   * spread over TURRET_EVERY (see stepCover).
+   * spread over TURRET_EVERY (see stepCover). In its place the story's living hull: no guns, and its wound to you.
    */
   function standStation() {
-    const look = createRng(defend.look), g = wingGrowth(sim.difficulty.hull);
+    const look = createRng(defend.look), g = wingGrowth(sim.difficulty.hull) * (wounded ? HULL_TOUGH : 1);
     const dmg = createDamageable({
       hull: STATION_HULL * g, shield: STATION_SHIELD * g, regenDelay: STATION_REGEN_DELAY, regenRate: STATION_REGEN,
     });
-    const quaternion = lookRotation(stationAt, stationAt.clone().add(facing), new Quaternion());
-    const st = makeShip('station', planStation(look, sim.ship.side), wornPalette(look, sim.ship.side, true), STATION_FLIGHT, dmg, stationAt.clone(), quaternion, YOURS);
+    const quaternion = lookRotation(stationAt, drift?.pos ?? stationAt.clone().add(facing), new Quaternion());
+    const st = makeShip(wounded ? 'livinghull' : 'station', wounded ? planShip(look, 'livinghull') : planStation(look, sim.ship.side), wounded ? hullPalette() : wornPalette(look, sim.ship.side, true), STATION_FLIGHT, dmg, stationAt.clone(), quaternion, YOURS);
     const guns = st.plan.mounts.filter((m) => m.kind === 'turret');
     st.station = true;
     st.turrets = guns.map((m, i) => ({ pos: new Vector3(...m.pos), up: new Vector3(...m.up), wait: (i / guns.length) * TURRET_EVERY }));
@@ -4531,8 +4541,13 @@ export function createSim({
     emit(lighting ? { type: 'tenderArrive' } : { type: 'convoyArrive', total: CONVOY_SIZE });
   }
 
-  /** Enemy `e` jumps away for good, unpaid for. */
+  /** Enemy `e` jumps away for good, what is mounted on it too, unpaid for. */
   function flee(e) {
+    for (const part of e.parts ?? []) {
+      if (!part.alive) continue;
+      part.alive = false;
+      emit({ type: 'despawn', id: part.id });
+    }
     e.alive = false;
     emit({ type: 'fleetOut', id: e.id, pos: e.flight.position.clone() });
     emit({ type: 'despawn', id: e.id });
@@ -10673,6 +10688,7 @@ export function createSim({
       return;
     }
     if (sim.phase !== 'defend') return;
+    wound?.step(dt);
     while (!m.done && sim.waveIndex < m.attacks.length && m.attacks[sim.waveIndex].at <= m.elapsed) {
       const a = m.attacks[sim.waveIndex];
       for (const g of a.groups) queue.push({ ...g, wave: sim.waveIndex, bearing: a.bearing, range: a.range });
@@ -10694,7 +10710,8 @@ export function createSim({
       }
     }
     if (!m.done || queue.length > 0 || player.landing || sim.enemies.some((e) => e.alive && e.attacker)) return;
-    const { pay, deduction } = settleObjective({ sector: sim.sector, saved: m.saved, total: m.total, kills: sim.killScore });
+    if (wound && !wound.settles()) return;
+    const { pay, deduction } = settleObjective({ sector: sim.sector, saved: m.saved, total: m.total, kills: wounded ? 0 : sim.killScore }); // the story's costs nothing to lose
     sim.score -= deduction; // at most half of what this sector's kills earned (see settleObjective)
     payClear(pay, 'defend', { kind: m.kind, saved: m.saved, total: m.total, won: m.won, deduction });
     if (m.won) deliver(supplyKind(), 'boss');
@@ -11011,9 +11028,11 @@ export function createSim({
   function openGate(hole = false, { pos, normal } = { pos: findGateSpot(), normal: null }) {
     normal = normal?.clone() ?? player.flight.position.clone().sub(pos);
     if (normal.lengthSq() < 1e-6) forwardOf(player.flight.quaternion, normal).negate();
-    sim.gate = { pos, normal: normal.normalize(), radius: GATE_RADIUS, hole };
+    const lit = sim.lit && !hole, mends = lit && player.dmg.hull < player.dmg.hullMax && !sim.said.includes('gate');
+    sim.gate = { pos, normal: normal.normalize(), radius: GATE_RADIUS, hole, lit, given: 0 };
     if (!hole) sim.phase = 'gate';
-    emit({ type: 'gateOpen', pos: pos.clone(), hole });
+    if (mends) sim.said.push('gate');
+    emit({ type: 'gateOpen', pos: pos.clone(), hole, ...(mends && { mends }) });
   }
 
   /** The step from `from` to `to` passes through the gate's ring (either way). */
@@ -11913,6 +11932,7 @@ export function createSim({
     player.stormed = stormy(player.flight.position);
     if (sim.smoke) stepClouds(dt);
     if (sim.trail) stepWake(dt);
+    sim.wreckCrews?.step(dt);
     const ridden = hostsOf(sim.enemies, 'leech'); // a ship a leech rides (see latch.js) boosts to shake it off, and one a Tether holds to break free, unless stunned (a rider's host is limp, then the Bloom's)
     const reeled = new Set();
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
@@ -12110,7 +12130,9 @@ export function createSim({
     if (twist === 'salvage') driftSalvage(dt);
     stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
-    if (sim.gate && player.alive && !player.landing && crossesGate(_prevPos, player.flight.position)) {
+    const through = sim.gate !== null && player.alive && !player.landing && crossesGate(_prevPos, player.flight.position);
+    if (sim.gate?.lit && player.alive && !player.landing) gateMends(sim.gate, player.dmg, through ? 0 : player.flight.position.distanceTo(sim.gate.pos));
+    if (through) {
       rescue.warped();
       for (const f of sim.freighters) if (f.alive && isCall(f)) freighterSafe(f); // a warp before its jump counts as safe (a convoy is through before the gate opens)
       if (sim.duel && !sim.duel.over) sim.duel.over = 'left'; // through the way out, the duel not decided
