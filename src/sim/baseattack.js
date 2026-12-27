@@ -5,7 +5,7 @@
 import { createRng, hashSeed } from '../core/rng.js';
 import { LANDINGS } from '../gen/baseplan.js';
 import { seedFor } from '../gen/scene.js';
-import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, placeOf, thingAt } from './base.js';
+import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, onDuty, placeOf, standingOf, thingAt } from './base.js';
 import { UP_MOST } from './baseships.js';
 import { CAPITALS } from './capitalraid.js';
 
@@ -44,7 +44,7 @@ export function comesAt(n, quiet) {
   return at - n > quiet ? at : null;
 }
 
-/** Whether anything you bought stands at `base`. */
+/** Whether anything you bought is whole at `base`: the store and the reserve too, or an empty base with a full store would never be attacked. */
 export const worthTaking = (base) => keysOf(base).some((at) => { const t = thingAt(base, at); return !t.broken && !(t.free && t.level === 1); });
 
 const KINDS = Object.freeze([['ground', 9], ['both', 6], ['space', 5]]), BOTH_FROM = 7; // of 20
@@ -88,12 +88,12 @@ export const seenSooner = (base, wrath, k) => (wrath?.at === k + 1 && levelOf(ba
 const BIG = new Set(['battery', 'flakbattery', 'rocketcarrier', 'beamtower', 'generator']);
 const BY_LEVEL = Object.freeze([0, 1, 1.25, 1.5]), ARMOUR = Object.freeze([0, 0, 2, 3]);
 const WALL = 0.25;       // a section's guard, a level
-const SHIP = 1.5;        // a defending ship's, by its level too: of the best that fly at once alone
+const SHIP = 1.5;        // a defending ship's, by its level too: of those that would fly first alone
 const OUTER = 3;         // how many times as likely what stands outside, by the strip or on the wall breaks as what is inside, and a ship
 
-/** The ships of `base` that would fly against an attack, by their keys: the best of those that are whole, as many as fly at once. */
-const flown = (base) => keysOf(base).filter((at) => placeOf(at) === 'ship' && !thingAt(base, at).broken).sort((a, b) => thingAt(base, b).level - thingAt(base, a).level).slice(0, UP_MOST);
-const standing = (base, ships) => [...keysOf(base).filter((at) => at !== 'tower' && placeOf(at) !== 'ship'), ...ships].filter((at) => !thingAt(base, at).broken);
+/** The ships of `base` that would fly against an attack, by their keys: the first on duty, as many as fly at once. */
+const flown = (base) => onDuty(base).slice(0, UP_MOST);
+const standing = (base, ships) => [...standingOf(base).filter((at) => at !== 'tower' && placeOf(at) !== 'ship'), ...ships].filter((at) => !thingAt(base, at).broken);
 
 /** What stands guard at `base`: its whole defences by size and level, its ships, its wall, its Beacon and Medical bay, and its tower's armour. */
 export function guardOf(base) {

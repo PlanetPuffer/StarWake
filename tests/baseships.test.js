@@ -199,7 +199,7 @@ test('and a point defence of it shoots down that many more, no more', () => {
 // ---------- those bought ----------
 
 const KINDS = ['interceptor', 'gunship', 'wayfarer', 'mattock', 'nightjar', 'shepherd'];
-const owned = (n, more = {}) => ({ ...baseWith({}), lots: { l5: { id: 'hangar', level: 3 }, ...more }, ships: Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i % 3) })) });
+const owned = (n, more = {}) => ({ ...baseWith({}), lots: { l5: { id: 'hangar', level: 3 }, ...more }, ships: Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i % 3), look: i })) });
 const upNow = (sim) => sim.wing.filter((w) => w.ofBase && w.alive);
 const free = (sim) => upNow(sim).filter((w) => !w.taxi);
 /** On till `n` of them fly by themselves; a minute and a half is the most it may take. */
@@ -332,13 +332,15 @@ test('with the Hangar broken in the fight those in it stand before it, where the
 test('the Hangar broken while one taxies back to it, that one goes to its new place before it, by an unbroken way, however far it had come', () => {
   for (const left of [9, 4, 1, 0.3]) {
     const base = { ...owned(9), lots: { l5: { id: 'hangar', level: 3 } } };
-    for (const s of base.ships.slice(0, 8)) s.broken = true;
     const sim = baseSim({ base, quiet: true }), fight = sim.baseFight, to = new Vector3(...berthOf(8, { l5: { id: 'hangar', level: 3, broken: true } }).at), last = new Vector3();
-    till(sim, 1);
+    till(sim, 8);
+    for (const w of free(sim)) kill(w);
+    till(sim, 1); // the ninth, whose berth is in the Hangar
     const [w] = upNow(sim);
     w.dmg.hull = 0.3 * w.dmg.hullMax;
     for (let n = 0; n < 9000 && !(w.taxi && w.taxi.way.keys.at(-1).t - w.taxi.t < left); n++) fly(sim, 1 / 60);
     assert.ok(w.alive && w.taxi, 'on its way in');
+    assert.equal(w.beat, 8);
     fight.broken.push('l5');
     last.copy(w.flight.position);
     let far = 0;
@@ -371,7 +373,7 @@ test('the Medical bay sends one shot down up again, once a fight, after 60, 45 o
 
 test('a ship broken before stays where it stands; a higher level is tougher and hits harder; each kind has its own hull', () => {
   const base = owned(4);
-  base.ships = [{ ship: 'wayfarer', level: 1, broken: true }, { ship: 'wayfarer', level: 1 }, { ship: 'wayfarer', level: 3 }, { ship: 'gunship', level: 1 }];
+  base.ships = [{ ship: 'wayfarer', level: 1, broken: true }, { ship: 'wayfarer', level: 1 }, { ship: 'wayfarer', level: 3 }, { ship: 'gunship', level: 1 }].map((s, look) => ({ ...s, look }));
   const sim = baseSim({ base, quiet: true });
   fly(sim, 25);
   const [plain, best, heavy] = upNow(sim).sort((a, b) => a.beat - b.beat);
@@ -399,4 +401,12 @@ test('every way from a berth to the air and back is clear of all that can stand 
       assert.ok(met <= 1, `ship ${i}, the Hangar on ${LOTS[on].id}: ${met} places too near something`); // (the cells are 2.5 wide)
     }
   }
+});
+
+test('they go up in the line’s order; of twenty owned the sixteen on duty may fly, and four never', () => {
+  const base = owned(20), sim = baseSim({ base: { ...base, ships: base.ships.toSpliced(0, 0, base.ships[19]).slice(0, 20) }, quiet: true }), order = [], { stands } = sim.baseFight.ships;
+  assert.deepEqual(stands, Array.from({ length: 20 }, (_, i) => i < 16), 'who is in reserve is not to be seen');
+  fly(sim, 300, () => { for (const w of upNow(sim)) { if (!order.includes(w)) order.push(w); if (!w.taxi) kill(w); } });
+  assert.deepEqual(order.map((w) => w.look), [19, ...Array.from({ length: 15 }, (_, i) => i)].map((n) => 7001 + 13 * n), 'each as itself, wherever it stands in the line');
+  assert.deepEqual(sim.baseFight.broken, Array.from({ length: 16 }, (_, i) => `ship${i}`));
 });

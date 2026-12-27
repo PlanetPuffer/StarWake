@@ -481,7 +481,7 @@ export function mergeProgress(saved, shipSeed) {
   }
   const fleet = mergeFleet(src);
   const seed = isU32(src.shipSeed) ? src.shipSeed : shipSeed, war = mergeWar(src.war, seed);
-  const { base, paidBack } = mergeBase(src.base); // a thing that can stand nowhere is paid back
+  const { base, paidBack } = mergeBase(src.base); // a building that can stand nowhere is paid back
   const merged = {
     credits: cleanAmount(cleanAmount(src.credits) + paidBack),
     best: cleanAmount(src.best),

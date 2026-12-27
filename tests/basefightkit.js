@@ -37,7 +37,7 @@ function built({ lots = {}, wall = 1, tower = null, level = 1, guns, ships = [] 
   const base = baseWith(Object.fromEntries(Object.entries(guns).map(([at, g]) => [at, [g].flat().length > 1 ? g : [g, level]])), { wall });
   Object.keys(lots).forEach((id, i) => { base.lots[LOTS[i].id] = { id, level: lots[id] }; });
   if (tower) base.tower = { level: tower };
-  base.ships = ships.map((ship) => ({ ship, level }));
+  base.ships = ships.map((ship, look) => ({ ship, level, look }));
   return base;
 }
 

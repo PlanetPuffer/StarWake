@@ -11,7 +11,7 @@ const zone = (letter, ids) => Object.fromEntries(ids.flatMap((id, i) => (id ? [[
 const spots = (inside, wall, outside, strip) => ({ ...zone('i', inside), ...zone('w', wall), ...zone('o', outside), ...zone('s', strip) });
 
 /** `n` of the base's own ships, every kind and level among them, those at `broken` burnt. */
-const fleet = (n, ...broken) => Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i * 2) % 3, ...(broken.includes(i) && { broken: true }) }));
+const fleet = (n, ...broken) => Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i * 2) % 3, look: i, i, berth: i, ...(broken.includes(i) && { broken: true }) }));
 const KINDS = ['interceptor', 'gunship', 'wayfarer', 'mattock', 'nightjar', 'shepherd', 'tendership', 'ironclad', 'switchblade'];
 const FULL = {
   ships: fleet(16),

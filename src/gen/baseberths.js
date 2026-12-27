@@ -26,7 +26,7 @@ const DECK = STRIP_DECK + UP, STRIPWARD = Math.PI, EAST = Math.PI / 2; // (yaw 0
 const TAXI = 14, ROLL = 95, RUN = 125, LIFTS = 1.5, APART = 45;
 const DOWN = 12; // the slowest one is taken on a way laid anew, its two ends' speeds together
 
-/** Where ship `i` of the base's list stands: `{ at: [x, y, z], yaw, to }` (`to`: how far before it is open sky, of one in the Hangar), `lots` the base's own (by lot id). */
+/** Where the ship at berth `i` (sixteen of them) stands: `{ at: [x, y, z], yaw, to }` (`to`: how far before it is open sky, of one in the Hangar), `lots` the base's own (by lot id). */
 export function berthOf(i, lots) {
   if (i < ON_PADS) {
     const [x, z] = PADS[i % PADS.length];
