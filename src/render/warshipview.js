@@ -73,7 +73,7 @@ export function warshipPart() {
 
 /** Whether `ship` is drawn as a warship, and whether it is a part of one (a jump trap's joints are on a machine with no plan; an Organ's guard on its rail is a ship already). */
 export const isWarship = (ship) => Boolean(ship.plan.warship);
-export const onWarship = (ship) => Boolean(ship.mount?.host.plan?.warship) && ship.mount.kind !== 'rail';
+export const onWarship = (ship) => (Boolean(ship.mount?.host.plan?.warship) && ship.mount.kind !== 'rail') || ship.role === 'walkerknee' || ship.role === 'walkercore'; // (a great walker's: walkerview.js draws it whole)
 
 /** Whether `part` had flown off its place when it was lost, so that nothing burns there: an Organ's satellite out of its berth. */
 const flownOff = (part) => part.ai.out > 0;

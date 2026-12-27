@@ -100,12 +100,12 @@ function* nearSteps(geometry, sites, unit, takes = () => true, grain = 1) {
 }
 
 /** The sphere that holds `geometry` however its fittings are open and its moving `parts` turned. */
-function boundsOf(geometry, parts) {
+function boundsOf(geometry, parts, rest) {
   const { position, act, way, hinge, part } = geometry.attributes, p = new THREE.Vector3(), q = new THREE.Vector3(), { index } = geometry;
   const center = (geometry.boundingBox ?? new THREE.Box3().setFromBufferAttribute(position)).getCenter(new THREE.Vector3()), hinges = parts.map((o) => new THREE.Vector3(...o.at));
   const slid = parts.map((o) => { // how far a part runs along itself, at most
     const everything = new Proxy({}, { get: () => ({ yaw: 0, pitch: 0, kick: 1, open: 1 }) });
-    return Math.hypot(...(o.pose({ ...restState(), fittings: everything }).slide ?? [0]));
+    return Math.hypot(...(o.pose({ ...restState(), ...rest, fittings: everything }).slide ?? [0]));
   });
   /** How far from `to` corner `v` can be, however far open its fitting is. */
   const reach = (v, to) => {
@@ -209,10 +209,10 @@ function* piecesOf(design, { attributes }) {
 /**
  * The shape of warship `design` (gen/warships), made a slice at a time for kitbuild.js to keep: its `geometry`, its `flames`,
  * what moves (`parts`), what its pieces do (`acts`), what it breaks into (`broken`), and what has been thrown off one
- * (`thrown`, by fitting); a worn one's `soot` (worn.js), else null.
+ * (`thrown`, by fitting); a worn one's `soot` (worn.js), else null. A `plain` design is drawn cheap, for far off.
  */
 export function* shapeSteps(design) {
-  const k = createKit(), rig = createRig(k, design.fittings.map((f) => f.name));
+  const k = createKit({ fine: !design.plain }), rig = createRig(k, design.fittings.map((f) => f.name));
   if (design.fittings.length > DIALS || design.fittings.length + design.scars.length > SITES) throw new Error(`the ${design.name} is fitted with too much`);
   const drawing = design.draw(k, rig);
   if (drawing?.next) yield* drawing; // a design draws at once, or a section at a time
@@ -229,11 +229,11 @@ export function* shapeSteps(design) {
   yield;
   const soot = design.look.worn ? yield* wearSteps(geometry, { sources: design.soot, engines: k.engines, unit: design.unit }) : null;
   yield;
-  geometry.boundingSphere = boundsOf(geometry, k.parts);
+  geometry.boundingSphere = boundsOf(geometry, k.parts, design.rest);
   yield;
   const broken = design.cuts || design.pieceOf ? yield* piecesOf(design, geometry) : [];
   // One whose moving parts swing wide as it dies holds its pieces' spheres round wherever they swing.
-  if (design.splays) for (const piece of broken) piece.boundingSphere = boundsOf(piece, k.parts);
+  if (design.splays) for (const piece of broken) piece.boundingSphere = boundsOf(piece, k.parts, design.rest);
   return { users: 0, geometry, soot, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, broken, thrown: new Map() };
 }
 /** What stands at fitting `name` of `shape`, its `i`th, to be thrown off it. */

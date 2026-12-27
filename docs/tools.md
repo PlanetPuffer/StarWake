@@ -119,6 +119,7 @@ whole. Each tool's own header says more.
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
   poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
   `docs/mockups/starwake-built/design.js` does. The design file is described in `scripts/studio/round.mjs`.
+  For great models: `seat: [300, 800]`, `lens`, `high`, `tall`, `strip` (`docs/mockups/walkers/walkers.js`); the row of all has no haze.
 - `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
   picture or film into the designs folder beside the repository, with its row in that folder's README (see that file).
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
@@ -218,9 +219,14 @@ whole. Each tool's own header says more.
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
+- `node tests/tools/walkerfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 1] [--biomes desert,ice] [--ships a,b] [--guns a,b] [--by] [--hits n] [--wing]
+  | --spots [--down]`: a planet's great walker fought by scripted pilots: won, died, the lowest a middle won fight got to and how long; `--spots`: what
+  a ship held circling at each of 20 places round it loses in a minute, standing or (`--down`) on its knees, for "no safe spot"; `--hits`: its damage scale, to try another; `--wing`: with a wing called. For any change to
+  `src/sim/walkerattacks.js` or `walkerfight.js`.
 - `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed] [--flit] [--leave <role>]`: what a
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
+- `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
 - `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--plus none,flak:3]`: the attack on your base flown to its

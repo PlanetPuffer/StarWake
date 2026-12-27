@@ -44,6 +44,16 @@ export function planet(biome, { n = 9, ...changes } = {}) {
   if (sw.sim.terrain?.plan.biome !== biome) throw new Error(`no ${biome} planet`);
   taken();
 }
+/** Great walker `id` on a planet of `biome`, or where that has no beat for it, on a desert; the rest as planet's. */
+export function walker(biome, { id = 'siege', ...changes } = {}) {
+  planet(biome, changes);
+  for (let i = 0; i < 4 && sim.walker?.id !== id; i++) {
+    for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+    sw.advance(1 / 60);
+    taken();
+  }
+  if (sim.walker?.id !== id) throw new Error(`no ${id}`);
+}
 /** The attack on your base, on the ground at Cairn. */
 export function attackBase({ n = 12, seed = 4242 } = {}) {
   sector(n, { sectorSeed: seed });

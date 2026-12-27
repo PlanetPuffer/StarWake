@@ -15,7 +15,8 @@ import { assembleKitShip, paintsOf } from '../../src/render/kitship.js';
 import { flamesOf } from '../../src/render/kitflames.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createGuard } from '../../src/render/capitalguards.js';
-import { createWarship } from '../../src/render/warship.js';
+import { createWarship, flatOf } from '../../src/render/warship.js';
+import { posedWalker } from '../../src/render/walker.js';
 import { KIT_BASE, kitState } from './check.js';
 
 const turn = new THREE.Quaternion(), ground = new THREE.Vector3(), built = new Map(), standing = [];
@@ -45,12 +46,14 @@ function build(model) {
   }
   if (show?.kind === 'cruiser') return still(createCruiser(show.id).object);
   if (show?.kind === 'guard') return still(createGuard(show.side, show.id).object);
+  if (model.walker) return posedWalker(model.walker, model);
   if (model.warship) {
     const ship = createWarship(model.warship);
     const set = ({ open = 0, turretYaw = 0, turretPitch = 0, gone = false, heat = 0 } = {}) => {
       for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open, heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) });
       ship.pose();
     };
+    set();
     return { object: ship.object, set };
   }
   if (model.pieces) {
@@ -100,6 +103,7 @@ function made(name, key = name) {
     triangles += ((g.index?.count ?? g.attributes.position.count) / 3) * (o.count ?? 1);
     draws++;
   });
+  if (model.size) { const [w, h, l] = model.size; box.set(new THREE.Vector3(-w / 2, 0, -l / 2), new THREE.Vector3(w / 2, h, l / 2)); } // one stood by its own legs says how much room it takes
   const middle = box.getCenter(new THREE.Vector3());
   if (model.ground !== undefined) middle.y = model.ground * (model.unit ?? 1);
   scaled.position.sub(middle);
@@ -133,17 +137,18 @@ function stand(bearing) {
   park(at([4000, 4000, 4000]));
 }
 
+const GREAT = 60; // a model this far across is seen over what stands about it: only what is near its feet is in its way
 /**
  * How much the planet round (x, z) is in the way of a model `radius` across: the most the ground rises over the middle
  * as far out as the camera stands, or differs from it under the model, or anything solid stands that near.
  */
 function inTheWay(x, z, radius) {
   const t = starwake.sim.terrain, middle = t.surfaceAt(x, z);
-  const spot = new THREE.Vector3(x, middle, z), near = [], reach = radius * 5;
+  const spot = new THREE.Vector3(x, middle, z), near = [], far = radius > GREAT ? 2 : 5, reach = radius * far;
   starwake.sim.obstacleGrid.query(spot, reach, near);
   let worst = Math.max(0, ...near.filter((o) => o.alive).map((o) => reach - (o.pos.distanceTo(spot) - o.radius)));
   for (let ring = 1; ring <= 8; ring++) {
-    const out = (ring / 8) * radius * 5;
+    const out = (ring / 8) * radius * far;
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2, rise = t.surfaceAt(x + Math.sin(a) * out, z + Math.cos(a) * out) - middle;
       worst = Math.max(worst, out <= radius ? Math.abs(rise) : rise * 0.5);
@@ -217,20 +222,17 @@ const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** CIE L* of a screen colour (0 to 255 each). */
 const lstar = (r, g, b) => { const y = 0.2126 * lin(r / 255) + 0.7152 * lin(g / 255) + 0.0722 * lin(b / 255); return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
 
-const green = new THREE.MeshBasicMaterial({ color: 0x00a000, toneMapped: false, fog: false });
-// A warship's wrecks, not shown while it is whole, are left out of the green too.
-const greenShip = green.clone();
-greenShip.onBeforeCompile = (s) => { s.vertexShader = `attribute vec4 act;\n${s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = act.y > 1.5 ? vec3(0.0) : position;')}`; };
+const GREEN = { color: 0x00a000, toneMapped: false, fog: false }, green = new THREE.MeshBasicMaterial(GREEN);
 
 /** The picture now with what stands drawn flat green, flames and glows out of it: its pixels, and whether pixel `k` is the model's. */
 function cutOut() {
   const meshes = [], flames = [];
   for (const s of standing) s.holder.traverse((o) => { if (o.isMesh && o.visible) (o.material.transparent || o.material.blending === THREE.AdditiveBlending ? flames : meshes).push([o, o.material]); });
   for (const [o] of flames) o.visible = false;
-  for (const [o] of meshes) o.material = o.geometry.attributes.act ? greenShip : green;
+  for (const [o, m] of meshes) o.material = o.geometry.attributes.act ? flatOf(m.userData.u, GREEN) : green; // a warship's, its parts where they stand and its wrecks left out
   starwake.view.redraw();
   const cut = pixels();
-  for (const [o, m] of meshes) o.material = m;
+  for (const [o, m] of meshes) { if (o.material !== green) o.material.dispose(); o.material = m; }
   starwake.view.redraw();
   const full = pixels();
   for (const [o] of flames) o.visible = true;
