@@ -8,7 +8,7 @@ const DIAGONAL = Math.SQRT2 * CELL, ROAD = 16; // …and nothing stands this nea
 
 const MOVED = 6;    // you have to fly this far before the homes near you are looked over again…
 const SOUGHT = 350; // …and homes are looked for this much farther out than they are shown
-export const REST = Infinity; // what a step of a home's making yields when it was a long one: no more of it this frame
+export const REST = Infinity; // what a step of a home's making yields when it was a long one: no more of that kind this frame
 
 /** How far each point of an `n` by `n` grid is from the nearest that `blocked` marks, in units. */
 function distances(blocked, n) {
@@ -122,7 +122,7 @@ export function afloat(terrain, x, z, { wide, deep, bars }) {
  * few places (`likely(x, z, y, rough)`: a cost, or null for not at all; `rough` how much the ground rises or falls within `round`)
  * none where there may be a fight (`fought(x, z)`), and made of it by `*settle({ x, z, rng })`, which may refuse (null) and yields as it reads the land: how many heights, or nothing for one, or REST.
  * `near(x, z, n, reach, budget)`: the `n` nearest known within `reach`, nearest first, looking on into the squares not yet looked at for as many heights as `budget.left`
- * has, which it takes them from (`quick`: so many of this planet's count as one). `around(x, z, far)`: every home in the squares within `far`, a generator that finds those
+ * has, which it takes them from (`quick`: so many of this planet's count as one). `around(x, z, far)`: every home in the squares within `far` (what is round a home there must lie in its square with it), a generator that finds those
  * not yet known: for a kind that keeps out of another's way, whichever of the two you come to first.
  */
 export function createHomes(terrain, seed, name, { cell, fought, round, tries = 8, quick = 1, likely, settle }) {
@@ -175,7 +175,8 @@ export function createHomes(terrain, seed, name, { cell, fought, round, tries = 
         }
         const step = work.steps.next();
         if (step.done) { keep(work.key, step.value); work = null; }
-        budget.left -= step.done ? REST : (step.value ?? 1) / quick;
+        if (step.done || step.value === REST) break;
+        budget.left -= (step.value ?? 1) / quick;
       }
       return list;
     },

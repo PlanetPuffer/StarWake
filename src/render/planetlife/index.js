@@ -2,7 +2,7 @@
 // never reads it. On Low there is none of it, and none of it is made until High is asked for. One call from surface.js to make it, one a frame.
 //
 // A part is `{ object, update(dt, ship, budget), dispose() }`, made by a function of what `PARTS` is given: a new one goes on that list and touches no other. What
-// takes up ground tells it by `takes(homes)`, and stands on the list before all that must keep off it (`takenNear`). `budget.left`: the heights of the land still to be read this frame.
+// takes up ground tells it by `takes(homes)`, keeps within its home's own square, and stands on the list before all that must keep off it (`takenNear`). `budget.left`: the heights of the land still to be read this frame.
 import * as THREE from 'three';
 import { PROP_CHUNK } from '../../gen/props.js';
 import { RELIEF } from '../relief.js';
@@ -23,13 +23,13 @@ import { createAurora, createTrails } from './sky.js';
 import { createSpindrift } from './spindrift.js';
 import { createWhales } from './whales.js';
 
-const STEPS = 130;      // heights of the land read a frame at most, for all of it: about 0.15 ms
+const STEPS = 130;      // heights of the land read a frame, for all of it: about 0.15 ms…
+const SHARE = { herds: 50, flocks: 45 }, LESS = 5; // …so many of them for each part at least, and what one leaves for whichever next has a use for it
 const FILL = 0.25;      // the sky's share in the shade where the ground has none of its own (a city's)
-const EXTENT = 260;      // the farthest that what takes up ground goes from its home (a fall's stream), for looking whose is near
 const STONE = 1.2;       // a stone or a spike bigger than this is gone round…
 const STONES_NEAR = 45; // …by a herd it lies this near
 const LOW = 300, HIGH = 1200; // what stands on the land is looked for from this far under it to this far over
-const PARTS = [createHerds, createFlocks, createTrails];
+const PARTS = [createFlocks, createHerds, createTrails]; // (birds need the least looking for)
 const OWN = { // what one planet alone has: before all the others' where it takes up ground, or after
   rocky: [[createFalls, createLandFolk], [createSpindrift]], ice: [[createLandFolk, createGeysers], [createAurora]], desert: [[createLandFolk], [createDevils, createSandBeast]],
   ocean: [[], [createShore, createSeaFolk, createPalms, createWhales]], // (a river on another planet is water too, and has none of it)
@@ -55,11 +55,14 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props
   }
   /** The tops of all that is solid there, [x, z, y] each, over all it covers. */
   const topsNear = (x, z, far) => solidsNear(x, z, far + 60).flatMap(({ pos, radius }) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [pos.x + a * radius, pos.z + b * radius, pos.y + radius]));
-  /** The small hard things standing on the land `far` each way round (x, z), nothing the sim meets (gen/props.js): not what grows. A generator, a chunk of the land a frame: one may first have to be made. */
-  function* thingsNear(x, z, far) {
+  /** The small hard things standing on the land `far` each way round (x, z), nothing the sim meets (gen/props.js): not what grows, or that too (`grown`). A generator, a chunk of the land a frame for all who ask: one may first have to be made. */
+  let asked = false;
+  function* thingsNear(x, z, far, grown = false) {
     const out = [], lowest = (v) => Math.floor((v - far) / PROP_CHUNK), last = (v) => Math.floor((v + far) / PROP_CHUNK);
     for (let i = lowest(x); i <= last(x); i++) for (let j = lowest(z); j <= last(z); j++) {
-      for (const p of props?.chunk(i, j) ?? []) if (!p.big && p.shape !== 'shrub' && p.size > STONE) out.push({ x: p.x, z: p.z, r: p.size });
+      while (asked) yield REST;
+      asked = true;
+      for (const p of props?.chunk(i, j) ?? []) if (!p.big && (grown || p.shape !== 'shrub') && p.size > STONE) out.push({ x: p.x, z: p.z, r: p.size });
       yield REST;
     }
     return out;
@@ -85,17 +88,18 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props
   /** The places taken up within `far` of (x, z) by the first `kinds` of those: { x, z, r, to } each. A generator: it finds what is not yet known there. */
   function* takenNear(kinds, x, z, far) {
     const out = [];
-    for (const homes of taken.slice(0, kinds)) for (const home of yield* homes.around(x, z, far + EXTENT)) for (const b of home.bars) if (Math.hypot(b.x - x, b.z - z) < far + b.r) out.push(b);
+    for (const homes of taken.slice(0, kinds)) for (const home of yield* homes.around(x, z, far)) for (const b of home.bars) if (Math.hypot(b.x - x, b.z - z) < far + b.r) out.push(b);
     return out;
   }
   let parts = null, puffs = null, last = null;
-  const budget = { left: 0 };
+  const budget = { left: 0 }, share = (part) => (part.herds ? SHARE.herds : part.flocks ? SHARE.flocks : LESS);
   function make() {
     const herds = HERDS[biome], dusty = herds?.dust !== undefined;
     puffs = dusty ? createPuffs(shared, herds.herds, { colour: herds.dust }) : null;
     const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, fought, barsNear, topsNear, thingsNear, looseStones, foesFly, spoutNear, water, settled: [] }; // (`settled`: where people live and sail and herds graze, { x, z, r } each, of the homes known so far)
     const [before, after] = OWN[biome] ?? [[], []];
-    parts = [...before, ...PARTS, ...after].map((part) => { const kinds = taken.length; return part({ ...given, takes: (homes) => taken.push(homes), takenNear: (x, z, far) => takenNear(kinds, x, z, far) }); }).filter(Boolean);
+    const made = (part) => { const kinds = taken.length; return part({ ...given, takes: (homes) => taken.push(homes), takenNear: (x, z, far) => takenNear(kinds, x, z, far) }); }, first = before.map(made);
+    parts = [...PARTS.map(made), ...first, ...after.map(made)].filter(Boolean); // (birds and herds have the first use of a frame's heights: they are nearest you, and find what lies in their way for themselves)
     root.add(...parts.map((p) => p.object), ...(puffs ? [puffs.mesh] : []));
   }
   const life = {
@@ -110,14 +114,18 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props
       if (!on) return;
       shared.uLifeTime.value = time;
       const ship = { x: p.x, y: p.y, z: p.z, vx: v.x, vz: v.z };
-      budget.left = STEPS;
-      for (const part of parts) part.update(dt, ship, budget);
+      asked = false;
+      let spare = Math.max(0, STEPS - parts.reduce((sum, p) => sum + share(p), 0));
+      for (const part of parts) {
+        budget.left = share(part) + spare;
+        part.update(dt, ship, budget);
+        spare = Math.max(0, budget.left);
+      }
       puffs?.show();
       if (first) for (const { object } of [...parts, ...(puffs ? [{ object: puffs.mesh }] : [])]) object.traverse((o) => { o.visible = true; }); // the view's warm-up (warmup.js) draws only what shows
     },
     dispose() {
       if (!parts) return;
-      budget.left = STEPS;
       for (const part of parts) part.dispose();
       puffs?.dispose();
       root.remove(...parts.map((p) => p.object), ...(puffs ? [puffs.mesh] : []));

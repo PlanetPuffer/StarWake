@@ -15,8 +15,8 @@ const HOUSE_PLACE = /* glsl */ `mat3 turn = standing(); vLamp = limb.w; vec3 loc
 const MILL_PLACE = /* glsl */ `mat3 turn = standing(); vLamp = limb.w; vec3 local = position, way = normal; if (limb.z > 0.5) { float a = uLifeTime * 0.55 + aHow.w, c = cos(a), s = sin(a); mat2 spun = mat2(c, s, -s, c); local.xy = spun * (local.xy - vec2(0.0, ${MILL.hub.toFixed(1)})) + vec2(0.0, ${MILL.hub.toFixed(1)}); way.xy = spun * way.xy; }
   vec3 objectNormal = turn * way; vec3 transformed = aAt.xyz + turn * local * aAt.w; if (limb.x > 0.5) vColor.rgb *= aHow.xyz;`;
 
-/** The village round `land.mid` by `rng`: `{ x, z, r, houses: [{ x, y, z, dir, size, roof }], mill }`, the hall first, or null. `reach`: how far one house goes round its middle. */
-export function layHamlet(land, reach, rng, wind) {
+/** The village round `land.mid` by `rng`: `{ x, z, r, houses: [{ x, y, z, dir, size, roof }], mill }`, the hall first, or null. `reach`: how far one house goes round its middle; `things`: what stands there, [{ x, z, r }]. */
+export function layHamlet(land, reach, rng, wind, things) {
   const { mid } = land, houses = [];
   /** How high a floor has to be here to have no ground over it, or null where it cannot stand. */
   function floor(x, z, wide) {
@@ -25,7 +25,7 @@ export function layHamlet(land, reach, rng, wind) {
     for (const [n, d] of [[12, wide], [12, wide / 2], [1, 0]]) for (let k = 0; k < n; k++) { const a = (k / n) * 2 * Math.PI, y = land.heightAt(x + Math.cos(a) * d, z + Math.sin(a) * d); low = Math.min(low, y); high = Math.max(high, y); }
     return high - low < HAMLETS.fall ? high : null;
   }
-  const free = (x, z, wide) => houses.every((h) => Math.hypot(h.x - x, h.z - z) > wide + reach * h.size + 2.5), want = rng.int(...HAMLETS.houses);
+  const free = (x, z, wide) => things.every((t) => Math.hypot(t.x - x, t.z - z) > wide + t.r) && houses.every((h) => Math.hypot(h.x - x, h.z - z) > wide + reach * h.size + 2.5), want = rng.int(...HAMLETS.houses);
   let wheel = null;
   for (let i = 0; i < 60 && (houses.length < want || !wheel); i++) {
     const a = i * 2.39996 + rng.range(-0.3, 0.3), d = 8 * Math.sqrt(i), x = mid.x + Math.cos(a) * d, z = mid.z + Math.sin(a) * d, last = houses.length >= want, size = houses.length ? rng.range(0.82, 1) : HALL, wide = last ? MILL.reach : reach * size, y = d + wide < HAMLETS.reach ? floor(x, z, wide) : null;
@@ -37,7 +37,7 @@ export function layHamlet(land, reach, rng, wind) {
   return { x: mid.x, z: mid.z, r: Math.max(...[...houses, ...(wheel ? [wheel] : [])].map((h) => Math.hypot(h.x - mid.x, h.z - mid.z))) + reach * HALL, houses, mill: wheel };
 }
 
-export function createLandFolk({ terrain, seed, shared, sun, fill, cut, fought, barsNear, takenNear, takes, settled }) {
+export function createLandFolk({ terrain, seed, shared, sun, fill, cut, fought, barsNear, thingsNear, takenNear, takes, settled }) {
   const { biome, wind } = terrain.plan, { reach } = COTTAGE[biome], { near, houses: [, most] } = HAMLETS, roofs = ROOFS[biome].map((c) => new THREE.Color(c)), half = 90;
   const uLamps = { value: 0.5 }, group = new THREE.Group(), puffs = createPuffs(shared, near, { colour: SMOKE, rise: 3.2, life: 5, size: [1, 6.5] });
   const kinds = [[cottage(biome), HOUSE_PLACE, near * most, 'house'], [mill(biome), MILL_PLACE, near, 'mill']].map(([geometry, place, count, name]) => {
@@ -55,7 +55,7 @@ export function createLandFolk({ terrain, seed, shared, sun, fill, cut, fought, 
     *settle({ x, z, rng }) {
       if (rng.next() > HAMLETS.share) return null;
       const land = yield* surveyLand(terrain, x, z, { half, bars: [...barsNear(x, z, half * Math.SQRT2, 18), ...yield* takenNear(x, z, half * Math.SQRT2)], cut, steep: 0.35, dry: DRY, keep: KEEP, shift: 40 });
-      const hamlet = land.area < NEEDS ? null : layHamlet(land, reach, rng, wind);
+      const hamlet = land.area < NEEDS ? null : layHamlet(land, reach, rng, wind, yield* thingsNear(land.mid.x, land.mid.z, HAMLETS.reach, true));
       if (!hamlet) return null;
       settled.push({ x: hamlet.x, z: hamlet.z, r: hamlet.r });
       return { ...hamlet, bars: [{ x: hamlet.x, z: hamlet.z, r: hamlet.r + 4, to: Math.max(...hamlet.houses.map((h) => h.y)) + 18 }] };

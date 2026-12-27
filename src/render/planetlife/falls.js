@@ -12,13 +12,13 @@ export const FALLS = Object.freeze({ apart: 900, near: 2, drop: [38, 105], withi
 const SEEN = { reach: 1100, fade: 250 }, SPRINGS = 12, OVER = 0.5; // …springs tried in a square, and how far over the drawn ground it runs
 const SLOW = 7, FAST = 34;                                      // how fast it goes on the level and falling
 const VERTEX = /* glsl */ `
-attribute vec4 run; varying vec4 vRun; varying float vFar;
+attribute vec4 run; varying vec4 vRun;
 #include <fog_pars_vertex>
-void main() { vRun = run; vec4 mvPosition = viewMatrix * vec4(position, 1.0); vFar = length(mvPosition.xyz); gl_Position = projectionMatrix * mvPosition;
+void main() { vRun = run; vec4 mvPosition = viewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
 const FRAGMENT = /* glsl */ `
-uniform sampler2D uSlow; uniform float uLifeTime, uShare; uniform vec3 uLit; varying vec4 vRun; varying float vFar; // across it; how long the water has run to here; how steeply it falls; its depth in a pool, or -1
+uniform sampler2D uSlow; uniform float uLifeTime, uShare; uniform vec3 uLit; varying vec4 vRun; // across it; how long the water has run to here; how steeply it falls; its depth in a pool, or -1
 #include <fog_pars_fragment>
 void main() {
   float gone = vRun.y - uLifeTime, a = texture2D(uSlow, vec2(vRun.x * 0.11, gone * 0.23)).g, b = texture2D(uSlow, vec2(vRun.x * 0.31 + 0.4, gone * 0.61)).g, still = step(0.0, vRun.w), falls = vRun.z * (1.0 - still);
@@ -50,7 +50,7 @@ export function dropOf(points, within = FALLS.within) {
 }
 
 /** The stream from the spring at (x, z), `wide` across: `{ points: [{ x, z, y, bed }], fall, pool, ends, wide }`, or null. A generator that yields as it reads the land. */
-export function* layFall(terrain, x, z, wide, { fought, barsNear, cut }) {
+export function* layFall(terrain, x, z, wide, { fought, barsNear, thingsNear, cut }) {
   const spring = terrain.heightAt(x, z);
   let behind = -Infinity;
   for (let k = 0; k < 8; k++) behind = Math.max(behind, terrain.heightAt(x + Math.cos(k * 0.785) * FALLS.back, z + Math.sin(k * 0.785) * FALLS.back));
@@ -58,8 +58,8 @@ export function* layFall(terrain, x, z, wide, { fought, barsNear, cut }) {
   if (behind < spring + FALLS.behind) return null;
   const { ends, points: raw, pool } = yield* runOf(terrain, x, z, { level: terrain.plan.liquid?.level, fill: FALLS.pool });
   if (ends === 'far' || raw.length < 6 || (pool && pool.corners.length > FALLS.corners)) return null;
-  const ground = drawnGround(terrain), points = rounded(raw).map((p) => ({ ...p, bed: ground.at(p.x, p.z) }));
-  yield ground.reads;
+  const ground = drawnGround(terrain), points = rounded(raw);
+  for (const p of points) { const { reads } = ground; p.bed = ground.at(p.x, p.z); yield ground.reads - reads; }
   let y = pool ? pool.level : -Infinity;
   for (let i = points.length - 1; i >= 0; i--) { y = Math.max(y, points[i].bed + OVER); points[i].y = y; if (y - points[i].bed > FALLS.pool + 4) return null; } // (the rounded way must not cut through a wall)
   const fall = dropOf(points);
@@ -67,18 +67,19 @@ export function* layFall(terrain, x, z, wide, { fought, barsNear, cut }) {
   const mid = points[fall.foot];
   if (fought(mid.x, mid.z, FALLS.off)) return null;
   const all = pool ? [...points, ...pool.corners.filter((c) => c.bed < pool.level).map((c) => ({ ...c, y: pool.level }))] : points, far = Math.max(...all.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z)));
-  if (far > FALLS.reach) return null;
+  if (far > FALLS.reach || all.some((p) => Math.floor(p.x / FALLS.apart) !== Math.floor(x / FALLS.apart) || Math.floor(p.z / FALLS.apart) !== Math.floor(z / FALLS.apart))) return null; // (its square is its own: land.js around)
   const bars = barsNear(mid.x, mid.z, far + wide, 1);
   if (all.some((p) => fought(p.x, p.z, FALLS.along) || (cut && cut(p.x, p.z, p.bed) < p.bed - 0.02) || bars.some((b) => !(b.from > p.y) && !(b.to < p.y - 1) && Math.hypot(b.x - p.x, b.z - p.z) < b.r + wide / 2))) return null;
-  return { points, fall, pool, ends, wide };
+  const things = yield* thingsNear(mid.x, mid.z, far + wide, true);
+  return all.some((p) => things.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r + wide / 2)) ? null : { points, fall, pool, ends, wide };
 }
 
-/** One stream's skin: a strip laid along its way, three across, and its pool, between the ground's own corners. */
-function skin({ points, pool, wide }, ground) {
+/** One stream's skin, `{ pos, run, index }`: a strip laid along its way, three across, and its pool, between the ground's own corners. A generator that yields as it reads the land. */
+function* skin({ points, pool, wide }, ground) {
   const pos = [], run = [], index = [];
   let time = 0;
-  points.forEach((p, i) => {
-    const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], flat = Math.hypot(b.x - a.x, b.z - a.z) || 1, slope = (a.y - b.y) / flat, steep = Math.min(1, Math.max(0, (slope - 0.5) / 0.9));
+  for (const [i, p] of points.entries()) {
+    const { reads } = ground, a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], flat = Math.hypot(b.x - a.x, b.z - a.z) || 1, slope = (a.y - b.y) / flat, steep = Math.min(1, Math.max(0, (slope - 0.5) / 0.9));
     if (i) time += Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y, p.z - points[i - 1].z) / (SLOW + (FAST - SLOW) * steep);
     const w = (wide / 2) * Math.min(1, 0.25 + i / 7);
     for (const s of [-1, 0, 1]) {
@@ -87,12 +88,16 @@ function skin({ points, pool, wide }, ground) {
       run.push(s, time, steep, -1);
     }
     if (i) for (const s of [0, 1]) { const q = (i - 1) * 3 + s; index.push(q, q + 3, q + 1, q + 1, q + 3, q + 4); }
-  });
+    yield ground.reads - reads;
+  }
   if (pool) {
     const from = pos.length / 3, at = new Map(pool.corners.map((c, i) => [`${c.x},${c.z}`, from + i]));
     for (const c of pool.corners) { pos.push(c.x, pool.level, c.z); run.push(0, c.x * 0.05 + c.z * 0.03, 0, Math.max(0, pool.level - c.bed)); }
     for (const c of pool.corners) { const four = [[0, 0], [10, 0], [0, 10], [10, 10]].map(([i, j]) => at.get(`${c.x + i},${c.z + j}`)); if (four.every((k) => k !== undefined)) index.push(four[0], four[2], four[1], four[1], four[2], four[3]); }
   }
+  return { pos, run, index };
+}
+function geometryOf({ pos, run, index }) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('run', new THREE.Float32BufferAttribute(run, 4));
@@ -100,7 +105,7 @@ function skin({ points, pool, wide }, ground) {
   return g;
 }
 
-export function createFalls({ terrain, seed, shared, cut, fought, barsNear, takes }) {
+export function createFalls({ terrain, seed, shared, cut, fought, barsNear, thingsNear, takes }) {
   const group = new THREE.Group(), puffs = createPuffs(shared, FALLS.near, { colour: 0xf4f9fc, rise: 3.5, life: 3.2, size: [3, 12] }), none = new THREE.BufferGeometry();
   none.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
   none.setAttribute('run', new THREE.Float32BufferAttribute(new Float32Array(12), 4));
@@ -120,10 +125,10 @@ export function createFalls({ terrain, seed, shared, cut, fought, barsNear, take
     likely: (x, z, y, rough) => (y > terrain.mean + 40 && rough > FALLS.drop[0] ? Math.abs(rough - 90) : null),
     *settle({ x, z, rng }) {
       for (let t = 0; t < SPRINGS; t++) {
-        const run = yield* layFall(terrain, x + (t ? rng.range(-90, 90) : 0), z + (t ? rng.range(-90, 90) : 0), rng.range(...FALLS.wide), { fought, barsNear, cut });
+        const run = yield* layFall(terrain, x + (t ? rng.range(-90, 90) : 0), z + (t ? rng.range(-90, 90) : 0), rng.range(...FALLS.wide), { fought, barsNear, thingsNear, cut });
         if (!run) continue;
-        const foot = run.points[run.fall.foot], ground = drawnGround(terrain), wet = [...run.points.filter((_, i) => i % 3 === 0).map((p) => ({ x: p.x, z: p.z, r: run.wide / 2 + 5, to: p.y })), ...(run.pool?.corners.filter((c) => c.bed < run.pool.level).map((c) => ({ x: c.x, z: c.z, r: 9, to: run.pool.level })) ?? [])];
-        return { x: foot.x, z: foot.z, foot, run, bars: wet, ground };
+        const foot = run.points[run.fall.foot], wet = [...run.points.filter((_, i) => i % 3 === 0).map((p) => ({ x: p.x, z: p.z, r: run.wide / 2 + 5, to: p.y })), ...(run.pool?.corners.filter((c) => c.bed < run.pool.level).map((c) => ({ x: c.x, z: c.z, r: 9, to: run.pool.level })) ?? [])];
+        return { x: foot.x, z: foot.z, foot, run, bars: wet, made: yield* skin(run, drawnGround(terrain)) };
       }
       return null;
     },
@@ -131,7 +136,7 @@ export function createFalls({ terrain, seed, shared, cut, fought, barsNear, take
   takes(homes);
   const shown = new Array(FALLS.near).fill(null);
   group.userData.shown = shown; // (for the films)
-  const slots = createSlots(homes, FALLS.near, SEEN, (i, home) => { shown[i] = home; meshes[i].geometry = home.skin ??= skin(home.run, home.ground); }, (i) => { shown[i] = null; meshes[i].geometry = none; puffs.off(i); });
+  const slots = createSlots(homes, FALLS.near, SEEN, (i, home) => { shown[i] = home; meshes[i].geometry = home.skin ??= geometryOf(home.made); }, (i) => { shown[i] = null; meshes[i].geometry = none; puffs.off(i); });
   const skins = new Set();
   return {
     object: group, shown,

@@ -19,7 +19,7 @@ export function spouting({ every, luck }, time) {
   return { t, high: t > GEYSERS.lasts ? 0 : ease(t / 0.9) * ease((GEYSERS.lasts - t) / 2.2) * pulse };
 }
 
-export function createGeysers({ terrain, seed, shared, fill, cut, fought, barsNear, takenNear, takes }) {
+export function createGeysers({ terrain, seed, shared, fill, cut, fought, barsNear, thingsNear, takenNear, takes }) {
   const { near } = GEYSERS, group = new THREE.Group(), geometry = vent(), material = living(shared, { name: 'vent', fill, place: PLACE }), mouths = new THREE.Mesh(geometry, material), told = crowd(geometry, near);
   const plumes = createPlumes(shared, near, { colour: WATER, flare: 0.9, rise: 46, spin: 0.04, tear: 0.85 }), puffs = createPuffs(shared, near * STEAM.length, { colour: WATER }), { wind } = terrain.plan;
   mouths.frustumCulled = false;
@@ -31,7 +31,7 @@ export function createGeysers({ terrain, seed, shared, fill, cut, fought, barsNe
       const ground = drawnGround(terrain), { wide } = GEYSERS, all = Array.from({ length: 9 }, (_, k) => [x + (k < 8 ? Math.cos(k * 0.785) * wide : 0), z + (k < 8 ? Math.sin(k * 0.785) * wide : 0)]), ys = all.map((p) => ground.at(...p)), low = Math.min(...ys), high = Math.max(...ys);
       yield ground.reads;
       if (high - low > GEYSERS.fall || low < (terrain.plan.liquid?.level ?? -Infinity) + 1 || (cut && all.some(([a, b], k) => cut(a, b, ys[k]) < ys[k] - 0.02))) return null;
-      if ([...barsNear(x, z, 30, 45), ...yield* takenNear(x, z, 30)].some((b) => !(b.from > high) && Math.hypot(b.x - x, b.z - z) < b.r + wide + 4)) return null;
+      if ([...barsNear(x, z, 30, 45), ...yield* takenNear(x, z, 30), ...yield* thingsNear(x, z, 30, true)].some((b) => !(b.from > high) && Math.hypot(b.x - x, b.z - z) < b.r + wide + 4)) return null;
       return { x, y: (low + high) / 2, z, high: rng.range(...GEYSERS.high), every: rng.range(...GEYSERS.every), luck: rng.next(), bars: [{ x, z, r: wide + 4, to: high + 4 }] };
     },
   });
