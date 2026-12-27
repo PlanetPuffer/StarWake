@@ -101,6 +101,7 @@ import { createBaseVisit } from './ui/basevisit.js';
 import { createBay } from './ui/bay.js';
 import { createFrameStats, probeText } from './ui/perf.js';
 import { scoreText } from './ui/figures.js';
+import { LANE_TIME } from './sim/broadside.js';
 
 const AFAR = { least: 0.3 }; // a jump away, or what a boss or a capital does, is heard at least this loud however far
 const TELL = { least: 0.5 }; // a creature's warning, at least this
@@ -523,6 +524,9 @@ function route(ev, cleared, arrivals) {
     case 'wingOut': case 'freighterSafe': case 'convoySafe': case 'courierJump': case 'pilotOut': audio.departure('ship', heard(ev.pos, AFAR)); break;
     case 'fleetOut': audio.departure('ship', heard(ev.pos)); break; // a beaten fleet goes ship by ship: those near you are enough
     case 'beaconLit': audio.departure('capital', heard(ev.pos, FULL)); break; // as deep as a capital's leaving, until it has a sound of its own
+    case 'standoffWarn': if (ev.share >= 0.75) audio.stand(ev.side); break; // close to firing: its navy's alarm
+    case 'standoffLost': audio.lost(); audio.tell(LANE_TIME, { level: 1 }); break; // the peace is gone, and two seconds till the shells
+    case 'standoffWon': audio.mend(); break;
     case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
