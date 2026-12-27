@@ -15,6 +15,14 @@ export const SEED = 7, SECTOR = 9;
 const SPACE = (environment, seconds, then = '') => `
   if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)} })) throw new Error('no sector');
   sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
+/** Page code: navy's cruiser `design` here for `till` (seconds, and what may end them), the ships of a last wave called about it. */
+const NAVY_WAVE = (design, side, till) => `${SPACE('belt', 1)} {
+    const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCruiser('${design}', new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
+    const on = (seconds, ended = () => false) => { for (let i = 0; i < seconds * 10 && !ended(); i++) sw.advance(0.1); };
+    on(${till});
+    for (const [role, n, ...p] of [['gunboat', 3, -120, 60, -40], ['frigate', 2, -140, 20, 80], ['strafer', 4, -160, -40, 60], ['dart', 6, -200, 40, 0]]) s.spawnGroup(role, at(...p), n, undefined, undefined, { side: '${side}' });
+    sw.advance(0.5);
+    ${FACE('at(-420, 60, -60)', 'at(0, 0, 0)')} }`;
 /** Page code: inside a solar flare as it burns, looking along it from off its middle, the dearest place to see it from; or the same view of the same moment without it. */
 const FLARE = (there) => {
   const look = FACE('mid.clone().add(new V(0, 60, 0))', 'mid.clone().addScaledVector(e.dir, 300).add(new V(60, 60, 40))');
@@ -519,6 +527,8 @@ export const SCENES = {
     const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCrescent(new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
     sw.advance(14); s.spawnGroup('gunboat', at(-120, 60, -40), 3, undefined, undefined, { side: 'hegemony' }); s.spawnGroup('strafer', at(-160, -40, 60), 4, undefined, undefined, { side: 'hegemony' });
     ${FACE('at(-420, 60, -60)', 'at(0, 0, 0)')} }`,
+  vigilwave: NAVY_WAVE('vigil', 'compact', '14'), // a navy's cruiser with a full last wave about it, side on from 420: the Vigil's six lamps lit on its ships…
+  bombardwave: NAVY_WAVE('bombard', 'hegemony', '30, () => c.volley && c.volley.t > 5'), // …and the Bombard, its breech open and its lane lying still past you
   crescentcharge: `${SPACE('belt', 1)} { // …and in mid-charge, both its beams meeting, from abeam of them (a build without the charge draws it going round)
     const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCrescent(new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
     s.invincible = true; sw.advance(8); const ahead = at(-600, 30, -60); if (c.charge) { c.thorns.next = c.pack.next = Infinity; c.charge.next = 0; }
@@ -602,7 +612,13 @@ export const SCENES = {
   gashigh: GAS([0, 420, 300], [-200, 60, -900]), // the gas giant: down on its sea of cloud…
   gaslow: GAS([200, 95, 500], [-300, 70, -900], true), // …low over the billows, your guns going…
   gasskim: GAS([0, 25, 0], [-600, 30, -500]), // …half in them…
-  gasinside: GAS([300, -90, 0], [-600, -80, -500]), // …and down inside
+  gasinside: GAS([300, -90, 0], [-600, -80, -500]), // …down inside…
+  gasfight: `${GAS([0, 230, 0], [-300, 150, -700], true)} { // …and in a fight before one of its works, a bolt about to stand
+    const s = sw.sim, p = s.works[0].flight.position, l = Math.hypot(p.x, p.z), at = { x: p.x * (1 - 380 / l), y: 230, z: p.z * (1 - 380 / l) };
+    const on = (k, up) => s.player.flight.position.clone().set(p.x * (1 - k / l), up, p.z * (1 - k / l));
+    s.spawnGroup('dart', on(150, 260), 6); s.spawnGroup('gunboat', on(120, 300), 1); s.spawnGroup('frigate', on(200, 130), 2);
+    Object.assign(s.hazards.bolt, { phase: 'tell', timer: 1.8, x: on(190, 0).x + 60, z: on(190, 0).z });
+    ${FACE('at', '{ x: p.x, y: 200, z: p.z }')} }`,
   shallows: SURFACE('ocean', 0, FACE('{ x: 375, y: 42, z: -120 }', '{ x: 492, y: 5, z: -181 }').repeat(8)), // low by a village on stilts, once all that lives by the sea is there: the sea's dearest
   // low by a village of each dry land that has them, a fall, a geyser or a dust devil in sight too, once they are found
   rockyfolk: SURFACE('rocky', 0, FACE('{ x: -650, y: 82, z: 1250 }', '{ x: -550, y: 45, z: 1260 }').repeat(12)),
@@ -658,6 +674,24 @@ export const SCENES = {
     f.quaternion.identity();
     sw.aim.reset(f.quaternion);
     sw.advance(1 / 60);
+  }`),
+  grazers: SURFACE('ice', 0, `{ // two pairs of grazers low before you, you close in their dust (four strafers where a build has none)
+    const s = sw.sim, f = s.player.flight, four = [], put = (role) => { try { return s.spawnGroup(role); } catch { return []; } };
+    for (const e of s.enemies) e.alive = false;
+    for (const role of ['grazer', 'strafer']) for (let i = 0; i < 40 && four.length < 4; i++) four.push(...put(role));
+    let way = null;
+    for (let k = 0; k < 200; k++) {
+      const a = four[0].flight;
+      way = a.velocity.clone().setY(0).normalize();
+      if (k === 160) four.forEach((e, i) => { e.flight.position.set(a.position.x - way.z * 14 * i, 0, a.position.z + way.x * 14 * i); e.flight.position.y = s.terrain.surfaceAt(e.flight.position.x, e.flight.position.z) + 18; e.flight.velocity.copy(a.velocity); e.flight.quaternion.copy(a.quaternion); });
+      for (const e of four) e.ai.timer = Math.max(e.ai.timer, 2);
+      f.position.copy(a.position).addScaledVector(way, -45);
+      f.position.y = Math.max(a.position.y + 12, s.terrain.surfaceAt(f.position.x, f.position.z) + 14);
+      f.velocity.copy(a.velocity);
+      f.quaternion.setFromRotationMatrix(new sw.gfx.camera.matrix.constructor().lookAt(f.position, a.position, f.position.clone().set(0, 1, 0)));
+      sw.aim.reset(f.quaternion);
+      sw.advance(1 / 60);
+    }
   }`),
   cloudout: SMOKED(24), // a smoke gun's cloud filling the view from outside it…
   cloudin: SMOKED(0), // …from its middle…

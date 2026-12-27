@@ -164,7 +164,7 @@ export function* buildView(sim, gfx, base = null) {
   const world = base ? standIn(base, root, scene) : sim.terrain?.plan.biome === GAS ? createGasWorld(sim, root, scene, gfx) : sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
-  const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
+  const hazards = sim.hazards && !sim.hazards.bolt ? createHazards(sim, root, scene) : null;
   const burners = sim.landing ? createBurnerFlames(sim, root, sim.landing.most) : null;
   const weather = sim.terrain && !base ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust, your base neither
   if (weather) root.add(weather.object);
@@ -328,7 +328,7 @@ export function* buildView(sim, gfx, base = null) {
     burners?.update(time);
     walker?.sync(dt, time, gfx.quality, camera.position);
     casters?.sync(gfx.quality);
-    world.update(time, camera, gfx.quality, hazards?.dust);
+    world.update(time, camera, gfx.quality, hazards?.dust, alpha);
     casters?.lay(gfx.quality);
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
@@ -396,7 +396,8 @@ export function* buildView(sim, gfx, base = null) {
     *settle() {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
-      if (sim.crescentDue) crescent.ready();
+      if (sim.cruiserDue === 'crescent') crescent.ready();
+      else if (sim.cruiserDue) yield* cruisers.prepare(sim.cruiserDue);
       yield* actors.read(gfx.quality);
       beacon?.ready();
       gate.ready();

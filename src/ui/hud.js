@@ -41,7 +41,7 @@ export { BOSS_NAMES, CAPITAL_NAMES, placeLabel };
 import { TWISTS } from '../sim/twists.js';
 import { homeGround } from '../sim/territory.js';
 import { TARGET_RANGE } from '../sim/targeting.js';
-import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, waveName } from './messages.js';
+import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, biomeBelow, clock, createBoard, fitLog, groundGoal, latchWarning, launchWarning, placeLabel, waveName } from './messages.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
@@ -80,7 +80,7 @@ const yours = (doing) => Boolean(doing) && !doing.who.wing;
 const rayAtYou = ({ act, over, noose, caught }) => (act?.mode !== 'set' && yours(act)) || yours(over) || yours(noose) || yours(caught);
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
- * tractor, lunging, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
+ * tractor, lunging, popping up at you with its lamps lit, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
  * wreck, which rises as a fusion unless shot first (see wake.js). A boss's attack on a wingman (see bossquarry.js) is
  * no danger of yours.
  */
@@ -89,7 +89,7 @@ export function dangerous(e) {
   return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance')) || menaces(e)
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'veilwing' && mode !== 'glide')
-    || (e.role === 'devilfish' && rayAtYou(e.ai))
+    || (e.role === 'devilfish' && rayAtYou(e.ai)) || (e.role === 'grazer' && e.ai.charge > 0 && (e.ai.quarry?.role ?? 'player') === 'player')
     || (e.role === 'barbshell' && mode === 'tell') || (e.role === 'husk' && !e.claim.hauled);
 }
 
@@ -840,7 +840,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       return m.won ? 'THEY STAND DOWN' : m.done ? 'THE PEACE IS LOST · GET CLEAR' : `STANDOFF · ${clock(m.left)} · KEEP THE ROGUES OFF`;
     }
     case 'gate': return sim.gate?.breakOff ? 'LEAVE BY THE BREAK OFF HOLE' : sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
-    case 'descend': return `DESCEND · ${homeGround(sim.territory, sim.ship.side) ? 'DEFEND THE NESTS' : 'DESTROY THE GROUND TARGETS'}`;
+    case 'descend': return `DESCEND · ${homeGround(sim.territory, sim.ship.side) ? 'DEFEND THE NESTS' : groundGoal(biomeBelow(sim))}`;
     case 'surface': {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';
@@ -2027,14 +2027,14 @@ export function createHud(root) {
         }
         if (scan && seen) ringed(scanned++, s, scan === 'hidden', markOf(e, sim));
       }
-      // the Bloom's cruiser, no enemy of the list: an arrow to it at any range, as a boss's
-      const crescent = p.alive && sim.crescent?.alive && !arriving(sim.crescent) && shown < arrows.length ? sim.crescent : null;
-      if (crescent) {
-        const arrow = arrows[shown++], s = projectToScreen(crescent.flight.position, camera, width, height), out = !onScreen(s, width, height);
+      // the cruiser that leads the wave, no enemy of the list: an arrow to it at any range, as a boss's
+      const cruiser = p.alive && sim.waveCruiser?.alive && !arriving(sim.waveCruiser) && shown < arrows.length ? sim.waveCruiser : null;
+      if (cruiser) {
+        const arrow = arrows[shown++], s = projectToScreen(cruiser.flight.position, camera, width, height), out = !onScreen(s, width, height);
         arrow.style.display = out ? '' : 'none';
         if (out) {
           edgeArrow(arrow, s, cx, cy);
-          tint(arrow, markOf(crescent, sim));
+          tint(arrow, markOf(cruiser, sim));
           arrow.classList.add('arrow-boss');
           arrow.classList.remove('arrow-danger', 'arrow-warned', 'arrow-tail', 'arrow-hidden');
         }

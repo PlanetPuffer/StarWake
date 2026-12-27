@@ -17,6 +17,7 @@ import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
 import { openPlates, wholeWings } from '../gen/shipkit/starwake.js';
 import { raidersAhead } from './raidersahead.js';
+import { grazerLamps, grazerWake } from './grazerwake.js';
 import { landerLook } from './landerlook.js';
 import { createLanderShields } from './landershield.js';
 import { createStalkerLook } from './stalkerlook.js';
@@ -181,6 +182,7 @@ const LOOKS = {
     const { charge } = ship.ai;
     mesh.userData.setGlow(charge * (0.6 + 0.4 * Math.sin(t * (8 + charge * 20))));
   },
+  grazer: (ship, mesh) => (ship.ai.charge > 0 ? mesh.userData.setGlow(1) : mesh.userData.setGlow(0, 0.25)), // its lamps, low till it pops up (their flare: grazerwake.js)
   jelly(ship, mesh, t) {
     const tell = Math.max(0, 1 - ship.ai.timer / JELLY_TELL); // its bell swells and lights before it bursts
     mesh.userData.setSwell(JELLY_SWELL * tell);
@@ -396,6 +398,7 @@ export function* buildActors(sim, root, shade = null) {
   const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
   let late = 0; // how far behind the sim this frame is drawn (s)
   const stormlight = createStormLight(group); // what a Storm Fort throws
+  const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   yield;
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
@@ -844,7 +847,7 @@ export function* buildActors(sim, root, shade = null) {
         break;
       }
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
-      case 'trailShake': effects.sparks(ev.pos, true); break; // a missile loses you in the Starwake's wake
+      case 'trailShake': case 'veiled': effects.sparks(ev.pos, true); break; // a missile loses you in the Starwake's wake, or near your Hive-ark
       case 'trailMend': effects.repairSparks(ev.pos); break; // …and a friend begins to mend in it
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
       case 'arc': ordnance.leap(ev.from, ev.to, ev.owner, ev.seed); break;
@@ -987,6 +990,10 @@ export function* buildActors(sim, root, shade = null) {
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
         if (ship.lander) landerLook.update(entry, dt, sim.terrain?.surfaceAt ?? null, effects);
+        if (ship.role === 'grazer') {
+          grazerWake(entry, dt, sim.terrain, effects);
+          grazerLamps(entry, dt, effects);
+        }
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
         if (ship.ai?.walker) stalkers.update(entry, dt, time, sim.terrain?.surfaceAt ?? null);
         mesh.userData.setLit?.(!ship.hidden); // a command drone's lantern
@@ -1063,7 +1070,7 @@ export function* buildActors(sim, root, shade = null) {
       beams.sync(sim.lines, time);
       effects.syncBolts(sim.projectiles, joinOf);
       drawStrikes();
-      wreckage.update(dt, sim.terrain?.surfaceAt ?? null, sim.capitals, quality); // on a surface the chunks fall to the ground
+      wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time);
       spores.sync(sim.spores, time);

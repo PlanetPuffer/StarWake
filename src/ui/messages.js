@@ -32,6 +32,7 @@ import { INTERCEPT_TIME } from '../sim/intercept.js';
 import { PLAY_TIME } from '../sim/voyage.js';
 import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { GAS } from '../gen/terrain.js';
 import { THINGS } from './basemodel.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
@@ -89,10 +90,15 @@ export const clock = (seconds) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+/** What there is to do on a planet of `biome`, as the goal line has it. */
+export const groundGoal = (biome) => (biome === GAS ? 'DESTROY THE TARGETS ON THE WORKS' : 'DESTROY THE GROUND TARGETS');
+/** The biome of the planet below, for a planet sector still in space. */
+export const biomeBelow = (sim) => sim.plan?.planets?.[sim.plan.descent]?.type;
+
 /** Where a sector is: its environment, or on a surface its biome. */
 export function placeLabel(sim) {
   if (sim.baseFight) return 'CAIRN';
-  return (sim.terrain ? `${sim.terrain.plan.biome} surface` : ENVIRONMENT_NAMES[sim.plan.environment]).toUpperCase();
+  return (sim.terrain ? (sim.terrain.plan.biome === GAS ? 'gas giant' : `${sim.terrain.plan.biome} surface`) : ENVIRONMENT_NAMES[sim.plan.environment]).toUpperCase();
 }
 
 /** A side's short name. */
@@ -400,7 +406,7 @@ export function arrivalGoal(sim) {
   const waves = n === 1 ? 'CLEAR THE WAVE' : `CLEAR ${n} WAVES`;
   if (sim.stage === 'space') return n === 0 ? 'DESCEND' : `${waves}, THEN DESCEND`;
   if (sim.landing) return LANDING_GOAL;
-  if (sim.terrain && sim.objective) return 'DESTROY THE GROUND TARGETS';
+  if (sim.terrain && sim.objective) return groundGoal(sim.terrain.plan.biome);
   return n > 0 ? waves : 'ARRIVING';
 }
 
@@ -652,6 +658,10 @@ export function messageFor(ev, sim) {
     case 'decoysOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW DECOYS') } : null;
     case 'flaresOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW FLARES') } : null;
     case 'crewMend': return { news: news('good', 'THE WRECK\'S DRONES ARE MENDING YOUR HULL') };
+    case 'pulledBack': return { news: news('bad', 'SHOT DOWN · OUR CAPITAL PULLED YOU INTO ITS BAY') };
+    case 'veiled': return ev.first ? { news: news('good', 'NEAR OUR ARK · THEIR MISSILES LOSE YOU') } : null;
+    case 'falseOrder': return { news: news('good', `OLD CODES · A FALSE ORDER HOLDS THEIR NEXT GROUP FOR ${ev.seconds} S`) };
+    case 'sheltered': return { news: news('good', 'NEAR OUR CAPITAL · YOUR SHIELD COMES BACK FASTER') };
     case 'dronesMended': return ev.first ? { news: news('good', `OUR DRONES MENDED A ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
     case 'rivalHeals': return { news: news('plain', 'THEIR CREWS MEND DAMAGED PARTS') };
     case 'salvaged': return ev.first ? { news: news('money', `OUR TUG BROUGHT IN A WRECK · +${ev.credits} CREDITS`) } : { kit: pickupNote({ kind: 'credits', credits: ev.credits }) }; // then as a chip is
@@ -771,7 +781,12 @@ export function messageFor(ev, sim) {
     case 'broodStirs': return ev.first ? { news: news('bad', 'NO WRECKS LEFT TO HAUL · THE CRESCENT BREEDS ITS OWN') } : null;
     case 'crescentIn': return { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
     case 'raiderOut': return ev.first ? { news: news('bad', "THE DEAD COME OUT AT ITS STERN · HIT THEM IN THE GATE") } : null;
-    case 'cruiserDown': return ev.design === 'crescent' ? { news: news('good', 'THE CRESCENT IS BREAKING UP', { ends: true }) } : null;
+    case 'cruiserIn': return { news: news('bad', ev.design === 'vigil' ? 'A VIGIL LEADS THEM · ITS LAMPS COVER THEIR SHIPS' : 'A BOMBARD LEADS THEM · KEEP OUT OF ITS LANE') };
+    case 'cruiserCharge': if (!ev.leads) return null; // a fleet battle's is said by nobody
+      return ev.mate !== undefined ? onMate(ev, sim, 'THE BOMBARD') : ev.first ? { news: news('bad', 'THE BOMBARD IS CHARGING · HIT ITS BREECH TO SPOIL THE SHOT') } : null;
+    case 'shotSpoiled': return ev.leads && ev.first ? { news: news('good', 'ITS SHOT IS SPOILED') } : null;
+    case 'lampTurns': return ev.first && ev.mate === undefined ? { news: news('bad', 'ITS FREE LAMPS ARE TURNING ON YOU') } : null;
+    case 'cruiserDown': return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
     case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
     case 'dropship': return { news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
@@ -791,14 +806,15 @@ export function messageFor(ev, sim) {
     case 'domeDown': return ev.guarding && !ev.yours ? { news: news('good', 'SHIELD DOME DOWN · ITS TARGET IS OPEN') } : null;
     case 'objectiveDone':
       return { turn: turn(SMALL, 'good', sim.landing ? 'GROUND HELD' : 'TARGETS DOWN', `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}`) };
-    case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : 'Destroy the ground targets') };
+    case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : biomeBelow(sim) === GAS ? 'Destroy the targets on the works' : 'Destroy the ground targets') };
     case 'gateOpen': // a warp hole opens on a lost battle, which has said so; a duel's way out says which it is
       if (ev.snare) return { news: news('good', 'WARP GATE OPEN') };
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };
       if (ev.hole && sim.duel) return null; // lost with no room astern all duel long: the comms have said the way out is open
       return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { turn: turn(SMALL, 'plain', 'WARP GATE OPEN', ev.mends ? 'Its light mends your hull' : undefined) };
     case 'pickup': return { kit: pickupNote(ev, sim.ship?.side) };
-    case 'supply': return { kit: supplyNote(ev.id, ev.stowed, sim.ship?.side) };
+    case 'supply': return { kit: supplyNote(ev.id, ev.stowed, sim.ship?.side), ...(ev.from === 'foundry' && { news: news('good', `FOUNDRY · A FREE ${itemFor(ev.id, sim.ship?.side).name.toUpperCase()}`) }) };
+    case 'foundryIdle': return { news: news('plain', ev.why === 'full' ? 'FOUNDRY · YOU CARRY ALL YOU CAN' : ev.why === 'spent' ? 'FOUNDRY · NOTHING MORE THIS SECTOR' : `FOUNDRY · THE NEXT ITEM IS READY IN ${ev.wait} S`) };
     case 'distress': return { news: news('bad', distressText(ev), { ends: true }) };
     case 'freighterSafe': return { news: news('good', distressText(ev), { ends: true }) };
     case 'freighterLost': return { news: news('bad', ev.tender ? beaconText(ev) : ev.left === null ? distressText(ev) : escortText(ev), { ends: true }) }; // a convoy's says how many are left

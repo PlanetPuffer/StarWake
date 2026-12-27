@@ -13,11 +13,10 @@ export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien
 export const WILDS = BIOMES.filter((b) => b !== 'city' && b !== 'alien');
 
 /**
- * The gas giant (see render/gasgiant/): not one of BIOMES, so no planet of a run is one yet; a debug key flies over it. Its
- * works and its sea of cloud are only drawn: what the sim takes for ground lies GAS_DEEP under the sea's level, out of the way.
+ * The gas giant (see sim/gasgiant.js and render/gasgiant/): not one of BIOMES, which are grounds to build on. It has no ground: the
+ * level of its sea of cloud is what the rest of the game takes for one, flat, though your ship and your shots go through it.
  */
 export const GAS = 'gas';
-export const GAS_DEEP = 2400;
 
 /** The arena: a square `half` from the centre each way, a ceiling this far above the mean ground, the fog's range. */
 export const SURFACE = Object.freeze({ half: 2000, ceiling: 900, fog: [450, 1600] });
@@ -186,7 +185,7 @@ export function createTerrain(plan, pads = []) {
     city(x, z) { // broad plains of gentle relief, built on
       return 30 + 18 * f(n1, x, z, 900, 3) + 6 * f(n2, x, z, 250, 2);
     },
-    gas: () => BIOME.gas.mean - GAS_DEEP,
+    gas: () => BIOME.gas.mean, // the level of its cloud, whatever its billows show
     alien(x, z) { // living ground: broad swells, folded on the high ground into soft ridges like grown tissue
       const swell = smooth(-0.4, 0.6, f(n1, x, z, 700, 4));
       const fold = 1 - Math.abs(f(n2, x, z, 260, 4));
@@ -224,7 +223,7 @@ export function createTerrain(plan, pads = []) {
       return out.set(-dx, 2 * EPS, -dz).normalize();
     },
     mean,
-    /** The level of a gas giant's sea of cloud, or null: over one, heights are counted from it. */
+    /** The level of a gas giant's sea of cloud, which your ship and your shots go through (see sim/gasgiant.js), or null. */
     cloud: plan.biome === GAS ? mean : null,
     ceiling: mean + SURFACE.ceiling,
   };

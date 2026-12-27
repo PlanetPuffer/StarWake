@@ -8,9 +8,10 @@
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { leadTarget } from '../src/sim/ai.js';
-import { shipGap, shipHit } from '../src/sim/boss.js';
+import { hullGap, shipGap, shipHit } from '../src/sim/boss.js';
 import { inLane, lanePoint } from '../src/sim/broadside.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
+import { SHELTER_REACH } from '../src/sim/capitalown.js';
 import { BATTERY, COOLANT, EMITTER, ENGINE, NODE, open, silenced, works } from '../src/sim/capitalraid.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { primaryShot } from '../src/sim/guns.js';
@@ -59,15 +60,15 @@ function shipAt(level, side, rank = 0) {
   });
 }
 
-/** Fleet battle sector `number` of `seed` for a pilot of `side`, `hands` one of BATTLE_PILOTS, `levels` what your capital is improved to (capitalstate.js), `mates` how many you bring and `rivals` whether their squadron comes (none of either unaided). */
-export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null, hires = [], levels = {}, mates = 2, rivals = true } = {}) {
+/** Fleet battle sector `number` of `seed` for a pilot of `side`, `hands` one of BATTLE_PILOTS, `levels` what your capital is improved to and `own` the upgrades only it has (capitalstate.js), `mates` how many you bring and `rivals` whether their squadron comes (none of either unaided). */
+export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null, hires = [], levels = {}, own = [], mates = 2, rivals = true } = {}) {
   const rival = side === 'compact' ? 'hegemony' : 'compact', kit = BATTLE_PILOTS[hands], item = (id) => ({ id, level: kit.level });
   const sim = createSim({
     seed, environment: 'belt', ship: shipAt(kit?.level ?? 0, side, rank),
     loadout: mergeLoadout(kit ? { primary: item('pulse'), secondaries: secondary ? [item(secondary)] : [], shield: item('standard'), modules: [] } : {}),
     sector: {
       number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival },
-      territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit && mates > 0 ? matesAt(side, 'regular', mates, seed) : [], hires, yours: capitalPerks({ broken: [], levels }),
+      territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit && mates > 0 ? matesAt(side, 'regular', mates, seed) : [], hires, yours: capitalPerks({ broken: [], levels, own }),
       pilots: kit && rivals ? { cast: castFor(newWar(seed).campaign, side), due: [], forced: false } : null, // the war's rivals: unaided, none
     },
   });
@@ -194,6 +195,8 @@ function dodging(fly) {
 
 const TIERS = ['rookie', 'regular', 'veteran'];
 
+/** A pilot pulled back into the bay launches after so long there (s): time to read the panel. */
+const ABOARD_FOR = 8;
 /** When in a battle a buying pilot's orders go out (s from the capitals' arrival). */
 export const BUY_AT = 90;
 
@@ -258,13 +261,17 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
  * then on, each as soon as it can be had and the crews are free; `mended` and `lost`, how many were done and stopped.
  * `called` is when each capital called its extra wave (s, null: it did not) and `pierced` what that took off the other's bar
  * (extrawave.js); `bars` is both hull bars, yours first, a share of a full one, every BARS_EVERY.
+ * `mortal`: your hull is your own, `mortal` the share of each hit that lands on you (a pilot who never turns away takes many): `downed`
+ * is whether you were shot down, which ends the battle there, `pulled` how often your capital pulled you back (capitalown.js), after
+ * which you launch again ABOARD_FOR later, nothing bought. `near` is the share of the battle you spent near it with a shield to bring back.
  * `shells` is how many of the capitals' broadsides struck you and `taken` all you took, shield and hull; `dodge`: you fly
  * out of their lanes (see dodging); `answers`: you turn on their extra wave (see pilotOf). `ours` and `theirs`: what each capital comes to the battle as (see comesAs).
  */
-export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all = [], way = 'with', dodge = false, answers = false, ours = null, theirs = null, ...options } = {}) {
+export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all = [], way = 'with', dodge = false, answers = false, ours = null, theirs = null, mortal = null, ...options } = {}) {
   const buy = all.filter((id) => !isFix(id)), fixes = all.filter(isFix);
-  let mended = 0, lost = 0;
+  let mended = 0, lost = 0, pulled = 0, near = 0;
   const sim = battleFor({ hands, seed, ...options, hires: toHire(options.side ?? 'compact', buy.filter((id) => TIERS.includes(id)), seed) });
+  if (mortal !== null) for (const way of ['cruising', 'boosting']) sim.ship.brace[way] *= mortal;
   const hand = BATTLE_PILOTS[hands]?.trigger ? pilotOf(hands, seed, answers) : (s) => controls(s), fly = dodge ? dodging(hand) : hand;
   const out = { ours: [], theirs: [] }, wrecks = { ours: [], theirs: [] }, launched = { ours: new Set(), theirs: new Set() }, sent = { ours: [], theirs: [] }, bare = { ours: 0, theirs: 0 };
   let caps = null, from = 0, bought = buy.length === 0;
@@ -279,7 +286,8 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     const whole = sim.player.dmg.hull + sim.player.dmg.shield;
     sim.step(DT, fly(sim));
     taken += Math.max(0, whole - sim.player.dmg.hull - sim.player.dmg.shield);
-    if (!sim.invincible) sim.player.dmg.hull = sim.player.dmg.hullMax;
+    if (!sim.invincible && mortal === null) sim.player.dmg.hull = sim.player.dmg.hullMax;
+    if (!sim.opening && sim.player.landing?.aboardT >= ABOARD_FOR) sim.launch();
     if (!caps && sim.capitals.length === 2 && sim.time >= CAPITAL_ARRIVAL + 0.5) {
       [caps, from] = [capitalsOf(sim), sim.time];
       if (ours) comesAs(caps.ours, ours);
@@ -304,6 +312,9 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     if (events.some((e) => e.type === 'orderRefunded')) bought = false;
     for (const e of events) if (e.type === 'orderAway') away.add(e.order);
     each?.(sim, t, events);
+    pulled += events.filter((e) => e.type === 'pulledBack').length;
+    if (sim.player.dmg.shield < sim.player.dmg.shieldMax && hullGap(caps.ours, sim.player.flight.position) <= SHELTER_REACH) near += DT;
+    if (mortal !== null && !sim.player.alive) break;
     shells += events.filter((e) => e.type === 'shellStrike').length;
     for (const { type } of events) if (type === 'wingDown' || type === 'pilotDown') down[type === 'wingDown' ? 'ours' : 'theirs']++;
     for (const e of events) if (e.type === 'extraWave') called[e.capital === caps.ours.id ? 'ours' : 'theirs'] = t;
@@ -323,5 +334,5 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
   const mine = caps.ours.hullBar, rival = caps.theirs.hullBar;
-  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, broken: sim.battleLeft ?? [], away: away.size, healed, called, pierced, bars, out, wrecks, sent, bare, down, shells, taken, mended, lost };
+  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, broken: sim.battleLeft ?? [], away: away.size, healed, called, pierced, bars, out, wrecks, sent, bare, down, shells, taken, mended, lost, downed: mortal !== null && !sim.player.alive, pulled, near: near / (sim.time - from) };
 }

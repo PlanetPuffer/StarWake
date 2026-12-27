@@ -9,21 +9,23 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm ci`: install (in every worktree; never symlink node_modules from another checkout).
 - `npm run build`: builds `dist/starwake.html`.
 - `node serve.mjs`: serves the build (`PORT=<n>` to pick the port).
-- `node --test tests/<file>.test.js`: one test file. Use targeted files while working.
+- `npm run t -- <files or patterns> [--test-name-pattern x]`: targeted tests while working: a summary, each failure in full, a log.
+  Every test file of `t`, `test:quick` and `test:queue` takes a slot of one pool for the whole machine (timing tests get it
+  to themselves, a landing goes first), so never plain `node --test` beside other builds (`scripts/test-slots.mjs`).
 - `npm run test:quick`: the test files that take seconds, the new ones (stopped at 30 s), shipshape, soundevents, mix and matchups (no timing tests or bands): run it
   before you open a PR. `scripts/land.sh` runs it first too.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
   across every worktree on this machine, first come first served: **the way to run it on this
   machine** (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a
   log it names; a failed timing test is rerun once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
-  fails by name instead of hanging the run. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
+  fails by name instead of hanging the run. See `scripts/test-queue.mjs`.
 - `npm run test:queue -- --remote`: the full suite on GitHub (`.github/workflows/tests.yml`, about 10 minutes) for your
   pushed head, all but the timing tests, which run here in the queue meanwhile; the same ten lines, and what fails is named as
   its job ends. Commit and push first. A file the time limit stopped or a lost machine took is run once more and named; one that failed never is.
   `--fresh` starts a new run instead of reading the one there is. A push starts none, and a build need not ask for one:
 - `scripts/land.sh [--dry] <n> ...` (`--dry`: only whether they can merge and fit together): **every PR goes through the full suite here, on its way into main.** The coordinating session
   runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes.
-  A build hands over with its touched tests and the timing tests its change bears on green (`--files`). GitHub runs one
+  A build hands over with its touched tests and the timing tests its change bears on green (`npm run t`). GitHub runs one
   suite at a time (16 of the account's 20 jobs), so one asked for early keeps finished work waiting. The split is by `scripts/test-times.json`. **No branch
   changes that file** (`check-pr` says so of one that does): a test it does not know gets a guess. The coordinating session refreshes it from
   landing runs, in a PR of its own, about every ten PRs or when the shards drift apart (`scripts/ci-suite.mjs times`).
@@ -57,7 +59,8 @@ when the way of working changes (edit it in a PR like any other file).
   alone (a cheaper step, a refactor); `--ignore` for event fields a change adds; see that file.
 - `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
   private lines, band, perf and test limit changes, tests, the quick test files that relate to it run
-  (two to three minutes, the nearest first; it names those it left), what it did not check (see that file).
+  (two to three minutes, the nearest first; it names those it left), the longer ones that read a changed export
+  (`--slow`: run those on GitHub and wait, before a landing), what it did not check (see that file).
 - `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its
   refusals (see that file). Only on the owner's say to merge. It tests nothing: `scripts/land.sh` does, and calls it.
 - `node scripts/fold-changes.mjs`: folds `changes/*.md` fragments into `CHANGELOG.md` (see `changes/README.md`).
@@ -189,6 +192,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
 when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
-Tab+Z, Tab+H, Tab+Backspace (the Crescent), Tab+Enter (over the gas giant, which no run has yet), Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ) and = (the Swarm). Tab works
+Tab+Z, Tab+H, Tab+Backspace (the Crescent), Tab+Enter (this sector's surface over a gas giant), Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ) and = (the Swarm). Tab works
 in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits and Shift+B shows your base in the middle, full, broken, then as it starts. `src/input/debugkeys.js` is
 the full list; `warpToRoute()`, `jumpToSector(n)` and `settleJump()` (the jump under way over at once) are hooks for `npm run shot`.

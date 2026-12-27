@@ -23,10 +23,10 @@ export function shipAt(side, rank, seed = 7) {
 }
 
 /** A squadron defence with your capital, `wing` places, `mates` of your squadron (or `squad`, the pilots themselves) and `hires` to hire, you in `ship`, invincible; its waves held off while `calm`; `broken`, the parts of your capital that are, `levels` those improved. */
-export function squadron({ side = 'compact', wing = 2, mates = 0, rank = 3, seed = 2, sector = 8, calm = true, hires = [], broken = [], levels = {}, squad = matesAt(side, 'regular', mates, seed), ship = shipAt(side, rank, seed) } = {}) {
+export function squadron({ side = 'compact', wing = 2, mates = 0, rank = 3, seed = 2, sector = 8, calm = true, hires = [], broken = [], levels = {}, own = [], squad = matesAt(side, 'regular', mates, seed), ship = shipAt(side, rank, seed) } = {}) {
   const mix = { kind: 'squadron', role: 'defence', wing, capital: DESIGN[side] };
   const run0 = {
-    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], squad, '', null, null, hires, { broken, levels }),
+    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], squad, '', null, null, hires, { broken, levels, own }),
     sector, planet: false, twist: null, territory: { kind: 'yours', sides: [HELD[side]] }, mix,
   };
   const sim = createSim({ ...sectorOptions(run0), ship }); // seed 2's card brings its wing plain

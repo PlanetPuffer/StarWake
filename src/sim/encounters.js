@@ -2,20 +2,21 @@
 // of each you have destroyed. A defeat is a player kill, a structure brought down or a derelict satellite your fire
 // broke open; a boss counts when the boss
 // itself dies (its parts are described in its entry, never counted on their own), a great walker when its core does, a capital ship when your fire
-// breaks the part that cripples it (see capitalraid.js), and the Crescent when you break it (see crescent.js).
+// breaks the part that cripples it (see capitalraid.js), and a cruiser when you break it, in a wave
+// or a fleet battle (see cruiser.js, crescent.js).
 
 import { SIM_SIDES } from './sides.js';
 
 /** The kinds of encounter, in order, and the ids in each: the catalogue the Encounters tab's pages are made from (see encounterpages.js). */
 export const ENCOUNTER_SECTIONS = Object.freeze([
-  { title: 'Ships', ids: ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether'] },
+  { title: 'Ships', ids: ['dart', 'strafer', 'grazer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether'] },
   { title: 'Machines', ids: ['pulsedrone', 'scavenger', 'buzzsaw'] },
   { title: 'Creatures', ids: ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'] },
   { title: 'Satellites', ids: ['derelict', 'relay', 'tender'] },
   { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo', 'walkercore'] },
   { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw'] },
   { title: 'Capital ships', ids: ['meridian', 'bastion', 'hiveark'] },
-  { title: 'Cruisers', ids: ['crescent'] },
+  { title: 'Cruisers', ids: ['crescent', 'vigil', 'bombard'] },
 ]);
 
 export const ENCOUNTER_IDS = Object.freeze(ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
