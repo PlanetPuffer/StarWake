@@ -84,6 +84,16 @@ export function enqueue(dir, info) {
   }
 }
 
+/** Whether process `pid` is there. */
+export function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+}
+
 /**
  * Whether a ticket still counts: not done, taken since the machine started, and its process is still there, or the test
  * run it started (which outlives a runner killed outright, and still loads the machine).
@@ -152,7 +162,7 @@ export const said = (f) => `${f.name}${f.file ? ` (${f.file}${f.line ? `:${f.lin
 export function summaryLines({ commit, counts, failures, flaky = [], slow = [], twice = [], note, log, code }) {
   const head = [`commit ${commit}`, `${counts.tests} tests: ${counts.pass} pass, ${counts.fail} fail, ${counts.cancelled} cancelled, ${counts.skipped} skipped${note ? `; ${note}` : ''}`];
   if (flaky.length) head.push(clip(`flaky perf, failed in the run and passed alone: ${flaky.map(said).join('; ')}`, 300));
-  if (slow.length) head.push(clip(`slow, nothing of it checked here, left to the full suite: add its time to scripts/test-times.json: ${slow.join(', ')}`, 300));
+  if (slow.length) head.push(clip(`slow and new, nothing of it checked here, left to the full suite: ${slow.join(', ')}`, 300));
   if (twice.length) head.push(clip(`run twice, on another machine the second time: ${twice.join('; ')}`, 300));
   const tail = [`log ${log}`, `exit ${code}`];
   const room = MAX_LINES - head.length - tail.length;
