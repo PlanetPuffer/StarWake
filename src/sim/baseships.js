@@ -20,6 +20,8 @@ export const BASE_SHIP_FIRE = 0.25;
  * you have hit (baseguns.js baseFire); eight ships doing so as well would leave you little of the force.
  */
 export const SHIP_ON_FORCE = 0.01;
+/** How much hull they have, of a wingman's of their kind: the attack wears them down, so that they come home to be mended, and those that wait have their turn. */
+export const BASE_SHIP_HULL = 0.6;
 /** Every third of them never goes further than this from the tower. */
 export const KEEPS = 500;
 /** How many of those bought fly at once. */
@@ -121,7 +123,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     const { berth: { at, yaw } } = o, { look, loadout } = drawnAs(o.i, o.level);
     _at.set(...at);
     _to.set(Math.sin(yaw), 0, Math.cos(yaw)).add(_at);
-    o.w = enrol(ship({ ship: o.id, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: SHIPS[o.id].hull * TOUGH[o.level - 1], ofBase: true }, _at, _to, true), o.i);
+    o.w = enrol(ship({ ship: o.id, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: BASE_SHIP_HULL * SHIPS[o.id].hull * TOUGH[o.level - 1], ofBase: true }, _at, _to, true), o.i);
     Object.assign(o, { at: 'sent', t: 0, set: now, way: o.out });
     last = o;
     landed = false;
