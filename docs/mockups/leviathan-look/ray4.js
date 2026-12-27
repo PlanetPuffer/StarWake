@@ -41,8 +41,8 @@ function body(k) {
 }
 
 // ---- its horns: [z, half width, up, down, x, y] ----
-const HORN = [[-5.0, 1.0, 0.75, 0.7, 2.5, 0.05], [-6.4, 1.2, 0.85, 0.75, 2.75, 0.05], [-8.6, 1.16, 0.8, 0.68, 3.2, 0.05], [-10.6, 1.02, 0.7, 0.6, 3.5, 0], [-12.4, 0.9, 0.62, 0.52, 3.6, -0.05], [-14.8, 0.74, 0.5, 0.42, 3.42, -0.15], [-17.4, 0.52, 0.36, 0.3, 2.86, -0.28], [-19.2, 0.3, 0.22, 0.18, 2.36, -0.38], [-20.8, 0.04, 0.04, 0.04, 1.8, -0.46]];
-const S = [2.75, 0.05, -6.0], E = [3.52, 0, -11.0], MUZZLE = [2.02, -0.24, -18.4];
+const HORN = [[-5.0, 1.0, 0.75, 0.7, 2.5, 0.05], [-6.4, 1.18, 0.85, 0.75, 2.72, 0.06], [-8.4, 1.1, 0.78, 0.66, 3.05, 0.08], [-10.0, 0.98, 0.68, 0.58, 3.25, 0.1], [-11.4, 0.88, 0.6, 0.5, 3.34, 0.12], [-13.4, 0.72, 0.48, 0.4, 3.28, 0.12], [-15.6, 0.5, 0.34, 0.28, 3.0, 0.1], [-17.4, 0.28, 0.2, 0.17, 2.62, 0.06], [-18.8, 0.04, 0.04, 0.04, 2.22, 0.02]];
+const S = [2.75, 0.05, -6.0], E = [3.3, 0.1, -10.4], MUZZLE = [2.42, 0.04, -16.6];
 const along = (a, b) => HORN.filter(([z]) => z <= a && z >= b).toReversed();
 /** Armour round a horn from `a` back to `b`: one plate over its top and outer side, one under; its inner side is red. */
 const cased = (k, at, a, b, up = 0) => {
@@ -52,20 +52,20 @@ const cased = (k, at, a, b, up = 0) => {
 };
 const HULL = { section: LENS, smooth: true, steps: 4, paint: 'dark', ends: ['dark', 'dark'] };
 const upper = from(S, (k) => {
-  const { at } = k.hull([[-11.8, 0.9, 0.62, 0.52, 3.58, -0.03], ...along(-5, -10.7)], HULL);
-  cased(k, at, -11.75, -6.6, 0.09); // (laps over the next one)
+  const { at } = k.hull([[-11.1, 0.9, 0.61, 0.51, 3.33, 0.12], ...along(-5, -10.2)], HULL);
+  cased(k, at, -11.05, -6.6, 0.09); // (laps over the next one)
 });
 const fore = from(E, (k) => {
-  const { at } = k.hull([...along(-12, -22), [-11.2, 0.72, 0.5, 0.42, 3.56, -0.02], [-10.4, 0.4, 0.34, 0.3, 3.5, 0]], HULL);
-  cased(k, at, -20.3, -11.5);
+  const { at } = k.hull([...along(-11.3, -22), [-10.6, 0.72, 0.5, 0.42, 3.29, 0.11], [-9.8, 0.4, 0.34, 0.3, 3.23, 0.1]], HULL);
+  cased(k, at, -18.3, -10.85);
   // Its long gun, let into the inner side.
-  const line = [[2.62, -0.1, -12.6], [2.5, -0.14, -14.6], [MUZZLE[0] + 0.12, -0.2, -17.2], MUZZLE];
+  const line = [[2.5, 0.08, -11.8], [2.52, 0.08, -13.6], [2.56, 0.07, -15.4], MUZZLE];
   beam(k, line, [[0.4, 0.4], [0.36, 0.36], [0.26, 0.26], [0.22, 0.22]], { n: 8, paint: 'metal' });
-  k.rod([2.08, -0.22, -17.8], [2.0, -0.245, -18.6], 0.24, { r1: 0.26, seg: 10, paint: 'dark' });
-  k.rod([2.0, -0.245, -18.58], [1.99, -0.247, -18.68], 0.17, { seg: 10, paint: 'heat' });
+  k.rod([2.52, 0.05, -16.0], [2.41, 0.04, -16.8], 0.24, { r1: 0.26, seg: 10, paint: 'dark' });
+  k.rod([2.413, 0.04, -16.78], [2.4, 0.04, -16.88], 0.17, { seg: 10, paint: 'heat' });
 });
 /** Where a horn's gun fires from, and its point: [its piece, less the side, where in it]. */
-export const GUN = ['fore', MUZZLE.map((v, i) => v - E[i])], POINT = ['fore', [1.8 - E[0], -0.46 - E[1], -20.8 - E[2]]];
+export const GUN = ['fore', MUZZLE.map((v, i) => v - E[i])], POINT = ['fore', [2.22 - E[0], 0.02 - E[1], -18.8 - E[2]]];
 
 // ---- its wings, [x, y, leading z, trailing z of the armour, thickness], and how far back the feathers reach ----
 export const SPAN = [[3.4, 0.1, -5.6, 3.6, 2.1], [6.4, 0.25, -4.8, 3.5, 1.75], [10, 0.35, -2.9, 3.6, 1.25], [12.6, 0.38, -1.0, 4.0, 0.95], [15.2, 0.36, 1.2, 4.6, 0.66], [17.8, 0.3, 3.9, 6.1, 0.42], [20.8, 0.16, 8.2, 8.9, 0.12]];
@@ -158,10 +158,10 @@ function pose({ open = 0, bend = 0, openR = 0, openL = 0, bendR = 0, bendL = 0, 
     p[`tip${s}`].rotation.set(0, 0.12 * sweep - 0.3 * fold, 0.04 + 0.5 * wave(1.4) + 0.42 * up - 0.2 * fold - 0.6 * cup);
   }
   const swing = (late, by) => by * Math.sin(beat - late) * flap;
-  p.tail1.rotation.set(-0.8 * cock + swing(1.2, 0.06), 0.3 * sway, 0);
-  p.tail2.rotation.set(-0.82 * cock + swing(1.8, 0.08), 0.36 * sway, 0);
+  p.tail1.rotation.set(-0.46 * cock + swing(1.2, 0.06), 0.3 * sway, 0);
+  p.tail2.rotation.set(-0.6 * cock + swing(1.8, 0.08), 0.36 * sway, 0);
   p.tail3.rotation.set(-0.8 * cock + swing(2.4, 0.09), 0.42 * sway, 0);
-  p.head.rotation.set(-0.72 * cock + swing(3, 0.08), 0.42 * sway, 0);
+  p.head.rotation.set(-1.2 * cock + swing(3, 0.08), 0.42 * sway, 0);
   for (const n of ['T', 'R', 'L']) p[`fin${n}`].rotation.set(-0.42 * spread, 0, 0);
   for (const name of lost) p[name].visible = false;
 }
@@ -169,7 +169,7 @@ function pose({ open = 0, bend = 0, openR = 0, openL = 0, bendR = 0, bendL = 0, 
 export const RAY4 = {
   name: 'the Ray', pieces, pose, unit: 10, origin: true, moving: true, radius: 60, flame: 9, wound: 2.2, base: { flap: 0.3, beat: 0.6, burn: 1.6, heat: 0.12 },
   palette: EMBER, travel: { open: [0, 1], bend: [-1, 1], lift: [-0.8, 1], cock: [0, 1], spread: [0, 1] },
-  paints: { ...PAINTS, body: 0xf7ecd4, patch: 0xe0d4ba, accent: 0xca5448, mark: 0xb1483d, metal: 0x96968f, dark: 0x4a4446 },
+  paints: { ...PAINTS, body: 0xfaf0d8, patch: 0xe0d4ba, accent: 0xca5448, mark: 0xb1483d, metal: 0x96968f, dark: 0x4a4446 },
 };
 /** The other reading of "more of the original", for one picture: horns as short as the first's, and its darker paint. */
 export const SHORT = { ...RAY4, name: 'the Ray, short horns', pose(state, p) { pose(state, p); for (const s of ['R', 'L']) p[`horn${s}`].scale.set(0.9, 0.9, 0.66); }, paints: { ...RAY4.paints, body: 0xb4aa95, patch: 0x8c8473, accent: 0x7d3b38, mark: 0x6c302e, dark: 0x2c292b } };

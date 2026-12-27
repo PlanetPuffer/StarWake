@@ -24,16 +24,16 @@ The owner on round three: "I like the new Ray D1 with its attacks. Can we use mo
 
 | From the first Ray | How it stands now |
 |---|---|
-| long slim horns | **longer and still slim**, two lengths a side that lap, turning level from a root sunk in the hull. Open, they bend as a bow does; there is no elbow and no drum. The first's long gun is let into the inner side of each |
+| long slim horns | **half as long again and still slim**, two lengths a side that lap, turning level from a root sunk in the hull. Open, they bend as a bow does; there is no elbow and no drum. The first's long gun is let into the inner side of each |
 | wings with a row of guns along the front | the same wing in three, the same seven guns a side, each with a lit mouth: they light before they fire |
 | lapped red feathers behind | 16 real feathers a wing, each lapping the next, and a swept red point at each tip |
-| the long tail with its finned head | one length more, so that it reaches over its back; its head is a **lit eye between three red fins that spread before it fires** |
+| the long tail with its finned head | one length more, so that it can lift high over its stern and bow forward; its head is a **lit eye between three red fins that spread before it fires** |
 | red keel, pale plates, vents | kept; the small hatches, the bomb wells and the pipes are gone, so it stays calm |
 
-From D1: horns that open and shut, the wheel, large plates, two arms and no more. **Its size:** 445 across and 520 long with its tail (the first: 424 and 461; D1: 537 and 554). 18 pieces, 26,600 triangles (D1: 17,000; round two's D: 43,500). `modelcheck` is clean through its six moves, and it reads
+From D1: horns that open and shut, the wheel, large plates, two arms and no more. **Its size:** 445 across and 500 long with its tail (the first: 424 and 461; D1: 537 and 554). 18 pieces, 26,600 triangles (D1: 17,000; round two's D: 43,500). `modelcheck` is clean through its six moves, and it reads
 light enough under the three skies (its paint is lighter than the first Ray's, which was too dark for the check).
 
-**Is it an insect?** (`outlines4.png`.) No: from above, shut, half open and wide, it is a horned ray. A horn is a twentieth as thick as its wings are wide, the wings run into the hull with no waist, and there is nothing under it. D1's two fat jaws, the last thing left of the beetle, are gone.
+**Is it an insect?** (`outlines4.png`.) No: from above, shut, half open and wide, it is a horned ray. A horn is a twentieth as thick as its wings are wide, the wings run into the hull with no waist, and there is nothing under it. After the review the horns were drawn a fifth shorter, straighter and level, since from the front they had hung and curled like jaws, and the lifted tail was given a higher, slower arc, since curled close over the back it was a scorpion's. D1's two fat jaws, the last thing left of the beetle, are gone.
 
 **What comes off:** a wing tip, an outer wing, the outer length of a horn or the whole horn, the tail. Each leaves a red joint or a dark stump, and is gone for good.
 
@@ -45,9 +45,9 @@ light enough under the three skies (its paint is lighter than the first Ray's, w
 |---|---|
 | the drill | **kept**; it fires from the row of guns |
 | the wing cut, an edge that flew off | **gone.** In its place **the ripple**: the guns fire from root to tip |
-| the horns | **kept**, slimmer and wider: they shut from 260 across |
+| the horns | **kept**, slimmer and wider: they shut from 240 across |
 | the spear, a stab | **changed: the lance**, a beam from the tail's eye at whoever is behind, near or far |
-| the dart, the tail's head that broke off, hunted and was fetched | **gone.** In its place **the whip**: the tail over its back, and a stream of fire that weaves |
+| the dart, the tail's head that broke off, hunted and was fetched | **gone.** In its place **the whip**: the tail lifted over its stern, and a stream of fire that weaves |
 | the drinking wing | **gone**: what it drank came back as wing cuts, and a wing that only soaks is no attack. In its place **the cross**, both wings at once |
 | the breach | **kept** |
 | the noose | **kept**: a line of fire in its wake; nothing leaves it and nothing is fetched |
@@ -66,9 +66,9 @@ What held for all three of the third round holds here ("What holds for all three
 |---|---|---|---|---|---|---|
 | **The ripple** (mid) | 1, every 7 s | a wall with a hole | a wing lifts and its guns light from root to tip, all but one: 0.9 s | they fire in that order, 0.5 s from root to tip, seven bolts each: a sheet of lanes 34 apart, 330 fast, reach 700, 4 each. From stage 2 the other wing answers 1.6 s later | the dark gun's lane: a hole 68 wide, at most 30 from where you are. Or over or under: the sheet is 8 thick | outer wing gone: three guns, and none dark: outside them is clear |
 | **The drill** (far) | 1, every 12 s | fire that turns | it lines up 1,000 off and starts to roll, six guns lit: 1.2 s | comes at 170, rolling 80 degrees a second, both wings firing 2.4 s: two lanes that turn like a screw, 85 to 165 out from a middle laid 60 to one side of you, which drifts on that way, 40 a second. 380 fast, 4 each | go with the middle as it drifts; it stops firing about 360 off, 1.6 s away. Or outside its tips | outer wing gone: that lane is half as wide |
-| **The horns** (close) | 1, at each close pass, about every 7 s | a strike, then a grab | the horns swing wide, their inner edges lit: 0.9 s | shut in 0.3 s: level, 260 across at the points, 30 thick, to 200 before it: 30, thrown 60. **From stage 2 it may hold on instead:** 12, then 6 a second, 3 s at most | under or over: 30. Held: boost, or 60 into that horn from anyone | one horn: half as wide, and no hold. None: neither |
+| **The horns** (close) | 1, at each close pass, about every 7 s | a strike, then a grab | the horns swing wide, their inner edges lit: 0.9 s | shut in 0.3 s: level, 240 across at the points, 30 thick, to 180 before it: 30, thrown 60. **From stage 2 it may hold on instead:** 12, then 6 a second, 3 s at most | under or over: 30. Held: boost, or 60 into that horn from anyone | one horn: half as wide, and no hold. None: neither |
 | **The lance** (behind, 120 to 900 off) | 1, on who sits in the 40 degrees behind its tail for 0.7 s | a beam | the fins spread, light runs in to the eye, a thin line follows you: 1.5 s, still for the last 0.8 | one beam down that line, 0.6 s, 9 thick, reach 900: 40. **From stage 3 it sweeps** once, level, 15 degrees in 0.8 s | break aside once the line holds still: 20. When it sweeps, under or over: 20 | tail gone: its back is safe |
-| **The whip** (mid to far, before it) | 1, every 14 s | fire that weaves | the tail comes over its back, fins spread, its eye gathering: 1.2 s | lashes from side to side for 1.8 s, and its fire weaves as it comes: a flat ribbon 200 from bend to bend, 300 fast, reach 900, 4 each | over or under the ribbon: 20 | tail gone: none |
+| **The whip** (mid to far, before it) | 1, every 14 s | fire that weaves | the tail lifts high and bows over, fins spread, its eye gathering: 1.2 s | lashes from side to side for 1.8 s, and its fire weaves as it comes: a flat ribbon 200 from bend to bend, 300 fast, reach 900, 4 each | over or under the ribbon: 20 | tail gone: none |
 | **The cross** (mid) | 2, every 15 s | three walls | both wings come forward, all the guns lit: 0.9 s | each wing fires across to the other side of you, so the two walls go through each other; at you they are one, holes 48 wide. Three times, 1 s apart, the holes half a step on each time. 320 fast, 4 each | from hole to hole: 24 to the side in the second between. Or over it: 20 | outer wing gone: that side is open beyond 150 |
 | **The breach** (from below) | 2, every 20 s | from under you | it dives away under you, lit all the way and marked at the edge of your view; an amber light grows on your belly, white as the place is fixed: 1.6 s, then 1.6 s more as it rises | straight up through that place, horns open: 40, thrown 80 | across the bar of light, 40. It goes by belly first: a good shot | no horns: 60 wide, 25 |
 | **The noose** (its wake) | 2, every 22 s | shapes the space | one wing tip burns: 1 s | it goes once round where you will be, 180 out, at 230, drawing a line of fire 32 high; as it closes the ring it draws tight in 2.2 s: 24 | up or down over the line, at any time: 25; or out by the mouth before it shuts (5 s) | both tips gone: none |
@@ -83,9 +83,9 @@ What held for all three of the third round holds here ("What holds for all three
 
 **Kept apart from the other bosses when built.** The Dreadnought's, the Prism's and the Maelstrom's long beams come from a gun ahead or turn round a ship; the lance fires only backwards and is a single stroke, and the shears are two that shut like scissors. The Ghost's wall with a gap is one wall that comes on; the ripple runs along a wing, and its hole is seen on the wing first.
 
-**What the film shows otherwise than the table.** It is quicker, to fit: the Ray flies 200 to 400, your ship boosts in most of the ways out, the lance's line holds still 0.65 s, the cross's walls are 0.85 s apart, the drill's middle does not drift, the noose is 250 out. The pictures have a lamp by the camera, brighter than the game's sky. Nothing in it has been flown or measured.
+**What the film shows otherwise than the table.** It is quicker, to fit: the Ray flies 200 to 400, your ship boosts in most of the ways out, the lance's line holds still 0.6 s and its sweep is 20 degrees in 1.2 s, the cross's walls are 0.85 s apart, the drill's middle does not drift, the noose is 250 out. Your ship's wake is drawn brighter than the game's so that it can be found. The pictures have a lamp by the camera, brighter than the game's sky. Nothing in it has been flown or measured.
 
-**Doubts.** Three of its ten (whip, shears, horns) are left the same way, up or down; if that feels samey, bank the whip and the shears as the ripple is banked. The wheel keeps you turning, and some will tire of it. Its paint has to be lighter than the first Ray's to be seen under the dark skies: the red is nearer scarlet than wine.
+**Doubts.** With its tail up and its horns forward it can still call a scorpion to mind, for the second or two of the whip. Three of its ten (whip, shears, horns) are left the same way, up or down; if that feels samey, bank the whip and the shears as the ripple is banked. The wheel keeps you turning, and some will tire of it. Its paint has to be lighter than the first Ray's to be seen under the dark skies: the red is nearer scarlet than wine. Its burns are the ship kit's own, and on so pale a hull they look something like camouflage.
 
 # The third round
 

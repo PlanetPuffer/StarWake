@@ -11,5 +11,5 @@ const row = (eye, look, fov, says) => [[RAY.name, 'The first Ray'], [RAY1.name, 
 export const ROUND = { place: 'space', sky: SKY, pictures: [
   { title: 'At one scale', tall: 330, cells: row([620, 380, 860], [0, 0, 20], 23, true) },
   { tall: 330, cells: row([0, 1150, -39], [0, 0, -40], 32, false) },
-  { title: 'The other way to read it: shorter horns, darker paint, as the first had', tall: 400, cells: [{ says: 'Not my pick', shot: from(SHORT.name, [330, 185, 440], [0, 0, 0], 38, {}, { open: 0.1 }) }] },
+  { title: 'The other way to read it: shorter horns, darker paint, as the first had', tall: 400, cells: [{ shot: from(SHORT.name, [330, 185, 440], [0, 0, 0], 38, {}, { open: 0.1 }) }] },
 ] };
