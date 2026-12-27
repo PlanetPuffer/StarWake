@@ -1543,7 +1543,8 @@ The owner on the film of PR 9, 27 December: "For the ships we by at the strip vi
 - **How strong the base is with both in** (the owner's 18 to 20 of 24): everything built, nobody firing, **20.0 of 24 at sector 8 and 19.0 at 12** (96 fights each, seeds 1101 to 1196); before a rig at s2 found its way to s1,
   19.3 and 20.3 (seeds 1001 to 1096). As many fights differ by some 0.9 by chance. An average pilot over it wins all, and does 47% of the force himself at 8 and 44% at 12 (48 fights each, seeds 1101 to 1148; his floor 40 over both).
   No gun's or ship's number was changed for it.
-  *Ruling:* `tests/basebandsfull.test.js` asks that floor of 24 fights at each sector, not 10, the limit as it was: over 20 fights it read 0.39 (one fight is anything from 0.05 to 0.75).
+  *Open:* `tests/basebandsfull.test.js` asks that floor of 24 fights at each sector now, not 10, the limit and the seeds as they were, and still reads 0.39 (seeds 101 to 124: 38% at 8, 39% at 12); 192 others read 0.45
+  (seeds 1001 to 1048 and 1101 to 1148). His share is a little over the floor, 0.44 over all 240, and one fight is anything from 0.05 to 0.75.
 
 
 ### Day and night
