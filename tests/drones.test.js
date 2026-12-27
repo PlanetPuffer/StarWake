@@ -49,6 +49,13 @@ test('they are nothing of the sim: no ship, no target and no wall', () => {
   assert.equal(scene.children.length, 0);
 });
 
+test('there are none on the ground, whatever its space held', () => {
+  const run = { ...createRun(7, [], 'wayfarer', 'compact'), sector: 5, sectorSeed: seedFor('wrecks', 7), planet: true, twist: null, boss: null, spaceWaves: 0, biome: 'rocky' }, options = sectorOptions(run);
+  const sim = createSim({ ...options, surface: { biome: 'rocky' }, sector: { ...options.sector, stage: 'surface', tame: true }, ship: shipStats(startingProgress(7)) });
+  assert.ok(sim.terrain && sim.plan.wrecks.length > 0);
+  assert.equal(createDrones(sim, new THREE.Scene(), drawnAt), null);
+});
+
 test('they hide behind their wreck as you come near and are back at work once you have gone; tame, they stay and look at you', () => {
   for (const tame of [false, true]) {
     const sim = fieldSim(7, tame), drones = createDrones(sim, new THREE.Scene(), drawnAt), far = new THREE.Vector3(0, 5000, 0);

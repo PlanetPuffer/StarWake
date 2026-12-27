@@ -37,6 +37,7 @@ function sparkShape() {
 
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _color = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0);
+const PAIR_AT = Array.from({ length: PAIRS }, (_, i) => pairAt(i)), _tear = [0, 0], _near = [0, 0, 0], _far = [0, 0, 0]; // where its pairs of plates stand, and what hullSpot works in
 const _a = { pos: new THREE.Vector3(), out: new THREE.Vector3() }, _b = { pos: new THREE.Vector3(), out: new THREE.Vector3() };
 const fract = (x) => x - Math.floor(x), rand = (a, b) => fract(Math.sin(a * 127.1 + b * 311.7) * 43758.5453), ease = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
@@ -65,15 +66,14 @@ export function wreckSpot(w, i, n, into) {
 
 /** Drone `i`'s `n`th spot on the living hull `st`, its wound `closed` (0 to 1): at the edge of a plate that is shutting; all over it, once it is whole. */
 function hullSpot(st, closed, i, n, into) {
-  let u, v;
-  if (closed >= 1) [u, v] = [1.5 * rand(i, n) - 0.8, 1.3 * rand(i, n + 0.5) - 0.65];
-  else {
+  let u = 1.5 * rand(i, n) - 0.8, v = 1.3 * rand(i, n + 0.5) - 0.65;
+  if (closed < 1) {
     const mid = (PAIRS - 1) / 2, on = closed * (mid + 1), ring = Math.min(mid, Math.max(0, on + 1.6 * rand(i, n) - 0.4)), p = Math.round(rand(i, n + 0.2) < 0.5 ? ring : PAIRS - 1 - ring);
-    const at = pairAt(p), up = rand(i, n + 0.7) < 0.5, [from, to] = woundAt(at.u);
+    const at = PAIR_AT[p], edge = woundAt(at.u, _tear)[rand(i, n + 0.7) < 0.5 ? 1 : 0];
     u = at.u + 0.035 * (rand(i, n + 0.4) - 0.5);
-    v = at.v + ((up ? to : from) - at.v) * (1 - pairShut(p, closed)) * 0.96;
+    v = at.v + (edge - at.v) * (1 - pairShut(p, closed)) * 0.96;
   }
-  const near = skinAt(u, v, 0), far = skinAt(u, v, 1);
+  const near = skinAt(u, v, 0, _near), far = skinAt(u, v, 1, _far);
   into.out.set(far[0] - near[0], far[1] - near[1], far[2] - near[2]);
   into.pos.fromArray(near).addScaledVector(into.out, 2.6 + STAND);
   into.pos.applyQuaternion(st.flight.quaternion).add(st.flight.position);
@@ -81,19 +81,28 @@ function hullSpot(st, closed, i, n, into) {
   return into;
 }
 
+let shape = null; // a drone's, and its sparks', once made
+/** They are made once a visit to the page: a generator, in steps as buildView, and at once where nobody stepped through it. */
+export function* droneShapes() {
+  if (shape) return;
+  const kit = createKit();
+  drawDrone(kit);
+  yield;
+  shape = { body: kit.finish(), parts: kit.parts, spark: sparkShape() };
+}
+
 /**
  * The drones of `sim`'s sector, in `root`; null where there is nothing to mend. `drawnAt(ship)` is where a ship is drawn, or
  * null. `sync(time, dt)` places them.
  */
 export function createDrones(sim, root, drawnAt) {
-  const wound = sim.mission?.kind === 'wound', wrecks = sim.plan.wrecks;
+  const wound = sim.mission?.kind === 'wound', wrecks = sim.derelictHulks.length > 0 ? sim.plan.wrecks : []; // none on the ground, whatever its space held
   const crew = Math.min(CREW, Math.floor(MOST / Math.max(1, wrecks.length))), atWrecks = wrecks.length * crew;
   const count = atWrecks + (wound ? AT_WOUND + MENDERS * MENDED : 0);
   if (count === 0) return null;
-  const kit = createKit();
-  drawDrone(kit);
-  const bodies = new THREE.InstancedMesh(kit.finish(), shipMaterial(paintsOf(hullPalette()), { moves: createMoves(kit.parts) }), count);
-  const sparks = new THREE.InstancedMesh(sparkShape(), new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }), count);
+  for (const _ of droneShapes());
+  const bodies = new THREE.InstancedMesh(shape.body, shipMaterial(paintsOf(hullPalette()), { moves: createMoves(shape.parts) }), count);
+  const sparks = new THREE.InstancedMesh(shape.spark, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }), count);
   for (const mesh of [bodies, sparks]) {
     mesh.frustumCulled = false;
     for (let i = 0; i < count; i++) mesh.setColorAt(i, _color.setScalar(1)); // so its program has them from the first frame
@@ -104,13 +113,16 @@ export function createDrones(sim, root, drawnAt) {
   const visits = Array.from({ length: wound ? MENDED : 0 }, () => ({ ship: null, near: 0 }));
   const _to = new THREE.Vector3(), _way = new THREE.Vector3(), _eye = new THREE.Vector3(), _turn = new THREE.Quaternion();
 
-  /** Drone `i` where `spotAt(n, into)` and the time say: at a spot for most of its turn, then over to the next in a low arc. How hard it sparks. */
-  function work(d, i, time, spotAt, pace) {
+  let closed = 0; // the wound, as this frame draws it
+  /** Drone `i`'s `n`th spot, the `k`th of its crew, on wreck `w`, or on the living hull with none, into `into`. */
+  const spotAt = (w, k, n, into) => (w ? wreckSpot(w, k, n, into) : hullSpot(sim.station, closed, k, n, into));
+  /** Drone `i`, the `k`th at wreck `w` (or at the hull), where the time says: at a spot for most of its turn, then over to the next in a low arc. How hard it sparks. */
+  function work(d, i, w, k, time, pace) {
     const t = time / pace + rand(i, 3) * 9, n = Math.floor(t), go = ease((t - n - 0.68) / 0.32);
-    spotAt(n, _a);
+    spotAt(w, k, n, _a);
     d.pos.copy(_a.pos);
     if (go > 0) {
-      spotAt(n + 1, _b);
+      spotAt(w, k, n + 1, _b);
       const far = _a.pos.distanceTo(_b.pos);
       d.pos.lerp(_b.pos, go).addScaledVector(_a.out, Math.sin(Math.PI * go) * Math.min(26, 4 + far * 0.35)).addScaledVector(_b.out, Math.sin(Math.PI * go) * Math.min(26, far * 0.3));
       _way.copy(_b.pos).sub(_a.pos).addScaledVector(_a.out, far * 0.5 * (0.5 - go));
@@ -162,6 +174,18 @@ export function createDrones(sim, root, drawnAt) {
     }
   }
 
+  /** Some come to ship `id`, if none are there and there are any to spare. */
+  function call(id) {
+    let free = null;
+    for (const v of visits) {
+      if (v.ship?.id === id) return;
+      if (v.ship === null) free ??= v;
+    }
+    if (!free) return;
+    if (id === sim.player.id) free.ship = sim.player;
+    else for (const w of sim.wing) if (w.id === id) free.ship = w;
+  }
+
   function write(i, d, spark, dt, camera, size = SIZE, burst = 3.2) {
     if (!d.placed) d.q.copy(_turn);
     else d.q.slerp(_turn, 1 - Math.exp(-7 * dt));
@@ -182,21 +206,22 @@ export function createDrones(sim, root, drawnAt) {
       const you = sim.player.alive ? drawnAt(sim.player)?.position ?? sim.player.flight.position : null;
       let i = 0;
       for (let w = 0; w < wrecks.length; w++) for (let k = 0; k < crew; k++, i++) {
-        const d = drones[i], spark = work(d, i, time, (n, into) => wreckSpot(wrecks[w], k, n, into), 7 + 4 * rand(i, 1));
+        const d = drones[i], spark = work(d, i, wrecks[w], k, time, 7 + 4 * rand(i, 1));
         minds(d, wrecks[w], you, time, dt);
         write(i, d, spark, dt, camera);
       }
       if (wound) {
-        const st = sim.station, m = sim.mission, closed = m.won ? 1 : woundClosed(m);
+        const st = sim.station, m = sim.mission;
+        closed = m.won ? 1 : woundClosed(m);
         far = st.alive ? 0 : far + dt;
         for (let k = 0; k < AT_WOUND; k++, i++) {
           const d = drones[i];
-          const spark = work(d, i, time, (n, into) => hullSpot(st, closed, k, n, into), closed >= 1 ? 9 : 4.5 + 2 * rand(i, 1));
+          const spark = work(d, i, null, k, time, closed >= 1 ? 9 : 4.5 + 2 * rand(i, 1));
           if (far > 0) d.pos.addScaledVector(_way.set(rand(k, 1) - 0.5, rand(k, 2) - 0.5, rand(k, 4) - 0.5).normalize(), 26 * far + 9 * far * far);
           write(i, d, far > 0 || (closed >= 1 && k % 3) ? 0 : spark, dt, camera, SIZE * Math.max(0, 1 - far / 9));
         }
         for (const v of visits) if (v.near === 0 && !m.mending.includes(v.ship?.id)) v.ship = null;
-        for (const id of m.mending) if (!visits.some((v) => v.ship?.id === id)) { const free = visits.find((v) => v.ship === null); if (free) free.ship = id === sim.player.id ? sim.player : sim.wing.find((w) => w.id === id) ?? null; }
+        for (const id of m.mending) call(id);
         for (const v of visits) {
           const on = v.ship?.alive && m.mending.includes(v.ship.id), at = v.ship && drawnAt(v.ship);
           v.near = Math.min(1, Math.max(0, v.near + (on ? dt / 1.6 : -dt / 1.2)));
@@ -215,10 +240,10 @@ export function createDrones(sim, root, drawnAt) {
       }
       for (const mesh of [bodies, sparks]) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
     },
+    /** Off the scene for good: their shapes are kept for the next sector's. */
     dispose() {
       for (const mesh of [bodies, sparks]) {
         mesh.removeFromParent();
-        mesh.geometry.dispose();
         mesh.material.dispose();
         mesh.dispose();
       }

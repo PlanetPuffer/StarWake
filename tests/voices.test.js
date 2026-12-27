@@ -422,6 +422,6 @@ test('a squadmate has three lines for the lit road as a sector is cleared, and t
 
 test('a squadmate has three lines for the drones that stay, as a wreck field is entered, once they are tame', () => {
   assert.equal(BANK.arrive.filter((l) => l.needs.includes('dronesTame')).length, 3);
-  const at = (tame, wrecks) => FACTS.dronesTame({ sim: { tame, plan: { wrecks } } });
+  const at = (tame, wrecks) => FACTS.dronesTame({ sim: { tame, derelictHulks: wrecks } });
   assert.deepEqual([at(true, [{}]), at(true, []), at(false, [{}])], [true, false, false]);
 });

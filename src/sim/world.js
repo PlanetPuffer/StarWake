@@ -4516,8 +4516,13 @@ export function createSim({
     emit(lighting ? { type: 'tenderArrive' } : { type: 'convoyArrive', total: CONVOY_SIZE });
   }
 
-  /** Enemy `e` jumps away for good, unpaid for. */
+  /** Enemy `e` jumps away for good, what is mounted on it too, unpaid for. */
   function flee(e) {
+    for (const part of e.parts ?? []) {
+      if (!part.alive) continue;
+      part.alive = false;
+      emit({ type: 'despawn', id: part.id });
+    }
     e.alive = false;
     emit({ type: 'fleetOut', id: e.id, pos: e.flight.position.clone() });
     emit({ type: 'despawn', id: e.id });

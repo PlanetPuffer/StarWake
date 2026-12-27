@@ -13,23 +13,34 @@ export const BOW = 1.25;
 export const PAIRS = 13, TEAR = 0.52;
 const MID = -0.04, GAPE = 0.36; // the wound's middle line and half its height, both in `v`
 
-/** The bow at `u`: its radius, and its axis's height and depth. */
-export const bowAt = (u) => { const on = Math.max(0, u + 0.1); return { r: 50 - 4 * u - 17 * on * on, y: 26 * on * on - 3, z: 29 + 9 * u * u - 4 * on }; };
+/** The bow at `u`: its radius, and its axis's height and depth, into `out`. */
+export function bowAt(u, out = { r: 0, y: 0, z: 0 }) {
+  const on = Math.max(0, u + 0.1);
+  out.r = 50 - 4 * u - 17 * on * on;
+  out.y = 26 * on * on - 3;
+  out.z = 29 + 9 * u * u - 4 * on;
+  return out;
+}
+const _bow = { r: 0, y: 0, z: 0 };
 /** The point `u` along the hull, `v` round it, `off` out from its plates, into `out`. */
 export function skinAt(u, v, off = 0, out = [0, 0, 0]) {
-  const { r, y, z } = bowAt(u), a = v * BOW;
+  const { r, y, z } = bowAt(u, _bow), a = v * BOW;
   out[0] = HULL_HALF * u;
   out[1] = y + (r + off) * Math.sin(a);
   out[2] = z - (r + off) * Math.cos(a);
   return out;
 }
 
-/** The wound at `u`: `[from, to]` in `v`, torn unevenly; shut to a point at both its ends. */
-export function woundAt(u) {
+const ragged = (u, k) => 1 + 0.09 * Math.sin(u * 23 + k) + 0.06 * Math.sin(u * 51 + 2 * k);
+/** The wound at `u`: `[from, to]` in `v`, torn unevenly; shut to a point at both its ends; into `out`. */
+export function woundAt(u, out = [0, 0]) {
   const t = Math.abs(u / TEAR);
-  if (t >= 1) return [MID, MID];
-  const h = GAPE * (1 - t * t) ** 0.7, rag = (k) => 1 + 0.09 * Math.sin(u * 23 + k) + 0.06 * Math.sin(u * 51 + 2 * k);
-  return [MID - h * rag(1), MID + h * rag(4)];
+  out[0] = out[1] = MID;
+  if (t >= 1) return out;
+  const h = GAPE * (1 - t * t) ** 0.7;
+  out[0] = MID - h * ragged(u, 1);
+  out[1] = MID + h * ragged(u, 4);
+  return out;
 }
 /** Where pair `i` of its plates stands along it, and where the two meet. */
 export const pairAt = (i) => ({ u: TEAR * ((2 * (i + 0.5)) / PAIRS - 1), v: MID });

@@ -80,7 +80,11 @@ export function createWound(sim, { emit, flee }) {
       m.whole = (m.whole ?? 0) + dt;
       scatter(dt);
     },
-    /** Whether the sector may settle: the hull lost, or whole a moment ago. */
-    settles: () => m.done && (!m.won || m.whole >= GATE_AFTER),
+    /** Whether the sector may settle: the hull lost, or whole a moment ago. Its drones are done with you then. */
+    settles() {
+      const over = m.done && (!m.won || m.whole >= GATE_AFTER);
+      if (over) m.mending.length = 0;
+      return over;
+    },
   };
 }

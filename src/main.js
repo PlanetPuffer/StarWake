@@ -1281,7 +1281,7 @@ function moveTwist(move) {
 /** What was dealt at this warp on screen, `again` after a visit. */
 function showRoute(again = false) {
   const sector = run.sector + 1, yours = baseOf(run, progress), card = dealt.attack ? defendCard(dealt.attack, yours) : BASE_CARD;
-  routeScreen.show(dealt.cards, card, warningOf({ card, base: yours, wrath: run.wrath, sector }), sector, warpShop(run, behind(), progress), dealt.map, run.ship, again, canRedraw(run), graftMoves(run, dealt.cards));
+  routeScreen.show(dealt.cards, card, warningOf({ card, base: yours, wrath: run.wrath, sector }), sector, warpShop(run, behind(), progress), dealt.map, run.ship, again, canRedraw(run), graftMoves(run, dealt.cards.slice(0, dealt.cards.length - dealt.more.length)));
 }
 
 let defence = null; // the attack you are about to meet, `{ card, flown }` (see takeRoute), while the build map is up before it

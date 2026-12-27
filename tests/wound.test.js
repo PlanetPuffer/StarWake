@@ -78,10 +78,13 @@ for (const side of SIDES) test(`flying for ${side ?? 'no one'}: rogues come for 
   assert.ok(typed(came, 'spawn').every((e) => !e.ship.attacker || e.ship.side === 'rogue'));
   assert.equal(sim.mission.won, true);
   for (const x of [300, 330, 360]) sim.spawnEnemy('dart', hull.flight.position.clone().setX(x), undefined, x, { side: 'rogue' }).attacker = true;
+  const saw = sim.spawnEnemy('buzzsaw', hull.flight.position.clone().setX(390), undefined, 390, { side: 'rogue' });
+  saw.attacker = true;
   const kills = sim.kills, after = fly(sim, (s) => s.gate !== null, { seconds: 12, clear: false });
   assert.ok(sim.gate, 'the gate opens with nobody hunted down');
   assert.equal(sim.kills, kills);
-  assert.ok(typed(after, 'fleetOut').length >= 3);
+  assert.ok(typed(after, 'fleetOut').length >= 4);
+  assert.ok(saw.parts.length > 0 && !saw.parts.some((p) => p.alive), 'nothing of theirs is left behind');
 });
 
 test('the hull lost, the sector is lost, costs nothing of what you earned and the run goes on', () => {
@@ -127,6 +130,22 @@ test('its drones mend you beside it once you are left alone, and not far off or 
   stay(near, 3, 5);
   assert.ok(you.hull - had < 0.05 * you.hullMax);
   assert.equal(sim.mission.mending.length, 0, 'under fire they let go');
+});
+
+test('they let go of you as the gate opens', () => {
+  const sim = woundSim(), near = sim.station.flight.position.clone().setY(150);
+  sim.mission.left = 6;
+  let mended = false;
+  for (let t = 0; t < 40 && !sim.gate; t += DT) {
+    for (const e of sim.enemies) e.alive = false;
+    sim.station.dmg.hull = sim.station.dmg.hullMax;
+    sim.player.dmg.hull = sim.player.dmg.hullMax / 2;
+    sim.player.flight.position.copy(near);
+    sim.step(DT, controls(sim));
+    mended ||= sim.mission.mending.length > 0;
+  }
+  assert.ok(sim.gate && mended);
+  assert.deepEqual([...sim.mission.mending], []);
 });
 
 const HEARD = { heard: 8, done: 1, rank: 4 };

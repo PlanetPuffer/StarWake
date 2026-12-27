@@ -48,8 +48,6 @@ function sink(sim, damage = 1e7) {
   return sim.drainEvents();
 }
 
-/** Your controls parked out of the fight: far above the station, still, nothing pressed. */
-
 test('a defend sector has no waves and no boss: a station of your side, in your side\'s look, beside you, its health grown with the sector', () => {
   for (const side of ['compact', 'hegemony']) {
     const sim = defendSim({ side });

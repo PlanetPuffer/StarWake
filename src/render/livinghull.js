@@ -9,11 +9,20 @@ import { woundClosed } from '../sim/wound.js';
 const RUNS = 32; // units a second the light runs out at
 const GLOW = new THREE.Color(1, 0.66, 0.34), HEART = new THREE.Color(1, 0.93, 0.8);
 
+let shape = null; // the seams', once made
+/** They are made once a visit to the page, in a sector that has a living hull: a generator, in steps as buildView, and at once where nobody stepped through it. */
+export function* hullShapes(sim) {
+  if (shape || sim.mission?.kind !== 'wound') return;
+  const kit = createKit();
+  drawHullSeams(kit);
+  yield;
+  shape = kit.finish();
+}
+
 /** The seams of `sim`'s living hull, in `root`; null in any other sector. */
 export function createHullLight(sim, root) {
   if (sim.mission?.kind !== 'wound') return null;
-  const kit = createKit();
-  drawHullSeams(kit);
+  for (const _ of hullShapes(sim));
   const material = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uClosed: { value: 0 }, uWhole: { value: -1 }, uGlow: { value: GLOW }, uHeart: { value: HEART } },
     vertexShader: `attribute float round; varying float vOut;
@@ -33,7 +42,7 @@ export function createHullLight(sim, root) {
       }`,
     toneMapped: false,
   });
-  const mesh = new THREE.Mesh(kit.finish(), material), { flight } = sim.station;
+  const mesh = new THREE.Mesh(shape, material), { flight } = sim.station;
   mesh.name = 'living hull light';
   mesh.position.copy(flight.position);
   mesh.quaternion.copy(flight.quaternion);
@@ -50,7 +59,6 @@ export function createHullLight(sim, root) {
     },
     dispose() {
       mesh.removeFromParent();
-      mesh.geometry.dispose();
       material.dispose();
     },
   };
