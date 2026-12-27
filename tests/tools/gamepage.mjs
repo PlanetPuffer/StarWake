@@ -241,6 +241,13 @@ const BEACON = (fired) => `if (!sw.jumpToSector(5, { planet: false, twist: null,
       if (${fired}) { for (let i = 0; i < 400 && (m.fired ?? -1) < 2; i++) { sw.advance(0.1); quiet(); if (m.lit > 1 && m.lit < 29) m.lit = 29; } if (m.fired === null) throw new Error('the beacon never fired'); sw.advance(4); }
       quiet();
       ${FACE('{ x: p.x - d.x * 200, y: p.y, z: p.z - d.z * 200 }', '{ x: p.x, y: p.y + 40, z: p.z }')} }`;
+/** Page code: the living hull's torn side across the view, its drones at work: the wound half shut; or whole, the light running out. */
+const WOUND = (whole) => `if (!sw.jumpToSector(6, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'wound', wing: 0 } })) throw new Error('no sector');
+    { const s = sw.sim, m = s.mission, h = s.station.flight, V = h.position.constructor, out = new V(0, 0, -1).applyQuaternion(h.quaternion);
+      s.invincible = true; sw.advance(1); m.left = ${whole} ? 0.5 : 75; m.elapsed = 150 - m.left; sw.advance(${whole ? 3 : 1});
+      if (${whole} && !m.won) throw new Error('the wound is not shut');
+      for (const e of s.enemies) if (!e.mount) e.alive = false;
+      ${FACE('h.position.clone().addScaledVector(out, 170).add(new V(0, 40, 0))', 'h.position')} }`;
 /** Page code: a fleet battle past its turning point, both fleets at their fullest, from between the capitals. */
 const FULL_BATTLE = `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60);
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
@@ -271,6 +278,8 @@ export const SCENES = {
   arsenalquiet: ARSENAL(0), // the same without its missiles
   beacon: BEACON(true),
   beacondark: BEACON(false), // the same before it is lit
+  wound: WOUND(false), // the living hull with its wound half shut and its drones at it
+  woundwhole: WOUND(true),
   gate: GATE(), // an ordinary sector's gate open, its beacon lit beside it, both filling the picture
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
     const brood = () => ({ slots: 4, members: ['mimic', 'jelly', 'skimmer', 'veilwing'].map((kind, i) => ({ id: 'brood' + (i + 1), kind, name: 'Vael', temperament: 'clinging', look: 7 + i, xp: 12, kills: 0, sectors: 0, fallen: 0, regrow: 0, fell: false, picked: true })) });
