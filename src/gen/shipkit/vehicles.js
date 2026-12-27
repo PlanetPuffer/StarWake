@@ -1,19 +1,22 @@
-// The attackers' ground vehicles, as ground.js GROUND has a defence: each navy's own make (breakers.js, lances.js,
-// stalkers.js), by `<side> <kind>`. The first `main` of its `guns` are its big gun's, `abreast` of them kicking as one, the rest its light one's; a walker's `rig` and `jets` are its legs' and what it leaps on. Their numbers are game units: a vehicle is drawn as big as it is.
+// The attackers' ground vehicles, as ground.js GROUND has a defence: each navy's own make, a hull and the mount on it
+// (breakers.js, lances.js), and its stalker, which has none (stalkers.js), by `<side> <kind>`. The first `main` of its `guns` are its big gun's, `abreast` of them kicking as one, the rest its light one's; a walker's `rig` and `jets` are its legs' and what it leaps on. Their numbers are game units: a vehicle is drawn as big as it is.
 import { BREAKERS } from './breakers.js';
 import { LANCES } from './lances.js';
 import { STALKERS } from './stalkers.js';
+import { bench } from './vehicleparts.js';
 
 /** Radians the guns of each kind can be laid down and up. */
 const LAID = { tank: [-0.12, 0.55], siegegun: [0, 0], flaktank: [-0.05, 1.1], stalker: [-0.12, 0.45] };
-/** How far under its middle the ground is, and the radius its size goes by: what shots, blasts and other ships meet, about its hull's half length, its gun's reach not counted. */
-const BUILT = { hegemony: { foot: 3.4, reach: 8.6 }, compact: { foot: 3.0, reach: 8.6 } };
-
-function vehicle(side, kind, { draw, abreast = 1, gun, turns = gun[2], muzzles, light = null, lift = 0, tip = 0, plates = 0, foot = BUILT[side].foot, rig = null, jets = null }) {
+function vehicle(side, kind, { draw, abreast = 1, gun, turns = gun[2], muzzles, light = null, lift = 0, tip = 0, plates = 0, foot, reach, rig = null, jets = null }) {
   // A siege gun fires as it stands set, its barrel up and run out: that is where its plan has its muzzle.
   const out = gun[2] - tip, guns = muzzles ?? [[0, gun[1] + out * Math.sin(lift), gun[2] - out * Math.cos(lift)]];
-  return Object.freeze({ foot, reach: BUILT[side].reach, draw, vehicle: true, side, kind, hinge: gun, turnsAt: turns, guns: [...guns, ...(light?.muzzles ?? [])], main: guns.length, abreast, light, laid: LAID[kind], rest: 0, plates, hovers: side === 'compact' && !rig, rig, jets });
+  return Object.freeze({ foot, reach, draw, vehicle: true, side, kind, hinge: gun, turnsAt: turns, guns: [...guns, ...(light?.muzzles ?? [])], main: guns.length, abreast, light, laid: LAID[kind], rest: 0, plates, hovers: side === 'compact' && !rig, rig, jets });
 }
-const makes = (side, kinds) => Object.entries(kinds).map(([kind, def]) => [`${side} ${kind}`, vehicle(side, kind, def)]);
+/** Mount `mount` on hull `hull`, as one drawing; `back`: where a hull made longer for it ends. */
+const mounted = ({ foot, reach, draw }, { back, ...mount }) => ({ ...mount, foot, reach, draw(k) { const b = bench(k); draw(b, back); mount.draw(b); } });
+const makes = (side, { hulls, mounts }) => [
+  ...Object.entries(mounts).map(([kind, mount]) => [`${side} ${kind}`, vehicle(side, kind, mounted(hulls.light, mount))]),
+  [`${side} stalker`, vehicle(side, 'stalker', STALKERS[side])],
+];
 
-export const ATTACKERS = Object.freeze(Object.fromEntries([...makes('hegemony', { ...BREAKERS, stalker: STALKERS.hegemony }), ...makes('compact', { ...LANCES, stalker: STALKERS.compact })]));
+export const ATTACKERS = Object.freeze(Object.fromEntries([...makes('hegemony', BREAKERS), ...makes('compact', LANCES)]));

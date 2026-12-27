@@ -10,7 +10,8 @@ import { drops } from '../src/sim/baseattack.js';
 import { foeOf } from '../src/sim/baseguns.js';
 import { shipHit } from '../src/sim/boss.js';
 import { COUNTS, CROUCHED, LEGS, STALKERS_FROM, legAt, lies, stalkersAmong } from '../src/sim/stalkers.js';
-import { VEHICLES, laneFor, openAt } from '../src/sim/vehicles.js';
+import { laneFor, openAt } from '../src/sim/basevehicles.js';
+import { VEHICLES } from '../src/sim/vehicles.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
 import { createGait, stepGait } from '../src/render/stalkerlook.js';
@@ -90,7 +91,7 @@ test('the guns that hit the ground lay on it on the ground, those that hit what 
   const ids = Object.fromEntries(['fieldgun', 'mortar', 'rocketcarrier', 'battery', 'flakbattery', 'flak', 'popup', 'beamtower'].map((id, i) => [SPOTS.filter((s) => s.zone === 'inside')[i]?.id ?? `w${i - 7}`, id]));
   const { sim, v, ship, walker } = field({ base: { spots: baseWith(ids, { free: false }).spots } }), { guns } = sim.baseFight.guns;
   const hold = () => { mend(sim); ship.dmg.hull = ship.dmg.hullMax; walker.took.fill(0); for (const g of guns) g.ship.dmg.hull = g.ship.dmg.hullMax; };
-  const takes = () => guns.filter(({ ship: g }) => { const f = g.flight.position.clone(); g.flight.position.copy(ship.flight.position).add(new Vector3(90, -20, 0)); const { mode } = g.ai; g.ai.mode = null; const on = foeOf(g, { ...sim, standing: [], enemies: [ship], player: sim.player, time: sim.time }) === ship; g.flight.position.copy(f); g.ai.mode = mode; return on; }).map(({ ship: g }) => g.role).sort();
+  const takes = () => guns.filter(({ ship: g }) => { const f = g.flight.position.clone(); g.flight.position.copy(ship.flight.position).add(new Vector3(90, -20, 0)); const { mode } = g.ai; g.ai.mode = null; const on = foeOf(g, { ...sim, enemies: [ship], player: sim.player, time: sim.time }, { guns, tower: null }) === ship; g.flight.position.copy(f); g.ai.mode = mode; return on; }).map(({ ship: g }) => g.role).sort();
   run(sim, 90, { until: () => v.leap?.held > 0.5, each: hold });
   assert.deepEqual(takes(), ['beamtower', 'fieldgun', 'flak', 'mortar', 'popup', 'rocketcarrier'].filter((id) => guns.some((g) => g.ship.role === id)));
   run(sim, 9, { until: () => walker.air, each: hold });
