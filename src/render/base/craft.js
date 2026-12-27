@@ -9,7 +9,7 @@ export const LIT = { warm: lamp(0.95, 0.66, 0.4), white: lamp(0.85, 0.82, 0.74),
 /** What traffic shows by night, stronger than a lamp that stands: white before and amber behind, to be told from the lit town far off. */
 const HEAD = [1.5, 1.35, 1.05], TAIL = [1.7, 0.85, 0.2];
 const TRADES = [0x3d8f80, 0xc9a04a, 0x7566ad].map((hex) => ({ coat: paint(hex, 'plate', 1.02), flat: paint(hex) }));
-const PALE = paint(0xe9e0cd, 'plate', 1.04), GLASS = paint(0x2c4150), FACE = paint(0x9b6e55);
+const PALE = paint(0xe9e0cd, 'plate', 1.04), CREAM = paint(0xd9cdbb, 'plate', 0.96), GLASS = paint(0x2c4150), FACE = paint(0x9b6e55);
 /** What a crew wears, by who they are. */
 export const COATS = [P.edge, P.rose, TRADES[0].flat, TRADES[1].flat, P.steel];
 
@@ -36,8 +36,8 @@ export const shuttle = (k) => (c) => {
 };
 /** A skiff of the town's air lanes, 9 long: one plain tone, to be told far off, a glazed bow and a lifting pod on each side. */
 export const skiff = (k) => (c) => {
-  const { s } = c, flat = [P.edge, TRADES[1].flat, TRADES[0].flat][k];
-  s.hull([[-4.4, 0.7, 0.6, 0, 1.3], [-2.6, 1.4, 1.1, 0, 1.3], [1.4, 1.4, 1.1, 0, 1.3], [4.5, 0.4, 0.35, 0, 1]], (z, j) => (z > 1.4 && j > 1 && j < 5 ? GLASS : j > 5 || j < 1 ? P.edge : flat), { ends: [P.dark, flat] });
+  const { s } = c, flat = [CREAM, TRADES[1].flat, TRADES[0].flat][k];
+  s.hull([[-4.4, 0.7, 0.6, 0, 1.3], [-2.6, 1.4, 1.1, 0, 1.3], [1.4, 1.4, 1.1, 0, 1.3], [4.5, 0.4, 0.35, 0, 1]], (z, j) => (z > 1.4 && j > 1 && j < 5 ? GLASS : j > 5 || j < 1 ? CREAM : flat), { ends: [P.dark, flat] });
   for (const e of [-1, 1]) {
     s.box([1.1, 0.5, 5], [e * 2.5, 0.9, -1], flat, { top: [0.6, 0.8] }); s.box([1.6, 0.25, 1.4], [e * 1.6, 1.1, -1], P.steel);
   }
@@ -47,17 +47,17 @@ export const skiff = (k) => (c) => {
 /** The town's ferry, 27 long: two rows of windows in a cream hull with sea green shoulders, a fan on an arm at each corner. */
 export function ferry(c) {
   const { s } = c, TEAL = TRADES[0].flat, HALF = [[-13, 1.6, 1.3], [-11, 3.1, 2.5], [8, 3.2, 2.6], [11.6, 2.4, 1.9], [13.6, 0.9, 0.7]];
-  s.hull(HALF.map(([z, w, h]) => [z, w, h, 0, 3.2]), (z, j) => (j === 1 || j === 5 || (z > 8 && z < 11.7 && j > 0 && j < 6) ? GLASS : j === 2 || j === 4 ? TEAL : P.edge), { ends: [P.dark, P.edge] });
+  s.hull(HALF.map(([z, w, h]) => [z, w, h, 0, 3.2]), (z, j) => (j === 1 || j === 5 || (z > 8 && z < 11.7 && j > 0 && j < 6) ? GLASS : j === 2 || j === 4 ? TEAL : CREAM), { ends: [P.dark, CREAM] });
   for (const e of [-1, 1]) {
     for (let k = 0; k < 4; k++) s.box([0.3, 0.9, 2.2], [e * 3.05, 3.1, -9 + k * 4.4], LIT.warm); // lit windows along the glass
     for (const z of [-8, 6.6]) {
-      s.lathe([e * 6, 3.6, z], [[1.55, 0.6], [1.55, -0.6], [2.3, -0.6], [2.3, 0.6], [1.55, 0.6]], [P.dark, TEAL, TEAL, P.edge], { seg: 7 });
-      s.box([2.6, 0.6, 1], [e * 3.6, 3.4, z], P.steel);
+      s.lathe([e * 6, 3.6, z], [[1.55, 0.6], [1.55, -0.6], [2.3, -0.6], [2.3, 0.6], [1.55, 0.6]], [P.dark, TEAL, TEAL, P.edge], { seg: 8 });
+      s.rod([e * 3.14, 3.4, z], [e * 4.4, 3.6, z], 0.5, P.steel, 0.5, 4);
     }
     for (const z of [-7, 0, 7]) c.lamp([e * 3.6, 4, z], 7, LIT.warm);
-    s.box([0.8, 0.4, 0.4], [e * 6, 4.2, 6.6], LIT.white); s.box([0.8, 0.4, 0.4], [e * 6, 4.2, -8], LIT.warm);
+    s.box([0.5, 0.4, 0.8], [e * 7.95, 4.1, 6.6], LIT.white); s.box([0.5, 0.4, 0.8], [e * 7.95, 4.1, -8], LIT.warm);
   }
-  s.box([5.9, 0.5, 19], [0, 1.1, -1.4], TEAL, { cut: 1.4 }); s.box([3, 1.1, 15], [0, 5.3, -2.4], P.shell, { cut: 0.8, cap: TEAL }); s.box([0.5, 3, 3], [0, 5, -10.6], TEAL, { top: [1, 0.6], shift: [0, -0.5] });
+  s.box([5.9, 0.5, 19], [0, 1.1, -1.4], TEAL, { cut: 1.4 }); s.box([3, 1.1, 15], [0, 5.3, -2.4], CREAM, { cut: 0.8, cap: TEAL }); s.box([0.5, 3, 3], [0, 5, -10.6], TEAL, { top: [1, 0.6], shift: [0, -0.5] });
   s.box([1.4, 0.5, 0.4], [0, 3, 13.5], LIT.white); c.lamp([0, 3.2, 14.2], 11, HEAD); c.lamp([0, 6, -12], 11, TAIL);
 }
 /** A small plane, 9 long: a high straight wing, twin booms, a round nose. */
