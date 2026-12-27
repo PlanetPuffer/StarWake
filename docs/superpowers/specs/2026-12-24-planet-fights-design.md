@@ -354,7 +354,7 @@ Tab+` (above Tab) brings one to the ground you are on, each press the next shape
 
 `src/sim/walkerfight.js` is its fight (its work, what wakes it, its knees and core, its pay, its fall), `src/sim/walkerattacks.js` its six
 attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds. Tab+` (above Tab), then shoot it; `npm run shot -- walkerfight`,
-`npm run film -- siegefight`. The keep and the gantry are drawn but do not fight yet, and no planet has one.
+`npm run film -- siegefight`. The keep fights since step 3; the gantry is drawn but does not fight yet, and no planet has one.
 
 - **What wakes it:** any hit of yours (a knee, the shut core, its hull), or coming within 250 of its middle. Your wing's fire does
   nothing to it until then. With you 900 off for ten seconds, and none of your
@@ -418,6 +418,36 @@ coming. The figures before are not to be compared with these.
 **Costs:** on High at double density 7.0 ms of GPU a frame with it standing and fighting before you, 7.6 on its knees and burning, against 7.0
 for the desert without it (the limit is 12); on Low 1.8 and 1.9, against 1.6. A step of its fight makes 3 to 6 KB of small garbage
 (`docs/backlog.md`). `simtrace` without a walker: 105 scenarios of 105 the same as main.
+
+## Built: step 3, the Keep fights
+
+`src/sim/walkerkeep.js` is what only the Keep does, `walkergreatgun.js` what only the siege gun does, and `walkerattacks.js` what both do.
+The hands and limits are shared too (`tests/walkerkit.js`, `tests/walkerlimits.js`). Tab+` until it is the Keep; `npm run shot -- keepfight`,
+`npm run film -- keepfight`. Which one comes is as proposed, the gantry's share going to the other two evenly until it is built.
+
+- **Five guns, two on you wherever you go,** in bursts led round the turn you are in. Each can be shot out (60 of hull, grown as the rest).
+- **Its guns are its eyes.** Its flak and its crown's missiles go for nobody that no gun of its bears on. With none left, its flak looks out
+  for itself; its crown does not.
+- **A gun shot out goes up with its shells** and breaks half of a whole knee off each of the two knees beside it. Two side by side bring down the leg
+  between, and leave a side with no gun. The gun pays nothing; the knee pays as any knee does.
+- **That side is held for a while, not for good.** The tower does not begin to turn until you have been out of its guns for 5 seconds, then turns 4
+  degrees a second (3 on its knees; the table's 7 and 5 were too quick to be worth two guns): some 13 seconds before one gun finds you again and
+  40 before two do. The comms say it once: THAT SIDE'S BLIND · IT MUST TURN.
+- **Flak** (to 1500): its ring stands 1.2 seconds before the shells leave, where you will be if you fly on as you do. With two knees gone a second ring stands where you
+  would be if you flew straight.
+- **Its crown** (to 1500): three missiles and one more a knee, five at most. They turn slowly, but never wider than 140, however fast they had to be
+  to reach you far off.
+- **The wheel of fire,** from the first knee gone: every gun swings round at once, at your height, and rises and dips after you slowly. Get over or
+  under it, or be where a gun is gone.
+
+**Departures from the table in section 1:** the guns hit for 12, not 6; the flak for 35 and warns longer (1.3 s, not 0.9); the missiles for 18, not 15, and
+reach 1500, not 900: your rail reaches 1400. The wheel is new. A longer warning with a heavier hit costs the slow ships less than a short one did:
+with quick flak and fast bolts the average Mattock won 6% while the starting ship won 71%.
+
+**What was wrong before it was finished,** and the root of it: the guns did a quarter of its harm, and flak and missiles came however many were gone, so shooting guns out
+cost half a minute and bought nothing. Now they are what finds you, and each brings its legs nearer to breaking.
+
+@@FIGURES@@
 
 ## Built: steps 8 and 9, new clouds and signs of war
 
