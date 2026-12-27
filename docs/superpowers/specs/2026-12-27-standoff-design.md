@@ -1,9 +1,9 @@
 # Chapter 3: the standoff
 
-**Everything here is a proposal**, but for the owner's words. *(Owner, 27 December 2026, of the couriers: "I don't like chapter 3
+*(Owner, 27 December 2026, of its picture and film: "Yeah standoff mission is a yes.")* The mission is approved and built (see "Built" at
+the end); its relic, the two guns, is still a proposal. *(Owner, 27 December 2026, of the couriers: "I don't like chapter 3
 at all not gonna lie. Can't imagine how it will be designed.")* It takes the place of "The split"'s sector in
-`2026-12-23-starwake-story-design.md` and of the two couriers in `2026-12-23-starwake-story-words.md`. Nothing of it is built.
-Pictures: `npm run film -- standoff <out>` (40 s) and `node docs/mockups/standoff/sheet.mjs <out.jpg>`, of the game's own Meridian and
+`2026-12-23-starwake-story-design.md` and of the two couriers in `2026-12-23-starwake-story-words.md`. Pictures: `npm run film -- standoff <out>` (40 s) and `node docs/mockups/standoff/sheet.mjs <out.jpg>`, of the game's own Meridian and
 Bastion. Put on for them: where the ships lie, the heat in the guns, the rogues' flight.
 
 Two capital ships, one of each navy, lie nose to nose with their guns on each other, about to make peace. Rogues who live off the
@@ -81,8 +81,7 @@ ours". (The crew list that the last watch reads to the ship, in chapters 4 and 5
   lines. No new model. The two old wrecks and the second courier fall away.
 
 ## Open, for the owner
-1. **Is this the chapter?** Not yet clearly approved. 2. **If it is lost:** the card comes again later (my pick), or the run ends.
-3. **Its relic:** the two guns, below. Which look?
+1. **If it is lost:** the card comes again later (my pick, and built so), or the run ends. 2. **Its relic:** the two guns, below. Which look?
 
 ## The relic: the two guns (a proposal)
 *(Owner, 27 December 2026: "Yeah we can try the two guns, but I feel they would be expensive to have designed ontop of existing
@@ -134,3 +133,26 @@ effects' own pool and add no draw.
 - To a ship dead ahead, four of the Meridian's six great guns turn (and can fire), and eight of the Bastion's nine (six can fire). It reads well.
 - Broadsides are laid flank to flank today; nose to nose was only tried in pictures. How fast anger rises is the whole fight, and wants
   many flown fights before it is set.
+
+## Built
+### Step 1: the sector (branch `story-standoff`)
+`sim/standoff.js`, its lines in `sim/standofflines.js`, the heat in `render/gunheat.js`. The chapter is still switched off (`voyage.js`
+CHAPTERS_OUT); Tab + O reaches the sector after the living hull. The relic, the radio's lines in ordinary runs and a film of the real thing are step 2.
+
+- **The ships** are the game's own two, armed and held (`holding`), so their guns train on each other by the fleet battle's own
+  rules, laid up to fire. Nose to nose no broadside bears by itself: only a lost temper lays one. No rock or wreck within 260 of their line.
+- **Anger** is `cap.anger`. A rogue's hit adds its damage, as in the first sector, over 1,000. *(Ruling: by who fired it: a dart's in full, a
+  gunboat's by half, a frigate's missile six times over. Unweighted, a gunboat did four fifths of all the harm, and shooting darts
+  was worth nothing.)* Unhit for 6 s it cools by 0.012 a second.
+- **Your own shots** stop on the hull and anger nobody, nor do your mates' *(as designed)*.
+- **The clock** is 2:30 from the first step, the 12 quiet seconds in it: strikes at 0:12, 0:45, 1:20 and 1:55 *(Ruling: a defend's length)*.
+  From sector 8 a strike has one dart more, two from 11, three from 14.
+- **Your squadron:** the card brings up to three of yours and no strangers; the strikes grow as a defend's do. Alone, none. *(Ruling: mates pick
+  their own fights as in any sector; they are not told off one to each ship.)*
+- **Who a strike goes for:** each rogue sent at a ship has one of its great guns as its mark. One that you or a mate hits turns on whoever
+  is near for 4 s. The rest hunt you and your squad from the start.
+- **Lost:** the angry ship's lanes light for 2 s, the other answers 1.4 s later, and each fires again every 9 s until you leave. The gate
+  opens after 7 s, nothing is taken off your pay, and the card comes again.
+- **Won:** the guns drop at the speed they always move, the ships turn away at theirs (a degree and a half a second, so you leave
+  before they are round), hardly under way at first so that they do not meet.
+- **In the middle of the screen:** only "BASTION ABOUT TO FIRE" (or MERIDIAN). Close to firing with none of its guns in view, an orange arrow at the edge.

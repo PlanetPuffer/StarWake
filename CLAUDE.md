@@ -68,7 +68,7 @@ there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" doc
 - *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `basepace`, `nightfoes`, `planetload`, `walkerfight`
 - *guns, gear and ships*: `primaries`, `scatter`, `ricochet`, `missiles`, `mines`, `bloomgear`, `sideships`, `nightjar`, `switchblade`, `broodfeed`, `regrowth`, `broodmargins`
 - *events and flying*: `spaceevents`, `snarefight`, `wreckflight`, `starheat`
-- *story, radio, words*: `storygifts`, `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`
+- *story, radio, words*: `standofffight`, `storygifts`, `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`
 - *drawing*: `draw` (the studio), `samedrawing`, `hiddenfaces`, `mapshapes`, `mapfit`, `arsenal`, `grafterlook`, `shiphurt`, `raiderlooks`, `warshiplook`, `capitallook`, `picture-sheet`
 - *cost*: `framesplit` (where a High frame's GPU time goes), `drawcost`, `stepcost`, `jumpframes`, `jumpbreaks`; *a test file or two on GitHub*: `testfiles`
 - *sound*: `soundcheck`, `soundrecord`, `soundlibrary`

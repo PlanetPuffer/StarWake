@@ -86,7 +86,7 @@ objective fails and you live, the run goes on.
 |---|---|---|---|---|
 | 1 | Guard the tender until the beacon fires | The escort, one machine in place of three freighters, with rogues who want it for scrap | The great moment, below | 3 |
 | 2 | Keep the scrappers off until the wound closes | The defend, with rogues, the Reaver last. The wound is its timer | The drones leave you alone, and mend your hull | 4 |
-| 3 | Stop a courier before it jumps | The intercept, twice, two ways at once | Both navies ask for it in the same words | 5 |
+| 3 | Keep the rogues off two warships until both stand down | The defend, with two things to guard (`2026-12-27-standoff-design.md`) | Their guns glow as they anger; both officers say the same words | 5 |
 | 4 | Beat the old guard, one on one | The one on one and the bounty's ace, in a fused ship | He stops fighting when he hears her voice | 6 |
 | 5 | Reach the ship at the heart | Below | No boss | 6 |
 
@@ -100,7 +100,7 @@ next, which is why every gate you meet afterwards has a light round it.
 and a tear across it as wide as a hangar. It closes from its ends to its middle over the defend's 150 seconds, so it is the timer.
 When it shuts, light runs out along every seam.
 
-In 3, one courier is enough. The pursuers, the scrappers and the old guard are rogues or no side's, so every pilot plays the
+The scrappers, the strikers and the old guard are rogues or no side's, so every pilot plays the
 same sector. Today only navy pilots are given an escort, a defend or an intercept: PRs 3 to 5 open those
 pieces to everyone, for these cards only. A line for "a pilot beside you" is said only by a mate with a name; if you fly alone, the Reaver has one.
 
@@ -161,7 +161,7 @@ chapter's PR in the voices the radio has; the owner sees them there.
 | All | The recordings, the amber light on a satellite, the chat row, the log | Satellites, the pilot chat | medium, 900 lines |
 | 1. The long road | *Machine:* the beacon tender. *Model:* the beacon, dead and lit. *Behaviour:* it docks, the reactor starts, the column fires, others answer. *Map:* the road | The escort and its rogues, the gate | medium, 700 |
 | 2. The living hull | *Place:* a piece of living hull as large as a station, with a wound that closes. *Creature:* the repair drone. *Behaviour:* they mend wrecks, and in this sector your hull | The defend, the rogues, the Reaver, the Hive-ark's flesh | medium, 700 |
-| 3. The split | *Behaviour:* a second courier, the other way. *Place:* the two old wrecks | The intercept, the hulks | small, 450 |
+| 3. The split | Nothing: it leaves ordinary sectors as they are *(Owner, 27 December 2026)* | - | - |
 | 4. The last watch | *Ship:* the old guard's, half grown over. *Place:* the last beacon, held in living hull. *Behaviour:* he yields; he watches from far off; he sees you off | Chapter 1's beacon, the one on one, the ace, the fused look | medium, 700 |
 | 5. Starwake | *Places:* the great wreck, the way in, the shaft. *Machine:* the navies' drill. *Behaviour:* the flight out, the beacons firing ahead. *The Starwake*, its wake and its healing hull. The four endings | The Hive-ark's flesh and sections, both navies' ships | large, 2,600 in two PRs |
 
@@ -356,7 +356,7 @@ optional, so old saves load. All of it is a minor version.
 | 2 | Rank 10's words | small, 150 | `ranks.js`, `voices/facts.js`, `voices/onair.js`, `voices/rivals.js` | the fact, the lines, how rare; `tests/ranks.test.js` says today that "the rivals wait" |
 | 3 | Chapter 1: its sector, the beacons at the gates, the road on the map, its lines; the cards and the relic row, its relic | medium, 900 | `run.js`, `escort.js`, `world.js`, new `gen/gatebeacon.js`, `render/gate.js`, `render/view.js`, `ui/frontmapmodel.js`, `ui/frontmap.js`, `ui/route.js`, `ui/loadout.js`, `voices/lines.js` | the card's odds; won about as often as an escort, for every side |
 | 4 | Chapter 2: the living hull and its wound, the drones in wreck fields, its lines and relic | medium, 750 | `defend.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js`, new `render/drones.js` | won about as often as a defend, for every side; drones are never a target |
-| 5 | Chapter 3: the two couriers, the two oldest wrecks, its lines and relic | small, 500 | `intercept.js`, `gen/hulks.js`, `render/wrecks.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js` | one courier is enough; both can be stopped |
+| 5 | Chapter 3: the standoff, its lines and relic (its own design, `2026-12-27-standoff-design.md`) | medium | `standoff.js`, `gunheat.js`, `storycard.js`, `world.js` |
 | 6 | Chapter 4: the old guard, the last beacon, the lone ship, its lines and relic | medium, 750 | `parley.js`, `world.js`, `run.js`, `gen/shipplan.js`, `ui/routemodel.js`, `voices/lines.js`, `voices/rivals.js` | he yields and does not die; the lone ship is never a target, nor in the way |
 | 7 | The ship, its weapon mounts, its moving parts, the healing hull, the wake, its own best | large, 1,200 | `progress.js`, `damage.js`, new `sim/trail.js`, `gen/starwake.js`, `render/trail.js`, `render/camera.js`, `world.js`, `run.js` | the exempt band; no other pilot flies one; missiles; mending; the 8 s wait; `gpuframe` on High and Low |
 | 8 | Chapter 5: the last sector, the four endings, the berth, the shape in the sky, the title, its lines | large, 1,400 | new `sim/voyageend.js`, new `render/greatwreck.js`; `render/backdrop.js`, `render/view.js`, `world.js`, `run.js`, `progress.js`, `voices/lines.js`, `main.js` | every side reaches its end; 6 to 8 minutes; the run goes on in the Starwake |
