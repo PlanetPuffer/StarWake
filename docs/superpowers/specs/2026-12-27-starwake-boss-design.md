@@ -7,10 +7,13 @@ or even normal players will lose to it?"
 we have different stages of it, 5 stages, with 16 different ways it attacks (could be varying weapons?) It also need to look more Bloom like
 right?" They are still deciding on the boss.
 
+*(Owner, 27 December 2026, on the film of the third round)* "Okay I like diff stages. But it doesn't feel there's any good attack? At least from the film. The
+design is pretty cool." So its look and its five stages stay, and **its sixteen attacks are new in the fourth round** (below).
+
 This replaces "there is no boss" in `2026-12-23-starwake-story-design.md`, Part 3, "The last sector". Only the sentences above are the
 owner's. **Everything else is a proposal, not yet approved.** Every number is a starting value for a build to measure; where a figure was
-measured it says so. Pictures: `docs/mockups/starwake-boss/` (`design.jpg`; the models are in `gate.js` and `swallowed.js`; the film is drawn by
-`npm run round -- docs/mockups/starwake-boss/design.js <out> --film`).
+measured it says so. Pictures: `docs/mockups/starwake-boss/` (`design.jpg` its look, `attacks.jpg` its attacks; the models are in `gate.js` and `swallowed.js`, the
+attacks in `attackscenes.js`). The films: `npm run round -- docs/mockups/starwake-boss/attacks.js <out> --film`, and `design.js` for how it changes from stage to stage.
 
 ## The fight in short
 
@@ -58,30 +61,40 @@ the build, stages 2 and 3 give first.
 
 ## Its sixteen attacks
 
-| # | From stage | Attack | Weapon, and who for | You see | The way out |
-|---|---|---|---|---|---|
-| 1 | 1, 2 | **The closing ring** | Six grown guns; you, one in four at a squadmate | Six mouths push out and go green, 0.9 s | The bolts start as wide as the ring and close on where you were: move, or slip out between two |
-| 2 | 1, 2 | **Over you** | Its own body; you | It turns its face to you and comes, 3 s | Wide of it, over it or under it. From stage 2, through the hole as well |
-| 3 | 1 | **Pinwheel** | Its engines: a flat sheet of green fire, 270 out from the rim; all | The engines swing out and whiten, 1.3 s | Leave the ring's plane, before it or behind it |
-| 4 | 2 | **Both navies** | The great guns of the two Compact ships and of the Hegemony's, by turns; whoever is near or hurting it | The one that is about to fire lights up, 0.6 s | The Compact's slugs are fast and flat: climb or dive. The Hegemony's shells are slow and burst at a set range: come nearer or go off |
-| 5 | 2, 4 | **Lifeboats** | Eight small boats it swallowed; each clings and slows a ship by 8%, three at the most; all | Warm lamps in the hole, or in a broken end | One or two hits each, or a boost and a roll throws them off |
-| 6 | 2, 3 | **The door** | Six petals that shut; whoever is in the hole | Green light round the rim, 1.4 s | Go on through. Caught, you are thrown out behind, hurt and spinning, never held |
-| 7 | 2 to 5 | **The road** | Its shells, out of three to five small gates grown round you; you or a squadmate | Each gate opens and draws a thin line where it will fire, 1.3 s | Off the lines, or shoot a gate shut (30) |
-| 8 | 3 | **Horns and bows** | Each horn and bow fires down its own length, three green, two of the Compact's and one of the Hegemony's, in a star; all | It lays its plane across you, and six still lines stand for 1.1 s | Between two lines, or out of its plane |
-| 9 | 3 | **Cartwheel** | The horns and bows themselves, as spokes: it rolls across the sector on its edge; you | It turns on its edge and rolls on the spot, 1.5 s | Aside: it is 750 deep and cannot turn. Or between two spokes |
-| 10 | 3 | **A wall with a door in it** | The Hegemony's time fuses: a wall of bursts before you with one round gap; you or a squadmate | The gap is drawn first, a green ring, 1.4 s | Through the gap, round the wall, or wait 3 s |
-| 11 | 4 | **Two wheels** | The arcs' ends, passing like shears; whoever is between the wheels | The gap about to close goes red, 1 s | In or out of the wheels, or along with them |
-| 12 | 4 | **Let go** | One whole arc with its warship, on its own engines, guns firing; you or a squadmate | Its threads part and its engines light, 1.2 s | It comes once, turns wide and goes home. Shot down on its way, it never does |
-| 13 | 4 | **The lost fleet** | Eight old hulls out of the door in line; all in the lane | The door opens and the lane is lit from end to end, 2 s | Out of the lane, or weave between two. They aim at nobody |
-| 14 | 5 | **The lunge** | The heart itself, three times running; you, the third at whoever last hit it | Its petals fold back and its engines go white, 0.8 s | Aside late; it cannot turn once it has started |
-| 15 | 5 | **Petals** | Its six petals fly off in a flat star and come home by the same way; all | They stand out from the ring and spin up, 1 s | Between two, both times. While they are out it is soft all round |
-| 16 | 5 | **Thorns** | Six slow grown darts that follow; you and two others, two each | Six ivory points rise out of its collar, 1.2 s | Shoot them, flares, or lead them past the heart: they burst on it as well |
+Fire in sheets as wide as the ring, not volleys: each is one plain shape with one plain way out, and most are the ring's own body. **(great):** the great one of its stage, the picture you
+remember it by. *Numbers are first values: how fast it comes, what it takes of a stock ship's full hull.*
 
-Live at once: three attacks in stage 1, six in 2, five in 3, five in 4, four in 5, never more than two of them in the air together. **New ones each stage:** 3, 4, 3, 3, 3.
-Seven of the sixteen are from the first round's list, some changed (2, 3, 5, 6, 7, 12, 13).
+| # | Stage | Attack | Weapon, and who for | You see | The way out | First numbers |
+|---|---|---|---|---|---|---|
+| 1 | 1 | **The wall** (great) | Fire out of every seam of its face; all before it | The seams light from the middle out, but on one arc, which stays asleep: 1.7 s | One wall of fire as wide as the ring, open in a slice before the sleeping arc. The slice turns as the ring rolls: be in it | 430 a second; the slice 31 degrees wide, turning 17 a second; 35% |
+| 2 | 1 | **The pinwheel** | Its rim engines; all | They swing out and whiten, 1.1 s | Six long arms of fire, a wheel twice its size. Turn with it, between two, or leave its plane | Out to 1,700; one turn in 7 s; 12 a second in an arm |
+| 3 | 1 | **The lid** | Fire off its whole rim; you, or a squadmate | It comes flat over you, its rim lights, 1.2 s | Fire falls from the rim all round, a bell as wide as it is. Dive out under the hem | Shut in 3.3 s, 1,300 deep; 30% through it |
+| 4 | 2 | **The barrel** | Fire out of the rim of its hole; whoever is before it | Six guns light, rings of thin light draw where it will be, 1.2 s | A hollow barrel of fire, and none inside. Fly up it at the bare eye, or be right outside | 600 across, 2,350 long, for 5 s; it sways; 15 a second in its wall |
+| 5 | 2 | **The door** (great) | Itself, its face ablaze, and its six petals; you | The face takes fire, the rim goes green, 1.6 s | It comes over you and the door shuts: through it, or wide of it. Caught, you are thrown out behind, never held | 560 a second; the door shut 0.6 s after it passes; 40% from the face, 20% from the petals |
+| 6 | 2 | **The old war** | The great guns of the swallowed ships, each at the other two; all | A thin line from each to each, 1.2 s | They still fight each other, across you: three rivers of fire make a triangle that turns. Stay between them, or outside | Four seconds; 8% a shell |
+| 7 | 2 | **The slot** | The Hegemony ship's time fuses; you, or a squadmate | Two flat grids of lines, 1.1 s | A floor of flak and a ceiling of it, and a slot between that narrows and tilts. Fly it wing to wing, or out by its end | 2,300 wide; 460 high to 124 in 2.2 s; 10% a burst |
+| 8 | 3 | **The cartwheel** (great) | The whole star, a fan of fire behind each spoke; you | It rolls faster on the spot, 0.9 s | It rolls over you, as wide as your sky: through, between two spokes, or wide of it | 640 a second; a turn in 3.3 s; a quarter of it is open between the widest two; 40% |
+| 9 | 3 | **The rope** | A great beam from the point of each horn and bow, three green, two blue, one orange; all | Six thin lines, 1.2 s | Six beams stand round you, and the ring wrings them like a rope. Out between two before the waist is tight, or stay in the waist | 2,500 long; from 1,200 off to 400 in 2.4 s; 18 a second |
+| 10 | 3 | **The scythes** | Its three horns; you, two squadmates | They light along their length, 0.9 s | They whirl off, go by you, and come home from behind. Duck them twice. Shot down, a horn never comes home | 600 long; 700 a second; 30% |
+| 11 | 4 | **Let go** (great) | One whole arc, with its warship and all her guns; you or a squadmate | Its threads part and its drive lights, 1.1 s | A capital ship is thrown at you, firing. Climb over her deck, or go wide. Shot down on the way, she never goes home | 760 a second; 40% from the hull, 6% a bolt |
+| 12 | 4 | **The millstones** | Its two wheels; whoever is between | They part, one before you and one behind, faces alight, 0.9 s | They clap together. Out sideways, or through the hole of either | Shut in 2.2 s; 40% between them, 15% from the ring of fire that goes out |
+| 13 | 4 | **The geysers** | Its broken plates; whoever is close to its face | A plate glows a second before it goes | Fire stands up out of the ring's own ground in pillars, left and right. Weave, or pull up and away | 700 high, 1.2 s each, five a second along your way; 20% |
+| 14 | 5 | **Wreck to wreck** | The heart itself, twice; you, then whoever last hit it | The wreck it goes for lights, and a lane as wide as itself, 1 s | It leaps from one of its dead arcs to the next. Out of the lane, whichever side | 2,700 long in 0.95 s; 40% |
+| 15 | 5 | **The flower** | Six petals of fire out of its own six; all | The petals light at the root, 0.9 s | They rise, curl over and come down all round it. Go in close, not away; or out by a dark gap | 2,600 wide in 2.1 s; 15 a second |
+| 16 | 5 | **Whole again** (great) | Its dead ring: six arcs from all over the sky, once, at its last quarter; all | A circle is drawn where the ring will shut, 2.7 s | For a breath it is the ring again; then it bursts. Get out by the front or the back, and keep going | Shut at 3.6 s, bursts at 4.9; 40% from an arc, 30% from the burst, which dies 1,700 out |
 
-**The small gates are not the Swarm's rings.** They are three to five solid grown things, each turned to its target with one line, each one shootable; never a closed
-ring round you: at least a third of the sky is left open.
+**Five to remember it by:** the wall, the door, the cartwheel, let go, whole again. Live at once: three in stage 1; five in 2 (the wall as well); four in 3 (the slot as well); three in 4; three in 5, the last
+only once. Never more than two in the air together. **New ones each stage:** 3, 4, 3, 3, 3.
+
+**What went, and why.** *Kept, and made great:* over you and the door (now one), both navies (they fire at each other), horns and bows (they wring), the cartwheel, let go, the
+lunge (from wreck to wreck), the pinwheel (arms, not a flat sheet). *Gone:* the closing ring, the road of small gates and the wall with a gap were bolts out of small things;
+the Devilfish has a noose, and walls with holes. The lifeboats and the thorns were small things to shake off or shoot. The shears of the two wheels said little, and the lost fleet was the
+Crescent's trick. The petals became the flower. *In their place, all from its own body:* the wall, the lid, the barrel, the slot, the scythes, the millstones, the geysers, whole again.
+Two were tried and thrown out when fresh eyes ranked them: a coin that tumbled at you (too like the cartwheel) and a beam that leapt between small gates (too like the old war).
+
+**Against the Devilfish as built** (ripple, drill, horns, lance, whip, cross, breach, noose, shears, its great move) none repeats. Two stand near: its ripple leaves one gun dark, as the wall leaves
+one slice, but the wall is one sheet and its slice turns; its shears are two beams, the rope six that twist. The Ovarch's burst has gaps before its dead glands too: a sphere, not a wall.
+
 **The threads between the arcs in stage 4 are light only:** they show which arcs make a wheel, and harm nobody.
 
 ## Its trick: it mends, and it takes in what is outside
@@ -91,8 +104,8 @@ The hull's three rules, and no other boss has them.
 | The rule | What it does | What you can do |
 |---|---|---|
 | **Close the wound** | A great gun, horn, bow or hood shot off leaves a gap lit red, soft: half as much harm again. Plates close over it from both ends in 40 s, and the part is back at half strength, once and no more | Shoot the gap; any hit holds the plates still for 3 s. Or leave it and shoot elsewhere |
-| **Keep them warm** | Kindness that harms: the lifeboats, the door | Shake it off, or go on through |
-| **Leave nobody outside** | A horn or bow shot off drifts for 6 s, lights its engines and flies home along a line drawn for all to see | Keep off the line, or shoot it: what dies on its way never comes back |
+| **Keep them warm** | Kindness that harms: the lid, the barrel and the door close round you | Out under, or go on through |
+| **Leave nobody outside** | A horn or bow shot off drifts for 6 s, lights its engines and flies home along a line drawn for all to see. Its scythes, the ship it lets go and its dead ring come home too | Keep off the line, or shoot it: what dies on its way never comes back |
 
 **Mending never shuts a ship out.** Its hull comes back only after 8 s in which nobody has hit it (the Starwake's own rule), 0.3% a second, and
 never past the last stage's mark. So one hit in every 8 s, from any gun, holds all of it.
@@ -106,7 +119,7 @@ squadmate, whose warning is on them. The attacks marked "all" go for everyone. A
 **Not used, because another boss has it:** thrown rocks, going dark, jumps and mines (Ghost), sweeping beams, a rolling broadside
 (Dreadnought), a pull or jaws (Ironmaw), orbs and laid beams (Maelstrom), coming apart into three (Prism), sound (Organ), gas, lightning and
 bubbles (Storm Fort), acid and eggs (Ovarch), drones (Swarm), missile doors (Arsenal), a deck of fighters (Carrier), winches and waking the dead
-(Crescent), horns, wing guns fired from root to tip and a line of fire in the wake (Leviathan's new design).
+(Crescent), and the Devilfish's ten (above).
 
 **Warnings.** A light on the part itself, then the thing. Only what is about to hit you is said in the middle of the screen; the rest is in the comms.
 
@@ -121,7 +134,7 @@ you will have, turned on you:
 | From | Attack | You see | The way out |
 |---|---|---|---|
 | Its wake | **Across your way.** It cuts before you and leaves two bands for six seconds. They burn 12 a second, and your missiles lose it in them | Its wingtips flare, 0.6 s | Over, under, or between the two |
-| Its handling and wake | **The knot.** One tight turn round you that ends in a cage of its own light | It rolls on its side as it starts | Out where it began: the oldest light fades first. *(The new Leviathan lays a line of fire in its wake too; one of the two may have to give)* |
+| Its handling and wake | **The knot.** One tight turn round you that ends in a cage of its own light | It rolls on its side as it starts | Out where it began: the oldest light fades first. *(The Devilfish lays a line of fire in its wake too; one of the two may have to give)* |
 | Its breath | **The dash.** Straight at you at full boost | Its plates lift from the spine outward, 0.8 s: the whole warning is on its back | Aside when the last plate is up |
 | Its guns | **Both housings.** Two aimed shots every 1.2 s, three pairs | The vents behind them snap open, 0.5 s | Keep turning; one straight second costs you |
 | Its four racks | **All racks.** Eight seekers, two from each | The racks fill, one after another, 1.5 s | Shoot them, flares, or lead them through its own wake: they lose you there as yours lose it |
@@ -172,6 +185,9 @@ About ten draws in instances, in the Bloom's paint and the two navies'. **Far of
 guns. No capital ship of either navy is drawn beside it, only their fighters, eight at most. Two dangers: the green light in the hole is see-through and fills the screen as you go through, so it
 must fade within 60 of your eye, as the wake does; and three capital ships' worth of small parts are drawn at once. Nothing cuts into anything else as it opens, unfolds or breaks (`modelcheck`: clean). `npm run gpuframe` before any fight is built.
 
+**Its fire is not measured either.** In the film a sheet of fire is drawn with a costly noise and several lie one behind another over the whole screen (the wall two, the slot six, the barrel two from
+within). The game needs a cheap one, a scrolled picture in place of the noise, two sheets deep at most, and `npm run gpuframe` on the wall, the slot and the barrel before any other.
+
 **What fresh eyes said.** Readers saw only pictures, mixed with the Crescent, the Hive-ark, the Bastion and the Talon. After the second round: a wheel with "turrets and scraps" in it, a doughnut
 behind, stages 1 and 2 told apart by light alone. For the third, the ships were drawn whole and large, and two more fresh readers looked. The first knew the fleets (the ships 80 to 95% sure) but
 called the sheaths "armadillo shells" and "prawn tails", the lid flat and the back a jumble; the sheaths got a few broad plates in place of many alike, and the back was cleared. The second:
@@ -187,7 +203,7 @@ end. Both are drawn and written up in full in this file's first version (commit 
 ## Open with the owner
 
 1. Is this the Gate? *C1 is dropped: see its line above.*
-2. Do the five stages and the sixteen attacks read as you meant? Any attack can go, or be put in another stage.
+2. Are these sixteen the good attacks you missed? Any can go, or be put in another stage. *The five stages are liked.*
 3. Is the Starwake itself, after the five stages, right? *Pick: yes.* It makes the ship yours by beating it and not by finding it.
 4. Lost in the duel, does the next try start at the Gate again? *Pick: yes*, as the hardest fight in the game; the softer way keeps the duel for you.
 5. Does your wing stay out of the duel? *Pick: yes*, and only there.

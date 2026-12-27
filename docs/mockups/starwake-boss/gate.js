@@ -305,12 +305,12 @@ export const GATE = {
 export const HEART_BARE = {
   name: 'the heart', allow: [{ kind: 'cuts', part: 'collar', into: 'body', why: 'its coat grows out of the throat' }, ...Array.from({ length: PETALS }, (_, j) => [['cuts', `petal${j}`, 'body'], ['cuts', 'arms', `petal${j}`], ['cuts', 'collar', `petal${j}`], ['carried', `petal${j}`]].map(([kind, part, into]) => ({ kind, part, into, why: 'a petal\'s root turns in the throat, and stands in the coat once it is grown' }))).flat()], origin: true, unit: 10, radius: 45, paints: BLOOM, travel: { grown: [0, 1] },
   pieces: { body: { draw: throat }, ...petals(), arms: { draw: arms, on: 'body' }, collar: { draw: collar, on: 'body' }, heart: { draw: heart, paints: HEART, on: 'arms' } },
-  /** `grown`: 0 as the door stood, 1 its petals thrown wide, grown out into long blades, and its armour grown; `thrown`: its petals gone out from it, whirling (`whirl`); `spin`. */
-  pose({ grown = 1, spin = 0, thrown = 0, whirl = 0 }, p) {
+  /** `grown`: 0 as the door stood, 1 its petals thrown wide, grown out into long blades, and its armour grown; `spin`. */
+  pose({ grown = 1, spin = 0 }, p) {
     p.body.rotation.z = spin;
     p.collar.scale.setScalar(mix(0.86, 1, grown));
     p.heart.scale.setScalar(mix(1, 1.45, grown));
-    for (let j = 0; j < PETALS; j++) { p[`petal${j}`].rotation.y = 1.5 + grown * 1.22; p[`petal${j}`].scale.set(mix(1, 1.6, grown), mix(1, 0.62, grown), 1.15); p[`petal${j}`].position.x = mix(-4.2, 12, grown) + thrown * 90; if (thrown) p[`petal${j}`].rotation.set(0, Math.PI, whirl + j, 'YXZ'); }
+    for (let j = 0; j < PETALS; j++) { p[`petal${j}`].rotation.y = 1.5 + grown * 1.22; p[`petal${j}`].scale.set(mix(1, 1.6, grown), mix(1, 0.62, grown), 1.15); p[`petal${j}`].position.x = mix(-4.2, 12, grown); }
   },
 };
 /** The arc of the Compact's great ship loose of the ring, drawn about its own middle, its bow to +y: awake. */
@@ -326,15 +326,3 @@ export const bowPoint = (i, s, short = 0) => {
 };
 /** Where the great guns of arc `i`'s warship stand, in the arc's own frame. */
 export const shipGun = (i, s) => { const q = bowPoint(i, s, 20); return [q[0] + UP[0] * 9, q[1], q[2] + UP[2] * 9]; };
-/** A small gate, 14 across: five lapped shells round a green light, red in their seams. It can be shot shut. */
-export const SMALL = {
-  name: 'small gate', origin: true, unit: 10, radius: 9, paints: BLOOM, pieces: { body: { draw: (k) => {
-    const S = (d, q, up = 0) => { const a = q * DEG; return on(d * DEG, 6.7 + Math.cos(a) * (1.5 + up), Math.sin(a) * (1.9 + up)); };
-    solid(k, Array.from({ length: 21 }, (_, n) => Array.from({ length: 8 }, (_, j) => S(n * 18, j * 45 + 22.5))), { paint: (_, j) => (j % 2 ? 'accent' : 'patch'), ends: [null, null] });
-    for (let i = 0; i < 5; i++) {
-      for (const [q, wide, off] of [[-62, 84, 0], [28, 76, 20], [118, 80, 0]]) scute(k, S, i * 72 + off, 84, q, wide, { tall: 0.9, thick: 0.5, salt: i + q, plum: q === 28 });
-      k.rod(on((i * 72 + 4) * DEG, 8, 0), on((i * 72 - 16) * DEG, 11, -1), 0.7, { r1: 0.1, seg: 5, paint: 'metal' });
-    }
-    k.drum([0, 0], [[-0.5, 4.9, 4.9, 'lamp'], [0.5, 5.6, 5.6, 'lamp'], [0.5, 4.7, 4.7, 'lamp'], [-0.5, 4.9, 4.9, 'lamp']], { seg: 20, both: false });
-  } } }, pose() {},
-};

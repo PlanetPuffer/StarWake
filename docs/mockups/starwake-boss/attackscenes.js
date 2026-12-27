@@ -2,9 +2,9 @@
 // part of it lights first (the warning), then the thing comes, and a ship flies the way out.
 import * as THREE from 'three';
 import { TAU, clamp, ease, hash, mix } from './blocks.js';
-import { COLD, RUST, WARM, add, burst, lerp, put, shots, sub, unit } from './fx.js';
-import { HOLDS, HORN_MID, N, PETALS, R, bowPoint, mouthOf, on as ringPoint, shipGun } from './gate.js';
-import { DEG, GREEN, LIME, RED, arcAt, arcLight, bowOf, flicker, gate, heading, heart, lit, mine, ofArc, on, shotOf, yours } from './scenes.js';
+import { COLD, RUST, add, burst, lerp, put, shots, sub, unit } from './fx.js';
+import { HOLDS, N, PETALS, R, bowPoint, mouthOf, on as ringPoint, shipGun } from './gate.js';
+import { LIME, RED, arcAt, arcLight, gate, heading, heart, lit, mine, ofArc, on, shotOf, yours } from './scenes.js';
 
 const FIRE = 0xff6a26, BLOOD = 0xff3a22, GOLD = 0xffa840, JADE = 0x62e63c, ICE = 0x58a8ff, STEP = TAU / N;
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), ring = (r, a, z) => [Math.cos(a) * r, Math.sin(a) * r, z];
@@ -33,8 +33,6 @@ function chase(path, t, { far = 38, up = 10.5, side = 0, to = null, w = 0.5, lea
   const gaze = to ? unit(lerp(d, unit(sub(to, p)), w)) : d, eye = add(add(add(add(p, gaze, -far), right, side), [0, up, 0]), jolt), roll = flown(path, t).roll * lean;
   return { eye, look: add(add(eye, gaze, 500), jolt, 2), up: add([0, 1, 0], right, -roll) };
 }
-/** An eye that goes from `a` to `b`, looking from `la` to `lb`, `u` of the way. */
-const between = (a, b, la, lb, u) => ({ eye: lerp(a, b, u), look: lerp(la, lb, u) });
 /** A round sheet of fire in the ring's plane at `o`, from `r0` to `r1`, open over `gap` ([from, to] angles) if given. */
 function disc(fx, o, r0, r1, z, { gap = null, hex = FIRE, k = 1, grain = 1.3, cells = 22, salt = 0, heat = () => 1, t = 0 }) {
   const [from, to] = gap ? [gap[1], gap[0] + TAU] : [0, TAU];
@@ -154,7 +152,7 @@ export const ATTACKS = {
     gate(things, fx, o, s, { t, light: 1.1 });
     [1, 3, 5].forEach((i, n) => {
       const root = ofArc(o, { ...s, spin: 0.32 }, i, bowPoint(i, s, 30)); if (t < 0.95) { for (const q of [2, 14, 28, 44]) put(fx, 'glow', [ofArc(o, s, i, bowPoint(i, s, q)), 130 * g, JADE, 1.2 * g]); return; }
-      const w = way([[0.9, root], ...[[[1.9, [-620, 260, -800]], [2.7, [-230, 230, -170]], [3.3, [330, 170, 60]], [4.0, [620, 210, -560]], [5.2, [300, 300, -1500]]], [[2.1, [760, 40, -760]], [3.1, [330, -210, -150]], [3.7, [-330, -190, -20]], [4.4, [-640, 40, -620]], [5.4, [-300, 100, -1500]]], [[1.8, [160, 760, -900]], [2.7, [820, 420, -120]], [3.5, [500, 60, 520]], [4.1, [40, 150, 60]], [4.7, [-160, 180, -700]], [5.4, [0, 200, -1500]]]][n]]);
+      const w = way([[0.9, root], ...[[[1.9, [-620, 260, -800]], [2.7, [-240, 330, -230]], [3.3, [380, 360, -120]], [4.0, [640, 260, -620]], [5.2, [300, 300, -1500]]], [[2.1, [760, 40, -760]], [3.1, [400, -330, -240]], [3.7, [-300, -350, -260]], [4.4, [-660, 0, -760]], [5.4, [-300, 100, -1500]]], [[1.8, [160, 760, -900]], [2.7, [860, 420, -120]], [3.4, [700, 330, 520]], [4.0, [120, 440, 60]], [4.6, [-160, 260, -700]], [5.4, [0, 200, -1500]]]][n]]);
       const pose = (q) => ({ at: w(q), yaw: [0.35, -0.3, 0.2][n], pitch: [0.3, 0.45, 0.35][n], roll: 8 * (q - 0.9) + 2 * n }), a = pose(t);
       things.push({ model: 'loose horn', ...a }); for (const q of [-26, 0, 26]) put(fx, 'glow', [on(a, [0, q * 10, 0]), 190, JADE, 0.5]);
       for (const end of [-1, 1]) trail(fx, (age) => on(pose(Math.max(0.9, t - age)), [end * 20, end * 330, 0]), 0.4, 120, [0, 1, 0], end > 0 ? JADE : BLOOD, 1.5, 30, n * 2 + end);
