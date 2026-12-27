@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { WAYS } from '../src/gen/baseplan.js';
 import { DROPSHIPS, STAGES } from '../src/gen/shipkit/dropships.js';
+import { shipHit } from '../src/sim/boss.js';
 import { OPENS } from '../src/sim/lander.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
@@ -81,6 +82,17 @@ test('they come in from any side, as every dropship does, not only from beyond w
   assert.ok(aside >= 4, `${aside} of 12 come in over another side than its load's way`);
   assert.ok(most > 0.1 && most < 0.6, `it turns ${most.toFixed(2)} radians a second at most`);
 });
+
+for (const [side, by] of NAVIES) {
+  test(`${by}: a shot at its middle, where every gun is laid, meets it as it comes in, whichever way it is shot from`, () => {
+    const { ship } = first(by, side, 'glide'), miss = [];
+    for (let turn = 0; turn < 360; turn += 15) for (const up of [-20, -10, -4, 0, 4, 10, 20, 50]) {
+      const a = turn * Math.PI / 180, e = up * Math.PI / 180, from = new Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).multiplyScalar(200).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
+      if (!shipHit(ship, from, ship.flight.position.clone().multiplyScalar(2).sub(from), 0.5, 1)) miss.push(`${turn}, ${up}`);
+    }
+    assert.deepEqual(miss, []);
+  });
+}
 
 /** A shot of yours of `damage` at part `name` of `ship`, from outside it. */
 function hit(sim, ship, name, damage) {

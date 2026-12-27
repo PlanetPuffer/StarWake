@@ -488,6 +488,7 @@ const freeze = (v) => { Object.values(v).forEach((x) => { if (x && typeof x === 
  * `hold`: `floor` how high its floor is as it lies open (and `lift` how much higher it rides shut, where it is let down), `wide` and `high` the room over it, shut or open; `places` where what it
  * carries stands, the first out first: three vehicles, or one stalker, folded up; `way` the line each drives out by, as far off its middle as its place is, from the lip of its floor down its ramp and on along the ground.
  * `solids`: boxes, `[x, y, z, half x, half y, half z]`: the hull's own, and those of all that moves (jaws, deck, legs, engines, fans) as it flies and as it stands open.
+ * `solids.room`: the room of a hold with no walls fore and aft, solid as it flies with its deck drawn up under it: its middle, which every gun is laid on, is in it.
  * `solids.of`: which of the flying and of the landed ones, by their places, go with each part that can be shot off.
  * `targets`: what can be shot off it: the moving parts that come away (kit.js pieceOf, motion.js hide), and where and how wide the hull is torn there; the deck's
  * `at` is its own middle as it rides shut, `hold.lift` over where it lies open, and what is torn is the winches it hung from, `torn`.
@@ -530,6 +531,7 @@ export const DROPSHIPS = freeze({
     solids: {
       hull: boxes([[26.6, 10.6, -11, 5.8, 6.8, 19.6], [26.4, 9.6, -34, 4, 4, 4.2], [25.6, 10.8, 6, 4.6, 6.4, 6], [21.6, 11.6, 24, 4, 5.4, 13.6], [22.4, 21, 29, 1.6, 5.6, 5], ...GIRDERS.map((z) => [24, 21, z, 3.6, 6, 4.2]), ...GIRDERS.map((z) => [0, 26, z, 18, 3.2, 2.2]), ...GIRDERS.map((z) => [20.1, 26.4, z, 3.4, 3.8, 4.2]), [14.6, 26.6, -2, 7, 2.6, 3.4], [13, 28.4, -5, 5, 2, 9], [0, 27.6, -18.2, 5, 2.4, 4.6], [0, 27.8, 3, 6.4, 2.6, 16.6], [0, 31.2, -2, 4.6, 1.4, 11.6], [13, 33, -6.8, 3.4, 2.4, 4.4], [12, 21.6, 20, 7, 3.6, 7.6], [0, 18.4, 28.4, 14, 1.8, 2.4]]),
       flying: boxes([[0, 6.6, -1.6, 20.4, 1.2, 12.8], [0, 9.4, -15.4, 18.6, 2.8, 1.6], ...FANS.map(({ at, r, deep }) => [...at, r + 0.4, r + 0.2, deep * 0.62])]),
+      room: boxes([[0, (RAFT.deck + RAFT.lift + 25.2) / 2, (RAFT.front + RAFT.back) / 2, RAFT.half, (25.2 - RAFT.deck - RAFT.lift) / 2, (RAFT.back - RAFT.front) / 2]]),
       landed: boxes([[0, 0.9, -1.6, 20.4, 0.9, 12.8], [0, 0.8, -17, 18.6, 0.7, 3], ...FANS.map(({ at, r, deep }) => [...at, r + 0.4, deep * 0.62, r + 0.2]), [26.8, 1.6, -22.4, 3.6, 1.6, 4.4], [21.7, 1.6, 23, 3.6, 1.6, 4.4]]),
       of: Object.fromEntries(['flying', 'landed'].map((pose) => [pose, { deck: [0, 1], ...Object.fromEntries(FANS.flatMap((f, i) => ['', '-left'].map((e, j) => [f.name + e, [2 + 2 * i + j]]))) }])),
     },

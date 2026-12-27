@@ -22,7 +22,7 @@ const poses = ['flying', 'landed'], hulls = new Map();
 /** Its solids by pose, without what of `side`'s has come `off`. */
 function hullFor(side, pose, off) {
   const { solids } = DROPSHIPS[side], key = `${side} ${pose} ${[...off].filter((name) => solids.of[pose][name]).sort()}`;
-  if (!hulls.has(key)) hulls.set(key, hullOf({ boxes: [...solids.hull, ...solids[pose].filter((_, i) => ![...off].some((name) => solids.of[pose][name]?.includes(i)))] }));
+  if (!hulls.has(key)) hulls.set(key, hullOf({ boxes: [...solids.hull, ...(solids.room && pose === 'flying' && !off.has('deck') ? solids.room : []), ...solids[pose].filter((_, i) => ![...off].some((name) => solids.of[pose][name]?.includes(i)))] }));
   return hulls.get(key);
 }
 
