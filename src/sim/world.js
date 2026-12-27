@@ -60,7 +60,7 @@ import { TARGET_RANGE, closedBy, createTargeting, hurtable } from './targeting.j
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { createBaseTerrain } from './baseground.js';
-import { DROPS_MOST } from './baseattack.js';
+import { DROPS_MOST, attackPay } from './baseattack.js';
 import { tear, tornFrom } from './lander.js';
 import { tearLeg } from './stalkers.js';
 import { baseThink } from './baseships.js';
@@ -11148,9 +11148,9 @@ export function createSim({
     openGate();
   }
 
-  /** The attack on your base beaten: half a fleet battle's pay for the win, the supply drop and the gate. */
+  /** The attack on your base beaten: half of what it pays for the win, the supply drop and the gate. */
   function clearBase() {
-    payClear(Math.round(10 * battlePay(sim.sector) * ATTACK_WIN), null, null, { held: sim.baseFight.broken.length });
+    payClear(Math.round(10 * attackPay(sim.sector, attack.size) * ATTACK_WIN), null, null, { held: sim.baseFight.broken.length });
     deliver(supplyKind(), 'boss');
     openGate();
   }
@@ -11168,7 +11168,7 @@ export function createSim({
   function payForce(ship) {
     payShare(sim.groundFight.worth(ship));
   }
-  function payShare(share) { if (share > 0) sim.score += Math.round(10 * battlePay(sim.sector) * (1 - ATTACK_WIN) * share); }
+  function payShare(share) { if (share > 0) sim.score += Math.round(10 * attackPay(sim.sector, attack.size) * (1 - ATTACK_WIN) * share); }
 
   /** This leg of a planet sector is over: down into the atmosphere (`entering`) or up out of it. */
   function leaveLeg(entering) {

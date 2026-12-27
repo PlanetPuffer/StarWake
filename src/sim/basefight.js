@@ -139,7 +139,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     told(w) {
       grounds = groundsOf(w);
       due += RAIDS.groups(sector);
-      emit({ type: 'waveNext', n: w + 1, last: w === list.length - 1, from: levelLeft(base, 'radar', broken) >= 2 ? grounds : null });
+      emit({ type: 'waveNext', n: w + 1, from: levelLeft(base, 'radar', broken) >= 2 ? grounds : null });
     },
   });
   /** The next group of theirs, once there is room for all of it. */
