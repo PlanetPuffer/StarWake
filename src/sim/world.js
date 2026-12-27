@@ -35,7 +35,7 @@ import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '.
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { createWalker } from './walkerfight.js';
 import { GRAZER, pairUp } from './grazer.js';
-import { AIRFIELD_BIOMES, MIDDLE, planAirfield, planFieldSites, spotAt } from '../gen/airfieldplan.js';
+import { AIRFIELD_BIOMES, DECK, MIDDLE, gunsAt, planAirfield, planFieldSites, spotAt } from '../gen/airfieldplan.js';
 import { FIELD_ROLES, createAirfield, fieldHull } from './airfield.js';
 import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
 import { hasWalker, planBeat, shapesFor } from '../gen/walkerpath.js';
@@ -2346,7 +2346,11 @@ export function createSim({
   function placeAirfield(site, look) {
     const { level, yaw } = site.at, mid = spotAt(site.at, ...MIDDLE);
     const e = sim.spawnGround('airfield', mid.x, mid.z, look, { required: true, floor: level, yaw, body: planAirfieldFor(raiders), paint: { ...DEFENCE_PAINTS[raiders] } });
-    Object.assign(e, { hull: fieldHull(), radius: AIRFIELD_MARK });
+    Object.assign(e, { hull: fieldHull(curve), radius: AIRFIELD_MARK });
+    const looks = createRng(seed).fork('airfield guns'), guns = gunsAt(curve).map((g) => {
+      const at = spotAt(site.at, g.x, DECK, g.z);
+      return sim.spawnGround(g.role, at.x, at.z, looks.int(0, 0xffffffff), { objective: false, guard: true, floor: at.y + GROUND_SINK, yaw: yaw - Math.PI / 2 });
+    });
     const fieldRng = createRng(seed).fork('airfield launches');
     sim.airfield = createAirfield({
       sim, emit, rng: fieldRng, packOf, pair: pairUp, say: saySpace, drop: (ship) => destroy(ship, null),
@@ -2356,7 +2360,7 @@ export function createSim({
         const mine = fliers.filter(([role]) => FIELD_ROLES.includes(role)), sum = mine.reduce((n, [, p]) => n + p, 0);
         return mine.length ? asGrazers(pickRole(fieldRng, mine.map(([role, p]) => [role, p / sum])), fieldRng) : ground ? null : 'dart'; // (the encounters show's has no mix)
       },
-    }, site, e, curve);
+    }, site, e, curve, guns);
     return e;
   }
 

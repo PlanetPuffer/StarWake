@@ -1,11 +1,14 @@
 // The airfield at work (the planet fights design, §2): the fighters it has in reserve, sent up its strip one after another. On a
 // surface that has one every dart, strafer and grazer comes from it, one off its count each; with none left, or once it is
 // destroyed, none comes from anywhere. Shot at, or come within `near` of, it scrambles once: two groups at once, the next two
-// turns of the surface's fliers passing empty for them. It never sends a ship more than the surface would have had. It has no guns.
+// turns of the surface's fliers passing empty for them. It never sends a ship more than the surface would have had. Its anti-air guns
+// (gen/airfieldplan.js GUNS) are the game's own ground guns (groundguns.js): for you, and at times for one of your wing. They see and fire
+// past nothing of its own, hold their fire where one of its fighters is on its way, can be shot off one by one, and go with it.
 import { Quaternion, Vector3 } from 'three';
 import { onWay } from '../gen/baseberths.js';
-import { MIDDLE, RUINED, RUNWAY, SHED, SHEDS, STANDING, STANDS, TANKS, TOWER, DECK, reserveAt, spotAt, waits, wayOff } from '../gen/airfieldplan.js';
-import { hullOf } from './boss.js';
+import { MIDDLE, RUINED, RUNWAY, SHED, SHEDS, STANDING, STANDS, TANKS, TOWER, DECK, mountsAt, reserveAt, spotAt, waits, wayOff } from '../gen/airfieldplan.js';
+import { hullOf, shipHit } from './boss.js';
+import { segmentSphereHit } from './collision.js';
 
 export const FIELD_ROLES = Object.freeze(['dart', 'strafer', 'grazer']);
 export const AIRFIELD = Object.freeze({ near: 400, groups: 2, first: 3, least: 3 }); // `least`: it scrambles once so many more may fly; `first`: s before anything leaves it, its doors still shut
@@ -18,8 +21,10 @@ export const SAID = Object.freeze({
 });
 
 const seated = (boxes, skin = 0) => hullOf({ boxes: boxes.map(([x, y, z, hx, hy, hz]) => [x - MIDDLE[0], y - MIDDLE[1], z - MIDDLE[2], hx + skin, hy + skin, hz + skin]) });
-/** What shots, blasts and beams meet of it. */
-export const fieldHull = () => seated(STANDING, SKIN);
+/** What shots, blasts and beams meet of it, at `sector`. */
+export const fieldHull = (sector) => seated([...STANDING, ...mountsAt(sector)], SKIN);
+const CLEAR = 13;       // no gun of its fires past one of its fighters nearer than this to the shot's way
+const SOON = Object.freeze([0, 0.6, 1.2, 1.8]); // …looked for so many seconds on
 
 /** What bursts as it goes, in turn: seconds after, where in its frame and how big. */
 const BURSTS = Object.freeze([
@@ -31,15 +36,23 @@ const BURSTS = Object.freeze([
 /**
  * The airfield standing at `site` (gen/airfieldplan.js) as ground target `e`, at `sector` of the difficulty curve. `world`: `{ sim, emit,
  * ship(role, at, q, look) (one of its fighters, made there), room() (how many more may fly), draw() (a fighter's role as this surface's
- * mix has them), say(text), drop(ship) (one lost inside it), pair(a, b) (two grazers flying together), rng }`.
+ * mix has them), say(text), drop(ship) (one lost inside it, or one of its guns), pair(a, b) (two grazers flying together), rng }`; `guns`, its
+ * anti-air guns, stood there.
  */
-export function createAirfield({ sim, emit, ship, room, draw, packOf, pair, say, drop, rng }, site, e, sector) {
+export function createAirfield({ sim, emit, ship, room, draw, packOf, pair, say, drop, rng }, site, e, sector, guns = []) {
   const full = reserveAt(sector), ways = Array.from({ length: SHEDS.length + STANDS.length }, (_, i) => wayOff(site, i)), queue = [], out = [], bursts = [], opening = SHEDS.map(() => 0); // (s each door is held open)
-  const _q = new Quaternion(), _turn = new Quaternion(), _axis = new Vector3(), _at = new Vector3();
+  const _q = new Quaternion(), _turn = new Quaternion(), _axis = new Vector3(), _at = new Vector3(), _by = new Vector3();
   let last = null, turn = 0, wait = AIRFIELD.first, scrambled = false, halved = false, down = -1;
-  const body = { id: e.id, role: 'airfield', flight: e.flight, radius: e.radius, hull: seated(STANDING) };
+  const body = { id: e.id, role: 'airfield', flight: e.flight, radius: e.radius, hull: seated([...STANDING, ...mountsAt(sector)]) }, cover = { ...body, hull: seated(STANDING, 1) };
   const field = {
-    e, site, body, full, left: full,
+    e, site, body, full, left: full, guns, ways,
+    /** Whether something of it stands between `from` and `to`. */
+    hides: (from, to) => shipHit(cover, from, to, 0, 1) !== null,
+    /** Whether a shot from `from` to `to` would meet something of it, or go by one of its fighters on their way, now or soon. */
+    inWay: (from, to) => field.hides(from, to) || out.some((o) => SOON.some((s) => {
+      onWay(o.way, Math.min(o.way.at(-1).t, o.t + s), _by, _axis);
+      return segmentSphereHit(from, to, _by, CLEAR) !== null;
+    })),
     /** How many stand on the apron (they are of the count), and how far each shed's door is up (0 to 1). */
     standing: Math.min(STANDS.length, full), doors: SHEDS.map(() => DOOR.ajar),
     /** The look of the strafer on each of its stands. */
@@ -72,7 +85,8 @@ export function createAirfield({ sim, emit, ship, room, draw, packOf, pair, say,
       queue.length = 0;
       field.left = field.standing = 0;
       down = 0;
-      body.hull = seated(RUINED);
+      body.hull = seated([...RUINED, ...mountsAt(sector)]);
+      for (const g of guns) if (g.alive) drop(g);
       bursts.push(...BURSTS);
       if (lost > 0) say(SAID.gone(Math.min(lost, full)));
     },
@@ -160,5 +174,6 @@ export function createAirfield({ sim, emit, ship, room, draw, packOf, pair, say,
     wait = Math.max(0, wait - dt);
     if (queue.length && wait === 0) setOut();
   }
+  for (const g of guns) g.field = field;
   return field;
 }

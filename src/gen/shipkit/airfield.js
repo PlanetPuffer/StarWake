@@ -3,10 +3,11 @@
 // there, a control tower, fuel, and what lies about a field at work. Each navy builds its sheds and its tower its own way: the Hegemony's
 // ribbed vaults and an armoured tower, the Compact's low smooth shells and a slim one, the rogues' patched halls and a scaffold.
 // `drawField` is it whole; `drawFalls` is it as it goes: what stands and what is left of it, each of its pieces changing over at its own burst.
-import { DECK, MIDDLE, RESERVE, RUNWAY, SHED, SHEDS, TANKS, TOWER } from '../airfieldplan.js';
+import { AIRFIELDS_FROM, DECK, GUNS, GUN_MOUNT, MIDDLE, RESERVE, RUNWAY, SHED, SHEDS, TANKS, TOWER, gunsAt } from '../airfieldplan.js';
 import { ONE, TAU, block, door, eased, faces, footing, hatch, hoop, into, lamp, ngon, part, pipe, plate, rect, run, rungs, slab, solid, stack, stand } from './groundparts.js';
 
 export const FIELD_UNIT = 5;
+const NONE = [0.001, 0.001, 0.001]; // a part not shown
 const u = (v) => v / FIELD_UNIT;
 const Y = u(DECK), RX = u(RUNWAY.x), HALF = u(RUNWAY.half), BACK = u(RUNWAY.back), FOOT = u(RUNWAY.foot), LIP = u(RUNWAY.lip), RISE = u(RUNWAY.rise);
 const Z = SHEDS.map(u), MOUTH = u(SHED.mouth), REAR = u(SHED.back), WIDE = u(SHED.half), HIGH = u(SHED.high);
@@ -93,6 +94,37 @@ function ramp(k) {
   for (const [z] of [[-12.6], [-14.4], [-16.3]]) { const top = Y + RISE * ((FOOT - z) / (FOOT - LIP)) - 0.42; pipe(k, [RX - w + 0.34, top, z], [RX + w - 0.34, top, z], 0.1, { n: 5, paint: 'metal', ends: [false, false] }); }
   block(k, [2 * w, 0.2, 0.2], [RX, Y + RISE - 0.16, LIP], { paint: 'accent' }); // its lip
 }
+
+// ---------- its guns' mounts ----------
+
+/** A gun's mount, built on to the deck: a bastion its height with a coaming round the gun, its shells and a hoist, and a bridge to the deck. */
+function gunMount(k, side) {
+  const w = u(GUN_MOUNT), n = side === 'compact' ? 12 : 8, round = (r) => ngon(n, r);
+  stack(k, [[-0.9, round(w * 1.16)], [0.1, round(w * 1.12)], [Y - 0.24, round(w * 1.02)], [Y - 0.2, round(w * 1.07)], [Y, round(w * 1.07)]], { paint: (b) => ['body', 'flesh', 'dark', 'dark'][b] ?? 'body', ends: [null, 'body'] });
+  for (let i = 0; i < n; i++) { // buttresses, and over them the coaming, open to the deck
+    const a = (i / n) * TAU;
+    stand(k, [Math.sin(a) * w, 0, Math.cos(a) * w], [0, a, 0], () => {
+      if (i % 2) block(k, [0.3, Y - 0.12, 0.44], [0, 0, 0.12], { paint: 'body', top: [0.7, 0.7] });
+      if (i % (n / 4) !== 0) block(k, [side === 'compact' ? 0.7 : 1.05, 0.34, 0.16], [0, Y - 0.02, -0.12], { paint: i % 2 ? 'accent' : 'body', top: [0.94, 0.7] });
+    });
+  }
+}
+/** The bridges and the shells by gun `i`, on the side of it that the deck is. */
+function gunBridge(k, i) {
+  const { x, z } = GUNS[i], w = u(GUN_MOUNT), out = u(x) > RX, reach = out ? u(x) - w - (RX + HALF) : FOOT - (u(z) + w);
+  stand(k, [u(x), 0, u(z)], [0, out ? -Math.PI / 2 : 0, 0], () => {
+    block(k, [2.0, 0.2, reach + 0.9], [0, Y - 0.215, w + reach / 2], { paint: 'body' });
+    for (const s of [-1, 1]) block(k, [0.12, 0.42, 0.9], [s * 1.5, Y - 0.02, w - 0.3], { paint: 'metal' });
+    for (let j = 0; j < 3; j++) pipe(k, [1.12 + 0.17 * j, Y - 0.02, w - 0.5], [1.12 + 0.17 * j, Y + 0.42, w - 0.5], 0.07, { n: 6, paint: j % 2 ? 'accent' : 'patch' });
+  });
+}
+
+/** The mounts of as many guns as it has (`s.guns`). */
+const mounts = (k, side) => GUNS.forEach(({ x, z }, i) => into(k, [u(x), 0, u(z)], ONE, () => {
+  const draw = () => { gunMount(k, side); into(k, [-u(x), 0, -u(z)], ONE, () => gunBridge(k, i)); };
+  if (i < gunsAt(AIRFIELDS_FROM).length) draw(); // (every airfield has these)
+  else part(k, (s) => ({ size: (s.guns ?? GUNS.length) > i ? ONE : NONE }), draw);
+}));
 
 // ---------- the sheds ----------
 
@@ -309,10 +341,11 @@ function sock(k) {
 const hoop2 = (k) => pipe(k, [0, 0, -0.04], [0, 0, 0.03], 0.27, { n: 8, paint: 'metal', ends: [true, true], cap: 'soot' });
 
 const DOORS = ['door0', 'door1', 'door2'];
-/** All of it, for `side`: what the game draws while it stands. Its state: `full` fighters it had and `left` it has, `door0` to `door2` how far each door is up, `clock` its seconds. */
+/** All of it, for `side`: what the game draws while it stands. Its state: `full` fighters it had and `left` it has, `door0` to `door2` how far each door is up, `guns` how many guns it stands with, `clock` its seconds. */
 export const drawField = (side) => (k) => into(k, [-u(MIDDLE[0]), 0, -u(MIDDLE[2])], ONE, () => {
   deck(k);
   ramp(k);
+  mounts(k, side);
   Z.forEach((z, i) => {
     into(k, [0, 0, z], ONE, () => shed(k, side, i));
     into(k, [MOUTH + 0.06, Y + OPEN.high, z], ONE, () => part(k, (s) => ({ size: [1, 1 - 0.93 * eased(s[DOORS[i]] ?? 0), 1] }), () => roller(k)));
@@ -333,7 +366,6 @@ export const drawField = (side) => (k) => into(k, [-u(MIDDLE[0]), 0, -u(MIDDLE[2
 
 // ---------- as it goes ----------
 
-const NONE = [0.001, 0.001, 0.001];
 /** Which burst of the sim's (sim/airfield.js BURSTS) takes each piece: the three sheds, the tanks, the strip's end, the tower. */
 export const TAKEN_BY = Object.freeze({ sheds: [4, 1, 6], tanks: [2, 3], strip: 5, tower: 7 });
 /** What is left of a shed: ribs bent over, sheets of the roof lying on what was inside, fire still in it. */
@@ -359,6 +391,7 @@ export const drawFalls = (side) => (k) => into(k, [-u(MIDDLE[0]), 0, -u(MIDDLE[2
   const after = (n) => (s) => ({ size: (s.burst ?? 99) >= n ? ONE : NONE }), before = (n) => (s) => ({ size: (s.burst ?? 99) >= n ? NONE : ONE });
   deck(k);
   ramp(k);
+  mounts(k, side);
   Z.forEach((z, i) => into(k, [REAR + 2.6, Y, z], ONE, () => {
     const mine = (draw) => () => into(k, [-REAR - 2.6, -Y, 0], ONE, draw);
     part(k, before(TAKEN_BY.sheds[i]), mine(() => shed(k, side, i)));

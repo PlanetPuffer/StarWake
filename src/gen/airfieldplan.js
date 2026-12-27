@@ -27,6 +27,17 @@ export const STANDS = Object.freeze([2, 38]);
 export const APRON = 2;
 export const TOWER = Object.freeze({ x: -15, z: 79, r: 5, high: 38 });
 export const TANKS = Object.freeze([[-26, -43], [-13, -43]]);
+/**
+ * Its anti-air guns, each on a mount built on to the deck: what it is, where, and from which sector it stands. All but one along the strip's far side, so
+ * that the sheds shade whoever comes in low behind them; that one covers the ramp's side.
+ */
+export const GUNS = Object.freeze([
+  { role: 'flakbattery', x: 42.5, z: 62, from: 4 }, { role: 'popup', x: 42.5, z: -34, from: 4 },
+  { role: 'popup', x: -9, z: -63, from: 9 }, { role: 'flakbattery', x: 42.5, z: 14, from: 12 },
+].map(Object.freeze));
+export const GUN_MOUNT = 9.5; // half as wide as it is
+/** The guns of an airfield at `sector`. */
+export const gunsAt = (sector) => GUNS.filter((g) => sector >= g.from);
 
 /** Where in its frame the middle of it is, for what aims at it: just inside the middle shed. */
 export const MIDDLE = Object.freeze([-9, 10, 20]);
@@ -43,6 +54,8 @@ export const STANDING = Object.freeze([
   [TOWER.x, DECK + 14, TOWER.z, 3.4, 14, 3.4], [TOWER.x, DECK + 29, TOWER.z, 6, 3.4, 6],
   ...TANKS.map(([x, z]) => [x, DECK + 4, z, 5, 4.5, 5]),
 ].map(Object.freeze));
+/** What of its guns' mounts is solid, standing or not. */
+export const mountsAt = (sector) => gunsAt(sector).map(({ x, z }) => [x, DECK / 2 - 2, z, GUN_MOUNT, DECK / 2 + 2, GUN_MOUNT]);
 export const RUINED = Object.freeze([
   ...FLOOR,
   ...SHEDS.map((z) => [(SHED.mouth + SHED.back) / 2 - 4, DECK + 3, z, 8, 3, SHED.half - 2]),
