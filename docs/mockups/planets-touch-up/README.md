@@ -144,8 +144,8 @@ more to load.
 
 **Lava and alien ground have none**: they are so dark that nobody could tell the two pictures apart. They look as they did, to the pixel.
 
-Milliseconds of GPU a frame on High, main and this (`framesplit`, least of 8 to 10 rounds by turns, ranges over the runs), what this adds: rocky 0.10 to 0.13, ice 0.17, desert 0.10 to
-0.22, a full site 0.18 to 0.23, beside a siege gun 0.09 to 0.17, beside the Keep 0.13; lava and alien 0 to 0.3 less, ocean 0.65 to 0.75 less. It was 0.4 to 0.7 more. What went:
+Milliseconds of GPU a frame on High, main and this (`framesplit`, least of 8 to 10 rounds by turns, ranges over the runs), what this adds: rocky 0.10 to 0.16, ice 0.06 to 0.17, desert 0.10 to
+0.22, a full site 0.03 to 0.23, beside a siege gun 0.09 to 0.21, beside the Keep 0.13; lava and alien 0 to 0.35 less, ocean 0.65 to 0.75 less. It was 0.4 to 0.7 more. What went:
 the numbers a pixel worked out for your ship's outline and the light in the shade, a distance asked for nothing, noise worked out where it could not show (snow far under its line, ripples
 too fine to see, cracks where there are none, streets on wild ground), and the bed of the deep sea, now one smooth colour as it already nearly was. A tile takes about 0.1 to draw.
 
