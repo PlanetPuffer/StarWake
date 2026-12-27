@@ -96,11 +96,14 @@ test('its crews mend one part a run, the first in order that was broken before i
   assert.deepEqual(mended(launched([]), 9), []);
 });
 
+/** None of the upgrades only one side's ship has. */
+const NOTHING = { shelter: false, pullback: false, foundry: false, veil: false, oldcodes: false };
+
 test('a broken part changes the numbers it should and no other', () => {
   assert.deepEqual(WHOLE_PERKS, {
     odds: YOUR_CAPITAL_ODDS, orders: { battle: 2, sector: 3 }, flatOrders: false, quick: false, ward: false, service: 1,
     tough: 1, hulls: { bays: 1, defences: 1, engines: 1 }, guards: { plates: false, platforms: false, decoys: false }, crew: { flares: false, drones: false, tug: false }, rails: false, improved: { levels: {}, dark: [] },
-    own: { shelter: false, pullback: false },
+    own: NOTHING,
   });
   const but = (id, over) => assert.deepEqual(capitalPerks({ broken: [id], levels: {} }), { ...WHOLE_PERKS, ...over }, id);
   but('bays', { orders: { battle: 1, sector: 1 }, hulls: { ...WHOLE_PERKS.hulls, bays: PART_FLOOR } });
@@ -229,12 +232,15 @@ test("the upgrades only one side's ship has: bought once each for their price, i
 });
 
 test('what is saved of them: only what that side is sold, once each; an older save has none, and flies as ever', () => {
-  assert.deepEqual(Object.keys(OWN_UPGRADES), ['compact'], 'the others have none yet');
+  assert.deepEqual(OWN_UPGRADES, { compact: ['shelter', 'pullback'], hegemony: ['foundry'], bloom: ['veil', 'oldcodes'] });
   assert.deepEqual(mergeCapitals({ compact: { own: ['pullback', 'shelter', 'pullback', 'x'] }, hegemony: { own: ['shelter'] } }), { compact: { broken: [], own: ['shelter', 'pullback'] } });
+  assert.deepEqual(mergeCapitals({ hegemony: { own: ['foundry'] }, bloom: { broken: ['bays'], levels: { bays: 2 }, own: ['oldcodes', 'foundry'] } }), { hegemony: { broken: [], own: ['foundry'] }, bloom: { broken: [], own: ['oldcodes'] } }, 'the ark has no parts to keep');
+  const ark = buyOwn({ ...startingProgress(1), side: 'bloom', credits: OWN_PRICE }, 'veil').progress;
+  assert.deepEqual(mergeProgress(JSON.parse(JSON.stringify(ark)), 1).capitals, { bloom: { broken: [], own: ['veil'] } }, 'and what it was sold is saved');
   for (const own of [null, 'shelter', {}, [], [7]]) assert.deepEqual(mergeCapitals({ compact: { own } }), {}, JSON.stringify(own));
   const old = { compact: { broken: ['decks'], levels: { bays: 2 } } };
   assert.deepEqual(mergeCapitals(old), old);
   assert.deepEqual(shipIn(old, 'compact').own, []);
-  assert.deepEqual(capitalPerks(launchHome(shipIn(old, 'compact'))).own, { shelter: false, pullback: false });
-  assert.deepEqual(capitalPerks(launchHome({ broken: ['bays', 'decks'], levels: {}, own: ['pullback'] })).own, { shelter: false, pullback: true }, 'nothing broken puts them to sleep');
+  assert.deepEqual(capitalPerks(launchHome(shipIn(old, 'compact'))).own, NOTHING);
+  assert.deepEqual(capitalPerks(launchHome({ broken: ['bays', 'decks'], levels: {}, own: ['pullback'] })).own, { ...NOTHING, pullback: true }, 'nothing broken puts them to sleep');
 });

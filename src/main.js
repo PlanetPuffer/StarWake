@@ -683,6 +683,8 @@ function route(ev, cleared, arrivals) {
     case 'pickup': audio.pickup(ev.kind); break;
     case 'dronesMended': if (ev.first) audio.mend(); break;
     case 'sheltered': audio.mend(); break;
+    case 'veiled': if (ev.first) audio.cloak(); break; // each after it is seen: its sparks
+    case 'falseOrder': audio.swarmOrders(); break; // the ticks of an order, sent by your ark
     case 'pulledBack': audio.phaseblink(); break; // the jump into the bay (see capitalown.js)
     case 'salvaged': audio.pickup('credits'); break;
     case 'supply': audio.pickup('consumable'); break;
