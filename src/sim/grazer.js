@@ -2,7 +2,7 @@
 // planet, always in a pair, that hugs the ground. It flies in low to a place off your bow, turns in, pops up where it will
 // see you over the ground with its lamps lit, fires one burst, hangs there a moment and drops again. The two come in from
 // either side and never pop up together. With someone on its tail, you or your wing, it turns hard round the nearest rise or
-// solid thing, or weaves where there is none, all at a pace your wing can shoot at.
+// solid thing, or weaves where there is none, till its next burst is due; all at a pace your wing can shoot at.
 // (It does not look for hills to hide behind: over most ground there is none it could get behind without flying into it.)
 //
 // It never flies into a hill: several times a second it lays out the turns it could make, follows the ground along each
@@ -17,7 +17,7 @@ import { hostile } from './sides.js';
 /**
  * Its numbers: how high over the ground (its own radius beside) it runs (`low`) and pops up to (`high`), the most it ever
  * plans to stand over what is under it (`most`); how long its lamps burn before its burst (`lamps`), the burst (`burst`),
- * how long it hangs there after, on its line, for you and your wing to hit (`hang`), and the rest between two (`rest`), in
+ * how long it hangs there after, still coming on, for you and your wing to hit (`hang`), and the rest between two (`rest`), in
  * seconds; how near and how far off, over the ground, it may start one (`near`, `far`) and the most it is from its quarry
  * then (`reach`); the speed it keeps to, but when it is left far behind (`cruise`).
  */
@@ -37,6 +37,7 @@ const TAILED = 460, BEHIND = Math.cos(0.45); // somebody this near behind with t
 const BULK = 12, TALL = 18, BEND = 150; // it turns round a solid thing this big, or ground this far over it, no further off than this,
 const CLOSE = 45, HUGS = 2.6;   // this near by it, for this long (s),
 const WEAVE = 0.95, SWINGS = 0.9; // or else swings this far to either side (radians), a swing this long (s)
+const BEARS = 0.35, LOW = 0.21;  // it pops up at one no further round than this from its way (radians) as its lamps go out, and no lower under it (fall over run): its guns' reach (shipplan.js CRADLE_MOUNT)
 const SIGHT = 6;                // how closely it looks along the line to its quarry for ground in the way
 const ROOM = 11, SOLID = 900;   // it keeps this much off anything solid, before all else
 const OFF = 450;                // further off than this it comes on flat out
@@ -76,6 +77,13 @@ function follow(f, ground, to, speed) {
   }
 }
 
+/** Whether, popped up to `up` over the ground, its guns will bear on its quarry `t` as its lamps go out: the ground turns it no other way, and they are not under its chin. */
+function bears(f, ai, t, ground, up) {
+  const on = GRAZER.lamps, x = f.position.x + f.velocity.x * on, z = f.position.z + f.velocity.z * on, dx = t.position.x + t.velocity.x * on - x, dz = t.position.z + t.velocity.z * on - z;
+  const to = headingOf(dx, dz), under = ground.surfaceAt(x, z) + up - t.position.y - t.velocity.y * on;
+  return Math.abs(wrap(to - headingOf(f.velocity.x, f.velocity.z))) < BEARS && Math.abs(wrap(to - ai.way)) < BEARS && under < Math.hypot(dx, dz) * LOW;
+}
+
 /** Whether, popped up to `up` over the ground on its line, it will see its quarry `t` over the ground from its burst's first shot to its last. */
 function willSee(f, ground, t, up) {
   const { position: p, velocity: v } = f, { position: q, velocity: w } = t;
@@ -97,10 +105,10 @@ function chooseWay(ship, sim, ground, want, gap) {
   let best = want, least = Infinity;
   _near.length = 0;
   sim.obstacleGrid?.query(f.position, speed * LOOK + 30, _near);
-  for (const off of WAYS) {
+  for (const off of WAYS) { // (popped up, it holds to its quarry unless it must turn)
     const to = wrap(want + off);
     follow(f, ground, to, speed);
-    let cost = Math.abs(off) * 14 + (ai.way === null ? 0 : Math.abs(wrap(to - ai.way)) * 9);
+    let cost = Math.abs(off) * (ai.mode === 'graze' ? 14 : 45) + (ai.way === null ? 0 : Math.abs(wrap(to - ai.way)) * 9);
     // What it must be at by each point to climb all that comes after, then the way it would come down to that.
     let tall = -Infinity, low = 0;
     for (let k = POINTS; k >= 0; k--) { tall = Math.max(_g[k] + gap, tall - CLIMBS * run); _y[k] = tall; low += _g[k]; }
@@ -190,7 +198,7 @@ export function grazer(ship, sim, dt, helm, t) {
   if (!pops) {
     const other = ai.mate?.alive && ai.mate.ai.mode !== 'graze';
     if (other) ai.timer = Math.max(ai.timer, 0.8); // one at a time
-    if (ai.timer <= 0 && flat > GRAZER.near && flat < GRAZER.far && dist < GRAZER.reach && off < 0.6 && helm.visible(sim, ship) && willSee(f, ground, t, GRAZER.high + ship.radius)) [ai.mode, ai.timer] = ['rise', GRAZER.lamps];
+    if (ai.timer <= 0 && flat > GRAZER.near && flat < GRAZER.far && dist < GRAZER.reach && off < BEARS && bears(f, ai, t, ground, GRAZER.high + ship.radius) && helm.visible(sim, ship) && willSee(f, ground, t, GRAZER.high + ship.radius)) [ai.mode, ai.timer] = ['rise', GRAZER.lamps];
   } else if (ai.timer <= 0) {
     if (ai.mode === 'rise') [ai.mode, ai.timer] = ['fire', GRAZER.burst];
     else if (ai.mode === 'fire') [ai.mode, ai.timer] = ['hang', GRAZER.hang];
@@ -201,7 +209,7 @@ export function grazer(ship, sim, dt, helm, t) {
   // Where it would like to be: on its quarry as it comes in, else at its place beside their path, going their way.
   const from = up ? null : chaser(ship, sim), speed = Math.hypot(t.velocity.x, t.velocity.z);
   ai.chased = from !== null;
-  if (!from) ai.bend = null;
+  if (!from || ai.timer <= 0) ai.bend = null; // (its next burst due, it comes round at its quarry, whoever is behind it)
   const soon = dist / SHOT; // it comes in where they will be as its shots get there
   let want = headingOf(dx + t.velocity.x * soon, dz + t.velocity.z * soon), pace = flat > OFF ? params.maxSpeed : GRAZER.cruise;
   if (!up && ai.timer > 0) {

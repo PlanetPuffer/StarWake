@@ -4,7 +4,7 @@
 // And its lamps, which flare at its nose from the moment it pops up until its burst is fired.
 import * as THREE from 'three';
 
-const WAKE = { from: 40, every: 0.015, out: 0.5, back: 1.3, drawn: 0.3, lift: [6, 24], size: 1.15, thick: 0.85 }; // below this height it raises dust, so often; from this far to a side of it and behind, in its radii; drawn along at this share of its speed, thrown up so fast at its slowest and fastest; how big a puff leaves the ground, in its radii, and how thick
+const WAKE = { from: 40, every: 0.03, out: 0.5, back: 1.3, drawn: 0.3, lift: [6, 24], size: 1.4, thick: 0.85 }; // below this height it raises dust, so often; from this far to a side of it and behind, in its radii; drawn along at this share of its speed, thrown up so fast at its slowest and fastest; how big a puff leaves the ground, in its radii, and how thick
 const SLOW = 25, FAST = 95;     // it raises least at the first speed and all it can at the second
 const SPRAY = [0xb9cfda, 0x8caaba], CINDER = [0xc4581e, 0x3c2a26];
 const PALE = new THREE.Color(0xfff4e6);

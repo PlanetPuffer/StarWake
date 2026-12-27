@@ -2954,8 +2954,8 @@ export function aiControls(ship, sim, dt, dodge = null) {
  * flight numbers `params`. So that a ship can still reach a `goal` low over the ground (`{ position, reach, floor }`,
  * or null: an enemy's from goalOf, a wingman's its fight or its spot), `clear` is CLEARANCE or the goal's own height
  * over the ground, whichever is lower, though never under the goal's floor, and a path that meets the goal ends there.
- * Whatever its goal, it keeps a way out (see mustEscape): when it would have none, it climbs out now, its boost let go,
- * (or along the level `way` it is turning onto, for one that has chosen one: see grazer.js) and holds that climb (its `climbOut`) for ESCAPE_HOLD before it looks again; one found holds for ESCAPE_REST while the air ahead is clear.
+ * Whatever its goal, it keeps a way out (see mustEscape): when it would have none, it climbs out now, its boost let go
+ * (along the level `way` it is turning onto, for one that has chosen one: see grazer.js), and holds that climb (its `climbOut`) for ESCAPE_HOLD before it looks again; one found holds for ESCAPE_REST while the air ahead is clear.
  */
 export function pullUp(ship, sim, c, { params, goal, floats = false, way = null }) {
   const f = ship.flight, terrain = sim.terrain.air ?? sim.terrain; // over your base, its houses and wall too (see basestands.js)

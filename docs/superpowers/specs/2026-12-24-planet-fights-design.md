@@ -690,8 +690,9 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
 - **Where it comes in:** each of the pair needs open ground round it and before it, and up to 12 places are looked at for one behind a
   rise, so that they do not appear in plain sight. Where none has room, the turn's strafer comes after all.
 - **It pops up where it will see you:** over the ground, from its burst's first shot to its last. Before, a quarter of its shots at a ship
-  40 over a rocky world went into a hill.
-- **It hangs there after its burst** (1.2 s, lamps dark, straight on), and keeps to 72 unless it has been left 450 behind (then 95). At 95
+  40 over a rocky world went into a hill. And only where its guns will bear: one pop-up in five used to light its lamps and fire nothing, now one in eleven (a
+  quarter on rocky worlds, where the ground turns it away). For that its two guns tip 38 degrees down, where they had 15, and turn 19 either way.
+- **It hangs there after its burst** (1.2 s, lamps dark, still coming on), and keeps to 72 unless it has been left 450 behind (then 95). At 95
   throughout, dropping at once, a beacon's wing shot down 5 of 96 with the player never firing; now 77 of 288.
 - **It does not hide behind hills**, as the design had it do. Two ways were tried: weighing its turns by whether the ground stands between it and
   its quarry, and looking for a place behind a rise to come in by. The relief does not allow it: of the places 150 to 450 off that
@@ -699,7 +700,7 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
   (from 100 over it: 27, 11, 0 and 0). Its way in was hidden 50, 16, 12 and 3% of the time without trying, and at best 61, 30, 18% trying (rocky, desert, ice), for a
   third fewer pop-ups. So nothing in the game says that it hides.
 - **Chased**, by you or one of your wing, it turns hard round the nearest solid thing or ground that stands over it, or swings from side to
-  side where there is none, at the same 72: faster, the wing shot down 8 of 96. A chaser that turns 1.3 radians a second has it in their sights 34% of the
+  side where there is none, until its next burst is due, when it comes round at who it goes for; at the same 72: faster, the wing shot down 8 of 96. A chaser that turns 1.3 radians a second has it in their sights 34% of the
   time, 42% as it ran straight on at 95.
 - **It is thin** (hull 34, no shield; the design gave it a strafer's 40 and 20): at 34 a wing already needs six or seven hits at sector 8. @HULL@
 - **Stunned**, it drifts as any stunned ship does, and may meet the ground.
