@@ -7,7 +7,7 @@ import { drawnOn, shapesFor } from '../src/gen/walkerpath.js';
 import { WALKERS, legsBeside } from '../src/gen/walkerplan.js';
 import { hurtable } from '../src/sim/targeting.js';
 import { ATTACKS as ALL } from '../src/sim/walkerattacks.js';
-import { HORIZON } from '../src/sim/walkerfight.js';
+import { HORIZON, walkerHits } from '../src/sim/walkerfight.js';
 import { DT } from './simkit.js';
 import { by, far, ground, hold, strike, told } from './walkerkit.js';
 
@@ -200,6 +200,12 @@ test('once the first has left, one who gets behind it, or dies, turns none of th
     assert.equal(left, 10, `${way}: all of them leave`);
     assert.ok(ways.every((forward) => forward > 0.4), `${way}: ${ways.map((x) => x.toFixed(1))}`);
   }
+});
+
+test('it hits as hard at sector 5 as at 8, and harder from there on; the others grow from 5', () => {
+  const [five, eight, twelve] = [5, 8, 12].map((number) => gantry({ number }).walker.hits);
+  assert.ok(five === eight && twelve > eight, `${five}, ${eight}, ${twelve}`);
+  for (const id of ['siege', 'keep']) assert.ok(walkerHits(5, id) < walkerHits(8, id) && walkerHits(8, id) === eight);
 });
 
 test('its beam gun shot out, at any place on its rail, breaks both knees of one end, and fires no more over the horizon', () => {

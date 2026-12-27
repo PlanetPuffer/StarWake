@@ -26,7 +26,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow, and, its beam gun gone, whose sight laid them, at nobody whom its stamp is for; and never with its sweep under way: the one waits for the other. Whoever is out from before it as they should leave, or will be by the time they come, is not fired at.
  */
 export const GANTRY = {
-  sweep: { to: 1500, rest: 2.8, warn: 2.5, hold: 1.9, arc: 1.3, lasts: 1.3, half: 4, climbs: 13, damage: 118, more: 2, again: 2.1, stops: 1.8 },
+  sweep: { to: 1500, rest: 2.8, warn: 2.5, hold: 1.9, arc: 1.3, lasts: 1.3, half: 4, climbs: 14, damage: 118, more: 2, again: 2.1, stops: 1.8 },
   curtain: { near: 90, rest: 5, warn: 1.4, lasts: 1.2, wide: 14, damage: 34 },
   guns: { to: 400, rest: 3, warn: 0.5, shots: 4, every: 0.12, speed: 260, spread: 1.4, damage: 2, reads: true },
   rockets: { to: 420, rest: 2.4, warn: 1.5, every: 0.05, ahead: 1.3, apart: 2.2, speed: 150, size: 2, damage: 60, kind: 'rocket' },

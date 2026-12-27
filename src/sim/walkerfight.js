@@ -26,8 +26,10 @@ const PAY = 0.5, KNEES = 0.4;
 export const STORE = 0.5;
 /** Its whole pay in sector `s`, in credits. */
 export const walkerPay = (s) => Math.round(objectivePay(s) * PAY);
-/** What its attacks hit for in sector `s`, times ATTACKS' own damage: a little more each sector, less than a boss's, for its hull grows too. */
-export const walkerHits = (s) => 1.04 + 0.02 * (Math.max(5, Math.min(s, 25)) - 5);
+/** A gantry hits as hard from sector 5 as at 8: more of what it does can be got out of than of the others', so who never dodges was let off lightly at 5. */
+const HITS_FROM = { gantry: 8 };
+/** What walker `id`'s attacks hit for in sector `s`, times ATTACKS' own damage: a little more each sector, less than a boss's, for its hull grows too. */
+export const walkerHits = (s, id) => 1.04 + 0.02 * (Math.max(HITS_FROM[id] ?? 5, Math.min(s, 25)) - 5);
 const TOLD = 5; // seconds after you arrive that you are told of it
 const CLEAR = 13;    // its barrel is held this far over the ground under it
 const FEEL = [60, 90, 120, 146, 171]; // felt this far along it
@@ -77,7 +79,7 @@ export function createWalker(world, beat, side) {
     guns: plan.guns.map((_, i) => { const t = facts.targets.find((o) => o.gun === i); return t ? world.part(t.role, t.radius) : null; }),
     core: null, attacks: null, step, has, takes, down, left,
     mode: 'work', get open() { return gait.broken >= KNEES_TO_OPEN; },
-    hits: walkerHits(sim.curve ?? 1), // what its attacks' damage goes by
+    hits: walkerHits(sim.curve ?? 1, beat.id), // what its attacks' damage goes by
     opensAt: 0, // how much is `left` as its core opens
     settled: false, // it lies where it fell
     kicked: -Infinity, // when the gun it fires over the horizon last fired…
