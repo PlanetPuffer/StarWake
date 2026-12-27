@@ -7,7 +7,7 @@ import { atLeast, atMost, flownSample, share } from './basepilots.js';
 
 const won = (r) => r.won, LATE = [8, 12];
 const alone = flownSample('alone', 'away', BASES.full, LATE, 24), without = flownSample('alone without ships', 'away', BARE, LATE, 24), weak = flownSample('weak', 'weak', BASES.full, LATE, 6);
-const none = flownSample('no more guns', 'average', BASES.walled, [12], 12), more = [['fieldgun', 3], ['beamtower', 2]].map(([id, n]) => [id, flownSample(id, 'average', withMore(BASES.walled, id, n), [12], 12)]);
+const none = flownSample('no more guns', 'average', BASES.walled, [12], 48), more = [['fieldgun', 3], ['beamtower', 2]].map(([id, n]) => [id, flownSample(id, 'average', withMore(BASES.walled, id, n), [12], 48)]);
 
 // The owner, 26 December 2026, of everything built: "if all is bought, then we need to make it win 18-20 fights without me. There is a reason for the
 // upgrades we are spending so much on, right?" (of 24). Till then everything built had to be lost by who sat out (9 in 10) and to destroy 55% of the force at most.
@@ -24,6 +24,7 @@ test('a weak pilot with everything built wins, and still destroys a good part of
   atLeast(weak(), (r) => r.yours, 0.2);
 });
 
+// Over 48 fights each: of 12, chance alone moves the tower's mean by an eighth, more than a gun is asked for here.
 test('no gun makes a base worse: field guns and beam towers beside the free two, behind a whole wall, leave an average pilot at 12 more of his tower, and no fewer fights won', () => {
   const tower = share(none(), (r) => r.tower), wins = share(none(), won);
   for (const [id, fights] of more) {
