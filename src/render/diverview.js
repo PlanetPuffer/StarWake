@@ -11,6 +11,7 @@ import { createDiverWater } from './diverwater.js';
 import { createWarship } from './warship.js';
 import { createWreckFire } from './wreckfire.js';
 
+const CLOSE = 75;   // no spray this near your eye
 const NEAR = 460;   // nearer than this it is drawn whole
 const FIRES = 40;   // tongues and trails of it at once, at the most
 const HURT = [0.75, 0.5, 0.25]; // its hull opens, scar by scar, as its core is worn down to these shares
@@ -39,6 +40,9 @@ export function createDiverView(sim, group, sun, effects) {
   /** Point (`x`, `y`, `z`) of the ship as it stands, into `at`. */
   const on = (x, y, z) => at.set(x, y, z).applyQuaternion(object.quaternion).add(object.position);
   const some = (n) => (Math.random() - 0.5) * 2 * n;
+  const seen = new Vector3(); // where your eye is
+  /** A puff of spray at `p`, but none so near your eye that the sea would cut it square. */
+  const toss = (p, x, y, z, size, life) => { if (p.distanceToSquared(seen) > CLOSE * CLOSE) effects.spray(p, x, y, z, size, life); };
 
   /** Its guns, its doors, its lids and its vents, by what its fight says. */
   function works(dt, time) {
@@ -73,14 +77,14 @@ export function createDiverView(sim, group, sun, effects) {
     if (attacks.steam) effects.steamOut(it.core.flight.position, ATTACKS.steam.reach, ATTACKS.steam.lasts, dt);
     if (!close) return;
     const many = (rate) => Math.floor(rate * dt + Math.random());
-    if (boiling > 0) for (let i = many(170 * boiling); i > 0; i--) { on(some(38), 0, some(122)); at.y = it.water + 1; effects.spray(at, some(7), 10 + 26 * Math.random() * boiling, some(7), 4 + 6 * Math.random(), 0.9); }
-    if (pour > 0.05) for (let i = many(38 * pour); i > 0; i--) { const s = Math.random() < 0.5 ? 1 : -1; on(s * (14 + 3 * Math.random()), 2 + 7 * Math.random(), some(100)); if (at.y > it.water) effects.spray(at, some(3) + s * 6 * Math.cos(yaw), -9, some(3) - s * 6 * Math.sin(yaw), 2.5 + 3 * Math.random(), 0.6); }
-    if (up > 0.6) for (let i = many(48); i > 0; i--) { const s = Math.random() < 0.5 ? 1 : -1; on(s * 5, 1, -112); at.y = it.water + 1; effects.spray(at, Math.cos(yaw) * s * 13 + some(3), 6 + 8 * Math.random(), -Math.sin(yaw) * s * 13 + some(3), 2 + 2.5 * Math.random(), 0.7); }
-    if (attacks.lit.steam >= 0) for (let i = many(60); i > 0; i--) { on(some(11), 17, 26 + some(16)); effects.spray(at, some(12), 16 + 12 * Math.random(), some(12), 7, 0.8); }
-    if (attacks.lit.missiles >= 0 && it.under) for (let i = many(26); i > 0; i--) { on(some(9), 0, i % 3 ? -93 + some(9) : 96 + some(5)); at.y = it.water + 1; effects.spray(at, some(4), 14 + 14 * Math.random(), some(4), 5, 0.7); }
+    if (boiling > 0) for (let i = many(170 * boiling); i > 0; i--) { on(some(38), 0, some(122)); at.y = it.water + 1; toss(at, some(7), 10 + 26 * Math.random() * boiling, some(7), 4 + 6 * Math.random(), 0.9); }
+    if (pour > 0.05) for (let i = many(38 * pour); i > 0; i--) { const s = Math.random() < 0.5 ? 1 : -1; on(s * (14 + 3 * Math.random()), 2 + 7 * Math.random(), some(100)); if (at.y > it.water) toss(at, some(3) + s * 6 * Math.cos(yaw), -9, some(3) - s * 6 * Math.sin(yaw), 2.5 + 3 * Math.random(), 0.6); }
+    if (up > 0.6) for (let i = many(110); i > 0; i--) { const s = Math.random() < 0.5 ? 1 : -1, aft = Math.random() ** 2; on(s * (2 + 9 * aft), 1, -117 + 26 * aft); at.y = it.water + 0.5; toss(at, Math.cos(yaw) * s * 12 + some(3), 5 + 7 * Math.random(), -Math.sin(yaw) * s * 12 + some(3), 0.8 + 1.1 * Math.random(), 0.55); }
+    if (attacks.lit.steam >= 0) for (let i = many(60); i > 0; i--) { on(some(11), 17, 26 + some(16)); toss(at, some(12), 16 + 12 * Math.random(), some(12), 7, 0.8); }
+    if (attacks.lit.missiles >= 0 && it.under) for (let i = many(26); i > 0; i--) { on(some(9), 0, i % 3 ? -93 + some(9) : 96 + some(5)); at.y = it.water + 1; toss(at, some(4), 14 + 14 * Math.random(), some(4), 5, 0.7); }
     for (let k = 0; k < attacks.spouts.length; k++) { // the sea spits where a spout will come, and is flung out from its foot once it is up
       const s = attacks.spouts[k], swell = s.t > 0 ? 1 - s.t / ATTACKS.spout.warn : 1, { reach } = ATTACKS.spout;
-      for (let i = many(s.t > 0 ? 34 + 40 * swell : 80); i > 0; i--) { const a = Math.random() * Math.PI * 2, r = reach * (s.t > 0 ? Math.random() * 0.8 : 1), c = Math.cos(a), d = Math.sin(a); effects.spray(at.set(s.x + c * r, it.water + 1, s.z + d * r), s.t > 0 ? 0 : c * 22, (8 + 24 * Math.random()) * (0.4 + swell), s.t > 0 ? 0 : d * 22, 3 + 3.5 * Math.random(), 0.6); }
+      for (let i = many(s.t > 0 ? 34 + 40 * swell : 80); i > 0; i--) { const a = Math.random() * Math.PI * 2, r = reach * (s.t > 0 ? Math.random() * 0.8 : 1), c = Math.cos(a), d = Math.sin(a); toss(at.set(s.x + c * r, it.water + 1, s.z + d * r), s.t > 0 ? 0 : c * 22, (8 + 24 * Math.random()) * (0.4 + swell), s.t > 0 ? 0 : d * 22, 3 + 3.5 * Math.random(), 0.6); }
     }
   }
 
@@ -111,6 +115,7 @@ export function createDiverView(sim, group, sun, effects) {
   return {
     ship, water,
     sync(dt, time, quality, eye) {
+      seen.copy(eye);
       const { flight } = it.body, dead = it.mode === 'dead', rising = it.stage === 'under' && it.clock > ROUND.under - ROUND.rises;
       object.position.copy(flight.position);
       object.quaternion.copy(flight.quaternion);
