@@ -35,7 +35,7 @@ const APART = 40;               // and this much off its mate
 const UP = new Vector3(0, 1, 0);
 
 /** A grazer's mind, `side` the side of its quarry it comes in from; `mate` its pair's other, once there is one (see pairUp). */
-export const createGrazer = (rng) => ({ mode: 'graze', timer: rng.range(1.5, 3), charge: 0, side: rng.next() < 0.5 ? -1 : 1, way: null, look: 0, mate: null, hides: false });
+export const createGrazer = (rng) => ({ mode: 'graze', timer: rng.range(1.5, 3), charge: 0, side: rng.next() < 0.5 ? -1 : 1, way: null, look: 0, mate: null, hides: false, told: false });
 
 /** `a` and `b` are a pair: they come in from either side, one a while after the other. */
 export function pairUp(a, b) {

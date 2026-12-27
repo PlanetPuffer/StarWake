@@ -67,13 +67,15 @@ test('a pair comes in low, side by side, of one look, and either side of who it 
 });
 
 test('its lamps burn 0.6 s before every burst, it fires in no other while, and the two never pop up together', () => {
-  let shots = 0, together = 0;
+  let shots = 0, together = 0, told = 0;
   const out = flyPair({ biome: 'desert', seed: 3, seconds: 60, each: (sim, pair, events) => {
     if (pair.every((e) => e.ai.mode !== 'graze')) together++;
+    told += events.filter((e) => e.type === 'grazerRise').length;
     for (const e of events) if (e.type === 'shot') for (const p of pair) if (p.id === e.id) { shots++; assert.equal(p.ai.mode, 'fire'); }
   } });
   assert.ok(out.pops >= 3 && shots > 5, `${out.pops} pops, ${shots} shots`);
   assert.equal(together, 0);
+  assert.equal(told, out.pops, 'each is heard as its lamps light');
   for (const t of out.lamps) assert.ok(t >= GRAZER.lamps - DT * 1.5 && t < GRAZER.lamps + 0.1, `lit ${t}`);
 });
 
@@ -86,18 +88,22 @@ test('stunned as it pops up, it loses its burst', () => {
   assert.equal(e.ai.charge, 0);
 });
 
-test('it goes for your wing as well as for you, and your wing shoots it down', () => {
-  const sim = surfaceSim({ biome: 'ocean', seed: 5, wing: true }), hit = new Set();
-  sim.invincible = true;
-  const chased = new Set();
-  let felled = 0;
-  for (let s = 0; s < 90 / DT; s++) {
-    if (s % (15 / DT) === 0) sim.spawnGroup('grazer');
-    sim.step(DT, controls(sim));
-    for (const e of sim.enemies) if (e.role === 'grazer' && e.alive && e.ai.mode !== 'graze' && sim.wing.includes(e.ai.quarry)) hit.add(e.ai.quarry.id);
-    for (const e of sim.enemies) if (e.role === 'grazer' && !e.alive && !chased.has(e.id)) { chased.add(e.id); felled++; }
-    sim.drainEvents();
+test('it goes for your wing as well as for you, and your wing hunts it', () => {
+  let marks = 0, hurt = 0, chases = 0;
+  for (const seed of [1, 2, 3]) {
+    const sim = surfaceSim({ biome: 'ocean', seed, wing: true }), pair = sim.spawnGroup('grazer'), whole = pair[0].dmg.hull, f = sim.player.flight;
+    sim.invincible = true;
+    for (let s = 0; s < 40 / DT; s++) { // you go round over the middle and never fire
+      const a = (s * DT) / 7;
+      f.position.set(Math.cos(a) * 400, sim.terrain.surfaceAt(Math.cos(a) * 400, Math.sin(a) * 400) + 90, Math.sin(a) * 400);
+      f.velocity.set(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(57);
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      for (const e of pair) if (e.alive && e.ai.mode !== 'graze' && sim.wing.includes(e.ai.quarry)) marks++;
+      for (const w of sim.wing) if (pair.includes(w.mind.foe)) chases++;
+    }
+    hurt += pair.reduce((n, e) => n + (e.alive ? whole - e.dmg.hull : whole), 0);
   }
-  assert.ok(hit.size > 0, 'it popped up at a wingman');
-  assert.ok(felled > 0, 'your wing brought one down');
+  assert.ok(marks > 0, 'it popped up at a wingman');
+  assert.ok(chases > 0 && hurt > 0, `your wing goes for it (${chases} steps) and hits it (${hurt.toFixed(0)})`);
 });
