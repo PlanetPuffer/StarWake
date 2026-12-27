@@ -10,6 +10,8 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run build`: builds `dist/starwake.html`.
 - `node serve.mjs`: serves the build (`PORT=<n>` to pick the port).
 - `node --test tests/<file>.test.js`: one test file. Use targeted files while working.
+- `npm run test:quick`: the test files that take seconds, the new ones and shipshape (no timing tests or bands): run it
+  before you open a PR. `scripts/land.sh` runs it first too.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
   across every worktree on this machine, first come first served: **the way to run it on this
   machine** (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a

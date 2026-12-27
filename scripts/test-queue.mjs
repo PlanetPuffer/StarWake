@@ -4,6 +4,10 @@
 //   npm run test:queue                                 wait for the turn, then run everything
 //   npm run test:queue -- --files tests/a.test.js ...  only those files, at once, no waiting
 //   npm run test:queue -- --wait --files ...           only those files, but in the queue
+//   npm run test:quick                                 (--quick) the files that take under three seconds, the new ones
+//                                                      and shipshape, never timing tests or bands: what a small slip
+//                                                      breaks, before a landing does. Four at once, one such run at a
+//                                                      time, in a queue of its own; first checks that the game loads
 //   npm run test:queue -- --remote [--fresh]           the suite on GitHub for the pushed head (the run there is, or one
 //                                                      started now; --fresh: a new one), then only the files that stay
 //                                                      local (timing tests) here, in the queue
@@ -22,7 +26,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gather, pieces, where } from './ci-lib.mjs';
 import { github } from './github.mjs';
-import { HEAP, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, setChild, summaryLines, ticketsAhead } from './test-queue-lib.mjs';
+import { HEAP, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, quickFiles, setChild, summaryLines, ticketsAhead } from './test-queue-lib.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
 const script = (name) => pathToFileURL(join(scripts, name)).href;
@@ -41,19 +45,26 @@ const pidAlive = (pid) => {
 };
 
 const args = process.argv.slice(2);
+const quick = args.length === 1 && args[0] === '--quick';
+if (quick) args.shift();
 const remote = args[0] === '--remote';
 const fresh = remote && args[1] === '--fresh';
 if (remote) args.splice(0, fresh ? 2 : 1);
-const wait = args[0] === '--wait';
-if (wait) args.shift();
+const wait = quick || args[0] === '--wait';
+if (args[0] === '--wait') args.shift();
 let named = null;
+if (quick) {
+  const times = join(root, 'scripts/test-times.json');
+  named = quickFiles(readdirSync(join(root, 'tests')), existsSync(times) ? JSON.parse(readFileSync(times, 'utf8')) : {}).map((f) => join(root, f));
+}
 if (args[0] === '--files') named = args.slice(1).map((f) => resolve(process.cwd(), f));
 if ((args.length && !named) || named?.length === 0 || named?.some((f) => !existsSync(f)) || (remote && (wait || named))) {
-  console.error('usage: npm run test:queue [-- [--wait] --files <test file> ... | --remote [--fresh]]   (the files must exist)');
+  console.error('usage: npm run test:queue [-- [--wait] --files <test file> ... | --remote [--fresh] | --quick]   (the files must exist)');
   process.exit(2);
 }
 
-const queue = process.env.STARWAKE_QUEUE_DIR || join(resolve(root, git('rev-parse', '--git-common-dir')), 'starwake-test-queue');
+const queues = process.env.STARWAKE_QUEUE_DIR || join(resolve(root, git('rev-parse', '--git-common-dir')), 'starwake-test-queue');
+const queue = quick ? join(queues, 'quick') : queues; // its own turns: it never waits behind a full run
 const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
 const commit = () => `${git('rev-parse', '--short', 'HEAD')} on ${branch}${git('status', '--porcelain') ? ' with uncommitted changes' : ''}`;
 
@@ -98,6 +109,27 @@ async function onGitHub() {
   }
 }
 
+/** Why the game's own modules do not load, or null: a clean merge can declare a name twice, and then everything fails. */
+async function unloadable() {
+  const { build } = await import('esbuild');
+  try {
+    await build({ entryPoints: ['src/main.js'], absWorkingDir: root, bundle: true, format: 'esm', write: false, target: 'es2022', external: ['three', 'three/addons/*'], logLevel: 'silent' });
+    return null;
+  } catch (e) {
+    const [first] = e.errors ?? [];
+    if (!first) throw e;
+    return `${first.text}${first.location ? ` (${first.location.file}:${first.location.line})` : ''}`;
+  }
+}
+
+if (quick) {
+  const why = await unloadable();
+  if (why) {
+    console.log(`commit ${commit()}\nthe game does not load, so every test file would fail for this: ${why}\nexit 1`);
+    process.exit(1);
+  }
+}
+
 let there = null;
 if (remote) {
   try {
@@ -127,7 +159,8 @@ const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
 const log = join(logs, `${stamp}-${branch.replace(/[^\w.-]/g, '_')}-${process.pid}.log`);
 const fd = openSync(log, 'a');
 const at = there?.at ?? commit();
-const concurrency = Number(process.env.STARWAKE_TEST_CONCURRENCY) || Math.max(2, availableParallelism() - 4);
+const asked = Number(process.env.STARWAKE_TEST_CONCURRENCY) || Math.max(2, availableParallelism() - 4);
+const concurrency = quick ? Math.min(4, asked) : asked;
 console.error(`test:queue running ${at}; log ${log}`);
 
 /** One `node --test` run of `files`, `n` at a time, into the log; resolves with its parsed results. */
@@ -185,7 +218,7 @@ if (there) {
   if (await part('local only', main, concurrency)) await part('timing', perf, 1);
   else note += '; timing part not run';
 } else if (named) {
-  await part('named files', named, concurrency);
+  await part(quick ? 'quick files' : 'named files', named, concurrency);
 } else {
   const { main, perf } = partition(readdirSync(join(root, 'tests')).map((f) => `tests/${f}`));
   if (await part('suite', main, concurrency)) await part('timing', perf, 1);
