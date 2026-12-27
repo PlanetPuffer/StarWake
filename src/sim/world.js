@@ -126,6 +126,7 @@ import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital
 import { sectionDrift } from './capitalbreak.js';
 import { createCruisers } from './cruiser.js';
 import { CRESCENT_FROM, IN_ALL, IN_THE_GATE, bringsFor, createCrescents } from './crescent.js';
+import { CHARGE, fromLine, isSpent, runsDown } from './crescentcharge.js';
 import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, keeperOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
   shielded,
@@ -206,6 +207,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'crescentIn', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
+  'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
@@ -279,7 +281,7 @@ export const POINTS = Object.freeze({
   reflector: 200,
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, firenode: 400, coolant: 200, // a capital ship's parts, paid as a boss's are (see capitalPay)
-  lampgun: 150, breech: 500, recoilram: 250, linewinch: 150, sterngate: 150, // a cruiser's (see cruiser.js, crescent.js)
+  lampgun: 150, breech: 500, recoilram: 250, linewinch: 150, sterngate: 150, hornpeak: 50, sterndrive: 50, // a cruiser's (see cruiser.js, crescent.js)
   coupling: 0, forge: 0, // its finisher's: the finishing bonus pays for them (see finisher.js)
   root: 0, // a Hive-ark sac's, bared: its sac paid
   wingman: 150, // a wingman the Bloom has fused (see fuseHost), paid as the fighter it now is: a strafer's; yours pays nothing
@@ -4224,6 +4226,21 @@ export function createSim({
       h.claim.hauled = true;
       return h;
     },
+    /** A creature of its own, born in its gate: worth a woken wreck's share, or, where it no longer `pays`, nothing at all, as a place already paid. */
+    bear(role, pos, quaternion, velocity, wave, pays) {
+      const e = addEnemy(role, pos, quaternion, rng.int(0, 0xffffffff));
+      e.flight.velocity.copy(velocity);
+      Object.assign(e, { woken: true, elite: false, wave, borne: true });
+      if (!pays) e.place = { paid: true };
+      return e;
+    },
+    room: (n) => queue.length === 0 && fieldMax - freeEnemies() >= n,
+    strike: (hits, source, kind) => strike(hits, null, kind, source),
+    cut(from, to, wide) {
+      _near.length = 0;
+      obstacleGrid.queryBox(_lo.copy(from).min(to).addScalar(-wide), _hi.copy(from).max(to).addScalar(wide), _near);
+      for (const a of _near) if (a.alive && a.hp !== Infinity && !a.structure && fromLine(a.pos, from, to) < a.radius + wide) crumble(a);
+    },
     defeat: (design) => defeat(design),
     sees: (c) => visible(sim, c),
     drop(h) {
@@ -5631,6 +5648,7 @@ export function createSim({
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false, vel = null) {
     if (!ship.alive || arriving(ship) || ship.claim?.shutIn) return; // nothing hurts a ship still jumping in, nor a wreck shut in the Crescent
     if (ship.onStrip?.host === sim.crescent && sim.crescent) amount *= IN_THE_GATE;
+    if (sim.crescent && (ship === sim.crescent || ship.mount?.host === sim.crescent) && isSpent(sim.crescent)) amount *= CHARGE.opens;
     if (BY_ITSELF.has(source) && !pack.mayHit(ship)) return; // nothing that fires by itself takes a challenge, quarter or one on one from you
     if (ship === player && source >= 0 && by === null) { // who is shooting at you, whatever it takes (a guardian's charge)
       sim.hurtYou.by = source;
@@ -9827,7 +9845,7 @@ export function createSim({
       const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
-      if (ship.parent !== host.id && !softBay(ship, host, minD) && !charging(host)) crash(ship, impact);
+      if (ship.parent !== host.id && !softBay(ship, host, minD) && !charging(host) && !runsDown(host)) crash(ship, impact);
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
       const from = _touched[k];
       toLocal(host, pos, _own);

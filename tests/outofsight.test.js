@@ -280,3 +280,11 @@ test('the choice is made with the camera and the window the frame is drawn with,
   camera.updateProjectionMatrix();
   assert.ok(drawn(scene, camera).has(piece));
 });
+
+test('what a world draws for itself first is asked for once a frame, with the renderer and the camera', () => {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), renderer = {}, asked = [];
+  passOver(scene, new Map(), (...with_) => asked.push(with_));
+  scene.onBeforeRender(renderer, scene, camera);
+  scene.onAfterRender?.(renderer, scene, camera);
+  assert.deepEqual(asked.map(([r, c, ...rest]) => [r === renderer, c === camera, rest.length]), [[true, true, 0]]);
+});
