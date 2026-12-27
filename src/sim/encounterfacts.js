@@ -116,6 +116,10 @@ const ENTRIES = {
     name: 'Gunboat', description: 'A heavy raider that holds station off your side, its turrets firing at you whichever way it faces.',
     tip: 'Strip the shield with energy, then use explosives on the armour. Its engines and turrets can be shot off: with an engine gone it turns at half its rate, and a turret gone is silent.',
   },
+  warden: {
+    name: 'Warden', description: 'A heavy raider met only over planets. It keeps one site: it waits low beside it, comes up when you are within 500 or shoot it, and never goes more than 260 from it. The plough on its bow stops every shot from ahead.',
+    tip: 'Come at it from the side, from above or from behind, or let a wingman draw its plough away from you. It turns slowly, and half as fast with a lift engine shot off. Its lamps light half a second before each burst.',
+  },
   buzzsaw: {
     name: 'Buzzsaw', description: 'A small machine with a spinning saw on its nose. It circles in on you, then dashes: touch the saw and it grinds you for as long as you stay on it.',
     tip: 'Kill it as it circles: kinetic and explosive tear its armour. Its saw blazes as it turns its nose onto you: boost away then, before it dashes. An EMP stops its saw.',

@@ -246,6 +246,9 @@ whole. Each tool's own header says more.
   whole ordinary planet surfaces flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
   and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
   one) and keep each median within 10%; many seeds by `npm run remote`.
+- `node tests/tools/wardenflight.mjs [--biomes rocky,ice,...] [--planets 20] [--from 1] [--seconds 60] [--sector 8]`: wardens on many
+  planets with somebody passing round them: on how many one keeps a site, how many wait where the ground hides them, the least room
+  under one, how far it goes from its site, what it fires. For any change to `src/sim/warden.js`, a planet's ground or its sites.
 - `node tests/tools/grazerflight.mjs [--biomes rocky,ice,...] [--planets 35] [--from 1] [--seconds 60]`: pairs of grazers flown over many planets,
   with somebody passing over and with somebody on their tail: how many flew into the ground (it fails on one), the least room under them, how
   low they keep, how often they pop up and fire. For any change to `src/sim/grazer.js`, the pull-up or a planet's ground.

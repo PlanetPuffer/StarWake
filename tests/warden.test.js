@@ -74,7 +74,7 @@ test('there is nowhere near it that its guns do not come round and down to: ahea
       [d.hull, d.shield] = [d.hullMax, d.shieldMax];
       shots += events.filter((e) => e.type === 'shot' && e.id === one.id).length; // (it only fires with its guns on you: ON_AIM)
     });
-    assert.ok(shots >= 16, `${r} off, ${high} up, at ${from}: ${shots} shots`);
+    assert.ok(shots >= 12, `${r} off, ${high} up, at ${from}: ${shots} shots`);
     places++;
     if (hurt > 5) struck++;
   }

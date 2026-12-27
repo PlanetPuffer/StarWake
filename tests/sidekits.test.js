@@ -8,7 +8,7 @@ import { RAIDER_SIDES, SIDE_ROLES, buildersOf, planRole, planSideShip } from '..
 import { pickSidePalette } from '../src/gen/sidepaints.js';
 import { RAIDER_FINISH, typeColor, wornPaints } from '../src/gen/palettes.js';
 
-const ROLES = ['dart', 'strafer', 'grazer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'pulsedrone', 'scavenger', 'buzzsaw'];
+const ROLES = ['dart', 'strafer', 'grazer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'warden', 'pulsedrone', 'scavenger', 'buzzsaw'];
 const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc']);
 const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'scrap', 'glow', 'heat', 'engine', 'mark']);
 /** Every side's plan of every shared role over `n` seeds, with where it came from. */
@@ -75,7 +75,7 @@ test("every side's plate outline is a simple polygon inside its size", async () 
 // What each shared role works by, in every side's look: its guns, the guns on each turning mount, its mounted parts, a maw.
 const WORKS_BY = {
   dart: { guns: 2 }, strafer: { guns: 2 }, grazer: { guns: 2, pivots: [[0, 1]] }, rammer: {}, sniper: { guns: 1 }, minelayer: {}, courier: {}, frigate: { guns: 2, pivots: [[0, 1]] },
-  shielder: {}, gunboat: { guns: 6, pivots: [[0, 1], [2, 3], [4, 5]] }, pulsedrone: {}, scavenger: { maw: true }, buzzsaw: { mounts: ['buzzblade'] },
+  shielder: {}, gunboat: { guns: 6, pivots: [[0, 1], [2, 3], [4, 5]] }, warden: { guns: 2, pivots: [[0, 1]] }, pulsedrone: {}, scavenger: { maw: true }, buzzsaw: { mounts: ['buzzblade'] },
 };
 
 test("a side's ship keeps what its role works by: its guns and mounts, an eye, its engines lit in the side's colour", () => {
