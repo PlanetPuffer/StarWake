@@ -1,6 +1,6 @@
 ### Added
 
-- **A navy's cruiser leads the last wave of its own space.** From sector 3, a sector in your rival's space with no boss ends
+- **A navy's cruiser leads the last wave of its own space.** From sector 4, a sector in your rival's space with no boss ends
   with its cruiser in place of the elite and the extra ships. The Compact's **Vigil** covers its wave: each of its six lamps
   lights a ship, which takes less harm while it is lit, and a lamp with nobody to cover burns you or a squadmate down a
   thin line that follows, holds still, then fires. The Hegemony's **Bombard** goes round you and shells you or a squadmate down

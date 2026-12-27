@@ -26,7 +26,7 @@ import { lieAt, wayIn, wayRound } from './ring.js';
 import { bloomHeld } from './territory.js';
 
 /** A navy's leads a wave from this sector on. */
-export const NAVY_FROM = 3;
+export const NAVY_FROM = 4;
 /**
  * The Bombard's great gun in a wave: a shot every `every` s (the first `first` s after it is here), for `harm` before the
  * sector's scale, down a lane `reach` long. It goes its way after its mark at `pace` till it is `off` from them, then round them, side on, its deck rolled to you (`lean`: a tangent; over one, right over for one under it), and from

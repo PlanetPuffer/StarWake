@@ -1,7 +1,7 @@
 ## A navy's cruiser in a rival's sector (rival-cruiser-wave)
 
 In flight, **Tab+Backspace** brings one in: a Vigil in the Compact's space, a Bombard in the Hegemony's. By itself: a rival's
-sector from sector 3 that ends on a wave with no boss, at its last wave (**J** skips waves).
+sector from sector 4 that ends on a wave with no boss, at its last wave (**J** skips waves).
 
 - [ ] The Vigil: is it plain which ships its lamps light, and that those take less?
 - [ ] Its ships gone, a thin line follows you, holds, burns: from the seat, is there time to turn out of it?

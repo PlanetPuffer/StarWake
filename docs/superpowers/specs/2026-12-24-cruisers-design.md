@@ -151,7 +151,7 @@ stand (a ship wakes once; it pays a quarter).
 | A fleet battle | The Vigil and the Bombard, one a side, there from the start | What the owner liked |
 | A Bloom incursion that ends on a last wave: no boss, no Hive-ark raid, not on a planet | The Trawler leads that wave, in place of the elite that leads it now (boss odds §2) and its heavy ships | The Bloom fights in no fleet battle; without this it has nowhere to be |
 | A capital raid's guard | None | It would have no job: your capital is not there to shell, and your missiles are left alone. A second big target would only blur the raid's steps |
-| A rival's sector with no boss | From sector 3 (build 7) | In place of the wave's elite lead; never against a pilot of the Bloom's |
+| A rival's sector with no boss | From sector 4 (build 7) | In place of the wave's elite lead; never against a pilot of the Bloom's |
 | A Bloom pilot's own sectors | None | The Hegemony's attack on a Bloom home reads 1.499 of 1.5: no room |
 
 - **At most one a side**, and never two in a sector outside a battle.
@@ -552,7 +552,8 @@ There is no capital here to shell and there are no missiles of a fleet's to burn
 
 ### Built
 
-- **Which sectors.** `cruiserwave.js` `leadsLast`: a rival's own space, from sector 3, on a sector that ends on a wave, and never for a pilot of
+- **Which sectors.** `cruiserwave.js` `leadsLast`: a rival's own space, from sector 4 (`NAVY_FROM`; at 3 the Vigil made the sector less work than its boss version for the
+  Hegemony's mass driver, below the shape band, and the numbers that mended that killed more pilots), on a sector that ends on a wave, and never for a pilot of
   the Bloom's, nor on an elite wave. The world asks it only where it plans a boss-less last wave, so a fleet battle, a planet, a capital raid, a
   story sector and an objective's have none.
 - **A hull of its own.** Flown by scripted pilots, thin parts alone were hardly ever broken. As the Crescent, each has a hull that any shot wears
