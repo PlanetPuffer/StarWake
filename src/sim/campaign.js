@@ -63,6 +63,12 @@ export const downedByYou = (met) => Object.values(met).filter((m) => m.downed?.b
 /** A run is worth its whole push from this many sectors entered; a shorter one its share of it (see runWeight). */
 export const FULL_RUN = 4;
 /**
+ * The most a run in the Starwake pushes the line forward by, the pilots' push within it: it goes further than any other
+ * ship, and no war is to end in fewer than five runs of it (at this it takes five, at 36 four; with the pilots' push on
+ * top it took four, and now and then three; the story design, Part 5).
+ */
+export const GIVEN_PUSH = 30;
+/**
  * The last stretch to either end resists: past RESIST_FROM toward an end, each step of push moves the line less, down
  * to RESIST_MIN of a step at the end itself. Coming away from an end is never resisted.
  */
@@ -319,15 +325,18 @@ function moveLine(from, push) {
  * from the side flown's view): `{ reasons, weight, push, to }`. `reasons` lists each mover it did, `{ key, count, move }`
  * (`move` its push, before the weight), then the pilots' (see pilotReasons: `pilots`, pushing whatever the run's
  * length, for they fought the whole front); `weight` is runWeight's, on the run's own movers; `push` the total; `to` the
- * line after the resistance near the end it moves toward.
+ * line after the resistance near the end it moves toward. Together they push it forward by `most` at most, and what is
+ * over that is the last reason, `oneShip` (its `move` as it counts, whatever the weight).
  */
-export function shiftOf(from, tally, sectors, pilots = []) {
+export function shiftOf(from, tally, sectors, pilots = [], most = Infinity) {
   const flown = Object.keys(MOVES)
     .filter((key) => MOVES[key] !== 0 && (tally[key] ?? 0) > 0)
     .map((key) => ({ key, count: tally[key], move: MOVES[key] * tally[key] }));
   const weight = runWeight(sectors);
-  const push = weight * flown.reduce((n, r) => n + r.move, 0) + pilots.reduce((n, r) => n + r.move, 0);
-  return { reasons: [...flown, ...pilots], weight, push, to: moveLine(from, push) };
+  const total = (list) => list.reduce((n, r) => n + r.move, 0);
+  const asked = weight * total(flown) + total(pilots), push = Math.min(asked, most);
+  const held = push < asked ? [{ key: 'oneShip', count: 1, move: push - asked }] : [];
+  return { reasons: [...flown, ...pilots, ...held], weight, push, to: moveLine(from, push) };
 }
 
 /** The notable dead a finished campaign's history keeps by name, at most. */
@@ -402,7 +411,7 @@ export function bankWar(war, run, tally, met = {}, perks = NO_PERKS, fell = fals
     squadron: Object.fromEntries(was.sides.map((s) => [s, mergePick(was.squadron?.[s], rosters[s])])), // the dead leave it
   };
   const rivalLet = Object.values(met).filter((m) => m.let).length;
-  const shift = shiftOf(from, { ...tally, rivalDowned: downedByYou(met), rivalLet }, run.sector, pilotReasons(c, run.side));
+  const shift = shiftOf(from, { ...tally, rivalDowned: downedByYou(met), rivalLet }, run.sector, pilotReasons(c, run.side), run.given ? GIVEN_PUSH : Infinity);
   const ours = run.side === c.sides[0];
   const view = (n) => (ours ? n : -n || 0);
   const path = [...c.path, view(shift.to)].slice(-PATH_MAX);
@@ -432,7 +441,7 @@ const savedPoint = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.ma
  */
 export function mergeWarLine(saved) {
   if (!isRecord(saved) || typeof saved.name !== 'string' || saved.name.length === 0 || !SIDE_IDS.includes(saved.side)) return null;
-  const known = (key) => Object.hasOwn(MOVES, key) || key === 'ourPilots' || key === 'theirPilots';
+  const known = (key) => Object.hasOwn(MOVES, key) || ['ourPilots', 'theirPilots', 'oneShip'].includes(key);
   const reasons = Array.isArray(saved.reasons) ? saved.reasons.filter((r) => isRecord(r) && known(r.key) && typeof r.move === 'number' && Number.isFinite(r.move)) : [];
   const weight = typeof saved.weight === 'number' && Number.isFinite(saved.weight) ? Math.max(0, Math.min(1, saved.weight)) : 1;
   const r = saved.resolved;
