@@ -201,6 +201,8 @@ const KINDS = ['interceptor', 'gunship', 'wayfarer', 'mattock', 'nightjar', 'she
 const owned = (n, more = {}) => ({ ...baseWith({}), lots: { l5: { id: 'hangar', level: 3 }, ...more }, ships: Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i % 3) })) });
 const upNow = (sim) => sim.wing.filter((w) => w.ofBase && w.alive);
 const free = (sim) => upNow(sim).filter((w) => !w.taxi);
+/** On till `n` of them fly by themselves; a minute and a half is the most it may take. */
+const till = (sim, n) => { for (let t = 0; free(sim).length < n; t++) { assert.ok(t < 90, `${free(sim).length} of ${n} up`); fly(sim, 1); } };
 const kill = (w) => { w.dmg.hull = 0; w.alive = false; };
 
 test('the ships bought roll off the strip one after another till eight are up; the rest stand at their berths, and nothing can hit those', () => {
@@ -244,7 +246,7 @@ test('as they fall the next go up, till all sixteen have had their turn, and tho
 
 test('one badly hurt comes home to the strip, is mended at its berth, and goes up again whole', () => {
   const sim = baseSim({ base: owned(1), quiet: true });
-  while (free(sim).length === 0) fly(sim, 1);
+  till(sim, 1);
   const [w] = upNow(sim);
   w.dmg.hull = 0.3 * w.dmg.hullMax;
   let down = false, still = 0, welds = 0;
@@ -262,7 +264,7 @@ test('one badly hurt comes home to the strip, is mended at its berth, and goes u
 
 test('one takes off between two that land: with many hurt at once the strip is shared', () => {
   const sim = baseSim({ base: owned(16), quiet: true });
-  while (free(sim).length < UP_MOST) fly(sim, 1);
+  till(sim, UP_MOST);
   const first = new Set(upNow(sim));
   for (const w of first) w.dmg.hull = 0.3 * w.dmg.hullMax;
   let landed = 0, went = 0, most = 0, since = 0, last = 0, t = 0, near = Infinity;
@@ -283,7 +285,7 @@ test('one takes off between two that land: with many hurt at once the strip is s
 
 test('the base held, nothing of it breaks any more: none of its ships is lost, whatever still flies there', () => {
   const sim = baseSim({ base: owned(4), sector: 5 }), fight = sim.baseFight;
-  while (free(sim).length < 4) fly(sim, 1);
+  till(sim, 4);
   for (let n = 0; n < 400 && fight.over === null; n++) {
     for (const { ship } of [...fight.landings, ...fight.vehicles]) ship.alive = false;
     sim.player.dmg.hull = sim.player.dmg.hullMax;

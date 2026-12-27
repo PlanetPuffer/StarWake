@@ -21,7 +21,7 @@ export const BASE_SHIP_FIRE = 0.25;
  */
 export const SHIP_ON_FORCE = 0.01;
 /** How much hull those bought have, of a wingman's of their kind (the Beacon's have all of it): the attack wears them down, so that they come home to be mended, and those that wait have their turn. */
-export const BASE_SHIP_HULL = 0.6;
+export const BASE_SHIP_HULL = 0.45;
 /** Every third of them never goes further than this from the tower. */
 export const KEEPS = 500;
 /** How many of those bought fly at once. */
