@@ -10,5 +10,7 @@
 - [ ] Do you see the dark beacon as you arrive?
 - [ ] Beaten: does the end land, her voice, "Coming in.", the hull falling off him, the beacon firing?
 - [ ] The lamp fitted in the dock, badly hurt (under a quarter of your hull): he may come, one time in two, once a run. Is he a help, and not the one who wins it for you?
+- [ ] Does he come in where you see him, and do you know his ship at a glance beside you? Does his name stay clear of it?
+- [ ] Over a planet, low among hills: does he keep up, and keep off the ground?
 - [ ] Do his flares save you from missiles, and do you notice that it was him?
 - [ ] Stop shooting for a while: he holds his fire and only guards you. Does that feel right?

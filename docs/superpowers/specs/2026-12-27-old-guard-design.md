@@ -85,8 +85,8 @@ with it fitted.
 1. **By himself, never called.** No key and no button.
 2. **The chance.** When your hull falls under a quarter: one in two. If not, the chance is there again once your hull has
    been back over a half and falls again. At most once a run. The draws come from the run's seed, so reloading does not change them.
-3. **He comes.** He jumps in some 300 behind you after 2 s, says one line in the comms under his own name, and Holds the post at once: that is what draws fire off you.
-4. **He fights 60 s** (the owner; it was 35), no further than 400 from you, going for whoever is on you, then for what you aim at. Then a word, and he jumps.
+3. **He comes.** He jumps in just ahead of you to one side, where you see him, after 2 s, says one line in the comms under his own name, and Holds the post at once: that is what draws fire off you.
+4. **He fights 60 s** (the owner; it was 35), no further than 260 from you, going for whoever is on you, then for what you aim at. Then a word, and he jumps.
 5. **Driven off, never lost.** At no hull he smokes, says so and jumps early. He is back the next run.
 6. He does not mend you, and dying in one blow gets you nobody: he is no second life.
 
@@ -96,7 +96,7 @@ with it fitted.
 | On a planet | Yes, down from the sky. Not while you land, take off or are inside a wreck |
 | A squadron duel, or one on one | No: that is yours alone. The chance is not spent |
 | At a boss | Yes. Its shots go for him by the rule they have for squadmates. The shield never stops a boss's great blow, and his lamp does not turn a boss, only its escorts |
-| Defending Cairn | Yes, once an attack. He guards you, not the buildings |
+| Defending Cairn | Yes. He guards you, not the buildings |
 | Chapter 4 again | No: you are fighting him |
 | Chapter 5 | He comes the first time you fall under a quarter, with no chance about it, relic fitted or not. He stays his usual 60 s. It is her ship |
 
@@ -193,16 +193,16 @@ Hold the post (6 s, again after 14). **No mines** (so arrival line 13 needs anot
   - His hull and shield are a veteran rival's by the Gunship's numbers, times 0.9, and his shield does not come back.
 - The lamp (`lamp` in `storyrelics.js`) is given and can be fitted: part 2 is what it does.
 
-**Part 2, his help (built; its limits still to be measured in full).**
+**Part 2, his help (built).**
 
-- *When:* `src/sim/guardhelp.js`. The lamp fitted, your hull **under a quarter** (the owner's, not a third): one in two, once a run, he jumps in behind you and
+- *When:* `src/sim/guardhelp.js`. The lamp fitted, your hull **under a quarter** (the owner's, not a third): one in two, once a run, he jumps in ahead of you and
   stays 60 s. The chance is there again only once you have been mended over half.
 - *What he does:* `guardianThink` in `wing.js`. He backs up what you fight, holds the post between you and the worst after you, and throws his flares at missiles
   after **you**. What sees his star turns on him (`turnsOnGuard` in `ai.js`); the heavy ships do not. Once you have hit nothing for 8 s he holds his fire and only guards you.
 - *What he says:* `guardlines.js`, no line twice till all are said; line 13 is about his flares. Driven off he leaves and is never lost.
+- *Where he is:* with nobody to fight he flies in formation, 28 off your nose to the right, as fast as you and a quarter more, and he never leaves you by more
+  than 260. While he holds the post he stands 50 before you toward whoever is after you. He comes in level over a planet, with the ground ahead of him well under
+  him; his star slows his turning, but not a climb away from the ground. His name stands clear of his hull (`hud.js`).
 - In the last watch itself he does not come. Without the lamp the sim is the same, step for step (`simtrace`).
 
-## Not done
-
-Whether the limits of section 3 hold with him coming every time (`storygifts.mjs --gifts none,lamp` for whole runs and his share of the kills); a boss's time; a look at him beside you and
-over a planet.
+@@MEASURED@@

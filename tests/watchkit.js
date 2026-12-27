@@ -1,4 +1,4 @@
-// The last watch's duel flown (sim/lastwatch.js), for tests/watchduel.test.js, tests/watchhard.test.js and tests/tools/watchduel.mjs: a scripted
+// The last watch's duel flown (sim/lastwatch.js), for tests/watchduel.test.js, and tests/tools/watchduel.mjs: a scripted
 // pilot in any ship with any gun against the old guard, in his own sector. Not a test file itself.
 import { Vector3 } from 'three';
 import { upOf } from '../src/sim/flight.js';

@@ -15,7 +15,14 @@ import { bankVoyage, mergeVoyage, voyageAfter } from '../src/sim/voyage.js';
 import { createSim } from '../src/sim/world.js';
 import { messageFor } from '../src/ui/messages.js';
 import { createRng } from '../src/core/rng.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
+import { capitalPerks } from '../src/sim/capitalstate.js';
+import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
+import { rivalOf } from './rivalkit.js';
+import { flying, launched } from './battlekit.js';
 import { DT, controls } from './simkit.js';
+
+const killsLogged = (sim) => Object.values(sim.pilotLog).reduce((n, l) => n + (l.kills ?? 0), 0);
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 const said = (events) => typed(events, 'callout').filter((e) => e.what === 'oldguard').map((e) => e.text);
@@ -167,6 +174,47 @@ test('his star slows his turning, but never as he climbs away from the ground', 
 test('whatever you fly he is as fast as you and a quarter more, so that he can keep beside you', () => {
   const { sim, w } = brought();
   assert.ok(w.params.maxSpeed >= 1.25 * sim.player.params.maxSpeed - 1e-9, `${w.params.maxSpeed} to your ${sim.player.params.maxSpeed}`);
+});
+
+test('in a fleet battle, badly hurt or driven off, he never goes aboard your capital: he stays his minute or says he must go, and is gone', () => {
+  for (const share of [0.3, 0]) {
+    const sim = createSim({
+      seed: 3, environment: 'belt', loadout: mergeLoadout({}), ship: flying('compact', 5),
+      sector: { number: 8, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival: 'hegemony' }, territory: { kind: 'rival', sides: ['hegemony'], wing: 0 }, squadron: [], hires: [], yours: capitalPerks({ broken: [], levels: {}, own: [] }), lamp: { came: false, armed: true, said: [], sure: true } },
+    });
+    sim.invincible = true;
+    launched(sim);
+    hull(sim, 0.2);
+    fly(sim, 12, { until: here, keep: true });
+    const w = sim.helper;
+    assert.ok(w);
+    Object.assign(w.dmg, { shield: 0, hull: share * w.dmg.hullMax });
+    if (!share) sim.guardHelp.drivenOff();
+    const events = fly(sim, share ? HELP.stays + 8 : 8, { keep: true, each: () => { if (w.alive && !w.leaving) w.dmg.hull = share * w.dmg.hullMax; } });
+    assert.equal(events.filter((e) => ['allyRetreat', 'allyDocked', 'allyLaunched'].includes(e.type) && e.callsign === w.callsign).length, 0);
+    assert.ok(!w.alive && sim.helper === null && !sim.wing.some((x) => x.guard), 'he has gone');
+  }
+});
+
+test('driving him off is nobody\'s kill, however often he is hit as he goes', () => {
+  const { sim, w } = brought(), pilot = sim.spawnRival(rivalOf({ tier: 'veteran', kit: { primary: 'pulse', secondaries: [], module: null, shield: 'standard', level: 3 } }), sim.player.flight.position.clone().add(new Vector3(0, 60, -500)));
+  pilot.test = true;
+  const events = fly(sim, 2, { each: () => {
+    w.dmg.shield = 0;
+    if (w.alive) sim.projectiles.spawn({ pos: w.flight.position.clone().add(new Vector3(0, 10, 0)), vel: w.flight.velocity.clone().add(new Vector3(0, -300, 0)), damage: 1e5, owner: 'enemy', side: 'rogue', source: pilot.id, life: 1, radius: 1 });
+  } });
+  assert.ok(w.leaving && said(events).length === 1, 'driven off, and says it once');
+  assert.equal(typed(events, 'kill').length + typed(events, 'wingLost').length, 0);
+  assert.equal(killsLogged(sim), 0);
+});
+
+test('the chance he took is there again if the sector ends before he could come', () => {
+  const { sim } = lampSim();
+  hull(sim, 0.2);
+  fly(sim, 1);
+  assert.deepEqual(sim.guardHelp.carried.lamp, { came: false, armed: true });
+  fly(sim, 4, { until: (s) => s.helper });
+  assert.deepEqual(sim.guardHelp.carried.lamp, { came: true, armed: false });
 });
 
 test('without the lamp fitted there is nothing of him', () => {

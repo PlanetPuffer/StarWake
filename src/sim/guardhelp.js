@@ -47,8 +47,8 @@ export function createGuardHelp(sim, { came, armed, said, sure = false }, { rng,
   const wanted = () => p.alive && sim.enemies.some((e) => near(e) && (e.id === w.attacker || e.id === sim.hurtYou.by || comingForYou(e, sim)));
 
   return {
-    /** What the run takes on of it (voyage.js voyageAfter). */
-    get carried() { return { lamp: { came, armed }, amos: [...told] }; },
+    /** What the run takes on of it (voyage.js voyageAfter); on his way but not here yet, the chance is there again. */
+    get carried() { return { lamp: { came, armed: armed || wait !== null }, amos: [...told] }; },
     /** You have hit somebody. */
     youHit() { hitAt = sim.time; },
     /** He has shot one down, by the id of who did. */
@@ -62,15 +62,15 @@ export function createGuardHelp(sim, { came, armed, said, sure = false }, { rng,
         const share = p.dmg.hull / p.dmg.hullMax;
         if (share >= HELP.mended) armed = true;
         if (wait !== null) wait = Math.max(0, wait - dt);
-        if (!mayCome() || (wait === null ? came || !armed || share >= HELP.hurt : wait > 0)) return;
+        if ((wait === null ? came || !armed || share >= HELP.hurt : wait > 0) || !mayCome()) return;
         if (wait === null) {
           armed = false;
           if (!rng.chance(HELP.odds) && !sure) return;
-          came = true;
           wait = HELP.after;
           return;
         }
         w = sim.helper = bring();
+        came = true;
         wait = null;
         left = HELP.stays;
         say('arrives');

@@ -179,11 +179,11 @@ function heave(ship, mesh, t) {
 /** How a brood's creature is drawn: at its stage, in your own light (see ships.js buildShipMesh). */
 const broodLook = (ship) => (ship.brood ? { stage: ship.brood.stage, own: true } : undefined);
 
+const THORN_BLAZE = 9; // how bright the living hull on the old guard burns as its thorns are due
 /**
  * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
  * offset per ship so they do not beat together.
  */
-const THORN_BLAZE = 9;
 const LOOKS = {
   rammer(ship, mesh, t) { // it glows as it closes on you (its charge), flickering faster the nearer it comes
     const { charge } = ship.ai;

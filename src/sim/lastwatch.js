@@ -104,6 +104,8 @@ export function createLastWatch(sim, foe, { emit, free, light, thorns }) {
       if (m.done) return;
       Object.assign(m, { done: true, won: true, saved: 1, beaten: 0 });
       foe.holdUntil = Infinity;
+      foe.kit.glint = 0; // the slug on its way is not fired, and with nobody to go for his missiles let go
+      foe.mind.foe = null;
       foe.guarding.left = foe.guarding.glows = 0;
       emit({ type: 'guardBeaten', id: foe.id });
     },

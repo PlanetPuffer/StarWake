@@ -6041,7 +6041,8 @@ export function createSim({
     } else if (r.destroyed && ship === lastWatch?.foe) { // he does not die of it
       ship.dmg.hull = 1;
       lastWatch.beaten();
-    } else if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
+    } else if (r.destroyed && ship.guard) destroy(ship, by); // driven off: nobody's kill
+    else if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
     else if (r.destroyed) {
       const killer = ship === player || ship.wing ? pilotShips.get(source) ?? null : null; // a named pilot downing your side
       if (killer) {
@@ -7291,9 +7292,9 @@ export function createSim({
     return w;
   }
 
-  /** Whether `w` is one of your wing that docks at your capital: none on a timer, and in a squadron sector one it launched. */
+  /** Whether `w` is one of your wing that docks at your capital: none on a timer nor the old guard, and in a squadron sector one it launched. */
   function boards(w) {
-    return !w.beacon && !w.called && (sim.home.fleet !== null || Boolean(w.brood) || w.carrier === sim.home.cap.id);
+    return !w.beacon && !w.called && !w.guard && (sim.home.fleet !== null || Boolean(w.brood) || w.carrier === sim.home.cap.id);
   }
 
   /**

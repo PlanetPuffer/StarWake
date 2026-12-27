@@ -125,6 +125,19 @@ test('his star takes three quarters of what meets it, from the front alone, for 
   assert.equal(postTakes(ship, new Vector3(0, 0, 1), null), 1);
 });
 
+test('beaten with his rails alight and his missiles painting, he fires neither', () => {
+  for (const seed of [1, 2, 3]) {
+    const sim = watchSim({ seed }), foe = guard(sim), f = sim.player.flight;
+    const before = { each: () => { f.position.copy(new Vector3(0, 0, -200).applyQuaternion(foe.flight.quaternion).add(foe.flight.position)); } };
+    fly(sim, () => foe.kit.glint > 0.2, { ...before, seconds: 30 });
+    assert.ok(foe.kit.glint > 0.2, 'his rails are alight');
+    beat(sim);
+    assert.ok(sim.mission.done);
+    const after = fly(sim, (s) => s.mission.beaten > 6, before);
+    assert.equal(after.filter((e) => ['shot', 'missile', 'lockWarn'].includes(e.type) && e.id === foe.id).length, 0);
+  }
+});
+
 /** You `off` from him in his own frame (he looks along -z), going at `vel` in the world, for `seconds`; what happened, each event with when. */
 function held(sim, off, seconds, { vel = null, hurt = null } = {}) {
   const him = guard(sim), out = [];
