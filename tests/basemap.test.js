@@ -9,7 +9,7 @@ import { GUNS } from '../src/sim/baseguns.js';
 import { DEFENCES, SHIP_PRICES } from '../src/sim/base.js';
 import { brink } from '../src/gen/baseplan.js';
 import { HALF } from '../src/render/base/shade.js';
-import { VIEW, baseMapModel, hitsOf, mendButton, nearest } from '../src/ui/basemodel.js';
+import { THINGS, VIEW, baseMapModel, hitsOf, mendButton, nearest } from '../src/ui/basemodel.js';
 import { createBaseVisit } from '../src/ui/basevisit.js';
 import { createBaseMap } from '../src/ui/basemap.js';
 
@@ -45,10 +45,10 @@ function opened(credits = 5000, { base = null, locked = false } = {}) {
   return { map, acts, heard, q, at, clickOn, key, press, text, get progress() { return progress; } };
 }
 
-test('a click on a spot lists what may stand there with its price; a row picked says what it does and Buy places it', () => {
+test('a click on a spot lists what may stand there with its price; a click on a name only tells of it', () => {
   const s = opened(1000);
   s.clickOn(s.at('o1'));
-  assert.deepEqual(rowsOf(baseMapModel(s.progress, { pick: 'o1' }).panel).filter((r) => ['flak', 'popup', 'mortar', 'repairrig', 'rocketcarrier'].includes(r.id)).map((r) => [r.name, r.price, r.why]), [['Flak gun', '300', ''], ['Pop-up gun', '500', ''], ['Siege mortar', '600', ''], ['Repair rig', '', 'Needs Workshop I'], ['Rocket carrier', '900', '']]);
+  assert.deepEqual(rowsOf(baseMapModel(s.progress, { pick: 'o1' }).panel).filter((r) => ['flak', 'popup', 'mortar', 'repairrig', 'rocketcarrier'].includes(r.id)).map((r) => [r.name, r.btn.price, r.btn.why]), [['Flak gun', '300', ''], ['Pop-up gun', '500', ''], ['Siege mortar', '600', ''], ['Repair rig', '', 'Needs Workshop I'], ['Rocket carrier', '900', '']]);
   s.clickOn(s.q('.bm-pick[data-row="popup"]'));
   assert.match(s.text(), /Hides between shots/);
   assert.equal(s.acts.length, 0, 'choosing a row spends nothing');
@@ -78,7 +78,7 @@ test('every defence and all the buildings are offered; what needs a building say
   const p = { ...mergeProgress(null, 7), credits: 99999 };
   const offered = new Set(['i1', 'w1', 'o1', 's2', 'l1'].flatMap((pick) => rowsOf(baseMapModel({ ...p, base: { ...p.base, walls: { 1: { level: 1 } } } }, { pick }).panel).map((r) => r.id)));
   assert.deepEqual([...offered].sort(), ['battery', 'beacon', 'beamtower', 'builders', 'fieldgun', 'flak', 'flakbattery', 'generator', 'gunnery', 'hangar', 'homes', 'medical', 'mortar', 'pointdef', 'popup', 'power', 'radar', 'repairrig', 'rocketcarrier', 'smokegun', 'workshop']);
-  const why = (base, id) => rowsOf(baseMapModel({ ...p, base }, { pick: 'i1' }).panel).find((r) => r.id === id).why;
+  const why = (base, id) => rowsOf(baseMapModel({ ...p, base }, { pick: 'i1' }).panel).find((r) => r.id === id).btn.why;
   assert.deepEqual([why(p.base, 'generator'), why(p.base, 'repairrig')], ['Needs Power station I', 'Needs Workshop I']);
   const built = { ...p.base, lots: { l1: { id: 'power', level: 1 }, l2: { id: 'workshop', level: 1, broken: true } } };
   assert.deepEqual([why(built, 'generator'), why(built, 'repairrig')], ['', 'Workshop broken']);
@@ -185,7 +185,7 @@ test('dragging a thing to a free spot moves it; let go anywhere else it stays', 
     s.at(from).dispatch('pointermove', { buttons: 1, clientX: 30, clientY: 0 });
     (to ? s.at(to) : s.q('.bm-panel')).dispatch('pointerup', {});
   };
-  drag('s1', null);
+  drag('s1', 'tower');
   assert.equal(s.acts.length, 0);
   drag('s1', 'l1');
   assert.equal(s.acts.length, 0, 'a flak gun may not stand on a lot');
@@ -218,7 +218,7 @@ test('a fix that must wait says what for, once', () => {
   const base = { ...mergeProgress(null, 7).base, walls: { 2: { level: 1, broken: true } } };
   base.spots = { ...base.spots, w2: { id: 'fieldgun', level: 1, broken: true } };
   const s = opened(5000, { base });
-  assert.match(s.text(), /Field gun\s*Fix Wall 2 first/);
+  assert.match(s.text(), /Field gun\s*broken\s*HITS GROUND\s*Fix Wall 2 first/);
   assert.doesNotMatch(s.text(), /Fix\s+Fix Wall/);
 });
 
@@ -416,33 +416,34 @@ test('the defending ships have one place: those you have, each with its level, a
   assert.deepEqual(rows().map((r) => r.id).sort(), listedShips(s.progress).filter((id) => id in SHIP_PRICES).sort(), 'as the dock lists them: none of the other side\'s');
   assert.ok(rows().every((r) => r.hits.words === 'HITS AIR'));
   assert.match(rows().find((r) => r.id === 'gunship').line, /^Brawler\. 50% more hull than a Wayfarer\.$/);
-  assert.match(s.text(), /Defending ships\s*0 of 4 on duty.*8 at a time.*Wayfarer\s*HITS AIR\s*1,500/);
+  assert.match(s.text(), /^Defending ships.*8 at a time.*For sale\s*Wayfarer\s*HITS AIR\s*1,500/);
   for (const id of ['wayfarer', 'interceptor', 'gunship', 'nightjar']) { s.clickOn(s.q(`.bm-pick[data-row="${id}"]`)); s.clickOn(s.q('.bm-row.on').querySelector('.bm-do')); }
   assert.deepEqual(s.progress.base.ships.map((x) => x.ship), ['wayfarer', 'interceptor', 'gunship', 'nightjar']);
   assert.equal(s.progress.credits, 20000 - 1500 - 1500 - 2000 - 2500);
-  assert.match(s.text(), /4 of 4 on duty.*On duty, in turn\s*1\. Wayfarer I\s*2\. Interceptor I\s*3\. Gunship I\s*4\. Nightjar I\s*For sale/);
+  assert.match(s.text(), /They take off in this order\. Drag to change it\.\s*1\s*Wayfarer\s*2\s*Interceptor\s*3\s*Gunship\s*4\s*Nightjar\s*For sale/);
 });
 
-test('a ship has its own page: improved, fixed, salvaged from there, and back to them all', () => {
+test('the picked ship opens where it is: improved, fixed and salvaged there, and its name shuts it', () => {
   const base = { ...newBase(), lots: { l1: { id: 'hangar', level: 1 } }, ships: [{ ship: 'wayfarer', level: 1 }, { ship: 'gunship', level: 2, broken: true }] };
   const s = opened(20000, { base });
   assert.match(s.at('ship').getAttribute('aria-label'), /1 of 4 on duty, 1 broken/);
   assert.match(s.text(), /1 thing is broken.*Gunship/);
   s.clickOn(s.at('ship'));
-  assert.match(s.text(), /1\. Wayfarer I\s*Broken\s*Gunship II\s*Fix/);
-  s.clickOn(s.q('.bm-go[data-go="ship0"]'));
-  assert.match(s.text(), /^Wayfarer\s*HITS AIR\s*Level I · On duty, 1 of 1\s*All-rounder\.\s*Improve.*Level II: a quarter more hull.*All defending ships/);
-  assert.equal(document.activeElement.getAttribute('data-at'), 'ship');
-  s.clickOn(s.q('.bm-do.main'));
+  assert.match(s.text(), /1\s*Wayfarer\s*Broken\s*Gunship\s*Fix\s*1,250/);
+  const row = (at) => s.q(`.bm-pick[data-go="${at}"]`);
+  s.clickOn(row('ship0'));
+  assert.equal(row('ship0').getAttribute('aria-expanded'), 'true');
+  assert.equal(document.activeElement, row('ship0'), 'the focus stays on the row');
+  s.clickOn(s.q('.bm-moves').querySelector('.bm-do.main'));
   assert.deepEqual(s.progress.base.ships[0], { ship: 'wayfarer', level: 2 });
-  s.clickOn(s.q('.bm-go[data-go="ship"]'));
-  s.clickOn(s.q('.bm-go[data-go="ship1"]'));
-  assert.match(s.text(), /Broken · Level II.*Fix.*Salvage/);
-  const salvage = () => s.q('.bm-acts').querySelectorAll('button').find((b) => /salvage/.test(b.getAttribute('data-do')));
+  s.clickOn(row('ship0'));
+  assert.equal(s.q('.bm-moves'), null, 'shut again');
+  s.clickOn(row('ship1'));
+  const salvage = () => s.q('.bm-moves').querySelectorAll('button').find((b) => /salvage/.test(b.getAttribute('data-do')));
   s.clickOn(salvage());
   s.clickOn(salvage());
   assert.deepEqual(s.progress.base.ships, [{ ship: 'wayfarer', level: 2 }]);
-  assert.match(s.text(), /^Defending ships\s*1 of 4 on duty/);
+  assert.match(s.text(), /^Defending ships/);
 });
 
 // ---------- the store, and the ships' line ----------
@@ -450,43 +451,86 @@ test('a ship has its own page: improved, fixed, salvaged from there, and back to
 const store = (...things) => things.map(([id, level = 1, more = {}]) => ({ id, level, ...more }));
 const button = (s, label) => s.q('.bm-panel').querySelectorAll('.bm-do').find((b) => b.children.some((c) => c.textContent === label));
 
-test('with nothing picked the panel is the store: what is in it, alike ones as one, and all twelve on sale, bought into it past every limit', () => {
-  const s = opened(99999, { base: { ...newBase(), store: store(['flak'], ['mortar', 2], ['flak'], ['flak', 1, { broken: true }]) } });
-  assert.match(s.text(), /^Cairn\s*Pick a place to build\.\s*In store\s*Flak gun I ×2\s*Flak gun I, broken\s*Fix\s*75\s*Siege mortar II\s*For sale, into the store/);
-  assert.equal(rowsOf(s.map.el && baseMapModel(s.progress).panel).length, 12);
-  s.clickOn(s.q('.bm-pick[data-row="beamtower"]'));
-  s.clickOn(s.q('.bm-row.on').querySelector('.bm-do'));
-  assert.deepEqual([s.acts, s.progress.base.store.length], [[{ do: 'buy', at: 'store', id: 'beamtower' }], 5], 'with no Power station');
+/** A drag of the mouse from `from` to `onto`. */
+function drag(s, from, onto) {
+  from.dispatch('pointerdown', { button: 0, clientX: 0, clientY: 0 });
+  from.dispatch('pointermove', { buttons: 1, clientX: 30, clientY: 0 });
+  (onto() ?? s.map.el).dispatch('pointerup', {});
+}
+const rowNamed = (s, key) => s.q(`.bm-pick[data-row="${key}"]`) ?? s.q(`.bm-pick[data-go="${key}"]`);
+const priceOf = (s, id) => rowNamed(s, id).parentElement.querySelector('.bm-do');
+
+test('one click from a price to a gun that stands; what stood there goes into the store', () => {
+  const s = opened(1000);
   s.clickOn(s.at('s2'));
-  const open = s.map.el.querySelectorAll('.bm-open');
-  assert.deepEqual(open.map((b) => b.textContent.replace(b.children[0].textContent, ` ${b.children[0].textContent}`)), ['Ships 0 of 2', 'Store 5']);
-  s.clickOn(open[1]);
-  assert.match(s.text(), /^Cairn/);
-  s.clickOn(s.q('.bm-open[data-go="ship"]'));
-  assert.match(s.text(), /^Defending ships/);
+  s.clickOn(priceOf(s, 'popup'));
+  assert.deepEqual(s.acts.splice(0), [{ do: 'buy', at: 's2', id: 'popup' }]);
+  assert.match(s.text(), /^Pop-up gun.*Improve.*Take down.*For sale/);
+  s.clickOn(priceOf(s, 'flak'));
+  assert.deepEqual([s.progress.base.spots.s2.id, s.progress.base.store.map((t) => t.id)], ['flak', ['popup']]);
+  assert.match(s.text(), /In store\s*Pop-up gun.*Place\s*For sale/);
 });
 
-test('a thing in the store is put up on a lit spot: a free one, or a taken one whose gun goes into the store', () => {
+test('with nothing picked the panel is the store: what is in it, alike ones as one row, and all twelve on sale, bought into it past every limit', () => {
+  const s = opened(99999, { base: { ...newBase(), store: store(['flak'], ['mortar', 2], ['flak'], ['flak', 1, { broken: true }]) } });
+  assert.match(s.text(), /^In store\s*Flak gun\s*×2\s*HITS GROUND AND AIR\s*Flak gun\s*broken\s*HITS GROUND AND AIR\s*Fix\s*75\s*Siege mortar\s*HITS GROUND\s*For sale\s*Flak gun/);
+  assert.equal(rowNamed(s, 'store1').getAttribute('aria-label'), 'Siege mortar, level 2');
+  assert.equal(rowNamed(s, 'store1').querySelectorAll('.bm-dot').length, 2);
+  assert.equal(rowsOf(baseMapModel(s.progress).panel).filter((r) => r.btn && r.cls === 'main').length, 12);
+  s.clickOn(rowNamed(s, 'beamtower'));
+  assert.equal(s.acts.length, 0, 'a name only tells of it');
+  assert.match(s.text(), new RegExp(THINGS.beamtower[1].slice(0, 20)));
+  s.clickOn(priceOf(s, 'beamtower'));
+  assert.deepEqual([s.acts, s.progress.base.store.length], [[{ do: 'buy', at: 'store', id: 'beamtower' }], 5], 'with no Power station');
+  assert.match(s.text(), /^Beam tower.*Level I · In store.*Needs Power station I/, 'picked up at once');
+  s.clickOn(s.at('s2'));
+  const open = s.map.el.querySelectorAll('.bm-open');
+  assert.deepEqual(open.map((b) => [b.children[0].textContent, b.classList.contains('on')]), [['0 of 2 on duty', false], ['5', false]]);
+  s.clickOn(open[1]);
+  assert.match(s.text(), /^In store/);
+  s.clickOn(s.q('.bm-open[data-go="ship"]'));
+  assert.match(s.text(), /^Defending ships/);
+  assert.match(opened().text(), /^In store\s*Nothing in store\.\s*For sale/);
+});
+
+test('a gun bought into the store is in hand at once, its places lit, and it hangs at the pointer', () => {
+  const s = opened(1000);
+  s.map.el.dispatch('pointermove', { clientX: 200, clientY: 100 });
+  s.clickOn(priceOf(s, 'fieldgun'));
+  assert.ok(s.at('s2').classList.contains('lit') && s.at('s1').classList.contains('has') && !s.at('l1').classList.contains('lit'));
+  assert.ok(document.activeElement.classList.contains('lit'));
+  assert.deepEqual([s.q('.bm-hold').hidden, s.q('.bm-hold').style.left], [false, '214px']);
+  s.clickOn(s.at('s2'));
+  assert.deepEqual(s.acts.at(-1), { do: 'move', at: 'store0', to: 's2' });
+  assert.equal(s.q('.bm-hold'), null);
+});
+
+test('a thing in the store picked up: put on a lit spot, free or taken; the keys go over the lit places only and Esc keeps it', () => {
   const s = opened(0, { base: { ...newBase(), store: store(['mortar', 2]) } });
-  s.clickOn(s.q('.bm-go[data-go="store0"]'));
-  assert.match(s.text(), /^Siege mortar\s*HITS GROUND\s*Level II · In store.*Place\s*Improve.*Sell\s*375/);
-  s.clickOn(button(s, 'Place'));
-  assert.match(s.text(), /^Place the Siege mortar\s*Pick a lit spot\. Esc keeps it where it is\.\s*On a dashed one, the gun there goes into the store\./);
-  assert.ok(s.at('i1').classList.contains('lit') && s.at('s1').classList.contains('lit') && s.at('s1').classList.contains('has') && !s.at('l1').classList.contains('lit'));
-  assert.ok(document.activeElement.classList.contains('lit'), 'the keys start on one that takes it');
-  s.clickOn(s.at('s1'));
-  assert.deepEqual(s.acts, [{ do: 'move', at: 'store0', to: 's1' }]);
-  assert.deepEqual([s.progress.base.spots.s1.id, s.progress.base.store], ['mortar', [{ id: 'flak', level: 1, free: true }]]);
+  s.clickOn(rowNamed(s, 'store0'));
+  assert.match(s.text(), /^Siege mortar\s*HITS GROUND\s*Level II · In store.*Pick a lit spot\. On a dashed one, the gun there goes into the store\..*Improve.*Sell for\s*375\s*Esc puts it back\./);
+  assert.ok(s.at('i1').classList.contains('lit') && s.at('s1').classList.contains('has') && !s.at('l1').classList.contains('lit'));
+  for (const k of ['ArrowUp', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) {
+    s.key(k);
+    assert.ok(document.activeElement.classList.contains('lit'), `lit after ${k}`);
+  }
+  s.key('Escape');
+  assert.equal(s.q('.bm-at.lit'), null);
+  assert.match(s.text(), /^In store/);
+  rowNamed(s, 'store0').focus();
+  s.press(); // Enter on a row of the store picks it up
+  const to = document.activeElement.getAttribute('data-at');
+  s.press();
+  assert.deepEqual(s.acts, [{ do: 'move', at: 'store0', to }]);
 });
 
 test('a spot lists what is in store for it before what is on sale; a taken one takes down its gun, or changes it', () => {
   const s = opened(1000, { base: { ...newBase(), store: store(['generator'], ['fieldgun', 2], ['flak', 1, { broken: true }]) } });
   s.clickOn(s.at('s2'));
-  assert.match(s.text(), /By the strip\s*In store\s*Field gun II\s*HITS GROUND\s*Place\s*For sale/, 'the dome not outside, the broken not at all');
-  s.clickOn(s.q('.bm-pick[data-row="store1"]'));
-  s.clickOn(s.q('.bm-row.on').querySelector('.bm-do'));
+  assert.match(s.text(), /By the strip\s*In store\s*Field gun\s*HITS GROUND\s*Place\s*For sale/, 'the dome not outside, the broken not at all');
+  s.clickOn(priceOf(s, 'store1'));
   assert.deepEqual(s.acts.splice(0), [{ do: 'move', at: 'store1', to: 's2' }]);
-  assert.match(s.text(), /^Field gun.*Improve.*Take down.*For sale, in its place/);
+  assert.match(s.text(), /^Field gun.*Improve.*Take down.*For sale/);
   s.clickOn(button(s, 'Take down'));
   assert.deepEqual([s.acts.splice(0), s.progress.base.store.length], [[{ do: 'move', at: 's2', to: 'store' }], 3]);
   assert.match(s.text(), /^Empty spot/);
@@ -495,50 +539,100 @@ test('a spot lists what is in store for it before what is on sale; a taken one t
   assert.deepEqual(s.acts.splice(0), [{ do: 'move', at: 's1', to: 'store' }], 'by the keys too');
 });
 
+test('a spot of the wall says it takes light guns only', () => {
+  const p = mergeProgress(null, 7);
+  assert.equal(baseMapModel({ ...p, base: { ...p.base, walls: { 1: { level: 1 } } } }, { pick: 'w1' }).panel.sub, 'On the wall: light guns only');
+});
+
+test('dragging: from the store onto a lit spot, and from a spot back to the panel', () => {
+  const s = opened(0, { base: { ...newBase(), store: store(['mortar']) } });
+  drag(s, rowNamed(s, 'store0'), () => s.at('l1'));
+  assert.equal(s.acts.length, 0, 'not on a lot');
+  s.key('Escape');
+  drag(s, rowNamed(s, 'store0'), () => s.at('s2'));
+  assert.deepEqual(s.acts.splice(0), [{ do: 'move', at: 'store0', to: 's2' }]);
+  drag(s, s.at('s2'), () => s.q('.bm-panel').querySelector('h3'));
+  assert.deepEqual(s.acts.splice(0), [{ do: 'move', at: 's2', to: 'store' }]);
+});
+
 test('what is in the store is sold for a quarter, asked once more; a gun given has no price; what cannot go up says why', () => {
   const full = { ...newBase(), spots: { ...newBase().spots, i1: { id: 'mortar', level: 1 }, i2: { id: 'mortar', level: 1 } }, store: store(['beamtower'], ['flak', 1, { free: true }]) };
   const s = opened(0, { base: full });
-  s.clickOn(s.q('.bm-go[data-go="store0"]'));
+  s.clickOn(rowNamed(s, 'store0'));
   assert.match(s.text(), /Needs Power station I/);
-  s.clickOn(button(s, 'Sell'));
+  s.clickOn(button(s, 'Sell for'));
   assert.equal(s.acts.length, 0);
   assert.match(s.text(), /Sell for\s*350\?/);
   s.clickOn(button(s, 'Sell for'));
   assert.deepEqual([s.acts, s.progress.credits], [[{ do: 'salvage', at: 'store0' }], 350]);
-  s.clickOn(s.q('.bm-go[data-go="store0"]'));
-  assert.equal(button(s, 'Sell'), undefined);
-  assert.ok(button(s, 'Place'), 'for a taken spot');
+  s.clickOn(rowNamed(s, 'store0'));
+  assert.equal(button(s, 'Sell for'), undefined);
+  assert.ok(s.q('.bm-at.lit.has'), 'for a taken spot');
 });
 
-test('the ships are in three parts, and their line is set from each one’s page', () => {
-  const base = { ...newBase(), ships: ['wayfarer', 'gunship', 'nightjar', 'mattock'].map((ship, look) => ({ ship, level: 1, look, ...(look === 1 && { broken: true }) })) };
-  const s = opened(0, { base });
+const fleet = (n, broken = []) => Array.from({ length: n }, (_, look) => ({ ship: 'wayfarer', level: 1, look, ...(broken.includes(look) && { broken: true }) }));
+const looks = (s) => s.progress.base.ships.map((x) => x.look);
+
+test('the ships are in three parts; the picked one has its arrows and To reserve, a reserve one Put on duty', () => {
+  const s = opened(0, { base: { ...newBase(), ships: fleet(4, [1]) } });
   s.clickOn(s.at('ship'));
-  assert.match(s.text(), /2 of 2 on duty.*On duty, in turn\s*1\. Wayfarer I\s*2\. Nightjar I\s*Broken\s*Gunship I\s*Fix\s*500\s*In reserve\s*Mattock I\s*Put on duty\s*For sale/);
+  assert.match(s.text(), /1\s*Wayfarer\s*2\s*Wayfarer\s*Broken\s*Wayfarer\s*Fix\s*375\s*In reserve\s*Wayfarer\s*Put on duty\s*For sale/);
   s.clickOn(button(s, 'Put on duty'));
-  assert.deepEqual([s.acts.splice(0), s.progress.base.ships.map((x) => x.look)], [[{ do: 'line', at: 'ship3', to: 2 }], [0, 1, 3, 2]]);
-  s.clickOn(s.q('.bm-go[data-go="ship2"]'));
-  assert.match(s.text(), /^Mattock.*On duty, 2 of 2.*Fly sooner\s*To reserve/);
-  s.clickOn(button(s, 'Fly sooner'));
-  assert.match(s.text(), /^Mattock.*On duty, 1 of 2.*Fly later\s*To reserve/, 'the page stays the ship’s own');
-  s.clickOn(button(s, 'To reserve'));
-  assert.match(s.text(), /^Mattock.*In reserve.*Put on duty/);
-  assert.deepEqual(s.progress.base.ships.map((x) => x.look), [0, 1, 2, 3]);
+  assert.deepEqual([s.acts.splice(0), looks(s)], [[{ do: 'line', at: 'ship3', to: 2 }], [0, 1, 3, 2]]);
+  s.clickOn(s.q('.bm-pick[data-go="ship2"]'));
+  const moves = () => s.q('.bm-moves').querySelectorAll('.bm-do').map((b) => [b.getAttribute('data-k'), b.getAttribute('aria-disabled')]);
+  assert.deepEqual(moves().slice(0, 3), [['up', null], ['down', 'true'], ['reserve', null]]);
+  s.clickOn(s.q('.bm-moves').querySelectorAll('.bm-do').find((b) => b.getAttribute('data-k') === 'up'));
+  assert.deepEqual(looks(s), [3, 0, 1, 2]);
+  assert.equal(s.q('.bm-row.on').querySelector('.bm-pick').getAttribute('data-go'), 'ship0', 'the open row is still its own');
+  s.clickOn(s.q('.bm-moves').querySelectorAll('.bm-do').find((b) => b.getAttribute('data-k') === 'reserve'));
+  assert.equal(s.q('.bm-row.on').querySelector('.bm-pick').getAttribute('data-go'), 'ship3');
 });
 
-test('mid-run the store and the line show, with nothing to press', () => {
-  const s = opened(99999, { locked: true, base: { ...newBase(), store: store(['mortar'], ['flak', 1, { broken: true }]), ships: [0, 1, 2].map((look) => ({ ship: 'wayfarer', level: 1, look })) } });
-  assert.match(s.text(), /In store\s*Flak gun I, broken\s*Siege mortar I /);
-  for (const go of ['store0', 'ship', 'ship2']) { s.clickOn(s.q(`[data-go="${go}"]`)); assert.equal(s.q('.bm-panel').querySelectorAll('.bm-do').length, 0, go); s.key('Escape'); s.key('Escape'); if (go === 'ship') s.clickOn(s.at('ship')); }
+test('the ships’ line by the keys: the arrows open each in turn, Shift and an arrow moves it, over the end of those on duty too', () => {
+  const s = opened(0, { base: { ...newBase(), ships: fleet(3) } });
+  s.clickOn(s.q('.bm-open[data-go="ship"]'));
+  s.q('.bm-pick[data-go="ship0"]').focus();
+  s.key('ArrowDown');
+  assert.equal(document.activeElement.getAttribute('data-go'), 'ship1');
+  assert.ok(s.q('.bm-moves'));
+  s.key('ArrowDown', { shiftKey: true });
+  assert.deepEqual([looks(s), document.activeElement.getAttribute('data-go')], [[0, 2, 1], 'ship2']);
+  s.key('ArrowUp', { shiftKey: true });
+  assert.deepEqual(looks(s), [0, 1, 2]);
+});
+
+test('a ship dragged up or down takes that place; with more than eight on duty a line says who is next', () => {
+  const s = opened(0, { base: { ...newBase(), lots: { l1: { id: 'hangar', level: 3 } }, ships: fleet(12) } });
+  s.clickOn(s.at('ship'));
+  assert.match(s.text(), /8\s*Wayfarer\s*Next, as those fall\s*9\s*Wayfarer/);
+  drag(s, s.q('.bm-pick[data-go="ship9"]'), () => s.q('.bm-pick[data-go="ship1"]'));
+  assert.deepEqual(looks(s).slice(0, 3), [0, 9, 1]);
+});
+
+test('mid-run the store and the line show, with nothing to press or drag', () => {
+  const s = opened(99999, { locked: true, base: { ...newBase(), store: store(['mortar'], ['flak', 1, { broken: true }]), ships: fleet(3) } });
+  assert.match(s.text(), /^In store\s*Flak gun\s*broken\s*HITS GROUND AND AIR\s*Siege mortar/);
+  const none = (what) => assert.equal(s.q('.bm-panel').querySelectorAll('.bm-do').length, 0, what);
+  none('the store');
+  s.clickOn(rowNamed(s, 'store0'));
+  none('a thing in it');
+  assert.equal(s.q('.bm-at.lit'), null);
+  drag(s, s.q('.bm-at.has'), () => s.at('s2'));
+  s.clickOn(s.at('ship'));
+  s.clickOn(s.q('.bm-pick[data-go="ship2"]'));
+  none('the ships');
+  drag(s, s.q('.bm-pick[data-go="ship2"]'), () => s.q('.bm-pick[data-go="ship0"]'));
+  assert.equal(s.acts.length, 0);
 });
 
 test('a letter does its work on what the panel shows: a thing in the store or a ship, not the gun the map’s focus was on', () => {
   const lots = { l1: { id: 'builders', level: 1 } }, ship = (look, more) => ({ ship: 'wayfarer', level: 1, look, ...more });
   const s = opened(5000, { base: breakAt({ ...newBase(), lots, store: store(['mortar'], ['popup', 1, { broken: true }]), ships: [ship(0), ship(1, { broken: true })] }, 's1') });
-  const open = (go) => s.clickOn(s.q(`.bm-go[data-go="${go}"]`));
+  const open = (go) => s.clickOn(s.q(`.bm-pick[data-go="${go}"]`));
   open('store0');
   s.key('m');
-  assert.match(s.text(), /^Place the Siege mortar/);
+  assert.match(s.text(), /^Move the|^Siege mortar/, 'in hand already, and M keeps it so');
   s.key('Escape');
   s.key('t');
   assert.deepEqual(s.acts, [], 'it is down already, and what stands at s1 stays');
@@ -591,13 +685,13 @@ test('a move given up leaves the focus on the thing it was of, wherever the arro
 
 test('alike in the store is alike in all: what was given, how it broke and what the yard has next stand on lines of their own', () => {
   const base = { ...newBase(), lots: { l1: { id: 'builders', level: 1 } }, store: store(['flak', 2, { free: true }], ['flak', 2], ['popup', 1, { broken: true }], ['popup', 1, { broken: true }], ['popup', 1, { broken: 'fell' }]), yard: { cleared: 0, next: 'store3' } };
-  const { things } = baseMapModel({ ...mergeProgress(null, 7), credits: 9999, base }).panel.parts.find((p) => p.title === 'In store');
-  assert.deepEqual(things.map((t) => [t.at, t.name, t.price]), [['store0', 'Flak gun II, given', undefined], ['store1', 'Flak gun II', undefined], ['store2', 'Pop-up gun I, broken', '125'], ['store3', 'Pop-up gun I, broken, mended next', '125'], ['store4', 'Pop-up gun I, broken', '63']]);
+  const { rows } = baseMapModel({ ...mergeProgress(null, 7), credits: 9999, base }).panel.parts.find((p) => p.rows[0].key.startsWith('store'));
+  assert.deepEqual(rows.map((r) => [r.key, r.name, r.level, r.tags.join(', '), r.btn?.price]), [['store0', 'Flak gun', 2, 'given', undefined], ['store1', 'Flak gun', 2, '', undefined], ['store2', 'Pop-up gun', 1, 'broken', '125'], ['store3', 'Pop-up gun', 1, 'broken, mended next', '125'], ['store4', 'Pop-up gun', 1, 'broken', '63']]);
 });
 
 test('the store says `mended next` of what the yard is on, marked or not, and of nothing while the yard is broken', () => {
   const next = (yard, builders = {}) => baseMapModel({ ...mergeProgress(null, 7), credits: 9999, base: { ...newBase(), lots: { l1: { id: 'builders', level: 1, ...builders } }, store: store(['popup', 1, { broken: true }], ['flak', 1, { broken: true }]), yard: { cleared: 0, next: yard } } })
-    .panel.parts.find((p) => p.title === 'In store').things.filter((t) => t.name.endsWith('mended next')).map((t) => t.at);
+    .panel.parts.flatMap((p) => p.rows).filter((r) => r.tags.includes('mended next')).map((r) => r.key);
   assert.deepEqual([next('store0'), next('store1')], [['store0'], ['store1']]);
   assert.deepEqual(next(null), ['store1'], 'the cheapest, with none marked');
   assert.deepEqual(next('store0', { broken: true }), []);

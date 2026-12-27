@@ -51,7 +51,6 @@ const CUT_OFF = new Set(['s1', 's2', 's3']);
 /** The name of a thing of your base by its id, a ship's too. */
 export const thingName = (id) => (Object.hasOwn(SHIP_PRICES, id) ? SHIPS[id].name : THINGS[id][0]);
 /** Where ship `at`, whole, is in the line: its turn on duty, or in reserve. */
-const dutyOf = (base, at) => { const n = onDuty(base).indexOf(at); return n < 0 ? 'In reserve' : `On duty, ${n + 1} of ${onDuty(base).length}`; };
 const nameOf = (base, at) => (placeOf(at) === 'wall' ? `Wall ${at.slice(4)}` : thingName(thingAt(base, at).id));
 const zoneOf = (at) => (placeOf(at) === 'spot' ? ZONE_WORDS[SPOTS.find((s) => s.id === at).zone] : placeOf(at) === 'lot' ? 'Building lot' : '');
 
@@ -127,7 +126,7 @@ function roomLine(base) {
 /** How many ships are on duty, of the places there are for them. */
 const dutyLine = (base) => `${onDuty(base).length} of ${dutyPlaces(base)}`;
 
-/** What is in the store that `fits` (all, unless given), alike ones as one: `{ at, id, name }`, `at` the first of them. Alike: of a kind and level, whole or broken the same way, bought or given, and what the yard is on alone. */
+/** What is in the store that `fits` (all, unless given), alike ones as one: `{ at, t, n, next }`, `at` the first of them. Alike: of a kind and level, whole or broken the same way, bought or given, and what the yard is on alone. */
 function inStore(base, fits = () => true) {
   const alike = new Map(), kinds = Object.keys(DEFENCES), mends = yardWork(base)?.at;
   base.store.forEach((t, i) => {
@@ -136,25 +135,38 @@ function inStore(base, fits = () => true) {
     if (g) g.n++;
     else alike.set(key, { at, t, n: 1, next });
   });
-  return [...alike.values()].sort((a, b) => kinds.indexOf(a.t.id) - kinds.indexOf(b.t.id) || b.t.level - a.t.level)
-    .map(({ at, t, n, next }) => ({ at, id: t.id, name: [`${THINGS[t.id][0]} ${ROMAN[t.level]}${n > 1 ? ` ×${n}` : ''}`, t.free && 'given', t.broken && 'broken', next && 'mended next'].filter(Boolean).join(', ') }));
+  return [...alike.values()].sort((a, b) => kinds.indexOf(a.t.id) - kinds.indexOf(b.t.id) || b.t.level - a.t.level);
 }
+
+/**
+ * A row of a list: what it is (`id`, `level` as dots, `n` alike, broken, `tags`), what it `hits`, what it tells of itself (`line`) and `btn`,
+ * the one button at its right, with its colour (`cls`: rose for a price, gold for Place and Put on duty, '' for Fix). A click on its name
+ * picks the thing `go`, or else only tells of it.
+ */
+function rowOf(key, id, more = {}) {
+  const t = { level: 0, n: 1, broken: false, tags: [], hits: hitsOf(id), line: '', btn: null, cls: '', go: '', ...more };
+  return { key, id, name: thingName(id), ...t };
+}
+/** A row of the store, or of what stands broken. */
+const ownRow = (base, at, t, more = {}) => rowOf(at, t.id, { level: t.level, broken: Boolean(t.broken), tags: [t.free && 'given', t.broken && 'broken', more.next && 'mended next'].filter(Boolean), ...more });
+/** The button on a row of the store or of what stands broken: Fix while it is broken, or else `more`. */
+const rowFix = (progress, at, readOnly, more = null) => (readOnly ? null : thingAt(progress.base, at).broken ? button(progress, { do: 'fix', at }, 'Fix') : more);
 
 /** What may be bought for the place `at`, or into the store, of what is sold: rows, each with its price, or why not. */
 function offers(progress, at) {
-  const kind = placeOf(at);
-  return [...Object.keys(kind === 'lot' ? BUILDINGS : DEFENCES)].flatMap((id) => {
+  const lot = placeOf(at) === 'lot', price = (id) => (lot ? BUILDINGS[id][0] : DEFENCES[id]);
+  return Object.keys(lot ? BUILDINGS : DEFENCES).sort((a, b) => price(a) - price(b)).flatMap((id) => {
     const r = tryAct(progress.base, { do: 'buy', at, id }, progress.credits);
     if (r.why?.zone || r.why?.built) return [];
-    return [{ key: id, id, name: THINGS[id][0], hits: hitsOf(id), line: Object.hasOwn(BUILDINGS, id) ? `${THINGS[id][1]} Level I: ${givesAt(id, 1)}.` : THINGS[id][1], ...button(progress, { do: 'buy', at, id }, 'Buy') }];
-  }).sort((a, b) => tryAct(progress.base, a.act).cost - tryAct(progress.base, b.act).cost);
+    const line = Object.hasOwn(BUILDINGS, id) ? `${THINGS[id][1]} Level I: ${givesAt(id, 1)}.` : THINGS[id][1];
+    return [rowOf(id, id, { line, btn: button(progress, { do: 'buy', at, id }, ''), cls: 'main' })];
+  });
 }
-/** What is whole in the store that may stand at spot `at`, one of a kind and level: rows, each with why not where it may not now. */
-const fromStore = (progress, at) => inStore(progress.base, (t) => !t.broken && ZONES[SPOT_AT[at].zone].includes(t.id)).map(({ at: from, id, name }) => ({
-  key: from, id, name, hits: hitsOf(id), line: THINGS[id][1], ...button(progress, { do: 'move', at: from, to: at }, 'Place'),
-}));
-/** The parts of a list that hold something, each under its title. */
-const parts = (...all) => all.filter((p) => (p.rows ?? p.things).length > 0);
+/** What is whole in the store that may stand at spot `at`: rows, each to be placed, or why not now. */
+const fromStore = (progress, at) => inStore(progress.base, (t) => !t.broken && ZONES[SPOT_AT[at].zone].includes(t.id)).map(({ at: from, t, n, next }) =>
+  ownRow(progress.base, from, t, { n, next, line: THINGS[t.id][1], btn: button(progress, { do: 'move', at: from, to: at }, 'Place'), cls: 'gold' }));
+/** The parts of a list that hold something (or say that they do not: `empty`), each under its title. */
+const parts = (...all) => all.filter((p) => p.rows.length > 0 || p.empty);
 
 /** What sets a defending ship apart: its hull. */
 function shipLine(id) {
@@ -162,30 +174,46 @@ function shipLine(id) {
   return `${SHIPS[id].role}.${more ? ` ${Math.abs(more)}% ${more > 0 ? 'more' : 'less'} hull than a ${SHIPS.wayfarer.name}.` : ''}`;
 }
 /** The ships on sale for the base: those the dock would show you, cheapest first. */
-const shipOffers = (progress) => listedShips(progress).filter((id) => Object.hasOwn(SHIP_PRICES, id)).sort((a, b) => SHIP_PRICES[a] - SHIP_PRICES[b]).map((id) => ({
-  key: id, id, name: SHIPS[id].name, hits: hitsOf(id), line: shipLine(id), ...button(progress, { do: 'buy', at: 'ship', id }, 'Buy'),
-}));
-/** A line that goes to the thing at `at`, with its Fix while it is broken, or else `more`, a button. */
-const lineOf = (progress, at, name, readOnly, more = null) => {
-  const t = thingAt(progress.base, at);
-  return { at, id: t.id, name, broken: Boolean(t.broken), ...(readOnly ? null : t.broken ? button(progress, { do: 'fix', at }, 'Fix') : more) };
-};
+const shipOffers = (progress) => listedShips(progress).filter((id) => Object.hasOwn(SHIP_PRICES, id)).sort((a, b) => SHIP_PRICES[a] - SHIP_PRICES[b]).map((id) =>
+  rowOf(id, id, { line: shipLine(id), btn: button(progress, { do: 'buy', at: 'ship', id }, ''), cls: 'main' }));
 
-/** What may be done with the place of the whole ship `at` in the line: buttons. With places to spare all are on duty, and there is no reserve to go to. */
-function lineActs(progress, at) {
-  const { base } = progress, line = base.ships.flatMap((s, i) => (s.broken ? [] : [i])), n = line.indexOf(Number(at.slice(4))), duty = onDuty(base).length;
-  const go = (k, label) => button(progress, { do: 'line', at, to: line[k] }, label);
-  if (n >= duty) return [go(duty - 1, 'Put on duty')];
-  return [...(n > 0 ? [go(n - 1, 'Fly sooner')] : []), ...(n < duty - 1 ? [go(n + 1, 'Fly later')] : []), ...(line.length > duty ? [go(duty, 'To reserve')] : [])];
+/** The places in the line of the whole ships: those on duty first, then the reserve. */
+const wholeLine = (base) => base.ships.flatMap((s, i) => (s.broken ? [] : [i]));
+/** The act that takes the whole ship `at` to the `n`th place among the whole ones. */
+const toPlace = (base, at, n) => ({ do: 'line', at, to: wholeLine(base)[n] ?? Number(at.slice(4)) });
+/** One place sooner (`by` -1) or later (1) for the ship `at`, over the end of those on duty too; null where it is broken or there is no such place. */
+export function shift(base, at, by) {
+  const line = wholeLine(base), n = line.indexOf(Number(at.slice(4))) + by;
+  return base.ships[at.slice(4)].broken || n < 0 || n >= line.length ? null : toPlace(base, at, n);
 }
 
-/** The ships' own list: those on duty in the order they take off, the broken, those in reserve, and those on sale. */
-function shipParts(progress, readOnly) {
-  const { base } = progress, duty = onDuty(base), line = base.ships.map((s, i) => ({ s, at: `ship${i}`, name: `${SHIPS[s.ship].name} ${ROMAN[s.level]}` })), of = (at) => line.find((l) => l.at === at);
+/** What opens under the picked ship: buttons. Those on duty move up and down the line, and to the reserve where there is one. */
+function shipMoves(progress, at, ask) {
+  const { base } = progress, t = thingAt(base, at), duty = onDuty(base).length, line = wholeLine(base), n = line.indexOf(Number(at.slice(4)));
+  if (t.broken) {
+    const salvage = button(progress, { do: 'salvage', at }, ask === at ? 'Salvage for' : 'Salvage');
+    return [{ ...salvage, asked: ask === at }, ...markButton(progress, at)];
+  }
+  const move = (to, label, k, title) => ({ ...button(progress, toPlace(base, at, to), label), k, title });
+  const up = n < duty ? [move(Math.max(0, n - 1), '▲', 'up', 'Fly sooner'), move(Math.min(duty - 1, n + 1), '▼', 'down', 'Fly later')] : [];
+  const rest = n < duty && line.length > duty ? [move(duty, 'To reserve', 'reserve')] : [];
+  return [...up, ...rest, ...(t.level < 3 ? [button(progress, { do: 'improve', at }, 'Improve')] : [])];
+}
+
+/** The ships' own list: those on duty in the order they take off, the broken, those in reserve, and those on sale. The picked one is open. */
+function shipParts(progress, pick, ask, readOnly) {
+  const { base } = progress, duty = onDuty(base);
+  const ship = (i, more) => {
+    const at = `ship${i}`, s = base.ships[i], open = pick === at;
+    return rowOf(at, s.ship, {
+      level: s.level, broken: Boolean(s.broken), hits: null, go: at, ship: true, open, grip: !readOnly && !s.broken, moves: open && !readOnly ? shipMoves(progress, at, ask) : [], ...more,
+    });
+  };
+  const rest = base.ships.map((_, i) => i).filter((i) => !duty.includes(`ship${i}`));
   return parts(
-    { title: 'On duty, in turn', things: duty.map((at, i) => lineOf(progress, at, `${i + 1}. ${of(at).name}`, readOnly)) },
-    { title: 'Broken', things: line.filter((l) => l.s.broken).map((l) => lineOf(progress, l.at, l.name, readOnly)) },
-    { title: 'In reserve', things: line.filter((l) => !l.s.broken && !duty.includes(l.at)).map((l) => lineOf(progress, l.at, l.name, readOnly, lineActs(progress, l.at)[0])) },
+    { title: '', rows: duty.map((at, i) => ship(Number(at.slice(4)), { num: String(i + 1), before: i === UP_MOST ? 'Next, as those fall' : '' })) },
+    { title: 'Broken', rows: rest.filter((i) => base.ships[i].broken).map((i) => ship(i, { num: '', btn: rowFix(progress, `ship${i}`, readOnly) })) },
+    { title: 'In reserve', rows: rest.filter((i) => !base.ships[i].broken).map((i) => ship(i, { num: '', btn: readOnly ? null : button(progress, toPlace(base, `ship${i}`, duty.length - 1), 'Put on duty'), cls: 'gold' })) },
     { title: 'For sale', rows: readOnly ? [] : shipOffers(progress) },
   );
 }
@@ -199,43 +227,53 @@ function markButton(progress, at) {
   return mark.ok ? [mark] : [];
 }
 
-/** What to do with what is picked in the store: put it up, better it, sell it. */
+/** What may be done with what is picked in the store: better it, fix it, sell it. */
 function storeButtons(progress, at, ask) {
   const { base } = progress, t = thingAt(base, at), sells = sellsFor(base, at);
-  const spot = Object.keys(SPOT_AT).map((to) => tryAct(base, { do: 'move', at, to })).find((r) => !r.ok && !r.why.zone && !r.why.wall && !r.why.wallFirst); // (what stands in the way of a free spot)
-  const place = { act: { do: 'place', at }, label: 'Place', price: '', short: false, ok: movesFor(base, at).length > 0, why: '' };
-  if (!place.ok) place.why = spot ? whyText(spot.why) : '';
   return [
-    ...(t.broken ? [button(progress, { do: 'fix', at }, 'Fix'), ...markButton(progress, at)] : [place, ...(t.level < 3 ? [button(progress, { do: 'improve', at }, 'Improve')] : [])]),
-    ...(sells === null ? [] : [{ ...button(progress, { do: 'salvage', at }, ask === at ? 'Sell for' : 'Sell'), asked: ask === at }]),
+    ...(t.broken ? [button(progress, { do: 'fix', at }, 'Fix'), ...markButton(progress, at)] : t.level < 3 ? [button(progress, { do: 'improve', at }, 'Improve')] : []),
+    ...(sells === null ? [] : [{ ...button(progress, { do: 'salvage', at }, 'Sell for'), asked: ask === at }]),
   ];
 }
+/** What to do with a whole thing picked up from the store, or why no place takes it. */
+function placeWords(base, at) {
+  const places = movesFor(base, at);
+  if (places.length) return `Pick a lit spot.${places.some((to) => thingAt(base, to)) ? ' On a dashed one, the gun there goes into the store.' : ''}`;
+  const why = Object.keys(SPOT_AT).map((to) => tryAct(base, { do: 'move', at, to })).find((r) => !r.ok && !r.why.zone && !r.why.wall && !r.why.wallFirst); // (what stands in the way of a free spot)
+  return why ? whyText(why.why) : '';
+}
 
-/** The panel for what is picked: `{ title, hits, sub, line, then, parts, buttons, note }`, `parts` its lists, `{ title, things (each goes to one) or rows (each to be had for the place picked, or the store) }`. */
+/** The panel for what is picked: `{ title, level, hits, sub, line, hint, then, parts, buttons, note }`, `parts` its lists, `{ title, rows, empty }` (see rowOf). */
 function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, foe) {
   const { base } = progress;
-  const panel = { title: '', hits: null, sub: '', line: '', then: '', parts: [], buttons: [], note: '' };
-  if (move) {
+  const panel = { title: '', level: 0, hits: null, sub: '', line: '', hint: '', then: '', parts: [], buttons: [], note: '' };
+  if (move && placeOf(move) !== 'store') {
     const taken = movesFor(base, move).some((at) => thingAt(base, at));
-    return { ...panel, title: `${placeOf(move) === 'store' ? 'Place' : 'Move'} the ${nameOf(base, move)}`, sub: 'Pick a lit spot. Esc keeps it where it is.', line: taken ? 'On a dashed one, the gun there goes into the store.' : '' };
+    return { ...panel, title: `Move the ${nameOf(base, move)}`, sub: 'Pick a lit spot. Esc keeps it where it is.', line: taken ? 'On a dashed one, the gun there goes into the store.' : '' };
   }
   if (!pick) {
     const coming = foe && { line: `The ${SIDES[foe.by].short} is coming. ${foe.drops ? `${foe.drops} dropships.` : ''}`.trim(), note: 'Esc goes back to the choices.' };
     const broken = keysOf(base).filter((at) => placeOf(at) !== 'store' && thingAt(base, at).broken);
+    const stored = inStore(base).map(({ at, t, n, next }) => ownRow(base, at, t, { n, next, go: at, btn: rowFix(progress, at, readOnly) }));
     return {
       ...panel,
-      title: broken.length ? `${broken.length} ${broken.length === 1 ? 'thing is' : 'things are'} broken` : BASE_NAME,
-      sub: broken.length || readOnly ? '' : 'Pick a place to build.',
+      title: broken.length ? `${broken.length} ${broken.length === 1 ? 'thing is' : 'things are'} broken` : 'In store',
       parts: parts(
-        { title: '', things: broken.map((at) => lineOf(progress, at, nameOf(base, at), readOnly)) },
-        { title: 'In store', things: inStore(base).map(({ at, name }) => lineOf(progress, at, name, readOnly)) },
-        { title: 'For sale, into the store', rows: readOnly ? [] : offers(progress, 'store') },
+        { title: '', rows: broken.map((at) => ownRow(base, at, thingAt(base, at), { name: nameOf(base, at), go: at, btn: rowFix(progress, at, readOnly) })) },
+        { title: broken.length ? 'In store' : '', rows: stored, empty: stored.length ? '' : 'Nothing in store.' },
+        { title: 'For sale', rows: readOnly ? [] : offers(progress, 'store') },
       ),
       note: base.fell ? `The ${SIDES[base.fell].short} will not be back for ${counted(base.quiet, 'sector', 'sectors')}.` : '',
       ...coming,
     };
   }
   const t = thingAt(base, pick), kind = placeOf(pick);
+  if (kind === 'ship') {
+    return {
+      ...panel, title: 'Defending ships', sub: base.ships.length ? `They take off in this order.${readOnly ? '' : ' Drag to change it.'}` : SHIPS_LINE,
+      parts: shipParts(progress, pick, ask, readOnly),
+    };
+  }
   if (!t) {
     if (kind === 'wall') {
       return {
@@ -249,36 +287,31 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
         buttons: readOnly ? [] : [button(progress, { do: 'buy', at: pick }, 'Armour')],
       };
     }
-    if (kind === 'ship') {
-      return {
-        ...panel, title: 'Defending ships', sub: `${dutyLine(base)} on duty`, line: SHIPS_LINE, parts: shipParts(progress, readOnly),
-      };
-    }
     const lists = readOnly ? [] : forPlace(progress, pick);
-    return {
-      ...panel, title: kind === 'lot' ? 'Empty lot' : 'Empty spot', sub: kind === 'lot' ? 'Building lot' : zoneOf(pick), parts: lists,
-      line: lists.length || readOnly ? '' : 'Nothing more to build here yet.',
-    };
+    const sub = kind === 'lot' ? 'Building lot' : SPOT_AT[pick].zone === 'wall' ? 'On the wall: light guns only' : zoneOf(pick);
+    return { ...panel, title: kind === 'lot' ? 'Empty lot' : 'Empty spot', sub, parts: lists, line: lists.length || readOnly ? '' : 'Nothing more to build here yet.' };
   }
   const out = {
-    ...panel, title: nameOf(base, pick), hits: hitsOf(t.id), line: kind === 'ship' ? shipLine(t.id) : `${THINGS[t.id][1]}${t.id === 'repairrig' && CUT_OFF.has(pick) ? ' From here: only what stands by the strip.' : ''}`,
-    sub: [t.broken && 'Broken', `Level ${ROMAN[t.level]}`, kind === 'store' ? 'In store' : kind === 'ship' && !t.broken ? dutyOf(base, pick) : zoneOf(pick)].filter(Boolean).join(' · '),
-    parts: kind === 'ship' ? [{ title: '', things: [{ at: 'ship', id: 'hangar', name: 'All defending ships', broken: false }] }] : [],
+    ...panel, title: nameOf(base, pick), hits: hitsOf(t.id), line: `${THINGS[t.id][1]}${t.id === 'repairrig' && CUT_OFF.has(pick) ? ' From here: only what stands by the strip.' : ''}`,
+    sub: [t.broken && 'Broken', `Level ${ROMAN[t.level]}`, kind === 'store' ? 'In store' : zoneOf(pick)].filter(Boolean).join(' · '),
   };
+  if (kind === 'store') {
+    out.level = t.level;
+    if (!readOnly) Object.assign(out, { buttons: storeButtons(progress, pick, ask), hint: t.broken ? '' : placeWords(base, pick), note: move ? 'Esc puts it back.' : '' });
+    return out;
+  }
   if (readOnly) return out;
-  if (kind === 'store') out.buttons = storeButtons(progress, pick, ask);
-  else if (t.broken) {
+  if (t.broken) {
     const fix = button(progress, { do: 'fix', at: pick }, 'Fix'), salvage = button(progress, { do: 'salvage', at: pick }, 'Salvage');
     if (ask === pick) Object.assign(salvage, { label: 'Salvage for', asked: true });
     out.buttons = [fix, salvage, ...markButton(progress, pick)];
   } else {
     if (t.level < 3) out.buttons = [button(progress, { do: 'improve', at: pick }, 'Improve')];
-    if (kind === 'ship') out.buttons.push(...lineActs(progress, pick));
+    out.then = t.level < 3 ? nextLine(t) : 'At its best.';
   }
-  if (!t.broken) out.then = t.level < 3 ? nextLine(t) : 'At its best.';
   if (kind === 'spot') {
     out.buttons.push(button(progress, { do: 'move', at: pick, to: 'store' }, 'Take down'));
-    out.parts = forPlace(progress, pick).map((p) => ({ ...p, title: `${p.title}, in its place` }));
+    out.parts = forPlace(progress, pick);
   }
   if (kind === 'spot' || kind === 'lot') out.note = 'Drag it, or press M, to move it.';
   return out;
@@ -312,11 +345,13 @@ function middleOf({ sides }) {
 const long = ([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /**
- * The whole screen: `top` (the figures along the top), `places` (the tower among them) and `walls` (the map) and `panel`. `asked`: what is picked,
- * moving or asked about; `readOnly`: mid-run, when it only shows. `foe`: what is known of an attack on it you are about to meet (baseattack.js knownOf), or null.
+ * The whole screen: `top` (the figures along the top), `places` (the tower among them) and `walls` (the map), `panel`, and `held`, what is off
+ * the ground or in hand: what is moving, or a whole thing picked in the store that some place takes. `asked`: what is picked, moving or asked about; `readOnly`: mid-run, when it only shows. `foe`: what is known of an attack on it you are about to meet (baseattack.js knownOf), or null.
  */
 export function baseMapModel(progress, asked = {}, { readOnly = false, foe = null } = {}) {
-  const { base } = progress, ui = { ...asked, next: yardWork(base)?.at ?? null }, lit = ui.move ? movesFor(base, ui.move) : [];
+  const { base } = progress, { pick = null } = asked;
+  const held = asked.move ?? (!readOnly && placeOf(pick) === 'store' && movesFor(base, pick).length ? pick : null);
+  const ui = { ...asked, move: held, next: yardWork(base)?.at ?? null }, lit = held ? movesFor(base, held) : [];
   // A wall's gun spot shows once its section is built, or a gun is there.
   const spots = SPOTS.filter((s) => s.zone !== 'wall' || base.walls[s.id.slice(1)] || base.spots[s.id]).map((s) => place(s.id, s.x, s.z, 'spot', base, ui, lit));
   const lots = LOTS.map((l) => place(l.id, l.x, l.z, 'lot', base, ui, lit));
@@ -326,9 +361,10 @@ export function baseMapModel(progress, asked = {}, { readOnly = false, foe = nul
   });
   const every = fixAll(base), some = tryAct(base, { do: 'fixAll' }, progress.credits);
   return {
+    held,
     top: {
       defences: roomLine(base),
-      ships: dutyLine(base),
+      ships: `${dutyLine(base)} on duty`,
       store: String(base.store.length),
       yard: yardLine(base),
       fixAll: !readOnly && every.keys.length ? { act: { do: 'fixAll' }, label: 'Fix all', price: scoreText(every.cost), short: !some.ok, why: some.ok ? '' : whyText(some.why), ok: some.ok } : null,
