@@ -193,6 +193,7 @@ else: motion is computed in the vertex shader from per-instance attributes. It d
     solid.
   - **Busy where it should be**: lanes weighted by neighbourhood (downtown 3, residential 2, spaceport 1, industrial
     0.5).
+  - *(Since 27 December 2026 all of it can be shot down and flown into: see "Built: traffic you can shoot down".)*
   - **It parts for you** *(My call)*: traffic is not solid (a bolt or a ship passes through it). Within 20 of the
     player's ship a craft is pushed out of the way, up to 12, eased, and it is hidden within 12 of the camera, so it
     never fills the screen.
@@ -306,7 +307,7 @@ Semver: minor each.
 
 - **A palette from the seed alone**: two cities in one run share a palette 1 time in 5. Never repeating within a run
   needs a count of cities kept in the run's save; say if it should.
-- **Traffic is not solid** and parts round your ship (the alternative, solid traffic, would be sim ships by the
+- *(Superseded: see "Built: traffic you can shoot down".)* **Traffic is not solid** and parts round your ship (the alternative, solid traffic, would be sim ships by the
   hundred).
 - **No render-only train**: an elevated line carries a train only when the surface has a convoy.
 - **Small detail is not solid** (masts, vents, signs, a parked ship's wings), as a wild biome's small scatter is not.
@@ -398,3 +399,37 @@ The owner: "see if the city can be better detailed". What made it plain: nearly 
 Buildings stand in other places and at other heights than before on the same seed; streets, rail, targets' clearings and the rules of solids are as they were. Raised walkways and sunk plazas in relief are not built (plazas are paving).
 
 **Budgets**, M2 Pro: a frame on High +0.1 to +0.3 ms over the same scene before (1728 by 1000 at double density, best of 5, other builds running), Low +0.1 to +0.3; draw calls the same or fewer; landing on ten cities a little sooner (a chunk's buildings are now written into one set of arrays). Solid spheres 11,700 a city on average over 20 seeds, 13,600 at most (limits 12,000 and 14,000); triangles 1.65 times the old city's (limit 2).
+
+## Built: traffic you can shoot down
+
+The owner, 27 December 2026: "The ships that fly in a city. Make them destroyable."
+
+**Where the truth lives.** The plan of the traffic (lanes, shuttles' ways, the liners' and airships' rounds) moved out of the view into `gen/citytraffic.js`, on the streams it was always
+drawn from, so a city's lanes are the ones it had. `sim/citytraffic.js` (`sim.traffic`) says where each craft is at any time, from the seed and the time alone, and holds what has happened to
+it: its hull, whether it is gone, how it shies, how the lane closes up, where its wreck falls. The view's shader flies the same rule, and is told of a craft again only when something happened
+to it (`traffic.changed`). The plan is made the first time it is asked for (about 50 ms, on the way down in the game), always from the city as it was built, so when that is changes nothing.
+The view shows it at the sim's time, between two steps as it shows ships.
+
+**Rulings.**
+
+- **All 488 are the sim's on every setting.** Low used to draw 160: it now draws every craft within 800 of the camera and 160 of those beyond, fading in between 950 and 800, so that nothing you can hit is unseen.
+  The liners and airships, which only High had, are on Low too. They left the planets' life (`planetlife/overcity.js` keeps the banners) for `render/cityliners.js`.
+- **What a shot breaks, it goes on through.** A car has 1 of hull, so it takes nothing from a fight: neither side's guns are blocked by the lanes. A hauler has 14, a shuttle 60, an airship 90, a liner 150;
+  one that still stands stops the shot. A flak shell, a pod or a missile after an enemy likewise goes on through what it breaks; a missile with no target goes off on the first it meets and takes what is within 18.
+- **Blasts** (flak, mines, mortars, fuel tanks) reach them, falling off as for a ship. So does a lance's beam, yours or theirs. **An enemy sniper's, tower's or boss's beam, a spore cloud, the nova and the EMP do not touch them.**
+- **It pays nothing**, and costs nothing: a run is paid a tenth of its score, so any points here would be credits. No combo, no kill, and nobody says a word of it.
+- **Flying into one** breaks it and costs 4 (a car), 7, 14, 16 (an airship) or 22 (a liner), as Ram plate takes any collision. It swerves from you from 55 away, so only one you go for is hit.
+  The old parting round your ship is gone. Enemies, squadmates and freighters pass through as before.
+- **Fright:** all within 75 of a hit swing up to 7 up or down and dash on or brake for 3 s, and take 3.5 s to come back; no farther, as a lane keeps 15 off what is solid. Shuttles, liners and airships keep on.
+- **The gap** closes over 45 s from behind: the next craft makes up 0.4 of the way to it and the one after 0.2. Nothing new ever comes: the lane has one fewer for the visit.
+- **What falls** is flown by the sim to the first ground, roof or wall it meets. A liner and an airship break in two 0.62 of the way down and each half finds its own place. It hurts nobody.
+
+**Measured** (27 December 2026, a loaded machine).
+
+- A city's step costs some 4 to 6% more than main's, two seeds flown side by side in both orders (the same code against itself differs by 2%): the traffic's own calls are about 0.007 ms of a step
+  of 0.1 to 0.4. A hundred shots in the air over the city cost 0.03 to 0.06 ms.
+- `gpuframe`, main and here: High `cityhigh` 7.8 and 7.9 ms, `cityport` 7.8 and 7.8, `cityday` 7.6 and 7.5; Low 2.6 and 2.6, 1.9 and 1.9, 2.1 and 2.1.
+- `simtrace --ignore traffic` (the new events left out): every other surface the same to the last bit. Of eight cities of 60 s seven are, two of them with cars shot down; in the eighth
+  a hauler that stood a hit stopped the shot, and the fight went its own way from there.
+
+Tests: `tests/citytraffic.test.js`. Film: `npm run film -- city-traffic <out>`. Shots: `citylife`.

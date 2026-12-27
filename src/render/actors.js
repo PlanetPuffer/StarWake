@@ -51,6 +51,7 @@ import { createEffects, muzzleColor } from './effects.js';
 import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
+import { createTrafficFalls } from './trafficfalls.js';
 import { createWreckage } from './wreckage.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createBurstWalls } from './burstwall.js';
@@ -403,6 +404,7 @@ export function* buildActors(sim, root, shade = null) {
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
+  const trafficFalls = sim.traffic ? createTrafficFalls(sim, effects) : null; // over a city
   yield;
   const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
   let late = 0; // how far behind the sim this frame is drawn (s)
@@ -750,6 +752,7 @@ export function* buildActors(sim, root, shade = null) {
       }
       case 'baseBlast': effects.explosion(ev.pos, ev.size); effects.debris(ev.pos, 2 * ev.size); break;
       case 'structureDown': sites.remove(ev.id); break;
+      case 'traffic': trafficFalls.told(ev); break;
       case 'droneDown': effects.explosion(ev.pos, 0.7); break;
       case 'sporeBurst': effects.sporeCall(ev.pos); break;
       case 'twinBlast': twoGuns.blast(ev.pos, ev.radius, quality); break;
@@ -1032,6 +1035,7 @@ export function* buildActors(sim, root, shade = null) {
       turrets.update(ships.values(), dt);
       warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position, poseOf);
       late = (1 - alpha) * stepDt;
+      trafficFalls?.sync(dt, sim.time - late);
       stormlight.sync(sim, time, late, poseOf);
 
       const player = sim.player;

@@ -13,6 +13,9 @@ import { rankPerks } from '../../src/sim/ranks.js';
 import {
   GEAR_FITS, INCURSION, LAST, PRIMARY_FITS, REFERENCE_SECTOR, armedCost, bossSoak, cost, finaleOf, flownBy, flying, overBoss, pilot, rankFor, sectorWaves,
 } from '../curvekit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const gear = args.includes('--gear'), brief = args.includes('--brief');

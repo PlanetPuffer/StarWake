@@ -1,7 +1,7 @@
 // What the story's gifts are worth to a pilot: runs flown sector after sector till the ship is lost, the same seeds with
 // and without them. The gifts are the lit gate (src/sim/litgate.js), which mends 5% of the hull as you go through, and the
 // wreck drones (src/sim/wreckcrews.js), who mend it near a wreck, the two guns (src/sim/twoguns.js, `guns`), which fire beside you, and the old guard's
-// lamp (src/sim/guardhelp.js; `lamp`: he comes in every sector whenever he can, `lamp-chance`: as in the game). The sectors are the run's own cards, flown as plain solo
+// lamp (src/sim/guardhelp.js; `lamp`: as in the game, once a run, but sure to come; `lamp-chance`: one time in two, as in the game; `lamp-always`: sure, in every sector). The sectors are the run's own cards, flown as plain solo
 // ones with no boss; the hull is carried from one to the next as the game does. The pilot is tests/handskit.js's hand,
 // who flies his fight and takes what the drones give as he passes. `drones-stay`: with the fight won and still hurt, he
 // flies to every wreck in turn before he leaves; `drones-seek`: he picks a wreck field whenever one is dealt, too: the most
@@ -11,7 +11,7 @@
 // that share of the hull (0.05 more past a lit gate): the fights where a repair can matter. `-hides`: under half his hull
 // he breaks off for the nearest wreck with drones to spare, and fights on once he has 0.7; with and without the relic.
 // For a change to either number.
-//   node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,story,guns,lamp,lamp-chance,drones-stay,drones-seek] [--hands average] [--from 4]
+//   node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,story,guns,lamp,lamp-chance,lamp-always,drones-stay,drones-seek] [--hands average] [--from 4]
 //     [--most 12] [--seeds 1-24] [--side compact] [--hurt 0.4]
 import { Vector3 } from 'three';
 import { seedFor } from '../../src/gen/scene.js';
@@ -24,6 +24,9 @@ import { SOLO } from '../../src/sim/sectormix.js';
 import { MOST } from '../../src/sim/wreckcrews.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { createSim } from '../../src/sim/world.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
@@ -35,7 +38,7 @@ const PLAIN = { planet: false, boss: null, twist: null, capital: null, battle: n
 const GIFTS = {
   none: {}, gate: { done: 1 }, drones: { done: 2, relic: 'wreckdrones', dark: true }, both: { done: 2, relic: 'wreckdrones' },
   'drones-stay': { done: 2, relic: 'wreckdrones', dark: true, stays: true }, 'drones-seek': { done: 2, relic: 'wreckdrones', dark: true, stays: true, seeks: true },
-  'both-seek': { done: 2, relic: 'wreckdrones', stays: true, seeks: true }, 'none-seek': { seeks: true }, story: { done: 3, dark: true }, guns: { done: 3, relic: 'twoguns', dark: true }, lamp: { done: 4, relic: 'lamp', dark: true, sure: true }, 'lamp-chance': { done: 4, relic: 'lamp', dark: true },
+  'both-seek': { done: 2, relic: 'wreckdrones', stays: true, seeks: true }, 'none-seek': { seeks: true }, story: { done: 3, dark: true }, guns: { done: 3, relic: 'twoguns', dark: true }, lamp: { done: 4, relic: 'lamp', dark: true, sure: true }, 'lamp-always': { done: 4, relic: 'lamp', dark: true, sure: true, always: true }, 'lamp-chance': { done: 4, relic: 'lamp', dark: true },
   'drones-hides': { done: 2, relic: 'wreckdrones', dark: true, hides: true }, 'both-hides': { done: 2, relic: 'wreckdrones', hides: true }, 'none-hides': { hides: true },
 };
 
@@ -73,7 +76,7 @@ function fight(seed, number, { done = 0, relic, dark = false, hides = false }) {
 }
 
 /** One run of `seed`: how many sectors he won, and in how many flown there were wrecks. */
-function flown(seed, { done = 0, relic, dark = false, stays = false, seeks = false, sure = false }) {
+function flown(seed, { done = 0, relic, dark = false, stays = false, seeks = false, sure = false, always = false }) {
   const { level } = HANDS[hands], item = (id) => ({ id, level });
   const { ship } = squadronSim({ side: SIDE, number: FROM, wing: 0, level, seed });
   const voyage = done ? { heard: 4 * done, done, rank: 0, opened: 0, openedIn: 0, waiting: [], ...(relic && { relic }) } : null;
@@ -82,7 +85,7 @@ function flown(seed, { done = 0, relic, dark = false, stays = false, seeks = fal
   while (run.sector <= LAST) {
     const options = sectorOptions(run);
     if (dark) delete options.sector.lit;
-    if (sure) Object.assign(options.sector.lamp, { sure, came: false }); // in every sector he can come to, not once a run
+    if (sure) Object.assign(options.sector.lamp, { sure, ...(always && { came: false }) });
     const sim = createSim({ ...options, ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
     const pilot = shooter(HANDS[hands], seed * 100 + run.sector, { hunts: true }), p = sim.player;
     out.flown++;
@@ -136,5 +139,5 @@ for (const name of opt('gifts', 'none,gate,drones,both').split(',')) {
   }
   base ??= sum.won;
   if (sum.came) console.log(`the old guard came in ${sum.came} sectors: ${sum.his} of the ${sum.all} shot down there were his`);
-  console.log(`${name}, ${hands} from sector ${FROM}, seeds ${first}-${last}: won ${sum.won} of ${sum.flown} (${(sum.won / each.length).toFixed(2)} a run), ${(100 * sum.won / base).toFixed(0)} for every 100 of the first; ${(sum.fought / Math.max(1, sum.won)).toFixed(0)} s a fight won; wrecks in ${sum.wrecks}, ${(sum.mended / each.length).toFixed(2)} hulls mended a run; ${each.join(' ')}`);
+  console.log(`${name}, ${hands} from sector ${FROM}, seeds ${first}-${last}: won ${sum.won} of ${sum.flown}, ${(100 * sum.won / sum.flown).toFixed(1)}% (${(sum.won / each.length).toFixed(2)} a run), ${(100 * sum.won / base).toFixed(0)} for every 100 of the first; ${(sum.fought / Math.max(1, sum.won)).toFixed(0)} s a fight won; wrecks in ${sum.wrecks}, ${(sum.mended / each.length).toFixed(2)} hulls mended a run; ${each.join(' ')}`);
 }

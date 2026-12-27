@@ -1,4 +1,4 @@
-// The life of the alien, lava and city worlds (src/render/planetlife: cups, lavalake, overcity): that cups stand on open ground, that fountains and the plated beast
+// The life of the alien, lava and city worlds (src/render/planetlife: cups, lavalake, overcity; a city's liners: cityliners): that cups stand on open ground, that fountains and the plated beast
 // are in the lakes alone, that liners and airships fly through nothing, walked over the very things shown; that they are few; that Low has none.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,8 +8,10 @@ import { GEYSER } from '../src/sim/hazards.js';
 import { CORNERS, alive, allFreed, drawnAt, free, landed, places, readsLittle, ring, soundBody } from './lifekit.js';
 import { CUPS } from '../src/render/planetlife/cups.js';
 import { FOUNTAINS, PLATED, boiling } from '../src/render/planetlife/lavalake.js';
-import { BANNERS, ROUNDS, along, lengthOf } from '../src/render/planetlife/overcity.js';
-import { AIRSHIP, LINER, airship, banner, cup, lavaBeast, liner } from '../src/render/planetlife/worldbodies.js';
+import { AIRSHIP, LINER, ROUNDS, along, lengthOf } from '../src/gen/citytraffic.js';
+import { createCityLiners } from '../src/render/cityliners.js';
+import { BANNERS } from '../src/render/planetlife/overcity.js';
+import { airship, banner, cup, lavaBeast, liner } from '../src/render/planetlife/worldbodies.js';
 
 const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), WORLDS = ['alien', 'lava', 'city'];
 const each = (geometry, name = 'aAt') => { const a = geometry.attributes[name].array; return Array.from({ length: geometry.instanceCount }, (_, i) => [...a.slice(i * 4, i * 4 + 4)]); };
@@ -100,7 +102,7 @@ test('the beast does not come up by a flying foe', () => {
   assert.equal(met(), 0);
 });
 
-const cities = SEEDS.map((seed) => { const sim = landed('city', seed), a = alive(sim); a.fly(0, 400, 0, 0, 0, 40, 1 / 60); return { seed, sim, a, rounds: a.drawn('over the city').userData.rounds }; });
+const cities = SEEDS.map((seed) => { const sim = landed('city', seed), a = alive(sim); a.fly(0, 400, 0, 0, 0, 40, 1 / 60); return { seed, sim, a, rounds: sim.traffic.plan.rounds }; });
 
 test('a round is one smooth closed way, and its craft face along it', () => {
   for (const way of [1, -1]) {
@@ -133,15 +135,19 @@ test('liners and airships go through no tower, dome or target\'s ground, nor one
   assert.ok(liners >= 15 && airships >= 8, `${liners} liners and ${airships} airships in five cities`);
 });
 
-test('what flies over a city is all there soon, goes slowly and never comes or goes', () => {
-  for (const { seed, sim } of cities.slice(0, 3)) {
-    const a = alive(sim), places = () => a.drawn('over the city').children.map((m) => (m.visible ? each(m.geometry) : []));
-    a.fly(0, 400, 0, 0, 0, 25, 1 / 60);
-    let was = places();
-    const n = was.map((l) => l.length);
-    assert.ok(n[0] <= ROUNDS.liners.of && n[1] <= ROUNDS.airships.of);
-    a.fly(900, 100, 900, -40, -30, 40, 1 / 20, () => { const now = places(); now.forEach((list, k) => { assert.equal(list.length, n[k], `${seed}`); list.forEach((p, i) => assert.ok(Math.hypot(p[0] - was[k][i][0], p[2] - was[k][i][2]) < 14 / 20 && p[3] === 1)); }); was = now; });
-  }
+test('the liners and airships are all there from the start, on both qualities, go slowly and never come or go; one shot down noses over and comes apart in two', () => {
+  const { sim } = cities[0], sun = new THREE.DirectionalLight(0xffffff, 1.7), seen = createCityLiners(sim, sun), at = () => seen.object.children.map((m) => (m.visible ? each(m.geometry) : []));
+  seen.update(0, 0);
+  let was = at();
+  const n = was.map((l) => l.length);
+  assert.ok(n[0] > 0 && n[0] <= ROUNDS.liners.of && n[1] <= ROUNDS.airships.of);
+  for (let t = 0; t < 40; t += 0.1) { seen.update(t, t); const now = at(); now.forEach((list, k) => { assert.equal(list.length, n[k]); list.forEach((p, i) => assert.ok(Math.hypot(p[0] - was[k][i][0], p[2] - was[k][i][2]) < 1.4 || t === 0)); }); was = now; }
+  const lost = sim.traffic.craft.find((c) => c.kind === 'liner');
+  sim.traffic.blast(sim.traffic.whereIs(lost, sim.time, {}), 1, 1e4);
+  const { from, lasts, halves } = lost.fall, counts = [from - 0.01, from + 0.1, from + lasts + 0.1, from + lasts + 30].map((t) => { seen.update(t, t); return at()[0].length; });
+  assert.deepEqual(counts, [n[0], n[0], n[0] + 1, n[0] - 1]);
+  assert.equal(halves.length, 2);
+  seen.dispose();
 });
 
 test('banners fly on the roofs of what is lived in, over the streets', () => {
@@ -172,9 +178,6 @@ test('the same places from the same seed, whichever way you came', () => {
   for (const f of fountains) { other.fly(f.x, 5000, f.z, 0, 0, 1); assert.ok(spots(other.shown('fountains')).includes(spots([f])[0])); } // (looked for over each: from afar the two nearest alone are shown)
   assert.ok(found.length >= fountains.length - 2);
   assert.deepEqual(spots(cups(alive(landed('alien', seed)), 200, 200)), spots(cups((() => { const a = alive(landed('alien', seed)); cups(a, -900, 900); return a; })(), 200, 200)));
-  const again = alive(landed('city', cities[1].seed));
-  again.fly(1200, 100, -900, 0, 0, 40, 1 / 60);
-  assert.deepEqual(spots(again.drawn('over the city').userData.rounds), spots(cities[1].rounds));
 });
 
 test('the land is read a little a frame, and nothing is made or read on Low', () => { for (const biome of WORLDS) readsLittle(landed(biome, SEEDS[2]), 220); });

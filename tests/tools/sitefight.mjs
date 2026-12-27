@@ -27,6 +27,9 @@ import { createSim } from '../../src/sim/world.js';
 import { HANDS } from '../handskit.js';
 import { DT } from '../simkit.js';
 import { clearOfGround } from '../surfacekit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const CRASH = 1000; // a loss this great in a step is the ground's
 const PAST = 420, ABOUT = 130, CAP = 420, DEG = Math.PI / 180, UP = new Vector3(0, 1, 0), NEAR = 700;

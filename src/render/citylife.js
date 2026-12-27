@@ -1,12 +1,15 @@
-// A city's life on screen (docs/superpowers/specs/2026-12-07-city-look-design.md §6 to §9), render-only: flying traffic
-// and its lights, the city lights, searchlights and steam, five draws at most (three on low), laid out once by
-// citylayout.js. Each frame it is handed three things, the time, where your ship is and the quality; every craft, light,
-// beam and puff moves in its vertex shader. Nothing is brighter than the bloom's threshold and nothing is red.
+// A city's life on screen (docs/superpowers/specs/2026-12-07-city-look-design.md §6 to §9): flying traffic and its lights, the
+// city lights, searchlights and steam, five draws at most (three on low), the last three laid out once by citylayout.js. The
+// traffic is the sim's (sim/citytraffic.js): the shader flies each craft by the same rule, and is told of one again only when
+// something has happened to it. Each frame it is handed the times and the quality; every craft, light, beam and puff moves in
+// its vertex shader. Nothing is brighter than the bloom's threshold and nothing is red.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cloudTexture } from './textures.js';
 import { radialFog } from './fog.js';
-import { COUNTS, KINDS, VARIANT, planLife } from './citylayout.js';
+import { VARIANT } from '../gen/citytraffic.js';
+import { CLOSES, SHY } from '../sim/citytraffic.js';
+import { COUNTS, KINDS, planLife } from './citylayout.js';
 
 /** The lights' colours, linear, each under 0.68 in luminance (see the test). */
 export const COLOURS = Object.freeze({
@@ -17,7 +20,14 @@ export const COLOURS = Object.freeze({
 const BEAM = { long: 600, foot: 3, mouth: 60, opacity: 0.1, sides: 16 };
 // Puffs far wider than the gaps between them, so a plume billows as one body and never reads as beads on a string.
 const STEAM = { opacity: 0.3, rise: 120, from: 18, to: 80, spread: 16, last: [6, 9], wind: 6 };
+/** How far from the camera Low draws every craft, and by where all but its COUNTS.low.craft of them have faded: farther than your guns reach. */
+export const NEAR = Object.freeze({ all: 800, gone: 950 });
+/** What a craft that was shot comes apart into, beside the wreck its own place in the list becomes: so many at once, of all that were hit, and so many each. */
+const PIECES = Object.freeze({ most: 40, each: 3, fling: 16 });
+const WRECK = 3, PLATE = 4, POD = 5; // the bodies of those, after VARIANT's
+const FALLS = 10; // added to a body's number: it falls, and what its attributes hold is its fall
 const POST = 9; // a street lamp's head over the road (citylayout.js's lamps): its post reaches down this far
+const SHUTTLE_SIZE = 2.5;
 const BODY = 0xffffff, DARK = 0x30343a, GLASS = 0x45627a;
 
 /** `geo` as a part of a craft of `variant`: its colour, and the light on its faces (`lamp`, null for none). It carries no
@@ -78,6 +88,11 @@ export function craftGeometry() {
     part(tube(0.45, 0.55, -2.5, 0, 0), shuttle, DARK),
   );
   lamps(shuttle, 2.72, -2.8, 0, 0.14);
+  parts.push( // the shell of a car, torn open aft; a plate of its skin, bent; an engine
+    part(hull([[-1.1, -0.45], [1.9, -0.45], [2.75, -0.05], [1.3, 0.3], [0.2, 0.85], [-0.5, 0.35], [-0.2, 0]], 1.8), WRECK, BODY),
+    part(hull([[-1.2, -0.1], [0.1, -0.3], [1.3, 0.15], [0.2, -0.12]], 1.5), PLATE, BODY),
+    part(new THREE.CylinderGeometry(0.42, 0.5, 1.7, 6).rotateZ(Math.PI / 2), POD, DARK),
+  );
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   const shared = mergeVertices(merged);
@@ -85,33 +100,53 @@ export function craftGeometry() {
   return shared;
 }
 
-/** Where a craft is now, which way it faces and how large it is drawn (0: not at all); shuttleAt's curve for a shuttle. */
+/**
+ * Where a craft is now, how it is turned and how large it is drawn (0: not at all), by sim/citytraffic.js's rule (whereIs, shyness),
+ * shuttleAt's curve for a shuttle. What falls has other things in its attributes: see `tell`.
+ */
 const CRAFT_GLSL = /* glsl */ `
 attribute vec3 aFrom, aTo;
-attribute vec3 aMove; // [phase (units along its lane, or a share of a shuttle's way), speed (units, or ways, a second), variant]
-uniform float uTime;
-uniform vec3 uPlayer;
-void craft(out vec3 centre, out vec3 ahead, out float size) {
-  vec3 d = aTo - aFrom;
+attribute vec3 aMove; // [phase (units along its lane, or a share of a shuttle's way), speed (units, or ways, a second), its body]
+attribute vec4 aShy;  // [along, up, across: how far it shies, and since when]
+attribute vec4 aSlip; // [how far up its lane it had closed a gap, and is to, and since when; when it was shot down]
+uniform float uTime, uFew;
+float shyness(float t) { return t <= 0.0 ? 0.0 : smoothstep(0.0, ${SHY.out.toFixed(2)}, t) * (1.0 - smoothstep(${(SHY.out + SHY.hold).toFixed(2)}, ${(SHY.out + SHY.hold + SHY.back).toFixed(2)}, t)); }
+float ends(float s, float span) { return smoothstep(0.0, 20.0, s) * smoothstep(0.0, 20.0, span - s); }
+void craft(out vec3 centre, out mat3 turn, out float size) {
+  vec3 d = aTo - aFrom, ahead;
+  if (aMove.z > 9.5) {
+    float t = uTime - aMove.x;
+    centre = aFrom + aTo * t - vec3(0.0, 0.5 * aShy.z * t * t, 0.0);
+    vec3 side = normalize(cross(aSlip.xyz, vec3(0.0, 1.0, 0.0))), top = cross(side, aSlip.xyz);
+    float dive = aShy.x * t, roll = aShy.y * t;
+    ahead = aSlip.xyz * cos(dive) - top * sin(dive);
+    top = cross(side, ahead);
+    turn = mat3(ahead, top * cos(roll) + side * sin(roll), side * cos(roll) - top * sin(roll));
+    size = t < 0.0 || t > aMove.y ? 0.0 : aShy.w;
+    return;
+  }
   if (aMove.z > 1.5) {
     float u = clamp((fract(uTime * aMove.y + aMove.x) - 0.15) / 0.85, 0.0, 1.0); // a while on the ground between ways
     float rise = smoothstep(0.0, 0.45, u), out_ = pow(max((u - 0.3) / 0.7, 0.0), 1.5);
     centre = aFrom + d * vec3(out_, rise, out_);
     ahead = normalize(vec3(d.x, 0.0, d.z));
-    size = 2.5 * smoothstep(0.0, 0.03, u) * (1.0 - smoothstep(0.96, 1.0, u));
+    size = ${SHUTTLE_SIZE.toFixed(1)} * smoothstep(0.0, 0.03, u) * (1.0 - smoothstep(0.96, 1.0, u));
   } else {
-    float span = length(d), s = mod(aMove.x + uTime * aMove.y, span);
-    ahead = d / span;
-    centre = aFrom + ahead * s;
-    size = smoothstep(0.0, 20.0, s) * smoothstep(0.0, 20.0, span - s);
+    float span = length(d), since = uTime - aShy.w, shy = shyness(since);
+    float s = mod(aMove.x + uTime * aMove.y + mix(aSlip.x, aSlip.y, smoothstep(0.0, ${CLOSES.takes.toFixed(1)}, uTime - aSlip.z)), span);
+    vec3 way = d / span, side = normalize(cross(way, vec3(0.0, 1.0, 0.0)));
+    centre = aFrom + way * (s + aShy.x * shy) + vec3(0.0, aShy.y * shy, 0.0) + side * aShy.z * shy;
+    ahead = normalize(way * aMove.y + (vec3(0.0, aShy.y, 0.0) + side * aShy.z) * (shyness(since + 0.05) - shyness(since - 0.05)) * 10.0);
+    size = min(ends(s, span), ends(s + aShy.x * shy, span));
   }
-  vec3 away = centre - uPlayer; // it parts for you…
-  float near = length(away);
-  centre += away / max(near, 0.001) * 12.0 * (1.0 - smoothstep(8.0, 20.0, near));
-  size *= smoothstep(12.0, 16.0, distance(centre, cameraPosition)); // …and never fills the screen
+  if (uTime >= aSlip.w) size = 0.0;
+  float away = distance(centre, cameraPosition);
+  size *= smoothstep(12.0, 16.0, away); // it never fills the screen
+  if (uFew > 0.5 && gl_InstanceID >= ${COUNTS.low.craft}) size *= 1.0 - smoothstep(${NEAR.all.toFixed(1)}, ${NEAR.gone.toFixed(1)}, away);
+  vec3 side = normalize(cross(ahead, vec3(0.0, 1.0, 0.0)));
+  turn = mat3(ahead, cross(side, ahead), side);
 }
 `;
-
 /** `source` with `anchor` replaced by `text`; throws when the anchor is missing, so a three upgrade fails loudly. */
 function patch(source, anchor, text) {
   if (!source.includes(anchor)) throw new Error(`missing shader anchor ${anchor}`);
@@ -165,56 +200,104 @@ const floats = (list, size, value) => {
   return new THREE.BufferAttribute(out, size);
 };
 
-function createTraffic(craft, look, uniforms) {
+const PER = { aFrom: 3, aTo: 3, aMove: 3, aShy: 4, aSlip: 4 };
+/** What the shader is told of a craft `c` of the sim's traffic: by its lane, or how what is left of it falls. */
+function tellOf(c) {
+  if (c.fall) {
+    const luck = (c.index * 0.618) % 1;
+    return fallOf(c.fall, [c.shuttle ? VARIANT.shuttle : c.kind === 'hauler' ? VARIANT.hauler : WRECK], [c.b[0] - c.a[0], 0, c.b[2] - c.a[2]], { dive: (c.shuttle ? 0.35 : 1.2) + luck, roll: (luck - 0.5) * (c.shuttle ? 2 : 9), size: c.shuttle ? SHUTTLE_SIZE : 1 });
+  }
+  const { shy, slip } = c;
+  return { aFrom: c.a, aTo: c.b, aMove: [c.phase, c.speed, c.variant], aShy: [shy.along, shy.up, shy.across, shy.from], aSlip: [slip.was, slip.to, slip.from, c.gone === Infinity ? 1e9 : c.gone] };
+}
+/** What it is told of a body that falls: `f` (fallFrom), nose to `ahead` as it starts, `dive` and `roll` radians a second. */
+function fallOf(f, [body], [x, y, z], { dive, roll, size }) {
+  const long = Math.hypot(x, y, z) || 1;
+  return { aFrom: [f.x, f.y, f.z], aTo: [f.vx, f.vy, f.vz], aMove: [f.from, f.lasts, body + FALLS], aShy: [dive, roll, f.g, size], aSlip: [x / long, y / long, z / long, 0] };
+}
+
+function createTraffic(traffic, look, uniforms) {
+  const craft = traffic.plan.small, slots = craft.length + PIECES.most;
   const geometry = craftGeometry();
-  const instanced = (value) => new THREE.InstancedBufferAttribute(floats(craft, 3, value).array, 3);
-  geometry.setAttribute('aFrom', instanced((c) => c.a));
-  geometry.setAttribute('aTo', instanced((c) => c.b));
-  geometry.setAttribute('aMove', instanced((c) => [c.phase, c.speed, c.variant]));
+  for (const [name, size] of Object.entries(PER)) geometry.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(slots * size), size));
   const material = patched('traffic', new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), uniforms, (shader) => {
     let v = before(shader.vertexShader, 'void main() {', `${CRAFT_GLSL}\nattribute float part;\nattribute vec3 lamp;\nvarying vec3 vLamp;`);
     v = patch(v, '#include <begin_vertex>', `
-      vec3 centre, ahead; float size;
-      craft(centre, ahead, size);
-      if (abs(part - aMove.z) > 0.5) size = 0.0;
-      vec3 side = normalize(cross(ahead, vec3(0.0, 1.0, 0.0))), top = cross(side, ahead);
-      vec3 transformed = centre + mat3(ahead, top, side) * (position * size);
-      vLamp = lamp;`);
+      vec3 centre; mat3 turn; float size;
+      craft(centre, turn, size);
+      bool falls = aMove.z > 9.5;
+      if (abs(part - aMove.z + (falls ? ${FALLS}.0 : 0.0)) > 0.5) size = 0.0;
+      vec3 transformed = centre + turn * (position * size);
+      vLamp = falls ? vec3(0.0) : lamp;
+      if (falls) vColor.rgb *= 0.45; // scorched`);
     shader.vertexShader = v;
     let f = before(shader.fragmentShader, 'void main() {', 'varying vec3 vLamp;\nuniform float uDusk;');
     // Its lamps glow, fuller as the light goes; the body gives off a little of its own colour, as the buildings do.
     f = after(f, '#include <emissivemap_fragment>', 'totalEmissiveRadiance += vLamp * (0.35 + 0.65 * uDusk) + diffuseColor.rgb * (0.08 + 0.22 * uDusk);');
     shader.fragmentShader = f;
   });
-  const mesh = new THREE.InstancedMesh(geometry, material, craft.length);
+  const mesh = new THREE.InstancedMesh(geometry, material, slots);
   mesh.name = 'city traffic';
   mesh.frustumCulled = false;
   // Mostly the city's own walls' colours and pale grey, a few in its second accent: nothing that could read as an enemy.
   const tints = [look.clad.spaceport[0], look.clad.downtown[1], look.clad.residential[2], look.clad.industrial[2], look.accents[1], 0xd8dad6, 0x9aa4ac].map((hex) => new THREE.Color(hex));
-  craft.forEach((c, i) => mesh.setColorAt(i, tints[Math.floor(c.tint * tints.length)]));
-  return mesh;
+  const tintOf = (c) => tints[Math.floor(c.tint * tints.length)];
+  for (let i = 0; i < slots; i++) mesh.setColorAt(i, i < craft.length ? tintOf(craft[i]) : tints[0]);
+  /** What is in `slot` from now on. */
+  const tell = (slot, told) => { for (const [name, value] of Object.entries(told)) { const a = geometry.attributes[name]; a.set(value, slot * a.itemSize); a.addUpdateRange(slot * a.itemSize, a.itemSize); a.needsUpdate = true; } };
+  craft.forEach((c, i) => tell(i, tellOf(c)));
+  for (const name of Object.keys(PER)) geometry.attributes[name].clearUpdateRanges();
+  mesh.count = craft.length;
+  let next = 0;
+  return {
+    mesh,
+    /** Craft `c` as it is now; one just shot down throws off its pieces. */
+    tell(c) {
+      tell(c.index, tellOf(c));
+      if (!c.fall) return;
+      const { fall } = c;
+      for (let k = 0; k < PIECES.each; k++) {
+        const slot = craft.length + next, a = Math.random() * Math.PI * 2, up = Math.random() * 1.2 - 0.2, out = PIECES.fling * (0.5 + Math.random());
+        next = (next + 1) % PIECES.most;
+        mesh.count = Math.max(mesh.count, slot + 1); // (a slot never filled holds no craft at all)
+        const f = traffic.fallFrom(fall, { x: fall.vx + Math.cos(a) * out, y: fall.vy + up * out, z: fall.vz + Math.sin(a) * out }, 30, fall.from);
+        tell(slot, fallOf(f, [k ? PLATE : POD], [Math.cos(a), 0, Math.sin(a)], { dive: 4 + Math.random() * 8, roll: Math.random() * 12 - 6, size: c.shuttle ? 2 : 1 }));
+        mesh.setColorAt(slot, tintOf(c));
+        mesh.instanceColor.needsUpdate = true;
+      }
+    },
+  };
 }
 
 /** Each craft's head and tail lights as points, for the dusk. */
 function createGlows(craft, uniforms) {
   const ends = [[2.9, COLOURS.head], [-2.9, COLOURS.tail]];
-  const list = craft.flatMap((c) => ends.map(([x, color]) => ({ ...c, x, color })));
+  const list = craft.flatMap((c) => ends.map(([x, color]) => ({ told: tellOf(c), x, color })));
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', floats(list, 3, (g) => [g.x, 0, 0]));
   geometry.setAttribute('color', floats(list, 3, (g) => g.color));
-  geometry.setAttribute('aFrom', floats(list, 3, (g) => g.a));
-  geometry.setAttribute('aTo', floats(list, 3, (g) => g.b));
-  geometry.setAttribute('aMove', floats(list, 3, (g) => [g.phase, g.speed, g.variant]));
+  for (const [name, size] of Object.entries(PER)) geometry.setAttribute(name, floats(list, size, (g) => g.told[name]));
   const material = patched('glows', new THREE.PointsMaterial({ size: 2.6, vertexColors: true, transparent: true, depthWrite: false }), uniforms, (shader) => dots(shader, {
     pars: `${CRAFT_GLSL}\nuniform float uDusk;\nfloat drawn;`,
     move: `
-      vec3 centre, ahead;
-      craft(centre, ahead, drawn);
-      transformed = centre + ahead * position.x * drawn;
+      vec3 centre; mat3 turn;
+      craft(centre, turn, drawn);
+      if (aMove.z > 9.5) drawn = 0.0; // out
+      transformed = centre + turn[0] * position.x * drawn;
       vA = 0.85 * uDusk * min(drawn, 1.0);`,
     size: `${BOUND(2, 9)}\n  if (drawn <= 0.0) gl_PointSize = 0.0;`,
   }));
-  return points('city glows', geometry, material);
+  return {
+    points: points('city glows', geometry, material),
+    tell(c) {
+      for (const [name, value] of Object.entries(tellOf(c))) {
+        const a = geometry.attributes[name];
+        for (const k of [0, 1]) a.set(value, (c.index * 2 + k) * a.itemSize);
+        a.addUpdateRange(c.index * 2 * a.itemSize, 2 * a.itemSize);
+        a.needsUpdate = true;
+      }
+    },
+  };
 }
 
 function createLights(lights, look, uniforms) {
@@ -347,27 +430,35 @@ function createSteam(stacks, wind, horizon, uniforms) {
 }
 
 /**
- * The life of `sim`'s city in the palette `look`: `object` goes in the scene; `update(time, player, quality)` each frame,
- * with your ship's position; `dispose()` frees it. `layout` is citylayout.js's plan of it.
+ * The life of `sim`'s city in the palette `look`: `object` goes in the scene; `update(time, seen, quality)` each frame, `seen` the sim's own
+ * time as the frame shows it (its traffic's); `dispose()` frees it. `layout` is citylayout.js's plan of all but the traffic.
  */
 export function createCityLife(sim, look, layout = planLife(sim)) {
-  const uniforms = { uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3() }, uDusk: { value: look.dusk } };
+  const { traffic } = sim, craft = traffic.plan.small, dusk = { value: look.dusk };
+  const uniforms = { uTime: { value: 0 }, uDusk: dusk }, flying = { uTime: { value: 0 }, uFew: { value: 0 }, uDusk: dusk };
   const object = new THREE.Group();
   object.name = 'city life';
-  const traffic = layout.craft.length ? createTraffic(layout.craft, look, uniforms) : null;
-  const glows = layout.craft.length && look.dusk > 0 ? createGlows(layout.craft, uniforms) : null;
+  const flown = createTraffic(traffic, look, flying);
+  const lit = look.dusk > 0 ? createGlows(craft, flying) : null, glows = lit?.points ?? null;
   const lights = createLights(layout.lights.list, look, uniforms);
   const beams = look.dusk >= 0.5 && layout.beams.length ? createBeams(layout.beams, uniforms) : null;
   const steam = layout.stacks.length ? createSteam(layout.stacks, sim.terrain.plan.wind, look.sky.horizon, uniforms) : null;
-  const all = [traffic, glows, lights, beams, steam].filter(Boolean);
+  const all = [flown.mesh, glows, lights, beams, steam].filter(Boolean);
+  let told = traffic.changed.length; // how much of what has happened to the traffic is drawn
   object.add(...all);
   return {
     object, layout,
-    update(time, player, quality) {
+    update(time, seen, quality) {
       const low = quality === 'low', counts = low ? COUNTS.low : COUNTS.high;
       uniforms.uTime.value = time;
-      uniforms.uPlayer.value.copy(player);
-      if (traffic) traffic.count = Math.min(counts.craft, layout.craft.length);
+      flying.uTime.value = seen;
+      flying.uFew.value = low ? 1 : 0;
+      for (; told < traffic.changed.length; told++) {
+        const c = craft[traffic.changed[told]];
+        if (!c) continue; // a liner: see cityliners.js
+        flown.tell(c);
+        lit?.tell(c);
+      }
       if (glows) glows.visible = !low;
       lights.geometry.setDrawRange(0, low ? layout.lights.low : layout.lights.list.length);
       if (beams) beams.visible = !low;

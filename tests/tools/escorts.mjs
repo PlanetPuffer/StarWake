@@ -12,6 +12,9 @@ import { SIDE_IDS } from '../../src/sim/sides.js';
 import { fillTerritory } from '../../src/sim/territory.js';
 import { HULL_TOUGH } from '../../src/sim/wound.js';
 import { createSim } from '../../src/sim/world.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
