@@ -27,9 +27,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { LIMIT, keeper, startChrome, within } from './chrome.mjs';
 import { SCENARIOS } from './shot-scenarios.mjs';
-import { SHEET, USAGE, chromeArgs, findChrome, holdHour, imageStats, isStale, parseArgs, pickPort, seededRandomSource, sheetLayout, sheetTries } from './shot-lib.mjs';
+import { SHEET, USAGE, findChrome, holdHour, imageStats, isStale, parseArgs, pickPort, seededRandomSource, sheetLayout, sheetTries } from './shot-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist', 'starwake.html');
@@ -181,7 +181,7 @@ async function main() {
 
   const saveDir = mkdtempSync(join(tmpdir(), 'starwake-shot-'));
   let server = null;
-  let browser = null;
+  let camera = null;
   const cleanup = () => {
     try { server?.kill(); } catch { /* already gone */ }
     try { rmSync(saveDir, { recursive: true, force: true }); } catch { /* best effort */ }
@@ -190,7 +190,7 @@ async function main() {
   for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { cleanup(); process.exit(130); });
 
   try {
-  const chrome = findChrome();
+  findChrome(); // no Chrome: said before anything is built
   if (isStale(dist, [join(root, 'src'), join(root, 'build.mjs'), join(root, 'package.json')])) {
     console.log('dist is stale: building');
     await run(process.execPath, [join(root, 'build.mjs')], { cwd: root });
@@ -199,56 +199,66 @@ async function main() {
     server = await startServer(port, saveDir);
     console.log(`${opts.scenario}: side ${opts.side}, seed ${seed}, sector ${opts.sector}, ${opts.size.width}x${opts.size.height}, http://localhost:${port}`);
 
-    browser = await chromium.launch({ executablePath: chrome, headless: true, args: chromeArgs({ gpu: opts.gpu }) });
-    const context = await browser.newContext({ viewport: opts.size, deviceScaleFactor: 1, serviceWorkers: 'block' });
-    // three.js comes from a CDN in the page's import map: serve it from node_modules so a shot needs no network.
-    await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', (route) => {
-      const rel = new URL(route.request().url()).pathname.replace('/npm/three@0.170.0/', '');
-      const file = join(root, 'node_modules', 'three', rel);
-      return existsSync(file) ? route.fulfill({ path: file, contentType: 'text/javascript' }) : route.abort();
-    });
-    // The page's web fonts (Google Fonts) are refused too, so a shot looks the same online or off, and never waits on the network.
-    if (!opts.fonts) await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort());
-    await context.addInitScript(seededRandomSource(seed));
-    await context.addInitScript(holdHour(opts.hour));
-    await context.addInitScript(`window.__shotSeed = ${seed};`);
-    const page = await context.newPage();
-    const problems = [];
-    page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
-    page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
-    await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
-    await page.waitForFunction(() => window.starwake?.sim, null, { timeout: BOOT_TIMEOUT });
-    const gl = await page.evaluate(() => {
-      const g = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
-      if (!g) return null;
-      const x = g.getExtension('WEBGL_debug_renderer_info');
-      return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'WebGL';
-    });
-    if (!gl) throw new Error('this Chrome has no WebGL headless; try --gpu, or set CHROME to another browser');
-    console.log(`  WebGL: ${gl}`);
+    // A Chrome that stalls or crashes is ended and the scenario run again in a fresh one (scripts/chrome.mjs).
+    camera = keeper(async (browser) => {
+      const context = await browser.newContext({ viewport: opts.size, deviceScaleFactor: 1, serviceWorkers: 'block' });
+      // three.js comes from a CDN in the page's import map: serve it from node_modules so a shot needs no network.
+      await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', (route) => {
+        const rel = new URL(route.request().url()).pathname.replace('/npm/three@0.170.0/', '');
+        const file = join(root, 'node_modules', 'three', rel);
+        return existsSync(file) ? route.fulfill({ path: file, contentType: 'text/javascript' }) : route.abort();
+      });
+      // The page's web fonts (Google Fonts) are refused too, so a shot looks the same online or off, and never waits on the network.
+      if (!opts.fonts) await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort());
+      await context.addInitScript(seededRandomSource(seed));
+      await context.addInitScript(holdHour(opts.hour));
+      await context.addInitScript(`window.__shotSeed = ${seed};`);
+      const page = await context.newPage();
+      const problems = [];
+      page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
+      page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
+      await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
+      await page.waitForFunction(() => window.starwake?.sim, null, { timeout: BOOT_TIMEOUT });
+      const gl = await page.evaluate(() => {
+        const g = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
+        if (!g) return null;
+        const x = g.getExtension('WEBGL_debug_renderer_info');
+        return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'WebGL';
+      });
+      if (!gl) throw new Error('this Chrome has no WebGL headless; try --gpu, or set CHROME to another browser');
+      console.log(`  WebGL: ${gl}`);
+      return { page, problems };
+    }, () => startChrome({ gpu: opts.gpu }));
 
-    const ctx = { out, scenario: opts.scenario, shots: [], says: new Map() };
-    const steps = scenario.steps({ side: opts.side, seed, sector: opts.sector });
-    for (const step of steps) {
-      try {
-        await doStep(page, step, ctx);
-      } catch (e) {
-        throw new Error(`${e.message}\n  at step ${JSON.stringify(step).slice(0, 200)}${problems.length ? `\n  page said: ${problems.slice(-3).join(' | ')}` : ''}`);
+    let taken = 0;
+    await camera.use(`shot ${opts.scenario}`, async ({ page, problems }, browser) => {
+      const ctx = { out, scenario: opts.scenario, shots: [], says: new Map() };
+      const steps = scenario.steps({ side: opts.side, seed, sector: opts.sector });
+      for (const step of steps) {
+        try {
+          await within(LIMIT.set, 'the step', doStep(page, step, ctx));
+        } catch (e) { // the same error, so that a browser that failed is still known for one
+          const [first, ...rest] = e.message.split('\n'); // (of a browser's failing only the first line is told)
+          const said = problems.length ? `; page said: ${problems.slice(-3).join(' | ').replaceAll('\n', ' ')}` : '';
+          e.message = [`at step ${JSON.stringify(step).slice(0, 200)}: ${first}${said}`, ...rest].join('\n');
+          throw e;
+        }
       }
-    }
-    if (problems.length) console.log(`  page messages: ${problems.slice(0, 3).join(' | ')}`);
-    if (opts.sheet) {
-      const file = join(out, `${opts.scenario}-sheet.jpg`);
-      await writeSheet(browser, { shots: ctx.shots, before, size: opts.size, file, says: ctx.says, ...scenario.sheet });
-      console.log(`  sheet: ${file}`);
-    }
-    console.log(`${ctx.shots.length} shot${ctx.shots.length === 1 ? '' : 's'} in ${out}`);
+      if (problems.length) console.log(`  page messages: ${problems.slice(0, 3).join(' | ')}`);
+      if (opts.sheet) {
+        const file = join(out, `${opts.scenario}-sheet.jpg`);
+        await within(LIMIT.sheet, 'the sheet to be drawn', writeSheet(browser, { shots: ctx.shots, before, size: opts.size, file, says: ctx.says, ...scenario.sheet }));
+        console.log(`  sheet: ${file}`);
+      }
+      taken = ctx.shots.length;
+    });
+    console.log(`${taken} shot${taken === 1 ? '' : 's'} in ${out}`);
     return 0;
   } catch (e) {
     console.error(`shot failed: ${e.message}`);
     return 1;
   } finally {
-    await browser?.close().catch(() => {});
+    await camera?.end();
     cleanup();
   }
 }
