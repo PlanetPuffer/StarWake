@@ -635,11 +635,11 @@ ship, and §6 gives it neither.
 - **It is the helm's roll** (`ROLL` and `ownRoll` in `sim/dreadnought.js`), so the one hull turns: its guns, racks, solids, wounds, what falls off it, its marks and its picture go with it.
 - *(My call)* **It rolls only as far as brings you well into that row's arc**: from 55° over the row or 25° under it (its guns lift 75° and dip 45°), and the whole 20° from 75° and 45°.
   Level with you off its side, it does not hide its racks from you there.
-- *(My call)* **It rolls after you only where that row, all the way over, would have you in its arc**: not off its bow or its stern, not far under its keel, and not in the narrow gap low
-  between the rows. Cross to its other side and it rolls the other way. A row with no gun left is not brought up: breaking the row is a way in. One it cannot see it does not roll after.
+- *(My call)* **It rolls after you only where that row, all the way over, would have you in its arc**: not off its bow or its stern, not far under its keel, and not right
+  over its racks, 10 to 30 either side of its middle, where neither row could. Cross to its other side and it rolls the other way. A row with no gun left is not brought up: breaking the row is a way in. One it cannot see it does not roll after.
 - *(My call)* **In its last stage it rolls level and stays level**, and its beam does not start to charge until it is. From 20° over that takes 6 s, and that stage begins with its hull sealed for 5.
 - **Before this it was not level**: like any ship it heels into its turns, up to 50° and at 12° a second, and flown round it turns nearly all the time. It still does in its first stage and at
-  sectors 1 to 3. So its second stage can begin with it farther over than 20°, still rolling: it takes that up without a jolt and is back within 20° in 8 s at most. From sector 4 its second and third stages now have the roll instead, so there it leans less than it did, but at you.
+  sectors 1 to 3. So its second stage can begin with it farther over than 20°, still rolling: it takes that up without a jolt and is back within 20° in about 8 s. From sector 4 its second and third stages now have the roll instead, so there it leans less than it did, but at you.
 - **Its jets**: a nozzle at four places along each gun deck's edge. Down one edge and up the other they fire as it rolls, and only then.
 - **The room over its deck stays upright** (`course.js` aboard), so a pilot over the racks is not taken to be in its way because it rolled.
 

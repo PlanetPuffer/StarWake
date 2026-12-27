@@ -77,16 +77,16 @@ test('with you under it that row comes down, off its side it lies level, and as 
 });
 
 test('it does not roll after one no gun of the row could reach however far over: off its bow or its stern, or low between its rows', () => {
-  for (const at of [[0, 0, -500], [20, 30, 450], [20, 40, -500], [0, 110, 0], [30, -220, 0]]) {
+  for (const at of [[0, 0, -500], [20, 30, 450], [20, 40, -500], [90, 150, -500], [0, 110, 0], [28, 110, 16], [30, -220, 0]]) {
     const { boss, fly } = fight();
     fly(8, at, () => assert.ok(Math.abs(leanOf(boss)) < 1, `at ${at}: ${leanOf(boss).toFixed(1)}`));
   }
 });
 
 test('its second stage coming in mid turn, heeled over and still rolling, jolts nothing: it takes that roll up and brings it back', () => {
-  for (const wait of [1.5, 3, 8]) {
+  for (const wait of [0.8, 2, 8]) {
     const { boss, fly } = fight({ phase: 1 }), leans = [];
-    fly(wait, [-420, 30, 200], () => leans.push(leanOf(boss)));
+    fly(wait, OVER, () => leans.push(leanOf(boss)));
     const from = Math.abs(leans.at(-1));
     assert.ok(from > 5, `${wait} s in it heels ${from.toFixed(1)}`);
     inPhase(boss, 2);
@@ -94,6 +94,8 @@ test('its second stage coming in mid turn, heeled over and still rolling, jolts 
     const rates = leans.slice(1).map((l, i) => (l - leans[i]) / DT).slice(Math.round(wait / DT) - 3), jolt = Math.max(...rates.slice(1).map((r, i) => Math.abs(r - rates[i])));
     assert.ok(jolt < 1, `${wait} s in: its rate jumped ${jolt.toFixed(2)}° a second in a step`);
     assert.ok(Math.max(...leans.map(Math.abs)) < Math.max(20, from + 8), `it went on to ${Math.max(...leans.map(Math.abs)).toFixed(1)}`);
+    const fast = rates.filter((r) => Math.abs(r) > ROLL.rate * DEG + 0.3).length * DT;
+    assert.ok(fast < 0.7, `it rolled on faster than its own for ${fast.toFixed(1)} s`);
     assert.ok(Math.abs(leans.at(-1)) < 1.5, `level: ${leans.at(-1).toFixed(1)}`);
   }
 });

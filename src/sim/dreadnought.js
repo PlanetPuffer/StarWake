@@ -12,7 +12,7 @@
 // the gun row nearer you to bear on you over it or under it (see ownRoll), and level again before its beam. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
 // What any ship flies and aims by is ai.js's, which hands it to each (its HELM): that file imports this one.
 import { Quaternion, Vector3 } from 'three';
-import { phaseOf, stageOf } from './boss.js';
+import { SEAT, phaseOf, stageOf } from './boss.js';
 import { BEHIND, aboard, inWay, roomAlong } from './course.js';
 import { forwardOf, rightOf, upOf } from './flight.js';
 import { markFor, mateOf, restAfter, spend } from './bossquarry.js';
@@ -261,7 +261,7 @@ function rowReaches(ship, side, x, y, z, slack) {
   const a = side * Math.sign(angleOver(first, side, x, y)) * ROLL.most, across = x * Math.cos(a) + y * Math.sin(a), up = y * Math.cos(a) - x * Math.sin(a);
   return ship.parts.some((p) => {
     if (!p.alive || p.role !== 'broadside' || p.mount.offset.x * side < 0) return false;
-    const { offset, cone } = p.mount, out = side * (across - offset.x), rise = up - offset.y, far = Math.hypot(out, rise, z - offset.z);
+    const { offset, cone } = p.mount, out = side * (across - offset.x) - p.radius * SEAT.broadside, rise = up - offset.y, far = Math.hypot(out, rise, z - offset.z);
     return out > Math.cos(Math.acos(cone) + slack) * far && rise > Math.sin(p.plan.pivots[0].pitch[0] - slack) * far;
   });
 }
