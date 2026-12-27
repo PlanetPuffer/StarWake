@@ -8,7 +8,6 @@ const at = (u, when, name, act) => { if (u >= when && once[name] !== sim) { once
 const DESIGN = { hegemony: 'bastion', bloom: 'hiveark' }, FOE = { hegemony: 'compact', bloom: 'hegemony' };
 /** The pilot of `side`, its ship with `own`; the run goes on. */
 function pilot(side, own) {
-  if (sim?.player.landing) { click('#landing-bay .dock-launch'); run(0.2); } // out of the bay the scene before left you in
   document.getElementById('dock').hidden = own.length > 0; // the hangar's, left open by the tab's scene
   sw.run.over = false;
   inShip('wayfarer', { side });
@@ -73,7 +72,16 @@ function hunt() {
   else { sw.input.fire = false; f.throttle = 0.3; }
 }
 
+// The Bastion's last: a scene after one that ends in its bay would open in that bay's panel.
 export const SCENES = {
+  ark: {
+    words: '', seconds: 7, set: () => tab('bloom'),
+    fly: (u) => { at(u, 0.45, 'a', () => click('.cap-up.veil .cap-buy')); at(u, 0.7, 'b', () => click('.cap-up.oldcodes .cap-buy')); }, eye: () => eye, at: () => f.position,
+  },
+  far: { words: 'Far from the Hive-ark, missiles turn after you', seconds: 6, seat: true, top: 150, set: () => beside(1700), fly: underFire },
+  near: { words: 'Veil: near it, they lose you and fly on straight', seconds: 8, seat: true, top: 150, set: () => beside(330), fly: underFire },
+  codes: { words: 'Old codes: once a sector, a false order holds back the rest of a wave', seconds: 8, seat: true, top: 170, set: () => lastWave(0), fly: hunt },
+  late: { words: 'Twenty seconds later they come', seconds: 7, seat: true, top: 170, set: () => { lastWave(0); for (let t = 0; t < 40 && !sim.enemies.some((e) => e.alive && !e.friendly); t += 0.1) run(0.1); run(20); }, fly: hunt },
   bastion: { words: '', seconds: 5, set: () => tab('hegemony'), fly: (u) => at(u, 0.6, 'a', () => click('.cap-up.foundry .cap-buy')), eye: () => eye, at: () => f.position },
   foundry: {
     words: 'Foundry: each time you land, one free item', seconds: 8, seat: true, top: 170,
@@ -92,12 +100,4 @@ export const SCENES = {
       f.throttle = 0.4;
     },
   },
-  ark: {
-    words: '', seconds: 7, set: () => tab('bloom'),
-    fly: (u) => { at(u, 0.45, 'a', () => click('.cap-up.veil .cap-buy')); at(u, 0.7, 'b', () => click('.cap-up.oldcodes .cap-buy')); }, eye: () => eye, at: () => f.position,
-  },
-  far: { words: 'Far from the Hive-ark, missiles turn after you', seconds: 6, seat: true, top: 150, set: () => beside(1700), fly: underFire },
-  near: { words: 'Veil: near it, they lose you and fly on straight', seconds: 8, seat: true, top: 150, set: () => beside(330), fly: underFire },
-  codes: { words: 'Old codes: once a sector, a false order holds back the rest of a wave', seconds: 8, seat: true, top: 170, set: () => lastWave(0), fly: hunt },
-  late: { words: 'Twenty seconds later they come', seconds: 7, seat: true, top: 170, set: () => { lastWave(0); for (let t = 0; t < 40 && !sim.enemies.some((e) => e.alive && !e.friendly); t += 0.1) run(0.1); run(20); }, fly: hunt },
 };

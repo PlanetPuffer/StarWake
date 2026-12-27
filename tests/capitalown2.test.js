@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { CONSUMABLE_IDS } from '../src/sim/arsenal.js';
 import { hullGap } from '../src/sim/boss.js';
-import { CODES_LATE, FOUNDRY_EVERY, VEIL_REACH, foundryItem } from '../src/sim/capitalown.js';
+import { CODES_LATE, FOUNDRY_EVERY, VEIL_REACH, createOwn, foundryItem } from '../src/sim/capitalown.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { createRun, endRun, sectorOptions } from '../src/sim/run.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -56,6 +56,13 @@ test('Foundry: one item a landing, free, the next only once it has had its time;
   run(sim, FOUNDRY_EVERY, () => controls(sim));
   assert.deepEqual(landing(sim), [[A, 3], [B, 2]]);
   assert.deepEqual(sim.stowed, {}, 'nothing goes past you to the stock');
+  for (let i = 0; i < 3; i++) {
+    sim.launch();
+    run(sim, FOUNDRY_EVERY, () => controls(sim));
+    sim.player.consumables[0].count = 0;
+    land(sim);
+  }
+  assert.equal(sim.player.consumables[0].count, 0, 'three in a sector, and no more however long you wait');
   const full = bastion([[A, 99], [B, 99], [C, 99]]);
   assert.deepEqual(landing(full), [[A, 99], [B, 99], [C, 99]]);
   full.player.consumables[0].count = 0;
@@ -74,7 +81,7 @@ test('Foundry: not without it, not as a battle opens with you aboard, and in a b
   assert.deepEqual(sim.player.consumables, [{ id: A, count: 1 }]);
 });
 
-test('what Foundry says: the item, how long the next takes, or that you are full', () => {
+test('what Foundry says: the item, how long the next takes, that you are full or that it has made its three', () => {
   const sim = bastion([[A, 1]]);
   const said = () => { const events = []; const drain = sim.drainEvents; sim.drainEvents = () => { const e = drain(); events.push(...e); return e; }; land(sim); sim.drainEvents = drain; return events; };
   const [made] = said().filter((e) => e.type === 'supply');
@@ -86,7 +93,8 @@ test('what Foundry says: the item, how long the next takes, or that you are full
   const [soon] = said().filter((e) => e.type === 'foundryIdle');
   assert.ok(soon.wait > FOUNDRY_EVERY - 40 && soon.wait < FOUNDRY_EVERY, `${soon.wait}`);
   assert.equal(messageFor(soon, sim).news.text, `FOUNDRY · THE NEXT ITEM IS READY IN ${soon.wait} S`);
-  assert.equal(messageFor({ type: 'foundryIdle', wait: null }, sim).news.text, 'FOUNDRY · YOU CARRY ALL YOU CAN');
+  assert.equal(messageFor({ type: 'foundryIdle', why: 'full' }, sim).news.text, 'FOUNDRY · YOU CARRY ALL YOU CAN');
+  assert.equal(messageFor({ type: 'foundryIdle', why: 'spent', wait: 9 }, sim).news.text, 'FOUNDRY · NOTHING MORE THIS SECTOR');
 });
 
 /** A Bloom pilot's home sector beside the Hive-ark with `own` of its upgrades and `brood` creatures, the waves held off while `calm`. */
@@ -112,9 +120,10 @@ test('Veil: near the ark a missile in the air and one just fired lose you for go
   const sim = atHome();
   putAt(sim, 300);
   assert.ok(hullGap(sim.home.cap, sim.player.flight.position) <= VEIL_REACH);
-  const one = fire(sim, sim.player), two = fire(sim, sim.player);
+  const one = fire(sim, sim.player, 'enemy', { vel: new Vector3(95, 0, 0) }), two = fire(sim, sim.player);
   const events = run(sim, DT, () => controls(sim)).filter((e) => e.type === 'veiled');
   assert.deepEqual([one.target, two.target], [null, null]);
+  assert.deepEqual(one.vel.toArray(), [95, 0, 0], 'it never turned');
   assert.deepEqual(events.map((e) => e.first), [true, false], 'told once');
   assert.equal(messageFor(events[0], sim).news.text, 'NEAR OUR ARK · THEIR MISSILES LOSE YOU');
   assert.equal(messageFor(events[1], sim), null);
@@ -133,10 +142,12 @@ test('Veil: your brood too; a mine, your own missiles and a ship without it are 
   const sim = atHome(['veil'], { brood: 1 }), mate = sim.wing.find((w) => w.brood);
   putAt(sim, 4000);
   putAt(sim, 300, mate);
+  mate.flight.velocity.set(0, 0, 0);
   const at = fire(sim, mate), mine = fire(sim, mate, 'enemy', { kind: 'mine', arm: 9, blast: 1, fuse: 1 }), yours = fire(sim, mate, 'player');
-  run(sim, DT, () => controls(sim));
+  const [lost] = run(sim, DT, () => controls(sim)).filter((e) => e.type === 'veiled');
   assert.equal(at.target, null);
-  assert.equal(mine.kind, 'mine');
+  assert.equal(lost.first, false, 'you are far off: that you are hidden is said when you are');
+  assert.equal(mine.target, mate, 'a mine hunts on');
   assert.equal(yours.target, mate, 'only the enemy loses its lock');
   const bare = atHome([]);
   putAt(bare, 300);
@@ -161,6 +172,23 @@ function through(own, { seed = 3, hurt = () => {} } = {}) {
   return { sim, events, came };
 }
 
+test('Veil: an elite near the ark does not even begin to lock on you', () => {
+  for (const [own, off, locks] of [[['veil'], 300, false], [['veil'], 4000, true], [[], 300, true]]) {
+    const sim = atHome(own);
+    putAt(sim, off);
+    const p = sim.player.flight, back = new Vector3(0, 0, 1).applyQuaternion(p.quaternion);
+    const e = sim.spawnEnemy('strafer', p.position.clone().addScaledVector(back, 250), p.quaternion.clone());
+    sim.armKit(e, { primary: null, secondaries: ['seeker'], level: 1 });
+    let warned = 0;
+    for (let i = 0; i < 4 / DT; i++) {
+      putAt(sim, off);
+      sim.step(DT, controls(sim));
+      warned += count(sim.drainEvents(), 'lockWarn');
+    }
+    assert.equal(warned > 0, locks, `${own} ${off}`);
+  }
+});
+
 test('Old codes: once a sector, unhurt, in the last wave, the groups still to come are held back; every wave, its count and the clear as without', () => {
   const plain = through([]), held = through(['oldcodes']);
   const [order, ...more] = held.events.filter((e) => e.type === 'falseOrder');
@@ -175,15 +203,29 @@ test('Old codes: once a sector, unhurt, in the last wave, the groups still to co
   assert.equal(messageFor(order, held.sim).news.text, `OLD CODES · A FALSE ORDER HOLDS THEIR NEXT GROUP FOR ${CODES_LATE} S`);
 });
 
-test('Old codes: hurt under half, at the next group due, whichever wave; never on the last group, nor with the ark gone, falling or still jumping in', () => {
+test('Old codes: which group they hold: hurt, any but a wave\'s first; else the last long wave\'s second half; the sector\'s last never', () => {
+  const sim = atHome();
+  /** The delay when `left` of a wave's `size` groups are still to come and `later` waves of so many follow, your hull at `hull`. */
+  const delay = (left, size, later, hull = 1) => {
+    sim.player.dmg.hull = hull * sim.player.dmg.hullMax;
+    return createOwn(sim, { oldcodes: true }, 1, { emit: () => {} }).falseOrder(left, size, later.map((n) => Array(n).fill({}))) > 0;
+  };
+  /** The first of a wave's groups held, counted from 1, or null. */
+  const held = (size, later, hull) => { for (let k = 1; k <= size; k++) if (delay(size - k + 1, size, later, hull)) return k; return null; };
+  assert.deepEqual([3, 4, 5, 6].map((n) => held(n, [])), [2, 3, 3, 4], 'half of it out, the rest held');
+  assert.equal(held(5, [4]), null, 'a longer wave to come');
+  assert.deepEqual([held(4, [2]), held(4, [1]), held(2, []), held(1, [])], [3, 3, null, null], 'the last wave of three or more');
+  assert.deepEqual([held(4, [4], 0.4), held(2, [4], 0.4), held(1, [4], 0.4)], [2, 2, null], "hurt: the next due, but a wave's first");
+  assert.deepEqual([held(2, [], 0.4), held(3, [], 0.4)], [null, 2], 'never the last of the sector');
+  assert.equal(held(4, [4], 0.5), null, 'half is not under half');
+});
+
+test('Old codes: hurt as you arrive, the first of them come as ever; and nothing with the ark gone, falling or still jumping in', () => {
   const low = (sim) => { sim.player.dmg.hull = 0.4 * sim.player.dmg.hullMax; };
-  const hurt = through(['oldcodes'], { hurt: low }), whole = through(['oldcodes']);
-  const wave = ({ events }) => events.filter((e) => e.type === 'waveStart' && e.at <= events.find((o) => o.type === 'falseOrder').at).at(-1).index;
-  assert.equal(wave(hurt), 0);
+  const hurt = through(['oldcodes'], { hurt: low }), plain = through([]), order = hurt.events.find((e) => e.type === 'falseOrder');
   assert.equal(count(hurt.events, 'falseOrder'), 1);
-  assert.equal(wave(whole), hurt.events.find((e) => e.type === 'waveStart').total - 1);
-  const last = whole.events.find((e) => e.type === 'falseOrder');
-  assert.ok(whole.came.filter((t) => t > last.at).length > 0, 'it holds something back');
+  assert.equal(hurt.came[0], plain.came[0]);
+  assert.ok(order.at > hurt.came[0] && order.at < hurt.events.find((e) => e.type === 'waveClear').at, 'in the first wave');
   for (const [why, gone] of [
     ['away', (sim) => { sim.home.cap.closed = true; }], ['falling', (sim) => { sim.home.cap.alive = false; }], ['jumping in', (sim) => { sim.home.cap.arrival = 1; }],
   ]) {

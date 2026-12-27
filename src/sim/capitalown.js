@@ -25,14 +25,18 @@ const PULL_OUT = 20;
 
 /** Foundry has the next item ready this long after the last (s): a second landing sooner gets none. */
 export const FOUNDRY_EVERY = 90;
+/** …and it makes no more than this many in a sector: waiting beside it pays for nothing after that. */
+export const FOUNDRY_MOST = 3;
 
 /** Veil reaches this far off the ark's hull, as Shelter does off the Meridian's. */
 export const VEIL_REACH = 500;
 
 /** Old codes hold the enemy's next group back this long (s): two groups of a wave come 1 to 2 apart (world.js GROUP_GAP). */
 export const CODES_LATE = 20;
-/** They go out as a group is due with your hull under this share… */
+/** They go out with your hull under this share… */
 export const CODES_HULL = 0.5;
+/** …or halfway through the last wave of the sector with this many groups or more. */
+export const CODES_WAVE = 3;
 
 const _mouth = new Vector3(), _at = new Vector3();
 
@@ -62,9 +66,6 @@ export function foundryItem(carry, caps, rng) {
   return fits.length > 0 ? rng.pick(fits) : null;
 }
 
-/** …or, your hull never that low, at the last wave's second half: with this many groups still to come after the one due, of the `last` it has. Never the sector's last group. */
-const lastHalf = (last) => Math.max(1, Math.ceil(last / 2) - 1);
-
 /**
  * What your capital has of `own` (whether each of OWN_UPGRADES: capitalstate.js capitalPerks) in `sim`, `seed`ed. `world`: `{ emit,
  * leap(ship, to), board(cap, bay, speed), deliver(id, from) }`: your ship jumped to a point at once, taken into a bay there,
@@ -72,7 +73,7 @@ const lastHalf = (last) => Math.max(1, Math.ceil(last / 2) - 1);
  */
 export function createOwn(sim, own, seed, { emit, leap, board, deliver }) {
   const foundryRng = createRng(seed).fork('foundry');
-  let due = null, near = false, told = false, made = -Infinity, veiled = false, sent = false;
+  let due = null, near = false, told = false, made = 0, ready = 0, veiled = false, sent = false;
   /** Your capital while it stands here for you, else undefined. */
   const standing = () => (sim.home && takesIn(sim.home.cap, sim.ship.side) ? sim.home.cap : undefined);
   /** Whether `ship` is within `reach` of `cap`'s hull. */
@@ -81,14 +82,16 @@ export function createOwn(sim, own, seed, { emit, leap, board, deliver }) {
     const cap = standing();
     return cap !== undefined && sim.player.alive && within(cap, sim.player, SHELTER_REACH);
   };
+  /** Whether `ship` is you, or one of your wing, where no enemy missile can lock on it. */
+  const veils = (ship) => own.veil && (ship === sim.player || sim.wing.includes(ship)) && standing() !== undefined && within(sim.home.cap, ship, VEIL_REACH);
   /** Missile `o` loses you, or one of your wing, near the ark, and flies on straight. */
   const lose = (o) => {
     const t = o.target;
-    if (o.kind !== 'missile' || o.owner !== 'enemy' || !t || (t !== sim.player && !sim.wing.includes(t)) || !within(sim.home.cap, t, VEIL_REACH)) return;
+    if (o.kind !== 'missile' || o.owner !== 'enemy' || !t || !veils(t)) return;
     o.target = null;
     o.targetId = -1;
-    emit({ type: 'veiled', capital: sim.home.cap.id, pos: o.pos.clone(), first: !veiled });
-    veiled = true;
+    emit({ type: 'veiled', capital: sim.home.cap.id, pos: o.pos.clone(), first: t === sim.player && !veiled });
+    veiled ||= t === sim.player; // a creature's, you far off, is not yours to be told of
   };
   return {
     /** How many times as fast your shield recharges where you are. */
@@ -111,25 +114,33 @@ export function createOwn(sim, own, seed, { emit, leap, board, deliver }) {
     /** You are on the deck: the item Foundry has for you, or why it has none. */
     landed() {
       if (!own.foundry) return;
-      const id = foundryItem(sim.player.consumables, sim.ship.carry, foundryRng), wait = made + FOUNDRY_EVERY - sim.time;
-      if (id === null || wait > 0) {
-        emit({ type: 'foundryIdle', wait: id === null ? null : Math.ceil(wait) });
+      const wait = ready - sim.time;
+      if (made === FOUNDRY_MOST || wait > 0) {
+        emit({ type: 'foundryIdle', why: made === FOUNDRY_MOST ? 'spent' : 'wait', wait: Math.ceil(wait) });
         return;
       }
-      made = sim.time;
+      const id = foundryItem(sim.player.consumables, sim.ship.carry, foundryRng);
+      if (id === null) {
+        emit({ type: 'foundryIdle', why: 'full' });
+        return;
+      }
+      made++;
+      ready = sim.time + FOUNDRY_EVERY;
       deliver(id, 'foundry');
     },
     /** Each step, once the enemy has fired and before its missiles turn: those near the ark have nobody to turn for. */
     veil() {
       if (own.veil && standing()) sim.ordnance.forEachActive(lose);
     },
+    veils,
     /**
-     * A group of a wave is due, `after` more to come in the sector and `last` in its last wave: how much longer it takes (s),
-     * a false order sent, or 0.
+     * A group is due, one of the `left` still to come of its wave's `size`, the waves `later` after it: how much longer it
+     * takes (s), a false order sent, or 0. Never a wave's first group, with nobody out yet, nor the sector's last.
      */
-    falseOrder(after, last) {
-      const { dmg } = sim.player;
-      if (!own.oldcodes || sent || after === 0 || !(dmg.hull < CODES_HULL * dmg.hullMax || after <= lastHalf(last)) || !standing()) return 0;
+    falseOrder(left, size, later) {
+      if (!own.oldcodes || sent || left === size || (left === 1 && !later.some((w) => w.length > 0)) || !standing()) return 0;
+      const { dmg } = sim.player, half = size >= CODES_WAVE && left <= Math.ceil(size / 2) && !later.some((w) => w.length >= CODES_WAVE);
+      if (!half && dmg.hull >= CODES_HULL * dmg.hullMax) return 0;
       sent = true;
       emit({ type: 'falseOrder', capital: sim.home.cap.id, seconds: CODES_LATE });
       return CODES_LATE;

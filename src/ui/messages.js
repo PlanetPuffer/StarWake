@@ -814,7 +814,7 @@ export function messageFor(ev, sim) {
       return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { turn: turn(SMALL, 'plain', 'WARP GATE OPEN', ev.mends ? 'Its light mends your hull' : undefined) };
     case 'pickup': return { kit: pickupNote(ev, sim.ship?.side) };
     case 'supply': return { kit: supplyNote(ev.id, ev.stowed, sim.ship?.side), ...(ev.from === 'foundry' && { news: news('good', `FOUNDRY · A FREE ${itemFor(ev.id, sim.ship?.side).name.toUpperCase()}`) }) };
-    case 'foundryIdle': return { news: news('plain', ev.wait === null ? 'FOUNDRY · YOU CARRY ALL YOU CAN' : `FOUNDRY · THE NEXT ITEM IS READY IN ${ev.wait} S`) };
+    case 'foundryIdle': return { news: news('plain', ev.why === 'full' ? 'FOUNDRY · YOU CARRY ALL YOU CAN' : ev.why === 'spent' ? 'FOUNDRY · NOTHING MORE THIS SECTOR' : `FOUNDRY · THE NEXT ITEM IS READY IN ${ev.wait} S`) };
     case 'distress': return { news: news('bad', distressText(ev), { ends: true }) };
     case 'freighterSafe': return { news: news('good', distressText(ev), { ends: true }) };
     case 'freighterLost': return { news: news('bad', ev.tender ? beaconText(ev) : ev.left === null ? distressText(ev) : escortText(ev), { ends: true }) }; // a convoy's says how many are left

@@ -363,8 +363,9 @@ still being drawn: until it is built the Bastion's row has one, "Only the Bastio
   full and a kind slot free, any other kind, drawn as the game draws every supply drop, on a stream of its own.
 - **Full up, nothing**, and the comms say so. It is not put in your stock, as a drop you have no room for is: that would pay for landing.
   What it did not give is there at the next landing.
-- **The next takes 90 seconds.** Land sooner and the comms say how long is left. Repair and rearm hold off landing over and over by costing
-  half as much again each time; a free thing needs a clock. A battle of six to seven minutes gives four or five at the very most.
+- **The next takes 90 seconds, and there are three a sector.** Land sooner, or after the third, and the comms say so. Repair and rearm hold
+  off landing over and over by costing half as much again each time; a free thing needs a clock, and an end: a free refit can empty what you
+  carry into your stock, so without one, waiting by the ship would pay for ever.
 - It comes before Rearm, which then takes one fewer from your stock. A change of ship aboard sends it to the stock with the rest you carried.
 - In squadron sectors and fleet battles alike. Ship lost, gone or its bays all broken: there is no landing, so no item.
 
@@ -372,18 +373,20 @@ still being drawn: until it is built the Bastion's row has one, "Only the Bastio
 - **Near** is within **500** of the ark's hull, as Shelter's. The ark lies 450 ahead as a home sector opens, so you start inside it.
 - An enemy missile after you there **loses you for good** and flies on straight: one already in the air as you come near, and one just fired,
   before it has turned at all. They still fire, and at where you are: one can hit you if you sit still.
+- An elite that carries lock-on missiles **does not begin to lock** on you there, so it warns of none and fires none; a lock under way is lost.
 - **Your brood too**, each creature by where it is itself.
 - **Missiles only**, whatever fires them, a boss included. Mines that hunt, shells and beams are as ever. Your own missiles, your
   brood's and the ark's are untouched.
 - It needs the ark standing there: none as it falls or jumps out, or while still jumping in. Its maw shut changes nothing.
-- The first in a sector is said in the comms, with the sound of a cloak; each one shows as sparks where the missile lost you.
+- The first that loses **you** in a sector is said in the comms, with the sound of a cloak; each one, a creature's too, shows as sparks where the missile was.
 
 **Old codes, the Hive-ark** *(Ruling)*
 - **Once a sector, by itself.** A group is a wave's: some ships of one kind that come together. As one is due, a false order goes out and
   it comes **20 seconds** later; all the groups of the wave after it wait behind it. Two groups come 1 to 2 seconds apart without.
-- **When**: at the first group due while your hull is **under half**, in any wave. If you are never that low, at the **second half of the last
-  wave**, the sector's biggest: half of it comes, and you have 20 seconds with that half.
-- **Never on the sector's last group.** Only a wave's groups count, a standing relay's extra one with them, and a rival's flight
+- **When**: as a group is due with your hull **under half**, in any wave. If you are never that low, halfway through the **last wave**: half
+  of its groups come, and you have 20 seconds with that half. (A last wave of one or two groups has no halves to speak of: then the last one of three or more.)
+- **Never on a wave's first group**: nobody is out yet, so you would wait at an empty sky, and an ambush would be none. **Never on the
+  sector's last.** Only a wave's groups count, a standing relay's extra one with them, and a rival's flight
   comes late with the group it flies beside; not the boss, nor what comes while the boss is there.
 - **Nothing else moves**: a wave with a group still to come is not cleared, so the waves, their count, the pay and the end are as without, and
   nothing is drawn differently.
