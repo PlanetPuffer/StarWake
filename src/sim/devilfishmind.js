@@ -28,9 +28,9 @@ const TURNS = 120, GIVES = 15;
 const SEEN = 0.45, WAITS = 1;
 /** …but these come at them, from wherever it is. */
 const CLOSE = new Set(['horns', 'lance', 'breach', 'wrap']);
-/** An attack it stands right for is worth more to it than one it must fly to: half as much for each this many seconds of the way. */
+/** An attack it stands right for is worth more to it than one it must fly to: half as much for each this many seconds of the way; far more so as it breaks off a noose. */
 const HASTE = 1.5, QUIT_HASTE = 0.3;
-/** Fresh from a noose it broke off it is going far faster than it does for any other: it turns and slows so hard, until its next sign begins, which waits till it is down to `under` and, for a shape, `far` times as far off as else. */
+/** Fresh from a noose it broke off, for `quits` seconds at most, it is going far faster than it does for any other: it turns and slows so hard, until its next sign begins, which waits till it is down to `under` and, for a shape, `far` times as far off as else. */
 const QUIT_FLIES = Object.freeze({ turn: 3.2, haste: 6, under: 220, far: 1.2 });
 /** How dear each is to it, by its stage. */
 const LIKES = {
@@ -51,7 +51,7 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const ease = (t, a, b) => { const u = clamp01((t - a) / (b - a)); return u * u * (3 - 2 * u); };
 
 /** What its mind keeps of its attacks. */
-export const createAttacks = () => ({ act: null, over: null, noose: null, salvo: null, quit: false, seeks: SEEKERS.first, caught: null, open: 0, rest: FIRST, last: [], used: {}, shown: new Set(), count: 0, next: null, wrapped: false, told: new Set(), sway: null, quick: 1, owes: false, behind: new Map(), rides: new Map(), draws: null, clear: 1 });
+export const createAttacks = () => ({ act: null, over: null, noose: null, salvo: null, quit: 0, seeks: SEEKERS.first, caught: null, open: 0, rest: FIRST, last: [], used: {}, shown: new Set(), count: 0, next: null, wrapped: false, told: new Set(), sway: null, quick: 1, owes: false, behind: new Map(), rides: new Map(), draws: null, clear: 1 });
 
 /** Whether what is left of its body can still do `what`. */
 function whole({ ai: { lost } }, what) {
@@ -402,6 +402,7 @@ function goOn(ship, sim, act, dt, stage, helm) {
     if (noose?.dies !== null) { // they are out of it: on to the next, at once
       circleOn(ai.fly);
       finish(ship, sim, stage, { rest: 0 });
+      ai.rest = 0; // (nor for a wing it lost)
       return;
     }
     noose.swept += act.round;
@@ -444,9 +445,11 @@ export function think(ship, sim, dt, q, stage, seen, helm) {
     if (ai.over.t >= lasts(ai.over) || !whole(ship, ai.over.what)) ai.over = null;
   }
   ai.fly.face = null;
-  if (ai.quit && ai.act && ai.act.mode !== 'set' && ai.act.what !== 'noose') ai.quit = false; // it is on with its next
+  if (ai.quit) { // its noose broken off: no rest
+    if (ai.quit === RAY.noose.quits) ai.rest = 0;
+    ai.quit = ai.act && ai.act.mode !== 'set' && ai.act.what !== 'noose' ? 0 : Math.max(0, ai.quit - dt); // (over as its next sign begins)
+  }
   if (!ai.act) {
-    if (ai.quit) ai.rest = 0; // no rest after a noose they are out of
     wheel(ship, q, dt);
     ai.rest -= dt;
     if (ai.rest <= 0) {

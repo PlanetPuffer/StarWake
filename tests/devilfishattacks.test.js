@@ -9,7 +9,6 @@ import { begin } from '../src/sim/devilfishmind.js';
 import { STUDS } from '../src/gen/warships/devilfishrig.js';
 import { SEEKERS, lampPoint, webOf } from '../src/sim/devilfishattacks.js';
 import { DEEP, RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
-import { flyBoss } from './bossquarrykit.js';
 import { incomingMissiles } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -334,25 +333,34 @@ test('whoever the noose is for out of the ring, it breaks off that moment: its f
   }
 });
 
-test('…and the sign of its next comes soon after: within 3 s, half the time or better, over a fight', () => {
-  const waits = [];
-  for (let seed = 1; seed <= 12; seed++) {
-    let broke = null, was = null;
-    flyBoss({ boss: 'devilfish', number: 10, wing: 0, mates: 0, tier: 'regular', hands: 'good', seed, roster: seed, seconds: 75, level: 5, watch(sim) {
-      const { boss } = sim;
-      if (!boss?.alive) return;
-      [boss.phase, boss.dmg.hull] = [2, 0.55 * boss.dmg.hullMax];
-      const { act, noose } = boss.ai;
-      if (noose && noose !== was && noose.dies !== null) [broke, was] = [sim.time, noose];
-      if (broke !== null && act?.what !== 'noose' && act?.mode === 'tell') {
-        waits.push(sim.time - broke);
-        broke = null;
-      }
-    } });
+test('…and the sign of its next comes soon after, whether it got them or not', () => {
+  const next = (at, seed, { when, hurt = false }) => {
+    const { sim, boss } = ray({ at, stage: 2, seed }), { ai } = boss, { flight } = sim.player, step = () => sim.step(DT, controls(sim, { throttle: 0.6 }));
+    ai.rest = Infinity;
+    step();
+    begin(boss, 'noose', sim.player, 2);
+    for (let t = 0; t < 20 && !(ai.noose && (when === null ? ai.noose.shut > 0.2 : ai.act.t > when)); t += DT) step();
+    if (hurt) ai.noose.struck.add(sim.player.id);
+    flight.position.y += 90;
+    let t = 0;
+    for (; t < 20 && !(ai.act && ai.act.what !== 'noose' && ai.act.mode === 'tell'); t += DT) step();
+    return t;
+  };
+  const middle = (o) => SIDES.flatMap((at) => [5, 6].map((seed) => next(at, seed, o))).sort((a, b) => a - b)[SIDES.length];
+  for (const when of [1.2, null]) {
+    const out = middle({ when }), got = middle({ when, hurt: true });
+    assert.ok(out <= 3 && out <= got + 0.5, `${when === null ? 'as it draws tight' : 'as it is drawn'}: ${out.toFixed(1)} s, and ${got.toFixed(1)} after one it hurt`);
   }
-  waits.sort((a, b) => a - b);
-  assert.ok(waits.length >= 6, `${waits.length} broken off`);
-  assert.ok(waits[waits.length >> 1] <= 3, `the middle one ${waits[waits.length >> 1].toFixed(1)} s`);
+});
+
+test('out of the noose and out of its reach, it does not hunt on at that pace for ever', () => {
+  const { sim, boss } = ray({ at: SIDES[0], stage: 2 }), { ai } = boss;
+  Object.assign(ai, { quit: RAY.noose.quits, rest: 0 });
+  for (let t = 0; t < RAY.noose.quits + 1; t += DT) {
+    sim.player.flight.position.copy(boss.flight.position).add({ x: 0, y: 5000, z: 0 });
+    sim.step(DT, controls(sim));
+  }
+  assert.equal(ai.quit, 0);
 });
 
 test('the noose begins its warning with its face to you, from in range, in view, and flying away as it sets about it', () => {
@@ -433,4 +441,15 @@ test('each wall of the cross is told: its guns die down after one and come up ag
     assert.ok(at((wall - 0.5) * apart) < 0.4, `dark before wall ${wall}: ${at((wall - 0.5) * apart)}`);
     assert.ok(at(wall * apart - 0.05) > 0.85, `lit for wall ${wall}: ${at(wall * apart - 0.05)}`);
   }
+});
+
+test('a squadmate its missiles are for gone as they leave, it lets go no more', () => {
+  const { sim, boss } = ray({ at: SIDES[0], stage: 3 }), { ai } = boss, gone = { alive: false, id: -9, flight: sim.player.flight };
+  ai.rest = Infinity;
+  sim.step(DT, controls(sim));
+  sim.drainEvents();
+  ai.salvo = { who: gone, left: 4, t: 0, side: 1 };
+  for (let t = 0; t < 1; t += DT) sim.step(DT, controls(sim));
+  assert.equal(sim.drainEvents().filter((e) => e.type === 'missile').length, 0);
+  assert.equal(ai.salvo, null);
 });

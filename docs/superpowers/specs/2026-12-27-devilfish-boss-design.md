@@ -196,21 +196,21 @@ circle is draws on us is too easy? Maybe make it fly faster to achieve it, and w
 - **Colours.** Paint alone, no shader of its own. Its fire is green and its warnings plum-pink, so what warns is never taken for what hurts, nor either for an acid cloud's yellow.
 - **The web** (`webOf`, `STUDS`): the figures above. It stands 125 off as it snaps and flies on once it has burned out. While it holds you the web is dim, as you look along it from inside.
 - **The noose** was drawn in 7 s, which any straight flight was out of. It shuts in some 3 s now, and `outOf` ends it. Without boost you leave it as it draws tight; with boost, while it is drawn.
-  Broken off, it takes no rest, turns and slows at once, picks what it stands nearest right for (no drill, the slowest to line up) and begins the sign of that within 2 s, half the time; after any other attack it is 4 s on average.
+  Broken off, it takes no rest, turns and slows at once, picks what it stands nearest right for (no drill, the slowest to line up) and begins the sign of that within 2 s, half the time, whether the ring burned you or not; after any other attack it is 4 s on average. (A drill it had already picked as the ring drew tight it goes on with, the slow one: up to 9 s.)
   (It carried the noose's 600 a second far out past you first, and rested for each wing it had lost: 5 s on average.)
 - **Why the rest was easy.** An aim fixed early and never touched again: whoever turned at the sign was out of it. Now the ripple's second sheet and each wall of the cross are aimed afresh, the drill turns faster, the ripple, whip, cross
   and shears go after you as they fire (slower than you can leave them the right way), and bolts are 10 to 14% faster. **No warning is shorter** and each has its way out by flying, no boost, from every side (`devilfishattacks.test.js`,
   `devilfishways`; the ways out of the ripple's second sheet and the cross's second and third wall are new). In exchange the ripple, whip, horns, lance, breach, noose and shears take less a blow: more of them land. The drill, the cross and the great move take what they did.
-- **Its signs from the seat**, over 40 fresh seeds and stage: the shears 89 to 96% (76 to 86 before), the horns 66 to 72% (55 to 62), drill 83 to 89, noose 88 to 91. It turns the way round that keeps the noose's burning tip before you, holds its horns
+- **Its signs from the seat**, over 40 fresh seeds and stage: the shears 89 to 96% (76 to 86 before), the horns 66 to 72% (55 to 62), drill 83 to 88 (a drill lined up behind who will not look begins all the same; under its 85 on one of the two samples), noose 86 to 91. It turns the way round that keeps the noose's burning tip before you, holds its horns
   nearer in for the shears, and opens them less wide for the snap. The drill is over once it is 280 off, where it used to roll on with its guns dark. `devilfishseen.test.js` flies twice the fights, limits as they were.
 - **How often each lands**, before and now, on 48 fights at each of sectors 5, 8, 10 and 12, against hands that take the way out of what they see coming (`devilfishfight --dodge`):
 
 | | Ripple | Drill | Horns | Lance | Whip | Cross | Breach | Noose | Shears | Wrap | Missiles |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | average, before | 13 | 17 | 18 | 58 | 18 | 12 | 87 | 9 | 12 | 58 | |
-| average, now | 28 | 28 | 17 | 56 | 22 | 20 | 85 | 35 | 16 | 52 | 80 |
+| average, now | 28 | 29 | 17 | 56 | 22 | 20 | 85 | 34 | 16 | 53 | 81 |
 | good, before | 9 | 15 | 4 | 28 | 12 | 11 | 83 | 7 | 0 | 46 | |
-| good, now | 21 | 16 | 5 | 32 | 15 | 16 | 76 | 17 | 0 | 48 | 78 |
+| good, now | 21 | 16 | 5 | 32 | 15 | 16 | 77 | 18 | 0 | 48 | 79 |
 
-- **Of 48 fights at sectors 5, 8, 10 and 12**, an average pilot who dodges brings it down before the hull they set out with is gone in 45, 41, 30 and 20 (44, 42, 35, 27 before), a good one in 48, 48, 48 and 47 (48 each); one who never dodges in 39, 17, 14 and 7 (38, 34, 24, 15). (Its shears came at these hands 19 times in all: their figure says little.) The older
-  figure, falls with the hull made good all the while, hardly moves with harm: bare average hands 48, 48, 44, 39 (48, 47, 46, 41 before). A full fight with an arc still ends within its 62 s (56): it stands off no farther than that allows.
+- **Of 48 fights at sectors 5, 8, 10 and 12**, an average pilot who dodges brings it down before the hull they set out with is gone in 43, 41, 29 and 19 (44, 42, 35, 27 before), a good one in 48, 48, 48 and 47 (48 each); one who never dodges in 39, 17, 14 and 5 (38, 34, 24, 15). (Its shears came at these hands 19 times in all: their figure says little.) The older
+  figure, falls with the hull made good all the while, hardly moves with harm: bare average hands 48, 48, 44, 38 (48, 47, 46, 41 before). A full fight with an arc still ends within its 62 s (56): it stands off no farther than that allows.
