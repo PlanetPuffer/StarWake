@@ -62,3 +62,21 @@ test('the fleet battle\'s Bombard: the same', () => {
     });
   }
 });
+
+test('with nobody it can see, it goes on after where you were, and stops to fire once it sees you', () => {
+  const sim = openSpace(squadronSim({ wing: 0, seed: 3 })), c = sim.callCruiser('bombard', new Vector3(0, 0, -1)), was = new Vector3();
+  sim.invincible = true;
+  let still = 0, most = 0;
+  for (let i = 0; i < 60 / DT; i++) {
+    if (i > 8 / DT) sim.player.stormed = true;
+    was.copy(c.flight.position);
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    still = c.arrival > 0 || c.flight.position.distanceTo(was) > 0.5 * DT ? 0 : still + DT;
+    most = Math.max(most, still);
+  }
+  assert.ok(most < GREAT_GUN.charge + 1, `it stood for ${most.toFixed(0)} s`);
+  sim.player.stormed = false;
+  watch(sim, c);
+});
+

@@ -90,7 +90,7 @@ export function makeCruiser(world, plan, { side, palette, arrival, ...more }) {
     flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() },
     parts: [], vital: [],
     lamps: [], look: 0, burnt: 0,           // the Vigil's
-    wait: GREAT_GUN.every, whole: 0, shots: 0, spoilt: 0, volley: null, aim: new Quaternion(), // the Bombard's: seconds to its shot, its breech's hull as it opened
+    wait: GREAT_GUN.every, unmarked: false, whole: 0, shots: 0, spoilt: 0, volley: null, aim: new Quaternion(), // the Bombard's: seconds to its shot, its breech's hull as it opened
     dying: null, apart: false,              // seconds since it was broken, and whether it has come apart
     ...more,
   };
@@ -118,7 +118,7 @@ export const breechOf = (c) => c.parts.find((p) => p.role === PART_ROLES.breech)
 /** Seconds from one shot of `c`'s to the next: more for each ram broken. */
 export const waitOf = (c, every = GREAT_GUN.every) => every + GREAT_GUN.ram * c.parts.reduce((n, p) => n + (p.role === PART_ROLES.ram && !p.alive), 0);
 /** The share of its pace Bombard `c` may make, its next shot near: none from the moment its breech opens. */
-export const braking = (c) => (breechOf(c).alive ? Math.min(1, Math.max(0, (c.wait - GREAT_GUN.charge) / GREAT_GUN.brake)) : 1);
+export const braking = (c) => (breechOf(c).alive && !c.unmarked ? Math.min(1, Math.max(0, (c.wait - GREAT_GUN.charge) / GREAT_GUN.brake)) : 1);
 /** Whether `breech` of `c`'s, open, has lost enough hull that the shot is spoiled. */
 export const isSpoiled = (c, breech) => c.whole - breech.dmg.hull >= GREAT_GUN.spoil * breech.dmg.hullMax;
 

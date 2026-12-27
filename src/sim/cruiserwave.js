@@ -206,7 +206,10 @@ export function createWaveCruiser(world) {
       c.wait -= dt;
       if (!c.volley && c.wait <= GREAT_GUN.charge + 1e-9) {
         const mark = markFor(c, sim, 'siege', { seen: world.sees(c), may: anywhere, squad: true });
-        if (mark) {
+        if (mark && c.unmarked) { // found again: it stops to fire, as for any shot
+          c.unmarked = false;
+          c.wait = GREAT_GUN.charge + GREAT_GUN.brake;
+        } else if (mark) {
           holdMark(c, 'siege', sim.time);
           c.wait = GREAT_GUN.charge;
           c.whole = breech.dmg.hull;
@@ -215,7 +218,10 @@ export function createWaveCruiser(world) {
           c.hit = new Set();
           emit({ type: 'cruiserCharge', id: c.id, side: c.side, leads: true, first: !c.seen, ...(mark !== sim.player && { mate: mark.id }), pos: breech.flight.position.clone(), time: c.wait });
           if (mark === sim.player) c.seen = true;
-        } else c.wait = GREAT_GUN.charge;
+        } else {
+          c.wait = GREAT_GUN.charge;
+          c.unmarked = true; // nobody to fire at: it goes on after them
+        }
       }
     }
     const v = c.volley;
