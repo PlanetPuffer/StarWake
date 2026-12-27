@@ -42,7 +42,7 @@ const triangles = (b) => b.geometry.attributes.position.count / 3 + (b.flames ? 
 const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 // The design's triangles for each (its "Cost" table), the dearest builder's, and a twentieth more.
-const MOST = { dart: [2944, 1052], strafer: [3532, 1580], grazer: [4634, 2466], rammer: [2284, 964], sniper: [1734, 930], minelayer: [3956, 2012], frigate: [4852, 2852], gunboat: [5132, 2476], dropship: [7962, 3540], lander: [11528, 4376],
+const MOST = { dart: [2944, 1052], strafer: [3532, 1580], grazer: [4634, 2466], rammer: [2284, 964], sniper: [1734, 930], minelayer: [3956, 2012], frigate: [4852, 2852], gunboat: [5132, 2476], warden: [11552, 5208], dropship: [7962, 3540], lander: [11528, 4376],
   shielder: [2246, 1246], pulsedrone: [3054, 1238], scavenger: [3820, 1684], buzzsaw: [2512, 1088], courier: [4544, 2032], aegis: [2592, 1156], tether: [2316, 1292], reaver: [4146, 2094], tender: [4288, 1956],
   buzzblade: [984, 804], aegisring: [992, 584], tetherarm: [600, 320], scrap: [296, 200] };
 
@@ -240,7 +240,9 @@ test('a jump out of time builds what is there, and leaves the raiders on their w
   sim.spawnEnemy('rammer', new THREE.Vector3(0, 0, -90), undefined, 5, { side: 'compact' });
   let steps = 0;
   for (; steps < 5000 && !read.next(true).done; steps++);
-  assert.ok(actors.meshOf(sim.enemies[0]).userData.version, 'one that is here can be seen');
+  const here = actors.meshOf(sim.enemies[0]).userData;
+  here.lod(new THREE.PerspectiveCamera(), 900); // its first frame, nothing more built
+  assert.ok(here.version, 'one that is here can be seen');
   assert.ok(pending() > 0, 'nothing is left for play');
   for (let i = 0; i < 5000 && pending() > 0; i++) actors.draw(DT, new THREE.PerspectiveCamera(), 900);
   assert.equal(pending(), 0);
