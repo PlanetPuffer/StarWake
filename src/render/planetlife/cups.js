@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createNoise3D } from '../../core/noise.js';
 import { createRng, hashSeed } from '../../core/rng.js';
+import { drawnGround } from './land.js';
 import { living } from './living.js';
 import { createStrewn } from './strewn.js';
 import { cup } from './worldbodies.js';
@@ -25,13 +26,13 @@ export function createCups({ terrain, seed, shared, fill, fought, barsNear }) {
   const material = living(shared, { name: 'cup', fill, uniforms: { uShip, uWent, uAir: { value: new THREE.Vector2(Math.cos(wind), Math.sin(wind)) } }, both: 'varying float vLit;', pars: 'uniform vec3 uShip, uWent; uniform vec2 uAir;', place: PLACE, glow: 'totalEmissiveRadiance += diffuseColor.rgb * vLit * 0.52;' });
   material.side = THREE.FrontSide; // (a petal is lit within and dark without)
   function grow(i, j) {
-    const r = createRng(hashSeed(seed, 'cups', i, j)), cups = [];
+    const r = createRng(hashSeed(seed, 'cups', i, j)), cups = [], ground = drawnGround(terrain);
     let bars = null;
     for (let t = 0; t < CUPS.of; t++) {
       const x = (i + r.next()) * CELL, z = (j + r.next()) * CELL, luck = r.next(), big = r.next();
       if (0.5 + 0.5 * noise(x / 190, 5.1, z / 190) < 1 - CUPS.share * (0.8 + 0.4 * luck) || fought(x, z, CUPS.off)) continue;
-      const y = terrain.heightAt(x, z);
       if (terrain.normalAt(x, z, up).y < CUPS.up) continue;
+      const y = ground.at(x, z);
       bars ??= barsNear((i + 0.5) * CELL, (j + 0.5) * CELL, CELL, CUPS.high[1]);
       if (bars.some((b) => !(b.from > y) && Math.hypot(b.x - x, b.z - z) < b.r + 2) || cups.some((p) => Math.hypot(p.x - x, p.z - z) < APART)) continue;
       cups.push({ x, y, z, size: CUPS.high[0] + (CUPS.high[1] - CUPS.high[0]) * big ** 1.5, turn: luck * 44, how: [luck, 0, 0, 0] });

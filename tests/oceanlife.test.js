@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { createSim } from '../src/sim/world.js';
 import { checkModel } from '../scripts/studio/check.js';
 import { createPlanetLife } from '../src/render/planetlife/index.js';
+import { drawnGround } from '../src/render/planetlife/land.js';
 import { PALMS } from '../src/render/planetlife/palms.js';
 import { HOUSE, boat, house, palm, walk, whale } from '../src/render/planetlife/seabodies.js';
 import { BOATS, VILLAGES, along, sailing } from '../src/render/planetlife/seafolk.js';
@@ -197,7 +198,7 @@ test('palms stand on dry, gentle ground by the sea, clear of targets and rocks, 
       for (let i = 0; i < n; i++) {
         const [px, py, pz, high] = at.slice(i * 4, i * 4 + 4);
         met++;
-        assert.ok(py > PALMS.over[0] - 0.01 && Math.abs(py - terrain.heightAt(px, pz)) < 0.01 && terrain.normalAt(px, pz, up).y > 0.8, `${seed}: a palm in the water or on a steep`);
+        assert.ok(py > PALMS.over[0] - 0.01 && Math.abs(py - drawnGround(terrain).at(px, pz)) < 0.01 && terrain.normalAt(px, pz, up).y > 0.8, `${seed}: a palm in the water or on a steep`);
         assert.ok(high >= PALMS.high[0] && high <= PALMS.high[1]);
         free(sim, px, pz, 0.4, py, py + high, `${seed} a palm`);
         for (const c of sim.clearings) assert.ok(Math.hypot(c.x - px, c.z - pz) > c.r, `${seed}: a palm on what is kept clear`);

@@ -47,7 +47,7 @@ uniform sampler2D uSlow; varying vec3 vOn; varying vec2 vHeat; varying float vRi
 #include <fog_pars_fragment>
 ${HOT}
 void main() { // hottest where you look into it, cooler at its rim; its skin breaks into dark crust as it cools
-  float n = 0.6 * texture2D(uSlow, vOn.xy * 0.13 + vOn.z * 0.09).g + 0.4 * texture2D(uSlow, vOn.zy * 0.31 + 0.4).g, h = vHeat.x - 0.5 * pow(1.0 - clamp(vRim, 0.0, 1.0), 1.6) + 0.5 * (n - 0.5), crust = smoothstep(0.34, 0.2, h);
+  float n = 0.6 * texture2D(uSlow, vOn.xy * 0.13 + vOn.z * 0.09).g + 0.4 * texture2D(uSlow, vOn.zy * 0.31 + 0.4).g, h = vHeat.x - 0.5 * pow(1.0 - clamp(vRim, 0.0, 1.0), 1.6) + 0.5 * (n - 0.5), crust = 1.0 - smoothstep(0.2, 0.34, h);
   gl_FragColor = vec4(mix(hot(clamp(h, 0.0, 1.0)), vec3(0.05, 0.02, 0.015), crust * 0.85), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -99,11 +99,10 @@ export function createFountains({ terrain, seed, shared, fought, barsNear, takes
   const homes = createHomes(terrain, seed, 'fountains', {
     cell: FOUNTAINS.apart, round: 24, tries: 14, fought: (x, z) => fought(x, z, FOUNTAINS.off), likely: (x, z, y, rough) => (y < level - FOUNTAINS.deep ? y + rough * 0.2 : null),
     *settle({ x, z, rng }) {
-      const { room, deep, clear } = FOUNTAINS, cell = FOUNTAINS.apart, bars = barsNear(x, z, room + clear, FOUNTAINS.high[1] + 6);
+      const { room, deep, clear } = FOUNTAINS, bars = barsNear(x, z, room + clear, FOUNTAINS.high[1] + 6);
       yield 17;
-      if ([x, z].some((v) => { const q = ((v % cell) + cell) % cell; return q < room || q > cell - room; })) return null; // (it keeps within its own square)
       if (!afloat(terrain, x, z, { wide: room / 2, deep, bars: [] }) || !afloat(terrain, x, z, { wide: room, deep: 0, bars: [] }) || bars.some((b) => b.to > level && Math.hypot(b.x - x, b.z - z) < b.r + FOUNTAINS.wide[1] + clear)) return null;
-      return { x, z, y: level, high: rng.range(...FOUNTAINS.high), wide: rng.range(...FOUNTAINS.wide), every: rng.range(...FOUNTAINS.every), luck: rng.next(), bars: [{ x, z, r: room }] };
+      return { x, z, y: level, high: rng.range(...FOUNTAINS.high), wide: rng.range(...FOUNTAINS.wide), every: rng.range(...FOUNTAINS.every), luck: rng.next(), bars: [{ x, z, r: room }] }; // (a home is tried at 78 from its square's edge at the nearest: all of it is inside)
     },
   });
   takes(homes);

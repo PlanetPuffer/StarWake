@@ -7,7 +7,7 @@ const plain = () => [0, 0, 0, 0], tinted = () => [1, 0, 0, 0], lit = () => LAMP;
 
 /** A lit cup on a stalk, 1 high. Limb: how it sways; how far out a petal's corner is, 0 to 1; how much light it gives. */
 export function cup() {
-  const b = body(), sway = (y) => Math.max(0, y) ** 2, on = (p) => [sway(p.y), 0, 0, 0], skin = 0x24505c, heart = 0xf6ecff;
+  const b = body(), sway = (y) => Math.max(0, y) ** 2, on = (p) => [sway(p.y), 0, 0, 0], skin = 0x24505c, heart = 0xdccaf4;
   b.tube([[0, -0.1, 0], [0.035, 0.24, 0.02], [0.02, 0.5, -0.015], [0, 0.72, 0]], [0.05, 0.026, 0.02, 0.05], { sides: 5, back: [0x1c3a40, 0x2c6066, 0x38747a, skin], belly: 0x33204a, move: on });
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), out = [0.045, 0.19, 0.31, 0.4], up = [0.71, 0.76, 0.87, 0.97], wide = [0.03, 0.105, 0.12, 0.012];
@@ -15,7 +15,7 @@ export function cup() {
     const petal = (p) => { const far = Math.min(1, Math.hypot(p.x, p.z) / 0.38); return [sway(p.y), far, 1 - 0.35 * far, 0]; };
     for (const [one, two] of [[edge(-1), rib], [rib, edge(1)]]) b.sheet(one, two, { back: 0xd6b8ff, under: 0x4a5a9c, edge: 0xd6b8ff, rim: 0x8070c8, move: petal }); // (the light is by the colour: less of it comes through)
   }
-  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5, c = Math.cos(a) * 0.05, s = Math.sin(a) * 0.05; b.tube([[c * 0.4, 0.72, s * 0.4], [c, 0.84, s], [c * 1.3, 0.92, s * 1.3]], [0.012, 0.014, 0.03], { sides: 4, back: heart, move: (p) => [sway(p.y), 0.35, 1, 0] }); }
+  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5, c = Math.cos(a) * 0.05, s = Math.sin(a) * 0.05; b.tube([[c * 0.4, 0.72, s * 0.4], [c, 0.84, s], [c * 1.3, 0.92, s * 1.3]], [0.012, 0.014, 0.03], { sides: 4, back: heart, move: (p) => [sway(p.y), 0.35, 0.3, 0] }); }
   for (let i = 0; i < 3; i++) { const a = i * 2.094 + 1.6, c = Math.cos(a), s = Math.sin(a), at = (d, y, e) => [c * d - s * e, y, s * d + c * e]; b.sheet([at(0.02, 0.02, -0.05), at(0.17, 0.2, -0.055), at(0.33, 0.13, 0)], [at(0.02, 0.02, 0.05), at(0.17, 0.2, 0.055), at(0.33, 0.13, 0.004)], { back: 0x2f6f5a, under: 0x24324a, rim: 0x24324a, move: plain }); }
   return b.finish();
 }

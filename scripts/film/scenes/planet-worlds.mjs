@@ -92,7 +92,6 @@ export const SCENES = (options) => {
     liner: beside('City: a freight liner', 'liners', { seed, seconds: 6, off: 40, up: 7, from: -135, speed: 34 }),
     airship: beside('An airship', 'airships', { seed, seconds: 5, off: 40, up: 4, from: -125, speed: 30 }),
     banners: seat(over('Banners on the roofs', 'city', through('banners', { up: 14, off: 16, share: 0.9, speed: 50 }), { ...o, seconds: 5 })),
-    
     lavafight: battle('In a fight', 'lava', { seed, by: () => shown('fountains'), wait: 12 }),
     alienfight: battle('In a fight', 'alien', { seed, by: () => thickest('cups'), wait: 12, seconds: 6 }),
   };

@@ -25,7 +25,8 @@ test('cups stand on open, gentle ground, off the targets\' and out of all that i
       assert.ok(all.length <= 320, `${seed}: ${all.length}`);
       seen += all.length;
       for (const [cx, y, cz, high] of all) {
-        assert.ok(high >= CUPS.high[0] && high <= CUPS.high[1] && Math.abs(y - sim.terrain.heightAt(cx, cz)) < 1e-3 && sim.terrain.normalAt(cx, cz, up).y >= CUPS.up);
+        assert.ok(high >= CUPS.high[0] && high <= CUPS.high[1] && sim.terrain.normalAt(cx, cz, up).y >= CUPS.up);
+        assert.ok(Math.abs(y - drawnAt(sim.terrain, cx, cz)) < 1e-3, `${seed}: ${y - drawnAt(sim.terrain, cx, cz)} over the ground as it is drawn`);
         free(sim, cx, cz, 1, y, y + high, `${seed}`);
         for (const p of sim.terrain.pads) assert.ok(Math.hypot(p.x - cx, p.z - cz) > p.radius + CUPS.off);
       }
@@ -111,7 +112,7 @@ test('a round is one smooth closed way, and its craft face along it', () => {
 
 test('liners and airships go through no tower, dome or target\'s ground, nor one another, all the way round', () => {
   let liners = 0, airships = 0;
-  const at = {}, hit = new THREE.Vector3(), far = new THREE.Vector3();
+  const at = {}, by = {}, hit = new THREE.Vector3(), far = new THREE.Vector3();
   for (const { seed, sim, rounds } of cities) {
     for (const r of rounds) {
       const size = r.kind === 'liners' ? LINER : AIRSHIP, say = `${seed} ${r.kind}`, long = lengthOf(r);
@@ -124,6 +125,7 @@ test('liners and airships go through no tower, dome or target\'s ground, nor one
           for (const d of sim.domes) assert.ok(Math.hypot(d.center.x - x, d.center.y - r.y, d.center.z - z) > d.radius, `${say}: in a dome`);
         }
         for (const p of sim.terrain.pads) assert.ok(Math.hypot(p.x - at.x, p.z - at.z) > p.radius + ROUNDS[r.kind].off, `${say}: over a target`);
+        for (const o of rounds) if (o !== r && Math.abs(o.y - r.y) < 22) for (let q = 0; q < lengthOf(o); q += 10) { along(o, q, by); assert.ok(Math.hypot(by.x - at.x, by.z - at.z) > 28, `${say}: into another`); }
         assert.ok(r.y - size.down > sim.terrain.surfaceAt(at.x, at.z) + 20, `${say}: on the ground`);
       }
     }
@@ -145,11 +147,15 @@ test('what flies over a city is all there soon, goes slowly and never comes or g
 test('banners fly on the roofs of what is lived in, over the streets', () => {
   let seen = 0;
   for (const { seed, sim, a } of cities) {
-    const props = createProps(sim.terrain, seed, sim.clearings, sim.rails ?? undefined), all = each(a.drawn('banners').geometry), roofs = new Map();
-    for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) for (const p of props.chunk(i, j)) if (p.big) roofs.set(`${p.x.toFixed(1)},${p.z.toFixed(1)},${(p.y + p.height).toFixed(1)}`, p);
+    const props = createProps(sim.terrain, seed, sim.clearings, sim.rails ?? undefined), all = each(a.drawn('banners').geometry), roofs = [];
+    for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) roofs.push(...props.chunk(i, j).filter((p) => p.big));
     assert.ok(all.length <= 90);
     seen += all.length;
-    for (const [x, y, z, size] of all) { const p = roofs.get(`${x.toFixed(1)},${z.toFixed(1)},${y.toFixed(1)}`); assert.ok(p && p.height >= BANNERS.over[0] && p.height <= BANNERS.over[1] && /tower|slab/.test(p.kind) && size <= BANNERS.size[1], `${seed}: ${x},${y},${z}`); }
+    for (const [x, y, z, size] of all) {
+      const p = roofs.find((o) => { const r = o.tiers?.at(-1)[0], q = Math.hypot(o.x - x, o.z - z); return r ? q < r && Math.abs(o.y + o.height - r + Math.sqrt(r * r - q * q) - y) < 0.01 : q < 0.01 && Math.abs(o.y + o.height - y) < 0.01; }); // (a round tower's roof is a cap)
+      assert.ok(p && p.height >= BANNERS.over[0] && p.height <= BANNERS.over[1] && /tower|slab/.test(p.kind) && size <= BANNERS.size[1], `${seed}: ${x},${y},${z}`);
+      if (p.tiers) assert.ok(Math.hypot(p.x - x, p.z - z) > 3, `${seed}: through the board in the middle of its roof`);
+    }
   }
   assert.ok(seen / 5 > 8, `${seen / 5} at once`);
 });

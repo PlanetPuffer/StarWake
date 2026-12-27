@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createNoise3D } from '../../core/noise.js';
 import { createRng, hashSeed } from '../../core/rng.js';
+import { drawnGround } from './land.js';
 import { living } from './living.js';
 import { palm } from './seabodies.js';
 import { createStrewn } from './strewn.js';
@@ -20,10 +21,10 @@ export function createPalms({ terrain, seed, shared, fill, barsNear }) {
   const { wind, liquid } = terrain.plan, noise = createNoise3D(createRng(seed).fork('palms')), up = new THREE.Vector3(), uShip = { value: new THREE.Vector3() };
   const material = living(shared, { name: 'palm', fill, uniforms: { uShip, uAir: { value: new THREE.Vector2(Math.cos(wind), Math.sin(wind)) } }, pars: 'uniform vec3 uShip; uniform vec2 uAir;', place: PLACE });
   function grow(i, j) {
-    const r = createRng(hashSeed(seed, 'palms', i, j)), palms = [];
+    const r = createRng(hashSeed(seed, 'palms', i, j)), palms = [], ground = drawnGround(terrain);
     let bars = null;
     for (let t = 0; t < PALMS.of; t++) {
-      const x = (i + r.next()) * CELL, z = (j + r.next()) * CELL, luck = r.next(), big = r.next(), y = terrain.heightAt(x, z), over = y - liquid.level;
+      const x = (i + r.next()) * CELL, z = (j + r.next()) * CELL, luck = r.next(), big = r.next(), y = ground.at(x, z), over = y - liquid.level;
       if (over < PALMS.over[0] || over > PALMS.over[1] || 0.5 + 0.5 * noise(x / 170, 3.3, z / 170) < 1 - PALMS.share * (0.7 + 0.6 * luck) || terrain.normalAt(x, z, up).y < PALMS.up) continue;
       bars ??= barsNear((i + 0.5) * CELL, (j + 0.5) * CELL, CELL, PALMS.high[1]);
       if (bars.some((b) => !(b.from > y) && Math.hypot(b.x - x, b.z - z) < b.r + 1) || palms.some((p) => Math.hypot(p.x - x, p.z - z) < 5)) continue;
