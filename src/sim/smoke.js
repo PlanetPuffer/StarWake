@@ -3,6 +3,7 @@
 // stay. The gun is groundguns.js's, the bomb the world's, the look render/smoke.js's, which walks into this same shape.
 import { Vector3 } from 'three';
 import { gustStrength, inStorm } from './hazards.js';
+import { hypot3 } from './hypot.js';
 
 /** A bomb flies this fast (units a second), though never for under `least` seconds nor over `most`, over the straight line by `lob` at the middle; it bursts with `damage` within `blast`. */
 export const SMOKE_BOMB = Object.freeze({ speed: 75, least: 2, most: 5, lob: 26, damage: 12, blast: 30 });
@@ -107,7 +108,7 @@ export function smokeDepth(c, x, y, z) {
   const far = px * w.x + py * w.y + pz * w.z, long = 1 + LONG * c.tear, down = Math.min(1, Math.max(0, (far / r + 1) / (2 * long)));
   const along = (far + r) / long - r, thin = 1 + (THIN[0] + (THIN[1] - THIN[0]) * down - 1) * c.tear, open = r * openOf(c);
   const qx = w.x * along + (px - w.x * far) / thin, qy = w.y * along + (py - w.y * far) / thin, qz = w.z * along + (pz - w.z * far) / thin;
-  return 1 - Math.hypot(qx, qy * SMOKE.flat, qz) / open;
+  return 1 - hypot3(qx, qy * SMOKE.flat, qz) / open;
 }
 const f = (v) => v.toFixed(4);
 /** The same in GLSL, uWay the wind's way, uTear and uOpen as above. Scalars only: the test runs it. */

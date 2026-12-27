@@ -3213,13 +3213,15 @@ function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = n
   e.spin.copy(f.spin);
   Object.assign(e, { throttle: f.throttle, boost: f.boost, boosting: f.boosting, boostLatch: f.boostLatch, refillTimer: f.refillTimer, knock: f.knock, knockMax: f.knockMax });
   let low = Infinity;
+  _escC.throttle = throttle;
   for (let t = ESCAPE_STEP; t <= wait + ESCAPE_TIME + 1e-9; t += ESCAPE_STEP) {
-    const steer = t <= wait + 1e-9 ? hold : steerTo(e, dir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank);
-    _escC.pitch = steer.pitch;
-    _escC.yaw = steer.yaw;
-    _escC.roll = steer.roll;
-    _escC.throttle = throttle;
-    _escC.boost = steer === hold && hold.boost;
+    const held = t <= wait + 1e-9;
+    if (held) {
+      _escC.pitch = hold.pitch;
+      _escC.yaw = hold.yaw;
+      _escC.roll = hold.roll;
+    } else steerTo(e, dir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank, _escC);
+    _escC.boost = held && hold.boost;
     fly(e, _escC, params, ESCAPE_STEP);
     const gap = e.position.y - terrain.surfaceAt(e.position.x, e.position.z) - ship.radius;
     if (gap < low) low = gap;
