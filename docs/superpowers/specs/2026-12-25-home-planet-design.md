@@ -1458,7 +1458,7 @@ what guns on the wall are measured beside. That one lone field gun made it worse
 - **A field gun's hit does a quarter more** (`fire` 14, 11 before) and a flak gun's at the ground too (`FLAK_GROUND.damage` 6.3, 5 before): three field guns gave a pilot one and a half fights of 24 at 12. At 17 a flak gun was
   worth a seventh of one against a tank; it is held to a fifth at least.
 - **What the base does by itself keeps pace with the sector:** `BASE_FIRE` is 0.0192 times what the sector makes of the attackers' hulls (0.033 at 8, 0.038 at 12: 0.029 to 0.037 at each were flown; it was 0.045 at every one), so that everything
-  built but its ships wins about half at 8 and at 12 alike. On what you have hit it is 0.345 (`SPOTTED_FIRE`, 0.45 before): with the ships up his own share of the force had gone under 40%.
+  built but its ships wins about half at 8 and at 12 alike. On what you have hit it is 0.345 (`SPOTTED_FIRE`, 0.45 before; 0.3 with the store, below): with the ships up his own share of the force had gone under 40%.
 
 An average pilot behind a whole wall at I with the free two guns (the beam tower's `fire` then 4), 48 fights each, seeds 501 to 548, fights won of 24:
 
@@ -1543,8 +1543,8 @@ The owner on the film of PR 9, 27 December: "For the ships we by at the strip vi
 - **How strong the base is with both in** (the owner's 18 to 20 of 24): everything built, nobody firing, **20.0 of 24 at sector 8 and 19.0 at 12** (96 fights each, seeds 1101 to 1196); before a rig at s2 found its way to s1,
   19.3 and 20.3 (seeds 1001 to 1096). As many fights differ by some 0.9 by chance. An average pilot over it wins all, and does 47% of the force himself at 8 and 44% at 12 (48 fights each, seeds 1101 to 1148; his floor 40 over both).
   No gun's or ship's number was changed for it.
-  *Open:* `tests/basebandsfull.test.js` asks that floor of 24 fights at each sector now, not 10, the limit and the seeds as they were, and still reads 0.39 (seeds 101 to 124: 38% at 8, 39% at 12); 192 others read 0.45
-  (seeds 1001 to 1048 and 1101 to 1148). His share is a little over the floor, 0.44 over all 240, and one fight is anything from 0.05 to 0.75.
+  With both in, his own share of the force over everything built read 39.75% over 192 fights (seeds 101 to 196 at 8 and at 12; the 20 and 48 fights asked before read 39 too), under his floor of 40. So `SPOTTED_FIRE`, the
+  base's fire on what you have hit, went from 0.345 to 0.3: 47% at 8 and 39% at 12, 43% over both, all won. (0.25: 49 and 43%; 0.2: 55 and 49%.) It is nothing to a base alone, where nobody hits anything. The test asks all 192 now.
 
 
 ### Day and night
