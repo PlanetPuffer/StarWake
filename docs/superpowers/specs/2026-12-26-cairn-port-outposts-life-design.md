@@ -353,3 +353,9 @@ Where it differs from the drawing, and why:
 
 What made room for it: the shadows' picture is 4,096 by 2,340 (it was 5,376 by 3,072) and drawn again when the sun has gone 0.00022 rad, every
 second or third frame, where it was every frame.
+
+Measured on High, 1728 by 1000 at 2x, on a busy Mac, main and this in turn, both ways round: what moves costs 0.08 to 0.16 ms with the sun standing still. As the sun goes,
+the frame is 0.3 to 1 ms under main in `base`, `basecity`, `basestreet` and `basefight`, and level in `basewall`. By night the shadows stand still on main too, and
+`basecity` is level (0.07 either way). `basespace`, whose draws are the same in both, read from 0.4 under to 0.4 over: noise. `gpuframe` leaves the sun still unless told
+`--passes`, so it does not see the saving, and it is a wall clock: two builds of the same draws came out 0.5 apart either way.
+On Low the draws are main's. The shadows never change more than 7 points in 10,000 at once at dawn (main 3), as many over a second. A purchase takes some 25 ms more in all, in steps.

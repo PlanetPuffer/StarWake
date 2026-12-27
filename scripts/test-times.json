@@ -46,7 +46,7 @@
 "tests/baseships.test.js":19.2,
 "tests/basestands.test.js":13.9,
 "tests/basetown.test.js":24.2,
-"tests/baselife.test.js":12,
+"tests/baselife.test.js":14,
 "tests/baseview.test.js":34,
 "tests/bastiondeath.test.js":42.1,
 "tests/bastiondoors.test.js":3.8,
