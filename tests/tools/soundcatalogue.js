@@ -267,6 +267,7 @@ const flying = () => [
   entry('Flying', 'Your engine at full boost', 'While you boost', 4, frames(0, 4, 'setEngine', () => [1, true]), { fade: 0.4 }),
   twice('Flying', 'Boost kicking in', 'You start boosting', 'boost', true),
   twice('Flying', 'Boost cutting out', 'You stop boosting', 'boost', false),
+  entry('Flying', 'The Starwake’s chord', 'All the time you fly the Starwake: one low chord under its engine that opens as you speed up, widest in a boost. For the owner to hear', 9, [...frames(0, 4, 'setChord', (p) => [p, false]), ...frames(4, 3, 'setChord', () => [1, true]), ...frames(7, 2, 'setChord', () => [null, false])]),
   entry('Flying', 'Wind', 'Flying fast in a planet’s air', 4.5, [...frames(0, 3.2, 'setWind', () => [0.8]), ...frames(3.2, 1.2, 'setWind', () => [0])]),
   entry('Flying', 'A comet’s trail', 'Flying in or near a comet’s trail: a low cold rush, louder as you near it. For the owner to hear', 6.5, [...frames(0, 2.5, 'setWind', (p) => [RUSH * p]), ...frames(2.5, 1.5, 'setWind', () => [RUSH]), ...frames(4, 2, 'setWind', (p) => [RUSH * (1 - p)])]),
   twice('Flying', 'A dead ship groaning', 'You come close to the hull of a dead ship: twice at most', 'hullGroan'),

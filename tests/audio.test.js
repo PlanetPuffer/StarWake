@@ -515,7 +515,7 @@ test('a held sound leads to the speaker only while it is heard, its fade heard o
   const heard = () => fake.nodes.filter((n) => n.began !== undefined && n.ends === undefined && leads(n)).length; // the held sources that lead out
   const engine = heard();
   assert.equal(engine, 2, 'the engine alone, of what is always there');
-  for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setFlare', true, false], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null], ['setSnare', 3, 0], ['setTunnel', true, false]]) {
+  for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setFlare', true, false], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null], ['setSnare', 3, 0], ['setTunnel', true, false], ['setChord', 0.5, null]]) {
     audio[name](on);
     assert.ok(heard() > engine, `${name}: not heard`);
     audio[name](off);
