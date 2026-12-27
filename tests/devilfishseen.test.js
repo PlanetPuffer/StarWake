@@ -6,13 +6,16 @@ import { Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
 import { flyBoss } from './bossquarrykit.js';
 import { SIDES, RAY, attacked, ray } from './raykit.js';
-import { seenBy, summed } from './rayseen.js';
+import { READS, seenBy, summed } from './rayseen.js';
 
 /** Those that are a shape in front of you, and stand off for it. */
 const SHAPES = Object.keys(RAY).filter((what) => RAY[what].holds);
 
-/** All its attacks at you in some fights, held in each stage. */
-const flown = [1, 2, 3].flatMap((stage) => ['average', 'good'].flatMap((hands) => [1, 2, 3, 4, 5, 6].flatMap((seed) => {
+/** The share of `attacks` whose sign, and it with it, is on the screen within half a second of its beginning. */
+const begins = (attacks) => attacks.filter((a) => a.tell.slice(0, 10).some((s) => s.body >= READS.body && s.sign >= READS.sign)).length / attacks.length;
+
+/** All its attacks at you in some fights, held in each stage (more of them in the last, where its shears come but now and then). */
+const flown = [1, 2, 3].flatMap((stage) => ['average', 'good'].flatMap((hands) => [1, 2, 3, 4, 5, 6, ...(stage === 3 ? [7, 8, 9, 10, 11, 12] : [])].flatMap((seed) => {
   const eye = seenBy();
   flyBoss({ boss: 'devilfish', number: 10, wing: 0, mates: 0, tier: 'regular', hands, seed, roster: seed, seconds: 75, level: 5, watch(sim) {
     const b = sim.boss;
@@ -22,13 +25,15 @@ const flown = [1, 2, 3].flatMap((stage) => ['average', 'good'].flatMap((hands) =
   return eye.done();
 })));
 
-// [of its signs, of its fire]: the least share that reads. Its body is upon you as the horns, the breach and the great move land, and the
-// noose is a ring round you: what of those is seen as they come is their sign. Of the drill few come, and some while these hands are after another ship.
-const LEAST = { ripple: [0.85, 0.75], drill: [0.85, 0.5], horns: [0.6, 0], lance: [0.6, 0.75], whip: [0.85, 0.75], cross: [0.85, 0.75], breach: [0.85, 0], noose: [0.5, 0], shears: [0.85, 0.75], wrap: [0.8, 0] };
+// [of its signs, of its fire]: the least share that reads. The signs of its shapes and of its drill are to be read, all of them; its horns
+// swing wide and are upon you by the end of their sign, and its lance begins as you sit at its tail. Its body is on you as the horns, the
+// breach and the great move land, the noose is a ring round you, and the drill flies on over you as it fires; a pilot who flies at its shears is soon too near to see both.
+const LEAST = { ripple: [0.85, 0.75], drill: [0.85, 0.5], horns: [0.6, 0], lance: [0.6, 0.75], whip: [0.85, 0.75], cross: [0.85, 0.75], breach: [0.85, 0], noose: [0.85, 0], shears: [0.85, 0.55], wrap: [0.85, 0] };
 for (const [what, [sign, fire]] of Object.entries(LEAST)) test(`the ${what} reads from the seat`, () => {
   const mine = flown.filter((a) => a.what === what), { tell, does } = summed(mine);
   assert.ok(mine.length >= 4, `${mine.length} of them came`);
   assert.ok(tell.reads >= sign, `${(100 * tell.reads).toFixed(0)}% of its signs read (at least ${100 * sign}), ${tell.off.toFixed(0)} off`);
+  assert.ok(begins(mine) >= 0.8, `${(100 * begins(mine)).toFixed(0)}% of them are seen as they begin (at least 80)`);
   assert.ok(does.reads >= fire, `${(100 * does.reads).toFixed(0)}% of its fire (at least ${100 * fire}), ${does.off.toFixed(0)} off`);
 });
 

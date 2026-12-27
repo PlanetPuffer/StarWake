@@ -385,7 +385,8 @@ export function think(ship, sim, dt, q, stage, seen, helm) {
   ai.clear = sim.plan?.fog ? MURK : 1;
   ai.open = Math.max(0, ai.open - dt);
   if (stage > 1 && !ai.wrapped) ai.owes = ai.wrapped = true; // its great move opens its second stage
-  const tail = whole(ship, 'lance') && (!ai.act || ai.act.mode === 'set') && !ai.last.includes('lance') ? atItsTail(ship, sim, dt) : null;
+  // (whoever it just breached through is under its tail, not after it, and looks elsewhere)
+  const tail = whole(ship, 'lance') && (!ai.act || ai.act.mode === 'set') && !ai.last.includes('lance') && ai.last[0] !== 'breach' ? atItsTail(ship, sim, dt) : null;
   if (tail) {
     if (ai.act) putOff(ship);
     warn(ship, sim, begin(ship, 'lance', tail, stage));
