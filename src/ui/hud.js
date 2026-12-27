@@ -771,7 +771,7 @@ export function descentMark(sim) {
 }
 
 /** The top-left status line: the sector's number and its place (its seed is the pause screen's). */
-export const runLabel = (sim) => `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
+export const runLabel = (sim) => (sim.sector === null ? placeLabel(sim) : `SECTOR ${sim.sector} · ${placeLabel(sim)}`); // no sector: a place only looked at
 
 /** An attack on your base's goal line: what of it is left. */
 function attackLeft(fight) {
@@ -835,7 +835,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';
       if (sim.baseFight) return attackLeft(sim.baseFight);
-      const alt = `ALT ${Math.round(y - sim.terrain.surfaceAt(x, z))}`;
+      const alt = `ALT ${Math.round(y - (sim.terrain.cloud ?? sim.terrain.surfaceAt(x, z)))}`;
       if (sim.stage === 'surface' && sim.endsOnSurface) {
         if (sim.terrain.ceiling - y < CEILING_WARN) return 'CEILING · IT TURNS YOU BACK';
       } else if (sim.stage === 'surface') {
