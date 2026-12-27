@@ -13,7 +13,7 @@ const DEG = Math.PI / 180;
 const HORN_MUZZLE = Object.freeze([2.42, 0.04, -16.6]);
 /**
  * Each attack: `stage` it comes from, `tell` seconds of warning, `does` seconds of the attack itself, `fix` seconds into the warning
- * where its mark was headed is taken, `straight`: …as if they flew straight on; `up` whether you leave it over or under; `near`, `far` how far off it is begun, `face` how
+ * where its mark was headed is taken, `straight`: …as if they flew straight on, `level`: …or on round as they turn, but no more steeply up or down; `up` whether you leave it over or under; `near`, `far` how far off it is begun, `face` how
  * nearly ahead of it its mark must be (radians); `least`: …once it has tried for a while; `room`: how much farther out it goes, to come about in; `holds`: it is a shape, for which it slips by its mark, its face to them, about so far off; `trails`: it flies on for its next this long before its last shots are out; `body`: it is its own body that hits you; and what it does.
  */
 export const RAY = Object.freeze({

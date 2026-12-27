@@ -82,7 +82,7 @@ Any order, or none: they guard nothing, and its hull can be hurt by any gun from
 Its hull is 1,780 and its knee 0.015 (the Leviathan's 1,480 and 0.0232), a part tears off 4%: the Leviathan's bands hold for it, and none is loosened.
 
 **A horn was 120, the hull 1,650 and the shears the last stage's** (changed 27 December). Standing off with its face to you, it holds its horns out to every
-shot: both were gone by 72% of its hull, and the shears never came in 192 fights. From its second stage, and with horns of 240, they come in about four fights in ten that reach it.
+shot: both were gone by 72% of its hull, and the shears never came in 192 fights. From its second stage, and with horns of 240, they come in one fight in three that reaches it, or better.
 The hull is 1,780 because, on its new way of flying, a rail brought it down in 26.3 s at sector 4 (at least 28).
 
 **How it dies.** Its body folds in on itself, its horns apart, and it comes to pieces at its joints.
@@ -154,7 +154,7 @@ showed me that I approved?"; "update the mechanic so it flies further out and do
 - **The cause.** They were all there, but it began them at 190 to 270, came straight at you, and was overhead or upon you by the time it fired. In the
   approved film it stood 450 to 600 off with its face to you and slid across. Now it does: `slipBy` in `devilfishflight.js` lets its nose stand up to 1.25 rad
   off the way it goes, so it can face you, wings level, and still never stop. `holds` in `RAY` marks the attacks it does this for.
-- **It comes round ahead of you** for these and the drill, and waits for you to look, a second at the most, slipping across you all the while: one who will not look is not let off.
+- **It comes round ahead of you** for these and the drill, and waits for you to look, a second at the most, slipping across you all the while (the drill holds its way): one who will not look is not let off.
 - In a nebula's gas, where a ship 480 off is hardly seen, it stands off at 0.72 of that.
 - The whip is always over its back now, and its last shots leave it with its tail still up and its face to you, unless the next one's sign has begun (the tail used to drop a second early).
 - Its lit guns have a glow at their mouths (`raylight.js`), read from far off. Its look is not changed.
@@ -163,20 +163,20 @@ showed me that I approved?"; "update the mechanic so it flies further out and do
   Traced, it was three things: it took 2 to 3 s to get out and about (now at 285 and about faster), nooses, which hurt nobody who does nothing, took up half of its later stages (now fewer),
   and its great move hardly came again in its last stage (now it does, about twice a minute). And of the average pilot's losses nearly all were one great blow with the shield down:
   so the great blows are lighter (horns 95 to 88, lance 90 to 80, great move 140 to 130). Bolts do what they did; ripple, whip and cross are faster (430, 400, 440).
-- The ripple is laid along the level turn you fly, but never your climb: over or under it is still the way out.
+- The ripple is laid along the level turn you fly, but never your turn upward or down: to pull up or push over is still the way out.
 - **The drill never turns its tail to you.** Before a pilot who flew at it, it backed off, its guns pointing away. It now always comes on, stops firing 280 off, and passes over them.
 - **The great move is fixed 1.8 s before it shuts** (1.5 before): from farther out, one flying fast toward its back had no way out without boost.
 - No lance straight off its breach (whoever it came through is under its tail, not after it), and no breach or great move straight after its noose.
 - The horns warn 1.3 s, not 0.9, as they come from farther. One it holds is carried at its own pace (it used to run away with them at 300).
 - Its harness is as it was, pilots and limits both. (Half way through, its ace had been taught to boost later and to leave a breach by the nearer side, as it lost up to 57 a minute; with the great move, the drill and the pace mended it needs neither.)
-- **All ten in a fight.** One it has not shown you yet is worth three times as much to it as one it has (`UNSEEN`). Of the fights of an average pilot that reach its stage (48 at each
-  of sectors 5, 8, 10 and 12), the ripple, whip, horns, lance, cross and great move come in 95% or more, the breach in 91%, the drill in 88%, the noose in 80%, the shears in 33% (43% on forty other seeds),
+- **All ten in a fight.** One it has not shown you yet (given up on, or shown a wingman, does not count) is worth three times as much to it as one it has (`UNSEEN`). Of the fights of an average pilot that reach its stage (48 at each
+  of sectors 5, 8, 10 and 12), the ripple, whip, horns, lance, cross and great move come in 95% or more, the breach in 93%, the drill in 91%, the noose in 82%, the shears in 39%,
   as they need a horn and half of the fights have lost both by 60% of its hull. (With horns of 300: 60%. Not done: a change to the approved strength is the owner's.)
 - **Its horns point at where you will be.** They were carried along the way it flew, your own pace in it, and passed over or under one who only circled it: a third of them met one who
   did nothing about it, and its first stage took 58 a minute on fresh seeds. Now its face is on that place as they come, and they meet it; over or under is the way out still. They begin 430 to 600 off (370 to 540 before),
   so that their sign is seen for longer. It waits for you to have it within 26 degrees of your nose, not 34.
 - **Going for the horns first pays.** Average hands on 48 seeds at sectors 8 and 12: 43 and 34 falls aiming at the horns while it has one, 36 and 25 aiming at its hull alone (`devilfishfight --aims`). What a part tears off stays 4%.
-- Figures, main's and now: average pilot's falls of 48 at sectors 5, 8, 10 and 12: 48, 48, 46, 41 and 48, 46, 46, 40; with a scatter gun 48, 48, 46, 41 and 48, 46, 46, 39; hull lost a minute by one who does
+- Figures, main's and now: average pilot's falls of 48 at sectors 5, 8, 10 and 12: 48, 48, 46, 41 and 48, 47, 46, 41; with a scatter gun 48, 48, 46, 41 and 48, 46, 46, 39; hull lost a minute by one who does
   not dodge, on 80 fresh seeds: 124, 185 and 179 by stage (at least 60 each, 150 their mean); the ace, on the harness's seeds: 0, 4 and 4 (at most 10).
 - `node tests/tools/devilfishseen.mjs` measures what is seen, and `tests/devilfishseen.test.js` holds it: 85% or more of the signs of the ripple, drill, whip, cross, breach, noose, shears and great move read from the seat.
 - Still by nature: the horns, the breach and the great move fill the view as they land, and the noose is a ring round you. Over 20 seeds a stage and pilot, the signs of

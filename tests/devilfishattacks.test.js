@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
+import { begin } from '../src/sim/devilfishmind.js';
 import { RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
 import { messageFor } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
@@ -45,7 +46,7 @@ test('the ripple: beside where you are one gun stays dark, and its lane is clear
   }
 });
 
-test('the ripple is laid along the level turn you fly, never along your climb: over it stays the way out', () => {
+test('the ripple is laid along the level turn you fly, never more steeply up as you pull up: over it stays the way out', () => {
   const kit = ray({ at: SIDES[0] }), { player } = kit.sim, turned = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.5);
   let laid = null;
   // Round to one side and up, all the while.
@@ -54,15 +55,24 @@ test('the ripple is laid along the level turn you fly, never along your climb: o
   assert.equal(laid.y, 0);
 });
 
-test('the drill comes on till it is all but upon you, and then holds its fire: so near, its lanes leave no way between them', () => {
-  const kit = ray({ at: new Vector3(0, 0, -700) }), off = new Map();
-  const { events } = attacked(kit, 'drill', { throttle: 1, hands: (boss) => ({ aimDir: boss.flight.position.clone().sub(kit.sim.player.flight.position).normalize(), boost: true }), watch({ sim, boss, act, t }) {
-    if (act.mode === 'do') off.set(t, boss.flight.position.distanceTo(sim.player.flight.position));
-  } });
-  const fired = events.filter((e) => e.what === 'gun' && e.of === 'drill').map((e) => off.get(e.t)), near = [...off.values()].filter((d) => d < RAY.drill.passes);
-  assert.ok(fired.length >= 2, `${fired.length} bursts from farther off`);
-  assert.ok(near.length > 0.3 / DT, `one who flies at it is within ${RAY.drill.passes} for ${near.length} steps`);
-  assert.ok(Math.min(...fired) >= RAY.drill.passes - 5, `it fired ${Math.min(...fired).toFixed(0)} off`);
+test('the drill, before one who flies right at it, never turns its tail to them; and so near that its lanes leave no way between them it holds its fire', () => {
+  for (const at of [new Vector3(0, 0, -700), new Vector3(500, 40, -500), new Vector3(-500, -40, 500)]) {
+    const kit = ray({ at }), { player, projectiles } = kit.sim, to = new Vector3();
+    let near = 0, fired = 0, late = 0, faced = 1, most = 0;
+    attacked(kit, 'drill', { throttle: 1, hands: (boss) => ({ aimDir: boss.flight.position.clone().sub(player.flight.position).normalize(), boost: true }), watch({ boss, act }) {
+      if (act.mode !== 'do' || boss.ai.act !== act) return;
+      const off = to.copy(player.flight.position).sub(boss.flight.position).length();
+      let newest = 0; // the life left of the last bolt fired
+      projectiles.forEachActive((b) => { if (b.kind === 'quill') newest = Math.max(newest, b.life); });
+      most = Math.max(most, newest);
+      if (off >= RAY.drill.passes) faced = Math.min(faced, forwardOf(boss.flight.quaternion, new Vector3()).dot(to) / off);
+      if (off < RAY.drill.passes - 10) near++;
+      if (newest > most - 1.5 * DT) { if (off < RAY.drill.passes - 10) late++; else fired++; }
+    } });
+    assert.ok(faced > 0.4, `its nose ${faced.toFixed(2)} toward them at the least`);
+    assert.ok(fired > 5 && near > 5, `it fired in ${fired} steps from farther off, and was nearer for ${near}`);
+    assert.equal(late, 0, `it fired in ${late} of those`);
+  }
 });
 
 test('its horns are turned on where you will be as they shut, not aside along its own way: they meet one who holds a turn round it', () => {
@@ -74,6 +84,20 @@ test('its horns are turned on where you will be as they shut, not aside along it
     } });
     assert.ok(aside !== null && aside < 0.05, `seed ${seed}: ${aside?.toFixed(3)} rad off`);
   }
+});
+
+test('an attack it gave up on it has not shown you', () => {
+  const { sim, boss } = ray({ at: new Vector3(0, 0, -1400), stage: 3 }), { ai } = boss;
+  ai.rest = Infinity;
+  sim.step(DT, controls(sim));
+  begin(boss, 'noose', sim.player, 3);
+  ai.last = ['whip', 'shears', 'cross', 'ripple']; // nor does it do a short one meanwhile
+  ai.act.t = 9; // out of patience
+  sim.step(DT, controls(sim));
+  assert.ok(ai.act?.what !== 'noose' && 'noose' in ai.used && !ai.shown.has('noose'));
+  const kit = ray({ at: SIDES[0] });
+  attacked(kit, 'whip');
+  assert.ok(kit.boss.ai.shown.has('whip'));
 });
 
 test('what it has not shown you yet in a fight comes sooner: every one of them, held in its last stage, in its first thirteen', () => {

@@ -48,7 +48,7 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const ease = (t, a, b) => { const u = clamp01((t - a) / (b - a)); return u * u * (3 - 2 * u); };
 
 /** What its mind keeps of its attacks. */
-export const createAttacks = () => ({ act: null, over: null, noose: null, caught: null, open: 0, rest: FIRST, last: [], used: {}, count: 0, next: null, wrapped: false, told: new Set(), sway: null, quick: 1, owes: false, behind: new Map(), rides: new Map(), draws: null, clear: 1 });
+export const createAttacks = () => ({ act: null, over: null, noose: null, caught: null, open: 0, rest: FIRST, last: [], used: {}, shown: new Set(), count: 0, next: null, wrapped: false, told: new Set(), sway: null, quick: 1, owes: false, behind: new Map(), rides: new Map(), draws: null, clear: 1 });
 
 /** Whether what is left of its body can still do `what`. */
 function whole({ ai: { lost } }, what) {
@@ -84,7 +84,7 @@ function choose(ship, stage, q) {
   let best = null, most = 0;
   for (const what of Object.keys(LIKES)) {
     if (!free(ship, what, stage)) continue;
-    const unused = what in ai.used ? Math.min(1, (ai.count - ai.used[what]) / 5) : UNSEEN, near = AFAR.has(what) ? (far > FAR ? 1.5 : 0.8) : far > 760 ? 0.35 : 1;
+    const unused = (ai.shown.has(what) ? 1 : UNSEEN) * Math.min(1, (ai.count - (ai.used[what] ?? -4)) / 5), near = AFAR.has(what) ? (far > FAR ? 1.5 : 0.8) : far > 760 ? 0.35 : 1;
     const score = (LIKES[what][stage - 1] * unused * near * (0.55 + 0.9 * ai.draws.next())) / (1 + soon(ship, what, q) / HASTE);
     if (score > most) [best, most] = [what, score];
   }
@@ -126,6 +126,7 @@ function warn(ship, sim, act) {
   shift(act, 'tell');
   ship.ai.did.push({ what: act.what, who: act.who, ...(act.what === 'ripple' && { more: { dark: gunsOf(ship, act.side) < 7 ? -1 : act.dark[0] } }) });
   if (act.what === 'wrap') ship.ai.owes = false;
+  if (act.who === sim.player) ship.ai.shown.add(act.what);
   const spec = RAY[act.what];
   if (act.what === 'lance' || act.what === 'horns') pointsAt(sim, ship, act.what, act.who, sim.time + spec.tell + spec.does);
   else holdMark(ship, act.what, sim.time);
@@ -315,7 +316,9 @@ function letGo(ship, act, q, turn, helm) {
 
 /** One of its short ones begun on its way to a great one, which it goes on with after: whether it was. */
 function fill(ship, sim, stage, q) {
-  const { ai } = ship, what = FILLS.filter((w) => free(ship, w, stage) && soon(ship, w, q) === 0).sort((a, b) => (ai.used[a] ?? -9) - (ai.used[b] ?? -9))[0]; // the one longest not used
+  const { ai } = ship;
+  let what = null; // the one longest not used
+  for (const w of FILLS) if (free(ship, w, stage) && soon(ship, w, q) === 0 && (what === null || (ai.used[w] ?? -9) < (ai.used[what] ?? -9))) what = w;
   if (!what) return false;
   putOff(ship);
   begin(ship, what, ai.act.who, stage);

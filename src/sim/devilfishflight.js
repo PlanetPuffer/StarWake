@@ -55,7 +55,9 @@ export function flyRay(ship, dt) {
   if (speed > 1) _h.copy(f.velocity).divideScalar(speed); else forwardOf(f.quaternion, _h);
   _was.copy(_h);
   const now = speed + clamp(fly.pace - speed, -ACCEL * fly.haste * dt, ACCEL * fly.haste * dt);
-  const right = _right.set(1, 0, 0).applyQuaternion(f.quaternion), toward = fly.way.dot(right);
+  const right = _right.set(1, 0, 0).applyQuaternion(f.quaternion);
+  right.addScaledVector(_h, -right.dot(_h)).normalize(); // of the way it goes: its nose may stand well off that
+  const toward = fly.way.dot(right);
   const most = TURN * fly.turn * ((toward > 0 ? lost.wingR : lost.wingL) ? LOST_WING : 1);
   turnToward(_h, fly.way, Math.min(1, _h.angleTo(fly.way) * TURN_EASE) * most * dt);
   // It leans into its turn, as far as its turn is hard, unless it holds itself some other way.

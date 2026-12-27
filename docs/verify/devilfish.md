@@ -17,5 +17,5 @@ In flight, **Tab+-** brings one in (not on a planet); its stages come at 60 and 
 - [ ] It swings out and faces you for the ripple, whip, cross, noose and shears: is the whole ship and the whole pattern on your screen, and does it still feel like a hunter, not a gun platform?
 - [ ] In a nebula it stands nearer for them: do you see it well enough there?
 - [ ] With a scatter gun: does it come back in soon enough?
-- [ ] Over a whole fight, do you meet its shears (a beam from each horn, closing on you)? They need a horn: they come in about four fights in ten that reach its second stage.
+- [ ] Over a whole fight, do you meet its shears (a beam from each horn, closing on you)? They need a horn: they come in about one fight in three.
 - [ ] Shooting its horns off takes longer now. Does it still feel worth it?
