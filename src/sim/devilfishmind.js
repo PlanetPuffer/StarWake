@@ -531,9 +531,12 @@ function lamps(ship, act) {
       }
       break;
     case 'drill': for (const s of [1, -1]) for (let i = gunsOf(ship, s) - (gunsOf(ship, s) < 7 ? 1 : spec.guns); i < 7; i++) port(s, i, k); break;
-    case 'cross':
-      for (const s of [1, -1]) for (let i = 0; i < 7; i++) port(s, i, doing ? 0.45 + 0.55 * Math.max(0, 1 - ((t % spec.apart) / 0.4)) : k);
+    case 'cross': { // dying after each wall, and up again as it is aimed for the next
+      const since = t % spec.apart, more = t < spec.apart * (spec.walls - 1);
+      const by = doing ? 0.3 + 0.7 * Math.max(0, 1 - since / 0.4, more ? (since - spec.again[0]) / (spec.apart - spec.again[0]) : 0) : k;
+      for (const s of [1, -1]) for (let i = 0; i < 7; i++) port(s, i, by);
       break;
+    }
     case 'horns': case 'shears': case 'breach': lit.edgeR = lit.edgeL = doing && act.what === 'horns' && t > spec.burns && !caught ? Math.max(0, 1 - 10 * (t - spec.burns)) : k; break;
     case 'lance': case 'whip': lit.eye = k; break;
     case 'noose': lit[burner(ship) > 0 ? 'burnR' : 'burnL'] = k; break;

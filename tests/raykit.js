@@ -6,7 +6,9 @@ import { RAY } from '../src/sim/devilfishattacks.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const FULL = 85; // your speed at full throttle
-const UP = new Vector3(0, 1, 0), DEEP = 1e6;
+const UP = new Vector3(0, 1, 0);
+/** The hull you have here: enough that nothing it does ends the test. */
+export const DEEP = 1e6;
 /** A Devilfish in open space, at `at` from you, its `stage` as asked, and you without a shield and never dying. */
 export function ray({ seed = 5, at = new Vector3(0, 0, -500), stage = 1, options = {} } = {}) {
   const sim = arena({}, {}, seed, options);

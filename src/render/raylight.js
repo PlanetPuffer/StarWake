@@ -122,13 +122,13 @@ export function createRayLight(scene) {
       const joined = web && i < web.lit, k = tells ? ease(act.t, (0.6 * RAY.horns.tell * i) / n, (0.6 * RAY.horns.tell * i) / n + 0.25) : web.k;
       for (let s = 1; s >= -1; s -= 2) {
         if (s > 0 ? boss.ai.lost.hornR : boss.ai.lost.hornL) continue;
-        glow(lampPoint(it, s, i, _from), 9 + 5 * k, FIRE, 1.2 * k);
-        glow(_from, 4, HOT, 1.4 * k);
+        glow(lampPoint(it, s, i, _from), joined ? 7 : 9 + 5 * k, FIRE, (joined ? 0.5 : 1.2) * k);
+        glow(_from, 4, HOT, (joined ? 0.8 : 1.4) * k);
       }
       if (!joined || k < 0.02) continue;
-      strand(lampPoint(it, 1, i, _from), lampPoint(it, -1, i, _to), 3, k);
+      strand(lampPoint(it, 1, i, _from), lampPoint(it, -1, i, _to), 1.8, 0.6 * k);
       if (i + 1 >= web.lit) continue;
-      _tone.copy(FIRE).multiplyScalar(1.1 * k);
+      _tone.copy(FIRE).multiplyScalar(0.8 * k);
       lines.add(_from, lampPoint(it, -1, i + 1, _a), _tone, 0.7, 30);
       lines.add(_to, lampPoint(it, 1, i + 1, _a), _tone, 0.7, 30);
     }

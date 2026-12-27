@@ -8,9 +8,10 @@ import { flyRay } from '../src/sim/devilfishflight.js';
 import { begin } from '../src/sim/devilfishmind.js';
 import { STUDS } from '../src/gen/warships/devilfishrig.js';
 import { SEEKERS, lampPoint, webOf } from '../src/sim/devilfishattacks.js';
-import { RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
+import { DEEP, RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
 import { incomingMissiles } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 import { DT, controls } from './simkit.js';
 
 const stageOf = (what) => (what === 'wrap' ? 3 : RAY[what].stage);
@@ -357,4 +358,41 @@ test('its missiles: two to four from its wings now and then, by its stage, never
   const { serial } = one;
   for (let k = 0; k < 8; k++) sim.step(DT, controls(sim));
   assert.ok(!one.active || one.serial !== serial, 'shot down');
+});
+
+test('its missiles are drawn off by flares and by a decoy, as any other: fewer of them reach you', () => {
+  const lost = (help) => {
+    const { sim, boss } = ray({ at: SIDES[0], stage: 3, options: { loadout: mergeLoadout({ moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] }) } }), { ai } = boss, { dmg, flight } = sim.player;
+    Object.assign(ai, { seeks: 0, rest: Infinity });
+    let thrown = false;
+    for (let t = 0; t < 14; t += DT) {
+      let near = Infinity;
+      sim.ordnance.forEachActive((o) => { if (o.kind === 'missile') near = Math.min(near, o.pos.distanceTo(flight.position)); });
+      const now = !thrown && near < 200;
+      if (now) [thrown, sim.player.consumables, sim.player.pick] = [true, [{ id: 'decoy', count: 1 }], 0];
+      sim.step(DT, controls(sim, { throttle: 0.6, modules: [now && help === 'flares', false], useConsumable: now && help === 'decoy' }));
+      if (ai.seeks > 5) ai.seeks = Infinity; // one salvo
+    }
+    assert.ok(thrown, 'they came');
+    return DEEP - dmg.hull;
+  };
+  const bare = lost(null);
+  assert.ok(bare >= 2 * SEEKERS.damage, `${bare} hull lost, flying on`);
+  for (const help of ['flares', 'decoy']) assert.ok(lost(help) < bare, `${help}: ${lost(help)} lost, of ${bare}`);
+});
+
+test('each wall of the cross is told: its guns die down after one and come up again before the next, and not after the last', () => {
+  const { sim, boss } = ray({ at: SIDES[0], stage: 2 }), { ai } = boss, { apart, walls } = RAY.cross, lit = [];
+  ai.rest = Infinity;
+  sim.step(DT, controls(sim));
+  begin(boss, 'cross', sim.player, 2);
+  for (let t = 0; t < 20 && !(lit.length && ai.act?.what !== 'cross'); t += DT) {
+    sim.step(DT, controls(sim));
+    if (ai.act?.what === 'cross' && ai.act.mode === 'do') lit.push([ai.act.t, Math.max(...ai.lit.ports)]);
+  }
+  const at = (t) => lit.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a))[1];
+  for (let wall = 0; wall < walls; wall++) {
+    assert.ok(at(wall * apart + 0.5) < 0.4, `dark after wall ${wall}: ${at(wall * apart + 0.5)}`);
+    if (wall < walls - 1) assert.ok(at((wall + 1) * apart - 0.05) > 0.85, `lit before wall ${wall + 1}: ${at((wall + 1) * apart - 0.05)}`);
+  }
 });
