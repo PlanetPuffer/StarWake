@@ -1,19 +1,15 @@
 // The people of the dry land: here and there on the rocky, icy and desert planets a few houses round a hall with smoke over it, and a mill whose sails go round.
 // Never armed, never lit red. Each stands on level, open ground by a survey of its own (land.js): none on a slope, in a river's bed, by a stream, a rock or a target.
 import * as THREE from 'three';
-import { COTTAGE, MILL, cottage, mill } from './landbodies.js';
+import { COTTAGE, MILL, cottage, landMaterial, mill } from './landbodies.js';
 import { createHomes, createSlots, surveyLand } from './land.js';
-import { LAMPS, crowd, lamplight, living } from './living.js';
+import { crowd, lamplight } from './living.js';
 import { createPuffs } from './puffs.js';
 
 /** The side of the squares with one village each at most, and how many of those are tried; how many near you; its houses, least and most; how much the ground may differ under one; how far from a target's ground; how far it reaches at most. */
 export const HAMLETS = Object.freeze({ apart: 1900, share: 0.7, near: 2, houses: [4, 7], fall: 2.6, off: 170, reach: 70 });
 const SEEN = { reach: 1150, fade: 200 }, HALL = 1.3, KEEP = 10, NEEDS = 60, DRY = 4; // how much bigger the hall is; how far a house's middle is from where nothing may stand; the open ground a village must have, in points of the land; how far over a river
 const ROOFS = { rocky: [0x5c7084, 0x6c8296, 0x4c6072], ice: [0xa9bccd, 0xbccbd8, 0x93a9bd], desert: [0xf4ecdc, 0xe8dcc4, 0xf0e2c8] }, SMOKE = 0xe6e6e8;
-const HOUSE_PLACE = /* glsl */ `mat3 turn = standing(); vLamp = limb.w; vec3 local = position * (limb.z > 0.5 ? aWay.w : 1.0); local.z += limb.y * sin(uLifeTime * 3.0 - limb.y * 6.0);
-  vec3 objectNormal = turn * normal; vec3 transformed = aAt.xyz + turn * local * aAt.w; if (limb.x > 0.5) vColor.rgb *= aHow.xyz;`;
-const MILL_PLACE = /* glsl */ `mat3 turn = standing(); vLamp = limb.w; vec3 local = position, way = normal; if (limb.z > 0.5) { float a = uLifeTime * 0.55 + aHow.w, c = cos(a), s = sin(a); mat2 spun = mat2(c, s, -s, c); local.xy = spun * (local.xy - vec2(0.0, ${MILL.hub.toFixed(1)})) + vec2(0.0, ${MILL.hub.toFixed(1)}); way.xy = spun * way.xy; }
-  vec3 objectNormal = turn * way; vec3 transformed = aAt.xyz + turn * local * aAt.w; if (limb.x > 0.5) vColor.rgb *= aHow.xyz;`;
 
 /** The village round `land.mid` by `rng`: `{ x, z, r, houses: [{ x, y, z, dir, size, roof }], mill }`, the hall first, or null. `reach`: how far one house goes round its middle; `things`: what stands there, [{ x, z, r }]. */
 export function layHamlet(land, reach, rng, wind, things) {
@@ -40,12 +36,12 @@ export function layHamlet(land, reach, rng, wind, things) {
 export function createLandFolk({ terrain, seed, shared, sun, fill, cut, fought, barsNear, thingsNear, takenNear, takes, settled }) {
   const { biome, wind } = terrain.plan, { reach } = COTTAGE[biome], { near, houses: [, most] } = HAMLETS, roofs = ROOFS[biome].map((c) => new THREE.Color(c)), half = 90;
   const uLamps = { value: 0.5 }, group = new THREE.Group(), puffs = createPuffs(shared, near, { colour: SMOKE, rise: 3.2, life: 5, size: [1, 6.5] });
-  const kinds = [[cottage(biome), HOUSE_PLACE, near * most, 'house'], [mill(biome), MILL_PLACE, near, 'mill']].map(([geometry, place, count, name]) => {
-    const material = living(shared, { name: `land ${name}`, fill, uniforms: { uLamps }, place, ...LAMPS }), mesh = new THREE.Mesh(geometry, material);
+  const material = landMaterial(shared, fill, uLamps), kinds = [[cottage(biome), near * most, 'house'], [mill(biome), near, 'mill']].map(([geometry, count, name]) => {
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
     mesh.frustumCulled = false;
     group.add(mesh);
-    return { geometry, material, told: crowd(geometry, count) };
+    return { geometry, told: crowd(geometry, count) };
   }), [houses, mills] = kinds.map((k) => k.told);
   group.name = 'people of the land';
   group.add(puffs.mesh);
@@ -85,6 +81,6 @@ export function createLandFolk({ terrain, seed, shared, sun, fill, cut, fought, 
       shown.forEach((hamlet, i) => { if (hamlet && slots.size[i] !== built[i]) build(hamlet, i, (built[i] = slots.size[i])); });
       puffs.show();
     },
-    dispose() { for (const { geometry, material } of kinds) { geometry.dispose(); material.dispose(); } puffs.dispose(); },
+    dispose() { for (const { geometry } of kinds) geometry.dispose(); material.dispose(); puffs.dispose(); },
   };
 }

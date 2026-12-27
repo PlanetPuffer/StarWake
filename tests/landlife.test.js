@@ -123,8 +123,10 @@ test('what takes up ground keeps within its home\'s own square: so whoever keeps
 test('no geyser and no beast on a road, and no stream through a rock', () => {
   const [{ geysers: [g], seed }] = found.ice, near = (x, at) => Math.abs(x - at) < 25;
   for (const o of places(alive(landed('ice', seed), { cut: (x, z, y) => (near(x, g.x) ? y - 3 : y) }), ['geysers']).geysers) assert.ok(!near(o.x, g.x));
-  const sand = landed('desert', SEEDS[0]), lanes = (x) => ((x % 200) + 200) % 200 < 30, a = alive(sand, { cut: (x, z, y) => (lanes(x) ? y - 3 : y) }), { part } = a.drawn('sand beast').userData;
-  a.fly(0, sand.terrain.mean + 90, 0, 0, 0, 200, 1 / 20, () => { const b = part.beast; if (b) for (let d = -TRACK.half; d <= TRACK.half; d += 6) assert.ok(!lanes(b.x + Math.cos(b.dir) * d), 'the beast on a road'); });
+  const sand = landed('desert', SEEDS[0]), lanes = (x) => ((x % 200) + 200) % 420 < 30, a = alive(sand, { cut: (x, z, y) => (lanes(x) ? y - 3 : y) }), { part } = a.drawn('sand beast').userData;
+  let roads = 0;
+  for (let lap = 0; lap < 20; lap++) a.fly(Math.cos(lap) * (200 + lap * 60), sand.terrain.mean + 90, Math.sin(lap) * (200 + lap * 60), -Math.sin(lap) * 70, Math.cos(lap) * 70, 10, 1 / 20, () => { const b = part.beast; if (b) roads++; if (b) for (let d = -TRACK.half; d <= TRACK.half; d += 6) assert.ok(!lanes(b.x + Math.cos(b.dir) * d), 'the beast on a road'); });
+  assert.ok(roads > 0, 'it came between them');
   const [{ falls: [f], seed: rocky }] = found.rocky, sim = landed('rocky', rocky), rock = f.run.points[Math.floor(f.run.points.length / 2)], real = sim.obstacleGrid.queryBox.bind(sim.obstacleGrid);
   sim.obstacleGrid.queryBox = (lo, hi, out) => { real(lo, hi, out); if (rock.x > lo.x - 9 && rock.x < hi.x + 9 && rock.z > lo.z - 9 && rock.z < hi.z + 9) out.push({ pos: new THREE.Vector3(rock.x, rock.y, rock.z), radius: 9 }); return out; };
   for (const { run } of places(alive(sim), ['falls']).falls) assert.ok(run.points.every((p) => Math.hypot(p.x - rock.x, p.z - rock.z) > 9), 'through a rock');
@@ -210,15 +212,15 @@ test('the beast in the sand: buried where it comes and goes, its whole length in
 });
 
 test('none of it comes up by a flying foe or a tornado', () => {
-  const sim = landed('desert', SEEDS[0]), a = alive(sim), { part } = a.drawn('sand beast').userData, watch = () => { let came = 0, last = null; a.fly(0, sim.terrain.mean + 90, 0, 0, 0, 150, 1 / 20, () => { if (part.beast && part.beast !== last) { came++; last = part.beast; } }); return came; };
+  const sim = landed('desert', SEEDS[0]), a = alive(sim), { part } = a.drawn('sand beast').userData, watch = () => { let came = 0, last = null; for (let lap = 0; lap < 20; lap++) { const t = lap * 0.9; a.fly(Math.cos(t) * (200 + lap * 60), sim.terrain.mean + 90, Math.sin(t) * (200 + lap * 60), -Math.sin(t) * 70, Math.cos(t) * 70, 10, 1 / 20, () => { if (part.beast && part.beast !== last) { came++; last = part.beast; } }); } return came; };
   assert.ok(watch() > 0);
-  const spare = sim.enemies.slice(), foe = (k) => ({ alive: true, grounded: false, hidden: false, flight: { position: new THREE.Vector3(((k % 9) - 4) * 250, 200, (Math.floor(k / 9) - 4) * 250) } });
-  sim.enemies.splice(0, 999, ...Array.from({ length: 81 }, (_, k) => foe(k)));
+  const spare = sim.enemies.slice(), foe = (k) => ({ alive: true, grounded: false, hidden: false, flight: { position: new THREE.Vector3(((k % 13) - 6) * 280, 200, (Math.floor(k / 13) - 6) * 280) } });
+  sim.enemies.splice(0, 999, ...Array.from({ length: 169 }, (_, k) => foe(k)));
   a.fly(0, 5000, 0, 0, 0, 14, 1 / 20);
   assert.equal(watch(), 0, 'by a foe');
   sim.enemies.splice(0, 999, ...spare);
   const spouts = sim.hazards.spouts.slice();
-  sim.hazards.spouts.splice(0, 99, ...Array.from({ length: 49 }, (_, k) => ({ x: ((k % 7) - 3) * 300, z: (Math.floor(k / 7) - 3) * 300 })));
+  sim.hazards.spouts.splice(0, 99, ...Array.from({ length: 169 }, (_, k) => ({ x: ((k % 13) - 6) * 300, z: (Math.floor(k / 13) - 6) * 300 })));
   a.fly(0, 5000, 0, 0, 0, 14, 1 / 20);
   assert.equal(watch(), 0, 'by a tornado');
   sim.hazards.spouts.splice(0, 99, ...spouts);
