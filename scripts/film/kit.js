@@ -48,7 +48,7 @@ export function planet(biome, { n = 9, ...changes } = {}) {
 export function walker(biome, { id = 'siege', ...changes } = {}) {
   planet(biome, changes);
   for (let i = 0; i < 4 && sim.walker?.id !== id; i++) {
-    for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'KeyW'], ['keyup', 'KeyW'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+    for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
     sw.advance(1 / 60);
     taken();
   }

@@ -94,7 +94,7 @@ const STORM = (kind, at, to) => SURFACE('desert', 0, `{
 }`);
 /** Page code: a siege gun in its fight on a desert, `knees` of its knees out, your ship `far` from its middle looking at it. */
 const SIEGE = (knees, far) => SURFACE('desert', 0, `{
-  for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'KeyW'], ['keyup', 'KeyW'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+  for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
   sw.advance(0.05);
   const w = sw.sim.walker, V = sw.sim.player.flight.position.constructor;
   if (w?.id !== 'siege') throw new Error('no siege gun');
