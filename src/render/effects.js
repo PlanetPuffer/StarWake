@@ -152,6 +152,8 @@ const DAMAGE_SMOKE = {
 const HOT = FIRE.slice(0, 2);
 const EMBERS = FIRE.slice(1);
 const SMOKES = [SMOKE];
+const WHITE_WATER = new THREE.Color(0.47, 0.54, 0.6); // white water
+const STEAMS = Array.from({ length: 8 }, (_, i) => WHITE_WATER.clone().multiplyScalar(0.5 + 0.09 * i)); // …and steam, from its shaded foot to its top
 const SHARDS = [SHARD];
 const DUSTS = [DUST], BLOWN = new THREE.Color(0.62, 0.56, 0.46), _puff = new THREE.Vector3();
 const arcColors = [null]; // arcSpark's and bounceSpark's: a burst picks from a list
@@ -207,10 +209,12 @@ attribute float aAlpha;
 attribute vec3 aColor;
 varying float vAlpha;
 varying vec3 vColor;
-uniform float uScale;
+varying vec4 vOver;
+uniform float uScale, uSea;
 void main() {
   vAlpha = aAlpha;
   vColor = aColor;
+  vOver = vec4(vec2(viewMatrix[1][0], viewMatrix[1][1]) * aSize * OVERSIZE, (modelMatrix * vec4(position, 1.0)).y - uSea, aSize * 0.4 + 0.1);
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_PointSize = aSize * uScale / max(-mv.z, 0.1);
   gl_Position = projectionMatrix * mv;
@@ -228,16 +232,18 @@ void main() {
   gl_FragColor = vec4(vColor * a * a * vAlpha, 1.0);
 }`;
 
-// Smoke covers what is behind it, so it can be dark: a soft disc of colour, see-through at its edge.
+// Smoke covers what is behind it, so it can be dark: a soft disc of colour, see-through at its edge, and where it comes down to a sea
+// (`uSea`, its level: vOver is how the disc leans, its middle's height over that, and how deep it thins).
 const smokeFragment = /* glsl */ `
 varying float vAlpha;
 varying vec3 vColor;
+varying vec4 vOver;
 void main() {
   vec2 d = gl_PointCoord - 0.5;
   float r = dot(d, d) * 4.0;
   if (r > 1.0) discard;
   float edge = 1.0 - r;
-  gl_FragColor = vec4(vColor, edge * edge * vAlpha * 0.7);
+  gl_FragColor = vec4(vColor, edge * edge * vAlpha * 0.7 * smoothstep(0.0, vOver.w, vOver.z + dot(vec2(d.x, -d.y), vOver.xy)));
 }`;
 
 /**
@@ -267,7 +273,7 @@ function createParticles(scene, max, { smoke, name }) {
   const material = new THREE.ShaderMaterial({
     vertexShader: particleVertex, fragmentShader: smoke ? smokeFragment : lightFragment,
     blending: smoke ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, transparent: true,
-    uniforms: { uScale: { value: 600 } },
+    uniforms: { uScale: { value: 600 }, uSea: { value: -1e6 } }, defines: { OVERSIZE: POINT_OVERSIZE.toFixed(4) },
   });
   const points = new THREE.Points(geo, material);
   points.name = name;
@@ -282,6 +288,7 @@ function createParticles(scene, max, { smoke, name }) {
   return {
     points,
     get live() { return live; },
+    set sea(level) { material.uniforms.uSea.value = level; },
     spawn(p, vx, vy, vz, c, s, l, d = 1.5, hot = 0, g = 0, a = 1) {
       const i = free.pop();
       if (i === undefined) return;
@@ -698,6 +705,20 @@ export function createEffects(scene) {
     dustUp(p, x, z, speed, sz, color) {
       smoke.spawn(p, x * speed + off(5), 7 + Math.random() * 16, z * speed + off(5), color, sz * (0.7 + Math.random() * 0.6), 1.1, 1.4, 0, 1.6);
     },
+    /** A puff of white water at `p` on its way (`x`, `y`, `z`), `sz` big, for `l` seconds. */
+    spray(p, x, y, z, sz, l) {
+      smoke.spawn(p, x, y, z, WHITE_WATER, sz, l, 1.6, 0, 1.3);
+    },
+    /** Smoke, steam and spray thin out as they come down to a sea at `level`, and are not cut by it. */
+    seaAt(level) { smoke.sea = level; },
+    /** Steam blown out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share, one billow, thick to its middle. */
+    steamOut(p, reach, seconds, dt) {
+      const v = (reach * 1.35) / seconds;
+      for (let i = Math.floor(380 * dt + Math.random()); i > 0; i--) {
+        const z = Math.random() * 1.1 - 0.1, a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.max(0, 1 - z * z)), out = 0.25 + 0.75 * Math.sqrt(Math.random());
+        smoke.spawn(p, r * Math.cos(a) * v * out, (0.55 * z * out + 0.06) * v, r * Math.sin(a) * v * out, STEAMS[Math.min(7, Math.floor(6 * Math.max(0, z) * out + 2.6 * Math.random()))], 13 + 17 * Math.random(), 0.8 + 0.7 * Math.random(), 1.2, 0, 1.3);
+      }
+      },
     /** A lamp burning at `p`: a flare `sz` big in `color` with a `heart`, gone in `l` seconds. */
     lamp(p, sz, color, heart, l) {
       light.spawn(p, 0, 0, 0, color, sz, l, 0);

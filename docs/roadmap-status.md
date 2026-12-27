@@ -212,7 +212,7 @@ What each spec has on main, and what it still has to build. Spec names are witho
 | `capital-tab` | #391, #410; leaving a losing battle is a loss #413; two paid orders #429, #437; defences and engines #441; rails, flares, drones and tug #480 | your old ship met in battle, the rival's scars, the Hive-ark's page |
 | `capital-look` | the design: both ships decided and drawn (#432, #506, #508) | both ships, losing nothing today's do |
 | `cruisers` | plans and looks #406; in the fleet battle #421 | `NEXT`, map mark, comms, pay and sounds; the Trawler; a rival's boss-less last wave |
-| `planet-fights` | new clouds and signs of war #405; landmarks #415, #426, #434, #439; the city in more detail #440 | the walkers, the surface tool, the grazer, warden and airfield, the diving warship, sky fortress, gas giant and forest |
+| `planet-fights` | new clouds and signs of war #405; landmarks #415, #426, #434, #439; the city in more detail #440 | the walkers, the diving warship #586, the surface tool, the grazer, warden and airfield, sky fortress, gas giant and forest |
 | `ship-looks` | all steps #377, #393, #402, #427 | |
 | `enemy-looks` | #419, #422, #433 | pieces shot off the gunboat and frigate |
 | `bloom-ship` (the Grafter), `switchblade` | #399, #428; #425 | |
