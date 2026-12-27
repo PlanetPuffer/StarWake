@@ -379,13 +379,18 @@ more. The pause screen says `Leave now and the tower falls` as it does for a bat
 
 | Limit | |
 |---|---|
-| Idle pilot in the air, everything built, sectors 8 and 12 | loses the tower or their ship at least 9 times in 10 |
-| Everything built, pilot not firing | destroys at most 55% of the force; Homes I, the free guns and four more, at most 30% |
+| Everything built, its ships too, pilot not firing, sectors 8 and 12 | wins 18 to 20 of 24 *(Owner, 26 December 2026; it was: destroys at most 55% of the force, and the tower falls)*; without the ships about half |
+| Idle pilot in the air, a base usual for the sector, 8 and 12 | loses the tower or their ship at least 9 times in 10 *(it was: with everything built)* |
+| Homes I, the free guns and four more, pilot not firing | destroys at most 30% of the force |
 | The two free guns only, sector 5, average pilot | wins at least 65 in 100 |
 | A base usual for the sector: weak, average, good | 50, 80, 95 in 100 at least |
-| Everything built, average | at most 95 in 100, and at least 40% of the force is the pilot's own |
+| Everything built, average | wins at least 90 in 100 *(it was: at most 95, and at least 40% of the force the pilot's own)* |
 | Each stock ship with each first gun, good pilot, usual base | wins at least 80 in 100 |
 | An average pilot's fight breaks, on average | no more than skipping it breaks, or one thing where that is less: going has its pay on top |
+
+The owner, 26 December 2026, told that the base won 22 of 24 fights with nobody firing and that the limit was 55% of the force: "Just FYI, if all is
+bought, then we need to make it win 18-20 fights without me. There is a reason for the upgrades we are spending so much on, right?" So everything
+built may hold alone; every smaller base still needs its pilot, and only what the pilot or their wing destroys is paid.
 
 *Everything built* has sixteen ships, the Gunnery school, the Beacon and the Medical bay at III (the ships and the bay from stage
 4), and what the base destroys is by guns and ships alike. A limit missed is put right there first: the ships' fire

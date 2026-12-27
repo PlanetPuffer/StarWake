@@ -19,8 +19,8 @@ export const LEVEL_HULL = Object.freeze([1, 1.25, 1.5]);
 export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
 /**
  * What a hit by a gun of your base's does to a dropship or a vehicle of the attack: this much of its damage, the one number for all of them
- * (their armour is made for it), so that the base alone never holds; and this much for SPOTTED_FOR seconds after you hit it: they
- * lay on what you shoot, so the base does its part beside you and little without you (the design's §4 limits: tests/basebands.test.js). A flier takes it whole.
+ * (their armour is made for it), so that only a base with everything built holds alone, about half the time without its ships (the owner's rule: the
+ * design's §4, tests/basebandsweak.test.js); and this much for SPOTTED_FOR seconds after you hit it: they lay on what you shoot. A flier takes it whole.
  */
 export const BASE_FIRE = 0.012;
 export const SPOTTED_FIRE = 0.4;
