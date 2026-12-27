@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
-import { planShip, planVehicle } from '../src/gen/shipplan.js';
+import { DESIGNS_OF_AIRFIELD, planAirfieldFor, planShip, planVehicle } from '../src/gen/shipplan.js';
 import { DEFENCE_PAINTS } from '../src/gen/palettes.js';
 import { createPivots, gunPoint } from '../src/sim/pivots.js';
 import { SLOTS } from '../src/gen/shipkit/kit.js';
@@ -22,6 +22,7 @@ const PLANS = (() => {
       found[groundOf(plan)] ??= plan;
     }
   }
+  for (const side of DESIGNS_OF_AIRFIELD) for (const falls of [false, true]) { const plan = planAirfieldFor(side, falls); found[plan.design] = plan; }
   for (const id of Object.keys(ATTACKERS)) { const [side, kind] = id.split(' '); found[id] = planVehicle(createRng(1), side, kind); }
   return found;
 })();

@@ -4,6 +4,3 @@
   you can fly through, gaps that close where you shoot parts off it, and its great fires to look at. It does not attack yet, and only
   a debug key (Tab+Right) brings it.
 
-### Changed
-
-- Ships seen from close by cost the graphics card less, with the same picture.

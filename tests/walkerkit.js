@@ -30,11 +30,11 @@ export const GROUNDS = Object.freeze({ desert: [1, 2, 3, 4, 6, 7], ice: [1, 2, 3
 /** The two biomes walker `id` is fought on: a gantry never comes on ice. */
 export const biomesOf = (id) => (id === 'gantry' ? ['desert', 'rocky'] : ['desert', 'ice']);
 
-/** A `biome` surface in sector `sector` with walker `walker` on it and nothing else that fights; flown in `ship` with `primary` and `launchers`, its secondaries, at `level`. */
+/** A `biome` surface in sector `sector` with walker `walker` on it and nothing else that fights (nor an airfield, which on rock may take the ground it walks); flown in `ship` with `primary` and `launchers`, its secondaries, at `level`. */
 export function walkerGround({ seed, sector = 8, biome = 'desert', walker = 'siege', level = 3, primary = 'pulse', launchers = ['seeker'], ship = 'wayfarer', side = null, whole = false }) {
   const stats = shipStats({ ship, shipSeed: 0, fleet: { [ship]: { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, 1])), secondarySlots: launchers.length, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
   const sim = createSim({
-    seed, environment: 'belt', surface: { biome, walker }, ship: stats, sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, hull: null, score: 0, slot: 0 },
+    seed, environment: 'belt', surface: { biome, walker, airfield: false }, ship: stats, sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, hull: null, score: 0, slot: 0 },
     loadout: mergeLoadout({ primary: { id: primary, level }, secondarySlots: launchers.length, secondaries: launchers.map((id) => ({ id, level })), shield: { id: 'standard', level }, modules: [] }),
   });
   if (!sim.walker) return null;
@@ -213,7 +213,7 @@ export function heldAt({ out, round, up, down = false, seed = 1, sector = 5, sec
 
 /** A desert at sector `number` with walker `walker` on it, its fliers and ground guns cleared away unless `whole`. */
 export function ground({ seed = 1, number = 8, whole = false, walker = 'siege', ...over } = {}) {
-  const sim = createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 }, surface: { biome: 'desert', walker }, ...over });
+  const sim = createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0 }, surface: { biome: 'desert', walker, airfield: false }, ...over });
   assert.ok(sim.walker, 'no walker');
   if (!whole) for (const e of [...sim.enemies]) if (!sim.walker.has(e) && !e.required) e.alive = false;
   sim.drainEvents();

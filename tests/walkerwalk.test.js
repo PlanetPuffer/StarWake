@@ -8,7 +8,7 @@ import { BEAT, WALKER_ODDS, alongBeat, drawnOn, hasWalker, planBeat } from '../s
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
 
 const STILL = { aimDir: new Vector3(0, 0, -1), aimUp: new Vector3(0, 1, 0), throttle: 0, boost: false, brake: false, fire: false, secondary: false, select: null, modules: [] };
-const surface = (seed, biome, over = {}, number = 8, walker = null) => createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, ...over }, surface: { biome, walker } });
+const surface = (seed, biome, over = {}, number = 8, walker = null) => createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, ...over }, surface: { biome, walker, airfield: false } });
 const SEEDS = { rocky: [8, 11, 16, 24], desert: [1, 3, 7, 9, 16, 25], ice: [1, 2, 3, 4, 6, 7] }; // whose surfaces at sector 8 have one
 const GENTLE = [8, 10, 12]; // rock with ground gentle enough for a gantry
 /** The first `n` of `biome`'s surfaces with a walker, `walker` if asked for. */

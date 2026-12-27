@@ -218,6 +218,8 @@ export const SHEET = Object.freeze({
   burstLights: 1.2,
   burstDives: 1,
   swarmStops: 0.6,
+  airfieldScramble: 1,
+  airfieldRun: 1,
   diverPings: 1,
   diverWakes: 1,
   diverDives: 1,

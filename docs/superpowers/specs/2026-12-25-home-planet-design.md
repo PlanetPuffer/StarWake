@@ -1487,7 +1487,7 @@ The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base doe
   beam is straight). A smoke gun outside and point defence in its new places against real shelling are still not tried.
 - **On today's screen:** with nothing picked the panel is the store and what is sold into it; a spot lists `In store`, then `For sale`; `Take down` (T), `Sell` (S), `Place`; the ships in three parts, each
   with `Fly sooner`, `Fly later`, `To reserve` or `Put on duty` on its page. `Ships` and `Store` along the top open their lists. Take off stays in sight under a long list.
-- **Left to the second PR:** one click to buy onto a spot, dragging from and to the panel, arrows over lit places only, Shift and an arrow for the line, the wider panel, the words of §12a's top line.
+- **Left to the second PR** was built in `store-screen` (below).
 - **Taking the guns down before a skipped attack** costs more to mend than leaving them (400 attacks each): everything built 6,200 against 1,900, a middle base 2,400 and 700, after a tenth run 1,300 and 550, the
   first small one 400 and 280. What skipping costs a base with nothing in store (`basepace.mjs`) is the same to the last figure.
 - **Any gun on any spot, weighed** *(Ruling)*: the missile battery's `fire` is 1.5 (3 before) and the beam tower's 5 (4 before); no price moves. With 3, batteries on every spot won 24 of 24 at 8 and at 12 with
@@ -1508,6 +1508,22 @@ The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base doe
 - **Batteries are held to the mixed base over the same fights** in `tests/basebandsships.test.js`, which flies it already.
 - **Sector 12 looked worse at first** (17.8 of 24 over seeds 501 to 596, 19.3 before this PR). No one thing in this PR explains it, and chance may be all of it but a little. At sector 12, the guns' worths as they were, won of 24: over 384 fights each (seeds 501 to 884) 20.1 before this PR and 19.0 with it (1.7 times what chance alone usually parts two such rows by). One thing put back at a time, 192 fights each (seeds 501 to 692; before 19.5, with all of it 18.5): the field gun as it was 18.5, the rocket carrier as it was 19.4; the ships' places on the pads open again, 96 fights, 17.8 as without. The order the ships take off in is no cause: a fight has always sent them in the order of the list. What was found is small: a rocket carrier that leaves what stands behind the tower fires a quarter fewer salvos and does 3% less harm, under 1% of what the base does (16 fights): some of those rockets hit whoever came out from behind it. Letting it drive to another stand instead of waiting was tried and gave no more salvos, so it is not built.
 - **Alike in the store** is alike in how it broke, in given or bought, and in what the yard mends next too: their prices differ, or what may be done with them.
+
+### The store, second half: the screen (store-screen)
+
+§12a's screen, as drawn in `docs/mockups/base-store/store.jpg`. `ui/basemodel.js`, `ui/basemap.js`, `.bm` in `index.template.html`; nothing in `sim`.
+
+- **As drawn:** the panel 340 wide everywhere; `Ships 8 of 8 on duty` and `In store 7` as buttons along the top; one kind of row in every list (sign, name, gold dots, `×2`, what it hits, one button); one click buys and places, or buys into the store; what was just bought is in hand; a thing of the store in hand lights its places and hangs at the pointer; drag from the store to a spot, spot to spot, spot to the panel, and a ship up or down its line.
+- **By keys** as the design has it. *(Rulings)* Arrows in the panel go over the rows, and a ship opens as it is come to (so Improve and Salvage are a Tab away). Shift and an arrow carry a ship over the end of those on duty, into the reserve and back. A letter on a row is for that row. When the button that had the focus is gone, the focus goes to what is in hand or picked, never to another button that spends.
+- *(Rulings, where the design or the picture does not say)*
+  - A thing of the store with nothing picked has no button but `Fix` while it is broken: a click on it, or Enter, picks it up. In a spot's list a click on its name only tells of it.
+  - With nothing picked the panel's heading is `In store` (with something broken, the broken come first under their count); the words `Cairn` and `Pick a place to build.` are gone.
+  - Short of credits, a price gives way to `Short 300`, as the lists said before. `Fix` and the buttons of a picked thing keep their price, greyed.
+  - `Sell for 550`, pressed, asks `Sell for 550?`.
+  - A picked ship in reserve opens to `Improve` alone (its `Put on duty` is on its row); a broken one to `Salvage`, and the yard's mark.
+  - A click on a place that does not take what is in hand keeps it in hand, as a move did before.
+  - `▲` on the first ship and `▼` on the last are greyed where there is no further to go.
+- **The panel's redraw**, in Chrome with 40 different things in store (`npm run shot -- cairn-store --gpu`), a press and the layout after it, 40 of each: the store 4.1 ms median and 5.8 worst, a row told 4.1 and 5.3, a thing picked up 2.1 and 3.2, a spot 3.8 and 10.6 (one press over the 8 ms asked; the rest under).
 
 ### The ships roll to the strip (base-taxi)
 
