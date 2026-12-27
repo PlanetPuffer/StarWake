@@ -9,7 +9,7 @@ import { destinationLabel } from './frontmapmodel.js';
 import { markOf } from './mapplaces.js';
 import { PLATE, drawWarMap } from './warmap.js';
 import { bloomHeld } from '../sim/territory.js';
-import { RELICS } from '../sim/relics.js';
+import { RELICS } from '../sim/storyrelics.js';
 import { SIDE_MARKS } from './sidemarks.js';
 
 const FADE = 0.6; // seconds the cards take to fade in, as they can be chosen

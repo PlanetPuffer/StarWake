@@ -145,7 +145,7 @@ function draw(parent, w, h, view, ship) {
   ground(lane, w, GROUNDS.hegemony.far, 'hegemony');
   // The Starwake's old road, under all that has come since: the one line the war does not move.
   const [from, ...bends] = OLD_ROAD.map(([x, y]) => `${n1(x * w)} ${n1(y * h)}`);
-  node('path', { class: 'war-map-road', d: `M${from}C${bends.join(' ')}`, fill: 'none', stroke: '#ffc98a', 'stroke-width': 3 * k, opacity: 0.24 }, svg);
+  node('path', { class: 'war-map-road', d: `M${from}C${bends.join(' ')}`, fill: 'none', stroke: '#ffc98a', 'stroke-width': 3.5 * k, opacity: 0.3 }, svg);
   // Its ends are under the two strips, short of the map's edges.
   const line = (at, attrs) => node('path', { d: pathOf(down.slice(1, -1).map((y) => [at(y), y])), fill: 'none', stroke: INK, ...attrs }, svg);
   if (was) line(was, { class: 'war-map-was', 'stroke-width': 1.5, 'stroke-dasharray': '3 6', opacity: 0.5 });

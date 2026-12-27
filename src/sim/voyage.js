@@ -4,7 +4,7 @@
 // recording, and when what it says is heard. The words are voyagewords.js's. A sector reads it only for the comms and
 // what is drawn: nothing in a fight does, and it draws from streams of its own. (story.js is the rivals' and their oaths'.)
 import { createRng, hashSeed } from '../core/rng.js';
-import { relicFitted } from './relics.js';
+import { relicFitted } from './storyrelics.js';
 import { standingRank } from './sides.js';
 import { CHAPTERS, NOTES, RECORDINGS } from './voyagewords.js';
 
@@ -56,7 +56,7 @@ export function voyageRank({ standing, mastery }) {
   return standingRank(Math.max(flown, ...Object.values(standing).map((s) => s.points)));
 }
 
-/** What a run takes of the story at launch from `progress`: what you have heard, your rank, and the relic fitted (relics.js), if any. */
+/** What a run takes of the story at launch from `progress`: what you have heard, your rank, and the relic fitted (storyrelics.js), if any. */
 export function voyageFor(progress) {
   const relic = relicFitted(progress);
   return { ...progress.voyage, rank: voyageRank(progress), ...(relic && { relic }) };

@@ -18,7 +18,7 @@ import { mergeBase, newBase } from './base.js';
 import { mergeHeard } from './voices/heard.js';
 import { mergeCapitals } from './capitalstate.js';
 import { mergeVoyage, newVoyage } from './voyage.js';
-import { relicFitted } from './relics.js';
+import { relicFitted } from './storyrelics.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'switchblade', 'shepherd', 'ironclad', 'grafter'];
 /**

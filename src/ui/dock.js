@@ -48,7 +48,7 @@ import { warTabView } from './frontmapmodel.js';
 import { drawWarMap, mapTitle } from './warmap.js';
 import { drawLogTab, logTab } from './log.js';
 import { storyNotes, voyageRank } from '../sim/voyage.js';
-import { RELICS, relicFitted, relicsOf } from '../sim/relics.js';
+import { RELICS, relicFitted, relicsOf } from '../sim/storyrelics.js';
 import { scoreText } from './figures.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
@@ -57,7 +57,6 @@ const UNAVAILABLE = {  // why the preview draws nothing, for each status that dr
   lost: 'the graphics context was lost.',
 };
 const SVG = 'http://www.w3.org/2000/svg';
-
 
 /** A tab's element id, which the tab panel is labelled by. */
 const tabId = (id) => `dock-tab-${id}`;

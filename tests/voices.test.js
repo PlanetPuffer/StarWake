@@ -414,7 +414,7 @@ test("a wave's ships count its rival flight: no 'only a few' while five pilots a
   assert.ok(FACTS.mostlyDarts({ groups: plain }) && !FACTS.mostlyDarts({ groups: flown }));
 });
 
-test('a squadmate speaks of the lit road as a sector is cleared, only once it is lit, in place of another line', () => {
+test('a squadmate has three lines for the lit road as a sector is cleared, and they wait until it is lit', () => {
   const lines = BANK.clear.filter((l) => l.needs.includes('roadLit'));
   assert.equal(lines.length, 3);
   assert.ok(FACTS.roadLit({ sim: { lit: true } }) && !FACTS.roadLit({ sim: { lit: false } }));

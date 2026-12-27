@@ -79,7 +79,7 @@ import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
-import { canRedraw, fitRelic, redraw } from './sim/relics.js';
+import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
 import { BEACON_MIX } from './sim/beacon.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
