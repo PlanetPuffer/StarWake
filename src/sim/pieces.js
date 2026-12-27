@@ -1,4 +1,4 @@
-// The pieces of an ordinary enemy that can be shot off it: a gunboat's engines and turrets, a missile frigate's racks (the
+// The pieces of an ordinary enemy that can be shot off it: a gunboat's engines and turrets, a warden's lift engines, a missile frigate's racks (the
 // enemy looks design, "Pieces that come off"). They are not ships of their own: a hit takes the hull as it always did, and
 // the piece its line passes through is hurt as much, out of its own share of the hull; with that spent it comes off. So no
 // shot is wasted on one, and a ship is no quicker or slower to kill for having them.
@@ -15,6 +15,8 @@ export const PIECES = Object.freeze({
   gunboat: { mid: 5.5, body: [2.0, 0.85, 4.2], list: [
     { name: 'engine', at: [2.72, -0.35, 2.4], ...ENGINE }, { name: 'engine-left', at: [-2.72, -0.35, 2.4], ...ENGINE },
     { name: 'turret0', pivot: 0, ...GUN }, { name: 'turret1', pivot: 1, ...GUN }, { name: 'turret2', pivot: 2, ...GUN }] },
+  warden: { mid: 10, body: [2.1, 1.7, 7], list: ['lift', 'lift-aft'].flatMap((name) => [1, -1].map((s) => ({ // (as they are drawn: gen/shipkit/warden.js LIFTS)
+    name: s > 0 ? name : `${name}-left`, does: 'engine', r: 2.3, share: 0.2, at: [s * (name === 'lift' ? 4.7 : 4.55), -0.1, name === 'lift' ? -0.7 : 4.5] }))) },
   frigate: { mid: 4.5, body: [0.6, 0.5, 4], list: [
     { name: 'pod', side: 1, at: [1.8, 0, 0.6], ...RACK }, { name: 'pod-left', side: -1, at: [-1.8, 0, 0.6], ...RACK }] },
 });
