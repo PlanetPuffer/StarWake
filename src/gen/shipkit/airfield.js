@@ -39,7 +39,7 @@ function deck(k) {
   }
   run(k, [[RX + HALF + 0.42, 0.42, FOOT + 0.8], [RX + HALF + 0.42, 0.42, BACK - 0.8]], 0.09, { paint: 'metal' });
   for (const z of [-1.4, 9.2]) door(k, [RX + HALF + 0.26, 0.08, z], 0.72, -Math.PI / 2, { lit: true });
-  for (let i = 0; i < 4; i++) block(k, [0.34, 0.22 * (4 - i), 1.1], [RX + HALF + 0.3 + i * 0.3, 0, 14.6], { paint: 'dark' });
+  for (let i = 0; i < 4; i++) block(k, [0.34, 0.22 * (4 - i) + 0.9, 1.1], [RX + HALF + 0.3 + i * 0.3, -0.9, 14.6], { paint: 'dark' });
   // The apron's slabs.
   for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) {
     const z0 = FRONT + 0.25 + i * 4.42, x0 = j ? 0.36 : MOUTH + 0.1;
