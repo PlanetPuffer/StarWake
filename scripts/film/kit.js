@@ -1,7 +1,7 @@
 // What a film's scenes are made of: the game put into a state, your ship flown, the camera placed, words and lines drawn
 // over the picture. A scene file (scenes/<name>.mjs) imports from here and nowhere else in the kit; film.mjs films it.
 //
-// A scene: { words, seconds, set(), fly(u), eye(u), at(u), hud: 'comms', seat: true, rigid: true, cut: true, fov }. `set`
+// A scene: { words, seconds, set(), fly(u), eye(u), at(u), up(), hud: 'comms', seat: true, rigid: true, cut: true, fov }. `set`
 // runs once; then each frame `fly` (your ship), `eye` and `at` (the camera's place and what it looks at), with `u` the
 // scene's share gone, 0 to 1. `fly` may be left out (your ship parked far off). `seat`: the pilot's own camera and HUD,
 // no `eye` or `at`. `hud: 'comms'` shows the comms. `rigid`: the camera looks straight where `at` says (else it eases
@@ -19,6 +19,15 @@ const turned = (to, up = v(0, 1, 0)) => f.quaternion.clone().setFromRotationMatr
 
 // ---------- getting the game to a state ----------
 const taken = () => { sim = sw.sim; f = sim.player.flight; fight = sim.baseFight; sim.invincible = true; };
+/** From the next sector on you fly `ship` with these at level 5 (secondaries and modules in their slots), for `side` (null: none). */
+export function inShip(ship, { primary = 'pulse', secondaries = ['seeker'], shield = 'standard', modules = [], side = null } = {}) {
+  const { progress, run } = sw, at = (id) => (id ? { id, level: 5 } : null);
+  for (const id of [primary, shield, ...secondaries, ...modules]) progress.items[id] = 5;
+  if (ship === 'starwake') { progress.voyage.ship = true; run.given = true; } else progress.fleet[ship] ??= progress.fleet.wayfarer;
+  Object.assign(run, { ship, side, hull: null });
+  progress.side = side;
+  run.loadouts = { ...run.loadouts, [ship]: { primary: at(primary), secondarySlots: 4, secondaries: secondaries.map(at), shield: at(shield), moduleSlots: 3, modules: modules.map(at), consumables: [null, null, null], abilities: {} } };
+}
 /** Sector `n` anew: space, no planet, twist, battle or capital unless `changes` says (see main.js jumpToSector). */
 export function sector(n = 9, changes = {}) {
   if (!sw.jumpToSector(n, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242, ...changes })) throw new Error('jumpToSector refused');
@@ -28,7 +37,8 @@ export function sector(n = 9, changes = {}) {
 export function planet(biome, { n = 9, ...changes } = {}) {
   sector(n, changes);
   for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== biome; i++) {
-    for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyL' }));
+    key('KeyL');
+    key('KeyL', false);
     sw.advance(1 / 60);
   }
   if (sw.sim.terrain?.plan.biome !== biome) throw new Error(`no ${biome} planet`);
@@ -69,6 +79,8 @@ const mend = () => {
   for (const e of keeps ? [...sim.standing, ...fight.guns.guns.map((g) => g.ship)] : [fight.stands.tower]) if (e.alive) e.dmg.hull = e.dmg.hullMax;
 };
 export const keep = () => { keeps = true; for (const g of fight.guns.guns) g.ship.stun = 400; };
+/** Key `code` pressed, or let go. */
+export const key = (code, down = true) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
 /** On, your ship parked, till `done()`; throws past `most` seconds. */
 export function until(done, most = 200) {
   let t = 0;
@@ -171,7 +183,7 @@ function look(c, u, first) {
     if (e !== eye) eye.copy(e);
     const at = c.at(u);
     if (first || c.rigid || (c.cut && at.distanceTo(aim) > 150)) aim.copy(at); else aim.lerp(at, 1 - Math.exp(-4.5 / RATE));
-    cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(aim); cam.fov = c.fov ?? 60; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.position.copy(eye); if (c.up) cam.up.copy(c.up()); else cam.up.set(0, 1, 0); cam.lookAt(aim); cam.fov = c.fov ?? 60; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, canvas.width, canvas.height);
@@ -203,6 +215,7 @@ export function roll(scenes, rate) {
       if (airless) clearAir(false);
       sw.input.fire = false;
       say(c.words ?? '');
+      Object.assign(words.style, c.seat ? { top: '40px', bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD)
       document.body.dataset.film = c.seat ? 'on' : c.hud ?? '';
       c.set();
       sw.loop.setPaused(true);

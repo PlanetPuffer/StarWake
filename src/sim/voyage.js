@@ -31,15 +31,23 @@ export const PLAY_TIME = 7;
 /** An exchange with a line still to come holds the air this long at most. */
 const TALK_MOST = 8;
 
-/** What is saved of the story: how many recordings you have opened (they come in order) and how many chapters are done. */
+/** What is saved of the story: how many recordings you have opened (they come in order) and how many chapters are done; and `ship: true` once it has given you the Starwake (giveShip), absent until then. */
 export const newVoyage = () => ({ heard: 0, done: 0 });
 
 /** The same from whatever was saved: whole counts within the story, no chapter done with a recording of it unheard. */
 export function mergeVoyage(saved) {
   const count = (n, most) => (Number.isInteger(n) ? Math.min(most, Math.max(0, n)) : 0);
   const heard = count(saved?.heard, RECORDINGS.length);
-  return { heard, done: count(saved?.done, Math.floor(heard / EACH)) };
+  return { heard, done: count(saved?.done, Math.floor(heard / EACH)), ...given(saved) };
 }
+/** `{ ship: true }` where the ship is given in `voyage`, else nothing. */
+const given = (voyage) => (voyage?.ship === true ? { ship: true } : {});
+
+/**
+ * The story's end: `voyage` with the Starwake yours, for good (progress.js ownsShip). Chapter 5 calls it as its last
+ * sector is won; until that is built only the debug key does.
+ */
+export const giveShip = (voyage) => ({ ...voyage, ship: true });
 
 /** The rank the story goes by: your highest standing with any side, or all your ships' mastery added up on the same ladder, whichever is more. */
 export function voyageRank({ standing, mastery }) {
@@ -84,7 +92,7 @@ export function voyageAfter({ voyage, sector }, sim) {
 
 /** What is saved once a run that ends with `voyage` banks: every recording opened, heard out or not. */
 export function bankVoyage(saved = newVoyage(), voyage) {
-  return voyage ? { heard: Math.max(saved.heard, voyage.heard), done: Math.max(saved.done, voyage.done) } : saved;
+  return voyage ? { heard: Math.max(saved.heard, voyage.heard), done: Math.max(saved.done, voyage.done), ...given(saved), ...given(voyage) } : saved;
 }
 
 /**

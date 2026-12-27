@@ -19,5 +19,5 @@ export function carried(u, p, k) {
 /** A state of a ship's motion drawn by `rng`: all over (`ends` false), or each stick and dial at one end. */
 export function anyState(rng, ends) {
   const way = () => (ends ? rng.pick([-1, 1]) : rng.range(-1, 1)), dial = () => (ends ? rng.pick([0, 1]) : rng.range(0, 1));
-  return { ...restState(), pitch: way(), yaw: way(), roll: way(), speed: dial(), boost: dial(), brake: dial(), act: dial(), hurt: dial() };
+  return { ...restState(), pitch: way(), yaw: way(), roll: way(), speed: dial(), boost: dial(), brake: dial(), act: dial(), hurt: dial(), breath: 2 * dial(), tornR: 6 * dial(), tornL: 6 * dial() };
 }
