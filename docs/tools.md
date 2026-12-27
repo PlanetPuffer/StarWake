@@ -38,7 +38,9 @@ whole. Each tool's own header says more.
   ship with wings that do nothing and the Wayfarer: what it lands and takes, the time open, and what the wings are worth
   (`curvekit.js` WINGS), for a change to its numbers (see that file); `tests/switchbladebands.test.js` holds the bands.
 - `node tests/tools/groundlit.mjs`: how ground targets read from their shaded side (near black, L*, ΔE to the
-  ground) for every convoy paint on every ground, with a sheet of them, from real shots on the GPU (see that file).
+  ground, their shadow taken away with them, and to what is round them) for every convoy paint on every ground (`--grounds ice`), with a sheet of them, from real shots on the GPU (see that file).
+- `node tests/tools/placelight.mjs <out dir> --html main=a.html,new=b.html [--planets rocky,ice]`: how light each planet's pictures are, one build beside
+  another, from the same five places low over its ground, the most shaded among them: for a change to the ground's light, its shade or the air (see that file).
 - `node tests/tools/starheat.mjs`: how much NPCs fly in (and die in) a star's heat in corona sectors (see that file).
 - `node tests/tools/capitalclear.mjs`: how near capital ships are placed and fly to the bodies (see that file).
 - `node tests/tools/domeclear.mjs ['<overrides>']`: breakable shield domes, the time to break one and to clear a
@@ -251,7 +253,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.
-- `node tests/tools/crescentfight.mjs [--sides none,compact,hegemony] [--sectors 3,6,10] [--hands weak,average,good,full] [--wing 0] [--seeds 24]
+- `node tests/tools/crescentfight.mjs [--sides none,compact,hegemony] [--sectors 3,6,10] [--hands weak,average,good,full] [--ships wayfarer|all] [--wing 0] [--seeds 24]
   [--whole] [--alone] [--at hull] [--hull 1] [--taken]`: a boss-less incursion's last wave, which the Bloom's cruiser leads, by a scripted
   pilot: how often won, its time and pay, how long the Crescent stood, what broke it and how many it woke, for a change to
   it or its wave (see that file); in a checkout without it, the wave as it was.

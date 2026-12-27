@@ -351,6 +351,7 @@ export function catalogue() {
     twice('Blasts and kills', 'A Storm Fort’s coil lost', 'You destroy one of its great coils', 'coilFalls'),
     twice('Blasts and kills', 'A Storm Fort’s bubble bursting', 'The last of its great coils is gone', 'bubbleBursts'),
     twice('Warnings', 'The Crescent coming', 'The Bloom’s cruiser jumps in', 'crescentCalls'),
+    entry('Warnings', 'The Crescent’s thorns', 'A horn lights from its root to its tip, holds, and throws its thorns at you', 2.4, [[0, 'thornsLit'], [1.25, 'thornsThrown']]),
     twice('Enemy fire', 'The Crescent throwing a line', 'A winch throws its line at a wreck', 'lineThrown'),
     twice('Enemy fire', 'A line taking hold', 'The line has a wreck, and a cage closes round it', 'lineHeld'),
     twice('Hits', 'A line lost', 'You shoot a winch off, and its line parts', 'lineLost'),

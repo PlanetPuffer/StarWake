@@ -254,9 +254,10 @@ function shelterParts({ kind, x, z, yaw, level, half, length, height }) {
 
 /**
  * `sim`'s convoy (on a surface, see sim/world.js placeConvoy) under `root`: its road and what stands of it, or null
- * where it has none. `dispose()` frees them.
+ * where it has none. `standing` is the mesh of what stands of it; the road wears the ground's shadows (`shade`, see
+ * groundshade.js). `dispose()` frees them.
  */
-export function createConvoyView(sim, root) {
+export function createConvoyView(sim, root, shade = null) {
   const convoy = sim.convoy;
   if (!convoy) return null;
   const biome = sim.terrain.plan.biome, { road } = CONVOYS[convoy.plan.kind];
@@ -269,8 +270,10 @@ export function createConvoyView(sim, root) {
   const standMesh = new THREE.Mesh(standingGeometry(convoy.plan, sim.terrain, road, biome), standMaterial);
   roadMesh.name = 'convoyRoad';
   standMesh.name = 'convoyStanding';
+  if (!glow) shade?.wear(roadMaterial);
   root.add(roadMesh, standMesh);
   return {
+    standing: standMesh,
     dispose() {
       for (const mesh of [roadMesh, standMesh]) {
         root.remove(mesh);

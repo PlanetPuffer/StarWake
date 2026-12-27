@@ -397,14 +397,14 @@ function toLocal(flight, p) {
  * and returns the events, for whoever composes the actors to handle the rest; once the camera is placed, `draw(dt,
  * camera, heightPx)` turns what faces the camera to it (`heightPx` is the canvas's height in device pixels). Call
  * `beforeStep()` before every sim step. `poseOf(ship)` is where a ship is drawn, `meshOf(ship)` its mesh (or null),
- * `soloPlayer()` hides all but the player's ship, and `dispose()` takes everything away and frees it.
+ * `shade`, a planet's shadows, for what lies on its ground to wear (groundshade.js). `soloPlayer()` hides all but the player's ship, and `dispose()` takes everything away and frees it.
  */
-export function* buildActors(sim, root) {
+export function* buildActors(sim, root, shade = null) {
   const group = new THREE.Group();
   group.name = 'actors';
   root.add(group);
-  const sites = sim.terrain ? createSites(sim, group) : null;
-  const convoy = sim.terrain ? createConvoyView(sim, group) : null;
+  const sites = sim.terrain ? createSites(sim, group, shade) : null;
+  const convoy = sim.terrain ? createConvoyView(sim, group, shade) : null;
   const domes = sim.domes.length ? createDomes(sim, group, (ship) => ships.get(ship.id)?.mesh ?? null) : null;
   const effects = createEffects(group);
   const thrusters = createThrusters(group);
@@ -959,6 +959,8 @@ export function* buildActors(sim, root) {
     ships,
     poseOf,
     meshOf: (ship) => ships.get(ship.id)?.mesh ?? null,
+    /** What was built on the ground, a mesh each: made anew when some of it falls. */
+    standing: [...(sites?.standing ?? []), ...(convoy ? [convoy.standing] : [])],
     /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them, and as their kit hulls are built. Asked to hurry (`next(true)`, jump.js), it leaves the near ones, and the raiders still on their way, to be built in play. */
     *read(quality) {
       for (const ev of sim.drainEvents()) {

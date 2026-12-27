@@ -1,9 +1,10 @@
 // How ground targets read from their shaded side (the surface look design, §2), measured on real shots:
-//   node tests/tools/groundlit.mjs [--out dir] [--seed N] [--reuse]
+//   node tests/tools/groundlit.mjs [--out dir] [--seed N] [--reuse] [--grounds ice,rocky]
 // Runs the `ground-lit` shot scenario on the GPU (scripts/shot-scenarios.mjs; `--reuse` measures the shots already in `out`), then
 // for each ground and paint, from 250 off with lamps and beacon hidden: the share of the targets' pixels near black
 // (CIE L* under 15), their median L*, and the colour difference (CIE ΔE76) between their median and the ground's behind
-// them (and the median of each pixel's own difference: over a ground of two tones the ground's median is neither). Writes `sheet-near.png` and `sheet-far.png` (every paint on every ground, lamps and beacon on) beside the shots.
+// them, their own shadow taken away with them (and the median of each pixel's own difference: over a ground of two tones the ground's median is neither),
+// and to what is seen close round them (2 to 12 pixels off), their shadow and all. Writes `sheet-near.png` and `sheet-far.png` (every paint on every ground, lamps and beacon on) beside the shots.
 // The design asks: at most 15% near black, a median L* of at least 22 and ΔE at least 15, for every convoy paint on
 // rock, snow, sand, lava and city and the brood on alien ground; a fixed target and a guard are printed for the record.
 import { spawnSync } from 'node:child_process';
@@ -16,10 +17,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
 const option = (flag, fallback) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : fallback);
 const out = resolve(root, option('--out', 'shots/ground-lit'));
+const GROUNDS = option('--grounds', 'rocky,ice,desert,lava,city,alien').split(',');
 const LIMITS = { black: 0.15, L: 22, dE: 15 };
 
 if (!args.includes('--reuse')) {
-  const run = spawnSync(process.execPath, [join(root, 'scripts/shot.mjs'), 'ground-lit', '--sector', '9', '--seed', option('--seed', '7'), '--out', out, '--port', option('--port', '5400'), '--gpu'], { stdio: 'inherit', cwd: root });
+  const run = spawnSync(process.execPath, [join(root, 'scripts/shot.mjs'), 'ground-lit', '--sector', '9', '--seed', option('--seed', '7'), '--out', out, '--port', option('--port', '5400'), '--gpu'], { stdio: 'inherit', cwd: root, env: { ...process.env, GROUNDS: GROUNDS.join(',') } });
   if (run.status !== 0) process.exit(1);
 }
 
@@ -79,23 +81,26 @@ const medianLab = (pixels) => [0, 1, 2].map((k) => median(pixels.map((p) => p[k]
 /** The figures of the targets `name`d: their pixels where the mask is drawn, against what stands behind them. */
 function measure(name) {
   const [bare, none, mask] = ['bare', 'none', 'mask'].map((k) => readPng(join(out, `ground-lit-${name}-${k}.png`)));
-  const own = [], behind = [];
+  const own = [], behind = [], round = [], { width, height } = mask, near = new Uint8Array(width * height); // 2: a target's or on its edge, 1: close to one
+  const mark = (at, r, as) => { const x = at % width, y = (at - x) / width; for (let j = Math.max(0, y - r); j <= Math.min(height - 1, y + r); j++) for (let i = Math.max(0, x - r); i <= Math.min(width - 1, x + r); i++) near[j * width + i] = Math.max(near[j * width + i], as); };
   for (let i = 0; i < mask.data.length; i += 3) {
     const [r, g, b] = [mask.data[i], mask.data[i + 1], mask.data[i + 2]];
     if (r < 200 || b < 200 || g > 90) continue;
+    mark(i / 3, 12, 1);
+    mark(i / 3, 2, 2);
     own.push(lab(bare.data[i], bare.data[i + 1], bare.data[i + 2]));
     behind.push(lab(none.data[i], none.data[i + 1], none.data[i + 2]));
   }
+  near.forEach((as, at) => { if (as === 1) round.push(lab(...bare.data.subarray(at * 3, at * 3 + 3))); });
   if (own.length < 30) return { pixels: own.length };
-  const a = medianLab(own), b = medianLab(behind);
-  return { pixels: own.length, black: own.filter((p) => p[0] < 15).length / own.length, L: a[0], dE: Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), each: own.map((p, i) => Math.hypot(...p.map((v, k) => v - behind[i][k]))).sort((x, y) => x - y)[Math.floor(own.length / 2)] };
+  const a = medianLab(own), b = medianLab(behind), c = medianLab(round);
+  return { pixels: own.length, black: own.filter((p) => p[0] < 15).length / own.length, L: a[0], dE: Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), round: Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]), each: own.map((p, i) => Math.hypot(...p.map((v, k) => v - behind[i][k]))).sort((x, y) => x - y)[Math.floor(own.length / 2)] };
 }
 
-const GROUNDS = ['rocky', 'ice', 'desert', 'lava', 'city', 'alien'];
 const PAINTS = ['hegemony', 'compact', 'rogue'];
 const BROOD = ['brood']; // drawn in the Bloom's one paint
 let failed = 0;
-console.log('ground   paint      pixels  near black  median L*  ΔE to ground  ΔE pixel by pixel');
+console.log('ground   paint      pixels  near black  median L*  ΔE to ground  ΔE pixel by pixel  ΔE to what is round them');
 for (const ground of GROUNDS) {
   for (const paint of [...(ground === 'alien' ? BROOD : PAINTS), 'target', 'guard']) {
     if (!existsSync(join(out, `ground-lit-${ground}-${paint}-mask.png`))) {
@@ -111,7 +116,7 @@ for (const ground of GROUNDS) {
     }
     const bad = ours && (m.black > LIMITS.black || m.L < LIMITS.L || m.dE < LIMITS.dE);
     if (bad) failed++;
-    console.log(`${ground.padEnd(8)} ${paint.padEnd(10)} ${String(m.pixels).padStart(6)}  ${`${Math.round(m.black * 100)}%`.padStart(10)}  ${m.L.toFixed(0).padStart(9)}  ${m.dE.toFixed(0).padStart(12)}  ${m.each.toFixed(0).padStart(17)}${bad ? '  MISSES' : ''}`);
+    console.log(`${ground.padEnd(8)} ${paint.padEnd(10)} ${String(m.pixels).padStart(6)}  ${`${Math.round(m.black * 100)}%`.padStart(10)}  ${m.L.toFixed(0).padStart(9)}  ${m.dE.toFixed(0).padStart(12)}  ${m.each.toFixed(0).padStart(17)}  ${m.round.toFixed(0).padStart(23)}${bad ? '  MISSES' : ''}`);
   }
 }
 console.log(failed ? `${failed} miss the design's targets` : 'every paint meets the design\'s targets');
