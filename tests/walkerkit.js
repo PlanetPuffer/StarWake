@@ -74,7 +74,7 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
   const answer = (name) => {
     const mid = w.body.flight.position;
     forwardOf(f.quaternion, nose);
-    if (name === 'sweep') return flee.copy(nose).setY(0).normalize().setY(nose.y < -0.15 && f.position.y - sim.terrain.surfaceAt(f.position.x, f.position.z) > 170 ? -0.6 : 1.1).normalize(), 1.2; // over it, or under it with room to
+    if (name === 'sweep') return flee.copy(nose).setY(0).normalize().setY(nose.y < -0.15 && f.position.y - sim.terrain.surfaceAt(f.position.x, f.position.z) > 170 ? -0.6 : 1.1).normalize(), w.attacks.table.sweep.hold + 0.6 * w.attacks.table.sweep.lasts - late; // over it, or under it with room to, till it has gone by
     if (name === 'shell' || name === 'cone' || name === 'rockets') { // across its line, the way they already go
       const [l] = w.attacks.lines;
       if (name === 'shell' && l) rel.copy(l.to).sub(l.from).normalize(); else rel.copy(f.position).sub(mid).normalize();
