@@ -40,7 +40,7 @@ test('its loop: deep water under all of it, 100 off any island, 450 off every ta
   assert.ok(seen > 20);
 });
 
-test('drawn after everything else: a planet with one is the same planet without it, but for the big props on its way', () => {
+test('drawn after everything else: a planet with one is the same planet without it, but for the big props on its way, and a warden, which keeps off it', () => {
   let seen = 0;
   for (const seed of SEEDS.slice(0, 24)) {
     const sim = world(seed);
@@ -54,7 +54,7 @@ test('drawn after everything else: a planet with one is the same planet without 
     // The same draws, whoever asks: what is placed for it is its own.
     const plain = world(seed, { surface: { biome: 'ocean', walker: 'siege' } }); // (an ocean has no beat for a walker, so this one has neither)
     assert.equal(plain.diver, null);
-    const flat = (s) => s.enemies.filter((e) => !sim.diver.has(e) && !String(e.role).startsWith('diver')).map((e) => [e.role, ...e.flight.position.toArray()]);
+    const flat = (s) => s.enemies.filter((e) => e.role !== 'warden' && !sim.diver.has(e) && !String(e.role).startsWith('diver')).map((e) => [e.role, ...e.flight.position.toArray()]);
     assert.deepEqual(flat(sim), flat(plain));
   }
   assert.ok(seen > 5);
