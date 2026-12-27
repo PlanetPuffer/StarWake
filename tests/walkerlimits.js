@@ -33,6 +33,19 @@ export function heldHard(walker) {
   }
 }
 
+/** The test that a plan of two of `walker`'s guns first (walkerkit.js `plan`), named by `name`, pays for itself, and that neither way is the only one; `fights` of each kind of pilot each way. */
+export function heldPlan(walker, name, fights) {
+  const flights = Object.entries(fights).map(([who, n]) => [who, [0, 2].map((plan) => flown(walker, who, 8, n, { plan }))]);
+  test(`${name} pays for itself: the fight is shorter, and neither way is the only one`, () => {
+    for (const [who, ways] of flights) {
+      const [straight, plan] = ways.map((runs) => runs()), time = (runs) => middle(runs.map((r) => r.time)), low = (runs) => middle(runs.filter((r) => r.won).map((r) => r.low));
+      const said = `${who}: straight ${time(straight).toFixed(0)} s, lowest ${low(straight).toFixed(2)}, wins ${share(straight, 'won')}; by the plan ${time(plan).toFixed(0)} s, lowest ${low(plan).toFixed(2)}, wins ${share(plan, 'won')}`;
+      assert.ok(time(plan) < 0.92 * time(straight) && low(plan) > low(straight) - 0.03 && share(plan, 'won') >= share(straight, 'won') - 0.03, said);
+      assert.ok(share(straight, 'won') >= 0.6, said);
+    }
+  });
+}
+
 /** The test that no place round `walker` that a gun of yours reaches it from is safe. */
 export function heldEverywhere(walker) {
   const places = []; // where, and how a failure names it
