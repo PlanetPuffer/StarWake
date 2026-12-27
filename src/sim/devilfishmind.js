@@ -25,19 +25,21 @@ const LAPS = [0.4, 0.6, 0.7];
 /** On its way out for a shape it turns its face to them this far short of where it stands off; there once, it gives this much ground before it goes out again. */
 const TURNS = 120, GIVES = 40;
 /** Standing off, it comes round ahead of whoever it is for, within this of their nose (radians: well inside the window), before its sign begins; so long at most, for one who will not look. */
-const SEEN = 0.6, WAITS = 1;
+const SEEN = 0.45, WAITS = 1;
 /** …but these come at them, from wherever it is. */
 const CLOSE = new Set(['horns', 'lance', 'breach', 'wrap']);
 /** An attack it stands right for is worth more to it than one it must fly to: half as much for each this many seconds of the way. */
 const HASTE = 1.5;
 /** How dear each is to it, by its stage. */
 const LIKES = {
-  ripple: [1, 0.8, 0.6], drill: [0.8, 0.9, 0.8], horns: [1.8, 1.8, 1.4], whip: [1, 0.9, 0.7], cross: [0, 1.5, 1.2], breach: [0, 1.6, 1.4], noose: [0, 1.6, 1.3], shears: [0, 0, 1.8], wrap: [0, 0, 4.5],
+  ripple: [1, 0.8, 0.6], drill: [0.8, 0.9, 0.8], horns: [1.8, 1.8, 1.4], whip: [1, 0.9, 0.7], cross: [0, 1.5, 1.2], breach: [0, 1.6, 1.4], noose: [0, 1.6, 1.3], shears: [0, 1.6, 1.8], wrap: [0, 0, 4.5],
 };
 /** Those it takes from far off, for whoever keeps away from it. */
 const AFAR = new Set(['drill', 'whip', 'shears', 'wrap']), FAR = 520;
 /** Those that are yours alone. */
 const YOURS = new Set(['shears', 'wrap']);
+/** One it has not shown you yet in this fight is worth so much more to it: whoever brings it down has met what it can do. */
+const UNSEEN = 3;
 const REACH = 1500; // whoever is farther off than this is out of its reach
 
 const UP = new Vector3(0, 1, 0);
@@ -82,7 +84,7 @@ function choose(ship, stage, q) {
   let best = null, most = 0;
   for (const what of Object.keys(LIKES)) {
     if (!free(ship, what, stage)) continue;
-    const unused = Math.min(1, (ai.count - (ai.used[what] ?? -4)) / 5), near = AFAR.has(what) ? (far > FAR ? 1.5 : 0.8) : far > 760 ? 0.35 : 1;
+    const unused = what in ai.used ? Math.min(1, (ai.count - ai.used[what]) / 5) : UNSEEN, near = AFAR.has(what) ? (far > FAR ? 1.5 : 0.8) : far > 760 ? 0.35 : 1;
     const score = (LIKES[what][stage - 1] * unused * near * (0.55 + 0.9 * ai.draws.next())) / (1 + soon(ship, what, q) / HASTE);
     if (score > most) [best, most] = [what, score];
   }
@@ -251,7 +253,7 @@ function flyIt(ship, act, q, dt, turn, helm) {
       _way.copy(at.position).sub(f.position);
       const away = _way.length();
       go(fly, _way, Math.min(280, Math.max(60, (away - 95) / left)), at);
-      Object.assign(fly, { haste: 3, turn: 1.6, lean: UP });
+      Object.assign(fly, { haste: 3, turn: 1.6, lean: UP, face: fly.toward.copy(_way).normalize() });
       break;
     }
     case 'breach':

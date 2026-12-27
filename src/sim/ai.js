@@ -325,12 +325,12 @@ export const ROLE_STATS = {
   // The Devilfish: a great horned ray that wheels round you and never stops (see devilfishfight.js); its horns, its outer wings
   // and its tail can be shot off it, and guard nothing. It flies by a rule of its own (devilfishflight.js), and `flight` says how fast.
   devilfish: {
-    class: 'creature', big: true, hull: 1650, shield: 0, fireInterval: Infinity, knee: 0.015, creature: true,
+    class: 'creature', big: true, hull: 1780, shield: 0, fireInterval: Infinity, knee: 0.015, creature: true,
     holds: true, // it is flown clear of the bodies' pull
     arrives: Object.freeze({ near: 700, far: 900, room: 260 }), // the whole of it in view
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 170, minSpeed: 90, accel: 90, boostSpeed: 280, boostMax: 1000, boostMinStart: 1, pitchRate: 1, yawRate: 1, rollRate: 2.4, alignRate: 4 },
   },
-  rayhorn: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  rayhorn: { class: 'creature', big: true, hull: 240, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   raywing: { class: 'creature', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   raytail: { class: 'creature', big: true, hull: 100, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Storm Fort: a ring round a keep that holds its ground, turning (see stormfortfight.js); its great coils (its

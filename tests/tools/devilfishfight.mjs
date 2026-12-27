@@ -1,25 +1,39 @@
 // What the Devilfish's fight is like: how often it falls and in how long, whether you would have died, and what each of its attacks
 // took off you, by hands and sector. For a change to its attacks (src/sim/devilfishattacks.js) or its mind (devilfishmind.js).
 //
-//   node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds 6] [--from 1] [--wing 0] [--seconds 300] [--gone 'tail,horn left'] [--gun scatter]
+//   node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds 6] [--from 1] [--wing 0] [--seconds 300] [--gone 'tail,horn left'] [--gun scatter] [--aims horns|hull]
 //
-// Each attack: how many a fight, how many of them hurt you, and the hull and shield they took a fight. `bump`: its hull or yours
-// flown into. `far`: the share of the fight it was more than 400 off you. `--gun`: your gun, for how a short one fares. `--gone`: those parts of it (by their joints: horn, wing, right, left; tail) are off from the first. A bolt's harm is put to the last attack that fired any.
+// Each attack: how many a fight, how many of them hurt you, the hull and shield they took a fight, and in how many of the fights that
+// reached its stage it came at all (whoever it was for). `horns gone`: in how many fights, and at what hull. `bump`: its hull or yours
+// flown into. `far`: the share of the fight it was more than 400 off you. `--gun`: your gun, for how a short one fares. `--aims`: only
+// at its horns while it has one and at its hull from then on, or at its hull all along (else at whatever of it is nearest). `whole`, `one horn`, `none`: what you took a minute
+// (hull and shield) while it had both horns, one, and none. `--gone`: those parts of it (by their joints: horn, wing, right, left; tail) are off from the first. A bolt's harm is put to the last attack that fired any.
 import { flyBoss } from '../bossquarrykit.js';
+import { HANDS, shooter } from '../handskit.js';
+import { RAY } from '../../src/sim/devilfishattacks.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
 await holdSlot();
 
 const args = process.argv.slice(2), option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
-const seeds = Number(option('--seeds', 6)), from = Number(option('--from', 1)), seconds = Number(option('--seconds', 300)), wing = Number(option('--wing', 0)), gone = option('--gone', '').split(',');
+const seeds = Number(option('--seeds', 6)), from = Number(option('--from', 1)), seconds = Number(option('--seconds', 300)), wing = Number(option('--wing', 0)), gone = option('--gone', '').split(','), aims = option('--aims', null);
+const AIMS = { horns: (e) => e.role === 'rayhorn' || (e.role === 'devilfish' && e.ai.lost.hornR && e.ai.lost.hornL), hull: (e) => e.role === 'devilfish' };
 for (const hands of option('--hands', 'average,good').split(',')) for (const number of option('--sectors', '5,10').split(',').map(Number)) {
-  const by = {}, rows = [];
+  const by = {}, rows = [], met = [], bare = [], horned = [[0, 0], [0, 0], [0, 0]];
   let steps = 0, off = 0;
   for (let seed = from; seed < from + seeds; seed++) {
-    let act = null, firing = null, last = null, hurt = new Set();
-    rows.push(flyBoss({ boss: 'devilfish', primary: option('--gun', 'pulse'), number, wing, mates: wing, tier: 'regular', hands, seed, roster: seed, seconds, level: hands === 'good' ? 5 : 3, watch(sim, events) {
+    let act = null, firing = null, last = null, hurt = new Set(), hornless = null;
+    const came = new Set(), reached = { stage: 1, came };
+    met.push(reached);
+    rows.push(flyBoss({ boss: 'devilfish', primary: option('--gun', 'pulse'), number, wing, mates: wing, tier: 'regular', hands: aims ? (n) => shooter(HANDS[hands], n, { takes: AIMS[aims] }) : hands, seed, roster: seed, seconds, level: hands === 'good' ? 5 : 3, watch(sim, events) {
       for (const p of sim.boss?.role === 'devilfish' ? sim.boss.parts : []) if (gone.includes(p.mount.joint)) p.alive = false;
       if (sim.boss?.alive) [steps, off] = [steps + 1, off + (sim.boss.flight.position.distanceTo(sim.player.flight.position) > 400)];
+      if (sim.boss?.role === 'devilfish') {
+        const { ai, phase, dmg: { hull, hullMax } } = sim.boss;
+        reached.stage = Math.max(reached.stage, phase);
+        if (ai.act && ai.act.mode !== 'set') came.add(ai.act.what);
+        if (hornless === null && ai.lost.hornR && ai.lost.hornL) bare.push(hornless = hull / hullMax);
+      }
       const { dmg } = sim.player, now = sim.boss?.ai.act ?? null, ours = events.filter((e) => e.type === 'ray' && !e.mate);
       if (now && now !== act && now.mode !== 'set' && now.who === sim.player) {
         act = now;
@@ -27,6 +41,10 @@ for (const hands of option('--hands', 'average,good').split(',')) for (const num
       }
       for (const e of ours) if (e.what === 'gun' || e.what === 'walls') firing = [sim.boss?.ai.act, sim.boss?.ai.over].find((a) => a?.what === e.of) ?? firing;
       const took = last ? Math.max(0, last.hull - dmg.hull) + Math.max(0, last.shield - dmg.shield) : 0;
+      if (sim.boss?.role === 'devilfish') {
+        const row = horned[sim.boss.ai.lost.hornR + sim.boss.ai.lost.hornL];
+        [row[0], row[1]] = [row[0] + took, row[1] + 1 / 3600];
+      }
       if (took > 0) {
         const hit = ours.find((e) => e.what === 'hit'), bolt = Math.abs(took / (4 * sim.difficulty.damage) % 0.25) < 2;
         const what = hit?.of ?? (sim.boss?.ai.caught ? 'horns' : events.some((e) => e.type === 'playerHit') && bolt && firing ? firing.what : 'bump');
@@ -39,5 +57,7 @@ for (const hands of option('--hands', 'average,good').split(',')) for (const num
   }
   const mean = (f) => rows.reduce((n, r) => n + f(r), 0) / rows.length;
   console.log(`${hands}, sector ${number}, wing ${wing}: falls ${rows.filter((r) => r.down !== null).length}/${seeds}, ${mean((r) => r.flown).toFixed(0)} s, takes ${mean((r) => (60 * r.taken) / r.flown).toFixed(0)} a minute, ${(Object.values(by).reduce((n, r) => n + r.n, 0) / rows.reduce((n, r) => n + r.flown / 60, 0)).toFixed(1)} attacks a minute, far ${((100 * off) / steps).toFixed(0)}%, you would die in ${rows.filter((r) => r.fell !== null).length}${rows.some((r) => r.fell !== null) ? ` (after ${rows.filter((r) => r.fell !== null).map((r) => r.fell.toFixed(0)).join(', ')} s)` : ''}, mates lost ${mean((r) => r.lost).toFixed(1)}`);
-  console.log(Object.entries(by).sort((a, b) => b[1].took - a[1].took).map(([what, r]) => `  ${what} ${(r.n / seeds).toFixed(1)}, ${(r.landed / seeds).toFixed(1)} landed, ${(r.took / seeds).toFixed(0)}`).join('\n'));
+  const inHow = (what) => { const of = met.filter((m) => m.stage >= RAY[what].stage); return `${of.filter((m) => m.came.has(what)).length} of ${of.length}`; };
+  console.log(`  horns gone in ${bare.length}${bare.length ? `, half of them by ${(100 * bare.sort((a, b) => a - b)[bare.length >> 1]).toFixed(0)}%` : ''}; you took a minute ${horned.map(([took, minutes], k) => `${['whole', 'one horn', 'none'][k]} ${minutes ? (took / minutes).toFixed(0) : '-'}`).join(', ')}`);
+  console.log([...Object.keys(RAY), 'bump'].map((what) => [what, by[what] ?? { n: 0, landed: 0, took: 0 }]).sort((a, b) => b[1].took - a[1].took).map(([what, r]) => `  ${what} ${(r.n / seeds).toFixed(1)}, ${(r.landed / seeds).toFixed(1)} landed, ${(r.took / seeds).toFixed(0)}${RAY[what] ? `, came in ${inHow(what)}` : ''}`).join('\n'));
 }

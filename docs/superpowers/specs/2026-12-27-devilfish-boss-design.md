@@ -53,17 +53,17 @@ Stages at 100, 60 and 30% of its hull. Harm is before the sector's scale (1.46 a
 |---|---|---|---|---|---|
 | **Ripple** | 1 | a wing lifts, its guns light from the root out, one stays dark: 0.9 s | seven guns in that order over 0.5 s, 7 bolts each: a sheet of lanes 34 apart, 430 fast, reach 900, 13 each. Stage 2: the other wing 1.6 s later | the dark gun's lane, at most 30 from you; or over or under | outer wing: three guns, none dark, clear beyond them |
 | **Drill** | 1 | 640 off or more it lines up and starts to roll, six guns lit: 1.3 s | at you, never backing off, rolling 80° a second, both wings firing 2.4 s or until it is 280 off: two lanes that turn round a middle laid 60 to one side of you and drifting on that way at 40; 380 fast, 15 each | go with the middle, or outside its tips | outer wing: that lane is half as wide |
-| **Horns** | 1 | 370 to 540 off, coming at you, they swing wide, inner edges lit: 1.3 s | shut in 0.3 s: level, 240 across, 30 thick, to 180 ahead: 88, thrown 60. Stage 2: it may hold instead: 12, then 12 a second, 3 s at most | over or under. Held: boost, or 60 of damage into that horn, from anyone | one: half as wide, no hold. Both: none |
+| **Horns** | 1 | 430 to 600 off, coming at you, they swing wide, inner edges lit: 1.3 s | shut in 0.3 s: level, 240 across, 30 thick, to 180 ahead: 88, thrown 60. Stage 2: it may hold instead: 12, then 12 a second, 3 s at most | over or under. Held: boost, or 60 of damage into that horn, from anyone | one: half as wide, no hold. Both: none |
 | **Lance** | 1 | whoever sits in the 40° behind its tail, 120 to 900 off, for 0.7 s: the fins spread, light runs to the eye, a thin line follows them 1.5 s, still for the last 0.8 | one beam down that line, 0.6 s, 9 thick, reach 900: 80. Stage 3: it sweeps once, level, 15° in 0.8 s | aside once the line is still; of a sweep, over or under | tail: none |
 | **Whip** | 1 | horns shut, its eye gathers, the tail rises over its back: 1.2 s | lashes for 1.8 s: a flat ribbon that weaves 140 from bend to bend, 400 fast, 18 a bolt | over or under | tail: none |
 | **Cross** | 2 | both wings forward, all guns lit: 0.9 s | each wing fires across to your other side; the two walls meet at you as one with holes 48 wide; three times, 1 s apart, the holes half a step on. 440 fast, 15 each | from hole to hole, or over | outer wing: that side is open past 150 |
 | **Breach** | 2 | it dives under you, an amber light on your belly: 1.6 s; then the place is fixed and a bar of light lies across it, 1.6 s to rise | straight up through that place: 100, thrown 80 | across the bar of light | both horns: 140 across for 240, 65 |
 | **Noose** | 2 | a wing tip burns: 1 s | once round where you will be, 300 out, level, drawing at 230 a line of fire 32 high; closed, it draws tight in 2.2 s: 60 | over or under at any time, or out of the mouth | both outer wings: none |
-| **Shears** | 3 | horns wide, a thin line from each: 1 s | a beam from each, 9 thick, reach 900, 35° out either side; they shut in 1.8 s where you were: 80 | over or under | a horn: one beam. Both: none |
+| **Shears** | 2 | horns wide, a thin line from each: 1 s | a beam from each, 9 thick, reach 900, 35° out either side; they shut in 1.8 s where you were: 80 | over or under | a horn: one beam. Both: none |
 | **Wrap** | once at 60%, then stage 3 | from 560 (460 at the least) to 1,200 off it rolls on its side, everything lit: 2.6 s, **the one attack said in the middle of the screen** | at 280, steering no more for the last 1.8 s; horns and wings shut on the place you were: 130. Then 3 s straight with its joints open: half as much again to its hull | out over its back, 40 | each horn or wing gone is a gap |
 
 **Never a fixed round.** Free to attack, it scores those it has: how soon it can begin each from where it flies now, the part whole, how
-long since each was used; its last two are out, so it never does the same twice running. The next one's sign may begin as the last shots
+long since each was used, and one it has not shown you yet comes first of all but these; its last two are out, so it never does the same twice running. The next one's sign may begin as the last shots
 of a volley go (0.4 s before they are out, 0.6 and 0.7 by its stage), so no two do their harm at once.
 
 **Who they are for** (`bossquarry.js`): the lance whoever is behind it; the horns whoever it passes; the ripple, whip, cross, drill, breach
@@ -72,14 +72,18 @@ the whip, the shears and the wrap, as hard as near; sitting behind brings the la
 
 # 4. Parts
 
-| Part | Role | Strength, of a hull of 1,650 | Lost |
+| Part | Role | Strength, of a hull of 1,780 | Lost |
 |---|---|---|---|
-| each horn | `rayhorn` | 120 | see the tables; a dark stump |
+| each horn | `rayhorn` | 240 | see the tables; a dark stump |
 | each outer wing, four guns | `raywing` | 130 | see the tables; a red joint, and it turns wide that way |
 | the tail | `raytail` | 100 | no lance, no whip |
 
 Any order, or none: they guard nothing, and its hull can be hurt by any gun from first to last. A part lost tears a share off the hull.
-Its hull is 1,650 and its knee 0.015 (the Leviathan's 1,480 and 0.0232), a part tears off 4%: the Leviathan's bands hold for it, and none is loosened.
+Its hull is 1,780 and its knee 0.015 (the Leviathan's 1,480 and 0.0232), a part tears off 4%: the Leviathan's bands hold for it, and none is loosened.
+
+**A horn was 120, the hull 1,650 and the shears the last stage's** (changed 27 December). Standing off with its face to you, it holds its horns out to every
+shot: both were gone by 72% of its hull, and the shears never came in 192 fights. From its second stage, and with horns of 240, they come in about four fights in ten that reach it.
+The hull is 1,780 because, on its new way of flying, a rail brought it down in 26.3 s at sector 4 (at least 28).
 
 **How it dies.** Its body folds in on itself, its horns apart, and it comes to pieces at its joints.
 
@@ -113,24 +117,23 @@ the Devilfish from the next time it is read.
 - It began an attack every 10 to 13 s, two thirds of its time spent getting into place. It now takes what it stands right for, does a short
   one (whip, ripple, cross, shears) on its way to a great one, gives up after 8 s, and flies on for the next as a volley's last shots go:
   one every 6 to 7 s.
-- The ripple, the whip and the cross are laid on where you are headed late in their sign (0.6 to 0.8 s in, flying straight on), not early:
+- The ripple, the whip and the cross are laid on where you are headed late in their sign (0.6 to 0.8 s in; the whip and the cross as if you fly straight on), not early:
   they missed a pilot who had done nothing about them. The way out of each is the same and is tested from every side.
-- The great move is fixed 1.5 s before it shuts (it was 1.8), shuts at its mouth and not at its middle, and its body still comes with both horns off.
-- The lance takes 90 where it took 105, and the rest more, so no one attack is the fight.
+- The great move shuts at its mouth and not at its middle, and its body still comes with both horns off.
+- The lance took 90 where it had taken 105, and the rest more, so no one attack is the fight (80 now, below).
 - Whoever lies against its hull for half a second is thrown clear, over or under it: it used to push them on before it for good.
 - Each outer wing lost, it rests 1.2 s longer after each attack; its tail gone, it attacks a third less and does two thirds of the harm.
 - The breach's light is on your belly however you lie, and the words speak of the bar of light, which is where it comes through.
 
 **Its last step** (sounds, words, its light, its film).
 
-- **The lance stays at 90** (131 at sector 10, where an average ship has 117 of hull). The greatest single warned hit of each other boss there,
+- **The lance stayed at 90 then; it is 80 since it stands off** (131 at sector 10, where an average ship has 117 of hull). The greatest single warned hit of each other boss there,
   by the same scale: the Ironmaw's rail 146; the Ovarch 120 (measured, `playerHit`); the Prism's boosted shot 109; the Swarm's spear 70; the
   Dreadnought's beam 66; the Maelstrom's beam 58; the Arsenal's torpedo 44; the Storm Fort's surge 38. The Leviathan's lunge was 138. So it is under the
   hardest of them, and above most. Its breach was 160 and is brought down to 100 (146 there), level with the
-  hardest. **Its great move (204) is above all of them**, with 2.6 s of warning said mid-screen, and its horns (138) level with the lunge: left as they were balanced, for the owner to say.
-- **The drill and the shears still matter little to one who keeps at its tail.** Neither can bite there: the drill begins 660 off or more, the
-  shears 400, both at one ahead of it, so it would have to fly clear of a pilot who follows it. That is another attack, not a choice of when. The
-  lance is what one behind it meets.
+  hardest. **Its great move (204) was above all of them**, with 2.6 s of warning said mid-screen, and its horns (138) level with the lunge. Since it stands off they are 190 and 128, the lance 117.
+- **The drill and the shears bit nobody who keeps at its tail**, as both begin far off and ahead of it. The lance is what one behind it meets. It now flies
+  clear of a pilot who follows it (below): the drill comes in some six fights in seven.
 - **Twenty sounds of its own** (`src/audio/devilfish.js`): a sign for each attack, as long as its warning, no two alike in shape, and what each then
   does; the ripple's six notes leave out the dark gun's, whichever it is, the lance's climb stops when its line does, the breach's call sinks and comes up. A sign for a
   wingman is only as loud as it is near. Its death ends any still sounding.
@@ -166,8 +169,15 @@ showed me that I approved?"; "update the mechanic so it flies further out and do
 - No lance straight off its breach (whoever it came through is under its tail, not after it), and no breach or great move straight after its noose.
 - The horns warn 1.3 s, not 0.9, as they come from farther. One it holds is carried at its own pace (it used to run away with them at 300).
 - Its harness is as it was, pilots and limits both. (Half way through, its ace had been taught to boost later and to leave a breach by the nearer side, as it lost up to 57 a minute; with the great move, the drill and the pace mended it needs neither.)
-- Figures, before and after: average pilot's falls of 48 at sectors 5, 8, 10 and 12: 47, 45, 42, 42 and 48, 46, 47, 40; with a scatter gun 48, 48, 46, 41 and 48, 48, 46, 39, in as long or less; hull lost a minute by one who does
-  not dodge: 186 and 169 over 18 seeds (at least 150); the ace: under 10 in every stage, both.
+- **All ten in a fight.** One it has not shown you yet is worth three times as much to it as one it has (`UNSEEN`). Of the fights of an average pilot that reach its stage (48 at each
+  of sectors 5, 8, 10 and 12), the ripple, whip, horns, lance, cross and great move come in 95% or more, the breach in 91%, the drill in 88%, the noose in 80%, the shears in 33% (43% on forty other seeds),
+  as they need a horn and half of the fights have lost both by 60% of its hull. (With horns of 300: 60%. Not done: a change to the approved strength is the owner's.)
+- **Its horns point at where you will be.** They were carried along the way it flew, your own pace in it, and passed over or under one who only circled it: a third of them met one who
+  did nothing about it, and its first stage took 58 a minute on fresh seeds. Now its face is on that place as they come, and they meet it; over or under is the way out still. They begin 430 to 600 off (370 to 540 before),
+  so that their sign is seen for longer. It waits for you to have it within 26 degrees of your nose, not 34.
+- **Going for the horns first pays.** Average hands on 48 seeds at sectors 8 and 12: 43 and 34 falls aiming at the horns while it has one, 36 and 25 aiming at its hull alone (`devilfishfight --aims`). What a part tears off stays 4%.
+- Figures, main's and now: average pilot's falls of 48 at sectors 5, 8, 10 and 12: 48, 48, 46, 41 and 48, 46, 46, 40; with a scatter gun 48, 48, 46, 41 and 48, 46, 46, 39; hull lost a minute by one who does
+  not dodge, on 80 fresh seeds: 124, 185 and 179 by stage (at least 60 each, 150 their mean); the ace, on the harness's seeds: 0, 4 and 4 (at most 10).
 - `node tests/tools/devilfishseen.mjs` measures what is seen, and `tests/devilfishseen.test.js` holds it: 85% or more of the signs of the ripple, drill, whip, cross, breach, noose, shears and great move read from the seat.
-- Still by nature: the horns, the breach and the great move fill the view as they land, and the noose is a ring round you. Few drills come (about one fight in three):
-  whoever chases it takes away the room it needs. Of its shears' fire some two thirds read: who flies at it is soon too near to see both beams.
+- Still by nature: the horns, the breach and the great move fill the view as they land, and the noose is a ring round you. Over 20 seeds a stage and pilot, the signs of
+  the shears read 76% of the time and their fire 47%, less than on the test's own seeds (at least 85 and 55): who flies at it is soon too near to see both beams, and with one horn gone its one light is at the edge of the screen.

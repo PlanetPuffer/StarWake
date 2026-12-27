@@ -2,7 +2,8 @@
 // it and misses whoever takes its way out, from every side; what a part shot off takes from them; which it takes, and when.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
+import { forwardOf } from '../src/sim/flight.js';
 import { RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
 import { messageFor } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
@@ -42,6 +43,52 @@ test('the ripple: beside where you are one gun stays dark, and its lane is clear
     assert.ok(lit.lost >= 20, 'the lanes beside it are not clear');
     assert.equal(attacked(kit, 'ripple', { watch: fly }).lost, 0, `seed ${seed}: in the dark gun's lane`);
   }
+});
+
+test('the ripple is laid along the level turn you fly, never along your climb: over it stays the way out', () => {
+  const kit = ray({ at: SIDES[0] }), { player } = kit.sim, turned = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.5);
+  let laid = null;
+  // Round to one side and up, all the while.
+  attacked(kit, 'ripple', { throttle: 1, hands: () => ({ aimDir: forwardOf(player.flight.quaternion, new Vector3()).setY(0).normalize().applyQuaternion(turned).setY(0.6).normalize() }), watch({ act }) { laid ??= act.ghost?.turn.clone() ?? null; } });
+  assert.ok(Math.hypot(laid.x, laid.z) > 3, `${Math.hypot(laid.x, laid.z).toFixed(1)} round, as they turn`);
+  assert.equal(laid.y, 0);
+});
+
+test('the drill comes on till it is all but upon you, and then holds its fire: so near, its lanes leave no way between them', () => {
+  const kit = ray({ at: new Vector3(0, 0, -700) }), off = new Map();
+  const { events } = attacked(kit, 'drill', { throttle: 1, hands: (boss) => ({ aimDir: boss.flight.position.clone().sub(kit.sim.player.flight.position).normalize(), boost: true }), watch({ sim, boss, act, t }) {
+    if (act.mode === 'do') off.set(t, boss.flight.position.distanceTo(sim.player.flight.position));
+  } });
+  const fired = events.filter((e) => e.what === 'gun' && e.of === 'drill').map((e) => off.get(e.t)), near = [...off.values()].filter((d) => d < RAY.drill.passes);
+  assert.ok(fired.length >= 2, `${fired.length} bursts from farther off`);
+  assert.ok(near.length > 0.3 / DT, `one who flies at it is within ${RAY.drill.passes} for ${near.length} steps`);
+  assert.ok(Math.min(...fired) >= RAY.drill.passes - 5, `it fired ${Math.min(...fired).toFixed(0)} off`);
+});
+
+test('its horns are turned on where you will be as they shut, not aside along its own way: they meet one who holds a turn round it', () => {
+  for (const seed of [5, 6, 7]) {
+    const kit = ray({ seed, at: SIDES[0] }), { player } = kit.sim;
+    let aside = null;
+    attacked(kit, 'horns', { throttle: 1, extra: { holds: false }, hands: (boss) => ({ aimDir: new Vector3(0.3, 1, 0.2).cross(player.flight.position.clone().sub(boss.flight.position)).normalize() }), watch({ boss, act }) {
+      if (act.shut && aside === null) aside = forwardOf(boss.flight.quaternion, new Vector3()).angleTo(act.ghost.position.clone().sub(boss.flight.position));
+    } });
+    assert.ok(aside !== null && aside < 0.05, `seed ${seed}: ${aside?.toFixed(3)} rad off`);
+  }
+});
+
+test('what it has not shown you yet in a fight comes sooner: every one of them, held in its last stage, in its first thirteen', () => {
+  let missed = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { sim, boss } = ray({ stage: 3, seed }), came = new Set();
+    let n = 0, last = null;
+    for (let t = 0; t < 180 && n < 13; t += DT) {
+      sim.step(DT, controls(sim, { throttle: 0.5 }));
+      const { act } = boss.ai;
+      if (act && act !== last && act.mode !== 'set') { came.add(act.what); last = act; n++; }
+    }
+    missed += Object.keys(RAY).filter((what) => what !== 'lance' && !came.has(what)).length; // (the lance is for whoever is behind it)
+  }
+  assert.equal(missed, 0, `${missed} of 54 never came`);
 });
 
 test('a wing shot off takes its guns: a ripple of three with none dark; both gone, no noose; both horns, no horns or shears; the tail, no lance or whip', () => {
