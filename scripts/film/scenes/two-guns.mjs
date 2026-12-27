@@ -67,7 +67,7 @@ export const SCENES = {
   },
   shot: {
     words: 'A shot: it kicks back, the split opens, light runs along it, and it settles', seconds: 5,
-    set: () => { out('gunship'); hold(130); slow(0.45); }, fly: () => { clear(); hold(130, 0, 4); f.throttle = 0; point(foe.flight.position); sw.input.fire = true; },
+    set: () => { out('gunship'); f.velocity.set(0, 0, 0); hold(130, 0, 4); slow(0.45); }, fly: () => { clear(); foe.stun = 99; f.velocity.set(0, 0, 0); f.throttle = 0; point(foe.flight.position); sw.input.fire = true; },
     eye: (u) => by(-1.9 - 0.9 * u, 1.7, 5.4), at: () => by(-3.9, -0.5, -0.6), up, fov: 46, rigid: true,
   },
   blast: {

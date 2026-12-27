@@ -104,7 +104,7 @@ export function createTwoGunsView(sim, scene, effects, drawnAt) {
       b.at.copy(pos);
       b.wide = wide;
       b.born = sim.time;
-      effects.flame(pos, WHITE, wide * 0.36, 0.1);
+      effects.flame(pos, WHITE, wide * 0.2, 0.07);
       for (const i of [0, 1]) for (let n = quality === 'high' ? -2 : 0; n <= (quality === 'high' ? 2 : 0); n++) {
         const a = n * 0.52, s = i ? 1 : -1;
         effects.bounceSpark(_p.set(s * Math.cos(a), Math.sin(a), 0).multiplyScalar(wide * 0.2).add(pos), HOT[i]);
