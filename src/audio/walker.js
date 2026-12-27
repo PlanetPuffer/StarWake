@@ -98,7 +98,7 @@ export const WALKER_SOUNDS = Object.freeze({
   /** The doors of its rack up, and ten noses lit. */
   walkerRacks: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold: 0.4, play(k, t, out, seconds) {
     for (const at of [0, 0.14]) k.clang(300, t + at, 0.2, 0.09, out);
-    for (let i = 0; i < 5; i++) k.tone('square', 980, 980, t + seconds * (0.4 + 0.11 * i), 0.04, 0.03, out); } },
+    for (let i = 0; i < 5; i++) k.tone('square', 980, 980, t + seconds * (0.4 + 0.143 * i), 0.04, 0.03, out); } },
   /** One rocket of the ten. */
   walkerRocket: { bus: 'guns', takes: 0, dur: 0.5, gap: 0.04, play(k, t, out) {
     k.tone('thump', 170, 70, t, 0.12, 0.14, out, { slide: 0.06 });
