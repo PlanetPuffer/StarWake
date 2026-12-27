@@ -607,3 +607,30 @@ The owner: "redraw the old landmarks". The arcology and the swallowed wreck are 
 - **Solids** hold the distances of the others (`tests/relics.test.js` now holds both). Each is one draw, the arcology of 15,000 triangles and 1,700 solids, the ship of 23,000 and 1,200.
 
 **Frame cost**, M2 Pro, 1728 by 1000 at double density, close by each, best of 5, the same planet with the old drawing and the new, other builds running: High 6.9 / 6.9 (arcology) and 6.3 / 6.5 (ship), Low 1.9 / 1.9 and 1.4 / 1.5. Draw calls from 168 to 165 and 110 to 110. Landing, `tests/tools/planetload.mjs` on ten planets of each kind: the arcology's median 1 ms sooner, the ship's 3 ms sooner.
+
+## Built: step 13, the gas giant's look
+
+A debug planet: `Tab` + `Enter`. No run has one, and a test holds every other planet to what it was. `src/sim/world.js` is untouched.
+`npm run shot -- gasgiant`, `npm run film -- gas-giant`.
+
+- **The sea** is a real volume, not a floor: each pixel looks into the cloud and gathers its light, so there are billows, valleys, towers up to
+  about 520 over the level, and a dive goes in and out by degrees. It is worked out at under a third of the screen's width and kept from
+  frame to frame. Loose cloud 70 to 330 up streams against the billows. The works shade the cloud under them.
+- **Storms** glow inside it, mostly the way you look, 750 to 2,900 off. Light only.
+- **The works:** four, 560 to 860 from one to the next, decks 150 to 205 over the level: a well, a still or a quay, slowly swaying, with vapour, a
+  flare, and three lighters going from pad to pad.
+- **For step 14** (`src/gen/gasworks.js`, plain data for the sim and the view alike, in units of `UNIT` = 10): `planWorks(seed)` says where they stand,
+  `worksAt(work, time, out)` how each hangs at a moment, `SEATS` are three flat empty rounds on every deck for targets and guards, and
+  `SOLIDS` is what a ship strikes, as rods with round ends; seats and solids are carried by the pose `worksAt` gives. In the view a target is a
+  child of that works' own object. Heights in `planWorks` are over `terrain.mean`, the cloud's level.
+- **What step 14 must change:** the ground now lies 2,400 under the level, only so that nothing is struck.
+  The level is `terrain.cloud`, which the height on the HUD already reads.
+- **Bolts that harm** want a new place in `createStorms` (`src/render/gasgiant/world.js`): today's are the view's own and the sim knows nothing of them.
+
+**Cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 7 with other builds running: High 8.5 to 9.2 ms in its four views (high over it, low
+with your guns firing, skimming it, inside it) against 7.2 over the ocean, of the 12 allowed; Low 2.1 to 3.0 against 1.5. It misses the
+aim of costing no more than the ocean by 1.3 to 2.0. On a calmer machine, before the last work on its grain, it read 0.3 to 0.8 more. Loading takes about half
+the ocean's time (170 ms against 350, busy machine). Not measured: heat, a real fight over it.
+
+**Given up for the cost:** the cloud is drawn at 0.29 of the screen's width on High (0.36 on Low, with fewer steps), so its finest edges are
+soft, and softer still for a moment in a quick turn; the works take no shade from the cloud, and only the nearest four of them or the lighters shade it.
