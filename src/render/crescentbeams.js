@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { BEAM } from '../sim/crescentcharge.js';
 
-const GLOW = 2.1;  // drawn this much wider than it burns, all of that soft
-const STAR = 5;    // the light where they meet, its half width over the reach of its burn
+const GLOW = 1.8;  // drawn this much wider than it burns, all of that soft
+const STAR = 3.4;  // the light where they meet, its half width over the reach of its burn
 
 const VERTEX = `attribute float aLong; varying vec3 vAt, vFrom, vAlong, vP; varying float vWidth;
 void main() {
