@@ -310,6 +310,10 @@ export function createGateView(group, effects) {
       effects.explosion(part.flight.position, 7);
       effects.debris(part.flight.position, 16);
     },
+    /** Gate `ship` is broken: blasts where its heart and its petals stand, as it goes. */
+    end(ship) {
+      for (const p of ship.parts) if (p.role === 'gatepetal' || p.role === 'gateheart') { effects.explosion(p.flight.position, 14); effects.debris(p.flight.position, 12); }
+    },
     /** This frame: `late` seconds before the sim's own time, seen by `camera` on a screen `heightPx` high. */
     draw(time, late, camera, heightPx) {
       if (!v) return;

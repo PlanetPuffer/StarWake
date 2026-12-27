@@ -795,8 +795,10 @@ export function* buildActors(sim, root, shade = null) {
           if (ev.role === 'arsenal') ordnance.laneOff();
           break;
         }
-        if (entry?.whole && !entry.ship.mount.host.alive) break; // it goes with its ship, whose own blasts these are
-        if (entry?.ship.mount?.host.role === 'greatgate') gate.lost(entry.ship);
+        const dying = entry?.ship, host = dying?.mount?.host;
+        if (entry?.whole && host && !host.alive) break; // it goes with its ship, whose own blasts these are
+        if (host?.role === 'greatgate') gate.lost(dying);
+        else if (dying?.role === 'greatgate') gate.end(dying);
         else if (entry?.whole) warships.lost(entry.ship);
         else if (entry) { // cut from its mesh before its despawn takes it away
           if (entry.ship.lander) landerLook.spill(entry, (drawn) => wreckage.spill(entry.ship, drawn, LOAD_PUFF));
