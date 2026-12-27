@@ -3,7 +3,7 @@
 //
 //   npm run film -- vigil-wave <out>
 import { engage, f, point, sim, steer, sw, v } from '../kit.js';
-import { DOWN, c, clear, frames, its, put, stage } from './bombard-wave.mjs';
+import { DOWN, c, clear, frames, its, over, put, stage } from './bombard-wave.mjs';
 
 let ships = [];
 /** Raiders of its side about it, at places of its frame. */
@@ -30,7 +30,7 @@ export function SCENES() {
       fly() { clear(ships); if (ships[0].alive) engage(ships[0]); else { sw.input.fire = false; steer(its(0, 0, 0), 0.05); } },
     },
     burn: {
-      seconds: 9, seat: true, words: 'A lamp with nobody to cover burns you: turn as its line lies still',
+      seconds: 8, words: 'A lamp with nobody to cover burns you: turn as its line lies still',
       set() { stage('vigil', 7, { quiet: true }); put([-300, 90, -260], its(0, 0, 0), 60); frames(4, () => lines().length); turned = 0; },
       fly() {
         clear();
@@ -38,6 +38,7 @@ export function SCENES() {
         f.throttle = 0.7;
         steer(turned > 0 ? f.position.clone().add(v(1, 0.6, 0).applyQuaternion(f.quaternion).multiplyScalar(500)) : its(0, 0, 0), turned > 0 ? 0.08 : 0.03);
       },
+      eye: () => over(f.position)[0], at: () => over(f.position)[1],
     },
     mate: {
       seconds: 8, words: 'It burns your squadmates too',

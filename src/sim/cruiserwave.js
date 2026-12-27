@@ -36,7 +36,7 @@ export const SIEGE = Object.freeze({ every: 15, first: 13, harm: 60, off: 380, t
 /** What a lamp's light leaves of a hit on the ship it covers, one of its wave within LAMP.reach. */
 export const COVER = Object.freeze({ takes: 0.7 });
 /** A free lamp's burn: one from the ship every `gap` s, a lamp's own every `every`, the first `first` s after it is here, down a line as lineshot.js has it. */
-export const BURN = Object.freeze({ gap: 3, every: 6, first: 6, line: Object.freeze({ follow: 0.9, hold: 0.4, burn: 0, width: 1.5, damage: 5.5, reach: 900 }) });
+export const BURN = Object.freeze({ gap: 3, every: 6, first: 6, line: Object.freeze({ follow: 0.9, hold: 0.4, burn: 0, width: 1.5, damage: 4, reach: 900 }) });
 /** The Vigil keeps this far from who it is after, at `pace`, coming round at `turn` radians a second, its top leant to them (`lean`: a tangent). */
 export const CHASE = Object.freeze({ off: 420, pace: 28, turn: 0.2, lean: 0.8 });
 /** Its parts that count have this share of the hull they have in a battle, where a fleet shoots at them. */
@@ -44,9 +44,9 @@ export const TOUGH = Object.freeze({ vigil: 0.8, bombard: 0.5 });
 /** Its parts pay this share of what they do in a battle: 600 in all, as the Crescent's. */
 export const PAYS = Object.freeze({ vigil: 2 / 3, bombard: 0.6 });
 /** Its own hull before the sector's scale: any shot of yours on it counts, as on the Crescent's. Each part that counts takes its share of it when it goes, so with all of them off it is broken too. */
-export const HULL = Object.freeze({ vigil: 1500, bombard: 1400 });
+export const HULL = Object.freeze({ vigil: 1250, bombard: 1400 });
 /** Its small guns fire this often, with nobody else's beside them. */
-export const FIRES = Object.freeze({ vigil: { pdturret: 2.2 }, bombard: { pdturret: 1 } });
+export const FIRES = Object.freeze({ vigil: { pdturret: 2.8 }, bombard: { pdturret: 1 } });
 /** Its small guns aim this far under their own decks (a mount's cone): the Bombard's mark lies ahead of it, not over it. */
 export const GUN_CONE = -0.35;
 const EASE = 0.2, SETTLE = 0.5; // as the other cruisers make for their places
@@ -66,8 +66,8 @@ const _q = new Quaternion(), _wasTurn = new Quaternion(), _m = new Matrix4();
 const _near = [], _bare = [];
 
 /**
- * A sector's, at most one. `world`: `{ sim, seed, emit, newId(), addPart(host, plan, mount, place), withdraw(part), grind(c),
- * blast(pos, harm), bodies, sees(c), cut(from, to, wide), shell(ship, harm, met) }`: `sees` is whether it sees you, `cut` breaks the rocks
+ * A sector's, at most one. `world`: `{ sim, seed, emit, newId(), addPart(host, plan, mount, place), withdraw(part), destroy(part, by), grind(c),
+ * blast(pos, harm), defeat(design), bodies, sees(c), cut(from, to, wide), shell(ship, harm, met) }`: `sees` is whether it sees you, `cut` breaks the rocks
  * within `wide` of a line, `shell` has its great shot hit `ship` (`met`: broadside.js shellMeets).
  */
 export function createWaveCruiser(world) {
@@ -105,9 +105,12 @@ export function createWaveCruiser(world) {
   /** A navy's, if one is here. */
   const its = () => (sim.waveCruiser?.leads ? sim.waveCruiser : null);
 
-  /** Its hull is gone, or its last part that counts, by `by`. */
+  /** Its hull is gone, or its last part that counts, by `by`: those still standing go with it, and pay as if shot off. */
   function down(c, by) {
-    if (c.alive) breakUp(world, c, by);
+    if (!c.alive) return;
+    c.alive = false;
+    if (by) for (const p of c.vital) if (p.alive) world.destroy(p, by);
+    breakUp(world, c, by);
   }
 
   /** Where its movement is for: you, or where you were last seen. */

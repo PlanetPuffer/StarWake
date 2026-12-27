@@ -26,7 +26,14 @@ export function stage(design, seconds, { wing = 0, quiet = false } = {}) {
 }
 /** Nothing of the sector's own waves about, but what is in `keep`. */
 export const clear = (keep = []) => { for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk' && !keep.includes(e)) e.alive = false; };
+/** Close behind `ship` (its position), the cruiser beyond it: `[eye, at]`, `off` = [back, up, right] of the line to the cruiser. */
+export function over(ship, off = [22, 7, 8], ahead = 0.3) {
+  const way = its(0, 0, 0).sub(ship), out = way.clone().normalize(), right = out.clone().cross(v(0, 1, 0)).normalize();
+  return [ship.clone().addScaledVector(out, -off[0]).addScaledVector(right, off[2]).add(v(0, off[1], 0)), ship.clone().addScaledVector(way, ahead)];
+}
 export const breech = () => c.parts.find((p) => p.role === 'breech');
+/** Where the squadmate its shot is for is. */
+const mate = () => sim.wing[0].flight.position;
 /** To the start of a shot, its breech just open. */
 const opens = (into = 0.2) => { c.wait = Math.min(c.wait, 7); frames(12, () => c.volley && c.volley.t > into); };
 /** The last seconds: what still holds it nearly gone, your shots the end of it. */
@@ -37,7 +44,7 @@ export const DOWN = (design, at) => ({
 });
 
 export function SCENES() {
-  let side = null;
+  let seen = null; // where the picture of `lane` is taken from: over your shoulder till the lane lies still, then where that was
   return {
     comes: {
       seconds: 7, words: 'The Bombard leads their last wave',
@@ -45,15 +52,15 @@ export function SCENES() {
       eye: (u) => its(-300 + 120 * u, 90 - 20 * u, -330 + 90 * u), at: () => its(0, 0, 0),
     },
     lane: {
-      seconds: 9, seat: true, words: 'Its lane follows you, then lies still',
-      set() { stage('bombard', 6, { quiet: true }); put([-60, 80, -760], its(0, 0, 0), 40); opens(); side = null; },
+      seconds: 8, words: 'Its lane follows you, then lies still, then the shot',
+      set() { stage('bombard', 6, { quiet: true }); put([-160, 60, -430], its(300, 60, -430), 40); opens(1); seen = over(f.position, [36, 14, 20]); },
       fly() {
         clear();
-        const v0 = c.volley, still = v0 && !v0.swings;
-        if (still && !side) side = f.position.clone().add(v(0, 1, 0).applyQuaternion(f.quaternion).multiplyScalar(900));
-        f.throttle = still ? 1 : 0.15;
-        steer(side && still ? side.clone() : its(0, 0, 0), still ? 0.07 : 0.05);
+        const lies = c.volley && !c.volley.swings;
+        if (c.volley?.swings) seen = over(f.position, [36, 14, 20]);
+        f.throttle = lies ? 1 : 0.3;
       },
+      eye: () => seen[0], at: () => seen[1],
     },
     shot: {
       seconds: 7, words: 'Out of the lane is out of harm',
@@ -77,13 +84,13 @@ export function SCENES() {
       seconds: 8, words: 'It shells your squadmates too',
       set() {
         stage('bombard', 6, { wing: 3 });
-        const w = sim.wing[0];
         f.position.copy(its(1500, 300, 900));
-        w.flight.position.copy(its(-40, 40, -460));
-        opens(1.5);
+        sim.wing.forEach((w, i) => w.flight.position.copy(its(-40 + 60 * i, 40, -380)));
+        opens(0.5);
+        c.volley.foe = sim.wing[0]; // one time in four it would choose one
       },
       fly() { clear(); f.throttle = 0; },
-      eye: () => its(130, 90, 150), at: () => (c.volley?.foe ?? sim.wing[0]).flight.position,
+      eye: () => over(mate())[0], at: () => over(mate())[1],
     },
     down: DOWN('bombard', [-330, 110, -120]),
   };

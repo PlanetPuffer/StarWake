@@ -67,6 +67,25 @@ test('one leads the last wave of a navy\'s own space with no boss, and nowhere e
   for (const side of ['compact', 'hegemony']) assert.equal(leadsLast({ territory: rival(side), number: 12, you: 'bloom' }), null, `a Bloom pilot in ${side} space`);
 });
 
+test('broken by its hull or by its parts it pays the same, once, and counts in the record', () => {
+  for (const design of DESIGNS) {
+    const paid = ['hull', 'parts'].map((way) => {
+      const { sim, c } = here(design), events = [];
+      if (way === 'hull') { // a shot at its bare hull
+        c.dmg.hull = 1;
+        const at = hullPoint(c, new Vector3(0, 60, design === 'vigil' ? -20 : -60), new Vector3());
+        sim.projectiles.spawn({ pos: at, vel: hullPoint(c, new Vector3(0, 0, design === 'vigil' ? -20 : -60), new Vector3()).sub(at).setLength(400), damage: 50, owner: 'player', life: 1, radius: 0.6 });
+        for (let i = 0; i < 20 && c.alive; i++) events.push(...step(sim));
+      } else for (const p of [...c.vital]) if (p.alive) events.push(...shoot(sim, p));
+      assert.equal(c.alive, false, `${design} by its ${way}`);
+      assert.ok(c.parts.every((p) => !p.alive));
+      assert.deepEqual(sim.defeated, { [design]: 1 }, `${design} by its ${way}`);
+      return events.filter((e) => e.type === 'kill').reduce((n, e) => n + (e.points ?? 0), 0);
+    });
+    assert.deepEqual(paid, [600, 600], design);
+  }
+});
+
 test('it comes with the last wave alone, clear of every body, one at most; the wave ends when it and its ships are down', () => {
   for (const side of ['compact', 'hegemony']) {
     const sim = sector(side);

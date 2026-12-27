@@ -130,6 +130,7 @@ export function breakUp(world, c, by) {
   c.dying = 0;
   lampsOut(c);
   strip(world, c);
+  if (by === 'player') world.defeat(c.design);
   world.emit({ type: 'cruiserDown', id: c.id, design: c.design, side: c.side, by, ...(c.leads && { leads: true }), pos: c.flight.position.clone() });
 }
 
@@ -145,7 +146,7 @@ export function comeApart(world, c, dt) {
 
 /**
  * The cruisers of a sector's battle, kept in `world.sim.cruisers`. `world`: `{ sim, seed, emit, newId(), addPart(host,
- * plan, mount, place), withdraw(part), grind(c), blast(pos, damage, radius), bodies, answer(cap), lost() }`, `answer`
+ * plan, mount, place), withdraw(part), grind(c), blast(pos, damage, radius), bodies, defeat(design), answer(cap), lost() }`, `answer`
  * telling capital `cap`'s commander you broke a part that counts, `lost` whether your side's battle is lost and the enemy's cruiser may yet shoot at you.
  */
 export function createCruisers(world) {

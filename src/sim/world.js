@@ -4220,7 +4220,7 @@ export function createSim({
   const cruisers = createCruisers({
     sim, seed, emit, bodies, grind, addPart, newId: () => nextId++, withdraw: withdrawPart,
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
-    answer: (cap) => broke(fleetOf(cap).commander, sim.time), lost: () => battle?.over === 'lost',
+    defeat: (design) => defeat(design), answer: (cap) => broke(fleetOf(cap).commander, sim.time), lost: () => battle?.over === 'lost',
   });
 
   /** What breaks the rocks within `wide` of the line `from` to `to`. */
@@ -4232,7 +4232,7 @@ export function createSim({
 
   /** A navy's cruiser at the head of a wave (see cruiserwave.js), and what it needs of the world. */
   const waveCruisers = createWaveCruiser({
-    sim, seed, emit, bodies, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, cut: cutRocks,
+    sim, seed, emit, bodies, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), cut: cutRocks, defeat: (design) => defeat(design),
     blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
     sees: (c) => visible(sim, c), wards: (e) => ROLE_STATS[e.role].ward !== undefined,
     shell: (e, harm, met, source) => { if (e !== player || !unhit()) shellOn(e, harm, met, source); },
@@ -6014,7 +6014,7 @@ export function createSim({
     const points = ship.woken
       ? POINTS[ship.role] * WAKE_SCORE // a woken wreck, at its share (it never carries a kit)
       : POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
-    return Math.round(finale && cruiserDue !== 'crescent' && ship.wave === waves.length - 1 ? points * FINALE_PAY : points); // the Crescent's has none of the ships that share is for
+    return Math.round(finale && !cruiserDue && ship.wave === waves.length - 1 ? points * FINALE_PAY : points); // a cruiser's has none of the ships that share is for
   }
 
   /**
