@@ -597,7 +597,8 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * (`slammed`); none but the spits' bolts counted among the bolts. Against a maelstrom, the volleys of beams it lays
  * (`volleys`) and those that hit the player (`beamed`), and the orbs it flings (`flung`) with those that struck them
  * (`struck`); neither counted among the bolts. Against an Organ, the sounds meant for the player (`sounds`), those that struck them
- * (`sounded`) and what they took (`bitten`, all of it hull); not counted among the bolts. The boss's parts broken in
+ * (`sounded`) and what they took (`bitten`, all of it hull); not counted among the bolts. Against a Devilfish, the hull its lance took
+ * (`lanced`) and its body (`bodied`: its horns, its breach, its great move), and its noose and shears (`burned`). The boss's parts broken in
  * the fight (`broken`).
  */
 function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS[role]) {
@@ -613,7 +614,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
   setup(sim, boss);
   const tally = {
     taken: 0, hull: 0, broken: 0, flung: 0, struck: 0, sounds: 0, sounded: 0, bitten: 0, volleys: 0, beamed: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, flared: 0,
-    lobs: 0, splashed: 0, streams: 0, crossed: 0, walls: 0, walled: 0, fins: 0, cloud: 0, rails: 0, railed: 0, spits: 0, blades: 0, bladed: 0, slams: 0, slammed: 0, acid: 0,
+    lobs: 0, splashed: 0, streams: 0, crossed: 0, walls: 0, walled: 0, fins: 0, cloud: 0, rails: 0, railed: 0, spits: 0, blades: 0, bladed: 0, slams: 0, slammed: 0, acid: 0, lanced: 0, bodied: 0, burned: 0,
   };
   const mind = {}; // the pilot's own, for this fight
   const beams = new Map(); // each beam the boss's bodies carry, as it stood last step: { mode, pass, burned }
@@ -651,6 +652,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
       if (ev.type === 'spew' && ev.id === boss.id) tally.spits++;
       if (ev.type === 'bladeThrow') tally.blades++;
       if (ev.type === 'bladeHit') bladed++;
+      if (ev.type === 'ray' && ev.what === 'hit' && !ev.mate) tally[ev.of === 'lance' ? 'lanced' : ['horns', 'breach', 'wrap'].includes(ev.of) ? 'bodied' : 'burned'] += before - d.hull - d.shield;
       if (ev.type === 'jawsSlam' && ev.id === boss.id) { tally.slams++; if (ev.hit) slammed++; }
     }
     if (!volley && role === 'maelstrom' && sim.lines.some((l) => l.struck.has(id))) { volley = true; tally.beamed++; beamed++; }

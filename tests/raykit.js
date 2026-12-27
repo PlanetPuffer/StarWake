@@ -33,11 +33,12 @@ const square = (sim, boss, up) => {
 /** The way out of each: `(sim, boss, act)` the way to fly, as long as its throttle, or null to fly on; asked from 0.3 s into its warning, or once its place is fixed. */
 export const WAYS_OUT = {
   ripple: (sim, boss) => square(sim, boss, 1),
-  drill: (sim, boss, act) => { // to the middle of its turn, and on with it
+  drill: (sim, boss, act) => { // to the middle of the turn as it comes to you, and on with it
     if (!act?.ghost) return null;
-    const { aside, drift, tell } = RAY.drill, side = square(sim, boss, 0).multiplyScalar(act.side);
-    const to = act.ghost.position.clone().addScaledVector(side, aside + drift * (act.mode === 'do' ? act.t : act.t - tell)).sub(sim.player.flight.position);
-    return side.multiplyScalar(Math.max(0.05, Math.min(1, to.dot(side) / 40)));
+    const { aside, drift, speed } = RAY.drill, side = square(sim, boss, 0).multiplyScalar(act.side), p = sim.player.flight.position;
+    const came = (act.mode === 'do' ? act.t : 0) - boss.flight.position.distanceTo(p) / speed;
+    const short = aside + drift * Math.max(0, came) - p.clone().sub(act.ghost.position).dot(side);
+    return short > 0 ? side.multiplyScalar(0.8) : act.ghost.velocity.clone().normalize().multiplyScalar(0.3);
   },
   horns: (sim, boss) => square(sim, boss, -1),
   lance: (sim, boss, act) => (act?.mode === 'do' || act?.t > RAY.lance.fix ? square(sim, boss, 1) : null),

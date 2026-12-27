@@ -93,3 +93,16 @@ the Devilfish from the next time it is read.
 1. This, the hull and how it moves, the old boss gone, saves. 2. The attacks. 3. Balance, squadmates, parts. 4. Sounds, words, film, review.
 
 # Built
+
+**The attacks** (`devilfishmind.js` thinks and flies, `devilfishattacks.js` holds every figure in `RAY` and what each does in the world,
+`raylight.js` draws the fire that is no bolt). What the build settled:
+
+- One attack at a time: it sets itself up, warns, does it. The noose alone burns on while the next begins. None twice running, nor either of
+  the last two; the great move opens stages 2 and 3. The lance comes at whoever has been behind it for 0.7 s, whatever it was setting up,
+  and it goes on with that after.
+- Any of them may be a squadmate's but the shears and the great move, which are yours.
+- The drill: six guns at your distance from the middle, so inside the turn is clear; the turn drifts across you at 40, and its middle is the way out.
+- The horns hold: 3 s at most (a squadmate 1.5), let go by 0.3 s of boost or 60 done to a horn.
+- The noose is flown at 240 and burns at 180, a round in about 5.5 s. The great move takes who is within 24 over its back or 50 under it.
+- What its body does is its attack's harm alone: the bump of its hull is left out while its horns, its breach or its great move are at you.
+- Its harness is `tests/devilfishfight.test.js`, to the Leviathan's bands.

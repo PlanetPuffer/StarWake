@@ -222,6 +222,8 @@
 "tests/defend.test.js":139.1,
 "tests/defenses.test.js":17.1,
 "tests/detach.test.js":1.7,
+"tests/devilfishattacks.test.js":12,
+"tests/devilfishfight.test.js":95,
 "tests/distress.test.js":10.3,
 "tests/districts.test.js":0.4,
 "tests/dock.test.js":5,

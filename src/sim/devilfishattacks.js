@@ -17,16 +17,16 @@ export const HORN_MUZZLE = Object.freeze([2.42, 0.04, -16.6]);
  * nearly ahead of it its mark must be (radians); `body`: it is its own body that hits you; and what it does.
  */
 export const RAY = Object.freeze({
-  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.4, up: true, near: 240, far: 700, face: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 330, reach: 900, damage: 4, second: 1.6 },
-  drill: { stage: 1, tell: 1.2, does: 2.4, fix: 0.3, up: false, near: 850, far: 1250, face: 0.35, every: 0.05, guns: 3, apart: 30, speed: 380, reach: 1300, damage: 7, radius: 5, spin: 80 * DEG, aside: 60, drift: 40 },
-  horns: { body: true, stage: 1, tell: 0.9, does: 0.5, fix: 0.1, up: true, near: 190, far: 420, face: 0.65, shuts: 0.3, half: 120, thick: 15, ahead: 180, damage: 30, shove: 60, hold: { grip: 12, squeeze: 6, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
-  lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 40, sweep: 15 * DEG, sweeps: 0.8 },
-  whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.45, up: true, near: 330, far: 900, face: 0.6, every: 0.03, beat: 5, bend: 100, speed: 300, reach: 1000, damage: 4 },
-  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.4, up: true, near: 330, far: 700, face: 0.5, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, speed: 320, reach: 900, damage: 4, open: 150 },
-  breach: { body: true, stage: 2, tell: 1.6, does: 2.4, rises: 1.6, under: 620, half: 120, bare: 70, thick: 25, damage: 40, weak: 25, shove: 80 },
-  noose: { stage: 2, tell: 1, does: 9, up: true, radius: 180, flies: 240, pace: 276, high: 16, damage: 24, tight: 2.2, least: 1, thick: 3 },
-  shears: { stage: 3, tell: 1, does: 2.15, fix: 0.3, up: true, near: 420, far: 850, face: 0.35, wide: 35 * DEG, past: 8 * DEG, shuts: 1.8, width: 4.5, reach: 900, damage: 30 },
-  wrap: { body: true, stage: 2, tell: 2.4, does: 1.8, up: false, near: 780, far: 1200, face: 0.35, pace: 280, blind: 500, half: 200, inner: 90, over: 24, under: 50, long: 120, damage: 70, opens: 3, takes: 1.5 },
+  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.4, up: true, near: 240, far: 700, face: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 330, reach: 900, damage: 11, second: 1.6 },
+  drill: { stage: 1, tell: 1.2, does: 2.4, fix: 0.2, up: false, near: 850, far: 1250, face: 0.35, every: 0.05, guns: 3, apart: 30, speed: 380, reach: 1300, damage: 12, radius: 5, spin: 80 * DEG, aside: 60, drift: 40 },
+  horns: { body: true, stage: 1, tell: 0.9, does: 0.5, fix: 0.1, up: true, near: 190, far: 420, face: 0.65, shuts: 0.3, half: 120, thick: 15, ahead: 180, damage: 80, shove: 60, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
+  lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 105, sweep: 15 * DEG, sweeps: 0.8 },
+  whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.45, up: true, near: 330, far: 900, face: 0.6, every: 0.03, beat: 5, bend: 100, speed: 300, reach: 1000, damage: 10 },
+  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.4, up: true, near: 330, far: 700, face: 0.5, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, speed: 320, reach: 900, damage: 12, open: 150 },
+  breach: { body: true, stage: 2, tell: 1.6, does: 2.4, rises: 1.6, under: 620, half: 120, bare: 70, thick: 25, damage: 100, weak: 60, shove: 80 },
+  noose: { stage: 2, tell: 1, does: 9, up: true, radius: 180, flies: 240, pace: 276, high: 16, damage: 50, tight: 2.2, least: 1, thick: 3 },
+  shears: { stage: 3, tell: 1, does: 2.15, fix: 0.3, up: true, near: 420, far: 850, face: 0.35, wide: 35 * DEG, past: 8 * DEG, shuts: 1.8, width: 4.5, reach: 900, damage: 80 },
+  wrap: { body: true, stage: 2, tell: 2.4, does: 1.8, up: false, near: 780, far: 1200, face: 0.35, pace: 280, blind: 500, half: 200, inner: 90, over: 24, under: 50, long: 120, damage: 140, opens: 3, takes: 1.5 },
 });
 /** The radius of what its guns fire. */
 const BOLT = 3;

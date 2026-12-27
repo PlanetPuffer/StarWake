@@ -9,7 +9,7 @@ import { PACE, circle, comeAt, go, passOn, wheel } from './devilfishflight.js';
 import { RAY, gunsOf, whipSwing } from './devilfishattacks.js';
 
 /** The seconds it flies its wheel between attacks, by its stage; and before its first. */
-const RESTS = [1.6, 1.1, 0.5], FIRST = 2.5;
+const RESTS = [0.6, 0.4, 0.2], FIRST = 2.5;
 /** It gives up getting into place after this long, and takes another. */
 const PATIENCE = 14;
 /** How dear each is to it, by its stage. */
