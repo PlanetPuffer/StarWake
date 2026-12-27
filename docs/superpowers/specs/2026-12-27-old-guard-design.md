@@ -1,7 +1,8 @@
 # The old guard: his ship, what he carries, and when he comes
 
-A design round for chapter 4 of the Starwake story (`2026-12-23-starwake-story-design.md`, `-words.md`). No game code yet. The sheet
-and the film: `npm run round -- docs/mockups/old-guard/old-guard.js <out> [--film]`.
+A design round for chapter 4 of the Starwake story (`2026-12-23-starwake-story-design.md`, `-words.md`). Three looks were
+drawn; the owner chose the Compass, and the Eagle and the Visor are gone (git has them). What was built, and how it differs from the below, is in
+"Chosen, and built" at the end; where the two disagree, that holds.
 
 ## What the owner said (27 December 2026)
 
@@ -163,14 +164,28 @@ In the comms, never in the middle of the screen. One is drawn at random, and non
 1. "I'm hit badly. I have to fall back."
 2. "I can't hold this one. Sorry, pilot."
 
-## Open, for the owner
+## Chosen, and built
 
-1. Which look? (C is my pick.)
-2. He holds his fire when you have hit nothing for 8 s, so nobody wins by hiding behind him: right?
-3. One in two, once a run: is that rare enough to be special and common enough to be seen? A run with two bad moments sees him three times in four.
-4. Chapter 5: sure to come, relic or not?
+**The owner's (27 December 2026).** His look is B, the Compass: a lance, four swept blades, one great engine, the blades opening to a star as he
+holds the post. His kit: the rail driver, small homing missiles from the launchers round his engine, flares when missiles are after you, and
+Hold the post (6 s, again after 14). **No mines** (so arrival line 13 needs another). He stays 60 s. He comes by chance and by himself.
+
+**The coordinating session's, not the owner's.** One in two, once a run; he holds his fire once you have hit nothing for 8 s; a sure visit in chapter
+5 is that chapter's build's.
+
+**Part 1, the ship and the duel (built).**
+
+- *The ship:* `src/gen/shipkit/oldguard.js` (its shared shapes `oldguardparts.js`), role `oldguard`, in two layouts: `oldguard-held`, half grown over, and
+  `oldguard-free`. It is a kit raider, so its engine fire, wounds and far shape are those of every other. `raidertells.js` opens the blades with
+  `ship.guarding.open` and the launchers' lids with his swarm. The lower blades lie flatter than in the round, or they hang like legs.
+- *Who he is and his star:* `src/sim/oldguard.js`. A shot that meets the star, within 66 degrees of his nose, does him a quarter of its harm; he turns at half his rate behind it.
+- *The sector:* `src/sim/lastwatch.js`, on the route from sector 6 as `lastwatch`, "The last watch": the last beacon, dark, and he before it. He says his
+  orders, fires after 6 s, or once you do. Beaten he does not die: her voice, "Coming in.", the hull lets go of him, he gives you his lamp and the beacon fires.
+- *His numbers:* a veteran rival's hull and shield by the Gunship's numbers, times 0.85, **and his shield does not come back in the duel**. With it coming back (and 1.15 times) a plain
+  pilot had not beaten him in 150 s in six of eleven ships and with six guns of nine; without, every ship and gun wins (`tests/tools/watchduel.mjs`, half upgraded: a median of
+  27 to 87 s by ship, 30 to 87 s by gun). His slug does 62 every 1.6 s in sector 7, his swarm five missiles.
+- The lamp (`lamp` in `storyrelics.js`) is given and can be fitted. **It does nothing yet:** part 2 brings him.
 
 ## Not done
 
-The models move (nozzles, flaps, tails, gun, mines, lamp, shield) but have no hurt looks, no shield light and no sound. Nothing has been flown, so every
-number is a guess to be measured. The words and design files of the story are changed with the build.
+Part 2: the helping (section 3), his lines, and the limits on what his help is worth.

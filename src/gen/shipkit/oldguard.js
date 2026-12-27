@@ -1,18 +1,27 @@
-// The Compass: the old guard's ship, second look. A lance of a hull with the rail driver along its keel, and four long
-// blades hinged on a collar behind the cockpit, swept back round one great engine like the feathers of an arrow. Those
-// are his shield: as he holds the post they swing out and forward on the collar, and each fans open into three, a
-// compass rose with the ship's head through the middle. Three mines ride round the engine. `act`: Hold the post.
-import { petals } from './eagle.js';
-import { FOLD, boss, bowed, canopy, cord, dropped, ease, lamp, mended, mine, mix, pod, railDriver, rib, scales, seam, thorn, tile, turnTo, vents, weld } from './parts.js';
+// The old guard's ship, the Compass (docs/superpowers/specs/2026-12-27-old-guard-design.md): a lance of a hull with the rail driver
+// along its keel, and four long blades hinged on a collar behind the cockpit, swept back round one great engine like the feathers
+// of an arrow. Those are his shield: as he holds the post (`act`, sim/oldguard.js) they swing out and forward on the collar, and each
+// fans open into three, a compass star with the ship's head through the middle. Three swarm launchers ride round the engine, their
+// lids open as `spin` says, and a rack of flares lies on either side of it. Drawn half `grown` over by the living hull, as you duel
+// him, or as he is once it has let him go.
+import { FOLD, boss, bowed, canopy, cord, ease, flareRack, lamp, launcher, mended, mix, petals, pod, railDriver, rib, scales, seam, thorn, tile, turnTo, vents, weld } from './oldguardparts.js';
 
 const COLLAR = -0.12, OUT = 0.56;                 // where the blades hinge, along the hull and out from its middle
 const LEAN = 0.92;                               // how far they stand out, flying
 const LONG = 3.05;
-const FLAT = 0.42, EVEN = 0.76;                  // how far over or under the level each lies, flying and opened
+const FLAT = { upper: 0.42, lower: 0.25 }, EVEN = 0.76; // how far over or under the level each lies, flying (the lower ones flatter, or they hang like legs) and opened
 const WIDE = [[0, 0.36], [0.5, 0.64], [1.5, 0.47], [2.35, 0.3], [LONG, 0.02]]; // a blade's half width, along it
 const wide = (d) => { let i = 0; while (i < WIDE.length - 2 && d > WIDE[i + 1][0]) i++; const [a, b] = [WIDE[i], WIDE[i + 1]]; return mix(a[1], b[1], (d - a[0]) / (b[0] - a[0])); };
 
-export function compass(k, grown) {
+/** His ship drawn into `k` (kit.js) at its size in the game, half `grown` over or not; returns what raiders.js asks of a role. */
+export function drawOldGuard(k, { grown }) {
+  k.place([0, 0, 0], SIZE, () => compass(k, grown));
+}
+/** Its size: the units it is drawn in, in the world's; and where his gun's shots leave, in those. */
+const SIZE = 0.82, GUN = [0, -0.31, -3.9];
+export const MOUTH = Object.freeze(GUN.map((v) => v * SIZE));
+
+function compass(k, grown) {
   // The hull: a drawn nose, the cockpit well forward, a waist behind the collar.
   const body = k.hull([[-4.0, 0.012, 0.012, 0.012, 0, -0.1], [-3.4, 0.09, 0.07, 0.06, 0, -0.08], [-2.7, 0.2, 0.13, 0.14, 0, -0.04], [-1.7, 0.4, 0.28, 0.24, 0, 0.04], [-0.75, 0.54, 0.38, 0.32, 0, 0.06], [0.3, 0.56, 0.4, 0.38, 0, 0.03], [1.2, 0.5, 0.36, 0.36, 0, 0], [1.6, 0.5, 0.38, 0.38, 0, 0]],
     { section: FOLD, smooth: true, steps: 3, cuts: [-3.1], ends: ['accent', 'dark'], paint: (z, s) => (z < -3.1 ? 'accent' : s > 5.2 ? 'dark' : 'body') });
@@ -44,24 +53,22 @@ export function compass(k, grown) {
   const spine = k.hull([[-0.72, 0.1, 0.1, 0.1, 0, 0.44], [-0.3, 0.19, 0.17, 0.1, 0, 0.44], [1.0, 0.2, 0.15, 0.1, 0, 0.4], [1.75, 0.2, 0.14, 0.1, 0, 0.4]], { section: 'block', paint: 'body' });
   k.plate(spine, [0.42, 1.07], [-0.8, 0.8], { rise: 0.012, paint: 'soot' });
   k.detail(() => { for (let i = 0; i < 5; i++) k.plate(spine, [0.46 + i * 0.12, 0.53 + i * 0.12], [-0.8, 0.8], { rise: 0.018, lift: 0.05, paint: 'metal' }); });
-  lamp(k, [0, 0.62, 0.02], 0.155, 0.62);
+  lamp(k, [0, 0.62, 0.02], 0.155, 0.59);
 
   // The engine: one great one, broad and low, its housing drawn out of the hull, a nozzle of plates round it.
   const W = 0.6, H = 0.47, house = k.hull([[0.7, 0.5, 0.3, 0.32], [1.2, 0.62, 0.46, 0.46], [1.6, 0.65, 0.49, 0.48], [2.1, 0.55, 0.43, 0.41]], { section: FOLD, smooth: true, steps: 3, ends: ['body', 'soot'], paint: (z, s) => (s > 5.2 ? 'dark' : 'body') });
   for (const [z, paint] of [[1.14, 'patch'], [1.58, 'patch']]) k.plate(house, [z, z + 0.46], [1.5, 3.9], { rise: 0.025, lift: 0.06, paint, both: true });
   k.bell([0, 0, 2.66], W * 0.92, H * 0.92, { both: false, seg: 20, long: 1.0, depth: 0.95, petals: 'dark' });
   petals(k, [0, 0, 2.08], W * 0.98, H * 0.98, { count: 16, long: 0.52, paint: ['dark', 'body'] });
-  // Three mines round it, each half sunk in the open end of a pod: one down the spine, one along either side.
-  [[0, 0.6], [0.76, 0.02], [-0.76, 0.02]].forEach(([x, y], n) => {
-    const pod = k.hull([[0.1, 0.05, 0.05, 0.05, x * 0.86, y * 0.9], [0.7, 0.17, 0.16, 0.16, x * 0.95, y], [1.3, 0.235, 0.21, 0.21, x, y], [1.56, 0.235, 0.21, 0.21, x, y]], { section: 'round', smooth: true, steps: 2, ends: ['body', 'soot'], paint: x ? 'body' : 'patch' });
-    k.plate(pod, [1.44, 1.56], [-8, 8], { rise: 0.022, paint: 'accent' });
-    mine(k, [x, y, 1.66], 0.165, dropped(n, 0.1));
-  });
+  // Three swarm launchers round it, one down the spine and one along either side, their faces clear of what is before them.
+  for (const [x, y] of [[0, 0.68], [0.84, 0.03], [-0.84, 0.03]]) launcher(k, [x, y], [1.72, 0.62], 0.25, x ? 'body' : 'patch');
+  // And his flares, low on the engine's shoulders.
+  flareRack(k, (u, v, off) => house.at(mix(1.16, 1.98, v), mix(4.15, 5.05, u), off), [0.8, -0.6, 0]);
 
   // The blades: two a side, each a spine and two leaves under it that fan out as it opens.
   const hung = {};
   for (const [name, way] of [['upper', 1], ['lower', -1]]) {
-    const a = way * FLAT, r = [Math.cos(a), Math.sin(a), 0], t = [-Math.sin(a), Math.cos(a), 0], cl = Math.cos(LEAN), sl = Math.sin(LEAN);
+    const a = way * FLAT[name], r = [Math.cos(a), Math.sin(a), 0], t = [-Math.sin(a), Math.cos(a), 0], cl = Math.cos(LEAN), sl = Math.sin(LEAN);
     const dir = [r[0] * sl, r[1] * sl, cl], fore = [r[0] * cl, r[1] * cl, -sl], out = t.map((v) => v * way), pin = [r[0] * OUT, r[1] * OUT, COLLAR];
     const put = (d, w, h) => pin.map((p, i) => p + dir[i] * d + fore[i] * w + out[i] * h);
     const at = (d, w, off = 0) => put(d, w * wide(d), 0.05 + 0.08 * (1 - w * w) * Math.min(1, wide(d) * 1.8) + off);
@@ -98,7 +105,6 @@ export function compass(k, grown) {
     weld(k, (u, v, off) => body.at(u, -v, off), [[-1.95, 2.2], [-1.4, 1.7], [-0.95, 2.6], [-0.55, 2.1]], [-0.7, 0.7, 0]);
     k.ride(part, true, () => weld(k, (u, v, off) => left(at(u, v, off + 0.05)), [[0.4, -0.7], [0.95, 0.35], [1.5, -0.45], [2.2, 0.3]], left(out)));
   }
-  return { flame: 1.4 };
 }
 
 /** What the living hull has of him: his left flank, and the two blades on it. */

@@ -128,7 +128,7 @@ function createBeaconModel() {
 
 const BRIGHT = 0.7, BRIGHT_TIME = 1.4; // as it fires the whole picture is this much brighter, gone this long after
 
-/** The first beacon's sector: its beacon in `root`, and its `gate` standing dead beside it until it opens. */
+/** The first beacon's sector, or the last watch's (sim/lastwatch.js): its beacon in `root`, and its `gate` standing dead beside it until it opens. */
 export function createFirstBeacon(sim, root, gate) {
   const m = sim.mission, beacon = createBeaconModel();
   beacon.stand(m.place.foot, m.route.dir);

@@ -8,6 +8,7 @@ export const RELICS = Object.freeze({
   gatekey: Object.freeze({ name: 'Gate key', chapter: 1, rule: 'Once a run, redraw your route cards' }),
   wreckdrones: Object.freeze({ name: 'Wreck drones', chapter: 2, rule: 'Drones at wrecks come and mend your hull' }),
   twoguns: Object.freeze({ name: 'Two guns', chapter: 3, rule: 'They fly at your side and fire where you aim' }),
+  lamp: Object.freeze({ name: "The old guard's lamp", chapter: 4, rule: 'Badly hurt, the old guard may come. Once a run' }),
 });
 
 /** The relics you have, by the story in `voyage`. */

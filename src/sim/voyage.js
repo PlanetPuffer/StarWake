@@ -12,7 +12,7 @@ import { CHAPTERS, NOTES, RECORDINGS } from './voyagewords.js';
  * How many chapters are in the game, from the first: the one switch. One not out has no recordings, and the log says
  * nothing of it. A build that adds a chapter's sector turns it (the design's build plan).
  */
-export const CHAPTERS_OUT = 3;
+export const CHAPTERS_OUT = 4;
 /** Recordings a chapter. */
 export const EACH = 4;
 /** The rank that opens chapter `n` (1 the first): 2, 4, 6, 8, 10. */
@@ -100,7 +100,7 @@ export function voyageHere(run) {
 }
 
 /** The kind of mission that is each chapter's sector, the first at index 0. */
-const SECTORS = ['beacon', 'wound', 'standoff'];
+const SECTORS = ['beacon', 'wound', 'standoff', 'lastwatch'];
 
 /** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after. */
 export function voyageAfter({ voyage: had, sector }, sim) {

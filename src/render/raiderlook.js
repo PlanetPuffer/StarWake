@@ -33,6 +33,7 @@ export function raiderPaints(palette, role) {
   const paints = { ...paintsOf({ patch: BARE, ...palette }), lamp: new THREE.Color(palette.glow) };
   const toward = (slot, [grey, by]) => { paints[slot] = paints[slot].clone().lerp(new THREE.Color(grey), by); };
   if (palette.mark !== undefined) toward('body', OFF_BLACK);
+  for (const [slot, paint] of Object.entries(palette.growth ?? {})) paints[slot] = new THREE.Color(paint); // the old guard's
   if (BOSS_DRAW[role]) paints.vein = FURNACE;
   const tone = role === 'tender' ? 'moored' : BOSS_DRAW[role] ? 'boss' : luminance(paints.body) < DARK_UNDER ? 'dark' : 'light';
   if (tone !== 'light' && !BOSS_WEAR[role]) for (const [slot, to] of Object.entries(tone === 'dark' ? LIFT : MOORED)) toward(slot, to);

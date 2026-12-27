@@ -5371,6 +5371,21 @@ export const SCENARIOS = {
       ];
     },
   },
+  lastwatch: {
+    describe: "the story's fourth sector (--gpu): as you arrive, the old guard before you, his star, his missiles away, beaten, and come in with the beacon lit",
+    steps: ({ side }) => {
+      const open = { call: `(() => { const sw = starwake; if (!sw.jumpToSector(7, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'lastwatch', wing: 0 } })) return 'FAIL: no sector'; sw.sim.invincible = true; return 'ok'; })()` };
+      const by = (r, u, a, more = '') => ({ call: `(() => { const sw = starwake, s = sw.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard') ?? s.wing.find((w) => w.guard), f = s.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+        ${more}; f.position.copy(new V(${r}, ${u}, ${-a}).applyQuaternion(e.flight.quaternion).add(e.flight.position)); f.velocity.set(0, 0, 0); f.throttle = 0; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, e.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(6), open, FRAMES(200), { shot: '1-arrive' },
+        by(9, 5, 24), { shot: '2-near' }, by(0, 3, 22, 'e.guarding.left = 6; e.guarding.open = 1'), FRAMES(3), by(4, 3, 22), { shot: '3-star' }, by(-10, 6, -22), { shot: '4-behind' },
+        FRAMES(500), { shot: '5-fight' }, by(10, 5, 26, 'e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * 0.3'), FRAMES(3), by(-10, 5, 26), { shot: '6-hurt' },
+        { call: `(() => { const s = starwake.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard'); s.projectiles.spawn({ pos: e.flight.position.clone().add({ x: 0, y: 7, z: 0 }), vel: e.flight.velocity.clone().add({ x: 0, y: -420, z: 0 }), damage: 1e6, owner: 'player', life: 1, radius: 0.6 }); return 'ok'; })()` },
+        FRAMES(200), by(-10, 5, 26), { shot: '7-voice' }, FRAMES(420), by(-10, 5, 26), { shot: '8-free' }, FRAMES(180), { shot: '9-lit' },
+      ];
+    },
+  },
   standoff: {
     describe: "the story's third sector (--gpu): as you arrive, from the gap with both ships angry and a strike in, one close to firing out of sight, both firing, and won, their guns lowered as they turn away",
     steps: ({ side }) => {

@@ -1,7 +1,7 @@
-// What the old guard's three ships share (docs/superpowers/specs/2026-12-27-old-guard-design.md): what he carries, locked
-// in (his rail driver, three mines, his lamp), the ways of laying plates on them, and the living hull that has half of
-// him in its hold as you duel him. Drawn into the ship kit (src/gen/shipkit/kit.js), its axes and its paints: `body` old
-// ivory, `patch` the road's midnight, `accent` brass, `lamp` amber.
+// What the old guard's ship is made of (oldguard.js; docs/superpowers/specs/2026-12-27-old-guard-design.md): what he carries, locked
+// in (his rail driver, his swarm launchers, his flares, his lamp), the ways of laying plates on it, and the living hull that has
+// half of him in its hold as you duel him. Drawn into the ship kit (kit.js), its axes and its paints: `body` old ivory, `patch` the
+// road's midnight, `accent` brass, `lamp` amber.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 
 export const mix = (a, b, t) => a + (b - a) * t;
@@ -18,14 +18,6 @@ export function turnTo([span, up], [span1, up1]) {
   const frame = (s, u) => { const x = new Vector3(...s).normalize(), z = x.clone().cross(new Vector3(...u)).normalize(); return new Matrix4().makeBasis(x, z.clone().cross(x), z); };
   const q = new Quaternion().setFromRotationMatrix(frame(span1, up1).multiply(frame(span, up).transpose())), w = Math.min(1, Math.abs(q.w)), a = 2 * Math.acos(w), s = Math.sqrt(1 - w * w) || 1, f = (q.w < 0 ? -a : a) / s;
   return [q.x * f, q.y * f, q.z * f];
-}
-
-/** `v` turned back by turn vector `w`: a shift about the ship's axes, as a part turned by `w` slides. */
-export function unturned(v, w) {
-  const a = Math.hypot(...w);
-  if (!a) return v;
-  const n = w.map((c) => -c / a), c = Math.cos(a), s = Math.sin(a), x = cross(n, v), d = n[0] * v[0] + n[1] * v[1] + n[2] * v[2];
-  return v.map((q, i) => q * c + x[i] * s + n[i] * d * (1 - c));
 }
 
 /** A bead of light along `points`, `wide` across at its start and `end` at its end, over what faces `way`. */
@@ -65,12 +57,6 @@ export function canopy(k, keys, bows, { w = 0.035, frame = 'accent', x = 0 } = {
   return glass;
 }
 
-/** A control surface on a wing's back edge through `keys` ([x, y, hinge z, trail z, thickness]). */
-export function flap(k, keys, answer, { paint = 'patch' } = {}) {
-  const [x, y, z] = keys[0], m = keys.at(-1);
-  k.move([(x + m[0]) / 2, (y + m[1]) / 2, (z + m[2]) / 2 + 0.02], (s) => ({ turn: [answer(s), 0, 0] }), () => k.wing(keys, { paint }));
-}
-
 /**
  * His one gun, the rail driver: two long rails, a lit gap between, its mouth at `z0` and its breech at `z1`, about
  * [0, y]. It runs back as it fires. `yokes`: where bands hold the rails together.
@@ -103,17 +89,57 @@ export function lamp(k, [x, y, z], r = 0.17, up = 0.55) {
   }, { far: true });
 }
 
-/** Mine `n` of his three at `at`, `r` round: a studded ball belted in brass. `drop(state)` is where it has got to, off its rack. */
-export function mine(k, [x, y, z], r, drop = () => [0, 0, 0]) {
-  k.move([x, y, z], (s) => ({ slide: drop(s) }), () => {
-    k.hull([-1, -0.72, -0.3, 0.3, 0.72, 1].map((t) => { const w = Math.max(0.05, Math.sqrt(1 - t * t)) * r; return [z + t * r, w, w, w, x, y]; }), { section: 'round', smooth: k.fine, steps: 1, paint: 'dark' });
-    k.drum([x, 0], [[y - r * 0.2, r * 0.98, r * 0.98, 'accent'], [y - r * 0.14, r * 1.12, r * 1.12, 'accent'], [y + r * 0.14, r * 1.12, r * 1.12, 'accent'], [y + r * 0.2, r * 0.98, r * 0.98, 'accent']], { seg: 14, both: false, stand: [0, z] });
-    k.drum([x, 0], [[y + r * 0.86, r * 0.4, r * 0.4, 'lamp'], [y + r * 1.14, r * 0.26, r * 0.26, 'lamp'], [y + r * 1.14, 0.001, 0.001, 'lamp']], { seg: 8, both: false, stand: [0, z] });
-    k.detail(() => { for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * 2 * Math.PI; k.rod([x + Math.sin(a) * r * 0.9, y, z + Math.cos(a) * r * 0.9], [x + Math.sin(a) * r * 1.34, y, z + Math.cos(a) * r * 1.34], r * 0.13, { r1: r * 0.07, paint: 'metal', seg: 5 }); } });
+/** The nozzle's outer petals round the bell at [x, y, z]: they open as he boosts and draw in as he brakes. */
+export function petals(k, [x, y, z], w, h = w, { count = 12, long = 0.42, paint = ['dark', 'patch'] } = {}) {
+  const N = k.fine ? count : 6;
+  k.move([x, y, z], (s) => ({ turn: [-0.12 * s.pitch, 0.12 * s.yaw, 0], flare: (0.62 * s.boost - 0.22 * s.brake) }), () => {
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * 2 * Math.PI, half = (Math.PI / N) * 0.92, up = i % 2 ? 0 : 0.02, row = (zz, r, g) => [[-g, 0.02], [g, 0.02], [g, -0.04], [-g, -0.04], [-g, 0.02]].map(([d, o]) => [x + Math.sin(a + d) * w * (r + o + up), y + Math.cos(a + d) * h * (r + o + up), zz]);
+      k.drape([row(z, 1.02, half), row(z + long, 0.92, half * 0.9)], { paint: paint[i % 2], both: x > 0, ends: [null, 'dark'] });
+    }
   });
 }
-/** How a mine leaves by the stern: `state.drop` runs 0 to 3 as they go one by one, and mine `n` falls back and `down` behind. */
-export const dropped = (n, down = 0.25, far = 9) => (s) => { const t = Math.max(0, Math.min(1, (s.drop ?? 0) - n)); return [0, -down * t * far * 0.3 * t, far * t * (0.35 + 0.65 * t)]; };
+
+/**
+ * One of his swarm launchers, `r` round from `z0` to its mouth at `z1` about [x, y]: a drum with five tubes in its face, a missile's nose
+ * in each, shut in by a pair of lids that lie back along its sides as it fires (`state.spin`, how far open, 0 to 1).
+ */
+export function launcher(k, [x, y], [z0, z1], r, paint = 'body') {
+  const tubes = [[0, 0], ...[45, 135, 225, 315].map((d) => [Math.sin((d * Math.PI) / 180) * 0.6, Math.cos((d * Math.PI) / 180) * 0.6])];
+  const drum = k.hull([[z1, r, r, r, x, y], [z1 + 0.5, r, r, r, x, y], [z0 - 0.3, r * 0.86, r * 0.86, r * 0.86, x * 0.99, y * 0.97], [z0, r * 0.4, r * 0.4, r * 0.4, x * 0.92, y * 0.88]], { section: 'round', smooth: true, steps: 3, ends: ['dark', 'body'], paint });
+  k.plate(drum, [z1 - 0.005, z1 + 0.09], [-8, 8], { rise: 0.02, paint: 'accent' });
+  k.plate(drum, [z1 + 0.42, z1 + 0.5], [-8, 8], { rise: 0.014, paint: 'patch' });
+  for (const [a, b] of tubes) {
+    const at = (z) => [x + a * r, y + b * r, z];
+    k.rod(at(z1 + 0.02), at(z1 - 0.035), r * 0.27, { paint: 'metal', seg: 8, both: false });
+    k.rod(at(z1 - 0.03), at(z1 - 0.042), r * 0.2, { paint: 'soot', seg: 8, both: false });
+    k.detail(() => k.rod(at(z1 - 0.035), at(z1 - 0.13), r * 0.15, { r1: r * 0.02, paint: 'lamp', seg: 6, both: false }));
+  }
+  const out = Math.hypot(x, y) || 1, n = [x / out, y / out], t = [-n[1], n[0]]; // its lids part along the line across the way out from the ship
+  for (const side of [-1, 1]) {
+    const hinge = [x + t[0] * r * side * 1.02, y + t[1] * r * side * 1.02, z1 - 0.01];
+    const A = [0, 0.25, 0.5, 0.75, 1].map((v) => Math.PI * v);
+    const rim = (g, z) => A.map((a) => { const d = Math.sin(a) * r * g * side, c = Math.cos(a) * r * g; return [x + t[0] * d + n[0] * c, y + t[1] * d + n[1] * c, z]; });
+    const middle = (g, z) => A.map((a) => { const c = Math.cos(a) * r * g, d = 0.008 * side; return [x + n[0] * c + t[0] * d, y + n[1] * c + t[1] * d, z]; });
+    k.move(hinge, (s) => { const w = side * 2.2 * ease(s.spin); return { turn: [n[0] * w, n[1] * w, 0] }; }, () => {
+      k.drape([middle(0.93, z1 - 0.15), rim(0.93, z1 - 0.15), rim(0.93, z1 - 0.01), rim(1.05, z1 - 0.01), rim(1.05, z1 - 0.16), rim(0.6, z1 - 0.28), middle(0.6, z1 - 0.28), middle(0.93, z1 - 0.15)],
+        { paint: (i) => (i < 2 ? 'dark' : i < 4 ? 'accent' : paint), both: false });
+    });
+  }
+}
+
+/** A flare rack let into a surface (`at(u, v, off)`, `u` across it and `v` back): two rows of small round mouths in a dark plate, a ready light by them. */
+export function flareRack(k, at, way) {
+  tile(k, at, { nu: 1, nv: 1, rise: 0.02, lift: 0.03, paint: 'dark', both: true });
+  k.detail(() => {
+    for (const u of [0.28, 0.72]) for (const v of [0.14, 0.38, 0.62, 0.86]) {
+      const p = at(u, v, 0.02), q = at(u, v, 0.055);
+      k.rod(p, q, 0.052, { paint: 'metal', both: true, seg: 8 });
+      k.rod(q, at(u, v, 0.06), 0.034, { paint: 'soot', both: true, seg: 8 });
+    }
+    seam(k, [at(0.5, 0.1, 0.034), at(0.5, 0.9, 0.034)], 0.03, { both: true, way });
+  });
+}
 
 /** A shield's boss: a brass dish with a light in it, on a surface at `p` that faces `n`. */
 export function boss(k, p, n, r, { both = true } = {}) {

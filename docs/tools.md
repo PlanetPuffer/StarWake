@@ -96,6 +96,8 @@ whole. Each tool's own header says more.
   ten, in seconds, for a change to its lines or odds (see that file); `tests/radiorepeat.test.js` holds the targets.
 - `node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--wings 0,3] [--sworn]`, `--log`, `--meet [--runs n]`: how
   a rival flight fights, a transcript of one, and how often runs meet one (see that file).
+- `node tests/tools/watchduel.mjs [ships|guns|sectors] [--level 1|3|5] [--seeds N] [--sector N]`: the story's old guard at the last beacon (`src/sim/lastwatch.js`) against a plain pilot: seconds to beat him and what he lands, by ship, by gun or by sector
+  (`tests/watchduel.test.js` holds the terms).
 - `node tests/tools/duelfight.mjs [--n 24] [--side s] [--hands good|average|weak] [--roster 0-3] [--from 1] [--sworn]`, `--log
   --seed n`: squadron duels fought in the sim, the win rates, pilots out and how long they last by roster and pilot, or
   one duel's transcript (see that file); `tests/duelrates*.test.js` hold the targets.
