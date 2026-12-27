@@ -698,3 +698,13 @@ pay, its end), `src/sim/diverattacks.js` its five attacks. How an attack rests, 
   sizes a ship circling 400 out or more lost less than half its shield and hull a minute, and four in ten who never dodge won. Its missiles rest 6 seconds, not 5: they did two thirds of its harm.
 - **Its damage grows as the walkers' does,** not as a boss's.
 
+**Its look** (`src/gen/divers/`: hull, works, and the three sides' in `index.js`; the sheet is `npm run round -- docs/mockups/diving-warship/diver.js <out>`):
+
+- **The approved picture's ship, drawn as a warship to come, not a grey submarine:** long and low with a ram bow and one sweeping edge line, a raked tower in three tiers with lit slits, two gun
+  houses with mass, lids that lift on arms over ribbed, burning vents, hydroplanes and a stern fin, five missile doors, layered plates, a number, salt and rust at the waterline. Every gun, mast and door is where
+  the sim has it. The Hegemony's has horns and teeth, the Compact's a dome and a tail, the rogues' spikes and funnels. About 12,500 triangles near, 9,500 far.
+- **The sea is most of it** (`src/render/diverwater.js`: one sheet over the water and four spouts, no more): its dark hull seen through the water where your eye would have it, its masts' white wake, the boil where it
+  will rise, water running off its flanks, a white ring before each missile, the sea dark and swelling before a spout, and at the end oil and foam.
+- **It is worn down before your eyes** (`src/render/diverview.js`): a gun house gone is a burning wreck; its hull opens at three quarters, a half and a quarter. Sunk, its back breaks and both ends rise, burning, and go under.
+- **Its sounds** (`src/audio/diver.js`, when in `diverear.js`): eighteen. What comes from under the sea is low and dull, what is in the air sharp. It pings while it hunts you from below, never over the boil.
+- **Cost:** 6.9 to 7.6 ms a frame on High with it filling the view, 1.8 to 2.4 on Low (the Keep: 6.3 and 1.6).
