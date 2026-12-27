@@ -643,14 +643,14 @@ export const SCENES = {
   base: `sw.showBase('full', 'strip');`, // your base with everything built, from its strip…
   basewall: `sw.showBase('full', 'wall');`, // …and from over its wall…
   basecity: `sw.showBase('full', 'cityfar');`, // …and as far out as View city goes…
-  basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
-  basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
-  basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
-  ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }']].map(([name, eye, at]) => [name, ATTACKED(eye, at)])), // attacked with everything built, all of it firing
   basespace: `sw.showBase('full', 'strip'); document.querySelector('.dock-launch').click(); sw.loop.setPaused(true); // the space over the base as a take-off comes out of the clouds, its planet below
     for (let i = 0; i < 240 && sw.takeoff?.phase !== 'space'; i++) sw.advance(0.5);
     if (sw.takeoff?.phase !== 'space') throw new Error('never came to space');
     sw.advance(4);`,
+  basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
+  basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
+  basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
+  ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }']].map(([name, eye, at]) => [name, ATTACKED(eye, at)])), // attacked with everything built, all of it firing
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 
