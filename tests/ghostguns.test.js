@@ -143,7 +143,7 @@ test('from its second phase it brakes with you close behind it, once it is soft 
         const back = f.position.clone().sub(sim.player.flight.position), d = back.length();
         assert.ok(d < 240 && back.dot(forwardOf(f.quaternion, new Vector3())) > 0.6 * d, `you ${d.toFixed(0)} off, not behind it`);
       }
-      if (brake > 0 && ai.brake <= 0) assert.equal(ai.mode, 'hunt');
+      if (brake > 0 && ai.brake <= 0) assert.ok(['hunt', 'jump', 'fade'].includes(ai.mode), ai.mode); // or pinned as it brakes it jumps, or at a phase's end it fades
       brake = ai.brake;
     } });
   }

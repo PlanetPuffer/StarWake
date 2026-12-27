@@ -55,7 +55,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   from right behind it, and when it is on your tail turn hard, slow down or boost;
   every so often it goes dark, so watch for its grey wisps and shoot where they
   lead, then get off its nose or into the gap as it strikes; shoot off its four
-  masts and it goes dark no more), and from sector 6
+  masts and it goes dark no more; worn down, it makes a phase jump out from under steady fire:
+  its lights run in to its middle first, so hit it hard then, or turn for the light where it
+  will come out), and from sector 6
   the **ovarch** (break the plates on its back and flanks to bare the glands
   under them, kill the glands to strip its armour, shoot its eggs before they
   hatch and get behind it when its maw lights). When the boss dies a

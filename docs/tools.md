@@ -63,6 +63,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
   lasts, for a change to its numbers (see that file).
+- `node tests/tools/ghostjumps.mjs [--sector 5,8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--hands] [--both]`:
+  how often a Ghost jumps in a fight, how often that is broken or it lacks the boost, and how long the fight lasts with its jump
+  and without (`--both`), for a change to its numbers (see that file).
 - `node tests/tools/stormfight.mjs [--pilots ace,strafer,far] [--sectors 5,8,12] [--rounds 2]`: what each of a Storm Fort's attacks takes
   off a pilot a minute by phase, from many starts, for a change to its round or its numbers; `--ways stock,half,rail`: how long each way to beat it takes (see that file).
 - `node tests/tools/organfight.mjs <held|ships> [--sectors 6,8] [--seeds 1-20] [--ships all|a,b] [--misses 0,0.25,never] [--root <checkout>]`: what each part of
@@ -110,7 +113,7 @@ whole. Each tool's own header says more.
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
 - `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]`: **every film of the game**, from a
-  file that holds only its scenes (`scripts/film/scenes/`: `basefight`, `cairn-day`, `cairn-tour`, `crescent`, `dreadnought-roll`, `ground-guns`, `planet-life`, `ship-pieces`, `starwake`; what a scene may use is
+  file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
   way up in the picture). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name

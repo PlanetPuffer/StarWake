@@ -17,12 +17,17 @@
 //     seat: 300,                // how far off it is seen from the pilot's seat; or several, [300, 800]
 //     lens: 17,                 // how wide the view they stand side by side in is (degrees): wider, and so nearer, for great ones in haze
 //     high: 115,                // how far up they stand side by side, clear of what the ground has
-//     tall: 0.4, strip: 200,    // how high the large pictures are, by their width, and the one of all side by side (pixels)
+//     tall: 0.4, strip: 200,    // how high the large pictures are, by their width (0.6 with `across`), and the one of all side by side (pixels)
 //     poses: [{ label: 'Flying', up: 45, state: { act: 0, burn: 15 } }, { label: 'Landed, open', up: 0, state: { act: 1 } }],
+//                               // (a model's own instead, in the same form: `shows` on it)
 //     choices: [{ title: '1. Claws: ...', models: [{ model: 'claw hegemony ship', label: 'Hegemony' }] }],
-//     besideSays: ", today's first", // what stands beside them, in that row's title
 //     beside: [{ model: "today's dropship", label: 'Hegemony' }], // stands in the row of its label, first
+//     besideSays: 'Beside a tank, at one scale', // the title of the row of all side by side, if not its own
+//     across: 3,                // at most this many poses side by side, each larger, the rest under them
 //   };
+//
+// A pose may also name the `model` it shows instead (what carries this one), the side it is seen `from` ([x, y, z] off it, its nose at -z),
+// what is in the middle (`about`, the same way off its own middle) and how much `nearer` (2: twice).
 //
 // A finished model, shown to its owner's eye, says its own pictures and scenes instead of `choices`:
 //
@@ -52,7 +57,9 @@ const add = (a, b) => a.map((v, i) => v + b[i]);
 const turned = ([x, y, z], yaw) => [x * Math.cos(yaw) + z * Math.sin(yaw), y, z * Math.cos(yaw) - x * Math.sin(yaw)];
 const unit = (v, long = 1) => v.map((x) => (x * long) / Math.hypot(...v));
 /** From off its nose and to one side, a little over it. */
-const QUARTER = [-0.7, 0.28, -0.66], DRIVE = { burn: 15 };
+const QUARTER = [-0.7, 0.28, -0.66];
+/** The state of `pose` with its engines at `burn`, but one that says its own do not burn (0). */
+const flown = ({ state }, burn) => ({ ...state, burn: state?.burn === 0 ? 0 : burn });
 
 /** Model `name` in `pose` at [x, z] turned `yaw`, with what rides in it, as yard.shot takes things. */
 export function standing(models, sizes, name, pose, [x, z], yaw, base = 0, first = 0) {
@@ -66,9 +73,9 @@ const middle = ([host], sizes) => { const s = sizes[host.name]; return { at: add
 /** Half the height, by the unit of distance, that a picture `aspect` wide shows through `fov`: a wider one than the screen is cut top and bottom. */
 const halfHeight = (fov, aspect) => Math.tan((fov * Math.PI) / 360) * Math.min(1, SCREEN[0] / SCREEN[1] / aspect);
 /** A large picture of it, `aspect` wide: near enough to fill the frame. */
-export function close(models, sizes, name, pose, yaw, aspect, from = QUARTER) {
-  const things = standing(models, sizes, name, pose, [0, 0], yaw), { at, radius } = middle(things, sizes), fov = 40;
-  return { things, look: at, eye: add(at, turned(unit(from, (radius * 0.63) / halfHeight(fov, aspect)), yaw)), fov, near: [[0, 0], radius * 2] };
+export function close(models, sizes, name, pose, yaw, aspect, from = pose.from ?? QUARTER) {
+  const things = standing(models, sizes, name, pose, [0, 0], yaw), { at: own, radius } = middle(things, sizes), at = add(own, turned(pose.about ?? [0, 0, 0], yaw)), fov = 40;
+  return { things, look: at, eye: add(at, turned(unit(from, (radius * 0.63) / (pose.nearer ?? 1) / halfHeight(fov, aspect)), yaw)), fov, near: [[0, 0], radius * 2] };
 }
 /** `names` in a line at one scale, seen from the side through a long lens, `aspect` the picture's. */
 export function row(models, sizes, names, pose, aspect, fov = 17, high = 115) {
@@ -88,6 +95,8 @@ export function seated(models, sizes, name, pose, yaw, seat) {
   return { things, look: at, eye: add(at, unit([200, 105, -170], seat)), fov: 56, zoom: 2.1, near: [[0, 0], 110] };
 }
 
+/** What model `name` is shown in: the round's poses, its own (`shows`, as the round's), or those the drawing check knows. */
+const posesFor = ({ ROUND, MODELS }, name) => { const m = MODELS.find((x) => x.name === name); return m.shows ?? ROUND.poses ?? Object.entries(m.poses ?? { '': {} }).map(([label, state]) => ({ label, state })); };
 /** What stands in a picture of a finished model, one of `models`, with what rides in each. */
 function stood({ things, model, state = {} }, models) {
   const hosts = (things ?? [{ model, at: [0, 0, 0] }]).map(({ model: name, at, yaw = 0, state: own }) => ({ name, at, yaw, state: { ...state, ...own } }));
@@ -122,13 +131,14 @@ function stillsOf({ scenes }, models) {
 
 /** The sheet's cells, each with the shot it wants, and its height. */
 export function layout({ ROUND, MODELS }, sizes, yaw) {
-  const { choices, beside = [], seat = 300, lens, high, tall = 0.4, strip = 200, besideSays = ", today's first" } = ROUND, seats = [seat].flat(), labels = [...new Set(choices.flatMap((c) => c.models.map((m) => m.label)))];
-  const posesOf = (name) => ROUND.poses ?? Object.entries(MODELS.find((m) => m.name === name).poses ?? { '': {} }).map(([label, state]) => ({ label, state }));
+  const { choices, beside = [], seat = 300, lens, high, tall = ROUND.across ? 0.6 : 0.4, strip = 200, besideSays } = ROUND, seats = [seat].flat(), labels = [...new Set(choices.flatMap((c) => c.models.map((m) => m.label)))];
+  const posesOf = (name) => posesFor({ ROUND, MODELS }, name);
   const across = (n) => Math.floor((WIDTH - GAP * (n - 1)) / n), models = choices.flatMap((c) => c.models);
-  const poses = Math.max(...models.map((m) => posesOf(m.model).length)), large = Math.round(across(poses) * tall), small = Math.round(across(choices.length) * 0.56);
+  const most = Math.max(...models.map((m) => posesOf(m.model).length)), poses = Math.min(most, ROUND.across ?? most), large = Math.round(across(poses) * tall);
+  const aside = choices.length > 1 ? choices.length : labels.length, small = Math.round(across(aside) * 0.56), seatRows = (choices.length > 1 ? labels.length : 1) * seats.length; // (the one choice's stand side by side)
   // A sheet no taller than twice its width: every picture flattened alike where it would be.
-  const heads = (choices.length + 1 + seats.length) * HEAD, pictures = models.length * large + labels.length * strip + labels.length * small * seats.length;
-  const rows = models.length + (1 + seats.length) * labels.length, k = Math.min(1, (2 * WIDTH - heads - rows * GAP) / pictures);
+  const heads = (choices.length + 1 + seats.length) * HEAD, deep = (m) => Math.ceil(posesOf(m.model).length / poses), larges = models.reduce((sum, m) => sum + deep(m), 0), pictures = larges * large + labels.length * strip + seatRows * small;
+  const rows = larges + labels.length + seatRows, k = Math.min(1, (2 * WIDTH - heads - rows * GAP) / pictures);
   const cells = [];
   let y = 0;
   const line = (title, height, list) => {
@@ -137,22 +147,28 @@ export function layout({ ROUND, MODELS }, sizes, yaw) {
     y += Math.floor(height * k) + GAP;
   };
   for (const choice of choices) {
-    choice.models.forEach(({ model, label }, i) => line(i ? null : choice.title, large, posesOf(model).map((pose, p) => ({
-      w: across(poses), says: p ? pose.label : label ? [label, pose.label.toLowerCase()].filter(Boolean).join(', ') : pose.label,
-      shot: close(MODELS, sizes, model, pose, yaw, across(poses) / Math.floor(large * k)),
-    }))));
+    choice.models.forEach(({ model, label }, i) => {
+      const cells = posesOf(model).map((pose, p) => ({
+        w: across(poses), says: p || !label ? pose.label : [label, pose.label.toLowerCase()].filter(Boolean).join(', '),
+        shot: close(MODELS, sizes, pose.model ?? model, pose, yaw, across(poses) / Math.floor(large * k)),
+      }));
+      for (let from = 0; from < cells.length; from += poses) line(i || from ? null : choice.title, large, cells.slice(from, from + poses));
+    });
   }
   labels.forEach((label, i) => {
     const names = [...beside.filter((b) => b.label === label), ...models.filter((m) => m.label === label)].map((m) => m.model);
-    const pose = { state: { ...posesOf(names.at(-1))[0].state, burn: 4 } };
-    line(i ? null : `All side by side, at one scale${beside.length ? besideSays : ''}`, strip, [{ w: WIDTH, says: label, shot: row(MODELS, sizes, names, pose, WIDTH / (strip * k), lens, high) }]);
+    const pose = { state: flown(posesOf(names.at(-1))[0], 4) };
+    line(i ? null : besideSays ?? `All side by side, at one scale${beside.length ? ", today's first" : ''}`, strip, [{ w: WIDTH, says: label, shot: row(MODELS, sizes, names, pose, WIDTH / (strip * k), lens, high) }]);
   });
-  for (const seat of seats) labels.forEach((label, i) => line(i ? null : `From your seat, ${seat} off (the middle of your screen)`, small, choices.map((c, n) => {
-    const m = c.models.find((x) => x.label === label);
-    if (!m) return { w: across(choices.length) };
-    const pose = { ...posesOf(m.model)[0], state: { ...posesOf(m.model)[0].state, ...DRIVE } };
-    return { w: across(choices.length), says: [choices.length > 1 ? n + 1 : '', label].filter(Boolean).join(', '), shot: seated(MODELS, sizes, m.model, pose, yaw, seat) };
-  })));
+  for (const seat of seats) {
+    const views = labels.map((label) => choices.map((c, n) => {
+      const m = c.models.find((x) => x.label === label), w = across(aside);
+      if (!m) return { w };
+      const first = posesOf(m.model)[0], pose = { ...first, state: flown(first, 15) };
+      return { w, says: [choices.length > 1 ? n + 1 : '', label].filter(Boolean).join(', '), shot: seated(MODELS, sizes, m.model, pose, yaw, seat) };
+    }));
+    (choices.length > 1 ? views : [views.flat()]).forEach((cells, i) => line(i ? null : `From your seat, ${seat} off (the middle of your screen)`, small, cells));
+  }
   return { cells, height: y };
 }
 
@@ -175,7 +191,7 @@ async function main([file, out, flag]) {
   mkdirSync(dir, { recursive: true });
   if (flag && (ROUND.rows || flag === '--stills') && !ROUND.scenes) throw new Error(`${file} has rows but no scenes to film`);
   const cairn = ROUND.place === 'cairn';
-  const names = ROUND.rows ? [] : [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model)])];
+  const names = ROUND.rows ? [] : [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model), ...ROUND.choices.flatMap((c) => c.models.flatMap((m) => posesFor(design, m.model).flatMap((p) => p.model ?? [])))])];
   // A Chrome that stalls or crashes is ended and the picture drawn again in a fresh one (scripts/chrome.mjs).
   const camera = keeper(async (browser) => {
     const studio = await openStudio(file, { size: [1280, 720], ratio: 2, extra: fileURLToPath(new URL('yard.js', import.meta.url)), dock: cairn, browser });
@@ -206,7 +222,7 @@ async function main([file, out, flag]) {
     console.log(`${sheet}  (${WIDTH}x${height}, ${(size / 1e6).toFixed(2)} MB, took ${Math.round((Date.now() - started) / 1000)} s)`);
 
     if (flag === '--film') {
-      const scenes = ROUND.scenes ?? ROUND.choices.flatMap((c) => c.models.map((m) => ({ ...m, title: c.title, poses: ROUND.poses ?? Object.entries(MODELS.find((x) => x.name === m.model).poses ?? { '': {} }).map(([label, state]) => ({ label, state })) })));
+      const scenes = ROUND.scenes ?? ROUND.choices.flatMap((c) => c.models.map((m) => ({ ...m, title: c.title, poses: posesFor(design, m.model).filter((p) => !p.model) })));
       const seconds = scenes.reduce((sum, s) => sum + (s.seconds ?? lasts(s.poses)), 0);
       part = join(dir, `.${title}.mp4`);
       writer = reel(part, rateFor(seconds));

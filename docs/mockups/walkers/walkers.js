@@ -29,5 +29,5 @@ export const ROUND = {
     { title: 'The keep (rogues)', models: [{ model: 'keep', label: '' }] },
     { title: 'The gantry (Compact)', models: [{ model: 'gantry', label: '' }] },
   ],
-  beside: [{ model: 'your ship', label: '' }, { model: tank.name, label: '' }], besideSays: ', with your ship and a tank at the left',
+  beside: [{ model: 'your ship', label: '' }, { model: tank.name, label: '' }], besideSays: 'All side by side, at one scale, with your ship and a tank at the left',
 };

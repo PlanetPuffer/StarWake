@@ -2,11 +2,13 @@
 // tower, siege guns that lob over the wall from where they stand, and flak tanks that keep you busy. Each drives a lane of
 // one of the ways laid by hand (gen/baseplan.js WAYS), measured once here, so none is ever off the open ground: side by
 // side where there is room, one behind another where there is not. One behind another waits only for who is ahead of it.
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
+import { DROPSHIPS } from '../gen/shipkit/dropships.js';
 import { FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, brink, offWall } from '../gen/baseplan.js';
 import { awayFrom, shipGap } from './boss.js';
 import { markFor, restAfter, spend } from './bossquarry.js';
 import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
+import { RAMP } from './lander.js';
 import { inSmoke } from './smoke.js';
 
 /**
@@ -20,6 +22,7 @@ export const VEHICLES = Object.freeze({
   flaktank: { hull: 110, speed: 9, reach: 450, burst: 6, apart: 0.3, rest: [2.6, 4], damage: 6, blast: 16, fuse: 14, shot: 260, spread: 2.2 },
 });
 /** Squad `n`'s three: two tanks, and a siege gun or a flak tank in turn. */
+const abreast = (places) => places[0][2] === places[1][2];
 export const squadOf = (n) => ['tank', 'tank', n % 2 ? 'flaktank' : 'siegegun'];
 /** What squads make for, a third each, and what each turns to when there is none of it left or in reach. A tank at the end of its way, by the tower, does as the first. */
 export const JOBS = Object.freeze([['tower', 'gun', 'building'], ['gun', 'building', 'tower'], ['building', 'gun', 'tower']]);
@@ -33,7 +36,11 @@ const KEEP_OUT = 50, CLEAR_OF = 22; // those two go no nearer the wall than this
 const SHORT = [24, 48];    // the first tank of a squad stops this far short of a section that stands, the second behind it: the two have no room side by side where they go through
 const SLOW = 0.5;          // of its speed, while a tank past the wall has what it came for in its sights
 const GOES_IN = [5, 15];   // …and where one that turns to another way joins its lane: so many places before the wall, whichever is nearest: on it past whoever has stopped beside it
-const JOINS = 6;           // the place on its lane where one just set down joins it
+const JOINS = 6;           // the place on its lane where one just set down joins it…
+const ONWARD = 3;          // …or, driven out of a dropship, so many places past the nearest to where that leaves it
+const PLACES = [0, 2, 1];  // a squad's places in a dropship, where three stand abreast in it: its siege gun or flak tank between its tanks
+const CLEAR = 13;          // units past its ramp's end one's middle is before the dropship may shut behind it
+const DROPS = 22, TIPS = 2.5; // how fast one falls to the ground whose ramp is gone from under it (units a second), and how fast it noses down one (radians a second)
 const TURN = 1.4;          // radians a second
 /** A siege gun turns its hull to within this of what it shells (radians), then digs in and lifts its barrel, and folds up again before it drives (s). The first of it is out of the 2 s its coils light in. */
 const TRUE = 0.1, DIGS = 1.2, FOLDS = 0.8;
@@ -110,15 +117,15 @@ export function laneFor(w, kind, i) {
 
 // ---------- in the fight ----------
 
-const UP = new Vector3(0, 1, 0), _to = new Vector3(), _from = new Vector3(), _dir = new Vector3(), _at = new Vector3(), _ahead = new Vector3();
+const UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0), _nose = new Quaternion(), _to = new Vector3(), _from = new Vector3(), _dir = new Vector3(), _at = new Vector3(), _ahead = new Vector3();
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /**
- * The vehicles of one attack: `list`, those alive, and what they do. `world`: `{ sim, vehicle(kind, hull, x, z, yaw) (one made), arms: { shell, light, lob,
+ * The vehicles of one attack: `list`, those alive, and what they do. `world`: `{ sim, drawn(kind) (one's `{ plan, paint }`), vehicle(hull, x, z, yaw, plan, paint) (one made), arms: { shell, light, lob,
  * flak } (a shot of `ship`'s from `from` the way `dir`, or in the time `flies`, by its numbers `st`) and `lead(from, mark, st, out)` (the way to where `mark` will be), clear(from, to, except) (whether nothing that stands
  * or the ground is between) }`, `guns` createBaseGuns', `rng` the fight's stream.
  */
-export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
+export function createVehicles({ sim, drawn, vehicle, arms, clear }, { guns, rng }) {
   const list = [];
   let squads = 0;
   const ground = (x, z) => sim.terrain.surfaceAt(x, z);
@@ -131,18 +138,52 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
     return rng.pick(open.length ? open : own).w;
   }
 
-  /** Three set down by a dropship at `spot` of landing ground `id`: they join their lanes from there. */
-  function setDown(id, spot) {
-    const w = wayFrom(id), n = squads++;
-    const squad = squadOf(n).map((kind, i) => {
-      const whole = laneFor(w, kind, i), [first] = whole.points, [mx, mz] = WAYS[w].points[0], a = { x: spot.x + first.x - mx, z: spot.z + first.z - mz }, points = [a, ...whole.points.slice(JOINS)], b = points[1];
-      const lane = { way: whole.way, points, breach: whole.breach - JOINS + 1, hold: whole.hold - JOINS + 1, left: leftOf(points) }, st = VEHICLES[kind], ship = vehicle(kind, st.hull, a.x, a.z, Math.atan2(a.x - b.x, a.z - b.z));
+  /** The next squad, planned to ride down in a dropship: `{ n, all: [{ kind, plan, paint }] }`, `n` which it is. */
+  function load() {
+    const n = squads++;
+    return { n, all: squadOf(n).map((kind) => ({ kind, ...drawn(kind) })) };
+  }
+  /** The lane from (x, z) by `out`, the points one drives first, and on to `whole`, a lane, at its place `i`. */
+  function laneFrom(whole, i, out) {
+    const points = [...out, ...whole.points.slice(i)], more = out.length - i;
+    return { way: whole.way, points, breach: whole.breach + more, hold: whole.hold + more, left: leftOf(points) };
+  }
+  /**
+   * What `cargo` (`load`'s) holds, set down on landing ground `id`: where dropship `from`, open on the ground, has it, to drive out by its ramp and join its lane;
+   * or, with none, at `spot` (`{ x, z }`). `w`: the way they go.
+   */
+  function setDown(id, spot, cargo = load(), from = null, w = wayFrom(id)) {
+    const { n, all } = cargo;
+    const squad = all.map(({ kind, plan, paint }, i) => {
+      const whole = laneFor(w, kind, i), [first] = whole.points, [mx, mz] = WAYS[w].points[0];
+      let lane, exits = 0;
+      if (from) {
+        const out = wayOut(from, i), end = out.at(-1), far = (k) => Math.hypot(whole.points[k].x - end.x, whole.points[k].z - end.z);
+        let near = JOINS;
+        for (let k = JOINS; k < whole.hold - ONWARD; k++) if (far(k) < far(near)) near = k;
+        lane = laneFrom(whole, near + ONWARD, out);
+        exits = out.length;
+      } else lane = laneFrom(whole, JOINS, [{ x: spot.x + first.x - mx, z: spot.z + first.z - mz }]);
+      const [a, b] = lane.points, yaw = Math.atan2(a.x - b.x, a.z - b.z), st = VEHICLES[kind], ship = vehicle(st.hull, a.x, a.z, yaw, plan, paint);
       // `hitBy`: the id of who last hit it; for how it is drawn: `out` (0 packed to 1), `charge` (0 to 1) and the `shots` its main gun has fired.
       Object.assign(ship.ai, { hitBy: -1, out: 0, charge: 0, shots: 0 });
-      return { ship, kind, st, lane, next: 1, job: kind === 'siegegun' ? SHELLS : JOBS[n % 3], yaw: Math.atan2(a.x - b.x, a.z - b.z), high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, mark: null, late: 0, lights: false, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false };
+      const v = { ship, kind, st, lane, next: 1, job: kind === 'siegegun' ? SHELLS : JOBS[n % 3], yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, mark: null, late: 0, lights: false, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, from, exits, up: a.up ?? 0, tip: 0 };
+      ship.flight.position.y += v.up;
+      return v;
     });
     list.push(...squad);
     return squad;
+  }
+  /** The points the `i`th of a squad drives out of dropship `from` by, from where it stands in it: `up`, how high over the ground each is. */
+  function wayOut(from, i) {
+    const { hold: { places, way }, foot } = DROPSHIPS[from.lander.side], { position, quaternion } = from.flight, [x, y, z] = places.three[abreast(places.three) ? PLACES[i] : i];
+    return [[x, y, z], ...way.map(([, v, w]) => [x, v, w])].map(([a, up, c]) => { _at.set(a, 0, c).applyQuaternion(quaternion).add(position); return { x: _at.x, z: _at.z, up: up + foot }; });
+  }
+  /** Whether `v` is still in the dropship that brought it, or so near its ramp that it may not shut. */
+  function aboard(v) {
+    if (!v.from || !v.ship.alive) return false;
+    const [, , tip] = DROPSHIPS[v.from.lander.side].hold.way[1];
+    return _at.copy(v.ship.flight.position).sub(v.from.flight.position).dot(_dir.set(0, 0, 1).applyQuaternion(v.from.flight.quaternion)) > tip - CLEAR;
   }
 
   // ---------- driving ----------
@@ -150,13 +191,17 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
   const leftFor = (v) => { const p = v.lane.points[v.next], f = v.ship.flight.position; return p ? v.lane.left[v.next] + Math.hypot(p.x - f.x, p.z - f.z) : 0; };
   /** How far it is along its lane to the wall's line (below 0: past it). */
   const toWall = (v) => leftFor(v) - v.lane.left[v.lane.breach];
-  /** Whether someone with less of their way still to go than `v` is in its way to (x, z): of any two only one ever waits. */
+  /** Whether `v` still drives out of the dropship that brought it: it fires at nothing yet. */
+  const leaving = (v) => v.next < v.exits;
+  /** Whether someone with less of their way still to go than `v`, or who leaves their dropship before it, is in its way to (x, z): of any two only one ever waits. */
   function held(v, x, z) {
     const p = v.ship.flight.position, mine = leftFor(v), wx = x - p.x, wz = z - p.z, long = Math.hypot(wx, wz) || 1;
     return list.some((o) => {
       if (o === v || !o.ship.alive) return false;
       const q = o.ship.flight.position, dx = q.x - p.x, dz = q.z - p.z, on = (dx * wx + dz * wz) / long;
-      if (on > AHEAD || on < -BEHIND || Math.abs(dx * wz - dz * wx) / long > BESIDE + ASKEW * Math.abs(Math.sin(o.yaw - v.yaw))) return false;
+      const mates = o.from && o.from === v.from && (leaving(o) || leaving(v)); // of three abreast in a hold the middle one lets the others go first
+      if (on > AHEAD || on < -BEHIND || Math.abs(dx * wz - dz * wx) / long > BESIDE + (mates ? ASKEW : ASKEW * Math.abs(Math.sin(o.yaw - v.yaw)))) return false;
+      if (mates) return o.i < v.i;
       const left = leftFor(o);
       return left < mine || (left === mine && o.ship.id < v.ship.id);
     });
@@ -184,6 +229,15 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
     v.gone = true; // once is enough
   }
 
+  /** How high over the ground `v` is as it goes `go` of the `left` to `to`: on a dropship's floor, down its ramp, or down on the ground, that gone from under it. */
+  function ride(v, to, left, go, dt) {
+    if (v.up === 0 && v.tip === 0) return;
+    const { from } = v, held = from.alive && !(from.lander.off.has(RAMP[from.lander.side]) && v.next > 1), was = v.up;
+    v.up = held ? v.up + (((to.up ?? 0) - v.up) * go) / Math.max(left, 1e-6) : Math.max(0, v.up - DROPS * dt);
+    const tip = held && go > 0 ? Math.atan2(v.up - was, go) : 0;
+    v.tip = Math.abs(tip - v.tip) <= TIPS * dt ? tip : v.tip + Math.sign(tip - v.tip) * TIPS * dt;
+  }
+
   function drive(v, dt) {
     const f = v.ship.flight, p = f.position;
     f.velocity.set(0, 0, 0);
@@ -196,7 +250,6 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
     if (held(v, to.x, to.z)) return void (v.waits = true);
     const want = Math.atan2(p.x - to.x, p.z - to.z), off = wrap(want - v.yaw), most = TURN * dt, left = Math.hypot(to.x - p.x, to.z - p.z);
     v.yaw += Math.min(most, Math.max(-most, off));
-    f.quaternion.setFromAxisAngle(UP, v.yaw);
     const speed = v.st.speed * (v.kind === 'tank' && gap < 0 && v.aim && v.aim.kind === v.job[0] && v.next < v.lane.points.length - 1 && v.job[0] !== 'tower' ? SLOW : 1) * Math.max(0, Math.cos(off)); // (it drives on as it swings round, slower)
     const go = Math.min(left, speed * dt);
     if (left > 1e-6) {
@@ -204,8 +257,13 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
       p.z += ((to.z - p.z) / left) * go;
       f.velocity.set(-Math.sin(v.yaw) * speed, 0, -Math.cos(v.yaw) * speed);
     }
-    p.y = ground(p.x, p.z) + v.high;
-    if (left - go < 0.5) v.next++;
+    ride(v, to, left, go, dt);
+    f.quaternion.setFromAxisAngle(UP, v.yaw);
+    if (v.tip) f.quaternion.multiply(_nose.setFromAxisAngle(RIGHT, v.tip));
+    p.y = ground(p.x, p.z) + v.high + v.up;
+    if (left - go >= 0.5) return;
+    v.next++;
+    if (v.up > 0) v.up = to.up ?? 0;
   }
 
   // ---------- what it shoots at ----------
@@ -271,7 +329,7 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
   function fire(v, dt) {
     const { ship, st } = v;
     v.wait = Math.max(0, v.wait - dt);
-    if (ship.stun > 0) return;
+    if (ship.stun > 0 || leaving(v)) return;
     if (v.kind === 'flaktank') return flak(v, dt);
     v.look -= dt;
     if (v.look <= 0 && v.lit === 0) {
@@ -371,7 +429,7 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
   }
 
   return {
-    list, setDown,
+    list, load, setDown, aboard, wayFrom,
     step(dt) {
       for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) list.splice(i, 1);
       for (const v of list) { drive(v, dt); fire(v, dt); }

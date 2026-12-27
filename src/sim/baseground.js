@@ -4,7 +4,7 @@
 import { BASE_PLAN, SPOTS, brink, drivable, topAt } from '../gen/baseplan.js';
 import { createTerrain } from '../gen/terrain.js';
 
-const LAID = 840, TURNED = 1440, CELL = 6, EPS = 4; // the grid's half side round the tower and the units between the heights kept: laid ahead over the plateau and round its foot, and in a fight kept as they are asked for out to where the raiders gather and turn
+const LAID = 840, OUT = 2400, CELL = 6, EPS = 4; // the grid's half side round the tower and the units between the heights kept: laid ahead over the plateau and round its foot, and in a fight kept as they are asked for out to where whoever leaves it turns back
 
 /** The height of the ground over `terrain` (BASE_PLAN's), `floor(x, z)`, made in steps (a generator that yields between them); past `half` it is the land's own, worked out each time. */
 export function* layFloor(terrain, half = LAID) {
@@ -108,7 +108,7 @@ function layLanes() {
 
 /** The base's surface for a sim: createTerrain's, with its grass for its ground, and `open(x, z, w)`, whether something `w` across the half may drive there, and `wayTo` (see layLanes). */
 export function createBaseTerrain() {
-  const land = createTerrain(BASE_PLAN), laying = layFloor(land, TURNED);
+  const land = createTerrain(BASE_PLAN), laying = layFloor(land, OUT);
   let laid = laying.next();
   while (!laid.done) laid = laying.next();
   const floor = laid.value;

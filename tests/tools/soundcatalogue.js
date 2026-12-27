@@ -375,6 +375,7 @@ export function catalogue() {
     run('Warnings', 'A Ghost in the dark', 'It hums where it is, while it cannot be seen', 4, 1.2, 'ghostHum'),
     twice('Warnings', 'A Ghost kicking in the dark', 'It fires its cold engines for a moment and leaves a wisp', 'ghostCough'),
     entry('Warnings', 'A Ghost about to strike, and its wall of shells', 'It comes out of the dark at you', 2.4, [[0, 'ghostRises', 1.2], [1.2, 'ghostWall']]),
+    entry('Warnings', 'A Ghost gathering to jump, and its jump', 'You hold it under fire, and a light opens where it will come out', 1.6, [[0, 'ghostGathers', 0.7], [0.7, 'phaseblink']]),
     run('Warnings', 'A Ghost on your tail', 'It is behind you, close', 5, 0.6, 'ghostBehind'),
     twice('Warnings', 'A Ghost’s nose guns warming', 'It is behind you and about to fire', 'ghostWarms'),
     twice('Warnings', 'A Ghost overshooting you', 'You shook it off, and it goes by you', 'ghostPasses'),

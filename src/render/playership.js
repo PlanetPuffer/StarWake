@@ -77,7 +77,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   let night = DAY;
   const stocks = []; // by slot, the rounds its rack holds
-  const lost = []; // the parts shot off it, by name
+  const lost = new Set(); // the names of the moving parts shot off it
   const group = new THREE.Group(), model = new THREE.Group();
   model.scale.set(mirrored && !plan.pivots?.length ? -scale : scale, scale, scale);
   group.add(model);
@@ -282,10 +282,12 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       docked = is;
       for (const v of Object.values(variants)) v.moves.hide('drone', !is);
     },
-    /** Its part `name` is shot off it (sim/pieces.js), with all that rides on it. */
-    lose(name) {
-      lost.push(name);
-      for (const v of Object.values(variants)) v.moves.hide(name);
+    /** Its parts `names` are shot off it (sim/pieces.js, sim/lander.js), with all that rides on them. */
+    lose(names) {
+      for (const name of names) {
+        lost.add(name);
+        for (const v of Object.values(variants)) v.moves.hide(name);
+      }
     },
     /** The rack of secondary slot `slot` holds `count` rounds. */
     stock(slot, count) {
@@ -337,6 +339,12 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
         if (d < least) { least = d; best = m; }
       }
       return best ? out.fromArray(best).multiplyScalar(scale) : out.copy(local); // none drawn, or a frigate, whose missiles leave the sim's racks
+    },
+    /** Which triangles of its own hull's `geometry` are of the moving parts `names`, or ride on them (wreckage.js cuts them off alone); none of anything it carries. */
+    piece: (names) => (geometry, t) => {
+      const { parts, geometry: own } = variants[shown].built;
+      for (let k = geometry === own ? geometry.attributes.part.getX(t * 3) : -1; k >= 0; k = parts[k].on) if (names.includes(parts[k].name)) return true;
+      return false;
     },
     /** Take the version that suits its size on screen: seen from `camera` on a canvas `heightPx` high. */
     lod(camera, heightPx) {

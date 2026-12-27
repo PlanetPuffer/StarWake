@@ -1,6 +1,7 @@
 // What a raider's moving parts show of what it is about to do (gen/shipkit/raiders.js, oddraiders.js), by its role, read off what the sim
 // already says of it: `act`, 0 at rest to 1 as it attacks, `spin`, and a kick that is not a gun's.
 import { BLADES } from '../sim/ironmawfight.js';
+import { landerTell } from './landerlook.js';
 import { MINE_GAP, ROLE_STATS, TENDER_TELL, emitterTell, sawRevs, spitTell, stripSpot } from '../sim/ai.js';
 
 const COMES = 0.8;     // a ship flying with no raider's mind (one of your wing) has its guns out this long after a shot (s)
@@ -59,6 +60,7 @@ const TELLS = {
     const most = dt / LAND_TIME;
     out.act = own.down = Math.min(1, Math.max(0, (own.down ?? 0) + Math.min(most, Math.max(-most, down - (own.down ?? 0)))));
   },
+  lander(out, entry, sim, since, dt) { landerTell(out, entry, dt); },
   shielder(out, { ship, own }, sim, since, dt) { // its ring turns, and its lamps brighten, while it shields another
     out.act = Number(ship.ai?.warding ?? false);
     out.spin = own.spun = (own.spun ?? 0) + RING[out.act] * dt;
