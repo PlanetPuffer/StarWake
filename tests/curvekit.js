@@ -44,9 +44,9 @@ import { FINALE_PAY, SECTOR_CREDITS, bossMean, bossPool, difficulty, packOf, pic
 import { FLIER_GAP, WAVE_GAP, planLanding } from '../src/sim/landingforce.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { CRESCENT_PLAN } from '../src/gen/crescentplan.js';
-import { BOMBARD, CRUISER_PLANS, VIGIL } from '../src/gen/cruiserplan.js';
+import { CRUISER_PLANS, VIGIL } from '../src/gen/cruiserplan.js';
 import { AT_ONCE, BRINGS, IN_ALL } from '../src/sim/crescent.js';
-import { BURN, COVER, SIEGE, TOUGH, leadsLast } from '../src/sim/cruiserwave.js';
+import { BURN, COVER, FIRES, PAYS, SIEGE, TOUGH, leadsLast } from '../src/sim/cruiserwave.js';
 import { PACK as BORNE_PACK } from '../src/sim/crescentbrood.js';
 import { CHARGE } from '../src/sim/crescentcharge.js';
 import { THORN, THORN_TELL } from '../src/sim/crescentthorns.js';
@@ -434,7 +434,7 @@ const BORNE = 4;
 const CHARGE_TAKES = CHARGE.wind + 4 + CHARGE.spent, CHARGE_CYCLE = 4 + CHARGE_TAKES + (CHARGE.every + CHARGE.hurt) / 2;
 const CRESCENT_PARTS = (kind) => CRESCENT_PLAN.parts.filter((p) => p.kind === kind).length;
 /** How many of a navy's cruiser's four twin guns bear on a place 140 to 300 off its hull, the mean all round it (tests/cruiserwave.test.js holds them to this). */
-export const TWINS_BEAR = Object.freeze({ vigil: 2.2, bombard: 1.6 });
+export const TWINS_BEAR = Object.freeze({ vigil: 2, bombard: 3.6 });
 /** Of the harm an average pilot does the ships of a Vigil's wave, the share done to one under a lamp (tools/crescentfight.mjs --taken), and so how much more work they are. */
 const UNDER_LAMPS = 0.55, COVERED = 1 + UNDER_LAMPS * (1 / COVER.takes - 1);
 const VIGIL_LAMPS = VIGIL.parts.filter((p) => p.vital).length;
@@ -484,8 +484,8 @@ export const THREAT = Object.freeze({
     + at(2 * CHARGE.beam, CHARGE_CYCLE, 'beam')) / CRESCENT_PARTS('winch'),
   // A navy's cruiser's (see cruiserwave.js and shipsOf), as if you never left it: its twin guns that bear, and the Vigil's lamps, a burn each time one is
   // due, as if none had a ship to cover; or the Bombard's great shot, on its breech.
-  lampgun: (at(BOLT * TWINS_BEAR.vigil, VIGIL.fireEvery.pdturret, 'bolt') + at(BURN.line.damage, BURN.gap, 'beam')) / VIGIL_LAMPS,
-  breech: at(BOLT * TWINS_BEAR.bombard, BOMBARD.fireEvery.pdturret, 'bolt') + at(SIEGE.harm, SIEGE.every, 'blast'),
+  lampgun: (at(BOLT * TWINS_BEAR.vigil, FIRES.vigil.pdturret, 'bolt') + at(BURN.line.damage, BURN.gap, 'beam')) / VIGIL_LAMPS,
+  breech: at(BOLT * TWINS_BEAR.bombard, FIRES.bombard.pdturret, 'bolt') + at(SIEGE.harm, SIEGE.every, 'blast'),
   recoilram: 0,
   burner: 0, // it burns the ground, never you
   rider: 0, // it deals nothing: on you it takes your gun's (see RIDER_GUN), on another ship it takes the ship
@@ -1723,14 +1723,14 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
         let pay = 0, ships = 0, work = 0;
         for (const g of groups) {
           for (const [role, n, rank] of shipsOf(g)) {
-            pay += n * (POINTS[role] ?? 0) * (rank && !g.finale ? ELITE_POINTS : 1); // the finale's lead pays as a plain ship (run.js FINALE_PAY)
+            pay += n * (POINTS[role] ?? 0) * (PAYS[g.role] ? PAYS[g.role] / FINALE_PAY : 1) * (rank && !g.finale ? ELITE_POINTS : 1); // the finale's lead pays as a plain ship (run.js FINALE_PAY)
             ships += n;
           }
           work += groupCost(g, player.kind, { raiders: raiderSide(territory), env }).soak;
         }
         const kills = Math.max(1, Math.round(mine * ships)), gap = (work * hull) / ships / own;
         const combo = gap < COMBO_WINDOW ? Array.from({ length: kills }, (_, k) => Math.min(COMBO_MAX, k + 1)).reduce((a, b) => a + b, 0) / kills : 1;
-        const share = finale && w === planned.length - 1 && !led ? FINALE_PAY : 1; // a boss-less sector's final wave (run.js FINALE_PAY)
+        const share = finale && w === planned.length - 1 && led !== 'crescent' ? FINALE_PAY : 1; // a boss-less sector's final wave (run.js FINALE_PAY)
         points += share * pay * (mine * combo + wings * (isSquadron(mix) || brood.length ? 1 : WING_SHARE)); // a brood's kills pay in full
       }
     }

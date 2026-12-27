@@ -148,10 +148,11 @@ test('a lamp with nobody to cover burns whoever stays where they are, and one wh
     for (const g of c.parts.filter(isSmallGun)) shoot(sim, g);
     sim.invincible = false;
     let hits = 0, turns = 0, t = 0;
-    run(sim, 40, () => {
+    run(sim, 80, () => {
       t += DT;
-      place(p, new Vector3(0, moves ? 60 * Math.abs(((t * 1.2) % 2) - 1) : 0, 0));
-      if (moves) p.flight.velocity.set(0, ((t * 1.2) % 2) < 1 ? -72 : 72, 0);
+      const across = new Vector3().crossVectors(c.flight.position, new Vector3(0, 0, 1)).normalize(); // over the line of its fire
+      place(p, across.clone().multiplyScalar(moves ? 40 * Math.abs(((t * 2.4) % 2) - 1) : 0));
+      if (moves) p.flight.velocity.copy(across).multiplyScalar(((t * 2.4) % 2) < 1 ? -96 : 96);
       p.dmg.hull = p.dmg.hullMax;
       p.dmg.shield = 0;
       hits += sim.hurtYou.at === sim.time && c.lamps.some((l) => l.part.id === sim.hurtYou.by);
