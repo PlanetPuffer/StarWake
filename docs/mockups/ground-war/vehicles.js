@@ -252,7 +252,7 @@ function crawlerCompact(k) {
   for (const [z, p] of [[[-26, -20], 'body'], [[-19.4, -14], 'patch'], [[-13.4, -8], 'body'], [[14, 18.4], 'patch'], [[19, 23], 'body']]) plate(m, z, [0, 2.4], { rise: 0.24, lift: 0.24, both: true, slant: 1.2, paint: p });
   const s = hull([[-27, 0.1, 0.2, 0.4, X - 1.6, 3.6], [-20, 1.7, 1.4, 1.5, X - 0.6, 3.9], [-4, 2.7, 2.2, 2.2, X, 4.4], [12, 2.5, 2.1, 2, X, 4.8], [22, 1.5, 1.3, 1.2, X, 5.2]], { section: 'fold', smooth: true, steps: 3, both: true, ends: ['dark', 'dark'], cuts: [-22.4], paint: (z, q) => (z < -22.4 ? 'accent' : q > 3.2 ? 'dark' : 'body') });
   plate(s, [-17, -9], [0, 2.4], { rise: 0.2, lift: 0.2, both: true, slant: 1, paint: 'patch' }); plate(s, [8, 14], [0, 2.4], { rise: 0.2, both: true, slant: 1 }); plate(s, [14.6, 18], [0, 2.4], { rise: 0.2, both: true, slant: 1, paint: 'accent' });
-  bl([1.4, 0.8, 26], [X, 1.7, -1], { paint: 'lamp', rot: [-0.025, 0, 0] }); bl([0.4, 0.8, 11], [X + 2.6, 4.4, 1], { paint: 'patch' }); row([X + 1.5, 4.0, -12], [X + 2.2, 4.3, -5], 6, [1.1, 0.5, 0.9], 'lamp');
+  bl([1.4, 0.8, 26], [X, 2.4, -1], { paint: 'lamp', rot: [-0.025, 0, 0] }); bl([0.4, 0.8, 11], [X + 2.6, 4.4, 1], { paint: 'patch' }); row([X + 1.5, 4.0, -12], [X + 2.2, 4.3, -5], 6, [1.1, 0.5, 0.9], 'lamp');
   wing([[4.6, 6.6, -13, -4, 1.8], [X - 1, 4.8, -16, -9, 1.0]], { paint: 'body' }); wing([[6, 7, 4, 16, 2], [X - 1, 5.2, 7, 16, 1.1]], { paint: 'body' }); bl([6, 0.3, 1], [8.6, 7.0, -10.6], { paint: 'accent', rot: [0, -0.3, -0.18] });
   fin([[0, -5], [9, 3], [10.6, 7.6], [7, 6], [0, 4.4]], 0.7, [X + 0.4, 6.4, 15], 0.4, { paint: 'body', edge: 'accent' }); fin([[0, -2.4], [3.6, 1], [3.8, 3], [0, 2.4]], 0.4, [X + 0.6, 6.2, 3], 0.6, { paint: 'accent' });
   drum([X, 5.2], [[21, 1.7, 1.5, 'dark'], [23.6, 1.8, 1.6, 'metal'], [24.4, 1.5, 1.3, 'soot']], { seg: 12, both: true }); drum([X, 5.2], [[24.4, 1.5, 1.3, 'soot'], [22.8, 1.2, 1, 'fire', 0.5], [22.8, 0.001, 0.001, 'fire', 0.9]], { seg: 12, both: true });
@@ -260,7 +260,7 @@ function crawlerCompact(k) {
   // The bridge, a long low glasshouse stepped into the hull's back, a light gun at either shoulder.
   const c = hull([[-12, 0.6, 0.4, 0.8, 0, 11], [-8, 3.2, 2.2, 1.4, 0, 11.2], [2, 4.6, 3.8, 1.8, 0, 11.4], [14, 4, 3.6, 1.8, 0, 11.6], [20, 1.6, 1.6, 1.4, 0, 11.6]], { section: 'fold', smooth: true, steps: 3, ends: ['dark', 'dark'] });
   plate(c, [-1, 3.4], [0, 2.4], { rise: 0.2, both: true, slant: 0.8, paint: 'patch' }); plate(c, [8, 12], [0, 2.4], { rise: 0.2, both: true, slant: 0.8 });
-  for (let i = 0; i < 5; i++) bl([0.24, 1.0, 1.7], [3.1 + i * 0.36, 12.6 + i * 0.22, -5.2 + i * 2.5], { paint: 'lamp', rot: [0, -0.18, 0.5] }); bl([2.4, 0.5, 0.3], [0, 12.9, -9.4], { both: false, paint: 'lamp', rot: [-0.6, 0, 0] });
+  for (let i = 0; i < 4; i++) bl([0.24, 1.0, 1.7], [3.1 + i * 0.36, 12.6 + i * 0.22, -5.2 + i * 2.5], { paint: 'lamp', rot: [0, -0.18, 0.5] }); bl([2.4, 0.5, 0.3], [0, 12.9, -9.4], { both: false, paint: 'lamp', rot: [-0.6, 0, 0] });
   for (const x of [6.4, -6.4]) { rod([x, 9.4, 9], [x, 11.6, 9], 1.5, { seg: 12, both: false, paint: 'dark' }); tracker(b, [x, 11.8, 9], 2.0, [0.6, 0.6]); }
   // Its sail: one tall swept fin that carries the rings and feels for everything on the field.
   fin([[0, -7], [16, 3], [27, 8.6], [28, 11.4], [17, 10.4], [0, 7]], 1.3, [0, 14.4, 8], 0, { both: false, paint: 'body', edge: 'accent' }); fin([[3, -2], [15, 5], [21, 8], [15, 7.6], [3, 4]], 1.6, [0, 14.4, 8], 0, { both: false, paint: 'patch' });
