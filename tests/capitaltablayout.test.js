@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { findChrome } from '../scripts/shot-lib.mjs';
+import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
 
 const template = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
 let chrome = null;
@@ -41,7 +42,7 @@ test('the Capital tab: every name and button has its own place, is whole and tak
         dock.open({ progress, loadouts: Dock.mergeLoadouts(null, null, progress), midRun: false, tab: 'capital' });
         root.querySelector(improved ? '.cap-part.bays' : '.cap-part.defences')?.click(); // the longest line
         const of = (e) => { const { x, y, width, height } = e.getBoundingClientRect(); return { x, y, width, height }; };
-        const all = [...root.querySelectorAll('.cap-title, .cap-part, .cap-told h4, .cap-told p, .cap button.cap-buy, .cap-none p, .cap-none button')].filter((e) => e.getClientRects().length > 0);
+        const all = [...root.querySelectorAll('.cap-title, .cap-part, .cap-told h4, .cap-told p, .cap-own h4, .cap-up strong, .cap-up p, .cap button.cap-buy, .cap-none p, .cap-none button')].filter((e) => e.getClientRects().length > 0);
         const parts = all.map((e) => {
           const place = of(e);
           e.scrollIntoView({ block: 'nearest' });
@@ -62,7 +63,8 @@ test('the Capital tab: every name and button has its own place, is whole and tak
         return { parts, cut, tabs, sound, room: stage && of(stage), box: of(root.querySelector('.dock-box')), body: { wide: panel.scrollWidth - panel.clientWidth, tall: panel.scrollHeight - panel.clientHeight } };
       }, [side, improved]);
       const navy = side === 'compact' || side === 'hegemony';
-      assert.equal(parts.length, navy ? (width > 820 ? 9 : 8) - (improved ? 1 : 0) : side ? 1 : 2, at); // a whole ship has no Fix all
+      const ownRow = 3 * (OWN_UPGRADES[side]?.length ?? 0) + (width > 820 ? 1 : 0); // a name, a line and a button each, under their heading
+      assert.equal(parts.length, navy ? (width > 820 ? 9 : 8) - (improved ? 1 : 0) + ownRow : side ? 1 + ownRow : 2, at); // a whole ship has no Fix all
       for (const p of parts) {
         assert.ok(p.hit, `${p.name} takes a click: ${at}`);
         assert.ok(p.x >= box.x && p.x + p.width <= box.x + box.width + 0.5, `${p.name} is in the dock: ${at}`);

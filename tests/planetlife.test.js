@@ -18,6 +18,7 @@ import { createPlanetLife } from '../src/render/planetlife/index.js';
 import { REST, surveyLand } from '../src/render/planetlife/land.js';
 import { createWater } from '../src/render/water.js';
 import { inRun } from './simkit.js';
+import { kept } from './lifekit.js';
 
 const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), GRAZED = Object.keys(HERDS);
 const landed = (biome, seed) => createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
@@ -177,7 +178,7 @@ test('nothing of it on Low: nothing made, no height read, the ground told to do 
   assert.equal(shader.uniforms.uLifeOn.value, 0);
   for (let t = 2; t < 9; t += 1 / 60) { const from = reads; life.update(t, ship, 'high'); assert.ok(reads - from < 160, `${reads - from} heights in a frame`); }
   assert.equal(shader.uniforms.uLifeOn.value, 1);
-  assert.ok(root.children.some((o) => o.visible) && root.children.length <= 4, 'the herds and their shadows, a flock, the trails, dust');
+  assert.ok(root.children.some((o) => o.visible) && root.children.length <= 7, 'the falls, a village, the herds and their shadows, a flock, the trails, snow off the peaks, dust');
   const was = reads;
   life.update(9.1, ship, 'low');
   assert.ok(root.children.every((o) => !o.visible) && reads === was);
@@ -189,7 +190,7 @@ test('all it made is freed on leaving', () => {
     root.traverse((o) => { for (const thing of [o.geometry, o.material]) if (thing) { left.add(thing); thing.addEventListener('dispose', () => left.delete(thing)); } });
     assert.ok(left.size > 2);
     life.dispose();
-    assert.deepEqual([left.size, root.children.length], [0, 0], biome);
+    assert.deepEqual([[...left].filter((x) => !kept(x)).length, root.children.length], [0, 0], biome);
   }
 });
 

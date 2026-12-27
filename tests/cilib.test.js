@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_TOOLS, SHARDS, argSets, checkTool, gather, hasResults, ownCheckFiles, parseRemote, pieceOf, pieces, split, stretches, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
+import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -36,7 +36,18 @@ test('every file is in exactly one shard, a long one in parts, and the shards ta
 
 test('by the times there are, the shards run every test file from its first test to its last', () => {
   const files = where(readdirSync(join(root, 'tests'))).remote, ends = {};
-  for (const [file, part] of split(files, JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8'))).flat().map((p) => Object.values(pieceOf(p)))) (ends[file] ??= []).push((part ?? '0-').split('-'));
+  const times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8')), shares = {};
+  for (const { file, part, share } of split(files, times).flat().map(pieceOf)) {
+    if (share) (shares[file] ??= []).push(share);
+    else (ends[file] ??= []).push((part ?? '0-').split('-'));
+  }
+  for (const [file, l] of Object.entries(shares)) {
+    assert.deepEqual(l.sort(), Array.from(l, (_, i) => `${i + 1}/${l.length}`), file);
+  }
+  for (const file of sampled(files, times)) {
+    assert.ok(shares[file], `${file}: asked of runs no shard flies`);
+    ends[file] = [['0', '']]; // whole, in the last job
+  }
   assert.deepEqual(Object.keys(ends).sort(), files);
   for (const [file, parts] of Object.entries(ends)) {
     parts.sort((a, b) => a[0] - b[0]);
@@ -57,6 +68,57 @@ test("the times are each file's median run, a run in parts put together again, a
   assert.deepEqual(timesOf([run(['a', 0, 10], ['b', 5, 300, 1]), run(['a', 0, 90], ['b#1-', 5, 120, 40], ['b#0-1', 5, 200]), run(['a', 0, 12], ['b', 5, 400, 1])]),
     { a: 12, b: [[0, 205], [1, 165]] });
   assert.deepEqual(timesOf([run(['one', 0, 400, 20], ['slow start', 200, 100, 100], ['none', 3])]), { one: 420, 'slow start': 400, none: 3 }, 'left whole');
+  const samples = [{ files: [{ file: 'new', seconds: 600, took: [590, 5], flown: 580 }, { file: 'short', seconds: 50, took: [49], flown: 48 }, { file: 'shared~1/2', seconds: 200, took: [], flown: 199 }, { file: 'shared~2/2', seconds: 210, took: [], flown: 209 },
+    { file: 'was~1/2', seconds: 100, took: [], flown: 99 }, { file: 'was~2/2', seconds: 1080, took: [], flown: 9, stopped: true }] },
+  { files: [{ file: 'was~2/2', seconds: 90, took: [], flown: 89 }, { file: 'shared', seconds: 2, took: [0.1], flown: 0 }] }];
+  assert.deepEqual(timesOf([samples]), { new: { flown: 600 }, short: 50, shared: { flown: 410 }, was: 190 }, 'one whose time goes on samples is flown in shares while it is long');
+});
+
+test("a long file of samples is flown in shares, and asked its tests of all the runs once they are in: the same runs, the same answer as whole", (t) => {
+  const times = { a: { flown: 600 }, b: 5 };
+  assert.deepEqual([pieces(['a', 'b'], times), sampled(['a', 'b'], times)], [['a~1/3', 'a~2/3', 'a~3/3', 'b'], ['a']]);
+  assert.deepEqual([pieceOf('a~2/3'), pieceOf('a#4-'), pieceOf('b')], [{ file: 'a', part: undefined, share: '2/3' }, { file: 'a', part: '4-', share: undefined }, { file: 'b', part: undefined, share: undefined }]);
+  const dir = mkdtempSync(join(tmpdir(), 'starwake-sample-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'long.test.mjs'), flown = join(dir, 'flown'), all = join(dir, 'all');
+  writeFileSync(file, `import { test } from 'node:test';
+import { sample } from ${JSON.stringify(pathToFileURL(join(root, 'tests/sample.js')).href)};
+const [odd, even] = [[1, 3, 5], [2, 4]].map((keys, i) => sample('s' + i, keys, (n) => { console.log('flew ' + n); return process.env.LOSSY ? { n: [undefined] } : { n: n * n }; }));
+test('asks', () => console.log('asked ' + [...odd(), ...odd(), ...even()].map((r) => r.n).join()));
+`);
+  const env = { ...process.env, STARWAKE_SHARE: '', STARWAKE_RUNS: '', STARWAKE_FLOWN: '' };
+  delete env.NODE_TEST_CONTEXT;
+  const ran = (more, ...args) => execFileSync(process.execPath, [...args, file], { encoding: 'utf8', env: { ...env, ...more }, stdio: 'pipe' }).match(/flew \d|asked .*/g) ?? [];
+  assert.deepEqual(ran({}), ['flew 1', 'flew 3', 'flew 5', 'flew 2', 'flew 4', 'asked 1,9,25,1,9,25,4,16'], 'whole: each run once');
+  const part = `--import=${pathToFileURL(join(root, 'scripts/test-part.mjs')).href}`;
+  assert.deepEqual(['1/2', '2/2'].map((share) => ran({ STARWAKE_SHARE: share, STARWAKE_FLOWN: flown, STARWAKE_TEST_PART: '0-0' }, part)), [['flew 1', 'flew 5', 'flew 4'], ['flew 3', 'flew 2']]);
+  const lines = readFileSync(flown, 'utf8').trim().split('\n');
+  assert.equal(lines.length, 5);
+  writeFileSync(all, lines.join('\n'));
+  assert.deepEqual(ran({ STARWAKE_RUNS: all }), ['asked 1,9,25,1,9,25,4,16'], 'none flown again');
+  writeFileSync(all, lines.slice(1).join('\n'));
+  assert.throws(() => ran({ STARWAKE_RUNS: all }), (e) => /flown by no share/.test(e.stdout), 'one missing: no answer');
+  assert.throws(() => ran({ LOSSY: '1' }), (e) => /only what JSON keeps/.test(e.stdout));
+});
+
+test('what the time limit stopped or a lost machine took is run once more and named; what failed never is', () => {
+  const ok = (file) => ({ file, counts: counts(1), failures: [] }), killed = { name: 'c.test.js killed', file: 'c' }, stopped = { file: 'c', counts: counts(3, 1), failures: [killed], stopped: true };
+  const expected = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], bad = { file: 'b', counts: counts(0, 1), failures: [{ name: 'boom', file: 'b' }] };
+  const first = [{ files: [ok('a'), bad, stopped, ok('d')] }, { files: [ok('f'), ok('g'), ok('h')] }];
+  assert.deepEqual(repeats(expected, first), { stopped: ['c'], lost: ['e'] });
+  assert.deepEqual(repeats(expected, first.slice(0, 1)), { stopped: ['c'], lost: [] }, 'half of it gone: no one machine');
+  assert.deepEqual(repeats(expected, first, ['b', 'e', 'c']), { stopped: ['c'], lost: [] }, 'its shard named a failure: it may be this one');
+  const again = { files: [{ ...ok('c'), again: 'over the time limit', stopped: false }, { ...ok('e'), again: 'its machine was lost', stopped: false }] };
+  assert.deepEqual(gather(expected, [...first, again]), { counts: counts(7, 1), failures: [{ name: 'boom', file: 'b' }], twice: ['c (over the time limit)', 'e (its machine was lost)'] });
+  assert.deepEqual(gather(expected, first).failures.map((f) => f.name), ['1 test file run by no shard: e', 'boom', 'c.test.js killed'], 'not run again: it fails');
+  const stuck = { files: [{ ...stopped, again: 'over the time limit', stopped: false }, ok('e')] };
+  assert.deepEqual(gather(expected, [...first, stuck]).failures.map((f) => f.name), ['boom', 'c.test.js killed'], 'stopped twice: it fails');
+  assert.ok(summaryLines({ commit: 'c', ...gather(expected, [...first, again]), log: 'l', code: 1 }).includes('run twice, on another machine the second time: c (over the time limit); e (its machine was lost)'));
+});
+
+test("a shard names what failed on its job's page, where the wait for the run reads it as the job ends", () => {
+  const made = (annotation_level, title, message) => ({ annotation_level, title, message });
+  assert.deepEqual(failuresOf([made('failure', 'FAIL', 'boom (tests/a.test.js:3)'), made('failure', '', 'Process completed with exit code 1.'), made('warning', 'STOPPED', 'c')]), ['boom (tests/a.test.js:3)']);
 });
 
 test("a long file's parts between them run each of its tests once, and any added since its cuts were made", (t) => {
@@ -120,6 +182,41 @@ test('the run that answers for a head: one still going, else the newest with a r
   assert.match(suiteLine(null), /^no run for this head: /);
 });
 
+test('a measurement waits while a suite has shards not started, and for room among all measurements; not for a suite under way', () => {
+  const suite = (status = 'in_progress') => ({ path: '.github/workflows/tests.yml', status, id: 1, head_branch: 'land-1-2' });
+  const measure = (title, status = 'in_progress') => ({ path: '.github/workflows/measure.yml', status, display_title: title });
+  const jobs = (...status) => () => status.map((s, i) => ({ name: `shard ${i + 1}`, status: s }));
+  const sets = (...status) => () => [{ name: 'plan', status: 'completed' }, ...status.map((s, i) => ({ name: `set ${i}`, status: s }))];
+  const never = () => assert.fail('asked GitHub for the jobs of no suite');
+  assert.equal(heldBack([], never, RUN_JOBS), null);
+  assert.match(heldBack([suite()], jobs('completed', 'in_progress', 'queued'), 1), /land-1-2 has 2 of 3 machines/);
+  assert.match(heldBack([suite('queued')], jobs(), 1), /land-1-2 has none of its machines/);
+  assert.equal(heldBack([suite()], jobs('completed', 'in_progress'), RUN_JOBS), null, 'all of it has started');
+  assert.equal(heldBack([suite('completed')], never, 1), null);
+  const two = [measure('measure picks [a] x4'), measure('measure clears [b] x3')];
+  assert.match(heldBack(two, sets(), 2), /2 measurements have 7 of the 8 machines/, 'its sets not planned yet');
+  assert.equal(heldBack(two, sets(), 1), null);
+  assert.equal(heldBack(two, sets('completed', 'in_progress', 'in_progress'), 4), null, 'a run with fewer sets left takes fewer');
+  assert.match(heldBack(two, sets('queued', 'queued', 'queued', 'queued', 'queued'), 2), /have 7 of/);
+  assert.equal(heldBack([two[0], measure('measure old [b]', 'completed')], sets(), 4), null);
+  assert.match(heldBack([measure('measure of an older branch [a]')], sets(), 4), /has 5 of/, 'one that does not say how many');
+  assert.ok(RUN_JOBS <= MEASURE_JOBS && SHARDS + 4 <= 20, 'one alone always has room');
+});
+
+test('a measurement waits its turn here before it asks GitHub, says why once, and never waits without end', async () => {
+  let clock = 0;
+  const said = [], slept = [], turn = (ahead, held) => myTurn({ ahead, held, say: (l) => said.push(l), until: 100000, now: () => clock, sleep: async (ms) => { slept.push(ms); clock += ms; } });
+  const before = [2, 1, 0, 0, 0, 0], why = ['the suite', 'the suite', new Error('502'), null];
+  assert.equal(await turn(() => Array(before.shift()).fill({ branch: 'other' }), () => { const w = why.shift(); if (w instanceof Error) throw w; return w; }), true);
+  assert.equal(why.length, 0, 'GitHub is asked only by the first in line');
+  assert.deepEqual(said.map((l) => /: (.*)$/.exec(l)[1]), ['2 asked for before this one (other)', '1 asked for before this one (other)', 'the suite', 'GitHub did not answer (502)']);
+  assert.ok(slept.slice(2).every((ms) => ms >= 30000), 'and seldom');
+  said.length = 0;
+  assert.equal(await turn(() => [], () => 'the suite'), false);
+  assert.ok(clock < 150000);
+  assert.match(said.at(-1), /has waited long enough/);
+});
+
 test('a run whose results have expired counts for nothing; a PR that changes its own checks is told apart', () => {
   assert.ok(hasResults([{ name: 'shard-1', expired: false }]));
   assert.ok(!hasResults([{ name: 'shard-1', expired: true }]));
@@ -144,4 +241,7 @@ test('the workflows: read-only, no secrets, first-party actions pinned to a comm
   assert.ok(file >= 15 && file <= job - 10, 'a hung file must fail by name before its job is cut off');
   const shards = /shard: \[([\d, ]+)\]/.exec(readFileSync(join(dir, 'tests.yml'), 'utf8'))[1].split(',').length;
   assert.equal(shards, SHARDS);
+  const measure = readFileSync(join(dir, 'measure.yml'), 'utf8');
+  assert.match(measure, /^run-name: .* x\$\{\{ inputs\.machines \}\}$/m, 'heldBack reads there how many machines a run takes');
+  assert.match(measure, /max-parallel: \$\{\{ fromJSON\(inputs\.machines\) \}\}/);
 });

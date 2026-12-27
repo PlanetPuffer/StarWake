@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { radialFog } from '../fog.js';
 import { afloat, createHomes, createSlots } from './land.js';
-import { CROWD_GLSL, crowd, living, slowNoise } from './living.js';
+import { crowd, CROWD_GLSL, lamplight, LAMPS, letGo, living, slowNoise } from './living.js';
 import { HOUSE, boat, house, walk } from './seabodies.js';
 
 /** The side of the squares with one village each at most; how many near you; its houses, least and most; the depth they stand in; how much the bed may fall under one; how far from a target's ground. */
@@ -16,8 +16,7 @@ const ROOM = Math.hypot(HOUSE.wide + HOUSE.porch, HOUSE.long + HOUSE.porch), HAL
 const QUICK = 4;                                         // an ocean's heights are quick to read (its land is two layers of noise): so many times as many of them a frame
 const LOOK = 0.5, CLOSE = 4, GOES = 1;                   // a boat's round is looked along again this often, in turn, for a wreck come down within so much of it; how long the boat is in going then
 const THATCH = [0xc9a35c, 0xb88a4a, 0xd8bc7c].map((c) => new THREE.Color(c)), HOUSES = VILLAGES.near * VILLAGES.houses[1], FLEET = VILLAGES.near * BOATS.of;
-const NOON = 1.7;                                        // the sun's strength at noon, as surface.js makes it
-const LIT = 'varying float vLamp;', GLOW = 'totalEmissiveRadiance += vec3(0.95, 0.92, 0.76) * vLamp * uLamps;';
+
 const HOUSE_PLACE = /* glsl */ `mat3 turn = standing(); vLamp = limb.w; vec3 local = position * (limb.z > 0.5 ? aWay.w : 1.0); local.z += limb.y * sin(uLifeTime * 3.0 - limb.y * 6.0);
   vec3 objectNormal = turn * normal; vec3 transformed = aAt.xyz + turn * local * aAt.w; if (limb.x > 0.5) vColor.rgb *= aHow.xyz;`;
 const WALK_PLACE = /* glsl */ `mat3 turn = standing(); vLamp = limb.w; vec3 local = vec3(position.x, position.y, limb.x * aHow.x + limb.y) * (limb.z > 0.5 ? aHow.y : 1.0);
@@ -105,7 +104,7 @@ void main() {
 }
 
 export function createSeaFolk({ terrain, seed, shared, sun, fill, fought, barsNear, settled }) {
-  const { level } = terrain.plan.liquid, group = new THREE.Group(), uLamps = { value: 0.5 }, lit = { fill, uniforms: { uLamps }, both: `${LIT} uniform float uLamps;`, glow: GLOW };
+  const { level } = terrain.plan.liquid, group = new THREE.Group(), uLamps = { value: 0.5 }, lit = { fill, uniforms: { uLamps }, ...LAMPS };
   const kinds = {
     houses: { geometry: house(), material: living(shared, { ...lit, name: 'sea house', place: HOUSE_PLACE }), count: HOUSES },
     walks: { geometry: walk(), material: living(shared, { ...lit, name: 'sea walk', place: WALK_PLACE }), count: HOUSES },
@@ -118,7 +117,7 @@ export function createSeaFolk({ terrain, seed, shared, sun, fill, fought, barsNe
   group.name = 'people of the sea';
   const { houses, walks, boats, wakes: foam } = kinds;
   const homes = createHomes(terrain, seed, 'sea folk', {
-    cell: VILLAGES.apart, round: 14, tries: 120, fought: (x, z) => fought(x, z, VILLAGES.off),
+    cell: VILLAGES.apart, round: 14, tries: 120, quick: QUICK, fought: (x, z) => fought(x, z, VILLAGES.off),
     likely: (x, z, y, rough) => (y < level - 3 && y > level - 9 && rough < 9 ? rough : null),
     *settle({ x, z, rng }) {
       const village = yield* layVillage(terrain, x, z, rng, { bars: barsNear(x, z, 260, 14), fought });
@@ -154,11 +153,11 @@ export function createSeaFolk({ terrain, seed, shared, sun, fill, fought, barsNe
   }
   return {
     object: group, shown,
-    update(dt, ship, steps) {
-      slots.follow(dt, ship, steps * QUICK);
+    update(dt, ship, budget) {
+      slots.follow(dt, ship, budget);
       group.visible = shown.some(Boolean);
       if (!group.visible) return;
-      uLamps.value = 1.15 - 0.75 * Math.min(1, (Math.max(sun.color.r, sun.color.g, sun.color.b) * sun.intensity) / NOON);
+      uLamps.value = lamplight(sun);
       const time = shared.uLifeTime.value;
       if ((since += dt) > LOOK) { since = 0; lookOut(); }
       shown.forEach((village, i) => {
@@ -176,6 +175,6 @@ export function createSeaFolk({ terrain, seed, shared, sun, fill, fought, barsNe
       boats.told.send();
       foam.told.send();
     },
-    dispose() { for (const { geometry, material } of Object.values(kinds)) { geometry.dispose(); material.dispose(); } },
+    dispose() { for (const { geometry, material } of Object.values(kinds)) { geometry.dispose(); letGo(material); } },
   };
 }

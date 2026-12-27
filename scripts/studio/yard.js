@@ -2,8 +2,9 @@
 // Cairn's ground under its own sun, open space or a planet, and `window.yard.shot`, one picture of them.
 import * as THREE from 'three';
 import { topAt } from '../../src/gen/baseplan.js';
+import { glowTexture } from '../../src/render/textures.js';
 
-const X = 420, Z = -10, shown = new Set();
+const X = 420, Z = -10, shown = new Set(), halos = [];
 let cairn = null, sun = null, was = null;
 
 /** Cairn's landing ground, east of the town, in the dock: places are [x, up, z] from it. */
@@ -37,9 +38,10 @@ function shape({ scene, renderer, camera }) {
  * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, roll, scale (one, or one an axis), state, on: the index of the one it rides in, `at` then
  * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
  * `words` ([title, line]) at its foot. `clear`: with no haze. `near` ([x, z], half): the sun's shadows drawn fine about there. `blasts` ([{ at, size }])
- * go off now, and all that have burn on by `step` seconds.
+ * go off now, and all that have burn on by `step` seconds. `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in
+ * that one's drawing.
  */
-function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0, clear = false, outline = false }, [w, h]) {
+function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0, clear = false, outline = false, lights = [] }, [w, h]) {
   const { gfx } = starwake, place = stage(), stood = [], used = new Map();
   for (const m of shown) gfx.scene.remove(m.holder);
   shown.clear();
@@ -57,6 +59,16 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
     m.holder.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   }
   window.studio.burn(stood, things[0].state?.time ?? 0);
+  while (halos.length < lights.length) halos.push(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })));
+  halos.forEach((halo, i) => {
+    if (i >= lights.length) { gfx.scene.remove(halo); return; }
+    const { at, color, size, on } = lights[i], host = stood[on];
+    if (host) halo.position.set(...at).multiplyScalar(host.model.unit ?? 1).sub(host.middle).multiply(host.holder.scale).applyQuaternion(host.holder.quaternion).add(host.holder.position);
+    else halo.position.copy(place.at(at));
+    halo.material.color.set(color);
+    halo.scale.setScalar(size);
+    gfx.scene.add(halo);
+  });
   if (cairn) {
     const half = near?.[1] ?? 540, mid = near ? cairn.at([near[0][0], 0, near[0][1]]) : sun.target.position.clone();
     sun.position.copy(mid).add(was); sun.target.position.copy(mid); sun.target.updateMatrixWorld();

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { applyBreach, breachFactor, createBreach, isBig, stepBreach, structureBig } from '../src/sim/breach.js';
 import { BOSS_ARMOR, GUARD_TEARS } from '../src/sim/boss.js';
-import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed, openRun, openStructures } from './simkit.js';
+import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed, openRun, openStructures, bareBridge } from './simkit.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
@@ -42,7 +42,7 @@ test('a breach never stacks', () => {
 });
 
 test('big and small read from the data', () => {
-  assert.deepEqual(['carrier', 'node', 'flak', 'gunboat', 'leech'].map(isBig), [true, true, true, false, false]);
+  assert.deepEqual(['carrier', 'raywing', 'flak', 'gunboat', 'leech'].map(isBig), [true, true, true, false, false]);
   assert.deepEqual(['silo', 'mast', 'tank', 'wall'].map(structureBig), [true, false, false, false]);
 });
 
@@ -195,17 +195,17 @@ test('a ward still applies under a breach', () => {
   close(lost(e), hits.length * sim.player.primary.shot.damage * 1.25 * 0.25 * 1.4, 1e-6);
 });
 
-test("a segment's hit reaches a breached head boosted", () => {
-  const sim = arena();
-  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -300), 'leviathan'));
-  boss.ai.timer = Infinity;
-  applyBreach(boss.breach, FACTOR, 10, true);
-  const coils = boss.parts.filter((p) => p.role === 'coil');
-  const tail = coils[11].flight.position, dir = tail.clone().sub(coils[10].flight.position).normalize();
-  const before = boss.dmg.hull + boss.dmg.shield;
-  sim.projectiles.spawn({ pos: tail.clone().addScaledVector(dir, 40), vel: dir.clone().multiplyScalar(-800), damage: 40, owner: 'player', life: 1, radius: 0.6, kind: 'slug', pierce: 4, damageKind: 'kinetic' });
-  for (let i = 0; i < 12; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); } // light enough to land in full (see staying.js)
-  close(before - boss.dmg.hull - boss.dmg.shield, 40 * 0.5 * BOSS_ARMOR * 1.5 * FACTOR, 1e-6);
+test("a bridge's hit reaches a breached hull boosted", () => {
+  const took = (factor) => {
+    const sim = arena(), { boss, at, up } = bareBridge(sim);
+    applyBreach(boss.breach, factor, 10, true);
+    const before = boss.dmg.hull + boss.dmg.shield;
+    sim.projectiles.spawn({ pos: at.clone().addScaledVector(up, 40), vel: up.clone().multiplyScalar(-800), damage: 10, owner: 'player', life: 1, radius: 0.6, damageKind: 'kinetic' });
+    for (let i = 0; i < 12; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+    return before - boss.dmg.hull - boss.dmg.shield;
+  };
+  assert.ok(took(1) > 0);
+  close(took(FACTOR), FACTOR * took(1), 1e-6);
 });
 
 test('a breached structure takes the factor from every player hit', () => {

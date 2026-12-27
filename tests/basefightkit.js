@@ -61,6 +61,8 @@ export const BASES = Object.freeze({
     },
   }),
 });
+/** Everything built, and a flak gun at III on every spot: one gun is not to be the answer to everything (tests/basebandsfull.test.js). */
+export const FLAKS = { ...BASES.full, spots: Object.fromEntries(SPOTS.map(({ id }) => [id, { id: 'flak', level: 3 }])) };
 /** The base a pilot who has come as far as `sector` usually has. */
 export const usualAt = (sector) => BASES[sector < 7 ? 'small' : sector < 11 ? 'tenth' : 'third'];
 

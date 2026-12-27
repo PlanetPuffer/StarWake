@@ -125,14 +125,51 @@ export function winch(k, rig, name, at, n, r) {
   }));
 }
 
-/** Spitter `name`, a grown gun low in its collar at `at`, facing out along `n`: a short ribbed barrel laid forward. */
+/**
+ * Spitter `name`, a grown gun low in its collar at `at`, facing out along `n` (square to the ship's length), `r` its size: a short ribbed barrel
+ * laid forward, aimed by its fitting's `yaw` (about `n`) and `pitch` (up off the hull), run back by `kick`.
+ */
 export function spitter(k, rig, name, at, n, r) {
-  stood(k, at, n, AHEAD, r, () => ringed(k, [[-0.5, 1.2, 'patch'], [0.12, 1.1, 'accent'], [0.16, 0.95, 'dark'], [0.05, 0.01, 'soot']], 12));
-  rig.act(name, {}, () => stood(k, at, n, AHEAD, r, () => {
-    ringed(k, [[0, 0.8, 'body'], [0.35, 0.78, 'body'], [0.62, 0.45, 'body'], [0.66, 0.01, 'body']], 10);
-    k.drum([0, 0.34], [[-2.0, 0.17, 0.17, 'lamp'], [-2.0, 0.27, 0.27, 'metal'], [-1.75, 0.3, 0.3, 'dark'], [-1.7, 0.21, 0.21, 'dark'], [-1.25, 0.23, 0.23, 'metal'], [-1.2, 0.34, 0.34, 'metal'], [-1.0, 0.34, 0.34, 'accent'], [-0.95, 0.27, 0.27, 'accent'], [-0.3, 0.42, 0.42, 'dark']], { seg: 10, both: false });
+  const right = cross(n, [0, 0, 1]), about = (axis, by) => axis.map((v) => v * by); // a moving part turns about the ship's own axes, not its stand's
+  stood(k, at, n, AHEAD, r, () => {
+    ringed(k, [[-0.75, 1.3, 'patch'], [0.02, 1.12, 'accent'], [0.02, 1.0, 'dark'], [-0.06, 0.96, 'dark'], [-0.06, 0.01, 'soot']], 12);
+    rig.act(name, {}, () => k.move([0, 0, 0], ({ fittings }) => ({ turn: about(n, fittings[name].yaw) }), () => {
+      ringed(k, [[-0.06, 0.8, 'body'], [0.35, 0.78, 'body'], [0.78, 0.6, 'body'], [0.96, 0.34, 'body'], [1.0, 0.01, 'body']], 10);
+      const { hinge: y, mouth } = SPITTER;
+      k.move([0, y, 0], ({ fittings }) => ({ turn: about(right, fittings[name].pitch), slide: [0, 0, 0.3 * r * fittings[name].kick] }), () => {
+        k.drum([0, y], [[-mouth, 0.17, 0.17, 'lamp'], [-mouth, 0.27, 0.27, 'metal'], [-1.75, 0.3, 0.3, 'dark'], [-1.7, 0.21, 0.21, 'dark'], [-1.25, 0.23, 0.23, 'metal'], [-1.2, 0.3, 0.3, 'metal'], [-1.0, 0.3, 0.3, 'accent'], [-0.95, 0.27, 0.27, 'accent'], [-0.3, 0.36, 0.36, 'dark']], { seg: 10, both: false });
+      });
+    }));
+  });
+  rig.act(name, { when: 'gone' }, () => stood(k, at, n, AHEAD, r, () => torn(k, face([0, -0.1, 0], [1, 0, 0], [0, 0, -1]), { L: 1.5, H: 1.5, D: 0.3, salt: at[2] })));
+}
+/** A spitter's own lengths: its barrel's hinge over its foot, and its mouth ahead of that. */
+export const SPITTER = Object.freeze({ hinge: 0.66, mouth: 2.0 });
+
+/** A thorn `long` from `foot` along `way`: bone, a vein of light up two of its sides to a lit point. */
+export function thorn(k, foot, way, long) {
+  const to = (f) => foot.map((v, i) => v + way[i] * long * f);
+  k.rod(to(0), to(0.45), 0.13, { r1: 0.11, seg: 6, paint: 'metal' });
+  k.rod(to(0.45), to(0.62), 0.14, { r1: 0.11, seg: 6, paint: 'lamp' });
+  k.rod(to(0.62), to(1), 0.09, { r1: 0.012, seg: 6, paint: 'metal' });
+}
+
+/**
+ * Peak `name` at `at`, the end of a horn, its beam's throat along `n`, `r` its size: four claws of bone round a lit eye that comes to a point. It
+ * lights with its dial. Shot off, a burst collar is left.
+ */
+export function peak(k, rig, name, at, n, r) {
+  const over = [0, n[2], -n[1]];
+  stood(k, at, n, over, r, () => ringed(k, [[-1.9, 0.55, 'patch'], [-0.7, 0.95, 'accent'], [-0.15, 1.02, 'metal'], [-0.1, 0.8, 'dark'], [-0.3, 0.62, 'soot'], [-0.3, 0.01, 'soot']], 12));
+  rig.act(name, {}, () => stood(k, at, n, over, r, () => {
+    ringed(k, [[-0.35, 0.6, 'lamp'], [0.1, 0.66, 'lamp'], [0.5, 0.42, 'lamp'], [1.0, 0.02, 'lamp']], 10);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + 0.4, p = (rr, y, d) => [Math.cos(a + d) * rr, y, Math.sin(a + d) * rr];
+      block(k, [p(1.06, -0.4, -0.36), p(1.06, -0.4, 0.36), p(0.78, -0.4, 0.4), p(0.78, -0.4, -0.4)], [p(1.2, 0.6, -0.2), p(1.2, 0.6, 0.2), p(0.98, 0.6, 0.22), p(0.98, 0.6, -0.22)], 'body');
+      k.rod(p(1.08, 0.55, 0), p(0.62, 1.55, 0), 0.17, { r1: 0.03, seg: 5, paint: 'metal' });
+    }
   }));
-  rig.act(name, { when: 'gone' }, () => stood(k, at, n, AHEAD, r, () => torn(k, face([0, 0, 0], [1, 0, 0], [0, 0, -1]), { L: 1.5, H: 1.5, D: 0.3, salt: at[2] })));
+  rig.act(name, { when: 'gone' }, () => stood(k, at, n, over, r, () => torn(k, face([0, -0.25, 0], [1, 0, 0], [0, 0, -1]), { L: 1.7, H: 1.7, D: 0.5, salt: at[1] })));
 }
 
 /** A living engine at [x, y], its mouth at `z`, `r` its size: a ribbed horn, blades grown round its lip. */

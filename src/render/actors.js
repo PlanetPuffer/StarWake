@@ -1,5 +1,5 @@
 // The sim's actors in the scene: its ships with their looks, their damage and their wrecks (see damagelook.js and
-// wreckage.js), the effects, ordnance, a leviathan's acid cloud, drone, flares, breach marks, aim lines and tethers,
+// wreckage.js), the effects, ordnance, an Ovarch's acid cloud, drone, flares, breach marks, aim lines and tethers,
 // and on a surface its sites and domes, with the handling of every event they draw. The game's view composes them
 // with a sector's world (see view.js); the encounters show with a tiny scene of its own (see show.js).
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
@@ -17,7 +17,10 @@ import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
 import { openPlates, wholeWings } from '../gen/shipkit/starwake.js';
 import { raidersAhead } from './raidersahead.js';
+import { grazerLamps, grazerWake } from './grazerwake.js';
 import { landerLook } from './landerlook.js';
+import { createLanderShields } from './landershield.js';
+import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
@@ -48,13 +51,13 @@ import { createDamageLook } from './damagelook.js';
 import { createWreckage } from './wreckage.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createBurstWalls } from './burstwall.js';
-import { lungeTell } from '../sim/lunge.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createDebrisView } from './debris.js';
 import { abilityLines, createLines, lineShotLines, raiderLines, walkerLines } from './lines.js';
 import { createOrganSound } from './organsound.js';
 import { createOrganRing } from './organring.js';
 import { createDarkBeams } from './darkbeams.js';
+import { createRayLight } from './raylight.js';
 import { MAX_LINES as MAX_SHOTS } from '../sim/lineshot.js';
 import { createSites } from './sites.js';
 import { createConvoyView } from './convoy.js';
@@ -89,9 +92,8 @@ const HIVE_TELL = 1;   // a hive's pores swell over the last second before it se
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
 const HOT = 0.8, COOLING = 1.8, WHIRLS = 0.5; // a vehicle's muzzle, and s it takes to cool; a flak tank's barrels go round till this long after a shot
 const JELLY_SWELL = 0.4;  // a jelly's bell swells this much wider before it bursts
-const MAW_OPEN = 0.31;    // a leviathan's jaws part this far each way as it lunges (radians)
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
-const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
+const SPIT_FLING = 22;  // an Ovarch's acid is flung this far from its maw…
 const SPIT_CONE = 0.35; // …within this of its line (radians)
 const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's cone (see abilities.js SPIT_CONE)
 const FRAME_BLAST = 3;   // a frame of launch doors has its own blow besides (ribbons.js)
@@ -161,12 +163,6 @@ export function sawGlow(ship, t) {
   return sawRevs(ship.mount.host) ? 0.85 + 0.15 * Math.sin(t * 30) : 0.55 + 0.15 * Math.sin(t * 9);
 }
 
-/** A leviathan's body or node glowing at `level`, going dark as the jaws light to lunge: only they burn then. */
-function dimmed(mesh, ship, level) {
-  const lit = Math.max(0, 1 - 1.6 * lungeTell(ship.mount.host.ai));
-  mesh.userData.setGlow(level * lit, 0.6 * lit);
-}
-
 /** A living part heaving: slow swells and slack breaths, never past the size it is hit at. */
 function heave(ship, mesh, t) {
   const { design } = ship.plan;
@@ -186,6 +182,7 @@ const LOOKS = {
     const { charge } = ship.ai;
     mesh.userData.setGlow(charge * (0.6 + 0.4 * Math.sin(t * (8 + charge * 20))));
   },
+  grazer: (ship, mesh) => (ship.ai.charge > 0 ? mesh.userData.setGlow(1) : mesh.userData.setGlow(0, 0.25)), // its lamps, low till it pops up (their flare: grazerwake.js)
   jelly(ship, mesh, t) {
     const tell = Math.max(0, 1 - ship.ai.timer / JELLY_TELL); // its bell swells and lights before it bursts
     mesh.userData.setSwell(JELLY_SWELL * tell);
@@ -204,17 +201,6 @@ const LOOKS = {
   },
   spore(ship, mesh, t) {
     mesh.userData.setGlow(0.3 + 0.3 * Math.sin(t * 9));
-  },
-  leviathan(ship, mesh, t) {
-    const tell = lungeTell(ship.ai);
-    mesh.userData.setLid(MAW_OPEN * tell); // its jaws part and light through its tell, and stay so through the strike
-    mesh.userData.setGlow(tell > 0 ? 0.3 + 0.9 * tell : ship.ai.mode === 'charge' ? 0.7 + 0.3 * Math.sin(t * 16) : 0.1 + 0.1 * Math.sin(t * 2));
-  },
-  coil(ship, mesh, t) {
-    dimmed(mesh, ship, 0.08 + 0.06 * Math.sin(t * 2 - ship.mount.dist * 0.05)); // a slow wave of light down the body
-  },
-  node(ship, mesh, t) {
-    dimmed(mesh, ship, 0.6 + 0.4 * Math.sin(t * 3));
   },
   ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, as its bow opens and through its spit's tell; its rail and brow light through the charge and blaze through the lock
     const { dmg, ai } = ship, open = Math.min(1, ai.open);
@@ -273,7 +259,7 @@ const LOOKS = {
   },
   vehicle(ship, mesh, t, now) {
     const { out, charge, shots } = ship.ai, since = now - ship.pivots[0].fired;
-    walkOn(mesh);
+    if (!ship.ai.walker) walkOn(mesh);
     mesh.userData.setAct(out);
     mesh.userData.setGlow(charge); // its coils light as its gun charges
     mesh.userData.setHeat(HOT * Math.max(0, 1 - since / COOLING)); // its muzzle glows after a shot
@@ -395,14 +381,14 @@ function toLocal(flight, p) {
  * and returns the events, for whoever composes the actors to handle the rest; once the camera is placed, `draw(dt,
  * camera, heightPx)` turns what faces the camera to it (`heightPx` is the canvas's height in device pixels). Call
  * `beforeStep()` before every sim step. `poseOf(ship)` is where a ship is drawn, `meshOf(ship)` its mesh (or null),
- * `soloPlayer()` hides all but the player's ship, and `dispose()` takes everything away and frees it.
+ * `shade`, a planet's shadows, for what lies on its ground to wear (groundshade.js). `soloPlayer()` hides all but the player's ship, and `dispose()` takes everything away and frees it.
  */
-export function* buildActors(sim, root) {
+export function* buildActors(sim, root, shade = null) {
   const group = new THREE.Group();
   group.name = 'actors';
   root.add(group);
-  const sites = sim.terrain ? createSites(sim, group) : null;
-  const convoy = sim.terrain ? createConvoyView(sim, group) : null;
+  const sites = sim.terrain ? createSites(sim, group, shade) : null;
+  const convoy = sim.terrain ? createConvoyView(sim, group, shade) : null;
   const domes = sim.domes.length ? createDomes(sim, group, (ship) => ships.get(ship.id)?.mesh ?? null) : null;
   const effects = createEffects(group);
   const thrusters = createThrusters(group);
@@ -412,6 +398,7 @@ export function* buildActors(sim, root) {
   const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
   let late = 0; // how far behind the sim this frame is drawn (s)
   const stormlight = createStormLight(group); // what a Storm Fort throws
+  const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   yield;
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
@@ -650,15 +637,17 @@ export function* buildActors(sim, root) {
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
   const droneSwarm = createDroneSwarmView(sim, group, effects, { meshOf: (ship) => ships.get(ship.id)?.mesh ?? null, ripple: (pos, radius) => ordnance.ripple(pos, radius) });
   group.add(fins.object);
+  const stalkers = sim.baseFight ? createStalkerLook(group, effects) : null, landerShields = sim.baseFight ? createLanderShields(group) : null;
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
   group.add(turrets.object);
   /** Who built `ship`: a fusion's host, and a part's what its own host's builder is. */
   const builderOf = (ship) => { const host = ship.mount?.host ?? ship; return host.fusion ?? host.side; };
   /** `ship`'s mesh: a kitted elite's, ace's or wingman's with its tell, a required ground target's or a radar's with its beacon; any but yours may be small on screen. */
   function meshFor(ship) {
-    const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, builder: builderOf(ship), seed: ship.id, mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
+    const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded || Boolean(ship.ai?.walker), far: ship !== sim.player, builder: builderOf(ship), seed: ship.id, mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
     if (ship.pieces?.lost > 0) mesh.userData.lose(ship.pieces.list.filter((p) => p.off).map((p) => p.name)); // one a rider has fused: grown over, not mended
     if (ship.lander?.off.size > 0) mesh.userData.lose(landerLook.gone(ship.lander));
+    if (ship.ai?.walker?.off.size > 0) mesh.userData.lose(stalkers.gone(ship));
     return mesh;
   }
   const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
@@ -735,8 +724,10 @@ export function* buildActors(sim, root) {
         effects.arrivalFlash(ev.pos, ev.radius);
         ordnance.ripple(ev.pos, ev.radius * RIPPLE_RADII);
         break;
+      case 'stalkerLeap': effects.debris(ev.pos, 5); break;
+      case 'stalkerLand': effects.debris(ev.pos, 9); break;
       case 'standDown': effects.debris(ev.pos, 9); effects.explosion(ev.pos, 6); break;
-      case 'landerTorn': { // a part shot off a dropship over your base: it falls away before its hull is drawn without it
+      case 'legTorn': case 'landerTorn': { // a part shot off a stalker or a dropship over your base: it falls away before its hull is drawn without it
         const entry = ships.get(ev.id);
         if (entry?.mesh.userData.version) {
           wreckage.tear(entry.ship, entry.mesh, ev);
@@ -817,6 +808,7 @@ export function* buildActors(sim, root) {
         }
         if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
+        else if (ev.shield && entry?.ship.lander) effects.sparks(landerShields.struck(entry.ship, ev.pos, sim.time), true, ev.effect); // on the shell round it, not on its hull
         else if (ev.shield && entry && !entry.ship.hidden && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.plan.radius, toLocal(entry.ship.flight, ev.pos));
           effects.sparks(ev.pos, true, ev.effect);
@@ -855,7 +847,7 @@ export function* buildActors(sim, root) {
         break;
       }
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
-      case 'trailShake': effects.sparks(ev.pos, true); break; // a missile loses you in the Starwake's wake
+      case 'trailShake': case 'veiled': effects.sparks(ev.pos, true); break; // a missile loses you in the Starwake's wake, or near your Hive-ark
       case 'trailMend': effects.repairSparks(ev.pos); break; // …and a friend begins to mend in it
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
       case 'arc': ordnance.leap(ev.from, ev.to, ev.owner, ev.seed); break;
@@ -877,7 +869,7 @@ export function* buildActors(sim, root) {
       case 'mineWake': effects.sparks(ev.pos, false, 'strong'); break; // a mine wakes and goes after a ship
       case 'mineArm': case 'scramble': case 'clutch': effects.sparks(ev.pos, false); break;
       case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
-      case 'spit': case 'acidVolley': case 'acidJets': effects.acid(ev.pos, ev.dir, SPIT_FLING, SPIT_CONE); break; // a fling at the jaws or maw: a leviathan's spit, an ovarch's acid leaving
+      case 'acidVolley': case 'acidJets': effects.acid(ev.pos, ev.dir, SPIT_FLING, SPIT_CONE); break; // a fling at the maw: an ovarch's acid leaving
       case 'acidMark': ordnance.acidMark(ev.pos, ev.radius, ev.life, () => !ev.glob.active || ev.glob.serial !== ev.serial); break; // gone with its glob, shot down
       case 'contact': case 'spew': case 'bladeThrow': case 'bladeHit': case 'gearJam': effects.sparks(ev.pos, false); break;
       case 'jawsSlam': effects.debris(ev.pos, 10); ordnance.shockwave(ev.pos, 24); break;
@@ -942,7 +934,7 @@ export function* buildActors(sim, root) {
   }
 
   const lines = createLines(group, MAX_LINES + 2 * MAX_SHOTS); // a shot burning is two
-  const beams = createDarkBeams(group, MAX_SHOTS), organSound = createOrganSound(group), organRing = createOrganRing(group);
+  const beams = createDarkBeams(group, MAX_SHOTS), rayLight = createRayLight(group), organSound = createOrganSound(group), organRing = createOrganRing(group);
   /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
   const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
 
@@ -952,6 +944,8 @@ export function* buildActors(sim, root) {
     ships,
     poseOf,
     meshOf: (ship) => ships.get(ship.id)?.mesh ?? null,
+    /** What was built on the ground, a mesh each: made anew when some of it falls. */
+    standing: [...(sites?.standing ?? []), ...(convoy ? [convoy.standing] : [])],
     /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them, and as their kit hulls are built. Asked to hurry (`next(true)`, jump.js), it leaves the near ones, and the raiders still on their way, to be built in play. */
     *read(quality) {
       for (const ev of sim.drainEvents()) {
@@ -996,7 +990,12 @@ export function* buildActors(sim, root) {
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
         if (ship.lander) landerLook.update(entry, dt, sim.terrain?.surfaceAt ?? null, effects);
+        if (ship.role === 'grazer') {
+          grazerWake(entry, dt, sim.terrain, effects);
+          grazerLamps(entry, dt, effects);
+        }
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
+        if (ship.ai?.walker) stalkers.update(entry, dt, time, sim.terrain?.surfaceAt ?? null);
         mesh.userData.setLit?.(!ship.hidden); // a command drone's lantern
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
@@ -1066,13 +1065,14 @@ export function* buildActors(sim, root) {
       abilityLines(lines, sim, poseOf);
       lineShotLines(lines, sim.lines, time);
       walkerLines(lines, sim.walker);
+      rayLight.sync(sim, time, poseOf, lines);
       lines.end();
       beams.sync(sim.lines, time);
       effects.syncBolts(sim.projectiles, joinOf);
       drawStrikes();
-      wreckage.update(dt, sim.terrain?.surfaceAt ?? null, sim.capitals, quality); // on a surface the chunks fall to the ground
+      wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
-      cloud.sync(sim.cloud, time, sim.boss);
+      cloud.sync(sim.cloud, time);
       spores.sync(sim.spores, time);
       bursts.sync(sim, poseOf, time);
       debris.sync(sim.debris);
@@ -1089,6 +1089,7 @@ export function* buildActors(sim, root) {
       trails.draw(dt, camera.position, sim.projectiles);
       lash.draw(camera, heightPx);
       turrets.lod(camera, heightPx);
+      landerShields?.sync(ships, sim.time, camera.position);
       droneSwarm.draw(camera, heightPx);
       const p = sim.player, you = ships.get(p.id);
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
@@ -1128,6 +1129,7 @@ export function* buildActors(sim, root) {
       debris.dispose();
       lines.dispose();
       beams.dispose();
+      rayLight.dispose();
       drone.dispose();
       lash.dispose();
       pack.dispose();
@@ -1143,6 +1145,8 @@ export function* buildActors(sim, root) {
       organSound.dispose();
       organRing.dispose();
       effects.dispose();
+      stalkers?.dispose();
+      landerShields?.dispose();
       root.remove(group);
       group.traverse((o) => {
         if (o.geometry) o.geometry.dispose();

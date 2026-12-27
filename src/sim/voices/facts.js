@@ -94,7 +94,9 @@ export const aboutRival = (pilot) => ({
 
 export const FACTS = Object.freeze({
   starwake: ({ sim }) => mayNotice(sim), // you fly the Starwake, and it may be spoken of
-  roadLit: ({ sim }) => sim.lit, // the gates' beacons burn: you lit the first (the story design, Part 4)
+  dronesTame: ({ sim }) => sim.tame && sim.derelictHulks.length > 0, // the repair drones at the wrecks stay by you: the living hull's wound is shut
+  peaceKept: ({ sim }) => sim.kept, // you kept the standoff's two warships from firing
+  roadLit: ({ sim }) => sim.lit, // you lit the first beacon, and every gate since has its light
   // The sector
   ion: ({ sim }) => sim.twist === 'ion',
   ambush: ({ sim }) => sim.twist === 'ambush',
@@ -175,7 +177,7 @@ export const FACTS = Object.freeze({
   left: ({ sim, enemy }) => bearing(sim, enemy).x <= -BEARING,
   right: ({ sim, enemy }) => bearing(sim, enemy).x >= BEARING,
   ahead: ({ sim, enemy }) => bearing(sim, enemy).z <= -BEARING,
-  fighter: roleIs('dart', 'strafer'),
+  fighter: roleIs('dart', 'strafer', 'grazer'),
   gunboatKill: roleIs('gunboat'),
   sniperKill: roleIs('sniper'),
   mineKill: roleIs('minelayer'),

@@ -1,6 +1,9 @@
-// The pure parts of scripts/check-pr.mjs, covered by tests/checkpr.test.js.
-import { basename, posix } from 'node:path';
-import { isPerf } from './test-queue-lib.mjs';
+// The parts of scripts/check-pr.mjs that tests/checkpr.test.js covers.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join, posix } from 'node:path';
+import { HEAP, QUICK_SECONDS, isPerf, lengthOf, parseEvents } from './test-queue-lib.mjs';
 
 export const MAX_LINES = 40;
 const WIDTH = 200;
@@ -107,20 +110,175 @@ const imports = (source, dir) => [...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(
   .map((m) => posix.normalize(posix.join(dir, m[1])));
 const isSlow = (file) => isPerf(file) || /^tests\/curve[^/]*\.test\.js$/.test(file);
 
+/** The longest (seconds) a related test may take, by scripts/test-times.json, to be run here. */
+const RELATED_SECONDS = 40;
+
 /**
- * The tests to run for a change: every changed test file, then up to `cap` of those of `sources` (`{path: text}`) that
- * import a changed file, the ones importing most of them and least else first. The curve and timing tests take minutes
- * and are only named (`slow`).
+ * The tests to run for a change, in order: of the changed test files (`changedTests`) and those of `sources` (`{path: text}`)
+ * that import a changed file, first the short ones (as in the quick step), then the changed, then the nearest: a changed file
+ * counts for less the more tests import it. Those that `times` puts over RELATED_SECONDS, the curves and the timing tests
+ * are only named (`slow`).
  */
-export function relatedTests(sources, changed, changedTests, cap) {
-  const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f)).map(([f, text]) => {
-    const all = imports(text, posix.dirname(f));
-    return { f, hits: all.filter((i) => changed.includes(i)).length, all: all.length };
-  }).filter((t) => t.hits).sort((a, b) => b.hits - a.hits || a.all - b.all || a.f.localeCompare(b.f));
-  const found = importers.map((t) => t.f);
-  const quick = found.filter((f) => !isSlow(f));
-  return { run: [...changedTests.filter((f) => !isSlow(f)), ...quick.slice(0, cap)], capped: Math.max(0, quick.length - cap), slow: [...changedTests, ...found].filter(isSlow) };
+export function relatedTests(sources, changed, changedTests, times) {
+  const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f))
+    .map(([f, text]) => ({ f, hits: new Set(imports(text, posix.dirname(f)).filter((i) => changed.includes(i))) })).filter((t) => t.hits.size);
+  const near = ({ hits }) => [...hits].reduce((sum, i) => sum + 1 / importers.filter((t) => t.hits.has(i)).length, 0);
+  const short = (f) => f in times && lengthOf(times[f]) < QUICK_SECONDS;
+  const found = [...changedTests.map((f) => ({ f, near: Infinity })), ...importers.map((t) => ({ f: t.f, near: near(t) }))]
+    .sort((a, b) => short(b.f) - short(a.f) || (a.near === b.near ? a.f.localeCompare(b.f) : b.near - a.near)).map((t) => t.f);
+  const slow = found.filter((f) => isSlow(f) || (f in times && lengthOf(times[f]) > RELATED_SECONDS));
+  return { run: found.filter((f) => !slow.includes(f)), slow };
 }
+
+const DECLARED = /^(export\s+)?(?:default\s+)?(?:async\s+)?(?:const|let|var|class|function)\b\s*\*?\s*([A-Za-z_$][\w$]*)/;
+const TOP = /^(?:export|import|const|let|var|class|function|async|\/\/|\/\*)\b|^\/[/*]/;
+
+/** The exported declarations of a module, by name: the lines each takes, and whether it is a table (an object or array written out). */
+export function exportsOf(source) {
+  const lines = source.split('\n'), found = new Map();
+  const listed = new Set([...source.matchAll(/^export\s*\{([^}]*)\}(?!\s*from)/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim().split(/\s+as\s+/)[0])));
+  for (const [i, line] of lines.entries()) {
+    const m = DECLARED.exec(line);
+    if (!m || (!m[1] && !listed.has(m[2]))) continue;
+    let to = i + 1;
+    while (to < lines.length && !TOP.test(lines[to])) to += 1;
+    found.set(m[2], { from: i + 1, to, table: /=\s*(?:Object\.freeze\(\s*)?[[{]/.test(line) });
+  }
+  return found;
+}
+
+/**
+ * The exported names a change touches, as `{ file, name, gone, table }` (`table`: a table whose rows moved): those of the
+ * modules of `base` and `head` (`{path: text}`) with a line of `changes` (see parseDiff) within them, comments aside.
+ */
+export function changedExports(base, head, changes) {
+  const out = [];
+  for (const file of new Set(changes.map((c) => c.file))) {
+    if (!(file in base)) continue; // new: nothing there could have read it
+    const was = exportsOf(base[file]), is = exportsOf(head[file] ?? '');
+    const lines = changes.filter((c) => c.file === file && !/^\s*(\/\/|\/?\*|$)/.test(c.text));
+    const within = (range, sign) => !!range && lines.some((c) => c.sign === sign && c.line >= range.from && c.line <= range.to);
+    for (const [name, old] of was) {
+      const now = is.get(name);
+      if (!now) out.push({ file, name, gone: true, table: false });
+      else if (within(old, '-') || within(now, '+')) out.push({ file, name, gone: false, table: now.table });
+    }
+  }
+  return out;
+}
+
+/** What a test imports from the sources, as `[module, name, what it is called there]`. */
+function reads(source, dir) {
+  const out = [], at = (path) => posix.normalize(posix.join(dir, path));
+  for (const m of source.matchAll(/(?:\bimport\s*\{([^}]*)\}\s*from|\{([^{}]*)\}\s*=\s*await\s+import\s*\()\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+    for (const one of (m[1] ?? m[2]).split(',')) {
+      const [name, local = name] = one.trim().split(/\s*(?::|\s+as\s+)\s*/);
+      if (name) out.push([at(m[3]), name, local]);
+    }
+  }
+  for (const m of source.matchAll(/\bimport\s*\*\s*as\s+([\w$]+)\s+from\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+    for (const use of source.matchAll(new RegExp(`(?<![\\w$.])${m[1]}\\.([A-Za-z_$][\\w$]*)`, 'g'))) out.push([at(m[2]), use[1], `${m[1]}.${use[1]}`]);
+  }
+  return out;
+}
+
+const walks = (source, local) => {
+  const n = local.replace(/[.$]/g, '\\$&');
+  return new RegExp(`Object\\.(?:keys|values|entries)\\(\\s*${n}(?![\\w$.[])|\\bof\\s+${n}(?![\\w$.[(])|(?<![\\w$.])${n}\\.(?:map|filter|every|some|forEach|reduce|flatMap|entries)\\(`).test(source);
+};
+
+/** A name that more tests than this read says little of any one of them. */
+const COMMON = 30;
+/** How many of the files the change bears on are named (and run by `--slow`). */
+export const TELLING = 8;
+
+/**
+ * Of the tests of `sources` (`{path: text}`) that are too long for the quick step and not in `ran`, those that read an
+ * exported name of `names` (see changedExports), the most telling first, as `{ file, why }`: a name that is gone, then a
+ * table that moved and is walked, then the rarer the name the more.
+ */
+export function bearing(sources, names, times, ran = []) {
+  const byKey = new Map(names.map((n) => [`${n.file} ${n.name}`, n])), readers = new Map(), found = new Map();
+  for (const [file, text] of Object.entries(sources)) {
+    for (const [from, name, local] of reads(text, posix.dirname(file))) {
+      const key = `${from} ${name}`;
+      if (!byKey.has(key)) continue;
+      readers.set(key, (readers.get(key) ?? new Set()).add(file));
+      const mine = found.get(file) ?? found.set(file, new Map()).get(file);
+      mine.set(key, mine.get(key) || (byKey.get(key).table && walks(text, local)));
+    }
+  }
+  return [...found].filter(([file]) => !ran.includes(file) && !(file in times && lengthOf(times[file]) < QUICK_SECONDS)).map(([file, mine]) => {
+    const why = [...mine].map(([key, walked]) => {
+      const { name, gone } = byKey.get(key), n = readers.get(key).size;
+      const score = gone ? 100 + 1 / n : walked ? 10 + 1 / n : n > COMMON ? 0 : 1 / n;
+      return { score, says: `${name}${gone ? ' (gone)' : walked ? ' (walked)' : ''}` };
+    }).filter((w) => w.score).sort((a, b) => b.score - a.score);
+    return { file, score: why.reduce((sum, w) => sum + w.score, 0), why: why.map((w) => w.says).slice(0, 3).join(', ') };
+  }).filter((t) => t.score).sort((a, b) => b.score - a.score || a.file.localeCompare(b.file)).map(({ file, why }) => ({ file, why }));
+}
+
+/** `run(file)` for each of `files` in order, `slots` side by side, none begun after `until` (ms): `{ results, left }`. */
+export async function runWithin(files, run, { slots, until, now = Date.now }) {
+  const left = [...files], results = [];
+  await Promise.all(Array.from({ length: slots }, async () => {
+    while (left.length && now() < until) results.push(await run(left.shift()));
+  }));
+  return { results, left };
+}
+
+/** Run one test `file` of the checkout `tree`: its counts and failing tests, or `stopped` when it was still running after `seconds`. */
+export async function runTest(tree, file, seconds) {
+  const cwd = realpathSync(tree), env = { ...process.env }, script = (name) => new URL(name, import.meta.url).href; // (real: test-limit.mjs knows a file by the path node runs it by)
+  delete env.NODE_TEST_CONTEXT;
+  const note = join(tmpdir(), `starwake-check-${process.pid}-${file.replace(/\W/g, '_')}`);
+  env.STARWAKE_UNTIMED = JSON.stringify({ files: [join(cwd, file)], seconds, note });
+  const child = spawn(process.execPath, [HEAP, `--import=${script('test-limit.mjs')}`, '--test', `--test-reporter=${script('test-reporter.mjs')}`,
+    '--test-reporter-destination=stdout', file], { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] });
+  const chunks = [], code = await new Promise((ok, fail) => {
+    child.stdout.on('data', (d) => chunks.push(d));
+    child.once('error', fail).once('close', ok);
+  });
+  const stopped = existsSync(note);
+  rmSync(note, { force: true });
+  if (stopped) return { file, stopped };
+  const { counts, failures } = parseEvents(Buffer.concat(chunks).toString());
+  if (code !== 0 && !failures.length) failures.push({ name: `exited ${code} with no failing test reported` });
+  return { file, counts, failures };
+}
+
+/**
+ * Run `files` on GitHub for the pushed `branch` (`npm run remote -- testfiles`, from the checkout `root`) and wait: a line
+ * for the outcome, the failing tests, and where the whole output is.
+ */
+export function slowRun(root, branch, head, files, run = spawnSync) {
+  const pushed = run('git', ['-C', root, 'ls-remote', 'origin', `refs/heads/${branch}`], { encoding: 'utf8' }).stdout.split('\t')[0];
+  if (pushed !== head) return [`--slow: origin/${branch} is not the PR's head: nothing run`];
+  const got = run(process.execPath, [join(root, 'scripts/remote.mjs'), 'testfiles', '--branch', branch, ...files.flatMap((f) => ['--', f])], // a job each
+    { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
+  const log = join(tmpdir(), `starwake-check-slow-${process.pid}.log`);
+  writeFileSync(log, got.stdout ?? '');
+  const failed = [...new Set((got.stdout ?? '').split('\n').filter((l) => /^\s*✖ (?!failing tests)/.test(l)).map((l) => `FAIL ${l.trim().slice(2).replace(/ \([\d.]+m?s\)$/, '')}`))];
+  return [`on GitHub: ${got.status === 0 ? `all ${files.length} passed` : `FAILED (exit ${got.status})`}; output ${log}`, ...failed];
+}
+
+/** The test `files` by their short names after `why`, in at most three lines of the report, how many more there are at the end; none for none. */
+export function named(why, files) {
+  const lines = files.length ? [`${why}: ${files.length}:`] : [];
+  for (const [i, f] of files.entries()) {
+    const name = basename(f, '.test.js'), more = ` and ${files.length - i} more`;
+    if (lines.at(-1).length + name.length + more.length + 4 > WIDTH) {
+      if (lines.length === 3) return [...lines.slice(0, 2), lines[2] + more];
+      lines.push('  ');
+    }
+    lines[lines.length - 1] += ` ${name}`;
+  }
+  return lines;
+}
+
+/** The warning when a PR of these changed `paths` carries the tests' times beside work of its own, else none: every branch that did clashed with the next. */
+export const timesCarried = (paths) => (paths.includes('scripts/test-times.json') && paths.some((p) => p !== 'scripts/test-times.json' && !/^(docs|changes)\//.test(p))
+  ? ['TAKE IT OUT: scripts/test-times.json is refreshed by a PR of its own (git checkout origin/main -- scripts/test-times.json)'] : []);
 
 /** The PR body's "Not checked" section or list, or else the lines that say something was not checked or seen. */
 export function notChecked(body) {

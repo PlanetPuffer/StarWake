@@ -50,8 +50,10 @@ const cripple = (sim, cap) => [0, 1, 2].flatMap((s) => fell(sim, cap, s));
 
 test('your capital falls: a warp hole opens and the fight goes on (the phase stays the battle\'s, not a calm gate)', () => {
   const sim = battle();
+  sim.lit = true;
   const seen = fall(sim);
   assert.equal(seen.find((e) => e.type === 'battleOver')?.won, false);
+  assert.ok(!sim.gate.lit, 'nor with the story\'s gates lit (litgate.js)');
   const open = seen.find((e) => e.type === 'gateOpen');
   assert.equal(open?.hole, true, 'a warp hole, not a gate');
   assert.equal(sim.gate.hole, true);

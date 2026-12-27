@@ -20,7 +20,7 @@ function sharesOf(pool, weights) {
 }
 
 test("each boss has its weight: the warships and the Ghost 3, the Storm Fort, the Swarm, the Organ and the Ironmaw 2, the odd ones 1", () => {
-  assert.deepEqual(BOSS_DRAW, { carrier: 3, dreadnought: 3, leviathan: 1, arsenal: 3, stormfort: 2, maelstrom: 1, ghost: 3, droneswarm: 2, ovarch: 1, organ: 2, prism: 1, ironmaw: 2 });
+  assert.deepEqual(BOSS_DRAW, { carrier: 3, dreadnought: 3, devilfish: 1, arsenal: 3, stormfort: 2, maelstrom: 1, ghost: 3, droneswarm: 2, ovarch: 1, organ: 2, prism: 1, ironmaw: 2 });
   assert.deepEqual(Object.keys(BOSS_DRAW).sort(), [...ALL_BOSSES].sort());
 });
 
@@ -42,8 +42,8 @@ test('one draw takes one number, as the plain draw did, so nothing drawn after i
 });
 
 test('a weight of 0 is known but never drawn', () => {
-  const weights = { carrier: 3, dreadnought: 0, leviathan: 1 };
-  const shares = sharesOf(['carrier', 'dreadnought', 'leviathan'], weights);
+  const weights = { carrier: 3, dreadnought: 0, devilfish: 1 };
+  const shares = sharesOf(['carrier', 'dreadnought', 'devilfish'], weights);
   assert.equal(shares.dreadnought, 0);
   assert.ok(Math.abs(shares.carrier - 0.75) < 0.01);
   assert.equal(sharesOf(['dreadnought', 'carrier'], weights).dreadnought, 0, 'first in the pool');

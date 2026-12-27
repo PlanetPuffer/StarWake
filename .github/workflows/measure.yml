@@ -1,7 +1,7 @@
 # One of tests/tools over a list of argument sets, a job each (scripts/ci-run.mjs). Start it with `npm run remote`.
 # The scripts come from the ref it is started on, the code measured from the commit `sha`.
 name: measure
-run-name: measure ${{ inputs.tool }} [${{ inputs.id }}]
+run-name: measure ${{ inputs.tool }} [${{ inputs.id }}] x${{ inputs.machines }}
 on:
   workflow_dispatch:
     inputs:
@@ -18,6 +18,10 @@ on:
       id:
         description: tells this run from others
         required: false
+      machines:
+        description: how many it takes at once; all measurements together keep to MEASURE_JOBS in scripts/ci-lib.mjs
+        required: false
+        default: '4'
 permissions:
   contents: read
 env:
@@ -51,7 +55,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 15
+      max-parallel: ${{ fromJSON(inputs.machines) }} # GitHub runs twenty jobs at once for all of us, and a landing's suite needs 16
       matrix:
         index: ${{ fromJSON(needs.plan.outputs.indexes) }}
     steps:
