@@ -18,19 +18,104 @@ import { arena, dartAhead, high, inRun, settle, shoot, topOf, openRun, openStruc
 
 const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
-test('the encounters are 72, in eight sections, each once', () => {
-  assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses', 'Capital ships', 'Cruisers']);
+/** What each section holds. One a line, in alphabetical order, so that two branches adding different enemies merge by themselves. */
+const HELD = {
+  Ships: [
+    'aegis',
+    'courier',
+    'dart',
+    'frigate',
+    'grazer',
+    'gunboat',
+    'minelayer',
+    'rammer',
+    'reaver',
+    'shielder',
+    'sniper',
+    'strafer',
+    'tether',
+    'warden',
+  ],
+  Machines: [
+    'buzzsaw',
+    'pulsedrone',
+    'scavenger',
+  ],
+  Creatures: [
+    'barbshell',
+    'jelly',
+    'leech',
+    'mimic',
+    'needlefin',
+    'rider',
+    'skimmer',
+    'spore',
+    'veilwing',
+  ],
+  Satellites: [
+    'derelict',
+    'relay',
+    'tender',
+  ],
+  Ground: [
+    'battery',
+    'beamtower',
+    'burner',
+    'crawler',
+    'dropship',
+    'eggsac',
+    'flak',
+    'flakbattery',
+    'generator',
+    'hive',
+    'mast',
+    'mortar',
+    'pod',
+    'pointdef',
+    'popup',
+    'radar',
+    'railcar',
+    'repairrig',
+    'rocketcarrier',
+    'silo',
+    'smokegun',
+    'spitter',
+    'tank',
+    'truck',
+    'walkercore',
+  ],
+  Bosses: [
+    'arsenal',
+    'carrier',
+    'devilfish',
+    'dreadnought',
+    'droneswarm',
+    'ghost',
+    'ironmaw',
+    'maelstrom',
+    'organ',
+    'ovarch',
+    'prism',
+    'stormfort',
+  ],
+  'Capital ships': [
+    'bastion',
+    'hiveark',
+    'meridian',
+  ],
+  Cruisers: [
+    'bombard',
+    'crescent',
+    'vigil',
+  ],
+};
+
+test('the encounters are in eight sections, each in its own, none lost and each once', () => {
+  assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), Object.keys(HELD));
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 72);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 72);
-  assert.deepEqual(ids('Creatures'), ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'], "the Bloom's own first: its fighter, then its rider");
-  assert.deepEqual(ids('Capital ships'), ['meridian', 'bastion', 'hiveark']);
-  assert.deepEqual(ids('Cruisers'), ['crescent', 'vigil', 'bombard']);
-  assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'grazer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'warden', 'aegis', 'reaver', 'tether']);
-  assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger', 'buzzsaw']);
-  assert.deepEqual(ids('Satellites'), ['derelict', 'relay', 'tender']);
-  assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw']);
-  assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo', 'walkercore']);
+  assert.equal(new Set(ENCOUNTER_IDS).size, ENCOUNTER_IDS.length);
+  for (const [title, held] of Object.entries(HELD)) assert.deepEqual([...ids(title)].sort(), held, title);
+  assert.deepEqual(ids('Creatures').slice(0, 2), ['skimmer', 'rider'], "the Bloom's own first: its fighter, then its rider");
   assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('devilfish'));
   for (const id of ['turret', 'leviathan', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
 });

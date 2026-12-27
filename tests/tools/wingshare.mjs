@@ -15,6 +15,9 @@
 // Each row: the seconds each seed took ('-' past --seconds, with the wave it was on), the kills yours and the wing's, the
 // pilot's time on target, and the mates shot down a flight. Another checkout's sim: run that checkout's copy of this.
 import { flySquadron } from '../handskit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);

@@ -303,6 +303,35 @@ export function unpushed(git, branch, head) {
   return ahead ? [`NOT PUSHED: the worktree of ${branch} is ${ahead} commit${ahead === 1 ? '' : 's'} ahead of the PR's head`] : [];
 }
 
+/** The files a merge of `a` and `b` would conflict in (`git` throws what it says with its exit status). */
+function conflicts(git, a, b) {
+  try {
+    git('merge-tree', '--write-tree', '--name-only', '--no-messages', a, b);
+    return [];
+  } catch (e) {
+    if (e.status !== 1) throw e;
+    return e.stdout.split('\n').slice(1).filter(Boolean); // after the tree's id
+  }
+}
+
+/**
+ * One line: which of the `others` (`{ number, head }`) `head` conflicts with, and in which files, leaving out the files
+ * in which either conflicts with `main` already. Files are named fewer a PR until the line holds every PR.
+ */
+export function clashes(git, main, head, others) {
+  const mine = conflicts(git, main, head);
+  const found = others.flatMap((o) => {
+    const met = conflicts(git, head, o.head);
+    if (!met.length) return [];
+    const old = new Set([...mine, ...conflicts(git, main, o.head)]), files = met.filter((f) => !old.has(f));
+    return files.length ? [{ number: o.number, files: files.map((f) => posix.basename(f)) }] : [];
+  });
+  const line = (most) => `clashes with open PRs: ${found.map(({ number, files }) => `#${number} (${files.slice(0, most).join(', ')}${files.length > most ? ` +${files.length - most}` : ''})`).join(', ') || 'none'}`;
+  let most = Math.max(1, ...found.map((f) => f.files.length));
+  while (most > 1 && line(most).length > WIDTH) most -= 1;
+  return line(most);
+}
+
 /**
  * The report: the `head` lines, then each section (`[title, lines, keep]`; one line sits beside its title). At most
  * MAX_LINES: the longest sections are cut first, a `keep` one only after all the others, each saying how many lines it

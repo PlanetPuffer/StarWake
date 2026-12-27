@@ -11,6 +11,9 @@ import { fillTerritory } from '../../src/sim/territory.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { CLOSE } from '../../src/sim/closecall.js';
 import { createSim } from '../../src/sim/world.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };

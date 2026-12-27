@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, slowRun } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -167,4 +167,29 @@ test('--slow runs the named files on GitHub only for the pushed head, and says w
   assert.match(got[0], /^on GitHub: FAILED \(exit 1\)/);
   assert.deepEqual(ran.at(-1).slice(-4), ['--branch', 'b', '--', 'tests/x.test.js']);
   assert.deepEqual(got.slice(1), ['FAIL it breaks']);
+});
+
+test('the open PRs a PR conflicts with are named with their files, but not for what main has against either', (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'starwake-clashes-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const commit = (branch, files, from = 'main') => {
+    if (branch !== 'main') git('checkout', '-q', '-B', branch, from);
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(repo, name), `${text}\n`);
+    git('add', '-A');
+    git('commit', '-qm', branch);
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q', '-b', 'main');
+  const start = commit('main', { a: 'a', b: 'b', c: 'c' });
+  const head = commit('mine', { a: 'mine', b: 'mine', c: 'mine' }, start);
+  const same = commit('same', { a: 'theirs', b: 'theirs' }, start), apart = commit('apart', { d: 'd' }, start), third = commit('third', { c: 'third' }, start);
+  const others = [{ number: 2, head: same }, { number: 3, head: apart }, { number: 4, head: third }];
+  assert.equal(clashes(git, 'main', head, others), 'clashes with open PRs: #2 (a, b), #4 (c)');
+  assert.equal(clashes(git, 'main', head, [others[1]]), 'clashes with open PRs: none');
+  git('checkout', '-q', 'main');
+  commit('main', { c: 'moved' }); // now this PR and the third conflict with main in c
+  assert.equal(clashes(git, 'main', head, others), 'clashes with open PRs: #2 (a, b)');
+  commit('main', { a: 'moved' }); // and this one in a too
+  assert.equal(clashes(git, 'main', head, others), 'clashes with open PRs: #2 (b)');
 });

@@ -20,6 +20,9 @@
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Vector3 } from 'three';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const root = resolve(process.argv[2] ?? fileURLToPath(new URL('../../src', import.meta.url)));
 const { createSim } = await import(pathToFileURL(`${root}/sim/world.js`).href);
