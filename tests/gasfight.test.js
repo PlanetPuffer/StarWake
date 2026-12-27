@@ -272,7 +272,7 @@ test('its guards are of many kinds in every sector', () => {
     for (let s = 1; s <= 60; s++) for (const g of dealSeats(s, 4, Array(6).fill('flak'), n)) if (g.guard) met[g.role] = (met[g.role] ?? 0) + 1;
     const all = Object.values(met).reduce((a, b) => a + b, 0);
     assert.ok(met.radar > 5 && Object.keys(met).length >= 5, `sector ${n}: ${JSON.stringify(met)}`);
-    assert.ok(all === 360 && met.flak <= 240, `sector ${n}: ${met.flak} flak of ${all}`);
+    assert.ok(all === 240 && met.flak <= 120, `sector ${n}: ${met.flak} flak of ${all}`);
   }
 });
 

@@ -26,7 +26,7 @@ void main() {
   float x = vAt.x, y = vAt.y, in1 = 1.0 - smoothstep(R * 0.86, R, abs(x)), foot = smoothstep(${FROM.toFixed(1)}, -20.0, y);
   vec3 c = vec3(0.0);
   if (uTell > 0.0) { // where it will stand: its edges clearest, sparks going up it faster and faster
-    float edge = exp(-pow((abs(x) - R * 0.93) / 1.5, 2.0)), up = exp(-max(y, 0.0) / 420.0);
+    float off = (abs(x) - R * 0.93) / 1.5, edge = exp(-off * off), up = exp(-max(y, 0.0) / 420.0);
     float lane = floor((x / R + 1.0) * 5.0), run = fract(y / 90.0 - uTime * (1.2 + rnd(lane)) - rnd(lane + 9.0));
     float spark = in1 * smoothstep(0.86, 1.0, run) * line(fract((x / R + 1.0) * 5.0) - 0.5, 0.12);
     c += vec3(1.0, 0.86, 0.66) * uTell * foot * (in1 * (0.1 + 0.16 * up) + edge * (0.16 + 0.3 * up) + spark * (0.5 + 0.9 * up));

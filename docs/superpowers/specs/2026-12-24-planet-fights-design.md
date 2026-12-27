@@ -36,7 +36,7 @@ Still to be asked:
 - **Targets** are 4 to 6 of a generator, a flak gun, a hive, a missile battery (from sector 3) and a beam tower (from 6), 6 to 10 in a city. Optional defences guard them.
 - **Fliers** are the same raiders and creatures space has at that sector, less the ones that make no sense there (`surfaceMix`; no creatures in a city, the Bloom's own over its planets). `directSurface` sends a group every 6 to 10 seconds, sooner while a radar stands, until the targets are down. At most eight enemies fly at once (a few more in a squadron, border or Bloom sector). Nothing in the air belongs to the planet.
 - Each biome has one landmark and most have one hazard. A third of the surfaces from sector 5 have a convoy; oceans never do.
-- A gas giant can be seen from space but not landed on *(until step 14)*.
+- A gas giant can be seen from space but not landed on (until step 14).
 
 ## 1. Mini-bosses
 
@@ -642,8 +642,8 @@ From sector 5, one planet in eight of the five wild kinds is a gas giant: its ma
 others, and a test holds every other planet to what it was. Rules in `src/sim/gasgiant.js`, lightning in `src/sim/hazards.js`.
 
 - **The works** are solid to ships, shots and steering, and sway. The sector's 4 to 6 targets stand on the decks' seats, shared out so that no
-  works has more than one more than another; its guards take the seats left: six as a rule, where other planets have 6 before sector 6 and 9 from it.
-  There is no room for more. Rocket carriers and repair rigs never come: they drive, and a deck has no room to.
+  works has more than one more than another; four guards, two of them flak, take seats left over,
+  where other planets have 6 to 9. Rocket carriers and repair rigs never come: they drive, and a deck has no room to.
 - **The cloud's level** is the ground for everything but you, your squadron's shots and your flares. An enemy's shots and missiles end in it, wrecks sink in it,
   and squadmates steer above it as enemies do; one pushed under is lifted out unhurt.
 - **Down in it** as designed: 60 free, then the alarm and "Too deep. Climb." in the comms, 4 hull a second after two seconds, 12 below 160, turned up at 220.
@@ -655,4 +655,10 @@ others, and a test holds every other planet to what it was. Rules in `src/sim/ga
 - **Never** a city, an alien world, a planet the Bloom holds or fights for, or a Bloom pilot's own ground.
 - **For the sky fortress:** `sim.solidHulls` takes any thing with `hull` and `flight`; `createWorks(...).stand` carries a gun on a moving deck.
 
-GAS_FIGURES
+**Difficulty**, scripted hands (`surfacefight.mjs` of the grazer's branch, its hand taught to leave a works by the open side), 72 flights over it and 240 over
+rocky, ice, desert, lava and ocean at sectors 5, 8 and 12. The works' own hulls stop about half the shots at a target from low down, and no hill hides you. So its
+targets have 0.6 of the usual hull, its guards are fewer, its fliers come every 11 to 17 seconds instead of 6 to 10, and darts take the
+creatures' room. Mean damage taken 399, against 387 over rocky, ice and desert and 335 over all five; time 140 s against 109 and 92. **Still harder in
+its worst flights:** the hull emptied 0.49 times a flight against 0.20 and 0.15, mostly by frigates and gunboats left alive.
+
+**Cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 3: High 8.0 to 8.6 ms (8.6 in a fight with a bolt standing), Low 2.2 to 3.1.
