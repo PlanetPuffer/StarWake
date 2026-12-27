@@ -24,6 +24,7 @@ const SPACE = 'belt';          // where the show's space entries fly…
 const GROUND = 'ice';          // …and the ground its ground entries stand on: dry, and gentle enough to pass low over
 const AHEAD = 300;             // a flier or hostile satellite is staged this far ahead of the stand-in (a mimic
                                // wakes once it closes, just after the opening)…
+const CRUISER_AT = 520;       // …the Bloom's cruiser, side on, this far…
 const DERELICT_AT = 160;       // …a derelict this far…
 const PERCH = [340, 40];       // …and the barbshell's rock this far, this big (PERCH_ROCK and PERCH_RANGE in the world)
 const ROW = 3;                 // a tank or pod row: this many, ROW_GAP apart (LAYOUTS' rows)
@@ -149,11 +150,13 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   } else if (pilot) sim.spawnRival(pilot, new Vector3(0, 0, -AHEAD));
   else if (section === 'Bosses') bossFloor = stageBoss(sim, id, variant, phase);
   else if (section === 'Capital ships') sim.openCapitalRaid(id); // as its raid sector opens: ahead, its escort beside it
+  else if (section === 'Cruisers') sim.callCrescent(new Vector3(0, 0, -1)).flight.position.setLength(CRUISER_AT); // jumping in, a wreck on two of its lines
   else if (id !== 'derelict') stageGroup(sim, id, variant);
 
   const staged = { ships: sim.enemies.filter((e) => e.alive), structures: [...sim.structures], rocks: [...sim.asteroids] };
   sim.player.dmg.floor = FLOOR;
   for (const e of staged.ships) e.dmg.floor = e === sim.boss ? bossFloor : FLOOR;
+  if (sim.crescent) sim.crescent.dmg.floor = FLOOR; // no ship of the list
   for (const s of staged.structures) if (!STRUCTURES[s.kind].blast) s.floor = FLOOR; // a tank or pod going up is its act
 
   const gone = () => staged.ships.every((e) => !e.alive) && staged.structures.every((s) => !s.alive) && staged.rocks.every((r) => !r.alive);

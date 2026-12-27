@@ -339,6 +339,10 @@ In a fleet battle the damaged parts of both capitals heal, slowly: one that noth
 back bit by bit, up to what it came into the battle with (a repaired part, up to what the repair gave it), and any hit that
 hurts it stops it. So finish what you start. A part that is destroyed stays destroyed, unless you pay for its repair.
 
+In a fleet battle a capital that falls a third of a hull bar behind calls for help, once: more of its side's ships jump in
+behind it. The gunboats and frigates among them do harm to the other capital's hull itself, so shoot those first if the call is
+the enemy's; the fighters go for whoever has lately hurt their capital the most. Your own capital does the same for you.
+
 What is broken of your capital when a battle is decided stays broken after it. So does one part of it if your run ends in a
 sector where it stands, before you clear it. The dock's **Capital** tab shows it: bays (one order fewer a sector), defences, engines (it joins
 you less often) and decks (repair and rearm aboard cost half as much again). A part costs 800 credits to fix, or **Fix all**
@@ -472,7 +476,7 @@ enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in n
 environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Tab+C` +1,000 credits (between runs, in the hangar: `Shift+C`), `Tab+R` fill the consumables
-carry (what is left banks with the run), `Tab+B` call a beacon wing without
+carry (what is left banks with the run), `Tab+Backspace` bring in the Crescent, the Bloom's cruiser, `Tab+B` call a beacon wing without
 spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now, `Tab+P` the solar flare or
 comet of this sector (with neither, a flare in a star corona, a comet elsewhere). Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,

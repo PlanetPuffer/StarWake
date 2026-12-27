@@ -15,7 +15,7 @@ const GH = `#!/usr/bin/env bash
 set -e
 case "$1 $2" in
   "auth token") echo token ;;
-  "pr view") cat "$FAKE/pr" ;;
+  "pr view") case "$*" in *"--json title"*) cat "$FAKE/title" 2>/dev/null || echo "The PR's title" ;; *) cat "$FAKE/pr" ;; esac ;;
   "pr merge")
     echo "$@" >> "$FAKE/merged"
     [ -z "$FAKE_MERGE_FAILS" ] || exit 1
@@ -126,3 +126,21 @@ test('merge-pr keeps the worktree and branch when a commit arrives while it merg
   assert.ok(existsSync(s.tree));
   assert.equal(s.git(s.main, 'log', '-1', '--format=%s', 'feature'), 'late');
 });
+
+for (const [title, subject] of [
+  ['DO NOT MERGE: the walker', 'the walker'],
+  ['[WIP] Draft: do not merge - the walker', 'the walker'],
+  ['Drafting shields (DO NOT MERGE)', 'Drafting shields (DO NOT MERGE)'],
+  ['Wipe-out rounds', 'Wipe-out rounds'],
+  ['DO NOT MERGE YET: the walker', 'the walker'],
+  ['WIP the walker', 'the walker'],
+  ['Do not merge wings while docked', 'Do not merge wings while docked'],
+]) {
+  test(`merge-pr squashes "${title}" as "${subject}"`, { skip }, (t) => {
+    const s = setup(t);
+    writeFileSync(join(s.fake, 'title'), `${title}\n`);
+    const r = s.run(['7']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.ok(readFileSync(join(s.fake, 'merged'), 'utf8').endsWith(`--subject ${subject} (#7)\n`), readFileSync(join(s.fake, 'merged'), 'utf8'));
+  });
+}

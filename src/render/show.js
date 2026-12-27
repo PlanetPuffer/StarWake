@@ -13,6 +13,7 @@ import { STRUCTURES } from '../gen/sites.js';
 import { advanceAccumulator } from '../platform/loop.js';
 import { createActors } from './actors.js';
 import { bakeRelief } from './relief.js';
+import { createCrescentView } from './crescentview.js';
 import { createCapitals } from './capital.js';
 import { createAsteroids } from './asteroids.js';
 import { createSatellites } from './satellites.js';
@@ -97,10 +98,10 @@ export function outlineOf(hull) {
   return points;
 }
 
-/** The capital ship staged, while it flies: it is framed by its hull alone (see fitPoints), its parts and escort on it. */
+/** The capital ship staged, or the Bloom's cruiser, while it flies: it is framed by its hull alone (see fitPoints), its parts and escort on it. */
 function capitalOf({ sim }) {
   for (const c of sim.capitals) if (c.alive) return c;
-  return null;
+  return sim.crescent?.alive ? sim.crescent : null;
 }
 
 /**
@@ -204,6 +205,7 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     if (show.sim.terrain && !baked) { bake(bakeRelief); baked = true; } // a site's paving reads it (paving.js)
     const actors = createActors(show.sim, root);
     const capitals = createCapitals(show.sim, root, actors.effects, { atRest: true }); // a capital ship is drawn by its own view, not the actors'; shown at rest
+    const crescent = show.sim.crescent ? createCrescentView(show.sim, root, actors.effects, new THREE.Vector3(...show.sim.plan.star.pos)) : null;
     const smoke = show.sim.enemies.some((e) => e.role === 'smokegun') ? createSmokeView(show.sim, root, scene, actors.effects) : null;
     for (const step of smoke?.ready() ?? []) void step;
     let rocks = null;
@@ -229,7 +231,7 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     const walker = show.sim.walker ? createWalkerView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects) : null;
     const n = membersOf(show, actors.poseOf, members);
     const capital = capitalOf(show);
-    stage = { show, root, actors, capitals, smoke, rocks, burners, walker, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
+    stage = { show, root, actors, capitals, crescent, smoke, rocks, burners, walker, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
     rig = createChaseRig();
     ready = false;
     acc = 0;
@@ -237,12 +239,13 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     if (last) dropStage(last);
   }
 
-  function dropStage({ actors, capitals, smoke, rocks, burners, walker, root }) {
+  function dropStage({ actors, capitals, crescent, smoke, rocks, burners, walker, root }) {
     walker?.dispose();
     actors.dispose();
     smoke?.dispose();
     burners?.dispose();
     capitals.dispose();
+    crescent?.dispose();
     for (const r of rocks ?? []) r.dispose();
     scene.remove(root);
     root.traverse((o) => {
@@ -349,12 +352,14 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
       for (let i = 0; i < r.steps; i++) {
         stage.actors.beforeStep();
         stage.capitals.beforeStep();
+        stage.crescent?.beforeStep();
         stage.show.step(FIXED_DT);
       }
       if (stage.show.ended) restage();
       const { sim } = stage.show;
       const events = stage.actors.sync(dt, acc / FIXED_DT, sim.time); // its events go no further but a capital's arrival and a smoke gun's shots
       stage.capitals.sync(acc / FIXED_DT, 'high', sim.time);
+      stage.crescent?.sync(dt, acc / FIXED_DT, camera.position, 'high');
       for (const ev of events) {
         stage.capitals.handle(ev);
         stage.smoke?.handle(ev);
