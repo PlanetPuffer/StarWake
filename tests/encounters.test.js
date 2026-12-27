@@ -343,7 +343,7 @@ test('where they are found', () => {
   assert.deepEqual(found('stormfort'), { from: 4, places: ['The boss of some of the sectors from 4; the route card says which'] });
   assert.deepEqual(found('ovarch'), { from: 6, places: ['The boss of a few of the sectors from 6; the route card says which'] });
   assert.equal(found('flak').from, 3);
-  for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7], ['popup', 5], ['flakbattery', 7], ['rocketcarrier', 6], ['repairrig', 5], ['smokegun', 5]]) {
+  for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7], ['popup', 4], ['flakbattery', 4], ['rocketcarrier', 6], ['repairrig', 5], ['smokegun', 5]]) {
     assert.equal(found(id).from, from, id);
     assert.match(foundLine(encounterFacts(id)), new RegExp(`^From sector ${from}: `), id);
   }

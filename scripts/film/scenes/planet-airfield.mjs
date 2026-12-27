@@ -40,11 +40,11 @@ const seen = (words, seconds, set, { a, b, la, lb = la, fov = 42, each = () => {
 });
 
 export const SCENES = {
-  above: seen('An airfield, one of the targets on some planets. Every fighter comes off its strip.', 5, () => { land('desert', 'hegemony', 7919); goOn(1); }, { a: [230, 190, -190], b: [110, 60, -90], la: [0, 0, 5] }),
-  lamps: seen('A lamp for each ship it has left.', 5.5, () => { land('desert', 'hegemony', 7919); goOn(1); d.send('dart', 8); goOn(5); },
+  above: seen('An airfield, one of the targets on some planets. Every fighter comes off its strip.', 4.5, () => { land('desert', 'hegemony', 7919); goOn(1); }, { a: [230, 190, -190], b: [110, 60, -90], la: [0, 0, 5] }),
+  lamps: seen('A lamp for each ship it has left.', 5, () => { land('desert', 'hegemony', 7919); goOn(1); d.send('dart', 8); goOn(5); },
     { a: [30, 24, 4], b: [26, 19, 34], la: [-10, 12, 30], lb: [-8, 14, 48], each: () => { if (d.coming < 6) d.send('dart', 3); } }),
   scramble: {
-    words: 'Come within 400, or hit it, and it sends up two groups at once.', seconds: 6, seat: true,
+    words: 'Come within 400, or hit it, and it sends up two groups at once.', seconds: 5.5, seat: true,
     set() { land('ice', 'hegemony', 15838); goOn(1); for (let t = 0; t < 5.5; t += 0.05) { stand([50, 50, -350], [0, 4, 0]); alone(); sw.advance(0.05); } },
     fly(u) {
       const p = over(mix([50, 50, -350], [44, 34, -170], u), 20);
@@ -56,7 +56,7 @@ export const SCENES = {
     },
   },
   strip: {
-    words: 'Out of the sheds, round and down the strip.', seconds: 6, rigid: true, fov: 46,
+    words: 'Out of the sheds, round and down the strip.', seconds: 5.5, rigid: true, fov: 46,
     set() { land('ice', 'hegemony', 15838); look = null; goOn(1); d.send('dart', 5); goOn(9, () => (one = sim.enemies.find((e) => e.onStrip && e.flight.velocity.length() > 3))); },
     fly() { stand(FAR); alone(); },
     eye(u) { // beside one of them all the way, and behind it as it leaves the ramp
@@ -93,7 +93,7 @@ export const SCENES = {
       alone(true);
     },
   },
-  ends: seen('Destroyed early, all that is still on it goes with it, guns and all.', 8.5, () => { land('ice', 'hegemony', 15838); goOn(1); d.send('dart', 2); goOn(6); },
+  ends: seen('Destroyed early, all that is still on it goes with it, guns and all.', 8, () => { land('ice', 'hegemony', 15838); goOn(1); d.send('dart', 2); goOn(6); },
     { a: [104, 34, -46], b: [84, 24, -10], la: [-8, 8, 18], each: (u) => {
       sw.input.fire = false;
       if (u > 0.08 && d.e.alive) sim.projectiles.spawn({ pos: d.e.flight.position.clone().add(v(0, 30, 0)), vel: v(0, -420, 0), damage: 1e7, owner: 'player', life: 1, radius: 0.6, source: sim.player.id });

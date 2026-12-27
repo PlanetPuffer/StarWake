@@ -41,7 +41,7 @@ test('its ground is level, clear of the other sites, the start and the edge, and
       const p = spotAt(at, x, 0, z);
       assert.ok(Math.abs(sim.terrain.surfaceAt(p.x, p.z) - at.level) < 1.5, `${label}: ${(sim.terrain.surfaceAt(p.x, p.z) - at.level).toFixed(1)} at ${x}, ${z}`);
     }
-    for (const e of sim.enemies) if (e.grounded && e !== field.e) assert.ok(flat(e.flight.position, field.e.flight.position) > PLACE.wide, `${label}: a ${e.role} on it`);
+    for (const e of sim.enemies) if (e.grounded && e !== field.e && !field.guns.includes(e)) assert.ok(flat(e.flight.position, field.e.flight.position) > PLACE.wide, `${label}: a ${e.role} on it`);
     assert.ok(flat(sim.player.flight.position, field.e.flight.position) > 380, label);
     for (let k = 1; k < lane.length; k++) {
       const p = spotAt(at, RUNWAY.x, 0, RUNWAY.lip - LANE.step * k);

@@ -23,7 +23,7 @@ export const WALL_SHELLS = FLAK_WALL.rows.length * FLAK_WALL.files.length;
  * its next rolled in `loads` seconds later; it rests `rest`, and longer while its mark has had smoke lately.
  */
 export const SMOKE_GUN = Object.freeze({ reach: 650, rest: 4, loads: 3 });
-const LOOKS = 0.25;   // a smoke gun looks for a place this often (seconds)
+const LOOKS = 0.25;   // a smoke gun looks for a place this often (seconds), and a flak battery whose own airfield is in its way
 const PASSES = 1;     // with no place for one meant for a wingman it is you it looks to, this long (seconds)
 const BEARS = (10 * Math.PI) / 180; // a flak battery lights, or a smoke gun marks, once its barrels are this near its mark
 const LOW = 7;        // no ring's middle is nearer the ground than this
@@ -141,7 +141,10 @@ export function flakbattery(ship, sim, dt, helm) {
   const hand = sim.rng.chance(0.5) ? 1 : -1, stopped = (w) => Boolean(ship.field) && w.marks.some((m) => ship.field.inWay(from, m));
   let wall = layWall(t, from, hand, sim.terrain);
   if (stopped(wall)) wall = layWall(t, from, -hand, sim.terrain);
-  if (stopped(wall)) return helm.HOLD; // its own field stands before it either way
+  if (stopped(wall)) { // its own field, or a fighter off it, is in the way of both
+    ai.timer = LOOKS;
+    return helm.HOLD;
+  }
   ai.laid = wall;
   ai.laid.till = sim.time + FLAK_WALL.light + FLAK_WALL.fly;
   ai.mode = 'light';

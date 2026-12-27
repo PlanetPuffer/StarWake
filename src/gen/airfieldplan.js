@@ -36,8 +36,8 @@ export const GUNS = Object.freeze([
   { role: 'popup', x: 42.5, z: 35, from: 9 }, { role: 'flakbattery', x: 42.5, z: -3, from: 12 },
 ].map(Object.freeze));
 export const GUN_MOUNT = 9.5; // half as wide as it is
-/** The guns of an airfield at `sector`. */
-export const gunsAt = (sector) => GUNS.filter((g) => sector >= g.from);
+/** The guns of an airfield at `sector` (one before they begin, the encounters show's, as at the first). */
+export const gunsAt = (sector) => GUNS.filter((g) => Math.max(sector, AIRFIELDS_FROM) >= g.from);
 
 /** Where in its frame the middle of it is, for what aims at it: just inside the middle shed. */
 export const MIDDLE = Object.freeze([-9, 10, 20]);
@@ -72,6 +72,7 @@ export function spotAt({ x: ox, z: oz, level, yaw }, x, y, z, out = new Vector3(
 
 const FIELD = 1330, GRID = 55, START_CLEAR = 480, SITE_GAP = 60, TURNS = 16;
 const PADS = Object.freeze([-70, -35, 0, 35, 70]), PAD = Object.freeze({ radius: 44, rim: 34 });
+const GUN_PADS = Object.freeze([70, 18, -34]), GUN_PADS_X = 20; // …and the ground levelled under its guns' mounts
 /** The way off the ramp: so far they hug the ground, `over` it, looked at every `step`; what it may climb or drop in one; how wide it is kept clear. */
 export const LANE = Object.freeze({ long: 240, step: 40, over: 13, slope: 11, wide: 14, clear: 38 });
 const AFTER = Object.freeze([60, 120, 180]), AFTER_RISE = 34; // past its end nothing stands much higher for so far, where they fly by themselves
@@ -127,6 +128,7 @@ export function planAirfield(terrain, seed, { sites, clear = [], start }) {
       const at = { x: c.x, z: c.z, level, yaw }, spot = (z, x = 0) => { const p = spotAt(at, x, 0, z); return { x: p.x, z: p.z }; };
       const pads = PADS.map((z) => ({ ...spot(z), radius: PAD.radius, rim: PAD.rim, level }));
       if (!pads.every((p) => free(p, PAD.radius + PAD.rim + SITE_GAP) && Math.hypot(p.x - start.x, p.z - start.z) > START_CLEAR)) continue;
+      pads.push(...GUN_PADS.map((z) => ({ ...spot(z, GUN_PADS_X), radius: PAD.radius, rim: PAD.rim, level }))); // (within SITE_GAP of the others: nothing stands there)
       const way = Array.from({ length: LANE.long / LANE.step }, (_, i) => ({ ...spot(lip - LANE.step * (i + 1), RX), r: LANE.clear }));
       const end = spot(lip - LANE.long - AFTER.at(-1), RX);
       if (Math.max(Math.abs(end.x), Math.abs(end.z)) > SURFACE.half - 90 || !way.every((p) => free(p, LANE.clear))) continue;

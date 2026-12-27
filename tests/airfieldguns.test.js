@@ -6,6 +6,10 @@ import { Vector3 } from 'three';
 import { onWay } from '../src/gen/baseberths.js';
 import { DECK, GUNS, GUN_MOUNT, RUNWAY, gunsAt, spotAt } from '../src/gen/airfieldplan.js';
 import { shipHit } from '../src/sim/boss.js';
+import { BASE_SHIP } from '../src/sim/progress.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
+import { stageShow } from '../src/sim/show.js';
 import { clearSky, fieldSim, hold } from './airfieldkit.js';
 import { kill } from './groundkit.js';
 import { DT, controls } from './simkit.js';
@@ -16,7 +20,7 @@ const spot = ({ sim, field }, [x, y, z], up = 12) => { const p = spotAt(field.si
 const only = ({ sim, field }) => { for (const e of sim.enemies) if (e !== field.e && !field.guns.includes(e)) e.alive = false; };
 
 test('two guns at sector 4, up to four later, on mounts built on to the deck, clear of all that rolls', () => {
-  assert.deepEqual([3, 4, 8, 9, 12, 30].map((s) => gunsAt(s).length), [0, 2, 2, 3, 4, 4]);
+  assert.deepEqual([0, 4, 8, 9, 12, 30].map((s) => gunsAt(s).length), [2, 2, 2, 3, 4, 4]);
   for (const g of GUNS) {
     assert.ok(g.x - GUN_MOUNT >= RUNWAY.x + RUNWAY.half, 'off the deck, not on it');
     assert.ok(g.x - GUN_MOUNT < RUNWAY.x + RUNWAY.half + 6 && g.z - GUN_MOUNT > RUNWAY.foot && g.z + GUN_MOUNT < RUNWAY.back, 'joined to it');
@@ -106,4 +110,15 @@ test('shot off one by one, the field fights on; it going takes those left with i
   const events = kill(sim, field.e);
   assert.ok(!field.e.alive && rest.every((g) => !g.alive));
   assert.equal(events.filter((e) => e.type === 'kill').length, 1, 'the field alone');
+});
+
+test('the ground under their mounts is level, on broken ground too, and the encounters show has them', () => {
+  for (const [biome, seed] of [['rocky', 11], ['rocky', 34], ['desert', 23]]) {
+    const { sim, field } = fieldSim({ biome, seed, tries: 1, number: 12 }), { at } = field.site, p = new Vector3();
+    for (const g of GUNS) for (const dx of [-GUN_MOUNT, 0, GUN_MOUNT]) for (const dz of [-GUN_MOUNT, 0, GUN_MOUNT]) {
+      spotAt(at, g.x + dx, 0, g.z + dz, p);
+      assert.ok(Math.abs(sim.terrain.surfaceAt(p.x, p.z) - at.level) < 2.5, `${biome} ${seed}: ${sim.terrain.surfaceAt(p.x, p.z) - at.level} at ${g.x + dx}, ${g.z + dz}`);
+    }
+  }
+  assert.equal(stageShow({ id: 'airfield', variant: { key: 'rogue', look: null, elite: false, design: 'rogue', holder: 'rogue' }, ship: BASE_SHIP, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS }).sim.airfield.guns.length, gunsAt(0).length);
 });

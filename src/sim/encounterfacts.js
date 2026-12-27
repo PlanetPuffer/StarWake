@@ -187,7 +187,7 @@ const ENTRIES = {
     tip: 'Energy for the shield, then explosives for the structure. A dome falls with the last of what powers it, or breaks for a while under heavy fire.',
   },
   airfield: {
-    name: 'Airfield', description: `A raised strip with three sheds and a control tower, one of the targets on some planets. Every dart, strafer and grazer you meet there comes off its strip, one after another, from a reserve of ${RESERVE.least} in sector ${AIRFIELDS_FROM} and one more each sector after, up to ${RESERVE.most}. The lamps over its sheds are the ships it has left. Hit it, or come within ${AIRFIELD.near}, and it sends up two groups at once. Its own guns ring the strip, two at first and up to four later: flak batteries and pop-up guns, on you or one of your wing.`,
+    name: 'Airfield', description: `A raised strip with three sheds and a control tower, one of the targets on some planets. Every dart, strafer and grazer you meet there comes off its strip, one after another, from a reserve of ${RESERVE.least} in sector ${AIRFIELDS_FROM} and one more each sector after, up to ${RESERVE.most}. The lamps over its sheds are the ships it has left. Hit it, or come within ${AIRFIELD.near}, and it sends up two groups at once. Its own guns stand along the strip, two at first and up to four later: flak batteries and pop-up guns, on you or one of your wing.`,
     tip: 'Hit it early and the ships still in its sheds go with it. Leave it and it runs dry, and then nothing else comes up but it is still a target. Those rolling down the strip are easy shots. Its guns cannot fire through its own sheds: come in low behind them, or shoot the guns off first.',
   },
   flak: {
