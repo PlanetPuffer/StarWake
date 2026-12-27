@@ -34,6 +34,23 @@ export const STAND_X = 285;
 /** How far (x, z) is from the strip's middle line. */
 export const offStrip = (x, z) => Math.hypot(Math.max(0, STRIP.from - x), z - STRIP.z);
 
+/**
+ * The paving by the strip, where the base's own ships stand and roll. South of it two aprons, `from` to `to` along it: pads as far as `pads`, open down
+ * to the strip before them; behind them a way at z TAXI_BACK, and to it from the strip a `lane`; `by` them the ground is level [x, z, r] for the crew's two landing plates. All of it lies at PAVED, but for the slope down to the
+ * strip's deck.
+ */
+export const PAVED = STRIP_DECK + 1.9, TAXI_HALF = 4.5, TAXI_BACK = 322, TAXI_SOUTH = TAXI_BACK + TAXI_HALF;
+export const APRONS = Object.freeze([[-130, -87.5, -77, []], [-26, 16.5, 27, [[2, 338, 9], [34, 342, 13.5]]]].map(([from, pads, lane, by]) => Object.freeze({ from, pads, lane, to: lane + TAXI_HALF, by })));
+export const apronAt = (x) => APRONS.find(({ from, to }) => x > from && x < to);
+const SLOPE = Object.freeze([STRIP.z + STRIP.half + 4, STRIP.z + STRIP.half + 20]); // from the strip's edge up to the pads
+/** How high the paving lies at z, on an apron, on the strip or before the halls. */
+export const pavedAt = (z) => mix(STRIP_DECK, PAVED, Math.min(1, Math.max(0, (z - SLOPE[0]) / (SLOPE[1] - SLOPE[0]))));
+/**
+ * The Hangar's halls under the wall, in the rock north of the strip: eight side by side from `from` on, `apart` from each other, a ship in each at `z`, their
+ * mouths at `mouth`; ships that come home go in at the gate at `lane` and through the rock, at `back`, to the halls' far ends (`hidden`).
+ */
+export const HALLS = Object.freeze({ from: -50, apart: 12, many: 8, z: 244, mouth: 251, hidden: 237, lane: -77, back: 226 });
+
 /** The three landing grounds outside, kept bare, `r` across the half, and the sections of wall each one faces. */
 export const LANDINGS = Object.freeze([['east', 552, -40, [2, 3, 4]], ['north', 88, -540, [4, 5, 6]], ['west', -556, 12, [7, 8]]].map(([id, x, z, faces]) => Object.freeze({ id, x, z, r: 70, faces })));
 /** The plateau's top as it grew, and how high each landing ground, made level for a dropship's length, lies on it. */
@@ -46,7 +63,14 @@ export function topAt(x, z) {
   for (const l of LEVELLED) y = mix(y, l.y, smooth(l.r, 48, Math.hypot(x - l.x, z - l.z)));
   if (x <= STRIP.from - 46) return y;
   const off = z - STRIP.z, floor = STRIP_DECK - 1.5, { half } = STRIP;
-  return off < 0 ? mix(y, floor, smooth(-half - 35, -half - 25, off)) : mix(floor, y - 7 * smooth(120, 50, off), smooth(half + 9, half + 19, off));
+  if (off < 0) return mix(y, floor, smooth(-half - 35, -half - 25, off));
+  y -= 7 * smooth(120, 50, off);
+  if (off < 100) for (const { from, to, by } of APRONS) { // levelled under the pads and the ways round them, and by them where craft come down
+    let d = Math.hypot(Math.max(0, from - x, x - to), Math.max(0, z - TAXI_SOUTH));
+    if (d > 0) for (const [p, q, r] of by) d = Math.min(d, Math.max(0, Math.hypot(x - p, z - q) - r));
+    if (d < 9) y = mix(y, PAVED - 1, smooth(9, 2, d));
+  }
+  return mix(floor, y, smooth(half + 9, half + 19, off));
 }
 
 /** The land beyond and under: the valley, the other tables, and what lies under the base's own ground and cliffs. */
@@ -128,8 +152,9 @@ export const CARTWAYS = Object.freeze([
   [[144, 3], [141, 13], [137, 22], [122, 48], [106, 70], [82, 94], [60, 112], [45, 121], [28, 128], [-15, 130], [-67, 124], [-90, 112], [-108, 100], [-113, 92], [-129, 60], [-140, 32], [-141, 20], [-135, -3], [-122, -43], [-107, -75], [-100, -87], [-94, -93], [-77, -103], [-25, -124], [0, -130], [26, -133], [49, -130], [82, -120], [92, -114], [103, -103], [128, -69], [136, -55], [139, -42], [143, -22]],
   [[239, 0], [242, 28], [240, 38], [232, 50], [210, 67], [204, 69], [182, 66], [169, 68], [142, 79], [79, 99], [72, 103], [49, 119], [32, 127], [11, 130], [-14, 130], [-33, 129], [-65, 124], [-73, 122], [-112, 102], [-126, 97], [-141, 95], [-149, 96], [-169, 112], [-176, 114], [-186, 111], [-195, 105], [-221, 83], [-225.4, 77.6], [-226.8, 71], [-226, 37], [-230, 12], [-230, 4], [-227, -21], [-221, -37], [-219, -45], [-218, -55], [-219, -64], [-220, -70], [-219, -76], [-210, -92], [-193, -113], [-179, -124], [-171, -133], [-170, -139], [-170, -151], [-167, -158], [-119, -197], [-109, -202], [-99, -204], [-55, -210], [-13, -213], [13, -212], [35, -207], [65, -197], [91, -195], [101, -193], [134, -179], [146, -172], [153, -164], [157, -156], [160, -148], [162, -140], [162, -134], [160, -128], [147, -118], [144, -106], [146, -94], [158, -55], [166, -46], [173, -43], [187, -46], [201, -52], [207, -51], [212, -49], [220, -42], [231, -24], [236, -14]],
 ].map((way) => Object.freeze(way)));
-/** The four pads by the strip where the base's own ships stand: [x, z]. */
-export const PADS = Object.freeze([[-98, 306], [6, 306], [-98, 332], [6, 332]]);
+/** The four pads by the strip where the base's own ships stand, two on each: [x, z]; and half of how far apart those two are. */
+export const PADS = Object.freeze([[-98, 306], [6, 306], [-119.5, 306], [-15.5, 306]]);
+export const PAD_ASIDE = 5;
 /** What the town fills itself with between them, and from how many levels of building owned. */
 export const FILL = Object.freeze([[174, 0.72, 'houses', 0], [274.5, 0.7, 'greenhouse', 6], [123, 0.73, 'market', 3], [199.5, 0.72, 'garden', 4], [43.5, 0.86, 'houses', 0], [298.5, 0.78, 'houses', 7], [-9, 0.86, 'garden', 9], [224.5, 0.74, 'greenhouse', 11], [-35, 0.88, 'houses', 14], [249.5, 0.76, 'market', 17], [147.5, 0.88, 'houses', 20]]
   .map(([d, k, what, from]) => { const [x, z] = inYard(d, k); return Object.freeze({ x, z, yaw: Math.atan2(x, z), what, from }); }));
@@ -142,7 +167,7 @@ export const PLATES = Object.freeze({
   o1: [351, 48], o2: [316, -112], o3: [182, -274], o4: [-46, -290], o5: [-376, -122], o6: [-328, 110],
   s1: [-176, 314], s2: [-20, 342], s3: [84, 324], s4: [-248, 210],
   l1: [128, -102], l2: [227, -83], l3: [157, 24], l4: [222, 105], l5: [134, 180], l6: [57, 147], l7: [-88, 185], l8: [-166, 162], l9: [-161, 38],
-  fill0: [-192, 4], fill4: [193, 148], fill5: [75, -157], fill8: [173, -146], fill10: [-215, 105], crew: [32, 316], hands: [-18, 310],
+  fill0: [-192, 4], fill4: [193, 148], fill5: [75, -157], fill8: [173, -146], fill10: [-215, 105], crew: [34, 342], hands: [2, 338],
 });
 /** Half a plate: a hauler's, and a shuttle's by the houses and the crew. */
 const PLATE_HALF = Object.freeze({ large: 12.5, small: 8 });
@@ -184,6 +209,7 @@ const TAKEN = Object.freeze([...LANDINGS.map(({ x, z, r }) => [x, z, r + 14]), .
 /** Whether a thing `w` across the half may grow or lie at (x, z) on the plateau's top: nothing stands there, bought or yet to be, or drives by. */
 export function bare(x, z, w) {
   if (x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) return false;
+  if (z > STRIP.z && z < TAXI_SOUTH + 2 + w && APRONS.some(({ from, to }) => x > from - 2 - w && x < to + 2 + w)) return false;
   if (x * x + z * z < (TOWN_FOOT + 4 + w) ** 2) return false;
   for (const [p, q, r] of TAKEN) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
   return offWall(x, z) > 13 + w && !onWay(x, z, LANE + w);

@@ -2,6 +2,7 @@
 // buildShipMesh gives any ship, and its own motion, its racks' rounds, its far version and where its guns are seen.
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
+import { BOLTED } from '../gen/shipkit/kit.js';
 import { DRIVEN, breathAfter, createMoves, easeState, restState } from '../gen/shipkit/motion.js';
 import { woundsFrom } from '../gen/shipkit/spots.js';
 import { assembleKitShip, hurtHull, paintsOf, shipMaterial } from './kitship.js';
@@ -282,6 +283,8 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       docked = is;
       for (const v of Object.values(variants)) v.moves.hide('drone', !is);
     },
+    /** The plates bolted on it, how much of each is left (sim/boltarmour.js): one with none is not drawn, but its clamps. */
+    setPlates(left) { left.forEach((l, i) => this.stock(BOLTED + i, l > 0 ? 1 : 0)); },
     /** Its parts `names` are shot off it (sim/pieces.js, sim/lander.js), with all that rides on them. */
     lose(names) {
       for (const name of names) {
@@ -340,6 +343,8 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       }
       return best ? out.fromArray(best).multiplyScalar(scale) : out.copy(local); // none drawn, or a frigate, whose missiles leave the sim's racks
     },
+    /** Which triangles of its own hull's `geometry` are the plate's bolted on it whose number is `i` (gen/shipkit/boltplates.js; wreckage.js cuts it off alone). */
+    plate: (i) => (geometry, t) => geometry === variants[shown].built.geometry && geometry.attributes.round.getX(t * 3) === (BOLTED + i) * 16 + 1,
     /** Which triangles of its own hull's `geometry` are of the moving parts `names`, or ride on them (wreckage.js cuts them off alone); none of anything it carries. */
     piece: (names) => (geometry, t) => {
       const { parts, geometry: own } = variants[shown].built;

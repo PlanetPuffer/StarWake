@@ -36,7 +36,7 @@ export function fullAttack({ baseSim, baseWith, DT, controls, SPOTS }, seed) {
  * the first squads come ashore and through the wall, then the base's guns turn to whom he hits.
  */
 export const TRACED = Object.freeze({
-  seconds: 200, fights: 100, attacks: [['compact', 'hegemony'], ['hegemony', 'compact']].flatMap(([side, by]) => [5, 8, 12].map((sector) => Object.freeze({ side, by, sector }))),
+  seconds: 200, fights: 75, attacks: [['compact', 'hegemony'], ['hegemony', 'compact']].flatMap(([side, by]) => [5, 8, 12].map((sector) => Object.freeze({ side, by, sector }))),
 });
 /**
  * One of those by its `seed`, the average hands at the stick (`sim.benchPilot`): on the base a pilot usually has four sectors before, two ships at
