@@ -55,13 +55,15 @@ export function warship(k, h, bow, { least = 0.13 } = {}) {
   }
   k.engines.length = fires;
 }
+/** Whether a triangle of a gun standing along `up` is not worth its cost: a speck, or a small one turned down to the deck. */
+const unseen = (up) => (a, b, c) => { const n = cross(sub(b, a), sub(c, a)), area = Math.hypot(...n) / 2; return area < (n[0] * up[0] + n[1] * up[1] < -1.2 * area ? 1 : 0.01); };
 /** Its great guns, those of its deck that stand clear of the flesh, drawn a size larger than they were, so that they are known from where a pilot is. */
 export function greatGuns(k, h) {
   const { guns: mains, side: navy, big } = SHIPS[h.name], fires = k.engines.length, { there } = measures(h);
   for (const g of mains) {
     if (g.up[1] < 0 || g.at[2] > h.buried - 4) continue;
     const c = Math.cos(g.rest), n = Math.sin(g.rest), [ux, uy] = [g.up[0] / Math.hypot(...g.up), g.up[1] / Math.hypot(...g.up)], u = g.unit * big;
-    k.turned(([x, y, z]) => { const X = (x * c + z * n) * u, Z = (z * c - x * n) * u, Y = y * u; return there([g.at[0] + X * uy + Y * ux, g.at[1] + Y * uy - X * ux, g.at[2] + Z]); }, () => k.coarser(0.5, () => mainBattery(dead(k), navy, g.foot)));
+    k.without(unseen([ux, uy]), () => k.turned(([x, y, z]) => { const X = (x * c + z * n) * u, Z = (z * c - x * n) * u, Y = y * u; return there([g.at[0] + X * uy + Y * ux, g.at[1] + Y * uy - X * ux, g.at[2] + Z]); }, () => k.coarser(0.5, () => mainBattery(dead(k), navy, g.foot))));
   }
   k.engines.length = fires;
 }

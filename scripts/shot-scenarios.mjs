@@ -108,6 +108,60 @@ const invincible = [
   { call: `starwake.sim.invincible ? 'ok' : 'FAIL: not invincible'` },
 ];
 
+/** The Gate alone in a blue sky, lit as its design's pictures are (docs/mockups/starwake-boss/design.js), still in stage `stage`. */
+const LAST_BOSS = (stage) => `(() => {
+  const sw = starwake;
+  if (!sw.jumpToSector(6, { planet: false, twist: null, battle: null, boss: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: 6562 })) return 'FAIL: no sector'; // (SKIES.blue, tests/tools/gamepage.mjs)
+  const sim = sw.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor, star = sim.plan.star.pos, up = new V(0, 1, 0);
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  const all = sw.gfx.scene.children[0].children, i = all.findIndex((o) => o.isHemisphereLight);
+  for (const o of all.slice(i + 1, i + 4)) o.visible = false; // its rocks and hulks
+  const turn = new Q().setFromAxisAngle(up, 2.5 - Math.atan2(star[0], -star[2])), at = (p) => new V(...p).applyQuaternion(turn);
+  const boss = sim.spawnBoss(new V(), 'greatgate'), me = at([4000, 4000, 4000]), M = sw.gfx.camera.matrix.constructor;
+  sw.view.poseOf(sim.player).traverse((o) => o.layers.set(5)); // you, where the picture is taken from, not in it
+  /** It held facing \`yaw\` about, rolled \`spin\`, you far off, \`seconds\` on in \`steps\` steps a second. */
+  const hold = (yaw, spin, seconds, steps = 30) => {
+    for (let t = 0; t < seconds; t += 1 / steps) {
+      f.position.copy(me); f.velocity.set(0, 0, 0);
+      boss.arrival = 0; boss.flight.velocity.set(0, 0, 0); boss.flight.position.set(0, 0, 0);
+      boss.flight.quaternion.copy(turn).multiply(new Q().setFromAxisAngle(up, yaw)).multiply(new Q().setFromAxisAngle(new V(0, 0, 1), spin));
+      sw.advance(1 / steps);
+    }
+  };
+  boss.ai.fly.hold = { way: new V(0, 0, 1), face: new V(0, 0, 1), pace: 0, spin: 0 }; boss.ai.wheels = 0;
+  /** Seen from \`eye\` toward \`look\` of the stage. */
+  const see = (eye, look, fov, yaw, spin) => {
+    const cam = sw.gfx.camera;
+    me.copy(at(eye)); f.quaternion.setFromRotationMatrix(new M().lookAt(me, at(look), up)); me.addScaledVector(up, 40); sw.aim.reset(f.quaternion);
+    hold(yaw, spin, 0.03); // (what is drawn by how near you are)
+    cam.position.copy(at(eye)); cam.up.copy(up); cam.lookAt(at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    sw.view.redraw(); sw.view.redraw(); sw.gfx.render();
+  };
+  window.__lastBoss = { sim, boss, hold, see, stageOf: (p) => p.clone().applyQuaternion(turn.clone().invert()).toArray() };
+  hold(Math.PI, 0, 0.1);
+  sim.wearGate(${stage}, true);
+  hold(Math.PI, 1.9, 0.5);
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return 'stage ' + boss.ai.at;
+})()`;
+/** Its parts `names` ("role arc") shot off it, their gaps a third shut. */
+const LAST_BOSS_LOSES = (...names) => `for (const name of ${JSON.stringify(names)}) {
+    const [role, arc] = name.split(' '), p = boss.parts.find((x) => x.alive && x.role === role && x.mount.joint.endsWith(arc));
+    p.dmg.hull = 0.01;
+    for (const s of p.hull.solids) for (const way of [[0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0]]) { const w = p.flight.position.clone().set(...way), c = s.center.clone().applyQuaternion(p.flight.quaternion).add(p.flight.position); if (p.alive) { sim.projectiles.spawn({ pos: c.addScaledVector(w, 250), vel: w.clone().multiplyScalar(-900), damage: 1, owner: 'player', life: 0.4, radius: 0.6 }); hold(Math.PI, 1.9, 0.4); } }
+    if (p.alive) return 'FAIL: ' + name + ' still stands';
+  }
+  boss.ai.gaps.forEach((g) => { if (g.state === 'gap') g.shut = 0.33; })`;
+/** …turned `yaw` about and rolled `spin`, `then` done to it, seen from `eye` (its face is to +Z of the stage at half a turn), or, `of` a part ("role arc"), from so far off that. */
+const LAST_BOSS_FROM = (eye, { look = [0, 0, 0], fov = 44, yaw = Math.PI, spin = 1.9, then = '', on = 0.1, of = null } = {}) => `(() => {
+  const { sim, boss, hold, see, stageOf } = window.__lastBoss;
+  hold(${yaw}, ${spin}, 0.05); ${then}; hold(${yaw}, ${spin}, ${on});
+  const mid = ${JSON.stringify(of)} ? stageOf(boss.parts.find((p) => p.role + ' ' + p.mount.joint.slice(-1) === '${of}').flight.position) : [0, 0, 0], from = (p) => p.map((v, i) => v + mid[i]);
+  see(from(${JSON.stringify(eye)}), from(${JSON.stringify(look)}), ${fov}, ${yaw}, ${spin});
+  return 'ok';
+})()`;
+
 /** The fight over your base flown on `seconds`, you out of its way. */
 const PASS_OVER_BASE = (seconds) => `(() => {
   const { sim } = starwake, f = sim.player.flight;
@@ -5958,6 +6012,27 @@ export const SCENARIOS = {
       { call: BOSS_IN }, { settle: 3 },
       { call: ABREAST(420, [['carrier', -1.7]]) }, { shot: 'abreast' },
     ],
+  },
+  'last-boss': {
+    describe: 'the Gate, the last boss, as its design is drawn (--gpu): its five stages, whole, from the side, behind and close by, far off, its gaps closing, a change half way, its dead ring, and its great fires',
+    sheet: { columns: 5, kb: 900 },
+    steps: ({ side, sector }) => {
+      const far = [1.12, 1.24, 1.42, 1.85, 0.84], off = (k) => [380 * k, 400 * k, 1800 * k], see = (name, eye, options) => [{ call: LAST_BOSS_FROM(eye, options) }, { shot: name }];
+      const stage = (n) => ({ call: LAST_BOSS(n) }), fire = (kind, t) => ({ then: `boss.ai.fire.length = 0; sim.lightGate('${kind}', ${t})`, on: 0.03 });
+      return [
+        ...launchRun(side, sector),
+        stage(1), ...see('1-asleep', off(far[0])),
+        stage(2), ...see('2-awake', off(far[1])),
+        ...see('2-whole', [540, 480, 1580], { look: [-20, -10, 0], fov: 56 }), ...see('2-side', [1180, 510, 1030], { look: [40, 10, 0], fov: 57, spin: 0.7 }), ...see('2-behind', [480, 320, 1450], { fov: 52, yaw: 0, spin: 0.35 }),
+        ...see('2-near', [330, 200, 420], { look: [250, 200, 0], fov: 60 }), ...see('2-guns', [120, 140, 260], { of: 'gategun 0', fov: 60 }), ...see('2-guns-compact', [120, 80, 260], { of: 'gategun 2', fov: 60 }), ...see('2-in-the-door', [0, 0, 330], { look: [0, 0, 0], fov: 60 }), ...see('2-far', [1300, 1300, 6000], { fov: 22 }),
+...see('2-gaps', off(far[1]), { then: LAST_BOSS_LOSES('gatehorn 1', 'gatehorn 3', 'gatepetal 0', 'gategun 0'), on: 2 }), // new growth closing over what was shot off
+        ...see('2-gaps-near', [-250, 420, 520], { look: [-250, 330, 0], fov: 60, then: 'boss.ai.gaps.forEach((g) => { if (g.state === "gap") g.shut = 0.6; })' }),
+        stage(3), ...see('3-unfolded', off(far[2])),
+        ...see('wall', [190, 120, 900], { ...fire('wall', 2.35), fov: 70 }), ...see('slot', [0, 0, 1300], { ...fire('slot', 3.2), fov: 70 }), ...see('hollow', [20, 20, 1250], { ...fire('hollow', 2.6), fov: 70 }), ...see('filled', [380, 90, 900], { ...fire('filled', 3.4), look: [0, 40, 200], fov: 70 }),
+        stage(4), ...see('4-broken', off(far[3])),
+        stage(5), ...see('5-heart', off(far[4]), { spin: 0.2 }),
+      ];
+    },
   },
   devilfish: {
     describe: 'the Devilfish held still: from in front, a quarter, behind, above and below, near and far, its horns apart, its tail up over it, turning, its parts shot off, and wheeling over a pilot who sits',

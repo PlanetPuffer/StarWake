@@ -526,6 +526,7 @@ export const SCENES = {
   gate3: LASTBOSS(3, [200, 150, -950]),
   gate4: LASTBOSS(4, [250, 200, -950]),
   gate5: LASTBOSS(5, [120, 90, -560]),
+  gateoff: LASTBOSS(3, [420, 400, -2300]), // …as it comes on from across its sector…
   gatenear: LASTBOSS(2, [330, 60, -260], { look: [360, 200, 0] }), // …from close by its rim…
   gatewall: LASTBOSS(3, [190, 120, -900], { fire: 'wall', t: 2.35 }), // …and its great fires from a pilot's seat: the wall about to go over you, the slot, both barrels
   gateslot: LASTBOSS(2, [0, 0, -1300], { fire: 'slot', t: 3.2 }),
