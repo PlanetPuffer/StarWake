@@ -415,15 +415,26 @@ conversion"). Where this page and `docs/mockups/bloom-cruiser/README.md` differ,
 
 **The numbers settled:**
 
-- **Four raiders, not six, and a wave six tenths its size** (`IN_ALL` in `crescent.js`, `CRESCENT_WAVE` in `run.js`), with no elite lead and none of the
-  ships a boss-less last wave adds. With six and the whole wave, an incursion's step into a boss-less sector came to 1.28 to 1.32 where 1.23 is
-  allowed. Now it is 1.16 to 1.19, and that sector weighs what it did before the Crescent (attrition 1.82, 1.84 and 1.95 of the reference
-  against 1.80, 1.83 and 1.90). No band was moved. §8 names this order: raiders from six to four first.
-- **Hull 1,700, a winch 190.** Its hull and its winches take an average pilot the same time: 77 s and 75 s, with nothing else about.
-- **A haul 12 s, as designed**: an average pilot meets two to three raiders with nothing else about, and three to four in its own wave.
-- **From sector 3**, as the incursions themselves.
+- **Four raiders, not six, and a wave seven tenths its size** (`IN_ALL` in `crescent.js`, `CRESCENT_WAVE` in `run.js`), with no elite lead and none of the
+  ships a boss-less last wave adds. With six and the wave at its plain size, an incursion's step into a boss-less sector came to 1.28 to 1.32
+  where 1.23 is allowed. Now it is 1.16 at most, and that sector weighs what it did before the Crescent (attrition 1.78, 1.81 and 1.89 of the
+  reference against 1.80, 1.83 and 1.90). No band was moved.
+- **The wrecks it brings are light**, strafers and darts. With a gunboat first among them a weak pilot won 17 fights in 100 at sector 3, where 83
+  won the wave as it was.
+- **Hull 1,700, a winch 190.** By its winches or by its hull alone it takes an average pilot about the same time: 69 s and 77 s at sector 6, with nothing
+  else about; a good one 42 s and 48 s.
+- **A haul 12 s, as designed.** An average pilot meets two raiders with nothing else about, and three to four in its wave, which is
+  over the two or three aimed at: they leave the ship itself till last.
+- **From sector 3.**
+- **Pay:** each ship of the wave its full points, as it has none of the extra ones the last wave's lower share is for; the four winches 150 each,
+  whatever breaks it. A boss sector still pays more.
 
-**What the model assumes:** the pilot breaks it last, after the wave's ships, as the flown hands do. A pilot who goes for it first has the wave on them
-meanwhile, which weighs more than the model says.
+FLOWN
+
+**What the model assumes:** the pilot breaks it last, after the wave's ships, as the flown hands do. Reckoned the other way, with the whole field on a pilot who
+goes for it first, the step would be 1.45 to 1.49. The flown fights are why the kinder reckoning stands.
+
+**What it costs to run:** 6.3 ms a frame on High with a full field about it, 1.3 on Low (the fleet battle's two cruisers with their capitals, in the
+same run: 6.7 and 2.0; budget 12). In the step it adds 0.02 ms to a sector's 0.04, a tenth of the busiest boss's fight.
 
 **It comes in clear of every body**, a little round from the way it is called where one lies there; a raider in its gate holds its fire until it is clear.
