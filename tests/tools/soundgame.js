@@ -38,7 +38,7 @@ const WAYS = {
   glassNote: { thin: [1.4, false], thick: [1.8, true] }, glassShot: { thin: [false], thick: [true] }, boostTell: { tell: [1.5] }, lockingUp: { long: [5] }, orbsDrawn: { drawn: [1.5] }, beamLines: { steady: [0], wild: [9] }, furnaceRoar: { spit: [1.6] },
   furnaceSwells: { pulse: [1.6] }, frameBlows: { full: [true], empty: [false] },
   rayLights: { tell: [0.9, 3], torn: [0.9, -1] }, rayRolls: { tell: [1.2] }, rayOpens: { tell: [0.9] }, rayEye: { tell: [1.5, 0.8] }, rayCoils: { tell: [1.2] }, rayWings: { tell: [0.9] }, rayDives: { tell: [1.6, 1.6] }, rayBurns: { tell: [1] }, rayTightens: { tell: [2.2] }, rayWhets: { tell: [1] }, rayShears: { tell: [2.15] }, rayCalls: { tell: [2.6] },
-  jetsTell: { tell: [3.2] }, walkerLays: { tell: [2.6] }, walkerShutters: { tell: [1.1] }, walkerLifts: { tell: [1.3] }, walkerSwells: { tell: [1.3] }, walkerFinds: { tell: [1.3] }, walkerCrown: { tell: [1.5] }, walkerWinds: { tell: [1.7] }, walkerFalls: { fall: [2.8] },
+  jetsTell: { tell: [3.2] }, walkerLays: { tell: [2.6] }, wardenLamps: { tell: [0.5] }, walkerShutters: { tell: [1.1] }, walkerLifts: { tell: [1.3] }, walkerSwells: { tell: [1.3] }, walkerFinds: { tell: [1.3] }, walkerCrown: { tell: [1.5] }, walkerWinds: { tell: [1.7] }, walkerFalls: { fall: [2.8] },
   gustTell: { tell: [1.5] }, boltTell: { tell: [1.8] }, groundTell: { rock: [1.5], geyser: [2] }, sacTell: { tell: [1.6] }, groan: { tell: [1.1] },
   hail: { compact: ['compact'], hegemony: ['hegemony'] },
   pickup: { hull: ['hull'], credits: ['credits'] },
