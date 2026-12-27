@@ -177,7 +177,7 @@ test('nothing of it on Low: nothing made, no height read, the ground told to do 
   assert.equal(shader.uniforms.uLifeOn.value, 0);
   for (let t = 2; t < 9; t += 1 / 60) { const from = reads; life.update(t, ship, 'high'); assert.ok(reads - from < 160, `${reads - from} heights in a frame`); }
   assert.equal(shader.uniforms.uLifeOn.value, 1);
-  assert.ok(root.children.some((o) => o.visible) && root.children.length <= 4, 'the herds and their shadows, a flock, the trails, dust');
+  assert.ok(root.children.some((o) => o.visible) && root.children.length <= 7, 'the falls, a village, the herds and their shadows, a flock, the trails, snow off the peaks, dust');
   const was = reads;
   life.update(9.1, ship, 'low');
   assert.ok(root.children.every((o) => !o.visible) && reads === was);

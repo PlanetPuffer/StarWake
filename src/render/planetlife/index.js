@@ -1,27 +1,39 @@
 // A planet's life: what moves on it that is no part of the fight. Drawing only: nothing here is met, hit, warned of or on the radar, and the sim
 // never reads it. On Low there is none of it, and none of it is made until High is asked for. One call from surface.js to make it, one a frame.
 //
-// A part is `{ object, update(dt, ship, steps), dispose() }`, made by a function of what `PARTS` is given: a new one goes on that list and touches no other.
+// A part is `{ object, update(dt, ship, budget), dispose() }`, made by a function of what `PARTS` is given: a new one goes on that list and touches no other. What
+// takes up ground tells it by `takes(homes)`, and stands on the list before all that must keep off it (`takenNear`). `budget.left`: the heights of the land still to be read this frame.
 import * as THREE from 'three';
 import { PROP_CHUNK } from '../../gen/props.js';
 import { RELIEF } from '../relief.js';
+import { createDevils } from './devils.js';
+import { createFalls } from './falls.js';
 import { groundLife } from './groundlife.js';
 import { createFlocks } from './flocks.js';
+import { createGeysers } from './geysers.js';
 import { createHerds, HERDS } from './herds.js';
 import { REST } from './land.js';
+import { createLandFolk } from './landfolk.js';
 import { createPalms } from './palms.js';
 import { createPuffs } from './puffs.js';
+import { createSandBeast } from './sandbeast.js';
 import { createSeaFolk } from './seafolk.js';
 import { createShore } from './shore.js';
-import { createTrails } from './sky.js';
+import { createAurora, createTrails } from './sky.js';
+import { createSpindrift } from './spindrift.js';
 import { createWhales } from './whales.js';
 
 const STEPS = 130;      // heights of the land read a frame at most, for all of it: about 0.15 ms
 const FILL = 0.25;      // the sky's share in the shade where the ground has none of its own (a city's)
+const EXTENT = 260;      // the farthest that what takes up ground goes from its home (a fall's stream), for looking whose is near
 const STONE = 1.2;       // a stone or a spike bigger than this is gone round…
 const STONES_NEAR = 45; // …by a herd it lies this near
 const LOW = 300, HIGH = 1200; // what stands on the land is looked for from this far under it to this far over
-const PARTS = [createHerds, createFlocks, createTrails], SEA = [createShore, createSeaFolk, createPalms, createWhales]; // (what only the ocean has: a river on another planet is water too)
+const PARTS = [createHerds, createFlocks, createTrails];
+const OWN = { // what one planet alone has: before all the others' where it takes up ground, or after
+  rocky: [[createFalls, createLandFolk], [createSpindrift]], ice: [[createLandFolk, createGeysers], [createAurora]], desert: [[createLandFolk], [createDevils, createSandBeast]],
+  ocean: [[], [createShore, createSeaFolk, createPalms, createWhales]], // (a river on another planet is water too, and has none of it)
+};
 
 /**
  * The life of `sim`'s planet under `root`. `ground`: the materials its ground, what grows on it and its buildings wear, before their first use;
@@ -69,12 +81,21 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props
   const spoutNear = (x, z, far) => (sim.hazards?.spouts ?? []).some((s) => Math.hypot(s.x - x, s.z - z) < far);
   /** Whether a foe flies within `far` of `p`. */
   const foesFly = (p, far) => sim.enemies.some((e) => e.alive && !e.grounded && !e.hidden && Math.hypot(e.flight.position.x - p.x, e.flight.position.z - p.z) < far);
+  const taken = []; // the homes of all that takes up ground
+  /** The places taken up within `far` of (x, z) by the first `kinds` of those: { x, z, r, to } each. A generator: it finds what is not yet known there. */
+  function* takenNear(kinds, x, z, far) {
+    const out = [];
+    for (const homes of taken.slice(0, kinds)) for (const home of yield* homes.around(x, z, far + EXTENT)) for (const b of home.bars) if (Math.hypot(b.x - x, b.z - z) < far + b.r) out.push(b);
+    return out;
+  }
   let parts = null, puffs = null, last = null;
+  const budget = { left: 0 };
   function make() {
     const herds = HERDS[biome], dusty = herds?.dust !== undefined;
     puffs = dusty ? createPuffs(shared, herds.herds, { colour: herds.dust }) : null;
-    const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, fought, barsNear, topsNear, thingsNear, looseStones, foesFly, spoutNear, water, settled: [] }; // (`settled`: where people of the sea live and sail, { x, z, r } each)
-    parts = [...PARTS, ...(biome === 'ocean' ? SEA : [])].map((part) => part(given)).filter(Boolean);
+    const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, fought, barsNear, topsNear, thingsNear, looseStones, foesFly, spoutNear, water, settled: [] }; // (`settled`: where people live and sail and herds graze, { x, z, r } each, of the homes known so far)
+    const [before, after] = OWN[biome] ?? [[], []];
+    parts = [...before, ...PARTS, ...after].map((part) => { const kinds = taken.length; return part({ ...given, takes: (homes) => taken.push(homes), takenNear: (x, z, far) => takenNear(kinds, x, z, far) }); }).filter(Boolean);
     root.add(...parts.map((p) => p.object), ...(puffs ? [puffs.mesh] : []));
   }
   const life = {
@@ -89,12 +110,14 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props
       if (!on) return;
       shared.uLifeTime.value = time;
       const ship = { x: p.x, y: p.y, z: p.z, vx: v.x, vz: v.z };
-      for (const part of parts) part.update(dt, ship, Math.ceil(STEPS / 2));
+      budget.left = STEPS;
+      for (const part of parts) part.update(dt, ship, budget);
       puffs?.show();
       if (first) for (const { object } of [...parts, ...(puffs ? [{ object: puffs.mesh }] : [])]) object.traverse((o) => { o.visible = true; }); // the view's warm-up (warmup.js) draws only what shows
     },
     dispose() {
       if (!parts) return;
+      budget.left = STEPS;
       for (const part of parts) part.dispose();
       puffs?.dispose();
       root.remove(...parts.map((p) => p.object), ...(puffs ? [puffs.mesh] : []));
