@@ -263,3 +263,5 @@ whole. Each tool's own header says more.
   sha>`: what a fleet battle's step (or a squadron sector's with your capital, at its boss) goes on (its dearest functions, what allocates, how much there is of each thing), or
   the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper (see that file).
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
+- `scripts/restack.sh <worktree> <squash commit>`: for a branch stacked on a PR since squashed into main, merges main
+  in without the false clashes (see that file).
