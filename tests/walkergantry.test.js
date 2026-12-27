@@ -155,6 +155,25 @@ test('its rockets only ever leave forward: one who has got out from before it is
   assert.ok(left >= 10 && spared > 0, `${left} left, ${spared} times spared`);
 });
 
+test('nor do they leave backward after one who crosses it close and fast', () => {
+  let left = 0;
+  for (const [round, up, vx, vz] of [[1.1, 100, 0, 110], [-1.1, 100, 0, 110], [0.1, 60, 0, 160], [0.3, 100, 0, 60]]) {
+    const sim = gantry(), w = sim.walker, { yaw } = w.gait;
+    sim.invincible = true;
+    w.takes(w.core, 'player');
+    const at = by(sim, 160, round, up), v = new Vector3(vx, 0, vz).applyAxisAngle(UP, yaw);
+    for (let t = 0; t < 25; t += DT) {
+      sim.player.flight.position.copy(at);
+      sim.player.flight.velocity.copy(v);
+      for (const e of told(hold(sim, DT), 'fired')) if (e.gun === 'rockets') {
+        left++;
+        assert.ok(e.way.x * -Math.sin(w.gait.yaw) + e.way.z * -Math.cos(w.gait.yaw) > 0, `from ${round} round`);
+      }
+    }
+  }
+  assert.ok(left >= 10, `${left} left`);
+});
+
 test('its beam gun shot out, at any place on its rail, breaks both knees of one end, and fires no more over the horizon', () => {
   for (const run of [0, 0.01, -0.3, 1, -1]) assert.equal(new Set(legsBeside(WALKERS.gantry, 0, run).map((leg) => Math.sign(WALKERS.gantry.legs.hips[leg][0]))).size, 1, `at ${run}`);
   const sim = gantry(), w = sim.walker;

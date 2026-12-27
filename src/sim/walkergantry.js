@@ -23,7 +23,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  *   (radians) in `lasts`, laid for a mark that rises or dips no faster than `climbs` a second, and following it no faster: a real climb or dive, begun before or after the line stops, takes you out of it. For each knee gone, up to `more`, it comes back the other way, `again` after it last began, that line stopping for the last `stops`.
  * - `curtain`: for whoever is `near` its belly and under it: fire from all of the belly to the ground, `wide` each way across, for `lasts`.
  * - `missiles`: every walker's, light while its beam is there to reach you; that shot out, each hits as hard as `alone`.
- * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow, and never with its sweep under way: the one waits for the other. Whoever is out from before it as they should leave is not fired at.
+ * - `rockets`: a rocket from each of its tubes, one every `every`, straight, `apart` (degrees) from each other about where its mark will be; only `ahead` (radians) of its brow, and never with its sweep under way: the one waits for the other. Whoever is out from before it as they should leave, or will be by the time they come, is not fired at.
  */
 export const GANTRY = {
   sweep: { to: 1500, rest: 2.8, warn: 2.5, hold: 1.9, arc: 1.3, lasts: 1.3, half: 4, climbs: 16, damage: 118, more: 2, again: 2.1, stops: 1.8 },
@@ -40,7 +40,7 @@ export const GANTRY = {
 export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, done, soon, round, steep, off, bears, from: _from, way: _way, to: _to }) {
   const { plan, gait } = w, gun = plan.guns.findIndex((g) => g.kind === 'beam'), beam = plan.guns[gun], dial = w.aim[gun];
   const _p = [0, 0, 0], _d = [0, 0, 0], _aim = { yaw: 0, pitch: 0, run: 0 }, pivot = new Vector3(), up = new Vector3(), across = new Vector3();
-  const rack = { left: 0, next: 0, who: null };
+  const rack = { left: 0, next: 0, who: null, way: new Vector3() };
   let side = 1;
   attacks.sweep = attacks.curtain = null;
   attacks.rockets = 0;
@@ -194,15 +194,24 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     done('curtain', C.lasts);
   }
 
+  /** The rocket of tube `i`, put into `_from`, aimed where `who` will be, as long as that is before it: whether it is. */
+  function leads(who, i) {
+    onBody(gait, plan.rockets[i], _p);
+    _from.set(_p[0], _p[1], _p[2]);
+    if (!who.alive) return false;
+    _way.copy(soon(who, _from.distanceTo(who.flight.position) / table.rockets.speed)).sub(_from).normalize();
+    const before = Math.abs(wrap(Math.atan2(-_way.x, -_way.z) - gait.yaw)) <= table.rockets.ahead;
+    if (before) rack.way.copy(_way);
+    return before;
+  }
+
   function rockets(dt) {
     const R = table.rockets, n = plan.rockets.length;
     if (rack.left > 0) {
       for (rack.next -= dt; rack.next <= 0 && rack.left > 0; rack.next += R.every) {
         const i = n - rack.left--;
-        onBody(gait, plan.rockets[i], _p);
-        _from.set(_p[0], _p[1], _p[2]);
-        if (rack.who.alive) rack.at.copy(soon(rack.who, _from.distanceTo(rack.who.flight.position) / R.speed));
-        _way.copy(rack.at).sub(_from).normalize();
+        leads(rack.who, i); // (or, out of reach of that now, the way the last one went)
+        _way.copy(rack.way);
         across.set(-_way.z, 0, _way.x).normalize();
         up.crossVectors(across, _way);
         _way.addScaledVector(across, Math.tan(((i % 5) - 2) * R.apart * DEG)).addScaledVector(up, Math.tan((i < 5 ? 0.5 : -0.5) * R.apart * DEG)).normalize();
@@ -217,8 +226,8 @@ export function gantrysOwn({ w, io, attacks, table, lit, MAY, begins, meant, don
     lit.rockets += dt;
     attacks.rockets = 0;
     if (lit.rockets < R.warn) return;
-    if (!who || !MAY.rockets(who.flight)) return done('rockets');
-    Object.assign(rack, { who, left: n, next: 0, at: new Vector3() });
+    if (!who || !MAY.rockets(who.flight) || !leads(who, 0)) return done('rockets');
+    Object.assign(rack, { who, left: n, next: 0 });
     done('rockets', off(who.flight) / R.speed);
   }
 
