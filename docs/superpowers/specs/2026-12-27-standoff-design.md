@@ -176,4 +176,26 @@ CHAPTERS_OUT); Tab + O reaches the sector after the living hull. Its numbers wer
 - **On the radio**, the chapter done: three lines a squadmate may say as a sector is cleared and one a rival may meet you with, in
   place of others. Nothing is added to ordinary sectors.
 
-FIGURES
+**Won of 20, an average pilot / a weak one**, on fights not used to set the numbers (`standofffight`, 80 each alone, 40 with three
+mates of the Compact, so a figure may be off by 1 alone and 2 with mates):
+
+| Ship | alone, 7 | alone, 12 | three mates, 7 | three mates, 12 |
+|---|---|---|---|---|
+| Wayfarer | 18 / 7 | 17 / 9 | 16 / 12 | 14 / 10 |
+| Interceptor | 18 / 9 | 18 / 10 | 18 / 12 | 20 / 12 |
+| Gunship | 17 / 8 | 16 / 6 | 18 / 8 | 16 / 8 |
+| Tendership | 18 / 6 | 17 / 6 | 16 / 9 | 16 / 8 |
+| Nightjar | 18 / 10 | 17 / 10 | 16 / 8 | 16 / 14 |
+| Mattock | 17 / 5 | 16 / 6 | 12 / 6 | 14 / 7 |
+| Switchblade | 18 / 3 | 16 / 6 | 16 / 10 | 17 / 8 |
+| Shepherd | 18 / 17 | 19 / 16 | 18 / 14 | 18 / 13 |
+| Ironclad | 18 / 8 | 18 / 8 | 14 / 12 | 14 / 9 |
+| Grafter | 18 / 10 | 18 / 10 | 14 / 10 | 14 / 12 |
+| **All** | **17.7 / 8.3** | **17.2 / 8.7** | **15.8 / 10.0** | **15.9 / 10.1** |
+
+A good pilot won 28 of 30 at sector 7 and 27 of 30 at 12 (Wayfarer). One who does nothing or flies off lost all 240, alone and with
+three mates. By main gun (Wayfarer, sector 7, 40 each): pulse 19 / 6, scatter 15 / 4, rail 20 / 8, needlegun 19 / 18, arccaster 14 / 3, ricochet 19 / 9, beamcarbine 18 / 12, massdriver 18 / 10, acidsprayer 18 / 14.
+
+**Where it misses what was asked** (average 14 to 17, weak 7 to 10): alone, an average pilot wins a little over 17; a weak one wins 3 to 6 in
+the Mattock, Switchblade and Tendership, 6 in the Gunship at sector 12, and 16 or 17 in the Shepherd, whose pack does the work.
+Easier for the first three is easier still for average pilots. Hardly anyone is shot down now (3 of 3,200 alone).
