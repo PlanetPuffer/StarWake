@@ -63,7 +63,7 @@ import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
 import { menaces } from '../sim/prismfight.js';
 import { isGuarded } from '../sim/stages.js';
-import { goneDark, onYourTail, scannedAt } from '../sim/ghostfight.js';
+import { goneDark, justJumped, onYourTail, scannedAt } from '../sim/ghostfight.js';
 import { soundFor } from '../sim/organfront.js';
 import { inBubble } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
@@ -1995,7 +1995,7 @@ export function createHud(root) {
           arrow.classList.toggle('arrow-danger', dangerous(e));
           arrow.classList.toggle('arrow-warned', e === warned);
           arrow.classList.toggle('arrow-boss', e === sim.boss);
-          arrow.classList.toggle('arrow-tail', onYourTail(e));
+          arrow.classList.toggle('arrow-tail', onYourTail(e) || justJumped(e, sim.time));
           arrow.classList.toggle('arrow-hidden', scan === 'hidden');
         } else {
           arrow.style.display = 'none';

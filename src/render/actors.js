@@ -863,7 +863,11 @@ export function* buildActors(sim, root) {
       case 'jawsSlam': effects.debris(ev.pos, 10); ordnance.shockwave(ev.pos, 24); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       case 'arcBurst': ordnance.shockwave(ev.pos, ev.radius); effects.sparks(ev.pos, true, 'strong'); break; // your side ability's ring
-      case 'blink': effects.warpFlash(ev.from); effects.warpFlash(ev.to); break; // a phase blink leaves and lands
+      case 'blink': // a phase blink leaves and lands, and is nowhere between
+        effects.warpFlash(ev.from);
+        effects.warpFlash(ev.to);
+        ships.get(ev.id)?.prevPos.copy(ev.to);
+        break;
       case 'strikeMark': ordnance.ripple(ev.pos, ev.radius); break; // where a mortar strike will fall
       case 'clamp': case 'tractor': effects.sparks(ev.pos, true); break; // your clamp, or a Tether's tractor, takes hold
       case 'tractorBreak': effects.sparks(ev.pos, false); break;
