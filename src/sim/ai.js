@@ -124,7 +124,7 @@ export const ROLE_STATS = {
   // Met only over a planet, in a pair (see grazer.js): a strafer's speed and burst, quicker on its controls, to follow the
   // ground, and thin: no shield, and a clean burst from above ends it.
   grazer: {
-    class: 'light', hull: 34, shield: 0, fireInterval: 0.12,
+    class: 'light', hull: 30, shield: 0, fireInterval: 0.12,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 95, minSpeed: 20, pitchRate: 2.6, yawRate: 2.2, rollRate: 3.4, alignRate: 4 },
   },
   rammer: {
