@@ -49,7 +49,7 @@ export const WALKER_SOUNDS = Object.freeze({
   walkerFinds: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold: 0.3, play(k, t, out, seconds) {
     for (let i = 0; i < 7; i++) k.tone('square', 880 + 70 * i, 880 + 70 * i, t + seconds * (1 - (1 - i / 7) ** 1.7), 0.035, 0.032, out); } },
   /** The Keep's flak: two fat barrels, short and hollow. */
-  walkerFlak: { bus: 'guns', takes: 0, dur: 0.6, gap: 0.05, play(k, t, out) {
+  walkerFlak: { bus: 'guns', takes: 0, dur: 0.52, gap: 0.05, play(k, t, out) {
     for (const at of [0, 0.07]) k.tone('thump', 150, 48, t + at, 0.26, 0.3, out, { slide: 0.12 });
     k.burst(t, 0.5, 0.2, 'bandpass', 1300, 320, out, { q: 0.8 }); } },
   /** The plates of its crown parting, one after another, and what is under them lit. */
@@ -70,7 +70,7 @@ export const WALKER_SOUNDS = Object.freeze({
     k.tone('thump', 240, 96, t, 0.12, 0.17, out, { slide: 0.05 });
     k.burst(t, 0.1, 0.11, 'bandpass', 2300, 900, out, { q: 0.9 }); } },
   /** One of its guns shot out: its rounds going up on the pier under it. */
-  walkerGunOut: { bus: 'blasts', takes: 0, dur: 1.1, play(k, t, out) {
+  walkerGunOut: { bus: 'blasts', takes: 0, dur: 0.92, play(k, t, out) {
     k.tone('thump', 120, 40, t, 0.4, 0.34, out, { slide: 0.16 });
     k.burst(t, 0.9, 0.26, 'bandpass', 1500, 260, out, { q: 0.7 });
     for (let i = 0; i < 4; i++) k.burst(t + 0.12 + 0.09 * i, 0.06, 0.13, 'bandpass', 2600 - 300 * i, 1200, out, { q: 1.4 });

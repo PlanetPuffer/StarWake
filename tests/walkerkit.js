@@ -126,7 +126,7 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
     if (w.mode === 'fight') woke ??= sim.time;
     // What begins now they notice, or not: the shell as its line stops.
     for (const name of Object.keys(lit)) if (name !== 'guns' && name !== 'shell' && lit[name] < 0 && w.attacks.lit[name] >= 0 && !w.core.ai.marks?.[name]?.on && rng.chance(notice)) warned.push({ name, at: sim.time + answered(name) + late });
-    if (!stopped && w.attacks.lines[0]?.stopped && !w.core.ai.marks?.shell?.on && rng.chance(notice)) warned.push({ name: 'shell', at: sim.time + Math.min(late, w.attacks.table.shell.hold) * 0.6 });
+    if (w.attacks.table.shell && !stopped && w.attacks.lines[0]?.stopped && !w.core.ai.marks?.shell?.on && rng.chance(notice)) warned.push({ name: 'shell', at: sim.time + Math.min(late, w.attacks.table.shell.hold) * 0.6 });
     const events = sim.drainEvents();
     see?.(sim, events);
     for (const e of events) if (e.type === 'playerHit') by.hits = (by.hits ?? 0) + 1;

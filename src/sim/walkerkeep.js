@@ -8,6 +8,7 @@ import { hypot3 } from './hypot.js';
 
 const SWINGS = 3;       // its flak is laid this fast (radians a second)
 const LOW = -0.4;       // it goes for nobody seen further under it than this (radians)
+const MINDS = 2.5;      // so long with fewer than two of its guns on you, and it begins to turn
 const LOOK = 0.05;      // it feels round for its good guns in steps of this
 const OUT = 0.75;       // its missiles leave its crown leaning out this much
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -20,9 +21,9 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
  *   swings, `sweep` round in `lasts`, one way or the other, so that the five between them go right round: get over or under it, or be where a gun is gone.
  */
 export const KEEP = {
-  guns: { to: 650, rest: 2.6, warn: 0.5, shots: 5, every: 0.14, speed: 240, spread: 1, damage: 6 },
-  flak: { to: 950, rest: 3.6, warn: 0.9, speed: 620, size: 1.7, blast: 26, damage: 13, twice: 2 },
-  salvo: { to: 1500, rest: 9, warn: 1.5, damage: 15, count: 3, most: 5, every: 0.14, within: 4.5 },
+  guns: { to: 650, rest: 2.6, warn: 0.5, shots: 5, every: 0.14, speed: 240, spread: 1, damage: 8, reads: true },
+  flak: { to: 950, rest: 4.2, warn: 0.9, speed: 620, size: 1.7, blast: 26, damage: 12, twice: 2 },
+  salvo: { to: 1500, rest: 9, warn: 1.5, damage: 11, count: 3, most: 5, every: 0.14, within: 4.5 },
   wheel: { to: 520, rest: 13, warn: 1.7, hold: 0.5, sweep: 1.32, lasts: 3, every: 0.1, speed: 230, size: 1.3, spread: 0.6, damage: 10 },
 };
 
@@ -31,12 +32,14 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
   const { plan, gait } = w, gun = plan.guns.findIndex((g) => g.kind === 'flak'), marks = [new Vector3(), new Vector3()], up = [0, 0, 0], high = new Vector3();
   const beams = turrets.map(() => ({ from: new Vector3(), to: new Vector3(), t: 0, stopped: false }));
   const rack = { left: 0, next: 0, who: null, sent: 0 };
-  let bursts = 0, tubes = 0, due = 0, side = 1, pitch = 0;
+  let bursts = 0, tubes = 0, due = 0, side = 1, pitch = 0, quiet = 0;
   attacks.salvo = 0;
   attacks.wheel = null;
   MAY.flak = (f) => off(f) <= table.flak.to && steep(f) >= LOW;
   MAY.salvo = (f) => off(f) <= table.salvo.to;
   MAY.wheel = (f) => off(f) <= table.wheel.to;
+  /** Whether fewer of its guns bear on `f` than could. */
+  const short = (f) => bears(round(f)) < Math.min(2, standing());
   const standing = () => { let n = 0; for (const i of turrets) if (w.guns[i].alive) n++; return n; };
 
   function flak(dt) {
@@ -154,13 +157,15 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
       wheel(dt);
     },
     follow(dt) {
-      if (attacks.prey && lit.flak < 0) lay(gun, high.copy(attacks.prey.flight.position), SWINGS / 3, dt);
+      const { prey } = attacks;
+      quiet = prey && short(prey.flight) ? quiet + dt : 0;
+      if (prey && lit.flak < 0) lay(gun, high.copy(prey.flight.position), SWINGS / 3, dt);
     },
     mark: () => null,
-    /** Nothing to turn for while two of its guns bear on `f`, or as many as it has: else the shorter way round to where they do. */
+    /** Nothing to turn for while `f` is under its guns, and a while after: then the shorter way round to where two of them bear, or as many as it has. */
     off(f) {
+      if (quiet < MINDS) return 0;
       const at = round(f), most = Math.min(2, standing());
-      if (bears(at) >= most) return 0;
       for (let d = LOOK; d <= Math.PI; d += LOOK) for (const s of [1, -1]) if (bears(at - s * d) >= most) return s * d;
       return 0;
     },

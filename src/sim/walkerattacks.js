@@ -24,7 +24,7 @@ const SHARED = {
 };
 /**
  * Each walker's attacks by name. Seconds of `rest` and of `warn`, damage before its scale (walkerfight.js walkerHits), and how far off each is begun (`from`, `to`):
- * - `guns`: two of its turrets that bear on its mark, `shots` each, `every` so long. - `stamp`: a ring of dust `reach` round, below `low`.
+ * - `guns`: two of its turrets that bear on its mark, `shots` each, `every` so long; with `reads` they are led round the turn it is in, not straight on. - `stamp`: a ring of dust `reach` round, below `low`.
  * - `missiles`: a pair at whoever is higher over it than its great gun lifts, as far off as that reaches: no place a gun of yours reaches
  *   it from is out of reach of all of it. They fly as every enemy's do, or as fast as brings them there `within` so long;
  *   `beyond` that far, where its turrets hardly reach, `more` pairs together, and begun a little under the gun's lift (UNDER).
@@ -152,7 +152,8 @@ export function createAttacks(w, io) {
     for (const i of burst.pair) {
       if (kept) {
         mouth(i, 0);
-        if (!leadTarget(_from, flight.position, flight.velocity, G.speed, _to)) _to.copy(flight.position);
+        if (G.reads) soon(burst.who, _from.distanceTo(flight.position) / G.speed); // round the turn you are in
+        else if (!leadTarget(_from, flight.position, flight.velocity, G.speed, _to)) _to.copy(flight.position);
         lay(i, _to, SWINGS, dt);
       }
     }

@@ -51,7 +51,7 @@ export const WALKERS = deepFreeze({
   },
   keep: {
     id: 'keep', name: 'Keep', side: 'rogue',
-    turns: [10, 6], far: 'flak', stand: 64, low: 31, wreck: 17, belly: 20, girth: 36, slope: 18, rides: 8, fall: { pitch: 0.12, roll: 0.6 },
+    turns: [7, 5], far: 'flak', stand: 64, low: 31, wreck: 17, belly: 20, girth: 36, slope: 18, rides: 8, fall: { pitch: 0.12, roll: 0.6 },
     legs: { hips: ringOf(5, 33, 0, 0.3), feet: ringOf(5, 76, 0, 0.3).map(([x, , z]) => [x, z]), thigh: 68, shin: 88, strut: 6, sole: 10.5, reach: 24, bulk: 1.55, knee: 14, tight: 2.35 },
     gait: { stride: 36, swing: 0.2, order: [0, 0.4, 0.8, 0.2, 0.6], lift: 13, rise: 22 },
     guns: [
