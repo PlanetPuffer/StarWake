@@ -66,7 +66,7 @@ function citadel(k) {
   bow(b, 8, 6, -L + 0.4); b.plate(h, [-L * 0.74, -L * 0.68], [-2.96, 2.96], { rise: 0.6, paint: 'accent' });
   for (const [x, z, r] of [[13, 24, 6.2], [12.8, -15.6, 4.4]]) fan(b, x, z, r, D * 0.98, 2.1);
   great(b, -19, D, 0.95, 'flak', 0); step(b, { W: 15.4, L: 15.4, z0: 5, y: D, h: 5, panels: [[-0.3, 9], [0.42, 9]], bow: 0.8 }); step(b, { W: 11.4, L: 11, z0: 6, y: D + 5, h: 4, glass: 1.5, panels: [[0.1, 8]], bow: 0.7 }); step(b, { W: 8, L: 7, z0: 7, y: D + 9, h: 2.8, glass: 1.1, bow: 0.8 }); blade(b, 4.4, D + 11.2, 9, 2.4, 5.6);
-  k.turned(([x, y, z]) => [-x, y, 54 - z], () => great(bench(k), 25, D, 0.7, 'flak-aft', 1)); quick(b, 9.4, D + 4.6, -6, 1.0); b.box([1.2, 1.6, 8], [17.2, D - 1.2, 4.4], { paint: 'soot', cut: 0.2, both: true }); b.move([17.4, D - 0.5, 4.4], posed(() => {}), () => flares(b, [17.4, D - 0.5, 4.4], 1.35), { far: true, name: 'flares' }); sternSlot(b, W * 1.1, 6, L + 0.1, 2.6);
+  k.turned(([x, y, z]) => [-x, y, 54 - z], () => great(bench(k), 25, D + 1.1, 0.7, 'flak-aft', 1)); quick(b, 9.4, D + 4.6, -6, 1.0); b.box([1.2, 1.6, 8], [17.2, D - 1.2, 4.4], { paint: 'soot', cut: 0.2, both: true }); b.move([17.4, D - 0.5, 4.4], posed(() => {}), () => flares(b, [17.4, D - 0.5, 4.4], 1.35), { far: true, name: 'flares' }); sternSlot(b, W * 1.1, 6, L + 0.1, 2.6);
 }
 /** What can be shot off it and how much each takes (section 7c); its left ones are `-left`. */
 export const PARTS = Object.freeze({ flares: 120, quick: 90, flak: 100, 'flak-aft': 100 });

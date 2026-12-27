@@ -148,4 +148,4 @@ export const LIFTERS = {
 };
 const ship = (...parts) => (k) => k.measured(UNIT, 0, () => { const b = bench(k); for (const p of parts) p(b); });
 export const MODELS = [['hegemony', ship(spine, head, lifts4, claws, works)], ['compact', ship(twins, fans, roof, yoke)]]
-  .map(([side, draw]) => ({ name: `lifter ${side}`, draw, unit: UNIT, origin: true, palette: DROPSHIP_PAINTS[side], travel: { act: [0, 1], spin: [0, 1] }, ...(side === 'compact' && { allow: [{ kind: 'loose', part: 'moving part 10', why: 'its yoke, let down on cables which the scene draws' }] }) }));
+  .map(([side, draw]) => ({ name: `lifter ${side}`, draw, unit: UNIT, origin: true, palette: DROPSHIP_PAINTS[side], travel: { act: [0, 1], spin: [0, 1] } }));
