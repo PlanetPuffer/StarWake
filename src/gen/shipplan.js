@@ -13,7 +13,7 @@ import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
 import { DROPSHIPS } from './shipkit/dropships.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
-import { GROUND } from './shipkit/ground.js';
+import { AIRFIELD_REACH, GROUND } from './shipkit/ground.js';
 import { ATTACKERS } from './shipkit/vehicles.js';
 import { SMOKE_PITCH } from './shipkit/smokegun.js';
 import { GUN as STARWAKE_GUN } from './shipkit/starwake.js';
@@ -77,6 +77,7 @@ export const ROLE_RADIUS = {
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
+  airfield: [AIRFIELD_REACH, AIRFIELD_REACH], // as big as it is drawn (shipkit/airfield.js)
   root: [8, 9], // the Hive-ark's (see hiveparts.js)
   spitter: [7, 8.5], eggsac: [13, 16], // an alien world's flak gun and hive, the size of what they stand for
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
@@ -1161,6 +1162,17 @@ function defence(id, design, mount = null) {
   return built;
 }
 
+export const DESIGNS_OF_AIRFIELD = ['hegemony', 'compact', 'rogue'];
+/** An airfield as `side` builds one (rogues', where it is nobody's). */
+const airfieldDesign = (side, falls = false) => () => {
+  const id = `${side} airfield${falls ? ' falls' : ''}`, { foot, reach } = GROUND[id];
+  const parts = AIRFIELD_BULK.map(([size, [x, y, z], material, kind = 'mass']) => part(kind, 'box', size, [x, y - foot, z], { material }));
+  return { design: id, parts, engines: [], guns: [], foot, reach };
+};
+const AIRFIELD_BULK = [[[13, 1, 27], [2, 0.5, -1], 'dark'], [[5, 3, 20], [-2, 2.5, 0], 'body'], [[0.3, 0.3, 0.3], [2, 4, 0], 'glow', 'eye']];
+/** An airfield's plan as `side` builds it; `falls`: as it goes and what is left of it. */
+export const planAirfieldFor = (side, falls = false) => finishPlan(null, 'airfield', airfieldDesign(DESIGNS_OF_AIRFIELD.includes(side) ? side : 'rogue', falls)(), AIRFIELD_REACH);
+
 /** The shield generator: coils and a lit core in armoured claws, on pylons or low in its bowl. */
 function generatorDesign(r) {
   if (!r.chance(0.5)) return defence('bowl', 'dish');
@@ -1915,7 +1927,7 @@ const DESIGNS = {
   organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], organbay: [WARSHIP_PARTS.organbay], fork: [forkPlan], anvil: [anvilPlan], // the Organ's
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   devilfish: [() => devilfishPlan()], rayhorn: [WARSHIP_PARTS.rayhorn], raywing: [WARSHIP_PARTS.raywing], raytail: [WARSHIP_PARTS.raytail], // the Devilfish's
-  generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
+  generator: [generatorDesign], airfield: DESIGNS_OF_AIRFIELD.map(airfieldDesign), flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],
   battery: [batteryDesign], fieldgun: [fieldGunDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], popup: [popupDesign], flakbattery: [flakBatteryDesign], rocketcarrier: [rocketCarrierDesign], repairrig: [repairRigDesign], smokegun: [smokeGunDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],

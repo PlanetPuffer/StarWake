@@ -1,6 +1,7 @@
 // The Encounters tab's entries. Each encounter's name, what it is, how it fights and a tip are written here; its stats,
 // weaknesses, places and parts are read from the game's own tables. Only the UI reads these (the dock, and the HUD for a
 // role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
+import { AIRFIELDS_FROM, GUNS, RESERVE } from '../gen/airfieldplan.js';
 import { createRng } from '../core/rng.js';
 import { ENVIRONMENTS, ENVIRONMENT_NAMES, GAS_FROM } from '../gen/scene.js';
 import { MIX_FROM } from './sectormix.js';
@@ -16,6 +17,7 @@ import { bossStats } from './stages.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
+import { AIRFIELD } from './airfield.js';
 import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, GRAZERS_FROM, WARDENS_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, aceSecondaries } from './kits.js';
@@ -183,6 +185,10 @@ const ENTRIES = {
   generator: {
     name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. In a city each one powers a shield dome nearby, which your fire cannot pass while it stands; out on the ground two or three stand round a shield network\'s dome as its relays, not required but marked while they power it, and a city may have relays on its roofs too.',
     tip: 'Energy for the shield, then explosives for the structure. A dome falls with the last of what powers it, or breaks for a while under heavy fire.',
+  },
+  airfield: {
+    name: 'Airfield', description: `A raised strip with three sheds and a control tower, one of the targets on some planets. Every dart, strafer and grazer you meet there comes off its strip, one after another, from a reserve of ${RESERVE.least} in sector ${AIRFIELDS_FROM} and one more each sector after, up to ${RESERVE.most}. The lamps over its sheds are the ships it has left. Hit it, or come within ${AIRFIELD.near}, and it sends up two groups at once. Its own guns stand along the strip, two at first and up to four later: flak batteries and pop-up guns, on you or one of your wing.`,
+    tip: 'Hit it early and the ships still in its sheds go with it. Leave it and it runs dry, and then nothing else comes up but it is still a target. Those rolling down the strip are easy shots. Its guns cannot fire through its own sheds: come in low behind them, or shoot the guns off first.',
   },
   flak: {
     name: 'Flak gun', description: 'A ground gun that fires bursting shells up at you.',
@@ -519,6 +525,8 @@ function groundPlaces(id) {
   if (Object.hasOwn(GUARD_FROM, id)) list.push({ from: Math.max(PLANET_FROM, GUARD_FROM[id]), text: 'Ground sites and nests, standing guard' });
   const other = STAND_INS[id];
   if (other) list.push({ from: Math.max(PLANET_FROM, other.from), text: `Ground sites, in place of a ${ENTRIES[other.for].name.toLowerCase()}` });
+  const field = GUNS.find((g) => g.role === id);
+  if (field) list.push({ from: field.from, text: 'Airfields, on guard' });
   if (id === 'generator') list.push({ from: PLANET_FROM, text: 'Shield networks, as their relays' });
   if (id === 'flak') list.push({ from: Math.max(PLANET_FROM, CONVOY_FROM), text: 'Convoys on planet surfaces, riding the last vehicle' });
   const convoy = CONVOY_PLACES[id];
@@ -559,6 +567,7 @@ function foundOf(id, section) {
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
   if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
+  if (id === 'airfield') return { from: AIRFIELDS_FROM, places: ['About half the rocky, desert and icy worlds the Bloom does not hold, one of the targets, in place of a generator'] };
   if (section === 'Ground') return groundPlaces(id);
   if (section === 'Guards') return { from: GAS_FROM, places: ['Gas giants, on racks under the works', 'The bay of an Organ'] };
   if (id === 'grazer') return { from: GRAZERS_FROM, places: ['Every planet but the cities, the gas giants and those the Bloom holds, in place of half the strafers'] };

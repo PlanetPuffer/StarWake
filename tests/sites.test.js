@@ -313,8 +313,8 @@ test('in a run, every required target stands at its site and counts, and the opt
   for (const [biome, seed] of [['rocky', 1], ['ocean', 2], ['ice', 3], ['lava', 4], ['desert', 5]]) {
     const sim = inRun(biome, 9, seed), where = `${biome} seed ${seed}`;
     assert.equal(sim.convoy, null, where);
-    const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective && !e.relay && !(sim.walker ?? sim.diver)?.has(e));
-    assert.equal(sim.sites.length, 3, where);
+    const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective && !e.relay && !sim.airfield?.guns.includes(e) && !(sim.walker ?? sim.diver)?.has(e));
+    assert.equal(sim.sites.length, sim.airfield ? 4 : 3, where); // (an airfield is a site of its own, and so are its guns: airfieldguns.test.js)
     assert.equal(required.length, 6, where);
     assert.deepEqual(sim.objective, { total: 6, left: 6, done: false, escaped: 0, bonus: 0, deduction: 0 }, where);
     for (const t of sim.sites.flatMap((s) => s.targets)) {

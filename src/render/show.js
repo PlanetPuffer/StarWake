@@ -28,6 +28,7 @@ import { rimSwatches } from './ships.js';
 import { groundPatch } from './surface.js';
 import { floatsAlone } from './gasgiant/floats.js';
 import { createBurnerFlames } from './burners.js';
+import { createAirfieldView } from './airfieldview.js';
 import { createDiverView } from './diverview.js';
 import { createWalkerView } from './walkerview.js';
 import { FOV, TURN_FROM, TURN_SPEED, fitDistance, fitPoints, previewLights } from './preview.js';
@@ -255,12 +256,13 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     }
     const burners = options.id === 'burner' ? createBurnerFlames(show.sim, root, 1) : null;
     const walker = show.sim.walker ? createWalkerView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects) : null;
+    const airfield = show.sim.airfield ? createAirfieldView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects, { meshOf: actors.meshOf }) : null;
     const diver = show.sim.diver ? createDiverView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects) : null;
     const floats = show.sim.afloat.length ? floatsAlone(show.sim.afloat, show.sim.terrain.mean) : null;
     if (floats) root.add(floats.object);
     const n = membersOf(show, actors.poseOf, members);
     const capital = capitalOf(show);
-    stage = { show, root, actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, diver, floats, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
+    stage = { show, root, actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, diver, floats, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
     rig = createChaseRig();
     ready = false;
     acc = 0;
@@ -268,8 +270,9 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
     if (last) dropStage(last);
   }
 
-  function dropStage({ actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, diver, floats, root }) {
+  function dropStage({ actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, diver, floats, root }) {
     walker?.dispose();
+    airfield?.dispose();
     diver?.dispose();
     floats?.dispose();
     actors.dispose();
@@ -403,10 +406,12 @@ export function createShowView({ compile = () => {}, bake = () => {}, ...options
       stage.burners?.update(sim.time);
       stage.floats?.update(sim.time);
       stage.walker?.sync(dt, sim.time, 'high', camera.position);
+      stage.airfield?.sync(dt, sim.time, 'high');
       stage.diver?.sync(dt, sim.time, 'high', camera.position);
       placeCamera(width / height, dt);
       stage.smoke?.update(dt, sim.time, camera, 'high');
       stage.actors.draw(dt, camera, height);
+      stage.airfield?.draw(camera, height);
     },
     dispose() {
       dropStage(stage);
