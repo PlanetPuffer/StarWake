@@ -295,7 +295,7 @@ test('one takes off between two that land: with many hurt at once the strip is s
   });
   assert.equal(landed, 8, `all eight came down: ${landed}`);
   assert.ok(went >= 8 && most <= 2, `${went} went up, never more than ${most} down before the next`);
-  assert.ok(last < 210, `the last was in after ${Math.round(last)} s: an empty strip is not kept for one still over the town`);
+  assert.ok(last < 210, `the last was in after ${Math.round(last)} s`);
   assert.ok(near > 9, `two of them ${near.toFixed(1)} apart on their way`);
 });
 
@@ -376,15 +376,14 @@ test('a ship rolls the whole way from its place to the end of the strip, and bac
 test('its nose leads, no bend is tighter than it can take, it never jerks, and it comes to stand as it leaves', () => {
   for (const way of WAYS) {
     let last = null;
-    roll(way, ({ t, v, yaw }) => {
-      const fast = Math.hypot(v.x, v.z), slides = fast > 1 ? Math.abs(Math.sin(yaw) * v.z - Math.cos(yaw) * v.x) : 0;
-      assert.ok(slides < 1e-6, `${named(way)} slides ${slides}`);
+    roll(way, ({ t, p, v, yaw }) => {
+      const fast = Math.hypot(v.x, v.z), most = p.z < HALLS.hidden + 4 ? 80 : p.z === STRIP.z && way.out ? 37 : 14; // (in the rock, on its run, elsewhere)
       if (last) {
         const turn = Math.abs(Math.atan2(Math.sin(yaw - last.yaw), Math.cos(yaw - last.yaw))) * 60;
         assert.ok(turn <= (1.12 * fast) / BEND + 0.02, `${named(way)} turns ${turn.toFixed(2)} a second at ${fast.toFixed(1)}, ${t.toFixed(1)} s on`);
-        if (v.z === 0 || fast < 45) assert.ok(Math.abs(fast - last.fast) * 60 < 90, `${named(way)}: ${((fast - last.fast) * 60).toFixed()} at ${t.toFixed(2)} s`);
+        if (most === last.most) assert.ok(Math.abs(fast - last.fast) * 60 < most, `${named(way)}: ${((fast - last.fast) * 60).toFixed()} at ${t.toFixed(2)} s`);
       }
-      last = { yaw, fast };
+      last = { yaw, fast, most };
     });
     const { yaw } = berthOf(way.i), stands = way.out ? way.keys[0] : way.keys.at(-1);
     assert.ok(Math.abs(Math.sin((stands.yaw - yaw) / 2)) < 1e-6 && stands.v.length() < 1e-9, `${named(way)} stands ${stands.yaw}, not ${yaw}`);
@@ -416,7 +415,7 @@ test('nothing that can stand there is in its way, whatever has been built, nor a
 
 test('in the fight it goes just so: it leans a little on its gear as it brakes and bends, and no step of it is a leap', () => {
   const sim = baseSim({ base: owned(9), quiet: true }), up = new Vector3(), last = new Map();
-  let leans = 0, dips = 0, hurt = false;
+  let leans = 0, dips = 0, stopped = 0, hurt = false;
   fly(sim, 75, () => {
     if (!hurt && free(sim).length === 8) { hurt = true; for (const w of free(sim)) w.dmg.hull = 0.3 * w.dmg.hullMax; }
     for (const w of upNow(sim)) {
@@ -425,6 +424,9 @@ test('in the fight it goes just so: it leans a little on its gear as it brakes a
         up.set(0, 1, 0).applyQuaternion(q);
         const tilt = Math.acos(Math.min(1, up.y));
         assert.ok(tilt < 0.24, `it lies over ${tilt.toFixed(2)}`);
+        const v = w.flight.velocity, fast = Math.hypot(v.x, v.z), nose = new Vector3(0, 0, -1).applyQuaternion(q);
+        if (fast > 1 && w.taxi.t > (w.taxi.at === 'in' ? w.taxi.way.down + 0.5 : 0)) assert.ok(Math.abs(nose.x * v.z - nose.z * v.x) / fast < 0.06, `ship ${w.beat} slides: its nose ${nose.toArray().map((n) => n.toFixed(2))}, its way ${v.toArray().map((n) => n.toFixed(1))}`);
+        if (w.taxi.at === 'in' && w.taxi.t > w.taxi.way.keys.at(-1).t + 0.7) stopped = Math.max(stopped, tilt);
         leans = Math.max(leans, tilt);
         if (w.taxi.at === 'in') dips = Math.min(dips, w.taxi.nod ?? 0);
         if (was) assert.ok(was.p.distanceTo(p) < 2 && was.q.angleTo(q) < 0.06, `ship ${w.beat}: ${was.p.distanceTo(p).toFixed(2)} and ${was.q.angleTo(q).toFixed(3)} in one step`);
@@ -433,4 +435,24 @@ test('in the fight it goes just so: it leans a little on its gear as it brakes a
     }
   });
   assert.ok(hurt && leans > 0.03 && dips < -0.02, `leans ${leans.toFixed(3)}, dips ${dips.toFixed(3)}`);
+  assert.ok(stopped < 0.012, `it stands ${stopped.toFixed(3)} off level as it is parked`);
+});
+
+test('one of the halls that comes home is nobody\'s mark while it is in the rock, and is seen again in its hall', () => {
+  const base = owned(9);
+  for (const s of base.ships.slice(0, 8)) s.broken = true;
+  const sim = baseSim({ base, quiet: true });
+  till(sim, 1);
+  const [w] = upNow(sim), foe = { role: 'gunboat', side: 'hegemony', alive: true, ai: {}, flight: { position: new Vector3() } };
+  sim.player.flight.position.set(0, 3000, 0);
+  w.dmg.hull = 0.3 * w.dmg.hullMax;
+  let under = 0, after = 0;
+  fly(sim, 80, () => {
+    if (!w.alive || !w.taxi) return;
+    foe.flight.position.copy(w.flight.position);
+    const inRock = w.flight.position.z < HALLS.hidden;
+    assert.equal(pickQuarry(foe, sim) === w, !inRock);
+    if (inRock) under++; else if (under) after++;
+  });
+  assert.ok(under > 30 && after > 30, `${under} steps in the rock, ${after} in its hall`);
 });

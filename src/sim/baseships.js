@@ -6,7 +6,7 @@
 // base's guns. How they fly is a wingman's (wing.js wingControls); whom they go for is baseThink here.
 import { Quaternion, Vector3 } from 'three';
 import { HOME_LINE, berthOf, glideIn, onWay, runsClear, wayIn, wayOut } from '../gen/baseberths.js';
-import { LEVEL } from '../gen/baseplan.js';
+import { HALLS, LEVEL } from '../gen/baseplan.js';
 import { MEDICAL, levelLeft } from './base.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
 import { SHIPS } from './progress.js';
@@ -56,6 +56,8 @@ const TEMPER = Object.freeze({ spot: 'above', roam: Infinity, repick: 0, linger:
 const BETWEEN = 1.2;            // s at least between two that set out
 const TURNS_IN = 60, OVER_IT = 34; // how near a ship coming home is to the places of HOME_LINE as it goes on from them
 const TURN = 3;                 // rad/s at most, on its way
+const SETTLES = 0.8;            // s it is given to come level on its gear at its berth
+const LEVELLED = Object.freeze({ bank: 0, nod: 0, sway: 0 });
 const LEANS = 0.0045, NODS = 0.08, SPRING = 60, DAMPS = 8; // how far it leans on its gear, radians for each unit/s² across or along, at most so far along; and how that is sprung
 const WELDS = 0.6;              // s between two sprays of sparks off one that is mended at its berth
 const LANDS = 15;              // s before one that set out is down on the strip that another may still begin to land on it: that takes about 13
@@ -132,7 +134,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     _at.set(...at);
     _to.set(Math.sin(yaw), 0, Math.cos(yaw)).add(_at);
     o.w = enrol(ship({ ship: o.id, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: BASE_SHIP_HULL * SHIPS[o.id].hull * TOUGH[o.level - 1], ofBase: true }, _at, _to, true), o.i);
-    Object.assign(o, { at: 'sent', t: 0, set: now, way: o.out, yaw: undefined, flat: undefined, bank: 0, nod: 0, sway: 0 });
+    Object.assign(o, { at: 'sent', t: 0, set: now, way: o.out, yaw, flat: 0, ...LEVELLED });
     last = o;
     landed = false;
     o.w.taxi = o;
@@ -143,7 +145,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     const { position, velocity, quaternion } = o.w.flight, f = _to.copy(AHEAD).applyQuaternion(quaternion);
     const down = glideIn(position, velocity, Math.atan2(f.x, f.z)), rest = wayIn(o.i), from = down[1].t;
     o.way = { keys: [down[0], ...rest.keys.map((k) => ({ ...k, t: k.t + from }))], down: from, clear: from + rest.clear };
-    Object.assign(o, { at: 'in', t: 0 });
+    Object.assign(o, { at: 'in', t: 0, yaw: down[0].yaw, flat: Math.hypot(velocity.x, velocity.z), ...LEVELLED });
     o.w.dock = null;
     o.w.taxi = o;
     strip = o;
@@ -178,7 +180,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     let up = 0, waits = false; // …whether one that comes home waits for the strip: they and those that set out take turns on it
     now += dt;
     for (const o of own) if (flies(o)) up++;
-    const goes = !over && turn.length > 0 && up < UP_MOST, down = last === null ? -Infinity : last.set + last.out.down, busy = now > down - LANDS && now < down + CLEARS; // …and whether one that set out has it, or soon will
+    const goes = !over && turn.length > 0 && up < UP_MOST, down = last === null ? -Infinity : last.set + last.out.down, busy = now < down + CLEARS; // …and whether one that set out has it, or soon will
     for (const o of own) {
       if (o.w && !o.w.alive) lose(o);
       if (o.at === 'bay' && bay() === 0) lose(o);
@@ -233,17 +235,19 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
       const o = w.taxi, { flight: f } = w;
       o.t += dt;
       const yaw = onWay(o.way.keys, o.t, f.position, f.velocity), flat = Math.hypot(f.velocity.x, f.velocity.z), rolls = o.at === 'in' ? o.t > o.way.down : o.t < o.way.lifts;
-      const round = o.yaw === undefined ? 0 : Math.atan2(Math.sin(yaw - o.yaw), Math.cos(yaw - o.yaw)) / dt, gathers = o.flat === undefined ? 0 : (flat - o.flat) / dt;
-      Object.assign(o, { yaw, flat });
-      o.bank = (o.bank ?? 0) + (Math.min(0.5, Math.max(-0.5, rolls ? -round * flat * LEANS : round * Math.min(1, flat / 40) * 0.5)) - (o.bank ?? 0)) * Math.min(1, dt * 4);
+      const round = Math.atan2(Math.sin(yaw - o.yaw), Math.cos(yaw - o.yaw)) / dt, gathers = (flat - o.flat) / dt;
+      o.yaw = yaw;
+      o.flat = flat;
+      o.bank += (Math.min(0.5, Math.max(-0.5, rolls ? -round * flat * LEANS : round * Math.min(1, flat / 40) * 0.5)) - o.bank) * Math.min(1, dt * 4);
       const nods = rolls ? Math.min(NODS, Math.max(-NODS, gathers * LEANS)) : 0; // on its gear, sprung: down by the nose as it brakes, up as it gathers way, and it settles as it stops
-      o.sway = (o.sway ?? 0) + ((nods - (o.nod ?? 0)) * SPRING - (o.sway ?? 0) * DAMPS) * dt;
-      o.nod = (o.nod ?? 0) + o.sway * dt;
+      o.sway += ((nods - o.nod) * SPRING - o.sway * DAMPS) * dt;
+      o.nod += o.sway * dt;
       _q.setFromAxisAngle(_to.set(0, 1, 0), yaw + Math.PI).multiply(_turn.setFromAxisAngle(_to.set(1, 0, 0), (flat > 1 ? Math.atan2(f.velocity.y, flat) : 0) + o.nod)).multiply(_turn.setFromAxisAngle(_to.set(0, 0, 1), o.bank));
       f.quaternion.rotateTowards(_q, TURN * dt);
       f.throttle = o.at === 'sent' && o.t > o.way.down ? 1 : 0.3;
       if (o.at === 'in' && strip === o && o.t >= o.way.clear) strip = null;
-      if (o.t < o.way.keys.at(-1).t) return;
+      w.hidden = o.at === 'in' && f.position.z < HALLS.hidden; // in the rock, between their gate and its hall, nobody sees it
+      if (o.t < o.way.keys.at(-1).t + (o.at === 'in' ? SETTLES : 0)) return;
       if (o.at === 'in') park(o);
       else {
         Object.assign(o, { at: 'up', way: null });

@@ -540,7 +540,7 @@ ms today, the fullest fleet battle 5.8; the rough base added about 0.6.
 
 | Scene, new in `gpuframe` | Limit on High |
 |---|---|
-| `base`: everything built, from the strip and from over the wall, 8 ships standing by the strip (the rest are inside the Hangar) | 8 ms |
+| `base`: everything built, from the strip and from over the wall, 8 ships standing by the strip (the rest are in the Hangar's halls) | 8 ms |
 | `basefight`: that with 12 vehicles, 3 dropships, 8 fliers, 8 ships and the Beacon's 3, smoke and a dome | 10.5 ms |
 | `basespace`: the planet, cruiser, 4 dropships, 8 raiders, 8 ships and the Beacon's 3 | 8 ms |
 
@@ -1303,7 +1303,6 @@ The owner on the film of PR 9, 27 December: "For the ships we by at the strip vi
 - **It takes no longer:** from its place to the strip 4.4 s from a pad (6.7 before) and 3.4 from a hall (25 before), and 3 to 5 s more to the strip's end.
 - The crew's two landing plates (the traffic's `crew` and `hands`) lie behind the east apron now.
 
-MEASURES
 
 ### Day and night
 
