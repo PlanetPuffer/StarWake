@@ -2,6 +2,8 @@
 // it pops up and fires, whom it goes for. That it never flies into a hill: grazerhills.test.js.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Vector3 } from 'three';
+import { forwardOf } from '../src/sim/flight.js';
 import { GRAZER } from '../src/sim/grazer.js';
 import { GRAZERS_FROM, GRAZER_TURNS } from '../src/sim/run.js';
 import { flyPair } from './grazerkit.js';
@@ -64,6 +66,31 @@ test('a pair comes in low, side by side, of one look, and either side of who it 
     assert.equal(pair[0].ai.side, -pair[1].ai.side);
     assert.equal(pair[0].plan.side, pair[1].plan.side);
   }
+});
+
+test('each of a pair has open ground round it and before it as it comes in, not only the middle of the two', () => {
+  for (const [biome, seeds] of [['desert', [64, 65, 66, 67]], ['rocky', [1, 2, 3, 4]], ['lava', [24, 25, 26]]]) for (const seed of seeds) {
+    const sim = surfaceSim({ biome, seed });
+    for (let k = 0; k < 4; k++) for (const e of sim.spawnGroup('grazer')) {
+      const p = e.flight.position, way = forwardOf(e.flight.quaternion, new Vector3()).setY(0).normalize();
+      for (const [on, beside] of [[0, 0], [0, 18], [0, -18], [24, 0], [48, 0], [72, 0]]) {
+        const y = sim.terrain.surfaceAt(p.x + way.x * on - way.z * beside, p.z + way.z * on + way.x * beside);
+        assert.ok(y < p.y - GRAZER.low + 7 + on * 0.3, `${biome} ${seed}: the ground ${on} on and ${beside} beside it stands ${(y - p.y).toFixed(0)} over it`);
+      }
+    }
+  }
+});
+
+test('its burst fired, it hangs there on its line, lamps dark, for you and your wing to hit', () => {
+  const hung = new Map(), times = [];
+  flyPair({ biome: 'desert', seed: 3, seconds: 60, each: (sim, pair) => {
+    for (const e of pair) {
+      if (e.ai.mode === 'hang') { hung.set(e, (hung.get(e) ?? 0) + DT); assert.equal(e.ai.charge, 0); }
+      else if (hung.has(e)) { times.push(hung.get(e)); hung.delete(e); assert.equal(e.ai.mode, 'graze'); }
+    }
+  } });
+  assert.ok(times.length >= 3);
+  for (const t of times) assert.ok(Math.abs(t - GRAZER.hang) < 0.05, `${t.toFixed(2)} s`);
 });
 
 test('its lamps burn 0.6 s before every burst, it fires in no other while, and the two never pop up together', () => {

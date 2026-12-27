@@ -4767,11 +4767,12 @@ export function createSim({
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50 + size);
   }
 
-  /** Whether the ground round `p`, and on the level way `way` from it, falls away or rises gently: room for a pair of grazers coming in to get their noses up. */
+  /** Whether a grazer has room at `p` to come in on the level way `way`: clear of rocks, and the ground round it and on its way falls away or rises no faster than it gets its nose up. */
   function opensUp(p, way) {
+    if (!isClearSpawn(p, 0, ROLE_RADIUS.grazer[1])) return false;
     for (let d = 0; terrain && d <= 200; d += 8) for (let s = -2; s <= 2; s++) {
-      const x = p.x + way.x * d - way.z * s * 12, z = p.z + way.z * d + way.x * s * 12;
-      if (Math.abs(terrain.surfaceAt(x, z) - (p.y - GRAZER.low)) > 6 + d * 0.3 && (d < 40 || terrain.surfaceAt(x, z) > p.y)) return false;
+      const y = terrain.surfaceAt(p.x + way.x * d - way.z * s * 10, p.z + way.z * d + way.x * s * 10);
+      if (Math.abs(y - (p.y - GRAZER.low)) > 6 + d * 0.3 && (d < 40 || y > p.y)) return false;
     }
     return true;
   }
@@ -4782,25 +4783,26 @@ export function createSim({
    */
   function spawnGrazers(at, quaternion, look, more) {
     const r = ROLE_RADIUS.grazer[1], low = (p) => p.setY(terrain ? terrain.surfaceAt(p.x, p.z) + r + GRAZER.low : p.y), eye = player.alive ? player.flight.position : startPoint;
+    const beside = (p, way, s) => low(new Vector3(p.x - way.z * s * GRAZERS_APART, p.y, p.z + way.x * s * GRAZERS_APART));
     let spot = at ? low(at.clone()) : null, facing = null;
-    for (let attempt = 0; !at && attempt < 40; attempt++) {
+    for (let attempt = 0; !at && attempt < (spot ? 12 : 40); attempt++) {
       const a = grazerRng.range(0, Math.PI * 2), out = grazerRng.range(SPAWN_MIN, SPAWN_MAX);
       const p = low(new Vector3(eye.x + Math.cos(a) * out, eye.y, eye.z + Math.sin(a) * out));
       if (!isClearSpawn(p, 0, r)) continue;
-      const turn = [0, 1, -1, 2, -2].find((t) => opensUp(p, _v.set(eye.x - p.x, 0, eye.z - p.z).normalize().applyAxisAngle(UP, t))); // facing you, or as near it as the ground lets them
-      if (turn === undefined) continue;
       const hides = !terrain || groundHit(p, eye) !== null;
       if (!hides && spot) continue;
+      const way = [0, 1, -1, 2, -2].map((t) => new Vector3(eye.x - p.x, 0, eye.z - p.z).normalize().applyAxisAngle(UP, t)) // facing you, or as near it as the ground lets both of them
+        .find((w) => [-1, 1].every((s) => opensUp(beside(p, w, s), w)));
+      if (!way) continue;
       spot = p;
-      facing = lookRotation(p, _v.add(p), new Quaternion());
+      facing = lookRotation(p, way.add(p), new Quaternion());
       if (hides) break;
     }
     if (!spot) return [];
     quaternion ??= facing ?? lookRotation(spot, _v.copy(eye).setY(spot.y), new Quaternion());
-    const group = [];
+    const group = [], way = forwardOf(quaternion, new Vector3()).setY(0).normalize();
     for (const s of [-1, 1]) {
-      const p = low(rightOf(quaternion, new Vector3()).multiplyScalar(s * GRAZERS_APART).add(spot));
-      const e = sim.spawnEnemy('grazer', p, quaternion, look, more);
+      const e = sim.spawnEnemy('grazer', beside(spot, way, s), quaternion, look, more);
       if (e) group.push(e);
     }
     if (group.length === 2) pairUp(...group);
