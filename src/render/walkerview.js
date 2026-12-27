@@ -10,6 +10,7 @@ import { createWreckFire } from './wreckfire.js';
 const NEAR = 420;  // nearer than this it is drawn whole
 const FIRES = 60;  // tongues and trails of it at once, at the most
 const OPENS = 2.2; // seconds its house takes to fall open
+const CRACK = 0.17; // …and so far for a crown's missiles
 const DUST = 12;   // puffs a frame (at 60) along its stamp's ring
 
 const share = (lit, warn) => (lit < 0 ? 0 : Math.min(1, lit / warn));
@@ -19,9 +20,9 @@ const toward = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - 
 export function createWalkerView(sim, group, sun, effects) {
   const it = sim.walker, walker = createWalker(it.id, { side: it.side }), { plan, body } = walker, { fittings: fit } = body;
   const fire = createWreckFire(group, FIRES, sun), at = new Vector3(), { attacks } = it, { table: ATTACKS } = attacks;
-  const great = plan.guns.findIndex((g) => g.kind === 'great');
+  const great = plan.guns.findIndex((g) => g.kind === 'great'), flak = plan.guns.findIndex((g) => g.kind === 'flak');
   const dust = new Color(sim.terrain.plan.ground[0]).lerp(new Color(0xffffff), 0.12); // the ground's own
-  let near = null, wrecked = false, shook = 0;
+  let near = null, wrecked = false, shook = 0, open = 0, crack = 0; // `open`: its house, by its fall; `crack`: for its missiles
   group.add(walker.object);
   walker.object.name = 'walker';
 
@@ -48,7 +49,8 @@ export function createWalkerView(sim, group, sun, effects) {
         f.yaw = aim[i].yaw;
         f.pitch = aim[i].pitch;
         f.run = aim[i].run;
-        if (i !== great && !dead) f.heat = toward(f.heat, attacks.pair.includes(i) ? 1 : 0, dt * 5);
+        if (it.guns[i]?.alive === false && !f.gone && !dead) body.hurt(plan.guns[i].name);
+        if (i !== great && i !== flak && !dead) f.heat = toward(f.heat, attacks.pair.includes(i) || lit.wheel >= 0 || attacks.wheel ? 1 : 0, dt * 5);
       }
       for (let i = 0; i < gait.legs.length; i++) if (gait.legs[i].broken && !walker.legs[i].fittings.knee.gone) walker.loseKnee(i);
       if (!dead) {
@@ -59,12 +61,22 @@ export function createWalkerView(sim, group, sun, effects) {
           fit.shutter.open = toward(fit.shutter.open, lit.cone >= 0 ? 1 : 0, dt * (lit.cone >= 0 ? 2.5 : 1));
           fit.shutter.heat = share(lit.cone, ATTACKS.cone.warn);
         }
+        if (flak >= 0) { // the keep's flak, and the missiles in its crown, whose plates part to let them up
+          const gun = fit[plan.guns[flak].name], since = sim.time - it.kicked, up = lit.salvo >= 0 || attacks.salvo > 0 && attacks.salvo < 1;
+          gun.heat = share(lit.flak, ATTACKS.flak.warn);
+          gun.kick = since < 1 ? Math.min(1, since / 0.03) * Math.exp(-since * 7) : 0;
+          fit.missiles.open = toward(fit.missiles.open, up ? 1 : 0, dt * (up ? 1.2 : 0.8));
+          fit.missiles.heat = up ? Math.max(share(lit.salvo, ATTACKS.salvo.warn), attacks.salvo > 0 ? 1 : 0) : 0;
+          fit.missiles.spent = attacks.salvo;
+          crack = toward(crack, up ? CRACK : 0, dt * 0.25);
+        }
         for (let i = 0; i < plan.hatches.length; i++) {
           const f = fit[`hatch-${i + 1}`];
           f.open = toward(f.open, lit.missiles >= 0 ? 1 : 0, dt * 2.5);
           f.heat = share(lit.missiles, ATTACKS.missiles.warn);
         }
-        fit.house.open = toward(fit.house.open, it.open ? 1 : 0, dt / OPENS);
+        open = toward(open, it.open ? 1 : 0, dt / OPENS);
+        fit.house.open = Math.max(open, crack);
         fit.core.heat = attacks.vent ? 1 : it.open ? 0.35 + 0.1 * Math.sin(time * 3) + 0.65 * share(lit.vents, ATTACKS.vents.warn) : 0.25;
       } else if (!wrecked) {
         wrecked = true;

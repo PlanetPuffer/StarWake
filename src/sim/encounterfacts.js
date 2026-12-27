@@ -259,8 +259,9 @@ const ENTRIES = {
     tip: 'Explosives make short work of it.',
   },
   walkercore: { // a great walker, by the part whose end is its own (see walkerfight.js)
-    name: 'Great walker', description: 'A siege gun as long as a warship, carried on six legs. It walks its own beat and fires over the horizon, and is never your target: it leaves you alone until you hit it or fly too close. Then it turns its great shell on you, a cone of shot nearer in, its turrets, missiles at whoever is above its gun, and a stamp that throws a ring of dust at whoever is low.',
-    tip: 'Turn off the red line once it stops moving. Any three knees bring it down and open its core: strike there, and pull off when it glows white. Fly far off and it goes back to its work.',
+    name: 'Great walker',
+    description: "A machine of war that walks its own beat, never your target: it leaves you alone until you hit it or fly too close. The siege gun, on six legs, kills from far off, with a great shell down a red line and a cone of shot nearer in. The Keep, on five, has no front: two of its guns are on you wherever you go, its flak bursts where you are heading, missiles come round after you from its crown, and once a knee is gone all its guns swing round together. Both stamp when you fly low and have missiles for whoever is over them.",
+    tip: "Any three knees bring it down and open its core: strike there, and pull off when it glows white. Turn off the siege gun's red line once it stops moving. Never settle into one turn round the Keep, and shoot out the guns on one side: that side is quieter until it has turned. Fly far off and either goes back to its work.",
   },
   carrier: {
     name: 'Carrier', description: 'A command ship with a flight deck, an island aft and a hangar bay in each quarter, that runs past you on long straight legs and comes about level for the next. Deck guns guard it first, and the fighters standing on its deck roll to the catapults and take off two at a time. Hurt, its fore deck is torn off: it lies side-on to you and its bays open. Nearly broken, the shutters drop from its bridge, and it opens the range and scrambles its reserve from hatches in its belly, an elite among them. Flak guns on its hull burst shells where you are heading. Deeper in, mines drop from its keel and escorts guard its bays.',
@@ -382,6 +383,7 @@ const ENTRIES = {
   core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
   coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },
   walkerknee: { name: 'Knee', description: `A joint of its legs, with a lit lamp. Any ${countWords(KNEES_TO_OPEN)} gone, in any order, bring it down and open its core. Each one gone, its attacks come closer together.` },
+  walkergun: { name: 'Gun', description: "One of the Keep's five. With it gone that side is quieter, until the Keep has turned its good ones to you, and there is a gap where it was when all of them swing round. It pays nothing and opens nothing." },
   node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },
 };
 
@@ -596,7 +598,7 @@ const PARTS_OF = Object.freeze({
 });
 
 function partsOf(id) {
-  if (id === 'walkercore') return [{ role: 'walkerknee', ...ENTRIES.walkerknee, weaknesses: weaknessesOf(ROLE_STATS.walkerknee) }];
+  if (id === 'walkercore') return ['walkerknee', 'walkergun'].map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
   const { shatter, bodies, plating: hide } = ROLE_STATS[id] ?? {}, ships = shatter?.into ?? (bodies ? [bodies.into] : []), plating = hide?.into;
   const plan = planOf(id);
   const roles = [...new Set(bossParts(plan, 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];

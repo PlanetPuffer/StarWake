@@ -119,7 +119,7 @@ const turn = (rank, tone, head, under, more) => ({ key: head, rank, tone, head, 
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
 /** What a great walker's attack on a wingman is told as, and what of it is news to you. */
-const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', missiles: 'MISSILES', vents: 'ITS CORE' });
+const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', flak: 'FLAK', salvo: 'MISSILES', wheel: 'ALL ITS GUNS', missiles: 'MISSILES', vents: 'ITS CORE' });
 const WALKER_SAYS = Object.freeze({
   woken: ['plain', "IT'S TURNED ON YOU · KNEES FIRST"],
   open: ['good', 'ITS CORE IS OPEN'],

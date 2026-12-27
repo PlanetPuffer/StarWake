@@ -159,7 +159,7 @@ export function createWalker(world, beat, side) {
     if (w.mode !== 'work') return;
     w.mode = 'fight';
     w.attacks.begin();
-    world.tell('woken', mid, null);
+    world.tell('woken', mid, null, { walker: beat.id });
   }
   /** It goes back to its work, hurt as it is. */
   function calm() {

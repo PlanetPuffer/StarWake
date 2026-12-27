@@ -1,5 +1,5 @@
 // When a planet's great walker is heard (its sounds: walker.js): what it does by its events, and by how it stands, frame by
-// frame: its feet coming down near you, and its great gun's line stopping, which is when to be out of it.
+// frame: its feet coming down near you, and its red lines stopping, which is when to be out of them.
 import { FALL, GROAN } from '../gen/walkergait.js';
 import { Vector3 } from 'three';
 
@@ -15,18 +15,25 @@ export function createWalkerEar(audio, heard) {
     shell: (ev) => audio.walkerShot(heard(ev.pos)),
     cone: (ev) => audio.walkerCone(heard(ev.pos)),
     guns: (ev) => audio.walkerGuns(heard(ev.pos)),
+    flak: (ev) => audio.walkerFlak(heard(ev.pos)),
+    salvo: (ev) => audio.walkerSends(heard(ev.pos)),
+    wheel: (ev) => audio.walkerWheel(heard(ev.pos)),
   };
   const HEARD = {
-    woken: (ev) => audio.walkerWakes(heard(ev.pos, YOURS)),
-    horizon: (ev) => audio.walkerShot(heard(ev.pos)),
+    woken: (ev) => audio[ev.walker === 'keep' ? 'walkerTolls' : 'walkerWakes'](heard(ev.pos, YOURS)),
+    horizon: (ev) => audio[ev.gun === 'flak' ? 'walkerFlak' : 'walkerShot'](heard(ev.pos)),
     shell: (ev) => audio.walkerLays(ev.warn, warned(ev)),
     cone: (ev) => audio.walkerShutters(ev.warn, warned(ev)),
     stamp: (ev) => audio.walkerLifts(ev.warn, warned(ev)),
     missiles: (ev) => audio.walkerHatches(warned(ev)),
+    flak: (ev) => audio.walkerFinds(ev.warn, warned(ev)),
+    salvo: (ev) => audio.walkerCrown(ev.warn, warned(ev)),
+    wheel: (ev) => audio.walkerWinds(ev.warn, warned(ev)),
     vents: (ev) => audio.walkerSwells(ev.warn, warned(ev)),
     fired: (ev) => FIRED[ev.gun]?.(ev),
     stamped: (ev) => audio.walkerStamps(heard(ev.pos)),
     vented: (ev) => audio.walkerVents(heard(ev.pos)),
+    gun: (ev) => audio.walkerGunOut(heard(ev.pos)),
     knee: (ev) => audio.walkerKnee(heard(ev.pos)),
     open: (ev) => audio.walkerOpens(heard(ev.pos)),
     felled: (ev) => audio.walkerFalls(GROAN + FALL, heard(ev.pos, YOURS)),
@@ -36,7 +43,7 @@ export function createWalkerEar(audio, heard) {
     listen(sim) {
       const { walker, player } = sim;
       if (!walker) { up.length = 0; stopped = false; return; }
-      const { gait, attacks } = walker, you = player.flight.position, still = attacks.still();
+      const { gait, attacks } = walker, you = player.flight.position, still = attacks.lines[0]?.stopped === true;
       for (let i = 0; i < gait.legs.length; i++) {
         const { t, foot } = gait.legs[i];
         if (t >= 1 && up[i] && at.set(foot[0], foot[1], foot[2]).distanceTo(you) < STEPS) audio.walkerStep(heard(at));

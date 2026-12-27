@@ -56,7 +56,7 @@ export function createAttacks(w, io) {
   const burst = { pair: [], left: 0, next: 0, who: null };
   const attacks = {
     lit, read, table: ATTACK,
-    lines: [],     // its great gun's red lines: { from, to, t: seconds to its shot, stopped }
+    lines: [],     // the red lines of its great gun, or its wheel: { from, to, t: seconds to its shot, stopped }
     ring: null,    // its stamp's: { x, y, z, r, met }
     vent: null,    // its core's fire: { t, met }
     pair: burst.pair, // the turrets that are lit or firing

@@ -16,7 +16,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
  * - `flak`: a ring stands where its mark will be if it flies on as it does, and shells burst there `blast` wide as it closes; once `twice` knees are gone a
  *   second stands where it would be if it flew straight.
  * - `salvo`: `count` missiles from its crown, one more for each knee gone, `most` at the most, one every `every`; as fast as brings them there `within` so long.
- * - `wheel`, once a knee is gone: its guns lit and laid as high as its mark, their height stopped for the last `hold`; then every one it still has fires as it
+ * - `wheel`, once a knee is gone: its guns lit and laid as high as its mark, a red line from each, their height stopped for the last `hold`; then every one it still has fires as it
  *   swings, `sweep` round in `lasts`, one way or the other, so that the five between them go right round: get over or under it, or be where a gun is gone.
  */
 export const KEEP = {
@@ -29,6 +29,7 @@ export const KEEP = {
 /** What works them for walker `w`, of walkerattacks.js createAttacks' `kit`. `attacks.salvo` is the share of its missiles gone, `attacks.wheel` its fire under way: `{ t, way }`. */
 export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, meant, done, lay, mouth, soon, round, steep, off, bears, from: _from, way: _way, to: _to }) {
   const { plan, gait } = w, gun = plan.guns.findIndex((g) => g.kind === 'flak'), marks = [new Vector3(), new Vector3()], up = [0, 0, 0], high = new Vector3();
+  const beams = turrets.map(() => ({ from: new Vector3(), to: new Vector3(), t: 0, stopped: false }));
   const rack = { left: 0, next: 0, who: null, sent: 0 };
   let bursts = 0, tubes = 0, due = 0, side = 1, pitch = 0;
   attacks.salvo = 0;
@@ -108,7 +109,18 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
       lit.wheel += dt;
       if (who && lit.wheel < S.warn - S.hold) pitch = steep(who.flight);
       swing(-S.sweep / 2, dt, SWINGS);
-      if (lit.wheel < S.warn) return;
+      attacks.lines.length = 0;
+      if (lit.wheel < S.warn) {
+        turrets.forEach((i, k) => { // where each will begin, and how high
+          if (!w.guns[i].alive) return;
+          mouth(i, 0);
+          beams[k].from.copy(_from);
+          beams[k].to.copy(_from).addScaledVector(_way, S.to);
+          beams[k].stopped = lit.wheel >= S.warn - S.hold;
+          attacks.lines.push(beams[k]);
+        });
+        return;
+      }
       attacks.wheel = { t: 0, way: side };
       due = 0;
       done('wheel', S.lasts);
@@ -155,7 +167,7 @@ export function keepsOwn({ w, io, attacks, table, lit, MAY, turrets, begins, mea
     still: () => lit.wheel >= 0 || attacks.wheel !== null,
     busy: () => lit.wheel >= 0 || attacks.wheel !== null,
     end() {
-      rack.left = attacks.salvo = 0;
+      rack.left = attacks.salvo = attacks.lines.length = 0;
       attacks.wheel = null;
     },
   };

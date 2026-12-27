@@ -602,7 +602,7 @@ const STAND_SINK = 1;          // a district's stand's foot sits this far under 
 /** What you are told on the radio soon after you arrive where one walks. */
 const WALKER_HERE = Object.freeze({
   siege: "Siege walker on the ground here. Not our target. There's pay in it if you want it.",
-  keep: "Walking fort on the ground here. Not our target. There's pay in it if you want it.",
+  keep: "Walking keep on the ground here. Not our target. There's pay in it if you want it.",
   gantry: "Gantry walker on the ground here. Not our target. There's pay in it if you want it.",
 });
 const SHELL_FUSE = 5, SHELL_SIZE = 3; // a great walker's shell bursts this near a ship, and is drawn this many times a flak shell's size
