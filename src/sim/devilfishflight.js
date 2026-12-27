@@ -81,7 +81,7 @@ export function circle(ship, q, r, pace, dt) {
 /** The leg that brings it at flight `q`: over it or under it, whichever is next, but not the way it is climbing or diving. */
 export function comeAt({ flight: f, ai: { fly } }, q) {
   const rises = q.velocity.y, free = f.position.distanceTo(q.position) > 260;
-  if (free && Math.abs(rises) > 20) {
+  if (free && Math.abs(rises) > 10) {
     const want = rises > 0 ? 'under' : 'over';
     if (fly.leg !== want) leg(fly, want);
   } else if (fly.leg !== 'over' && fly.leg !== 'under') leg(fly, fly.under ? 'over' : 'under');

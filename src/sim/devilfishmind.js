@@ -9,22 +9,22 @@ import { PACE, circle, circleOn, comeAt, go, passOn, wheel } from './devilfishfl
 import { RAY, TURN_LASTS, gunsOf, whipSwing } from './devilfishattacks.js';
 
 /** The seconds it flies its wheel between attacks, by its stage; and before its first. */
-const RESTS = [0.4, 0.25, 0.1], FIRST = 2.5;
+const RESTS = [0.2, 0.15, 0.2], FIRST = 2.5;
 /** It gives up getting into place after this long, and takes another. */
 const PATIENCE = 8;
 /** Getting into place for so long, it does one of its short ones on the way if it stands right for it. */
-const FILLS = ['cross', 'whip', 'ripple'], FILL_AFTER = 0.6;
+const FILLS = ['shears', 'cross', 'whip', 'ripple'], FILL_AFTER = 0.6;
 /** One who keeps at its tail it cannot fly clear of: after so long it makes do with less room, where an attack has a `least`. */
 const KEPT_AT = 2.5;
 /** The next one's sign may begin this long before the last shots of a volley are out, by its stage: always less than the sign lasts. */
-const LAPS = [0, 0.5, 0.85];
+const LAPS = [0.4, 0.6, 0.7];
 /** One this near ahead of it (radians) its tail lashes at over its back; any other, behind it. */
 const AHEAD = 0.7;
 /** An attack it stands right for is worth more to it than one it must fly to: half as much for each this many seconds of the way. */
 const HASTE = 1.5;
 /** How dear each is to it, by its stage. */
 const LIKES = {
-  ripple: [1, 0.8, 0.6], drill: [1.2, 1.1, 0.9], horns: [1, 1, 0.8], whip: [1, 0.9, 0.7], cross: [0, 1.5, 1.2], breach: [0, 1, 0.9], noose: [0, 1, 0.9], shears: [0, 0, 1.6], wrap: [0, 0, 1],
+  ripple: [1, 0.8, 0.6], drill: [1.2, 1.1, 0.9], horns: [1, 1, 0.8], whip: [1, 0.9, 0.7], cross: [0, 1.5, 1.2], breach: [0, 1, 0.9], noose: [0, 1, 0.9], shears: [0, 0, 1.8], wrap: [0, 0, 1],
 };
 /** Those it takes from far off, for whoever keeps away from it. */
 const AFAR = new Set(['drill', 'whip', 'shears', 'wrap']), FAR = 520;
@@ -325,7 +325,7 @@ function goOn(ship, sim, act, dt, stage, helm) {
     return;
   }
   if (act.mode === 'tell') {
-    if (!act.ghost && act.t >= spec.fix) act.ghost = ghostOf(q, turn);
+    if (!act.ghost && act.t >= spec.fix) act.ghost = ghostOf(q, spec.straight ? sim.zero : turn);
     if (act.what === 'lance') act.place = act.t < spec.fix || !act.place ? helm.curveAhead(q.position, q.velocity, turn, spec.tell - Math.min(act.t, spec.fix), act.place ?? new Vector3()) : act.place;
     if (act.what === 'noose') act.ghost ??= ghostOf(q, sim.zero);
     if (act.t >= spec.tell) letGo(ship, act, q, turn, helm);

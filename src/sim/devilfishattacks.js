@@ -13,19 +13,19 @@ const DEG = Math.PI / 180;
 export const HORN_MUZZLE = Object.freeze([2.42, 0.04, -16.6]);
 /**
  * Each attack: `stage` it comes from, `tell` seconds of warning, `does` seconds of the attack itself, `fix` seconds into the warning
- * where its mark was headed is taken, `up` whether you leave it over or under; `near`, `far` how far off it is begun, `face` how
+ * where its mark was headed is taken, `straight`: …as if they flew straight on; `up` whether you leave it over or under; `near`, `far` how far off it is begun, `face` how
  * nearly ahead of it its mark must be (radians); `least`: …once it has tried for a while; `tail`: so much farther off if its mark is right behind it; `trails`: it flies on for its next this long before its last shots are out; `body`: it is its own body that hits you; and what it does.
  */
 export const RAY = Object.freeze({
-  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.3, up: true, near: 270, far: 700, face: 0.9, trails: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 360, reach: 900, damage: 13, second: 1.6 },
+  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.6, straight: true, up: true, near: 270, far: 700, face: 0.9, trails: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 360, reach: 900, damage: 13, second: 1.6 },
   drill: { stage: 1, tell: 1.2, does: 2.4, fix: 0.2, up: false, near: 700, least: 660, far: 1250, face: 0.45, ends: 230, every: 0.05, guns: 3, apart: 30, speed: 380, reach: 1300, damage: 15, radius: 5, spin: 80 * DEG, aside: 60, drift: 40 },
-  horns: { body: true, stage: 1, tell: 0.9, does: 0.5, fix: 0.1, up: true, near: 190, far: 420, face: 0.65, shuts: 0.3, half: 120, thick: 15, ahead: 180, damage: 90, shove: 60, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
-  lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 88, sweep: 15 * DEG, sweeps: 0.8 },
-  whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.3, up: true, near: 340, tail: 80, far: 660, face: Math.PI, trails: 1.2, every: 0.03, beat: 5, bend: 70, high: 5, speed: 330, reach: 1000, damage: 18 },
-  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.3, up: true, near: 330, far: 760, face: 0.8, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, speed: 390, reach: 900, damage: 15, open: 150 },
-  breach: { body: true, stage: 2, tell: 1.6, does: 2, rises: 1.6, under: 620, half: 120, bare: 70, thick: 25, damage: 115, weak: 70, shove: 80 },
+  horns: { body: true, stage: 1, tell: 0.9, does: 0.5, fix: 0.1, up: true, near: 190, far: 420, face: 0.65, shuts: 0.3, half: 120, thick: 15, ahead: 180, damage: 95, shove: 60, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
+  lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 90, sweep: 15 * DEG, sweeps: 0.8 },
+  whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.8, straight: true, up: true, near: 340, tail: 80, far: 660, face: Math.PI, trails: 1.2, every: 0.03, beat: 5, bend: 70, high: 5, speed: 330, reach: 1000, damage: 18 },
+  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.6, straight: true, up: true, near: 340, far: 800, face: 0.8, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, holds: 240, speed: 390, reach: 900, damage: 15, open: 150 },
+  breach: { body: true, stage: 2, tell: 1.6, does: 2, rises: 1.6, under: 620, half: 120, bare: 70, thick: 17, damage: 110, weak: 65, shove: 80 },
   noose: { stage: 2, tell: 1, does: 9, up: true, near: 170, far: 420, radius: 180, flies: 240, pace: 296, high: 16, damage: 60, tight: 2.2, least: 1, thick: 3 },
-  shears: { stage: 3, tell: 1, does: 2.15, fix: 0.3, up: true, near: 340, far: 850, face: 0.7, wide: 35 * DEG, past: 8 * DEG, shuts: 1.8, width: 4.5, reach: 900, damage: 80 },
+  shears: { stage: 3, tell: 1, does: 2.15, fix: 0.3, up: true, near: 400, far: 850, face: 0.7, wide: 35 * DEG, past: 8 * DEG, shuts: 1.8, width: 4.5, reach: 900, damage: 80 },
   wrap: { body: true, stage: 2, tell: 2.6, does: 1.5, up: false, near: 440, least: 360, far: 1200, face: Math.PI, pace: 280, blind: 480, half: 200, prow: 30, inner: 90, over: 24, under: 32, mouth: 110, long: 130, damage: 140, opens: 3, passes: 1.2, takes: 1.5 },
 });
 /** The radius of what its guns fire. */
@@ -160,6 +160,7 @@ const ATTACKS = {
   /** Each wing across to the far side of you: two walls that are one as they come to you, a hole every so far, half a step on each time. */
   cross(ship, act, dt, io) {
     const spec = RAY.cross;
+    if (ship.flight.position.distanceTo(act.who.flight.position) < spec.holds) return; // passing by them already
     for (let wall = 0; wall < spec.walls; wall++) for (let row = 0; row < spec.rows; row++) {
       const due = wall * spec.apart + row * spec.late;
       if (due > act.t || due <= act.t - dt) continue;

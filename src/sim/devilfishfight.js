@@ -9,7 +9,7 @@ import { createFlight } from './devilfishflight.js';
 import { createAttacks, think } from './devilfishmind.js';
 
 /** The share of its full hull each part of it takes with it. */
-export const RAY_TEARS = 0.05;
+export const RAY_TEARS = 0.04;
 const BODY = Object.keys(REST);
 /** How quickly each thing its body does comes to what is asked of it: most of the way in 1 / this seconds. */
 const QUICK = { open: 5, openR: 5, openL: 5, bend: 5, bendR: 5, bendL: 5, lift: 4, liftR: 4, liftL: 4, sweep: 4, spread: 6, sway: 2.5, cock: 3 };
