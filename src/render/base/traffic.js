@@ -23,34 +23,44 @@ export function level(top, [x, z], r, rough = 0.9) {
 /** Whether (x, z) lies `by` off the carts' ways. */
 export const offWays = ([x, z], by) => CARTWAYS.every((way) => offWay(way, x, z) > by);
 
-/** Where a craft may come down: [x, z, the room it needs round it], on level ground there or within 14 of it. */
-const LEDGES = { south: polar(90, 60), ledgeE: polar(30, 60), low: polar(12, 112), ledgeS: polar(120, 86), ledgeW: polar(156, 112), ledgeN: polar(240, 86), back: polar(318, 112), high: [...polar(282, 60), 7.8], foot: polar(60, 110) };
+/** Where a craft may come down: [x, z, the room it needs round it]; and another such place, where a dome or a building may come to stand on the first. */
+const LEDGES = {
+  south: [polar(90, 60)], ledgeE: [polar(30, 60)], low: [polar(12, 112)], ledgeS: [polar(120, 86)], ledgeW: [polar(156, 112)], ledgeN: [polar(240, 86)], back: [polar(318, 112)], high: [[...polar(282, 60), 7.8]],
+  foot: [polar(60, 110), polar(60, 60)],
+};
 const FIELDS = {
-  yardW: [-216, -109, 14], yardN: [-56, -140, 10], yardS: [80, 125, 15.5], yardC: [-253, -57, 10], corner: [-249, 65, 14], shade: [-139, 65, 10], bridge: [...BRIDGE, 7], rockE: [148, 338, 7], rockW: [-130, 335, 7],
-  brinkW: [-206, 344, 11], brinkE: [168, 372, 12], port: [-86, 362, 9], outN: [75, -311, 14], outNN: [20, -285, 7], outNW: [-35, -290, 10], outW: [-150, -260, 10], outE: [328, 0, 10],
+  yardW: [[-216, -109, 14], [-430, -40, 14]], yardN: [[-56, -140, 10], [10, -440, 10]], yardS: [[80, 125, 15.5], [430, 40, 15.5]], yardC: [[-253, -57, 10], [-480, -110, 10]], corner: [[-249, 65, 14], [-440, 60, 14]], shade: [[-139, 65, 10], [-400, 10, 10]],
+  outNN: [[20, -285, 7], [60, -400, 7]], outNW: [[-35, -290, 10], [-50, -480, 10]], outW: [[-150, -260, 10], [-330, -260, 10]],
+  bridge: [[...BRIDGE, 7]], rockE: [[147, 326, 7]], rockW: [[-130, 335, 7]], brinkW: [[-206, 344, 11]], brinkE: [[168, 372, 12]], port: [[-86, 362, 9]],
 };
 /** The landing grounds and the tops beyond, bare for good: [x, y, z]. */
 const OPEN = { east: [580, null, -80], eastA: [520, null, 0], eastB: [500, null, -60], northE: [130, null, -540], westS: [-545, null, 60], westA: [-500, null, 0], topE: [1150, 242, 100] };
 /** What of the plateau a tree must leave to them: [x, z, how far round]. */
-export const STANDS = [...Object.values(FIELDS).map(([x, z, r]) => [x, z, r + (r > 7 ? 10 : 3)]), ...Object.values(OPEN).map(([x, , z]) => [x, z, 24])];
+export const STANDS = [...Object.values(FIELDS).flat().map(([x, z, r]) => [x, z, r + 10]), ...Object.values(OPEN).map(([x, , z]) => [x, z, 24])];
 /** How a hauler stands over its crate, wherever it was set down. */
 const CRATES = { yardW: 0.7, port: 1.8, yardS: 0.9, topE: 2.4 };
-/** The places over `top`, by name: { at }, and `yaw` where a craft must stand one way; none where something stands or a dome of `state` is. */
-function places(state, top) {
-  const out = { bridgeE: { at: berthBy(1) }, bridgeW: { at: berthBy(-1) } }, domes = domesOf(state);
-  for (const [name, [x, y, z]] of Object.entries(OPEN)) out[name] = { at: [x, (y ?? topAt(x, z)) + 0.1, z] };
-  for (const [name, [x, z, r = 7]] of Object.entries({ ...LEDGES, ...FIELDS })) {
-    for (let d = 0; d <= 14 && !out[name]; d += 2) for (let a = 0; a < (d ? 12 : 1) && !out[name]; a++) {
-      const p = [x + Math.cos((a / 12) * TAU) * d, z + Math.sin((a / 12) * TAU) * d];
-      if (domes.some((o) => Math.hypot(p[0] - o.x, p[1] - o.z) < DOME_REACH + 12) || !offWays(p, r + 2)) continue;
-      const y = level(top, p, r, z > 300 ? 1.6 : 0.9); // (the rock by the strip is rougher)
-      if (y !== null) out[name] = { at: [p[0], y + 0.1, p[1]] };
-    }
+const domesOf = ({ spots }) => SPOTS.filter(({ id }) => spots[id]?.id === 'generator' && !spots[id].broken);
+/** The first of `marks` with level ground within `off` of it over `top`, clear of `domes` and the carts' ways, else the last as it is: [x, y, z]. */
+function landing(marks, off, top, domes) {
+  for (const [x, z, r = 7] of marks) for (let d = 0; d <= off; d += 2) for (let a = 0; a < (d ? 12 : 1); a++) {
+    const p = [x + Math.cos((a / 12) * TAU) * d, z + Math.sin((a / 12) * TAU) * d];
+    if (domes.some((o) => Math.hypot(p[0] - o.x, p[1] - o.z) < DOME_REACH + 12) || !offWays(p, r + 2)) continue;
+    const y = level(top, p, r, z > 300 ? 1.6 : 0.9); // (the rock by the strip is rougher)
+    if (y !== null) return [p[0], y + 0.1, p[1]];
   }
-  for (const name in CRATES) if (out[name]) out[name].yaw = CRATES[name];
+  const [x, z] = marks.at(-1);
+  return [x, Math.max(top(x, z), topAt(x, z)) + 0.1, z];
+}
+/** The places a flight of `state` over `top` goes between, by name: { at }, and `yaw` where a craft must stand one way. */
+function places(state, top) {
+  const domes = domesOf(state), out = { bridgeE: { at: berthBy(1) }, bridgeW: { at: berthBy(-1) } };
+  for (const [name, [x, y, z]] of Object.entries(OPEN)) out[name] = { at: [x, (y ?? topAt(x, z)) + 0.1, z] };
+  for (const [list, off] of [[LEDGES, 14], [FIELDS, 6]]) for (const [name, marks] of Object.entries(list)) out[name] = { at: landing(marks, off, top, domes) };
+  for (const name in CRATES) out[name].yaw = CRATES[name];
   return out;
 }
-const domesOf = ({ spots }) => SPOTS.filter(({ id }) => spots[id]?.id === 'generator' && !spots[id].broken);
+/** Where craft may come down between the town's terraces, [x, y, z]: no tree is planted there. */
+export const landings = (state, top) => Object.values(LEDGES).map((marks) => landing(marks, 14, top, domesOf(state)));
 /** Out of sight on bearing `leaves`, and back from `returns` later. */
 const gone = (leaves, returns = leaves) => ({ leaves, returns });
 
@@ -64,20 +74,20 @@ export const FLIGHTS = [
   { ...HAULER, what: 'hauler', from: 130, round: [['port', 3, 60, 'carry', [-150, 220], [-190, 20]], ['yardW', 3, 52, [-230, -20]], ['corner', 3, 56, [-230, 0]], ['yardW', 2, 68, 'carry', [-290, 40], [-250, 230]]] },
   { ...HAULER, what: 'hauler', from: 470, fast: 26, round: [['topE', 4, 108, 'carry', [700, -60], [340, -60], [170, 20]], ['yardS', 3, 58, [140, 190], [160, 290]], ['brinkE', 3, 60, [90, 300]], ['yardS', 3, 92, 'carry', [180, 0], [420, -110]]] },
   // Pairs, `pair` where the second keeps, and a plane: from cloud to cloud, over the roofs or high up.
-  { ...SKIFF, what: 'skiff 1', from: 240, fast: 50, room: 30, pair: [17, 3, 15], round: [[gone(155, 236), 3, 58, [-420, 260], [-210, 60], [-60, -160], [60, -420]], [gone(284, 330), 4, 74, [420, -260], [150, -90], [40, 130], [-40, 380]]] },
-  { ...SKIFF, what: 'cutter', size: 1.7, from: 700, fast: 62, room: 34, pair: [-24, 7, 20], round: [[gone(72, 20), 4, 214, [60, 420], [-110, 60], [-330, -120]], [gone(190, 128), 5, 196, [-330, 420], [-110, 90], [140, -260]], [gone(312, 340), 5, 226, [420, -160], [40, -120], [-260, -260]], [gone(215, 60), 4, 206, [160, 420], [-10, 130], [-220, 40]]] },
-  { ...SKIFF, what: 'plane', size: 2, from: 20, fast: 54, room: 12, round: [[gone(350, 262), 4, 158, [-160, -420], [80, -120], [430, -130]], [gone(325, 138), 5, 176, [-380, 330], [-150, 0], [60, -330]]] },
+  { ...SKIFF, what: 'skiff 1', from: 220, fast: 50, room: 30, pair: [17, 3, 15], round: [[gone(155, 236), 3, 58, [-420, 260], [-210, 60], [-60, -160], [60, -420]], [gone(284, 330), 4, 74, [420, -260], [150, -90], [40, 130], [-40, 380]]] },
+  { ...SKIFF, what: 'cutter', size: 1.7, from: 350, fast: 62, room: 34, pair: [-24, 7, 20], round: [[gone(72, 20), 4, 214, [60, 420], [-110, 60], [-330, -120]], [gone(190, 128), 5, 196, [-330, 420], [-110, 90], [140, -260]], [gone(312, 340), 5, 226, [420, -160], [40, -120], [-260, -260]], [gone(215, 60), 4, 206, [160, 420], [-10, 130], [-220, 40]]] },
+  { ...SKIFF, what: 'plane', size: 2, from: 420, fast: 54, room: 12, round: [[gone(350, 262), 4, 158, [-160, -420], [80, -120], [430, -130]], [gone(325, 138), 5, 176, [-380, 330], [-150, 0], [60, -330]]] },
   { ...SKIFF, what: 'skiff 0', from: 190, round: [['brinkW', 3, 66, [-380, 210], [-390, -80]], ['outW', 3, 58, [-120, -330], [90, -300], [150, -160]], ['yardN', 3, 74, [-150, -40], [-120, 190]]] },
-  { ...SKIFF, what: 'skiff 1', from: 500, round: [[gone(106, 247), 1, 96, [-330, -560], [-190, -110]], ['shade', 3, 84, [-90, 150], [30, 210], [50, 400]]] },
-  { ...SKIFF, what: 'skiff 2', from: 740, fast: 44, round: [['eastA', 3, 62, [330, -60], [190, 60], [100, 240], [80, 420]], [gone(58, 31), 1, 104, [640, 470], [90, 400], [20, 240], [140, -40], [290, -120]]] },
+  { ...SKIFF, what: 'skiff 1', from: 700, round: [[gone(106, 247), 1, 96, [-330, -560], [-190, -110]], ['shade', 3, 84, [-90, 150], [30, 210], [50, 400]]] },
+  { ...SKIFF, what: 'skiff 2', from: 490, fast: 44, round: [['eastA', 3, 62, [330, -60], [190, 60], [100, 240], [80, 420]], [gone(58, 31), 1, 104, [640, 470], [90, 400], [20, 240], [140, -40], [290, -120]]] },
   { ...SKIFF, what: 'skiff 1', from: 440, round: [['yardC', 3, 56, [-120, -160], [60, -150], [230, -70]], ['eastB', 3, 86, [330, -290], [20, -420], [-270, -290]]] },
-  { ...SKIFF, what: 'skiff 0', from: 590, fast: 37, round: [['westA', 3, 70, [-330, 70], [-150, 170], [30, 240], [110, 350]], [gone(98, 142), 2, 118, [-520, 420]]] },
-  { ...SKIFF, what: 'skiff 2', from: 900, round: [['outNW', 3, 78, [-100, -110], [-110, 90], [-40, 260], [-60, 480]], [gone(104, 128), 2, 88, [-330, 330], [-230, 20], [-160, -170]]] },
-  { ...SHUTTLE, what: 'shuttle 0', from: 780, round: [['south', 3, 64, [-20, 190]], ['bridge', 3, 52, [-170, 250]], ['ledgeW', 2, 60, [-90, 110]]] },
-  { ...SHUTTLE, what: 'shuttle 1', from: 940, round: [['ledgeE', 3, 72, [110, 90], [150, 190]], ['rockE', 3, 58, [60, 250]], ['foot', 3, 64]] },
-  { ...SHUTTLE, what: 'shuttle 2', from: 830, round: [['ledgeN', 3, 58, [-120, -230]], ['outNN', 3, 66, [120, -190]], ['back', 3, 54, [20, -110]]] },
-  { ...SHUTTLE, what: 'shuttle 0', from: 570, round: [['high', 3, 62, [160, -60]], ['low', 3, 50, [150, -120], [40, -190]]] },
-  { ...SHUTTLE, what: 'shuttle 1', from: 430, round: [['rockW', 3, 62, [-230, 230]], ['ledgeS', 2, 58, [-60, 190]]] },
+  { ...SKIFF, what: 'skiff 0', from: 430, fast: 37, round: [['westA', 3, 70, [-330, 70], [-150, 170], [30, 240], [110, 350]], [gone(98, 142), 2, 118, [-520, 420]]] },
+  { ...SKIFF, what: 'skiff 2', from: 640, round: [['outNW', 3, 78, [-100, -110], [-110, 90], [-40, 260], [-60, 480]], [gone(104, 128), 2, 88, [-330, 330], [-230, 20], [-160, -170]]] },
+  { ...SHUTTLE, what: 'shuttle 0', from: 360, round: [['south', 3, 64, [-20, 190]], ['bridge', 3, 52, [-170, 250]], ['ledgeW', 2, 60, [-90, 110]]] },
+  { ...SHUTTLE, what: 'shuttle 1', from: 990, round: [['ledgeE', 3, 72, [110, 90], [150, 190]], ['rockE', 3, 58, [60, 250]], ['foot', 3, 64]] },
+  { ...SHUTTLE, what: 'shuttle 2', from: 920, round: [['ledgeN', 3, 58, [-120, -230]], ['outNN', 3, 66, [120, -190]], ['back', 3, 54, [20, -110]]] },
+  { ...SHUTTLE, what: 'shuttle 0', from: 920, round: [['high', 3, 62, [160, -60]], ['low', 3, 50, [150, -120], [40, -190]]] },
+  { ...SHUTTLE, what: 'shuttle 1', from: 220, round: [['rockW', 3, 62, [-230, 230]], ['ledgeS', 2, 58, [-60, 190]]] },
 ];
 const ALOFT = 0.68; // of the round, about how much of it a craft spends on its way: it goes its round as often as that asks
 const WIDE = 456, CELL = 6, SIDE = (2 * WIDE) / CELL; // what the base stands on, and the squares it is looked at in
@@ -89,24 +99,24 @@ function talls(top) {
 }
 /** The ways each flight takes from stop to stop: over all that stands, round the tower and the domes. */
 function* flown(state, top) {
-  const at = places(state, top), domes = domesOf(state), tall = talls(top), discs = [[0, 0, 60], ...domes.map(({ x, z }) => [x, z, DOME_REACH + 12])];
+  const at = places(state, top), domes = domesOf(state);
+  yield null;
+  const tall = talls(top), square = (v) => Math.min(SIDE - 1, Math.max(0, Math.floor((v + WIDE) / CELL)));
   const over = (wide) => (x, z) => {
     if (Math.hypot(x, z) > 800) return 290; // the tops beyond, and what grows on them
     let y = topAt(x, z) + 24;
-    const square = (v) => Math.min(SIDE - 1, Math.max(0, Math.floor((v + WIDE) / CELL)));
     for (let i = square(z - wide), last = square(z + wide); i <= last; i++) for (let j = square(x - wide), end = square(x + wide); j <= end; j++) y = Math.max(y, tall[i * SIDE + j] + 13);
-    for (const d of domes) y = Math.max(y, LEVEL + Math.sqrt(Math.max(0, (DOME_REACH + 10) ** 2 - (x - d.x) ** 2 - (z - d.z) ** 2)));
+    for (const d of domes) y = Math.max(y, LEVEL + Math.sqrt(Math.max(0, (DOME_REACH + 12) ** 2 - Math.max(0, Math.hypot(x - d.x, z - d.z) - wide * 0.7) ** 2)));
     return y;
   };
+  yield null;
   for (const f of FLIGHTS) {
-    const stops = f.round.map(([where, wait, high, ...rest]) => ({ where, wait, high: LEVEL + high, via: rest.filter(Array.isArray), carry: rest.includes('carry') })).filter(({ where }) => where.leaves !== undefined || at[where]);
-    if (stops.length < 2) continue;
-    const least = over(f.room > 20 ? 20 : f.room), trips = stops.map(({ where, wait, high, via, carry }, i) => {
-      const next = stops[(i + 1) % stops.length].where, end = (w, deg) => (w.leaves === undefined ? at[w] : { at: [polar(deg, AWAY)[0], high, polar(deg, AWAY)[1]], gone: true });
-      return { keys: wayFrom(end(where, where.returns), end(next, next.leaves), { ...f, high, via, over: least, discs: discs.slice(high > LEVEL + 230 ? 1 : 0) }), wait, gone: where.leaves !== undefined, carry };
+    const least = over(f.room > 20 ? f.room : Math.max(8, f.room)), discs = [...domes.map(({ x, z }) => [x, z, DOME_REACH + 12]), [0, 0, 60]];
+    const trips = f.round.map(([where, wait, high, ...rest], i) => {
+      const next = f.round[(i + 1) % f.round.length][0], end = (w, deg) => (w.leaves === undefined ? at[w] : { at: [polar(deg, AWAY)[0], LEVEL + high, polar(deg, AWAY)[1]], gone: true });
+      return { keys: wayFrom(end(where, where.returns), end(next, next.leaves), { ...f, high: LEVEL + high, via: rest.filter(Array.isArray), over: least, discs }), wait, gone: where.leaves !== undefined, carry: rest.includes('carry') };
     });
-    const once = trips.reduce((n, { keys }) => n + keys.length, 0), times = Math.max(1, Math.round((ALOFT * ROUND) / once));
-    yield { ...f, trips: Array.from({ length: times }, (_, n) => trips.map((t, i) => ({ ...t, wait: t.wait * (0.7 + 0.2 * ((n * 2 + i) % 4)) }))).flat() };
+    yield { ...f, trips, times: Math.max(1, Math.round((ALOFT * ROUND) / trips.reduce((n, { keys }) => n + keys.length, 0))) };
   }
 }
 /** The crate a hauler carries on some of its ways, and leaves where it last set it down. */
@@ -152,19 +162,20 @@ function* driven(top) {
       const end = (o) => { const [x, z] = at(o.d, o.side); return { at: [x, high(x, z), z] }; };
       return { keys: wayFrom(end(a), end(b), { fast: 8.5 + (n % 4) * 0.8, via, ground: high, soft: 2 }), wait: 2 + ((n * 3 + i * 5) % 4) };
     });
-    yield { what: `cart ${n % 6}`, drives: true, from, size: 1.15, room: 0, trips: [...trips, ...trips] };
+    yield { what: `cart ${n % 6}`, drives: true, from, size: 1.15, room: 0, trips, times: 2 };
   }
 }
 
 /** All of it over `state`, laid into one timetable: each { what, size, keys, … }; in steps. */
 export function* timetable(state, top) {
   const sky = [];
-  for (const craft of flown(state, top)) { lay(sky, craft); yield; }
-  for (const craft of driven(top)) { lay(sky, craft); yield; }
+  for (const crowd of [flown(state, top), driven(top)]) for (const craft of crowd) {
+    // It goes its round as often as its `times`, the waits of no two alike; once less where that leaves it no room among the others.
+    for (let n = craft?.times ?? 0; n > 0; n--) if (lay(sky, { ...craft, trips: Array.from({ length: n }, (_, k) => craft.trips.map((t, i) => ({ ...t, wait: t.wait * (0.7 + 0.2 * ((k * 2 + i) % 4)) }))).flat() })) break;
+    yield;
+  }
   return sky;
 }
-/** Where they may come down between the town's terraces, [x, y, z]: no tree is planted there. */
-export function landings(state, top) { const at = places(state, top); return Object.keys(LEDGES).flatMap((name) => (at[name] ? [at[name].at] : [])); }
 const DRAWN = { ferry: () => ferry, hauler: () => hauler, cutter: () => cutter, plane: () => plane, skiff, shuttle, cart };
 /** Puts what `sky` has into the crowd `m` (movers.js). */
 export function traffic(m, sky) {

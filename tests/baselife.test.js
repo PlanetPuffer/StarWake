@@ -34,7 +34,9 @@ const flying = (m, kind = () => true) => m.list.flatMap(({ name, rows, way }, n)
 const inAir = (name) => !/^(cart|load)/.test(name), apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 /** Whether it is on its way at `k`, not standing and not gone. */
 const aloft = ({ here, goes }, k) => here(k) && goes(k);
-const PEACE = Object.entries(BASE_STATES).filter(([, s]) => !s.fight);
+const domesOn = (...ids) => ({ ...BASE_STATES.full, spots: { ...Object.fromEntries(Object.entries(BASE_STATES.full.spots).filter(([, s]) => s.id !== 'generator')), ...Object.fromEntries(ids.map((id) => [id, { id: 'generator', level: 1 }])) } });
+/** Bases at peace, and `full` with its domes on other spots, which cover other places to land. */
+const PEACE = [...Object.entries(BASE_STATES).filter(([, s]) => !s.fight), ...[['i2'], ['i4', 'i7'], ['i5', 'i8'], ['i3', 'i5']].map((ids) => [`domes on ${ids}`, domesOn(...ids)])];
 
 test('nothing that moves goes through anything that stands, whatever has been built or broken', () => {
   const { floor, round } = Math, key = (x, y, z) => (floor(x) + 1024) * 4194304 + (floor(y) + 512) * 2048 + floor(z) + 1024, turn = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3();
@@ -78,7 +80,7 @@ test('all of it flies and drives, no two ever near each other', () => {
   for (const [name, state] of PEACE) {
     const { m } = stood(state), air = flying(m, inAir), carts = flying(m, (n) => n.startsWith('cart'));
     assert.equal(air.length, FLIGHTS.reduce((n, f) => n + (f.pair ? 2 : 1), 0), `${name}: some craft found no room`);
-    assert.ok(carts.length >= 9, `${name}: ${carts.length} carts`);
+    assert.equal(carts.length, 10, `${name}: ${carts.length} carts`);
     for (const [list, least, still] of [[air, 15, 15], [carts, 14, 5.8]]) for (let k = 0; k < ROUND; k += 0.25) {
       const at = list.map((c) => c.at(k)), goes = list.map((c) => aloft(c, k));
       for (let i = 0; i < list.length; i++) if (list[i].here(k)) for (let j = 0; j < i; j++) if (list[j].here(k)) { const d = apart(at[i], at[j]); assert.ok(d > (goes[i] && goes[j] ? least : still), `${name}: ${list[i].what} and ${list[j].what} ${d.toFixed(1)} apart at ${k * BEAT} s, ${at[i].map(Math.round)}`); }
@@ -120,6 +122,7 @@ test('it is no pattern: over ten minutes no row at even gaps that lasts, none th
 
 test('every craft comes down on the ground or a roof, never under it, and a cart stays on its road', () => {
   const { m, top } = stood(BASE_STATES.full), under = (x, z) => Math.max(land.heightAt(x, z), Math.hypot(x, z) < 380 || (z < 170 && Math.hypot(x, z) < 600) ? topAt(x, z) : -99, top(x, z));
+  let pairs = 2; // of the skiffs, the two that only pass over
   for (const c of flying(m)) {
     let down = 0;
     for (let k = 0; k < ROUND; k += 0.5) {
@@ -129,7 +132,7 @@ test('every craft comes down on the ground or a roof, never under it, and a cart
       else assert.ok(Math.abs(y - topAt(x, z)) < 0.8, `${c.what} ${(y - topAt(x, z)).toFixed(2)} off the ground`);
       if (!aloft(c, k)) down++;
     }
-    assert.ok(c.what.startsWith('cutter') || c.what === 'plane' || c.what === 'skiff 1' || down > 100, `${c.what} never rests`);
+    assert.ok(c.what === 'cutter' || c.what === 'plane' || (c.what === 'skiff 1' && pairs-- > 0) || down > 100, `${c.what} never rests`);
   }
 });
 

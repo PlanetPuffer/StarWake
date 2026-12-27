@@ -10,28 +10,31 @@ export const ROWS = 4, ROUND = KEYS * ROWS, BEAT = 0.75;
 const STEP = 9, FINE = 3, LIFT = 7, TURN = 7, OFF = 4; // units between two points of a way as it is laid and as it is flown, straight up first, keys it turns in, once it is this many off the ground
 const between = (a, b, v) => Math.min(b, Math.max(a, v)), swing = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** The line on the map from `a` to `b` by `via`, bent round what stands higher than it is flown: `discs` [x, z, r]. */
+/** The line on the map from `a` to `b` by `via`, bent round `discs` [x, z, r], the last of them for certain: over the others it may have to climb. */
 function bent(a, b, via, discs) {
   const line = new THREE.CatmullRomCurve3([a, ...via, b].map((p) => new THREE.Vector3(p[0], 0, p.at(-1))), false, 'centripetal'), n = Math.max(2, Math.round(line.getLength() / STEP));
-  const from = line.getSpacedPoints(n).map(({ x, z }) => [x, z]);
-  let off = from.map(() => [0, 0]);
+  const from = line.getSpacedPoints(n).map(({ x, z }) => [x, z]), out = from.map((p) => [...p]), met = [];
   for (const [x, z, r] of discs) {
     if (Math.min(Math.hypot(a[0] - x, a.at(-1) - z), Math.hypot(b[0] - x, b.at(-1) - z)) < r) continue; // it starts or ends there
     let near = 0;
     from.forEach((p, i) => { if (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(from[near][0] - x, from[near][1] - z)) near = i; });
     if (Math.hypot(from[near][0] - x, from[near][1] - z) > r) continue;
     const [p, q] = [from[Math.max(0, near - 1)], from[Math.min(n, near + 1)]], long = Math.hypot(q[0] - p[0], q[1] - p[1]), side = [(q[1] - p[1]) / long, (p[0] - q[0]) / long], e = (from[near][0] - x) * side[0] + (from[near][1] - z) * side[1] < 0 ? -1 : 1;
-    for (let k = 0; k < 160; k++) { // the bend spreads both ways along the line until it is a gentle one
-      off = off.map((o, i) => (i && i < n ? [0, 1].map((j) => (off[i - 1][j] + off[i + 1][j]) / 2) : o));
-      for (let i = 1; i < n; i++) {
-        const [u, v] = [from[i][0] + off[i][0] - x, from[i][1] + off[i][1] - z];
-        if (Math.hypot(u, v) >= r) continue;
-        const [s, t] = [u + side[0] * e * r * 0.3, v + side[1] * e * r * 0.3], d = Math.hypot(s, t);
-        off[i] = [x + (s / d) * r - from[i][0], z + (t / d) * r - from[i][1]];
-      }
+    met.push([x, z, r, side[0] * e * r * 0.3, side[1] * e * r * 0.3]);
+  }
+  if (!met.length) return from;
+  const calm = () => { const was = out.map((p) => [...p]); for (let i = 1; i < n; i++) for (const j of [0, 1]) out[i][j] = from[i][j] + (was[i - 1][j] - from[i - 1][j] + was[i + 1][j] - from[i + 1][j]) / 2; };
+  for (let k = 0; k < 160; k++) { // the bend spreads both ways along the line until it is a gentle one
+    calm();
+    for (const [x, z, r, p, q] of met) for (let i = 1; i < n; i++) {
+      const [u, v] = [out[i][0] - x, out[i][1] - z];
+      if (Math.hypot(u, v) >= r) continue;
+      const d = Math.hypot(u + p, v + q);
+      out[i] = [x + ((u + p) / d) * r, z + ((v + q) / d) * r];
     }
   }
-  return evenly(from.map((p, i) => [p[0] + off[i][0], p[1] + off[i][1]]));
+  for (let k = 0; k < 8; k++) { const was = out.map((p) => [...p]); for (let i = 1; i < n; i++) for (const j of [0, 1]) out[i][j] = (was[i - 1][j] + 2 * was[i][j] + was[i + 1][j]) / 4; } // and no kink left where two pushed
+  return evenly(out);
 }
 /** `line` again with its points STEP apart: a bend had spread them. */
 function evenly(line) {
@@ -150,8 +153,11 @@ export function lay(sky, craft) {
 }
 /** `craft`'s place at share `u` of the round, as `add` of movers.js asks it. */
 export const placed = (craft) => (u) => craft.keys[Math.round(u * ROUND) % ROUND];
-/** One that keeps `by` [aside, up, behind] of `lead`, never quite the same, turning as it does: the second of a pair. */
+/** One that keeps `by` [aside, up, behind] of `lead`, never quite the same, and comes round slower than it turns: the second of a pair. */
 export const beside = (lead, [aside, up, behind]) => lead.keys.map((p, k) => {
-  const w = (TAU * k) / ROUND, x = aside * (1 + 0.16 * Math.sin(w * 23)), z = -behind * (1 + 0.3 * Math.sin(w * 31 + 1)), y = up + 1.5 * Math.sin(w * 27 + 2), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
-  return { ...p, at: [p.at[0] + x * c + z * s, p.at[1] + y, p.at[2] - x * s + z * c] };
+  const w = (TAU * k) / ROUND, x = aside * (1 + 0.16 * Math.sin(w * 23)), z = -behind * (1 + 0.3 * Math.sin(w * 31 + 1)), y = up + 1.5 * Math.sin(w * 27 + 2);
+  let c = 0, s = 0;
+  for (let i = -3; i <= 3; i++) { const q = lead.keys[(k + i + ROUND) % ROUND]; if (Math.hypot(q.at[0] - p.at[0], q.at[2] - p.at[2]) < 400) { c += Math.cos(q.yaw); s += Math.sin(q.yaw); } } // (not across the jump while it is gone)
+  const n = Math.hypot(c, s) || 1;
+  return { ...p, at: [p.at[0] + (x * c + z * s) / n, p.at[1] + y, p.at[2] + (z * c - x * s) / n] };
 });

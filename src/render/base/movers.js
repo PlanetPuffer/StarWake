@@ -3,9 +3,9 @@
 // Its lamps are drawn by the same picture (air.js).
 import * as THREE from 'three';
 import { inOneGo } from '../../core/steps.js';
-import { mix, mix3 } from './parts.js';
+import { mix3 } from './parts.js';
 import { skinMaterial } from './skin.js';
-import { TAU, createSoup } from './soup.js';
+import { createSoup } from './soup.js';
 
 export const KEYS = 256;
 const WIDE = KEYS * 2 + 1;

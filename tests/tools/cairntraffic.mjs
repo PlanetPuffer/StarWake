@@ -1,7 +1,8 @@
 // The traffic over Cairn (src/render/base/traffic.js) as it is laid, for whoever adds a craft or changes a way: how long each way takes, how much of
 // the round it is on its way or gone, how many are in the air at once, how many rows at even gaps there are (what tests/baselife.test.js forbids), and
 // what laying it costs.
-//   node tests/tools/cairntraffic.mjs [--states start,full] [--fit 150] [--trails out.svg --at 0,250,640]
+//   node tests/tools/cairntraffic.mjs [--states start,full,full:i2+i7] [--fit 150 --seed 7] [--trails out.svg --at 0,250,640]
+// --states: of render/base/showing.js; `full:i2+i7` is `full` with its dome generators on those spots.
 // --fit n: tries n other beginnings (`from`) and prints the best list of them, in FLIGHTS' order (about a second a try on a busy Mac).
 // --trails: every craft's way over 60 s from each moment, seen from above, as one picture (.svg).
 import fs from 'node:fs';
@@ -14,8 +15,9 @@ import { FLIGHTS, timetable } from '../../src/render/base/traffic.js';
 
 const arg = (name, otherwise) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? otherwise : process.argv[i + 1]; };
 const names = arg('states', 'start,full').split(','), far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-const tops = names.map((name) => { const shade = createShade(); for (const [piece, part] of Object.entries(piecesOf(BASE_STATES[name]))) { const { s, vines } = drawPiece(piece, part, bare); s.join(vines); shade.add(Float32Array.from(s.pos)); } return shade.top; });
-const laid = (n) => { const steps = timetable(BASE_STATES[names[n]], tops[n]); let most = 0, all = 0; for (;;) { const t = performance.now(), { done, value } = steps.next(), took = performance.now() - t; all += took; most = Math.max(most, took); if (done) return { sky: value, all, most }; } };
+const states = names.map((name) => { const [of, domes] = name.split(':'), state = BASE_STATES[of]; return domes ? { ...state, spots: { ...Object.fromEntries(Object.entries(state.spots).filter(([, s]) => s.id !== 'generator')), ...Object.fromEntries(domes.split('+').map((id) => [id, { id: 'generator', level: 1 }])) } } : state; });
+const tops = states.map((state) => { const shade = createShade(); for (const [piece, part] of Object.entries(piecesOf(state))) { const { s, vines } = drawPiece(piece, part, bare); s.join(vines); shade.add(Float32Array.from(s.pos)); } return shade.top; });
+const laid = (n) => { const steps = timetable(states[n], tops[n]); let most = 0, all = 0; for (;;) { const t = performance.now(), { done, value } = steps.next(), took = performance.now() - t; all += took; most = Math.max(most, took); if (done) return { sky: value, all, most }; } };
 const flying = (sky) => sky.filter((c) => !c.drives).flatMap((c) => (c.pair ? [c.keys, beside(c, c.pair)] : [c.keys]));
 const goes = (keys, k) => keys[k].size > 0 && far(keys[k].at, keys[(k + 1) % ROUND].at) > 0.01;
 /** The four that stand in a row at even gaps for two looks running, how often in the round. */
@@ -47,12 +49,13 @@ function judged() {
 
 names.forEach((name, n) => {
   const { sky, all, most } = laid(n);
-  console.log(`${name}: laid in ${all.toFixed()} ms, ${most.toFixed()} in the longest step; ${sky.filter((c) => c.drives).length} carts`);
-  for (const c of sky) { const share = (of) => `${Math.round((100 * c.keys.filter(of).length) / ROUND)}%`; console.log(`  ${c.what.padEnd(10)} ways of ${[...new Set(c.trips.map((t) => Math.round(t.keys.length * BEAT)))].join(', ')} s; on its way ${share((_, k) => goes(c.keys, k))}, gone ${share((k) => !k.size)}`); }
+  const up = Array.from({ length: ROUND }, (_, k) => flying(sky).filter((keys) => goes(keys, k)).length).sort((a, b) => a - b);
+  console.log(`${name}: ${up[0]} to ${up.at(-1)} on their way, ${up[ROUND / 2]} mostly; ${FLIGHTS.length - sky.filter((c) => !c.drives).length} left out; laid in ${all.toFixed()} ms, ${most.toFixed()} in the longest step; ${sky.filter((c) => c.drives).length} carts`);
+  if (names.length < 3) for (const c of sky) { const share = (of) => `${Math.round((100 * c.keys.filter(of).length) / ROUND)}%`; console.log(`  ${c.what.padEnd(10)} ways of ${[...new Set(c.trips.map((t) => Math.round(t.keys.length * BEAT)))].join(', ')} s; on its way ${share((_, k) => goes(c.keys, k))}, gone ${share((k) => !k.size)}`); }
 });
 let best = judged();
 console.log(best);
-for (let i = 0, seed = 7; i < Number(arg('fit', 0)); i++) {
+for (let i = 0, seed = Number(arg('seed', 7)); i < Number(arg('fit', 0)); i++) {
   const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647, f = FLIGHTS[Math.floor(next() * FLIGHTS.length)], was = f.from;
   f.from = Math.floor(next() * 102) * 10;
   const now = judged();
