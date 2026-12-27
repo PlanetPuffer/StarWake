@@ -36,9 +36,14 @@ import { angered, attackCard, comesAt, isBaseFight, settleAlone, worthTaking } f
 export const DART_PACK = 3;
 /** Skimmers (the Bloom's fighters) arrive in shoals of between these many, uneven by design (see planWaves). */
 export const SKIMMER_SHOAL = Object.freeze([2, 5]);
-/** The most of `role` that spawn together as one group: a dart pack, a skimmer shoal at its biggest, else one. */
-export const packOf = (role) => (role === 'dart' ? DART_PACK : role === 'skimmer' ? SKIMMER_SHOAL[1] : 1);
+/** The most of `role` that spawn together as one group: a dart pack, a skimmer shoal at its biggest, a pair of grazers, else one. */
+export const packOf = (role) => (role === 'dart' ? DART_PACK : role === 'grazer' ? 2 : role === 'skimmer' ? SKIMMER_SHOAL[1] : 1);
 export const PLANET_FROM = 3;      // planet sectors start at this sector…
+/**
+ * Grazers (grazer.js) fly over a planet from this sector, a pair in place of this share of its strafers' turns: two ships
+ * for one, the next group twice as long in coming, so half its strafers and never more ships (see the world's directSurface).
+ */
+export const GRAZERS_FROM = 3, GRAZER_TURNS = 1 / 3;
 const PLANET_ODDS = 1 / 3;  // …each one with these odds, never two in a row
 /**
  * The top of the curve: past this sector waves stop growing, enemies' damage stops and their hull grows more slowly;

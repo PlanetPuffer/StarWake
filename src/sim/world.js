@@ -31,6 +31,7 @@ import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, T
 import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '../gen/convoys.js';
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { createWalker } from './walkerfight.js';
+import { GRAZER, pairUp } from './grazer.js';
 import { hasWalker, planBeat, shapesFor } from '../gen/walkerpath.js';
 import { spheresOf } from '../gen/formations.js';
 import { districtClear } from '../gen/districts.js';
@@ -111,7 +112,7 @@ import { bountyFor } from './twists.js';
 import { createCloseCalls } from './closecall.js';
 import { TWISTS_APART, createSpaceEvents, drawSpaceEvent, shows, spaceEvent } from './spaceevents.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
-import { DART_PACK, FINALE_PAY, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
+import { DART_PACK, FINALE_PAY, GRAZERS_FROM, GRAZER_TURNS, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
 import { DUEL, duelists, halfWave } from './duel.js';
@@ -263,7 +264,7 @@ export const GATE_CLEAR = 60;
  * parts are paid apart (see bosspay.js): their POINTS only split their share of the boss's pay between them.
  */
 export const POINTS = Object.freeze({
-  dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
+  dart: 100, strafer: 150, grazer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
   carrier: 2000, droneswarm: 0, commanddrone: 800, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
   leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
@@ -628,6 +629,7 @@ const SPOT_GRID = 40;          // ground spots are drawn from a grid this fine o
 const PROP_START_CLEAR = 150;  // props keep this far from the surface's start…
 export const SPOT_CLEAR = TARGET_FOOTPRINT + 30; // …and from each ground spot
 const MIMIC_BURIED = 0.4;      // a dormant mimic on the ground sits this share of its radius over it
+const GRAZERS_APART = 22;      // each comes in this far to a side of the middle of its pair
 const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this often (seconds) while the objective stands,
 const RADAR_GAP = 0.6;         // this share as long while a radar dish stands (several do not stack),
 const RADAR_SPREAD = 0.5;      // when ground guns' spread is this share of the raiders'
@@ -851,6 +853,7 @@ export function createSim({
       ...plan.satellites.filter(kept).map((s) => ({ pos: s.pos, radius: s.radius, axis: s.axis, spin: s.spin, variant: null, satellite: s.design })),
     ]).map((a, index) => ({ ...a, index, pos: new Vector3(...a.pos), hp: rockHp(a.radius), hpMax: rockHp(a.radius), alive: true }));
   const derelictRng = createRng(seed).fork('derelict drops'); // its own stream, so a derelict's drop shifts no kill's
+  const grazerRng = createRng(seed).fork('grazers'); // whether a surface's strafer is a pair of grazers, and where they come from, so they shift no other draw
   const hostileRng = createRng(seed).fork('hostile satellites'); // the sector's hostile satellite and what it calls
   const ovarchRng = createRng(seed).fork('ovarch'); // where an ovarch's eggs go, the same way
   const swarmRng = createRng(seed).fork('droneswarm'); // the Swarm's drones, the same way
@@ -1148,6 +1151,7 @@ export function createSim({
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
   const broods = [];    // spores to hatch at the end of the step: { ship, role, count, sent, at } (see hatch)
   let fliers = [];      // on a surface in a run: the sector's mix that arrives by air (its mimics lie on the ground)
+  let grazes = false; // whether grazers fly here in place of half its strafers (see planFliers)
   let nextFlier = null; // the role of the surface director's next group, waiting for room
   // The arena's home, what strays turn back to: its middle (over it, on a surface). You start there, in an escort
   // beside the convoy's lead, facing along its route, in a defend beside the station, toward the first attack, or in an
@@ -1576,6 +1580,7 @@ export function createSim({
       const at = position ?? (ROLE_STATS[role].disguised ? findLurk() : undefined); // a disguised creature lurks ahead
       if (role === 'needlefin') return spawnShoal(at, quaternion, look, { fenced });
       if (role === 'barbshell' && !position) return spawnBarbshell(look);
+      if (role === 'grazer') return spawnGrazers(at, quaternion, look, { fenced, side, rings, host });
       const lead = sim.spawnEnemy(role, at, quaternion, look, { fenced, side, rings, host });
       if (!lead) return [];
       const group = [lead];
@@ -2270,6 +2275,7 @@ export function createSim({
     const air = surfaceMix(curve, plan.environment, surface.biome, sector.territory ?? null, ship.side).filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
+    grazes = curve >= GRAZERS_FROM && surface.biome !== 'city' && !home && !bloomHeld(sector.territory);
     sim.spawnTimer = ARRIVE_TIME;
   }
 
@@ -4745,10 +4751,10 @@ export function createSim({
 
   /**
    * Room at `p` for something of radius `size` (0 for a flier, which the margins cover): clear of rocks, hulks and
-   * props; then on a surface, inside the square, under the ceiling and SPAWN_HEIGHT over the ground; in space, inside
+   * props; then on a surface, inside the square, under the ceiling and `height` over the ground; in space, inside
    * the arena and away from the planets and the star's heat.
    */
-  function isClearSpawn(p, size = 0) {
+  function isClearSpawn(p, size = 0, height = SPAWN_HEIGHT) {
     _near.length = 0;
     obstacleGrid.query(p, size + 20, _near);
     if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + size + 20)) return false;
@@ -4756,9 +4762,49 @@ export function createSim({
     if (sim.snare && hullGap(sim.snare, p) < size + 20) return false; // nor inside the Snare
     if (deadShip && hullGap(deadShip, p) < size + FIELD_ROOM) return false; // nor in the dead ship
     if (sim.walker && hullGap(sim.walker.body, p) < size + 40) return false; // nor in the great walker's legs
-    if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT + size;
+    if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + height + size;
     if (p.length() > plan.arena - 100 - size) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50 + size);
+  }
+
+  /** Whether the ground round `p`, and on the level way `way` from it, falls away or rises gently: room for a pair of grazers coming in to get their noses up. */
+  function opensUp(p, way) {
+    for (let d = 0; terrain && d <= 200; d += 8) for (let s = -2; s <= 2; s++) {
+      const x = p.x + way.x * d - way.z * s * 12, z = p.z + way.z * d + way.x * s * 12;
+      if (Math.abs(terrain.surfaceAt(x, z) - (p.y - GRAZER.low)) > 6 + d * 0.3 && (d < 40 || terrain.surfaceAt(x, z) > p.y)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * A pair of grazers of one look, in low over the ground (see grazer.js): side by side at `at`, or SPAWN_MIN to SPAWN_MAX
+   * from you, behind a rise where one of the first places looked at has one, facing you. All on their own stream.
+   */
+  function spawnGrazers(at, quaternion, look, more) {
+    const r = ROLE_RADIUS.grazer[1], low = (p) => p.setY(terrain ? terrain.surfaceAt(p.x, p.z) + r + GRAZER.low : p.y), eye = player.alive ? player.flight.position : startPoint;
+    let spot = at ? low(at.clone()) : null, facing = null;
+    for (let attempt = 0; !at && attempt < 40; attempt++) {
+      const a = grazerRng.range(0, Math.PI * 2), out = grazerRng.range(SPAWN_MIN, SPAWN_MAX);
+      const p = low(new Vector3(eye.x + Math.cos(a) * out, eye.y, eye.z + Math.sin(a) * out));
+      if (!isClearSpawn(p, 0, r)) continue;
+      const turn = [0, 1, -1, 2, -2].find((t) => opensUp(p, _v.set(eye.x - p.x, 0, eye.z - p.z).normalize().applyAxisAngle(UP, t))); // facing you, or as near it as the ground lets them
+      if (turn === undefined) continue;
+      const hides = !terrain || groundHit(p, eye) !== null;
+      if (!hides && spot) continue;
+      spot = p;
+      facing = lookRotation(p, _v.add(p), new Quaternion());
+      if (hides) break;
+    }
+    if (!spot) return [];
+    quaternion ??= facing ?? lookRotation(spot, _v.copy(eye).setY(spot.y), new Quaternion());
+    const group = [];
+    for (const s of [-1, 1]) {
+      const p = low(rightOf(quaternion, new Vector3()).multiplyScalar(s * GRAZERS_APART).add(spot));
+      const e = sim.spawnEnemy('grazer', p, quaternion, look, more);
+      if (e) group.push(e);
+    }
+    if (group.length === 2) pairUp(...group);
+    return group;
   }
 
   /**
@@ -10916,18 +10962,22 @@ export function createSim({
   }
 
   /**
-   * The surface director: while the objective stands, a group from the sector's mix every SURFACE_GAP, once it fits
+   * The surface director: while the objective stands, a group from the sector's mix (or a pair of grazers for a strafer) every SURFACE_GAP, once it fits
    * under fieldMax, at a clear spot round the player (see findSpawnPoint). Without an objective, or while the great walker fights you, nothing.
    */
   function directSurface(dt) {
     if (!sim.objective || sim.objective.done || sim.walker?.mode === 'fight') return;
     sim.spawnTimer -= dt;
     if (sim.spawnTimer > 0) return;
-    nextFlier ??= pickRole(rng, fliers);
+    if (!nextFlier) {
+      nextFlier = pickRole(rng, fliers);
+      if (nextFlier === 'strafer' && grazes && grazerRng.chance(GRAZER_TURNS)) nextFlier = 'grazer';
+    }
     if (fieldMax - freeEnemies() < roomFor(nextFlier, packOf(nextFlier))) return;
     if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
+    const turns = nextFlier === 'grazer' ? 2 : 1; // a pair stands for two groups of one
     nextFlier = null;
-    sim.spawnTimer = (rng.range(...(sim.landing ? FLIER_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1)) / (sim.landing ? broodShare : 1);
+    sim.spawnTimer = (turns * rng.range(...(sim.landing ? FLIER_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1)) / (sim.landing ? broodShare : 1);
   }
 
   /**

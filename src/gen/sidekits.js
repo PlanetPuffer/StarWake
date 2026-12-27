@@ -10,7 +10,7 @@
 
 import { SINK, cannon, pair, part } from './parts.js';
 import { ROGUE_RINGS, SIDE_IDS, ownSide } from '../sim/sides.js';
-import { BELLY_MOUNT, BUZZ_SAW, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, eye, finishPlan, halfAt, hitBoxes, nacelle, planShip, plate, shockEmitter, sidePanel, topAt } from './shipplan.js';
+import { BELLY_MOUNT, BUZZ_SAW, CRADLE_MOUNT, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, eye, finishPlan, halfAt, hitBoxes, nacelle, planShip, plate, shockEmitter, sidePanel, topAt } from './shipplan.js';
 
 /** The sides that build the shared raider roles: the playable sides (sim/sides.js), and rogues. */
 export const RAIDER_SIDES = Object.freeze([...SIDE_IDS, 'rogue']);
@@ -225,6 +225,24 @@ function straferFrame(r, kit) {
   kit.tower(parts, { z: L * 0.1, w: W * 0.6, l: L * 0.4, top: H / 2, eyes: 3 });
   const engine = kit.engine(parts, [W * 0.25, 0, L / 2 + 0.25], 0.22, 0.6);
   return { parts, hull, engines: pair(...engine), guns: pair(tip[0], tip[1], tip[2] - 1.15) };
+}
+
+/** Low and broad: stub wings bent down to the ground, a lift fan on each shoulder, its engine up on a tall tail, two guns on a cradle under its chin. */
+function grazerFrame(r, kit) {
+  const L = r.range(4.2, 4.6), W = 1.1, H = 0.6, parts = [];
+  const hull = kit.hull(parts, { L, W, H });
+  kit.prow(parts, { z: -L / 2, W, H });
+  const wz = 0.35, front = -L / 2;
+  kit.wings(parts, { x0: halfAt(hull, wz)[0] - SINK, span: r.range(2.2, 2.5), z: wz, chord: 1.5, y: -0.05 });
+  parts.push(
+    part('fan', 'ring', [0.85, 0.85, 0.3], [0.95, 0.12, -0.9], { mirror: true, rot: [Math.PI / 2, 0, 0], material: 'dark' }),
+    part('tail', 'chamfer', [0.16, 1.3, 1], [0, H / 2 + 0.55, L * 0.36], { material: 'accent' }),
+    eye(0.24, [0, H * 0.3, front - 0.01]),
+  );
+  const at = [0, -H / 2 - 0.12, front + 0.9], guns = [];
+  for (const x of [-0.24, 0.24]) guns.push(cannon(parts, [x, at[1], at[2] - 0.2], 0.9, 0.06, { mirror: false, rings: 1, pivot: 0 }));
+  const engine = kit.engine(parts, [0, H / 2 + 1.25, L / 2 + 0.05], 0.28, 0.9, { mirror: false });
+  return { parts, hull, engines: [engine], guns, pivots: [{ ...CRADLE_MOUNT, at, guns: [0, 1] }] };
 }
 
 /** A short heavy hull behind its ram spike, its core glowing in a slot on its back, stub wings, twin engines. */
@@ -518,7 +536,7 @@ function tetherFrame(r, kit) {
 }
 
 const FRAMES = {
-  dart: dartFrame, strafer: straferFrame, rammer: rammerFrame, sniper: sniperFrame, minelayer: minelayerFrame, courier: courierFrame, frigate: frigateFrame,
+  dart: dartFrame, strafer: straferFrame, grazer: grazerFrame, rammer: rammerFrame, sniper: sniperFrame, minelayer: minelayerFrame, courier: courierFrame, frigate: frigateFrame,
   shielder: shielderFrame, gunboat: gunboatFrame, pulsedrone: pulsedroneFrame, scavenger: scavengerFrame, buzzsaw: buzzsawFrame,
 };
 /** The side-unique roles' frames (see sim/sides.js OWN_SIDE): each built by its own side alone. */
