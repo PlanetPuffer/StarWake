@@ -37,8 +37,8 @@ export function gantryLines(lines, sim) {
   if (w.mode === 'work' && since < SHOT) {
     const gun = w.plan.guns.findIndex((g) => g.kind === 'beam');
     mouthOf(w.gait, w.plan.guns[gun], w.aim[gun], 0, _p, _d);
-    _a.set(..._p);
-    beam(lines, _a, _b.set(..._d).multiplyScalar(FAR).add(_a), half * (1 - since / SHOT), 1 - since / SHOT);
+    _a.fromArray(_p);
+    beam(lines, _a, _b.fromArray(_d).multiplyScalar(FAR).add(_a), half * (1 - since / SHOT), 1 - since / SHOT);
   }
 }
 
@@ -66,7 +66,7 @@ function pours(lines, { gait, plan: { curtain } }, k, { terrain, time }) {
     const on = Math.min(1, 14 * k - 0.3 * i, 12 * (1 - k)); // it runs along them, and all stop together
     if (on <= 0) continue;
     onBody(gait, [curtain.from + ((curtain.to - curtain.from) * i) / (MOUTHS - 1), curtain.y, s * 9.4], _p);
-    _a.set(..._p);
+    _a.fromArray(_p);
     _b.set(_p[0], terrain.surfaceAt(_p[0], _p[2]), _p[2]);
     lines.add(_a, _b, _color.copy(BEAM_GLOW).multiplyScalar(on * (0.55 + 0.25 * Math.sin(time * 40 + i * 2.4 + s))), 1.7, NEAR);
   }
@@ -81,6 +81,6 @@ function box(lines, { gait, plan: { curtain } }, { wide }, ground, bright) {
     _way.set(_p[0], ground(_p[0], _p[2]) + 1, _p[2]);
     if (i) lines.add(_a, _way, _color, END_WIDTH, NEAR / 2);
     _a.copy(_way);
-    if (i < 4) lines.add(_b.set(..._p), _way, _color, END_WIDTH, NEAR / 2);
+    if (i < 4) lines.add(_b.fromArray(_p), _way, _color, END_WIDTH, NEAR / 2);
   }
 }

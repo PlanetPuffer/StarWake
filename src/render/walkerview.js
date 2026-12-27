@@ -12,6 +12,7 @@ const FIRES = 60;  // tongues and trails of it at once, at the most
 const OPENS = 2.2; // seconds its house takes to fall open
 const CRACK = 0.17; // …and so far for a crown's missiles
 const POURS = 260; // gouts of fire a second from its belly
+const SMOKES = 28; // puffs a second behind each of its rockets
 const CUT = new Color(2.2, 0.9, 0.35), _on = [0, 0, 0]; // where its beam meets the ground
 const DUST = 12;   // puffs a frame (at 60) along its stamp's ring
 
@@ -24,10 +25,16 @@ export function createWalkerView(sim, group, sun, effects) {
   const fire = createWreckFire(group, FIRES, sun), at = new Vector3(), { attacks } = it, { table: ATTACKS } = attacks;
   const great = plan.guns.findIndex((g) => g.kind === 'great'), flak = plan.guns.findIndex((g) => g.kind === 'flak'), beam = plan.guns.findIndex((g) => g.kind === 'beam');
   const dust = new Color(sim.terrain.plan.ground[0]).lerp(new Color(0xffffff), 0.12); // the ground's own
-  let near = null, wrecked = false, shook = 0, open = 0, crack = 0; // `open`: its house, by its fall; `crack`: for its missiles
+  let near = null, wrecked = false, shook = 0, open = 0, crack = 0, puffs = 0; // `open`: its house, by its fall; `crack`: for its missiles
   group.add(walker.object);
   walker.object.name = 'walker';
 
+  /** A rocket's flame and its smoke, just behind it. */
+  const trail = (b) => {
+    if (b.kind !== 'rocket' || b.source !== it.core.id) return;
+    effects.flame(at.copy(b.vel).normalize().multiplyScalar(-6 - Math.random() * 4).add(b.pos), CUT, 1.8, 0.1);
+    effects.smoke(at, 3);
+  };
   /** What it throws up: its stamp's dust, its core's fire, the dust as it comes down (its guns' fire is drawn from their events: actors.js). */
   function throwUp(dt) {
     const { ring, vent, curtain, sweep } = attacks, { gait } = it;
@@ -39,12 +46,13 @@ export function createWalkerView(sim, group, sun, effects) {
     if (curtain) for (let i = 0; i < POURS * dt; i++) {
       const { from, to, y } = plan.curtain;
       onBody(gait, [from + Math.random() * (to - from), y, (Math.random() - 0.5) * 1.6 * ATTACKS.curtain.wide], _on);
-      effects.pourFire(at.set(..._on), sim.terrain.surfaceAt(_on[0], _on[2]), ATTACKS.curtain.wide);
+      effects.pourFire(at.fromArray(_on), sim.terrain.surfaceAt(_on[0], _on[2]), ATTACKS.curtain.wide);
     }
     if (sweep && sweep.to.distanceTo(sweep.from) < ATTACKS.sweep.to) { // the ground it cuts
       effects.flame(sweep.to, CUT, 26, 0.5);
       for (let i = 0; i < 3; i++) effects.dustUp(sweep.to, Math.random() - 0.5, Math.random() - 0.5, 60, 12, dust);
     }
+    for (puffs += SMOKES * dt; puffs >= 1; puffs--) sim.projectiles.forEachActive(trail);
     if (it.mode === 'dead' && !it.settled && gait.dying > GROAN + FALL * 0.7 && shook++ < 30) {
       const a = Math.random() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = plan.girth * (0.6 + Math.random()), x = gait.pos[0] + c * r, z = gait.pos[2] + s * r;
       for (let i = 0; i < 4; i++) effects.dustUp(at.set(x, sim.terrain.surfaceAt(x, z) + 3, z), c, s, 40, 18, dust);

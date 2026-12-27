@@ -10,7 +10,7 @@ const gantry = { id: 'gantry' };
 /** Your ship on its way at `speed`, as it points. */
 const on = (speed) => f.velocity.copy(nose()).multiplyScalar(speed);
 /** Up over where the beam will go, once `go` is so; until then on at it. */
-const over = (go) => fly(go ? f.position.clone().add(nose().setY(0).normalize().multiplyScalar(200)).add(v(0, 230, 0)) : mid().add(v(0, 10, 0)), go ? 0.09 : 0.05, go ? 1 : 0.35);
+const over = (go) => fly(go ? f.position.clone().add(nose().setY(0).normalize().multiplyScalar(200)).add(v(0, 95, 0)) : mid().add(v(0, 10, 0)), go ? 0.09 : 0.05, go ? 1 : 0.35);
 const stopped = () => Boolean(a.lines[0]?.stopped);
 let went = false;
 

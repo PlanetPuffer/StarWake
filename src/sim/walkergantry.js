@@ -29,7 +29,7 @@ export const GANTRY = {
   sweep: { to: 1500, rest: 2.8, warn: 2.5, hold: 1.9, arc: 1.3, lasts: 1.1, half: 6, climbs: 6, damage: 105, more: 2, again: 2.1, stops: 1.8 },
   curtain: { near: 90, rest: 5, warn: 1.4, lasts: 1.2, wide: 14, damage: 34 },
   guns: { to: 400, rest: 3, warn: 0.5, shots: 4, every: 0.12, speed: 260, spread: 1.4, damage: 4, reads: true },
-  rockets: { to: 420, rest: 3.6, warn: 1.5, every: 0.05, ahead: 1, apart: 3, speed: 190, size: 2, damage: 38 },
+  rockets: { to: 420, rest: 3.6, warn: 1.5, every: 0.05, ahead: 1, apart: 3, speed: 190, size: 2, damage: 38, kind: 'rocket' },
   missiles: { to: 1500, rest: 8, warn: 1.2, damage: 4, alone: 10, within: 4.5, beyond: 400, more: 3 },
 };
 
