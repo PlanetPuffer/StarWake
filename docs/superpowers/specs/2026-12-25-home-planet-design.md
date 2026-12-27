@@ -1457,7 +1457,7 @@ what guns on the wall are measured beside. That one lone field gun made it worse
 - **What the base does by itself keeps pace with the sector:** `BASE_FIRE` is 0.0192 times what the sector makes of the attackers' hulls (0.033 at 8, 0.038 at 12: 0.029 to 0.037 at each were flown; it was 0.045 at every one), so that everything
   built but its ships wins about half at 8 and at 12 alike. On what you have hit it is 0.345 (`SPOTTED_FIRE`, 0.45 before): with the ships up his own share of the force had gone under 40%.
 
-An average pilot behind a whole wall at I with the free two guns, 48 fights each, seeds 501 to 548, fights won of 24:
+An average pilot behind a whole wall at I with the free two guns (the beam tower's `fire` then 4), 48 fights each, seeds 501 to 548, fights won of 24:
 
 | more guns | none | 3 field guns | 2 beam towers | 3 pop-ups | 3 flak guns |
 |---|---|---|---|---|---|
@@ -1487,10 +1487,24 @@ The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base doe
 - **Left to the second PR:** one click to buy onto a spot, dragging from and to the panel, arrows over lit places only, Shift and an arrow for the line, the wider panel, the words of §12a's top line.
 - **Taking the guns down before a skipped attack** costs more to mend than leaving them (400 attacks each): everything built 6,200 against 1,900, a middle base 2,400 and 700, after a tenth run 1,300 and 550, the
   first small one 400 and 280. What skipping costs a base with nothing in store (`basepace.mjs`) is the same to the last figure.
-- **One gun everywhere** (`basefight.mjs --all <gun>`: 26 spots, field guns where it may not stand; nobody firing, seeds 1 to 24, won of 24 at sectors 8 and 12): the mixed base **21 and 22** (the same seeds
-  before this PR: 21 and 21), flak gun 6 and 3, pop-up gun 5 and 3, beam tower 1 and 0, field gun, siege mortar, rocket carrier, flak battery and point defence 0 and 0. The flak gun is as it was: no longer a doubt.
-- ***Open:* missile batteries everywhere win 24 and 24, more than the mixed base,** which §12a does not allow. They clear the sky and the wall's eight field guns the ground; before the store they had the eight
-  inside spots alone. With `GUNS.battery.fire` at 2 in place of 3 they win 23 and 23; at 1.5, 18 and 21, but the mixed base then 20 and 17: it leans on its own two. To settle before this is merged.
+- **Any gun on any spot, weighed** *(Ruling)*: the missile battery's `fire` is 1.5 (3 before) and the beam tower's 5 (4 before); no price moves. With 3, batteries on every spot won 24 of 24 at 8 and at 12 with
+  nobody firing, more than the mixed base, which §12a does not allow: they clear the sky and the wall's eight field guns the ground. Halved alone, the mixed base loses a little too, which six beam towers at 5 give back.
+  Everything built, nobody firing, won of 24 (96 fights each, seeds 501 to 596):
+
+  | | sector 8 | sector 12 |
+  |---|---|---|
+  | the mixed base before this PR | 20.3 | 19.3 |
+  | with the store and the mended guns, battery 3, beam tower 4 | 20.5 | 17.8 |
+  | **the mixed base now** | **19.3** | **19.3** |
+  | **missile batteries on every spot now** | **15.8** | **17.5** |
+
+- **Others flown** (48 fights at each sector, seeds 501 to 548, won of 24 at 8 and 12): battery at 1, the mix 18.5 and 17, batteries 6 and 4.5; siege mortar, rocket carrier and flak battery raised as well changed nothing. Battery 1.5, beam tower 4.5, flak
+  gun 9 and pop-up gun 14: 18.5 and 16.5. Battery 1.25, beam tower 6 and pop-up gun 14: 22 and 21 (96 each), too strong.
+- **The other guns on every spot** (seeds 1 to 24, won of 24 at 8 and 12): flak gun 6 and 3, pop-up gun 5 and 3, beam tower 3 and 3, field gun, siege mortar, rocket carrier, flak battery and point defence 0 and 0. The flak gun is as it was: no longer a doubt.
+- **A battery bought is still worth its price:** behind a whole wall at I with the free two guns an average pilot wins 9.5 of 24 at 12, with two batteries more 19.5, with two beam towers 14.5 (48 fights each, seeds 501 to 548).
+- **Batteries are held to the mixed base over the same fights** in `tests/basebandsships.test.js`, which flies it already.
+- **Sector 12 looked worse at first** (17.8 of 24, 19.3 before this PR). @@CAUSE@@
+- **Alike in the store** is alike in how it broke, in given or bought, and in what the yard mends next too: their prices differ, or what may be done with them.
 
 ### Day and night
 

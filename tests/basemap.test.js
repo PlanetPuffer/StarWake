@@ -599,6 +599,6 @@ test('the store says `mended next` of what the yard is on, marked or not, and of
   const next = (yard, builders = {}) => baseMapModel({ ...mergeProgress(null, 7), credits: 9999, base: { ...newBase(), lots: { l1: { id: 'builders', level: 1, ...builders } }, store: store(['popup', 1, { broken: true }], ['flak', 1, { broken: true }]), yard: { cleared: 0, next: yard } } })
     .panel.parts.find((p) => p.title === 'In store').things.filter((t) => t.name.endsWith('mended next')).map((t) => t.at);
   assert.deepEqual([next('store0'), next('store1')], [['store0'], ['store1']]);
-  assert.equal(next(null).length, 1, 'the cheapest, with none marked');
+  assert.deepEqual(next(null), ['store1'], 'the cheapest, with none marked');
   assert.deepEqual(next('store0', { broken: true }), []);
 });
