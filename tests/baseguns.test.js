@@ -145,6 +145,20 @@ test('a smoke gun lays its cloud over what is being shelled: theirs lose it, you
   assert.ok(fired.length > 0, 'the battery fires on out of it');
 });
 
+test('a gun that hits both goes for a vehicle before a dropship still in its shield, which mostly lands with it whatever is spent on it', () => {
+  for (const id of ['beamtower', 'popup']) {
+    const sim = baseSim({ base: baseWith({ [id === 'popup' ? 'o1' : 'w3']: id }), quiet: true }), gun = sim.baseFight.guns.guns.find((g) => g.ship.role === id).ship, { x, z } = gun.flight.position, out = 1 + 180 / Math.hypot(x, z);
+    const [truck, ship] = [foeAt(sim, 'hegemony', false, x * out, z * out), foeAt(sim, 'hegemony', true, x * (1 + 90 / Math.hypot(x, z)), z * (1 + 90 / Math.hypot(x, z)), 60)];
+    ship.ship.lander = { shielded: true };
+    assert.equal(foeOf(gun, sim), truck.ship, id);
+    ship.ship.lander.shielded = false;
+    assert.equal(foeOf(gun, sim), ship.ship, `${id}: its shield down, it is the nearest`);
+    ship.ship.lander.shielded = true;
+    truck.ship.alive = false;
+    assert.equal(foeOf(gun, sim), ship.ship, `${id}: with nothing else it shoots at that`);
+  }
+});
+
 test('a gun takes the nearest foe of its kind, but stays on the one you are shooting', () => {
   const sim = baseSim({ quiet: true, base: baseWith({ i4: 'battery' }, { free: false }) }), gun = gunAt(sim, 'i4'), p = gun.flight.position;
   const far = foeAt(sim, 'hegemony', true, p.x, p.z - 300), near = foeAt(sim, 'hegemony', true, p.x, p.z - 150);

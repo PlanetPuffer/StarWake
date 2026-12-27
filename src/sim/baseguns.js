@@ -32,6 +32,8 @@ const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by
 export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(e, now);
 /** One you have hit counts as this much of its distance to a gun that picks a foe: they turn to it. */
 const SPOTTED_NEAR = 0.25;
+/** To a gun that hits the ground too, a dropship still in its shield is this many times as far off: nearly all of what is spent on that shield is lost as it lands (see lander.js shieldFails). */
+const SHIELDED_FAR = 6;
 /** To a gun that is for what flies first, what is on the ground is this much farther. */
 const AFTER = 1e4;
 /** A gun looks for a foe this often (s). */
@@ -62,7 +64,7 @@ export const GUNS = Object.freeze({
   rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, fire: 20 },
   battery: { air: true, ground: false, reach: 600, fire: 3 },
   flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach, straight: true, fire: 3 },
-  beamtower: { air: true, ground: true, reach: 650, straight: true, fire: 2 },
+  beamtower: { air: true, ground: true, reach: 650, straight: true, fire: 4 },
 });
 /** What a gun is at while it stays on whom it is on. */
 const HOLDS = new Set(['rise', 'aim', 'light', 'set', 'fire']);
@@ -90,12 +92,12 @@ const crowd = (e, sim) => sim.enemies.reduce((n, o) => n + (o.alive && o.ofLandi
  */
 export function foeOf(ship, sim) {
   const now = ship.ai.quarry, p = sim.player;
-  const { straight, fliers, airFirst } = GUNS[ship.role], tower = straight ? sim.standing[0] : null;
+  const { ground, straight, fliers, airFirst } = GUNS[ship.role], tower = straight ? sim.standing[0] : null;
   if (now && !(airFirst && now.grounded) && mayTake(ship, now) && (HOLDS.has(ship.ai.mode) || (p.alive && p.target === now && sim.time - now.hurtAt <= YOURS_FOR))) return now;
   let best = null, bestD = Infinity;
   for (const e of sim.enemies) {
     if (!mayTake(ship, e)) continue;
-    const d = (_rel.length() * (spotted(e, sim.time) ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers)) / (ship.role === 'mortar' ? crowd(e, sim) ** 2 : 1) + (airFirst && e.grounded ? AFTER : 0);
+    const d = (_rel.length() * (ground && !airFirst && e.lander?.shielded ? SHIELDED_FAR : 1) * (spotted(e, sim.time) ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers)) / (ship.role === 'mortar' ? crowd(e, sim) ** 2 : 1) + (airFirst && e.grounded ? AFTER : 0);
     if (d < bestD && !(tower && shipHit(tower, ship.flight.position, e.flight.position, 0, 1) !== null)) [best, bestD] = [e, d];
   }
   return best;
