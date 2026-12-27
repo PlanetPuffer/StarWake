@@ -6,13 +6,14 @@
 //   --ratio N     device pixel ratio (default 2)          --size WxH    the window (default 1728x1000)
 //   --turn N      also N frames of a slow turn (a fifth of a degree each), `<scene>-<build>-turn<i>.png`: do edges crawl?
 //   --bare        without the flight display
+//   --low         at Low, drawn as on a display with frames to spare (a 120 Hz one: headless shows 60)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { SCENES, openGame, setScene } from './gamepage.mjs';
 
-const o = { out: process.argv[2], scenes: ['space'], ratio: 2, size: [1728, 1000], html: [], turn: 0, bare: false };
+const o = { out: process.argv[2], scenes: ['space'], ratio: 2, size: [1728, 1000], html: [], turn: 0, bare: false, low: false };
 const argv = process.argv.slice(3);
 for (let i = 0; i < argv.length; i++) {
   const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
@@ -21,6 +22,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (flag === '--ratio' || flag === '--turn') o[flag.slice(2)] = Number(value());
   else if (flag === '--size') o.size = value().split('x').map(Number);
   else if (flag === '--bare') o.bare = true;
+  else if (flag === '--low') o.low = true;
   else throw new Error(`unknown option ${flag}`);
 }
 if (!o.out || !o.html.length) throw new Error('an output folder and --html name=file are needed');
@@ -51,7 +53,11 @@ try {
     const tab = await openGame(browser, file, o);
     if (o.bare) await tab.addStyleTag({ content: 'body > :not(canvas) { visibility: hidden !important; }' });
     const save = async (label) => {
-      await tab.evaluate(() => starwake.gfx.render());
+      await tab.evaluate((low) => {
+        const { gfx } = starwake;
+        if (low) { gfx.setQuality('low'); gfx.setSpare?.(true); } // a build from before has no sharper Low
+        gfx.render();
+      }, o.low);
       const png = await tab.screenshot({ animations: 'disabled' });
       writeFileSync(join(o.out, `${label}.png`), png);
       return png.toString('base64');

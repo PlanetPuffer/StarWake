@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FRAME_RATE, IDLE_RATE, advanceAccumulator, createLoop, createPacer, frameRateOf, refreshesPerFrame } from '../src/platform/loop.js';
+import { COOL_RATE, FRAME_RATE, IDLE_RATE, advanceAccumulator, createLoop, createPacer, drawRate, frameRateOf, graphicsOf, refreshesPerFrame } from '../src/platform/loop.js';
 
 const DT = 1 / 60;
 
@@ -40,6 +40,12 @@ test('a frame takes the whole number of refreshes that lands nearest the rate as
   assert.equal(at(120, Infinity), 1, 'the display setting draws every refresh');
 });
 
+test('Low quality draws every third refresh of a 120 Hz display, and never fewer than 39 a second: at 60 Hz it draws all 60', () => {
+  const hzs = [48, 60, 75, 90, 100, 120, 119.88, 144, 165, 200, 240, 360];
+  assert.deepEqual(hzs.map((hz) => refreshesPerFrame(hz, COOL_RATE)), [1, 1, 1, 2, 2, 3, 3, 3, 4, 5, 6, 9]);
+  for (const hz of hzs) assert.ok(refreshesPerFrame(hz, COOL_RATE) >= refreshesPerFrame(hz, FRAME_RATE), `${hz} Hz: never more frames than High`);
+});
+
 /** The times `pacer` draws at, of the refreshes in `times`. */
 const drawn = (pacer, times, target = FRAME_RATE) => times.filter((t) => pacer.due(t, target));
 const refreshes = (hz, seconds, from = 0) => Array.from({ length: Math.round(hz * seconds) }, (_, i) => from + (i * 1000) / hz);
@@ -47,10 +53,11 @@ const gaps = (times) => times.slice(1).map((t, i) => t - times[i]);
 /** Small, repeatable noise, up to `ms` either way. */
 const jitter = (times, ms) => times.map((t, i) => t + ms * Math.sin(i * 12.9898));
 
-for (const [hz, fps] of [[60, 60], [75, 75], [100, 50], [120, 60], [144, 72], [165, 55], [240, 60]]) {
-  test(`on a ${hz} Hz display frames are drawn at ${fps}, evenly, with whole or rounded or shaky timestamps`, () => {
+const AT = [[60, 60, 60], [75, 75, 75], [90, 90, 45], [100, 50, 50], [120, 60, 40], [144, 72, 48], [165, 55, 41.25], [240, 60, 40]]; // Hz, frames a second at High, at Low
+for (const [hz, high, low] of AT) for (const [target, fps] of [[FRAME_RATE, high], [COOL_RATE, low]]) {
+  test(`on a ${hz} Hz display frames meant for ${target} a second are drawn at ${fps}, evenly, with whole or rounded or shaky timestamps`, () => {
     for (const [what, times] of [['exact', refreshes(hz, 4)], ['in whole ms', refreshes(hz, 4).map(Math.round)], ['shaky', jitter(refreshes(hz, 4), 0.4)]]) {
-      const settled = drawn(createPacer(), times).filter((t) => t > 500);
+      const settled = drawn(createPacer(), times, target).filter((t) => t > 500);
       assert.ok(Math.abs(settled.length / 3.5 - fps) < 1, `${what}: ${settled.length / 3.5} a second`);
       for (const g of gaps(settled)) assert.ok(Math.abs(g - 1000 / fps) < 1.6, `${what}: a gap of ${g} ms`); // the timestamps' own error, no refresh more or less
     }
@@ -184,4 +191,60 @@ test('a loop paused, or paused and resumed, from inside its own frame is left wi
   } finally {
     screen.done();
   }
+});
+
+test('at Low quality frames are evenly spaced, and the ship moves as far in each', () => {
+  for (const [hz, gap] of [[60, 1], [90, 2], [100, 2], [120, 3], [144, 3]]) {
+    const times = refreshes(hz, 3, 1000), late = drawn(createPacer(), times, COOL_RATE).slice(-60);
+    for (let i = 1; i < late.length; i++) assert.ok(Math.abs((late[i] - late[i - 1]) * hz / 1000 - gap) < 0.1, `${hz} Hz: a frame after ${late[i] - late[i - 1]} ms`);
+    // As drawn: the steps done, and `alpha` of the last one still to come.
+    const screen = byHand(), seen = [];
+    try {
+      let steps = 0;
+      const loop = createLoop({ step: () => { steps++; }, frame: (dt, alpha) => seen.push(steps + alpha), rate: () => COOL_RATE });
+      loop.start();
+      for (const t of times) screen.refresh(t);
+      loop.setPaused(true);
+    } finally {
+      screen.done();
+    }
+    const last = seen.slice(-60);
+    for (let i = 1; i < last.length; i++) assert.ok(Math.abs(last[i] - last[i - 1] - (60 * gap) / hz) < 0.05, `${hz} Hz: ${last[i] - last[i - 1]} steps of motion in a frame`);
+  }
+});
+
+test('a display with frames to spare at Low is known after a second and more, whatever is drawn, and told once', () => {
+  const spare = (hz, target = COOL_RATE) => { const pacer = createPacer(); drawn(pacer, refreshes(hz, 3, 1000), target); return pacer.spare; };
+  assert.deepEqual([60, 75, 90, 100, 120, 144, 165, 240].map((hz) => spare(hz)), [false, false, true, false, true, true, true, true]);
+  assert.deepEqual([FRAME_RATE, IDLE_RATE, Infinity].map((target) => spare(120, target)), [true, true, true], 'ready for when Low is asked for');
+  const screen = byHand(), told = [];
+  try {
+    const loop = createLoop({ step() {}, frame() {}, rate: () => COOL_RATE, onSpare: (is) => told.push(is) });
+    loop.start();
+    for (const t of refreshes(120, 1, 1000)) screen.refresh(t);
+    assert.deepEqual(told, [], 'not yet sure');
+    for (const t of refreshes(120, 3, 2000)) screen.refresh(t);
+    assert.deepEqual(told, [true]);
+    for (const t of refreshes(60, 0.6, 5000)) screen.refresh(t); // slowed for a moment
+    for (const t of refreshes(120, 3, 5600)) screen.refresh(t);
+    assert.deepEqual(told, [true], 'a slow moment does not change the picture');
+    for (const t of refreshes(60, 3, 8600)) screen.refresh(t); // the window moved to another display
+    assert.deepEqual(told, [true, false]);
+    loop.setPaused(true);
+  } finally {
+    screen.done();
+  }
+});
+
+test('what is drawn a second: Low 40 where High draws 60, a waiting screen 30 at either, and every refresh when asked', () => {
+  assert.deepEqual([false, true].map((low) => drawRate('60', low)), [FRAME_RATE, COOL_RATE]);
+  assert.deepEqual([false, true].map((low) => drawRate('60', low, true)), [IDLE_RATE, IDLE_RATE]);
+  assert.deepEqual([false, true].map((low) => drawRate('display', low, true)), [Infinity, Infinity]);
+});
+
+test('the pause screen names the rate it comes to, and only Low at that rate is drawn sharper', () => {
+  assert.deepEqual(graphicsOf('60', true, true), { sharper: true, shown: '40' });
+  assert.deepEqual(graphicsOf('60', true, false), { sharper: false, shown: '60' }, 'a 60 Hz display');
+  assert.deepEqual(graphicsOf('60', false, true), { sharper: true, shown: '60' }, 'High: ready for when Low is asked for');
+  assert.deepEqual(graphicsOf('display', true, true), { sharper: false, shown: 'display' });
 });

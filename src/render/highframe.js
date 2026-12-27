@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SHARPENED, sharpness } from './sharpen.js';
 
 /** The bloom's luminance threshold: light above it glows over its surroundings (see UnrealBloomPass). */
 export const BLOOM_THRESHOLD = 0.72;
@@ -135,28 +136,29 @@ const BENT_READ = `vec2 at = vUv;
 			}
 			gl_FragColor = vec4(seen.rgb, 1.0);`; // the canvas is laid on the page by its alpha
 const ADD_LIGHT = 'gl_FragColor.rgb += texture2D( tLight, vUv ).rgb;';
-// Drawn with fewer pixels than the display has, the picture is stretched over them by the browser, which softens it a little:
-// each pixel is set off from the four beside it by as much. What they hold is light, which may be a thousand times
-// brighter at one than at the next: it is weighed as the tone mapping shows it, near enough, and never set off past the
-// darkest and the lightest of the five, so no light gets a ring and no edge a rim.
+// Set off as sharpen.js says. What the frame holds is light, which may be a thousand times brighter at one pixel than at
+// the next: it is weighed as the tone mapping shows it, near enough. A broken pixel (NaN) beside one counts as that one.
 const SHARPEN = /* glsl */ `
 			if (uSharp.z > 0.0) {
-				vec2 t = uSharp.xy; // a pixel
-				vec3 c = shown(gl_FragColor.rgb), n = shown(texture2D(tDiffuse, at + vec2(0.0, t.y)).rgb), s = shown(texture2D(tDiffuse, at - vec2(0.0, t.y)).rgb);
-				vec3 e = shown(texture2D(tDiffuse, at + vec2(t.x, 0.0)).rgb), w = shown(texture2D(tDiffuse, at - vec2(t.x, 0.0)).rgb);
-				vec3 least = min(c, min(min(n, s), min(e, w))), most = max(c, max(max(n, s), max(e, w)));
-				c = clamp(c + uSharp.z * (4.0 * c - n - s - e - w), least, most);
-				gl_FragColor.rgb = c * c / max(1.0 - c * c, 1e-4);
+				vec3 c = shown(gl_FragColor.rgb);
+				gl_FragColor.rgb = sharpened(c, beside(at + vec2(0.0, uSharp.y), c), beside(at - vec2(0.0, uSharp.y), c), beside(at + vec2(uSharp.x, 0.0), c), beside(at - vec2(uSharp.x, 0.0), c), uSharp.z);
+				gl_FragColor.rgb *= gl_FragColor.rgb;
+				gl_FragColor.rgb /= max(1.0 - gl_FragColor.rgb, 1e-4);
 			}`;
-
-const SHARP = 0.2; // as much of what a point of the window shows stands out as with 2 pixels to a point (tests/tools/lookpairs.mjs), or a little less
+const SHARPEN_PARS = `uniform vec3 uSharp; // a pixel, and how much it is set off
+		vec3 shown(vec3 light) { light = clamp(light, 0.0, 65504.0); return sqrt(light / (1.0 + light)); }
+		vec3 beside(vec2 uv, vec3 c) {
+			vec3 light = texture2D( tDiffuse, uv ).rgb;
+			return all(greaterThanEqual(light, vec3(0.0))) ? shown(light) : c; // no comparison holds of a NaN
+		}
+		${SHARPENED}`;
 
 /** three's output pass (tone mapping, then the screen's colour space) adding `light`, the bloom's, to what it reads, bent as BEND says. */
 function createOutput(light) {
   const output = new OutputPass();
   Object.assign(output.uniforms, { tLight: { value: light }, uSharp: { value: new THREE.Vector3() }, ...BEND });
   output.material.fragmentShader = patch(output.material.fragmentShader, OUTPUT_READ, `${BENT_READ}${SHARPEN}\n\t\t\t${ADD_LIGHT}`, 'output')
-    .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;\n\t\tuniform float uBend;\n\t\tuniform float uBendTime;\n\t\tuniform vec3 uSharp;\n\t\tvec3 shown(vec3 light) { light = clamp(light, 0.0, 65504.0); return sqrt(light / (1.0 + light)); }');
+    .replace('uniform sampler2D tDiffuse;', `uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;\n\t\tuniform float uBend;\n\t\tuniform float uBendTime;\n\t\t${SHARPEN_PARS}`);
   output.renderToScreen = true;
   return output;
 }
@@ -179,7 +181,7 @@ export function createHighFrame() {
       target.samples = samples;
       target.setSize(width, height);
       bloom.setSize(Math.round(width * glow), Math.round(height * glow));
-      output.uniforms.uSharp.value.set(1 / width, 1 / height, SHARP * Math.min(1, (glow - 1) * 7)); // all of it at 2 for 1.75
+      output.uniforms.uSharp.value.set(1 / width, 1 / height, sharpness(glow));
     },
     render(renderer, scene, camera) {
       renderer.setRenderTarget(target);

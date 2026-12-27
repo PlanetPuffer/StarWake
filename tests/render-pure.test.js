@@ -8,9 +8,11 @@ test('high quality caps the pixel ratio at 1.75', () => {
   assert.equal(computePixelRatio(1.5, 'high'), 1.5);
 });
 
-test('low quality renders at 1x', () => {
-  assert.equal(computePixelRatio(3, 'low'), 1);
-  assert.equal(computePixelRatio(1, 'low'), 1);
+test('low quality renders at 1x, and at up to 1.4 where it has frames to spare, never past the display', () => {
+  const dprs = [1, 1.25, 1.5, 2, 3];
+  assert.deepEqual(dprs.map((dpr) => computePixelRatio(dpr, 'low')), [1, 1, 1, 1, 1]);
+  assert.deepEqual(dprs.map((dpr) => computePixelRatio(dpr, 'low', true)), [1, 1.25, 1.4, 1.4, 1.4]);
+  assert.equal(computePixelRatio(0.8, 'low', true), 1, 'a window zoomed out is drawn at 1');
 });
 
 test('a drawn rock fills its collision sphere: no invisible walls, little poking out', async () => {

@@ -56,7 +56,7 @@ import { keyText, mergeBindings, pressAction, setBindings } from './input/bindin
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createDayClock } from './core/dayclock.js';
-import { FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
+import { FIXED_DT, createLoop, drawRate, frameRateOf, graphicsOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, worthSaving, writeAll } from './platform/savefmt.js';
 import { sanitizeSave } from './platform/savemerge.js';
@@ -142,8 +142,19 @@ storage.set('loadouts', loadouts);
 started = true;
 const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') === 'low' ? 'low' : 'high' });
 let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display'
-/** The frames a second to draw at: every refresh of the display when asked for, else 60, a screen that waits for you (`idle`) at half that. */
-const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
+const rate = (idle) => drawRate(frameRate, gfx.quality === 'low', idle); // see platform/loop.js
+let spare = false; // whether this display draws fewer frames at Low than at High
+let sharper = false; // …and the setting lets it, so Low has them to spare
+/** Low is sharper where it draws fewer frames than High would: not the route screen, which waits at the same rate at either. */
+const sizeLow = () => gfx.setSpare(sharper && mode !== 'route');
+/** The quality and the frame rate as they are set, and what they come to on this display: told to the picture and the pause screen. */
+function showGraphics() {
+  const graphics = graphicsOf(frameRate, gfx.quality === 'low', spare);
+  ({ sharper } = graphics);
+  sizeLow();
+  screens.setQuality(gfx.quality);
+  screens.setFrameRate(graphics.shown);
+}
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
 const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard);
@@ -751,6 +762,7 @@ function frame(dt, alpha, interval = null) {
   const wash = takeoff ? takeoff.flown.wash : passage === null ? 0 : entryLevel(passage), rough = takeoff ? wash * CLOUD_SHAKE : wash;
   if (takeoff) takeoff.shut = wash === 1;
   shook = Math.max(0, shook - dt);
+  sizeLow(); // before view.frame draws: a resize clears the canvas
   const events = view.frame(dt, alpha, aim.quaternion, Math.max(rough, LOCK_SHAKE.amount * (shook / LOCK_SHAKE.time)), jump.look, input.fire || input.secondary || lessMotion.matches);
   if (mode === 'route') routeScreen.update(dt);
   const cleared = events.some((e) => e.type === 'waveClear'), arrivals = hearArrivals(events, sim);
@@ -844,7 +856,7 @@ function step(dt) {
   if (probe) probe.simMs += performance.now() - t0;
 }
 
-const loop = createLoop({ step, frame, rate: () => rate(mode === 'route' && !jump.moving) });
+const loop = createLoop({ step, frame, rate: () => rate(mode === 'route' && !jump.moving), onSpare: (is) => { spare = is; showGraphics(); } });
 
 /** Let go of the controls: a lock or charge doesn't carry across a pause or the warp, so letting go of the button there fires nothing. */
 function releaseControls() {
@@ -1876,13 +1888,14 @@ const screens = createScreens(document.getElementById('screen'), {
   onQuality() {
     gfx.setQuality(gfx.quality === 'high' ? 'low' : 'high');
     storage.set('quality', gfx.quality);
-    screens.setQuality(gfx.quality);
+    showGraphics();
     redrawIfStill();
   },
   onFrameRate() {
     frameRate = frameRate === 'display' ? '60' : 'display';
     storage.set('frameRate', frameRate);
-    screens.setFrameRate(frameRate);
+    showGraphics();
+    redrawIfStill(); // Low at every refresh is drawn less sharp
   },
   onLoadout: openLoadout,
   onEndRun: () => (takeoff && !visit ? turnBack() : finishRun()),
@@ -2027,8 +2040,7 @@ function openLoadout() {
   dock.open({ progress: asRun(), loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: landed(), tab: 'loadout', carrying: behind().player.consumables, run: runSoFar(run, behind()) });
   screens.hide(); // after the dock opens, so a failed open leaves the pause screen up
 }
-screens.setQuality(gfx.quality);
-screens.setFrameRate(frameRate);
+showGraphics();
 const soundToggle = createSoundToggle(document.getElementById('btn-sound'), toggleSound);
 const soundSliders = createSoundSliders(document.getElementById('volume'), (which, to) => {
   setVolume(moved(audio.volume, which, to));

@@ -301,6 +301,7 @@
 "tests/heatavoid.test.js":9.9,
 "tests/highframe.test.js":0.4,
 "tests/highframegpu.test.js":3.7,
+"tests/lowframegpu.test.js":4,
 "tests/hiring.test.js":4.8,
 "tests/hiveark.test.js":21.9,
 "tests/hivehome.test.js":5.9,

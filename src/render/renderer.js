@@ -1,5 +1,5 @@
-// WebGL renderer, scene and camera. Quality 'high' draws through highframe.js (bloom, at up to MOST_POINTS); 'low' drops bloom
-// and renders at 1x (lowframe.js).
+// WebGL renderer, scene and camera. Quality 'high' draws through highframe.js (bloom, at up to MOST_POINTS); 'low' drops
+// bloom and renders at 1x, or a little more where fewer frames pay for it (lowframe.js; see gfx.setSpare).
 import { addLightOnly } from './addedlight.js';
 import * as THREE from 'three';
 import { createBakes } from './cubebake.js';
@@ -15,10 +15,13 @@ const WARM = 32; // pixels a side of what a warming draw fills (see gfx.warm)
 
 /** The most pixels a point of the window is drawn with each way: on a display of 2, High's output sharpens what that leaves out (highframe.js). */
 export const MOST_POINTS = 1.75;
-const SHOWN_POINTS = 2; // the densest display High is drawn for
+/** The most pixels to a point Low draws where it has frames to spare. */
+export const SPARE_RATIO = 1.4;
+const SHOWN_POINTS = 2; // the densest display either is drawn for
 
-export function computePixelRatio(dpr, quality) {
-  return quality === 'low' ? 1 : Math.min(dpr, MOST_POINTS);
+/** The pixels drawn to a point of the window on a display of `dpr`; `spare`: see gfx.setSpare. */
+export function computePixelRatio(dpr, quality, spare = false) {
+  return quality === 'low' ? (spare ? Math.max(1, Math.min(dpr, SPARE_RATIO)) : 1) : Math.min(dpr, MOST_POINTS);
 }
 
 export function createRenderer(canvas, { quality = 'high' } = {}) {
@@ -49,6 +52,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
   const readiness = createReadiness(renderer.getContext(), () => renderer.info.programs);
   let sized = false; // set once a resize has applied a real window size
   let renders = 0;
+  let spare = false; // see setSpare
   let gpuTimer = null; // only while the frame probe is on
   const gfx = {
     renderer, camera, quality,
@@ -115,16 +119,22 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       gfx.resize();
       gfx.compile(); // the other quality draws into another target, which needs its own programs
     },
+    /** Whether Low draws fewer frames here than High would (see platform/loop.js COOL_RATE): what that saves pays for a sharper picture. */
+    setSpare(is) {
+      if (is === spare) return;
+      spare = is;
+      if (gfx.quality === 'low') gfx.resize();
+    },
     resize() {
       const w = window.innerWidth, h = window.innerHeight;
       // A window without a size yet (a page booted in the background) would make the aspect NaN, and
       // everything projected through the camera with it; keep the last real size until a resize brings one.
       if (w === 0 || h === 0) return;
-      const dpr = window.devicePixelRatio || 1, ratio = computePixelRatio(dpr, gfx.quality), { domElement } = renderer;
+      const dpr = window.devicePixelRatio || 1, ratio = computePixelRatio(dpr, gfx.quality, spare), { domElement } = renderer;
       renderer.setPixelRatio(ratio);
       renderer.setSize(w, h, false);
-      frames.low.setSize(domElement.width, domElement.height); // one not drawn yet takes no memory
-      frames.high.setSize(domElement.width, domElement.height, ratio, Math.max(ratio, Math.min(dpr, SHOWN_POINTS)));
+      const shown = Math.max(ratio, Math.min(dpr, SHOWN_POINTS));
+      for (const frame of Object.values(frames)) frame.setSize(domElement.width, domElement.height, ratio, shown); // one not drawn yet takes no memory
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       sized = true;
@@ -143,6 +153,10 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     },
   };
   window.addEventListener('resize', gfx.resize);
+  // A window moved to a screen of another density may keep its size and hear no resize: asked of the density itself.
+  // Told on as a resize: resizing clears the canvas, and a picture standing still is redrawn on that (main.js redrawIfStill).
+  const watchDensity = () => window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`).addEventListener('change', () => { window.dispatchEvent(new Event('resize')); watchDensity(); }, { once: true });
+  watchDensity();
   gfx.resize();
   return gfx;
 }
