@@ -10,7 +10,7 @@
 // that share of the hull (0.05 more past a lit gate): the fights where a repair can matter. `-hides`: under half his hull
 // he breaks off for the nearest wreck with drones to spare, and fights on once he has 0.7; with and without the relic.
 // For a change to either number.
-//   node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,guns,drones-stay,drones-seek] [--hands average] [--from 4]
+//   node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,story,guns,drones-stay,drones-seek] [--hands average] [--from 4]
 //     [--most 12] [--seeds 1-24] [--side compact] [--hurt 0.4]
 import { Vector3 } from 'three';
 import { seedFor } from '../../src/gen/scene.js';
@@ -34,7 +34,7 @@ const PLAIN = { planet: false, boss: null, twist: null, capital: null, battle: n
 const GIFTS = {
   none: {}, gate: { done: 1 }, drones: { done: 2, relic: 'wreckdrones', dark: true }, both: { done: 2, relic: 'wreckdrones' },
   'drones-stay': { done: 2, relic: 'wreckdrones', dark: true, stays: true }, 'drones-seek': { done: 2, relic: 'wreckdrones', dark: true, stays: true, seeks: true },
-  'both-seek': { done: 2, relic: 'wreckdrones', stays: true, seeks: true }, 'none-seek': { seeks: true }, guns: { done: 3, relic: 'twoguns', dark: true },
+  'both-seek': { done: 2, relic: 'wreckdrones', stays: true, seeks: true }, 'none-seek': { seeks: true }, story: { done: 3, dark: true }, guns: { done: 3, relic: 'twoguns', dark: true },
   'drones-hides': { done: 2, relic: 'wreckdrones', dark: true, hides: true }, 'both-hides': { done: 2, relic: 'wreckdrones', hides: true }, 'none-hides': { hides: true },
 };
 
