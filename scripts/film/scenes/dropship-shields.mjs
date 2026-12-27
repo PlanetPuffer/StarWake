@@ -19,12 +19,12 @@ const wait = () => { f.velocity.set(0, 0, 0); f.position.set(0, 700, 0); };
 
 export const SCENES = {
   comes: {
-    words: 'A dropship comes down in a shield', seconds: 7, cut: true, set: () => land('hegemony', 'glide', 11), fly: (u) => { wait(); if (u > 0.2) shots(u, 0.035, 0.022, -170, 40, -60); },
-    eye: (u) => about(-120 + 30 * u, 26 - 14 * u, -118), at: () => k.ship.flight.position.clone(),
+    words: 'A dropship comes down in a shield', seconds: 7, cut: true, set: () => land('hegemony', 'glide', 11), fly: (u) => { wait(); if (u > 0.2) shots(u, 0.035, 0.022, -150, 46, -110); },
+    eye: (u) => about(-112 + 34 * u, 26 - 12 * u, -92), at: () => k.ship.flight.position.clone(),
   },
   seat: {
     words: 'Your shots wear it thin. It does not recharge', seconds: 7, seat: true,
-    set: () => { land('hegemony', 'glide', 10); from(k.ship.flight.position, 260, 40, 50); point(k.ship.flight.position); }, fly: () => { if (k.ship.alive) engage(k.ship); },
+    set: () => { land('hegemony', 'glide', 10); from(k.ship.flight.position, 190, 30, 40); point(k.ship.flight.position); k.ship.dmg.shield *= 0.6; }, fly: () => { if (k.ship.alive) engage(k.ship); },
   },
   opens: {
     words: 'It holds till it lands, and fails as the jaw opens', seconds: 12, cut: true, set: () => { land('hegemony', 'settle', 1.5); k.ship.dmg.shield *= 0.5; }, fly: (u) => { wait(); shots(u, 0.03, 0.02, -170, 40, -60); },

@@ -5,12 +5,12 @@ import { DROPSHIPS } from '../gen/shipkit/dropships.js';
 import { RIPPLES, SHELL_RADIUS, shieldShell } from './shieldshell.js';
 
 const MOST = 4;            // drawn at once: two come down together, the two before them tearing away
-const RIPPLE = 0.5;        // a ripple is seen this long (s)…
+const RIPPLE = 0.55;       // a ripple is seen this long (s)…
 const APART = 0.09;        // …and begins this long after the one before: a fast gun does not strobe
 const TEARS = 1.1;         // it tears away in this long
 const COMES = 2;           // it comes up in this long, far off
 const GUTTERS = { under: 0.45, wide: 190 }; // with less than this share left it gutters, the wider the less there is
-const TONE = 0x5fd0ff, SHARE = 2.2;
+const TONE = 0x5fd0ff, SHARE = 2.2, HITS = 3; // by day, over a pale ground: its hits must stand out
 const ROOM = [1.3, 1.55, 1.3]; // how far out of its hull's own box the shell stands, across, up and along
 
 /** `side`'s shell: its half sizes and its middle, in the ship's frame. */
@@ -25,7 +25,7 @@ const _p = new THREE.Vector3(), _on = new THREE.Vector3(), _q = new THREE.Quater
 export function createLanderShields(scene) {
   const geometry = new THREE.SphereGeometry(SHELL_RADIUS, 48, 32), fits = {};
   const shells = Array.from({ length: MOST }, () => {
-    const mesh = shieldShell(geometry, TONE, SHARE);
+    const mesh = shieldShell(geometry, TONE, SHARE, HITS);
     mesh.name = 'landershield';
     mesh.visible = false;
     scene.add(mesh);
