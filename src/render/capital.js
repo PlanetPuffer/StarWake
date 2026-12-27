@@ -35,6 +35,7 @@ import { createShield, ripplePoint, shieldMaterial, OWN_SHARE } from './shield.j
 import { shielded, works } from '../sim/capitalraid.js';
 import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, drawnBack, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial, LAMP } from './capitallife.js';
 import { craftLamps, layTraffic } from './capitaltraffic.js';
+import { HEAT_GLOW, HEAT_POSITION, createGunHeat, heatOf } from './gunheat.js';
 import { MOUNT_HEAD, MOUNT_NORMAL, MOUNT_PAINT, MOUNT_POSITION, barrelCode, createBatteries, houseCode, poseSolid } from './batteries.js';
 import { mainGuns } from '../sim/mainguns.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
@@ -109,7 +110,7 @@ function fillPatch(shader) { // one function for every fill, so they share one p
   shader.uniforms.uDeadPaint = this.userData.dead;
   shader.uniforms.uDeadGrey = this.userData.deadGrey;
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\nvarying vec3 vShipAt;\nattribute float aGlow;\nvarying float vGlow;${MOUNT_HEAD}`)
+    .replace('#include <common>', `#include <common>\nvarying vec3 vShipAt;\nattribute float aGlow;\nvarying float vGlow, vHeat;\nuniform float uHeat;${MOUNT_HEAD}`)
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${MOUNT_NORMAL}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
@@ -118,9 +119,10 @@ function fillPatch(shader) { // one function for every fill, so they share one p
   vShipAt = position;
 #endif
   vGlow = aGlow; // a gun's lamps; 0 on all else, which has no such thing
-  ${MOUNT_POSITION}`);
+  ${MOUNT_POSITION}
+  ${HEAT_POSITION}`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying vec3 vShipAt;\nvarying float vGunDead, vGlow;\nuniform float uDeadPaint, uDeadGrey, uTime;${DEAD}${BREACH}`)
+    .replace('#include <common>', `#include <common>\nvarying vec3 vShipAt;\nvarying float vGunDead, vGlow, vHeat;\nuniform float uDeadPaint, uDeadGrey, uTime;${DEAD}${BREACH}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
   vec4 breach = breachAt( vShipAt, uTime ); // where it is broken and burning (see breach.js)
   ${MOUNT_PAINT} // a battery knocked out
@@ -134,6 +136,7 @@ function fillPatch(shader) { // one function for every fill, so they share one p
     // The fire lights the plate round it, shaded side and dead section alike, and the torn edges glow.
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += diffuseColor.rgb * vGlow * ${LAMP_GLOW.toFixed(1)};
+  ${HEAT_GLOW}
   totalEmissiveRadiance += ( 0.25 + firelit ) * ( 1.0 - 0.75 * breach.x ) * ${FIRE_LIGHT} * 0.9 * breach.w + ${EMBER} * breach.z;`);
 }
 /** How bright a gun's lamps burn over its paint, as a kit ship's gun's do (raiderlook.js gunLook). */
@@ -143,8 +146,8 @@ const DEAD_PAINT = Object.freeze({ meridian: 0.3, bastion: 0.3, hiveark: 0.5 });
 /** …and how far its colour goes grey: a dead body keeps more of its own than a dead hull. */
 const DEAD_GREY = Object.freeze({ meridian: 0.85, bastion: 0.85, hiveark: 0.45 });
 function painted(material, fill, design, uniforms) {
-  const { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunFwd, uGunPose } = uniforms;
-  material.userData.uniforms = { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunFwd, uGunPose };
+  const { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunFwd, uGunPose, uHeat } = uniforms;
+  material.userData.uniforms = { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunFwd, uGunPose, uHeat };
   material.userData.dead = { value: DEAD_PAINT[design] };
   material.userData.deadGrey = { value: DEAD_GREY[design] };
   return filled(material, fill);
@@ -545,12 +548,13 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     yield;
     const life = createLife(cap, mesh.userData.uniforms, { atRest });
     yield;
-    const guns = atRest ? null : createBatteries(cap, mesh.userData.uniforms);
+    const guns = atRest ? null : createBatteries(cap, mesh.userData.uniforms), heat = guns && cap.anger !== undefined ? createGunHeat(guns) : null;
+    if (heat) mesh.add(heat.mesh);
     yield;
     lays.set(cap.id, { plan: cap.plan, pose: mesh.userData.uniforms.uGunPose.value });
     drawn.set(cap.id, {
       shield, breath, iris, open: false, posed: false,
-      cap, mesh, life, guns,
+      cap, mesh, life, guns, heat,
       small: atRest || cap.parts ? null : createPointGuns(cap, mesh.userData.uniforms, mainGuns(cap.plan).length),
       beacons: atRest || !cap.parts || cap.plan.living ? null : createBeacons(cap, mesh.getObjectByName('lamps'), LAMP.beacon), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
       streaks: null, carry: [0, 0, 0], left: null, // the view's time it jumped away (see sim/finisher.js)
@@ -618,6 +622,10 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
           d.posed = true;
         }
         d.guns?.step(sim, dt);
+        if (d.heat) {
+          const heat = mesh.userData.uniforms.uHeat.value = heatOf(cap, time);
+          d.heat.step(heat);
+        }
         d.small?.step(sim, dt);
         d.beacons?.step();
         d.shield?.step(dt, time, cap.side === sim.ship?.side ? OWN_SHARE : 1);

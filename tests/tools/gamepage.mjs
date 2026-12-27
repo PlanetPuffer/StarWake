@@ -262,6 +262,12 @@ const WOUND = (whole) => `if (!sw.jumpToSector(6, { planet: false, twist: null, 
       if (${whole} && !m.won) throw new Error('the wound is not shut');
       for (const e of s.enemies) if (!e.mount) e.alive = false;
       ${FACE('h.position.clone().addScaledVector(out, 170).add(new V(0, 40, 0))', 'h.position')} }`;
+/** Page code: the standoff from its gap, both ships close to firing and a strike in (`fires`: both firing). */
+const STANDOFF = (fires) => `if (!sw.jumpToSector(6, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'standoff', wing: 0 } })) throw new Error('no sector');
+    { const s = sw.sim, [a, b] = s.capitals, V = a.flight.position.constructor, mid = a.flight.position.clone().add(b.flight.position).multiplyScalar(0.5), out = b.flight.position.clone().sub(a.flight.position).setY(0).normalize().cross(new V(0, 1, 0));
+      s.invincible = true; sw.advance(20); a.anger = b.anger = 0.95;
+      if (${fires}) { b.struck({ owner: 'enemy', side: 'rogue', damage: 1e6 }); ${FACE('mid.clone().addScaledVector(out, 480).add(new V(0, 40, 0))', 'mid')}; sw.advance(2.6); if (!b.volley) throw new Error('nothing fired'); }
+      ${FACE('mid.clone().addScaledVector(out, 480).add(new V(0, 40, 0))', 'mid')} }`;
 /** Page code: a wreck field, the wreck drones fitted, beside a wreck with its crew at your hull. */
 const MENDERS = `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: ${seedFor('wrecks', 4242)}, mix: { kind: 'solo', wing: 0 }, voyage: { ...sw.run.voyage, heard: 8, done: 2, relic: 'wreckdrones' } })) throw new Error('no sector');
     { const s = sw.sim, f = s.player.flight, [ball] = s.derelictHulks[0].spheres, at = ball.pos.clone().add({ x: 0, y: ball.radius + 45, z: 30 });
@@ -299,6 +305,8 @@ export const SCENES = {
   beacondark: BEACON(false), // the same before it is lit
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
+  standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them
+  standofffires: STANDOFF(true),
   gate: GATE(), // an ordinary sector's gate open and lit, filling the picture
   menders: MENDERS, // a wreck close by, its drones at your hull
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen

@@ -25,7 +25,7 @@ import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { offerStory } from './storycard.js';
 import { crewsMend } from './storyrelics.js';
-import { bankVoyage, dronesTame, launchVoyage, roadLit, voyageAfter, voyageHere } from './voyage.js';
+import { bankVoyage, dronesTame, launchVoyage, peaceKept, roadLit, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
@@ -196,7 +196,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, 
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses, odds));
   const placed = keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log));
-  return offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage });
+  return offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage, mates: fitMates(run, log).length });
 }
 
 /**
@@ -290,7 +290,7 @@ function offerBattle(run, k, route, cards, count, lost) {
 }
 
 /** The run's mates still fit: those it launched with but the ones downed, `log` the sector just flown's pilot log. */
-const fitMates = (run, log = {}) => {
+export const fitMates = (run, log = {}) => {
   const met = foldMet(run.war.met ?? {}, log);
   return (run.war.squadron ?? NONE).filter((m) => !met[m.id]?.downed);
 };
@@ -1193,6 +1193,7 @@ export function sectorOptions(run, { biome = null, walker = null } = {}) {
       ...(voyage && { voyage }),
       ...(roadLit(run.voyage) && { lit: true }),
       ...(dronesTame(run.voyage) && { tame: true }),
+      ...(peaceKept(run.voyage) && { kept: true }),
       ...(crewsMend(run.voyage) && { mends: true }),
       ...(run.voyage?.said && { said: run.voyage.said }),
     },

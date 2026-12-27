@@ -1262,6 +1262,9 @@ export const LINES = Object.freeze({
       roadLit: ["Every gate has its light. I never thought I'd see that.", "Nobody in my family ever saw a gate lit. I've written home.",
         wry('Follow the ring of light home. Even I can manage that.'),
       ],
+      peaceKept: ['Two warships, nose to nose, and nobody fired. I was glad.', "Both captains wrote your name down. They agree on that.",
+        wry("You calmed two warships down. By shooting everyone else."),
+      ],
     },
   },
   lastHull: {

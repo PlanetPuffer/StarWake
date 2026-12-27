@@ -5293,6 +5293,25 @@ export const SCENARIOS = {
       ];
     },
   },
+  standoff: {
+    describe: "the story's third sector (--gpu): as you arrive, from the gap with both ships angry and a strike in, one close to firing out of sight, both firing, and won, their guns lowered as they turn away",
+    steps: ({ side }) => {
+      const open = { call: `(() => { const sw = starwake; if (!sw.jumpToSector(6, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: 4421, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'standoff', wing: 0 } })) return 'FAIL: no sector'; sw.sim.invincible = true; return 'ok'; })()` };
+      const at = (a, u, o, to) => ({ call: `(() => { const sw = starwake, s = sw.sim, [m, b] = s.capitals, f = s.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+        const along = window.__along ??= b.flight.position.clone().sub(m.flight.position).setY(0).normalize(), out = along.clone().cross(new V(0, 1, 0)), mid = window.__mid ??= m.flight.position.clone().add(b.flight.position).multiplyScalar(0.5);
+        const place = (a, u, o) => mid.clone().addScaledVector(along, a).addScaledVector(out, o).add(new V(0, u, 0));
+        f.position.copy(place(${a}, ${u}, ${o})); f.velocity.set(0, 0, 0); f.throttle = 0; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, place(${to}), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
+      const anger = (a, b) => ({ call: `(() => { const [m, b] = starwake.sim.capitals; m.anger = ${a}; b.anger = ${b}; starwake.advance(1 / 60); return 'ok'; })()` });
+      const gap = at(0, 40, 480, '0, 20, 0');
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(6), open, FRAMES(400), { shot: '1-arrive' },
+        FRAMES(1200), gap, anger(0.35, 0.65), FRAMES(4), gap, { shot: '2-angry' },
+        at(230, 60, 330, '300, 20, 0'), anger(0.1, 0.95), FRAMES(4), at(230, 60, 330, '300, 20, 0'), { shot: '3-near' }, at(0, 40, 300, '-400, 0, 200'), FRAMES(60), at(0, 40, 300, '-400, 0, 200'), { shot: '4-marker' },
+        gap, { call: `(() => { const s = starwake.sim, [, b] = s.capitals; b.anger = 0.999; b.struck({ owner: 'enemy', side: 'rogue', damage: 1e6 }); return s.mission.won === false ? 'ok' : 'FAIL: not lost'; })()` }, FRAMES(80), gap, { shot: '5-lanes' }, FRAMES(60), gap, { shot: '6-firing' },
+        open, FRAMES(900), gap, { call: `(() => { starwake.sim.mission.elapsed = 149.9; return 'ok'; })()` }, FRAMES(240), at(0, 150, 900, '0, 0, 0'), { shot: '7-won' }, FRAMES(1800), at(0, 150, 900, '0, 0, 0'), { shot: '8-away' },
+      ];
+    },
+  },
   takeoff: {
     describe: 'the start of a run, over your whole base: rolling, off the strip, low over the wall, between the buildings, past the tower, from out over the drop, the clouds, space over the planet, and gathering the jump; the pause screen there; then hands off from the strip, with it broken; and four of them on Low',
     steps: ({ side }) => {
