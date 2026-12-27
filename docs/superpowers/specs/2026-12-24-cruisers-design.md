@@ -538,8 +538,7 @@ right?" Question 3's yes. The plan is `docs/superpowers/plans/2026-12-27-rival-c
 
 There is no capital here to shell and there are no missiles of a fleet's to burn. Each keeps its parts, its guns and its warnings:
 
-- **The Bombard shells you.** It comes after you till it is 380 off, then goes round you side on, its deck rolled to you. From 6 s
-  before its breech opens it swings its whole length after its mark: you, or one time in four a squadmate. Its breech opens for 6 s: for the first 4 its lane follows them, for the last 2 it lies still, then the shot goes the length of the
+- **The Bombard shells you.** It comes after you till it is 380 off, then goes round you side on, its deck rolled to you. From 6 s before its breech opens it swings its whole length after its mark, and over the last 4 of them it slows to a stand, where it stays till the shot has gone: you, or one time in four a squadmate. Its breech opens for 6 s: for the first 4 its lane follows them, for the last 2 it lies still, then the shot goes the length of the
   sector. Whoever of your side is within 10 of it is hit; rocks in it are broken; a planet stops it. The answers are §3's: a quarter of the breech
   spoils the shot, each ram makes it later, and out of the lane is out of harm. Close in, it cannot turn fast enough to follow you, and its
   four twin guns are what you face.
@@ -598,3 +597,19 @@ There is no capital here to shell and there are no missiles of a fleet's to burn
   and its fire as if you never left it (the guns that bear on a place 300 off, measured by `tests/cruiserwave.test.js`; each lamp's burn or each
   great shot landing). It takes the cruiser **last**, after its ships, as build 4 does, and so the Vigil's ships at 1.24 times their work: 55 in 100
   of the harm done to them is done under a lamp, which leaves 0.7 of it.
+
+## Fix: the Bombard's lane belongs to its gun (`bombard-lane`, 2026-12-27)
+
+The owner: "The bombards shot, has lines that doesn't align with the ship from what I can see." A lane was laid from where
+the muzzle would be as it fired, while the ship went on: up to 170 units off its gun leading a wave, 44 in the fleet
+battle. Rulings:
+
+- **A Bombard stands to fire** (`GREAT_GUN.brake`, `braking` in cruiser.js). A lane that lies still and starts at the muzzle
+  needs a muzzle that lies still. Over the 4 s before its breech opens it slows to nothing; it moves off once the shot has gone,
+  been spoiled or its breech is broken. In the fleet battle it also turns onto its next shot's line in those 4 s (`layGun`), so
+  its barrel lies along the lane as it lights.
+- `tests/cruiserclear.test.js` asks that a cruiser never stands still for 3 s: a stand to fire is not counted
+  (`cruiserclearkit.js`), as the Crescent's spent lie is not.
+- **The capitals' broadsides are as they were.** Their lanes too are laid from where each gun will be, so as one lights it
+  starts 12 units ahead of its muzzle (a capital's 6 units a second, for 2 s), closing to nothing as it fires. A capital
+  stopping for each broadside would change the fleet war's pace; not done here.

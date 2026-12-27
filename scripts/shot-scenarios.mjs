@@ -3231,6 +3231,24 @@ const CRUISER_BATTLE_SHOTS = (side, n) => {
   ];
 };
 
+/** A Bombard leading a wave, alone before you: its lane seen from your seat, from its side and from behind it, as it swings, lies still and fires. */
+const BOMBARD_GUN_SHOTS = () => {
+  const run = (body) => ({ call: `(() => { const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, c = sim.waveCruiser;
+    const its = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
+    const frames = (till) => { for (let i = 0; i < 720 && !till(); i++) { sim.killAllEnemies(); f.position.copy(window.__stood); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new (sw.gfx.camera.matrix.constructor)().lookAt(f.position, c.flight.position, new V(0, 1, 0))); sw.advance(1 / 60); } };
+    ${body} })()` });
+  const look = (name, eye, at, fov = 55) => [run(`const cam = sw.gfx.camera; cam.position.copy(its(${eye})); cam.up.set(0, 1, 0); cam.lookAt(its(${at})); cam.fov = ${fov}; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); sw.view.redraw(); return 'ok';`), { shot: name }];
+  const moment = (name) => [{ shot: `${name}-seat` }, ...look(`${name}-side`, '620, 60, -270', '0, 0, -270'), ...look(`${name}-behind`, '40, 80, 330', '0, 0, -500')];
+  return [
+    { call: `(() => { const sw = starwake, sim = sw.sim, V = sim.player.flight.position.constructor; sim.killAllEnemies(); const c = sim.callCruiser('bombard', new V(0, 0, -1)); if (!c) return 'FAIL: none';
+      window.__stood = new V(0, 0, 0); for (let i = 0; i < 360; i++) { sim.killAllEnemies(); sw.advance(1 / 60); }
+      window.__stood.set(-160, 60, -430).applyQuaternion(c.flight.quaternion).add(c.flight.position); c.wait = 7; return 'here'; })()` },
+    run(`frames(() => c.volley?.t > 1.5); return c.volley ? 'swinging' : 'FAIL: no shot';`), ...moment('swinging'),
+    run(`frames(() => c.volley?.t > 5); return c.volley && !c.volley.swings ? 'still' : 'FAIL: not still';`), ...moment('still'),
+    run(`frames(() => c.volley?.shells[0].state === 'away'); frames(((n) => () => n-- <= 0)(6)); return c.volley ? 'away' : 'FAIL: no shot';`), ...moment('firing'),
+  ];
+};
+
 const HIVE_AROUND = (tag) => [
   ...HIVE_VIEW(`${tag}-starboard-far`, [900, 180, -120], [0, 0, 0]),
   ...HIVE_VIEW(`${tag}-port-far`, [-900, 180, -120], [0, 0, 0]),
@@ -4572,6 +4590,10 @@ export const SCENARIOS = {
   'cruisers-battle': {
     describe: "the cruisers at work in a fleet battle: both in their places, the Vigil's lamps lighting and burning missiles, the Bombard's breech, lane and shot, and the rival's dying, breaking and apart (--side compact|hegemony; --sector 8)",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...CRUISER_BATTLE_SHOTS(side, sector)],
+  },
+  'bombard-gun': {
+    describe: "a Bombard leading a wave and the lane of its great shot, from your seat, its side and behind it, as it swings, lies still and fires (--side compact)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, QUALITY('high'), ...BOMBARD_GUN_SHOTS()],
   },
   'battle-wrecks': {
     describe: 'the big ships a fleet battle leaves burning where they fell, near, from the usual distance and far, on a dark sky and with the star behind them, High and Low (--side compact|hegemony; --sector 8)',

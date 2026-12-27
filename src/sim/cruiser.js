@@ -10,7 +10,7 @@ import { CRUISER_OF, CRUISER_PLANS, DYING, PART_ROLES } from '../gen/cruiserplan
 import { planShip } from '../gen/shipplan.js';
 import { bodiesNear, bodyClearance, holdClear, CAPITAL_KEEP } from './bodyclear.js';
 import { hullOf, hullPoint } from './boss.js';
-import { layShot, stepVolley } from './broadside.js';
+import { layShot, shotMark, stepVolley } from './broadside.js';
 import { CAPITAL_GRIND, CAPITAL_SPEED } from './capital.js';
 import { TURRET } from './capitalraid.js';
 import { forwardOf, upOf } from './flight.js';
@@ -28,9 +28,10 @@ export const LAMP = Object.freeze({ every: 3, light: 0.4, reach: 600, look: 0.25
 /**
  * The great gun: a shot every `every` s and `ram` more for each recoil ram broken, over the last `charge` of them its
  * breech open and its lane lit, for `damage` off the enemy's bar; `spoil` of the breech's whole hull lost meanwhile and
- * the wait starts again.
+ * the wait starts again. Its ship stops to fire, over the `brake` seconds before the breech opens, and lies so till the
+ * shot has gone: its lane starts at its muzzle and stays there.
  */
-export const GREAT_GUN = Object.freeze({ every: 20, ram: 5, charge: 6, damage: 30, spoil: 0.25 });
+export const GREAT_GUN = Object.freeze({ every: 20, ram: 5, charge: 6, damage: 30, spoil: 0.25, brake: 4 });
 /** Its shots land this far along the enemy's hull from the middle, in turn. */
 const MARKS = Object.freeze([0, 90, -90]);
 /** As it comes apart, a large blast at each break hurts what is within `radius` by `damage`. */
@@ -116,6 +117,8 @@ export function armCruiser(world, c, rng, { paid = false, cone } = {}) {
 export const breechOf = (c) => c.parts.find((p) => p.role === PART_ROLES.breech);
 /** Seconds from one shot of `c`'s to the next: more for each ram broken. */
 export const waitOf = (c, every = GREAT_GUN.every) => every + GREAT_GUN.ram * c.parts.reduce((n, p) => n + (p.role === PART_ROLES.ram && !p.alive), 0);
+/** The share of its pace Bombard `c` may make, its next shot near: none from the moment its breech opens. */
+export const braking = (c) => (breechOf(c).alive ? Math.min(1, Math.max(0, (c.wait - GREAT_GUN.charge) / GREAT_GUN.brake)) : 1);
 /** Whether `breech` of `c`'s, open, has lost enough hull that the shot is spoiled. */
 export const isSpoiled = (c, breech) => c.whole - breech.dmg.hull >= GREAT_GUN.spoil * breech.dmg.hullMax;
 
@@ -185,7 +188,7 @@ export function createCruisers(world) {
   /** Whether cruiser `c` does its job: whole enough, here, and both bars up. */
   const working = (c) => c.alive && !arriving(c) && c.cap.alive && c.foe.alive && c.cap.hullBar.hp > 0 && c.foe.hullBar.hp > 0;
 
-  /** Cruiser `c` a step on toward its place; charging, on as it goes, its gun coming to bear along its lane. */
+  /** Cruiser `c` a step on toward its place; a Bombard stops to fire, and charging lies where it is, its gun coming to bear along its lane. */
   function fly(c, dt) {
     const f = c.flight, charging = c.volley?.shells[0].state === 'laid';
     _was.copy(f.position);
@@ -199,7 +202,12 @@ export function createCruisers(world) {
         _want.clampLength(0, CRUISER_PACE * CAPITAL_SPEED);
       }
       f.velocity.lerp(_want, Math.min(1, SETTLE * dt));
-      if (!sim.battleOver) lieOf(c, f.position, c.foe.flight.position, c.aim);
+      const share = c.design === 'bombard' && working(c) ? braking(c) : 1;
+      if (share < 1) f.velocity.clampLength(0, share * CRUISER_PACE * CAPITAL_SPEED);
+      if (!sim.battleOver) {
+        if (share < 1) layGun(c, GREAT_GUN.charge); // stopping to fire: onto its next shot's line before the lane lights
+        else lieOf(c, f.position, c.foe.flight.position, c.aim);
+      }
     }
     f.position.addScaledVector(f.velocity, dt);
     if (c.alive) f.quaternion.rotateTowards(c.aim, CRUISER_TURN * dt);
@@ -277,22 +285,26 @@ export function createCruisers(world) {
     }
   }
 
-  /** `c`'s breech opens: its lane is laid from where its muzzle will be as it fires, its ship going on as it goes and its gun laid along it. */
-  function charge(c, breech) {
-    const f = c.flight, s = Math.max(0, c.wait), along = MARKS[c.shots % MARKS.length];
-    c.whole = breech.dmg.hull;
-    _at.copy(f.position).addScaledVector(f.velocity, s);
-    lieOf(c, _at, hullPoint(c.foe, _toward.set(0, 0, along), _toward), c.aim);
+  /** Which way Bombard `c`, where it lies, is to point for its next shot, `s` seconds off, into `c.aim`; returns how far along its foe's hull that lands. */
+  function layGun(c, s) {
+    const at = c.flight.position, along = MARKS[c.shots % MARKS.length];
+    lieOf(c, at, hullPoint(c.foe, _toward.set(0, 0, along), _toward), c.aim);
     for (let i = 0; i < 2; i++) { // laid on where its mark will be, then from where that puts its muzzle
-      _was.fromArray(c.plan.muzzle).applyQuaternion(c.aim).add(_at);
-      c.volley = layShot(_was, c.foe, { at: s, along });
-      const [{ to }] = c.volley.shells;
-      _was.set(0, c.plan.muzzle[1], 0).applyQuaternion(c.aim).add(_at); // its barrel runs over its middle
-      _m.lookAt(_was, to, c.up);
-      c.aim.setFromRotationMatrix(_m);
+      _was.fromArray(c.plan.muzzle).applyQuaternion(c.aim).add(at);
+      shotMark(_was, c.foe, s, along, _toward);
+      _was.set(0, c.plan.muzzle[1], 0).applyQuaternion(c.aim).add(at); // its barrel runs over its middle
+      c.aim.setFromRotationMatrix(_m.lookAt(_was, _toward, c.up));
     }
-    _was.fromArray(c.plan.muzzle).applyQuaternion(c.aim).add(_at);
-    c.volley = layShot(_was, c.foe, { at: s, along });
+    return along;
+  }
+
+  /** `c`'s breech opens: it stands, and its lane is laid from its muzzle, its gun brought to lie along it. */
+  function charge(c, breech) {
+    const f = c.flight, s = Math.max(0, c.wait);
+    c.whole = breech.dmg.hull;
+    f.velocity.set(0, 0, 0);
+    const along = layGun(c, s);
+    c.volley = layShot(_was.fromArray(c.plan.muzzle).applyQuaternion(c.aim).add(f.position), c.foe, { at: s, along });
     c.volley.great = true;
     emit({ type: 'cruiserCharge', id: c.id, side: c.side, pos: breech.flight.position.clone(), time: s });
   }
