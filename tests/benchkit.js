@@ -110,6 +110,19 @@ export function capitalSector({ seed = 7, capital = true, design = 'meridian' } 
   return sim;
 }
 
+/** A belt sector as capitalSector's, with the Crescent at work in it (unless `crescent` is false): wrecks on its lines, raiders out of its gate, the fight round its hull. */
+export function crescentSector({ seed = 7, crescent = true } = {}) {
+  const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0 } });
+  sim.invincible = true;
+  const c = crescent && sim.callCrescent(new Vector3(0, 0, -1));
+  for (let i = 0; i < 12 / DT; i++) {
+    if (c) sim.player.flight.position.copy(c.flight.position).addScaledVector(c.flight.position, 0.4); // by it
+    sim.step(DT, pilot(sim));
+    sim.drainEvents();
+  }
+  return sim;
+}
+
 /**
  * A squadron sector with your side's capital in it (see docs/superpowers/specs/2026-11-26-capital-ships-design.md
  * "Built: PR 4"): belt sector BENCH_SECTOR of `seed`, a defence of `side`'s space with a wing of three launched from

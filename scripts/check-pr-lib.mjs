@@ -138,6 +138,13 @@ export function notChecked(body) {
   return lines.filter((l) => /\bnot (checked|verified|seen|tried)\b/i.test(l)).map((l) => l.trim());
 }
 
+/** The warning when `branch`'s worktree holds commits that the PR's `head` has not, else none. `git(...args)` gives git's output. */
+export function unpushed(git, branch, head) {
+  const held = git('worktree', 'list', '--porcelain').split('\n').includes(`branch refs/heads/${branch}`);
+  const ahead = held ? Number(git('rev-list', '--count', `${head}..refs/heads/${branch}`)) : 0;
+  return ahead ? [`NOT PUSHED: the worktree of ${branch} is ${ahead} commit${ahead === 1 ? '' : 's'} ahead of the PR's head`] : [];
+}
+
 /**
  * The report: the `head` lines, then each section (`[title, lines, keep]`; one line sits beside its title). At most
  * MAX_LINES: the longest sections are cut first, a `keep` one only after all the others, each saying how many lines it

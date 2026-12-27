@@ -25,6 +25,8 @@ import { bossPay, capitalPay } from './bosspay.js';
 import { CLING } from './cloud.js';
 import { SEAL_TIME } from './staying.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
+import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
+import { AT_ONCE, CRESCENT_FROM, IN_ALL } from './crescent.js';
 import { ROOT_TIME } from './hiveark.js';
 import { RAIDED, CAPITAL_RAID_FROM, REPAIR_TIME } from './capitalraid.js';
 import { DOOR_HOLD } from './capitaldoors.js';
@@ -328,6 +330,10 @@ const ENTRIES = {
     name: 'Hive-ark', description: `The Bloom's capital ship, ${CAPITAL_PLANS.hiveark.length} long: three old warships bound into one by the growth that would not stop mending them. Its hull takes no harm, but its parts break. Spitters are its guns, its sacs burst out skimmers, and its hurt ones fly into the maw between its prows to mend. It falls in three sections, in any order: tear out a section's two veil glands, kill its nerve knot, then burst its sacs (a pair bursts together). A burst sac bares a root for ${ROOT_TIME} s: burn it, or the pair grows back. With all three down it is crippled and the sector is yours. Then its maw gapes: hit the heart down its throat from close by, between its breaths, and it breaks up for a finishing bonus; let it go and you lose nothing.`,
     tip: 'Keep your guns on the socket as the sac bursts: the root is there at once, and gone soon after. A gland and a knot never grow back.',
   },
+  crescent: {
+    name: 'Crescent', description: `The Bloom's cruiser, ${Math.round(CRESCENT_PLAN.length)} long. It goes slowly round the middle of the sector and hauls in what has died near it: a line from one of its four winches to each wreck. A wreck goes in at its bow and right through it, and comes out of the gate at its stern a raider awake, against you: ${countWords(AT_ONCE)} alive at once, ${countWords(IN_ALL)} in all. Two spitters guard its stern.`,
+    tip: 'Shoot its winches off, or its hull, or go after what it hauls: a wreck shot on its line is gone for good. Lids lift one after another down its flank before the gate opens: be there, and what flies out takes twice the harm till it is clear.',
+  },
   ironmaw: {
     name: 'Ironmaw', description: 'The biggest thing out here: a mining engine with a railgun on its back. It never stands: it trudges round you, its front on you, and every so often its engines roar and it hauls in at you. Its capacitor banks light one by one down its spine as its rail charges; with the last lit it locks onto where you will be, its line showing, and fires one huge shot that nearly kills. Shock machines ride its flanks and back, pulsing waves that hurt and shove you and set off missiles early; it launches them to hunt you, more as it is hurt. A blade launcher on each flank spins a blade up in its mouth, then throws three, straight, to where you will be, from a rack of nine it feeds up again between bursts. When you are before its bow, the two halves part: its intake pulls you, rocks, wreckage and drops into the furnace inside, then it spits them back molten, harder for what it has chewed; the drops it took spill out again when it dies. Nearly broken, the halves become jaws: they swing wide, glowing, then slam shut on whatever is between them.',
     tip: 'It is armoured while a vent in its belly stands. Break its banks: each one lost slows the charge, and with none left it cannot fire. When the line shows, change course hard, or put a rock between you. Boost away from a machine whose dish glows, or shoot it first; and fire missiles past its waves, not through them. Turn or boost across a burst after its first blade, or break a launcher off. Keep off its front: when the furnace whitens, get out of the spit\'s way; cruise out of the intake\'s pull, and get out from before its jaws when they open wide. Shoot a gear on its flank to jam the launcher or the jaws it drives for a few seconds.',
@@ -371,6 +377,8 @@ const ENTRIES = {
   lampgun: { name: 'Lamp gun', description: "One of the Vigil's six. It burns down missiles, one every three seconds; with all six broken the ship breaks up." },
   breech: { name: 'Breech', description: "The Bombard's: it opens and glows for six seconds before each shot. Hurt it then and the shot is spoiled; break it and the gun is silent." },
   recoilram: { name: 'Recoil ram', description: "One of the two that run the Bombard's great gun out again. Each broken makes its shots five seconds slower." },
+  linewinch: { name: 'Winch', description: "One of the Crescent's four. It throws a line to a wreck and hauls it in; broken, its line drops and the wreck drifts free. Each is a quarter of the ship: with all four off it breaks up." },
+  sterngate: { name: 'Stern gate', description: "Where the Crescent lets out what it has woken. It can be hit only while it stands open; broken, it never shuts again, and a wreck inside can be shot from astern." },
   emitter: { name: 'Shield emitter', description: "One of the pair on each of its rings. While one stands, the turrets, bays and fire control of that ring's section of the hull take no damage." },
   vent: { name: 'Vent', description: "A weak point set into a boss's hull. Destroying it tears into the hull." },
   broadside: { name: 'Great gun', description: "One of the row on a dreadnought's side. It fires three heavy shells in its turn, at where you were heading as its barrels stopped. The last shell of the whole row is flak, which bursts beside what it passes. Destroying it leaves a gap in the row." },
@@ -400,6 +408,7 @@ function statsOf(id) {
     const sum = (k) => parts.reduce((n, s) => n + s[k], 0);
     return { class: 'armoured', hull: sum('hull'), shield: sum('shield'), explodes: false, points: 0 };
   }
+  if (id === CRESCENT_PLAN.design) return { class: ROLE_STATS[id].class, hull: CRESCENT_PLAN.hull, shield: 0, explodes: false, points: CRESCENT_PLAN.parts.filter((p) => p.vital).length * POINTS[PART_ROLES.winch] }; // its winches', which go with it
   if (id === 'derelict') return { class: 'structure', hull: Math.round(rockHp(SATELLITE_MIDDLE)), shield: 0, explodes: false, points: 0 };
   if (Object.hasOwn(STRUCTURES, id)) {
     const s = STRUCTURES[id];
@@ -486,6 +495,7 @@ function foundOf(id, section) {
     const side = Object.keys(RAIDED).find((s) => RAIDED[s] === id);
     return { from: CAPITAL_RAID_FROM, places: [side === 'bloom' ? 'Every Bloom incursion without a planet, for a Compact or Hegemony pilot' : `A capital raid in ${SIDES[side].short} space, rare and solo: a pilot whose rival it is meets it`] };
   }
+  if (section === 'Cruisers') return { from: CRESCENT_FROM, places: ['The last wave of a Bloom incursion with no boss'] };
   if (section === 'Bosses') {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
     // Half the ordinary sectors have a boss, shared out by their weights (run.js BOSS_ODDS, BOSS_DRAW).
@@ -588,6 +598,7 @@ const planOf = (id) => CAPITAL_PLANS[id] ?? planRole(createRng(0), id, buildersO
  */
 /** What a design calls, and says of, a part it shares with others, where theirs is not true of it. */
 const PARTS_OF = Object.freeze({
+  crescent: Object.freeze({ pdturret: { name: 'Spitter', description: 'One of the two small acid guns over and under its stern. It fires at whoever is near, or is hurting the ship.' } }),
   hiveark: Object.freeze({
     pdturret: { name: 'Spitter', description: "One of the Hive-ark's rooted acid guns. It goes dark with its section's nerve knot." },
     emitter: { name: 'Veil gland', description: 'One of the pair that keeps the membrane over a section. While one stands, the sacs, nerve knot and spitters there take no damage.' },
@@ -600,8 +611,7 @@ const PARTS_OF = Object.freeze({
 function partsOf(id) {
   if (id === 'walkercore') return ['walkerknee', 'walkergun'].map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
   const { shatter, bodies, plating: hide } = ROLE_STATS[id] ?? {}, ships = shatter?.into ?? (bodies ? [bodies.into] : []), plating = hide?.into;
-  const plan = planOf(id);
-  const roles = [...new Set(bossParts(plan, 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
+  const roles = [...new Set(id === CRESCENT_PLAN.design ? CRESCENT_PLAN.parts.map((p) => PART_ROLES[p.kind]) : bossParts(planOf(id), 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], ...PARTS_OF[id]?.[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
@@ -635,7 +645,7 @@ export function encounterFacts(id) {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || id === 'walkercore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || section === 'Cruisers' || id === 'walkercore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }
