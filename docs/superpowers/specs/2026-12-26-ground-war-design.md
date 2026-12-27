@@ -1,7 +1,7 @@
 # The ground war
 
 2026-12-26. Design only: nothing in the game changes with this document, and nothing is built before the owner says yes. The pictures are the
-game's own renderer, models and ground, with models of what is new, all in `docs/mockups/ground-war/`: `front.jpg` (the front line from the seat) and `vehicles.jpg`, both the second round, by `draw.mjs`; `ground-war.jpg` is the first round, and its walker yard still stands. Each choice is marked *(Owner)* (said by the owner), *(Ruling)*
+game's own renderer, models and ground, with models of what is new, all in `docs/mockups/ground-war/`: `front.jpg` (the front line from the seat) and `vehicles.jpg`, both the second round, by `draw.mjs`; `siege.jpg` (section 5) and `yard.jpg`, the walker yard of the first round. Each choice is marked *(Owner)* (said by the owner), *(Ruling)*
 (follows from their earlier words or from the code) or *(Proposal)* (mine, open until the owner has seen it).
 
 *(Owner)* "Another thing we wanna spec up is why we have walkers on these planets. They seem rather out of place now that I'm thinking about it. Can
@@ -21,7 +21,7 @@ the air, just FYI." And: "we need to ensure the command ship is properly guarded
 | A lost defence costs pay and nothing else (section 9) | Owner; the sum is mine |
 | Attack battles on two of three rival sectors that can hold one; no boss and one space wave at most there; a wrecked yard takes the walker out of that navy's next battle | mine, told to the owner, not objected to |
 | Cairn's fight is reused, one system for both (section 12); your own ground forces at Cairn (section 13) | Owner; the how is mine |
-| The town and its defences drawn anew | Owner; **not done yet: section 5 is the first round's**, see its head |
+| The town and its defences drawn anew | Owner; done, section 5 |
 
 ## 1. The whole of it
 
@@ -183,49 +183,117 @@ A Compact pilot, sector 5, the desert, in Hegemony space: attack, with a walker.
 
 ## 5. The siege
 
-**Still the first round's.** *(Owner: "defenses and town looks very simplistic in a bad way".)* The town, its wall and what stands before them are to be designed and drawn anew: an outer line of trenches, traps and bunkers, a wall with depth and bastions, gun
-towers, a gatehouse, an inner keep; streets, houses on terraces, a hall that is a landmark, works, stores, damage that shows. The rules below hold until then, but for what the richer town changes: which buildings count, what is only there to be seen, what stops shots.
+*(Owner, of the first round's town: "defenses and town looks very simplistic in a bad way"; and "technically a siege is just frontline with buildings that needs to be destroyed right?")* Drawn anew, a town for each navy: `docs/mockups/ground-war/siege.jpg`; the
+models are `town.js` beside it. It is the battle of section 3 with a town at one end, so all of sections 2 to 4 holds, their waves and dropships too; here stands only what a town adds.
 
-**The enemy's town** *(attack)*. Places 1 to 3 are posts. Place 4 is **the wall**: five sections across the strip, 96 long and 18 high, the gate in the middle one, and two more back along each side; two flak guns and a field gun
-stand on it. Place 5 is **the town**: a hall, a barracks, a depot and a fuel store, a missile battery, and a dome (reach 150) over them all. Its shield generator stands behind the town, outside the dome, as a city's does.
+### 5a. The town
 
-- **Won when all four buildings are broken**, by you or by the army. In any order, from the first minute if you like: you can fly over the wall and round to the generator. *(Ruling)*
-- **The dome** is a city's, as built: your shots and your ship stop at it. Enough fire at once bursts it for 10 seconds, and it stays down while you are under it; with its generator broken it is gone for good. Either will do. The army's shells strain it too.
-- **The wall falls** as place 4 when any section or the gate is broken and a vehicle of yours is through. A section has 400 hull, the gate 250. Until then
-  the army stands before it and shells it; you can open it in a pass or two, or leave it to the siege guns, which at half their damage need about a minute with two tanks beside them.
-- The hall has 500 hull, the others 260 (all grow with the sector). The fuel store blows up and does 200 to all within 60, theirs or yours.
+**It fills the strip's end and sits in its land.** The Hegemony's stands in a bay under cliffs, iron and rust, in three steps of armour with works and chimneys; the Compact's on a rise of four steps, pale, tall and heavy: hulls stood on end, no thin points. *(Owner, of its vehicles: "I don't like the needle like look".)*
+The land there is made with the strip (`battlefield.js`): level to the wall, terraces behind, a ring of cliffs that the wall runs into at both ends.
 
-**Your town** *(defend)*. The same strip turned round: place 1 is your town, place 2 its wall, 3 and 4 posts, and they start from 5. Your four buildings stand for the
-people in it: each has 700 hull.
+| From outside in | What stands there | Counted, or only drawn |
+|---|---|---|
+| **The belt**, 180 deep | two trench lines, tank traps, wire, 3 bunkers, a flak gun and 2 field guns in pits; no post here | 5 of the 6 with guns are stands; the rest is drawn. Lanes stay open |
+| **The wall**, place 4 | 600 from cliff to cliff and out of line, 27 to 30 high, 17 thick at the head and 26 at the foot, a walk behind a broken parapet; four bastions, three of them great | six stretches and the gate are stands; a flak gun on each great bastion, a field gun on the small one |
+| **The gate** | two towers 60 high, a bridge with guns between, doors 21 high, two low arms before it | one stand; the guns at its arms' ends are drawn |
+| **Gun towers**, 30 to 52 high | five, standing over the roofs | two flak guns and the missile battery are stands; two towers are drawn |
+| **The town**, place 5 | about 100 houses of six kinds in a side's own stone, on terraces with streets that climb between them; a square, a depot, a mast, a landing place | **only drawn**, but the four that count |
+| **The keep** | an inner wall and its towers round the hall | only drawn |
+| **Behind** | the dome's generator on a tower of rock beside the cliff, 75 up, a line of light from it to the dome | one stand |
 
-- **Lost when the hall falls.** Each other building lost takes an eighth off the pay for winning.
-- **Won when their squads are spent**: theirs is the finite army, so holding is enough, **if you and your wing broke a fifth of their force**, as in section 3; else it is lost. Your guns are weak alone and strong where you shoot.
-- What breaks a town past a whole wall: siege guns, whose shells can be shot down; the walker's great shell, which you hear coming; great rockets, seen as they rise; and stalkers, which leap it.
+Guns that are truly there: 5 in the belt (its flak gun is drawn), 4 on the bastions, 3 on the towers: the 12 of section 10. The two posts of theirs before the belt bring 4 more, which
+the builder pays for by standing the belt's up only when the second post has fallen. *(Proposal)*
 
-**The attack, by the minute** (a Hegemony pilot at sector 8)
+**Four buildings count, and you know them at sight.** Over each stands a mast with a lamp, as over a post, and from the lamp a shaft of the holder's light 130 high, seen past roofs and smoke from anywhere on the strip. Their roofs alone are in the navy's full colour, edged with light. No house, wall or
+gate has either. A building that is lost goes dark at once: no shaft, no edge.
 
-| | You see and hear | The comms | You do |
+| | Its shape | Hull, attack; defence | Lost, it does this |
 |---|---|---|---|
-| 0:00 | Your iron tanks on a road. At the valley's end a pale wall and a blue dome over roofs, a siege gun's flash far behind you | "There's the town. Two posts, a wall, then the hall." | |
-| 0:30 | The first post, a rocket rack standing its slab up beside it | "Rockets by the post." | Cross its lanes, hit it as it packs up |
-| 2:00 | Your army stands before the wall. Shells burst on the dome in blue rings | "We can't get through that. Wall or dome, your pick." | Break the gate; or go over the town and take the generator behind it |
-| 2:50 | The gate falls in. Tanks go through it one behind another | "Gate's open! Go, go!" | |
-| 3:10 | Beside the town a tower on five legs walks out of the haze | "Walker, by the town." | Fight it, or race it: only the roofs count |
-| 4:40 | The fuel store goes up and takes the barracks with it | "Two left." | |
-| 5:20 | The hall breaks. The dome is gone, the town is dark | "Town's ours. Good flying." | |
+| **Hall**, in the keep | the landmark: about 120 high and on the highest step, seen over the wall from the start; an iron tower between two horns, or two pale hulls with light between them | 500; 700 | the dome's top flickers; nothing more in an attack, everything in a defence |
+| **Works** | a long hall with a saw of roofs and three chimneys, or three halls of glass and two cooling towers | 260; 700 | broken guns on the wall are not mended |
+| **Barracks** | a low fort with five doors, or a crescent of arches, a yard before it | 260; 700 | one wave fewer of the holder's comes |
+| **Fuel store** | five round tanks in a bund | 260; 700 | blows up: 200 to all within 60, whoever they are |
 
-**The defence, by the minute** (a Compact pilot at sector 5, two wingmen with you)
+What a lost building does is a small gift, not a key: the harness holds that each order wins alike. *(Proposal)*
 
-| | You see and hear | The comms | You do |
+### 5b. What stops shots and ships
+
+- **The dome** is a city's (`sim/domes.js`), 190 in reach about the hall. **It covers the hall and the works. The barracks, the fuel store, the wall and every gun stand outside it**, so there is always something to hit from the first second. In the pictures' plan the barracks still
+  reach a few lengths under its edge: the builder moves them out, and a test holds 10 clear. *(Proposal: in the first round it covered all four.)*
+  Your shots and your ship stop at it. Three ways past, any will do: enough fire at once bursts it for 10 seconds, and it stays down while you are under it; break the generator and it is gone for good; or let your army in, for what drives goes through its foot. The army's shells strain it too.
+- **You may fly over the wall**, round the town and to the generator from the start. *(Ruling)*
+- **Solid to you and to shots:** the wall's stretches, bastions, gate, gun towers, the keep's wall and the four buildings, each one or two boxes or rounds. **The houses are solid as whole blocks**, some twenty boxes, lower than their chimneys, so a street wide enough to fly (15) can be flown and nothing thin ever stops you. Shots at a house burst on it and do nothing.
+- **Vehicles** keep to their five lanes to the wall. Behind it the two lanes at the gate and the two at each breach run on by the streets, laid down with the town, to the square and the keep's gate, and they never leave them.
+
+### 5c. Attack: their town
+
+**Won when all four buildings are broken**, by you or by the army, in any order, with any gun: bombs from above, the generator first, the wall first, or the town left to the army while you hold the air (section 3b's bombing runs go for the posts, then the gate, the generator, the nearest of the four).
+All else that ends a battle is section 3's.
+
+**The wall falls** as place 4 when any stretch or the gate is broken and a vehicle of yours is through. A stretch has 400 hull, the gate 250 (all grow with the sector). Until then the army stands before it and shells it; you open it in a pass or two, or leave it to the siege guns, which at half
+their damage need about a minute with two tanks beside them. An army comes in by every hole there is.
+
+| | You see and hear (a Hegemony pilot at sector 8) | The comms | You do |
+|---|---|---|---|
+| 0:00 | Your iron tanks on a road. At the valley's end a pale town in steps behind its wall, four blue shafts of light over it, a dome over the upper half | "There's the town. Break the four with the lights on them." | |
+| 0:30 | The first post, a rocket rack beside it. Behind their wall a dropship comes down with their next wave | "Rockets by the post." | The post; or the dropship, past their line; or over it all to the fuel store |
+| 2:00 | Your army stands before the belt. Guns flash all along the wall. Shells burst on the dome and its cells light up | "We can't get through that. Wall or dome, your pick." | Break a stretch, or take the generator on its rock |
+| 2:50 | A stretch and its bastion slide down into the ditch in a cloud of dust. Tanks climb the heap one behind another | "Wall's open! Go, go!" | |
+| 3:40 | A tower on legs walks out of the haze beside the town | "Walker, by the town." | Fight it, or race it: only the four count |
+| 4:20 | The fuel store goes up; the houses round it burn; its shaft of light is gone | "Two left." | |
+| 5:20 | The hall leans, breaks at the waist and falls in on itself. Every window goes out | "Town's ours. Good flying." | |
+
+### 5d. Defence: your town
+
+The strip turned round: place 1 is your town, place 2 its wall, 3 and 4 posts, and they start from 5. The same town, in your own navy's stone, whole when you come: lit windows, only the scars of other days on the wall.
+
+- **They come in waves** with a breath between, the next one set down by dropships behind the fighting (section 3 has the rule). A breath is when your own wave sets out and the works mend one broken gun of the wall.
+- **Lost when the hall falls.** Each other building lost takes an eighth off the pay for winning. What losing costs is section 9's.
+- **Won when their waves are spent**, if you and your wing broke a fifth of their force, as in section 3; else it is lost. Your guns are weak alone and strong where you shoot.
+- **What passes a whole wall:** siege guns, whose shells can be shot down; the walker's great shell, which you hear coming; great rockets, seen as they rise; and stalkers, which leap it. **Your dome** keeps the shells and rockets off the hall and the works until it bursts; it is back after 10 seconds if your generator stands.
+- **Stalkers** *(Proposal)*, in the defence alone, from sector 6: one wave in three brings three of them, by the lanes only (a dropship has room for one). They leap the wall where it still stands (`stalkerleap.js`) and go for the barracks and the fuel store, so the wall is worth holding and not enough by
+  itself. Nothing in the game drives one yet, and `VEHICLES` has no row for it: hull, speed and gun are for its PR.
+
+| | You see and hear (a Compact pilot at sector 5, two wingmen with you) | The comms | You do |
 |---|---|---|---|
 | 0:00 | A lit town behind its wall, under you. Far down the valley a row of dust, red lamps in it | "They're coming up the valley. Don't let them reach the hall." | |
-| 0:30 | Their first two squads on your foremost post, and a dropship behind them | | The dropship, or the tanks. Your guns fire where you do |
-| 1:40 | That post's lamp goes red. A slow arc of light rises from behind their line | "Shells on the next post!" | Shoot the shells down, or find the siege gun that throws them |
-| 2:40 | Ground shakes. The walker comes up the strip's edge, tanks before it | "Walker with them. It'll break the wall in three shots." | Its knees; or its tanks, then the wall does not matter |
-| 4:00 | They are at the wall, the town in reach of their siege guns. Your wing and their fliers in the smoke over it | "They're at the gate!" (once) | |
-| 5:10 | The last tank burns before the gate. The walker, alone, turns and walks away | "They're done. It held." | |
+| 0:30 | Their first wave on your foremost post, your wall still quiet | | The tanks. Your guns fire where you do |
+| 1:20 | The last of it burns. Quiet; engines far off; two dropships low over the sand behind the smoke | "More coming down behind them." | Go out for the dropships, or wait at the wall and mend your place |
+| 2:00 | The second wave, a siege gun with it. A slow arc of light rises from behind their line | "Shells on the wall!" | Shoot the shells down, or find the gun that throws them |
+| 3:00 | Ground shakes. The walker comes up the strip's edge, tanks before it | "Walker with them. It'll break the wall in three shots." | Its knees; or its tanks, then the wall does not matter |
+| 4:20 | A stretch of the wall goes. They are in the lower streets, your gun towers firing straight down | "They're in the town!" (once) | |
+| 5:10 | The last tank burns in the breach. The walker, alone, turns and walks away | "They're done. It held." | |
 
-**Stalkers** *(Proposal)* come in the defence alone, from sector 6: one squad in three is three of them, by the lanes only (a dropship has room for one). They leap your wall where it still stands (`stalkerleap.js`) and go for the buildings, so the wall is worth holding against tanks and not enough by itself. Nothing in the game drives one yet, and `VEHICLES` has no row for it: hull, speed and gun are for its PR.
+### 5e. What falls, and how it looks after
+
+| | It falls | After, for the rest of the battle |
+|---|---|---|
+| **A stretch of wall** | its middle drops first, then the ends lean in; dust out both ways, slabs down the ditch | a gap six tanks wide, torn stumps at its ends, a ramp of rubble that vehicles climb, two fires, one black column of smoke. The small bastion at its end goes with it, if it has one |
+| **The gate** | the doors blow in, then the bridge drops between the towers | two burnt towers, the doors lying in the way behind |
+| **A bastion's or tower's gun** | as every stand | the gun a wreck, the bastion black, whole |
+| **The hall, the works, the barracks** | it breaks at a third of its height, the head slides off; 3 seconds | stumps and heaps under soot, a column of smoke, no light |
+| **The fuel store** | tank after tank within a second | a black bowl; the houses within 60 are ruins |
+| **The houses** | not by your shots. As the fight goes on: every quarter of the town's force lost puts one block of six or so down, the ones nearest the breach first | a side gone, floors showing, rubble in the street; some on fire |
+| **The dome** | bursts, as built | its cells light where a shell strikes |
+
+It is Cairn's way of breaking (`soup.js` `wreck`, `skin.js` `burn`): a piece is drawn once whole and once broken, both made while the planet loads, and changed for the other behind the dust.
+
+### 5f. What it costs
+
+| Measured on the pictures' own scenes, High, 1,728 by 1,000 at ratio 2, on the GPU's clock | ms |
+|---|---|
+| The front line, 60 up; 150 up | 9.2; 8.8 |
+| The siege, 60 up; 150 up | 8.2 to 8.7; 7.8 |
+| The Compact's town, 150 up; your own town held, with a walker | 7.6; 8.2 |
+| Of that, the town, the wall and the cliffs | 0.3 to 0.7 |
+| The smoke and fire (each puff a draw of its own here, as it will not be) | 0.8 to 1.7 |
+
+The least of 36 frames of each, on a Mac busy with other work, with no HUD. So **the siege costs no more than the front line**: expect 9 to 10 of the 12, and aim for 10. The town is **one material (Cairn's), 5 draws and 100,000 triangles for the Hegemony's, 114,000 for the Compact's**, its guns and shafts apart; a wall that can break in
+six places and four buildings that can fall make it some 14 draws. It takes 1 to 2 seconds to make, twice for what can break, so it is made in steps while the planet loads, as Cairn is, and its size held by a test.
+
+**If it is more, this goes, in this order:** section 3c's list first; then the houses' roof clutter and the street's litter; then the houses behind the keep. Never the wall's depth, the terraces or the shafts of light.
+
+**The step** is not measured: 12 guns and a dozen stands without one, and some fifty boxes to hit. PR 12a measures it before the attack is built on it.
 
 ## 6. The walkers
 
@@ -554,8 +622,10 @@ Those marked **W** edit `world.js`: one at a time. Each is for one builder, and 
 | 9 | **W. Great rockets and arc gun** | two more | middle |
 | 10 | **W. The command crawler**, its parts, flares and guard; yours and theirs | a fight in the battle | middle |
 | 11 | **W. Defence on the front line**, and what losing costs; lava, ice, rocky | the third role, four kinds of planet | middle |
-| 12 | **W. The siege, attack**: wall, gate, town, dome (the design of section 5 first) | | large |
-| 13 | **W. The siege, defence**: your town; the stalkers | | large |
+| 12a | **The town**: its land, both navies' shapes from `town.js`, whole and broken, built in steps while the planet loads; behind the same key, with its step and frame measured | nothing | large |
+| 12b | **W. The siege, attack**: the wall as place 4, what is solid, lanes through gate and breaches, the dome and its generator, the four buildings and what each does when lost, winning, comms, the map's mark, its pilots | **their town, from sector 4** | large |
+| 13 | **W. The siege, defence**: your town, losing by the hall, guns mended between waves, the houses that fall as it goes on, its pilots | **your own town** | middle |
+| 13b | **W. Stalkers** in the defence: their row, their leap over the wall | a new enemy on the ground | small |
 | 14 | **The Motor hall at Cairn**: the building, what is bought, how it stands there | your own vehicles in sight | middle |
 | 15 | **W. They fight**: out by the gate, their places, lost and mended, measured | | middle |
 | 16 | **W. The walker yard**, and what a wrecked one means | | large |

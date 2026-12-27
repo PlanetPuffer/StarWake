@@ -8,13 +8,13 @@ import { openStudio } from '../../../scripts/studio/open.mjs';
 import { bytes, writeSheet } from '../../../scripts/film/sheet.mjs';
 
 const WIDTH = 1400, HEAD = 50, GAP = 6;
-/** A sheet: rows of [title, high, [scene, label] ...], side by side. */
+/** A sheet: rows of [title, high, [scene, label, [[x, y, word] ...]] ...], side by side; a word stands on the picture at (x, y), in shares of it. */
 const SHEETS = {
   front: [['The front line, 60 up', 860, ['front60', '']], ['The front line, 150 up', 860, ['front150', '']]],
   siege: [
-    ['Their town: your army at the breach, 60 up', 520, ['siege60', '']], ['The same from 150 up', 520, ['siege150', '']],
-    ["The Compact's town, under attack", 420, ['pale150', '']], ['Your own town: their next wave lands behind their line', 420, ['held', '']],
-    ['The gate', 300, ['gate', '']], ['The wall, before and after', 280, ['whole', 'Before'], ['broken', 'After']],
+    ['Their town: your army at the breach, 60 up', 520, ['siege60', '']], ['From 150 up: the four under a shaft of light are what counts', 520, ['siege150', '']],
+    ["The Compact's town, under attack", 420, ['pale150', '']], ['Your own town: their next wave lands behind their line', 450, ['held', '', [[0.455, 0.3, 'Dropship']]]],
+    ['The gate', 270, ['gate', '']], ['The wall, before and after', 280, ['whole', 'Before'], ['broken', 'After']],
   ],
   vehicles: [
     ['Two hulls a side, a ring on each', 300, ['hegemony light', 'Hegemony light'], ['hegemony heavy', 'Hegemony heavy'], ['compact light', 'Compact light'], ['compact heavy', 'Compact heavy']],
@@ -44,9 +44,10 @@ try {
     for (const [title, high, ...row] of SHEETS[name]) {
       const w = (WIDTH - GAP * (row.length - 1)) / row.length;
       if (title) { y += HEAD; }
-      for (const [i, [scene, label]] of row.entries()) {
+      for (const [i, [scene, label, words = []]] of row.entries()) {
         const x = i * (w + GAP);
         cells.push({ x, y, w, h: high, url: await picture(scene, [Math.round(w), high]), ...(i === 0 && title && { title }), font: 34 });
+        for (const [a, b, says] of words) cells.push({ x: x + a * w, y, w: w * (1 - a), h: b * high, says, font: 30 });
         if (label) cells.push({ x: x + 14, y, w, h: high, says: label, font: 32 });
       }
       y += high + GAP;

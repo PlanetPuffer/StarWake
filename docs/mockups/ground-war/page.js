@@ -176,13 +176,13 @@ function settle() {
 
 // ---------- what goes off ----------
 /** Earth in the air: jets of clods out of one spot, drawn once and stood up wherever a shell goes in (four of them, so no two alike side by side). */
-const jets = [], JETS = [[0.34, 1, 0], [1.25, 0.62, 0.1], [0.6, 0.9, 0.42], [0.85, 0.78, -0.3]]; // [how wide it opens, how high, which way it leans]
+const jets = [], JETS = [[0.4, 1, 0], [1.35, 0.72, 0.1], [0.7, 0.95, 0.42], [0.95, 0.85, -0.3]]; // [how wide it opens, how high, which way it leans]
 function jet(i) {
   if (jets[i]) return jets[i];
   const c = document.createElement('canvas'), n = c.width = c.height = 512, g = c.getContext('2d'), r = seeded(40 + i * 7), [open, tall, lean] = JETS[i], blob = (x, y, w, l, a) => { const f = g.createRadialGradient(x, y, 0, x, y, w); f.addColorStop(0, `rgba(${l * 1.45 | 0},${l | 0},${l * 0.64 | 0},${a})`); f.addColorStop(0.55, `rgba(${l * 1.45 | 0},${l | 0},${l * 0.64 | 0},${a * 0.7})`); f.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = f; g.fillRect(x - w, y - w, w * 2, w * 2); };
-  const fly = (a, v, t) => [n / 2 + Math.sin(a) * v * t * n * 0.9, n * 0.98 - (Math.cos(a) * v * t * 1.75 - 0.95 * t * t * v) * n * 0.98 * tall];
-  for (let k = 0; k < 520; k++) { const a = lean + (r() + r() + r() - 1.5) * open, v = 0.35 + 0.65 * r(), t = r() ** 0.8, [x, y] = fly(a, v, t); blob(x, y, (30 - 19 * t) * (0.5 + r()), 16 + r() * 34 + 22 * t, 0.42 * (1 - 0.55 * t)); } // the body of it: soft, lighter where it thins
-  for (let k = 0; k < 420; k++) { const a = lean + (r() - 0.5) * open * 2.3, v = 0.5 + 0.6 * r(), t = 0.35 + 0.65 * r(), [x, y] = fly(a, v, t), w = 1 + r() ** 3 * 8; g.fillStyle = `rgba(${26 + r() * 40 | 0},${18 + r() * 24 | 0},${12 + r() * 10 | 0},${0.6 + r() * 0.4})`; g.save(); g.translate(x, y); g.rotate(r() * 6); g.fillRect(-w / 2, -w / 3, w, w * 0.66); g.restore(); } // clods
+  const fly = (a, v, t) => [n / 2 + Math.sin(a) * v * t * n * 0.9, n * 0.98 - (Math.cos(a) * v * t * 2.3 - 1.25 * t * t * v) * n * 0.98 * tall];
+  for (let k = 0; k < 520; k++) { const a = lean + (r() + r() + r() - 1.5) * open, v = 0.35 + 0.65 * r(), t = r() ** 0.8, [x, y] = fly(a, v, t); blob(x, y, (30 - 19 * t) * (0.5 + r()), 14 + r() * 30 + 14 * t, 0.95 * (1 - 0.5 * t)); } // the body of it: soft, lighter where it thins
+  for (let k = 0; k < 420; k++) { const a = lean + (r() - 0.5) * open * 2.3, v = 0.5 + 0.6 * r(), t = 0.35 + 0.65 * r(), [x, y] = fly(a, v, t), w = 2 + r() ** 2 * 9; g.fillStyle = `rgba(${26 + r() * 40 | 0},${18 + r() * 24 | 0},${12 + r() * 10 | 0},${0.6 + r() * 0.4})`; g.save(); g.translate(x, y); g.rotate(r() * 6); g.fillRect(-w / 2, -w / 3, w, w * 0.66); g.restore(); } // clods
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (jets[i] = t);
 }
 let gone = 0;
@@ -239,6 +239,10 @@ function settleTown(side, how) {
   for (const g of t.guns) things.push({ name: `${side} ${g.id}`, at: inTown(g.at).toArray(), yaw: facing(PI - g.yaw + PI)[0], state: { ...guns(rnd() * 0.8 - 0.4, 0.3 + rnd() * 0.5) }, scale: g.size });
   for (const f of t.fires) blaze(inTown(f), f[3]);
   for (const [x, y, z, k] of t.smoke) plume(inTown([x, y, z]), 90 + 150 * k, 10 + 17 * k, k > 0.85 ? SMOKE : [0.2, 0.19, 0.18], k > 0.85 ? 0.62 : 0.4);
+  for (const l of t.lamps) { // a shaft of the holder's light stands over each of the four, seen past roofs and smoke
+    const tall = 130, m = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 2.2, tall, 16, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Vector3(...(side === 'compact' ? [0.12, 0.5, 1.7] : [1.9, 0.42, 0.05])) } }, vertexShader: 'varying vec3 n, e; varying float y; void main(){ n = normalize(normalMatrix * normal); vec4 v = modelViewMatrix * vec4(position, 1.); e = normalize(v.xyz); y = uv.y; gl_Position = projectionMatrix * v; }', fragmentShader: 'varying vec3 n, e; varying float y; uniform vec3 c; void main(){ gl_FragColor = vec4(c * pow(abs(dot(n, e)), 2.) * pow(1. - y, 1.6) * .85, 1.); }' }));
+    m.position.copy(inTown(l)).y += tall / 2; m.renderOrder = 10; extras.add(m); puff(inTown(l), 16, side === 'compact' ? [0.1, 0.5, 1.6] : [1.7, 0.4, 0.05], 0.8, true);
+  }
   town = t; return t;
 }
 /** A town whose gate stands at `W` under attack at its height: `att` at the breach and the gate, `def` on the walls and roofs, both in the air. `open`: whether the wall is breached; `calm`: the town and its ground alone. */
@@ -269,25 +273,24 @@ function assault(att, def, W, { open = true, calm = false } = {}) {
   // Theirs: a last knot behind the breach, one lot come out by the flank; every gun on the walls and roofs at it.
   const hold = (x, z, a, aim, target, kind = 'tank') => unit(def, kind, W + z, -x, PI + a, -1, { aim, target }); hold(-bv + s * 14, 66, 0.2, 0, [bu + 30, bv, 5]); hold(-bv - s * 28, 58, -0.3, 0.1, [bu + 5, bv, 5]); hold(-gv, 44, 0.1, 0, null); unit(def, 'tank', W - 46, -s * 40, PI + 0.4, -1, { target: [bu - 112, bv - s * 30, 5] }); unit(def, 'tank', W - 58, -s * 4, PI + 0.2, -1, { target: [W - 150, bv, 6] }); unit(def, 'flaktank', W - 40, s * 206, PI - 0.3, -1, { state: { turretPitch: 0.8 } });
   const marks = [[bu - 52, bv + s * 14, 5], [bu - 84, bv, 5], [gu - 92, gv + 24, 5], [gu - 118, gv - 22, 5], [W - 150, s * 176, 5], [bu - 112, bv - s * 30, 5], [gu - 84, gv + 66, 5]];
-  for (const [i, g] of t.guns.entries()) { const a = inTown([g.at[0], g.at[1] + 5, g.at[2]]); if (g.id === 'battery') continue; if (g.id === 'fieldgun' || i % 2 === 0) { flash(a.clone().add(new THREE.Vector3(-dir[0] * 9, 0, -dir[1] * 9)), its, 11); burstOf(a, on(...marks[i % marks.length]), its, 3, 0.8, [0.05, 0.32 + rnd() * 0.3], 4); } else burstOf(a, on(W - 130 - rnd() * 90, (rnd() - 0.5) * 380, 110 + rnd() * 70), its, 6, 0.6, [0.05, 0.7], 5); }
-  for (const [x, k, m] of [[-bv + s * 78, 5, marks[1]], [-gv - 60, 4, marks[3]], [s * 6, 4, marks[5]]]) for (let i = 0; i < k; i++) { const a = on(W - 2, -(x + i * 7), 27); flash(a, its, 5); rounds(a, on(m[0], m[1] + (i - 2) * 4, 5), its, 1, 6, 0.6, 0, [0.35 + i * 0.05, 0.36 + i * 0.05]); }
+  for (const [i, g] of t.guns.entries()) { const a = inTown([g.at[0], g.at[1] + 5, g.at[2]]); if (g.id === 'battery') continue; if (g.id === 'fieldgun' || i % 2 === 0) { flash(a.clone().add(new THREE.Vector3(-dir[0] * 9, 0, -dir[1] * 9)), its, 8); burstOf(a, on(...marks[i % marks.length]), its, 3, 0.8, [0.05, 0.32 + rnd() * 0.3], 4); } else burstOf(a, on(W - 130 - rnd() * 90, (rnd() - 0.5) * 380, 110 + rnd() * 70), its, 3, 0.7, [0.05, 0.3], 3); }
+  for (const [x, k, m] of [[-bv + s * 78, 5, marks[1]], [-gv - 60, 4, marks[3]], [s * 6, 4, marks[5]]]) for (let i = 0; i < k; i++) { const a = on(W - 2, -(x + i * 11 + rnd() * 9), 27), t = rnd() * 0.7; if (rnd() > 0.5) flash(a, its, 3 + rnd() * 4); rounds(a, on(m[0], m[1] + (i - 2) * 6, 5), its, 1, 5, 0.5, 0, [t, t + 0.01]); }
   for (const [u, v, tv] of [[-262, 24, -60], [-280, -58, 40]]) { flash(on(W + u + 16, v, 16), mine, 14); }
   // Shells on the dome, in the streets, before the wall.
   const V = (x, y, z) => new THREE.Vector3(-dir[0] * z + dir[1] * x, y, -dir[1] * z - dir[0] * x); // x across, y up, z toward the attack
   for (const [x, y, z, q] of [[-0.35, 0.62, 0.7, 0.15], [0.3, 0.5, 0.8, 0.55], [0.05, 0.9, 0.42, 0.3], [0.62, 0.44, 0.62, 0.8], [-0.66, 0.5, 0.55, 0.65]]) ripple(core, R, V(x, y, z), q);
-  rounds(on(W - 262, 24, 14), core.clone().add(V(-0.35, 0.62, 0.7).normalize().multiplyScalar(R)), mine, 3, 9, 1.6, 60, [0.3, 0.9]); rounds(on(W - 280, -58, 14), core.clone().add(V(0.05, 0.9, 0.42).normalize().multiplyScalar(R)), mine, 3, 9, 1.6, 70, [0.35, 0.95]);
+  rounds(on(W - 262, 24, 14), core.clone().add(V(-0.35, 0.62, 0.7).normalize().multiplyScalar(R)), mine, 3, 7, 1, 60, [0.3, 0.9]); rounds(on(W - 280, -58, 14), core.clone().add(V(0.05, 0.9, 0.42).normalize().multiplyScalar(R)), mine, 3, 7, 1, 70, [0.35, 0.95]);
   for (const [u, v, k, q] of [[bu - 40, bv + s * 74, 1.2, 0.3], [bu - 130, bv + s * 34, 1.1, 0.5], [gu - 54, gv + 8, 1.2, 0.3], [W - 44, 10, 1.3, 0.5], [W - 128, gv + 90, 1, 0.25], [W - 186, bv - s * 60, 1.1, 0.45], [W - 30, s * 150, 1.2, 0.35], [W - 210, -20, 0.9, 0.55], [W - 96, -s * 190, 1.1, 0.4], [W - 236, s * 110, 1, 0.3], [W + 26, -30, 1.1, 0.4]]) spout(u, v, k, q);
   bank(W - 90, gv, 130, 14); bank(W - 200, 0, 260, 12);
   // The air: strafers on the breach, bombers and their hunters over the roofs, a dogfight on each side, the big ones high, two going down.
   const sh = (name, side, u, v, up, o) => wingOf(`${name} ${side}`, W + u, v, up, o), shoot = (side, a, b, n = 6, w = 0.5) => burstOf(on(W + a[0], a[1], a[2]), on(W + b[0], b[1], b[2]), side === att ? mine : its, n, w, [0.08, 0.95], 5);
-  sh('strafer', def, -40, bv + s * 14, 62, { way: PI + 0.2, pitch: -0.2, roll: 0.3 }); shoot(def, [-48, bv + s * 14, 60], [bu - W - 100, bv, 6], 7); sh('dart', att, -4, bv + s * 26, 78, { way: PI + 0.24, pitch: -0.14, roll: -0.4 }); shoot(att, [-10, bv + s * 26, 77], [-36, bv + s * 15, 64], 4);
+  sh('strafer', def, -40, bv + s * 44, 66, { way: PI + 0.2, pitch: -0.2, roll: 0.3 }); sh('dart', att, -4, bv + s * 56, 80, { way: PI + 0.24, pitch: -0.14, roll: -0.4 }); shoot(att, [-10, bv + s * 56, 79], [-36, bv + s * 45, 68], 4);
   sh('strafer', att, -120, gv + 40, 74, { way: -0.3, pitch: -0.12, roll: -0.4 }); shoot(att, [-112, gv + 38, 72], [-6, gv + 4, 40], 8, 0.6); sh('strafer', att, -150, gv + 64, 82, { way: -0.26, pitch: -0.1, roll: -0.2 }); for (let i = 0; i < 3; i++) bar(on(W - 104 + i * 9, gv + 38 - i * 2, 62 - i * 10), on(W - 101 + i * 9, gv + 38 - i * 2, 60 - i * 10), 0.7, 0.06);
-  sh('gunboat', def, 30, -10, 118, { way: PI + 0.5, roll: 0.2 }); shoot(def, [22, -8, 115], [-150, bv, 8], 9, 0.8); sh('gunboat', att, -90, s * 120, 128, { way: 0.3, roll: -0.15 }); shoot(att, [-80, s * 118, 125], [60, s * 170, 60], 7, 0.7);
+  sh('gunboat', def, 30, -10, 118, { way: PI + 0.5, roll: 0.2 }); shoot(def, [22, -8, 115], [-150, -s * 60, 8], 6, 0.7); sh('gunboat', att, -90, s * 120, 128, { way: 0.3, roll: -0.15 }); shoot(att, [-80, s * 118, 125], [60, s * 170, 60], 7, 0.7);
   sh('dart', def, -96, -20, 96, { way: PI * 0.62, roll: 1.1, pitch: 0.12 }); sh('dart', att, -124, -62, 88, { way: PI * 0.5, roll: 0.9, pitch: 0.18 }); shoot(att, [-124, -56, 89], [-98, -24, 97], 5, 0.4); sh('dart', def, 24, 150, 132, { way: 0.7, roll: -0.8, pitch: 0.3 }); sh('dart', att, -10, 124, 120, { way: 0.5, roll: -0.6, pitch: 0.24 }); shoot(att, [-4, 126, 121], [22, 148, 131], 3, 0.4);
   sh('rammer', def, -70, 70, 104, { way: PI - 0.4, roll: 0.5 }); sh('dart', def, -30, -150, 86, { way: PI + 0.4, roll: 0.6 }); sh('dart', def, -14, -170, 94, { way: PI + 0.34, roll: 0.5 }); sh('frigate', def, 160, -200, 190, { way: PI - 0.3 }); sh('frigate', att, -170, 150, 176, { way: 0.15 }); missile(on(W - 164, 146, 172), on(W - 10, 60, 30), 0.62, -20);
   falls(`gunboat ${def}`, W - 66, s * 10 - 40, 70, PI * 0.8, 1.2); falls(`strafer ${att}`, W + 40, -s * 120, 104, 0.5, 1.2); put(`lander ${def}`, W + 190, -230, { up: 150, way: PI + 0.5, state: { act: 0.4 } });
   for (const [u, v, up] of [[-60, 30, 120], [-30, 64, 134], [-100, -34, 112], [-118, 110, 124], [-10, -80, 128], [30, 40, 150], [-140, -80, 106], [-84, 160, 138], [10, 180, 116], [-20, -190, 122], [-160, 40, 132]]) burst(W + u, v, up, 9 + rnd() * 8);
-  flare(W + 60, 190, 176);
   for (const [u, v, h, w] of [[W + 330, -430, 380, 80], [W + 420, 390, 420, 90], [W + 90, 460, 260, 52]]) column(u, v, h, w, SMOKE, 0.5);
   return { bu, bv, gu, gv, core };
 }
@@ -301,7 +304,10 @@ function unit(side, kind, u, v, a, on, { aim = 0, target = null, state, rounds: 
 /** A shell gone off on a dome: its fire, and light that runs out over it in patches, `t` of the way. */
 function ripple(centre, R, way, t = 0.4) {
   const w = way.clone().normalize(), at = centre.clone().add(w.clone().multiplyScalar(R));
-  for (let i = 0; i < 7; i++) puff(at.clone().add(new THREE.Vector3((rnd() - 0.5) * 60 * (t + 0.3), (rnd() - 0.5) * 60 * (t + 0.3), (rnd() - 0.5) * 60 * (t + 0.3))).sub(centre).setLength(R + 1).add(centre), 16 + rnd() * 26, [0.14, 0.32, 0.62], 0.6 * (1 - t), true); if (t < 0.4) { puff(at, 11, [2.6, 1.8, 1.1], 1, true); for (let i = 0; i < 6; i++) puff(at.clone().add(new THREE.Vector3((rnd() - 0.5) * 20, (rnd() - 0.5) * 20, (rnd() - 0.5) * 20)), 12 + rnd() * 10, [0.12, 0.11, 0.1], 0.6); }
+  const m = new THREE.Mesh(new THREE.SphereGeometry(R + 0.8, 40, 12, 0, Math.PI * 2, 0, (22 + 40 * t) / R), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: t }, r: { value: 22 + 40 * t }, R: { value: R }, s: { value: rnd() * 90 } },
+    vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'varying vec3 p; uniform float t, r, R, s; void main(){ float d = length(p.xz) / r; vec2 q = p.xz / 7., k = vec2(1., 1.732), a = mod(q, k) - k * .5, b = mod(q - k * .5, k) - k * .5; bool n = dot(a, a) < dot(b, b); vec2 g = abs(n ? a : b), id = floor(n ? (q - a) * 2. : (q - b) * 2. + 7.); float line = smoothstep(.42, .5, max(g.x, dot(g, normalize(k)))), h = fract(sin(dot(id, vec2(12.9, 78.2)) + s) * 43758.5); float wave = exp(-pow((d - .35 - .5 * t) * 4., 2.)); float e = 1. - smoothstep(.55, 1., d + (h - .5) * .5); gl_FragColor = vec4(vec3(.34, .85, 1.9) * e * (line * .75 + step(.55, h) * .34) * (wave + .3) * (1.35 - t), 1.); }' }));
+  m.position.copy(centre); m.quaternion.setFromUnitVectors(lineUp, w); m.renderOrder = 9; extras.add(m); puff(at, 30, [0.2, 0.45, 0.9], 0.5 * (1 - t), true); if (t < 0.4) { puff(at, 11, [2.6, 1.8, 1.1], 1, true); for (let i = 0; i < 6; i++) puff(at.clone().add(new THREE.Vector3((rnd() - 0.5) * 20, (rnd() - 0.5) * 20, (rnd() - 0.5) * 20)), 12 + rnd() * 10, [0.12, 0.11, 0.1], 0.6); }
 }
 
 const HEAT = [1.7, 0.72, 0.2], COOL = [0.35, 0.85, 1.9];
@@ -372,19 +378,20 @@ function shell(u, v, r) { const p = place(u, v, 3), m = createDome([p.x, p.y, p.
 function guarded(name, draw) { return { field: [560, 330], draw() { put(name, 330, 0, { way: PI, tilts: true, state: { act: 1, ...guns() } }); for (const [u, v] of [[366, -19], [370, 14], [352, 34]]) put('attacker hegemony tank', u, v, { way: PI, tilts: true, state: guns() }); draw(); return { eye: [256, -78, 58], look: [343, 2, 8], fov: 29, clear: true, over: true }; } }; }
 
 const SCENES = {
+  /** (a) The front line as it is meant: from the seat at 60 up over your own trenches, and at 150. */
+  front60: { field: [900, 520], draw() { battlefield(); return { you: [164, -22, 52, 0.3], eye: [126, 2, 60], look: [330, 6, 16], fov: 60, over: true }; } },
+  front150: { field: [900, 520], draw() { battlefield(); return { you: [160, 18, 136, -0.3], eye: [122, 12, 150], look: [370, 0, 4], fov: 58, over: true }; } },
   /** (b) The siege: their iron town under your army from the seat at 60 up and from 150; the pale one; your own held; wall and gate from near, whole and broken. */
   siege60: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470); return { you: [270, 12, 47, 0.3], eye: [232, 34, 60], look: [540, 26, 40], fov: 62, over: true }; } },
   siege150: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470); return { you: [276, 24, 128, -0.3], eye: [238, 40, 150], look: [600, 16, 14], fov: 60, over: true }; } },
-  pale60: { field: [1000, 700], draw() { assault('hegemony', 'compact', 470); return { eye: [206, 60, 62], look: [560, -14, 56], fov: 60, over: true }; } },
   pale150: { field: [1000, 700], draw() { assault('hegemony', 'compact', 470); return { eye: [226, -60, 118], look: [600, 4, 52], fov: 64, over: true }; } },
-  held: { field: [1000, 700], draw() { assault('hegemony', 'compact', 470, { open: false }); put('walker siege', 262, -212, { way: PI + 0.2 });
+  held: { field: [1000, 700], draw() { assault('hegemony', 'compact', 470, { open: false }); put('walker siege', 206, -196, { way: PI + 0.2 });
     // The next wave, set down behind their line: one down and unloading, one on its way.
-    put('lander hegemony', 206, 34, { up: 9, way: PI - 0.5, scale: 1.3, state: { act: 1 } }); for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, d = 24 + rnd() * 34; puff(place(206 + Math.cos(a) * d, 34 + Math.sin(a) * d, 4 + rnd() * 6), 22 + rnd() * 22, [0.5, 0.38, 0.26], 0.4); }
-    for (const [u, v, a] of [[250, 26, 0.1], [264, 50, -0.1], [244, 62, 0.2]]) unit('hegemony', 'tank', u, v, PI + a, -1); put('lander hegemony', 120, -60, { up: 92, way: PI - 0.2, scale: 1.3, state: { act: 0.3 } }); return { eye: [604, -168, 108], look: [396, -36, 10], fov: 66, over: true }; } },
+    put('lander hegemony', 318, -40, { up: 19, way: PI - 0.5, scale: 2.1, state: { act: 1 } }); for (const [a, b] of [[-14, -12], [-14, 12], [14, -12], [14, 12]]) { const p = place(318 + a, -40 + b, 10); puff(p, 9, [1.6, 1.1, 0.6], 1, true); puff(p.setY(p.y - 5), 13, [0.8, 0.4, 0.15], 0.7, true); } for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, d = 24 + rnd() * 34; puff(place(318 + Math.cos(a) * d, -40 + Math.sin(a) * d, 3 + rnd() * 5), 16 + rnd() * 18, [0.5, 0.38, 0.26], 0.34); }
+    for (const [u, v, a] of [[352, -44, 0.1], [356, -18, -0.1], [342, -72, 0.2]]) unit('hegemony', 'tank', u, v, PI + a, -1); put('lander hegemony', 216, -86, { up: 78, way: PI - 0.2, scale: 2.1, state: { act: 0.3 } }); return { eye: [606, -164, 104], look: [396, -62, 36], fov: 64, over: true }; } },
   gate: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470, { calm: true, open: false }); return { eye: [334, -40, 48], look: [482, -108, 26], fov: 62, over: true }; } },
   whole: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470, { calm: true, open: false }); return { eye: [362, 128, 62], look: [500, 78, 14], fov: 56, over: true }; } },
   broken: { field: [1000, 700], draw() { const { bu, bv } = assault('compact', 'hegemony', 470, { calm: true }); for (const [u, v, a] of [[bu + 12, bv - 5, 0.2], [bu - 26, bv + 7, -0.1], [bu - 58, bv + 2, 0.1]]) unit('compact', 'tank', u, v, a, 1); spout(bu - 20, bv + 46, 1, 0.4); column(bu + 30, bv + 34, 150, 30); return { eye: [362, 128, 62], look: [500, 78, 14], fov: 56, over: true }; } },
-  rough: { field: [1000, 700], draw() { assault('compact', 'hegemony', 470, { calm: true }); return { eye: [560, 60, 84], look: [640, -20, 40], fov: 58, over: true }; } },
   /** (c) The walker yard from the seat, coming in at 45 up. */
   yard: { field: [900, 640], draw() {
     const it = 'hegemony', C = 420;
@@ -449,4 +456,21 @@ window.war = (name, size, aside = {}) => {
   const see = ([u, v, up]) => { const p = place(u, v); const y = high(0, 0); return rel(new THREE.Vector3(p.x, cam.over ? p.y + up : Math.max(y + up, name === 'yard' ? p.y + 6 : 0), p.z)); };
   if (cam.you) { const [u, v, up, roll] = cam.you; const p = place(u, v), [yaw] = facing(0); if (cam.over) p.y = place(cam.eye[0], cam.eye[1]).y; things.push({ name: 'your ship', at: rel(new THREE.Vector3(p.x, (cam.over ? p.y : high(0, 0)) + up, p.z)), roll: cam.over ? roll : 0, yaw: yaw + roll, pitch: -0.12, state: { burn: 14 } }); }
   return window.yard.shot({ things, eye: see(cam.eye), look: see(cam.look), fov: cam.fov, clear: cam.clear, near: cairn ? [[20, 0], 220] : null }, size);
+};
+
+/**
+ * What a frame of the scene that stands now costs on the GPU (a timer query each, as tests/tools/framesplit.mjs), whole and with a part left out, the ways
+ * in turn so that a busy machine slows them alike: `{ way: [the least, the middle] }` in ms, and the draws and triangles of the scene itself.
+ */
+window.warCost = async (rounds = 12) => {
+  const { gfx } = starwake, { renderer } = gfx, gl = renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), pixel = new Uint8Array(4), isTown = (o) => town?.geometry.includes(o.geometry);
+  const ways = { whole: () => false, 'no town': isTown, 'no smoke or fire': (o) => o.isSprite, 'nothing of the war': (o) => o === extras }, times = Object.fromEntries(Object.keys(ways).map((w) => [w, []]));
+  for (let k = 0; k < rounds; k++) for (const way of Object.keys(ways).sort(() => Math.random() - 0.5)) {
+    const off = []; gfx.scene.traverse((o) => { if (o.visible && ways[way](o)) { o.visible = false; off.push(o); } });
+    const asked = Array.from({ length: 4 }, () => { const q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); gfx.render(); gl.endQuery(timer.TIME_ELAPSED_EXT); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return q; });
+    for (const o of off) o.visible = true;
+    for (const q of asked.slice(1)) { while (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) await new Promise((f) => setTimeout(f, 2)); times[way].push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); }
+  }
+  let calls = 0, triangles = 0; gfx.scene.traverseVisible((o) => { if (!o.geometry) return; calls++; const g = o.geometry; triangles += ((g.index?.count ?? g.attributes.position.count) / 3) * (o.count ?? 1); });
+  return { ...Object.fromEntries(Object.entries(times).map(([w, t]) => (t.sort((a, b) => a - b), [w, [t[Math.floor(t.length / 20)], t[t.length >> 1]].map((v) => +v.toFixed(1))]))), calls, triangles: Math.round(triangles), sprites: extras.children.filter((o) => o.isSprite).length };
 };
