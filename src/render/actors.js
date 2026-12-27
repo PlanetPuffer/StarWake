@@ -656,6 +656,7 @@ export function* buildActors(sim, root) {
   function meshFor(ship) {
     const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, builder: builderOf(ship), seed: ship.id, mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
     if (ship.pieces?.lost > 0) mesh.userData.lose(ship.pieces.list.filter((p) => p.off).map((p) => p.name)); // one a rider has fused: grown over, not mended
+    if (ship.lander?.off.size > 0) mesh.userData.lose(landerLook.gone(ship.lander));
     return mesh;
   }
   const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
@@ -739,6 +740,7 @@ export function* buildActors(sim, root) {
           wreckage.tear(entry.ship, entry.mesh, ev);
           if (ev.part === 'deck') landerLook.spill(entry, (drawn) => wreckage.spill(entry.ship, drawn, ev.size));
         }
+        entry?.mesh.userData.lose(ev.takes); // at once: its wreck, were it shot down in the same frame, is without it
         for (const p of ev.blows) { effects.explosion(p, ev.size); effects.debris(p, 2 * ev.size); }
         break;
       }

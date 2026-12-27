@@ -29,13 +29,11 @@ function loadUp({ side, cargo }) {
 }
 
 export const landerLook = {
+  /** The moving parts of `lander`'s hull that have been shot off it, by name. */
+  gone: ({ side, off }) => [...off].flatMap((name) => DROPSHIPS[side].targets[name].takes),
   /** `entry`'s dropship this frame, `dt` on, over `ground(x, z)`. */
   update(entry, dt, ground, effects) {
-    const { ship, ship: { lander }, mesh, own } = entry, { hold, targets } = DROPSHIPS[lander.side];
-    if (own.shed !== lander.off.size) {
-      own.shed = lander.off.size;
-      mesh.userData.lose([...lander.off].flatMap((name) => targets[name].takes));
-    }
+    const { ship, ship: { lander }, mesh, own } = entry, { hold } = DROPSHIPS[lander.side];
     const p = ship.flight.position, low = ground ? ground(p.x, p.z) : -Infinity, over = p.y - ship.plan.foot - low;
     if (over > 0.5 && over < WASH.from && (own.wash = (own.wash ?? 0) - dt) <= 0) {
       own.wash = WASH.every;

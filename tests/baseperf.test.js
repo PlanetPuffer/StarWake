@@ -41,18 +41,22 @@ function fullAttack(seed) {
   return sim;
 }
 
-/** The first ATTACKS seeds whose attack fills: how much is up in one as it does (three to eight dropships) is chance, and what it costs with it. */
-function seedsThatFill() {
+/**
+ * The attacks of the first ATTACKS seeds that fill, each `() => sim`, the one it was found by first: how much is up in one as it does (three to
+ * eight dropships) is chance, and what it costs with it; in some there are never more than six fliers as a dropship comes down.
+ */
+function attacks() {
   const out = [];
   for (let seed = 1; out.length < ATTACKS; seed++) {
     if (seed > 2 * ATTACKS) throw new Error(`only ${out.length} of ${2 * ATTACKS} attacks filled`);
-    if (fullAttack(seed)) out.push(seed);
+    let found = fullAttack(seed);
+    if (found) out.push(() => { const sim = found ?? fullAttack(seed); found = null; return sim; });
   }
   return out;
 }
 
 test(`the attack on your base at its fullest steps within ${MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight, the dearest of ${ATTACKS} attacks`, () => {
-  benchHeld([yardstick, ...seedsThatFill().map((seed) => () => fullAttack(seed))], ({ ms: [b, ...all] }) => {
+  benchHeld([yardstick, ...attacks()], ({ ms: [b, ...all] }) => {
     assert.ok(Math.max(...all) <= b * (1 + MARGIN), `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
   });
 });
