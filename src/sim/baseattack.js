@@ -19,14 +19,18 @@ export const isBaseFight = (mix) => mix?.kind === BASE_MIX.kind;
 const NO_WARSHIP = new Set(['devilfish', 'ovarch', 'droneswarm']);
 const NAVIES = Object.keys(CAPITALS);
 
-/** The dropships an assault brings over sector `s` (its place on the curve). */
-const assaultDrops = (s) => Math.min(5, Math.max(1, 3 + Math.floor((s - 4) / 2))); // most of them land, each with three to fight
+/** The first sector with sieges, and with the largest assaults. */
+const SIEGE_FROM = 8;
+/** An assault's dropships from sector SIEGE_FROM on, in whatever sector… */
+export const ASSAULT_DROPS = 6;
+/** …and over sector `s` (its place on the curve). */
+const assaultDrops = (s) => (s < SIEGE_FROM ? Math.max(1, 3 + Math.floor((s - 4) / 2)) : ASSAULT_DROPS); // most of them land, each with three to fight
 /**
  * The time in an attack of each size, in s: a wave ends `lasts` after its first dropship, or sooner with nothing of it left, then a `breath` before the next (waves.js); `next`: how long after a
  * wave's first its others come, in turn; `fliers`: between two groups of theirs.
  */
 export const PACE = Object.freeze({
-  raid: { lasts: 45, breath: 25, next: [10, 20], fliers: [15, 20] }, assault: { lasts: 52, breath: 48, next: [25, 35], fliers: [20, 30] }, siege: { lasts: 52, breath: 60, next: [25, 35], fliers: [20, 30] },
+  raid: { lasts: 45, breath: 25, next: [10, 20], fliers: [15, 20] }, assault: { lasts: 52, breath: 48, next: [25, 35], fliers: [20, 30] }, siege: { lasts: 40, breath: 60, next: [15, 22], fliers: [15, 22] },
 });
 /** A siege's dropships, in whatever sector. */
 export const SIEGE_DROPS = 9;
@@ -83,7 +87,6 @@ export const PUSHED = 25;
 const ODDS = Object.freeze([
   { from: 5, comes: 45, pushed: 65, sizes: { raid: 40, assault: 60, siege: 0 } }, { from: 8, comes: 65, pushed: 90, sizes: { raid: 35, assault: 40, siege: 25 } }, { from: 11, comes: 90, pushed: 90, sizes: { raid: 20, assault: 40, siege: 40 } },
 ]);
-const SIEGE_FROM = 8;
 const rowAt = (k) => Math.max(0, ODDS.findLastIndex(({ from }) => k >= from));
 /**
  * Whether the attack owed to the run from `seed` (`wrath`: `{ by, at }`, who comes and the first sector it may come at) comes at sector `k`, `quiet` sectors of peace left when it is asked, a sector before; `line`: how
