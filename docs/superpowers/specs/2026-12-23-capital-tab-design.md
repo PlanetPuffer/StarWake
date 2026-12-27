@@ -353,8 +353,7 @@ and its price, or `Yours`.
 
 # Upgrades of its own: Foundry, Veil and Old codes (the Hegemony's and the Bloom's; designed and built 2026-12-27)
 
-As the Compact's: 10,000 credits each, once, for good, whatever is broken, in the same row of the tab. The Hegemony's Bolt-on armour is
-still being drawn: until it is built the Bastion's row has one, "Only the Bastion has this".
+As the Compact's: 10,000 credits each, once, for good, whatever is broken, in the same row of the tab. The Hegemony's Bolt-on armour came after them (PR 8, below): with it the Bastion's row has two.
 
 **Foundry, the Bastion** *(Ruling)*
 - **When you are on the deck** the ship hands you **one item**, free. Being flung out before that (the ship falling) gives none; the opening
@@ -737,3 +736,28 @@ As "Upgrades of its own: Foundry, Veil and Old codes" has it: `src/sim/capitalow
 - No band or limit was changed. Without them bought, 115 of 115 scenarios of `simtrace` are the same to the last bit.
 
 **Not checked**: any of the three by a person at the keyboard; whether 10,000 feels fair for each; the sounds, heard in a fight.
+
+## PR 8, Bolt-on armour (2026-12-27)
+The owner picked way A of `docs/mockups/bolt-on-armour/`: the axe plates, clamped on. 10,000 credits, the Hegemony only.
+`src/sim/boltarmour.js` holds what they do and where they are, `src/gen/shipkit/boltplates.js` and `axeplates.js` how they are drawn.
+
+**The rules** *(Ruling)*
+- **A whole set each time you leave the Bastion's bay**, the launch into a sector or battle that starts aboard it too, for nothing. None in
+  flight. Six plates; four on the Switchblade and the Shepherd.
+- **Your shield first, then the plates, then the hull.** What gets past the shield goes to the plate nearest to where it lands; if that one
+  has gone, to the nearest of the rest. Burns and drains, which land nowhere, go to the hull.
+- **A plate stops at most 8% of your hull of one hit** (12% where there are four): a whole set stops 48%. What is over goes through, so
+  a great blow (a boss's, the Devilfish's) is made less and not undone.
+- **It is shot off once half that has landed on it**: one good hit, or several small ones. So a stray bolt does not take a plate and a hail
+  of small ones does not strip you at a blink; there is no pause or timer.
+- **What is left goes with you** to the next sector; the Bastion lost or not yours, you get no new ones and keep those until they are shot off.
+- **No weight, no words on the screen**: you see a plate tumble away, its clamps stay with a torn corner in them, and you hear the clang.
+
+**Rulings while building**
+- **Each plate is hidden as a rack hides a spent round** (`kit.js` `BOLTED`), so it takes none of a ship's 28 moving parts: the Starwake has
+  all of them in use. One that comes off is cut out of the ship's mesh and flies off (`wreckage.js` `shed`).
+- **A ship drawn again takes its plates with it**: they lie on what its own drawing has under them. `tests/boltplates.test.js` holds each to
+  its place, near the ship and out of its guns' lines.
+- The plates are tipped a little more toward the tail than what they lie on, so that you see their faces from where you fly.
+
+MEASURED
