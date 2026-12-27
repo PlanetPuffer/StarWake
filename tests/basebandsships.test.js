@@ -11,6 +11,7 @@ const none = flownSample('no more guns', 'average', BASES.walled, [12], 12), mor
 
 // The owner, 26 December 2026, of everything built: "if all is bought, then we need to make it win 18-20 fights without me. There is a reason for the
 // upgrades we are spending so much on, right?" (of 24). Till then everything built had to be lost by who sat out (9 in 10) and to destroy 55% of the force at most.
+// 18 to 20 of 24 is 0.75 to 0.83. Over 48 fights chance alone moves a base by 1.4 fights of 24 (one standard deviation): two of 24 are left on each side.
 test('everything built, its ships too, holds alone 18 to 20 times in 24, at sectors 8 and 12, more than without its ships', () => {
   const all = alone();
   atLeast(all, won, 0.67);
