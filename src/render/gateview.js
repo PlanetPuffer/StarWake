@@ -1,7 +1,7 @@
 // The Gate as drawn (docs/superpowers/specs/2026-12-27-starwake-boss-design.md; its shapes: gen/warships/gate; its body in the sim:
 // sim/gatebody.js). Every piece of it is one instance of a batch, stood by the same rig the sim asks, a batch for each set of paints: four draws,
 // whatever it has unfolded into. A piece far from the eye is drawn by its plain version, and the smallest not at all. All
-// its lights (engines, drives, the hole, its eye, its heart, the threads between its arcs) are one more draw, its great fires gatefire.js's.
+// its lights are one more draw, its flames and the threads between its arcs another, the green road through it a third; its great fires are gatefire.js's.
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { createKit } from '../gen/shipkit/kit.js';
@@ -14,7 +14,7 @@ import { createGateFire } from './gatefire.js';
 import { paintsOf, shipMaterial } from './kitship.js';
 import { glowTexture } from './textures.js';
 
-const NEAR = 4000;         // a piece nearer to the eye than this is drawn in full, on a screen a thousand pixels high…
+const NEAR = 4000;         // a piece nearer to the eye than this is drawn in full, on a screen a thousand pixels high: all across its sector, on any but a small window…
 const SLACK = 1.1;         // …and stays so until this much farther
 const LIGHTS = 96;         // lights at once, at most…
 const FLAMES = 64;         // …flames and threads

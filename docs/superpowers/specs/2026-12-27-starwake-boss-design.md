@@ -236,7 +236,7 @@ end. Both are drawn and written up in full in this file's first version (commit 
 
 ## Built
 
-### Step 1: its body and its fires (in progress)
+### Step 1: its body and its fires
 
 Reached only by Tab+Right (again: its next stage) and by the shot, film and measuring tools; nothing of it is in any run. It does not attack.
 
@@ -247,15 +247,19 @@ empty but for its fires; `gateshapes.js` the fires' shapes, which the hits must 
 **Rulings.** Its role is `greatgate`, as `gate` is the way out of a sector. It has no seal at its marks (100, 86, 62, 38 and 16 in 100): it changes for ten seconds, and is hurt all the while. A hit on a part passes half
 to the hull; the eye and the heart never break and pass one and a half. A bow shot off takes its great guns with it. The dead ring takes none of the hull with it, and lies there as cover till the fight ends.
 
-**Measured** (High and Low, 1728x1000 at ratio 2, ms a frame, best of 3): stages 1 to 5 filling the screen 6.2 to 6.9 and 1.4 to 1.7; close by its rim 6.4 and 1.4; the wall, the slot and both barrels 6.2 to 6.3 and 1.5 to 1.6.
-Its body is four draws and its lights one. 93,480 triangles near, 20,001 far.
+**Its look** was held beside `design.jpg` and `attacks.jpg` from the same places (`npm run shot -- last-boss --gpu --sheet`; in motion `npm run film -- last-boss`). It is drawn in full to 3,500 off, so all across its sector
+(the far version was plain enough to see at 1,800, and drawing all of it costs 0.1 ms more). A gap burns red until its plates are over it. Unlike the pictures: its fires are one sheet
+where those had two to six, so a little less deep, and the guns of its warships are drawn without what is under them. Each of its parts pays once: grown back, or dying with its ring after it was lost, it pays nothing.
 
-**Two risks for step 2, in numbers.**
+**Measured** (High and Low, 1728x1000 at ratio 2, ms a frame, best of 4): its five stages filling the screen 6.2 to 6.4 and 1.5; across its sector 6.7 and 1.6; close by its rim 6.2 and 1.4; the wall, the slot and both barrels 6.4 to 6.6 and
+1.5 to 1.6. Its body is four draws, its lights, flames and the green road through it one each, and its fires' sparks one. 89,588 triangles near, 20,001 far.
 
-- *Hugging the hollow barrel's wall.* The hollow fire's inner edge is never nearer its middle than 291. The filled one's edge is 166 out as a rule, past 240 in one place in a hundred, 268 at the most while it stands, but its head is as
-  wide as 353 as it comes. So a ship at 270 to 290 is safe from both but for that head. *Pick: let the head's width burn, so that the wall is no place to sit.*
-- *Out of the middle in 2 s.* Turning square aside from full throttle, the slowest ship (the Mattock) is 66 aside after 2 s, or 159 on boost; the Wayfarer 85 and 205, the Interceptor 101 and 241. So from the middle, no ship is out of the
-  filled one without its boost, and the slowest is not out even with it. *Pick: warn for 3.2 s, or narrow it to 140.*
+**Two risks for step 2, ruled on** (the first measured in the shapes, the second in flight).
+
+- *Hugging the hollow barrel's wall.* The hollow fire's inner edge is never nearer its middle than 291, and the filled one's edge is 268 out at the most while it stands, but its head is as wide as 353 as it comes. **The head burns
+  there**, as wide as it is drawn, so the wall is no place to sit.
+- *Out of the middle in time.* From full throttle, the slowest ship (the Mattock) is 66 aside after 2 s, or 159 on boost; the Wayfarer 85 and 205. **The light in the eye is as long as the slowest stock ship, on boost, needs to clear the filled
+  fire from the very middle, by measure, and 0.3 s more**; without boost one must start nearer the wall. The fire is not narrowed. `FIRE.filled.warns` is still 2 s: step 2 measures it.
 
 **What step 2 needs** (stages 1 to 3's attacks): choose them in `gatefight.js` `gate`, never while `changing`; light a great fire by `lightFire`, and read its shape for what it burns; take its flight by `ai.fly.hold`; muzzles by
 `gatePoint`. The horns' bend for the cuts, and a lost horn's drift and flight home, are not there. A sector of 2,600 at least. **Step 3** (stages 4 and 5, balance): its hull of 9,000 and its parts' are first

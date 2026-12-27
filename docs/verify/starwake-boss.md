@@ -4,4 +4,5 @@
 - [ ] Tab+Right again, each time its change is over (ten seconds): awake, unfolded, broken, and the heart alone.
 - [ ] Awake or unfolded, fly through the hole in its middle: nothing pushes you.
 - [ ] Shoot a horn off it: the gap closes in 40 seconds and the horn grows back once. Shooting into the gap hurts it more.
-- [ ] Kill it with your own shot: it goes with a plain blast (its ending is a later step).
+- [ ] Kill it with your own shot: it goes with plain blasts (its ending is a later step).
+- [ ] Its look and its changes in flight, beside `docs/mockups/starwake-boss/design.jpg`: checked in stills and a film, not in a flight.
