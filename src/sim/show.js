@@ -12,6 +12,7 @@ import { BOSS_PHASES } from './boss.js';
 import { planKit } from './kits.js';
 import { ROW_GAP, STRUCTURES } from '../gen/sites.js';
 import { SATELLITE_MIDDLE } from '../gen/satellites.js';
+import { CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { OPENING, showControls } from './showpilot.js';
 
 export { OPENING };
@@ -24,7 +25,7 @@ const SPACE = 'belt';          // where the show's space entries fly…
 const GROUND = 'ice';          // …and the ground its ground entries stand on: dry, and gentle enough to pass low over
 const AHEAD = 300;             // a flier or hostile satellite is staged this far ahead of the stand-in (a mimic
                                // wakes once it closes, just after the opening)…
-const CRUISER_AT = 520;       // …the Bloom's cruiser, side on, this far…
+const CRUISER_AT = 520;       // …a cruiser this far…
 const DERELICT_AT = 160;       // …a derelict this far…
 const PERCH = [340, 40];       // …and the barbshell's rock this far, this big (PERCH_ROCK and PERCH_RANGE in the world)
 const ROW = 3;                 // a tank or pod row: this many, ROW_GAP apart (LAYOUTS' rows)
@@ -37,6 +38,8 @@ const ESCORT_GAP = 25;         // a shield drone or a pulse drone stands this fa
  * pack, a pulse drone a gunboat (it screens only ships it can keep up with, so never darts).
  */
 const ESCORTS = Object.freeze({ shielder: 'dart', aegis: 'dart', pulsedrone: 'gunboat' });
+/** The ship staged before a cruiser that covers its wave (the Vigil); its other lamps are free, to burn. */
+const COVERED = Object.freeze({ vigil: 'gunboat' });
 /** The drops staged past an encounter that hunts them (a scavenger), BAIT_GAP beyond it and BAIT_SPREAD apart. */
 const BAIT = Object.freeze({ scavenger: Object.freeze(['credits', 'hull', 'credits']) });
 const BAIT_GAP = 60;
@@ -122,7 +125,7 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
     : id === 'barbshell' ? [{ pos: [0, 0, -PERCH[0]], radius: PERCH[1] }] : [];
   // A type a side builds flies for the side it is staged for (its variant's), with what it guards, as that side's
   // waves would hold them; and the stand-in, if it flies for that side, flies unaligned, so the two still fight.
-  const side = pilot ? pilot.side : variant.side;
+  const side = pilot ? pilot.side : CRUISER_PLANS[id]?.side ?? variant.side;
   const sim = createSim({
     seed: pilot ? hashSeed('encounter show', 'pilot', pilot.id) : hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: side && ship.side === side ? { ...ship, side: null } : ship,
     ...(onGround ? { surface: { biome: GROUND, ...(id === 'walkercore' ? { walker: variant.design } : {}) } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
@@ -150,13 +153,17 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   } else if (pilot) sim.spawnRival(pilot, new Vector3(0, 0, -AHEAD));
   else if (section === 'Bosses') bossFloor = stageBoss(sim, id, variant, phase);
   else if (section === 'Capital ships') sim.openCapitalRaid(id); // as its raid sector opens: ahead, its escort beside it
-  else if (section === 'Cruisers') sim.callCrescent(new Vector3(0, 0, -1)).flight.position.setLength(CRUISER_AT); // jumping in, a wreck on two of its lines
+  else if (section === 'Cruisers') { // jumping in: the Crescent with a wreck on two of its lines
+    const from = new Vector3(0, 0, -1), cruiser = Object.hasOwn(CRUISER_PLANS, id) ? sim.callCruiser(id, from) : sim.callCrescent(from);
+    cruiser.flight.position.setLength(CRUISER_AT);
+    if (COVERED[id]) sim.spawnGroup(COVERED[id], new Vector3(0, 0, -AHEAD), Infinity, undefined, designLooks(COVERED[id], sim.raiders)[0]);
+  }
   else if (id !== 'derelict') stageGroup(sim, id, variant);
 
   const staged = { ships: sim.enemies.filter((e) => e.alive), structures: [...sim.structures], rocks: [...sim.asteroids] };
   sim.player.dmg.floor = FLOOR;
   for (const e of staged.ships) e.dmg.floor = e === sim.boss ? bossFloor : FLOOR;
-  if (sim.crescent) sim.crescent.dmg.floor = FLOOR; // no ship of the list
+  if (sim.waveCruiser) sim.waveCruiser.dmg.floor = FLOOR; // no ship of the list
   for (const s of staged.structures) if (!STRUCTURES[s.kind].blast) s.floor = FLOOR; // a tank or pod going up is its act
 
   const gone = () => staged.ships.every((e) => !e.alive) && staged.structures.every((s) => !s.alive) && staged.rocks.every((r) => !r.alive);

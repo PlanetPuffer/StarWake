@@ -309,11 +309,11 @@ test('it never runs at one behind a body or another great hull, and breaks the r
   const begins = (world) => {
     c.charge.next = 0;
     c.charge.phase = null;
-    stepCharge(c, { sim, emit() {}, bodies: [], seen: () => true, free: () => true, strike() {}, cut() {}, ...world }, DT);
+    stepCharge(c, { sim, emit() {}, clearOf: [], seen: () => true, free: () => true, strike() {}, cut() {}, ...world }, DT);
     return c.charge.phase === 'turn';
   };
   assert.ok(begins({}));
-  assert.ok(!begins({ bodies: [{ pos: between, harm: 60 }] }), 'a body between');
+  assert.ok(!begins({ clearOf: [{ pos: between, harm: 60 }] }), 'a body between');
   sim.solidHulls.push({ ...c, id: -5, flight: { ...c.flight, position: between } });
   assert.ok(!begins({}), 'a hull between');
   sim.solidHulls.pop();
@@ -413,7 +413,7 @@ test('it turns after you as it runs no quicker than CHARGE.steer, and its hull h
 
 test('it is said once that it turns on you, and one at a squadmate does not use that up', () => {
   const { sim, c } = here({ wing: 2 }), firsts = [], mate = sim.wing[0], at = hullPoint(c, ABEAM, new Vector3());
-  const world = { sim, emit: (e) => firsts.push(e.first), bodies: [], seen: () => true, free: () => true, strike() {}, cut() {} };
+  const world = { sim, emit: (e) => firsts.push(e.first), clearOf: [], seen: () => true, free: () => true, strike() {}, cut() {} };
   for (const who of [mate, sim.player, sim.player]) {
     for (const s of [sim.player, ...sim.wing]) s.flight.position.copy(s === who ? at : at.clone().multiplyScalar(9));
     Object.assign(c.charge, { phase: null, next: 0, at: null });

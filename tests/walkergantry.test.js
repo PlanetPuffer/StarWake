@@ -213,8 +213,8 @@ test('it hits as hard at sector 5 as at 11, and harder from there on; the others
   for (const id of ['siege', 'keep']) assert.ok(walkerHits(5, id) < walkerHits(8, id) && walkerHits(11, id) === eleven);
 });
 
-test('the scripted pilots turn about over the ground, not into it, however steep the dive they turn out of', () => {
-  for (const go of [2071, 2027, 2005]) { // each was flown into the ground by a pilot nearly whole
+test('the scripted pilots, diving, turn about over the ground, not into it', () => {
+  for (const go of [2071, 2027, 2005]) { // in each a pilot nearly whole flew into the ground (tools/walkerfight.mjs flies them as --from 4143, 4055 and 4011)
     const { by } = fightWalker({ who: 'good', sector: 8, biome: 'rocky', seed: GROUNDS.rocky[go % 6], turn: go, walker: 'gantry', plan: 2 });
     assert.ok(!(by.crash > 100), `fight ${go}: ${by.crash}`);
   }

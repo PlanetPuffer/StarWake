@@ -9,6 +9,7 @@ import { SATELLITE_DESIGNS } from '../gen/satellites.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN } from '../gen/crescentplan.js';
+import { CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { WALKERS } from '../gen/walkerplan.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS } from './encounters.js';
@@ -137,6 +138,7 @@ function buildVariants(id, side, met) {
   if (Object.hasOwn(STRUCTURES, id)) return [{ key: id, look: null, elite: false, design: id, label: capital(id) }];
   if (Object.hasOwn(CAPITAL_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CAPITAL_PLANS[id].name }];
   if (id === CRESCENT_PLAN.design) return [{ key: id, look: null, elite: false, design: id, label: CRESCENT_PLAN.name }];
+  if (Object.hasOwn(CRUISER_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CRUISER_PLANS[id].name }];
   if (id === 'walkercore') return Object.keys(WALKERS).map((design) => ({ key: design, look: null, elite: false, design, label: WALKERS[design].name }));
   if (hosts(id, side)) {
     const { kinds, combos } = hostCombos(id, side);
