@@ -392,7 +392,7 @@ export function groundDetail(material, terrain, landmark, fires = null) {
   const { plan } = terrain, uniforms = detailUniforms(terrain, landmark), worn = RELIEF[plan.biome] ? 'WILD' : GROUND_DETAIL[plan.biome].streets ? 'STREETS' : null;
   if (worn) {
     Object.assign(uniforms, worn === 'WILD' ? reliefUniforms(plan) : streetUniforms());
-    material.defines = { ...material.defines, WORN: '', [worn]: '' };
+    material.defines = { ...material.defines, WORN: '', [worn]: '', ...(RELIEF[plan.biome]?.shade && { SHADED: '' }) };
   }
   if (fires) uniforms.uScorch = { value: Array.from({ length: SCORCHES }, () => new THREE.Vector4()) };
   const before = material.onBeforeCompile;
@@ -412,11 +412,11 @@ groundDetail${fires ? ' that burns' : ''}`;
       + (fires ? '\n\tdiffuseColor.rgb = scorched(diffuseColor.rgb, vDetailPos);' : ''));
     f = patch(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += crackGlow;');
     if (worn) {
-      f = patch(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tif (uFine > 0.5) normal = normalize(normal - mat3(viewMatrix) * bump);\n#ifdef WILD\n\tif (uFine > 0.5) leanInShade();\n#endif');
+      f = patch(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tif (uFine > 0.5) normal = normalize(normal - mat3(viewMatrix) * bump);\n#ifdef SHADED\n\tif (uFine > 0.5) leanInShade();\n#endif');
       // Most on the faces, which are what stands in the shade: the level nearly always has the sun, and targets stand out from it.
       f = patch(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>
 	float fill = uFill * (1.1 - 0.35 * vDetailNormal.y);
-#ifdef WILD
+#ifdef SHADED
 	if (uFine > 0.5) totalEmissiveRadiance += thrownBack(diffuseColor.rgb, normal, fill, inShade);
 	else
 #endif

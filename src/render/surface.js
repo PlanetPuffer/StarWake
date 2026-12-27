@@ -241,7 +241,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   // Off the small clearings: a vent's, a buried creature's, a road's, where a craft lands. A site's wide one is kept off by its pads.
   const litter = plan.land ? null : createLitter(terrain, sim.seed, sim.clearings.filter((c) => c.r <= SPOT_CLEAR), cut);
   if (litter) root.add(litter.group);
-  // Its shadows (groundshade.js), on every wild ground: a city's towers have their own way, and so has a land planned by hand.
+  // Its shadows (groundshade.js), on the wild grounds light enough to show them: a city's towers have their own way, and so has a land planned by hand.
   const mood = RELIEF[plan.biome]?.shade;
   const shade = mood ? createGroundShade(terrain, sunDir, { open: openSky(open.color.clone().multiplyScalar(open.intensity), sunColor.clone().multiplyScalar(sun.intensity), plan.sunElevation, mood[0]), lift: mood[1] }) : null;
   if (shade) {

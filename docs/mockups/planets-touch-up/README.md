@@ -119,9 +119,9 @@ more to load.
   picture from straight above holds how high the land and all on it stands, and a second holds how high the shadow reaches over each
   place, walked out toward the sun once. A pixel looks once: it is in the shade if it lies lower than that.
 - **The pictures lie still in the world**, in tiles as big as the ground's chunks, 1.25 units a pixel, out past the haze's end. A tile
-  is drawn when its chunk is made or when something on it falls, two of each picture a frame at most, the nearest first (20 in the first
-  frame, before the planet is seen, or as High is turned on in flight). So nothing
-  crawls as you fly, no frame draws them all, and hovering or flying over ground already drawn costs nothing but the look.
+  is drawn when its chunk is made or when something on it falls: 28 of each picture in the first frame, before the planet is seen (or as High
+  is turned on in flight), after that one of one picture a frame, the nearest first, every height before any shade. So nothing
+  crawls as you fly, no frame draws many, and hovering or flying over ground already drawn costs nothing but the look.
 - **Edges soften with distance** from what throws them: the sun is taken as a little wide.
 - **What it cannot do:** a gun's or a ship's moving parts are taken as they rest (a pop-up gun has a shadow only while it is up); an arch or an overhang shades all the ground under it, as if it were solid to the foot. A shadow is 640 units
   long at the most (none here is longer but the highest peaks' under the lowest sun).
@@ -133,20 +133,17 @@ more to load.
 - **On the sea too** (island, stack and ship), which the plan did not ask: it is most of what you see on an ocean.
 - **Not shaded:** ships, ground targets, buildings and landmarks themselves, so a foe is as bright in a mesa's shade as out of it; the
   loose life's own shadows (`planetlife/herds.js`) stay as they are.
-- **The light in the shade** was the sky's alone, the same on every face: one flat colour. It now comes from the sky, most on what looks
-  up, and from the sunlit land round about, on what looks away from the sun, each stone and bed taking its own share; and the sky's
-  is less where something stands over the ground.
+- **The light in the shade.** The sky's alone, the same on every face, was one flat colour. Now the sky is most on what looks
+  up, and the sunlit land round about lights what looks away from the sun, each stone and bed taking its own share. A shadow takes the sun
+  and gives open sky for it: 0.2 of what the sun gives level ground (desert 0.26, ice 0.3, rocky 0.32), in white light tinted halfway to the
+  planet's sky (`RELIEF`'s `shade`, `openSky`). None of the sky's light is taken. What is sunlit is 5% brighter for it (ice 8%), so that no planet is darker on the whole.
+- **A convoy's shadow on ice is light** (0.4 of a full one, standing or driving): its paint stands out from snow by little, and a full shadow hid it.
 - **A moving sun, later:** only the second picture knows the sun. Its tiles would be drawn again in turn, nearest first, as the sun
   moves; the heights stay. `sunDir` is read as the shade is made, so it would need a way to say it has moved, and your ship's shadow a dusk to fade by.
 - **On Low** nothing is drawn, measured or kept: turned off in flight, High's pictures go.
 
-Milliseconds of GPU a frame on High, before and after (`framesplit`, least of 10, on a busy machine): rocky 5.9 and 6.3, ice 6.0 and 6.4, desert
-6.5 and 7.0, lava 5.5 and 5.9, ocean 6.9 and 7.6, alien 5.9 and 6.3, a full site 6.5 and 7.2, beside a walker 6.1 and 6.5, city 7.2 and 7.2.
-Drawing tiles anew in flight takes 0.1 in the middle and mostly 1 at most; the first fill 3.5 on a free GPU, 5 to 90 on one shared with other builds.
+@@COST@@
 Loading (`planetload`, medians a landmark, three runs on a very busy machine): lava about 20 ms more (-2 to 35), the others -18 to 54, where main against
 itself gave -37 to 37. The 30 ms allowed is likely met, not proven: to be timed again on a quiet machine.
 
-**One check it misses:** `groundlit` asks that a convoy stand 15 (ΔE) off the ground behind it. On ice that was 16 to 17 and is 5 to 6. The tool
-takes the convoy away and leaves its shadow, so it now measures the convoy against its own shadow; against the snow around it (within 12 pixels) it
-was 16 to 18 and is 14 to 16. Every other ground passes. No shadow of a convoy on snow that can be seen would pass it as it is written: the tool's
-question, or convoys without a shadow on ice, is for the owner's side to choose.
+@@LIT@@

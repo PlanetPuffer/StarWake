@@ -168,10 +168,10 @@ test('a planet lights its shade: the sun taken away, the open sky given for it, 
   world.dispose();
 });
 
-test('a shade is open shade on all six planets, not dusk', () => {
+test('a shade is open shade, not dusk, on the four planets light enough to show one, and the other two have none', () => {
   let planets = 0;
   for (const [biome, look] of Object.entries(RELIEF)) {
-    if (!look) continue;
+    if (!look?.shade) continue;
     planets++;
     for (const degrees of [25, 40, 60]) { // the lowest and the highest sun there is (gen/terrain.js), on level ground, in white light, as surface.js's lamps and grounddetail.js's fill give it
       const [share, lift] = look.shade, day = (1.7 * Math.sin((degrees * Math.PI) / 180)) / Math.PI, sky = (0.75 + 0.1) / Math.PI + 0.75 * look.fill * 0.75;
@@ -180,7 +180,8 @@ test('a shade is open shade on all six planets, not dusk', () => {
       assert.ok(lift >= 1 && lift < 1.2, `${biome}: what is sunlit is as main has it, or a little lighter`);
     }
   }
-  assert.equal(planets, 6);
+  assert.equal(planets, 4);
+  for (const dark of ['lava', 'alien']) assert.equal(RELIEF[dark].shade, null);
 });
 
 test('a target is drawn into the land until it falls, and what is built again when some of it falls', () => {
