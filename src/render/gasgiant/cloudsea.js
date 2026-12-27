@@ -84,8 +84,8 @@ void main() {
       last = clamp((over - 60.0) * 0.62, fineStep, STRIDE * (34.0 + t * 0.05));
       float w = p.y < ${LOOSE[1].toFixed(1)} && t < 3000.0 ? loose(p) : 0.0;
       if (w > 0.0) {
-        last = min(last, 26.0 + t * 0.012);
-        float a = (1.0 - exp(-w * 0.012 * last)) * smoothstep(20.0, 120.0, t);
+        last = min(last, STRIDE * (19.0 + t * 0.016));
+        float a = (1.0 - exp(-w * 0.012 * last)) * smoothstep(20.0, 150.0, t);
         vec3 c = mix(uUmber, uCream, 0.72) * (uSunLight * glow * 0.8 * (1.0 - 0.4 * w) + uSkyLight);
         float haze = 1.0 - exp(-pow(max(t / uFog.x, 0.0), 1.6));
         light += left * a * mix(c, uHaze, haze);
@@ -114,7 +114,7 @@ void main() {
       vec3 tone = mix(uUmber, uCream, m.b);
       // In the thick of it what is left is the day let down through it, thinner the deeper, and light and dark as it is thin and thick.
       vec3 c = tone * (uSunLight * sun * glow + uSkyLight * open + uDeep * exp(min(0.0, p.y - 20.0) / 150.0) * (1.5 - 1.05 * knot));
-      if (uLit > 0.0) for (int k = 0; k < ${BOLTS}; k++) if (uBolt[k].w > 0.0) { vec3 o = p - uBolt[k].xyz; float r2 = dot(o, o); c += vec3(1.0, 0.93, 0.86) * uBolt[k].w * exp(-r2 / 68000.0) * (0.5 + 1.6 * exp(-r2 / 7000.0)); }
+      if (uLit > 0.0) for (int k = 0; k < ${BOLTS}; k++) if (uBolt[k].w > 0.0) { vec3 o = p - uBolt[k].xyz; float r2 = dot(o, o); c += vec3(1.0, 0.93, 0.86) * uBolt[k].w * exp(-r2 / 95000.0) * (0.55 + 1.1 * exp(-r2 / 9000.0)) * (0.45 + 1.1 * grain); }
       float haze = 1.0 - exp(-pow(max(t / uFog.x, 0.0), 1.6));
       c = mix(c, uHaze * (1.0 + 0.5 * pow(max(sunward, 0.0), 5.0)), haze);
       light += left * a * c;
@@ -151,6 +151,7 @@ void main() {
     vec4 mean = now, square = now * now;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { if (x == 0 && y == 0) continue; vec4 c = texture2D(tNow, vUv + vec2(x, y) * uTexel); mean += c; square += c * c; }
     mean /= 9.0;
+    seen = now = mix(now, mean, 0.7); // the march's own grain, more of it the faster you go
     vec4 wide = sqrt(max(square / 9.0 - mean * mean, 0.0)) * 1.4 + 0.004;
     vec4 far4 = uToWorld * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
     vec4 clip = uWasClip * vec4(uEye + normalize(far4.xyz / far4.w - uEye) * away.w, 1.0);

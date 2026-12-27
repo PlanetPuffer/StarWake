@@ -35,7 +35,7 @@ attribute vec4 aHow; // its phase, its size in the works' units, its kind (0 vap
 uniform float uTime;
 uniform vec2 uDown; // down the wind, in the works' own axes
 varying vec2 vUv;
-varying float vAge, vKind, vSeed;
+varying float vAge, vKind, vSeed, vNear;
 #include <fog_pars_vertex>
 void main() {
   float age = fract(uTime * aHow.w + aHow.x), kind = aHow.z, grow = kind < 0.5 ? 0.55 + 2.6 * sqrt(age) : kind < 1.5 ? 1.1 - 0.8 * age : 1.0;
@@ -46,12 +46,13 @@ void main() {
   mvPosition.xy += position.xy * aHow.y * grow * ${UNIT.toFixed(1)} * 2.0;
   gl_Position = projectionMatrix * mvPosition;
   vUv = position.xy * 2.0;
+  vNear = smoothstep(14.0, 80.0, -mvPosition.z); // none of it over the whole view as you fly through
   vAge = age; vKind = kind; vSeed = aHow.x * 17.0;
   #include <fog_vertex>
 }`;
 const GAS_FRAGMENT = /* glsl */ `
 varying vec2 vUv;
-varying float vAge, vKind, vSeed;
+varying float vAge, vKind, vSeed, vNear;
 uniform vec3 uLit, uShade;
 uniform float uTime;
 #include <fog_pars_fragment>
@@ -74,7 +75,7 @@ void main() {
   #endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor = vec4(gl_FragColor.rgb * much, cover);
+  gl_FragColor = vec4(gl_FragColor.rgb * much, cover) * vNear;
 }`;
 
 /** The gas over one works: vapour from its cells' vents, and the flame and the glow at its stack. All of it by the time alone, in one draw. */

@@ -42,7 +42,7 @@ test('its cloud is flown through freely: down past the deepest the design lets y
   f.position.set(0, mean + 250, 0);
   const { shield, hull } = sim.player.dmg;
   let low = Infinity;
-  for (let k = 0; k < 60 * 8; k++) { sim.step(1 / 60, controls(sim, { aimDir: new Vector3(0, -1, 0) })); low = Math.min(low, f.position.y); }
+  for (let k = 0; k < 60 * 16; k++) { sim.step(1 / 60, controls(sim, { aimDir: new Vector3(0, -1, 0) })); low = Math.min(low, f.position.y); }
   assert.ok(low < mean - 220 && low > mean - 1200, `as low as ${low}`);
   assert.deepEqual([sim.player.dmg.shield, sim.player.dmg.hull], [shield, hull]);
   assert.equal(sim.enemies.length, 0);

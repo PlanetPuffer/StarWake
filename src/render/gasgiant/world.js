@@ -44,26 +44,26 @@ void main() {
 
 const lit = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
 
-/** The storms: where each stands and when it next flashes, `run(time, bolts, eye)` writing what they give now into the sea's `bolts`. */
+/** The storms: where each stands and when it next flashes, `run(time, bolts, eye, facing)` writing what they give now into the sea's `bolts`. */
 function createStorms(seed) {
   const r = createRng(seed).fork('gas storms');
   const all = Array.from({ length: BOLTS }, () => ({ at: 0, x: 0, y: 0, z: 0, power: 0, beats: [0, 0, 0] }));
-  return (time, bolts, eye) => {
+  return (time, bolts, eye, facing) => {
     for (let i = 0; i < BOLTS; i++) {
       const b = all[i];
       let t = time - b.at;
-      if (t > 1.6) { // the next: somewhere else, deep in the sea, mostly far off
-        const a = r.range(0, Math.PI * 2), d = i === 0 ? r.range(500, 1100) : r.range(1300, 2900);
-        b.at = time + r.range(0.4, 4.5);
-        b.x = eye.x + Math.cos(a) * d; b.z = eye.z + Math.sin(a) * d; b.y = r.range(-120, -20) + (i ? r.range(0, 140) : 0);
-        b.power = r.range(1.6, 3.6) * (i ? 1.5 : 1);
+      if (t > 1.6) { // the next: somewhere else, deep in the sea, mostly far off and mostly the way you look
+        const a = facing + (r.chance(0.7) ? r.range(-0.8, 0.8) : r.range(-Math.PI, Math.PI)), d = i === 0 ? r.range(750, 1300) : r.range(1300, 2900);
+        b.at = time + r.range(0.3, 3);
+        b.x = eye.x + Math.sin(a) * d; b.z = eye.z + Math.cos(a) * d; b.y = r.range(-120, -20) + (i ? r.range(0, 140) : 0);
+        b.power = r.range(0.9, 1.9) * (i ? 1.5 : 1);
         b.beats[0] = r.range(0.15, 0.3); b.beats[1] = b.beats[0] + r.range(0.09, 0.2); b.beats[2] = b.beats[1] + r.range(0.16, 0.5);
         t = time - b.at;
       }
       let k = 0;
       if (t > 0) { // a dull glow that swells, then two or three strokes of light
-        k = 0.1 * Math.max(0, Math.sin(Math.min(1, t / 1.4) * Math.PI));
-        for (const beat of b.beats) if (t > beat) k += Math.exp((beat - t) * 9);
+        k = 0.22 * Math.max(0, Math.sin(Math.min(1, t / 1.4) * Math.PI));
+        for (const beat of b.beats) if (t > beat) k += Math.exp((beat - t) * 6);
       }
       bolts[i].set(b.x, b.y, b.z, b.power * k);
     }
@@ -98,7 +98,7 @@ export function createGasWorld(sim, root, scene, gfx) {
   const forget = gfx.bake(sea.bake);
   const works = createGasWorks(plan.seed, mean, { sea, lit: new THREE.Color(cream).multiplyScalar(0.95), dark: new THREE.Color(umber).multiplyScalar(1.1), wind: new THREE.Vector2(Math.cos(plan.wind), Math.sin(plan.wind)) });
   root.add(works.object);
-  const storms = createStorms(plan.seed);
+  const storms = createStorms(plan.seed), ahead = new THREE.Vector3();
   return {
     sky, sun,
     look: null,
@@ -109,7 +109,8 @@ export function createGasWorld(sim, root, scene, gfx) {
       sky.position.copy(camera.position);
       sky.material.uniforms.uTime.value = time;
       works.update(time);
-      storms(time, sea.bolts, camera.position);
+      camera.getWorldDirection(ahead);
+      storms(time, sea.bolts, camera.position, Math.atan2(ahead.x, ahead.z));
       sea.update(time);
     },
     dispose() {

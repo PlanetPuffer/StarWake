@@ -9,7 +9,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { BIOMES, createTerrain, planSurface } = await import('../src/gen/terrain.js');
+const { BIOMES, GAS, createTerrain, planSurface } = await import('../src/gen/terrain.js');
 const { WEATHER, LOW_SHARE, STREAK_CAP, createWeather } = await import('../src/render/weather.js');
 const { createView } = await import('../src/render/view.js');
 const { createSim } = await import('../src/sim/world.js');
