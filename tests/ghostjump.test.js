@@ -102,12 +102,12 @@ test('each engine gone leaves its tank smaller, and takes it longer to have enou
   assert.ok(most[3] > JUMP.needs, 'with none it still may, off a full one');
 });
 
-test('pinned with the boost for a jump it neither slips aside nor fades first', () => {
+test('pinned, it keeps its boost for a jump and slips aside no more', () => {
   const { sim, boss } = running({ soft: 5 }), { ai } = boss;
   let dodge = 0;
-  under(sim, boss, 1.3 * FULL, 5, (es, t) => {
+  under(sim, boss, 1.3 * FULL, 6, (es, t) => {
     if (t <= 3) dodge = ai.dodge;
-    else { boss.flight.boost = Math.max(boss.flight.boost, JUMP.needs); ai.veil = -1; boss.flying.dodge.left = 0.9; boss.flying.dodge.n++; }
+    else { boss.flight.boost = Math.max(boss.flight.boost, JUMP.needs); boss.flying.dodge.left = 0.9; boss.flying.dodge.n++; }
     assert.ok(ai.mode === 'run' || ai.mode === 'jump', ai.mode);
     return ai.mode === 'run';
   });

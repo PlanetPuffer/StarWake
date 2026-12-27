@@ -1,7 +1,7 @@
 // The Ghost's phase jump (src/sim/ghostfight.js JUMP) in whole fights: how long they last with it and without, how often it
 // jumps in one, how often a jump is broken by a hard hit, how often it was pinned with too little boost to jump, and what the
 // pilot took. Two kinds of pilot: bosstimekit.js's scripted one with each loadout to the kill (the middle time of the
-// seeds), and ghostkit.js's average and good hands (`--hands`), a minute and a half each.
+// seeds), and ghostkit.js's average and good hands (`--hands`), two and a half minutes at most.
 //
 //   node tests/tools/ghostjumps.mjs [--sector 8] [--seeds 6] [--loadout pulse,stock] [--share 0.35] [--set '{"needs":70}'] [--hands] [--both]
 //
@@ -46,7 +46,7 @@ function flown(row, seed, sector) {
   }
   const [hand, gun] = row.split(' ');
   let taken = 0, time = 0;
-  const { boss } = dogfight({ gun, hand, seed, sector, each: (sim, b, lost) => { taken += lost; time = sim.time; c.watch(sim, b); } });
+  const { boss } = dogfight({ gun, hand, seed, sector, seconds: 150, each: (sim, b, lost) => { taken += lost; time = sim.time; c.watch(sim, b); } });
   return { ...c.out, time, won: !boss.alive, taken };
 }
 const rows = opts.hands ? ['average', 'good'].flatMap((h) => ['pulse', 'beamcarbine', 'massdriver', 'scatter', 'seeker'].map((g) => `${h} ${g}`)) : opts.loadout?.split(',') ?? [...Object.keys(LOADOUTS), ...Object.keys(LIGHTER)];
