@@ -224,7 +224,7 @@ export function traffic(m, sky) {
   for (const craft of sky) {
     const [kind, k] = craft.what.split(' ');
     add(craft.what, DRAWN[kind](Number(k)), craft);
-    if (craft.load === 'people') { m.shape('people', party); m.add('people', placed({ ...craft, keys: people(craft) }), { period: ROUND * BEAT, rows: ROWS, step: 8, size: 0.9 }); }
+    if (craft.load === 'people') { m.shape('people', party); m.add('people', placed({ ...craft, keys: people(craft) }), { period: ROUND * BEAT, rows: ROWS, step: 8, size: 1.2 }); }
     else if (craft.load) { const [x, y, z] = craft.side ? stackBy(craft.side) : []; add(craft.load, LOADS[craft.load], { ...craft, keys: load(craft, () => (craft.side ? [x, y - BED * craft.size, z] : null), STOWED) }); }
     for (const { plate, at } of craft.round) if (plate && !laid.has(String(at))) { laid.add(String(at)); m.shape(`plate ${plate}`, pad(plate)); m.add(`plate ${plate}`, () => ({ at: [at[0], at[1] - 0.1, at[2]] })); }
   }
