@@ -60,13 +60,15 @@ float loose(vec3 p) {
   float n = texture(uNoise, q).b, m = texture(uNoise, q * 4.3).r;
   return smoothstep(0.66, 0.86, n * 0.82 + m * 0.3 * band) * band;
 }
+void reached(float cover, float t, inout vec3 depths) { depths = min(depths, vec3(cover > 0.2 ? t : 1e4, cover > 0.5 ? t : 1e4, cover > 0.8 ? t : 1e4)); }
 void main() {
   vec4 far4 = uToWorld * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
   vec3 way = normalize(far4.xyz / far4.w - uEye), eye = uEye - vec3(0.0, uLevel, 0.0);
   float top = ${(RISE.high + 60).toFixed(1)}, t = 0.0, end = ${FAR.toFixed(1)};
   if (eye.y > top) t = way.y < -1e-4 ? (top - eye.y) / way.y : end;
   else if (way.y > 1e-4) end = min(end, (top - eye.y) / way.y);
-  float jitter = fract(ign(gl_FragCoord.xy) + uShift), left = 1.0, at = 0.0, at2 = 0.0, sum = 0.0;
+  float jitter = fract(ign(gl_FragCoord.xy) + uShift), left = 1.0, at = 0.0, sum = 0.0, body = 1.0, veil = 0.0;
+  vec3 depths = vec3(end); // how far off a fifth, a half and four fifths of it lies: what a solid thing goes into it by
   vec3 light = vec3(0.0);
   float sunward = dot(way, uSunDir), glow = 0.62 + 0.9 * pow(max(sunward, 0.0), 6.0) + 0.22 * max(-sunward, 0.0);
   float last = 6.0;
@@ -85,8 +87,10 @@ void main() {
         vec3 c = mix(uUmber, uCream, 0.72) * (uSunLight * glow * 0.8 * (1.0 - 0.4 * w) + uSkyLight);
         float haze = 1.0 - exp(-pow(t / uFog.x, 1.6));
         light += left * a * mix(c, uHaze, haze);
-        at += left * a * t; at2 += left * a * t * t; sum += left * a;
+        at += left * a * t; sum += left * a;
         left *= 1.0 - a;
+        veil += (1.0 - veil) * a;
+        reached(1.0 - body * (1.0 - 0.45 * smoothstep(0.5, 1.0, veil)), t, depths); // the thin of it hides nothing
       }
       t += last * (0.9 + 0.2 * jitter);
       continue;
@@ -112,8 +116,10 @@ void main() {
       float haze = 1.0 - exp(-pow(t / uFog.x, 1.6));
       c = mix(c, uHaze * (1.0 + 0.5 * pow(max(sunward, 0.0), 5.0)), haze);
       light += left * a * c;
-      at += left * a * t; at2 += left * a * t * t; sum += left * a;
+      at += left * a * t; sum += left * a;
       left *= 1.0 - a;
+      body *= 1.0 - a;
+      reached(1.0 - body * (1.0 - 0.45 * smoothstep(0.5, 1.0, veil)), t, depths);
       last = fineStep;
     } else last = max(fineStep, min((-26.0 - deep) * 0.5, 40.0));
     t += last;
@@ -121,11 +127,10 @@ void main() {
   float cover = 1.0 - left;
   if (left < 0.03) { light /= cover; cover = 1.0; }
   float mean = sum > 1e-4 ? at / sum : ${FAR.toFixed(1)};
-  float spread = sum > 1e-4 ? sqrt(max(0.0, at2 / sum - mean * mean)) : 0.0;
   // Out at the edge it goes over into the haze the sky ends in.
   float edge = 1.0 - smoothstep(${(FAR * 0.72).toFixed(1)}, ${FAR.toFixed(1)}, mean);
   gl_FragColor = vec4(light, cover) * edge;
-  oFar = vec4(mean, spread, 0.0, 1.0);
+  oFar = vec4(depths, mean);
 }`;
 
 // What the last frames saw, where it was then, no brighter nor darker than what this one sees about it.
@@ -146,7 +151,7 @@ void main() {
     mean /= 9.0;
     vec4 wide = sqrt(max(square / 9.0 - mean * mean, 0.0)) * 1.4 + 0.004;
     vec4 far4 = uToWorld * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
-    vec4 clip = uWasClip * vec4(uEye + normalize(far4.xyz / far4.w - uEye) * away.x, 1.0);
+    vec4 clip = uWasClip * vec4(uEye + normalize(far4.xyz / far4.w - uEye) * away.w, 1.0);
     vec2 was = clip.xy / max(clip.w, 1e-3) * 0.5 + 0.5;
     if (clip.w > 0.0 && all(greaterThan(was, vec2(0.0))) && all(lessThan(was, vec2(1.0)))) {
       seen = mix(now, clamp(texture2D(tWas, was), mean - wide, mean + wide), uKept);
@@ -157,7 +162,7 @@ void main() {
   oFar = seenFar;
 }`;
 
-// Over everything solid: at each point as far off as the cloud there, that far taken by chance between its near and its far side,
+// Over everything solid: at each point as far off as the cloud there, that far taken by chance from where it begins to where it is thick,
 // so what goes into it goes out of sight by degrees.
 const LAID = /* glsl */ `
 varying vec2 vUv;
@@ -170,9 +175,8 @@ float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00
 void main() {
   vec4 c = texture2D(tCloud, vUv);
   if (c.a < 0.004) discard;
-  vec2 far = texture2D(tFar, vUv).xy;
-  float u = fract(ign(gl_FragCoord.xy) + uShift), d = max(far.x + far.y * (u * 2.6 - 1.3), 2.0);
-  if (c.a < fract(u * 7.13)) d = max(far.x + far.y * 2.0, d);
+  vec3 far = texture2D(tFar, vUv).xyz;
+  float u = fract(ign(gl_FragCoord.xy) + uShift), d = max(u < 0.5 ? mix(far.y - (far.y - far.x) * 0.8, far.y, u * 2.0) : mix(far.y, far.y + min(far.z - far.y, 160.0) * 1.6, u * 2.0 - 1.0), 2.0);
   vec4 far4 = uToWorld * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
   float z = max(d * dot(normalize(far4.xyz / far4.w - uEye), uAhead), uNearFar.x * 1.01);
   gl_FragDepth = clamp((uNearFar.y / (uNearFar.y - uNearFar.x)) * (1.0 - uNearFar.x / z), 0.0, 0.99999);
@@ -183,17 +187,27 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-const pair = () => {
-  const target = new THREE.WebGLRenderTarget(1, 1, { count: 2, type: THREE.HalfFloatType, depthBuffer: false });
-  target.textures[1].format = THREE.RGFormat;
-  return target;
-};
+// The same worn by a solid thing's own material, smoothly: how much of the cloud lies before it, laid over it there.
+const VEIL_PARS = /* glsl */ `
+uniform sampler2D uSeaLight, uSeaFar;
+uniform vec2 uSeaFrame;`;
+const VEIL = /* glsl */ `
+{
+  vec2 seaAt = gl_FragCoord.xy / uSeaFrame;
+  vec3 far = texture2D(uSeaFar, seaAt).xyz;
+  vec4 sea = texture2D(uSeaLight, seaAt);
+  float d = length(vViewPosition), into = d < far.y ? 0.5 * smoothstep(far.y - (far.y - far.x) * 1.7 - 6.0, far.y, d) : 0.5 + 0.5 * smoothstep(far.y, far.y + min(far.z - far.y, 160.0) * 1.7 + 6.0, d);
+  outgoingLight = mix(outgoingLight, sea.rgb / max(sea.a, 0.05), into * into * (3.0 - 2.0 * into) * sea.a);
+}`;
+
+const pair = () => new THREE.WebGLRenderTarget(1, 1, { count: 2, type: THREE.HalfFloatType, depthBuffer: false });
 
 /**
  * The sea of cloud of a gas giant, its level at `level`, lit from `sunDir`. `tones`: `{ sun, sky, deep, umber, cream, haze }`, colours as drawn.
  * `object` goes in the scene; `draw(renderer, camera, quality)` before the scene is drawn each frame (it leaves the render
  * target as it was); `update(time)`; `bolts` and `works` are what lights and shades it: a Vector4 each, a bolt's place over
- * the level and its strength, a work's place and the half-width of its shade.
+ * the level and its strength, a work's place and the half-width of its shade. `veil(material)`: that material, one of the kit's, goes into
+ * the cloud smoothly, where by itself a solid thing does so by specks.
  */
 export function createCloudSea({ level, sunDir, tones, wind, seed, fog }) {
   const bake = createSeaBake(sunDir, seed);
@@ -219,9 +233,21 @@ export function createCloudSea({ level, sunDir, tones, wind, seed, fog }) {
   object.renderOrder = -5; // after all that is solid, before all else that is see-through
 
   const wasClip = new THREE.Matrix4(), wasEye = new THREE.Vector3(0, 1e9, 0), size = new THREE.Vector2();
+  const seen = { uSeaLight: laid.uniforms.tCloud, uSeaFar: laid.uniforms.tFar, uSeaFrame: { value: size } };
   let turn = 0, frames = 0;
   return {
     object, bolts, works,
+    veil(material) {
+      const { onBeforeCompile } = material, key = material.customProgramCacheKey();
+      material.onBeforeCompile = (shader, renderer) => {
+        onBeforeCompile.call(material, shader, renderer);
+        Object.assign(shader.uniforms, seen);
+        shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${VEIL_PARS}\nvoid main() {`).replace('#include <opaque_fragment>', `${VEIL}\n#include <opaque_fragment>`);
+        if (!shader.fragmentShader.includes('seaAt')) throw new Error("the kit's material no longer ends as it did");
+      };
+      material.customProgramCacheKey = () => `${key} in the sea`;
+      return material;
+    },
     bake: (renderer) => { bake.bake(renderer); wasEye.y = 1e9; },
     update(time) {
       march.uTime.value = time;

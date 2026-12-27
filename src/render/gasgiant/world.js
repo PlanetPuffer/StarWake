@@ -6,6 +6,7 @@ import { createRng } from '../../core/rng.js';
 import { sunDirection } from '../surface.js';
 import { NOISE_GLSL } from '../glsl.js';
 import { BOLTS, createCloudSea } from './cloudsea.js';
+import { createGasWorks } from './works.js';
 
 const SKY_RADIUS = 6000;
 const FOG = [700, 5200];   // the haze over what is solid, near and far
@@ -94,6 +95,8 @@ export function createGasWorld(sim, root, scene, gfx) {
   });
   root.add(sea.object);
   const forget = gfx.bake(sea.bake);
+  const works = createGasWorks(plan.seed, mean, { sea, lit: new THREE.Color(cream).multiplyScalar(0.95), dark: new THREE.Color(umber).multiplyScalar(1.1), wind: new THREE.Vector2(Math.cos(plan.wind), Math.sin(plan.wind)) });
+  root.add(works.object);
   const storms = createStorms(plan.seed);
   return {
     sky, sun,
@@ -105,11 +108,13 @@ export function createGasWorld(sim, root, scene, gfx) {
       sky.position.copy(camera.position);
       sky.material.uniforms.uTime.value = time;
       sea.update(time);
+      works.update(time);
       storms(time, sea.bolts, camera.position);
     },
     dispose() {
       forget();
       sea.dispose();
+      works.dispose();
       scene.fog = null;
     },
   };
