@@ -604,7 +604,13 @@ export const SCENES = {
   gashigh: GAS([0, 420, 300], [-200, 60, -900]), // the gas giant: down on its sea of cloud…
   gaslow: GAS([200, 95, 500], [-300, 70, -900], true), // …low over the billows, your guns going…
   gasskim: GAS([0, 25, 0], [-600, 30, -500]), // …half in them…
-  gasinside: GAS([300, -90, 0], [-600, -80, -500]), // …and down inside
+  gasinside: GAS([300, -90, 0], [-600, -80, -500]), // …down inside…
+  gasfight: `${GAS([0, 230, 0], [-300, 150, -700], true)} { // …and in a fight before one of its works, a bolt about to stand
+    const s = sw.sim, p = s.works[0].flight.position, l = Math.hypot(p.x, p.z), at = { x: p.x * (1 - 380 / l), y: 230, z: p.z * (1 - 380 / l) };
+    const on = (k, up) => s.player.flight.position.clone().set(p.x * (1 - k / l), up, p.z * (1 - k / l));
+    s.spawnGroup('dart', on(150, 260), 6); s.spawnGroup('gunboat', on(120, 300), 1); s.spawnGroup('frigate', on(200, 130), 2);
+    Object.assign(s.hazards.bolt, { phase: 'tell', timer: 1.8, x: on(190, 0).x + 60, z: on(190, 0).z });
+    ${FACE('at', '{ x: p.x, y: 200, z: p.z }')} }`,
   shallows: SURFACE('ocean', 0, FACE('{ x: 375, y: 42, z: -120 }', '{ x: 492, y: 5, z: -181 }').repeat(8)), // low by a village on stilts, once all that lives by the sea is there: the sea's dearest
   // low by a village of each dry land that has them, a fall, a geyser or a dust devil in sight too, once they are found
   rockyfolk: SURFACE('rocky', 0, FACE('{ x: -650, y: 82, z: 1250 }', '{ x: -550, y: 45, z: 1260 }').repeat(12)),

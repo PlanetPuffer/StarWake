@@ -41,7 +41,7 @@ export { BOSS_NAMES, CAPITAL_NAMES, placeLabel };
 import { TWISTS } from '../sim/twists.js';
 import { homeGround } from '../sim/territory.js';
 import { TARGET_RANGE } from '../sim/targeting.js';
-import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, waveName } from './messages.js';
+import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, biomeBelow, clock, createBoard, fitLog, groundGoal, latchWarning, launchWarning, placeLabel, waveName } from './messages.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
@@ -840,7 +840,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       return m.won ? 'THEY STAND DOWN' : m.done ? 'THE PEACE IS LOST · GET CLEAR' : `STANDOFF · ${clock(m.left)} · KEEP THE ROGUES OFF`;
     }
     case 'gate': return sim.gate?.breakOff ? 'LEAVE BY THE BREAK OFF HOLE' : sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
-    case 'descend': return `DESCEND · ${homeGround(sim.territory, sim.ship.side) ? 'DEFEND THE NESTS' : 'DESTROY THE GROUND TARGETS'}`;
+    case 'descend': return `DESCEND · ${homeGround(sim.territory, sim.ship.side) ? 'DEFEND THE NESTS' : groundGoal(biomeBelow(sim))}`;
     case 'surface': {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';

@@ -44,7 +44,7 @@ export function planet(biome, { n = 9, ...changes } = {}) {
   if (sw.sim.terrain?.plan.biome !== biome) throw new Error(`no ${biome} planet`);
   taken();
 }
-/** Over the gas giant (Tab+Enter), its look alone: nothing of a sector is there. */
+/** Down over the gas giant (Tab+Enter): a sector's surface, its works manned. */
 export function gasGiant(changes = {}) {
   sector(9, changes);
   for (const [code, down] of [['Tab', true], ['Enter', true], ['Enter', false], ['Tab', false]]) key(code, down);
