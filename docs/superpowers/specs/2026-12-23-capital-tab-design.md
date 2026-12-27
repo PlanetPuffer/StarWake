@@ -746,10 +746,10 @@ The owner picked way A of `docs/mockups/bolt-on-armour/`: the axe plates, clampe
   flight. Six plates; four on the Switchblade and the Shepherd.
 - **Your shield first, then the plates, then the hull.** What gets past the shield goes to the plate nearest to where it lands; if that one
   has gone, to the nearest of the rest. What burns, presses or drains (a star's heat, lava, a gas
-  giant's depths, a leech) lands nowhere and goes to the hull.
+  giant's depths, a leech) lands nowhere and goes to the hull. An enemy's weapon is a blow, however steady its fire (the Forge's column).
 - **A plate takes blows worth 8% of your hull** (12% where there are four), a whole set 48%; then it is shot off. What is over goes through, so
-  a great blow (a boss's, the Devilfish's) is made less and not undone. An ordinary bolt is worth less than a plate, so a stray one takes none
-  and a hail of them does not strip you at a blink; there is no pause or timer.
+  a great blow (a boss's, the Devilfish's) is made less and not undone. A plate is never worth less than 10 on a light hull, a little over
+  an ordinary bolt, so a stray one takes none and a hail of them does not strip you at a blink; there is no pause or timer.
 - **What is left goes with you** to the next sector; the Bastion lost or not yours, you get no new ones and keep those until they are shot off.
 - **No weight, no words on the screen**: you see a plate tumble away, its clamps stay with a torn corner in them, and you hear the clang.
 

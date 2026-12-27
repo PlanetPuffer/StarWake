@@ -19,9 +19,10 @@ export const PLATES = Object.freeze({
   grafter: [[0, -2.25], [0.95, -0.5], [1.5, 1.2]],
   starwake: [[0, -5.2], [2.55, -0.5], [4.5, 1.7]],
 });
-/** What a whole set takes before it is gone, as a share of your hull: a plate of six takes a sixth of it, then is shot off. More than an
- * ordinary bolt does, so a stray one takes no plate; less than a great blow, whose rest goes through. */
-export const SET_TAKES = 0.48;
+/** What a whole set takes before it is gone, as a share of your hull: a plate of six takes a sixth of it, then is shot off. Less than a great blow, whose rest goes through… */
+const SET_TAKES = 0.48;
+/** …and on no hull less than this for a plate, a little over an ordinary bolt at its worst (a kinetic one on a navy's hull, from sector 6 on): a stray one takes no plate. */
+const PLATE_LEAST = 10;
 
 const ON_MIDDLE = 0.4; // a plate drawn from the middle line out has its own middle this far out
 const _local = new Vector3();
@@ -51,6 +52,9 @@ function nearest(ship, id, at, from) {
   return best;
 }
 
+/** What one plate of a ship `id` takes before it is shot off, its hull `hullMax`. */
+export const plateTakes = (id, hullMax) => Math.max(PLATE_LEAST, (SET_TAKES / (2 * PLATES[id].length)) * hullMax);
+
 /**
  * A blow of `amount` on the hull of `ship`, a ship `id` with `plates`, landing `at` a point or come `from` a way: what of
  * it goes through (`through`), and the plate it shot off (`off`), or -1. The nearest plate still on takes what it has left
@@ -59,7 +63,7 @@ function nearest(ship, id, at, from) {
 export function onPlates(ship, id, amount, at, from) {
   const i = nearest(ship, id, at, from);
   if (i < 0) return { through: amount, off: -1 };
-  const whole = (SET_TAKES / ship.plates.length) * ship.dmg.hullMax, takes = Math.min(amount, ship.plates[i] * whole), left = ship.plates[i] - takes / whole;
+  const whole = plateTakes(id, ship.dmg.hullMax), takes = Math.min(amount, ship.plates[i] * whole), left = ship.plates[i] - takes / whole;
   ship.plates[i] = left > 1e-6 ? left : 0;
   return { through: amount - takes, off: ship.plates[i] > 0 ? -1 : i };
 }

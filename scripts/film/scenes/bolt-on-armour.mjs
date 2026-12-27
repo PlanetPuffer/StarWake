@@ -1,7 +1,7 @@
 // The Bastion's Bolt-on armour (src/sim/boltarmour.js, src/gen/shipkit/boltplates.js): bought in the tab, put on in the bay, shot off
 // a plate at a time, whole again after the next landing; on three ships.
 import { eye, f, inShip, point, run, sector, sim, sw, v } from '../kit.js';
-import { placeOf, wholeSet } from '../../../src/sim/boltarmour.js';
+import { placeOf, plateTakes, wholeSet } from '../../../src/sim/boltarmour.js';
 import { trackIds } from '../../../src/sim/progress.js';
 
 const click = (s) => document.querySelector(s).click();
@@ -41,17 +41,17 @@ function open(ship, left = wholeSet(ship)) {
   point(f.position.clone().addScaledVector(sun, -500)); // the light over your shoulder
 }
 const RADII = 70;
-/** A shot that hits you on plate `i`, `share` of your hull in it, from outside and before it: your shield is down. */
-function shot(i, share = 0.06) {
+/** A shot that hits you on plate `i`, worth just that plate, from outside and before it: your shield is down. */
+function shot(i) {
   const { player } = sim, [x, z] = placeOf(id, player.radius, i), on = v(x, 0.5, z), way = v(x * 0.55, 0.42 * player.radius, Math.min(z, 0) - 1.5 * player.radius).normalize();
   sim.invincible = false;
   player.guard = 0;
   player.dmg.shield = 0;
   player.dmg.hull = player.dmg.hullMax;
   const pos = on.clone().addScaledVector(way, RADII).applyQuaternion(f.quaternion).add(f.position);
-  sim.projectiles.spawn({ pos, vel: way.clone().applyQuaternion(f.quaternion).multiplyScalar(-260).add(f.velocity), damage: share * player.dmg.hullMax, owner: 'enemy', life: 2, radius: 0.5 });
+  sim.projectiles.spawn({ pos, vel: way.clone().applyQuaternion(f.quaternion).multiplyScalar(-260).add(f.velocity), damage: plateTakes(id, player.dmg.hullMax), owner: 'enemy', life: 2, radius: 0.5 });
 }
-const hits = (list) => (u) => { f.throttle = 0.35; for (const [when, i, share] of list) at(u, when, () => shot(i, share)); };
+const hits = (list) => (u) => { f.throttle = 0.35; for (const [when, i] of list) at(u, when, () => shot(i)); };
 /** `x, y, z` off you, in your ship's own frame. */
 const off = (x, y, z) => v(x, y, z).applyQuaternion(f.quaternion).add(f.position);
 const beside = (x, y, z) => ({ rigid: true, eye: () => off(x, y, z), at: () => off(0, 0, -0.4) });
