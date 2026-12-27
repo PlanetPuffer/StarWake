@@ -126,13 +126,14 @@ export function createTwoGunsView(sim, scene, effects, drawnAt) {
     /** The frames of a jump out, when the sim stands still: they come in and join, by your ship as it is drawn. */
     tow(dt) {
       const { player } = sim;
+      sim.twoGuns.towed = true;
       sim.twoGuns.step(dt, NO_HANDS, player.primary.shot);
       view.update(1, dt, opacity);
       stood.copy(player.flight.position);
       follow();
     },
-    /** Whether `object` is one of them, for the tunnel, which you fly alone. */
-    has: (object) => views.some((v) => v.holder === object),
+    /** The two as they are drawn, for the tunnel, which only you and they fly. */
+    drawn: views.map((v) => v.holder),
     /** `alpha`: how far between the sim's last two steps; `see`: how solid you are drawn (cloaked, less than 1). */
     update(alpha, dt, see) {
       const { player } = sim, speed = player.flight.velocity.length();
@@ -164,7 +165,7 @@ export function createTwoGunsView(sim, scene, effects, drawnAt) {
     },
     /** Once your ship and `camera` are placed: they go where it is drawn, and the rings turn to you. */
     draw(camera) {
-      if (sim.phase !== 'warped') follow();
+      follow();
       const { time } = sim.twoGuns;
       rings.count = 0;
       for (const m of marks) {

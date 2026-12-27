@@ -6365,6 +6365,19 @@ export const SCENARIOS = {
       { shot: 'arrival' },
     ],
   },
+  'two-guns-jump': {
+    describe: "the third chapter's relic through a jump: the two guns joining as the ship goes through the gate and in the tunnel, and with it as it drops out",
+    sheet: { columns: 4, kb: 400 },
+    steps: ({ side }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 },
+      { call: `(() => { Object.assign(starwake.progress, { voyage: { heard: 12, done: 3 }, relic: 'twoguns' }); window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); return 'ok'; })()` },
+      { call: `(() => { starwake.settleJump(); return starwake.sim.twoGuns ? 'ok' : 'FAIL: no guns'; })()` }, ...invincible, { settle: 4 },
+      { call: THROUGH_GATE }, { call: `(() => { document.getElementById('route').style.visibility = 'hidden'; return 'ok'; })()` },
+      ...JUMP_STRIP('in', [1, 5, 10, 19, 27, 50, 70, 90]),
+      { call: `(() => { document.getElementById('route').style.visibility = ''; return 'ok'; })()` },
+      ...JUMP_OUT('out', `(lines) => lines.length < 6`),
+    ],
+  },
   'two-guns': {
     describe: "the third chapter's relic: its row in Loadout, fitted, and the two guns joined at the ship's tail in the hangar",
     steps: ({ side }) => [

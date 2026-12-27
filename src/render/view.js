@@ -441,7 +441,7 @@ export function* buildView(sim, gfx, base = null) {
     setWarp() {
       warping = true;
       forwardOf(sim.player.flight.quaternion, heading);
-      overTunnel(actors.meshOf(sim.player));
+      for (const o of actors.yours()) overTunnel(o);
     },
     /**
      * `aimQuaternion` is the player's aim frame: the camera looks along it, shaken by `shake` (0 to 1). `jump` is how a

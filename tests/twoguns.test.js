@@ -212,6 +212,7 @@ test('left alone they have a life of their own: they drift, look themselves over
 
 test('they are one gun over the tail as a sector begins and to land, and come out in between', () => {
   const sim = flown('wayfarer'), { joined } = berthOf(sim.player.plan), at = () => sim.twoGuns.guns.map((g) => [g.side * g.x, g.y, g.z]);
+  for (const g of sim.twoGuns.guns) assert.ok(local(sim, g.pos).distanceTo(new Vector3(g.side * joined[0], joined[1], joined[2])) < 1e-6, 'before the first step too');
   fly(sim, 0.5, () => ({}));
   assert.equal(sim.twoGuns.joined, 1);
   for (const g of at()) g.forEach((v, c) => assert.ok(Math.abs(v - joined[c]) < 0.05, `${v} for ${joined[c]}`));
@@ -283,7 +284,6 @@ test('drawn, they go where your ship is drawn: dropping in behind its place, hid
   view.draw(camera);
   assert.ok(holders.every((h) => !h.visible));
   ship.visible = true;
-  sim.phase = 'warped';
   for (let i = 1; i <= 90; i++) {
     ship.position.copy(f.position).add(new Vector3(0, 0, -5 * i).applyQuaternion(f.quaternion));
     view.tow(DT);
@@ -291,7 +291,7 @@ test('drawn, they go where your ship is drawn: dropping in behind its place, hid
   }
   assert.equal(sim.twoGuns.joined, 1);
   beside().forEach((at, i) => assert.ok(at.distanceTo(new Vector3((i * 2 - 1) * joined[0], joined[1], joined[2])) < 0.1, `${at.toArray()}`));
-  assert.ok(holders.every((h) => h.visible && view.has(h)));
+  assert.ok(holders.every((h) => h.visible && view.drawn.includes(h)));
   view.dispose();
 });
 

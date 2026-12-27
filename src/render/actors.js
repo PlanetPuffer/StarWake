@@ -944,6 +944,7 @@ export function* buildActors(sim, root, shade = null) {
   const beams = createDarkBeams(group, MAX_SHOTS), rayLight = createRayLight(group), organSound = createOrganSound(group), organRing = createOrganRing(group);
   /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
   const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
+  const yourOwn = () => [ships.get(sim.player.id).mesh, ...(twoGuns?.drawn ?? [])];
 
   return {
     effects,
@@ -1121,9 +1122,11 @@ export function* buildActors(sim, root, shade = null) {
     bends: warships.bends,
     struck: wreckage.struck,
     soloPlayer() {
-      const p = ships.get(sim.player.id).mesh;
-      for (const child of group.children) child.visible = child === p || Boolean(twoGuns?.has(child));
+      const yours = yourOwn();
+      for (const child of group.children) child.visible = yours.includes(child);
     },
+    /** Your ship and what flies as one with it, as drawn. */
+    yours: yourOwn,
     /** A frame of the jump out, your ship drawn where it is now (view.js): what flies with it comes too. */
     tow: (dt) => twoGuns?.tow(dt),
     dispose() {

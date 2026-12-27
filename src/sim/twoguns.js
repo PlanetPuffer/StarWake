@@ -83,13 +83,15 @@ const newGun = (i) => ({
  */
 export function createTwoGuns(sim, berth, io) {
   const { player } = sim, guns = [newGun(0), newGun(1)], was = new Quaternion().copy(player.flight.quaternion), marks = [];
-  let next = 0, cool = 0, folded = 1, shed = 0, fought = -Infinity, over = -Infinity, look = 0, placed = false, ready = 0, power = 0; // (`power`: what your main gun does in a second if every shot lands)
+  let next = 0, cool = 0, folded = 1, shed = 0, fought = -Infinity, over = -Infinity, look = 0, ready = 0, power = 0; // (`power`: what your main gun does in a second if every shot lands)
   const pair = {
     guns, marks,
     /** How far they are joined over your tail, 0 to 1. */
     joined: 1,
     /** Its own clock: seconds stepped. It goes on through a jump, when the sim stands still and the view alone steps the pair (render/twoguns.js `tow`). */
     time: 0,
+    /** Whether your ship is being taken into a jump: they join. */
+    towed: false,
     /** Your ship has changed (aboard a capital): `places` beside the one you have now. */
     beside(places) { berth = places; },
     /** The mouth of gun `i` in the world, into `out`. */
@@ -119,7 +121,7 @@ export function createTwoGuns(sim, berth, io) {
       _q.copy(was).invert().multiply(f.quaternion);
       was.copy(f.quaternion);
       const k = (2 * Math.sign(_q.w || 1)) / dt, nose = clamp(_q.x * k, 4), turn = clamp(_q.y * k, 4), lean = clamp(_q.z * k, 5);
-      const flies = player.alive && !player.landing && sim.phase !== 'warped' && pair.time > LAUNCH;
+      const flies = player.alive && !player.landing && !pair.towed && pair.time > LAUNCH;
       pair.joined = Math.min(1, Math.max(0, pair.joined + (flies ? -dt : dt) / 0.9));
       shed = toward(shed, flies && f.boosting ? 1 : 0, dt, 0.16);
       folded = toward(folded, player.wings && !player.wings.open ? 1 - player.wings.t : 0, dt, 0.07); // (out of a blade's way as it starts to open, in only as it folds)
@@ -221,10 +223,6 @@ export function createTwoGuns(sim, berth, io) {
         g.charge = Math.max(0.6 * check, since > VENTS[0] && since < VENTS[1] ? Math.sin((Math.PI * (since - VENTS[0])) / (VENTS[1] - VENTS[0])) : 0);
         if (n === next && fires && sure && cool === 0 && Math.abs(g.yaw - yaw) < STEADY && Math.abs(g.pitch - pitch) < STEADY) away = g;
       }
-      if (!placed) { // the first step puts them there
-        placed = true;
-        for (const g of guns) { g.prev.copy(g.pos); g.prevQuat.copy(g.quat); }
-      }
       if (!away) return;
       pair.mouth(away.i, _v);
       if (held && io.lead(_v, t, shot.speed, _to)) _dir.copy(_to).sub(_v).normalize();
@@ -240,7 +238,10 @@ export function createTwoGuns(sim, berth, io) {
   };
   for (const g of guns) {
     [g.x, g.y, g.z] = [g.side * berth.joined[0], berth.joined[1], berth.joined[2]];
-    g.pos.copy(player.flight.position); g.quat.copy(player.flight.quaternion);
+    g.quat.copy(player.flight.quaternion);
+    g.prevQuat.copy(g.quat);
+    g.pos.set(g.x, g.y, g.z).applyQuaternion(g.quat).add(player.flight.position); // (a sector is drawn, in the tunnel, before its first step)
+    g.prev.copy(g.pos);
   }
   return pair;
 }
