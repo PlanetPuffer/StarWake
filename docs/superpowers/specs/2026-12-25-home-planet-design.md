@@ -1244,7 +1244,7 @@ on, right?"
 - **They are there for what flies.** *(Ruling)* A dropship or vehicle takes a hundredth of their fire (`SHIP_ON_FORCE`), and no more when you have hit it: with the guns' own share, eight ships
   swarmed whatever the pilot shot at and left him 35 to 38% of the force, under his floor of 40. A flier takes a quarter of a wingman's (`BASE_SHIP_FIRE`; 0.75 was the plan's). What they do most for the
   base is to draw the attack's fliers off it.
-- **They wear out:** 0.6 of a wingman's hull of their kind (`BASE_SHIP_HULL`), so that they come home to be mended and those that wait have their turn. At full hull none was ever lost and the base held 21 to 23 of 24.
+- **They wear out:** 0.45 of a wingman's hull of their kind (`BASE_SHIP_HULL`), so that they come home to be mended and those that wait have their turn. At full hull none was ever lost and the base held 21 to 23 of 24.
 - **The strip is shared:** with several hurt at once a landing and a take-off take turns.
 - **The Hangar broken in the fight**, its ships stand before it, and set out from there. **The base held**, none of its ships is lost any more.
 - **In the shop** they have one place on the build map, south of the pads: those owned, those on sale, a page each. Each says it hits air, as each defence says what it hits.
