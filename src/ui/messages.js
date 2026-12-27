@@ -738,6 +738,9 @@ export function messageFor(ev, sim) {
       const text = wakeText(ev);
       return text === null ? null : { news: news(ev.type === 'wakeStop' ? 'good' : 'bad', text) };
     }
+    case 'crescentTurns': return ev.mate ? onMate(ev, sim, 'THE CRESCENT') : ev.first ? { news: news('bad', 'THE CRESCENT IS TURNING ON YOU · GET OFF ITS LINE') } : null;
+    case 'crescentSpent': return ev.first ? { news: news('good', 'ITS CHARGE IS SPENT · ITS FLANKS ARE OPEN') } : null;
+    case 'broodStirs': return ev.first ? { news: news('bad', 'NO WRECKS LEFT TO HAUL · THE CRESCENT BREEDS ITS OWN') } : null;
     case 'crescentIn': return { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
     case 'raiderOut': return ev.first ? { news: news('bad', "THE DEAD COME OUT AT ITS STERN · HIT THEM IN THE GATE") } : null;
     case 'cruiserDown': return ev.design === 'crescent' ? { news: news('good', 'THE CRESCENT IS BREAKING UP', { ends: true }) } : null;

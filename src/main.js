@@ -606,6 +606,12 @@ function route(ev, cleared, arrivals) {
     case 'wakeClaim': audio.breach(0, heard(ev.pos)); break; // the Bloom claiming a wreck
     case 'wakeRise': audio.explosion(0.6, heard(ev.pos)); break;
     case 'crescentIn': audio.crescentCalls(heard(ev.pos, FULL)); break;
+    case 'crescentTurns': audio.crescentTurns(heard(ev.pos, ev.mate === undefined ? TELL : undefined)); break;
+    case 'crescentWinds': audio.crescentWinds(heard(ev.pos, ev.mate === undefined ? TELL : undefined)); break;
+    case 'crescentCharges': audio.crescentCharges(heard(ev.pos, TELL)); break;
+    case 'crescentSpent': audio.crescentSpent(heard(ev.pos)); break;
+    case 'broodStirs': audio.broodStirs(heard(ev.pos, TELL)); break;
+    case 'broodOut': audio.broodOut(heard(ev.pos)); break;
     case 'thornsLit': audio.thornsLit(heard(ev.pos, ev.mate === undefined ? TELL : undefined)); break; // yours is heard from as far as it reaches
     case 'thornsThrown': audio.thornsThrown(heard(ev.pos)); break;
     case 'lineThrown': audio.lineThrown(heard(ev.pos)); break;
