@@ -77,10 +77,11 @@ for (const side of SIDES) test(`flying for ${side ?? 'no one'}: held, both lower
   assert.ok(a.peace && b.peace && a.hullBar === null && sim.score > 0);
   const { objective } = typed(events, 'sectorClear')[0];
   assert.deepEqual([objective.kind, objective.won, objective.deduction], ['standoff', true, 0]);
-  const before = a.flight.quaternion.clone();
+  const before = a.flight.quaternion.clone(), paid = sim.score;
   sim.step(DT, controls(sim));
   assert.ok(a.flight.quaternion.angleTo(before) <= CAPITAL_TURN * DT + 1e-6, 'no faster than such a ship turns');
   fly(sim, () => false, { seconds: 60 });
+  assert.equal(sim.score, paid, 'paid once');
   assert.ok(a.flight.quaternion.angleTo(faced) > 1.2 && a.flight.position.distanceTo(b.flight.position) > 1000, 'and they part');
 });
 

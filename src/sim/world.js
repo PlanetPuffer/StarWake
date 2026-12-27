@@ -10761,7 +10761,7 @@ export function createSim({
     standoff.step(dt);
     const m = sim.mission;
     sim.waveIndex = m.next;
-    if (!standoff.settles() || player.landing || sim.enemies.some((e) => e.alive && e.attacker)) return;
+    if (sim.gate || !standoff.settles() || player.landing || sim.enemies.some((e) => e.alive && e.attacker)) return;
     const { pay } = settleObjective({ sector: sim.sector, saved: m.saved, total: m.total, kills: 0 });
     payClear(pay, 'standoff', { kind: m.kind, saved: m.saved, total: m.total, won: m.won, deduction: 0 });
     if (m.won) deliver(supplyKind(), 'boss');
