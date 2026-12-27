@@ -6,10 +6,11 @@ import * as THREE from 'three';
 import { DIVER } from '../gen/diverplan.js';
 import { FLANKS } from '../gen/divers/hull.js';
 import { CUT } from '../gen/divers/index.js';
+import { ATTACKS } from '../sim/diverattacks.js';
 import { radialFog } from './fog.js';
 import { slowNoise } from './planetlife/living.js';
 
-const SHEET = { wide: 150, ahead: 190, astern: 480 }; // how far it lies about the ship
+const SHEET = { wide: 150, ahead: 240, astern: 480 }; // how far it lies about the ship
 const LIES = 0.5;     // …and how high over the water, clear of its waves
 const SPOUTS = 4;     // columns up, or coming down, at once
 const FALLS = 1.5;    // seconds a column takes to come down, once it no longer hurts
@@ -44,8 +45,10 @@ const SHEET_VERTEX = /* glsl */ `
 const SHEET_FRAGMENT = /* glsl */ `
   #define SINK ${(DIVER.sink - 8).toFixed(1)}
   #define CUT ${CUT.toFixed(1)}
+  #define VENTS ${DIVER.core.at[2].toFixed(1)}
+  #define REACH ${ATTACKS.steam.reach.toFixed(1)}
   varying vec3 vEye; // the camera, from the ship's middle at the water, in its own frame
-  uniform float uDepth, uBroke, uBend, uUp, uMasts, uBoil, uRing, uOil;
+  uniform float uDepth, uBroke, uBend, uUp, uMasts, uBoil, uRing, uOil, uBlast;
   varying vec2 vAt, vSea;
   #include <fog_pars_fragment>
   ${NOISE}
@@ -54,7 +57,10 @@ const SHEET_FRAGMENT = /* glsl */ `
     float wide = texture2D(uSlow, vSea / 210.0 + uTime * 0.006).r, blur = clamp(uDepth, 0.0, 1.0);
     // How far out of its hull this is: a blade, sharp at the bow. Down, it is where you look through the water at it, and its edge swims.
     float t = clamp(abs(z) / 118.0, 0.0, 1.0), hull = side - 15.0 * (1.0 - t * t * t);
-    vec2 low = vAt + (vAt - vEye.xz) / max(vEye.y, 1.0) * min(uDepth, 1.0) * SINK;
+    vec2 slant = (vAt - vEye.xz) / max(vEye.y, 1.0) * min(uDepth, 1.0) * SINK;
+    float shift = length(slant), far = max(shift - 60.0, 0.0); // past 60 it leans on toward you less and less, or low and far off it would lie off the sheet
+    vec2 low = vAt + slant / max(shift, 1e-3) * (min(shift, 60.0) + 40.0 * (1.0 - exp(-far / 40.0)));
+    blur += 0.02 * far;
     float lt = clamp(abs(low.y) / 119.0, 0.0, 1.0), sunk = abs(low.x) + (wide - 0.5) * 9.0 * blur - 17.0 * (1.0 - lt * lt * lt);
     float dark = (1.0 - smoothstep(-1.0 - 3.0 * blur, 3.0 + 5.0 * blur, sunk)) * step(abs(low.y), 119.0) * smoothstep(0.02, 0.45, uDepth);
     // Its back broken, that comes apart where it broke, and is lost to sight as its halves go down.
@@ -76,8 +82,13 @@ const SHEET_FRAGMENT = /* glsl */ `
     float ring = 0.0;
     if (uRing > 0.0) for (int i = 0; i < 2; i++) {
       float d = length(vAt - (i == 0 ? vec2(0.0, -93.0) : vec2(0.0, 96.0)));
-      for (int j = 0; j < 3; j++) { float at = fract(uRing * 1.6 + float(j) / 3.0); ring = max(ring, (1.0 - smoothstep(0.0, 2.6, abs(d - 4.0 - 34.0 * at))) * (1.0 - at * at)); }
+      for (int j = 0; j < 3; j++) { float at = fract(uRing * 1.6 + float(j) / 3.0); ring = max(ring, (1.0 - smoothstep(0.0, 2.2 + 0.009 * length(vEye), abs(d - 4.0 - 34.0 * at))) * (1.0 - at * at)); }
       ring = max(ring, (1.0 - smoothstep(3.0, 9.0, d)) * uRing);
+    }
+    // Its steam: the water torn up as far as it reaches, a white rim that runs out there and goes.
+    if (uBlast > 0.0) {
+      float d = length(vAt - vec2(0.0, VENTS)) + (wide - 0.5) * 14.0, out_ = REACH * min(uBlast, 1.0), left = 1.0 - smoothstep(1.1, 2.4, uBlast);
+      c += left * ((1.0 - smoothstep(2.0, 11.0, abs(d - out_))) + 0.35 * (1.0 - smoothstep(out_ - 6.0, out_, d)));
     }
     // Sunk: oil, and the foam that goes round and round on it.
     float slick = 0.0;
@@ -87,8 +98,8 @@ const SHEET_FRAGMENT = /* glsl */ `
       c += uOil * 0.62 * smoothstep(0.35, 0.8, o) * (1.0 - smoothstep(0.85, 1.3, o));
     }
     float edge = (1.0 - smoothstep(${(SHEET.wide * 0.8).toFixed(1)}, ${SHEET.wide.toFixed(1)}, abs(vAt.x))) * (1.0 - smoothstep(${(SHEET.astern * 0.7).toFixed(1)}, ${SHEET.astern.toFixed(1)}, z));
-    float foam = max(lace(vSea, clamp(c, 0.0, 1.0)) * smoothstep(0.02, 0.2, c), ring) * edge, under = max(dark * 0.8, slick * 0.8);
-    vec3 deep = mix(vec3(0.003, 0.014, 0.03), vec3(0.012, 0.010, 0.012) + vec3(0.05, 0.03, 0.06) * smoothstep(0.5, 0.8, seethe), step(dark * 0.8, slick * 0.8));
+    float foam = max(lace(vSea, clamp(c, 0.0, 1.0)) * smoothstep(0.02, 0.2, c), ring) * edge, under = max(dark * 0.66, slick * 0.8);
+    vec3 deep = mix(vec3(0.003, 0.018, 0.04), vec3(0.012, 0.010, 0.012) + vec3(0.05, 0.03, 0.06) * smoothstep(0.5, 0.8, seethe), step(dark * 0.66, slick * 0.8));
     float alpha = max(foam, under);
     if (alpha < 0.004) discard;
     gl_FragColor = vec4(mix(deep, uFoam * (0.68 + 0.34 * seethe), foam), alpha);
@@ -177,12 +188,12 @@ function skinOf(strips) {
 /**
  * The water about the warship drawn as `object`, under `group`, its level at `level`, `light` what foam is lit with. `sea` is its dials, 0 to 1 but where said:
  * `depth` how far down the ship is (over 1, sinking), `broke` how far its back is broken, `bend` how its way curves (1 / radius), `up` and `masts` how white its two wakes are, `boil`, `ring` how near its missiles
- * are (0: none coming), `pour` how much water runs off it, `oil`. `lay(position, yaw)` puts the sheet under it. `spouts(list, table, dt)`: the attack's own (sim/diverattacks.js), drawn, and after they are gone from it as they come down. `time(t)`.
+ * are (0: none coming), `blast` how far out its steam is (over 1, going), `pour` how much water runs off it, `oil`. `lay(position, yaw)` puts the sheet under it. `spouts(list, table, dt)`: the attack's own (sim/diverattacks.js), drawn, and after they are gone from it as they come down. `time(t)`.
  */
 export function createDiverWater(group, object, level, light) {
   const shared = { uSlow: { value: slowNoise() }, uTime: { value: 0 }, uFoam: { value: light } };
   const make = (vertexShader, fragmentShader, uniforms, more) => radialFog(new THREE.ShaderMaterial({ uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...uniforms, ...shared }, vertexShader, fragmentShader, fog: true, transparent: true, depthWrite: false, ...more }));
-  const dials = { depth: 'uDepth', broke: 'uBroke', bend: 'uBend', up: 'uUp', masts: 'uMasts', boil: 'uBoil', ring: 'uRing', oil: 'uOil' }, own = { ...Object.fromEntries(Object.values(dials).map((u) => [u, { value: 0 }])) };
+  const dials = { depth: 'uDepth', broke: 'uBroke', bend: 'uBend', up: 'uUp', masts: 'uMasts', boil: 'uBoil', ring: 'uRing', oil: 'uOil', blast: 'uBlast' }, own = { ...Object.fromEntries(Object.values(dials).map((u) => [u, { value: 0 }])) };
   const flat = new THREE.PlaneGeometry(2 * SHEET.wide, SHEET.ahead + SHEET.astern).rotateX(-Math.PI / 2).translate(0, 0, (SHEET.astern - SHEET.ahead) / 2);
   const sheet = new THREE.Mesh(flat, make(SHEET_VERTEX, SHEET_FRAGMENT, own, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   sheet.name = 'diver water';
@@ -207,7 +218,7 @@ export function createDiverWater(group, object, level, light) {
     group.add(mesh);
     return { mesh, u, of: null, t: 0 };
   });
-  const sea = { depth: 0, broke: 0, bend: 0, up: 0, masts: 0, boil: 0, ring: 0, oil: 0, pour: 0 };
+  const sea = { depth: 0, broke: 0, bend: 0, up: 0, masts: 0, boil: 0, ring: 0, oil: 0, blast: 0, pour: 0 };
   return {
     sea, sheet, columns,
     time(t) { shared.uTime.value = t % 1000; },

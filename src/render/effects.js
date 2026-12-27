@@ -706,9 +706,9 @@ export function createEffects(scene) {
     /** Steam blown out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share, one billow, thick to its middle. */
     steamOut(p, reach, seconds, dt) {
       const v = (reach * 1.35) / seconds;
-      for (let i = Math.floor(460 * dt + Math.random()); i > 0; i--) {
+      for (let i = Math.floor(380 * dt + Math.random()); i > 0; i--) {
         const z = Math.random() * 1.1 - 0.1, a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.max(0, 1 - z * z)), out = 0.25 + 0.75 * Math.sqrt(Math.random());
-        smoke.spawn(p, r * Math.cos(a) * v * out, (0.75 * z * out + 0.1) * v, r * Math.sin(a) * v * out, STEAMS[Math.min(7, Math.floor(6 * Math.max(0, z) * out + 2.6 * Math.random()))], 15 + 19 * Math.random(), 1.1 + 0.9 * Math.random(), 1.2, 0, 1.3);
+        smoke.spawn(p, r * Math.cos(a) * v * out, (0.55 * z * out + 0.06) * v, r * Math.sin(a) * v * out, STEAMS[Math.min(7, Math.floor(6 * Math.max(0, z) * out + 2.6 * Math.random()))], 13 + 17 * Math.random(), 0.8 + 0.7 * Math.random(), 1.2, 0, 1.3);
       }
     },
     /** Fire let out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share. */

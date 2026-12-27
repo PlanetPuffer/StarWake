@@ -56,10 +56,11 @@ test('it is drawn where the sim has it, its guns as they are laid, the water abo
     if (columns.some((c) => c.mesh.visible && c.u.uTall.value > ATTACKS.spout.tall)) seen.column = true;
     if (fit.lids.open > 0.95 && fit.core.heat > 0.6) seen.vents = true;
     if (lit.steam > 0.5 && fit.lids.open < 0.97) seen.shake = true;
+    if (sim.diver.attacks.steam && sea.blast > 0.5) seen.blast = true;
     if (lit.shells > 0.9 && fit.fore.heat > 0.4) seen.lamps = true;
     if (fit['door-1'].open > 0.9 && fit['door-1'].heat > 0.9) seen.doors = true;
   }
-  assert.deepEqual(Object.keys(seen).sort(), ['boil', 'column', 'doors', 'down', 'lamps', 'pour', 'rings', 'shake', 'swell', 'vents']);
+  assert.deepEqual(Object.keys(seen).sort(), ['blast', 'boil', 'column', 'doors', 'down', 'lamps', 'pour', 'rings', 'shake', 'swell', 'vents']);
   view.dispose();
 });
 

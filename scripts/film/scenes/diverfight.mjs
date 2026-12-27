@@ -27,10 +27,10 @@ function meet({ works = false, side = 'hegemony' } = {}) {
   sim.spawnTimer = Infinity;
   hunts = !works; struck = false;
 }
-/** On, your ship kept `out`, `round`, `up` of it with its nose on it, on its way at `speed`, till `done()`. */
-const held = (out, round, up, done, speed = 30, most = 90) => {
+/** On, your ship kept `out`, `round`, `up` of it with its nose on it (`z` along it), on its way at `speed`, till `done()`. */
+const held = (out, round, up, done, speed = 30, z = 0, most = 90) => {
   for (let t = 0; t < most; t += 1 / 60) {
-    f.position.copy(by(out, open(out, round), up)); point(on(0, 14, 0)); f.velocity.copy(nose()).multiplyScalar(speed);
+    f.position.copy(by(out, open(out, round), up)); point(on(0, 14, z)); f.velocity.copy(nose()).multiplyScalar(speed);
     if (hunts && w.mode === 'work' && !w.under) w.takes(w.core, 'player'); // only up can it be hit
     if (done()) return;
     sw.advance(1 / 60);
@@ -43,8 +43,9 @@ const fights = () => w.mode === 'fight';
 const steady = () => { f.spin.set(0, 0, 0); f.knock = 0; };
 /** Its missiles gone from the air: a scene of something else. */
 const clear = () => { steady(); sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') o.life = 0; }); };
-/** Its shells gone before they burst in your face. */
-const spare = () => sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy' && b.pos.distanceTo(f.position) < 130) b.life = 0; });
+/** Its shells burst wide of you, not in your face. */
+const bent = new WeakSet();
+const spare = () => sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy' && !bent.has(b)) { bent.add(b); b.vel.applyAxisAngle(v(0, 1, 0), 0.24); } });
 const fly = (to, ease = 0.06, throttle = 1) => { f.throttle = throttle; sw.input.fire = false; steer(to, ease); };
 /** Your ship out of the picture, `out`, `round` and `up` from it: what its guns are laid on. */
 const stand = (out, round, up) => { f.position.copy(by(out, round, up)); f.velocity.set(0, 0, 0); point(on(0, 14, 0)); };
@@ -60,13 +61,13 @@ const others = (side, words) => ({
 
 export const SCENES = () => ({
   work: {
-    words: 'An ocean planet: a warship busy with its own war', seconds: 6, rigid: true,
+    words: 'An ocean planet: a warship busy with its own war', seconds: 5.5, rigid: true,
     set: () => { meet({ works: true }); held(620, 62, 140, () => w.stage === 'open' && w.lids > 0.05); },
     fly: () => stand(620, 62, 140),
     eye: (u) => on(-62 - 14 * u, 11 + 9 * u, -168 + 178 * u), at: (u) => on(0, 17 + 3 * u, -78 + 96 * u),
   },
   dives: {
-    words: 'Hit it, and it goes under', seconds: 4,
+    words: 'Hit it, and it goes under', seconds: 3.6,
     set: () => { meet(); held(420, 250, 120, () => fights() && w.stage === 'open' && w.clock > 21.6); clear(); },
     fly: () => stand(420, 250, 120),
     eye: (u) => on(-118, 34 + 10 * u, -92 + 26 * u), at: () => on(0, 12, -14),
@@ -84,8 +85,8 @@ export const SCENES = () => ({
   },
   spout: {
     words: 'The sea swells where you are heading: turn away', seconds: 4.5, seat: true,
-    set: () => { meet(); held(480, 75, 60, () => fights() && w.under && w.clock < 5 && a.spouts.some((s) => s.t > 1.3), 135); clear(); f.velocity.setLength(50); },
-    fly: (u) => { clear(); fly(on(0, 42, 120 * ease(u / 0.55)), 0.06, 0.5); },
+    set: () => { meet(); held(480, 75, 60, () => fights() && w.under && w.clock < 5 && a.spouts.some((s) => s.t > 1.3), 165); clear(); f.velocity.setLength(45); },
+    fly: (u) => { clear(); fly(on(0, 42, 105 * ease(u / 0.62)), 0.05, 0.45); },
   },
   rises: {
     words: 'The sea boils, and it comes up', seconds: 6,
@@ -94,15 +95,15 @@ export const SCENES = () => ({
     eye: (u) => on(-112 + 10 * u, 34 - 18 * u, -122 + 44 * u), at: (u) => on(0, 8 + 12 * u, -24),
   },
   guns: {
-    words: 'Both gun houses swing round on you', seconds: 5,
+    words: 'Both gun houses swing round on you', seconds: 4,
     set: () => { meet(); held(420, 100, 90, () => fights() && w.stage === 'guns' && w.clock < 8.4, 60); clear(); },
     fly: (u) => { clear(); stand(420, 100 - 42 * u, 90); },
     eye: (u) => on(46 - 6 * u, 34, -122 + 16 * u), at: () => on(-4, 20, -30),
   },
   house: {
-    words: 'Its gun houses can be shot out', seconds: 5, seat: true,
-    set: () => { meet(); held(280, 66, 46, () => fights() && w.stage === 'guns' && w.clock > 8.2 && w.clock < 9, 40); clear(); tough(w.houses[0], 2); },
-    fly: (u) => { clear(); spare(); if (w.houses[0].alive) { engage(w.houses[0]); if (u > 0.4) end(w.houses[0]); f.throttle = 0.35; } else fly(on(0, 30, -20), 0.15, 0.35); },
+    words: 'Its gun houses can be shot out', seconds: 4.6, seat: true,
+    set: () => { meet(); held(280, 66, 46, () => fights() && w.stage === 'guns' && w.clock > 8.2 && w.clock < 9, 40, -62); clear(); tough(w.houses[0], 2); },
+    fly: (u) => { clear(); spare(); if (w.houses[0].alive) { engage(w.houses[0]); if (u > 0.4) end(w.houses[0]); f.throttle = 0.35; } else fly(on(0, 26, -58), 0.1, 0.35); },
   },
   vents: {
     words: 'The lids lift: its vents are bare. Now', seconds: 5, seat: true,
@@ -110,13 +111,13 @@ export const SCENES = () => ({
     fly: () => { clear(); spare(); engage(w.core); f.throttle = 0.35; },
   },
   steam: {
-    words: 'They come down on the fire: be clear of the steam', seconds: 4,
+    words: 'The lids shut: get clear of the steam', seconds: 4,
     set: () => { meet(); held(300, 250, 90, () => a.lit.steam > 0.3, 30); clear(); },
     fly: () => { clear(); stand(300, 250, 90); },
     eye: (u) => on(-128 - 10 * u, 38 + 8 * u, 78 - 20 * u), at: () => on(0, 20, 8),
   },
   end: {
-    words: 'Sunk: its back breaks, and the sea takes it', seconds: 9,
+    words: 'Sunk: its back breaks, and the sea takes it', seconds: 11.2,
     set: () => { meet(); held(300, 250, 100, () => fights() && w.stage === 'open' && w.lids >= 1, 40); w.core.dmg.hull = 6; clear(); },
     fly: (u) => { clear(); stand(300, 250, 100); if (u > 0.04) end(w.core); },
     eye: (u) => on(-150 + 14 * u, 44 + 16 * u, -86 + 60 * u), at: (u) => on(0, 16 - 10 * u, 0),
