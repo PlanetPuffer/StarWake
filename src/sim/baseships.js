@@ -46,6 +46,7 @@ const TEMPER = Object.freeze({ spot: 'above', roam: Infinity, repick: 0, linger:
 const BETWEEN = 1.2;            // s at least between two that set out
 const TURNS_IN = 60, OVER_IT = 34; // how near a ship coming home is to the places of HOME_LINE as it goes on from them
 const TURN = 3;                 // rad/s at most, on its way
+const WELDS = 0.6;              // s between two sprays of sparks off one that is mended at its berth
 const CLEARS = 4;               // s after one is down on the strip for its run that it is off it
 /** What it makes for home by, as an ally does for a capital's bay (wing.js dockControls): a home that stands still. */
 const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) });
@@ -166,6 +167,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     for (const o of own) {
       if (o.w && !o.w.alive) lose(o);
       if (o.at === 'bay' && bay() === 0) lose(o);
+      if (o.at === 'mends' && Math.floor(o.left / WELDS) !== Math.floor((o.left - dt) / WELDS)) emit({ type: 'weld', pos: new Vector3(rng.range(-3, 3), rng.range(0.5, 1.8), rng.range(-3, 3)).add(_at.set(...o.berth.at)) });
       if ((o.at === 'mends' || o.at === 'bay') && (o.left -= dt) <= 0) {
         if (o.at === 'bay') seen(o, true);
         ready(o);

@@ -229,10 +229,13 @@ test('one badly hurt comes home to the strip, is mended at its berth, and goes u
   while (free(sim).length === 0) fly(sim, 1);
   const [w] = upNow(sim);
   w.dmg.hull = 0.3 * w.dmg.hullMax;
-  let down = false, still = 0;
-  fly(sim, 60, () => { if (w.alive && w.led && w.flight.position.y < LEVEL - 5) down = true; if (sim.baseFight.ships.stands[0]) still++; });
+  let down = false, still = 0, welds = 0;
+  fly(sim, 60, () => {
+    for (const e of sim.drainEvents()) if (e.type === 'weld' && e.pos.distanceTo(new Vector3(...berthOf(0, {}).at)) < 6) welds++;
+    if (w.alive && w.led && w.flight.position.y < LEVEL - 5) down = true; if (sim.baseFight.ships.stands[0]) still++; });
   assert.ok(down && !w.alive, 'down on the strip and gone in');
   assert.ok(still > 5 * 60, `it stood there ${(still / 60).toFixed(1)} s`);
+  assert.ok(welds >= 10, `and is seen to be mended: ${welds} sprays of sparks`);
   fly(sim, 20);
   assert.equal(upNow(sim).length, 1);
   assert.equal(upNow(sim)[0].dmg.hull, upNow(sim)[0].dmg.hullMax);
