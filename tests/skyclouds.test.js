@@ -148,7 +148,7 @@ test('the clouds are drawn over the sea and under all smoke, and what was baked 
   const { world, root, baked, named } = worldOf(inSector('ocean'));
   const sea = root.children.find((m) => m.isMesh && m.material.uniforms?.uDeep?.value?.isColor), order = ['sky clouds', 'far war'].map((n) => named(n).renderOrder);
   assert.ok(sea.renderOrder < order[1] && order[1] < order[0] && order[0] < -1, 'the sea, the far war, the clouds, then smoke (-1, see effects.js)');
-  assert.equal(baked.size, 2);
+  assert.equal(baked.size, 3); // the sheet, the high cloud, and the ground's two pictures (kept for the page: relief.js)
   let freed = 0;
   for (const n of ['sky clouds', 'far war']) named(n).geometry.addEventListener('dispose', () => { freed++; });
   t.mock.method(THREE.WebGLRenderTarget.prototype, 'dispose', () => { freed++; }); // the sheet and the high cloud's map

@@ -6,7 +6,7 @@
 import { createRng } from '../core/rng.js';
 import { halfAt, planShip, topAt } from './shipplan.js';
 import { part } from './parts.js';
-import { wornPalette } from './palettes.js';
+import { markPaint, starwakePalette, wornPalette } from './palettes.js';
 import { overgrow } from './fusion.js';
 
 /**
@@ -90,7 +90,8 @@ export function playerLook(ship, loadout) {
   const { dress } = ship.perks;
   if (dress) markHull(built, createRng(ship.seed).fork('marking'));
   if (built.fitted) built.fitted.extra = ship.secondaries?.charges ?? 0; // Deep racks' rounds, or the fewer of Spare parts
-  const plan = ship.side === 'bloom' && ship.id !== 'grafter' ? overgrow(built, createRng(ship.seed).fork('overgrowth')) : built;
+  const plan = ship.side === 'bloom' && ship.id !== 'grafter' && ship.id !== 'starwake' ? overgrow(built, createRng(ship.seed).fork('overgrowth')) : built;
   if (ship.bars > 0) tally(plan, ship.bars);
+  if (ship.id === 'starwake') return { plan, palette: { ...starwakePalette(ship.side), mark: markPaint(ship.side) } }; // there is one, in one paint a side, and what is grown on it is its own
   return { plan, palette: wornPalette(rng, ship.side, false, dress) };
 }
