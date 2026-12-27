@@ -37,6 +37,7 @@ export const HUNT_MOST = 3;
  */
 export function createHunt(you = null, most = HUNT_MOST) {
   let hunters = [];
+  const gone = ({ e }) => !e.alive || e.friendly; // shot down, or turned to your side by a rider
   return {
     sent(g, came, mark) {
       for (const e of came) {
@@ -48,7 +49,7 @@ export function createHunt(you = null, most = HUNT_MOST) {
       }
     },
     step() {
-      if (hunters.some((h) => !h.e.alive)) hunters = hunters.filter((h) => h.e.alive);
+      if (hunters.some(gone)) hunters = hunters.filter((h) => !gone(h));
       for (let i = 0; i < hunters.length; i++) hunters[i].e.raids = i < most ? you : hunters[i].mark;
     },
   };

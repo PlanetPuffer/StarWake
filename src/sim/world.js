@@ -5822,7 +5822,7 @@ export function createSim({
     const baseShip = by === 'wing' && sim.baseFight !== null && sim.baseFight.ships.has(source); // one of the base's own ships: what it destroys pays nothing, as with its guns
     if (baseShip) by = null;
     if (groundFight && by === 'player') groundFight.mark(ship);
-    else if ((beacon || wound || standoff) && ourFire(by)) provoke(ship.mount?.host ?? ship, sim.time);
+    else if ((beacon || wound || standoff) && ourFire(by)) provoke(ship, sim.time);
     else if (groundFight && by === null && source >= 0) amount *= groundFight.takes(ship, source); // your side's guns: they hit what you have shot harder
     if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
