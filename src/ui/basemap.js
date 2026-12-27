@@ -59,7 +59,7 @@ const n1 = (v) => Math.round(v * 10) / 10;
 const path = (pts, shut = true) => `M${pts.map(([x, z]) => `${n1(x)} ${n1(z)}`).join('L')}${shut ? 'Z' : ''}`;
 const ringOf = (R, n = 90) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI, r = typeof R === 'function' ? R(a) : R; return [Math.cos(a) * r, Math.sin(a) * r]; });
 
-/** The land itself, the same whatever is built on it; `from`: the landing grounds an attack is known to use, in turn, each with its number. */
+/** The land itself, the same whatever is built on it; `from`: the landing grounds the waves of an attack are known to begin on, in turn, each with its number. */
 function land(to, from = null) {
   const g = node('svg', { viewBox: VIEW.join(' '), class: 'bm-land', 'aria-hidden': 'true' }, to);
   node('path', { d: path(ringOf(brink)), fill: '#242331' }, g);

@@ -50,6 +50,8 @@ test('the breath is told as it begins, once a wave, and is drawn between its two
 test('with no room a lot waits, and the wave with it: no breath while one of its own is still to come', () => {
   const { sent, told } = run([[one(1), one(1, 25)], [one(1)]], RULE, { room: (t, n) => n !== 1 || t > 200, standing: () => 0 });
   assert.ok(sent[1].t > 200 && told[0].t >= sent[1].t);
+  const late = run([[one(1)], [one(1)]], RULE, { room: (t, n) => n === 0 || t > 200, standing: () => 0 });
+  assert.ok(late.sent[1].t > 200 && late.quiet.at(-1) < late.told[0].t + 60 + 2 * DT, 'and one that is due but has no room is no breath');
 });
 
 test('what is still to come, and that it is spent once the last lot is out', () => {

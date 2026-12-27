@@ -115,14 +115,14 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
   }
 
   /**
-   * The landing grounds of wave `w`: its first dropship's the next in turn, never the last wave's, and the others' the quietest that are left, those with
-   * the fewest of your guns that stand in reach, so that while your guns have work at one, there is more behind it. A raid's are the first two, in turn.
+   * The landing grounds of wave `w`: its first dropship's the next in turn, and the others' the quietest that are left, those with the fewest of your guns that stand in
+   * reach, so that while your guns have work at one, there is more behind it; but never where the next wave begins, which comes from another side. A raid's are the first two, in turn.
    */
   function groundsOf(w) {
     if (as.light) { const before = list.slice(0, w).reduce((n, lots) => n + lots.length, 0); return list[w].map((_, i) => order[(before + i) % 2]); }
-    const on = [order[w % order.length]], guard = ({ x, z }) => guns.guns.filter(({ ship: { alive, flight: { position: p } } }) => alive && Math.hypot(p.x - x, p.z - z) < COVER).length;
+    const on = [order[w % order.length]], next = order[(w + 1) % order.length], guard = ({ x, z }) => guns.guns.filter(({ ship: { alive, flight: { position: p } } }) => alive && Math.hypot(p.x - x, p.z - z) < COVER).length;
     while (on.length < list[w].length) {
-      const left = LANDINGS.filter(({ id }) => !on.includes(id)), least = Math.min(...left.map(guard));
+      const left = LANDINGS.filter(({ id }) => id !== next && !on.includes(id)), least = Math.min(...left.map(guard));
       on.push(rng.pick(left.filter((l) => guard(l) === least)).id);
     }
     return on;

@@ -50,11 +50,12 @@ test('every lane of every way runs over open ground, clear of spots, lots, house
 const nearMiddle = (way, p) => way.points.some(([ax, az], i) => { const b = way.points[i + 1]; if (!b) return false; const [bx, bz] = b, l = (bx - ax) ** 2 + (bz - az) ** 2, t = Math.min(1, Math.max(0, ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / l)); return Math.hypot(ax + (bx - ax) * t - p.x, az + (bz - az) * t - p.z) < 0.6; });
 
 for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall', () => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 1 }]))], ['with every other section broken', () => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, n % 2 ? { level: 2, broken: true } : { level: 2 }]))]]) {
-  test(`every way in is driven to its end ${name}: four squads of either navy at once, none stuck, and none touching another, a wall, a house or the tower`, () => {
-    for (const seed of [1, 2, 5, 7, 10, 15]) {
-      const base = { ...BASE_STATES.full, spots: {}, ships: [], walls: wall() }, [by, side] = seed % 2 ? ['hegemony', 'compact'] : ['compact', 'hegemony'], { sim, vehicles } = field({ base, seed, by, side, from: ['east', 'north', 'west'] }), again = LANDINGS.find((l) => l.id === ['east', 'north', 'west'][seed % 3]);
+  test(`every way in is driven to its end ${name}: four squads of either navy at once, from the near grounds and the far, none stuck, and none touching another, a wall, a house or the tower`, () => {
+    for (const [i, seed] of [1, 2, 5, 7, 10, 15, 3, 4, 8].entries()) {
+      const near = ['east', 'north', 'west'], from = i < 6 ? near : ['north-east', 'north-west', near[i % 3]]; // (three at once is the most that come together)
+      const base = { ...BASE_STATES.full, spots: {}, ships: [], walls: wall() }, [by, side] = seed % 2 ? ['hegemony', 'compact'] : ['compact', 'hegemony'], { sim, vehicles } = field({ base, seed, by, side, from }), again = LANDINGS.find((l) => l.id === from[seed % 3]);
       let k = 0;
-      run(sim, 48); // two squads on one landing ground are at least 95 s apart while the first lives (basefight.js WAVE_GAP): 48 s is on the safe side
+      run(sim, 48); // two squads on one landing ground are of two waves, which begin at least a breath apart (baseattack.js PACE): 48 s, the least but a raid's
       sim.baseFight.driven.setDown(again.id, again);
       const waited = new Map();
       run(sim, 420, { until: () => sim.baseFight.over, each: () => {

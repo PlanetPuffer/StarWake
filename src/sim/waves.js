@@ -17,8 +17,8 @@ export function createWaves(list, { first, lasts, breath, share = 0 }, rng, { se
     get left() { return total - out; },
     /** Whether all have set out. */
     get spent() { return wave >= list.length - 1 && lot >= (list.at(-1)?.length ?? 0); },
-    /** Whether it is the breath between two waves (before the first there is none: nobody has fought yet). */
-    get breath() { return wave > 0 && lot === 0; },
+    /** Whether it is the breath between two waves: not before the first, nobody having fought yet, nor while a wave that is due waits for room. */
+    get breath() { return wave > 0 && lot === 0 && wait > 0; },
     /** The wave that is on, or that the breath is before, from 0. */
     get wave() { return wave; },
     /** A step of `dt` with `standing` of theirs left, in the air or on the ground; `room(count)`: whether so many more may come now. */

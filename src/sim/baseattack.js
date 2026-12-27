@@ -29,7 +29,7 @@ export const PACE = Object.freeze({
   raid: { lasts: 45, breath: 25, next: [10, 20], fliers: [15, 20] }, assault: { lasts: 52, breath: 48, next: [25, 35], fliers: [20, 30] }, siege: { lasts: 52, breath: 60, next: [25, 35], fliers: [20, 30] },
 });
 /** A siege's dropships: at sector 8, one more every two sectors on, and the most there ever are. */
-export const SIEGE_DROPS = Object.freeze([7, 9]);
+export const SIEGE_DROPS = Object.freeze([9, 9]);
 /**
  * The three sizes of attack (the ground war's design, section 13b), each at its PACE. `drops(s)`: the dropships over sector `s`; `force`, what skipping it meets, and `pay`, of an assault's; `waves(n)`:
  * how many waves `n` of them come in, the later ones the larger; `always`: whether fliers come in a breath too; `light`: tanks and flak tanks alone, on two landing grounds; `minutes`: about how long it
@@ -44,7 +44,7 @@ export const SIZES = Object.freeze({
 export const drops = (s, size = 'assault') => SIZES[size].drops(s);
 /** …and in waves, as waves.js takes them: a dropship a lot. */
 export function wavesOf(s, size) {
-  const n = drops(s, size), { next, waves } = SIZES[size], many = waves(n);
+  const n = drops(s, size), { next, waves } = SIZES[size], many = Math.min(n, waves(n));
   return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i ? next[i - 1] : 0 })));
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
