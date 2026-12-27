@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BASES, allOf, usualAt } from './basefightkit.js';
-import { atLeast, atMost, flown, share } from './basepilots.js';
+import { atLeast, atMost, flown, flownSample, share } from './basepilots.js';
+
+const batteries = flownSample('batteries', 'away', allOf('battery'), [8, 12], 12);
 
 // Until 26 December 2026 the base's share was held to 52% at most too. The owner then asked that everything built hold by itself most of the time (see
 // basebandsweak.test.js), so it may do more of a fight than its pilot.
@@ -21,4 +23,9 @@ test('each step of the base is worth its price to an average pilot at 12: the fr
 
 test('one gun is not the answer to everything: a flak gun on every spot, all else built and nobody firing, holds one time in four at most (the mixed base about half)', () => {
   atMost(flown('away', allOf('flak'), [8, 12], 6), (r) => r.won, 0.25);
+});
+
+// Since any gun may stand on any spot (27 December 2026) they won every fight: batteries clear the sky, and the wall's field guns the ground.
+test('nor are missile batteries on every spot, field guns on the wall: they hold alone no oftener than the mixed base is to (20 times in 24)', () => {
+  atMost(batteries(), (r) => r.won, 20 / 24);
 });

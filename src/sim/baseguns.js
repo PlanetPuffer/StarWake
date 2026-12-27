@@ -64,9 +64,9 @@ export const GUNS = Object.freeze({
   popup: { air: true, ground: true, reach: POPUP.reach, straight: true, fire: 12, fliers: 0.35 },
   mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near, fire: 6 },
   rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, straight: true, fire: 20 },
-  battery: { air: true, ground: false, reach: 600, fire: 3 },
+  battery: { air: true, ground: false, reach: 600, fire: 1.5 },
   flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach, straight: true, fire: 3 },
-  beamtower: { air: true, ground: true, reach: 650, straight: true, fire: 4 },
+  beamtower: { air: true, ground: true, reach: 650, straight: true, fire: 5 },
 });
 /** What a gun is at while it stays on whom it is on. */
 const HOLDS = new Set(['rise', 'aim', 'light', 'set', 'fire']);
