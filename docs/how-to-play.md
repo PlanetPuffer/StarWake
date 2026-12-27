@@ -98,7 +98,11 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   always offered), its card says it is dangerous, and it pays half again on the
   clear bonus, a capital ship's pay and your standing. Flying for a navy, from
   sector 8 each one without a planet is a raid on the Bloom's capital ship, the
-  **Hive-ark**, and its card says so. From sector 2 about one sector in four (three in five in
+  **Hive-ark**, and its card says so. An incursion with no boss ends, from sector 3, on the
+  Bloom's cruiser, the **Crescent**: it hauls in what dies near it and sends it out of its stern awake,
+  against you. Shoot off its four winches, or wear its hull down, or shoot what it hauls. Its six
+  spitters turn on whoever is near; two shot off one flank open that side. When one of its horns
+  lights from root to tip, thorns follow in a flat row: turn out of the row's plane. From sector 2 about one sector in four (three in five in
   open space) has a **rogue
   raid**: four rogues warp in mid-sector and go for everyone. Every rogue you
   or your wing shoot down pays a small bounty, shown by the red rings on its
