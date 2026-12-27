@@ -33,12 +33,13 @@ void main() {
   float beat = 0.72 + 0.5 * n(vec2(run, 1.0)), heart = 1.0 - smoothstep(0.1, 0.3 + 0.12 * n(vec2(run * 1.7, 4.0)), off), skin = (1.0 - off) * (1.0 - off);
   vec2 cell = vec2(floor(atan(vP.y, vP.x) * 2.4), floor(run * 1.4));
   float along = fract(run * 1.4), spark = step(0.8, h(cell)) * smoothstep(0.0, 0.2, along) * (1.0 - smoothstep(0.3, 0.9, along)) * (1.0 - smoothstep(0.5, 1.0, off));
-  float fade = 1.0 - smoothstep(vShot.y * 0.6, vShot.y, vP.z);
+  float fade = (1.0 - smoothstep(vShot.y * 0.6, vShot.y, vP.z)) * smoothstep(8.0, 90.0, length(vAt)); // thin by your eye: it passes you, and must not blind you
   gl_FragColor = vec4((uTone * (skin * beat * 0.8 + spark * 1.3) + vec3(1.7, 1.35, 0.95) * heart) * vShot.x * fade, 1.0);
 }`;
 // A round glow, always facing you.
+// A glow, thin where it is so near the eye that it would fill the view.
 const GLOW_VERTEX = `attribute vec4 aAt; attribute vec3 aTone; varying vec2 vP; varying vec3 vTone;
-void main() { vP = position.xy; vTone = aTone; vec4 mv = modelViewMatrix * vec4(aAt.xyz, 1.0); mv.xy += position.xy * aAt.w; gl_Position = projectionMatrix * mv; }`;
+void main() { vP = position.xy; vTone = aTone; vec4 mv = modelViewMatrix * vec4(aAt.xyz, 1.0); vTone *= smoothstep(0.3, 1.5, length(mv.xyz) / aAt.w); mv.xy += position.xy * aAt.w; gl_Position = projectionMatrix * mv; }`;
 const GLOW_FRAGMENT = `varying vec2 vP; varying vec3 vTone;
 void main() { float d = 1.0 - min(1.0, length(vP)); gl_FragColor = vec4(vTone * d * d * (0.35 + 0.65 * d), 1.0); }`;
 // Its noose: the line of fire it has drawn so far, standing up from its middle.
@@ -140,7 +141,8 @@ export function createRayLight(scene) {
           lanceLine(it, act, _from, _to);
           if (!doing) {
             gather(_from, telling, time, lines);
-            aim(_from, _to, lines, t < spec.fix ? 0.4 : 1.2);
+            _d.copy(_to).sub(_from).normalize(); // drawn to whom it is on, and no farther: past them it runs into your eye
+            aim(_from, _to.copy(_from).addScaledVector(_d, Math.max(0, _a.copy(poseOf(act.who).position).sub(_from).dot(_d))), lines, t < spec.fix ? 0.4 : 1.2);
           } else burn(_from, _to, act.stops?.[0], DRAWN * spec.width, ease(t, 0, LIGHTS) * (1 - ease(t, (act.sweeps ? spec.sweeps : spec.does) - DIES, act.sweeps ? spec.sweeps : spec.does)));
           break;
         }
@@ -165,8 +167,8 @@ export function createRayLight(scene) {
         case 'breach': {
           if (doing && t > spec.rises) break;
           if (!doing) { // under you still, wherever you go
-            _a.copy(poseOf(act.who).position).y -= 9;
-            glow(_a, 26 + 10 * telling, AMBER, 0.7 * telling);
+            _a.copy(poseOf(act.who).position).y -= 7;
+            glow(_a, 11 + 7 * telling, AMBER, 1.1 * telling);
             break;
           }
           const half = boss.ai.lost.hornR && boss.ai.lost.hornL ? spec.bare : spec.half, k = 0.6 + 0.4 * Math.sin(time * 26);
@@ -174,8 +176,8 @@ export function createRayLight(scene) {
           _to.copy(act.place).addScaledVector(act.bar, half);
           lines.add(_from, _to, _tone.copy(AMBER).multiplyScalar(0.9 + 0.5 * k), 1.6, 30);
           lines.add(_from, _to, _tone.copy(HOT).multiplyScalar(1.2 + 0.5 * k), 0.6, 30);
-          glow(act.place, 34, AMBER, 0.8);
-          glow(act.place, 13, HOT, 1.1);
+          glow(act.place, 18, AMBER, 0.8);
+          glow(act.place, 7, HOT, 1.1);
           break;
         }
         case 'noose': {
