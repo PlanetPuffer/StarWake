@@ -15,7 +15,10 @@ const BASE = () => ({
 
 const $ = (q) => document.querySelector(q);
 const middle = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-const send = (el, type, [x, y], more = {}) => el.dispatchEvent(new (type === 'click' ? MouseEvent : PointerEvent)(type, { bubbles: true, clientX: x, clientY: y, button: 0, detail: type === 'click' ? 1 : 0, ...more }));
+const send = (el, type, [x, y], more = {}) => {
+  const Kind = type === 'click' ? MouseEvent : PointerEvent;
+  el.dispatchEvent(new Kind(type, { bubbles: true, clientX: x, clientY: y, button: 0, detail: type === 'click' ? 1 : 0, ...more }));
+};
 let pointer, at, todo, held;
 /** The pointer drawn, for the film has none of its own. */
 function arrow() {

@@ -288,9 +288,11 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     const { key, panel } = kept;
     kept = null;
     const same = key && [...root.querySelectorAll(`button[${key[0]}]`)].find((b) => b.getAttribute(key[0]) === key[1]);
-    // Its button gone: to the thing in hand, or the picked thing's row, or a button that does nothing by itself. Never onto one that spends.
-    const next = same ?? (panel && !held() ? root.querySelector(`.bm-pick[data-go="${pick}"]`) ?? [...panelButtons()].find((b) => b.getAttribute('data-do') === null) : null);
+    // Its button gone: to the thing in hand, or the picked thing's row, or a row that costs nothing to press. Never to where Enter spends.
+    const free = (b) => { const go = b.getAttribute('data-go'); return go !== null && !shown().find((r) => r.go === go)?.btn?.price; };
+    const next = same ?? (panel && !held() ? [root.querySelector(`.bm-pick[data-go="${pick}"]`), ...panelButtons()].find((b) => b && free(b)) : null);
     if (next) next.focus({ preventScroll: true });
+    else if (panel && pick && placeOf(pick) === 'store' && !held()) root.focus({ preventScroll: true }); // no place takes it: the keys stay with it
     else focusAt(at);
   }
 

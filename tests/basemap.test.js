@@ -485,6 +485,23 @@ test('Esc on something bought that is one of several alike leaves the keys on th
   assert.equal(document.activeElement.getAttribute('data-go'), 'store0');
 });
 
+test('Enter pressed again, its button gone, spends nothing', () => {
+  const twice = (s, focus) => { focus(); s.press(); if (s.acts.at(-1)?.do === 'salvage' || s.acts.length === 0) s.press(); const n = s.acts.length; if (document.activeElement !== s.map.el) s.press(); assert.deepEqual(s.acts.slice(n), [], 'the second Enter'); return s; };
+  const best = opened(99999, { base: { ...newBase(), spots: { i1: { id: 'fieldgun', level: 2 } } } });
+  best.clickOn(best.at('i1'));
+  twice(best, () => button(best, 'Improve').focus());
+  assert.equal(best.progress.base.spots.i1.level, 3);
+  const sold = opened(99999, { base: { ...newBase(), spots: {}, store: store(['fieldgun']) } });
+  sold.clickOn(sold.q('.bm-pick[data-go="store0"]'));
+  twice(sold, () => button(sold, 'Sell for').focus());
+  assert.deepEqual(sold.acts.map((a) => a.do), ['salvage']);
+  const gone = opened(99999, { base: { ...newBase(), ships: [{ ship: 'wayfarer', level: 1, look: 0, broken: true }] } });
+  gone.clickOn(gone.at('ship'));
+  gone.clickOn(gone.q('.bm-pick[data-go="ship0"]'));
+  twice(gone, () => gone.q('.bm-moves').querySelectorAll('.bm-do').find((b) => /salvage/.test(b.getAttribute('data-do'))).focus());
+  assert.deepEqual(gone.acts.map((a) => a.do), ['salvage']);
+});
+
 // ---------- the store, and the ships' line ----------
 
 const store = (...things) => things.map(([id, level = 1, more = {}]) => ({ id, level, ...more }));
