@@ -24,11 +24,15 @@ when the way of working changes (edit it in a PR like any other file).
 - `scripts/land.sh [--dry] <n> ...` (`--dry`: only whether they can merge and fit together): **every PR goes through the full suite here, on its way into main.** The coordinating session
   runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes.
   A build hands over with its touched tests and the timing tests its change bears on green (`--files`). GitHub runs one
-  suite at a time (16 of the account's 20 jobs), so one asked for early keeps finished work waiting. The split is by `scripts/test-times.json`; when the
-  shards drift apart, refresh it (`scripts/ci-suite.mjs times`). A test over a long sample (battles by seed) flies it with `tests/sample.js`, so that machines can share it.
+  suite at a time (16 of the account's 20 jobs), so one asked for early keeps finished work waiting. The split is by `scripts/test-times.json`. **No branch
+  changes that file** (`check-pr` says so of one that does): a test it does not know gets a guess. The coordinating session refreshes it from
+  landing runs, in a PR of its own, about every ten PRs or when the shards drift apart (`scripts/ci-suite.mjs times`).
+  A test over a long sample (battles by seed) flies it with `tests/sample.js`, so that machines can share it.
 - `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this
   machine: one of `tests/tools` on a pushed branch, a GitHub job for each argument set, printed back here
-  (`scripts/remote.mjs`). The figures are the same as here. Not for `heat`, `gpuframe`, `groundlit` or `simtrace`.
+  (`scripts/remote.mjs`). A landing's suite goes first, and all measurements share eight machines, four to a run: it says what it
+  waits for, up to 20 minutes, so run it in the background. The figures are the same as here.
+  Not for `heat`, `gpuframe`, `groundlit` or `simtrace`.
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (`-- --list` names the scenarios, `scripts/shot-scenarios.mjs` holds them)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
@@ -52,7 +56,8 @@ when the way of working changes (edit it in a PR like any other file).
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
   alone (a cheaper step, a refactor); `--ignore` for event fields a change adds; see that file.
 - `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
-  private lines, band, perf and test limit changes, tests and the related ones run, what it did not check (see that file).
+  private lines, band, perf and test limit changes, tests, the quick test files that relate to it run
+  (two to three minutes, the nearest first; it names those it left), what it did not check (see that file).
 - `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its
   refusals (see that file). Only on the owner's say to merge. It tests nothing: `scripts/land.sh` does, and calls it.
 - `node scripts/fold-changes.mjs`: folds `changes/*.md` fragments into `CHANGELOG.md` (see `changes/README.md`).
@@ -60,19 +65,10 @@ when the way of working changes (edit it in a PR like any other file).
 - **Films** by `npm run film -- <name> <out>` (`--stills` first), **design rounds** by `npm run round -- <design> <out>`, the
   owner's pictures filed by `node scripts/file-design.mjs`: never a script of your own for these.
 
-**The other tools** (some seventy, for one subject each) are in `docs/tools.md`. Before writing a script or measuring something, look
-there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" docs/tools.md`. By subject:
-
-- *how hard, how long*: `clears`, `closecalls`, `squadmix`, `incursion`, `killtime`, `pieces`, `partkill`, `aceduel`, `duelfight`, `flightfight`, `wingshare`, `wingfire`, `aid`, `callhome`, `escorts`
-- *bosses*: `bossfights`, `fightsectors`, `ghostjumps`, `bossflight`, `bossquarry`, `devilfishfight`, `swarmfight`, `stormfight`, `organfight`, `organways`, `picks`
-- *capitals and fleet battles*: `raid`, `raidband`, `finisher`, `fleetwar`, `improvedwins`, `crescentfight`, `readfight`, `coverlanded`, `battleparts`, `wreckcount`, `capitalclear`
-- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `stalkerseen`, `basepace`, `nightfoes`, `planetload`, `walkerfight`
-- *guns, gear and ships*: `primaries`, `scatter`, `ricochet`, `missiles`, `mines`, `bloomgear`, `sideships`, `nightjar`, `switchblade`, `broodfeed`, `regrowth`, `broodmargins`
-- *events and flying*: `spaceevents`, `snarefight`, `wreckflight`, `starheat`
-- *story, radio, words*: `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`
-- *drawing*: `draw` (the studio), `samedrawing`, `hiddenfaces`, `mapshapes`, `mapfit`, `arsenal`, `grafterlook`, `shiphurt`, `raiderlooks`, `warshiplook`, `capitallook`, `picture-sheet`
-- *cost*: `framesplit` (where a High frame's GPU time goes), `drawcost`, `stepcost`, `jumpframes`, `jumpbreaks`; *a test file or two on GitHub*: `testfiles`
-- *sound*: `soundcheck`, `soundrecord`, `soundlibrary`
+**The other tools** (some hundred, for one subject each) are in `docs/tools.md`, which is their only index: no name of one is
+listed here. Before writing a script or measuring something, look there for your subject, and read only its lines:
+`grep -n -i -A4 "<subject>" docs/tools.md`, with a word like *clear, sector, boss, capital, fleet, planet, base, walker, gun,
+missile, mine, squad, ace, event, story, radio, model, picture, frame, load, jump, sound, times, test file*.
 
 ## Where the state lives (read these, not old chats)
 
@@ -147,7 +143,7 @@ there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" doc
 - When a script, check, harness or command is needed a second time (by you, by a build, or across sessions), build it
   into the repository instead of rewriting it in a scratchpad: `scripts/` for workflow tools, `tests/tools/` for
   checks run by hand, an `npm run` entry when it is used often. Give it a header comment (what it does, how to run
-  it) and list it in `docs/tools.md`, its name in the index above.
+  it) and list it in `docs/tools.md`.
 - A build that writes such a tool in its scratchpad and uses it more than once commits it in its PR (or says in its
   report that it should be committed).
 - A scratchpad is for one-off work only.
@@ -158,7 +154,7 @@ there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" doc
   a repeated mistake shows a rule is missing, update `CLAUDE.md` (and `docs/build-rules.md` for build rules) in a PR
   in the same session. Do not leave the rule only in chat or local memory: the next session may be on another
   computer.
-- When a new tool lands, add it to `docs/tools.md` and its name to the index under Commands: this file is read into every session and every helper, so it stays short. When a rule here turns out wrong or stale, fix or delete it.
+- When a new tool lands, add it to `docs/tools.md` (`tests/tooldocs.test.js` checks it is there), not here: this file is read into every session and every helper, so it stays short. When a rule here turns out wrong or stale, fix or delete it.
 - Keep it short: a rule a session can follow, not history. Detail belongs in `docs/build-rules.md` or the specs.
 
 ## Quality and performance, efficiently

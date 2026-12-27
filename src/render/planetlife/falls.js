@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { radialFog } from '../fog.js';
 import { createHomes, createSlots, drawnGround } from './land.js';
-import { slowNoise } from './living.js';
+import { letGo, slowNoise } from './living.js';
 import { createPuffs } from './puffs.js';
 import { runOf } from './runs.js';
 
@@ -151,6 +151,6 @@ export function createFalls({ terrain, seed, shared, cut, fought, barsNear, thin
       });
       puffs.show();
     },
-    dispose() { none.dispose(); for (const s of skins) s.dispose(); for (const m of meshes) m.material.dispose(); puffs.dispose(); },
+    dispose() { none.dispose(); for (const s of skins) s.dispose(); for (const m of meshes) letGo(m.material); puffs.dispose(); },
   };
 }

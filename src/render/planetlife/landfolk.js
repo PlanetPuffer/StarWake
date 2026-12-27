@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { COTTAGE, MILL, cottage, landMaterial, mill } from './landbodies.js';
 import { createHomes, createSlots, surveyLand } from './land.js';
-import { crowd, lamplight } from './living.js';
+import { crowd, lamplight, letGo } from './living.js';
 import { createPuffs } from './puffs.js';
 
 /** The side of the squares with one village each at most, and how many of those are tried; how many near you; its houses, least and most; how much the ground may differ under one; how far from a target's ground; how far it reaches at most. */
@@ -81,6 +81,6 @@ export function createLandFolk({ terrain, seed, shared, sun, fill, cut, fought, 
       shown.forEach((hamlet, i) => { if (hamlet && slots.size[i] !== built[i]) build(hamlet, i, (built[i] = slots.size[i])); });
       puffs.show();
     },
-    dispose() { for (const { geometry } of kinds) geometry.dispose(); material.dispose(); puffs.dispose(); },
+    dispose() { for (const { geometry } of kinds) geometry.dispose(); letGo(material); puffs.dispose(); },
   };
 }

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { landMaterial, vent } from './landbodies.js';
 import { createHomes, createSlots, drawnGround } from './land.js';
-import { crowd } from './living.js';
+import { crowd, letGo } from './living.js';
 import { createPlumes } from './plume.js';
 import { createPuffs } from './puffs.js';
 
@@ -61,6 +61,6 @@ export function createGeysers({ terrain, seed, shared, fill, cut, fought, barsNe
       plumes.send();
       puffs.show();
     },
-    dispose() { geometry.dispose(); material.dispose(); plumes.dispose(); puffs.dispose(); },
+    dispose() { geometry.dispose(); letGo(material); plumes.dispose(); puffs.dispose(); },
   };
 }
