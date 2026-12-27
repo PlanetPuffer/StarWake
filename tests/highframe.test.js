@@ -63,7 +63,7 @@ test('a front of sound bends what is seen through it as the frame goes out, by w
   const { uniforms, fragmentShader } = drawn().draws.at(-1).material;
   assert.equal(uniforms.uBend, BEND.uBend, 'told by organsound.js');
   assert.equal(BEND.uBend.value, 0, 'and not at all without one');
-  assert.match(fragmentShader, /if \(uBend \* over > 0\.0\)[^}]*if \(bent\.a < 0\.99\) seen = bent;/, 'and only by what is itself seen through one: a hull standing before it or beside it keeps its edge');
+  assert.match(fragmentShader, /if \(uBend \* over > 0\.0\)[^}]*if \(bent\.a < 0\.99\) \{ seen = bent; at = leant;/, 'and only by what is itself seen through one: a hull standing before it or beside it keeps its edge');
   assert.match(fragmentShader, /gl_FragColor = vec4\(seen\.rgb, 1\.0\)/);
 });
 
@@ -92,4 +92,16 @@ test('a dense display is drawn with fewer pixels and 2 samples, sharpened, its g
   assert.deepEqual(sized(2), { ratio: 1.75, samples: 2, width: 3024, glow: 1728, sharp: true });
   assert.deepEqual(sized(1), { ratio: 1, samples: 4, width: 1728, glow: 864, sharp: false });
   assert.deepEqual(sized(1.5), { ratio: 1.5, samples: 4, width: 2592, glow: 1296, sharp: false });
+});
+
+test('at the same size but another density, the frame is made anew with its own samples; a little denser is sharpened a little', () => {
+  const frame = createHighFrame();
+  let made = 0;
+  frame.target.addEventListener('dispose', () => { made++; });
+  frame.setSize(1750, 1000, 1.75, 2);
+  const before = made;
+  frame.setSize(1750, 1000, 1.5, 1.5);
+  assert.deepEqual([made, frame.target.samples], [before + 1, 4]);
+  const sharp = (dpr) => { const r = recorder(); frame.setSize(1750, 1000, computePixelRatio(dpr, 'high'), Math.min(dpr, 2)); frame.render(r, new THREE.Scene(), new THREE.PerspectiveCamera()); return r.draws.at(-1).material.uniforms.uSharp.value.z; };
+  assert.ok(sharp(1.75) === 0 && sharp(1.8) > 0 && sharp(1.8) < 0.3 * sharp(2), `${sharp(1.8)} at 1.8, ${sharp(2)} at 2`);
 });

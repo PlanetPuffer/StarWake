@@ -30,9 +30,9 @@ const squares = (light, wide, x, n = 1, look = {}) => Array.from({ length: n }, 
   return m;
 });
 /** What High makes of \`meshes\`: its frame's red across the middle, and the canvas. \`wide\`: every buffer in half floats, and the light weighted by its alpha as it is added, as three has it. */
-function seen(meshes, wide = false) {
+function seen(meshes, wide = false, dense = false) {
   const frame = createHighFrame(), scene = new THREE.Scene().add(...meshes);
-  frame.setSize(SIZE, SIZE);
+  frame.setSize(SIZE, SIZE, ...(dense ? [1.75, 2] : []));
   if (wide) {
     targets.clear(); materials.clear();
     frame.render(renderer, scene, camera);
@@ -51,7 +51,13 @@ const layers = seen([...squares([1, 1, 1], 2, 0), ...squares([0.01, 0.01, 0.01],
 const lamps = () => [...squares([3, 1.4, 0.6], 0.2, -0.5), ...squares([0.9, 1.1, 6], 0.05, 0.4)];
 const small = seen(lamps()).canvas, whole = seen(lamps(), true).canvas;
 const blinding = seen(squares([65504, 65504, 65504], 1, 0)).canvas;
+// Bars of two greys, too dark to glow, four pixels each, their edges soft; and one light past all a number holds.
+const bars = () => Array.from({ length: 64 }, (_, i) => squares(i % 2 ? [0.3, 0.3, 0.3] : [0.1, 0.1, 0.1], 0.0315, -1 + (i + 0.4) / 32)[0]);
+const rows = (canvas) => Array.from({ length: SIZE }, (_, x) => canvas[(SIZE / 2 * SIZE + x) * 4]);
+const spot = seen([...squares([0.2, 0.2, 0.2], 2, 0), ...squares([Infinity, Infinity, Infinity], 0.02, 0)], false, true).canvas;
 window.drawn = {
+  soft: rows(seen(bars()).canvas), sharp: rows(seen(bars(), false, true).canvas), flat: rows(seen(squares([0.2, 0.2, 0.2], 2, 0)).canvas)[9], flatSharp: rows(seen(squares([0.2, 0.2, 0.2], 2, 0), false, true).canvas)[9],
+  black: spot.filter((v, i) => i % 4 === 0 && v < 20).length,
   added: layers.at(-0.6), same: layers.at(0), dimmed: layers.at(0.6), ground: layers.at(0.9),
   apart: small.reduce((most, v, i) => Math.max(most, Math.abs(v - whole[i])), 0),
   off: small.reduce((sum, v, i) => sum + v - whole[i], 0) / small.length,
@@ -73,6 +79,12 @@ test('faint layers add up in the frame, and its small buffers lose no glow', { s
     assert.deepEqual(errors.filter((e) => !/GPU stall|GL Driver Message/.test(e)), []);
     assert.equal(drawn.error, 0);
     assert.equal(drawn.ground, 1);
+    const steps = (row) => row.slice(20, 236).reduce((sum, v, i, all) => sum + (i ? (v - all[i - 1]) ** 2 : 0), 0);
+    assert.ok(steps(drawn.sharp) > 1.05 * steps(drawn.soft), `a dense display's edges are no crisper: ${steps(drawn.sharp)}, ${steps(drawn.soft)} unsharpened`);
+    const ends = (row) => [Math.min(...row.slice(20, 236)), Math.max(...row.slice(20, 236))];
+    assert.deepEqual(ends(drawn.sharp).map((v, i) => Math.abs(v - ends(drawn.soft)[i]) <= 1), [true, true], `rims: ${ends(drawn.sharp)}, ${ends(drawn.soft)} unsharpened`);
+    assert.ok(Math.abs(drawn.flat - drawn.flatSharp) <= 1, 'what is even stays as it was');
+    assert.equal(drawn.black, 0, 'a light past all numbers leaves black beside it');
     assert.ok(Math.abs(drawn.added - 1.3) < 0.02, `30 layers of a hundredth over 1 give ${drawn.added}`);
     assert.ok(Math.abs(drawn.same - 1) < 0.01, `ten thin layers of the ground's own colour give ${drawn.same}`);
     assert.ok(Math.abs(drawn.dimmed - 0.99) < 0.01, `ten layers of a thousandth of black give ${drawn.dimmed}`);

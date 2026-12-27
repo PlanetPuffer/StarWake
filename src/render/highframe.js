@@ -125,11 +125,13 @@ const OUTPUT_READ = 'gl_FragColor = texture2D( tDiffuse, vUv );';
 export const BEND = { uBend: { value: 0 }, uBendTime: { value: 0 } };
 // The scene's alpha is 1 but where a front has taken from it, as much as it covers there: the thin of it bends, its firm edge
 // does not. Read as the frame is put on the screen, it costs next to nothing; the frame copied half drawn cost 7 ms.
-const BENT_READ = `vec4 seen = texture2D( tDiffuse, vUv );
+const BENT_READ = `vec2 at = vUv;
+			vec4 seen = texture2D( tDiffuse, at );
 			float over = 1.0 - clamp(seen.a, 0.0, 1.0);
 			if (uBend * over > 0.0) {
-				vec4 bent = texture2D( tDiffuse, vUv + 0.0095 * over * (1.0 - smoothstep(0.5, 0.75, over)) * vec2(sin(vUv.y * 90.0 - uBendTime * 19.0), cos(vUv.x * 140.0 + uBendTime * 19.0)) );
-				if (bent.a < 0.99) seen = bent; // never what stands before the front, or beside it
+				vec2 leant = vUv + 0.0095 * over * (1.0 - smoothstep(0.5, 0.75, over)) * vec2(sin(vUv.y * 90.0 - uBendTime * 19.0), cos(vUv.x * 140.0 + uBendTime * 19.0));
+				vec4 bent = texture2D( tDiffuse, leant );
+				if (bent.a < 0.99) { seen = bent; at = leant; } // never what stands before the front, or beside it
 			}
 			gl_FragColor = vec4(seen.rgb, 1.0);`; // the canvas is laid on the page by its alpha
 const ADD_LIGHT = 'gl_FragColor.rgb += texture2D( tLight, vUv ).rgb;';
@@ -140,22 +142,21 @@ const ADD_LIGHT = 'gl_FragColor.rgb += texture2D( tLight, vUv ).rgb;';
 const SHARPEN = /* glsl */ `
 			if (uSharp.z > 0.0) {
 				vec2 t = uSharp.xy; // a pixel
-				vec3 c = SHOWN(gl_FragColor.rgb), n = SHOWN(texture2D(tDiffuse, vUv + vec2(0.0, t.y)).rgb), s = SHOWN(texture2D(tDiffuse, vUv - vec2(0.0, t.y)).rgb);
-				vec3 e = SHOWN(texture2D(tDiffuse, vUv + vec2(t.x, 0.0)).rgb), w = SHOWN(texture2D(tDiffuse, vUv - vec2(t.x, 0.0)).rgb);
+				vec3 c = shown(gl_FragColor.rgb), n = shown(texture2D(tDiffuse, at + vec2(0.0, t.y)).rgb), s = shown(texture2D(tDiffuse, at - vec2(0.0, t.y)).rgb);
+				vec3 e = shown(texture2D(tDiffuse, at + vec2(t.x, 0.0)).rgb), w = shown(texture2D(tDiffuse, at - vec2(t.x, 0.0)).rgb);
 				vec3 least = min(c, min(min(n, s), min(e, w))), most = max(c, max(max(n, s), max(e, w)));
 				c = clamp(c + uSharp.z * (4.0 * c - n - s - e - w), least, most);
 				gl_FragColor.rgb = c * c / max(1.0 - c * c, 1e-4);
 			}`;
 
 const SHARP = 0.2; // as much of what a point of the window shows stands out as with 2 pixels to a point (tests/tools/lookpairs.mjs), or a little less
-const DENSE = 1.5; // pixels to a point past which an edge needs but 2 samples: its steps are finer than the eye makes out
 
 /** three's output pass (tone mapping, then the screen's colour space) adding `light`, the bloom's, to what it reads, bent as BEND says. */
 function createOutput(light) {
   const output = new OutputPass();
   Object.assign(output.uniforms, { tLight: { value: light }, uSharp: { value: new THREE.Vector3() }, ...BEND });
   output.material.fragmentShader = patch(output.material.fragmentShader, OUTPUT_READ, `${BENT_READ}${SHARPEN}\n\t\t\t${ADD_LIGHT}`, 'output')
-    .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;\n\t\tuniform float uBend;\n\t\tuniform float uBendTime;\n\t\tuniform vec3 uSharp;\n\t\t#define SHOWN(light) sqrt(max(light, 0.0) / (1.0 + max(light, 0.0)))');
+    .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;\n\t\tuniform float uBend;\n\t\tuniform float uBendTime;\n\t\tuniform vec3 uSharp;\n\t\tvec3 shown(vec3 light) { light = clamp(light, 0.0, 65504.0); return sqrt(light / (1.0 + light)); }');
   output.renderToScreen = true;
   return output;
 }
@@ -173,11 +174,12 @@ export function createHighFrame() {
   return {
     target,
     setSize(width, height, ratio = 1, shown = ratio) {
-      const glow = shown / ratio;
-      target.samples = ratio > DENSE ? 2 : 4;
+      const glow = shown / ratio, samples = glow > 1 ? 2 : 4; // so dense a display shows no finer steps along an edge
+      if (samples !== target.samples) target.dispose(); // or, at the same size, it would keep the samples it was made with
+      target.samples = samples;
       target.setSize(width, height);
       bloom.setSize(Math.round(width * glow), Math.round(height * glow));
-      output.uniforms.uSharp.value.set(1 / width, 1 / height, glow > 1 ? SHARP : 0);
+      output.uniforms.uSharp.value.set(1 / width, 1 / height, SHARP * Math.min(1, (glow - 1) * 7)); // all of it at 2 for 1.75
     },
     render(renderer, scene, camera) {
       renderer.setRenderTarget(target);

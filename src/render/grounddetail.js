@@ -192,14 +192,14 @@ float dhash(vec3 p) {
   p *= 17.0;
   return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
-float dnoise(vec3 x) { // dhash at the corners, what they share worked out once
-  vec3 i = floor(x), f = fract(x);
+float dnoise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
   f = f * f * (3.0 - 2.0 * f);
-  vec3 a = fract(i * 0.3183099 + 0.1) * 17.0, b = fract((i + 1.0) * 0.3183099 + 0.1) * 17.0;
-  vec4 u = vec4(a.x, b.x, a.x, b.x), v = vec4(a.yy, b.yy), area = u * v, sum = u + v;
-  vec4 h = mix(fract(area * a.z * (sum + a.z)), fract(area * b.z * (sum + b.z)), f.z);
-  vec2 e = mix(h.xz, h.yw, f.x);
-  return mix(e.x, e.y, f.y);
+  return mix(
+    mix(mix(dhash(i), dhash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(dhash(i + vec3(0.0, 1.0, 0.0)), dhash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+    mix(mix(dhash(i + vec3(0.0, 0.0, 1.0)), dhash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(dhash(i + vec3(0.0, 1.0, 1.0)), dhash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+    f.z);
 }
 
 vec3 crackGlow = vec3(0.0); // set by groundDetail, added to the emissive light
