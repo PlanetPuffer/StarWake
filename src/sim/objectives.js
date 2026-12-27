@@ -95,6 +95,14 @@ export const OBJECTIVES = Object.freeze({
     found: (t) => t.kind === 'open',
     won: null, lost: null,
   }),
+  // The last watch (lastwatch.js), the story's fourth: one enemy, and you alone against him.
+  lastwatch: Object.freeze({
+    share: 0, wingOdds: 0, wing: 0,
+    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 1 }) }),
+    wingField: 0,
+    found: (t) => t.kind === 'open',
+    won: null, lost: null,
+  }),
 });
 
 /** The map slot a card of `mix`'s kind is placed in whatever the map draws (an objective's `slot`; see territory.js drawTerritory), or null. */

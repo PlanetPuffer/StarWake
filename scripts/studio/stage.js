@@ -7,7 +7,7 @@ import { createRng } from '../../src/core/rng.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { SIDE_ROLES, planSideShip } from '../../src/gen/sidekits.js';
 import { ownSide } from '../../src/sim/sides.js';
-import { starwakePalette, wornPalette, pickPalette } from '../../src/gen/palettes.js';
+import { oldGuardPalette, starwakePalette, wornPalette, pickPalette } from '../../src/gen/palettes.js';
 import { pickSidePalette } from '../../src/gen/sidepaints.js';
 import { createKit } from '../../src/gen/shipkit/kit.js';
 import { buildShipMesh } from '../../src/render/ships.js';
@@ -44,7 +44,7 @@ function build(model) {
   if (show?.kind === 'raider') {
     const { role, side } = show, sided = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const plan = sided ? planSideShip(createRng(2), role, side) : planShip(createRng(2), role);
-    const paint = sided || role === 'dropship' ? pickSidePalette(createRng(3), side, role) : pickPalette(createRng(3), 'raider', role);
+    const paint = role === 'oldguard' ? oldGuardPalette(!show.alt) : sided || role === 'dropship' ? pickSidePalette(createRng(3), side, role) : pickPalette(createRng(3), 'raider', role);
     return still(buildShipMesh(plan, paint, { builder: side, far: false }));
   }
   if (show?.kind === 'capital') { // its bays open

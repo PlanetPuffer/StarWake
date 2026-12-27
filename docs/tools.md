@@ -17,9 +17,11 @@ whole. Each tool's own header says more.
 - `node tests/tools/standofffight.mjs [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse,...|all] [--sectors 5,8,12] [--mates 0]
   [--sides none] [--seeds 1-20] [--temper n] [--hits]`: how often the harness's hands hold the peace in the story's standoff, by pilot, ship, sector and
   side, how angry the ships got and when it was lost. For a change to its strikes or its anger (see that file).
-- `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,story,guns,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:
+- `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,story,guns,lamp,lamp-chance,lamp-always,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:
   what the story's gifts (the lit gate's 5%, the wreck drones, the two guns) are worth over a run: sectors won with and without them on the same
   seeds, or (`--hurt`) single wreck fields begun hurt, for a change to either number (see that file).
+- `node tests/tools/guardboss.mjs [<boss> ...] [--sector N] [--seeds 3] [--loadout half,rail]`: how much sooner a boss falls with the old guard
+  beside you from the first shot, against the same fights without him, for a change to his guns (10% at the most).
 - `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--tail]`: how sectors go for a scripted pilot (won, died,
   clear time, what the last few alive are doing), an incursion beside ordinary sectors (see that file).
 - `node tests/tools/incursion.mjs ['<json>'] [unaligned compact hegemony] [--gear] [--brief]`: Bloom incursions against
@@ -68,8 +70,14 @@ whole. Each tool's own header says more.
   an Organ's sound, but for that share it never notices). The limits: `tests/bosstime.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
-- `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n]`: how long the Devilfish lasts, whether
-  you would have died, and how many of each of its attacks come, land and what they take, for a change to its attacks or its mind (see that file).
+- `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n] [--aims horns|hull]`: how long the Devilfish
+  lasts, whether you would have died, how many of each of its attacks come, land and what they take, and in how many of the fights that reach its
+  stage each comes at all, for a change to its attacks or its mind; `--aims`: what going for its horns first is worth (see that file).
+- `node tests/tools/devilfishminute.mjs [--pilots strafer,ace] [--seeds 18] [--from 1] [--stages 1,2,3]`: what a minute of each of its stages costs
+  the scripted pilots of its harness (`tests/devilfishfight.test.js` flies six seeds, which jump about), and how it spends that minute (see that file).
+- `node tests/tools/devilfishseen.mjs [--hands average,good] [--sector 10] [--seeds n] [--stage 3]`: what you see from the seat of each of the
+  Devilfish's attacks, over many fights: whether its sign and its fire read, how far off it is and how much of the screen, for a change to
+  where, when or how it begins one (see that file).
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
   lasts, for a change to its numbers (see that file).
@@ -96,6 +104,8 @@ whole. Each tool's own header says more.
   ten, in seconds, for a change to its lines or odds (see that file); `tests/radiorepeat.test.js` holds the targets.
 - `node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--wings 0,3] [--sworn]`, `--log`, `--meet [--runs n]`: how
   a rival flight fights, a transcript of one, and how often runs meet one (see that file).
+- `node tests/tools/watchduel.mjs [--hands weak,average,good] [--sectors 8] [--each ships|guns] [--level 1-5] [--gun 1-5] [--seeds N]`: the story's duel with the old guard (`src/sim/lastwatch.js`): how many fights a weak,
+  an average and a good hand win, how long they last and what he lands, by sector, ship or gun (`tests/watchduel.test.js` holds the terms). For a change to him.
 - `node tests/tools/duelfight.mjs [--n 24] [--side s] [--hands good|average|weak] [--roster 0-3] [--from 1] [--sworn]`, `--log
   --seed n`: squadron duels fought in the sim, the win rates, pilots out and how long they last by roster and pilot, or
   one duel's transcript (see that file); `tests/duelrates*.test.js` hold the targets.
@@ -268,6 +278,7 @@ whole. Each tool's own header says more.
   and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
   one) and keep each median within 10%; many seeds by `npm run remote`.
 - `npm run film -- gas-giant-fight <out folder>`: a sector's surface over the gas giant from your seat: the works struck, hiding in the cloud, too deep and the climb, a bolt, the gate.
+- `npm run film -- gas-giant-life <out folder>`: what floats over the gas giant besides its works, and its guards: past each, the racks let go, an Anvil and Forks fought, a balloon and a barge shot down.
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).

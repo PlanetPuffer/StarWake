@@ -110,6 +110,7 @@ export const SHAPES = {
   ])),
   ...Object.fromEntries(['compact', 'hegemony'].map((side) => [`station-${side}`, { make: () => mesh(planStation(createRng(5), side), side), view: STATIONS[side] }])),
   freighter: { make: () => mesh(planShip(createRng(5), 'freighter')), view: ABOVE },
+  oldguard: { make: () => mesh(planShip(createRng(5), 'oldguard')), view: ABOVE },
   gatebeacon: { make: gateBeacon, view: SIDE },
   livinghull: { make: livingHull, view: FRONT },
   creature: { make: () => mesh(planShip(createRng(5), 'veilwing')), view: ABOVE },

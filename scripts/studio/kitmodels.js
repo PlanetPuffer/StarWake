@@ -19,6 +19,7 @@ import { STOLEN_MODELS } from '../../src/gen/shipkit/grafter.js';
 import { SMOKE_PITCH } from '../../src/gen/shipkit/smokegun.js';
 import { CRADLE_MOUNT, WARDEN_MOUNT } from '../../src/gen/shipplan.js';
 import { TOPS } from '../../src/gen/gasworks.js';
+import { FLOATS } from '../../src/gen/shipkit/gasfloats.js';
 import { drawLighter, drawWorks } from '../../src/gen/shipkit/gasworks.js';
 import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
@@ -92,6 +93,9 @@ const turns = (house, barrels, { ring = true, dips = false } = {}) => {
 
 /** What is meant to stand free, or to pass into what it rides: by model, each part by the name the check gives it, and why. */
 const MEANT = {
+  // What the living hull left on, or has of, his left blades is drawn on those alone; the blade itself, and its hinge, are counted with the right one.
+  'oldguard rogue': [{ kind: 'carried', part: 'moving part 16 (hinge -0.42, 0.19, -0.1)', why: 'the weld on his upper left blade' }],
+  'oldguard rogue other layout': ['16 (hinge -0.42, 0.19, -0.1)', '17 (hinge -0.44, -0.11, -0.1)'].map((n) => ({ kind: 'carried', part: `moving part ${n}`, why: 'the living hull on his left blades' })),
   'turret pd compact': turns(-0.42, 1.69), 'turret pd hegemony': turns(-0.42, 1.69),
   'turret heavy compact': turns(1.37, 3.92, { ring: false, dips: true }), 'turret heavy hegemony': turns(1.37, 3.92, { dips: true }),
   'creature spitter': [
@@ -164,6 +168,7 @@ const ALL = [
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),
   { name: 'gas lighter', draw: drawLighter },
+  ...Object.entries(FLOATS).map(([kind, draw]) => ({ name: `gas ${kind}`, draw })),
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
   ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id] && !ATTACKERS[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),

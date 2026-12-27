@@ -136,7 +136,7 @@ test('mid-run the tab counts the run so far with the banked record, which it is 
 test('the page rail: a button per page, grouped by who they are to you, the one shown pressed, each controlling the page and saying how much of it is met', () => {
   const { root, pageTab, page } = openDock();
   const tabs = root.querySelectorAll('.enc-page-tab');
-  assert.deepEqual(tabs.map((b) => b.dataset.page), ['compact', 'hegemony', 'rogue', 'bloom', 'compact-pilots', 'hegemony-pilots', 'satellites', 'ground', 'bosses', 'capital-ships', 'cruisers']);
+  assert.deepEqual(tabs.map((b) => b.dataset.page), ['compact', 'hegemony', 'rogue', 'bloom', 'compact-pilots', 'hegemony-pilots', 'satellites', 'ground', 'guards', 'bosses', 'capital-ships', 'cruisers']);
   assert.deepEqual(root.querySelectorAll('.enc-group').map((h) => h.textContent), ['You fight', 'Pilots', 'Big game'], 'unaligned: no side of yours');
   assert.ok(tabs.every((b) => b.tagName === 'BUTTON' && b.getAttribute('aria-controls') === root.querySelector('.enc-page').id));
   assert.equal(root.querySelector('.enc-rail').getAttribute('aria-label'), 'Encounter pages');
@@ -966,9 +966,9 @@ const openLog = (points, voyage, more = {}) => {
 
 test('the Log says a chapter not reached by its rank alone, and one reached by what you have found', () => {
   const none = openLog(10, { heard: 0, done: 0 });
-  assert.deepEqual([none.rail(), none.shown()], [['Rank 2', 'Rank 4', 'Rank 6'], '']);
+  assert.deepEqual([none.rail(), none.shown()], [['Rank 2', 'Rank 4', 'Rank 6', 'Rank 8'], '']);
   const some = openLog(30, { heard: 2, done: 0 });
-  assert.deepEqual(some.rail(), ['The long road2/4', 'Rank 4', 'Rank 6']);
+  assert.deepEqual(some.rail(), ['The long road2/4', 'Rank 4', 'Rank 6', 'Rank 8']);
   assert.deepEqual(some.heads(), ['Year 1 \u00b7 The captain', 'Year 9 \u00b7 The captain']);
   assert.match(some.shown(), /An amber light on a dead satellite is a recording/);
   assert.doesNotMatch(some.shown(), /We all came here on one ship/);

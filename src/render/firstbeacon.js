@@ -94,12 +94,16 @@ export function* beaconShapes() {
   shapes = { tower: { geometry: tower, flames: null, parts: kit.parts }, lights };
 }
 
-/** The beacon, dead until `set` says else. Its `object` is stood where the tower's middle is, its berth to +z: `stand(foot, dir)`, `dir` the way the road runs on. */
-function createBeaconModel() {
+/** The last beacon of the road stands dark in the open, with no tender's lamps by it: its edges pale and its plates lifted `fill` times, so it is seen as you arrive. */
+const AFAR = { rim: 0x9cc4e6, fill: 3 };
+
+/** The beacon, dead until `set` says else, seen from `afar` or not. Its `object` is stood where the tower's middle is, its berth to +z: `stand(foot, dir)`, `dir` the way the road runs on. */
+function createBeaconModel(afar) {
   for (const _ of beaconShapes());
   const object = new THREE.Group(), wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3());
-  const tower = assembleKitShip(shapes.tower, { palette: { ...tenderPalette(), rim: null }, radius: 1, flame: 0, wounds });
+  const tower = assembleKitShip(shapes.tower, { palette: { ...tenderPalette(), rim: afar ? AFAR.rim : null }, radius: 1, flame: 0, wounds });
   tower.pose(restState(), 0, 0);
+  if (afar) tower.hull.material.userData.u.uFill.value *= AFAR.fill;
   const lights = new THREE.Mesh(shapes.lights, lightsMaterial()), columns = columnsMesh();
   object.name = 'first beacon';
   object.add(tower.object, lights, columns);
@@ -128,9 +132,9 @@ function createBeaconModel() {
 
 const BRIGHT = 0.7, BRIGHT_TIME = 1.4; // as it fires the whole picture is this much brighter, gone this long after
 
-/** The first beacon's sector: its beacon in `root`, and its `gate` standing dead beside it until it opens. */
+/** The first beacon's sector, or the last watch's (sim/lastwatch.js): its beacon in `root`, and its `gate` standing dead beside it until it opens. */
 export function createFirstBeacon(sim, root, gate) {
-  const m = sim.mission, beacon = createBeaconModel();
+  const m = sim.mission, beacon = createBeaconModel(m.kind === 'lastwatch');
   beacon.stand(m.place.foot, m.route.dir);
   gate.stand(m.place.gate);
   root.add(beacon.object);
