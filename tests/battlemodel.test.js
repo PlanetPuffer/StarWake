@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { battleSector, capitalsOf, fly } from './battlekit.js';
+import { sample } from './sample.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6]; // one battle's margin swings by up to a tenth of a bar: the mean over six holds
 /** The most a battle is flown (s): past it, it dragged. */
@@ -29,14 +30,14 @@ const MARGIN = 0.15; // an unaided battle ends within this…
 // So at most one in 576 may pass it, which in the few flown here is one at most, and none may pass PAST.
 const PAST = 0.165;
 
-const unaided = (rank, side = 'compact') => SEEDS.map((seed) => battleTo(battleSector({ seed, rank, side, rival: side === 'compact' ? 'hegemony' : 'compact' })));
+const unaided = (rank, side = 'compact') => sample(`rank ${rank}, ${side}`, SEEDS, (seed) => battleTo(battleSector({ seed, rank, side, rival: side === 'compact' ? 'hegemony' : 'compact' })));
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-const plain = unaided(0); // the Meridian yours, the Bastion the rival's
-const hegemony = unaided(0, 'hegemony'); // the other way round
+const flown = { plain: unaided(0), hegemony: unaided(0, 'hegemony'), marshal: unaided(10) }; // the Meridian yours, the Bastion the rival's; the other way round; a Grand Marshal's
 
 const said = (r) => `${(r.length / 60).toFixed(2)} min, margin ${r.margin.toFixed(3)}`;
 
 test('unaided the battle is even either way round: whichever bar falls first, the other is under 15% left, save one battle at most, under 16.5%; over the seeds neither side is favoured', (t) => {
+  const plain = flown.plain(), hegemony = flown.hegemony();
   t.diagnostic(`unaided, for the Compact: ${plain.map(said).join('; ')}`);
   t.diagnostic(`unaided, for the Hegemony: ${hegemony.map(said).join('; ')}`);
   const past = [...plain, ...hegemony].filter((r) => Math.abs(r.margin) >= MARGIN);
@@ -48,14 +49,14 @@ test('unaided the battle is even either way round: whichever bar falls first, th
 });
 
 test('unaided it lasts about seven minutes: six to nine', () => {
-  for (const { length } of [...plain, ...hegemony]) assert.ok(length > 6 * 60 && length < 9 * 60, `${(length / 60).toFixed(1)} min`);
+  for (const { length } of [...flown.plain(), ...flown.hegemony()]) assert.ok(length > 6 * 60 && length < 9 * 60, `${(length / 60).toFixed(1)} min`);
 });
 
 // That the perks toughen your side's fleet is battlesim.test.js's; here only their bound. A Grand Marshal's tilt
 // (about +0.06 with two Meridians, about 0 to +0.02 Meridian against Bastion) is within one seed's swing, so its sign
 // is not asserted.
 test('your rank tilts the unaided battle by no more than about a sixth: a Grand Marshal\'s fleet against none', (t) => {
-  const marshal = unaided(10);
+  const plain = flown.plain(), marshal = flown.marshal();
   t.diagnostic(`Grand Marshal: ${marshal.map(said).join('; ')}`);
   const tilt = mean(marshal.map((r) => r.margin)) - mean(plain.map((r) => r.margin));
   t.diagnostic(`tilt ${tilt.toFixed(3)}`);
