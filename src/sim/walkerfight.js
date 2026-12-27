@@ -8,7 +8,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { alongBeat } from '../gen/walkerpath.js';
 import { breakKnee, createGait, fell, lies, mouthOf, onBody, placeGait, stepGait } from '../gen/walkergait.js';
-import { KNEES_TO_OPEN, WALKERS, planWalker } from '../gen/walkerplan.js';
+import { KNEES_TO_OPEN, WALKERS, legsBeside, planWalker } from '../gen/walkerplan.js';
 import { objectivePay } from './bosspay.js';
 import { hullOf, refitHull } from './boss.js';
 import { createAttacks } from './walkerattacks.js';
@@ -26,8 +26,10 @@ const PAY = 0.5, KNEES = 0.4;
 export const STORE = 0.5;
 /** Its whole pay in sector `s`, in credits. */
 export const walkerPay = (s) => Math.round(objectivePay(s) * PAY);
-/** What its attacks hit for in sector `s`, times ATTACKS' own damage: a little more each sector, less than a boss's, for its hull grows too. */
-export const walkerHits = (s) => 1.04 + 0.02 * (Math.max(5, Math.min(s, 25)) - 5);
+/** A gantry hits as hard from sector 5 as at 11: more of what it does can be got out of than of the others', so who never dodges was let off lightly at 5. */
+const HITS_FROM = { gantry: 11 };
+/** What walker `id`'s attacks hit for in sector `s`, times ATTACKS' own damage: a little more each sector, less than a boss's, for its hull grows too. */
+export const walkerHits = (s, id) => 1.04 + 0.02 * (Math.max(HITS_FROM[id] ?? 5, Math.min(s, 25)) - 5);
 const TOLD = 5; // seconds after you arrive that you are told of it
 const CLEAR = 13;    // its barrel is held this far over the ground under it
 const FEEL = [60, 90, 120, 146, 171]; // felt this far along it
@@ -77,10 +79,11 @@ export function createWalker(world, beat, side) {
     guns: plan.guns.map((_, i) => { const t = facts.targets.find((o) => o.gun === i); return t ? world.part(t.role, t.radius) : null; }),
     core: null, attacks: null, step, has, takes, down, left,
     mode: 'work', get open() { return gait.broken >= KNEES_TO_OPEN; },
-    hits: walkerHits(sim.curve ?? 1), // what its attacks' damage goes by
+    hits: walkerHits(sim.curve ?? 1, beat.id), // what its attacks' damage goes by
     opensAt: 0, // how much is `left` as its core opens
     settled: false, // it lies where it fell
-    kicked: -Infinity, // when the gun it fires over the horizon last fired
+    kicked: -Infinity, // when the gun it fires over the horizon last fired…
+    over: -Infinity,   // …and when it did so over it
   };
   const coreAt = facts.targets.find((t) => t.name === 'core'), gunsAt = facts.targets.filter((t) => t.gun !== null), long = plan.guns.findIndex((g) => g.name === plan.far);
   w.core = world.part(coreAt.role, coreAt.radius);
@@ -112,7 +115,8 @@ export function createWalker(world, beat, side) {
     }
     if (barrel) layBarrel();
     for (const { gun, at } of gunsAt) {
-      onBody(gait, at, _v);
+      const { rail } = plan.guns[gun];
+      onBody(gait, rail ? [at[0] + w.aim[gun].run * rail, at[1], at[2]] : at, _v);
       w.guns[gun].flight.position.set(_v[0], _v[1], _v[2]);
     }
     refitHull(hull);
@@ -185,7 +189,7 @@ export function createWalker(world, beat, side) {
       const blind = !sided && w.attacks.blind();
       if (blind) sided = true;
       world.tell('gun', at, null, { gun: plan.guns[gun].name, blind });
-      for (const leg of facts.beside[gun]) if (w.knees[leg].alive) world.strain(w.knees[leg], each * STORE, by);
+      for (const leg of legsBeside(plan, gun, w.aim[gun].run)) if (w.knees[leg].alive) world.strain(w.knees[leg], each * STORE, by);
       return;
     }
     if (knee >= 0) {
@@ -228,7 +232,7 @@ export function createWalker(world, beat, side) {
     if (gait.broken === 0) walk(dt);
     else stepGait(gait, dt, ground);
     next -= dt;
-    if (long < 0) return;
+    if (long < 0 || w.guns[long]?.alive === false) return;
     const great = w.aim[long], gun = plan.guns[long];
     const lays = next < HORIZON.lays && aside(p);
     great.yaw += clamp(-great.yaw, -RAISE * dt, RAISE * dt);
@@ -236,7 +240,7 @@ export function createWalker(world, beat, side) {
     if (next > 0) return;
     next = lays && great.pitch > HORIZON.high - 0.02 ? world.rng.range(...HORIZON.every) : HORIZON.lays;
     if (next <= HORIZON.lays) return;
-    w.kicked = sim.time;
+    w.kicked = w.over = sim.time;
     mouthOf(gait, gun, great, 0, _v, _dir);
     world.tell('horizon', _way.set(_v[0], _v[1], _v[2]), null, { gun: plan.far, way: new Vector3(..._dir) });
   }

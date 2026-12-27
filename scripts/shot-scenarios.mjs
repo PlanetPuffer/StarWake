@@ -5266,6 +5266,22 @@ export const SCENARIOS = {
       ];
     },
   },
+  baselife: {
+    describe: 'what moves over your base at peace (--gpu): from the strip, 60, 150 and 400 up and as View city has it, four shots six seconds apart each, by day, dusk and night; then near: the lift, what lands by its bridge, carts, crew, tug',
+    steps: ({ side }) => {
+      const air = (state) => ({ call: `(() => { const sw = starwake; sw.showBase('${state}', 'strip'); document.querySelector('.dock-launch').click(); sw.loop.setPaused(true); for (let i = 0; i < 1500 && sw.takeoff?.phase !== 'air'; i++) sw.advance(1 / 60);
+        for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none'); sw.sim.invincible = true; return sw.takeoff?.phase === 'air' ? 'ok' : 'FAIL: ' + sw.takeoff?.phase; })()` });
+      const from = (shot, hour, eye, at, fov, on = 0) => [{ call: `(() => { const sw = starwake, f = sw.sim.player.flight, c = sw.gfx.camera; sw.day.set(${hour}); if (${on}) sw.view.frame(${on}, 1, f.quaternion);
+        for (let i = 0; i < 20; i++) { f.position.set(900, 320, 900); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+        f.position.set(900, 320, 900); c.position.set(${eye}); c.up.set(0, 1, 0); c.lookAt(${at}); c.fov = ${fov}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot }];
+      const FAR = { strip: ['262, 205, 274', '318, 187, 267', 66], up60: ['420, 260, 330', '0, 235, 60', 62], up150: ['260, 350, 520', '0, 215, 60', 62], up400: ['200, 600, 450', '0, 200, 60', 62], city: ['234, 410, 354', '0, 245, 20', 48] };
+      const NEAR = { lift: ['-190, 230, 420', '-60, 170, 350', 55], freight: ['40, 232, 500', '-60, 200, 420', 50], carts: ['178, 250, 128', '90, 200, 88', 55], crew: ['30, 206, 322', '4, 199, 306', 40], tug: ['-60, 226, 384', '-60, 197, 341', 45] };
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('full'),
+        ...[['day', 12], ['dusk', 18.9], ['night', 23]].flatMap(([name, hour]) => [...Object.entries(FAR).flatMap(([k, at]) => [1, 2, 3, 4].flatMap((n) => from(`${name}-${k}-${n}`, hour, ...at, n > 1 ? 6 : 0))), ...Object.entries(NEAR).flatMap(([k, at]) => from(`${name}-${k}`, hour, ...at))]),
+      ];
+    },
+  },
   baseships: {
     describe: "Cairn's defending ships, for the owner (--gpu --fonts --sheet): none, eight and sixteen of them from out over the drop and by the strip, those before the Hangar, broken ones, and the shop: all of them, and one's own page",
     sheet: { columns: 3, kb: 1150 },
@@ -6365,6 +6381,29 @@ export const SCENARIOS = {
       { shot: 'arrival' },
     ],
   },
+  'two-guns-jump': {
+    describe: "the third chapter's relic through a jump: the two guns joining as the ship goes through the gate and in the tunnel, and with it as it drops out",
+    sheet: { columns: 4, kb: 400 },
+    steps: ({ side }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 },
+      { call: `(() => { Object.assign(starwake.progress, { voyage: { heard: 12, done: 3 }, relic: 'twoguns' }); window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); return 'ok'; })()` },
+      { call: `(() => { starwake.settleJump(); return starwake.sim.twoGuns ? 'ok' : 'FAIL: no guns'; })()` }, ...invincible, { settle: 4 },
+      { call: THROUGH_GATE }, { call: `(() => { document.getElementById('route').style.visibility = 'hidden'; return 'ok'; })()` },
+      ...JUMP_STRIP('in', [1, 5, 10, 19, 27, 50, 70, 90]),
+      { call: `(() => { document.getElementById('route').style.visibility = ''; return 'ok'; })()` },
+      ...JUMP_OUT('out', `(lines) => lines.length < 6`),
+    ],
+  },
+  'two-guns': {
+    describe: "the third chapter's relic: its row in Loadout, fitted, and the two guns joined at the ship's tail in the hangar",
+    steps: ({ side }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+      { call: `(() => { starwake.progress.voyage = { heard: 12, done: 3 }; return 'ok'; })()` },
+      { click: '.dock-tab[data-tab="shop"]' }, { click: '.dock-tab[data-tab="loadout"]' }, { wait: 500 },
+      { click: '.relics .card:nth-child(3)' }, { wait: 500 }, { shot: 'fitted' },
+      { click: '#dock-tab-shop' }, { wait: 600 }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 1600 }, { shot: 'hangar' },
+    ],
+  },
   relic: {
     describe: "the first chapter's relic: its row in Loadout, fitted, and the route screen with the gate key's button, before and after it is used",
     steps: ({ side }) => [
@@ -6483,6 +6522,21 @@ export const SCENARIOS = {
         ['open', [2, 3], 'w.open && w.gait.legs[3].fold >= 1 && a.lit.vents < 0', 150, 230, 130, 70], ['vent', [], 'a.vent', 150, 190, 130, 90, 60],
         ['falling', 'core', 'w.gait.dying > 1.9', 40, 320, 110, 60], ['down', [], 'w.settled', 40, 320, 130, 30],
       ].flatMap(([name, ...v]) => [WALKER_FIGHT(...v), { shot: name }]),
+    ],
+  },
+  gantryfight: {
+    describe: "the gantry fighting: its sweep's line following you, stopped with the way it will go, and the beam; its rockets, its curtain's box and its fire, its beam gun out, its missiles, knees out, its core open, and its fall (BIOMES as walker, GANTRY=beam,rockets for some; add --gpu)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...SURFACE(process.env.BIOMES ?? 'desert'), { key: 'Tab+Backquote', until: "starwake.sim.walker?.id === 'gantry'", max: 4 }, CALM, { settle: 1 },
+      ...[
+        ['line', [], 'a.lit.sweep > 0.4 && a.lines[0] && !a.lines[0].stopped', 15, 330, 110, 80], ['stopped', [], 'a.lines[0]?.stopped && a.lines[0].t < 0.7', 15, 330, 110, 80],
+        ['beam', [], 'a.sweep && a.sweep.t > 0.35', 15, 330, 110, 80], ['level', [], 'a.sweep && a.sweep.t > 0.55', 15, 330, 110, 80], ['under', [], 'a.sweep && a.sweep.t > 0.6', 40, 300, 60, 80],
+        ['racks', [], 'a.lit.rockets > 1.2', 6, 260, 100, 100], ['rockets', [], 'a.rockets === 1 && (window.__left ??= starwake.sim.time) < starwake.sim.time - 1', 6, 330, 110, 90], ['box', [], 'a.lit.curtain > 1', 180, 86, 45, 50, 60], ['curtain', [], 'a.curtain && a.curtain.t > 0.6', 180, 86, 45, 50, 60],
+        ['gun', [10], 'starwake.sim.time > 0', 30, 200, 90, 70, 2.5], ['missiles', [], 'a.lit.missiles > 0.8', 180, 330, 230, 90, 40],
+        ['open', [0, 1, 2], 'w.open && w.gait.legs[0].fold >= 1 && a.lit.vents < 0', 150, 230, 130, 60], ['vent', [], 'a.vent', 150, 190, 130, 80, 60],
+        ['falling', 'core', 'w.gait.dying > 1.9', 40, 320, 110, 60], ['down', [], 'w.settled', 40, 320, 130, 30],
+      ].filter(([name]) => !process.env.GANTRY || process.env.GANTRY.split(',').includes(name)).flatMap(([name, ...v]) => [WALKER_FIGHT(...v), { shot: name }]),
     ],
   },
   grounds: {

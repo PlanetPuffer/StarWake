@@ -27,7 +27,7 @@ hull, the helpers are repair drones that grew, and the mountain is a great wreck
 |---|---|---|---|---|
 | 1. The long road | 2 | One people, one ship, a gate a year behind it | The first beacon | The gate key |
 | 2. The living hull | 4 | The hull was grown, and taught to mend | The wound | The wreck drones |
-| 3. The split | 6 | Both navies said the same words | The standoff | The two guns (a proposal) |
+| 3. The split | 6 | Both navies said the same words | The standoff | The two guns |
 | 4. The last watch | 8 | The war fed the hull, and it took us in | The last beacon | The old chart |
 | 5. Starwake | 10 | It is still looking for its crew | Starwake | The berth, and the ship |
 
@@ -124,13 +124,13 @@ closed to you.
 
 *(Owner)* A piece of the Starwake that cannot be bought; one fitted at a time; changes how you play. *(Ruling)* A
 row of its own in Loadout, for any ship, the Starwake too. It was to add no power; the owner has since made the second one mend
-your hull (27 December), so that one does. The others touch no number. The difficulty limits fly with none fitted.
+your hull and the third fire beside you (27 December), so those two do. The others touch no number. The difficulty limits fly with none fitted.
 
 | Relic | Its rule | What it is worth |
 |---|---|---|
 | The gate key | Once a run, redraw your route cards | The new cards come from the same odds. The run saves that it redrew, or the seed would deal the same cards again |
 | The wreck drones | Drones at a wreck come to your ship and mend its hull | *(Owner, 27 December, in place of the graft, which moved a sector's twist: "small repair drones can be found on wrecks that come heal you".)* It is stronger, by the owner's word: about 1 more fight won in 100 in a wreck field entered hurt, 4 for a pilot who breaks off to a wreck. Built note "The gate's light and the wreck drones" has its figures |
-| The shipwright's tag | Once a run, change ship on the route screen | Your share of damage goes with you, and the ship must be yours |
+| The two guns | They fly at your side and fire where you aim | *(Owner, 27 December, in place of the shipwright's tag, which let you change ship on the route screen.)* Stronger too, by about a tenth more harm done: the standoff's design, `2026-12-27-standoff-design.md` |
 | The old chart | Each card shows what kinds of sector lie behind it | It shows, it does not change; the seed has already fixed them. All but duels, which hang on who is left in your wing, so it leaves those out |
 | The berth | Begin a run at sector 4 | The first three sectors pay nothing: no credits, no standing, and no part in the run's weight in the war, which today goes by the sector you reach |
 
@@ -397,7 +397,7 @@ Answered: the story *(Owner: "I like the story")*, its theme (beacons, not lamps
 closing line, "We all came here on one ship. The gates are the road it left.", shows once all four are heard, so the chapter
 comes to an end of its own. Nothing hints at a sector, a page, a relic or a later chapter.
 
-**The switch.** `CHAPTERS_OUT` in `src/sim/voyage.js`: how many chapters are out, 1 today. A chapter not out has no recordings
+**The switch.** `CHAPTERS_OUT` in `src/sim/voyage.js`: how many chapters are out. A chapter not out has no recordings
 and is not in the log at all, whatever your rank. PRs 4, 5, 6 and 8 each raise it by one. PR 3 leaves it, and sets
 `voyage.done` as its sector is won: that alone brings chapter 1's page and relic into the log.
 

@@ -6,9 +6,11 @@ import { createRng } from '../../core/rng.js';
 import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { ON_PADS } from '../../gen/baseberths.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
+import { lift, spout } from './cliff.js';
 import { berthsIn } from './parked.js';
 import { L, P, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
 import { SECTION, TAU, upright } from './soup.js';
+import { offPlates } from './traffic.js';
 
 const FACING = 0.62, RAIL = 3.4; // the launch rails lie this far either side of the strip's middle
 
@@ -26,6 +28,7 @@ export function piecesOf(state) {
   const reach = SECTIONS.map(({ id }) => levelOf(walls[id]) > 1 && !walls[id].broken);
   return {
     land: {},
+    cliff: {},
     tower: { hurt: Boolean(tower.hurt), armour: levelOf(tower), mending: Boolean(tower.mending) },
     town: { homes, reach, dark: state.dark ?? 0 },
     yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside'), berths: berths.slice(ON_PADS), dark: state.dark ?? 0 },
@@ -36,7 +39,8 @@ export function piecesOf(state) {
 }
 
 const DRAW = {
-  land(c, _, free) { cliffs(c, createRng(12), free); slot(c); },
+  land(c, _, free) { cliffs(c, createRng(12), (x, z, w) => free(x, z, w) && offPlates(x, z, w)); slot(c); },
+  cliff(c) { lift(c); spout(c); },
   tower(c, { hurt, armour: level, mending }) {
     spire(c);
     if (level > 1) armour(c, level);
