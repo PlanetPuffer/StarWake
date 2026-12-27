@@ -257,8 +257,8 @@ export function createAttacks(w, io) {
     attacks.prey = turns.seen ? sim.player : eye.ai.quarry ?? null;
   }
 
-  /** Seconds till its shells and its small guns have fired what they have begun. */
   const over = (name) => (lit[name] < 0 ? 0 : ATTACKS[name].warn + ATTACKS[name].shots * ATTACKS[name].every - lit[name]);
+  /** Seconds till its shells and its small guns have fired what they have begun. */
   function busy() { return Math.max(over('shells'), over('guns')); }
 
   /** It dives early, hurt, its lids shutting from now: its missiles at once, at whoever is within their reach. */

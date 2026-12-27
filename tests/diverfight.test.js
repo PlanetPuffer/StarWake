@@ -283,6 +283,18 @@ test('hurt too late in its opening to shut sooner, it dives when it would have, 
   }
 });
 
+test('hurt as its lids lift, they lift all the way before they shut', () => {
+  const sim = emptySea(), w = sim.diver, at = beside(sim, 380, Math.PI / 2, 60);
+  until(sim, up, at);
+  w.takes(w.core, 'player');
+  until(sim, () => w.open && w.lids < 0.6, at);
+  flinchBy(sim);
+  let was = w.lids, most = 0;
+  const events = hold(sim, 1, at, () => { most = Math.max(most, w.lids - was); was = w.lids; });
+  assert.equal(told(events, 'flinch').length, 1);
+  assert.ok(most < 0.05, `opened by ${most.toFixed(2)} in one step`);
+});
+
 test('one hit that both turns it on you and hurts it badly: its steam still comes with its whole warning', () => {
   const sim = emptySea(), w = sim.diver, at = beside(sim, 380, Math.PI / 2, 60), when = {};
   until(sim, () => w.open && w.lids >= 1, at);
