@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { aimAt, mouthOf, raiseFoot } from '../gen/walkergait.js';
 import { curveAhead, leadTarget, readTurn } from './ai.js';
 import { GREAT_GUN, greatGun } from './walkergreatgun.js';
+import { GANTRY, gantrysOwn } from './walkergantry.js';
 import { KEEP, keepsOwn } from './walkerkeep.js';
 import { markFor, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
 import { hypot2 } from './hypot.js';
@@ -14,7 +15,7 @@ const DEG = Math.PI / 180;
 /** Its rests go by this share faster for each of its parts broken, up to KNEES_TO_OPEN of them. */
 export const QUICKER = 0.2;
 /** What only one of them does, by walker: its attacks' table and what works them, given createAttacks' `kit`. */
-const OWN = { siege: { table: GREAT_GUN, make: greatGun }, keep: { table: KEEP, make: keepsOwn }, gantry: { table: { guns: GREAT_GUN.guns }, make: () => ({}) } }; // (the gantry's own are to come)
+const OWN = { siege: { table: GREAT_GUN, make: greatGun }, keep: { table: KEEP, make: keepsOwn }, gantry: { table: GANTRY, make: gantrysOwn } };
 /** What a body's own part says where it has nothing of its own: `step(dt, broken)` it, `follow(dt)` whom it is turned to, `mark()` whom its own attacks under way are for, `off(f)` how far round it must turn for `f`, `haste()` how many times its own pace it turns at, `still()` that it may not now, `busy()` that its turrets are not free, `end()` it. */
 const PLAIN = { step() {}, follow() {}, mark: () => null, haste: () => 1, still: () => false, busy: () => false, end() {} };
 const SHARED = {
@@ -29,9 +30,9 @@ const SHARED = {
  *   it from is out of reach of all of it. They fly as every enemy's do, or as fast as brings them there `within` so long;
  *   `beyond` that far, where its turrets hardly reach, `more` pairs together, and begun a little under the gun's lift (UNDER).
  * - `vents`: its core, once it is open: fire `reach` round for `lasts`.
- * - the rest are one's own: walkergreatgun.js, walkerkeep.js.
+ * - the rest are one's own: walkergreatgun.js, walkerkeep.js, walkergantry.js.
  */
-export const ATTACKS = Object.freeze(Object.fromEntries(Object.entries(OWN).map(([id, { table }]) => [id, Object.freeze(Object.fromEntries(Object.entries({ ...table, ...SHARED }).map(([k, v]) => [k, Object.freeze({ ...v })])))])));
+export const ATTACKS = Object.freeze(Object.fromEntries(Object.entries(OWN).map(([id, { table }]) => [id, Object.freeze(Object.fromEntries(Object.entries({ ...table, ...SHARED, ...table }).map(([k, v]) => [k, Object.freeze({ ...v })])))])));
 /** Woken, each has this much of its rest behind it. */
 const READY = 0.6;
 const SWINGS = 2.6;            // its turrets swing this fast (radians a second)
@@ -61,6 +62,7 @@ export function createAttacks(w, io) {
     vent: null,    // its core's fire: { t, met }
     pair: burst.pair, // the turrets that are lit or firing
     prey: null,    // the ship it turns to
+    blind: () => false, // whether it has a side with no gun
     begin, step, end,
     still: () => own.still(),  // it turns no further
     haste: () => own.haste(),

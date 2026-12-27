@@ -3,7 +3,7 @@
 // test file). The figures over many more fights: tools/walkerfight.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GROUNDS, fightWalker, heldAt, shootsFrom } from './walkerkit.js';
+import { GROUNDS, biomesOf, fightWalker, heldAt, shootsFrom } from './walkerkit.js';
 
 const FIGHTS = 32;
 /** The owner's: it must be hard. Of those who never dodge at least this share die, by sector; an average pilot wins at least `wins` and at most `most`, having fallen under `low` in the middle win; a good one wins at least `good`. */
@@ -11,7 +11,7 @@ const LIMITS = { dies: { 5: 0.75, 8: 0.75, 12: 0.67 }, wins: 0.6, most: 0.9, low
 export const middle = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 /** `n` fights of `who` against `walker` in sector `sector` on every ground in turn; `more` as fightWalker's. */
 export const flown = (walker, who, sector, n = FIGHTS, more = {}) => Array.from({ length: n }, (_, i) => {
-  const biome = ['desert', 'ice'][i % 2], turn = i >> 1, seeds = GROUNDS[biome];
+  const biome = biomesOf(walker)[i % 2], turn = i >> 1, seeds = GROUNDS[biome];
   return fightWalker({ who, sector, biome, seed: seeds[turn % seeds.length], turn, walker, ...more });
 });
 const share = (runs, what) => runs.filter((r) => r[what]).length / runs.length;

@@ -1,15 +1,15 @@
 // How a great walker's fight goes (docs/superpowers/specs/2026-12-24-planet-fights-design.md, "How hard"), and whether there is a
 // safe spot round it:
 //
-//   node tests/tools/walkerfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 0] [--biomes desert,ice]
+//   node tests/tools/walkerfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 0] [--biomes desert,ice (the gantry's: desert,rocky)]
 //     [--ships wayfarer,gunship] [--guns pulse,rail] [--seconds 300] [--by] [--hits 1.4] [--wing] [--walker keep] [--plan 2]
 //   node tests/tools/walkerfight.mjs --spots [--sectors 5] [--down] [--walker keep]
 //
 // The first flies scripted pilots at it (tests/walkerkit.js) and prints, a line for each kind of pilot, ship, gun and sector: the
 // share they won, died in, and neither within `--seconds`; the middle win's lowest shield and hull; the middle fight's seconds.
-// `--walker`: which (the siege gun). `--plan`: so many of the Keep's guns shot out first, side by side. `--hits`: its damage's scale tried in place of its own (walkerfight.js walkerHits). `--wing`: with a wing called. `--by`: what a fight cost them by the walker and by crashes. `--spots`: what a ship circling at each of 28 places loses in a
+// `--walker`: which (the siege gun). `--plan`: so many of the Keep's guns shot out first, side by side; 1: the gantry's beam gun, 2: and a turret. `--hits`: its damage's scale tried in place of its own (walkerfight.js walkerHits). `--wing`: with a wing called. `--by`: what a fight cost them by the walker and by crashes. `--spots`: what a ship circling at each of 28 places loses in a
 // minute, in whole shields and hulls, standing or (`--down`) on its knees ('hill': one a gun of yours has no shot from). Long sets go on GitHub: `npm run remote -- walkerfight`.
-import { GROUNDS, fightWalker, heldAt, shootsFrom } from '../walkerkit.js';
+import { GROUNDS, biomesOf, fightWalker, heldAt, shootsFrom } from '../walkerkit.js';
 
 const args = process.argv.slice(2), has = (name) => args.includes(`--${name}`);
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };
@@ -24,7 +24,7 @@ if (has('spots')) {
     for (const [out, up] of [[30, 200], [150, 40], [150, 200], [400, 80], [800, 350], [1200, 80], [1100, 610]]) console.log(`  ${String(out).padStart(3)} out ${String(up).padStart(3)} up  ${[0, 90, 180, 270].map((d) => { const at = { out, up, round: (d * Math.PI) / 180, sector, walker }; return (shootsFrom(at) ? heldAt({ ...at, down }).toFixed(2) : 'hill').padStart(6); }).join('')}   (ahead, left, behind, right)`);
   }
 } else {
-  const biomes = list('biomes', 'desert,ice'), fights = Number(opt('fights', 24)), from = Number(opt('from', 0));
+  const biomes = list('biomes', biomesOf(walker).join()), fights = Number(opt('fights', 24)), from = Number(opt('from', 0));
   console.log('pilot    ship         gun          sector   won  died  open   lowest  seconds');
   for (const who of list('who', 'never,average,good')) for (const ship of list('ships', 'wayfarer')) for (const primary of list('guns', 'pulse')) for (const sector of list('sectors', '5,8,12').map(Number)) {
     const runs = [];

@@ -8,7 +8,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { alongBeat } from '../gen/walkerpath.js';
 import { breakKnee, createGait, fell, lies, mouthOf, onBody, placeGait, stepGait } from '../gen/walkergait.js';
-import { KNEES_TO_OPEN, WALKERS, planWalker } from '../gen/walkerplan.js';
+import { KNEES_TO_OPEN, WALKERS, legsBeside, planWalker } from '../gen/walkerplan.js';
 import { objectivePay } from './bosspay.js';
 import { hullOf, refitHull } from './boss.js';
 import { createAttacks } from './walkerattacks.js';
@@ -112,7 +112,8 @@ export function createWalker(world, beat, side) {
     }
     if (barrel) layBarrel();
     for (const { gun, at } of gunsAt) {
-      onBody(gait, at, _v);
+      const { rail } = plan.guns[gun];
+      onBody(gait, rail ? [at[0] + w.aim[gun].run * rail, at[1], at[2]] : at, _v);
       w.guns[gun].flight.position.set(_v[0], _v[1], _v[2]);
     }
     refitHull(hull);
@@ -185,7 +186,7 @@ export function createWalker(world, beat, side) {
       const blind = !sided && w.attacks.blind();
       if (blind) sided = true;
       world.tell('gun', at, null, { gun: plan.guns[gun].name, blind });
-      for (const leg of facts.beside[gun]) if (w.knees[leg].alive) world.strain(w.knees[leg], each * STORE, by);
+      for (const leg of legsBeside(plan, gun, w.aim[gun].run)) if (w.knees[leg].alive) world.strain(w.knees[leg], each * STORE, by);
       return;
     }
     if (knee >= 0) {
