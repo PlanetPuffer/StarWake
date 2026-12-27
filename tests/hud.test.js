@@ -143,6 +143,7 @@ test('on a surface the phase line is the height over the ground below', () => {
   const terrain = { surfaceAt: () => 40 };
   const sim = { phase: 'surface', terrain, player: { alive: true, flight: { position: { x: 0, y: 163.6, z: 0 } } } };
   assert.equal(phaseLabel(sim), 'ALT 124');
+  assert.equal(phaseLabel({ ...sim, terrain: { ...sim.terrain, cloud: sim.player.flight.position.y - 60 } }), 'ALT 60', 'over the sea of cloud, from its level');
   assert.equal(phaseLabel({ ...sim, player: { alive: false, flight: sim.player.flight } }), '');
 });
 
@@ -169,6 +170,7 @@ test('on a surface the run label names the biome, not the space environment', ()
   const sim = { sector: 2, seed: 77, plan: { environment: 'belt' }, terrain: { plan: { biome: 'lava' } } };
   assert.equal(runLabel(sim), 'SECTOR 2 · LAVA SURFACE');
   assert.equal(runLabel({ ...sim, terrain: null }), 'SECTOR 2 · ASTEROID BELT');
+  assert.ok(!runLabel({ ...sim, sector: null }).includes('SECTOR'), 'a place only looked at is in no sector');
 });
 
 test('on a surface leg the phase line says to climb once the targets are down, and warns near the ceiling while they stand', () => {

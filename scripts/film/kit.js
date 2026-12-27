@@ -44,6 +44,14 @@ export function planet(biome, { n = 9, ...changes } = {}) {
   if (sw.sim.terrain?.plan.biome !== biome) throw new Error(`no ${biome} planet`);
   taken();
 }
+/** Over the gas giant (Tab+Enter), its look alone: nothing of a sector is there. */
+export function gasGiant(changes = {}) {
+  sector(9, changes);
+  for (const [code, down] of [['Tab', true], ['Enter', true], ['Enter', false], ['Tab', false]]) key(code, down);
+  if (sw.sim.terrain?.plan.biome !== 'gas') throw new Error('no gas giant');
+  taken();
+  sw.advance(1 / 60);
+}
 /** Great walker `id` on a planet of `biome`, or where that has no beat for it, on a desert; the rest as planet's. */
 export function walker(biome, { id = 'siege', ...changes } = {}) {
   planet(biome, changes);
