@@ -1,11 +1,12 @@
 // When your base is attacked (the home-planet design's §4 and §5): what you do to a navy that brings it, the sector it comes
 // at, its card beside the route's, and what it breaks when you are not there to fight it, or no longer: its force against
 // what guards the base. Pure, all from forks of its own. The run holds and settles it (run.js atWarp); basefight.js is the
-// fight. Your defending ships are not in it yet.
+// fight.
 import { createRng, hashSeed } from '../core/rng.js';
 import { LANDINGS } from '../gen/baseplan.js';
 import { seedFor } from '../gen/scene.js';
 import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, placeOf, thingAt } from './base.js';
+import { UP_MOST } from './baseships.js';
 import { CAPITALS } from './capitalraid.js';
 
 /** An attack comes from this sector of a run on, for what was done from sector HURT_FROM on. */
@@ -87,16 +88,20 @@ export const seenSooner = (base, wrath, k) => (wrath?.at === k + 1 && levelOf(ba
 const BIG = new Set(['battery', 'flakbattery', 'rocketcarrier', 'beamtower', 'generator']);
 const BY_LEVEL = Object.freeze([0, 1, 1.25, 1.5]), ARMOUR = Object.freeze([0, 0, 2, 3]);
 const WALL = 0.25;       // a section's guard, a level
-const OUTER = 3;         // how many times as likely what stands outside, by the strip or on the wall breaks as what is inside
+const SHIP = 1.5;        // a defending ship's, by its level too: of the best that fly at once alone
+const OUTER = 3;         // how many times as likely what stands outside, by the strip or on the wall breaks as what is inside, and a ship
 
-const standing = (base) => keysOf(base).filter((at) => at !== 'tower' && placeOf(at) !== 'ship' && !thingAt(base, at).broken);
+/** The ships of `base` that would fly against an attack, by their keys: the best of those that are whole, as many as fly at once. */
+const flown = (base) => keysOf(base).filter((at) => placeOf(at) === 'ship' && !thingAt(base, at).broken).sort((a, b) => thingAt(base, b).level - thingAt(base, a).level).slice(0, UP_MOST);
+const standing = (base, ships) => [...keysOf(base).filter((at) => at !== 'tower' && placeOf(at) !== 'ship'), ...ships].filter((at) => !thingAt(base, at).broken);
 
-/** What stands guard at `base`: its whole defences by size and level, its wall, its Beacon and Medical bay, and its tower's armour. */
+/** What stands guard at `base`: its whole defences by size and level, its ships, its wall, its Beacon and Medical bay, and its tower's armour. */
 export function guardOf(base) {
   let guns = 0, rest = ARMOUR[base.tower?.broken ? 0 : base.tower?.level ?? 1] ?? 0;
-  for (const at of standing(base)) {
+  for (const at of standing(base, flown(base))) {
     const { id, level = 1 } = thingAt(base, at);
     if (Object.hasOwn(DEFENCES, id)) guns += (BIG.has(id) ? 2 : 1) * BY_LEVEL[level];
+    else if (placeOf(at) === 'ship') rest += SHIP * BY_LEVEL[level];
     else if (placeOf(at) === 'wall') rest += WALL * level;
     else if (id === 'beacon' || id === 'medical') rest += level;
   }
@@ -107,17 +112,19 @@ export function guardOf(base) {
 export const breaks = (force, guard) => (force > 0 ? (force * force) / (force + 1.5 * guard) : 0);
 
 /** Whether what stands at `at` is inside the wall. */
-const inside = (at) => at[0] === 'i' || at[0] === 'l';
+const inside = (at) => at[0] === 'i' || at[0] === 'l'; // (a ship's key is neither)
 
-/** The keys of `n` things of `base` broken, drawn from `rng`, at most half of what stands: a gun that goes down with its section is one of them, and goes alone where it is the last. */
+/** The keys of `n` things of `base` broken, drawn from `rng`, at most half of what stands, and ships at most half of them: a gun that goes down with its section is one of them, and goes alone where it is the last. */
 export function drawBroken(base, n, rng) {
-  const most = Math.min(Math.floor(n) + (rng.next() < n % 1 ? 1 : 0), Math.ceil(standing(base).length / 2)), keys = [];
-  let now = base;
+  const ships = flown(base), all = standing(base, ships).length, most = Math.min(Math.floor(n) + (rng.next() < n % 1 ? 1 : 0), Math.ceil(all / 2)), keys = [];
+  let now = base, downed = Math.ceil(most / 2); // …how many more of them may be ships
   while (keys.length < most) {
-    const left = standing(now);
+    const left = standing(now, downed > 0 ? ships : []);
+    if (left.length === 0) break;
     let at = rng.pick(left.flatMap((k) => (inside(k) ? [k] : Array(OUTER).fill(k))));
     const gun = placeOf(at) === 'wall' && left.includes(`w${at.slice(4)}`) ? `w${at.slice(4)}` : null;
     if (gun && most - keys.length < 2) at = gun;
+    if (placeOf(at) === 'ship') downed--;
     keys.push(at);
     if (gun && at !== gun) keys.push(gun);
     now = breakAt(now, at);
