@@ -648,8 +648,10 @@ soft, and softer still for a moment in a quick turn; the works take no shade fro
 - **Where it comes in:** each of the pair needs open ground round it and before it, and up to 12 places are looked at for one behind a
   rise. Where none has room, the turn's strafer comes after all.
 - **It hangs there after its burst** (1.2 s, lamps dark, straight on), and keeps to 72 but when it runs for cover or has been left 450 behind
-  (then 95). At 95 throughout, dropping at once, a beacon's wing shot down 5 of 96 with the player never firing; now BYWING.
-- **It is thin** (hull 34, no shield; the design gave it a strafer's 40 and 20): HULLSAYS
+  (then 95). At 95 throughout, dropping at once, a beacon's wing shot down 5 of 96 with the player never firing; now 26 of 96, against 34 of 96 strafers.
+- **It is thin** (hull 34, no shield; the design gave it a strafer's 40 and 20): at 34 a wing already needs six or seven hits at sector 8. The surfaces before and after are still to say whether it stays.
+- **Not yet right:** with somebody on its tail it does not really get a hill between them (measured: 1 to 3% of the time), and it runs only from its
+  quarry, not from whoever is behind it.
 - **Stunned**, it drifts as any stunned ship does, and may meet the ground.
 - **Not dealt:** elite abilities, aces and pilots' ships leave it out, since those are met in space too.
 - **Its dust** (`src/render/grazerwake.js`): off the ground's own colour, spray off water and cinders off lava, thicker the lower it flies.

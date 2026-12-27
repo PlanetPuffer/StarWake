@@ -36,7 +36,7 @@ const TELLS = {
   dart(out, { ship }, sim, since) { out.act = ship.ai ? Number(ship.ai.mode === 'attack') : Number(since < COMES); }, // its wings lie back as it comes at you, and stand out as it breaks off
   strafer(out, { ship }, sim, since) { out.act = ship.ai ? Number(ship.ai.mode === 'run') : Number(since < COMES); }, // its guns run out for its run
   grazer(out, { ship, own }, sim, since, dt) { // its tips lift and its guns run out as it pops up; its fans turn all the while, faster then
-    const up = ship.ai ? Number(ship.ai.mode !== 'graze') : Number(since < COMES);
+    const up = ship.ai ? Number(ship.ai.charge > 0) : Number(since < COMES); // (its lamps, till its burst is fired)
     out.act = up;
     out.spin = own.spun = ((own.spun ?? 0) + (FANS[0] + (FANS[1] - FANS[0]) * up) * dt) % (Math.PI * 2);
   },

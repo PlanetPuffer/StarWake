@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
 import { GRAZER } from '../src/sim/grazer.js';
 import { GRAZERS_FROM, GRAZER_TURNS } from '../src/sim/run.js';
+import { raiderTell } from '../src/render/raidertells.js';
 import { flyPair } from './grazerkit.js';
 import { DT, controls } from './simkit.js';
 import { surfaceSim } from './surfacekit.js';
@@ -75,17 +76,20 @@ test('each of a pair has open ground round it and before it as it comes in, not 
       const p = e.flight.position, way = forwardOf(e.flight.quaternion, new Vector3()).setY(0).normalize();
       for (const [on, beside] of [[0, 0], [0, 18], [0, -18], [24, 0], [48, 0], [72, 0]]) {
         const y = sim.terrain.surfaceAt(p.x + way.x * on - way.z * beside, p.z + way.z * on + way.x * beside);
-        assert.ok(y < p.y - GRAZER.low + 7 + on * 0.3, `${biome} ${seed}: the ground ${on} on and ${beside} beside it stands ${(y - p.y).toFixed(0)} over it`);
+        assert.ok(y < p.y - GRAZER.low - e.radius + 9 + on * 0.3, `${biome} ${seed}: the ground ${on} on and ${beside} beside it stands ${(y - p.y).toFixed(0)} over it`);
       }
     }
   }
 });
 
+/** How far its drawn lamps, tips and guns are out (0 to 1). */
+const drawn = (sim, ship) => { const out = {}; raiderTell(out, { ship, own: {}, mesh: { userData: { raider: 'grazer' } } }, sim, 1, DT, () => 0); return out.act; };
+
 test('its burst fired, it hangs there on its line, lamps dark, for you and your wing to hit', () => {
   const hung = new Map(), times = [];
   flyPair({ biome: 'desert', seed: 3, seconds: 60, each: (sim, pair) => {
     for (const e of pair) {
-      if (e.ai.mode === 'hang') { hung.set(e, (hung.get(e) ?? 0) + DT); assert.equal(e.ai.charge, 0); }
+      if (e.ai.mode === 'hang') { hung.set(e, (hung.get(e) ?? 0) + DT); assert.equal(drawn(sim, e), 0); }
       else if (hung.has(e)) { times.push(hung.get(e)); hung.delete(e); assert.equal(e.ai.mode, 'graze'); }
     }
   } });

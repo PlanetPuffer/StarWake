@@ -4783,12 +4783,12 @@ export function createSim({
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50 + size);
   }
 
-  /** Whether a grazer has room at `p` to come in on the level way `way`: clear of rocks, and the ground round it and on its way falls away or rises no faster than it gets its nose up. */
+  /** Whether a grazer has room at `p` to come in on the level way `way`: clear of rocks, and the ground level round it, and on its way falling away or rising no faster than it gets its nose up. */
   function opensUp(p, way) {
     if (!isClearSpawn(p, 0, ROLE_RADIUS.grazer[1])) return false;
     for (let d = 0; terrain && d <= 200; d += 8) for (let s = -2; s <= 2; s++) {
       const y = terrain.surfaceAt(p.x + way.x * d - way.z * s * 10, p.z + way.z * d + way.x * s * 10);
-      if (Math.abs(y - (p.y - GRAZER.low)) > 6 + d * 0.3 && (d < 40 || y > p.y)) return false;
+      if (Math.abs(y - (p.y - GRAZER.low - ROLE_RADIUS.grazer[1])) > 6 + d * 0.3 && (d < 40 || y > p.y)) return false;
     }
     return true;
   }

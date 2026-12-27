@@ -7,7 +7,7 @@
 // It never flies into a hill: several times a second it lays out the turns it could make, follows the ground along each
 // for LOOK seconds, and takes one it can climb (see chooseWay); every step its nose is held high enough to clear all that
 // lies on that path (see slopeAlong); and the pull-up every flier has is still behind it (ai.js pullUp).
-// Pure: it draws only on its ship's own stream, and imports nothing of ai.js, which hands it a helm.
+// Pure: it draws as any raider does (ai.js drawsOf), and imports nothing of ai.js, which hands it a helm.
 import { Vector3 } from 'three';
 import { ATMOSPHERE, STEER_GAIN, forwardOf, steerTo } from './flight.js';
 import { turnPivot } from './pivots.js';
@@ -38,7 +38,7 @@ const APART = 40;               // and this much off its mate
 const UP = new Vector3(0, 1, 0);
 
 /** A grazer's mind, `side` the side of its quarry it comes in from; `mate` its pair's other, once there is one (see pairUp). */
-export const createGrazer = (rng) => ({ mode: 'graze', timer: rng.range(1.5, 3), charge: 0, side: rng.next() < 0.5 ? -1 : 1, way: null, look: 0, mate: null, hides: false, told: false });
+export const createGrazer = (rng) => ({ mode: 'graze', timer: rng.range(1.5, 3), charge: 0, side: rng.next() < 0.5 ? -1 : 1, way: null, look: rng.range(0, EVERY), mate: null, hides: false, told: false });
 
 /** `a` and `b` are a pair: they come in from either side, one a while after the other. */
 export function pairUp(a, b) {
