@@ -5,7 +5,7 @@
 // it the same wave as it was, led by an elite: run both side by side.
 //   node tests/tools/crescentfight.mjs [--sides none,compact,hegemony] [--sectors 3,6,10] [--hands weak,average,good,full]
 //     [--ships wayfarer] (or `all`: every stock ship in turn, each with this loadout) [--wing 0] [--seeds 24] [--whole] (every wave of the sector, not the last alone) [--alone] (the ship by itself)
-//     [--at hull] (they fire at the ship's own hull and nothing else) [--hull 1] (its hull and its winches' times this) [--taken] (what each pilot took a fight, by what dealt it: `thorns` and `spitters` are the ship's own)
+//     [--at hull] (they fire at the ship's own hull and nothing else) [--hull 1] (its hull and its winches' times this) [--taken] (what each pilot took a fight, by what dealt it: `thorns`, `spitters` and `charge` are the ship's own, `brood` the pack it bears; and how many charges and packs there were, and how many charges hit)
 import { Vector3 } from 'three';
 import { rightOf } from '../../src/sim/flight.js';
 import { hullGap, shipHit } from '../../src/sim/boss.js';
@@ -60,23 +60,24 @@ function fly(side, number, hands, seed, hull) {
       ? { primary: item('rail'), secondarySlots: 2, secondaries: [item('penetrator'), item('flak')], shield: item('bulwark'), moduleSlots: 2, modules: [item('repair'), item('overdrive')] }
       : { primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }),
   });
-  const pilot = clearOf(shooter(who, seed, { hunts: true })), p = sim.player, r = { won: false, out: 0, thrown: 0, saved: 0, taken: {}, came: null, down: null, hullLeft: null };
+  const pilot = clearOf(shooter(who, seed, { hunts: true })), p = sim.player, r = { won: false, out: 0, thrown: 0, saved: 0, runs: 0, hits: 0, packs: 0, taken: {}, came: null, down: null, hullLeft: null };
   const own = new Set(); // its spitters
-  let from = null, scaled = false;
+  let from = null, scaled = false, hit = false;
   for (let i = 0; i < CAP / DT && !sim.cleared && p.alive; i++) {
     if (!WHOLE && from === null) {
       if (sim.phase === 'wave' && sim.waveIndex === sim.waveTotal - 1) from = sim.time;
       else sim.skipWave();
     }
-    const before = p.dmg.hull + p.dmg.shield, roles = TAKEN && new Map(sim.enemies.map((e) => [e.id, e.role]));
+    const before = p.dmg.hull + p.dmg.shield, roles = TAKEN && new Map(sim.enemies.map((e) => [e.id, e.borne ? 'brood' : e.role])), runs = sim.crescent?.charge?.phase === 'run';
     sim.hurtYou.by = -1;
     const standing = sim.crescent?.vital.filter((v) => v.alive).length ?? 0;
     sim.step(DT, pilot(sim));
     const hurt = before - p.dmg.hull - p.dmg.shield;
     if (sim.crescent && !own.size) for (const s of sim.crescent.parts) if (s.role === 'pdturret') own.add(s.id);
     if (TAKEN && hurt > 1e-6) {
-      const by = sim.hurtYou.by < 0 ? (sim.crescent?.hull && !sim.crescent.apart && hullGap(sim.crescent, p.flight.position, 60) < 20 ? 'its hull' : 'a rock, a blast or a ring') : sim.hurtYou.by === sim.crescent?.id ? 'thorns' : own.has(sim.hurtYou.by) ? 'spitters' : roles.get(sim.hurtYou.by) ?? 'gone';
+      const by = sim.hurtYou.by < 0 ? (sim.crescent?.hull && !sim.crescent.apart && hullGap(sim.crescent, p.flight.position, 60) < 20 ? 'its hull' : 'a rock, a blast or a ring') : sim.hurtYou.by === sim.crescent?.id ? (runs ? 'charge' : 'thorns') : own.has(sim.hurtYou.by) ? 'spitters' : roles.get(sim.hurtYou.by) ?? 'gone';
       r.taken[by] = (r.taken[by] ?? 0) + hurt;
+      if (by === 'charge') hit = true;
     }
     const c = sim.crescent;
     if (c && !scaled) {
@@ -86,6 +87,8 @@ function fly(side, number, hands, seed, hull) {
     if (ALONE && c?.alive) for (const e of sim.enemies) if (e.alive && !e.mount && !e.woken && e.role !== 'husk') e.alive = false;
     for (const ev of sim.drainEvents()) {
       if (ev.type === 'crescentIn') r.came = sim.time;
+      if (ev.type === 'crescentSpent') { r.runs++; r.hits += hit; hit = false; }
+      if (ev.type === 'broodStirs') r.packs++;
       if (ev.type === 'raiderOut') r.out++;
       if (ev.type === 'lineThrown') r.thrown++;
       if (ev.type === 'wakeStop' && c?.alive) r.saved++;
@@ -107,5 +110,6 @@ for (const given of list('sides', 'compact')) for (const number of list('sectors
   if (!TAKEN) continue;
   const taken = {};
   for (const r of runs) for (const [by, n] of Object.entries(r.taken)) taken[by] = (taken[by] ?? 0) + n / SEEDS;
-  console.log(`   taken: ${Object.entries(taken).sort((a, b) => b[1] - a[1]).map(([by, n]) => `${by} ${Math.round(n)}`).join(', ')}`);
+  const each = (of) => mean(runs.map((r) => r[of])).toFixed(1);
+  console.log(`   charges ${each('runs')} (${each('hits')} hit), packs ${each('packs')}; taken: ${Object.entries(taken).sort((a, b) => b[1] - a[1]).map(([by, n]) => `${by} ${Math.round(n)}`).join(', ')}`);
 }

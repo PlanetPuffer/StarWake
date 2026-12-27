@@ -79,6 +79,13 @@ const DOWN = (biome, seed) => `
   for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== '${biome}'; i++) key('KeyL');
   if (sw.sim.terrain?.plan.biome !== '${biome}') throw new Error('no ${biome} surface');
   sw.sim.invincible = true; sw.advance(2);`;
+/** Page code: over the gas giant (Tab+Enter), your ship at `at` looking to `to` ([x, over the cloud's level, z]), your guns going if `firing`. */
+const GAS = (at, to, firing = false) => `
+  if (!sw.jumpToSector(${SECTOR}, { twist: null, battle: null, capital: null, sectorSeed: 7 })) throw new Error('no sector');
+  for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Enter'], ['keyup', 'Enter'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+  if (sw.sim.terrain?.plan.biome !== 'gas') throw new Error('no gas giant');
+  sw.sim.invincible = true; sw.input.fire = ${firing}; sw.advance(2);
+  ${FACE(`{ x: ${at[0]}, y: ${at[1]}, z: ${at[2]} }`, `{ x: ${to[0]}, y: ${to[1]}, z: ${to[2]} }`)}`;
 /** Page code: near by the landmark of `seed`'s `biome` surface, `far` off it and `up` over the ground, facing `high` up it. It must be a `kind`, or the biome's first (a build from before there were more). */
 const LANDMARK = (biome, kind, seed, far, up, high) => `${DOWN(biome, seed)} {
   const l = sw.sim.landmark, g = sw.sim.terrain.surfaceAt(l.x, l.z);
@@ -496,6 +503,11 @@ export const SCENES = {
     const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCrescent(new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
     sw.advance(14); s.spawnGroup('gunboat', at(-120, 60, -40), 3, undefined, undefined, { side: 'hegemony' }); s.spawnGroup('strafer', at(-160, -40, 60), 4, undefined, undefined, { side: 'hegemony' });
     ${FACE('at(-420, 60, -60)', 'at(0, 0, 0)')} }`,
+  crescentcharge: `${SPACE('belt', 1)} { // …and in mid-charge, both its beams meeting, from abeam of them (a build without the charge draws it going round)
+    const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCrescent(new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
+    s.invincible = true; sw.advance(8); const ahead = at(-600, 30, -60); if (c.charge) { c.thorns.next = c.pack.next = Infinity; c.charge.next = 0; }
+    for (let i = 0; i < 300 && c.charge && !(c.charge.phase === 'run' && c.charge.t > 0.5); i++) { s.player.flight.position.copy(ahead); sw.advance(0.1); }
+    ${FACE('at(-420, 60, -260)', 'at(0, 0, -200)')} }`,
   spectacle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // a full battle's last twelve big wrecks burning between the capitals, and both broadsides' lanes about to fire, from among them
     { const s = sw.sim, [a, b] = s.capitals, V = a.flight.position.constructor;
       for (let i = 0; i < 12; i++) {
@@ -571,6 +583,10 @@ export const SCENES = {
   tornado: STORM('spouts', '{ x: s.x + 150, y: s.y + 60, z: s.z }', '{ x: s.x, y: s.y + 110, z: s.z }'),
   lava: SURFACE('lava', 60),
   ocean: SURFACE('ocean', 60),
+  gashigh: GAS([0, 420, 300], [-200, 60, -900]), // the gas giant: down on its sea of cloud…
+  gaslow: GAS([200, 95, 500], [-300, 70, -900], true), // …low over the billows, your guns going…
+  gasskim: GAS([0, 25, 0], [-600, 30, -500]), // …half in them…
+  gasinside: GAS([300, -90, 0], [-600, -80, -500]), // …and down inside
   shallows: SURFACE('ocean', 0, FACE('{ x: 375, y: 42, z: -120 }', '{ x: 492, y: 5, z: -181 }').repeat(8)), // low by a village on stilts, once all that lives by the sea is there: the sea's dearest
   // low by a village of each dry land that has them, a fall, a geyser or a dust devil in sight too, once they are found
   rockyfolk: SURFACE('rocky', 0, FACE('{ x: -650, y: 82, z: 1250 }', '{ x: -550, y: 45, z: 1260 }').repeat(12)),

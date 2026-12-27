@@ -9,7 +9,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { BIOMES, createTerrain, planSurface } = await import('../src/gen/terrain.js');
+const { BIOMES, GAS, createTerrain, planSurface } = await import('../src/gen/terrain.js');
 const { WEATHER, LOW_SHARE, STREAK_CAP, createWeather } = await import('../src/render/weather.js');
 const { createView } = await import('../src/render/view.js');
 const { createSim } = await import('../src/sim/world.js');
@@ -17,10 +17,10 @@ const { createSim } = await import('../src/sim/world.js');
 const terrainOf = (biome, seed = 5) => createTerrain(planSurface(seed, biome));
 
 test('every biome has its own mote, with every value in range', () => {
-  assert.deepEqual(Object.keys(WEATHER).sort(), [...BIOMES].sort());
+  assert.deepEqual(Object.keys(WEATHER).sort(), [...BIOMES, GAS].sort());
   assert.deepEqual(Object.fromEntries(BIOMES.map((b) => [b, WEATHER[b].mote])),
     { rocky: 'dust', ice: 'snow', desert: 'sand', lava: 'embers', ocean: 'spray', city: 'drizzle', alien: 'spores' });
-  for (const b of BIOMES) {
+  for (const b of [...BIOMES, GAS]) {
     const w = WEATHER[b];
     assert.ok(Number.isInteger(w.count) && w.count >= 200 && w.count <= 2000, `${b} count ${w.count}`);
     assert.ok(w.box >= 80 && w.box <= 300, `${b} box ${w.box}`);
@@ -188,8 +188,8 @@ function stubGfx() {
 const glsl = (v) => (typeof v === 'number' ? 'float' : v.isColor ? 'vec3' : `vec${v.toArray().length}`);
 
 test("a surface's view compiles the weather with the rest, every uniform declared as its value's type", () => {
-  for (const biome of BIOMES) {
-    const gfx = stubGfx(), view = createView(createSim({ seed: 3, surface: { biome } }), gfx);
+  for (const biome of [...BIOMES, GAS]) {
+    const gfx = stubGfx(), view = createView(createSim({ seed: 3, surface: { biome }, bare: biome === GAS ? {} : null }), gfx);
     const weather = gfx.compiled.filter((m) => m.name === 'weather');
     assert.equal(weather.length, 1, `${biome}: the weather is not in the scene when the view compiles`);
     const [m] = weather;

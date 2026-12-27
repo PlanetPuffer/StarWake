@@ -94,7 +94,7 @@ test('the ceiling is 900 above the mean ground, and a plan names a sky and groun
 });
 
 test('a planet type the surface does not know is refused', () => {
-  assert.throws(() => planSurface(1, 'gas'), /unknown biome/);
+  assert.throws(() => planSurface(1, 'cheese'), /unknown biome/);
 });
 
 test('a pad is flat across its radius, blends over its rim, and leaves the ground past the rim untouched', () => {
