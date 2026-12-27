@@ -661,6 +661,8 @@ export function messageFor(ev, sim) {
     case 'decoysOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW DECOYS') } : null;
     case 'flaresOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW FLARES') } : null;
     case 'crewMend': return { news: news('good', 'THE WRECK\'S DRONES ARE MENDING YOUR HULL') };
+    case 'pulledBack': return { news: news('bad', 'SHOT DOWN · OUR CAPITAL PULLED YOU INTO ITS BAY') };
+    case 'sheltered': return { news: news('good', 'NEAR OUR CAPITAL · YOUR SHIELD COMES BACK FASTER') };
     case 'dronesMended': return ev.first ? { news: news('good', `OUR DRONES MENDED A ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
     case 'rivalHeals': return { news: news('plain', 'THEIR CREWS MEND DAMAGED PARTS') };
     case 'salvaged': return ev.first ? { news: news('money', `OUR TUG BROUGHT IN A WRECK · +${ev.credits} CREDITS`) } : { kit: pickupNote({ kind: 'credits', credits: ev.credits }) }; // then as a chip is

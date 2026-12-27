@@ -17,6 +17,7 @@ import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
 import { openPlates, wholeWings } from '../gen/shipkit/starwake.js';
 import { raidersAhead } from './raidersahead.js';
+import { grazerLamps, grazerWake } from './grazerwake.js';
 import { landerLook } from './landerlook.js';
 import { createLanderShields } from './landershield.js';
 import { createStalkerLook } from './stalkerlook.js';
@@ -182,6 +183,7 @@ const LOOKS = {
     const { charge } = ship.ai;
     mesh.userData.setGlow(charge * (0.6 + 0.4 * Math.sin(t * (8 + charge * 20))));
   },
+  grazer: (ship, mesh) => (ship.ai.charge > 0 ? mesh.userData.setGlow(1) : mesh.userData.setGlow(0, 0.25)), // its lamps, low till it pops up (their flare: grazerwake.js)
   jelly(ship, mesh, t) {
     const tell = Math.max(0, 1 - ship.ai.timer / JELLY_TELL); // its bell swells and lights before it bursts
     mesh.userData.setSwell(JELLY_SWELL * tell);
@@ -989,6 +991,10 @@ export function* buildActors(sim, root, shade = null) {
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
         if (ship.lander) landerLook.update(entry, dt, sim.terrain?.surfaceAt ?? null, effects);
+        if (ship.role === 'grazer') {
+          grazerWake(entry, dt, sim.terrain, effects);
+          grazerLamps(entry, dt, effects);
+        }
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
         if (ship.ai?.walker) stalkers.update(entry, dt, time, sim.terrain?.surfaceAt ?? null);
         mesh.userData.setLit?.(!ship.hidden); // a command drone's lantern

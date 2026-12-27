@@ -39,7 +39,7 @@ import { GIVEN_SHIP, SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSid
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
-import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
+import { buyOwn, fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
 import { giveShip, voyageAfter, voyageFor } from './sim/voyage.js';
@@ -497,6 +497,7 @@ function route(ev, cleared, arrivals) {
     case 'consumableRefused': case 'abilityRefused': case 'bayRefused': audio.refused(); break;
     case 'allyLaunched': case 'allyDocked': audio.order(heard(ev.pos)); break; // out of its bay, or in
     case 'wreckGunWakes': audio.tell(ev.delay, heard(ev.pos)); break; // one of the dead ship's guns turns to someone
+    case 'grazerRise': audio.tell(ev.delay, heard(ev.pos)); break; // a grazer pops up, its lamps lit
     case 'strikeMark': audio.tell(ev.delay, { level: 0.6 }); break; // your own mortars' mark
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
@@ -679,6 +680,8 @@ function route(ev, cleared, arrivals) {
       break;
     case 'pickup': audio.pickup(ev.kind); break;
     case 'dronesMended': if (ev.first) audio.mend(); break;
+    case 'sheltered': audio.mend(); break;
+    case 'pulledBack': audio.phaseblink(); break; // the jump into the bay (see capitalown.js)
     case 'salvaged': audio.pickup('credits'); break;
     case 'supply': audio.pickup('consumable'); break;
     case 'lock': audio.lockTone(); break;
@@ -2018,6 +2021,15 @@ const dock = createDock(document.getElementById('dock'), {
     if (!r.ok) return;
     progress = r.progress;
     soundPurchase(audio, { kind: 'part', id: part }, progress);
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
+  onBuyOwn(id) { // an upgrade only your side's capital has, for good: between runs only, as the Shop
+    if (liveRun()) return;
+    const r = buyOwn(progress, id);
+    if (!r.ok) return;
+    progress = r.progress;
+    soundPurchase(audio, { kind: 'own', id }, progress);
     saveProgress();
     dock.refresh(progress, loadouts);
   },

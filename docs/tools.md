@@ -242,6 +242,13 @@ whole. Each tool's own header says more.
   [--walker siege|keep|gantry] [--plan 2] [--launchers seeker,swarm] [--set sweep.damage=130] | --spots [--down]`: a planet's great walker fought by scripted pilots: won, died, the lowest a middle won fight got to and how long; `--spots`: what
   a ship held circling at each of 28 places round it loses in a minute, standing or (`--down`) on its knees, for "no safe spot"; `--hits`: its damage scale, to try another; `--wing`: with a wing called; `--plan`: so many of the Keep's guns, or the gantry's beam gun (1) and a turret (2), shot out first; `--launchers`: the secondaries flown (one seeker); `--set`: numbers of its own attacks tried without touching the source. For any change to
   `src/sim/walker*.js`.
+- `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--rows] [--read <file>] [--against <file>] [--by]`:
+  whole ordinary planet surfaces flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
+  and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
+  one) and keep each median within 10%; many seeds by `npm run remote`.
+- `node tests/tools/grazerflight.mjs [--biomes rocky,ice,...] [--planets 35] [--from 1] [--seconds 60]`: pairs of grazers flown over many planets,
+  with somebody passing over and with somebody on their tail: how many flew into the ground (it fails on one), the least room under them, how
+  low they keep, how often they pop up and fire. For any change to `src/sim/grazer.js`, the pull-up or a planet's ground.
 - `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed] [--flit] [--leave <role>]`: what a
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
@@ -267,6 +274,8 @@ whole. Each tool's own header says more.
   it lasts and how many gun-seconds of the ring it meets, low and high, for two ships; for a change to the yard's hulls, shutters or what sees you.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base
   stand out from what is round them at each hour, beside noon, fliers and vehicles, for a change to the hours' light or to how an enemy is lit (see that file).
+- `npm run film -- capital-own <out folder>`: the upgrades only the Compact's capital has, 47 s: bought in the tab, your shield far from the ship and near it (Shelter),
+  shot down in a battle and in its bay (Pull-back), out again. `npm run shot -- capital-own` is the tab alone.
 - `npm run film -- standoff <out folder>`: the story's third chapter, 59 s: the two warships as you arrive, a strike beaten, their guns heating,
   one held just short of firing, both standing down and turning away; then the peace lost.
 - `npm run film -- basefight <out folder>` (was `basefilm`): the attack on your base on the ground, a film of 56 s with
