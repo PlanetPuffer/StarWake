@@ -18,7 +18,7 @@ export const WORLDS = {
   ocean: ['#3f8fce', '#2a659c', 'sea', '#8fd0f2'], city: ['#66749a', '#444f70', 'lights', '#ffe2a0'], alien: ['#1f8a7c', '#125a55', 'spots', '#8ff0dd'], gas: ['#b98a5e', '#7a543f', 'belts', '#f2e2c6'],
 };
 const WORLD_NAMES = { rocky: 'Rocky world', ice: 'Ice world', desert: 'Desert world', lava: 'Lava world', ocean: 'Ocean world', city: 'City world', alien: 'Alien world', gas: 'Gas giant' };
-const LIVING = new Set(['leviathan', 'ovarch', 'hiveark']); // the Bloom's own, whoever holds the sector
+const LIVING = new Set(['devilfish', 'ovarch', 'hiveark']); // the Bloom's own, whoever holds the sector
 /** A name as the HUD has it (`STORM FORT`), as the map writes it: `Storm Fort`. */
 const plain = (name) => name.toLowerCase().replace(/(^| )[a-z]/g, (c) => c.toUpperCase());
 

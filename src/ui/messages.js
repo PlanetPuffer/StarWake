@@ -35,7 +35,7 @@ import { THINGS } from './basemodel.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
 
-export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', leviathan: 'LEVIATHAN', stormfort: 'STORM FORT', organ: 'ORGAN', droneswarm: 'SWARM', ghost: 'GHOST', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
+export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', devilfish: 'DEVILFISH', stormfort: 'STORM FORT', organ: 'ORGAN', droneswarm: 'SWARM', ghost: 'GHOST', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
 export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION', hiveark: 'HIVE-ARK' };
 /** The counts a capital raid's cards say in words. */
@@ -44,7 +44,7 @@ export const COUNT_WORDS = Object.freeze({ 2: 'two', 3: 'three', 4: 'four', 5: '
 export const BOSS_PHASE_NOTES = {
   carrier: { 1: 'TAKE ITS GUNS', 2: 'ITS BAYS ARE OPEN', 3: 'ITS BRIDGE IS BARE' },
   dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
-  leviathan: { 2: 'ENRAGED', 3: 'COILING' },
+  devilfish: { 1: 'GUNS, HORNS AND TAIL', 2: 'IT COMES FROM BELOW', 3: 'ITS HORNS BURN' },
   organ: { 1: 'HORNS', 2: 'SATELLITES OUT', 3: 'KEEL OPEN' },
   stormfort: { 2: 'WALLS UP', 3: 'RING SPINNING UP' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
@@ -158,6 +158,22 @@ const STORM_FIRST = Object.freeze({
 });
 /** …and what of its is on a wingman. */
 const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
+
+/** What a Devilfish does, told the first time it does it to you… */
+const RAY_FIRST = Object.freeze({
+  ripple: 'ITS GUNS GO ONE BY ONE · FLY WHERE ONE STAYED DARK',
+  drill: "IT'S ROLLING IN · STAY WITH THE CLEAR MIDDLE",
+  horns: 'HORNS OPENING · CLIMB OR DIVE',
+  lance: "ITS TAIL'S ON YOU · BREAK WHEN THE LINE STOPS",
+  whip: 'TAIL LASHING · CLIMB OR DIVE',
+  cross: 'WINGS FORWARD · SLIP THROUGH THE HOLES',
+  breach: 'COMING UP AT YOU · CROSS THE BAR OF LIGHT',
+  noose: "IT'S DRAWING FIRE ROUND YOU · CLIMB OR DIVE",
+  shears: 'TWO BEAMS CLOSING · CLIMB OR DIVE',
+  shut: 'ITS JOINTS ARE OPEN · HIT IT NOW',
+});
+/** …and what of its is on a wingman. */
+const RAY_ON = Object.freeze({ ripple: 'GUNS', drill: 'GUNS', horns: 'HORNS', lance: 'BEAM', whip: 'TAIL', cross: 'GUNS', breach: 'BREACH', noose: 'FIRE' });
 
 /** A Ghost takes your tail: the first time in a fight, and after. */
 const ON_YOUR_SIX = 'ON YOUR SIX', SHAKE_IT = `${ON_YOUR_SIX} · TURN HARD, SLOW DOWN OR BOOST`;
@@ -706,6 +722,11 @@ export function messageFor(ev, sim) {
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
+    case 'ray': // a Devilfish's: its great move, and its hold on you, are all that is said in the centre
+      if (ev.mate) return RAY_ON[ev.what] ? onMate(ev, sim, RAY_ON[ev.what]) : null;
+      if (ev.what === 'wrap') return { centre: windUp(sim, ev.id, 'CLOSING ON YOU', { over: BOSS_NAMES.devilfish, under: 'Out over its back' }) };
+      if (ev.what === 'held') return { centre: danger('HELD', { over: BOSS_NAMES.devilfish, under: 'Boost, or shoot a horn', still: () => sim.boss?.ai.caught?.who === sim.player }) };
+      return ev.first && RAY_FIRST[ev.what] ? { news: news(ev.what === 'shut' ? 'good' : 'plain', RAY_FIRST[ev.what]) } : null;
     case 'organ':
       if (ev.what === 'leave') return { news: news('plain', 'SATELLITES OUT · SOUND FROM THE SIDES') };
       if (ev.what === 'keel') return { news: news('plain', "ITS UNDERSIDE'S OPEN · GUARDS · SHOOT IN THERE FOR MORE") };
@@ -733,8 +754,6 @@ export function messageFor(ev, sim) {
     case 'bladeSpin': // an Ironmaw's launcher: said once a fight, and whenever its burst is a wingman's
       if (ev.first) return { news: news('plain', 'BLADE LAUNCHERS ON BOTH SIDES · THEY HAVE TO RELOAD') };
       return ev.mate ? onMate(ev, sim, 'BLADES') : null;
-    case 'leviathanCharge': if (ev.mate) return onMate(ev, sim, 'LEVIATHAN');
-      return { centre: windUp(sim, ev.id, 'LEVIATHAN CHARGING') };
     case 'bossShatter': return { turn: turn(NOW, 'bad', 'DESTROY ITS SHIPS', `${BOSS_NAMES[ev.role]} APART`) };
     case 'lockingUp': return { turn: turn(NOW, 'bad', 'THEY ARE LOCKING UP') };
     case 'bossFuse': return { news: news('bad', `${BOSS_NAMES[ev.role]} LOCKED TOGETHER`) };
