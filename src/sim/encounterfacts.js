@@ -363,6 +363,8 @@ const ENTRIES = {
   lampgun: { name: 'Lamp gun', description: "One of the Vigil's six. It burns down missiles, one every three seconds; with all six broken the ship breaks up." },
   breech: { name: 'Breech', description: "The Bombard's: it opens and glows for six seconds before each shot. Hurt it then and the shot is spoiled; break it and the gun is silent." },
   recoilram: { name: 'Recoil ram', description: "One of the two that run the Bombard's great gun out again. Each broken makes its shots five seconds slower." },
+  linewinch: { name: 'Winch', description: "One of the Crescent's four. It throws a line to a wreck and hauls it in; broken, its line drops and the wreck drifts free. Each is a quarter of the ship: with all four off it breaks up." },
+  sterngate: { name: 'Stern gate', description: "Where the Crescent lets out what it has woken. It can be hit only while it stands open; broken, it never shuts again, and a wreck inside can be shot from astern." },
   emitter: { name: 'Shield emitter', description: "One of the pair on each of its rings. While one stands, the turrets, bays and fire control of that ring's section of the hull take no damage." },
   vent: { name: 'Vent', description: "A weak point set into a boss's hull. Destroying it tears into the hull." },
   broadside: { name: 'Great gun', description: "One of the row on a dreadnought's side. It fires three heavy shells in its turn, at where you were heading as its barrels stopped. The last shell of the whole row is flak, which bursts beside what it passes. Destroying it leaves a gap in the row." },

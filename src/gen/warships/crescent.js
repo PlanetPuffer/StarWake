@@ -3,8 +3,8 @@
 // the hull's lids and scales lift one after another over red light as a wreck goes aft; and a gate of four petals between
 // the engines opens on a raider awake. It is a warship's design, as gen/warships' are (render/warship.js draws it).
 // Drawn in the ship kit's units, UNIT of the world's to one; forward -z, up +y.
-import { AHEAD, LOOK, block, brick, burns, faces, hash, horn, house, lames, lerp, solid, spitter, tile, winch } from './kin.js';
-import { face, torn } from '../../../src/gen/warships/fittings.js';
+import { AHEAD, LOOK, block, brick, burns, faces, hash, horn, house, lames, lerp, solid, spitter, tile, winch } from './crescentkit.js';
+import { face, torn } from './fittings.js';
 
 export const UNIT = 21;
 const R = 7.2, ZC = -4.6, DEG = Math.PI / 180, SIDES = [1, -1];

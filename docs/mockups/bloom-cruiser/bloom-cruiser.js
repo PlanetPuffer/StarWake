@@ -1,6 +1,6 @@
 // The Bloom's cruiser, the Crescent, for the owner (README.md): `npm run round -- <this file> <out> [--film | --stills]`.
 import { OVARCH } from '../../../src/gen/warships/ovarch.js';
-import { CRESCENT, DRIFT, HELD, MOUTHS, UNIT, passing } from './crescent.js';
+import { CRESCENT, DRIFT, HELD, MOUTHS, UNIT, passing } from '../../../src/gen/warships/crescent.js';
 import { RIDERS, rides } from './haul.js';
 
 const LIT = { 'heat winch-1': 1, 'heat winch-2': 1, 'heat winch-3': 1, 'heat winch-4': 1, 'heat spit-1': 1, 'heat spit-2': 1 };

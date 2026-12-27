@@ -1,0 +1,426 @@
+// The Crescent, the Bloom's cruiser (docs/superpowers/specs/2026-12-24-cruisers-design.md; what it is and the rules of
+// its fight, docs/mockups/bloom-cruiser/README.md; its plan gen/crescentplan.js). It goes slowly round the middle of the
+// sector, side on, throws a line from each of four winches to what has died near it, hauls the wrecks to its bow, and
+// takes them one at a time right through itself: out of the gate at its stern comes a raider awake. Three things stop it,
+// in any order and any mix: its winches (a quarter of the ship each), its hull (any shot on it counts), and what it
+// hauls (a wreck shot on its line, or a raider met in the gate). Pure of drawing: the world hands in what it needs.
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
+import { DYING } from '../gen/cruiserplan.js';
+import { CLEAR_Z, HELD, MOUTHS, UNIT, passing } from '../gen/warships/crescent.js';
+import { planShip } from '../gen/shipplan.js';
+import { createRng } from '../core/rng.js';
+import { CAPITAL_KEEP, bodiesNear, bodyClearance, holdClear } from './bodyclear.js';
+import { hullOf, hullPoint } from './boss.js';
+import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED } from './capital.js';
+import { CRUISER_BLAST, CRUISER_PACE, CRUISER_TURN } from './cruiser.js';
+import { createDamageable, loseHull } from './damage.js';
+import { arriving } from './hyperspace.js';
+
+/** It comes in this far from the sector's middle and goes round it at this distance. */
+export const COMES_IN = 1200, RING = 700;
+/** It throws a line to a wreck within `reach` of it, a line every `gap` s, which takes `out` s to get there; the wreck is at its place in the curve `haul` s after, and at the cradle `into` s after that, once its turn comes. */
+export const LINE = Object.freeze({ reach: 700, gap: 1.2, out: 1.2, haul: 9, into: 3 });
+/** The cradle takes `shut` s to close on one, which is then `aft` s in the passage and `gate` s going out past the gate's petals. */
+export const PASSAGE = Object.freeze({ shut: 1, aft: 3, gate: 2.9 });
+/** At most this many of its raiders alive at once, and this many in all; and it comes with these wrecks already on its lines. */
+export const AT_ONCE = 2, IN_ALL = 6, BRINGS = Object.freeze(['gunboat', 'strafer']);
+/** Fire does this many times its damage to a raider still in the gate: it has half its hull till it is clear. */
+export const IN_THE_GATE = 2;
+/** A wreck nothing hauls is gone after this long (seconds), burnt out over the last `WRECK_FADE` of it; at most `WRECKS` are kept. */
+export const WRECK_LIFE = 40, WRECK_FADE = 4;
+const WRECKS = 10;
+const COOLS = 1.5;             // …and none is thrown to till it has drifted this long
+const DRAG = 0.5;              // a loose wreck loses this share of its way a second
+const AWAY = 26;               // a raider goes out of the gate at this speed more than its passage's
+const EASE = 0.2, SETTLE = 0.5; // as the other cruisers make for their places
+const NOSE_OUT = 7.6;          // a raider is in the world from here on along the ship (the drawing's units): its nose is through the gate
+const DONE = CLEAR_Z + 3;      // …and here its gate has shut behind it
+const IS_OPEN = 0.5;           // the gate can be hit this far open
+const TILTS = [0, 0.35, -0.35, 0.7, -0.7, 1.2, -1.2, Math.PI / 2];
+
+/** Where each winch's wreck waits its turn, inside the curve (the ship's own frame). */
+const SLOTS = [[0, 5.2, -6.6], [0.2, 2.6, -8.6], [-0.2, -2.4, -8.4], [0, -4.6, -5.8]].map((p) => p.map((v) => v * UNIT));
+const MOUTH_AT = MOUTHS.map((p) => p.map((v) => v * UNIT));
+const CRADLE = HELD.map((v) => v * UNIT), Z = HELD[2];
+/** Where a wreck is along the ship, `t` seconds after the cradle began to shut on it (the drawing's units). */
+export const alongAt = (t) => {
+  if (t <= PASSAGE.shut) return Z;
+  const s = t - PASSAGE.shut;
+  return s <= PASSAGE.aft ? Z + ((NOSE_OUT - Z) * s) / PASSAGE.aft : NOSE_OUT + ((DONE - NOSE_OUT) * (s - PASSAGE.aft)) / PASSAGE.gate;
+};
+
+const ORIGIN = new Vector3(), UP = new Vector3(0, 1, 0);
+const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _was = new Vector3(), _want = new Vector3();
+const _q = new Quaternion(), _wasTurn = new Quaternion();
+const _m = new Matrix4();
+const _near = [];
+const smooth = (t) => t * t * (3 - 2 * t);
+
+/** How it lies at `at` as it goes round `normal`: its nose along its way, its side to the middle. */
+function lieAt(at, normal, out) {
+  _a.crossVectors(normal, at).normalize();
+  return out.setFromRotationMatrix(_m.lookAt(ORIGIN, _a, normal));
+}
+
+/**
+ * The Crescent of a sector, kept in `world.sim.crescent`. `world`: `{ sim, seed, emit, newId(), addPart(host, plan, mount,
+ * place), withdraw(part), destroy(ship, by), grind(c), blast(pos, harm), bodies, claim(wreck), drop(husk),
+ * hatch(wreck, pos, quaternion, velocity) }`: `claim` has the Bloom's growth take hold of `wreck` and gives the husk
+ * that stands for it, `drop` puts such a husk away, and `hatch` brings the raider a wreck wakes as into the fight.
+ */
+export function createCrescents(world) {
+  const { sim, emit, bodies } = world;
+  const rng = createRng(world.seed).fork('crescent');
+  const shut = hullOf(CRESCENT_PLAN), open = hullOf({ solids: CRESCENT_PLAN.open }), petals = hullOf({ solids: CRESCENT_PLAN.petals });
+
+  /** The way round the middle that starts at `from` and keeps farthest off every body: its normal. */
+  function wayRound(from) {
+    let best = null, room = -Infinity;
+    const out = from.clone().normalize(), flat = new Vector3().crossVectors(UP, out);
+    if (flat.lengthSq() < 1e-4) flat.set(1, 0, 0);
+    flat.normalize();
+    const up = new Vector3().crossVectors(out, flat);
+    for (const tilt of TILTS) {
+      const normal = up.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(flat, Math.sin(tilt)).normalize();
+      let least = CAPITAL_KEEP * 3;
+      for (let i = 0; i < 16; i++) {
+        _b.copy(out).applyAxisAngle(normal, (i / 16) * 2 * Math.PI).multiplyScalar(RING);
+        least = Math.min(least, bodyClearance(shut, _b, lieAt(_b, normal, _q), bodies, CAPITAL_KEEP * 3));
+      }
+      if (least > room + 1e-6) [best, room] = [normal, least];
+    }
+    return best;
+  }
+
+  /** A wreck of what `as` says, with the hull, paint and look it had, adrift at `pos`. */
+  function wreck({ of = null, as, plan, palette, look, radius }, pos, quaternion, vel) {
+    const c = sim.crescent, w = {
+      id: world.newId(), of, as, plan, palette, look, radius, pos: pos.clone(), quaternion: quaternion.clone(), vel: vel.clone(),
+      axis: new Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).normalize(), spin: rng.range(0.25, 0.6),
+      age: 0, left: WRECK_LIFE, husk: null, loose: false, wave: c.wave,
+    };
+    c.wrecks.push(w);
+    if (c.wrecks.length > WRECKS) {
+      const old = c.wrecks.findIndex((o) => !o.husk);
+      if (old >= 0) c.wrecks.splice(old, 1);
+    }
+    return w;
+  }
+
+  /** It jumps in `COMES_IN` out along `from` (a direction from the middle), of wave `wave` (null: of none), with `brings` wrecks (what `wreck` takes) on its lines. Null with one here. */
+  function stand(from, { wave = null, brings = [], palette }) {
+    if (sim.crescent) return null;
+    const plan = CRESCENT_PLAN, c = {
+      id: world.newId(), design: plan.design, side: plan.side, plan, hull: shut, radius: shut.reach, palette,
+      alive: true, capital: true, cruiser: true, battle: false, fenced: false, wave, // `capital`, `cruiser`: a host of parts drawn as one mesh
+      arrival: CAPITAL_ARRIVAL, grind: 0, doors: [],
+      crippled: false, core: null, shields: new Set(), silent: new Set(), fallen: new Set(), engaged: null, // as a capital's
+      flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() }, normal: null,
+      dmg: createDamageable({ hull: plan.hull * sim.difficulty.hull }), harm: new Map(), // its hull, and who has lately hurt it (bossquarry.js)
+      parts: [], vital: [], gate: null, // its winches are `vital`; its gate's part
+      wrecks: [], lines: [], again: LINE.gap, // what drifts or hangs; its four lines; seconds to its next throw
+      cradle: 0, load: null, gateOpen: false, out: 0, raiders: [], // how far its cradle stands open; the wreck inside (`{ wreck, t, z, raider }`); whether its gate can be hit; those it has woken, and those alive
+      dying: null, apart: false,
+      struck: null,
+    };
+    c.flight.position.copy(from).setLength(COMES_IN);
+    c.normal = wayRound(c.flight.position);
+    lieAt(c.flight.position, c.normal, c.flight.quaternion);
+    sim.crescent = c;
+    const looks = {};
+    for (const p of plan.parts) {
+      const role = PART_ROLES[p.kind], look = (looks[role] ??= rng.int(0, 0xffffffff));
+      const part = world.addPart(c, planShip(createRng(look), role), { kind: role, pos: p.pos, normal: p.normal });
+      part.arrival = c.arrival;
+      part.idle = p.kind !== 'spit';
+      part.mending = false;
+      part.wave = wave;
+      part.dmg.hull = part.dmg.hullMax = p.hull * sim.difficulty.hull;
+      part.of = p.name;
+      if (p.vital) c.vital.push(part);
+      if (p.kind !== 'gate') continue;
+      c.gate = part;
+      part.hull = petals; // a shot goes between them, at what is flying out
+    }
+    c.lines = c.vital.map((winch, i) => ({ winch, mouth: new Vector3(...MOUTH_AT[i]), slot: new Vector3(...SLOTS[i]), wreck: null, state: 'idle', t: 0, from: new Vector3() }));
+    brings.slice(0, c.lines.length).forEach((spec, i) => {
+      const line = c.lines[[1, 2, 0, 3][i]], w = wreck(spec, hullPoint(c, line.slot, _c), c.flight.quaternion, ORIGIN);
+      hold(c, line, w);
+      line.state = 'wait';
+      w.husk.arrival = c.arrival;
+    });
+    emit({ type: 'crescentIn', id: c.id, pos: c.flight.position.clone(), brings: brings.length });
+    return c;
+  }
+
+  /** Line `line` has wreck `w`: the Bloom's growth is on it from now. */
+  function hold(c, line, w) {
+    line.wreck = w;
+    line.state = 'haul';
+    line.t = 0;
+    line.from.copy(w.pos);
+    w.husk = world.claim(w);
+    emit({ type: 'lineHeld', id: c.id, wreck: w.id, of: w.of, pos: w.pos.clone() });
+  }
+
+  /** Line `line` drops what it holds: the wreck drifts free, and no line takes it again. */
+  function letGo(c, line) {
+    const w = line.wreck;
+    line.wreck = null;
+    line.state = 'idle';
+    if (!w) return;
+    if (w.husk) {
+      world.drop(w.husk);
+      w.husk = null;
+      w.loose = true;
+      w.left = WRECK_LIFE / 2;
+      w.vel.copy(c.flight.velocity).addScaledVector(_b.copy(w.pos).sub(c.flight.position).normalize(), 6);
+      emit({ type: 'lineLost', id: c.id, wreck: w.id, pos: w.pos.clone() });
+    }
+  }
+
+  const gone = (c, w) => { const i = c.wrecks.indexOf(w); if (i >= 0) c.wrecks.splice(i, 1); };
+
+  /** It a step on round the middle: always moving, its nose along its way. */
+  function fly(c, dt) {
+    const f = c.flight, pace = CRUISER_PACE * CAPITAL_SPEED;
+    _was.copy(f.position);
+    _wasTurn.copy(f.quaternion);
+    const near = bodiesNear(c.hull, f.position, bodies, CAPITAL_KEEP * 2, _near);
+    const before = near.length ? bodyClearance(c.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
+    const r = f.position.length(), inward = Math.max(-0.9 * pace, Math.min(0.9 * pace, (RING - r) * EASE));
+    _want.crossVectors(c.normal, f.position).normalize().multiplyScalar(Math.sqrt(pace * pace - inward * inward)).addScaledVector(f.position, inward / r);
+    f.velocity.lerp(_want, Math.min(1, SETTLE * dt));
+    f.position.addScaledVector(f.velocity, dt);
+    f.quaternion.rotateTowards(lieAt(f.position, c.normal, _q), CRUISER_TURN * dt);
+    holdClear(c, _was, _wasTurn, before, near);
+    if ((c.grind -= dt) > 1e-9) return;
+    c.grind = CAPITAL_GRIND;
+    world.grind(c);
+  }
+
+  /** What drifts goes on drifting, and burns out. */
+  function drift(c, dt) {
+    for (let i = c.wrecks.length - 1; i >= 0; i--) {
+      const w = c.wrecks[i];
+      w.age += dt;
+      w.quaternion.premultiply(_q.setFromAxisAngle(w.axis, w.spin * (w.husk ? 0.4 : 1) * dt));
+      if (w.husk || c.load?.wreck === w) continue;
+      w.vel.multiplyScalar(1 - Math.min(1, DRAG * dt));
+      w.pos.addScaledVector(w.vel, dt);
+      if ((w.left -= dt) <= 0 && !c.lines.some((l) => l.wreck === w)) c.wrecks.splice(i, 1);
+    }
+  }
+
+  /** The wreck nearest it that a line may go to: near enough, burnt a moment, and on no line yet. */
+  function nextWreck(c) {
+    let best = null, bestD = LINE.reach ** 2;
+    for (const w of c.wrecks) {
+      if (w.husk || w.loose || w.age < COOLS || w.left < LINE.out + 1 || c.lines.some((l) => l.wreck === w)) continue;
+      const d = w.pos.distanceToSquared(c.flight.position);
+      if (d < bestD) [best, bestD] = [w, d];
+    }
+    return best;
+  }
+
+  /** The lines a step on: thrown, hauling, waiting, and one at a time into the cradle. */
+  function haul(c, dt) {
+    c.again -= dt;
+    const held = c.lines.filter((l) => l.wreck).length + (c.load && !c.load.raider ? 1 : 0);
+    if (c.again <= 1e-9 && c.out + held < IN_ALL) {
+      const w = nextWreck(c);
+      if (w) {
+        let best = null, bestD = Infinity;
+        for (const l of c.lines) {
+          if (!l.winch.alive || l.wreck) continue;
+          const d = hullPoint(c, l.mouth, _a).distanceToSquared(w.pos);
+          if (d < bestD) [best, bestD] = [l, d];
+        }
+        if (best) {
+          Object.assign(best, { wreck: w, state: 'out', t: 0 });
+          c.again = LINE.gap;
+          emit({ type: 'lineThrown', id: c.id, wreck: w.id, pos: best.winch.flight.position.clone() });
+        }
+      }
+    }
+    for (const l of c.lines) {
+      const w = l.wreck;
+      if (!w) continue;
+      if (w.husk && !w.husk.alive) { // shot away on its line: gone for good
+        gone(c, w);
+        l.wreck = null;
+        l.state = 'idle';
+        continue;
+      }
+      l.t += dt;
+      if (l.state === 'out') {
+        if (l.t >= LINE.out - 1e-9) hold(c, l, w);
+        continue;
+      }
+      const slot = hullPoint(c, l.slot, _a);
+      if (l.state === 'haul') {
+        w.pos.lerpVectors(l.from, slot, smooth(Math.min(1, l.t / LINE.haul)));
+        if (l.t >= LINE.haul - 1e-9) l.state = 'wait';
+      } else if (l.state === 'wait') {
+        w.pos.copy(slot);
+        const alive = c.raiders.reduce((n, e) => n + e.alive, 0);
+        if (!c.load && alive < AT_ONCE && c.lines.every((o) => o.state !== 'in')) Object.assign(l, { state: 'in', t: 0 });
+      } else {
+        const t = Math.min(1, l.t / LINE.into);
+        w.pos.lerpVectors(slot, hullPoint(c, _b.fromArray(CRADLE), _b), smooth(t));
+        if (t === 1) take(c, l);
+      }
+    }
+    for (const l of c.lines) if (l.wreck?.husk) carry(c, l.wreck);
+  }
+
+  /** Wreck `w`'s husk stands where it is. */
+  function carry(c, w) {
+    w.husk.flight.position.copy(w.pos);
+    w.husk.flight.quaternion.copy(w.quaternion);
+    w.husk.flight.velocity.copy(c.flight.velocity);
+  }
+
+  /** What is inside is out of your reach and sight while the gate is whole. */
+  function shutIn(c, w) { w.husk.hidden = w.husk.claim.shutIn = c.gate.alive; }
+
+  /** The cradle shuts on what line `l` brought it: shut in, it is safe from you while the gate stands. */
+  function take(c, l) {
+    const w = l.wreck;
+    l.wreck = null;
+    l.state = 'idle';
+    shutIn(c, w);
+    c.load = { wreck: w, t: 0, z: Z, raider: null };
+    emit({ type: 'cradleShut', id: c.id, pos: w.pos.clone() });
+  }
+
+  /** What is inside a step on: aft through the bays, and out at the gate, awake. */
+  function pass(c, dt) {
+    const load = c.load, want = load ? 0 : c.lines.some((l) => l.state === 'in') ? 1 : 0;
+    c.cradle += Math.max(-dt / PASSAGE.shut, Math.min(dt / PASSAGE.shut, want - c.cradle));
+    c.gateOpen = load !== null && passing(load.z).gate >= IS_OPEN;
+    c.hull = c.gateOpen || !c.gate.alive ? open : shut;
+    if (!load) return;
+    const { wreck: w } = load;
+    load.t += dt;
+    load.z = alongAt(load.t);
+    hullPoint(c, _a.set(0, 0, load.z * UNIT), w.pos);
+    if (!load.raider) {
+      if (!w.husk.alive) { // shot from astern, up the open passage
+        gone(c, w);
+        c.load = null;
+        return;
+      }
+      shutIn(c, w);
+      carry(c, w);
+      if (load.z < NOSE_OUT - 1e-9) return;
+      _q.copy(c.flight.quaternion).multiply(_wasTurn.setFromAxisAngle(UP, Math.PI));
+      world.drop(w.husk);
+      w.husk = null;
+      gone(c, w);
+      load.raider = world.hatch(w, w.pos, _q, c.flight.velocity);
+      Object.assign(load.raider, { idle: true, onStrip: { host: c } }); // flown by its host till it is clear, as what stands on a carrier's deck
+      c.out++;
+      c.raiders.push(load.raider);
+      emit({ type: 'raiderOut', id: c.id, raider: load.raider.id, pos: w.pos.clone(), first: c.out === 1 });
+    }
+    const e = load.raider;
+    if (e.alive && e.onStrip) {
+      _b.set(0, 0, ((DONE - NOSE_OUT) * UNIT) / PASSAGE.gate).applyQuaternion(c.flight.quaternion).add(c.flight.velocity);
+      e.flight.position.copy(w.pos);
+      e.flight.velocity.copy(_b);
+      if (load.z >= CLEAR_Z) {
+        Object.assign(e, { idle: false, onStrip: undefined });
+        e.flight.velocity.addScaledVector(_b.normalize(), AWAY);
+        emit({ type: 'raiderClear', id: c.id, raider: e.id, pos: w.pos.clone() });
+      }
+    }
+    if (load.z >= DONE - 1e-9) c.load = null;
+  }
+
+  /** Every part of it still standing goes: its winches as broken by `by`, so every way of ending it pays alike; the rest unscored. */
+  function strip(c, by) {
+    for (const p of c.parts) {
+      if (!p.alive) continue;
+      if (c.vital.includes(p) && by) world.destroy(p, by);
+      else world.withdraw(p);
+    }
+  }
+
+  /** It is broken, by `by`: its lines drop, what is inside goes with it, and it comes apart in DYING seconds. */
+  function down(c, by) {
+    if (!c.alive) return;
+    c.alive = false;
+    c.crippled = true;
+    c.dying = 0;
+    c.dmg.hull = 0;
+    for (const l of c.lines) letGo(c, l);
+    if (c.load) {
+      const { raider, wreck: w } = c.load;
+      if (raider?.onStrip && raider.alive) world.destroy(raider, by);
+      if (w.husk) world.drop(w.husk);
+      gone(c, w);
+      c.load = null;
+    }
+    strip(c, by);
+    emit({ type: 'cruiserDown', id: c.id, design: c.design, side: c.side, by, pos: c.flight.position.clone() });
+  }
+
+  /** Its part `part` is down, by `by`: a winch drops its line and takes a quarter of the ship with it; the gate leaves its stern open for good. */
+  function partDown(c, part, by) {
+    if (!c.alive) return;
+    if (part === c.gate) {
+      const { raider, wreck: w } = c.load ?? {};
+      if (raider) {
+        c.load = null;
+        if (raider.alive && raider.onStrip) world.destroy(raider, by);
+      }
+      if (w?.husk) shutIn(c, w);
+      return;
+    }
+    const line = c.lines.find((l) => l.winch === part);
+    if (!line) return;
+    letGo(c, line);
+    loseHull(c.dmg, c.dmg.hullMax / c.vital.length);
+    if (c.dmg.hull <= 1e-6 || !c.vital.some((p) => p.alive)) down(c, by);
+  }
+
+  return {
+    stand, partDown, wreck,
+    /** Whether what dies now is left whole for it to haul: it is here, and still wants more. */
+    wants() {
+      const c = sim.crescent;
+      return Boolean(c?.alive) && c.out + (c.load && !c.load.raider ? 1 : 0) + c.lines.filter((l) => l.wreck?.husk).length < IN_ALL;
+    },
+    /** Its hull takes `amount`, by `by`. */
+    wear(c, amount, by) {
+      if (!c.alive || arriving(c)) return;
+      loseHull(c.dmg, amount);
+      if (c.dmg.hull <= 1e-6) down(c, by);
+    },
+    step(dt) {
+      const c = sim.crescent;
+      if (!c) return;
+      if (arriving(c)) {
+        c.arrival = Math.max(0, c.arrival - dt);
+        return;
+      }
+      if (c.apart) return void drift(c, dt);
+      if (c.alive) {
+        fly(c, dt);
+        drift(c, dt);
+        haul(c, dt);
+        if (c.alive) pass(c, dt);
+        return;
+      }
+      c.flight.position.addScaledVector(c.flight.velocity, dt);
+      drift(c, dt);
+      c.dying += dt;
+      if (c.dying < DYING - 1e-9) return;
+      c.apart = true;
+      c.flight.velocity.set(0, 0, 0);
+      for (const at of c.plan.breaks) world.blast(hullPoint(c, _a.fromArray(at), new Vector3()), CRUISER_BLAST);
+    },
+  };
+}

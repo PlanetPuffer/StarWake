@@ -280,6 +280,9 @@ export const ROLE_STATS = {
   lampgun: { class: 'armoured', big: true, hull: 125, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   breech: { class: 'structure', big: true, hull: 525, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   recoilram: { class: 'structure', big: true, hull: 260, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  // The Crescent's (see crescent.js): a winch that throws a line, and the gate at its stern.
+  linewinch: { class: 'armoured', big: true, hull: 190, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  sterngate: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   coolant: { class: 'structure', big: true, hull: 180, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // A capital's finisher (see finisher.js): a ring's coupling, and the Bastion's forge.
   coupling: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -2053,7 +2056,7 @@ function capitalGun(ship, sim, dt) {
 function turret(ship, sim, dt, turnOf = null) {
   const { host, up, cone } = ship.mount;
   if (host.battle) turretQuarry(ship, sim, dt);
-  else if (host === sim.boss) pickGunMark(ship, host, sim, dt, (f) => inSights(ship, f.position));
+  else if (host === sim.boss || host === sim.crescent) pickGunMark(ship, host, sim, dt, (f) => inSights(ship, f.position));
   const t = goesFor(ship, sim);
   if (!t) return HOLD; // your side's with no quarry: nothing it may aim at (see visible)
   if (!sights(ship, sim, up, TURRET_RANGE, cone, t) || track(ship, sim, dt, t, turnOf?.(ship.ai.quarry ?? sim.player)) >= ON_AIM) return HOLD;
@@ -2967,7 +2970,7 @@ const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
-  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD,
+  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,

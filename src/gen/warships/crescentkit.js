@@ -2,8 +2,8 @@
 // the winch that throws its lines, the spitter, the ribbed engine horn, the command house.
 // Lengths are the kit's; forward is -z, up +y.
 import * as THREE from 'three';
-import { hash, torn, face } from '../../../src/gen/warships/fittings.js';
-import { TAU, lerp, stood } from '../../../src/gen/warships/ringwork.js';
+import { hash, torn, face } from './fittings.js';
+import { TAU, lerp, stood } from './ringwork.js';
 
 export { TAU, hash, lerp };
 export const AHEAD = [0, 0, -1];

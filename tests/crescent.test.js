@@ -1,0 +1,188 @@
+// The Crescent, the Bloom's cruiser (src/sim/crescent.js; the rules of its fight: docs/mockups/bloom-cruiser/README.md):
+// what it hauls, what goes through it and comes out awake, and every way of stopping it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Quaternion, Vector3 } from 'three';
+import { CRESCENT_PLAN } from '../src/gen/crescentplan.js';
+import { DYING } from '../src/gen/cruiserplan.js';
+import { MOUTHS, UNIT } from '../src/gen/warships/crescent.js';
+import { hullGap, hullPoint, shipHit } from '../src/sim/boss.js';
+import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
+import { AT_ONCE, BRINGS, IN_ALL, IN_THE_GATE, LINE, PASSAGE, RING } from '../src/sim/crescent.js';
+import { CRUISER_PACE } from '../src/sim/cruiser.js';
+import { closedBy } from '../src/sim/targeting.js';
+import { DT, arena, controls, openSpace, shoot as fire } from './simkit.js';
+
+const step = (sim) => { sim.step(DT, controls(sim)); return sim.drainEvents(); };
+/** `seconds` of the fight on, you unhurt; all that happened. */
+function run(sim, seconds, each = () => {}) {
+  const events = [];
+  for (let i = 0; i < seconds / DT; i++) { events.push(...step(sim)); if (each(i * DT) === false) break; }
+  return events;
+}
+/** `ship` hit for `damage` by a shot of yours from the side of it away from the Crescent; what happened. */
+const harm = (sim, ship, damage = 1e6) => { const at = ship.flight.position, off = at.clone().sub(sim.crescent.flight.position).setLength(ship.radius + 8); return fire(sim, at.clone().add(off), at, { damage }); };
+/** A sector with nothing else in it and the Crescent in it, whole seconds after it has jumped in. */
+function here({ bare = false, seed = 3 } = {}) {
+  const sim = openSpace(arena({}, {}, seed));
+  const c = sim.callCrescent(new Vector3(0, 0, -1));
+  assert.ok(c);
+  run(sim, CAPITAL_ARRIVAL + 0.1);
+  if (bare) for (const l of c.lines) if (l.wreck) harm(sim, l.wreck.husk, 1e6);
+  if (bare) run(sim, 0.1);
+  return { sim, c };
+}
+/** One of your shots at `to` from `off` it, going straight in. */
+function shoot(sim, to, off, damage = 1e6) {
+  const way = off.clone().normalize();
+  sim.projectiles.spawn({ pos: to.clone().add(off), vel: way.multiplyScalar(-400), damage, owner: 'player', life: 2, radius: 0.6 });
+  return run(sim, off.length() / 400 + 0.1);
+}
+/** Part `p` of `c`'s shot off. */
+const breakPart = (sim, p) => shoot(sim, p.flight.position, p.mount.up.clone().multiplyScalar(p.radius + 6));
+/** A raider of the rival's killed `at` from the ship: its wreck. */
+function kill(sim, c, at, role = 'strafer') {
+  const [e] = sim.spawnGroup(role, c.flight.position.clone().add(at), 1, new Quaternion(), undefined, { side: 'hegemony' });
+  harm(sim, e, 1e6);
+  return c.wrecks.find((w) => w.of === e.id);
+}
+
+test('it jumps in with two wrecks on its lines, four winches, two spitters and a gate that is shut', () => {
+  const { c } = here();
+  assert.equal(c.vital.length, 4);
+  assert.deepEqual(c.parts.map((p) => p.role).sort(), ['linewinch', 'linewinch', 'linewinch', 'linewinch', 'pdturret', 'pdturret', 'sterngate']);
+  assert.equal(c.lines.filter((l) => l.wreck).length, BRINGS.length);
+  assert.equal(closedBy({ domes: [] }, c.gate), 'shut');
+});
+
+test('it goes on round the middle, slowly, side on to it, and never stops', () => {
+  const { sim, c } = here({ bare: true });
+  run(sim, 60);
+  let slow = Infinity, fast = 0;
+  run(sim, 120, () => {
+    const v = c.flight.velocity.length(), r = c.flight.position.length();
+    slow = Math.min(slow, v); fast = Math.max(fast, v);
+    assert.ok(Math.abs(r - RING) < 60, `${r} from the middle`);
+    const nose = new Vector3(0, 0, -1).applyQuaternion(c.flight.quaternion);
+    assert.ok(Math.abs(nose.dot(c.flight.position) / r) < 0.12, 'side on');
+  });
+  assert.ok(slow > 0.7 * CRUISER_PACE * CAPITAL_SPEED && fast <= CRUISER_PACE * CAPITAL_SPEED + 0.1, `${slow} to ${fast}`);
+});
+
+test('what dies near it is left whole, a line goes to it, and it comes out of the stern a raider awake', () => {
+  const { sim, c } = here({ bare: true }), w = kill(sim, c, new Vector3(0, 300, 60));
+  assert.ok(w, 'its wreck drifts');
+  let clear = 0;
+  const events = run(sim, 40, (t) => { if (c.raiders.length && !c.raiders[0].onStrip) { clear = t; return false; } });
+  const of = (type) => events.find((e) => e.type === type);
+  for (const type of ['lineThrown', 'lineHeld', 'cradleShut', 'raiderOut', 'raiderClear']) assert.ok(of(type), type);
+  const [e] = c.raiders, astern = c.flight.quaternion.clone().invert();
+  assert.ok(e.woken && e.fusion === 'hegemony' && e.side === 'bloom');
+  assert.ok(e.flight.position.clone().sub(c.flight.position).applyQuaternion(astern).z > 200, 'behind it');
+  const whole = LINE.gap + LINE.out + LINE.haul + LINE.into + PASSAGE.shut + PASSAGE.aft;
+  assert.ok(clear > whole && clear < whole + 4, `${clear.toFixed(1)} s from the kill`);
+});
+
+test('a wreck too far off is left alone', () => {
+  const { sim, c } = here({ bare: true });
+  kill(sim, c, new Vector3(0, LINE.reach + 80, 0));
+  const events = run(sim, 10);
+  assert.ok(!events.some((e) => e.type === 'lineThrown'));
+});
+
+test('never more than two of its raiders at once, nor six in all', () => {
+  const { sim, c } = here();
+  let most = 0;
+  run(sim, 170, (t) => {
+    if (c.wrecks.filter((w) => !w.husk).length < 2 && Math.floor(t / DT) % 60 === 0) kill(sim, c, new Vector3(0, 260, 100));
+    const alive = c.raiders.filter((e) => e.alive);
+    most = Math.max(most, alive.length);
+    if (alive.length === AT_ONCE && !alive[0].onStrip && t % 9 < DT) { harm(sim, alive[0], 1e6); }
+  });
+  assert.equal(most, AT_ONCE);
+  assert.ok(c.out > 3 && c.out <= IN_ALL, `${c.out} woken`);
+});
+
+test('a wreck shot on its line is gone for good', () => {
+  const { sim, c } = here(), line = c.lines.find((l) => l.wreck), { wreck } = line;
+  const events = shoot(sim, wreck.pos, new Vector3(40, 0, 0).applyQuaternion(c.flight.quaternion));
+  assert.ok(events.some((e) => e.type === 'wakeStop'));
+  assert.ok(!c.wrecks.includes(wreck));
+  assert.equal(line.wreck, null);
+});
+
+test('a winch off drops its line for good, and takes a quarter of the ship with it', () => {
+  const { sim, c } = here(), line = c.lines.find((l) => l.wreck), { wreck } = line;
+  breakPart(sim, line.winch);
+  assert.ok(!line.winch.alive && line.wreck === null);
+  assert.ok(wreck.loose && wreck.husk === null && c.wrecks.includes(wreck));
+  assert.ok(Math.abs(c.dmg.hull / c.dmg.hullMax - 0.75) < 1e-6);
+  run(sim, 8);
+  assert.ok(!c.lines.some((l) => l.wreck === wreck), 'no other winch takes it');
+});
+
+/** Shot down one way or another: it is dying, and in DYING seconds in three. */
+function ends(sim, c) {
+  assert.ok(!c.alive);
+  assert.ok(!sim.enemies.some((e) => e.alive && (e.mount?.host === c || e.role === 'husk')), 'nothing of it is left to fight');
+  run(sim, DYING + 0.1);
+  assert.ok(c.apart && !sim.solidHulls.includes(c));
+}
+test('all four winches off, and it breaks up', () => {
+  const { sim, c } = here();
+  for (const p of c.vital) { assert.ok(c.alive); breakPart(sim, p); }
+  ends(sim, c);
+});
+test('its hull alone breaks it too, slower, and every winch still pays', () => {
+  const { sim, c } = here(), winches = CRESCENT_PLAN.parts.filter((p) => p.vital).reduce((s, p) => s + p.hull, 0);
+  assert.ok(CRESCENT_PLAN.hull > 1.8 * winches);
+  const side = () => hullPoint(c, new Vector3(0, 0, 80), new Vector3()), off = () => new Vector3(120, 0, 0).applyQuaternion(c.flight.quaternion);
+  shoot(sim, side(), off(), c.dmg.hullMax * 0.6);
+  assert.ok(c.alive && c.vital.every((p) => p.dmg.hull === p.dmg.hullMax));
+  const score = sim.score;
+  shoot(sim, side(), off(), c.dmg.hullMax * 0.6);
+  ends(sim, c);
+  assert.ok(sim.score > score);
+});
+
+/** With a wreck of its on the way out of the gate. */
+function leaving() {
+  const { sim, c } = here();
+  run(sim, 30, () => !(c.load?.raider?.onStrip && c.gateOpen));
+  return { sim, c, e: c.raiders[0] };
+}
+test('a raider in the gate takes twice the harm, and once clear it does not', () => {
+  const { sim, e } = leaving(), was = e.dmg.flesh + e.dmg.hull;
+  harm(sim, e, 8);
+  const in1 = was - e.dmg.flesh - e.dmg.hull;
+  run(sim, 4, () => Boolean(e.onStrip));
+  const now = e.dmg.flesh + e.dmg.hull;
+  harm(sim, e, 8);
+  const clear = now - e.dmg.flesh - e.dmg.hull;
+  assert.ok(Math.abs(in1 / clear - IN_THE_GATE) < 0.2, `${in1} in the gate, ${clear} out of it`);
+});
+test('the gate broken takes the raider in it, and from then on a wreck inside can be shot from astern', () => {
+  const { sim, c, e } = leaving();
+  assert.equal(closedBy({ domes: [] }, c.gate), null);
+  shoot(sim, hullPoint(c, new Vector3(0, 38, 173), new Vector3()), new Vector3(0, 0, 60).applyQuaternion(c.flight.quaternion));
+  assert.ok(!c.gate.alive && !e.alive && c.alive);
+  assert.ok(Math.abs(c.dmg.hull / c.dmg.hullMax - 1) < 1e-6, 'it is no part of what keeps it alive');
+  run(sim, 40, () => !(c.load && c.load.z > 1));
+  const { husk } = c.load.wreck, stern = new Vector3(0, 0, 200).applyQuaternion(c.flight.quaternion);
+  assert.ok(!husk.hidden);
+  assert.equal(shipHit(c, husk.flight.position.clone().add(stern), husk.flight.position, 0.6, 1), null, 'the way up the passage is clear');
+  shoot(sim, husk.flight.position, stern);
+  assert.ok(!husk.alive && c.load === null);
+});
+test('while its gate is whole what is inside is safe', () => {
+  const { sim, c } = here();
+  run(sim, 30, () => !(c.load && c.load.z > 0));
+  const { husk } = c.load.wreck;
+  assert.ok(husk.hidden);
+  harm(sim, husk, 1e6);
+  assert.ok(husk.alive);
+});
+test('each winch stands clear of its hull, where a shot can meet it', () => {
+  const { c } = here();
+  c.vital.forEach((p, i) => assert.ok(hullGap(c, hullPoint(c, new Vector3(...MOUTHS[i]).multiplyScalar(UNIT), new Vector3())) > 0, p.of));
+});

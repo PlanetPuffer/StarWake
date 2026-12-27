@@ -6,8 +6,8 @@
 import { drawRaider } from '../../../src/gen/shipkit/raiders.js';
 import { BLOOM_PAINT, wornPalette } from '../../../src/gen/palettes.js';
 import { createRng } from '../../../src/core/rng.js';
-import { CLEAR_Z, HELD, MOUTHS, UNIT } from './crescent.js';
-import { LOOK, TAU, lerp } from './kin.js';
+import { CLEAR_Z, HELD, MOUTHS, UNIT } from '../../../src/gen/warships/crescent.js';
+import { LOOK, TAU, lerp } from '../../../src/gen/warships/crescentkit.js';
 
 // The gunboat, 10 long, which is most of what it wakes; the biggest that dies in a wave of its sector, the reaver, 14.
 const HULLS = { reaver: { role: 'reaver', side: 'rogue', cage: [5.6, 4.0], hoops: [-4, 0.5, 5], shell: [[0, -3, 1.7], [-1.5, 2, 1.8]], top: 1.5 }, gunboat: { role: 'gunboat', side: 'hegemony', cage: [4.8, 3.6], hoops: [-3, 2.6], shell: [[0.4, -1, 1.5]], top: 1.6 } };
