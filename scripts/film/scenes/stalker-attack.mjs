@@ -44,5 +44,16 @@ export const SCENES = {
     fly: () => { alone(); if (one.ship.alive && one.walker.air) { engage(one.ship); if (one.leap?.t > 2) { const at = f.position.clone(); sim.projectiles.spawn({ pos: at, vel: body().sub(at).setLength(900), damage: 1e4, life: 1, radius: 2, owner: 'player' }); } } else if (one.ship.alive) { f.velocity.set(0, 0, 0); point(body(8)); } },
     eye: () => body().lerp(f.position, 0.45).add(v(0, 12, 0)).add(place(0, 30, 0).sub(place(0, 0, 0))), at: () => body(2),
   },
+  legs: {
+    words: 'Shoot its legs off: with two gone it lies there and burns', seconds: 6, cut: true, set: () => { walks('hegemony'); until(() => one.next > 24, 60); alone(); one.ship.dmg.hull = one.ship.dmg.hullMax /= 30; },
+    fly: (u) => {
+      alone(); park();
+      const n = u > 0.55 ? 0 : u > 0.15 ? 2 : -1, { off } = one.walker;
+      if (n < 0 || off.has(n)) return;
+      const { foot } = one.rig.legs[n], q = one.ship.flight.quaternion, way = v(-Math.sign(foot[0]), 0, 0).applyQuaternion(q), at = v(foot[0] * 0.8, 0.5, foot[2] * 0.8).applyQuaternion(q).add(body()).addScaledVector(way, -4);
+      sim.projectiles.spawn({ pos: at, vel: way.multiplyScalar(500), damage: 0.12 * one.ship.dmg.hullMax, life: 0.2, radius: 0.5, owner: 'player' });
+    },
+    eye: (u) => { const q = one.ship.flight.quaternion; return body().add(v(30, 9, -14 + 6 * u).applyQuaternion(q)); }, at: () => body(),
+  },
   loose: { words: 'Loose inside, it goes for your guns, then the tower', seconds: 8, cut: true, set: () => { wall('hegemony', () => one.walker.air); until(() => !one.leap && one.next > one.lane.breach + 7, 40); alone(); }, fly: () => { alone(); park(); }, eye: (u) => body().add(v(44 - 14 * u, 17, 38 - 16 * u)), at: () => body(-1).lerp(v(0, 199, 0), 0.08) },
 };

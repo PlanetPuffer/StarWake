@@ -937,7 +937,7 @@ Not built: the tower's two armours are bought and count, but are not drawn.
 
 The owner, 26 December: "Can we have D for hegemony and E for Compact? And have the stalker as a fourth vehicle"; "Can we have the flak gun
 also shoot ground as well?"; "The drop ships look kinda bad too. Can we enhance it?" The stalker and the dropships' own new models are builds of
-their own: the stalkers are finished models that do not come yet (below); the dropship has its new size and still its old model.
+their own (below).
 
 **Built.** Six models in the ship kit: the Hegemony's `shipkit/breakers.js` (tracks, a ram, big turrets), the Compact's `shipkit/lances.js` (they
 hover), their common parts in `vehicleparts.js`, all named in `vehicles.js`. Each is planned as big as it is drawn (`shipplan.js` `planVehicle`), its shots leave
@@ -1017,12 +1017,12 @@ pilot's landing force's alone. `sim/lander.js` is what one is in the fight: `shi
 - **What a dropship's end costs**: a loaded one shot down took one frame of 50 to 57 ms in the browser, its deck shot off 26 to 30. A cut hull now costs a quarter of what it did (`cutMesh`: the corners by one matrix a
   part), for every ship; the load is cut one vehicle a frame, and falls away by itself. Now 16 to 25 and 6 to 16.
 
-### The stalkers, the fourth vehicle: models only
+### The stalkers, the fourth vehicle: the models
 
 The owner, 26 December: "have the stalker as a fourth vehicle (use the current one for hegemony and make one for compact)"; of three drawings for the Compact's, "Let's do H
 for the stalker"; on how it passes the wall, "jet leap". It comes alone in a dropship; the guns can hit it in the air.
 
-**Built** (nothing spawns one yet): both in `shipkit/stalkers.js`, so `planVehicle(rng, 'compact', 'stalker')` plans one as it does a tank. Their legs are `shipkit/legs.js`: a foot that is
+**Built** (in the fight: the next section): both in `shipkit/stalkers.js`, so `planVehicle(rng, 'compact', 'stalker')` plans one as it does a tank. Their legs are `shipkit/legs.js`: a foot that is
 down stays on its spot of ground whatever the speed, in a straight line. The leap is numbers, `shipkit/stalkerleap.js` `leapAt(rig, t, out, rise)`: 4.9 s from standing still 27 outside the wall to standing 27
 inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 18-high wall.
 
@@ -1032,8 +1032,28 @@ inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 
 - **The Hegemony's** is the one there was, its turret raised 0.6 and its hips 0.25 further out, so its guns go round over its knees.
 - **The Compact's** is drawing H, with the light gun every tank has added on a bridge over its breech, and its two jets lying back along its flanks till it leaps.
 - **Folded for the dropship**: the Hegemony's 11.8 wide, 11.4 high, 15.8 long in a hold 17.2 by 12.6 by 54; the Compact's 12.1 by 12.6 by 21.8 on a deck 38.2 by 25 with 14.8 over it.
-- **No leg or gun is shot off**, as no other vehicle's is. Shot down, it lies burnt as they do.
 - **Cost**: 6,546 and 7,822 triangles near, 2,856 and 3,414 far (their tanks 6,444 and 4,840 near, 2,190 and 2,128 far); one comes alone.
+
+### The stalkers in the fight
+
+**Built** (`sim/stalkers.js`; `vehicles.js` drives it as the others; `render/stalkerlook.js` draws its legs, jets and dust):
+
+- **When**: one in an attack from sector 7, two from 10 (`STALKERS_FROM`), drawn on a stream of its own, never among the first two loads nor two running. It comes alone,
+  folded, in a dropship that would bring three vehicles, and counts as three: in the pay, in what is left of an attack you leave, and among the twelve that drive at once.
+- **Out**: it unfolds in 1.6 s where it stands in the hold, then walks out as the others drive. It takes a way that nobody of theirs is on, when there is one, and the middle of
+  it, or as near as its legs have room. Its pace comes and goes over 0.7 s.
+- **At a whole section** it stands 27 out. If nobody of theirs is where it would land it crouches, and holds that, jets lit, for 2.2 s inside the leap's own 4.9: 3.2 s from the first sign of it to
+  its leaving the ground *(Ruling: the leap's own crouch, 1 s, is no warning)*. The wall falling meanwhile, or a second leg lost, it does not leap. Once off, it always lands inside.
+- **In the air** (2.9 s) it is no ground target (`grounded`): your batteries, your wing and the base's ships may take it, field guns, mortars and rocket carriers not. What the shop says of each defence holds.
+  Its light gun fires on; its great guns wait. Domes and shields stop its shots and yours as they do for any vehicle; no vehicle is stopped by a dome.
+- **Shot down there** it falls the way it was going and lies burning. It harms nothing where it lands, as no wreck over the base does *(Ruling: the best answer to it must not cost you)*.
+- **Inside** it goes for the guns in its reach, then the tower, walking its way at half pace while it fires on a gun. At the tower's foot it does as a tank.
+- **Legs** *(the models' section said none; the brief asked for it)*: a leg takes the hits whose line passes through it, and comes off at a fifth of the hull. One off: 0.55 of its pace, and it still leaps. Two: it
+  lies where it is, fires on, at the wall too, and burns out: a whole hull lasts 30 s, paid to whoever took the second leg. Without that it held up all who came behind it.
+- **Feet**: drawn, a foot that is down stays on its spot of ground however the body turns over it (`stepGait`); the leap and the bob are no part of its walk.
+- **Said and heard**: `THEY'RE COMING OVER THE WALL` in the comms for the first of an attack only; its jets whine up through the crouch, roar as it goes, and it lands with a thud.
+
+BALANCE
 
 ### The top wider: more room for the ground battle
 
