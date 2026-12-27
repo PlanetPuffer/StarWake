@@ -195,6 +195,11 @@ export const SOUNDS = Object.freeze({
     f.frequency.exponentialRampToValueAtTime(240, t + 1.3);
     f.connect(out);
     for (const hz of [73.4, 110]) k.tone('sawtooth', hz, hz, t, 1.35, 0.14, f, { a: 0.35 }); } },
+  /** A dropship's shield fails, shot through or let go as it opens: a sheet of it tears away, and its hum runs down. */
+  shieldTears: { bus: 'ships', takes: 0, dur: 1.1, play(k, t, out) {
+    k.burst(t, 0.45, 0.34, 'bandpass', 3800, 700, out, { q: 0.7 });
+    k.burst(t + 0.1, 0.8, 0.12, 'highpass', 5200, 2400, out);
+    k.buzz('sine', 520, 130, 1.41, 1.2, t + 0.04, 1, 0.09, out, { a: 0.03 }); } },
   /** A stalker crouches before your wall: its legs groan down, then its jets light and whine up through the `seconds` till it leaps. */
   jetsTell: { bus: 'warn', takes: 1, dur: (seconds) => seconds, play(k, t, out, seconds) {
     k.tone('sawtooth', 96, 52, t, 0.7, 0.12, out, { a: 0.05 });
