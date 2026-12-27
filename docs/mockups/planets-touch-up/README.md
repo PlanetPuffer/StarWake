@@ -118,14 +118,16 @@ more to load.
   picture from straight above holds how high the land and all on it stands, and a second holds how high the shadow reaches over each
   place, walked out toward the sun once. A pixel looks once: it is in the shade if it lies lower than that.
 - **The pictures lie still in the world**, in tiles as big as the ground's chunks, 1.25 units a pixel, out past the haze's end. A tile
-  is drawn when its chunk is made or when something on it falls, two of each picture a frame at most, the nearest first. So nothing
+  is drawn when its chunk is made or when something on it falls, two of each picture a frame at most, the nearest first (20 in the first
+  frame, before the planet is seen, or as High is turned on in flight). So nothing
   crawls as you fly, no frame draws them all, and hovering or flying over ground already drawn costs nothing but the look.
 - **Edges soften with distance** from what throws them: the sun is taken as a little wide.
-- **What it cannot do:** an arch or an overhang shades all the ground under it, as if it were solid to the foot. A shadow is 640 units
+- **What it cannot do:** a gun's or a ship's moving parts are taken as they rest (a pop-up gun has a shadow only while it is up); an arch or an overhang shades all the ground under it, as if it were solid to the foot. A shadow is 640 units
   long at the most (none here is longer but the highest peaks' under the lowest sun).
 - **Your ship's** is its own outline laid down along the sun, true in place, but it grows with height (to 2.2 times at 100 up) and fades out by 420:
   true in size it would be a speck. With the sun high or before you it falls under or behind you, out of sight, as it would.
-- **Walkers and vehicles on the move** are thick lines in a small picture of their own, drawn each frame; read by every pixel in turn they cost
+- **Walkers and vehicles on the move** are thick lines in a small picture of their own, drawn each frame; a vehicle that has stood a second and a half is
+  part of the land again, and one more than 220 from the walker, or from the vehicle nearest you, has none, or the picture would go coarse. Read by every pixel in turn they cost
   1.1 ms beside a walker, this way 0.4. Ground targets and buildings stand in the land's picture until they fall.
 - **On the sea too** (island, stack and ship), which the plan did not ask: it is most of what you see on an ocean.
 - **Not shaded:** ships, ground targets, buildings and landmarks themselves, so a foe is as bright in a mesa's shade as out of it; the
@@ -135,3 +137,8 @@ more to load.
   is less where something stands over the ground.
 - **A moving sun, later:** only the second picture knows the sun. Its tiles would be drawn again in turn, nearest first, as the sun
   moves; the heights stay. `sunDir` is read as the shade is made, so it would need a way to say it has moved, and your ship's shadow a dusk to fade by.
+- **On Low** nothing is drawn, measured or kept: turned off in flight, High's pictures go.
+
+Milliseconds of GPU a frame on High, before and after (`framesplit`, least of 10, other builds at work): rocky 5.6 and 6.0, ice 5.5 and 5.9, desert
+6.3 and 6.8, lava 5.4 and 5.7, ocean 6.8 and 7.5, alien 5.6 and 6.0, a full site 6.1 and 6.8, beside a walker 6.3 and 6.7, city 7.2 and 7.2.
+A frame that draws tiles anew takes 0.1 to 0.5 more, the first 3.5 in all. A planet takes 0 to 30 ms more to load, 9 in the middle.

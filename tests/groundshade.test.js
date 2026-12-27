@@ -73,6 +73,7 @@ test('High turned off lets the pictures go, and turned on again draws them anew'
   shade.uniforms.uTops.value.addEventListener('dispose', () => freed++);
   assert.equal(drawnBy(r, () => shade.update(eye, 'low')), 0);
   assert.equal(freed, 1);
+  assert.deepEqual([shade.uniforms.uTops.value, shade.uniforms.uOutline.value, shade.uniforms.uLinesMap.value], [null, null, null], 'and none is held on to');
   assert.ok(drawnBy(r, () => shade.update(eye, 'high')) > 0);
 });
 

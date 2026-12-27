@@ -18,6 +18,7 @@ const NONE = -1e4;             // nothing stands there
 export const REACH = 640;      // a shadow is no longer than this over the ground
 const SOFT = 0.07;             // how much steeper and shallower the sun's edges stand than its middle, as a share
 const HEIGHTS_A_FRAME = 2, TOPS_A_FRAME = 2, FIRST = 20; // tiles a frame; and in the first, before it is seen
+const ABOUT = 3.8, ROOM = 9;   // how far round a place its land is looked at, and how far over and under that a shade is told apart
 const LINES_PX = 256, ROUND = 14, STEP = 40; // the picture of what moves, the room round it for its soft edge, and the steps it grows by
 const SHIP_PX = 128, SHIP_ROOM = 1.5; // your ship's outline, and how much more than it that takes in
 export const LINES = 24;       // the thick lines at once
@@ -70,6 +71,7 @@ const TOPS_FRAGMENT = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D uHeights;
 uniform vec3 uCorner;
+uniform float uLiquid; // where the sea or the lava lies
 uniform vec4 uSun; // the way to it over the ground, how much it rises on the way, and the highest thing there is
 void main() {
   vec2 at = uCorner.xz + vUv * ${TILE.toFixed(1)};
@@ -81,9 +83,15 @@ void main() {
     if (uSun.w - rise * ${1 - SOFT} < dark) break; // nothing farther stands high enough
     t += 1.9 + t * 0.012;
   }
-  // Both moved to no farther from what lies here than need be: from a deep shade to the light one pixel on, the edge then runs straight, not in teeth.
-  float here = textureLod(uHeights, at / ${SPAN.toFixed(1)}, 0.0).r;
-  gl_FragColor = vec4(vec2(dark, dim) - max(0.0, dark - here - 6.0) + max(0.0, here - 6.0 - dim), 0.0, 1.0);
+  // Both moved to no farther from what lies about here than need be: from a deep shade to the light one pixel on, the edge then runs
+  // straight, not in teeth. About, not at: the foot of a wall is asked for the shade on the wall.
+  float low = textureLod(uHeights, at / ${SPAN.toFixed(1)}, 0.0).r, top = max(low, uLiquid);
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.7853982, h = textureLod(uHeights, (at + ${ABOUT.toFixed(1)} * vec2(cos(a), sin(a))) / ${SPAN.toFixed(1)}, 0.0).r;
+    low = min(low, h);
+    top = max(top, h);
+  }
+  gl_FragColor = vec4(vec2(dark, dim) - max(0.0, dark - top - ${ROOM.toFixed(1)}) + max(0.0, low - ${ROOM.toFixed(1)} - dim), 0.0, 1.0);
 }`;
 
 // The thick lines as the sun sees them: how dark each makes what lies behind it, softer the farther that is; and how near the sun it is.
@@ -120,7 +128,7 @@ function tools() {
   return (kit = {
     corner,
     heights: new THREE.ShaderMaterial({ ...bare, vertexShader: HEIGHT_VERTEX, fragmentShader: 'varying float vHigh; void main() { gl_FragColor = vec4(vHigh); }', uniforms: { uCorner: corner }, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }),
-    tops: new THREE.ShaderMaterial({ ...bare, vertexShader: OVER, fragmentShader: TOPS_FRAGMENT, uniforms: { uCorner: corner, uSun: { value: new THREE.Vector4() }, uHeights: { value: null } }, blending: THREE.NoBlending }),
+    tops: new THREE.ShaderMaterial({ ...bare, vertexShader: OVER, fragmentShader: TOPS_FRAGMENT, uniforms: { uCorner: corner, uSun: { value: new THREE.Vector4() }, uLiquid: { value: NONE }, uHeights: { value: null } }, blending: THREE.NoBlending }),
     lines: new THREE.ShaderMaterial({ ...bare, vertexShader: OVER, fragmentShader: LINES_FRAGMENT, uniforms: { uLines: { value: Array.from({ length: LINES * 2 }, () => new THREE.Vector4()) }, uLinesIn: { value: new THREE.Vector4() }, uCount: { value: 0 }, uGround: { value: 0 } }, blending: THREE.NoBlending }),
     outline: new THREE.ShaderMaterial({ ...bare, vertexShader: OUTLINE_VERTEX, fragmentShader: FLAT, uniforms: { uRoom: { value: 1 } }, blending: THREE.NoBlending }),
   });
@@ -172,6 +180,7 @@ export function createGroundShade(terrain, sunDir) {
   function free() {
     if (made) for (const part of Object.values(made)) part.dispose();
     made = null;
+    for (const u of [uniforms.uTops, uniforms.uOutline, uniforms.uLinesMap]) u.value = null; // or the ground would have the GPU keep an empty one
   }
   /** The pictures, and what a tile of each is drawn in before it is laid in its place. */
   function make() {
@@ -219,6 +228,7 @@ export function createGroundShade(terrain, sunDir) {
     corner.value.set(tile.i * TILE, terrain.mean, tile.j * TILE);
     tops.uniforms.uSun.value.set(way.x, way.z, rises, highest - terrain.mean);
     tops.uniforms.uHeights.value = made.heights;
+    tops.uniforms.uLiquid.value = terrain.plan?.liquid ? terrain.plan.liquid.level - terrain.mean : NONE;
     renderer.setRenderTarget(made.top);
     drawAll(whole, tops);
     lay(gl, made.tops, tile.i, tile.j);
