@@ -11,23 +11,25 @@ const HINGES = [[4.6, 0, 5], [17.4, 0.2, 6]], WAY = fine(BLADE), BACK = fine(WIN
 
 function body(k) {
   const at = hull(k, [[-11.6, 0.9, 0.3, 0.3], [-10, 3.1, 0.85, 0.75], [-6.4, 4.5, 1.55, 1.1], [-2, 5.9, 2.05, 1.35], [3, 6.7, 2.1, 1.3], [8.6, 4.2, 1.45, 1.0], [13, 1.7, 0.75, 0.6], [21, 0.12, 0.1, 0.1]], { keel: [-8, 16] });
-  lay(k, at, [[-10, -1.1], [-10, 1.1], [-9, 1.2], [-9, -1.2]], { rise: 0.32, sink: 0.1, nu: 1, nv: 1, paint: 'glass', edge: 'metal' });
-  for (const m of [1, -1]) boss(k, [H[0] * m, H[1], H[2]], 2.5, 1.45, { ring: 'dark' });
+  // A long lit slit under the brow of its head.
+  for (const m of [1, -1]) lay(k, at, [[-10.7, 1.4 * m], [-7.6, 2.75 * m], [-7.2, 3.2 * m], [-10.5, 2.3 * m]], { rise: 0.24, sink: 0.05, nu: 5, nv: 1, paint: 'lamp', edge: 'dark' });
+  for (const m of [1, -1]) boss(k, [H[0] * m, H[1], H[2]], 2.45, 1.2, { ring: 'metal' });
   engines(k, 9.8);
 }
 const blade = from(H, (k) => {
   const face = foil(k, WAY, [[0, 0.05], [0.14, 0.5], [0.4, 0.9], [0.7, 1], [1, 0.86]], [[0, -0.05], [0.14, -0.42], [0.4, -0.72], [0.7, -0.78], [1, -0.68]], (_, c) => (c > 0.98 ? 'accent' : 'dark')), up = face(1), low = face(-1);
   lay(k, up, wide(9.9, 19.9, 0.1, 0.97), { ...O, nv: 5, rise: 0.16 }); lay(k, up, wide(20.1, 29.4, 0.1, 0.97), { ...O, nv: 4, rise: 0.08, sink: 0.03 });
   lay(k, low, wide(9.9, 19.9, 0.1, 0.97), { ...O, nv: 5, rise: 0.1 }); lay(k, low, wide(20.1, 29.4, 0.1, 0.97), { ...O, nv: 4, rise: 0.06, sink: 0.03 });
+  for (const x of [9.35, 9.6]) lay(k, up, wide(x - 0.09, x + 0.09, 0.1, 0.97), { rise: 0.1, sink: 0.05, nu: 1, nv: 5, paint: 'metal', edge: 'metal' });
   beam(k, WAY.map(([x, y, l]) => [x, y, l]), WAY.map(([, , , , t]) => [0.16 + 0.1 * t, 0.08 + 0.06 * t]), { paint: 'heat' });
 });
 const panel = (at, keys, plates) => from(at, (k) => {
   const face = foil(k, keys, [[0, 0.98], [0.3, 0.95], [0.7, 0.6], [1, 0.08]], [[0, -0.76], [0.3, -0.72], [0.7, -0.46], [1, -0.08]], (_, c) => (c < 0.02 ? 'accent' : 'dark'));
-  for (const [a, b, paint = 'body'] of plates) { lay(k, face(1), wide(a, b, 0.02, 0.96), { ...O, nv: 4, rise: 0.12, paint }); lay(k, face(-1), wide(a, b, 0.02, 0.96), { ...O, nv: 4, rise: 0.08, paint }); }
+  for (const [a, b, paint = 'body'] of plates) { lay(k, face(1), wide(a, b, 0.02, 0.96), { ...O, nv: 4, rise: 0.12, paint: a === 5.2 ? 'patch' : paint }); lay(k, face(-1), wide(a, b, 0.02, 0.96), { ...O, nv: 4, rise: 0.08, paint }); }
 });
 const pieces = { body: { draw: body, wounds: [[2.4, 1.9, -3], [-2.6, 1.8, 3.5], [2, 1.5, 7]] } };
 for (const [side, m] of [['R', 1], ['L', -1]]) Object.assign(pieces, {
-  [`in${side}`]: { draw: panel(HINGES[0], BACK.slice(0, 7), [[5.2, 17.2]]), at: [HINGES[0][0] * m, HINGES[0][1], HINGES[0][2]], on: 'body', flip: m < 0, wounds: [[5, 0.8, 1]] },
+  [`in${side}`]: { draw: panel(HINGES[0], BACK.slice(0, 7), [[5.2, 11.2], [11.45, 17.2]]), at: [HINGES[0][0] * m, HINGES[0][1], HINGES[0][2]], on: 'body', flip: m < 0, wounds: [[5, 0.8, 1]] },
   [`out${side}`]: { draw: panel(HINGES[1], BACK.slice(6), [[17.6, 23.4], [23.6, 28.4, 'accent']]), at: HINGES[1].map((v, i) => v - HINGES[0][i]), on: `in${side}`, wounds: [[3, 0.4, 2]] },
   [`blade${side}`]: { draw: blade, at: [H[0] * m, H[1], H[2]], on: 'body', flip: m < 0, wounds: [[8, 0.9, 1]] },
 });
@@ -49,3 +51,7 @@ export const RAY2B = {
   name: 'D2, the Ray, its wings its arms', pieces, pose, unit: 10, origin: true, moving: true, radius: 60, flame: 9, wound: 2.4, base: { flap: 0.3, beat: 0.6, burn: 1.6, heat: 0.12 },
   palette: EMBER, travel: { open: [0, 1], lift: [-0.8, 1] }, paints: PAINTS,
 };
+/** The points of a blade's lit edge, root to tip, in the piece `blade`. */
+export const EDGE2 = WAY.map(([x, y, l]) => [x - H[0], y - H[1], l - H[2]]);
+/** A blade thrown, turning about its middle; the wing it left is bare. */
+export const LOOSE = { name: 'a thrown blade', pieces: { blade: { draw: (k) => k.turned(([x, y, z]) => [x - 11, y, z - 4], () => blade(k)) } }, pose() {}, unit: 10, origin: true, base: { heat: 0.8 }, palette: EMBER, paints: PAINTS };
