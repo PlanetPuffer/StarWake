@@ -511,18 +511,20 @@ garbage than the siege gun's; while the wheel's bolts fly, up to 100 KB, as any 
 
 **The scripted pilots** (`tests/walkerkit.js`) do two things for the gantry alone. They turn about upward when they are low, for they flew into the ground under it; given to all it would put the average pilot at 91 to 94% against the siege gun and the Keep, over
 the limit of 90, so those two are measured without it. And they answer the rockets as they leave.
+Turning about upward was at first not enough out of a steep dive: over the ground was then the longer way round, and they went under, at boost, away from its missiles. Of the good pilots lost with the beam gun shot out first, three in four
+had flown into the ground, most of them nearly whole. They now look the higher the steeper they dive. Past some 70 degrees they still go under, and a few in a hundred still hit the ground.
 
 **How the numbers were settled.** Two limits pull against each other: of those who never dodge three in four must die at sector 5, and an average pilot in the slow Mattock must win a third at sector 8. What raises the first without costing the second
 is what only a dodge avoids, and what gives a slow ship time to dodge: rockets slower and closer together (150 a second, 2.2 degrees), a slimmer beam that takes longer to cross. What costs the second without helping the first is harm nobody can turn from:
 its turrets' and missiles'.
-Past that every number only moved the one limit against the other: of its sweeps some 24 in 100 meet whoever never dodges, for most fly past it climbing or diving, and 11 in 100 the Mattock. What gave both room is that **it hits as hard at sector 5 as at 8** (1.1 times
+Past that every number only moved the one limit against the other: of its sweeps some 24 in 100 meet whoever never dodges, for most fly past it climbing or diving, and 11 in 100 the Mattock. What gave both room is that **it hits as hard at sector 5 as at 11** (1.16 times
 its table's damage, `HITS_FROM` in `src/sim/walkerfight.js`; the siege gun and the Keep 1.04 at 5): it had been soft at 5 for the same pilots who found it hard at 8.
 
 **Its beam gun first** pays, and is not the only way. The test of that flew 32 fights a way, where chance alone moves the difference by some eight in a hundred; it now flies 128 for the average pilot and 384 for the good one, its limits as they were. Its rockets had been kept from whoever was within 120
 once the gun was gone; the review found that this left a safe spot over its back with all its guns out, and nothing in the test looked there. The spread is in its place, and the test looks there now. At 12 apart, as first
 spread, both rows passed a ship clear and left safe spots 140 to 240 out (0.22 of a shield and hull a minute); those places are in the test.
 
-**Departures from section 1:** its rockets come at 150 and hit for 60, not 260 and 14 (so that they can be turned from, and are worth turning from); it hits 1.1 times its table at sector 5 as at 8; its beam gun
+**Departures from section 1:** its rockets come at 150 and hit for 60, not 260 and 14 (so that they can be turned from, and are worth turning from); it hits 1.16 times its table from sector 5 to 11; its beam gun
 shot out also half breaks both knees at that end.
 
 **Its beam** burns the ground where it goes in: the fire had been drawn up to 118 under it.

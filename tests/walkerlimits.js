@@ -18,10 +18,10 @@ export const flown = (walker, who, sector, n = FIGHTS, more = {}) => sample(`${w
 });
 const share = (runs, what) => runs.filter((r) => r[what]).length / runs.length;
 
-/** The tests of how hard `walker` is. */
-export function heldHard(walker) {
+/** The tests of how hard `walker` is, over `n` fights of each kind of pilot, and of the average one twice that. */
+export function heldHard(walker, n = FIGHTS) {
   for (const sector of [5, 8, 12]) {
-    const fights = { never: flown(walker, 'never', sector), average: flown(walker, 'average', sector, 2 * FIGHTS), good: flown(walker, 'good', sector) };
+    const fights = { never: flown(walker, 'never', sector, n), average: flown(walker, 'average', sector, 2 * n), good: flown(walker, 'good', sector, n) };
     test(`sector ${sector}: it kills whoever never dodges, an average pilot wins hurt, a good one wins`, () => {
       const never = share(fights.never(), 'died'), average = fights.average(), low = middle(average.filter((r) => r.won).map((r) => r.low)), good = share(fights.good(), 'won');
       const said = `never dodges dies ${never}, average wins ${share(average, 'won')} (lowest ${low.toFixed(2)}), good wins ${good}`;
