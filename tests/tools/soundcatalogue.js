@@ -410,6 +410,7 @@ export function catalogue() {
     twice('Ships coming and going', 'A dropship coming down', 'A dropship glides in to land its troops', 'dropship'),
     twice('Warnings', 'A stalker about to leap', 'It crouches before your wall and its jets light', 'jetsTell', 3.2),
     twice('Ships coming and going', 'A stalker leaping your wall', 'Its jets kick it over', 'jetLeap'),
+    twice('Ships coming and going', 'A dropship\'s shield failing', 'It is shot through, or let go as the hold opens', 'shieldTears'),
     twice('Ships coming and going', 'A ship jumping away', 'One of your wing, a freighter you guarded, a rescued pilot, a courier or a beaten fleet’s ship leaves', 'departure', 'ship'),
     twice('Capital ships', 'A capital ship jumping away', 'It leaves for hyperspace', 'departure', 'capital'),
     ...yourJump(),
