@@ -5,3 +5,8 @@
   till you fix them if they are shot down.
 - The Hangar and the Medical bay are on sale. With a Medical bay, a defending ship shot down flies again once an attack.
 - The shop says that a defending ship hits air, as each defence says what it hits.
+
+### Changed
+
+- **With everything bought, its ships too, Cairn holds about four attacks in five by itself**; without its ships about half. A smaller base still needs you.
+- **Beam towers burn twice as hard**, and they and pop-up guns shoot at the tanks on the ground before a dropship still in its shield.

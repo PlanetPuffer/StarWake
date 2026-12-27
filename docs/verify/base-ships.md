@@ -5,3 +5,5 @@
 - Press Tab+A in flight for an attack. Your ships roll down the strip one after another and lift off it; their places stand empty.
 - Watch one that is hurt: it comes round over the drop, lands on the strip and goes to its place to be mended.
 - After an attack, a ship that was lost stands burnt at its place till you fix it.
+- While it stands there being mended, sparks fly off it.
+- With beam towers on the wall, watch them take the tanks on the ground, not the dropship still in its shield above them.
