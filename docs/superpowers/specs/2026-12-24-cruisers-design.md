@@ -556,13 +556,17 @@ There is no capital here to shell and there are no missiles of a fleet's to burn
   the Bloom's, nor on an elite wave. The world asks it only where it plans a boss-less last wave, so a fleet battle, a planet, a capital raid, a
   story sector and an objective's have none.
 - **A hull of its own.** Flown by scripted pilots, thin parts alone were hardly ever broken. As the Crescent, each has a hull that any shot wears
-  down (Vigil 1500, Bombard 1400, before the sector's scale), and a part that goes takes its share of it.
+  down (Vigil 1250, Bombard 1400, before the sector's scale), and a part that goes takes its share of it.
 - **It is built for a fleet to shoot at**, so its parts have less hull in a wave (`TOUGH`: 0.8 of a battle's, 0.5), and pay less (`PAYS`: 600 in
-  all, the Crescent's figure). The rest of its wave pays as any boss-less sector's last wave does.
+  all, the Crescent's figure, whichever way it is broken). Its ships pay in full, as the Crescent's do: a last wave's lower share is for the
+  ships that wave adds, and this one adds none. So the wave pays about what it did.
 - **What its wave is.** No elite lead; the Vigil's is 0.75 of the size a wave has, the Bombard's 0.9 (`run.js` CRUISER_WAVE).
 - **Rulings on the way.** The Bombard first went round the middle of the sector: the pilots fought half the wave out of its guns' reach, and
   sitting far off paid. It now goes round its mark. Bow on, it hid its breech behind its own length: it lies side on. The Vigil leans its deck, or
   its keel, to its mark, or one plane round it met no gun.
+- **The guide.** Each has its page (`encounters.js`), staged with its real weapons, the Vigil with gunboats to cover. One you break counts, in a
+  wave or in a fleet battle.
+- **Your own capital in the sector** stops the Bombard's shot, as a planet does, and neither cruiser runs into it.
 - **The difficulty model** (`tests/curvekit.js`) takes the cruiser as one more ship of its wave: its parts that count, at their share of hull;
   and its fire as if you never left it (the guns that bear on a place 300 off, measured by `tests/cruiserwave.test.js`; each lamp's burn or each
   great shot landing). It takes the cruiser **last**, after its ships, as build 4 does, and so the Vigil's ships at 1.24 times their work: 55 in 100

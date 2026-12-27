@@ -240,6 +240,7 @@ whole. Each tool's own header says more.
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
+- `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
@@ -261,9 +262,9 @@ whole. Each tool's own header says more.
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.
 - `node tests/tools/crescentfight.mjs [--sides none,compact,hegemony] [--sectors 3,6,10] [--hands weak,average,good,full] [--ships wayfarer|all] [--wing 0] [--seeds 24]
-  [--whole] [--alone] [--at hull] [--hull 1] [--taken]`: a boss-less incursion's last wave, which the Bloom's cruiser leads, by a scripted
-  pilot: how often won, its time and pay, how long the Crescent stood, what broke it and how many it woke, for a change to
-  it or its wave (see that file); in a checkout without it, the wave as it was.
+  [--whole] [--alone] [--at hull] [--hull 1] [--taken] [--rival bloom|compact|hegemony]`: a boss-less rival sector's last wave, which that
+  side's cruiser leads (`--rival`: whose space, so the Crescent, the Vigil or the Bombard), by a scripted pilot: how often won, its time and
+  pay, how long the cruiser stood, what broke it and how many the Crescent woke, for a change to one or its wave (see that file); in a checkout without it, the wave as it was.
 - `node tests/tools/pieces.mjs duel|sector [--roles gunboat,frigate] [--hands average,good] [--sectors 4,8,12] [--seeds n] [--from n] [--aim middle,gun,engine] [--shares 0.7]`:
   what the pieces shot off a gunboat and a missile frigate (sim/pieces.js) do to a fight: the same fights with them and without,
   time, hull lost and pieces off a ship, for a change to a piece's share or what losing it does (see that file).
