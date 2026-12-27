@@ -8,7 +8,7 @@ import { heldEverywhere, heldPlan } from './walkerlimits.js';
 heldEverywhere('gantry');
 
 test('its guns shot out, any of them or all, there is still no safe spot', () => {
-  for (const guns of [[0], [0, 1], [1, 2], [0, 1, 2]]) for (const [out, up] of [[150, 40], [300, 120], [600, 200], [1200, 300]]) for (const side of [0, 1, 2, 3]) {
+  for (const guns of [[0], [0, 1], [1, 2], [0, 1, 2]]) for (const [out, up] of [[60, 150], [70, 100], [150, 40], [300, 120], [600, 200], [1200, 300]]) for (const side of [0, 1, 2, 3]) {
     const at = { walker: 'gantry', out, up, round: (side * Math.PI) / 2 };
     if (!shootsFrom(at)) continue;
     const lost = heldAt({ ...at, guns });

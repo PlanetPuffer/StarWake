@@ -4,7 +4,7 @@ Spec: `docs/superpowers/specs/2026-12-24-planet-fights-design.md`, section 1, bu
 Keep's rules and code.
 
 1. **Its fight, tests first** (`src/sim/walkergantry.js`, `tests/walkergantry.test.js`). Every weapon can be shot out or stood clear of:
-   - `sweep`, its beam gun: a line stands to one side of you, at your height, stops 1.4 s before the beam, and the beam crosses your path. Climb or
+   - `sweep`, its beam gun: a line stands to one side of you, at your height, stops 1.9 s before the beam, and the beam crosses your path. Climb or
      dive. It comes back once more for each knee gone, two at the most. Shot out, it sweeps no more.
    - `curtain`, its belly: whoever is under it, or about to be.
    - `rockets`, its brow: only before it.

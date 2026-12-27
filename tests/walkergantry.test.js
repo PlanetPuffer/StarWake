@@ -174,6 +174,34 @@ test('nor do they leave backward after one who crosses it close and fast', () =>
   assert.ok(left >= 10, `${left} left`);
 });
 
+test('its beam gun gone, no rockets at whoever is close in and low, whom its stamp is for; higher, or with the gun there, they still come', () => {
+  const sent = (out, up, whole) => {
+    const sim = gantry(), w = sim.walker, { yaw } = w.gait;
+    sim.invincible = true;
+    if (!whole) gone(sim, w.guns[0]);
+    w.takes(w.core, 'player');
+    return told(hold(sim, 20, () => { w.gait.yaw = yaw; return by(sim, out, 0, up); }), 'fired').filter((e) => e.gun === 'rockets').length;
+  };
+  assert.equal(sent(90, 60, false), 0);
+  for (const at of [[90, 60, true], [60, 150, false], [70, 100, false], [200, 60, false]]) assert.ok(sent(...at) >= 10, `${at}`);
+});
+
+test('once the first has left, one who gets behind it, or dies, turns none of the rest back over it', () => {
+  for (const way of ['behind', 'dead']) {
+    const sim = gantry(), w = sim.walker, front = by(sim, 300, 0, 110), behind = by(sim, 300, Math.PI, 110), ways = [];
+    sim.invincible = true;
+    w.takes(w.core, 'player');
+    let left = 0;
+    for (let t = 0; t < 40 && left < 10; t += DT) for (const e of told(hold(sim, DT, () => (left && way === 'behind' ? behind : front)), 'fired')) if (e.gun === 'rockets') {
+      left++;
+      ways.push(e.way.x * -Math.sin(w.gait.yaw) + e.way.z * -Math.cos(w.gait.yaw));
+      if (way === 'dead') sim.player.alive = false;
+    }
+    assert.equal(left, 10, `${way}: all of them leave`);
+    assert.ok(ways.every((forward) => forward > 0.4), `${way}: ${ways.map((x) => x.toFixed(1))}`);
+  }
+});
+
 test('its beam gun shot out, at any place on its rail, breaks both knees of one end, and fires no more over the horizon', () => {
   for (const run of [0, 0.01, -0.3, 1, -1]) assert.equal(new Set(legsBeside(WALKERS.gantry, 0, run).map((leg) => Math.sign(WALKERS.gantry.legs.hips[leg][0]))).size, 1, `at ${run}`);
   const sim = gantry(), w = sim.walker;
