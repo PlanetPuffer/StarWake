@@ -205,7 +205,7 @@ export function createStalkers({ emit, ground, surface, list, wallGone, onward, 
       flight.velocity.copy(ship.flight.velocity);
       if (!ship.alive && ship.lander.blow >= BAIL.hard) w.off.add(v.ship.id % v.rig.legs.length);
       emit({ type: 'stalkerBail', id: v.ship.id, pos: flight.position.clone(), first: bails++ === 0 });
-      if (l.springs && !wallGone(v)) warn(v.ship, l.long + SPRINGS);
+      if (l.springs) warn(v.ship, l.long + SPRINGS);
     },
     /** Stalker `v` stands before the section its way goes through: it means to go over. */
     over: (v) => over(v, false),
