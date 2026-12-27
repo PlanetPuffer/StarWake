@@ -17,6 +17,8 @@ const RINGS = [[41, 21, -92], [41, 21, -38], [41, 21, 16], [41, 21, 70], [41, 21
 const SLABS = [[39, -13, -78], [39, -13, -16], [39, -13, 46], [39, -13, 108]], SLAB_LONG = 62;
 const RACKS = [[0, 36, -46], [0, 36, -16], [0, 36, 14]], RACK = { L: 2.6, H: 1.6, D: 0.87 };
 const TURRETS = [{ at: [0, 32, 40], up: 1, yaw: Math.PI }, { at: [0, 32, -71], up: 1, yaw: 0 }, { at: [0, -52, -40], up: -1, yaw: 0 }, { at: [0, -54, 30], up: -1, yaw: Math.PI }];
+/** Its roll jets: a nozzle in a housing at these places along each gun deck's edge, blowing down to bring that side up, and up to bring it down (render/actors.js). */
+const JETS = { x: 55, y: 12, along: [-65, -11, 43, 97], size: 11, slim: 0.45 }, HOUSING = [3, 6, 11];
 const CHEEK = [20, -4, -170];
 const CORE = [0, -3, -205], EMITTER = [0, -3, -222];
 /** Where it breaks in three as it dies: these far along it. */
@@ -142,6 +144,10 @@ function gunDeck(k, guns) {
     k.drum([x, 0], [[0.7, 1.0, 1.0, 'dark'], [1.4, 1.62, 1.62, 'dark'], [1.95, 1.62, 1.62, 'body'], [2.08, 1.5, 1.5, 'patch'], [2.08, 1.3, 1.3, 'dark'], [1.85, 1.28, 1.28, 'soot'], [1.85, 0.01, 0.01, 'soot']], { stand: [0, z], seg: 22, both: true });
     if (!guns.includes(i)) k.drum([x, 0], [[1.8, 1.26, 1.26, 'patch'], [2.14, 1.26, 1.26, 'patch'], [2.3, 0.8, 0.8, 'body'], [2.3, 0.01, 0.01, 'body']], { stand: [0, z], seg: 12, both: true });
   });
+  for (const z of JETS.along) {
+    k.box(kit(HOUSING), kit([JETS.x, JETS.y, z]), { paint: 'body', both: true, cut: 0.06 });
+    k.box([0.2, HOUSING[1] / UNIT + 0.08, 0.6], kit([JETS.x, JETS.y, z]), { paint: 'soot', both: true, cut: 0 }); // its mouths, up and down
+  }
   clutter(k, [2.6, 5.1], SHELF + 0.03, [-11, 15], 44, 5, 0.13, (x, z) => RINGS.every((g) => Math.hypot(x - g[0] / UNIT, z - g[2] / UNIT) > 1.75));
 }
 
@@ -347,6 +353,7 @@ export function dreadnoughtPlan(fit) {
     parts: [...BODY, ...SHUT].map(([x, y, z, w, h, l]) => part('hull', 'box', [2 * w, 2 * h, 2 * l], [x, y, z])),
     boxes: [...BODY, ...SHUT], bared: [...BODY, ...BARE], breaks: BREAKS,
     pivots: [{ at: guns[1], face: UP, up: [0, 0, 1], guns: guns.map((_, i) => i), yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0 }], // straight up out of its racks
+    thrusters: SIDES.flatMap((s) => JETS.along.flatMap((z) => SIDES.map((up) => ({ at: [s * JETS.x, JETS.y + (up * HOUSING[1]) / 2, z], dir: [0, up, 0], size: JETS.size, slim: JETS.slim })))),
     engines: SIDES.flatMap((s) => [5.5, -17.5].map((y) => [s * 12.5, y, 200, 9.8])),
   };
 }

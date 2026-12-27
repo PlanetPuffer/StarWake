@@ -33,6 +33,9 @@ import { SATELLITE_COUNTS, SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { HOSTILE_RANGE, RELAY_FROM, TENDER_FIELDS, TENDER_FROM } from './hostiles.js';
 import { OBJECTIVE_FROM } from './objectives.js';
 import { INTERCEPT_TIME } from './intercept.js';
+import { KNEES_TO_OPEN } from '../gen/walkerplan.js';
+import { WALKER_FROM } from '../gen/walkerpath.js';
+import { walkerPay } from './walkerfight.js';
 
 /** A count as the prose writes it. */
 export function countWords(n) {
@@ -255,6 +258,10 @@ const ENTRIES = {
     name: 'Silo', description: 'A big storage silo: slow to bring down, and the structure worth the most.',
     tip: 'Explosives make short work of it.',
   },
+  walkercore: { // a great walker, by the part whose end is its own (see walkerfight.js)
+    name: 'Great walker', description: 'A siege gun as long as a warship, carried on six legs. It walks its own beat and fires over the horizon, and is never your target: it leaves you alone until you hit it or fly too close. Then it turns its great shell on you, a cone of shot nearer in, its turrets, missiles at whoever is above its gun, and a stamp that throws a ring of dust at whoever is low.',
+    tip: 'Turn off the red line once it stops moving. Any three knees bring it down and open its core: strike there, and pull off when it glows white. Fly far off and it goes back to its work.',
+  },
   carrier: {
     name: 'Carrier', description: 'A command ship with a flight deck, an island aft and a hangar bay in each quarter, that runs past you on long straight legs and comes about level for the next. Deck guns guard it first, and the fighters standing on its deck roll to the catapults and take off two at a time. Hurt, its fore deck is torn off: it lies side-on to you and its bays open. Nearly broken, the shutters drop from its bridge, and it opens the range and scrambles its reserve from hatches in its belly, an elite among them. Flak guns on its hull burst shells where you are heading. Deeper in, mines drop from its keel and escorts guard its bays.',
     tip: `Its hull is armoured while a deck gun stands, then while a bay does. Fly low along the deck, where its guns cannot reach, and shoot the fighters where they stand: each is one fewer to take off. Come at its sides for the bays. Then go for the bridge: what lands on it does half as much again. When a red ring appears ahead, turn off it at once. Its flares come only off a side with a bay standing, never over the deck, burn ${SIDE_FLARES.life} seconds and chase you within ${SIDE_FLARES.leash} of its hull.`,
@@ -374,6 +381,7 @@ const ENTRIES = {
   bridge: { name: 'Bridge', description: 'The glass of its bridge, bare once the last shutters drop. It never breaks: what you land on it hurts the hull half as much again.' },
   core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
   coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },
+  walkerknee: { name: 'Knee', description: `A joint of its legs, with a lit lamp. Any ${countWords(KNEES_TO_OPEN)} gone, in any order, bring it down and open its core. Each one gone, its attacks come closer together.` },
   node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },
 };
 
@@ -394,6 +402,10 @@ function statsOf(id) {
   if (Object.hasOwn(STRUCTURES, id)) {
     const s = STRUCTURES[id];
     return { class: s.class, hull: s.hp, shield: 0, explodes: s.blast !== null, points: s.points };
+  }
+  if (id === 'walkercore') { // the core and the knees that must go before it
+    const { class: cls, hull, shield } = ROLE_STATS[id];
+    return { class: cls, hull: hull + KNEES_TO_OPEN * ROLE_STATS.walkerknee.hull, shield, explodes: false, points: 10 * walkerPay(WALKER_FROM) };
   }
   const s = bossStats(id, Infinity); // a boss with forms at its last, the one it is met in longest
   return { class: s.class, hull: s.hull, shield: s.shield, explodes: false, points: POINTS[id] };
@@ -479,6 +491,7 @@ function foundOf(id, section) {
     return { from, places: [`The boss of ${BOSS_DRAW[id] > 1 ? 'some' : 'a few'} of the sectors from ${from}; the route card says which`] };
   }
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
+  if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
   if (section === 'Ground') return groundPlaces(id);
   if (id === 'courier') return { from: OBJECTIVE_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or a border it holds, that side's", "In open space, a rogue's"] };
   if (id === 'reaver') {
@@ -583,6 +596,7 @@ const PARTS_OF = Object.freeze({
 });
 
 function partsOf(id) {
+  if (id === 'walkercore') return [{ role: 'walkerknee', ...ENTRIES.walkerknee, weaknesses: weaknessesOf(ROLE_STATS.walkerknee) }];
   const { shatter, bodies, plating: hide } = ROLE_STATS[id] ?? {}, ships = shatter?.into ?? (bodies ? [bodies.into] : []), plating = hide?.into;
   const plan = planOf(id);
   const roles = [...new Set(bossParts(plan, 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
@@ -619,7 +633,7 @@ export function encounterFacts(id) {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || id === 'walkercore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

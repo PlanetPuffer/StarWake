@@ -37,6 +37,7 @@ const WAYS = {
   wallLights: { tell: [1] }, spearDraws: { tell: [1.3] }, spearRoars: { opening: [true], on: [false] }, cageCloses: { wide: [0, false], shut: [1, true] }, burstDives: { by: [false], struck: [true] }, rackEmpties: { rack: [0.91] }, swarmStops: { one: [false], last: [true] },
   glassNote: { thin: [1.4, false], thick: [1.8, true] }, glassShot: { thin: [false], thick: [true] }, boostTell: { tell: [1.5] }, lockingUp: { long: [5] }, orbsDrawn: { drawn: [1.5] }, beamLines: { steady: [0], wild: [9] }, furnaceRoar: { spit: [1.6] },
   furnaceSwells: { pulse: [1.6] }, frameBlows: { full: [true], empty: [false] },
+  walkerLays: { tell: [2.6] }, walkerShutters: { tell: [1.1] }, walkerLifts: { tell: [1.3] }, walkerSwells: { tell: [1.3] }, walkerFalls: { fall: [2.8] },
   gustTell: { tell: [1.5] }, groundTell: { rock: [1.5], geyser: [2] }, sacTell: { tell: [1.6] }, lungeTell: { tell: [1.1] },
   hail: { compact: ['compact'], hegemony: ['hegemony'] },
   pickup: { hull: ['hull'], credits: ['credits'] },

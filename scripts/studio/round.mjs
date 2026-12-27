@@ -13,9 +13,13 @@
 //
 //   export const ROUND = {
 //     place: 'cairn',           // or 'space', or a planet's biome
-//     seat: 300,                // how far off it is seen from the pilot's seat
+//     seat: 300,                // how far off it is seen from the pilot's seat; or several, [300, 800]
+//     lens: 17,                 // how wide the view they stand side by side in is (degrees): wider, and so nearer, for great ones in haze
+//     high: 115,                // how far up they stand side by side, clear of what the ground has
+//     tall: 0.4, strip: 200,    // how high the large pictures are, by their width, and the one of all side by side (pixels)
 //     poses: [{ label: 'Flying', up: 45, state: { act: 0, burn: 15 } }, { label: 'Landed, open', up: 0, state: { act: 1 } }],
 //     choices: [{ title: '1. Claws: ...', models: [{ model: 'claw hegemony ship', label: 'Hegemony' }] }],
+//     besideSays: ", today's first", // what stands beside them, in that row's title
 //     beside: [{ model: "today's dropship", label: 'Hegemony' }], // stands in the row of its label, first
 //   };
 //
@@ -64,16 +68,16 @@ export function close(models, sizes, name, pose, yaw, aspect, from = QUARTER) {
   return { things, look: at, eye: add(at, turned(unit(from, (radius * 0.63) / halfHeight(fov, aspect)), yaw)), fov, near: [[0, 0], radius * 2] };
 }
 /** `names` in a line at one scale, seen from the side through a long lens, `aspect` the picture's. */
-export function row(models, sizes, names, pose, aspect) {
+export function row(models, sizes, names, pose, aspect, fov = 17, high = 115) {
   // Each as long as it lies along the line, turned as it stands.
   const yaw = 0.5, long = names.map((n) => sizes[n].x * Math.sin(yaw) + sizes[n].z * Math.cos(yaw)), gap = Math.max(...long) * 0.12, all = long.reduce((a, b) => a + b + gap, -gap);
   const things = [];
   let z = all / 2;
-  for (const [i, name] of names.entries()) { things.push(...standing(models, sizes, name, pose, [0, z - long[i] / 2], yaw, 115, things.length)); z -= long[i] + gap; }
-  const fov = 17, tall = Math.max(...names.map((n) => sizes[n].y)), half = halfHeight(fov, aspect);
+  for (const [i, name] of names.entries()) { things.push(...standing(models, sizes, name, pose, [0, z - long[i] / 2], yaw, high, things.length)); z -= long[i] + gap; }
+  const tall = Math.max(...names.map((n) => sizes[n].y)), half = halfHeight(fov, aspect);
   const away = Math.max((all * 0.52) / (half * aspect), (tall * 0.65) / half);
-  const at = [0, 115 + (pose.up ?? 0) + tall / 2, 0];
-  return { things, look: at, eye: add(at, [away, away * 0.04, 0]), fov, near: [[0, 0], all] };
+  const at = [0, high + (pose.up ?? 0) + tall / 2, 0];
+  return { things, look: at, eye: add(at, [away + (fov > 17 ? all * 0.06 : 0), away * 0.04, 0]), fov, near: [[0, 0], all], clear: fov > 17 };
 }
 /** As the pilot meets it: `seat` off, above and behind, the middle of the screen. */
 export function seated(models, sizes, name, pose, yaw, seat) {
@@ -104,13 +108,13 @@ export function sceneAt({ keys, eye, look = [0, 0, 0], fov = 50, words, seconds,
 
 /** The sheet's cells, each with the shot it wants, and its height. */
 export function layout({ ROUND, MODELS }, sizes, yaw) {
-  const { choices, beside = [], seat = 300 } = ROUND, labels = [...new Set(choices.flatMap((c) => c.models.map((m) => m.label)))];
+  const { choices, beside = [], seat = 300, lens, high, tall = 0.4, strip = 200, besideSays = ", today's first" } = ROUND, seats = [seat].flat(), labels = [...new Set(choices.flatMap((c) => c.models.map((m) => m.label)))];
   const posesOf = (name) => ROUND.poses ?? Object.entries(MODELS.find((m) => m.name === name).poses ?? { '': {} }).map(([label, state]) => ({ label, state }));
   const across = (n) => Math.floor((WIDTH - GAP * (n - 1)) / n), models = choices.flatMap((c) => c.models);
-  const poses = Math.max(...models.map((m) => posesOf(m.model).length)), large = Math.round(across(poses) * 0.4), strip = 200, small = Math.round(across(choices.length) * 0.56);
+  const poses = Math.max(...models.map((m) => posesOf(m.model).length)), large = Math.round(across(poses) * tall), small = Math.round(across(choices.length) * 0.56);
   // A sheet no taller than twice its width: every picture flattened alike where it would be.
-  const heads = (choices.length + 2) * HEAD, pictures = models.length * large + labels.length * strip + labels.length * small;
-  const rows = models.length + 2 * labels.length, k = Math.min(1, (2 * WIDTH - heads - rows * GAP) / pictures);
+  const heads = (choices.length + 1 + seats.length) * HEAD, pictures = models.length * large + labels.length * strip + labels.length * small * seats.length;
+  const rows = models.length + (1 + seats.length) * labels.length, k = Math.min(1, (2 * WIDTH - heads - rows * GAP) / pictures);
   const cells = [];
   let y = 0;
   const line = (title, height, list) => {
@@ -120,16 +124,16 @@ export function layout({ ROUND, MODELS }, sizes, yaw) {
   };
   for (const choice of choices) {
     choice.models.forEach(({ model, label }, i) => line(i ? null : choice.title, large, posesOf(model).map((pose, p) => ({
-      w: across(poses), says: p ? pose.label : [label, pose.label.toLowerCase()].filter(Boolean).join(', '),
+      w: across(poses), says: p ? pose.label : label ? [label, pose.label.toLowerCase()].filter(Boolean).join(', ') : pose.label,
       shot: close(MODELS, sizes, model, pose, yaw, across(poses) / Math.floor(large * k)),
     }))));
   }
   labels.forEach((label, i) => {
     const names = [...beside.filter((b) => b.label === label), ...models.filter((m) => m.label === label)].map((m) => m.model);
     const pose = { state: { ...posesOf(names.at(-1))[0].state, burn: 4 } };
-    line(i ? null : `All side by side, at one scale${beside.length ? ", today's first" : ''}`, strip, [{ w: WIDTH, says: label, shot: row(MODELS, sizes, names, pose, WIDTH / (strip * k)) }]);
+    line(i ? null : `All side by side, at one scale${beside.length ? besideSays : ''}`, strip, [{ w: WIDTH, says: label, shot: row(MODELS, sizes, names, pose, WIDTH / (strip * k), lens, high) }]);
   });
-  labels.forEach((label, i) => line(i ? null : `From your seat, ${seat} off (the middle of your screen)`, small, choices.map((c, n) => {
+  for (const seat of seats) labels.forEach((label, i) => line(i ? null : `From your seat, ${seat} off (the middle of your screen)`, small, choices.map((c, n) => {
     const m = c.models.find((x) => x.label === label);
     if (!m) return { w: across(choices.length) };
     const pose = { ...posesOf(m.model)[0], state: { ...posesOf(m.model)[0].state, ...DRIVE } };
@@ -157,6 +161,7 @@ async function main([file, out, flag]) {
   mkdirSync(dir, { recursive: true });
   if (flag && ROUND.rows && !ROUND.scenes) throw new Error(`${file} has rows but no scenes to film`);
   const cairn = ROUND.place === 'cairn';
+  const names = ROUND.rows ? [] : [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model)])];
   // A Chrome that stalls or crashes is ended and the picture drawn again in a fresh one (scripts/chrome.mjs).
   const camera = keeper(async (browser) => {
     const studio = await openStudio(file, { size: [1280, 720], ratio: 2, extra: fileURLToPath(new URL('yard.js', import.meta.url)), dock: cairn, browser });
@@ -164,14 +169,19 @@ async function main([file, out, flag]) {
     await tab.evaluate(() => { if (starwake.gfx.quality !== 'high') starwake.gfx.setQuality('high'); });
     if (cairn) { await tab.waitForFunction(() => starwake.landWhole, null, { timeout: 90000 }); await tab.evaluate(() => yard.onCairn()); }
     else if (ROUND.place === 'space') await studio.sky('blue', 1.0);
-    else await studio.ground(ROUND.place);
+    else {
+      await studio.ground(ROUND.place);
+      if (names.length) await tab.evaluate((names) => { // ground wide enough for a great one
+        const wide = (n) => { const { x, z } = yard.size(n); return x + z; }, widest = names.reduce((a, b) => (wide(b) > wide(a) ? b : a));
+        if (yard.size(widest).x > 100) yard.land(widest);
+      }, names);
+    }
     return tab;
   });
   let writer = null, part = null;
   const clear = () => { writer?.abort(); if (part) rmSync(part, { force: true }); };
   process.once('exit', clear); // (interrupted: `finally` does not run)
   try {
-    const names = ROUND.rows ? [] : [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model)])];
     const [yaw, sizes] = await camera.use('the models', (tab) => within(LIMIT.set, 'the models to be measured',
       tab.evaluate((names) => [yard.yaw(), Object.fromEntries(names.map((n) => [n, yard.size(n)]))], names)));
     const draw = (shot, size) => camera.use(shot.things[0].name, (tab) => within(LIMIT.frame, 'a picture', tab.evaluate(([shot, size]) => yard.shot(shot, size), [shot, size])));

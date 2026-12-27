@@ -186,16 +186,18 @@ function materialOf(u, { steel = false }, veiled = false) {
   m.customProgramCacheKey = () => `warship${steel ? ' steel' : ''}${veiled ? ' veiled' : ''}`;
   return m;
 }
-/** Its depth alone, drawn before it, so a hull you see through shows its outside and not its inside. */
-function depthOf(u) {
-  const m = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
+/** A flat material of `look` (a basic material's) for a hull whose own is of `u`, its parts where they stand. */
+export function flatOf(u, look) {
+  const m = new THREE.MeshBasicMaterial(look);
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader.replace('void main() {', VERTEX).replace('#include <begin_vertex>', 'vec3 transformed = movedAt;');
   };
-  m.customProgramCacheKey = () => 'warship depth';
+  m.customProgramCacheKey = () => 'warship flat';
   return m;
 }
+/** Its depth alone, drawn before it, so a hull you see through shows its outside and not its inside. */
+const depthOf = (u) => flatOf(u, { colorWrite: false, transparent: true });
 
 const color = (hex) => new THREE.Color(hex);
 const TONGUES = [[0, 0, 1], [0.3, -0.3, 0.7], [-0.35, 0.25, 0.5]]; // a wound's flames: each its place along the plate and across it, as a share of the wound, and how long
@@ -215,6 +217,8 @@ export function createWarship(design, { paints = {} } = {}) {
   const shape = get({ warship: design }, true), { look, unit } = design, moves = createMoves(shape.parts), all = { ...look.paints, ...paints };
   const sites = [...design.fittings, ...design.scars], fours = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0));
   use(shape);
+  const plain = design.far ? get({ warship: design.far }, true) : null; // the same, drawn cheap: its parts and pieces are the near one's
+  if (plain) use(plain);
   const u = {
     ...moves.uniforms, uDial: { value: fours(DIALS) }, uWound: { value: fours(SITES) }, uUnit: { value: unit }, // a wound's place and reach, 0 for none
     uPaint: { value: SLOTS.map((s) => color(all[s] ?? all.body)) }, uFinish: { value: SLOTS.map((s) => { const [rough, metal, lines = 0, edges = 0] = FINISH[s] ?? [1]; return new THREE.Vector4(rough, metal, lines * (look.lines ?? 1), edges * (look.edges ?? 1)); }) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
@@ -226,15 +230,16 @@ export function createWarship(design, { paints = {} } = {}) {
   flame.userData.set(look.flame.burn);
   object.name = design.id;
   object.scale.setScalar(unit);
-  object.add(hull, flame);
+  object.add(hull);
+  if (design.engined !== false) object.add(flame);
   const veiled = design.veil ? [new THREE.Mesh(shape.geometry, depthOf(u)), new THREE.Mesh(shape.geometry, materialOf(Object.assign(u, { uVeil: { value: new THREE.Vector3() }, uMeet: { value: NO_BANDS } }), look, true))] : [];
   veiled.forEach((m, i) => { m.visible = false; m.renderOrder = 0.5 + 0.5 * i; });
   if (veiled.length) { object.add(...veiled); flame.renderOrder = 2; } // after them, for its light to lie over what is seen through
 
   const fittings = Object.fromEntries(design.fittings.map((f) => [f.name, { open: 0, heat: 0, spent: 0, gone: false, yaw: f.yaw ?? 0, pitch: 0, kick: 0 }]));
-  const state = { ...restState(), fittings }, dials = design.fittings.map((f) => fittings[f.name]);
+  const state = { ...restState(), ...design.rest, fittings }, dials = design.fittings.map((f) => fittings[f.name]);
   const pose = () => {
-    dials.forEach((f, i) => u.uDial.value[i].set(f.open, f.heat, f.spent, f.gone ? 1 : 0));
+    for (let i = 0; i < dials.length; i++) { const f = dials[i]; u.uDial.value[i].set(f.open, f.heat, f.spent, f.gone ? 1 : 0); }
     moves.set(state);
   };
   pose();
@@ -307,12 +312,11 @@ export function createWarship(design, { paints = {} } = {}) {
       if (fittings[name]) { fittings[name].gone = true; pose(); }
       burn(wound, i * 0.23);
     },
-    /** That fitting, lost once, stands whole again. */
+    /** That fitting, lost once, stands whole again, or that scar is closed. */
     mend(name) {
       const i = sites.findIndex((s) => s.name === name), wound = sites[i]?.wound;
       u.uWound.value[i].w = 0;
-      fittings[name].gone = false;
-      pose();
+      if (fittings[name]) { fittings[name].gone = false; pose(); }
       for (let n = fires.length - 1; n >= 0; n--) if (fires[n].at === wound.at) fires.splice(n, 1);
     },
     update(dt) {
@@ -327,9 +331,12 @@ export function createWarship(design, { paints = {} } = {}) {
       object.getWorldQuaternion(stand.quaternion);
       wind.set(0, 0.33, 0.94).normalize().applyQuaternion(stand.quaternion);
     },
+    /** Drawn whole (`near`), or cheap, for far off: a design with a `far` of its own. */
+    near(on) { hull.geometry = on || !plain ? shape.geometry : plain.geometry; },
     /** What is its own; its shape is shared, and kept. */
     dispose() {
       use(shape, -1);
+      if (plain) use(plain, -1);
       object.removeFromParent();
       for (const p of pieces ?? []) p.object.removeFromParent();
       for (const m of [hull, flame, ...veiled]) m.material.dispose();
