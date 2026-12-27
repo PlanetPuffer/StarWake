@@ -318,9 +318,8 @@ average scripted pilot, five minutes at most. "Near" is within 900 of the ship. 
 # Upgrades of its own: Shelter and Pull-back (the Compact's; designed and built 2026-12-27)
 
 Only the Meridian can have these ("Added by the owner", above). 10,000 credits each, bought once, for good, in the tab, either first.
-They belong to no part of the ship: a broken part puts neither to sleep. The Hegemony's two and the Bloom's two come later as
-entries in the same list (`src/sim/capitalstate.js` `OWN_UPGRADES`, and their words in `src/ui/capitalmodel.js`); until then those
-sides' tabs show nothing of it.
+They belong to no part of the ship: a broken part puts neither to sleep. The other sides' are entries in the same list
+(`src/sim/capitalstate.js` `OWN_UPGRADES`, and their words in `src/ui/capitalmodel.js`): the next section.
 
 **Shelter** *(Ruling)*
 - **Near** is within **500** of your capital's hull, anywhere round it. A battle's two capitals start 1,800 apart, so it reaches a
@@ -350,7 +349,48 @@ sides' tabs show nothing of it.
 - It shows as your ship's jump flash where you were and at the bay, with the jump's sound, then the landing as always, and one line in the comms.
 
 **In the tab** *(Ruling)*: under the chosen part's line, one row, **Only this ship has these**: each one's name, what it does and when,
-and its price, or `Yours`. A side with none has no row.
+and its price, or `Yours`.
+
+# Upgrades of its own: Foundry, Veil and Old codes (the Hegemony's and the Bloom's; designed and built 2026-12-27)
+
+As the Compact's: 10,000 credits each, once, for good, whatever is broken, in the same row of the tab. The Hegemony's Bolt-on armour is
+still being drawn: until it is built the Bastion's row has one, "Only the Bastion has this".
+
+**Foundry, the Bastion** *(Ruling)*
+- **When you are on the deck** the ship hands you **one item**, free. Being flung out before that (the ship falling) gives none; the opening
+  of a fleet battle, where you start aboard, is no landing and gives none.
+- **Which**: of the kinds you carry that have room, the one with the fewest left (the first in your order of two as short). With all of those
+  full and a kind slot free, any other kind, drawn as the game draws every supply drop, on a stream of its own.
+- **Full up, nothing**, and the comms say so. It is not put in your stock, as a drop you have no room for is: that would pay for landing.
+  What it did not give is there at the next landing.
+- **The next takes 90 seconds.** Land sooner and the comms say how long is left. Repair and rearm hold off landing over and over by costing
+  half as much again each time; a free thing needs a clock. A battle of six to seven minutes gives four or five at the very most.
+- It comes before Rearm, which then takes one fewer from your stock. A change of ship aboard sends it to the stock with the rest you carried.
+- In squadron sectors and fleet battles alike. Ship lost, gone or its bays all broken: there is no landing, so no item.
+
+**Veil, the Hive-ark** *(Ruling)*
+- **Near** is within **500** of the ark's hull, as Shelter's. The ark lies 450 ahead as a home sector opens, so you start inside it.
+- An enemy missile after you there **loses you for good** and flies on straight: one already in the air as you come near, and one just fired,
+  before it has turned at all. They still fire, and at where you are: one can hit you if you sit still.
+- **Your brood too**, each creature by where it is itself.
+- **Missiles only**, whatever fires them, a boss included. Mines that hunt, shells and beams are as ever. Your own missiles, your
+  brood's and the ark's are untouched.
+- It needs the ark standing there: none as it falls or jumps out, or while still jumping in. Its maw shut changes nothing.
+- The first in a sector is said in the comms, with the sound of a cloak; each one shows as sparks where the missile lost you.
+
+**Old codes, the Hive-ark** *(Ruling)*
+- **Once a sector, by itself.** A group is a wave's: some ships of one kind that come together. As one is due, a false order goes out and
+  it comes **20 seconds** later; all the groups of the wave after it wait behind it. Two groups come 1 to 2 seconds apart without.
+- **When**: at the first group due while your hull is **under half**, in any wave. If you are never that low, at the **second half of the last
+  wave**, the sector's biggest: half of it comes, and you have 20 seconds with that half.
+- **Never on the sector's last group.** Only a wave's groups count, a standing relay's extra one with them, and a rival's flight
+  comes late with the group it flies beside; not the boss, nor what comes while the boss is there.
+- **Nothing else moves**: a wave with a group still to come is not cleared, so the waves, their count, the pay and the end are as without, and
+  nothing is drawn differently.
+- **The one kind of battle the ark flies in** is a home sector a navy attacks (squadron, defence), in 85% of them. It is in no fleet battle.
+- It needs the ark standing, as Veil does. It is said in the comms, with the ticks of a radio order.
+
+**In the tab** *(Ruling)*: the Hive-ark has no parts to fix or improve yet (§7), so it shows the whole ship, its one line and this row.
 
 # Built
 
