@@ -5,6 +5,8 @@
 // was lost (the median, s), and the rogues shot down of those that came. For a change to its strikes or its anger.
 //   node tests/tools/standofffight.mjs [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse]
 //     [--sectors 5,8,12] [--mates 0] [--sides none] [--seeds 1-20] [--temper n] [--again n] [--mate n] (standoff.js ANGER's and GROWS')
+// `--hits`: a line of JSON a fight instead, with every rogue's hit on a ship ([when, which ship, by what, its damage on Normal]); with a
+// `--temper` out of reach, other rules of anger can then be tried on the same fights without flying them again.
 import { Vector3 } from 'three';
 import { DUEL_HANDS as HANDS } from '../duelkit.js';
 import { matesAt, shooter } from '../handskit.js';
@@ -24,7 +26,7 @@ import { createSim } from '../../src/sim/world.js';
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
 const list = (name, value) => opt(name, value).split(',');
-const [first, last] = opt('seeds', '1-20').split('-').map(Number), MATES = +opt('mates', 0), PRIMARY = opt('primary', 'pulse');
+const [first, last] = opt('seeds', '1-20').split('-').map(Number), MATES = +opt('mates', 0), PRIMARY = opt('primary', 'pulse'), HITS = args.includes('--hits');
 for (const of of [ANGER, GROWS]) for (const k of Object.keys(of)) of[k] = +opt(k, of[k]);
 
 /** The sector, for `hull` in the gear of `level`, `side` (null: nobody) and `mates` regulars of theirs (only a navy has a squadron). */
@@ -57,19 +59,25 @@ const middle = (a) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.leng
 
 function fly(what) {
   const hands = HANDS[what.hands], sim = sectorOf({ ...what, level: Math.min(5, (hands?.level ?? 3) + Math.max(0, Math.floor((what.number - 5) / 3))) }), pilot = hands ? rounds(shooter(hands, what.seed, { hunts: true })) : what.hands === 'far' ? far() : idle();
-  const m = sim.mission, out = { won: false, died: false, peak: 0, at: null, kills: 0, came: 0 }, seen = new Set();
+  const m = sim.mission, out = { won: false, died: false, peak: 0, at: null, kills: 0, came: 0 }, seen = new Set(), roles = new Map(), hits = [];
+  if (HITS) sim.capitals.forEach((c, i) => {
+    const { struck } = c;
+    c.struck = (shot) => { if (shot.side === 'rogue') hits.push([+m.elapsed.toFixed(2), i, roles.get(shot.source), +(shot.damage / sim.difficulty.damage).toFixed(2)]); struck(shot); };
+  });
   while (!m.done && sim.player.alive) {
     sim.step(DT, pilot(sim));
     for (const c of sim.capitals) out.peak = Math.max(out.peak, c.anger);
-    for (const e of sim.enemies) if (e.attacker) seen.add(e.id);
+    for (const e of sim.enemies) if (e.attacker) { seen.add(e.id); roles.set(e.id, e.role); }
     sim.drainEvents();
   }
+  if (HITS) console.log(JSON.stringify({ ...what, died: sim.player.alive ? null : m.elapsed, hits }));
   return { ...out, won: m.won === true, died: !sim.player.alive, at: m.won === false ? m.elapsed : null, kills: sim.kills, came: seen.size };
 }
 
 for (const hands of list('hands', 'weak,average,good')) for (const hull of opt('ships', 'wayfarer') === 'all' ? SHIP_IDS : list('ships', 'wayfarer')) for (const name of list('sides', 'none')) for (const number of list('sectors', '5,8,12').map(Number)) {
   const flown = [];
   for (let seed = first; seed <= last; seed++) flown.push(fly({ hands, hull, side: name === 'none' ? null : name, number, seed, mates: MATES }));
+  if (HITS) continue;
   const sum = (of) => flown.reduce((n, f) => n + of(f), 0);
   console.log(`${hands.padEnd(8)} ${hull.padEnd(12)} ${name.padEnd(8)} sector ${String(number).padEnd(3)} won ${String(sum((f) => +f.won)).padStart(2)}/${flown.length}  shot down ${sum((f) => +f.died)}  angriest ${middle(flown.map((f) => f.peak)).toFixed(2)}  lost at ${middle(flown.filter((f) => f.at !== null).map((f) => f.at))?.toFixed(0) ?? '-'}  kills ${(sum((f) => f.kills) / flown.length).toFixed(1)} of ${(sum((f) => f.came) / flown.length).toFixed(1)}`);
 }
