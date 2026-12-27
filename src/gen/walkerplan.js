@@ -53,13 +53,13 @@ export const WALKERS = deepFreeze({
     legs: { hips: ringOf(5, 33, 0, 0.3), feet: ringOf(5, 76, 0, 0.3).map(([x, , z]) => [x, z]), thigh: 68, shin: 88, strut: 6, sole: 10.5, reach: 24, bulk: 1.55, knee: 14, tight: 2.45 },
     gait: { stride: 36, swing: 0.2, order: [0, 0.4, 0.8, 0.2, 0.6], lift: 13 },
     guns: [
-      ...ringOf(5, 34, 18, 0.3 + Math.PI / 5).map((at, i) => { const rest = -(0.3 + ((i + 0.5) / 5) * 2 * Math.PI); return { name: `turret-${i + 1}`, kind: 'turret', at, mouths: [[-3.4, 5.8, -32], [3.4, 5.8, -32]], rest: Math.atan2(Math.sin(rest), Math.cos(rest)), arc: 1.3, dip: 0.3, lift: 1.3 }; }),
-      { name: 'flak', kind: 'flak', at: [0, 63, 0], mouths: [[-25.4, 0, -26], [-20.6, 0, -26], [20.6, 0, -26], [25.4, 0, -26]], rest: 0, arc: Math.PI, dip: 0.1, lift: 1.3 },
+      ...ringOf(5, 44, 23, 0.3 + Math.PI / 5).map((at, i) => { const rest = -(0.3 + ((i + 0.5) / 5) * 2 * Math.PI); return { name: `turret-${i + 1}`, kind: 'turret', at, mouths: [[-4.3, 7.3, -40], [4.3, 7.3, -40]], rest: Math.atan2(Math.sin(rest), Math.cos(rest)), arc: 1.3, dip: 0.3, lift: 1.3 }; }),
+      { name: 'flak', kind: 'flak', at: [0, 63, 0], mouths: [[-29.9, 0, -31], [-25.1, 0, -31], [25.1, 0, -31], [29.9, 0, -31]], rest: 0, arc: Math.PI, dip: 0.1, lift: 1.3 },
     ],
-    missiles: Array.from({ length: 5 }, (_, i) => { const a = 0.3 + (i / 5) * 2 * Math.PI; return [Math.sin(a) * 14, 101, -Math.cos(a) * 14]; }),
-    hatches: ringOf(2, 27, 21.5, 0.3 + Math.PI / 2),
+    missiles: Array.from({ length: 5 }, (_, i) => { const a = 0.3 + (i / 5) * 2 * Math.PI; return [Math.sin(a) * 15.5, 101, -Math.cos(a) * 15.5]; }),
+    hatches: [1, 3].map((leg) => ringOf(5, 31, 21, 0.3)[leg]), // over two of its legs, between its guns
     core: { at: [0, 98, 0], radius: 15 },
-    body: [drum([0, 1, 0], 40, 19), drum([0, 37, 0], 27, 18), drum([0, 64, 0], 25, 10), drum([0, 82, 0], 17, 10)],
+    body: [drum([0, 1, 0], 40, 19), drum([0, 37, 0], 29, 18), drum([0, 62, 0], 32, 9), drum([0, 80, 0], 24, 10), ...ringOf(5, 44, 12, 0.3 + Math.PI / 5).map((at, i) => box(at, [12, 7, 13], -(0.3 + ((i + 0.5) / 5) * 2 * Math.PI)))],
   },
   gantry: {
     id: 'gantry', name: 'Gantry', side: 'compact',
