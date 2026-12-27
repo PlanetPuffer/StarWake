@@ -73,7 +73,7 @@ const FRAGMENT = /* glsl */ `
       foam = near * smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.1, 0.5, f)) * smoothstep(0.25, 0.6, fine + 0.35 * near) + (1.0 - smoothstep(0.4, 2.6, deep)) * smoothstep(0.2, 0.6, fine + 0.2);
       // White horses, out where it is deep: they run down the wind in gusts.
       vec2 w = p + vec2(uTime * 7.0, uTime * 4.0);
-      foam += (1.0 - near) * smoothstep(0.45, 0.75, wide.g) * smoothstep(0.7, 0.86, texture2D(uSlow, vec2((w.x * 0.8 + w.y * 0.6) / 38.0, (w.y * 0.8 - w.x * 0.6) / 120.0)).g) * smoothstep(0.35, 0.6, fine) * 0.5 * smoothstep(70.0, 280.0, length(cameraPosition - vWorld)); // (none close by, where they would be drawn large)
+      foam += (1.0 - near) * smoothstep(0.45, 0.75, wide.g) * smoothstep(0.7, 0.86, texture2D(uSlow, vec2((w.x * 0.8 + w.y * 0.6) / 38.0, (w.y * 0.8 - w.x * 0.6) / 120.0)).g) * smoothstep(0.35, 0.6, fine) * 0.6 * smoothstep(40.0, 200.0, length(cameraPosition - vWorld)); // (none close by, where they would be drawn large)
       foam = uShore * min(foam, 1.0) * (0.4 + 0.8 * texture2D(uSlow, p / 27.0).g);
       col = mix(col, uSunColor * 0.5 + uHorizon * 0.3, min(foam, 1.0));
     }

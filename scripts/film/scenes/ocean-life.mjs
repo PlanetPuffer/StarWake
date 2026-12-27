@@ -63,7 +63,7 @@ export const SCENES = (options) => {
   return {
     shore: seat(over('Surf and palms', 'ocean', grove({ up: 30, off: 45, share: 0.6 }), { seed, settled: 9, seconds: 7 })),
     high: seat(over('From 300 up', 'ocean', grove({ up: 300, off: 90, share: 0.75 }), { seed, settled: 9, seconds: 5 })),
-    village: seat(over('A village and its boats', 'ocean', by({ up: 26, off: 48, share: 0.6 }), { seed, settled: 14, seconds: 8 })),
+    village: seat(over('A village and its boats', 'ocean', by({ up: 24, off: 42, share: 0.8, speed: 62 }), { seed, settled: 14, seconds: 8 })),
     middle: seat(over('From 100 up', 'ocean', by({ up: 100, off: 60, share: 0.75 }), { seed, settled: 14, seconds: 5 })),
     leap: whales('A whale leaps', true, { seed, seconds: 5, up: 30 }),
     rest: whales('Whales at the surface', false, { seed, seconds: 8, up: 24, speed: 38 }),

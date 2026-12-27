@@ -24,9 +24,9 @@ const FRAGMENT = /* glsl */ `
 uniform sampler2D uSlow; uniform vec3 uLit; varying vec4 vAt;
 void main() {
   float x = abs(vAt.x), f = texture2D(uSlow, vec2(vAt.x * 0.6, vAt.w / 17.0)).g, e = x + 0.5 * (f - 0.5), old = clamp(1.0 - vAt.y, 0.0, 1.0);
-  float arm = smoothstep(0.35, 0.8, e) * (1.0 - smoothstep(0.85, 1.1, e)) * step(x, 1.0), mid = (1.0 - smoothstep(0.1, 0.6, x)) * old;
+  float arm = smoothstep(0.35, 0.8, e) * (1.0 - smoothstep(0.85, 1.1, e)) * step(x, 1.0), mid = (1.0 - smoothstep(0.05, 0.45, x)) * old;
   float sheet = step(1.0, x) * (2.0 - x) * smoothstep(0.3, 0.75, texture2D(uSlow, vec2(vAt.w / 15.0, x * 0.3)).g + 0.3 * (2.0 - x));
-  gl_FragColor = vec4(uLit, 0.7 * vAt.z * min(1.0, arm + sheet * 0.6 + mid * 0.8) * smoothstep(0.0, 0.06, vAt.y) * pow(max(old, 0.0), 0.75) * smoothstep(0.25, 0.6, f + 0.25 * old));
+  gl_FragColor = vec4(uLit, 0.7 * vAt.z * min(1.0, arm + sheet * 0.6 + mid * 0.5) * smoothstep(0.0, 0.06, vAt.y) * pow(max(old, 0.0), 0.75) * smoothstep(0.25, 0.6, f + 0.25 * old));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
