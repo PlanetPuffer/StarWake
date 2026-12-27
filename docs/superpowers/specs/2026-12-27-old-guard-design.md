@@ -14,27 +14,47 @@ badly hurt, he comes and fights beside you*:
 
 > "Make it different from the wayfarer, wayfarer is just what I said as a reference."
 
-**Everything below is a proposal** until the owner has chosen.
-## 1. His ship: three looks
+On the first round of three ships (the Mantle, the Shieldwall and the Mended, now gone), the same day:
 
-He guarded the beacon road before there were two navies. So: the paint of the beacons and their tender, cream gone yellow, brass rims and
-amber lights, mended with whatever plate there was; no navy's colours. About the size of your own fighter. Every look has the same
-one great gun, a rack of mines on its back, a shield, and a lamp that stands up out of his back as he uses his ability. They
-differ in how he carries the shield, and that is the ship's whole outline.
+> "The 3 ships look kinda ass, it needs to be on par in terms of design of our ships. Make him stay 1 minute. Amos is good."
 
-| | At first sight | Flying | Holding the post |
+So **settled: he stays 60 s, and his name is Amos Hale.** Everything else below is a proposal until the owner has chosen.
+
+## 1. His ship: three new looks
+
+He guarded the beacon road before there were two navies. So: the beacons' own cream, brass and midnight blue, no navy's colours, and amber
+light. A proud ship first and a guardian second; its age is in small things, a panel that does not match and a crack closed by hand. Each
+has the same one great gun built along its nose, three mines you can see, and a lamp that stands up as he uses his ability. In each the
+shield is a part of the ship that swings round, never a plate carried beside it.
+
+| | Flying | Holding the post | The mines |
 |---|---|---|---|
-| **A. The Mantle** | A round iron hull under a cloak of armour | Two great plates, bent at the shoulder, hang down his sides like walls | They run forward on rails and stand round his head |
-| **B. The Shieldwall** | A tall shield that flies | One kite shield as tall as he is long, split down its middle for the gun; he looks out over it. Its halves lie back like a bow | They swing open into a wall |
-| **C. The Mended** | A gun on one arm, a shield on the other | His left side was shot away, and the living hull grew him a shield there out of the old plates | He brings it round before him |
+| **A. The Eagle** | A long nose, and wings bent like a gull's: down to an engine at the elbow, then up. One big engine, two small | The outer wings turn to face forward and feathers stand up on the inner ones: an eagle with its wings spread | Roll out between the two tails |
+| **B. The Compass** | A lance with four swept blades, an X from the front, and one great engine | The blades swing out and each opens into three: a compass star | Half sunk in pods round the engine |
+| **C. The Visor** | A needle that spreads into one long curved wing, like a cloak over his shoulders. Two engines in its roots | The wing's whole upper armour lifts like a knight's visor and drops to stand before him, his glass and lamp in the gap | In a trough between the engines |
 
 Two states of each:
 
-- **Half grown over**, as you duel him: his left side is under the living hull, broad plum folds with the Bloom's cold light in the seams.
-- **Come in**, as he helps you: it has let go. A crooked weld is left where it closed him, with his lamp's own warm light in it.
+- **Half grown over**, as you duel him: his left side is under the living hull, lapped plates, ribs and thorns with the Bloom's green light in the seams.
+- **Come in**, as he helps you: it has let go. A crack closed by hand is left there, with his own amber light in it.
 
-**My pick: B.** It says guardian before you know who he is, from any side, and no other fighter stands tall. A is the heaviest and
-the safest. C tells the most story and has the weakest outline until the shield comes round.
+**My pick: C.** It has the cleanest shape in flight, and the shield is a surprise. A is the richest and the busiest. B is the
+boldest from the front, and the lower blades can look like legs from the side.
+
+**Judged blind.** A fresh reviewer each time saw only pictures of three of these and the Starwake, the Interceptor and the
+Switchblade, not told which were new, and put all six in order:
+
+| Round | Best to worst |
+|---|---|
+| 1 | Eagle, Starwake, Interceptor, Compass, Switchblade, *Bastion* |
+| 2 | Interceptor, Starwake, Eagle, Compass, Switchblade, *Spire* |
+| 3 | **Visor**, Interceptor, Starwake, Compass, Eagle, Switchblade |
+
+The third ship came last twice (the Bastion, then the Spire: both with tall plates standing on the hull) and was drawn again from nothing each
+time. After round 3 the Compass got a pointed nose and fewer bands, and the Visor lost two small rams; those were not judged again.
+
+**Size and cost.** 3.3 to 3.4 from the middle to the furthest point, between the Gunship (3.2) and the Switchblade (4.0). Triangles, against
+the Starwake's 16,886 with its guns on: Eagle 10,552 (15,030 half grown over), Compass 12,544 (16,202), Visor 9,218 (13,114).
 
 ## 2. What he carries: locked in
 
@@ -65,7 +85,7 @@ with it fitted.
 2. **The chance.** When your hull falls under a quarter: one in two. If not, the chance is there again once your hull has
    been back over a half and falls again. At most once a run. The draws come from the run's seed, so reloading does not change them.
 3. **He comes.** He jumps in some 300 behind you after 2 s, says one line in the comms under his own name, and Holds the post at once: that is what draws fire off you.
-4. **He fights 35 s**, no further than 400 from you, going for whoever is on you, then for what you aim at. Then a word, and he jumps.
+4. **He fights 60 s** (the owner; it was 35), no further than 400 from you, going for whoever is on you, then for what you aim at. Then a word, and he jumps.
 5. **Driven off, never lost.** At no hull he smokes, says so and jumps early. He is back the next run.
 6. He does not mend you, and dying in one blow gets you nobody: he is no second life.
 
@@ -77,21 +97,27 @@ with it fitted.
 | At a boss | Yes. Its shots go for him by the rule they have for squadmates. The shield never stops a boss's great blow, and his lamp does not turn a boss, only its escorts |
 | Defending Cairn | Yes, once an attack. He guards you, not the buildings |
 | Chapter 4 again | No: you are fighting him |
-| Chapter 5 | He comes the first time you fall under a quarter, with no chance about it, relic fitted or not, and stays 60 s. It is her ship |
+| Chapter 5 | He comes the first time you fall under a quarter, with no chance about it, relic fitted or not. He stays his usual 60 s. It is her ship |
 
 **Fair.** The difficulty bands fly without him, as with every relic, and none is changed for him. The other relics touch no number of a
 fight; this one does, so the build must measure him: `clears` and `bossfights` with him coming every time the chance is there. Limits to
 hold: whole runs won up by no more than 5 in 100; no boss killed more than 10% sooner; he makes under a fifth of a sector's kills. If one breaks,
-his gun gets weaker, not the enemies stronger. A passive player far off must not win by him, which 35 s sees to.
+his gun gets weaker, not the enemies stronger.
+
+**What 60 s does to those limits.** He is there 1.7 times as long: about 37 slugs and three Holds of the post, where 35 s gave 21 and two. The limits
+stay as they are, so all of them are tighter, and the gun is what gives:
+
+- *Runs won, and his share of the kills.* If all his fire landed he would do 1.7 times the harm. Expect the slug to come down from 40 to
+  about 25 to keep the same whole; measure from there.
+- *Bosses.* A boss's last quarter is often shorter than a minute, so he may now be there to its end. This is the likeliest to break. If it does,
+  his slugs do less to a boss, before anything else is touched.
+- *A passive player.* 35 s was the whole of what stopped a player who sits far off from winning by him, and 60 s is long enough to clear a wave. So a
+  rule takes its place: **he backs you up, he does not fight for you.** When you have hit nothing for 8 s he holds his fire and only guards
+  you, until you hit something again. The build tests a player who never fires: that run must end as it does without him.
 
 ## 4. His name
 
-- **Amos Hale**, my pick: short, plain, of an older time.
-- **Edmund Holt**
-- **Tobias Reeve** (a reeve was a man set to keep watch over a place)
-
-None is in the game's names for pilots, aces or wingmen, or in the story. Until he comes in he is "The old guard", in the duel and in the log; after, the
-comms show his name.
+**Amos Hale** (the owner: "Amos is good"). Until he comes in he is "The old guard", in the duel and in the log; after, the comms show his name.
 
 ## 5. His lines
 
@@ -139,12 +165,12 @@ In the comms, never in the middle of the screen. One is drawn at random, and non
 
 ## Open, for the owner
 
-1. Which look? (B is my pick.) A mix can be drawn, such as B's shield with C's living hull in it.
-2. Which name?
+1. Which look? (C is my pick.)
+2. He holds his fire when you have hit nothing for 8 s, so nobody wins by hiding behind him: right?
 3. One in two, once a run: is that rare enough to be special and common enough to be seen? A run with two bad moments sees him three times in four.
 4. Chapter 5: sure to come, relic or not?
 
 ## Not done
 
-Rough models: no turning, braking or hurt looks, no shield light, no sound. Nothing has been flown, so every number is a guess to be measured. The finished ship is drawn
-once a look is chosen; the words and design files of the story are changed with the build.
+The models move (nozzles, flaps, tails, gun, mines, lamp, shield) but have no hurt looks, no shield light and no sound. Nothing has been flown, so every
+number is a guess to be measured. The words and design files of the story are changed with the build.
