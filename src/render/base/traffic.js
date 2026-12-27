@@ -2,7 +2,6 @@
 // things that stand there: freight from space to the lift, ammunition from the lift to the guns, parts to the ships, people between the houses and
 // the tower and from space to it, a pair on patrol from the strip. What is not bought, or is broken, is nobody's errand.
 import { CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, LOT_HALF, PADS, PLATES, SPOTS, STRIP, STRIP_DECK, TOWN_FOOT, grownBy, offWay, plateSize, topAt } from '../../gen/baseplan.js';
-import { berthOf } from '../../gen/baseberths.js';
 import { BRIDGE, berthBy, stackBy } from './cliff.js';
 import { BED, ammunition, cart, cutter, freight, freighter, hauler, pad, parts, party, shuttle, skiff } from './craft.js';
 import { BEAT, ROUND, ROWS, lay, load, people, placed, wayFrom } from './timetable.js';
@@ -20,9 +19,6 @@ export function level(top, [x, z], r, rough = 0.9) {
   }
   return high - low < rough ? high : null;
 }
-/** How far (x, z) lies from the middle of the nearest of the base's own ships at home, and how far out such a ship reaches. */
-export const offShips = ({ ships, lots }) => { const at = ships.map((_, i) => berthOf(i, lots).at); return ([x, z]) => at.reduce((least, [p, , q]) => Math.min(least, Math.hypot(x - p, z - q)), Infinity); };
-export const SHIP_OUT = 4.6;
 /** Whether (x, z) lies `by` off the carts' ways. */
 export const offWays = ([x, z], by) => CARTWAYS.every((way) => offWay(way, x, z) > by);
 
@@ -77,10 +73,10 @@ const WORKS = { homes: 'the Homes', workshop: 'the Workshop', hangar: 'the Hanga
  */
 const space = (deg, up = 330) => ({ name: 'space', at: [polar(deg, AWAY)[0], LEVEL + up, polar(deg, AWAY)[1]], gone: true });
 const runway = { name: 'the strip', by: 'strip', at: [-80, STRIP_DECK + 0.3, STRIP.z], yaw: Math.PI / 2, run: 70, landed: 42 };
-/** All that stands of `state`, off the terraces, clear of its domes, its ships at home and of what hangs over its plate (a crane, by `top`): `at(id, name)`: the place by it, or null. */
+/** All that stands of `state`, off the terraces, clear of its domes and of what hangs over its plate (a crane, by `top`): `at(id, name)`: the place by it, or null. */
 function standing(state, top) {
-  const { lots, spots } = state, domes = domesOf(state), off = offShips(state), whole = (list) => Object.entries(list).filter(([, t]) => t && !t.broken);
-  const at = (id, name) => { const p = PLATES[id], r = plateSize(id); return p && open(domes, p, r) && off(p) > r + SHIP_OUT && level(top, p, r, 6) !== null ? { name, by: id, at: [p[0], plateHigh(p, r), p[1]], plate: r } : null; };
+  const { lots, spots } = state, domes = domesOf(state), whole = (list) => Object.entries(list).filter(([, t]) => t && !t.broken);
+  const at = (id, name) => { const p = PLATES[id], r = plateSize(id); return p && open(domes, p, r) && level(top, p, r, 6) !== null ? { name, by: id, at: [p[0], plateHigh(p, r), p[1]], plate: r } : null; };
   const owned = grownBy(state);
   return {
     works: (kind) => { const found = whole(lots).find(([, t]) => t.id === kind); return found ? at(found[0], WORKS[kind]) : null; },
@@ -178,12 +174,11 @@ function road(points) {
   return { long, at(d, aside) { const [p, q, o] = [on(d - 4), on(d + 4), on(d)], n = Math.hypot(q[0] - p[0], q[1] - p[1]); return [o[0] - ((q[1] - p[1]) / n) * aside, o[1] + ((q[0] - p[0]) / n) * aside]; } };
 }
 /** Where a cart may stand by a road, off it and by the door of something that stands: { d: how far along, side, by }, `NEXT` apart at the least. */
-function bays({ long, at }, doors, top, off) {
+function bays({ long, at }, doors, top) {
   const out = [], NEXT = 30;
-  for (let d = 0; d < long; d += 3) if (off(at(d, 0)) < 3 + SHIP_OUT) return out; // (its ships stand on the road: it is shut)
   for (let d = 0; d < long - NEXT; d += 5) for (const side of [BAY, -BAY]) {
     const p = at(d, side), by = doors(p);
-    if (!by || (out.length && d - out.at(-1).d < NEXT) || off(p) < 5.2 + SHIP_OUT || ![-18, -15, -12, -9, -6, -3, 0, 3, 6, 9, 12, 15, 18].every((e) => { const q = at(d + e, side * Math.max(0, 1 - Math.abs(e) / KERB)), y = level(top, q, 5.2); return y !== null && Math.abs(y - topAt(...q)) < 0.3 && (e || offWays(q, BAY - 1.2)); })) continue;
+    if (!by || (out.length && d - out.at(-1).d < NEXT) || ![-18, -15, -12, -9, -6, -3, 0, 3, 6, 9, 12, 15, 18].every((e) => { const q = at(d + e, side * Math.max(0, 1 - Math.abs(e) / KERB)), y = level(top, q, 5.2); return y !== null && Math.abs(y - topAt(...q)) < 0.3 && (e || offWays(q, BAY - 1.2)); })) continue;
     out.push({ d, side, by });
   }
   return out;
@@ -197,7 +192,7 @@ const DOOR = 16;
 function* driven(state, top) {
   const high = (x, z) => topAt(x, z) + 0.3;
   for (const [w, begins] of CARTS.entries()) {
-    const { long, at } = road(CARTWAYS[w]), all = bays({ long, at }, doorsOf(state, w === 0), top, offShips(state)), many = Math.min(begins.length, Math.floor(all.length / 2));
+    const { long, at } = road(CARTWAYS[w]), all = bays({ long, at }, doorsOf(state, w === 0), top), many = Math.min(begins.length, Math.floor(all.length / 2));
     for (const [n, from] of begins.slice(0, many).entries()) { // each its own doors, all the way round
       const mine = all.filter((_, i) => i % many === n).slice(0, 5), aside = (d, { d: at_, side }) => side * Math.max(0, 1 - Math.abs(d - at_) / KERB), end = (o) => { const [x, z] = at(o.d, o.side); return { at: [x, high(x, z), z], by: o.by }; };
       const trips = mine.map((a, i) => {
