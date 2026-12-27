@@ -74,7 +74,7 @@ export const OBJECTIVES = Object.freeze({
   // none, with no wing. Never drawn (it has no share): storycard.js puts its card on the route. The war does not hear of it.
   beacon: Object.freeze({
     share: 0, wingOdds: 0, wing: 0,
-    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 5 }) }),
+    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 1 }) }),
     wingField: 0,
     found: (t) => t.kind === 'open',
     won: null, lost: null,
@@ -82,7 +82,7 @@ export const OBJECTIVES = Object.freeze({
   // The living hull (wound.js), the story's second: a defend in open space, likewise.
   wound: Object.freeze({
     share: 0, wingOdds: 0, wing: 0,
-    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 5 }) }),
+    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 4 }) }),
     wingField: 0,
     found: (t) => t.kind === 'open',
     won: null, lost: null,

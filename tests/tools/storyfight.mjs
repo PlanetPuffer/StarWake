@@ -2,7 +2,7 @@
 // gear it is given there and a level more for every three sectors past the fifth): how often each wins the first beacon
 // (chapter 1, src/sim/beacon.js), the wound (2, wound.js) and the standoff (3, standoff.js), with which ship and main gun,
 // alone or with mates, at which sector and for whom. `idle` lies where it starts, `far` flies off and stays away: both must
-// lose. For each: won of flown, how often the pilot was shot down, what was left of what they guard (the median, 0 to 1: the
+// lose. For each: won of flown, how often the pilot was shot down and their hull at its worst (the median), what was left of what they guard (the median, 0 to 1: the
 // tender's or the hull's health, what the angrier ship had left of its temper; at its worst), when it was lost (the median, s),
 // and the rogues shot down of those that came. For a change to any of the three.
 //   node tests/tools/storyfight.mjs [--chapter 1|2|3] [--hands weak,average,good,idle,far] [--ships wayfarer,...|all]
@@ -17,7 +17,7 @@ import { DT, controls } from '../simkit.js';
 import { stationHealth } from '../../src/sim/defend.js';
 import { targetable } from '../../src/sim/ai.js';
 import { shipHit } from '../../src/sim/boss.js';
-import { forwardOf } from '../../src/sim/flight.js';
+import { forwardOf, rightOf } from '../../src/sim/flight.js';
 import { PRIMARY_IDS } from '../../src/sim/arsenal.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
 import { SHIP_IDS, shipStats, startingProgress, trackIds } from '../../src/sim/progress.js';
@@ -50,26 +50,30 @@ function sectorOf({ hull, level, side, number, seed, mates, primary }) {
   };
   return createSim({ ...sectorOptions(run), ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item(primary), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
 }
-/** `pilot`, who flies round a great hull that stands between them and what they are after, as anyone would, and does not fire into it. */
+const AHEAD = 130; // round the living hull they look this far down their own nose too
+/** `pilot`, who flies round a great hull (a warship, the living hull) that stands between them and what they are after, as anyone would, and does not fire into it. */
 function rounds(pilot) {
-  const off = new Vector3(), nose = new Vector3();
+  const off = new Vector3(), nose = new Vector3(), to = new Vector3(), line = CHAPTER === 2 ? rightOf : forwardOf; // the way a hull is long
+  const blocks = (hull, at, foe) => shipHit(hull, at, foe.flight.position, 12, 1) !== null
+    || (CHAPTER === 2 && shipHit(hull, at, to.copy(at).addScaledVector(nose, AHEAD), 12, 1) !== null);
   return (sim) => {
     const c = pilot(sim), at = sim.player.flight.position, foe = sim.player.target ?? nearest(sim);
-    const hull = foe && sim.capitals.find((cap) => shipHit(cap, at, foe.flight.position, 12, 1) !== null);
+    forwardOf(sim.player.flight.quaternion, nose);
+    const hull = foe && (CHAPTER === 2 ? [sim.station].filter((s) => s?.alive) : sim.capitals).find((h) => blocks(h, at, foe));
     if (!hull) return c;
     off.copy(at).sub(hull.flight.position);
-    off.addScaledVector(forwardOf(hull.flight.quaternion, nose), -off.dot(nose)).normalize(); // straight off its length
+    off.addScaledVector(line(hull.flight.quaternion, nose), -off.dot(nose)).normalize(); // straight off its length
     return { ...c, fire: false, throttle: 1, aimDir: off.multiplyScalar(1.1).add(nose.copy(foe.flight.position).sub(at).normalize()).normalize() };
   };
 }
-/** `pilot`, who with nobody to fight goes back to what they guard, as anyone would, and round it if it stands in the way. */
+/** `pilot`, who with nobody to fight goes back to within BACK_AT of what they guard, and waits there. */
 function minds(pilot) {
   const to = new Vector3();
   return (sim) => {
     const at = guarded(sim)?.flight.position;
     if (!at || nearest(sim)) return pilot(sim);
     const d = to.copy(at).sub(sim.player.flight.position).length();
-    return controls(sim, { aimDir: to.divideScalar(d).clone(), throttle: d > BACK_AT ? 1 : 0.2 });
+    return d > BACK_AT ? controls(sim, { aimDir: to.divideScalar(d).clone(), throttle: 1 }) : controls(sim);
   };
 }
 const BACK_AT = 200;
@@ -83,9 +87,9 @@ const far = () => (sim) => { const f = sim.player.flight; return controls(sim, {
 const middle = (a) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : null);
 
 function fly(what) {
-  const hands = HANDS[what.hands], sim = sectorOf({ ...what, level: LEVEL || Math.min(5, (hands?.level ?? 3) + Math.max(0, Math.floor((what.number - 5) / 3))) }), shoots = hands && shooter(hands, what.seed, { hunts: true }), pilot = hands ? (CHAPTER === 3 ? rounds : minds)(shoots) : what.hands === 'far' ? far() : idle();
+  const hands = HANDS[what.hands], sim = sectorOf({ ...what, level: LEVEL || Math.min(5, (hands?.level ?? 3) + Math.max(0, Math.floor((what.number - 5) / 3))) }), shoots = hands && shooter(hands, what.seed, { hunts: true }), pilot = hands ? [minds, (p) => minds(rounds(p)), rounds][CHAPTER - 1](shoots) : what.hands === 'far' ? far() : idle();
   let t = 0;
-  const m = sim.mission, out = { won: false, died: false, least: 1, at: null, kills: 0, came: 0 }, seen = new Set(), roles = new Map(), hits = [];
+  const m = sim.mission, out = { won: false, died: false, least: 1, hull: 1, at: null, kills: 0, came: 0 }, seen = new Set(), roles = new Map(), hits = [];
   if (HITS) sim.capitals.forEach((c, i) => {
     const { struck } = c;
     c.struck = (shot) => { if (shot.side === 'rogue') hits.push([+m.elapsed.toFixed(2), i, roles.get(shot.source), +(shot.damage / sim.difficulty.damage).toFixed(2)]); struck(shot); };
@@ -93,6 +97,7 @@ function fly(what) {
   while (!m.done && sim.player.alive) {
     sim.step(DT, pilot(sim));
     out.least = Math.min(out.least, health(sim));
+    out.hull = Math.min(out.hull, Math.max(0, sim.player.dmg.hull / sim.player.dmg.hullMax));
     t += DT;
     for (const e of sim.enemies) if (e.attacker) { seen.add(e.id); roles.set(e.id, e.role); }
     sim.drainEvents();
@@ -109,5 +114,5 @@ for (const hands of list('hands', 'weak,average,good')) for (const hull of opt('
   if (HITS) continue;
   const sum = (of) => flown.reduce((n, f) => n + of(f), 0);
   const lost = flown.filter((f) => !f.won);
-  console.log(`${hands.padEnd(8)} ${hull.padEnd(12)} ${name.padEnd(8)} sector ${String(number).padEnd(3)} ${primary.padEnd(8)} won ${String(sum((f) => +f.won)).padStart(2)}/${flown.length}  shot down ${sum((f) => +f.died)}  least left ${middle(flown.map((f) => f.least)).toFixed(2)}  took ${middle(flown.filter((f) => f.won).map((f) => f.took))?.toFixed(0) ?? '-'}  lost at ${middle(lost.map((f) => f.at))?.toFixed(0) ?? '-'}  kills ${(sum((f) => f.kills) / flown.length).toFixed(1)} of ${(sum((f) => f.came) / flown.length).toFixed(1)}`);
+  console.log(`${hands.padEnd(8)} ${hull.padEnd(12)} ${name.padEnd(8)} sector ${String(number).padEnd(3)} ${primary.padEnd(8)} won ${String(sum((f) => +f.won)).padStart(2)}/${flown.length}  shot down ${sum((f) => +f.died)}  own hull ${middle(flown.map((f) => f.hull)).toFixed(2)}  least left ${middle(flown.map((f) => f.least)).toFixed(2)}  took ${middle(flown.filter((f) => f.won).map((f) => f.took))?.toFixed(0) ?? '-'}  lost at ${middle(lost.map((f) => f.at))?.toFixed(0) ?? '-'}  kills ${(sum((f) => f.kills) / flown.length).toFixed(1)} of ${(sum((f) => f.came) / flown.length).toFixed(1)}`);
 }
