@@ -10,7 +10,8 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { createSim } = await import('../src/sim/world.js');
-const { planLife, solidsOf, keepsOf, shuttleAt, COUNTS, KINDS, VARIANT } = await import('../src/render/citylayout.js');
+const { planLife, COUNTS, KINDS } = await import('../src/render/citylayout.js');
+const { CRAFT, VARIANT, keepsOf, shuttleAt, solidsOf } = await import('../src/gen/citytraffic.js');
 const { createCityLife, craftGeometry, COLOURS } = await import('../src/render/citylife.js');
 const { createSurfaceWorld } = await import('../src/render/surface.js');
 const noBake = () => () => {}; // nothing is drawn here (see gfx.bake)
@@ -28,7 +29,7 @@ const citySim = (seed) => createSim({ seed, surface: { biome: 'city' }, sector: 
 const SEEDS = [1, 2, 8];
 let convoySeed = 3;
 while (!citySim(convoySeed).convoy) convoySeed++;
-const cities = [...SEEDS, convoySeed].map((seed) => { const sim = citySim(seed); return { seed, sim, life: planLife(sim) }; });
+const cities = [...SEEDS, convoySeed].map((seed) => { const sim = citySim(seed); return { seed, sim, life: planLife(sim), flown: sim.traffic.plan }; });
 const flat = (x, z, p) => Math.hypot(x - p.x, z - p.z);
 
 test('no two street lamps stand together: one at each corner, not two', () => {
@@ -50,7 +51,7 @@ test('no two street lamps stand together: one at each corner, not two', () => {
 const gap = (solids, x, y, z) => solids.reduce((least, [sx, sy, sz, r]) => (Math.abs(sx - x) - r > least || Math.abs(sz - z) - r > least ? least : Math.min(least, Math.hypot(sx - x, sy - y, sz - z) - r)), Infinity);
 
 test('every lane keeps 15 off what is solid, 20 off the domes and 80 off the targets and generators, and is 120 long', () => {
-  for (const { seed, sim, life } of cities) {
+  for (const { seed, sim, flown: life } of cities) {
     const all = solidsOf(sim), keeps = keepsOf(sim);
     assert.ok(sim.domes.length && keeps.length > sim.domes.length, `seed ${seed} has no domes or targets to keep off`);
     assert.ok(life.lanes.length > 100, `seed ${seed}: ${life.lanes.length} lanes`);
@@ -77,7 +78,7 @@ test('no lane runs inside the bowl, though it is open over a crossing', () => {
     if (l.kind !== 'bowl') continue;
     bowls++;
     const top = sim.terrain.surfaceAt(l.x, l.z) + l.height;
-    for (const { a, b } of planLife(sim).lanes) for (let t = 0; t <= 1; t += 0.02) {
+    for (const { a, b } of sim.traffic.plan.lanes) for (let t = 0; t <= 1; t += 0.02) {
       const [x, y, z] = a.map((v, i) => v + (b[i] - v) * t);
       assert.ok(y >= top || flat(x, z, l) >= l.reach - 1e-6, `seed ${seed}: a lane in the bowl at ${[x, y, z].map(Math.round)}`);
     }
@@ -85,7 +86,7 @@ test('no lane runs inside the bowl, though it is open over a crossing', () => {
 });
 
 test('traffic runs both ways along the avenues, in the sky, and across downtown; over a rail it rides above the deck', () => {
-  for (const { seed, sim, life } of cities) {
+  for (const { seed, sim, flown: life } of cities) {
     for (const kind of ['avenue', 'sky', 'diagonal']) assert.ok(life.lanes.some((l) => l.kind === kind), `seed ${seed}: no ${kind} lane`);
     for (const axis of [0, 2]) {
       const ways = new Set(life.lanes.filter((l) => l.kind === 'avenue' && Math.abs(l.b[axis] - l.a[axis]) > 100).map((l) => Math.sign(l.b[axis] - l.a[axis])));
@@ -106,7 +107,7 @@ test('traffic runs both ways along the avenues, in the sky, and across downtown;
 });
 
 test('a shuttle or two leave the spaceport, up and out clear of everything solid', () => {
-  for (const { seed, sim, life } of cities) {
+  for (const { seed, sim, flown: life } of cities) {
     assert.ok(life.shuttles.length >= 1 && life.shuttles.length <= 2, `seed ${seed}: ${life.shuttles.length} shuttles`);
     const solids = solidsOf(sim);
     for (const { a, b } of life.shuttles) {
@@ -119,15 +120,17 @@ test('a shuttle or two leave the spaceport, up and out clear of everything solid
 
 test('the same city has the same life', () => {
   assert.deepEqual(planLife(cities[0].sim), cities[0].life);
+  const bare = ({ lanes, shuttles, rounds }) => ({ lanes, shuttles, rounds });
+  assert.deepEqual(bare(citySim(cities[0].seed).traffic.plan), bare(cities[0].flown));
 });
 
-test('480 craft on high and 160 on low, spread over the city alike; lights within 6,000 and 3,000', () => {
-  for (const { seed, life } of cities) {
-    assert.equal(life.craft.length, COUNTS.high.craft);
+test('480 craft, the 160 Low draws far off spread over the city as all are; lights within 6,000 and 3,000', () => {
+  for (const { seed, life, flown: { small, shuttles } } of cities) {
+    assert.equal(small.length, CRAFT);
     const near = (list) => list.filter((c) => Math.hypot(c.a[0], c.a[2]) < 900).length / list.length;
-    assert.ok(Math.abs(near(life.craft.slice(0, COUNTS.low.craft)) - near(life.craft)) < 0.12, `seed ${seed}: low's traffic is not spread as high's`);
-    assert.equal(life.craft.filter((c) => c.variant === VARIANT.shuttle).length, life.shuttles.length);
-    assert.ok(life.craft.slice(0, life.shuttles.length).every((c) => c.variant === VARIANT.shuttle), 'low loses its shuttles');
+    assert.ok(Math.abs(near(small.slice(0, COUNTS.low.craft)) - near(small)) < 0.12, `seed ${seed}: low's traffic is not spread as high's`);
+    assert.equal(small.filter((c) => c.shuttle).length, shuttles.length);
+    assert.ok(small.slice(0, shuttles.length).every((c) => c.shuttle), 'low loses its shuttles');
     assert.ok(life.lights.list.length <= COUNTS.high.lights && life.lights.list.length > 2000);
     assert.ok(life.lights.low <= COUNTS.low.lights);
     for (const [i, l] of life.lights.list.entries()) {
@@ -160,14 +163,13 @@ test('plumes keep 100 from the domes and generators; 4 to 6 searchlights stand 2
   assert.ok(cities.some((c) => c.life.stacks.length > 0), 'no steam anywhere');
 });
 
-const player = new THREE.Vector3(0, 100, 0);
 const drawn = (life) => life.object.children.filter((o) => o.visible);
 
 test('at most five draws on high and three on low, in every palette, each within its quality', () => {
   const { sim, life: layout } = cities[0];
   for (const look of LOOKS) {
     const life = createCityLife(sim, look, layout);
-    life.update(1, player, 'high');
+    life.update(1, 1, 'high');
     assert.ok(drawn(life).length <= 5, `${look.name}: ${drawn(life).length} draws on high`);
     const names = new Set(drawn(life).map((o) => o.name));
     assert.equal(names.has('city searchlights'), look.dusk >= 0.5, `${look.name}: searchlights`);
@@ -175,26 +177,48 @@ test('at most five draws on high and three on low, in every palette, each within
     const get = (name) => life.object.getObjectByName(name);
     assert.equal(get('city traffic').count, 480);
     assert.equal(get('city steam').geometry.drawRange.count, layout.stacks.length * 16);
-    life.update(2, player, 'low');
+    life.update(2, 2, 'low');
     assert.ok(drawn(life).length <= 3, `${look.name}: ${drawn(life).length} draws on low`);
-    assert.equal(get('city traffic').count, 160);
+    assert.equal(get('city traffic').count, 480); // (all that is near you is drawn: the shader leaves out the far ones)
     assert.equal(get('city lights').geometry.drawRange.count, layout.lights.low);
     assert.equal(get('city steam').geometry.drawRange.count, layout.stacks.length * 6);
     life.dispose();
   }
 });
 
-test('a frame only sets uniforms: no object, geometry, material or buffer is made or written', () => {
+test('a frame in which nothing is shot only sets uniforms: no object, geometry, material or buffer is made or written', () => {
   const { sim, life: layout } = cities[0];
   const life = createCityLife(sim, LOOKS[1], layout);
   const state = () => life.object.children.map((o) => [o, o.geometry, o.material, ...Object.values(o.geometry.attributes).map((a) => a.version), o.instanceMatrix?.version, o.instanceColor?.version]);
-  life.update(0, player, 'high');
+  life.update(0, 0, 'high');
   const before = state();
-  for (let i = 0; i < 100; i++) life.update(i / 60, player, i % 30 < 15 ? 'high' : 'low');
+  for (let i = 0; i < 100; i++) life.update(i / 60, i / 60, i % 30 < 15 ? 'high' : 'low');
   const now = state();
   assert.equal(now.length, before.length);
   now.forEach((row, i) => row.forEach((v, k) => assert.equal(v, before[i][k])));
   life.dispose();
+});
+
+test('what is shot is told to the drawing once: its wreck and three pieces fall, nothing unfilled is drawn, and another palette draws it as it stands', () => {
+  const sim = citySim(5), { traffic } = sim, life = createCityLife(sim, LOOKS[1]), mesh = life.object.getObjectByName('city traffic'), glows = life.object.getObjectByName('city glows');
+  const at = (m, name, i) => { const a = m.geometry.attributes[name]; return [...a.array.slice(i * a.itemSize, (i + 1) * a.itemSize)]; };
+  life.update(0, 0, 'high');
+  const lost = traffic.craft.filter((c) => c.kind === 'car' && traffic.whereIs(c, 0, {}).size > 0.99).slice(0, 2);
+  for (const c of lost) traffic.blast(traffic.whereIs(c, 0, {}), 0.5, 50);
+  life.update(0, 0, 'high');
+  const gone = traffic.craft.filter((c) => c.gone < Infinity && !c.round);
+  assert.equal(mesh.count, traffic.plan.small.length + 3 * gone.length);
+  for (let i = traffic.plan.small.length; i < mesh.count; i++) assert.ok(at(mesh, 'aMove', i)[1] > 0 && at(mesh, 'aMove', i)[2] > 9.5 && Math.hypot(...at(mesh, 'aSlip', i).slice(0, 3)) > 0.99, 'a slot with nothing in it is drawn');
+  const again = createCityLife(sim, LOOKS[2]), other = again.object.getObjectByName('city traffic');
+  for (const c of traffic.plan.small) for (const name of ['aFrom', 'aTo', 'aMove', 'aShy', 'aSlip']) {
+    assert.deepEqual(at(mesh, name, c.index), at(other, name, c.index), `${name} of ${c.index}`);
+    for (const k of glows ? [0, 1] : []) assert.deepEqual(at(glows, name, c.index * 2 + k), at(mesh, name, c.index), `its lights' ${name}`);
+  }
+  const { version } = mesh.geometry.attributes.aFrom;
+  life.update(1, 1, 'high');
+  assert.equal(mesh.geometry.attributes.aFrom.version, version);
+  life.dispose();
+  again.dispose();
 });
 
 test('the sim cannot tell: a city flown with its life built runs as one without', () => {

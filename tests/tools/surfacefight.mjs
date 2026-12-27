@@ -15,6 +15,9 @@
 import { readFileSync } from 'node:fs';
 import { BIOMES } from '../../src/gen/terrain.js';
 import { flySurface, surfaceSim } from '../surfacekit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };

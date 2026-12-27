@@ -162,6 +162,20 @@ export const WEAPON_SOUNDS = Object.freeze({
     k.buzz('triangle', 330 * k.about(0.03), 120, 2, 0.8, t, 0.12, 0.07, out);
     k.burst(t, 0.05, 0.05, 'lowpass', 1500, 400, out);
   } },
+  /** One of the two guns beside you, under your own: the Compact's (0) a round note with a ring to it, the Hegemony's (1) lower, a knock; then its breech shutting. */
+  twinShot: { bus: 'yours', takes: 1, dur: 0.4, play(k, t, out, i) {
+    const f = (i ? 190 : 300) * k.about(0.02);
+    k.tone('thump', i ? 104 : 142, i ? 40 : 58, t, 0.17, 0.2, out);
+    k.tone(i ? 'square' : 'triangle', f, f * 0.46, t, 0.13, i ? 0.035 : 0.09, out);
+    k.burst(t, 0.04, 0.05, 'lowpass', i ? 1100 : 1900, 380, out);
+    k.tone('triangle', i ? 620 : 940, i ? 560 : 900, t + 0.3, 0.05, 0.022, out);
+  } },
+  /** Both have hit it: their two notes met as one, and a soft thud under them. */
+  twinBlast: { bus: 'yours', takes: 0, dur: 0.55, play(k, t, out) {
+    k.tone('thump', 92, 30, t, 0.42, 0.34, out);
+    for (const [from, to] of [[300, 446], [596, 448]]) k.tone('triangle', from, to, t, 0.5, 0.06, out, { a: 0.008 });
+    k.burst(t, 0.3, 0.16, 'bandpass', 900, 240, out, { q: 0.7, a: 0.004 });
+  } },
   /** A Grafter's stolen gun, under your own: a small wet spit, or (`heavy`) a cannon's thud. */
   stolenShot: { bus: 'yours', takes: 1, dur: (heavy) => (heavy ? 0.26 : 0.1), play(k, t, out, heavy) {
     if (heavy) k.tone('thump', 118, 44, t, 0.24, 0.3, out);

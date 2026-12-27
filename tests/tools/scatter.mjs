@@ -22,6 +22,9 @@ import { HANDS, shooter } from '../handskit.js';
 import { DT } from '../simkit.js';
 import { createPrimary, taperAt, primaryShot } from '../../src/sim/guns.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const argv = process.argv.slice(2), opts = {}, rest = [];
 for (let i = 0; i < argv.length; i++) {

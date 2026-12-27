@@ -16,7 +16,7 @@ import { createHerds, HERDS } from './herds.js';
 import { REST } from './land.js';
 import { createLandFolk } from './landfolk.js';
 import { createFountains, createLavaBeast } from './lavalake.js';
-import { createBanners, createOverCity } from './overcity.js';
+import { createBanners } from './overcity.js';
 import { createPalms } from './palms.js';
 import { createPuffs } from './puffs.js';
 import { createSandBeast } from './sandbeast.js';
@@ -28,7 +28,7 @@ import { createWhales } from './whales.js';
 
 const STEPS = 130;      // heights of the land read a frame, for all of it: about 0.15 ms…
 const SHARE = { herds: 50, flocks: 45 }, LESS = 5; // …so many of them for each part at least, and what one leaves for whichever next has a use for it
-const FILL = 0.25;      // the sky's share in the shade where the ground has none of its own (a city's)
+export const FILL = 0.25; // the sky's share in the shade where the ground has none of its own (a city's)
 const STONE = 1.2;       // a stone or a spike bigger than this is gone round…
 const STONES_NEAR = 45; // …by a herd it lies this near
 const LOW = 300, HIGH = 1200; // what stands on the land is looked for from this far under it to this far over
@@ -36,7 +36,7 @@ const PARTS = [createFlocks, createHerds, createTrails]; // (birds need the leas
 const OWN = { // what one planet alone has: before all the others' where it takes up ground, or after
   rocky: [[createFalls, createLandFolk], [createSpindrift]], ice: [[createLandFolk, createGeysers], [createAurora]], desert: [[createLandFolk], [createDevils, createSandBeast]],
   ocean: [[], [createShore, createSeaFolk, createPalms, createWhales]], // (a river on another planet is water too, and has none of it)
-  alien: [[], [createCups]], lava: [[], [createFountains, createLavaBeast]], city: [[], [createOverCity, createBanners]], // (no herd comes down to a lake: its fountains need not be known to them)
+  alien: [[], [createCups]], lava: [[], [createFountains, createLavaBeast]], city: [[], [createBanners]], // (no herd comes down to a lake: its fountains need not be known to them)
 };
 
 /**

@@ -2,7 +2,7 @@
 // tower's heart, and what is left of a thing that was broken.
 import { BASTION, GATES, LEVEL, LOWER, STRIP, STRIP_DECK, WALL, WALL_TALL, baseNoise as f, brink, lowerBrink, spotHigh, topAt, wallHigh } from '../../gen/baseplan.js';
 import { DEFENCE_PAINTS } from '../../gen/palettes.js';
-import { KIND, TAU, createSoup, paint } from './soup.js';
+import { KIND, SECTION, TAU, createSoup, paint } from './soup.js';
 
 export const mix = (a, b, t) => a + (b - a) * t;
 const { accent: ACCENT } = DEFENCE_PAINTS.base;
@@ -17,12 +17,26 @@ export const P = {
 const lamp = (r, g, b) => [r, g, b, KIND.light];
 export const L = { heart: lamp(2.0, 1.12, 0.62), gold: lamp(1.9, 1.2, 0.62), rail: lamp(1.14, 0.64, 0.33), lamp: lamp(1.3, 1.02, 0.74), rose: lamp(1.5, 0.5, 0.85), pale: lamp(1.25, 1.1, 1.0) };
 
-/** What a piece of the base is drawn into: its shapes, its lights and its hanging green, and what else it asks for: defences, soot, smoke and fires. */
+/** What a piece of the base is drawn into: its shapes, its lights and its hanging green, and what else it asks for: defences, soot, smoke, fires and the lamps that glow by night. */
 export function createSite() {
-  return { s: createSoup(), glow: createSoup(), vines: createSoup(), guns: [], burns: [], smoke: [], fires: [], rim: [], heart: null };
+  return { s: createSoup(), glow: createSoup(), vines: createSoup(), guns: [], burns: [], smoke: [], fires: [], lamps: [], rim: [], heart: null };
 }
 /** `draw()` with everything it puts down, lights and greenery too, stood at `at` and turned by `yaw`. */
 export const within = (c, at, yaw, draw) => c.s.stand(at, yaw, () => c.glow.stand(at, yaw, () => c.vines.stand(at, yaw, draw)));
+/** A lamp of the paint `tone` standing at `at`, and its glow by night, `size` across (see air.js). */
+export function lampAt(c, at, tone, size) { c.glow.box([0.8, 0.7, 0.8], at, tone); c.lamps.push([...c.s.at([at[0], at[1] + 0.35, at[2]]), size, tone, 0]); }
+/** A vaulted hall [w, h, l] standing at `at`, ribbed, its mouth to +z lit. */
+export function hall(c, at, [w, h, l], yaw) {
+  within(c, at, yaw, () => {
+    const { s } = c, vault = (z0, z1, more, p, ends = [null, null]) => s.hull([[z0, w / 2 + more, h + more], [z1, w / 2 + more, h + more]], p, { section: SECTION.hall, open: true, ends });
+    s.box([w + 5, 7, l + 5], [0, -6, 0], P.rock, { cut: 3, cap: P.stone });
+    vault(-l / 2, l / 2, 0, (_, j) => (j === 1 || j === 3 || j === 5 ? P.shell : j === 0 || j === 6 ? P.windows : P.patch), [P.shell, null]);
+    for (const [z, p] of [[-l / 2, P.edge], [0, P.edge], [l / 2, P.rose]]) vault(z - 0.7, z + 0.7, 0.7, p);
+    vault(l / 2 - 3, l / 2 - 2.9, -0.4, P.shell, [P.room, P.room]);
+    for (const e of [-0.26, 0, 0.26]) s.box([0.6, h * (e ? 0.86 : 0.98), 0.6], [w * e, 0.6, l / 2 - 2.6], P.edge);
+    lampAt(c, [0, h + 0.6, l / 2 + 0.3], L.lamp, 10);
+  });
+}
 export const hash = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
 
 // ---------- the land's own ----------

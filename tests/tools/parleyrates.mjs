@@ -18,6 +18,7 @@ import { HANDS, PILOTS, squadronSim } from '../handskit.js';
 import { DT } from '../simkit.js';
 import { ORDINARY, fly, mates } from '../warkit.js';
 import { Vector3 } from 'three';
+import { fightSlot } from '../../scripts/test-slots.mjs';
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
@@ -74,17 +75,24 @@ if (process.send) { // a job: fight every `of`th of each sample from `part`
     process.send(tasks.map(({ sample, wing, hands }) => sample.map((f, i) => (i % of === part ? fought(f, i, wing, hands) : null))), () => process.disconnect());
   });
 } else {
+  const sampling = await fightSlot(); // the careers are flown here before any job is
   const reaches = option('--reach', `${ORDINARY.reach.join('-')},10-16`).split(',').map((r) => r.split('-').map(Number));
   const tasks = reaches.flatMap((reach) => {
     const { m, sample } = sampleOf(reach);
     return option('--wings', '0,3').split(',').map(Number).flatMap((wing) => option('--hands', 'average,good').split(',').map((hands) => ({ reach, m, sample, wing, hands })));
   });
-  const parts = await Promise.all(Array.from({ length: JOBS }, (_, part) => new Promise((done, fail) => {
-    const job = fork(fileURLToPath(import.meta.url), args);
-    job.once('message', done);
-    job.once('error', fail);
-    job.send({ tasks: tasks.map(({ sample, wing, hands }) => ({ sample, wing, hands })), part, of: JOBS });
-  })));
+  sampling.release();
+  const parts = await Promise.all(Array.from({ length: JOBS }, async (_, part) => {
+    const slot = await fightSlot();
+    return new Promise((done, fail) => {
+      const job = fork(fileURLToPath(import.meta.url), args, { env: { ...process.env, ...slot.env } });
+      slot.child(job.pid);
+      job.once('message', done);
+      job.once('error', fail);
+      job.once('exit', slot.release);
+      job.send({ tasks: tasks.map(({ sample, wing, hands }) => ({ sample, wing, hands })), part, of: JOBS });
+    });
+  }));
   let last = '';
   tasks.forEach(({ reach, m, sample, wing, hands }, t) => {
     if (String(reach) !== last) {

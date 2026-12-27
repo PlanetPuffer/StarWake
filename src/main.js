@@ -58,6 +58,7 @@ import { keyText, mergeBindings, pressAction, setBindings } from './input/bindin
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createDayClock } from './core/dayclock.js';
+import { CRAFT_KINDS } from './sim/citytraffic.js';
 import { FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, worthSaving, writeAll } from './platform/savefmt.js';
@@ -477,6 +478,7 @@ function route(ev, cleared, arrivals) {
       if (ev.friendly || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
       else if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos));
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0, heard(ev.pos, WING_SHOT)); } // of a pack, one drone is heard
+      else if (ev.twin !== undefined) audio.twinShot(ev.twin);
       else if (ev.stolen) audio.stolenShot(ev.stolen === 'cannon');
       else if (ev.turret) audio.turretShot();
       else if (ev.weapon !== 'beamcarbine') audio[SOUND_OF[ev.weapon]](gunLevel(ev.weapon)); // the carbine's hum says it (see setCarbine)
@@ -506,6 +508,7 @@ function route(ev, cleared, arrivals) {
     case 'wardenLamps': audio.wardenLamps(ev.delay, heard(ev.pos)); break; // its lamps lit, its burst due
     case 'strikeMark': audio.tell(ev.delay, { level: 0.6 }); break; // your own mortars' mark
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
+    case 'traffic': if (ev.what !== 'hit') audio.explosion(CRAFT_KINDS[ev.kind].halves ? 3 : 1, heard(ev.pos)); break; // a craft over a city: it breaks, it lands
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
     case 'boostRefill': hud.boostRefill(); break;
     case 'closeCall': if (ev.back > 0) hud.boostRefill(); audio.closeCall({ level: 1, near: 1, side: ev.side }); break;
@@ -734,6 +737,7 @@ function route(ev, cleared, arrivals) {
       if (ev.kind === 'nova') audio.nova(from(ev)); // a nova shield breaking
       else if (!ev.quiet) audio.explosion(ev.radius / (ev.kind === 'smoke' ? 30 : 15), heard(ev.pos));
       break;
+    case 'twinBlast': audio.twinBlast(); break;
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(ev.owner === 'player' ? gunLevel('mines') : 0, from(ev)); break; // a minelayer's are seen, not heard
     case 'mineArm': case 'mineWake': audio.mineArm(heard(ev.pos)); break; // one after you is then warned of where a missile is, as MINE
     case 'emp': audio.emp(ev.owner === 'player' ? gunLevel('emp') : 0, from(ev)); break;

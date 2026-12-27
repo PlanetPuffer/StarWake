@@ -4,6 +4,9 @@
 // wall of it, its shells' hits on you, how far from you it was at the mean. Exits 1 if any ran into something, or stood 3 s. For a change to how they fly.
 //   node tests/tools/cruiserclear.mjs [--designs vigil,bombard,crescent] [--ways through,hiding,round,over,planet] [--seeds 10] [--from 1] [--seconds 180] [--call wreck|away|nose] [--bare] (no dead ship)
 import { DESIGNS, WAYS, flyClear } from '../cruiserclearkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };

@@ -17,6 +17,9 @@ import { Quaternion, Vector3 } from 'three';
 import { createSim } from '../../src/sim/world.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
 import { DOME_BREAK, DOME_DOWN, DOME_LEAK } from '../../src/sim/domes.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const DT = 1 / 60, MAX = 60, STAND_OFF = 140, HEIGHT = 70, NEAR = 120;
 const over = JSON.parse(process.argv[2] ?? '{}');

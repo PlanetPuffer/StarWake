@@ -25,6 +25,7 @@ import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
+import { createTwoGunsView, twoGunShapes } from './twoguns.js';
 import { createLash } from './lash.js';
 import { createWarshipViews, isWarship, onWarship, rollLevels, warshipPart } from './warshipview.js';
 import { createStormLight } from './stormlight.js';
@@ -49,6 +50,7 @@ import { createEffects, muzzleColor } from './effects.js';
 import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
+import { createTrafficFalls } from './trafficfalls.js';
 import { createWreckage } from './wreckage.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createBurstWalls } from './burstwall.js';
@@ -398,6 +400,7 @@ export function* buildActors(sim, root, shade = null) {
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
+  const trafficFalls = sim.traffic ? createTrafficFalls(sim, effects) : null; // over a city
   yield;
   const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
   let late = 0; // how far behind the sim this frame is drawn (s)
@@ -414,6 +417,8 @@ export function* buildActors(sim, root, shade = null) {
   yield;
   const drone = createDroneView(group);
   const pack = createPackView(group, sim.pack.drones.length);
+  if (sim.twoGuns) yield* twoGunShapes();
+  const twoGuns = sim.twoGuns ? createTwoGunsView(sim, group, effects, (ship) => poseOf(ship)) : null;
   yield;
   const lash = createLash(sim, group, (ship) => poseOf(ship)); // a Grafter's tendril and stolen guns
   const flares = createFlaresView(group, effects, sim.flares.max);
@@ -743,9 +748,12 @@ export function* buildActors(sim, root, shade = null) {
       }
       case 'baseBlast': effects.explosion(ev.pos, ev.size); effects.debris(ev.pos, 2 * ev.size); break;
       case 'structureDown': sites.remove(ev.id); break;
+      case 'traffic': trafficFalls.told(ev); break;
       case 'droneDown': effects.explosion(ev.pos, 0.7); break;
       case 'sporeBurst': effects.sporeCall(ev.pos); break;
+      case 'twinBlast': twoGuns.blast(ev.pos, ev.radius, quality); break;
       case 'shot': {
+        if (ev.twin !== undefined) { twoGuns.shot(ev.twin, ev.pos, quality); break; }
         const entry = ev.drone ? null : ships.get(ev.id);
         if (ev.weapon === 'beamcarbine' && ev.owner === 'player') { // no flash a tick: the beam has its own glow at the nose
           const gun = sim.player.primary.shot;
@@ -945,6 +953,7 @@ export function* buildActors(sim, root, shade = null) {
   const beams = createDarkBeams(group, MAX_SHOTS), rayLight = createRayLight(group), organSound = createOrganSound(group), organRing = createOrganRing(group);
   /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
   const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
+  const yourOwn = () => [ships.get(sim.player.id).mesh, ...(twoGuns?.drawn ?? [])];
 
   return {
     effects,
@@ -1024,6 +1033,7 @@ export function* buildActors(sim, root, shade = null) {
       turrets.update(ships.values(), dt);
       warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position, poseOf);
       late = (1 - alpha) * stepDt;
+      trafficFalls?.sync(dt, sim.time - late);
       stormlight.sync(sim, time, late, poseOf);
 
       const player = sim.player;
@@ -1048,6 +1058,7 @@ export function* buildActors(sim, root, shade = null) {
       }
       drone.update(sim.drone, sim.player, alpha, time, dt, stepDt);
       pack.update(sim.pack, player, alpha, time, quality);
+      twoGuns?.update(alpha, dt, player.cloaked ? cloakOpacity(time) : 1);
       lash.sync(p?.mesh ?? null, dt, quality);
       flares.sync(sim.flares, dt, time);
       let n = 0;
@@ -1092,6 +1103,7 @@ export function* buildActors(sim, root, shade = null) {
     /** `foes`: how an enemy is drawn to stand out in the light as it is, where the hour goes round (base.js); your side's ships are as they are. */
     draw(dt, camera, heightPx, foes = null) {
       marks.sync(marked, markTime, camera);
+      twoGuns?.draw(camera);
       ordnance.update(dt, camera, muzzle);
       stormlight.draw(camera, heightPx);
       organSound.sync(sim, sim.time, late, poseOf, camera.position);
@@ -1121,9 +1133,13 @@ export function* buildActors(sim, root, shade = null) {
     bends: warships.bends,
     struck: wreckage.struck,
     soloPlayer() {
-      const p = ships.get(sim.player.id).mesh;
-      for (const child of group.children) child.visible = child === p;
+      const yours = yourOwn();
+      for (const child of group.children) child.visible = yours.includes(child);
     },
+    /** Your ship and what flies as one with it, as drawn. */
+    yours: yourOwn,
+    /** A frame of the jump out, your ship drawn where it is now (view.js): what flies with it comes too. */
+    tow: (dt) => twoGuns?.tow(dt),
     dispose() {
       for (const id of [...ships.keys()]) removeShip(id);
       fins.dispose();
@@ -1143,6 +1159,7 @@ export function* buildActors(sim, root, shade = null) {
       drone.dispose();
       lash.dispose();
       pack.dispose();
+      twoGuns?.dispose();
       flares.dispose();
       marks.dispose();
       bursts.dispose();
