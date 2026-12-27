@@ -7,7 +7,7 @@
 //   node tests/tools/wardenfight.mjs --shots [--role gunboat]
 //     the share of its bolts that land on somebody 100 to 420 off who flies straight across, and who turns from side to side
 //   any of them with --try hull=100,shield=20,turn=0.4,spread=1.5,boltSpeed=340   other numbers for it, to weigh before they are set
-//   node tests/tools/wardenfight.mjs --wing [--seeds 12]    what a beacon's wing of two does to it, you far off and silent
+//   node tests/tools/wardenfight.mjs --wing [--role gunboat] [--seeds 12]    what a beacon's wing of two does to it in the 40 s it stays, you 500 off and silent
 import { Vector3 } from 'three';
 import { ROLE_STATS } from '../../src/sim/ai.js';
 import { forwardOf } from '../../src/sim/flight.js';
@@ -110,14 +110,19 @@ function shots(role, r, weave) {
 if (args.includes('--shots')) {
   for (const r of [100, 200, 300, 420]) console.log(`${opt('role', 'warden')} ${r} off: straight ${shots(opt('role', 'warden'), r, false)}, turning ${shots(opt('role', 'warden'), r, true)}`);
 } else if (args.includes('--wing')) {
-  let fell = 0;
-  const times = [];
-  for (const { sim, one, seed } of wardens(seeds, { wing: true })) {
-    void seed;
-    const p = one.flight.position, a = Math.atan2(one.ai.post.z - one.ai.site.z, one.ai.post.x - one.ai.site.x), at = new Vector3(p.x + Math.cos(a) * 700, p.y + 120, p.z + Math.sin(a) * 700);
-    sim.wing.forEach((w, i) => w.flight.position.copy(at).add(new Vector3(30 * i, 0, -200)));
-    const from = sim.time;
-    flyOn(sim, 60, () => ({ at, vel: new Vector3(), look: p }), () => { if (!one.alive && times.length === fell) times.push(sim.time - from), fell++; });
+  const role = opt('role', 'warden'), times = [];
+  let lost = 0, worn = 0;
+  for (const { sim, one } of wardens(seeds, { wing: true })) {
+    const p = one.flight.position.clone(), a = Math.atan2(one.ai.post.z - one.ai.site.z, one.ai.post.x - one.ai.site.x), at = new Vector3(p.x + Math.cos(a) * 500, p.y + 120, p.z + Math.sin(a) * 500);
+    const foe = role === 'warden' ? one : sim.spawnEnemy(role, p.clone().setY(p.y + 60)), wing = [...sim.wing], from = sim.time;
+    if (foe !== one) one.alive = false;
+    wing.forEach((w, i) => w.flight.position.copy(at).add(new Vector3(0, 0, 80 * i)));
+    let fell = null, least = Infinity;
+    const whole = foe.dmg.hull + foe.dmg.shield;
+    flyOn(sim, 39, () => ({ at, vel: new Vector3(), look: p }), () => { least = Math.min(least, foe.alive ? foe.dmg.hull + foe.dmg.shield : 0); if (!foe.alive) fell ??= sim.time - from; });
+    worn += (1 - least / whole) / seeds;
+    if (fell !== null) times.push(fell);
+    lost += wing.filter((w) => !w.alive && w.dmg.hull <= 0).length;
   }
-  console.log(`a wing of two: ${fell} of ${seeds} fell in a minute, in ${times.map((t) => t.toFixed(0)).sort((x, y) => x - y).join(', ')} s`);
+  console.log(`a wing of two on a ${role}: ${times.length} of ${seeds} fell, in ${times.map((t) => t.toFixed(0)).sort((x, y) => x - y).join(', ')} s; worn down by ${(100 * worn).toFixed(0)}% at the most, ${lost} wingmen lost`);
 } else for (const hands of list('hands', 'average')) for (const second of list('second', 'none')) for (const gun of list('guns', 'pulse')) for (const how of list('how', 'chase,round,over')) duel({ how, gun, second, hands });

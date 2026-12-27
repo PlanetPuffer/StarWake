@@ -60,6 +60,15 @@ export function ploughStops(ship, vel, from) {
   return _to.lengthSq() > 1e-12 && _to.angleTo(_way.set(0, 0, -1).applyQuaternion(ship.flight.quaternion)) < PLOUGH;
 }
 
+const ROUND_TO = [1, 1.6], ROUND_FROM = 0.85, OVER = [100, 120]; // one of your wing goes over it till so far off its nose (radians), the further with it after them, and again once its plough comes to within this of them; so wide of its middle and so high over it
+/** Into `out`, the way for wingman `w` over warden `ship` and past it to where its plough is off them, `going` there already or not; null where they may turn on it. */
+export function wayRound(ship, w, going, out) {
+  const p = ship.flight.position, f = w.flight, off = _to.copy(f.position).sub(p), angle = off.angleTo(_way.set(0, 0, -1).applyQuaternion(ship.flight.quaternion));
+  if (angle > (going ? ROUND_TO[Number(ship.ai.quarry === w)] : ROUND_FROM)) return null;
+  const x = off.x, z = off.z, far = Math.hypot(x, z) || 1, side = angle > 0.4 ? Math.sign(_way.x * z - _way.z * x) : w.id % 2 ? 1 : -1; // the side of its nose they are on; before it, two of them part
+  return out.set(p.x + (-z / far) * side * OVER[0], p.y + OVER[1], p.z + (x / far) * side * OVER[0]).sub(f.position).normalize();
+}
+
 /** The ground under it, buildings and all; away from any planet (the pages show it alone) a plain under it. */
 const groundOf = (sim, y) => sim.terrain?.air ?? sim.terrain ?? { surfaceAt: () => y };
 /** The highest ground near (x, z). */

@@ -175,3 +175,15 @@ test('its shots land on one who flies straight past at the distance it fights fr
   assert.ok(straight > 0.25, `straight: ${straight.toFixed(2)}`);
   assert.ok(turning < straight / 2, `turning: ${turning.toFixed(2)}`);
 });
+
+test('a wing of two goes over its plough, not into it, and can fell it with you 500 off and silent', () => {
+  let fell = 0, sealed = 0, hits = 0;
+  for (const seed of [6, 9, 11]) {
+    const { sim, one } = wardenSim({ biome: 'lava', seed, wing: true }), p = one.flight.position, at = new Vector3(p.x + 500, p.y + 120, p.z);
+    sim.wing.forEach((w, i) => w.flight.position.copy(at).add(new Vector3(0, 0, 80 * i)));
+    for (const e of watch(sim, one, 30, () => ({ at, vel: new Vector3(), look: p })).hits) if (e.targetId === one.id) e.effect === 'sealed' ? sealed++ : hits++;
+    if (!one.alive) fell++;
+  }
+  assert.ok(sealed < hits / 4, `${sealed} stopped, ${hits} landed`);
+  assert.ok(fell >= 2, `${fell} of 3 fell`);
+});
