@@ -2,11 +2,11 @@
 // scripts/test-queue.mjs on throwaway test files. Every queue here is a temporary folder, never the repository's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { HEAP, MAX_LINES, enqueue, finish, isLive, isPerf, parseEvents, partition, setChild, summaryLines, ticketsAhead } from '../scripts/test-queue-lib.mjs';
+import { HEAP, MAX_LINES, enqueue, finish, isLive, isPerf, parseEvents, partition, quickFiles, setChild, summaryLines, ticketsAhead } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const temp = (t) => {
@@ -127,4 +127,44 @@ test('a test file that never ends fails by name, and the run does not hang', (t)
     out = String(e.stdout);
   }
   assert.match(out, /FAIL stuck\.test\.mjs killed: over the 0\.02 minute limit/);
+});
+
+test('the quick files: under three seconds, the unknown, shipshape and soundevents; never a timing test or a band', () => {
+  const names = ['a.test.js', 'slow.test.js', 'parts.test.js', 'new.test.js', 'shipshape.test.js', 'soundevents.test.js', 'perf.test.js', 'cityperf.test.js', 'band.test.js', 'curve.test.js', 'broodbands-open.test.js', 'basebands.test.js', 'basebandsfull.test.js', 'long.test.js', 'kit.js'];
+  const times = { 'tests/a.test.js': 2.9, 'tests/slow.test.js': 3, 'tests/parts.test.js': [[0, 1], [3, 1]], 'tests/long.test.js': [[0, 2], [5, 2]], 'tests/shipshape.test.js': 9, 'tests/soundevents.test.js': 8, 'tests/perf.test.js': 1, 'tests/band.test.js': 0.4, 'tests/broodbands-open.test.js': 1 };
+  assert.deepEqual(quickFiles(names, times), ['tests/a.test.js', 'tests/band.test.js', 'tests/new.test.js', 'tests/parts.test.js', 'tests/shipshape.test.js', 'tests/soundevents.test.js']);
+});
+
+/** `--quick` in a repository of its own, holding `main` as the game and one test, while a full run has the queue (and, `turn` being 'quick', another quick run has its own). */
+function quick(t, main, turn = '.', timeout = 60000) {
+  const repo = temp(t), queue = join(temp(t), 'q');
+  execFileSync('git', ['-C', repo, 'init', '-q']);
+  execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'first', '--allow-empty']);
+  mkdirSync(join(repo, 'tests'));
+  mkdirSync(join(repo, 'src'));
+  writeFileSync(join(repo, 'src', 'main.js'), main);
+  writeFileSync(join(repo, 'tests', 'only.test.js'), 'require("node:test")("the only one", () => {});');
+  enqueue(join(queue, turn), { pid: process.pid, branch: 'other', worktree: repo });
+  // The timeout: a quick run waiting behind the full suite's ticket would never end.
+  return spawnSync(process.execPath, [join(root, 'scripts/test-queue.mjs'), '--quick'], { cwd: repo, encoding: 'utf8', timeout, env: { ...process.env, STARWAKE_QUEUE_DIR: queue, STARWAKE_TEST_CONCURRENCY: '16' } });
+}
+
+test('--quick runs without waiting behind the full suite', (t) => {
+  const r = quick(t, 'export const a = 1;');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^1 tests: 1 pass, 0 fail/m);
+  assert.match(readFileSync(/^log (.*)$/m.exec(r.stdout)[1], 'utf8'), /1 files, 4 at a time/);
+});
+
+test('--quick waits for another quick run', (t) => {
+  const r = quick(t, 'export const a = 1;', 'quick', 8000);
+  assert.match(r.stderr, /waiting: 1 ahead/);
+  assert.equal(r.stdout, '');
+});
+
+test('--quick says why the game does not load, and runs nothing', (t) => {
+  const r = quick(t, 'const a = 1;\nconst a = 2;');
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /does not load[^]*"a" has already been declared \(src\/main\.js:2\)/);
+  assert.doesNotMatch(r.stdout, /tests:/);
 });

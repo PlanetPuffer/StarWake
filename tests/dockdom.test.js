@@ -983,3 +983,18 @@ test('between runs the foot has a View city button that opens it; mid-run it has
   dock.viewCity();
   assert.equal(asked, 2);
 });
+
+test('Loadout has a row of relics once you have one: a click fits it, and in a run it only shows what you fly with', () => {
+  const row = (root) => root.querySelector('.relics');
+  assert.equal(row(openDock({ tab: 'loadout' }).root), null, 'nothing hints at it before');
+  const more = { voyage: { heard: 4, done: 1 } }, fitted = [];
+  const root = new FakeElement('aside'), dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop, onFitRelic: (id) => fitted.push(id) });
+  const progress = { ...startingProgress(1), ...more };
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'loadout' });
+  const card = row(root).querySelector('.card');
+  assert.equal(card.getAttribute('aria-pressed'), 'false');
+  card.click();
+  assert.deepEqual(fitted, ['gatekey']);
+  const inRun = row(openDock({ tab: 'loadout', midRun: true, run: { defeated: {}, elites: {}, sideDefeats: {}, battlesWon: {}, voyage: { heard: 4, done: 1, relic: 'gatekey' } }, more }).root).querySelector('.card');
+  assert.ok(inRun.disabled && inRun.getAttribute('aria-pressed') === 'true');
+});
