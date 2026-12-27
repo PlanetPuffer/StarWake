@@ -2,13 +2,12 @@
 
 The owner, 26 December 2026: "Let's do C for cruiser but revise it so it comes out the back after conversion." C was one of three
 shapes (`round-1.jpg`); the Trawler before them (`../cruisers/trawler-a.jpg`) was "a bit weird". This is C finished, with that change.
-**Drawings and a model: no game code yet.** The cruisers' design (`docs/superpowers/specs/2026-12-24-cruisers-design.md`) says when it
+**In the game since:** `src/gen/warships/crescent.js` (the model) and `crescentkit.js` (its paints and what it is built of), `src/sim/crescent.js`, `src/render/crescentview.js`. The cruisers' design (`docs/superpowers/specs/2026-12-24-cruisers-design.md`) says when it
 comes and what it is worth; what is below replaces its words on the Trawler's looks and on how a wreck leaves.
 
 - `bloom-cruiser.jpg`, `bloom-cruiser.mp4` (44 s): the sheet and the film. Drawn again by
   `npm run round -- docs/mockups/bloom-cruiser/bloom-cruiser.js <out> --film` (`--stills` first).
-- `crescent.js`: the model, a warship's design as `src/gen/warships/` has them. `kin.js`: its paints and what it is built of. `haul.js`:
-  the wrecks, lines and raiders of the pictures. `bloom-cruiser.js`: the pictures and scenes.
+- `haul.js`: the wrecks, lines and raiders of the pictures. `bloom-cruiser.js`: the pictures and scenes.
 
 ## What you see
 
@@ -22,7 +21,7 @@ comes and what it is worth; what is below replaces its words on the Trawler's lo
 
 ## For the builder
 
-**Drawing it.** `CRESCENT` goes to `src/gen/warships/` with `kin.js`, and `createWarship(CRESCENT)` draws it: one mesh, one material and its
+**Drawing it.** `createWarship(CRESCENT)` draws it: one mesh, one material and its
 flames. The Vigil and the Bombard are drawn by `render/cruiser.js`, which cannot open one bay at a time or break a ship along anything
 but its length; so stand this one by `render/warship.js` in the cruisers' list. The kit's plain version for far off exists (`createKit({ fine:
 false })`), but `render/warship.js` never asks for it: worth adding only if `gpuframe` says so.
