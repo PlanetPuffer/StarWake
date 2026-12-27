@@ -81,7 +81,7 @@ async function main(argv) {
         done = to;
       }
     } else {
-      const writer = reel(parts[i], rateFor(seconds));
+      const writer = reel(parts[i], rateFor(seconds) * (opts.ratio ? 3 : 1)); // (four times the pixels, to be looked at closely)
       writers.add(writer);
       try {
         for (let k = 0; k < frames; k++) await writer.frame(await within(LIMIT.frame, 'a frame', shot(k, k + 1)));
