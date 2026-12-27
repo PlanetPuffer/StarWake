@@ -37,7 +37,7 @@ const TAILED = 460, BEHIND = Math.cos(0.45); // somebody this near behind with t
 const BULK = 12, TALL = 18, BEND = 150; // it turns round a solid thing this big, or ground this far over it, no further off than this,
 const CLOSE = 45, HUGS = 2.6;   // this near by it, for this long (s),
 const WEAVE = 0.95, SWINGS = 0.9; // or else swings this far to either side (radians), a swing this long (s)
-const SIGHT = [12, 26, 44, 66, 94, 130, 175, 235, 310]; // how far along the line to its quarry it looks for ground in the way
+const SIGHT = 6;                // how closely it looks along the line to its quarry for ground in the way
 const ROOM = 11, SOLID = 900;   // it keeps this much off anything solid, before all else
 const OFF = 450;                // further off than this it comes on flat out
 const APART = 40;               // and this much off its mate
@@ -81,9 +81,7 @@ function willSee(f, ground, t, up) {
   const { position: p, velocity: v } = f, { position: q, velocity: w } = t;
   for (const on of [GRAZER.lamps, GRAZER.lamps + GRAZER.burst]) {
     const x = p.x + v.x * on, z = p.z + v.z * on, y = ground.surfaceAt(x, z) + up, ex = q.x + w.x * on, ey = q.y + w.y * on, ez = q.z + w.z * on, far = Math.hypot(ex - x, ez - z);
-    for (const d of SIGHT) {
-      if (d >= far) break;
-      const s = d / far;
+    for (let s = SIGHT / far; s < 1; s += SIGHT / far) {
       if (ground.surfaceAt(x + (ex - x) * s, z + (ez - z) * s) > y + (ey - y) * s) return false;
     }
   }

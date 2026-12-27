@@ -193,7 +193,7 @@ Alien worlds should have an animal rather than a machine: something as large as 
 - Its reserve lasts about 80 seconds at sector 5 and two and a half minutes at sector 14. A scramble comes once. It only brings two groups forward: the next two turns pass empty, and it never goes past the limit in the air. In fields where fewer of the ships are fighters (a nebula, four in ten) the reserve lasts longer and saves you less.
 - Where no flat place fits its strip (170 by 60), the target stays a generator.
 - Grazers and wardens count toward the most that may fly. Your wingmen hunt both.
-- A grazer turns for the nearest rise when you get behind it, and keeps the hill between you. It flies by looking 2 seconds ahead along the ground, and must never hit a hill. That is the part to prove first.
+- A grazer turns hard round the nearest rise when you get behind it. *(As built: see "Built: steps 4 and 5". The design had it keep the hill between you, which the ground does not allow.)* It flies by looking a few seconds ahead along the ground, and must never hit a hill. That is the part to prove first.
 - The airfield's and the fortress's fighters are the game's darts and strafers in whatever look they have by then. The plain wedge in the pictures stands in for them.
 - If the pieces rule of the enemy looks design is agreed, the warden joins it: a lift engine shot off halves how fast it turns, as a lost engine does there.
 - The swap happens where a surface's fliers are planned, not in `surfaceMix`, which a Bloom pilot's own ground and its difficulty bands also read.
@@ -646,15 +646,25 @@ soft, and softer still for a moment in a quick turn; the works take no shade fro
 - **Half the strafers:** one strafer's turn in three becomes a pair, and the next group then waits twice as long: half the ships,
   never more than before.
 - **Where it comes in:** each of the pair needs open ground round it and before it, and up to 12 places are looked at for one behind a
-  rise. Where none has room, the turn's strafer comes after all.
-- **It hangs there after its burst** (1.2 s, lamps dark, straight on), and keeps to 72 but when it runs for cover or has been left 450 behind
-  (then 95). At 95 throughout, dropping at once, a beacon's wing shot down 5 of 96 with the player never firing; now 26 of 96, against 34 of 96 strafers.
-- **It is thin** (hull 34, no shield; the design gave it a strafer's 40 and 20): at 34 a wing already needs six or seven hits at sector 8. The surfaces before and after are still to say whether it stays.
-- **Not yet right:** with somebody on its tail it does not really get a hill between them (measured: 1 to 3% of the time), and it runs only from its
-  quarry, not from whoever is behind it.
+  rise, so that they do not appear in plain sight. Where none has room, the turn's strafer comes after all.
+- **It pops up where it will see you:** over the ground, from its burst's first shot to its last. Before, a quarter of its shots at a ship
+  40 over a rocky world went into a hill.
+- **It hangs there after its burst** (1.2 s, lamps dark, straight on), and keeps to 72 unless it has been left 450 behind (then 95). At 95
+  throughout, dropping at once, a beacon's wing shot down 5 of 96 with the player never firing. @SHARE@
+- **It does not hide behind hills**, as the design had it do. Two ways were tried: weighing its turns by whether the ground stands between it and
+  its quarry, and looking for a place behind a rise to come in by. The relief does not allow it: of the places 150 to 450 off that
+  it could fly to without touching a hill, the ground hides from a ship 40 over it 40% on rocky worlds, 13% on desert, 5% on ice and 2% on lava
+  (from 100 over it: 27, 11, 0 and 0). Its way in was hidden 50, 16, 12 and 3% of the time without trying, and at best 61, 30, 18% trying (rocky, desert, ice), for a
+  third fewer pop-ups. So nothing in the game says that it hides.
+- **Chased**, by you or one of your wing, it turns hard round the nearest solid thing or ground that stands over it, or swings from side to
+  side where there is none, at the same 72: faster, the wing shot down 8 of 96. A chaser that turns 1.3 radians a second has it in their sights 34% of the
+  time, 42% as it ran straight on at 95.
+- **It is thin** (hull 34, no shield; the design gave it a strafer's 40 and 20): at 34 a wing already needs six or seven hits at sector 8. @HULL@
 - **Stunned**, it drifts as any stunned ship does, and may meet the ground.
 - **Not dealt:** elite abilities, aces and pilots' ships leave it out, since those are met in space too.
-- **Its dust** (`src/render/grazerwake.js`): off the ground's own colour, spray off water and cinders off lava, thicker the lower it flies.
+- **Its dust** (`src/render/grazerwake.js`): a plume from under either fan, thrown up behind it in the ground's own colour, spray off water and cinders off
+  lava, thicker the lower and the faster it flies.
+- **Its warning:** its edge arrow, off your screen, turns to the danger mark while its lamps are lit for you.
 - **Its look** (`src/gen/shipkit/grazer.js`): the design's shape (stub wings bent down, two lift fans, the engine on a tall tail), with a gun on
   each cheek in place of the chin, so that they show from above.
 - **Its sound:** the game's own warning tone for the 0.6 s its lamps burn, and a strafer's shots.

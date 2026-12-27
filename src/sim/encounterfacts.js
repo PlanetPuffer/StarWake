@@ -69,7 +69,7 @@ const ENTRIES = {
     tip: 'Energy strips its shield fast; kinetic rounds glance off it.',
   },
   grazer: {
-    name: 'Grazer', description: 'Met only over a planet, and always in a pair. They skim the ground and keep the hills between you, pop up one at a time with their lamps lit, fire one burst, hang there a moment and drop again.',
+    name: 'Grazer', description: 'Met only over a planet, and always in a pair. They skim the ground, pop up one at a time with their lamps lit, fire one burst, hang there a moment and drop again. Chased, they turn hard round the nearest rise.',
     tip: 'Look for the dust they raise and hit them from above. When the lamps light you have half a second to turn.',
   },
   rammer: {

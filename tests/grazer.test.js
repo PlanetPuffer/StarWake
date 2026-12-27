@@ -157,11 +157,12 @@ test('it pops up only where it will see you over the ground, even low among moun
       const a = (s * DT) / 7 + seed, x = Math.cos(a) * 450, z = Math.sin(a) * 450;
       f.position.set(x, top(x, z) + 40, z);
       f.velocity.set(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(64);
+      f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), f.velocity.clone().normalize());
       const you = later(f), its = pair.map((e) => later(e.flight));
       sim.step(DT, controls(sim));
       sim.drainEvents();
       pair.forEach((e, k) => {
-        if (e.alive && e.ai.mode === 'rise' && was.get(e) === 'graze') { pops++; if (between(sim.terrain, its[k].setY(top(its[k].x, its[k].z) + GRAZER.high + e.radius), you)) blind++; }
+        if (e.alive && e.ai.mode === 'rise' && was.get(e) === 'graze' && e.ai.quarry === sim.player) { pops++; if (between(sim.terrain, its[k].setY(top(its[k].x, its[k].z) + GRAZER.high + e.radius), you)) blind++; }
         was.set(e, e.ai.mode);
       });
     }
@@ -219,9 +220,9 @@ test('its edge arrow warns from its lamps to its last shot, when it is you it go
   const at = (ai) => dangerous({ role: 'grazer', ai: { mode: 'graze', charge: 0, quarry: null, ...ai } });
   assert.equal(at({}), false);
   assert.equal(at({ mode: 'rise', charge: 0.1 }), true);
-  assert.equal(at({ mode: 'fire', charge: 1 }), true);
+  assert.equal(at({ mode: 'fire', charge: 1, quarry: { role: 'player' } }), true);
   assert.equal(at({ mode: 'hang' }), false);
-  assert.equal(at({ mode: 'rise', charge: 0.1, quarry: {} }), false, 'a wingman\'s');
+  assert.equal(at({ mode: 'rise', charge: 0.1, quarry: { role: 'wingman' } }), false, 'a wingman\'s');
 });
 
 test('where no ground has room for a pair the turn\'s strafer comes after all, and never more ships come than with strafers alone', () => {
