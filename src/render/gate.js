@@ -11,7 +11,7 @@ const RING = 30;       // the drawn ring at scale 1; show() scales it to the gat
 const TUBE = 1.6;
 const SPOKES = 6;      // short struts around the ring, so its turning reads from any angle
 const Z = new THREE.Vector3(0, 0, 1);
-const WARM = new THREE.Color(1, 0.5, 0.16); // the first beacon's light, deep enough to tell from the ring's own
+const WARM = new THREE.Color(1, 0.36, 0.05); // the first beacon's light, deep enough to tell from the ring's own
 const ROUND = 2.2;                          // seconds it takes to go round
 const TAU = Math.PI * 2, AFTER = 1.3;       // the turns its tail is wholly gone after
 
@@ -25,7 +25,7 @@ function ringMaterial(uRound) {
       .replace('#include <color_fragment>', `#include <color_fragment>
       if (uRound >= 0.0) {
         float past = uRound - fract(atan(vOn.x, vOn.y) / 6.2831853); // clockwise from the top: the turns since it went by
-        diffuseColor.rgb = mix(diffuseColor.rgb, uWarm * 1.2, smoothstep(-0.02, 0.0, past) * (1.0 - smoothstep(0.04, ${(AFTER - 1).toFixed(2)}, past)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, uWarm * 1.9, smoothstep(-0.02, 0.0, past) * (1.0 - smoothstep(0.04, ${(AFTER - 1).toFixed(2)}, past)));
       }`);
   };
   return material;
@@ -59,7 +59,7 @@ export function createGate() {
   function warmSpokes() {
     for (const [i, m] of spokes.children.entries()) {
       const a = Math.PI / 2 - (i / SPOKES) * TAU - spokes.rotation.z, at = a / TAU - Math.floor(a / TAU); // clockwise from the top, as the ring's
-      if (at < round.value) m.material.color.copy(WARM).multiplyScalar(1.2);
+      if (at < round.value) m.material.color.copy(WARM).multiplyScalar(1.7);
     }
   }
   /** Set where `gate` is, and as big. */

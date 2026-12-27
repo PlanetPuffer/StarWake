@@ -20,14 +20,14 @@ function away(w, at) {
 
 /**
  * The crews of `sim`'s wrecks: `at`, the place in `sim.derelictHulks` of the wreck whose crew is with you or on its way,
- * or null; `out[w]`, how far each is from its wreck to you, 0 to 1. The first time in a run that one is at your hull it
+ * or null; `out[w]`, how far each is from its wreck to you, 0 to 1; `given[w]`, the share of your hull it has mended. The first time in a run that one is at your hull it
  * says so (`emit` a `crewMend`). Stepped with the world; one crew comes at a time.
  */
 export function createWreckCrews(sim, { emit }) {
   const wrecks = sim.derelictHulks, out = wrecks.map(() => 0), given = wrecks.map(() => 0), hull = createMending(sim.player);
   const fresh = (w) => given[w] < MOST - 1e-9;
   const crews = {
-    at: null, out,
+    at: null, out, given,
     step(dt) {
       const { player } = sim, { dmg } = player, you = player.flight.position;
       const calm = hull.calm(dt) && player.alive && !player.landing && dmg.hull < dmg.hullMax;
