@@ -89,7 +89,7 @@ function hullSpot(st, closed, i, n, into) {
   return into;
 }
 
-let shape = null; // a drone's, and its sparks', once made
+let shape = null; // a drone's body, its moving parts and how each drone's stand, and its lights, once made
 /** They are made once a visit to the page: a generator, in steps as buildView, and at once where nobody stepped through it. */
 export function* droneShapes() {
   if (shape) return;
@@ -119,7 +119,7 @@ export function createDrones(sim, root, drawnAt) {
   }
   bodies.name = 'repair drones';
   bodies.material.userData.u.uFill.value = 0.3; // white under any star
-  const drones = Array.from({ length: count }, (_, i) => ({ shy: 0, seen: -Infinity, from: new THREE.Vector3(), middle: new THREE.Vector3(), reach: 0, lit: LIT, pos: new THREE.Vector3(), q: new THREE.Quaternion(), placed: false, was: new THREE.Vector3(), speed: new THREE.Vector3(), push: new THREE.Vector3(), by: null, fresh: true, swung: 0, arm: 0, share: 0 }));
+  const drones = Array.from({ length: count }, (_, i) => ({ shy: 0, seen: -Infinity, from: new THREE.Vector3(), middle: new THREE.Vector3(), reach: 0, lit: LIT, pos: new THREE.Vector3(), q: new THREE.Quaternion(), placed: false, was: new THREE.Vector3(), speed: new THREE.Vector3(), push: new THREE.Vector3(), by: undefined, fresh: true, swung: 0, arm: 0, share: 0 }));
   const visits = Array.from({ length: wound ? MENDED : 0 }, () => ({ ship: null, near: 0 }));
   const _to = new THREE.Vector3(), _way = new THREE.Vector3(), _eye = new THREE.Vector3(), _hull = new THREE.Vector3(), _poise = [0, 0, 0, 0], _turn = new THREE.Quaternion();
 
@@ -224,7 +224,7 @@ export function createDrones(sim, root, drawnAt) {
   /** Drone `d`'s thrusters after `dt` seconds, by how it goes past `by` (the ship it tends; none: the sector): swung to push it the way it is being driven, so astern as it sets off and ahead as it brakes. How hard they burn. */
   function drive(d, dt, by) {
     if (dt > 0) {
-      const known = d.placed && d.by === by;
+      const known = d.by === by;
       _eye.copy(d.pos);
       if (by) _eye.sub(by.position);
       _way.copy(_eye).sub(d.was).divideScalar(dt);
@@ -249,10 +249,13 @@ export function createDrones(sim, root, drawnAt) {
 
   function write(i, d, spark, dt, camera, size = SIZE, burst = WELD, by = null) {
     const turn = d.placed ? _q.copy(d.q).invert().multiply(_turn) : _q.identity(), bend = Math.min(0.5, Math.max(-0.5, 1.5 * turn.y * Math.sign(turn.w))); // one thruster against the other as it turns
-    if (!d.placed) d.q.copy(_turn);
-    else d.q.slerp(_turn, 1 - Math.exp(-5 * dt));
-    const burn = drive(d, dt, by), hails = d.lit === HAILS, on = hails ? 0.8 : size > 0.01 && d.shy <= 0.05 ? spark : 0; // its lamp on you, or its torch at work
+    if (!d.placed) {
+      d.q.copy(_turn);
+      d.by = undefined; // where it was is not known
+    } else d.q.slerp(_turn, 1 - Math.exp(-5 * dt));
+    const burn = drive(d, dt, by), hails = d.lit === HAILS;
     d.arm += (Number(spark > 0 || burn < 0.35) - d.arm) * (1 - Math.exp(-4 * dt));
+    const on = hails ? 0.8 : size > 0.01 && d.shy <= 0.05 && d.arm > 0.9 ? spark : 0; // its lamp on you, or its torch at work, once it has reached out
     d.placed = true;
     bodies.setMatrixAt(i, _m.compose(d.pos, d.q, _s.setScalar(size)));
     bodies.setColorAt(i, _color.setScalar(d.lit));

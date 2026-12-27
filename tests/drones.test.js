@@ -106,10 +106,32 @@ test('a drone costs no more than the first one did, and has the four parts each 
   drawDrone(kit);
   const tris = kit.finish().attributes.position.count / 3;
   assert.ok(tris <= DRONE_TRIS, `${tris} triangles`);
+  const scene = new THREE.Scene(), drones = createDrones(fieldSim(), scene, drawnAt), all = scene.children.reduce((n, m) => n + (m.count * m.geometry.attributes.position.count) / 3, 0) / drones.drones.length;
+  assert.ok(all <= 538, `${all} triangles each, with its lights`);
+  drones.dispose();
   assert.equal(kit.parts.length, 4);
   for (const s of [{ brake: 0, act: 0 }, { brake: 1, act: 1 }, { brake: 0.4, act: 0.7 }]) {
     assert.deepEqual(kit.parts.map((p) => p.pose(s).turn[0]), dronePoise(2.6 * s.brake, 2.6 * s.brake, 1 - s.act), 'its drawing and the game turn the same parts the same way');
   }
+});
+
+test('each turns its own thrusters and arm, one drawn first in a step of no time too', () => {
+  const [right, left, shoulder, elbow] = dronePoise(0.5, -0.2, 0.5), sim = fieldSim(7, true), drones = createDrones(sim, new THREE.Scene(), drawnAt);
+  assert.deepEqual([right, left], [0.5, -0.2]);
+  assert.ok(shoulder > 0 && elbow < 0);
+  assert.deepEqual(dronePoise(0, 0, 1).map(Math.abs), [0, 0, 0, 0], 'at work it stands as it is drawn');
+  assert.equal(drones.object.material.defines.POISED, '');
+  drones.sync(0, 0, camera);
+  let most = 0;
+  for (let i = 1; i < 240; i++) {
+    drones.sync(i / 60, 1 / 60, camera);
+    most = Math.max(most, ...drones.drones.map((d) => d.push.length()));
+  }
+  assert.ok(most < 1000, `never flung: ${most}`);
+  const poise = drones.object.geometry.attributes.poise, told = drones.drones.map((_, i) => poise.getX(i).toFixed(3));
+  drones.drones.forEach((d, i) => assert.ok(Math.abs((poise.getX(i) + poise.getY(i)) / 2 - d.swung) < 1e-5));
+  assert.ok(new Set(told).size > 3, 'not all alike');
+  drones.dispose();
 });
 
 test("its thrusters blow astern as it sets off and ahead as it brakes, and at your ship it keeps off what the pilot reads", () => {

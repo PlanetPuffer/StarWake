@@ -519,6 +519,14 @@ light is good. Also make it so user gains a small hull repair 5% of total hull."
   from the wreck. A hit sends them back, and they may come again. One crew mends 15% of the hull a sector, all its
   legs together, then stays home; one crew comes at a time. Hull only.
 - **Drones at a hull are smaller than at a wreck**, at the living hull too, so that they hide neither your ship nor the crosshair.
+- **The drone is a machine** (`gen/shipkit/repairdrone.js`), redrawn on 27 December: the first, lapped plates and four jointed arms,
+  read as a grasshopper. It is a small service tug, a squat white body banded in one orange, a lamp in its nose, one welding arm, a
+  coil of plate, and two thrusters that swing. *(Ruling: one model at the living hull and at every wreck. They are the hull's own
+  old repair machines, which it makes from its own plate and never stopped making; no word of the story changes.)* Its thrusters
+  swing and burn by the way it is really driven, so ahead of it as it brakes; its arm folds as it goes and reaches as it welds. At a
+  ship each keeps a quarter of it, over the wing, clear of the crosshair and the bars, and goes from place to place there; the
+  weld's flash is under half as wide as it was. Still two draws (its jets are in the sparks' one), and 536 triangles a drone with
+  its lights where there were 538.
 - **You alone are mended** *(Ruling: a crew has one ship's worth to give, and sharing it out would need a rule on the screen)*.
 - **What tells you**: the drones and their sparks on your hull, the hull bar climbing, and one line in the comms the first time in
   a run; the gate's is a second line under "Warp gate open", the first time you are hurt as one opens. The run remembers what was said.

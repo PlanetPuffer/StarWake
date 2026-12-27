@@ -82,10 +82,10 @@ const from = (back, off, up) => { const { pos, normal: n } = sim.gate; return po
 export const SCENES = {
   shy: { words: 'Small drones work at every wreck. At first they scatter', seconds: 5, seat: true, set: () => field(1), fly: (u) => { clear(); go(Math.min(1, u * 1.25), beside(190, -50, 16), beside(75, -14, 8), hulk.at); } },
   tame: { words: 'After chapter 2 they stay, and turn their lights to you', seconds: 6, seat: true, set: () => field(2), fly: (u) => { clear(); go(Math.min(1, u * 1.25), beside(150, -40, 14), beside(30, -7, 4), hulk.at); } },
-  near: { words: 'Your hull is low. Fly near a wreck', seconds: 5, seat: true, set: wounded, fly: (u) => { clear(); go(u, middle(0), middle(0.55), hulk.at); } },
+  near: { words: 'Your hull is low. Fly near a wreck', seconds: 4, seat: true, set: wounded, fly: (u) => { clear(); go(u, middle(0), middle(0.55), hulk.at); } },
   come: { words: 'Its repair drones come to your ship', seconds: 5, set: () => { wounded(); hold(middle(0.4)); }, fly: (u) => { clear(); hold(middle(0.4 + 0.6 * u)); }, eye: () => beyond(-15, 5), at: () => f.position.clone().addScaledVector(hulk.out, -6), rigid: true },
-  mend: { words: 'They weld your hull, and the hull bar climbs', seconds: 9, seat: true, set: tended, fly: () => { clear(); hold(middle(1)); } },
-  weld: { words: 'Small machines: a welding arm, a coil of plate, thrusters that swing', seconds: 7, set: () => { tended(); shown = helper(-1); }, fly: () => { clear(); hold(middle(1)); }, eye: (u) => off(2.2 + 0.7 * u, 1.3, -1.5 - 0.5 * u), at: () => off(0.1, 0, -0.5), rigid: true },
+  mend: { words: 'They weld your hull, and the hull bar climbs', seconds: 8, seat: true, set: tended, fly: () => { clear(); hold(middle(1)); } },
+  weld: { words: 'Small machines: a welding arm, a coil of plate, thrusters that swing', seconds: 6, set: () => { tended(); shown = helper(-1); }, fly: () => { clear(); hold(middle(1)); }, eye: (u) => off(2.2 + 0.7 * u, 1.3, -1.5 - 0.5 * u), at: () => off(0.1, 0, -0.5), rigid: true },
   sent: { words: 'A hit sends them home', seconds: 4, set: tended, fly: (u) => { clear(); hold(middle(1)); if (u > 0.25 && u < 0.3) hurt(0.4); }, eye: () => beyond(-15, 5), at: () => f.position.clone().addScaledVector(hulk.out, -6), rigid: true },
   gate: { words: 'After chapter 1, a light runs round every gate as it opens', seconds: 6, set: opening, eye: (u) => from(120 - 12 * u, 26, 6), at: () => from(0, 0, 0) },
   through: { words: 'Fly through, and it mends 5% of your hull', seconds: 5, seat: true, set: () => { opening(); run(2.5); }, fly: (u) => { hurt(Math.max(0.55, sim.player.dmg.hull / sim.player.dmg.hullMax)); go(u, from(250, 0, 0), from(3, 0, 0), sim.gate.pos); } },
