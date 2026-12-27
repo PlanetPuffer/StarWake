@@ -15,6 +15,7 @@ import { capitalSlide } from './capital.js';
 import { bankLit, beaconColor, buildShipMesh, cloakOpacity, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
+import { BOLTED } from '../gen/shipkit/kit.js';
 import { openPlates, wholeWings } from '../gen/shipkit/starwake.js';
 import { raidersAhead } from './raidersahead.js';
 import { grazerLamps, grazerWake } from './grazerwake.js';
@@ -23,7 +24,7 @@ import { landerLook } from './landerlook.js';
 import { createLanderShields } from './landershield.js';
 import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
-import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
+import { buildSlices, pending, wantBoss, wantPilot, wantPlated, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { createTwoGunsView, twoGunShapes } from './twoguns.js';
 import { createLash } from './lash.js';
@@ -654,6 +655,7 @@ export function* buildActors(sim, root, shade = null) {
   function meshFor(ship) {
     const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded || Boolean(ship.ai?.walker), far: ship !== sim.player, builder: builderOf(ship), seed: ship.id, mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
     if (ship.pieces?.lost > 0) mesh.userData.lose(ship.pieces.list.filter((p) => p.off).map((p) => p.name)); // one a rider has fused: grown over, not mended
+    if (ship.plates) mesh.userData.setPlates(ship.plates); // those shot off in a sector before
     if (ship.lander?.off.size > 0) mesh.userData.lose(landerLook.gone(ship.lander));
     if (ship.ai?.walker?.off.size > 0) mesh.userData.lose(stalkers.gone(ship));
     return mesh;
@@ -801,10 +803,18 @@ export function* buildActors(sim, root, shade = null) {
         if (ev.role === 'launcher') effects.debris(ev.pos, 14); // its rack cooks off
         break;
       }
+      case 'plateOff': { // off you (sim/boltarmour.js): it tumbles away whole, its clamps left on you
+        const entry = ships.get(ev.id);
+        if (!entry) break;
+        wreckage.shed(entry, entry.mesh.userData.plate(ev.plate), ev.at, 0); // iron: nothing of it burns
+        entry.mesh.userData.stock(BOLTED + ev.plate, 0);
+        effects.sparks(ev.pos, false); // no more than that: it is close before your eyes
+        break;
+      }
       case 'pieceOff': {
         const entry = ships.get(ev.id);
         if (!entry) break;
-        wreckage.shed(entry, ev.piece, entry.ship.pieces.list.find((p) => p.name === ev.piece).at);
+        wreckage.shed(entry, entry.mesh.userData.piece([ev.piece]), entry.ship.pieces.list.find((p) => p.name === ev.piece).at);
         entry.mesh.userData.lose([ev.piece]);
         effects.pop(ev.pos, Math.max(1, entry.ship.radius * 0.3));
         effects.sparks(ev.pos, false, 'strong');
@@ -824,6 +834,7 @@ export function* buildActors(sim, root, shade = null) {
           effects.shieldFlash(entry.mesh, entry.ship.plan.radius, toLocal(entry.ship.flight, ev.pos));
           effects.sparks(ev.pos, true, ev.effect);
         } else if (ev.shield && entry) effects.sparks(ev.pos, true, ev.effect); // under a capital's ring shield: its sleeve ripples (see capital.js)
+        else if (ev.plate) effects.sparks(ev.pos, false); // off your plates
         else effects.hullHit(ev.pos, ev.effect);
         domes?.struck(ev); // one on a dome's generator flickers its line
         break;
@@ -967,6 +978,7 @@ export function* buildActors(sim, root, shade = null) {
       }
       // Who is known to be coming too, so its arrival mid-fight finds its ship built.
       for (const pilot of [...(sim.flight?.pilots ?? []), ...(sim.duel?.foes ?? [])]) wantPilot(pilot);
+      if (sim.yours.own.armour) wantPlated(sim.player.plan); // for when you are in its bay
       let hurry = false;
       for (; pending(hurry) > 0; hurry = yield) buildSlices(BUILD_MS);
       wantRaiders(raidersAhead(sim, read), sim.raiders);

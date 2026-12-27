@@ -170,7 +170,7 @@ export function createWreckage(group, effects, sun, warships) {
   }
 
   /** A puff off chunk `c` at `at`: smoke off a machine, ichor off a creature. */
-  const puff = (c, at, size) => (c.flesh ? effects.damageSmoke(at, size, ICHOR_LIFE, 'ichor') : effects.smoke(at, size));
+  const puff = (c, at, size) => size > 0 && (c.flesh ? effects.damageSmoke(at, size, ICHOR_LIFE, 'ichor') : effects.smoke(at, size));
   /** Chunk `mesh` flies off at `vel`, trailing puffs `size` across, for `life` seconds; past MAX_CHUNKS the oldest goes at once. */
   function fling(mesh, vel, size, flesh, life = range(CHUNK_LIFE), spin = range(SPIN)) {
     if (visual.length >= MAX_CHUNKS) drop(visual, 0);
@@ -231,16 +231,16 @@ export function createWreckage(group, effects, sun, warships) {
         fling(mesh, vel, Math.max(0.8, ev.size * 0.3), flesh);
       });
     },
-    /** The part named `name` of drawn ship `entry` comes off it, from `at` in the ship's frame: cut before the ship is drawn without it (playership.js lose). */
-    shed({ ship, mesh: from }, name, at) {
-      const [geometry] = cutMesh(from, [{ seed: at, center: at }], PIECE_SCORCH, from.userData.piece([name]));
+    /** What `takes` of drawn ship `entry`'s triangles (playership.js piece, plate) comes off it, from `at` in the ship's frame, trailing puffs `size` across (0: none): cut before the ship is drawn without it. */
+    shed({ ship, mesh: from }, takes, at, size = Math.max(0.6, ship.radius * 0.16)) {
+      const [geometry] = cutMesh(from, [{ seed: at, center: at }], PIECE_SCORCH, takes);
       if (!geometry) return;
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = 'chunk';
       mesh.quaternion.copy(from.quaternion);
       mesh.position.copy(at).applyQuaternion(from.quaternion).add(from.position);
       group.add(mesh);
-      fling(mesh, _n.copy(mesh.position).sub(from.position).setLength(range(PIECE_KICK)).add(ship.flight.velocity).clone(), Math.max(0.6, ship.radius * 0.16), false);
+      fling(mesh, _n.copy(mesh.position).sub(from.position).setLength(range(PIECE_KICK)).add(ship.flight.velocity).clone(), size, false);
     },
     update(dt, ground, capitals = [], quality = 'high') {
       fallen.update(dt, capitals, quality, ground);
