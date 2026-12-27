@@ -79,8 +79,8 @@ export function createDiver(world, loop, side) {
   /** Its round goes on. */
   function turn(dt) {
     const was = w.stage, boiled = rising();
+    if (w.mode === 'fight' && w.stage === 'open' && w.lids >= 1 && !flinched && opened - w.left() >= FLINCH.share) flinch(dt);
     w.clock = (w.clock + dt) % WHOLE;
-    if (w.stage === 'open' && !flinched && opened - w.left() >= FLINCH.share) flinch();
     if (flinched && w.stage === 'under' && w.clock >= ROUND.sinks) {
       flinched = false;
       w.clock += FLINCH.sooner;
@@ -96,12 +96,12 @@ export function createDiver(world, loop, side) {
     world.tell({ under: 'dives', guns: 'up', open: 'opens' }[w.stage], w.stage === 'open' ? w.core.flight.position : body.flight.position, null);
   }
 
-  /** It shuts its lids early, once what it has begun is done, and dives. */
-  function flinch() {
+  /** It shuts its lids early, once what its guns have begun is done, and dives: its clock goes on to there, by the end of this step. No sooner than it would have: nothing. */
+  function flinch(dt) {
     const left = Math.max(ATTACKS.steam.warn, w.attacks.busy());
-    if (WHOLE - w.clock <= left) return;
+    if (WHOLE - w.clock - dt <= left) return;
     flinched = true;
-    w.clock = WHOLE - left;
+    w.clock = WHOLE - left - dt;
     w.attacks.cover();
     world.tell('flinch', w.core.flight.position, null, { first: flinches++ === 0 });
   }

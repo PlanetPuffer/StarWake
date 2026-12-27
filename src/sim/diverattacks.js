@@ -13,7 +13,7 @@ import { createTurns } from './miniturns.js';
 export const QUICKER = 0.25;
 /**
  * Its attacks by name. Seconds of `rest` and of `warn`, damage before its scale (walkerfight.js walkerHits), and how far off each is begun (`to`):
- * - `missiles`: `count`, and one more for each gun house gone, out of the water where it lies under, as fast as brings them there `within` so long and never wider in their turn than `tight`; `beyond` that far off, `more` of them; up, at whoever is higher over it than its guns lift.
+ * - `missiles`: `count`, and one more for each gun house gone, out of the water where it lies under, `cover` more as it dives early, hurt; as fast as brings them there `within` so long and never wider in their turn than `tight`; `beyond` that far off, `more` of them; up, at whoever is higher over it than its guns lift.
  * - `spout`: a column of water `reach` round and `tall` high, up out of the sea where its mark is heading, for `lasts`.
  * - `shells`: each gun house that bears, `shots`, `every` so long, burst `blast` wide where its mark will be round the turn it is in.
  * - `guns`: the two nearest of its small guns that bear, in bursts of `shots`. - `steam`: out of its vents as the lids shut, `reach` round.
@@ -55,7 +55,7 @@ export function createAttacks(w, io) {
   const steep = (f) => Math.atan2(f.position.y - mid.y, flat(f));
   const inside = (p, out) => out.copy(p).sub(mid).applyQuaternion(_turn.copy(turn).invert());
   const _turn = turn.clone();
-  let covers = false; // its dive is covered: its next missiles go up at whoever, `cover` of them more, and its small guns with no rest
+  let covers = false; // it dives early: till it is under its next missiles go up at whoever, `cover` of them more
   let before = 0; // seconds it had to its dive, a step ago
   const round = (p) => { inside(p, _in); return Math.atan2(-_in.x, -_in.z); };
   const lift = DIVER.houses[0].lift;
@@ -87,6 +87,7 @@ export function createAttacks(w, io) {
 
   function missiles(dt) {
     const M = ATTACKS.missiles;
+    if (w.under) covers = false;
     if (salvo.left > 0) {
       if (!salvo.who.alive) return void (salvo.left = 0);
       salvo.next -= dt;
@@ -257,12 +258,14 @@ export function createAttacks(w, io) {
   }
 
   /** Seconds till its shells and its small guns have fired what they have begun. */
-  function busy() { return Math.max(0, ...[[lit.shells, ATTACKS.shells], [lit.guns, ATTACKS.guns]].map(([t, a]) => (t < 0 ? 0 : a.warn + a.shots * a.every - t))); }
+  const over = (name) => (lit[name] < 0 ? 0 : ATTACKS[name].warn + ATTACKS[name].shots * ATTACKS[name].every - lit[name]);
+  function busy() { return Math.max(over('shells'), over('guns')); }
 
-  /** It dives early, hurt: its missiles and its small guns at once, at whoever they may. */
+  /** It dives early, hurt, its lids shutting from now: its missiles at once, at whoever is within their reach. */
   function cover() {
     covers = true;
     rests.missiles = 0;
+    before = Infinity;
   }
 
   /** Over: it goes back to its work, or is sunk. What it has let go flies on. */
