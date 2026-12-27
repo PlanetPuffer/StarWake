@@ -20,6 +20,7 @@ import { planShip } from '../gen/shipplan.js';
 import { createTerrain } from '../gen/terrain.js';
 import { drawPiece, piecesOf } from './base/build.js';
 import { createGroundPicture, groundShape } from './base/ground.js';
+import { createLife } from './base/life.js';
 import { createPlants } from './base/plants.js';
 import { createShade } from './base/shade.js';
 import { createDaylight } from './base/daylight.js';
@@ -128,6 +129,9 @@ export function* buildBase(gfx, clock) {
   const mist = createMist(terrain, noise.map.texture);
   object.add(sky.mesh, mist.group, plants.group);
   yield;
+  const life = createLife(noise.map.texture);
+  object.add(life.object);
+  yield;
 
   // The light goes with the hour (base/hours.js), and the shadows (base/daylight.js).
   const hours = createHours(world.day), { foes } = hours.at(12), daylight = createDaylight(world.sun), smoke = { way: new THREE.Vector3(), tone: new THREE.Color() };
@@ -198,7 +202,8 @@ export function* buildBase(gfx, clock) {
     yield;
     plants.terraces(shade.top);
     picture.heights.needsUpdate = true;
-
+    yield;
+    life.show(state, all('lamps'), shade.top);
     yield;
     // What stands on it that is the game's own: defences, ships at rest, smoke, light and domes.
     clear(works);
@@ -292,6 +297,7 @@ export function* buildBase(gfx, clock) {
       for (const { near, far } of ships) { near.visible = near.position.distanceTo(camera.position) < WHOLE; far.visible = !near.visible; }
       relight();
       world.update(time, camera, quality);
+      life.update(time, camera, quality, LAMPS.value, air.fog.color, gfx.renderer.domElement.height);
     },
     /** How an enemy is drawn to stand out in this light as at noon: { dark, pale } (see playership.js setNight). */
     foes,
@@ -308,6 +314,7 @@ export function* buildBase(gfx, clock) {
       for (const { map } of passes) map.dispose();
       for (const t of [picture.heights, picture.edge, light]) t.dispose();
       daylight.rest();
+      life.rest();
     },
     dispose() {
       this.rest();

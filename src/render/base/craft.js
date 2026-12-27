@@ -1,0 +1,97 @@
+// The small things that move about Cairn, and who works there: shuttles, a plane, a tug, carts, the lift's car, a crew and its gear. Bows to +z,
+// drawn from the base's own shapes and skin; each a `draw(c)` of movers.js `shape`. No navy's colours, and no red: sea green, straw and violet on cream.
+import { P } from './parts.js';
+import { KIND, SECTION, paint } from './soup.js';
+
+const lamp = (r, g, b) => [r, g, b, KIND.light];
+/** Lamps, all under the bloom's threshold by day. */
+export const LIT = { warm: lamp(0.95, 0.66, 0.4), white: lamp(0.85, 0.82, 0.74), green: lamp(0.3, 0.85, 0.5), jet: lamp(0.95, 0.74, 0.5), amber: lamp(1.0, 0.6, 0.12) };
+const TRADES = [0x3d8f80, 0xc9a04a, 0x7566ad].map((hex) => ({ coat: paint(hex, 'plate', 1.02), flat: paint(hex) }));
+const PALE = paint(0xe9e0cd, 'plate', 1.04), GLASS = paint(0x2c4150), FACE = paint(0x9b6e55);
+/** What a crew wears, by who they are. */
+export const COATS = [P.edge, P.rose, TRADES[0].flat, TRADES[1].flat, P.steel];
+
+/** A freight box [w, h, l], ribbed, standing at `at`. */
+export function crate(c, at, [w, h, l], k) {
+  const t = TRADES[k % 3], pale = k % 5 === 4;
+  c.s.box([w, h, l], at, pale ? PALE : t.coat, { cap: pale ? PALE : t.flat });
+  for (const e of [-0.36, 0, 0.36]) c.s.box([w + 0.25, h + 0.15, l * 0.05], [at[0], at[1], at[2] + e * l], P.edge);
+}
+/** A town shuttle, 8 long: a glazed capsule between two arms with a lifting fan at each corner. */
+export const shuttle = (k) => (c) => {
+  const { s } = c, [flat, belly] = k === 2 ? [P.rose, P.shell] : [TRADES[k].flat, P.shell];
+  s.hull([[-3.6, 0.8, 0.7, 0, 1.7], [-2.6, 1.35, 1.15, 0, 1.7], [1.6, 1.4, 1.2, 0, 1.7], [3.4, 0.9, 0.7, 0, 1.4], [4.1, 0.3, 0.25, 0, 1.2]], (z, j) => (z < -2.6 ? flat : (j === 1 || j === 5 || (z > 1.6 && j > 1 && j < 5)) ? GLASS : j === 3 ? flat : belly), { ends: [P.dark, P.shell] });
+  for (const e of [-1, 1]) {
+    for (const z of [-2.5, 2.1]) {
+      s.lathe([e * 2.7, 1.5, z], [[0.7, 0], [0.75, -0.25], [1.05, -0.3], [1.05, 0.3], [0.75, 0.3], [0.7, 0]], [P.dark, flat, flat, P.edge, P.dark], { seg: 8 });
+      s.rod([e * 1, 1.7, z], [e * 2, 1.5, z], 0.2, P.steel, 0.2, 4);
+    }
+    s.box([0.2, 0.5, 3.4], [e * 1.1, 0, -0.4], P.steel);
+    s.rod([e * 1.1, 0.4, -0.4], [e * 0.8, 1.1, -0.4], 0.14, P.steel, 0.14, 4);
+  }
+  s.box([0.7, 0.3, 0.3], [0, 1, 3.95], LIT.white); s.box([0.5, 0.4, 0.3], [0, 2.7, -2], LIT.warm);
+  c.lamp([0, 1, 4.4], 5, LIT.white); c.lamp([0, 3, -2], 4, LIT.warm);
+};
+/** A small plane, 9 long: a high straight wing, twin booms, a round nose. */
+export function plane({ s }) {
+  const { flat } = TRADES[1];
+  s.hull([[-2.6, 0.5, 0.5, 0, 1.4], [-1.4, 0.95, 0.95, 0, 1.4], [2.2, 0.95, 0.95, 0, 1.4], [3.6, 0.7, 0.6, 0, 1.2], [4.4, 0.2, 0.2, 0, 1.1]], (z, j) => (z > 0.4 && z < 3.6 && j > 1 && j < 5 ? GLASS : z > 3.6 ? flat : P.edge), { ends: [P.dark, P.edge] });
+  s.box([13, 0.28, 1.9], [0, 2.3, 0.2], P.edge, { top: [0.98, 0.7], cap: P.shell });
+  for (const e of [-1, 1]) {
+    s.box([2.2, 0.32, 1.95], [e * 5.6, 2.32, 0.2], flat, { top: [0.98, 0.7] });
+    s.hull([[-5.4, 0.16, 0.18, e * 2, 2.1], [0.6, 0.32, 0.34, e * 2, 2.1], [1.6, 0.16, 0.18, e * 2, 2.1]], flat, { ends: [P.dark, P.edge] });
+    s.box([0.2, 1.8, 0.9], [e * 2, 2.1, -4.9], flat, { top: [1, 0.7], shift: [0, -0.3] });
+    s.box([0.16, 0.8, 0.7], [e * 0.6, 0, 0.4], P.steel);
+  }
+  s.box([4.4, 0.14, 1], [0, 3.1, -5], P.edge);
+  s.box([0.3, 0.3, 0.3], [6.4, 2.4, 0.2], LIT.green); s.box([0.3, 0.3, 0.3], [-6.4, 2.4, 0.2], LIT.warm);
+}
+const wheels = (s, x, zs) => { for (const e of [-1, 1]) for (const z of zs) s.box([0.45, 1.1, 1.2], [e * x, 0, z], P.dark); };
+/** A cart of the town, 6 long: a cab, a bed with its load, lamps before and behind. */
+export const cart = (k) => (c) => {
+  const { s } = c;
+  s.box([2.3, 0.6, 5.8], [0, 0.55, 0], P.steel, { cut: 0.2 }); s.box([2.2, 1.7, 1.7], [0, 1.1, 2], k % 2 ? P.edge : P.rose, { cut: 0.3, top: [0.86, 0.7] }); s.box([1.9, 0.7, 0.3], [0, 1.6, 2.6], GLASS);
+  if (k % 3 === 0) crate(c, [0, 1.1, -0.9], [2, 1.7, 3.2], k + 1);
+  else for (const z of [-2, -0.4]) { if (k % 3 === 1) s.box([1.8, 1.1, 1.3], [0, 1.1, z], P.green, { cut: 0.3 }); else s.lathe([0, 1.1, z], [[0.75, 0], [0.75, 1.5], [0.01, 1.7]], TRADES[2].coat, { seg: 7 }); }
+  wheels(s, 1.2, [-1.9, 1.9]);
+  for (const e of [-1, 1]) { s.box([0.6, 0.4, 0.2], [e * 0.7, 0.7, 2.94], LIT.white); s.box([0.5, 0.3, 0.2], [e * 0.8, 0.8, -2.94], LIT.warm); c.lamp([e * 0.7, 0.9, 3.2], 4.5, LIT.white); }
+  c.lamp([0, 0.95, -3.2], 3.2, LIT.warm);
+};
+/** The yard's cart after an attack: a tank of water, an amber lamp going round on its cab. */
+export function fireCart(c) {
+  const { s } = c, { flat } = TRADES[1];
+  s.box([2.6, 0.7, 7], [0, 0.6, 0], P.steel); s.box([2.5, 1.8, 2], [0, 1.2, 2.4], P.edge, { cut: 0.3 }); s.box([2.1, 0.8, 0.3], [0, 1.9, 3.2], GLASS); s.box([2.7, 0.4, 7.1], [0, 1.1, 0], flat);
+  s.lathe([0, 1.3, -1.4], [[1.1, 0], [1.1, 1.8], [0.01, 2.2]], flat, { seg: 8 }); s.box([0.9, 0.5, 0.5], [0, 2.9, 2.4], LIT.amber); wheels(s, 1.3, [-2.2, 2.2]);
+  c.lamp([0, 3.4, 2.4], 11, LIT.amber, 0.9);
+}
+/** A strip tug, 4 long, low and heavy, an amber lamp on its cab, its bar out behind. */
+export function tug(c) {
+  const { s } = c;
+  s.box([2.8, 1.3, 4.6], [0, 0.5, 0], TRADES[1].flat, { cut: 0.4, top: [0.9, 0.9] }); s.box([1.9, 1.4, 1.7], [0, 1.8, -0.9], GLASS, { top: [0.85, 0.85], cap: P.edge }); s.box([0.6, 0.45, 0.6], [0, 3.1, -0.9], LIT.amber); s.box([2.6, 0.4, 0.3], [0, 0.8, 2.3], P.dark); wheels(s, 1.4, [-1.4, 1.4]);
+  for (const e of [-1, 1]) s.box([0.5, 0.35, 0.2], [e * 0.9, 1.2, 2.3], LIT.white);
+  s.box([0.4, 0.3, 5], [0, 0.8, -4.4], P.steel);
+  c.lamp([0, 3.5, -0.9], 8, LIT.amber, 0.7); c.lamp([0, 1.3, 2.6], 6, LIT.white);
+}
+/** One of a crew, 1.9 tall, in `coat`. */
+export const hand = (coat) => ({ s, limb }) => {
+  for (const e of [-1, 1]) { limb(e * 0.42, 0.95, () => s.box([0.26, 0.95, 0.3], [e * 0.17, 0, 0], P.dark)); limb(e * -0.3, 1.6, () => s.box([0.16, 0.7, 0.2], [e * 0.4, 0.9, 0], coat)); }
+  s.box([0.66, 0.8, 0.4], [0, 0.85, 0], coat, { top: [0.82, 0.9] }); s.box([0.32, 0.36, 0.34], [0, 1.63, 0], FACE, { cut: 0.08 }); s.box([0.4, 0.14, 0.44], [0, 1.95, 0], P.edge, { cut: 0.08 });
+};
+/** What a crew has about a ship that stands along z: steps, crates, a drum, its hose, two lamps on poles. */
+export function gear(c) {
+  const { s } = c;
+  for (const e of [-1, 1]) for (const z of [2.4, 3.2]) s.rod([e * 2.2, 0, z], [e * 1.4, 2.6, z], 0.12, P.edge, 0.12, 4);
+  for (const e of [-1, 1]) for (let k = 1; k < 5; k++) s.rod([e * (2.2 - k * 0.16), k * 0.52, 2.4], [e * (2.2 - k * 0.16), k * 0.52, 3.2], 0.07, P.rose, 0.07, 3);
+  crate(c, [-7, 0, -4], [2.2, 1.8, 3.4], 1); crate(c, [-7, 0, 0.4], [2.2, 1.8, 3.4], 2); s.box([1.6, 1.1, 2.4], [6.2, 0, 1], TRADES[1].flat, { cut: 0.3 }); s.lathe([6.4, 0, -3], [[0.9, 0], [0.9, 2.2], [0.01, 2.5]], P.edge, { seg: 8 });
+  const hose = (t) => [6.2 - 4.8 * t, 1 + 0.6 * t - 2 * t * (1 - t), 1 - 3 * t];
+  for (let k = 0; k < 8; k++) s.rod(hose(k / 8), hose((k + 1) / 8), 0.13, P.dark, 0.13, 4);
+  for (const e of [-1, 1]) { s.rod([e * 8, 0, 6], [e * 8, 4.6, 6], 0.12, P.metal, 0.12, 4); s.box([1.4, 0.8, 0.5], [e * 8, 4.4, 5.9], P.steel); s.box([1, 0.5, 0.2], [e * 8, 4.55, 5.6], LIT.white); c.lamp([e * 8, 4.8, 5.3], 13, LIT.white); }
+}
+/** The lift's car: a railed floor on its hangers, two boxes of freight. */
+export function liftCar(c) {
+  const { s } = c;
+  s.box([10, 1.2, 12], [0, 0, 6.4], P.edge, { cap: P.floor }); s.box([10.4, 0.7, 12.4], [0, 0.3, 6.4], P.rose);
+  for (const x of [-4.7, 4.7]) { s.box([0.5, 7, 0.8], [x, 0.5, 0.6], P.steel); s.rod([x, 7.4, 0.6], [x, 1, 11.8], 0.2, P.steel, 0.2, 4); s.box([0.3, 0.3, 11], [x, 2, 6.6], P.metal); for (const z of [4, 8, 11.6]) s.box([0.3, 1.2, 0.3], [x, 1, z], P.metal); }
+  s.box([9.6, 0.6, 0.6], [0, 7, 0.6], P.steel); crate(c, [-2, 1.2, 5.4], [4, 3.2, 7], 0); crate(c, [2.6, 1.2, 6], [3.2, 2.8, 6], 2); s.box([0.8, 0.8, 0.8], [0, 7.6, 0.6], LIT.amber);
+  c.lamp([0, 8.2, 0.6], 9, LIT.amber); for (const x of [-4.7, 4.7]) { s.box([0.5, 0.5, 0.5], [x, 2.2, 12], LIT.warm); c.lamp([x, 2.6, 12.4], 6, LIT.warm); }
+}

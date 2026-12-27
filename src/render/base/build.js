@@ -5,6 +5,7 @@
 import { createRng } from '../../core/rng.js';
 import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
+import { lift, spout } from './cliff.js';
 import { L, P, berth, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
 import { SECTION, TAU, upright } from './soup.js';
 
@@ -24,6 +25,7 @@ export function piecesOf(state) {
   const reach = SECTIONS.map(({ id }) => levelOf(walls[id]) > 1 && !walls[id].broken);
   return {
     land: {},
+    cliff: {},
     tower: { hurt: Boolean(tower.hurt), armour: levelOf(tower), mending: Boolean(tower.mending) },
     town: { homes, reach, dark: state.dark ?? 0 },
     yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside'), dark: state.dark ?? 0 },
@@ -35,6 +37,7 @@ export function piecesOf(state) {
 
 const DRAW = {
   land(c, _, free) { cliffs(c, createRng(12), free); slot(c); },
+  cliff(c) { lift(c); spout(c); },
   tower(c, { hurt, armour: level, mending }) {
     spire(c);
     if (level > 1) armour(c, level);

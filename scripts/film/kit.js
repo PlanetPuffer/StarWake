@@ -60,6 +60,13 @@ export function attackBase({ n = 12, seed = 4242, by = null } = {}) {
   if (!sw.attackBase('fight', by)) throw new Error('no attack on the base');
   taken();
 }
+/** Cairn at peace as you take off: your base in `state` (render/base/showing.js), your ship in the air over it. Keep it under 500 high, or it is in the cloud. */
+export function overCairn(state = 'full') {
+  sw.showBase(state, 'strip');
+  document.querySelector('.dock-launch').click();
+  for (let t = 0; sw.takeoff?.phase !== 'air'; t++) { if (t > 60) throw new Error('never took off'); sw.advance(0.5); }
+  taken();
+}
 /** Boss `role` (maelstrom, stormfort, ghost, ...) ahead of you in space. */
 export function boss(role, { n = 12, ahead = 400, ...changes } = {}) {
   sector(n, { boss: role, ...changes });

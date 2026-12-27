@@ -1,16 +1,16 @@
 // The ground on top of the base's mountain, painted once on the GPU into one picture: wild grass in drifts, heather, bare
 // stone, the worn landing grounds, the yard's laid ways, and the shade of all that stands there. And the mesh that wears it.
 import * as THREE from 'three';
-import { FILL, GATES, LANDINGS, LEVEL, LOTS, PADS, SPOTS, STRIP, WALL, brink, gateAt, topAt } from '../../gen/baseplan.js';
+import { CARTWAYS, FILL, GATES, LANDINGS, LEVEL, LOTS, PADS, SPOTS, STRIP, WALL, brink, gateAt, topAt } from '../../gen/baseplan.js';
 import { NOISE_GLSL } from '../glsl.js';
 import { GRID, HALF, LOOKS, REACH } from './shade.js';
 import { KIND, TAU } from './soup.js';
 
 const SIZE = 2560, BRINKS = 1024;
 const f1 = (v) => v.toFixed(4), vec = (...v) => `vec${v.length}(${v.map(f1).join(', ')})`, rgb = (hex) => vec(...new THREE.Color(hex).toArray());
-/** The laid ways as [x, z, u, v] from end to end: one round inside the wall, one from each gate, one along the strip's side. */
+/** The laid ways as [x, z, u, v] from end to end: one round inside the wall, one from each gate, one along the strip's side, and the carts' two. */
 const RING = WALL.map(([x, z], i) => { const [u, v] = WALL[(i + 1) % WALL.length]; return [x * 0.905, z * 0.905, u * 0.905, v * 0.905]; });
-const ROADS = GATES.flatMap((i) => { const [x, z] = gateAt(i); return [[x * 1.36, z * 1.36, x, z], [x, z, x * 0.9, z * 0.9]]; }).concat([[...gateAt(0), gateAt(0)[0], STRIP.z - 20], [gateAt(0)[0], STRIP.z - 20, -150, STRIP.z - 22]]);
+const ROADS = GATES.flatMap((i) => { const [x, z] = gateAt(i); return [[x * 1.36, z * 1.36, x, z], [x, z, x * 0.9, z * 0.9]]; }).concat([[...gateAt(0), gateAt(0)[0], STRIP.z - 20], [gateAt(0)[0], STRIP.z - 20, -150, STRIP.z - 22]], CARTWAYS.flatMap((way) => way.map((p, i) => [...p, ...way[(i + 1) % way.length]])));
 /** Worn bare round what stands or may: [x, z, reach]. */
 const WORN = [...LOTS.map((l) => [l.x, l.z, 32]), ...FILL.map((l) => [l.x, l.z, 20]), ...SPOTS.filter((s) => s.zone !== 'outside').map((s) => [s.x, s.z, s.r + 6]), ...PADS.map(([x, z]) => [x, z, 15])];
 const list = (name, items) => `const vec4 ${name}[${items.length}] = vec4[](${items.map((v) => vec(...v, ...Array(4 - v.length).fill(0))).join(', ')});`;
