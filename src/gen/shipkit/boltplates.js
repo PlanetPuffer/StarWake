@@ -60,7 +60,7 @@ const SHIPS = {
     { line: scaled(AXE, 0.56, 0.66), yaw: 1.5, gap: 0.05, clamps: [[8, 0.5]], studs: [[-0.1, 0]], ride: true, keen: AXE_KEEN },
   ] },
   ironclad: { z: 1.15, plates: [
-    { line: scaled(PROW, 1.02, 0.86), fold: [[0, 0], [0.36, 0.05], [1.02, 0.36]], gap: 0.07, clamps: [[7, 0.22], [5, 0.5]], studs: [[0.2, 0.1]], keen: PROW_KEEN },
+    { line: scaled(PROW, 1.02, 0.86), fold: [[0, 0], [0.36, 0.05], [1.02, 0.36]], gap: 0.07, tip: 0, clamps: [[7, 0.22], [5, 0.5]], studs: [[0.2, 0.1]], keen: PROW_KEEN },
     { line: scaled(AXE, 0.9, 0.8), gap: 0.06, lean: [-0.45, -0.18], clamps: [[8, 0.5]], studs: [[-0.2, 0]], keen: AXE_KEEN },
     { line: scaled(AXE, 0.92, 1.0), gap: 0.05, lean: [-0.85, -0.12], clamps: [[8, 0.28], [8, 0.75]], studs: [[-0.2, -0.2], [-0.2, 0.2]], keen: AXE_KEEN },
   ] },
@@ -116,12 +116,14 @@ function great(k, f, line, { keen, patch, skew, odd }, z) {
 }
 /** The moving part of ship `made` in kit `k` that turns with plates on it: what its rack is on (a wing, a Mattock's arm), or on folding wings its gun. */
 const wingOf = (k, id, made) => (id === 'switchblade' ? k.parts[made.guns[0].on].on : made.secondary[0].on);
+/** Every plate is tipped this much further toward the tail than what it lies on (rise for each unit): you fly from behind and a little over them, and see their faces so. A plate that may not (a gun over it) says its own `tip`. */
+const TIP = 0.12;
 /** `spec`'s ship `id`, just drawn in kit `k` with all it carries (`made`: what its drawing gave), with a whole set of plates bolted on, what draws each of them after the other. None moves by itself. */
 export function* drawBolted(k, id, made) {
   const over = above(k), { z, plates } = SHIPS[id];
   for (const [i, { line, clamps, studs: feet, ride, keen, ...how }] of plates.entries()) {
     const side = (s) => {
-      const top = (x, z) => over(s * x, z), f = rest(top, line, PLATES[id][i], how); // on what stands on its own side: no ship is quite its own mirror image
+      const top = (x, z) => over(s * x, z), f = rest(top, line, PLATES[id][i], { tip: TIP, ...how }); // on what stands on its own side: no ship is quite its own mirror image
       for (const c of clamps) { clamp(k, f, line, c, T * z, top, z); torn(k, f, line, c, T * z, z); }
       studs(k, f, feet, top, how.gap);
       k.load(BOLTED + 2 * i + (s < 0 ? 1 : 0), 0, () => great(k, f, line, { keen, patch: patchOf(line, keen), skew: 0.13 * s * (i % 2 ? 1 : -0.8), odd: i === 1 && s < 0 }, z));

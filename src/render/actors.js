@@ -795,10 +795,9 @@ export function* buildActors(sim, root, shade = null) {
       case 'plateOff': { // off you (sim/boltarmour.js): it tumbles away whole, its clamps left on you
         const entry = ships.get(ev.id);
         if (!entry) break;
-        wreckage.shed(entry, entry.mesh.userData.plate(ev.plate), ev.at);
+        wreckage.shed(entry, entry.mesh.userData.plate(ev.plate), ev.at, 0); // iron: nothing of it burns
         entry.mesh.userData.stock(BOLTED + ev.plate, 0);
-        effects.sparks(ev.pos, false, 'strong');
-        effects.debris(ev.pos, entry.ship.radius * 0.25);
+        effects.sparks(ev.pos, false); // no more than that: it is close before your eyes
         break;
       }
       case 'pieceOff': {
@@ -824,7 +823,7 @@ export function* buildActors(sim, root, shade = null) {
           effects.shieldFlash(entry.mesh, entry.ship.plan.radius, toLocal(entry.ship.flight, ev.pos));
           effects.sparks(ev.pos, true, ev.effect);
         } else if (ev.shield && entry) effects.sparks(ev.pos, true, ev.effect); // under a capital's ring shield: its sleeve ripples (see capital.js)
-        else if (ev.plate) effects.sparks(ev.pos, false, 'strong'); // off your plates
+        else if (ev.plate) effects.sparks(ev.pos, false); // off your plates
         else effects.hullHit(ev.pos, ev.effect);
         domes?.struck(ev); // one on a dome's generator flickers its line
         break;

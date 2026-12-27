@@ -123,9 +123,9 @@ export function above(k) {
 
 /**
  * The frame of a plate of `line` over (x, z) of a ship seen from `top` (`above`), turned `yaw` on it: tipped as what is under it
- * is, or as `lean` ([outward, aft], rise for each unit) says, and `gap` clear of the highest of it.
+ * is, or as `lean` ([outward, aft], rise for each unit) says, then `tip` more toward its tail, and `gap` clear of the highest of it.
  */
-export function rest(top, line, [x, z], { yaw = 0, gap = 0.1, lean = null, fold, bow } = {}) {
+export function rest(top, line, [x, z], { yaw = 0, gap = 0.1, lean = null, tip = 0, fold, bow } = {}) {
   const [c, s] = [Math.cos(yaw), Math.sin(yaw)], place = (u, v) => [x + u * c + v * s, z - u * s + v * c], under = [];
   const us = line.map((p) => p[0]), vs = line.map((p) => p[1]), within = ([u, v]) => line.reduce((n, a, i) => { const b = line[(i + 1) % line.length]; return a[1] > v !== b[1] > v && u < ((b[0] - a[0]) * (v - a[1])) / (b[1] - a[1]) + a[0] ? !n : n; }, false);
   for (let i = 0; i <= 14; i++) for (let j = 0; j <= 14; j++) {
@@ -139,6 +139,7 @@ export function rest(top, line, [x, z], { yaw = 0, gap = 0.1, lean = null, fold,
     const m = mean(under), q = under.map((p) => sub(p, m)), sum = (i, j) => q.reduce((n, p) => n + p[i] * p[j], 0), d = sum(0, 0) * sum(2, 2) - sum(0, 2) ** 2;
     if (Math.abs(d) > 1e-6) [a, b] = [(sum(0, 1) * sum(2, 2) - sum(2, 1) * sum(0, 2)) / d, (sum(2, 1) * sum(0, 0) - sum(0, 1) * sum(0, 2)) / d];
   }
+  b -= tip;
   const y = Math.max(...under.map((p) => p[1] - a * p[0] - b * p[2]), -9) + gap;
   const slope = ([dx, dz]) => [dx, a * dx + b * dz, dz];
   return frame([x, y, z], slope([c, -s]), slope([s, c]), { fold, bow });
