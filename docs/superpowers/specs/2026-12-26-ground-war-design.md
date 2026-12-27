@@ -931,8 +931,8 @@ The five rows of section 12 marked 1. Nothing seen or felt is changed: every sce
 
 - **`src/sim/waves.js`** is section 3d's rule alone: a list of waves, each of lots, handed `first`, `lasts`, `breath` and `share`, and who calls it says how much of theirs still stands and whether there is room.
   A wave never ends while a lot of it is still to come, and one that is due but has no room is no breath. Cairn's hands it `share` 0: a wave ends with nothing of it left, or `lasts` after its first dropship. So the
-  48 seconds after the last is gone or 100 after it came are one rule: `lasts` 52, `breath` 48. The front line hands it a third, 75 and 15 to 25.
-- **The first dropship of a wave** comes down on the three near grounds in turn; the others 25 and 35 seconds after it, each on the ground with the fewest standing guns within 380 of those left, chosen as the breath begins, so
+  48 seconds after the last is gone or some 100 after it came are one rule: an assault's `lasts` 45, `breath` 48. The front line hands it a third, 75 and 15 to 25.
+- **The first dropship of a wave** comes down on the three near grounds in turn; the others some 20 and 30 seconds after it (`PACE`), each on the ground with the fewest standing guns within 380 of those left, chosen as the breath begins, so
   that the comms tell the truth. A near ground may be the quietest one; never the one the next wave begins on, so that each wave comes from another side than the last. A raid takes the first two of its order in turn, 10 seconds apart.
 - **Radar II** tells, before the fight, where the first of each wave lands, and in the breath every ground of the next wave. More it cannot know: the quietest is chosen by what stands then.
 - **The far grounds stand further in than planned**: north-east (324, -463) and north-west (-212, -524), 310 off the wall, not 345: at the planned places the bare ground hung over the brink. Their ways do not join the
@@ -941,7 +941,7 @@ The five rows of section 12 marked 1. Nothing seen or felt is changed: every sce
 - **No fliers in the breath**, but in a raid. Two raids of theirs on the base go with each wave from sector 7, one before it: as many in an assault as before, but three at sector 5, where it was two.
 - **At most five dropships stand or fly at once** (`DROPS_MOST`), not three: that is how it was before, for those that have landed stay and press the tower. No more than three are ever on their way down. A wave waits for room for them
   as for its vehicles. The step is measured at a siege's fullest (`baseperf.test.js`), within its limit as it was.
-- **How many come.** Section 13a's table (4, 6 and 8 at sectors 5, 8 and 12) is from before the dropships' shields, when their number was cut. An assault keeps what came since: 3, 5 and 5, in three waves. A raid has half, rounded up: 2,
+- **How many come.** Section 13a's table (4, 6 and 8 at sectors 5, 8 and 12) is from before the dropships' shields, when their number was cut. An assault keeps what came since, but for a sixth from sector 8 on: 3, 6 and 6, in three waves of two there. A raid has half, rounded up: 2,
   3 and 3. A siege has 9 from sector 8 on, in five waves (1, 2, 2, 2, 2). The force a skipped attack is reckoned by is the table's still (8, 12 and 16; a raid half, a siege half as much again): what skipping breaks is 13b's table.
 - **The card** says `Raid on Cairn`, `Assault on Cairn` or `Siege of Cairn` under your base on the map, and then who, about how many minutes and what it pays (0.6, 1 and 1.8 of what a fleet battle does).
 - **Anger waits.** `run.wrath` is `{ by, at }`, `at` the first sector it may come at; `run.due` the sector it does come at, drawn at the warp into the one before; `base.quiet` is `QUIET` (6) after the tower's fall alone and `BETWEEN` (2)
