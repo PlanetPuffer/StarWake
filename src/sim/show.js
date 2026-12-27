@@ -28,6 +28,7 @@ const DERELICT_AT = 160;       // …a derelict this far…
 const PERCH = [340, 40];       // …and the barbshell's rock this far, this big (PERCH_ROCK and PERCH_RANGE in the world)
 const ROW = 3;                 // a tank or pod row: this many, ROW_GAP apart (LAYOUTS' rows)
 const RUN_IN = [90, 420];      // over a ground entry the stand-in starts this high and this far out, heading in
+const WALKER_IN = [170, 620];  // …and over a great walker
 const BROOD_SPREAD = 8;        // a brood of spores is staged this far apart, as freshly burst
 const ESCORT_GAP = 25;         // a shield drone or a pulse drone stands this far behind the group it guards
 /**
@@ -123,10 +124,13 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   const side = pilot ? pilot.side : variant.side;
   const sim = createSim({
     seed: pilot ? hashSeed('encounter show', 'pilot', pilot.id) : hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: side && ship.side === side ? { ...ship, side: null } : ship,
-    ...(onGround ? { surface: { biome: GROUND } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
+    ...(onGround ? { surface: { biome: GROUND, ...(id === 'walkercore' ? { walker: variant.design } : {}) } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
   });
   let bossFloor = null;
-  if (onGround) {
+  if (sim.walker) { // at its work on its beat: the stand-in's first shots, or its coming near, turn it on them
+    const { x, z } = sim.walker.body.flight.position;
+    sim.player.flight.position.set(x, sim.terrain.surfaceAt(x, z + WALKER_IN[1]) + WALKER_IN[0], z + WALKER_IN[1]);
+  } else if (onGround) {
     const level = sim.terrain.surfaceAt(0, 0);
     sim.player.flight.position.set(0, level + RUN_IN[0], RUN_IN[1]);
     if (Object.hasOwn(STRUCTURES, id)) {

@@ -25,7 +25,7 @@ function heardEvents() {
   for (const block of route.split(/\n(?= {4}(?:case '|default:))/)) {
     labels.push(...[...block.matchAll(/case '(\w+)':/g)].map(([, type]) => type));
     if (!block.replace(/case '\w+':|\/\/.*|[\s{]/g, '')) continue;
-    if (/audio[.[]|hear(?:Storm|Organ|Ghost|Swarm)\./.test(block)) for (const type of labels) heard.add(type);
+    if (/audio[.[]|hear(?:Storm|Organ|Ghost|Swarm|Walker)\./.test(block)) for (const type of labels) heard.add(type);
     labels = [];
   }
   return heard;
