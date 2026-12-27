@@ -5,7 +5,7 @@
 // (how many plates stand open on each of its wings, 0 to 6), `time` (the seconds that has been asked of it) and `turrets` ({ yaw, pitch, kick, load } each). Every
 // moving part (kit.js `move`) stands where its `pose` puts it for that state; the vertex shader (render/kitmoves.js)
 // does the rest.
-import { Quaternion, Vector3, Vector4 } from 'three';
+import { Matrix4, Quaternion, Vector3, Vector4 } from 'three';
 import { MAX_SECONDARY_SLOTS } from '../../sim/loadout.js';
 import { DEEP, PARTS } from './kit.js';
 
@@ -40,7 +40,7 @@ export function easeState(state, want, dt, calm = false) {
   return state;
 }
 
-const _v = new Vector3(), _p = new Vector3();
+const _v = new Vector3(), _p = new Vector3(), _m = new Matrix4();
 /** The moving `parts` of a ship as its shaders read them, stood by `set(state)`. */
 export function createMoves(parts) {
   const fill = (make) => Array.from({ length: PARTS }, (_, k) => make(parts[k]));
@@ -70,6 +70,16 @@ export function createMoves(parts) {
         p.add(uSlide[k]).applyQuaternion(uTurn[k]).add(_p);
       }
       return p;
+    },
+    /** All that `carry` does to a point on part `part`, as one matrix; null where it flares on the way, which is none. */
+    standing(part) {
+      const out = new Matrix4();
+      for (let k = part, i = 0; i < DEEP && k >= 0; i++, k = uAt[k].w) {
+        if (uSlide[k].w !== 0) return null;
+        _p.copy(uAt[k]);
+        out.premultiply(_m.makeTranslation(-_p.x, -_p.y, -_p.z)).premultiply(_m.compose(_p.add(_v.copy(uSlide[k]).applyQuaternion(uTurn[k])), uTurn[k], uSize[k]));
+      }
+      return out;
     },
     set(state) {
       if (mirrored) {

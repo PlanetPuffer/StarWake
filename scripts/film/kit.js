@@ -54,10 +54,10 @@ export function walker(biome, { id = 'siege', ...changes } = {}) {
   }
   if (sim.walker?.id !== id) throw new Error(`no ${id}`);
 }
-/** The attack on your base, on the ground at Cairn. */
-export function attackBase({ n = 12, seed = 4242 } = {}) {
+/** The attack on your base, on the ground at Cairn, by the other navy or `by`. */
+export function attackBase({ n = 12, seed = 4242, by = null } = {}) {
   sector(n, { sectorSeed: seed });
-  if (!sw.attackBase('fight')) throw new Error('no attack on the base');
+  if (!sw.attackBase('fight', by)) throw new Error('no attack on the base');
   taken();
 }
 /** Boss `role` (maelstrom, stormfort, ghost, ...) ahead of you in space. */

@@ -12,7 +12,7 @@
 // frigate's `launch`, a hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike`, `poise`, `lunge` and `spit`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `sacTell` and `sacBurst`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
-import { Quaternion, Vector3 } from 'three';
+import { MathUtils, Quaternion, Vector3 } from 'three';
 import { hypot2 } from './hypot.js';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf, STEER_GAIN, throttleFor, uprightTo } from './flight.js';
 import { FLARE, offCourse, shows } from './spaceevents.js';
@@ -498,7 +498,8 @@ export const LAY_TIME = 4;     // it lays for this long, a mine every MINE_GAP
 export const MINE_GAP = 0.9;
 export const RUN_UP = 8;       // at most this long flying to the start of a pass
 export const FRIGATE_RELOAD = Object.freeze([5, 7]); // seconds between a frigate's launches
-const FRIGATE_NEAR = 300, FRIGATE_FAR = 450, FRIGATE_REACH = 600;
+const FRIGATE_KEEPS = Object.freeze([300, 450]), FRIGATE_REACH = 600;
+const FRIGATE_BOMBS = Object.freeze([150, 250]); // one sent at your base keeps this near what it goes for, inside what its shells reach (see basefight.js RAIDS)
 const WARD_GAP = 40;           // it sits this far beyond the ally it shelters, away from the player
 const DRONE_ALONE = 300;       // with no allies it keeps this far from the player
 const AEGIS_GAP = 60;          // an Aegis sits this far beyond the ally it shelters, its ward over them…
@@ -537,8 +538,8 @@ const COIL_CLOSE = 60;         // …but never faster than this
 const COIL_FLIGHT = Object.freeze({ ...ROLE_STATS.leviathan.flight, pitchRate: COIL_TURN, yawRate: COIL_TURN, alignRate: 3, boostDrain: 0 });
 /** A battle fleet's Aegis flies as fast as this, to keep by the frigate it shelters (75 at most, and it slows to aim its lance): at its own 70 it falls behind. */
 const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed: 100 });
-/** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival), a leviathan's in a phase that coils (see coil), a battle fleet's Aegis's, or one's with an engine shot off (pieces.js). */
-export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'ghost' ? ghostFlight(ship, ROLE_STATS.ghost.flight) : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
+/** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival) as a base attack's dropship's (see lander.js limp), a leviathan's in a phase that coils (see coil), a battle fleet's Aegis's, or one's with an engine shot off (pieces.js). */
+export const flightOf = (ship) => (ship.role === 'rival' || ship.lander ? ship.params : ship.role === 'ghost' ? ghostFlight(ship, ROLE_STATS.ghost.flight) : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
   : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ship.pieces?.flight ?? ROLE_STATS[ship.role].flight); // (pieces: an engine shot off, pieces.js)
 const TURRET_RANGE = 500;
 const RAID_TURNS = 4; // s: one sent at your base that you hit turns on you for this long
@@ -1519,14 +1520,14 @@ function courier(ship, sim, dt) {
   return { ...c, act: 'mine' };
 }
 
-/** A frigate keeps between FRIGATE_NEAR and FRIGATE_FAR of its quarry, circling, and launches missiles on a reload (`act`: `launch`). */
+/** A frigate keeps FRIGATE_KEEPS off its quarry, circling, and launches missiles on a reload (`act`: `launch`). */
 function frigate(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   const params = ROLE_STATS.frigate.flight;
   _b.copy(f.position).sub(t.position);
   const dist = Math.max(_b.length(), 1e-6);
   _b.divideScalar(dist); // from its quarry toward the frigate
-  const inOut = dist > FRIGATE_FAR ? -1 : dist < FRIGATE_NEAR ? 1 : 0;
+  const [near, far] = t === ship.raids?.flight ? FRIGATE_BOMBS : FRIGATE_KEEPS, inOut = dist > far ? -1 : dist < near ? 1 : 0;
   _desired.crossVectors(ai.axis, _b);
   if (_desired.lengthSq() < 1e-6) _desired.crossVectors(_a.set(0, 1, 0), _b);
   _desired.normalize().addScaledVector(_b, inOut * 1.5);
@@ -1597,9 +1598,9 @@ function gunboat(ship, sim) {
  * A gunboat's domes, two on its deck and one under its belly: while it sees its quarry they turn after its lead,
  * wherever its nose points, and inside its range it fires once a dome's barrel is on it (the next in turn that is).
  */
-function gunboatGuns(ship, sim, dt, range = GUNBOAT_RANGE) {
+function gunboatGuns(ship, sim, dt, range = GUNBOAT_RANGE, t = quarry(ship, sim)) {
   if (!visible(sim, ship)) return false;
-  const t = quarry(ship, sim), left = track(ship, sim, dt, t);
+  const left = track(ship, sim, dt, t);
   return t.position.distanceTo(ship.flight.position) <= range && left < ON_AIM;
 }
 
@@ -1711,8 +1712,17 @@ function reaverGuns(ship, sim, dt) {
   return t.position.distanceTo(ship.flight.position) <= REAVER_RANGE && left < ON_AIM;
 }
 
+const _spire = { position: new Vector3(), velocity: new Vector3() };
+/** A dropship's guns. One that has come for the tower of your base flies round it high over its foot, so it fires on the part of the spire level with it: its guns lay down only a little. */
+function dropshipGuns(ship, sim, dt) {
+  const t = quarry(ship, sim), foot = ship.presses?.flight.position;
+  if (!foot || t.position !== foot) return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, t);
+  _spire.position.copy(foot).setY(foot.y + MathUtils.clamp(ship.flight.position.y - foot.y, ...ship.spire));
+  return gunboatGuns(ship, sim, dt, DROPSHIP_RANGE, _spire);
+}
+
 /** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's and a dropship's domes, a Reaver's turret. */
-const GUNS = { gunboat: gunboatGuns, anvil: anvilGuns, dropship: (ship, sim, dt) => gunboatGuns(ship, sim, dt, DROPSHIP_RANGE), reaver: reaverGuns };
+const GUNS = { gunboat: gunboatGuns, anvil: anvilGuns, dropship: dropshipGuns, reaver: reaverGuns };
 
 /**
  * Whether `ship` fires its guns this step, for a role in GUNS, else null (its controls' `fire` stands). The world asks
@@ -2480,6 +2490,7 @@ function track(ship, sim, dt, t = target(sim), turn = null) {
       _aim.sub(over.addScaledVector(along, -over.dot(along)));
     } else if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
     _left[k] = turnPivot(ship, k, _aim.sub(from).normalize(), dt);
+    if (ship.pivots[k].out) _left[k] = Infinity; // shot off, or something of its own ship stands before it (see lander.js)
   }
   const n = ship.plan.guns.length, on = (g) => pivotOf(ship.plan, g % n);
   for (let i = 0; i < n; i++) {
