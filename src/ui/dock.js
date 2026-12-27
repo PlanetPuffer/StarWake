@@ -48,6 +48,7 @@ import { warTabView } from './frontmapmodel.js';
 import { drawWarMap, mapTitle } from './warmap.js';
 import { drawLogTab, logTab } from './log.js';
 import { storyNotes, voyageRank } from '../sim/voyage.js';
+import { RELICS, relicFitted, relicsOf } from '../sim/relics.js';
 import { scoreText } from './figures.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
@@ -185,14 +186,14 @@ function drawMastery(parent, panel, ship, where) {
 
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
- * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)`, `onPickMate(id)` (a pilot of your side into or out of your squadron), `onBuyMate(id, track)` (a squadron upgrade
+ * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)`, `onPickMate(id)` (a pilot of your side into or out of your squadron), `onFitRelic(id)` (a relic in, or out), `onBuyMate(id, track)` (a squadron upgrade
  * for a pilot of your side, see squadron.js buyMate) and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
  * `refresh`. `onLoadout(loadout)` gets the flown ship's loadout after every slot pick (the saved one between runs, the
  * run's mid-run; main.js keeps it): the pick applied to what it was (see loadout.js pickLoadout), so another side's gear
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
  * back to the bay). `rate(idle)` is the frames a second its preview draws at (see preview.js). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onBase = () => {}, onReset, onLaunch, onResume, onLoadout, onViewCity = () => {}, rate, saves = null }) {
+export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onFitRelic = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onBase = () => {}, onReset, onLaunch, onResume, onLoadout, onViewCity = () => {}, rate, saves = null }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let inMaw = false;     // …and that capital the Hive-ark, whose maw the way back is named for
@@ -1107,6 +1108,20 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     }
   }
 
+  /** The relics you have, one of them fitted at most: a click fits it, or takes it out. Nothing until you have one; mid-run it is only shown. */
+  function drawRelics(parent) {
+    const held = relicsOf(progress.voyage), carried = midRun ? run?.voyage?.relic ?? null : relicFitted(progress);
+    if (held.length === 0) return;
+    const sectionEl = el('section', 'dock-section relics', parent);
+    el('h3', null, sectionEl, midRun ? 'Relic · fixed for this run' : 'Relic · one fitted, for any ship');
+    const grid = el('div', 'dock-cards', sectionEl);
+    for (const id of held) {
+      const b = button(grid, 'card', '', { act: 'relic', id }, { pressed: id === carried, disabled: midRun });
+      el('span', 'card-name', b, RELICS[id].name);
+      el('span', 'card-level', b, RELICS[id].rule);
+    }
+  }
+
   /** The chosen kind slot: a card per consumable with how many you hold (one in another kind slot is disabled), and Empty. */
   function drawKind(parent, kind) {
     const sectionEl = el('section', 'dock-section', parent);
@@ -1155,6 +1170,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       return { ...s, on, button: b };
     });
     drawKinds(mainCol, kinds);
+    drawRelics(mainCol);
     if (selected.group === 'ship') drawShips(sideCol, ships);
     else if (selected.group === 'consumable') drawKind(sideCol, kinds[selected.index]);
     else drawSlot(sideCol, rows.find((r) => r.group === selected.group && r.slot === selected.index));
@@ -1516,6 +1532,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
         render(); // the entry chosen stays in the pane, but on a Pilots page, which shows a pilot (see pilotOnShow)
         break;
       case 'mate': onPickMate(d.id); break;
+      case 'relic': onFitRelic(d.id); break;
       case 'mate-buy': onBuyMate(d.id, d.track); break;
       case 'brood-buy': onBuyMate(d.id, d.track); break;
       case 'chapter':

@@ -149,10 +149,11 @@ const routePlanet = (run) => run.planet && !isBaseFight(run.mix);
  * (see offerDuels), which `log`, the pilot log of the sector just flown (the sim's `pilotLog`), is asked about: a mate
  * downed in it is fit no longer. `homeNow` is your capital after that sector (homeAfter): how often it comes, and lost, never,
  * nor a battle to fly it in. `voyage` is the story after that sector (voyageAfter): its chapter's sector may stand in for a card (beacon.js offerBeacon).
+ * Redrawn with the gate key (relics.js redraw), every card is drawn anew from the same odds, but for the ones that are owed.
  */
 export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, voyage = run.voyage) {
   const k = run.sector + 1;
-  const route = run.route.join('.');
+  const route = `${run.route.join('.')}${run.voyage?.redrawn === k ? ' redrawn' : ''}`; // every stream below goes by it, so a redrawn deal is another of the same odds
   const rng = createRng(hashSeed(run.seed, 'route', k, route));
   const count = k >= THIRD_CARD_FROM && rng.chance(THIRD_CARD_ODDS) ? 3 : 2;
   const here = environmentOf(run.sectorSeed);

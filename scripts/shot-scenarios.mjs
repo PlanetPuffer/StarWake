@@ -6034,6 +6034,19 @@ export const SCENARIOS = {
       { shot: 'arrival' },
     ],
   },
+  relic: {
+    describe: "the first chapter's relic: its row in Loadout, fitted, and the route screen with the gate key's button, before and after it is used",
+    steps: ({ side }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+      { call: `(() => { starwake.progress.voyage = { heard: 4, done: 1 }; return 'ok'; })()` },
+      { click: '.dock-tab[data-tab="shop"]' }, { click: '.dock-tab[data-tab="loadout"]' }, { wait: 500 },
+      { click: '.relics .card' }, { wait: 700 }, { shot: 'loadout' },
+      { click: '.dock-tab[data-tab="war"]' }, { wait: 700 }, { shot: 'war' },
+      ...launchFromDock(1), ...invincible,
+      { call: `starwake.warpToRoute() ? 'ok' : 'FAIL: no route'` }, { wait: 200 }, FRAMES(95), { wait: 2200 }, { shot: 'route' },
+      { call: `(() => { document.querySelector('.route-redraw').click(); return document.querySelector('.route-redraw') ? 'FAIL: still there' : 'ok'; })()` }, FRAMES(60), { wait: 1500 }, { shot: 'redrawn' },
+    ],
+  },
   'gate-beacon': {
     describe: 'the gate beacon beside an ordinary gate as it opens (a boss-less sector 5): dead, then lit as it fires and burning on, under a dark, a bright and a red sky, and over every open ground and a city',
     steps: ({ side }) => {
