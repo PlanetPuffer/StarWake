@@ -1,8 +1,9 @@
 // The grazer (docs/superpowers/specs/2026-12-24-planet-fights-design.md, section 2): a fast raider met only over a
-// planet, always in a pair, that hugs the ground and keeps the hills between it and you. It flies in low to a place off
-// your bow, turns in, pops up over whatever it hid behind with its lamps lit, fires one burst, hangs there a moment and
-// drops again. The two come in from either side and never pop up together. With someone on its tail it turns for the
-// nearest rise, flat out; else it keeps to a pace your wing can shoot at.
+// planet, always in a pair, that hugs the ground. It flies in low to a place off your bow, turns in, pops up where it will
+// see you over the ground with its lamps lit, fires one burst, hangs there a moment and drops again. The two come in from
+// either side and never pop up together. With someone on its tail, you or your wing, it turns hard round the nearest rise or
+// solid thing, or weaves where there is none, all at a pace your wing can shoot at.
+// (It does not look for hills to hide behind: over most ground there is none it could get behind without flying into it.)
 //
 // It never flies into a hill: several times a second it lays out the turns it could make, follows the ground along each
 // for LOOK seconds, and takes one it can climb (see chooseWay); every step its nose is held high enough to clear all that
@@ -11,13 +12,14 @@
 import { Vector3 } from 'three';
 import { ATMOSPHERE, STEER_GAIN, forwardOf, steerTo } from './flight.js';
 import { turnPivot } from './pivots.js';
+import { hostile } from './sides.js';
 
 /**
  * Its numbers: how high over the ground (its own radius beside) it runs (`low`) and pops up to (`high`), the most it ever
  * plans to stand over what is under it (`most`); how long its lamps burn before its burst (`lamps`), the burst (`burst`),
  * how long it hangs there after, on its line, for you and your wing to hit (`hang`), and the rest between two (`rest`), in
  * seconds; how near and how far off, over the ground, it may start one (`near`, `far`) and the most it is from its quarry
- * then (`reach`); the speed it keeps to, but when it runs for cover or is left far behind (`cruise`).
+ * then (`reach`); the speed it keeps to, but when it is left far behind (`cruise`).
  */
 export const GRAZER = Object.freeze({ low: 13, high: 36, most: 60, lamps: 0.6, burst: 0.48, hang: 1.2, rest: Object.freeze([3, 5]), near: 90, far: 330, reach: 390, cruise: 72 });
 
@@ -31,14 +33,18 @@ const BANKS = 1.2;              // it leans into a turn no further round than th
 const SHOT = 330;               // about how fast its shots close (units a second)
 const EDGE = 1850;              // it turns back from the map's edge out here
 const BESIDE = 230, AHEAD = 130; // it waits its turn this far to a side of its quarry's path, and this far up it
-const TAILED = 460, BEHIND = Math.cos(0.45); // somebody this near behind with their nose this near on it has it running for cover
+const TAILED = 460, BEHIND = Math.cos(0.45); // somebody this near behind with their nose this near on it is on its tail
+const BULK = 12, TALL = 18, BEND = 150; // it turns round a solid thing this big, or ground this far over it, no further off than this,
+const CLOSE = 45, HUGS = 2.6;   // this near by it, for this long (s),
+const WEAVE = 0.95, SWINGS = 0.9; // or else swings this far to either side (radians), a swing this long (s)
+const SIGHT = [12, 26, 44, 66, 94, 130, 175, 235, 310]; // how far along the line to its quarry it looks for ground in the way
 const ROOM = 11, SOLID = 900;   // it keeps this much off anything solid, before all else
 const OFF = 450;                // further off than this it comes on flat out
 const APART = 40;               // and this much off its mate
 const UP = new Vector3(0, 1, 0);
 
 /** A grazer's mind, `side` the side of its quarry it comes in from; `mate` its pair's other, once there is one (see pairUp). */
-export const createGrazer = (rng) => ({ mode: 'graze', timer: rng.range(1.5, 3), charge: 0, side: rng.next() < 0.5 ? -1 : 1, way: null, look: rng.range(0, EVERY), mate: null, hides: false, told: false });
+export const createGrazer = (rng) => ({ mode: 'graze', timer: rng.range(1.5, 3), charge: 0, side: rng.next() < 0.5 ? -1 : 1, way: null, chased: false, bend: null, look: rng.range(0, EVERY), mate: null, told: false });
 
 /** `a` and `b` are a pair: they come in from either side, one a while after the other. */
 export function pairUp(a, b) {
@@ -70,21 +76,25 @@ function follow(f, ground, to, speed) {
   }
 }
 
-/** Whether the ground hides the point (x, y, z) from `eye`. */
-function hidden(ground, eye, x, y, z) {
-  for (let k = 1; k < 8; k++) {
-    const s = k / 8;
-    if (ground.surfaceAt(x + (eye.x - x) * s, z + (eye.z - z) * s) > y + (eye.y - y) * s) return true;
+/** Whether, popped up to `up` over the ground on its line, it will see its quarry `t` over the ground from its burst's first shot to its last. */
+function willSee(f, ground, t, up) {
+  const { position: p, velocity: v } = f, { position: q, velocity: w } = t;
+  for (const on of [GRAZER.lamps, GRAZER.lamps + GRAZER.burst]) {
+    const x = p.x + v.x * on, z = p.z + v.z * on, y = ground.surfaceAt(x, z) + up, ex = q.x + w.x * on, ey = q.y + w.y * on, ez = q.z + w.z * on, far = Math.hypot(ex - x, ez - z);
+    for (const d of SIGHT) {
+      if (d >= far) break;
+      const s = d / far;
+      if (ground.surfaceAt(x + (ex - x) * s, z + (ez - z) * s) > y + (ey - y) * s) return false;
+    }
   }
-  return false;
+  return true;
 }
 
 /**
  * Of the turns it could make, the one it takes: the nearest to `want` (a heading) that it can climb, that lifts it no
- * higher over the ground than it must, that keeps low ground under it and is clear of all that is solid; one that puts
- * a hill between it and `from`, who is after it, before the rest.
+ * higher over the ground than it must, that keeps low ground under it and is clear of all that is solid.
  */
-function chooseWay(ship, sim, ground, want, gap, from) {
+function chooseWay(ship, sim, ground, want, gap) {
   const f = ship.flight, ai = ship.ai, speed = Math.max(40, Math.hypot(f.velocity.x, f.velocity.z)), run = speed * STEP;
   let best = want, least = Infinity;
   _near.length = 0;
@@ -114,7 +124,6 @@ function chooseWay(ship, sim, ground, want, gap, from) {
         if (d < room) { cost += SOLID * (1 + (POINTS - k) / POINTS) * (2 - d / room); break; }
       }
     }
-    if (from) for (const k of [6, 11, 16]) if (hidden(ground, from, _x[k], _y[k], _z[k])) cost -= 16;
     if (cost < least) [least, best] = [cost, to];
   }
   return best;
@@ -129,11 +138,49 @@ function slopeAlong(ship, ground, to, gap) {
   return Math.max(-SINKS, Math.min(1.6, (y - f.position.y) / (LEAD * run)));
 }
 
-/** Who has it running for cover: its quarry, close behind it with their nose on it. */
-function chaser(f, t) {
-  _sees.copy(f.position).sub(t.position);
-  const d = _sees.length(), speed = t.velocity.length();
-  return d < TAILED && speed > 20 && _sees.dot(t.velocity) > BEHIND * d * speed && _sees.dot(f.velocity) > 0 ? t.position : null;
+/** Who is on its tail: the nearest of you and your wing close behind it with their nose on it (their flight), else null. */
+function chaser(ship, sim) {
+  const f = ship.flight;
+  let who = null, near = TAILED;
+  for (let i = -1; i < sim.wing.length; i++) {
+    const s = i < 0 ? sim.player : sim.wing[i];
+    if (!s.alive || !hostile(ship.side, s.side)) continue;
+    const { position, velocity } = s.flight, d = _sees.copy(f.position).sub(position).length(), speed = velocity.length();
+    if (d < near && speed > 20 && _sees.dot(velocity) > BEHIND * d * speed && _sees.dot(f.velocity) > 0) [who, near] = [s.flight, d];
+  }
+  return who;
+}
+
+/** What it can turn round, near and not behind it: `{ x, z, r }`, a solid thing that stands as high as it flies, or ground that stands over it; or null. */
+function cornerNear(ship, sim, ground) {
+  const { position: p, velocity: v } = ship.flight, now = headingOf(v.x, v.z);
+  let best = null, least = BEND;
+  _near.length = 0;
+  sim.obstacleGrid?.query(p, BEND, _near);
+  for (const o of _near) {
+    if (o.alive === false || o.radius < BULK || o.pos.y + o.radius < p.y) continue;
+    const x = o.pos.x - p.x, z = o.pos.z - p.z, d = Math.hypot(x, z) - o.radius;
+    if (d < least && Math.abs(wrap(headingOf(x, z) - now)) < 1.7) [best, least] = [{ x: o.pos.x, z: o.pos.z, r: o.radius }, d];
+  }
+  for (const far of [60, 95, 130]) for (const off of [0.35, -0.35, 0.8, -0.8, 1.3, -1.3]) {
+    if (far >= least) break;
+    const x = p.x + Math.sin(now + off) * far, z = p.z - Math.cos(now + off) * far;
+    if (ground.surfaceAt(x, z) > p.y + TALL) [best, least] = [{ x, z, r: 0 }, far];
+  }
+  return best;
+}
+
+/** The heading it takes with `from` on its tail: hard round what it can turn round, else from side to side, away from them. */
+function shake(ship, sim, dt, ground, from) {
+  const { position: p, velocity: v } = ship.flight, { ai } = ship, now = headingOf(v.x, v.z);
+  if (!ai.bend || (ai.bend.left -= dt) <= 0) {
+    const c = cornerNear(ship, sim, ground);
+    ai.bend = c ? { ...c, side: Math.sign(wrap(headingOf(c.x - p.x, c.z - p.z) - now)) || 1, left: HUGS } : { r: -1, side: -(ai.bend?.side ?? ai.side), left: SWINGS };
+  }
+  const { bend } = ai;
+  if (bend.r < 0) return headingOf(p.x - from.position.x, p.z - from.position.z) + bend.side * WEAVE;
+  const x = bend.x - p.x, z = bend.z - p.z, off = Math.hypot(x, z) - bend.r - CLOSE; // keeping it on that side, CLOSE by
+  return headingOf(x, z) - bend.side * Math.max(0.6, Math.min(2.2, Math.PI / 2 - off / 60));
 }
 
 /** A grazer's controls this step; `helm` is ai.js's (see its HELM), `t` the flight of who it goes for. */
@@ -145,7 +192,7 @@ export function grazer(ship, sim, dt, helm, t) {
   if (!pops) {
     const other = ai.mate?.alive && ai.mate.ai.mode !== 'graze';
     if (other) ai.timer = Math.max(ai.timer, 0.8); // one at a time
-    if (ai.timer <= 0 && flat > GRAZER.near && flat < GRAZER.far && dist < GRAZER.reach && off < 0.6 && helm.visible(sim, ship)) [ai.mode, ai.timer] = ['rise', GRAZER.lamps];
+    if (ai.timer <= 0 && flat > GRAZER.near && flat < GRAZER.far && dist < GRAZER.reach && off < 0.6 && helm.visible(sim, ship) && willSee(f, ground, t, GRAZER.high + ship.radius)) [ai.mode, ai.timer] = ['rise', GRAZER.lamps];
   } else if (ai.timer <= 0) {
     if (ai.mode === 'rise') [ai.mode, ai.timer] = ['fire', GRAZER.burst];
     else if (ai.mode === 'fire') [ai.mode, ai.timer] = ['hang', GRAZER.hang];
@@ -154,18 +201,18 @@ export function grazer(ship, sim, dt, helm, t) {
   ai.charge = ai.mode === 'rise' ? 1 - Math.max(0, ai.timer) / GRAZER.lamps : ai.mode === 'fire' ? 1 : 0;
   const up = ai.mode !== 'graze', gap = (up ? GRAZER.high : GRAZER.low) + ship.radius;
   // Where it would like to be: on its quarry as it comes in, else at its place beside their path, going their way.
-  const from = up ? null : chaser(f, t), speed = Math.hypot(t.velocity.x, t.velocity.z);
-  ai.hides = from !== null;
+  const from = up ? null : chaser(ship, sim), speed = Math.hypot(t.velocity.x, t.velocity.z);
+  ai.chased = from !== null;
+  if (!from) ai.bend = null;
   const soon = dist / SHOT; // it comes in where they will be as its shots get there
-  let want = headingOf(dx + t.velocity.x * soon, dz + t.velocity.z * soon), pace = from || flat > OFF ? params.maxSpeed : GRAZER.cruise;
+  let want = headingOf(dx + t.velocity.x * soon, dz + t.velocity.z * soon), pace = flat > OFF ? params.maxSpeed : GRAZER.cruise;
   if (!up && ai.timer > 0) {
     const ax = speed > 5 ? t.velocity.x / speed : -dz / (flat || 1), az = speed > 5 ? t.velocity.z / speed : dx / (flat || 1);
     const px = dx + ax * AHEAD - az * BESIDE * ai.side, pz = dz + az * AHEAD + ax * BESIDE * ai.side;
     let vx = t.velocity.x + px * 0.5, vz = t.velocity.z + pz * 0.5;
     const v = Math.hypot(vx, vz);
     if (v < GRAZER.cruise) { vx += (-dz / (flat || 1)) * ai.side * GRAZER.cruise; vz += (dx / (flat || 1)) * ai.side * GRAZER.cruise; } // it never stands: round them, then
-    if (from) { vx = f.velocity.x; vz = f.velocity.z; } // straight on, but for the hills
-    want = headingOf(vx, vz);
+    want = from ? shake(ship, sim, dt, ground, from) : headingOf(vx, vz);
   }
   const { mate } = ai;
   if (mate?.alive) {
@@ -174,7 +221,7 @@ export function grazer(ship, sim, dt, helm, t) {
   }
   ai.look -= dt;
   if (ai.way === null || ai.look <= 0 || ai.was !== ai.mode) {
-    ai.way = chooseWay(ship, sim, ground, want, gap, from);
+    ai.way = chooseWay(ship, sim, ground, want, gap);
     ai.look = EVERY;
     ai.was = ai.mode;
   }

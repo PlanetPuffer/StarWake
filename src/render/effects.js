@@ -240,7 +240,7 @@ void main() {
 /**
  * A pooled particle buffer of `max` points. Light particles shrink and fade as they age (a `heat` particle
  * also cools along the fireball ramp); smoke particles (`smoke`) grow by `grow` times their size and fade in
- * quickly, then out.
+ * quickly, then out, never thicker than `a` (0 to 1).
  */
 function createParticles(scene, max, { smoke, name }) {
   const geo = new THREE.BufferGeometry();
@@ -255,6 +255,7 @@ function createParticles(scene, max, { smoke, name }) {
   const drag = new Float32Array(max);
   const heat = new Uint8Array(max);
   const grow = new Float32Array(max);
+  const thick = new Float32Array(max);
   const attrs = [['position', pos, 3], ['aColor', color, 3], ['aSize', size, 1], ['aAlpha', alpha, 1]].map(([key, array, n]) => {
     const a = new THREE.BufferAttribute(array, n).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute(key, a);
@@ -278,7 +279,7 @@ function createParticles(scene, max, { smoke, name }) {
   return {
     points,
     get live() { return live; },
-    spawn(p, vx, vy, vz, c, s, l, d = 1.5, hot = 0, g = 0) {
+    spawn(p, vx, vy, vz, c, s, l, d = 1.5, hot = 0, g = 0, a = 1) {
       const i = free.pop();
       if (i === undefined) return;
       live++;
@@ -286,7 +287,7 @@ function createParticles(scene, max, { smoke, name }) {
       vel[i * 3] = vx; vel[i * 3 + 1] = vy; vel[i * 3 + 2] = vz;
       color[i * 3] = c.r; color[i * 3 + 1] = c.g; color[i * 3 + 2] = c.b;
       baseSize[i] = s; size[i] = s; alpha[i] = smoke ? 0 : 1;
-      life[i] = l; maxLife[i] = l; drag[i] = d; heat[i] = hot; grow[i] = g;
+      life[i] = l; maxLife[i] = l; drag[i] = d; heat[i] = hot; grow[i] = g; thick[i] = a;
       dirty = true;
     },
     /** Age every particle `dt`, sized for a view `pixelHeight` high through `camera`. */
@@ -308,7 +309,7 @@ function createParticles(scene, max, { smoke, name }) {
         pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
         const t = life[i] / maxLife[i];
         if (smoke) {
-          alpha[i] = t * Math.min(1, (1 - t) * 8 + 0.25);
+          alpha[i] = thick[i] * t * Math.min(1, (1 - t) * 8 + 0.25);
           size[i] = baseSize[i] * (1 + grow[i] * (1 - t));
         } else {
           alpha[i] = t;
@@ -690,9 +691,12 @@ export function createEffects(scene) {
     dustUp(p, x, z, speed, sz, color) {
       smoke.spawn(p, x * speed + off(5), 7 + Math.random() * 16, z * speed + off(5), color, sz * (0.7 + Math.random() * 0.6), 1.1, 1.4, 0, 1.6);
     },
-    /** What lies on the ground raised at `p` by a fan passing low over it, out along (`x`, `z`), `sz` big: it hangs low and spreads. */
-    wakeUp(p, x, z, sz, color) {
-      smoke.spawn(p, x * 7 + off(6), 2 + Math.random() * 7, z * 7 + off(6), color, sz * (0.5 + Math.random() * 0.9), 0.7 + Math.random() * 0.8, 1.2, 0, 2.4);
+    /**
+     * What lies on the ground thrown up at `p` behind a fan passing low over it: up at `lift`, on after it at (`x`, `z`), `sz`
+     * big as it leaves the ground and spreading as it hangs, `thick` of it (0 to 1).
+     */
+    plume(p, x, z, lift, sz, color, thick) {
+      smoke.spawn(p, x + off(12), lift * (0.2 + Math.random()), z + off(12), color, sz * (0.5 + Math.random() * 0.8), 1.1 + Math.random() * 1.1, 1.6, 0, 3.4, thick);
     },
     /** Fire let out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share. */
     ventFire(p, reach, seconds, dt) {

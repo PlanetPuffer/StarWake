@@ -11,13 +11,13 @@ export const GRAZED = Object.freeze([...WILDS, 'alien']);
 const AHEAD = new Vector3(0, 0, -1);
 
 /**
- * `seconds` of a pair over `biome` seed `seed`: `{ min, at, gaps, lost, scrapes, pops, lamps, shots, hid, time }`: the least room under a hull,
+ * `seconds` of a pair over `biome` seed `seed`: `{ min, at, gaps, lost, scrapes, pops, lamps, shots, chased, time }`: the least room under a hull,
  * and when; every step's; how many flew into the ground; the steps something solid (or a spout) hurt one; how often they popped
- * up, the lamps' time before each burst, the shots, and the ship-seconds spent running for a hill, of `time`. A planet with no ground for a pair where you start has no `gaps`.
+ * up, the lamps' time before each burst, the shots, and the ship-seconds spent with somebody on its tail, of `time`. A planet with no ground for a pair where you start has no `gaps`.
  */
 export function flyPair({ biome, seed, seconds = 40, how = 'round', each = null }) {
   const sim = createSim({ seed, surface: { biome } }), f = sim.player.flight, { terrain } = sim, pair = [];
-  const out = { min: Infinity, at: '', gaps: [], lost: 0, scrapes: 0, pops: 0, lamps: [], shots: 0, hid: 0, time: 0 }, way = new Vector3();
+  const out = { min: Infinity, at: '', gaps: [], lost: 0, scrapes: 0, pops: 0, lamps: [], shots: 0, chased: 0, time: 0 }, way = new Vector3();
   for (let i = 0; i < 40 && pair.length === 0; i++) pair.push(...sim.spawnGroup('grazer')); // (as the director asks again, where the first places looked at do not suit)
   if (pair.length === 0) return out; // no ground here for a pair to come in over (a strafer comes there)
   sim.invincible = true;
@@ -48,7 +48,7 @@ export function flyPair({ biome, seed, seconds = 40, how = 'round', each = null 
       if (gap < out.min) [out.min, out.at] = [gap, `${biome} ${seed} ${how} at ${sim.time.toFixed(1)} s, ${e.ai.mode}`];
       out.gaps.push(gap);
       out.time += DT;
-      if (e.ai.hides) out.hid += DT;
+      if (e.ai.chased) out.chased += DT;
       if (hurt > w.hurt + 1e-6) out.scrapes++;
       if (e.ai.mode !== w.mode) {
         if (e.ai.mode === 'rise') { out.pops++; w.since = sim.time; }

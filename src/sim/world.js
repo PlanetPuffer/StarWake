@@ -1561,8 +1561,8 @@ export function createSim({
     },
     /**
      * Spawn a role's usual group (see run.js packOf), of one design and livery: darts fly in packs of three, skimmers in
-     * shoals of up to five, a needlefin shoal as one, others alone. `limit` caps the group size (the director passes
-     * what is left of the group); `quaternion` is the lead's heading, which the wingmen share; `look` the group's
+     * shoals of up to five, a needlefin shoal as one, grazers always in a pair (see spawnGrazers; none where no ground
+     * near you has room for two), others alone. `limit` caps the group size (the director passes what is left of the group); `quaternion` is the lead's heading, which the wingmen share; `look` the group's
      * design and livery, else one drawn from the sim's stream; `fenced` fences it off from the other sides (see
      * makeShip); `side` the side it flies for and `host` a fusion's host side (see addEnemy), `rings` its lead's bounty
      * rings and `mates` its mates' (a rogue's, see addEnemy). A Reaver comes with its escorts, whatever the limit (see

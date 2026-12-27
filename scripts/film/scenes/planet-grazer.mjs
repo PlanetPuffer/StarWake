@@ -224,7 +224,7 @@ export const SCENES = (options) => {
     compact: close('Compact', 'desert', 'compact', { seed }),
     hegemony: close('Hegemony', 'ice', 'hegemony', { seed }),
     rogue: close('Rogue', 'alien', 'rogue', { seed }),
-    dust: withThem('Their dust', 'desert', 'hegemony', { seed, seconds: 3, back: -34, up: 10, off: 18 }),
+    dust: withThem('Their dust', 'desert', 'hegemony', { seed: other, seconds: 3, back: 6, up: 16, off: 46 }),
     hurt: close('Hurt', 'ice', 'compact', { seed, hull: 0.22 }),
   };
   return {

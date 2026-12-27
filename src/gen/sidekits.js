@@ -227,7 +227,7 @@ function straferFrame(r, kit) {
   return { parts, hull, engines: pair(...engine), guns: pair(tip[0], tip[1], tip[2] - 1.15) };
 }
 
-/** Low and broad: stub wings bent down to the ground, a lift fan on each shoulder, its engine up on a tall tail, two guns on a cradle under its chin. */
+/** Low and broad: stub wings bent down to the ground, a lift fan on each shoulder, its engine up on a tall tail, a gun on either cheek. */
 function grazerFrame(r, kit) {
   const L = r.range(4.2, 4.6), W = 1.1, H = 0.6, parts = [];
   const hull = kit.hull(parts, { L, W, H });
