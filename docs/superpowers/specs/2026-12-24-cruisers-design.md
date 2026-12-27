@@ -569,20 +569,20 @@ There is no capital here to shell and there are no missiles of a fleet's to burn
 
   | | Won, in 100 | Died | Seconds to win |
   |---|---|---|---|
-  | Vigil, sector 4 | 22/63/95 -> 45/70/95 | 67/23/3 -> 55/28/3 | 268/93/48 -> 189/83/58 |
-  | sector 6 | 12/52/88/97 -> 20/52/95/90 | 82/42/10/3 -> 77/45/5/10 | 192/169/79/53 -> 219/111/63/51 |
-  | sector 9 | 7/52/90/98 -> 7/47/90/90 | 87/38/8/2 -> 78/50/8/10 | 369/286/94/51 -> 291/142/96/63 |
-  | sector 12 | 10/53/93/93 -> 17/63/97/93 | 83/40/5/7 -> 80/37/3/7 | 303/211/88/44 -> 386/163/94/97 |
+  | Vigil, sector 4 | 22/63/95 -> 38/70/97 | 67/23/3 -> 62/18/3 | 268/93/48 -> 177/98/61 |
+  | sector 6 | 12/52/88/97 -> 22/62/92/95 | 82/42/10/3 -> 70/35/7/5 | 192/169/79/53 -> 288/148/80/58 |
+  | sector 9 | 7/52/90/98 -> 10/53/85/87 | 87/38/8/2 -> 77/40/12/13 | 369/286/94/51 -> 420/130/88/73 |
+  | sector 12 | 10/53/93/93 -> 22/58/97/92 | 83/40/5/7 -> 77/35/3/8 | 303/211/88/44 -> 372/185/99/88 |
   | Bombard, sector 4 | 27/82/98 -> 33/92/100 | 52/13/2 -> 67/8/0 | 219/98/64 -> 204/95/53 |
   | sector 6 | 15/62/98/97 -> 23/77/98/98 | 75/27/2/3 -> 75/23/2/2 | 422/135/76/42 -> 305/150/67/65 |
   | sector 9 | 18/60/92/97 -> 12/57/100/93 | 72/22/7/3 -> 82/28/0/7 | 426/188/78/43 -> 247/146/85/79 |
   | sector 12 | 15/65/97/98 -> 27/73/100/97 | 75/17/3/2 -> 72/17/0/3 | 365/182/86/52 -> 366/160/93/79 |
 
   Many of the old wave's fights ended at the 900 s the tool gives them, neither won nor lost: the cruiser comes to you, so few do now. The pilot
-  with everything bought won the old wave in under a minute; a hull to wear down takes that one up to 53 s more.
+  with everything bought won the old wave in under a minute; a hull to wear down takes that one up to 44 s more.
 
-  With three regulars, sectors 4/6/9/12, the average pilot: Vigil won 92/87/83/97 -> 88/92/85/87, in 45/62/65/70 -> 54/67/72/86 s; Bombard
-  98/92/93/95 -> 100/93/97/97, in 47/61/65/65 -> 66/86/85/92 s. The weak one: Vigil 70/53/45/58 -> 60/45/52/52; Bombard 90/65/67/58 ->
+  With three regulars, sectors 4/6/9/12, the average pilot: Vigil won 92/87/83/97 -> 95/87/80/95, in 45/62/65/70 -> 55/69/79/81 s; Bombard
+  98/92/93/95 -> 100/93/97/97, in 47/61/65/65 -> 66/86/85/92 s. The weak one: Vigil 70/53/45/58 -> 67/45/60/58; Bombard 90/65/67/58 ->
   77/62/62/60. So a squad takes 1.3 to 1.4 times as long over a Bombard, even with its hull cut from 1400 to 1050 for it.
 - **The guide.** Each has its page (`encounters.js`), staged with its real weapons, the Vigil with gunboats to cover. One you break counts, in a
   wave or in a fleet battle.
