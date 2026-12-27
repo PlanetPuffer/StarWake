@@ -635,3 +635,19 @@ heat, a real fight over it.
 
 **Given up for the cost:** the cloud is drawn at 0.29 of the screen's width on High (0.36 on Low, with fewer steps), so its finest edges are
 soft, and softer still for a moment in a quick turn; the works take no shade from the cloud, and the lighters cast none on it.
+
+## Built: steps 4 and 5, the surface tool and the grazer
+
+- **The tool:** `tests/tools/surfacefight.mjs` flies whole surfaces with scripted hands. A surface with a great walker is passed over (they are
+  optional, and `walkerfight.mjs` has them).
+- **How it flies** (`src/sim/grazer.js`): 13 over the ground, up to 36 as it pops up. It weighs ten headings seven times a second along the ground
+  3.6 s ahead, and holds its nose for the steepest climb on the way it took. The pull-up every flier has is behind that,
+  and follows its turn, not only the straight line. `tests/tools/grazerflight.mjs` proves it on many planets.
+- **Half the strafers:** one strafer's turn in three becomes a pair, and the next group then waits twice as long: half the ships,
+  never more than before.
+- **It is thin** (hull 34, no shield; a strafer has 40 and 20): it is hard to hit, and at a strafer's hull a wing never brought one down.
+- **Stunned**, it drifts as any stunned ship does, and may meet the ground.
+- **Not dealt:** elite abilities, aces and pilots' ships leave it out, since those are met in space too.
+- **Its look** (`src/gen/shipkit/grazer.js`): the design's shape (stub wings bent down, two lift fans, the engine on a tall tail), with a gun on
+  each cheek in place of the chin, so that they show from above.
+- **Its sound:** the game's own warning tone for the 0.6 s its lamps burn, and a strafer's shots.

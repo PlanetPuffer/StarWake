@@ -1,0 +1,10 @@
+## Grazers over a planet (planet-grazer)
+
+`L` to go down to a planet (again for the next kind of ground), `I` to stay alive, `Tab` + `Down` for a pair ahead.
+
+- [ ] Do they look as finished as the other raiders, for the Compact, the Hegemony and the rogues?
+- [ ] Is the dust enough to find them by from above, and not too much?
+- [ ] Do they hug the ground and use the hills, without looking nervous?
+- [ ] One pops up: do the lamps and the sound give you time to turn away?
+- [ ] Hit from above, does one go down as quickly as you would like?
+- [ ] Over water, ice and lava: are the spray, snow and cinders right?
